@@ -344,7 +344,7 @@ I found no Sims 3 benchmark save or automated FPS test. Community practice is ma
 2. What exactly does `NoInactiveIdle` do, and is it a command-line switch or an ini key? Does the game throttle or pause when unfocused?
 3. Does `suspendrendering` keep the simulation running at full speed, and can it be turned back on?
 4. Is TS3's Mono really interpreter-only (S3MM naming), and what does that mean for per-call costs in our profiles?
-5. Does replacing `RandomGen.gRandomGen` with a seeded `IRandom` take effect for all `RandomUtil` users, and how much run-to-run variance remains after seeding?
+5. Does replacing `RandomGen.gRandomGen` with a seeded `IRandom` take effect for all `RandomUtil` users, and how much run-to-run variance remains after seeding? Priority parallel lane since 2026-10-15, steps in PLAN.md "Resume here".
 6. What protocol does EA's dormant automation listener (`Automation_EnableNetworkListening` / `GetNextScript`) speak, and on which port? Is `Automation/AutomationData.package` present in the Steam install?
 7. Does `GameUtils.CreateCSVFile(path)` read arbitrary files from disk? If so, it is a file-based command channel that needs no native code.
 8. How far can `GameUtils.SetGameTimeScale` go before the 10-step catch-up cap makes sim time non-linear, with and without S3SS's tick limiter changes?
