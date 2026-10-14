@@ -8,12 +8,42 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
 
-**PRIORITY NEXT SESSION (Rodney, 2026-10-14): find where the buy/build catalog (OBJD) data lives in memory.** It is the last address-space grower with no location: CAS parts have `CASPartCacheService::Init 0x5aedf0` (docs/08 §2.5), the catalog has nothing. No community fix maps it either (checked 2026-10-14): Catalogue Lag Fix is a LAYO-only UI edit, S3PP touches STBL/arenas/Mono hashes only, S3SS has no catalog patch, the recategorization/search mods are data or UX only. Counts: 3,906 CC OBJD (`0x319E4F1D`), 3,773 in the store set, 10,671 EA [verified scan]; cost per item [to measure]. Static first, no game needed:
+### Action plan (Rodney, 2026-10-15): three lanes, AI credits are the limit
+
+One game at a time, so the game lane is serial; the desk lane runs beside it. Start runs and read verdicts with as little AI as possible (no deep analysis unless a run fails or crashes). Details for each item are below or in the linked docs.
+
+**Lane G, game time, lowest AI (run in this order, back to back):**
+1. Save test matrix in SV/IP + travel for `kFastRefTable`, `[FootprintIndex]`, `[SaveFlush]` (`node tools/harness/save-matrix.ts`), then decide defaults (table below).
+2. M9 store items in use: place 20 objects, wear 20 CAS parts, diff `commitMB` (agent `place_objects`/`wear_parts`, repro `store-items-memory`).
+3. `cc-full` load variant, Store repacks (`offload-phase0.ts`).
+4. `s3pp-label-check` with `s3pp` off, then on (agent `label_check`); decide `s3pp` default.
+5. M3: address space after 30 min plus largest free block during a save (`/memory` CSV).
+6. M11 and M10 once lane M has built them (below).
+7. `[Alloc]` crash suspect: N runs with `[Alloc]` on, with and without `--taskstall` (crash 2026-10-14 11:58 PHT below).
+8. CAS on the community baseline: `nraas-mastercontroller` Compact View A/B; `GraphicsRules.sgr` `CASRenderTargetSize` 2048 -> 1024 (docs/17 §5.4 ranks 2-3).
+9. `watchdogidle` unroutable case on another lot (`bp-idle-unroutable`).
+10. Long-running save growth per checkpoint (task 8), unattended / overnight; needs a checkpoint loop (check whether one exists first).
+
+**Lane M, low to medium AI (small builds, then lane G runs them):**
+- M11 MB per Sim: wrap the debug `spawn <n>` / `exterminate <n>` (docs/06) in an agent action + `repros.json` entry.
+- M10 zoom out and pan: camera action (`campos`/`camtarget`, docs/06) + `repros.json` entry.
+- CAS freeze before the fill (kCasGrid FAIL 2026-10-14): run `cas_bench` and `managedstack` sampling during `cas_category hair` (docs/21 §4), name the frozen call.
+- Kept from earlier (approved 2026-10-15): seeded RNG parallel lane, desk steps 1-3 (details below).
+
+**Lane H, high AI: one at a time, in this order; finish and commit one before starting the next:**
+- H1 Catalog (OBJD) memory location (details below).
+- H2 Sim-thread map by owner and blocker (docs/23 #17 first step).
+- H3 Animation parallel-for: decompile `0x940430` callees for script/event calls (docs/20 item 2, docs/22).
+- H4 Mono JIT feasibility for the script VM (docs/04 F6: interpreter, no JIT).
+- H5 Query caches #7 height raycast `0x67E2B0` chain, #8 footprint quadtree `0x681CF0` (docs/20).
+- H6 Route search async (blocked by unlocked per-lot routing state, docs/18).
+
+**H1 detail (Rodney, 2026-10-14): find where the buy/build catalog (OBJD) data lives in memory.** It is the last address-space grower with no location: CAS parts have `CASPartCacheService::Init 0x5aedf0` (docs/08 §2.5), the catalog has nothing. No community fix maps it either (checked 2026-10-14): Catalogue Lag Fix is a LAYO-only UI edit, S3PP touches STBL/arenas/Mono hashes only, S3SS has no catalog patch, the recategorization/search mods are data or UX only. Counts: 3,906 CC OBJD (`0x319E4F1D`), 3,773 in the store set, 10,671 EA [verified scan]; cost per item [to measure]. Static first, no game needed:
 1. Managed side: from `game-copy/decompiled/UI/Sims3.UI/CatalogProductFilter.cs`, `ExpandableCatalogGrid.cs`, `BBCatalogPreviewPanelController.cs` and `Sims3.SimIFace.BuildBuy/`, list the native internal calls the buy/build catalog makes (map ICs with `game-copy/analysis/internal-calls-map.csv`).
 2. Native side: decompile those ICs (`tools/ghidra/DecompileTo.java`, depth 2) and look for `GetKeyList` with type `0x319E4F1D` on the resource manager, the same way the CASP cache was found; `StringXrefs.java` on catalog/thumbnail strings; check whether every OBJD is decoded at startup and kept, or only per catalog page.
 3. Write the result as a new section in docs/08 (§2.5 cache table row + open question 7), tagged verified/inferred; then plan measurement M9 (docs/17 §4: place 20 store objects, diff `commitMB`).
 
-**Also priority, quick in-game checks (Rodney, 2026-10-14; docs/17 §4 M10, M11):** build the agent actions + `repros.json` entries, run with the game:
+**Details for lanes G and M (2026-10-14/15; docs/17 §4 M10, M11):**
 - **M11, MB per Sim:** spawn 20 Sims, diff `commitMB`, remove them; count `Sim` objects vs `SimDescription`s. Decides the idea "off-screen Sims keep skeleton/footprint/clips but drop meshes and textures, rebuilt with a fade-in on screen" [inferred feasible for the render half only; textures already in VRAM via DXVK, CAS part data shared; rebuild cost lands in live mode = stutter risk, so it needs an in-load A/B on hitches]. Small MB per Sim: drop the idea.
 - **CAS / catalog baseline rule (Rodney, 2026-10-15):** every CAS, Buy/Build or catalog test and fix runs on top of the community fixes for that area, never on vanilla: `catalogue-lag-fix`, `cache-clear` (run before each cold run), `options-ini` (store off), `smoothpatch-package`, `s3pp`, `resource-cfg`, plus DXVK and S3SS (featured-items patch). All are default-on in `tools/setup/fixes.json` already; before a CAS run, check they are installed (installer `plan`) and record the set in the run notes. Our fixes count only for what is left over after them (docs/17 §5.4 rank 1). Optional A/B candidate on top: `nraas-mastercontroller` Compact View (default off, rank 2).
 - **Parallel lane, seeded RNG for repeatable tests (Rodney, 2026-10-15; docs/06 §8, open question 5):** run noise (~1-2%) is as big as the offload acceptance rule (~2%), so seeding cuts reruns [inferred: ~10-20% less test time]. Research with a sub-agent while the main lane works (static only; no edits under `mods/` or `tools/setup` while the game runs, per the parallel-agents rule):
