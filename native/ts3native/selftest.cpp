@@ -2,6 +2,7 @@
 #define TS3NATIVE_NO_DLLMAIN
 #include "ts3native.cpp"
 #include <assert.h>
+#include "savecompress-fake.h"
 
 static int __cdecl Hook() { return 7; }
 
@@ -522,8 +523,16 @@ static DWORD __fastcall FakeWrite(void*, void*, void*, int) {
     return 0;
 }
 static DWORD __fastcall FakeBackup(void*, void*, const wchar_t*) { g_svOrigBackups++; return 1; }
-static DWORD __fastcall FakeCopy(void*, void*, const wchar_t*, int) { return 1; }
-static DWORD __fastcall FakeFinal(void*, void*) { return 1; }
+static int g_svFlushes, g_svLoadCopies;  // the game's flush FUN_00AAF4B0 ran / the load copy ran
+static void __cdecl FakeFlush(const wchar_t*) { g_svFlushes++; }
+static void SvFlush() {  // steps 9 and 11 flush the new save folder
+    wchar_t p[MAX_PATH];
+    swprintf_s(p, L"%s\\Saves\\Foo.sims3", g_sv);
+    SaveFlushHook(p);
+}
+static DWORD __fastcall FakeCopy(void*, void*, const wchar_t*, int) { SvFlush(); return 1; }
+static DWORD __fastcall FakeFinal(void*, void*) { SvFlush(); return 1; }
+static DWORD __fastcall FakeLoadCopy(void*, void*, const wchar_t*, int) { g_svLoadCopies++; return 1; }
 static DWORD __fastcall FakeGame(void*, void*, void* info, int travel, int) {  // FUN_00AB1030's order of steps
     if (SaveInfoHook(NULL, NULL, (u8*)info, 0, travel)) return 2;
     SaveWriteHook(NULL, NULL, NULL, 1);
@@ -577,6 +586,7 @@ static void TestSaveWrite() {
 
     g_saveGameOrig = FakeGame; g_saveInfoOrig = FakeInfo; g_saveWriteOrig = FakeWrite;
     g_saveBackupOrig = FakeBackup; g_saveCopyOrig = FakeCopy; g_saveFinalOrig = FakeFinal;
+    g_saveFlushOrig = FakeFlush; g_loadCopyOrig = FakeLoadCopy;
     QueryPerformanceFrequency(&g_qpf);
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -631,6 +641,184 @@ static void TestSaveWrite() {
     SaveGameHook(NULL, NULL, info, 0, 0);
     assert(c.saveJobs == 5 && g_svOrigBackups == 4 && c.saveCount == 8);
     assert(RemoveTree(g_sv));
+}
+
+// --- save flush (phase 10): steps 9 and 11 flushes recorded during the save, replayed by a worker after it ---
+static void TestSaveFlush() {
+    Ts3nCounters& c = ts3native_counters;
+    static u8 info[0x1000];
+    swprintf_s((wchar_t*)(info + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+    c.saveMode = 0;
+    g_svName = L"Foo"; g_svTouch = false; g_svReachBackup = true;
+
+    // 1. not ready (no [SaveFlush]): the game flushes during the save, as before.
+    SvReset();
+    g_svFlushes = 0;
+    SaveGameHook(NULL, NULL, info, 0, 0);
+    assert(g_svFlushes == 2 && c.flushDeferred == 0 && c.flushJobs == 0 && !g_fj.thread);
+
+    // 2. mode 1: both flushes recorded, none by the game during the save; the worker flushes the 3 files twice.
+    c.flushReady = 1; c.flushMode = 1;
+    g_svFlushes = 0;
+    SaveGameHook(NULL, NULL, info, 0, 0);
+    assert(g_svFlushes == 0 && c.flushDeferred == 2 && c.flushJobs == 1 && g_fj.thread);
+    WaitForSingleObject(g_fj.thread, INFINITE);
+    assert(g_fj.files == 6 && g_fj.fails == 0 && c.flushFails == 0);
+
+    // 3. the next save waits for the worker first (here already done: no wait counted), then defers again.
+    SaveGameHook(NULL, NULL, info, 0, 0);
+    assert(c.flushDeferred == 4 && c.flushJobs == 2 && c.flushWaits == 0);
+
+    // 4. the load copy waits for the worker before it runs.
+    g_svLoadCopies = 0;
+    assert(LoadCopyHook(NULL, NULL, L"Foo", 1) == 1 && g_svLoadCopies == 1 && !g_fj.thread);
+
+    // 5. a flushed folder that is gone by then counts as a fail; mode 0 lets the game flush again.
+    SaveGameHook(NULL, NULL, info, 0, 0);
+    WaitForSingleObject(g_fj.thread, INFINITE);
+    assert(g_fj.fails == 0);
+    g_fj.n = 1;
+    swprintf_s(g_fj.path[0], L"%s\\gone", g_sv);
+    FlushMain(NULL);
+    assert(g_fj.fails == 1 && c.flushFails == 1);
+    c.flushMode = 0;
+    g_svFlushes = 0;
+    SaveGameHook(NULL, NULL, info, 0, 0);
+    assert(g_svFlushes == 2 && c.flushDeferred == 6 && !g_fj.thread);
+    c.flushReady = 0; c.saveMode = 1;
+    assert(RemoveTree(g_sv));
+}
+
+// --- save compress (phase 10): a fake package commit with a fake compressor; output identical with and without workers ---
+static LONG g_fkSlotCalls;  // the game's slot ran (bound, miss or verify)
+static u8 g_fkSalt;         // != 0: the workers' compressor gives other bytes (verify test)
+typedef void*(__fastcall* FkAllocFn)(void*, void*, DWORD, const char*, DWORD);
+typedef void(__fastcall* FkFreeFn)(void*, void*, void*, DWORD);
+static int FkCompressImpl(u8* dst, const u8* src, DWORD len, void* alloc, DWORD mode, u8 salt) {
+    void** vt = *(void***)alloc;  // takes its scratch tables like 0x4EC0A0 does, and writes them
+    void* h = len > 0x4000 ? ((FkAllocFn)vt[2])(alloc, NULL, 0x40000, "h", 0) : NULL;
+    void* t = ((FkAllocFn)vt[2])(alloc, NULL, ScWindowBytes(mode), "t", 0);
+    assert(t && (len <= 0x4000 || h));
+    memset(t, 0x5A, ScWindowBytes(mode));
+    if (h) memset(h, 0xA5, 0x40000);
+    const int n = 2 + (int)(len / 3) + (int)mode;
+    if (dst) {
+        dst[0] = (u8)(0x10 | mode); dst[1] = 0xFB;
+        for (int i = 0; i < n - 2; i++) dst[2 + i] = (u8)(src[((DWORD)i * 3) % len] ^ (u8)i ^ salt);
+    }
+    if (h) ((FkFreeFn)vt[3])(alloc, NULL, h, 0);
+    ((FkFreeFn)vt[3])(alloc, NULL, t, 0);
+    return n;
+}
+static int __cdecl FkCompressWorker(u8* dst, DWORD, const u8* src, DWORD len, void* alloc, DWORD mode) {
+    return FkCompressImpl(dst, src, len, alloc, mode, g_fkSalt);
+}
+static int __fastcall FkSlot(void* codec, void*, const u8* src, DWORD len, u8* dst, DWORD, DWORD flags) {  // as 0x4EC200
+    InterlockedIncrement(&g_fkSlotCalls);
+    if (!dst && (flags & 1)) return (int)((len * 20) >> 4) + 0x20;
+    return FkCompressImpl(dst, src, len, ((FkCodec*)codec)->alloc, ScModeOf(flags), 0);
+}
+static void* __fastcall FkHeapAlloc(void*, void*, DWORD n, const char*, DWORD) { return HeapAlloc(GetProcessHeap(), 0, n); }
+static void __fastcall FkHeapFree(void*, void*, void* p, DWORD) { HeapFree(GetProcessHeap(), 0, p); }
+static void* g_fkHeapVt[4] = {NULL, NULL, (void*)FkHeapAlloc, (void*)FkHeapFree};
+static void* g_fkHeap = g_fkHeapVt;
+
+static DWORD g_fkRnd = 4711;
+static DWORD FkRnd(DWORD n) { g_fkRnd = g_fkRnd * 1103515245 + 12345; return (g_fkRnd >> 8) % n; }
+static const int kFkN = 240;
+static u8* g_fkData[kFkN];
+static DWORD g_fkLen[kFkN];
+static u8* g_fkRef[kFkN];
+static int g_fkRefLen[kFkN];
+static u8* g_fkGot[kFkN];
+static int g_fkGotLen[kFkN];
+
+static void FkRun(int compression, u8** out, int* outLen) {
+    FkPkg p;
+    FkBuild(&p, g_fkData, g_fkLen, kFkN, compression);
+    g_fkOut = out;
+    g_fkOutLen = outLen;
+    ScCommitHook(&p, NULL);
+    assert(*(int*)(p.b + 0x2FC) == 0);
+    FkFree(&p);
+}
+static void FkCheckSame() {
+    for (int i = 0; i < kFkN; i++) {
+        assert(g_fkGotLen[i] == g_fkRefLen[i] && !memcmp(g_fkGot[i], g_fkRef[i], (size_t)g_fkRefLen[i]));
+        free(g_fkGot[i]);
+    }
+}
+
+static void TestSaveCompress() {
+    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && sizeof(Ts3nCounters) == 108 * 4, "v12 layout");
+    Ts3nCounters& k = ts3native_counters;
+    QueryPerformanceFrequency(&g_qpf);
+    g_scCompress = FkCompressWorker; g_scSlotOrig = FkSlot; g_scCommitOrig = FkCommit;
+    g_scLock = FkLock; g_scUnlock = FkUnlock;
+    g_scThreads = 4;
+    g_sb.maxBytes = 1 << 20;  // small window: the queue refills many times
+    g_fkCodecVt[1] = (void*)ScSlotHook;
+    g_fkCodec.vt = g_fkCodecVt;
+    g_fkCodec.alloc = &g_fkHeap;
+    int large = 0;
+    for (int i = 0; i < kFkN; i++) {
+        const DWORD kind = FkRnd(10);
+        g_fkLen[i] = kind < 3 ? 0x32 + FkRnd(kScMinLen - 0x32) : kind < 9 ? kScMinLen + FkRnd(300000) : 1000000 + FkRnd(1500000);
+        g_fkData[i] = (u8*)malloc(g_fkLen[i]);
+        for (DWORD j = 0; j < g_fkLen[i]; j++) g_fkData[i][j] = (u8)FkRnd(256);
+        large += g_fkLen[i] >= kScMinLen;
+    }
+
+    // 1. mode 0: the game's slot for every call (bound + compress per record); this is the reference.
+    k.compressMode = 0;
+    FkRun(1, g_fkRef, g_fkRefLen);
+    assert(g_fkSlotCalls == 2 * kFkN && k.compressBatches == 0);
+
+    // 2. mode 1: every large record served by a job, byte-identical; only bounds and small records reach the game's slot.
+    k.compressMode = 1;
+    g_fkSlotCalls = 0;
+    FkRun(1, g_fkGot, g_fkGotLen);
+    FkCheckSame();
+    assert(k.compressBatches == 1 && k.compressJobs == large && k.compressHits == large && k.compressMisses == 0);
+    assert(g_fkSlotCalls == 2 * kFkN - large && k.compressPeakMB <= 1 + 2 * 3);
+
+    // 3. the commit uses another mode than predicted (+0x20 = 1 predicts mode 2; flags 2 = mode 1): all misses, same bytes.
+    for (int i = 0; i < kFkN; i++) free(g_fkRef[i]);
+    k.compressMode = 0;
+    g_fkFlags = 2;
+    FkRun(1, g_fkRef, g_fkRefLen);  // mode 1 reference
+    k.compressMode = 1;
+    FkRun(1, g_fkGot, g_fkGotLen);
+    FkCheckSame();
+    g_fkFlags = 0;
+    assert(k.compressMisses == large && k.compressHits == large);
+
+    // 4. +0x20 = 3 (flags 2, predicted right), with a size-only call before the real one (codec plugin path): both
+    //    calls served by the same job.
+    g_fkSizeFirst = true;
+    FkRun(3, g_fkGot, g_fkGotLen);
+    FkCheckSame();
+    g_fkSizeFirst = false;
+    assert(k.compressHits == 3 * large && k.compressMisses == large);
+
+    // 5. verify: the workers' bytes differ; mismatches counted, the game's bytes used.
+    g_fkSalt = 1;
+    k.compressVerify = 1;
+    FkRun(3, g_fkGot, g_fkGotLen);
+    FkCheckSame();
+    assert(k.compressMismatches == large);
+    g_fkSalt = 0;
+    k.compressVerify = 0;
+
+    // 6. no compression on the package (+0x20 = 0): no batch; outside a batch the hook is the game's slot.
+    const LONG batches = k.compressBatches;
+    FkRun(0, g_fkGot, g_fkGotLen);
+    for (int i = 0; i < kFkN; i++) free(g_fkGot[i]);
+    g_fkSlotCalls = 0;
+    u8 dst[64];
+    assert(ScSlotHook(&g_fkCodec, NULL, g_fkData[0], 20, dst, 64, 2) == 2 + 20 / 3 + 1 && g_fkSlotCalls == 1 && k.compressBatches == batches);
+    assert(k.compressDirectCalls > 0 && k.compressCommits > 0 && k.compressCommitPending == kFkN);
+    for (int i = 0; i < kFkN; i++) free(g_fkRef[i]), free(g_fkData[i]);
 }
 
 // --- decompress (phase 6): random valid RefPack streams with every command type, then corrupted ones ---
@@ -940,9 +1128,11 @@ int main() {
     TestRouteBudget();
     TestRouteAsync();
     TestSaveWrite();
+    TestSaveFlush();
     TestDecompress();
     TestAlloc();
     TestWaterJps();
+    TestSaveCompress();
     puts("selftest ok");
     return 0;
 }

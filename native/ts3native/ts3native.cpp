@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.9.0"
+#define TS3NATIVE_VERSION "0.10.1"
 
 typedef unsigned char u8;
 
@@ -153,7 +153,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 83 int32 (v10).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 108 int32 (v12).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -247,8 +247,35 @@ struct Ts3nCounters {
     LONG waterJpsCellsK;          // cells they stepped over, units of 1024
     LONG waterJpsMismatches;      // verify: WaterJump and the game's jump differed
     LONG waterJpsFallbacks;       // mode 1 calls passed to the game's jump (dir > 7, oversized grid)
+    // v11: save package compression on workers and the save's flushes on a worker (docs/15 phase 10, savecompress.cpp, savewrite.cpp)
+    LONG compressReady;           // 1 when the commit call 0x4A850F and the codec slot 0xFB901C are hooked
+    volatile LONG compressMode;   // runtime switch, writable by test tools: 0 = the game compresses in the commit loop, 1 = workers ahead of it
+    volatile LONG compressVerify; // 1 = a served call also runs the game's compressor and uses its result (counts mismatches)
+    LONG compressBatches;         // commits run with mode 1
+    LONG compressJobs;            // records queued for the workers
+    LONG compressHits;            // codec calls answered from a finished job
+    LONG compressMisses;          // codec calls in a batch that ran the game's slot (no job, other mode, job failed)
+    LONG compressMismatches;      // verify: job output differed from the game's
+    LONG compressInMB;            // uncompressed MB compressed by jobs
+    LONG compressWaitMs;          // committing-thread time waiting for (or running) jobs, milliseconds
+    LONG compressLastMs;          // last batch: whole commit (FUN_004A7910), milliseconds
+    LONG compressPeakMB;          // most bytes in flight (copies + outputs), MB
+    LONG flushReady;              // 1 when the two flush calls and the load copy call are hooked
+    volatile LONG flushMode;      // runtime switch, writable by test tools: 0 = the game flushes during the save, 1 = a worker after it
+    LONG flushDeferred;           // flush calls recorded for the worker
+    LONG flushJobs;               // worker runs started
+    LONG flushWaits;              // times the sim thread had to wait for the worker (next save, travel, load)
+    LONG flushWaitMs;             // their total wait, milliseconds
+    LONG flushLastMs;             // last worker run, milliseconds
+    LONG flushFails;              // files the worker could not open or flush
+    // v12 (0.10.1): where save compression really runs (records are committed one by one when closed, docs/15 phase 10)
+    LONG compressCommits;         // calls of the commit hook 0x4A850F (any mode)
+    LONG compressCommitPending;   // pending records at the last of them
+    LONG compressDirectCalls;     // codec compress calls outside a batch (dst set), any thread
+    LONG compressDirectMs;        // their time in the game's compressor, milliseconds
+    LONG compressDirectMB;        // their input, MB
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -992,6 +1019,8 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget) {
 #include "decompress.cpp"
 #include "alloc.cpp"
 #include "waterjps.cpp"
+#include "savecompress.cpp"
+#include "footprint.cpp"
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
@@ -1022,12 +1051,15 @@ static void Run(HMODULE self) {
         keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini));
         if (asyncMode >= 0 && worker && keepLog) InstallAsync(asyncMode);
         keepLog = ApplySaveWrite(ini) || keepLog;
+        ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
         if (!g_getOptOrig)
             g_getOptOrig = (GetOptionFn)InstallDetour("Route_GetOption", ROUTE_GET_OPTION, kGetOptionPrologue, sizeof(kGetOptionPrologue), (void*)GetOptionHook);
         keepLog = ApplyDecompress(ini) || keepLog;
         keepLog = ApplyAlloc(ini) || keepLog;
         keepLog = ApplyWaterJps(ini) || keepLog;
+        keepLog = ApplySaveCompress(ini) || keepLog;
+        keepLog = ApplyFootprintIndex(ini) || keepLog;
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }

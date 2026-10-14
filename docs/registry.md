@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[68]`)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[71]`)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -42,9 +42,10 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 62-64 | `SpatialCache.cs`, `spatialcache` | lot object query cache hits, misses, clears on object destroy |
 | 65-66 | `FewerPlans.cs`, `routablecache` | routability cache hits, plans run and recorded |
 | 67 | `FewerPlans.cs`, `stuckcheckbusy` | 3 AM stuck checks skipped for busy Sims |
-| **68+** | next free | reserve here |
+| 68-70 | `RefTable.cs`, `fastreftable` | save identity tables converted, most entries in one table (on grow and Clear), table grows |
+| **71+** | next free | reserve here |
 
-Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[68]`) and `PatchHandlers.cs` (`?? new int[68]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
+Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[71]`) and `PatchHandlers.cs` (`?? new int[68]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
 ## ts3native counters (`ts3native_counters` export, `Ts3nCounters` in `native/ts3native/ts3native.cpp`)
 
@@ -62,8 +63,10 @@ Append-only struct of `LONG` (int32). `version` (offset 0) tells readers how man
 | v8 | 0.7.1 | 0xF0-0x100 | `hostCalls`, `planOffCalls`, `planOffFails`, `planOnCalls`, `planOnFails` (host calls proxied; plans per mode for A/B) |
 | v9 | 0.8.0 | 0x104-0x12C | `allocReady`, `allocMode` (switch, +0x108), `allocHitsK`, `allocMissesK`, `allocCachedK`, `allocPassedK`, `allocThreads`, `allocFlushed`, `allocDropped`, `allocShutdowns`, `allocOomRetries` (allocator cache; `K` = units of 1024) |
 | v10 | 0.9.0 | 0x130-0x148 | `waterJpsReady`, `waterJpsMode` (switch, +0x134), `waterJpsVerify` (switch), `waterJpsCallsK`, `waterJpsCellsK`, `waterJpsMismatches`, `waterJpsFallbacks` (water JPS) |
-| **v11** | next | 0x14C- | reserve here |
+| v11 | 0.10.0 | 0x14C-0x198 | `compressReady`, `compressMode` (switch, +0x150), `compressVerify` (switch, +0x154), `compressBatches`, `compressJobs`, `compressHits`, `compressMisses`, `compressMismatches`, `compressInMB`, `compressWaitMs`, `compressLastMs`, `compressPeakMB` (save package compression on workers), `flushReady`, `flushMode` (switch, +0x180), `flushDeferred`, `flushJobs`, `flushWaits`, `flushWaitMs`, `flushLastMs`, `flushFails` (save flushes on a worker) |
+| v12 | 0.10.1 | 0x19C-0x1AC | `compressCommits`, `compressCommitPending`, `compressDirectCalls`, `compressDirectMs`, `compressDirectMB` (where save compression runs: commit hook calls, codec compress calls outside a batch) |
+| **v13** | next | 0x1B0- | reserve here |
 
-v10 total: 83 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
+v12 total: 108 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
 
 Adding a version: append fields at the end of `Ts3nCounters` under a `// vN: ...` comment, set the first initializer value to N, update the "read N int32 (vN)" comment above the struct, bump `TS3NATIVE_VERSION`, add the `if (c.readS32() >= N) f.push(...)` line in `tools/probe/agent.js`, and add the row here. Runtime switches are `volatile LONG` and written by the probe (`/native?...`).
