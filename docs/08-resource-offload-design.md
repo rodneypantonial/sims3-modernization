@@ -385,6 +385,7 @@ These are ideas for after Phases 0 to 2 succeed. None of them is part of the cor
 4. How much memory does `CASPartCacheService` keep per CAS part, and is the in-memory part data freed after the cache package is built?
 5. Does the string-table layout fix in the Performance Patch touch the STBL factory we would see in the allocation-tag breakdown? Read its included source once downloaded.
 6. Does `DumpResourceCacheSummary` (`IC` at `0xec14e0`) do anything in the release build, or is it a stub like the `"Dump Resources"` debug command (which points to a shared empty function)?
+7. Where does the buy/build catalog (OBJD `0x319E4F1D`) data live in memory, is every OBJD decoded at startup and kept, and how much does each item cost? No address known and no community fix maps it (checked 2026-10-14). Next-session priority, steps in PLAN.md "Resume here".
 
 ## Sources
 

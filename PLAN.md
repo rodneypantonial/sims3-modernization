@@ -8,6 +8,15 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
 
+**PRIORITY NEXT SESSION (Rodney, 2026-10-14): find where the buy/build catalog (OBJD) data lives in memory.** It is the last address-space grower with no location: CAS parts have `CASPartCacheService::Init 0x5aedf0` (docs/08 §2.5), the catalog has nothing. No community fix maps it either (checked 2026-10-14): Catalogue Lag Fix is a LAYO-only UI edit, S3PP touches STBL/arenas/Mono hashes only, S3SS has no catalog patch, the recategorization/search mods are data or UX only. Counts: 3,906 CC OBJD (`0x319E4F1D`), 3,773 in the store set, 10,671 EA [verified scan]; cost per item [to measure]. Static first, no game needed:
+1. Managed side: from `game-copy/decompiled/UI/Sims3.UI/CatalogProductFilter.cs`, `ExpandableCatalogGrid.cs`, `BBCatalogPreviewPanelController.cs` and `Sims3.SimIFace.BuildBuy/`, list the native internal calls the buy/build catalog makes (map ICs with `game-copy/analysis/internal-calls-map.csv`).
+2. Native side: decompile those ICs (`tools/ghidra/DecompileTo.java`, depth 2) and look for `GetKeyList` with type `0x319E4F1D` on the resource manager, the same way the CASP cache was found; `StringXrefs.java` on catalog/thumbnail strings; check whether every OBJD is decoded at startup and kept, or only per catalog page.
+3. Write the result as a new section in docs/08 (§2.5 cache table row + open question 7), tagged verified/inferred; then plan measurement M9 (docs/17 §4: place 20 store objects, diff `commitMB`).
+
+**Also priority, quick in-game checks (Rodney, 2026-10-14; docs/17 §4 M10, M11):** build the agent actions + `repros.json` entries, run with the game:
+- **M11, MB per Sim:** spawn 20 Sims, diff `commitMB`, remove them; count `Sim` objects vs `SimDescription`s. Decides the idea "off-screen Sims keep skeleton/footprint/clips but drop meshes and textures, rebuilt with a fade-in on screen" [inferred feasible for the render half only; textures already in VRAM via DXVK, CAS part data shared; rebuild cost lands in live mode = stutter risk, so it needs an in-load A/B on hitches]. Small MB per Sim: drop the idea.
+- **M10, zoom out and pan:** max zoom, pan the town, log `commitMB` and largest free block; confirms distant lots stay imposters and how much lot streaming adds.
+
 **Save-speed work in progress (all built, off by default, nothing released yet; next release v0.1.2):**
 
 | Fix | Where | Result so far | Next |
