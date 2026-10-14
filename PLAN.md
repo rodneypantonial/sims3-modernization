@@ -10,6 +10,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 ### Action plan (Rodney, 2026-10-15): three lanes, AI credits are the limit
 
+**AI budget per usage window (Max 5x plan; Rodney, 2026-10-15):** lanes G + M 30%, lane H 50%, 20% kept for office work (not this project). Check usage (`/usage` in Claude Code) at the start of each session and after each lane-H item; stop project work when the 80% project share is used. Log each check in `docs/ai-usage.md` (date/time PHT, % used, lane, item). Lane G shares lane M's 30% because it is mostly run starts and verdict reads.
+
 One game at a time, so the game lane is serial; the desk lane runs beside it. Start runs and read verdicts with as little AI as possible (no deep analysis unless a run fails or crashes). Details for each item are below or in the linked docs.
 
 **Lane G, game time, lowest AI (run in this order, back to back):**
