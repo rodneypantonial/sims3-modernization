@@ -323,17 +323,17 @@ Size of what is copied: `Baseline-BP` is 33.3 MB (31.9 MB `.nhd`, 0.5 MB ExportD
 
 ### Where the save time goes (measured 2026-10-14)
 
-Bridgeport, `Baseline-BP` (35 MB save), three saves of 11.1-13.2 s (`[SaveWrite] Mode=1`). Save 2: native sim-thread stacks (`/simstack?frames=64`, 323 samples; stack-scan unwinder, so only leaf frames and named markers count). Save 3: C# stacks (`/managedstack`, 3,261 samples, time-weighted). Shares are rough (one save each).
+Bridgeport, `Baseline-BP` (35 MB save), three saves of 11.1-13.2 s (`[SaveWrite] Mode=1`). Save 2: native sim-thread stacks (`/simstack?frames=64`, 323 samples; stack-scan unwinder, so only leaf frames and named markers count). Save 3: C# stacks (`/managedstack`, 3,261 samples, time-weighted). Shares are rough (one save each). Native shares were counted per sample, but `/simstack` returns a blocked thread every 2-7 ms and a running one only every ~35 ms, so waits are overweighted ~10x; docs/25 re-weights by time (per-lot `Lot_Save` ~3.6 s of the ~4.1 s native window, footprint save ~1.2 s).
 
 | Part | Time | Evidence |
 |---|---|---|
 | Script serialization (C#, `LoadSaveManager.SaveGame` -> persisted-object writer) | ~6.3 s (~48%) | [measured] C# sampler. Inside: `ScriptCore.ReferenceHashtable.TryGetValue/TryAdd` (object identity tracking) ~2.5 s, reflection (`Object.GetType`, `MonoType.GetFields`, `MonoField.GetValue`, `RuntimeTypeHandle`, `PersistedClass.InitFieldList`) ~1.3 s, `FastStreamWriter.Write` ~0.6 s, rest interpreter |
 | Native world write (start of the save, ~4 s) | ~4-4.5 s | [measured] leaf frames: `FUN_006663c0` (called through `FUN_0063c690`, which also calls the per-lot routing object `FUN_0062eab0`; byte-swapping stream writer `FUN_004ddcc0`) [inferred: lot/routing world data], EA allocator `FUN_004e5e40` |
-| Sim thread waiting on another thread | ~0.9 s | [measured] `FUN_004e2760` = `WaitForSingleObject` wait (S3SS hooks it), near `Lock_Release` / `FUN_004a94c0` / `FUN_004ece50` (package code) [verified: decompile of 0x4E2760; owner of the lock unknown] |
+| Sim thread waiting on another thread | ~0.13-0.24 s (corrected; the count-based ~0.9 s overweighted waits ~10x, docs/25) | [measured] `FUN_004e2760` = `WaitForSingleObject` wait (S3SS hooks it), near `Lock_Release` / `FUN_004a94c0` / `FUN_004ece50` (package code) [verified: decompile of 0x4E2760; owner of the lock unknown] |
 | Resource compression | ~0.6 s | [verified] `FUN_004ec0a0` (RefPack header 0x10FB, window 0x1FFFF) -> core `FUN_004ebb90` |
 | Disk write, copy and flush (steps 6, 9, 11) | ~0.8 s | [measured] `FUN_00aaf4b0` flush, KERNELBASE at the end of the save; fast NVMe |
 
-**What follows:** the parts a worker could take without the script engine (compression, package write, copy and flush) are only about 1.5 s of ~12 s, and need our own DBPF writer: poor value. Half the save is C# serialization on the sim thread (Mono, cannot move, dead-ends #17). Better levers: fewer persisted objects (save cleanup; the life-event trim removes ~18% of script objects in BP), a cheaper `ReferenceHashtable` (identity lookups ~2.5 s per save) and cached reflection, then the native world write (~4 s, owner functions to be named) and the ~0.9 s lock wait.
+**What follows:** the parts a worker could take without the script engine (compression, package write, copy and flush) are only about 1.5 s of ~12 s, and need our own DBPF writer: poor value. Half the save is C# serialization on the sim thread (Mono, cannot move, dead-ends #17). Better levers: fewer persisted objects (save cleanup; the life-event trim removes ~18% of script objects in BP), a cheaper `ReferenceHashtable` (identity lookups ~2.5 s per save) and cached reflection, then the native world write (~4 s, owner functions to be named) and the footprint save scan (docs/25: ~1.2 s, quadratic). Measured 2026-10-14: trimming 26,161 empty life-event lists cut BP saves from 12.0 s to 10.7-11.6 s (two saves each, noisy).
 
 
 **No save-time numbers exist yet** (test E has never been run). The new hooks measure it: one log line per save with total, package write (step 5, includes the script serialization), backup, copy and final flush.
@@ -363,9 +363,9 @@ The whole backup step leaves the sim thread when the package write takes longer 
 ### Not offloaded, and why
 
 - Step 5 (package write incl. script state): walks live Mono objects and game state; must stay on the sim thread.
-- Step 6 (resource compression and index): runs inside the DBPF writer interleaved with its file offsets; offloading needs a new writer. Next: locate the compressor (vtable +0x3C path) and time it with the step-5 number before deciding.
-- Step 9 (copy the new save): needs the finished package and must be complete and flushed before success is reported; on a worker the sim thread would only wait.
-- Step 11: small.
+- Step 6 (resource compression and index): runs inside the DBPF writer interleaved with its file offsets; offloading needs a new writer. Update: the compression alone can run ahead on workers without a new writer, see Phase 10 `[SaveCompress]`.
+- Step 9 (copy the new save): needs the finished package and must be complete and flushed before success is reported; on a worker the sim thread would only wait. Update: the copy stays, its flush moves to a worker after the save (Phase 10 `[SaveFlush]`, with the failure cases).
+- Step 11: small. Its flush pass moves with step 9's (Phase 10).
 
 Next best options (not built): (1) make step 8 a rename of the old save instead of a copy (`<name>.sims3` -> `<name>.sims3.backup`; step 9 then finds no folder to delete). Same crash windows as the game (the game also deletes the save folder before copying the new one), no 33 MB copy at all, no worker. (2) Skip the second flush pass in step 11 for files step 9 just flushed. Both change the game's file operations, so they wait for the step timings.
 
@@ -523,3 +523,101 @@ Found on the way: on a grid 1 cell wide the game's jump recurses forever (stack 
 - A wrong jump point would change boat/swim routes (not memory safety: the loop only reads the two grids inside `w*h` and the callback's 16 bytes). Mitigated by the identical-result test on the game's own code and by `Verify=1` for the first runs.
 - Another mod patching the jump's code or the call at `0x6207FB` makes ours `SKIP`.
 - The counters use two interlocked adds per jump (~10-20 ns against ~1.4 us per jump).
+
+## Phase 10: save compression and save flushes off the sim thread (v0.10.0, `[SaveCompress]` and `[SaveFlush]` `Enabled=0` by default)
+
+Built and tested offline 2026-10-14, not run in game. Targets two parts of "Where the save time goes" (Phase 7): resource compression (~0.6 s) and the disk flushes (part of the ~0.8 s disk time). Sources `native/ts3native/savecompress.cpp` (compression) and `savewrite.cpp` (flushes); offline test `savecompress-test.cpp`, shared test fake `savecompress-fake.h`.
+
+### How the commit compresses [verified: decompile + disassembly]
+
+| What | Address | Evidence |
+|---|---|---|
+| Package commit `FUN_004A8500(this, 1)` (vtable `0xFB2600` +0x1C = `0x4A8D20`, which calls it) calls the record loop | call at `0x4A850F` `E8 FC F3 FF FF` -> `0x4A7910` (`__fastcall`, ecx = package, returns al) | disassembly |
+| Record loop `FUN_004A7910`: while the pending count `+0x2FC` is not 0, `vt+0x3C(*(leftmost+0x20))`; leftmost = `+0x2F0` | `0x4A7910` | disassembly |
+| Pending map: EASTL rbtree, anchor `+0x2EC` (right, left = leftmost, parent = root), count `+0x2FC`; node `+0` right, `+4` left, `+8` parent, `+0x10` key, `+0x20` record; increment `FUN_004E0B20` | | decompile |
+| `vt+0x3C` = `FUN_004A8E00`: takes `Lock_Acquire(pkg+0x270)`, finds the node, record class `+8 == 0x12E4A892` -> `FUN_004A8910`, then erases the node | `0x4A8E00` | decompile + disassembly |
+| `FUN_004A8910` (per record): if `+0x20` (compression) != 0 and the size is `0x32..0xF42400`: stream `record+0x28` (`vt+0x1C` size, `vt+0x28` seek(0,0), `vt+0x30` read(buf, size)) into a `RecordData` buffer from the package allocator `+0x10`, then `FUN_004A82C0` -> `FUN_004A7030` | `0x4A89AE`-`0x4A8A55` | disassembly |
+| `FUN_004A7030`: builds a RefPack codec (`0x4EBFD0`: vtable `0xFB9018`, allocator at +4), asks the bound `slot1(src, len, 0, 0, 1)` = `len*1.25+32`, allocates it ("PackedRecord"), compresses with `slot1(src, len, dst, bound, flags)`; flags: `+0x20 == 1` -> `0x10001` (1 on the codec-plugin path), `== 3` -> 2, else 2 (len <= 250,000) or 1. With codec plugins (`+0x390`) it first runs a size-only pass `slot1(src, len, 0, 0, 2)` | `0x4A70A8`-`0x4A727C` | disassembly |
+| Codec slot 1 `0x4EC200` (thiscall, `ret 14h`): mode = flags bit 1 ? 1 : bit 16 ? 2 : 0; dst 0 with bit 0 -> the bound; else `0x4EC0A0(dst, cap, src, len, *(codec+4), mode)` | `0x4EC200`; vtable slot `0xFB901C` holds `0x4EC200` | disassembly + exe bytes |
+| Compressor `0x4EC0A0` (cdecl): header `0x10FB` (`0x90FB` for len >= 16 MB), mode bit 0 clear -> `|0x4000` and window `0x3FFF`, else window `0x1FFFF`; scratch: hash `0x40000` bytes (len > 16 KB) and chain `window*4+4` from the allocator passed in (`vt+8`, freed with `vt+0xC`), a 1 KB `_alloca` table for len <= 16 KB; cores `0x4EBB90` (> 16 KB) and `0x4EB750`; `dst` 0 = count only; `cap` is never checked | `0x4EC0A0`-`0x4EC1F2` | disassembly |
+| No global data in `0x4EB340`-`0x4EC282` (outside the decoder): only memcpy/memset through the MSVCR80 imports and the alloca probe | | disassembly scan |
+
+So the compressor is re-entrant when it gets its own allocator: it reads only its arguments and writes only `dst` and its scratch.
+
+The save package uses `+0x20 == 1`: of the 3,348 compressed records in `Baseline-BP`, the game's own code reproduces all 3,348 stored byte streams exactly (3,256 with mode 2 = `0x50FB`, 75 with mode 1 = `0x10FB`, 17 where mode 0 gives the same bytes); 4,402 of 4,402 in `Baseline-IP`, 3,496 of 3,496 in `Baseline-SV` [verified offline]. The 75 `0x10FB` records (type `0x01661233`) do not fit the flags rule above for this package; they may come from another writer [inferred]. If the game compresses them in the save, they show up as misses.
+
+### What we built: `[SaveCompress]`
+
+- Hook 1: the call at `0x4A850F` (verified `E8` to `0x4A7910`) -> `ScCommitHook`. With `compressMode` 1, compression on (`+0x20 != 0`), the package writable (`+0x14` bit 1) and records pending, it starts a batch: under the package lock (`Lock_Acquire 0x4E16F0(pkg+0x270)`) it walks the pending map from the leftmost (the order the loop commits in); for each record of class `0x12E4A892` with 4 KB to 15.26 MB of data it does the seek(0,0) and read the game is about to do, into a private copy, and queues a job with the predicted mode. Then it calls the game's loop.
+- Workers (`Threads`, default 6, started at the first batch, 256 KB stacks) run the game's compressor `0x4EC0A0` on the copy into a private output buffer (`len*1.25+1056`), with an allocator object of our own (two cached `HeapAlloc` blocks per worker, made big enough before the call, since the game's code does not check its allocations). No game allocator, no game lock, no Mono.
+- Hook 2: vtable slot `0xFB901C` (verified to hold `0x4EC200`) -> `ScSlotHook`. Outside a batch, on another thread, for bound calls and for records under 4 KB it is the game's slot. In a batch it looks for a job with the same length, the same mode (from the call's flags) and the same bytes (`memcmp` of the whole input), waits for it (or runs it itself if no worker took it yet), and copies the output to `dst` if it fits `cap`; a size-only call gets the length and keeps the job for the real call. No job, a failed job, another mode or output > cap: the game's slot runs (a miss). So the bytes written are always the game's compressor's bytes.
+- Window: copies + outputs in flight are capped at `MaxMB` (32); each answered call frees its job and refills from the map (records already committed are skipped by count: the node `walked` places after the start's leftmost is `walked - committed` places after the current one). A record larger than the window still gets a job when nothing else is in flight.
+- One batch at a time; a commit inside a commit or on another thread runs plain. At the end of the commit, queued jobs are cancelled, running ones waited for, and all buffers freed.
+- Install checks: FNV-1a of the compressor code `0x4EB340-0x4EB3B0`, `0x4EB750-0x4EBFD0`, `0x4EC0A0-0x4EC282` = `0x86B12C94` (Steam 1.67; the decoder range that S3SS patches and phase 6's call site are left out), the call bytes at `0x4A850F`, the slot value. Any mismatch: `SKIP`, nothing written.
+
+Settings `[SaveCompress]`: `Enabled=0`, `Mode=1` (runtime switch `compressMode`, +0x150), `Verify=0` (+0x154: an answered call also runs the game's slot into `dst`, compares, counts `compressMismatches` and returns the game's result), `Threads=6` (1-8), `MaxMB=32` (4-256). Log per commit with jobs: `save compress: N records, J jobs (MB), hits, misses, run here, mismatches, commit ms, wait ms, peak MB`.
+
+### What we built: `[SaveFlush]`
+
+The step 9 copy (`FUN_00AAFC50`: delete the old save folder, `CopyFileW` the working copy, then `FUN_00AAF4B0` = `FlushFileBuffers` on every file) and step 11 (`1a5tf1l3.dat`, then the same flush over the save folder) stay on the sim thread; only the two flush calls move:
+- Call sites `0xAAFD8A` (in `FUN_00AAFC50`) and `0xAAF737` (in `FUN_00AAF5F0`), both `E8` to `0xAAF4B0` (cdecl, path) -> `SaveFlushHook`. While the `[SaveWrite]` hooks of step 9 (`0xAB1363`) and step 11 (`0xAB1410`) run on the saving thread and `flushMode` is 1, the hook records the path instead of flushing. The same function called anywhere else (the game's backup fallback, the load copy, the failure path) flushes as before.
+- After `FUN_00AB1030` returns, one worker replays the recorded calls in order (same files; opened `GENERIC_WRITE` with read/write/delete sharing). If the thread cannot start, the game's flushes run there, as before.
+- Waits: the next save (also autosave and the travel save, all through `SaveGameHook`) and the load copy (call `0xAB16ED`, `FUN_00AB0E80(name, 1)`, save -> working copy) wait for the worker first, so the game never deletes, renames or copies a save folder the worker still has open.
+
+Not moved: the copy itself. Its source is the working copy `CurrentGame.sims3`, which the game keeps using after the save; we have not found every writer of it, so a background copy could take bytes from after the save. The copy from the file cache is the cheap part; the flushes write the 33 MB to the disk [decided; the split is measured by the `copy`/`final` numbers below].
+
+Failure cases (the game's own order: step 8 flushes the `.backup`, step 9 deletes the old save and copies the new one):
+- Game crash or quit (`ExitProcess` ends the worker) after the save returned: no loss. Every byte was written into the OS file cache before the game reported success, and Windows writes it out on its own.
+- OS crash or power loss before the worker finished (well under a second to a few seconds after the save): files of the new save may be incomplete on disk, and `1a5tf1l3.dat` (written in step 11) may reach the disk before the `.nhd`. The `.backup` folder was flushed in step 8 and is intact. With the game's order the same event during the save itself loses the save folder too; the window is longer now.
+- A reader that opens a save file without write sharing (for example the load menu reading `Meta.data`) at the moment the worker flushes that file gets a sharing error. Before any load, the load copy waits for the worker.
+
+Settings `[SaveFlush]`: `Enabled=0` (needs `[SaveWrite] Enabled=1`, else `SKIP`), `Mode=1` (runtime switch `flushMode`, +0x180). The `save:` line ends with `flushes deferred N`; the worker logs `save flush: N calls, F files flushed on the worker, fails, ms`.
+
+Counters v11 (+0x14C): `compressReady, compressMode, compressVerify, compressBatches, compressJobs, compressHits, compressMisses, compressMismatches, compressInMB, compressWaitMs, compressLastMs, compressPeakMB, flushReady, flushMode, flushDeferred, flushJobs, flushWaits, flushWaitMs, flushLastMs, flushFails`; `agent.js nativeCounters` reads them for `version >= 11`.
+
+### Offline results (2026-10-14, i7-11800H, 32-bit /O2 build) [measured]
+
+`out\savecompress-test.exe "<path>\TS3W.exe" "<Saves>\<name>.sims3\<world>.nhd" [threads] [MaxMB] [+0x20]` copies the game's compressor (`0x4EB000-0x4ED000`) from the exe to its own address, points its three CRT calls at this process's CRT, decodes every record of the save, then checks:
+1. determinism: 507-653 records per save compressed with scratch tables full of junk and of zeros, plus the count-only pass: identical bytes and length;
+2. stored bytes: all compressed records of `Baseline-BP`, `-IP` and `-SV` reproduced exactly (above);
+3. pipeline: the whole package as one commit through a fake package with the game's layout (`savecompress-fake.h`), mode 0 (the game's slot, serial) vs mode 1: every record byte-identical, 0 misses.
+
+| Save | records | MB in | serial commit | 6 workers, MaxMB 32 | peak in flight |
+|---|---|---|---|---|---|
+| Baseline-BP | 3,511 | 139.2 | 1,086 ms | 328 ms (3.3x) | 38 MB |
+| Baseline-IP | 4,546 | 117.3 | 903 ms | 253 ms (3.6x) | 36 MB |
+| Baseline-SV | 3,598 | 109.5 | 893 ms | 274 ms (3.3x) | 37 MB |
+
+The serial number includes the test allocator filling scratch tables; the in-game compressor share is ~0.6 s (Phase 7 table). What stays on the committing thread in mode 1: reading the records (the game reads them again), the copy, the `memcmp` of each input and the output copy, about 0.1 s for 140 MB [inferred].
+
+`selftest.exe`: fake compressor and fake package: identical output with and without workers (240 records, 1 MB window, many refills), misses when the commit uses another mode than predicted, size-only call plus real call served by one job, verify counts mismatches and keeps the game's bytes, no batch without compression, the hook outside a batch is the game's slot; flushes recorded and replayed (6 files), no flush by the game during the save, the next save and the load copy wait, a gone folder counts a fail, mode 0 and "not ready" flush as before.
+
+### Expected gain [inferred]
+
+Compression ~0.6 s -> ~0.15-0.2 s on the sim thread (copy, compare, waits on the largest records; the 9 MB record alone takes ~40 ms on one worker). Flushes: the step 9 and step 11 flush passes leave the sim thread; their share of the ~0.8 s disk time is not measured yet (`copy` and `final` in the `save:` line, mode 0 vs 1). Together roughly 0.5-1 s of a ~12 s Bridgeport save.
+
+### How to test in game
+
+Back up `Documents\Electronic Arts\The Sims 3\Saves` first.
+1. Build, `install --only native-patches`; in `Game\Bin\ts3native.ini`: `[SaveWrite] Enabled=1`, `[SaveCompress] Enabled=1 Mode=1 Verify=1`, `[SaveFlush] Enabled=1 Mode=1`. Log: `OK   save compress: commit 0x004A850F, codec slot 0x00FB901C -> ScSlotHook, ...`, `OK   save flush: 3 call sites`, `save flush settings: Mode=1`.
+2. Load `Baseline-BP`, save as `TestSC-on`. Expect a `save compress:` line with `mismatches 0` and `hits` close to `jobs`, a `save:` line ending `flushes deferred 2`, and `save flush: 2 calls, ... 0 fails`; counters `compressMismatches 0`, `flushFails 0`.
+3. Proof of identical output: `Verify=1` with `mismatches 0` over whole saves (every answered record also compressed by the game and compared). Optional cross-check: pause, save as `TestSC-on`, set `compressMode` (+0x150) and `flushMode` (+0x180) to 0 through the probe, save as `TestSC-off` right after without unpausing, and compare the two `.nhd` files record by record (`save-stats.ts` counts equal; records with equal uncompressed bytes have equal compressed bytes).
+4. `Verify=0`, save again: compare `write` (the commit is inside it), `compressLastMs` and `compressWaitMs` between mode 0 and 1, and `copy` / `final` between `flushMode` 0 and 1.
+5. Reload `TestSC-on`: it loads, same household and Sims. Save twice in a row (the second may wait: `flushWaits`), and load another save right after saving (the load copy waits).
+6. Stop on any `MISMATCH` line, a crash in `ts3native.asi` or a save that does not load; triage against the change ledger.
+
+### Risks
+
+- A wrong answer from a job would write wrong bytes into the save. Mitigations: a job is used only for the same length, mode and full input bytes; the code is the game's own compressor (hash-checked); `Verify=1` for the first runs; the offline test reproduces every stored record of three saves.
+- The read-ahead calls the record stream's seek and read on the committing thread before the game does; the game seeks to 0 again before its own read [verified], so a memory stream gives the same bytes. A stream with side effects on read would break this [inferred: none seen; only class `0x12E4A892` records are read].
+- Address space at save time: up to `MaxMB` (more only while one record alone is over the window, up to 2.25x its size) plus ~0.8 MB scratch per worker; 38 MB peak offline with the defaults.
+- If the walk order were not the commit order, jobs would not be found: misses, the game compresses; slower, not wrong.
+- Flushes: see the failure cases above (OS crash or power loss window after the save; a sharing error for a reader during the flush of that file).
+- Another mod patching the compressor, the slot or the call sites makes ours `SKIP` (logged).
+
+### First in-game run (2026-10-14): no batch, and why [verified]
+
+- BP, two saves with `[SaveCompress] Enabled=1 Verify=1`: hooks installed, but `compressBatches 0`, no `save compress:` line. `[SaveFlush]` worked (2 flushes deferred per save, 6 files on the worker, 0 fails).
+- Cause: a save does not leave its records pending until the package commit. The record class (`0x12E4A892`, vtables near `0x4ADA10`) commits itself when the writer closes it: `0x4AD9F0` (close) and the destructors `0x4AE080`/`0x4AE3C0` call `package->vt+0x3C(record)` = `FUN_004A8E00` whenever `record+0x24` (open) is set, so each record is compressed and written on close, one at a time; the second DBPF vtable `0x1048DA0` (`FUN_00996630`) has the same commit and `+0x3C`. The commit hook at `0x4A850F` then finds few or no pending records. Exe scan: the codec (`0x4EBFD0`) is built for compression only in `FUN_004A7030`; the other users (`0x727950`, `0x72A150`, ...) decompress.
+- Consequence: there is no look-ahead at the commit. Compressing a record ahead of its close would need its bytes before the writer is done with it (reading the open stream moves its position) or deferring the record's commit to the package commit (different file layout, and a read-back of a deferred record would fail in `FUN_004A94C0`). Neither is done. `[SaveCompress]` stays off.
+- 0.10.1 adds counters v12 (`compressCommits`, `compressCommitPending`, `compressDirectCalls`, `compressDirectMs`, `compressDirectMB`) and one log line per save: `save compress: this save N codec compress calls outside a batch (MB in, ms), C commit calls (pending at the last: P)`. They give the real compression time per save and how many records are still pending at the commit before any further design.

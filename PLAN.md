@@ -6,7 +6,27 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Long-term goal: offload the sim thread (Rodney, 2026-10-14).** Move everything that can safely leave the game's single busy core (the sim thread) to other cores, so longer saves, more objects and more Sims scale instead of hitting that one core's limit. This needs a major architecture redesign and is a multi-step, long-term track (roadmap: docs/23 #17). Acceptance rule for offload changes: a change that moves measurable work off the sim thread is accepted even with no speed gain today, or a loss of up to ~2% in sim iterations/s, as long as it is stable (no crashes, no new stuck Sims, same results). Measure it as sim-thread ms/s moved off (route ms/s, stage ms/s), not only iterations/s. Losses over ~2% need a plan to win them back.
 
-## Resume here (updated 2026-10-14)
+## Resume here (updated 2026-10-14 evening, hand-off)
+
+**Save-speed work in progress (all built, off by default, nothing released yet; next release v0.1.2):**
+
+| Fix | Where | Result so far | Next |
+|---|---|---|---|
+| Fast ReferenceHashtable (`kFastRefTable`, switch `fastreftable`, counters 68-70) | `mods/ts3fixes/src/RefTable.cs`, `FastRefTable.cs`; offline test `node tools/selftest/reftable/run.ts` | startup probe ok; BP 12.7 -> 10.3 s (-19%), IP 11.6 -> ~10.0 s (-14%); OBJS byte-identical on/off; saves reload | matrix in SV/IP + travel, then default on |
+| Footprint owner index (`[FootprintIndex]`, export `ts3native_footprintMode`) | `native/ts3native/footprint.cpp`, docs/25 §7 | Verify ok (330 levels, 82 lots, 0 fallbacks); 0x046A7235 byte-identical mode 0/1; gain ~0.4 s inferred (index rebuilt per lot), not measurable over noise | matrix, then decide default |
+| Deferred flushes (`[SaveFlush]`, needs [SaveWrite]; flushMode +0x180) | `savewrite.cpp`, docs/15 Phase 10 | 2 flush calls deferred per save, 6 files, 0 fails; no gain on NVMe (helps slow disks, inferred) | matrix |
+| Parallel compression (`[SaveCompress]`) | `savecompress.cpp` | not possible without changing package layout (records compress on close); now measurement only: 0.85-0.9 s per BP save | user decision: leave off (recommended) |
+| All on together | | BP 13.1 -> 10.1 s (-23%) | |
+
+**Save test matrix** (`node tools/harness/save-matrix.ts`, docs/TESTING.md; rule: every save-path change passes it, CHANGELOG lists test count, cases, results): Bridgeport run 2026-10-14: control, identical, per-fix, overwrite, back-to-back, unpaused PASS; build-mode = game refuses saves there (skip); verify-counters fixed (compress check skip); reload: off-3 and on-1 (same paused moment) both load with 0 script errors in 60 s (a ReadBook "no carry state machine" error on the separate reload-1 save is the game, not us). Results in `docs/data/results/2026-10-14-save-matrix.md`. **To do:** Sunset Valley and Isla Paradiso full matrix; `--travel` for vacation, university and future (separate cases: same save function, different data); then v0.1.2 with the test table in CHANGELOG. `[FootprintIndex] Verify=1` in the installed ini for matrix runs (read at start). The reload check in the tool should save an off and an on save at the same moment and compare their errors (done by hand today with scratch `reload-errs.sh`).
+
+**Research done:** docs/25 (native world write: per-lot `Lot_Save`, quadratic footprint scan ~1.2 s; lock wait was a sampling artifact ~0.13 s), docs/26 (incremental/dirty-tree save: not worth it, script state is one global OBJS blob with visit-order indexes; ranked alternatives). Next save levers: cached reflection (~0.5-1 s), compressed-bytes cache (~0.25 s), life-event trim (opt-in, ~0.3-1.2 s).
+
+**Installed state at hand-off:** ts3native 0.10.1 with the repo ini (GC, WaterJps, Decompress, SaveWrite on; new sections off), ts3fixes with kFastRefTable off, S3PP stage profiler on. Test saves `Matrix-*`, `Test-*` in Saves (deletable). Saves backup: `D:\Sims3-backup\saves-2026-10-14`.
+
+**Harness notes:** agents must never drive the running game (one did today and overlapped a timing run); probe `nativeexport?name=..&value=..&offset=..` flips ts3native exports/counter fields; `tools/harness/save-diff.ts A B` diffs saves resource by resource; resource type d84e7fc6 changes on every save.
+
+## Earlier today (2026-10-14)
 
 **Releases:** v0.1.0 (ts3fixes + ts3native [GC], [WaterJps]) and v0.1.1 (+ [Decompress], [SaveWrite]) on GitHub; `.github/workflows/build.yml` drafts a release per tag and refuses ini sections outside the stable list; `CHANGELOG.md` holds the player notes.
 
