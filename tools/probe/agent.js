@@ -488,6 +488,15 @@ function routeLockReport() {
 }
 
 rpc.exports = {
+  // One exported ts3native DWORD by name (e.g. ts3native_footprintMode); value 0|1 writes it first. Null when missing.
+  nativeExport(name, value, offset) {
+    const m = Process.findModuleByName('ts3native.asi');
+    const e = m === null ? null : m.findExportByName(name);
+    if (e === null) return null;
+    const p = e.add(offset || 0); // offset: a field of ts3native_counters, e.g. compressMode +0x150
+    if (value !== null) p.writeU32(value);
+    return { name, value: p.readU32() };
+  },
   net(start) {
     if (start) netStart();
     return { since: net.started && Math.round((Date.now() - net.started) / 1000), hooked: net.hooked.length, calls: net.calls,
@@ -534,6 +543,11 @@ rpc.exports = {
       'allocThreads', 'allocFlushed', 'allocDropped', 'allocShutdowns', 'allocOomRetries'); // 0.8.0: [Alloc] EA allocator cache (docs/15 phase 8, +0x104..)
     if (c.readS32() >= 10) f.push('waterJpsReady', 'waterJpsMode', 'waterJpsVerify', 'waterJpsCallsK', 'waterJpsCellsK', 'waterJpsMismatches',
       'waterJpsFallbacks'); // 0.9.0: [WaterJps] water-grid jump as one loop (docs/15 phase 9, +0x130..)
+    if (c.readS32() >= 11) f.push('compressReady', 'compressMode', 'compressVerify', 'compressBatches', 'compressJobs', 'compressHits',
+      'compressMisses', 'compressMismatches', 'compressInMB', 'compressWaitMs', 'compressLastMs', 'compressPeakMB', 'flushReady', 'flushMode',
+      'flushDeferred', 'flushJobs', 'flushWaits', 'flushWaitMs', 'flushLastMs', 'flushFails'); // 0.10.0: [SaveCompress] + [SaveFlush] (docs/15 phase 10, +0x14C..)
+    if (c.readS32() >= 12) f.push('compressCommits', 'compressCommitPending', 'compressDirectCalls', 'compressDirectMs',
+      'compressDirectMB'); // 0.10.1: where save compression runs (docs/15 phase 10, +0x19C..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });

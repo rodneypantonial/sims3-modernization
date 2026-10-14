@@ -52,6 +52,8 @@ Quick checks of a trip shortcut: `node tools/harness/verify-shortcut.ts --name r
 
 Run B on a throwaway save first. `tests-be.ts --self-check` tests parsing without the game.
 
+**Save safety matrix** (before releasing a save-path fix): with a world loaded, `node tools/harness/save-matrix.ts [--cases a,b] [--travel]` (`--list` for the cases, `--self-check` without the game). In one paused load it switches the save fixes at runtime (ts3fixes `fastreftable`, ts3native footprint index, save compress, save flush) and compares saves resource by resource: `control` (off/off: which resource types change on every save), `identical` (all off vs all on), `per-fix` (each fix alone), `overwrite` (`.backup` equals the previous save), `back-to-back`, `unpaused`, `build-mode`, `verify-counters`, `reload` (prints the restart and load commands, then `--reload-check`) and, opt-in, `travel`. Every save is a new `Matrix-<world>-*` (Baseline-* refused; about 20 saves, several GB, delete them after). Results: `probe-out/save-matrix/<date>.jsonl` and `docs/data/results/<date>-save-matrix.md`.
+
 **Milestone:** `node tools/harness/milestone.ts [--worlds sv,bp,ip] [--runs 1] [--minutes 10] [--label X]` runs a restart, then per world: load, test B, profile; it writes one table against the no-mod baselines to `docs/data/milestone-<label>-<date>.md`. `--report` rebuilds the table from existing data. Full per-world runs are for milestones only; single fixes use repros and in-load A/B.
 
 Other tools: `travel-trip.ts` (travel legs), `save-stats.ts` / `save-sources.ts` (save growth by resource type and by script class), `offload-phase0.ts` (load memory with and without CC), `tools/probe/gc-read.mjs` (GC counters), `tools/probe/managed-sample.mjs` (C# sampler on its own).
