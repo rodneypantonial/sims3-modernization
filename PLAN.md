@@ -28,6 +28,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Crash 2026-10-14 11:58 PHT** (`xcpt ... 11.58.36`): ACCESS_VIOLATION writing to code page 0x00694690 from anonymous code 0x080469db (called from FUN_0091a440 <- FUN_00930380), 11 s into a profile run right after a `--taskstall` run, with [Alloc] on. Did not recur in 4 later sessions with [Alloc] off and no `--taskstall`. Suspects: [Alloc] heap corruption, or Frida hooks (taskstall unhook + profiler attach). Next: a long [Alloc] run without `--taskstall`.
 
+**Save time breakdown (2026-10-14, docs/15 "Where the save time goes"):** ~12 s save in BP = C# script serialization ~6.3 s (ReferenceHashtable identity lookups ~2.5 s, reflection ~1.3 s), native world write ~4 s, lock wait ~0.9 s, compression ~0.6 s, disk/flush ~0.8 s. Offloading the package write would win only ~1.5 s; next levers: fewer persisted objects, cheaper ReferenceHashtable/reflection, name the native world-write functions.
+
 **Harness gotchas found:** `--taskstall` makes the stutter profiler refuse to run (0xD7FC60 already detoured: no it/s numbers); `cycle.ts --save` cannot load from inside a world (restart first); `bp-overwatch-stuckcheck` reads its counter baseline after the steps.
 
 ## Resume here (2026-10-13, end of session)

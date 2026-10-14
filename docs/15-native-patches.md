@@ -321,6 +321,21 @@ Offload candidate #2. Built and self-tested 2026-10-13, not run in game. Code: `
 
 Size of what is copied: `Baseline-BP` is 33.3 MB (31.9 MB `.nhd`, 0.5 MB ExportDB, 0.9 MB TravelDB; docs/09 §6). So every ordinary save copies about **33 MB twice** (old save to `.backup`, working copy to the save) and flushes about 66 MB, plus a second flush pass in step 11.
 
+### Where the save time goes (measured 2026-10-14)
+
+Bridgeport, `Baseline-BP` (35 MB save), three saves of 11.1-13.2 s (`[SaveWrite] Mode=1`). Save 2: native sim-thread stacks (`/simstack?frames=64`, 323 samples; stack-scan unwinder, so only leaf frames and named markers count). Save 3: C# stacks (`/managedstack`, 3,261 samples, time-weighted). Shares are rough (one save each).
+
+| Part | Time | Evidence |
+|---|---|---|
+| Script serialization (C#, `LoadSaveManager.SaveGame` -> persisted-object writer) | ~6.3 s (~48%) | [measured] C# sampler. Inside: `ScriptCore.ReferenceHashtable.TryGetValue/TryAdd` (object identity tracking) ~2.5 s, reflection (`Object.GetType`, `MonoType.GetFields`, `MonoField.GetValue`, `RuntimeTypeHandle`, `PersistedClass.InitFieldList`) ~1.3 s, `FastStreamWriter.Write` ~0.6 s, rest interpreter |
+| Native world write (start of the save, ~4 s) | ~4-4.5 s | [measured] leaf frames: `FUN_006663c0` (called through `FUN_0063c690`, which also calls the per-lot routing object `FUN_0062eab0`; byte-swapping stream writer `FUN_004ddcc0`) [inferred: lot/routing world data], EA allocator `FUN_004e5e40` |
+| Sim thread waiting on another thread | ~0.9 s | [measured] `FUN_004e2760` = `WaitForSingleObject` wait (S3SS hooks it), near `Lock_Release` / `FUN_004a94c0` / `FUN_004ece50` (package code) [verified: decompile of 0x4E2760; owner of the lock unknown] |
+| Resource compression | ~0.6 s | [verified] `FUN_004ec0a0` (RefPack header 0x10FB, window 0x1FFFF) -> core `FUN_004ebb90` |
+| Disk write, copy and flush (steps 6, 9, 11) | ~0.8 s | [measured] `FUN_00aaf4b0` flush, KERNELBASE at the end of the save; fast NVMe |
+
+**What follows:** the parts a worker could take without the script engine (compression, package write, copy and flush) are only about 1.5 s of ~12 s, and need our own DBPF writer: poor value. Half the save is C# serialization on the sim thread (Mono, cannot move, dead-ends #17). Better levers: fewer persisted objects (save cleanup; the life-event trim removes ~18% of script objects in BP), a cheaper `ReferenceHashtable` (identity lookups ~2.5 s per save) and cached reflection, then the native world write (~4 s, owner functions to be named) and the ~0.9 s lock wait.
+
+
 **No save-time numbers exist yet** (test E has never been run). The new hooks measure it: one log line per save with total, package write (step 5, includes the script serialization), backup, copy and final flush.
 
 ### What is offloaded (Mode=1)
