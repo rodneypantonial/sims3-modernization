@@ -86,8 +86,8 @@ address,name,type,comment
 0x00593590,SimRender_TripleBufferSync,function,[verified: function entry in our Ghidra database] EnterCriticalSection wait; 0.6% <docs/20>
 0x00593E60,RenderMessageBuffer_Post,function,"[verified: function entry in our Ghidra database] <docs/21, 22>"
 0x00596450,ResourceConfig_LoadResourceCfg,function,[verified: function entry in our Ghidra database] Also 0x5961C0 <docs/08>
-0x005992D0,JobManager_ReadTimeslices,function,[verified: function entry in our Ghidra database] References the [Timeslices] names [inferred name] <docs/04>
-0x00599CF0,JobManager_JobThread,function,[verified: function entry in our Ghidra database] Engine worker pool thread; no routing jobs run here {thread proc} <docs/18>
+0x005992D0,JobManager_ReadTimeslices,function,"[verified: function entry in our Ghidra database] JobManagerService::Init (service vtable 0xFD9810 slot +0x10): JobManager_Init(1) = one generic worker, main job-thread record mask 0x80000001, sets [0x11CE2CC], registers Timeslicing/JobManager +0xCC; old name kept <docs/04, 36>"
+0x00599CF0,JobManager_JobThread,function,"[verified: function entry in our Ghidra database] = CreateJobThread (JobManager vtable +0x14): (mask, createOsThread, index) record; with an OS thread named JobThread%i, entry 0x599200; old name kept <docs/18, 36>"
 0x0059AF50,STBL_Find,function,[verified: function entry in our Ghidra database] S3PP StblBucketLayoutTuning range <docs/17 §8>
 0x0059C5B0,LocStrSvc_GetString_A,function,[verified: function entry in our Ghidra database] S3PP LocalizedStringCache detours it <docs/17 §8>
 0x0059F6C0,STBL_Clear,function,[verified: function entry in our Ghidra database] <docs/17 §8>
@@ -2269,3 +2269,74 @@ address,name,type,comment
 0x00EC4C60,IC_GameUtils_WorldFileSearchFreeSearchImpl,icall,[verified: script binding table] ScriptCore.GameUtils::GameUtils_WorldFileSearchFreeSearchImpl
 0x00EC4CE0,IC_GameUtils_CreateCSVFileImpl,icall,[verified: script binding table] ScriptCore.GameUtils::GameUtils_CreateCSVFileImpl
 0x00EC4D50,IC_GameUtils_CreateCSVFile_ListImpl,icall,[verified: script binding table] ScriptCore.GameUtils::GameUtils_CreateCSVFile_ListImpl
+0x00599160,JobManager_Get,function,[verified: function entry in our Ghidra database] Returns the JobManager interface [0x11CE2CC] <docs/36>
+0x00599170,JobManager_Init,function,"[verified: function entry in our Ghidra database] Vtable +0x04: calling-thread record, then one OS JobThread%i per set bit of the mask argument <docs/36>"
+0x005991D0,JobManager_BindThread,function,[verified: function entry in our Ghidra database] Vtable +0x1C: sets a record's thread id to the caller <docs/36>
+0x00599200,JobThread_Proc,function,"[verified: function entry in our Ghidra database] JobThread%i entry: RunJobs(record, 0, 0), blocks for ever {thread proc} <docs/36>"
+0x00599220,Job_GetState,function,[verified: function entry in our Ghidra database] Job state (+0x24) under the JobManager lock <docs/36>
+0x005995D0,JobManager_Shutdown,function,[verified: function entry in our Ghidra database] Vtable +0x08: destroys job threads and drains the queues <docs/36>
+0x00599620,JobManager_CreateJob,function,"[verified: function entry in our Ghidra database] Vtable +0x10: Services/JobManager/Job, state 1, mask -1, returns job+8 <docs/28, 36>"
+0x00599720,JobManager_ExecuteJob,function,[verified: function entry in our Ghidra database] Runs job fn (+0x10) with the lock dropped; completion and dependents <docs/36>
+0x00599920,JobQueue_InsertByPriority,function,[verified: function entry in our Ghidra database] Sorted insert on job+0x48 <docs/36>
+0x00599970,JobManagerService_ctor,function,"[verified: function entry in our Ghidra database] Service id 0x2A8D18B, vtable 0xFD9810; +0xD0 single-threaded flag, +0xCC timeslice 5 <docs/36>"
+0x00599A10,JobManagerService_Update,function,"[verified: function entry in our Ghidra database] Main-thread service slot +0x1C: RunJobs(main record, timeslice deadline, nonblock) <docs/36>"
+0x00599E00,JobManager_FindThreadByMask,function,[verified: function entry in our Ghidra database] Vtable +0x20 <docs/36>
+0x00599E60,JobManager_RunJobsLocked,function,"[verified: function entry in our Ghidra database] Pump loop: own queue, shared queue JM+0x60 for bit-31 records, deadline (QPC at +0x18), nonblock, single {thiscall (rec, deadline, nonblock, single)} <docs/28, 36>"
+0x00599FC0,JobManager_ReadyJob,function,[verified: function entry in our Ghidra database] Routes a ready job: mask -1 to the shared queue; else first record with a matching mask <docs/36>
+0x0059A190,JobManager_Submit,function,[verified: function entry in our Ghidra database] Created job to ready or to the dependency wait list JM+0x58 <docs/36>
+0x0059A220,JobManager_WaitLocked,function,[verified: function entry in our Ghidra database] Waits for a job; job threads run their own queue meanwhile <docs/25, 36>
+0x0059A350,Job_Submit,function,[verified: function entry in our Ghidra database] Interface wrapper of 0x59A190 <docs/28, 36>
+0x0059A430,JobManager_RunJobs,function,"[verified: function entry in our Ghidra database] Vtable +0x24: lock + 0x599E60; sim pump call at 0xD81FC3 passes deadline 0 {thiscall, ret 0xC} <docs/28, 36>"
+0x0059A500,JobManager_Wait,function,[verified: function entry in our Ghidra database] Lock wrapper of 0x59A220 <docs/25, 36>
+0x0059A540,Job_Cancel,function,[verified: function entry in our Ghidra database] [inferred name] <docs/36>
+0x0059A8B0,JobManager_DestroyJobThread,function,[verified: function entry in our Ghidra database] Vtable +0x18 <docs/36>
+0x0059A990,Job_Release,function,[verified: function entry in our Ghidra database] Refcount drop; destroy on last <docs/36>
+0x0059A9F0,Job_CancelTree,function,[verified: function entry in our Ghidra database] JobManager/DepsToCancel [inferred name] <docs/36>
+0x00FD97A4,vt_JobManager,data,[verified: bytes match the Steam 1.67 exe] JobManager interface vtable (+0x10 CreateJob ... +0x24 RunJobs) <docs/36>
+0x00FD9810,vt_JobManagerService,data,[verified: bytes match the Steam 1.67 exe] Service vtable (+0x10 Init 0x5992D0 +0x1C Update 0x599A10) <docs/36>
+0x00FD9744,g_jobManagerLock,data,[verified: referenced in our Ghidra database] Static lock for every JobManager list <docs/36>
+0x011CE2CC,g_jobManager,data,[verified: referenced in our Ghidra database] JobManager interface pointer <docs/28, 36>
+0x011D8A8C,g_simThreadId,data,[verified: referenced in our Ghidra database] Sim thread id (set by 0x7D9A00) <docs/28, 33, 36>
+0x011D8A88,g_mainThreadId,data,[verified: referenced in our Ghidra database] Main thread id (set by 0x7D99E0) <docs/28, 36>
+0x011D6778,g_simThreadStarted,data,[verified: referenced in our Ghidra database] Set by the Simulator thread after script host start <docs/36>
+0x004E2F30,EAThread_Begin,function,"[verified: function entry in our Ghidra database] _beginthreadex suspended; params +4 stack, +8 priority, +0xC ideal CPU, +0x14 name; ResumeThread <docs/29, 35, 36>"
+0x004E2E30,EAThread_Entry,function,[verified: function entry in our Ghidra database] Thread entry: names the thread (0x406D1388) and calls fn(arg) {thread proc} <docs/36>
+0x004E31A0,EAThread_BeginRunnable,function,[verified: function entry in our Ghidra database] Same for a runnable object (vtable +4 Run) <docs/36>
+0x004E30A0,EAThread_EntryRunnable,function,[verified: function entry in our Ghidra database] {thread proc} <docs/36>
+0x004E2C50,EAThread_SetIdealProcessor,function,[verified: function entry in our Ghidra database] SetThreadIdealProcessor modulo CPU count <docs/36>
+0x004E2AF0,EAThread_SetPriority,function,[verified: function entry in our Ghidra database] SetThreadPriority with fallback <docs/36>
+0x004E2760,EASemaphore_Wait,function,[verified: function entry in our Ghidra database] WaitForSingleObject with a GetTickCount deadline <docs/25, 36>
+0x004E2810,EASemaphore_Post,function,[verified: function entry in our Ghidra database] [inferred name] <docs/36>
+0x004E2210,EAThreadPool_Init,function,"[verified: function entry in our Ghidra database] Pool params (min, max <= 16, start, idle ms), starts threads <docs/36>"
+0x004E2080,EAThreadPool_SetThreadCount,function,[verified: function entry in our Ghidra database] Threads/ThreadPool/ThreadInfo <docs/36>
+0x004E1DF0,EAThreadPool_WorkerProc,function,[verified: function entry in our Ghidra database] Pool worker loop {thread proc} <docs/36>
+0x004E9100,CallbackProcessor_Add,function,[verified: function entry in our Ghidra database] Starts the CallbackProcessor thread on first use [inferred name] <docs/36>
+0x004F35B0,Stopwatch_Init,function,[verified: function entry in our Ghidra database] Stopwatch with unit mode (3 us / 4 ms inferred) <docs/36>
+0x004F34F0,Stopwatch_SetDeadline,function,[verified: function entry in our Ghidra database] Deadline = QPC + count / units-per-tick at +0x18 <docs/36>
+0x00401CA0,RwFileSystem_StartThread,function,[verified: function entry in our Ghidra database] Starts 0x401BE0 [inferred name] <docs/36>
+0x00401BE0,RwFileSystem_ThreadProc,function,"[verified: function entry in our Ghidra database] Request queue under lock 0xF97F84 [inferred name] {thread proc} <docs/36>"
+0x004DB220,FileWatcher_ThreadProc,function,[verified: function entry in our Ghidra database] Started by 0x4DB290 [inferred role] {thread proc} <docs/03, 36>
+0x00893660,SIGSThreadJobManager_CreatePool,function,"[verified: function entry in our Ghidra database] SIGS/ThreadJobManager/mpThreadPool: min 3, max 16, start 3, idle 500 <docs/36>"
+0x00893D90,SIGSThreadJobManager_ctor,function,[verified: function entry in our Ghidra database] SIGS/tThreadJobContainer <docs/36>
+0x00893EC0,SIGSThreadJobManager_PopJob,function,[verified: function entry in our Ghidra database] [inferred name] <docs/36>
+0x008942F0,SIGSThreadJobManager_RunLoop,function,[verified: function entry in our Ghidra database] Calls JobRunner_Loop [inferred name] <docs/36>
+0x007D98C0,RemoteCall_Dispatch,function,"[verified: function entry in our Ghidra database] (selector, async): inline on the target thread, else job mask 4 (sim) or 1 (main) {thiscall, ret 8} <docs/28, 36>"
+0x007D9840,RemoteCall_JobFn,function,[verified: function entry in our Ghidra database] Job body of a remote call <docs/36>
+0x007D99F0,GetSimThreadId,function,[verified: function entry in our Ghidra database] Returns [0x11D8A8C] <docs/33, 36>
+0x007D99D0,GetMainThreadId,function,[verified: function entry in our Ghidra database] Returns [0x11D8A88] <docs/36>
+0x007D9A00,SetSimThreadId,function,[verified: function entry in our Ghidra database] <docs/36>
+0x007D99E0,SetMainThreadId,function,[verified: function entry in our Ghidra database] <docs/36>
+0x007D9A10,IsSingleThreaded,function,[verified: function entry in our Ghidra database] main id == sim id <docs/36>
+0x00ABE9C0,PostRemoteMethodCall_LotAdd,function,[verified: function entry in our Ghidra database] Async post of AddLotObjectsToScene to the sim thread <docs/28, 36>
+0x00ABEA50,PostRemoteMethodCall_LotRemove,function,[verified: function entry in our Ghidra database] Async post of 0xAB4C00 to the sim thread <docs/28, 36>
+0x0082AA70,RunOnSimThreadSync,function,[verified: function entry in our Ghidra database] Job mask 4 + wait; caller 0x835110 <docs/36>
+0x0082ACF0,RunOnMainThreadSync,function,[verified: function entry in our Ghidra database] Job mask 1 + wait; caller 0x835110 <docs/36>
+0x0076B1B0,ScriptThreadService_ctor,function,[verified: function entry in our Ghidra database] Scripting/Service/Thread <docs/36>
+0x0076B610,ScriptThreadService_Init,function,"[verified: function entry in our Ghidra database] Starts the Simulator thread (512 KB, ideal CPU 1) or binds the sim id to the caller <docs/36>"
+0x0076B470,SimulatorThread_Proc,function,[verified: function entry in our Ghidra database] Simulator thread: sets sim id; host start; host run loop {thread proc} <docs/36>
+0x0059ECC0,Service_ctor,function,"[verified: function entry in our Ghidra database] Base engine service (id, x); vtable 0xFDDE44 <docs/33, 36>"
+0x0059ED20,ServiceList_Update,function,[verified: function entry in our Ghidra database] Main-thread service slot +0x1C <docs/28, 36>
+0x0059ED70,ServiceList_SimUpdate,function,[verified: function entry in our Ghidra database] Sim-thread service slot +0x20 (4 calls in Simulate) <docs/36>
+0x0059EFE0,ServiceList_Find,function,[verified: function entry in our Ghidra database] By id <docs/36>
+0x00EC9C20,App_ReadMultithreaded,function,"[verified: function entry in our Ghidra database] [Script] Multithreaded; MT/ST/SP switches [inferred] <docs/03, 36>"
+0x00EC6D90,App_ReadTimeslices,function,[verified: function entry in our Ghidra database] [Timeslices] four rows of four values <docs/04, 36>

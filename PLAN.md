@@ -279,7 +279,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
      | M-CORE1 | World, terrain, lots (heights, lot streaming) | large | medium | 1 | ~45 min | partial (docs/28 §5, H5 height cache) |
      | M-CORE2 | Object model: scene entities, components, object creation | large | hard | 2 | ~90 min | todo |
      | M-CORE3 | Resource system and packages: index, RefPack, caches, resource lock `0xFB2CD0` | large | medium | 1 | ~45 min | partial (docs/08) |
-     | M-CORE4 | Scheduler and JobManager: sim stages, remote-call pump `0x59A430`, job threads | medium | medium | 1 | ~45 min | partial (docs/28 G12, G13) |
+     | M-CORE4 | Scheduler and JobManager: sim stages, remote-call pump `0x59A430`, job threads | medium | medium | 1 | ~50 min | **done** ([docs/36](docs/36-scheduler-jobs.md)): one JobManager lock, masks 1/2/4/-1, workers `JobThread0` + `JobThread5`; sim pump has no deadline and also drains the shared queue; only ThreadedObjects is time-sliced; job system ~1-4 ms/s on the sim thread [measured]; candidate C1 = pump deadline (small patch), measure with `[LotStream]` first |
      | M-CORE5 | CAS and Sim builder: outfits, `ObjectDesignerService` lock `0x0106B874` | large | medium-hard | 1-2 | ~45-90 min | partial (docs/21) |
      | M-CORE6 | Save and load path | large | — | 0 | — | done (docs/15, 25, 26) |
      | M-CORE7 | Routing and pathfinding | large | — | 0 | — | done (docs/18) |
