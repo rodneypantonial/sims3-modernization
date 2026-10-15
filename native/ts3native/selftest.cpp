@@ -750,7 +750,7 @@ static void FkCheckSame() {
 }
 
 static void TestSaveCompress() {
-    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 129 * 4 && offsetof(Ts3nCounters, icLockReady) == 0x1DC, "v15 layout");
+    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 159 * 4 && offsetof(Ts3nCounters, icLockReady) == 0x1DC && offsetof(Ts3nCounters, rgReady) == 0x204 && offsetof(Ts3nCounters, rgUnlocked) == 0x21C && offsetof(Ts3nCounters, rgJob) == 0x24C, "v16 layout");
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);
     g_scCompress = FkCompressWorker; g_scSlotOrig = FkSlot; g_scCommitOrig = FkCommit;
@@ -1174,6 +1174,127 @@ static void TestIcLock() {
     DeleteCriticalSection(&cs);
 }
 
+// --- route gate measurement: owner tracking of a recursive lock, outermost unlocked gate entries, dead frames ---
+static CRITICAL_SECTION g_rgFakeCs;
+static LONG __fastcall RgFakeAcquire(void* lock, void*, const DWORD*) {  // like 0x4E16F0: returns the recursion count
+    EnterCriticalSection(&g_rgFakeCs);
+    return ++*(LONG*)((u8*)lock + 0x20);
+}
+static LONG __fastcall RgFakeRelease(void* lock, void*) {
+    const LONG r = --*(LONG*)((u8*)lock + 0x20);
+    LeaveCriticalSection(&g_rgFakeCs);
+    return r;
+}
+static u8 g_rgLockObj[0x28], g_rgOtherObj[0x28];
+static HANDLE g_rgHeld, g_rgGo;
+static DWORD WINAPI RgHolder(void*) {
+    const DWORD inf = 0xFFFFFFFF;
+    LockAcquireHook(g_rgLockObj, NULL, &inf);
+    SetEvent(g_rgHeld);
+    WaitForSingleObject(g_rgGo, INFINITE);
+    LockReleaseHook(g_rgLockObj, NULL);
+    return 0;
+}
+
+static void TestRouteGate() {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG me = (LONG)GetCurrentThreadId();
+    const DWORD inf = 0xFFFFFFFF;
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = RgFakeAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    InitializeCriticalSection(&g_rgCs);
+    // inner: mov eax,42; ret.  outer (stdcall, 1 arg): mov eax,0; call inner; ret 4
+    u8* code = (u8*)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    static const u8 kInner[5] = {0xB8, 0x2A, 0x00, 0x00, 0x00}, kOuter[5] = {0xB8, 0x00, 0x00, 0x00, 0x00};
+    u8* inner = code;
+    u8* outer = code + 16;
+    memcpy(inner, kInner, 5);
+    inner[5] = 0xC3;
+    memcpy(outer, kOuter, 5);
+    outer[5] = 0xE8;
+    *(LONG*)(outer + 6) = (LONG)(inner - (outer + 10));
+    outer[10] = 0xC2; outer[11] = 0x04; outer[12] = 0x00;
+    g_rgTramp[0] = InstallDetour("gate outer", (DWORD)(uintptr_t)outer, kOuter, 5, (void*)RgStub0);
+    g_rgTramp[1] = InstallDetour("gate inner", (DWORD)(uintptr_t)inner, kInner, 5, (void*)RgStub1);
+    assert(g_rgTramp[0] && g_rgTramp[1]);
+    typedef int(__stdcall* OuterFn)(int);
+    typedef int(__cdecl* InnerFn)();
+    const OuterFn Outer = (OuterFn)(void*)outer;
+    const InnerFn Inner = (InnerFn)(void*)inner;
+
+    k.rgReady = 7;
+    assert(Outer(5) == 42 && k.rgEntries == 0);  // lock not learned yet: pass-through, nothing counted
+    g_rgLock = g_rgLockObj;
+    assert(Outer(5) == 42 && k.rgEntries == 2 && t_rg.n == 0);
+    assert(k.rgUnlocked[0] == 1 && k.rgUnlocked[1] == 0);  // the nested inner entry is not outermost
+    assert(Inner() == 42 && k.rgUnlocked[1] == 1 && k.rgJob[0] == 0 && k.rgJob[1] == 0);
+
+    // recursive hold: still owned after the inner release, free after the outer one; only the outermost acquire counts
+    assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 1 && LockAcquireHook(g_rgLockObj, NULL, &inf) == 2);
+    assert(k.rgAcquires == 1 && k.rgOwnerTid == me);
+    assert(LockReleaseHook(g_rgLockObj, NULL) == 1 && k.rgOwnerTid == me);
+    assert(Outer(5) == 42 && Inner() == 42 && k.rgUnlocked[0] == 1 && k.rgUnlocked[1] == 1 && k.rgEntries == 6);
+    assert(LockReleaseHook(g_rgLockObj, NULL) == 0 && k.rgOwnerTid == 0);
+    assert(Outer(5) == 42 && k.rgUnlocked[0] == 2);
+    // any other lock is not tracked
+    assert(LockAcquireHook(g_rgOtherObj, NULL, &inf) == 1 && k.rgAcquires == 1 && k.rgOwnerTid == 0);
+    assert(LockReleaseHook(g_rgOtherObj, NULL) == 0);
+
+    // another thread holds it: our entries still count, its release frees the owner
+    g_rgHeld = CreateEventW(NULL, TRUE, FALSE, NULL);
+    g_rgGo = CreateEventW(NULL, TRUE, FALSE, NULL);
+    HANDLE t = CreateThread(NULL, 0, RgHolder, NULL, 0, NULL);
+    WaitForSingleObject(g_rgHeld, INFINITE);
+    assert(k.rgOwnerTid != 0 && k.rgOwnerTid != me && k.rgAcquires == 2);
+    assert(Outer(5) == 42 && k.rgUnlocked[0] == 3);
+    SetEvent(g_rgGo);
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    CloseHandle(g_rgHeld);
+    CloseHandle(g_rgGo);
+    assert(k.rgOwnerTid == 0);
+
+    // a route-worker job runs: the same entries also count as job entries
+    g_callerTid = 1234;
+    assert(Inner() == 42 && k.rgUnlocked[1] == 2 && k.rgJob[1] == 1);
+    g_callerTid = 0;
+
+    // frames left without returning: an entry at or above a frame's return slot drops it (it is outermost again)
+    DWORD stack[20] = {};
+    stack[10] = 0x111;
+    RgEnter(0, &stack[10]);
+    assert(t_rg.n == 1 && stack[10] == (DWORD)(uintptr_t)RgLeaveThunk && k.rgUnlocked[0] == 4);
+    RgEnter(1, &stack[5]);  // deeper: nested, not counted
+    assert(t_rg.n == 2 && k.rgUnlocked[1] == 2);
+    RgEnter(1, &stack[12]);  // above both: they are dead
+    assert(t_rg.n == 1 && k.rgUnlocked[1] == 3 && t_rg.f[0].ret == 0);
+    t_rg.n = 0;
+    // 16 open frames: a 17th entry is counted as untracked and its return address left alone
+    for (int i = 0; i < 17; i++) RgEnter(1, &stack[19 - i]);
+    assert(t_rg.n == 16 && k.rgUntracked == 1 && stack[3] == 0 && k.rgUnlocked[1] == 4);
+    t_rg.n = 0;
+
+    // every stub pushes its own site index and jumps through its own trampoline slot
+    for (int i = 0; i < RG_SITES; i++) {
+        const u8* s = (const u8*)(void*)kRgStubs[i];
+        const DWORD slot = (DWORD)(uintptr_t)&g_rgTramp[i];
+        bool push = false, jmp = false;
+        for (int j = 0; j < 40; j++) {
+            push |= s[j] == 0x6A && s[j + 1] == i;
+            jmp |= s[j] == 0xFF && s[j + 1] == 0x25 && *(const DWORD*)(s + j + 2) == slot;
+        }
+        assert(push && jmp);
+    }
+
+    k.rgReady = 0;
+    g_rgLock = NULL;
+    g_lockOrig = savedLock;
+    VirtualFree(code, 0, MEM_RELEASE);
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 int main() {
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -1206,6 +1327,7 @@ int main() {
     TestSaveCompress();
     TestHeightCache();
     TestIcLock();
+    TestRouteGate();
     puts("selftest ok");
     return 0;
 }

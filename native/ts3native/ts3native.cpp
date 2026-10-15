@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.2"
+#define TS3NATIVE_VERSION "0.10.3"
 
 typedef unsigned char u8;
 
@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 129 int32 (v15).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 159 int32 (v16).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -300,8 +300,17 @@ struct Ts3nCounters {
     LONG icLockLastTid;           // last owner
     LONG icLockLeaveWaiters;      // unlocks with at least one thread waiting (Leave has to wake it)
     LONG icLockCallback;          // [0x11EE6CC] (0xDA5970's callback) at the first enter after it was set
+    // v16: routing gate measurement (docs/18 H6 step S2a, routegate.cpp), no behaviour change
+    LONG rgReady;                 // bit 0: Lock_Acquire hooked, bit 1: Lock_Release hooked, bit 2: all 12 gate sites hooked
+    LONG rgLock;                  // world+0x918, learned from Route_PlanLocked (0 until the first plan)
+    LONG rgOwnerTid;              // thread holding world+0x918 now, 0 = free
+    LONG rgAcquires;              // outermost acquires of world+0x918 (Lock_Acquire returned recursion count 1)
+    LONG rgEntries;               // gate-site entries seen once the lock is known (all threads, nested too): the hooks' cost
+    LONG rgUntracked;             // entries not tracked because the thread's 16-frame return stack was full
+    LONG rgUnlocked[12];          // per site (docs/18 S0 table order): outermost gate entries by a thread not holding +0x918
+    LONG rgJob[12];               // the same entries made while a route-worker or async job runs
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -805,8 +814,17 @@ static u8 PlanCached(void* world, void* edx, int* outList, int* starts, int* goa
     return r;
 }
 
+// [RouteGate] (routegate.cpp): the routing lock world+0x918, set from every plan while the gate measurement is on
+static void* volatile g_rgLock;
+
 static u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent,
                                     DWORD doPlan, u8* opts, int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
+    if (ts3native_counters.rgReady == 7 && g_rgLock != (u8*)world + 0x918) {  // a new world (load, travel) has a new lock
+        g_rgLock = (u8*)world + 0x918;
+        ts3native_counters.rgLock = (LONG)(uintptr_t)g_rgLock;
+        ts3native_counters.rgOwnerTid = 0;  // holds of the old lock are over; the new one is tracked from its next acquire
+        Log("route gate: routing lock %p (thread %lu)", g_rgLock, GetCurrentThreadId());
+    }
     InterlockedIncrement(&ts3native_counters.calls);
     ULONGLONG now = GetTickCount64();
     MaybeLogCounters(now);
@@ -939,7 +957,18 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
 // finite deadlines, an absolute GetTickCount): try-lock (deadline 0 = one TryEnter/0 ms wait in the original) in a loop,
 // running the job's managed calls in between. A finite deadline that passes ends with one original call with it (one
 // last try; the original's own result, -2 = timed out).
+static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline);
+// [RouteGate] (routegate.cpp) owner tracking for world+0x918: success returns the recursion count (> 0), -1/-2 = failed
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
+    const LONG r = LockAcquireAsync(lock, edx, deadline);
+    if (lock == g_rgLock && r > 0) {
+        if (r == 1) InterlockedIncrement(&ts3native_counters.rgAcquires);
+        ts3native_counters.rgOwnerTid = (LONG)GetCurrentThreadId();
+    }
+    return r;
+}
+
+static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline) {
     if (g_async.state != A_RUNNING || *deadline == 0 || GetCurrentThreadId() != g_async.owner) return g_lockOrig(lock, edx, deadline);
     static const DWORD kTry = 0;
     LONG r = g_lockOrig(lock, edx, &kTry);
@@ -1026,9 +1055,10 @@ static bool ApplyRouteBudget(const wchar_t* ini) {
 }
 
 // One detour serves all three: cache lookup on the calling thread, then the original there or on the worker, under a budget.
+// [RouteGate] needs it only to learn the routing lock (all three off: a plain pass-through).
 // Returns true when installed (the log must then stay open for the periodic counters and the watchdog).
-static bool InstallPlanDetour(bool cache, bool worker, bool budget) {
-    if (!cache && !worker && !budget) return false;
+static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
+    if (!cache && !worker && !budget && !gate) return false;
     g_planOrig = (PlanLockedFn)InstallDetour("Route_PlanLocked", ROUTE_PLAN_LOCKED, kPlanLockedPrologue, sizeof(kPlanLockedPrologue), (void*)PlanLockedHook);
     if (!g_planOrig) { ts3native_counters.windowMs = 0; return false; }
     ts3native_counters.budgetReady = budget && PatchCostSites(kCostSites, kCostFns);
@@ -1050,6 +1080,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget) {
 #include "heightcache.cpp"
 #include "gcthreads.cpp"
 #include "iclock.cpp"
+#include "routegate.cpp"
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
@@ -1078,8 +1109,10 @@ static void Run(HMODULE self) {
         bool worker = ApplyRouteWorker(ini);
         const int asyncMode = ReadRouteAsync(ini);
         if (asyncMode >= 0 && !worker && !(worker = StartWorker())) Log("FAIL route async: worker thread start (err %lu)", GetLastError());
-        keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini));
+        const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
+        keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini), gate);
         if (asyncMode >= 0 && worker && keepLog) InstallAsync(asyncMode);
+        if (gate) InstallRouteGate(g_planOrig != NULL);
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
