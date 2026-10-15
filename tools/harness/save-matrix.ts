@@ -287,6 +287,8 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
   const r = await ag(cmd, args);
   if (!r.ok) throw new Error(`${cmd}: ${r.error}`);
   log(`${cmd} ${JSON.stringify(r.result)}`);
+  // the trip is a queued interaction: it never starts while the clock is paused (save() pauses; 2026-10-15 IP run)
+  await ag('set_speed', { speed: 'fast' });
   let n = 0, w = '';
   await until(`left ${from}`, 900, async () => {
     if (++n % 3 === 0) await dialogs();

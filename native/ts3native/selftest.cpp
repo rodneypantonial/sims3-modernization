@@ -750,7 +750,7 @@ static void FkCheckSame() {
 }
 
 static void TestSaveCompress() {
-    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 115 * 4, "v13 layout");
+    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 119 * 4, "v14 layout");
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);
     g_scCompress = FkCompressWorker; g_scSlotOrig = FkSlot; g_scCommitOrig = FkCommit;

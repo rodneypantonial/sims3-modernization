@@ -550,6 +550,7 @@ rpc.exports = {
       'compressDirectMB'); // 0.10.1: where save compression runs (docs/15 phase 10, +0x19C..)
     if (c.readS32() >= 13) f.push('heightReady', 'heightMode', 'heightCalls', 'heightHits', 'heightMisses', 'heightRebuilds',
       'heightMismatches'); // 0.10.2: terrain height cache (docs/20 §4b, +0x1B0..)
+    if (c.readS32() >= 14) f.push('gcCheckReady', 'gcOwnerTid', 'gcForeignAllocs', 'gcForeignTid'); // 0.10.2: GC thread check (docs/29 §4.5, +0x1CC..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });

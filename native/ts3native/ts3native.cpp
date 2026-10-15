@@ -109,6 +109,8 @@ void* InstallDetour(const char* name, DWORD target, const u8* prologue, size_t l
     return tramp;
 }
 
+static DWORD g_mainTid;  // thread that loaded us (Run)
+
 // --- Phase 1: Boehm GC (docs/13-gc-tuning.md) ---
 static const DWORD GC_IS_INITIALIZED = 0x011F30D0;  // set at the end of GC_init (0xE4E160)
 static const DWORD BLOCKS_PER_MB = 256;              // GC heap blocks are 4 KB
@@ -153,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 115 int32 (v13).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 119 int32 (v14).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -282,8 +284,13 @@ struct Ts3nCounters {
     LONG heightMisses;            // ran the raycast and stored the result
     LONG heightRebuilds;          // cell rebuilds (each drops every entry)
     LONG heightMismatches;        // Verify=1: hits whose cached height differed from the raycast
+    // v14: GC allocation thread check (docs/29 §4.5, gcthreads.cpp), measurement only
+    LONG gcCheckReady;            // bit 0: GC_allocobj detoured, bit 1: GC_alloc_large detoured
+    LONG gcOwnerTid;              // first thread that reached a GC slow path
+    LONG gcForeignAllocs;         // slow-path calls from any other thread (a latent heap race when > 0)
+    LONG gcForeignTid;            // last such thread
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1030,10 +1037,12 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget) {
 #include "savecompress.cpp"
 #include "footprint.cpp"
 #include "heightcache.cpp"
+#include "gcthreads.cpp"
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
     bool keepLog = false;
+    g_mainTid = GetCurrentThreadId();  // DllMain of the ASI: the exe's main thread
     DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
     if (!n || n >= MAX_PATH) return;
     wchar_t* dot = wcsrchr(path, L'.');
@@ -1070,6 +1079,7 @@ static void Run(HMODULE self) {
         keepLog = ApplySaveCompress(ini) || keepLog;
         keepLog = ApplyFootprintIndex(ini) || keepLog;
         keepLog = ApplyHeightCache(ini) || keepLog;
+        keepLog = ApplyGcThreadCheck(ini) || keepLog;
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }
