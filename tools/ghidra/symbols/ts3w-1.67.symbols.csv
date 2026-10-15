@@ -2548,3 +2548,38 @@ address,name,type,comment
 0x0059EFE0,ServiceList_Find,function,[verified: function entry in our Ghidra database] By id <docs/36>
 0x00EC9C20,App_ReadMultithreaded,function,"[verified: function entry in our Ghidra database] [Script] Multithreaded; MT/ST/SP switches [inferred] <docs/03, 36>"
 0x00EC6D90,App_ReadTimeslices,function,[verified: function entry in our Ghidra database] [Timeslices] four rows of four values <docs/04, 36>
+0x005887A0,App_IdleIfNotForeground,function,[verified: function entry in our Ghidra database] Sleep(10) unless the foreground window is ours <docs/41>
+0x00594230,GameClock_Advance,function,"[verified: function entry in our Ghidra database] game dt = real dt x scale, clamped, unless paused; lock 0xFD7C84 <docs/41>"
+0x00594300,GameClock_SetPauseFlags,function,[verified: function entry in our Ghidra database] clock +0x40 |= bits; MainLoop bit 4 when device +0x8D <docs/41>
+0x00594330,GameClock_ClearPauseFlags,function,[verified: function entry in our Ghidra database] clock +0x40 &= ~bits <docs/41>
+0x005943C0,GameClock_IsPaused,function,[unverified: from our docs only] lock 0xFD7C84 reader; callers IsPausedImpl <docs/41>
+0x005943F0,GameClock_FrameTick,function,"[verified: function entry in our Ghidra database] QPC real dt per main-loop iteration, then GameClock_Advance <docs/41>"
+0x00593440,FrameDb_GetReadPair,function,[verified: function entry in our Ghidra database] slots read and read+1 of the 3-slot frame ring <docs/41>
+0x005934C0,FrameDb_Get,function,[verified: function entry in our Ghidra database] Services/FrameDatabase singleton <docs/41>
+0x00593560,FrameDb_SetFixedStepFlag,function,[verified: function entry in our Ghidra database] +0xFC under lock +0x48 <docs/41>
+0x00593600,FrameDb_PublishFrame,function,"[verified: function entry in our Ghidra database] sim: write index +1 mod 3, count +1, drop oldest above cap 2 (3 fixed step) <docs/41>"
+0x005937B0,FrameDb_DrainEvents,function,[verified: function entry in our Ghidra database] main: swap message lists under +0xD0 and run each 0x50-byte message <docs/41>
+0x00593D60,FrameDb_ctor,function,[verified: function entry in our Ghidra database] Services/FrameDatabase/EventList <docs/41>
+0x00593EC0,FrameDbService_Create,function,[verified: function entry in our Ghidra database] Services/FrameDatabase/Service <docs/41>
+0x00693660,FrameDb_AdvanceRenderClock,function,"[verified: function entry in our Ghidra database] render time += dt clamped to [tA, tB], returns lerp factor <docs/41>"
+0x006933E0,FrameDb_SetFixedStep,function,[verified: function entry in our Ghidra database] fixed render step (capture) <docs/41>
+0x00693780,FrameDb_ConsumeAndInterpolate,function,"[verified: function entry in our Ghidra database] main: TryEnter +0x48, consume frames, drain messages, interpolate objects <docs/41>"
+0x006E2120,RenderingJobs_Advance,function,[unverified: from our docs only] RenderingJobs deque step under lock 0xFF7700 <docs/41>
+0x006E3250,RenderSystem_ctor,function,"[verified: function entry in our Ghidra database] Renderer/RenderSystem/RenderingJobs, CondemnedResources, GlobalShaderSettings <docs/41>"
+0x006E33F0,RenderingJobs_Pop,function,[unverified: from our docs only] RenderingJobs deque under lock 0xFF7700; Renderer_BeginFrame and RemoteCall_JobFn <docs/41>
+0x006E3620,RenderSystemService_Update,function,[verified: RenderSystem service vtable 0xFF7D84 slot +0x1C] calls FrameDb_ConsumeAndInterpolate at 0x6E3653 <docs/41>
+0x006E3C60,RenderSystemService_Create,function,[verified: function entry in our Ghidra database] Services/RenderSystem <docs/41>
+0x006E4130,Renderer_RunDeferredCallbacks,function,[unverified: from our docs only] drains a callback list in Renderer_BeginFrame <docs/41>
+0x006E8330,Renderer_Get,function,[verified: function entry in our Ghidra database] [0x11D1860] <docs/41>
+0x006E8810,Renderer_EndFrame,function,[verified: function entry in our Ghidra database] JobManager_Wait on the frame jobs after Present <docs/41>
+0x006E8920,Renderer_SetRenderTime,function,[verified: function entry in our Ghidra database] renderer +0x370 <docs/41>
+0x006EBA90,Renderer_ChooseFrameJobs,function,[verified: function entry in our Ghidra database] sets +0x28E/+0x28F/+0x29C job flags <docs/41>
+0x006EBB70,Renderer_BeginFrame,function,"[verified: function entry in our Ghidra database] RenderingJobs drain, pre-passes, submits up to 5 frame jobs <docs/41>"
+0x0072F1C0,ResourceSystem_Get,function,[verified: function entry in our Ghidra database] [0x11D3E28]; vtable +0x58 gates the 10 FPS loading cap <docs/41>
+0x009DE140,VideoCapture_RenderFrame,function,[unverified: from our docs only] renders through Frame_RenderCallback (present 0) <docs/41>
+0x009E0C70,VideoCapture_WriteAudio,function,[unverified: from our docs only] 0x2004-sample chunks; sets the fixed render step <docs/41>
+0x009E1B70,VideoCapture_Get,function,[unverified: from our docs only] [0x11E9AF0] <docs/41>
+0x00EC6A80,LoadState_CreateState,function,[verified: function entry in our Ghidra database] Misc/LoadState/* tags <docs/41>
+0x00EC6C30,LoadState_Update,function,[verified: function entry in our Ghidra database] state vtable +0xC once per main-loop iteration <docs/41>
+0x00ECAA65,MainLoop_loading_cap_100ms,label,[verified: bytes match the Steam 1.67 exe] FLD [0x10F5B10] = 100.0 ms stopwatch compare <docs/41>
+0x006E3653,RenderSystem_call_FrameDbConsume,label,[verified: bytes match the Steam 1.67 exe] CALL 0x693780 <docs/41>
