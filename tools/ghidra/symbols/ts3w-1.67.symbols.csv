@@ -2650,3 +2650,31 @@ address,name,type,comment
 0x011CD080,g_UTFWinWindowManager,data,[verified: decompiled in our Ghidra database] Window manager object [name inferred] <docs/43>
 0x00FBA4D8,g_UTFWinPendingTexturesLock,data,[verified: decompiled in our Ghidra database] Lock taken by UTFWin_PendingTexturesPush <docs/43>
 0x01088330,g_ThumbnailManagerLock,data,[verified: decompiled in our Ghidra database] Taken by ThumbnailManager_SimUpdate and ThumbnailManager_CreateThumbnailTexture <docs/36, 43>
+0x005F0E50,SimService_Update,function,"[verified: function entry in our Ghidra database] SimService vtable +0x1C (main-thread service slot): swaps the request list under 0xFE4DC4, then a QPC-deadline state machine (no deadline unless [this+0x139] time slicing is on); state 0xB = SimService_Process <docs/42>"
+0x005EB7C0,SimService_Get,function,[verified: function entry in our Ghidra database] Returns the SimService singleton [0x11CE6A0] <docs/42>
+0x005E2050,SimBuilder_BuildStep,function,"[verified: function entry in our Ghidra database] One SimBuilder build step; 0 done, 1 progress, 2 needs the device; reached from the build/process messages and SimService_Update (skin build via 0x5DE400) <docs/42>"
+0x005DE400,SimBuilder_BuildSkinStep,function,[verified: function entry in our Ghidra database] Calls BuildSkinJob_RunJob inline <docs/42>
+0x005AD8F0,SimBuilder_BuildModelMsg,function,"[verified: function entry in our Ghidra database] Message callback of IC SimBuilderBuildModel: up to 100 build steps, re-posts itself (msg 0x30290F0) while the step needs the device, then posts completion to the script host <docs/42>"
+0x005ADA30,SimBuilder_ProcessModelMsg,function,[verified: function entry in our Ghidra database] Message callback of IC SimBuilderProcessModel (same shape as SimBuilder_BuildModelMsg) <docs/42>
+0x005ADD40,CAS_PostOutfitSwapMsg,function,"[verified: function entry in our Ghidra database] Posts the outfit-swap request of SetOutfitInGameObject(Delayed) as message 0x30290F0 to the message server [name inferred] <docs/42>"
+0x005E84D0,SimOutfit_LoadParts,function,"[verified: function entry in our Ghidra database] Per outfit part: async resource request (type 0x034C777B, callback 0xD4B150); blocking mode waits on the outfit job [+0xB8] and the part jobs <docs/42>"
+0x005AF0D0,CASPartData_WaitJob,function,[verified: function entry in our Ghidra database] Waits (JobManager_Wait) for the CAS part data job at [+0x1CC] if asked <docs/42>
+0x005E9AA0,SimOutfitResource_Parse,function,"[verified: function entry in our Ghidra database] Parses a SimOutfit resource (presets, key pools), creates its job at [+0xB8] and submits it (mask default) <docs/42>"
+0x005B2290,CASPartDataResource_Parse,function,"[verified: function entry in our Ghidra database] Parses CAS part data (key table, presets, sound materials), submits its job at [+0x1CC] <docs/42>"
+0x005AEF40,CASCache_FindPart,function,[verified: function entry in our Ghidra database] Wrapper over CASCache_GetCachedPart for IC GetCASPart and FindReplacementPartForCategory <docs/42>
+0x00608630,TextureCompositorQueue_Update,function,[verified: function entry in our Ghidra database] TextureCompositor service vtable +0x1C (main-thread slot) <docs/42>
+0x00B3A960,ObjectDesignerService_Update,function,"[verified: function entry in our Ghidra database] ObjectDesignerService vtable +0x1C (main-thread slot); takes the ObjectDesignerService lock 0x106B874 <docs/42>"
+0x00B3A340,ObjectDesignerService_Slot14,function,[verified: function entry in our Ghidra database] ObjectDesignerService vtable +0x14; takes the lock 0x106B874 [role unknown] <docs/42>
+0x00B3A1D0,ObjectDesignerService_Create,function,"[verified: function entry in our Ghidra database] Allocates Services/ObjectDesignerService (0x338 bytes), stores [0x11EBAE0], registers it <docs/42>"
+0x0044C470,MessageServer_Get,function,[verified: function entry in our Ghidra database] Returns [0x11B1378]; vtable +0x1C posts a message (id 0x30290F0 for CAS callbacks) [name inferred] <docs/42>
+0x007692B0,ScriptHost_GetWorld,function,[verified: function entry in our Ghidra database] Returns g_ScriptHostForWorldEvents; +0x118 current task id; +0x120 wait; +0xCC handle lookup [slot roles inferred] <docs/42>
+0x00D4E550,HashMap_Find_Generic,function,[verified: function entry in our Ghidra database] Folded generic hash lookup used by D3D buffers, resource type names and lot grid; not a ThumbnailManager function <docs/42>
+0x00FE4DC4,g_SimServiceRequestLock,data,[verified: Lock_Acquire argument in SimService_Update] SimService request list lock <docs/42>
+0x011CE6A0,g_SimService,data,[verified: read by SimService_Get] SimService singleton <docs/42>
+0x011EBAE0,g_ObjectDesignerService,data,[verified: written by ObjectDesignerService_Create] <docs/42>
+0x011CEB88,g_TextureCompositorQueue,data,[verified: written by TextureCompositorQueue] <docs/42>
+0x011CEB8C,g_MaterialTextureCompositor,data,[verified: written by TextureCompositorQueue] <docs/42>
+0x011B1378,g_MessageServer,data,[verified: read by MessageServer_Get] [name inferred] <docs/42>
+0x0106BE6C,vt_ObjectDesignerService,data,[verified: stored by the ObjectDesignerService constructor; +0x1C = 0xB3A960] <docs/42>
+0x00FE514C,vt_SimService,data,[verified: stored by the SimService constructors 0x5F0BA0/0x5F1450; +0x1C = 0x5F0E50] <docs/42>
+0x00FE6B08,vt_TextureCompositorQueue,data,[verified: +0x10 = TextureCompositorQueue init; +0x1C = 0x608630] <docs/42>
