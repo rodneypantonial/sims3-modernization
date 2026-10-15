@@ -2678,3 +2678,32 @@ address,name,type,comment
 0x0106BE6C,vt_ObjectDesignerService,data,[verified: stored by the ObjectDesignerService constructor; +0x1C = 0xB3A960] <docs/42>
 0x00FE514C,vt_SimService,data,[verified: stored by the SimService constructors 0x5F0BA0/0x5F1450; +0x1C = 0x5F0E50] <docs/42>
 0x00FE6B08,vt_TextureCompositorQueue,data,[verified: +0x10 = TextureCompositorQueue init; +0x1C = 0x608630] <docs/42>
+0x006F40B0,Renderer_Init,function,"[verified: allocs Renderer/RenderPickManager, registers shader globals, creates the 6 frame jobs +0x30C-+0x320 with fn/arg and priority 10] <docs/46>"
+0x006E97F0,Renderer_Shutdown,function,[verified: Job_Release of the 6 frame jobs and frees renderer members] <docs/46>
+0x006EEB30,RenderJob_ShadowCullFn,function,[verified: job fn of Renderer+0x310; arg 4 = run -> Renderer_CullShadowView] <docs/46>
+0x006EBE30,Renderer_CullShadowView,function,"[verified: when +0x28E: fit shadow camera +0x2C (0x723BE0), cull into render set +0x14; clears +0x28E when empty] <docs/46>"
+0x006F3C30,RenderJob_MainCullFn,function,[verified: job fn of Renderer+0x318 -> Renderer_CullMainView] <docs/46>
+0x006F1B00,Renderer_CullMainView,function,"[verified: frustum of camera +0x24, scene cull into render set +0x10 (Renderer/SceneCullFilter/ObjectList), sort +0x110/+0x120, screen coverage] <docs/46>"
+0x006EDA60,RenderJob_ReflectionCullFn,function,[verified: job fn of Renderer+0x314 -> Renderer_CullReflectionView] <docs/46>
+0x006EA260,Renderer_CullReflectionView,function,"[verified code; reflection meaning inferred] when +0x294: camera +0x30, cull into render set +0x1C <docs/46>"
+0x006EEB50,RenderJob_Shadow2CullFn,function,[verified: job fn of Renderer+0x320 -> Renderer_CullShadow2View] <docs/46>
+0x006EBF50,Renderer_CullShadow2View,function,"[verified code; second shadow view inferred] when +0x29C: fit camera +0x34 (0x723BE0), cull into render set +0x20 <docs/46>"
+0x006F3C50,RenderJob_SortMainFn,function,[verified: job fn of Renderer+0x31C -> Renderer_SortMainRenderSets] <docs/46>
+0x006F1D10,Renderer_SortMainRenderSets,function,[verified: RenderSet_Sort on six sub-lists of render set +0x10] <docs/46>
+0x006F16B0,RenderSet_Sort,function,[verified: Renderer/SceneManager/RenderSetEntryBuffer; sorts entries by key] <docs/46>
+0x006E6530,Scene_CullIntoRenderSet,function,[inferred: called by every cull job with a frustum/filter and a render set] <docs/46>
+0x0068D9E0,CullFrustum_FromCamera,function,[inferred: builds planes from a camera; first call of every cull job] <docs/46>
+0x00723BE0,Shadow_FitLightCamera,function,[inferred: fits a light camera to the view camera; shadow cull jobs] <docs/46>
+0x0059E7C0,ScreenCoverageSet_Update,function,[verified: Renderer/ScreenCoverageSet; takes lock 0xFDDDDC; called from Renderer_CullMainView] <docs/46>
+0x0059A820,Job_SetPriority,function,"[verified: job+0x20 = arg under the JobManager lock, re-queues; priority meaning inferred] <docs/46>"
+0x0059A870,Job_AddDependency,function,[verified: this job waits for the argument job (0x59A6E0)] <docs/46>
+0x0059A6E0,JobManager_AddDependencyLocked,function,[verified: dependency node; cancels the dependent if the prerequisite was cancelled] <docs/46>
+0x006F3F90,Renderer_DrawScene,function,"[verified: from scene window 0x7EB6D0: waits frame jobs 310/314/320, or runs all 5 job bodies inline when +0x28F = 0] <docs/46>"
+0x006ED0A0,Renderer_DrawPassAfterMainCull,function,[verified: waits job +0x318 before drawing; pass role inferred] <docs/46>
+0x006F1390,Renderer_DrawReflectionPass,function,[verified: waits job +0x314 before drawing; reflection inferred] <docs/46>
+0x006F0DB0,Renderer_DrawMainRenderSets,function,[verified: waits job +0x31C (sorted render sets) before drawing] <docs/46>
+0x006F1D90,Renderer_DrawMainPass,function,[verified: from scene window 0x7EB6D0; waits job +0x318] <docs/46>
+0x006F3C90,Renderer_WaitFrameJobsAndDraw,function,[verified: waits all frame jobs then draws (0x6E7DB0)] <docs/46>
+0x006F3D30,Renderer_WaitFrameJobsAndDrawB,function,[verified: waits all frame jobs then draws (0x6E7620)] <docs/46>
+0x006F3DC0,Renderer_RenderRequest,function,[verified: Renderer_WaitFrameJobsAndDraw + Renderer/SceneManager pass for one queued request] <docs/46>
+0x006F3E90,Renderer_ProcessRenderRequests,function,[verified: from RenderSystemService_Update; list Renderer+0x4F8; submits each request's completion job] <docs/46>
