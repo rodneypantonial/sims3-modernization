@@ -286,6 +286,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
      **Parallel plan:** round 1 = D3D1, UI1, CORE2, CORE3, CORE4 (~45 min); round 2 = D3D2-6, UI2-5, CORE1, CORE5 (~45-90 min). Total ~2-2.5 h wall time with ~16 agent runs; start after M-PHY and M-ST report their mapping-method notes. Times are estimates [inferred: M-MW took 8 min, M-AUD 21 min, G13 build 21 min].
 
+     **Priority (2026-10-15, ease x help for short-term goals: stutter, crashes/Error 12, loads):** 0. main-thread sampler (tooling, every D3D/UI row needs it for cost); 1. CORE4; 2. D3D1; 3. CORE1; 4. CORE3; 5. D3D5; 6. D3D2; 7. CORE2; 8. CORE5; 9. UI1; 10. D3D6; 11. D3D3; 12. D3D4; 13. UI4; 14. UI3; 15. UI5; 16. UI2. Waves of up to 6 (Ghidra RAM): wave 1 = 0-5, wave 2 = 6-11, wave 3 = 12-16.
+
 ## Steps (history and status)
 
 ### 1. Compare existing fixes: done
