@@ -1,5 +1,5 @@
 // Save-safety test matrix: proves the save-path fixes write the same save as the game, in one load, before a release.
-//   node tools/harness/save-matrix.ts [--cases control,identical,...] [--travel] [--to france] [--case-timeout 900]
+//   node tools/harness/save-matrix.ts [--cases control,identical,...] [--travel] [--to france|university|future] [--case-timeout 900]
 //   node tools/harness/save-matrix.ts --list            cases and what each checks
 //   node tools/harness/save-matrix.ts --reload-check    second half of case `reload`, after loading its save (printed commands)
 //   node tools/harness/save-matrix.ts --self-check      log parsing and diff filtering, no game
@@ -439,7 +439,10 @@ const CASES: Case[] = [
     if (!s0.ok) return { fixes, saves: [s0], checks };
     const home = (await ag('travel_state')).result?.world;
     await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
-    const out = await enterWorld('travel_vacation', { world: values.to, days: 2 }, home);
+    // --to university | future use their own trip actions (same save function, different data); anything else is a vacation world
+    const trip = values.to === 'university' ? ['travel_university', { days: 2 }] as const
+      : values.to === 'future' ? ['travel_future', {}] as const : ['travel_vacation', { world: values.to, days: 2 }] as const;
+    const out = await enterWorld(trip[0], trip[1], home);
     checks.push(...travelSaveChecks('trip out', out.travelEvs));
     const s1 = await save('travel-away'); checks.push(...saveChecks(s1));
     const back = await enterWorld('travel_home', {}, out.world);
