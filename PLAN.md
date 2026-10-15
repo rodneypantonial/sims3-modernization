@@ -252,6 +252,12 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 4. **Offload (step 5):** cache helper dropped (phase 0). Remaining tests: `cc-full` (Store repacks) at load, and store items placed/worn in the world (MB per item used; the agent can buy and place). Only if in-use data grows a lot: a different design (not a cache).
 5. **Isla Paradiso (task 7):** House Boat Fix and Ocean Play Fix installed; community world fix (MTS 514909) only on a copy. Profile first ("Next, in order" 1).
 6. **Long-running saves (task 8):** measure growth per checkpoint (save size, Sim/object/memory counts, errors, memory, `/rescache`, pace), clean only what grows, periodic world reset; Overwatch already does nightly cleanup.
+7. **Map the unmapped engine parts (static, lane H, one agent each, own Ghidra copy; added 2026-10-15).** Inventory from TS3W.exe strings [verified: string scan only, code not read yet]. Order = easiest/most useful first:
+   - **M-MW middleware inventory** (easy, ~1 run): list statically linked libs and versions. Seen: Lua 5.1 + LuaSocket 2.0.2, SpeedTree, zlib, libpng, jpeg, VP6/On2 video, curl/openssl, EASTL, EAText fonts, RenderWare Audio Core (`rw::audio::core`), EAWebKit.dll, `Sims3GDF.dll`, `TSLHost.dll`. Prerequisite for docs/31 x64 item 1.
+   - **M-D3D renderer (D3D9)** (medium): one `Direct3DCreate9` import, so every draw goes through one device; map from the IDirect3DDevice9 vtable calls outward (frame loop `0xEC9F00`, render publish `0x593590`, SceneObjectManager, SpeedTree clusters). Runtime side is easy (DXVK HUD, apitrace) since the API boundary is public.
+   - **M-AUD audio** (medium): RenderWare Audio Core over DirectSound; strings carry full API docs; usually its own thread, so low stutter relevance.
+   - **M-UI UI** (hard): EA in-house UI (EAText, `.layo` layouts, C# `Sims3.UI` scripts via internal calls); large, little prior art. Partly mapped already through the script side (docs/21 CAS).
+   - **M-PHY physics** (medium-hard, small): no Havok/PhysX/Bullet found; in-house `Physics/PolygonProcessor`, `PhysicsCollisionHelpers` (2D footprint collision, likely tied to routing, docs/18).
 
 ## Steps (history and status)
 
