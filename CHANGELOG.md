@@ -8,7 +8,7 @@ Faster saves. Draft for review: the defaults below are proposals and nothing shi
 
 ### New in `ts3fixes.package`
 
-- **Faster saving (proposed: on).** The game keeps a list of every object it has already written into the save, and in big towns that list got slow past about 16,000 objects. It now stays fast. The save file comes out the same (script data byte-identical with the fix on or off). Saves: Bridgeport 12.7 -> 10.3 s (-19%), Sunset Valley 11.5 -> 8.7 s (-24%), Isla Paradiso 11.6 -> about 10.0 s (-14%). Reason for on: the biggest gain, and it passed every save test below.
+- **Faster saving (proposed: on).** The game keeps a list of every object it has already written into the save, and in big towns that list got slow past about 16,000 objects. It now stays fast. The save file comes out the same (script data byte-identical with the fix on or off). Saves: Bridgeport 12.7 -> 10.3 s (-19%); Sunset Valley -17% to -24% over 3 paired saves (11.5 -> 8.7 s, 11.3 -> 9.3 s, 10.7 -> 8.8 s); Isla Paradiso -14% and -23% over 2 pairs (11.8 -> 10.1 s, 12.8 -> 9.8 s). One Isla Paradiso all-off vs all-on pair came out equal (11.0 vs 11.1 s): single saves there vary by up to 2 s, so treat the per-world numbers as ranges. Reason for on: the biggest gain, and it passed every save test below.
 
 ### New in `ts3native` (proposed: off, opt-in)
 
