@@ -190,15 +190,69 @@ address,name,type,comment
 0x00676BE9,WorldAStar_loop_backedge,label,[unverified: from our docs only] 14 bytes to 0x676BF6; candidate budget patch site (not used) <docs/11>
 0x00676BF7,WorldAStar_open_empty_exit,label,"[unverified: from our docs only] Returns 0 (no path) <docs/11, 15 Phase 4>"
 0x00676C14,WorldAStar_goal_popped,label,[unverified: from our docs only] <docs/11>
-0x0067E2B0,RayTriangle_Int16,function,[verified: function entry in our Ghidra database] Floor/terrain height ray test; 1.9% of sim samples <docs/20>
+0x00676F70,Poly2D_ContainsPoint,function,[verified: function entry in our Ghidra database] Physics 2D polygon helper; point-in-polygon used by PolySet tests <docs/33>
+0x006772E0,PolySet_ContainsPoint,function,[verified: function entry in our Ghidra database] Any polygon of a set (16-byte vector entries) contains the point; IC_Query_GetSimsOverlappingFootprint and routing footprints <docs/33>
+0x006795D0,PhysShape_RayLocal,function,[unverified: role inferred from callers] 5 KB local-space ray test called by BoxShape and KDTreeShape vtable ray slots <docs/33>
+0x0067AE90,Poly2D_PointWithinRadius,function,[verified: function entry in our Ghidra database] Point inside polygon or within radius of an edge <docs/33>
+0x0067B130,PolySet_PointWithinRadius,function,[verified: function entry in our Ghidra database] Used with Physics/PolygonProcessor by routing (0x6583E0) and road clipping (0xB74A20) <docs/33>
+0x0067B190,PolySet_SegmentIntersects,function,[verified: function entry in our Ghidra database] Endpoint-in-polygon or edge crossing (0x7CDAA0); called by RouteCost_Dispatch 0x627780 <docs/33>
+0x0067B990,PolySet_ClosestPoint,function,[verified: function entry in our Ghidra database] Minimum distance over a polygon set <docs/33>
+0x0067CC90,ConvexHull2D,function,[unverified: role inferred from the allocator tag Physics/PhysicsCollisionHelpers/ptAngs] Angle-sorted hull (Graham scan style) <docs/33>
+0x0067D290,OrientedBoxCorners2D,function,[unverified: role inferred from the allocator tag Physics/PhysicsCollisionHelpers/corners2d] Shape footprint corners then hull; also deck placement 0xCAC110 <docs/33>
+0x0067E2B0,RayTriangle_Int16,function,"[verified: function entry in our Ghidra database] Physics KDTreeShape triangle ray test (terrain/floor height); 1.9% of sim samples <docs/20, docs/33>"
+0x0067E650,KDTree_AllocArrays,function,"[verified: function entry in our Ghidra database] Physics/KDTreeNodes, KDTreeVertices, KDTreeIndices; terrain builders <docs/33>"
 0x0067E740,TerrainRay_C,function,[verified: function entry in our Ghidra database] <docs/20>
 0x0067EA80,TerrainRay_B,function,[verified: function entry in our Ghidra database] <docs/20>
-0x0067EDE0,TerrainRay_A,function,[verified: function entry in our Ghidra database] <docs/20>
-0x006809F0,BBox_Test,function,[verified: function entry in our Ghidra database] <docs/20>
-0x006814B0,LineOfSight,function,[verified: function entry in our Ghidra database] 0.4% <docs/20>
-0x00681B40,FootprintQuadtree_Leaf,function,[verified: function entry in our Ghidra database] <docs/20>
-0x00681CF0,FootprintQuadtree_Recurse,function,[verified: function entry in our Ghidra database] <docs/20>
-0x00681E00,FootprintQuadtree_Query,function,[verified: function entry in our Ghidra database] 1.3% <docs/20>
+0x0067EDE0,TerrainRay_A,function,"[verified: function entry in our Ghidra database] KDTreeShape vtable ray slot (vtable 0xFEFA3C) <docs/20, docs/33>"
+0x0067EE90,KDTreeFactory_Create,function,[verified: function entry in our Ghidra database] Physics/KDTreeFactory; called from terrain data 0xC2CCD0 <docs/33>
+0x0067F4A0,KDTree_BuildRecurse,function,[verified: function entry in our Ghidra database] Recursive kd-tree build <docs/33>
+0x00680510,KDTreeShape_Build,function,[verified: function entry in our Ghidra database] Physics/KDTreeShape <docs/33>
+0x006809A0,KDTreeShape_Footprint2D,function,[unverified: role inferred] KDTreeShape vtable slot; corners via OrientedBoxCorners2D <docs/33>
+0x006809F0,BBox_Test,function,"[verified: function entry in our Ghidra database] Physics loose-quadtree node bounds test <docs/20, docs/33>"
+0x00680CE0,LooseQuadTree_RayVsNode,function,[unverified: role inferred from its place in the ray recursion] <docs/33>
+0x00680F80,LooseQuadTree_RayNodeShapes,function,[unverified: role inferred from its place in the ray recursion] Tests the shapes of one node against the ray <docs/33>
+0x006813F0,LooseQuadTree_Unlink,function,[verified: function entry in our Ghidra database] Unlinks a shape and frees empty nodes to the global free lists 0x11587F8 and 0x1158808 (no lock) <docs/33>
+0x006814B0,LineOfSight,function,"[verified: function entry in our Ghidra database] Physics loose-quadtree ray recursion (front-to-back children), not a separate line-of-sight routine; 0.4% <docs/20, docs/33>"
+0x00681770,LooseQuadTree_ctor,function,[verified: function entry in our Ghidra database] Physics/Realm/LooseQuadTree (0x60 bytes) <docs/33>
+0x00681820,LooseQuadTree_RayCast,function,[verified: function entry in our Ghidra database] Root of the physics ray cast; recursion 0x6814B0 <docs/33>
+0x006818F0,LooseQuadTree_Insert,function,[verified: function entry in our Ghidra database] <docs/33>
+0x006819B0,LooseQuadTree_Reinsert,function,[verified: function entry in our Ghidra database] Unlink then insert (shape moved) <docs/33>
+0x00681B40,FootprintQuadtree_Leaf,function,"[verified: function entry in our Ghidra database] Physics loose-quadtree node: tests shapes by collision mask and radius (not routing footprints) <docs/20, docs/33>"
+0x00681CF0,FootprintQuadtree_Recurse,function,"[verified: function entry in our Ghidra database] Physics loose-quadtree range recursion <docs/20, docs/33>"
+0x00681E00,FootprintQuadtree_Query,function,"[verified: function entry in our Ghidra database] Physics loose-quadtree range query (Physics/Realm/LooseQuadTree, not routing footprints); 1.3% <docs/20, docs/33>"
+0x00681E50,Physics_RayCastHit,function,[verified: function entry in our Ghidra database] Ray cast plus hit point and normal <docs/33>
+0x00682080,Realm_RemoveShape,function,[verified: function entry in our Ghidra database] Swap-remove from the global list and the group list; quadtree unlink <docs/33>
+0x00682120,Realm_CreateGroup,function,"[verified: function entry in our Ghidra database] Physics/Realm/Group, Physics/GroupShapes (0x40 bytes) <docs/33>"
+0x006821E0,Realm_DestroyGroup,function,[verified: function entry in our Ghidra database] Recursive <docs/33>
+0x006822B0,Realm_ctor,function,"[verified: function entry in our Ghidra database] Physics/ShapesGlobalList, root group, LooseQuadTree <docs/33>"
+0x006823E0,Realm_AddShape,function,[verified: function entry in our Ghidra database] Global list index +0x38, group index +0x3C, then LooseQuadTree_Insert <docs/33>
+0x00682520,RangeResult_CollectUserData,function,[verified: function entry in our Ghidra database] Copies shape user data (+0x40/+0x44) into Physics/RangeResult <docs/33>
+0x00682590,Realm_RangeQuery,function,[verified: function entry in our Ghidra database] Physics/RangeShapeResult; callers 0x83B3A0 (route goal/planner) and PhysicsWorld_RangeQuery <docs/18 and 33>
+0x00682610,Realm_RangeQueryFiltered,function,[verified: function entry in our Ghidra database] Physics/RangeShapeResult <docs/33>
+0x00682750,PhysShape_AddRef,function,[verified: function entry in our Ghidra database] Non-atomic increment of +0x4C <docs/33>
+0x00682760,PhysShape_Release,function,[verified: function entry in our Ghidra database] Non-atomic decrement of +0x4C; deletes at zero <docs/33>
+0x00682780,PhysShape_SetUserData,function,[verified: function entry in our Ghidra database] Stores owner (object id) at +0x40/+0x44; shared vtable slot <docs/33>
+0x006827E0,HeightFieldShape_SetGrid,function,[verified: function entry in our Ghidra database] Grid size at +0x80; terrain 0xC2A840, floors 0xA93B00, roofs 0xB98430 <docs/33>
+0x00682890,PhysShape_ctor,function,[verified: function entry in our Ghidra database] Base shape (vtable 0xFEFCB0); default mask 0x9FFFF <docs/33>
+0x00682C40,BoxShape_RayCast,function,[verified: function entry in our Ghidra database] Box vtable slot: ray to local space then PhysShape_RayLocal <docs/33>
+0x00683120,HeightFieldShape_ctor,function,[unverified: name from the HeightFieldShape tag in its terrain caller] vtable 0xFEFD10 <docs/33>
+0x00683270,ShearedBoxShape_Set,function,[verified: function entry in our Ghidra database] Walls/fences/stairs (Lot/ModularStairsGeometry/ShearedBoxShape) <docs/33>
+0x00683F80,HeightFieldShape_SetHeights,function,[unverified: role inferred] Called by terrain/floor/roof shape builders <docs/33>
+0x00685A00,BoxShape_CreateFromData,function,[verified: function entry in our Ghidra database] Physics/BoxShape; from PhysicsComponent <docs/33>
+0x006860A0,CapsuleShape_CreateFromData,function,[verified: function entry in our Ghidra database] Physics/CapsuleShape; from PhysicsComponent and SpeedTree <docs/33>
+0x00686A90,PhysicsWorld_Get,function,[verified: function entry in our Ghidra database] Returns [0x11CF490]; 76 callers <docs/33>
+0x00686AA0,PhysicsWorld_InitRealm,function,[verified: function entry in our Ghidra database] Creates Physics/Realm; +0xC = simulator message sink <docs/33>
+0x00686B40,Physics_MaskForType,function,[verified: function entry in our Ghidra database] Query type to collision mask <docs/33>
+0x00686C20,PhysicsWorld_RangeQuery,function,[verified: function entry in our Ghidra database] Sphere query; IC_Query_GetObjectsInRange and 7 more <docs/33>
+0x00686C70,PhysicsWorld_RangeQueryFiltered,function,[verified: function entry in our Ghidra database] IC_Query_GetSimsOverlappingFootprint and 9 more <docs/33>
+0x00686CC0,PhysicsWorld_RayCastVertical,function,[unverified: direction inferred from constants] Only caller routing 0x6583E0 <docs/33>
+0x00686DE0,PhysicsService_Register,function,[verified: function entry in our Ghidra database] Physics/Service id 0x175EC5F; vtable 0xFEFE0C <docs/33>
+0x00686E50,PhysicsSimMsg_ctor,function,[verified: function entry in our Ghidra database] Message to the sim thread (vtable 0xFEFE50) <docs/33>
+0x00686ED0,PhysicsWorld_AddShape,function,[verified: function entry in our Ghidra database] Off the sim thread ([0x11D8A8C]) posts message 0x5B57E39 <docs/33>
+0x00686F50,PhysicsWorld_RemoveShape,function,[verified: function entry in our Ghidra database] Off the sim thread posts message 0x5B57E61 <docs/33>
+0x00686FD0,PhysicsWorld_RayCastSegment,function,[verified: function entry in our Ghidra database] Picking, CanSeeSky/Object, camera, photo; 19 callers <docs/33>
+0x00687130,PhysicsWorld_UpdateShape,function,[verified: function entry in our Ghidra database] Off the sim thread posts message 0x5B575EF; else quadtree reinsert <docs/33>
+0x006871C0,PhysShape_SetTransform,function,[verified: function entry in our Ghidra database] Position/rotation with epsilon check; then PhysicsWorld_UpdateShape <docs/33>
 0x00692F70,PostRenderMessage,function,"[verified: function entry in our Ghidra database] <docs/21, 22>"
 0x006CBF90,CompositorCache_Open,function,[verified: function entry in our Ghidra database] <docs/08>
 0x006EB480,WaterJps_HeapPop,function,[verified: function entry in our Ghidra database] <docs/15 Phase 9>
@@ -277,6 +331,12 @@ address,name,type,comment
 0x00942C00,Actor_TimeStep,function,[verified: function entry in our Ghidra database] <docs/22>
 0x00942C50,Actor_PoseSubSteps,function,[verified: function entry in our Ghidra database] Calls 0x940430 in fixed sub-steps <docs/22>
 0x00947590,Locomotion_Notify,function,[verified: function entry in our Ghidra database] Into the routing/locomotion library <docs/22>
+0x0094DAE0,PhysicsComponent_RemoveShapes,function,[unverified: role inferred from callees] <docs/33>
+0x0094DBA0,PhysicsComponent_SetTransform,function,[unverified: role inferred from callees] Calls PhysShape_SetTransform <docs/33>
+0x0094DEA0,PhysicsComponent_AddCapsule,function,[verified: function entry in our Ghidra database] Physics/CapsuleShape <docs/33>
+0x0094DF50,PhysicsComponent_AddBox,function,[verified: function entry in our Ghidra database] Physics/BoxShape <docs/33>
+0x0094E040,PhysicsComponent_BuildShapes,function,[unverified: role inferred from callees] <docs/33>
+0x0094E120,PhysicsComponent_Load,function,"[verified: function entry in our Ghidra database] Objects/Components/PhysicsComponent/TerrainNameString, Physics/ShapeDataVector" <docs/33>
 0x0094E9C0,SACS_DriverUpdate,function,[verified: function entry in our Ghidra database] Pushes Scripting/EventQueue events <docs/22>
 0x00957210,Locomotion_UpdateAgent,function,"[verified: function entry in our Ghidra database] <docs/18, 20>"
 0x00959670,Transform_Publish,function,[verified: function entry in our Ghidra database] -> 0x958430 -> 0x692F70 <docs/22>

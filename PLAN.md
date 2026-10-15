@@ -257,7 +257,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
    - **M-D3D renderer (D3D9)** (medium): one `Direct3DCreate9` import, so every draw goes through one device; map from the IDirect3DDevice9 vtable calls outward (frame loop `0xEC9F00`, render publish `0x593590`, SceneObjectManager, SpeedTree clusters). Runtime side is easy (DXVK HUD, apitrace) since the API boundary is public.
    - **M-AUD audio** (medium): RenderWare Audio Core over DirectSound; strings carry full API docs; usually its own thread, so low stutter relevance.
    - **M-UI UI** (hard): EA in-house UI (EAText, `.layo` layouts, C# `Sims3.UI` scripts via internal calls); large, little prior art. Partly mapped already through the script side (docs/21 CAS).
-   - **M-PHY physics** (medium-hard, small): no Havok/PhysX/Bullet found; in-house `Physics/PolygonProcessor`, `PhysicsCollisionHelpers` (2D footprint collision, likely tied to routing, docs/18).
+   - ~~**M-PHY physics**~~ done 2026-10-15 ([docs/33](docs/33-physics-map.md)): no dynamics, only a static collision world (shapes in one loose quadtree, range and ray queries), ~175 functions `0x676F70`-`0x687440`, 60 names added; sim thread owns it (writers post to the sim thread, readers unlocked); 3.2% self of sim samples (kd-tree height ray 1.8%, quadtree 1.0%) [measured]; **gap:** the planner's ray path `0x6583E0 -> 0x686CC0 -> 0x681E50` is not covered by the `0x83B3A0` worker proxy (safe in offload-sync, a race for async H6).
 
 ## Steps (history and status)
 
