@@ -254,10 +254,18 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 6. **Long-running saves (task 8):** measure growth per checkpoint (save size, Sim/object/memory counts, errors, memory, `/rescache`, pace), clean only what grows, periodic world reset; Overwatch already does nightly cleanup.
 7. **Map the unmapped engine parts (static, lane H, one agent each, own Ghidra copy; added 2026-10-15).** Inventory from TS3W.exe strings [verified: string scan only, code not read yet]. Order = easiest/most useful first:
    - **M-MW middleware inventory** (easy, ~1 run): **done 2026-10-15 (static, [docs/32](docs/32-middleware-inventory.md)):** Mono 1.2.3.1 + Boehm 7.1-ish, EA GeneralAllocator, zlib 1.1.3, libpng 1.0.5, libjpeg 6a, Expat, gSOAP 2.7, DirtySDK, Blaze, SpeedTreeRT 4.x, RWAC, RWMovie/VP6, Lua 5.1 + LuaSocket 2.0.2 only inside the IGA ad SDK; no curl/OpenSSL; TSLHost.dll is the launcher's, not the game's; x64 blocker is EA code + Mono 1.2.3/SpeedTree/RWAC, the rest has public x64 versions or is dead. Original note: list statically linked libs and versions. Seen: Lua 5.1 + LuaSocket 2.0.2, SpeedTree, zlib, libpng, jpeg, VP6/On2 video, curl/openssl, EASTL, EAText fonts, RenderWare Audio Core (`rw::audio::core`), EAWebKit.dll, `Sims3GDF.dll`, `TSLHost.dll`. Prerequisite for docs/31 x64 item 1.
-   - **M-D3D renderer (D3D9)** (medium): one `Direct3DCreate9` import, so every draw goes through one device; map from the IDirect3DDevice9 vtable calls outward (frame loop `0xEC9F00`, render publish `0x593590`, SceneObjectManager, SpeedTree clusters). Runtime side is easy (DXVK HUD, apitrace) since the API boundary is public.
-   - **M-AUD audio** (medium): RenderWare Audio Core over DirectSound; strings carry full API docs; usually its own thread, so low stutter relevance.
-   - **M-UI UI** (hard): EA in-house UI (EAText, `.layo` layouts, C# `Sims3.UI` scripts via internal calls); large, little prior art. Partly mapped already through the script side (docs/21 CAS).
-   - **M-PHY physics** (medium-hard, small): no Havok/PhysX/Bullet found; in-house `Physics/PolygonProcessor`, `PhysicsCollisionHelpers` (2D footprint collision, likely tied to routing, docs/18).
+   - **What still needs real mapping time (2026-10-15, after docs/32).** No mapping needed: zlib, libpng, libjpeg, Expat, Lua (public source, matched by signature); Mono, Boehm, allocator (done, docs/29, 30, 13); dead online services IGA, Blaze, gSOAP, DirtySDK, telemetry (stub only if needed); RWMovie/VP6 (movies only). Time = static Claude agent runs, tasks in parallel. One run takes ~10 min at string level (M-MW: 8 min) to ~30-45 min at Ghidra level [inferred from this session's agents].
+
+     | Id | Area | Size (approx) | Difficulty | Runs | Wall time | Status |
+     |---|---|---|---|---|---|---|
+     | M-PHY | In-house physics/collision (`Physics/PolygonProcessor`, `PhysicsCollisionHelpers`, tied to routing docs/18) | small | medium | 1 | ~45 min | running (docs/33) |
+     | M-AUD | RenderWare Audio Core `0xED7000-0xEFE000` + EA audio layer `0x89F000-0x8BC000` | ~270 KB | medium (API docs in strings) | 1 | ~45 min | running (docs/31) |
+     | M-ST | SpeedTreeRT 4.x, boundary only (`0x70E000-0x7BF000`): calls in and out, not internals | ~700 KB | easy-medium | 1 | ~30 min | todo |
+     | M-D3D | EA renderer: device wrapper, frame loop `0xEC9F00`, publish `0x593590`, SceneObjectManager, materials/shaders | large, range unknown | medium (public IDirect3DDevice9 vtable is the anchor; DXVK HUD/apitrace at runtime) | 3 in sequence (device boundary, frame/scene, materials) | ~2 h | todo |
+     | M-UI | UTFWin UI framework + EAText (Uniscribe), `.layo` loader, UI internal calls | large, range unknown | hard (no prior art; script side partly in docs/21) | 3-4 in sequence (IC boundary, window tree/layout, text, events) | ~2.5-3 h | todo |
+     | M-CORE | Rest of EA engine (world, objects, scene graph, resources) | most of the 11.6 MiB `.text` | hard | open-ended | only per need | partial (docs/08, 18, 28) |
+
+     All todo rows in parallel: ~3 h wall time, bounded by M-UI. Start M-D3D and M-UI after M-PHY reports its mapping-method notes.
 
 ## Steps (history and status)
 
