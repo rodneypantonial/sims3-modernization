@@ -380,3 +380,93 @@ Lot graphs have no version counter. Invalidation means clearing the built flags 
 ### Recommendation
 
 Drop option B. If async plans are revived, use the gate instead: the worker takes `world+0x918` for the whole job (start points, goal step, `PlanLocked`), and the unlocked sim-thread entries into P listed above take it too. The lock is recursive, so nesting under `PlanLocked` is safe, and the existing `LockAcquireHook` pump serves the worker's managed calls while the sim thread waits. That is about 10 small detours and no change to EA data structures. The gain is then limited to sim-thread work that touches no routing lock, as PLAN already says; measure `asyncPumpUs` against `asyncUs` before investing more. The PLAN direction (cheaper searches: water JPS precompute, route budget, fewer replans) remains the better bet.
+
+## H6 plan (2026-10-15)
+
+Static design for PLAN lane H item H6 ("route search async") after H2 (docs/28: route search is the top offload candidate, 95/82/246 ms/s BP/SV/IP base, 108/77/184 with all fixes [measured]), H4 (docs/29: no C# may run off the sim thread [verified]) and H5 (`[HeightCache]` built, off). Acceptance follows the PLAN offload rule: stable (no crashes, no new stuck Sims, same results) and at most ~2% loss in sim iterations/s, measured as sim-thread route ms/s moved off. Sources: the sections above, docs/28, docs/29, and one Ghidra headless run on a copy of the h1 project (`game-copy/ghidra-h6`, script `LockReach` kept in the session scratchpad: forward BFS over direct calls, depth 9, from `IC_Route_Plan 0x765160`, the goal step `0x75C2D0` and the locomotion obstacle query `0x82EDB0`, listing every `Lock_Acquire 0x4E16F0` site with its `ecx` and the shared functions reached).
+
+### Short answer
+
+- Native async stays possible only with a **routing gate**: the worker holds `world+0x918` for the whole job, and every sim-thread entry into routing state that today runs without that lock takes it too. Private copies of the per-lot state were ruled out (option B above).
+- So the gain is limited to sim-thread work that touches no routing state before the job ends. That window was never measured. **Measure it first (G11) with the probe that is already built, and build nothing until it clears the gate below.**
+- Managed callbacks keep the 0.7.1 path (the whole host call `0xD75FA0` and the runtime_invoke slot run on the sim thread). The gate adds one rule: while the sim thread serves a callback for the job, it borrows the job's lock instead of waiting for it.
+- First proof: a **Verify mode** (observe only) that counts entries into the planner's shared state made by a thread that does not hold `world+0x918`. Crash 3 had exactly this cause, and Verify must read 0 before async is switched on.
+
+### (1) Shared state the planner touches
+
+New from the Ghidra run [verified, direct calls]: the goal step `0x75C2D0` (outside `Route_PlanLocked`) takes `world+0x918` itself, but only in pieces: in `0x82EDB0` (`lea ecx,[esi+0x918]` at `0x82EDD0`) and `0x82F0B0` (`lea ecx,[edi+0x918]` at `0x82F0D0`). Between those calls it runs the lot planner (`0x63F490` -> `0x62EAB0`, `0x63D2F0` -> `0x61E320` -> `0x61C020`) with no lock. The locomotion obstacle query `0x82EDB0` reaches the same lot table `0x62EAB0` (via `0x631F10` -> `0x62FB10`) under its own lock. So the sim thread's per-tick routing touches the same data as a job.
+
+| State | Address | Written by the plan? | Lock today | Gate treatment | Tag |
+|---|---|---|---|---|---|
+| Routing world graph, footprints, portals, pending updates | world (`0x8292D0`), `0x82C420` | pending updates applied at plan start | `world+0x918` | job holds it | verified (docs/18 Q2) |
+| Lot planner P (one per world) | `[world+0x95C]` (`0x829BC0`) | yes: lot table insert and rehash on a miss, lazy lot/room builds | none in the goal step | job holds `+0x918`; sim-thread entries gated | verified (option B) |
+| Per-lot table (the "per-lot search state") | find-or-insert `0x62EAB0`, `P+0x48` | yes, on a miss | none from `0x75C2D0`; `+0x918` from `0x82EDB0` | gate | verified |
+| A* scratch Q (the only instance), node table | `P+0xBC`, `[L+0x28]`; reset `0x61E320`, clear `0x61C020` | yes, every search | none | gate (the crash 3 site) | verified |
+| Search generation stamp | global word `0x11580C4`, `0x61E360` | yes, every search | none | gate | verified |
+| Cell and portal refcounts | word `+4`, int `+0x28`, plain `add`/`sub` | yes | none | gate (one thread at a time is the only safe use) | verified |
+| Route handle table | `0x74B2C0` (`Lock_Acquire` at `0x74B2E4`, `ecx` = table lock, docs: `0x1004124`) | no | own lock | unchanged | verified site |
+| Route object, options, result | route `+0x158`, `+0xE0`; AddRef/Release `+0x10`/`+0x14` | yes (own route) | refcount | unchanged (owner Sim sleeps) | verified |
+| Lot lookup / world lot manager | `0xC68680` (`lea ecx,[ebx+0x228]` at `0xC6869C`), reached from height `0xC6A540` and pending updates `0x82C420` -> `0xC68960` | no (read) | own lock | lock order `+0x918` -> `+0x228` | verified site; owner object inferred |
+| Height raycast | `0xC6A540`/`0xC6A250` -> `0xC2A570` -> kd-trees; rebuild `0xC2A840` | no; our `[HeightCache]` writes its table here | none | worker bypasses `[HeightCache]` (calls the original) | path verified; "pure" verified (docs/28 N10) |
+| Footprint quadtree (physics items of moving Sims) | `0x83B3A0` -> `0x682590` -> `0x681E00` -> `0x681CF0`, reached from the goal step | no (read); the sim thread moves the items each tick | none found | must run while the sim thread is not moving items: gated by the sim-thread locomotion entry, which waits | path verified; writer side inferred |
+| Lazy lot build helpers | `0x63CB90` -> `0x80EED0` -> `0x80EDC0` (`ecx` = `0x11D9068`), `0x807400` (`0x11D8F90`); `0x666C50` -> `0x665C50` -> `0x61ED80` (`0x11CEFA8`); `0x628840` -> `0x931210` (`ecx` = `edi`, object system) | yes (lot build) | their own global locks | lock order `+0x918` -> these; the same order is seen from `0x82EDB0` | sites verified; what the locks guard not checked |
+| RoutingJob dtor path | `0x819AE0` -> `0x59A990`/`0x59A650`/`0x59A540` (three `Lock_Acquire` sites) | no | own lock | unchanged | sites verified; role not checked |
+| Portal-lock callback into C# | `0x64F2C0` -> `0x791C00` -> `0x78F2B0` (World event 59) -> host `0xD75FA0` -> runtime_invoke slot `[0x1195B60]` / `0xEA1400` | managed: `LotManager.PortalLockedCallback`, allocates | none | proxied to the sim thread (0.7.1) plus the borrow rule | verified (docs/18 above) |
+| Allocator | `0x4E3F90` -> lock wrapper `0x4E69D0`; `[Alloc]` thread cache | yes | own lock / per thread | unchanged | verified |
+| Not reviewed | world A* `0x676260`, water JPS `0x620560`/`0x61FE10` (and our `[WaterJps]` precompute), `0x6255B0` | own state | inside `PlanLocked` (`+0x918`) | covered by the job's lock | inferred |
+
+No path found that takes one of the other locks first and then `+0x918`. The order is always `+0x918` first, then lot manager / lot build / object locks. A reversed order on some caller not reached here would deadlock against the gate [inferred; static check in step S0].
+
+### (2) Narrowest safe design: async with a routing gate
+
+| Part | What it does | Crash it avoids |
+|---|---|---|
+| Job scope | Worker runs the whole original `IC_Route_Plan 0x765160` (as 0.7.1) inside our own `Lock_Acquire(world+0x918)` ... `Lock_Release`. The lock is recursive, so the inner acquires in `0x82EDB0`, `0x82F0B0` and `PlanLocked` nest | 3 (goal step outside the lock) |
+| Gate sites (sim thread) | Detours take `world+0x918` around every entry into P that runs outside the lock today: `0x75C2D0` (from the sync `IC_Route_*` paths), `0x7929F0` (`World.GetConnectedRooms`), and the list in option B (`0x63F6E0`, `0x633FA0`, `0x634500`, `0x635080`, `0x655EE0`, `0xC75920`, `0x835110`, `0x835240`, `0xACE4A0`), trimmed to the entries Verify (S2) sees at run time. While a job runs, the existing `LockAcquireHook` pump serves the worker's managed calls during the wait | 3 |
+| Managed calls | Unchanged from 0.7.1: the whole host call `0xD75FA0` (boxing, task-id guard, invoke) and every runtime_invoke from the worker run on the sim thread; `ServeInvoke` saves, zeroes and restores host `+0xBD0/+0xBD4` there | 1 (NULL domain on the worker), 2 (task id zeroed under a running task) |
+| Borrow rule (new) | While the sim thread runs `ServeInvoke` for the job, the worker is blocked in `InvokeHook`. A sim-thread `Lock_Acquire(world+0x918)` or gate entry there is counted as nested in the job: our hook skips the real acquire and the matching release (per-thread depth). The behaviour is as before, when the callback ran nested in the plan on one thread. Without this rule a callback that touches routing deadlocks | the deadlock risk listed in "Risks" above |
+| Yield guard | Unchanged: `CanYield()` (current interpreter state == the task's root state), NOYIELD query, only `Route.Plan` from the Sim's own top-level task goes async | 2 |
+| Our caches on the worker | `[HeightCache]`: the worker calls the original `0xC2A570` (the kd-tree read is pure). `[RouteCache]`, `[WaterJps]`: reached only under `+0x918` (inside `PlanLocked`), and under the gate only one thread holds it. `[Alloc]`: per thread already | new race in our own code |
+| Scope limits | Jobs only in live mode with a world loaded; START refused during save, travel, build/buy and world unload (drain the job first, as CANCEL already does) | world teardown under a job |
+
+Not chosen: private per-thread search state (option B: 30+ patch sites plus unbounded refcount work, and the lock is still needed); offloading only the world A\* `0x676260` (smaller job, but it runs inside `PlanLocked` under the same lock, so the window is the same, and its state was not reviewed); a try-lock locomotion check (rank 5 in Q3: raises the window, but Sims may overlap; keep it as a later step if G11 shows locomotion is what ends the window).
+
+### (3) Gating measurement and acceptance
+
+**G11, routing-lock free window** (measure before building; worker and async off):
+
+- Per tick: the share of tick time in which no thread holds `world+0x918` and no gate site is running. Per synchronous plan: `gap` = time from the plan's return to the sim thread's next routing touch (an acquire of `+0x918` or a gate-site entry). The movable route time is `sum(min(plan length, gap))` per second, in ms/s, split by world.
+- Tool: the `/routelock` probe (built 2026-10-13, never run; docs/15 phase 3) reports this for `+0x918` already. It does not see the unlocked gate sites, so its number is an upper bound. S2's native counters give the exact one.
+- Go to async only if the movable time is **>= 30 ms/s in IP and >= 15 ms/s in BP** (the docs/18 rule of thumb). If locomotion ends most windows, do the try-lock obstacle check together with async, or drop H6 for cheaper searches (PLAN direction).
+
+**Acceptance (async run, `--ab routeasync` in one load per world, BP/SV/IP):**
+
+- Moved off: sim-thread route ms/s with async on vs off (`stutter-profile` route timer), cross-checked as `asyncUs - asyncPumpUs` (job time minus the time the sim thread waited for it). It must be > 0, and the target is the G11 estimate.
+- Stable: 0 crashes, 0 interp.c asserts, 0 watchdog lines, 0 Verify violations (`gateUnlocked`), no new stuck Sims (log only), plan failure rate `planOnFails/planOnCalls` within noise of `planOffFails/planOffCalls`, `asyncDropped` explained by resets.
+- Speed: iterations/s at most ~2% below off. A larger loss needs a plan to win it back (PLAN rule).
+
+### (4) Steps
+
+| Step | What | Effort | Risk |
+|---|---|---|---|
+| S0 | Static: callers of every gate site (sim thread or other), lock-order scan (any path taking `0x11D9068`, `0x11D8F90`, `0x11CEFA8`, lot manager `+0x228` or `0x931210` before `+0x918`), `0x82F0B0` role, footprint quadtree writer | 0.5 d | none (Ghidra only) |
+| S1 | Run `/routelock` (worker off) on Baseline-BP and Baseline-IP, 10 min each, for the G11 upper bound. Probe safety: try the hooks on a dummy first; `Lock_Acquire` is engine-wide, so read `acquireHooksPerSec` and compare it with the timer | 0.5 d, one game slot | low (Frida cost may skew the timers) |
+| S2 | **Verify mode** `[RouteGate] Verify=1` (ts3native, observe only): `Lock_Release 0x4E17B0` detour plus owner/depth tracking for `+0x918` in `LockAcquireHook`; entry checks on `0x62EAB0`, `0x61E360`, `0x61E320`, `0x63F490`, `0x75C2D0` count `gateUnlocked` (thread, top return addresses) when the caller does not hold `+0x918`; exact `gap` counters for G11. Run with worker Mode 0 and Mode 1 (sync). Expect non-zero today (the goal step); that list fixes the gate sites | 1-1.5 d + selftest | low (no behaviour change) |
+| S3 | Gate on, still sync (`[RouteWorker] Mode=1`): job lock around `IC_Route_Plan`, gate detours, borrow rule, `[HeightCache]` bypass on the worker. Pass: Verify `gateUnlocked` = 0 during jobs, same plan results and counters as Mode 0, 0 crashes over a 10 min soak per world | 1 d | medium (deadlock from lock order or a callback) |
+| S4 | Async on (`[RouteAsync]` 0.7.1 path + gate). Repros: `bp-route-async`, `bp-overwatch-stuckcheck`, Sim reset during a job, save and travel requested during a job (START refused, job drained) | 1 d | medium-high (the window, stale paths, unknown unlocked state) |
+| S5 | `--ab routeasync` on BP/SV/IP, apply the acceptance rule, record in the change ledger and PLAN | 0.5 d, three game slots | low |
+
+Total about 4.5-5 days, with a stop after S1 (G11 too small) and after S2 (more unlocked entries than a short list of detours can cover).
+
+### Top risks
+
+1. **Small window [inferred]:** locomotion takes `+0x918` every tick for each walking Sim, and other script tasks in the same script phase route too (footprints, `IsPointObstructedBySim`, plans). The job may only overlap with the rest of that phase. G11 decides this before any build.
+2. **Deadlock [inferred]:** a callback served on the sim thread that takes a lock the worker needs, or a caller that takes a second lock before `+0x918`. The borrow rule and the S0 lock-order scan cover the known cases. The 2 s watchdog only logs.
+3. **Unlocked state not yet found:** the world A\*, the water JPS, `0x6255B0` and footprint quadtree reads outside the lock. S2 Verify covers the planner side only. The quadtree has no lock to check against, so a search that reads it while the sim thread moves physics items stays a risk until S0 finds its writer.
+4. **Stale results:** a plan reflects the world when its job started and is used 1+ ticks later. Route following already replans when a path goes stale [inferred].
+5. **Our own detours:** `[HeightCache]` and any later cache on routing paths must be worker-aware. S3 bypasses the height cache on the worker.
+
+### Verified vs inferred
+
+- Verified: lock sites and `ecx` values listed in (1) (Ghidra, direct calls, depth 9); the goal step runs the lot planner between its own short `+0x918` holds; locomotion reaches the lot table under `+0x918`; height and footprint quadtree reached from the goal step; the 0.7.1 managed-call path; the three crash causes (sections above, PLAN).
+- Inferred: lock order is the same on all paths; the borrow rule is safe (the worker is blocked for the whole served call); the size of the window; that height reads are safe on the worker while the cache is bypassed (pure kd-tree reads; rebuilds happen only outside live mode).
