@@ -94,6 +94,36 @@ Both passes share the same shape:
 1. **Skip Evaluate for actors that need no pose** [inferred]: off-screen, not moving, no root-motion track. Keep Advance every tick so clip events, track completion and SACS timing are unchanged. Root motion (rig state `+0x60..+0x7C`, extracted in step 6) feeds movement, so actors with a root-motion track or a routing component must still evaluate. This is a serial patch around step 6 with the same ceiling as the parallel version and none of the threading risk.
 2. Make the idle path cheaper. Resting actors still pay two list walks, two `0x942C00` calls, `0x93E190`/`0x582830` and the `0x940430` prologue every tick. Only measurement (§6) can say whether this matters.
 
+### 5.1a Static check of alternative 1 (2026-10-15): dropped as specified
+
+Ghidra headless, read-only, on a copy of the H3 project. No game run, no build.
+
+- **An off-screen signal exists** [verified]. `IC_World_IsObjectOnScreenImpl` (`0x78AAB0`, script `World.IsObjectOnScreen`, so callable on the sim thread) works in three steps:
+  - It gets the camera through `0x96B850` (`DAT_011E9400` -> `+0x14` -> `+0x8C` -> `+0xC` -> `0x9613F0`).
+  - It takes the object position from `0x959000` (transform component `DAT_011E9158`) and the bounding sphere from component `DAT_011E8FC4` (`0x949DB0`, `0x68BBB0`).
+  - It tests that sphere against the camera's frustum planes in `0x68D130`: about 30 multiply-adds, no locks.
+  - Whether the sim-side frustum is the current or the previous frame was not checked.
+- **Evaluate runs only for root-motion tracks** [verified gate, inferred meaning]. The Evaluate block in step 6 needs `cStack_46a9`, the OR of every track's `vtable+0x2C` in `0x583D00`. Its meaning is inferred: the clip flag is bit 1, and the only use of the result is the root delta (next point).
+  - For ClipController, `+0x2C` is `0x5681C0` (`mov al,[ecx+0x5FB]; ret`).
+  - `+0x5FB` is written only when a clip is assigned (`0x569C50`), from clip flag bit 1 (`0x57A690() >> 1 & 1`).
+  - So idle actors already skip Evaluate, through the idle early exit or because none of their tracks has that flag.
+- **The evaluated pose is thrown away** [verified]:
+  - The RigPose comes from the pool `0x5748A0` and is initialised by `0x574F50`, which is only the constructor (identity fill).
+  - It is filled by the graph root's `vtable+8` (`0x54C570`).
+  - Only the root delta (pose `+0x10..+0x2C` -> rig state `+0x60..+0x7C`) is kept. The pose is released by `0x55CFA0` in the same tick.
+  - The epilogue clears `+0x60..+0x7C`, so the delta only feeds this tick's transform publish (`0x959670`).
+  - This Evaluate does not build the drawn pose. Where the drawn pose is built (probably the render side) is not known [inferred].
+- **Consequence**:
+  - Skipping Evaluate for an actor that reaches it drops that tick's root motion, so the Sim's simulated position drifts (routing, slots, saves), on screen or not [inferred from the data flow].
+  - Running it every Nth tick keeps only the last tick's delta, unless the graph's delta covers the whole interval (unverified).
+  - So alternative 1 as specified either saves nothing (idle actors) or changes sim state (moving actors). **Dropped.**
+- **EA already has a one-shot skip** [verified]: bit 14 (`0x4000`) of `this+0x2C` skips the whole Evaluate block and is cleared on every call. Its setter was not looked up.
+- **Next options**:
+  - the §6 timing split first (drop the family if Evaluate is small);
+  - alternative 2 (the idle prologue);
+  - or find the drawn-pose path and apply the off-screen skip there.
+- Not checked: side effects of the graph node `vtable+8` evaluators (a pose cache, for example) and the `+0x2C` getters of the other controllers (`0x565B10` and others).
+
 ## 6. What to measure before any build
 
 Probe-only, in a test run (not done here):
