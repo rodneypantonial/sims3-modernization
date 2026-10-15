@@ -278,7 +278,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
      | M-UI5 | UI drawing into D3D9 | medium | medium | 1 | ~45 min | todo, after UI1 and D3D1 |
      | M-CORE1 | World, terrain, lots (heights, lot streaming) | large | medium | 1 | ~45 min | partial (docs/28 §5, H5 height cache) |
      | M-CORE2 | Object model: scene entities, components, object creation | large | hard | 2 | ~90 min | todo |
-     | M-CORE3 | Resource system and packages: index, RefPack, caches, resource lock `0xFB2CD0` | large | medium | 1 | ~45 min | partial (docs/08) |
+     | M-CORE3 | Resource system and packages: index, RefPack, caches, resource lock `0xFB2CD0` | large | medium | 1 | ~45 min | **done** ([docs/39](docs/39-resource-system.md)): ~1.2% sim-thread self, biggest part the linear package probe (0.67%, not RefPack 0.23%); four locks, sync loads hold two across read+decode, async path decodes on its own job thread after an RW file-system I/O thread; lock waits 0.05%; candidates R1 key->database map, R2 lock `GetKeyList` |
      | M-CORE4 | Scheduler and JobManager: sim stages, remote-call pump `0x59A430`, job threads | medium | medium | 1 | ~45 min | partial (docs/28 G12, G13) |
      | M-CORE5 | CAS and Sim builder: outfits, `ObjectDesignerService` lock `0x0106B874` | large | medium-hard | 1-2 | ~45-90 min | partial (docs/21) |
      | M-CORE6 | Save and load path | large | — | 0 | — | done (docs/15, 25, 26) |

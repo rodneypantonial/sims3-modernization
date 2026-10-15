@@ -14,7 +14,7 @@ address,name,type,comment
 0x004AAF50,DBPF_IndexCompressed_ctor,function,[verified: function entry in our Ghidra database] <docs/08>
 0x004ABD70,DBPF_IndexMap_A,function,"[verified: function entry in our Ghidra database] Modifiable index, 0x24-byte nodes <docs/08>"
 0x004AC240,DBPF_IndexMap_B,function,[verified: function entry in our Ghidra database] <docs/08>
-0x004AC9C0,CASPartSearch_Leaf,function,[verified: function entry in our Ghidra database] Under CreatePartSearchImpl <docs/20>
+0x004AC9C0,CASPartSearch_Leaf,function,"[verified: function entry in our Ghidra database] Under CreatePartSearchImpl; really the DBPF index key enumeration (IndexCompressed/Matches, GetKeyList path) <docs/20, 39>"
 0x004AD020,DBPF_IndexCompressed_Load,function,[unverified: from our docs only] 16-byte entries <docs/08>
 0x004AFD20,ResourceMan_GetManager,function,[verified: function entry in our Ghidra database] Returns [0x11C78D8] <docs/08>
 0x004AFDA0,ResourceMan_FindDatabase,function,[unverified: from our docs only] slot 0x44 <docs/08>
@@ -506,7 +506,7 @@ address,name,type,comment
 0x00F73760,UPnP_Discovery,function,[verified: function entry in our Ghidra database] Skipped with -noupnp <docs/16>
 0x00F7F371,entry,function,[verified: function entry in our Ghidra database] PE entry point <docs/15 Phase 1>
 0x00FB2600,vt_DatabasePackedFile,data,"[unverified: from our docs only] <docs/08, 15 Phase 7>"
-0x00FB2CD0,g_ResourceLock,data,[unverified: from our docs only] Global resource lock held across GetResource incl. the file read <docs/08>
+0x00FB2CD0,g_ResourceLock,data,"[verified: reference scan in our Ghidra database] Global resource lock held across GetResource incl. the file read; 23 refs, all in manager methods <docs/08, 39>"
 0x00FB8B38,vt_ICoreAllocator_default,data,"[unverified: from our docs only] slot +4 aligned Alloc 0x4E3E90, +8 Alloc 0x4E3E40, +0xC Free 0x4E3EF0 <docs/15 Phase 8>"
 0x00FB9018,vt_RefPackCodec,data,[unverified: from our docs only] <docs/15 Phase 6>
 0x00FC1B48,vt_ClipController,data,[unverified: from our docs only] <docs/22>
@@ -2269,3 +2269,44 @@ address,name,type,comment
 0x00EC4C60,IC_GameUtils_WorldFileSearchFreeSearchImpl,icall,[verified: script binding table] ScriptCore.GameUtils::GameUtils_WorldFileSearchFreeSearchImpl
 0x00EC4CE0,IC_GameUtils_CreateCSVFileImpl,icall,[verified: script binding table] ScriptCore.GameUtils::GameUtils_CreateCSVFileImpl
 0x00EC4D50,IC_GameUtils_CreateCSVFile_ListImpl,icall,[verified: script binding table] ScriptCore.GameUtils::GameUtils_CreateCSVFile_ListImpl
+0x004AFDC0,ResourceMan_LockUnlock,function,[verified: decompile in our Ghidra database] Manager slot 0x50: take/release g_ResourceLock {(bool lock)} <docs/39>
+0x004B05F0,ResourceMan_GetResourceEx,function,[verified: decompile in our Ghidra database] Manager slot 0x0C: GetResource with caller-supplied database and factory; holds g_ResourceLock <docs/39>
+0x004B10E0,ResourceMan_FindFactory,function,"[verified: decompile in our Ghidra database] Manager slot 0x2C: type hash map (+0x7C) -> first factory whose slot 0x30 accepts (type, group) <docs/39>"
+0x004B1180,ResourceMan_GetFactoryList,function,[verified: decompile in our Ghidra database] Manager slot 0x30 <docs/39>
+0x004B17E0,ResourceMan_GetDatabaseList,function,[verified: decompile in our Ghidra database] Manager slot 0x48: probes every database for a key under g_ResourceLock <docs/39>
+0x004B0960,ResourceMan_NotifyDatabaseChanged,function,"[verified: function entry in our Ghidra database] [inferred name] Manager slot 0x4C: change listeners, lock released around callbacks <docs/39>"
+0x004B2770,ResourceMan_RegisterFactorySet,function,"[verified: decompile in our Ghidra database] Manager slot 0x08, tag Manager/factorySet; caller 0x737170 <docs/39>"
+0x004B29D0,ResourceMan_RegisterFactory,function,"[verified: decompile in our Ghidra database] Manager slot 0x28, tags TypeIdArray, Mgr/FArray <docs/39>"
+0x004B2EC0,ResourceMan_SetDatabasePriority,function,[verified: function entry in our Ghidra database] [inferred name] Manager slot 0x3C: erase + sorted re-insert <docs/39>
+0x004AFF70,ResourceMan_IsDatabaseRegistered,function,[verified: decompile in our Ghidra database] Manager slot 0x38 <docs/39>
+0x004B18A0,ResourceMan_SetKeyName,function,"[verified: function entry in our Ghidra database] [inferred name] Manager slot 0x84, key-name map +0x11C <docs/39>"
+0x004B2400,ResourceMan_GetKeyName,function,[verified: function entry in our Ghidra database] [inferred name] Manager slot 0x88 <docs/39>
+0x004B1CD0,ResourceMan_RemoveKeyName,function,[verified: function entry in our Ghidra database] [inferred name] Manager slot 0x8C <docs/39>
+0x004B0D10,ResourceMan_GetTypeIdByName,function,"[verified: decompile in our Ghidra database] Manager slot 0x90, case-insensitive name compare over +0xF4 <docs/39>"
+0x004B1380,ResourceMan_GetTypeName,function,[verified: function entry in our Ghidra database] [inferred name] Manager slot 0x94 <docs/39>
+0x004B24B0,ResourceMan_GetTypeNameString,function,[verified: function entry in our Ghidra database] [inferred name] Manager slot 0x98 <docs/39>
+0x004B1D50,ResourceMan_RemoveTypeName,function,[verified: function entry in our Ghidra database] [inferred name] Manager slot 0x9C <docs/39>
+0x00FB2DA0,vt_ResourceMan,data,[verified: decompile in our Ghidra database] Manager vtable (ctor 0x4B33B0) <docs/39>
+0x004AA1B0,DBPF_IndexCompressed_Find,function,"[verified: decompile in our Ghidra database] (type+group) bucket chain, then binary search on instance; 0.47% sim-thread self <docs/39>"
+0x004AEB90,ResourceKey_HashNameFNV64,function,[verified: decompile in our Ghidra database] FNV-1 64-bit over the lower-cased wide string <docs/39>
+0x004A7DE0,DBPF_PackedFile_ReadAt,function,[verified: function entry in our Ghidra database] [inferred name] Seek + read under g_PackedFileLock <docs/39>
+0x00FB24F8,g_PackedFileLock,data,[verified: decompile in our Ghidra database] One EA lock for all DatabasePackedFile objects (35 refs); held across read + RefPack decode in OpenRecord <docs/39>
+0x00FFDD34,g_ResourceCacheLock,data,[verified: decompile in our Ghidra database] Lock of both ResourceCache instances (Find/Add/Touch) <docs/39>
+0x00FFD2DC,g_AsyncLoaderLock,data,[verified: decompile in our Ghidra database] AsyncLoader lock (19 refs) <docs/39>
+0x00FFD388,vt_AsyncLoader,data,[verified: decompile in our Ghidra database] AsyncLoader vtable (ctor 0x728690) <docs/39>
+0x007297E0,AsyncLoader_CreateLoad,function,"[verified: decompile in our Ghidra database] LoadInfo (0x118, tag ResourceLoad/AsyncLoader/LoadInfo), in-flight counters +0x74/+0x78 <docs/39>"
+0x00729E10,AsyncLoader_RequestResource,function,"[verified: function entry in our Ghidra database] [inferred name] Cache check, else CreateLoad, under g_AsyncLoaderLock <docs/39>"
+0x00729CD0,AsyncLoader_RequestNoCallback,function,[verified: function entry in our Ghidra database] [inferred name] As RequestResource without a client callback <docs/39>
+0x0072A150,AsyncLoader_JobDecompress,function,"[verified: decompile in our Ghidra database] Job-thread stage: stream-mode open, MemoryStream, own RefPack codec <docs/39>"
+0x0072A020,AsyncLoader_QueueDependencies,function,[verified: decompile in our Ghidra database] Queues child keys as more loads <docs/39>
+0x007294F0,AsyncLoader_Complete,function,"[verified: function entry in our Ghidra database] [inferred name] Factory create, FindCache + CacheResource, client callbacks <docs/39>"
+0x00727C50,AsyncLoader_IssueRead,function,[verified: decompile in our Ghidra database] Bytes in flight +0x30 += size; read request to the RW file system (0x401400) <docs/39>
+0x00727D20,AsyncLoader_PumpIOQueue,function,[verified: decompile in our Ghidra database] Next read only while in-flight bytes +0x30 <= MemoryUsageLimit +0x38 (or <= +0x34) <docs/39>
+0x00401400,RWFS_ReadRequest_Init,function,[verified: decompile in our Ghidra database] Services/rw/core/filesystem read request <docs/39>
+0x00401D10,RWFS_QueueRequest,function,[verified: decompile in our Ghidra database] Queue under lock 0xF97F84 sorted by priority then file offset; signals the I/O thread <docs/39>
+0x00401CA0,RWFS_StartIOThread,function,[verified: decompile in our Ghidra database] Lazily creates the file-system I/O thread through 0x4E2F30 (thread proc 0x401BE0) <docs/39>
+0x00401BE0,RWFS_IOThreadProc,function,[verified: function entry in our Ghidra database] [inferred name] Thread proc passed by 0x401CA0 <docs/39>
+0x004E2F30,EAThread_Create,function,[verified: decompile in our Ghidra database] _beginthreadex wrapper <docs/39>
+0x005961C0,ResourceConfig_LoadOneCfg,function,"[verified: function entry in our Ghidra database] [inferred name] Called 3x by ResourceConfig_LoadResourceCfg (game data, Win32/Resource.cfg, Mods) <docs/39>"
+0x004EB2F0,RefPack_ReadSize,function,[verified: function entry in our Ghidra database] [inferred name] Decompressed size from the RefPack header <docs/39>
+0x004EBFD0,RefPackCodec_ctor,function,[verified: decompile in our Ghidra database] Sets codec vtable 0xFB9018 <docs/39>
