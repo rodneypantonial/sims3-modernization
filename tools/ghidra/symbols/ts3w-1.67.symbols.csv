@@ -2735,3 +2735,79 @@ address,name,type,comment
 0x00701270,SceneObjMgr_FrameUpdate,function,[verified: counts down +0x10C8] scene update from RenderSystemService_Update <docs/41; docs/48>
 0x0095EC10,TreeComponent_Create,function,[verified: Objects/Components/Tree tags; posts 0x3359DC3C] [name inferred] <docs/48>
 0x0095DC60,TreeComponent_PostClusterUpdate,function,[verified: PostRenderMessage of 0x3359DC3C] [name inferred] <docs/48>
+0x00935860,Object_Destruct,function,[verified: decompiled] Sims3::Objects::Object body dtor: calls each component's vtable +0x2C <docs/45>
+0x00935DF0,Object_DeletingDtor,function,[verified: decompiled] vt_Object slot 0; frees through the ObjectService allocator <docs/45>
+0x00935FA0,Object_DebugDump,function,"[verified: decompiled] Object.cpp DebugDump: id, component mask +0x2C, key +0x18, refs +0x04 <docs/45>"
+0x009361D0,Object_Allocate,function,"[verified: decompiled] One block: 0x38 + 4 per extra component, then each component (desc size/align), ctor desc+0xC; tag Objects/Object <docs/45>"
+0x009388D0,ObjectService_Init,function,[verified: decompiled] Service slot +0x10: sets g_ObjectService <docs/45>
+0x00938900,ObjectService_Release,function,[verified: decompiled] Service slot +0x18: frees event handlers and clears g_ObjectService <docs/45>
+0x00938A00,ObjectService_GetAllocator,function,[verified: decompiled] Returns +0x1040 <docs/45>
+0x00938A10,ObjectService_RegisterComponent,function,"[verified: decompiled] desc -> +0x1044[n], name hash -> +0x10C4[n], bit -> +0x1144[n]; bit = +0x11C4 (doubles), n = +0x11C8 <docs/45>"
+0x00938B50,ObjectService_Get,function,[verified: decompiled] Returns g_ObjectService <docs/45>
+0x00938BF0,ObjectService_GetComponentDesc,function,[verified: decompiled] Bit -> descriptor through ctz index into +0x1044 <docs/45>
+0x00938CA0,ObjectService_RemoveFromUpdateList,function,[verified: decompiled] Swap-remove from the ObjectsToUpdate vector +0x11D4; index in object +0x28 low 22 bits <docs/45>
+0x00938D00,ObjectIdHash_EraseNode,function,[verified: decompiled] Unlinks an object from its bucket chain (next at object +0x10); count -1 <docs/45>
+0x00938D70,ObjectService_ResolveComponentMask,function,[verified: decompiled] Adds components implied by others (desc+0x18 predicate) and by resource key types <docs/45>
+0x00938ED0,ObjectService_CreateFromResource,function,[verified: decompiled] ObjectResource -> mask -> Object_Allocate -> load components <docs/45>
+0x00939170,ObjectIdHash_Insert,function,"[verified: decompiled] key % 0x409, push front, count +1, no lock <docs/45>"
+0x009391E0,ObjectService_dtor,function,[verified: decompiled] <docs/45>
+0x00939420,ObjectService_DestroyById,function,"[verified: decompiled] Events 5/6 around unlink, flag 0x400000 at object +0x28, drops refs <docs/45>"
+0x00939510,ObjectService_DestroyAll,function,[verified: decompiled] Loops DestroyById while count +0x1038 != 0 <docs/45>
+0x00939560,ObjectService_FindById,function,"[verified: decompiled] 64-bit id -> Object* or 0, no AddRef, no lock (438 call sites) <docs/45>"
+0x009395A0,ObjectService_FindByIdAddRef,function,[verified: decompiled] As FindById plus atomic AddRef <docs/45>
+0x00939680,ObjectService_NewUniqueId,function,[verified: decompiled] Random 64-bit id (0x7CFC00) until no hit in the hash <docs/45>
+0x00939800,ObjectService_Shutdown,function,[verified: decompiled] Service slot +0x14: DestroyAll <docs/45>
+0x00939830,ObjectService_AddObject,function,[verified: decompiled] AddRef + ObjectIdHash_Insert + event 4 <docs/45>
+0x00939870,ObjectService_ExportObjects,function,[inferred: IO contexts per component then per id] Callers Lot save 0xABC880 and DownloadContent_StoreInventory <docs/45>
+0x009399F0,ObjectService_ReserveId,function,[verified: decompiled] 0 -> NewUniqueId; else returns the id only if unused <docs/45>
+0x00939B60,ObjectService_CreateFromStream,function,[inferred: large; called by Lot load objects 0xC70320] <docs/45>
+0x0093A1E0,ObjectService_CreateObject,function,"[verified: decompiled] ReserveId, ResolveComponentMask, Object_Allocate, init, AddObject <docs/45>"
+0x0093A2C0,ObjectService_CloneObject,function,[verified: decompiled] Object_Allocate + copy + event 3 + AddObject (IC_Objects_Clone) <docs/45>
+0x0093A510,ObjectService_ctor,function,"[verified: decompiled] Service 0x3DEFAE8, 0x11EC bytes: id hash +0x10 (0x409 buckets), count +0x1038, ObjectsToUpdate +0x11D4 <docs/45>"
+0x0093AA20,ObjectService_Install,function,[verified: decompiled] Objects/Service alloc + register <docs/45>
+0x00933FB0,ComponentsService_RegisterAll,function,[verified: decompiled] Registers the 15 component types in a fixed order and stores each bit in a global <docs/45>
+0x009341C0,ComponentsService_Install,function,[verified: decompiled] Service 0xB2D3889B <docs/45>
+0x00936C40,ObjectEventHandlers_FreeAll,function,[verified: decompiled] Frees the handler lists at 0x11DC2A8..0x11DC350 <docs/45>
+0x0076A4C0,ScriptHandles_FindTag,function,[verified: decompiled] Outer hash by handle tag byte; node 0x48: HandleInfoMap +0x04 and PointerToHandleMap +0x24 <docs/45>
+0x0076A520,ScriptHandles_HandleToPtr,function,"[verified: decompiled] Script host vtable +0xCC; uint handle -> pointer under g_ScriptHandleLock <docs/45>"
+0x0076A5B0,ScriptHandles_ReleaseHandle,function,[verified: decompiled] Host vtable +0xD0; clears the entry and releases the pointer ref <docs/45>
+0x0076A660,ScriptHandles_RemovePtr,function,[verified: decompiled] Host vtable +0xD4; removes pointer -> handle and handle entry <docs/45>
+0x0076A850,ScriptHandles_NewTagNode,function,[verified: decompiled] Allocates the 0x48-byte per-tag node <docs/45>
+0x0076AA60,ScriptHandles_GetOrCreate,function,"[verified: decompiled] Host vtable +0xC8; (ptr, tag) -> existing handle (refcount +1) or tag<<24 | random 24 bits <docs/45>"
+0x0076AC40,ScriptHostBase_ctor,function,[verified: decompiled] Base of MonoScriptHost; PtrHandles tables; Dump script handles command <docs/45>
+0x011DC350,g_ObjectService,data,[verified: written by ObjectService_Init/Release] <docs/45>
+0x010076DC,g_ScriptHandleLock,data,[verified: taken by every ScriptHandles_* function] <docs/45>
+0x01042CA8,vt_Object,data,[verified: stored by Object_Allocate; one slot (deleting dtor)] <docs/45>
+0x01042EBC,vt_ObjectService,data,[verified: stored by ObjectService_ctor; +0x1C/+0x20 are the stub 0x861C50] <docs/45>
+0x01042AF4,vt_ComponentsService,data,[verified: stored by ComponentsService_Install; +0x10 = RegisterAll] <docs/45>
+0x010078F0,vt_ScriptHostBase,data,[verified: stored by ScriptHostBase_ctor] <docs/45>
+0x011E9158,g_CompBit_Transform,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E8FC4,g_CompBit_Model,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011DC484,g_CompBit_Animation,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E90F8,g_CompBit_Script,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E8FC8,g_CompBit_Physics,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E8E90,g_CompBit_Effect,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E9290,g_CompBit_Tree,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E90FC,g_CompBit_Sim,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E9138,g_CompBit_Steering,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E90F0,g_CompBit_Sacs,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E9114,g_CompBit_Slot,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E8FC0,g_CompBit_Lighting,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E92A8,g_CompBit_VisualState,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E8FA8,g_CompBit_Footprint,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x011E8E70,g_CompBit_Audio,data,[verified: ComponentsService_RegisterAll] <docs/45>
+0x0095A340,TransformComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x0094AE30,ModelComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x0093F900,AnimationComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x0094F680,ScriptComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x0094DD40,PhysicsComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x00945370,EffectComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x0095CF30,TreeComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x009511D0,SimComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x00957470,SteeringComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x0094EAA0,SacsComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x00952F40,SlotComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x00949670,LightingComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x0095FBF0,VisualStateComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x00947690,FootprintComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x00943CE0,AudioComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
