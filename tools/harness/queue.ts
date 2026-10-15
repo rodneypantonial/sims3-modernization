@@ -5,8 +5,12 @@
 // Queue file: a JSON list of jobs (or { "jobs": [...] }):
 //   { id, note?, asi: "tested" | "<path from repo root>", ini?: { "Section.Key": value }, fixes?: { install?: [ids], uninstall?: [ids] },
 //     save?: "<name>[.sims3]" | "menu", content?: "as-is" | "no-cc" | "no-store", run: {repro: id} | {matrix: [args]} | {soak: {minutes, speed?}} | {menuMemory: {waitS?, draws?}}
-//     | {profile: {minutes, seed?}}, gameArgs?: ["-disablestoryprogression"], defaultIni?: { "Config.SimulatorRandomSeed": n }, timeoutMin? }
+//     | {profile: {minutes, seed?}} | {age: {days, checkpoint, keepAlive?, save?}}, gameArgs?: ["-disablestoryprogression"], defaultIni?: { "Config.SimulatorRandomSeed": n }, timeoutMin? }
 // profile: profile-world.ts --tag <queue>-<date>-<job> (--seed: seed_rng at the window start, docs/27); rng-compare.ts reads the rows.
+// age: age-save.ts on the loaded save, saved under a NEW name (save, default <job id>-<date>; never Baseline-*, never an existing
+// save), checkpoints <name>-dayN; per checkpoint (and the loaded save first): folder MB, bytes per resource type (save-stats.ts),
+// the ts3native.log "save: result" total ms, /memory, sim day -> row.checkpoints and probe-out/queue/<queue>-<date>-<job>-age.csv
+// (age-report.ts prints the same summary as the md row).
 // menuMemory.draws: n RandomGen.NextDouble() draws at the menu into the row (rngDraws), for the docs/27 Default.ini seed check.
 // gameArgs go to TS3W.exe (ts3probe.py serve --launch -- <args>); defaultIni is merged into Bin/Default.ini for the job, then put back.
 // Per job: cycle.ts --restart; copy the job's asi to Bin; write Bin/ts3native.ini = repo native/ts3native/ts3native.ini + job.ini
@@ -30,6 +34,8 @@ import { appendFileSync, copyFileSync, createWriteStream, existsSync, mkdirSync,
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, normalize, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { CSV_HEADER, csvLine, summarize, type AgeRow } from './age-report.ts';
+import { saveStats } from './save-stats.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, port: { type: 'string', default: '47891' },
@@ -52,7 +58,7 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 type Job = { id: string; note?: string; asi: string; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; run: { repro?: string; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
-    profile?: { minutes: number; seed?: number } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; timeoutMin?: number };
+    profile?: { minutes: number; seed?: number }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; timeoutMin?: number };
 
 export function parseQueue(json: unknown): Job[] {
   const jobs = Array.isArray(json) ? json : (json as any)?.jobs;
@@ -68,8 +74,18 @@ export function parseQueue(json: unknown): Job[] {
     for (const k of Object.keys(j.defaultIni ?? {})) if (!/^\w+\.\w+$/.test(k)) throw new Error(`${at}: defaultIni key "${k}" must be Section.Key`);
     if (j.gameArgs && !(Array.isArray(j.gameArgs) && j.gameArgs.every((x: unknown) => typeof x === 'string' && x.startsWith('-')))) throw new Error(`${at}: gameArgs must be a list of -switches`);
     for (const k of ['install', 'uninstall']) if (j.fixes?.[k] && !Array.isArray(j.fixes[k])) throw new Error(`${at}: fixes.${k} must be a list of ids`);
-    const kinds = Object.keys(j.run ?? {}).filter(k => ['repro', 'matrix', 'soak', 'menuMemory', 'profile'].includes(k));
-    if (kinds.length !== 1 || Object.keys(j.run).length !== 1) throw new Error(`${at}: run needs exactly one of repro, matrix, soak, menuMemory, profile`);
+    const kinds = Object.keys(j.run ?? {}).filter(k => ['repro', 'matrix', 'soak', 'menuMemory', 'profile', 'age'].includes(k));
+    if (kinds.length !== 1 || Object.keys(j.run).length !== 1) throw new Error(`${at}: run needs exactly one of repro, matrix, soak, menuMemory, profile, age`);
+    if (j.run.age) {
+      const a = j.run.age;
+      if (!(Number.isInteger(a.days) && a.days > 0)) throw new Error(`${at}: run.age.days must be a positive integer`);
+      if (!(Number.isInteger(a.checkpoint) && a.checkpoint >= 0)) throw new Error(`${at}: run.age.checkpoint must be an integer >= 0 (0 = none)`);
+      if (a.keepAlive !== undefined && a.keepAlive !== 'off' && typeof a.keepAlive !== 'number') throw new Error(`${at}: run.age.keepAlive must be a number or "off"`);
+      if (a.save !== undefined && !(typeof a.save === 'string' && /^[\w.-]+$/.test(a.save))) throw new Error(`${at}: run.age.save must be letters, digits, . _ -`);
+      // age-save.ts saves under this name: it must never be a baseline (the loaded save is only read)
+      if (/^baseline-/i.test(a.save ?? j.id)) throw new Error(`${at}: run.age.save (default the job id) must not start with Baseline-`);
+      if (!j.save || j.save === 'menu') throw new Error(`${at}: age needs a save to load`);
+    }
     if (j.run.repro !== undefined && typeof j.run.repro !== 'string') throw new Error(`${at}: run.repro must be a repro id`);
     if (j.run.matrix !== undefined && !Array.isArray(j.run.matrix)) throw new Error(`${at}: run.matrix must be a list of save-matrix.ts args`);
     if (j.run.soak && !(j.run.soak.minutes > 0)) throw new Error(`${at}: run.soak.minutes must be > 0`);
@@ -174,6 +190,13 @@ export function pickCounters(c: Record<string, unknown> | null, sections: string
   const res = sections.map(s => COUNTERS[s]).filter(Boolean);
   return Object.fromEntries(Object.entries(c).filter(([k]) => k === 'version' || k === 'error' || res.some(r => r.test(k))));
 }
+// last `save: result` line (savewrite.cpp) in a ts3native.log slice
+export function lastSave(text: string): { result: number; totalMs: number } | null {
+  const m = [...text.matchAll(/^save: result (\d+) travel \S+ total (\d+) ms/gm)].at(-1);
+  return m ? { result: Number(m[1]), totalMs: Number(m[2]) } : null;
+}
+// age-save.ts "HH:MM:SS saved <name>" -> name (checkpoints <name>-dayN, then the final <name>)
+export const savedName = (line: string) => line.match(/^\d\d:\d\d:\d\d saved (\S+)\s*$/)?.[1] ?? null;
 const delta = (a: any, b: any) => (a && b ? Object.fromEntries(Object.keys(b).filter(k => typeof b[k] === 'number' && typeof a[k] === 'number' && b[k] !== a[k]).map(k => [k, b[k] - a[k]])) : null);
 
 // verdict lines of a child's output: repro.ts "<id>: PASS (...)", "FAIL: ...", save-matrix.ts "<case>: PASS", "summary: ..."
@@ -223,6 +246,18 @@ if (values['self-check']) {
   assert.equal(parseQueue([{ id: 'p', asi: 'tested', save: 'S', gameArgs: ['-disablestoryprogression'], run: { profile: { minutes: 10, seed: 7 } } },
     { id: 'i', asi: 'tested', save: 'menu', defaultIni: { 'Config.SimulatorRandomSeed': 7 }, run: { menuMemory: { draws: 3 } } }]).length, 2);
   for (const [q, re] of bad) assert.throws(() => parseQueue(q), re);
+  const age = (a: object, extra: object = {}) => [{ id: 'age-bp', asi: 'tested', save: 'Baseline-BP', run: { age: { days: 14, checkpoint: 2, ...a } }, ...extra }];
+  assert.equal(parseQueue(age({ keepAlive: 'off', save: 'Age-BP' }))[0].run.age!.days, 14);
+  assert.equal(parseQueue(age({ keepAlive: -50 })).length, 1);
+  for (const [q, re] of [[age({ days: 0 }), /days/], [age({ checkpoint: -1 }), /checkpoint/], [age({ keepAlive: 'on' }), /keepAlive/],
+    [age({ save: 'Baseline-BP' }), /Baseline-/], [age({ save: 'baseline-bp-old' }), /Baseline-/], [age({}, { id: 'Baseline-age' }), /Baseline-/],
+    [age({ save: 'a b' }), /run.age.save/], [age({}, { save: 'menu' }), /age needs a save/]] as [unknown, RegExp][]) assert.throws(() => parseQueue(q), re);
+  const slog = 'save: result 0 travel 0/0 total 4100 ms: info 10\r\nsave flush: 1 calls\r\nsave: result 5 travel 0/0 total 9000 ms: info 1\r\n';
+  assert.deepEqual(lastSave(slog), { result: 5, totalMs: 9000 });
+  assert.equal(lastSave('footprint: x'), null);
+  assert.equal(savedName('12:00:01 saved Age-BP-day5'), 'Age-BP-day5');
+  assert.equal(savedName('12:00:01 save Age-BP-day5 not started: busy'), null);
+  assert.equal(savedName('12:00:01 day 5 08:00 ultra; saved 2 sim days'), null);
 
   const ini = '; head\r\n[GC]\r\nEnabled=1\r\n\r\n[Alloc]\r\n; why\r\nEnabled=0\r\nMode=1\r\n\r\n[HeightCache]\r\nEnabled=0\r\n';
   const m = mergeIni(ini, { 'Alloc.Enabled': 1, 'alloc.Extra': true, 'HeightCache.Enabled': false, 'New.Key': 'x' });
@@ -325,10 +360,17 @@ const REPROS = JSON.parse(readFileSync(H('repros.json'), 'utf8')) as { id: strin
 const asiPath = (j: Job) => (j.asi === 'tested' ? TESTED_ASI : resolve(ROOT, j.asi));
 const saveOf = (j: Job) => j.save ?? (j.run.menuMemory ? 'menu' : REPROS.find(r => r.id === j.run.repro)?.save);
 const saveFile = (s: string) => (/\.sims3$/i.test(s) ? s : `${s}.sims3`);
+const ageName = (j: Job) => j.run.age?.save ?? `${j.id}-${new Date().toISOString().slice(0, 10)}`;
 const profileTag = (j: Job) => `${queueName}-${new Date().toISOString().slice(0, 10)}-${j.id}`;
 const runArgs = (j: Job): string[] | null =>
   j.run.repro ? [H('repro.ts'), 'run', j.run.repro, '--no-load'] : j.run.matrix ? [H('save-matrix.ts'), ...j.run.matrix]
-    : j.run.profile ? [H('profile-world.ts'), '--tag', profileTag(j), '--minutes', String(j.run.profile.minutes), ...(j.run.profile.seed !== undefined ? ['--seed', String(j.run.profile.seed)] : [])] : null;
+    : j.run.profile ? [H('profile-world.ts'), '--tag', profileTag(j), '--minutes', String(j.run.profile.minutes), ...(j.run.profile.seed !== undefined ? ['--seed', String(j.run.profile.seed)] : [])]
+    : j.run.age ? [H('age-save.ts'), '--days', String(j.run.age.days), '--checkpoint', String(j.run.age.checkpoint), '--save', ageName(j), '--port', values.port!,
+      '--keep-alive', String(j.run.age.keepAlive ?? -50)] : null;
+const SAVES = join(USER, 'Saves');
+const LOG = join(BIN, 'ts3native.log');
+// saves an age job would overwrite: <name>.sims3 and <name>-day*.sims3
+const ageClash = (j: Job) => { const n = ageName(j).toLowerCase(); return existsSync(SAVES) ? readdirSync(SAVES).filter(f => f.toLowerCase() === `${n}.sims3` || f.toLowerCase().startsWith(`${n}-day`)) : []; };
 const DEFAULT_INI = join(BIN, 'Default.ini');
 for (const j of jobs) {
   if (j.run.repro && !REPROS.some(r => r.id === j.run.repro)) { console.error(`${j.id}: no repro ${j.run.repro} in tools/harness/repros.json`); process.exit(2); }
@@ -353,6 +395,7 @@ if (values['dry-run']) {
     if (j.fixes?.uninstall?.length) console.log(`  4 node tools/setup/install-fixes.ts uninstall --only ${j.fixes.uninstall.join(',')}   (reinstalled after the job)`);
     console.log(`  5 python tools/probe/ts3probe.py serve --launch${j.gameArgs?.length ? ` -- ${j.gameArgs.join(' ')}` : ''}   (child, killed at job end)`);
     console.log(`  6 ${s === 'menu' ? 'wait for the main menu (agent ping)' : `node tools/harness/cycle.ts --save ${saveFile(s)}`}`);
+    if (j.run.age) { const c = ageClash(j); console.log(`  7 saves ${ageName(j)}-dayN every ${j.run.age.checkpoint} sim days, final ${ageName(j)}; per checkpoint size/types/save ms/memory -> ${queueName}-<date>-${j.id}-age.csv${c.length ? `  ** REFUSED: would overwrite ${c.join(', ')} **` : ''}`); }
     console.log(`  7 ${r ? `node ${r.map(x => x.replace(ROOT + '\\', '').replace(/\\/g, '/')).join(' ')}` : j.run.soak ? `soak ${j.run.soak.minutes} min at ${j.run.soak.speed ?? 'ultra'} (autopilot + watchdog.ts)` : `menu memory after ${j.run.menuMemory?.waitS ?? 60} s${j.run.menuMemory?.draws ? `, ${j.run.menuMemory.draws} RandomGen draws` : ''}`}`);
     console.log(`  8 /memory + /native (${['version', ...Object.keys(j.ini ?? {}).map(k => k.split('.')[0]).filter((v, i, x) => x.indexOf(v) === i)].join(', ')}) before/after; close game; ai-usage.ts G ${j.id}`);
   }
@@ -367,19 +410,22 @@ const agent = (cmd: string, args?: object) => { const q = new URLSearchParams({ 
 const killTree = (pid?: number) => { if (pid) try { execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' }); } catch { /* gone */ } };
 
 // child process with output to the console and the job log; killed (whole tree) at the deadline
-function run(cmd: string, args: string[], logFile: string, deadline: number): Promise<{ code: number | null; out: string; timedOut: boolean }> {
+function run(cmd: string, args: string[], logFile: string, deadline: number, onLine?: (l: string) => void): Promise<{ code: number | null; out: string; timedOut: boolean }> {
   return new Promise(res => {
     const p = spawn(cmd, args, { cwd: ROOT }), f = createWriteStream(logFile, { flags: 'a' });
-    let out = '', timedOut = false;
+    let out = '', timedOut = false, part = '';
     f.write(`\n${new Date().toISOString()} $ ${cmd} ${args.join(' ')}\n`);
-    const on = (d: Buffer) => { const s = d.toString(); out += s; process.stdout.write(s); f.write(s); };
+    const on = (d: Buffer) => {
+      const s = d.toString(); out += s; process.stdout.write(s); f.write(s);
+      if (onLine) { const ls = (part + s).split(/\r?\n/); part = ls.pop()!; ls.forEach(onLine); }
+    };
     p.stdout.on('data', on); p.stderr.on('data', on);
     const t = setTimeout(() => { timedOut = true; killTree(p.pid); }, Math.max(1000, deadline - Date.now()));
     p.on('error', e => on(Buffer.from(`spawn failed: ${e}\n`)));
     p.on('close', code => { clearTimeout(t); f.end(); res({ code, out, timedOut }); });
   });
 }
-const node = (args: string[], logFile: string, deadline: number) => run(process.execPath, args, logFile, deadline);
+const node = (args: string[], logFile: string, deadline: number, onLine?: (l: string) => void) => run(process.execPath, args, logFile, deadline, onLine);
 
 async function closeGame(probePid?: number) {
   await get('detach', 10000); // detach first: killing a host mid-call can take the game down
@@ -465,7 +511,36 @@ for (const [n, j] of jobs.entries()) {
     row.memory.before = await get('memory');
     const c0 = await get('native');
     const args = runArgs(j);
-    if (args) {
+    if (j.run.age) {
+      const clash = ageClash(j);
+      if (clash.length) throw new Error(`age: would overwrite ${clash.join(', ')}; set run.age.save to a new name`);
+      const csv = join(OUT, `${queueName}-${date}-${j.id}-age.csv`);
+      if (!existsSync(csv)) writeFileSync(csv, CSV_HEADER + '\n');
+      let logOff = existsSync(LOG) ? readFileSync(LOG).length : 0;
+      row.ageSave = ageName(j); row.ageCsv = csv; row.checkpoints = [];
+      const checkpoint = async (save: string, saved: boolean) => {
+        if (saved) await sleep(3000); // let the flush worker and the folder settle
+        let st: ReturnType<typeof saveStats> | null = null;
+        try { st = saveStats(join(SAVES, saveFile(save))); } catch (e) { log(`${j.id}: save-stats ${save}: ${String(e).split('\n')[0]}`); }
+        let sv: ReturnType<typeof lastSave> = null;
+        if (saved && existsSync(LOG)) { const b = readFileSync(LOG); sv = lastSave(b.subarray(Math.min(logOff, b.length)).toString('latin1')); logOff = b.length; }
+        const mem = await get('memory'), t = await agent('time');
+        const day = Number(save.match(/-day(\d+)$/)?.[1] ?? t?.result?.day_number ?? NaN);
+        const cp: AgeRow = { time: new Date().toISOString(), save, day: Number.isFinite(day) ? day : null, folderMB: st ? Math.round(st.total / 10485.76) / 100 : null,
+          saveMs: sv?.totalMs ?? null, saveResult: sv?.result ?? null, commitMB: mem?.commitMB ?? null, privateMB: mem?.privateMB ?? null, largestFreeMB: mem?.largestFreeMB ?? null,
+          types: st ? [...st.stats].sort((a, b) => b[1].bytes - a[1].bytes).map(([k, v]) => `${k}=${v.bytes}/${v.count}`).join(';') : '' };
+        row.checkpoints.push(cp);
+        appendFileSync(csv, csvLine(cp) + '\n');
+        log(`${j.id}: checkpoint ${save} day ${cp.day ?? '?'}: ${cp.folderMB ?? '?'} MB, save ${cp.saveMs ?? '?'} ms, memory ${memLine(mem)}`);
+      };
+      await checkpoint(s.replace(/\.sims3$/i, ''), false); // the loaded save: the starting point of the growth fit
+      let chain = Promise.resolve();
+      const r = await node(args!, logFile, deadline, l => { const n = savedName(l); if (n) chain = chain.then(() => checkpoint(n, true)).catch(e => log(`${j.id}: checkpoint ${n}: ${e}`)); });
+      await chain;
+      const final = row.checkpoints.some((c: AgeRow) => c.save === row.ageSave);
+      Object.assign(row, { exitCode: r.code, timedOut: r.timedOut });
+      row.verdict = [`${r.code === 0 && final ? 'PASS' : 'FAIL'}: age ${j.run.age.days} days${final ? '' : ', no final save'}: ${summarize(row.checkpoints)}`];
+    } else if (args) {
       const r = await node(args, logFile, deadline);
       Object.assign(row, { exitCode: r.code, verdict: verdicts(r.out), timedOut: r.timedOut });
       if (j.run.profile) row.verdict = [`${r.code === 0 ? 'PASS' : 'FAIL'}: profile ${j.run.profile.minutes} min, ${j.run.profile.seed !== undefined ? `seed ${j.run.profile.seed}` : 'unseeded'} (rng-compare.ts)`];

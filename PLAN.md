@@ -26,7 +26,7 @@ One game at a time, so the game lane is serial; the desk lane runs beside it. St
 7. `[Alloc]` crash suspect: N runs with `[Alloc]` on, with and without `--taskstall` (crash 2026-10-14 11:58 PHT below).
 8. CAS on the community baseline: `nraas-mastercontroller` Compact View A/B; `GraphicsRules.sgr` `CASRenderTargetSize` 2048 -> 1024 (docs/17 §5.4 ranks 2-3).
 9. `watchdogidle` unroutable case on another lot (`bp-idle-unroutable`).
-10. Long-running save growth per checkpoint (task 8), unattended / overnight; needs a checkpoint loop (check whether one exists first).
+10. Long-running save growth per checkpoint (task 8), unattended / overnight. Built 2026-10-15 (self-check + dry run only, not run in game): queue run kind `age` (`age-save.ts` on the loaded save under a new name, never `Baseline-*`); per checkpoint folder MB, bytes per resource type, ts3native.log save ms, `/memory`, sim day into the row and `probe-out/queue/<queue>-<date>-<job>-age.csv`; summary `age-report.ts`. Next: `node tools/harness/queue.ts tools/harness/queues/overnight-age.json` (Baseline-BP, 14 days, checkpoint 2, ~1-1.5 h).
 
 **Lane M, low to medium AI (small builds, then lane G runs them):**
 - M11 MB per Sim: wrap the debug `spawn <n>` / `exterminate <n>` (docs/06) in an agent action + `repros.json` entry.
