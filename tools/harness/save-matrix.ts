@@ -313,6 +313,8 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
   const r = await ag(cmd, args);
   if (!r.ok) throw new Error(`${cmd}: ${r.error}`);
   log(`${cmd} ${JSON.stringify(r.result)}`);
+  // the agent answers queued:false when the trip cannot start (e.g. time portal not active): fail now, not after 20 min
+  if (r.result?.queued === false) throw new Error(`${cmd}: trip not queued (${JSON.stringify(r.result)})`);
   // the trip is a queued interaction: it never starts while the clock is paused (save() pauses; 2026-10-15 IP run)
   await ag('set_speed', { speed: 'fast' });
   let n = 0, w = '';
