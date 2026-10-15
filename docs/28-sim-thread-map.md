@@ -90,11 +90,27 @@ Feasibility: **now** = built or no blocker; **with X** = one named blocker to so
 
 **Not offload targets, but the biggest sim-thread savings stay in place:** interpreter + Mono runtime (N1+N2, ~430 ms/s; hot-method fixes, H4), GC (N4, `[GC]`), allocator (N6, `[Alloc]`), query caches (N9-N12, H5), save write-path fixes (E3, E4).
 
+### Per-stage ms/s of `MonoScriptHost::Simulate` (G12, 2026-10-15)
+
+**S3PP's stage profiler gives no ms/s table.** `SimulatorStageProfiler` logs only single stage calls over `SimulatorSlowStageMs` (`[SIMSTALL] stage=... duration=` / `active=... still-running`) and keeps no per-stage totals [verified, S3PP 1.1 source `simulator_stage_profiler.cpp`]. The installed `Game\Bin\Sims3Performance.log` holds 53 such lines and no totals; `probe-out/*s3pp*.log` hold none. Our own `tools/frida/stutter-profile.js` does time the stages every second (`*-600-seconds.csv` columns `script`, `taskObjects`, `oneShot`, `threaded`). 20 files have those columns, 13 of them with rows. Pooled with `node tools/harness/sample-split.ts --stages` (ms per wall second, paused seconds dropped) [measured]:
+
+| World (runs) | Seconds | it/s | tick `0xD80BC0` | TaskObjects | OneShot | ThreadedObjects | route (nested) | route search | GC mark | GC forced | finalizers |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| BP (7: `heightcache-ab`, `nobudget`, `wab-alloc2`, `wab-routablecache`, `wab-spatialcache`, `wab-worker`, `worker1`) | 3,504 | 30.4 | 11.4 | 74.2 | 0.2 | **617.7** | 109.8 | 85.8 | 3.6 | 0.1 | 2.3 |
+| IP (2: `jps-verify`, `wab-waterjps`) | 861 | 35.3 | 11.0 | 82.8 | 0.1 | **640.5** | 197.3 | 196.6 | 4.4 | 0.0 | 1.7 |
+| t14 (4, world not recorded in the files) | 1,757 | 32.1 | 10.6 | 71.7 | 0.2 | 607.7 | 110.7 | 108.0 | 3.9 | 0.3 | 1.9 |
+
+- ThreadedObjects is **~62-64% of wall time**, so most script work (N1/N2, autonomy, routing ICs) runs in that stage. TaskObjects is 72-83 ms/s [measured]. Route time is called from scripts inside these stages, so it overlaps them and is not additive [inferred].
+- The timed stages add up to ~710 ms/s (BP). That leaves ~290 ms/s that is not timed: the two animation passes (`0x571AD0`, `0x571B90`), locomotion `0x83CED0`, render publish `0x593590`, catch-up overhead and frame waits [inferred: not timed by any hook].
+- Many of these are A/B runs, so the rows mix fix states. SV has no stage data.
+
+**Run needed to complete the table:** one SV run plus one clean BP/IP run without `--ab`: `node tools/harness/profile-world.ts --tag sv-stages --minutes 10` after `cycle.ts --save Baseline-SV` (then the same for `bp-stages`, `ip-stages`). S3PP's stage profiler can stay on, because `stutter-profile.js` times its wrapper. Before that, add timers for animation (`0x571AD0` at call `0xD81A70`, `0x571B90` at `0xD81C73`), locomotion `0x83CED0` and publish `0x593590` to `stutter-profile.js` (new columns), so that the untimed ~290 ms/s gets split as well.
+
 ## 4. Biggest unknowns
 
 1. ~~**Can any C# run on a second thread?**~~ Answered in docs/29 §3 (H4): **not today** [verified: one GC-registered thread, only the collecting thread's stack scanned, unlocked `GC_malloc`, global `[0x11F4170]` and host`+0xBD0`]; the TLS slot `[0x11f4160]` is per thread and compile is locked. Fixable with a native GC patch (docs/29 §3.3); the S blockers remain.
 2. **Routing lock idle time.** The real gain of route offload is the share of a tick in which `RoutingWorld+0x918` is free; never measured (docs/18 step 1 probe).
 3. **Lot streaming:** thread and cost per lot load (N16, E8) are not measured anywhere.
-4. **Per-stage split of `MonoScriptHost::Simulate`** (script tick vs animation vs locomotion vs GC, in ms/s per stage): the S3PP stage profiler is installed (PLAN hand-off) but no stage table is in the repo yet. It would turn the sample shares above into timed costs.
+4. **Per-stage split of `MonoScriptHost::Simulate`**: partly answered in "Per-stage ms/s" above (G12: the scheduler stages, GC and finalizers are timed for BP/IP). Still missing: SV, plus the animation, locomotion and publish stages (~290 ms/s is not timed). The run needed is given there.
 5. **Inclusive native costs** are approximate (24-frame cap, scanned frames not marked, docs/20 §6); route work hidden under "no family" is likely [inferred].
 6. **CAS and Buy** have timings but no native or managed stacks (docs/20 §5).

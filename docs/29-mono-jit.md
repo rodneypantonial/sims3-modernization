@@ -121,8 +121,49 @@ One ts3native check, no game-time cost when off:
 1. At the first `MonoScriptHost_Simulate` entry (or any hook known to run on the sim thread), store the sim thread id; read Boehm's table entry 0 thread id at `0x1221004` (entry layout in 3.1) and log `gc registered tid=%u sim tid=%u main tid=%u` (main = the ASI-loading thread). This answers 4.3 in one load.
 2. Counter `gcForeignAllocs`: a detour on the slow paths `GC_allocobj` `0xE4A2B0` and `GC_alloc_large` `0xE4BA90` (not the hot fast path) that compares `GetCurrentThreadId()` with the sim thread id, counts mismatches and logs the first few return addresses. A foreign thread that allocates often enough refills free lists, so it shows up there. Reserve the counter slot in docs/registry.md first.
 
+## 5. Mono runtime split by helper (G9, 2026-10-15)
+
+**Data:** the 16 non-empty `probe-out/profile/*simstack*.jsonl` files (10,251 samples: BP 4,077, SV 1,723, IP 4,451), split with `node tools/harness/sample-split.ts` (`--self-check` covers the attribution rules). No game run. 1% of samples is about 10 ms/s (docs/28).
+
+**Method:** self = the leaf-most TS3W frame (samples whose leaf is in ntdll/MSVCR80/kernel32 go to that frame and count as "via OS/CRT"). Inclusive = function on any of the first 12 TS3W frames, once per sample. Caller = the next TS3W frame in a different function. "Mono runtime" = the docs/20 ranges minus the interpreter `0xE53EB0`, the Boehm block `0xE40000-0xE51400` and finalizers `0xE697F0`. This gives runtime self **11.6%** (BP 12.6, SV 11.1, IP 10.8), interpreter 27.7%, GC 11.8% [measured]. docs/20's 14.8% used nearest family over 12 frames, which also counts OS-leaf and unowned frames under runtime functions. That is why the totals differ. Inclusive numbers are approximate because part of each stack is scanned (docs/20 §6).
+
+**Top 15 runtime helpers by self time** [measured; names from docs/06, docs/15, docs/17 and the exe bytes as tagged]:
+
+| # | Helper | Self all | BP | SV | IP | via OS | Dominant caller (share) |
+|---|---|---|---|---|---|---|---|
+| 1 | `0xEA8720` `mono_metadata_type_equal` [verified, docs/17] | 2.14% | 2.80% | 1.16% | 1.91% | 0% | `0xEBBDE0` type-keyed ehash lookup (67%); chain `0xEBBDE0 <- 0xEBC180 <- 0xEA8A00` in 74 of 219 samples |
+| 2 | `0xE59FD0` `interp_mono_invoke_with_state` [docs/06, from S3MM patterns] | 1.33% | 1.37% | 1.33% | 1.28% | 73% (not ntdll) | `0xD7F000` script host (82%) |
+| 3 | `0xE85030` unlock of the global `CRITICAL_SECTION` `0x11F43A8` (`push 0x11F43A8; call [LeaveCriticalSection]`, 89 call sites) [verified bytes] | 1.18% | 0.88% | 1.63% | 1.28% | 93% (110/120 in ntdll) | `0xDA5970` IC transition (77%), itself under `0xDA7FB0 <- 0xE53EB0` |
+| 4 | `0xE51FC0` | 0.56% | 0.47% | 0.64% | 0.61% | 0% | `0xE59FD0` (68%) |
+| 5 | `0xEA3820` `mono_object_isinst` [verified, docs/17] | 0.48% | 0.47% | 0.58% | 0.45% | 2% | `0xD79800` (35%) |
+| 6 | `0xEBBDE0` ehash lookup (S3PP MTEH anchor) [verified, docs/17] | 0.44% | 0.34% | 0.58% | 0.47% | 4% | `0xEBC180` (18%) |
+| 7 | `0xE6FD00` | 0.36% | 0.39% | 0.52% | 0.27% | 0% | `0xEA3820` (49%) |
+| 8 | `0xEA2AD0` `mono_class_vtable` [verified, docs/15] | 0.34% | 0.34% | 0.46% | 0.29% | 0% | `0xE59FD0` (77%) |
+| 9 | `0xE521A0` | 0.28% | 0.34% | 0.12% | 0.29% | 10% | `0xE59FD0` (66%) |
+| 10 | `0xE52630` | 0.25% | 0.29% | 0.29% | 0.20% | 23% | `0xE53EB0` (35%) |
+| 11 | `0xE70D30` (only `bp-worker071`: 6.9% there, 100% in OS, under `mono_runtime_invoke` `0xEA1400`; route-worker proxy wait [inferred], not a helper) | 0.24% | 0.61% | 0% | 0% | 100% | `0xEA1400` (100%) |
+| 12 | `0xEA3220` | 0.23% | 0.42% | 0.17% | 0.09% | 0% | `0xEA3820` (38%) |
+| 13 | `0xE85020` lock of the same section (`call [EnterCriticalSection]`, 65 call sites) [verified bytes] | 0.22% | 0.22% | 0.17% | 0.25% | 74% | `0xDA5970` (83%) |
+| 14 | `0xD8A8E0` native->managed entry (docs/18) | 0.21% | 0.27% | 0.06% | 0.22% | 55% | `0xDB3460` (23%) |
+| 15 | `0xDA5970` IC transition | 0.16% | 0.15% | 0.17% | 0.16% | 81% | `0xDA7FB0` (75%) |
+
+**Top inclusive runtime helpers** (nested, rows overlap) [measured]: `0xE59FD0` invoke 39.1% (all script work under it), `0xEBBDE0` lookup 4.6% (BP 5.1, SV 3.9, IP 4.4), `0xE53620` 4.1% (from the interpreter), `0xE85030` 4.0%, `0xD89CD0` 3.6%, `0xEA8A00` 3.0% (from `0xE52630`; most likely `mono_type_get_object`, the `MonoType -> System.Type` table docs/17 names [inferred]), `0xDA5970` 3.0% (from `0xDA7FB0`), `0xD8A8E0` 2.9%, `0xDA7FB0` 2.7%, `0xE6FD00` 2.7%, `0xEA2690` 2.3% (object allocation path), `0xE70180` 2.2%, `0xEA8720` 2.2%, `0xE7A590` 2.0%, `0xEA3820` 1.8%.
+
+**S3PP already covers helpers 1, 5 and 6.** `MonoTypeEHashProbe` (MTEH) caches the `0xEBBDE0` lookups that compare with `0xEA8720`, and `MonoIsinstCache` (ISC) caches `0xEA3820` (docs/17 §S3PP). The installed `Sims3Performance.log` shows both armed today. Only one simstack run had S3PP loaded (`bp-worker071`, 361 samples, 19.7% of stacks with `Sims3Performance.asi` frames):
+
+| BP run | Samples | `0xEA8720` self | `0xEBBDE0` incl | `0xEA3820` incl |
+|---|---|---|---|---|
+| 7 BP runs without S3PP (`bp-all`, `-detour2`, `-gc0`, `-gc1`, `-mod`, `-worker1`, `simstack-bp`) | 3,716 | 2.25-4.11% | 3.85-8.42% | 0.92-2.93% |
+| `bp-worker071` (S3PP on) | 361 | **0.00%** | **1.94%** | 0.28% |
+
+[measured; one run, ±~0.7 points at n=361, and that run also had route-worker mode on, so the cache effect is not isolated.]
+
+**Recommendation.** The first helper to cache is the type-keyed hash lookup `0xEA8A00 -> 0xEBBDE0 -> 0xEA8720` (MonoType to System.Type). Expected gain is **~20-30 ms/s** (BP ~30, SV/IP ~20): `0xEA8720` self 2.1% plus most of the remaining lookup inclusive time, measured as 5.1% -> 1.9% in BP [inferred from the table above]. S3PP MTEH already does this, so **we should not write our own**. Confirm it with a BP run that has `/simstack` on and MTEH on vs off (S3PP ini `MonoTypeEHashProbe`, one load each; S3PP has no runtime switch for it [inferred]). Expect `0xEA8720` self near 0 and `0xEBBDE0` inclusive at <=2%.
+
+**First target of our own (after S3PP):** the lock pair `0xE85020`/`0xE85030` on `CRITICAL_SECTION` `0x11F43A8` under the IC transition `0xDA5970`. It is 1.40% self (~14 ms/s; SV 1.8%, the highest), and 92% of its samples sit inside ntdll `LeaveCriticalSection`/`EnterCriticalSection`. An uncontended section costs tens of ns per pair, so either the lock is taken very often per IC call or another thread waits on it [inferred]. `0xDA5970` calls a registered callback `[0x11EE6CC]` (set at `0xDA594F`) twice per call [verified bytes], and the lock frames sit directly under it [measured]. Before caching or eliding anything, read `0xDA5970`, find the callback target, and check with a ts3native counter for contention (owner thread of `0x11F43A8` when the sim thread waits). Expected 5-15 ms/s if the lock can be skipped on the sim thread [inferred]. The rest of the runtime self time is spread thin: no other helper is above 0.6% (~6 ms/s).
+
 ## Open points
 
-- Which runtime helpers make up N2's 14.8% (native callers split), to rank option (c).
+- ~~Which runtime helpers make up N2's 14.8%~~: §5 (G9). Still open: what `0xDA5970`'s callback `[0x11EE6CC]` does and why the `0x11F43A8` lock spends its time in ntdll; names of `0xE51FC0`, `0xE6FD00`, `0xE53620`, `0xD89CD0`.
 - Which OS thread calls `GC_init` (via `0xD7E540`), main or sim thread: open, see 4.3 and the runtime check in 4.5.
 - Whether any EA code allocates from other threads today: no direct-call path found (section 4); indirect dispatch unresolved, runtime check in 4.5.
