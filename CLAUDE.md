@@ -34,6 +34,7 @@ See `PLAN.md` ("Where things stand" and "Next tasks"): it is the source of truth
 - `docs/04a-script-layer-stutter.md`: script (C#) side of stutter: scheduler, autonomy and routing retry loops
 - `docs/05-baseline-results.md` (measurements), `docs/06` (harness prior art), `docs/07` (known fixes), `docs/08-resource-offload-design.md` (offload design)
 - `docs/28-sim-thread-map.md`: every known chunk of sim-thread work by owner, cost and offload blocker, ranked (docs/23 #17 step 1)
+- `docs/29-mono-jit.md`: embedded Mono 1.2.3 (mint interpreter, no JIT), JIT vs hot-method and runtime fast paths, second managed thread verdict (GC scans one stack)
 - `CONTRIBUTING.md` (workflow, PR evidence, parallel agents), `docs/registry.md` (ts3fixes counter slots and ts3native counter versions: reserve before adding), `docs/23-ideas-and-roadmap.md` (ideas beyond PLAN.md)
 - `docs/27-seeded-rng.md`: where the script RNG is seeded (`[Config] SimulatorRandomSeed`, else RDTSC), `System.Random()` sites in sim play, `seed_rng` switch design
 - `tools/`: `extract-assemblies.ts` (script DLLs out of .package files) and Ghidra headless scripts (`tools/ghidra/run-headless.sh`)
