@@ -1,6 +1,6 @@
 # 30. Design: a second managed (Mono) thread (`[MonoThread]`, docs/23 #17)
 
-Design only, no code yet. It follows up docs/29 §3 (H4), which found that no C# may run off the sim thread today, and it is the step that docs/28 rank 4 (autonomy, story progression) waits on. Static analysis only: Ghidra headless on a copy project (`game-copy/ghidra-mt`, copied from `ghidra-h1`; step 0 in §12 on `game-copy/ghidra-s0`, copied from `ghidra-mt`), Steam `TS3W.exe` 1.67, image base `0x400000`. The game was not run for this note.
+Design, with step 1 (P1 + P2) built (§13). It follows up docs/29 §3 (H4), which found that no C# may run off the sim thread today, and it is the step that docs/28 rank 4 (autonomy, story progression) waits on. Static analysis only: Ghidra headless on a copy project (`game-copy/ghidra-mt`, copied from `ghidra-h1`; step 0 in §12 on `game-copy/ghidra-s0`, copied from `ghidra-mt`), Steam `TS3W.exe` 1.67, image base `0x400000`. The game was not run for this note.
 
 Tags: **[verified]** = read in the disassembly or decompile for this note (or in the doc named); **[community-reported]** = stock Boehm GC / Mono design, not checked in this exe; **[inferred]** = reasoning, to confirm in the step named; **[to measure]** = no number yet.
 
@@ -186,7 +186,7 @@ Measure with Mode=0 against Enabled=0 in one load (`--ab`, runtime switch), then
 | Step | Work | Effort [inferred] |
 |---|---|---|
 | 0 | Static: prologues, exit-A bytes, finalizer/disappearing-link entry points, finalizer flags, `mono_thread_attach`, root pushes with the world running, role of `0xD71CC0` | **done** (§12) |
-| 1 | P1 + P2 with selftest; enable-time table log | 2-3 days |
+| 1 | P1 + P2 with selftest; enable-time table log | **built, selftest ok, not run in game** (§13) |
 | 2 | P3 gated lock on 12 entries plus the `0xE4B3F0` replacement, selftest | 2.5-3.5 days |
 | 3 | P4 stubs and `0xE534E0` replacement, selftest | 2 days |
 | 4 | Worker domain TLS and invoke (§5, no thread attach), ts3fixes `MtProbe` + switch, Verify, counters, registry row | 2.5-3.5 days |
@@ -261,3 +261,17 @@ A virtual method in a host vtable (slot `0x108B7E4`, among `0xD7xxxx` host funct
 | mimalloc | `MSVCR80` `malloc` family | No. The Boehm heap is separate. |
 
 S3SS hooks nothing in the interpreter (docs/03), so P4 has no overlap either.
+
+## 13. Step 1 status (P1 + P2, `native/ts3native/monothread.cpp`, ts3native 0.10.4)
+
+Built and selftested; **not run in game**. `[MonoThread] Enabled=0` by default; Mode 0 only (no worker).
+
+- **Correction to §2 [verified, Ghidra on `game-copy/ghidra-m1`]:** the static value of `[0x11949CC]` is `0xE4EF90`, not `0xD71820`: `0xE4EF90` is `jmp 0xE51350` (`E9 BB 23 00 00`) and `0xE51350` is `jmp 0xD71820` (`E9 CB 04 F2 FF`). The only reference to `[0x11949CC]` in the exe is the read at `0xE4D9DC`, so nothing rewrites it at run time. The install accepts `0xE4EF90` with both thunk bytes checked, or `0xD71820` directly, and calls whatever it found.
+- **Install at load (DllMain, before any GC):** checks `[0x11949CC]` and the thunks, `0xD71820` (`83 EC 20 56 6A 1C`), the tail at `0xE4D9DC` (`A1 CC 49 19 01 85 C0 74 02 FF E0`), `GC_push_one` `0xE4D520` (`8B 44 24 04 3B 05 24 48 19 01`, cdecl `(p)`), `GC_push_all_stack` `0xE4CEE0` (`83 3D B4 49 19 01 00`, cdecl `(lo, hi)`, hi exclusive: the eager path scans `[lo rounded up, (hi & ~3) - 4]`), `GC_new_thread` `0xE51070` (16 bytes of §1), and the vtable slot `[0x108B6B0] == 0xD81840`. Any mismatch writes nothing. Then `[0x11949CC] -> MtPushOtherRoots` and the vtable slot -> a stub that runs `MtTick` with all registers and flags kept, then `0xD81840`.
+- **P2 `MtPushOtherRoots`:** calls the old hook; returns if `[0x11F4120] != 1`; else for entries `0..min([0x11F4124],255)` with stack base `+0xC` != 0, `+0x10 == 1` and thread id != caller (the same tests `GC_stop_world`/`GC_start_world` use [verified]): `GetThreadContext` (`CONTEXT_INTEGER | CONTEXT_CONTROL`, static 16-byte aligned `CONTEXT`), `GC_push_one` for EAX, EBX, ECX, EDX, ESI, EDI, EBP, `GC_push_all_stack(Esp, base)`. On failure, or an ESP outside `(base - 64 MB, base)`, `mtCtxFails++` and it pushes the whole committed region `VirtualQuery(base - 4)` (guard page excluded). No allocation, `Log`, lock or CRT call.
+- **P1:** `MtRegisterCurrentThread` calls `0xE51070` and checks the table. **There is no GC lock yet (P3), so it only registers the sim thread, and only from the first `MonoScriptHost_Simulate` tick** (outside every GC function; only the sim thread collects, docs/29 §4.5 measured 0 foreign allocations). Other threads get `false`. The first tick also logs the table (index, thread id, sim/main marks, base, suspended) and answers docs/29 §4.3.
+- **Why Mode 0 is the game:** with only the collecting thread registered, the P2 loop finds no entry and the scan is the old hook alone. If the main thread is the registered `GC_init` thread and the sim thread is not, the first tick adds the sim thread (`mtSimRegistered = 1`); from then on the main thread, which `GC_stop_world` already suspends today, also gets its registers and stack pushed. That only adds conservative roots (objects can live longer, none are freed earlier). The cost is one compare per Simulate tick, plus one `GetThreadContext` and one stack scan per registered other thread per stopped mark.
+- **Counters v18** (+0x2A4..0x2C0): `mtReady` (bit 0 root hook, bit 1 Simulate slot, bit 2 first tick done), `mtMode`, `mtSimTid`, `mtThreads`, `mtSimRegistered`, `mtPushCalls`, `mtStacksPushed`, `mtCtxFails`.
+- **Selftest** (`TestMonoThread`): a fake table of 256 entries (the collector itself marked suspended, a real suspended thread, one entry not suspended, one freed), fake old hook, `GC_push_one` and `GC_push_all_stack`. It checks that the world running pushes nothing extra; that a stopped world pushes the 7 registers equal to `GetThreadContext` and `[Esp, StackBase)` holding a marker local of that thread; that a bad handle falls back to the page-aligned committed range that still covers the marker; that a max index of 1000 is clamped; and that registration from a non-sim thread is refused while the sim thread registers once and only once. It caught a real bug: `base - 64 MB` wrapped for stacks below 64 MB.
+- **First in-game check (step 5 or earlier, Enabled=1 Mode=0):** the log shows the table at the first tick; `mtPushCalls` > 0 after a few collections; `mtStacksPushed` = 0 if the sim thread was the only one registered; `mtCtxFails` = 0.
+- **Step 2 (P3) needs:** the gated lock on the 12 entries and the `0xE4B3F0` replacement (§3, §12.1); registration of non-sim threads inside that lock (lift the sim-only guard in `MtRegisterCurrentThread`); worker unregister under the lock (close the handle, zero `+0x0`/`+0xC`); flag changes in `MtTick`, which already runs at the top of every tick; counters `mtLockedAllocsK`, `mtLockWaitUs`, `mtWorkerGcs`, `mtFinalizerSkips` as the next free version.
