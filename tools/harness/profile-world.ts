@@ -11,7 +11,9 @@
 // --seed N: seed_rng {seed: N} right after autopilot sets the speed (window start, docs/27 §B), game RNG put back at the end.
 // --repro ID: run the steps of that tools/harness/repros.json entry (agent commands, waitS after each) from the window start,
 // e.g. the lot streaming pan (lotstream-pan, docs/28 §5.5). The stack samplers are skipped (they suspend the sim thread).
-// Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,stuck.json,houseboats.json,
+// --mainstack main|all|TID: in the native sampler window also sample the main thread (or every non-sim game thread, or one id)
+// through /threadstack right after each sim sample, into <tag>-mainstack.jsonl (docs/20 §7); never suspends the sim thread.
+// Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,mainstack.jsonl,stuck.json,houseboats.json,
 // rng.json (seed reply, sim minutes at window start and end), activity.jsonl (every Sim's interaction per 30 s check; rng-compare.ts)}.
 import { spawn } from 'node:child_process';
 import { appendFileSync, createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,13 +24,14 @@ import { focusGame } from './focus-game.ts';
 import { endlessJob } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
+if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const OUT = join(ROOT, 'probe-out', 'profile');
 mkdirSync(OUT, { recursive: true });
 const reproSteps: any[] | undefined = values.repro ? (JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[]).find(r => r.id === values.repro)?.steps : [];
-if (!reproSteps) throw new Error(--repro: no entry  in tools/harness/repros.json);
+if (!reproSteps) throw new Error(`--repro: no entry ${values.repro} in tools/harness/repros.json`);
 const mins = Number(values.minutes), secs = mins * 60, pre = join(OUT, `${values.tag}`);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().slice(11, 19);
@@ -84,7 +87,7 @@ const toggler = (async () => {
 const reproRun = (async () => {
   for (const s of reproSteps) {
     const r = await ag(s.cmd, s.args);
-    console.log(${stamp()} repro  step : );
+    console.log(`${stamp()} repro ${values.repro} step ${s.cmd}: ${JSON.stringify(r).slice(0, 200)}`);
     if (s.waitS) await sleep(s.waitS * 1000);
   }
 })();
@@ -132,9 +135,16 @@ if (window) await run([join(ROOT, 'tools', 'probe', 'managed-sample.mjs'), Strin
 await sleep(Math.max(0, at(secs / 2) - Date.now()));
 console.log(`${stamp()} native sampler ${window} s`);
 writeFileSync(`${pre}-simstack.jsonl`, '');
+if (values.mainstack) { writeFileSync(`${pre}-mainstack.jsonl`, ''); if (!window) console.log(`${stamp()} mainstack skipped: no sampler window in this mode`); }
 for (const end = Date.now() + window * 1000; Date.now() < end;) {
   const t = Date.now();
   try { appendFileSync(`${pre}-simstack.jsonl`, JSON.stringify({ t, stack: (await get('simstack?frames=24', 5000)).stack }) + '\n'); } catch { /* sample lost */ }
+  // one line per sampled thread: the simstack {t, stack} plus thread tags; 'all' takes ~0.1 s per round (fewer sim samples, never more)
+  if (values.mainstack) try {
+    const r = await get(`threadstack?which=${values.mainstack}&frames=24`, 5000);
+    appendFileSync(`${pre}-mainstack.jsonl`, r.threads.filter((x: any) => x.stack).map((x: any) =>
+      JSON.stringify({ t, thread: x.thread, role: x.role, name: x.name, start: x.start, module: x.module, stack: x.stack }) + '\n').join(''));
+  } catch { /* sample lost */ }
   await sleep(Math.max(0, 200 - (Date.now() - t)));
 }
 await Promise.all([upkeep, profDone, toggler, reproRun]);

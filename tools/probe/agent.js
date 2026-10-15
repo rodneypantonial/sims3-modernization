@@ -174,6 +174,68 @@ function findSimThread() {
   return simTid;
 }
 
+// Thread ids the game stores at app init: [0x11D8A88] main (render, frame loop 0xEC9F00) and [0x11D8A8C] sim, compared by
+// 0x7D98C0 (docs/28 §5.2, docs/33 §8) [verified static]. Before init (or in a dummy) the owner of the visible game window stands in.
+const MAIN_TID_AT = ptr('0x11d8a88'), SIM_TID_AT = ptr('0x11d8a8c');
+const storedTid = p => { try { return p.readU32() || null; } catch (e) { return null; } };
+let winTid = null;
+function windowThread() {
+  if (winTid !== null) return winTid;
+  const u = Process.findModuleByName('user32.dll');
+  if (!u) return null;
+  const FindWindowExW = new NativeFunction(u.getExportByName('FindWindowExW'), 'pointer', ['pointer', 'pointer', 'pointer', 'pointer']);
+  const GetWindowThreadProcessId = new NativeFunction(u.getExportByName('GetWindowThreadProcessId'), 'uint', ['pointer', 'pointer']);
+  const IsWindowVisible = new NativeFunction(u.getExportByName('IsWindowVisible'), 'int', ['pointer']);
+  const pid = Memory.alloc(4);
+  for (let h = FindWindowExW(NULL, NULL, NULL, NULL), n = 0; !h.isNull() && n < 20000; h = FindWindowExW(NULL, h, NULL, NULL), n++) {
+    const tid = GetWindowThreadProcessId(h, pid);
+    if (pid.readU32() === Process.id && IsWindowVisible(h)) return (winTid = tid);
+  }
+  return null;
+}
+// Thread ids of this process without suspending anything (Process.enumerateThreads suspends every thread for its contexts).
+const CreateToolhelp32Snapshot = new NativeFunction(k32t.getExportByName('CreateToolhelp32Snapshot'), 'pointer', ['uint', 'uint']);
+const Thread32First = new NativeFunction(k32t.getExportByName('Thread32First'), 'int', ['pointer', 'pointer']);
+const Thread32Next = new NativeFunction(k32t.getExportByName('Thread32Next'), 'int', ['pointer', 'pointer']);
+function processThreads() {
+  const snap = CreateToolhelp32Snapshot(4, 0); // TH32CS_SNAPTHREAD: every thread of the system
+  if (snap.toInt32() === -1) throw new Error('CreateToolhelp32Snapshot failed');
+  const e = Memory.alloc(28); // THREADENTRY32: dwSize, cntUsage, th32ThreadID +8, th32OwnerProcessID +12, ...
+  e.writeU32(28);
+  const ids = [];
+  try {
+    for (let ok = Thread32First(snap, e); ok; ok = Thread32Next(snap, e)) if (e.add(12).readU32() === Process.id) ids.push(e.add(8).readU32());
+  } finally { CloseHandle(snap); }
+  return ids;
+}
+const getDescription = k32t.findExportByName('GetThreadDescription'); // Windows 10 1607+
+const GetThreadDescription = getDescription ? new NativeFunction(getDescription, 'int', ['pointer', 'pointer']) : null;
+const LocalFree = new NativeFunction(k32t.getExportByName('LocalFree'), 'pointer', ['pointer']);
+// shortcut: cached per thread id, so a reused id keeps the old name; clear the cache if long runs show odd names
+const threadInfo = new Map();
+function infoOf(tid) {
+  if (threadInfo.has(tid)) return threadInfo.get(tid);
+  let name = null, start = null;
+  const h = OpenThread(0x0040 | 0x0800, 0, tid); // QUERY_INFORMATION | QUERY_LIMITED_INFORMATION
+  if (!h.isNull()) {
+    try {
+      const p = Memory.alloc(Process.pointerSize);
+      if (ntQueryThread(h, 9, p, Process.pointerSize, NULL) === 0) start = p.readPointer(); // ThreadQuerySetWin32StartAddress
+      if (GetThreadDescription && GetThreadDescription(h, p) >= 0) {
+        const s = p.readPointer();
+        if (!s.isNull()) { name = s.readUtf16String() || null; LocalFree(s); }
+      }
+    } finally { CloseHandle(h); }
+  }
+  const mod = start ? Process.findModuleByAddress(start) : null;
+  const r = { name, start: start ? start.toString() : null, module: mod ? mod.name : null };
+  threadInfo.set(tid, r);
+  return r;
+}
+// Frida cloaks its own threads and agent memory (they never show in enumerateThreads/ModuleMap); Toolhelp still lists them.
+const isProbeThread = (tid, i) => Cloak.hasThread(tid) || (i.start !== null && Cloak.hasRangeContaining(ptr(i.start)))
+  || /frida/i.test(i.module || '') || /^(gum|gmain|gdbus|frida)/i.test(i.name || '');
+
 function regs(c) {
   const out = {};
   for (const r of ['eip', 'esp', 'ebp', 'eax', 'ebx', 'ecx', 'edx', 'esi', 'edi']) if (c[r] !== undefined) out[r] = c[r].toString();
@@ -842,6 +904,27 @@ rpc.exports = {
     const tid = findSimThread();
     if (tid === null) return { thread: null, stack: [] };
     return { thread: tid, stack: threadStack(tid, maxFrames || 24) };
+  },
+
+  // Native stacks of other threads, one SuspendThread each (a few microseconds), never all at once. which: 'main' (default),
+  // a thread id, or 'all' = every thread of the game except the sim thread, the probe's own threads and this one.
+  // Never the sim thread: /simstack owns it (two samplers on it deadlocked the probe, 2026-10-13).
+  threadStacks(which, maxFrames) {
+    const self = Process.getCurrentThreadId();
+    const sim = new Set([simTid, interpTid, storedTid(SIM_TID_AT)].filter(x => x));
+    const window = windowThread(), main = storedTid(MAIN_TID_AT) ?? window;
+    let tids;
+    if (which === 'all') tids = processThreads().filter(t => t !== self && !sim.has(t) && !isProbeThread(t, infoOf(t)));
+    else if (!which || which === 'main') tids = main ? [main] : [];
+    else if (/^\d+$/.test(String(which))) tids = [Number(which)];
+    else throw new Error(`which must be main, all or a thread id, not ${which}`);
+    const threads = tids.map(tid => {
+      const t = { thread: tid, role: tid === main ? 'main' : null, ...infoOf(tid), stack: null };
+      if (sim.has(tid)) t.error = 'sim thread: sampled by /simstack only';
+      else try { t.stack = threadStack(tid, maxFrames || 24); } catch (e) { t.error = e.message; }
+      return t;
+    });
+    return { main, window, sim: [...sim], threads };
   },
 
   modules() {

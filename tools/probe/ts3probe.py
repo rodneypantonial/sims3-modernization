@@ -241,6 +241,12 @@ class Probe:
             r = rpc.sim_stack(int(q.get('frames', 24)))
             r['stack'] = self.symbols.stack([f.rstrip('?') for f in r['stack']])
             return r
+        if path == 'threadstack':  # which=main (default) | <thread id> | all (every non-sim game thread, tagged); never the sim thread
+            r = rpc.thread_stacks(q.get('which', 'main'), int(q.get('frames', 24)))
+            for t in r['threads']:
+                if t['stack']:
+                    t['stack'] = self.symbols.stack([f.rstrip('?') for f in t['stack']])
+            return r
         if path == 'memory':
             return rpc.address_space()
         if path == 'allocations':  # allocations >= minMB grouped by AllocationBase, with type and image owner (docs/08 M9), read-only

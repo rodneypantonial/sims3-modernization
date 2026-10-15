@@ -1,6 +1,7 @@
 // Split existing sim-thread samples by native function (docs/29 G9) and per-stage timers by world (docs/28 G12). Reads only.
 //   node tools/harness/sample-split.ts [--top 15] [--frames 12] [--all] [files...]   Mono runtime helpers from *simstack*.jsonl
 //   node tools/harness/sample-split.ts --stages [files...]                         stage ms/s from *-seconds.csv (stutter-profile.js)
+//   node tools/harness/sample-split.ts --main [--thread main|<id>|<name>] [files...]  same split of *mainstack*.jsonl (every family)
 //   node tools/harness/sample-split.ts --self-check
 // Defaults: every non-empty probe-out/profile/*simstack*.jsonl (or *-seconds.csv with stage columns); function ranges from
 // game-copy/analysis/functions.csv (+ ghidra-user-symbols.tsv names). World = file tag prefix bp/sv/ip (else "other").
@@ -70,19 +71,26 @@ const hex = (a: number) => `0x${a.toString(16).toUpperCase()}`;
 const pct = (n: number, d: number) => d ? `${(100 * n / d).toFixed(2)}%` : '-';
 const top = (m: Map<number, number>) => [...m].sort((a, b) => b[1] - a[1])[0] ?? [-1, 0];
 
-function readStacks(file: string): string[][] {
-  return readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l).stack ?? []]; } catch { return []; } });
+// thread: keep only lines whose thread id, role ("main") or thread name matches (mainstack files tag every line; simstack lines have none)
+export function parseStacks(text: string, thread?: string): string[][] {
+  return text.split('\n').filter(Boolean).flatMap(l => {
+    try {
+      const o = JSON.parse(l);
+      return !thread || [String(o.thread), o.role, o.name].includes(thread) ? [o.stack ?? []] : [];
+    } catch { return []; }
+  });
 }
+const readStacks = (file: string, thread?: string) => parseStacks(readFileSync(file, 'utf8'), thread);
 const defaults = (re: RegExp, keep: (f: string) => boolean) => existsSync(PROFILE)
   ? readdirSync(PROFILE).filter(f => re.test(f)).map(f => join(PROFILE, f)).filter(f => statSync(f).size > 0 && keep(f)) : [];
 
-function mono(files: string[], topN: number, frames: number, all: boolean) {
+function mono(files: string[], topN: number, frames: number, all: boolean, thread?: string) {
   const an = join(ROOT, 'game-copy', 'analysis');
   const sym = join(an, 'ghidra-user-symbols.tsv');
   const fns = loadFunctions(readFileSync(join(an, 'functions.csv'), 'utf8'), existsSync(sym) ? readFileSync(sym, 'utf8') : '');
   const name = (e: number) => e < 0 ? '(none)' : `${hex(e)} ${lookup(fns, e)?.name ?? ''}`.trim();
   const byWorld = new Map<string, string[][]>();
-  for (const f of files) { const w = worldOf(f); byWorld.set(w, [...(byWorld.get(w) ?? []), ...readStacks(f)]); }
+  for (const f of files) { const w = worldOf(f); byWorld.set(w, [...(byWorld.get(w) ?? []), ...readStacks(f, thread)]); }
   const worlds = ['bp', 'sv', 'ip'].filter(w => byWorld.has(w));
   const res = new Map([['all', split([...byWorld.values()].flat(), fns, frames)], ...worlds.map(w => [w, split(byWorld.get(w)!, fns, frames)] as const)]);
   console.log(`inputs: ${files.length} files; samples ${[...res].map(([w, s]) => `${w} ${s.samples}`).join(', ')}`);
@@ -156,6 +164,10 @@ function selfCheck() {
   assert(r.callers.get(INTERP) === 1 && r.callers.get(0x700000) === 1, 'callers skip same-function frames');
   assert(s.rows.get(INTERP)!.self === 1 && s.rows.get(INTERP)!.incl === 3 && s.rows.get(0x700000)!.incl === 2, 'interp self/incl, dedupe');
   assert(worldOf('x/simstack-bp.jsonl') === 'bp' && worldOf('ip-all-simstack.jsonl') === 'ip' && worldOf('t14-rc2-simstack.jsonl') === 'other', 'worldOf');
+  const ms = ['{"t":1,"thread":7,"role":"main","name":null,"stack":["0x700010 TS3W.exe+0x300010"]}', '{"t":1,"thread":9,"role":null,"name":"Audio","stack":["0x1 x"]}',
+    'bad line', '{"t":2,"stack":["0x2 y"]}'].join('\n');
+  assert(parseStacks(ms).length === 3 && parseStacks(ms, 'main')[0][0].startsWith('0x700010') && parseStacks(ms, '9').length === 1
+    && parseStacks(ms, 'Audio')[0][0] === '0x1 x' && parseStacks(ms, '8').length === 0, 'parseStacks thread filter');
   const t = stageTotals('iters,script,taskObjects,threaded,t\r\n20,1,2,3,1000\r\n20,2,4,6,2000\n0,9,9,9,3000\n20,2,4,6,4000\n');
   assert(t.rows === 2 && t.ms === 2000 && t.sum.taskObjects === 8 && t.sum.oneShot === 0, `stageTotals ${JSON.stringify(t)}`);
   console.log('self-check ok');
@@ -169,6 +181,7 @@ if (!main) { /* imported */ }
 else if (flag("--self-check")) selfCheck();
 else if (flag('--stages')) stages(args.length ? args : defaults(/-seconds\.csv$/, f => readFileSync(f, 'utf8').split('\n', 1)[0].includes('taskObjects')));
 else {
-  const topN = opt('--top', 15), frames = opt('--frames', 12), all = flag('--all');
-  mono(args.length ? args : defaults(/simstack.*\.jsonl$/, () => true), topN, frames, all);
+  const ti = args.indexOf('--thread'), thread = ti < 0 ? undefined : args.splice(ti, 2)[1];
+  const topN = opt('--top', 15), frames = opt('--frames', 12), mainFiles = flag('--main'), all = flag('--all') || mainFiles;
+  mono(args.length ? args : defaults(mainFiles ? /mainstack.*\.jsonl$/ : /simstack.*\.jsonl$/, () => true), topN, frames, all, thread);
 }
