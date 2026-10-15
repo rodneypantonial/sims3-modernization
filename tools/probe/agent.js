@@ -316,6 +316,8 @@ function netStart() {
 // how long, and how much of each plan a worker could overlap with sim-thread work. Read-only hooks; the lock is learned
 // from the first Route_PlanLocked (ecx = RoutingWorld). Lock_Acquire is the engine-wide lock (resource lock too), so
 // every acquire enters this script: `acquireHooksPerSec` shows the cost; stop it when done.
+// Also G11 (docs/18 H6 plan): entries at the 12 S0 gate sites by threads not holding +0x918, and the lock-free window per
+// sim-thread IC_Route_Plan (report `g11`; `gateHooksPerSec` shows the cost of those hooks). Queue run kind: {routelock}.
 const ROUTE_PLAN_LOCKED = ptr(0x82c6e0), LOCK_ACQUIRE = ptr(0x4e16f0), LOCK_RELEASE = ptr(0x4e17b0), LOCOMOTION_UPDATE = ptr(0x83ced0);
 const qpcBuf = Memory.alloc(8);
 const qpcFn = new NativeFunction(k32.getExportByName('QueryPerformanceCounter'), 'int', ['pointer']);
@@ -323,16 +325,125 @@ const qpfBuf = Memory.alloc(8);
 new NativeFunction(k32.getExportByName('QueryPerformanceFrequency'), 'int', ['pointer'])(qpfBuf);
 const qpfPerMs = qpfBuf.readU64().toNumber() / 1000;
 function nowMs() { qpcFn(qpcBuf); return qpcBuf.readU64().toNumber() / qpfPerMs; }
-const rl = { started: null, listeners: [], lock: null, simTid: null, iterations: 0, acquireHooks: 0, threads: {},
-             plans: [], plansByThread: {}, planMs: 0, overlapMs: 0, gaps: [], pending: null, depth: {} };
+// G11 (docs/18 "(3) Gating measurement"): the 12 S0 gate sites (planner leaves + 2 coarse gates) and IC_Route_Plan, the
+// whole job an async plan would run. Prologue bytes verified on the Steam exe; checked before any attach, all or nothing.
+const RL_GATES = {
+  lotTableFind: [0x62eab0, '55 8b ec 83 e4 f0 81 ec'], goalLotPlanner: [0x63f490, '83 ec 54 8b 44 24 5c 85'],
+  roomConnectivity: [0x63d2f0, '55 8b ec 83 e4 f8 81 ec'], lazyLotBuild: [0x63cb90, '83 ec 5c 53 8b 5c 24 64'],
+  lotRebuild: [0x63d7b0, '8b 44 24 08 55 8b e9 8b'], roomGraphRefresh: [0x63d860, '8b 44 24 08 8b 54 24 04'],
+  qReset: [0x61e320, '53 8b 5c 24 08 56 8b f1'], qResetClear: [0x61e420, '53 56 8b f1 8b 46 18 83'],
+  searchStamp: [0x61e360, '66 83 05 c4 80 15 01 01'], qNodeClear: [0x61c020, 'b8 70 9c 00 00 e8 36 2e'],
+  goalStep: [0x75c2d0, '55 8b ec 83 e4 f0 81 ec'], connectedRooms: [0x7929f0, '83 ec 14 53 33 db 57 89'],
+};
+const RL_ROUTE_PLAN = [0x765160, '0f 57 c0 8b 0d c4 40 1d'];
+// prologue, or the wrapper of a known plugin's detour (ts3native's IC_Route_Plan detour when RouteAsync is on); else throw
+function rlHookAt(name, [a, expect]) {
+  const p = ptr(a), got = Array.from(new Uint8Array(p.readByteArray(8))).map(b => b.toString(16).padStart(2, '0')).join(' ');
+  if (got === expect) return p;
+  const target = got.startsWith('e9') ? p.add(5).add(p.add(1).readS32()) : null;
+  if (target && ['ts3native.asi', 'Sims3Performance.asi'].includes(Process.findModuleByAddress(target)?.name)) return target;
+  throw new Error(`routelock: ${name} @ 0x${a.toString(16)}: bytes ${got}, expected ${expect} (different build or unknown detour; nothing hooked)`);
+}
+
+// --- g11 begin: pure accounting, no Frida API (tools/probe/g11-check.mjs runs this block in node)
+// Events come from the hooks with a ms clock t. "busy" = some thread holds +0x918 or a gate site is running.
+// The movable time of a sim-thread IC_Route_Plan is min(plan length, gap from its return to the sim thread's next
+// routing touch: an outermost +0x918 acquire or a gate-site entry, or the next plan's entry).
+function g11Tracker(t0) {
+  const g = { depth: {}, gate: {}, plan: 0, planT0: 0, pending: null, busy: 0, busySince: 0, busyMs: 0,
+              plans: 0, planMs: 0, movableMs: 0, moves: [], secs: {}, sites: {} };
+  const bucket = t => g.secs[Math.floor((t - t0) / 1000)] ??= { movableMs: 0, unlocked: 0, busyMs: 0 };
+  const inc = t => { if (g.busy++ === 0) g.busySince = t; };
+  // shortcut: a busy span is booked in the second it ends (spans are short next to 1 s); split at the boundary if that matters
+  const dec = t => { if (g.busy > 0 && --g.busy === 0) { g.busyMs += t - g.busySince; bucket(t).busyMs += t - g.busySince; } };
+  const close = t => {
+    if (!g.pending) return;
+    const m = Math.min(g.pending.len, t - g.pending.end);
+    g.movableMs += m; bucket(t).movableMs += m;
+    if (g.moves.length < 20000) g.moves.push(m);
+    g.pending = null;
+  };
+  const held = tid => g.depth[tid] > 0;
+  return {
+    g,
+    lockEnter(tid, sim, t) { if (sim && g.plan === 0 && !held(tid)) close(t); },
+    lockHeld(tid, t) { if (!held(tid)) inc(t); g.depth[tid] = (g.depth[tid] || 0) + 1; },
+    lockRelease(tid, t) { // true when the thread's outermost hold ended; false for a hold taken before the watch started
+      if (!held(tid)) return false;
+      if (--g.depth[tid] > 0) return false;
+      dec(t); return true;
+    },
+    gateEnter(tid, sim, site, t) {
+      const s = g.sites[site] ??= { entries: 0, unlocked: 0, unlockedSim: 0, unlockedOuter: 0 };
+      s.entries++;
+      if (!held(tid)) {
+        s.unlocked++; if (sim) s.unlockedSim++;
+        if (!(g.gate[tid] > 0)) { s.unlockedOuter++; bucket(t).unlocked++; } // the entries a [RouteGate] detour would lock
+      }
+      if (sim && g.plan === 0) close(t);
+      g.gate[tid] = (g.gate[tid] || 0) + 1; inc(t);
+    },
+    gateLeave(tid, t) { if (g.gate[tid] > 0) { g.gate[tid]--; dec(t); } },
+    planEnter(sim, t) { if (sim && g.plan++ === 0) { close(t); g.planT0 = t; } },
+    planLeave(sim, t) {
+      if (!sim || g.plan === 0 || --g.plan > 0) return;
+      const len = t - g.planT0;
+      g.plans++; g.planMs += len; g.pending = { end: t, len };
+    },
+    report(t) {
+      const r3 = x => Math.round(x * 1000) / 1000, secs = (t - t0) / 1000, full = Math.floor(secs);
+      const q = (a, f) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return r3(s[Math.min(s.length - 1, Math.floor(f * s.length))]); };
+      const series = k => Array.from({ length: full }, (_, i) => r3(g.secs[i]?.[k] ?? 0)); // completed seconds only
+      const mv = series('movableMs'), un = series('unlocked'), bz = series('busyMs');
+      const unlockedTotal = Object.values(g.sites).reduce((a, s) => a + s.unlockedOuter, 0);
+      return {
+        formula: 'movableMsPerSec = sum over sim-thread IC_Route_Plan calls of min(plan ms, gap ms to the next sim-thread +0x918 acquire or gate-site entry) / seconds',
+        seconds: r3(secs), plans: g.plans, planMsPerSec: secs ? r3(g.planMs / secs) : null,
+        movableMsPerSec: secs ? r3(g.movableMs / secs) : null, movableShare: g.planMs ? r3(g.movableMs / g.planMs) : null,
+        movablePerSecond: { p50: q(mv, 0.5), p90: q(mv, 0.9), max: q(mv, 1) }, movablePerPlan: { p50: q(g.moves, 0.5), p90: q(g.moves, 0.9), max: q(g.moves, 1) },
+        freeShare: secs ? r3(1 - g.busyMs / (secs * 1000)) : null, // share of wall time with +0x918 free and no gate site running
+        unlockedGatePerSec: secs ? r3(unlockedTotal / secs) : null,
+        sites: Object.fromEntries(Object.entries(g.sites).map(([k, s]) => [k, { ...s, unlockedPerSec: secs ? r3(s.unlockedOuter / secs) : null }])),
+        open: g.pending !== null, // a plan whose gap never closed is not counted
+        series: { movableMs: mv, unlockedGate: un, busyMs: bz },
+      };
+    },
+  };
+}
+// --- g11 end
+
+const rl = { started: null, stopped: null, listeners: [], lock: null, simTid: null, iterations: 0, acquireHooks: 0, gateHooks: 0, threads: {},
+             plans: [], plansByThread: {}, planMs: 0, overlapMs: 0, gaps: [], pending: null, g11: null };
 const OVERLAP_BUCKETS = [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, Infinity];
 function rlThread(tid) {
   return rl.threads[tid] ??= { acquires: 0, waitMs: 0, maxWaitMs: 0, holdMs: 0, maxHoldMs: 0, held: 0 };
 }
 function routeLockStart() {
-  if (rl.started) return;
-  rl.started = nowMs();
+  if (rl.listeners.length) return;
+  const gateAt = Object.fromEntries(Object.entries(RL_GATES).map(([k, v]) => [k, rlHookAt(k, v)])); // throws before any attach
+  const planAt = rlHookAt('IC_Route_Plan', RL_ROUTE_PLAN);
+  // a new start after stop measures afresh
+  Object.assign(rl, { started: nowMs(), stopped: null, iterations: 0, acquireHooks: 0, gateHooks: 0, threads: {}, plans: [], plansByThread: {},
+                      planMs: 0, overlapMs: 0, gaps: [], pending: null });
+  rl.g11 = g11Tracker(rl.started);
   rl.simTid = findInterpThread();
+  const g = rl.g11;
+  rl.listeners.push(Interceptor.attach(planAt, {
+    onEnter() { this.sim = Process.getCurrentThreadId() === rl.simTid; if (rl.lock !== null) g.planEnter(this.sim, nowMs()); },
+    onLeave() { if (rl.lock !== null) g.planLeave(this.sim, nowMs()); },
+  }));
+  for (const [site, at] of Object.entries(gateAt)) {
+    rl.listeners.push(Interceptor.attach(at, {
+      onEnter() {
+        rl.gateHooks++;
+        this.on = rl.lock !== null; // before the lock is known, nobody's hold can be told apart
+        if (!this.on) return;
+        const tid = Process.getCurrentThreadId();
+        g.gateEnter(tid, tid === rl.simTid, site, nowMs());
+      },
+      onLeave() { if (this.on) g.gateLeave(Process.getCurrentThreadId(), nowMs()); },
+    }));
+  }
   rl.listeners.push(Interceptor.attach(ROUTE_PLAN_LOCKED, {
     onEnter() {
       if (rl.lock === null) rl.lock = this.context.ecx.add(0x918);
@@ -353,7 +464,8 @@ function routeLockStart() {
       if (!this.match) return;
       this.t = nowMs();
       const tid = Process.getCurrentThreadId();
-      if (tid === rl.simTid && rl.pending && !(rl.depth[tid] > 0)) {
+      g.lockEnter(tid, tid === rl.simTid, this.t);
+      if (tid === rl.simTid && rl.pending && !(g.g.depth[tid] > 0)) {
         const gap = this.t - rl.pending.end, ov = Math.min(rl.pending.len, gap);
         rl.overlapMs += ov;
         if (rl.gaps.length < 20000) rl.gaps.push(ov);
@@ -364,17 +476,16 @@ function routeLockStart() {
       if (!this.match) return;
       const tid = Process.getCurrentThreadId(), now = nowMs(), w = now - this.t, th = rlThread(tid);
       th.acquires++; th.waitMs += w; th.maxWaitMs = Math.max(th.maxWaitMs, w);
-      if (!(rl.depth[tid] > 0)) th.held = now;
-      rl.depth[tid] = (rl.depth[tid] || 0) + 1;
+      if (!(g.g.depth[tid] > 0)) th.held = now;
+      g.lockHeld(tid, now);
     },
   }));
   rl.listeners.push(Interceptor.attach(LOCK_RELEASE, {
     onEnter() {
       if (rl.lock === null || !this.context.ecx.equals(rl.lock)) return;
-      const tid = Process.getCurrentThreadId();
-      if (!(rl.depth[tid] > 0)) return; // acquired before the watch started
-      if (--rl.depth[tid] === 0) {
-        const th = rlThread(tid), h = nowMs() - th.held;
+      const tid = Process.getCurrentThreadId(), now = nowMs();
+      if (g.lockRelease(tid, now)) { // false: acquired before the watch started, or still nested
+        const th = rlThread(tid), h = now - th.held;
         th.holdMs += h; th.maxHoldMs = Math.max(th.maxHoldMs, h);
       }
     },
@@ -382,6 +493,7 @@ function routeLockStart() {
   rl.listeners.push(Interceptor.attach(LOCOMOTION_UPDATE, { onEnter() { rl.iterations++; } }));
 }
 function routeLockStop() {
+  if (rl.listeners.length) rl.stopped = nowMs();
   for (const l of rl.listeners) l.detach();
   rl.listeners = [];
 }
@@ -469,7 +581,7 @@ function pct(a, q) {
 }
 function routeLockReport() {
   if (rl.started && rl.simTid === null) rl.simTid = findInterpThread();
-  const secs = rl.started ? (nowMs() - rl.started) / 1000 : 0, r3 = x => Math.round(x * 1000) / 1000;
+  const end = rl.stopped ?? nowMs(), secs = rl.started ? (end - rl.started) / 1000 : 0, r3 = x => Math.round(x * 1000) / 1000;
   const hist = {};
   for (const b of OVERLAP_BUCKETS) hist[b === Infinity ? '>100' : '<=' + b] = 0;
   for (const g of rl.gaps) { const b = OVERLAP_BUCKETS.find(x => g <= x); hist[b === Infinity ? '>100' : '<=' + b]++; }
@@ -484,6 +596,9 @@ function routeLockReport() {
     // O = share of plan time a worker could run before the sim thread next needs the routing lock
     overlap: { n: rl.gaps.length, totalMs: r3(rl.overlapMs), O: rl.planMs ? r3(rl.overlapMs / rl.planMs) : null,
                routeMsPerSec: secs ? r3(rl.planMs / secs) : null, overlapMsPerSec: secs ? r3(rl.overlapMs / secs) : null, histogramMs: hist },
+    // G11 (docs/18): job = whole IC_Route_Plan, window also ended by unlocked gate-site entries; upper bound until S2's native counters
+    gateHooksPerSec: secs ? Math.round(rl.gateHooks / secs) : 0,
+    g11: rl.g11 && rl.g11.report(end),
   };
 }
 
