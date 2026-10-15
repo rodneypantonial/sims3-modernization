@@ -67,8 +67,9 @@ Append-only struct of `LONG` (int32). `version` (offset 0) tells readers how man
 | v12 | 0.10.1 | 0x19C-0x1AC | `compressCommits`, `compressCommitPending`, `compressDirectCalls`, `compressDirectMs`, `compressDirectMB` (where save compression runs: commit hook calls, codec compress calls outside a batch) |
 | v13 | 0.10.2 | 0x1B0-0x1C8 | `heightReady`, `heightMode` (switch, +0x1B4), `heightCalls`, `heightHits`, `heightMisses`, `heightRebuilds`, `heightMismatches` (terrain height cache) |
 | v14 | 0.10.2 | 0x1CC-0x1D8 | `gcCheckReady`, `gcOwnerTid`, `gcForeignAllocs`, `gcForeignTid` (GC allocation thread check, measurement) |
-| **v15** | next | 0x1DC- | reserve here |
+| v15 | 0.10.2 | 0x1DC-0x200 | `icLockReady`, `icLockEntersK`, `icLockContended`, `icLockWaitUs`, `icLockMaxWaitUs`, `icLockOwnerChanges`, `icLockPrevTid`, `icLockLastTid`, `icLockLeaveWaiters`, `icLockCallback` (Mono loader lock check, measurement) |
+| **v16** | next | 0x204- | reserve here |
 
-v14 total: 119 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
+v15 total: 129 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
 
 Adding a version: append fields at the end of `Ts3nCounters` under a `// vN: ...` comment, set the first initializer value to N, update the "read N int32 (vN)" comment above the struct, bump `TS3NATIVE_VERSION`, add the `if (c.readS32() >= N) f.push(...)` line in `tools/probe/agent.js`, and add the row here. Runtime switches are `volatile LONG` and written by the probe (`/native?...`).
