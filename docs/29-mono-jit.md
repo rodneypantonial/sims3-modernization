@@ -81,8 +81,48 @@ What a fix would take [inferred, design only]:
 
 Test plan, when this is picked up: a dummy worker that allocates and drops managed objects in a loop while the sim thread runs and collects (probe-safety rule), first with steps 1-3, watching for heap corruption.
 
+## 4. GC allocation off the sim thread
+
+Question: does any thread other than the sim thread allocate from the Boehm heap today? With the lock-free fast path (3.1) that would be a latent heap-corruption bug and a suspect for crashes such as 2026-10-14 11:58 PHT (PLAN.md). Static analysis only (Ghidra headless on a copy of the H1 project, direct-call graph).
+
+**Verdict: no other-thread allocation path found; not provable statically.** Every thread entry point and every one of our worker targets reaches the allocators only through indirect calls (runnable vtables, job callbacks), which the call graph cannot follow. Latent bug: **unknown, no evidence for it** [verified for direct calls; indirect dispatch unresolved].
+
+### 4.1 Allocator set [verified]
+
+- Core: `GC_malloc` fast path `0xE4BE30` (31 direct callers), `GC_allocobj` `0xE4A2B0` (1 caller, `0xE4BBB0`), `GC_alloc_large` `0xE4BA90` (callers `0xE4BB50`, `0xE4BCE0`: the `GC_malloc_atomic` / uncollectable / ignore-off-page family), `mono_gc_malloc` `0xE4BF90`. Mono's `mono_object_new` `0xEA36F0` (291 callers), `mono_string_new` `0xEA40B0` (60), `mono_array_new` `0xEA30F0` (109) all end there.
+- Reverse closure of the three core functions over direct calls: 2706 functions. Its roots (functions with no direct caller, so entered through a pointer): 188 inside the Mono runtime (`0xE40000`-`0xEC0000`), 31 `MonoScriptHost` methods in `0xD7`/`0xD8` (vtables `0x108B690`/`0x108B818` set by the ctor `0xD7E010`, plus a class with a vtable near `0x108C618`), and about 1630 functions in `0xD90000`-`0xE40000`.
+- The `0xD9`-`0xE3` roots are per-class script bindings: each resolves managed class, method and field handles into globals (sample `0xD9B0C0`), and they are registered into a table by `0xD9A860` from large init functions such as `0xE3E570` [verified for the sample and the registrar]. None of them is a Mono internal-call target (0 of 1663 in `internal-calls-map.csv`). They run when the host binds script classes, on the host's thread [inferred].
+
+### 4.2 Thread entry points [verified]
+
+| Creator | Start routine(s) | Direct path to an allocator |
+|---|---|---|
+| `CreateThread` in `0xF6F0F0`, `0xF6F570`, `0xF6F900`, and an undefined block at `0xF49820` | `0xF6F070`, `0xF76EE0`, `0xF6F790`, `0xF49730`, `0xF4A680`, `0xF4A9E0` (a third-party library block, `0xF4`-`0xF7`) | none (BFS depth 25; up to 131 functions reached, 28 indirect calls) |
+| `_beginthreadex` in `0x4DB290` (file watchers, docs/03) | `0x4DB220`; callers `0x409820`, `0x4A43C0`, `0x737950` | none (30 indirect calls) |
+| EA thread class `0x4E2F30` (9 callers, among them `JobManager_JobThread` `0x599CF0`, `0x401CA0`, `0x76B610`, `0x8B3C20`, `0xEDC5C0`, `0xF00D40`, `0xF1CF50`) and `0x4E31A0` (`0x4E9100`, `0x9E6350`) | generic starts `0x4E2E30` / `0x4E30A0`, which call the runnable through its vtable | none from the starts or any function-pointer argument found at the call sites (e.g. `0x4FBF60`, `0x58D770`, `0x9E5F70`, `0x4E2C10`) |
+
+So all OS threads funnel through indirect dispatch before any allocator is reachable. Which runnable runs the sim loop (`MonoScriptHost_Simulate` `0xD81840`, vtable slot `0x108B6B0`, no direct callers) is not resolvable this way either.
+
+### 4.3 GC_init thread
+
+- `GC_init` `0xE4E160` is called explicitly during Mono start-up, not only lazily from the first allocation (so this is most likely the first call [inferred]): `mono_interp_init` `0xE5A680` -> `0xE66240` -> `0xE4E4C0` (the GC base-init wrapper; second path `0xE76910` -> `0xE75BF0` -> `0xE4E4C0`) -> `GC_init` -> `GC_thr_init` -> `GC_new_thread`. `mono_interp_init` is called at `0xD7E60C` inside the host method `0xD7E540` (vtable `0x108B818`, slot 0) [verified].
+- Which OS thread calls `0xD7E540` (main or sim thread) is **not resolvable statically** (vtable call). If it is the main thread while the sim runs on its own thread (`[Script] Multithreaded=1`), the sim thread is not in Boehm's table: every collection on the sim thread would then suspend the main/render thread in `GC_stop_world` (it is the one registered thread that is not the caller) and still scan only the sim stack (`0xD71820`) [inferred]. That would not corrupt the heap, but it would stall rendering during each collection and could deadlock if the main thread is suspended while holding a lock the collector needs [inferred, unconfirmed].
+
+### 4.4 Our native workers (ts3native source) [verified]
+
+- `SaveJobMain` and `FlushMain` (savewrite.cpp): Win32 file copy, hash and flush (`FlushTree` is our own reimplementation of `0xAAF4B0`); no game or Mono calls. The original `0xAAF4B0` only runs on the sim thread (no-thread fallback); it has no direct path to an allocator anyway (68 functions reached).
+- `ScWorker` (savecompress.cpp): calls the RefPack compressor `0x4EC0A0` with our own allocator vtable; 8 functions reached, no allocator.
+- Decompress (decompress.cpp): no thread of ours; the byte-loop decoder `0x4EB3B0` reaches nothing.
+- Route worker `WorkerMain` (ts3native.cpp): runs `Route_PlanLocked` `0x82C6E0` (1344 functions reached directly, 875 indirect calls) and the async `IC_Route_Plan` `0x765160` (1409 reached, 959 indirect); **no direct path to an allocator**. The known managed exits (`mono_runtime_invoke` slot `0x1195B60` and host delegate call `0xD75FA0`, which boxes with `mono_value_box`) are already sent back to the caller thread (`ServeInvoke`). The residual risk is an indirect call from the planner that allocates without going through those two [unknown].
+
+### 4.5 How to confirm at runtime
+
+One ts3native check, no game-time cost when off:
+1. At the first `MonoScriptHost_Simulate` entry (or any hook known to run on the sim thread), store the sim thread id; read Boehm's table entry 0 thread id at `0x1221004` (entry layout in 3.1) and log `gc registered tid=%u sim tid=%u main tid=%u` (main = the ASI-loading thread). This answers 4.3 in one load.
+2. Counter `gcForeignAllocs`: a detour on the slow paths `GC_allocobj` `0xE4A2B0` and `GC_alloc_large` `0xE4BA90` (not the hot fast path) that compares `GetCurrentThreadId()` with the sim thread id, counts mismatches and logs the first few return addresses. A foreign thread that allocates often enough refills free lists, so it shows up there. Reserve the counter slot in docs/registry.md first.
+
 ## Open points
 
 - Which runtime helpers make up N2's 14.8% (native callers split), to rank option (c).
-- Which thread calls `GC_init` first (main or sim thread) [not checked]; it does not change the verdict.
-- Whether any EA code allocates from other threads today (resource or audio threads calling `GC_malloc`) [not checked]; with the unlocked fast path that would be a latent bug.
+- Which OS thread calls `GC_init` (via `0xD7E540`), main or sim thread: open, see 4.3 and the runtime check in 4.5.
+- Whether any EA code allocates from other threads today: no direct-call path found (section 4); indirect dispatch unresolved, runtime check in 4.5.
