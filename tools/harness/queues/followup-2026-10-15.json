@@ -1,0 +1,4 @@
+[
+  { "id": "menu-memory-nocc", "note": "M9 step 1: main-menu address space with CC + Store repacks moved out (compare menu-memory)", "asi": "tested",
+    "content": "no-cc", "save": "menu", "run": { "menuMemory": { "waitS": 90 } }, "timeoutMin": 20 }
+]
