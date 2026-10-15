@@ -17,6 +17,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 **Resume command (run in a normal terminal at the repo root, not inside Claude):**
 `for q in "lane-g-2026-10-15 --from bp-alloc-soak-1" followup-2026-10-15 g11 s3pp-cache seeded-rng overnight-age; do set -- $q; node tools/harness/queue.ts tools/harness/queues/$1.json ${@:2} || true; done`
 
+**Setup done 2026-10-16 (tests NOT started):** all agent branches merged, worktrees removed, tree clean; ts3fixes and ts3agent build; self-checks pass (save-matrix, queue, typecache). The harness no longer moves or focuses the game window: Rodney places it when a test starts and `ts3probe.py` records it in `probe-out/window.json`. Next step after the context reset: start the resume command above (in a normal terminal, or as a background task here if the session stays open), and read `docs/data/results/<date>-queue-*.md` as jobs finish.
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
