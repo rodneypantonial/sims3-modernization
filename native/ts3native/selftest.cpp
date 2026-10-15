@@ -1107,11 +1107,17 @@ static int g_fakeHeightCalls;
 static double g_fakeHeight = 12.5;
 static double __fastcall FakeHeight(void*, void*, float x, float z) { g_fakeHeightCalls++; return g_fakeHeight + x - z; }
 
+static int g_fakeRebuilds;
+static DWORD __fastcall FakeRebuild(void*, void*, int, int, void*, void*, void*) { g_fakeRebuilds++; return 0; }
+
 static void TestHeightCache() {
-    static u8 grid[0x40];
+    static u8 grid[0xD4];
+    *(DWORD*)(grid + 0xCC) = 4;  // 4 x 4 cells of 256
+    *(DWORD*)(grid + 0xD0) = 4;
     g_hc = (HcEntry*)calloc(1024, sizeof(HcEntry));
-    g_hcMask = 1023;
+    g_hcMask = 511;
     g_hcOrig = FakeHeight;
+    g_hcRebuildOrig = FakeRebuild;
     Ts3nCounters& s = ts3native_counters;
     s.heightMode = 0;
     assert(HcHook(grid, NULL, 3.f, 1.f) == 14.5 && g_fakeHeightCalls == 1 && s.heightCalls == 0);  // mode 0: the game's raycast
@@ -1128,6 +1134,46 @@ static void TestHeightCache() {
     g_hcVerify = true;
     assert(HcHook(grid, NULL, 3.f, 1.f) == 32 && g_fakeHeightCalls == 6 && s.heightMismatches == 1);
     g_hcVerify = false;
+    g_fakeHeight = 12.5;
+    g_hcGen++;
+
+    // per-cell invalidation: rebuilding cell (1, 0) keeps cell (0, 0); boundary x = 256 belongs to cell 1 (floor >> 8)
+    int c = g_fakeHeightCalls;
+    HcHook(grid, NULL, 3.f, 1.f); HcHook(grid, NULL, 255.9f, 1.f); HcHook(grid, NULL, 256.f, 1.f); HcHook(grid, NULL, 300.f, 1.f);
+    c = g_fakeHeightCalls;
+    HcHook(grid, NULL, 3.f, 1.f); HcHook(grid, NULL, 255.9f, 1.f); HcHook(grid, NULL, 256.f, 1.f); HcHook(grid, NULL, 300.f, 1.f);
+    assert(g_fakeHeightCalls == c);  // all four cached
+    const LONG rb = s.heightRebuilds;
+    HcRebuildHook(grid, NULL, 256, 0, NULL, NULL, NULL);
+    assert(g_fakeRebuilds == 1 && s.heightRebuilds == rb + 1);
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 14.5 && HcHook(grid, NULL, 255.9f, 1.f) == 12.5 + 255.9f - 1.f && g_fakeHeightCalls == c);
+    assert(HcHook(grid, NULL, 256.f, 1.f) == 267.5 && g_fakeHeightCalls == c + 1);  // cell 1 rebuilt: raycast again
+    assert(HcHook(grid, NULL, 300.f, 1.f) == 311.5 && g_fakeHeightCalls == c + 2);
+    // a rebuild outside the grid bumps the global generation: everything is dropped
+    HcRebuildHook(grid, NULL, 4 * 256, 0, NULL, NULL, NULL);
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 14.5 && g_fakeHeightCalls == c + 3);
+    // points outside the grid (incl. negative, NaN-free) are never cached
+    HcHook(grid, NULL, -0.5f, 1.f);
+    assert(HcHook(grid, NULL, -0.5f, 1.f) == 11 && g_fakeHeightCalls == c + 5);
+    assert(HcHook(grid, NULL, 3.f, 1100.f) == 12.5 + 3 - 1100 && g_fakeHeightCalls == c + 6);
+    assert(HcFloor(-0.5f) == -1 && HcFloor(-1.f) == -1 && HcFloor(255.99f) == 255 && HcFloor(256.f) == 256 && HcFloor(-0.f) == 0);
+
+    // 2 ways: two keys of one set both stay; a third evicts the one used least recently
+    const DWORD gk = (DWORD)(uintptr_t)grid, x3 = 0x40400000;  // 3.f
+    HcEntry* set0 = HcSet(gk, x3, 0x3F800000);                // (3, 1)
+    float zs[2]; int found = 0;
+    for (float z = 2.f; found < 2 && z < 1000.f; z += 0.125f) if (HcSet(gk, x3, *(DWORD*)&z) == set0) zs[found++] = z;
+    assert(found == 2);
+    HcHook(grid, NULL, 3.f, zs[0]);  // set: (3, 1) and zs[0]
+    c = g_fakeHeightCalls;
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 14.5 && HcHook(grid, NULL, 3.f, zs[0]) == 15.5 - zs[0] && g_fakeHeightCalls == c);
+    HcHook(grid, NULL, 3.f, 1.f);    // (3, 1) used last
+    HcHook(grid, NULL, 3.f, zs[1]);  // evicts zs[0]
+    assert(g_fakeHeightCalls == c + 1);
+    HcHook(grid, NULL, 3.f, 1.f);
+    assert(g_fakeHeightCalls == c + 1);
+    HcHook(grid, NULL, 3.f, zs[0]);
+    assert(g_fakeHeightCalls == c + 2);
     s.heightMode = 0;
     free(g_hc);
     g_hc = NULL;
