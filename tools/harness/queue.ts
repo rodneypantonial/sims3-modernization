@@ -1,12 +1,18 @@
 // Unattended game-test queue: runs a list of jobs back to back, one game start per job, and records one result row each.
 //   node tools/harness/queue.ts tools/harness/queues/<name>.json [--from <job id>] [--only id,id] [--dry-run]
-//   node tools/harness/queue.ts --self-check          queue parsing, ini merge, verdict and usage parsing, no game
+//   node tools/harness/queue.ts --self-check          queue parsing, ini merge, verdict and usage parsing, content stash round trip, no game
+//   node tools/harness/queue.ts --restore-content     put CC/Store packages back from the stash manifest of an unfinished run
 // Queue file: a JSON list of jobs (or { "jobs": [...] }):
 //   { id, note?, asi: "tested" | "<path from repo root>", ini?: { "Section.Key": value }, fixes?: { install?: [ids], uninstall?: [ids] },
-//     save?: "<name>[.sims3]" | "menu", run: {repro: id} | {matrix: [args]} | {soak: {minutes, speed?}} | {menuMemory: {waitS?}}, timeoutMin? }
+//     save?: "<name>[.sims3]" | "menu", content?: "as-is" | "no-cc" | "no-store", run: {repro: id} | {matrix: [args]} | {soak: {minutes, speed?}} | {menuMemory: {waitS?}}, timeoutMin? }
 // Per job: cycle.ts --restart; copy the job's asi to Bin; write Bin/ts3native.ini = repo native/ts3native/ts3native.ini + job.ini
 // (fresh each job, so settings never leak); install-fixes.ts changes; start `ts3probe.py serve --launch` as a child; cycle.ts --save
 // (or wait for the menu); run; read /memory and /native before and after; close the game; undo the installer changes.
+// content (default "as-is"): with the game closed, move the CC sets offload-phase0.ts switches (fixes.json user-cc and
+// store-repacks-test include/exclude, applied to the live Mods folder; no-cc = both, no-store = the Store repacks only) to
+// CONTENT_STASH outside Mods, manifest written first; moved back after the job; caches cleared after each move (install-fixes
+// cache-clear). ts3agent/ts3fixes/ts3-nointro and files other fixes installed (install-fixes state.json) are never moved. The
+// queue refuses to start while a manifest exists (--restore-content). cycle.ts --restart sees the Mods change, clears scriptCache.
 // Reuses the other harness tools as child processes (cycle.ts, repro.ts, save-matrix.ts, watchdog.ts, crash-ledger.ts, ai-usage.ts).
 // Crash (TS3W.exe gone or "game died"): crash-ledger triage goes in the row, the queue goes on; it stops when the same job has
 // crashed twice (today's rows of this queue count, so a resume remembers) or two jobs crash in a row.
@@ -16,12 +22,13 @@
 // (copies of what was in Bin at the start: probe-out/queue/bin-before/). Windows-only by nature (TS3W.exe, taskkill).
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { appendFileSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, normalize, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, port: { type: 'string', default: '47891' },
+  'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, port: { type: 'string', default: '47891' },
 } });
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const BIN = process.env.TS3_BIN ?? 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\The Sims 3\\Game\\Bin';
@@ -29,6 +36,10 @@ const H = (f: string) => join(ROOT, 'tools', 'harness', f);
 const TESTED_ASI = join(ROOT, 'native', 'ts3native', 'out', 'ts3native.asi');
 const REPO_INI = join(ROOT, 'native', 'ts3native', 'ts3native.ini');
 const OUT = join(ROOT, 'probe-out', 'queue');
+const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'); // as cycle.ts / install-fixes.ts
+// next to the user folder (same volume, so moves are renames), outside Mods so the game never mounts it
+const CONTENT_STASH = process.env.TS3_CONTENT_STASH ?? join(dirname(USER), 'The Sims 3 content-stash');
+const FIXES_STATE = join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'share'), 'ts3-fixes', 'state.json');
 const base = `http://127.0.0.1:${values.port}`;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().slice(11, 19);
@@ -36,7 +47,7 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 type Job = { id: string; note?: string; asi: string; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
-  save?: string; run: { repro?: string; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number } }; timeoutMin?: number };
+  save?: string; content?: string; run: { repro?: string; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number } }; timeoutMin?: number };
 
 export function parseQueue(json: unknown): Job[] {
   const jobs = Array.isArray(json) ? json : (json as any)?.jobs;
@@ -59,8 +70,67 @@ export function parseQueue(json: unknown): Job[] {
     if (j.run.menuMemory && j.save && j.save !== 'menu') throw new Error(`${at}: menuMemory runs at the menu, set save "menu" or leave it out`);
     if (!j.save && !j.run.repro && !j.run.menuMemory) throw new Error(`${at}: save is required (a save name or "menu")`);
     if (j.timeoutMin !== undefined && !(j.timeoutMin > 0)) throw new Error(`${at}: timeoutMin must be > 0`);
+    if (j.content !== undefined && !Object.hasOwn(CONTENT, j.content)) throw new Error(`${at}: content must be one of ${Object.keys(CONTENT).join(', ')}`);
   }
   return jobs;
+}
+
+// content variants: fixes.json sets moved out of Mods (offload-phase0.ts: nocc-* = neither set, cc-* = no Store repacks)
+const CONTENT: Record<string, string[]> = { 'as-is': [], 'no-cc': ['user-cc', 'store-repacks-test'], 'no-store': ['store-repacks-test'] };
+const NEVER_MOVE = /(^|\/)(ts3agent|ts3fixes|ts3-nointro)\.package$/i;
+type ContentSet = { include: string[]; exclude: string[] };
+const contentSets = (variant: string): ContentSet[] => {
+  const fixes = JSON.parse(readFileSync(join(ROOT, 'tools', 'setup', 'fixes.json'), 'utf8')) as { id: string; config?: ContentSet }[];
+  return CONTENT[variant].map(id => fixes.find(f => f.id === id)!.config!);
+};
+// files other fixes installed (absolute paths in install-fixes state.json): never moved
+const fixFiles = (statePath: string): Set<string> => {
+  if (!existsSync(statePath)) return new Set();
+  const st = JSON.parse(readFileSync(statePath, 'utf8')) as Record<string, { files: { path: string }[] }>;
+  return new Set(Object.entries(st).filter(([id]) => !['user-cc', 'store-repacks-test'].includes(id))
+    .flatMap(([, r]) => r.files.map(f => normalize(f.path).toLowerCase())));
+};
+// the sets' .package files in the live Mods folder (Mods-relative, '/'), selected like install-fixes.ts user-cc does from the backup
+export function contentFiles(mods: string, sets: ContentSet[], keep: Set<string> = new Set()): string[] {
+  const out = new Set<string>();
+  for (const c of sets) for (const inc of c.include) {
+    if (!existsSync(join(mods, inc))) continue;
+    for (const n of readdirSync(join(mods, inc), { recursive: true }).map(String)) {
+      const rel = `${inc}/${n.replace(/\\/g, '/')}`;
+      if (!rel.toLowerCase().endsWith('.package') || c.exclude.some(x => rel.startsWith(x)) || NEVER_MOVE.test(rel)) continue;
+      if (!keep.has(normalize(join(mods, rel)).toLowerCase())) out.add(rel);
+    }
+  }
+  return [...out].sort();
+}
+const move = (from: string, to: string) => {
+  mkdirSync(dirname(to), { recursive: true });
+  try { renameSync(from, to); } catch (e: any) { if (e.code !== 'EXDEV') throw e; copyFileSync(from, to); rmSync(from); }
+};
+const manifestOf = (stash: string) => join(stash, 'manifest.json');
+// manifest first, so an interrupted move can be undone from it
+export function stashContent(mods: string, stash: string, files: string[], meta: object = {}): void {
+  if (existsSync(manifestOf(stash))) throw new Error(`content stash manifest exists: ${manifestOf(stash)} (run --restore-content)`);
+  mkdirSync(stash, { recursive: true });
+  writeFileSync(manifestOf(stash), JSON.stringify({ ...meta, time: new Date().toISOString(), mods, files }, null, 1));
+  for (const rel of files) move(join(mods, rel), join(stash, rel));
+}
+// moves back what is in the stash and never overwrites a file in Mods; manifest and stash go only when nothing is left behind
+export function restoreContent(stash: string): { restored: number; problems: string[] } {
+  const m = JSON.parse(readFileSync(manifestOf(stash), 'utf8')) as { mods: string; files: string[] };
+  let restored = 0;
+  const problems: string[] = [];
+  for (const rel of m.files) {
+    const from = join(stash, rel), to = join(m.mods, rel);
+    if (!existsSync(from)) continue; // not moved yet when the run stopped, or already back
+    if (existsSync(to)) { problems.push(`in Mods and in the stash, stash copy kept: ${rel}`); continue; }
+    try { move(from, to); restored++; } catch (e) { problems.push(`${rel}: ${String(e).split('\n')[0]}`); }
+  }
+  const left = readdirSync(stash, { recursive: true, withFileTypes: true })
+    .filter(e => e.isFile() && !(e.name === 'manifest.json' && normalize(e.parentPath) === normalize(stash)));
+  if (!problems.length && left.length) problems.push(`${left.length} files in ${stash} not in the manifest; stash kept`);
+  if (!problems.length) rmSync(stash, { recursive: true, force: true });
+  return { restored, problems };
 }
 
 // repo ini text + "Section.Key": value overrides; keeps comments and line endings, adds missing keys and sections
@@ -129,7 +199,12 @@ if (values['self-check']) {
     [[{ id: 'a', asi: 'tested', ini: { Alloc: 1 }, save: 'S', run: { soak: { minutes: 1 } } }], /Section\.Key/],
     [[{ id: 'a', asi: 'tested', run: { soak: { minutes: 1 } } }], /save is required/], [[{ id: 'a', asi: 'tested', save: 'S', run: { menuMemory: {} } }], /menu/],
     [[{ id: 'a', asi: 'tested', save: 'S', run: { soak: { minutes: 1, speed: 'turbo' } } }], /speed/],
+    [[{ id: 'a', asi: 'tested', save: 'menu', content: 'cc-full', run: { menuMemory: {} } }], /content must be/],
+    [[{ id: 'a', asi: 'tested', save: 'menu', content: 'toString', run: { menuMemory: {} } }], /content must be/],
   ];
+  assert.equal(parseQueue([{ id: 'a', asi: 'tested', save: 'menu', content: 'no-cc', run: { menuMemory: {} } }])[0].content, 'no-cc');
+  assert.equal(contentSets('no-cc').length, 2);
+  assert.ok(contentSets('no-store')[0].include.includes('Packages/Sims 3 Store'));
   for (const [q, re] of bad) assert.throws(() => parseQueue(q), re);
 
   const ini = '; head\r\n[GC]\r\nEnabled=1\r\n\r\n[Alloc]\r\n; why\r\nEnabled=0\r\nMode=1\r\n\r\n[HeightCache]\r\nEnabled=0\r\n';
@@ -161,13 +236,60 @@ if (values['self-check']) {
   assert.equal(crashStop(true, 0, false), '');
   assert.equal(crashStop(true, 1, false), 'same job crashed twice');
   assert.equal(crashStop(true, 0, true), 'two jobs in a row crashed');
+
+  // content stash round trip on a temp Mods tree
+  const tmp = mkdtempSync(join(tmpdir(), 'queue-content-')), mods = join(tmp, 'Mods'), stash = join(tmp, 'stash');
+  const sets = [{ include: ['Packages/CC', 'Overrides/Body'], exclude: ['Packages/CC/Scripts'] }, { include: ['Packages/Store'], exclude: [] }];
+  const mk = (rel: string) => { mkdirSync(dirname(join(mods, rel)), { recursive: true }); writeFileSync(join(mods, rel), rel); };
+  const all = ['Packages/CC/a.package', 'Packages/CC/sub/b.package', 'Packages/CC/readme.txt', 'Packages/CC/Scripts/s.package', 'Packages/CC/ts3agent.package',
+    'Packages/CC/fix.package', 'Overrides/Body/c.package', 'Packages/Store/d.package', 'Packages/ts3fixes.package', 'Packages/root.package'];
+  all.forEach(mk);
+  const moved = ['Overrides/Body/c.package', 'Packages/CC/a.package', 'Packages/CC/sub/b.package', 'Packages/Store/d.package'];
+  const files = contentFiles(mods, sets, new Set([normalize(join(mods, 'Packages/CC/fix.package')).toLowerCase()]));
+  assert.deepEqual(files, moved);
+  assert.deepEqual(contentFiles(mods, []), []);
+  stashContent(mods, stash, files, { job: 't' });
+  assert.ok(moved.every(r => !existsSync(join(mods, r)) && existsSync(join(stash, r))), 'moved to the stash');
+  assert.ok(all.filter(r => !moved.includes(r)).every(r => existsSync(join(mods, r))), 'the rest stays');
+  assert.deepEqual(JSON.parse(readFileSync(manifestOf(stash), 'utf8')).files, moved);
+  assert.throws(() => stashContent(mods, stash, []), /manifest exists/);
+  assert.deepEqual(restoreContent(stash), { restored: 4, problems: [] });
+  assert.ok(all.every(r => readFileSync(join(mods, r), 'utf8') === r) && !existsSync(stash), 'all back, stash gone');
+  // interrupted: manifest written, only one file moved; a file present in both places is never overwritten
+  mkdirSync(stash, { recursive: true });
+  writeFileSync(manifestOf(stash), JSON.stringify({ mods, files: moved }));
+  move(join(mods, moved[0]), join(stash, moved[0]));
+  mkdirSync(dirname(join(stash, moved[1])), { recursive: true });
+  writeFileSync(join(stash, moved[1]), 'other');
+  const r2 = restoreContent(stash);
+  assert.equal(r2.restored, 1);
+  assert.match(r2.problems.join(), /stash copy kept: Packages\/CC\/a\.package/);
+  assert.ok(existsSync(join(mods, moved[0])) && readFileSync(join(mods, moved[1]), 'utf8') === moved[1] && existsSync(manifestOf(stash)), 'kept for a human');
+  rmSync(tmp, { recursive: true, force: true });
   console.log('self-check ok');
+  process.exit(0);
+}
+
+const gameRunning = () => { try { return execFileSync('tasklist', ['/NH', '/FI', 'IMAGENAME eq TS3W.exe']).toString().includes('TS3W.exe'); } catch { return true; } };
+const fixesTool = join(ROOT, 'tools', 'setup', 'install-fixes.ts');
+
+if (values['restore-content']) {
+  if (!existsSync(manifestOf(CONTENT_STASH))) { console.log(`no content stash manifest in ${CONTENT_STASH}: nothing to restore`); process.exit(0); }
+  if (gameRunning()) { console.error('TS3W.exe is running: close the game first'); process.exit(2); }
+  const r = restoreContent(CONTENT_STASH);
+  console.log(`restored ${r.restored} packages to ${join(USER, 'Mods')}`);
+  for (const p of r.problems) console.error(`  ${p}`);
+  if (r.problems.length) { console.error(`manifest kept: ${manifestOf(CONTENT_STASH)}; fix by hand, then rerun --restore-content`); process.exit(1); }
+  execFileSync(process.execPath, [fixesTool, 'install', '--only', 'cache-clear'], { stdio: 'inherit' });
   process.exit(0);
 }
 
 // ---------------------------------------------------------------- queue run
 const file = positionals[0];
-if (!file) { console.error('usage: node tools/harness/queue.ts <queue.json> [--from id] [--only id,id] [--dry-run] | --self-check'); process.exit(2); }
+if (!file) { console.error('usage: node tools/harness/queue.ts <queue.json> [--from id] [--only id,id] [--dry-run] | --self-check | --restore-content'); process.exit(2); }
+// an unfinished run's packages are still in the stash: put them back before measuring anything
+const stale = existsSync(manifestOf(CONTENT_STASH)) ? `content stash manifest from an unfinished run: ${manifestOf(CONTENT_STASH)}; run node tools/harness/queue.ts --restore-content` : '';
+if (stale && !values['dry-run']) { console.error(`refusing to start: ${stale}`); process.exit(2); }
 const queueName = basename(file).replace(/\.json$/i, '');
 const all = parseQueue(JSON.parse(readFileSync(resolve(file), 'utf8')));
 let jobs = all;
@@ -195,9 +317,14 @@ for (const j of jobs) {
 
 if (values['dry-run']) {
   console.log(`queue ${queueName}: ${jobs.length} of ${all.length} jobs (dry run, nothing touched)`);
+  if (stale) console.log(`** a real run would refuse to start: ${stale}`);
   for (const j of jobs) {
     const a = asiPath(j), s = saveOf(j)!, r = runArgs(j);
     console.log(`\n${j.id}${j.note ? ` - ${j.note}` : ''} (timeout ${j.timeoutMin ?? 60} min)`);
+    if (CONTENT[j.content ?? 'as-is'].length) {
+      const n = contentFiles(join(USER, 'Mods'), contentSets(j.content!), fixFiles(FIXES_STATE)).length;
+      console.log(`  0 content ${j.content}: game closed, manifest, move ${n} packages now in Mods (${CONTENT[j.content!].join(' + ')} sets) to ${CONTENT_STASH}; cache-clear; back + cache-clear after the job`);
+    }
     console.log(`  1 node tools/harness/cycle.ts --restart`);
     console.log(`  2 asi ${j.asi === 'tested' ? 'tested build' : j.asi}${existsSync(a) ? '' : '  ** MISSING **'} -> Bin/ts3native.asi`);
     console.log(`  3 Bin/ts3native.ini = repo ini${Object.keys(j.ini ?? {}).length ? ` + ${Object.entries(j.ini!).map(([k, v]) => `${k}=${v}`).join(', ')}` : ' (unchanged)'}`);
@@ -212,7 +339,6 @@ if (values['dry-run']) {
 }
 
 // ---- helpers that touch the machine
-const gameRunning = () => { try { return execFileSync('tasklist', ['/NH', '/FI', 'IMAGENAME eq TS3W.exe']).toString().includes('TS3W.exe'); } catch { return true; } };
 async function get(path: string, timeoutMs = 20000): Promise<any> {
   try { return await (await fetch(`${base}/${path}`, { signal: AbortSignal.timeout(timeoutMs) })).json(); } catch { return null; }
 }
@@ -272,9 +398,20 @@ for (const [n, j] of jobs.entries()) {
   const s = saveOf(j)!;
   log(`== ${j.id} (${n + 1}/${jobs.length})${j.note ? `: ${j.note}` : ''}; log ${logFile}`);
   const row: any = { time: t0, queue: queueName, build, job: j.id, note: j.note ?? null, asi: j.asi, asiSha: sha(asiPath(j)), ini: j.ini ?? {}, fixes: j.fixes ?? null,
-    save: s, run: j.run, exitCode: null, verdict: [], pass: false, crashed: false, crash: null, timedOut: false, memory: {}, counters: {}, error: null };
-  let probe: ReturnType<typeof spawn> | undefined, applied = { install: [] as string[], uninstall: [] as string[] }, launched = false;
+    save: s, content: j.content ?? 'as-is', contentMoved: 0, run: j.run, exitCode: null, verdict: [], pass: false, crashed: false, crash: null, timedOut: false, memory: {}, counters: {}, error: null };
+  let probe: ReturnType<typeof spawn> | undefined, applied = { install: [] as string[], uninstall: [] as string[] }, launched = false, stashed = false;
   try {
+    if (CONTENT[row.content].length) {
+      await closeGame(); // files must not be open when they move
+      if (gameRunning()) throw new Error('content: TS3W.exe still running, nothing moved');
+      const files = contentFiles(join(USER, 'Mods'), contentSets(row.content), fixFiles(FIXES_STATE));
+      stashed = true; // from here on the manifest exists, even if a move below throws
+      stashContent(join(USER, 'Mods'), CONTENT_STASH, files, { queue: queueName, job: j.id, content: row.content });
+      row.contentMoved = files.length;
+      log(`${j.id}: content ${row.content}: ${files.length} packages moved to ${CONTENT_STASH}`);
+      const rc = await node([fixesTool, 'install', '--only', 'cache-clear'], logFile, deadline);
+      if (rc.code !== 0) throw new Error(`install-fixes cache-clear exit ${rc.code}`);
+    }
     const r0 = await node([H('cycle.ts'), '--restart'], logFile, deadline);
     if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}`);
     if (!existsSync(asiPath(j))) throw new Error(`asi missing: ${j.asi}`);
@@ -330,12 +467,23 @@ for (const [n, j] of jobs.entries()) {
     const r = await node([join(ROOT, 'tools', 'setup', 'install-fixes.ts'), undo, '--only', applied[k].join(',')], logFile, Date.now() + 600000);
     if (r.code !== 0) { stopWhy ||= `could not undo install-fixes ${k} ${applied[k].join(',')} (exit ${r.code})`; row.error = [row.error, stopWhy].filter(Boolean).join('; '); }
   }
+  // content back (game closed above); the next cycle.ts --restart sees the Mods change and clears scriptCache
+  if (stashed) {
+    let why = '';
+    try {
+      const rs = gameRunning() ? { restored: 0, problems: ['TS3W.exe still running'] } : restoreContent(CONTENT_STASH);
+      log(`${j.id}: content: ${rs.restored} packages moved back${rs.problems.length ? `; ${rs.problems.length} problems: ${rs.problems.slice(0, 3).join('; ')}` : ''}`);
+      if (rs.problems.length) why = `content restore incomplete (${rs.problems.length} problems), manifest kept: ${manifestOf(CONTENT_STASH)}`;
+      else if ((await node([fixesTool, 'install', '--only', 'cache-clear'], logFile, Date.now() + 600000)).code !== 0) why = 'install-fixes cache-clear failed after the content restore';
+    } catch (e) { why = `content restore failed: ${String(e).split('\n')[0]}; run --restore-content`; }
+    if (why) { stopWhy ||= why; row.error = [row.error, why].filter(Boolean).join('; '); }
+  }
   row.end = new Date().toISOString();
   row.minutes = Math.round((Date.parse(row.end) - Date.parse(t0)) / 6000) / 10;
   appendFileSync(jsonl, JSON.stringify(row) + '\n');
   const cd = row.counters.delta ? Object.entries(row.counters.delta).map(([k, v]) => `${k} ${(v as number) > 0 ? '+' : ''}${v}`).join(', ') : '-';
   const cell = (x: string) => x.replace(/\|/g, '/').replace(/\r?\n/g, '<br>').slice(0, 400);
-  appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | ${row.minutes} | ${row.pass ? 'PASS' : row.crashed ? '**CRASH**' : '**FAIL**'} | ${cell(row.verdict.join('<br>') || row.error || '-')} | ${row.exitCode ?? '-'} | ${memLine(row.memory.before)} -> ${memLine(row.memory.after)} | ${cell(cd || '-')} | ${cell([j.note, row.crashed ? row.crash.split('\n')[1]?.trim() : '', row.error && row.verdict.length ? row.error : ''].filter(Boolean).join('; ') || '')} |\n`);
+  appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | ${row.minutes} | ${row.pass ? 'PASS' : row.crashed ? '**CRASH**' : '**FAIL**'} | ${cell(row.verdict.join('<br>') || row.error || '-')} | ${row.exitCode ?? '-'} | ${memLine(row.memory.before)} -> ${memLine(row.memory.after)} | ${cell(cd || '-')} | ${cell([j.note, row.content !== 'as-is' ? `content ${row.content} (${row.contentMoved} moved)` : '', row.crashed ? row.crash.split('\n')[1]?.trim() : '', row.error && row.verdict.length ? row.error : ''].filter(Boolean).join('; ') || '')} |\n`);
   log(`${j.id}: ${row.pass ? 'PASS' : row.crashed ? 'CRASH' : 'FAIL'} in ${row.minutes} min`);
   if (!row.pass) exitCode = 1;
 
