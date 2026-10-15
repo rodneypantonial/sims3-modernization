@@ -82,12 +82,16 @@ address,name,type,comment
 0x005833C0,TrackManager_BlendTracks,function,[verified: function entry in our Ghidra database] Pose evaluation (the only parallel-safe slice) <docs/22>
 0x00583AB0,TrackManager_OnEventSwitch,function,"[verified: function entry in our Ghidra database] Parent/Unparent, Sound, Effect, Visibility <docs/22>"
 0x00583D00,TrackManager_Update,function,[verified: function entry in our Ghidra database] Advance all tracks <docs/22>
+0x00588B60,Canvas_InitDevice,function,"[verified: function entry in our Ghidra database] Services/Canvas vtable 0xFCBD84 slot +0x10; sets the device singleton, mode, FSAA, calls Device_Create <docs/37>"
+0x00588C90,Canvas_Shutdown,function,[verified: function entry in our Ghidra database] Services/Canvas slot +0x18; Device_Destroy <docs/37>
+0x00588E20,Canvas_ApplyPendingMode,function,[verified: function entry in our Ghidra database] Calls Device_ApplyModeAndReset when device +0x8E (mode change pending) is set <docs/37>
 0x0058D9B0,SigAbrtHandler_int3,label,[unverified: from our docs only] Game SIGABRT handler hits int3 here after an interpreter assert <docs/18>
-0x0058E110,HwDetect_IsTransgamingMac,function,[verified: function entry in our Ghidra database] ntdll IsTransgaming/TGGetOS probe; true only under Cider on macOS; picks the DirectDraw VRAM path <docs/40>
 0x0058E330,DeviceConfig_SetSystemMemoryOverride,function,[verified: function entry in our Ghidra database] Stores the -systemmemory= command-line value (config +0x16C) <docs/40>
 0x0058E340,DeviceConfig_SetTextureMemoryOverride,function,[verified: function entry in our Ghidra database] Stores the -texturememory= command-line value (config +0x170); nonzero replaces the detected VRAM for GraphicsRules <docs/40>
 0x005902B0,DeviceConfig_RunGraphicsRules,function,[verified: function entry in our Ghidra database] Runs GraphicsRules.sgr; applies the memory overrides; exports cpuSpeed..textureMemory variables; reads back cardLevel/cpuLevel <docs/40>
 0x005928F0,DeviceConfig_Init,function,"[verified: function entry in our Ghidra database] DeviceConfig.log, Options.ini, hardware probe 0x613CB0, GraphicsRules <docs/40>"
+0x0058E110,DeviceConfig_DetectTransgaming,function,[verified: function entry in our Ghidra database] ntdll IsTransgaming/TGGetOS(MacOSX): sets the Mac flag that picks the DirectDraw VRAM path <docs/37>
+0x005928F0,DeviceConfig_Init,function,"[verified: function entry in our Ghidra database] Services/DeviceConfigManager: DeviceConfig.log, Options.ini, DeviceCaps_Probe, GraphicsRules.sgr <docs/37>"
 0x00593590,SimRender_TripleBufferSync,function,[verified: function entry in our Ghidra database] EnterCriticalSection wait; 0.6% <docs/20>
 0x00593E60,RenderMessageBuffer_Post,function,"[verified: function entry in our Ghidra database] <docs/21, 22>"
 0x00596450,ResourceConfig_LoadResourceCfg,function,[verified: function entry in our Ghidra database] Also 0x5961C0 <docs/08>
@@ -105,7 +109,7 @@ address,name,type,comment
 0x005E7480,CASThumbnail_BuildKey,function,[verified: function entry in our Ghidra database] <docs/21>
 0x005EB9C0,SimCompositorCache_Open,function,[verified: function entry in our Ghidra database] <docs/08>
 0x005EBC50,SimService_Process,function,"[verified: function entry in our Ghidra database] CAS SimService; vanilla OOM crash at 0x5EBE31 [name inferred] <docs/04, 05>"
-0x005F9A10,CAS_HSVToRGB_FillVolume,function,[verified: function entry in our Ghidra database] Only D3DXFillVolumeTexture caller (CAS/HSVToRGBOp/Texture lookup volume) <docs/40>
+0x005F9A10,CAS_HSVToRGBOp_FillLUT,function,[verified: function entry in our Ghidra database] Only D3DXFillVolumeTexture caller (16x16x16 HSV-to-RGB lookup) <docs/37>
 0x00608510,TextureCompositorQueue,function,[verified: function entry in our Ghidra database] <docs/21>
 0x0060CEA0,Texture_CreateByShape,function,"[verified: function entry in our Ghidra database] Picks 2D, cube or volume create from faces/depth <docs/40>"
 0x0060CF40,DDS_DropTopMips,function,[verified: function entry in our Ghidra database] Skips the top N mips of a DDS stream when min(w h) >= threshold (DropTexMipsOnLoad/TextureSizeThreshold) <docs/40>
@@ -113,19 +117,10 @@ address,name,type,comment
 0x0060D290,DDS_UploadLevels,function,"[verified: function entry in our Ghidra database] Copies DDS mips into the texture: direct LockRect for MANAGED, else a SYSTEMMEM staging texture + UpdateTexture <docs/40>"
 0x0060D9B0,DDS_LoadTexture,function,"[verified: function entry in our Ghidra database] DDS header parse (DXT1-5, ARGB/XRGB/L8/A8...), mip drop, create (flags 2 = MANAGED unless arg4 == 1), upload <docs/40>"
 0x0060E2C0,GraphicsDevice_Get,function,[verified: function entry in our Ghidra database] <docs/04 F19>
-0x0060E700,D3D9_EnsureDirect3D,function,[verified: function entry in our Ghidra database] Direct3DCreate9(32) into g_pDirect3D9 once <docs/40>
-0x0060EC10,GraphicsDevice_UpdateTexture,function,[verified: function entry in our Ghidra database] IDirect3DDevice9::UpdateTexture (slot 0x7C) wrapper <docs/40>
-0x0060EDA0,GraphicsDevice_UnbindTexture,function,[verified: function entry in our Ghidra database] Clears the texture from the 16 cached sampler stages (SetTexture slot 0x104) <docs/40>
-0x0060F740,GraphicsDevice_GetD3DDevice,function,[verified: function entry in our Ghidra database] Returns g_pD3DDevice9 <docs/40>
-0x00611080,GraphicsDevice_CreateDevice,function,"[verified: function entry in our Ghidra database] CreateDevice with HARDWARE (0x40) or SOFTWARE (0x20) vertex processing only, no MULTITHREADED; records the creating thread id <docs/40>"
 0x00611620,Device_BeginScene,function,[verified: function entry in our Ghidra database] device vtable +0xA4 <docs/04 F19>
 0x00611680,Device_Present,function,"[verified: function entry in our Ghidra database] EndScene +0xA8, Present +0x44 <docs/04 F19>"
 0x00611760,Device_EndSceneAndPresent,function,[verified: function entry in our Ghidra database] -> 0x611680 <docs/04 F19>
-0x00612050,HwDetect_NvCplQuery,function,[verified: function entry in our Ghidra database] NVCPL.dll NvCplGetDataInt probe for NVIDIA vendor ids <docs/40>
-0x00612130,VRAM_QueryDirectDraw,function,[verified: function entry in our Ghidra database] DirectDrawCreateEx + IDirectDraw7::GetAvailableVidMem total local video memory in MB; Cider path only <docs/40>
-0x00612640,VRAM_QueryDxDiag,function,"[verified: function entry in our Ghidra database] DxDiag DisplayDevices szDisplayMemoryEnglish in MB, ((MB + 4) & 0xFF8): wraps at 4096 MB <docs/40>"
 0x00613B10,HwDetect_SystemInfo,function,"[verified: function entry in our Ghidra database] Computer name, CPU, WOW64, GlobalMemoryStatusEx MB <docs/40>"
-0x00613CB0,HwDetect_ProbeAdapter,function,"[verified: function entry in our Ghidra database] Adapter identifier, caps, display modes, VRAM (DxDiag or DirectDraw) into hw info +0xC4 <docs/40>"
 0x00616C40,IndexBuffer_CreateD3D,function,"[verified: function entry in our Ghidra database] CreateIndexBuffer: dynamic flag -> DYNAMIC|WRITEONLY DEFAULT, else MANAGED <docs/40>"
 0x00616DF0,IndexBuffer_Create,function,[verified: function entry in our Ghidra database] Index buffer setup then 0x616C40 (Graphics/IndexBuffer) <docs/40>
 0x00618D50,Texture_FlagsToUsagePool,function,"[verified: function entry in our Ghidra database] Engine texture flags to D3DUSAGE/D3DPOOL: 0x100 SYSTEMMEM, 0x2 MANAGED, else DEFAULT; 0x1 RT, 0x10 DS, 0x4 DYNAMIC, 0x200 AUTOGENMIPMAP <docs/40>"
@@ -133,12 +128,79 @@ address,name,type,comment
 0x006196B0,Texture_ReleaseD3D,function,[verified: function entry in our Ghidra database] Unbinds and releases the D3D texture <docs/40>
 0x00619820,Texture_MipCount,function,[verified: function entry in our Ghidra database] Full chain when 0 levels requested <docs/40>
 0x00619910,Texture_CreateCube,function,[verified: function entry in our Ghidra database] <docs/40>
-0x00619980,Texture_CreateVolume,function,[verified: function entry in our Ghidra database] <docs/40>
 0x00619AB0,Texture_EstimateBytes,function,[verified: function entry in our Ghidra database] Bytes for all mips and faces <docs/40>
-0x00619BC0,Texture_Ctor,function,"[verified: function entry in our Ghidra database] 0x34-byte texture object (vtables 0xFE94C4, 0xFE94D4) <docs/40>"
 0x00619C80,Texture_Create2D,function,[verified: function entry in our Ghidra database] <docs/40>
 0x00619DB0,Texture_CacheSizeBytes,function,[verified: function entry in our Ghidra database] Size reported to the ResourceCache: 0x34 + pixels only for MANAGED or SYSTEMMEM textures <docs/40>
-0x0061A1C0,VertexBuffer_Create,function,"[verified: function entry in our Ghidra database] CreateVertexBuffer: dynamic flag -> DYNAMIC|WRITEONLY DEFAULT, else MANAGED <docs/40>"
+0x0060E2D0,GraphicsDevice_Set,function,[verified: function entry in our Ghidra database] Swaps the device singleton [0x11CECC8] <docs/37>
+0x0060E2E0,Device_SaveTargets,function,"[verified: function entry in our Ghidra database] GetRenderTarget, GetDepthStencilSurface, GetViewport, GetScissorRect <docs/37>"
+0x0060E410,Device_RestoreTargets,function,[verified: function entry in our Ghidra database] SetRenderTarget + SetDepthStencilSurface from a saved set <docs/37>
+0x0060E590,Device_IsMultiSampleSupported,function,[verified: function entry in our Ghidra database] IDirect3D9 CheckDeviceMultiSampleType <docs/37>
+0x0060E5F0,Device_PickSupportedMultiSample,function,[verified: function entry in our Ghidra database] Steps the FSAA level down until supported <docs/37>
+0x0060E700,D3D9_CreateGlobal,function,"[verified: function entry in our Ghidra database] Direct3DCreate9(0x20) into [0x11CECD0], called from app init 0xECB000 <docs/37>"
+0x0060E720,D3D9_ReleaseGlobal,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060E740,Device_DetectAtiInstancing,function,"[verified: function entry in our Ghidra database] CheckDeviceFormat FOURCC INST, then SetRenderState(POINTSIZE, INST) (ATI instancing hack) <docs/37>"
+0x0060E7A0,Device_UnbindShadersAndStreams,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060E820,Device_IsOwnerThread,function,[verified: function entry in our Ghidra database] GetCurrentThreadId == device +0x10 (thread that created the device) <docs/37>
+0x0060E990,Device_SetRenderStateCached,function,[verified: function entry in our Ghidra database] SetRenderState through the state cache [inferred: cache compare] <docs/37>
+0x0060E9E0,Device_SetRenderStateCached_B,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EA50,Device_SetSamplerStateCached,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EAD0,Device_ApplySamplerAndRenderStates,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EC10,Device_UpdateTexture,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060ED60,Device_SetTexture_A,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EDA0,Device_SetTexture_B,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EDE0,Device_SetTexture_C,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EE50,Device_SetScissorRect,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EE90,Device_SetClipPlane,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EF20,Device_SetRenderTarget,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EF70,Device_SetDepthStencil,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060EFB0,Device_SetVertexDeclaration,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060F020,Device_SetStreamSource,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060F0F0,Device_SetIndices,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060F150,Device_DrawPrimitive,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060F180,Device_DrawIndexedPrimitive,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060F1D0,Device_DrawIndexedInstanced,function,[verified: function entry in our Ghidra database] SetStreamSourceFreq + DrawIndexedPrimitive <docs/37>
+0x0060F270,Device_Clear,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060F350,Device_CreateImmVB,function,"[verified: function entry in our Ghidra database] Services/Device/ImmVB, also CreateRenderTarget <docs/37>"
+0x0060F430,Device_WrapBackAndDepthBuffers,function,[verified: function entry in our Ghidra database] GetRenderTarget/GetDepthStencilSurface into the BackBuffer/DepthBuffer wrappers +0x90/+0x94 <docs/37>
+0x0060F4C0,Device_ReadBackStateCache,function,[verified: function entry in our Ghidra database] GetRenderState/GetSamplerState <docs/37>
+0x0060F5F0,Device_CheckTextureFormat,function,[verified: function entry in our Ghidra database] IDirect3D9 CheckDeviceFormat <docs/37>
+0x0060F630,Device_ApplyGammaRamp,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0060F730,D3D9_GetGlobal,function,[verified: function entry in our Ghidra database] Returns [0x11CECD0] <docs/37>
+0x0060F740,Device_GetD3DDevice,function,[verified: function entry in our Ghidra database] Returns [0x11CECCC] (raw IDirect3DDevice9) <docs/37>
+0x0060FF40,Device_ImmQuadFlush,function,[verified: function entry in our Ghidra database] Immediate-mode draw (quad IB or DrawPrimitive) <docs/37>
+0x0060FFE0,Device_SetViewport,function,[verified: function entry in our Ghidra database] <docs/37>
+0x00610590,Device_NotifyLost,function,[verified: function entry in our Ghidra database] Calls slot 0 of every listener on list +0xE4 <docs/37>
+0x00610660,Device_CopyRenderTarget,function,[verified: function entry in our Ghidra database] GetRenderTarget + StretchRect or GetRenderTargetData (readback); sets lost on DEVICELOST <docs/37>
+0x00610850,Device_ReleaseDefaultPool,function,[verified: function entry in our Ghidra database] Releases the wrapper's own default-pool objects before Reset <docs/37>
+0x00610960,Device_Destroy,function,[verified: function entry in our Ghidra database] <docs/37>
+0x00610AB0,Device_TryReset,function,"[verified: function entry in our Ghidra database] Foreground check, TestCooperativeLevel, listener OnLost (+0x14), Reset, state cache reset, listener OnReset (+0x10) <docs/37>"
+0x00611080,Device_Create,function,"[verified: function entry in our Ghidra database] Direct3DCreate9(0x20), GetDeviceCaps, CreateDevice(HAL, HW or SW vertex processing, no MULTITHREADED) <docs/37>"
+0x006115C0,Device_ApplyModeAndReset,function,[verified: function entry in our Ghidra database] Copies the wanted mode into the present parameters and calls Device_TryReset(1) <docs/37>
+0x00611D30,D3DFake_Get,function,[verified: function entry in our Ghidra database] Services/D3DFakeW32 (null IDirect3D9) <docs/37>
+0x00611DA0,D3DDeviceFake_Get,function,[verified: function entry in our Ghidra database] Services/D3DDeviceFakeW32 (null device) <docs/37>
+0x00611F40,FakeDevice_CreateVertexShader,function,[verified: function entry in our Ghidra database] D3DXGetShaderSize caller <docs/37>
+0x00611FA0,FakeDevice_CreatePixelShader,function,[verified: function entry in our Ghidra database] D3DXGetShaderSize caller <docs/37>
+0x00612050,NvCpl_Query,function,[verified: function entry in our Ghidra database] NVCPL.dll NvCplGetDataInt for NVIDIA vendor ids <docs/37>
+0x00612130,VRAM_DirectDraw,function,[verified: function entry in our Ghidra database] DirectDrawCreateEx + GetAvailableVidMem; only on Mac (Transgaming) <docs/37>
+0x00612640,VRAM_DxDiag,function,"[verified: function entry in our Ghidra database] IDxDiagProvider, matches szDeviceIdentifier with the adapter GUID, parses szDisplayMemoryEnglish; MB wraps at 4096 <docs/37>"
+0x006128C5,VRAM_DxDiag_round,label,"[verified: address and xrefs in our Ghidra database] ADD EBP,4; SHL EBP,0x14; AND EBP,0xFF800000: MB to bytes in 32 bits (wraps at 4 GB) <docs/37>"
+0x00612EB0,Adapter_EnumModes,function,[verified: function entry in our Ghidra database] GetAdapterModeCount/EnumAdapterModes into a sorted list (GraphicsSys/ModeSet) <docs/37>
+0x00613210,DeviceInfo_FormatDriver,function,[verified: function entry in our Ghidra database] Driver version and adapter GUID strings for DeviceConfig.log <docs/37>
+0x00613CB0,DeviceCaps_Probe,function,"[verified: function entry in our Ghidra database] Temporary IDirect3D9: adapter identifier, vendor checks, caps, modes, VRAM <docs/37>"
+0x00616BB0,IndexBuffer_Lock,function,[verified: function entry in our Ghidra database] <docs/37>
+0x00616C10,IndexBuffer_Unlock,function,[verified: function entry in our Ghidra database] <docs/37>
+0x00616C40,IndexBuffer_CreateD3D,function,[verified: function entry in our Ghidra database] Graphics/IndexBuffer <docs/37>
+0x00617C50,Surface_CreateRTorDS,function,[verified: function entry in our Ghidra database] CreateRenderTarget or CreateDepthStencilSurface <docs/37>
+0x00617DE0,Surface_StretchRect,function,[verified: function entry in our Ghidra database] <docs/37>
+0x00618DF0,Texture_LockRect,function,[verified: function entry in our Ghidra database] IDirect3DTexture9 at wrapper +0x30 <docs/37>
+0x00619160,Texture_UnlockRect,function,[verified: function entry in our Ghidra database] <docs/37>
+0x006194B0,Texture_GetSurfaceLevel,function,[verified: function entry in our Ghidra database] <docs/37>
+0x00619540,Texture_CreateD3D,function,"[verified: function entry in our Ghidra database] CreateTexture, CreateCubeTexture or CreateVolumeTexture by type +0x2C <docs/37>"
+0x00619980,Texture_Init,function,[verified: function entry in our Ghidra database] <docs/37>
+0x00619BC0,Texture_ctor,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0061A010,VertexDecl_Create,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0061A1C0,VertexBuffer_CreateD3D,function,[verified: function entry in our Ghidra database] <docs/37>
+0x0061A2A0,VertexBuffer_CreateD3D_B,function,[verified: function entry in our Ghidra database] <docs/37>
 0x0061BB40,AStarNode_AddRef,function,[verified: function entry in our Ghidra database] <docs/18>
 0x0061BF60,AStarSearch_ctor,function,"[verified: function entry in our Ghidra database] The only AStarSearch (Q), size 0x9C90; only caller 0x62E860 <docs/18>"
 0x0061C020,AStarNodeTable_Clear,function,[verified: function entry in our Ghidra database] Heap corruption seen here in async crash 3 <docs/18>
@@ -335,6 +397,11 @@ address,name,type,comment
 0x0078F2B0,World_FireEvent,function,"[verified: function entry in our Ghidra database] Delegate table 0x11D6A78 + N*0x24 -> script host -> runtime_invoke (LotManager.PortalLockedCallback, event 59) <docs/15 Phase 3, 18>"
 0x00791C00,World_FirePortalLockedQuery,function,"[verified: function entry in our Ghidra database] Marshals 6 args (lotId, routingObjectId, portalObjectId, rooms, initialLocked) <docs/18>"
 0x007E77E0,UITexture_Load,function,[verified: function entry in our Ghidra database] UI/Texture: DDS_LoadTexture (MANAGED) or a MANAGED 2D layout texture <docs/40>
+0x00799780,Shader_CreateVertexShader,function,[verified: function entry in our Ghidra database] Shader/VertexShader <docs/37>
+0x00799810,Shader_CreatePixelShader,function,[verified: function entry in our Ghidra database] Shader/PixelShader <docs/37>
+0x0079D2A0,Shader_SetBoolConstants,function,[verified: function entry in our Ghidra database] Set{Vertex;Pixel}ShaderConstantB <docs/37>
+0x0079DFE0,Shader_SetFloatConstants,function,[verified: function entry in our Ghidra database] Set{Vertex;Pixel}ShaderConstantF <docs/37>
+0x0079E400,Shader_Bind,function,[verified: function entry in our Ghidra database] SetVertexShader + SetPixelShader <docs/37>
 0x00805870,WalkerClipMonitor_OnEvent,function,[verified: function entry in our Ghidra database] vtable 0x1020348 +0x10 <docs/22>
 0x0080E060,Matrix_CopyVirtual,function,[verified: function entry in our Ghidra database] <docs/20>
 0x00819AE0,RoutingJob_dtor,function,[verified: function entry in our Ghidra database] {thiscall} <docs/11>
@@ -555,6 +622,10 @@ address,name,type,comment
 0x00FB9018,vt_RefPackCodec,data,[unverified: from our docs only] <docs/15 Phase 6>
 0x00FC1B48,vt_ClipController,data,[unverified: from our docs only] <docs/22>
 0x00FCBA70,vt_TrackManager,data,[unverified: from our docs only] <docs/22>
+0x00FCBD84,vt_ServicesCanvas,data,"[verified: address and xrefs in our Ghidra database] Services/Canvas service vtable (name string just before it) <docs/37>"
+0x00FE7A60,tbl_MultiSampleTypes,data,[verified: address and xrefs in our Ghidra database] FSAA level to D3DMULTISAMPLE_TYPE <docs/37>
+0x00FE7BC8,vt_D3DFakeW32,data,[verified: address and xrefs in our Ghidra database] <docs/37>
+0x00FE7C10,vt_D3DDeviceFakeW32,data,[verified: address and xrefs in our Ghidra database] <docs/37>
 0x00FEA5C0,vt_AStarSearch,data,[unverified: from our docs only] <docs/18>
 0x00FEF678,k_RouteWallCost,data,"[unverified: from our docs only] Blocked-edge constant {float 1e8} <docs/11, 15 Phase 4>"
 0x00FFDD94,vt_ResourceCache,data,[unverified: from our docs only] <docs/08>
@@ -584,10 +655,11 @@ address,name,type,comment
 0x011C78D8,g_ResourceManager,data,[unverified: from our docs only] Live vtable 0xFFE250 (subclass); base 0xFB2DA0 <docs/08>
 0x011CB864,g_MemoryManHeap,data,[unverified: from our docs only] Shared MemoryMan heap <docs/15 Phase 8>
 0x011CECC8,g_GraphicsDevice,data,[verified: decompiled references] Engine device wrapper singleton (GraphicsDevice_Get) <docs/40>
-0x011CECCC,g_pD3DDevice9,data,[verified: decompiled references] IDirect3DDevice9* <docs/40>
-0x011CECD0,g_pDirect3D9,data,[verified: decompiled references] IDirect3D9* <docs/40>
 0x011D2FB0,g_TexMipDropCfg,data,"[verified: decompiled references] {DropTexMipsOnLoad, TextureSizeThreshold} <docs/40>"
 0x011D2FBC,g_TexMipDropCfgAlt,data,"[verified: decompiled references] {DropTexMipsOnLoad + 1, 256} (0 and 2048 with ForceHighLODObjects) for the other resource kind <docs/40>"
+0x011CECC8,g_GraphicsDevice,data,[verified: address and xrefs in our Ghidra database] EA device wrapper singleton (Services/Canvas +0x10) <docs/37>
+0x011CECCC,g_D3DDevice9,data,[verified: address and xrefs in our Ghidra database] Raw IDirect3DDevice9 (also wrapper +0x0C) <docs/37>
+0x011CECD0,g_D3D9,data,[verified: address and xrefs in our Ghidra database] IDirect3D9 <docs/37>
 0x011D40C4,g_RouteHandleTable,data,[unverified: from our docs only] <docs/18>
 0x011D4BBC,g_ScriptHostForWorldEvents,data,"[unverified: from our docs only] Script host used by world event delegates (vtable +0x134 delegate, +0x138 method) <docs/18>"
 0x011D6A78,g_WorldEventDelegates,data,[unverified: from our docs only] Written by IC World_RegisterCallbackDelegateImpl 0x7861A0 {entries of 0x24} <docs/18>
