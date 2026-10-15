@@ -2978,3 +2978,53 @@ address,name,type,comment
 0x01015830,VertexShader_vtable,data,"[verified: slot +0xC Shader_CreateVertexShader, +8 IsCreated] <docs/53>"
 0x01015848,PixelShader_vtable,data,"[verified: slot +0xC Shader_CreatePixelShader, +8 IsCreated] <docs/53>"
 0x01015DF4,ShaderSystem_vtable,data,[verified: ShaderSystem_ctor stores it] <docs/53>
+0x0050E880,UTFWin_DrawEffectSubtree,function,"[verified: decompiled in our Ghidra database] Collects an entry subtree by depth (+0x10/+0x12), calls effect +0x18(rc, entries, n, mode) <docs/52>"
+0x0050B100,WindowManager_MergeIncrementalVisuals,function,[verified: decompiled in our Ghidra database] Incremental adopt/publish: replaces each window old display list in place; old ones to the retired list <docs/52>
+0x0050AB90,UTFWin_ListSwap,function,[verified: decompiled in our Ghidra database] Swaps two intrusive list heads <docs/52>
+0x0050B640,WindowManager_FreeRetiredVisuals,function,"[verified: decompiled in our Ghidra database] Sim thread, after the publish lock: Releases renderables and effects, returns nodes to the pools <docs/52>"
+0x00509F10,UTFWin_DisplayListAlloc,function,[verified: decompiled in our Ghidra database] 0xF0-byte UI/UTFWin/DisplayList from free list 0x114E488 under lock 0xFBA474 <docs/52>
+0x0050E7D0,UTFWinRC_ctor,function,[verified: decompiled in our Ghidra database] UpdateVisualsRC / PlotRC (0xA0 bytes); renderable list +0x58 <docs/52>
+0x005064F0,UTFWinRC_BaseInit,function,[verified: decompiled in our Ghidra database] Stores RC vtable 0xFBA310 <docs/52>
+0x0050E710,UTFWinRC_CommitRenderable,function,"[verified: decompiled in our Ghidra database] Appends {renderable (AddRef), renderer +0x40} to the RC renderable list <docs/52>"
+0x0050E700,UTFWinRC_SetRenderer,function,[unverified: decompiled; role inferred] Stores RC +0x44 (window +0x208 or the default renderer) <docs/52>
+0x00505EA0,UTFWin_GetDefaultRenderer,function,[unverified: role inferred from UIRenderer_GetOrCreate] <docs/52>
+0x00505E60,UTFWin_SetDefaultRenderer,function,[unverified: role inferred from UIRenderer_GetOrCreate] Called with 0x11D2FF0 <docs/52>
+0x00505B80,UTFWinRC_GetCurrentRenderable,function,[unverified: role inferred from UTFWinRC_CommitRenderable] <docs/52>
+0x005065B0,Renderable2D_Alloc,function,[verified: decompiled in our Ghidra database] UI/UTFWin/Renderable2D (0x50 bytes) from the pool under lock 0xFBA244 <docs/52>
+0x00506550,Renderable2D_ctor,function,"[verified: decompiled in our Ghidra database] vtable 0xFBA3DC; lists Verts, GlyphInfos, TextSpans, Parts <docs/52>"
+0x00509890,Renderable2D_dtor,function,[verified: decompiled in our Ghidra database] <docs/52>
+0x005099C0,Renderable2D_ReturnToPool,function,[unverified: role inferred from Renderable2D_Release] Under the pool lock <docs/52>
+0x00505B70,Renderable2D_AddRef,function,[verified: decompiled in our Ghidra database] lock-prefixed increment <docs/52>
+0x00509C60,Renderable2D_Release,function,[verified: decompiled in our Ghidra database] lock-prefixed decrement; 1 -> return to pool <docs/52>
+0x00509900,Renderable2DPool_ctor,function,[verified: decompiled in our Ghidra database] <docs/52>
+0x00509A70,Renderable2DPool_Init,function,[verified: decompiled in our Ghidra database] Sets the UI glyph cache [0x11CC9A8] and the pool [0x11CC9B0] <docs/52>
+0x00509D80,RenderableList_AllocNode,function,[verified: decompiled in our Ghidra database] UI/UTFWin/RenderableList node under a pool lock <docs/52>
+0x00507270,Renderable2D_AppendVertex,function,"[verified: decompiled in our Ghidra database] 7-dword vertex {x,y,colour,u,v,u2,v2} into a node pool <docs/52>"
+0x00507460,Renderable2D_BeginBatch,function,"[verified: decompiled in our Ghidra database] Merges with the previous batch on same type/texture/mask, else AddRefs both textures and appends a batch record <docs/52>"
+0x00505EB0,Renderable2D_EndBatch,function,[verified: decompiled in our Ghidra database] Adds the vertex count; drops an empty batch and Releases its textures <docs/52>
+0x00507640,UTFWinRC_FillRect,function,[verified: RC vtable 0xFBA310 slot +0x38] Clip + one 4-vertex batch; skipped when alpha is 0 <docs/52>
+0x00506A30,UTFWinRC_DrawFrame,function,[verified: RC vtable 0xFBA310 slot +0x1C] Four FillRect calls <docs/52>
+0x00508570,UTFWinRC_DrawImageQuad,function,[verified: decompiled in our Ghidra database] Image quad with UV and optional mask UV <docs/52>
+0x00509560,UTFWinRC_DrawImage,function,[verified: RC vtable 0xFBA310 slot +0x58] Image interface 0x1BE6AB3 then DrawImageQuad <docs/52>
+0x00506410,Renderable2D_NextBatch,function,[verified: decompiled in our Ghidra database] Batch iterator for the UI renderer; expands text spans via UIGlyph_ExpandSpan <docs/52>
+0x00505EF0,UIGlyph_ExpandSpan,function,"[verified: decompiled in our Ghidra database] Main thread during the draw: glyph cache lookup, on a miss rasterize + LockRect/add/unlock the cache page <docs/52>"
+0x00FBA310,UTFWinRC_vtable,data,[verified: DumpPtrs; stored by 0x5064F0] UTFWin render context (record API) <docs/52>
+0x00FBA3DC,Renderable2D_vtable,data,[verified: DumpPtrs; stored by 0x506550] Slot +0xC is an empty stub <docs/52>
+0x00724840,UIRenderer_ctor,function,[verified: decompiled in our Ghidra database] Default UI renderer (vtable 0xFFCFE8) <docs/52>
+0x00723DF0,UIRenderer_Begin,function,[verified: UIRenderer vtable 0xFFCFE8 slot +0x10] Render states through the device state wrappers <docs/52>
+0x00724540,UIRenderer_DrawRenderable,function,"[verified: UIRenderer vtable 0xFFCFE8 slot +0x14] Batches up to 64 batches / 16 windata sets per flush; flushes on texture, mask or flag change <docs/52>"
+0x00724810,UIRenderer_End,function,[verified: UIRenderer vtable 0xFFCFE8 slot +0x18] Final flush <docs/52>
+0x007243B0,UIRenderer_Flush,function,"[verified: decompiled in our Ghidra database] Sets windata/texMap/texMaskMap, blend and filter, runs the uishader pass with UIRenderer_FillVB <docs/52>"
+0x00723F50,UIRenderer_FillVB,function,"[verified: decompiled in our Ghidra database] Copies linked vertex nodes into the immediate VB (<=2400 per lock), Device_ImmQuadFlush <docs/52>"
+0x00723CD0,UIRenderer_LoadShader,function,"[verified: UIRenderer vtable 0xFFCFE8 slot +0x1C] uishader effect; params windata, texMap, texDepthMap, texMaskMap <docs/52>"
+0x00FFCFE8,UIRenderer_vtable,data,[verified: DumpPtrs; stored by 0x724840] <docs/52>
+0x00691350,EATextGlyphCache_LockPage,function,[verified: EATextGlyphCache vtable 0xFF22D0 slot +0x44] Texture_LockRect <docs/52>
+0x006913B0,EATextGlyphCache_UnlockPage,function,[verified: EATextGlyphCache vtable 0xFF22D0 slot +0x48] Texture_UnlockRect <docs/52>
+0x00FF22D0,EATextGlyphCache_vtable,data,[verified: DumpPtrs] Slots +0x14/+0x20/+0x34/+0x38 call Lock_Acquire <docs/52>
+0x00691910,EAText_FillGlyphQuads,function,[verified: decompiled in our Ghidra database] Glyph quads into the immediate VB <docs/52>
+0x011CC9A8,g_UTFWinGlyphCache,data,[verified: xrefs] UI glyph cache; runtime reader only UIGlyph_ExpandSpan <docs/52>
+0x011D2FE4,g_UITextGlyphCache,data,[verified: xrefs] UI/TextGlyphCache object (0x691310) <docs/52>
+0x00FBA474,g_UTFWinDisplayListPoolLock,data,[verified: decompiled references] <docs/52>
+0x00FBA244,g_UTFWinRenderable2DPoolLock,data,[verified: decompiled references] <docs/52>
+0x007EBEE0,SceneWindow_PaintRenderable,function,[verified: decompiled in our Ghidra database] Renderer/SceneMgrWindow/Renderable (vtable 0x101D100) AddRefs the scene object window+0x270 <docs/52>
+0x007EB690,SceneWindowRenderable_dtor,function,[verified: decompiled in our Ghidra database] Releases the scene object <docs/52>
