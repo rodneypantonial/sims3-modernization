@@ -2,6 +2,45 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
+## v0.1.2 (draft, not released)
+
+Faster saves. Draft for review: the defaults below are proposals and nothing ships until approved.
+
+### New in `ts3fixes.package`
+
+- **Faster saving (proposed: on).** The game keeps a list of every object it has already written into the save, and in big towns that list got slow past about 16,000 objects. It now stays fast. The save file comes out the same (script data byte-identical with the fix on or off). Saves: Bridgeport 12.7 -> 10.3 s (-19%), Sunset Valley 11.5 -> 8.7 s (-24%), Isla Paradiso 11.6 -> about 10.0 s (-14%). Reason for on: the biggest gain, and it passed every save test below.
+
+### New in `ts3native` (proposed: off, opt-in)
+
+- **Faster lot footprint lookup when saving (`[FootprintIndex]`, proposed: off).** Saving a lot no longer scans every footprint in the town to find its owner. Same save result (checked with the built-in verify: 330 levels, 82 lots, 0 fallbacks). Reason for off: the gain (about 0.4 s, estimated) does not show above normal save-to-save variation, so it is not worth a new default yet.
+- **Save writes to disk later (`[SaveFlush]`, needs `[SaveWrite]`, proposed: off).** The game waits less for the disk at the end of a save. Fixed during testing: a flush could fail on `Meta.data` when another program held the file for a moment (error 32); it now retries. Reason for off: no gain on an NVMe SSD; it should help slow or spinning disks (not measured), so it is for players who want to try it.
+- **`[SaveCompress]` (stays off).** Measurement only: it reports compression time per save (0.85-0.9 s in Bridgeport) and changes nothing. Compressing in parallel is not possible without changing the save layout.
+
+All four on together: Bridgeport save 13.1 -> 10.1 s (-23%).
+
+### Save tests
+
+Each world: one paused load, the fixes switched at runtime, every save compared resource by resource with the fixes off (`tools/harness/save-matrix.ts`). Cases: control, identical (all off vs all on), per-fix, overwrite, back-to-back, unpaused, build mode, verify counters, reload.
+
+| World / case | Date | Result |
+|---|---|---|
+| Bridgeport, 9 cases | 2026-10-14 | 8/9 PASS (build mode: the game refuses to save there, so nothing to compare; reload: off and on saves both load with 0 script errors). Verify counters failed on a wrong check in the test tool, fixed since and passed in the worlds below |
+| Sunset Valley, 9 cases | 2026-10-15 | 9/9 PASS (after the `Meta.data` retry fix; the run before it had 1 flush fail per save) |
+| Isla Paradiso, 9 cases | 2026-10-15 | 9/9 PASS (one per-fix run failed because the town changed between saves while paused, with the off save differing too; rerun PASS) |
+| Vacation travel (Isla Paradiso -> France -> home) | 2026-10-15 | PASS |
+| University travel | - | **Open: not tested.** The game crashed in our test tool's own enrolment step, not in the save code (none of our hooks were involved). Retry with a different way to start the trip. |
+| Future travel | - | **Open: pending.** |
+
+28 cases run: 27 PASS, 1 test-tool fail (fixed). 2 travel cases open.
+
+### To release (needs Rodney's OK)
+
+- [ ] University and future travel cases PASS (or accept them as open).
+- [ ] `mods/ts3fixes/src/Instantiator.cs`: `kFastRefTable = true`, then rebuild `ts3fixes.package`.
+- [ ] `native/ts3native/ts3native.ini`: no change with the proposed defaults (`[FootprintIndex]`, `[SaveFlush]`, `[SaveCompress]` stay `Enabled=0`). If `[FootprintIndex]` or `[SaveFlush]` should be on instead: set its `Enabled=1`.
+- [ ] `.github/workflows/build.yml` stable list (`[GC]`, `[WaterJps]`, `[Decompress]`, `[SaveWrite]`): no change with the proposed defaults; add any section switched on above, or the release fails.
+- [ ] Rename this section to `## v0.1.2 (<date>)`, add the Download block, tag `v0.1.2`.
+
 ## v0.1.1 (2026-10-14)
 
 Two more `ts3native` fixes switched on after in-game testing. `ts3fixes.package` is unchanged from v0.1.0.
