@@ -35,8 +35,8 @@ One game at a time, so the game lane is serial; the desk lane runs beside it. St
 
 **Lane H, high AI: one at a time, in this order; finish and commit one before starting the next:**
 - ~~H1 Catalog (OBJD) memory location~~ done 2026-10-15 (807c548, docs/08 §2.5 "Catalog detail", open question 7): singleton `[0x11ed034]`, OBJD loader `0xc922c0` decodes every OBJD once at catalog load and keeps it (576 B fixed per product, ~8 MB for 14,577 [inferred]); pages read no resources. Lazy decode would break the in-memory filter. Lane G item 2 follows the docs/08 M9 plan (catalog cost at the menu, page cost, placed cost).
-- H2 Sim-thread map by owner and blocker (docs/23 #17 first step).
-- H3 Animation parallel-for: decompile `0x940430` callees for script/event calls (docs/20 item 2, docs/22).
+- ~~H2 Sim-thread map by owner and blocker~~ done 2026-10-15 (4380b0f, docs/28): top offload = route search (95/82/246 ms/s BP/SV/IP, blocked by routing lock `+0x918` + unlocked per-lot state), save copy/flush (shipped), save compression (needs ordered writer), autonomy (~110 ms/s, needs a second Mono thread: GC likely scans only the sim thread [inferred]), animation slice. Biggest unknown: can any C# run on a second thread (static GC stack-scan check next).
+- ~~H3 Animation parallel-for~~ done 2026-10-15 (8f1b204, docs/22 §7): no Mono/scheduler calls under `0x940430` [verified]; events fire only in Advance, Evaluate slice near worker-safe; feasible only as phase split + C++ rewrite, ~5-15 ms/s [inferred]. Gate: docs/22 §6 timing split; cheaper first prototype: skip Evaluate for idle off-screen actors (§5.1).
 - H4 Mono JIT feasibility for the script VM (docs/04 F6: interpreter, no JIT).
 - H5 Query caches #7 height raycast `0x67E2B0` chain, #8 footprint quadtree `0x681CF0` (docs/20).
 - H6 Route search async (blocked by unlocked per-lot routing state, docs/18).
