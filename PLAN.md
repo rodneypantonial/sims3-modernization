@@ -30,7 +30,8 @@ One game at a time, so the game lane is serial; the desk lane runs beside it. St
 - M11 MB per Sim: wrap the debug `spawn <n>` / `exterminate <n>` (docs/06) in an agent action + `repros.json` entry.
 - M10 zoom out and pan: camera action (`campos`/`camtarget`, docs/06) + `repros.json` entry.
 - CAS freeze before the fill (kCasGrid FAIL 2026-10-14): run `cas_bench` and `managedstack` sampling during `cas_category hair` (docs/21 §4), name the frozen call.
-- Kept from earlier (approved 2026-10-15): seeded RNG parallel lane, desk steps 1-3 (details below).
+- Kept from earlier (approved 2026-10-15): seeded RNG parallel lane, desk steps 1-3 (details below). **Steps 1-3 done 2026-10-15 (3e10c0c, docs/27):** script RNG = Mersenne Twister at MonoScriptHost+0xC30, seeded from `[Config] SimulatorRandomSeed` else RDTSC (test the ini key in one run); 21 `System.Random()` sites in sim play, all one-off events. `seed_rng {seed}` agent action built (ts3agent, swaps `RandomGen.gRandomGen`, `{seed:null}` restores; not yet run in game). Step 4 (N=3 seeded vs unseeded) is now a lane G item.
+- M11 `spawn_sims`/`remove_sims` and M10 `camera` actions + repros `sims-memory`, `camera-zoom-memory` built 2026-10-15 (8e5ff56), not yet run in game.
 
 **Lane H, high AI: one at a time, in this order; finish and commit one before starting the next:**
 - ~~H1 Catalog (OBJD) memory location~~ done 2026-10-15 (807c548, docs/08 §2.5 "Catalog detail", open question 7): singleton `[0x11ed034]`, OBJD loader `0xc922c0` decodes every OBJD once at catalog load and keeps it (576 B fixed per product, ~8 MB for 14,577 [inferred]); pages read no resources. Lazy decode would break the in-memory filter. Lane G item 2 follows the docs/08 M9 plan (catalog cost at the menu, page cost, placed cost).
