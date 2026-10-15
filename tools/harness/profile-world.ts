@@ -10,7 +10,8 @@
 // The samplers are skipped in this mode (they would mix both sides); hitches, iterations, routes, GC and stuck Sims remain.
 // --seed N: seed_rng {seed: N} right after autopilot sets the speed (window start, docs/27 §B), game RNG put back at the end.
 // --repro ID: run the steps of that tools/harness/repros.json entry (agent commands, waitS after each) from the window start,
-// e.g. the lot streaming pan (lotstream-pan, docs/28 §5.5). The stack samplers are skipped (they suspend the sim thread).
+// e.g. the lot streaming pan (lotstream-pan, docs/28 §5.5). The stack samplers are skipped (they suspend the sim thread);
+// with --mainstack too, only the main-thread stacks run, for the whole window (they never suspend the sim thread).
 // --mainstack main|all|TID: in the native sampler window also sample the main thread (or every non-sim game thread, or one id)
 // through /threadstack right after each sim sample, into <tag>-mainstack.jsonl (docs/20 §7); never suspends the sim thread.
 // Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,mainstack.jsonl,stuck.json,houseboats.json,
@@ -129,25 +130,35 @@ const run = (args: string[], file: string) => new Promise(r => {
 });
 // none with --taskstall: two samplers suspending the sim thread deadlocked the probe agent (bp-detour, 2026-10-13)
 const window = abNames.length || values.taskstall || values.repro ? 0 : Math.min(180, Math.floor(secs / 2) - 60); // 3 min each in a 10 min run; none in --ab mode
+const mainSample = async (t: number) => {
+  try {
+    const r = await get(`threadstack?which=${values.mainstack}&frames=24`, 5000);
+    appendFileSync(`${pre}-mainstack.jsonl`, r.threads.filter((x: any) => x.stack).map((x: any) =>
+      JSON.stringify({ t, thread: x.thread, role: x.role, name: x.name, start: x.start, module: x.module, stack: x.stack }) + '\n').join(''));
+  } catch { /* sample lost */ }
+};
+// --repro with --mainstack: main-thread stacks only (they never suspend the sim thread), the whole window, so the repro steps are covered
+const mainOnly = !!(values.repro && values.mainstack && !abNames.length && !values.taskstall);
+if (values.mainstack) writeFileSync(`${pre}-mainstack.jsonl`, '');
+const mainOnlyRun = mainOnly ? (async () => {
+  console.log(`${stamp()} mainstack only (repro mode): ${secs - 15} s`);
+  for (const end = at(secs - 15); Date.now() < end;) { const t = Date.now(); await mainSample(t); await sleep(Math.max(0, 200 - (Date.now() - t))); }
+})() : Promise.resolve();
 await sleep(Math.max(0, at(60) - Date.now()));
 console.log(`${stamp()} managed sampler ${window} s`);
 if (window) await run([join(ROOT, 'tools', 'probe', 'managed-sample.mjs'), String(window), '5', `${pre}-managed.jsonl`], `${pre}-managed.txt`);
 await sleep(Math.max(0, at(secs / 2) - Date.now()));
 console.log(`${stamp()} native sampler ${window} s`);
 writeFileSync(`${pre}-simstack.jsonl`, '');
-if (values.mainstack) { writeFileSync(`${pre}-mainstack.jsonl`, ''); if (!window) console.log(`${stamp()} mainstack skipped: no sampler window in this mode`); }
+if (values.mainstack && !window && !mainOnly) console.log(`${stamp()} mainstack skipped: no sampler window in this mode`);
 for (const end = Date.now() + window * 1000; Date.now() < end;) {
   const t = Date.now();
   try { appendFileSync(`${pre}-simstack.jsonl`, JSON.stringify({ t, stack: (await get('simstack?frames=24', 5000)).stack }) + '\n'); } catch { /* sample lost */ }
   // one line per sampled thread: the simstack {t, stack} plus thread tags; 'all' takes ~0.1 s per round (fewer sim samples, never more)
-  if (values.mainstack) try {
-    const r = await get(`threadstack?which=${values.mainstack}&frames=24`, 5000);
-    appendFileSync(`${pre}-mainstack.jsonl`, r.threads.filter((x: any) => x.stack).map((x: any) =>
-      JSON.stringify({ t, thread: x.thread, role: x.role, name: x.name, start: x.start, module: x.module, stack: x.stack }) + '\n').join(''));
-  } catch { /* sample lost */ }
+  if (values.mainstack) await mainSample(t);
   await sleep(Math.max(0, 200 - (Date.now() - t)));
 }
-await Promise.all([upkeep, profDone, toggler, reproRun]);
+await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun]);
 rng.simMinutes.end = (await ag('time')).result?.minutes_total ?? null;
 if (rng.seed !== null) rng.restored = (await ag('seed_rng')).result?.restored ?? false;
 writeFileSync(`${pre}-rng.json`, JSON.stringify(rng, null, 1));

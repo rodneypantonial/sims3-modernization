@@ -1,0 +1,10 @@
+[
+  { "id": "bp-verify", "note": "docs/51: inference ledger probes, BP, one load: [Verify] all groups (vf counters v20), main-thread stacks, verify-sweep (moodlets, outfits, CAS, thumbnails + save, camera pan)",
+    "asi": "game-copy/ts3native.asi.verify", "save": "Baseline-BP", "minCounters": 20,
+    "ini": { "Verify.Enabled": 1, "Verify.Threads": 1, "Verify.Races": 1, "Verify.Costs": 1, "Verify.Memory": 1 },
+    "run": { "profile": { "minutes": 7, "repro": "verify-sweep", "mainstack": "main" } }, "timeoutMin": 20 },
+  { "id": "ip-verify", "note": "docs/51: the same in IP (second world for terrain LOD, water and lot streaming)",
+    "asi": "game-copy/ts3native.asi.verify", "save": "Baseline-IP", "minCounters": 20,
+    "ini": { "Verify.Enabled": 1, "Verify.Threads": 1, "Verify.Races": 1, "Verify.Costs": 1, "Verify.Memory": 1 },
+    "run": { "profile": { "minutes": 7, "repro": "verify-sweep", "mainstack": "main" } }, "timeoutMin": 20 }
+]
