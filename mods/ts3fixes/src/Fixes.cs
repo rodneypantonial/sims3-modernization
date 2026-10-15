@@ -54,6 +54,7 @@ namespace Ts3Fixes
             ApplySpatialCache();
             ApplyFewerPlans();
             ApplyRefTable();
+            ApplyCachedReflection();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -69,13 +70,14 @@ namespace Ts3Fixes
         // fills started / hair preset cache hits / preset lookups run (CasGrid.cs), [62-64] lot object query cache hits /
         // misses / clears on object destroy (SpatialCache.cs), [65-67] routability cache hits / plans
         // recorded, stuck checks skipped for busy Sims (FewerPlans.cs), [68-70] save identity tables converted / most entries
-        // in one table / table grows (RefTable.cs).
+        // in one table / table grows (RefTable.cs), [71-73] serializer type caches started / answers from the cache /
+        // answers stored (CachedReflection.cs).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[71]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[74];AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -108,6 +110,7 @@ namespace Ts3Fixes
                 case "routablecache": return Instantiator.kRoutableCache;
                 case "stuckcheckbusy": return Instantiator.kStuckCheckBusy;
                 case "fastreftable": return Instantiator.kFastRefTable;
+                case "cachedreflection": return Instantiator.kCachedReflection;
                 case "spotspread": return true;
                 default: return true;
             }

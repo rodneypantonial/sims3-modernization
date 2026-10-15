@@ -5,7 +5,7 @@
 //   node tools/harness/save-matrix.ts --reload-check --off   same for its OFF save in a second load; the later check compares both
 //   node tools/harness/save-matrix.ts --self-check      log parsing and diff filtering, no game
 // Needs the probe server and a world in live mode (cycle.ts --save <save>). Never loads, launches or closes the game.
-// Fixes under test, switched at runtime: ts3fixes `fastreftable` (agent patches), ts3native footprint index
+// Fixes under test, switched at runtime: ts3fixes `fastreftable` and `cachedreflection` (agent patches), ts3native footprint index
 // (export ts3native_footprintMode), save compress (ts3native_counters +0x150, Verify +0x154) and save flush (+0x180).
 // Every save is a new Matrix-<world>-<label>-<n> (Baseline-* refused); overwrites only hit the current Matrix-* save.
 // Output: probe-out/save-matrix/<date>.jsonl (one row per case) and docs/data/results/<date>-save-matrix.md (one table per run).
@@ -177,19 +177,23 @@ async function counters() {
   const fp = await get('nativeexport?name=ts3native_footprintMode').catch(() => null);
   return { native: n ? Object.fromEntries(NATIVE_KEYS.map(k => [k, n[k]])) : null, footprintMode: fp?.value ?? null,
     fastreftable: p.fastreftable ?? null, reftable_converted: p.reftable_converted ?? null, reftable_max_entries: p.reftable_max_entries ?? null,
-    reftable_grows: p.reftable_grows ?? null };
+    reftable_grows: p.reftable_grows ?? null, cachedreflection: p.cachedreflection ?? null, typecache_started: p.typecache_started ?? null,
+    typecache_hits: p.typecache_hits ?? null, typecache_stored: p.typecache_stored ?? null };
 }
 type Counters = Awaited<ReturnType<typeof counters>>;
 const delta = (a: Counters, b: Counters, k: string) => (b.native?.[k] ?? 0) - (a.native?.[k] ?? 0);
 
 // ---------------------------------------------------------------- fixes
 
-const FIXES = ['fastreftable', 'footprint', 'compress', 'flush'] as const;
+const FIXES = ['fastreftable', 'cachedreflection', 'footprint', 'compress', 'flush'] as const;
 type Fix = typeof FIXES[number];
-const ready: Record<Fix, boolean> = { fastreftable: false, footprint: false, compress: false, flush: false };
+const ready: Record<Fix, boolean> = { fastreftable: false, cachedreflection: false, footprint: false, compress: false, flush: false };
 async function probeReady() {
   const p = await ag('patches');
   ready.fastreftable = p.ok && typeof p.result?.fastreftable === 'boolean' && !!p.result?.applied;
+  // the mod's startup probe (byte-identical test serialization with the cache off and on) must have passed
+  ready.cachedreflection = p.ok && typeof p.result?.cachedreflection === 'boolean'
+    && (p.result?.applied ?? []).some((s: unknown) => /^CachedReflection probe .*: ok$/.test(String(s)));
   // the export exists whenever ts3native loads; only the OK line says the hooks are in (log is rewritten per game start)
   ready.footprint = (await get('nativeexport?name=ts3native_footprintMode').catch(() => null)) != null && /^OK +footprint index/m.test(logFrom(0));
   const n = await get('native').catch(() => null);
@@ -201,6 +205,7 @@ async function setFix(f: Fix, on: boolean): Promise<boolean | null> {
   if (!ready[f]) return null;
   const v = on ? 1 : 0;
   if (f === 'fastreftable') return (await ag('patches', { fastreftable: on })).result?.fastreftable ?? null;
+  if (f === 'cachedreflection') return (await ag('patches', { cachedreflection: on })).result?.cachedreflection ?? null;
   const r = f === 'footprint' ? await nx(`name=ts3native_footprintMode&value=${v}`)
     : await nx(`name=ts3native_counters&offset=${f === 'compress' ? '0x150' : '0x180'}&value=${v}`);
   return r ? r.value === 1 : null;
@@ -597,6 +602,7 @@ for (const id of want) {
 try {
   if (/Build|Buy/.test((await ag('game_state')).result?.sub_state ?? '')) await ag('build_mode', { on: false });
   if (ready.fastreftable && typeof fix0.fastreftable === 'boolean') await ag('patches', { fastreftable: fix0.fastreftable });
+  if (ready.cachedreflection && typeof fix0.cachedreflection === 'boolean') await ag('patches', { cachedreflection: fix0.cachedreflection });
   if (ready.footprint && fix0.footprintMode != null) await nx(`name=ts3native_footprintMode&value=${fix0.footprintMode}`);
   if (ready.compress && fix0.native) await nx(`name=ts3native_counters&offset=0x150&value=${fix0.native.compressMode}`);
   if (ready.flush && fix0.native) await nx(`name=ts3native_counters&offset=0x180&value=${fix0.native.flushMode}`);

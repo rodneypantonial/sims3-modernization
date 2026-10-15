@@ -30,6 +30,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kRoutableCache = false;       // opt-in until measured: the game's "is this spot safely routable" checks share the SafeSpot verdict cache
         [Tunable] public static bool kStuckCheckBusy = false;      // opt-in until measured: the 3 AM stuck check skips Sims held by a bed, chair or other object
         [Tunable] public static bool kFastRefTable = false;        // opt-in until measured: the save serializer's object identity table no longer degrades past 16k objects (RefTable.cs)
+        [Tunable] public static bool kCachedReflection = false;    // opt-in until measured: the save serializer answers repeated per-type questions from a per-save cache (CachedReflection.cs)
 
         public const string Version = "0.1.0";
 
