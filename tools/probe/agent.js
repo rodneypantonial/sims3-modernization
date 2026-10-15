@@ -741,7 +741,23 @@ rpc.exports = {
       'lotScoreMaxUs', 'lotScoreChanged', 'lotSetOn', 'lotSetOff', 'syncWaits', 'syncWaitUs', 'syncWaitMaxUs', 'objScenes', 'objSceneUs',
       'objSceneMaxUs', 'objSceneHist_lt0_1ms', 'objSceneHist_lt1ms', 'objSceneHist_lt10ms', 'objSceneHist_ge10ms', 'lsOtherFns',
       'lsLogDropped'); // 0.10.5: [LotStream] lot streaming measurement (docs/28 §5.5, +0x2C4..)
+    // v20 keys follow vf<Group><Target><Suffix> (docs/15 [Verify] has the struct field for each); vfMem*Bytes are scaled below
+    if (c.readS32() >= 20) f.push('vfReady', 'vfMode',
+      ...['D5D910', '619540', '60D290', '6F3DC0', '599720', '6F1B00', '6EBE30', '6EA260', '6EBF50', '6F1D10', '50A860', '7294F0']
+        .flatMap(a => ['Main', 'Sim', 'Other', 'OffDevice', 'Us', 'MaxUs'].map(s => `vfThr${a}${s}`)),
+      'vfRaceC2A840Calls', 'vfRaceC2A840Race', 'vfRaceC2A570KiloCalls', 'vfRaceC2A570MaxInFlight', 'vfRace4B1AE0Calls', 'vfRace4B2D00Calls',
+      'vfRace4B1AE0Overlap', 'vfRace939100KiloCalls', 'vfRace939100OffSimRace', ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => `vfRace939100Ret${i}`),
+      'vfCost4AFFC0Calls', 'vfCost4AFFC0Us', 'vfCost4AFFC0MaxUs', 'vfCost4AA1B0Calls', 'vfCost4AA1B0MaxPerCall',
+      'vfCost939100Chain0', 'vfCost939100Chain1', 'vfCost939100Chain2to3', 'vfCost939100Chain4to7', 'vfCost939100Chain8to15',
+      'vfCost939100Chain16up', 'vfCost939100MaxChain', 'vfCost939100Objects', 'vfCostAB8540KiloCalls', 'vfCostC60D30Calls',
+      'vfCost712480Calls', 'vfCost712480MaxPerFrame', 'vfCost693780Calls', 'vfCost693780Us', 'vfCost693780MaxUs',
+      'vfCostFdbWaitCalls', 'vfCostFdbWaitUs', 'vfCostFdbWaitMaxUs',
+      ...['Main', 'Sim', 'Other'].flatMap(r => [`vfCostFBA5CC${r}Calls`, `vfCostFBA5CC${r}Us`, `vfCostFBA5CC${r}MaxUs`]),
+      'vfCostECAA65Calls', 'vfCostSimServiceSlice', 'vfMemSpeedTreeBytes', 'vfMemVramBytes', 'vfMemResCacheBytes', 'vfMemResCacheFlushBytes',
+      'vfMemResCacheBudgetBytes', 'vfThrDeviceTid', 'vfUntracked', 'vfLogDropped'); // 0.10.6: [Verify] (docs/15 [Verify], +0x348..; vfRace939100Ret* are code addresses)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
+    for (const [n, m] of [['vfMemSpeedTreeBytes', 1024], ['vfMemVramBytes', 1048576], ['vfMemResCacheBytes', 1024],
+      ['vfMemResCacheFlushBytes', 1024], ['vfMemResCacheBudgetBytes', 1048576]]) if (r[n] > 0) r[n] *= m; // counters hold KB / MB
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });
       c.add(8 * 4).writeS32(routeWorker);
