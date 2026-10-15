@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.2"
+#define TS3NATIVE_VERSION "0.10.3"
 
 typedef unsigned char u8;
 
@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 129 int32 (v15).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 139 int32 (v19; v16-v18 not in this branch).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -300,8 +300,20 @@ struct Ts3nCounters {
     LONG icLockLastTid;           // last owner
     LONG icLockLeaveWaiters;      // unlocks with at least one thread waiting (Leave has to wake it)
     LONG icLockCallback;          // [0x11EE6CC] (0xDA5970's callback) at the first enter after it was set
+    // v19: compressed-bytes cache in the codec slot (docs/26 §8, savecompress.cpp). v16-v18 are reserved by other branches:
+    // these fields move to after v18's last field when those merge (offset here: 0x204).
+    LONG cacheReady;              // 1 when [SaveCompress] CacheMB > 0 and the slot hook is in
+    volatile LONG cacheMode;      // runtime switch, writable by test tools: 0 = no lookups or stores, 1 = cache (+0x208 here)
+    LONG cacheHits;               // compress calls answered from the cache
+    LONG cacheMisses;             // compress calls that ran the game's compressor (output stored)
+    LONG cacheMismatches;         // Verify=1: a hit whose stored bytes differed from the game's (the game's are used)
+    LONG cacheEvicted;            // entries dropped to stay under CacheMB (least recently used first)
+    LONG cacheEntries;            // entries held now
+    LONG cacheKB;                 // compressed bytes held now, KB
+    LONG cacheHitMB;              // uncompressed input of the hits, MB
+    LONG cacheHashMs;             // time hashing inputs, milliseconds
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {19,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

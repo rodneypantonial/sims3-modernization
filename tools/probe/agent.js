@@ -668,6 +668,9 @@ rpc.exports = {
     if (c.readS32() >= 14) f.push('gcCheckReady', 'gcOwnerTid', 'gcForeignAllocs', 'gcForeignTid'); // 0.10.2: GC thread check (docs/29 §4.5, +0x1CC..)
     if (c.readS32() >= 15) f.push('icLockReady', 'icLockEntersK', 'icLockContended', 'icLockWaitUs', 'icLockMaxWaitUs', 'icLockOwnerChanges',
       'icLockPrevTid', 'icLockLastTid', 'icLockLeaveWaiters', 'icLockCallback'); // 0.10.2: Mono loader lock check (docs/29 §5, +0x1DC..)
+    // v16-v18 lines go here when those branches merge (docs/registry.md); v19 follows them
+    if (c.readS32() >= 19) f.push('cacheReady', 'cacheMode', 'cacheHits', 'cacheMisses', 'cacheMismatches', 'cacheEvicted', 'cacheEntries',
+      'cacheKB', 'cacheHitMB', 'cacheHashMs'); // 0.10.3: [SaveCompress] CacheMB compressed-bytes cache (docs/26 §8)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });

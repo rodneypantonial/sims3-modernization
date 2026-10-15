@@ -68,7 +68,9 @@ Append-only struct of `LONG` (int32). `version` (offset 0) tells readers how man
 | v13 | 0.10.2 | 0x1B0-0x1C8 | `heightReady`, `heightMode` (switch, +0x1B4), `heightCalls`, `heightHits`, `heightMisses`, `heightRebuilds`, `heightMismatches` (terrain height cache) |
 | v14 | 0.10.2 | 0x1CC-0x1D8 | `gcCheckReady`, `gcOwnerTid`, `gcForeignAllocs`, `gcForeignTid` (GC allocation thread check, measurement) |
 | v15 | 0.10.2 | 0x1DC-0x200 | `icLockReady`, `icLockEntersK`, `icLockContended`, `icLockWaitUs`, `icLockMaxWaitUs`, `icLockOwnerChanges`, `icLockPrevTid`, `icLockLastTid`, `icLockLeaveWaiters`, `icLockCallback` (Mono loader lock check, measurement) |
-| **v16** | next | 0x204- | reserve here |
+| v16-v18 | - | 0x204- | reserved by other branches (v16 route gate measurement, 0x204-0x278) |
+| v19 | 0.10.3 | after v18's last field (0x204-0x228 in its branch until v16-v18 merge; the merge moves it) | `cacheReady`, `cacheMode` (switch), `cacheHits`, `cacheMisses`, `cacheMismatches`, `cacheEvicted`, `cacheEntries`, `cacheKB`, `cacheHitMB`, `cacheHashMs` (save compressed-bytes cache, docs/26 §8) |
+| **v20** | next | after v19 | reserve here |
 
 v15 total: 129 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
 

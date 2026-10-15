@@ -27,7 +27,7 @@ Why:
 | 2 | Footprint save owner index ([25](25-save-world-write.md) option 1) | ~1.2 s | medium | low-medium | every save; also the biggest part of any "skip unchanged lots" gain |
 | 3 | Cached reflection field lists / fast field paths in the writer | ~0.5-1 s | medium | low: same bytes | every save |
 | 4 | Fewer persisted objects (save cleanup, life-event trim) | ~18% of script objects in BP | done / opt-in ([14](14-save-cleanup.md)) | low | every save |
-| 5 | **Compressed-bytes cache:** if a resource's uncompressed bytes hash the same as in the previous save of this load, reuse its compressed bytes | ~0.25 s (42% of bytes in IP; 0 on the first save after a load) | low-medium (native, at the resource close) | low: output bytes identical | coordinate with the native compression/I/O work |
+| 5 | **Compressed-bytes cache:** if a resource's uncompressed bytes hash the same as in the previous save of this load, reuse its compressed bytes | ~0.25 s (42% of bytes in IP; 0 on the first save after a load) | low-medium (native, at the resource close) | low: output bytes identical | built, off by default: `[SaveCompress] CacheMB` (§8) |
 | 6 | Skip unchanged lots in the native world write (reuse last bytes, patch script indexes) | ~0.4-0.8 s on top of #2 | high | high: save-format coupling | only after #2; needs stable script numbering (#7) |
 | 7 | Stable script numbering + dirty tracking + own OBJS writer (true incremental) | ~1-1.5 s more | very high | high: silent save corruption | not recommended |
 
@@ -209,3 +209,42 @@ OBJS record comparison (record i vs record i, then content match anywhere, by SH
 - Exact layout of an OBJN object entry (which u32 is the object index and which the task index); needed only if option 6 is ever built.
 - A BP same-load pair with normal-speed play (step 6.5.1).
 - RefPack determinism (needed for option 5 to write byte-identical saves): the paused pair `Test-SW-1` differs on disk in 39,566 bytes, about the size of the one changed lot thumbnail (stored uncompressed, ~39 KB), so all other compressed resources came out identical [measured]. Same compressor build only; confirm once more after any compression change in `native/`.
+
+## 8. Compressed-bytes cache (summary option 5)
+
+Asked 2026-10-15: can the save reuse last save's compressed bytes for records whose uncompressed bytes did not change, and is that byte-for-byte what the game would write? Static check first (8.1, 8.2), then the build (8.3).
+
+### 8.1 Which records are recompressed unchanged
+
+- **Every save record passes the codec slot once, with its whole uncompressed bytes.** Records of class `0x12E4A892` commit themselves on close (`0x4AD9F0` -> `package->vt+0x3C` = `FUN_004A8E00`), `FUN_004A8910` reads the whole record stream into one buffer and `FUN_004A7030` calls codec slot 1 (`0xFB901C` -> `0x4EC200`) with that buffer [verified, docs/15 phase 10]. So the slot sees one input per record per save, and a record with the same uncompressed bytes gives the same input.
+- **Volume per save** [measured]: compression is 0.85-0.9 s per BP save (v12 counters, PLAN.md); one BP save-matrix run (`docs/data/results/2026-10-15-queue-lane-g-2026-10-15.md`) logged `compressDirectCalls +13352`, `compressDirectMs +4092`, `compressDirectMB +484` over its saves, i.e. about 2,900 calls and 105 MB per 0.9 s save [inferred], in line with the 139 MB of `.nhd` record data offline (docs/15). Whether any record is compressed twice in one save (which would hit even on the first save) is not traced; the new counters show it.
+- **What is unchanged between two saves** (§3) [measured]:
+  - Back to back, paused: everything except the lot thumbnail (stored uncompressed), so ~100% reuse.
+  - Same load, 2 sim days of play (IP): 42% of the `.nhd` disk bytes. Wall/floor compositor `0x0563919E` 119/119, routing footprints `0x046A7235` 62/119, REFS 233/259, all non-OBJN layers of the ~45% unchanged lots; ExportDB and TravelDB unchanged. Never reused: OBJS (one 9 MB record, ~40 ms alone) and OBJN (script indexes shift).
+  - Across a load: no per-lot resource is reusable (ids change on load). MODL is copied from the world package (`Package_CopyResources 0x7D8F00`); whether the save recompresses it is not read [open].
+- **Expected reuse** [inferred from the above]: ~0 on the first save after a load; ~40% of the compressed bytes on the 2nd and later saves of a load with play; ~100% for saves with no play in between (the save matrix's back-to-back case). In time: ~0.35 s of the ~0.9 s per BP save on 2nd+ saves with play, up to ~0.85 s with no play between, minus the hash (~30-40 ms per save at 3.3 GB/s, 8.3). This matches summary option 5 (~0.25 s on the older 0.6 s estimate).
+
+### 8.2 Can the codec call be answered from a cache, byte-for-byte?
+
+- **The call sees the input.** Slot `0x4EC200` (thiscall, `ret 14h`) gets `(src, len, dst, cap, flags)`; mode = flags bit 1 ? 1 : bit 16 ? 2 : 0; `dst` 0 with bit 0 returns the bound without compressing; else it returns `0x4EC0A0(dst, cap, src, len, *(codec+4), mode)` [verified disassembly, docs/15].
+- **The output depends only on (input bytes, length, mode).** The compressor reads only its arguments and writes only `dst` and its scratch (no global data in `0x4EB340-0x4EC282`) [verified scan]; scratch contents do not change the output (507-653 records per save compressed with junk and with zeroed scratch: identical) [verified offline]; the codec object only supplies the allocator; `cap` is never checked. So a stored output for the same (bytes, length, mode) is exactly what the game would write, in any save and even across loads, as long as the compressor is the hash-checked Steam 1.67 code (`ApplySaveCompress` refuses anything else).
+- **Only risk: a hash collision** (two different inputs with the same length, mode and 64-bit hash) would write another record's bytes. The hash runs two different bijective chains over every 32-bit word (4 lanes each), so inputs that differ in one word never collide, and other differences collide with probability about 2^-64 [inferred: no proof for structured data]. `Verify=1` compresses anyway and compares every hit; the save matrix runs with it first.
+- **Verdict: yes.** Build it in the slot hook's direct path (the one every save record takes today), keyed by (length, mode, hash), storing the compressed bytes, LRU-bounded by `CacheMB`.
+
+### 8.3 What we built (ts3native 0.10.3, `[SaveCompress] CacheMB=0` default off; built and selftested 2026-10-15, not run in game)
+
+- Where: `ScSlotHook` (codec slot `0xFB901C`), outside a batch, for compress calls (`src` and `dst` set). Bound calls (`dst` 0, bit 0), size-only calls and the phase 10 batch path are unchanged. Needs `[SaveCompress] Enabled=1` (the slot hook and its install checks); `Mode` does not matter, since no batch runs in game.
+- Lookup: hash the input (8.2; 3.3 GB/s offline on the i7-11800H [measured, selftest]), find (length, mode, hash) in a 16k-bucket chained table. Hit with output <= `cap`: copy the stored bytes to `dst`, move the entry to the LRU front, return its length; the game's compressor does not run. Miss: the game's slot runs and its output is stored (if `0 < r <= cap` and `r <= CacheMB/4`). Least recently used entries go when the held bytes exceed `CacheMB`. One SRW lock; the game's compressor and the hash run outside it.
+- `Verify=1` (the existing `compressVerify` switch): every call runs the game's slot; a stored entry is compared with its output; a difference counts `cacheMismatches`, logs `save compress cache MISMATCH` (first 5), drops the entry, and the game's bytes are used.
+- Memory: up to `CacheMB` of compressed bytes plus ~40 bytes per entry, held for the session (address space). One BP save is ~33 MB compressed, so `CacheMB=48` holds a whole save.
+- Counters v19 (offset after v18 when v16-v18 merge; `+0x204` in this branch, docs/registry.md): `cacheReady`, `cacheMode` (switch), `cacheHits`, `cacheMisses`, `cacheMismatches`, `cacheEvicted`, `cacheEntries`, `cacheKB`, `cacheHitMB`, `cacheHashMs`. Per save log (`[SaveWrite] Enabled=1`): `save compress cache: hits H (MB in), misses M, mismatches X, hash T ms, held N entries K KB, evicted E`; the existing `save compress: ... outside a batch (MB in, ms)` line then shows the time saved directly.
+- Selftest (`selftest.exe`, fake compressor from `savecompress-fake.h` tests): 40 records twice, the second pass all hits with identical bytes and no game slot call; another mode, a too-small `cap` and a one-word change are misses; a corrupted entry under Verify counts one mismatch, is dropped and the game's bytes come back; a good entry under Verify is a hit; `cacheMode` 0 bypasses; 240 records under a 4 MB budget evict, never exceed the budget and keep the newest entry.
+
+### 8.4 What the save matrix must test
+
+Back up the saves first; `Enabled=1 CacheMB=48 Verify=1`, `[SaveWrite] Enabled=1`.
+1. Back-to-back (paused, two saves): second save `hits` ~ all calls, `mismatches 0`; `.nhd` of both saves identical apart from the thumbnail (`save-diff.ts`).
+2. Control: first save after load (expect few hits), then play ~30 min and save again (expect ~40% of MB as hits), `mismatches 0` in both.
+3. Load each saved game: loads, same household and Sims; record by record the stored bytes decode to the same data as a `CacheMB=0` save at the same moment (pause, save with `cacheMode` 1, set it to 0 through the probe, save again, compare).
+4. Travel save and autosave paths (all saves go through the slot), and a load of another save between two saves (cache entries survive; hits stay correct since keys are content only).
+5. `Verify=0`: compare `compressDirectMs` per save with `CacheMB=0` for the timing; `cacheKB` stays <= 48 MB; no address-space failures in a long session (`[SaveCompress]` is held all session).
