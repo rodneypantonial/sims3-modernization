@@ -246,6 +246,10 @@ class Probe:
             return r
         if path == 'memory':
             return rpc.address_space()
+        if path == 'allocations':  # allocations >= minMB grouped by AllocationBase, with type and image owner (docs/08 M9), read-only
+            return rpc.allocations(float(q.get('minMB', 32)))
+        if path == 'mallochook':  # first 5 bytes of MSVCR80!malloc/free and the module a jmp there leads to (S3SS mimalloc), read-only
+            return rpc.malloc_hook()
         if path == 'rescache':  # resource cache budget and fill (docs/08 phase 0), read-only
             return rpc.res_cache()
         if path == 'modules':

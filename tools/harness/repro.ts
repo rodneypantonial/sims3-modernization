@@ -70,13 +70,24 @@ writeFileSync(ACTIVE, JSON.stringify({ id: r.id, sims: [...new Set([...(r.watch?
 process.on('exit', () => rmSync(ACTIVE, { force: true }));
 // counter baseline before the steps: a step can trigger the counted event itself (bp-overwatch-stuckcheck)
 const counterStart = r.watch?.kind === 'counter' ? (await ag('patches')).result?.[r.watch.counter] ?? 0 : 0;
-// "memory": true on the entry logs the probe's /memory (commitMB, privateMB, largest free block) before the steps and after each
+// "memory": true on the entry logs the probe's /memory (commitMB, privateMB, largest free block) before the steps and after each,
+// plus allocations >= 32 MB from /allocations that are new or gone since the previous log (docs/08 M9)
+let allocs: Map<string, any> | null = null;
 const mem = async (what: string) => {
   if (!r.memory) return;
   try {
     const m: any = await (await fetch('http://127.0.0.1:47891/memory', { signal: AbortSignal.timeout(20000) })).json();
     console.log(`${stamp()} memory ${what}: commit ${m.commitMB} private ${m.privateMB} largest free ${m.largestFreeMB} MB`);
   } catch (e) { console.log(`${stamp()} memory ${what}: ? (${e})`); }
+  try {
+    const a: any = await (await fetch('http://127.0.0.1:47891/allocations?minMB=32', { signal: AbortSignal.timeout(20000) })).json();
+    const now = new Map<string, any>(a.allocations.map((x: any) => [`${x.base}/${x.reservedMB}`, x]));
+    if (allocs) {
+      for (const [k, x] of now) if (!allocs.has(k)) console.log(`${stamp()}   new alloc ${x.base} ${x.reservedMB} MB reserved, ${x.committedMB} committed, ${x.type}${x.owner ? ` ${x.owner}` : ''}`);
+      for (const [k, x] of allocs) if (!now.has(k)) console.log(`${stamp()}   gone alloc ${x.base} ${x.reservedMB} MB ${x.type}`);
+    } else console.log(`${stamp()}   ${a.count} allocations >= 32 MB`);
+    allocs = now;
+  } catch (e) { console.log(`${stamp()}   allocations ${what}: ? (${e})`); }
 };
 await mem('before');
 let prev: any = null;

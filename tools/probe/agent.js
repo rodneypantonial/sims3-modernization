@@ -645,6 +645,55 @@ rpc.exports = {
     };
   },
 
+  // Allocations >= minMB, regions grouped by AllocationBase (MBI +4), read-only (docs/08 M9: who owns the 128 MB block).
+  allocations(minMB) {
+    const mbi = Memory.alloc(MBI_SIZE);
+    const byBase = new Map();
+    let a = ptr(0x10000);
+    const end = ptr('0xffff0000');
+    while (a.compare(end) < 0) {
+      if (VirtualQuery(a, mbi, MBI_SIZE) === 0) break;
+      const base = mbi.readPointer();
+      const size = mbi.add(12).readU32();
+      const state = mbi.add(16).readU32();
+      if (state !== MEM_FREE) {
+        const key = mbi.add(4).readPointer().toString();
+        const e = byBase.get(key) || { base: key, reserved: 0, committed: 0, type: mbi.add(24).readU32() };
+        e.reserved += size;
+        if (state === MEM_COMMIT) e.committed += size;
+        byBase.set(key, e);
+      }
+      const next = base.add(size);
+      if (next.compare(a) <= 0) break;
+      a = next;
+    }
+    const mb = x => Math.round(x / 1048576 * 10) / 10;
+    const min = (minMB || 32) * 1048576;
+    const typeName = t => t === MEM_IMAGE ? 'MEM_IMAGE' : t === MEM_MAPPED ? 'MEM_MAPPED' : t === MEM_PRIVATE ? 'MEM_PRIVATE' : `0x${t.toString(16)}`;
+    const list = [...byBase.values()].filter(e => e.reserved >= min).sort((x, y) => y.reserved - x.reserved);
+    return { minMB: minMB || 32, count: list.length, allocations: list.map(e => ({ base: e.base, reservedMB: mb(e.reserved),
+      committedMB: mb(e.committed), type: typeName(e.type), owner: e.type === MEM_IMAGE ? owner(ptr(e.base)) : null })) };
+  },
+
+  // First 5 bytes of MSVCR80!malloc/free and where a jmp there leads (S3SS mimalloc patches them), read-only.
+  mallocHook() {
+    const crt = Process.enumerateModules().find(m => m.name.toLowerCase() === 'msvcr80.dll');
+    if (!crt) return { error: 'MSVCR80.dll not loaded' };
+    const one = name => {
+      const f = crt.findExportByName(name);
+      if (f === null) return { name, error: 'no export' };
+      const b = new Uint8Array(f.readByteArray(5));
+      const r = { name, address: f.toString(), bytes: Array.from(b).map(x => x.toString(16).padStart(2, '0')).join(' '), jump: null, target: null };
+      try {
+        if (b[0] === 0xe9) { r.jump = 'E9 rel32'; r.target = f.add(5 + f.add(1).readS32()); }
+        else if (b[0] === 0xff && b[1] === 0x25) { r.jump = 'FF25 [abs32]'; r.target = f.add(2).readPointer().readPointer(); }
+      } catch (e) { r.error = `jump target unreadable: ${e.message}`; }
+      if (r.target !== null) { r.targetModule = owner(r.target); r.target = r.target.toString(); }
+      return r;
+    };
+    return { crt: crt.path, malloc: one('malloc'), free: one('free') };
+  },
+
   // The sim thread only: cheap enough for a watchdog (suspends one thread for a few microseconds).
   // Managed call stack of the sim thread, innermost first: frame[1] is the method's interpreter info, info+8 its
   // MonoMethod (klass +8, name +0x18; class name/namespace +0x34/+0x38) [verified 2026-10-12, docs/04 F6a].
