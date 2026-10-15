@@ -279,7 +279,7 @@ Use the MonoPatcher plugin interface (or our own ASI calling `mono_add_internal_
 
 - `RandomUtil` (`Sims3.Gameplay.Core`) draws from `Sims3.SimIFace.RandomGen.NextDouble()`, which caches an `IRandom` from `AppDomain.GetData("RandomGen")` in the static `gRandomGen`. The default implementation is `ScriptCore.Random` → native `Random_NextDoubleImpl` (`0x74A780`), which calls a native RNG object (app vtable `+0x17C`, then `+0x28`).
 - **Seed control from script:** set `RandomGen.gRandomGen` (private static) to our own seeded `IRandom` by reflection, or replace `AppDomain` data before first use [inferred, simple to test]. Natively: hook `0x74A780` or find the RNG object's seeding.
-- But at least 59 call sites use `new System.Random()`, seeded from `Environment.TickCount` (`mscorlib/System/Random.cs`), and native systems (animation, routing jitter, threads) add timing noise. **Bit-exact replay is not realistic.** The harness should fix what it can (seeded `RandomGen`, fixed save, fixed settings, no story progression, fixed camera) and treat results statistically (N runs, median and spread).
+- But 35 call sites use unseeded `new System.Random()` (21 can run in sim play, all one-off events; full list and the native seed `[Config] SimulatorRandomSeed` in docs/27), seeded from `Environment.TickCount` (`mscorlib/System/Random.cs`), and native systems (animation, routing jitter, threads) add timing noise. **Bit-exact replay is not realistic.** The harness should fix what it can (seeded `RandomGen`, fixed save, fixed settings, no story progression, fixed camera) and treat results statistically (N runs, median and spread).
 
 ### 8.2 Speed and unattended running [verified unless marked]
 
