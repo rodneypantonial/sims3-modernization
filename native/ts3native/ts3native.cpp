@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.3"
+#define TS3NATIVE_VERSION "0.10.4"
 
 typedef unsigned char u8;
 
@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 169 int32 (v17).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 177 int32 (v18).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -320,8 +320,17 @@ struct Ts3nCounters {
     LONG cacheKB;                 // compressed bytes held now, KB
     LONG cacheHitMB;              // uncompressed input of the hits, MB
     LONG cacheHashMs;             // time hashing inputs, milliseconds
+    // v18: second managed thread step 1 (docs/30 P1/P2, monothread.cpp)
+    LONG mtReady;                 // bit 0: GC root hook [0x11949CC] replaced (P2), bit 1: Simulate slot hooked, bit 2: first tick ran (P1)
+    volatile LONG mtMode;         // runtime switch (+0x2A8); step 1 has only 0 = patches, no worker
+    LONG mtSimTid;                // sim thread id (first Simulate tick)
+    LONG mtThreads;               // GC thread table entries in use at the first tick (after registration)
+    LONG mtSimRegistered;         // 1 = P1 added the sim thread, -1 = GC_new_thread did not, 0 = it was already registered
+    LONG mtPushCalls;             // root hook calls with the world stopped
+    LONG mtStacksPushed;          // other threads' stacks pushed in those calls
+    LONG mtCtxFails;              // GetThreadContext failed (or ESP out of range): whole committed stack pushed instead
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1092,6 +1101,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "gcthreads.cpp"
 #include "iclock.cpp"
 #include "routegate.cpp"
+#include "monothread.cpp"
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
@@ -1137,6 +1147,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyHeightCache(ini) || keepLog;
         keepLog = ApplyGcThreadCheck(ini) || keepLog;
         keepLog = ApplyIcLockCheck(ini) || keepLog;
+        keepLog = ApplyMonoThread(ini) || keepLog;
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }

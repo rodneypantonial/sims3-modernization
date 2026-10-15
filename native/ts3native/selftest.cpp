@@ -750,7 +750,7 @@ static void FkCheckSame() {
 }
 
 static void TestSaveCompress() {
-    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 169 * 4 && offsetof(Ts3nCounters, cacheMode) == 0x280 && offsetof(Ts3nCounters, icLockReady) == 0x1DC && offsetof(Ts3nCounters, rgReady) == 0x204 && offsetof(Ts3nCounters, rgUnlocked) == 0x21C && offsetof(Ts3nCounters, rgJob) == 0x24C, "v17 layout");
+    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 177 * 4 && offsetof(Ts3nCounters, mtReady) == 0x2A4 && offsetof(Ts3nCounters, mtMode) == 0x2A8 && offsetof(Ts3nCounters, cacheMode) == 0x280 && offsetof(Ts3nCounters, icLockReady) == 0x1DC && offsetof(Ts3nCounters, rgReady) == 0x204 && offsetof(Ts3nCounters, rgUnlocked) == 0x21C && offsetof(Ts3nCounters, rgJob) == 0x24C, "v18 layout");
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);
     g_scCompress = FkCompressWorker; g_scSlotOrig = FkSlot; g_scCommitOrig = FkCommit;
@@ -1414,6 +1414,97 @@ static void TestRouteGate() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- mono thread step 1: the P2 root push over a fake GC thread table, P1 registration guard ---
+static DWORD g_mtFakeTab[256 * 5];
+static volatile LONG g_mtFakeMax, g_mtFakeStopped;
+static int g_mtOrigCalls, g_mtOnes, g_mtStacks;
+static DWORD g_mtOneVals[16], g_mtLo[4], g_mtHi[4];
+static void __cdecl MtFakeOrig() { g_mtOrigCalls++; }
+static void __cdecl MtFakeOne(DWORD p) { if (g_mtOnes < 16) g_mtOneVals[g_mtOnes] = p; g_mtOnes++; }
+static void __cdecl MtFakeStack(DWORD lo, DWORD hi) { if (g_mtStacks < 4) { g_mtLo[g_mtStacks] = lo; g_mtHi[g_mtStacks] = hi; } g_mtStacks++; }
+static void* __cdecl MtFakeNewThread() {  // like 0xE51070: claims the next entry for the caller
+    const LONG i = ++g_mtFakeMax;
+    DWORD* e = g_mtFakeTab + i * 5;
+    e[0] = 1; e[1] = GetCurrentThreadId(); e[3] = (DWORD)(uintptr_t)((NT_TIB*)NtCurrentTeb())->StackBase;
+    return e;
+}
+static volatile DWORD g_mtMarkerAt, g_mtBase, g_mtTid;
+static HANDLE g_mtReady, g_mtQuit;
+static DWORD WINAPI MtVictim(void*) {
+    volatile DWORD marker = 0xC0FFEE11;  // a "root" on this stack
+    g_mtMarkerAt = (DWORD)(uintptr_t)&marker;
+    g_mtBase = (DWORD)(uintptr_t)((NT_TIB*)NtCurrentTeb())->StackBase;
+    g_mtTid = GetCurrentThreadId();
+    SetEvent(g_mtReady);
+    WaitForSingleObject(g_mtQuit, INFINITE);
+    return marker == 0xC0FFEE11 ? 0 : 1;
+}
+static DWORD WINAPI MtOtherRegister(void*) { return MtRegisterCurrentThread() ? 1 : 0; }
+
+static void TestMonoThread() {
+    g_mtOrigPush = MtFakeOrig; g_mtPushOne = MtFakeOne; g_mtPushStack = MtFakeStack; g_mtNewThread = MtFakeNewThread;
+    g_mtTable = g_mtFakeTab; g_mtMaxIdx = &g_mtFakeMax; g_mtStopped = &g_mtFakeStopped;
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD me = GetCurrentThreadId();
+    g_mtReady = CreateEventW(NULL, TRUE, FALSE, NULL);
+    g_mtQuit = CreateEventW(NULL, TRUE, FALSE, NULL);
+    HANDLE t = CreateThread(NULL, 0, MtVictim, NULL, 0, NULL);
+    WaitForSingleObject(g_mtReady, INFINITE);
+    assert(SuspendThread(t) != (DWORD)-1);
+    // [0] the collector itself (suspended flag set to prove the tid test), [1] the victim, [2] not suspended, [3] freed
+    DWORD* e = g_mtFakeTab;
+    e[0] = 1; e[1] = me; e[2] = 0; e[3] = 0x1000; e[4] = 1;
+    e[5] = 1; e[6] = g_mtTid; e[7] = (DWORD)(uintptr_t)t; e[8] = g_mtBase; e[9] = 1;
+    e[10] = 1; e[11] = g_mtTid + 1; e[12] = (DWORD)(uintptr_t)t; e[13] = g_mtBase; e[14] = 0;
+    e[15] = 0; e[16] = g_mtTid + 2; e[17] = (DWORD)(uintptr_t)t; e[18] = 0; e[19] = 1;
+    g_mtFakeMax = 3;
+    // world running (incremental step): only the game's push
+    g_mtFakeStopped = 0;
+    MtPushOtherRoots();
+    assert(g_mtOrigCalls == 1 && g_mtOnes == 0 && g_mtStacks == 0 && k.mtPushCalls == 0);
+    // world stopped: the victim's 7 registers and its stack [ESP, base), which holds the marker
+    g_mtFakeStopped = 1;
+    MtPushOtherRoots();
+    CONTEXT c;
+    c.ContextFlags = CONTEXT_INTEGER | CONTEXT_CONTROL;
+    assert(GetThreadContext(t, &c));
+    assert(g_mtOrigCalls == 2 && g_mtOnes == 7 && g_mtStacks == 1 && k.mtPushCalls == 1 && k.mtStacksPushed == 1 && k.mtCtxFails == 0);
+    assert(g_mtOneVals[0] == c.Eax && g_mtOneVals[1] == c.Ebx && g_mtOneVals[2] == c.Ecx && g_mtOneVals[3] == c.Edx);
+    assert(g_mtOneVals[4] == c.Esi && g_mtOneVals[5] == c.Edi && g_mtOneVals[6] == c.Ebp);
+    assert(g_mtLo[0] == c.Esp && g_mtHi[0] == g_mtBase && g_mtLo[0] <= g_mtMarkerAt && g_mtMarkerAt < g_mtHi[0]);
+    // GetThreadContext fails (bad handle): whole committed stack, still covering the marker
+    e[7] = 0x1234;
+    MtPushOtherRoots();
+    assert(k.mtCtxFails == 1 && g_mtOnes == 7 && g_mtStacks == 2 && g_mtHi[1] == g_mtBase);
+    assert(g_mtLo[1] <= g_mtLo[0] && g_mtLo[1] <= g_mtMarkerAt && (g_mtLo[1] & 0xFFF) == 0);
+    // max index above 255 is clamped (entries past the fake's 4 are zero)
+    e[7] = (DWORD)(uintptr_t)t;
+    g_mtFakeMax = 1000;
+    MtPushOtherRoots();
+    assert(g_mtStacks == 3 && k.mtCtxFails == 1);
+    g_mtFakeMax = 3;
+    ResumeThread(t);
+    SetEvent(g_mtQuit);
+    WaitForSingleObject(t, INFINITE);
+    DWORD code = 1;
+    GetExitCodeThread(t, &code);
+    assert(code == 0);
+    CloseHandle(t);
+    // P1: only the sim thread registers, once
+    g_mtSimTid = me;
+    e[1] = me + 7;  // the collector entry is someone else now: "me" is missing
+    HANDLE o = CreateThread(NULL, 0, MtOtherRegister, NULL, 0, NULL);
+    WaitForSingleObject(o, INFINITE);
+    GetExitCodeThread(o, &code);
+    CloseHandle(o);
+    assert(code == 0 && g_mtFakeMax == 3);
+    assert(MtRegisterCurrentThread() && g_mtFakeMax == 4 && MtFind(me) == 4);
+    assert(MtRegisterCurrentThread() && g_mtFakeMax == 4);
+    CloseHandle(g_mtReady);
+    CloseHandle(g_mtQuit);
+    memset(&k.mtReady, 0, 8 * sizeof(LONG));
+}
+
 int main() {
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -1447,6 +1538,7 @@ int main() {
     TestHeightCache();
     TestIcLock();
     TestRouteGate();
+    TestMonoThread();
     puts("selftest ok");
     return 0;
 }

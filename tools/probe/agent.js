@@ -672,6 +672,8 @@ rpc.exports = {
       ...Object.keys(RL_GATES).map(k => 'rgUnlocked_' + k), ...Object.keys(RL_GATES).map(k => 'rgJob_' + k)); // 0.10.3: route gate measurement (docs/18 S2a, +0x204..)
     if (c.readS32() >= 17) f.push('cacheReady', 'cacheMode', 'cacheHits', 'cacheMisses', 'cacheMismatches', 'cacheEvicted', 'cacheEntries',
       'cacheKB', 'cacheHitMB', 'cacheHashMs'); // 0.10.3: [SaveCompress] CacheMB compressed-bytes cache (docs/26 §8, +0x27C..)
+    if (c.readS32() >= 18) f.push('mtReady', 'mtMode', 'mtSimTid', 'mtThreads', 'mtSimRegistered', 'mtPushCalls', 'mtStacksPushed',
+      'mtCtxFails'); // 0.10.4: [MonoThread] step 1, GC thread registration and multi-stack root scan (docs/30, +0x2A4..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });
