@@ -12,12 +12,14 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 `kCachedReflection` merged 2026-10-16: its patches and startup probe now install at every game start (switch off by default); the first queued restart is its first in-game run.
 
-**Queues to run next (in order; each resumes with --from):** lane-G jobs 1-6 done (menu-memory, bp-128mb-confirm, ip-heightcache-verify, bp-gccheck-save-matrix PASS; bp-future-travel FAIL = portal not active, fixed by portal_prepare in follow-up; bp-m3-soak30 PASS); lane-G rest (`node tools/harness/queue.ts tools/harness/queues/lane-g-2026-10-15.json --from bp-alloc-soak-1`), then `followup-2026-10-15`, `g11`, `s3pp-cache`, `seeded-rng`, `overnight-age`. One-line chain: see "Resume command" below. Results land in `probe-out/queue/*.jsonl` and `docs/data/results/<date>-queue-*.md`.
+**Queues to run next (in order; each resumes with --from):** lane-G jobs 1-6 done (menu-memory, bp-128mb-confirm, ip-heightcache-verify, bp-gccheck-save-matrix PASS; bp-future-travel FAIL = portal not active, fixed by portal_prepare in follow-up; bp-m3-soak30 PASS); lane-G rest (`node tools/harness/queue.ts tools/harness/queues/lane-g-2026-10-15.json --from bp-alloc-soak-1`), then `lotstream` (G13: 3 short 6-min pan profiles, BP S3SS lot streaming on/off + IP; asi `game-copy/ts3native.asi.lotstream`; first in-game run of the new `camera_pan` agent action), then `followup-2026-10-15`, `g11`, `s3pp-cache`, `seeded-rng`, `overnight-age`. One-line chain: see "Resume command" below. Results land in `probe-out/queue/*.jsonl` and `docs/data/results/<date>-queue-*.md`.
 
 **Resume command (run in a normal terminal at the repo root, not inside Claude):**
-`for q in "lane-g-2026-10-15 --from bp-alloc-soak-1" followup-2026-10-15 g11 s3pp-cache seeded-rng overnight-age; do set -- $q; node tools/harness/queue.ts tools/harness/queues/$1.json ${@:2} || true; done`
+`for q in "lane-g-2026-10-15 --from bp-alloc-soak-1" lotstream followup-2026-10-15 g11 s3pp-cache seeded-rng overnight-age; do set -- $q; node tools/harness/queue.ts tools/harness/queues/$1.json ${@:2} || true; done`
 
 **Setup done 2026-10-16 (tests NOT started):** all agent branches merged, worktrees removed, tree clean; ts3fixes and ts3agent build; self-checks pass (save-matrix, queue, typecache). The harness no longer moves or focuses the game window: Rodney places it when a test starts and `ts3probe.py` records it in `probe-out/window.json`. Next step after the context reset: start the resume command above (in a normal terminal, or as a background task here if the session stays open), and read `docs/data/results/<date>-queue-*.md` as jobs finish.
+
+**Content stash restored 2026-10-15:** the 146 CC packages moved out by the stopped `menu-memory-nocc` job were put back (`--restore-content`), so queues can start.
 
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
