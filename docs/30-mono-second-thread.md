@@ -1,17 +1,17 @@
 # 30. Design: a second managed (Mono) thread (`[MonoThread]`, docs/23 #17)
 
-Design only, no code yet. It follows up docs/29 §3 (H4), which found that no C# may run off the sim thread today, and it is the step that docs/28 rank 4 (autonomy, story progression) waits on. Static analysis only: Ghidra headless on a copy project (`game-copy/ghidra-mt`, copied from `ghidra-h1`), Steam `TS3W.exe` 1.67, image base `0x400000`. The game was not run for this note.
+Design only, no code yet. It follows up docs/29 §3 (H4), which found that no C# may run off the sim thread today, and it is the step that docs/28 rank 4 (autonomy, story progression) waits on. Static analysis only: Ghidra headless on a copy project (`game-copy/ghidra-mt`, copied from `ghidra-h1`; step 0 in §12 on `game-copy/ghidra-s0`, copied from `ghidra-mt`), Steam `TS3W.exe` 1.67, image base `0x400000`. The game was not run for this note.
 
 Tags: **[verified]** = read in the disassembly or decompile for this note (or in the doc named); **[community-reported]** = stock Boehm GC / Mono design, not checked in this exe; **[inferred]** = reasoning, to confirm in the step named; **[to measure]** = no number yet.
 
 ## Summary
 
 - Four patches make a worker thread GC-safe and interpreter-safe: **P1** register the worker (and the sim thread, if it is missing) in Boehm's thread table; **P2** replace the root-scan hook pointer `[0x11949CC]` with one that also pushes the registers and stacks of the other suspended threads; **P3** a GC lock around the allocation and collection entry points, taken only while a worker is active; **P4** move the interpreter's two frame globals `[0x11F4170]` **and** `[0x11F416C]` (docs/29 named only the first) to a TLS slot.
-- A worker then enters managed code through the interpreter's runtime-invoke `0xE5A600` directly (not through the `[0x1195B60]` slot that `[RouteWorker]` hooks), after setting the Mono domain TLS and attaching a Mono thread object.
+- A worker then enters managed code through the interpreter's runtime-invoke `0xE5A600` directly (not through the `[0x1195B60]` slot that `[RouteWorker]` hooks), after setting the Mono domain TLS. No Mono thread object is attached: this exe never stores one for any thread, the sim thread included (§12.5).
 - Only pure managed code on **copied input** is safe on the worker. Game script state (Sims, lots, objects, interactions, alarms) and nearly every game internal call stay sim-thread-only (docs/28 blockers S, E, O).
 - First proof: a ts3fixes static method that sorts and hashes a copied `int[]` while allocating and holding temporary objects, run in a loop on a worker while the game plays; `Verify=1` recomputes the result on the sim thread and compares.
 - Sim-thread cost: about 0 when `Enabled=0`; a gate test per allocation plus two short jumps per interpreted method call when installed; a lock per allocation only while a worker is active. Estimated 0.2-2% of sim iterations/s, all [to measure]; the acceptance rule is <= ~2% (PLAN Goal).
-- Effort: ~2.5-3.5 weeks to a stable first proof, larger than the 1-2 weeks docs/29 §3.3 estimated, because P3 covers more entry points than `GC_malloc` and P4 has two globals and four code sites. Autonomy offload still needs a world snapshot on top of this (docs/28 rank 4).
+- Effort: ~2.5-3.5 weeks to a stable first proof, larger than the 1-2 weeks docs/29 §3.3 estimated, because P3 covers more entry points than `GC_malloc` and P4 has two globals and four code sites. Step 0 is done (§12): P3 gains four detours and one function replacement, the finalizer rule and the thread attach drop out, so the total stays the same. Autonomy offload still needs a world snapshot on top of this (docs/28 rank 4).
 
 ## 1. Blocker 1: only one thread is registered
 
@@ -47,7 +47,7 @@ Write a new function pointer into `[0x11949CC]` (a data write; check the old val
 
 1. Calls `0xD71820` (unchanged behaviour for the collector's own stack).
 2. If `[0x11F4120] == 1` (world stopped), for each entry `0..min([0x11F4124], 255)` with in use, `+0x10 == 1` and thread id != own id: `GetThreadContext(handle, CONTEXT_INTEGER | CONTEXT_CONTROL)` into a preallocated static, 16-byte aligned `CONTEXT`; `GC_push_one` `0xE4D520` for EAX, EBX, ECX, EDX, ESI, EDI, EBP; `GC_push_all_stack` `0xE4CEE0(ctx.Esp, entry+0xC)`. This is stock Boehm's `GC_push_all_stacks` for Win32 [community-reported]. `GetThreadContext` also completes the asynchronous `SuspendThread` [community-reported, Win32 behaviour].
-3. If the world is not stopped (an incremental step while all threads run), push nothing extra. The final stopped mark rescans all stacks, and heap writes by any thread are caught by `GetWriteWatch`, which is process-wide [inferred; confirm in step 1 that every `0xE4D270` path that ends a cycle runs with `[0x11F4120] == 1`].
+3. If the world is not stopped (an incremental step while all threads run), push nothing extra. The final stopped mark rescans all stacks, and heap writes by any thread are caught by `GetWriteWatch`, which is process-wide [inferred]. Root pushes with the world running do happen (incremental steps and `GC_finalize` overflow recovery), and every cycle ends in a stopped mark that pushes roots again [verified, §12.6].
 4. A failed `GetThreadContext` must not be ignored (an unscanned stack frees live objects): count it, and fall back to pushing the whole committed stack range `[stack limit, base)` from `VirtualQuery` (conservative, slower, safe).
 
 Constraints: no allocation, no `Log`, no lock in this function (it runs with other threads suspended, possibly holding the CRT heap or EA arena lock). `GetThreadContext` and `VirtualQuery` take no user-mode lock [inferred]. The sim thread is pushed by this path whenever a worker collects, so the same code covers both directions.
@@ -58,17 +58,17 @@ Constraints: no allocation, no `Log`, no lock in this function (it runs with oth
 
 - `GC_malloc` fast path `0xE4BE30`: size class from `0x12246F8`, pops `GC_objfreelist` `0x12226E8`, adds to `GC_words_allocd` `0x12225C4`; no lock. Its slow path and large objects go to `GC_generic_malloc` `0xE4BCE0`.
 - Boehm's `LOCK()` is compiled out: `GC_try_to_collect` `0xE4A050` goes straight from `GC_notify_or_invoke_finalizers` `0xE4B480` to the collection, with no lock call in between. The one critical section, `0x1222580`, is taken only by `GC_stop_world` and the `gc.log` writer `0xE4DD50`.
-- Every writer of `GC_words_allocd` (the full allocation entry set): `0xE4BE30` (`GC_malloc`), `0xE4BDC0` (fast path on the atomic list, 6 Mono callers: `0xEA2770`, `0xE50460`, `0xEA14B0`, `0xEA3F00`, `0xEA2E70`, `0xEA1510`), `0xE4BF90` (`mono_gc_malloc`, host callers `0xD71800`, `0xD71900`, `0xD714B0`, `0xD8A830`), `0xE50DE0` (typed/explicit allocation, callers in `0xEA2770`, `0xEA2690`, `0xE697D0`, `0xD71900`, `0xD718A0`), `0xE4BCE0`, `0xE4BBB0` (inner small allocation, also called from `0xE4DFF0`, `0xE4AC60`, `0xE4AAC0`, `0xE4BCA0`), `0xE4BCA0`, and the collector's own `0xE49A50`, `0xE49900`, `0xE49C80`, `0xE4A120`, `0xE4E450` [verified by operand scan].
-- Collection entries: `GC_try_to_collect` `0xE4A050` (only caller `0xD819AA` in `MonoScriptHost_Simulate`), `0xE4A0B0` (`GC_gcollect` [inferred]), `GC_enable_incremental` `0xE4E450`, and the forced collection inside the allocation slow path (docs/13).
-- `0xE4B480` runs finalizers inline (`jmp 0xE4B3F0`) unless `GC_finalize_on_demand` `[0x11F3028]` is set; otherwise it calls the notifier `[0x11F3044]` once per collection [verified]. It is called at the start of `0xE4BCE0`, so an allocation on a worker could run managed finalizers there.
+- Every writer of `GC_words_allocd` (the full allocation entry set): `0xE4BE30` (`GC_malloc`), `0xE4BDC0` (fast path on the atomic list, 6 Mono callers: `0xEA2770`, `0xE50460`, `0xEA14B0`, `0xEA3F00`, `0xEA2E70`, `0xEA1510`), `0xE4BF90` (`mono_gc_malloc`, host callers `0xD71800`, `0xD71900`, `0xD714B0`, `0xD8A830`, plus `0xD7E634`, `0xD70DA5`, `0xD70DB5` in code Ghidra has no function for), `0xE50DE0` (typed/explicit allocation, callers in `0xEA2770`, `0xEA2690`, `0xE697D0`, `0xD71900`, `0xD718A0`), `0xE4BCE0`, `0xE4BBB0` (inner small allocation, also called from `0xE4DFF0`, `0xE4AC60`, `0xE4AAC0`, `0xE4BCA0`), `0xE4BCA0`, and the collector's own `0xE49A50`, `0xE49900`, `0xE49C80`, `0xE4A120`, `0xE4E450` [verified by operand scan].
+- Collection entries: `GC_try_to_collect` `0xE4A050` (only caller `0xD819AA` in `MonoScriptHost_Simulate`), `0xE4A0B0` (`GC_gcollect` [inferred]; callers host `0xD702A0` and the thunk `0xE69650`, which is `mono_gc_collect`, so managed `GC.Collect` reaches it [inferred]), `GC_enable_incremental` `0xE4E450` (one host caller `0xD7E602`), and the forced collection inside the allocation slow path (docs/13).
+- `0xE4B480` runs finalizers inline (`jmp 0xE4B3F0`) unless `GC_finalize_on_demand` `[0x11F3028]` is set; otherwise it calls the notifier `[0x11F3044]` once per collection [verified]. It is called at the start of `0xE4BCE0`. In this exe it never runs finalizers: Mono's GC init `0xE69570` sets `[0x11F3028] = 1`, no code writes `[0x11F3044]` (it stays NULL), and the only other writer, `0xE78E20`, saves and restores the flag around a run of one finalizer [verified, §12.3].
 
 ### Change P3: a gated GC lock
 
 - One `CRITICAL_SECTION` (or an SRW lock in exclusive mode) `g_gcLock`, plus a flag `g_gcLocking` read by every hook.
-- Detours (ts3native `InstallDetour`, 5-byte `jmp`, prologues copied verbatim) on the public entry points: `0xE4BE30` (prologue `8B 44 24 04 B9 00 08 00 00`, 9 bytes), `0xE4BCE0` (`83 3D 04 41 1F 01 00`, 7 bytes), `0xE4A050` (`83 3D 94 30 1F 01 00`, 7 bytes), and `0xE4BDC0`, `0xE4BF90`, `0xE50DE0`, `0xE4A0B0`, `0xE4E450` (prologues to read in step 0). Each hook: `if (!g_gcLocking) jmp trampoline;` else take the lock (recursive: a `CRITICAL_SECTION` allows the nested `0xE4BE30 -> 0xE4BCE0` call), call the original, release.
-- Also inside the lock: Boehm's finalizer and disappearing-link registration (Mono `GCHandle`, weak references, `mono_object_register_finalizer`), `GC_apply_to_each_object` `0xE4A3F0` (S3MM uses it), and any direct reader of the free lists. Step 0 lists these from `finalize.c` strings and callers of the `GC_fo_*` / `GC_dl_*` tables; until then the worker code must not create GC handles or finalizable objects (first-proof rule).
+- Detours (ts3native `InstallDetour`, 5-byte `jmp`, prologues copied verbatim) on the public entry points `0xE4BE30`, `0xE4BCE0`, `0xE4A050`, `0xE4BDC0`, `0xE4BF90`, `0xE50DE0`, `0xE4A0B0`, `0xE4E450`, and the finalizer and weak-link entries `0xE4AAC0`, `0xE4ABE0`, `0xE4AE30`, `0xE4A3F0` (prologue bytes and lengths in §12.1). Each hook: `if (!g_gcLocking) jmp trampoline;` else take the lock (recursive: a `CRITICAL_SECTION` allows the nested `0xE4BE30 -> 0xE4BCE0` call), call the original, release.
+- Also inside the lock: Boehm's finalizer and disappearing-link registration (Mono `GCHandle`, weak references, `mono_object_register_finalizer`), `GC_apply_to_each_object` `0xE4A3F0` (S3MM uses it), and the finalizer queue pop in `GC_invoke_finalizers` `0xE4B3F0`. Step 0 found the entry points (§12.2): register and unregister disappearing link `0xE4AAC0`/`0xE4ABE0`, register finalizer `0xE4AE30`, and `0xE4B3F0`, which is replaced whole (pop one entry under the lock, run the finalizer outside it) so a worker never waits for a finalizer to finish. The first proof still keeps GC handles and objects of classes with finalizers off the worker: Mono's own `GCHandle` table (`0xE78780`, `0xE78AE0`) has a lock of its own that was not read.
 - **Flag changes only on the sim thread, at the top of a Simulate tick** (it is then outside every GC function). On: set `g_gcLocking = 1`, then release the worker. Off: the worker reports it is idle and outside managed code, then the sim thread clears the flag. This keeps the sim thread from being inside an unlocked allocation when locking starts.
-- **Finalizers stay on the sim thread:** in the worker's path of the `0xE4BCE0` hook, skip `0xE4B480` (call the body past it) or set `GC_finalize_on_demand` while workers are active, and confirm which of the two the game already does (step 0: read writers of `[0x11F3028]` and `[0x11F3044]`). The sim thread still runs `mono_gc_invoke_finalizers` `0xE697F0` every tick.
+- **Finalizers stay on the sim thread** with no extra code: `GC_finalize_on_demand` is already 1 and the notifier is NULL, so `0xE4B480` in a worker's allocation does nothing (§12.3). Finalizers run only from `mono_gc_invoke_finalizers` `0xE697F0` (callers `0xD81A09`, `0xD81A30` in `MonoScriptHost_Simulate`, and `0xE790E0`) [verified]. A worker collection can append to the finalizer queue `[0x11F303C]` (in `GC_finalize` `0xE4AE60`) while the sim thread pops it, hence the `0xE4B3F0` replacement above.
 - Collections stay legal on the worker (its slow path may force one). It then holds the lock, stops the world (the sim thread is suspended wherever it is) and pushes the sim thread's stack through P2.
 - Not chosen for the first version: per-thread free lists (Boehm `thread_local_alloc`). They remove the lock cost but change the allocator itself; consider them only if the lock costs more than ~1% (§8).
 
@@ -76,7 +76,7 @@ Constraints: no allocation, no `Log`, no lock in this function (it runs with oth
 
 ### What the code does [verified]
 
-`ves_exec_method_with_context` `0xE53EB0` keeps the current frame in `[0x11F4170]` and the base of its local frame-info array in `[0x11F416C]`, saves the old values on entry and restores them on both exits. The only reader outside it is `0xE534E0` (frame lookup by depth, stride 0x130, via `+0x140`), whose only caller is the host function `0xD71CC0`. These are all references to either address in the exe (operand scan of every instruction; an access through a computed pointer would not show) [verified]:
+`ves_exec_method_with_context` `0xE53EB0` keeps the current frame in `[0x11F4170]` and the base of its local frame-info array in `[0x11F416C]`, saves the old values on entry and restores them on both exits. The only reader outside it is `0xE534E0` (frame lookup by depth, stride 0x130, via `+0x140`), whose only caller is the host function `0xD71CC0`. These are all references to either address in the exe (operand scan of every instruction; an access through a computed pointer would not show) [verified]. `0xD71CC0` is the script call-stack frame reporter (§12.7):
 
 | Site | Bytes | Instruction |
 |---|---|---|
@@ -90,7 +90,7 @@ Constraints: no allocation, no `Log`, no lock in this function (it runs with oth
 | `0xE5986C` | `89 0D 70 41 1F 01` | `mov [0x11F4170],ecx` (restore, exit B) |
 | `0xE534E0` | `8B 15 6C 41 1F 01` | reader (`0xE534EA`: `A1 70 41 1F 01`) |
 
-The exit-A bytes come from Ghidra's instruction text and lengths; re-read them in step 0 (the dump started mid-instruction at `0xE597B0`).
+Exit A re-read in step 0 from an instruction boundary: `0xE597BA A3 70 41 1F 01`, `0xE597BF 89 0D 6C 41 1F 01`, next instruction `0xE597C5 8D A5 80 B3 FF FF` (`lea esp,[ebp-0x4C80]`); the loads `0xE597B1 8B 45 A0`, `0xE597B4 8B 4D 9C` and `0xE597B7 83 C4 0C` come before it [verified]. Exit B: `0xE59860 8B 55 9C`, `0xE59863 8B 4D A0`, then the two stores, next `0xE59872` [verified]. No code reference targets an instruction inside the entry block or either exit block (`0xE53EC2`, `0xE53ED7`, `0xE53EDD`, `0xE597BF`, `0xE5986C` have none) [verified, Ghidra reference manager; a computed jump would not show].
 
 Two threads in the interpreter overwrite each other's values, and the non-nested restores can leave a pointer into a dead stack frame that `0xE534E0` then reads [inferred].
 
@@ -106,7 +106,7 @@ Two threads in the interpreter overwrite each other's values, and the non-nested
 
 1. **Start:** a ts3native thread with a 256 KB stack. Under the GC lock: register (P1).
 2. **Domain:** set the Mono domain TLS `[0x11959DC]` with `0xE75270` (`TlsSetValue` wrapper) to the root domain that `mono_domain_get` `0xE75260` returns on the sim thread [verified for both functions]. Without it, `mono_object_new` faults on a NULL domain (docs/18, route worker crash).
-3. **Mono thread object:** `threads.c` keeps the current `MonoThread` in its own TLS; `mono_thread_interruption_checkpoint` is registered as an internal call by the interpreter (`0xE5A680`) and may read it. Step 0 locates `mono_thread_attach` (strings of `threads.c`; S3MM-style byte signatures) and the worker calls it once [inferred: needed; not located yet].
+3. **Mono thread object: none.** `threads.c` keeps the current `MonoThread` in TLS key `[0x1195B7C]` (allocated in `mono_thread_init` `0xEBB180`). The only `TlsSetValue` on that key in the whole exe stores NULL (`0xEBAE0D`, in `mono_thread_exit` `0xEBADF0`), so `mono_thread_attach` is not in this build and the sim thread has no thread object either (§12.5) [verified]. The worker therefore matches the sim thread with no attach call. `mono_thread_interruption_checkpoint` `0xEBB480` returns early on NULL [verified]. Thread-static fields do not: `0xEBAB30` (special static data, 5 call sites in the interpreter) dereferences the thread object without a NULL check, so worker code, like sim code, must not touch `[ThreadStatic]` fields.
 4. **Interpreter context:** none to create; `0xE59FD0` makes one when `[0x11F4160]` is NULL for this thread [verified, docs/29].
 5. **Invoke:** call the runtime-invoke function `0xE5A600` **directly** with `(method, obj, params, &exc)`. Do not call through the slot `[0x1195B60]`: with `[RouteWorker]` on, ts3native hooks it and proxies calls back to the waiting thread (docs/18). Never call the host wrappers `0xD7EED0`, `0xD7F000`, `0xD7F210`: they write the host's running-task fields `host+0xBC8`/`+0xBD0` (docs/18).
 6. **Methods:** resolve the `MonoMethod*` on the sim thread (`mono_class_from_name` `0xE6FA90`, `mono_class_get_method_from_name_flags` `0xE70330`, docs/06) and **call it once there first**. That runs class constructors, creates vtables and transforms the method (`0xE643B0`, locked by `0x11F4174`) on the sim thread, so the worker does not hit class init or the loader.
@@ -119,7 +119,8 @@ Two threads in the interpreter overwrite each other's values, and the non-nested
 | Interpreted code of our own methods, arithmetic, locals, arrays, `List<T>`/`Dictionary<K,V>` it owns | Any `Sims3.SimIFace` / `Sims3.Gameplay` internal call or object (world, routing, animation, UI, resources): docs/28 blockers S, E, L |
 | Allocation of plain objects, arrays, strings (with P3) | `Simulator.*` (task system, sleeps, yields): host task fields, task model |
 | Pure `mscorlib` internal calls: `Math.*`, `Buffer.BlockCopy`, `Array.Copy`, `String` concat/compare | Static constructors, reflection, `Type.GetType`, assembly loading (loader locks; class init runs arbitrary script) |
-| Reading arrays copied for it by the sim thread | `GCHandle`, weak references, finalizers (until step 0 puts their tables under the lock) |
+| Reading arrays copied for it by the sim thread | `GCHandle`, weak references, objects of classes with finalizers (Boehm tables are under the P3 lock; Mono's handle table lock was not read, §3) |
+| | `[ThreadStatic]` fields (NULL thread object, §5 step 3) |
 | | Any game object reference, even read-only: other tasks mutate it between yields (docs/28 S2) |
 
 The first proof keeps to the left column. A runtime guard for the right column is a Verify-mode extra: hook the internal-call transition (docs/28 N2 `0xDA5970`, to confirm) and count calls from the worker thread.
@@ -167,7 +168,7 @@ Measure with Mode=0 against Enabled=0 in one load (`--ab`, runtime switch), then
 ## 9. Test plan
 
 1. **Selftest** (`native/ts3native/selftest.cpp`, no game): a fake thread table with two real threads; the P2 push function against fake `GC_push_one`/`GC_push_all_stack` that record ranges (the suspended thread's ESP..base must be pushed, registers included); P3 hooks against a fake free list hammered by two threads with the lock on (no lost or duplicated objects) and off (gate path); P4 stubs run on copies of the original bytes against a fake frame (same values in the TLS slot as the original writes to the globals).
-2. **Static checks in step 0** (below) before any in-game run.
+2. **Static checks in step 0**: done (§12).
 3. **In game, one bundle run per world (BP, SV, IP), with `--ab` on `monothread`:** Mode=0 vs off (cost), then Mode=1 Verify=1 for 30+ sim-minutes, then Mode=2 Verify=1. Pass: 0 mismatches, 0 crashes, 0 `mtCtxFails`, no new stuck Sims, sim iterations/s within ~2%. One save in each run (the save path allocates heavily).
 4. **Crash triage** against the change ledger: EIP in the mark code (`0xE4C3E0`, `0xE4B8D0`) or a fault on a reused object -> missed root (P2); EIP in `0xE4BE30`/`0xE4BBB0` or a corrupt free list -> lock gap (P3, an unhooked entry); fault in `0xE534E0`/`0xD71CC0` or in the interpreter exit -> P4; fault under `0xEA36F0` with a NULL domain -> worker attach (§5); "SuspendThread failed" abort -> registration race (P1). Stop the run at the first one and fix (stop-tests rule).
 
@@ -177,20 +178,86 @@ Measure with Mode=0 against Enabled=0 in one load (`--ab`, runtime switch), then
 2. **Suspension while the other thread holds a lock the collector needs** (CRT heap, EA arena `0x4E69D0`, Mono locks): deadlock. The collector path (P2) is allocation- and lock-free, but finalizer or notifier code run by a collection is not; keep it on the sim thread (§3).
 3. **Mono runtime state outside the GC**: class init, vtable creation, method transform, string interning, `threads.c` state. Locks exist (critical sections `0x11F4130`, `0x11F4174`, `0x11F4290` are initialised) [verified], but EA may have dropped others as it dropped Boehm's `LOCK()`. Mitigation: warm-up on the sim thread (§5 step 6) and the allowed-call list.
 4. **Incremental GC with concurrent mutators**: stock Boehm supports it with write-watch dirty bits [community-reported], but EA's changes to the incremental path (docs/13) were only tested single-threaded. Confirm the root-push states in step 1; the Mode=2 stress runs across many incremental cycles.
-5. **Interaction with other ts3native patches**: `[RouteWorker]` hooks the runtime-invoke slot (bypassed by calling `0xE5A600`); `[GC]` heap settings and `[Alloc]` are independent [inferred]; S3SS's GC throttling and mimalloc patches touch the same GC area (check S3SS's patch list before step 2).
+5. **Interaction with other ts3native patches**: `[RouteWorker]` hooks the runtime-invoke slot (bypassed by calling `0xE5A600`); `[GC]` heap settings and `[Alloc]` are independent [inferred]; the gcthreads measurement detours `0xE4A2B0` and `0xE4BA90` sit below the P3 hooks and share no bytes with them [verified]. S3SS: no overlap with any P1-P4 site (§12.8).
 6. **Value**: the first proof moves almost nothing off the sim thread (a hash of a few hundred ints). It proves the mechanism; gains need snapshot designs per workload (docs/28 rank 4).
 
 ## 11. Steps and effort
 
 | Step | Work | Effort [inferred] |
 |---|---|---|
-| 0 | Static: prologues of `0xE4BDC0`, `0xE4BF90`, `0xE50DE0`, `0xE4A0B0`, `0xE4E450`; exit-A bytes at `0xE597BA`; finalizer/disappearing-link entry points; writers of `[0x11F3028]`/`[0x11F3044]`; locate `mono_thread_attach`; which `0xE4D270` states push roots with the world running; role of `0xD71CC0` | 1-2 days |
+| 0 | Static: prologues, exit-A bytes, finalizer/disappearing-link entry points, finalizer flags, `mono_thread_attach`, root pushes with the world running, role of `0xD71CC0` | **done** (§12) |
 | 1 | P1 + P2 with selftest; enable-time table log | 2-3 days |
-| 2 | P3 gated lock on all entries, finalizer rule, selftest | 2-3 days |
+| 2 | P3 gated lock on 12 entries plus the `0xE4B3F0` replacement, selftest | 2.5-3.5 days |
 | 3 | P4 stubs and `0xE534E0` replacement, selftest | 2 days |
-| 4 | Worker attach and invoke (§5), ts3fixes `MtProbe` + switch, Verify, counters, registry row | 3-4 days |
+| 4 | Worker domain TLS and invoke (§5, no thread attach), ts3fixes `MtProbe` + switch, Verify, counters, registry row | 2.5-3.5 days |
 | 5 | In-game: Mode=0 cost A/B, Mode=1/2 Verify runs on three worlds, fixes | 3-5 days |
 | | **Total to a stable first proof** | **~2.5-3.5 weeks** |
 | 6 | First real workload (snapshot -> worker -> apply), e.g. story progression or motive math; autonomy later | separate design |
 
 Steps 1-3 can be built and selftested without the game; nothing is turned on in the stable build until step 5 passes.
+
+## 12. Step 0 results (static)
+
+Ghidra headless on `game-copy/ghidra-s0` with a scratch script (instruction bytes, references, operand scans), plus one raw byte scan of the exe for `[0x1195B7C]`. No decompiled code is kept in the repo.
+
+### 12.1 Hook prologues [verified]
+
+None of these has a relative operand, and no code reference targets an instruction inside the copied range (Ghidra reference manager; computed jumps would not show). Each hook checks the bytes and the address before writing; `0xE4A050` and `0xE4A0B0` have identical first instructions.
+
+| Entry | Role | Copied bytes (instruction boundaries) | Length | Resume at |
+|---|---|---|---|---|
+| `0xE4BE30` | `GC_malloc` | `8B 44 24 04` / `B9 00 08 00 00` | 9 | `0xE4BE39` |
+| `0xE4BDC0` | atomic fast path | `8B 44 24 04` / `B9 00 08 00 00` | 9 | `0xE4BDC9` |
+| `0xE4BF90` | `mono_gc_malloc` | `8B 0D B4 49 19 01` | 6 | `0xE4BF96` |
+| `0xE50DE0` | typed allocation | `A1 B4 49 19 01` | 5 | `0xE50DE5` |
+| `0xE4BCE0` | `GC_generic_malloc` | `83 3D 04 41 1F 01 00` | 7 | `0xE4BCE7` |
+| `0xE4A050` | `GC_try_to_collect` | `83 3D 94 30 1F 01 00` | 7 | `0xE4A057` |
+| `0xE4A0B0` | `GC_gcollect` | `83 3D 94 30 1F 01 00` | 7 | `0xE4A0B7` |
+| `0xE4E450` | `GC_enable_incremental` | `83 3D C0 30 1F 01 00` | 7 | `0xE4E457` |
+| `0xE4AAC0` | register disappearing link | `53` / `8B 5C 24 08` | 5 | `0xE4AAC5` |
+| `0xE4ABE0` | unregister disappearing link [role inferred] | `A1 40 48 19 01` | 5 | `0xE4ABE5` |
+| `0xE4AE30` | register finalizer (wrapper of `0xE4AC60`) | `8B 44 24 14` / `8B 4C 24 10` | 8 | `0xE4AE38` |
+| `0xE4A3F0` | `GC_apply_to_each_object` | `8B 44 24 04` / `50` | 5 | `0xE4A3F5` |
+| `0xE4B3F0` | `GC_invoke_finalizers` | `51` / `53` / `56` / `8B 35 3C 30 1F 01` | 9 | replaced whole, no trampoline |
+
+`mono_gc_invoke_finalizers` `0xE697F0` starts with a relative `call 0xE4B3E0` (`E8 EB 1B FE FF`), so it is not detoured; hooking `0xE4B3F0` covers it.
+
+### 12.2 Finalizer and weak-reference tables [verified]
+
+- Disappearing links: hash table head `[0x11F3030]`, entry count `[0x11F3034]`, log size `[0x1194840]`. Users: register `0xE4AAC0` (string `"Bad arg to GC_general_register_disappearing_link"`, allocates entries with `0xE4BBB0`), whose only caller is the Mono wrapper `0xE696C0` (called from `0xE78780` twice and `0xE78AE0`, Mono's weak `GCHandle` paths [inferred]); unregister `0xE4ABE0` via `0xE696E0`; `GC_finalize` `0xE4AE60`; the root push of both tables `0xE4A9A0` (called from `GC_push_roots`).
+- Finalizers: head `[0x11F3038]`, count `[0x11F3040]`, log size `[0x1194844]`. Users: `0xE4AC60` (register inner), only via `0xE4AE30`, which `gc.c` calls from `0xE78630` (`object_register_finalizer`, via `0xE78F60`, called by the object allocation paths `0xEA2690`, `0xEA2710`, `0xEA3140` and by `0xE8E6E0`), `0xE786F0` (an internal call, table `0x10B5A2C`; `SuppressFinalize` [inferred]) and `0xE78E20` (runs one finalizer); `GC_finalize` `0xE4AE60`; `0xE4A9A0`.
+- Ready queue `[0x11F303C]`: filled by `GC_finalize` (called from finish-collection `0xE49A50`), popped without a lock by `GC_invoke_finalizers` `0xE4B3F0` (callers: the inline path in `0xE4B480`, unused in this exe, and `mono_gc_invoke_finalizers` `0xE697F0`).
+- So allocating an object of a class with a finalizer registers it in the finalizer table from inside the allocation path. With the P3 hook on `0xE4AE30` that is under the lock; the first proof still avoids it.
+
+### 12.3 Finalizer flags [verified]
+
+`[0x11F3028]` (`GC_finalize_on_demand`): read by `0xE4B480`; written `= 1` by `0xE69570` (Mono `boehm-gc.c` init, called from `0xE66240` and `0xE75BF0`, guarded by a once flag), and saved, set to 1 and restored by `0xE78E20`. `[0x11F3044]` (the notifier): one read in `0xE4B480`, no writer. Result: `0xE4B480` never runs finalizers or a notifier on any thread.
+
+### 12.4 Exit-A bytes [verified]
+
+See §4: the table rows for `0xE597BA` and `0xE597BF` are right; the block `0xE597BA`-`0xE597C4` is 11 bytes, straight-line, resume at `0xE597C5`.
+
+### 12.5 `mono_thread_attach` [verified]
+
+Not present. Every reference to the current-thread TLS key `[0x1195B7C]` (operand scan in Ghidra, and a raw byte scan of the exe for `7C 5B 19 01`: 21 sites, all in `0xEB9F40`-`0xEBB9C1`) is a `TlsGetValue`, the `TlsAlloc` store in `0xEBB180`, the `TlsFree` in `0xEBA750`, or the one `TlsSetValue(key, NULL)` at `0xEBAE0A`-`0xEBAE0D` in `mono_thread_exit` `0xEBADF0`. A new TLS slot reads NULL on every thread (Win32), so the sim thread runs with no `MonoThread` [inferred from the above]. EA's script tasks do not use Mono threads. Effect on the plan: §5 step 3 needs no code, and `[ThreadStatic]` access faults on any thread (`0xEBAB30`).
+
+### 12.6 Root pushes with the world running [verified]
+
+- `GC_stop_world` `0xE511A0` has one caller, `GC_stopped_mark` `0xE49980`. `GC_mark_some` `0xE4D270` (one caller, the wrapper `0xE4D460`) calls `GC_push_roots` `0xE4D910` in states 1, 2 and 4/5 once the mark stack is empty.
+- Callers of `0xE4D460`: `GC_stopped_mark` (world stopped); `0xE49DA0`, the incremental step (only caller `0xE49F10`), which runs `0xE4D460` in a loop **with the world running** and calls `GC_stopped_mark` once marking is done; and `GC_finalize` `0xE4AE60` at three sites (mark-stack overflow recovery, after the stopped mark has restarted the world [order inferred from Boehm]).
+- So `[0x11949CC]` is called with the world running, and P2 must test `[0x11F4120]` as designed. `GC_stopped_mark` always calls `GC_initiate_gc` `0xE4C2A0` after stopping the world (state 0 becomes 1, 5 stays, anything else aborts with `"unexpected state"`), so every cycle ends with a root push, P2 stacks included, while the world is stopped. That is the condition §2 step 3 needed.
+
+### 12.7 `0xD71CC0` [code verified, use inferred]
+
+A virtual method in a host vtable (slot `0x108B7E4`, among `0xD7xxxx` host functions; no direct caller). Given a frame depth it calls `0xE534E0` to get the interpreted method and position at that depth, stores the position through its second argument, formats the method with `0xE72010(method, 1)` (`mono_method_full_name` [inferred]), copies the text into the caller's string (`0x4FF320`) and frees the temporary (`0x4E5920`). It returns 1 if a frame exists at that depth. This is the script call-stack reporter for error and exception logs [inferred]. P4 keeps it correct: the `0xE534E0` replacement reads the calling thread's TLS slot, so the sim thread sees its own frames.
+
+### 12.8 S3SS overlap [verified against the docs/03 anchors]
+
+| S3SS patch | Site | Touches a docs/30 site? |
+|---|---|---|
+| Chunky (skip `GC_try_to_collect`) | `call` at `0xD819AA` in `Simulate` | No. P3 detours the callee `0xE4A050`; with the call removed the hook just never runs from there. |
+| GC Finalizer Throttle | `0xD81A1D`, `0xD81A37` in `Simulate` | No. It changes how often `0xE697F0` runs; the `0xE4B3F0` replacement is reached the same way. |
+| `GC_stop_world` optimisation | `0xE511F5` (`cmp eax,0x100; jl` becomes `test eax,eax; jz`) | No hook there. With it on and a worker registered (`[0x11F4124] >= 1`), the loop bound becomes 255, so all 256 entries are scanned and unused ones skipped: suspension stays correct, slightly slower [verified from the bytes at `0xE511F0`-`0xE51203`]. |
+| mimalloc | `MSVCR80` `malloc` family | No. The Boehm heap is separate. |
+
+S3SS hooks nothing in the interpreter (docs/03), so P4 has no overlap either.
