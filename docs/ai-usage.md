@@ -14,3 +14,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-15 | 16:59 | 5h 47%, 7d 6% | G | ip-heightcache-verify | |
 | 2026-10-15 | 17:03 | 5h 50%, 7d 6% | G | bp-gccheck-save-matrix | |
 | 2026-10-15 | 17:21 | 5h 1%, 7d 7% | G | bp-future-travel | |
+| 2026-10-15 | 17:59 | 5h 20%, 7d 9% | G | bp-m3-soak30 | |

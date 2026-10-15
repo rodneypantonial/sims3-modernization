@@ -12,7 +12,7 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Not merged on purpose:** `kCachedReflection` (branch `worktree-agent-ae140c2185c088aff`, 5c77c27): merge only when no queue runs (its patches install at every start), then full save matrix.
 
-**Queues to run next (in order; each resumes with --from):** lane-G rest (`node tools/harness/queue.ts tools/harness/queues/lane-g-2026-10-15.json --from bp-alloc-soak-1`), then `followup-2026-10-15`, `g11`, `s3pp-cache`, `seeded-rng`, `overnight-age`. One-line chain: see "Resume command" below. Results land in `probe-out/queue/*.jsonl` and `docs/data/results/<date>-queue-*.md`.
+**Queues to run next (in order; each resumes with --from):** lane-G jobs 1-6 done (menu-memory, bp-128mb-confirm, ip-heightcache-verify, bp-gccheck-save-matrix PASS; bp-future-travel FAIL = portal not active, fixed by portal_prepare in follow-up; bp-m3-soak30 PASS); lane-G rest (`node tools/harness/queue.ts tools/harness/queues/lane-g-2026-10-15.json --from bp-alloc-soak-1`), then `followup-2026-10-15`, `g11`, `s3pp-cache`, `seeded-rng`, `overnight-age`. One-line chain: see "Resume command" below. Results land in `probe-out/queue/*.jsonl` and `docs/data/results/<date>-queue-*.md`.
 
 **Resume command (run in a normal terminal at the repo root, not inside Claude):**
 `for q in "lane-g-2026-10-15 --from bp-alloc-soak-1" followup-2026-10-15 g11 s3pp-cache seeded-rng overnight-age; do set -- $q; node tools/harness/queue.ts tools/harness/queues/$1.json ${@:2} || true; done`
@@ -35,7 +35,7 @@ One game at a time, so the game lane is serial; the desk lane runs beside it. St
 - Skip-Evaluate for idle off-screen actors (docs/22 §5.1): **dropped 2026-10-15**: the Evaluate slice under `0x940430` runs only for root-motion tracks and only its root delta is used (moves the Sim in the sim), idle actors skip it already [verified, static]; off-screen test exists (`0x78AAB0` -> frustum `0x68D130`) for a later target (docs/22 §5.2 idle prologue or the drawn-pose path).
 3. `cc-full` load variant, Store repacks (`offload-phase0.ts`).
 4. ~~`s3pp-label-check`~~ done 2026-10-15 (BP): s3pp on and off give the same label hash `ab642bb9c1f36531`, 14 empty, 0 mismatch, 0 placeholder, stable across a CAS + Buy browse [measured] -> no stale-label effect; `s3pp` stays default on.
-5. M3: address space after 30 min plus largest free block during a save (`/memory` CSV).
+5. M3: address space after 30 min plus largest free block during a save (`/memory` CSV). **2026-10-15 BP (queue `bp-m3-soak30`, 30 min speed 3, PASS):** commit 2222 -> 2344 MB, private 1856 -> 2159 MB (+302), largest free block 1485 -> 1229 MB (-256) [measured]; largest-free-during-a-save still to do.
 6. ~~M11 and M10~~ done 2026-10-15 (BP, repros `sims-memory`, `camera-zoom-memory`): **M11** 4 x 5 spawned Sims: private +3 MB at most, largest free block unchanged = ~0.15 MB per Sim [measured] -> the "drop off-screen Sim meshes/textures" idea is dropped (rule above). **M10** max zoom out and pan to 4 corners: private peak +22 MB at the far corner, back to baseline after, largest free unchanged -> lot streaming while panning costs little and is returned [measured]. (20 Sims in one `spawn_sims` call outlast the 8 s agent reply: the repro spawns 5 per call.)
 7. `[Alloc]` crash suspect: N runs with `[Alloc]` on, with and without `--taskstall` (crash 2026-10-14 11:58 PHT below).
 8. CAS on the community baseline: `nraas-mastercontroller` Compact View A/B; `GraphicsRules.sgr` `CASRenderTargetSize` 2048 -> 1024 (docs/17 §5.4 ranks 2-3).
