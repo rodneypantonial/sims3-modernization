@@ -2548,3 +2548,33 @@ address,name,type,comment
 0x0059EFE0,ServiceList_Find,function,[verified: function entry in our Ghidra database] By id <docs/36>
 0x00EC9C20,App_ReadMultithreaded,function,"[verified: function entry in our Ghidra database] [Script] Multithreaded; MT/ST/SP switches [inferred] <docs/03, 36>"
 0x00EC6D90,App_ReadTimeslices,function,[verified: function entry in our Ghidra database] [Timeslices] four rows of four values <docs/04, 36>
+0x00619770,Texture_ClampToCaps,function,"[verified: decompiled in our Ghidra database] Rounds w/h to a power of two when caps need it, clamps to caps max size; no device call <docs/43>"
+0x00618570,Texture_FillLevels,function,"[verified: decompiled in our Ghidra database] Per mip level: Texture_LockRect, fill (0x615B80), Texture_UnlockRect; no thread check <docs/43>"
+0x0050A6A0,UTFWin_PendingTexturesInit,function,"[verified: decompiled in our Ghidra database] Lazily creates the UI/UTFWin/PendingTextures list (0x11CD034) <docs/43>"
+0x0050A710,UTFWin_PendingTexturesPush,function,"[verified: decompiled in our Ghidra database] Appends (object | flag) under lock 0xFBA4D8 <docs/43>"
+0x0050A780,UTFWin_QueuePendingTexture,function,"[verified: decompiled in our Ghidra database] Hand-off of a UI texture create (1) or release (0) to the device owner thread [drain inferred] <docs/43>"
+0x0050AB70,UTFWin_GetWindowManager,function,[verified: decompiled in our Ghidra database] Returns [0x11CD080] <docs/43>
+0x00516AC0,UI_SampleClock,function,[verified: decompiled in our Ghidra database] QPC or rdtsc sample into the UI clock 0x11CD088 <docs/43>
+0x00723EE0,UTFWinService_Update,function,[verified: service vtable 0xFFCF8C slot +0x1C] Main-thread slot; sim slot is the stub <docs/43>
+0x00724310,UTFWinService_ctor,function,"[verified: decompiled in our Ghidra database] ""Services/UTFWin"", Service_ctor, vtable 0xFFCF8C <docs/43>"
+0x007DBBE0,UIResource_ReleaseD3D,function,"[verified: decompiled in our Ghidra database] Releases the D3D object only on the device owner thread, else UTFWin_QueuePendingTexture(obj,0) <docs/43>"
+0x007DECF0,CollectionsManager_ctor,function,"[verified: decompiled in our Ghidra database] UI/CollectionsManager service, both slots stub <docs/43>"
+0x007E4590,HeadlineManager_ctor,function,"[verified: decompiled in our Ghidra database] UI/HeadlineManager service, both slots stub <docs/43>"
+0x007E5110,IMEService_ctor,function,"[verified: decompiled in our Ghidra database] ""UI/IME/Service"", vtable 0x101C158 <docs/43>"
+0x007E6840,IMEService_Update,function,[verified: service vtable 0x101C158 slot +0x1C] Main-thread slot <docs/43>
+0x007E7610,UITextureResource_ReleaseD3D,function,"[verified: decompiled in our Ghidra database] Same owner-thread check as 0x7DBBE0 (vtable 0x101C7A8) <docs/43>"
+0x007E7F70,UITextureResource_ctor,function,[verified: decompiled in our Ghidra database] vtable 0x101C7AC <docs/43>
+0x007E8200,UITextureResource_FromImage,function,"[verified: decompiled in our Ghidra database] UI/UITextureResource + UI/UTFWin/Image; size via Texture_ClampToCaps; D3D create queued via UTFWin_QueuePendingTexture(res,1) <docs/43>"
+0x007E8390,UIImage_BuildTexture,function,[verified: decompiled in our Ghidra database] LoadUIImage helper: copy pixels (0x7D2CF0) then UITextureResource_FromImage <docs/43>
+0x007ECAA0,SerializationService_ctor,function,"[verified: decompiled in our Ghidra database] ""Services/Serialization"", both slots stub <docs/43>"
+0x007F1350,TriggerService_ctor,function,"[verified: decompiled in our Ghidra database] UI/TriggerService, both slots stub <docs/43>"
+0x007F14E0,UIService_ctor,function,"[verified: Service_ctor caller, vtable 0x101E758] UI service with a sim-thread slot; sub-vtable 0x101E748 holds CursorMgr 0x7F1EF0 [name inferred] <docs/36, 43>"
+0x007F1530,UIService_SimUpdate,function,"[verified: decompiled in our Ghidra database] Sim-thread slot +0x20: UI_SampleClock, then window manager [0x11CD080] vtable +0x24 and +0x28 <docs/43>"
+0x00D4D6D0,ThumbnailManager_SimUpdate,function,"[verified: service vtable 0x1088F2C slot +0x20] Lock 0x1088330 check, then SACS_DriverUpdate / Actor_TimeStep for thumbnail scene actors <docs/36, 43>"
+0x00D57D30,ThumbnailManager_ctor,function,"[verified: Service_ctor caller] UI/ThumbnailManager, vtable 0x1088F2C <docs/43>"
+0x00D5D910,ThumbnailManager_CreateThumbnailTexture,function,"[verified: decompiled in our Ghidra database] Texture_Create2D (MANAGED, ""Thumbnail"") + Texture_FillLevels on the caller thread, then queues under lock 0x1088330 <docs/43>"
+0x00D61670,ThumbnailManager_Update,function,"[verified: service vtable 0x1088F2C slot +0x1C] Main-thread slot: request queues, PostRenderMessage <docs/43>"
+0x011CD034,g_UTFWinPendingTextures,data,[verified: decompiled in our Ghidra database] UI/UTFWin/PendingTextures list pointer <docs/43>
+0x011CD080,g_UTFWinWindowManager,data,[verified: decompiled in our Ghidra database] Window manager object [name inferred] <docs/43>
+0x00FBA4D8,g_UTFWinPendingTexturesLock,data,[verified: decompiled in our Ghidra database] Lock taken by UTFWin_PendingTexturesPush <docs/43>
+0x01088330,g_ThumbnailManagerLock,data,[verified: decompiled in our Ghidra database] Taken by ThumbnailManager_SimUpdate and ThumbnailManager_CreateThumbnailTexture <docs/36, 43>
