@@ -38,5 +38,13 @@ Raw dumps: `probe-out/queue/verify-2026-10-15-{bp,ip}-verify-native.json`. Mecha
 1. Fix #4 (thumbnail texture race) is now the top crash fix: defer `0xD5D910` to the device thread. Add a repro that does not hang the agent (a timeout on the step).
 2. Fix #9 (key-to-package map) and #22 (bigger id hash) have measured costs; build them with switches and A/B.
 3. Fix the SpeedTree, cache budget and UI lock readouts, then rerun with a live-only counter reset after the load.
-</content>
-</invoke>
+
+## Follow-up: probe 0.10.7 (2026-10-15, not run in game)
+
+- **UI lock:** the probe was hooked (`vfReady` `0x17FFFFFF`: bit 27 is no probe). `0xFBA5CC` is the timeout pointer the 10 UI call sites pass to `Lock_Acquire`, not the lock (that is `ecx`), so the `ecx` filter never matched [verified asm]. The JobManager and SimService "locks" `0xFD9744` / `0xFE4DC4` are the same kind of constant. 0.10.7 classifies by the timeout pointer.
+- **SpeedTree bytes:** `[0x11D8628]` adds and subtracts do not pair (e.g. alloc +0x13810, free -0x13800) [verified asm]: not a live total, readout dropped.
+- **Cache budget:** 15.7 MB was the AnimationCache (created first, budget forced 15 MB); the 442 / 389 MB above are both caches together. 0.10.7 reads the priority-0 ResourceCache only.
+- **VRAM:** offset verified statically (DeviceConfig `+0x174` hw info, `+0xC4` from the DxDiag path, 8,192 MB wraps to 0): the 0 is the game's value.
+- **10 FPS gate:** `0xECAA65` is on the gate-true branch of the main loop only; 0.10.7 adds the loop count at `0xECA9ED`.
+- **Helper bug:** the race rule took `vfRace*Calls` keys as race keys, which wrote `confirmed` for I-38-4 and I-39-1 (0 overlaps) and for I-34-6 (negative bytes); fixed, cells cleared (docs/51 §4).
+- **Live window:** the next run zeroes the maxima after the load and the verdicts use after - before. The `thumbnails` step now replies at once and stops starting ICs after 15 s.

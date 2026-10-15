@@ -700,7 +700,9 @@ rpc.exports = {
   // routeWorker 0|1 sets the worker's runtime switch (our plugin's own data, not game memory); only when the worker runs.
   // routeBudget 0|1 likewise sets the route search budget's switch (ts3native >= 0.4.0, [RouteBudget] Enabled=1).
   // routeAsync 0|1 likewise sets the async route plan's switch (ts3native >= 0.5.0, [RouteAsync] Enabled=1).
-  nativeCounters(routeWorker, routeBudget, routeAsync, alloc, waterJps) {
+  // vfResetMax 1 zeroes every [Verify] maximum (vf*Max*) after reading them, so the next read holds maxima since this call
+  // (tools/harness/queue.ts sends it with the dump after the load: the live window, docs/51 §1).
+  nativeCounters(routeWorker, routeBudget, routeAsync, alloc, waterJps, vfResetMax) {
     const m = Process.findModuleByName('ts3native.asi'); // Frida 17 has no static Module.findExportByName
     const c = m === null ? null : m.findExportByName('ts3native_counters');
     if (c === null) return null;
@@ -755,7 +757,20 @@ rpc.exports = {
       ...['Main', 'Sim', 'Other'].flatMap(r => [`vfCostFBA5CC${r}Calls`, `vfCostFBA5CC${r}Us`, `vfCostFBA5CC${r}MaxUs`]),
       'vfCostECAA65Calls', 'vfCostSimServiceSlice', 'vfMemSpeedTreeBytes', 'vfMemVramBytes', 'vfMemResCacheBytes', 'vfMemResCacheFlushBytes',
       'vfMemResCacheBudgetBytes', 'vfThrDeviceTid', 'vfUntracked', 'vfLogDropped'); // 0.10.6: [Verify] (docs/15 [Verify], +0x348..; vfRace939100Ret* are code addresses)
+    if (c.readS32() >= 21) f.push('vfReady2', // thread slots 12-45 in verify.cpp order (42-45: shape swap, tree rebuild, JobManager and SimService locks)
+      ...['6583E0', '686CC0', '7140D0', '7135B0', '712F00', '863DC0', 'D7F8B0', '782BC0', '401BE0', '4E1DF0', '619770', 'C6D970', 'C688A0',
+        '7D98C0', '722E00', '5AD8F0', '5E2050', 'ADD2C0', '6883A0', 'ADAE50', '939170', '703CB0', '50B300', '5989C0', '598F90', '6E4770',
+        'ABFAC0', '7D2DB0', '50B270', '5172E0', 'C2A840', '712480', 'FD9744', 'FE4DC4']
+        .flatMap(a => ['Main', 'Sim', 'Other', 'OffDevice', 'Us', 'MaxUs'].map(s => `vfThr${a}${s}`)),
+      'vfRaceSceneOverlap', 'vfRace50AB70Overlap', 'vfRaceR1Overlap', 'vfRace686CC0Overlap', 'vfCostFrameDbPublished',
+      'vfCostECAA65Loops'); // 0.10.7: [Verify] v21 (docs/15 [Verify], +0x55C..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
+    if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
+    if (vfResetMax === 1 && r.version >= 20) {
+      let n = 0;
+      f.forEach((name, i) => { if (/^vf\w*Max/.test(name)) { c.add(i * 4).writeS32(0); n++; } });
+      r.vfMaxReset = n;
+    }
     for (const [n, m] of [['vfMemSpeedTreeBytes', 1024], ['vfMemVramBytes', 1048576], ['vfMemResCacheBytes', 1024],
       ['vfMemResCacheFlushBytes', 1024], ['vfMemResCacheBudgetBytes', 1048576]]) if (r[n] > 0) r[n] *= m; // counters hold KB / MB
     if (routeWorker === 0 || routeWorker === 1) {
