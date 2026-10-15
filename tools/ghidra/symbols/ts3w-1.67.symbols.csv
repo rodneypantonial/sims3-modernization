@@ -2811,3 +2811,42 @@ address,name,type,comment
 0x0095FBF0,VisualStateComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
 0x00947690,FootprintComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
 0x00943CE0,AudioComponent_ctor,function,[verified: descriptor +0x0C] <docs/45>
+0x009358E0,Object_InitComponents,function,[verified: decompiled] Each component vtable +0x04 then object event 0 (script create path) <docs/50>
+0x00936870,Object_LoadFromResource,function,[verified: decompiled] Component +0x04; property 0x42906A09 component list; component +0x10 per block; event 2 <docs/50>
+0x00935A70,Object_LoadComponentsFromStream,function,[verified: decompiled] Component vtable +0x08 per mask bit with the stream (lot load) <docs/50>
+0x00935E30,Object_FinishFromResource,function,[verified: decompiled] Component vtable +0x18 then event 7 (resource-backed stream objects) <docs/50>
+0x00935980,Object_CloneComponents,function,[verified: decompiled] Component vtable +0x00 copy; fails if mask not a subset of the source <docs/50>
+0x0093B9A0,ObjectResource_Load,function,[verified: decompiled] OBJK 0x2DC343F -> ResourceSystem vtable +0 fetch of 0x2DC3450; OBJD 0x319E4F1D redirect <docs/50>
+0x0093BD50,ObjectResource_ResolveSpec,function,[verified: decompiled] Per key type: resource fetch or catalog 0xC6E490; used for missing-content fallbacks <docs/50>
+0x00938B10,ObjectService_ComponentTypeToBit,function,[verified: decompiled] Linear scan of registered component type ids (service +0x10C4) -> bit (+0x1144) <docs/50>
+0x00936BC0,ObjectEvents_Register,function,"[verified: only writer of the 0x11DC2A8 handler table, 13 call sites] (event id, fn, 0) <docs/50>"
+0x00952EE0,SlotComponent_OnObjectEvent,function,[verified: registered for events 0/1/2/7 by the 0x953100 block] <docs/50>
+0x00950D70,SimComponent_OnObjectEvent,function,[verified: registered for events 0/1/2/7 by the 0x951130 block] <docs/50>
+0x007460F0,RefPtr_Release,function,[verified: decompiled] LOCK dec of +0x04; deleting dtor at 0 <docs/50>
+0x00B96150,RefPtr_Assign,function,[verified: decompiled] AddRef new / Release old <docs/50>
+0x00741D50,Object_GetScriptComponent,function,[verified: decompiled] Object_GetComponent(g_CompBit_Script) <docs/50>
+0x00749680,Object_GetFootprintComponent,function,[verified: decompiled] Object_GetComponent(g_CompBit_Footprint) <docs/50>
+0x00788ED0,Object_GetTreeComponent,function,[verified: decompiled] Object_GetComponent(g_CompBit_Tree) <docs/50>
+0x00C70320,LotObjects_LoadFromStream,function,"[verified: decompiled] Lot vtable +0x24: CreateFromStream per object, progress tick every 32, lot +0x30 add or placeholder destroy <docs/50>"
+0x00C5FB60,WorldLoad_ProgressTick,function,[verified: decompiled] Calls callback [0x11ECBC8] (loading progress) <docs/50>
+0x00AB1730,LotRenderer_PostObjectSceneEvent,function,[verified: decompiled] LOD handle 0xAE05D0/0xAE0600 then object event 0x14 (no native handlers) <docs/50>
+0x00ABEFE0,Lot_DeferSceneLod,function,[verified: decompiled] Stores (LOD; flag) in the deferred LOD map <docs/50>
+0x00ABE900,Lot_DeferredLodMap_GetOrInsert,function,[verified: decompiled] Id-keyed map lookup/insert for deferred scene LOD <docs/50>
+0x00A8F0A0,LotRenderer_ErasePending,function,[verified: decompiled] Erases an object id from an id-keyed hash; returns erased count <docs/50>
+0x007D2DB0,ScriptMessageScope_Begin,function,[verified: decompiled] Posts a script message through host vtable +0x18 (lot add ids 0x4C55E8C/0x4C55EFA) <docs/50>
+0x007D2DF0,ScriptMessageScope_End,function,[verified: decompiled] Posts the closing script message <docs/50>
+0x0094F940,ScriptComponent_Init,function,[verified: ScriptComponent vtable +0x04] Reads type name property 0xBE0E9060 <docs/50>
+0x00950280,ScriptComponent_LoadFromStream,function,[verified: ScriptComponent vtable +0x08] Queues script proxy create/load in the host <docs/50>
+0x0094FA30,ScriptComponent_LoadFromResource,function,[verified: ScriptComponent vtable +0x10] Type name from property 0xBE0E9060 <docs/50>
+0x0094F9B0,ScriptComponent_Finish,function,[verified: ScriptComponent vtable +0x18] Recreates the script object when the class name changed <docs/50>
+0x0094F360,ScriptComponent_Save,function,[unverified: ScriptComponent vtable +0x14; writes property 0xBE0E9060] <docs/50>
+0x0094F1C0,ScriptComponent_CreateScriptObject,function,[verified: decompiled] Host vtable +0xE0 (by class name) or +0xE4 <docs/50>
+0x0094EE30,ScriptComponent_ReleaseScriptObject,function,[verified: decompiled] Host vtable +0x10C with the script handle <docs/50>
+0x009501B0,ScriptComponent_QueuePendingCreate,function,[unverified: appends (object id; class name) to a host vector; consumer not traced] <docs/50>
+0x0094FCE0,ScriptComponent_QueuePendingLoad,function,[unverified: appends (object id; saved handle) to a host vector; consumer not traced] <docs/50>
+0x0094FD50,ScriptComponent_DebugText,function,"[verified: ScriptComponent vtable +0x24] Type name, script handle <docs/50>"
+0x00937F60,ObjectFactory_CreateFromKey,function,[unverified: builds mask from a key then ObjectService_CreateObject; caller in host 0xD7BADB] <docs/50>
+0x009376D0,ObjectFactory_CreateObject,function,[verified: decompiled] Forwards to ObjectService_CreateObject <docs/50>
+0x0093A610,ObjectService_CreateFromResourceList,function,[verified: decompiled] CreateFromResource per entry with fallback keys (inventory import; lot 0xAB5FC0) <docs/50>
+0x00D77920,ScriptHost_RegisterManagedObject,function,"[unverified: host vtable slot 0x108B82C; handle record, PostLoad (+0x1648) for ScriptProxy, two more managed calls] <docs/50>"
+0x0093A2A0,ObjectService_CloneObject_thunk,function,[verified: only caller of ObjectService_CloneObject] <docs/50>
