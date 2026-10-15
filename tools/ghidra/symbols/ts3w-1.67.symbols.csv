@@ -2678,3 +2678,35 @@ address,name,type,comment
 0x0106BE6C,vt_ObjectDesignerService,data,[verified: stored by the ObjectDesignerService constructor; +0x1C = 0xB3A960] <docs/42>
 0x00FE514C,vt_SimService,data,[verified: stored by the SimService constructors 0x5F0BA0/0x5F1450; +0x1C = 0x5F0E50] <docs/42>
 0x00FE6B08,vt_TextureCompositorQueue,data,[verified: +0x10 = TextureCompositorQueue init; +0x1C = 0x608630] <docs/42>
+0x007E86F0,UI_RegisterResourceFactories,function,"[verified: decompiled in our Ghidra database] Registers LayoutFactory, UITextureFactory, HitMaskFactory and (unless UINoAtlas) UITextureUVMap via manager slot 0x28; called from 0x7F1EF0 <docs/49>"
+0x007E85B0,LayoutFactory_ctor,function,"[verified: decompiled in our Ghidra database] Typed factory for .layo 0x025C95B6; vtable 0x101C990; binders TextureBinder + HitMaskBinder <docs/49>"
+0x007E8630,LayoutFactory_dtorBody,function,[verified: decompiled in our Ghidra database] <docs/49>
+0x007E9370,LayoutFactory_Init,function,"[verified: decompiled in our Ghidra database] LayoutFactory slot 0x10: sets g_LayoutFactory, adds 4 binders, registers change callback 0x7E7DE0 for type 0x025C95B6 <docs/49>"
+0x007E7ED0,LayoutFactory_Shutdown,function,[verified: decompiled in our Ghidra database] LayoutFactory slot 0x14: clears g_LayoutFactory <docs/49>
+0x0072F190,TypedFactory_ctor,function,"[verified: decompiled in our Ghidra database] Shared base of typed resource factories (+0x8 id, +0xC type) <docs/49>"
+0x0072F090,TypedFactory_CreateResource,function,"[verified: decompiled in our Ghidra database] Factory slot 0x1C: slot 0x38 new resource, slot 0x24 read <docs/49>"
+0x0072F070,TypedFactory_NewIfType,function,[verified: decompiled in our Ghidra database] Slot 0x38: type match then slot 0x34 <docs/49>
+0x0072F120,TypedFactory_ReadIfType,function,[verified: decompiled in our Ghidra database] Slot 0x24: copy key into resource then slot 0x3C <docs/49>
+0x0072F020,TypedFactory_Read2IfType,function,[verified: decompiled in our Ghidra database] Slot 0x28: type match then slot 0x40 <docs/49>
+0x0072F050,TypedFactory_GetType,function,[verified: decompiled in our Ghidra database] Slot 0x2C <docs/49>
+0x007E86A0,LayoutResource_New,function,"[verified: decompiled in our Ghidra database] LayoutFactory slot 0x34: 0x30 bytes UI/LayoutResource, vtable 0x101C77C <docs/49>"
+0x007E74B0,LayoutResource_Read,function,"[verified: decompiled in our Ghidra database] LayoutFactory slot 0x3C: whole record into UI/LayoutResourceData, wrapped in UI/LayoutResourceMemoryStream at +0x28 <docs/49>"
+0x007E7AF0,LayoutResource_dtor,function,[verified: decompiled in our Ghidra database] Releases the memory stream <docs/49>
+0x007E7B30,LayoutInstance_ctor,function,"[verified: decompiled in our Ghidra database] 0xC0 bytes UI/LayoutInstance, vtables 0x101C824/0x101C820 <docs/49>"
+0x007E7C30,LayoutInstance_Load,function,"[verified: decompiled in our Ghidra database] GetResourceEx(key), QI 0x025F4C07, rewind stream, UTFWin_XmlDeserialize; parses on every call <docs/49>"
+0x007E7B90,LayoutInstance_LoadIntoWindow,function,[verified: decompiled in our Ghidra database] Same as LayoutInstance_Load into an existing parent window; LoadLayoutAndAddToWindow(ByID) and reload callback <docs/49>
+0x007E7CF0,LayoutInstance_LinkLive,function,[verified: decompiled in our Ghidra database] Links instance into g_LayoutFactory+0x38 live list <docs/49>
+0x007E7DE0,LayoutFactory_OnLayoutChanged,function,[verified: decompiled in our Ghidra database] Resource-change callback: reload and re-apply to live instances with the same key <docs/49>
+0x0054BEA0,UTFWin_XmlDeserialize,function,"[verified: decompiled in our Ghidra database] Reader 0x54B7A0, parse 0x54BC50, free 0x54B720 <docs/49>"
+0x0054BC50,UTFWin_XmlParseGraph,function,[verified: decompiled in our Ghidra database] Root element graph or object; reference fix-up pass <docs/49>
+0x0054BB80,UTFWin_XmlParseObjects,function,[verified: decompiled in our Ghidra database] Loop over object child elements <docs/49>
+0x0054BA10,UTFWin_XmlCreateObject,function,"[verified: decompiled in our Ghidra database] Class id via wcstoul, create through class registry 0x4D8C80 slot 0x20, properties via 0x54B890 <docs/49>"
+0x0054B7A0,UTFWin_XmlReader_ctor,function,[verified: decompiled in our Ghidra database] Tag UI/UTFWin/XmlReaderState <docs/49>
+0x0054B720,UTFWin_XmlReader_dtor,function,[verified: decompiled in our Ghidra database] <docs/49>
+0x00471260,XmlReader_Next,function,[inferred: from use in UTFWin_XmlParseGraph] <docs/49>
+0x00471040,XmlReader_NodeType,function,[inferred: from use in UTFWin_XmlParseGraph] 1 = element start <docs/49>
+0x00471060,XmlReader_Name,function,[inferred: from use in UTFWin_XmlParseGraph] <docs/49>
+0x00471070,XmlReader_GetAttribute,function,[inferred: from use in UTFWin_XmlCreateObject] <docs/49>
+0x00548F10,HitMaskFactory_ctor,function,[verified: decompiled in our Ghidra database] vtable 0xFC0AA8 <docs/49>
+0x00731E50,ResourceCache_IsCacheableType,function,"[verified: decompiled in our Ghidra database] Rejects 8 types incl. 0x019AEF76 (hit mask); .layo 0x025C95B6 passes <docs/49>"
+0x011D8BF8,g_LayoutFactory,data,[verified: 6 refs; set by LayoutFactory_Init] <docs/49>
