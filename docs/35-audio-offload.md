@@ -134,4 +134,4 @@ What would change this: a profile where `0x8B11C0` (the blocking flush) or a res
 - Ghidra (private copy `game-copy/ghidra-aud`): `AudioSystem::Init` `0x8B3C20`, shutdown `0x8B0AE0`, audio thread `0x8B2A00`, `0x8B4730`, `0x8BFAE0`, `0x8B6CE0`, `0x8B11C0`, vtables `0x10289E8` / `0x103B018`, Dac start `0xF00D40`, watchdog `0xEDC5C0`, thread wrapper `0x4E2F30`, the IC bodies in §2.1, `0x583050`, `0x9442D0`, `0x9436A0`, `0x865E10`.
 - Exe strings: RWAC plug-in docs (`0x1113DB8` Dac, `0x1118778` realtime mode, `0x1117910` latency up to 300 ms on PC, `0x1107F68` "RWAudioCore mutex"), `"RWAudioCore Dac"`, `"RwAudioCore Device WatchDog"`, `rw::audio::core::CommandBuffer` (`0xEDC210`).
 - Samples: `probe-out/profile/*simstack*.jsonl`, `*managed*.jsonl` (local, not in git).
-- Related: docs/22 §1a (clip events), docs/28 N7 and N18, docs/20 §2 and §6.
+- Related: docs/22 §1a (clip events), docs/28 N7 and N19, docs/20 §2 and §6.
