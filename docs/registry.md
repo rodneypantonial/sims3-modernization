@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[71]`)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[74]`)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -43,9 +43,10 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 65-66 | `FewerPlans.cs`, `routablecache` | routability cache hits, plans run and recorded |
 | 67 | `FewerPlans.cs`, `stuckcheckbusy` | 3 AM stuck checks skipped for busy Sims |
 | 68-70 | `RefTable.cs`, `fastreftable` | save identity tables converted, most entries in one table (on grow and Clear), table grows |
-| **71+** | next free | reserve here |
+| 71-73 | `CachedReflection.cs`, `cachedreflection` | serializer type caches started with the switch on (one per save), answers from the cache, answers stored |
+| **74+** | next free | reserve here |
 
-Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[71]`) and `PatchHandlers.cs` (`?? new int[68]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
+Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[74]`) and `PatchHandlers.cs` (`?? new int[74]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
 ## ts3native counters (`ts3native_counters` export, `Ts3nCounters` in `native/ts3native/ts3native.cpp`)
 

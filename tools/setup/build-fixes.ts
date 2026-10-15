@@ -37,6 +37,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRoutableCache value="False" />
     <kStuckCheckBusy value="False" />
     <kFastRefTable value="False" />
+    <kCachedReflection value="False" />
   </Current_Tuning>
 </base>
 `;

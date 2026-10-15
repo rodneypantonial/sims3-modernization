@@ -25,7 +25,7 @@ Why:
 |---|---|---|---|---|---|
 | 1 | Faster identity table for the writer (`ReferenceHashtable` replacement) | up to ~2 s | low-medium (in progress in `mods/ts3fixes`) | low: same output bytes | biggest single lever, every save |
 | 2 | Footprint save owner index ([25](25-save-world-write.md) option 1) | ~1.2 s | medium | low-medium | every save; also the biggest part of any "skip unchanged lots" gain |
-| 3 | Cached reflection field lists / fast field paths in the writer | ~0.5-1 s | medium | low: same bytes | every save |
+| 3 | Cached reflection: per-save cache of the writer's per-Type answers (§8; built as ts3fixes `kCachedReflection`, off by default, unmeasured) | ~0.5-1 s | medium | low: same bytes (startup probe compares bytes) | every save |
 | 4 | Fewer persisted objects (save cleanup, life-event trim) | ~18% of script objects in BP | done / opt-in ([14](14-save-cleanup.md)) | low | every save |
 | 5 | **Compressed-bytes cache:** if a resource's uncompressed bytes hash the same as in the previous save of this load, reuse its compressed bytes | ~0.25 s (42% of bytes in IP; 0 on the first save after a load) | low-medium (native, at the resource close) | low: output bytes identical | built, off by default: `[SaveCompress] CacheMB` (§8) |
 | 6 | Skip unchanged lots in the native world write (reuse last bytes, patch script indexes) | ~0.4-0.8 s on top of #2 | high | high: save-format coupling | only after #2; needs stable script numbering (#7) |
@@ -248,3 +248,60 @@ Back up the saves first; `Enabled=1 CacheMB=48 Verify=1`, `[SaveWrite] Enabled=1
 3. Load each saved game: loads, same household and Sims; record by record the stored bytes decode to the same data as a `CacheMB=0` save at the same moment (pause, save with `cacheMode` 1, set it to 0 through the probe, save again, compare).
 4. Travel save and autosave paths (all saves go through the slot), and a load of another save between two saves (cache entries survive; hits stay correct since keys are content only).
 5. `Verify=0`: compare `compressDirectMs` per save with `CacheMB=0` for the timing; `cacheKB` stays <= 48 MB; no address-space failures in a long session (`[SaveCompress]` is held all session).
+
+## 9. Cached reflection (option 3)
+
+Question: which reflection runs per object or per field during a save, and which of its results stay the same per Type, so a cache can skip it with byte-identical output? Sources: decompiled `ScriptCore/PersistWriter.cs`, `PersistedClassDB.cs`, `PersistedClass.cs`, `Persist.cs`, `BCLDefaultFormatter.cs`, `LoadSaveManager.cs`, mscorlib `System/Type.cs`, `System.Collections/Hashtable.cs` [verified, code read], and the managed sampler capture of the BP save behind docs/15 (`probe-out/saveprof-managed-3.jsonl`, 2026-10-14, fast identity table off; 2,978 samples over 13.2 s, ~4.4 ms each; most samples hold only the leaf method, so callers are named from the code, not the stacks).
+
+### 9.1 What runs, and how often
+
+One save = one `PersistWriter` (`LoadSaveManager.BeginSaveObjects`), and each writer makes its own `PersistedClassDB` [verified]. So every per-Type result is rebuilt on every save: nothing is kept between saves today.
+
+| Work | Where | How often | Samples (~s) | Stable per Type? |
+|---|---|---|---|---|
+| `Persist.GetPersistedTypeCode(type, db)`: `Reflection_GetTypeClassification` (internal call), `Type.GetTypeCode` (`UnderlyingSystemType`, `IsSystemType`, `TypeHandle.Value`, all interpreted, then an internal call), for classes two `Reflection_IsTypeAssignableFrom` calls, then `db.GetPersistedClass` | `GetObjectIndex` (each new object), `SaveBaseObject` (each object), `WriteTypedField`/`WriteField` (each element of lists, dictionaries, typed fields), `WriteElementType`, `SaveObjectAsType` (arrays, enums), `PersistedClass.InitFieldList` (each field) | several per object | see next row | yes, within one DB (8.2) |
+| `PersistedClassDB.GetPersistedClass(type, req)`: `Hashtable` `mClasses[type]`, whose hash is `Type.GetHashCode()` = `(int)_impl.Value` (interpreted `RuntimeTypeHandle.get_Value`) | from `GetPersistedTypeCode` above, `GetObjectIndex` (group affinity check), `SaveObjectAsType` `ObjectInst` and `EnumInst` (each object and each enum value) | 2-4 per object | together with the row above: `Hashtable.get_Item` 118, `GetHash` 16, `Type.GetHashCode` 15, `RuntimeTypeHandle.get_Value` 93, `Type.get_IsSystemType` 42 = **284 (~1.25 s)** [measured leaves; caller split inferred] | yes, within one DB (8.2) |
+| `Object.GetType` | `GetObjectIndex` (twice), `SaveBaseObject`, `SaveObjectAsType` | 3-4 per object | 123 (~0.54 s) | the call itself is per object; not cached |
+| `MonoType.GetElementType` | arrays: `GetPersistedTypeCode`, `SaveObjectAsType` `ArrayInst`, `WriteElementType` | per array | 29 (~0.13 s) | partly (the type code path) |
+| `MonoField.GetValue` (+ `GetValueInternal`, `IsStatic`) | `SaveObjectAsType` `ObjectInst`, fields the native fast path does not take | per object x slow field | 43 (~0.19 s) | no: reads the value |
+| `PersistedClass.InitFieldList`: `MonoType.GetFields`, per field `GetCustomAttributes` (`IsFieldPersistable`), `GetEvent` (private delegate fields), `GetTypeClassification`, `Serializer_LookupFieldOffsets` | first `GetPersistedClass(type, true)` per type per save | per type per save | 66 (~0.29 s) | across saves too [inferred] (8.4) |
+| `PersistedClass.Init`: base-type `GetCustomAttributes(PersistableAttribute)`, `GetConstructor`, formatter construction | first `GetPersistedClass` per type per save | per type per save | ~10 (~0.04 s) | across saves too [inferred]; not worth it |
+
+So the "~1.3 s of reflection" in docs/15 is mostly not `GetFields`/`InitFieldList` (once per type, ~0.3 s) but the per-object type questions (~1.25 s), which repeat the same answer for the same Type thousands of times in one save.
+
+### 9.2 Why the per-object answers can be cached exactly
+
+For one `PersistedClassDB`, after a `GetPersistedClass(T, req)` or `GetPersistedTypeCode(T, db)` call has returned [verified, code read]:
+
+- `GetPersistedClass(T, false)`: the entry exists, `Init` ran once (`mPersistabilityTested`), `mPersistable` is final, so a later call returns the same object (or null) and changes nothing. With `req = true` the class index was assigned and the field list built, so later `req = true` calls are pure too. A null answer (not persistable) is returned before the `req` branch, so it stands for both.
+- `GetPersistedTypeCode(T, db)`: depends only on T (classification, type code, assignability) and on `GetPersistedClass(T, ...) != null` (or the element type's code for arrays). The first call already did the side effects (class entry created; for enums the class index assigned through `GetPersistedClass(T, true)`), so later calls are pure. The `typeFlags` out value is the classification of T. `Persist.RequireAllPersistable` and `EnableTypeRemapping` do not change either answer (the first only switches `Yes`/`Enforced` in `InitFieldList`, the second only affects loading).
+- Exception: **calls made while `PersistedClass.Init` runs.** `Init` sets `mPersistabilityTested = true` first and decides `mPersistable` later, and it can call back into the DB (`BCLDefaultFormatter.CreatePersistFormatter` asks `pclassDB.IsPersistable` for each generic argument; `CheckGroupAffinity` and custom formatters run constructors). A nested call for a type whose `Init` is still running can see "tested, not persistable" and return null where every later call returns the class. Such answers must not be cached.
+- `mClasses` values are never replaced, and `mIndex`/`mFields` are only written by the DB and `Init`/`InitFieldList`/`Read` (`Read` only on the loader's own classes) [verified].
+
+So a cache per DB that is filled only after the game's method returned, never while an `Init` runs, and keyed by Type identity returns exactly what the game would, and the class index order (the only order-dependent output: the class table and the indexes in records) is unchanged, because every first call still runs the game's method in the same order [inferred from the code; checked by the startup probe and the offline model test, 8.3].
+
+### 9.3 What was built: ts3fixes `kCachedReflection`
+
+`mods/ts3fixes/src/CachedReflection.cs` and `TypeCache.cs`, switch `cachedreflection` (tuning `kCachedReflection`, default off), counters [71] caches started with the switch on (one per save), [72] answers from the cache, [73] answers stored ([registry.md](registry.md)).
+
+- Hooks (method header swap, as RefTable.cs): `Persist.GetPersistedTypeCode(Type, ref ReflectionTypeFlags, PersistedClassDB)` (the 2-argument overload calls it), `PersistedClassDB.GetPersistedClass(Type, bool)`, and `PersistedClass.Init(Type, PersistedClassDB)` only to count running Inits (`TypeCache.sBusy`).
+- `TypeCache`: one open-addressing table per DB keyed by the Type object's identity (`RuntimeHelpers.GetHashCode`, like `FastRefTable`), holding the type code + flags and the class answer with "seen for `req` false / true" bits. A new DB starts a new cache and reads the switch, so a switch flip applies at the next save. Calls without a DB (the loader) and a null type always run the game's method. A second Type object for the same type (not expected in Mono [inferred]) would only miss.
+- Startup probe: serializes a test graph (persistable class and struct with int, string, enum, struct, `ResourceKey`, enum array, object ref, `[Persistable(false)]` field, boxed values, `List<T>`, `Dictionary<string, T>`, `List<object>`) through the game's own `PersistWriter` with the cache forced off and then on, and requires identical bytes and cache hits. Any failure or a missed patch leaves the fix off (log line `CachedReflection probe ...` in `ts3fixes.applied`). Not yet run in game.
+- Offline check: `node tools/selftest/typecache/run.ts` drives a model of the DB (entry creation, `Init` that marks tested before deciding and calls back, index on first `req`, field list with nested calls) plain and through the hook logic: 120 random sequences give identical answers and index order; with the `Init` guard removed the model finds a mismatch in 40 of 40 sequences, so the guard is needed [measured offline].
+
+Expected gain [inferred, not measured]: the hit path is one identity probe plus a few field reads instead of ~5 interpreted calls, 2-4 internal calls and a `Hashtable` probe, so most of the ~1.25 s goes: **~0.6-1.0 s per BP save**. Not cached: `Object.GetType` calls, field value reads, and `GetPersistedClassRef` (group objects, `Type` values, array element types).
+
+### 9.4 Next step, not built: field lists across saves
+
+`InitFieldList` (~0.29 s) and `Init` (~0.04 s) rerun per type on every save because the DB is new each time. Their reflection inputs are stable for the whole session [inferred: types and attributes do not change after load]. A cross-save cache would hook `PersistedClass.InitFieldList(PersistedClassDB)` and keep, per Type, the `GetFields(Instance | Public | NonPublic)` array already filtered by `IsFieldPersistable(GetEventForField(f) ?? f) != No`, with each field's `FieldType`, classification and unnullified type. The hook must still, per field and in the same order, call `Persist.GetPersistedTypeCode(unnullifiedType, ref flags, db)` and, for value-type `ObjectInst` fields, `db.GetPersistedClass(unnullifiedType, false)` (both have class-index side effects), and still call `Serializer_LookupFieldOffsets`, then write `mFields`, `mFastFields`, `mMaxFastFieldsSize` of the internal `PersistedClass` (through `FieldInfo.SetValue`, once per type per save, or a mirrored field layout). Gain at most ~0.25 s (`GetFields` 39 + attributes 13 + `GetEvent` 1 of 66 samples); do it only if a measurement after 8.3 still shows `InitFieldList` near the top.
+
+### 9.5 What the save matrix must test
+
+`node tools/harness/save-matrix.ts` now switches `cachedreflection` like `fastreftable` (ready only when the startup probe passed). Before turning the default on:
+
+- `identical`: off vs on in one paused load, OBJS and every stable resource byte-identical, BP and IP, with and without `fastreftable`.
+- Second and later saves in one load (a new DB and cache per save; types first met in a later save, e.g. after buying or placing new objects, opening CAS, or a new household moving in).
+- Saves right after travel and back (other-world types, `MiniSim` data), Save As, edit-town save, quit-and-save.
+- Reload each on-save and play: load, then save again and compare with an off save of the same load.
+- Mods that add persisted types (NRaas suite) loaded, so custom formatters and generic types go through the cache.
+- Counters per save: [71] +1 per save (more means another DB was used in between: cost only), [72] hits much larger than [73] stored; and script serialization time off vs on (docs/15 save timing) to replace the 8.3 estimate.
