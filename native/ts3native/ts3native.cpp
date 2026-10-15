@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.4"
+#define TS3NATIVE_VERSION "0.10.5"
 
 typedef unsigned char u8;
 
@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 177 int32 (v18).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 210 int32 (v19).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -329,8 +329,40 @@ struct Ts3nCounters {
     LONG mtPushCalls;             // root hook calls with the world stopped
     LONG mtStacksPushed;          // other threads' stacks pushed in those calls
     LONG mtCtxFails;              // GetThreadContext failed (or ESP out of range): whole committed stack pushed instead
+    // v19: lot streaming measurement (docs/28 §5.5, lotstream.cpp), no behaviour change. *MaxUs / *MaxLots / *MaxObjs:
+    // highest since the last reset (stutter-profile.js zeroes them each second), all-time when nothing resets them
+    LONG lsReady;                 // bits: 1 add execute, 2 remove execute, 4 RunJobs, 8 lot scoring, 16 SetActive, 32 sync wait, 64 objScene
+    volatile LONG lsMode;         // runtime switch (+0x2C8): 0 = hooks pass through, 1 = measure
+    LONG lotAdds;                 // AddLotObjectsToScene remote calls run (0xABD3C0, fn 0xAC1130)
+    LONG lotAddUs;                // their total time, microseconds (QPC)
+    LONG lotAddMaxUs;             // longest one
+    LONG lotAddObjs;              // objects in the lots added
+    LONG lotAddMaxObjs;           // most objects in one added lot
+    LONG lotRemoves;              // remove remote calls run (0xABD3E0, fn 0xAB4C00)
+    LONG lotRemoveUs;
+    LONG lotRemoveMaxUs;
+    LONG pumpCalls;               // outermost RunJobs 0x59A430 passes on the sim thread
+    LONG pumpUs;
+    LONG pumpMaxUs;               // longest pass: the per-pass spike
+    LONG pumpLotPasses;           // passes that ran at least one lot add or remove
+    LONG pumpMaxLots;             // most lot adds + removes in one pass
+    LONG lotScoreCalls;           // lot scoring 0xC6C290 calls (main thread)
+    LONG lotScoreUs;
+    LONG lotScoreMaxUs;
+    LONG lotScoreChanged;         // scoring calls that switched at least one lot
+    LONG lotSetOn;                // Lot::SetActive calls that activate a lot (the game's own change test)
+    LONG lotSetOff;               // ... that deactivate one
+    LONG syncWaits;               // SyncWait=1: synchronous remote calls the sim thread posted to another thread
+    LONG syncWaitUs;
+    LONG syncWaitMaxUs;
+    LONG objScenes;               // ObjScene=1: UpdateObjectSceneNode 0xABFAC0 calls
+    LONG objSceneUs;
+    LONG objSceneMaxUs;
+    LONG objSceneHist[4];         // calls < 0.1 ms, < 1 ms, < 10 ms, >= 10 ms (+0x330)
+    LONG lsOtherFns;              // add/remove execute calls with another fn pointer (not counted; first 8 logged)
+    LONG lsLogDropped;            // events not written to the -lotstream.jsonl (buffer full or write failed)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1102,6 +1134,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "iclock.cpp"
 #include "routegate.cpp"
 #include "monothread.cpp"
+#include "lotstream.cpp"
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
@@ -1148,6 +1181,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyGcThreadCheck(ini) || keepLog;
         keepLog = ApplyIcLockCheck(ini) || keepLog;
         keepLog = ApplyMonoThread(ini) || keepLog;
+        keepLog = ApplyLotStream(ini) || keepLog;
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }

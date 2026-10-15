@@ -33,6 +33,7 @@ namespace Ts3Agent
             Dispatcher.Register("spawn_sims", SpawnSims);
             Dispatcher.Register("remove_sims", RemoveSims);
             Dispatcher.Register("camera", CameraView);
+            Dispatcher.Register("camera_pan", CameraPan);
         }
 
         const string kWearOutfit = "Ts3AgentWear";
@@ -317,6 +318,91 @@ namespace Ts3Agent
             r["pos"] = Pos(CameraController.GetPosition());
             r["target"] = Pos(CameraController.GetTarget());
             return r;
+        }
+
+        // camera_pan {from?:{x,y,z}, to?:{x,y,z}, lots?, height?, seconds?, dwellS?, passes?} | {stop:true}: lot streaming repro
+        // (docs/28 §5.5). Pans the in-game camera at street zoom along a path, in a game task that moves it every tick by
+        // wall-clock time (not sim time), so lot scoring sees a steady camera speed. Path: from -> to (y ignored), else the
+        // `lots` (default 8) lots nearest the lot with the most other lots within 150 m, in x order (the densest
+        // neighbourhood). height (default 25 m) above the terrain, looking ahead; seconds (default 40) of movement per pass,
+        // plus dwellS (default 0) still at every path point (lots activate only while the camera is slow, docs/28 §5.2);
+        // passes (default 4) alternate there and back. Returns at once; a new camera_pan or {stop:true} ends a running one.
+        // Only the game camera moves: the game window is never moved or focused.
+        static volatile int sPanGen;
+        static object CameraPan(Args a)
+        {
+            RequireLive();
+            int gen = ++sPanGen;
+            Dictionary<string, object> r = Util.Obj();
+            if (a.Has("stop")) { r["stopped"] = true; return r; }
+            List<Vector3> path = a.Has("from") && a.Has("to") ? new List<Vector3> { Vec(a, "from"), Vec(a, "to") } : DenseLotPath(a.Has("lots") ? (int)a.Double("lots") : 8);
+            if (path.Count < 2) throw new McpException("no path: fewer than 2 lots in this world");
+            float height = a.Has("height") ? (float)a.Double("height") : 25f;
+            int moveMs = (int)((a.Has("seconds") ? a.Double("seconds") : 40) * 1000), dwellMs = (int)((a.Has("dwellS") ? a.Double("dwellS") : 0) * 1000);
+            int passes = a.Has("passes") ? (int)a.Double("passes") : 4;
+            float total = 0;
+            for (int i = 1; i < path.Count; i++) total += Flat(path[i] - path[i - 1]).Length();
+            if (moveMs < 1000 || passes < 1 || total < 1) throw new McpException("seconds >= 1, passes >= 1 and a path longer than 1 m needed");
+            int passMs = moveMs + dwellMs * path.Count;
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
+            {
+                int t0 = System.Environment.TickCount;
+                while (sPanGen == gen)
+                {
+                    int el = System.Environment.TickCount - t0;
+                    if (el >= passMs * passes) break;
+                    bool back = (el / passMs) % 2 == 1;
+                    int left = el % passMs;
+                    // walk the path: dwell at each point, then move along the next segment for its share of moveMs
+                    Vector3 at = path[back ? path.Count - 1 : 0], dir = Vector3.Empty;
+                    for (int i = 0; i < path.Count; i++)
+                    {
+                        Vector3 p = path[back ? path.Count - 1 - i : i];
+                        at = p;
+                        if (left < dwellMs || i == path.Count - 1) break;
+                        left -= dwellMs;
+                        Vector3 q = path[back ? path.Count - 2 - i : i + 1], seg = Flat(q - p);
+                        int segMs = (int)(moveMs * seg.Length() / total);
+                        dir = seg;
+                        if (left < segMs) { at = p + seg * ((float)left / Math.Max(1, segMs)); break; }
+                        left -= segMs;
+                    }
+                    if (dir.Length() < 0.01f) dir = Flat(path[path.Count - 1] - path[0]) * (back ? -1f : 1f);
+                    dir = dir * (1f / Math.Max(0.01f, dir.Length()));
+                    Vector3 target = new Vector3(at.x, World.GetTerrainHeight(at.x, at.z), at.z);
+                    CameraController.SetPositionAndTarget(target - dir * height + new Vector3(0, height, 0), target);
+                    Simulator.Sleep(0);
+                }
+            }));
+            List<object> pts = new List<object>();
+            foreach (Vector3 p in path) pts.Add(Pos(p));
+            r["path"] = pts;
+            r["lengthM"] = Math.Round(total);
+            r["passMs"] = passMs;
+            r["passes"] = passes;
+            r["height"] = height;
+            return r;
+        }
+
+        static Vector3 Flat(Vector3 v) { return new Vector3(v.x, 0, v.z); }
+
+        static List<Vector3> DenseLotPath(int k)
+        {
+            List<Vector3> c = new List<Vector3>();
+            foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) c.Add(l.GetCenterPosition());
+            if (c.Count < 2) return c;
+            int best = 0, bestN = -1;
+            for (int i = 0; i < c.Count; i++)
+            {
+                int n = 0;
+                for (int j = 0; j < c.Count; j++) if (Flat(c[j] - c[i]).Length() < 150f) n++;
+                if (n > bestN) { bestN = n; best = i; }
+            }
+            Vector3 centre = c[best];
+            c.Sort(delegate(Vector3 x, Vector3 y) { return Flat(x - centre).Length().CompareTo(Flat(y - centre).Length()); });
+            if (c.Count > k) c.RemoveRange(k, c.Count - k);
+            c.Sort(delegate(Vector3 x, Vector3 y) { return x.x.CompareTo(y.x); });
+            return c;
         }
 
         static Vector3 Vec(Args a, string key)

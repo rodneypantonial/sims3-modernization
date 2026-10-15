@@ -68,7 +68,35 @@ function blankSecond() {
            gcForcedMs: 0, maxGcMarkMs: 0, fin: 0, finRun: 0, maxSteps: 0, route: 0, routeSearch: 0, routes: 0,
            routeFails: 0, maxRouteMs: 0, routeOtherThreads: 0,
            taskObjects: 0, oneShot: 0, threaded: 0, maxTaskObjectsMs: 0,
-           animSacs: 0, animPose: 0, locomotion: 0, publish: 0 }; // new columns go last: readers use the header
+           animSacs: 0, animPose: 0, locomotion: 0, publish: 0,
+           // ts3native [LotStream] (docs/28 §5.5); 0 when the plugin or the section is off
+           lotAdds: 0, lotAddMs: 0, lotAddMaxMs: 0, lotAddObjs: 0, lotRemoves: 0, lotRemoveMs: 0, pumpMaxMs: 0, lotScoreMs: 0,
+           lotSetActive: 0 }; // new columns go last: readers use the header
+}
+
+// ts3native [LotStream] counters, v19 byte offsets (docs/registry.md; the names match tools/probe/agent.js nativeCounters).
+// Totals become per-second deltas; the *MaxUs fields hold the max since the last reset, so they are read and zeroed here.
+const LS_OFF = { lotAdds: 0x2cc, lotAddUs: 0x2d0, lotAddMaxUs: 0x2d4, lotAddObjs: 0x2d8, lotRemoves: 0x2e0, lotRemoveUs: 0x2e4,
+                 pumpMaxUs: 0x2f4, lotScoreUs: 0x304, lotSetOn: 0x310, lotSetOff: 0x314 };
+let lsCounters = null, lsPrev = null; // undefined once known absent
+function lotStreamSecond() {
+  if (lsCounters === undefined) return;
+  if (lsCounters === null) {
+    const m = Process.findModuleByName('ts3native.asi');
+    const c = m === null ? null : m.findExportByName('ts3native_counters');
+    lsCounters = c !== null && c.readS32() >= 19 && (c.add(0x2c4).readS32() & 31) === 31 ? c : undefined; // lsReady: all five hooks
+    console.log(`[ts3prof] ts3native lot stream counters ${lsCounters ? 'read every second' : 'not active (columns stay 0)'}`);
+    if (lsCounters === undefined) return;
+  }
+  const cur = Object.fromEntries(Object.entries(LS_OFF).map(([k, o]) => [k, lsCounters.add(o).readS32()]));
+  for (const k of ['lotAddMaxUs', 'pumpMaxUs']) lsCounters.add(LS_OFF[k]).writeS32(0);
+  if (lsPrev) {
+    const d = k => cur[k] - lsPrev[k];
+    Object.assign(sec, { lotAdds: d('lotAdds'), lotAddMs: d('lotAddUs') / 1000, lotAddMaxMs: cur.lotAddMaxUs / 1000, lotAddObjs: d('lotAddObjs'),
+      lotRemoves: d('lotRemoves'), lotRemoveMs: d('lotRemoveUs') / 1000, pumpMaxMs: cur.pumpMaxUs / 1000, lotScoreMs: d('lotScoreUs') / 1000,
+      lotSetActive: d('lotSetOn') + d('lotSetOff') });
+  } // the first read only sets the baseline (its maxima date from the game start)
+  lsPrev = cur;
 }
 let simThread = null;
 let iter = blankIter();
@@ -112,6 +140,7 @@ function endIteration(t) {
 }
 
 function flushSecond(t) {
+  lotStreamSecond();
   const row = Object.values(sec).map(v => round(v)).concat([round(t)]);
   csv.write(row.join(',') + '\n');
   csv.flush();
