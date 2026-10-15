@@ -621,3 +621,88 @@ Back up `Documents\Electronic Arts\The Sims 3\Saves` first.
 - Cause: a save does not leave its records pending until the package commit. The record class (`0x12E4A892`, vtables near `0x4ADA10`) commits itself when the writer closes it: `0x4AD9F0` (close) and the destructors `0x4AE080`/`0x4AE3C0` call `package->vt+0x3C(record)` = `FUN_004A8E00` whenever `record+0x24` (open) is set, so each record is compressed and written on close, one at a time; the second DBPF vtable `0x1048DA0` (`FUN_00996630`) has the same commit and `+0x3C`. The commit hook at `0x4A850F` then finds few or no pending records. Exe scan: the codec (`0x4EBFD0`) is built for compression only in `FUN_004A7030`; the other users (`0x727950`, `0x72A150`, ...) decompress.
 - Consequence: there is no look-ahead at the commit. Compressing a record ahead of its close would need its bytes before the writer is done with it (reading the open stream moves its position) or deferring the record's commit to the package commit (different file layout, and a read-back of a deferred record would fail in `FUN_004A94C0`). Neither is done. `[SaveCompress]` stays off.
 - 0.10.1 adds counters v12 (`compressCommits`, `compressCommitPending`, `compressDirectCalls`, `compressDirectMs`, `compressDirectMB`) and one log line per save: `save compress: this save N codec compress calls outside a batch (MB in, ms), C commit calls (pending at the last: P)`. They give the real compression time per save and how many records are still pending at the commit before any further design.
+
+## `[Verify]`: runtime checks of the mapping-doc inferences (v0.10.6, counters v20, `Enabled=0` by default)
+
+Measurement only (`native/ts3native/verify.cpp`). The mapping waves (docs/34-48) left many claims marked [inferred]: which thread creates textures, whether two threads overlap on unlocked data, what a lookup costs. One probe build checks them all in game, so the fixes in PLAN.md "Next round" (items 1-28) start from numbers. Built 2026-10-15, selftest passes, **not run in game**. Parked as `game-copy/ts3native.asi.verify` (SHA-256 starts `cc9c0b15dfe1`).
+
+### How it works
+
+- One generic pass-through stub per probe (the routegate.cpp pattern): it saves all registers and flags, calls the counter code with the probe number and the caller's return slot, restores everything and jumps to the stolen prologue. No probe needs the function's signature or calling convention. Probes that time a call or count "threads inside" swap the return address for a leave thunk and keep the real one on a per-thread stack of 16 frames; a frame left without returning (exception unwind) is dropped at that thread's next entry. The counter code does integer work only, so a float return in ST0 (`0xC2A570`) passes through untouched.
+- The 10 FPS gate `0xECAA65` is in the middle of `Frame_RenderAndPresent` with ST0 live: its stub has no call, saves the flags and does one locked add.
+- Every prologue was disassembled from the Steam 1.67 exe copy (capstone, 2026-10-15) [verified]: whole instructions, no relative operand, first SSE use in each function is a write (no SSE argument passing), and no branch in `.text` targets the overwritten bytes (byte scan; the 3 hits were inside other instructions).
+- At start each probe of an enabled group is checked against its bytes; a mismatch skips that probe only and logs `SKIP verify <name>: prologue at ... differs (found ...)`. Pairs are skipped together (shape swap + ray, key list + register, package probe + index find): one half alone gives numbers that mean nothing. `[Verify]` installs last, so a section that already hooked an address wins: `[HeightCache]` owns `0xC2A570`/`0xC2A840`, `[RouteAsync]`/`[RouteGate]` own `Lock_Acquire 0x4E16F0`.
+- Roles: main = `[0x11D8A88]`, sim = `[0x11D8A8C]`, other = neither, off-device = not the device owner `[[0x11CECC8]+0x10]` (the test `Device_IsOwnerThread 0x60E820` makes [verified asm]).
+- Event file `ts3native-verify.jsonl` (`Log=1`): `first` (first call of a thread probe per role, with tid and return address), `idOffSim` (each of the 8 recorded off-sim lookup callers), `swapInRay` / `registerInKeyList` (first 16 overlaps), `mem` (readouts every 10 s with `Memory=1`).
+
+### Switches (`[Verify]`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Enabled` | 0 | master switch |
+| `Mode` | 1 | start value of `vfMode` (+0x34C): 0 = every hook passes straight through, 1 = measure |
+| `Log` | 1 | write `ts3native-verify.jsonl` |
+| `Threads` | 0 | group 1 (12 probes) |
+| `Races` | 0 | group 2 (4 probes + the id lookup) |
+| `Costs` | 0 | group 3 (10 probes + the id lookup chain walk, SimService readout); hooks every engine `Lock_Acquire` (filtered on the UI lock), a small cost on every lock |
+| `Memory` | 0 | group 4, readouts only (no hooks), once per second |
+
+### Counters (v20, offsets from the `ts3native_counters` export; `/native` shows them by these names)
+
+`vfReady` (+0x348) bit i = probe i hooked (order below), bit 28 = readout thread. `vfMode` (+0x34C). `*MaxUs`/`*Max*` are maxima since the last reset; `*K` count in units of 1024.
+
+`/native` keys follow `vf<Group><Target><Suffix>` (Target = address without `0x`): struct field -> key: `vfThread[i][0..5]` -> `vfThr<addr>Main|Sim|Other|OffDevice|Us|MaxUs`; `vfSwaps`/`vfSwapsInRay` -> `vfRaceC2A840Calls`/`Race`; `vfRayCallsK` -> `vfRaceC2A570KiloCalls`; `vfRayMaxInFlight` -> `vfRaceC2A570MaxInFlight`; `vfKeyLists`/`vfRegDbs`/`vfKeyListOverlaps` -> `vfRace4B1AE0Calls`/`vfRace4B2D00Calls`/`vfRace4B1AE0Overlap`; `vfIdLookupsK`/`vfIdOffSim`/`vfIdOffSimRet[i]` -> `vfRace939100KiloCalls`/`OffSimRace`/`Ret<i>`; `vfPkgCalls`/`Us`/`MaxUs` -> `vfCost4AFFC0Calls`/`Us`/`MaxUs`; `vfPkgWalked`/`vfPkgMaxWalked` -> `vfCost4AA1B0Calls`/`MaxPerCall`; `vfIdChain[6]`/`vfIdMaxChain`/`vfIdObjects` -> `vfCost939100Chain0|1|2to3|4to7|8to15|16up`/`MaxChain`/`Objects`; `vfW2lCallsK` -> `vfCostAB8540KiloCalls`; `vfFindLotCalls` -> `vfCostC60D30Calls`; `vfTreeRebuilds`/`vfTreeMaxPerFrame` -> `vfCost712480Calls`/`MaxPerFrame`; `vfFdbHold*` -> `vfCost693780Calls|Us|MaxUs`; `vfFdbWait*` -> `vfCostFdbWaitCalls|Us|MaxUs`; `vfUiLock[role]` -> `vfCostFBA5CC<Main|Sim|Other>Calls|Us|MaxUs`; `vfFpsGate` -> `vfCostECAA65Calls`; `vfSimSlice` -> `vfCostSimServiceSlice`; `vfSpeedTreeKB`/`vfVramMB`/`vfRcBytesKB`/`vfRcFlushKB`/`vfRcBudgetMB` -> `vfMemSpeedTreeBytes`/`vfMemVramBytes`/`vfMemResCacheBytes`/`vfMemResCacheFlushBytes`/`vfMemResCacheBudgetBytes` (agent.js scales KB/MB to bytes; -1 stays -1); `vfDeviceTid` -> `vfThrDeviceTid`; `vfReady`, `vfMode`, `vfUntracked`, `vfLogDropped` unchanged.
+
+**Threads** (`vfThread[12][6]` from +0x350, 24 bytes per probe: `main`, `sim`, `other`, `offDevice` calls, `us` total, `maxUs`):
+
+| # | Probe | Address | Offset | Inference it tests |
+|---|---|---|---|---|
+| 0 | `thumbTex` | `ThumbnailManager_CreateThumbnailTexture 0xD5D910` | +0x350 | docs/43: creates and fills a MANAGED texture on the sim thread with no owner check (crash-on-save lead): `sim`/`offDevice` > 0 confirms |
+| 1 | `texCreate` | `Texture_CreateD3D 0x619540` | +0x368 | docs/40 S1: the only CreateTexture site; is it ever off the device thread |
+| 2 | `texUpload` | `DDS_UploadLevels 0x60D290` | +0x380 | docs/40 S1: same for the per-mip lock and copy |
+| 3 | `renderReq` | `Renderer_RenderRequest 0x6F3DC0` | +0x398 | docs/46: reached from `IC_CASUtils_IsSceneLoadedImpl`; a sim call would wait for the frame jobs and draw |
+| 4 | `execJob` | `JobManager_ExecuteJob 0x599720` | +0x3B0 | docs/46 RJ1, docs/36: all jobs per thread (the overall count) |
+| 5-9 | `jobMainCull`, `jobShadowCull`, `jobReflCull`, `jobShadow2Cull`, `jobSortMain` | `0x6F1B00`, `0x6EBE30`, `0x6EA260`, `0x6EBF50`, `0x6F1D10` | +0x3C8, +0x3E0, +0x3F8, +0x410, +0x428 | docs/46 RJ2: does the sim pump ever steal a frame job, and its length (`sim`, `us`). The bodies are hooked directly instead of comparing `job+0x10` in `ExecuteJob`: same answer, no job layout needed |
+| 10 | `texDrain` | PendingTextures drain `0x50A860` | +0x440 | docs/47: main thread only |
+| 11 | `asyncComplete` | `AsyncLoader_Complete 0x7294F0` | +0x458 | docs/39 §1.4 step 5: "the thread that services the loader" [inferred] |
+
+**Races:**
+
+| # | Field (offset) | Probe | Inference it tests |
+|---|---|---|---|
+| 12, 13 | `vfSwaps` (+0x470), `vfSwapsInRay` (+0x474), `vfRayCallsK` (+0x478), `vfRayMaxInFlight` (+0x47C) | `WorldCellGrid_SetCellShapes 0xC2A840` counted; `WorldCellGrid_Raycast 0xC2A570` in-flight count | docs/38 C1: main frees `cell+0x38` while a sim ray reads it. `vfSwapsInRay` = swaps while another thread is inside a ray |
+| 14, 15 | `vfKeyLists` (+0x480), `vfRegDbs` (+0x484), `vfKeyListOverlaps` (+0x488) | `GetKeyList 0x4B1AE0`, `RegisterDatabase 0x4B2D00` in flight | docs/39 R2: a registration during an unlocked key walk |
+| 16 | `vfIdLookupsK` (+0x48C), `vfIdOffSim` (+0x490), `vfIdOffSimRet[8]` (+0x494) | `ObjectId_Lookup 0x939100` | docs/45 (and PLAN 24): off-sim readers of the unlocked id hash, with the first 8 distinct caller return addresses; counted once the sim thread id is known |
+
+**Costs:**
+
+| # | Field (offset) | Probe | Inference it tests |
+|---|---|---|---|
+| 17, 18 | `vfPkgCalls` (+0x4B4), `vfPkgUs`, `vfPkgMaxUs`, `vfPkgWalked` (+0x4C0), `vfPkgMaxWalked` | `GetPackageSource 0x4AFFC0` (outermost calls), package index searches `DBPF_IndexCompressed_Find 0x4AA1B0` inside it | docs/39 R1: ~6.7 ms/s in the linear probe; packages walked per miss |
+| 16 | `vfIdChain[6]` (+0x4C8: 0, 1, 2-3, 4-7, 8-15, 16+ nodes compared), `vfIdMaxChain` (+0x4E0), `vfIdObjects` (+0x4E4) | `0x939100` on the sim thread: walks the chain as the lookup does (`ecx` = buckets, `[esp+8]` = id, `id_lo % 0x409`, next `+0x10`, ids `+8/+0xC`; count at buckets `+0x1028` = service `+0x1038`) [verified asm] | docs/45 O1/O2: chain length in big worlds |
+| 19 | `vfW2lCallsK` (+0x4E8) | `Lot_WorldToLocal2D 0xAB8540` | docs/38 C2 |
+| 20 | `vfFindLotCalls` (+0x4EC) | `WorldManager_FindLotById 0xC60D30` | docs/38 C3 |
+| 21 | `vfTreeRebuilds` (+0x4F0), `vfTreeMaxPerFrame` (+0x4F4) | SpeedTree cluster rebuild `0x712480`, max between two FrameDb consumes | docs/48 S2. A frame tick at `Frame_RenderAndPresent 0xEC9F00` is not possible (relative call inside its first 5 bytes); the consume runs once per render frame |
+| 22 | `vfFdbHolds` (+0x4F8), `vfFdbHoldUs`, `vfFdbHoldMaxUs` | `FrameDb_ConsumeAndInterpolate 0x693780` on main | docs/41 S1: hold of the `+0x48` lock. The consume's whole time is an upper bound (the early outs before `TryEnterCriticalSection` are short) |
+| 23, 24 | `vfFdbWaits` (+0x504), `vfFdbWaitUs`, `vfFdbWaitMaxUs` | `SimRender_TripleBufferSync 0x593590`, `FrameDb_PublishFrame 0x593600` on the sim thread (both `EnterCriticalSection(+0x48)` first) | docs/41 S1: the sim waits for the consume (likely the 0.6% sim wait, docs/20) |
+| 25 | `vfUiLock[3][3]` (+0x510: per role main/sim/other `acquires`, `us`, `maxUs`) | `Lock_Acquire 0x4E16F0` with `ecx == 0xFBA5CC` | docs/47 UI-L1: sim waits while main draws the 3D scene under the UI lock |
+| 26 | `vfFpsGate` (+0x534) | `0xECAA65` (reached only while the ResourceSystem gate is set) | docs/41 P5: does the 10 FPS loading cap fire in live mode |
+| - | `vfSimSlice` (+0x538) | readout `[[0x11CE6A0]+0x139]` (-1 = no service) | docs/42 CAS2: is SimService time slicing on |
+
+**Memory** (readouts, no hooks): `vfSpeedTreeKB` (+0x53C, `[0x11D8628]`, docs/34), `vfVramMB` (+0x540, `[[0x11CDD10]+0x238]`: hw info at DeviceConfig `+0x174` (`DeviceConfig_Init` passes it to `0x613CB0` at `0x592A30`), VRAM at hw info `+0xC4` (`0x613EAE`); DeviceConfig singleton from the getter `0x58E3F0` [verified asm; the getter's object = DeviceConfig inferred from the shared `+0x2A8` Mac flag]; docs/37 C1, docs/40 §5: a wrapped value reads 0 or 2048), `vfRcBytesKB` (+0x544) and `vfRcFlushKB` (+0x548: `+0x94`/`+0x98` summed over the ResourceCache instances, as agent.js `resCache()`), `vfRcBudgetMB` (+0x54C), `vfDeviceTid` (+0x550). Also `vfUntracked` (+0x554, timed entries with 16 frames open) and `vfLogDropped` (+0x558).
+
+**Not built:** the texture share of the ResourceCache (docs/39/40): the cache keeps no per-type byte count, so there is no field to read; it would need a hook on `Texture_CacheSizeBytes 0x619DB0` or `ResourceCache_AdjustBytes 0x731F60`.
+
+### Selftest
+
+Every probe runs through its real stub, trampoline and leave thunk on a dummy function (nop prologue of the probe's length, `mov eax, id; ret 8`): mode 0 passes everything through and counts nothing; thread roles and off-device; timing; ray/swap and key-list/register overlaps across two threads (own nesting excluded); a dropped dead frame undoes its in-flight count; the 16-frame limit; the id chain histogram over a fake bucket array and the off-sim caller list; the package probe with nested calls; tree rebuilds per frame; FrameDb hold/wait by role; the UI lock filter; the gate stub; each stub's index and trampoline slot; readouts over fake objects and SEH on bad pointers; the event file; and install refusing every probe in a process without the game's bytes. `static_assert`s pin the v20 layout (343 int32).
+
+### How to test in game
+
+One load per group first (`Threads=1`, then `Races=1`, then `Costs=1` with `Memory=1`), BP and SV, normal play plus a save and a CAS open; read `/native` and the jsonl. Overhead to watch: `Costs` hooks every `Lock_Acquire` and the hot lookups (`0x939100` with a chain walk, `0xAB8540`, `0xC2A570` in `Races`); compare the sim tick time with `Mode=0` in the same load before reading costs.
+
+### Risks
+
+- A mod that patches one of these prologues after we load would overwrite our jump (we only check at start).
+- The return-address swap is invisible to the game, but a stack walker (Frida, crash dumps) shows the leave thunk in place of the caller for an open timed call.
+- Counters written from several threads use interlocked adds; the id chain histogram is sim-thread only (plain adds).

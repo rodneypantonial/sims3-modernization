@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.5"
+#define TS3NATIVE_VERSION "0.10.6"
 
 typedef unsigned char u8;
 
@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 210 int32 (v19).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 343 int32 (v20).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -361,8 +361,52 @@ struct Ts3nCounters {
     LONG objSceneHist[4];         // calls < 0.1 ms, < 1 ms, < 10 ms, >= 10 ms (+0x330)
     LONG lsOtherFns;              // add/remove execute calls with another fn pointer (not counted; first 8 logged)
     LONG lsLogDropped;            // events not written to the -lotstream.jsonl (buffer full or write failed)
+    // v20: [Verify] runtime checks of the mapping-doc inferences (verify.cpp, docs/15 [Verify]), no behaviour change.
+    // *MaxUs / *Max*: highest since the last reset (all-time when nothing resets them); *K: units of 1024 calls
+    LONG vfReady;                 // bit i: probe i of kVf hooked (verify.cpp order), bit 28: readout thread runs
+    volatile LONG vfMode;         // runtime switch (+0x34C): 0 = hooks pass through, 1 = measure
+    LONG vfThread[12][6];         // +0x350, per thread probe: calls on main, sim, other, off the device thread; us total, max us
+    LONG vfSwaps;                 // terrain cell shape swaps 0xC2A840 (docs/38 C1)
+    LONG vfSwapsInRay;            // ... while another thread is inside the ray cast 0xC2A570
+    LONG vfRayCallsK;             // ray casts 0xC2A570
+    LONG vfRayMaxInFlight;        // most threads inside 0xC2A570 at once
+    LONG vfKeyLists;              // GetKeyList 0x4B1AE0 calls (docs/39 R2)
+    LONG vfRegDbs;                // RegisterDatabase 0x4B2D00 calls
+    LONG vfKeyListOverlaps;       // a key list and a registration on two threads at once (counted by the later one)
+    LONG vfIdLookupsK;            // object id lookups 0x939100 (docs/45)
+    LONG vfIdOffSim;              // ... on a thread that is not the sim thread (once the sim thread id is known)
+    LONG vfIdOffSimRet[8];        // +0x494, first 8 distinct return addresses of those
+    LONG vfPkgCalls;              // GetPackageSource 0x4AFFC0, outermost calls (docs/39 R1)
+    LONG vfPkgUs;
+    LONG vfPkgMaxUs;
+    LONG vfPkgWalked;             // package index searches 0x4AA1B0 inside them
+    LONG vfPkgMaxWalked;          // most in one call
+    LONG vfIdChain[6];            // +0x4C8, sim-thread lookups by nodes compared: 0, 1, 2-3, 4-7, 8-15, 16+ (docs/45 O1/O2)
+    LONG vfIdMaxChain;
+    LONG vfIdObjects;             // object count [service+0x1038] at the last lookup
+    LONG vfW2lCallsK;             // Lot_WorldToLocal2D 0xAB8540 (docs/38 C2)
+    LONG vfFindLotCalls;          // WorldManager_FindLotById 0xC60D30 (docs/38 C3)
+    LONG vfTreeRebuilds;          // SpeedTree cluster rebuilds 0x712480 (docs/48 S2)
+    LONG vfTreeMaxPerFrame;       // most between two FrameDb consumes (one per render frame)
+    LONG vfFdbHolds;              // FrameDb_ConsumeAndInterpolate 0x693780 on main (docs/41 S1): its time bounds the +0x48 hold
+    LONG vfFdbHoldUs;
+    LONG vfFdbHoldMaxUs;
+    LONG vfFdbWaits;              // sim-thread 0x593590 + 0x593600 calls (EnterCriticalSection +0x48 inside)
+    LONG vfFdbWaitUs;
+    LONG vfFdbWaitMaxUs;
+    LONG vfUiLock[3][3];          // +0x510, Lock_Acquire(0xFBA5CC) per role main/sim/other: acquires, wait us, max us (docs/47 UI-L1)
+    LONG vfFpsGate;               // 10 FPS cap gate reached at 0xECAA65 (docs/41 P5)
+    LONG vfSimSlice;              // readout: byte [SimService+0x139] (docs/42), -1 no service
+    LONG vfSpeedTreeKB;           // readout: [0x11D8628] / 1024 (docs/34)
+    LONG vfVramMB;                // readout: VRAM MB the game stored, [[0x11CDD10]+0x238] (docs/40 §5)
+    LONG vfRcBytesKB;             // readout: ResourceCache held bytes +0x94, all ResourceCache instances (docs/39)
+    LONG vfRcFlushKB;             // readout: their +0x98
+    LONG vfRcBudgetMB;            // readout: CacheBudget +0x8C of the first one
+    LONG vfDeviceTid;             // readout: device owner thread [[0x11CECC8]+0x10]
+    LONG vfUntracked;             // timed entries not tracked (16 frames open on that thread)
+    LONG vfLogDropped;            // lines not written to the -verify.jsonl
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1135,6 +1179,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "routegate.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
+#include "verify.cpp"
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
@@ -1182,6 +1227,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyIcLockCheck(ini) || keepLog;
         keepLog = ApplyMonoThread(ini) || keepLog;
         keepLog = ApplyLotStream(ini) || keepLog;
+        keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }
