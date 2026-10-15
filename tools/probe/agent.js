@@ -666,6 +666,8 @@ rpc.exports = {
     if (c.readS32() >= 13) f.push('heightReady', 'heightMode', 'heightCalls', 'heightHits', 'heightMisses', 'heightRebuilds',
       'heightMismatches'); // 0.10.2: terrain height cache (docs/20 §4b, +0x1B0..)
     if (c.readS32() >= 14) f.push('gcCheckReady', 'gcOwnerTid', 'gcForeignAllocs', 'gcForeignTid'); // 0.10.2: GC thread check (docs/29 §4.5, +0x1CC..)
+    if (c.readS32() >= 15) f.push('icLockReady', 'icLockEntersK', 'icLockContended', 'icLockWaitUs', 'icLockMaxWaitUs', 'icLockOwnerChanges',
+      'icLockPrevTid', 'icLockLastTid', 'icLockLeaveWaiters', 'icLockCallback'); // 0.10.2: Mono loader lock check (docs/29 §5, +0x1DC..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });

@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 119 int32 (v14).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 129 int32 (v15).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -289,8 +289,19 @@ struct Ts3nCounters {
     LONG gcOwnerTid;              // first thread that reached a GC slow path
     LONG gcForeignAllocs;         // slow-path calls from any other thread (a latent heap race when > 0)
     LONG gcForeignTid;            // last such thread
+    // v15: Mono loader lock 0x11F43A8 check (docs/29 §5, iclock.cpp), measurement only
+    LONG icLockReady;             // bit 0: mono_loader_lock 0xE85020 detoured, bit 1: mono_loader_unlock 0xE85030 detoured
+    LONG icLockEntersK;           // wrapper enters, units of 1024
+    LONG icLockContended;         // enters whose TryEnterCriticalSection failed (another thread held it)
+    LONG icLockWaitUs;            // their total wait, microseconds (QPC)
+    LONG icLockMaxWaitUs;         // longest single wait
+    LONG icLockOwnerChanges;      // enters by a thread other than the previous owner
+    LONG icLockPrevTid;           // owner before the last change
+    LONG icLockLastTid;           // last owner
+    LONG icLockLeaveWaiters;      // unlocks with at least one thread waiting (Leave has to wake it)
+    LONG icLockCallback;          // [0x11EE6CC] (0xDA5970's callback) at the first enter after it was set
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1038,6 +1049,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget) {
 #include "footprint.cpp"
 #include "heightcache.cpp"
 #include "gcthreads.cpp"
+#include "iclock.cpp"
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
@@ -1080,6 +1092,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyFootprintIndex(ini) || keepLog;
         keepLog = ApplyHeightCache(ini) || keepLog;
         keepLog = ApplyGcThreadCheck(ini) || keepLog;
+        keepLog = ApplyIcLockCheck(ini) || keepLog;
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }

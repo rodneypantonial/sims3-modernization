@@ -750,7 +750,7 @@ static void FkCheckSame() {
 }
 
 static void TestSaveCompress() {
-    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 119 * 4, "v14 layout");
+    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 129 * 4 && offsetof(Ts3nCounters, icLockReady) == 0x1DC, "v15 layout");
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);
     g_scCompress = FkCompressWorker; g_scSlotOrig = FkSlot; g_scCommitOrig = FkCommit;
@@ -1133,6 +1133,47 @@ static void TestHeightCache() {
     g_hc = NULL;
 }
 
+// --- loader lock check: counting on a local section, contention from a second thread ---
+static HANDLE g_ilHeld;
+static DWORD WINAPI IlHolder(void*) {
+    IlLock();
+    SetEvent(g_ilHeld);
+    Sleep(40);  // main thread is waiting by now
+    IlUnlock();
+    return 0;
+}
+
+static void TestIcLock() {
+    static CRITICAL_SECTION cs;
+    static DWORD slot;
+    InitializeCriticalSection(&cs);
+    g_ilCs = &cs;
+    g_ilCallbackSlot = &slot;
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    g_ilUsPerTick = 1e6 / (double)f.QuadPart;
+    Ts3nCounters& k = ts3native_counters;
+    const LONG me = (LONG)GetCurrentThreadId();
+    IlLock(); IlLock(); IlUnlock(); IlUnlock();  // recursive, uncontended
+    assert(g_ilEnterLow == 2 && k.icLockContended == 0 && k.icLockLastTid == me && k.icLockOwnerChanges == 0 && k.icLockLeaveWaiters == 0);
+    assert(k.icLockCallback == 0 && g_ilCallerCount >= 1);  // slot still empty; callers noted (inlining decides how many)
+    g_ilHeld = CreateEventW(NULL, TRUE, FALSE, NULL);
+    HANDLE t = CreateThread(NULL, 0, IlHolder, NULL, 0, NULL);
+    WaitForSingleObject(g_ilHeld, INFINITE);
+    slot = 0x1234;
+    IlLock();  // waits ~40 ms for the holder
+    assert(k.icLockContended == 1 && k.icLockWaitUs >= 20000 && k.icLockMaxWaitUs == k.icLockWaitUs);
+    assert(k.icLockOwnerChanges == 2 && k.icLockLastTid == me && k.icLockPrevTid != me && k.icLockPrevTid != 0);
+    assert(k.icLockLeaveWaiters == 1 && k.icLockCallback == 0x1234);  // the holder's unlock had us waiting
+    IlUnlock();
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    CloseHandle(g_ilHeld);
+    for (int i = 0; i < 1020; i++) { IlLock(); IlUnlock(); }  // 4 + 1020 = 1024 enters
+    assert(k.icLockEntersK == 1 && g_ilEnterLow == 0 && k.icLockLeaveWaiters == 1);
+    DeleteCriticalSection(&cs);
+}
+
 int main() {
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -1164,6 +1205,7 @@ int main() {
     TestWaterJps();
     TestSaveCompress();
     TestHeightCache();
+    TestIcLock();
     puts("selftest ok");
     return 0;
 }

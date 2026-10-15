@@ -33,5 +33,21 @@
       ]
     },
     "timeoutMin": 45
+  },
+  {
+    "id": "bp-iclock-soak",
+    "note": "[IcLockCheck]: Mono loader_mutex 0x11F43A8 enters, contended enters, wait us, waiters on unlock, callers; 10 min at speed 3 (docs/29 §5.1)",
+    "asi": "game-copy/ts3native.asi.iclock",
+    "ini": {
+      "IcLockCheck.Enabled": 1
+    },
+    "save": "Baseline-BP",
+    "run": {
+      "soak": {
+        "minutes": 10,
+        "speed": "ultra"
+      }
+    },
+    "timeoutMin": 30
   }
 ]
