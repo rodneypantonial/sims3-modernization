@@ -1,7 +1,8 @@
 // Save-safety test matrix: proves the save-path fixes write the same save as the game, in one load, before a release.
 //   node tools/harness/save-matrix.ts [--cases control,identical,...] [--travel] [--to france|university|future] [--case-timeout 900]
 //   node tools/harness/save-matrix.ts --list            cases and what each checks
-//   node tools/harness/save-matrix.ts --reload-check    second half of case `reload`, after loading its save (printed commands)
+//   node tools/harness/save-matrix.ts --reload-check    second half of case `reload`, after loading its ON save (printed commands)
+//   node tools/harness/save-matrix.ts --reload-check --off   same for its OFF save in a second load; the later check compares both
 //   node tools/harness/save-matrix.ts --self-check      log parsing and diff filtering, no game
 // Needs the probe server and a world in live mode (cycle.ts --save <save>). Never loads, launches or closes the game.
 // Fixes under test, switched at runtime: ts3fixes `fastreftable` (agent patches), ts3native footprint index
@@ -19,7 +20,7 @@ import { readIndex, refpack } from '../extract-assemblies.ts';
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
-  to: { type: 'string', default: 'france' }, 'reload-check': { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
+  to: { type: 'string', default: 'france' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   port: { type: 'string', default: '47891' },
 } });
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -38,6 +39,7 @@ const log = (m: string) => console.log(`${stamp()} ${m}`);
 
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 
+type Check = { name: string; status: 'pass' | 'fail' | 'info' | 'skip'; why: string };
 export type SaveEv = { result: number; travel: string; totalMs: number; backup: string; deferred: number;
   footprint?: { verify: string; mismatches: number; mode: number; fallbacks: number }; compressMismatches?: number;
   mismatchLines: number; flush?: { calls: number; files: number; fails: number; ms: number } };
@@ -85,6 +87,23 @@ export function assertSafeName(n: string) {
   if (!n.startsWith('Matrix-')) throw new Error(`refusing to write save ${n}: matrix saves start with Matrix-`);
 }
 
+// ScriptError_*.xml -> signature: the error text before the assembly list, numbers/addresses masked (ids differ per load)
+export function errSig(xml: string): string {
+  const body = (xml.match(/<Content>([\s\S]*?)(?:Loaded Assemblies:|<\/Content>)/)?.[1] ?? xml).replace(/0x[0-9a-f]+/gi, '#').replace(/\d+/g, '#');
+  return body.split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 8).join(' | ');
+}
+// reload verdict: an error that also appears after loading the OFF save is the game's, not ours (2026-10-14 ReadBook)
+export type ReloadSide = { save: string; households: string[]; files: string[]; sigs: string[] };
+export function compareReload(on: ReloadSide, off: ReloadSide): Check[] {
+  const offSigs = new Set(off.sigs), fresh = [...new Set(on.sigs.filter(x => !offSigs.has(x)))];
+  const same = JSON.stringify(on.households) === JSON.stringify(off.households);
+  return [
+    { name: 'ON and OFF households', status: same ? 'pass' : 'fail', why: same ? `${on.households.length} households in both` : `ON only ${on.households.filter(h => !off.households.includes(h)).join(', ') || '-'}; OFF only ${off.households.filter(h => !on.households.includes(h)).join(', ') || '-'}` },
+    { name: 'ScriptError files per save', status: 'info', why: `ON ${on.files.length}, OFF ${off.files.length}` },
+    { name: 'new errors with fixes on', status: fresh.length ? 'fail' : 'pass', why: fresh.length ? `${fresh.length} not seen with OFF: ${fresh.map(x => x.slice(0, 150)).join('; ')}` : `0 (ON ${new Set(on.sigs).size} distinct, all also with OFF)` },
+  ];
+}
+
 if (values['self-check']) {
   const assert = (await import('node:assert')).strict;
   const text = [
@@ -111,6 +130,14 @@ if (values['self-check']) {
   const j = judgeDiff(d, new Set(['d84e7fc6', 'raw:thumb.jpg']));
   assert.equal(j.ok, false); assert.deepEqual(j.ignored.sort(), ['d84e7fc6', 'raw:thumb.jpg']); assert.equal(j.bad.length, 2);
   assert.equal(judgeDiff(differingTypes(A, A), new Set()).ok, true);
+  const xe = (t: string) => `<NRaas.ErrorTrap>\n<Content>\n\n${t}\n\nLoaded Assemblies:\n Ts3Fixes\n</Content>`;
+  assert.equal(errSig(xe('Destroyed Object Found: Glass 0x1A2B id 42')), errSig(xe('Destroyed Object Found: Glass 0xFFFF id 7')));
+  const side = (sigs: string[], hh = ['A:2']) => ({ save: 's', households: hh, files: sigs.map((_, i) => `f${i}`), sigs });
+  const book = errSig(xe('ReadBook: no carry state machine')), ours = errSig(xe('NullReferenceException at Ts3Fixes.X'));
+  const v = (c: Check[], n: string) => c.find(x => x.name === n)!.status;
+  assert.equal(v(compareReload(side([book]), side([book, book])), 'new errors with fixes on'), 'pass');
+  assert.equal(v(compareReload(side([book, ours]), side([book])), 'new errors with fixes on'), 'fail');
+  assert.equal(v(compareReload(side([]), side([], ['B:1'])), 'ON and OFF households'), 'fail');
   assert.throws(() => assertSafeName('Baseline-BP')); assert.throws(() => assertSafeName('MySave')); assertSafeName('Matrix-BP-off-1');
   console.log('self-check ok');
   process.exit(0);
@@ -187,7 +214,6 @@ const allOn = Object.fromEntries(FIXES.map(f => [f, true])) as Record<Fix, boole
 
 // ---------------------------------------------------------------- saves
 
-type Check = { name: string; status: 'pass' | 'fail' | 'info' | 'skip'; why: string };
 type SaveRec = { name: string; ok: boolean; error?: string; wallMs: number; ev?: SaveEv; before: Counters; after: Counters; off: number };
 let world = '';
 function nextName(label: string): string {
@@ -317,6 +343,10 @@ async function householdsNow() {
   return { households: h.map((x: any) => `${x.name}:${x.members}`).sort(), sims_in_world: (await ag('travel_state')).result?.sims_in_world ?? null };
 }
 
+function printReload(name: string, flag: string) {
+  console.log(`\nreload: run these yourself (restart closes the game):\n  node tools/harness/cycle.ts --restart\n  python tools/probe/ts3probe.py serve --launch\n  node tools/harness/cycle.ts --save ${name}.sims3\n  node tools/harness/save-matrix.ts --reload-check${flag}\n`);
+}
+
 const CASES: Case[] = [
   { id: 'control', desc: 'two saves with all fixes off; the resource types that differ are naturally unstable in this world (identical/per-fix ignore exactly those)', run: async () => {
     const fixes = await setFixes({});
@@ -420,13 +450,15 @@ const CASES: Case[] = [
       : { name: 'footprint verify ran', status: 'skip', why: 'verify off: set [FootprintIndex] Verify=1 in ts3native.ini (read at game start only)' });
     return { fixes, saves: [s], checks };
   } },
-  { id: 'reload', desc: 'fixes on: save, then (after you restart and load it) households match, 60 s at speed 3, no new ScriptError files, game alive', run: async () => {
+  { id: 'reload', desc: 'paused: save all off, then all on; load each (two restarts): households match, 60 s at speed 3, game alive; FAIL only on ScriptErrors with ON that OFF does not have', run: async () => {
+    await setFixes({});
+    const a = await save('reload-off');
     const fixes = await setFixes(allOn);
-    const s = await save('reload');
+    const s = await save('reload-on');
     const exp = await householdsNow();
-    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp }, null, 1));
-    console.log(`\nreload: run these yourself (restart closes the game):\n  node tools/harness/cycle.ts --restart\n  python tools/probe/ts3probe.py serve --launch\n  node tools/harness/cycle.ts --save ${s.name}.sims3\n  node tools/harness/save-matrix.ts --reload-check\n`);
-    return { fixes, saves: [s], checks: [...missingCheck(fixes, [...FIXES]), ...saveChecks(s)], pending: true };
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, on: { save: s.name }, off: { save: a.name } }, null, 1));
+    printReload(s.name, '');
+    return { fixes, saves: [a, s], checks: [...missingCheck(fixes, [...FIXES]), ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
   { id: 'travel', optIn: true, timeoutS: 3600, desc: 'fixes on: vacation (travel save), save in the vacation world, travel home (travel save), save at home', run: async () => {
     const fixes = await setFixes(allOn);
@@ -499,10 +531,14 @@ if (values['reload-check']) {
   const p = existsSync(PENDING) ? JSON.parse(readFileSync(PENDING, 'utf8')) : null;
   if (!p) { console.error(`no ${PENDING}: run case reload first`); process.exit(2); }
   const alive = watchGame(() => { record({ id: 'reload', desc: 'reload check' }, null, 'game died', null, null); writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload check, build ${build}`); });
+  const side = values.off ? 'off' : 'on', other = values.off ? 'on' : 'off';
+  p.on ??= { save: p.save }; // pending file from before the OFF save existed
+  const target: string = p[side]?.save;
+  if (!target) { console.error(`no ${side} save in ${PENDING}: run case reload again`); process.exit(2); }
   const checks: Check[] = [];
   // save_name stays null after load_save until the first save; load_file is the loaded path
   const name = st.result.save_name ?? String(st.result.load_file ?? '').split(/[\\/]/).pop()?.replace(/\.sims3$/, '');
-  checks.push({ name: 'loaded the reload save', status: name === p.save ? 'pass' : 'fail', why: `loaded ${name}, expected ${p.save}` });
+  checks.push({ name: 'loaded the reload save', status: name === target ? 'pass' : 'fail', why: `loaded ${name}, expected ${target}` });
   const now = await householdsNow();
   const miss = p.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !p.expected.households.includes(h));
   checks.push({ name: 'households and members', status: miss.length || extra.length ? 'fail' : 'pass', why: miss.length || extra.length ? `missing ${miss.join(', ') || '-'}; new ${extra.join(', ') || '-'}` : `${now.households.length} households match` });
@@ -514,12 +550,18 @@ if (values['reload-check']) {
   const t = (await ag('time')).result;
   await ag('autopilot', { enabled: false }); await pause();
   checks.push({ name: 'sim clock runs', status: t?.minutes_total ? 'pass' : 'fail', why: t ? `day ${t.day_number} ${t.clock}` : 'time: no answer' });
-  const errs = readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t);
-  checks.push({ name: 'no new ScriptError files', status: errs.length ? 'fail' : 'pass', why: errs.length ? errs.join(', ') : `none since the save at ${new Date(p.t).toISOString().slice(11, 19)}` });
+  // files since the save, minus those the other load already counted (both loads come after the save)
+  const errs = readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t && !(p[other]?.files ?? []).includes(f));
+  checks.push({ name: `ScriptError files (${side.toUpperCase()})`, status: 'info', why: errs.length ? errs.join(', ') : `none since the save at ${new Date(p.t).toISOString().slice(11, 19)}` });
   await alive.check();
   checks.push({ name: 'game alive', status: (await ag('game_state')).ok ? 'pass' : 'fail', why: 'agent answers' });
-  record({ id: 'reload', desc: `reload check of ${p.save}` }, { fixes: {}, saves: [], checks }, null, before, await counters());
-  process.exit(writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload check of ${p.save}, build ${build}`) ? 1 : 0);
+  p[side] = { save: target, households: now.households, files: errs, sigs: errs.map(f => errSig(readFileSync(join(USER_DIR, f), 'utf8'))) };
+  writeFileSync(PENDING, JSON.stringify(p, null, 1));
+  const done = !!p[other]?.sigs;
+  if (done) checks.push(...compareReload(p.on, p.off));
+  else if (p[other]?.save) printReload(p[other].save, values.off ? '' : ' --off');
+  record({ id: 'reload', desc: `reload check of ${target}` }, { fixes: {}, saves: [], checks, pending: !done }, null, before, await counters());
+  process.exit(writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload check of ${target} (${side.toUpperCase()}), build ${build}`) ? 1 : 0);
 }
 
 let want = values.cases ? values.cases.split(',').map(s => s.trim()) : CASES.filter(c => !c.optIn || values.travel).map(c => c.id);
