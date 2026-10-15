@@ -7,8 +7,11 @@ using Sims3.Gameplay.Academics;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.EventSystem;
 using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Moving;
 using Sims3.Gameplay.Objects.Miscellaneous;
+using Sims3.Gameplay.Tutorial;
 using Sims3.Gameplay.Visa;
 using Sims3.SimIFace;
 
@@ -120,10 +123,146 @@ namespace Ts3Agent
             return r;
         }
 
-        // travel_university {days?}: the phone's "Enroll for University" path: AcademicCareer.EnrollInAcademicCareer (opens the
-        // enrolment dialog: answer it with auto_dialog / respond_dialog), then TravelUtil.TriggerTravelToUniversityWorld (moving
-        // van). days overrides the van's trip length (default: the chosen term length x 7). Runs as a game task (modal dialog).
+        static AcademicDegreeNames DegreeArg(string name)
+        {
+            string n = name.Replace("_", "").Replace(" ", "");
+            foreach (AcademicDegreeNames d in Enum.GetValues(typeof(AcademicDegreeNames)))
+                if (d > AcademicDegreeNames.Undefined && d < AcademicDegreeNames.MaxDegreeNames && string.Equals(d.ToString(), n, StringComparison.OrdinalIgnoreCase))
+                    return d;
+            throw new McpException("degree must be business, technology, science, fine_arts, communications or phys_ed");
+        }
+
+        // EnrollmentDialog.UpdateFunds for one Sim: what the term costs minus scholarship / grant (negative = money back).
+        static int TuitionFor(SimDescription sd, AcademicDegreeNames degree, uint courseLoad, int terms)
+        {
+            AcademicDegreeManager dm = sd.CareerManager.DegreeManager;
+            float cost = AcademicDegreeManager.GetStaticElement(degree).CostPerCredit * courseLoad * terms;
+            FinancialAidtype aid = dm.GetFinacialAidType();
+            bool grant = dm.DoesQualifyForGrant(sd);
+            int aidAmount = 0;
+            if (aid == FinancialAidtype.HonorsScholarship) aidAmount = AcademicDegreeManager.HonorsScholarshipAmount() + (int)cost;
+            else if (aid == FinancialAidtype.FullScholarship || aid == FinancialAidtype.PartialScholarship)
+            {
+                aidAmount = (aid == FinancialAidtype.FullScholarship ? AcademicDegreeManager.FullScholarshipAmount() : AcademicDegreeManager.PartialScholarshipAmount()) * terms;
+                if (grant && AcademicDegreeManager.NeedBasedGrantAmount() > aidAmount) aidAmount = AcademicDegreeManager.NeedBasedGrantAmount();
+            }
+            else if (grant) aidAmount = AcademicDegreeManager.NeedBasedGrantAmount();
+            return (int)cost - aidAmount;
+        }
+
+        // travel_university {sims?, degree?, course_load? (1), terms? (1), days?, dialog?}: enrols without the enrolment dialog,
+        // the way its accept path does (AcademicCareer.EnrollInAcademicCareer after EnrollmentDialog.Show): per Sim
+        // DegreeManager.SetEnrollmentData + kEnrolledInUniversity event, GlobalTermLength, PlayerMadeTravelRequest, then
+        // TravelUtil.TriggerTravelToUniversityWorld (moving van) with the dialog's tuition. sims default: the active Sim alone
+        // (the dialog's preselection); degree default: each Sim's last studied degree, else Business. dialog: true = old path.
         static object TravelUniversity(Args a)
+        {
+            if (a.Bool("dialog", false)) return TravelUniversityDialog(a);
+            if (GameUtils.IsUniversityWorld()) throw new McpException("already at University; travel_home first");
+            CheckCanLeave();
+            if (!GameUtils.IsInstalled(ProductVersion.EP9)) throw new McpException("University Life is not installed");
+            if (TravelUtil.PlayerMadeTravelRequest) throw new McpException("another trip is already requested");
+            if (MovingSituation.MovingInProgress) throw new McpException("a household move is in progress");
+            if (IntroTutorial.IsRunning) throw new McpException("the intro tutorial is running");
+            Sim active = Util.ActiveSim();
+            Household hh = active.Household;
+            if (hh == null || hh != Household.ActiveHousehold || hh.LotHome == null)
+                throw new McpException("the active household must live on a home lot");
+            int terms = (int)a.Double("terms", 1);
+            if (terms < 1 || terms > 2) throw new McpException("terms must be 1 or 2 (the dialog's choices)");
+            int courseLoadArg = (int)a.Double("course_load", 1);
+            if (courseLoadArg < 1 || courseLoadArg > 4) throw new McpException("course_load must be 1 to 4");
+            uint courseLoad = (uint)courseLoadArg;
+            bool fixedDegree = a.Has("degree");
+            AcademicDegreeNames degreeArg = fixedDegree ? DegreeArg(a.Str("degree")) : AcademicDegreeNames.Undefined;
+            int days = a.Has("days") ? (int)a.Double("days") : 0;
+
+            List<Sim> wanted = new List<Sim>();
+            List<object> names = a.List("sims");
+            if (names == null) wanted.Add(active);
+            else foreach (object n in names)
+            {
+                Dictionary<string, object> d = Util.Obj();
+                d["sim"] = n;
+                Sim s = Util.FindSim(new Args(d), "sim");
+                if (!wanted.Contains(s)) wanted.Add(s);
+            }
+            List<SimDescription> students = new List<SimDescription>();
+            List<AcademicDegreeNames> degrees = new List<AcademicDegreeNames>();
+            List<object> plan = new List<object>();
+            int tuition = 0;
+            foreach (Sim s in wanted)
+            {
+                SimDescription sd = s.SimDescription;
+                if (s.Household != hh || Household.RoommateManager.IsNPCRoommate(sd)) throw new McpException(s.FullName + " is not in the active household");
+                if (!sd.YoungAdultOrAdult) throw new McpException(s.FullName + " must be a young adult or adult");
+                if (sd.CareerManager == null || sd.CareerManager.DegreeManager == null) throw new McpException(s.FullName + " has no degree manager");
+                GreyedOutTooltipCallback why = null;
+                if (!TravelUtil.CanSimTriggerTravelToUniversityWorld(s, ref why))
+                    throw new McpException(s.FullName + " cannot go to University now" + (why != null ? ": " + why() : ""));
+                AcademicDegreeNames degree = degreeArg;
+                if (!fixedDegree)
+                {
+                    degree = (AcademicDegreeNames)sd.LastStudiedDegree;
+                    if (degree <= AcademicDegreeNames.Undefined || degree >= AcademicDegreeNames.MaxDegreeNames) degree = AcademicDegreeNames.Business;
+                }
+                if (AcademicDegreeManager.GetStaticElement(degree) == null) throw new McpException("no degree data for " + degree);
+                if (sd.CareerManager.DegreeManager.HasCompletedDegree(degree)) throw new McpException(s.FullName + " already has the " + degree + " degree");
+                int cost = TuitionFor(sd, degree, courseLoad, terms);
+                tuition += cost;
+                students.Add(sd);
+                degrees.Add(degree);
+                plan.Add(s.FullName + ": " + degree + ", tuition " + cost);
+            }
+            if (hh.FamilyFunds < tuition) throw new McpException("household funds " + hh.FamilyFunds + " < tuition " + tuition);
+
+            // Same steps as the accept path, minus the modal dialogs (EnrollmentDialog, its AcceptCancelDialog, the SUAT note).
+            RunAsync("travel_university", delegate
+            {
+                TravelUtil.PlayerMadeTravelRequest = true;
+                bool queued = false;
+                try
+                {
+                    for (int i = 0; i < students.Count; i++)
+                    {
+                        students[i].CareerManager.DegreeManager.SetEnrollmentData(degrees[i], courseLoad);
+                        EventTracker.SendEvent(new AcademicEvent(EventTypeId.kEnrolledInUniversity, students[i].CreatedSim, degrees[i]));
+                    }
+                    AcademicCareer.GlobalTermLength = (AcademicCareer.TermLength)terms;
+                    TravelUtil.TriggerTravelToUniversityWorld(students, tuition);
+                    foreach (SimDescription sd in students)
+                    {
+                        if (sd.CreatedSim == null) continue;
+                        foreach (InteractionInstance i in sd.CreatedSim.InteractionQueue.InteractionList)
+                        {
+                            TravelUtil.SitInMovingVanToTriggerTravelToUniversity van = i as TravelUtil.SitInMovingVanToTriggerTravelToUniversity;
+                            if (van == null) continue;
+                            queued = true;
+                            if (days > 0) van.TravelDuration = days;
+                        }
+                    }
+                    if (!queued) throw new Exception("TriggerTravelToUniversityWorld queued no moving van");
+                }
+                finally
+                {
+                    // the van's Run/Cleanup clears it; without a van nothing would, and every later trip is greyed out
+                    if (!queued) TravelUtil.PlayerMadeTravelRequest = false;
+                }
+            });
+            Dictionary<string, object> r = Util.Obj();
+            r["enrolling"] = plan;
+            r["terms"] = terms;
+            r["course_load"] = courseLoadArg;
+            r["tuition"] = tuition;
+            r["days"] = days > 0 ? (object)days : terms * 7;
+            return r;
+        }
+
+        // travel_university {dialog: true, days?}: the phone's "Enroll for University" path: AcademicCareer.EnrollInAcademicCareer
+        // (opens the enrolment dialog: answer it with auto_dialog / respond_dialog), then TravelUtil.TriggerTravelToUniversityWorld
+        // (moving van). days overrides the van's trip length (default: the chosen term length x 7). Runs as a game task (modal
+        // dialog). Crashed once 6 s after the dialog (PLAN.md, 2026-10-15 15:38 PHT).
+        static object TravelUniversityDialog(Args a)
         {
             CheckCanLeave();
             Sim lead = Util.ActiveSim();
