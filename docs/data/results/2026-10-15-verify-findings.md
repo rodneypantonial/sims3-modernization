@@ -1,0 +1,42 @@
+# Verify run findings, 2026-10-15
+
+Queue `verify` (docs/51): `bp-verify` PASS (9.2 min), `ip-verify` FAIL (game froze during the `thumbnails` step, heartbeat lost 14:29:47 UTC, no EA xcpt log; the queue killed it). Build `game-copy/ts3native.asi.verify` (0.10.6, counters v20, `cc9c0b15dfe1`), all `[Verify]` groups on, main-thread sampler on (2,991 main samples). Window not in front, so fps was capped: thread and race counts are valid, timings are not comparable with earlier runs. Counters are cumulative from game start, so they include the world load.
+
+Raw dumps: `probe-out/queue/verify-2026-10-15-{bp,ip}-verify-native.json`. Mechanical verdicts were written into docs/51 by `verify-verdicts.ts --write` (12 rows); the rows below were read by hand.
+
+## Confirmed
+
+| Claim | Doc | Evidence (BP / IP) |
+|---|---|---|
+| Thumbnail texture create `0xD5D910` runs on the sim thread, off the device thread | 43, fix #4 | Sim 29 / 9 calls (`OffDevice` same), max 89.7 ms / 7.5 ms. The `thumbnails` step got no reply in BP and froze the game in IP [measured; freeze cause inferred] |
+| Render-job bodies can run on the sim thread (sim pump takes shared-queue jobs) | 46, fix #21 | main cull `0x6F1B00` Sim 75 / 50, sort `0x6F1D10` Sim 118 / 96, shadow culls 71+45 / 41+13; `ExecuteJob` on sim 55,414 / 45,836 jobs |
+| The package probe walks every package on each cache miss | 39 R1, fix #9 | `GetPackageSource` 2.38M / 1.21M calls, 131.6 s / 67.4 s total, max 227 ms / 65 ms; 334M / 153M index searches = ~140 packages per call, max 263 |
+| The object id hash (1,033 buckets) is overloaded | 45, fix #22 | 11,813 / 11,718 objects (~11.4 per bucket); most lookups walk 8-15 entries (21.0M of 43.1M in BP), max chain 25 |
+| Texture create `0x619540`/`0x60D290`, `0x6F3DC0`, PendingTextures drain `0x50A860` run on main only | 40, 46, 47 | Sim 0 and Other 0 in both worlds |
+| Async load completion `0x7294F0` runs on main | 39 | Main 167,159, Sim 0, Other 0 |
+| The game stores 0 for VRAM under DXVK | 37 C1, 40 | `vfMemVramBytes` 0 in both worlds |
+| Device API wrapper is a large main-thread cost | 37, 40 | 14.9% of main samples in `0x60E000-0x61B000` |
+
+## Not seen in this run (no evidence yet, not refuted)
+
+| Claim | Doc | Evidence |
+|---|---|---|
+| Terrain shape swap while a route ray is in flight | 38 C1, fix #1 | 128 swaps, 0 overlaps |
+| `GetKeyList` overlapping `RegisterDatabase` | 39 R2, fix #2 | 2,045 calls, 0 overlaps |
+| Object id lookups from non-sim threads | 45, fix #24 | 0 (async routing was off) |
+
+## Refuted or odd
+
+- **10 FPS cap gate `0xECAA65`:** reached 0 times in both runs, so it does not fire in live mode (docs/41 P5).
+- **I-41-1:** refuted by `verify-verdicts.ts` (0.20% of main samples in `0x611680-0x611800`).
+- **Readouts to fix in the probe:** `vfMemSpeedTreeBytes` is negative (-10,057 / -9,373 KB), so `[0x11D8628]` is not a plain live-bytes total or is read wrong. `vfMemResCacheBudgetBytes` reads 15.7 MB, which is the AnimationCache size, not the 200 MB ResourceCache budget; the ResourceCache holds 442 / 389 MB.
+- **UI lock `0xFBA5CC`:** 0 calls on every thread; one `vfReady` bit is clear, so that probe was most likely not hooked. Fix #28 is still unmeasured.
+- **FrameDb:** main consume max 1.19 s and sim wait max 1.17 s, both most likely during the world load; the totals (25.8 s / 4.0 s in BP) cover the load too. Needs a live-only window.
+
+## Next
+
+1. Fix #4 (thumbnail texture race) is now the top crash fix: defer `0xD5D910` to the device thread. Add a repro that does not hang the agent (a timeout on the step).
+2. Fix #9 (key-to-package map) and #22 (bigger id hash) have measured costs; build them with switches and A/B.
+3. Fix the SpeedTree, cache budget and UI lock readouts, then rerun with a live-only counter reset after the load.
+</content>
+</invoke>

@@ -38,6 +38,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Verify probe built 2026-10-15 (not run in game):** ts3native 0.10.6, counters v20 `[Verify]` (27 probes: threads, races, costs, memory; all off by default), parked at `game-copy/ts3native.asi.verify` (sha `cc9c0b15dfe1`); `out/` stays `dd8c43a7a854`. Field-to-key map in docs/15 `[Verify]`; claims and rules in docs/51; verdicts via `node tools/harness/verify-verdicts.ts --run <run> --write`. Not built: ResourceCache texture share (no per-type count). `[HeightCache]`/`[RouteGate]`/`[RouteAsync]` take some of the same addresses: keep them off in verify jobs. `Costs=1` hooks every `Lock_Acquire`: compare tick time with `Mode=0` before trusting costs. The `thumbnails` step may crash (it hits the suspected race on purpose).
 
+**Verify run 2026-10-15 (docs/data/results/2026-10-15-verify-findings.md):** BP PASS, IP froze in the `thumbnails` step. Confirmed: thumbnail texture create `0xD5D910` on the sim thread (fix #4, now top crash fix), render jobs on the sim thread (#21), package probe ~140 packages per miss, 131 s total in BP (#9), object id hash ~11 per bucket, chains 8-15 (#22), VRAM stored as 0 under DXVK. Not seen: terrain swap race (#1), GetKeyList overlap (#2), off-sim id lookups. 10 FPS gate never reached. Readouts to fix: SpeedTree bytes, cache budget, UI lock probe not hooked.
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)

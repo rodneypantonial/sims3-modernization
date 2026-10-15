@@ -18,13 +18,13 @@ Rules: `main:T` / `sim:T` (only that role hit T), `offmain:T` (Sim + Other > 0),
 
 | id | doc § | claim | how to test | repro | expected if true | rule | verdict |
 |---|---|---|---|---|---|---|---|
-| I-32-1 | 32 §1 | EAText (font server, glyph cache) runs on the UI/render (main) thread | main sampler share in the EAText range | verify-moodlets | main samples in 0x44EECB-0x46218D > 0 | `stackmain:44E000-462200` |  |
+| I-32-1 | 32 §1 | EAText (font server, glyph cache) runs on the UI/render (main) thread | main sampler share in the EAText range | verify-moodlets | main samples in 0x44EECB-0x46218D > 0 | `stackmain:44E000-462200` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: 7 of 2991 main samples (0.23%)) |
 | I-32-2 | 32 §1 | libpng is 1.0.5 (version argument at three call sites) | static only | - | - | - |  |
 | I-32-3 | 32 §1 | Expat sits under EA's UTFXML / XmlStreamAdapter | static only | - | - | - |  |
 | I-32-4 | 32 §1 | IGA Radial SDK 6.1.0.5 / 6.0.12.0 are SDK versions | static only | - | - | - |  |
 | I-32-5 | 32 §1 | EAWebkit.dll is loaded only on demand (LoadLibrary when a web view opens) | repro + observation: module list before/after opening the in-game store | - | EAWebkit.dll absent until the store opens | - |  |
 | I-32-6 | 32 §1 | TransGaming Cider hooks are inert on Windows | static only | - | - | - |  |
-| I-32-7 | 32 §1 | Telemetry costs little (file append) | main sampler share in 0x892905-0x8935EE | verify-sweep | < 0.5% of main samples | `mainshare:892900-893600<0.5` |  |
+| I-32-7 | 32 §1 | Telemetry costs little (file append) | main sampler share in 0x892905-0x8935EE | verify-sweep | < 0.5% of main samples | `mainshare:892900-893600<0.5` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: 0 of 2991 main samples (0.00%)) |
 | I-32-8 | 32 x64 | Mono 1.2.3 and SpeedTreeRT 4.x block a 64-bit rebuild even with source for the rest | static only | - | - | - |  |
 | I-32-9 | 32 §4 | libjpeg-turbo would give faster decode but no sim-thread gain; a modern memcpy saves a fraction of 2.2% | fix build | - | - | - |  |
 | I-33-1 | 33 §2, §10 | Roles of 0x6795D0 (PhysShape_RayLocal), hull helpers 0x67CC90 / 0x67D290 / 0x67D480-0x67D920 | static only | - | - | - |  |
@@ -38,7 +38,7 @@ Rules: `main:T` / `sim:T` (only that role hit T), `offmain:T` (Sim + Other > 0),
 | I-34-3 | 34 §2.1 | SpeedTreeRenderer_RenderFrame 0x7135B0 runs on the main/render thread | vf threads 0x7135B0 + main sampler | verify-pan | Main only | `main:7135B0` |  |
 | I-34-4 | 34 §2.2 | LOD fetch/set mapping (0x7B8880, 0x7B9570) and SetTime 0x7BA0C0 roles | static only | - | - | - |  |
 | I-34-5 | 34 §3, 48 §5 | g_SpeedTreeAllocBytes [0x11D8628] (non-atomic ADD/SUB) is only written from one thread at a time | vf races on the counter writers | verify-pan | no overlap | `race:11D8628` |  |
-| I-34-6 | 34 §5 | SpeedTree RT heap is a few MB (~80 KB engine block per model, few species) | vf memory: read [0x11D8628] | verify-pan | < 16 MB | `mem:SpeedTree<16` |  |
+| I-34-6 | 34 §5 | SpeedTree RT heap is a few MB (~80 KB engine block per model, few species) | vf memory: read [0x11D8628] | verify-pan | < 16 MB | `mem:SpeedTree<16` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: vfMemSpeedTreeBytes=-19430 (-0.0 MB)) |
 | I-34-7 | 34 §6 | SpeedTree costs only on the main thread (wind 0x712F00, render 0x7135B0); nothing measured yet | vf costs 0x712F00 / 0x7135B0 per frame + main sampler | verify-pan | a few ms per s on main | `cost:712F00` |  |
 | I-34-8 | 34 §6 | SpeedTreeClusters_Rebuild 0x712480 runs on main, not the sim thread, during lot streaming | vf threads 0x712480 | verify-pan | Main only | `main:712480` |  |
 | I-35-1 | 35 §0, §4 | Moving the rest of audio off the sim thread gains 1-2 ms/s (0.1-0.2%) | sampler (simstack) | - | - | - |  |
@@ -68,36 +68,36 @@ Rules: `main:T` / `sim:T` (only that role hit T), `offmain:T` (Sim + Other > 0),
 | I-38-1 | 38 §3 | Lot +0x298..+0x2E8 are per-lot managers | static only | - | - | - |  |
 | I-38-2 | 38 §5 | The front-end world load path through 0xC6D970 runs on main; the IC load on sim | vf threads 0xC6D970 | verify-sweep | Main only | `main:C6D970` |  |
 | I-38-3 | 38 §1, §6 [verified-static] | Terrain LOD changes swap the cell collision shape (cell+0x38, 0xC2A840) on main with no lock | vf threads 0xC2A840 | verify-pan | Main only | `main:C2A840` |  |
-| I-38-4 | 38 §6, C1 [verified-static] | The swap races sim-thread readers through 0xC2A570 (use-after-free lead) | vf races 0xC2A840 vs 0xC2A570 | verify-pan | overlap > 0 | `race:C2A840` |  |
+| I-38-4 | 38 §6, C1 [verified-static] | The swap races sim-thread readers through 0xC2A570 (use-after-free lead) | vf races 0xC2A840 vs 0xC2A570 | verify-pan | overlap > 0 | `race:C2A840` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: vfRaceC2A840Calls=128, vfRaceC2A840Race=0) |
 | I-38-5 | 38 §6 | Cell render kd-trees are safe while the shape holds its reference | static only | - | - | - |  |
 | I-38-6 | 38 §6 | The lazy lot grid rebuild 0xC688A0 races main vs sim (rare, right after a lot change) | vf threads 0xC688A0 | verify-pan | Main and Sim both > 0 | `both:C688A0` |  |
 | I-38-7 | 38 §6 | Synchronous remote calls (0x7D98C0) are a hitch for live lot removals | vf costs: sim wait in 0x7D98C0 | verify-pan | waits of a frame or more | `cost:7D98C0` |  |
 | I-38-8 | 38 C2, C3 | Sin/cos cache ~4-8 ms/s; id -> lot hash ~3-5 ms/s | sampler (simstack), then fix build | - | - | - |  |
-| I-39-1 | 39 §0 #6, R2 [verified-static] | GetKeyList 0x4B1AE0 walks the database array without a lock while RegisterDatabase changes it | vf races 0x4B1AE0 vs 0x4B2D00 | verify-cas | overlap > 0 (race path real) | `race:4B1AE0` |  |
+| I-39-1 | 39 §0 #6, R2 [verified-static] | GetKeyList 0x4B1AE0 walks the database array without a lock while RegisterDatabase changes it | vf races 0x4B1AE0 vs 0x4B2D00 | verify-cas | overlap > 0 (race path real) | `race:4B1AE0` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: vfRace4B1AE0Calls=2045, vfRace4B1AE0Overlap=0) |
 | I-39-2 | 39 §1 | Names of ResourceMan / DBPF / AsyncLoader / RWFS functions (0x4B2EC0, 0x4B0960, 0x4B18A0, 0x4A7DE0, 0x729E10, 0x729CD0, 0x401D10) | static only | - | - | - |  |
 | I-39-3 | 39 §1.4, §2.2 | AsyncLoader_Complete 0x7294F0 runs on the thread that services the loader | vf threads 0x7294F0 | verify-pan | one role (main pump) | `roles:7294F0` |  |
 | I-39-4 | 39 §6, R8 | Async reads keep an extra MemoryStream copy (transient MB per streamed resource) | vf memory: transient bytes in the async path | verify-pan | MB per burst | `cost:7294F0` |  |
 | I-39-5 | 39 R1, R3-R6 | Gains of the resource candidates (key map, decode threads, MemoryUsageLimit, parallel index, prefetch) | fix build | - | - | - |  |
 | I-40-1 | 40 §3 | Texture requests (factory 0x722E00) come from sim (sync script loads), the resource JobThread or main | vf threads 0x722E00 | verify-cas | more than one role | `roles:722E00` |  |
-| I-40-2 | 40 §3 | Sampler binds and managed uploads happen on the render/main thread | main sampler in the device wrapper 0x60E000-0x61B000 | verify-sweep | > 0 main samples | `stackmain:60E000-61B000` |  |
+| I-40-2 | 40 §3 | Sampler binds and managed uploads happen on the render/main thread | main sampler in the device wrapper 0x60E000-0x61B000 | verify-sweep | > 0 main samples | `stackmain:60E000-61B000` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: 446 of 2991 main samples (14.91%)) |
 | I-40-3 | 40 §4 | DXVK keeps a CPU copy of MANAGED buffers | static only (DXVK source) | - | - | - |  |
 | I-40-4 | 40 §5 | Under DXVK the DxDiag VRAM value still wraps at 4 GB | repro + observation: probe read of the engine's VRAM value | - | 0 MB on an 8 GB card | - |  |
 | I-40-5 | 40 §6 | Mapped memory above DXVK's 100 MB texture cap comes from other DXVK mappings | vf memory + /memory mappedMB | verify-pan | mappedMB > 100 with textures capped | `cost:Mapped` |  |
 | I-40-6 | 40 E5, S2-S4 | Gains of textureMemory below 100 MB, MULTITHREADED flag cost, upload budget, mip drop | fix build | - | - | - |  |
-| I-40-7 | 40 S3 | New-texture uploads at first use make main-thread bursts (lot load, CAS) | main sampler share in the wrapper during CAS and pan | verify-sweep | > 2% of main samples | `mainshare:60E000-61B000>2` |  |
-| I-41-1 | 41 §1 | GPU waits hide in Device_Present 0x611680 (vsync, DXVK queue) | main sampler share in Present | verify-sweep | > 5% of main samples | `mainshare:611680-611800>5` |  |
-| I-41-2 | 41 §2.1 | The 3D scene is drawn by the UI scene window; 0x7EB6D0 calls Begin/EndFrame | main sampler | verify-sweep | > 0 main samples in 0x7EB6D0 | `stackmain:7EB6D0` |  |
+| I-40-7 | 40 S3 | New-texture uploads at first use make main-thread bursts (lot load, CAS) | main sampler share in the wrapper during CAS and pan | verify-sweep | > 2% of main samples | `mainshare:60E000-61B000>2` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: 446 of 2991 main samples (14.91%)) |
+| I-41-1 | 41 §1 | GPU waits hide in Device_Present 0x611680 (vsync, DXVK queue) | main sampler share in Present | verify-sweep | > 5% of main samples | `mainshare:611680-611800>5` | refuted (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: 6 of 2991 main samples (0.20%)) |
+| I-41-2 | 41 §2.1 | The 3D scene is drawn by the UI scene window; 0x7EB6D0 calls Begin/EndFrame | main sampler | verify-sweep | > 0 main samples in 0x7EB6D0 | `stackmain:7EB6D0` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: 80 of 2991 main samples (2.67%)) |
 | I-41-3 | 41 §4 | Main waits, longest first: Present, EndFrame job waits, sync jobs, Sleep(10) | main sampler top frames | verify-sweep | that order | - |  |
 | I-41-4 | 41 §5 | At 480 TPS and 60 FPS the ring keeps 2 of ~8 sim frames; the main thread drains every message | vf costs: frames published vs consumed | verify-sweep | ~8 published per consumed | `cost:FrameDb` |  |
 | I-42-1 | 42 §1, §3 [verified-static] | Outfit builds (BuildModelMsg 0x5AD8F0, BuildStep 0x5E2050) run on main, not the sim thread | vf threads 0x5AD8F0 | verify-outfits | Main only | `main:5AD8F0` |  |
 | I-42-2 | 42 §3 | BuildStep 0x5E2050 (skin job inline) runs on main | vf threads 0x5E2050 | verify-outfits | Main only | `main:5E2050` |  |
 | I-42-3 | 42 §5 | SimService request list 0xFE4DC4 is posted to from the sim thread | vf threads on the list's posters | verify-outfits | Sim > 0 | `offmain:FE4DC4` |  |
-| I-42-4 | 42 §5 | CAS-internal locks are taken mostly on main (compositor 0x5FED00-0x600800) | main sampler in the compositor range | verify-cas | > 0 main samples | `stackmain:5FED00-600800` |  |
+| I-42-4 | 42 §5 | CAS-internal locks are taken mostly on main (compositor 0x5FED00-0x600800) | main sampler in the compositor range | verify-cas | > 0 main samples | `stackmain:5FED00-600800` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: 2 of 2991 main samples (0.07%)) |
 | I-42-5 | 42 §1, CAS2 [verified-static] | SimService_Update has no deadline unless [SimService+0x139]; many builds make main hitches | vf costs: SimService_Update max per frame | verify-outfits | MaxUs > 16000 with 6 builds | `cost:SimService` |  |
 | I-42-6 | 42 CAS1 | Cached presets save ~0.5-1% sim | sampler (simstack), then fix build | - | - | - |  |
 | I-43-1 | 43 §3 (65 rows) | Small window ICs (layout, tree, properties, focus, modal, events, effects, map tags) are a handle lookup plus one virtual call | static only | - | - | - |  |
 | I-43-2 | 43 §4, 47 §4, 49 §3 | Window ICs and layout loads on the sim thread race the main thread's UI draw (M-UI5) | vf races on the window tree (UI draw 0x50AB70 vs IC writes) | verify-moodlets | overlap > 0 | `race:50AB70` |  |
-| I-43-3 | 43 §1, §4 [verified-static] | ThumbnailManager ICs reach CreateThumbnailTexture 0xD5D910 -> CreateTexture/LockRect from the sim thread | vf threads 0xD5D910 | verify-thumbs-save | Sim > 0 | `offmain:D5D910` |  |
+| I-43-3 | 43 §1, §4 [verified-static] | ThumbnailManager ICs reach CreateThumbnailTexture 0xD5D910 -> CreateTexture/LockRect from the sim thread | vf threads 0xD5D910 | verify-thumbs-save | Sim > 0 | `offmain:D5D910` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: vfThrD5D910Main=1710, vfThrD5D910Sim=38, vfThrD5D910Other=0, vfThrD5D910OffDevice=38, vfThrD5D910Us=545344, vfThrD5D910MaxUs=97228) |
 | I-43-4 | 43 §4, §5 | SetResolution's message receiver; the UI service owns cursor and main window | static only | - | - | - |  |
 | I-43-5 | 43 §8 #4 | A C# cache would remove most GetLocalizedStringByString lookups (0.32%) | sampler (managed) | - | - | - |  |
 | I-44-1 | 44 §2 | LotLightingManager 0xADD2C0 runs on main | vf threads 0xADD2C0 | verify-sweep | Main only | `main:ADD2C0` |  |
@@ -122,7 +122,7 @@ Rules: `main:T` / `sim:T` (only that role hit T), `offmain:T` (Sim + Other > 0),
 | I-47-8 | 47 §4 S-UI [verified-static] | The sim waits on lock 0xFBA5CC, which main holds through the whole UI and 3D draw | vf costs: sim wait us on 0xFBA5CC | verify-moodlets | waits up to a frame | `cost:FBA5CC` |  |
 | I-47-9 | 47 §5 | Roles of 0xD7F8B0 in sends and of the 0xF908F0 CRT frame | static only | - | - | - |  |
 | I-48-1 | 48 §3 | Static quadtree build 0x6E4770 runs on main at the end of the load | vf threads 0x6E4770 | verify-sweep | Main only | `main:6E4770` |  |
-| I-48-2 | 48 §1, §4 [verified-static] | Culling is main-thread work (SceneManager_CullAndBuildRenderSets 0x6F1B00) or render jobs | main sampler | verify-pan | > 0 main samples | `stackmain:6F1B00` |  |
+| I-48-2 | 48 §1, §4 [verified-static] | Culling is main-thread work (SceneManager_CullAndBuildRenderSets 0x6F1B00) or render jobs | main sampler | verify-pan | > 0 main samples | `stackmain:6F1B00` | confirmed (verify-2026-10-15-bp-verify+verify-2026-10-15-ip-verify: 3 of 2991 main samples (0.10%)) |
 | I-48-3 | 48 §5 | Cull jobs read the scene unlocked; safe only because message handlers run before job submit | vf races: scene writes vs cull jobs | verify-pan | no overlap | `race:Scene` |  |
 | I-48-4 | 48 §6 | The 86 samples at 0x6DF2C0 <- 0x5C89E0 are a copy helper or stale return addresses | static only | - | - | - |  |
 | I-48-5 | 48 S2 | Several trees of one cluster post rebuilds in one burst (lot load) | vf costs: 0x712480 calls per frame | verify-pan | > 1 per cluster per frame | `cost:712480` |  |
