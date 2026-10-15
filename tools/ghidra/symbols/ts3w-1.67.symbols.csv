@@ -366,10 +366,10 @@ address,name,type,comment
 0x00B396E0,ObjectDesigner_SetCASPart,function,[verified: function entry in our Ghidra database] Takes the global ObjectDesignerService lock <docs/21>
 0x00C2A570,WorldCellGrid_Raycast,function,[verified: function entry in our Ghidra database] <docs/20>
 0x00C5FA60,SceneNode_FindRecursive,function,[verified: function entry in our Ghidra database] <docs/20>
-0x00C622D0,World_LotStreaming,function,[verified: function entry in our Ghidra database] <docs/18>
+0x00C622D0,World_LotStreaming,function,[verified: function entry in our Ghidra database] Misnamed: world init on the main thread (weather; terrain; sea; sky; road network); no lot streaming <docs/18; docs/38>
 0x00C68990,World_LotLookup,function,"[verified: function entry in our Ghidra database] <docs/11, 18>"
 0x00C6A540,Terrain_GetHeight,function,"[verified: function entry in our Ghidra database] <docs/11, 18>"
-0x00C6BCC0,WorldManager_LotRebuildCaller,function,[verified: function entry in our Ghidra database] World manager caller of lot rebuild <docs/18>
+0x00C6BCC0,WorldManager_LotRebuildCaller,function,[verified: function entry in our Ghidra database] World manager caller of lot rebuild; really the terrain and routing part of World_Save (sync hops to main) <docs/18; docs/38>
 0x00C6D460,World_Save,function,"[verified: function entry in our Ghidra database] Lots, objects, script state (OBJS) <docs/15 Phase 7>"
 0x00C6D570,WorldManager_Update,function,"[verified: function entry in our Ghidra database] Lot streaming; +0x258 skip-streaming flag (S3SS) {thiscall} <docs/03 anchors, 18>"
 0x00C7BF70,World_FindPlaceOnRoadOffScreen_plan,function,[verified: function entry in our Ghidra database] Calls 0x82C6E0 directly <docs/11>
@@ -2310,3 +2310,53 @@ address,name,type,comment
 0x005961C0,ResourceConfig_LoadOneCfg,function,"[verified: function entry in our Ghidra database] [inferred name] Called 3x by ResourceConfig_LoadResourceCfg (game data, Win32/Resource.cfg, Mods) <docs/39>"
 0x004EB2F0,RefPack_ReadSize,function,[verified: function entry in our Ghidra database] [inferred name] Decompressed size from the RefPack header <docs/39>
 0x004EBFD0,RefPackCodec_ctor,function,[verified: decompile in our Ghidra database] Sets codec vtable 0xFB9018 <docs/39>
+0x00AB1860,Lot_IsActive,function,[verified: function entry in our Ghidra database] Returns lot+0xC1 (streamed in) <docs/38>
+0x00AB1870,Lot_GetStreamPriority,function,[verified: function entry in our Ghidra database] Returns lot+0xC4 (scoring priority) <docs/38>
+0x00AB4A20,Lot_CreateRenderer,function,[verified: function entry in our Ghidra database] Lot/LotRenderer at lot+0x364; posted sync to the main thread <docs/38>
+0x00AB4C00,Lot_RemoveLotObjectsFromScene,function,[verified: function entry in our Ghidra database] Object event 0xC per object; sim thread (pump) <docs/38>
+0x00AB8540,Lot_WorldToLocal2D,function,"[verified: function entry in our Ghidra database] World (x,z) to lot space: origin +0x190/+0x198, angle +0x1A0, fsin+fcos per call <docs/38>"
+0x00ABE970,Lot_PostRemoteCallSync,function,[verified: function entry in our Ghidra database] Remote call to selector arg0 with async 0 (caller waits) <docs/38>
+0x00ABE9C0,Lot_PostRemoteCallAsync,function,"[verified: function entry in our Ghidra database] Services/RemoteMethodCall vtable 0x10650C4, async 1 <docs/38>"
+0x00ABFAC0,Lot_UpdateObjectSceneNode,function,[verified: function entry in our Ghidra database] Per-object scene add with LOD from the lot renderer <docs/38>
+0x00AC01E0,Lot_Unload,function,"[unverified: role inferred from its only use] Lot vtable 0x1065268 slot +0x14, called by WorldManager_DetachLot <docs/38>"
+0x00AC19F0,Lot_ctor,function,"[verified: function entry in our Ghidra database] World/Lot (0x4C0 bytes): vtables 0x1065268/0x106525C, critical sections +0xD0/+0xF0/+0x110 <docs/38>"
+0x00AC1EB0,Lot_dtor,function,[unverified: stores the lot vtables back; role inferred]  <docs/38>
+0x00AC20E0,Lot_SetActive,function,"[verified: function entry in our Ghidra database] Sets lot+0xC1, posts add (0xAC1130) or remove (0xAB4C00) to the sim thread async <docs/38>"
+0x00ACB8A0,Lot_Save,function,"[verified: function entry in our Ghidra database] Header, floor manager, imposter, data layers, objects; sim thread (save) <docs/38>"
+0x00ACBF50,Lot_Save_Slot,function,"[verified: function entry in our Ghidra database] Lot vtable slot +0x1C, calls Lot_Save <docs/38>"
+0x00ACE0D0,Lot_LoadObjectLayer,function,"[verified: function entry in our Ghidra database] Lot/ObjectLayer at +0x2D0, objects via vtable +0x24, then AddLotObjectsToScene inline <docs/38>"
+0x00ACF170,Lot_FinishLoad,function,"[verified: function entry in our Ghidra database] Once (+0xC0) under lot critical section +0xD0: object layer, managers, routing lot setup <docs/38>"
+0x00ACF520,Lot_Load,function,"[verified: function entry in our Ghidra database] Builds pending scene-node manager, floor manager; posts Lot_CreateRenderer sync to main <docs/38>"
+0x00ACF9D0,Lot_Load_Thunk,function,"[verified: function entry in our Ghidra database] Lot vtable 0x1065268 slot +0x18, jumps to Lot_Load <docs/38>"
+0x00C2A040,WorldCellGrid_CloneCellShape,function,[verified: function entry in our Ghidra database] Cell shape vtable +0x08 into a caller pointer <docs/38>
+0x00C2A290,TerrainData_LoadHeightMap,function,[verified: function entry in our Ghidra database] Terrain/TerrainData/HeightMap at +0x08 from resource 0x2AD195F2 <docs/38>
+0x00C2A4B0,WorldCellGrid_MarkCellDirty,function,[verified: function entry in our Ghidra database] cell+0x4C = 1 <docs/38>
+0x00C2A840,WorldCellGrid_SetCellShapes,function,[verified: function entry in our Ghidra database] Releases cell+0x38 and installs KDTreeShape or HeightFieldShape; no lock; main thread in live mode <docs/38>
+0x00C2CCD0,TerrainData_ctor,function,"[verified: function entry in our Ghidra database] Chunk grid, chunks, colour maps, terrain types <docs/38>"
+0x00C60CF0,WorldTerrain_OnLotChanged,function,[verified: function entry in our Ghidra database] Lot coverage update; posted to the main thread <docs/38>
+0x00C60D30,WorldManager_FindLotById,function,[verified: function entry in our Ghidra database] Linear recursive SceneNode_FindRecursive over WM+0x9C <docs/38>
+0x00C62D80,WorldManager_LotScore,function,[verified: function entry in our Ghidra database] Squared camera distance minus Active Lot Bias (WM+0xE0) for active lots <docs/38>
+0x00C64950,RemoteCall_PostSync,function,"[verified: function entry in our Ghidra database] Remote call to selector arg0, async 0 (waits) <docs/38>"
+0x00C649A0,RemoteCall_PostAsync,function,"[verified: function entry in our Ghidra database] Remote call to selector arg0, async 1 <docs/38>"
+0x00C64B90,RemoteCall_PostSyncRelease,function,"[verified: function entry in our Ghidra database] Remote call, async 0, then releases arg3 <docs/38>"
+0x00C65830,WorldManager_DetachLot,function,"[verified: function entry in our Ghidra database] Event 0xE, lot vtable +0x14, terrain update sync on the main thread <docs/38>"
+0x00C65A20,WorldManager_RemoveLot,function,"[verified: function entry in our Ghidra database] Removes the lot from WM+0x9C, optional detach <docs/38>"
+0x00C65E00,WorldManager_CreateLotsFromLayer,function,[verified: function entry in our Ghidra database] Allocates World/Lot objects and Lot/ObjMgr - Layer groups from the layer file <docs/38>
+0x00C671E0,WorldManager_Init,function,"[verified: function entry in our Ghidra database] Lot lists, partitions, houseboat lots, Streaming live settings <docs/38>"
+0x00C678D0,WorldManager_LoadLots,function,"[verified: function entry in our Ghidra database] Lot::Load per lot via vtable +0x18, stream adaptors <docs/38>"
+0x00C688A0,WorldManager_LotGridLookup,function,"[verified: function entry in our Ghidra database] Lot at (x,z) through a lazily rebuilt hash grid (WM+0x1CC dirty) <docs/38>"
+0x00C69FF0,WorldManager_AnyActiveLotPending,function,[unverified: meaning of the checks inferred] True when an active lot still waits on render resources <docs/38>
+0x00C6A080,WorldManager_ActivateAllLots,function,[unverified: trigger WM+0xD8 inferred] SetActive on every lot instead of scoring <docs/38>
+0x00C6A250,World_GetHeightAt,function,"[verified: function entry in our Ghidra database] Lot floor, foundation, water, then terrain WorldCellGrid_Raycast <docs/38>"
+0x00C6AEB0,World_PostLoadInit,function,"[verified: function entry in our Ghidra database] Forced terrain update, ponds, world render manager; posted sync to main by WorldManager_LoadWorld <docs/38>"
+0x00C6B780,WorldManager_Shutdown,function,"[verified: function entry in our Ghidra database] World unload: removes every lot, releases world DBs <docs/38>"
+0x00C6C290,WorldManager_ScoreAndStreamLots,function,"[verified: function entry in our Ghidra database] Main thread lot scoring, sort, Lot_SetActive; camera speed gate WM+0xEC <docs/38>"
+0x00C6CF80,WorldManager_LoadWorld,function,[verified: function entry in our Ghidra database] From IC_LoadSaveManager_LoadGame_Impl (sim); world init and post-init posted sync to main <docs/38>
+0x00C7E350,WorldService_Register,function,[verified: function entry in our Ghidra database] World/Service hash 0x9B8E862F vtable 0x107A358 <docs/38>
+0x00C7E3C0,WorldService_Update,function,"[verified: function entry in our Ghidra database] Service slot +0x1C on the main thread: WorldManager_Update, render manager, locomotion, wind <docs/38>"
+0x00C82330,WorldTerrain_ctor,function,[verified: function entry in our Ghidra database] Terrain/WorldTerrain (0x1B0 bytes) at WM+0x58 <docs/38>
+0x00C83200,TerrainChunk_BuildHeightFieldShape,function,[verified: function entry in our Ghidra database] Chunk mesh buffers; cell collision shape = height field <docs/38>
+0x00C84090,TerrainChunk_BuildKDTreeShape,function,[verified: function entry in our Ghidra database] Two Terrain/KDTree builds (0xC26810); cell collision shape = kd-tree <docs/38>
+0x00C845C0,WorldTerrain_Update,function,"[verified: function entry in our Ghidra database] Main thread per frame: chunk LOD by camera, chunk rebuilds, cell shape swaps <docs/38>"
+0x00C85250,WorldTerrain_ForceUpdate,function,[verified: function entry in our Ghidra database] WorldTerrain_Update with the forced flag at +0xF4 <docs/38>
+0x00C85270,WorldTerrain_RebuildAllChunks,function,[verified: function entry in our Ghidra database] Every chunk: kd-tree build or physics-world shape swap (world init) <docs/38>

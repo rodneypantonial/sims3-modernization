@@ -276,7 +276,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
      | M-UI3 | EAText fonts and Uniscribe text layout | medium | medium | 1 | ~45 min | todo, after UI1 |
      | M-UI4 | UI input and event dispatch (mouse, keyboard, callbacks into script) | medium | medium-hard | 1 | ~45 min | todo, after UI1 |
      | M-UI5 | UI drawing into D3D9 | medium | medium | 1 | ~45 min | todo, after UI1 and D3D1 |
-     | M-CORE1 | World, terrain, lots (heights, lot streaming) | large | medium | 1 | ~45 min | partial (docs/28 §5, H5 height cache) |
+     | M-CORE1 | World, terrain, lots (heights, lot streaming) | large | medium | 1 | ~50 min | **done** ([docs/38](docs/38-world-terrain-lots.md)): lot lifecycle and threads mapped, 50 names; terrain cell collision shapes are swapped on the main thread with no lock while the sim thread raycasts them (use-after-free window, C1); ~4% sim self spread thin (lot sin/cos transform 0.6%, lot find-by-id 0.4%) |
      | M-CORE2 | Object model: scene entities, components, object creation | large | hard | 2 | ~90 min | todo |
      | M-CORE3 | Resource system and packages: index, RefPack, caches, resource lock `0xFB2CD0` | large | medium | 1 | ~45 min | **done** ([docs/39](docs/39-resource-system.md)): ~1.2% sim-thread self, biggest part the linear package probe (0.67%, not RefPack 0.23%); four locks, sync loads hold two across read+decode, async path decodes on its own job thread after an RW file-system I/O thread; lock waits 0.05%; candidates R1 key->database map, R2 lock `GetKeyList` |
      | M-CORE4 | Scheduler and JobManager: sim stages, remote-call pump `0x59A430`, job threads | medium | medium | 1 | ~45 min | partial (docs/28 G12, G13) |
