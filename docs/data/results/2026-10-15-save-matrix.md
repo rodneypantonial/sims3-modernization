@@ -98,3 +98,19 @@ Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3
 | 07:14:31 | reload | PASS |  |  | info sims in world: 248 before save, 248 after load (NPCs come and go) |
 
 1 cases, 1 passed, 0 failed
+
+## 2026-10-15T07:33 UTC IslaParadiso, start save Matrix-IslaParadiso-travel-start-1.sims3, build 82cefe0+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 07:36:42 | travel | PASS | Matrix-IslaParadiso-travel-start-2, Matrix-IslaParadiso-travel-away-1, Matrix-IslaParadiso-travel-home-1 | 11922, 19767, 16391 | info travel saves target: Matrix-IslaParadiso-travel-start-1.sims3 untouched (travel saves went to the Matrix save) |
+
+1 cases, 1 passed, 0 failed
+
+## 2026-10-15T07:38 IslaParadiso, build d7988e4+dirty (game died)
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 07:38:34 | run | **FAIL** |  |  | case ran: game died |
+
+1 cases, 0 passed, 1 failed (run)
