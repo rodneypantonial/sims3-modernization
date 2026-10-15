@@ -35,6 +35,7 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 - *UI lock (docs/47):* (28) lock-wait counter per thread on UI lock `0xFBA5CC`: the main thread holds it while drawing the whole 3D scene inside `WindowManager_Draw 0x50B270`, the sim thread takes it every tick (0 waits in existing samples); only if it shows waits: draw the 3D scene outside the locked UI pass.
 - *Strings (docs/54):* (29) merged localized-string index rebuilt with the STBL table list (one probe per lookup instead of one per table; ~3,187 STBLs with store content); conflicts with S3PP's detour on `0x59C5B0`, so pick one. (30) cache Sim name strings per Sim in ts3fixes (~0.14% managed).
 - *Shaders (docs/53):* (31) probe shader creates per phase (startup, world load, play) to settle eager vs deferred creation (ShaderSystem `+0x11`); then either prewarm (prefer DXVK 2.x graphics pipeline library) or force deferred creation to save address space. Constant uploads already lean.
+- *Input (docs/55):* (32) probe XInput empty-port polls `0x49C5F0` (count, µs per call; community reports stalls), then skip them when no pad ever connected; remember the wheel scroll-line setting; optional: merge queued mouse moves.
 - *Loads:* (14) skip DxDiag at start (docs/37 C4), parallel package index load (docs/39 R5), more generic job workers (docs/36 C3).
 - *Settled, no action:* audio stays as is (docs/35, ~4 ms/s, already threaded); SpeedTree ~0% sim (docs/34); Lua/Blaze/IGA are dead-service code (docs/32).
 

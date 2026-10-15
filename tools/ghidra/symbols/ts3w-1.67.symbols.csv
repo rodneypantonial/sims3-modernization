@@ -3028,3 +3028,46 @@ address,name,type,comment
 0x00FBA244,g_UTFWinRenderable2DPoolLock,data,[verified: decompiled references] <docs/52>
 0x007EBEE0,SceneWindow_PaintRenderable,function,[verified: decompiled in our Ghidra database] Renderer/SceneMgrWindow/Renderable (vtable 0x101D100) AddRefs the scene object window+0x270 <docs/52>
 0x007EB690,SceneWindowRenderable_dtor,function,[verified: decompiled in our Ghidra database] Releases the scene object <docs/52>
+0x00410290,Canvas_TrackMouseLeave,function,[verified: decompiled in our Ghidra database] Calls TrackMouseEvent (dynamically resolved) at the start of mouse handlers <docs/55>
+0x00410570,Canvas_DispatchEvent,function,[verified: decompiled in our Ghidra database] Canvas event 0x1EE1001 to listener +0x60 slot +0x38; else dispatcher +0x5C slot +0x18; else callback +0x64 <docs/55>
+0x00410620,Canvas_SetCursorPosAsync,function,[verified: disassembly] Canvas vtable +0x84: PostMessageA(hwnd; 0x501; x|y<<16); WndProc does SetCursorPos on main <docs/55>
+0x00410890,Canvas_PumpMessages,function,[verified: decompiled in our Ghidra database] Canvas vtable +0x8C: PeekMessageW loop with pre-dispatch event 0x1EE100B; returns 0 on WM_QUIT <docs/55>
+0x00410B80,Canvas_OnKeyDown,function,[verified: decompiled in our Ghidra database] WM_KEYDOWN and WM_SYSKEYDOWN handler (GetKeyState) <docs/55>
+0x00410C30,Canvas_OnKeyUp,function,[verified: WndProc cases 0x101/0x105] WM_KEYUP and WM_SYSKEYUP handler <docs/55>
+0x00410CE0,Canvas_OnChar,function,[verified: WndProc case 0x102] WM_CHAR handler <docs/55>
+0x00410D40,Canvas_OnMouseMove,function,[verified: decompiled in our Ghidra database] WM_MOUSEMOVE: delta from last pos (+0x14/+0x18); modifier bits via GetAsyncKeyState; canvas event type 7 <docs/55>
+0x00410E90,Canvas_OnMouseWheel,function,[verified: decompiled in our Ghidra database] WM_MOUSEWHEEL: ScreenToClient; SPI_GETWHEELSCROLLLINES per event; canvas event type 6 <docs/55>
+0x00410FB0,Canvas_SendMouseButtonEvent,function,[verified: decompiled in our Ghidra database] Shared mouse button event builder (canvas event type 5) <docs/55>
+0x00411070,Canvas_OnLButtonDown,function,[verified: WndProc cases 0x201/0x203] SetCapture then button event <docs/55>
+0x00411130,Canvas_OnLButtonUp,function,[verified: WndProc case 0x202] ReleaseCapture then button event <docs/55>
+0x004118C0,Canvas_WndProc,function,[verified: decompiled in our Ghidra database] Game window procedure: no WM_INPUT; mouse/keyboard/IME/size/activate; private 0x500 SetCursor and 0x501 SetCursorPos <docs/55>
+0x00412070,Canvas_ctor,function,[verified: stores vtable 0xF9A378] Canvas window object (global 0x11CDBD0) <docs/55>
+0x0049BA60,InputMan_Init,function,[verified: decompiled in our Ghidra database] InputMan vtable +0x04: probes 4 XInput ports; registers mouse (+0x340); keyboard (+0x350) and 4 pads <docs/55>
+0x0049BDF0,InputMan_AddHandler,function,[inferred: vtable +0x34 called as (6; UIInput_ToWindowMessage; service)] Registers an input event handler by slot <docs/55>
+0x0049C350,XInput_LoadLibrary,function,[verified: strings] Loads xinput1_3 / xinput1_1 / xinput9_1_0 and resolves XInputGetState etc. <docs/55>
+0x0049C3E0,InputMan_Get,function,[verified: decompiled in our Ghidra database] Returns [0x11C78B0] <docs/55>
+0x0049C5F0,InputMan_PollPad,function,[verified: decompiled in our Ghidra database] XInputGetState for one port; connect/disconnect and stick/trigger events <docs/55>
+0x0049CEB0,InputMan_ctor,function,[verified: decompiled in our Ghidra database] Services/Input/InputMan; vtable 0xFB0E88; 4 pad objects (vtable 0xFB0ED4) <docs/55>
+0x0049D040,InputMan_Update,function,[verified: decompiled in our Ghidra database] vtable +0x30: polls connected pads every call; one disconnected port every 250 ms (GetTickCount); then callback +0x18 <docs/55>
+0x005056D0,CursorManager_GetState,function,[verified: decompiled in our Ghidra database] Returns [0x11CC9A4]+0x10 <docs/55>
+0x00505620,CursorManager_Apply,function,[verified: decompiled in our Ghidra database] Picks override (+0x6C) or default (+0x68) cursor id; walks the provider list (+0x14..+0x18) slots +0x10/+0x14/+0x18; no lock <docs/55>
+0x005057F0,CursorManager_SetOverride,function,[verified: decompiled in our Ghidra database] Sets +0x6C then CursorManager_Apply; callers IC SetOverrideCursor (sim) and InputService_SetMouseFrozen <docs/55>
+0x0050ADC0,WindowManager_GetCursorPos,function,[verified: disassembly] WM vtable +0x48: copies WM+0xCC/+0xD0 floats <docs/55>
+0x0050B8A0,WindowManager_GetFlagE5,function,[verified: disassembly] WM vtable +0x3C: returns byte WM+0xE5 <docs/55>
+0x0050B8B0,WindowManager_SetFlagE5,function,[verified: disassembly] WM vtable +0x40: stores byte WM+0xE5 (set to !frozen by InputService_SetMouseFrozen) <docs/55>
+0x0050B8C0,WindowManager_SetFlagE4,function,[verified: disassembly] WM vtable +0x94: stores byte WM+0xE4 <docs/55>
+0x00588980,CanvasService_ctor,function,[verified: stores vtable 0xFCBD34] Service id 0x175D9C5 (depends on Input service 0x175EC4F) <docs/55>
+0x00588A00,CanvasService_Update,function,[verified: disassembly] Service +0x1C (main via ServiceList_Update): canvas +0x8C Canvas_PumpMessages; WM_QUIT -> 0x588770(1) <docs/55>
+0x005985B0,CanvasMsgHandler_SetSwallowMouseMove,function,[verified: decompiled in our Ghidra database] Private 0x502: flag +4; on set drains queued WM_MOUSEMOVE; on clear posts WM message 0x23 <docs/55>
+0x005986C0,CanvasMsgHandler_OnRawMessage,function,[verified: decompiled in our Ghidra database] Pre-dispatch 0x1EE100C: swallows WM_MOUSEMOVE when flag set; 0x501 -> PostMessage 0x502; 0x502 -> SetSwallowMouseMove <docs/55>
+0x00598750,CanvasMsgHandler_Create,function,[verified: decompiled in our Ghidra database] Services/Input/CanvasMessageHandler; registers on the canvas dispatcher for 0x1EE100C <docs/55>
+0x005987C0,CanvasMsgHandler_Get,function,[verified: decompiled in our Ghidra database] Lazy create of [0x11CE2BC] <docs/55>
+0x005987E0,InputService_ctor,function,[verified: decompiled in our Ghidra database] Service 0x175EC4F; vtable 0xFD9690; singleton [0x11CE2C0]; freeze state +0x48..+0x61 under lock 0xFD9674 <docs/55>
+0x00598660,InputService_Update,function,[verified: decompiled in our Ghidra database] Service +0x1C (main): InputMan_Update via vtable +0x30 <docs/55>
+0x00598C60,InputService_Create,function,[verified: decompiled in our Ghidra database] Services/Input/Service <docs/55>
+0x00598CC0,InputService_SetMouseFrozen,function,[verified: decompiled in our Ghidra database] Freeze/unfreeze mouse: ClipCursor; cursor warp (canvas +0x84 posts 0x501); CursorManager_SetOverride; WM +0x40/+0x48/+0x94; state under 0xFD9674; no window tree access <docs/55>
+0x00598F90,InputService_SetMouseFrozenIfAny,function,[verified: decompiled in our Ghidra database] Calls InputService_SetMouseFrozen when [0x11CE2C0] is set; callers IC FreezeMouse (sim) and camera controllers 0x96xxxx <docs/55>
+0x00598FF0,InputService_Init,function,[verified: decompiled in our Ghidra database] Service +0x10: creates InputMan and TriggerDispatcher; registers UIInput_ToWindowMessage as handler 6 <docs/55>
+0x005990E0,InputService_Shutdown,function,[verified: decompiled in our Ghidra database] Frees InputMan and TriggerDispatcher <docs/55>
+0x00C5FB40,WorldLoad_SetProgressCallback,function,[verified: disassembly] Stores callback and arg at [0x11ECBC8]/[0x11ECBCC] <docs/55>
+0x00ECA350,App_LoadPumpCallback,function,[verified: decompiled in our Ghidra database] World-load progress callback (stopwatch 5): WM ProcessMessages + UpdateVisuals on the caller thread; canvas pump and WndMsg_Render only on main <docs/55>
