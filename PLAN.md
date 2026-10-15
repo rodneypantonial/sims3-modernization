@@ -264,11 +264,26 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
      | M-PHY | In-house physics/collision (`Physics/PolygonProcessor`, `PhysicsCollisionHelpers`, tied to routing docs/18) | small | medium | 1 | ~45 min | running (docs/33) |
      | M-AUD | RenderWare Audio Core `0xED7000-0xEFE000` + EA audio layer `0x89F000-0x8BC000` | ~270 KB | medium (API docs in strings) | 1 | 21 min | **done** (docs/35): already off the sim thread, ~4 ms/s left, not worth moving |
      | M-ST | SpeedTreeRT 4.x, boundary only (`0x70E000-0x7BF000`): calls in and out, not internals | ~700 KB | easy-medium | 1 | ~30 min | todo |
-     | M-D3D | EA renderer: device wrapper, frame loop `0xEC9F00`, publish `0x593590`, SceneObjectManager, materials/shaders | large, range unknown | medium (public IDirect3DDevice9 vtable is the anchor; DXVK HUD/apitrace at runtime) | 3 in sequence (device boundary, frame/scene, materials) | ~2 h | todo |
-     | M-UI | UTFWin UI framework + EAText (Uniscribe), `.layo` loader, UI internal calls | large, range unknown | hard (no prior art; script side partly in docs/21) | 3-4 in sequence (IC boundary, window tree/layout, text, events) | ~2.5-3 h | todo |
-     | M-CORE | Rest of EA engine (world, objects, scene graph, resources) | most of the 11.6 MiB `.text` | hard | open-ended | only per need | partial (docs/08, 18, 28) |
+     | M-D3D1 | D3D9 device wrapper: `Direct3DCreate9` caller, IDirect3DDevice9 vtable call sites, device reset/lost | medium | easy-medium (public vtable is the anchor) | 1 | ~30 min | todo, first: every other D3D row starts from it |
+     | M-D3D2 | Frame loop and render thread: `0xEC9F00`, publish `0x593590`, sim-to-render buffer, present/vsync | medium | medium | 1 | ~45 min | todo, after D3D1 |
+     | M-D3D3 | Scene graph and culling: SceneObjectManager, SpeedTree clusters, visibility | large | medium-hard | 1-2 | ~45-90 min | todo, after D3D1 |
+     | M-D3D4 | Materials, shaders, effects (D3DShaderReplacer hooks some of these) | large | medium | 1 | ~45 min | todo, after D3D1 |
+     | M-D3D5 | Textures and GPU uploads: texture cache, VRAM budget, `GetAvailableTextureMem` | medium | medium | 1 | ~45 min | todo, after D3D1; address-space relevant |
+     | M-D3D6 | Lighting, shadows, post effects, lot imposters (`LotImposter_Build 0xADAF60`) | medium | medium | 1 | ~45 min | todo, after D3D1 |
+     | M-UI1 | UI internal-call boundary: `Sims3.UI` C# to native | medium | easy-medium (IC map exists) | 1 | ~30 min | todo, first |
+     | M-UI2 | UTFWin window tree and `.layo` layout loader | large | hard | 1-2 | ~45-90 min | todo, after UI1 |
+     | M-UI3 | EAText fonts and Uniscribe text layout | medium | medium | 1 | ~45 min | todo, after UI1 |
+     | M-UI4 | UI input and event dispatch (mouse, keyboard, callbacks into script) | medium | medium-hard | 1 | ~45 min | todo, after UI1 |
+     | M-UI5 | UI drawing into D3D9 | medium | medium | 1 | ~45 min | todo, after UI1 and D3D1 |
+     | M-CORE1 | World, terrain, lots (heights, lot streaming) | large | medium | 1 | ~45 min | partial (docs/28 §5, H5 height cache) |
+     | M-CORE2 | Object model: scene entities, components, object creation | large | hard | 2 | ~90 min | todo |
+     | M-CORE3 | Resource system and packages: index, RefPack, caches, resource lock `0xFB2CD0` | large | medium | 1 | ~45 min | partial (docs/08) |
+     | M-CORE4 | Scheduler and JobManager: sim stages, remote-call pump `0x59A430`, job threads | medium | medium | 1 | ~45 min | partial (docs/28 G12, G13) |
+     | M-CORE5 | CAS and Sim builder: outfits, `ObjectDesignerService` lock `0x0106B874` | large | medium-hard | 1-2 | ~45-90 min | partial (docs/21) |
+     | M-CORE6 | Save and load path | large | — | 0 | — | done (docs/15, 25, 26) |
+     | M-CORE7 | Routing and pathfinding | large | — | 0 | — | done (docs/18) |
 
-     All todo rows in parallel: ~3 h wall time, bounded by M-UI. Start M-D3D and M-UI after M-PHY reports its mapping-method notes.
+     **Parallel plan:** round 1 = D3D1, UI1, CORE2, CORE3, CORE4 (~45 min); round 2 = D3D2-6, UI2-5, CORE1, CORE5 (~45-90 min). Total ~2-2.5 h wall time with ~16 agent runs; start after M-PHY and M-ST report their mapping-method notes. Times are estimates [inferred: M-MW took 8 min, M-AUD 21 min, G13 build 21 min].
 
 ## Steps (history and status)
 
