@@ -784,10 +784,34 @@
       {
         "cmd": "spawn_sims",
         "args": {
-          "count": 20
+          "count": 5
         },
-        "waitS": 60,
-        "note": "simObjects vs simDescriptions before/after in the reply"
+        "waitS": 30,
+        "note": "5 per call: 20 in one call outlast the 8 s agent reply"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "5 per call: 20 in one call outlast the 8 s agent reply"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "5 per call: 20 in one call outlast the 8 s agent reply"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "5 per call: 20 in one call outlast the 8 s agent reply"
       },
       {
         "cmd": "remove_sims",
