@@ -88,21 +88,27 @@ namespace Ts3Agent
             return list;
         }
 
-        // catalog_objects {filter?, max?}
+        // catalog_objects {filter?, max?, pack?}: counts = matched products per "pack|category|source" (repacked Store
+        // content reports as installed EA content, so pick it by pack or source there); pack = only that ProductVersion name.
         static object CatalogObjects(Args a)
         {
             string f = OriginFilter(a);
             int max = (int)a.Long("max", 50);
+            string pack = a.Str("pack", null);
             List<object> items = new List<object>();
+            Dictionary<string, object> counts = Util.Obj();
             int matched = 0;
             foreach (BuildBuyProduct p in SortedCatalog())
             {
                 ResourceKey k = p.ProductResourceKey;
                 if (f != "all" && ContentOrigin(k) != f) continue;
-                matched++;
-                if (items.Count >= max) continue;
                 Dictionary<string, object> d = Util.Obj();
                 AddOrigin(d, k);
+                if (pack != null && Convert.ToString(d["pack"]) != pack) continue;
+                matched++;
+                string ck = d["pack"] + "|" + d["category"] + "|" + d["source"];
+                counts[ck] = (counts.ContainsKey(ck) ? (int)counts[ck] : 0) + 1;
+                if (items.Count >= max) continue;
                 d["name"] = p.CatalogName;
                 d["instance"] = p.ObjectInstanceName;
                 d["price"] = (int)p.Price;
@@ -112,6 +118,7 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             r["matched"] = matched;
             r["catalog"] = Catalog().Count;
+            r["counts"] = counts;
             r["items"] = items;
             return r;
         }

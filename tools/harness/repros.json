@@ -716,6 +716,7 @@
   },
   {
     "id": "store-items-memory",
+    "memory": true,
     "bug": "Memory per store item in use (docs/17 §4 M9): placed objects and worn CAS parts",
     "fix": "measurement only; read commitMB from the probe /memory before and after each step",
     "save": "Baseline-BP",
@@ -723,15 +724,15 @@
       {
         "cmd": "catalog_objects",
         "args": {
-          "filter": "store",
+          "filter": "cc",
           "max": 20
         },
-        "note": "if empty, the repacks report as ea: pick keys by the raw category/source/pack fields"
+        "note": "Store repacks report as kLocalUserCreated (cc) in this install, mixed with CC (2026-10-15: 2,438 of 5,608 listed products; no store origin)"
       },
       {
         "cmd": "place_objects",
         "args": {
-          "filter": "store",
+          "filter": "cc",
           "count": 20
         },
         "waitS": 60
@@ -744,8 +745,8 @@
       {
         "cmd": "cas_parts",
         "args": {
-          "filter": "store",
-          "max": 5
+          "filter": "cc",
+          "max": 5, "sim": "active"
         }
       },
       {
@@ -753,7 +754,8 @@
         "args": {
           "keys": []
         },
-        "note": "fill with 5 keys from cas_parts (one per body type)",
+        "keysFromPrev": true,
+        "note": "keys of the cas_parts step above",
         "optional": true,
         "waitS": 60
       },
@@ -774,6 +776,7 @@
   },
   {
     "id": "sims-memory",
+    "memory": true,
     "bug": "Memory per instantiated Sim (docs/17 §4 M11): decides the off-screen Sim mesh/texture drop idea",
     "fix": "measurement only; read commitMB and the largest free block from the probe /memory before and after each step",
     "save": "Baseline-BP",
@@ -801,6 +804,7 @@
   },
   {
     "id": "camera-zoom-memory",
+    "memory": true,
     "bug": "Memory of max zoom out and panning the town (docs/17 §4 M10): distant lots stay imposters? lot streaming cost",
     "fix": "measurement only; read commitMB and the largest free block from the probe /memory before and after each step",
     "save": "Baseline-BP",

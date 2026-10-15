@@ -16,7 +16,7 @@ One game at a time, so the game lane is serial; the desk lane runs beside it. St
 
 **Lane G, game time, lowest AI (run in this order, back to back):**
 1. Save test matrix in SV/IP + travel for `kFastRefTable`, `[FootprintIndex]`, `[SaveFlush]` (`node tools/harness/save-matrix.ts`), then decide defaults (table below).
-2. M9 store items in use: place 20 objects, wear 20 CAS parts, diff `commitMB` (agent `place_objects`/`wear_parts`, repro `store-items-memory`).
+2. M9 store items in use: place 20 objects, wear 20 CAS parts, diff `commitMB` (agent `place_objects`/`wear_parts`, repro `store-items-memory`). **First run 2026-10-15 (BP):** no `store` origin in this install (Store repacks report as `kLocalUserCreated` with CC: 2,438 of 5,608 listed products), so the repro uses `cc`. 20 placed objects: commit +18.7 MB, private flat (~1 MB/object, within noise). 5 worn CC parts: private +132 MB and largest free block -128 MB, not returned after restore_outfit [measured]; one 128 MB reservation on the first outfit build, not per part [inferred]. Next: wear twice in one load (second wear repeats -128 MB = per outfit build, else one-time), and the catalog cost at the main menu (docs/08 M9 step 1).
 3. `cc-full` load variant, Store repacks (`offload-phase0.ts`).
 4. `s3pp-label-check` with `s3pp` off, then on (agent `label_check`); decide `s3pp` default.
 5. M3: address space after 30 min plus largest free block during a save (`/memory` CSV).
