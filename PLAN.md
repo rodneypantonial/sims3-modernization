@@ -264,7 +264,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
      |---|---|---|---|---|---|---|
      | M-PHY | In-house physics/collision `0x676F70-0x687440` | ~62 KB, ~175 functions | medium | 1 | 18 min | **done** (docs/33): static collision world, 3.23% sim-thread self time; route worker reads its quadtree unproxied (H6 fix) |
      | M-AUD | RenderWare Audio Core `0xED7000-0xEFE000` + EA audio layer `0x89F000-0x8BC000` | ~270 KB | medium (API docs in strings) | 1 | 21 min | **done** (docs/35): already off the sim thread, ~4 ms/s left, not worth moving |
-     | M-ST | SpeedTreeRT 4.x, boundary only (`0x70E000-0x7BF000`): calls in and out, not internals | ~700 KB | easy-medium | 1 | ~30 min | todo |
+     | M-ST | SpeedTreeRT 4.x core `0x7A0F40-0x7C1D70` + SpeedWind + EA glue `0x70D990-0x718620` | ~135 KB core | easy-medium | 1 | 15 min | **done** (docs/34): ~0% sim thread, main-thread cost unmeasured; live heap at `[0x11D8628]` |
      | M-D3D1 | D3D9 device wrapper: `Direct3DCreate9` caller, IDirect3DDevice9 vtable call sites, device reset/lost | medium | easy-medium (public vtable is the anchor) | 1 | ~30 min | todo, first: every other D3D row starts from it |
      | M-D3D2 | Frame loop and render thread: `0xEC9F00`, publish `0x593590`, sim-to-render buffer, present/vsync | medium | medium | 1 | ~45 min | todo, after D3D1 |
      | M-D3D3 | Scene graph and culling: SceneObjectManager, SpeedTree clusters, visibility | large | medium-hard | 1-2 | ~45-90 min | todo, after D3D1 |
