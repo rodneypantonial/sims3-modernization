@@ -6,6 +6,19 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Long-term goal: offload the sim thread (Rodney, 2026-10-14).** Move everything that can safely leave the game's single busy core (the sim thread) to other cores, so longer saves, more objects and more Sims scale instead of hitting that one core's limit. This needs a major architecture redesign and is a multi-step, long-term track (roadmap: docs/23 #17). Acceptance rule for offload changes: a change that moves measurable work off the sim thread is accepted even with no speed gain today, or a loss of up to ~2% in sim iterations/s, as long as it is stable (no crashes, no new stuck Sims, same results). Measure it as sim-thread ms/s moved off (route ms/s, stage ms/s), not only iterations/s. Losses over ~2% need a plan to win them back.
 
+## Resume here (2026-10-15 evening hand-off, read first)
+
+**Session 2026-10-15 summary:** save matrix SV 9/9, IP 9/9, vacation travel PASS (v0.1.2 CHANGELOG draft ready, needs Rodney's OK); research H1-H6, G9, G12, G13, Mono second thread design (docs/27-30) done; built and parked (off by default, untested in game unless noted): `[HeightCache]` (BP 52% / IP 82% hits, 0 mismatches; A/B unconfirmed), `[GcThreadCheck]` (0 foreign allocs BP/IP/saves), `[IcLockCheck]`, `[RouteGate]` S2a, `[SaveCompress] CacheMB`, `[MonoThread]` step 1 (P1+P2); master native is 0.10.4 (counters v18) but `native/ts3native/out/ts3native.asi` is still the matrix-tested build (`dd8c43a7a854`, copy in `game-copy/ts3native.asi.tested-2fb3339`); combined new build parked in `game-copy/ts3native.asi.combined-0.10.3` (older) and per-feature `game-copy/ts3native.asi.*`. Harness: unattended `tools/harness/queue.ts` (run kinds repro/matrix/soak/menuMemory/profile/routelock/age; content no-cc; s3ppIni/defaultIni/gameArgs).
+
+**Not merged on purpose:** `kCachedReflection` (branch `worktree-agent-ae140c2185c088aff`, 5c77c27): merge only when no queue runs (its patches install at every start), then full save matrix.
+
+**Queues to run next (in order; each resumes with --from):** lane-G rest (`node tools/harness/queue.ts tools/harness/queues/lane-g-2026-10-15.json --from bp-alloc-soak-1`), then `followup-2026-10-15`, `g11`, `s3pp-cache`, `seeded-rng`, `overnight-age`. One-line chain: see "Resume command" below. Results land in `probe-out/queue/*.jsonl` and `docs/data/results/<date>-queue-*.md`.
+
+**Resume command (run in a normal terminal at the repo root, not inside Claude):**
+`for q in "lane-g-2026-10-15 --from bp-alloc-soak-1" followup-2026-10-15 g11 s3pp-cache seeded-rng overnight-age; do set -- $q; node tools/harness/queue.ts tools/harness/queues/$1.json ${@:2} || true; done`
+
+**Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
+
 ## Resume here (updated 2026-10-14 evening, hand-off)
 
 ### Action plan (Rodney, 2026-10-15): three lanes, AI credits are the limit

@@ -114,3 +114,20 @@ Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3
 | 07:38:34 | run | **FAIL** |  |  | case ran: game died |
 
 1 cases, 0 passed, 1 failed (run)
+
+## 2026-10-15T09:02 UTC NewDowntownWorld, start save null, build ce8da4f+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 09:03:03 | control | PASS | Matrix-NewDowntownWorld-off-4, Matrix-NewDowntownWorld-off-5 | 18576, 16648 | info unstable types: d84e7fc6 (ridgeport_0x09ffe3d7.nhd d84e7fc6:00000000:6c1100337657b720 changed) |
+| 09:03:33 | back-to-back | PASS | Matrix-NewDowntownWorld-b2b-3, Matrix-NewDowntownWorld-b2b-4 | 13530, 11972 | info flush waits: +0 (0 means the worker had finished before the second save) |
+
+2 cases, 2 passed, 0 failed
+
+## 2026-10-15T09:06 UTC NewDowntownWorld, start save null, build efda0df+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 09:27:16 | travel | **FAIL** |  |  | case ran: Error: arrived in live mode: not reached within 1200 s |
+
+1 cases, 0 passed, 1 failed (travel)
