@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.1"
+#define TS3NATIVE_VERSION "0.10.2"
 
 typedef unsigned char u8;
 
@@ -153,7 +153,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 108 int32 (v12).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 115 int32 (v13).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -274,8 +274,16 @@ struct Ts3nCounters {
     LONG compressDirectCalls;     // codec compress calls outside a batch (dst set), any thread
     LONG compressDirectMs;        // their time in the game's compressor, milliseconds
     LONG compressDirectMB;        // their input, MB
+    // v13: terrain height cache (docs/20 §4b, heightcache.cpp)
+    LONG heightReady;             // 1 when 0xC2A570 and 0xC2A840 are detoured
+    volatile LONG heightMode;     // runtime switch, writable by test tools: 0 = the game's raycast, 1 = cache (+0x1B4)
+    LONG heightCalls;             // calls in mode 1
+    LONG heightHits;              // answered from the table
+    LONG heightMisses;            // ran the raycast and stored the result
+    LONG heightRebuilds;          // cell rebuilds (each drops every entry)
+    LONG heightMismatches;        // Verify=1: hits whose cached height differed from the raycast
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1021,6 +1029,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget) {
 #include "waterjps.cpp"
 #include "savecompress.cpp"
 #include "footprint.cpp"
+#include "heightcache.cpp"
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
@@ -1060,6 +1069,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyWaterJps(ini) || keepLog;
         keepLog = ApplySaveCompress(ini) || keepLog;
         keepLog = ApplyFootprintIndex(ini) || keepLog;
+        keepLog = ApplyHeightCache(ini) || keepLog;
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }

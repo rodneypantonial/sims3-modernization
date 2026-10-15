@@ -548,6 +548,8 @@ rpc.exports = {
       'flushDeferred', 'flushJobs', 'flushWaits', 'flushWaitMs', 'flushLastMs', 'flushFails'); // 0.10.0: [SaveCompress] + [SaveFlush] (docs/15 phase 10, +0x14C..)
     if (c.readS32() >= 12) f.push('compressCommits', 'compressCommitPending', 'compressDirectCalls', 'compressDirectMs',
       'compressDirectMB'); // 0.10.1: where save compression runs (docs/15 phase 10, +0x19C..)
+    if (c.readS32() >= 13) f.push('heightReady', 'heightMode', 'heightCalls', 'heightHits', 'heightMisses', 'heightRebuilds',
+      'heightMismatches'); // 0.10.2: terrain height cache (docs/20 §4b, +0x1B0..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });

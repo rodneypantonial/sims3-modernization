@@ -750,7 +750,7 @@ static void FkCheckSame() {
 }
 
 static void TestSaveCompress() {
-    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && sizeof(Ts3nCounters) == 108 * 4, "v12 layout");
+    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 115 * 4, "v13 layout");
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);
     g_scCompress = FkCompressWorker; g_scSlotOrig = FkSlot; g_scCommitOrig = FkCommit;
@@ -1103,6 +1103,36 @@ static void TestWaterJps() {
     k.waterJpsFallbacks = 0;
 }
 
+static int g_fakeHeightCalls;
+static double g_fakeHeight = 12.5;
+static double __fastcall FakeHeight(void*, void*, float x, float z) { g_fakeHeightCalls++; return g_fakeHeight + x - z; }
+
+static void TestHeightCache() {
+    static u8 grid[0x40];
+    g_hc = (HcEntry*)calloc(1024, sizeof(HcEntry));
+    g_hcMask = 1023;
+    g_hcOrig = FakeHeight;
+    Ts3nCounters& s = ts3native_counters;
+    s.heightMode = 0;
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 14.5 && g_fakeHeightCalls == 1 && s.heightCalls == 0);  // mode 0: the game's raycast
+    s.heightMode = 1;
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 14.5 && g_fakeHeightCalls == 2 && s.heightMisses == 1);
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 14.5 && g_fakeHeightCalls == 2 && s.heightHits == 1);   // hit: no raycast
+    assert(HcHook(grid, NULL, 3.f, 2.f) == 13.5 && g_fakeHeightCalls == 3);                  // other point
+    *(DWORD*)(grid + 0x34) = 7;  // ray start changed
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 14.5 && g_fakeHeightCalls == 4);
+    g_hcGen++;                   // cell rebuild
+    g_fakeHeight = 20;
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 22 && g_fakeHeightCalls == 5);
+    g_fakeHeight = 30;           // terrain changed without a rebuild: Verify returns the real height and counts it
+    g_hcVerify = true;
+    assert(HcHook(grid, NULL, 3.f, 1.f) == 32 && g_fakeHeightCalls == 6 && s.heightMismatches == 1);
+    g_hcVerify = false;
+    s.heightMode = 0;
+    free(g_hc);
+    g_hc = NULL;
+}
+
 int main() {
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -1133,6 +1163,7 @@ int main() {
     TestAlloc();
     TestWaterJps();
     TestSaveCompress();
+    TestHeightCache();
     puts("selftest ok");
     return 0;
 }
