@@ -2917,3 +2917,32 @@ address,name,type,comment
 0x00FBAAB8,Window_vtable,data,[verified: stored by Window_ctor] <docs/47>
 0x0101D100,SceneWindowRenderable_vtable,data,[verified: DumpPtrs; refs 0x7EBEE0 0x7EB690] Slot +0xC SceneWindow_Draw <docs/47>
 0x007F1553,UIService_SimUpdate_ret_UpdateVisuals,label,[verified: bytes of 0x7F1530] Return address after the +0x28 call (0x7F154A after +0x24) <docs/47>
+0x00450C70,EAText_UniscribeItemizeBreak,function,[verified: only caller of ScriptItemize and ScriptBreak; tag UI/EAText/] <docs/54>
+0x00451050,EAText_AnalyzeRuns,function,[verified: calls 0x450C70; callers 0x4514D0 0x459700 0x4635A0] [name inferred] <docs/54>
+0x004635A0,EAText_Typesetter_LayoutLine,function,[verified: reaches Uniscribe via 0x451050; called from UTFWin text controls] [name inferred] <docs/54>
+0x004667E0,EAText_Typesetter_Init,function,[verified: tags UI/EAText/Typesetter/Schedule and BidiRunInfoArray] [name inferred] <docs/54>
+0x00451770,EAText_GlyphCache_CreateCpuPage,function,[verified: vtable slot +0x24 of the EAWebkit glyph cache; size*size*bpp buffer UI/EAText/Cache/Texture] <docs/54>
+0x00451820,EAText_GlyphPage_ctor,function,[verified: 0x110-byte page object, called by AddPage] [name inferred] <docs/54>
+0x00452950,EAText_GlyphTextureMap_ctor,function,"[verified: max pages +0x58=4, page size +0x5C=512, format +0x60=3, 8 shelf classes, critical section +0xF8] <docs/54>"
+0x00452840,EAText_GlyphMap_Find,function,[verified: hash of (font<<16)+glyph code modulo bucket count] [name inferred] <docs/54>
+0x00452BD0,EAText_GlyphCache_AddGlyph,function,[verified: under the cache lock; slot +0x40 find space then +0x50 write] [name inferred] <docs/54>
+0x00452D30,EAText_GlyphCache_AddPage,function,[verified: vtable slot +0x34; refuses past max pages; calls slot +0x24 to create the page texture] <docs/54>
+0x00452630,EAText_GlyphCache_ClearPage,function,[verified: vtable slot +0x38; drops every glyph on one page and bumps generation +0x50] <docs/54>
+0x00452FE0,EAText_CompareStrings,function,[verified: CompareStringW; called by IC_EAText_Compare] <docs/54>
+0x00455730,EAText_FontTypeFromName,function,[verified: strings .bmpFont .polygonFont] [name inferred] <docs/54>
+0x00691310,TextGlyphCache_ctor,function,[verified: GlyphTextureMap ctor + vtable 0xFF22D0; +0x120=256 fallback page size] <docs/54>
+0x006916F0,TextGlyphCache_CreateTexturePage,function,[verified: vtable 0xFF22D0 slot +0x24; Texture_Create2D(pow2 size, 1 level) tag EATextRenderer] <docs/54>
+0x006917A0,EATextRenderer_Init,function,[verified: shader params glyphCacheTexture and screenSpaceAdjust; vertex format] <docs/54>
+0x00691AE0,EATextRenderer_DrawBatch,function,[verified: GraphicsDevice calls; reached from FrameDb_ConsumeAndInterpolate (main)] [name inferred] <docs/54>
+0x00691DE0,EATextRenderer_StyleFontCmd,function,"[verified: style command font/effectID; loads font resource type 0x062E9EE0 by FNV64 name into Renderer/FontData] <docs/54>"
+0x00724890,UI_GetTextGlyphCache,function,[verified: lazily creates the UI/TextGlyphCache singleton] <docs/54>
+0x011D2FE4,g_UITextGlyphCache,data,[verified: written by UI_GetTextGlyphCache] <docs/54>
+0x007E4500,UITextRenderer_Init,function,[verified: allocates UI/TextRenderer 0xA394 bytes and calls EATextRenderer_Init] <docs/54>
+0x007CFE40,HashStringFNV64_W,function,[verified: wcslen then ResourceKey_HashNameFNV64; 94 callers] <docs/54>
+0x0059AFC0,LocStrSvc_ctor,function,"[verified: Service id 0x6224DD27; STBL type 0x220557DA at +0x38; table list +0x48; stores g_LocStrSvc] <docs/54>"
+0x0059B0C0,LocStrSvc_Create,function,[verified: allocates String/LocalizedString/Service when not registered] <docs/54>
+0x0059BDE0,LocStrSvc_RebuildTableList,function,[verified: ResourceMan query; appends one list node per STBL whose instance top byte is the locale code] <docs/54>
+0x0059ADA0,LocStrSvc_Get,function,[verified: returns g_LocStrSvc] <docs/54>
+0x011CE2D0,g_LocStrSvc,data,[verified: written by LocStrSvc_ctor] <docs/54>
+0x0059C850,LocStrSvc_GetByString,function,[verified: HashStringFNV64_W then LocStrSvc_GetString_A] <docs/54>
+0x0059C800,LocStrSvc_GetByStringKey,function,[verified: parses the key (0x4AF200) then LocStrSvc_GetString_A] <docs/54>
