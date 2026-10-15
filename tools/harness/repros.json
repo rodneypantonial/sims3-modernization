@@ -773,6 +773,118 @@
     "expect": "commitMB delta per placed object and per worn part; objects removed and outfits restored; no script errors"
   },
   {
+    "id": "sims-memory",
+    "bug": "Memory per instantiated Sim (docs/17 §4 M11): decides the off-screen Sim mesh/texture drop idea",
+    "fix": "measurement only; read commitMB and the largest free block from the probe /memory before and after each step",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 20
+        },
+        "waitS": 60,
+        "note": "simObjects vs simDescriptions before/after in the reply"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 60
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "commitMB delta per Sim (spawn) and back near baseline after remove; no script errors"
+  },
+  {
+    "id": "camera-zoom-memory",
+    "bug": "Memory of max zoom out and panning the town (docs/17 §4 M10): distant lots stay imposters? lot streaming cost",
+    "fix": "measurement only; read commitMB and the largest free block from the probe /memory before and after each step",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "read the start pose; world is about 0..2000 on x and z"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 30,
+        "note": "max zoom out over the town (the game clamps the height)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 2000,
+            "y": 600,
+            "z": 2000
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 30,
+        "note": "pan to the far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 2000,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 0,
+            "y": 600,
+            "z": 2000
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 30
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "commitMB and largest free block per pose; growth while panning = lot streaming cost"
+  },
+  {
     "id": "bp-overwatch-stuckcheck",
     "bug": "NRaas Overwatch nightly Stuck Check plans a route per standing-still Sim (SimEx.IsPointInLotSafelyRoutable) all in one FunctionTask tick: ~300 ms hitch per sim night (docs/04 F18)",
     "fix": "ts3fixes OverwatchStuckHook: NRaas check unchanged, then a one-tick yield after each plan (switch overwatchstuck)",

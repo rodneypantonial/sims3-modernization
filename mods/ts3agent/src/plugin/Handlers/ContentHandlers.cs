@@ -30,6 +30,9 @@ namespace Ts3Agent
             Dispatcher.Register("cas_parts", CasParts);
             Dispatcher.Register("wear_parts", WearParts);
             Dispatcher.Register("restore_outfit", RestoreOutfit);
+            Dispatcher.Register("spawn_sims", SpawnSims);
+            Dispatcher.Register("remove_sims", RemoveSims);
+            Dispatcher.Register("camera", CameraView);
         }
 
         const string kWearOutfit = "Ts3AgentWear";
@@ -219,6 +222,102 @@ namespace Ts3Agent
             r["kept"] = kept;
             r["tracked"] = created.Count;
             return r;
+        }
+
+        static List<ulong> SpawnedSims() { return DomainState<List<ulong>>("ts3agent.content.sims"); }
+
+        // Sim objects in the world vs SimDescriptions in households (M11: MB per instantiated Sim).
+        static void AddSimCounts(Dictionary<string, object> r)
+        {
+            int descs = 0;
+            foreach (Household h in Household.sHouseholdList) descs += h.AllSimDescriptions.Count;
+            r["simObjects"] = Sims3.Gameplay.Queries.GetObjects<Sim>().Length;
+            r["simDescriptions"] = descs;
+            r["tracked"] = SpawnedSims().Count;
+        }
+
+        // spawn_sims {count}: the debug `spawn <n>` command (Commands.OnSpawn) but tracked: each new YA/adult/elder joins a
+        // random non-active household with a home lot and is instantiated near its lot corner. Returns ids for remove_sims.
+        static object SpawnSims(Args a)
+        {
+            RequireLive();
+            int n = (int)a.Long("count");
+            if (n < 1 || n > 50) throw new McpException("count must be 1..50");
+            List<Household> homes = new List<Household>();
+            foreach (Household h in Household.sHouseholdList)
+                if (!h.IsActive && !h.IsSpecialHousehold && h.LotHome != null) homes.Add(h);
+            if (homes.Count == 0) throw new McpException("no non-active household with a home lot");
+            List<ulong> spawned = SpawnedSims();
+            List<object> made = new List<object>();
+            for (int i = 0; i < n; i++)
+            {
+                Household h = RandomUtil.GetRandomObjectFromList(homes);
+                SimUtils.SimCreationSpec spec = new SimUtils.SimCreationSpec();
+                spec.Age = CASAgeGenderFlags.YoungAdult | CASAgeGenderFlags.Adult | CASAgeGenderFlags.Elder;
+                spec.Normalize();
+                SimDescription sd = spec.Instantiate();
+                h.Add(sd);
+                Vector3 pos = h.LotHome.Corners[RandomUtil.GetInt(3)];
+                pos.x += RandomUtil.GetFloat(-10f, 10f);
+                pos.z += RandomUtil.GetFloat(-10f, 10f);
+                spawned.Add(sd.SimDescriptionId);
+                bool ok = sd.Instantiate(pos) != null;
+                Dictionary<string, object> d = Util.Obj();
+                d["id"] = Util.Id(sd.SimDescriptionId);
+                d["name"] = sd.FullName;
+                d["household"] = h.Name;
+                if (!ok) d["error"] = "not instantiated";
+                made.Add(d);
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["sims"] = made;
+            AddSimCounts(r);
+            return r;
+        }
+
+        // remove_sims {}: remove and dispose every Sim spawn_sims made (the debug `exterminate` path, limited to ours).
+        // A Sim already gone is dropped from the list. No Sims of the save are touched.
+        static object RemoveSims(Args a)
+        {
+            List<ulong> spawned = SpawnedSims();
+            List<object> removed = new List<object>();
+            foreach (ulong id in spawned.ToArray())
+            {
+                SimDescription sd = SimDescription.Find(id);
+                spawned.Remove(id);
+                if (sd == null) { removed.Add(Util.Id(id) + " (already gone)"); continue; }
+                if (sd.Household != null) sd.Household.Remove(sd);
+                sd.Dispose(true, false, true);
+                removed.Add(Util.Id(id));
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["removed"] = removed;
+            AddSimCounts(r);
+            return r;
+        }
+
+        // camera {pos?:{x,y,z}, target?:{x,y,z}}: set the camera (CameraController.SetPositionAndTarget, what
+        // -campos/-camtarget do at load); no args = read only. Returns the current pose.
+        // M10: max zoom out (high pos.y) and pan the town, diffing commitMB and the largest free block between poses.
+        static object CameraView(Args a)
+        {
+            RequireLive();
+            if (a.Has("pos") || a.Has("target"))
+                CameraController.SetPositionAndTarget(
+                    a.Has("pos") ? Vec(a, "pos") : CameraController.GetPosition(),
+                    a.Has("target") ? Vec(a, "target") : CameraController.GetTarget());
+            Dictionary<string, object> r = Util.Obj();
+            r["pos"] = Pos(CameraController.GetPosition());
+            r["target"] = Pos(CameraController.GetTarget());
+            return r;
+        }
+
+        static Vector3 Vec(Args a, string key)
+        {
+            Dictionary<string, object> d = a.Raw(key) as Dictionary<string, object>;
+            if (d == null || !d.ContainsKey("x") || !d.ContainsKey("y") || !d.ContainsKey("z")) throw new McpException(key + " needs {x, y, z}");
+            System.Globalization.CultureInfo ic = System.Globalization.CultureInfo.InvariantCulture;
+            return new Vector3((float)Convert.ToDouble(d["x"], ic), (float)Convert.ToDouble(d["y"], ic), (float)Convert.ToDouble(d["z"], ic));
         }
 
         // A part fits when it covers the Sim's age and gender and has the same species (none = human), as OutfitUtils does.
