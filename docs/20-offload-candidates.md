@@ -127,5 +127,5 @@ Not offloadable, and handled elsewhere: interpreter (28.5%), Mono runtime (14.8%
 
 - Inclusive numbers depend on the stack scan. A run with the `?` scan marker kept in `simstack` output (`ts3probe.py` currently strips it) would separate exact EBP frames from scanned ones.
 - The allocator share varies from 1.8% (`ip-all`) to 11.9% (`bp-worker1`). Confirm whether worker contention or S3PP's arena patch explains the recent BP rise: run an A/B `--ab routeworker` with `/simstack` on.
-- Item 4: whether `0x940430` calls into Mono or fires events (decompile its callees `0x942C50`, `0x959170`, `0x947590`).
+- Item 4: whether `0x940430` calls into Mono or fires events (decompile its callees `0x942C50`, `0x959170`, `0x947590`). Answered in docs/22 §7 (H3): no Mono call to depth 3; events fire only in Advance.
 - Item 5: count the objects in the `0x939100` table in BP and IP to confirm long chains.
