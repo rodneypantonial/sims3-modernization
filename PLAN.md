@@ -33,7 +33,7 @@ One game at a time, so the game lane is serial; the desk lane runs beside it. St
 - Kept from earlier (approved 2026-10-15): seeded RNG parallel lane, desk steps 1-3 (details below).
 
 **Lane H, high AI: one at a time, in this order; finish and commit one before starting the next:**
-- H1 Catalog (OBJD) memory location (details below).
+- ~~H1 Catalog (OBJD) memory location~~ done 2026-10-15 (807c548, docs/08 §2.5 "Catalog detail", open question 7): singleton `[0x11ed034]`, OBJD loader `0xc922c0` decodes every OBJD once at catalog load and keeps it (576 B fixed per product, ~8 MB for 14,577 [inferred]); pages read no resources. Lazy decode would break the in-memory filter. Lane G item 2 follows the docs/08 M9 plan (catalog cost at the menu, page cost, placed cost).
 - H2 Sim-thread map by owner and blocker (docs/23 #17 first step).
 - H3 Animation parallel-for: decompile `0x940430` callees for script/event calls (docs/20 item 2, docs/22).
 - H4 Mono JIT feasibility for the script VM (docs/04 F6: interpreter, no JIT).

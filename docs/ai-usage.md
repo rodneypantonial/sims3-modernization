@@ -4,3 +4,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 
 | Date | Time | % used (window) | Lane | Item | Note |
 |---|---|---|---|---|---|
+| 2026-10-15 | 14:29 | 5h 6%, 7d 1% | H | H1 | |
