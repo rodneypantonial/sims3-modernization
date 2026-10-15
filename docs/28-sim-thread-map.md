@@ -104,7 +104,7 @@ Feasibility: **now** = built or no blocker; **with X** = one named blocker to so
 - The timed stages add up to ~710 ms/s (BP). That leaves ~290 ms/s that is not timed: the two animation passes (`0x571AD0`, `0x571B90`), locomotion `0x83CED0`, render publish `0x593590`, catch-up overhead and frame waits [inferred: not timed by any hook].
 - Many of these are A/B runs, so the rows mix fix states. SV has no stage data.
 
-**Run needed to complete the table:** one SV run plus one clean BP/IP run without `--ab`: `node tools/harness/profile-world.ts --tag sv-stages --minutes 10` after `cycle.ts --save Baseline-SV` (then the same for `bp-stages`, `ip-stages`). S3PP's stage profiler can stay on, because `stutter-profile.js` times its wrapper. Before that, add timers for animation (`0x571AD0` at call `0xD81A70`, `0x571B90` at `0xD81C73`), locomotion `0x83CED0` and publish `0x593590` to `stutter-profile.js` (new columns), so that the untimed ~290 ms/s gets split as well.
+**Run needed to complete the table:** one SV run plus one clean BP/IP run without `--ab`: `node tools/harness/profile-world.ts --tag sv-stages --minutes 10` after `cycle.ts --save Baseline-SV` (then the same for `bp-stages`, `ip-stages`). S3PP's stage profiler can stay on, because `stutter-profile.js` times its wrapper. `stutter-profile.js` now times animation (`animSacs` = `0x571AD0` at call `0xD81A70`, `animPose` = `0x571B90` at `0xD81C73`), `locomotion` `0x83CED0` and `publish` `0x593590` (new `*-seconds.csv` columns, sim thread only; profile-compare.mjs and `sample-split.ts --stages` print them), so these runs split the untimed ~290 ms/s as well [not yet run in game].
 
 ## 4. Biggest unknowns
 

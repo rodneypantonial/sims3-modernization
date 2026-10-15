@@ -106,7 +106,8 @@ function mono(files: string[], topN: number, frames: number, all: boolean) {
 }
 
 // stutter-profile.js per-second rows: stage columns are ms inside that row; t is a Frida ms clock, so ms/s = sum / sum(dt) * 1000
-const STAGES = ['script', 'taskObjects', 'oneShot', 'threaded', 'route', 'routeSearch', 'gcMark', 'gcForcedMs', 'fin'];
+// shortcut: files from before a column existed count 0 for it (animSacs..publish: 2026-10-15); pass only newer files for those
+const STAGES = ['script', 'taskObjects', 'oneShot', 'threaded', 'route', 'routeSearch', 'gcMark', 'gcForcedMs', 'fin', 'animSacs', 'animPose', 'locomotion', 'publish'];
 export function stageTotals(csv: string) {
   const [head, ...lines] = csv.trim().split(/\r?\n/);
   const cols = head.split(',');
