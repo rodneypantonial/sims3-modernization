@@ -2882,3 +2882,38 @@ address,name,type,comment
 0x0093A610,ObjectService_CreateFromResourceList,function,[verified: decompiled] CreateFromResource per entry with fallback keys (inventory import; lot 0xAB5FC0) <docs/50>
 0x00D77920,ScriptHost_RegisterManagedObject,function,"[unverified: host vtable slot 0x108B82C; handle record, PostLoad (+0x1648) for ScriptProxy, two more managed calls] <docs/50>"
 0x0093A2A0,ObjectService_CloneObject_thunk,function,[verified: only caller of ObjectService_CloneObject] <docs/50>
+0x0050AB80,UTFWin_SetWindowManager,function,[verified: decompiled in our Ghidra database] Writes [0x11CD080] <docs/47>
+0x0050B6F0,WindowManager_ctor,function,[verified: decompiled in our Ghidra database] Stores vtable 0xFBA698; MessageQueue/ModalWindowQueue tags <docs/47>
+0x0050E3B0,WindowManager_Shutdown,function,[verified: vtable 0xFBA698 slot +0x00] Clears queues and display lists <docs/47>
+0x0050E450,WindowManager_dtor,function,[verified: decompiled in our Ghidra database] Restores vtable 0xFBA698 then Shutdown <docs/47>
+0x0050D660,WindowManager_PostMessage,function,[verified: vtable 0xFBA698 slot +0x18] Copies a message into the active queue under lock 0xFBA5CC <docs/47>
+0x0050A990,WindowManager_PostMessageNoTarget,function,[verified: vtable 0xFBA698 slot +0x38] PostMessage(0 0 msg) <docs/47>
+0x0050D700,WindowManager_ProcessMessages,function,[verified: vtable 0xFBA698 slot +0x24] Sim thread: queue swap under 0xFBA5CC then dispatch and per-tick message 0xC <docs/47>
+0x0050DE70,WindowManager_UpdateVisuals,function,[verified: vtable 0xFBA698 slot +0x28] Sim thread: layout/transform pass; repaint dirty windows into display lists; publish under 0xFBA5CC <docs/47>
+0x0050B270,WindowManager_Draw,function,[verified: vtable 0xFBA698 slot +0x30] Main thread from Frame_RenderAndPresent: PendingTextures drain + adopt + draw all under 0xFBA5CC <docs/47>
+0x0050B300,WindowManager_AdoptVisualsLocked,function,[verified: vtable 0xFBA698 slot +0x34] 0x50B1C0 under 0xFBA5CC <docs/47>
+0x0050B1C0,WindowManager_AdoptVisuals,function,[verified: decompiled in our Ghidra database] Moves published display lists (+0x6C) into the draw list (+0xB0) <docs/47>
+0x0050EB20,UTFWin_DrawDisplayLists,function,[verified: decompiled in our Ghidra database] Walks draw-list entries: effect slots +0x10/+0x14/+0x18 and renderable slot +0xC <docs/47>
+0x0050A860,UTFWin_PendingTexturesDrain,function,[verified: decompiled in our Ghidra database] Swaps the list under 0xFBA4D8; slot +0x10 create or +0x14 release; then Release <docs/47>
+0x0050A920,UTFWin_PendingTexturesDrainOnce,function,[verified: decompiled in our Ghidra database] Called by WindowManager_Draw (main thread) <docs/47>
+0x0050A970,UTFWin_PendingTexturesDrainAll,function,[verified: decompiled in our Ghidra database] Drains until empty; no direct callers <docs/47>
+0x0050DDF0,WindowManager_ClearMessageQueue,function,[verified: decompiled in our Ghidra database] From Shutdown <docs/47>
+0x0050B4C0,Window_SendMessage,function,[verified: decompiled in our Ghidra database] Synchronous: window procs (+0x218 list; mask filter) then the window's own handler <docs/47>
+0x0050BD30,WindowManager_DispatchMessage,function,[verified: decompiled in our Ghidra database] Observer +0xD8; target send or system handler <docs/47>
+0x0050BE70,WindowManager_HandleSystemMessage,function,[verified: decompiled in our Ghidra database] Resolution 0x4ECD5687; callback 0x74D2E9; mouse routing <docs/47>
+0x0050CB60,Window_UpdateTransforms,function,[verified: decompiled in our Ghidra database] Layout message 0x14 on layout dirty; world matrix from parent; recursive <docs/47>
+0x0050CF40,Window_PaintIntoRC,function,[verified: decompiled in our Ghidra database] Clip (style 0x400); paint message 0xD into the render context <docs/47>
+0x0050D2F0,Window_RebuildVisualsRecursive,function,[unverified: inferred from callees and recursion] Full display-list rebuild of a subtree <docs/47>
+0x0050AF60,Window_HitTest,function,[verified: decompiled in our Ghidra database] Recursive point test over children; style bits 1/0x10/0x400/0x1000 <docs/47>
+0x0050C7E0,WindowManager_DetachWindowRecursive,function,[verified: decompiled in our Ghidra database] Message 0x11 to the subtree; clears deferred slots <docs/47>
+0x0050DBD0,WindowManager_DetachWindow,function,[unverified: vtable 0xFBA698 slot +0x08; role inferred from callee 0x50C7E0] <docs/47>
+0x00515C80,Window_ctor,function,[verified: decompiled in our Ghidra database] UI/UTFWin/Controls/Window; vtables 0xFBAAB8 and +4 0x101E8F8 <docs/47>
+0x005172E0,UTFWinEffect_Update,function,[unverified: reads UI clock 0x11CD088; in 7 effect vtables; role inferred] <docs/47>
+0x005989C0,UIInput_ToWindowMessage,function,[verified: decompiled in our Ghidra database] Input event to UTFWin message; posts via window manager +0x38 <docs/47>
+0x005492E0,KeyList_Find16,function,[verified: decompiled in our Ghidra database] Linked-list search on a 16-byte key; generic (callers outside UTFWin) <docs/47>
+0x007EB6D0,SceneWindow_Draw,function,[verified: renderable vtable 0x101D100 slot +0xC] Renderer_BeginFrame/DrawScene/DrawMainPass/EndFrame inside the UI draw <docs/47>
+0x00FBA698,WindowManager_vtable,data,[verified: stored by WindowManager_ctor] 39 slots <docs/47>
+0x00FBA5CC,g_UTFWinWindowManagerLock,data,[verified: 10 references] Message queues + display-list publish/draw lock shared by sim and main <docs/47>
+0x00FBAAB8,Window_vtable,data,[verified: stored by Window_ctor] <docs/47>
+0x0101D100,SceneWindowRenderable_vtable,data,[verified: DumpPtrs; refs 0x7EBEE0 0x7EB690] Slot +0xC SceneWindow_Draw <docs/47>
+0x007F1553,UIService_SimUpdate_ret_UpdateVisuals,label,[verified: bytes of 0x7F1530] Return address after the +0x28 call (0x7F154A after +0x24) <docs/47>
