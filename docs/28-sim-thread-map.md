@@ -1,0 +1,100 @@
+# 28. Sim-thread map: who owns the work, what blocks moving it
+
+PLAN lane H item H2, first step of [docs/23 #17](23-ideas-and-roadmap.md) (sim-thread offload architecture). Written 2026-10-15 from what the repo already has; the game was not run for this note. Steam TS3W.exe 1.67, image base `0x400000`.
+
+Tags: **[verified]** = read in a decompile, disassembly, decompiled C# or the exe's strings; **[measured]** = from sample or timing files named below; **[community-reported]** = from other projects; **[inferred]** = reasoning, still to confirm. "[to measure]" = no number exists yet.
+
+## Sources and units
+
+- **Native share:** docs/20 §2, 15 pooled `/simstack` profiles (9,890 samples, BP/SV/IP), nearest owner. Self time is reliable, inclusive time approximate (24-frame cap, stack scan) [measured].
+- **Managed share:** pooled for this note from all 22 `probe-out/profile/*managed*.jsonl` files (16,745 samples: BP 8,667, SV 2,402, IP 5,676). A sample counts for a row if a matching method is anywhere on its C# stack, so rows overlap (inclusive). 27.0% of samples had no script running [measured]. The script for this count stayed in the session scratchpad.
+- **Timers:** docs/04 F5/F7b/F13 (`stutter-profile.js`: route ms/s, GC ms/s), docs/15 and docs/25 (save phases), `docs/data/results/2026-10-14-save-matrix.md`, docs/21 (CAS).
+- Both samplers take wall-clock samples at 5 Hz, so **1% of samples is about 10 ms per second of sim-thread time** (waits included) [inferred from the sampling method].
+
+## How the sim thread is organised (what every row inherits)
+
+- One loop, `MonoScriptHost::Simulate` `0xD81840`: script tick `0xD80BC0` (every script task), GC step `GC_try_to_collect` `0xE4A050` (call `0xD819AA`, ~1 ms adaptive budget), finalizers `mono_gc_invoke_finalizers` `0xE697F0`, two animation passes (`0x571AD0` at `0xD81A70`, `0x571B90` at `0xD81C73`), locomotion `0x83CED0`, render publish `0x593590`; up to 10 catch-up steps per frame (docs/04 F2, docs/22 §1) [verified].
+- **Scripts are cooperative microthreads on this one OS thread.** Every `ITask` yields only at `Simulator.Sleep` or yielding native calls; no script assembly uses `System.Threading`, `lock` or `Monitor`, so script state has no locking at all (docs/04a §1) [verified-in-code].
+- **Mono is pinned to this thread in practice.** The interpreter keeps its `ThreadContext` in one TLS slot (`[0x11f4160]`) and the current task in a global (`[0x11f4170]`); the host keeps a global task id at host`+0xBD0` that a worker call zeroed and so crashed (docs/04 F6a, docs/18 0.7.1) [verified]. The exe has none of Boehm's Win32 thread-support strings ("Collecting from unknown thread", "Too many threads", `win32_threads`), though Mono's `metadata\threads.c` is linked [verified: string search, this note]; so the GC is probably built without thread registration and only scans the sim thread's stack [inferred]. **Any C# that runs off the sim thread today is unsafe; that is why the route worker proxies every managed call back** (docs/18).
+- So the blockers below fall into five kinds: **(M)** Mono/script affinity, **(S)** shared unlocked state, **(L)** the routing lock `RoutingWorld+0x918` taken every tick, **(E)** synchronous events/callbacks into other systems, **(O)** ordering (results needed in the same tick).
+
+## 1. Per-second work (live mode)
+
+Costs are pooled over the three worlds unless a world is named. Rows within a family overlap.
+
+### 1a. Native
+
+| # | Work | Owner | Cost | Blocker | Verdict |
+|---|---|---|---|---|---|
+| N1 | Mono interpreter (all C#) | `0xE53EB0` (`ves_exec_method_with_context`) | 28.5% self (~285 ms/s) [measured, docs/20] | M | **Not movable.** Make cheaper: hot-method fixes (done: walk style, broadcaster, go-home), JIT study (H4) |
+| N2 | Mono runtime (type compare, IC trampoline, metadata) | `0xEA8720` 2.2%, `0xDA5970` + ntdll locks ~1.5%; ranges `0xE20000-0xEF0000`, `0xD82000-0xDC0000` | 14.8% (~148 ms/s) [measured] | M | **Not movable** (rides N1) |
+| N3 | Route search (land + water) | Planner `0x65E0D0`, world A* `0x676260`, lot portal A* `0x63E340`, cell A* `0x61E500`, water JPS `0x620560`/`0x61FE10`; ICs `Route_Plan`, `ReplanFromPosition`, `PlanFromPoint`, `Replan` | 14.5% native (IP water JPS alone 7.8%); 16.8% of managed samples under a route IC (IP 23.3%); timers 95 / 82 / 246 ms/s BP/SV/IP base, 108 / 77 / 184 with all fixes [measured, docs/04 F7b, F13] | L (taken every tick by locomotion); S (goal step `0x7606E0 -> 0x75C2D0 -> 0x63D2F0 -> 0x61E320` runs outside the lock on the per-lot search object `0x62EAB0`; more unlocked lot state `0x6255B0`, `0x62E420`/`0x63D7B0` [inferred]); M (`mono_runtime_invoke` callbacks during a plan, host call `0xD75FA0`); O (all 278 callers need the result at once) [verified, docs/18, PLAN] | **Movable with a routing gate** (worker owns `+0x918` for the whole job, every unlocked entry takes it too). Worker mode 1 (sync) is stable, 11,523 plans, 0 crashes, no gain; async is paused after 3 crashes. Overlap left = only non-routing work, realistic 15-70 ms/s BP, 35-125 IP (docs/18) [inferred]. Meanwhile cheaper in place: `[WaterJps]` 3.9x per jump (shipped) |
+| N4 | GC incremental mark + forced collections | `GC_try_to_collect` `0xE4A050`, mark `0xE4C3E0`, `0xE4B8D0`; stop fn `0xD717B0` | 9.9% of samples (SV 17%); timers mark 7-14 ms/s, forced 2.8-3.6 ms/s with fixes, forced ~0 with ts3native `[GC]` heap 352 MB [measured, docs/04 F13, F15] | M (stop-the-world, sim-thread stack only, no parallel marker in this build [verified, docs/13]) | **Not movable.** Would need a rebuilt GC with thread support and parallel marking; out of reach. Keep in-place tuning (`[GC]`) |
+| N5 | Finalizers | `mono_gc_invoke_finalizers` `0xE697F0` | ~1.8 ms/s, plus a whole-queue drain after 200 frames with >= 50 pending [measured, docs/04 F5; verified F2] | M (runs managed finalizers) | **Not movable**; spread the drain instead [inferred, idea] |
+| N6 | EA arena allocator | `0x4E5E40`, lock wrapper `0x4E69D0` | 6.9% (BP 9.9%, up to 16% with the route worker on) [measured] | Called by everyone (not a unit of work) | **Not an offload target.** Thread cache `[Alloc]` in place (+19% it/s A/B, crash suspect, PLAN) |
+| N7 | Animation update (two passes) | `0x571AD0` (SACS driver `0x94E9C0`), `0x571B90` -> time step `0x942C00` -> rig pose `0x940430` | 3.3% (~33 ms/s) [measured] | E (clip events fire synchronously: parent/unparent, sound, VFX, destroy prop; list mutates during the walk); S (non-atomic refcounts, global controller id counter); L (calls into locomotion/routing) [verified, docs/22] | **Not movable as a parallel-for.** Only the blend slice `0x5833C0` is parallel, needs a C++ rewrite of `0x940430`, gain <= 10-20 ms/s [inferred]. Parked (H3 checks callees) |
+| N8 | Locomotion / obstacle avoidance | `0x83CED0` -> `0x957210` -> `0x847390`/`0x85D980` | 2.4% [measured] | L (holds `+0x918`), S (writes agent state), O (same tick) [verified, docs/18] | **Not movable** |
+| N9 | Object-id hash lookup | `0x939100` (`% 0x409`), `0xD726F0` | 2.4% [measured] | Called ~300 ICs, too fine-grained | **Not an offload target**; bigger table or last-hit cache [inferred] |
+| N10 | Height raycast | `0xC2A570` -> `0x67EDE0`/`0x67EA80`/`0x67E740` -> `0x67E2B0` | 1.9% (IP 2.5%) [measured] | Called from route planning (N3) | **Moves with N3**; else memoize (H5) |
+| N11 | Footprint quadtree | `0x681E00` -> `0x681CF0` | 1.3% [measured] | Called from route planning and C# queries | **Moves with N3** for its routing share; else cache (H5) |
+| N12 | Lot object query | `Query_GetObjectsOnLot` impl `0x7499B0` | 1.1% native, 1.8% managed [measured] | O (callers use the result at once) | **Not an offload target**; per-tick cache `kSpatialCache` built (docs/20 §4a) |
+| N13 | Sim-to-render publish | triple buffer `0x593590` | 0.6% (wait) [measured] | Sync point by design | **Not movable** |
+| N14 | Line of sight | `0x6814B0` | 0.4% [measured] | Called from `CanSeeObject` in C# | Throttle with broadcasters (F12) |
+| N15 | Resource decode (RefPack) in live mode | core `0x4EB3B0`, only call `0x4EC065`, under global resource lock `0xFB2CD0` | 0.24% [measured, docs/15 Phase 6] | S (resource lock); O (caller waits) | **Movable with prefetch** (decode ahead on a worker, docs/08 §"use all cores") but worth ~2 ms/s in live mode; `[Decompress]` faster in place (shipped) |
+| N16 | Lot streaming (objects into the scene) | `WorldManager::Update` `0xC6D570`, `Lot::AddLotObjectsToScene` | [to measure]; thread [to measure] (S3SS's throttle re-posts work with `PostRemoteMethodCall`, so at least part runs on another thread already [community-reported, docs/03]) | E (object creation runs script `Init`) [inferred] | [to measure] first: which thread, how many ms per lot load |
+| N17 | OS waits, MSVCR80 memcpy, unattributed | ntdll 5.3%, MSVCR80 2.2%, no family 3.0% | ~10% [measured] | n/a | n/a (part is route-worker waits in `bp-worker1`) |
+
+### 1b. Managed (script tasks on the sim thread)
+
+All of these share blocker **M**: C# cannot run off the sim thread today (previous section). Shares are % of all managed samples [measured, this note]; BP / SV / IP in brackets.
+
+| # | Work | Owner (C#) | Cost | Other blockers | Verdict |
+|---|---|---|---|---|---|
+| S1 | Interaction execution | `Sim.Simulate` -> `Sim.DoInteraction` -> `InteractionQueue.ProcessOneInteraction` | 29.3% incl. (28 / 22 / 34), includes most routing and animation calls | S (writes Sim, object, lot state), yields mid-method | **Not movable** |
+| S2 | Autonomy scoring | `AutonomyManager.Simulate` (one search per tick), `Autonomy.ScoreInteractionsForLocalAutonomy` (never yields), `ScoreInteractionsForMetaAutonomy` | 11.1% (11 / 13 / 10); task itself 5.5% | S (reads every object, Sim and interaction on the lot while other tasks mutate them between yields); E (interaction `Test()` is arbitrary script, mods included); O (the pick runs in the next queued step) [verified-in-code, docs/04a §4] | **Movable only with a second Mono thread plus a world snapshot.** Not now. Biggest managed prize; in place: fewer or cached scorings |
+| S3 | Lot update, reaction broadcasters | `Lot.Simulate` -> `Lot.UpdateReactions` -> `ReactionBroadcaster.PulseSims` / `GetInRadiusSims` | 10.2% (11 / 7 / 10); broadcasters 4.5% (6 / 1 / 4) after the F12 throttle | S, E (reactions push interactions) | **Not movable**; throttled (F12) |
+| S4 | Sim update (motives, buffs) | `SimUpdate.Simulate`, `Sims3.Gameplay.Autonomy.Motive*` | 8.0% (8 / 10 / 7); motives 4.2% | S (writes motive state); self-throttled to 2 high-LOD Sims per tick [verified-in-code, docs/04a] | **Not movable** (pure math part is small); batching is an in-place idea [inferred] |
+| S5 | Go-home and lot trips | `GoHome.Run`, `GoToLot`, `VisitLot` | 5.8% (6 / 3 / 7), mostly their route calls | as N3 | Covered by N3 and the off-screen shortcuts |
+| S6 | Animation requests from script | `StateMachine*` / `Animation*` ICs | 4.6% | E, O (yielding native calls) | **Not movable** |
+| S7 | Object queries | `Sims3.SimIFace.Queries.*` | 3.9% | O | Cache (N12) |
+| S8 | Outfit building in live mode | `SimBuilder*`, `CASUtils.*`, `SimOutfit.*` | 2.7% | S (global `ObjectDesignerService` lock `0x0106B874`, UI and resource manager) [verified, docs/21] | **Not movable** natively; cheaper per call |
+| S9 | Walk-style rules | `SimWalkStyleRules.*` | 2.4% (was 6% before F11) | O | Fixed in place (F11) |
+| S10 | One-shots, alarms, services | `OneShotFunction` 2.3%, `AlarmManager` 1.9%, `Services` 0.8% | ~5% | S, E (callbacks are arbitrary script) | **Not movable** |
+| S11 | Story progression, events, situations | `StoryProgression*` 0.7%, `EventTracker.SendEvent` 0.9%, situations 0.5% | ~2% | S | Small today; story progression is a snapshot-friendly candidate if a second Mono thread ever exists [inferred] |
+
+## 2. Episodic work (saves, menus, loads)
+
+| # | Work | Owner | Cost | Blocker | Verdict |
+|---|---|---|---|---|---|
+| E1 | Save: backup copy and flush | native save `FUN_00AB1030` (CopyFileW + FlushFileBuffers, ~33 MB per file) | ~0.8 s of a ~11-12 s save [measured, docs/15] | none for the backup copy (old file, game done with it) | **Movable now:** `[SaveWrite] Mode=1` copies on a worker (built, shipped in v0.1.1) |
+| E2 | Save: RefPack compression of each resource at close | `0x4EC0A0` -> core `0x4EBB90` | ~0.56 s [measured, docs/25] | O (stream writer waits for the bytes at close); the input buffer is owned by the writer [inferred] | **Movable with a deferred writer** (compress closed resources on a pool, write in order at the end) [inferred]; not designed yet |
+| E3 | Save: native world write | `World_Save` `0xC6D460`, `Lot_Save` `0xACB8A0`, footprints `0x6663C0` (~1.2 s, quadratic), object groups `0xC6F520` (~0.76 s) | ~4 s [measured, docs/25] | S (reads the live routing world and lots) | **Not movable**; cheaper in place (`[FootprintIndex]`) |
+| E4 | Save: script serialization | `ScriptCore.PersistWriter`, `ReferenceHashtable` (~2.5 s), reflection (~1.3 s) | ~6.3 s [measured, docs/15/26] | M (walks the live managed heap) | **Not movable**; cheaper in place (`kFastRefTable` BP 12.7 -> 10.3 s) |
+| E5 | Save: lot imposter jobs | `LotImposter_Build` `0xADAF60`, wait `JobManager_WaitLocked` `0x59A220` | ~0.13-0.24 s wait [measured, docs/25] | Already a JobManager job; the sim thread waits for it | Already off the thread; only the wait remains |
+| E6 | Create-a-Sim category fill | `CASHair.PopulateTypesGrid` (per tile: `LoadLayout`, `ObjectDesigner.SetCASPart`, preset XML) | hair 3.2 s = ~1 s tab switch + ~2.2 s tile loop [measured/inferred, docs/21] | M, S (UI window system, `ObjectDesignerService` lock) | **Not movable**; incremental fill + per-part memo built in ts3fixes (docs/21 §6). Thumbnails already async |
+| E7 | Catalog (OBJD) decode | loader `0xC922C0` into singleton `[0x11ED034]` | once per catalog load, ~8 MB for 14,577 products [inferred, docs/08 §2.5]; time [to measure] | O (the in-memory filter needs every product) | Possibly movable as a startup prefetch [inferred]; measure first (lane G item 2) |
+| E8 | Lot load streaming | N16 | [to measure] | N16 | [to measure] |
+
+## 3. Ranking: cost x feasibility
+
+Feasibility: **now** = built or no blocker; **with X** = one named blocker to solve; **no** = blocked by M on every path.
+
+| Rank | Candidate | Cost on the sim thread | Feasibility | Main blocker | Next step |
+|---|---|---|---|---|---|
+| 1 | N3 route search (incl. water JPS, N10/N11 routing share) | 95-250 ms/s [measured] | with a routing gate | L + unlocked per-lot state; Mono callbacks proxied | Measure how often `+0x918` is free during a tick (the overlap); only then revive async with the gate (docs/18) |
+| 2 | E1 save backup copy | ~0.8 s per save | now (built) | none | Save matrix with `Mode=1` (PLAN next task 1) |
+| 3 | E2 save compression | ~0.56 s per save | with a deferred, ordered writer | ordering of the package write | Design note: where the compressed bytes are consumed after close |
+| 4 | S2 autonomy scoring (and S11 story progression) | ~110 ms/s (+~7) | no today; with a second Mono thread + snapshot | M (GC without thread support [inferred], interpreter TLS, host task id), S, E | Cheap static check: can the Boehm build scan a second thread at all (GC root/stack push code); decides every managed offload |
+| 5 | N7 animation eval slice | <= 10-20 ms/s of 33 [inferred] | with a C++ reimplementation of `0x940430` | E (clip events), S (refcounts, id counter) | H3: decompile callees; measure the split (docs/22 §6) |
+| 6 | N15/E7/E8 resource decode, catalog, lot streaming | ~2 ms/s live; load-time [to measure] | with prefetch | resource lock `0xFB2CD0`, script `Init` on object creation | Measure lot-load streaming cost and thread first |
+
+**Not offload targets, but the biggest sim-thread savings stay in place:** interpreter + Mono runtime (N1+N2, ~430 ms/s; hot-method fixes, H4), GC (N4, `[GC]`), allocator (N6, `[Alloc]`), query caches (N9-N12, H5), save write-path fixes (E3, E4).
+
+## 4. Biggest unknowns
+
+1. **Can any C# run on a second thread?** Everything in §1b hangs on it. Open points: does the Boehm build scan more than one stack (no thread-support strings found [verified]; check the root push code), can the interpreter run with a second `ThreadContext` in TLS slot `[0x11f4160]`, and what else in the host assumes the sim thread (host`+0xBD0`).
+2. **Routing lock idle time.** The real gain of route offload is the share of a tick in which `RoutingWorld+0x918` is free; never measured (docs/18 step 1 probe).
+3. **Lot streaming:** thread and cost per lot load (N16, E8) are not measured anywhere.
+4. **Per-stage split of `MonoScriptHost::Simulate`** (script tick vs animation vs locomotion vs GC, in ms/s per stage): the S3PP stage profiler is installed (PLAN hand-off) but no stage table is in the repo yet. It would turn the sample shares above into timed costs.
+5. **Inclusive native costs** are approximate (24-frame cap, scanned frames not marked, docs/20 §6); route work hidden under "no family" is likely [inferred].
+6. **CAS and Buy** have timings but no native or managed stacks (docs/20 §5).
