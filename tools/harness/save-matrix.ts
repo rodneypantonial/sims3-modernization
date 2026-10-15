@@ -495,7 +495,8 @@ if (values['reload-check']) {
   if (!p) { console.error(`no ${PENDING}: run case reload first`); process.exit(2); }
   const alive = watchGame(() => { record({ id: 'reload', desc: 'reload check' }, null, 'game died', null, null); writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload check, build ${build}`); });
   const checks: Check[] = [];
-  const name = st.result.save_name;
+  // save_name stays null after load_save until the first save; load_file is the loaded path
+  const name = st.result.save_name ?? String(st.result.load_file ?? '').split(/[\\/]/).pop()?.replace(/\.sims3$/, '');
   checks.push({ name: 'loaded the reload save', status: name === p.save ? 'pass' : 'fail', why: `loaded ${name}, expected ${p.save}` });
   const now = await householdsNow();
   const miss = p.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !p.expected.households.includes(h));

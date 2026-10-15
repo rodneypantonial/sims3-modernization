@@ -243,20 +243,31 @@ static void __cdecl SaveFlushHook(const wchar_t* path) {
     g_saveFlushOrig(path);
 }
 
+static void FlushFail(const wchar_t* path, const char* step) {  // worker thread; first few per save only
+    if (g_fj.fails++ < 4) Log("save flush FAIL %s (err %lu): %ls", step, GetLastError(), path);
+}
+
 static void FlushTree(const wchar_t* path) {  // as FUN_00AAF4B0, but shared so readers are not refused
     FlushJob& f = g_fj;
     const DWORD a = GetFileAttributesW(path);
-    if (a == INVALID_FILE_ATTRIBUTES) { f.fails++; return; }
+    if (a == INVALID_FILE_ATTRIBUTES) { FlushFail(path, "attributes"); return; }
     if (!(a & FILE_ATTRIBUTE_DIRECTORY)) {
         HANDLE h = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-        const bool ok = h != INVALID_HANDLE_VALUE && FlushFileBuffers(h);
-        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-        ok ? f.files++ : f.fails++;
+        // Meta.data is briefly held without write sharing right after the save (err 32, Sunset Valley 2026-10-15): retry
+        for (int i = 0; i < 10 && h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SHARING_VIOLATION; i++) {
+            Sleep(50);
+            h = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        }
+        if (h == INVALID_HANDLE_VALUE) { FlushFail(path, "open"); return; }
+        const bool ok = FlushFileBuffers(h) != 0;
+        if (!ok) FlushFail(path, "flush");
+        CloseHandle(h);
+        if (ok) f.files++;
         return;
     }
     wchar_t pat[MAX_PATH], p[MAX_PATH];
     WIN32_FIND_DATAW fd;
-    if (!Join(pat, path, L"*")) { f.fails++; return; }
+    if (!Join(pat, path, L"*")) { FlushFail(path, "path too long"); return; }
     HANDLE h = FindFirstFileW(pat, &fd);
     if (h == INVALID_HANDLE_VALUE) return;
     do {
