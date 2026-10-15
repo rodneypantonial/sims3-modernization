@@ -160,8 +160,8 @@ class Probe:
                 time.sleep(self.args.memory_interval)
 
     def keep_window_place(self):
-        """Puts the game window where it was last time (the game centers it on start), so tests can run beside other work.
-        The position is saved whenever it changes; on start the window is moved back while it still sits where the game put it."""
+        """Records where Rodney puts the game window (probe-out/window.json) whenever he moves it. It never moves the window
+        itself (Rodney 2026-10-16: no moving or focusing on start; he places it when a test starts)."""
         import ctypes
         from ctypes import wintypes
         u = ctypes.windll.user32
@@ -189,11 +189,8 @@ class Probe:
                 if first is None:
                     first, t0 = (x, y), time.time()
                     print(f'[ts3probe] game window at {first}; saved place {saved}', flush=True)
-                if saved and (x, y) == first and (x, y) != (saved['x'], saved['y']) and time.time() - t0 < 120:
-                    u.SetWindowPos(h, 0, saved['x'], saved['y'], 0, 0, 0x1 | 0x4 | 0x10)  # NOSIZE | NOZORDER | NOACTIVATE
-                    print(f'[ts3probe] moved game window to {saved}', flush=True)
-                elif (x, y) != first and (not saved or (x, y) != (saved['x'], saved['y'])):
-                    saved = {'x': x, 'y': y}  # moved by Rodney (or by us, then equal to saved): remember it
+                if (x, y) != first and (not saved or (x, y) != (saved['x'], saved['y'])):
+                    saved = {'x': x, 'y': y}  # moved by Rodney: remember it
                     place.parent.mkdir(exist_ok=True)
                     place.write_text(json.dumps(saved))
                     print(f'[ts3probe] remembered game window place {saved}', flush=True)
