@@ -98,7 +98,7 @@ One game at a time, so the game lane is serial; the desk lane runs beside it. St
 
 **Save time breakdown (2026-10-14, docs/15 "Where the save time goes"):** ~12 s save in BP = C# script serialization ~6.3 s (ReferenceHashtable identity lookups ~2.5 s, reflection ~1.3 s), native world write ~4 s, lock wait ~0.9 s, compression ~0.6 s, disk/flush ~0.8 s. Offloading the package write would win only ~1.5 s; next levers: fewer persisted objects, cheaper ReferenceHashtable/reflection, name the native world-write functions.
 
-**Harness gotchas found:** `--taskstall` makes the stutter profiler refuse to run (0xD7FC60 already detoured: no it/s numbers); `cycle.ts --save` cannot load from inside a world (restart first); `bp-overwatch-stuckcheck` reads its counter baseline after the steps.
+**Harness gotchas found:** `--taskstall` makes the stutter profiler refuse to run (0xD7FC60 already detoured: no it/s numbers); `cycle.ts --save` cannot load from inside a world (restart first); counter repros now read their baseline before the steps (fixed 2026-10-15); `cycle.ts --restart` now installs the source `ts3native.asi` when it differs and keeps the installed ini (2026-10-15: a stale asi broke the SV matrix; set matrix ini sections by hand after a fresh install).
 
 ## Resume here (2026-10-13, end of session)
 

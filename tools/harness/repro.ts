@@ -68,6 +68,8 @@ if (set > 0) {
 const ACTIVE = join(ROOT, 'probe-out', 'repro-active.json');
 writeFileSync(ACTIVE, JSON.stringify({ id: r.id, sims: [...new Set([...(r.watch?.sims ?? []), ...(r.steps ?? []).map((x: any) => x.args?.sim).filter(Boolean)])] }));
 process.on('exit', () => rmSync(ACTIVE, { force: true }));
+// counter baseline before the steps: a step can trigger the counted event itself (bp-overwatch-stuckcheck)
+const counterStart = r.watch?.kind === 'counter' ? (await ag('patches')).result?.[r.watch.counter] ?? 0 : 0;
 for (const s of r.steps ?? []) {
   const res = await ag(s.cmd, s.args);
   console.log(`${stamp()} step ${s.cmd} ${JSON.stringify(s.args ?? {})}: ${res.ok ? JSON.stringify(res.result).slice(0, 160) : 'ERROR ' + res.error}`);
@@ -78,7 +80,7 @@ for (const s of r.steps ?? []) {
 const w = r.watch, t0 = Date.now();
 let verdict = '';
 if (w.kind === 'counter') {
-  const start = (await ag('patches')).result?.[w.counter] ?? 0;
+  const start = counterStart;
   while (Date.now() - t0 < w.minutes * 60000) {
     await sleep(15000);
     const n = ((await ag('patches')).result?.[w.counter] ?? 0) - start;

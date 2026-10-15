@@ -14,6 +14,7 @@ import { focusGame } from './focus-game.ts';
 const { values } = parseArgs({ options: { save: { type: 'string' }, restart: { type: 'boolean' }, port: { type: 'string', default: '47891' } } });
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const USER_DIR = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
+const BIN = process.env.TS3_BIN ?? 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\The Sims 3\\Game\\Bin';
 const base = `http://127.0.0.1:${values.port}`;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().slice(11, 19);
@@ -45,6 +46,11 @@ if (values.restart) {
     try { execFileSync('taskkill', ['/F', '/IM', 'TS3W.exe'], { stdio: 'ignore' }); } catch { /* already gone */ }
     await until('game closed', 60, async () => !gameRunning());
   }
+  // ts3native: install the source build when it differs (a stale asi broke the 2026-10-15 save matrix); the
+  // installed ts3native.ini is left alone so per-run test settings survive. Build with native/ts3native/build.cmd.
+  const asiNew = join(ROOT, 'native', 'ts3native', 'out', 'ts3native.asi'), asiBin = join(BIN, 'ts3native.asi');
+  const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
+  if (existsSync(asiNew) && existsSync(asiBin) && sha(asiNew) !== sha(asiBin)) { copyFileSync(asiNew, asiBin); log('ts3native.asi: installed the source build'); }
   // scriptCache holds compiled mods, so a stale one would run the old agent
   const pkgs = join(USER_DIR, 'Mods', 'Packages');
   mkdirSync(pkgs, { recursive: true });
