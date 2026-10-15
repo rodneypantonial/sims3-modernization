@@ -2946,3 +2946,35 @@ address,name,type,comment
 0x011CE2D0,g_LocStrSvc,data,[verified: written by LocStrSvc_ctor] <docs/54>
 0x0059C850,LocStrSvc_GetByString,function,[verified: HashStringFNV64_W then LocStrSvc_GetString_A] <docs/54>
 0x0059C800,LocStrSvc_GetByStringKey,function,[verified: parses the key (0x4AF200) then LocStrSvc_GetString_A] <docs/54>
+0x00799760,VertexShader_ctor,function,[verified: stores vtable 0x1015830; allocated as Shader/VertexShader by 0x79A930] <docs/53>
+0x007997E0,PixelShader_ctor,function,[verified: stores vtable 0x1015848; allocated as Shader/PixelShader by 0x79A930] <docs/53>
+0x00799910,Shader_ReadBytecode,function,"[verified: reads VSHD/PSHD tag + size, mallocs and reads bytecode, then calls Create (slot +0xC) unless the deferred flag is set] <docs/53>"
+0x0079A300,ShaderSet_Draw,function,"[verified: 59 callers; GraphicsDevice_Get then ShaderTechnique_DrawPasses with the draw callback] <docs/53>"
+0x0079A570,ShaderSet_Prepare,function,[verified: prepares every technique then sets +0x34 (prepared)] <docs/53>
+0x0079A7A0,ShaderDB_GetOrCreate,function,"[verified: 1-based index into the shader table; IsCreated (slot +8) false -> Create (slot +0xC) = CreateVertexShader/CreatePixelShader] <docs/53>"
+0x0079A930,ShaderDB_ReadLinkTable,function,"[verified: LINK chunk; per entry VS or PS object, kept only when its mask matches the model-level bit and the shadow-mode bit; then DBUF default-data chunk] <docs/53>"
+0x0079AC30,ShaderDB_ReadSamplerStates,function,[verified: SMPS chunk; Shader/SamplerState objects] <docs/53>
+0x0079AEC0,Shader_DetectModelLevel,function,"[verified: from caps VertexShaderVersion/PixelShaderVersion: 0 = SM3, 1 = SM2 with extended caps, 3 = SM2.0, 4/5 = below SM2] <docs/53>"
+0x0079B790,ShaderLibrary_FindSet,function,"[verified: shader set by name hash, fallback hash 0xA2A9B074; prepares the set on first lookup when the deferred flag is set] <docs/53>"
+0x0079B870,ShaderSystem_LoadPackage,function,"[verified: opens Shaders_<platform>.precomp (FileStream_Open), builds the load mask 1<<level | shadow bit, parses it; arg 1 = reload] <docs/53>"
+0x0079C340,ShaderSystem_BuildReloadMap,function,[verified: tag Shader/ShaderReloadMap; called only on reload] <docs/53>
+0x0079CE00,ShaderPackage_Parse,function,[verified: SPKG version 2 chunks SHDB (LINK+DBUF) SMDB SETS SHDS KNM END] <docs/53>
+0x0079D620,ShaderParam_Pack,function,[unverified: 2.5 KB; called per changed parameter from Shader_SetFloatConstants; inferred to copy/convert the value into the register scratch] <docs/53>
+0x0079E7F0,ShaderPass_Resolve,function,"[verified: resolves the pass VS/PS (ShaderDB_GetOrCreate, so D3D creation happens here), param, state and sampler ids] <docs/53>"
+0x0079EED0,ShaderPass_ReadStates,function,[verified: tags Shader/RenderStates and Shader/DynamicRenderStates] <docs/53>
+0x0079F690,Shader_LevelCompatible,function,[verified: keeps the stored model level when the detected level allows it] <docs/53>
+0x007A07A0,ShaderSystem_ctor,function,"[verified: service id 0x175F805; +0x10 = skip shader DB, +0x11 = deferred creation flag] <docs/53>"
+0x007A0810,ShaderSystem_Init,function,"[verified: vtable 0x1015DF4 slot 4; config (0x79B450) then ShaderSystem_LoadPackage(0)] <docs/53>"
+0x007A08D0,ShaderSystem_Create,function,"[verified: tag Services/ShaderSystem; two calls from 0x589080 at startup] <docs/53>"
+0x007A09E0,ShaderTechnique_Prepare,function,[verified: ShaderPass_Resolve for each pass] <docs/53>
+0x007A0A70,ShaderTechnique_DrawPasses,function,[verified: per pass Shader_Bind then the caller's draw callback] <docs/53>
+0x007A0BE0,ShaderTechnique_Read,function,[verified: TECH chunk; pass states] <docs/53>
+0x007A0D40,ShaderWatcher_Poll,function,"[verified body: every 3 s _wstat64 mtime of the package; reload via ShaderSystem_LoadPackage(1); caller not resolved] <docs/53>"
+0x006CA5B0,Material_FindShaderSet,function,"[verified: shader set by material kind (switch of name hashes), fallback shader set ""shadererror""] <docs/53>"
+0x006CA7D0,MaterialShaderBinding_Create,function,[verified: tag Renderer/MaterialShaderBinding] <docs/53>
+0x006CAB20,Material_Init,function,[verified: looks up the shader set (ShaderLibrary_FindSet) and builds the binding] <docs/53>
+0x006CAC30,Material_Create,function,[verified: tag Renderer/Material; 30 callers] <docs/53>
+0x006CB1E0,SubstitutedMaterialDef_Create,function,[verified: tag Renderer/Material/SubstitutedMaterialDef] <docs/53>
+0x01015830,VertexShader_vtable,data,"[verified: slot +0xC Shader_CreateVertexShader, +8 IsCreated] <docs/53>"
+0x01015848,PixelShader_vtable,data,"[verified: slot +0xC Shader_CreatePixelShader, +8 IsCreated] <docs/53>"
+0x01015DF4,ShaderSystem_vtable,data,[verified: ShaderSystem_ctor stores it] <docs/53>
