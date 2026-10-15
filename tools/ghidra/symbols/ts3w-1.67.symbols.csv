@@ -2707,3 +2707,31 @@ address,name,type,comment
 0x006F3D30,Renderer_WaitFrameJobsAndDrawB,function,[verified: waits all frame jobs then draws (0x6E7620)] <docs/46>
 0x006F3DC0,Renderer_RenderRequest,function,[verified: Renderer_WaitFrameJobsAndDraw + Renderer/SceneManager pass for one queued request] <docs/46>
 0x006F3E90,Renderer_ProcessRenderRequests,function,[verified: from RenderSystemService_Update; list Renderer+0x4F8; submits each request's completion job] <docs/46>
+0x00703CB0,SceneObjMgr_HandleMessage,function,[verified: listener vtable 0xFFA1F4 slot 1] switch on ~40 MessageServer ids; main thread via render message drain <docs/48>
+0x00703510,SceneObjMgr_ctor,function,[verified: stores vtable 0xFFA1F4; Renderer/SceneNodeMap and mSpeedTreeClusters tags; registers ids with MessageServer +0x24] <docs/48>
+0x00702B40,SceneObjMgr_dtor,function,[verified: stores vtable 0xFFA1F4; unregisters ids] <docs/48>
+0x00703C90,SceneObjMgr_DeletingDtor,function,[verified: listener vtable 0xFFA1F4 slot 0] <docs/48>
+0x00FFA1F4,vt_SceneObjMgrListener,data,[verified: stored by 0x703510/0x702B40; +0 = 0x703C90; +4 = 0x703CB0] <docs/48>
+0x007006B0,SceneObjMgr_OnSpeedTreeClusterMsg,function,[verified: case 0x3359DC3C of 0x703CB0] type 0xC4E8FD0F; countdown +0x10C8 = 50; calls 0x712480 <docs/48>
+0x00712480,SpeedTreeClusterModel_Rebuild,function,[verified: only caller 0x7006B0] main thread <docs/34; docs/48>
+0x006FDFB0,SceneObjMgr_FindObject,function,[verified: decompile] hash map 0x409 buckets keyed by 64-bit id <docs/48>
+0x00693170,RenderMsg_Dispatch,function,[verified: bytes] id 0x489122F = callback in message; else MessageServer vtable +0x18 <docs/48>
+0x00693620,FrameDb_DrainEventsLocked,function,[verified: EnterCriticalSection +0x48 then FrameDb_DrainEvents to MessageServer] <docs/48>
+0x006E3A20,RenderSystemService_Slot14,function,[verified: service vtable 0xFF7D98 = 0xFF7D84+0x14] calls 0x693620 [name inferred] <docs/48>
+0x006E4530,Scene_ctor,function,[verified: Renderer/Scene/ObjectTable and ObjectsInFrustum tags] <docs/48>
+0x006E4770,Scene_BuildQuadtree,function,[verified: Renderer/Scene/SceneQuadtree 0xA0 bytes at scene +0x2C] <docs/48>
+0x006E4DE0,Scene_DestroyQuadtree,function,[verified: frees scene +0x2C quadtree] [name inferred] <docs/48>
+0x006E8360,Renderer_BuildSceneQuadtree,function,[verified: only caller LoadingScreen_Present_A] <docs/48>
+0x00705380,SceneQuadtree_ctor,function,[verified: called after the SceneQuadtree allocation] <docs/48>
+0x007057B0,SceneQuadtree_Build,function,[verified: called by 0x6E4770] [name inferred] <docs/48>
+0x00705400,SceneQuadtree_Clear,function,[verified: called before free in 0x6E4770/0x6E4DE0] [name inferred] <docs/48>
+0x00705CB0,SceneQuadtree_QueryFrustum,function,[verified: called by 0x6E4F90 with scene +0x30] [name inferred] <docs/48>
+0x006E6570,Scene_CullAndSort,function,[verified: cull then sorts 15 render bins] <docs/48>
+0x006E5880,Scene_CullLinear,function,[verified: walks scene +0x04..+0x08] <docs/48>
+0x006E4F90,Scene_CullQuadtree,function,[verified: calls 0x705CB0] <docs/48>
+0x006F1800,SceneManager_dtor,function,[verified: vtable 0xFF91B8; unregisters scene debug options] <docs/48>
+0x006DF8E0,SceneCullFilter_Render,function,[verified: SceneCullFilter/ObjectList; from 0x6DFEC0] <docs/48>
+0x006E7850,SceneLODScheduler_ctor,function,[verified: ObjectSizeCullFactor and RenderSimLODDistances config] <docs/48>
+0x00701270,SceneObjMgr_FrameUpdate,function,[verified: counts down +0x10C8] scene update from RenderSystemService_Update <docs/41; docs/48>
+0x0095EC10,TreeComponent_Create,function,[verified: Objects/Components/Tree tags; posts 0x3359DC3C] [name inferred] <docs/48>
+0x0095DC60,TreeComponent_PostClusterUpdate,function,[verified: PostRenderMessage of 0x3359DC3C] [name inferred] <docs/48>
