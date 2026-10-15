@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 159 int32 (v16).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 169 int32 (v17).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -309,8 +309,19 @@ struct Ts3nCounters {
     LONG rgUntracked;             // entries not tracked because the thread's 16-frame return stack was full
     LONG rgUnlocked[12];          // per site (docs/18 S0 table order): outermost gate entries by a thread not holding +0x918
     LONG rgJob[12];               // the same entries made while a route-worker or async job runs
+    // v17: compressed-bytes cache in the codec slot (docs/26 §8, savecompress.cpp)
+    LONG cacheReady;              // 1 when [SaveCompress] CacheMB > 0 and the slot hook is in
+    volatile LONG cacheMode;      // runtime switch, writable by test tools: 0 = no lookups or stores, 1 = cache (+0x280)
+    LONG cacheHits;               // compress calls answered from the cache
+    LONG cacheMisses;             // compress calls that ran the game's compressor (output stored)
+    LONG cacheMismatches;         // Verify=1: a hit whose stored bytes differed from the game's (the game's are used)
+    LONG cacheEvicted;            // entries dropped to stay under CacheMB (least recently used first)
+    LONG cacheEntries;            // entries held now
+    LONG cacheKB;                 // compressed bytes held now, KB
+    LONG cacheHitMB;              // uncompressed input of the hits, MB
+    LONG cacheHashMs;             // time hashing inputs, milliseconds
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

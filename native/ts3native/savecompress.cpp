@@ -242,7 +242,136 @@ static ScJob* ScFind(const u8* src, DWORD len, DWORD mode) {
     return NULL;
 }
 
-// Codec vtable slot 1 (thiscall, ret 14h). Outside a batch, or on another thread, it is the game's slot.
+// --- compressed-bytes cache (docs/26 §8) ---
+// The compressor's output depends only on (input bytes, length, mode) (docs/26 §8.2), so a compress call whose input
+// equals an earlier call's gets that call's output: what the game would write, byte for byte. Keyed by (length, mode,
+// 64-bit hash); least recently used entries go first to stay under [SaveCompress] CacheMB. Any thread (g_ccMu).
+struct CcEntry { CcEntry *hnext, *prev, *next; unsigned __int64 h; DWORD len, mode; int outLen; };  // output bytes follow
+static const DWORD kCcBuckets = 1 << 14;
+static CcEntry* g_ccTab[kCcBuckets];
+static CcEntry g_ccLru = {NULL, &g_ccLru, &g_ccLru, 0, 0, 0, 0};  // anchor: next = most recently used
+static SRWLOCK g_ccMu = SRWLOCK_INIT;
+static LONG64 g_ccBytes, g_ccMax;  // compressed bytes held; budget (0 = cache off)
+static volatile LONG64 g_ccHashTicks, g_ccHitBytes;
+
+// Two different chains, each step a bijection of the state and of the word, 4 lanes each, then a bijective fold: inputs
+// of the same length that differ in one 32-bit word never collide; other differences about 2^-64 [inferred].
+static unsigned __int64 CcHash(const u8* p, DWORD n) {
+    DWORD a[4] = {0x9E3779B1, 0x85EBCA77, 0xC2B2AE3D, 0x27D4EB2F}, b[4] = {0x165667B1, 0xD3A2646C, 0xFD7046C5, 0xB55A4F09};
+    DWORD i = 0;
+    for (; i + 16 <= n; i += 16)
+        for (int l = 0; l < 4; l++) {
+            const DWORD x = *(const DWORD*)(p + i + 4 * l);  // x86: unaligned reads are fine
+            a[l] = _rotl(a[l] ^ x, 13) * 0x9E3779B1u;
+            b[l] = _rotl(b[l] + x, 17) * 0x85EBCA77u;
+        }
+    for (int l = 0; i < n; i++, l = (l + 1) & 3) {
+        a[l] = _rotl(a[l] ^ p[i], 13) * 0x9E3779B1u;
+        b[l] = _rotl(b[l] + p[i], 17) * 0x85EBCA77u;
+    }
+    DWORD ha = n, hb = ~n;
+    for (int l = 0; l < 4; l++) {
+        ha = _rotl((ha * 0x27D4EB2Fu) ^ a[l], 11);
+        hb = _rotl((hb * 0x165667B1u) + b[l], 7);
+    }
+    return ((unsigned __int64)ha << 32) | hb;
+}
+static CcEntry** CcFind(unsigned __int64 h, DWORD len, DWORD mode) {  // under g_ccMu: the link that holds the entry, or NULL
+    CcEntry** pp = &g_ccTab[(DWORD)h & (kCcBuckets - 1)];
+    while (*pp && !((*pp)->h == h && (*pp)->len == len && (*pp)->mode == mode)) pp = &(*pp)->hnext;
+    return pp;
+}
+static void CcFront(CcEntry* e) { e->next = g_ccLru.next; e->prev = &g_ccLru; g_ccLru.next->prev = e; g_ccLru.next = e; }
+static void CcUnlink(CcEntry* e) { e->prev->next = e->next; e->next->prev = e->prev; }
+static void CcDrop(CcEntry* e) {  // under g_ccMu
+    Ts3nCounters& k = ts3native_counters;
+    CcEntry** pp = CcFind(e->h, e->len, e->mode);
+    *pp = e->hnext;
+    CcUnlink(e);
+    g_ccBytes -= e->outLen;
+    k.cacheEntries--;
+    k.cacheKB = (LONG)(g_ccBytes >> 10);
+    HeapFree(GetProcessHeap(), 0, e);
+}
+static int CcGet(unsigned __int64 h, DWORD len, DWORD mode, u8* dst, DWORD cap) {  // output length, or -1
+    int r = -1;
+    AcquireSRWLockExclusive(&g_ccMu);
+    CcEntry* e = *CcFind(h, len, mode);
+    if (e && (DWORD)e->outLen <= cap) {
+        memcpy(dst, e + 1, (size_t)e->outLen);
+        r = e->outLen;
+        CcUnlink(e);
+        CcFront(e);
+    }
+    ReleaseSRWLockExclusive(&g_ccMu);
+    return r;
+}
+static void CcPut(unsigned __int64 h, DWORD len, DWORD mode, const u8* out, int outLen) {
+    Ts3nCounters& k = ts3native_counters;
+    if (outLen <= 0 || (LONG64)outLen > g_ccMax / 4) return;  // one record never takes over the cache
+    CcEntry* e = (CcEntry*)HeapAlloc(GetProcessHeap(), 0, sizeof(CcEntry) + (size_t)outLen);
+    if (!e) return;
+    e->hnext = NULL; e->h = h; e->len = len; e->mode = mode; e->outLen = outLen;
+    memcpy(e + 1, out, (size_t)outLen);
+    AcquireSRWLockExclusive(&g_ccMu);
+    CcEntry** pp = CcFind(h, len, mode);
+    if (*pp) {  // another thread stored it first
+        ReleaseSRWLockExclusive(&g_ccMu);
+        HeapFree(GetProcessHeap(), 0, e);
+        return;
+    }
+    *pp = e;
+    CcFront(e);
+    g_ccBytes += outLen;
+    k.cacheEntries++;
+    while (g_ccBytes > g_ccMax) {
+        CcDrop(g_ccLru.prev);
+        k.cacheEvicted++;
+    }
+    k.cacheKB = (LONG)(g_ccBytes >> 10);
+    ReleaseSRWLockExclusive(&g_ccMu);
+}
+// A compress call (src and dst set) through the cache. Verify: the game always compresses; a stored entry must equal it.
+static int CcSlot(void* codec, const u8* src, DWORD len, u8* dst, DWORD cap, DWORD flags) {
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD mode = ScModeOf(flags);
+    LARGE_INTEGER t0, t1;
+    QueryPerformanceCounter(&t0);
+    const unsigned __int64 h = CcHash(src, len);
+    QueryPerformanceCounter(&t1);
+    k.cacheHashMs = (LONG)(InterlockedAdd64(&g_ccHashTicks, t1.QuadPart - t0.QuadPart) * 1000 / (g_qpf.QuadPart ? g_qpf.QuadPart : 1));
+    if (!k.compressVerify) {
+        const int r = CcGet(h, len, mode, dst, cap);
+        if (r > 0) {
+            InterlockedIncrement(&k.cacheHits);
+            k.cacheHitMB = (LONG)(InterlockedAdd64(&g_ccHitBytes, len) >> 20);
+            return r;
+        }
+    }
+    const int r = g_scSlotOrig(codec, NULL, src, len, dst, cap, flags);
+    if (k.compressVerify) {
+        bool had = false, bad = false;
+        AcquireSRWLockExclusive(&g_ccMu);
+        CcEntry* e = *CcFind(h, len, mode);
+        if (e) {
+            had = true;
+            bad = e->outLen != r || memcmp(e + 1, dst, (size_t)r) != 0;
+            if (bad) CcDrop(e);
+        }
+        ReleaseSRWLockExclusive(&g_ccMu);
+        if (had) {
+            InterlockedIncrement(&k.cacheHits);
+            k.cacheHitMB = (LONG)(InterlockedAdd64(&g_ccHitBytes, len) >> 20);
+            if (bad && InterlockedIncrement(&k.cacheMismatches) <= 5) Log("save compress cache MISMATCH: len %lu flags 0x%lX game %d", len, flags, r);
+            return r;
+        }
+    }
+    InterlockedIncrement(&k.cacheMisses);
+    if (r > 0 && (DWORD)r <= cap) CcPut(h, len, mode, dst, r);
+    return r;
+}
+
+// Codec vtable slot 1 (thiscall, ret 14h). Outside a batch, or on another thread, it is the game's slot (or the cache).
 static int __fastcall ScSlotHook(void* codec, void*, const u8* src, DWORD len, u8* dst, DWORD cap, DWORD flags) {
     ScBatch& b = g_sb;
     Ts3nCounters& k = ts3native_counters;
@@ -251,7 +380,7 @@ static int __fastcall ScSlotHook(void* codec, void*, const u8* src, DWORD len, u
         // outside a batch: count and time it (a save commits each record when the writer closes it, 0x4AD9F0 -> vt+0x3C)
         LARGE_INTEGER t0, t1;
         QueryPerformanceCounter(&t0);
-        const int r = g_scSlotOrig(codec, NULL, src, len, dst, cap, flags);
+        const int r = g_ccMax && k.cacheMode && src ? CcSlot(codec, src, len, dst, cap, flags) : g_scSlotOrig(codec, NULL, src, len, dst, cap, flags);
         QueryPerformanceCounter(&t1);
         static volatile LONG64 s_ticks, s_bytes;
         const LONG64 f = g_qpf.QuadPart ? g_qpf.QuadPart : 1;
@@ -374,6 +503,8 @@ static bool ApplySaveCompress(const wchar_t* ini) {
     k.compressVerify = GetPrivateProfileIntW(L"SaveCompress", L"Verify", 0, ini) ? 1 : 0;
     g_scThreads = Clamp(GetPrivateProfileIntW(L"SaveCompress", L"Threads", 6, ini), 1, 8);
     g_sb.maxBytes = (LONG64)Clamp(GetPrivateProfileIntW(L"SaveCompress", L"MaxMB", 32, ini), 4, 256) << 20;
+    g_ccMax = (LONG64)Clamp(GetPrivateProfileIntW(L"SaveCompress", L"CacheMB", 0, ini), 0, 256) << 20;
+    k.cacheMode = 1;
     for (int i = 0; i < 3; i++)
         if (!Readable((void*)(uintptr_t)kScCode[i][0], kScCode[i][1] - kScCode[i][0])) { Log("SKIP save compress: code unreadable"); return false; }
     if (ScCodeHash() != SC_CODE_FNV) { Log("SKIP save compress: compressor code differs from Steam 1.67 (0x%08lX), nothing written", ScCodeHash()); return false; }
@@ -388,7 +519,8 @@ static bool ApplySaveCompress(const wchar_t* ini) {
         return false;
     }
     k.compressReady = 1;
-    Log("OK   save compress: commit 0x%08X, codec slot 0x%08X -> ScSlotHook, mode %ld verify %ld, threads %d, MaxMB %lld", SC_COMMIT_SITE, SC_SLOT,
-        k.compressMode, k.compressVerify, g_scThreads, g_sb.maxBytes >> 20);
+    k.cacheReady = g_ccMax > 0;
+    Log("OK   save compress: commit 0x%08X, codec slot 0x%08X -> ScSlotHook, mode %ld verify %ld, threads %d, MaxMB %lld, CacheMB %lld", SC_COMMIT_SITE,
+        SC_SLOT, k.compressMode, k.compressVerify, g_scThreads, g_sb.maxBytes >> 20, g_ccMax >> 20);
     return true;
 }

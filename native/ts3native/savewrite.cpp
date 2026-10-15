@@ -329,10 +329,15 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* info, int travelSav
     QueryPerformanceCounter(&g_st.t0);
     const Ts3nCounters& k = ts3native_counters;
     const LONG dc0 = k.compressDirectCalls, dms0 = k.compressDirectMs, dmb0 = k.compressDirectMB, cm0 = k.compressCommits;
+    const LONG ch0 = k.cacheHits, cmi0 = k.cacheMisses, chm0 = k.cacheHitMB, cx0 = k.cacheMismatches, chs0 = k.cacheHashMs;
     const DWORD r = g_saveGameOrig(lsm, NULL, info, travelSave, traveling);
     if (k.compressReady)
         Log("save compress: this save %ld codec compress calls outside a batch (%ld MB in, %ld ms), %ld commit calls (pending at the last: %ld)",
             k.compressDirectCalls - dc0, k.compressDirectMB - dmb0, k.compressDirectMs - dms0, k.compressCommits - cm0, k.compressCommitPending);
+    if (k.cacheReady)
+        Log("save compress cache: hits %ld (%ld MB in), misses %ld, mismatches %ld, hash %ld ms, held %ld entries %ld KB, evicted %ld",
+            k.cacheHits - ch0, k.cacheHitMB - chm0, k.cacheMisses - cmi0, k.cacheMismatches - cx0, k.cacheHashMs - chs0, k.cacheEntries,
+            k.cacheKB, k.cacheEvicted);
     SaveJobDiscard();  // a save that never reached the backup step (error, travel) leaves no copy behind
     const int deferred = g_fj.n;
     FlushStart();

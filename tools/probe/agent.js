@@ -670,6 +670,8 @@ rpc.exports = {
       'icLockPrevTid', 'icLockLastTid', 'icLockLeaveWaiters', 'icLockCallback'); // 0.10.2: Mono loader lock check (docs/29 §5, +0x1DC..)
     if (c.readS32() >= 16) f.push('rgReady', 'rgLock', 'rgOwnerTid', 'rgAcquires', 'rgEntries', 'rgUntracked',
       ...Object.keys(RL_GATES).map(k => 'rgUnlocked_' + k), ...Object.keys(RL_GATES).map(k => 'rgJob_' + k)); // 0.10.3: route gate measurement (docs/18 S2a, +0x204..)
+    if (c.readS32() >= 17) f.push('cacheReady', 'cacheMode', 'cacheHits', 'cacheMisses', 'cacheMismatches', 'cacheEvicted', 'cacheEntries',
+      'cacheKB', 'cacheHitMB', 'cacheHashMs'); // 0.10.3: [SaveCompress] CacheMB compressed-bytes cache (docs/26 §8, +0x27C..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });

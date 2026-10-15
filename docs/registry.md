@@ -69,8 +69,9 @@ Append-only struct of `LONG` (int32). `version` (offset 0) tells readers how man
 | v14 | 0.10.2 | 0x1CC-0x1D8 | `gcCheckReady`, `gcOwnerTid`, `gcForeignAllocs`, `gcForeignTid` (GC allocation thread check, measurement) |
 | v15 | 0.10.2 | 0x1DC-0x200 | `icLockReady`, `icLockEntersK`, `icLockContended`, `icLockWaitUs`, `icLockMaxWaitUs`, `icLockOwnerChanges`, `icLockPrevTid`, `icLockLastTid`, `icLockLeaveWaiters`, `icLockCallback` (Mono loader lock check, measurement) |
 | v16 | 0.10.3 | 0x204-0x278 | `rgReady`, `rgLock`, `rgOwnerTid`, `rgAcquires`, `rgEntries`, `rgUntracked`, `rgUnlocked[12]` (+0x21C), `rgJob[12]` (+0x24C); arrays in docs/18 S0 gate-site order, agent.js names them `rgUnlocked_<site>` / `rgJob_<site>` after `RL_GATES` (route gate measurement, docs/18 S2a) |
-| **v17** | next | 0x27C- | reserve here |
+| v17 | 0.10.3 | 0x27C-0x2A0 | `cacheReady`, `cacheMode` (switch), `cacheHits`, `cacheMisses`, `cacheMismatches`, `cacheEvicted`, `cacheEntries`, `cacheKB`, `cacheHitMB`, `cacheHashMs` (save compressed-bytes cache, docs/26 §8) |
+| **v18** | next | 0x2A4- | reserve here (Mono second thread step 1 branch) |
 
-v16 total: 159 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
+v17 total: 169 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
 
 Adding a version: append fields at the end of `Ts3nCounters` under a `// vN: ...` comment, set the first initializer value to N, update the "read N int32 (vN)" comment above the struct, bump `TS3NATIVE_VERSION`, add the `if (c.readS32() >= N) f.push(...)` line in `tools/probe/agent.js`, and add the row here. Runtime switches are `volatile LONG` and written by the probe (`/native?...`).

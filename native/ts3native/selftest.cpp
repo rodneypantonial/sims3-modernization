@@ -750,7 +750,7 @@ static void FkCheckSame() {
 }
 
 static void TestSaveCompress() {
-    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 159 * 4 && offsetof(Ts3nCounters, icLockReady) == 0x1DC && offsetof(Ts3nCounters, rgReady) == 0x204 && offsetof(Ts3nCounters, rgUnlocked) == 0x21C && offsetof(Ts3nCounters, rgJob) == 0x24C, "v16 layout");
+    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 169 * 4 && offsetof(Ts3nCounters, cacheMode) == 0x280 && offsetof(Ts3nCounters, icLockReady) == 0x1DC && offsetof(Ts3nCounters, rgReady) == 0x204 && offsetof(Ts3nCounters, rgUnlocked) == 0x21C && offsetof(Ts3nCounters, rgJob) == 0x24C, "v17 layout");
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);
     g_scCompress = FkCompressWorker; g_scSlotOrig = FkSlot; g_scCommitOrig = FkCommit;
@@ -818,6 +818,79 @@ static void TestSaveCompress() {
     u8 dst[64];
     assert(ScSlotHook(&g_fkCodec, NULL, g_fkData[0], 20, dst, 64, 2) == 2 + 20 / 3 + 1 && g_fkSlotCalls == 1 && k.compressBatches == batches);
     assert(k.compressDirectCalls > 0 && k.compressCommits > 0 && k.compressCommitPending == kFkN);
+
+    // 7. compressed-bytes cache (docs/26 §8), outside a batch as every save record is today: the second pass over the same
+    //    inputs is answered from the cache with the game's bytes and never reaches the game's slot.
+    const DWORD kBuf = 3000000;
+    u8* got = (u8*)malloc(kBuf);
+    u8* ref = (u8*)malloc(kBuf);
+    const int n7 = 40;
+    g_ccMax = 64 << 20;
+    k.cacheMode = 1;
+    for (int pass = 0; pass < 2; pass++) {
+        g_fkSlotCalls = 0;
+        const LONG h0 = k.cacheHits, m0 = k.cacheMisses;
+        for (int i = 0; i < n7; i++) {
+            const int r = ScSlotHook(&g_fkCodec, NULL, g_fkData[i], g_fkLen[i], got, kBuf, 2);
+            const int rr = FkCompressImpl(ref, g_fkData[i], g_fkLen[i], &g_fkHeap, 1, 0);
+            assert(r == rr && !memcmp(got, ref, (size_t)r));
+        }
+        assert(pass ? g_fkSlotCalls == 0 && k.cacheHits - h0 == n7 && k.cacheMisses == m0 : g_fkSlotCalls == n7 && k.cacheMisses - m0 == n7);
+    }
+    assert(k.cacheEntries == n7 && k.cacheMismatches == 0 && k.cacheEvicted == 0);
+    // same bytes, other mode (flags 0x10000 = mode 2): a miss, its own entry
+    g_fkSlotCalls = 0;
+    ScSlotHook(&g_fkCodec, NULL, g_fkData[0], g_fkLen[0], got, kBuf, 0x10000);
+    assert(g_fkSlotCalls == 1 && k.cacheEntries == n7 + 1);
+    // dst too small for the stored output: the game's slot (a miss), nothing stored twice
+    ScSlotHook(&g_fkCodec, NULL, g_fkData[1], g_fkLen[1], got, 4, 2);
+    assert(g_fkSlotCalls == 2 && k.cacheEntries == n7 + 1);
+    // the same input with one word changed: a miss
+    g_fkData[2][g_fkLen[2] / 2] ^= 1;
+    ScSlotHook(&g_fkCodec, NULL, g_fkData[2], g_fkLen[2], got, kBuf, 2);
+    g_fkData[2][g_fkLen[2] / 2] ^= 1;
+    assert(g_fkSlotCalls == 3 && k.cacheEntries == n7 + 2);
+    // verify: a corrupted entry is counted, dropped, and the game's bytes are returned
+    CcEntry* e = *CcFind(CcHash(g_fkData[3], g_fkLen[3]), g_fkLen[3], 1);
+    assert(e);
+    ((u8*)(e + 1))[2] ^= 0xFF;
+    k.compressVerify = 1;
+    const int r7 = ScSlotHook(&g_fkCodec, NULL, g_fkData[3], g_fkLen[3], got, kBuf, 2);
+    assert(r7 == FkCompressImpl(ref, g_fkData[3], g_fkLen[3], &g_fkHeap, 1, 0) && !memcmp(got, ref, (size_t)r7));
+    assert(k.cacheMismatches == 1 && k.cacheEntries == n7 + 1 && g_fkSlotCalls == 4);
+    ScSlotHook(&g_fkCodec, NULL, g_fkData[4], g_fkLen[4], got, kBuf, 2);  // a good entry under verify: a hit, no mismatch
+    assert(k.cacheMismatches == 1 && g_fkSlotCalls == 5);
+    k.compressVerify = 0;
+    // switch off: the game's slot, no lookup
+    k.cacheMode = 0;
+    const LONG h7 = k.cacheHits;
+    ScSlotHook(&g_fkCodec, NULL, g_fkData[4], g_fkLen[4], got, kBuf, 2);
+    assert(g_fkSlotCalls == 6 && k.cacheHits == h7);
+    k.cacheMode = 1;
+    // a 4 MB budget over all records: least recently used entries go, the budget holds, the newest entry stays
+    while (g_ccLru.next != &g_ccLru) CcDrop(g_ccLru.next);  // the budget is fixed at load in game; start empty here
+    g_ccMax = 4 << 20;
+    int last = -1;
+    for (int i = 0; i < kFkN; i++) {
+        ScSlotHook(&g_fkCodec, NULL, g_fkData[i], g_fkLen[i], got, kBuf, 2);
+        assert(g_ccBytes <= g_ccMax);
+        if (FkCompressImpl(NULL, g_fkData[i], g_fkLen[i], &g_fkHeap, 1, 0) <= (int)(g_ccMax / 4)) last = i;
+    }
+    assert(k.cacheEvicted > 0 && k.cacheKB <= 4096 && last >= 0);
+    g_fkSlotCalls = 0;
+    ScSlotHook(&g_fkCodec, NULL, g_fkData[last], g_fkLen[last], got, kBuf, 2);
+    assert(g_fkSlotCalls == 0);
+    while (g_ccLru.next != &g_ccLru) CcDrop(g_ccLru.next);
+    assert(g_ccBytes == 0 && k.cacheEntries == 0);
+    g_ccMax = 0;
+    LARGE_INTEGER q0, q1;  // hash speed, for the cost per save (docs/26 §8.3)
+    memset(got, 0x37, kBuf);
+    unsigned __int64 hs = 0;
+    QueryPerformanceCounter(&q0);
+    for (int i = 0; i < 40; i++) hs += CcHash(got + (i & 3), kBuf - 4);
+    QueryPerformanceCounter(&q1);
+    printf("save compress cache: hash %.0f MB/s (%llx)\n", 40.0 * kBuf / 1048576 / ((double)(q1.QuadPart - q0.QuadPart) / g_qpf.QuadPart), hs & 0xF);
+    free(got), free(ref);
     for (int i = 0; i < kFkN; i++) free(g_fkRef[i]), free(g_fkData[i]);
 }
 
