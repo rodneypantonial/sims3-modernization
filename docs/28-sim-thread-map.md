@@ -41,7 +41,7 @@ Costs are pooled over the three worlds unless a world is named. Rows within a fa
 | N13 | Sim-to-render publish | triple buffer `0x593590` | 0.6% (wait) [measured] | Sync point by design | **Not movable** |
 | N14 | Line of sight | `0x6814B0` | 0.4% [measured] | Called from `CanSeeObject` in C# | Throttle with broadcasters (F12) |
 | N15 | Resource decode (RefPack) in live mode | core `0x4EB3B0`, only call `0x4EC065`, under global resource lock `0xFB2CD0` | 0.24% [measured, docs/15 Phase 6] | S (resource lock); O (caller waits) | **Movable with prefetch** (decode ahead on a worker, docs/08 §"use all cores") but worth ~2 ms/s in live mode; `[Decompress]` faster in place (shipped) |
-| N16 | Lot streaming (objects into the scene) | `WorldManager::Update` `0xC6D570`, `Lot::AddLotObjectsToScene` | [to measure]; thread [to measure] (S3SS's throttle re-posts work with `PostRemoteMethodCall`, so at least part runs on another thread already [community-reported, docs/03]) | E (object creation runs script `Init`) [inferred] | [to measure] first: which thread, how many ms per lot load |
+| N16 | Lot streaming (objects into the scene) | `WorldManager::Update` `0xC6D570`, `Lot::AddLotObjectsToScene` `0xAC1130` | [to measure]. Threads now known (§5, G13): lot scoring on the **main thread**, object add/remove on the **sim thread** through the remote-call pump at `0xD81FC3`, which has no time budget [verified] | E (per-object scene events run synchronously, script message scope) [verified call shape]; O (whole lot in one pump) | Measure ms per activation with the §5.5 probe first |
 | N17 | OS waits, MSVCR80 memcpy, unattributed | ntdll 5.3%, MSVCR80 2.2%, no family 3.0% | ~10% [measured] | n/a | n/a (part is route-worker waits in `bp-worker1`) |
 
 ### 1b. Managed (script tasks on the sim thread)
@@ -110,7 +110,64 @@ Feasibility: **now** = built or no blocker; **with X** = one named blocker to so
 
 1. ~~**Can any C# run on a second thread?**~~ Answered in docs/29 §3 (H4): **not today** [verified: one GC-registered thread, only the collecting thread's stack scanned, unlocked `GC_malloc`, global `[0x11F4170]` and host`+0xBD0`]; the TLS slot `[0x11f4160]` is per thread and compile is locked. Fixable with a native GC patch (docs/29 §3.3); the S blockers remain.
 2. **Routing lock idle time.** The real gain of route offload is the share of a tick in which `RoutingWorld+0x918` is free; never measured (docs/18 step 1 probe).
-3. **Lot streaming:** thread and cost per lot load (N16, E8) are not measured anywhere.
+3. **Lot streaming:** threads answered statically in §5 (G13); cost per lot load (N16, E8) is still not measured. Probe design in §5.5.
 4. **Per-stage split of `MonoScriptHost::Simulate`**: partly answered in "Per-stage ms/s" above (G12: the scheduler stages, GC and finalizers are timed for BP/IP). Still missing: SV, plus the animation, locomotion and publish stages (~290 ms/s is not timed). The run needed is given there.
 5. **Inclusive native costs** are approximate (24-frame cap, scanned frames not marked, docs/20 §6); route work hidden under "no family" is likely [inferred].
 6. **CAS and Buy** have timings but no native or managed stacks (docs/20 §5).
+
+## 5. Lot streaming path (G13, static, 2026-10-15)
+
+Ghidra headless on a private copy of the H1 project (`game-copy/ghidra-ls`), read-only; the game was not run. Steam TS3W.exe 1.67. All addresses are absolute (image base `0x400000`).
+
+### 5.1 What "lot streaming" is in this build
+
+- **Every lot's objects stay loaded; streaming only moves them in or out of the scene.** `Lot::Load` `0xACF520` (via the vtable thunk `0xACF9D0`) builds the lot's object layer, floor manager and pending scene-node manager and ends with `AddLotObjectsToScene` called directly (`0xACE0D0` -> `0xAC1130` at `0xACE1E2`) [verified]. In live mode, the camera-driven path only calls `Lot::SetActive` `0xAC20E0`, which adds or removes the lot's scene objects [verified]. This fits M10 (panning the town costs +22 MB at most and gives it back) [measured, PLAN].
+- **Lot activation = LOD switch, not a load.** Inactive lots are drawn through the lot renderer at `lot+0x364` (`Lot/LotRenderer`, created by `0xAB4A20`) [verified], which holds the imposter (`LotImposter_Build` `0xADAF60`, docs/25) [inferred: imposter shown while the lot is inactive; the swap itself is not traced].
+
+### 5.2 The path, with the thread of each part
+
+| Step | Function | Thread | What it does |
+|---|---|---|---|
+| 1. Service update | main loop `0xECA960` -> `0x588E00` -> service list `0x59ED20` -> `World/Service` vtable `0x107A358` slot `+0x1C` = `0xC7E3C0` -> `WorldManager::Update` `0xC6D570` | **Main (render) thread** [verified: the chain comes from `___tmainCRTStartup` `0xF7F0B1`; `World/Service` is registered at app init in `0xECB600`, the function that stores the main thread id] | Camera position, then step 2 unless `WM+0x258` (map view) is set |
+| 2. Lot scoring | `0xC6C290` (called at `0xC6D6E4`) | Main | Returns early when the camera's mean speed over the last 10 updates is above `Camera speed threshold` (`WM+0xEC`). Otherwise scores every lot (`0xC62D80`: distance; an active lot gets `Active Lot Bias` `WM+0xE0` taken off, the JZ at `0xC63015`), sorts them (`0xC64050`), keeps the best `Max Active Lots` (`WM+0xE4`) and calls `Lot::SetActive(1/0)` on each (`0xC6C7C3`, `0xC6C7CE`). With `Throttle Lot LoD Transitions` (`[0x11ECBC0]`, default 0) and `WM+0xE4` <= `[0x1184328]` (default 12), at most one lot is newly activated per update, and only once `0xC69FF0` reports no active lot still waiting on render resources [verified code; meaning of `0xC69FF0`'s checks inferred] |
+| 3. Post to the sim thread | `Lot::SetActive` `0xAC20E0` -> `PostRemoteMethodCall` `0xABE9C0` (add, fn `0xAC1130`) or `0xABEA50` (remove, fn `0xAB4C00`), selector 1, async | Main posts; nothing waits [verified] | Sets `lot+0xC1` (active) at once, then sends lot message `0x421FEFD` |
+| 4. Dispatch | `0x7D98C0`: if the current thread is the target (`[0x11D8A8C]` = sim thread for selector 1, `[0x11D8A88]` = main thread for selector 0), run **inline**; otherwise make a JobManager job (`[0x11CE2CC]` vtable `+0x10` = `0x599620`) of kind 4 (selector 1) or 1 (selector 0), submit `0x59A350`, and wait in `0x59A500` only when the call is synchronous [verified] | caller | In single-threaded mode (`Multithreaded=0`, sim id = main id) everything below runs inline inside `WorldManager::Update` [verified] |
+| 5. Pump | `MonoScriptHost::Simulate` `0xD81840` at `0xD81FC3`: `JobManager->RunJobs(host+0xAC0, deadline 0, until empty)` = `0x59A430` -> `0x599E60` | **Sim thread** [verified: `host+0xAC0` is the sim thread's own JobThread record, mask `0x80000004`, registered without a new OS thread at `0xD7E9E6`-`0xD7E9FD`, only when main != sim] | Runs **every** queued remote call until the queue is empty. With deadline 0 there is no time budget [verified], so a whole lot's add runs in one Simulate pass, after the script tick, animation and locomotion and before `IdleSimulationCycle` `0x7694B0` |
+| 6. Add / remove objects | `AddLotObjectsToScene` `0xAC1130`: opens a script message scope (`0x7D2DB0`, ids `0x4C55E8C`/`0x4C55EFA`, through the script host `0x7692C0` vtable `+0x18`), then `UpdateObjectSceneNode` `0xABFAC0` for each object in `lot+0x14..+0x18`. Remove `0xAB4C00` sends object event `0xC` for each object | Sim | Per object: either a deferred LOD record in a hash map (`0xABEFE0` -> `0xABE900`), or object event `0x14` through the listener chain `[0x11DC2A8 + 4*id]` (`0x936C90`) with the LOD from the lot renderer (`0xAB1730`) [verified]. The listeners run synchronously; which systems they are (scene graph, model build, resource requests) is not traced [to find] |
+| 7. Resource loads | ResourceSystem's own JobThread: `0x7274D0` makes a **new** thread, mask 2, index 5 (`JobThread%i`) [verified] | Resource worker | Async model and texture loads [inferred: model builds for newly visible objects queue here]. RefPack decode stays under the global resource lock `0xFB2CD0` (N15) whoever calls it [verified, docs/15] |
+
+### 5.3 What the sim thread waits on
+
+1. **The pump itself (step 5)** is the main sim-thread cost: one Simulate pass runs every pending add or remove to completion, with no deadline [verified]. When the camera passes several lots, all their adds can land in one pass [inferred]; that is the stutter S3SS's throttle targets.
+2. **Synchronous calls to the main thread during `Lot::Load`.** `0xABE970` posts `0xAB4A20` (create the lot renderer) with selector 0 and waits (`0x7D98C0(..., 0)` -> `0x59A500`) [verified]. If `Lot::Load` runs on the sim thread (world load, new lot placement) [inferred], the sim thread blocks until the main thread pumps kind-1 jobs; `0x59A220` helps run other jobs while it waits [verified]. Not part of camera streaming.
+3. **Resource lock contention.** Synchronous resource reads from the per-object listeners (step 6) would wait on `0xFB2CD0` while the resource worker holds it [inferred; the listeners are not traced].
+4. **Script work inside the scope.** The message scope batches script notifications around the object loop [inferred from the ids]; where they are delivered, and whether C# callbacks run inside the pump, is not traced [to find].
+5. Not a wait: main-thread scoring (step 2) is already off the sim thread, and `Lot::SetActive` never waits [verified].
+
+### 5.4 S3SS options that touch it
+
+| S3SS option | Site | Effect, from our reading |
+|---|---|---|
+| Lot Streaming Optimizations: object throttle | Detours `0xAC1130` (entry `83 EC 08 57 8B F9 80 BF C9 00 00 00`) [community-reported, docs/03; bytes verified] | Adds N objects per call and re-posts the rest with `PostRemoteMethodCall`. **Risk [inferred]:** a re-post made on the sim thread with selector 1 runs **inline at once** (step 4 same-thread branch), so the work only spreads across passes if S3SS defers some other way. Check the S3SS source before relying on it |
+| Map-view blocker | Sets `WM+0x258` in its `WorldManager::Update` detour | Skips step 2 while map view is on [verified gate in `0xC6D570`] |
+| Visibility override | JZ -> JMP at `0xC63015` | Drops the `Active Lot Bias` hysteresis: active lots no longer get the bonus, so lots near the boundary swap more readily [verified meaning of the JZ] |
+| Live settings | `Throttle Lot LoD Transitions` `[0x11ECBC0]`, `... Max Active Lot Threshold` `[0x1184328]` (12), `Camera speed threshold` `WM+0xEC`, `Max Active Lots` `WM+0xE4`, `Lot LOD dist.` `WM+0xDC`, `Active Lot Bias` `WM+0xE0`, `Terrain Height Thresh` `WM+0xE8`, `Force LoD Min Priority` `[0x118432C]` (1) | Registered by `0xC671E0` under "Streaming" [verified: string and address pairs] |
+| RefPack decompressor | `0x4EB3B0` | Shortens the decode part of step 7 (N15) |
+
+### 5.5 Proposed measurement (for a later probe build)
+
+Goal: ms of sim-thread time per lot activation, how many activations land in one pass, and the main-thread scoring cost. The hooks are not on route or GC hot paths; call rates are lots per second, except the optional per-object hook.
+
+| Counter | Hook site | Prologue bytes (verified) | Records |
+|---|---|---|---|
+| `lotAdd` | `0xABD3C0` (remote-call execute for the add type, vtable `0x10650C4` slot `+0x10`) | `56 8B F1 0F B6 4E 19` (7) | Filter on fn pointer `[obj+0x10]` == `0xAC1130`. Lot ptr `[obj+0x0C]`, object count `([lot+0x18]-[lot+0x14])/4`, lot id `[lot+0x48]`/`[lot+0x4C]`, QPC ms enter to exit, thread id. Hooks the caller, so it works with or without S3SS's `0xAC1130` detour |
+| `lotRemove` | `0xABD3E0` (remove type, vtable `0x10650D8` slot `+0x10`) | `56 8B F1 0F B6 4E 18` (7) | Same, fn `0xAB4C00` |
+| `pumpMs` | `0x59A430` (RunJobs), only when `GetCurrentThreadId() == [0x11D8A8C]` | `53 56 8B F1 57 8D 7E 08` (8) | ms per call, `lotAdd`/`lotRemove` run inside it, max per second: the per-pass spike, not only the total |
+| `lotScore` | `0xC6C290` (main thread) | `55 8B EC 83 E4 F0` (6) | ms per call, early returns (camera speed), calls that changed a lot |
+| `lotSetActive` | `0xAC20E0` | `53 8A 5C 24 08` (5) | On/off changes per second (`[lot+0xC1] != arg` and `[lot+0xC9] == 0`): shows whether the throttle limits activations per update |
+| `syncPostWait` (optional) | `0x7D98C0` | `51 53 56 57 8B F1` (6) | Count and wait ms when the second stack argument is 0 (synchronous) and the caller is the sim thread: covers 5.3 item 2 |
+| `objScene` (optional, off by default) | `0xABFAC0` | `83 EC 0C 83 B9 64 03 00 00 00` (10) | Per-object ms histogram, to find heavy objects (store content). High call rate during an add: short runs only |
+
+Per-second CSV columns (like `stutter-profile.js`): `lotAdds`, `lotAddMs`, `lotAddMaxMs`, `lotAddObjs`, `lotRemoves`, `lotRemoveMs`, `pumpMaxMs`, `lotScoreMs`, `lotSetActive`. Per event (JSONL): `{t, kind, lot, lotId, objs, ms, passMs}`. Reserve the counter slots in `docs/registry.md` before building.
+
+**Repro:** the M10 pan (`camera-zoom-memory`) plus a pan at street zoom across a dense neighbourhood, with S3SS Lot Streaming Optimizations off and on, in one load if a runtime switch exists (bundle rule). Decision: if `lotAddMaxMs` is a few ms, lot streaming is not a stutter source and N16/E8 close; if it is tens of ms, a time-budgeted pump (stop `0x599E60` after N ms and leave the rest queued) or an object-chunked add becomes a candidate, after S3SS's own throttle is checked with the same counters.
