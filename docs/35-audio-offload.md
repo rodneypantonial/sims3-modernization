@@ -1,4 +1,4 @@
-# 32. Audio off the sim thread (M-AUD)
+# 35. Audio off the sim thread (M-AUD)
 
 PLAN backlog item 7, M-AUD. Static only: Ghidra headless on a private copy of the H1 project (`game-copy/ghidra-aud`, read-only), plus the sampler files already in `probe-out/profile/`. The game was not run for this note. Steam TS3W.exe 1.67, image base `0x400000`. docs/31 is held for the x64 feasibility note PLAN item 7 already points to, so this note takes 35 (32 is the middleware inventory, 33-34 physics and SpeedTree).
 
