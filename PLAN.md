@@ -36,6 +36,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 - *Loads:* (14) skip DxDiag at start (docs/37 C4), parallel package index load (docs/39 R5), more generic job workers (docs/36 C3).
 - *Settled, no action:* audio stays as is (docs/35, ~4 ms/s, already threaded); SpeedTree ~0% sim (docs/34); Lua/Blaze/IGA are dead-service code (docs/32).
 
+**Verify probe built 2026-10-15 (not run in game):** ts3native 0.10.6, counters v20 `[Verify]` (27 probes: threads, races, costs, memory; all off by default), parked at `game-copy/ts3native.asi.verify` (sha `cc9c0b15dfe1`); `out/` stays `dd8c43a7a854`. Field-to-key map in docs/15 `[Verify]`; claims and rules in docs/51; verdicts via `node tools/harness/verify-verdicts.ts --run <run> --write`. Not built: ResourceCache texture share (no per-type count). `[HeightCache]`/`[RouteGate]`/`[RouteAsync]` take some of the same addresses: keep them off in verify jobs. `Costs=1` hooks every `Lock_Acquire`: compare tick time with `Mode=0` before trusting costs. The `thumbnails` step may crash (it hits the suspected race on purpose).
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
