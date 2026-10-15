@@ -11,7 +11,9 @@ using Sims3.Gameplay.EventSystem;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Moving;
 using Sims3.Gameplay.Objects.Miscellaneous;
+using Sims3.Gameplay.TimeTravel;
 using Sims3.Gameplay.Tutorial;
+using Sims3.Gameplay.UI;
 using Sims3.Gameplay.Visa;
 using Sims3.SimIFace;
 
@@ -27,6 +29,7 @@ namespace Ts3Agent
             Dispatcher.Register("travel_vacation", TravelVacation);
             Dispatcher.Register("travel_university", TravelUniversity);
             Dispatcher.Register("travel_future", TravelFuture);
+            Dispatcher.Register("portal_prepare", PortalPrepare);
             Dispatcher.Register("travel_home", TravelHome);
             Dispatcher.Register("travel_state", TravelState);
         }
@@ -294,10 +297,75 @@ namespace Ts3Agent
             return r;
         }
 
+        // A placed portal (not one in an inventory), the active household's own first.
         static TimePortal FindTimePortal()
         {
-            foreach (TimePortal p in Sims3.Gameplay.Queries.GetObjects<TimePortal>()) return p;
-            throw new McpException("no time portal in this world");
+            if (!GameUtils.IsInstalled(ProductVersion.EP11)) throw new McpException("Into the Future is not installed");
+            TimePortal found = null;
+            Household hh = Household.ActiveHousehold;
+            foreach (TimePortal p in Sims3.Gameplay.Queries.GetObjects<TimePortal>())
+            {
+                if (!p.InWorld || p.InInventory) continue;
+                if (hh != null && hh.LotHome != null && p.LotCurrent == hh.LotHome) return p;
+                if (found == null) found = p;
+            }
+            if (found == null) throw new McpException("no time portal placed in this world (the Into the Future intro spawns one, or place it from an inventory)");
+            return found;
+        }
+
+        // The portal conditions TimePortal.Travel's Test checks (besides PlayerMadeTravelRequest and the Sim's own state).
+        static Dictionary<string, object> PortalReport(TimePortal p)
+        {
+            Dictionary<string, object> r = Util.Obj();
+            FieldInfo st = typeof(TimePortal).GetField("mCurState", BindingFlags.NonPublic | BindingFlags.Instance);
+            r["state"] = st != null ? st.GetValue(p).ToString() : null;
+            r["portal_active"] = p.Active;
+            r["portal_broken"] = p.IsBroken;
+            r["traveler_summoned"] = p.HasTimeTravelerBeenSummoned();
+            CauseEffectService ce = CauseEffectService.GetInstance();
+            r["almanac"] = ce != null ? (object)ce.ShouldShowTimeAlmanacButton() : null;
+            r["in_use"] = p.InUse;
+            return r;
+        }
+
+        // portal_prepare (test saves): puts the placed time portal into the state TimePortal.Travel needs, using the end
+        // effects of the game's own chain (SummonTimeTraveler -> ActivateDeactivate -> TimeTravelerSituation -> GiveAlmanac)
+        // without the traveler's visit or the animations. Persists into the next save (sTimeTravelerHasBeenSummoned is a
+        // PersistableStatic, the almanac flag is CauseEffectService persistable data).
+        static object PortalPrepare(Args a)
+        {
+            if (GameStates.IsTravelling) throw new McpException("a world switch is already running");
+            TimePortal p = FindTimePortal();
+            if (p.InUse) throw new McpException("the time portal is in use; wait for that interaction to end");
+            CauseEffectService ce = CauseEffectService.GetInstance();
+            if (ce == null) throw new McpException("no CauseEffectService in this world (Into the Future not running)");
+            Dictionary<string, object> r = Util.Obj();
+            r["portal"] = p.ObjectId.ToString();
+            r["lot"] = p.LotCurrent != null ? p.LotCurrent.Name : null;
+            r["before"] = PortalReport(p);
+            List<object> did = new List<object>();
+            // repair: what SocialCallback.PushTimeTravelerRepair and HelpTimeTravelerOpportunityCommon's cleanup do
+            if (p.IsBroken) { p.IsBroken = false; did.Add("repaired"); }
+            // summon: TimeTravelerSituation.OnAppearComplete; ActivateDeactivate.Run links the portal for the opportunities
+            if (!p.HasTimeTravelerBeenSummoned()) { p.SetTimeTravelerSummoned(); did.Add("summoned"); }
+            if (CauseEffectService.OpportunityPortal == null) CauseEffectService.OpportunityPortal = p;
+            // almanac: GiveAlmanac.Cleanup (the traveler hands it over after the summon); Travel's Test needs the button
+            if (!ce.ShouldShowTimeAlmanacButton())
+            {
+                ce.EnableTimeAlmanacButton();
+                HudModel hud = Sims3.UI.Responder.Instance.HudModel as HudModel;
+                if (hud != null) hud.RequestUiTimeAlmanacUpdate();
+                did.Add("almanac");
+            }
+            // activate: ActivateDeactivate's anim event 101 -> private SwitchActiveState (Active, or Rainbow/Distopia by world state)
+            if (!p.Active)
+            {
+                typeof(TimePortal).GetMethod("SwitchActiveState", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(p, null);
+                did.Add("activated");
+            }
+            r["changed"] = did;
+            r["after"] = PortalReport(p);
+            return r;
         }
 
         // The portal's own "Travel" interaction (private TimePortal.Travel): confirm dialog (auto_dialog), walk in, then
@@ -312,22 +380,24 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             r["queued"] = s.InteractionQueue.Add(i);
             r["sim"] = s.FullName;
-            // the interaction's Test (not run here) also needs these; false means the game would grey it out
-            r["portal_active"] = portal.Active;
-            r["portal_broken"] = portal.IsBroken;
-            r["traveler_summoned"] = portal.HasTimeTravelerBeenSummoned();
+            // the interaction's Test (not run here) also needs these; portal_prepare sets them
+            foreach (KeyValuePair<string, object> kv in PortalReport(portal)) r[kv.Key] = kv.Value;
             return r;
         }
 
-        // travel_future: the active Sim alone through the time portal (TravelWith, the group version, is not wired).
+        // travel_future {prepare?}: the active Sim alone through the time portal (TravelWith, the group version, is not wired).
+        // prepare: true runs portal_prepare first (test saves without a summoned traveler or an active portal).
         static object TravelFuture(Args a)
         {
             CheckCanLeave();
+            object prepared = a.Bool("prepare", false) ? PortalPrepare(a) : null;
             Sim s = Util.ActiveSim();
             GreyedOutTooltipCallback why = null;
             if (!TravelUtil.CanSimTriggerTravelToFutureWorld(s, ref why))
                 throw new McpException(s.FullName + " cannot travel to the future now" + (why != null ? ": " + why() : ""));
-            return QueuePortalTravel(s);
+            Dictionary<string, object> r = (Dictionary<string, object>)QueuePortalTravel(s);
+            if (prepared != null) r["prepare"] = prepared;
+            return r;
         }
 
         // travel_home: everyone returns early, the way the game's own UI does it per world type.

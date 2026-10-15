@@ -475,7 +475,7 @@ const CASES: Case[] = [
     await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
     // --to university | future use their own trip actions (same save function, different data); anything else is a vacation world
     const trip = values.to === 'university' ? ['travel_university', { days: 2 }] as const
-      : values.to === 'future' ? ['travel_future', {}] as const : ['travel_vacation', { world: values.to, days: 2 }] as const;
+      : values.to === 'future' ? ['travel_future', { prepare: true }] as const : ['travel_vacation', { world: values.to, days: 2 }] as const;
     const out = await enterWorld(trip[0], trip[1], home);
     checks.push(...travelSaveChecks('trip out', out.travelEvs));
     const s1 = await save('travel-away'); checks.push(...saveChecks(s1));
