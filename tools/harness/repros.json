@@ -1279,5 +1279,54 @@
       312.4,
       1497.0
     ]
+  },
+  {
+    "id": "lotstream-pan",
+    "bug": "Lot streaming cost while panning at street zoom across a dense neighbourhood (docs/28 §5.5, G13; extends M10 camera-zoom-memory): ms per lot add on the sim thread, adds per RunJobs pass, main-thread scoring",
+    "fix": "measurement only: ts3native [LotStream] Enabled=1 (counters v19, ts3native-lotstream.jsonl); run under profile-world.ts --repro for the per-second lot columns; S3SS LotStreamingOptimizations on vs off (queue s3ssToml)",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose, for the log"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 4
+        },
+        "waitS": 165,
+        "note": "steady pan through the 8 lots around the densest lot, there and back twice (160 s)"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "dwellS": 3,
+          "passes": 2
+        },
+        "waitS": 132,
+        "note": "same path with 3 s still at each lot, in case the camera speed threshold blocks activations while moving (128 s)"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "lotAdds and lotSetActive > 0 during the pan; per-second lotAddMaxMs / pumpMaxMs tell whether lot streaming is a stutter source (a few ms: no, N16/E8 close; tens of ms: time-budgeted pump candidate); no script errors, the game window is never moved or focused"
   }
 ]

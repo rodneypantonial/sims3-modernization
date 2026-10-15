@@ -750,7 +750,10 @@ static void FkCheckSame() {
 }
 
 static void TestSaveCompress() {
-    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 177 * 4 && offsetof(Ts3nCounters, mtReady) == 0x2A4 && offsetof(Ts3nCounters, mtMode) == 0x2A8 && offsetof(Ts3nCounters, cacheMode) == 0x280 && offsetof(Ts3nCounters, icLockReady) == 0x1DC && offsetof(Ts3nCounters, rgReady) == 0x204 && offsetof(Ts3nCounters, rgUnlocked) == 0x21C && offsetof(Ts3nCounters, rgJob) == 0x24C, "v18 layout");
+    static_assert(offsetof(Ts3nCounters, compressMode) == 0x150 && offsetof(Ts3nCounters, flushMode) == 0x180 && offsetof(Ts3nCounters, heightMode) == 0x1B4 && sizeof(Ts3nCounters) == 210 * 4 && offsetof(Ts3nCounters, mtReady) == 0x2A4 && offsetof(Ts3nCounters, mtMode) == 0x2A8 && offsetof(Ts3nCounters, cacheMode) == 0x280 && offsetof(Ts3nCounters, icLockReady) == 0x1DC && offsetof(Ts3nCounters, rgReady) == 0x204 && offsetof(Ts3nCounters, rgUnlocked) == 0x21C && offsetof(Ts3nCounters, rgJob) == 0x24C, "v18 layout");
+    static_assert(offsetof(Ts3nCounters, lsReady) == 0x2C4 && offsetof(Ts3nCounters, lsMode) == 0x2C8 && offsetof(Ts3nCounters, pumpMaxUs) == 0x2F4 &&
+                  offsetof(Ts3nCounters, lotScoreUs) == 0x304 && offsetof(Ts3nCounters, lotSetOn) == 0x310 && offsetof(Ts3nCounters, objSceneHist) == 0x330 &&
+                  offsetof(Ts3nCounters, lsLogDropped) == 0x344, "v19 layout");
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);
     g_scCompress = FkCompressWorker; g_scSlotOrig = FkSlot; g_scCommitOrig = FkCommit;
@@ -1505,6 +1508,147 @@ static void TestMonoThread() {
     memset(&k.mtReady, 0, 8 * sizeof(LONG));
 }
 
+// --- lot streaming measurement: each hook on a fake of the game function it wraps (docs/28 §5.5) ---
+static void LsSpin(double ms) { const LONGLONG t0 = LsNow(); while ((LsNow() - t0) * g_lsUsPerTick < ms * 1000) {} }
+static int g_lsFakeExecs, g_lsPumpNest;
+static u8 g_lsCallAdd[0x1C], g_lsCallRemove[0x1C], g_lsCallOther[0x1C];
+static u8 g_lsLot[0x400], g_lsLot2[0x400];
+static DWORD g_lsLotObjs[3];
+static DWORD __fastcall LsFakeExec(u8*, void*) { g_lsFakeExecs++; LsSpin(2); return 0x55; }
+static DWORD __fastcall LsFakePump(void*, void*, DWORD a, DWORD b, DWORD c) {
+    assert(a == 1 && b == 2 && c == 3);
+    if (g_lsPumpNest++ == 0) {
+        LsAddHook(g_lsCallAdd, NULL);
+        LsRemoveHook(g_lsCallRemove, NULL);
+        LsPumpHook(NULL, NULL, 1, 2, 3);  // nested pass (a wait helping run jobs): part of the outer one
+    }
+    return 1;
+}
+static DWORD __fastcall LsFakeSetActive(u8* lot, void*, DWORD on) { if (!lot[0xC9]) lot[0xC1] = (u8)on; return 0; }
+static DWORD __fastcall LsFakeScore(void*, void*, DWORD a, DWORD, DWORD, DWORD d) {
+    assert(a == 0x3F800000 && d == 4);
+    LsSetActiveHook(g_lsLot, NULL, 1);   // switches
+    LsSetActiveHook(g_lsLot2, NULL, 1);  // [lot+0xC9] set: the game ignores it
+    return 9;
+}
+static DWORD __fastcall LsFakeSync(void*, void*, DWORD, DWORD) { LsSpin(1); return 1; }
+static DWORD __fastcall LsFakeObj(u8*, void*, DWORD a, DWORD, DWORD) { LsSpin(2); return a + 1; }
+static DWORD WINAPI LsOtherThread(void*) { g_lsPumpNest = 0; return LsPumpHook(NULL, NULL, 1, 2, 3); }
+
+static void TestLotStream() {
+    Ts3nCounters& k = ts3native_counters;
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    g_lsUsPerTick = 1e6 / (double)f.QuadPart;
+    static DWORD simTid, mainTid;
+    simTid = GetCurrentThreadId();
+    mainTid = simTid + 1;  // main is another thread: synchronous posts to it wait
+    g_lsSimTid = &simTid;
+    g_lsMainTidSlot = &mainTid;
+    g_lsAddOrig = g_lsRemoveOrig = LsFakeExec;
+    g_lsPumpOrig = LsFakePump;
+    g_lsScoreOrig = LsFakeScore;
+    g_lsSetActiveOrig = LsFakeSetActive;
+    g_lsSyncOrig = LsFakeSync;
+    g_lsObjOrig = LsFakeObj;
+    *(u8**)(g_lsCallAdd + 0x0C) = g_lsLot - 0x10;  // the execute adds [call+0x14] to [call+0x0C]
+    *(int*)(g_lsCallAdd + 0x14) = 0x10;
+    *(DWORD*)(g_lsCallAdd + 0x10) = LS_ADD_FN;
+    *(u8**)(g_lsCallRemove + 0x0C) = g_lsLot;
+    *(DWORD*)(g_lsCallRemove + 0x10) = LS_REMOVE_FN;
+    memcpy(g_lsCallOther, g_lsCallAdd, sizeof(g_lsCallOther));
+    *(DWORD*)(g_lsCallOther + 0x10) = 0x12345678;
+    *(DWORD**)(g_lsLot + 0x14) = g_lsLotObjs;
+    *(DWORD**)(g_lsLot + 0x18) = g_lsLotObjs + 3;
+    *(DWORD*)(g_lsLot + 0x48) = 1;
+    *(DWORD*)(g_lsLot + 0x4C) = 2;
+    g_lsLot2[0xC9] = 1;
+    wchar_t tmp[MAX_PATH], path[MAX_PATH], ini[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    swprintf_s(path, L"%sts3n-selftest-lotstream.jsonl", tmp);
+    swprintf_s(ini, L"%sts3n-selftest-lotstream.ini", tmp);
+    assert(LsOpenLog(path));
+
+    // mode 0: every hook passes straight through, nothing counted or logged
+    k.lsMode = 0;
+    assert(LsAddHook(g_lsCallAdd, NULL) == 0x55 && g_lsFakeExecs == 1 && k.lotAdds == 0);
+    assert(LsPumpHook(NULL, NULL, 1, 2, 3) == 1 && k.pumpCalls == 0 && k.lotAdds == 0 && k.lotRemoves == 0);
+    assert(LsScoreHook(NULL, NULL, 0x3F800000, 2, 3, 4) == 9 && k.lotScoreCalls == 0 && k.lotSetOn == 0 && g_lsLot[0xC1] == 1);
+    g_lsLot[0xC1] = 0;
+    k.lsMode = 1;
+
+    // add outside a pass; another fn on the same execute is not counted
+    const int e0 = g_lsFakeExecs;
+    assert(LsAddHook(g_lsCallAdd, NULL) == 0x55 && g_lsFakeExecs == e0 + 1);
+    assert(k.lotAdds == 1 && k.lotAddObjs == 3 && k.lotAddMaxObjs == 3 && k.lotAddUs >= 1500 && k.lotAddMaxUs == k.lotAddUs);
+    assert(LsAddHook(g_lsCallOther, NULL) == 0x55 && k.lotAdds == 1 && k.lsOtherFns == 1 && g_lsOtherFnCount == 1);
+    assert(LsRemoveHook(g_lsCallAdd, NULL) == 0x55 && k.lotRemoves == 0 && k.lsOtherFns == 2 && g_lsOtherFnCount == 2);  // add fn on the remove execute
+
+    // pass on the sim thread: add + remove inside it, the nested pass is part of it
+    g_lsPumpNest = 0;
+    assert(LsPumpHook(NULL, NULL, 1, 2, 3) == 1);
+    assert(k.pumpCalls == 1 && k.pumpLotPasses == 1 && k.pumpMaxLots == 2 && k.lotAdds == 2 && k.lotRemoves == 1);
+    assert(k.pumpMaxUs >= 3500 && k.pumpUs == k.pumpMaxUs && k.lotRemoveUs >= 1500 && g_lsPumpTid == 0);
+    // a pass on another thread is not timed (its lot calls still are)
+    HANDLE t = CreateThread(NULL, 0, LsOtherThread, NULL, 0, NULL);
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    assert(k.pumpCalls == 1 && k.pumpLotPasses == 1 && k.lotAdds == 3 && k.lotRemoves == 2);
+    // the reader's per-second reset
+    k.pumpMaxUs = 0;
+    g_lsPumpNest = 1;  // a pass with no lot calls
+    LsPumpHook(NULL, NULL, 1, 2, 3);
+    assert(k.pumpCalls == 2 && k.pumpLotPasses == 1 && k.pumpMaxUs < 1500);
+
+    // scoring: one switch made inside it; SetActive's own change test
+    assert(LsScoreHook(NULL, NULL, 0x3F800000, 2, 3, 4) == 9);
+    assert(k.lotScoreCalls == 1 && k.lotScoreChanged == 1 && k.lotSetOn == 1 && k.lotSetOff == 0 && g_lsScoreTid == 0);
+    LsSetActiveHook(g_lsLot, NULL, 1);  // already active
+    assert(k.lotSetOn == 1);
+    LsSetActiveHook(g_lsLot, NULL, 0x100);  // byte arg: low byte 0 = off
+    assert(k.lotSetOff == 1 && g_lsLot[0xC1] == 0 && k.lotScoreChanged == 1);
+
+    // sync dispatch: only a synchronous post to another thread is a wait (low bytes of both args)
+    assert(LsSyncHook(NULL, NULL, 0, 0) == 1 && k.syncWaits == 1 && k.syncWaitUs >= 800);
+    LsSyncHook(NULL, NULL, 1, 0);      // target = sim = caller: runs inline
+    LsSyncHook(NULL, NULL, 0, 1);      // async
+    assert(k.syncWaits == 1);
+    LsSyncHook(NULL, NULL, 0x100, 0x100);
+    assert(k.syncWaits == 2);
+
+    // per object: histogram, slow ones logged
+    g_lsObjLogUs = 1000;
+    assert(LsObjHook(g_lsLot, NULL, 0xABCD, 0, 0) == 0xABCE && k.objScenes == 1 && k.objSceneHist[2] == 1 && k.objSceneMaxUs >= 1500);
+    g_lsObjLogUs = 1000000;
+    LsObjHook(g_lsLot, NULL, 0xABCD, 0, 0);
+    assert(k.objScenes == 2 && k.lsLogDropped == 0);
+
+    // event file: add (no pass), add + remove (in the pass), add + remove (other thread's pass, untimed), obj
+    CloseHandle(g_lsLog);
+    g_lsLog = INVALID_HANDLE_VALUE;
+    FILE* fp = NULL;
+    assert(_wfopen_s(&fp, path, L"rb") == 0 && fp);
+    char line[512], lines[8][512];
+    int n = 0;
+    while (n < 8 && fgets(line, sizeof(line), fp)) strcpy_s(lines[n++], line);
+    fclose(fp);
+    DeleteFileW(path);
+    assert(n == 6);
+    assert(strstr(lines[0], "\"kind\":\"add\",\"lot\":\"0x") && strstr(lines[0], "\"lotId\":\"0x0000000200000001\",\"objs\":3,\"ms\":") &&
+           strstr(lines[0], "\"passMs\":null}\n") && strncmp(lines[0], "{\"t\":17", 7) == 0);
+    assert(strstr(lines[1], "\"kind\":\"add\"") && !strstr(lines[1], "null") && strstr(lines[2], "\"kind\":\"remove\"") && !strstr(lines[2], "null"));
+    assert(strstr(lines[3], "\"kind\":\"add\"") && strstr(lines[3], "\"passMs\":null") && strstr(lines[4], "\"kind\":\"remove\""));
+    assert(strstr(lines[5], "\"kind\":\"obj\"") && strstr(lines[5], "\"objs\":null") && strstr(lines[5], ",\"obj\":\"0x0000ABCD\"}\n"));
+
+    // install: refused as a whole when the prologues are not there (no game in this process)
+    WritePrivateProfileStringW(L"LotStream", L"Enabled", L"0", ini);
+    assert(!ApplyLotStream(ini));
+    WritePrivateProfileStringW(L"LotStream", L"Enabled", L"1", ini);
+    assert(!ApplyLotStream(ini) && k.lsReady == 0 && g_lsLog == INVALID_HANDLE_VALUE);
+    DeleteFileW(ini);
+    memset(&k.lsReady, 0, (offsetof(Ts3nCounters, lsLogDropped) - offsetof(Ts3nCounters, lsReady) + 4));
+}
+
 int main() {
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -1539,6 +1683,7 @@ int main() {
     TestIcLock();
     TestRouteGate();
     TestMonoThread();
+    TestLotStream();
     puts("selftest ok");
     return 0;
 }

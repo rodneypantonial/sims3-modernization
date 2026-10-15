@@ -674,6 +674,11 @@ rpc.exports = {
       'cacheKB', 'cacheHitMB', 'cacheHashMs'); // 0.10.3: [SaveCompress] CacheMB compressed-bytes cache (docs/26 §8, +0x27C..)
     if (c.readS32() >= 18) f.push('mtReady', 'mtMode', 'mtSimTid', 'mtThreads', 'mtSimRegistered', 'mtPushCalls', 'mtStacksPushed',
       'mtCtxFails'); // 0.10.4: [MonoThread] step 1, GC thread registration and multi-stack root scan (docs/30, +0x2A4..)
+    if (c.readS32() >= 19) f.push('lsReady', 'lsMode', 'lotAdds', 'lotAddUs', 'lotAddMaxUs', 'lotAddObjs', 'lotAddMaxObjs', 'lotRemoves',
+      'lotRemoveUs', 'lotRemoveMaxUs', 'pumpCalls', 'pumpUs', 'pumpMaxUs', 'pumpLotPasses', 'pumpMaxLots', 'lotScoreCalls', 'lotScoreUs',
+      'lotScoreMaxUs', 'lotScoreChanged', 'lotSetOn', 'lotSetOff', 'syncWaits', 'syncWaitUs', 'syncWaitMaxUs', 'objScenes', 'objSceneUs',
+      'objSceneMaxUs', 'objSceneHist_lt0_1ms', 'objSceneHist_lt1ms', 'objSceneHist_lt10ms', 'objSceneHist_ge10ms', 'lsOtherFns',
+      'lsLogDropped'); // 0.10.5: [LotStream] lot streaming measurement (docs/28 §5.5, +0x2C4..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (routeWorker === 0 || routeWorker === 1) {
       if (r.workerReady !== 1) return Object.assign(r, { error: 'route worker not running ([RouteWorker] Enabled=0 or ts3native < 0.3.0)' });

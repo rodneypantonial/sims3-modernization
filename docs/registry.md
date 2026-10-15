@@ -72,8 +72,9 @@ Append-only struct of `LONG` (int32). `version` (offset 0) tells readers how man
 | v16 | 0.10.3 | 0x204-0x278 | `rgReady`, `rgLock`, `rgOwnerTid`, `rgAcquires`, `rgEntries`, `rgUntracked`, `rgUnlocked[12]` (+0x21C), `rgJob[12]` (+0x24C); arrays in docs/18 S0 gate-site order, agent.js names them `rgUnlocked_<site>` / `rgJob_<site>` after `RL_GATES` (route gate measurement, docs/18 S2a) |
 | v17 | 0.10.3 | 0x27C-0x2A0 | `cacheReady`, `cacheMode` (switch), `cacheHits`, `cacheMisses`, `cacheMismatches`, `cacheEvicted`, `cacheEntries`, `cacheKB`, `cacheHitMB`, `cacheHashMs` (save compressed-bytes cache, docs/26 §8) |
 | v18 | 0.10.4 | 0x2A4-0x2C0 | `mtReady`, `mtMode` (switch, +0x2A8), `mtSimTid`, `mtThreads`, `mtSimRegistered`, `mtPushCalls`, `mtStacksPushed`, `mtCtxFails` (second managed thread step 1: GC thread registration and multi-stack root scan, docs/30 P1/P2) |
-| **v19** | next | 0x2C4- | reserve here |
+| v19 | 0.10.5 | 0x2C4-0x344 | `lsReady`, `lsMode` (switch, +0x2C8), `lotAdds`, `lotAddUs`, `lotAddMaxUs`, `lotAddObjs`, `lotAddMaxObjs`, `lotRemoves`, `lotRemoveUs`, `lotRemoveMaxUs`, `pumpCalls`, `pumpUs`, `pumpMaxUs` (+0x2F4), `pumpLotPasses`, `pumpMaxLots`, `lotScoreCalls`, `lotScoreUs`, `lotScoreMaxUs`, `lotScoreChanged`, `lotSetOn`, `lotSetOff`, `syncWaits`, `syncWaitUs`, `syncWaitMaxUs`, `objScenes`, `objSceneUs`, `objSceneMaxUs`, `objSceneHist[4]` (+0x330; agent.js `objSceneHist_lt0_1ms` .. `_ge10ms`), `lsOtherFns`, `lsLogDropped` (lot streaming measurement, docs/28 §5.5; `*Max*` fields hold the max since the last reset: `stutter-profile.js` zeroes `lotAddMaxUs` and `pumpMaxUs` each second) |
+| **v20** | next | 0x348- | reserve here |
 
-v18 total: 177 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
+v19 total: 210 int32. The v4 release number is inferred from the docs/18 history; every other row matches PLAN.md.
 
 Adding a version: append fields at the end of `Ts3nCounters` under a `// vN: ...` comment, set the first initializer value to N, update the "read N int32 (vN)" comment above the struct, bump `TS3NATIVE_VERSION`, add the `if (c.readS32() >= N) f.push(...)` line in `tools/probe/agent.js`, and add the row here. Runtime switches are `volatile LONG` and written by the probe (`/native?...`).
