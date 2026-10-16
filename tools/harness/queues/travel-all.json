@@ -1,0 +1,17 @@
+[
+  { "id": "bp-travel-university", "note": "travel save case to University, direct trip (no van walk), actions ended + needs max first",
+    "asi": "tested", "ini": { "SaveFlush.Enabled": 1, "SaveCompress.Enabled": 1, "FootprintIndex.Enabled": 1, "FootprintIndex.Verify": 1 },
+    "save": "Baseline-BP", "run": { "matrix": ["--travel", "--cases", "travel", "--to", "university"] }, "timeoutMin": 45 },
+  { "id": "bp-travel-future", "note": "travel save case to the future, direct portal trip (portal_prepare), actions ended + needs max first",
+    "asi": "tested", "ini": { "SaveFlush.Enabled": 1, "SaveCompress.Enabled": 1, "FootprintIndex.Enabled": 1, "FootprintIndex.Verify": 1 },
+    "save": "Baseline-BP", "run": { "matrix": ["--travel", "--cases", "travel", "--to", "future"] }, "timeoutMin": 45 },
+  { "id": "bp-travel-china", "note": "travel save case to Shang Simla (vacation)",
+    "asi": "tested", "ini": { "SaveFlush.Enabled": 1, "SaveCompress.Enabled": 1, "FootprintIndex.Enabled": 1, "FootprintIndex.Verify": 1 },
+    "save": "Baseline-BP", "run": { "matrix": ["--travel", "--cases", "travel", "--to", "china"] }, "timeoutMin": 45 },
+  { "id": "bp-travel-egypt", "note": "travel save case to Al Simhara (vacation)",
+    "asi": "tested", "ini": { "SaveFlush.Enabled": 1, "SaveCompress.Enabled": 1, "FootprintIndex.Enabled": 1, "FootprintIndex.Verify": 1 },
+    "save": "Baseline-BP", "run": { "matrix": ["--travel", "--cases", "travel", "--to", "egypt"] }, "timeoutMin": 45 },
+  { "id": "bp-travel-france", "note": "travel save case to Champs Les Sims from Bridgeport (IP -> France passed 2026-10-15)",
+    "asi": "tested", "ini": { "SaveFlush.Enabled": 1, "SaveCompress.Enabled": 1, "FootprintIndex.Enabled": 1, "FootprintIndex.Verify": 1 },
+    "save": "Baseline-BP", "run": { "matrix": ["--travel", "--cases", "travel", "--to", "france"] }, "timeoutMin": 45 }
+]

@@ -345,6 +345,19 @@ async function tripStatus(): Promise<void> {
 
 // every shown need of every household Sim to max, then check the six core needs (occult/pet motives have other ranges)
 const CORE_NEEDS = ['Hunger', 'Bladder', 'Energy', 'Social', 'Hygiene', 'Fun'];
+// end every household Sim's current and queued actions before a trip (wakes a sleeping Sim; Rodney 2026-10-16)
+async function endActions(): Promise<void> {
+  const mo = await ag('set_motive', { sim: 'household' }); // also lists the household's Sims by full name
+  if (!mo.ok) throw new Error(`set_motive household: ${mo.error}`);
+  for (const sim of Object.keys(mo.result)) {
+    const c = await ag('cancel_interactions', { sim });
+    if (!c.ok) log(`cancel_interactions ${sim}: ${c.error}`);
+  }
+  await ag('set_speed', { speed: 'normal' }); // cancels finish on the Sims' next ticks, which never come while paused
+  await sleep(3000);
+  log(`actions ended: ${Object.keys(mo.result).join(', ')}`);
+}
+
 async function maxNeeds(): Promise<void> {
   const mo = await ag('set_motive', { sim: 'household' });
   if (!mo.ok) throw new Error(`set_motive household: ${mo.error}`);
@@ -358,6 +371,7 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
   const off = logSize();
   // A tired Sim drops a queued trip for "Sleep Until Fully Rested" (2026-10-16 university and future runs): every
   // household need at max before the trip, checked. Test-only cheat; the trip's travel saves are what is under test.
+  await endActions();
   await maxNeeds();
   const r = await ag(cmd, args);
   if (!r.ok) throw new Error(`${cmd}: ${r.error}`);
