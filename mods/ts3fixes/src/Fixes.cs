@@ -77,7 +77,7 @@ namespace Ts3Fixes
         // answers stored (CachedReflection.cs), [74-75] motive bar updates without / with image loads, [76-77] moodlet grid
         // in-place updates / rebuilds (UiCaches.cs), [78-79] Sim name cache hits / misses (NameCache.cs),
         // [80-82] lot detail priority answers from the tick set / tick sets built / verify mismatches,
-        // [85-87] hours-of-operation memo hits / misses / verify mismatches (ScriptHotSpots.cs).
+        // [83-84] cane-walk checks answered early / passed to the game, [85-87] hours-of-operation memo hits / misses / verify mismatches (ScriptHotSpots.cs).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
@@ -122,6 +122,7 @@ namespace Ts3Fixes
                 case "namecache": return Instantiator.kSimNameCache;
                 case "detailprio": return Instantiator.kDetailPriorityCache;
                 case "hoursmemo": return Instantiator.kHoursMemo;
+                case "caneearly": return Instantiator.kCaneEarlyOut;
                 case "detailprioverify": case "hoursmemoverify": return false; // verify switches: test runs only, no tuning
                 case "spotspread": return true;
                 default: return true;

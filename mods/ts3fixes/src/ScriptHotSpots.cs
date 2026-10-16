@@ -26,7 +26,37 @@ namespace Ts3Fixes
         static void ApplyScriptHotSpots()
         {
             sDetailPrioReady = Patch(typeof(Lot), "CalculateDetailPriority", Type.EmptyTypes, typeof(DetailPriorityHook), "CalcHook", "CalcOrig");
+            sCaneEarlyReady = Patch(typeof(Sims3.Gameplay.Objects.Cane), "SimRequiresCaneWalk", new Type[] { typeof(Sim), typeof(Sim.WalkStyle) }, typeof(CaneEarlyOutHook), "RequiresHook", "RequiresOrig");
             sHoursMemoReady = Patch(typeof(Lot), "GetHoursOfOperation", new Type[] { typeof(float).MakeByRefType(), typeof(float).MakeByRefType() }, typeof(HoursMemoHook), "HoursHook", "HoursOrig");
+        }
+
+        static bool sCaneEarlyReady;
+
+        // docs/74 §6.2, switch caneearly (tuning kCaneEarlyOut). Cane.SimRequiresCaneWalk(sim, style), asked per route
+        // sub-path and portal by the walk-style rules, first searches the Sim's inventory for a cane in use and only then
+        // looks at the style; it can only answer true for Run, FastWalk, FastJog, Jog and FastRun [verified]. For any other
+        // style the answer is false whatever the inventory holds, and the search has no side effects, so the hook answers
+        // false at once. Same answer in every case. Counters: [83] early answers, [84] calls passed to the game's method.
+        public static class CaneEarlyOutHook
+        {
+            public static bool RequiresHook(Sim sim, Sim.WalkStyle walkStyle)
+            {
+                switch (walkStyle)
+                {
+                    case Sim.WalkStyle.Run:
+                    case Sim.WalkStyle.FastWalk:
+                    case Sim.WalkStyle.FastJog:
+                    case Sim.WalkStyle.Jog:
+                    case Sim.WalkStyle.FastRun:
+                        break;
+                    default:
+                        if (sCaneEarlyReady && ShortcutOn("caneearly")) { PatchCounters()[83]++; return false; }
+                        break;
+                }
+                PatchCounters()[84]++;
+                return RequiresOrig(sim, walkStyle);
+            }
+            public static bool RequiresOrig(Sim sim, Sim.WalkStyle walkStyle) { return false; } // receives Cane.SimRequiresCaneWalk's original header
         }
 
         static bool sHoursMemoReady;
