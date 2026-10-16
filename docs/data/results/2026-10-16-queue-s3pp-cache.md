@@ -6,3 +6,4 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-s3pp-cache-on | 01:14 (09:14) | 9.5 | **FAIL** | FAIL: profile 10 min, unseeded (rng-compare.ts) | 1 | 2172.9/1836.1/1548.9 -> 2316.6/2106.1/1293.1 | - | S3PP Mono caches on (installed default): stutter profile with simstack sampling, compare with -off |
