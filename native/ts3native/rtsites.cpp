@@ -24,7 +24,7 @@
 enum { RT_QREAD, RT_QWRITE, RT_QLEAF, RT_DESTROY, RT_LOTGRID, RT_PENDING, RT_IDXREBUILD, RT_SAVE, RT_BRD, RT_LOTSAVE, RT_DEBUG,
        RT_TEARDOWN, RT_CLOSING };
 struct RtSite { DWORD addr; u8 len; u8 pro[10]; u8 kind; const char* name; };
-static const int RT_N = 20;
+static const int RT_N = 23;
 static const RtSite kRtSites[RT_N] = {
     {0x006583E0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_QREAD, "Routing_PhysicsRayVertical"},
     {0x0083B3A0, 5, {0x83, 0xEC, 0x10, 0x53, 0x55}, RT_QREAD, "Routing_PhysicsRangeQuery"},
@@ -47,6 +47,14 @@ static const RtSite kRtSites[RT_N] = {
     // docs/60 §2.5 (0.11.0): call 0x7692B0 is re-targeted in the trampoline; mov eax,[0x11FF7AC] is absolute
     {0x00EC1180, 5, {0xE8, 0x2B, 0x81, 0x8A, 0xFF}, RT_CLOSING, "IC_GameUtils_TransitionToLoadWorldImpl"},
     {0x00EC11B0, 5, {0xA1, 0xAC, 0xF7, 0x1F, 0x01}, RT_CLOSING, "IC_GameUtils_TransitionToNotInWorldImpl"},
+    // 0.11.1: worker quadtree consumers outside the two readers above (BP M1 run 2026-10-17: vfRtQtBare 2067, ray leaf
+    // from 0x681E83). Realm ray wrapper 0x681E50 (from 0x789DD0 <- route code 0x759560, and from 0x686CC0 / 0x686FD0),
+    // segment ray 0x686FD0 (from routing 0x82AEC0), range wrapper 0x682590 (from 0x825015, 0x82A96C, 0x82EC6D). Each reaches
+    // no managed, remote, event or Lock_Acquire call on direct calls (depth 6). 0x789DD0 itself does (World_FireEvent via
+    // 0xAC0570), so it holds no lock; 0x682610 (filtered range query) takes callbacks and stays on the leaf fallback.
+    {0x00681E50, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_QREAD, "Realm_RayCast"},
+    {0x00686FD0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_QREAD, "PhysicsWorld_RayCastSegment"},
+    {0x00682590, 7, {0x83, 0xEC, 0x10, 0x8B, 0x54, 0x24, 0x1C}, RT_QREAD, "Realm_RangeQuery"},
 };
 static const LONG RT_ALL = (1 << RT_N) - 1;
 static void* g_rtTramp[RT_N];
@@ -121,7 +129,14 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
             if (!RgPush(t, slot, 1, RG_REL_QT)) LeaveCriticalSection(&g_qtCs);
             break;
         case RT_QLEAF:
-            if (worker && !t.readers) { InterlockedIncrement(&k.vfRtQtBare); note = "quadtree read outside a reader"; }
+            if (worker && !t.readers) {
+                InterlockedIncrement(&k.vfRtQtBare);
+                note = "quadtree read outside a reader";
+                if (enforce) {  // fallback: the traversal at least runs under the lock (its consumer's later reads do not)
+                    RtQtEnter();
+                    if (!RgPush(t, slot, 1, RG_REL_QT)) LeaveCriticalSection(&g_qtCs);
+                }
+            }
             break;
         case RT_QWRITE:
             if (job) { InterlockedIncrement(&k.vfRtQtWriteInJob); if (worker) note = "quadtree write on the worker"; }
@@ -186,10 +201,11 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
     __asm push eax __asm push i __asm call RtEnter __asm add esp, 8 __asm test eax, eax __asm jnz skip##i \
     __asm popfd __asm popad __asm jmp dword ptr [g_rtTramp + i * 4] __asm skip##i: __asm popfd __asm popad __asm ret }
 RT_STUB(0) RT_STUB(1) RT_STUB(2) RT_STUB(3) RT_STUB(4) RT_STUB(5) RT_STUB(6) RT_STUB(7) RT_STUB(8) RT_STUB(9) RT_STUB(10)
-RT_STUB(11) RT_STUB(12) RT_STUB(13) RT_STUB(14) RT_STUB(15) RT_STUB(16) RT_STUB(17) RT_STUB(18) RT_STUB(19)
+RT_STUB(11) RT_STUB(12) RT_STUB(13) RT_STUB(14) RT_STUB(15) RT_STUB(16) RT_STUB(17) RT_STUB(18) RT_STUB(19) RT_STUB(20)
+RT_STUB(21) RT_STUB(22)
 static void (*const kRtStubs[RT_N])() = {RtStub0, RtStub1, RtStub2, RtStub3, RtStub4, RtStub5, RtStub6, RtStub7, RtStub8, RtStub9,
                                          RtStub10, RtStub11, RtStub12, RtStub13, RtStub14, RtStub15, RtStub16, RtStub17,
-                                         RtStub18, RtStub19};
+                                         RtStub18, RtStub19, RtStub20, RtStub21, RtStub22};
 
 // [RouteGate] Sites=1 (needs the gate installed: job and thread tests, G11): one detour per docs/60 §2.2 site.
 static void InstallRtSites(const wchar_t* ini, bool gate) {

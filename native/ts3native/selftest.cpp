@@ -419,10 +419,13 @@ static void TestRouteAsync() {
     assert(!Start(kH2) && c.asyncRefused == 2);  // 1 + the M1 refusal above
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 2 && g_async.state == A_IDLE);
 
-    // a result nobody collected (the Sim was reset while sleeping) is dropped by the next START
+    // a finished result is kept for its Sim: another START is refused; once stale (Sim reset while sleeping) it is dropped
     g_icSleepMs = 0;
     assert(Start(kH1));
     while (g_async.state == A_RUNNING) Sleep(1);
+    const LONG refusedDone = c.asyncRefused;
+    assert(!Start(kH2) && c.asyncRefused == refusedDone + 1 && c.asyncDropped == 2 && g_async.state == A_DONE);
+    g_async.doneTick -= kDoneKeepMs;
     assert(Start(kH2) && c.asyncDropped == 3);
     WaitReady(kH2);
     assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 2);
@@ -2789,6 +2792,16 @@ static void TestRouteEnforce() {
     RtEnter(0, &stack[20]);
     assert(t_rg.n == 1 && t_rg.f[0].rel == RG_REL_QT && g_qtCs.RecursionCount == 1);
     assert(RgLeave() == 0x666 && g_qtCs.RecursionCount == 0);
+    // 0.11.1: the extra readers lock too; a bare leaf read on the worker takes the lock as a fallback (and still counts)
+    stack[20] = 0x676;
+    RtEnter(20, &stack[20]);
+    assert(t_rg.n == 1 && t_rg.f[0].rel == RG_REL_QT && g_qtCs.RecursionCount == 1);
+    assert(RgLeave() == 0x676 && g_qtCs.RecursionCount == 0);
+    const LONG bare0 = k.vfRtQtBare;
+    stack[20] = 0x686;
+    RtEnter(5, &stack[20]);
+    assert(k.vfRtQtBare == bare0 + 1 && t_rg.n == 1 && g_qtCs.RecursionCount == 1);
+    assert(RgLeave() == 0x686 && g_qtCs.RecursionCount == 0);
     g_workerTid = me + 7;
     g_async.state = A_RUNNING;
     stack[20] = 0x777;

@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.11.0"
+#define TS3NATIVE_VERSION "0.11.1"
 
 typedef unsigned char u8;
 
@@ -742,7 +742,9 @@ struct AsyncSlot {
     unsigned int mxcsr;
     u8 result[0x48];  // RoutePlanResult as IC_Route_Plan writes it
     void* lock;       // routing lock world+0x918 the worker holds for the whole job (H6 S3b), NULL = none (gate not enforced)
+    DWORD doneTick;   // GetTickCount when the job finished; a DONE result is kept for its Sim for kDoneKeepMs
 };
+static const DWORD kDoneKeepMs = 5000;  // a Sim collects within a tick or two; older results lost their caller (reset)
 static AsyncSlot g_async;
 static volatile LONG g_rgOffSimOpen;  // routegate.cpp: outermost gate frames open on threads other than sim and worker
 static HANDLE g_asyncReady, g_asyncDone;
@@ -909,6 +911,7 @@ static void ServeAsync() {
     Max(&ts3native_counters.asyncMaxUs, us);
     SetX87(cw);
     _mm_setcsr(csr);
+    a.doneTick = GetTickCount();
     InterlockedExchange(&a.state, A_DONE);
     SetEvent(g_asyncDone);
 }
@@ -1126,7 +1129,10 @@ static u8 AsyncStart(DWORD handle) {
     g_collect = 0;
     if (ts3native_counters.asyncMode != 1 || !ts3native_counters.asyncReady) return 0;  // asyncMode is writable at runtime
     // another job runs, or the caller could not sleep (nested native->managed call: its yield would abort the game)
-    if (g_async.state == A_RUNNING || !CanYield()) { InterlockedIncrement(&ts3native_counters.asyncRefused); return 0; }
+    // a finished result waits for its Sim (one slot): a START now would drop it, and that Sim would plan again
+    // synchronously behind this job (BP M1 run 2026-10-17: 2,500 of 4,783 jobs dropped that way)
+    const bool fresh = g_async.state == A_DONE && GetTickCount() - g_async.doneTick < kDoneKeepMs;
+    if (g_async.state == A_RUNNING || fresh || !CanYield()) { InterlockedIncrement(&ts3native_counters.asyncRefused); return 0; }
     // H6 M1 (docs/60 §2.4): only a quiet world, and only with the gate enforced (rtsites.cpp); the job's lock comes from there
     void* lock = NULL;
     if (!RtM1Allows(&lock)) { InterlockedIncrement(&ts3native_counters.asyncRefused); return 0; }
