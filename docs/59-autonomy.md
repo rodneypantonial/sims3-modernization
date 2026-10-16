@@ -1,4 +1,4 @@
-# 59. Autonomy: call graph, yield points, internal calls, caches (T-AUT-a)
+# 59. Autonomy: call graph, yield points, internal calls, caches, read and write sets (T-AUT-a, T-AUT-b)
 
 Static read of the decompiled game scripts (Sims3GameplaySystems, Sims3GameplayObjects, Sims3StoreObjects, SimIFace, ScriptCore). No game run. It extends docs/04a §4 (autonomy) and docs/28 S2 (autonomy scoring: 11.1% of managed samples, 11 / 13 / 10 over three captures; the `AutonomyManager` task itself 5.5%). It is input for the internal-call work (T-IC-c, §1.4) and for any second-thread plan (docs/30 §6, §1.6 here).
 
@@ -177,3 +177,168 @@ Static or shared state the search writes, beyond the live world reads docs/28 S2
 - Per-Sim state: `InteractionScorer` use values (temporarily overwritten by commodity searches), `mBestScores`, `mCurrentSearchType` / `mAutonomySearchWasInterrupted`, `IsRunningLocalAutonomy` (read by the manager's enqueue).
 - Side effects inside scoring: removal of throwing pairs from shared maps (B12, B5), `InteractionInstance` allocation in the rain path (C8), event sends in the low-LOD `Update` (B3).
 - So a worker could at most run C2-C11 on a snapshot; the pick and push (D) and `Update` (B3) must stay on the sim thread [inferred].
+
+## 2. Read set, write set and interaction `Test()` sample (T-AUT-b)
+
+Static read of the same decompiled scripts as §1, no game run. Scope: the manager search (B, C, D), the side entry points (E) and the per-definition `Test` bodies. It answers docs/62 §4: which state a worker must be handed so that the scoring path does not touch live game state or call an IC. IC verdicts are from `docs/data/ic-safety.csv` (docs/62). Tags as in §1. Sizes are estimates [inferred] unless a measurement is cited.
+
+### 2.1 Method
+
+- **Core path [verified]:** member-access inventory of the §1.2 methods in `Autonomy`, `InteractionDefinitionUtilities`, `InteractionScorer`, `Tradeoff`, `MetaInteractionDefinition` and `InteractionObjectPair` (about 1,540 lines, 483 distinct receiver.member chains), then read by hand where a chain hides an IC.
+- **`Test()` population [inferred, mechanical]:** a scan pulled every `Test(actor, target, isAutonomous, ref tooltip)` override from all assemblies: **4,932 bodies, 4,342 without DEBUG/cheat definitions**. Each body was expanded one level into same-file helpers and tagged by name patterns (wrapper names that reach an IC, writes, yields, random draws). Not followed: helpers in other files, virtual calls, tuning scoring functions, `ActionData` procedural social tests. The scan undercounts ICs and overcounts writes (a local list `Add` or a lambda looks like a write).
+- **Sample [verified by reading]:** 30 common definitions (§2.4) plus 30 drawn with a seeded RNG (mulberry32, seed 59) from the 4,342; each body and its helpers, including cross-file helpers where the class depended on them, was read by hand.
+- Also counted [verified]: **225** definitions override the parameter-level `Test(ref InteractionInstanceParameters, ...)` (the socials among them), **202** bodies call `base.Test`, and **22** classes implement `IOverridesCalculateScore`. These run on the same path and are open-ended like the bodies.
+
+### 2.2 Read set
+
+Grouped by owner. "IC" = reached through a SimIFace wrapper; the verdict column is from `ic-safety.csv`. Everything else is a managed field or property read.
+
+**A. Actor (`Sim`, `SimDescription`, managers): per actor, once per search** [verified unless tagged]
+
+| Group | What the path reads | Where | IC |
+|---|---|---|---|
+| Identity | age, species, gender, `CASAGSAvailabilityFlags`, occult types and current occult, robot/bot/ghost/vampire/mummy/zombie/plant flags, celebrity level, `IsVisuallyPregnant`, death style | C4, C5, C6, most Tests | none |
+| Placement | `LotCurrent`, `LotHome`, `RoomId`, `Level`, `IsOutside`, `IsAtHome`, `Position`, hidden flags, `InWorld`, `Bed` (lot, room) | C4, C5, C8, C9, Tests | `Slots_GetParentIdImpl` (LotCurrent walk), `World_IsPositionOutsideImpl` + `Objects_GetPosition`, `World_ObjectGetHiddenFlags`: PROXY |
+| Motives | `Motives.GetValue` per commodity, motive tuning (insatiable), distress and stress tests, `MoodManager.MoodValue`, mood thresholds | C4, C9, C10, Tests (bath, shower, go home) | none |
+| Scorer | `InteractionScorer` use values, desire curves (`GetDesireYFromX`, `MaxY`), interaction modifier, commodity-desire map | B11, C9, Tests | none |
+| Buffs, traits, skills | `BuffManager.HasElement`/`HasAnyElement`/buff list, `TraitManager.HasElement`, `SkillManager.GetSkillLevel`, `IsAutosolving` | C4, C8 (outdoors, loner, loyal dog traits), Tests | none |
+| Career, service | `Occupation` (guid, highest level), `CareerManager`, `CareerLocation`, `Service` type and motives, performance-career show flag | C4, C5, B13 | none |
+| Social | `Conversation`, `SocialComponent` (only-allowed social), `SnubManager` targets, greeted lots (`IsGreetedOnLot` → household greeted set), `Relationship.Get` (LTR, bits, liking) to targets on the lot | B6, C8, C12, socials | none |
+| Activity | `Posture` (container, chain, `Satisfies`), `InteractionQueue` head and priority, `CurrentInteraction`, `IsSleeping`, situations of the actor (`SituationComponent`, party, grouping, daycare, fire) | C5, C8, C11, most Sim-target Tests | none |
+| Household, control | `Household` (roommates, real estate, greeted set), `IsSelectable`, `IsNPC`, `IsActiveSim`, `AutonomyRestrictions.GetLevel` | C4, Tests (go home, visit) | none |
+| Inventory | `Inventory.Contains`, `Find`/`FindAll`, inventory commodity map | B9, C4, C5, Tests | none |
+| Caches | `IsAllowedInRoom` (per-lot room cache, version), the 9 C0 cached flags, `mLODCheckTick`, times (`WhenArrivedOnLot`, `LastAutonomousVisitDate`, last wake-up, last sip) | C4a, C0, Tests | rebuild: `Query_GetObjectsOnLot` [inferred] |
+
+**B. Other Sims on the lot (as targets of socials and Sim interactions): per Sim** [verified]: identity flags as above, `ShowSocialsOnSim`, `CanBeSocializedWith`, `InWorld`, posture (swimming, kissing booth, box stall, carried), queue head (sleeping, rabbit hole, eating/peeing, user-directed priority), `IsSleeping`, `IsLeavingLot`, `LotCurrent`/`LotHome`/`IsOutside` (both sides), greeted state, celebrity level, object in right hand (`Slots_GetContainedObject`, PROXY), `SimRoutingComponent.IsInCarSequence`, active role, relationship to the actor. Loner and babysitter multipliers read **every Sim on the target's lot or in the household** (room, sleeping, age).
+
+**C. Objects (targets): per object** [verified]
+
+| Group | Reads | IC |
+|---|---|---|
+| Hierarchy | `Parent` chain (drag-object walk C3, pedestal walks C6, `InUse`, `LotCurrent`) | `Slots_GetParentIdImpl` PROXY (hot rank 1) |
+| Place | `Position`, `IsOutside`, `IsOnRoof`, `RoomId`, `Level`, owner lot, `IsInPublicResidentialRoom`, on diving floor, fogged tomb room | `Objects_GetPosition`, `World_IsPositionOutsideImpl`, `World_IsOnRoofImpl` PROXY (ranks 2-4); `RoomId`/`Level` are managed fields |
+| Life cycle | `InWorld`, `InInventory`, `Charred`, `IsBlocked`, `HasBeenDestroyed`, `InteractionsAreDisabled` | `Simulator_GetTaskImpl` PROXY (rank 5) for destroyed |
+| Use | `InUse`, `ActorsUsingMe`, `IsActorUsingMe`, blocking score, in-use multiplier | parent walk |
+| Object state (Tests) | `Repairable.Broken`, turned on, stocked/empty, fridge inventory, food recipe, trash units, mailbox flag, `CanBeUsedAsBed`, viewable, harvestable, cooldowns, owner fields | none (managed) |
+| Item | `ItemComp.InventoryParent`, inventory owner lot | none |
+
+**D. Lot: per lot scored (current, home, career, every meta lot)** [verified]: `LotId`, type flags (community, residential, world lot, open venue, diving, resort check-in), `Household`, `Map` (commodity → pair lists), `Checks`, `FireManager` (fire on lot, near source), public room list, per-type object caches (`GetObjectsInRoom` hits a managed cache; a miss and every `GetObjects<T>`/`CountObjects<T>` go to `Query_GetObjects`/`Query_CountObjects`, PROXY), bubble-up commodity map (meta), `MetaAds` per meta object, `GetMetaAutonomyType`.
+
+**E. World and globals** [verified]: `SimClock` ticks (managed statics), `SimClock.IsNightTime` (`World_GetSunsetTime`/`GetSunriseTime`, PROXY), `SeasonsManager` (enabled, weather, snow level, shelter test: `World_GetLotLocationImpl`, `World_HasAnyRoofOrFloorAbovePosImpl`, `World_GetSeaLevelImpl`, PROXY), world type and name (`GameUtils_GetWorldType`/`GetWorldName`, PROXY, constant per load), product flags (`GameUtils.IsInstalled` → `GameUtils_GetProductFlags`, **SAFE**), `PlumbBob.SelectedActor`, active household and its lot, `GameStates.IsBuildBuyLikeState`, `LiveDragHelperModel` dragged object, `Sim.VisibleActors` (B15), `SimDescription.Find` (snub), meta-autonomy public objects + known lots, `LotManager.GetWorldLot`/`GetLot`/`GetLotAtPoint`, situation registries (`Situation.GetSituations<T>`), `TombRoomManager`, `Party`, `Punishment` bans.
+
+**F. Tuning (process-wide, read-only after load)** [verified reads; read-only inferred]: per-pair `InteractionTuning` (`Availability` flags and thresholds, world restrictions, scoring-function name, posture preconditions, `Checks`, commodity outputs), `TraitTuning`, `SocialComponent`/`Babysitter`/`Butler`/`Party` multipliers, `k*` constants in Tests (550 bodies), `ActionData` social tuning, motive and desire curves. Written only at load and tuning reload [inferred], so a worker can read it in place.
+
+**Size of the read set.** About 100 distinct members on the core path: ~40 actor, ~25 object, ~15 lot, ~20 world/global [verified count of distinct chains, grouped by hand]. Test bodies add mostly managed reads of the same groups (actor flags 607 bodies, lot or parent 1,183, object state 901, queue/posture 575, motives/buffs 405, traits 257, situations 145) [inferred, mechanical].
+
+### 2.3 Write set
+
+Everything the scoring path writes outside its own locals [verified unless tagged]:
+
+| Owner | Write | When | Worker consequence [inferred] |
+|---|---|---|---|
+| `Autonomy` (per Sim) | `mBestScores` heap and side list, `mHasBeenScored` check table, `mUseCachedValues` + 9 cached flags (C0), `mCurrentSearchType`, `mAutonomySearchWasInterrupted`, `IsRunningLocalAutonomy`, `mLODCheckTick` | every search | worker-private copies; only the result goes back |
+| `InteractionScorer` (per Sim) | use value of one commodity overwritten and restored | commodity searches (E) | worker gets its own use-value table |
+| `Sim` | `IsAllowedInRoom` per-lot cache rebuild (C4a); exit reasons + `OnExitReasonsAdded` event (one sampled Test, §2.4) | room cache: after a lot change; exit reason: Test-specific | precompute room access in the snapshot; definitions that write the actor stay on the sim thread |
+| Statics | `Autonomy.sUpdateTimer`, `InteractionCheckTable` table and node pools, `Sim.sNumSimsAtHomeOrGoingHome`, `LiveDragHelperModel` cached drag object, `InteractionObjectPair` tuning caches (add-only), meta home pairs `mMetaInteractionGoHome`/`StayHome`/`GoOutToYard` | per search / per yield / on home-lot change | per-worker pool and counter; tuning cache warmed on the sim thread |
+| Random state | script RNG (`RandomGen`, `Random_NextDoubleImpl` PROXY): D2, D4, B6, plus any Test that draws (PokerTable chair pick, 12 bodies by scan) | per search, per such Test | worker-owned RNG seeded by the sim thread (docs/27, docs/62 rank 10); definitions that draw in `Test` are not deterministic against the live game anyway |
+| Shared maps | `CommodityInteractionMap.RemoveInteractionForObject` on a throwing pair (B12, B5) | rare | report the pair; the sim thread removes it |
+| Definition singletons | instance fields written inside `Test` (BotChargingStation `Recharge` caches its `Owner`; scan: 72 bodies assign a non-local name, part of them lambdas and discards) | per Test | shared across Sims; such definitions stay on the sim thread |
+| Game objects | `PlantObjectHere` creates, adds, ghosts and destroys a soil object inside `Test`; `Jetpack.FlyAround` creates a jig and runs a placement search (both via `CreateObjectOutOfWorld`, `Simulator_CreateObjectImpl` **UNSAFE**) | per Test | never on a worker |
+| UI | thought balloon on conversation exit (B4), not inside scoring | per search | stays on the sim thread |
+| Heap | query result arrays, `new List` in 265 Test bodies, closures and tooltip callbacks, eager localized tooltip strings (494 bodies build `CreateTooltipCallback(LocalizeString(...))` on a failing branch: `LocalizedStringService_*` PROXY), one `InteractionInstance` per outdoor pair in rain or hail (C8) | per pair | allocation is legal on a worker with docs/30 P3; the localized string IC and the rain instance are not, see §2.5 |
+
+Events: no `EventTracker.SendEvent` in any sampled or scanned `Test` body (0 of 4,342 by name) [inferred, one-level scan]; the only event raise found is `OnExitReasonsAdded` above. Yields: **none** in any `Test` body (0 of 4,342 call `Simulator.Sleep`, `Yield`, `YieldIfPossible` or a wait) [inferred, one-level scan], which supports the §1.3 assumption.
+
+### 2.4 `Test()` sample
+
+Classes: **M** pure-read, managed state only; **H** pure-read plus hot-set ICs only (parent walk, position, outside, roof, destroyed: docs/62 ranks 1-5); **P** pure-read plus another PROXY IC (query, slots, pool/terrain); **U** reads an UNSAFE IC; **W** writes outside its locals (includes random draws); **Y** yields. A definition in M, H or P is pure-read. All rows [verified] by reading the body and the helpers named.
+
+**Common set (30).** Picked as the definitions every Sim or the usual household objects offer (every Sim to every other Sim, chairs, fridge, bathroom, bed, TV, computer, bookshelf, stereo, decor, mailbox, trash can, visits), since there is no static per-household count.
+
+| # | Definition | Reads (main) | ICs (verdict) | Class |
+|---|---|---|---|---|
+| 1 | socials (`SocialInteractionA`, all action keys; parameter-level Test + `CanSocializeWith`) | ages, posture, queue head, sleeping, relationship, greeted state, celebrity, drink in hand, both Sims' lot and outside flags | parent walk, `Objects_GetPosition` + `World_IsPositionOutsideImpl` ×2, `Slots_GetContainedObject` (PROXY); `ActionData` procedural tests not audited | P |
+| 2 | `Chat` (toddler) | target age, learn-to-talk skill | none | M |
+| 3 | `Tickle` | target age | none | M |
+| 4 | `PickUpChild` | ages, postures, carry posture | none | M |
+| 5 | `Sim.WakeUpSim` | species, sleeping, posture container, cooldown time | none | M |
+| 6 | `Sim.GiveGift` | postures, greeted state (household, situation, relationship, lots) | parent walk | H |
+| 7 | `Sim.SocializeWith` | conversation, postures, then `CanSocializeWith` as #1 | as #1 | P |
+| 8 | `Sit` | sittable cast; autonomous returns before the posture checks | none | M |
+| 9 | `ViewObjects` (paintings, sculptures, decor) | viewable, parent, drag model, beach lot | `World_IsInPoolImpl`, position; beach: terrain height, sea level (PROXY) | P |
+| 10 | `Fridge_Prepare` (party food) | party host situation, `base.Test` | `Query_CountObjects` (PROXY) | P |
+| 11 | `Fridge_EatLeftovers` | robot, hunger buffs, home lot, butler, fridge inventory (`FindAll` with in-use check, allocates) | parent walk | H |
+| 12 | `Fridge_GetRandomSnack` (have snack) | none | none | M |
+| 13 | `Eat` (served food) | in use, empty, recipe, vampire food, parent (bake sale), ghost grave lookup | parent walk | H |
+| 14 | `CleanUp` (dishes) | slob trait, serviceable (active household, real estate, room, service job), in use, parent | parent walk | H |
+| 15 | `Toilet.UseToilet` | none | none | M |
+| 16 | `Shower.TakeShower` | hygiene motive, robot, broken; lazy tooltip | none | M |
+| 17 | `Sink.WashHands` | trait, broken | none | M |
+| 18 | `Sink.BrushTeeth` | broken | none | M |
+| 19 | `Bathtub.TakeBath` | hygiene motive and desire curve, broken, cat in tub (`ActorsUsingMe`) | parent walk | H |
+| 20 | `BedSleep` | mummy, bed usable, electronics in the room (`GetObjects<IDisturbingElectronicObject>`, allocates a list and a dictionary per Test) | `Query_GetObjects` (PROXY) | P |
+| 21 | `BedRelax` | bed usable | none | M |
+| 22 | `TV.WatchTVAutonomously` | trait, broken, workout, `ActorsUsingMe`, Sims asleep in the room (lot room cache) | parent walk; `Query_GetObjects` only on a cache miss | H |
+| 23 | `Computer.PlayComputerGames` | laptop/greeted/venue, broken, chair at the desk (surface slots, in-front test) | slots and position (PROXY) | P |
+| 24 | `Computer.ChatRandom` | same helper as #23 | as #23 | P |
+| 25 | `Bookshelf_ReadSomething` | shelf inventory | none | M |
+| 26 | `Stereo.DanceSolo` | bonehilda, community stereo on, broken, dancer situations, installed packs | parent walk; `GameUtils_GetProductFlags` (SAFE) | H |
+| 27 | `Mailbox.GetMail` | home lot vs mailbox lot field, flag, virtual unit | none | M |
+| 28 | `TrashcanIndoor.EmptyTrash` | serviceable, broken, neat trait, fill level | parent walk | H |
+| 29 | `GoHome` (meta) | home lot, resort, autonomy restriction level, buffs, lot hunger commodity, situations, curfew | parent walk | H |
+| 30 | `VisitLot` (meta) | greeted, restriction level, last visit time, houseboat, lot type, owner, callbox (`GetObjects<Callbox>`) | `Query_GetObjects` (PROXY) | P |
+
+**Random set (30)** (seed 59; by class):
+
+| Class | Definitions |
+|---|---|
+| M (17) | `CityHall.TriggerCelebration`, `Sim.CatDogInvestigate` (true), `BrainEnhancingMachineCollege.UpgradeToLevelThree`, `Phone.CallSellVacationHomeLot` (world name: constant), `OccultFairy.PickNewWings`, `DrillHole.EscapeFromDrillHole` (true), `TreasureChestEP10.SetRequiredSkillLevel` (true), `Treehouse.WooHoo` (true), `Stand`, `FindJobNewspaper`, `Sim.SaluteFlag`, `Daycare.HelpDaycareChildWithHomework`, `MagicGnomeBase.GrabAngryGnome`, `Sim.BecomePlantSim` (true), `Sim.TurnToFaceAndAskToLeave` (true), `MoveHouseholdIn`, `Sim.CallOverToDance` |
+| H (5) | `ResortFrontDesk.BaseFrontDeskSocialA`, `TimePortal.RemoveRainbowDew`, `ShoppingRegister.Browse`, `DiveWell.SetAsWarpWell`, `RabbitHole.RenameRabbitHole` |
+| P (5) | `TV.PlayVideoGameSystemOnTVOnline` (closest object, radius), `LightGameObject.FrugalTurnOff` (`World.LightGetDimmer`), `FrontDeskProxyInteractions` (`GetObjects`), `DanceOnCounterOrTable` (`World.GetObjects` at a location, space above), `ClothingPileWet.DryClothesOnClothesline` (`Queries.CountObjects`, closest clothesline) |
+| W (3) | `PokerTable.PlayPoker` (random chair pick via `RandomUtil.GetInt`, eager localized tooltip), `BotChargingStation.Recharge` (writes the definition's `Owner` field), `FVShoppingRegister.Buy` (adds an exit reason to the actor, which raises `OnExitReasonsAdded`) |
+| U, Y | none |
+
+**Class counts**
+
+| Class | Common 30 | Random 30 | Sample 60 | Population scan, 4,342 [inferred] |
+|---|---|---|---|---|
+| M pure-read, managed | 13 | 17 | 30 (50%) | 2,972 (68%), of which 1,036 are `return true` |
+| H pure-read + hot ICs | 9 | 5 | 14 (23%) | 849 (20%) |
+| P pure-read + other PROXY | 8 | 5 | 13 (22%) | 277 (6%) |
+| W writes | 0 | 3 | 3 (5%) | 241 (6%; overcounts, includes 5 random-only) |
+| U reads UNSAFE IC | 0 | 0 | 0 | 2 (`PlantObjectHere`, `Jetpack.FlyAround`: create objects; found by IC name search, already counted in the rows above) |
+| Y yields | 0 | 0 | 0 | 0 |
+| **pure-read (M+H+P)** | **30** | **27** | **57 (95%)** | ~4,100 (94%) |
+
+Reading the split [inferred]:
+- The scan's P share is lower than the sample's because most query and slot calls sit in cross-file helpers (`IsComputerUsable`, `IsRoomBeingDisturbedByElectronics`, `CommonVisitTest`) that the one-level scan does not follow. The sample is the better estimate for P: about one definition in five.
+- The common set is heavier in P and H than the random set: the household definitions Sims actually score are the ones that look at the room, the lot and other Sims. A per-search estimate should weight by pairs scored, which favours socials (P) and object definitions (H) over the many `return true` definitions.
+- No sampled or scanned `Test` yields or sends an event. The unsafe share is small but real and cannot be found by sampling alone: a worker needs an allow-list (docs/62 §4), not a deny-list.
+
+### 2.5 What a snapshot must contain to cover the pure-read share
+
+Two kinds of state, with different rules [inferred from §2.2-2.4 and docs/62 §3-4]:
+
+1. **IC-backed values: copy them.** Every PROXY IC the pure-read definitions reach becomes a field, filled on the sim thread before the worker starts (a per-call sync proxy costs up to a sim pass, docs/62 §3).
+2. **Managed state: copy what is enumerated, revalidate what is scalar.** `Test` bodies read live managed objects directly (`target.Repairable.Broken`, `a.BuffManager`), so a full copy is not possible without rewriting each definition. Scalar reads that race with the sim thread can only give a stale answer. Collections the bodies enumerate (buff lists, `ActorsUsingMe`, inventories, situation lists, relationship tables, lot object caches, commodity map lists) can throw or misread while the sim thread changes them (Mono 1.2 `List`/`Dictionary` have no concurrent-reader guarantee). So: copy the enumerated collections or hold them still, and have the sim thread re-run `Test` (C3) on the picked candidate, and the next ones if it fails, before D2-D5. Staleness then changes only the ranking, never what runs.
+
+Snapshot content (per search; one actor, the lot it scores, the meta lots):
+
+| Scope | Fields | Covers | Size [inferred] |
+|---|---|---|---|
+| Per object on the scored lot (every target in `lot.Map`, the actor's inventory map and every Sim map on the lot) | id; position (12 B); parent id and root parent; lot id; room id; level; flag word: in world, in inventory, charred, blocked, interactions disabled, destroyed, **outside**, **on roof**, **in pool**, hidden, public room, fogged room, broken, in use; `ActorsUsingMe` ids; blocking score; owner lot | ranks 1-5, `World_IsInPoolImpl`, hidden flags; H class and most of C3-C8 | ~64 B + 8 B per user; 300-800 objects on a furnished home lot → 20-60 KB |
+| Per lot scored | id, type flags, household id, fire state, public room list, room table (per room: allowed for this actor, Sims in room, sleeping Sims), **per-type query results** used by allow-listed Tests (counts and id lists: callbox, prepared food, disturbing electronics, surfaces/chairs, clotheslines, front desks), a frozen copy of the pair lists the search walks | `Query_*`, `IsAllowedInRoom`, `GetObjectsInRoom`, B9/B11 walk; P class queries | ~1-4 KB + 4 B per pair (pair counts not measured; 1-5k pairs → 4-20 KB) |
+| Per actor | motives and desire values, use values (own table), mood, buff and trait id lists, skill levels, career, occult, identity flags, household, lot home, posture container and kind, queue head (definition type, target, priority), conversation, greeted lots, snub list, inventory item types, situations, times; the 9 C0 flags | C4, C8-C11, actor-side Test reads | ~2-4 KB |
+| Per other Sim on the lot (social targets) | identity flags, sleeping, posture kind, queue head kind and priority, social flags, greeted state, lot and outside flags, celebrity level, right-hand object kind, in-car flag, relationship row to the actor | socials (P), C8 loner/babysitter/butler multipliers, Sim-target Tests | ~0.3 KB per Sim |
+| Per meta search | public meta objects and known lots (ids, positions), meta ads per object, bubble-up commodity maps (frozen), home/career meta pairs, `sNumSimsAtHomeOrGoingHome` computed on the sim thread | B10, B13-B16 | ~10-50 B per meta object, a few hundred meta objects → under 20 KB |
+| World, once per search | sim clock ticks, sunrise/sunset, weather and snow level, **per outdoor target shelter flag only while it rains, hails or snows**, world type and name, active household and selected Sim, autonomy restriction levels, build-buy state, dragged object, RNG seed | §2.2 E; docs/62 ranks 10-15 | under 1 KB + 1 bit per outdoor target |
+| Tuning | none: shared read-only | §2.2 F | 0 |
+
+Total: about **30-100 KB per local search** on a busy home lot, plus up to 20 KB with meta [inferred]. The sim-thread cost is about 4-5 native calls per object (docs/62 §3) plus the per-type queries, once per search instead of several calls per pair.
+
+Not covered, so these definitions stay on the sim thread (the allow-list rule):
+- W and U: definitions that write the actor, a definition field, the RNG, or create objects (3 of 60 sampled; `PlantObjectHere` and `Jetpack.FlyAround` by scan).
+- Bodies whose cross-file helpers were not read: the allow-list must be built from a full managed call graph per definition (docs/62 §6), not from this sample. The sample says the payoff is large: about 95% of definitions are pure-read, and with the snapshot above the H share (~23%) and the M share (~50%) need nothing else.
+- Failing tooltips: 494 bodies build a localized tooltip string on a failing branch, some on autonomous calls (`LocalizedStringService_*`, PROXY, low confidence). Options: a per-definition check that the branch is non-autonomous, or a worker-side stub that returns an empty tooltip. Autonomous tooltips are never shown (§1.2 C7), so the stub would not change behaviour.
+- Rain and hail: C8 builds an `InteractionInstance` per outdoor pair; the snapshot shelter flag replaces it, which means a worker variant of C8 rather than the game's method.
+- Tuning scoring functions, `Check.Test` (C11), `ActionData` procedural social tests and `IOverridesCalculateScore` (22 classes) are not sampled here; they need the same audit before socials can leave the sim thread.
