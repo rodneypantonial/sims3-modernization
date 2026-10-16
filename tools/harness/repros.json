@@ -2140,5 +2140,78 @@
       "minutes": 3
     },
     "expect": "lscCallsK rises and lscHitsK/lscCallsK > 0.9 (lots keep their angle); with Verify=1 lscMismatches stays 0; Wogan gets home"
+  },
+  {
+    "id": "object-id-cache",
+    "bug": "ObjectId_Lookup 0x939100 walks chains of 8-15 objects per id (1,033 fixed buckets, 438 FindById call sites; docs/45, docs/62 §5, PLAN #22)",
+    "fix": "ts3native [IdCache] Enabled=1 (runtime switch idcMode, --ab idcache); counters v24 idc*; Verify=1 walks the chain on every hit",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "more objects in the hash, script lookups by ObjectGuid every tick"
+      },
+      {
+        "cmd": "catalog_objects",
+        "args": {
+          "filter": "cc",
+          "max": 20
+        }
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "cc",
+          "count": 20
+        },
+        "waitS": 30,
+        "note": "inserts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "autonomy and interactions: lookups of the same Sims and objects"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20,
+        "note": "DestroyById -> EraseNode: entries dropped (idcErases rises)"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "lookups after the destroys: with Verify=1 idcMismatches must stay 0"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "no crash; idcLookupsK rises with idcHitsK/idcLookupsK high; idcErases > 0 after the removals; with Verify=1 idcMismatches = 0; chain length idcStepsK / (idcFillsK + idcNotFoundK) near docs/62's 8-15"
   }
 ]

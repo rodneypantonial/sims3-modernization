@@ -2158,7 +2158,8 @@ static void __fastcall FakeW2L(void* lotp, void*, float x, float z, float* outX,
 
 static void TestLotSinCos() {
     static_assert(offsetof(Ts3nCounters, lscReady) == 0xC24 && offsetof(Ts3nCounters, lscMode) == 0xC28 &&
-                  offsetof(Ts3nCounters, lscMismatches) == 0xC34 && sizeof(Ts3nCounters) == 782 * 4, "v24 layout");
+                  offsetof(Ts3nCounters, lscMismatches) == 0xC34 && offsetof(Ts3nCounters, idcMode) == 0xC3C &&
+                  offsetof(Ts3nCounters, idcObjects) == 0xC5C && sizeof(Ts3nCounters) == 792 * 4, "v24 layout");
     Ts3nCounters& k = ts3native_counters;
     g_lscOrig = FakeW2L;
     __declspec(align(16)) static u8 lots[4][0x200];
@@ -2225,6 +2226,129 @@ static void TestLotSinCos() {
     DeleteFileW(ini);
 }
 
+// [IdCache]: a fake bucket array with the game's layout (buckets at +0, sentinel at +0x1024, count at +0x1028; node id at
+// +8/+0xC, next at +0x10). FakeIdLookup is the game's lookup as a C model (also checked against the exe by tools/emu
+// object_id_lookup.py); FakeIdErase unlinks like 0x938D00.
+static int g_fakeIdLookups;
+static DWORD* __fastcall FakeIdLookup(u8* tbl, void*, DWORD* out, const DWORD* id) {
+    g_fakeIdLookups++;
+    u8** b = (u8**)(tbl + (id[0] % 0x409) * 4);
+    for (u8* n = *b; n; n = *(u8**)(n + 0x10))
+        if (*(DWORD*)(n + 8) == id[0] && *(DWORD*)(n + 0xC) == id[1]) { out[0] = (DWORD)(uintptr_t)n; out[1] = (DWORD)(uintptr_t)b; return out; }
+    out[0] = *(DWORD*)(tbl + 0x1024);
+    out[1] = (DWORD)(uintptr_t)(tbl + 0x1024);
+    return out;
+}
+static void* __fastcall FakeIdErase(u8* tbl, void*, void* out, u8* node, void* bucket) {
+    u8** p = (u8**)bucket;
+    while (*p != node) p = (u8**)(*p + 0x10);
+    *p = *(u8**)(node + 0x10);
+    --*(LONG*)(tbl + 0x1028);
+    return out;
+}
+static void IdTestInsert(u8* tbl, u8* node, DWORD lo, DWORD hi) {
+    *(DWORD*)(node + 8) = lo;
+    *(DWORD*)(node + 0xC) = hi;
+    u8** b = (u8**)(tbl + (lo % 0x409) * 4);
+    *(u8**)(node + 0x10) = *b;
+    *b = node;
+    ++*(LONG*)(tbl + 0x1028);
+}
+
+static void TestIdCache() {
+    Ts3nCounters& k = ts3native_counters;
+    static u8 tbl[0x1040];
+    static u8 nodes[3000][0x20];
+    static DWORD simTid;
+    simTid = GetCurrentThreadId();
+    g_idcSimTid = &simTid;
+    g_idcLookupOrig = FakeIdLookup;
+    g_idcEraseOrig = FakeIdErase;
+    g_idcTbl = NULL;
+    *(DWORD*)(tbl + 0x1024) = 0xE11D;  // sentinel value
+    unsigned seed = 777;
+    auto rnd = [&]() { seed = seed * 1103515245u + 12345u; return seed; };
+    for (int i = 0; i < 3000; i++) IdTestInsert(tbl, nodes[i], rnd(), rnd());  // ~3 per bucket, as in play
+    k.idcMode = 1;
+    g_idcVerify = false;
+    // every answer (hit, fill, miss) equals the game's, iterator included
+    auto same = [&](DWORD lo, DWORD hi) {
+        const DWORD id[2] = {lo, hi};
+        DWORD a[2], b[2];
+        const int calls = g_fakeIdLookups;
+        assert(IdcLookupHook(tbl, NULL, a, id) == a);
+        assert(g_fakeIdLookups == calls);  // mode 1 on the sim thread never runs the game's walk
+        FakeIdLookup(tbl, NULL, b, id);
+        assert(a[0] == b[0] && a[1] == b[1]);
+        return a[0];
+    };
+    for (int r = 0; r < 4; r++)
+        for (int i = 0; i < 3000; i += 7) same(*(DWORD*)(nodes[i] + 8), *(DWORD*)(nodes[i] + 0xC));
+    assert(g_idcHits > 1000 && g_idcFills >= 400 && g_idcSteps > 0);
+    assert(same(1, 2) == 0xE11D && g_idcNotFound == 1);  // not in the hash: sentinel, nothing stored
+    assert(same(1, 2) == 0xE11D && g_idcNotFound == 2);
+    // erase drops the entry: the next lookup misses (sentinel), never the freed node
+    u8* victim = nodes[21];
+    const DWORD vlo = *(DWORD*)(victim + 8), vhi = *(DWORD*)(victim + 0xC);
+    assert(same(vlo, vhi) == (DWORD)(uintptr_t)victim);
+    IdcEraseHook(tbl, NULL, NULL, victim, tbl + (vlo % 0x409) * 4);
+    assert(k.idcErases == 1 && same(vlo, vhi) == 0xE11D);
+    // inserted again: found and cached again
+    IdTestInsert(tbl, victim, vlo, vhi);
+    assert(same(vlo, vhi) == (DWORD)(uintptr_t)victim);
+    // erase while the switch is off still clears: switching back on cannot return a stale node
+    k.idcMode = 0;
+    IdcEraseHook(tbl, NULL, NULL, victim, tbl + (vlo % 0x409) * 4);
+    k.idcMode = 1;
+    assert(same(vlo, vhi) == 0xE11D);
+    // the bucket array emptied behind our back (constructor re-run): no hit on a cached node
+    {
+        u8* n = nodes[84];
+        const DWORD lo = *(DWORD*)(n + 8), hi = *(DWORD*)(n + 0xC);
+        assert(same(lo, hi) == (DWORD)(uintptr_t)n);
+        u8** b = (u8**)(tbl + (lo % 0x409) * 4);
+        u8* keep = *b;
+        *b = NULL;
+        assert(same(lo, hi) == 0xE11D);
+        *b = keep;
+    }
+    // Verify: a wrong entry (id still matches, node no longer in the chain) is caught, dropped and the walk's answer returned
+    {
+        u8* n = nodes[99];
+        const DWORD lo = *(DWORD*)(n + 8), hi = *(DWORD*)(n + 0xC);
+        assert(same(lo, hi) == (DWORD)(uintptr_t)n);
+        FakeIdErase(tbl, NULL, NULL, n, tbl + (lo % 0x409) * 4);  // unlinked without our hook
+        g_idcVerify = true;
+        const LONG m = k.idcMismatches;
+        assert(same(lo, hi) == 0xE11D && k.idcMismatches == m + 1 && IdcSlot(lo, hi).node == NULL);
+        g_idcVerify = false;
+    }
+    // other threads and other tables go to the game
+    {
+        const DWORD id[2] = {*(DWORD*)(nodes[5] + 8), *(DWORD*)(nodes[5] + 0xC)};
+        DWORD a[2];
+        int calls = g_fakeIdLookups;
+        simTid = GetCurrentThreadId() + 1;
+        IdcLookupHook(tbl, NULL, a, id);
+        assert(g_fakeIdLookups == calls + 1 && a[0] == (DWORD)(uintptr_t)nodes[5]);
+        simTid = GetCurrentThreadId();
+        static u8 other[0x1040];
+        IdcLookupHook(other, NULL, a, id);
+        assert(g_fakeIdLookups == calls + 2);
+        k.idcMode = 0;
+        IdcLookupHook(tbl, NULL, a, id);
+        assert(g_fakeIdLookups == calls + 3);
+    }
+    IdcPublish(tbl);
+    assert(k.idcObjects == 2998 && k.idcLookupsK == (LONG)(g_idcLookups / 1000));
+    wchar_t ini[MAX_PATH];
+    GetTempPathW(MAX_PATH, ini);
+    wcscat_s(ini, L"ts3n-idc-test.ini");
+    WritePrivateProfileStringW(L"IdCache", L"Enabled", L"0", ini);
+    assert(!ApplyIdCache(ini));
+    DeleteFileW(ini);
+}
+
 int main() {
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -2263,6 +2387,7 @@ int main() {
     TestVerify();
     TestJobQueue();
     TestLotSinCos();
+    TestIdCache();
     puts("selftest ok");
     return 0;
 }

@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 782 int32 (v24).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 792 int32 (v24).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -438,6 +438,16 @@ struct Ts3nCounters {
     LONG lscCallsK;               // +0xC2C, calls with the switch on, thousands (published every 1024 calls)
     LONG lscHitsK;                // +0xC30, of those, sin/cos taken from the cache, thousands
     LONG lscMismatches;           // +0xC34, Verify=1: hits whose output bits differ from the game's (the game's answer is returned)
+    LONG idcReady;                // +0xC38, 1 = ObjectId_Lookup 0x939100 and EraseNode 0x938D00 detoured
+    volatile LONG idcMode;        // +0xC3C, switch: 0 = the game's walk, 1 = sim-thread lookups use the id cache
+    LONG idcLookupsK;             // +0xC40, sim-thread lookups with the switch on, thousands (published every 1024)
+    LONG idcHitsK;                // +0xC44, of those, answered from the cache
+    LONG idcFillsK;               // +0xC48, found by our walk and stored
+    LONG idcNotFoundK;            // +0xC4C, not in the hash (sentinel returned, nothing stored)
+    LONG idcStepsK;               // +0xC50, chain nodes visited by our walks (chain length = steps / (fills + notFound))
+    LONG idcErases;               // +0xC54, EraseNode calls (each drops its cache entry)
+    LONG idcMismatches;           // +0xC58, Verify=1: hits the chain walk disagreed with (entry dropped, walk answer returned)
+    LONG idcObjects;              // +0xC5C, objects in the hash (service +0x1038), last publish
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1214,6 +1224,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
 #include "lotsincos.cpp"
+#include "idcache.cpp"
 #include "verify.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
@@ -1284,6 +1295,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyJobQueue(ini) || keepLog;
         ApplyD3dMultithreaded(ini);
         keepLog = ApplyLotSinCos(ini) || keepLog;
+        keepLog = ApplyIdCache(ini) || keepLog;
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
     Log("done");
