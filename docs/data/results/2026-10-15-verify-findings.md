@@ -48,3 +48,23 @@ Raw dumps: `probe-out/queue/verify-2026-10-15-{bp,ip}-verify-native.json`. Mecha
 - **10 FPS gate:** `0xECAA65` is on the gate-true branch of the main loop only; 0.10.7 adds the loop count at `0xECA9ED`.
 - **Helper bug:** the race rule took `vfRace*Calls` keys as race keys, which wrote `confirmed` for I-38-4 and I-39-1 (0 overlaps) and for I-34-6 (negative bytes); fixed, cells cleared (docs/51 §4).
 - **Live window:** the next run zeroes the maxima after the load and the verdicts use after - before. The `thumbnails` step now replies at once and stops starting ICs after 15 s.
+
+## Rerun 2026-10-16 (probe 0.10.7, counters v21, maxima reset after the load)
+
+Both jobs PASS (BP 9.0 min, IP 9.1 min); no freeze. The new `thumbnails` step finished in BP (20.3 s) and timed out once in IP after the save. 3,908 main samples. Window not in front, so timings are not comparable with earlier runs. Ledger: 22 confirmed, 2 refuted, 89 open (the helper's `max:` rule is inverted for I-36-1; set by hand).
+
+| Claim | Result (live window, BP + IP) |
+|---|---|
+| Thumbnail texture create `0xD5D910` on the sim thread (fix #4) | **confirmed again**: 44 sim calls |
+| ThreadedObjects stage overruns its 5 ms budget (I-36-1) | **confirmed**: max 885 ms in `0xD7F8B0` |
+| Native scene add is cheap (I-50-2, expected < 1 ms) | **refuted**: max 4.5 ms per call in `0xABFAC0` |
+| UI effects updated while main draws (docs/47 R1) | **confirmed overlap**: 500k overlaps (one-frame visual tear, not a crash) |
+| UI lock wait (fix #28) | sim 149k acquires, 21 ms total, max 6 ms: **small, fix #28 low value** |
+| LoadLayout runs on the sim thread (I-36-3) | **confirmed**: 2,241 calls, max 15.7 ms |
+| CAS model build `0x5E2050` and outfit callback `0x5AD8F0` on main | **confirmed**; build step max 160 ms on main (a main-thread hitch during outfit changes, fix #20) |
+| Scene message handler `0x703CB0` on main | **confirmed**: 9.8M calls |
+| Physics ray entry `0x6583E0` | sim only (4.6M calls), no main callers: the docs/33 "camera/UI picking on main" path does not go through it |
+| Frames published vs consumed (I-41-4) | 52,454 published, 31,657 consumed: ~40% of sim frames are merged or dropped before the renderer sees them |
+| Sync remote call `0x7D98C0` | max 20.9 ms wait |
+| SpeedTree cluster rebuild `0x712480` | 0 calls in the live window (no tree changes during the pan) |
+| Terrain shape swap race, GetKeyList overlap, off-sim id lookups | still 0 |
