@@ -42,6 +42,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBuffGridInPlace value="False" />
     <kSimNameCache value="False" />
     <kDetailPriorityCache value="False" />
+    <kHoursMemo value="False" />
   </Current_Tuning>
 </base>
 `;

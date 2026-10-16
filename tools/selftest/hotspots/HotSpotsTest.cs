@@ -1,6 +1,7 @@
 // Usage: node tools/selftest/hotspots/run.ts  (compiles this with mods/ts3fixes/src/TickMemo.cs)
 // Offline self-check of TickMemo.cs: the per-tick stamp rules shared by the docs/74 memos, the reference set behind
-// the detail-priority lot set, checked against a plain model on random call sequences. Exit code 1 on failure.
+// the detail-priority lot set and the hours-of-operation memo (outputs written only on a true answer), each checked
+// against a plain model on random call sequences. Exit code 1 on failure.
 using System;
 using System.Collections.Generic;
 using Ts3Fixes;
@@ -58,10 +59,55 @@ static class HotSpotsTest
         }
     }
 
+    // Model of Lot.GetHoursOfOperation: per lot and tick a fixed answer; the outputs are written only when it is true.
+    static bool Game(ulong lot, long tick, ref float open, ref float close)
+    {
+        int h = (int)(lot * 7 + (ulong)(tick / 3)); // answers change every few ticks (a party starting, a venue changing)
+        if (h % 4 == 0) return false;
+        open = h % 24; close = (h * 5) % 24 + 0.5f;
+        return true;
+    }
+
+    // The hook's logic around HoursMemo, without the game: same stamp, same hit and miss paths.
+    static bool Memo(HoursMemo m, ulong lot, long tick, int nowMs, ref float open, ref float close, out bool hit)
+    {
+        if (m.Stamp.Renew(tick, null, nowMs)) m.Clear();
+        float o = open, c = close;
+        bool res;
+        hit = m.TryGet(lot, ref o, ref c, out res);
+        if (hit) { open = o; close = c; return res; }
+        res = Game(lot, tick, ref open, ref close);
+        m.Store(lot, res, open, close);
+        return res;
+    }
+
+    static void HoursModel()
+    {
+        Random r = new Random(87);
+        HoursMemo m = new HoursMemo();
+        long tick = 0; int now = 0, hits = 0;
+        for (int step = 0; step < 50000; step++)
+        {
+            if (r.Next(12) == 0) { tick++; now += 25; }
+            if (r.Next(500) == 0) now += 150; // ticks stopped: the time cap must rebuild
+            ulong lot = (ulong)r.Next(30) + 0x1000000000UL;
+            float inOpen = r.Next(3) == 0 ? -1f : (float)r.NextDouble(), inClose = (float)r.NextDouble() * 3f; // caller's values
+            float go = inOpen, gc = inClose, mo = inOpen, mc = inClose;
+            bool hit;
+            bool g = Game(lot, tick, ref go, ref gc);
+            bool a = Memo(m, lot, tick, now, ref mo, ref mc, out hit);
+            if (hit) hits++;
+            Check(g == a && go == mo && gc == mc, "hours memo at step " + step + " lot " + lot + " tick " + tick);
+            if (sFails > 10) return;
+        }
+        Check(hits > 10000, "hours memo hits " + hits);
+    }
+
     static int Main()
     {
         StampRules();
         RefSetModel();
+        HoursModel();
         Console.WriteLine(sFails == 0 ? "hotspots selftest: PASS" : "hotspots selftest: FAIL (" + sFails + ")");
         return sFails == 0 ? 0 : 1;
     }

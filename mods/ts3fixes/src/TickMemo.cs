@@ -48,4 +48,38 @@ namespace Ts3Fixes
             mItems[mCount++] = o;
         }
     }
+
+    // Answers of a bool method with two ref float outputs, per lot id, for one sim tick (Lot.GetHoursOfOperation). A
+    // false answer leaves the outputs as the caller passed them, as the game's method does.
+    public sealed class HoursMemo
+    {
+        struct Entry { public bool Result; public float Open, Close; }
+        sealed class IdComparer : IEqualityComparer<ulong> // explicit: the default one boxes in this Mono
+        {
+            public bool Equals(ulong a, ulong b) { return a == b; }
+            public int GetHashCode(ulong k) { return (int)k ^ (int)(k >> 32); }
+        }
+
+        public readonly TickStamp Stamp = new TickStamp();
+        readonly Dictionary<ulong, Entry> mEntries = new Dictionary<ulong, Entry>(new IdComparer());
+
+        public int Count { get { return mEntries.Count; } }
+        public void Clear() { if (mEntries.Count > 0) mEntries.Clear(); }
+
+        public bool TryGet(ulong id, ref float open, ref float close, out bool result)
+        {
+            Entry e;
+            if (!mEntries.TryGetValue(id, out e)) { result = false; return false; }
+            result = e.Result;
+            if (e.Result) { open = e.Open; close = e.Close; }
+            return true;
+        }
+
+        public void Store(ulong id, bool result, float open, float close)
+        {
+            Entry e;
+            e.Result = result; e.Open = open; e.Close = close;
+            mEntries[id] = e;
+        }
+    }
 }

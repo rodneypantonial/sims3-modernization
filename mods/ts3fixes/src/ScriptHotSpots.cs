@@ -26,6 +26,49 @@ namespace Ts3Fixes
         static void ApplyScriptHotSpots()
         {
             sDetailPrioReady = Patch(typeof(Lot), "CalculateDetailPriority", Type.EmptyTypes, typeof(DetailPriorityHook), "CalcHook", "CalcOrig");
+            sHoursMemoReady = Patch(typeof(Lot), "GetHoursOfOperation", new Type[] { typeof(float).MakeByRefType(), typeof(float).MakeByRefType() }, typeof(HoursMemoHook), "HoursHook", "HoursOrig");
+        }
+
+        static bool sHoursMemoReady;
+        static readonly HoursMemo sHours = new HoursMemo();
+
+        // docs/74 §6.3, switch hoursmemo (tuning kHoursMemo). Lot.GetHoursOfOperation(ref open, ref close) is asked by
+        // IsOpenVenue (camera, autonomy, route plans, doors, venue visits) many times per tick per lot; each call reads the
+        // venue's meta-autonomy tuning and bar data and, on a bar, scans every live situation for a started bachelor party
+        // on the lot. The answer (and the hours when true) is kept per lot for one sim tick (TickStamp rules, nothing kept
+        // while paused); a hit writes the outputs only when the answer was true, as the game's method. Only difference: a
+        // bachelor party starting on that lot in the middle of a tick is seen one tick later; hoursmemoverify counts it.
+        // Counters: [85] memo hits, [86] misses (game's method run and stored), [87] verify mismatches.
+        public class HoursMemoHook
+        {
+            public bool HoursHook(ref float openHour, ref float closingHour)
+            {
+                if (!sHoursMemoReady || Paused() || !ShortcutOn("hoursmemo")) { sHours.Stamp.Reset(); return HoursOrig(ref openHour, ref closingHour); }
+                if (sHours.Stamp.Renew(Simulator.TicksElapsed(), null, System.Environment.TickCount)) sHours.Clear();
+                ulong id = ((Lot)(object)this).LotId;
+                int[] c = PatchCounters();
+                float open = openHour, close = closingHour;
+                bool res;
+                if (sHours.TryGet(id, ref open, ref close, out res))
+                {
+                    c[85]++;
+                    if (VerifyNow("hoursmemoverify"))
+                    {
+                        float gOpen = openHour, gClose = closingHour;
+                        bool g = HoursOrig(ref gOpen, ref gClose);
+                        if (g != res || gOpen != open || gClose != close) c[87]++;
+                        openHour = gOpen; closingHour = gClose;
+                        return g;
+                    }
+                    openHour = open; closingHour = close;
+                    return res;
+                }
+                c[86]++;
+                res = HoursOrig(ref openHour, ref closingHour);
+                sHours.Store(id, res, openHour, closingHour);
+                return res;
+            }
+            public bool HoursOrig(ref float openHour, ref float closingHour) { return false; } // receives Lot.GetHoursOfOperation(ref float, ref float)'s original header
         }
 
         // docs/74 §6.1, switch detailprio (tuning kDetailPriorityCache). Every lot's Simulate pass hands the native world a

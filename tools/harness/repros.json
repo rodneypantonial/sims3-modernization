@@ -2280,5 +2280,76 @@
       "minutes": 2
     },
     "expect": "switch on: detailprio_sets ~ sim ticks while running, detailprio_hits ~ lots x ticks; detailprio_mismatches 0 or a handful (only ticks where the active Sim crossed a lot border); off: counters flat; no script errors, no stuck Sims"
+  },
+  {
+    "id": "hours-memo",
+    "bug": "Lot.GetHoursOfOperation (from IsOpenVenue: camera, autonomy, route plans, doors, venue visits) re-reads two tuning dictionaries and, on bars, scans all live situations for a bachelor party on every call: 1.09% of managed samples (docs/74 §6.3)",
+    "fix": "ts3fixes ScriptHotSpots.cs HoursMemoHook (switch hoursmemo, tuning kHoursMemo, default off): (answer, open, close) per lot for one sim tick, outputs written only on true as the game's method; nothing kept while paused. hoursmemoverify checks 1 answer in 8 against the game's",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "hoursmemo": true,
+          "hoursmemoverify": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 2
+        },
+        "note": "camera task asks IsOpenVenue for the closest visible lot each pass"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "townies with community-lot autonomy and routes through venue doors"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "autonomy and route plans: hoursmemo_hits rise"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "hoursmemo": false,
+          "hoursmemoverify": false
+        },
+        "waitS": 30,
+        "note": "B half: game's method on every call; counters flat"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "hoursmemo_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switch on: hoursmemo_hits >> hoursmemo_misses (repeat questions in a tick); hoursmemo_mismatches 0 (a bachelor party started on a bar mid-tick is the only allowed cause; start one by hand on a bar lot to see it); venues open and close at the same hours as with the switch off; no script errors"
   }
 ]
