@@ -2213,5 +2213,304 @@
       "minutes": 1
     },
     "expect": "no crash; idcLookupsK rises with idcHitsK/idcLookupsK high; idcErases > 0 after the removals; with Verify=1 idcMismatches = 0; chain length idcStepsK / (idcFillsK + idcNotFoundK) near docs/62's 8-15"
+  },
+  {
+    "id": "detail-priority-cache",
+    "bug": "Lot.UpdateDetailPriority: every lot, every tick, builds the active household's actor list (two new lists) to see whether a player Sim stands on it: 1.77% of managed samples (docs/74 §6.1)",
+    "fix": "ts3fixes ScriptHotSpots.cs DetailPriorityHook (switch detailprio, tuning kDetailPriorityCache, default off): Home test live, the actor walk once per sim tick into a lot set (tick/household/100 ms/pause rules as SpatialCache); World.LotSetDetailPriority still called every pass. detailprioverify checks 1 answer in 8 against the game's",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "detailprio": true,
+          "detailprioverify": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "active Sim at home: detailprio_hits and detailprio_sets rise (one set per tick)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 312.4,
+          "z": 1496.7
+        },
+        "waitS": 90,
+        "note": "active Sim walks off the home lot across other lots: PlayerSim moves from lot to lot; mid-tick lot changes are the only allowed mismatches"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 6,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "detailprio": false,
+          "detailprioverify": false
+        },
+        "waitS": 30,
+        "note": "B half: game's walk every lot; counters flat"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "detailprio_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switch on: detailprio_sets ~ sim ticks while running, detailprio_hits ~ lots x ticks; detailprio_mismatches 0 or a handful (only ticks where the active Sim crossed a lot border); off: counters flat; no script errors, no stuck Sims"
+  },
+  {
+    "id": "hours-memo",
+    "bug": "Lot.GetHoursOfOperation (from IsOpenVenue: camera, autonomy, route plans, doors, venue visits) re-reads two tuning dictionaries and, on bars, scans all live situations for a bachelor party on every call: 1.09% of managed samples (docs/74 §6.3)",
+    "fix": "ts3fixes ScriptHotSpots.cs HoursMemoHook (switch hoursmemo, tuning kHoursMemo, default off): (answer, open, close) per lot for one sim tick, outputs written only on true as the game's method; nothing kept while paused. hoursmemoverify checks 1 answer in 8 against the game's",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "hoursmemo": true,
+          "hoursmemoverify": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 2
+        },
+        "note": "camera task asks IsOpenVenue for the closest visible lot each pass"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "townies with community-lot autonomy and routes through venue doors"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "autonomy and route plans: hoursmemo_hits rise"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "hoursmemo": false,
+          "hoursmemoverify": false
+        },
+        "waitS": 30,
+        "note": "B half: game's method on every call; counters flat"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "hoursmemo_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switch on: hoursmemo_hits >> hoursmemo_misses (repeat questions in a tick); hoursmemo_mismatches 0 (a bachelor party started on a bar mid-tick is the only allowed cause; start one by hand on a bar lot to see it); venues open and close at the same hours as with the switch off; no script errors"
+  },
+  {
+    "id": "cane-early-out",
+    "bug": "Cane.SimRequiresCaneWalk searches the Sim's inventory (Inventory.FindAll<Cane>) before testing the walk style, though only Run/FastWalk/FastJog/Jog/FastRun can answer true; asked per route sub-path and portal: 0.75% of managed samples (docs/74 §6.2)",
+    "fix": "ts3fixes ScriptHotSpots.cs CaneEarlyOutHook (switch caneearly, tuning kCaneEarlyOut, default off): any other style answers false at once (identical answer), the five call the game's method",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "caneearly": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "more Sims routing"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 312.4,
+          "z": 1496.7
+        },
+        "waitS": 5,
+        "note": "active Sim walks a long route (Walk style: early answers)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "caneearly_skipped >> caneearly_passed when most routes walk"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "caneearly": false
+        },
+        "waitS": 30,
+        "note": "B half: game's method every time; counters flat"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "caneearly_skipped",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switch on: caneearly_skipped rises, the ratio skipped/(skipped+passed) is the share of the 0.75% saved; by eye (optional, by hand): an elder with a cane in use still uses the cane walk when told to run or jog; no script errors, no stuck Sims"
+  },
+  {
+    "id": "tooltip-throttle",
+    "bug": "TooltipManager.Simulate walks the window chain under the cursor every sim tick (~33-44/s), reading each window's tooltip text through a string IC, even while the cursor rests: 0.61% of managed samples (docs/74 §5)",
+    "fix": "ts3fixes ScriptHotSpots.cs TooltipThrottleHook on Sims3.UI.UIManager.GetWindowFromPoint (switch tooltipthrottle, tuning kTooltipThrottle, default off): answers null to the tooltip task only while the cursor stands on its last walked point for < 100 ms (the game's loop then just sleeps a tick); other callers unchanged. Counters only: the harness never moves the mouse",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "waitS": 1,
+        "note": "applied: GetWindowFromPoint ok and 'TooltipManager.Simulate at patch time' (I-74-7)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "tooltipthrottle": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "cursor at rest: tooltipthrottle_walks ~10/s, tooltipthrottle_skipped ~ the rest of the ticks"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "tooltipthrottle": false
+        },
+        "waitS": 30,
+        "note": "B half: walks every tick; counters flat"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "tooltipthrottle_skipped",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "applied lists UIManager.GetWindowFromPoint: ok (if refused: the task ran before the mod loaded; fix stays inert, game unchanged); switch on: tooltipthrottle_walks ~10 per second, tooltipthrottle_skipped ~70-77% of passes; by eye (Rodney, by hand): HUD tooltips still show after ~1.5 s, hide on leave and after 15 s"
+  },
+  {
+    "id": "hotspots-verify",
+    "bug": "docs/74 tick memos (detailprio, hoursmemo) may differ from the game's answer when a Sim changes lot or a bachelor party starts mid-tick",
+    "fix": "verify switches detailprioverify + hoursmemoverify on for the whole load (1 answer in 8 also computed the game's way, game's answer returned, mismatches counted); meant to run beside profile-world --ab detailprio,hoursmemo,caneearly,tooltipthrottle",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "detailprioverify": true,
+          "hoursmemoverify": true
+        },
+        "waitS": 1,
+        "note": "applied list: four hot-spot patches ok? (TooltipManager.Simulate at patch time, I-74-7)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "more routing and venue autonomy"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 2
+        },
+        "note": "camera task asks IsOpenVenue"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "detailprio_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "end of run: detailprio_mismatches and hoursmemo_mismatches 0 or a handful (each one a lot change or party start in that tick); detailprio_hits, hoursmemo_hits, caneearly_skipped, tooltipthrottle_skipped all > 0; no script errors, 0 stuck Sims"
   }
 ]
