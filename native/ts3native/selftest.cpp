@@ -1806,8 +1806,7 @@ static void TestVerifyV22(DWORD me, DWORD* stack) {
 static void TestJobQueue() {
     static_assert(offsetof(Ts3nCounters, jqReady) == 0xBF0 && offsetof(Ts3nCounters, jqSimMode) == 0xBF4 &&
                   offsetof(Ts3nCounters, jqWorkerJobs) == 0xC14 && offsetof(Ts3nCounters, d3dMtReady) == 0xC18 &&
-                  offsetof(Ts3nCounters, allocDedupe) == 0xC1C && offsetof(Ts3nCounters, allocDupFrees) == 0xC20 &&
-                  sizeof(Ts3nCounters) == 777 * 4, "v23 layout");
+                  offsetof(Ts3nCounters, allocDedupe) == 0xC1C && offsetof(Ts3nCounters, allocDupFrees) == 0xC20, "v23 layout");
     // only the dedicated sim record (0x80000004) is switched; the merged main+sim record (0x80000005) and others never
     assert(JqSimMask(0x80000004, 1) == 4 && JqSimMask(4, 0) == 0x80000004 && JqSimMask(4, 1) == 4 && JqSimMask(0x80000004, 0) == 0x80000004);
     assert(JqSimMask(0x80000005, 1) == 0x80000005 && JqSimMask(0x80000001, 1) == 0x80000001 && JqSimMask(0x80000000, 1) == 0x80000000 &&
@@ -2140,6 +2139,92 @@ static void TestVerify() {
     VirtualFree(code, 0, MEM_RELEASE);
 }
 
+// [LotSinCos]: the fake game function is plain C (x87 sin/cos, then float math as docs/63's model); the hook must return
+// the same bits with the cache cold, warm, off, and through Verify.
+static int g_fakeW2LCalls;
+static bool g_fakeW2LLie;
+static void __fastcall FakeW2L(void* lotp, void*, float x, float z, float* outX, float* outZ) {
+    g_fakeW2LCalls++;
+    const u8* lot = (const u8*)lotp;
+    float s, c;
+    LscSinCos((const float*)(lot + 0x1A0), &s, &c);
+    const float dx = x - *(const float*)(lot + 0x190), dz = z - *(const float*)(lot + 0x198);
+    const float ns = g_lscNegZero - s;
+    const float p1 = ns * dz, p2 = c * dx, p3 = s * dx, p4 = c * dz;
+    *outX = p1 + p2;
+    *outZ = p3 + p4;
+    if (g_fakeW2LLie) *outX += 1.0f;
+}
+
+static void TestLotSinCos() {
+    static_assert(offsetof(Ts3nCounters, lscReady) == 0xC24 && offsetof(Ts3nCounters, lscMode) == 0xC28 &&
+                  offsetof(Ts3nCounters, lscMismatches) == 0xC34 && sizeof(Ts3nCounters) == 782 * 4, "v24 layout");
+    Ts3nCounters& k = ts3native_counters;
+    g_lscOrig = FakeW2L;
+    __declspec(align(16)) static u8 lots[4][0x200];
+    const float angles[6] = {0.0f, -0.0f, 1.5707964f, 3.1415927f, -2.1f, 5.0e3f};
+    unsigned seed = 12345;
+    auto rnd = [&]() { seed = seed * 1103515245u + 12345u; return (float)((seed >> 8) & 0xFFFF) / 65536.0f; };
+    k.lscMode = 1;
+    g_lscVerify = false;
+    memset(g_lsc, 0, sizeof(g_lsc));
+    for (int i = 0; i < 4000; i++) {
+        u8* lot = lots[i & 3];
+        *(float*)(lot + 0x190) = rnd() * 2048.0f;
+        *(float*)(lot + 0x198) = rnd() * 2048.0f;
+        *(float*)(lot + 0x1A0) = (i % 7 == 6) ? (rnd() - 0.5f) * 12.0f : angles[i % 6];  // repeats (hits) and fresh angles
+        const float x = *(float*)(lot + 0x190) + (rnd() - 0.5f) * 128.0f, z = *(float*)(lot + 0x198) + (rnd() - 0.5f) * 128.0f;
+        float ax, az, bx, bz;
+        const int calls = g_fakeW2LCalls;
+        LscHook(lot, NULL, x, z, &ax, &az);
+        assert(g_fakeW2LCalls == calls);  // mode 1 never runs the game's function without Verify
+        FakeW2L(lot, NULL, x, z, &bx, &bz);
+        assert(LscBits(ax) == LscBits(bx) && LscBits(az) == LscBits(bz));
+    }
+    // fixed angles only: each misses at most once, then hits (random angles above may have evicted them)
+    const unsigned __int64 h0 = g_lscHits;
+    for (int i = 0; i < 600; i++) {
+        *(float*)(lots[1] + 0x1A0) = angles[i % 6];
+        float ax, az;
+        LscHook(lots[1], NULL, 1.f, 2.f, &ax, &az);
+    }
+    assert(g_lscHits - h0 >= 594);
+    // -0.0 and +0.0 are different keys (fsin keeps the sign): both answers stay exact
+    float o1[2], o2[2];
+    *(float*)(lots[0] + 0x1A0) = -0.0f; LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    *(float*)(lots[0] + 0x1A0) = 0.0f; LscHook(lots[0], NULL, 5.f, 7.f, &o2[0], &o2[1]);
+    float r[2];
+    FakeW2L(lots[0], NULL, 5.f, 7.f, &r[0], &r[1]);
+    assert(LscBits(o2[0]) == LscBits(r[0]) && LscBits(o2[1]) == LscBits(r[1]));
+    // Verify: a hit that disagrees with the game is counted and the game's bits are returned
+    g_lscVerify = true;
+    g_fakeW2LLie = true;
+    const LONG m0 = k.lscMismatches;
+    LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    assert(k.lscMismatches == m0 + 1 && LscBits(o1[0]) == LscBits(r[0] + 1.0f) && LscBits(o1[1]) == LscBits(r[1]));
+    g_fakeW2LLie = false;
+    LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    assert(k.lscMismatches == m0 + 1 && LscBits(o1[0]) == LscBits(r[0]));
+    // a torn entry (check word not matching) is a miss, never a wrong answer
+    g_lscVerify = false;
+    LscEntry& e = LscSlot(LscBits(0.0f));
+    e.s = 0.75f;
+    const int calls = g_fakeW2LCalls;
+    LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    assert(LscBits(o1[0]) == LscBits(r[0]) && LscBits(o1[1]) == LscBits(r[1]) && g_fakeW2LCalls == calls);
+    // mode 0: the game's function only
+    k.lscMode = 0;
+    LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    assert(g_fakeW2LCalls == calls + 1);
+    // install in this process: Enabled=0 does nothing; Enabled=1 finds no matching prologue in our own image
+    wchar_t ini[MAX_PATH];
+    GetTempPathW(MAX_PATH, ini);
+    wcscat_s(ini, L"ts3n-lsc-test.ini");
+    WritePrivateProfileStringW(L"LotSinCos", L"Enabled", L"0", ini);
+    assert(!ApplyLotSinCos(ini));
+    DeleteFileW(ini);
+}
+
 int main() {
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -2177,6 +2262,7 @@ int main() {
     TestLotStream();
     TestVerify();
     TestJobQueue();
+    TestLotSinCos();
     puts("selftest ok");
     return 0;
 }

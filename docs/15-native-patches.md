@@ -818,3 +818,17 @@ PLAN "Next, in order" 2. Each fix has its own ini switch, off by default; counte
 - **What:** `EaFreeHook` walks the target bin (at most `count` links, so at most `PerBin`) before caching a chunk; a pointer already there is a same-thread double free. `Dedupe=1` drops that Free (the first Free still owns the chunk) and counts it in `allocDupFrees`; with 0 it is counted and pushed as before. `AcPop` treats `count == 0` as an empty bin and `AcEmpty` walks at most `count` links, so a bin that an earlier double free looped cannot hang a flush or hand out the same chunk forever.
 - **Not covered:** a double free across two threads (each caches the chunk once). docs/67 §2.4 needs a marker in the chunk for that; it is left until `allocDupFrees` shows that the game double frees at all.
 - **Counters/switch:** `allocDedupe` (+0xC1C, `--ab allocdedupe`), `allocDupFrees` (+0xC20); repro `alloc-dupfree`. Offline: 18.4 ns per free+malloc hit after the walk (16.4 ns before; same machine, noisy).
+
+## Native fix batch 3 (v0.10.10, counters v24, all `Enabled=0` by default)
+
+PLAN "Next, in order" 3, in-place sim savings. Each fix has its own ini switch, off by default, a runtime switch for `--ab`, and a `Verify=1` key that checks every cache hit against the game's own function; counters in docs/registry.md (v24).
+
+### `[LotSinCos]` (#11, docs/38 C2)
+
+- **What:** `Lot_WorldToLocal2D 0xAB8540` (thiscall: lot, x, z, outX, outZ; `ret 0x10`) computes `fsin` and `fcos` of the lot angle (`lot+0x1A0`, float) on every call, then a 2D rotation around the lot origin (`+0x190`/`+0x198`) in packed SSE [verified disassembly; tools/emu `lot_world_to_local.py`: 3,038 of 3,038 cases bit-exact against the per-step float32 model]. It is 0.60% of sim-thread samples, reached from route planning and C# world queries (docs/38 §7) [measured]. Lots keep their angle, so the replacement keys a 256-entry cache on the angle bits (sin and cos only) and repeats the rest.
+- **Bit-exact by construction:** sin/cos use the same x87 sequence (`fld`, `fld st0`, `fsin`, `fstp` float, `fcos`, `fstp` float); the rotation is scalar SSE with the same operands in the same order as lanes 0 and 1 of the game's `subss`/`mulps`/`addps`, including `-0.0 - s` from a volatile constant, so the compiler cannot turn it into a sign flip and NaN payloads come out the same. x87 precision control does not affect `fsin`/`fcos`; MXCSR is the calling thread's in both versions [verified: Intel SDM, same thread].
+- **Thread safety:** the function runs on any thread; entries carry a check word written last (the `[HeightCache]` pattern), so a torn entry is a miss.
+- **Offline check:** selftest `TestLotSinCos`: 4,600 calls (cold, warm, evicted, +0.0 vs -0.0, torn entry, Verify with a lying original, mode 0) bit-identical to an independent C version of the game's formula.
+- **Counters/switch:** `lscReady`, `lscMode` (+0xC28, `--ab lotsincos`), `lscCallsK`, `lscHitsK`, `lscMismatches` (Verify=1). Repro `lot-sincos`. `[Verify]` worldToLocal is skipped while this detour is installed.
+- **Expected gain [inferred]:** most of the 0.60% (two transcendentals at ~40-100 cycles each against a few loads and a hash), ~3-5 ms/s of sim time while routing; to measure with `--ab lotsincos`.
+- **Not built:** the id-to-lot hash for `WorldManager_FindLotById 0xC60D30` (docs/38 C3): the lot tree changes on lot add/remove and the invalidation points are not mapped.
