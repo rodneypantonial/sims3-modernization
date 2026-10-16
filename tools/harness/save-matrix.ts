@@ -17,6 +17,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readIndex, refpack } from '../extract-assemblies.ts';
+import { GUARD_MS, stallGuard } from './game-alive.ts';
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
@@ -162,11 +163,14 @@ async function ag(cmd: string, args?: object): Promise<any> {
   if (args) q.set('args', JSON.stringify(args));
   try { return await get(`agent?${q}`, 20000); } catch (e) { return { ok: false, error: String(e) }; }
 }
-async function until(what: string, limitS: number, check: () => Promise<boolean>, everyMs = 500): Promise<number> {
+// guard: fail-fast check (game-alive.ts stallGuard or a wait's own), run outside check() so its verdict is not swallowed
+async function until(what: string, limitS: number, check: () => Promise<boolean>, everyMs = 500, guard?: () => Promise<string>): Promise<number> {
   const t0 = Date.now();
   while (!(await check().catch(() => false))) {
     if (Date.now() - t0 > limitS * 1000) throw new Error(`${what}: not reached within ${limitS} s`);
     if (Date.now() > deadline) throw new Error(`case timeout while waiting for ${what}`);
+    const why = await guard?.();
+    if (why) throw new Error(why);
     await sleep(everyMs);
   }
   return Date.now() - t0;
@@ -257,10 +261,15 @@ async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean;
   if (!r.ok) { log(`save ${name}: refused: ${r.error}`); return { name, ok: false, error: String(r.error), wallMs: 0, before, after: before, off }; }
   let ev: SaveEv | undefined;
   try {
+    // fail fast: the agent answers, no save in progress and no save line in ts3native.log, twice ~30 s apart = the save
+    // never ran (the heartbeat moves while paused, so only this sees it); the 600 s limit stays for slow saves
+    let idle = 0, idleAt = Date.now() + GUARD_MS;
     await until(`save ${name}`, 600, async () => {
       ev = parseLog(logFrom(off))[0];
-      return !!ev && (await ag('game_state')).result?.save_in_progress === false;
-    });
+      const gs = await ag('game_state');
+      if (!ev && Date.now() >= idleAt) { idleAt = Date.now() + GUARD_MS; idle = gs.ok && gs.result?.save_in_progress === false ? idle + 1 : 0; }
+      return !!ev && gs.result?.save_in_progress === false;
+    }, 500, async () => idle >= 2 ? `save ${name}: not in progress and no save line in ts3native.log for ~${2 * GUARD_MS / 1000} s (fail-fast guard)` : '');
     if (ev!.deferred > 0 && o.flushWait !== false)
       await until(`save flush ${name}`, 60, async () => !!(ev = parseLog(logFrom(off))[0])?.flush).catch(() => {});
   } catch (e) { log(`save ${name}: ${e}`); }
@@ -396,7 +405,7 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
     }
     w = ts.result.world;
     return (await ag('game_state')).result?.sub_state === 'LiveModeState';
-  }, 1000);
+  }, 1000, stallGuard('trip world load', { port: Number(values.port) })); // loading screen: process, probe and some counter moving
   if (dead) throw new Error(dead);
   log(`arrived in ${w}`);
   return { world: w, travelEvs: parseLog(logFrom(off)).filter(e => e.travel.startsWith('1/')) };

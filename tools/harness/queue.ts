@@ -51,6 +51,7 @@ import { basename, dirname, join, normalize, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CSV_HEADER, csvLine, summarize, type AgeRow } from './age-report.ts';
 import { saveStats } from './save-stats.ts';
+import { GUARD_MS } from './game-alive.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, port: { type: 'string', default: '47891' },
@@ -502,6 +503,8 @@ async function get(path: string, timeoutMs = 20000): Promise<any> {
 const agent = (cmd: string, args?: object) => { const q = new URLSearchParams({ cmd, timeout: '8000' }); if (args) q.set('args', JSON.stringify(args)); return get(`agent?${q}`); };
 const killTree = (pid?: number) => { if (pid) try { execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' }); } catch { /* gone */ } };
 
+// set while a job's game runs: '' when the game and the probe server are up, else why not; stall = the guard's verdict
+let jobGuard: (() => string) | null = null, stall = '';
 // child process with output to the console and the job log; killed (whole tree) at the deadline
 function run(cmd: string, args: string[], logFile: string, deadline: number, onLine?: (l: string) => void): Promise<{ code: number | null; out: string; timedOut: boolean }> {
   return new Promise(res => {
@@ -514,8 +517,16 @@ function run(cmd: string, args: string[], logFile: string, deadline: number, onL
     };
     p.stdout.on('data', on); p.stderr.on('data', on);
     const t = setTimeout(() => { timedOut = true; killTree(p.pid); }, Math.max(1000, deadline - Date.now()));
+    // fail fast (Rodney 2026-10-16): once the game is launched, every 30 s the game and the probe server must still be up;
+    // two misses in a row end the child instead of waiting for the job deadline (default 60 min)
+    let misses = 0;
+    const g = jobGuard && setInterval(() => {
+      const why = jobGuard!();
+      misses = why ? misses + 1 : 0;
+      if (misses >= 2) { stall ||= `${why} for ~${2 * GUARD_MS / 1000} s (fail-fast guard)`; on(Buffer.from(`FAIL: ${stall}; child stopped\n`)); killTree(p.pid); }
+    }, GUARD_MS);
     p.on('error', e => on(Buffer.from(`spawn failed: ${e}\n`)));
-    p.on('close', code => { clearTimeout(t); f.end(); res({ code, out, timedOut }); });
+    p.on('close', code => { clearTimeout(t); if (g) clearInterval(g); f.end(); res({ code, out, timedOut }); });
   });
 }
 const node = (args: string[], logFile: string, deadline: number, onLine?: (l: string) => void) => run(process.execPath, args, logFile, deadline, onLine);
@@ -596,10 +607,21 @@ for (const [n, j] of jobs.entries()) {
     const pf = createWriteStream(join(OUT, `${queueName}-${date}-${j.id}-probe.log`), { flags: 'a' });
     probe = spawn('python', [join(ROOT, 'tools', 'probe', 'ts3probe.py'), 'serve', '--launch', '--port', values.port!, ...(j.gameArgs?.length ? ['--', ...j.gameArgs] : [])], { cwd: ROOT });
     probe.stdout?.pipe(pf); probe.stderr?.pipe(pf); launched = true;
+    const pr = probe;
+    jobGuard = () => pr.exitCode !== null || pr.signalCode !== null ? `probe server exited (${pr.exitCode ?? pr.signalCode})` : !gameRunning() ? 'TS3W.exe process gone' : '';
     if (s === 'menu') {
-      let up = false;
+      let up = false, misses = 0, nextCheck = Date.now() + GUARD_MS;
       const end = Math.min(deadline, Date.now() + 300000);
-      while (!up && Date.now() < end) { up = (await agent('ping'))?.ok === true; if (!up) await sleep(2000); }
+      while (!up && Date.now() < end) {
+        up = (await agent('ping'))?.ok === true;
+        if (!up && Date.now() >= nextCheck) { // same fail-fast rule as run(): two misses ~30 s apart
+          nextCheck = Date.now() + GUARD_MS;
+          const why = jobGuard();
+          misses = why ? misses + 1 : 0;
+          if (misses >= 2) { stall = `${why} for ~${2 * GUARD_MS / 1000} s (fail-fast guard)`; throw new Error(`waiting for the menu: ${stall}`); }
+        }
+        if (!up) await sleep(2000);
+      }
       if (!up) throw new Error('agent not answering at the menu within 300 s');
     } else {
       const r = await node([H('cycle.ts'), '--save', saveFile(s)], logFile, deadline);
@@ -680,6 +702,9 @@ for (const [n, j] of jobs.entries()) {
     row.counters ={ before: pickCounters(c0, sections), after: pickCounters(c1, sections) };
     row.counters.delta = delta(row.counters.before, row.counters.after);
   } catch (e) { row.error = String((e as Error).message ?? e); log(`${j.id}: ${row.error}`); }
+  jobGuard = null;
+  if (stall && !row.error?.includes(stall)) row.error = [row.error, stall].filter(Boolean).join('; ');
+  stall = '';
   row.crashed = launched && !gameRunning() || row.verdict.some((v: string) => /game died/.test(v));
   if (row.crashed) { row.crash = triage(); log(`${j.id}: game crashed\n${row.crash}`); }
   row.pass = row.exitCode === 0 && !row.crashed && !row.error && !row.timedOut;
