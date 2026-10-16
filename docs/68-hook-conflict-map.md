@@ -152,7 +152,7 @@ Read-only literals in the same sources (no write): `0xF42400` is a size limit, n
 | docs/60 #10 | `0x829410`, `0x82D140`, `0x8299E0` | detour | - |
 | PLAN #1 | see docs/60 #2 | | |
 | PLAN #2 | `0x4B1AE0` (`GetKeyList` lock) | detour | Verify keyList |
-| PLAN #4 | `0xD5D910` (thumbnail texture, defer to device thread); alt. `D3DCREATE_MULTITHREADED` at `0x6112A5`/`0x6112BA` | detour / imm | Verify thumbTex; S3SS `CreateDevice` hook sees the flags |
+| PLAN #4 | `0xD5D910` (thumbnail texture, defer to device thread; not built); built in 0.10.9 as `[D3DMultithreaded]`: imm32 of `mov esi,40h`/`mov esi,20h` at `0x6112A4`/`0x6112B9` (+1) -> `0x44`/`0x24` | imm | Verify thumbTex; `d3dMtReady`; S3SS `CreateDevice` hook sees the flags (d3d9 vtable, not exe bytes) |
 | PLAN #6 | `0x6128C5` (VRAM 4 GB wrap clamp) | imm | - |
 | PLAN #9 | `0x4AFFC0`, `0x4AA1B0` (key-to-package map) | detour | Verify pkgSource/indexFind |
 | PLAN #10 | sim pump deadline at the `0xD81FC3` call sequence (`call [edx+0x24]` at `0xD81FDA`) | call/mid | **S3SS SmoothPatchPrecise pattern `0xD81FC3`-`0xD81FDD`** |

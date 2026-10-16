@@ -1950,5 +1950,61 @@
       "minutes": 1
     },
     "expect": "jqReady has bits 0 and 1; with jqSimMode = 1: jqSimSkipPasses grows with jqSimPumps and jqSimSharedJobs / jqSimRenderJobs stop growing, jqWorkerJobs grows instead; with 0: jqSimSharedJobs > 0 is the baseline; CAS and Buy open and close in about the same time, no script errors, no stuck Sims"
+  },
+  {
+    "id": "thumbs-d3d-mt",
+    "bug": "ThumbnailManager ICs create, lock and fill a MANAGED texture (0xD5D910) on the sim thread while the main thread renders, on a device created without D3DCREATE_MULTITHREADED (docs/43 §1, confirmed twice by [Verify]; crash-on-save lead, PLAN #4)",
+    "fix": "ts3native [D3DMultithreaded] Enabled=1 (start-up only; counters v23 d3dMtReady = 1); A/B needs two loads",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 3,
+          "household": true,
+          "maxS": 15
+        },
+        "waitS": 20,
+        "note": "lot and household thumbnail ICs on the sim thread"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Verify-Scratch"
+        },
+        "waitS": 60,
+        "note": "LoadSaveManager_SaveWorld reaches 0xD5D910 too; scratch name, never the Baseline save"
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 6,
+          "household": true,
+          "maxS": 15
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Verify-Scratch"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "status": true
+        },
+        "waitS": 0,
+        "optional": true
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "d3dMtReady = 1 and the S3SS log shows CreateDevice with the 0x4 flag; both saves complete (result 0), no crash or device-lost; frame time and iterations/s within ~2% of the same run without the switch"
   }
 ]

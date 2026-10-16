@@ -1209,6 +1209,25 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "jobqueue.cpp"
 #include "verify.cpp"
 
+// [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
+// flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
+// D3DCREATE_MULTITHREADED (4) makes the device lock every call, so the ThumbnailManager ICs that create and fill a texture
+// on the sim thread (0xD5D910) no longer race the main thread's rendering. The deferral to the device thread is not built:
+// the IC callers wait for the result, and a sim-to-main wait can deadlock against the frame lock (docs/41 S1) [inferred].
+static const Site kD3dFlags[] = {
+    {0x006112A4, {0xBE, 0x40, 0x00, 0x00, 0x00}, 5, 1},  // mov esi,40h (D3DCREATE_SOFTWARE_VERTEXPROCESSING)
+    {0x006112B9, {0xBE, 0x20, 0x00, 0x00, 0x00}, 5, 1},  // mov esi,20h (D3DCREATE_HARDWARE_VERTEXPROCESSING)
+};
+static bool ApplyD3dMultithreaded(const wchar_t* ini) {
+    if (!GetPrivateProfileIntW(L"D3DMultithreaded", L"Enabled", 0, ini)) { Log("d3d multithreaded disabled (Enabled=0)"); return false; }
+    for (const Site& s : kD3dFlags)  // both or neither (PatchImm32 checks one group)
+        if (!Matches((const void*)(uintptr_t)s.addr, s.expect, s.len)) { Log("SKIP d3d multithreaded: bytes at 0x%08X differ", s.addr); return false; }
+    const bool ok = PatchImm32("D3DCREATE_MULTITHREADED (software VP)", &kD3dFlags[0], 1, 0x44) &&
+                    PatchImm32("D3DCREATE_MULTITHREADED (hardware VP)", &kD3dFlags[1], 1, 0x24);
+    ts3native_counters.d3dMtReady = ok ? 1 : 0;
+    return false;  // start-up patch only: no periodic log needed
+}
+
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
     bool keepLog = false;
@@ -1256,6 +1275,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyMonoThread(ini) || keepLog;
         keepLog = ApplyLotStream(ini) || keepLog;
         keepLog = ApplyJobQueue(ini) || keepLog;
+        ApplyD3dMultithreaded(ini);
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
     Log("done");
