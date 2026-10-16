@@ -328,6 +328,10 @@ async function tripStatus(): Promise<void> {
 
 async function enterWorld(cmd: string, args: object, from: string): Promise<{ world: string; travelEvs: SaveEv[] }> {
   const off = logSize();
+  // A tired Sim drops a queued trip for "Sleep Until Fully Rested" (2026-10-16 university and future runs): fill the
+  // household's motives first. Test-only cheat; the trip's travel saves are what is under test.
+  const mo = await ag('set_motive', { sim: 'household' });
+  if (!mo.ok) log(`set_motive household: ${mo.error} (trip may be dropped)`);
   const r = await ag(cmd, args);
   if (!r.ok) throw new Error(`${cmd}: ${r.error}`);
   log(`${cmd} ${JSON.stringify(r.result)}`);
