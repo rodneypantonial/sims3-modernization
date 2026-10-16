@@ -72,7 +72,45 @@ Other tools: `travel-trip.ts` (travel legs), `save-stats.ts` / `save-sources.ts`
 - **Watchdog** for long runs: `node tools/harness/watchdog.ts [--every 1]` checks game, probe, sim clock, dialogs and address space, recovers simple cases and exits non-zero with a diagnosis.
 - **Focus:** `node tools/harness/focus-game.ts` brings the game to the front (`cycle.ts --save` and `profile-world.ts` call it). Unfocused, the game drops below 60 FPS and runs do not compare.
 - **Change ledger:** every `cycle.ts --save` appends the active change set (git hash, dirty flag, installed fixes, note) to `docs/data/change-ledger.jsonl` (`crash-ledger.ts snapshot --note "why"` by hand).
+- **Fail-fast guards:** see below; no wait sits for long when nothing is happening.
 - **Crash triage:** `node tools/harness/crash-ledger.ts triage` maps each game crash report (`xcpt*.txt`) to the change set active then and what changed just before. Triage every crash before the next run. Keep notable crash reports in `docs/data/crashes/` (strip personal paths).
+
+### Fail-fast guards
+
+Rule (Rodney 2026-10-16): a wait checks every 30 s (or faster) that the thing it waits for is still alive; two misses in a row (~1 min) end it with a specific reason in the log or verdict. The old long timeouts stay as a last resort for slow work that is still moving. A guard never turns a FAIL into a PASS or changes what PASS checks; it only fails a dead wait sooner. `until()` in these scripts swallows errors thrown inside its check, so guards run outside the check (the `guard` argument) or set a flag the caller throws after.
+
+Generic guard (`game-alive.ts` `stallGuard`): samples at most every 30 s; a miss is TS3W.exe gone, the probe not answering, or none of agent heartbeat, world-loaded flag, committed MB (`/memory`, whole MB) and `ts3native.log` size changed since the last sample. Loading screens pass it as long as something moves; they are never judged on wall time alone. `liveOnly` (game start) counts only "TS3W.exe gone" and samples first after 30 s. Worst case: ~60 s after the last sample that saw progress, so 60-90 s after the game stops moving, plus up to 30 s of request timeouts. The heartbeat moves while the clock is paused, so in a loaded world the generic guard only catches a dead or hung game; in-world waits add their own signal (save in progress, trip in the queue, sim clock).
+
+| wait | file:line | old timeout | new guard | signal used | worst case to fail now |
+|---|---|---|---|---|---|
+| agent answering (game start) | `cycle.ts:86` | 300 s | generic, `liveOnly` | TS3W.exe running | ~60-90 s after the exe is gone |
+| Mod Scripts dialog wait at the menu | `cycle.ts:90` | 150 s loop | generic | process, probe, heartbeat (moves at the menu) | ~60-90 s |
+| `load_save` reply retries | `cycle.ts:108` | 24 x 5 s (+ replies) | generic (shared with the load) | process, probe, heartbeat / flag / commit / log | ~60-90 s |
+| world loaded | `cycle.ts:123` (`loadGuard`) | 600 s | generic | process, probe, heartbeat / world flag / commit / log | ~60-90 s of no movement |
+| live mode after Edit Town | `cycle.ts:152` | 120 s | generic | process, probe, heartbeat | ~60-90 s (dead game only) |
+| Mod Scripts dialog wait at the menu | `new-save.ts:47` | 150 s loop | generic | process, probe, heartbeat | ~60-90 s |
+| world loaded / household active / live mode | `new-save.ts:29` (`until` default guard) | 900 / 180 / 180 s | generic per wait | process, probe, heartbeat / flag / commit / log | ~60-90 s |
+| saved | `new-save.ts:76-83` | 240 s | generic + save idle | agent answers, `save_in_progress` false and no `async_log` line at 2 checks 30 s apart | ~60 s |
+| save (case) | `save-matrix.ts:258-264` | 600 s | save idle | agent answers, `save_in_progress` false and no `save:` line in ts3native.log at 2 checks 30 s apart | ~60 s |
+| left the start world | `save-matrix.ts:377` | 900 s | trip in queue (df4dcaa) | travel / moving van / portal interaction in the household queue | ~60 s |
+| arrived in live mode | `save-matrix.ts:390-395` | 1200 s | trip aborted (df4dcaa) + generic | back in the start world, not travelling; loading screen: process, probe, counters | ~60-90 s |
+| build mode / live mode | `save-matrix.ts` build-mode case | 120 s | none (short); `watchGame` covers a dead game | heartbeat | 70 s (watchGame) |
+| saved (travel leg) | `travel-trip.ts:66-72` | 300 s | generic + save idle | as new-save | ~60 s |
+| left the home world (boarding) | `travel-trip.ts:102-105` | 600 s | trip in queue + generic | travel / moving van / portal / university / future interaction in the household queue | ~60 s |
+| arrived in live mode | `travel-trip.ts:114-119` | 900 s | trip aborted + generic | as save-matrix | ~60-90 s |
+| live hours at the destination | `travel-trip.ts:141` | none (loop until the clock reached N hours) | clock moving | `time` answers and `minutes_total` changes at speed 3 | 60-75 s |
+| checkpoint / final save | `age-save.ts:73-83` | 120 x 2 s, then printed "saved" anyway | generic + save idle; prints `save X FAILED: why`, no `saved` line (queue.ts: no checkpoint, no final save = FAIL) | as new-save | ~60-90 s |
+| main loop, agent not answering | `age-save.ts:109-130` | none (retried forever) | generic, reset on every answer | process, probe, heartbeat / commit / log | ~2-3 min (each silent pass waits out ~5 agent timeouts) |
+| main loop, sim clock | `age-save.ts:137` | logged only after 6 checks (3 min) | clock moving; one live-mode recovery try at the first miss | `minutes_total` unchanged at 2 checks 30 s apart while the autopilot holds speed 3 | ~60-90 s |
+| out of a world (menu, loading, agent silent) | `watchdog.ts:115` | none (logged "not in a world yet" forever) | generic (`stallStep`) per check | process, probe, heartbeat / flag / commit / log | 2 checks after the first out-of-world one: ~2-3 min at `--every 1` |
+| trip leg (test C) | `tests-be.ts:212` | 300 s per leg | Sim still on the trip | the Sim has an interaction at 2 checks 30 s apart | ~60 s |
+| save (test E) | `tests-be.ts:271` | 600 s | save never started | agent answers, not in progress, no file written after t0, at 2 checks 30 s apart | ~60 s |
+| stutter profiler exit (test B) | `tests-be.ts:173` | none (`await profDone`) | profiler killed 60 s past its `-t` (+30 s attach) | process still running | B + 95 s |
+| stutter profiler exit | `profile-world.ts:69` | none (`await profDone`) | profiler killed 90 s past `-t`, `FAIL:` line | process still running | run + 90 s |
+| any child after the game is launched | `queue.ts:522-527` (`run`) | job deadline (default 60 min) | probe server child alive + TS3W.exe running, checked every 30 s; child killed, `FAIL: ... child stopped`, reason in `row.error` | probe child exit / signal, tasklist | ~60 s |
+| main menu (menu jobs) | `queue.ts:611-621` | 300 s | same as `run` | probe child, TS3W.exe | ~60 s |
+
+Not changed, already bounded or covered: `cycle.ts` game closed (60 s), settle (30 s), world state (60 s); `save-matrix.ts` save accepted (30 s), save flush (60 s), reload check (60 s sleep under `watchGame`); `repro.ts`, `stuck-scan.ts`, `verify-shortcut.ts`, `profile-world.ts` (in-world, `watchGame`: 60 s heartbeat / probe / process, checked every 10 s); `offload-phase0.ts` (load via `cycle.ts`; sampling loop fails after 6 misses of 10 s); `reload-agent.ts` (each call times out in 15 s); `milestone.ts` (child timeouts, loads via `cycle.ts`); `queue.ts` `closeGame` (60 s).
 
 ## 5. Stuck Sims
 
