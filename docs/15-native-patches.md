@@ -789,3 +789,64 @@ One load per group first (`Threads=1`, then `Races=1`, then `Costs=1` with `Memo
 - A mod that patches one of these prologues after we load would overwrite our jump (we only check at start).
 - The return-address swap is invisible to the game, but a stack walker (Frida, crash dumps) shows the leave thunk in place of the caller for an open timed call.
 - Counters written from several threads use interlocked adds; the id chain histogram is sim-thread only (plain adds).
+
+
+## Native fix batch 2 (v0.10.9, counters v23, all `Enabled=0` by default)
+
+PLAN "Next, in order" 2. Each fix has its own ini switch, off by default; counters are listed in docs/registry.md (v23).
+
+### `[JobQueue]` SimSkipShared (#13; covers #21)
+
+- **What:** the sim thread's job record (created with mask `0x80000004` at `0xD7E9F6`) loses bit 31 ("also take shared-queue jobs") before each sim pump pass, so mask -1 jobs (CAS part loads, store jobs, the five frame jobs of docs/46) run only on `JobThread0..n` and the main pump [verified: `RunJobsLocked 0x599E60` reads bit 31 of `rec+0x2C` once per pass].
+- **Where:** JobManager vtable slot `0xFD97C8` (`+0x24`, `RunJobs 0x59A430`), not the sim pump call site `0xD81FDA` (S3SS signature window, docs/68 §4 #2). Only a record whose low bits are exactly 4 is switched; the merged main+sim record (`0x80000005`, single-thread mode) never is. Runtime switch `jqSimMode` (+0xBF4); `SimSkipShared=2` installs it switched off for `--ab simskipshared`.
+- **Counters:** `jqSimPumps`, `jqSimSkipPasses`; `ExecuteJob 0x599720` detour (installed with `Enabled=1`; `[Verify]` execJob is then skipped): `jqSimSharedJobs`, `jqSimRenderJobs`, `jqRenderJobs`, `jqWorkerJobs`, `jqWorkerTids`. Repro `jobqueue-shared`.
+- **#21 not built as a private mask:** docs/46 RJ2 would give the frame jobs a mask bit shared by JobThread0 and main, but `ReadyJob 0x599FC0` hands a job with a specific mask to the first matching record's own queue only, so all culls would run on one thread. With #13 on, frame jobs no longer run in the sim pump; `jqSimRenderJobs` confirms it live.
+- **Risk:** a shared job that the sim thread used to pick up quickly now waits for a worker or the next main pump (load and CAS times; compare `cas_state` timings). Shared jobs already have up to three consumers, so no new concurrency class [inferred].
+### `[JobQueue]` Workers (#14)
+
+- **What:** `JobManager_ReadTimeslices 0x5992D0` calls `JobManager_Init` with `push 1`; Init starts one OS worker `JobThread%i` (mask `0x80000000`) per set bit [verified disassembly `0x5991A0`-`0x5991C4`]. `Workers=N` (1-4) writes `(1 << N) - 1` there, so `JobThread0..N-1` share the shared queue (indices stay below the resource worker's `JobThread5`). Start-up only; not switchable at run time, so its A/B needs two loads.
+- **Counters:** `jqWorkers` (patched count), `jqReady` bit 2; live check `jqWorkerTids` = N (distinct non-main, non-sim threads that ran shared jobs) during repro `jobqueue-shared`.
+- **Risk:** docs/46 RJ4 left open whether a shared job assumes a single worker. Today up to three threads (JobThread0, main, sim) already run shared jobs at the same time, so a second worker adds no new kind of overlap [inferred]; watch CAS/store and save results in the bundle run.
+### `[D3DMultithreaded]` (#4)
+
+- **What:** `Device_Create 0x611080` keeps the CreateDevice behaviour flags in `esi`: `0x40` at `0x6112A4`, replaced by `0x20` at `0x6112B9` when hardware vertex processing is available [verified disassembly]. `Enabled=1` makes them `0x44`/`0x24` (`D3DCREATE_MULTITHREADED`), so the device serialises every call and the sim-thread thumbnail texture create/lock/fill (`0xD5D910`, docs/43 §1, seen live twice) no longer races the main thread's draws. Start-up only.
+- **Not built: deferral to the device thread.** The IC callers wait for the texture, so a deferral is a sim-thread wait on the main thread, and the main thread already makes the sim wait on the FrameDatabase lock (docs/41 S1); a design that cannot deadlock was not worked out [inferred].
+- **Counters:** `d3dMtReady` = 1 when both sites were patched; repro `thumbs-d3d-mt`; rule docs/68 §6.7: the S3SS log must still show its CreateDevice hook.
+- **Risk:** a lock per device call on the main thread (DXVK honours the flag [inferred]); measure frame time against a run without it. It only guards device calls: the game's own texture objects are still unlocked.
+### `[Alloc]` Dedupe (docs/67)
+
+- **What:** `EaFreeHook` walks the target bin (at most `count` links, so at most `PerBin`) before caching a chunk; a pointer already there is a same-thread double free. `Dedupe=1` drops that Free (the first Free still owns the chunk) and counts it in `allocDupFrees`; with 0 it is counted and pushed as before. `AcPop` treats `count == 0` as an empty bin and `AcEmpty` walks at most `count` links, so a bin that an earlier double free looped cannot hang a flush or hand out the same chunk forever.
+- **Not covered:** a double free across two threads (each caches the chunk once). docs/67 §2.4 needs a marker in the chunk for that; it is left until `allocDupFrees` shows that the game double frees at all.
+- **Counters/switch:** `allocDedupe` (+0xC1C, `--ab allocdedupe`), `allocDupFrees` (+0xC20); repro `alloc-dupfree`. Offline: 18.4 ns per free+malloc hit after the walk (16.4 ns before; same machine, noisy).
+
+## Native fix batch 3 (v0.10.10, counters v24, all `Enabled=0` by default)
+
+PLAN "Next, in order" 3, in-place sim savings. Each fix has its own ini switch, off by default, a runtime switch for `--ab`, and a `Verify=1` key that checks every cache hit against the game's own function; counters in docs/registry.md (v24).
+
+### `[LotSinCos]` (#11, docs/38 C2)
+
+- **What:** `Lot_WorldToLocal2D 0xAB8540` (thiscall: lot, x, z, outX, outZ; `ret 0x10`) computes `fsin` and `fcos` of the lot angle (`lot+0x1A0`, float) on every call, then a 2D rotation around the lot origin (`+0x190`/`+0x198`) in packed SSE [verified disassembly; tools/emu `lot_world_to_local.py`: 3,038 of 3,038 cases bit-exact against the per-step float32 model]. It is 0.60% of sim-thread samples, reached from route planning and C# world queries (docs/38 §7) [measured]. Lots keep their angle, so the replacement keys a 256-entry cache on the angle bits (sin and cos only) and repeats the rest.
+- **Bit-exact by construction:** sin/cos use the same x87 sequence (`fld`, `fld st0`, `fsin`, `fstp` float, `fcos`, `fstp` float); the rotation is scalar SSE with the same operands in the same order as lanes 0 and 1 of the game's `subss`/`mulps`/`addps`, including `-0.0 - s` from a volatile constant, so the compiler cannot turn it into a sign flip and NaN payloads come out the same. x87 precision control does not affect `fsin`/`fcos`; MXCSR is the calling thread's in both versions [verified: Intel SDM, same thread].
+- **Thread safety:** the function runs on any thread; entries carry a check word written last (the `[HeightCache]` pattern), so a torn entry is a miss.
+- **Offline check:** selftest `TestLotSinCos`: 4,600 calls (cold, warm, evicted, +0.0 vs -0.0, torn entry, Verify with a lying original, mode 0) bit-identical to an independent C version of the game's formula.
+- **Counters/switch:** `lscReady`, `lscMode` (+0xC28, `--ab lotsincos`), `lscCallsK`, `lscHitsK`, `lscMismatches` (Verify=1). Repro `lot-sincos`. `[Verify]` worldToLocal is skipped while this detour is installed.
+- **Expected gain [inferred]:** most of the 0.60% (two transcendentals at ~40-100 cycles each against a few loads and a hash), ~3-5 ms/s of sim time while routing; to measure with `--ab lotsincos`.
+- **Not built:** the id-to-lot hash for `WorldManager_FindLotById 0xC60D30` (docs/38 C3): the lot tree changes on lot add/remove and the invalidation points are not mapped.
+
+### `[IdCache]` (#22, docs/45 O2)
+
+- **What:** every script `ObjectGuid` resolves through `ObjectService_FindById 0x939560` (442 call sites) -> `ObjectId_Lookup 0x939100`: 1,033 fixed buckets (`id_lo % 0x409`), chain through `node+0x10`, no lock [verified, docs/45 §4]. Chains are 8-15 nodes in play (docs/62 §5) [measured]. The detour answers sim-thread lookups from a direct-mapped 4096-entry cache keyed on the full 64-bit id and walks the chain itself on a miss (same rule as the game; outputs checked against the exe by tools/emu `object_id_lookup.py`, 308 of 308). Other threads, other tables and mode 0 go to the game's code.
+- **Invalidation:** `ObjectIdHash_EraseNode 0x938D00` is the only unlink [verified: its two `add [ecx+0x1028],-1` are the only count decrements in the object service code, one caller `DestroyById 0x939420`, `DestroyAll 0x939510` destroys through `DestroyById`; emu `object_id_erase.py` confirms arg 2 is the node, 204 of 204]. Its detour runs in every mode: it bumps a generation and drops the erased node's entry before the game unlinks it. A fill whose walk overlapped an erase on another thread (generation changed) is dropped. A hit also needs the node to still carry the id and its bucket to be non-empty (the service constructor `0x93A510` zeroes all buckets; one call site, so once per process [inferred]). Misses are never cached, so inserts need no hook.
+- **Bigger table (O1) not built:** it needs `Insert 0x939170`, `DestroyAll 0x939510` and the 9 sentinel users moved together (docs/45 §7); the cache gets most of the walk savings without touching the table. If the counters show many fills and long chains, O1 is the next step.
+- **Offline check:** selftest `TestIdCache`: 3,000 objects (~3 per bucket), every hit, fill and miss returns the same iterator as a C model of the game's lookup; erase (switch on and off), re-insert, emptied bucket, Verify catching an entry whose node left the chain behind our back, other thread, other table, mode 0.
+- **Counters/switch:** `idcReady`, `idcMode` (+0xC3C, `--ab idcache`), `idcLookupsK`, `idcHitsK`, `idcFillsK`, `idcNotFoundK`, `idcStepsK` (chain length = steps / (fills + not found), the docs/45 "chain-length counter"), `idcErases`, `idcMismatches` (Verify=1), `idcObjects`. Repro `object-id-cache`. `[Verify]` idLookup is skipped while the detour is installed.
+- **Expected gain [inferred]:** a hit costs one division, a hash and four compares instead of 4-8 node visits on average (cache misses on scattered nodes); up to ~1.5% sim self (docs/45 O1 estimate) if the hit rate is high.
+- **Risk:** a node freed without `EraseNode` would leave a dangling entry; the scan above found no such path, and `Verify=1` checks every hit in the bundle run before the switch is used without it.
+
+### Not built in batch 3
+
+- **#9 package map (docs/39 R1):** `GetPackageSource 0x4AFFC0` is `thiscall(manager, key*, int* outPriority)`, `ret 8`, walking the `{database, priority}` array at manager `+0x30`/`+0x34` and asking each database through its vtable `+0x34` (record open in test mode), with `g_ResourceLock` released around each ask [verified disassembly, 2026-10-16]. R1 needs to fall back to the probe for writable databases (saves, caches, DCCache), but the docs do not say how to tell a writable database from a read-only one (docs/08 mentions a read-only flag passed at registration, its location is not mapped), which vtable calls add or remove keys in a writable package, or how to enumerate a DBPF index's keys for the map. A cache keyed on the resource key without those facts could return a lower-priority package after a save package gains the key. Needed first: a Ghidra pass on `DatabasePackedFile` (open mode field, record add/remove slots) and on `DBPF_IndexCompressed` (key enumeration).
+- **Autonomy stage A (docs/59 §3.7):** the doc gives rules and gains, not a complete design. A1 (per-search IC memo, the large item) names no managed hook points or the begin/end of a search scope; A2 changes behaviour by design; A3 (lot Sim array per tick) and A5 (`CalculateNumSimsAtHomeOrGoingHome` per tick) do not define what invalidates the per-tick value when a Sim is created or destroyed inside the tick (a destroyed Sim in a reused array would be scored); A4's "lot-add generation" has no source. Gains for A3-A5 are < 1-3 ms/s each [inferred]. Needed first: the managed hook list for A1 (which `SimIFace` wrappers, which entry and exit of `ScoreInteractionsForLocalAutonomy`) and an invalidation rule for A3/A5.
+- **#11 id-to-lot hash for `WorldManager_FindLotById 0xC60D30` (docs/38 C3):** lot tree add/remove points not mapped.
+
+Build: ts3native 0.10.10 (counters v24, 792 int32), parked at `game-copy/ts3native.asi.batch3` (sha256 prefix `4b8c5bca1985`), all switches off; `native/ts3native/out/ts3native.asi` in the main checkout stays the matrix-tested `dd8c43a7a854`. Draft queue `tools/harness/queues/native-batch3.json` (BP + IP, one load each, `--ab lotsincos,idcache`, 3 min slices, `Verify=1` on both, `[Alloc]` off), not run.

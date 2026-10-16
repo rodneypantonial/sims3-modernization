@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.8"
+#define TS3NATIVE_VERSION "0.10.10"
 
 typedef unsigned char u8;
 
@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 764 int32 (v22).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 792 int32 (v24).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -418,8 +418,38 @@ struct Ts3nCounters {
     LONG vfShaderStartup[2];      // +0xBE0, Shader_CreateVertexShader 0x799780 / CreatePixelShader 0x799810 calls before the first world load 0xC6D970
     LONG vfMonoIcNestMax;         // +0xBE8, readout: largest [0x11F2D84] (EA IC nesting counter, docs/56) seen by the 1 s poll
     LONG vfMonoIcNestNeg;         // +0xBEC, polls that read it below 0
+    // v23: native fix batch 2 (PLAN "Next, in order" 2): [JobQueue], [D3DMultithreaded], [Alloc] Dedupe
+    LONG jqReady;                 // +0xBF0, bit 0 sim pump slot stub, bit 1 ExecuteJob counters, bit 2 worker count patched
+    LONG jqSimMode;               // +0xBF4, switch (#13): 1 = sim pump skips the shared queue (bit 31 of its record cleared)
+    LONG jqWorkers;               // +0xBF8, generic JobManager workers asked for (#14; 0 = game default 1, not patched)
+    LONG jqSimPumps;              // +0xBFC, sim-thread RunJobs calls seen by the slot stub
+    LONG jqSimSkipPasses;         // +0xC00, of those, passes run with bit 31 cleared
+    LONG jqSimSharedJobs;         // +0xC04, mask -1 (shared) jobs executed on the sim thread (0 while jqSimMode = 1)
+    LONG jqSimRenderJobs;         // +0xC08, frame jobs (docs/46 §2 fns) executed on the sim thread
+    LONG jqRenderJobs;            // +0xC0C, frame jobs executed on any thread
+    LONG jqWorkerTids;            // +0xC10, distinct non-main, non-sim threads that ran a shared job (JobThread0..n)
+    LONG jqWorkerJobs;            // +0xC14, shared jobs executed on those threads
+    LONG d3dMtReady;              // +0xC18, 1 = CreateDevice behaviour flags got D3DCREATE_MULTITHREADED (#4)
+    LONG allocDedupe;             // +0xC1C, switch: 1 = [Alloc] drops a Free of a chunk already in this thread's bin
+    LONG allocDupFrees;           // +0xC20, duplicate frees seen (and dropped while allocDedupe = 1)
+    // v24: native fix batch 3 (PLAN "Next, in order" 3, in-place sim savings): [LotSinCos] (#11), [IdCache] (#22)
+    LONG lscReady;                // +0xC24, 1 = Lot_WorldToLocal2D 0xAB8540 detoured
+    volatile LONG lscMode;        // +0xC28, switch: 0 = the game's code, 1 = sin/cos from the cache
+    LONG lscCallsK;               // +0xC2C, calls with the switch on, thousands (published every 1024 calls)
+    LONG lscHitsK;                // +0xC30, of those, sin/cos taken from the cache, thousands
+    LONG lscMismatches;           // +0xC34, Verify=1: hits whose output bits differ from the game's (the game's answer is returned)
+    LONG idcReady;                // +0xC38, 1 = ObjectId_Lookup 0x939100 and EraseNode 0x938D00 detoured
+    volatile LONG idcMode;        // +0xC3C, switch: 0 = the game's walk, 1 = sim-thread lookups use the id cache
+    LONG idcLookupsK;             // +0xC40, sim-thread lookups with the switch on, thousands (published every 1024)
+    LONG idcHitsK;                // +0xC44, of those, answered from the cache
+    LONG idcFillsK;               // +0xC48, found by our walk and stored
+    LONG idcNotFoundK;            // +0xC4C, not in the hash (sentinel returned, nothing stored)
+    LONG idcStepsK;               // +0xC50, chain nodes visited by our walks (chain length = steps / (fills + notFound))
+    LONG idcErases;               // +0xC54, EraseNode calls (each drops its cache entry)
+    LONG idcMismatches;           // +0xC58, Verify=1: hits the chain walk disagreed with (entry dropped, walk answer returned)
+    LONG idcObjects;              // +0xC5C, objects in the hash (service +0x1038), last publish
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1192,7 +1222,29 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "routegate.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
+#include "jobqueue.cpp"
+#include "lotsincos.cpp"
+#include "idcache.cpp"
 #include "verify.cpp"
+
+// [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
+// flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
+// D3DCREATE_MULTITHREADED (4) makes the device lock every call, so the ThumbnailManager ICs that create and fill a texture
+// on the sim thread (0xD5D910) no longer race the main thread's rendering. The deferral to the device thread is not built:
+// the IC callers wait for the result, and a sim-to-main wait can deadlock against the frame lock (docs/41 S1) [inferred].
+static const Site kD3dFlags[] = {
+    {0x006112A4, {0xBE, 0x40, 0x00, 0x00, 0x00}, 5, 1},  // mov esi,40h (D3DCREATE_SOFTWARE_VERTEXPROCESSING)
+    {0x006112B9, {0xBE, 0x20, 0x00, 0x00, 0x00}, 5, 1},  // mov esi,20h (D3DCREATE_HARDWARE_VERTEXPROCESSING)
+};
+static bool ApplyD3dMultithreaded(const wchar_t* ini) {
+    if (!GetPrivateProfileIntW(L"D3DMultithreaded", L"Enabled", 0, ini)) { Log("d3d multithreaded disabled (Enabled=0)"); return false; }
+    for (const Site& s : kD3dFlags)  // both or neither (PatchImm32 checks one group)
+        if (!Matches((const void*)(uintptr_t)s.addr, s.expect, s.len)) { Log("SKIP d3d multithreaded: bytes at 0x%08X differ", s.addr); return false; }
+    const bool ok = PatchImm32("D3DCREATE_MULTITHREADED (software VP)", &kD3dFlags[0], 1, 0x44) &&
+                    PatchImm32("D3DCREATE_MULTITHREADED (hardware VP)", &kD3dFlags[1], 1, 0x24);
+    ts3native_counters.d3dMtReady = ok ? 1 : 0;
+    return false;  // start-up patch only: no periodic log needed
+}
 
 static void Run(HMODULE self) {
     wchar_t path[MAX_PATH], ini[MAX_PATH], log[MAX_PATH], exe[MAX_PATH];
@@ -1240,6 +1292,10 @@ static void Run(HMODULE self) {
         keepLog = ApplyIcLockCheck(ini) || keepLog;
         keepLog = ApplyMonoThread(ini) || keepLog;
         keepLog = ApplyLotStream(ini) || keepLog;
+        keepLog = ApplyJobQueue(ini) || keepLog;
+        ApplyD3dMultithreaded(ini);
+        keepLog = ApplyLotSinCos(ini) || keepLog;
+        keepLog = ApplyIdCache(ini) || keepLog;
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
     Log("done");

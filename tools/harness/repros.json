@@ -1880,5 +1880,338 @@
       "minutes": 1
     },
     "expect": "every step answers ok; vfMono*/vfRt*/vfEv* and the v22 vfThr* keys fill the I-52..I-62 verdicts (tools/harness/verify-verdicts.ts)"
+  },
+  {
+    "id": "jobqueue-shared",
+    "bug": "The sim pump at 0xD81FC3 drains the JobManager shared queue with no deadline, so CAS part loads, store jobs and frame jobs (mask -1) can run on the sim thread (docs/36 §1, docs/46 §5; PLAN #13/#21)",
+    "fix": "ts3native [JobQueue] Enabled=1, SimSkipShared=1 or 2 (runtime switch jqSimMode, --ab simskipshared); counters v23 jq*",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "cas_open",
+        "waitS": 30,
+        "note": "CAS outfit and part loads are shared-queue jobs"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 15
+      },
+      {
+        "cmd": "buy_category",
+        "args": {
+          "category": "Decor"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "buy_close",
+        "waitS": 10
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 1
+        },
+        "waitS": 45,
+        "note": "lot streaming and frame jobs while the camera moves"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "jqReady has bits 0 and 1; with jqSimMode = 1: jqSimSkipPasses grows with jqSimPumps and jqSimSharedJobs / jqSimRenderJobs stop growing, jqWorkerJobs grows instead; with 0: jqSimSharedJobs > 0 is the baseline; CAS and Buy open and close in about the same time, no script errors, no stuck Sims"
+  },
+  {
+    "id": "thumbs-d3d-mt",
+    "bug": "ThumbnailManager ICs create, lock and fill a MANAGED texture (0xD5D910) on the sim thread while the main thread renders, on a device created without D3DCREATE_MULTITHREADED (docs/43 §1, confirmed twice by [Verify]; crash-on-save lead, PLAN #4)",
+    "fix": "ts3native [D3DMultithreaded] Enabled=1 (start-up only; counters v23 d3dMtReady = 1); A/B needs two loads",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 3,
+          "household": true,
+          "maxS": 15
+        },
+        "waitS": 20,
+        "note": "lot and household thumbnail ICs on the sim thread"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Verify-Scratch"
+        },
+        "waitS": 60,
+        "note": "LoadSaveManager_SaveWorld reaches 0xD5D910 too; scratch name, never the Baseline save"
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 6,
+          "household": true,
+          "maxS": 15
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Verify-Scratch"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "status": true
+        },
+        "waitS": 0,
+        "optional": true
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "d3dMtReady = 1 and the S3SS log shows CreateDevice with the 0x4 flag; both saves complete (result 0), no crash or device-lost; frame time and iterations/s within ~2% of the same run without the switch"
+  },
+  {
+    "id": "alloc-dupfree",
+    "bug": "[Alloc] per-thread cache turns a game double free into two owners of one chunk (same thread: self-looping bin); leading cause of the 2026-10-14 crash (docs/67 §2)",
+    "fix": "ts3native [Alloc] Enabled=1 Dedupe=1 (counters v23 allocDupFrees; runtime switch allocDedupe, --ab allocdedupe)",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "object, effect and Sim create/destroy churn through the EA heaps"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 30
+      },
+      {
+        "cmd": "catalog_objects",
+        "args": {
+          "filter": "cc",
+          "max": 20
+        }
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "cc",
+          "count": 20
+        },
+        "waitS": 40
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 30,
+        "note": "CAS model build and release on main (docs/67 lead 2)"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 3,
+          "household": true,
+          "maxS": 15
+        },
+        "waitS": 20
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "no crash; allocDupFrees > 0 confirms the game double frees (then Dedupe=1 is required with [Alloc] on), 0 means this churn does not reach it. A Swarm-heavy trigger (fireworks, fire, spellcasting VFX) needs a new agent action (docs/67 §2.5); not in this repro"
+  },
+  {
+    "id": "lot-sincos",
+    "bug": "Lot_WorldToLocal2D 0xAB8540 runs x87 fsin + fcos of the lot angle on every call (0.60% sim self, route planning and C# world queries; docs/38 C2, PLAN #11)",
+    "fix": "ts3native [LotSinCos] Enabled=1 (runtime switch lscMode, --ab lotsincos); counters v24 lsc*; Verify=1 compares every hit with the game's function",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "Sims routing across lots: world-to-local calls per route"
+      },
+      {
+        "cmd": "place_sim",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "x": 312.4,
+          "z": 1496.7
+        }
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 60,
+        "note": "cross-town route: many lots on the path"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 2
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [
+        "Wogan Hemlock"
+      ],
+      "minutes": 3
+    },
+    "expect": "lscCallsK rises and lscHitsK/lscCallsK > 0.9 (lots keep their angle); with Verify=1 lscMismatches stays 0; Wogan gets home"
+  },
+  {
+    "id": "object-id-cache",
+    "bug": "ObjectId_Lookup 0x939100 walks chains of 8-15 objects per id (1,033 fixed buckets, 438 FindById call sites; docs/45, docs/62 §5, PLAN #22)",
+    "fix": "ts3native [IdCache] Enabled=1 (runtime switch idcMode, --ab idcache); counters v24 idc*; Verify=1 walks the chain on every hit",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "more objects in the hash, script lookups by ObjectGuid every tick"
+      },
+      {
+        "cmd": "catalog_objects",
+        "args": {
+          "filter": "cc",
+          "max": 20
+        }
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "cc",
+          "count": 20
+        },
+        "waitS": 30,
+        "note": "inserts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "autonomy and interactions: lookups of the same Sims and objects"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20,
+        "note": "DestroyById -> EraseNode: entries dropped (idcErases rises)"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "lookups after the destroys: with Verify=1 idcMismatches must stay 0"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "no crash; idcLookupsK rises with idcHitsK/idcLookupsK high; idcErases > 0 after the removals; with Verify=1 idcMismatches = 0; chain length idcStepsK / (idcFillsK + idcNotFoundK) near docs/62's 8-15"
   }
 ]

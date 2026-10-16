@@ -1098,6 +1098,41 @@ static void TestAlloc() {
     assert(g_fakeMallocs == m + 1 && g_fakeFrees == f + 1);
     c.allocMode = 1;
 
+    // docs/67 double free on one thread: with Dedupe the second Free is dropped (counted), the bin keeps one link, and two
+    // Mallocs of that size get two different chunks (without it they got the same chunk twice)
+    {
+        c.allocDedupe = 1;
+        const LONG d0 = c.allocDupFrees;
+        void* a = EaMallocHook(kHeapA, NULL, 300, 0);
+        const int f0 = g_fakeFrees;
+        EaFreeHook(kHeapA, NULL, a);
+        EaFreeHook(kHeapA, NULL, a);
+        assert(c.allocDupFrees == d0 + 1 && g_fakeFrees == f0);
+        void* x = EaMallocHook(kHeapA, NULL, 300, 0);
+        void* y = EaMallocHook(kHeapA, NULL, 300, 0);
+        assert(x == a && y != a);
+        EaFreeHook(kHeapA, NULL, x);
+        EaFreeHook(kHeapA, NULL, y);
+        EaFreeHook(kHeapA, NULL, x);  // dup behind another link: found by the walk
+        assert(c.allocDupFrees == d0 + 2);
+        // switch off: still counted, old behaviour (pushed again)
+        c.allocDedupe = 0;
+        void* u = EaMallocHook(kHeapA, NULL, 300, 0);
+        EaFreeHook(kHeapA, NULL, u);
+        EaFreeHook(kHeapA, NULL, u);
+        assert(c.allocDupFrees == d0 + 3);
+        // count 0 with a head (what the old double free left behind): AcPop treats the bin as empty
+        AcThread* tt = (AcThread*)FlsGetValue(g_acFls);
+        AcHeap* hh = AcFind(tt, kHeapA, false);
+        AcBin* bb = &hh->bins[AcChunk(300) / 16 - 1];
+        const DWORD keep = bb->count;
+        bb->count = 0;
+        const int mm = g_fakeMallocs;
+        assert(EaMallocHook(kHeapA, NULL, 300, 0) != u && g_fakeMallocs == mm + 1);
+        tt->bytes -= keep * AcChunk(300);  // drop the looped bin before later tests
+        bb->head = NULL;
+    }
+
     // heap A shuts down: its chunks are forgotten (not freed), heap B's go back to B
     void* b1 = EaMallocHook(kHeapB, NULL, 60, 0);
     EaFreeHook(kHeapB, NULL, b1);
@@ -1767,6 +1802,62 @@ static void TestVerifyV22(DWORD me, DWORD* stack) {
     assert(k.vfOverlapCur == 1 && VfLeave() == 0xDDD && g_vfOvIn[4][0] == 0 && g_vfOvIn[4][1] == 0 && t_vf.n == 0);
 }
 
+// --- [JobQueue] (v23): sim record mask switch and ExecuteJob counters on fake records and jobs ---
+static void TestJobQueue() {
+    static_assert(offsetof(Ts3nCounters, jqReady) == 0xBF0 && offsetof(Ts3nCounters, jqSimMode) == 0xBF4 &&
+                  offsetof(Ts3nCounters, jqWorkerJobs) == 0xC14 && offsetof(Ts3nCounters, d3dMtReady) == 0xC18 &&
+                  offsetof(Ts3nCounters, allocDedupe) == 0xC1C && offsetof(Ts3nCounters, allocDupFrees) == 0xC20, "v23 layout");
+    // only the dedicated sim record (0x80000004) is switched; the merged main+sim record (0x80000005) and others never
+    assert(JqSimMask(0x80000004, 1) == 4 && JqSimMask(4, 0) == 0x80000004 && JqSimMask(4, 1) == 4 && JqSimMask(0x80000004, 0) == 0x80000004);
+    assert(JqSimMask(0x80000005, 1) == 0x80000005 && JqSimMask(0x80000001, 1) == 0x80000001 && JqSimMask(0x80000000, 1) == 0x80000000 &&
+           JqSimMask(2, 1) == 2);
+    Ts3nCounters& k = ts3native_counters;
+    __declspec(align(4)) u8 job[0x50] = {};
+    *(DWORD*)(job + 0x10) = kJqRenderFns[2];
+    *(LONG*)(job + 0x28) = -1;
+    DWORD simTid = 0;
+    g_jqSimTid = &simTid;
+    const LONG r0 = k.jqRenderJobs, w0 = k.jqWorkerJobs, t0 = k.jqWorkerTids;
+    JqNote(job);  // this thread is neither main (g_mainTid) nor sim
+    assert(k.jqRenderJobs == r0 + 1 && k.jqWorkerJobs == w0 + 1 && k.jqWorkerTids == t0 + 1);
+    JqNote(job);  // same thread: not a new worker
+    assert(k.jqWorkerTids == t0 + 1 && k.jqWorkerJobs == w0 + 2);
+    *(LONG*)(job + 0x28) = 4;  // sim-only job on a worker: not shared, not counted as worker work
+    JqNote(job);
+    assert(k.jqWorkerJobs == w0 + 2 && k.jqRenderJobs == r0 + 3);
+    *(DWORD*)(job + 0x10) = 0;  // no fn: completes without running, ignored
+    JqNote(job);
+    assert(k.jqRenderJobs == r0 + 3);
+    // as the sim thread: shared and frame jobs counted as sim work
+    simTid = GetCurrentThreadId();
+    *(DWORD*)(job + 0x10) = kJqRenderFns[0];
+    *(LONG*)(job + 0x28) = -1;
+    const LONG s0 = k.jqSimSharedJobs, sr0 = k.jqSimRenderJobs;
+    JqNote(job);
+    assert(k.jqSimSharedJobs == s0 + 1 && k.jqSimRenderJobs == sr0 + 1 && k.jqWorkerJobs == w0 + 2);
+    // the slot stub flips bit 31 of the sim record per the switch and counts passes; other threads' records untouched
+    static int calls;
+    struct Fake { static DWORD __fastcall Run(void*, void*, u8*, DWORD, DWORD) { calls++; return 1; } };
+    g_jqRunJobsOrig = Fake::Run;
+    __declspec(align(4)) u8 rec[0x44] = {};
+    *(DWORD*)(rec + 0x2C) = 0x80000004;
+    k.jqSimMode = 1;
+    const LONG p0 = k.jqSimPumps, sp0 = k.jqSimSkipPasses;
+    assert(JqRunJobsHook(NULL, NULL, rec, 0, 1) == 1 && *(DWORD*)(rec + 0x2C) == 4 && k.jqSimSkipPasses == sp0 + 1);
+    k.jqSimMode = 0;
+    assert(JqRunJobsHook(NULL, NULL, rec, 0, 1) == 1 && *(DWORD*)(rec + 0x2C) == 0x80000004 && k.jqSimSkipPasses == sp0 + 1);
+    assert(k.jqSimPumps == p0 + 2 && calls == 2);
+    *(DWORD*)(rec + 0x2C) = 0x80000005;  // merged main+sim record: never switched
+    k.jqSimMode = 1;
+    JqRunJobsHook(NULL, NULL, rec, 0, 1);
+    assert(*(DWORD*)(rec + 0x2C) == 0x80000005 && k.jqSimPumps == p0 + 2);
+    simTid = 0;
+    k.jqSimMode = 0;
+    // #14: one Init bit per worker, clamped to 1-4
+    assert(JqWorkerBits(1) == 1 && JqWorkerBits(2) == 3 && JqWorkerBits(3) == 7 && JqWorkerBits(4) == 0xF && JqWorkerBits(9) == 0xF &&
+           JqWorkerBits(0) == 1);
+}
+
 static void TestVerify() {
     static_assert(offsetof(Ts3nCounters, vfReady) == 0x348 && offsetof(Ts3nCounters, vfMode) == 0x34C && offsetof(Ts3nCounters, vfThread) == 0x350 &&
                   offsetof(Ts3nCounters, vfSwaps) == 0x470 && offsetof(Ts3nCounters, vfIdOffSimRet) == 0x494 && offsetof(Ts3nCounters, vfPkgCalls) == 0x4B4 &&
@@ -1777,7 +1868,7 @@ static void TestVerify() {
                   offsetof(Ts3nCounters, vfFdbPublishes) == 0x8A0 && offsetof(Ts3nCounters, vfFpsLoops) == 0x8A4 &&
                   VF_NSLOT - VF_NT == 68, "v21 layout");
     static_assert(offsetof(Ts3nCounters, vfReady3) == 0x8A8 && offsetof(Ts3nCounters, vfThread3) == 0x8AC && offsetof(Ts3nCounters, vfOverlapCur) == 0xBDC &&
-                  offsetof(Ts3nCounters, vfShaderStartup) == 0xBE0 && offsetof(Ts3nCounters, vfMonoIcNestNeg) == 0xBEC && sizeof(Ts3nCounters) == 764 * 4 &&
+                  offsetof(Ts3nCounters, vfShaderStartup) == 0xBE0 && offsetof(Ts3nCounters, vfMonoIcNestNeg) == 0xBEC && sizeof(Ts3nCounters) >= 764 * 4 &&
                   VF_N - VF_LOOP - 1 == 31, "v22 layout");
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER f;
@@ -2048,6 +2139,216 @@ static void TestVerify() {
     VirtualFree(code, 0, MEM_RELEASE);
 }
 
+// [LotSinCos]: the fake game function is plain C (x87 sin/cos, then float math as docs/63's model); the hook must return
+// the same bits with the cache cold, warm, off, and through Verify.
+static int g_fakeW2LCalls;
+static bool g_fakeW2LLie;
+static void __fastcall FakeW2L(void* lotp, void*, float x, float z, float* outX, float* outZ) {
+    g_fakeW2LCalls++;
+    const u8* lot = (const u8*)lotp;
+    float s, c;
+    LscSinCos((const float*)(lot + 0x1A0), &s, &c);
+    const float dx = x - *(const float*)(lot + 0x190), dz = z - *(const float*)(lot + 0x198);
+    const float ns = g_lscNegZero - s;
+    const float p1 = ns * dz, p2 = c * dx, p3 = s * dx, p4 = c * dz;
+    *outX = p1 + p2;
+    *outZ = p3 + p4;
+    if (g_fakeW2LLie) *outX += 1.0f;
+}
+
+static void TestLotSinCos() {
+    static_assert(offsetof(Ts3nCounters, lscReady) == 0xC24 && offsetof(Ts3nCounters, lscMode) == 0xC28 &&
+                  offsetof(Ts3nCounters, lscMismatches) == 0xC34 && offsetof(Ts3nCounters, idcMode) == 0xC3C &&
+                  offsetof(Ts3nCounters, idcObjects) == 0xC5C && sizeof(Ts3nCounters) == 792 * 4, "v24 layout");
+    Ts3nCounters& k = ts3native_counters;
+    g_lscOrig = FakeW2L;
+    __declspec(align(16)) static u8 lots[4][0x200];
+    const float angles[6] = {0.0f, -0.0f, 1.5707964f, 3.1415927f, -2.1f, 5.0e3f};
+    unsigned seed = 12345;
+    auto rnd = [&]() { seed = seed * 1103515245u + 12345u; return (float)((seed >> 8) & 0xFFFF) / 65536.0f; };
+    k.lscMode = 1;
+    g_lscVerify = false;
+    memset(g_lsc, 0, sizeof(g_lsc));
+    for (int i = 0; i < 4000; i++) {
+        u8* lot = lots[i & 3];
+        *(float*)(lot + 0x190) = rnd() * 2048.0f;
+        *(float*)(lot + 0x198) = rnd() * 2048.0f;
+        *(float*)(lot + 0x1A0) = (i % 7 == 6) ? (rnd() - 0.5f) * 12.0f : angles[i % 6];  // repeats (hits) and fresh angles
+        const float x = *(float*)(lot + 0x190) + (rnd() - 0.5f) * 128.0f, z = *(float*)(lot + 0x198) + (rnd() - 0.5f) * 128.0f;
+        float ax, az, bx, bz;
+        const int calls = g_fakeW2LCalls;
+        LscHook(lot, NULL, x, z, &ax, &az);
+        assert(g_fakeW2LCalls == calls);  // mode 1 never runs the game's function without Verify
+        FakeW2L(lot, NULL, x, z, &bx, &bz);
+        assert(LscBits(ax) == LscBits(bx) && LscBits(az) == LscBits(bz));
+    }
+    // fixed angles only: each misses at most once, then hits (random angles above may have evicted them)
+    const unsigned __int64 h0 = g_lscHits;
+    for (int i = 0; i < 600; i++) {
+        *(float*)(lots[1] + 0x1A0) = angles[i % 6];
+        float ax, az;
+        LscHook(lots[1], NULL, 1.f, 2.f, &ax, &az);
+    }
+    assert(g_lscHits - h0 >= 594);
+    // -0.0 and +0.0 are different keys (fsin keeps the sign): both answers stay exact
+    float o1[2], o2[2];
+    *(float*)(lots[0] + 0x1A0) = -0.0f; LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    *(float*)(lots[0] + 0x1A0) = 0.0f; LscHook(lots[0], NULL, 5.f, 7.f, &o2[0], &o2[1]);
+    float r[2];
+    FakeW2L(lots[0], NULL, 5.f, 7.f, &r[0], &r[1]);
+    assert(LscBits(o2[0]) == LscBits(r[0]) && LscBits(o2[1]) == LscBits(r[1]));
+    // Verify: a hit that disagrees with the game is counted and the game's bits are returned
+    g_lscVerify = true;
+    g_fakeW2LLie = true;
+    const LONG m0 = k.lscMismatches;
+    LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    assert(k.lscMismatches == m0 + 1 && LscBits(o1[0]) == LscBits(r[0] + 1.0f) && LscBits(o1[1]) == LscBits(r[1]));
+    g_fakeW2LLie = false;
+    LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    assert(k.lscMismatches == m0 + 1 && LscBits(o1[0]) == LscBits(r[0]));
+    // a torn entry (check word not matching) is a miss, never a wrong answer
+    g_lscVerify = false;
+    LscEntry& e = LscSlot(LscBits(0.0f));
+    e.s = 0.75f;
+    const int calls = g_fakeW2LCalls;
+    LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    assert(LscBits(o1[0]) == LscBits(r[0]) && LscBits(o1[1]) == LscBits(r[1]) && g_fakeW2LCalls == calls);
+    // mode 0: the game's function only
+    k.lscMode = 0;
+    LscHook(lots[0], NULL, 5.f, 7.f, &o1[0], &o1[1]);
+    assert(g_fakeW2LCalls == calls + 1);
+    // install in this process: Enabled=0 does nothing; Enabled=1 finds no matching prologue in our own image
+    wchar_t ini[MAX_PATH];
+    GetTempPathW(MAX_PATH, ini);
+    wcscat_s(ini, L"ts3n-lsc-test.ini");
+    WritePrivateProfileStringW(L"LotSinCos", L"Enabled", L"0", ini);
+    assert(!ApplyLotSinCos(ini));
+    DeleteFileW(ini);
+}
+
+// [IdCache]: a fake bucket array with the game's layout (buckets at +0, sentinel at +0x1024, count at +0x1028; node id at
+// +8/+0xC, next at +0x10). FakeIdLookup is the game's lookup as a C model (also checked against the exe by tools/emu
+// object_id_lookup.py); FakeIdErase unlinks like 0x938D00.
+static int g_fakeIdLookups;
+static DWORD* __fastcall FakeIdLookup(u8* tbl, void*, DWORD* out, const DWORD* id) {
+    g_fakeIdLookups++;
+    u8** b = (u8**)(tbl + (id[0] % 0x409) * 4);
+    for (u8* n = *b; n; n = *(u8**)(n + 0x10))
+        if (*(DWORD*)(n + 8) == id[0] && *(DWORD*)(n + 0xC) == id[1]) { out[0] = (DWORD)(uintptr_t)n; out[1] = (DWORD)(uintptr_t)b; return out; }
+    out[0] = *(DWORD*)(tbl + 0x1024);
+    out[1] = (DWORD)(uintptr_t)(tbl + 0x1024);
+    return out;
+}
+static void* __fastcall FakeIdErase(u8* tbl, void*, void* out, u8* node, void* bucket) {
+    u8** p = (u8**)bucket;
+    while (*p != node) p = (u8**)(*p + 0x10);
+    *p = *(u8**)(node + 0x10);
+    --*(LONG*)(tbl + 0x1028);
+    return out;
+}
+static void IdTestInsert(u8* tbl, u8* node, DWORD lo, DWORD hi) {
+    *(DWORD*)(node + 8) = lo;
+    *(DWORD*)(node + 0xC) = hi;
+    u8** b = (u8**)(tbl + (lo % 0x409) * 4);
+    *(u8**)(node + 0x10) = *b;
+    *b = node;
+    ++*(LONG*)(tbl + 0x1028);
+}
+
+static void TestIdCache() {
+    Ts3nCounters& k = ts3native_counters;
+    static u8 tbl[0x1040];
+    static u8 nodes[3000][0x20];
+    static DWORD simTid;
+    simTid = GetCurrentThreadId();
+    g_idcSimTid = &simTid;
+    g_idcLookupOrig = FakeIdLookup;
+    g_idcEraseOrig = FakeIdErase;
+    g_idcTbl = NULL;
+    *(DWORD*)(tbl + 0x1024) = 0xE11D;  // sentinel value
+    unsigned seed = 777;
+    auto rnd = [&]() { seed = seed * 1103515245u + 12345u; return seed; };
+    for (int i = 0; i < 3000; i++) IdTestInsert(tbl, nodes[i], rnd(), rnd());  // ~3 per bucket, as in play
+    k.idcMode = 1;
+    g_idcVerify = false;
+    // every answer (hit, fill, miss) equals the game's, iterator included
+    auto same = [&](DWORD lo, DWORD hi) {
+        const DWORD id[2] = {lo, hi};
+        DWORD a[2], b[2];
+        const int calls = g_fakeIdLookups;
+        assert(IdcLookupHook(tbl, NULL, a, id) == a);
+        assert(g_fakeIdLookups == calls);  // mode 1 on the sim thread never runs the game's walk
+        FakeIdLookup(tbl, NULL, b, id);
+        assert(a[0] == b[0] && a[1] == b[1]);
+        return a[0];
+    };
+    for (int r = 0; r < 4; r++)
+        for (int i = 0; i < 3000; i += 7) same(*(DWORD*)(nodes[i] + 8), *(DWORD*)(nodes[i] + 0xC));
+    assert(g_idcHits > 1000 && g_idcFills >= 400 && g_idcSteps > 0);
+    assert(same(1, 2) == 0xE11D && g_idcNotFound == 1);  // not in the hash: sentinel, nothing stored
+    assert(same(1, 2) == 0xE11D && g_idcNotFound == 2);
+    // erase drops the entry: the next lookup misses (sentinel), never the freed node
+    u8* victim = nodes[21];
+    const DWORD vlo = *(DWORD*)(victim + 8), vhi = *(DWORD*)(victim + 0xC);
+    assert(same(vlo, vhi) == (DWORD)(uintptr_t)victim);
+    IdcEraseHook(tbl, NULL, NULL, victim, tbl + (vlo % 0x409) * 4);
+    assert(k.idcErases == 1 && same(vlo, vhi) == 0xE11D);
+    // inserted again: found and cached again
+    IdTestInsert(tbl, victim, vlo, vhi);
+    assert(same(vlo, vhi) == (DWORD)(uintptr_t)victim);
+    // erase while the switch is off still clears: switching back on cannot return a stale node
+    k.idcMode = 0;
+    IdcEraseHook(tbl, NULL, NULL, victim, tbl + (vlo % 0x409) * 4);
+    k.idcMode = 1;
+    assert(same(vlo, vhi) == 0xE11D);
+    // the bucket array emptied behind our back (constructor re-run): no hit on a cached node
+    {
+        u8* n = nodes[84];
+        const DWORD lo = *(DWORD*)(n + 8), hi = *(DWORD*)(n + 0xC);
+        assert(same(lo, hi) == (DWORD)(uintptr_t)n);
+        u8** b = (u8**)(tbl + (lo % 0x409) * 4);
+        u8* keep = *b;
+        *b = NULL;
+        assert(same(lo, hi) == 0xE11D);
+        *b = keep;
+    }
+    // Verify: a wrong entry (id still matches, node no longer in the chain) is caught, dropped and the walk's answer returned
+    {
+        u8* n = nodes[99];
+        const DWORD lo = *(DWORD*)(n + 8), hi = *(DWORD*)(n + 0xC);
+        assert(same(lo, hi) == (DWORD)(uintptr_t)n);
+        FakeIdErase(tbl, NULL, NULL, n, tbl + (lo % 0x409) * 4);  // unlinked without our hook
+        g_idcVerify = true;
+        const LONG m = k.idcMismatches;
+        assert(same(lo, hi) == 0xE11D && k.idcMismatches == m + 1 && IdcSlot(lo, hi).node == NULL);
+        g_idcVerify = false;
+    }
+    // other threads and other tables go to the game
+    {
+        const DWORD id[2] = {*(DWORD*)(nodes[5] + 8), *(DWORD*)(nodes[5] + 0xC)};
+        DWORD a[2];
+        int calls = g_fakeIdLookups;
+        simTid = GetCurrentThreadId() + 1;
+        IdcLookupHook(tbl, NULL, a, id);
+        assert(g_fakeIdLookups == calls + 1 && a[0] == (DWORD)(uintptr_t)nodes[5]);
+        simTid = GetCurrentThreadId();
+        static u8 other[0x1040];
+        IdcLookupHook(other, NULL, a, id);
+        assert(g_fakeIdLookups == calls + 2);
+        k.idcMode = 0;
+        IdcLookupHook(tbl, NULL, a, id);
+        assert(g_fakeIdLookups == calls + 3);
+    }
+    IdcPublish(tbl);
+    assert(k.idcObjects == 2998 && k.idcLookupsK == (LONG)(g_idcLookups / 1000));
+    wchar_t ini[MAX_PATH];
+    GetTempPathW(MAX_PATH, ini);
+    wcscat_s(ini, L"ts3n-idc-test.ini");
+    WritePrivateProfileStringW(L"IdCache", L"Enabled", L"0", ini);
+    assert(!ApplyIdCache(ini));
+    DeleteFileW(ini);
+}
+
 int main() {
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -2084,6 +2385,9 @@ int main() {
     TestMonoThread();
     TestLotStream();
     TestVerify();
+    TestJobQueue();
+    TestLotSinCos();
+    TestIdCache();
     puts("selftest ok");
     return 0;
 }

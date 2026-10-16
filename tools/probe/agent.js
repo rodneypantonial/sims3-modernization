@@ -781,6 +781,10 @@ rpc.exports = {
         'vfMonoD71900', 'vfMonoE4BEB0', 'vfMonoInvoke']
         .flatMap(a => ['Main', 'Sim', 'Other', 'OffDevice', 'Us', 'MaxUs'].map(s => `${a}${s}`)),
       'vfRace505620Overlap', 'vfCost799780Startup', 'vfCost799810Startup', 'vfMonoIcNestMax', 'vfMonoIcNestNegCalls'); // 0.10.8: [Verify] v22 (+0x8A8..)
+    if (c.readS32() >= 23) f.push('jqReady', 'jqSimMode', 'jqWorkers', 'jqSimPumps', 'jqSimSkipPasses', 'jqSimSharedJobs', 'jqSimRenderJobs',
+      'jqRenderJobs', 'jqWorkerTids', 'jqWorkerJobs', 'd3dMtReady', 'allocDedupe', 'allocDupFrees'); // 0.10.9: native fix batch 2 (+0xBF0..)
+    if (c.readS32() >= 24) f.push('lscReady', 'lscMode', 'lscCallsK', 'lscHitsK', 'lscMismatches', 'idcReady', 'idcMode',
+      'idcLookupsK', 'idcHitsK', 'idcFillsK', 'idcNotFoundK', 'idcStepsK', 'idcErases', 'idcMismatches', 'idcObjects'); // 0.10.10: native fix batch 3 (+0xC24..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

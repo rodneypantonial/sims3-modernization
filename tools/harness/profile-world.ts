@@ -74,11 +74,11 @@ const toggler = (async () => {
   for (let i = 0, on = true; i * Number(values.slice) * 60 < secs; i++, on = !on) {
     await sleep(Math.max(0, at(i * Number(values.slice) * 60) - Date.now()));
     const nativeNames = ['routeworker', 'routebudget', 'routeasync', 'alloc', 'waterjps']; // ts3native's runtime switches, not C# patches
-    const patchNames = abNames.filter(n => !nativeNames.includes(n) && n !== 'heightcache');
+    // ts3native switches that live only as a Ts3nCounters field (no /native parameter): name -> byte offset
+    const counterSwitches: Record<string, number> = { heightcache: 0x1B4, simskipshared: 0xBF4, allocdedupe: 0xC1C, lotsincos: 0xC28, idcache: 0xC3C };
+    const patchNames = abNames.filter(n => !nativeNames.includes(n) && !(n in counterSwitches));
     if (patchNames.length) await ag('patches', Object.fromEntries(patchNames.map(n => [n, on])));
     for (const n of abNames.filter(n => nativeNames.includes(n))) await get(`native?${n}=${on ? 1 : 0}`);
-    // ts3native switches that live only as a Ts3nCounters field (no /native parameter): name -> byte offset
-    const counterSwitches: Record<string, number> = { heightcache: 0x1B4 };
     for (const n of abNames.filter(n => n in counterSwitches))
       await get(`nativeexport?name=ts3native_counters&offset=${counterSwitches[n]}&value=${on ? 1 : 0}`);
     slices.push({ from: (Date.now() - t0) / 1000, on });
