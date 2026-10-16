@@ -1819,6 +1819,9 @@ static void TestJobQueue() {
     assert(*(DWORD*)(rec + 0x2C) == 0x80000005 && k.jqSimPumps == p0 + 2);
     simTid = 0;
     k.jqSimMode = 0;
+    // #14: one Init bit per worker, clamped to 1-4
+    assert(JqWorkerBits(1) == 1 && JqWorkerBits(2) == 3 && JqWorkerBits(3) == 7 && JqWorkerBits(4) == 0xF && JqWorkerBits(9) == 0xF &&
+           JqWorkerBits(0) == 1);
 }
 
 static void TestVerify() {

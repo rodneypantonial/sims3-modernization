@@ -21,8 +21,9 @@
 //     matching record only, so a private bit on JobThread0 + main would serialise all culls on one thread. #13 removes frame
 //     jobs from the sim pump as a side effect; jqSimRenderJobs checks it.
 
-static const DWORD JQ_VTBL_RUNJOBS = 0x00FD97C8, JQ_RUNJOBS = 0x0059A430, JQ_EXECUTE = 0x00599720;
+static const DWORD JQ_VTBL_RUNJOBS = 0x00FD97C8, JQ_RUNJOBS = 0x0059A430, JQ_EXECUTE = 0x00599720, JQ_INIT_PUSH = 0x005992DD;
 static const u8 kJqExecPrologue[7] = {0x53, 0x55, 0x56, 0x8B, 0x74, 0x24, 0x10};  // push ebx; push ebp; push esi; mov esi,[esp+10h]
+static const u8 kJqInitPush[6] = {0x6A, 0x01, 0x8B, 0xCE, 0xFF, 0xD2};             // push 1; mov ecx,esi; call edx
 static const DWORD kJqRenderFns[5] = {0x006F3C30, 0x006EEB30, 0x006EDA60, 0x006EEB50, 0x006F3C50};
 static const DWORD* g_jqSimTid = (const DWORD*)(uintptr_t)0x011D8A8C;  // sim thread id (game global, 0 until set)
 
@@ -89,6 +90,9 @@ static __declspec(naked) void JqExecStub() {
     }
 }
 
+// JobManager_Init argument for n generic workers (one bit per JobThread%i), n clamped to 1-4.
+static u8 JqWorkerBits(int n) { return (u8)((1u << Clamp(n, 1, 4)) - 1); }
+
 static bool ApplyJobQueue(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     if (!GetPrivateProfileIntW(L"JobQueue", L"Enabled", 0, ini)) { Log("job queue disabled (Enabled=0)"); return false; }
@@ -107,6 +111,18 @@ static bool ApplyJobQueue(const wchar_t* ini) {
                 k.jqReady |= 1;
                 Log("OK   job queue sim pump: vtable slot 0x%08X -> stub (SimSkipShared start %ld)", JQ_VTBL_RUNJOBS, k.jqSimMode);
             }
+        }
+    }
+    // #14: generic worker count, read once by JobManager_Init after DllMain
+    const int workers = GetPrivateProfileIntW(L"JobQueue", L"Workers", 1, ini);
+    if (workers != 1) {
+        u8* p = (u8*)(uintptr_t)JQ_INIT_PUSH;
+        const u8 bits = JqWorkerBits(workers);
+        if (!Matches(p, kJqInitPush, sizeof(kJqInitPush))) Log("SKIP job queue workers: bytes at 0x%08X differ", JQ_INIT_PUSH);
+        else if (Write(p + 1, &bits, 1)) {
+            k.jqReady |= 4;
+            k.jqWorkers = Clamp(workers, 1, 4);
+            Log("OK   job queue workers: JobManager_Init arg 1 -> 0x%X (%ld generic workers)", bits, k.jqWorkers);
         }
     }
     g_jqExecOrig = InstallDetour("ExecuteJob (job queue counters)", JQ_EXECUTE, kJqExecPrologue, sizeof(kJqExecPrologue), (void*)JqExecStub);
