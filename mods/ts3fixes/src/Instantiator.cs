@@ -31,13 +31,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kStuckCheckBusy = false;      // opt-in until measured: the 3 AM stuck check skips Sims held by a bed, chair or other object
         [Tunable] public static bool kFastRefTable = false;        // opt-in until measured: the save serializer's object identity table no longer degrades past 16k objects (RefTable.cs)
         [Tunable] public static bool kCachedReflection = false;    // opt-in until measured: the save serializer answers repeated per-type questions from a per-save cache (CachedReflection.cs)
+        [Tunable] public static bool kMotiveBarImageCache = false; // opt-in until measured: motive bars keep their moodlet images while the moodlet is unchanged (UiCaches.cs)
+        [Tunable] public static bool kBuffGridInPlace = false;     // opt-in until measured: the moodlet grid updates its cells in place unless moodlets were added, removed or changed icon (UiCaches.cs)
+        [Tunable] public static bool kSimNameCache = false;        // opt-in until measured: Sim first/last/full names cached by their stored strings (NameCache.cs)
 
         public const string Version = "0.1.0";
 
         static Instantiator()
         {
             try { Fixes.Apply(); } catch (Exception) { } // never take the game down at startup
-            World.OnWorldLoadFinishedEventHandler += delegate { try { Fixes.StartWatchdog(); } catch (Exception) { } try { Fixes.StartSaveCleanup(); } catch (Exception) { } try { Fixes.ApplyOverwatchStuck(true); } catch (Exception) { } };
+            World.OnWorldLoadFinishedEventHandler += delegate { try { Fixes.StartWatchdog(); } catch (Exception) { } try { Fixes.StartSaveCleanup(); } catch (Exception) { } try { Fixes.ApplyOverwatchStuck(true); } catch (Exception) { } Fixes.ClearNameCache(); };
         }
     }
 }

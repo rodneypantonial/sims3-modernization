@@ -38,6 +38,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStuckCheckBusy value="False" />
     <kFastRefTable value="False" />
     <kCachedReflection value="False" />
+    <kMotiveBarImageCache value="False" />
+    <kBuffGridInPlace value="False" />
+    <kSimNameCache value="False" />
   </Current_Tuning>
 </base>
 `;
