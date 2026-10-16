@@ -55,6 +55,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Autonomy off-thread verdict (docs/59 §3, 2026-10-16, static estimates):** A = in-place caches on the sim thread (per-search IC results, failed Test results for a few ticks, lot Sim array, meta list copy, Sims-at-home count): GO, ~5-20 ms/s. B = snapshot built and scored on the sim thread as a Verify-only check: GO with conditions (0 mismatches over 10k searches on BP/SV/IP). C = worker scoring an allow-list: NO-GO until `[MonoThread]` steps 1-5 pass in game and B passes; offload step only (~-25 to +2 ms/s); needs a native incremental snapshot builder and an allow-list from a full managed call graph per definition. D = widen: revisit after C.
 
+**Emulator harness (tools/emu, docs/63, 2026-10-16):** `python tools/emu/run.py --self-check` passes on master: `HashStringFNV64_W 0x7CFE40` 312/312, `Lot_WorldToLocal2D 0xAB8540` 438/438 bit-exact (100% blocks), RefPack decode `0x4EB3B0` 212/212 (66/66 blocks). All three touch no `.data` globals for the tested inputs (pure; RefPack safe on any thread). For fix #11 (per-lot sin/cos cache): the cached sin/cos must be rounded to float32 to stay bit-exact; the `-s` term comes from the `-0.0` constant at `0xF988F0`. RefPack returns the header size even on a short stream and 0 for an empty resource (0 is not an error signal). Needs `pip install unicorn capstone`.
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
