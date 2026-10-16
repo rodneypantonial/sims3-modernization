@@ -264,3 +264,18 @@ Same columns as §3. Rows 1-2 have v22 keys (rule written for `verify-verdicts.t
 | I-72-3 | 72 §2 | In normal mode the renderer only ever sees the newest 2 published frames; a publish at the cap overwrites one snapshot unseen | not built: count `0x593600` calls that find the count at the cap | queue dropped-frames | overflows ~= published - consumes | - |  |
 | I-72-4 | 72 §2 | Consume early returns (lock busy, newer slot not ready) are rare | not built: count the two early exits of `0x693780` | queue dropped-frames | < 1% of consume calls | - |  |
 | I-72-5 | 72 §4 C3, 41 P1 | Render-clock clamps (motion holds on the newest frame) rise with long sim iterations | not built: count consumes where `0x693660` set `+8`, per second next to `maxIterMs` | queue dropped-frames | clamp share correlates with `maxIterMs` | - |  |
+
+## 8. Additions 2026-10-16 (docs/74, script hot spots)
+
+Same columns as §3. Rows 1-2 are settled from the trusted 2026-10-16 managed samples (`s3pp-cache` PASS halves + `mainstack`, BP). The others need the docs/74 hooks built (fix build) or a profile run with the managed sampler (`sampler`); none are in verify.json.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-74-1 | 74 §3 | `Stereo.AddEnjoyingMusicCallback`'s cost is the `GetType()` type-hash lookup in `RemoveInteractionByType`, already removed by S3PP `MonoTypeEHashProbe` + `MonoIsinstCache` | sampler: share with the S3PP caches on vs off | - | off >> on | - | confirmed (s3pp-cache-2026-10-16 PASS: 1.92% off (13 of 17 with `Object.GetType` leaf) vs 0.11% on; mainstack 0.51%) |
+| I-74-2 | 74 §4 | In the 2026-10-16 runs the motive bar image and name caches were off (hooks pass through) | sampler: `MotiveBar.UpdateOrig` / `FirstOrig` below the hooks with `LoadUIImage` / localization leaves | - | original paths present | - | confirmed (s3pp-cache-on PASS: 3 image-load and 4 name samples under the pass-through hooks) |
+| I-74-3 | 74 §6.1 | A per-tick active-household lot set gives the same `CalculateDetailPriority` answer as the game, except a lot change mid-tick | fix build: verify switch counts mismatches | detail-priority-cache | 0 mismatches, or only logged mid-tick lot changes | - |  |
+| I-74-4 | 74 §6.1 | `Lot.UpdateDetailPriority` falls from 1.0-2.8% to below 0.3% of sim samples with the lot set | sampler: in-load A/B on `detailprio` | detail-priority-cache | share drops >= 80% | - |  |
+| I-74-5 | 74 §6.2 | Most `Cane.SimRequiresCaneWalk` calls come with a style other than Run/FastWalk/FastJog/Jog/FastRun | fix build: early-out vs pass-through counters | cane-early-out | early-outs > 50% of calls | - |  |
+| I-74-6 | 74 §6.3 | `Lot.GetHoursOfOperation` is called more than once per lot per sim tick, so a tick memo hits | fix build: memo hit/miss counters + verify mismatches | hours-memo | hits > misses, 0 mismatches | - |  |
+| I-74-7 | 74 §5 | The `TooltipManager` task is created before ts3fixes patches methods, so `Simulate` cannot be patched in place | fix build: `ts3fixes.applied` line for the tooltip patch after one load | tooltip-throttle | patch refused as already compiled (then use the restart fallback) | - |  |
+| I-74-8 | 74 §5 | Polling tooltips every 100 ms with a still cursor removes ~70% of `TooltipManager.Simulate`'s cost | sampler: in-load A/B on `tooltipthrottle`, cursor at rest | tooltip-throttle | share drops >= 60%; walks skipped >> walks run | - |  |
