@@ -39,6 +39,7 @@ Static map of how TS3W.exe (Steam 1.67) loads textures, which D3D9 pools it uses
 | `0x619C80` / `0x619910` / `0x619980` | `Texture_Create2D` / `…Cube` / `…Volume` | Fill the 0x34-byte texture object, then `Texture_CreateD3D` | [verified] |
 | `0x618D50` | `Texture_FlagsToUsagePool` | Engine flags to `D3DUSAGE`/`D3DPOOL` (§4) | [verified] |
 | `0x619540` | `Texture_CreateD3D` | **The only** `CreateTexture` / `CreateCubeTexture` / `CreateVolumeTexture` site (device slots `0x5C`/`0x64`/`0x60`) | [verified] |
+| `0x619770` | `Texture_ClampToCaps` | Rounds width and height up to a power of two when the caps need it and clamps them to the caps maximum; no device call. **Not texture creation** (docs/43 corrects docs/37 and this doc). The device-touching IC helper is `0x618570` `Texture_FillLevels` (lock, fill, unlock per level); `LoadUIImage` reaches only `0x619770`, the thumbnail ICs reach both | [verified, docs/43] |
 | `0x619AB0` / `0x619DB0` | `Texture_EstimateBytes` / `Texture_CacheSizeBytes` | Pixel bytes for all mips and faces / size reported to the ResourceCache | [verified] |
 | `0x6196B0` / `0x60EDA0` | `Texture_ReleaseD3D` / `GraphicsDevice_UnbindTexture` | Unbind from the 16 cached sampler stages, `Release` | [verified] |
 | `0x60EC10` | `GraphicsDevice_UpdateTexture` | `IDirect3DDevice9::UpdateTexture` (slot `0x7C`) | [verified] |
