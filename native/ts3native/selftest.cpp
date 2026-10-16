@@ -1292,6 +1292,100 @@ static void TestHeightCache() {
     g_hc = NULL;
 }
 
+// --- [TerrainGrave] (H6 S3a): the game's PhysShape_Release bytes under our detour, called from a fake swap site ---
+static int g_tgDtors;
+static void* g_tgLastDtor;
+static void __fastcall TgFakeDtor(void* self, void*, int flag) { g_tgDtors++; g_tgLastDtor = self; assert(flag == 1); }
+static void* g_tgFakeVtbl[1] = {(void*)TgFakeDtor};
+struct TgShape { void** vtbl; u8 pad[0x48]; LONG count; };  // count at +0x4C
+static_assert(offsetof(TgShape, count) == 0x4C, "shape layout");
+static volatile LONG g_tgSeenInFlight;
+static double __fastcall TgFakeRay(void*, void*, float, float) { g_tgSeenInFlight = g_tgInFlight; return 1.0; }
+
+static void TestTerrainGrave() {
+    Ts3nCounters& k = ts3native_counters;
+    // PhysShape_Release 0x682760 as in the exe [verified disassembly]: add [ecx+4Ch],-1; push esi; mov esi,[ecx+4Ch];
+    // jne +8; mov eax,[ecx]; mov edx,[eax]; push 1; call edx; mov eax,esi; pop esi; ret
+    static const u8 kRelease[] = {0x83, 0x41, 0x4C, 0xFF, 0x56, 0x8B, 0x71, 0x4C, 0x75, 0x08, 0x8B, 0x01, 0x8B, 0x10, 0x6A, 0x01,
+                                  0xFF, 0xD2, 0x8B, 0xC6, 0x5E, 0xC3};
+    u8* code = (u8*)VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    u8* rel = code;
+    memcpy(rel, kRelease, sizeof(kRelease));
+    // the swap site: ecx = [esp+4]; call rel; ret  (the return address after the call stands for 0xC2A896)
+    u8* swap = code + 64;
+    swap[0] = 0x8B; swap[1] = 0x4C; swap[2] = 0x24; swap[3] = 0x04;
+    swap[4] = 0xE8;
+    *(LONG*)(swap + 5) = (LONG)(rel - (swap + 9));
+    swap[9] = 0xC3;
+    typedef void(__cdecl* SwapFn)(void* shape);
+    typedef LONG(__fastcall* RelFn)(void* shape, void*);
+    const SwapFn Swap = (SwapFn)(void*)swap;
+    const RelFn Release = (RelFn)(void*)rel;
+    g_tgSwapRet = (DWORD)(uintptr_t)(swap + 9);
+    g_tgTramp = InstallDetour("graveyard release", (DWORD)(uintptr_t)rel, kTgPrologue, sizeof(kTgPrologue), (void*)TgStub);
+    assert(g_tgTramp);
+    static TgShape shapes[70];
+    for (TgShape& s : shapes) { s.vtbl = g_tgFakeVtbl; s.count = 1; }
+
+    // other callers and the shared count: the game's release (count 2 -> 1, returns the new count, no destructor)
+    shapes[0].count = 2;
+    assert(Release(&shapes[0], NULL) == 1 && g_tgDtors == 0);
+    // switch off: the swap frees at once; with a ray in flight that free is a race
+    k.tgMode = 0;
+    Swap(&shapes[0]);
+    assert(shapes[0].count == 0 && g_tgDtors == 1 && g_tgLastDtor == &shapes[0] && k.vfRtGraveRaces == 0);
+    g_tgInFlight = 1;
+    Swap(&shapes[1]);
+    assert(g_tgDtors == 2 && k.vfRtGraveRaces == 1);
+    shapes[2].count = 2;  // shared: not freed, not a race
+    Swap(&shapes[2]);
+    assert(g_tgDtors == 2 && shapes[2].count == 1 && k.vfRtGraveRaces == 1);
+    // switch on: parked (count untouched, no destructor) until a rebuild entry sees no ray in flight
+    k.tgMode = 1;
+    Swap(&shapes[3]);
+    assert(shapes[3].count == 1 && g_tgDtors == 2 && k.vfRtGraveParked == 1 && k.vfRtGraveHeld == 1 && k.vfRtGraveRaces == 1);
+    assert(Release(&shapes[4], NULL) == 0 && g_tgDtors == 3);  // not the swap: the game's release even when on
+    TgOnSwap();  // a ray is in flight: nothing released
+    assert(g_tgDtors == 3 && k.vfRtGraveHeld == 1 && k.vfSwaps == 1 && k.vfSwapsInRay == 1);
+    g_tgInFlight = 0;
+    TgOnSwap();
+    assert(g_tgDtors == 4 && g_tgLastDtor == &shapes[3] && shapes[3].count == 0 && k.vfRtGraveFreed == 1 && k.vfRtGraveHeld == 0 &&
+           k.vfSwaps == 2 && k.vfSwapsInRay == 1);
+    // ring full: the 65th park waits for no ray, drains the 64, then parks itself
+    for (int i = 5; i < 69; i++) Swap(&shapes[i]);
+    assert(k.vfRtGraveHeld == 64 && g_tgDtors == 4);
+    Swap(&shapes[69]);
+    assert(k.vfRtGraveSpins == 1 && g_tgDtors == 68 && k.vfRtGraveFreed == 65 && k.vfRtGraveHeld == 1 && k.vfRtGraveParked == 66);
+    TgOnSwap();
+    assert(g_tgDtors == 69 && g_tgLastDtor == &shapes[69] && k.vfRtGraveHeld == 0);
+    // switching off with nothing parked: back to the game's release
+    k.tgMode = 0;
+    shapes[0].count = 1;
+    Swap(&shapes[0]);
+    assert(g_tgDtors == 70 && k.vfRtGraveParked == 66);
+
+    // the ray counts itself in flight only while the graveyard is installed
+    const HcFn savedRay = g_hcOrig;
+    g_hcOrig = TgFakeRay;
+    g_tgOn = false;
+    HcOrig(NULL, NULL, 0, 0);
+    assert(g_tgSeenInFlight == 0);
+    g_tgOn = true;
+    assert(HcOrig(NULL, NULL, 0, 0) == 1.0 && g_tgSeenInFlight == 1 && g_tgInFlight == 0);
+    k.heightMode = 1;  // no table (graveyard alone): the switch cannot reach the cache
+    assert(HcHook(NULL, NULL, 0, 0) == 1.0 && g_tgSeenInFlight == 1);
+    k.heightMode = 0;
+    g_tgOn = false;
+    g_hcOrig = savedRay;
+
+    // Verify's release probe is counted inside this stub
+    assert(VfOwnerSlot(TG_RELEASE) == &g_tgVf);
+    g_tgTramp = NULL;  // the detour stays on the test code, which nothing calls again
+    assert(!VfOwnerSlot(TG_RELEASE));
+    memset(&k.tgReady, 0, offsetof(Ts3nCounters, vfRtGraveHeld) + 4 - offsetof(Ts3nCounters, tgReady));
+    k.vfSwaps = k.vfSwapsInRay = 0;
+}
+
 // --- loader lock check: counting on a local section, contention from a second thread ---
 static HANDLE g_ilHeld;
 static DWORD WINAPI IlHolder(void*) {
@@ -2159,7 +2253,7 @@ static void __fastcall FakeW2L(void* lotp, void*, float x, float z, float* outX,
 static void TestLotSinCos() {
     static_assert(offsetof(Ts3nCounters, lscReady) == 0xC24 && offsetof(Ts3nCounters, lscMode) == 0xC28 &&
                   offsetof(Ts3nCounters, lscMismatches) == 0xC34 && offsetof(Ts3nCounters, idcMode) == 0xC3C &&
-                  offsetof(Ts3nCounters, idcObjects) == 0xC5C && sizeof(Ts3nCounters) == 792 * 4, "v24 layout");
+                  offsetof(Ts3nCounters, idcObjects) == 0xC5C && sizeof(Ts3nCounters) >= 792 * 4, "v24 layout");
     Ts3nCounters& k = ts3native_counters;
     g_lscOrig = FakeW2L;
     __declspec(align(16)) static u8 lots[4][0x200];
@@ -2349,7 +2443,179 @@ static void TestIdCache() {
     DeleteFileW(ini);
 }
 
+// --- H6 S2b: gate sites 13-15, exact G11 window, docs/60 §2.2 count-only sites, Verify counted inside an owner stub ---
+// Runs after TestVerify (its role slots point at this thread as the sim thread).
+static void TestRouteSites() {
+    static_assert(offsetof(Ts3nCounters, rgUnlocked2) == 0xC60 && offsetof(Ts3nCounters, rgJob2) == 0xC6C &&
+                  offsetof(Ts3nCounters, rtReady) == 0xC78 && offsetof(Ts3nCounters, vfRtDestroyInJob) == 0xC94 &&
+                  offsetof(Ts3nCounters, vfRtLotIdxRebuildInJob) == 0xCA4 && offsetof(Ts3nCounters, vfRtPendingInJob) == 0xCB4 &&
+                  offsetof(Ts3nCounters, vfRtTeardownInJob) == 0xCD0 && offsetof(Ts3nCounters, g11Plans) == 0xCD4 &&
+                  offsetof(Ts3nCounters, g11End) == 0xCE4 && offsetof(Ts3nCounters, tgReady) == 0xCFC &&
+                  offsetof(Ts3nCounters, tgMode) == 0xD00 && offsetof(Ts3nCounters, vfRtGraveHeld) == 0xD14 &&
+                  sizeof(Ts3nCounters) == 838 * 4, "v25 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.rgUnlocked2, 0, offsetof(Ts3nCounters, vfRtGraveHeld) + 4 - offsetof(Ts3nCounters, rgUnlocked2));
+    const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
+    static DWORD simTid;
+    simTid = me;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = RgFakeAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    k.rgReady = 7;
+    g_rgLock = g_rgLockObj;
+    k.rgOwnerTid = 0;
+    DWORD stack[24] = {};
+    auto reset = [&] { t_rg.n = 0; t_rg.readers = 0; };
+
+    // gate sites 13-15 count in the v25 arrays
+    RgEnter(12, &stack[20]);
+    assert(k.rgUnlocked2[0] == 1 && k.rgJob2[0] == 0 && t_rg.n == 1 && stack[20] == (DWORD)(uintptr_t)RgLeaveThunk);
+    reset();
+    g_callerTid = 1234;
+    RgEnter(14, &stack[20]);
+    assert(k.rgUnlocked2[2] == 1 && k.rgJob2[2] == 1);
+    g_callerTid = 0;
+    reset();
+
+    // G11: plan, then a gate entry closes the window (min(plan, gap) <= both); a second touch adds nothing
+    assert(G11PlanBegin());
+    Sleep(2);
+    G11PlanEnd(true);
+    assert(k.g11Plans == 0 && t_g11.end.QuadPart != 0);
+    Sleep(1);
+    RgEnter(13, &stack[20]);
+    reset();
+    assert(k.g11Plans == 1 && k.g11End[G11_GATE13] == 1 && k.g11PlanUs >= 1000 && k.g11MovableUs > 0 &&
+           k.g11MovableUs <= k.g11PlanUs && k.g11MovableUs <= k.g11GapUs);
+    G11Touch(G11_LOCK);
+    assert(k.g11Plans == 1);
+    // nested plans: the inner one opens nothing and touches inside a plan are ignored
+    assert(G11PlanBegin() && G11PlanBegin());
+    G11Touch(G11_LOCK);
+    G11PlanEnd(true);
+    assert(t_g11.end.QuadPart == 0 && k.g11Plans == 1);
+    G11PlanEnd(true);
+    assert(t_g11.end.QuadPart != 0);
+    // an outermost +0x918 acquire closes it; a recursive one does not count again
+    assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 1 && k.g11End[G11_LOCK] == 1 && k.g11Plans == 2);
+    assert(LockReleaseHook(g_rgLockObj, NULL) == 0);
+    // the next plan closes an open window
+    G11PlanBegin(); G11PlanEnd(true);
+    G11PlanBegin();
+    assert(k.g11End[G11_PLAN] == 1 && k.g11Plans == 3);
+    G11PlanEnd(true);
+    // destroys and quadtree writes on the sim thread close it too (rtsites.cpp)
+    k.rtReady = 1;
+    RtEnter(7, &stack[20]);
+    assert(k.g11End[G11_DESTROY] == 1 && k.g11Plans == 4 && k.vfRtDestroyInJob == 0 && k.vfRtDestroyOffSim == 0);
+    G11PlanBegin(); G11PlanEnd(true);
+    RtEnter(3, &stack[20]);
+    assert(k.g11End[G11_QTWRITE] == 1 && k.g11Plans == 5 && k.vfRtQtWriteInJob == 0);
+    // not the sim thread: no plan window; an unlocked gate entry counts as off-sim
+    simTid = me + 1;
+    assert(!G11PlanBegin());
+    RgEnter(0, &stack[20]);
+    assert(k.vfRtGateOffSim == 1);
+    reset();
+
+    // the worker: quadtree leaves outside a reader are bare; readers push frames (not gate frames)
+    g_workerTid = me;
+    RtEnter(5, &stack[20]);
+    assert(k.vfRtQtBare == 1 && t_rg.n == 0);
+    stack[20] = 0x111; stack[15] = 0x222; stack[8] = 0x333;
+    RtEnter(0, &stack[20]);
+    RtEnter(1, &stack[15]);  // nested reader: one outermost read
+    assert(k.vfRtQtReads == 1 && t_rg.n == 2 && t_rg.readers == 2 && stack[15] == (DWORD)(uintptr_t)RgLeaveThunk);
+    RtEnter(6, &stack[10]);
+    assert(k.vfRtQtBare == 1);
+    const LONG unl0 = k.rgUnlocked[0];
+    RgEnter(0, &stack[8]);  // a gate entry inside a reader is still outermost; the worker is not off-sim
+    assert(k.rgUnlocked[0] == unl0 + 1 && k.vfRtGateOffSim == 1 && t_rg.n == 3 && t_rg.readers == 2);
+    assert(RgLeave() == 0x333 && RgLeave() == 0x222 && t_rg.readers == 1 && RgLeave() == 0x111 && t_rg.n == 0 && t_rg.readers == 0);
+    RtEnter(0, &stack[10]);
+    RtEnter(5, &stack[12]);  // above the reader's slot: the reader frame is dead, so this read is bare
+    assert(k.vfRtQtBare == 2 && t_rg.n == 0 && t_rg.readers == 0);
+    // pending lot updates applied by the worker: ecx = world (pushad slot -2), P = [world+0x95C], flag P+0x10E
+    static u8 world[0xA00], planner[0x200];
+    *(u8**)(world + 0x95C) = planner;
+    stack[18] = (DWORD)(uintptr_t)world;
+    RtEnter(9, &stack[20]);
+    assert(k.vfRtPendingInJob == 0);
+    planner[0x10E] = 1;
+    RtEnter(9, &stack[20]);
+    assert(k.vfRtPendingInJob == 1);
+    RtEnter(8, &stack[20]);
+    assert(k.vfRtLotGridWorker == 1);
+    g_workerTid = savedWorker;
+    RtEnter(9, &stack[20]);  // not the worker: not counted
+    RtEnter(8, &stack[20]);
+    assert(k.vfRtPendingInJob == 1 && k.vfRtLotGridWorker == 1);
+
+    // during a job (Mode 1 caller set): every in-job counter; outside a job none
+    simTid = me;
+    g_callerTid = 1234;
+    for (int i = 2; i < RT_N; i++) if (i != 5 && i != 6) RtEnter(i, &stack[20]);
+    assert(k.vfRtQtWriteInJob == 3 && k.vfRtDestroyInJob == 1 && k.vfRtDestroyOffSim == 0 && k.vfRtLotIdxRebuildInJob[1] == 1 &&
+           k.vfRtDrainSave == 1 && k.vfRtDrainBrd == 1 && k.vfRtDrainLotSave == 1 && k.vfRtDebugSkip == 1 && k.vfRtTeardownInJob == 3);
+    g_callerTid = 0;
+    for (int i = 2; i < RT_N; i++) if (i != 5 && i != 6) RtEnter(i, &stack[20]);
+    assert(k.vfRtQtWriteInJob == 3 && k.vfRtDestroyInJob == 1 && k.vfRtDrainSave == 1 && k.vfRtTeardownInJob == 3);
+    simTid = me + 1;
+    RtEnter(7, &stack[20]);
+    assert(k.vfRtDestroyOffSim == 1);
+    simTid = me;
+    k.rtReady = 0;
+    RtEnter(7, &stack[20]);  // not installed: nothing
+    assert(k.vfRtDestroyOffSim == 1 && k.vfRtDestroyInJob == 1);
+
+    // every stub pushes its own site index and jumps through its own trampoline slot
+    for (int i = 0; i < RT_N; i++) {
+        const u8* s = (const u8*)(void*)kRtStubs[i];
+        const DWORD slot = (DWORD)(uintptr_t)&g_rtTramp[i];
+        bool push = false, jmp = false;
+        for (int j = 0; j < 40; j++) {
+            push |= s[j] == 0x6A && s[j + 1] == i;
+            jmp |= s[j] == 0xFF && s[j + 1] == 0x25 && *(const DWORD*)(s + j + 2) == slot;
+        }
+        assert(push && jmp);
+    }
+
+    // Verify counted inside the owner stub (docs/68 §6 rule 3): the owner table, then a timed thread probe through RtEnter
+    assert(!VfOwnerSlot(0x00939420) && !VfOwnerSlot(0x00628A90));
+    g_rtTramp[7] = (void*)1;
+    g_rgTramp[12] = (void*)1;
+    assert(VfOwnerSlot(0x00939420) == &g_rtVf[7] && VfOwnerSlot(0x00628A90) == &g_rgVf[12] && !VfOwnerSlot(0x00939421));
+    g_rtTramp[7] = g_rgTramp[12] = NULL;
+    int probe = -1;
+    for (int i = 0; i < VF_N; i++) if (kVf[i].at == 0x00939420) probe = i;
+    assert(probe >= 0 && kVf[probe].thr != VF_NONE);
+    k.vfMode = 1;
+    k.rtReady = 1;
+    g_rtVf[7] = probe + 1;
+    const LONG sims = VfSlot(kVf[probe].thr)[1];
+    stack[20] = 0x777;
+    RtEnter(7, &stack[20]);
+    assert(VfSlot(kVf[probe].thr)[1] == sims + 1 && stack[20] == (DWORD)(uintptr_t)VfLeaveThunk && VfRealRet(&stack[20]) == 0x777);
+    assert(VfLeave() == 0x777 && t_vf.n == 0 && VfRealRet(&stack[20]) == (DWORD)(uintptr_t)VfLeaveThunk);
+    g_rtVf[7] = 0;
+    k.vfMode = 0;
+    k.rtReady = 0;
+
+    reset();
+    memset(&t_g11, 0, sizeof(t_g11));
+    k.rgReady = 0;
+    g_rgLock = NULL;
+    g_lockOrig = savedLock;
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 int main() {
+    static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
+    g_rtSimTidSlot = &noSimTid;
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
     Site ok[] = {{(DWORD)(uintptr_t)buf, {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C}, 7, 1},
@@ -2380,11 +2646,13 @@ int main() {
     TestWaterJps();
     TestSaveCompress();
     TestHeightCache();
+    TestTerrainGrave();
     TestIcLock();
     TestRouteGate();
     TestMonoThread();
     TestLotStream();
     TestVerify();
+    TestRouteSites();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

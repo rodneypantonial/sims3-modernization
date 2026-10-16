@@ -919,6 +919,15 @@ rpc.exports = {
       'jqRenderJobs', 'jqWorkerTids', 'jqWorkerJobs', 'd3dMtReady', 'allocDedupe', 'allocDupFrees'); // 0.10.9: native fix batch 2 (+0xBF0..)
     if (c.readS32() >= 24) f.push('lscReady', 'lscMode', 'lscCallsK', 'lscHitsK', 'lscMismatches', 'idcReady', 'idcMode',
       'idcLookupsK', 'idcHitsK', 'idcFillsK', 'idcNotFoundK', 'idcStepsK', 'idcErases', 'idcMismatches', 'idcObjects'); // 0.10.10: native fix batch 3 (+0xC24..)
+    if (c.readS32() >= 25) f.push( // 0.10.11: H6 S2b gate sites 13-15, docs/60 §2.2 closure sites, exact G11 window, S3a terrain graveyard (+0xC60..)
+      ...['lotTableContains', 'exitBuildBuy', 'rebuildLotRouting'].map(k => 'rgUnlocked_' + k),
+      ...['lotTableContains', 'exitBuildBuy', 'rebuildLotRouting'].map(k => 'rgJob_' + k),
+      'rtReady', 'vfRtGateOffSim', 'vfRtQtReads', 'vfRtQtBare', 'vfRtQtWriteInJob', 'vfRtQtWaitUs', 'vfRtQtWaitMaxUs', 'vfRtDestroyInJob',
+      'vfRtDestroyOffSim', 'vfRtDestroyWaitUs', 'vfRtLotGridWorker', ...['Main', 'Sim', 'Worker', 'Other'].map(r => `vfRtLotIdxRebuildInJob${r}`),
+      'vfRtPendingInJob', 'vfRt228WaitUs', 'vfRtDrainSave', 'vfRtDrainBrd', 'vfRtDrainLotSave', 'vfRtDrainWaitUs', 'vfRtDebugSkip',
+      'vfRtTeardownInJob', 'g11Plans', 'g11PlanUs', 'g11MovableUs', 'g11GapUs',
+      ...['Lock', 'Gate', 'Gate13', 'Destroy', 'QtWrite', 'Plan'].map(s => `g11End${s}`),
+      'tgReady', 'tgMode', 'vfRtGraveParked', 'vfRtGraveFreed', 'vfRtGraveSpins', 'vfRtGraveRaces', 'vfRtGraveHeld');
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

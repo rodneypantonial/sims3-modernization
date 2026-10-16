@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.10"
+#define TS3NATIVE_VERSION "0.10.11"
 
 typedef unsigned char u8;
 
@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 792 int32 (v24).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 838 int32 (v25).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -448,8 +448,45 @@ struct Ts3nCounters {
     LONG idcErases;               // +0xC54, EraseNode calls (each drops its cache entry)
     LONG idcMismatches;           // +0xC58, Verify=1: hits the chain walk disagreed with (entry dropped, walk answer returned)
     LONG idcObjects;              // +0xC5C, objects in the hash (service +0x1038), last publish
+    // v25: H6 S2b closure-site measurement ([RouteGate] Sites=1, routegate.cpp + rtsites.cpp, docs/60 §2.2-2.3) and S3a
+    // terrain graveyard ([TerrainGrave], heightcache.cpp, docs/60 §2.2 #2). "Job" = a route-worker plan (Mode 1 sync) or an
+    // async plan runs. *WaitUs fields belong to S3b (the closures that wait) and stay 0 in this build.
+    LONG rgUnlocked2[3];          // +0xC60, rgUnlocked for gate sites 13-15 (0x628A90, 0x835240, 0x835110)
+    LONG rgJob2[3];               // +0xC6C, rgJob for gate sites 13-15
+    LONG rtReady;                 // +0xC78, bit i = rtsites.cpp site i hooked
+    LONG vfRtGateOffSim;          // +0xC7C, outermost unlocked gate entries (sites 1-15) by a thread neither sim nor worker
+    LONG vfRtQtReads;             // +0xC80, worker entries into the quadtree readers 0x6583E0 / 0x83B3A0 (outermost)
+    LONG vfRtQtBare;              // +0xC84, worker entries into the leaves 0x681820 / 0x681E00 outside a reader (must be 0)
+    LONG vfRtQtWriteInJob;        // +0xC88, quadtree mutator calls (0x6823E0, 0x682080, 0x6819B0) while a job runs
+    LONG vfRtQtWaitUs;            // +0xC8C, S3b
+    LONG vfRtQtWaitMaxUs;         // +0xC90, S3b
+    LONG vfRtDestroyInJob;        // +0xC94, ObjectService_DestroyById 0x939420 calls while a job runs
+    LONG vfRtDestroyOffSim;       // +0xC98, 0x939420 calls on a thread other than the sim thread
+    LONG vfRtDestroyWaitUs;       // +0xC9C, S3b
+    LONG vfRtLotGridWorker;       // +0xCA0, worker entries into WorldManager_LotGridLookup 0xC688A0
+    LONG vfRtLotIdxRebuildInJob[4];  // +0xCA4, lot index rebuild 0xC68680 entries during a job: main, sim, worker, other
+    LONG vfRtPendingInJob;        // +0xCB4, worker entries into ApplyPendingUpdates 0x82C420 with P+0x10E set
+    LONG vfRt228WaitUs;           // +0xCB8, S3b
+    LONG vfRtDrainSave;           // +0xCBC, Save_WritePackage 0xAAC110 entries while a job runs (S3b drains there)
+    LONG vfRtDrainBrd;            // +0xCC0, IC_World_BuildRoutingDataImpl 0x78AE40 entries while a job runs
+    LONG vfRtDrainLotSave;        // +0xCC4, RoutingSystem_SaveLot 0x8361B0 entries while a job runs
+    LONG vfRtDrainWaitUs;         // +0xCC8, S3b
+    LONG vfRtDebugSkip;           // +0xCCC, RoutingDebug_FrameUpdate 0x818EA0 entries while a job runs (S3b skips them)
+    LONG vfRtTeardownInJob;       // +0xCD0, 0x829410 / 0x82D140 / 0x8299E0 entries while a job runs (must be 0)
+    LONG g11Plans;                // +0xCD4, sim-thread plans whose free window was closed by a routing touch
+    LONG g11PlanUs;               // +0xCD8, their summed length (Route_PlanLocked on the sim thread, wait included in Mode 1)
+    LONG g11MovableUs;            // +0xCDC, sum of min(plan length, gap to the sim thread's next routing touch)
+    LONG g11GapUs;                // +0xCE0, sum of those gaps, each capped at 1 s
+    LONG g11End[6];               // +0xCE4, what closed the window: +0x918 acquire, gate 1-12, gate 13-15, destroy, quadtree write, next plan
+    LONG tgReady;                 // +0xCFC, 1 = PhysShape_Release 0x682760 and the [HeightCache] stubs carry the graveyard
+    volatile LONG tgMode;         // +0xD00, switch: 0 = the game's release, 1 = park the swap's old shape until no ray runs
+    LONG vfRtGraveParked;         // +0xD04, old cell shapes parked instead of released
+    LONG vfRtGraveFreed;          // +0xD08, parked shapes released later (no ray in flight)
+    LONG vfRtGraveSpins;          // +0xD0C, ring full: waits for the rays in flight to end before the drain
+    LONG vfRtGraveRaces;          // +0xD10, swap releases that freed the shape while a ray was in flight (switch off)
+    LONG vfRtGraveHeld;           // +0xD14, shapes parked now
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -955,6 +992,11 @@ static u8 PlanCached(void* world, void* edx, int* outList, int* starts, int* goa
 
 // [RouteGate] (routegate.cpp): the routing lock world+0x918, set from every plan while the gate measurement is on
 static void* volatile g_rgLock;
+// exact G11 window (docs/18 (3), S2b): what closed a sim-thread plan's free window (index into g11End)
+enum { G11_LOCK, G11_GATE, G11_GATE13, G11_DESTROY, G11_QTWRITE, G11_PLAN };
+static void G11Touch(int kind);
+static bool G11PlanBegin();
+static void G11PlanEnd(bool begun);
 
 static u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent,
                                     DWORD doPlan, u8* opts, int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
@@ -973,7 +1015,9 @@ static u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* s
     const Ts3nCounters& c = ts3native_counters;
     const bool on = (c.workerMode == 1 && c.workerReady) || (c.asyncMode == 1 && c.asyncReady);
     InterlockedIncrement(on ? &ts3native_counters.planOnCalls : &ts3native_counters.planOffCalls);
+    const bool g11 = G11PlanBegin();
     const u8 r = PlanCached(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi, now);
+    G11PlanEnd(g11);
     if (!r) InterlockedIncrement(on ? &ts3native_counters.planOnFails : &ts3native_counters.planOffFails);
     return r;
 }
@@ -1101,7 +1145,10 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline);
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     const LONG r = LockAcquireAsync(lock, edx, deadline);
     if (lock == g_rgLock && r > 0) {
-        if (r == 1) InterlockedIncrement(&ts3native_counters.rgAcquires);
+        if (r == 1) {
+            InterlockedIncrement(&ts3native_counters.rgAcquires);
+            G11Touch(G11_LOCK);
+        }
         ts3native_counters.rgOwnerTid = (LONG)GetCurrentThreadId();
     }
     return r;
@@ -1220,6 +1267,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "gcthreads.cpp"
 #include "iclock.cpp"
 #include "routegate.cpp"
+#include "rtsites.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -1276,7 +1324,7 @@ static void Run(HMODULE self) {
         const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
         keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini), gate);
         if (asyncMode >= 0 && worker && keepLog) InstallAsync(asyncMode);
-        if (gate) InstallRouteGate(g_planOrig != NULL);
+        InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
