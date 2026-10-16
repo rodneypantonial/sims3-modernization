@@ -49,6 +49,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **H6 async routing build order (docs/60 §2, 2026-10-16):** S2b observe-only counters on all 15 gate sites + `vfRt*`; S3a terrain-swap source fix alone (parks the shape on `PhysShape_Release 0x682760` from the swap, frees on main when no ray in flight; also fixes the main-vs-sim race, fix #1); S3b all closures on in sync mode; S4 milestone M1 (async only in live mode, no build/buy/save, no pending lot updates, clean lot index); S5 lift limits one by one. Proxies replaced by worker-held locks (proxy = up to one sim tick). Hook sites shared with `[HeightCache]`/`[Verify]` need one shared stub per address.
 
+**Rule (Rodney, 2026-10-16): mapping is not trusted until checked live.** After every mapping run: (1) add each runtime-checkable claim to the inference ledger (docs/51) with how to test it; (2) add the probe, counter or repro that can check it (`[Verify]` counters with the `vf` naming, agent actions + repros.json), or note why it is static only; (3) run the short `verify` queue and fill the verdicts (`verify-verdicts.ts --write`); (4) fixes build only on confirmed claims, or carry the claim as a stated risk. Open now: ledger rows for docs/52-62 (UI drawing, shaders, strings, input, Mono state/GC/caches, autonomy, routing closures, events, IC safety) are not added yet; the next verify build covers them (e.g. the 6 Mono warm-up counters from docs/58, worker-side `vfRt*` from docs/60 §2, IC safety spot checks of thread use).
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
