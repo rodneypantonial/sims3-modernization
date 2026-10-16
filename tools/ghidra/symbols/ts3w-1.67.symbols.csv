@@ -3153,3 +3153,75 @@ address,name,type,comment
 0x00834370,RoutingWorld_AddDiscourageFootprint,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
 0x00834860,RoutingWorld_RemoveDiscourageFootprint,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
 0x0082F0B0,RoutingWorld_GoalFootprintGather,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00E4BE30,GC_malloc,function,"[verified: bytes match the Steam 1.67 exe] Small-object fast path on GC_objfreelist 0x12226E8 (kind 1), no lock; slow path GC_generic_malloc(lb,1) <docs/57>"
+0x00E4BDC0,GC_malloc_atomic,function,"[verified: bytes match the Steam 1.67 exe] Fast path on GC_aobjfreelist 0x1222EEC (kind 0), no lock <docs/57>"
+0x00E4BF90,GC_malloc_uncollectable,function,"[verified: bytes match the Steam 1.67 exe] Kind 2, GC_uobjfreelist 0x12236F0, adds to GC_non_gc_bytes; host callers only (docs/30 called it mono_gc_malloc) <docs/57>"
+0x00E50DE0,GC_malloc_explicitly_typed,function,"[verified: bytes match the Steam 1.67 exe] GC_eobjfreelist [0x1222404], kind [0x1222464], descriptor stored in the last word <docs/57>"
+0x00E4BCE0,GC_generic_malloc,function,"[verified: function entry in our Ghidra database] Slow path of all four fast paths (callers E4BE30, E4BDC0, E4BF90, E50DE0) <docs/57>"
+0x00E4BBB0,GC_generic_malloc_inner,function,"[verified: function entry in our Ghidra database] Inner small allocation; also used by the finalizer tables and typed init [name inferred] <docs/57>"
+0x00E4BCA0,GC_generic_malloc_inner_ignore_off_page,function,"[unverified: from our docs only] 0x1000 threshold, one caller 0xE4A9E0 [name inferred from Boehm] <docs/57>"
+0x00E4BB50,GC_alloc_large_and_clear,function,"[unverified: from our docs only] Calls GC_alloc_large [name inferred from Boehm] <docs/57>"
+0x00E4BEB0,GC_free,function,"[verified: bytes match the Steam 1.67 exe] Pushes onto the kind free list, adds GC_mem_freed, sets the mark bit; no lock; 10 callers incl. interpreter task teardown <docs/57>"
+0x00E4C1E0,GC_ea_alloc_unmark,function,"[verified: function entry in our Ghidra database] EA edit: every fast path clears the new object's mark bit and stamps hdr+0x18 with GC_gc_no <docs/57>"
+0x00E4C140,GC_set_mark_bit,function,"[unverified: from our docs only] Sets the mark bit of an object [name inferred] <docs/57>"
+0x00E4DBE0,GC_clear_stack,function,"[unverified: from our docs only] Tail of every slow-path return [name inferred from Boehm] <docs/57>"
+0x00E4D910,GC_push_roots,function,"[verified: function entry in our Ghidra database] Static roots 0x122FB14, kind free-list heads, finalizer tables, regs, then hook [0x11949CC] <docs/30, docs/57>"
+0x00E4D5F0,GC_add_roots_inner,function,"[verified: function entry in our Ghidra database] Writes the static root table; callers GC_add_roots, 0xE4EE10, 0xE4A870 <docs/57>"
+0x00E4DC30,GC_base,function,"[unverified: from our docs only] Object base from a pointer, 0 before init [name inferred] <docs/57>"
+0x00E4DD30,GC_get_heap_size,function,"[verified: bytes match the Steam 1.67 exe] mov eax,[0x12225A0]; ret <docs/57>"
+0x00E4DD40,GC_get_free_bytes,function,"[verified: bytes match the Steam 1.67 exe] mov eax,[0x12225B4]; ret <docs/57>"
+0x00E4DD50,GC_write,function,"[unverified: from our docs only] gc.log writer, takes GC_write_cs 0x1222580 [name inferred] <docs/30, docs/57>"
+0x00E4DFC0,GC_set_warn_proc,function,"[verified: bytes match the Steam 1.67 exe] Swaps [0x11949C0] <docs/57>"
+0x00E4DFD0,GC_enable,function,"[verified: bytes match the Steam 1.67 exe] GC_dont_gc -= 1, not atomic; via thunk 0xE696B0 <docs/57>"
+0x00E4DFE0,GC_disable,function,"[verified: bytes match the Steam 1.67 exe] GC_dont_gc += 1, not atomic; via thunk 0xE696A0 <docs/57>"
+0x00E4DFF0,GC_new_free_list_inner,function,"[unverified: from our docs only] Called by GC_init_explicit_typing [name inferred] <docs/57>"
+0x00E4AAC0,GC_general_register_disappearing_link,function,"[verified: function entry in our Ghidra database] Only caller Mono 0xE696C0 <docs/30, docs/57>"
+0x00E4ABE0,GC_unregister_disappearing_link,function,"[verified: function entry in our Ghidra database] Frees the entry with GC_free [role inferred] <docs/30, docs/57>"
+0x00E4AC60,GC_register_finalizer_inner,function,"[verified: function entry in our Ghidra database] Only via 0xE4AE30 <docs/30, docs/57>"
+0x00E4AE30,GC_register_finalizer,function,"[verified: function entry in our Ghidra database] Wrapper of 0xE4AC60; Mono callers 0xE78630, 0xE786F0, 0xE78E20 <docs/30, docs/57>"
+0x00E4AE60,GC_finalize,function,"[verified: function entry in our Ghidra database] Fills the ready queue [0x11F303C] after a mark <docs/30, docs/57>"
+0x00E4B3E0,GC_should_invoke_finalizers,function,"[verified: bytes match the Steam 1.67 exe] [0x11F303C] != 0 <docs/57>"
+0x00E4B480,GC_notify_or_invoke_finalizers,function,"[verified: function entry in our Ghidra database] Never runs finalizers here (on-demand flag 1, notifier NULL) <docs/30, docs/57>"
+0x00E4A3F0,GC_apply_to_each_object,function,"[verified: function entry in our Ghidra database] Walks all blocks via 0xE4B850; host caller 0xD702A0 <docs/30, docs/57>"
+0x00E4A9A0,GC_push_finalizer_structures,function,"[verified: function entry in our Ghidra database] Pushes both finalizer hash tables [name inferred] <docs/30, docs/57>"
+0x00E4BA10,GC_push_regs,function,"[verified: function entry in our Ghidra database] GC_push_one for 7 registers <docs/30, docs/57>"
+0x00E4D520,GC_push_one,function,"[verified: bytes match the Steam 1.67 exe] cdecl (p) <docs/30, docs/57>"
+0x00E4CEE0,GC_push_all_stack,function,"[verified: bytes match the Steam 1.67 exe] cdecl (lo, hi); only caller 0xD71820 <docs/30, docs/57>"
+0x00E51360,GC_get_next_stack,function,"[unverified: from our docs only] Reads thread-table stack bases <docs/30>"
+0x00E50F90,GC_make_descriptor,function,"[verified: function entry in our Ghidra database] Lazy GC_init_explicit_typing; caller Mono 0xEA1CB0 (vtable setup) <docs/57>"
+0x00E50EC0,GC_init_explicit_typing,function,"[verified: function entry in our Ghidra database] Writes GC_eobjfreelist and GC_explicit_kind <docs/57>"
+0x00E50460,GC_add_ext_descriptor,function,"[unverified: from our docs only] Grows the extended descriptor table with GC_malloc_atomic [name inferred] <docs/57>"
+0x00D71820,ScriptHost_GC_push_other_roots,function,"[verified: function entry in our Ghidra database] EA push_other_roots: VirtualQuery of own stack page, GC_push_all_stack <docs/30, docs/57>"
+0x00D71810,thunk_GC_free,function,[verified: bytes match the Steam 1.67 exe] jmp GC_free <docs/57>
+0x00D71800,ScriptHost_AllocInterpCtxCell,function,"[verified: bytes match the Steam 1.67 exe] GC_malloc_uncollectable(0x28); called by interp_mono_invoke_with_state [role inferred] <docs/57>"
+0x00D71900,ScriptHost_FrameArena_Alloc,function,"[verified: function entry in our Ghidra database] Interpreter frame arena grow: 2 KB typed chunks from global list [0x11EE508], nodes [0x11EE504], no lock <docs/57>"
+0x00D71A20,ScriptHost_FrameArena_Pop,function,"[verified: function entry in our Ghidra database] Arena pop on method exit: chunks back to [0x11EE508], no lock <docs/57>"
+0x00D71B70,ScriptHost_FrameArena_ReleaseAll,function,"[verified: function entry in our Ghidra database] Returns a task's whole arena chain to [0x11EE508] <docs/57>"
+0x00D718A0,ScriptHost_FrameArena_Refill,function,"[verified: function entry in our Ghidra database] 64 chunks of 0x7FC bytes, typed with [0x11F424C]; only caller 0xD71900 <docs/57>"
+0x00E697D0,mono_gc_alloc_fixed,function,"[unverified: from our docs only] GC_malloc or typed; callers domain, threads, GC handle tables [name inferred] <docs/57>"
+0x00E696A0,thunk_GC_disable,function,"[verified: function entry in our Ghidra database] mono_gc_disable [name inferred]; only caller 0xE78780 <docs/57>"
+0x00E696B0,thunk_GC_enable,function,"[verified: function entry in our Ghidra database] mono_gc_enable [name inferred]; only caller 0xE78780 <docs/57>"
+0x00E696C0,mono_gc_weak_link_add,function,"[unverified: from our docs only] Calls GC_general_register_disappearing_link [name inferred] <docs/30, docs/57>"
+0x00E696E0,mono_gc_weak_link_remove,function,"[unverified: from our docs only] Calls GC_unregister_disappearing_link [name inferred] <docs/57>"
+0x00E78780,mono_gchandle_alloc_handle,function,"[verified: function entry in our Ghidra database] GC handle table grow/insert; no critical section taken [name inferred] <docs/57>"
+0x00E78DA0,mono_gc_init,function,"[verified: function entry in our Ghidra database] Inits 3 sections 0x11F42F0/0x11F42D4/0x11F4314, registers two roots [name inferred] <docs/57>"
+0x00E52DD0,interp_free_task_state,function,"[unverified: from our docs only] Task state teardown: GC_free, arena release [name inferred] <docs/57>"
+0x01234320,GC_allocate_ml,data,"[verified: bytes match the Steam 1.67 exe] Boehm allocation lock: initialised in GC_init_public, never entered <docs/57>"
+0x01222580,GC_write_cs,data,"[verified: function entry in our Ghidra database] Taken only by GC_stop_world and GC_write <docs/30, docs/57>"
+0x012226E8,GC_objfreelist,data,[verified: bytes match the Steam 1.67 exe] Kind 1 free lists (513 words) <docs/57>
+0x01222EEC,GC_aobjfreelist,data,[verified: bytes match the Steam 1.67 exe] Kind 0 (pointer-free) free lists <docs/57>
+0x012236F0,GC_uobjfreelist,data,[verified: bytes match the Steam 1.67 exe] Kind 2 (uncollectable) free lists <docs/57>
+0x01222404,GC_eobjfreelist,data,[verified: bytes match the Steam 1.67 exe] Pointer to the explicitly typed free lists <docs/57>
+0x01222464,GC_explicit_kind,data,[verified: bytes match the Steam 1.67 exe] Kind index for typed objects <docs/57>
+0x012225D4,GC_mem_freed,data,[verified: bytes match the Steam 1.67 exe] Added to by GC_free [name inferred] <docs/57>
+0x011F2F8C,GC_non_gc_bytes,data,[verified: bytes match the Steam 1.67 exe] Uncollectable bytes <docs/57>
+0x01194868,GC_obj_kinds,data,"[verified: bytes match the Steam 1.67 exe] Kind table, 0x14 per kind (+0 free list) <docs/57>"
+0x0122FB14,GC_static_roots,data,"[verified: bytes match the Steam 1.67 exe] Root table, 0xC per entry, count [0x11F3084] <docs/57>"
+0x011EE508,ScriptHost_FrameArena_FreeChunks,data,[verified: bytes match the Steam 1.67 exe] Global circular list of free 2 KB arena chunks <docs/57>
+0x011EE504,ScriptHost_FrameArena_SpareNodes,data,[verified: bytes match the Steam 1.67 exe] Global list of spare arena list nodes <docs/57>
+0x011F424C,ScriptHost_FrameArena_ChunkDescr,data,[verified: bytes match the Steam 1.67 exe] Typed descriptor of arena chunks (set by 0xE69570) <docs/57>
+0x011F4120,GC_world_stopped,data,[verified: bytes match the Steam 1.67 exe] Set by GC_stop_world <docs/30; docs/57>
+0x011949CC,GC_push_other_roots_hook,data,[verified: bytes match the Steam 1.67 exe] Read at 0xE4D9DC; static value 0xE4EF90 <docs/30; docs/57>
+0x011F303C,GC_finalize_now,data,[verified: bytes match the Steam 1.67 exe] Finalizer ready queue <docs/30; docs/57>
+0x011F3028,GC_finalize_on_demand,data,[verified: bytes match the Steam 1.67 exe] Set to 1 by Mono init <docs/30; docs/57>
+0x011F3044,GC_finalizer_notifier,data,[verified: bytes match the Steam 1.67 exe] Never written <docs/30; docs/57>
