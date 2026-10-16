@@ -1,4 +1,6 @@
 using System;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
@@ -28,6 +30,55 @@ namespace Ts3Fixes
             sDetailPrioReady = Patch(typeof(Lot), "CalculateDetailPriority", Type.EmptyTypes, typeof(DetailPriorityHook), "CalcHook", "CalcOrig");
             sCaneEarlyReady = Patch(typeof(Sims3.Gameplay.Objects.Cane), "SimRequiresCaneWalk", new Type[] { typeof(Sim), typeof(Sim.WalkStyle) }, typeof(CaneEarlyOutHook), "RequiresHook", "RequiresOrig");
             sHoursMemoReady = Patch(typeof(Lot), "GetHoursOfOperation", new Type[] { typeof(float).MakeByRefType(), typeof(float).MakeByRefType() }, typeof(HoursMemoHook), "HoursHook", "HoursOrig");
+            // docs/74 I-74-7: was the tooltip task already running when the patches went in? Logged for the first load.
+            try
+            {
+                MethodInfo sim = typeof(Sims3.UI.TooltipManager).GetMethod("Simulate", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                AppliedLog().Add("TooltipManager.Simulate at patch time: " + (Marshal.ReadInt32(new IntPtr(sim.MethodHandle.Value.ToInt32() + 0x14)) != 0 ? "already running" : "not started"));
+            }
+            catch (Exception e) { AppliedLog().Add("TooltipManager.Simulate at patch time: " + e.Message); }
+            sTooltipReady = Patch(typeof(Sims3.UI.UIManager), "GetWindowFromPoint", new Type[] { typeof(Vector2) }, typeof(TooltipThrottleHook), "FromPointHook", "FromPointOrig");
+        }
+
+        static bool sTooltipReady;
+        static readonly PollGate sTooltipGate = new PollGate();
+        static ulong sTooltipTask, sOtherTask;
+        static bool sTooltipKnown, sOtherKnown;
+
+        // True when the running script task is the UI's TooltipManager (its id learned on first sight; one other id cached).
+        static bool InTooltipTask()
+        {
+            ulong t = Simulator.CurrentTask.Value;
+            if (sTooltipKnown && t == sTooltipTask) return true;
+            if (sOtherKnown && t == sOtherTask) return false;
+            bool tip;
+            try { tip = Simulator.GetTask(new ObjectGuid(t)) is Sims3.UI.TooltipManager; } catch (Exception) { tip = false; }
+            if (tip) { sTooltipTask = t; sTooltipKnown = true; } else { sOtherTask = t; sOtherKnown = true; }
+            return tip;
+        }
+
+        // docs/74 §5, switch tooltipthrottle (tuning kTooltipThrottle). The UI's TooltipManager task loops once per sim
+        // tick: it asks UIManager.GetWindowFromPoint for the window under the cursor, then walks that window's parent chain
+        // asking each whether it shows a tooltip (a tooltip-callback lookup and a tooltip-text string read per window).
+        // When the window lookup answers null, the loop just sleeps one tick and changes nothing. So the hook answers null
+        // to the tooltip task only, while the cursor stands on the point of its last walk and less than 100 ms passed:
+        // the walk runs at most ~10 times a second with the mouse at rest, and as before when it moves. Other callers
+        // (drag and drop, build/buy, the interaction queue) always get the game's answer. Tooltips may show or hide up to
+        // 100 ms later. Hooking the window lookup instead of TooltipManager.Simulate avoids replacing a running endless
+        // loop (I-74-7): if the lookup was already compiled at patch time the patch is refused, ts3fixes.applied says so,
+        // and the game runs unchanged. Counters: [88] walks skipped, [89] walks run.
+        public static class TooltipThrottleHook
+        {
+            public static Sims3.UI.WindowBase FromPointHook(Vector2 pos)
+            {
+                if (!sTooltipReady || !ShortcutOn("tooltipthrottle")) return FromPointOrig(pos);
+                int now = System.Environment.TickCount;
+                if (sTooltipGate.Skip(pos.x, pos.y, now) && InTooltipTask()) { PatchCounters()[88]++; return null; }
+                Sims3.UI.WindowBase w = FromPointOrig(pos);
+                if (InTooltipTask()) { sTooltipGate.Ran(pos.x, pos.y, now); PatchCounters()[89]++; }
+                return w;
+            }
+            public static Sims3.UI.WindowBase FromPointOrig(Vector2 pos) { return null; } // receives Sims3.UI.UIManager.GetWindowFromPoint's original header
         }
 
         static bool sCaneEarlyReady;

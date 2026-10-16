@@ -2419,5 +2419,56 @@
       "minutes": 2
     },
     "expect": "switch on: caneearly_skipped rises, the ratio skipped/(skipped+passed) is the share of the 0.75% saved; by eye (optional, by hand): an elder with a cane in use still uses the cane walk when told to run or jog; no script errors, no stuck Sims"
+  },
+  {
+    "id": "tooltip-throttle",
+    "bug": "TooltipManager.Simulate walks the window chain under the cursor every sim tick (~33-44/s), reading each window's tooltip text through a string IC, even while the cursor rests: 0.61% of managed samples (docs/74 §5)",
+    "fix": "ts3fixes ScriptHotSpots.cs TooltipThrottleHook on Sims3.UI.UIManager.GetWindowFromPoint (switch tooltipthrottle, tuning kTooltipThrottle, default off): answers null to the tooltip task only while the cursor stands on its last walked point for < 100 ms (the game's loop then just sleeps a tick); other callers unchanged. Counters only: the harness never moves the mouse",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "waitS": 1,
+        "note": "applied: GetWindowFromPoint ok and 'TooltipManager.Simulate at patch time' (I-74-7)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "tooltipthrottle": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "cursor at rest: tooltipthrottle_walks ~10/s, tooltipthrottle_skipped ~ the rest of the ticks"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "tooltipthrottle": false
+        },
+        "waitS": 30,
+        "note": "B half: walks every tick; counters flat"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "tooltipthrottle_skipped",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "applied lists UIManager.GetWindowFromPoint: ok (if refused: the task ran before the mod loaded; fix stays inert, game unchanged); switch on: tooltipthrottle_walks ~10 per second, tooltipthrottle_skipped ~70-77% of passes; by eye (Rodney, by hand): HUD tooltips still show after ~1.5 s, hide on leave and after 15 s"
   }
 ]

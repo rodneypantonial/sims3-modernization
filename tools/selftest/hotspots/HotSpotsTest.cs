@@ -1,7 +1,7 @@
 // Usage: node tools/selftest/hotspots/run.ts  (compiles this with mods/ts3fixes/src/TickMemo.cs)
 // Offline self-check of TickMemo.cs: the per-tick stamp rules shared by the docs/74 memos, the reference set behind
-// the detail-priority lot set and the hours-of-operation memo (outputs written only on a true answer), each checked
-// against a plain model on random call sequences. Exit code 1 on failure.
+// the detail-priority lot set, the hours-of-operation memo (outputs written only on a true answer) and the tooltip
+// poll gate, each checked against fixed cases or a plain model on random call sequences. Exit code 1 on failure.
 using System;
 using System.Collections.Generic;
 using Ts3Fixes;
@@ -103,11 +103,31 @@ static class HotSpotsTest
         Check(hits > 10000, "hours memo hits " + hits);
     }
 
+    static void GateRules()
+    {
+        PollGate g = new PollGate();
+        Check(!g.Skip(10, 20, 0), "never ran: walk");
+        g.Ran(10, 20, 1000);
+        Check(g.Skip(10, 20, 1000), "same point, 0 ms: skip");
+        Check(g.Skip(10, 20, 1099), "same point, 99 ms: skip");
+        Check(!g.Skip(10, 20, 1100), "same point, 100 ms: walk");
+        Check(!g.Skip(10.5f, 20, 1050), "cursor moved: walk");
+        Check(!g.Skip(10, 20, 900), "clock went back: walk");
+        g.Ran(10, 20, int.MaxValue - 20);
+        Check(g.Skip(10, 20, unchecked(int.MaxValue + 30)), "wrap: 50 ms later skips");
+        // a resting cursor polled every 25 ms (a ~40 ticks/s loop) walks about every 100 ms
+        g = new PollGate();
+        int walks = 0;
+        for (int t = 0; t < 10000; t += 25) if (!g.Skip(5, 5, t)) { walks++; g.Ran(5, 5, t); }
+        Check(walks >= 99 && walks <= 101, "resting cursor walks " + walks + " in 10 s");
+    }
+
     static int Main()
     {
         StampRules();
         RefSetModel();
         HoursModel();
+        GateRules();
         Console.WriteLine(sFails == 0 ? "hotspots selftest: PASS" : "hotspots selftest: FAIL (" + sFails + ")");
         return sFails == 0 ? 0 : 1;
     }

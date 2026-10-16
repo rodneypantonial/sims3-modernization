@@ -49,6 +49,25 @@ namespace Ts3Fixes
         }
     }
 
+    // A poll that may be skipped while its input point stands still: Skip is true when the last run was at the same
+    // point less than PeriodMs ago (TooltipManager's window walk under a resting cursor).
+    public sealed class PollGate
+    {
+        public const int PeriodMs = 100;
+        float mX, mY;
+        int mLastMs;
+        bool mHas;
+
+        public bool Skip(float x, float y, int nowMs)
+        {
+            if (!mHas || x != mX || y != mY) return false;
+            int age = unchecked(nowMs - mLastMs);
+            return age >= 0 && age < PeriodMs;
+        }
+
+        public void Ran(float x, float y, int nowMs) { mHas = true; mX = x; mY = y; mLastMs = nowMs; }
+    }
+
     // Answers of a bool method with two ref float outputs, per lot id, for one sim tick (Lot.GetHoursOfOperation). A
     // false answer leaves the outputs as the caller passed them, as the game's method does.
     public sealed class HoursMemo
