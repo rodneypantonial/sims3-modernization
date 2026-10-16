@@ -3335,3 +3335,17 @@ address,name,type,comment
 0x005DE360,ModelBuilder_DeletingDtor,function,"[verified: disassembly] ModelBuilder_Dtor then EA_Free when arg bit 0 <docs/67>"
 0x005D7C20,ModelBuilder_Ctor,function,"[verified: xref to vtable 0xFE3DC8] Constructor; callers SimBuilder 0x5DFE70/0x5E3CF0 and SimOutfit 0x5E8770 <docs/42, 67>"
 0x005F0820,SimService_ReleaseRequestRefs,function,"[unverified: name inferred from the disassembly] Called only by SimService_Update; releases request members (+0x1C, +0x20 via vtable +4); last release of a ModelBuilder in crash 2026-10-15 <docs/67>"
+0x00627E00,LotTable_Find,function,"[verified: disassembly] Read-only bucket walk of the lot table (count +8, buckets +4, next node+0x190, 8-byte key at node+0); writes only the caller's iterator <docs/80>"
+0x0062EF30,LotXformA_XY,function,[verified: decompiled] LotTable_GetOrInsert then XY through the lot matrix at entry+0xA0..+0xD8; pure read; steering hot path <docs/80>
+0x0062ED40,LotXformA_XYZ,function,[verified: decompiled] As LotXformA_XY for a 3-vector (z copied) <docs/80>
+0x0062EC00,LotXformB_XY,function,[verified: decompiled] XY through the second lot matrix at entry+0xE0..+0x118; pure read <docs/80>
+0x0062EB40,LotXformB_XYZ,function,[verified: decompiled] As LotXformB_XY for a 3-vector (z copied) <docs/80>
+0x0062FB60,LotTable_GetIfPresent,function,[verified: decompiled] LotTable_Contains then LotTable_GetOrInsert (never inserts); returns the lot graph or 0 <docs/80>
+0x0062FB10,LotTable_GetCellGraph,function,[verified: decompiled] Lot graph per-level cell graph from the vector at entry+0x74 (index minus entry+0x40) <docs/80>
+0x0062F760,LotRouting_PortalsForObject,function,[verified: decompiled] Copies matching portal pointers from entry+0x44 into a vector and AddRefs each through vtable slot 0 (plain refcount) <docs/80>
+0x0062F600,LotRouting_FindFootprintByKey,function,[verified: decompiled] Footprint lookup by key; plain +1/-1 on footprint refcounts <docs/80>
+0x00AB9580,World_SurfaceTypeAtPoint,function,"[verified: decompiled] Surface enum at a point (strings cment, concrete, grass, ...); flag 0x20 goes to RoutingWorld_SurfaceAtPoint <docs/80>"
+0x00834B80,RoutingWorld_SurfaceAtPoint,function,[verified: decompiled] Per-lot footprint query at a point (0x631FD0) then lot graph +0x164; no world+0x918 <docs/80>
+0x008341D0,RoutingWorld_EnsureTerrainFootprints,function,[unverified: name inferred from the decompile] LotTable_GetIfPresent then RoutingWorld_UpdateTerrainFootprints when needed (takes world+0x918) <docs/80>
+0x008693E0,FootstepAudio_Surface,function,"[unverified: name inferred from strings Audio/TempObjectList, puddle] Calls World_SurfaceTypeAtPoint with flags 0x27; from vtable 0x1029664 entry 0x86C000 <docs/80>"
+0x0082E340,RoutingWorld_BlockerCheck2d,function,[verified: decompiled] Lot transforms then 0x631E20 portal-check gather and Realm_RangeQuery; no world+0x918; from IC_RouteManager_RoutingBlockerCheck2d and vtable 0x1045A14 entry 0x970200 <docs/80>
