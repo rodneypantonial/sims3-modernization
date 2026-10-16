@@ -155,3 +155,28 @@ Async START is allowed only when all of the following hold. Otherwise `Route.Pla
 Closures M1 needs anyway, because START cannot rule out their writers: #1 (object moves every tick), #2 (camera driven), #3 and #7 (the gate), #4 (destroys), #6 (a save requested during a job), #9. M1 can do without #5's worker holds, because START refuses a dirty index and counts any dirtying during a job. If `vfRtLotIdxRebuildInJob` or `vfRtPendingInJob` is non-zero in the M1 runs, build #5 before S5. Abort rule for the M1 run: any non-zero `vfRtQtBare`, `vfRtTeardownInJob` or `vfRtGateOffSim`, or any crash in `0x681xxx`, `0x67Exxx` or `0x939xxx`, stops the run (stop-on-error rule).
 
 Names: 4 new rows in `tools/ghidra/symbols/ts3w-1.67.symbols.csv` (tag `<docs/60 §2>`): `Routing_PhysicsRayVertical 0x6583E0`, `LotTable_LotHasPendingUpdate 0x631A60` and `RoutingWorld_ApplyLotUpdate 0x82B590` (both `[unverified]`, named from their use in `ApplyPendingUpdates`), and `WorldManager_MarkLotIndexDirty 0xC5FEC0`.
+
+### 2.5 S5 drain point: travel and world unload (PLAN gap 5)
+
+Static pass 2026-10-16 (Ghidra caller trees and xrefs, script DLL call sites; no live run yet). Closes the "sim-thread entry is not found yet" note in §2.2 #10.
+
+**How a world goes away** [verified: script call sites and native callers]:
+
+- Travel: `TravelDepartureState` -> `GameStates.TransitionToGameStateToInWorld` -> `ToInWorldState` calls `GameUtils.TransitionToLoadWorld`, i.e. `IC_GameUtils_TransitionToLoadWorldImpl 0xEC1180`.
+- Quit, main menu, reload, leave world: `InWorldToQuitState`, `ToMainMenuState`, `ReloadWorldState`, `LeaveInWorldState` call `GameUtils.TransitionToNotInWorld`, i.e. `IC_GameUtils_TransitionToNotInWorldImpl 0xEC11B0`.
+- Native unload: every path ends in `WorldManager_Shutdown 0xC6B780`. Its callers: `WorldManager_LoadWorld 0xC6CF80` (3 sites; the old world goes first, reached from `IC_LoadSaveManager_LoadGame_Impl 0x742AC0` and from `0xC6D970`), `0xEC6F70` (frees the world manager; called from `0xEC750F`, code Ghidra has no function for, in the game state machine) and `0xEC7140` (startup load, failure cleanup).
+- Order inside `0xC6B780` [verified, decompiled]: releases `+0x78`/`+0x7C`, sends message `0x38E3C6C` through `ScriptMessageServer_Get 0x7692C0` (`+0x18`, synchronous) and posts it to the `0x44C470` service, waits on `World/ShutdownFence`, removes every lot from the back (`WorldManager_RemoveLot 0xC65A20`), then releases the world DBs. Nothing is freed before the message.
+- Routing teardown is not a direct callee [verified]: `RoutingWorld_RemoveLot 0x829D50` is reached only from bulldoze and houseboat delete (`0xAB1EB0`), `RoutingWorld_Clear 0x82D140` has no references, and `DestroyPlanners 0x8299E0` has one call at `0x836263`, inside the routing system's unanalysed vtable code near `0x8362F0`. So the routing world is freed through a virtual call during or after `0xC6B780` [inferred: the message `0x38E3C6C` or the lot unload vcall is the trigger; not traced].
+
+**Candidate hooks**
+
+| Role | Address, prologue | Thread | Why |
+|---|---|---|---|
+| **Drain (primary)** | `IC_GameUtils_TransitionToNotInWorldImpl 0xEC11B0` `A1 AC F7 1F 01` (5, `mov eax,[0x11FF7AC]`, clean) | sim [verified: IC] | Script asks for the transition here, then returns; the native teardown runs later from the state machine [inferred: the IC only stores a request, which its size suggests]. Draining here runs on the sim thread, so it can pump the worker's proxies and avoids the main-thread deadlock of §2.2 #10 |
+| **Drain (primary)** | `IC_GameUtils_TransitionToLoadWorldImpl 0xEC1180` starts with `E8 rel32` (5; the trampoline must re-target the call) | sim [verified: IC] | Same for travel |
+| Drain (backup, count first) | `IC_LoadSaveManager_LoadGame_Impl 0x742AC0` `56 E8 rel32` (6, call re-target) | sim [verified: IC] | Reaches `LoadWorld` -> `Shutdown` directly; whether in-world script ever calls it without one of the two ICs above is unknown |
+| Check (count only) | `WorldManager_Shutdown 0xC6B780` `83 EC 08 53 56` (5, `sub esp,8; push ebx; push esi`) | sim via `LoadGame`; `0xEC6F70` path unknown [inferred: main] | Last point before any free. Do not drain here: on the main thread it would deadlock like §2.2 #10 |
+
+Stub at the two ICs: set `g_rtClosing = 1` (START refused, `Route.Plan` stays synchronous), CANCEL and drain every pending job with the pumping wait, then call the original. Clear `g_rtClosing` when the next world init `0x829410` returns. Between the IC and the teardown, script still ticks and may plan routes; they run synchronously. `0xC6B780` counts `vfRtShutdownInJob` (job live, must be 0) and `vfRtShutdownNotClosing` (flag not set, must be 0: catches a path that bypasses both ICs; the startup failure path `0xEC7140` has no jobs and is expected to show up here only at startup). No conflict with S3SS/S3PP listed in docs/68 at these four addresses (check with `tools/hook-sites.ts --check` when built).
+
+**Live verification (ledger I-60-13, I-60-14)**: thread and order probes (vf threads slots with a global sequence number) on `0xEC1180`, `0xEC11B0`, `0x742AC0`, `0xC6B780`, `0x8299E0` and `0x82D140`. Expected per travel and per quit-to-menu: the IC (sim) first, then `0xC6B780`, then the routing teardown; the thread of `0xC6B780` via `0xEC6F70`. Needs new harness repro actions for travel and for save-and-quit-to-menu (none in `repros.json` yet), then the docs/18 S4 case "travel requested during a job" once `[RouteAsync]` exists.
