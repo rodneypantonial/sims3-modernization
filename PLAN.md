@@ -59,6 +59,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **ThreadedObjects stalls (docs/64, 2026-10-16, from existing samples):** slices over 200 ms are 80% single native route searches (`Route_Plan`), run by Sims doing travel interactions (go home, visit lot/community lot, rabbit holes, Go Here With); the 885 ms max is one 862 ms plan. Gangway re-plans (House Boat Fix + game exit path) are 33-38% of plan samples in long slices. Autonomy and SimUpdate are steady per-tick cost, not stalls. Next: cap only retried plans (DoRoute replans, plans to an already-failed lot), skip/reuse gangway re-plans (behaviour spec, no code copy), yield between plans in the ts3fixes `Route.Plan` hook; confirm with a per-task timer at the ThreadedObjects calls `0xD7FA74`/`0xD7FB53` (task id `host+0xBD0`). H6 async routing is the structural fix.
 
+**Lot scoring (docs/65, 2026-10-16):** not a live stutter source: 15-30 µs per call while playing; the 30-116 ms calls are at world load (forced main-view draw `0x6F3C90` via `0xC69FF0` when `Renderer+0x29D` is clear). S3SS Throttle Lot LoD Transitions picks the cheaper branch (`[0x11ECBC0]=1` does the same without S3SS); S3SS also chunks world-load object adds via its `0xAC1130` detour (up to 34 chunks per pump pass, pump max 60 ms). Moving scoring to a worker rejected. `[LotStream]` lot-add µs is not valid with S3SS on (its detour bypasses our timer).
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
