@@ -65,6 +65,10 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Hook conflict map (docs/68, 2026-10-16):** S3SS and S3PP patch from their own threads after ts3native loads, so a shared site means ours installs and theirs silently fails. High: `[Verify]` Costs hook on `0xD7F8B0` disables S3PP's stage profiler and with it its type-lookup speed-up (verify timings are not comparable with S3PP on); planned fix #10 at `0xD81FC3` sits inside the bytes S3SS searches for its 480 TPS/60 FPS limiter: put the pump deadline in the existing `RunJobs` hook instead; fix #29 at `0x59C5B0` = S3PP text-lookup cache (pick one). Medium: MonoThread `GC_add_roots 0xE4D9F0` vs S3PP; `ObjScene`/Verify on `0xABFAC0`/`0x7D2DB0` vs S3SS lot streaming (check the S3SS log once). Rule for new hooks: never write inside bytes another mod searches for; `node tools/hook-sites.ts --check` keeps docs/68 complete.
 
+**Decision (Rodney, 2026-10-16): prefer our fixes; no S3PP fork.** S3PP (GPLv3, sonja92yu) switches each feature in its ini, so where one of our fixes overlaps an S3PP feature and wins its A/B, the installer turns that S3PP feature off (queue field `s3ppIni`) and ships ours; S3PP features we do not replace stay on. Next: inventory S3PP features vs ours (docs/69) and list which ini key to turn off per conflict.
+
+**s3pp-cache queue 2026-10-16: both jobs FAIL, game hung** ~15 s into the 180 s native sampler window (on: 01:21:56 -> died 01:22:12 UTC; off: 01:30:44 -> 01:30:59); no new EA xcpt log. Same in both, so not S3PP-specific. `mainstack` (120 s windows) and `lotstream` (no sampler) passed. Suspect: native simstack sampler deadlock or freeze in longer windows; triage before trusting any 10-min profile.
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
