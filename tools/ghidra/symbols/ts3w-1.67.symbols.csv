@@ -3101,3 +3101,37 @@ address,name,type,comment
 0x00E92150,mono_marshal_load_type_info,function,[verified: assert string] marshal.c load type info; uses TLS [0x11F43C4] <docs/56>
 0x00EA0510,mono_debugger_lock,function,"[verified: mono-debug-debugger.c strings] Enter 0x11F4520, depth++ <docs/56>"
 0x00EA0580,mono_debugger_unlock,function,"[verified: mono-debug-debugger.c strings] depth--, leave 0x11F4520 <docs/56>"
+0x0044CC70,EAMessageServer_ctor,function,"[verified: decompiled] 0xB8-byte EAMessage server: queue (Services/EAMessage/Queue), handler map (Services/EAMessage/Map), options +0xB0..+0xB5 all 1; vtable 0xFA1AF8; used for MessageServer and ScriptMessageServer <docs/61>"
+0x00FA1AF8,EAMessageServer_vtable,data,"[verified: stored by 0x44CC70] +0x18 Send, +0x1C Post, +0x20 PostFn, +0x24/+0x28 AddHandler, +0x2C/+0x30 RemoveHandler, +0x34 ProcessQueueTimed, +0x38 ProcessQueue <docs/61>"
+0x0044C490,EAMessageServer_GetOption,function,"[verified: decompiled] vtable +0x10; options 1-6 = bytes +0xB0..+0xB5 <docs/61>"
+0x0044C520,EAMessageServer_SetOption,function,"[verified: decompiled] vtable +0x14; both server inits call it with (4, 0) <docs/61>"
+0x0044D5A0,EAMessageServer_Send,function,"[verified: decompiled] vtable +0x18 (id, data, handler): synchronous on the caller thread; wildcard -1 handlers then id handlers; with option 1 or 2 copies the list under lock 0xFA1AC0 and calls outside it <docs/61>"
+0x0044CEE0,EAMessageServer_Post,function,"[verified: decompiled] vtable +0x1C: appends (id, data, handler object) to the queue under lock 0xFA1AC0; AddRefs with option 5 <docs/61>"
+0x0044CF80,EAMessageServer_PostFn,function,"[verified: decompiled] vtable +0x20: same as Post with a function callback fn(id, data, ctx) <docs/61>"
+0x0044C5C0,EAMessageServer_AddHandler,function,"[verified: decompiled] vtable +0x24 (handler object, id, refcount, priority) -> +0x44 <docs/61>"
+0x0044C620,EAMessageServer_AddHandlerFn,function,"[verified: decompiled] vtable +0x28 (fn, ctx, id, refcount, priority) -> +0x44 <docs/61>"
+0x0044C690,EAMessageServer_RemoveHandlerThunk,function,"[verified: decompiled] vtable +0x2C and +0x30: jumps to +0x48 <docs/61>"
+0x0044D320,EAMessageServer_ProcessQueueTimed,function,"[verified: decompiled] vtable +0x34 (minCount, maxCount, ms): repeats +0x38 with a GetTickCount budget; only when option 3 is set <docs/61>"
+0x0044D170,EAMessageServer_ProcessQueue,function,"[verified: decompiled] vtable +0x38: pops FIFO under lock, delivers outside it; with option 4 off only the messages queued at entry <docs/61>"
+0x0044C6A0,EAMessageServer_LockUnlock,function,"[verified: decompiled] vtable +0x40 (bool): takes or drops lock 0xFA1AC0 when option 1 is set <docs/61>"
+0x0044D020,EAMessageServer_InsertHandler,function,"[verified: decompiled] vtable +0x44: map id -> list (Services/EAMessage/List), inserted by priority <docs/61>"
+0x0044C9E0,EAMessageServer_RemoveHandler,function,[verified: decompiled] vtable +0x48: removes a handler under lock 0xFA1AC0 <docs/61>
+0x0044C480,MessageServer_Set,function,[verified: writes 0x11B1378] Returns the old value <docs/61>
+0x00FA1AC0,g_EAMessageServerLock,data,"[verified: every EAMessageServer method] One static lock shared by all EAMessage server instances <docs/61>"
+0x005888B0,MessageServerService_Register,function,"[verified: decompiled] Services/MessageServer service id 0x175D9C5, vtable 0xFCBCCC <docs/61>"
+0x00FCBCCC,MessageServerService_vtable,data,"[verified: stored by 0x5888B0] +0x10 Init 0x5887F0, +0x1C main update 0x588890, +0x20 stub <docs/61>"
+0x005887F0,MessageServerService_Init,function,"[verified: decompiled] Creates the EAMessage server, option 4 off, stores g_MessageServer <docs/61>"
+0x00588890,MessageServerService_Update,function,[verified: decompiled] Main-thread service slot +0x1C: g_MessageServer ProcessQueue <docs/61>
+0x00588850,MessageServerService_Slot14,function,"[verified: decompiled] Service slot +0x14: also ProcessQueue [role inferred] <docs/61>"
+0x007692C0,ScriptMessageServer_Get,function,[verified: decompiled] Returns [0x11D4BC0] <docs/61>
+0x007692D0,ScriptMessageServer_Set,function,[verified: writes 0x11D4BC0] <docs/61>
+0x011D4BC0,g_ScriptMessageServer,data,"[verified: written by 0x7692D0 from 0x76B100] Second EAMessageServer instance, queue drained on the sim thread <docs/61>"
+0x0076B540,ScriptServices_Register,function,"[verified: decompiled] Registers Services/Script (0x2957B48) and Services/ScriptMessageServer (0x557F63F2, vtable 0x1007B74) <docs/61>"
+0x01007B74,ScriptMessageServerService_vtable,data,"[verified: stored by 0x76B540] +0x10 Init 0x76B100, +0x18 0x76B160, +0x1C stub, +0x20 sim update 0x76B1A0 <docs/61>"
+0x0076B100,ScriptMessageServerService_Init,function,"[verified: decompiled] Creates the EAMessage server, option 4 off, stores g_ScriptMessageServer <docs/61>"
+0x0076B160,ScriptMessageServerService_Shutdown,function,[verified: decompiled] Clears g_ScriptMessageServer and destroys the server <docs/61>
+0x0076B1A0,ScriptMessageServerService_SimUpdate,function,"[verified: vtable 0x1007B74 slot +0x20] ProcessQueue of the script message server (sim thread); docs/36 listed it as Services/Script <docs/61>"
+0x00599260,Job_SetRefObject,function,"[verified: decompiled] Job (job+8 pointer): AddRef new object, Release old, store; RemoteCall_Dispatch async path keeps the call alive <docs/61>"
+0x00ABD3C0,RemoteMethodCall_Execute,function,"[verified: decompiled] Vtable 0x10650C4 +0x10: calls [call+0x10](byte +0x18, byte +0x19), sets done +0x08 {thiscall, ret} <docs/28, 61>"
+0x00ABD3E0,RemoteMethodCall_ExecuteRemove,function,"[verified: docs/28 hook bytes] Vtable 0x10650D8 +0x10: remove variant <docs/28, 61>"
+0x00AE0710,ScriptMessageServer_FlushCaller,function,"[verified: decompiled] Calls ScriptMessageServer ProcessQueue directly [caller role not traced] <docs/61>"
