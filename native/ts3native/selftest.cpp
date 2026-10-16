@@ -591,7 +591,8 @@ static void TestSaveWrite() {
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     swprintf_s(g_sv, L"%sts3n-selftest-%lu", tmp, GetCurrentProcessId());
-    static u8 info[0x1000];
+    // own page: a static buffer can end at a section edge, where Readable() over the 520-char path fails
+    static u8* const info = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     swprintf_s((wchar_t*)(info + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
     Ts3nCounters& c = ts3native_counters;
 
@@ -646,7 +647,8 @@ static void TestSaveWrite() {
 // --- save flush (phase 10): steps 9 and 11 flushes recorded during the save, replayed by a worker after it ---
 static void TestSaveFlush() {
     Ts3nCounters& c = ts3native_counters;
-    static u8 info[0x1000];
+    // own page: a static buffer can end at a section edge, where Readable() over the 520-char path fails
+    static u8* const info = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     swprintf_s((wchar_t*)(info + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
     c.saveMode = 0;
     g_svName = L"Foo"; g_svTouch = false; g_svReachBackup = true;
@@ -1670,6 +1672,101 @@ static DWORD VfOnOtherThread(int id, DWORD ecx = 0, DWORD a1 = 0, DWORD a2 = 0) 
     return a.ret;
 }
 
+// v22 probes (docs/51 I-52..I-62); this thread is the sim thread, main is me + 1
+static void TestVerifyV22(DWORD me, DWORD* stack) {
+    Ts3nCounters& k = ts3native_counters;
+    assert(*g_vfSimTidSlot == me && *g_vfMainTidSlot == me + 1);
+    // timed thread probes: one sim call each, off the device thread, us total = max
+    static const int kTimed[] = {58, 59, 61, 62, 63, 64, 65, 66, 67, 71, 73, 74, 75, 76, 77, 78, 81, 82};
+    for (int i : kTimed) {
+        assert(kVf[i].thr >= 46 && kVf[i].thr < VF_NSLOT && VfCall(i) == 0x1000u + i);
+        const LONG* s = VfSlot(kVf[i].thr);
+        assert(s == k.vfThread3[kVf[i].thr - 46] && s[0] == 0 && s[1] == 1 && s[2] == 0 && s[3] == 1 && s[5] == s[4]);
+    }
+    // count-only probes (the mid-function cctor slow path, arena grow, GC_free): no time, no frame
+    static const int kCount[] = {60, 83, 84};
+    for (int i : kCount) {
+        assert(kVf[i].kind == VK_COUNT && VfCall(i) == 0x1000u + i && t_vf.n == 0);
+        const LONG* s = VfSlot(kVf[i].thr);
+        assert(s[1] == 1 && s[0] == 0 && s[4] == 0 && s[5] == 0);
+    }
+    // shape release: only the terrain swap's call (return address 0xC2A896) counts
+    assert(VfCall(68) == 0x1044 && VfSlot(VF_SLOT_SHAPEREL)[1] == 0);
+    stack[10] = VF_SWAP_RELEASE_RET;
+    VfEnter(68, &stack[10]);
+    assert(VfSlot(VF_SLOT_SHAPEREL)[1] == 1 && t_vf.n == 0 && stack[10] == VF_SWAP_RELEASE_RET);
+    // shaders: creates before the first world load 0xC6D970 are startup ones
+    g_vfWorldLoaded = 0;
+    VfCall(79);
+    VfCall(80);
+    assert(k.vfShaderStartup[0] == 1 && k.vfShaderStartup[1] == 1);
+    VfCall(38);  // worldLoad
+    VfCall(79);
+    assert(k.vfShaderStartup[0] == 1 && VfSlot(73)[1] == 2 && VfSlot(74)[1] == 1);
+    // pump same pass: a job readied inside a RunJobs pass and executed in it counts once
+    const DWORD jobA = 0xA000, jobB = 0xB000;
+    VfCall(70, 0, jobA);  // outside a pass: not recorded
+    assert(VfSlot(VF_SLOT_READY)[1] == 0);
+    stack[10] = 0xAAA;
+    VfEnter(69, &stack[10]);
+    VfCall(70, 0, jobA);
+    VfCall(4, 0, jobB);
+    VfCall(4, 0, jobA);
+    VfCall(4, 0, jobA);
+    assert(VfSlot(VF_SLOT_READY)[1] == 1 && VfSlot(VF_SLOT_SAMEPASS)[1] == 1 && t_vf.pumpDepth == 1);
+    assert(VfLeave() == 0xAAA && t_vf.pumpDepth == 0 && VfSlot(57)[1] == 1);
+    VfCall(4, 0, jobA);  // after the pass
+    stack[10] = 0xAAA;
+    VfEnter(69, &stack[10]);  // a new pass forgets the old one's jobs
+    VfCall(4, 0, jobA);
+    assert(VfLeave() == 0xAAA && VfSlot(VF_SLOT_SAMEPASS)[1] == 1 && VfSlot(57)[1] == 2);
+    // remote calls: selector 1 = sim (this thread): inline; selector 0 = main: posted
+    VfCall(40, 0, 1, 1);
+    VfCall(40, 0, 0, 1);
+    assert(VfSlot(VF_SLOT_RCINLINE)[1] == 1 && t_vf.syncDepth == 0);
+    // a synchronous post opens a wait: jobs and lot adds run in it count
+    static DWORD callObj[8], otherCall[8];
+    callObj[4] = VF_LOTADD_FN;
+    otherCall[4] = 0x12345678;
+    stack[10] = 0xBBB;
+    stack[11] = 0;
+    stack[12] = 0;
+    VfEnter(40, &stack[10]);
+    assert(t_vf.syncDepth == 1);
+    VfCall(4, 0, jobB);
+    VfCall(72, (DWORD)(uintptr_t)callObj);
+    assert(VfSlot(VF_SLOT_JOBINWAIT)[1] == 1 && VfSlot(VF_SLOT_LOTADDINWAIT)[1] == 1 && VfSlot(65)[1] == 1);
+    assert(VfLeave() == 0xBBB && t_vf.syncDepth == 0);
+    // lot add: only fn 0xAC1130; managed entries and inline re-posts inside it count
+    VfCall(72, (DWORD)(uintptr_t)otherCall);
+    VfCall(85);
+    assert(VfSlot(65)[1] == 1 && VfSlot(VF_SLOT_INVOKE)[1] == 1 && VfSlot(VF_SLOT_LOTADDMANAGED)[1] == 0);
+    stack[8] = (DWORD)(uintptr_t)callObj;  // ecx in the pushad block
+    stack[10] = 0xCCC;
+    VfEnter(72, &stack[10]);
+    assert(t_vf.lotAddDepth == 1);
+    VfCall(86);
+    VfCall(87);
+    VfCall(88);
+    VfCall(40, 0, 1, 1);
+    assert(VfSlot(VF_SLOT_INVOKE)[1] == 4 && VfSlot(VF_SLOT_LOTADDMANAGED)[1] == 3 && VfSlot(VF_SLOT_RCINLOTADD)[1] == 1);
+    assert(VfLeave() == 0xCCC && t_vf.lotAddDepth == 0 && VfSlot(65)[1] == 2 && VfSlot(VF_SLOT_RCINLINE)[1] == 2);
+    // a dropped lot-add frame gives its depth back
+    stack[5] = 0xEEE;
+    stack[3] = (DWORD)(uintptr_t)callObj;
+    stack[12] = 0xFFF;
+    VfEnter(72, &stack[5]);
+    VfEnter(0, &stack[12]);
+    assert(t_vf.lotAddDepth == 0 && t_vf.n == 1 && VfLeave() == 0xFFF);
+    // cursor manager: two threads in Apply at once (self group 4); own nesting does not count
+    stack[10] = 0xDDD;
+    VfEnter(82, &stack[10]);
+    VfCall(82);
+    assert(k.vfOverlapCur == 0);
+    VfOnOtherThread(82);
+    assert(k.vfOverlapCur == 1 && VfLeave() == 0xDDD && g_vfOvIn[4][0] == 0 && g_vfOvIn[4][1] == 0 && t_vf.n == 0);
+}
+
 static void TestVerify() {
     static_assert(offsetof(Ts3nCounters, vfReady) == 0x348 && offsetof(Ts3nCounters, vfMode) == 0x34C && offsetof(Ts3nCounters, vfThread) == 0x350 &&
                   offsetof(Ts3nCounters, vfSwaps) == 0x470 && offsetof(Ts3nCounters, vfIdOffSimRet) == 0x494 && offsetof(Ts3nCounters, vfPkgCalls) == 0x4B4 &&
@@ -1677,8 +1774,11 @@ static void TestVerify() {
                   offsetof(Ts3nCounters, vfUiLock) == 0x510 && offsetof(Ts3nCounters, vfFpsGate) == 0x534 && offsetof(Ts3nCounters, vfSimSlice) == 0x538 &&
                   offsetof(Ts3nCounters, vfDeviceTid) == 0x550 && offsetof(Ts3nCounters, vfLogDropped) == 0x558, "v20 layout");
     static_assert(offsetof(Ts3nCounters, vfReady2) == 0x55C && offsetof(Ts3nCounters, vfThread2) == 0x560 && offsetof(Ts3nCounters, vfOverlap) == 0x890 &&
-                  offsetof(Ts3nCounters, vfFdbPublishes) == 0x8A0 && offsetof(Ts3nCounters, vfFpsLoops) == 0x8A4 && sizeof(Ts3nCounters) == 554 * 4 &&
-                  VF_NSLOT - VF_NT == 34, "v21 layout");
+                  offsetof(Ts3nCounters, vfFdbPublishes) == 0x8A0 && offsetof(Ts3nCounters, vfFpsLoops) == 0x8A4 &&
+                  VF_NSLOT - VF_NT == 68, "v21 layout");
+    static_assert(offsetof(Ts3nCounters, vfReady3) == 0x8A8 && offsetof(Ts3nCounters, vfThread3) == 0x8AC && offsetof(Ts3nCounters, vfOverlapCur) == 0xBDC &&
+                  offsetof(Ts3nCounters, vfShaderStartup) == 0xBE0 && offsetof(Ts3nCounters, vfMonoIcNestNeg) == 0xBEC && sizeof(Ts3nCounters) == 764 * 4 &&
+                  VF_N - VF_LOOP - 1 == 31, "v22 layout");
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
@@ -1724,7 +1824,7 @@ static void TestVerify() {
     // mode 0: every probe passes straight through, nothing counted
     k.vfMode = 0;
     for (int i = 0; i < VF_N; i++) assert(VfCall(i, i == 16 ? B : 0, i == 25 ? VF_UI_LOCK : 0, i == 16 ? (DWORD)(uintptr_t)idLast : 0) == 0x1000u + i);
-    for (const LONG* p = &k.vfThread[0][0]; p <= &k.vfFpsLoops; p++) assert(*p == 0 || p == &k.vfReady2);
+    for (const LONG* p = &k.vfThread[0][0]; p <= &k.vfMonoIcNestNeg; p++) assert(*p == 0 || p == &k.vfReady2 || p == &k.vfReady3);
     assert(t_vf.n == 0 && g_vfRayK == 0);
     k.vfMode = 1;
 
@@ -1736,12 +1836,12 @@ static void TestVerify() {
     }
     // v21 thread probes: slots 12-41 in probe order, the same counting
     for (int i = 27; i < VF_LOOP; i++) {
-        assert(kVf[i].kind == VK_THREAD && kVf[i].thr == VF_NT + i - 27 && VfCall(i) == 0x1000u + i);
+        assert((kVf[i].kind == VK_THREAD || kVf[i].kind == VK_RCALL) && kVf[i].thr == VF_NT + i - 27 && VfCall(i) == 0x1000u + i);
         const LONG* s = VfSlot(kVf[i].thr);
         assert(s == k.vfThread2[i - 27] && s[0] == 0 && s[1] == 1 && s[2] == 0 && s[3] == 1 && s[4] >= 0 && s[5] == s[4]);
     }
-    for (int g = 0; g < VF_NOV; g++) assert(k.vfOverlap[g] == 0 && g_vfOvIn[g][0] == 0 && g_vfOvIn[g][1] == 0);
-    assert(t_vf.n == 0);
+    for (int g = 0; g < VF_NOV; g++) assert(*VfOvCount(g) == 0 && g_vfOvIn[g][0] == 0 && g_vfOvIn[g][1] == 0);
+    assert(t_vf.n == 0 && t_vf.syncDepth == 0);
     mainTid = me;  // now the main thread, which owns the device
     *(DWORD*)(dev + 0x10) = me;
     assert(VfCall(0) == 0x1000 && k.vfThread[0][0] == 1 && k.vfThread[0][3] == 1);
@@ -1867,6 +1967,7 @@ static void TestVerify() {
     assert(VfCall(26) == 0x101A && k.vfFpsGate == 1 && k.vfFpsLoops == 0);
     assert(VfCall(57) == 0x1039 && VfCall(57) == 0x1039 && k.vfFpsLoops == 2 && k.vfFpsGate == 1);
     assert(t_vf.n == 0);
+    TestVerifyV22(me, stack);
 
     // every stub pushes its own probe index (the gate stub has none) and jumps through its own trampoline slot
     for (int i = 0; i < VF_N; i++) {
@@ -1892,6 +1993,14 @@ static void TestVerify() {
     mgr[0] = 0xFFE250; mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 6);
     static u8 *dcp = dc, *svcp = svc, *mgrp = (u8*)mgr, *nul = NULL, *bad = (u8*)(uintptr_t)16;
     g_vfDevCfgSlot = &dcp; g_vfSimSvcSlot = &svcp; g_vfResMgrSlot = &mgrp;
+    static LONG nest = 3;
+    g_vfIcNestSlot = &nest;
+    VfPollOnce();
+    assert(k.vfMonoIcNestMax == 3 && k.vfMonoIcNestNeg == 0);
+    nest = -1;
+    VfPollOnce();
+    assert(k.vfMonoIcNestMax == 3 && k.vfMonoIcNestNeg == 1);
+    nest = 0;
     VfPollOnce();
     assert(k.vfSpeedTreeKB == -1 && k.vfVramMB == 2048 && k.vfSimSlice == 1 && k.vfRcBytesKB == 3072 && k.vfRcFlushKB == 1024 &&
            k.vfRcBudgetMB == 200 && k.vfDeviceTid == (LONG)mainTid);
@@ -1907,7 +2016,7 @@ static void TestVerify() {
     g_vfLog = INVALID_HANDLE_VALUE;
     FILE* fp = NULL;
     assert(_wfopen_s(&fp, path, L"rb") == 0 && fp);
-    static char text[16384];
+    static char text[65536];
     const size_t got = fread(text, 1, sizeof(text) - 1, fp);
     text[got] = 0;
     fclose(fp);
@@ -1921,6 +2030,8 @@ static void TestVerify() {
     assert(strstr(text, "\"kind\":\"overlap\",\"group\":0,\"probe\":\"jobMainCull\"") && strstr(text, "\"probe\":\"routeRay\",\"role\":\"other\""));
     assert(strstr(text, "\"kind\":\"first\",\"probe\":\"jobLock\",\"role\":\"sim\"") && strstr(text, "\"probe\":\"effectUpdate\",\"role\":\"sim\""));
     assert(!strstr(text, "\"probe\":\"texUpload\",\"role\":\"main\""));
+    assert(strstr(text, "\"kind\":\"first\",\"probe\":\"pumpSamePass\",\"role\":\"sim\"") && strstr(text, "\"probe\":\"lotAddManaged\",\"role\":\"sim\""));
+    assert(strstr(text, "\"kind\":\"overlap\",\"group\":4,\"probe\":\"cursorApply\""));
 
     // install in this process: nothing matches the game's bytes, so no probe is hooked
     WritePrivateProfileStringW(L"Verify", L"Enabled", L"0", ini);

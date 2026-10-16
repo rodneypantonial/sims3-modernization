@@ -764,6 +764,14 @@ rpc.exports = {
         .flatMap(a => ['Main', 'Sim', 'Other', 'OffDevice', 'Us', 'MaxUs'].map(s => `vfThr${a}${s}`)),
       'vfRaceSceneOverlap', 'vfRace50AB70Overlap', 'vfRaceR1Overlap', 'vfRace686CC0Overlap', 'vfCostFrameDbPublished',
       'vfCostECAA65Loops'); // 0.10.7: [Verify] v21 (docs/15 [Verify], +0x55C..)
+    if (c.readS32() >= 22) f.push('vfReady3', // thread slots 46-79 in verify.cpp order, each with its group prefix (docs/15 [Verify] v22)
+      ...['vfMonoE85020', 'vfMonoEA1E30', 'vfMonoEA3382', 'vfMonoE51400', 'vfMonoE78780', 'vfMonoE53070', 'vfRt628A90', 'vfRt835240',
+        'vfRt835110', 'vfRt939420', 'vfRt682760', 'vfEv59A430', 'vfEvReadyInPump', 'vfEvPumpSamePass', 'vfEvRcInline', 'vfEvRcInLotAdd',
+        'vfEvJobInSyncWait', 'vfEvLotAddInSyncWait', 'vfEv76B1A0', 'vfThrAC1130', 'vfEvLotAddManaged', 'vfThrC6C290', 'vfThr452D30',
+        'vfThr6916F0', 'vfThr452630', 'vfThr59BDE0', 'vfThr49C5F0', 'vfThr799780', 'vfThr799810', 'vfThrECA350', 'vfThr505620',
+        'vfMonoD71900', 'vfMonoE4BEB0', 'vfMonoInvoke']
+        .flatMap(a => ['Main', 'Sim', 'Other', 'OffDevice', 'Us', 'MaxUs'].map(s => `${a}${s}`)),
+      'vfRace505620Overlap', 'vfCost799780Startup', 'vfCost799810Startup', 'vfMonoIcNestMax', 'vfMonoIcNestNegCalls'); // 0.10.8: [Verify] v22 (+0x8A8..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

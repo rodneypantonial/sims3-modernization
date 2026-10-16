@@ -342,7 +342,7 @@ if (values['self-check']) {
   // the shipped verify queue parses and points at existing repros
   const vq = parseQueue(JSON.parse(readFileSync(H('queues/verify.json'), 'utf8')));
   const rids = new Set((JSON.parse(readFileSync(H('repros.json'), 'utf8')) as { id: string }[]).map(r => r.id));
-  assert.ok(vq.every(j => j.minCounters === 21 && j.ini?.['Verify.Enabled'] === 1 && j.run.profile?.mainstack === 'main' && rids.has(j.run.profile!.repro!) && (j.timeoutMin ?? 60) <= 25));
+  assert.ok(vq.every(j => j.minCounters === 22 && j.ini?.['Verify.Enabled'] === 1 && j.run.profile?.mainstack === 'main' && rids.has(j.run.profile!.repro!) && (j.timeoutMin ?? 60) <= 25));
   assert.deepEqual(vq.map(j => j.save), ['Baseline-BP', 'Baseline-IP']);
   assert.deepEqual(delta({ a: 1, b: 2, s: 'x' }, { a: 4, b: 2, s: 'y' }), { a: 3 });
 

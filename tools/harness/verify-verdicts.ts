@@ -14,7 +14,9 @@
 //   offmain:T         Sim + Other > 0: confirmed; Main only: refuted
 //   both:T            Main > 0 and Sim > 0: confirmed; one side only: review
 //   race:T            any key ending in Race or Overlap > 0: confirmed; all 0: review (not seen is not proof)
-//   max:T<N           largest *MaxUs key < N us: confirmed, else refuted
+//   max:T<N max:T>N   largest *MaxUs key below (<) or above (>) N us: confirmed, else refuted
+//   seen:T            any role key (Main/Sim/Other) of T > 0: confirmed; all 0: review (not seen is not proof)
+//   none:T/D          T's role keys all 0 while D's role keys > 0: confirmed; T > 0: refuted; D = 0: no data
 //   mem:T<N           vfMem*T* bytes < N MB: confirmed, else refuted; a negative value (-1 = no readout) is no data
 //   stackmain:A[-B]   main-thread samples with a frame in function A (FUN_00A) or address range A-B: > 0 confirmed, 0 review
 //   mainshare:A-B>P   share (%) of main samples with a frame in A-B above (>) or below (<) P: confirmed, else refuted
@@ -32,7 +34,7 @@ const keysFor = (c: Counters, t: string) => Object.entries(c).filter(([k, v]) =>
 const role = (k: string) => /main$/i.test(k) ? 'Main' : /sim$/i.test(k) ? 'Sim' : /(other|off|job\w*)$/i.test(k) ? 'Other' : null;
 const show = (ks: [string, number][]) => ks.map(([k, v]) => `${k}=${v}`).join(', ') || 'no vf keys';
 // keys read as they are at the end (not differenced): maxima and levels
-const isLevel = (k: string) => /max|bytes$|ready2?$|mode$|tid$|ret\d+$|objects$|slice$/i.test(k);
+const isLevel = (k: string) => /max|bytes$|ready\d?$|mode$|tid$|ret\d+$|objects$|slice$|startup$/i.test(k);
 
 // one run's vf keys over the live window (see the header); `before` missing: the cumulative `after`
 export function live(before: Counters | null | undefined, after: Counters): Counters {
@@ -58,12 +60,19 @@ export function judge(rule: string, c: Counters, main: string[][]): Verdict {
   const m = rule.match(/^(\w+):(.+)$/);
   if (!m) return { verdict: null, detail: `no rule` };
   const [, kind, arg] = m;
-  if (['main', 'sim', 'offmain', 'both', 'roles', 'cost'].includes(kind)) {
+  if (kind === 'none') {
+    const [t, d] = arg.split('/'), roleSum = (x: string) => keysFor(c, x).reduce((s, [k, v]) => s + (role(k) ? v : 0), 0);
+    if (!d) return { verdict: null, detail: `bad rule ${rule}` };
+    const n = roleSum(t), den = roleSum(d), det = `${show(keysFor(c, t).filter(([k]) => role(k)))}; ${d} calls ${den}`;
+    return { verdict: n > 0 ? 'refuted' : den > 0 ? 'confirmed' : null, detail: den > 0 || n > 0 ? det : `no data (${det})` };
+  }
+  if (['main', 'sim', 'offmain', 'both', 'roles', 'cost', 'seen'].includes(kind)) {
     const ks = keysFor(c, arg), sum = { Main: 0, Sim: 0, Other: 0 };
     for (const [k, v] of ks) { const r = role(k); if (r) sum[r] += v; }
     const d = show(ks), hit = sum.Main + sum.Sim + sum.Other;
     if (kind === 'roles' || kind === 'cost') return { verdict: null, detail: d };
     if (!hit) return { verdict: null, detail: `no data (${d})` };
+    if (kind === 'seen') return { verdict: 'confirmed', detail: d };
     if (kind === 'offmain') return { verdict: sum.Sim + sum.Other > 0 ? 'confirmed' : 'refuted', detail: d };
     if (kind === 'both') return { verdict: sum.Main > 0 && sum.Sim > 0 ? 'confirmed' : null, detail: d };
     const want = kind === 'main' ? 'Main' : 'Sim';
@@ -75,11 +84,11 @@ export function judge(rule: string, c: Counters, main: string[][]): Verdict {
     return { verdict: ks.some(([, v]) => v > 0) ? 'confirmed' : null, detail: show(ks) };
   }
   if (kind === 'max' || kind === 'mem') {
-    const [t, n] = arg.split('<'), lim = Number(n);
+    const op = kind === 'max' && arg.includes('>') ? '>' : '<', [t, n] = arg.split(op), lim = Number(n);
     const ks = keysFor(c, t).filter(([k, v]) => kind === 'max' ? /maxus$/i.test(k) : /^vfmem/i.test(k) && v >= 0);
     if (!ks.length || !Number.isFinite(lim)) return { verdict: null, detail: `no data (${show(keysFor(c, t))})` };
     const v = Math.max(...ks.map(([, x]) => x)), val = kind === 'mem' ? v / 1048576 : v;
-    return { verdict: val < lim ? 'confirmed' : 'refuted', detail: `${show(ks)}${kind === 'mem' ? ` (${val.toFixed(1)} MB)` : ''}` };
+    return { verdict: (op === '>' ? val > lim : val < lim) ? 'confirmed' : 'refuted', detail: `${show(ks)}${kind === 'mem' ? ` (${val.toFixed(1)} MB)` : ''}` };
   }
   if (kind === 'stackmain' || kind === 'mainshare') {
     const r = arg.match(/^([0-9a-f]+)(?:-([0-9a-f]+))?(?:([<>])([\d.]+))?$/i);
@@ -130,6 +139,17 @@ if (values['self-check']) {
   assert.equal(j('race:4B1AE0'), 'confirmed');
   assert.equal(j('max:ABFAC0<1000'), 'confirmed');
   assert.equal(j('max:ABFAC0<100'), 'refuted');
+  assert.equal(j('max:ABFAC0>100'), 'confirmed'); // "expected above N" (I-36-1)
+  assert.equal(j('max:ABFAC0>1000'), 'refuted');
+  const c2 = { vfEvPumpSamePassSim: 3, vfEvRcInlineSim: 0, vfEvLotAddManagedSim: 0, vfEvLotAddManagedMain: 0, vfThrAC1130Sim: 40, vfThrAC1130Us: 900,
+    vfThrAC1130MaxUs: 80, vfMonoD71900Sim: 0 };
+  assert.equal(judge('seen:PumpSamePass', c2, []).verdict, 'confirmed');
+  assert.equal(judge('seen:RcInline', c2, []).verdict, null);
+  assert.equal(judge('none:LotAddManaged/AC1130', c2, []).verdict, 'confirmed');
+  assert.equal(judge('none:LotAddManaged/AC1130', { ...c2, vfEvLotAddManagedSim: 1 }, []).verdict, 'refuted');
+  assert.equal(judge('none:LotAddManaged/AC1130', { ...c2, vfThrAC1130Sim: 0 }, []).verdict, null); // no lot adds: no data
+  assert.equal(judge('none:LotAddManaged', c2, []).verdict, null);
+  assert.deepEqual(live({ vfCost799780Startup: 3000, vfReady3: 5 }, { vfCost799780Startup: 3000, vfReady3: 7 }), { vfCost799780Startup: 3000, vfReady3: 7 });
   assert.equal(j('mem:SpeedTree<16'), 'confirmed');
   assert.equal(j('stackmain:611680'), 'confirmed');
   assert.equal(j('stackmain:7135B0'), null);

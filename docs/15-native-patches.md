@@ -622,9 +622,9 @@ Back up `Documents\Electronic Arts\The Sims 3\Saves` first.
 - Consequence: there is no look-ahead at the commit. Compressing a record ahead of its close would need its bytes before the writer is done with it (reading the open stream moves its position) or deferring the record's commit to the package commit (different file layout, and a read-back of a deferred record would fail in `FUN_004A94C0`). Neither is done. `[SaveCompress]` stays off.
 - 0.10.1 adds counters v12 (`compressCommits`, `compressCommitPending`, `compressDirectCalls`, `compressDirectMs`, `compressDirectMB`) and one log line per save: `save compress: this save N codec compress calls outside a batch (MB in, ms), C commit calls (pending at the last: P)`. They give the real compression time per save and how many records are still pending at the commit before any further design.
 
-## `[Verify]`: runtime checks of the mapping-doc inferences (v0.10.7, counters v20 + v21, `Enabled=0` by default)
+## `[Verify]`: runtime checks of the mapping-doc inferences (v0.10.8, counters v20 + v21 + v22, `Enabled=0` by default)
 
-Measurement only (`native/ts3native/verify.cpp`). The mapping waves (docs/34-48) left many claims marked [inferred]: which thread creates textures, whether two threads overlap on unlocked data, what a lookup costs. One probe build checks them all in game, so the fixes in PLAN.md "Next round" (items 1-28) start from numbers. 0.10.6 (27 probes, v20) ran once on 2026-10-15 (docs/data/results/2026-10-15-verify-findings.md). **0.10.7** (2026-10-15, selftest ok, **not run in game**) fixes four readouts of that run and adds 31 probes for the docs/51 rows that had no key; parked as `game-copy/ts3native.asi.verify` (SHA-256 starts `d4835064a8ec`).
+Measurement only (`native/ts3native/verify.cpp`). The mapping waves (docs/34-48) left many claims marked [inferred]: which thread creates textures, whether two threads overlap on unlocked data, what a lookup costs. One probe build checks them all in game, so the fixes in PLAN.md "Next round" (items 1-28) start from numbers. 0.10.6 (27 probes, v20) ran once on 2026-10-15 (docs/data/results/2026-10-15-verify-findings.md). **0.10.7** (2026-10-15, selftest ok, **not run in game**) fixes four readouts of that run and adds 31 probes for the docs/51 rows that had no key; parked as `game-copy/ts3native.asi.verify` (SHA-256 starts `d4835064a8ec`), run 2026-10-16. **0.10.8** (2026-10-16, selftest ok, **not run in game**) adds 31 probes for the docs/52-62 ledger rows (docs/51 §3b, §6; counters v22) and puts the `0xD7F8B0` probe behind `ThreadedObjects` (default 0, docs/68 §4 #1); parked as `game-copy/ts3native.asi.verify` (SHA-256 starts `20af6f323fff`).
 
 ### 0.10.7: readouts fixed after the first run [verified asm on the exe copy unless marked]
 
@@ -653,7 +653,8 @@ Measurement only (`native/ts3native/verify.cpp`). The mapping waves (docs/34-48)
 | `Enabled` | 0 | master switch |
 | `Mode` | 1 | start value of `vfMode` (+0x34C): 0 = every hook passes straight through, 1 = measure |
 | `Log` | 1 | write `ts3native-verify.jsonl` |
-| `Threads` | 0 | group 1 (12 probes, 0.10.7: + 30) |
+| `Threads` | 0 | group 1 (12 probes, 0.10.7: + 30, 0.10.8: + 31) |
+| `ThreadedObjects` | 0 | 0.10.8: also hook `ScriptHost_ThreadedObjects 0xD7F8B0` (I-36-1). Keep 0 while S3PP is installed: S3PP's SimulatorStageProfiler expects that entry's bytes, so our `jmp` disarms all four of its seams and its type-lookup speed-up (MonoTypeEHashProbe) without an error (docs/68 §4 #1) |
 | `Races` | 0 | group 2 (4 probes + the id lookup; 0.10.7: the overlap groups of the thread probes) |
 | `Costs` | 0 | group 3 (10 probes + the id lookup chain walk, SimService readout; 0.10.7: + the loop counter); hooks every engine `Lock_Acquire` (classified by the timeout pointer, three classes), a small cost on every lock |
 | `Memory` | 0 | group 4, readouts only (no hooks), once per second |
@@ -744,11 +745,40 @@ Measurement only (`native/ts3native/verify.cpp`). The mapping waves (docs/34-48)
 
 Also v21: `vfOverlap[4]` (+0x890), `vfFdbPublishes` (+0x8A0: `0x593600` on the sim thread, I-41-4), `vfFpsLoops` (+0x8A4).
 
+**v22 probes** (0.10.8; `vfThread3` from +0x8AC, slot s at +0x8AC + (s - 46) * 24; `vfReady3` +0x8A8 bit i = probe 58 + i). Prologues read from the exe copy (capstone, 2026-10-16) [verified]: whole instructions, no relative operand, no direct branch into the copied bytes (byte scan of `.text`), the function's first SSE use is a write (`0xC6C290`, `0x49C5F0`, `0xD75FA0`) or none before the first `ret`; all 89 table entries compared byte for byte with the exe. None sits in a known signature window of S3SS or S3PP (docs/68 §6). `/native` keys: slot prefix + `Main|Sim|Other|OffDevice|Us|MaxUs` (count-only slots keep `Us`/`MaxUs` 0).
+
+| Slot | Probe | Address | Kind | docs/51 row | Key prefix |
+|---|---|---|---|---|---|
+| 46 | `monoLoaderLock` | `mono_loader_lock 0xE85020` (skipped under `[IcLockCheck]`) | thread, timed | I-58-1 | `vfMonoE85020` |
+| 47 | `monoVtable` | `mono_class_create_runtime_vtable 0xEA1E30` | thread | I-58-2 | `vfMonoEA1E30` |
+| 48 | `monoCctorSlow` | `0xEA3382` in `mono_runtime_class_init`: mid-function, after the fast exit `jne 0xEA36C7`; the logged caller is `[esp+0x1C]` | count | I-58-3 | `vfMonoEA3382` |
+| 49 | `monoThunk` | `tramp_create_thunk 0xE51400` | thread | I-58-4 | `vfMonoE51400` |
+| 50 | `monoGcHandle` | GC handle alloc `0xE78780` | thread | I-58-5 | `vfMonoE78780` |
+| 51 | `monoRtMethod` | `mono_interp_get_runtime_method 0xE53070` | thread | I-58-6 | `vfMonoE53070` |
+| 52-55 | `rtLotContains`, `rtExitBuildBuy`, `rtRebuildLot`, `rtDestroy` | `0x628A90`, `0x835240`, `0x835110`, `ObjectService_DestroyById 0x939420` (docs/60 §2 gate sites 13-15, destroy drain) | thread | I-60-1..I-60-5 | `vfRt628A90`, `vfRt835240`, `vfRt835110`, `vfRt939420` |
+| 56 | `rtShapeRelease` | `PhysShape_Release 0x682760`, counted only when the return address is `0xC2A896` (the terrain swap's release) | count | I-60-6, I-60-7 | `vfRt682760` |
+| 57 | `evPump` | `JobManager_RunJobs 0x59A430` (opens a pass per thread; skipped under `[LotStream]`) | thread, timed | I-61-2 | `vfEv59A430` |
+| 58, 59 | `evReady` + existing `execJob` | `ReadyJob 0x599FC0` inside a pass records the job (`[esp+4]`, newest 16 per thread); `ExecuteJob 0x599720` of a recorded job in the same outermost pass counts once | count | I-61-2 | `vfEvReadyInPump`, `vfEvPumpSamePass` |
+| 60-63 | existing `remoteSync` / `execJob` / `lotAddExec` | `RemoteCall_Dispatch 0x7D98C0`: inline when the caller is the target (selector byte `[esp+4]`: 1 = sim `[0x11D8A8C]`, 0 = main `[0x11D8A88]`, the test at `0x7D98E2`) and inline inside a lot add; a not-inline call with async byte `[esp+8]` = 0 opens a wait in which `ExecuteJob` and lot adds count | count | I-61-1, I-61-8, I-61-3, I-61-4 | `vfEvRcInline`, `vfEvRcInLotAdd`, `vfEvJobInSyncWait`, `vfEvLotAddInSyncWait` |
+| 64 | `evScriptDrain` | ScriptMessageServer service slot `+0x20` `0x76B1A0` | thread | I-61-9 | `vfEv76B1A0` |
+| 65, 66 | `lotAddExec` + the four managed entries | `RemoteMethodCall_Execute 0xABD3C0` with fn `[ecx+0x10] == 0xAC1130` (lot add; skipped under `[LotStream]`); `0xE59FD0`, `0xE5A600`, `0xD8A8E0`, `0xD75FA0` (skipped under `[RouteWorker]`) entered inside it | thread, timed / count | I-61-5..I-61-7 | `vfThrAC1130`, `vfEvLotAddManaged` |
+| 67 | `lotScore` | `WorldManager_ScoreAndStreamLots 0xC6C290` (skipped under `[LotStream]`) | thread | I-61-14, I-61-15 | `vfThrC6C290` |
+| 68-70 | `glyphAddPage`, `glyphPageTex`, `glyphClearPage` | `0x452D30`, `0x6916F0`, `0x452630` | thread | I-54-4..I-54-6, I-52-4 | `vfThr452D30`, `vfThr6916F0`, `vfThr452630` |
+| 71 | `stblRebuild` | `LocStrSvc_RebuildTableList 0x59BDE0` | thread | I-54-7 | `vfThr59BDE0` |
+| 72 | `padPoll` | `InputMan_PollPad 0x49C5F0` | thread | I-55-1, I-55-2 | `vfThr49C5F0` |
+| 73, 74 | `shaderVs`, `shaderPs` | `0x799780`, `0x799810`; creates before the first `0xC6D970` entry also count in `vfShaderStartup[2]` (+0xBE0) | thread | I-53-1..I-53-3 | `vfThr799780`, `vfThr799810`, `vfCost7997x0Startup` |
+| 75 | `loadPump` | `App_LoadPumpCallback 0xECA350` | thread | I-55-5 | `vfThrECA350` |
+| 76 | `cursorApply` | `CursorManager_Apply 0x505620`, self overlap group 4 -> `vfOverlapCur` (+0xBDC) | thread + overlap | I-55-4 | `vfThr505620`, `vfRace505620Overlap` |
+| 77, 78 | `arenaGrow`, `gcFree` | `0xD71900`, `GC_free 0xE4BEB0` | count | I-57-1, I-57-2 | `vfMonoD71900`, `vfMonoE4BEB0` |
+| 79 | the four managed entries | `0xE59FD0`, `0xE5A600`, `0xD8A8E0`, `0xD75FA0` (nested entries count again) | count | I-56-5 | `vfMonoInvoke` |
+
+Also v22: `vfMonoIcNestMax` (+0xBE8) and `vfMonoIcNestNeg` (+0xBEC, key `vfMonoIcNestNegCalls`): the 1 s poll (Costs or Memory) reads `[0x11F2D84]` (docs/56 I-56-1). Not hookable at the entry: `Job_Submit 0x59A350` (`je` in its first 4 bytes) and `RunJobsLocked 0x599E60` (`0x599ED8` jumps to `0x599E65`). Left out by the hook rule (docs/68): `0x59C5B0`, `0xE4D9F0`, `0xD81FC3`-`0xD81FE0`, `0xAC1130` (S3SS detours it), no new probe on `0xABFAC0`/`0x7D2DB0`.
+
 **Not built:** the texture share of the ResourceCache (docs/39/40): the cache keeps no per-type byte count, so there is no field to read; it would need a hook on `Texture_CacheSizeBytes 0x619DB0` or `ResourceCache_AdjustBytes 0x731F60`.
 
 ### Selftest
 
-Every probe runs through its real stub, trampoline and leave thunk on a dummy function (nop prologue of the probe's length, `mov eax, id; ret 8`): mode 0 passes everything through and counts nothing; (0.10.7) every v21 thread probe in its slot, the four overlap groups both ways with own nesting excluded and a dropped frame giving its sides back, swap and tree thread roles, the lock classes by timeout pointer (an `ecx` equal to the old filter value is not counted), FrameDb publishes on sim only, the loop counter, the priority-0 cache pick; thread roles and off-device; timing; ray/swap and key-list/register overlaps across two threads (own nesting excluded); a dropped dead frame undoes its in-flight count; the 16-frame limit; the id chain histogram over a fake bucket array and the off-sim caller list; the package probe with nested calls; tree rebuilds per frame; FrameDb hold/wait by role; the UI lock filter; the gate stub; each stub's index and trampoline slot; readouts over fake objects and SEH on bad pointers; the event file; and install refusing every probe in a process without the game's bytes. `static_assert`s pin the v20 offsets and the v21 layout (554 int32).
+Every probe runs through its real stub, trampoline and leave thunk on a dummy function (nop prologue of the probe's length, `mov eax, id; ret 8`): mode 0 passes everything through and counts nothing; (0.10.7) every v21 thread probe in its slot, the four overlap groups both ways with own nesting excluded and a dropped frame giving its sides back, swap and tree thread roles, the lock classes by timeout pointer (an `ecx` equal to the old filter value is not counted), FrameDb publishes on sim only, the loop counter, the priority-0 cache pick; thread roles and off-device; timing; ray/swap and key-list/register overlaps across two threads (own nesting excluded); a dropped dead frame undoes its in-flight count; the 16-frame limit; the id chain histogram over a fake bucket array and the off-sim caller list; the package probe with nested calls; tree rebuilds per frame; FrameDb hold/wait by role; the UI lock filter; the gate stub; each stub's index and trampoline slot; readouts over fake objects and SEH on bad pointers; the event file; and install refusing every probe in a process without the game's bytes. `static_assert`s pin the v20 offsets and the v21 layout. 0.10.8: every v22 thread probe in its slot, the count-only kinds (no time, no frame), the shape release filter on `0xC2A896`, shader startup vs after the world load, pump same pass (once per job, forgotten by the next pass), inline remote calls by selector, a synchronous wait counting jobs and lot adds run inside it, the lot-add filter on fn `0xAC1130` with managed entries and inline re-posts inside it, a dropped lot-add frame giving its depth back, the cursor self overlap across two threads, the IC nesting readout; `static_assert`s pin the v22 layout (764 int32). The save-write test's info buffer moved to its own page (a static buffer ended at a section edge in this build, so `Readable()` over the 520-char path failed).
 
 ### How to test in game
 
