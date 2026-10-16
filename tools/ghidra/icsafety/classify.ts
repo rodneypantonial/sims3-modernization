@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parse } from './stats.ts';
 const [scan, ovr, outCsv] = process.argv.slice(2);
-const ps = readFileSync(scan, 'utf8').trim().split('\n').map(l => parse(l.split('\t')));
+const ps = readFileSync(scan, 'utf8').trim().split(/\r?\n/).map(l => parse(l.split('\t')));
 const over: Record<string, { verdict?: string; confidence?: string; note?: string }> = JSON.parse(readFileSync(ovr, 'utf8'));
 const q = (s: string) => /[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 const short = (s: string) => s.replace(/^0x/, '').split(' ').filter(Boolean);
@@ -24,6 +24,7 @@ for (const p of ps) {
   const H = (p.H || '[]').slice(1, -1).split(', ').filter(Boolean);
   const [indRoot, indAll] = (p.ind || '0/0').split('/').map(Number);
   const n = parseInt(p.n); const cap = String(p.n).endsWith('+');
+  const trunc = Number(p.tr || 0), open = Number(p.open || 0); // undisassembled tail (already in indAll) / callees cut by depth
   const locks = [...new Set((p.L || '[]').slice(1, -1).split(', ').filter(Boolean).map((s: string) => { const [a] = s.split('@'); return a === 'member' ? 'member-lock@' + s.split('@')[1] : a.replace(/^0x[0-9a-f]+=/, ''); }))];
   if (has('res:').length) locks.push('g_ResourceLock (ResourceMan)');
   const thread = has('thread:').map(k => k.split(':')[1]);
@@ -33,11 +34,12 @@ for (const p of ps) {
   const mono = has('mono:').length > 0;
   const d3dAll = has('d3d:').map(k => k.split(':')[1]); const d3d = d3dAll.filter(x => x !== 'GraphicsDevice_Get');
   const handleLookup = H.includes('cc'); const handleCreate = H.includes('c8');
-  const reads = [glist(p.R), handleLookup ? 'object via script handle' : '', indAll ? `${indAll} unresolved virtual calls` : ''].filter(Boolean).join('; ');
+  const reads = [glist(p.R), handleLookup ? 'object via script handle' : '', indAll ? `${indAll} unresolved virtual calls` : '', trunc ? `${trunc} undisassembled body tail(s)` : '', open ? `${open} callees past depth not scanned` : ''].filter(Boolean).join('; ');
   const writes = [glist(p.W), handleCreate ? 'script handle table (create)' : ''].filter(Boolean).join('; ');
   let verdict = 'PROXY', why = '';
   const ownerChecked = thread.includes('Device_IsOwnerThread');
-  if (has('yield:').length || keys.includes('managed:ScriptHost_RunTask')) { verdict = 'UNSAFE'; why = 'yields or waits on the calling script task'; }
+  if (p.fn === 'NOFUNC') why = 'no Ghidra function at the IC address: body not scanned'; // was SAFE by default (UIManager_GetWorldMetadataImpl)
+  else if (has('yield:').length || keys.includes('managed:ScriptHost_RunTask')) { verdict = 'UNSAFE'; why = 'yields or waits on the calling script task'; }
   else if (has('managed:').length) { verdict = 'UNSAFE'; why = 'calls back into managed code synchronously (' + has('managed:').map(k => k.split(':')[1]).join(' ') + ')'; }
   else if (has('task:').length) { verdict = 'UNSAFE'; why = 'reads the current script task id (host +0x118): sim-thread task context'; }
   else if (d3d.length && !ownerChecked) { verdict = 'MAIN'; why = 'device work on the calling thread (' + d3d.join(' ') + ')'; }
@@ -45,17 +47,19 @@ for (const p of ps) {
     const w = (p.W || '').trim();
     const onlyBenign = keys.every(k => /^(nalloc|atomic|alloc:|mono:)/.test(k));
     const hwAll = Number((p.hw || '0/0').split('/')[1]);
-    if (onlyBenign && !w && hwAll === 0 && indAll === 0 && !handleLookup && !handleCreate && !locks.length && !posts.length) { verdict = 'SAFE'; why = 'no global writes, no unresolved virtual calls, no handle lookup'; }
+    if (onlyBenign && !w && hwAll === 0 && indAll === 0 && open === 0 && !cap && !handleLookup && !handleCreate && !locks.length && !posts.length) { verdict = 'SAFE'; why = 'no global writes, no unresolved virtual calls, no handle lookup'; }
     else if (posts.some(x => /PostRenderMessage|RenderMessageBuffer/.test(x))) why = 'posts to the render message buffer (sim-thread producer, ordered with the tick)';
     else if (handleLookup) why = 'acts on a script-handle object (handle table locked, object not)';
     else if (w || hwAll) why = 'writes shared native state (globals or object fields) without a covering lock';
+    else if (trunc) why = 'closure ends in code Ghidra did not disassemble (unresolved, may hide a virtual call)';
+    else if (open || cap) why = 'closure not seen whole (cut by depth or size cap)';
     else why = 'reads or calls into sim-owned native objects through virtual calls';
   }
   if (verdict === 'UNSAFE' && d3d.length && !ownerChecked) why += '; also device work on the calling thread (' + d3d.join(' ') + '): MAIN hazard too';
   if (d3dAll.includes('GraphicsDevice_Get') && !d3d.length) why += '; reads the device pointer (GraphicsDevice_Get), no device call found';
   if (allocs.length && verdict === 'SAFE') why += '; managed alloc needs docs/30 P3';
   if (mono && verdict === 'SAFE') why += '; Mono metadata calls';
-  let confidence = cap ? 'low' : indAll === 0 && n <= 40 ? 'high' : indAll <= 4 ? 'medium' : 'low';
+  let confidence = cap || p.fn === 'NOFUNC' ? 'low' : indAll === 0 && n <= 40 ? 'high' : indAll <= 4 ? 'medium' : 'low';
   if (verdict === 'UNSAFE' || verdict === 'MAIN') confidence = confidence === 'low' ? 'medium' : 'high'; // a found path is positive evidence
   for (const nm of p.names) {
     const o = over[nm] || over[p.addr] || over[nm.split('::')[0]] || {};

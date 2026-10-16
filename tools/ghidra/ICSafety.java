@@ -85,13 +85,16 @@ public class ICSafety extends GhidraScript {
                 Map<String, String> hit = new TreeMap<>();
                 Map<Long, Integer> wr = new TreeMap<>(), rd = new TreeMap<>();
                 Set<String> locks = new TreeSet<>(), hosts = new TreeSet<>();
-                int indRoot = 0, indAll = 0, hw = 0, hwRoot = 0; boolean cap = false;
+                int indRoot = 0, indAll = 0, hw = 0, hwRoot = 0, trunc = 0, open = 0; boolean cap = false;
                 while (!q.isEmpty()) {
                     if (dist.size() > 4000) { cap = true; break; }
                     Function fn = q.poll(); int d = dist.get(fn);
                     String fl = d == 0 ? null : classify(fn);
                     if (fl != null && !hit.containsKey(fl)) hit.put(fl, d + ":" + path(fn, par));
                     boolean leaf = fl != null && !fl.startsWith("thread:Get") && !fl.startsWith("atomic");
+                    // a thunk (most IC entries are a 5-byte JMP to the body) was a dead end, so 87 bodies were never scanned: follow it at the same depth
+                    Function th = fn.isThunk() ? fn.getThunkedFunction(true) : null;
+                    if (th != null && !th.isExternal() && !leaf && !dist.containsKey(th)) { dist.put(th, d); par.put(th, fn); q.add(th); }
                     if (fn.isExternal() || fn.isThunk() || leaf) continue;
                     boolean usesHost = false, usesMsg = false;
                     for (Function c : fn.getCalledFunctions(monitor)) { long ca = c.getEntryPoint().getOffset(); if (ca == 0x7692b0L) usesHost = true; if (ca == 0x44c470L) usesMsg = true; }
@@ -103,6 +106,9 @@ public class ICSafety extends GhidraScript {
                     while (ii.hasNext()) {
                         Instruction ins = ii.next();
                         if (heapWrite(ins)) { hw++; if (d == 0) hwRoot++; }
+                        // body ends by falling into bytes Ghidra did not disassemble (SACS_SetParamImpl: host +0xCC vcall hidden there): unknown code, never SAFE
+                        Address fall = ins.getFallThrough();
+                        if (fall != null && !fn.getBody().contains(fall)) { Function ff = getFunctionAt(fall); if (ff != null) extra.add(ff); else { trunc++; indAll++; if (d == 0) indRoot++; } }
                         if (ins.getFlowType().isJump()) {
                             if (ins.getFlowType().isComputed()) { indAll++; if (d == 0) indRoot++; } // tail vcall or switch
                             for (Address ft : ins.getFlows()) { Function tf = getFunctionAt(ft); if (tf != null && !tf.equals(fn)) extra.add(tf); }
@@ -146,14 +152,14 @@ public class ICSafety extends GhidraScript {
                             if (ref.getReferenceType().isWrite()) wr.merge(to, 1, Integer::sum); else rd.merge(to, 1, Integer::sum);
                         }
                     }
-                    if (d >= depth) continue;
+                    if (d >= depth) { for (Function c : fn.getCalledFunctions(monitor)) if (!dist.containsKey(c) && classify(c) == null) open++; for (Function c : extra) if (!dist.containsKey(c)) open++; continue; } // closure cut by depth: not seen whole
                     List<Function> cs = new ArrayList<>(fn.getCalledFunctions(monitor)); cs.addAll(extra);
                     for (Function c : cs) if (!dist.containsKey(c)) { dist.put(c, d + 1); par.put(c, fn); q.add(c); }
                 }
                 StringBuilder dc = new StringBuilder();
                 for (Function c : r.getCalledFunctions(monitor)) dc.append(shortName(c)).append(' ');
                 out.println(Long.toHexString(e.getKey()) + "\t" + String.join(";", e.getValue()) + "\t" + r.getName() + "@" + Long.toHexString(r.getEntryPoint().getOffset())
-                    + "\tsz=" + r.getBody().getNumAddresses() + "\tn=" + dist.size() + (cap ? "+" : "") + "\tind=" + indRoot + "/" + indAll + "\thw=" + hwRoot + "/" + hw
+                    + "\tsz=" + r.getBody().getNumAddresses() + "\tn=" + dist.size() + (cap ? "+" : "") + "\tind=" + indRoot + "/" + indAll + "\thw=" + hwRoot + "/" + hw + "\ttr=" + trunc + "\topen=" + open
                     + "\t" + hit + "\tW=" + globals(wr) + "\tR=" + globals(rd) + "\tL=" + locks + "\tH=" + hosts + "\tC=" + dc);
             }
         }

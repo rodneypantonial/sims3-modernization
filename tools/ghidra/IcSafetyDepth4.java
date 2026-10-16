@@ -1,6 +1,6 @@
 // Args: <icCsv name,address> <outTsv> <depth>  per internal call: BFS over direct calls to <depth>, reporting
 // thread checks, posts, locks, managed callbacks, managed allocation, device calls, writable globals read/written
-// (to depth 3), heap stores (depth <= 1), virtual call count (not followed) and named callees. Used by docs/data/ic-safety-*.md.
+// (to depth 3), heap stores (depth <= 1), virtual call count (not followed; vcAll/tr = computed calls and undisassembled body tails anywhere in the closure: a row with either > 0 is never SAFE) and named callees. Used by docs/data/ic-safety-*.md.
 // Calls into the Mono/script-host block (0xD70000-0xEC0000) are recorded but not expanded.
 // @category Sims3
 import ghidra.app.script.GhidraScript;
@@ -47,7 +47,7 @@ public class IcSafetyDepth4 extends GhidraScript {
                 Map<String, String> hit = new TreeMap<>();
                 Map<String, String> glob = new TreeMap<>();
                 Set<String> named = new LinkedHashSet<>();
-                int gw = 0, heap = 0, vcalls = 0;
+                int gw = 0, heap = 0, vcalls = 0, vcAll = 0, trunc = 0;
                 while (!q.isEmpty() && dist.size() < 1500) {
                     Function fn = q.poll(); int d = dist.get(fn);
                     Function th = fn.isThunk() && fn.getThunkedFunction(true) != null ? fn.getThunkedFunction(true) : fn;
@@ -73,6 +73,10 @@ public class IcSafetyDepth4 extends GhidraScript {
                         Instruction ins = ii.next();
                         String mn = ins.getMnemonicString();
                         if (hostCd > 0) hostCd--;
+                        // unresolved code anywhere in the closure: computed call/jump, or a body that falls into undisassembled bytes (SACS_SetParamImpl)
+                        if (ins.getFlowType().isComputed() && (mn.equals("CALL") || ins.getFlowType().isJump())) vcAll++;
+                        Address fall = ins.getFallThrough();
+                        if (fall != null && !fn.getBody().contains(fall) && getFunctionAt(fall) == null) trunc++;
                         if (mn.equals("CALL") && !ins.getFlowType().isComputed()) {
                             Address[] fl2 = ins.getFlows();
                             if (fl2.length > 0 && fl2[0].getOffset() == 0x7692B0L) { hostCd = 16; vbase = 0x108B690L; }
@@ -139,7 +143,7 @@ public class IcSafetyDepth4 extends GhidraScript {
                 StringBuilder g = new StringBuilder(); int gn = 0;
                 for (Map.Entry<String, String> e : glob.entrySet()) { if (gn++ < 32) g.append(e.getKey()).append(':').append(e.getValue()).append(' '); }
                 out.println(ic[0] + "\t" + ic[1] + "\t" + r.getName() + "\tsz=" + r.getBody().getNumAddresses() + "\tn=" + dist.size()
-                    + "\tvc=" + vcalls + "\theap=" + heap + "\tgw=" + gw + "\tglobN=" + glob.size() + "\t" + hit + "\tglob=" + g + "\tnamed=" + String.join(" ", named) + (dist.size() <= 20 ? "\tall=" + dist.keySet().stream().map(x -> x.getName()).sorted().reduce("", (p, s) -> p + " " + s) : ""));
+                    + "\tvc=" + vcalls + "\tvcAll=" + vcAll + "\ttr=" + trunc + "\theap=" + heap + "\tgw=" + gw + "\tglobN=" + glob.size() + "\t" + hit + "\tglob=" + g + "\tnamed=" + String.join(" ", named) + (dist.size() <= 20 ? "\tall=" + dist.keySet().stream().map(x -> x.getName()).sorted().reduce("", (p, s) -> p + " " + s) : ""));
             }
         }
     }

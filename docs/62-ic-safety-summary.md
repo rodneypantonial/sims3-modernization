@@ -12,7 +12,7 @@ The two parts used the same four words with different meanings. Part A called a 
 
 | Verdict | Meaning in `ic-safety.csv` | Count |
 |---|---|---|
-| **SAFE** | A second managed thread may call the IC directly. No sim-mutated native state, no lock, no post and no unresolved virtual call in the closure. Mostly empty stubs and getters of init-time config. docs/30 P1-P4 and the worker rules still apply (§2) | 159 |
+| **SAFE** | A second managed thread may call the IC directly. No sim-mutated native state, no lock, no post and no unresolved virtual call in the closure. Mostly empty stubs and getters of init-time config. docs/30 P1-P4 and the worker rules still apply (§2) | 159 (82 after §8) |
 | **PROXY** | Reads or writes sim-owned native state with no covering lock. A worker must forward it to the sim thread: `proxy` = `sync` for a value return, `queued` for `void`, `sync-or-queued` where part B did not record the return type | 1,502 |
 | **UNSAFE** | Not forwardable as a plain native call. It yields or waits on the calling script task, reads the running task id, or re-enters managed code synchronously (`World_FireEvent`, `ScriptHost_InvokeDelegate`, `mono_runtime_invoke`, managed object registration). Also Mono reflection. It can only run inside a sim-thread script task | 62 |
 | **MAIN** | Device work on the calling thread with no owner check. It is already a race from the sim thread (docs/43). Needs a hand-off to the main thread, not a proxy | 6 |
@@ -86,15 +86,14 @@ MAIN: `CASUtils_AddObjectToBabyMakerSceneWindowImpl`, `CASUtils_IsSceneLoadedImp
 
 ## 2. Safe list: what a second managed thread may call directly
 
-**159 ICs** (`verdict = SAFE` in the CSV; 157 high and 2 medium confidence) [inferred: scan verdicts; the empty-stub rows are small closures the scan saw whole]. By group:
+**82 ICs** since the 2026-10-16 rescan (§8; 159 at the merge; `verdict = SAFE` in the CSV; 81 high and 1 medium confidence) [inferred: scan verdicts on closures the scan saw whole; an unbounded closure dump of all 82 found no unresolved code and no lock, §8]. By group:
 
-- **Logging and profiling stubs (23):** all 8 `EATrace_*`, all 5 `ProfilerUtils_*`, `GameUtils_AddOrConfigureLogReporter` / `AddOrConfigureProfiler` / `DumpMemoryReport` / `DumpProfilerReport` / `DumpProfilerScopeAverages` / `ResetProfilerPeaks` / `ResetProfilerScopeAverages`, `GameUtils_BeginLoadEvent` / `EndLoadEvent` / `ResetLoadEvents`.
-- **Init-time config getters (about 45):** `DeviceConfig_*` (10), `GameUtils_GetProductFlags`, `IsValidInstallation`, `IsPreExistingInstallation`, `GetModFilesCount` / `GetModFilesName`, `GetGameTimeScaleImpl`, `GetGameTimeSpeedLevel`, `GetCurrentFps`, `GetFrameNumber`, `GetCurrentMemoryUsage`, `Get/SetGenericString`, `IsCallstackProfilingEnabled`; `LocalizedStringService_GetLocale`, `ChangeLocale`, `GetLocalizedLogoSuffix(EP)`; `Camera_GetControllerType` and 3 more camera flags; `UserToolUtils_*PriceScaleImpl` (3), `GetSimPointBalanceImpl`, `IsCatalogLoadedImpl`, two terrain tool flags; `RouteManager_GetSteeringObjectRadius`; `World_GetLevelHeightImpl`; `Simulator_DidSecuritySystemFailImpl` (one flag).
-- **Online and social stubs (57):** 51 `SocialFeaturesHost_*` and 6 `OnlineFeaturesHost_*` (empty in this build or flag reads).
-- **Pure data helpers (11):** the CAS tattoo template ICs (`CASUtils_ExtractTattoo*`, `InjectTattoo*`, `CompareCompositeTattooPresets`, `DesignPresetExtractTattooTemplate` / `MergeTattooTemplates`, `ExtractEnabledLayerIndices`, `GetTattooTemplateIndex`).
-- **Other stubs:** `GameUtils_RegisterCheats` / `UnregisterCheats` / `SetDebugOption` / `RemoveStartupScreen` / `SwapLoadScreen` / `UpdateLocalAutonomyRadiusDisplay`, `LoadSaveManager_*ChallengeData` / `*PassportData` / `GetCurrentGameGuid_Impl`, `StreamHost_Close` / `Flush`, `Simulator_ClearReflectionCache`, `World_ChimneyCapObjectFromFireplaceObjectImpl`, `World_ObjectDesigner_SaveCurrentPresetAsXmlImpl`, `UIManager_GetWorldMetadataImpl`, `ThumbnailManager_Is/SetCheatSaveSimFace`, `RouteManager_SetCarSpeedGlobalMultiplier`, `Animation_SetMissingAnimationCallback`, `Automation_SetFailureExitCode`, `DownloadContent_Is*` (3), `DownloadContent_ShutdownImpl`.
-
-**None of the 159 is on the autonomy path** (§3). For autonomy the safe list is empty. It helps only a worker that logs or profiles.
+- **Logging and profiling stubs (21):** all 8 `EATrace_*`, all 5 `ProfilerUtils_*`, `GameUtils_AddOrConfigureLogReporter` / `AddOrConfigureProfiler` / `DumpProfilerScopeAverages` / `ResetProfilerPeaks` / `ResetProfilerScopeAverages`, `GameUtils_BeginLoadEvent` / `EndLoadEvent` / `ResetLoadEvents`. `DumpMemoryReport` / `DumpProfilerReport` are UNSAFE since §8.
+- **Init-time config getters:** `DeviceConfig_*` (10), all 8 `UserToolUtils_*` price scales, `GameUtils_GetProductFlags`, `IsPreExistingInstallation`, `GetModFilesCount`, `GetGameTimeScaleImpl`, `GetGameTimeSpeedLevel`, `GetCurrentFps`, `GetFrameNumber`, `GetCurrentMemoryUsage`, `IsCallstackProfilingEnabled`, `Camera_GetControllerType` / `GetCustomFlyThroughIndex` / `IsHorizontalRotationInverted` / `IsVerticalRotationInverted`, `ThumbnailManager_IsCheatSaveSimFaceEnabled` / `SetCheatSaveSimFace`, `DownloadContent_IsAnyExportBinPackageHiddenImpl` / `IsCustomContentEnabled` / `ShutdownImpl`.
+- **Online and social stubs (15):** 12 `SocialFeaturesHost_*` counters and flags (`GetID`, `GetJobCount`, `GetNumberOfBadges`, ...) and `OnlineFeaturesHost_IsLoggedIn` / `IsSims3ServiceUnreachable` / `IsStatusUpdateComplete`. The other 39 social and 3 online ICs take the social host's member lock or write its state: PROXY since §8.
+- **Other stubs:** `GameUtils_UpdateLocalAutonomyRadiusDisplay`, `LoadSaveManager_GetCurrentGameGuid_Impl`, `StreamHost_Flush`, `Animation_SetMissingAnimationCallback`, `RouteManager_GetSteeringObjectRadius` / `SetCarSpeedGlobalMultiplier`, `Simulator_DidSecuritySystemFailImpl`, `World_ChimneyCapObjectFromFireplaceObjectImpl`, `World_GetLevelHeightImpl`, `World_ObjectDesigner_SaveCurrentPresetAsXmlImpl`.
+- The CAS tattoo template helpers, the cheat and debug-option ICs, the passport and challenge data load and save ICs and the `LocalizedStringService` ICs were SAFE only because the scan never read their bodies (§8). They are PROXY now.
+**None of the 82 (or of the 159 before §8) is on the autonomy path** (§3). For autonomy the safe list is empty. It helps only a worker that logs or profiles.
 
 Conditions on every SAFE call from a worker [verified rules from the cited docs]:
 1. docs/30 P1-P4 installed; the GC lock covers any managed allocation the IC's wrapper makes (none of the 159 allocates in its native body).
@@ -181,6 +180,7 @@ No runtime fact contradicts a verdict. The one contradiction is the lock naming 
 | SACS (about 29 ICs) has no row | Not on the scoring path, but interaction `Run` and posture code use state machines; a later "run interactions off thread" idea would need them | Done 2026-10-16 (§7): 26 PROXY, 3 UNSAFE |
 | Interaction `Test` bodies and scoring functions not mapped (docs/59) | The real blocker for T-AUT-c (§4) | Map the ICs reached by the most-scored definitions first (a managed call graph from the decompiled scripts, as in docs/59) |
 | EA IC nesting counter `[0x11F2D84]` (docs/56) | Decides whether even SAFE ICs are callable from a worker | Check whether the IC transition or any SAFE body writes it |
+| Thunk entries in the original part B scan (§8): before the fix the scan never read a body behind an IC entry thunk. Unscanned bodies came out SAFE (fixed for those rows), but a non-SAFE row whose verdict came from an override may still hide an UNSAFE path (a yield or managed callback) | A PROXY that is really UNSAFE would break a forwarder | Rerun `ICSafety.java` depth 6 on all part B rows and diff verdicts |
 | 760 low-confidence rows, nearly all PROXY behind unresolved virtual calls | Errs toward PROXY, so not a safety risk; only a lost chance of more SAFE rows. None is on the autonomy path except those listed above | Resolve object and component vtables (part A Limits) only if a worker needs them |
 
 ## 7. SACS update (2026-10-16)
@@ -202,6 +202,40 @@ SACS confidence: 9 medium, 20 low (most closures end in many unresolved virtual 
 - **PROXY (26):** everything else, state machine objects reached through the script handle table (table locked, object not). No SACS IC is SAFE.
 
 For autonomy (§4) nothing changes: SACS is not on the scoring path. It matters for running interaction `Run` or posture code off thread, where `RequestState` and `AcquireDriver` are on the common path and both yield.
+
+## 8. Unresolved-code rescan of the SAFE rows (2026-10-16)
+
+`SACS_SetParamImpl` (§7) showed that the scan could see a closure end early and still call it SAFE. Rechecking all 159 SAFE rows found three holes of that kind [verified: bytes and scan output]:
+
+1. **Thunk entries (75 rows moved).** Most IC entries are a 5-byte `JMP` to the real body. `ICSafety.java` treated a thunk as a dead end, even at depth 0, so for 87 SAFE rows it scanned nothing (`n=1`) and `classify.ts` turned the empty closure into SAFE. Part A's `IcSafetyDepth4.java` already followed thunks.
+2. **Undisassembled bytes (1 row, plus `SACS_SetParamImpl`).** Ghidra left the bytes after `0x766F4B` undisassembled, so the `SACS_SetParamImpl` body ends mid-flow, before its host `+0xCC` call. No rule counted a body that falls into bytes with no function. `UIManager_GetWorldMetadataImpl` is the extreme case: no Ghidra function at `0x77FE80` at all (`NOFUNC`), which `classify.ts` also read as an empty closure.
+3. **Computed tail jumps (1 row).** Part A's scan counted computed `CALL`s only. `Simulator_ClearReflectionCache` tail-jumps through the script host vtable `+0x178`.
+
+Fix: `ICSafety.java` follows thunks at the same depth and reports `tr=` (instructions that fall out of the body into bytes with no function; also added to `ind`) and `open=` (callees cut off by the depth limit). `classify.ts` gives SAFE only when `ind`, `tr` and `open` are 0, the size cap was not hit and the line is not `NOFUNC` (`NOFUNC` = PROXY, low), and it now reads CRLF scan files. `IcSafetyDepth4.java` reports `vcAll=` (computed calls and jumps at any depth) and `tr=`.
+
+Rescan: `ICSafety.java` depth 6 on the 159 SAFE rows plus `SACS_SetParamImpl`, then `classify.ts` with `overrides-b.json`; `IcSafetyDepth4.java` depth 4 on the 8 part A SAFE rows as a cross-check. Independent check: a throwaway Ghidra script dumped the unbounded call closure (thunks followed, cap 200 functions) of every SAFE row; all 82 rows that stay SAFE have no computed call or jump other than import calls, no fall-out of a body, no `Lock_Acquire` and no cap hit.
+
+| | Before | After |
+|---|---|---|
+| SAFE | 159 | **82** (81 high, 1 medium) |
+| PROXY | 1,528 | 1,603 (+75) |
+| UNSAFE | 65 | 67 (+2) |
+| MAIN | 6 | 6 |
+
+Rows moved (77; each CSV note starts with "unresolved-code rescan 2026-10-16 (docs/62 §8)"; all [inferred] scan verdicts unless marked):
+- **UNSAFE (2):** `GameUtils_DumpMemoryReport`, `GameUtils_DumpProfilerReport`. Both bodies call into the script host block (`0xEC2220`), which reads the task id (host `+0x118`), marks a yield (`+0x11C`), waits (`+0x120`) and reaches `mono_runtime_invoke` within depth 2.
+- **PROXY, thunk entries (73):** 39 `SocialFeaturesHost_*` (most take the social host's member lock and read or write its state), 11 `CASUtils_*` tattoo template helpers (writes through pointers and object fields; some may be caller-owned buffers, which the scan cannot tell apart [inferred]), 9 `GameUtils_*` (cheats, debug options, generic string, mod file names, installation check, startup and load screens), 4 `LoadSaveManager_*` challenge and passport data load and save (file I/O plus shared state), 4 `LocalizedStringService_*` (string tables, docs/54), 3 `OnlineFeaturesHost_*`, `Automation_SetFailureExitCode`, `DownloadContent_IsDevBuild`, `StreamHost_Close`. Confidence of all 75 PROXY rows moved: 43 low, 24 medium, 8 high.
+- **PROXY, other (2):** `Simulator_ClearReflectionCache` (host `+0x178` tail jump, `queued`, medium [verified, bytes]); `UIManager_GetWorldMetadataImpl` (`NOFUNC`; raw bytes show a direct call, then a virtual call through `+0x58` on its result; `sync`, low [verified, bytes]).
+- `SACS_SetParamImpl` was already PROXY by override (§7); the fixed scan gives PROXY on its own (`tr=1`).
+
+None of the moved rows is on the autonomy path; §3 and §4 do not change.
+
+Hand checks of three rows that stay SAFE [verified, disassembly]:
+- `Simulator_DidSecuritySystemFailImpl`: reads one byte global (`0x11D677C`) and returns. SAFE.
+- `DeviceConfig_EnableRegistryTelemetry` (closure 6, among the largest kept): tail-jumps to a helper that opens or creates an HKLM key and writes one value through the `advapi32` imports; reads only init-time key name globals. No game state; registry calls are thread-safe [inferred, Win32 docs]. SAFE.
+- `Camera_GetCustomFlyThroughIndex`: camera global `0x11E9400`, then three plain field loads (`+0x14`, `+0xAC`, `+0x19C`), no virtual call, no write. SAFE by the rule, but it reads live camera object state with no lock: a word-sized racy read, and the object chain could change under a worker [inferred]. A worker that needs a stable value should proxy it anyway.
+
+The ledger claim I-62-1 (docs/51) now reads 82.
 
 ## Reproduce
 
