@@ -151,13 +151,19 @@ await sleep(Math.max(0, at(secs / 2) - Date.now()));
 console.log(`${stamp()} native sampler ${window} s`);
 writeFileSync(`${pre}-simstack.jsonl`, '');
 if (values.mainstack && !window && !mainOnly) console.log(`${stamp()} mainstack skipped: no sampler window in this mode`);
+let simLost = 0; // an empty simstack.jsonl went unnoticed for 3 days (2026-10-16-sampler-hang.md): print the loss
 for (const end = Date.now() + window * 1000; Date.now() < end;) {
   const t = Date.now();
-  try { appendFileSync(`${pre}-simstack.jsonl`, JSON.stringify({ t, stack: (await get('simstack?frames=24', 5000)).stack }) + '\n'); } catch { /* sample lost */ }
+  try {
+    const r = await get('simstack?frames=24', 5000);
+    if (r.stack?.length) appendFileSync(`${pre}-simstack.jsonl`, JSON.stringify({ t, stack: r.stack }) + '\n'); // busy or not found: no line
+    else simLost++;
+  } catch { simLost++; /* sample lost */ }
   // one line per sampled thread: the simstack {t, stack} plus thread tags; 'all' takes ~0.1 s per round (fewer sim samples, never more)
   if (values.mainstack) await mainSample(t);
   await sleep(Math.max(0, 200 - (Date.now() - t)));
 }
+if (window) console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`);
 await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun]);
 rng.simMinutes.end = (await ag('time')).result?.minutes_total ?? null;
 if (rng.seed !== null) rng.restored = (await ag('seed_rng')).result?.restored ?? false;
