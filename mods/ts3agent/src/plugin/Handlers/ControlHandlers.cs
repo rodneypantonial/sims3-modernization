@@ -71,13 +71,30 @@ namespace Ts3Agent
             {
                 string result;
                 try { work(); result = "ok"; }
-                catch (Exception e) { result = "error: " + e.GetType().Name + ": " + e.Message; }
+                catch (Exception e) { result = "error: " + DescribeError(e); }
                 lock (sAsyncLog)
                 {
                     sAsyncLog.Add(SimClock.CurrentTime().ToString() + " " + label + " -> " + result);
                     if (sAsyncLog.Count > 30) sAsyncLog.RemoveAt(0);
                 }
             }));
+        }
+
+        // Every exception of the InnerException chain (reflection wraps the real cause in TargetInvocationException,
+        // docs/77 §2.2), then the first stack lines of the innermost one, where the cause was thrown.
+        public static string DescribeError(Exception e)
+        {
+            List<string> chain = new List<string>();
+            Exception inner = e;
+            for (Exception x = e; x != null && chain.Count < 6; x = x.InnerException)
+            {
+                chain.Add(x.GetType().Name + ": " + x.Message);
+                inner = x;
+            }
+            string[] stack = (inner.StackTrace ?? "").Split('\n');
+            List<string> top = new List<string>();
+            for (int i = 0; i < stack.Length && top.Count < 6; i++) if (stack[i].Trim().Length > 0) top.Add(stack[i].Trim());
+            return string.Join(" > inner ", chain.ToArray()) + (top.Count > 0 ? " | stack: " + string.Join(" | ", top.ToArray()) : "");
         }
 
         static object AsyncLog(Args a)

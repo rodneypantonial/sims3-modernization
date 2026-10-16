@@ -165,6 +165,10 @@ if (values['self-check']) {
   assert.match(tripStall(ts({ world: 'University', household: null }), 'NewDowntownWorld'), /no active household/); // University 2026-10-16
   assert.equal(tripStall(ts({ world: 'University' }), 'NewDowntownWorld'), '');
   assert.equal(tripStall(ts({ inTravel: false, household: null, world: 'University' }), 'NewDowntownWorld'), '');
+  const old = '1:00 travel_future direct -> error: Exception: old';
+  assert.deepEqual(tripErrors([old], [old, '1:01 auto_dialog #3 -> error: x', '1:02 travel_university -> ok',
+    '1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']), ['1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']);
+  assert.equal(tripErrors([], ['1:04 uni_move_in 12 -> error: E: q']).length, 1);
   assert.throws(() => assertSafeName('Baseline-BP')); assert.throws(() => assertSafeName('MySave')); assertSafeName('Matrix-BP-off-1');
   console.log('self-check ok');
   process.exit(0);
@@ -433,14 +437,32 @@ function watchTravelSaves(off: number): boolean {
   return fresh; // a finished travel save is progress
 }
 
+// Trip work that runs on a game task (direct trips, the University enrolment, uni_move_in) reports its exception only
+// in the agent's async_log ("<time> <label> -> error: <type: message > inner ...> | stack: ..."), docs/77 §4.1.
+export function tripErrors(before: string[], now: string[]): string[] {
+  const seen = new Set(before);
+  return now.filter(e => !seen.has(e) && /\b(travel_\w+|uni_move_in)\b.* -> error/.test(e));
+}
+async function asyncLog(): Promise<string[]> {
+  const r = await ag('async_log');
+  return r.ok && Array.isArray(r.result) ? r.result : [];
+}
+
 // who: the travellers for the autonomy switch (agent sim arg: active | household)
 async function enterWorld(cmd: string, args: object, from: string, who: string): Promise<{ world: string; travelEvs: SaveEv[] }> {
   const off = logSize();
   tripEvs = [];
-  try { return await enterWorldInner(cmd, args, from, who, off); }
+  const before = await asyncLog();
+  try { return await enterWorldInner(cmd, args, from, who, off, before); }
+  catch (e) {
+    // the game-task exception is the cause; the wait that noticed it only says "dropped" or "no progress"
+    const errs = tripErrors(before, await asyncLog());
+    if (errs.length && !String(e).includes(errs[0])) throw new Error(`${String(e).replace(/^Error: /, '')}; async_log: ${errs.join(' || ')}`);
+    throw e;
+  }
   finally { await restoreAutonomy(); } // after arrival, and on every failure (no-op when nothing is tracked)
 }
-async function enterWorldInner(cmd: string, args: object, from: string, who: string, off: number): Promise<{ world: string; travelEvs: SaveEv[] }> {
+async function enterWorldInner(cmd: string, args: object, from: string, who: string, off: number, before: string[]): Promise<{ world: string; travelEvs: SaveEv[] }> {
   // A tired Sim drops a queued trip for "Sleep Until Fully Rested" (2026-10-16 university and future runs): every
   // household need at max before the trip, checked. Test-only cheat; the trip's travel saves are what is under test.
   await prepTrip(who);
@@ -463,6 +485,31 @@ async function enterWorldInner(cmd: string, args: object, from: string, who: str
   if (!from) throw new Error(`${cmd}: start world unknown (travel_state failed before the trip)`);
   // no-progress clock (tripStall), shared by both waits: in_travel without a world switch or an arrival for STALL_S fails
   let stallSince = 0, inTravelSeen = false;
+  const gameTaskError = (now: string[]): string => {
+    const errs = tripErrors(before, now);
+    return errs.length ? `${cmd} failed on its game task: ${errs.join(' || ')}` : '';
+  };
+  // University arrival (docs/77 §2.1): the game waits in the play-flow lot picker; uni_move_in moves the household into a
+  // dorm. The fly-through and the move-in mini load count as progress for the stall rule (grace 300 s / 180 s).
+  const uni = cmd === 'travel_university';
+  let moveIn = '', uniGrace = 0;
+  const uniMoveIn = async (t: any): Promise<string> => {
+    if (moveIn !== 'started' && (await ag('game_state')).result?.sub_state === 'PlayFlowState') {
+      await dialogs(); // the required-venue prompt PlayFlow may open
+      const m = await ag('uni_move_in');
+      if (!m.ok) return `uni_move_in: ${m.error}`;
+      if (m.result.started || m.result.started_before) {
+        moveIn = 'started'; uniGrace = Date.now() + 180000;
+        log(`uni_move_in: ${m.result.household ?? ''} -> ${m.result.lot_name ?? '(started before)'} lot ${m.result.lot ?? '-'}`);
+      } else if (m.result.waiting) {
+        uniGrace ||= Date.now() + 300000;
+        if (m.result.waiting !== moveIn) log(`uni_move_in waiting: ${m.result.waiting} (${t.world})`);
+        moveIn = m.result.waiting;
+      }
+    }
+    if (Date.now() < uniGrace) stallSince = 0;
+    return '';
+  };
   const stalled = async (loaded: boolean, t: any): Promise<string> => {
     const why = t ? tripStall({ loaded, inTravel: t.in_travel === true, world: t.world, household: t.household,
       saving: t.in_travel === true && (await ag('game_state')).result?.save_in_progress === true }, from) : '';
@@ -475,6 +522,7 @@ async function enterWorldInner(cmd: string, args: object, from: string, who: str
   // set, Bridgeport never unloaded): the stall rule covers that phase
   await until(`left ${from}`, 900, async () => {
     if (++n % 3 === 0) await dialogs();
+    if (n % 5 === 0 && (dead = gameTaskError(await asyncLog()))) return true;
     if (n % 60 === 0) await maxNeeds().catch(e => log(String(e))); // keep needs full while the Sim walks to the trip
     await tripStatus();
     if (watchTravelSaves(off)) stallSince = 0;
@@ -497,7 +545,9 @@ async function enterWorldInner(cmd: string, args: object, from: string, who: str
     if (watchTravelSaves(off)) stallSince = 0;
     if ((await get('agentstatus', 5000)).worldLoaded !== true) { misses = 0; stallSince = 0; return false; }
     if (++n % 10 === 0) await dialogs();
+    if (n % 5 === 0 && (dead = gameTaskError(await asyncLog()))) return true;
     const ts = await ag('travel_state');
+    if (uni && ts.ok && ts.result.in_travel && sameWorld(ts.result.world, 'University') && (dead = await uniMoveIn(ts.result))) return true;
     if ((dead = await stalled(true, ts.ok ? ts.result : null))) return true;
     if (!ts.ok || ts.result.in_travel) { misses = 0; return false; }
     if (sameWorld(ts.result.world, from)) { // loaded, not travelling, still the start world: the switch was called off
@@ -505,7 +555,8 @@ async function enterWorldInner(cmd: string, args: object, from: string, who: str
       return false;
     }
     w = ts.result.world;
-    return (await ag('game_state')).result?.sub_state === 'LiveModeState';
+    // arrival = live mode with an active household (University: after uni_move_in)
+    return (await ag('game_state')).result?.sub_state === 'LiveModeState' && !!ts.result.household;
   }, 1000, stallGuard('trip world load', { port: Number(values.port) })); // loading screen: process, probe and some counter moving
   if (dead) throw new Error(dead);
   log(`arrived in ${w}`);

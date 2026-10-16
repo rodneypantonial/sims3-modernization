@@ -96,6 +96,8 @@ Generic guard (`game-alive.ts` `stallGuard`): samples at most every 30 s; a miss
 | arrived in live mode | `save-matrix.ts:495` | 1200 s | trip aborted (df4dcaa) + no-progress rule + generic | back in the start world, not travelling; loading screen: process, probe, counters | ~60-90 s; no progress: 90 s |
 
 No-progress rule for trips (`tripStall`, Rodney 2026-10-16): world loaded, `in_travel` true, no save running (`save_in_progress`), and still in the start world or in another world with no active household, for over 90 s (`STALL_S`) = FAIL `no progress: ...`. The clock is shared by both waits, restarts when the world unloads or a new `save: ... travel 1/1` line appears. It catches the two 2026-10-16 hangs: University arrived with no household for 20 min, and the future trip set `in_travel` but never left Bridgeport.
+
+Both trip waits also read the agent's `async_log` every ~5 s: a new `travel_*` or `uni_move_in` entry ending in `-> error` (a game-task exception, logged with its inner chain and stack) fails the leg at once with that entry. University: the arrival wait answers the play-flow lot picker with `uni_move_in` (docs/19), and the fly-through (300 s) and the move-in mini load (180 s) do not count as a stall. Arrival now also needs an active household.
 | build mode / live mode | `save-matrix.ts` build-mode case | 120 s | none (short); `watchGame` covers a dead game | heartbeat | 70 s (watchGame) |
 | saved (travel leg) | `travel-trip.ts:66-72` | 300 s | generic + save idle | as new-save | ~60 s |
 | left the home world (boarding) | `travel-trip.ts:102-105` | 600 s | trip in queue + generic | travel / moving van / portal / university / future interaction in the household queue | ~60 s |
