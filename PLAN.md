@@ -53,6 +53,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Address-space budget (docs/66, 2026-10-16):** BP live: committed 2,184-2,284 MB, largest free 1,533 -> 1,340 MB over a session (Error 12 not close with DXVK). Owners: GC heap ~352-360 MB (our `InitialHeapMB=352`), ResourceCache ~359 MB held regardless of budget, stacks ~140 MB, ~940-1,135 MB without an owner yet (where the +195 MB session growth lands). Shrink candidates: GC initial heap 352 -> ~256 (up to 96 MB, costs forced GCs), smaller thread stacks (~70 MB), mimalloc arena 64 -> 32 MiB (S3SS option), DXVK textureMemory 100 -> 64, then `/allocations?minMB=4` snapshots every 5 min in `bp-m3-soak30` to find the growth. Rebuild: `node tools/harness/addr-budget.ts`.
 
+**Autonomy off-thread verdict (docs/59 §3, 2026-10-16, static estimates):** A = in-place caches on the sim thread (per-search IC results, failed Test results for a few ticks, lot Sim array, meta list copy, Sims-at-home count): GO, ~5-20 ms/s. B = snapshot built and scored on the sim thread as a Verify-only check: GO with conditions (0 mismatches over 10k searches on BP/SV/IP). C = worker scoring an allow-list: NO-GO until `[MonoThread]` steps 1-5 pass in game and B passes; offload step only (~-25 to +2 ms/s); needs a native incremental snapshot builder and an allow-list from a full managed call graph per definition. D = widen: revisit after C.
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
