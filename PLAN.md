@@ -47,6 +47,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **`[MonoThread]` step 2 corrections (docs/56, docs/57, 2026-10-16):** the docs/30 P3 lock needs 17 detours, not 12: add `GC_free 0xE4BEB0`, the interpreter frame arena `0xD71900`/`0xD71A20`/`0xD71B70` (unlocked chunk lists `[0x11EE508]`/`[0x11EE504]`, hit on every invoke), and `GC_add_roots 0xE4D9F0`; the lock must be re-entrant. Worker rules: no GCHandles/weak refs, no first-time class/vtable setup, invoke only through `0xE5A600`, never enter via `ScriptHost_NativeToManaged 0xD8A8E0`; warm the trampoline thunk hash `[0x11F4128]` (`0xE51400`, unlocked). docs/30 not yet updated.
 
+**H6 async routing build order (docs/60 §2, 2026-10-16):** S2b observe-only counters on all 15 gate sites + `vfRt*`; S3a terrain-swap source fix alone (parks the shape on `PhysShape_Release 0x682760` from the swap, frees on main when no ray in flight; also fixes the main-vs-sim race, fix #1); S3b all closures on in sync mode; S4 milestone M1 (async only in live mode, no build/buy/save, no pending lot updates, clean lot index); S5 lift limits one by one. Proxies replaced by worker-held locks (proxy = up to one sim tick). Hook sites shared with `[HeightCache]`/`[Verify]` need one shared stub per address.
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)

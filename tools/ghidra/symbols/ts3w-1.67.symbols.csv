@@ -3225,3 +3225,7 @@ address,name,type,comment
 0x011F303C,GC_finalize_now,data,[verified: bytes match the Steam 1.67 exe] Finalizer ready queue <docs/30; docs/57>
 0x011F3028,GC_finalize_on_demand,data,[verified: bytes match the Steam 1.67 exe] Set to 1 by Mono init <docs/30; docs/57>
 0x011F3044,GC_finalizer_notifier,data,[verified: bytes match the Steam 1.67 exe] Never written <docs/30; docs/57>
+0x006583E0,Routing_PhysicsRayVertical,function,"[verified: function entry in our Ghidra database] Only caller of PhysicsWorld_RayCastVertical 0x686CC0; 5 planner/goal-step callers; also World_GetHeightAt and FindById; reaches no managed or remote call <docs/60 §2>"
+0x00631A60,LotTable_LotHasPendingUpdate,function,"[unverified: role inferred from its use] Per-lot test in RoutingWorld_ApplyPendingUpdates before 0x82B590; reaches LotTable_GetOrInsert <docs/60 §2>"
+0x0082B590,RoutingWorld_ApplyLotUpdate,function,"[unverified: role inferred from its use] Called per lot by RoutingWorld_ApplyPendingUpdates and by RoutingSystem_OnExitBuildBuy <docs/60 §2>"
+0x00C5FEC0,WorldManager_MarkLotIndexDirty,function,"[verified: function entry in our Ghidra database] First instruction sets WM+0x1CC = 1 (lot index dirty, rebuilt lazily by 0xC68680) <docs/60 §2>"
