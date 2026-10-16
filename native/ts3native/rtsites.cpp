@@ -12,11 +12,19 @@
 // the worker's give per-job frequencies (divide by workerCalls).
 // Prologues verified on the Steam 1.67 exe (docs/60 §2.2, capstone re-read 2026-10-16): whole instructions, no relative
 // operand (0x78AE40 has an absolute one, copied as is). Each site installs on its own; a differing prologue skips that site.
+//
+// H6 S3b closures ([RouteGate] Enforce=1, rgEnforce; docs/60 §2.2), active only while an async job runs (the worker holds
+// +0x918 for the whole job, routegate.cpp): #1 g_qtCs around the worker's quadtree readers and the other threads'
+// mutators; #4 a destroy waits for the job (the owner pumps its managed calls; inside such a callback it cannot wait and
+// counts vfRtDestroyInInvoke); #6 save, BuildRoutingData and lot save wait for the job and refuse START while open (rtBusy);
+// #9 the routing debug frame is skipped; #10 world init and teardown clear the learned lock (START waits for a plan of the
+// new world), world init clears the closing flag. §2.5: the travel / quit transition ICs 0xEC1180 / 0xEC11B0 set rtClosing
+// (START refused) and drain. A thread that really owns +0x918 never waits: the worker cannot be inside its job then.
 
 enum { RT_QREAD, RT_QWRITE, RT_QLEAF, RT_DESTROY, RT_LOTGRID, RT_PENDING, RT_IDXREBUILD, RT_SAVE, RT_BRD, RT_LOTSAVE, RT_DEBUG,
-       RT_TEARDOWN };
+       RT_TEARDOWN, RT_CLOSING };
 struct RtSite { DWORD addr; u8 len; u8 pro[10]; u8 kind; const char* name; };
-static const int RT_N = 18;
+static const int RT_N = 20;
 static const RtSite kRtSites[RT_N] = {
     {0x006583E0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_QREAD, "Routing_PhysicsRayVertical"},
     {0x0083B3A0, 5, {0x83, 0xEC, 0x10, 0x53, 0x55}, RT_QREAD, "Routing_PhysicsRangeQuery"},
@@ -36,7 +44,11 @@ static const RtSite kRtSites[RT_N] = {
     {0x00829410, 5, {0x53, 0x56, 0x8B, 0xF1, 0x57}, RT_TEARDOWN, "RoutingWorld_LockedOp_WorldInit"},
     {0x0082D140, 5, {0x83, 0xEC, 0x0C, 0x53, 0x55}, RT_TEARDOWN, "RoutingWorld_Clear"},
     {0x008299E0, 10, {0x53, 0x56, 0x8B, 0xF1, 0x8D, 0x9E, 0x18, 0x09, 0x00, 0x00}, RT_TEARDOWN, "RoutingWorld_DestroyPlanners"},
+    // docs/60 §2.5 (0.11.0): call 0x7692B0 is re-targeted in the trampoline; mov eax,[0x11FF7AC] is absolute
+    {0x00EC1180, 5, {0xE8, 0x2B, 0x81, 0x8A, 0xFF}, RT_CLOSING, "IC_GameUtils_TransitionToLoadWorldImpl"},
+    {0x00EC11B0, 5, {0xA1, 0xAC, 0xF7, 0x1F, 0x01}, RT_CLOSING, "IC_GameUtils_TransitionToNotInWorldImpl"},
 };
+static const LONG RT_ALL = (1 << RT_N) - 1;
 static void* g_rtTramp[RT_N];
 static volatile LONG g_rtVf[RT_N];  // Verify probe index + 1 counted from inside the stub, 0 = none
 
@@ -44,10 +56,56 @@ static inline int RtRole(DWORD tid) {  // 0 main, 1 sim, 2 worker, 3 other
     return tid == g_mainTid ? 0 : RgIsSim(tid) ? 1 : RgIsWorker(tid) ? 2 : 3;
 }
 
-static void __cdecl RtEnter(int i, DWORD* slot) {
+// Waits until the async job is done unless this thread may not or need not: the worker, a real +0x918 owner (the worker is
+// outside its job body), the owner inside a callback for the job (returns false: waiting would deadlock). The owner pumps.
+static bool RtWaitJob(volatile LONG* us) {
+    const DWORD tid = GetCurrentThreadId();
+    if (g_async.state != A_RUNNING || !g_async.lock || RgIsWorker(tid) || ts3native_counters.rgOwnerTid == (LONG)tid) return true;
+    if (tid == g_async.owner && g_inInvoke) return false;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    if (tid == g_async.owner) WaitAsyncDone();
+    else while (g_async.state == A_RUNNING) Sleep(1);
+    InterlockedExchangeAdd(us, UsSince(t0));
+    return true;
+}
+
+// #1: g_qtCs, timing only the waits that block
+static void RtQtEnter() {
+    if (TryEnterCriticalSection(&g_qtCs)) return;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    EnterCriticalSection(&g_qtCs);
+    const LONG us = UsSince(t0);
+    InterlockedExchangeAdd(&ts3native_counters.vfRtQtWaitUs, us);
+    Max(&ts3native_counters.vfRtQtWaitMaxUs, us);
+}
+
+// H6 M1 (docs/60 §2.4), on the sim thread from AsyncStart: true = this START may go async, *lock = the job's lock.
+static bool RtM1Allows(void** lock) {
+    Ts3nCounters& k = ts3native_counters;
+    int why = -1;
+    const u8* world = g_rgLock ? (const u8*)g_rgLock - 0x918 : NULL;
+    const u8* p = world && Readable(world + 0x95C, 12) ? *(const u8* const*)(world + 0x95C) : NULL;
+    const u8* wm = p ? *(const u8* const*)(world + 0x964) : NULL;
+    const RgThread& t = t_rg;
+    if (!k.rgEnforce || !wm || !Readable(p + 0x10E, 1) || !Readable(wm + 0x1CC, 1)) why = 0;
+    else if (k.rtBusy > 0) why = 1;
+    else if (k.rtClosing) why = 2;
+    else if (p[0x10E]) why = 3;   // pending lot updates: the worker would apply them
+    else if (wm[0x1CC]) why = 4;  // dirty lot index: the worker would rebuild it (shortcut: refused, not cleaned first; clean on the sim thread if this is common)
+    else if (t.n > t.readers || k.rgOwnerTid == (LONG)GetCurrentThreadId()) why = 5;
+    if (why >= 0) { InterlockedIncrement(&k.asyncRefusedM1[why]); return false; }
+    *lock = g_rgLock;
+    return true;
+}
+
+// 1 = skip the site's body and return to its caller (only the routing debug frame, a plain `ret` function)
+static int __cdecl RtEnter(int i, DWORD* slot) {
     if (g_rtVf[i]) VfEnter(g_rtVf[i] - 1, slot);
     Ts3nCounters& k = ts3native_counters;
-    if (!k.rtReady) return;
+    if (!k.rtReady) return 0;
+    const bool enforce = k.rgEnforce != 0, running = g_async.state == A_RUNNING;
     const RtSite& s = kRtSites[i];
     const DWORD tid = GetCurrentThreadId();
     const bool worker = RgIsWorker(tid), job = RgJobLive();
@@ -58,7 +116,9 @@ static void __cdecl RtEnter(int i, DWORD* slot) {
         case RT_QREAD:
             if (!worker) break;
             if (!t.readers) InterlockedIncrement(&k.vfRtQtReads);
-            RgPush(t, slot, 1);
+            if (!enforce) { RgPush(t, slot, 1); break; }
+            RtQtEnter();  // recursive: nested readers just count up
+            if (!RgPush(t, slot, 1, RG_REL_QT)) LeaveCriticalSection(&g_qtCs);
             break;
         case RT_QLEAF:
             if (worker && !t.readers) { InterlockedIncrement(&k.vfRtQtBare); note = "quadtree read outside a reader"; }
@@ -66,11 +126,17 @@ static void __cdecl RtEnter(int i, DWORD* slot) {
         case RT_QWRITE:
             if (job) { InterlockedIncrement(&k.vfRtQtWriteInJob); if (worker) note = "quadtree write on the worker"; }
             G11Touch(G11_QTWRITE);
+            // a sim-thread mutator that saw no job ends before the next START (only the sim thread starts jobs)
+            if (enforce && running && !worker) {
+                RtQtEnter();
+                if (!RgPush(t, slot, 1, RG_REL_QT)) LeaveCriticalSection(&g_qtCs);
+            }
             break;
         case RT_DESTROY:
             if (job) InterlockedIncrement(&k.vfRtDestroyInJob);
             if (!RgIsSim(tid)) { InterlockedIncrement(&k.vfRtDestroyOffSim); note = "destroy off the sim thread"; }
             G11Touch(G11_DESTROY);
+            if (enforce && !RtWaitJob(&k.vfRtDestroyWaitUs)) { InterlockedIncrement(&k.vfRtDestroyInInvoke); note = "destroy inside a job callback"; }
             break;
         case RT_LOTGRID:
             if (worker) InterlockedIncrement(&k.vfRtLotGridWorker);
@@ -87,18 +153,43 @@ static void __cdecl RtEnter(int i, DWORD* slot) {
         case RT_SAVE: if (job) { InterlockedIncrement(&k.vfRtDrainSave); note = "save during a job"; } break;
         case RT_BRD: if (job) { InterlockedIncrement(&k.vfRtDrainBrd); note = "BuildRoutingData during a job"; } break;
         case RT_LOTSAVE: if (job) { InterlockedIncrement(&k.vfRtDrainLotSave); note = "lot save during a job"; } break;
-        case RT_DEBUG: if (job) InterlockedIncrement(&k.vfRtDebugSkip); break;
-        case RT_TEARDOWN: if (job) { InterlockedIncrement(&k.vfRtTeardownInJob); note = "world init/teardown during a job"; } break;
+        case RT_DEBUG:
+            if (job) InterlockedIncrement(&k.vfRtDebugSkip);
+            if (enforce && running) return 1;
+            break;
+        case RT_TEARDOWN:
+            if (job) { InterlockedIncrement(&k.vfRtTeardownInJob); note = "world init/teardown during a job"; }
+            if (enforce && !job) {  // a new or vanishing world: no async START before a plan has learned its lock
+                g_rgLock = NULL;
+                if (s.addr == 0x00829410) InterlockedExchange(&k.rtClosing, 0);
+            }
+            break;
+        case RT_CLOSING:
+            if (!enforce) break;
+            InterlockedExchange(&k.rtClosing, 1);
+            InterlockedIncrement(&k.vfRtClosingDrains);
+            RtWaitJob(&k.vfRtDrainWaitUs);
+            break;
+    }
+    // #6: wait for the job, then refuse START until the call returns
+    if (enforce && (s.kind == RT_SAVE || s.kind == RT_BRD || s.kind == RT_LOTSAVE)) {
+        RtWaitJob(&k.vfRtDrainWaitUs);
+        InterlockedIncrement(&k.rtBusy);
+        if (!RgPush(t, slot, 1, RG_REL_BUSY)) InterlockedDecrement(&k.rtBusy);
     }
     if (note) RgNoteAs(32 + i, s.name, s.addr, note, VfRealRet(slot), (LONG)tid);
+    return 0;
 }
 
+// RtEnter's eax: 0 = the site's body (trampoline), 1 = straight back to the caller (the site takes no stack arguments)
 #define RT_STUB(i) static __declspec(naked) void RtStub##i() { __asm pushad __asm pushfd __asm lea eax, [esp + 36] \
-    __asm push eax __asm push i __asm call RtEnter __asm add esp, 8 __asm popfd __asm popad __asm jmp dword ptr [g_rtTramp + i * 4] }
+    __asm push eax __asm push i __asm call RtEnter __asm add esp, 8 __asm test eax, eax __asm jnz skip##i \
+    __asm popfd __asm popad __asm jmp dword ptr [g_rtTramp + i * 4] __asm skip##i: __asm popfd __asm popad __asm ret }
 RT_STUB(0) RT_STUB(1) RT_STUB(2) RT_STUB(3) RT_STUB(4) RT_STUB(5) RT_STUB(6) RT_STUB(7) RT_STUB(8) RT_STUB(9) RT_STUB(10)
-RT_STUB(11) RT_STUB(12) RT_STUB(13) RT_STUB(14) RT_STUB(15) RT_STUB(16) RT_STUB(17)
+RT_STUB(11) RT_STUB(12) RT_STUB(13) RT_STUB(14) RT_STUB(15) RT_STUB(16) RT_STUB(17) RT_STUB(18) RT_STUB(19)
 static void (*const kRtStubs[RT_N])() = {RtStub0, RtStub1, RtStub2, RtStub3, RtStub4, RtStub5, RtStub6, RtStub7, RtStub8, RtStub9,
-                                         RtStub10, RtStub11, RtStub12, RtStub13, RtStub14, RtStub15, RtStub16, RtStub17};
+                                         RtStub10, RtStub11, RtStub12, RtStub13, RtStub14, RtStub15, RtStub16, RtStub17,
+                                         RtStub18, RtStub19};
 
 // [RouteGate] Sites=1 (needs the gate installed: job and thread tests, G11): one detour per docs/60 §2.2 site.
 static void InstallRtSites(const wchar_t* ini, bool gate) {
@@ -110,10 +201,25 @@ static void InstallRtSites(const wchar_t* ini, bool gate) {
         char name[64];
         sprintf_s(name, "%s (route gate site)", kRtSites[i].name);
         if ((g_rtTramp[i] = InstallDetour(name, kRtSites[i].addr, kRtSites[i].pro, kRtSites[i].len, (void*)kRtStubs[i])) != NULL) {
+            u8* tr = (u8*)g_rtTramp[i];
+            if (tr[0] == 0xE8) {  // the copied call rel32 points at the original callee again
+                const u8* callee = (const u8*)(uintptr_t)kRtSites[i].addr + 5 + *(const LONG*)(kRtSites[i].pro + 1);
+                *(LONG*)(tr + 1) = (LONG)(callee - (tr + 5));
+            }
             ready |= 1 << i;
             n++;
         }
     }
     ts3native_counters.rtReady = ready;
-    Log("%s route gate sites: %d of %d docs/60 2.2 sites (count only), ready 0x%lX", n == RT_N ? "OK  " : "PART", n, RT_N, ready);
+    Log("%s route gate sites: %d of %d docs/60 2.2/2.5 sites, ready 0x%lX", n == RT_N ? "OK  " : "PART", n, RT_N, ready);
+    // S3b: closures on only with every site and the async path in place; otherwise count only and async START stays refused
+    if (!GetPrivateProfileIntW(L"RouteGate", L"Enforce", 0, ini)) { Log("route gate closures off (Enforce=0)"); return; }
+    if (ready != RT_ALL || !ts3native_counters.asyncReady) {
+        Log("FAIL route gate closures: sites 0x%lX of 0x%lX, async ready %ld; async START stays refused", ready, RT_ALL,
+            ts3native_counters.asyncReady);
+        return;
+    }
+    InitializeCriticalSection(&g_qtCs);
+    ts3native_counters.rgEnforce = 1;
+    Log("OK   route gate closures on (Enforce=1): async jobs hold +0x918, gate entries wait for them, M1 START limits");
 }

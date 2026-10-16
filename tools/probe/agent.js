@@ -928,6 +928,10 @@ rpc.exports = {
       'vfRtTeardownInJob', 'g11Plans', 'g11PlanUs', 'g11MovableUs', 'g11GapUs',
       ...['Lock', 'Gate', 'Gate13', 'Destroy', 'QtWrite', 'Plan'].map(s => `g11End${s}`),
       'tgReady', 'tgMode', 'vfRtGraveParked', 'vfRtGraveFreed', 'vfRtGraveSpins', 'vfRtGraveRaces', 'vfRtGraveHeld');
+    if (c.readS32() >= 26) f.push( // 0.11.0: H6 S3b closures + M1 START limits (+0xD18..)
+      'rgEnforce', 'rgGateWaits', 'rgGateWaitUs', 'rgGateWaitMaxUs', 'rgBorrows', 'rgDropLocked',
+      ...['NoLock', 'Busy', 'Closing', 'Pending', 'DirtyIndex', 'FrameOpen'].map(s => `asyncRefusedM1${s}`),
+      'vfRtDestroyInInvoke', 'vfRtClosingDrains', 'rtBusy', 'rtClosing');
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

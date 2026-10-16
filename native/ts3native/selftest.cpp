@@ -338,6 +338,7 @@ static LONG __fastcall FakeLockAcquire(void* lock, void*, const DWORD* deadline)
     if (*deadline == 0xFFFFFFFF) { EnterCriticalSection((CRITICAL_SECTION*)lock); return 1; }
     return TryEnterCriticalSection((CRITICAL_SECTION*)lock) ? 1 : -2;
 }
+static LONG __fastcall FakeLockRelease(void* lock, void*) { LeaveCriticalSection((CRITICAL_SECTION*)lock); return 0; }
 static u8 __cdecl FakeGetOption(DWORD, DWORD, DWORD, DWORD) { return 0; }  // the game: bit 58 is never set
 static u8* __cdecl FakeIc(u8* out, DWORD handle) {
     memset(out, 0, 0x48);
@@ -383,6 +384,16 @@ static void TestRouteAsync() {
     assert(!Start(kH1) && c.asyncStarted == 0);  // detours not all in place (only Route_GetOption, for NOYIELD): START says no
     ts3native_counters.asyncReady = 1;
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me);  // no job: plain call
+    // H6 M1: START needs the gate's closures and a quiet world; the worker then holds the world's +0x918 for the job
+    static u8 m1World[0xA00], m1P[0x200], m1Wm[0x200];
+    *(u8**)(m1World + 0x95C) = m1P;
+    *(u8**)(m1World + 0x964) = m1Wm;
+    CRITICAL_SECTION* m1Lock = (CRITICAL_SECTION*)(m1World + 0x918);
+    InitializeCriticalSection(m1Lock);
+    g_rgLock = m1Lock;
+    g_rgRelOrig = FakeLockRelease;
+    assert(!Start(kH1) && c.asyncRefusedM1[0] == 1 && c.asyncStarted == 0);  // closures off
+    ts3native_counters.rgEnforce = 1;
 
     // started -> not ready while running -> ready -> the next Route.Plan takes the worker's result
     g_icSleepMs = 30;
@@ -391,7 +402,9 @@ static void TestRouteAsync() {
     assert(Ready(kH2));  // no job for that route: "ready", nothing armed
     WaitReady(kH1);
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid && *(DWORD*)(out + 4) == kH1);
-    assert(c.asyncCollected == 1 && g_async.state == A_IDLE);
+    assert(c.asyncCollected == 1 && g_async.state == A_IDLE && g_async.lock == m1Lock);
+    assert(TryEnterCriticalSection(m1Lock));  // the worker released the job's lock
+    LeaveCriticalSection(m1Lock);
     Cancel(kH1);
 
     // CANCEL after READY (destination went invalid, Plan returned before the internal call): the result is not handed to a later plan
@@ -403,7 +416,7 @@ static void TestRouteAsync() {
     // another route's START while a job runs is refused; a plain plan of the running route waits for it, then plans itself
     g_icSleepMs = 50;
     assert(Start(kH1));
-    assert(!Start(kH2) && c.asyncRefused == 1);
+    assert(!Start(kH2) && c.asyncRefused == 2);  // 1 + the M1 refusal above
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 2 && g_async.state == A_IDLE);
 
     // a result nobody collected (the Sim was reset while sleeping) is dropped by the next START
@@ -502,6 +515,12 @@ static void TestRouteAsync() {
     assert(NoYield(0) == 1);
     FakeTask(kRoot, 7);
     assert(GetOptionHook(kH1, 0, kNoYieldHi, 1) == 0 && GetOptionHook(kH1, 1, kAsyncOptHi | kNoYieldHi, 1) == 0);  // not ours: passes through
+    ts3native_counters.rgEnforce = 0;
+    ts3native_counters.rgOwnerTid = 0;
+    ts3native_counters.rgAcquires = 0;  // the worker took m1Lock as the learned lock
+    g_rgLock = NULL;
+    g_async.lock = NULL;
+    DeleteCriticalSection(m1Lock);
 }
 
 // --- save write: the backup job against a fake native save on real temp folders ---
@@ -2452,7 +2471,7 @@ static void TestRouteSites() {
                   offsetof(Ts3nCounters, vfRtTeardownInJob) == 0xCD0 && offsetof(Ts3nCounters, g11Plans) == 0xCD4 &&
                   offsetof(Ts3nCounters, g11End) == 0xCE4 && offsetof(Ts3nCounters, tgReady) == 0xCFC &&
                   offsetof(Ts3nCounters, tgMode) == 0xD00 && offsetof(Ts3nCounters, vfRtGraveHeld) == 0xD14 &&
-                  sizeof(Ts3nCounters) == 838 * 4, "v25 layout");
+                  sizeof(Ts3nCounters) >= 838 * 4, "v25 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.rgUnlocked2, 0, offsetof(Ts3nCounters, vfRtGraveHeld) + 4 - offsetof(Ts3nCounters, rgUnlocked2));
     const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
@@ -2613,6 +2632,215 @@ static void TestRouteSites() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- H6 S3b + M1: gate enforced during an async job, borrow rule, closures, START limits (routegate.cpp, rtsites.cpp) ---
+static LONG __fastcall RgTryAcquire(void* lock, void*, const DWORD* deadline) {  // 0x4E16F0 with deadline 0 = try once
+    if (*deadline == 0) {
+        if (!TryEnterCriticalSection(&g_rgFakeCs)) return -2;
+    } else {
+        EnterCriticalSection(&g_rgFakeCs);
+    }
+    return ++*(LONG*)((u8*)lock + 0x20);
+}
+static HANDLE g_enfHeld;
+static DWORD WINAPI EnfWorker(LPVOID) {  // plays the worker: holds the job's lock for 30 ms, then ends the job
+    static const DWORD inf = 0xFFFFFFFF;
+    LockAcquireHook(g_rgLockObj, NULL, &inf);
+    SetEvent(g_enfHeld);
+    Sleep(30);
+    LockReleaseHook(g_rgLockObj, NULL);
+    InterlockedExchange(&g_async.state, A_DONE);
+    SetEvent(g_asyncDone);
+    return 0;
+}
+static HANDLE EnfStartWorker() {
+    ResetEvent(g_enfHeld);
+    ResetEvent(g_asyncDone);
+    InterlockedExchange(&g_async.state, A_RUNNING);
+    HANDLE w = CreateThread(NULL, 0, EnfWorker, NULL, 0, NULL);
+    WaitForSingleObject(g_enfHeld, INFINITE);
+    return w;
+}
+static void EnfJoin(HANDLE w) {
+    WaitForSingleObject(w, INFINITE);
+    CloseHandle(w);
+}
+
+static void TestRouteEnforce() {
+    static_assert(offsetof(Ts3nCounters, rgEnforce) == 0xD18 && offsetof(Ts3nCounters, asyncRefusedM1) == 0xD30 &&
+                  offsetof(Ts3nCounters, vfRtDestroyInInvoke) == 0xD48 && offsetof(Ts3nCounters, rtClosing) == 0xD54 &&
+                  sizeof(Ts3nCounters) == 854 * 4, "v26 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.rgEnforce, 0, offsetof(Ts3nCounters, rtClosing) + 4 - offsetof(Ts3nCounters, rgEnforce));
+    const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
+    static DWORD simTid;
+    simTid = me;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    const LockAcquireFn savedLock = g_lockOrig;
+    const HANDLE savedDone = g_asyncDone, savedInv = g_invReady;
+    g_lockOrig = RgTryAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    InitializeCriticalSection(&g_qtCs);
+    g_asyncDone = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_invReady = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_enfHeld = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    k.rgReady = 7;
+    k.rtReady = RT_ALL;
+    k.rgEnforce = 1;
+    k.rgOwnerTid = 0;
+    g_workerTid = me + 7;  // nobody: the test thread is sim and owner
+    g_async.owner = me;
+    g_async.lock = g_rgLockObj;
+    LONG& count = *(LONG*)(g_rgLockObj + 0x20);
+    DWORD stack[24] = {};
+    auto reset = [&] { t_rg.n = 0; t_rg.readers = 0; };
+
+    // M1: each refusal reason, then allowed with the world's lock
+    static u8 world[0xA00], planner[0x200], wm[0x200];
+    *(u8**)(world + 0x95C) = planner;
+    *(u8**)(world + 0x964) = wm;
+    g_rgLock = world + 0x918;
+    void* lock = NULL;
+    k.rgEnforce = 0;
+    assert(!RtM1Allows(&lock) && k.asyncRefusedM1[0] == 1);
+    k.rgEnforce = 1;
+    k.rtBusy = 1;
+    assert(!RtM1Allows(&lock) && k.asyncRefusedM1[1] == 1);
+    k.rtBusy = 0;
+    k.rtClosing = 1;
+    assert(!RtM1Allows(&lock) && k.asyncRefusedM1[2] == 1);
+    k.rtClosing = 0;
+    planner[0x10E] = 1;
+    assert(!RtM1Allows(&lock) && k.asyncRefusedM1[3] == 1);
+    planner[0x10E] = 0;
+    wm[0x1CC] = 1;
+    assert(!RtM1Allows(&lock) && k.asyncRefusedM1[4] == 1);
+    wm[0x1CC] = 0;
+    k.rgOwnerTid = (LONG)me;
+    assert(!RtM1Allows(&lock) && k.asyncRefusedM1[5] == 1);
+    k.rgOwnerTid = 0;
+    assert(RtM1Allows(&lock) && lock == world + 0x918 && !lock == false);
+    g_rgLock = NULL;
+    assert(!RtM1Allows(&lock) && k.asyncRefusedM1[0] == 2);  // no lock learned in this world yet
+    g_rgLock = g_rgLockObj;
+
+    // borrow: the owner inside a callback for the job takes no real lock, and releases without one
+    g_async.state = A_RUNNING;
+    g_inInvoke = 1;
+    assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 2 && count == 0 && k.rgBorrows == 1 && t_borrow == 1);
+    assert(LockReleaseHook(g_rgLockObj, NULL) == 1 && t_borrow == 0 && count == 0);
+    RgEnter(0, &stack[20]);
+    assert(k.rgBorrows == 2 && t_rg.n == 1 && t_rg.f[0].rel == 0 && k.rgGateWaits == 0);
+    reset();
+    RtEnter(7, &stack[20]);  // a destroy there cannot wait for the job
+    assert(k.vfRtDestroyInInvoke == 1 && k.vfRtDestroyWaitUs == 0);
+    g_inInvoke = 0;
+    g_async.state = A_IDLE;
+
+    // a gate entry during a job waits for the worker's hold (pumping), holds +0x918 for the call, the leave releases it
+    HANDLE w = EnfStartWorker();
+    stack[20] = 0x444;
+    RgEnter(0, &stack[20]);
+    assert(k.rgGateWaits == 1 && k.rgGateWaitUs >= 10000 && count == 1 && t_rg.n == 1 && t_rg.f[0].rel == RG_REL_LOCK);
+    assert(k.rgOwnerTid == (LONG)me);
+    RgEnter(1, &stack[16]);  // nested: no second acquire
+    assert(count == 1 && k.rgGateWaits == 1 && t_rg.n == 2);
+    RgLeave();
+    assert(RgLeave() == 0x444 && count == 0 && t_rg.n == 0 && k.rgOwnerTid == 0);
+    EnfJoin(w);
+    assert(g_async.state == A_DONE);
+    // no job running: the gate takes nothing
+    g_async.state = A_IDLE;
+    RgEnter(0, &stack[20]);
+    assert(count == 0 && t_rg.f[0].rel == 0 && k.rgGateWaits == 1);
+    reset();
+
+    // destroy and save during a job wait for it; the save refuses START until it returns
+    w = EnfStartWorker();
+    RtEnter(7, &stack[20]);
+    assert(g_async.state == A_DONE && k.vfRtDestroyWaitUs >= 10000 && t_rg.n == 0);
+    EnfJoin(w);
+    w = EnfStartWorker();
+    stack[20] = 0x555;
+    RtEnter(11, &stack[20]);
+    assert(g_async.state == A_DONE && k.vfRtDrainWaitUs >= 10000 && k.rtBusy == 1 && t_rg.n == 1);
+    EnfJoin(w);
+    g_rgLock = world + 0x918;
+    assert(!RtM1Allows(&lock) && k.asyncRefusedM1[1] == 2);
+    g_rgLock = g_rgLockObj;
+    assert(RgLeave() == 0x555 && k.rtBusy == 0);
+    // a thread that really holds +0x918 does not wait (the worker cannot be in its job body)
+    g_async.state = A_RUNNING;
+    k.rgOwnerTid = (LONG)me;
+    RtEnter(7, &stack[20]);
+    assert(g_async.state == A_RUNNING);
+    k.rgOwnerTid = 0;
+
+    // the routing debug frame is skipped during a job only
+    assert(RtEnter(14, &stack[20]) == 1);
+    g_async.state = A_IDLE;
+    assert(RtEnter(14, &stack[20]) == 0);
+
+    // quadtree: a worker reader holds g_qtCs until its leave; a mutator during a job takes it, outside a job not
+    g_workerTid = me;
+    stack[20] = 0x666;
+    RtEnter(0, &stack[20]);
+    assert(t_rg.n == 1 && t_rg.f[0].rel == RG_REL_QT && g_qtCs.RecursionCount == 1);
+    assert(RgLeave() == 0x666 && g_qtCs.RecursionCount == 0);
+    g_workerTid = me + 7;
+    g_async.state = A_RUNNING;
+    stack[20] = 0x777;
+    RtEnter(2, &stack[20]);
+    assert(t_rg.n == 1 && g_qtCs.RecursionCount == 1);
+    assert(RgLeave() == 0x777 && g_qtCs.RecursionCount == 0);
+    g_async.state = A_IDLE;
+    RtEnter(2, &stack[20]);
+    assert(t_rg.n == 0 && g_qtCs.RecursionCount == 0);
+
+    // travel / quit ICs set the closing flag; world init clears it and forgets the lock
+    RtEnter(18, &stack[20]);
+    RtEnter(19, &stack[20]);
+    assert(k.rtClosing == 1 && k.vfRtClosingDrains == 2);
+    RtEnter(15, &stack[20]);
+    assert(k.rtClosing == 0 && g_rgLock == NULL);
+    g_rgLock = g_rgLockObj;
+
+    // an off-sim thread inside a gate leaf is published until its leave
+    simTid = me + 1;
+    stack[20] = 0x888;
+    RgEnter(0, &stack[20]);
+    assert(g_rgOffSimOpen == 1 && t_rg.f[0].rel == RG_REL_OFFSIM);
+    assert(RgLeave() == 0x888 && g_rgOffSimOpen == 0);
+    simTid = me;
+
+    // a gate frame that held +0x918 and was left without returning is released at the next entry
+    LockAcquireHook(g_rgLockObj, NULL, &inf);
+    RgPush(t_rg, &stack[20], 0, RG_REL_LOCK, g_rgLockObj);
+    RgEnter(0, &stack[22]);
+    assert(k.rgDropLocked == 1 && count == 0 && t_rg.n == 1);
+    reset();
+
+    g_async.state = A_IDLE;
+    g_async.lock = NULL;
+    g_async.owner = 0;
+    k.rgEnforce = 0;
+    k.rgReady = 0;
+    k.rtReady = 0;
+    k.rgOwnerTid = 0;
+    g_rgLock = NULL;
+    g_workerTid = savedWorker;
+    g_lockOrig = savedLock;
+    CloseHandle(g_asyncDone);
+    CloseHandle(g_invReady);
+    CloseHandle(g_enfHeld);
+    g_asyncDone = savedDone;
+    g_invReady = savedInv;
+    DeleteCriticalSection(&g_qtCs);
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -2653,6 +2881,7 @@ int main() {
     TestLotStream();
     TestVerify();
     TestRouteSites();
+    TestRouteEnforce();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

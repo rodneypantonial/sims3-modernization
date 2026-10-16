@@ -156,6 +156,7 @@ Read-only literals in the same sources (no write): `0xF42400` is a size limit, n
 | docs/60 #7 | `0x835240`, `0x835110` (gates 14, 15) | detour | - |
 | docs/60 #9 | `0x818EA0` | detour | - |
 | docs/60 #10 | `0x829410`, `0x82D140`, `0x8299E0` | detour | - |
+| docs/60 §2.5 (0.11.0, `[RouteGate] Sites=1`) | `0xEC1180` (`IC_GameUtils_TransitionToLoadWorldImpl`; starts with `call 0x7692B0`, re-targeted in the trampoline), `0xEC11B0` (`IC_GameUtils_TransitionToNotInWorldImpl`; `mov eax,[0x11FF7AC]`, absolute, copied as is) | detour | - (nearest third-party site S3SS `0xEC9F00`, 0x8D50 past) |
 | PLAN #1 | see docs/60 #2 | | |
 | PLAN #2 | `0x4B1AE0` (`GetKeyList` lock) | detour | Verify keyList |
 | PLAN #4 | `0xD5D910` (thumbnail texture, defer to device thread; not built); built in 0.10.9 as `[D3DMultithreaded]`: imm32 of `mov esi,40h`/`mov esi,20h` at `0x6112A4`/`0x6112B9` (+1) -> `0x44`/`0x24` | imm | Verify thumbTex; `d3dMtReady`; S3SS `CreateDevice` hook sees the flags (d3d9 vtable, not exe bytes) |

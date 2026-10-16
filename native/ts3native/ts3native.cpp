@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.11"
+#define TS3NATIVE_VERSION "0.11.0"
 
 typedef unsigned char u8;
 
@@ -485,8 +485,21 @@ struct Ts3nCounters {
     LONG vfRtGraveSpins;          // +0xD0C, ring full: waits for the rays in flight to end before the drain
     LONG vfRtGraveRaces;          // +0xD10, swap releases that freed the shape while a ray was in flight (switch off)
     LONG vfRtGraveHeld;           // +0xD14, shapes parked now
+    // v26 (0.11.0): H6 S3b + M1 (docs/60 §2.3/§2.4): gate enforced while an async job runs, closures, START limits
+    LONG rgEnforce;               // +0xD18, 1 = [RouteGate] Enforce=1 and every closure site hooked: async START allowed
+    LONG rgGateWaits;             // +0xD1C, outermost gate entries during an async job that took +0x918 (waited for the job)
+    LONG rgGateWaitUs;            // +0xD20, their summed wait for the lock
+    LONG rgGateWaitMaxUs;         // +0xD24
+    LONG rgBorrows;               // +0xD28, +0x918 acquires and gate entries by the owner inside a callback it serves for the job
+    LONG rgDropLocked;            // +0xD2C, gate frames left without returning that still held +0x918 (released late)
+    LONG asyncRefusedM1[6];       // +0xD30, START refused by M1: no lock/world, save busy, world closing, pending lot updates,
+                                  //         dirty lot index, gate frame or +0x918 hold open
+    LONG vfRtDestroyInInvoke;     // +0xD48, destroys inside a callback served for the job (cannot wait; run as is)
+    LONG vfRtClosingDrains;       // +0xD4C, travel / quit transition ICs (0xEC1180, 0xEC11B0) that set the closing flag
+    LONG rtBusy;                  // +0xD50, save / BuildRoutingData / lot save calls open now (START refused while > 0)
+    LONG rtClosing;               // +0xD54, 1 = a world transition was asked for, until the next world init
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {26,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -728,13 +741,17 @@ struct AsyncSlot {
     unsigned short x87;
     unsigned int mxcsr;
     u8 result[0x48];  // RoutePlanResult as IC_Route_Plan writes it
+    void* lock;       // routing lock world+0x918 the worker holds for the whole job (H6 S3b), NULL = none (gate not enforced)
 };
 static AsyncSlot g_async;
+static volatile LONG g_rgOffSimOpen;  // routegate.cpp: outermost gate frames open on threads other than sim and worker
 static HANDLE g_asyncReady, g_asyncDone;
 // IC_Route_Plan 0x765160: cdecl, [esp+4] = hidden RoutePlanResult* (also returned in eax), [esp+8] = route handle.
 typedef u8*(__cdecl* IcPlanFn)(u8* out, DWORD handle);
 static IcPlanFn g_icPlanOrig;
 static void WaitAsyncDone();
+static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline);
+static LONG __fastcall LockReleaseHook(void* lock, void* edx);  // routegate.cpp
 static int g_inInvoke;  // > 0 while the caller/owner thread runs a managed call for the worker (ServeInvoke)
 
 // Managed calls (docs/18 "Crash 2026-10-13"): the planner can call script code through mono_runtime_invoke, and the worker
@@ -880,7 +897,13 @@ static void ServeAsync() {
     _mm_setcsr(a.mxcsr);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    // H6 S3b: the whole job under +0x918 (start points and goal step run outside it in the game); recursive, so the
+    // planner's own acquires nest. Gate entries on other threads wait for it (routegate.cpp), the owner borrows it.
+    static const DWORD kInfinite = 0xFFFFFFFF;
+    void* lock = a.lock;
+    if (lock) LockAcquireHook(lock, NULL, &kInfinite);
     g_icPlanOrig(a.result, a.handle);
+    if (lock) LockReleaseHook(lock, NULL);
     LONG us = UsSince(t0);
     InterlockedExchangeAdd(&ts3native_counters.asyncUs, us);
     Max(&ts3native_counters.asyncMaxUs, us);
@@ -1055,6 +1078,7 @@ typedef u8(__cdecl* GetOptionFn)(DWORD handle, DWORD optLo, DWORD optHi, DWORD o
 typedef LONG(__fastcall* LockAcquireFn)(void* lock, void* edx, const DWORD* deadline);       // 0x4E16F0 thiscall, ret 4
 static GetOptionFn g_getOptOrig;
 static LockAcquireFn g_lockOrig;
+static bool RtM1Allows(void** lock);  // rtsites.cpp
 static DWORD g_collect;  // handle whose READY said "done": the owner's next IC_Route_Plan for it takes the stored result
 
 // Owner side: runs the job's managed calls until it is done (2 s watchdog: log and keep waiting, as RunPlan does).
@@ -1103,6 +1127,9 @@ static u8 AsyncStart(DWORD handle) {
     if (ts3native_counters.asyncMode != 1 || !ts3native_counters.asyncReady) return 0;  // asyncMode is writable at runtime
     // another job runs, or the caller could not sleep (nested native->managed call: its yield would abort the game)
     if (g_async.state == A_RUNNING || !CanYield()) { InterlockedIncrement(&ts3native_counters.asyncRefused); return 0; }
+    // H6 M1 (docs/60 §2.4): only a quiet world, and only with the gate enforced (rtsites.cpp); the job's lock comes from there
+    void* lock = NULL;
+    if (!RtM1Allows(&lock)) { InterlockedIncrement(&ts3native_counters.asyncRefused); return 0; }
     if (g_async.state == A_DONE) InterlockedIncrement(&ts3native_counters.asyncDropped);  // its caller gave up
     EnterCriticalSection(&g_workerCs);
     const bool invokeOk = EnsureInvokeHook();  // the job's managed calls must come back to this thread
@@ -1112,8 +1139,15 @@ static u8 AsyncStart(DWORD handle) {
     g_async.owner = GetCurrentThreadId();
     g_async.x87 = GetX87();
     g_async.mxcsr = _mm_getcsr();
+    g_async.lock = lock;
     ResetEvent(g_asyncDone);
     InterlockedExchange(&g_async.state, A_RUNNING);
+    if (lock && g_rgOffSimOpen) {  // another thread is inside a gate leaf without the lock (it saw no job): not now
+        InterlockedExchange(&g_async.state, A_IDLE);
+        InterlockedIncrement(&ts3native_counters.asyncRefusedM1[5]);
+        InterlockedIncrement(&ts3native_counters.asyncRefused);
+        return 0;
+    }
     InterlockedIncrement(&ts3native_counters.asyncStarted);
     SetEvent(g_asyncReady);
     return 1;
@@ -1142,7 +1176,15 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
 // last try; the original's own result, -2 = timed out).
 static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline);
 // [RouteGate] (routegate.cpp) owner tracking for world+0x918: success returns the recursion count (> 0), -1/-2 = failed
+static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
+    // H6 borrow rule: the owner runs a callback for the job while the worker, holding the job's lock, waits in it; an acquire
+    // of that lock here is nested in the job, as it was when the plan ran on this thread. Waiting would deadlock.
+    if (lock == g_async.lock && g_inInvoke && g_async.state == A_RUNNING && GetCurrentThreadId() == g_async.owner) {
+        t_borrow++;
+        InterlockedIncrement(&ts3native_counters.rgBorrows);
+        return 2;
+    }
     const LONG r = LockAcquireAsync(lock, edx, deadline);
     if (lock == g_rgLock && r > 0) {
         if (r == 1) {

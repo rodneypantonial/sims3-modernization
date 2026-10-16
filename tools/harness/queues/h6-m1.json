@@ -1,0 +1,10 @@
+[
+  { "id": "bp-h6-m1", "note": "H6 S3b + M1 (docs/60 §2.3/§2.4), ts3native 0.11.0 (counters v26): async route plans with the gate enforced ([RouteGate] Enabled/Sites/Enforce=1, [RouteAsync] Mode 1), async on/off alternating every 3 min in one load (--ab routeasync, starts on) during the S2b routing sweep. Pass: no crash or interp.c assert, 0 watchdog lines, asyncStarted > 0 with asyncCollected + asyncDropped ~ asyncStarted, vfRtQtBare 0, vfRtTeardownInJob 0, rgDropLocked 0, vfRtGateOffSim and vfRtDestroyInInvoke read (abort rule docs/60 §2.4), 0 stuck Sims; read moved ms/s = asyncUs - asyncPumpUs - rgGateWaitUs per on-second, asyncRefusedM1 reasons, it/s on vs off (accept down to ~-2%)",
+    "asi": "game-copy/ts3native.asi.h6m1", "save": "Baseline-BP", "minCounters": 26,
+    "ini": { "RouteAsync.Enabled": 1, "RouteAsync.Mode": 1, "RouteGate.Enabled": 1, "RouteGate.Sites": 1, "RouteGate.Enforce": 1 },
+    "run": { "profile": { "minutes": 12, "repro": "rt-s2b-sweep", "ab": "routeasync", "slice": 3 } }, "timeoutMin": 30 },
+  { "id": "ip-h6-m1", "note": "the same in Isla Paradiso (G11 there: 6.3 of 65.9 plan ms/s movable; window closed by lotTableFind 0x62EAB0 ~1,860/s)",
+    "asi": "game-copy/ts3native.asi.h6m1", "save": "Baseline-IP", "minCounters": 26,
+    "ini": { "RouteAsync.Enabled": 1, "RouteAsync.Mode": 1, "RouteGate.Enabled": 1, "RouteGate.Sites": 1, "RouteGate.Enforce": 1 },
+    "run": { "profile": { "minutes": 12, "repro": "rt-s2b-sweep", "ab": "routeasync", "slice": 3 } }, "timeoutMin": 30 }
+]

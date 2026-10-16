@@ -1,5 +1,8 @@
 // Routing gate measurement (docs/18 H6 steps S2a and S2b, docs/60 §2.3). Included by ts3native.cpp (one translation unit).
-// Measurement only: no locking, no behaviour change.
+// Measurement only unless [RouteGate] Enforce=1 (H6 S3b, rgEnforce): then, while an async job runs (the worker holds +0x918
+// for the whole job), an outermost gate entry by another thread takes +0x918 for the call (the owner's acquire pumps the
+// job's managed calls, LockAcquireAsync), and the owner inside a callback it serves for the job borrows the job's hold
+// (the worker is blocked in that callback): its gate entries and +0x918 acquires/releases skip the real lock (rgBorrows).
 //
 // Owner of the routing lock world+0x918 (learned in PlanLockedHook): Lock_Acquire 0x4E16F0 (shared LockAcquireHook) sets
 // rgOwnerTid on every successful acquire of that lock (it returns the recursion count [lock+0x20], > 0); Lock_Release
@@ -52,9 +55,20 @@ static volatile LONG g_rgVf[RG_SITES];  // Verify probe index + 1 counted from i
 static void __cdecl VfEnter(int id, DWORD* slot);  // verify.cpp
 static DWORD VfRealRet(const DWORD* slot);          // verify.cpp: the caller behind a Verify leave thunk in *slot
 
-struct RgFrame { DWORD* slot; DWORD ret; LONG reader; };
+// rel: what the leave undoes (S3b): RG_REL_LOCK releases `lock`, RG_REL_QT leaves g_qtCs, RG_REL_BUSY drops rtBusy,
+// RG_REL_OFFSIM drops g_rgOffSimOpen
+enum { RG_REL_LOCK = 1, RG_REL_QT = 2, RG_REL_BUSY = 4, RG_REL_OFFSIM = 8 };
+struct RgFrame { DWORD* slot; DWORD ret; LONG reader; LONG rel; void* lock; };
 struct RgThread { int n; LONG readers; RgFrame f[16]; };
 static __declspec(thread) RgThread t_rg;
+static CRITICAL_SECTION g_qtCs;            // H6 S3b #1: physics quadtree, worker readers vs mutators during a job (rtsites.cpp)
+
+static void RgUndo(const RgFrame& f) {
+    if (f.rel & RG_REL_LOCK) LockReleaseHook(f.lock, NULL);
+    if (f.rel & RG_REL_QT) LeaveCriticalSection(&g_qtCs);
+    if (f.rel & RG_REL_BUSY) InterlockedDecrement(&ts3native_counters.rtBusy);
+    if (f.rel & RG_REL_OFFSIM) InterlockedDecrement(&g_rgOffSimOpen);
+}
 
 static inline volatile LONG* RgUnl(int s) { return s < 12 ? &ts3native_counters.rgUnlocked[s] : &ts3native_counters.rgUnlocked2[s - 12]; }
 static inline volatile LONG* RgJob(int s) { return s < 12 ? &ts3native_counters.rgJob[s] : &ts3native_counters.rgJob2[s - 12]; }
@@ -64,16 +78,24 @@ static inline bool RgIsWorker(DWORD tid) { return g_workerTid && tid == g_worker
 
 // frames left without returning (see the file comment)
 static inline void RgDrop(RgThread& t, const DWORD* slot) {
-    while (t.n && t.f[t.n - 1].slot <= slot) t.readers -= t.f[--t.n].reader;
+    while (t.n && t.f[t.n - 1].slot <= slot) {
+        const RgFrame& f = t.f[--t.n];
+        t.readers -= f.reader;
+        if (f.rel & RG_REL_LOCK) InterlockedIncrement(&ts3native_counters.rgDropLocked);
+        if (f.rel) RgUndo(f);  // late, but a hold left behind would deadlock the next job
+    }
 }
 
 static void __cdecl RgLeaveThunk();
 
-static bool RgPush(RgThread& t, DWORD* slot, LONG reader) {
+// false: no frame left; the caller must undo `rel` itself (the call then runs without its closure's leave)
+static bool RgPush(RgThread& t, DWORD* slot, LONG reader, LONG rel = 0, void* lock = NULL) {
     if (t.n == 16) { InterlockedIncrement(&ts3native_counters.rgUntracked); return false; }
     t.f[t.n].slot = slot;
     t.f[t.n].ret = *slot;
     t.f[t.n].reader = reader;
+    t.f[t.n].rel = rel;
+    t.f[t.n].lock = lock;
     t.n++;
     t.readers += reader;
     *slot = (DWORD)(uintptr_t)RgLeaveThunk;
@@ -85,6 +107,7 @@ static volatile LONG g_rgNoted;
 static DWORD g_rgCallers[48];    // distinct (site << 24 | return address & 0xFFFFFF) of counted entries, logged once each
 
 static LONG __fastcall LockReleaseHook(void* lock, void* edx) {
+    if (t_borrow && lock == g_async.lock) { t_borrow--; return 1; }  // a borrowed acquire (LockAcquireHook)
     if (lock == g_rgLock && *(const LONG*)((const u8*)lock + 0x20) == 1)
         InterlockedCompareExchange(&ts3native_counters.rgOwnerTid, 0, (LONG)GetCurrentThreadId());
     return g_rgRelOrig(lock, edx);
@@ -157,17 +180,40 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
     if (t.n == t.readers && k.rgOwnerTid != me) {  // no gate frame open on this thread
         InterlockedIncrement(RgUnl(site));
         if (RgJobLive()) InterlockedIncrement(RgJob(site));
-        if (RgIsSim(tid)) G11Touch(site < 12 ? G11_GATE : G11_GATE13);
-        else if (!RgIsWorker(tid)) InterlockedIncrement(&k.vfRtGateOffSim);
+        const bool sim = RgIsSim(tid), worker = RgIsWorker(tid);
+        if (sim) G11Touch(site < 12 ? G11_GATE : G11_GATE13);
+        else if (!worker) InterlockedIncrement(&k.vfRtGateOffSim);
         RgNoteAs(site, kRgSites[site].name, kRgSites[site].addr, "unlocked entry", VfRealRet(slot), me);
+        if (k.rgEnforce && !worker) {
+            // off-sim frames are published before the job state is read; START sets RUNNING before it reads them (AsyncStart)
+            LONG rel = 0;
+            if (!sim) { InterlockedIncrement(&g_rgOffSimOpen); rel = RG_REL_OFFSIM; }
+            void* lock = g_async.state == A_RUNNING ? g_async.lock : NULL;
+            if (lock && tid == g_async.owner && g_inInvoke) {
+                InterlockedIncrement(&k.rgBorrows);  // the worker waits in this callback: nested in the job, as without us
+            } else if (lock) {
+                static const DWORD kInfinite = 0xFFFFFFFF;
+                LARGE_INTEGER t0;
+                QueryPerformanceCounter(&t0);
+                LockAcquireHook(lock, NULL, &kInfinite);  // the owner pumps the job's managed calls while it waits
+                const LONG us = UsSince(t0);
+                InterlockedIncrement(&k.rgGateWaits);
+                InterlockedExchangeAdd(&k.rgGateWaitUs, us);
+                Max(&k.rgGateWaitMaxUs, us);
+                rel |= RG_REL_LOCK;
+            }
+            if (!RgPush(t, slot, 0, rel, lock)) RgUndo(RgFrame{NULL, 0, 0, rel, lock});
+            return;
+        }
     }
     RgPush(t, slot, 0);
 }
 
 static DWORD __cdecl RgLeave() {
     RgThread& t = t_rg;
-    const RgFrame& f = t.f[--t.n];
+    const RgFrame f = t.f[--t.n];
     t.readers -= f.reader;
+    if (f.rel) RgUndo(f);
     return f.ret;
 }
 
