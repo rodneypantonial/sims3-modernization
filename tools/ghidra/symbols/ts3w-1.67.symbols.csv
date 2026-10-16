@@ -3349,3 +3349,14 @@ address,name,type,comment
 0x008341D0,RoutingWorld_EnsureTerrainFootprints,function,[unverified: name inferred from the decompile] LotTable_GetIfPresent then RoutingWorld_UpdateTerrainFootprints when needed (takes world+0x918) <docs/80>
 0x008693E0,FootstepAudio_Surface,function,"[unverified: name inferred from strings Audio/TempObjectList, puddle] Calls World_SurfaceTypeAtPoint with flags 0x27; from vtable 0x1029664 entry 0x86C000 <docs/80>"
 0x0082E340,RoutingWorld_BlockerCheck2d,function,[verified: decompiled] Lot transforms then 0x631E20 portal-check gather and Realm_RangeQuery; no world+0x918; from IC_RouteManager_RoutingBlockerCheck2d and vtable 0x1045A14 entry 0x970200 <docs/80>
+0x00667480,LotQuadTree_QueryPoint,function,[verified: decompiled] thiscall on the per-level lot quadtree: Q+0x48 += 1 around the walk 0x663E20; flushes deferred changes (0x666A40) when Q+0x48 < 1 <docs/81>
+0x00667400,LotQuadTree_QuerySegment,function,[verified: decompiled] Segment variant of 0x667480 (walk 0x663B20); same Q+0x48 counter and flush <docs/81>
+0x00666A40,LotQuadTree_FlushDeferred,function,[verified: decompiled] If Q+0x4C is set: applies queued inserts (0x665C50) and removes (0x666750) from the maps at [Q+0x20]+0x30/+0x3C; clears Q+0x4C <docs/81>
+0x00666C50,LotQuadTree_Insert,function,[verified: decompiled] Q+0x48 < 1: flush then insert now; else set Q+0x4C and queue <docs/81>
+0x00666E30,LotQuadTree_Remove,function,[verified: decompiled] Q+0x48 < 1: flush then remove now; else set Q+0x4C and queue <docs/81>
+0x00666F70,LotQuadTree_Pin,function,[verified: disassembly] Plain add [Q+0x48] 1 (pin against flush) <docs/81>
+0x00631F10,LotRouting_FootprintsNearPoint,function,[verified: decompiled] thiscall on lot planner P: LotTable_Contains; 0x62FB10 quadtree for the level; 0x62ED40 transform; 0x667480. Called by RoutingWorld_ObstacleQuery <docs/81>
+0x00631E20,LotRouting_FootprintsAlongSegment,function,[verified: decompiled] Segment variant of 0x631F10 (0x667400). Called by GoalFootprintGather and BlockerCheck2d (no +0x918 there) <docs/81>
+0x00631BF0,LotRouting_PinLotQuadTrees,function,[verified: call sites] From LotPlan_Inner 0x63FB79; reaches 0x62FB90 -> LotQuadTree_Pin <docs/81>
+0x0063C5B0,LotRouting_UnpinLotQuadTrees,function,[verified: decompiled] P+200 -= 1; 0x662CF0 (Q+0x48 -= 1) on every level; 7 call sites in LotPlan_Inner <docs/81>
+0x00AAC090,FootprintRefVec_ReleaseRange,function,[verified: decompiled] Plain -1 on [fp+4] per element; vtable slot 0 delete at zero <docs/81>
