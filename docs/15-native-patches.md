@@ -813,3 +813,8 @@ PLAN "Next, in order" 2. Each fix has its own ini switch, off by default; counte
 - **Not built: deferral to the device thread.** The IC callers wait for the texture, so a deferral is a sim-thread wait on the main thread, and the main thread already makes the sim wait on the FrameDatabase lock (docs/41 S1); a design that cannot deadlock was not worked out [inferred].
 - **Counters:** `d3dMtReady` = 1 when both sites were patched; repro `thumbs-d3d-mt`; rule docs/68 §6.7: the S3SS log must still show its CreateDevice hook.
 - **Risk:** a lock per device call on the main thread (DXVK honours the flag [inferred]); measure frame time against a run without it. It only guards device calls: the game's own texture objects are still unlocked.
+### `[Alloc]` Dedupe (docs/67)
+
+- **What:** `EaFreeHook` walks the target bin (at most `count` links, so at most `PerBin`) before caching a chunk; a pointer already there is a same-thread double free. `Dedupe=1` drops that Free (the first Free still owns the chunk) and counts it in `allocDupFrees`; with 0 it is counted and pushed as before. `AcPop` treats `count == 0` as an empty bin and `AcEmpty` walks at most `count` links, so a bin that an earlier double free looped cannot hang a flush or hand out the same chunk forever.
+- **Not covered:** a double free across two threads (each caches the chunk once). docs/67 §2.4 needs a marker in the chunk for that; it is left until `allocDupFrees` shows that the game double frees at all.
+- **Counters/switch:** `allocDedupe` (+0xC1C, `--ab allocdedupe`), `allocDupFrees` (+0xC20); repro `alloc-dupfree`. Offline: 18.4 ns per free+malloc hit after the walk (16.4 ns before; same machine, noisy).

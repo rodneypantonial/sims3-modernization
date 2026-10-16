@@ -1098,6 +1098,41 @@ static void TestAlloc() {
     assert(g_fakeMallocs == m + 1 && g_fakeFrees == f + 1);
     c.allocMode = 1;
 
+    // docs/67 double free on one thread: with Dedupe the second Free is dropped (counted), the bin keeps one link, and two
+    // Mallocs of that size get two different chunks (without it they got the same chunk twice)
+    {
+        c.allocDedupe = 1;
+        const LONG d0 = c.allocDupFrees;
+        void* a = EaMallocHook(kHeapA, NULL, 300, 0);
+        const int f0 = g_fakeFrees;
+        EaFreeHook(kHeapA, NULL, a);
+        EaFreeHook(kHeapA, NULL, a);
+        assert(c.allocDupFrees == d0 + 1 && g_fakeFrees == f0);
+        void* x = EaMallocHook(kHeapA, NULL, 300, 0);
+        void* y = EaMallocHook(kHeapA, NULL, 300, 0);
+        assert(x == a && y != a);
+        EaFreeHook(kHeapA, NULL, x);
+        EaFreeHook(kHeapA, NULL, y);
+        EaFreeHook(kHeapA, NULL, x);  // dup behind another link: found by the walk
+        assert(c.allocDupFrees == d0 + 2);
+        // switch off: still counted, old behaviour (pushed again)
+        c.allocDedupe = 0;
+        void* u = EaMallocHook(kHeapA, NULL, 300, 0);
+        EaFreeHook(kHeapA, NULL, u);
+        EaFreeHook(kHeapA, NULL, u);
+        assert(c.allocDupFrees == d0 + 3);
+        // count 0 with a head (what the old double free left behind): AcPop treats the bin as empty
+        AcThread* tt = (AcThread*)FlsGetValue(g_acFls);
+        AcHeap* hh = AcFind(tt, kHeapA, false);
+        AcBin* bb = &hh->bins[AcChunk(300) / 16 - 1];
+        const DWORD keep = bb->count;
+        bb->count = 0;
+        const int mm = g_fakeMallocs;
+        assert(EaMallocHook(kHeapA, NULL, 300, 0) != u && g_fakeMallocs == mm + 1);
+        tt->bytes -= keep * AcChunk(300);  // drop the looped bin before later tests
+        bb->head = NULL;
+    }
+
     // heap A shuts down: its chunks are forgotten (not freed), heap B's go back to B
     void* b1 = EaMallocHook(kHeapB, NULL, 60, 0);
     EaFreeHook(kHeapB, NULL, b1);

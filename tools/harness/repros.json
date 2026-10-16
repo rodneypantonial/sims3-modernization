@@ -2006,5 +2006,77 @@
       "minutes": 1
     },
     "expect": "d3dMtReady = 1 and the S3SS log shows CreateDevice with the 0x4 flag; both saves complete (result 0), no crash or device-lost; frame time and iterations/s within ~2% of the same run without the switch"
+  },
+  {
+    "id": "alloc-dupfree",
+    "bug": "[Alloc] per-thread cache turns a game double free into two owners of one chunk (same thread: self-looping bin); leading cause of the 2026-10-14 crash (docs/67 §2)",
+    "fix": "ts3native [Alloc] Enabled=1 Dedupe=1 (counters v23 allocDupFrees; runtime switch allocDedupe, --ab allocdedupe)",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "object, effect and Sim create/destroy churn through the EA heaps"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 30
+      },
+      {
+        "cmd": "catalog_objects",
+        "args": {
+          "filter": "cc",
+          "max": 20
+        }
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "cc",
+          "count": 20
+        },
+        "waitS": 40
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 30,
+        "note": "CAS model build and release on main (docs/67 lead 2)"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 3,
+          "household": true,
+          "maxS": 15
+        },
+        "waitS": 20
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "no crash; allocDupFrees > 0 confirms the game double frees (then Dedupe=1 is required with [Alloc] on), 0 means this churn does not reach it. A Swarm-heavy trigger (fireworks, fire, spellcasting VFX) needs a new agent action (docs/67 §2.5); not in this repro"
   }
 ]
