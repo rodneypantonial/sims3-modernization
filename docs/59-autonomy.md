@@ -342,3 +342,180 @@ Not covered, so these definitions stay on the sim thread (the allow-list rule):
 - Failing tooltips: 494 bodies build a localized tooltip string on a failing branch, some on autonomous calls (`LocalizedStringService_*`, PROXY, low confidence). Options: a per-definition check that the branch is non-autonomous, or a worker-side stub that returns an empty tooltip. Autonomous tooltips are never shown (§1.2 C7), so the stub would not change behaviour.
 - Rain and hail: C8 builds an `InteractionInstance` per outdoor pair; the snapshot shelter flag replaces it, which means a worker variant of C8 rather than the game's method.
 - Tuning scoring functions, `Check.Test` (C11), `ActionData` procedural social tests and `IOverridesCalculateScore` (22 classes) are not sampled here; they need the same audit before socials can leave the sim thread.
+
+## 3. Snapshot design and go/no-go for scoring off the sim thread (T-AUT-c)
+
+Static design from §1-2, docs/28, docs/30, docs/56-58, docs/61 and docs/62. No game run, no Ghidra. Every number below that is not tagged [measured] is an estimate to be replaced by the counters named in §3.10. docs/63 (`tools/emu/`) and docs/64 are not in the tree at the time of writing, so the confirmation plan uses live probes, Verify counters and repros.
+
+### 3.1 Verdict
+
+| Stage | What | Verdict | Expected effect | Gate to the next stage |
+|---|---|---|---|---|
+| A | In-place caches, no second thread (§3.7) | **Go** | 5-20 ms/s of sim-thread time across all scoring callers [inferred] | in-load `--ab` per switch shows a lower S2 share and no behaviour change |
+| B | Snapshot built and scoring re-run against it on the sim thread (shadow mode, no threads) | **Go with conditions**: Verify-only, sampled, default off; needs the native snapshot builder, IC shims and allow-list v0 | none (costs time while on); it produces the real break-even inputs | 0 mismatches and 0 snapshot misses over ≥10k shadow searches on BP, SV and IP; measured snapshot cost and allow-listed share pass the §3.3 inequality |
+| C | Worker scores a small allow-list behind a switch | **Go with conditions**, not before `[MonoThread]` steps 1-5 pass in game and B passes. Today: **no-go** | -25 to +2 ms/s; break-even at best [inferred]. Acceptable under the offload goal only if stable and within ~2% | 0 crashes, 0 Mono Verify hits, apply drop rate < 5%, pick distribution unchanged, net sim-thread cost within ~2% |
+| D | Widen the allow-list (socials, meta, P-class queries, `Check.Test`, scoring overrides) | **No-go for now**; revisit with C data | 0 to +26 ms/s at f ≈ 0.85 [inferred] | per batch, as C |
+
+Overall [inferred]: scoring off the sim thread is feasible only as **snapshot -> pure scoring of audited definitions -> live re-test and re-score on the sim thread**. The worker-eligible prize is the manager task's scoring (~44 ms/s), not the whole 110 ms/s of S2, because the side entry points (§1.2 E) need their answer inside the caller's task. Fixed costs (`[MonoThread]` overhead, apply step, snapshot) eat most of a small allow-list's gain, so C is an offload step for stability and later reuse, not a speed win. Stage A is the only stage with a clear speed gain.
+
+### 3.2 Worker flow
+
+One search in flight, pipelined through the manager task, so throughput stays one search per tick (§1.1) [design, inferred]:
+
+| Step | Thread | Work | Notes |
+|---|---|---|---|
+| 1 | sim | `AutonomyManager.Simulate` pops Sim k. Low-LOD `Update` (B3, sends 2 events), B4 prologue (`ClearScoring`, insane-trait shortcut, conversation socials, exit balloon), C0 cached flags, B8 LOD decision | unchanged game code; events stay here (§3.6) |
+| 2 | sim | Snapshot: freeze the pair lists B9 would walk (lot map, own map, inventory map; other Sims' maps are not frozen in C), rows for every target object and Sim (§3.4), world constants, generation = tick number | native builder (§3.3: a managed builder never breaks even) |
+| 3 | sim | Hand-off at the end of the script work of the iteration: post the job; `InAutonomyManagerQueue` stays true until apply | the worker runs during the native tail of the iteration (animation, locomotion, publish, waits), when no script runs on the sim thread [inferred, §3.5] |
+| 4 | worker | Our own walk (ts3fixes `AutWorker`, a copy of the B11/B12/C1 loop): for every commodity with use value > 0 and every pair: allow-listed definition type → game `TestAndCalculateScore` (C2-C11) with IC shims answering from the snapshot; else record the pair index as a "sim-thread pair". Keeps a private top-10 (pair index, score). Never yields, never calls `Simulator.*`, never pushes | rain, hail and deep-snow searches are not sent to the worker in C (the C8 shelter path builds an `InteractionInstance`) |
+| 5 | sim | Next iteration, before popping Sim k+1: apply. Drop the result on any §3.5 rule. Else: live `Test` + score of every sim-thread pair into the real `BestScores`; live re-test (C3) and re-score (C2) of the worker's top-10 into the same heap; then the meta phase (B13, yields as today) and D2-D5 as today | every candidate D2 sees is tested and scored on live state; staleness can only change which allow-listed pairs reached the top-10 |
+| 6 | sim | Fallback: no result by the apply deadline, worker exception, snapshot miss, shim refusal → run the whole search on the sim thread as today (§3.8) | counted |
+
+Socials (B6, other Sims' maps), meta (B13-B16), `IOverridesCalculateScore` definitions and every non-allow-listed definition stay on the sim thread in C. The side entry points (§1.2 E) are not touched.
+
+### 3.3 Snapshot cost against the scoring it removes (break-even)
+
+Inputs:
+
+| Input | Value | Source |
+|---|---|---|
+| S2 autonomy scoring, all callers | 11.1% of managed samples ≈ 110 ms/s | docs/28 S2 [measured share; 1% ≈ 10 ms/s is inferred from the 5 Hz sampler] |
+| Manager task (`AutonomyManager.Simulate`) | 5.5% ≈ 55 ms/s | docs/28 S2 [measured share] |
+| Sim iterations | 30.4 (BP) / 35.3 (IP) it/s | docs/28 G12 [measured] |
+| Manager searches | ≤ 1 per iteration (`kNumSimsCanRunAutonomy = 1`) | §1.1 [verified] |
+| Manager search | ≥ ~1.6-1.8 ms each if every iteration searches; more per search if not | [inferred] |
+| Scoring share of the manager task (B9-B14, C; the rest is B3, D, A) | ~80% → **T = ~44 ms/s**, ~1.3-1.5 ms per search | [inferred] |
+| Objects per scored lot | 300-800 | §2.5 [inferred] |
+| Object id lookup | 8-15 hash entries walked per lookup | docs/62 §5 [measured] |
+| Snapshot row, native builder (5 lookups: position, parent, outside, roof, destroyed/hidden) | ~1-1.5 µs | [inferred] |
+| Snapshot row, managed builder (5 SimIFace wrapper chains, interpreted) | ~5-15 µs | [inferred] |
+| Apply (re-test and re-score 10 pairs live) | 0.1-0.3 ms per search → 3-10 ms/s | [inferred; pairs per search not measured] |
+| `[MonoThread]` overhead while installed and the worker runs (P3 gate + lock 0.6-2.0%, P4 0.1-0.5%) | ~7-25 ms/s | docs/30 §8 [inferred] |
+
+Snapshot cost per variant (30 searches/s):
+
+| Variant | Per search | ms/s |
+|---|---|---|
+| Managed builder, all objects | 1.5-12 ms | 45-360: **never breaks even** (costs more than the search) |
+| Native builder, all objects each search | 0.3-1.2 ms | 9-36 |
+| Native builder, incremental: Sims + dirty objects (20-60 rows) + pair-list freeze (4-20 KB copy) | 0.05-0.1 ms | 1.5-3 |
+
+Break-even: the worker pays off when **f × T > C_snap + C_apply + C_mt**, where f is the share of scoring time spent in allow-listed pairs (the sim thread still tests and scores the other 1 - f at apply). So **f_min = (C_snap + C_apply + C_mt) / T**:
+
+| Snapshot | Best case (low costs) | Worst case (high costs) |
+|---|---|---|
+| Native incremental | (1.5 + 3 + 7) / 44 = **0.26** | (3 + 10 + 25) / 44 = **0.86** |
+| Native full | (9 + 3 + 7) / 44 = 0.43 | (36 + 10 + 25) / 44 = 1.6 (never) |
+
+Reading [inferred]:
+- Only an incremental native snapshot can pay off. Dirty-row tracking needs a hook on the native transform and parent setters, which are not mapped yet (Ghidra item). Until then: full native rebuild for B (correctness), and round-robin refresh of static objects in C (a stale position only changes ranking; apply re-tests).
+- C at f ≈ 0.3 (M and H definitions only, no socials) gives ~13 ms/s against 11.5-38 ms/s of cost: -25 to +2 ms/s. D at f ≈ 0.85 gives ~37 ms/s: about 0 to +26 ms/s.
+- The largest fixed cost is the `[MonoThread]` overhead, which any other worker load shares (S11 story progression, S4 motive math, docs/28). It amortises only if more than one load uses the worker.
+- Stage A lowers T. If A removes 20% of scoring, T drops to ~35 ms/s and f_min rises by a quarter. A and C compete for the same time; A goes first because it is cheaper and needs no thread.
+
+### 3.4 Snapshot content and IC shims
+
+Because the worker runs while no script runs on the sim thread (§3.5), it reads managed state (motives, buffs, tuning, queues, lists) in place. The snapshot then needs only the values behind PROXY ICs (§2.5 kind 1); the managed copies of §2.5 kind 2 are not needed [inferred]. If the quiescent window does not hold (§3.5 measurement), kind 2 copies are needed and the cost table grows.
+
+**IC shims** [design]: replace the native implementation pointer of each IC below in the `{fn, name}` binding table (`tools/internal-calls-map.ts`) before warm-up, so every caller reaches the shim. The shim compares the calling thread with the worker id (~1 ns on the sim thread) and on the worker answers from the snapshot; anything not in the snapshot sets the search's abort flag and returns a neutral value. This lets the game's own C2-C11 run unchanged on the worker.
+
+| IC (docs/62 rank) | Worker answer |
+|---|---|
+| `Slots_GetParentIdImpl` (1), `Objects_GetPosition` (2), `World_IsPositionOutsideImpl` (3), `World_IsOnRoofImpl` (4), `Simulator_GetTaskImpl` for `HasBeenDestroyed` (5), `World_ObjectGetHiddenFlags` (16) | per-object row; `IsPositionOutside` for a position that is not an object's position → abort |
+| `Query_GetObjectsOnLot` (6) | the frozen Sim id list of the lot; other types → abort in C |
+| `GameUtils_GetWorldType` / `GetWorldName` (11), `World_GetSeaLevelImpl` (15) | constants per load |
+| `World_GetSunsetTime` / `GetSunriseTime` (14) | per-search values |
+| `LocalizedStringService_GetLocalizedStringBy*` (17) | a preallocated, rooted empty string (autonomous tooltips are never shown, C7) |
+| `World_GetLotLocationImpl`, `World_HasAnyRoofOrFloorAbovePosImpl` (12, 13) | not shimmed: rain, hail and deep snow keep the search on the sim thread in C |
+| `StopWatch_*` (7, 8), `World_IsObjectOnScreenImpl` (9), `Random_NextDoubleImpl` (10), `Simulator_SleepImpl`, `GetCurrentTaskImpl`, `AddObjectImpl` | not reached by the worker walk (no yield; LOD and D stay on the sim thread); any call → abort |
+| any other IC | abort (Verify: count by IC name) |
+
+Row: id, position, parent id and root parent, lot id, room id, level, flag word (in world, inventory, charred, blocked, interactions disabled, destroyed, outside, on roof, in pool, hidden), as in §2.5. Kept in native memory, not on the GC heap; the shim indexes it with its own open-addressing table, not the overloaded game hash.
+
+### 3.5 Staleness rules and the quiescent window
+
+**When the worker runs** [inferred, to measure]: between the end of the script work of iteration i (script tick, GC step, finalizers) and the start of the script tick of i+1, the sim thread runs native animation, locomotion, render publish and frame waits (part of the ~290 ms/s no hook times today, docs/28 G12). Managed state does not change there, so allow-listed `Test` bodies see a consistent world. Exceptions that need a guard: native-to-managed calls on the sim thread inside that window (remote-call pump `0xD81FC3` jobs, animation clip events that reach script, `mono_runtime_invoke` from host code). Guard: a detour on the sim thread's managed entry points sets the worker's abort flag and continues without waiting (with P4, both threads may interpret). The worker stops at the next pair boundary and its partial result is dropped. A race can then affect at most one `Test` call whose result is dropped anyway; an exception from it is caught (docs/30 §5 step 7).
+
+**Result-level rules** (apply drops the whole result and runs the sim-thread search instead):
+- age above 2 iterations (generation vs current tick);
+- actor destroyed, out of world, or `HasBeenDestroyed`;
+- actor `LotCurrent` differs from the snapshot lot, or the LOD flag flipped;
+- actor now has a head interaction and the search was not an override (B4 bail rule);
+- a side search ran for the same Sim since the snapshot (the `mAutonomySearchWasInterrupted` case, §1.2 E);
+- game state changed: build/buy, CAS, edit town, travel, save or load started (the worker is also paused for these; a save walks the managed heap, docs/28 E4);
+- tuning reload or a mod's tuning edit since the snapshot (generation counter bumped by a hook on the tuning loader and setters; Retuner-style edits, §3.6).
+
+**Candidate-level rule:** every candidate that reaches D2 was tested and scored live at apply (§3.2 step 5). Snapshot staleness can only change which allow-listed pairs made the worker's top-10. Not covered: a pair the worker rejected on stale data is missing from this search; the Sim's next search sees it again.
+
+### 3.6 Allow-list, mods and the event rule
+
+**Construction** (tooling needed; the §2 name scan is not enough, §2.5):
+1. Roots per definition type: `Test(actor, target, autonomous, ref tooltip)`, the parameter-level `Test`, the `base.Test` chain, the tuning scoring function (resolved by name from the tuning), `IOverridesCalculateScore.CalculateScore`; and once for all definitions, the base path C2-C11 including every `Check.Test` override reachable from lot and situation checks.
+2. Transitive closure over `call`, `callvirt`, `newobj`, `ldftn`; virtual and interface calls resolved to every override in all loaded assemblies (class hierarchy analysis, conservative).
+3. Reject the definition if the closure reaches: an IC with no shim (§3.4); `Simulator.*`; `EventTracker.*` or any delegate or event invoke; a `stfld`/`stsfld` on an object not allocated inside the closure (W class), definition singleton fields included; `RandomUtil`/`RandomGen`; reflection, `Type.GetType`, assembly loading; a `[ThreadStatic]` field; `GCHandle`, `WeakReference`, or `newobj` of a class with a finalizer; a static constructor of a class not on the warm-up list; a loop over a live collection with no bound the tool can see (flag for review).
+4. Output: `docs/data/autonomy-allow.csv` (definition type, assembly MVID, closure size, ICs reached, verdict, first reason) and a warm-up list (every method in the accepted closures, every class with a static constructor, one call per IC signature).
+5. Include ts3fixes' own managed hooks (docs/re/managed-methods.md): a hook body replaces the game body it patches, so it belongs to the closure.
+
+Tool: try REA's static .NET graph (`project_managed_application_graph`) on the script DLLs first; if its call resolution is too coarse, a TypeScript ECMA-335 metadata and IL reader in `tools/` (no npm dependency) [effort inferred: 1-2 weeks]. Name scans are only a pre-filter.
+
+**Mods** [community-reported behaviour, not checked in their code; NRaas is read for behaviour only, AGENTS.md]:
+- NRaas and other mods add their own interaction definitions and replace some game definitions' singletons with derived types (Woohooer is the known case). The allow-list is keyed by the **runtime type and assembly MVID** of the definition object, so mod types and replaced definitions are not on it and stay on the sim thread. No mod code runs on the worker.
+- Retuner-style mods edit `InteractionTuning` at run time from the sim thread. The worker reads tuning in place during the quiescent window; an edit bumps the tuning generation and drops in-flight results (§3.5).
+- StoryProgression-style mods push interactions and run searches from their own tasks: those are side entry points and stay on the sim thread. A mod calling `AutonomyManager.AddReaction` (no caller in the game, §1.1) is unaffected.
+- Core mods that replace game script assemblies, and run-time method patchers (MonoPatcher-style), change closures without changing type names. At enable time the native side compares the MVIDs of the game script assemblies with the allow-list file and looks for known patcher assemblies; any mismatch turns C and D off for the session and logs the reason.
+- A definition that throws on the worker: drop, sim fallback; after 3 throws it leaves the allow-list for the session.
+
+**Event rule** (docs/61 §5.3): the worker raises no `EventTracker` event and invokes no delegate (allow-list rule 3). The two `SendEvent` calls of the low-LOD `Update` (B3) run on the sim thread before the snapshot; the push (D5) and the conversation-exit balloon run on the sim thread. The only event-like write in the `Test` sample, `OnExitReasonsAdded` (§2.4, W class), is not allow-listable. Nothing in the autonomy worker needs the event request queue today; if a later stage does, it records requests in its own queue and the sim thread sends them at one fixed point.
+
+### 3.7 Stage A: in-place savings, no second thread
+
+ts3fixes managed hooks (the existing hook/`Orig` pattern), each behind its own switch, default off, measured one at a time with in-load `--ab`. Lesson from `kSpatialCache` (docs/20, A/B -5%): no array copy on a hit and no clearing on every object destroy.
+
+| # | Cache (from §1.5 "not cached") | Rule | Expected gain [inferred] |
+|---|---|---|---|
+| A1 | Per-search IC memo: actor position and `LotCurrent`; per target: position, parent id, outside, on roof (§1.4 observation, docs/62 §3) | valid for one search; no behaviour change (the local phase never yields) | the largest item: the hot set is several ICs per pair; 10-25% of local scoring → ~5-15 ms/s over all callers |
+| A2 | Negative `Test` cache: an (actor, pair) that failed `Test` in the last K ticks is skipped | only drops candidates, never runs an untested pair. Behaviour change: a pair that just became valid waits up to K ticks | depends on the failing share and the per-Sim search interval [to measure]; 0-10 ms/s |
+| A3 | Lot Sim array per tick (`lot.GetObjects<Sim>()` in B9) | the same array goes to B9 only (it enumerates, never writes); dropped at the next tick | one IC and one allocation per search: < 1 ms/s |
+| A4 | Meta list copy (public meta objects + known lots, B10/B13) | reuse while both source counts and a lot-add generation are unchanged | one list of a few hundred refs per meta search: < 1 ms/s, less GC |
+| A5 | `CalculateNumSimsAtHomeOrGoingHome` once per tick (docs/04a #10) | compute once per tick into the same static | O(Sims) with a `LotCurrent` IC each, per meta search: ~1-3 ms/s in big towns |
+| A6 | Optional: skip the eager tooltip string in the base C7 path for autonomous tests | autonomous tooltips are never shown | small; base path only, not the 494 bodies |
+
+Total: **5-20 ms/s (0.5-2% of sim time) [inferred]**. A1 also applies to the side entry points, so it reaches the whole 110 ms/s, not only the manager share.
+
+### 3.8 Failure modes and fallbacks
+
+| Failure | Detection | Fallback |
+|---|---|---|
+| Worker misses the apply deadline (2 iterations) | generation check at apply | sim-thread search for that Sim; `autWorkerTimeouts` |
+| Managed exception in a `Test` on the worker | `exc` from `0xE5A600` | drop, sim search; per-definition throw count → session deny |
+| Shim refusal or snapshot miss | abort flag | drop, sim search; log the IC name or object id (Verify) |
+| Native-to-managed call on the sim thread in the window | §3.5 guard | worker aborts at the next pair; result dropped |
+| Worker stuck (no pair boundary within 50 ms) | watchdog on the sim thread | C and D off for the session, all searches on the sim thread. The thread is left parked, not terminated (it may hold the P3 lock). Residual risk: a hang while holding the P3 lock blocks the sim thread at its next allocation. Mitigation: allow-list rule 3 rejects unbounded loops over live collections |
+| Mono warm-up gap (class init, vtable, loader, thunk, GCHandle on the worker) | docs/58 §4 Verify counters on the worker thread | Verify mode only; any non-zero count → fix the warm-up list before a stable build |
+| EA IC nesting counter `[0x11F2D84]` touched from the worker | Verify snapshot of the counter around worker runs (docs/56) | open item: check whether the IC transition writes it; shims answer without calling the EA bodies |
+| Worker raises an event or writes game state (allow-list error) | static only (no runtime guard for managed writes) | B shadow mode compares results, not writes; residual risk carried |
+| Save, load, travel, build/buy, CAS during a search | game state hook | worker paused; in-flight result dropped |
+
+### 3.9 Mono prerequisites by stage
+
+| Stage | `[MonoThread]` (docs/30 §11) | Other |
+|---|---|---|
+| A | none | none |
+| B | none (no second thread) | native snapshot builder, IC shims (sim-thread branch only), allow-list v0 from the tool, ts3fixes shadow mode |
+| C | step 1 (P1 registration + P2 multi-stack root scan; built, selftest ok, not run in game) → **step 2**: P3 gated recursive lock, **17 detours** (the 12 of docs/30 + `GC_free` `0xE4BEB0`, frame arena `0xD71900`/`0xD71A20`/`0xD71B70`, `GC_add_roots` `0xE4D9F0`; docs/57 §7) plus the `0xE4B3F0` replacement and the `0xE50F90` descriptor detour (docs/56, docs/58) → **step 3**: P4 per-thread `[0x11F4170]`/`[0x11F416C]` and the `0xE534E0` replacement → step 4: worker entry (domain TLS, direct `0xE5A600` invoke, no thread attach) → step 5: Mode=0/1/2 Verify runs pass on three worlds | warm-up: B's shadow runs execute each allow-listed closure on the sim thread first, plus the tool's warm-up list (static constructors, forced method transform, one call per IC signature so `RuntimeMethod+0x10` and the thunk hash `0x11F4128` are filled on the sim thread) |
+| D | as C | wider shims (per-type query results for P-class definitions, weather shelter flags); audit of socials (`ActionData`), meta, `Check.Test`, scoring overrides |
+
+Worker rules for C and D (docs/30 §5, docs/56, docs/57, docs/58): no game IC except through a shim; no `Simulator.*`; no entry through `0xD8A8E0`; no host invoke wrappers `0xD7EED0`/`0xD7F000`/`0xD7F210`; no `GCHandle`, weak reference or finalizer class; no `[ThreadStatic]`; no reflection or class loading; no event raise; every method and IC signature warmed on the sim thread first; stop the worker before shutdown `0xD80750` and before saves.
+
+### 3.10 Confirmation per stage
+
+| Stage | Confirms | How |
+|---|---|---|
+| A | gain, no behaviour change | per-switch in-load `--ab`, one bundle run per world; counters `autSearches`, `autSearchUs`, `autPairsTested` (reserve the range in docs/registry.md first); S2 share from the managed sampler; a `tools/harness/repros.json` entry with an agent action that queues many idle Sims on one lot |
+| B | snapshot completeness, shim correctness, real cost inputs | Verify counters `vfAutShadow`, `vfAutMismatch` (top-10 or score differs from the live search in the same tick), `vfAutMiss` (shim refusals by IC), `vfAutSnapUs`, `vfAutAllowShare` (f, by time). Pass: 0 mismatches and 0 misses for allow-listed pairs in ≥10k shadow searches per world, then recompute §3.3 with measured T, C_snap and C_apply. Add inference-ledger rows (docs/51) for the §3.4 and §3.5 claims |
+| C | stability and net cost | in-load `--ab` on switch `autworker`: 0 crashes, docs/58 Verify counters 0, `mtMismatches` 0, apply drop rate < 5%, per-definition pick histogram worker vs sim within sampling noise, net sim-thread ms/s within ~2% (offload goal); one save per run; possible stuck Sims logged only |
+| D | as C, per batch | as C |
+| quiescent window | native-only time after the script work, per iteration | `stutter-profile.js` columns `animSacs`, `animPose`, `locomotion`, `publish` (built, not yet run, docs/28 G12) plus a guard-trip counter |
+| native snapshot lookups | the row builder matches the IC bodies | offline differential test of the lookup functions on recorded inputs (PLAN rule (b)): under an x86 emulator if `tools/emu/` lands, else in-process against the real ICs |
+
+Tags in this section: numbers taken from docs/28 and docs/62 §5 are [measured] where marked; all designs, costs and gains are [inferred]; the §1-2 facts it builds on are [verified].
