@@ -166,6 +166,7 @@ Read-only literals in the same sources (no write): `0xF42400` is a size limit, n
 | PLAN #29 | `0x59C5B0` (merged localized-string index) | detour | **S3PP LocalizedStringCache** |
 | PLAN #32 | `0x49C5F0` (XInput empty-port poll) | detour | - |
 | PLAN #17, #18, #19, #20, #14 | no address chosen yet | | add here when chosen |
+| docs/76 (gap 10a/10b) | `0x78F2B0` (`World_FireEvent` entry); IC slots `0x11623B0` (`World_LotClusterTreesImpl`), `0x1160DA8` (`RouteManager_OnExitBuildBuy`); object event list insert via `ObjectEvents_Register 0x936BC0` (lists `0x11DC2A8`, events 4, 6, 0x0B, 0x18; no code bytes); optional `0x947590` (footprint enable) | detour / slot / data | - (avoids `0x939420` Verify rtDestroy + docs/60 #4 and `0x835240` Verify rtExitBuildBuy + docs/60 #7) |
 | MonoThread P3 (docs/30 §3) | `0xE4BE30`, `0xE4BCE0`, `0xE4A050`, `0xE4BDC0`, `0xE4BF90`, `0xE50DE0`, `0xE4A0B0`, `0xE4E450`, `0xE4AAC0`, `0xE4ABE0`, `0xE4AE30`, `0xE4A3F0`; `0xE4B3F0` replaced whole | detour | - |
 | MonoThread step 2 (PLAN) | `0xE4BEB0` (`GC_free`), `0xD71900`, `0xD71A20`, `0xD71B70`, `0xE4D9F0` (`GC_add_roots`) | detour | **`0xE4D9F0`: S3PP LocalizedStringCache resolves it by pattern** |
 | MonoThread P4 (docs/30 §4) | `0xE53EBD`, `0xE53EC2`, `0xE53ED7`, `0xE53EDD`, `0xE597BA`, `0xE597BF`, `0xE59866`, `0xE5986C` | mid | same function as MonoPatcher `0xE59218`, `0xE5637D` |
