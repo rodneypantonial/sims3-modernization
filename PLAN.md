@@ -16,10 +16,10 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Rules added this session:** (1) mapping claims are confirmed live (verify counters, repros) or by offline input/output tests with block coverage (`tools/emu`) before fixes rely on them; (2) prefer our fixes where they overlap S3PP and win an A/B; turn the S3PP feature off in its ini, no S3PP fork (docs/69); (3) never hook inside bytes another mod searches for (docs/68; `node tools/hook-sites.ts --check`).
 
-**Rerun in progress at hand-off:** `s3pp-cache` with the sampler fix (pass = both jobs pass, `simstack.jsonl` not empty with Simulate frames `0xD81840-0xD82100`, `memory.csv` keeps a 10 s rhythm). Result: (to be filled in).
+**Rerun in progress at hand-off:** `s3pp-cache` with the sampler fix (pass = both jobs pass, `simstack.jsonl` not empty with Simulate frames `0xD81840-0xD82100`, `memory.csv` keeps a 10 s rhythm). Result 2026-10-16: **PASS** (both jobs, 12 min each, 0 sim samples lost; 877-882 samples per run; 56% contain Mono interpreter or script-host frames and 3% reach Simulate within the 24-frame cap, so the stored id `[0x11D8A8C]` is the sim thread [measured]). The sampler is trusted again; S3PP cache on/off numbers are in docs/data/results/2026-10-16-queue-s3pp-cache.md (not analysed yet).
 
 **Next, in order:**
-1. If the sampler rerun passes: run `verify` (v22, `tools/harness/queues/verify.json`), then `verify-verdicts.ts --run <runs> --write`.
+1. Run `verify` (v22, `tools/harness/queues/verify.json`), then `verify-verdicts.ts --run <runs> --write`.
 2. Native fix batch (small, high safety): #21 render-job mask, #13 sim stops taking shared-queue jobs (`0xD7E9E6`) + #14 more workers, #4 defer thumbnail texture work to the device thread, #15 frame-lock drain after release; plus `[Alloc]` double-free dedupe (then the held alloc soaks). Reserve counter slots v23+ first; respect docs/68.
 3. In-place sim savings: #9 package map, #22 id hash, #11 lot sin/cos cache (bit-exact float32, proven in tools/emu), autonomy stage A caches (docs/59 §3).
 4. H6 async routing: S2b counters -> S3a terrain fix -> S3b -> M1 (docs/60 §2).
