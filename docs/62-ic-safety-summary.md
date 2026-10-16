@@ -35,7 +35,7 @@ Mapping applied, per row:
 - **Slots overlap:** all 16 `Slots_*` ICs are in both parts. After normalisation the verdicts agree on all 16 (14 PROXY, 2 UNSAFE: `Slots_CanAttachToSlotImpl` / `WithOffsetImpl`, `World_FireEvent` in both scans). No conflict. The kept row is the higher confidence one; on a tie, part B (depth 6 instead of 4, and its rules match the merged meaning). The note says "both parts: a .../..., b .../...; kept ...".
 - Confidence: 356 high, 613 medium, 760 low.
 - Proxy mode of the 1,502 PROXY rows: 693 sync, 252 queued, 557 sync-or-queued.
-- **Not covered: the `SACS` class** (state machines). T-IC-a's list does not include it and T-IC-b excluded it. The binding table has 1,758 ICs and the merge has 1,729, so about 29 ICs (very likely all SACS) have no row [inferred from the counts]. See §6.
+- **Not covered: the `SACS` class** (state machines). T-IC-a's list does not include it and T-IC-b excluded it. The binding table has 1,758 ICs and the merge has 1,729, so about 29 ICs (very likely all SACS) have no row [inferred from the counts]. See §6. **Update 2026-10-16:** confirmed, exactly 29 `SACS_*` bindings; now scanned and added (source `c`), see §7.
 
 ### 1.3 Per namespace
 
@@ -178,10 +178,30 @@ No runtime fact contradicts a verdict. The one contradiction is the lock naming 
 | `Slots_GetParentIdImpl` medium; both scans see only `g_ObjectService` / transform component reads behind 2 unresolved virtual calls | Hottest IC. Verdict PROXY is not in doubt (object state, no lock), but the read set decides what the snapshot must copy | Hand-check the body (5 functions) |
 | Part A task ICs re-classified by name (`Simulator_SleepImpl`, `GetCurrentTaskImpl`, `SetYieldingDisabledImpl`) | They decide the "no yield on the worker" rule | Confirm host `+0x118` / `+0x11C` in their bodies |
 | `Random_NextDoubleImpl`, `StopWatch_*` return types not recorded in part B (`sync-or-queued`) | Minor: autonomy replaces them anyway | none |
-| SACS (about 29 ICs) has no row | Not on the scoring path, but interaction `Run` and posture code use state machines; a later "run interactions off thread" idea would need them | Run part A's scan on the SACS class |
+| SACS (about 29 ICs) has no row | Not on the scoring path, but interaction `Run` and posture code use state machines; a later "run interactions off thread" idea would need them | Done 2026-10-16 (§7): 26 PROXY, 3 UNSAFE |
 | Interaction `Test` bodies and scoring functions not mapped (docs/59) | The real blocker for T-AUT-c (§4) | Map the ICs reached by the most-scored definitions first (a managed call graph from the decompiled scripts, as in docs/59) |
 | EA IC nesting counter `[0x11F2D84]` (docs/56) | Decides whether even SAFE ICs are callable from a worker | Check whether the IC transition or any SAFE body writes it |
 | 760 low-confidence rows, nearly all PROXY behind unresolved virtual calls | Errs toward PROXY, so not a safety risk; only a lost chance of more SAFE rows. None is on the autonomy path except those listed above | Resolve object and component vtables (part A Limits) only if a worker needs them |
+
+## 7. SACS update (2026-10-16)
+
+The 29 `SACS_*` ICs (animation state machines) that had no row now have one, `source` = `c`. Run: `tools/ghidra/ICSafety.java` at depth 6 on the 29 bindings from the IC map, then `tools/ghidra/icsafety/classify.ts` with no overrides (part B's rules, so the verdict meaning is the merged one). `proxy` comes from the name (`Get`/`Has`/`Can`/`Is` = `sync`, else `sync-or-queued`, return types not recorded). All verdicts are [inferred] scan verdicts except the one override below.
+
+| | Before | After |
+|---|---|---|
+| Rows | 1,729 | **1,758** (matches the binding table) |
+| SAFE | 159 | 159 |
+| PROXY | 1,502 | 1,528 (+26) |
+| UNSAFE | 62 | 65 (+3) |
+| MAIN | 6 | 6 |
+
+SACS confidence: 9 medium, 20 low (most closures end in many unresolved virtual calls into the animation system).
+
+- **UNSAFE (3):** `SACS_RequestStateImpl` (yields, host `+0x124`; also posts `PostRenderMessage`), `SACS_AcquireDriverImpl` (marks a yield, host `+0x11C`, and reads the task id), `SACS_GetActiveClipCountImpl` (reaches `mono_runtime_invoke` within depth 6, so a managed callback; surprising for a getter, the path is not hand-checked). These must stay in a sim-thread script task. `SACS_AcquireDriverNoYieldImpl` is PROXY, so the no-yield variant is the one a forwarder could use.
+- **Override (1):** `SACS_SetParamImpl` scanned SAFE (closure of 2). Its body calls the script host vtable `+0xCC` (handle lookup) and then a setter on the state machine; the scan stopped at the indirect call [verified, bytes]. Set to PROXY, like `SetParamStringImpl`.
+- **PROXY (26):** everything else, state machine objects reached through the script handle table (table locked, object not). No SACS IC is SAFE.
+
+For autonomy (§4) nothing changes: SACS is not on the scoring path. It matters for running interaction `Run` or posture code off thread, where `RequestState` and `AcquireDriver` are on the common path and both yield.
 
 ## Reproduce
 
