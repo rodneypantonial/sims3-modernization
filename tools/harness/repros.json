@@ -2470,5 +2470,47 @@
       "minutes": 2
     },
     "expect": "applied lists UIManager.GetWindowFromPoint: ok (if refused: the task ran before the mod loaded; fix stays inert, game unchanged); switch on: tooltipthrottle_walks ~10 per second, tooltipthrottle_skipped ~70-77% of passes; by eye (Rodney, by hand): HUD tooltips still show after ~1.5 s, hide on leave and after 15 s"
+  },
+  {
+    "id": "hotspots-verify",
+    "bug": "docs/74 tick memos (detailprio, hoursmemo) may differ from the game's answer when a Sim changes lot or a bachelor party starts mid-tick",
+    "fix": "verify switches detailprioverify + hoursmemoverify on for the whole load (1 answer in 8 also computed the game's way, game's answer returned, mismatches counted); meant to run beside profile-world --ab detailprio,hoursmemo,caneearly,tooltipthrottle",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "detailprioverify": true,
+          "hoursmemoverify": true
+        },
+        "waitS": 1,
+        "note": "applied list: four hot-spot patches ok? (TooltipManager.Simulate at patch time, I-74-7)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "more routing and venue autonomy"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 2
+        },
+        "note": "camera task asks IsOpenVenue"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "detailprio_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "end of run: detailprio_mismatches and hoursmemo_mismatches 0 or a handful (each one a lot change or party start in that tick); detailprio_hits, hoursmemo_hits, caneearly_skipped, tooltipthrottle_skipped all > 0; no script errors, 0 stuck Sims"
   }
 ]
