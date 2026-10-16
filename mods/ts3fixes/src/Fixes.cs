@@ -55,6 +55,8 @@ namespace Ts3Fixes
             ApplyFewerPlans();
             ApplyRefTable();
             ApplyCachedReflection();
+            ApplyUiCaches();
+            ApplyNameCache();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -71,13 +73,14 @@ namespace Ts3Fixes
         // misses / clears on object destroy (SpatialCache.cs), [65-67] routability cache hits / plans
         // recorded, stuck checks skipped for busy Sims (FewerPlans.cs), [68-70] save identity tables converted / most entries
         // in one table / table grows (RefTable.cs), [71-73] serializer type caches started / answers from the cache /
-        // answers stored (CachedReflection.cs).
+        // answers stored (CachedReflection.cs), [74-75] motive bar updates without / with image loads, [76-77] moodlet grid
+        // in-place updates / rebuilds (UiCaches.cs), [78-79] Sim name cache hits / misses (NameCache.cs).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[74];AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[80];AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -111,6 +114,9 @@ namespace Ts3Fixes
                 case "stuckcheckbusy": return Instantiator.kStuckCheckBusy;
                 case "fastreftable": return Instantiator.kFastRefTable;
                 case "cachedreflection": return Instantiator.kCachedReflection;
+                case "motivebar": return Instantiator.kMotiveBarImageCache;
+                case "buffgrid": return Instantiator.kBuffGridInPlace;
+                case "namecache": return Instantiator.kSimNameCache;
                 case "spotspread": return true;
                 default: return true;
             }
