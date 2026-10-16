@@ -349,24 +349,42 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
   if (r.result?.queued === false) throw new Error(`${cmd}: trip not queued (${JSON.stringify(r.result)})`);
   // the trip is a queued interaction: it never starts while the clock is paused (save() pauses; 2026-10-15 IP run)
   await ag('set_speed', { speed: 'fast' });
-  let n = 0, w = '';
+  // Fail fast (Rodney 2026-10-16): every 30 s check the trip is still alive; two misses in a row (~1 min) end the case
+  // instead of the 15/20 min waits. `until` swallows errors from its check, so a dead trip is flagged and thrown after.
+  let n = 0, w = '', dead = '', misses = 0;
+  const tripQueued = async (): Promise<boolean | null> => {
+    const q = await ag('queues');
+    return q.ok ? q.result.some((i: any) => /travel|moving ?van|portal/i.test(`${i.type} ${i.name}`)) : null;
+  };
   await until(`left ${from}`, 900, async () => {
     if (++n % 3 === 0) await dialogs();
     if (n % 60 === 0) await maxNeeds().catch(e => log(String(e))); // keep needs full while the Sim walks to the trip
     await tripStatus();
     if ((await get('agentstatus', 5000)).worldLoaded === false) return true;
     const ts = await ag('travel_state');
-    return ts.ok && (ts.result.in_travel === true || ts.result.world !== from);
+    if (ts.ok && (ts.result.in_travel === true || ts.result.world !== from)) return true;
+    if (n % 30 === 0) {
+      misses = (await tripQueued()) === false ? misses + 1 : 0;
+      if (misses >= 2) { dead = `trip dropped: no travel interaction in the household queue for ~1 min (still in ${from})`; return true; }
+    }
+    return false;
   }, 1000);
+  if (dead) throw new Error(dead);
+  misses = 0;
   await until('arrived in live mode', 1200, async () => {
     await tripStatus();
-    if ((await get('agentstatus', 5000)).worldLoaded !== true) return false;
+    if ((await get('agentstatus', 5000)).worldLoaded !== true) { misses = 0; return false; }
     if (++n % 10 === 0) await dialogs();
     const ts = await ag('travel_state');
-    if (!ts.ok || ts.result.in_travel || ts.result.world === from) return false;
+    if (!ts.ok || ts.result.in_travel) { misses = 0; return false; }
+    if (ts.result.world === from) { // loaded, not travelling, still the start world: the switch was called off
+      if (n % 30 === 0 && ++misses >= 2) { dead = `trip aborted: back in live mode in ${from} for ~1 min without travelling`; return true; }
+      return false;
+    }
     w = ts.result.world;
     return (await ag('game_state')).result?.sub_state === 'LiveModeState';
   }, 1000);
+  if (dead) throw new Error(dead);
   log(`arrived in ${w}`);
   return { world: w, travelEvs: parseLog(logFrom(off)).filter(e => e.travel.startsWith('1/')) };
 }
