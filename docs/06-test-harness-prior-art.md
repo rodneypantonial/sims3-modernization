@@ -188,6 +188,7 @@ The well-known "No Intro" mod is a plain resource override: it replaces every `_
 
 ### 5.2 Skeleton (pure script mod)
 
+<!-- docs-code: ok -->
 ```csharp
 using System;
 using Sims3.SimIFace;
