@@ -1880,5 +1880,75 @@
       "minutes": 1
     },
     "expect": "every step answers ok; vfMono*/vfRt*/vfEv* and the v22 vfThr* keys fill the I-52..I-62 verdicts (tools/harness/verify-verdicts.ts)"
+  },
+  {
+    "id": "jobqueue-shared",
+    "bug": "The sim pump at 0xD81FC3 drains the JobManager shared queue with no deadline, so CAS part loads, store jobs and frame jobs (mask -1) can run on the sim thread (docs/36 §1, docs/46 §5; PLAN #13/#21)",
+    "fix": "ts3native [JobQueue] Enabled=1, SimSkipShared=1 or 2 (runtime switch jqSimMode, --ab simskipshared); counters v23 jq*",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "cas_open",
+        "waitS": 30,
+        "note": "CAS outfit and part loads are shared-queue jobs"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 15
+      },
+      {
+        "cmd": "buy_category",
+        "args": {
+          "category": "Decor"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "buy_close",
+        "waitS": 10
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 1
+        },
+        "waitS": 45,
+        "note": "lot streaming and frame jobs while the camera moves"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "jqReady has bits 0 and 1; with jqSimMode = 1: jqSimSkipPasses grows with jqSimPumps and jqSimSharedJobs / jqSimRenderJobs stop growing, jqWorkerJobs grows instead; with 0: jqSimSharedJobs > 0 is the baseline; CAS and Buy open and close in about the same time, no script errors, no stuck Sims"
   }
 ]

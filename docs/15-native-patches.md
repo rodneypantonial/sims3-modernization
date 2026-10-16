@@ -789,3 +789,16 @@ One load per group first (`Threads=1`, then `Races=1`, then `Costs=1` with `Memo
 - A mod that patches one of these prologues after we load would overwrite our jump (we only check at start).
 - The return-address swap is invisible to the game, but a stack walker (Frida, crash dumps) shows the leave thunk in place of the caller for an open timed call.
 - Counters written from several threads use interlocked adds; the id chain histogram is sim-thread only (plain adds).
+
+
+## Native fix batch 2 (v0.10.9, counters v23, all `Enabled=0` by default)
+
+PLAN "Next, in order" 2. Each fix has its own ini switch, off by default; counters are listed in docs/registry.md (v23).
+
+### `[JobQueue]` SimSkipShared (#13; covers #21)
+
+- **What:** the sim thread's job record (created with mask `0x80000004` at `0xD7E9F6`) loses bit 31 ("also take shared-queue jobs") before each sim pump pass, so mask -1 jobs (CAS part loads, store jobs, the five frame jobs of docs/46) run only on `JobThread0..n` and the main pump [verified: `RunJobsLocked 0x599E60` reads bit 31 of `rec+0x2C` once per pass].
+- **Where:** JobManager vtable slot `0xFD97C8` (`+0x24`, `RunJobs 0x59A430`), not the sim pump call site `0xD81FDA` (S3SS signature window, docs/68 §4 #2). Only a record whose low bits are exactly 4 is switched; the merged main+sim record (`0x80000005`, single-thread mode) never is. Runtime switch `jqSimMode` (+0xBF4); `SimSkipShared=2` installs it switched off for `--ab simskipshared`.
+- **Counters:** `jqSimPumps`, `jqSimSkipPasses`; `ExecuteJob 0x599720` detour (installed with `Enabled=1`; `[Verify]` execJob is then skipped): `jqSimSharedJobs`, `jqSimRenderJobs`, `jqRenderJobs`, `jqWorkerJobs`, `jqWorkerTids`. Repro `jobqueue-shared`.
+- **#21 not built as a private mask:** docs/46 RJ2 would give the frame jobs a mask bit shared by JobThread0 and main, but `ReadyJob 0x599FC0` hands a job with a specific mask to the first matching record's own queue only, so all culls would run on one thread. With #13 on, frame jobs no longer run in the sim pump; `jqSimRenderJobs` confirms it live.
+- **Risk:** a shared job that the sim thread used to pick up quickly now waits for a worker or the next main pump (load and CAS times; compare `cas_state` timings). Shared jobs already have up to three consumers, so no new concurrency class [inferred].

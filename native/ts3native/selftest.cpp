@@ -1767,6 +1767,60 @@ static void TestVerifyV22(DWORD me, DWORD* stack) {
     assert(k.vfOverlapCur == 1 && VfLeave() == 0xDDD && g_vfOvIn[4][0] == 0 && g_vfOvIn[4][1] == 0 && t_vf.n == 0);
 }
 
+// --- [JobQueue] (v23): sim record mask switch and ExecuteJob counters on fake records and jobs ---
+static void TestJobQueue() {
+    static_assert(offsetof(Ts3nCounters, jqReady) == 0xBF0 && offsetof(Ts3nCounters, jqSimMode) == 0xBF4 &&
+                  offsetof(Ts3nCounters, jqWorkerJobs) == 0xC14 && offsetof(Ts3nCounters, d3dMtReady) == 0xC18 &&
+                  offsetof(Ts3nCounters, allocDedupe) == 0xC1C && offsetof(Ts3nCounters, allocDupFrees) == 0xC20 &&
+                  sizeof(Ts3nCounters) == 777 * 4, "v23 layout");
+    // only the dedicated sim record (0x80000004) is switched; the merged main+sim record (0x80000005) and others never
+    assert(JqSimMask(0x80000004, 1) == 4 && JqSimMask(4, 0) == 0x80000004 && JqSimMask(4, 1) == 4 && JqSimMask(0x80000004, 0) == 0x80000004);
+    assert(JqSimMask(0x80000005, 1) == 0x80000005 && JqSimMask(0x80000001, 1) == 0x80000001 && JqSimMask(0x80000000, 1) == 0x80000000 &&
+           JqSimMask(2, 1) == 2);
+    Ts3nCounters& k = ts3native_counters;
+    __declspec(align(4)) u8 job[0x50] = {};
+    *(DWORD*)(job + 0x10) = kJqRenderFns[2];
+    *(LONG*)(job + 0x28) = -1;
+    DWORD simTid = 0;
+    g_jqSimTid = &simTid;
+    const LONG r0 = k.jqRenderJobs, w0 = k.jqWorkerJobs, t0 = k.jqWorkerTids;
+    JqNote(job);  // this thread is neither main (g_mainTid) nor sim
+    assert(k.jqRenderJobs == r0 + 1 && k.jqWorkerJobs == w0 + 1 && k.jqWorkerTids == t0 + 1);
+    JqNote(job);  // same thread: not a new worker
+    assert(k.jqWorkerTids == t0 + 1 && k.jqWorkerJobs == w0 + 2);
+    *(LONG*)(job + 0x28) = 4;  // sim-only job on a worker: not shared, not counted as worker work
+    JqNote(job);
+    assert(k.jqWorkerJobs == w0 + 2 && k.jqRenderJobs == r0 + 3);
+    *(DWORD*)(job + 0x10) = 0;  // no fn: completes without running, ignored
+    JqNote(job);
+    assert(k.jqRenderJobs == r0 + 3);
+    // as the sim thread: shared and frame jobs counted as sim work
+    simTid = GetCurrentThreadId();
+    *(DWORD*)(job + 0x10) = kJqRenderFns[0];
+    *(LONG*)(job + 0x28) = -1;
+    const LONG s0 = k.jqSimSharedJobs, sr0 = k.jqSimRenderJobs;
+    JqNote(job);
+    assert(k.jqSimSharedJobs == s0 + 1 && k.jqSimRenderJobs == sr0 + 1 && k.jqWorkerJobs == w0 + 2);
+    // the slot stub flips bit 31 of the sim record per the switch and counts passes; other threads' records untouched
+    static int calls;
+    struct Fake { static DWORD __fastcall Run(void*, void*, u8*, DWORD, DWORD) { calls++; return 1; } };
+    g_jqRunJobsOrig = Fake::Run;
+    __declspec(align(4)) u8 rec[0x44] = {};
+    *(DWORD*)(rec + 0x2C) = 0x80000004;
+    k.jqSimMode = 1;
+    const LONG p0 = k.jqSimPumps, sp0 = k.jqSimSkipPasses;
+    assert(JqRunJobsHook(NULL, NULL, rec, 0, 1) == 1 && *(DWORD*)(rec + 0x2C) == 4 && k.jqSimSkipPasses == sp0 + 1);
+    k.jqSimMode = 0;
+    assert(JqRunJobsHook(NULL, NULL, rec, 0, 1) == 1 && *(DWORD*)(rec + 0x2C) == 0x80000004 && k.jqSimSkipPasses == sp0 + 1);
+    assert(k.jqSimPumps == p0 + 2 && calls == 2);
+    *(DWORD*)(rec + 0x2C) = 0x80000005;  // merged main+sim record: never switched
+    k.jqSimMode = 1;
+    JqRunJobsHook(NULL, NULL, rec, 0, 1);
+    assert(*(DWORD*)(rec + 0x2C) == 0x80000005 && k.jqSimPumps == p0 + 2);
+    simTid = 0;
+    k.jqSimMode = 0;
+}
+
 static void TestVerify() {
     static_assert(offsetof(Ts3nCounters, vfReady) == 0x348 && offsetof(Ts3nCounters, vfMode) == 0x34C && offsetof(Ts3nCounters, vfThread) == 0x350 &&
                   offsetof(Ts3nCounters, vfSwaps) == 0x470 && offsetof(Ts3nCounters, vfIdOffSimRet) == 0x494 && offsetof(Ts3nCounters, vfPkgCalls) == 0x4B4 &&
@@ -1777,7 +1831,7 @@ static void TestVerify() {
                   offsetof(Ts3nCounters, vfFdbPublishes) == 0x8A0 && offsetof(Ts3nCounters, vfFpsLoops) == 0x8A4 &&
                   VF_NSLOT - VF_NT == 68, "v21 layout");
     static_assert(offsetof(Ts3nCounters, vfReady3) == 0x8A8 && offsetof(Ts3nCounters, vfThread3) == 0x8AC && offsetof(Ts3nCounters, vfOverlapCur) == 0xBDC &&
-                  offsetof(Ts3nCounters, vfShaderStartup) == 0xBE0 && offsetof(Ts3nCounters, vfMonoIcNestNeg) == 0xBEC && sizeof(Ts3nCounters) == 764 * 4 &&
+                  offsetof(Ts3nCounters, vfShaderStartup) == 0xBE0 && offsetof(Ts3nCounters, vfMonoIcNestNeg) == 0xBEC && sizeof(Ts3nCounters) >= 764 * 4 &&
                   VF_N - VF_LOOP - 1 == 31, "v22 layout");
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER f;
@@ -2084,6 +2138,7 @@ int main() {
     TestMonoThread();
     TestLotStream();
     TestVerify();
+    TestJobQueue();
     puts("selftest ok");
     return 0;
 }
