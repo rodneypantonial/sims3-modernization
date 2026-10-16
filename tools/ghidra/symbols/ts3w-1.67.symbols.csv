@@ -3101,3 +3101,47 @@ address,name,type,comment
 0x00E92150,mono_marshal_load_type_info,function,[verified: assert string] marshal.c load type info; uses TLS [0x11F43C4] <docs/56>
 0x00EA0510,mono_debugger_lock,function,"[verified: mono-debug-debugger.c strings] Enter 0x11F4520, depth++ <docs/56>"
 0x00EA0580,mono_debugger_unlock,function,"[verified: mono-debug-debugger.c strings] depth--, leave 0x11F4520 <docs/56>"
+0x00E85020,mono_loader_lock,function,[verified: disassembly] EnterCriticalSection(0x11F43A8); 61 callers <docs/58>
+0x00E85030,mono_loader_unlock,function,[verified: disassembly] LeaveCriticalSection(0x11F43A8) <docs/58>
+0x00E84880,mono_loader_init,function,[verified: disassembly] InitializeCriticalSection(0x11F43A8) then TlsAlloc loader error slot <docs/58>
+0x00E85040,mono_method_signature,function,[verified: loader.c asserts] Loader lock only when MonoMethod+0xC is not cached <docs/58>
+0x00E85390,mono_method_get_header,function,[unverified: inferred from loader.c assert and cached +0x20 check] Loader lock only on a miss <docs/58>
+0x00E85810,mono_get_method_full,function,[unverified: inferred from shape] Method cache lookup/insert under inline loader lock <docs/58>
+0x00E856B0,mono_get_method_from_token,function,[unverified: inferred] Only caller mono_get_method_full <docs/58>
+0x00E6EE20,mono_class_init,function,"[verified: string pending init %s.%s] Fast exit on class+0x14 bit 0, then loader lock <docs/58>"
+0x00E6DD30,mono_class_create_from_typedef,function,[verified: assert MONO_TABLE_TYPEDEF] Class cache lookup/insert under loader lock <docs/58>
+0x00E706A0,mono_bounded_array_class_get,function,[verified: assert rank <= 255] Array cache under loader lock <docs/58>
+0x00E70D50,mono_class_from_mono_type,function,[unverified: inferred from type switch and 108 callers] <docs/58>
+0x00E6E050,mono_generic_class_get_class,function,[unverified: inferred] Loader lock taken before the cached_class check <docs/58>
+0x00E69A60,generic_class_inflate,function,[unverified: inferred from assert ngclass == NULL] Loader lock <docs/58>
+0x00E9DF20,mono_metadata_lookup_generic_inst,function,[unverified: inferred from metadata.c assert count<(1<<6)] Loader lock <docs/58>
+0x011F44D8,generic_inst_cache,data,[unverified: inferred] Created once by 0xE9F300; read by 0xE9DF20 under loader lock <docs/58>
+0x00E6B220,mono_image_init_name_cache,function,[unverified: inferred] Creates image+0x2B0 under loader lock <docs/58>
+0x00E6A1E0,mono_class_setup_interface_id,function,"[verified: string Interface: assigned id] Writes [0x11F4264]; caller mono_class_init holds the loader lock <docs/58>"
+0x00E69F70,mono_class_setup_methods,function,[unverified: inferred] Loader lock when class+0x94 is NULL <docs/58>
+0x00E6A030,mono_class_setup_vtable,function,[unverified: inferred] Stores class+0x8C under loader lock <docs/58>
+0x00EA1E30,mono_class_create_runtime_vtable,function,[verified: object.c asserts and domain lock] Slow path of mono_class_vtable; domain lock then loader lock <docs/58>
+0x00EA1CB0,mono_class_compute_gc_descriptor,function,[verified: strings mono_object_new_ptrfree] Calls GC_make_descriptor outside the GC lock <docs/58>
+0x00EA3370,mono_runtime_class_init,function,[verified: string TypeInitializationException] Fast exit on vtable+0x18 bit 1; then 0x11F4574 and per-class lock <docs/58>
+0x00EA07D0,mono_type_initialization_init,function,[verified: disassembly] Inits 0x11F4574 and 0x11F45A0; creates 0x11F4590 and 0x11F4598 <docs/58>
+0x00EA0930,mono_release_type_locks,function,[unverified: inferred] Takes 0x11F4574; called from thread cleanup 0xEBAD00 <docs/58>
+0x011F4574,type_initialization_section,data,[verified: disassembly] CRITICAL_SECTION of mono_runtime_class_init <docs/58>
+0x011F4590,type_initialization_hash,data,[unverified: inferred from Mono 1.2.3 init order] <docs/58>
+0x011F4598,blocked_thread_hash,data,[unverified: inferred from Mono 1.2.3 init order] <docs/58>
+0x011F45A0,ldstr_section,data,[verified: disassembly] Guards domain+0x3C interned string table <docs/58>
+0x00EA1750,mono_string_intern,function,[unverified: inferred] No direct caller (icall); calls 0xEA16B0 <docs/58>
+0x00EA16B0,mono_string_is_interned_lookup,function,[unverified: inferred] Under ldstr_section <docs/58>
+0x00EA2870,mono_ldstr,function,[unverified: inferred] Callers transform 0xE643B0 and EA binder 0xD89D90 <docs/58>
+0x00EA17D0,mono_ldstr_metadata_sig,function,[unverified: inferred] Under ldstr_section <docs/58>
+0x00E82C70,mono_register_jit_icall,function,[verified: string jit icall already defined] Loader lock <docs/58>
+0x00E823F0,mono_icall_init,function,[verified: string class %s should come before class %s] Creates icall_hash <docs/58>
+0x011F436C,icall_hash,data,[verified: disassembly] Written by mono_icall_init; add/lookup under loader lock <docs/58>
+0x00E78DA0,mono_gc_init_sections,function,[verified: disassembly] Inits 0x11F42F0/0x11F42D4/0x11F4314 and roots gc_handles entries <docs/58>
+0x011F42F0,gc_handle_section,data,[unverified: inferred name; verified never entered] Initialised by 0xE78DA0 and deleted by 0xE78DE0 only <docs/58>
+0x011959E0,gc_handles,data,[verified: disassembly] 4 x 24-byte HandleData; no lock on any user <docs/58>
+0x00E78780,gc_alloc_handle,function,[unverified: inferred name; verified no lock] Reached from four icall stubs 0xE79000-0xE79051 <docs/58>
+0x00E78BF0,mono_gchandle_free,label,[unverified: inferred name; verified no lock] No Ghidra function; clears the bitmap bit with a non-atomic and <docs/58>
+0x00E78A70,mono_gchandle_get_target,function,[unverified: inferred name] Reads gc_handles unlocked <docs/58>
+0x00E78630,object_register_finalizer,function,[verified: gc.c assert] Domain lock (MonoDomain+0) around domain+0xA0 <docs/58>
+0x00E53070,mono_interp_get_runtime_method,function,[verified: disassembly] Hash 0x11F4168 under 0x11F4130; installed by mono_interp_init <docs/58>
+0x011F4290,appdomains_mutex,data,[unverified: inferred name] Guards domain table 0x11F42A8-0x11F42B4 <docs/58>
