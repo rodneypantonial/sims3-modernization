@@ -3071,3 +3071,33 @@ address,name,type,comment
 0x005990E0,InputService_Shutdown,function,[verified: decompiled in our Ghidra database] Frees InputMan and TriggerDispatcher <docs/55>
 0x00C5FB40,WorldLoad_SetProgressCallback,function,[verified: disassembly] Stores callback and arg at [0x11ECBC8]/[0x11ECBCC] <docs/55>
 0x00ECA350,App_LoadPumpCallback,function,[verified: decompiled in our Ghidra database] World-load progress callback (stopwatch 5): WM ProcessMessages + UpdateVisuals on the caller thread; canvas pump and WndMsg_Render only on main <docs/55>
+0x011F416C,g_curInterpFrameArray,data,"[verified: operand scan] Base of the interpreter frame-info array; written only by ves_exec_method_with_context 0xE53EB0, read by 0xE534E0 (P4) <docs/56>"
+0x011F4130,interp_runtime_method_section,data,[verified: disassembly] CRITICAL_SECTION around the RuntimeMethod hash create/insert at 0xE53070 <docs/56>
+0x011F4168,interp_runtime_method_hash,data,"[verified: disassembly] Lazily created RuntimeMethod hash, under 0x11F4130 <docs/56>"
+0x011F4174,interp_transform_section,data,[verified: disassembly] CRITICAL_SECTION around the IL-to-mint transform 0xE643B0 <docs/29>
+0x011F4128,tramp_thunk_hash,data,"[verified: disassembly] tramp.c native-call thunk hash, created and filled by 0xE51400 without a lock <docs/56>"
+0x011F43A8,mono_loader_mutex,data,[verified: disassembly] Mono loader_mutex CRITICAL_SECTION (mono_loader_lock 0xE85020) <docs/29>
+0x01220F38,g_loaderErrorTlsIndex,data,[verified: import census] TLS key of the Mono loader error slot (TlsAlloc in 0xE84880) <docs/56>
+0x011F43C4,g_loadTypeInfoTlsIndex,data,[verified: assert string in 0xE92150] TLS key: marshal load-type-info marker <docs/56>
+0x011F43E0,g_lastErrorTlsIndex,data,[unverified: inferred from Mono 1.2.3 marshal.c] TLS key of the P/Invoke last error <docs/56>
+0x011F43E4,marshal_mutex,data,[unverified: inferred from Mono 1.2.3 marshal.c] CRITICAL_SECTION taken by 38 marshal.c sites <docs/56>
+0x011F4520,mono_debugger_section,data,[verified: mono-debug-debugger.c strings] CRITICAL_SECTION of mono_debugger_lock <docs/56>
+0x011F4538,mono_debugger_lock_depth,data,"[verified: disassembly] Recursion depth of mono_debugger_lock, under 0x11F4520 <docs/56>"
+0x011EE5A4,g_n2mCallList,data,"[verified: disassembly] Head of the native-to-managed call-record list (global, unlocked; per call) <docs/56>"
+0x011944C8,g_n2mCallSentinel,data,[verified: disassembly] Sentinel of the native-to-managed call-record list <docs/56>
+0x011944CC,g_n2mCallTail,data,[verified: disassembly] Tail of all native-to-managed call records <docs/56>
+0x011F2D84,g_icNestDepth,data,"[unverified: role inferred] Non-atomic nesting counter add/sub by 17 EA functions (ICs), tested > 0 by host glue <docs/56>"
+0x01220F40,mono_stats_new_objects,data,"[unverified: inferred from Mono 1.2.3] mono_stats counter, plain add per object allocation; first of 14 dwords to 0x1220F74 <docs/56>"
+0x011F47F8,sha1_workspace,data,[unverified: role inferred] 64-byte static workspace of the SHA-1 transform 0xEBCA20 <docs/56>
+0x011F4120,GC_world_stopped,data,"[verified: disassembly] Set by GC_stop_world 0xE511A0, cleared by GC_start_world 0xE51290 <docs/30>"
+0x011F4124,GC_thread_table_max,data,"[verified: disassembly] Highest used thread-table index, raised by GC_new_thread <docs/30>"
+0x00D8A830,ScriptHost_N2MCallPop,function,[verified: disassembly] Takes a call record from g_n2mCallList or allocates one with two mono_gc_malloc buffers <docs/56>
+0x00E51400,tramp_create_thunk,function,[verified: strings Tramp thunk was not found] Native-call trampoline lookup/creation; called from 0xE53EB0 and 0xE643B0 <docs/56>
+0x00E50F90,GC_make_descriptor,function,[unverified: inferred from Boehm typd_mlc.c] Called by 0xEA1CB0 at vtable creation; not under any P3 hook <docs/56>
+0x00E50460,GC_add_ext_descriptor,function,[unverified: inferred from Boehm typd_mlc.c] Grows the extended descriptor table [0x1222470] <docs/56>
+0x00E50EC0,GC_init_explicit_typing,function,[unverified: inferred from Boehm typd_mlc.c] Once: new kinds and the typed mark proc 0xE50D50 <docs/56>
+0x00E50D50,GC_typed_mark_proc,function,[unverified: inferred] Mark procedure registered by 0xE50EC0; sets [0x11F307C] on mark-stack overflow <docs/56>
+0x00EBCA20,sha1_transform,function,[unverified: inferred from byte swap and rol 5 rounds] Uses the static workspace 0x11F47F8 <docs/56>
+0x00E92150,mono_marshal_load_type_info,function,[verified: assert string] marshal.c load type info; uses TLS [0x11F43C4] <docs/56>
+0x00EA0510,mono_debugger_lock,function,"[verified: mono-debug-debugger.c strings] Enter 0x11F4520, depth++ <docs/56>"
+0x00EA0580,mono_debugger_unlock,function,"[verified: mono-debug-debugger.c strings] depth--, leave 0x11F4520 <docs/56>"
