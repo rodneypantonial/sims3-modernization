@@ -2213,5 +2213,46 @@
       "minutes": 1
     },
     "expect": "no crash; idcLookupsK rises with idcHitsK/idcLookupsK high; idcErases > 0 after the removals; with Verify=1 idcMismatches = 0; chain length idcStepsK / (idcFillsK + idcNotFoundK) near docs/62's 8-15"
+  },
+  {
+    "id": "rt-s2b-sweep",
+    "bug": "H6 S2b (docs/60 §2.3): how often each docs/60 §2.2 closure site is entered during a route job, and the exact G11 window, so the S3b closures and the M1 START limits are sized from counts, not guesses",
+    "fix": "measurement only: ts3native 0.10.11 [RouteGate] Enabled=1 Sites=1 (counters v25 rg*2, vfRt*, g11*) with [RouteWorker] Enabled=1 and --ab routeworker (Mode 0 / Mode 1 sync in one load)",
+    "save": "Baseline-BP",
+    "note": "world-agnostic (no Sim names or coordinates), so the queue sets BP or IP; autopilot keeps the Sims routing; the object churn runs twice so both Mode slices see destroys and quadtree writes; about 7 min of steps",
+    "steps": [
+      { "cmd": "spawn_sims", "args": { "count": 5 }, "waitS": 30, "note": "more routing Sims and object moves" },
+      { "cmd": "set_speed", "args": { "speed": "ultra" }, "waitS": 30 },
+      { "cmd": "place_objects", "args": { "filter": "ea", "count": 10 }, "waitS": 30, "note": "quadtree adds (Realm_AddShape 0x6823E0)" },
+      { "cmd": "remove_objects", "args": {}, "waitS": 20, "note": "destroys: ObjectService_DestroyById 0x939420 (vfRtDestroyInJob)" },
+      { "cmd": "buy_open", "waitS": 15, "note": "lot routing rebuild 0x835110 (gate 15)" },
+      { "cmd": "buy_close", "waitS": 15, "note": "build/buy exit 0x835240 (gate 14)" },
+      { "cmd": "camera_pan", "args": { "lots": 8, "height": 25, "seconds": 40, "passes": 2 }, "waitS": 85, "note": "lot streaming: lot index rebuilds 0xC68680, pending lot updates" },
+      { "cmd": "camera_pan", "args": { "stop": true }, "optional": true },
+      { "cmd": "save_game", "args": { "name": "H6-S2b-Scratch" }, "waitS": 60, "note": "Save_WritePackage 0xAAC110, lot save 0x8361B0 (vfRtDrain*); a scratch name, never the loaded Baseline save" },
+      { "cmd": "set_speed", "args": { "speed": "ultra" }, "waitS": 30 },
+      { "cmd": "place_objects", "args": { "filter": "ea", "count": 10 }, "waitS": 30 },
+      { "cmd": "remove_objects", "args": {}, "waitS": 20 },
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 },
+      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 5 }
+    ],
+    "watch": { "kind": "stuck", "sims": [], "minutes": 1 },
+    "expect": "no crash, 0 watchdog lines; rgUnlocked_lotTableContains > 0; Mode 1 slices: sim-thread in-job counts 0 (only the worker's), vfRtQtBare = 0, vfRtTeardownInJob = 0; per job (divide by workerCalls) destroys, Contains calls and quadtree writes; Mode 0 slices: g11MovableUs / seconds = G11 movable ms/s (go >= 15 BP, >= 30 IP), g11End shows what closes the window"
+  },
+  {
+    "id": "terrain-grave-pan",
+    "bug": "Terrain cell shape swap 0xC2A840 frees the old collision shape while another thread may ray-cast through it (docs/38 C1, docs/60 §2.2 #2): vfSwapsInRay > 0 in the verify runs",
+    "fix": "ts3native 0.10.11 [TerrainGrave] Enabled=1 (H6 S3a; runtime switch tgMode, --ab terraingrave): the swap's release is parked until no ray is in flight",
+    "save": "Baseline-BP",
+    "note": "long pan so every A/B slice sees terrain LOD swaps; autopilot keeps Sims routing (sim-thread height rays); about 12 min",
+    "steps": [
+      { "cmd": "camera", "args": {}, "note": "start pose, for the log" },
+      { "cmd": "set_speed", "args": { "speed": "ultra" }, "waitS": 5 },
+      { "cmd": "camera_pan", "args": { "lots": 8, "height": 25, "seconds": 40, "passes": 16 }, "waitS": 690, "note": "the lotstream-pan path, there and back 8 times" },
+      { "cmd": "camera_pan", "args": { "stop": true }, "optional": true },
+      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 5 }
+    ],
+    "watch": { "kind": "stuck", "sims": [], "minutes": 1 },
+    "expect": "no crash; vfSwaps > 0 in both slices; vfRtGraveRaces only in off slices; on slices vfRtGraveParked > 0 with vfRtGraveFreed following it and vfRtGraveHeld <= 64; vfRtGraveSpins small; memory flat"
   }
 ]
