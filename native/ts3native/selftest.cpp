@@ -1292,6 +1292,100 @@ static void TestHeightCache() {
     g_hc = NULL;
 }
 
+// --- [TerrainGrave] (H6 S3a): the game's PhysShape_Release bytes under our detour, called from a fake swap site ---
+static int g_tgDtors;
+static void* g_tgLastDtor;
+static void __fastcall TgFakeDtor(void* self, void*, int flag) { g_tgDtors++; g_tgLastDtor = self; assert(flag == 1); }
+static void* g_tgFakeVtbl[1] = {(void*)TgFakeDtor};
+struct TgShape { void** vtbl; u8 pad[0x48]; LONG count; };  // count at +0x4C
+static_assert(offsetof(TgShape, count) == 0x4C, "shape layout");
+static volatile LONG g_tgSeenInFlight;
+static double __fastcall TgFakeRay(void*, void*, float, float) { g_tgSeenInFlight = g_tgInFlight; return 1.0; }
+
+static void TestTerrainGrave() {
+    Ts3nCounters& k = ts3native_counters;
+    // PhysShape_Release 0x682760 as in the exe [verified disassembly]: add [ecx+4Ch],-1; push esi; mov esi,[ecx+4Ch];
+    // jne +8; mov eax,[ecx]; mov edx,[eax]; push 1; call edx; mov eax,esi; pop esi; ret
+    static const u8 kRelease[] = {0x83, 0x41, 0x4C, 0xFF, 0x56, 0x8B, 0x71, 0x4C, 0x75, 0x08, 0x8B, 0x01, 0x8B, 0x10, 0x6A, 0x01,
+                                  0xFF, 0xD2, 0x8B, 0xC6, 0x5E, 0xC3};
+    u8* code = (u8*)VirtualAlloc(NULL, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    u8* rel = code;
+    memcpy(rel, kRelease, sizeof(kRelease));
+    // the swap site: ecx = [esp+4]; call rel; ret  (the return address after the call stands for 0xC2A896)
+    u8* swap = code + 64;
+    swap[0] = 0x8B; swap[1] = 0x4C; swap[2] = 0x24; swap[3] = 0x04;
+    swap[4] = 0xE8;
+    *(LONG*)(swap + 5) = (LONG)(rel - (swap + 9));
+    swap[9] = 0xC3;
+    typedef void(__cdecl* SwapFn)(void* shape);
+    typedef LONG(__fastcall* RelFn)(void* shape, void*);
+    const SwapFn Swap = (SwapFn)(void*)swap;
+    const RelFn Release = (RelFn)(void*)rel;
+    g_tgSwapRet = (DWORD)(uintptr_t)(swap + 9);
+    g_tgTramp = InstallDetour("graveyard release", (DWORD)(uintptr_t)rel, kTgPrologue, sizeof(kTgPrologue), (void*)TgStub);
+    assert(g_tgTramp);
+    static TgShape shapes[70];
+    for (TgShape& s : shapes) { s.vtbl = g_tgFakeVtbl; s.count = 1; }
+
+    // other callers and the shared count: the game's release (count 2 -> 1, returns the new count, no destructor)
+    shapes[0].count = 2;
+    assert(Release(&shapes[0], NULL) == 1 && g_tgDtors == 0);
+    // switch off: the swap frees at once; with a ray in flight that free is a race
+    k.tgMode = 0;
+    Swap(&shapes[0]);
+    assert(shapes[0].count == 0 && g_tgDtors == 1 && g_tgLastDtor == &shapes[0] && k.vfRtGraveRaces == 0);
+    g_tgInFlight = 1;
+    Swap(&shapes[1]);
+    assert(g_tgDtors == 2 && k.vfRtGraveRaces == 1);
+    shapes[2].count = 2;  // shared: not freed, not a race
+    Swap(&shapes[2]);
+    assert(g_tgDtors == 2 && shapes[2].count == 1 && k.vfRtGraveRaces == 1);
+    // switch on: parked (count untouched, no destructor) until a rebuild entry sees no ray in flight
+    k.tgMode = 1;
+    Swap(&shapes[3]);
+    assert(shapes[3].count == 1 && g_tgDtors == 2 && k.vfRtGraveParked == 1 && k.vfRtGraveHeld == 1 && k.vfRtGraveRaces == 1);
+    assert(Release(&shapes[4], NULL) == 0 && g_tgDtors == 3);  // not the swap: the game's release even when on
+    TgOnSwap();  // a ray is in flight: nothing released
+    assert(g_tgDtors == 3 && k.vfRtGraveHeld == 1 && k.vfSwaps == 1 && k.vfSwapsInRay == 1);
+    g_tgInFlight = 0;
+    TgOnSwap();
+    assert(g_tgDtors == 4 && g_tgLastDtor == &shapes[3] && shapes[3].count == 0 && k.vfRtGraveFreed == 1 && k.vfRtGraveHeld == 0 &&
+           k.vfSwaps == 2 && k.vfSwapsInRay == 1);
+    // ring full: the 65th park waits for no ray, drains the 64, then parks itself
+    for (int i = 5; i < 69; i++) Swap(&shapes[i]);
+    assert(k.vfRtGraveHeld == 64 && g_tgDtors == 4);
+    Swap(&shapes[69]);
+    assert(k.vfRtGraveSpins == 1 && g_tgDtors == 68 && k.vfRtGraveFreed == 65 && k.vfRtGraveHeld == 1 && k.vfRtGraveParked == 66);
+    TgOnSwap();
+    assert(g_tgDtors == 69 && g_tgLastDtor == &shapes[69] && k.vfRtGraveHeld == 0);
+    // switching off with nothing parked: back to the game's release
+    k.tgMode = 0;
+    shapes[0].count = 1;
+    Swap(&shapes[0]);
+    assert(g_tgDtors == 70 && k.vfRtGraveParked == 66);
+
+    // the ray counts itself in flight only while the graveyard is installed
+    const HcFn savedRay = g_hcOrig;
+    g_hcOrig = TgFakeRay;
+    g_tgOn = false;
+    HcOrig(NULL, NULL, 0, 0);
+    assert(g_tgSeenInFlight == 0);
+    g_tgOn = true;
+    assert(HcOrig(NULL, NULL, 0, 0) == 1.0 && g_tgSeenInFlight == 1 && g_tgInFlight == 0);
+    k.heightMode = 1;  // no table (graveyard alone): the switch cannot reach the cache
+    assert(HcHook(NULL, NULL, 0, 0) == 1.0 && g_tgSeenInFlight == 1);
+    k.heightMode = 0;
+    g_tgOn = false;
+    g_hcOrig = savedRay;
+
+    // Verify's release probe is counted inside this stub
+    assert(VfOwnerSlot(TG_RELEASE) == &g_tgVf);
+    g_tgTramp = NULL;  // the detour stays on the test code, which nothing calls again
+    assert(!VfOwnerSlot(TG_RELEASE));
+    memset(&k.tgReady, 0, offsetof(Ts3nCounters, vfRtGraveHeld) + 4 - offsetof(Ts3nCounters, tgReady));
+    k.vfSwaps = k.vfSwapsInRay = 0;
+}
+
 // --- loader lock check: counting on a local section, contention from a second thread ---
 static HANDLE g_ilHeld;
 static DWORD WINAPI IlHolder(void*) {
@@ -2552,6 +2646,7 @@ int main() {
     TestWaterJps();
     TestSaveCompress();
     TestHeightCache();
+    TestTerrainGrave();
     TestIcLock();
     TestRouteGate();
     TestMonoThread();

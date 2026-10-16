@@ -450,7 +450,7 @@ static void __cdecl VfEnter(int id, DWORD* slot) {
     if (timed) VfPush(t, id, slot, role, extra, VfOvEnter(t, p, tid, ret));
 }
 
-// For an owner stub that ran VfEnter first (routegate.cpp, rtsites.cpp): the caller behind our leave thunk
+// For an owner stub that ran VfEnter first (routegate.cpp, rtsites.cpp, the terrain graveyard): the caller behind our leave thunk
 static DWORD VfRealRet(const DWORD* slot) {
     const VfThread& t = t_vf;
     return *slot == (DWORD)(uintptr_t)VfLeaveThunk && t.n && t.f[t.n - 1].slot == slot ? t.f[t.n - 1].ret : *slot;
@@ -460,6 +460,7 @@ static DWORD VfRealRet(const DWORD* slot) {
 static volatile LONG* VfOwnerSlot(DWORD at) {
     for (int s = 0; s < RG_SITES; s++) if (g_rgTramp[s] && kRgSites[s].addr == at) return &g_rgVf[s];
     for (int s = 0; s < RT_N; s++) if (g_rtTramp[s] && kRtSites[s].addr == at) return &g_rtVf[s];
+    if (g_tgTramp && at == TG_RELEASE) return &g_tgVf;
     return NULL;
 }
 

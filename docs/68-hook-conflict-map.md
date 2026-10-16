@@ -120,6 +120,7 @@ Every ts3native patch is applied from `DllMain` on the main thread, before the e
 | `[FootprintIndex]` | `0x666488` | call (6 bytes, call + nop) | scan in `LotLevel_SaveFootprints` (`0x6663C0`-`0x666740` hashed) |
 | `[FootprintIndex]` | `0x82C940`, `0xAAC320` | call | to `0x63C690` and `World_Save 0xC6D460` (read) |
 | `[HeightCache]` | `0xC2A570`, `0xC2A840` | detour | terrain height, cell shape rebuild |
+| `[TerrainGrave]` (0.10.11, H6 S3a, docs/60 #2) | `0x682760` (`PhysShape_Release`, 5 bytes `add [ecx+0x4C],-1; push esi`); also installs the two `[HeightCache]` detours (without a table when `[HeightCache]` is off) and counts rays in flight there; `0xC2A896` is only compared (return address of the swap's release call) | detour | parks the swap's release; `PhysShape_AddRef 0x682750` (16 bytes before) stays unhooked (§4 #14); `[Verify]` rtShapeRelease is counted inside the stub (rule 3), ray/shapeSwap skip as under `[HeightCache]`; no third-party pattern near it (§1) |
 | `[GcThreadCheck]` | `0xE4A2B0`, `0xE4BA90` | detour | `GC_allocobj`, `GC_alloc_large` |
 | `[IcLockCheck]` | `0xE85020`, `0xE85030` | detour (11 bytes each, end `0xE8502B` < `0xE85030`) | `mono_loader_lock`/`unlock` |
 | `[MonoThread]` | `0x011949CC` | slot | GC push hook (expects `0xE4EF90` -> `0xE51350` -> `0xD71820`, read; tail `0xE4D9DC` read) |
@@ -147,7 +148,7 @@ Read-only literals in the same sources (no write): `0xF42400` is a size limit, n
 |---|---|---|---|
 | docs/60 #1, #3-#7, #9, #10 | all sites below are hooked count-only since 0.10.11 (`[RouteGate]` gate sites 13-15 and `Sites=1`, §2); S3b turns these stubs into the closures, so the addresses stay | | |
 | docs/60 #1 | readers `0x6583E0`, `0x83B3A0`; writers `0x6823E0`, `0x682080`, `0x6819B0`; count-only `0x681820`, `0x681E00` | detour | `0x6583E0`: Verify rayEntry |
-| docs/60 #2 | `0x682760` (`PhysShape_Release`; `PhysShape_AddRef 0x682750` is 16 bytes before and stays unhooked), plus code inside the `[HeightCache]` stubs `0xC2A570`/`0xC2A840` | detour | HeightCache, Verify ray/shapeSwap |
+| docs/60 #2 | built in 0.10.11 as `[TerrainGrave]` (§2): `0x682760` (`PhysShape_Release`; `PhysShape_AddRef 0x682750` is 16 bytes before and stays unhooked), plus code inside the `[HeightCache]` stubs `0xC2A570`/`0xC2A840` | detour | HeightCache, Verify ray/shapeSwap |
 | docs/60 #3 | `0x628A90` (gate site 13) | detour | - |
 | docs/60 #4 | `0x939420` (`ObjectService_DestroyById`) | detour | - |
 | docs/60 #5 | `0xC688A0`, `0x82C420`; count-only `0xC68680` | detour | `0xC688A0`: Verify lotGrid |
