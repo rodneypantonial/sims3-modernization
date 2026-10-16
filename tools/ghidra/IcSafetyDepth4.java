@@ -14,7 +14,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 
-public class IcSafety extends GhidraScript {
+public class IcSafetyDepth4 extends GhidraScript {
     final Map<Long, String> flag = new HashMap<>();
     void f(long a, String t) { flag.put(a, t); }
 

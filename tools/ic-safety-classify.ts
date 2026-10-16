@@ -1,4 +1,4 @@
-// Rule-based IC safety verdicts from tools/ghidra/IcSafety.java output (docs/data/ic-safety-a.md).
+// Rule-based IC safety verdicts from tools/ghidra/IcSafetyDepth4.java output (docs/data/ic-safety-a.md).
 // node tools/ic-safety-classify.ts <IcSafety.tsv> <decompiled ScriptCore dir (return types, read locally)> <out.csv> <overrides.json>
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';

@@ -32,7 +32,7 @@ Confidence: 156 `verified`, 516 `inferred`. Verdict for practical purposes: **al
 
 1. IC list: `game-copy/analysis/internal-calls-map.csv`, filtered to the classes above (672 rows, 3 shared addresses).
 2. Ghidra copy `game-copy/ghidra-ica` (from `ghidra-ui4`), with `ts3w-1.67.symbols.csv` imported, read-only runs.
-3. `tools/ghidra/IcSafety.java` (new; extends the `UIBoundary` BFS): for each IC, a breadth-first scan over direct calls to depth 4 (cap 1,500 functions; thunks followed). It records:
+3. `tools/ghidra/IcSafetyDepth4.java` (new; extends the `UIBoundary` BFS): for each IC, a breadth-first scan over direct calls to depth 4 (cap 1,500 functions; thunks followed). It records:
    - thread checks: `0x7D99F0`, `0x7D99D0`, `Device_IsOwnerThread`, the `0x11D8A88` / `0x11D8A8C` globals;
    - posts: `0x7D98C0`, `PostRenderMessage`, `PhysicsSimMsg_ctor`, `UTFWin_QueuePendingTexture`, JobManager `0x11CE2CC`;
    - locks: `Lock_Acquire`, critical sections, Interlocked, waits, `Route_PlanLocked`, `RoutingWorld_ObstacleQuery`;
@@ -64,4 +64,4 @@ Confidence: 156 `verified`, 516 `inferred`. Verdict for practical purposes: **al
 - Virtual calls are followed only for the script host. Object, component and lot vtables are not, so state behind them is seen only through callee names or not at all. That is why the rule counts unresolved vcalls as unsafe.
 - Depth 4 truncates deep paths. `posts` and `threadcheck` mean "reached in the direct-call graph", not "taken on every call".
 - `writes` for commands is inferred from the name plus any global writes and pointer stores. Object field writes through `this` are not separated from out-parameter stores.
-- Reproduce: copy the Ghidra project and import the symbols, run `IcSafety.java <ics.csv> <out.tsv> 4` headless (read-only), then run `node tools/ic-safety-classify.ts <out.tsv> <decompiled ScriptCore dir> docs/data/ic-safety-a.csv docs/data/ic-safety-a-overrides.json`.
+- Reproduce: copy the Ghidra project and import the symbols, run `IcSafetyDepth4.java <ics.csv> <out.tsv> 4` headless (read-only), then run `node tools/ic-safety-classify.ts <out.tsv> <decompiled ScriptCore dir> docs/data/ic-safety-a.csv docs/data/ic-safety-a-overrides.json`.
