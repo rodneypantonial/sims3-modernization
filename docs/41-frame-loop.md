@@ -94,7 +94,7 @@ What the main thread waits on, in order of likely length [inferred until the mai
 
 - S3SS Smooth Patch Precise patches `0xEC9FBA` (after Present) to add an FPS cap and a "tick at most once per frame" signal, and replaces the sim's idle call at `0xD81FDE` with its own limiter (docs/03) [community + verified anchors]. With the signal on, the sim publishes at most about one frame per render frame, so the ring rarely drops frames but **every late tick shows as a frozen frame** (S3).
 - DXVK `d3d9.maxFrameRate` / `presentInterval` act inside Present (step 8) and overrule the game's vsync option (docs/37 C6) [community].
-- With 480 TPS (S3SS default) and 60 FPS the sim publishes ~8 frames per render frame: the ring keeps the newest 2, and the 6 others are dropped after their messages were posted, so the main thread still drains every message (S1 held longer) [inferred from the code paths].
+- With 480 TPS (S3SS default) and 60 FPS the sim publishes ~8 frames per render frame: the ring keeps the newest 2, and the 6 others are dropped after their messages were posted, so the main thread still drains every message (S1 held longer) [inferred from the code paths]. **Refuted for the count (docs/72):** the sim runs 34-90 iterations/s, not 480, and publishes ~1 frame per iteration, so 1.3-1.6 frames per render frame were measured; the drain of every message is confirmed statically.
 
 ## 6. Candidates for frame-pacing stutter
 
