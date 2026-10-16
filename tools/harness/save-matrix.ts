@@ -39,6 +39,12 @@ const log = (m: string) => console.log(`${stamp()} ${m}`);
 
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 
+// world names as travel_state reports them (GameUtils.GetCurrentWorld); case and punctuation never decide a trip
+function sameWorld(a: unknown, b: unknown): boolean {
+  const norm = (x: unknown) => String(x ?? '').replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+  return norm(a) !== '' && norm(a) === norm(b);
+}
+
 type Check = { name: string; status: 'pass' | 'fail' | 'info' | 'skip'; why: string };
 export type SaveEv = { result: number; travel: string; totalMs: number; backup: string; deferred: number;
   footprint?: { verify: string; mismatches: number; mode: number; fallbacks: number }; compressMismatches?: number;
@@ -138,6 +144,8 @@ if (values['self-check']) {
   assert.equal(v(compareReload(side([book]), side([book, book])), 'new errors with fixes on'), 'pass');
   assert.equal(v(compareReload(side([book, ours]), side([book])), 'new errors with fixes on'), 'fail');
   assert.equal(v(compareReload(side([]), side([], ['B:1'])), 'ON and OFF households'), 'fail');
+  assert.ok(sameWorld('NewDowntownWorld', 'newdowntownworld')); assert.ok(!sameWorld('NewDowntownWorld', 'University'));
+  assert.ok(!sameWorld(undefined, undefined)); assert.ok(!sameWorld('NewDowntownWorld', undefined));
   assert.throws(() => assertSafeName('Baseline-BP')); assert.throws(() => assertSafeName('MySave')); assertSafeName('Matrix-BP-off-1');
   console.log('self-check ok');
   process.exit(0);
@@ -356,20 +364,25 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
     const q = await ag('queues');
     return q.ok ? q.result.some((i: any) => /travel|moving ?van|portal/i.test(`${i.type} ${i.name}`)) : null;
   };
+  // `from` must be a travel_state world name: undefined (a failed read) would make the left check pass at once
+  if (!from) throw new Error(`${cmd}: start world unknown (travel_state failed before the trip)`);
+  let leftBy = '';
   await until(`left ${from}`, 900, async () => {
     if (++n % 3 === 0) await dialogs();
     if (n % 60 === 0) await maxNeeds().catch(e => log(String(e))); // keep needs full while the Sim walks to the trip
     await tripStatus();
-    if ((await get('agentstatus', 5000)).worldLoaded === false) return true;
+    if ((await get('agentstatus', 5000)).worldLoaded === false) { leftBy = 'world unloaded'; return true; }
     const ts = await ag('travel_state');
-    if (ts.ok && (ts.result.in_travel === true || ts.result.world !== from)) return true;
+    if (ts.ok && ts.result.in_travel === true) { leftBy = 'in_travel'; return true; }
+    if (ts.ok && !sameWorld(ts.result.world, from)) { leftBy = `world ${ts.result.world}`; return true; }
     if (n % 30 === 0) {
       misses = (await tripQueued()) === false ? misses + 1 : 0;
-      if (misses >= 2) { dead = `trip dropped: no travel interaction in the household queue for ~1 min (still in ${from})`; return true; }
+      if (misses >= 2) { dead = `trip dropped: no travel interaction in the household queue and no world switch for ~1 min (still in ${from}; direct trips: see async_log)`; return true; }
     }
     return false;
   }, 1000);
   if (dead) throw new Error(dead);
+  log(`left ${from}: ${leftBy}`); // which signal ended the wait (2026-10-16 future run: passed within ~30 s, cause not logged)
   misses = 0;
   await until('arrived in live mode', 1200, async () => {
     await tripStatus();
@@ -377,7 +390,7 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
     if (++n % 10 === 0) await dialogs();
     const ts = await ag('travel_state');
     if (!ts.ok || ts.result.in_travel) { misses = 0; return false; }
-    if (ts.result.world === from) { // loaded, not travelling, still the start world: the switch was called off
+    if (sameWorld(ts.result.world, from)) { // loaded, not travelling, still the start world: the switch was called off
       if (n % 30 === 0 && ++misses >= 2) { dead = `trip aborted: back in live mode in ${from} for ~1 min without travelling`; return true; }
       return false;
     }
@@ -527,13 +540,14 @@ const CASES: Case[] = [
     const home = (await ag('travel_state')).result?.world;
     await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
     // --to university | future use their own trip actions (same save function, different data); anything else is a vacation world
-    const trip = values.to === 'university' ? ['travel_university', { days: 2 }] as const
-      : values.to === 'future' ? ['travel_future', { prepare: true }] as const : ['travel_vacation', { world: values.to, days: 2 }] as const;
+    // university / future: direct (no moving van / portal walk; the queued interactions vanished within ~1 min, 2026-10-16)
+    const trip = values.to === 'university' ? ['travel_university', { days: 2, direct: true }] as const
+      : values.to === 'future' ? ['travel_future', { prepare: true, direct: true }] as const : ['travel_vacation', { world: values.to, days: 2 }] as const;
     const out = await enterWorld(trip[0], trip[1], home);
     checks.push(...travelSaveChecks('trip out', out.travelEvs));
     const s1 = await save('travel-away'); checks.push(...saveChecks(s1));
     const back = await enterWorld('travel_home', {}, out.world);
-    checks.push(...travelSaveChecks('trip back', back.travelEvs), { name: 'back home', status: back.world === home ? 'pass' : 'fail', why: `${back.world} (home ${home})` });
+    checks.push(...travelSaveChecks('trip back', back.travelEvs), { name: 'back home', status: sameWorld(back.world, home) ? 'pass' : 'fail', why: `${back.world} (home ${home})` });
     const s2 = await save('travel-home'); checks.push(...saveChecks(s2));
     const nowM = existsSync(startDir) ? statSync(startDir).mtimeMs : 0;
     checks.push({ name: 'travel saves target', status: 'info', why: nowM === startM ? `${start} untouched (travel saves went to the Matrix save)` : `${start} was rewritten by the travel saves (its .backup has the previous version)` });

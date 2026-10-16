@@ -11,9 +11,11 @@ using Sims3.Gameplay.EventSystem;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Moving;
 using Sims3.Gameplay.Objects.Miscellaneous;
+using Sims3.Gameplay.Situations;
 using Sims3.Gameplay.TimeTravel;
 using Sims3.Gameplay.Tutorial;
 using Sims3.Gameplay.UI;
+using Sims3.Gameplay.Utilities;
 using Sims3.Gameplay.Visa;
 using Sims3.SimIFace;
 
@@ -158,6 +160,7 @@ namespace Ts3Agent
         // DegreeManager.SetEnrollmentData + kEnrolledInUniversity event, GlobalTermLength, PlayerMadeTravelRequest, then
         // TravelUtil.TriggerTravelToUniversityWorld (moving van) with the dialog's tuition. sims default: the active Sim alone
         // (the dialog's preselection); degree default: each Sim's last studied degree, else Business. dialog: true = old path.
+        // direct: true = no moving van: after the enrolment, UniversityDirect starts the world switch at once.
         static object TravelUniversity(Args a)
         {
             if (a.Bool("dialog", false)) return TravelUniversityDialog(a);
@@ -179,6 +182,7 @@ namespace Ts3Agent
             bool fixedDegree = a.Has("degree");
             AcademicDegreeNames degreeArg = fixedDegree ? DegreeArg(a.Str("degree")) : AcademicDegreeNames.Undefined;
             int days = a.Has("days") ? (int)a.Double("days") : 0;
+            bool direct = a.Bool("direct", false);
 
             List<Sim> wanted = new List<Sim>();
             List<object> names = a.List("sims");
@@ -232,6 +236,8 @@ namespace Ts3Agent
                         EventTracker.SendEvent(new AcademicEvent(EventTypeId.kEnrolledInUniversity, students[i].CreatedSim, degrees[i]));
                     }
                     AcademicCareer.GlobalTermLength = (AcademicCareer.TermLength)terms;
+                    // queued stays false, so the finally clears PlayerMadeTravelRequest the way the van's Run does
+                    if (direct) { UniversityDirect(students, tuition, days > 0 ? days : terms * 7); return; }
                     TravelUtil.TriggerTravelToUniversityWorld(students, tuition);
                     foreach (SimDescription sd in students)
                     {
@@ -258,7 +264,41 @@ namespace Ts3Agent
             r["course_load"] = courseLoadArg;
             r["tuition"] = tuition;
             r["days"] = days > 0 ? (object)days : terms * 7;
+            r["direct"] = direct;
             return r;
+        }
+
+        // direct: the end of SitInMovingVanToTriggerTravelToUniversity.Run (its private TriggerTravelToUniversityWorld) without
+        // the walk to the gathering point, the moving van and the suitcase: FinalBoardingCall, tuition, kill the visitor
+        // situations, map view, GameStates.TravelToVacationWorld(University). Also TriggerTravelToUniversityWorld's EP11 step.
+        // Skips the see-off interactions of the Sims who stay home.
+        static void UniversityDirect(List<SimDescription> students, int tuition, int days)
+        {
+            Household hh = Household.ActiveHousehold;
+            List<Sim> sims = new List<Sim>();
+            List<ulong> ids = new List<ulong>();
+            foreach (SimDescription sd in students)
+            {
+                if (sd.CreatedSim == null) throw new Exception(sd.FullName + " is not in the world");
+                sims.Add(sd.CreatedSim);
+                ids.Add(sd.SimDescriptionId);
+            }
+            if (GameUtils.IsInstalled(ProductVersion.EP11) && CauseEffectService.OpportunityPortal != null)
+                CauseEffectService.OpportunityPortal.RemoveBannedOpportunities(sims);
+            if (!TravelUtil.FinalBoardingCall(hh, sims, WorldName.University, false))
+            {
+                List<string> why = new List<string>();
+                foreach (Sim s in sims) why.Add(s.FullName + ": " + TravelFailReason(s.SimDescription, WorldName.University));
+                throw new Exception("FinalBoardingCall refused the trip (" + string.Join("; ", why.ToArray()) + ")");
+            }
+            sims[0].ModifyFunds(-tuition);
+            ForeignVisitorsSituation.ForceKillForeignVisitorsSituation();
+            HolographicProjectionSituation.ForceKillHolographicVisitorsSituation();
+            Sims3.Gameplay.Core.Camera.SetView(Sims3.UI.CameraView.MapView, false, true);
+            int last = int.MinValue;
+            foreach (Sim s in sims) if (s.DegreeManager != null && s.DegreeManager.LastTimeAtUniversity > last) last = s.DegreeManager.LastTimeAtUniversity;
+            int daysSince = last >= 0 ? (int)SimClock.ElapsedCalendarDays() - last : -1;
+            GameStates.TravelToVacationWorld(WorldName.University, ids, TravelUtil.sOverriddenTripLength > 0 ? TravelUtil.sOverriddenTripLength : days, daysSince);
         }
 
         // travel_university {dialog: true, days?}: the phone's "Enroll for University" path: AcademicCareer.EnrollInAcademicCareer
@@ -380,13 +420,19 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             r["queued"] = s.InteractionQueue.Add(i);
             r["sim"] = s.FullName;
+            // Travel.Run returns false at once (interaction gone, no message) while this is false or the tutorial runs
+            r["modal_ok"] = Sims3.UI.UIUtils.IsOkayToStartModalDialog();
             // the interaction's Test (not run here) also needs these; portal_prepare sets them
             foreach (KeyValuePair<string, object> kv in PortalReport(portal)) r[kv.Key] = kv.Value;
             return r;
         }
 
-        // travel_future {prepare?}: the active Sim alone through the time portal (TravelWith, the group version, is not wired).
-        // prepare: true runs portal_prepare first (test saves without a summoned traveler or an active portal).
+        // travel_future {prepare?, direct?}: the active Sim alone through the time portal (TravelWith, the group version, is not
+        // wired). prepare: true runs portal_prepare first (test saves without a summoned traveler or an active portal).
+        // direct: true skips the queued interaction (confirm dialog, walk, animations) and runs what Travel.Run does once the
+        // Sim is in the portal: kTravelToFuture event, then the private TimePortal.TravelToFuture (FinalBoardingCall, kill
+        // visitor situations, map view, reserved vehicles, portal FX off, GameStates.TravelToVacationWorld(FutureWorld, 0, 0),
+        // CauseEffectService.SetDepartureTimePortal), with PlayerMadeTravelRequest set around it like Run's try/finally.
         static object TravelFuture(Args a)
         {
             CheckCanLeave();
@@ -395,7 +441,30 @@ namespace Ts3Agent
             GreyedOutTooltipCallback why = null;
             if (!TravelUtil.CanSimTriggerTravelToFutureWorld(s, ref why))
                 throw new McpException(s.FullName + " cannot travel to the future now" + (why != null ? ": " + why() : ""));
-            Dictionary<string, object> r = (Dictionary<string, object>)QueuePortalTravel(s);
+            Dictionary<string, object> r;
+            if (a.Bool("direct", false))
+            {
+                TimePortal portal = FindTimePortal();
+                if (portal.IsBroken || !portal.Active) throw new McpException("the time portal is broken or inactive; pass prepare: true");
+                if (TravelUtil.PlayerMadeTravelRequest) throw new McpException("another trip is already requested");
+                MethodInfo toFuture = typeof(TimePortal).GetMethod("TravelToFuture", BindingFlags.NonPublic | BindingFlags.Instance);
+                RunAsync("travel_future", delegate
+                {
+                    TravelUtil.PlayerMadeTravelRequest = true;
+                    try
+                    {
+                        EventTracker.SendEvent(EventTypeId.kTravelToFuture, s);
+                        // ii and FutureSkill are unused by TravelToFuture
+                        if (!(bool)toFuture.Invoke(portal, new object[] { s, null, null, new List<Sim>(), new List<ulong>() }))
+                            throw new Exception("TravelToFuture refused the trip: " + TravelFailReason(s.SimDescription, WorldName.FutureWorld));
+                    }
+                    finally { TravelUtil.PlayerMadeTravelRequest = false; }
+                });
+                r = PortalReport(portal);
+                r["sim"] = s.FullName;
+                r["direct"] = true;
+            }
+            else r = (Dictionary<string, object>)QueuePortalTravel(s);
             if (prepared != null) r["prepare"] = prepared;
             return r;
         }
