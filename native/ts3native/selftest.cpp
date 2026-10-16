@@ -1675,7 +1675,10 @@ static void TestVerify() {
                   offsetof(Ts3nCounters, vfSwaps) == 0x470 && offsetof(Ts3nCounters, vfIdOffSimRet) == 0x494 && offsetof(Ts3nCounters, vfPkgCalls) == 0x4B4 &&
                   offsetof(Ts3nCounters, vfIdChain) == 0x4C8 && offsetof(Ts3nCounters, vfW2lCallsK) == 0x4E8 && offsetof(Ts3nCounters, vfFdbHolds) == 0x4F8 &&
                   offsetof(Ts3nCounters, vfUiLock) == 0x510 && offsetof(Ts3nCounters, vfFpsGate) == 0x534 && offsetof(Ts3nCounters, vfSimSlice) == 0x538 &&
-                  offsetof(Ts3nCounters, vfDeviceTid) == 0x550 && offsetof(Ts3nCounters, vfLogDropped) == 0x558 && sizeof(Ts3nCounters) == 343 * 4, "v20 layout");
+                  offsetof(Ts3nCounters, vfDeviceTid) == 0x550 && offsetof(Ts3nCounters, vfLogDropped) == 0x558, "v20 layout");
+    static_assert(offsetof(Ts3nCounters, vfReady2) == 0x55C && offsetof(Ts3nCounters, vfThread2) == 0x560 && offsetof(Ts3nCounters, vfOverlap) == 0x890 &&
+                  offsetof(Ts3nCounters, vfFdbPublishes) == 0x8A0 && offsetof(Ts3nCounters, vfFpsLoops) == 0x8A4 && sizeof(Ts3nCounters) == 554 * 4 &&
+                  VF_NSLOT - VF_NT == 34, "v21 layout");
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
@@ -1697,7 +1700,7 @@ static void TestVerify() {
     for (int i = 0; i < VF_N; i++) {
         u8* d = code + i * 32;
         const int n = kVf[i].len;
-        assert(n >= 5 && n <= 9);
+        assert(n >= 5 && n <= 10);
         memset(d, 0x90, n);
         d[n] = 0xB8;  // mov eax, 0x1000 + i ; ret 8
         *(DWORD*)(d + n + 1) = 0x1000 + i;
@@ -1720,8 +1723,8 @@ static void TestVerify() {
 
     // mode 0: every probe passes straight through, nothing counted
     k.vfMode = 0;
-    for (int i = 0; i < VF_N; i++) assert(VfCall(i, i == 16 ? B : i == 25 ? VF_UI_LOCK : 0, 0, i == 16 ? (DWORD)(uintptr_t)idLast : 0) == 0x1000u + i);
-    for (const LONG* p = &k.vfThread[0][0]; p <= &k.vfLogDropped; p++) assert(*p == 0);
+    for (int i = 0; i < VF_N; i++) assert(VfCall(i, i == 16 ? B : 0, i == 25 ? VF_UI_LOCK : 0, i == 16 ? (DWORD)(uintptr_t)idLast : 0) == 0x1000u + i);
+    for (const LONG* p = &k.vfThread[0][0]; p <= &k.vfFpsLoops; p++) assert(*p == 0 || p == &k.vfReady2);
     assert(t_vf.n == 0 && g_vfRayK == 0);
     k.vfMode = 1;
 
@@ -1731,6 +1734,13 @@ static void TestVerify() {
         const LONG* s = k.vfThread[i];
         assert(s[0] == 0 && s[1] == 1 && s[2] == 0 && s[3] == 1 && s[4] >= 0 && s[5] == s[4]);
     }
+    // v21 thread probes: slots 12-41 in probe order, the same counting
+    for (int i = 27; i < VF_LOOP; i++) {
+        assert(kVf[i].kind == VK_THREAD && kVf[i].thr == VF_NT + i - 27 && VfCall(i) == 0x1000u + i);
+        const LONG* s = VfSlot(kVf[i].thr);
+        assert(s == k.vfThread2[i - 27] && s[0] == 0 && s[1] == 1 && s[2] == 0 && s[3] == 1 && s[4] >= 0 && s[5] == s[4]);
+    }
+    for (int g = 0; g < VF_NOV; g++) assert(k.vfOverlap[g] == 0 && g_vfOvIn[g][0] == 0 && g_vfOvIn[g][1] == 0);
     assert(t_vf.n == 0);
     mainTid = me;  // now the main thread, which owns the device
     *(DWORD*)(dev + 0x10) = me;
@@ -1757,6 +1767,36 @@ static void TestVerify() {
     VfOnOtherThread(12);
     assert(k.vfSwaps == 3 && k.vfSwapsInRay == 1);
     assert(VfLeave() == 0x222 && g_vfRayIn == 0 && t_vf.rayDepth == 0);
+    assert(VfSlot(VF_SLOT_SWAP)[1] == 2 && VfSlot(VF_SLOT_SWAP)[2] == 1 && k.vfSwaps == 3);  // swap thread roles (I-38-3)
+    // overlap groups: own nesting never counts, another thread inside the other side does (both directions)
+    stack[10] = 0x777;
+    VfEnter(48, &stack[10]);  // scene message handler open here
+    VfCall(5);
+    assert(k.vfOverlap[0] == 0 && t_vf.ov[0][0] == 1);
+    VfOnOtherThread(5);
+    VfOnOtherThread(48);  // side A again: no other thread inside side B
+    assert(k.vfOverlap[0] == 1 && VfLeave() == 0x777 && g_vfOvIn[0][0] == 0 && t_vf.ov[0][0] == 0);
+    stack[10] = 0x777;
+    VfEnter(7, &stack[10]);  // a cull job open here, the scene handler on another thread
+    VfOnOtherThread(48);
+    assert(k.vfOverlap[0] == 2 && VfLeave() == 0x777 && g_vfOvIn[0][1] == 0);
+    stack[10] = 0x777;
+    VfEnter(28, &stack[10]);  // route ray: a self group
+    VfCall(28);
+    assert(k.vfOverlap[3] == 0);
+    VfOnOtherThread(28);
+    assert(k.vfOverlap[3] == 1 && VfLeave() == 0x777 && g_vfOvIn[3][0] == 0 && g_vfOvIn[3][1] == 0 && t_vf.ov[3][1] == 0);
+    stack[10] = 0x777;
+    VfEnter(55, &stack[10]);  // UI draw open: a layout IC on another thread is a UI overlap, an effect update an R1 one
+    VfOnOtherThread(34);
+    VfOnOtherThread(56);
+    assert(k.vfOverlap[1] == 1 && k.vfOverlap[2] == 1 && VfLeave() == 0x777);
+    stack[5] = 0x888;  // a frame left without returning gives its groups back when it is dropped
+    stack[12] = 0x999;
+    VfEnter(56, &stack[5]);
+    assert(g_vfOvIn[2][0] == 1);
+    VfEnter(0, &stack[12]);
+    assert(g_vfOvIn[2][0] == 0 && t_vf.ov[2][0] == 0 && t_vf.n == 1 && VfLeave() == 0x999);
     // key list open on this thread, registration on another (and on the same thread: not an overlap)
     stack[10] = 0x333;
     VfEnter(14, &stack[10]);
@@ -1807,24 +1847,32 @@ static void TestVerify() {
     assert(k.vfTreeRebuilds == 2 && k.vfTreeMaxPerFrame == 2 && k.vfFdbHolds == 1);
     VfCall(21); VfCall(22);
     assert(k.vfTreeMaxPerFrame == 2 && k.vfFdbHolds == 2 && k.vfFdbHoldMaxUs >= 0);
+    assert(VfSlot(VF_SLOT_TREE)[0] == 3 && VfSlot(VF_SLOT_TREE)[1] == 0);  // tree rebuild thread roles (I-34-8)
     VfCall(23); VfCall(24);  // FrameDb lock on main: not a sim wait
-    assert(k.vfFdbWaits == 0);
-    assert(VfCall(25, VF_UI_LOCK) == 0x1019 && k.vfUiLock[0][0] == 1);
+    assert(k.vfFdbWaits == 0 && k.vfFdbPublishes == 0);
+    // Lock_Acquire is classified by its timeout pointer [esp+4], not by ecx (the lock object)
+    assert(VfCall(25, 0, VF_UI_LOCK) == 0x1019 && k.vfUiLock[0][0] == 1);
     mainTid = me + 1;
     VfCall(23); VfCall(24);
-    assert(k.vfFdbWaits == 2 && k.vfFdbHolds == 2);
-    assert(VfCall(25, 0x12345678) == 0x1019 && k.vfUiLock[1][0] == 0);  // any other lock
-    VfCall(25, VF_UI_LOCK);
-    VfOnOtherThread(25, VF_UI_LOCK);
+    assert(k.vfFdbWaits == 2 && k.vfFdbHolds == 2 && k.vfFdbPublishes == 1);
+    assert(VfCall(25, VF_UI_LOCK, 0x12345678) == 0x1019 && k.vfUiLock[1][0] == 0);  // any other lock, even with ecx = the old filter
+    VfCall(25, 0, VF_UI_LOCK);
+    VfOnOtherThread(25, 0, VF_UI_LOCK);
     assert(k.vfUiLock[1][0] == 1 && k.vfUiLock[2][0] == 1 && k.vfUiLock[1][2] >= 0);
-    assert(VfCall(26) == 0x101A && k.vfFpsGate == 1);
+    VfCall(25, 0, VF_JOB_LOCK);
+    VfOnOtherThread(25, 0, VF_JOB_LOCK);
+    VfCall(25, 0, VF_SIMSVC_LOCK);
+    assert(VfSlot(VF_SLOT_JOBLOCK)[1] == 1 && VfSlot(VF_SLOT_JOBLOCK)[2] == 1 && VfSlot(VF_SLOT_JOBLOCK)[4] >= 0 &&
+           VfSlot(VF_SLOT_SIMSVCLOCK)[1] == 1 && VfSlot(VF_SLOT_SIMSVCLOCK)[0] == 0 && k.vfUiLock[1][0] == 1);
+    assert(VfCall(26) == 0x101A && k.vfFpsGate == 1 && k.vfFpsLoops == 0);
+    assert(VfCall(57) == 0x1039 && VfCall(57) == 0x1039 && k.vfFpsLoops == 2 && k.vfFpsGate == 1);
     assert(t_vf.n == 0);
 
     // every stub pushes its own probe index (the gate stub has none) and jumps through its own trampoline slot
     for (int i = 0; i < VF_N; i++) {
         const u8* s = (const u8*)(void*)kVfStubs[i];
         const DWORD slot = (DWORD)(uintptr_t)&g_vfTramp[i];
-        bool push = i == 26, jmp = false;
+        bool push = i == VF_GATE || i == VF_LOOP, jmp = false;
         for (int j = 0; j < 40; j++) {
             push |= s[j] == 0x6A && s[j + 1] == i;
             jmp |= s[j] == 0xFF && s[j + 1] == 0x25 && *(const DWORD*)(s + j + 2) == slot;
@@ -1833,19 +1881,23 @@ static void TestVerify() {
     }
 
     // readouts over fake game objects; bad pointers end as -1 (SEH)
-    static LONG treeBytes = 5 << 20;
     static u8 dc[0x300], svc[0x140];
-    static DWORD cache[0x30], otherCache[4] = {0x12345678}, arr[4], mgr[0x30];
+    static DWORD cache[0x30], anim[0x30], otherCache[4] = {0x12345678}, arr[6], mgr[0x30];
     *(LONG*)(dc + 0x238) = 2048;
     svc[0x139] = 1;
     cache[0] = 0xFFDD94; cache[0x94 / 4] = 3 << 20; cache[0x98 / 4] = 1 << 20; cache[0x8C / 4] = 200 << 20;
-    arr[0] = (DWORD)(uintptr_t)otherCache; arr[2] = (DWORD)(uintptr_t)cache;
-    mgr[0] = 0xFFE250; mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 4);
+    anim[0] = 0xFFDD94; anim[0x94 / 4] = 7 << 20; anim[0x98 / 4] = 5 << 20; anim[0x8C / 4] = 15 << 20;
+    // as in game: the AnimationCache (priority 1000) comes first, then another class, then the ResourceCache (priority 0)
+    arr[0] = (DWORD)(uintptr_t)anim; arr[1] = 1000; arr[2] = (DWORD)(uintptr_t)otherCache; arr[4] = (DWORD)(uintptr_t)cache;
+    mgr[0] = 0xFFE250; mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 6);
     static u8 *dcp = dc, *svcp = svc, *mgrp = (u8*)mgr, *nul = NULL, *bad = (u8*)(uintptr_t)16;
-    g_vfTreeBytes = &treeBytes; g_vfDevCfgSlot = &dcp; g_vfSimSvcSlot = &svcp; g_vfResMgrSlot = &mgrp;
+    g_vfDevCfgSlot = &dcp; g_vfSimSvcSlot = &svcp; g_vfResMgrSlot = &mgrp;
     VfPollOnce();
-    assert(k.vfSpeedTreeKB == 5120 && k.vfVramMB == 2048 && k.vfSimSlice == 1 && k.vfRcBytesKB == 3072 && k.vfRcFlushKB == 1024 &&
+    assert(k.vfSpeedTreeKB == -1 && k.vfVramMB == 2048 && k.vfSimSlice == 1 && k.vfRcBytesKB == 3072 && k.vfRcFlushKB == 1024 &&
            k.vfRcBudgetMB == 200 && k.vfDeviceTid == (LONG)mainTid);
+    arr[5] = 1;  // no priority-0 instance: no values
+    VfPollOnce();
+    assert(k.vfRcBudgetMB == -1 && k.vfRcBytesKB == 0);
     g_vfSimSvcSlot = &nul; g_vfDevCfgSlot = &bad; g_vfResMgrSlot = &nul;
     VfPollOnce();
     assert(k.vfSimSlice == -1 && k.vfVramMB == -1 && k.vfRcBytesKB == 0 && k.vfRcBudgetMB == -1);
@@ -1866,6 +1918,8 @@ static void TestVerify() {
     assert(strstr(text, "\"kind\":\"first\",\"probe\":\"thumbTex\",\"role\":\"main\""));
     assert(strstr(text, "\"kind\":\"first\",\"probe\":\"texCreate\",\"role\":\"other\""));
     assert(strstr(text, "\"kind\":\"idOffSim\"") && strstr(text, "\"kind\":\"swapInRay\"") && strstr(text, "\"kind\":\"registerInKeyList\""));
+    assert(strstr(text, "\"kind\":\"overlap\",\"group\":0,\"probe\":\"jobMainCull\"") && strstr(text, "\"probe\":\"routeRay\",\"role\":\"other\""));
+    assert(strstr(text, "\"kind\":\"first\",\"probe\":\"jobLock\",\"role\":\"sim\"") && strstr(text, "\"probe\":\"effectUpdate\",\"role\":\"sim\""));
     assert(!strstr(text, "\"probe\":\"texUpload\",\"role\":\"main\""));
 
     // install in this process: nothing matches the game's bytes, so no probe is hooked

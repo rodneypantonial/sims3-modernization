@@ -223,7 +223,7 @@ class Probe:
         if path == 'net':  # network calls per API and target (start=1 hooks them once); does the game go online while playing?
             return rpc.net(q.get('start') == '1')
         if path == 'native':  # ts3native.asi counters (route cache, worker, budget), null when the plugin is not loaded; routeworker=0|1 / routebudget=0|1 / routeasync=0|1 flip them at runtime
-            sw = [q.get(k) for k in ('routeworker', 'routebudget', 'routeasync', 'alloc', 'waterjps')]
+            sw = [q.get(k) for k in ('routeworker', 'routebudget', 'routeasync', 'alloc', 'waterjps', 'vfresetmax')]  # vfresetmax=1: zero the [Verify] maxima after this read
             return rpc.native_counters(*[int(v) if v in ('0', '1') else None for v in sw])
         if path == 'nativeexport':  # one exported ts3native DWORD: name=ts3native_footprintMode [&value=0|1]
             v = q.get('value')

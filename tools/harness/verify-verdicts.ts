@@ -2,17 +2,20 @@
 // the row's rule is mechanical; every other row is printed for review and left as it is.
 //   node tools/harness/verify-verdicts.ts --run verify-2026-10-16-bp-verify [--run verify-2026-10-16-ip-verify] [--write] [--force]
 //   node tools/harness/verify-verdicts.ts --self-check
-// A run id is <queue>-<date>-<job> (the queue's profile tag): it reads probe-out/queue/<run>-native.json (the `after` /native,
-// counters cumulative since game start) and probe-out/profile/<run>-mainstack.jsonl. Several runs add up.
+// A run id is <queue>-<date>-<job> (the queue's profile tag): it reads probe-out/queue/<run>-native.json and
+// probe-out/profile/<run>-mainstack.jsonl. Live window: counts and *Us are `after` - `before` (the dump after the load, modulo
+// 2^32 for wrapped LONGs); maxima (*Max*) and levels (vfMem*, Ready, Mode, Tid, Ret<i>, Objects, Slice) are the `after` value,
+// and the maxima cover play only when the queue zeroed them after the load (dump maxReset: true, queue.ts with Verify.Enabled).
+// Several runs add counts up and take the largest maximum or level.
 // vf key convention (docs/51 §2): vf<Group><Target><Suffix>, Target = a hex address without 0x (D5D910) or a short token (Device,
 // R1); thread-role suffix Main / Sim / Other (Job* and Off count as Other); race keys end in Race or Overlap; costs MaxUs; memory
 // keys vfMem<Target>Bytes. Rules (ledger column "rule"):
 //   main:T sim:T      only that thread hit T: confirmed; another role hit it: refuted; no hits: no data
 //   offmain:T         Sim + Other > 0: confirmed; Main only: refuted
 //   both:T            Main > 0 and Sim > 0: confirmed; one side only: review
-//   race:T            any Race/Overlap key > 0: confirmed; all 0: review (not seen is not proof)
+//   race:T            any key ending in Race or Overlap > 0: confirmed; all 0: review (not seen is not proof)
 //   max:T<N           largest *MaxUs key < N us: confirmed, else refuted
-//   mem:T<N           vfMem*T* bytes < N MB: confirmed, else refuted
+//   mem:T<N           vfMem*T* bytes < N MB: confirmed, else refuted; a negative value (-1 = no readout) is no data
 //   stackmain:A[-B]   main-thread samples with a frame in function A (FUN_00A) or address range A-B: > 0 confirmed, 0 review
 //   mainshare:A-B>P   share (%) of main samples with a frame in A-B above (>) or below (<) P: confirmed, else refuted
 //   roles:T cost:T    print the matching keys for review, no verdict
@@ -28,6 +31,22 @@ type Verdict = { verdict: string | null; detail: string };
 const keysFor = (c: Counters, t: string) => Object.entries(c).filter(([k, v]) => /^vf/i.test(k) && k.toLowerCase().includes(t.toLowerCase()) && typeof v === 'number');
 const role = (k: string) => /main$/i.test(k) ? 'Main' : /sim$/i.test(k) ? 'Sim' : /(other|off|job\w*)$/i.test(k) ? 'Other' : null;
 const show = (ks: [string, number][]) => ks.map(([k, v]) => `${k}=${v}`).join(', ') || 'no vf keys';
+// keys read as they are at the end (not differenced): maxima and levels
+const isLevel = (k: string) => /max|bytes$|ready2?$|mode$|tid$|ret\d+$|objects$|slice$/i.test(k);
+
+// one run's vf keys over the live window (see the header); `before` missing: the cumulative `after`
+export function live(before: Counters | null | undefined, after: Counters): Counters {
+  const r: Counters = {};
+  for (const [k, v] of Object.entries(after)) {
+    if (typeof v !== 'number' || !/^vf/i.test(k)) continue;
+    const b = before?.[k];
+    r[k] = isLevel(k) || typeof b !== 'number' ? v : ((v - b) % 4294967296 + 4294967296) % 4294967296;
+  }
+  return r;
+}
+export function merge(sum: Counters, c: Counters): void {
+  for (const [k, v] of Object.entries(c)) sum[k] = k in sum ? (isLevel(k) ? Math.max(sum[k], v) : sum[k] + v) : v;
+}
 // frames look like "0x4e27a9 TS3W.exe!FUN_004e2760+0x49"
 function inFrame(f: string, a: number, b: number | null): boolean {
   if (b === null) return new RegExp(`FUN_0*${a.toString(16)}\\b`, 'i').test(f);
@@ -51,14 +70,14 @@ export function judge(rule: string, c: Counters, main: string[][]): Verdict {
     return { verdict: hit === sum[want] ? 'confirmed' : 'refuted', detail: d };
   }
   if (kind === 'race') {
-    const ks = keysFor(c, arg).filter(([k]) => /(race|overlap)\w*$/i.test(k));
+    const ks = keysFor(c, arg).filter(([k]) => /(race|overlap)$/i.test(k));
     if (!ks.length) return { verdict: null, detail: 'no race keys' };
     return { verdict: ks.some(([, v]) => v > 0) ? 'confirmed' : null, detail: show(ks) };
   }
   if (kind === 'max' || kind === 'mem') {
     const [t, n] = arg.split('<'), lim = Number(n);
-    const ks = keysFor(c, t).filter(([k]) => kind === 'max' ? /maxus$/i.test(k) : /^vfmem/i.test(k));
-    if (!ks.length || !Number.isFinite(lim)) return { verdict: null, detail: `no data (${show(ks)})` };
+    const ks = keysFor(c, t).filter(([k, v]) => kind === 'max' ? /maxus$/i.test(k) : /^vfmem/i.test(k) && v >= 0);
+    if (!ks.length || !Number.isFinite(lim)) return { verdict: null, detail: `no data (${show(keysFor(c, t))})` };
     const v = Math.max(...ks.map(([, x]) => x)), val = kind === 'mem' ? v / 1048576 : v;
     return { verdict: val < lim ? 'confirmed' : 'refuted', detail: `${show(ks)}${kind === 'mem' ? ` (${val.toFixed(1)} MB)` : ''}` };
   }
@@ -118,6 +137,16 @@ if (values['self-check']) {
   assert.equal(j('mainshare:611000-612000<50'), 'refuted');
   assert.equal(j('roles:D5D910'), null);
   assert.equal(judge('stackmain:611680', c, []).verdict, null);
+  assert.equal(judge('race:C2A840', { vfRaceC2A840Calls: 128, vfRaceC2A840Race: 0 }, []).verdict, null); // a Calls key is no race key
+  assert.equal(judge('race:Scene', { vfRaceSceneOverlap: 1 }, []).verdict, 'confirmed');
+  assert.equal(judge('mem:SpeedTree<16', { vfMemSpeedTreeBytes: -1 }, []).verdict, null);
+  assert.equal(judge('main:C2A840', { vfRaceC2A840Calls: 9, vfThrC2A840Main: 4, vfThrC2A840OffDevice: 3 }, []).verdict, 'confirmed');
+  const lv = live({ vfThrD5D910Sim: 10, vfThrD5D910Us: 4294967000, vfThrD5D910MaxUs: 900, vfMemResCacheBytes: 5 },
+    { vfThrD5D910Sim: 13, vfThrD5D910Us: 200, vfThrD5D910MaxUs: 40, vfMemResCacheBytes: 7, vfNew: 2, other: 5 });
+  assert.deepEqual(lv, { vfThrD5D910Sim: 3, vfThrD5D910Us: 496, vfThrD5D910MaxUs: 40, vfMemResCacheBytes: 7, vfNew: 2 });
+  const sm: Counters = {};
+  merge(sm, lv); merge(sm, { vfThrD5D910Sim: 1, vfThrD5D910MaxUs: 90, vfMemResCacheBytes: 3 });
+  assert.deepEqual(sm, { vfThrD5D910Sim: 4, vfThrD5D910Us: 496, vfThrD5D910MaxUs: 90, vfMemResCacheBytes: 7, vfNew: 2 });
   const md = '| id | doc § | claim | how to test | repro | expected if true | rule | verdict |\r\n|---|---|---|---|---|---|---|---|\r\n' +
     '| I-43-3 | 43 §1 | thumbs | vf threads | verify-thumbs-save | Sim > 0 | `offmain:D5D910` |  |\r\n| I-38-3 | 38 §6 | swap | vf races | verify-pan | overlap | `race:C2A840` |  |\r\n' +
     '| I-34-1 | 34 §1 | 4.x | static only | - | - | - |  |\r\n| I-42-1 | 42 §3 | main | vf | verify-outfits | Main only | `main:5AD8F0` | refuted (old) |\r\n';
@@ -136,9 +165,11 @@ const sum: Counters = {}, main: string[][] = [];
 for (const run of values.run) {
   const nf = join(ROOT, 'probe-out', 'queue', `${run}-native.json`), mf = join(ROOT, 'probe-out', 'profile', `${run}-mainstack.jsonl`);
   if (!existsSync(nf)) { console.error(`${run}: no ${nf} (did the job run with minCounters?)`); process.exit(2); }
-  const after = JSON.parse(readFileSync(nf, 'utf8')).after ?? {};
+  const dump = JSON.parse(readFileSync(nf, 'utf8')), after = dump.after ?? {};
   if (!(Number(after.version) >= 20)) console.error(`${run}: /native version ${after.version ?? '?'}: no [Verify] counters`);
-  for (const [k, v] of Object.entries(after)) if (typeof v === 'number' && /^vf/i.test(k)) sum[k] = (sum[k] ?? 0) + v;
+  if (!dump.before) console.error(`${run}: no /native before: counts include the world load`);
+  if (!dump.maxReset) console.error(`${run}: maxima were not reset after the load (dump without maxReset): *Max* include the load`);
+  merge(sum, live(dump.before, after));
   if (existsSync(mf)) for (const l of readFileSync(mf, 'utf8').split('\n')) if (l.trim()) { try { main.push(JSON.parse(l).stack ?? []); } catch { /* torn line */ } }
   else console.error(`${run}: no ${mf} (stack rules give no verdict)`);
 }

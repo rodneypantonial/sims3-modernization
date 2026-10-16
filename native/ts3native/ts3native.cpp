@@ -11,7 +11,7 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-#define TS3NATIVE_VERSION "0.10.6"
+#define TS3NATIVE_VERSION "0.10.7"
 
 typedef unsigned char u8;
 
@@ -155,7 +155,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 343 int32 (v20).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 554 int32 (v21).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -394,19 +394,25 @@ struct Ts3nCounters {
     LONG vfFdbWaits;              // sim-thread 0x593590 + 0x593600 calls (EnterCriticalSection +0x48 inside)
     LONG vfFdbWaitUs;
     LONG vfFdbWaitMaxUs;
-    LONG vfUiLock[3][3];          // +0x510, Lock_Acquire(0xFBA5CC) per role main/sim/other: acquires, wait us, max us (docs/47 UI-L1)
+    LONG vfUiLock[3][3];          // +0x510, Lock_Acquire with timeout pointer 0xFBA5CC (the UI lock's 10 sites) per role main/sim/other: acquires, wait us, max us (docs/47 UI-L1)
     LONG vfFpsGate;               // 10 FPS cap gate reached at 0xECAA65 (docs/41 P5)
     LONG vfSimSlice;              // readout: byte [SimService+0x139] (docs/42), -1 no service
-    LONG vfSpeedTreeKB;           // readout: [0x11D8628] / 1024 (docs/34)
+    LONG vfSpeedTreeKB;           // 0.10.7: always -1 ([0x11D8628] is not a live-bytes total, docs/15 [Verify])
     LONG vfVramMB;                // readout: VRAM MB the game stored, [[0x11CDD10]+0x238] (docs/40 §5)
-    LONG vfRcBytesKB;             // readout: ResourceCache held bytes +0x94, all ResourceCache instances (docs/39)
-    LONG vfRcFlushKB;             // readout: their +0x98
-    LONG vfRcBudgetMB;            // readout: CacheBudget +0x8C of the first one
+    LONG vfRcBytesKB;             // readout: ResourceCache held bytes +0x94 (0.10.7: the priority-0 ResourceCache only, docs/39)
+    LONG vfRcFlushKB;             // readout: its +0x98
+    LONG vfRcBudgetMB;            // readout: its CacheBudget +0x8C (0.10.6 read the AnimationCache's 15 MB)
     LONG vfDeviceTid;             // readout: device owner thread [[0x11CECC8]+0x10]
     LONG vfUntracked;             // timed entries not tracked (16 frames open on that thread)
     LONG vfLogDropped;            // lines not written to the -verify.jsonl
+    // v21: [Verify] probes for the docs/51 rows the first run had no key for, loop count of the 10 FPS gate
+    LONG vfReady2;                // +0x55C, bit i: probe 27 + i of kVf hooked
+    LONG vfThread2[34][6];        // +0x560, thread slots 12-45 (verify.cpp order; 42-45 = shape swap, tree rebuild, JobManager and SimService Lock_Acquire)
+    LONG vfOverlap[4];            // +0x890, two threads in an overlap group at once: scene writes vs cull jobs, UI draw vs layout IC, R1 effect update vs UI draw, route ray 0x686CC0 twice
+    LONG vfFdbPublishes;          // +0x8A0, FrameDb_PublishFrame 0x593600 on the sim thread (frames published, docs/41 §5)
+    LONG vfFpsLoops;              // +0x8A4, main-loop iterations at 0xECA9ED (the gate's denominator)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
