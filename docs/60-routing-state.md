@@ -145,6 +145,9 @@ Still not covered: P/Q reads that skip the gated leaves (S0 open item), anything
 | **S4** | Async milestone M1 (2.4) | docs/18 (3) acceptance |
 | **S5** | Lift the M1 START limits one at a time (pending updates pre-applied on the sim thread, dirty index allowed), each with an A/B | Same |
 
+**Status (2026-10-16, built, not run in game):**
+- **S2b built** in ts3native 0.10.11 (counters v25, docs/15 "H6 S2b and S3a"): gate sites 13-15 in `kRgSites` (counts in `rgUnlocked2`/`rgJob2`, since the v16 arrays cannot grow), `[RouteGate] Sites=1` puts count-only stubs on every other §2.2 hook site (#1, #4, #5, #6, #9, #10; #2 is S3a, #8 needs none), exact G11 counters `g11*` (plan return to the sim thread's next routing touch, closers: `+0x918`, gate 1-12, gate 13-15, destroy, quadtree write, next plan). `vfRtQtBare` covers both quadtree leaves. Counters that only a waiting closure can fill (`*WaitUs`) stay 0 until S3b. Verify probes on these addresses count inside the stubs (docs/68 §6 rule 3). Not built here: the §2.5 drain-point probes (`0xEC1180`, `0xEC11B0`, `0x742AC0`, `0xC6B780`; ledger I-60-13/14), which are not §2.2 sites. Draft queue `tools/harness/queues/h6-s2b-s3a.json`.
+
 ### 2.4 First async milestone (M1): only a quiet world
 
 Async START is allowed only when all of the following hold. Otherwise `Route.Plan` stays synchronous, which costs nothing and changes nothing.

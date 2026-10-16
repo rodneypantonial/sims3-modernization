@@ -2159,7 +2159,7 @@ static void __fastcall FakeW2L(void* lotp, void*, float x, float z, float* outX,
 static void TestLotSinCos() {
     static_assert(offsetof(Ts3nCounters, lscReady) == 0xC24 && offsetof(Ts3nCounters, lscMode) == 0xC28 &&
                   offsetof(Ts3nCounters, lscMismatches) == 0xC34 && offsetof(Ts3nCounters, idcMode) == 0xC3C &&
-                  offsetof(Ts3nCounters, idcObjects) == 0xC5C && sizeof(Ts3nCounters) == 792 * 4, "v24 layout");
+                  offsetof(Ts3nCounters, idcObjects) == 0xC5C && sizeof(Ts3nCounters) >= 792 * 4, "v24 layout");
     Ts3nCounters& k = ts3native_counters;
     g_lscOrig = FakeW2L;
     __declspec(align(16)) static u8 lots[4][0x200];
@@ -2349,7 +2349,179 @@ static void TestIdCache() {
     DeleteFileW(ini);
 }
 
+// --- H6 S2b: gate sites 13-15, exact G11 window, docs/60 §2.2 count-only sites, Verify counted inside an owner stub ---
+// Runs after TestVerify (its role slots point at this thread as the sim thread).
+static void TestRouteSites() {
+    static_assert(offsetof(Ts3nCounters, rgUnlocked2) == 0xC60 && offsetof(Ts3nCounters, rgJob2) == 0xC6C &&
+                  offsetof(Ts3nCounters, rtReady) == 0xC78 && offsetof(Ts3nCounters, vfRtDestroyInJob) == 0xC94 &&
+                  offsetof(Ts3nCounters, vfRtLotIdxRebuildInJob) == 0xCA4 && offsetof(Ts3nCounters, vfRtPendingInJob) == 0xCB4 &&
+                  offsetof(Ts3nCounters, vfRtTeardownInJob) == 0xCD0 && offsetof(Ts3nCounters, g11Plans) == 0xCD4 &&
+                  offsetof(Ts3nCounters, g11End) == 0xCE4 && offsetof(Ts3nCounters, tgReady) == 0xCFC &&
+                  offsetof(Ts3nCounters, tgMode) == 0xD00 && offsetof(Ts3nCounters, vfRtGraveHeld) == 0xD14 &&
+                  sizeof(Ts3nCounters) == 838 * 4, "v25 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.rgUnlocked2, 0, offsetof(Ts3nCounters, vfRtGraveHeld) + 4 - offsetof(Ts3nCounters, rgUnlocked2));
+    const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
+    static DWORD simTid;
+    simTid = me;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = RgFakeAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    k.rgReady = 7;
+    g_rgLock = g_rgLockObj;
+    k.rgOwnerTid = 0;
+    DWORD stack[24] = {};
+    auto reset = [&] { t_rg.n = 0; t_rg.readers = 0; };
+
+    // gate sites 13-15 count in the v25 arrays
+    RgEnter(12, &stack[20]);
+    assert(k.rgUnlocked2[0] == 1 && k.rgJob2[0] == 0 && t_rg.n == 1 && stack[20] == (DWORD)(uintptr_t)RgLeaveThunk);
+    reset();
+    g_callerTid = 1234;
+    RgEnter(14, &stack[20]);
+    assert(k.rgUnlocked2[2] == 1 && k.rgJob2[2] == 1);
+    g_callerTid = 0;
+    reset();
+
+    // G11: plan, then a gate entry closes the window (min(plan, gap) <= both); a second touch adds nothing
+    assert(G11PlanBegin());
+    Sleep(2);
+    G11PlanEnd(true);
+    assert(k.g11Plans == 0 && t_g11.end.QuadPart != 0);
+    Sleep(1);
+    RgEnter(13, &stack[20]);
+    reset();
+    assert(k.g11Plans == 1 && k.g11End[G11_GATE13] == 1 && k.g11PlanUs >= 1000 && k.g11MovableUs > 0 &&
+           k.g11MovableUs <= k.g11PlanUs && k.g11MovableUs <= k.g11GapUs);
+    G11Touch(G11_LOCK);
+    assert(k.g11Plans == 1);
+    // nested plans: the inner one opens nothing and touches inside a plan are ignored
+    assert(G11PlanBegin() && G11PlanBegin());
+    G11Touch(G11_LOCK);
+    G11PlanEnd(true);
+    assert(t_g11.end.QuadPart == 0 && k.g11Plans == 1);
+    G11PlanEnd(true);
+    assert(t_g11.end.QuadPart != 0);
+    // an outermost +0x918 acquire closes it; a recursive one does not count again
+    assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 1 && k.g11End[G11_LOCK] == 1 && k.g11Plans == 2);
+    assert(LockReleaseHook(g_rgLockObj, NULL) == 0);
+    // the next plan closes an open window
+    G11PlanBegin(); G11PlanEnd(true);
+    G11PlanBegin();
+    assert(k.g11End[G11_PLAN] == 1 && k.g11Plans == 3);
+    G11PlanEnd(true);
+    // destroys and quadtree writes on the sim thread close it too (rtsites.cpp)
+    k.rtReady = 1;
+    RtEnter(7, &stack[20]);
+    assert(k.g11End[G11_DESTROY] == 1 && k.g11Plans == 4 && k.vfRtDestroyInJob == 0 && k.vfRtDestroyOffSim == 0);
+    G11PlanBegin(); G11PlanEnd(true);
+    RtEnter(3, &stack[20]);
+    assert(k.g11End[G11_QTWRITE] == 1 && k.g11Plans == 5 && k.vfRtQtWriteInJob == 0);
+    // not the sim thread: no plan window; an unlocked gate entry counts as off-sim
+    simTid = me + 1;
+    assert(!G11PlanBegin());
+    RgEnter(0, &stack[20]);
+    assert(k.vfRtGateOffSim == 1);
+    reset();
+
+    // the worker: quadtree leaves outside a reader are bare; readers push frames (not gate frames)
+    g_workerTid = me;
+    RtEnter(5, &stack[20]);
+    assert(k.vfRtQtBare == 1 && t_rg.n == 0);
+    stack[20] = 0x111; stack[15] = 0x222; stack[8] = 0x333;
+    RtEnter(0, &stack[20]);
+    RtEnter(1, &stack[15]);  // nested reader: one outermost read
+    assert(k.vfRtQtReads == 1 && t_rg.n == 2 && t_rg.readers == 2 && stack[15] == (DWORD)(uintptr_t)RgLeaveThunk);
+    RtEnter(6, &stack[10]);
+    assert(k.vfRtQtBare == 1);
+    const LONG unl0 = k.rgUnlocked[0];
+    RgEnter(0, &stack[8]);  // a gate entry inside a reader is still outermost; the worker is not off-sim
+    assert(k.rgUnlocked[0] == unl0 + 1 && k.vfRtGateOffSim == 1 && t_rg.n == 3 && t_rg.readers == 2);
+    assert(RgLeave() == 0x333 && RgLeave() == 0x222 && t_rg.readers == 1 && RgLeave() == 0x111 && t_rg.n == 0 && t_rg.readers == 0);
+    RtEnter(0, &stack[10]);
+    RtEnter(5, &stack[12]);  // above the reader's slot: the reader frame is dead, so this read is bare
+    assert(k.vfRtQtBare == 2 && t_rg.n == 0 && t_rg.readers == 0);
+    // pending lot updates applied by the worker: ecx = world (pushad slot -2), P = [world+0x95C], flag P+0x10E
+    static u8 world[0xA00], planner[0x200];
+    *(u8**)(world + 0x95C) = planner;
+    stack[18] = (DWORD)(uintptr_t)world;
+    RtEnter(9, &stack[20]);
+    assert(k.vfRtPendingInJob == 0);
+    planner[0x10E] = 1;
+    RtEnter(9, &stack[20]);
+    assert(k.vfRtPendingInJob == 1);
+    RtEnter(8, &stack[20]);
+    assert(k.vfRtLotGridWorker == 1);
+    g_workerTid = savedWorker;
+    RtEnter(9, &stack[20]);  // not the worker: not counted
+    RtEnter(8, &stack[20]);
+    assert(k.vfRtPendingInJob == 1 && k.vfRtLotGridWorker == 1);
+
+    // during a job (Mode 1 caller set): every in-job counter; outside a job none
+    simTid = me;
+    g_callerTid = 1234;
+    for (int i = 2; i < RT_N; i++) if (i != 5 && i != 6) RtEnter(i, &stack[20]);
+    assert(k.vfRtQtWriteInJob == 3 && k.vfRtDestroyInJob == 1 && k.vfRtDestroyOffSim == 0 && k.vfRtLotIdxRebuildInJob[1] == 1 &&
+           k.vfRtDrainSave == 1 && k.vfRtDrainBrd == 1 && k.vfRtDrainLotSave == 1 && k.vfRtDebugSkip == 1 && k.vfRtTeardownInJob == 3);
+    g_callerTid = 0;
+    for (int i = 2; i < RT_N; i++) if (i != 5 && i != 6) RtEnter(i, &stack[20]);
+    assert(k.vfRtQtWriteInJob == 3 && k.vfRtDestroyInJob == 1 && k.vfRtDrainSave == 1 && k.vfRtTeardownInJob == 3);
+    simTid = me + 1;
+    RtEnter(7, &stack[20]);
+    assert(k.vfRtDestroyOffSim == 1);
+    simTid = me;
+    k.rtReady = 0;
+    RtEnter(7, &stack[20]);  // not installed: nothing
+    assert(k.vfRtDestroyOffSim == 1 && k.vfRtDestroyInJob == 1);
+
+    // every stub pushes its own site index and jumps through its own trampoline slot
+    for (int i = 0; i < RT_N; i++) {
+        const u8* s = (const u8*)(void*)kRtStubs[i];
+        const DWORD slot = (DWORD)(uintptr_t)&g_rtTramp[i];
+        bool push = false, jmp = false;
+        for (int j = 0; j < 40; j++) {
+            push |= s[j] == 0x6A && s[j + 1] == i;
+            jmp |= s[j] == 0xFF && s[j + 1] == 0x25 && *(const DWORD*)(s + j + 2) == slot;
+        }
+        assert(push && jmp);
+    }
+
+    // Verify counted inside the owner stub (docs/68 §6 rule 3): the owner table, then a timed thread probe through RtEnter
+    assert(!VfOwnerSlot(0x00939420) && !VfOwnerSlot(0x00628A90));
+    g_rtTramp[7] = (void*)1;
+    g_rgTramp[12] = (void*)1;
+    assert(VfOwnerSlot(0x00939420) == &g_rtVf[7] && VfOwnerSlot(0x00628A90) == &g_rgVf[12] && !VfOwnerSlot(0x00939421));
+    g_rtTramp[7] = g_rgTramp[12] = NULL;
+    int probe = -1;
+    for (int i = 0; i < VF_N; i++) if (kVf[i].at == 0x00939420) probe = i;
+    assert(probe >= 0 && kVf[probe].thr != VF_NONE);
+    k.vfMode = 1;
+    k.rtReady = 1;
+    g_rtVf[7] = probe + 1;
+    const LONG sims = VfSlot(kVf[probe].thr)[1];
+    stack[20] = 0x777;
+    RtEnter(7, &stack[20]);
+    assert(VfSlot(kVf[probe].thr)[1] == sims + 1 && stack[20] == (DWORD)(uintptr_t)VfLeaveThunk && VfRealRet(&stack[20]) == 0x777);
+    assert(VfLeave() == 0x777 && t_vf.n == 0 && VfRealRet(&stack[20]) == (DWORD)(uintptr_t)VfLeaveThunk);
+    g_rtVf[7] = 0;
+    k.vfMode = 0;
+    k.rtReady = 0;
+
+    reset();
+    memset(&t_g11, 0, sizeof(t_g11));
+    k.rgReady = 0;
+    g_rgLock = NULL;
+    g_lockOrig = savedLock;
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 int main() {
+    static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
+    g_rtSimTidSlot = &noSimTid;
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
     Site ok[] = {{(DWORD)(uintptr_t)buf, {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C}, 7, 1},
@@ -2385,6 +2557,7 @@ int main() {
     TestMonoThread();
     TestLotStream();
     TestVerify();
+    TestRouteSites();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();
