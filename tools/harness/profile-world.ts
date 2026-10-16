@@ -65,6 +65,8 @@ const prof = spawn('python', ['-m', 'frida_tools.repl', '-n', 'TS3W.exe', '-l', 
 const plog = createWriteStream(`${pre}-${secs}.log`);
 prof.stdout.pipe(plog); prof.stderr.pipe(plog);
 const profDone = new Promise(r => prof.on('exit', r));
+// fail fast: the profiler stops itself after -t; one still running 90 s past that is hung, and the run would wait on it forever
+setTimeout(() => { if (prof.exitCode === null && prof.signalCode === null) { console.log(`${stamp()} FAIL: stutter profiler still running 90 s past -t ${secs}; killed (fail-fast guard)`); prof.kill(); } }, (secs + 90) * 1000).unref();
 
 const t0 = Date.now(), at = (s: number) => t0 + s * 1000;
 const abNames = values.ab ? values.ab.split(',') : [];
