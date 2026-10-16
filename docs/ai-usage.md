@@ -48,3 +48,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-16 | 21:41 | 5h 80%, 7d 47% | G | ip-native-batch2 | |
 | 2026-10-16 | 21:57 | 5h 90%, 7d 48% | G | bp-native-batch3 | |
 | 2026-10-16 | 22:08 | 5h 91%, 7d 48% | G | bp-routelock | |
+| 2026-10-17 | 07:13 | 5h 3%, 7d 49% | G | ip-routelock | |
