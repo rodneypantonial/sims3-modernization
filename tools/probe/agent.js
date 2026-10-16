@@ -21,10 +21,14 @@ function pushEvent(e) {
 
 // Stack walking in JS only: every read goes through Frida's guarded memory API, which throws instead of crashing.
 // (Frida's native Backtracer.FUZZY read unmapped stack memory and crashed the game on 2026-10-11.)
-let codeMap = new ModuleMap();
+let codeMap = new ModuleMap(), codeMapAt = 0;
 function isCode(p) {
   if (codeMap.has(p)) return true;
-  codeMap.update(); // a DLL may have loaded since
+  // a DLL may have loaded since; at most one refresh per second: a stack scan misses on most words, and a refresh per miss
+  // made one /simstack call take seconds, which starved every other probe call (2026-10-16-sampler-hang.md)
+  if (Date.now() - codeMapAt < 1000) return false;
+  codeMapAt = Date.now();
+  codeMap.update();
   return codeMap.has(p);
 }
 function safeRead(p) {
@@ -164,9 +168,14 @@ function threadStack(tid, max) {
 }
 
 const SIMULATE = [ptr(0xd81840), ptr(0xd82100)]; // MonoScriptHost::Simulate (tools/ghidra/anchors.csv)
-let simTid = null;
+let simTid = null, simSearchAt = 0;
 function findSimThread() {
   if (simTid !== null) return simTid;
+  const stored = storedTid(SIM_TID_AT); // set at app init (docs/28 §5.2); no need to suspend every thread to find it
+  if (stored) return (simTid = stored);
+  // The search suspends every thread (Process.enumerateThreads) and walks each stack: once per 10 s at most while it fails.
+  if (Date.now() - simSearchAt < 10000) return null;
+  simSearchAt = Date.now();
   for (const t of Process.enumerateThreads()) {
     const st = frames(t.context, 24);
     if (st.some(a => { const p = ptr(a.replace('?', '')); return p.compare(SIMULATE[0]) >= 0 && p.compare(SIMULATE[1]) < 0; })) { simTid = t.id; break; }

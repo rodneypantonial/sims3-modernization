@@ -72,6 +72,9 @@ class Probe:
         self.events_file = open(self.out / 'events.jsonl', 'a', encoding='utf-8')
         self.lock = threading.Lock()
         self.agent_lock = threading.Lock()
+        # one stack sample in flight: a sampler whose client timed out must not queue more calls in front of agentstatus
+        # (the queued backlog read as a dead game, 2026-10-16-sampler-hang.md)
+        self.sample_lock = threading.Lock()
         self.script_errors = []
         self.alive = True
 
@@ -237,16 +240,24 @@ class Probe:
             return rpc.interp_stack(int(q.get('frames', 64)))
         if path == 'interp':  # Mono interpreter frame chain of the sim thread (read-only)
             return rpc.interp_frames(int(q.get('frames', 32)))
+        if path in ('simstack', 'threadstack') and not self.sample_lock.acquire(blocking=False):
+            return {'error': 'busy: previous stack sample still running', 'thread': None, 'stack': [], 'threads': []}
         if path == 'simstack':  # sim thread only; safe for frequent use (the all-thread /threads is not)
-            r = rpc.sim_stack(int(q.get('frames', 24)))
-            r['stack'] = self.symbols.stack([f.rstrip('?') for f in r['stack']])
-            return r
+            try:
+                r = rpc.sim_stack(int(q.get('frames', 24)))
+                r['stack'] = self.symbols.stack([f.rstrip('?') for f in r['stack']])
+                return r
+            finally:
+                self.sample_lock.release()
         if path == 'threadstack':  # which=main (default) | <thread id> | all (every non-sim game thread, tagged); never the sim thread
-            r = rpc.thread_stacks(q.get('which', 'main'), int(q.get('frames', 24)))
-            for t in r['threads']:
-                if t['stack']:
-                    t['stack'] = self.symbols.stack([f.rstrip('?') for f in t['stack']])
-            return r
+            try:
+                r = rpc.thread_stacks(q.get('which', 'main'), int(q.get('frames', 24)))
+                for t in r['threads']:
+                    if t['stack']:
+                        t['stack'] = self.symbols.stack([f.rstrip('?') for f in t['stack']])
+                return r
+            finally:
+                self.sample_lock.release()
         if path == 'memory':
             return rpc.address_space()
         if path == 'allocations':  # allocations >= minMB grouped by AllocationBase, with type and image owner (docs/08 M9), read-only
