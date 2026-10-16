@@ -19,3 +19,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-15 | 22:28 | 5h 1%, 7d 20% | G | ip-verify | |
 | 2026-10-16 | 08:13 | 5h 2%, 7d 23% | G | bp-verify | |
 | 2026-10-16 | 08:20 | 5h 4%, 7d 24% | G | ip-verify | |
+| 2026-10-16 | 08:46 | 5h 26%, 7d 27% | G | bp-lotstream-s3ss-on | |
