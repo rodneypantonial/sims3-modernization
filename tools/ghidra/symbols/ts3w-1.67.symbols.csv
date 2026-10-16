@@ -3153,3 +3153,7 @@ address,name,type,comment
 0x00834370,RoutingWorld_AddDiscourageFootprint,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
 0x00834860,RoutingWorld_RemoveDiscourageFootprint,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
 0x0082F0B0,RoutingWorld_GoalFootprintGather,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x006583E0,Routing_PhysicsRayVertical,function,"[verified: function entry in our Ghidra database] Only caller of PhysicsWorld_RayCastVertical 0x686CC0; 5 planner/goal-step callers; also World_GetHeightAt and FindById; reaches no managed or remote call <docs/60 §2>"
+0x00631A60,LotTable_LotHasPendingUpdate,function,"[unverified: role inferred from its use] Per-lot test in RoutingWorld_ApplyPendingUpdates before 0x82B590; reaches LotTable_GetOrInsert <docs/60 §2>"
+0x0082B590,RoutingWorld_ApplyLotUpdate,function,"[unverified: role inferred from its use] Called per lot by RoutingWorld_ApplyPendingUpdates and by RoutingSystem_OnExitBuildBuy <docs/60 §2>"
+0x00C5FEC0,WorldManager_MarkLotIndexDirty,function,"[verified: function entry in our Ghidra database] First instruction sets WM+0x1CC = 1 (lot index dirty, rebuilt lazily by 0xC68680) <docs/60 §2>"
