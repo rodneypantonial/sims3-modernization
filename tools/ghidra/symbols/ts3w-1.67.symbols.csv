@@ -3305,3 +3305,21 @@ address,name,type,comment
 0x00ABD3C0,RemoteMethodCall_Execute,function,"[verified: decompiled] Vtable 0x10650C4 +0x10: calls [call+0x10](byte +0x18, byte +0x19), sets done +0x08 {thiscall, ret} <docs/28, 61>"
 0x00ABD3E0,RemoteMethodCall_ExecuteRemove,function,"[verified: docs/28 hook bytes] Vtable 0x10650D8 +0x10: remove variant <docs/28, 61>"
 0x00AE0710,ScriptMessageServer_FlushCaller,function,"[verified: decompiled] Calls ScriptMessageServer ProcessQueue directly [caller role not traced] <docs/61>"
+0x00C65CB0,WorldManager_PushCameraSpeed,function,[verified: decompiled in our Ghidra database] Appends one camera speed sample to list WM+0x310 (free list WM+0x318); scoring keeps the last 10 <docs/65>
+0x00C7E1B0,LotGrid_FindLotAtPoint,function,"[verified: decompiled in our Ghidra database] Lot under a point on [0x11ECE58]: large-lot list +0x38, then 16 m grid cell; priority 3 lot in scoring <docs/65>"
+0x00C7DE60,LotGrid_Rebuild,function,[verified: decompiled in our Ghidra database] Fills the 16 m lot cell grid from lot bounds when flag +0xB0 is set <docs/65>
+0x00C7E100,LotGrid_FindLotInCell,function,[verified: decompiled in our Ghidra database] Tests the lots of one grid cell against a point <docs/65>
+0x00AE1B10,LotRenderer_GetMatrix,function,"[verified: decompiled; matrix inverse in 0x561E60 inferred] Lot renderer (lot+0x364) 4x4 matrix: copy of +0x1B0 or computed when +0x2A0; hottest leaf of lot scoring <docs/65>"
+0x00C66690,LotScores_Resize,function,[verified: decompiled in our Ghidra database] Resizes the 16-byte lot score array (128 inline on the stack; heap tag World/WorldManager/LotScores) <docs/65>
+0x00C64050,LotScores_PartialSort,function,"[verified: decompiled in our Ghidra database] std::partial_sort shape: priority desc, then score asc <docs/65>"
+0x00C63300,LotScores_MakeHeap,function,[verified: decompiled in our Ghidra database] make_heap over 16-byte score entries <docs/65>
+0x00C63370,LotScores_SortHeap,function,[verified: decompiled in our Ghidra database] sort_heap over 16-byte score entries <docs/65>
+0x00C620F0,LotScores_AdjustHeap,function,[verified: decompiled in our Ghidra database] Heap sift for the score entries <docs/65>
+0x006FDE10,SceneObjMgr_GetGlobal,function,[unverified: returns [0x11D1CF8]; scene object manager role inferred from 0x700DC0] <docs/65>
+0x00700DC0,SceneObjMgr_LotHasPendingModels,function,"[unverified: hash lookup by lot id then 0x6EDBB0 per entry; 'pending models' inferred] Used by WorldManager_AnyActiveLotPending <docs/65>"
+0x006E8390,Renderer_SetSceneRenderEnabled,function,"[unverified: writes Renderer+0x29D/+0x29E unless +0x290 (verified); name inferred from BeginFrame gate and loading-screen caller] <docs/65>"
+0x00C644D0,Lot_DrawOutlineDebug,function,"[unverified: string World/LotOutlineEAVerts and colours verified; debug-only inferred] Called from scoring when WM+0x1B4 == 2 <docs/65>"
+0x00C6A01A,LotPending_ForcedSceneDraw,label,[verified: disassembly] Calls 0x6F3C90 (cull and draw main view) when Renderer+0x29D is clear; load-time cost of lot scoring <docs/65>
+0x00C6C73B,LotScore_PendingCheckThrottled,label,[verified: disassembly] AnyActiveLotPending call when Throttle Lot LoD Transitions is on and a lot is due <docs/65>
+0x00C6C7D7,LotScore_PendingCheckUnthrottled,label,[verified: disassembly] AnyActiveLotPending call at the end of every unthrottled scoring pass <docs/65>
+0x00C6D6E4,WorldManager_Update_ScoreCall,label,[verified: disassembly] Call of WorldManager_ScoreAndStreamLots (dt; camera point; !camera+0x6DF; camera) <docs/65>
