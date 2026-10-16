@@ -326,12 +326,22 @@ async function tripStatus(): Promise<void> {
   log(`trip status: loaded ${st?.worldLoaded} in_travel ${t.in_travel} world ${t.world} dest ${t.destination} away ${t.away}; queue ${queue}`);
 }
 
+// every shown need of every household Sim to max, then check the six core needs (occult/pet motives have other ranges)
+const CORE_NEEDS = ['Hunger', 'Bladder', 'Energy', 'Social', 'Hygiene', 'Fun'];
+async function maxNeeds(): Promise<void> {
+  const mo = await ag('set_motive', { sim: 'household' });
+  if (!mo.ok) throw new Error(`set_motive household: ${mo.error}`);
+  const low = Object.entries(mo.result as Record<string, Record<string, number>>)
+    .flatMap(([sim, m]) => Object.entries(m).filter(([k, v]) => CORE_NEEDS.includes(k) && v < 90).map(([k, v]) => `${sim} ${k} ${v}`));
+  if (low.length) throw new Error(`needs not at max before the trip: ${low.join(', ')}`);
+  log(`needs at max: ${Object.keys(mo.result).join(', ')}`);
+}
+
 async function enterWorld(cmd: string, args: object, from: string): Promise<{ world: string; travelEvs: SaveEv[] }> {
   const off = logSize();
-  // A tired Sim drops a queued trip for "Sleep Until Fully Rested" (2026-10-16 university and future runs): fill the
-  // household's motives first. Test-only cheat; the trip's travel saves are what is under test.
-  const mo = await ag('set_motive', { sim: 'household' });
-  if (!mo.ok) log(`set_motive household: ${mo.error} (trip may be dropped)`);
+  // A tired Sim drops a queued trip for "Sleep Until Fully Rested" (2026-10-16 university and future runs): every
+  // household need at max before the trip, checked. Test-only cheat; the trip's travel saves are what is under test.
+  await maxNeeds();
   const r = await ag(cmd, args);
   if (!r.ok) throw new Error(`${cmd}: ${r.error}`);
   log(`${cmd} ${JSON.stringify(r.result)}`);
@@ -342,6 +352,7 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
   let n = 0, w = '';
   await until(`left ${from}`, 900, async () => {
     if (++n % 3 === 0) await dialogs();
+    if (n % 60 === 0) await maxNeeds().catch(e => log(String(e))); // keep needs full while the Sim walks to the trip
     await tripStatus();
     if ((await get('agentstatus', 5000)).worldLoaded === false) return true;
     const ts = await ag('travel_state');
