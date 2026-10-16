@@ -313,6 +313,19 @@ function missingCheck(fixes: Record<string, boolean | null>, want: Fix[]): Check
 type Result = { fixes: Record<string, unknown>; saves: SaveRec[]; checks: Check[]; pending?: boolean };
 type Case = { id: string; desc: string; optIn?: boolean; timeoutS?: number; run: () => Promise<Result> };
 
+// one line a minute while a trip is pending, so a stalled trip shows where it stopped (2026-10-16 bp-future-travel-2:
+// 20 min with no arrival and nothing in the log to tell "never left" from "never arrived")
+let lastTrip = 0;
+async function tripStatus(): Promise<void> {
+  if (Date.now() - lastTrip < 60000) return;
+  lastTrip = Date.now();
+  const st = await get('agentstatus', 5000).catch(() => null);
+  const ts = await ag('travel_state').catch(() => null), t = ts?.ok ? ts.result : {};
+  const q = await ag('queues').catch(() => null);
+  const queue = q?.ok ? q.result.map((i: any) => `${i.sim}:${i.name ?? i.type}`).join(', ') || 'empty' : q?.error ?? '?';
+  log(`trip status: loaded ${st?.worldLoaded} in_travel ${t.in_travel} world ${t.world} dest ${t.destination} away ${t.away}; queue ${queue}`);
+}
+
 async function enterWorld(cmd: string, args: object, from: string): Promise<{ world: string; travelEvs: SaveEv[] }> {
   const off = logSize();
   const r = await ag(cmd, args);
@@ -325,11 +338,13 @@ async function enterWorld(cmd: string, args: object, from: string): Promise<{ wo
   let n = 0, w = '';
   await until(`left ${from}`, 900, async () => {
     if (++n % 3 === 0) await dialogs();
+    await tripStatus();
     if ((await get('agentstatus', 5000)).worldLoaded === false) return true;
     const ts = await ag('travel_state');
     return ts.ok && (ts.result.in_travel === true || ts.result.world !== from);
   }, 1000);
   await until('arrived in live mode', 1200, async () => {
+    await tripStatus();
     if ((await get('agentstatus', 5000)).worldLoaded !== true) return false;
     if (++n % 10 === 0) await dialogs();
     const ts = await ag('travel_state');

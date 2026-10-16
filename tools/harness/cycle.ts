@@ -95,7 +95,17 @@ if (values.save) {
   if (!sawWarning) log('no "Mod Scripts Found" warning within 120 s; loading anyway');
   // in-game autopilot clears popups within a frame once in a world (load, Edit Town, live); speed left alone
   await agent('autopilot', { enabled: true, speed: 'none', dialogs: true });
-  const r = await agent('load_save', { file: values.save });
+  // On a slow first start (script cache just rebuilt) the reply can time out although the load started
+  // (2026-10-16 bp-university-travel): check load_file before sending it again, so a load never starts twice.
+  let r = await agent('load_save', { file: values.save });
+  for (let i = 0; !r.ok && /no reply/.test(r.error ?? '') && i < 24; i++) {
+    await sleep(5000);
+    const s = await agent('game_state');
+    if (!s.ok) continue; // game still busy
+    if (s.result.in_world || s.result.load_file) { log(`load_save: reply lost, load already started (${s.result.load_file})`); r = s; break; }
+    log(`load_save: no reply and still at the menu; sending it again (${i + 1})`);
+    r = await agent('load_save', { file: values.save });
+  }
   if (!r.ok) throw new Error(`load_save: ${r.error}`);
   // The agent sets the mailbox's world-loaded flag in OnWorldLoadFinished; /agentstatus reads it without a round trip.
   // Dialogs once in the world are the autopilot's job; every 10 s also try a modal that blocks the load itself.
