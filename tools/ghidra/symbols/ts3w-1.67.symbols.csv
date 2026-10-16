@@ -3101,3 +3101,55 @@ address,name,type,comment
 0x00E92150,mono_marshal_load_type_info,function,[verified: assert string] marshal.c load type info; uses TLS [0x11F43C4] <docs/56>
 0x00EA0510,mono_debugger_lock,function,"[verified: mono-debug-debugger.c strings] Enter 0x11F4520, depth++ <docs/56>"
 0x00EA0580,mono_debugger_unlock,function,"[verified: mono-debug-debugger.c strings] depth--, leave 0x11F4520 <docs/56>"
+0x00818EA0,RoutingDebug_FrameUpdate,function,"[verified: decompiled in our Ghidra database] Main thread (WorldService_Update); only when [0x11D90B0] and 0x814B50 are set: three short world+0x918 holds, debug displays 0x815A80/0x815B10/0x816D50/0x816570 run between them unlocked <docs/60>"
+0x008162D0,RoutingDebug_DisplayQuadtree,function,"[unverified: role inferred from allocator tags and callers] ""Routing/DisplayQuadtree""; called by RoutingDebug_FrameUpdate under world+0x918 <docs/60>"
+0x00816D50,RoutingDebug_DisplayWorldData,function,"[unverified: role inferred from allocator tags and callers] ""Routing/DisplayWorldRoutingData""; main thread outside world+0x918, reaches LotTable_GetOrInsert <docs/60>"
+0x00818CB0,RoutingDebug_DisplayFootprints,function,"[unverified: role inferred from allocator tags and callers] ""Routing/DisplayWorldFootprints"" <docs/60>"
+0x008361B0,RoutingSystem_SaveLot,function,"[verified: decompiled in our Ghidra database] From Lot_Save via 0xAB1E60: 0x82A810, lot rebuild 0x835110, 0x834DF0, then RoutingWorld_ApplyPendingUpdates without world+0x918 <docs/60>"
+0x00835240,RoutingSystem_OnExitBuildBuy,function,[verified: decompiled in our Ghidra database] IC_RouteManager_OnExitBuildBuy; no world+0x918 of its own; frees the world map +0x8BC via 0x82C630 <docs/60>
+0x0082C630,RoutingWorld_FreeLockKeyMap,function,"[unverified: role inferred from allocator tags and callers] Frees every node of a world hash map (+0x8BC/+0x8C0), vtable +0x94 on entries; called unlocked by RoutingSystem_OnExitBuildBuy and locked by 0x82D140 <docs/60>"
+0x00628A90,LotTable_Contains,function,[verified: decompiled in our Ghidra database] Lot table lookup without insert (P+0x4C/+0x50); not a RouteGate site; 370 callers reach it without world+0x918 <docs/60>
+0x00631AA0,LotTable_MarkDirty,function,"[verified: decompiled in our Ghidra database] LotTable_Contains, then LotTable_GetOrInsert and sets entry +0x8D <docs/60>"
+0x0082B3E0,RouteManager_FootprintLockKeyById,function,"[verified: decompiled in our Ghidra database] IC_RouteManager_Footprint*LockKey: ObjectService_FindById (no lock), then 0x82B2B0 <docs/60>"
+0x0082B2B0,RouteManager_FootprintLockKeyApply,function,[verified: decompiled in our Ghidra database] Reads world +0x8BC map and +0x974 without world+0x918; 0x62F600 reaches LotTable_GetOrInsert <docs/60>
+0x0082A720,RoutingWorld_ShouldUpdateObjectFootprint,function,[verified: decompiled in our Ghidra database] Reads world +0x976/+0x978/+0x97E and writes +0x97F before the locked footprint update <docs/60>
+0x00829A60,RoutingWorld_ShouldUpdateSimFootprint,function,[verified: decompiled in our Ghidra database] Called by Locomotion_Notify before 0x833560; reads world flags unlocked <docs/60>
+0x008297C0,Object_GetRoutingLotId,function,"[verified: decompiled in our Ghidra database] Lot id of an object (component or 0x68EC50), pure read <docs/60>"
+0x0082D140,RoutingWorld_Clear,function,"[verified: decompiled in our Ghidra database] Under world+0x918: drops P/water data, frees maps +0x87C/+0x89C/+0x8BC; no direct callers (vtable) <docs/60>"
+0x00829370,RoutingWorld_ReleaseAux,function,[verified: decompiled in our Ghidra database] Under world+0x918: releases the object at +0x948; vtable only <docs/60>
+0x008299E0,RoutingWorld_DestroyPlanners,function,[verified: decompiled in our Ghidra database] Under world+0x918: destroys P (+0x95C) and the water planner (+0x960); vtable only <docs/60>
+0x0082C820,RoutingWorld_SaveLotData,function,"[verified: decompiled in our Ghidra database] Under world+0x918, from Lot_Save path 0xAB1E60 <docs/60>"
+0x0082CA10,RoutingWorld_LoadLotData,function,"[verified: decompiled in our Ghidra database] Under world+0x918, from 0xAB4920 (lot load) <docs/60>"
+0x0082D280,RoutingWorld_UpdateObjectLot,function,[verified: decompiled in our Ghidra database] Under world+0x918: 0x82C120 for the object lot; from the object system 0x946160 <docs/60>
+0x00833680,RoutingWorld_UpdateObjectFootprint,function,[verified: decompiled in our Ghidra database] Under world+0x918: 0x8321F0 for one object; from 0x946160 <docs/60>
+0x00835110,RoutingSystem_RebuildLotRouting,function,"[verified: decompiled in our Ghidra database] No world+0x918 of its own: LotTable_Contains first, then lot footprint 0x630CF0, portals 0x832890, floor/object footprints (locked callees) <docs/60>"
+0x006399E0,LotRouting_RemovePortals,function,"[verified: decompiled in our Ghidra database] IC_RouteManager_RemovePortals; LotTable_Contains then LotTable_GetOrInsert, no world+0x918 <docs/60>"
+0x006379E0,LotRouting_AddPortal,function,"[verified: decompiled in our Ghidra database] IC_RouteManager_AddPortal; LotTable_Contains then LotTable_GetOrInsert, no world+0x918 <docs/60>"
+0x0082DE60,RoutingWorld_ctor,function,[unverified: role inferred from allocator tags and callers] Constructs the world+0x918 lock (0x4E1670) <docs/60>
+0x0082F910,RoutingWorld_LoadTuning,function,"[unverified: role inferred from allocator tags and callers] ""Routing: World Routing Tuning""; uses world+0x918 with 0x4E17E0 <docs/60>"
+0x00810310,WorldRoutingData_ctor,function,"[unverified: role inferred from allocator tags and callers] ""Routing/RoutingDataCT/streets|footpaths|waypoints"": world road and footpath graph; only reached from save/BuildRoutingData without world+0x918 <docs/60>"
+0x00810720,WorldRoutingData_LoadChunks,function,"[unverified: role inferred from allocator tags and callers] ""Routing/RTData/chunkOffset|rawData"" <docs/60>"
+0x008125D0,WorldRoutingData_BuildFootprints,function,"[unverified: role inferred from allocator tags and callers] ""Routing/poly"", ""Routing/FootprintVector"", ""Routing/trackingList"" <docs/60>"
+0x0062F8A0,LotRouting_QuadTreeBuild,function,"[unverified: role inferred from allocator tags and callers] ""Routing/QuadTree""; per-lot routing quadtree <docs/60>"
+0x00C68680,WorldManager_RebuildLotIndex,function,[verified: decompiled in our Ghidra database] Rebuilds the lot index vectors +0x1F4/+0x204 under lock [WM+0x228]; readers via 0xC68960 take no lock <docs/60>
+0x00C68960,WorldManager_GetLotList,function,"[verified: decompiled in our Ghidra database] Checks dirty flag +0x1CC unlocked, rebuilds via 0xC68680, returns the vector without a lock <docs/60>"
+0x0083B3A0,Routing_PhysicsRangeQuery,function,[unverified: role inferred from allocator tags and callers] Physics loose-quadtree range query used by routing; RouteGate worker proxy target (docs/18 S0) <docs/60>
+0x008293D0,RoutingWorld_LockedOp_Save,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00829410,RoutingWorld_LockedOp_WorldInit,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00829900,RoutingWorld_InitPathPlanner,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00829F10,RoutingWorld_LockedSaveStep,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x0082A0C0,RoutingWorld_RemoveFootprintLocked,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x0082B450,RoutingWorld_LockedLotUpdate,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x0082C120,RoutingWorld_UpdateLotLocked,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x0082F470,RoutingWorld_PortalCheckLocked,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00830940,RoutingWorld_UpdateLotWalls,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00831530,RoutingWorld_RouteToObjectCheck,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00831710,RoutingWorld_UpdateTerrainFootprints,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00831BA0,RoutingWorld_AddPrivateFootprint,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x008321F0,RoutingWorld_UpdateObjectFootprintCore,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x008334A0,RoutingWorld_ObjectFootprintFromTool,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00833560,RoutingWorld_UpdateSimFootprint,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x008336F0,RoutingWorld_UpdateLotFloorFootprints,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00834370,RoutingWorld_AddDiscourageFootprint,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x00834860,RoutingWorld_RemoveDiscourageFootprint,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
+0x0082F0B0,RoutingWorld_GoalFootprintGather,function,[verified: takes world+0x918 (Lock_Acquire 0x4E16F0 with ecx = world+0x918)] Role from tags and callers [inferred] <docs/60>
