@@ -72,7 +72,7 @@ From the 143 external callers (direct calls, `ExtCallers`, nearest named ancesto
 - **Readers have no thread check and no lock** (`0x686C20`, `0x686C70`, `0x686FD0`, `0x682590`, `0x681E50`) [verified decompile]. No function in the module calls `Lock_Acquire 0x4E16F0`, `Lock_Release 0x4E17B0` or a critical section [verified, direct callees].
 - **Unlocked shared state** [verified]: the quadtree nodes and links, two global free lists (`[0x11587F8]` links, `[0x1158808]` nodes) used by `LooseQuadTree_Unlink`, the global shape vector (swap-remove), group vectors, non-atomic shape refcounts at `+0x4C`.
 - **Relation to the routing lock `world+0x918`:** none. Physics writes never take it, and the planner reads physics under it only because the planner holds it for its own reasons (docs/18 S0) [verified].
-- **Who reads off the sim thread:** the route worker (docs/18): the range path through `0x83B3A0` is proxied to the sim thread; the ray path `0x6583E0` -> `0x686CC0` is not (§5). Camera and UI picking callers are reached only through vtables, so their thread is not known statically [inferred: main thread for the camera, as for other services; to confirm with a thread-id counter in `0x686FD0`].
+- **Who reads off the sim thread:** the route worker (docs/18): the range path through `0x83B3A0` is proxied to the sim thread; the ray path `0x6583E0` -> `0x686CC0` is not (§5). Camera and UI picking callers are reached only through vtables, so their thread is not known statically [inferred: main thread for the camera, as for other services; to confirm with a thread-id counter in `0x686FD0`]. **Live check (verify rerun 2026-10-16, docs/data/results/2026-10-15-verify-findings.md):** the ray entry `0x6583E0` ran on the sim thread only (4.6M calls, no main callers), so it is a sim/routing path; camera and UI picking do not go through `0x6583E0` [measured].
 
 ## 5. Route worker: uncovered physics read (action item)
 
@@ -127,6 +127,6 @@ Tools used (in `game-copy/phy-work/`, not committed; worth adding to `tools/ghid
 
 ## 10. Open items
 
-- Thread of the camera and UI picking ray casts (`0x686FD0` callers through vtables): a probe counter per thread id would settle it.
+- Thread of the camera and UI picking ray casts (`0x686FD0` callers through vtables): a probe counter per thread id would settle it. They do not use `0x6583E0`, which is sim-only in live runs (verify rerun 2026-10-16).
 - Role of the 5 KB `0x6795D0` and of the hull helpers `0x67D480`/`0x67D6A0`/`0x67D920` (no direct callers) [inferred].
 - Message handler on the simulator side for ids `0x5B57E39`, `0x5B57E61`, `0x5B575EF` (not traced).

@@ -6,7 +6,7 @@ Tags: **[verified]** = read in the decompile or disassembly; **[measured]** = fr
 
 ## 1. Summary
 
-- **One job system, one lock.** `JobManager` (interface at `[0x11CE2CC]`, vtable `0xFD97A4`) keeps every queue and list under one static lock at `0xFD9744`, released only while a job body runs [verified]. Jobs carry a **thread mask** (`job+0x28`): `-1` = any thread, `1` = main, `2` = resource worker, `4` = sim thread [verified].
+- **One job system, one lock.** `JobManager` (interface at `[0x11CE2CC]`, vtable `0xFD97A4`) keeps every queue and list under one lock, released only while a job body runs [verified]. Its 23 `Lock_Acquire` call sites pass `0xFD9744` as the timeout pointer (a static `-1`); the lock object itself is `ecx` at each site, not `0xFD9744` [verified asm; correction from docs/15 [Verify] follow-up and docs/data/results/2026-10-15-verify-findings.md]. Below, "`0xFD9744`" names that lock by its call-site constant. Jobs carry a **thread mask** (`job+0x28`): `-1` = any thread, `1` = main, `2` = resource worker, `4` = sim thread [verified].
 - **Threads that run jobs are "job thread records"**, not always OS threads: the main thread (mask `0x80000001`), the sim thread (`0x80000004`, registered at `0xD7E9E6` only when main != sim), one generic worker **`JobThread0`** (`0x80000000`) and the ResourceSystem worker **`JobThread5`** (mask 2) [verified]. Bit 31 means "also takes jobs from the shared queue"; the resource worker does not [verified].
 - **Pumps:** `JobThread0` blocks in `RunJobs` forever; the main thread pumps once per frame with a timeslice (`JobManagerService_Update 0x599A10`, `[JM+0xCC]`, default 5, config `Timeslicing/JobManager` 1-100) [verified code; ms unit inferred]; the **sim thread pumps at `0xD81FC3` with no deadline and keeps going until its own queue and the shared queue are both empty** [verified]. So the sim thread also runs "any thread" jobs (CAS outfit and part loads, store/link jobs, some render jobs) whenever they are pending.
 - **ThreadedObjects has a time budget; the other stages do not.** `ScriptHost_ThreadedObjects 0xD7F8B0` sets a deadline of `5000 x max(1, game time scale)` (constant `0x1020494` = 5000.0, scale `[0x11CDDB0]`; 5 ms at speed 1 if the unit is µs [inferred]) and resumes round-robin at `host+0x1700` next call [verified]. It checks only between tasks, so a task that does not yield overruns it (measured 607-640 ms/s in this stage, docs/28 G12). ScriptTick `0xD80BC0`, TaskObjects `0xD7FC60` and OneShotObjects `0xD74800` call no timer [verified].
@@ -33,7 +33,7 @@ Names added to `tools/ghidra/symbols/ts3w-1.67.symbols.csv` (tag `<docs/36>`), e
 | `0x599E00` | `JobManager_FindThreadByMask` (`+0x20`) | first record with `mask & arg` [verified] |
 | `0x59A430` | `JobManager_RunJobs` (`+0x24`) | lock, `0x599E60(record, deadline, nonblock, 0)`, unlock [verified] |
 | `0x599E60` | `JobManager_RunJobsLocked` | loop: if the record has bit 31 and the shared queue head has a higher priority than its own head, move it over; run own head; return when the deadline (QPC at `deadline+0x18`) passed, when `single` is set, or (nonblock) when both queues are empty; else park on the idle list `JM+0x38` and wait on the record semaphore [verified] |
-| `0x599720` | `JobManager_ExecuteJob` | state 4, **drops the lock**, calls `fn(job+8, arg, 4)`, re-locks; then completion: dependents released, waiters woken, state 6 [verified] |
+| `0x599720` | `JobManager_ExecuteJob` | state 4, **drops the lock**, calls `fn(job+8, arg, 4)` (`4` = the "execute" opcode, always passed here; not a thread mask, docs/61), re-locks; then completion: dependents released, waiters woken, state 6 [verified] |
 | `0x599FC0` | `JobManager_ReadyJob` | no fn: completes at once; mask -1: shared queue `JM+0x60` (priority order, `0x599920`) and wakes one idle thread or waiter; else the **first** record whose mask matches gets it in its own queue and its semaphore is posted; no match: cancel [verified] |
 | `0x599920` | `JobQueue_InsertByPriority` | sorted insert on `job+0x48` [verified] |
 | `0x59A190` / `0x59A350` | `JobManager_Submit` / `Job_Submit` | state 1 -> ready (`0x599FC0`) or waiting for dependencies (list `JM+0x58`, state 2) [verified] |
@@ -56,7 +56,7 @@ Names added to `tools/ghidra/symbols/ts3w-1.67.symbols.csv` (tag `<docs/36>`), e
 | `0x7D99F0` / `0x7D99D0` | `GetSimThreadId` / `GetMainThreadId` | `[0x11D8A8C]` / `[0x11D8A88]` [verified]. Callers: physics writers (docs/33), `0x7D98C0`, `MonoScriptHost_Init`, `IC_GameUtils_IsSingleThreadedMode`, `0x76AF90`, `0xEC02E0`; main id also `0xADAF60`, `0xC6B780`, `0x607970`, `0x6E3BF0`, `0x723220`, `0xECA350` |
 | `0x7D9A00` / `0x7D99E0` / `0x7D9A10` | `SetSimThreadId` / `SetMainThreadId` / `IsSingleThreaded` | setters; `main == sim` [verified] |
 | `0x7D98C0` | `RemoteCall_Dispatch` | `(selector, async)`: if the caller is the target thread, run inline; else job with mask 4 (selector 1) or 1 (selector 0), fn `0x7D9840`, submit, wait unless async [verified, docs/28 §5.2] |
-| `0x7D9840` | `RemoteCall_JobFn` | runs the call's `+0x10`; for kind 4 with flag bit 0 and `[0x11D1530]` set, first offers it to `0x6E33F0` [verified shape; meaning of the offer inferred] |
+| `0x7D9840` | `RemoteCall_JobFn` | runs the call's `+0x10`; on the execute opcode `4`, when bit 0 of the job's mask (`job+0x28`, i.e. a main-thread call) is set and `[0x11D1530]` is set, first offers it to `0x6E33F0` [verified shape; meaning of the offer inferred]. Correction (docs/61): the `4` is the opcode, not the sim-thread mask |
 | `0xABE9C0`, `0xABEA50`, `0xC649A0`, `0xC64AC0`, `0xB35DB0` | `PostRemoteMethodCall_*` | async posts (heap `Services/RemoteMethodCall`); `0xABE9C0`/`0xABEA50` = lot add/remove (docs/28 §5) [verified] |
 | `0x82AA70` / `0x82ACF0` | `RunOnSimThreadSync` / `RunOnMainThreadSync` | job with mask 4 / 1, submit and wait; only caller `0x835110` (routing system) [verified code, caller role inferred] |
 | `0x76B1B0` / `0x76B610` / `0x76B470` | `ScriptThreadService_ctor` / `_Init` / `SimulatorThread_Proc` | service `Scripting/Service/Thread`; Init either binds the sim id to the caller (single-threaded) or starts **`Simulator`** (512 KB stack, ideal processor 1) and waits up to 60 s for it to start the script host [verified] |
@@ -98,7 +98,7 @@ Per iteration: frame marker, `ScriptHost_ScriptTick(0)` (walks the host's lists 
 
 ### 3.3 Services with a sim-thread slot (`+0x20` not the stub)
 
-`ResourceChangeMonitor` (`0x733D30`), `Services/DebugDrawHostService` (`0x740A70`), service `0x868EE0` (`0x869000`, audio range [inferred]), `CameraService` (`0x96C2F0`), `InGameAdService` (`0x9E52C0`), `0xA23840` (`0xA23B50`), `UI/ThumbnailManager` (`0xD4D6D0`, takes lock `0x1088330`), `0x7F14E0` (`0x7F1530` -> `0x516AC0`, UI range [inferred]), `World/Service` (`0xC7E300`), `Misc/GameState/StateController` (`0xEC5340`), `Services/Script` (`0x76B1A0`) [verified slots; whether each service's flag bit 1 is set is not read, so "runs" is inferred]. Main-thread slots (`+0x1C`) include `JobManager`, `World/Service` (`WorldManager::Update`, docs/28 §5), `RenderSystem`, `UTFWin`, `UI/IME`, `ObjectDesignerService`, `SimService`, `TextureCompositor`, `MessageServer`, `NPMessageServerService` [verified slots].
+`ResourceChangeMonitor` (`0x733D30`), `Services/DebugDrawHostService` (`0x740A70`), service `0x868EE0` (`0x869000`, audio range [inferred]), `CameraService` (`0x96C2F0`), `InGameAdService` (`0x9E52C0`), `0xA23840` (`0xA23B50`), `UI/ThumbnailManager` (`0xD4D6D0`, takes lock `0x1088330`), `0x7F14E0` (`0x7F1530` -> `0x516AC0`, UI range [inferred]), `World/Service` (`0xC7E300`), `Misc/GameState/StateController` (`0xEC5340`), the ScriptMessageServer service (`0x76B1A0`, slot `+0x20` of vtable `0x1007B74`; docs/61 corrects the earlier `Services/Script` label: `ScriptServices_Register 0x76B540` creates both services) [verified slots; whether each service's flag bit 1 is set is not read, so "runs" is inferred]. Main-thread slots (`+0x1C`) include `JobManager`, `World/Service` (`WorldManager::Update`, docs/28 §5), `RenderSystem`, `UTFWin`, `UI/IME`, `ObjectDesignerService`, `SimService`, `TextureCompositor`, `MessageServer`, `NPMessageServerService` [verified slots].
 
 ## 4. Threads
 
@@ -145,7 +145,7 @@ Not EA threads: DXVK and driver threads, S3SS/S3PP/ts3native workers (our route 
 
 | Lock | Protects | Notes |
 |---|---|---|
-| `0xFD9744` (static `Lock_Acquire` object) | every JobManager list, job state, records | One lock for all; dropped while a job body runs and while a thread waits [verified]. Hot only if jobs are tiny [inferred] |
+| JobManager lock (`ecx`; call sites pass `0xFD9744` as the timeout pointer, docs/15 [Verify] follow-up) | every JobManager list, job state, records | One lock for all; dropped while a job body runs and while a thread waits [verified]. Hot only if jobs are tiny [inferred] |
 | Record semaphores (`record+0x08`), WaitNode semaphores | idle workers, waiters | `EASemaphore_Wait` [verified] |
 | `0xFB8960` | EA thread pool | [verified] |
 | `0xFB8E30` | CallbackProcessor | [verified] |
@@ -198,6 +198,6 @@ So the job system itself costs the sim thread ~1-4 ms/s in normal play; the open
 
 - Flag bits of each service (main/sim slot enabled) are set outside the ctor; not read.
 - Which jobs land in the shared queue in play, and how often the sim pump runs them (counter above).
-- `0x6E33F0` hand-off in `RemoteCall_JobFn` (kind 4 calls with flag bit 0).
+- `0x6E33F0` hand-off in `RemoteCall_JobFn` (execute opcode 4, main-mask jobs; docs/61).
 - Units of stopwatch modes 3/4 (µs/ms) and the link from `[Timeslices]` to `[JM+0xCC]`.
 - The pool that runs the Blaze job objects (vtables `0x1058AF4`...).

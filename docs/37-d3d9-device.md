@@ -75,10 +75,10 @@ Resource wrappers keep the D3D interface at +0x30 (textures: `LockRect` +0x4C, `
 | +0x70 | CreateRenderTarget | `0x60F350`, `0x617C50`, `0x6E3D60` (RenderSystem) |
 | +0x74 | CreateDepthStencilSurface | `0x617C50` |
 | +0x7C | UpdateTexture | `0x60EC10` |
-| +0x80 | GetRenderTargetData | `0x610660`, `0x5FBCE0` (CAS), `0x6B4B10` (lights), `0x9DE890` (SceneManager) |
+| +0x80 | GetRenderTargetData | `0x610660`, `0x5FBCE0` (CAS), `0x6B4B10` (lights), `0x9DE890` (video capture, docs/48) |
 | +0x88 | StretchRect | `0x610660`, `0x617DE0`, `0x6EB990` (Scene), `0x709570` (ScreenCaptureEffects) |
 | +0x8C | ColorFill | `0x6ED0A0` (SceneManager) |
-| +0x90 | CreateOffscreenPlainSurface | `0x9DEA80` (SceneManager, screenshots) |
+| +0x90 | CreateOffscreenPlainSurface | `0x9DEA80` (video capture, docs/48) |
 | +0x94/+0x98 | Set/GetRenderTarget | wrapper (`0x60E410`, `0x60EF20`, `0x60E2E0`, `0x60F430`, `0x610660`), `0x6945C0`, `0x6EB990`, `0x9DF410` |
 | +0x9C/+0xA0 | Set/GetDepthStencilSurface | wrapper (`0x60E410`, `0x60EF70`, `0x60E2E0`, `0x60F270`, `0x60F430`) |
 | +0xA4 / +0xA8 | BeginScene / EndScene | `Device_BeginScene` / `Device_Present` |
@@ -101,7 +101,7 @@ Resource wrappers keep the D3D interface at +0x30 (textures: `LockRect` +0x4C, `
 
 `IDirect3D9` slots: GetAdapterCount, GetAdapterIdentifier, GetDeviceCaps, CreateDevice (`Device_Create`, `DeviceCaps_Probe`); GetAdapterModeCount/EnumAdapterModes (`Adapter_EnumModes`); CheckDeviceFormat (`0x60E740`, `0x60F5F0`); CheckDeviceMultiSampleType (`0x60E590`, `0x60E5F0`); GetAdapterMonitor (`0x60F5E0`, `0x6103B0`) [verified].
 
-**Callers of the wrapper by subsystem** (506 external callers, by address block; nearest named ancestors from `ExtCallers`): renderer core `0x68-0x72` (~230), shaders `0x79` (10), UI/world picking `0x7C-0x80` (`IC_World_GetScreenSpacePosImpl`, `IC_World_PickFloorAtWindowPoint`, SACS), SceneManager `0x9D-0x9E` (18), world, lots, roofs, water, terrain `0xA4-0xC8` (~160, reached from `WorldManager_Update` and `World_LotStreaming`), thumbnails and CAS images `0xD2-0xD6` (~30, reached from `IC_ThumbnailManager_*` and `IC_UIManager_Get*ThumbnailImageImpl`), app/loading `0xEC` (12) [verified call graph].
+**Callers of the wrapper by subsystem** (506 external callers, by address block; nearest named ancestors from `ExtCallers`): renderer core `0x68-0x72` (~230), shaders `0x79` (10), UI/world picking `0x7C-0x80` (`IC_World_GetScreenSpacePosImpl`, `IC_World_PickFloorAtWindowPoint`, SACS), SceneManager `0x9D` and video capture `0x9DE000-0x9DF000` (18 together; docs/48), world, lots, roofs, water, terrain `0xA4-0xC8` (~160, reached from `WorldManager_Update` and `World_LotStreaming`), thumbnails and CAS images `0xD2-0xD6` (~30, reached from `IC_ThumbnailManager_*` and `IC_UIManager_Get*ThumbnailImageImpl`), app/loading `0xEC` (12) [verified call graph].
 
 ## 5. Device lost and reset (crash relevance)
 
@@ -115,7 +115,7 @@ Resource wrappers keep the D3D interface at +0x30 (textures: `LockRect` +0x4C, `
 Crash and freeze relevance:
 1. **A failed Reset leaves the game rendering nothing, retried every frame.** Reset fails with `D3DERR_INVALIDCALL` while any `D3DPOOL_DEFAULT` resource is alive [community: D3D9 rules]; a listener that does not release one turns every alt-tab or display change into a black, frozen-looking screen. Same when a listener's OnReset returns false [inferred].
 2. **Device removed or driver error (TDR) never recovers:** `TestCooperativeLevel` then returns `D3DERR_DRIVERINTERNALERROR` or similar, which the code treats as "wait" forever, and the lost flag is not set because Present did not return DEVICELOST [inferred from the HRESULT checks].
-3. **No `D3DCREATE_MULTITHREADED`:** any device call from a thread other than the creator is unsynchronised. Thumbnail and UI-image ICs reach texture creation (`0x619770`, `0x618570`) and texture lock/unlock; if an IC runs on the sim thread and does not hand the work to the main thread, that is a race with rendering [inferred: the hand-off was not traced; open item for M-D3D5].
+3. **No `D3DCREATE_MULTITHREADED`:** any device call from a thread other than the creator is unsynchronised. Thumbnail and UI-image ICs reach texture lock/unlock (`Texture_FillLevels 0x618570`; `0x619770` is `Texture_ClampToCaps`, a size clamp with no device call, not texture creation: correction from docs/43); if an IC runs on the sim thread and does not hand the work to the main thread, that is a race with rendering [inferred: the hand-off was not traced; open item for M-D3D5].
 4. **No `D3DCREATE_FPU_PRESERVE`:** native D3D9 switches the creating (main) thread's x87 FPU to single precision [community: D3D9 docs]. The sim thread is not affected; main-thread maths (camera, lot scoring) runs at 24-bit precision [inferred].
 
 ## 6. GPU and VRAM detection (feeds GraphicsRules.sgr)
@@ -151,7 +151,7 @@ From the allocator tags (`Renderer/...`) and the call graph [verified tags, bloc
 | Row | Anchors |
 |---|---|
 | **D3D2 frame loop** | `Frame_RenderAndPresent 0xEC9F00`, main loop `0xECA960`, `Device_BeginScene` callers = render passes: `0x5FC170` (CAS), `0x6945C0`, `0x699300` (shadows), `0x6B31D0`/`0x6B32F0`/`0x6B3510` (lights), `0x6DFEC0`, `0x6EEF40` (scene), `0x9DA020` (SceneManager), `0xADDEA0` (lot imposters), `0xB63C50` (water), `0xC296E0`/`0xC2FEE0`, `0xD62950`/`0xD64730` (thumbnails), `0xEC56F0`/`0xEC6640` (loading); RenderSystem `0x6E0000-0x6E4000` and `0x70B000-0x70C000`; Services/Canvas vtable `0xFCBD84`; `SimRender_TripleBufferSync 0x593590` |
-| **D3D3 scene and culling** | SceneObjectManager `0x6DE000`, `0x705000`; SceneCullFilter `0x6DF000`, `0x6F1000`; SceneManager `0x6ED000-0x6F3000`, `0x9DE000-0x9DF000`; SceneLODScheduler `0x6E7000`; SceneModel/Instance/Array `0x6F5000-0x703000`; maps incl. `mSpeedTreeClusters` `0x703000`; FixupLOD family `0x6FE000-0x700000` |
+| **D3D3 scene and culling** | SceneObjectManager `0x6DE000`, `0x705000`; SceneCullFilter `0x6DF000`, `0x6F1000`; SceneManager `0x6ED000-0x6F3000` (`0x9DE000-0x9DF000`, listed here before, is video capture `VideoRecording/VidCapEngine`, `VideoCapture_RenderFrame 0x9DE140`, not SceneManager: correction from docs/48); SceneLODScheduler `0x6E7000`; SceneModel/Instance/Array `0x6F5000-0x703000`; maps incl. `mSpeedTreeClusters` `0x703000`; FixupLOD family `0x6FE000-0x700000` |
 | **D3D4 materials and shaders** | Shader block `0x799000-0x7A0000` (`Shader/*` tags, `Shader_CreateVertexShader 0x799780`, `Shader_CreatePixelShader 0x799810`, `Shader_SetBoolConstants 0x79D2A0`, `Shader_SetFloatConstants 0x79DFE0`, `Shader_Bind 0x79E400`); Material, MaterialShaderBinding `0x6C9000-0x6CE000`; `sShaderIncludeTable 0x6F7000` |
 | **D3D5 textures and uploads** | Texture wrapper `0x618D00-0x61A000` (`Texture_CreateD3D 0x619540`, lock/unlock), VB/IB `0x616B00-0x617600`, `0x61A010-0x61A400`; TextureFactory `0x722000`, RadTextureFactory `0x9E6000`, AnimatedTexture `0x687000`, TextureCompositor `0x6CE000`, `0x6DB000`; MeshPool `0x6CF000`; Model factories (AsyncModelFactory) `0x6D8000-0x6DA000`; VRAM `VRAM_DxDiag 0x612640` |
 | **D3D6 lighting, shadows, post** | AOSolver `0x689000-0x68B000`; shadows `0x692000-0x699000` (InteriorShadow, ExteriorBlobShadow); LightManager / LightObjectMap `0x6B0000-0x6B5000`; PostProcess `0x6E8000`; GammaBlitter, WaterReflection `0x6F0000`, `0x725000`; ScreenCaptureEffects `0x706000-0x709000`; Swarm effects `0x71A000-0x721000`; `LotImposter_Build 0xADAF60` (+ `0xADDEA0`, `0xADE030`); thumbnails `0xD62200-0xD65800` |
@@ -170,7 +170,7 @@ From the allocator tags (`Renderer/...`) and the call graph [verified tags, bloc
 
 ## 11. Open items
 
-- Thread of the IC texture paths (`0x619770`, `0x618570` from `IC_UIManager_LoadUIImageImpl`, `IC_ThumbnailManager_*`): posted to the main thread or not (M-D3D5).
+- Thread of the IC texture paths (`0x618570`; `0x619770` makes no device call, docs/43; from `IC_UIManager_LoadUIImageImpl`, `IC_ThumbnailManager_*`): posted to the main thread or not (M-D3D5).
 - When Services/Canvas +0x15C4 (null device) is set; probably a headless or no-render option [inferred].
 - The GraphicsRules evaluator (`0x5902B0` and neighbours) and how DeviceConfigManager +0xC4 reaches `textureMemory` (rows M-D3D5 or a short follow-up).
 - Main-thread cost of the wrapper: needs the main-thread sampler (PLAN item 7 priority 0).
