@@ -57,6 +57,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Emulator harness (tools/emu, docs/63, 2026-10-16):** `python tools/emu/run.py --self-check` passes on master: `HashStringFNV64_W 0x7CFE40` 312/312, `Lot_WorldToLocal2D 0xAB8540` 438/438 bit-exact (100% blocks), RefPack decode `0x4EB3B0` 212/212 (66/66 blocks). All three touch no `.data` globals for the tested inputs (pure; RefPack safe on any thread). For fix #11 (per-lot sin/cos cache): the cached sin/cos must be rounded to float32 to stay bit-exact; the `-s` term comes from the `-0.0` constant at `0xF988F0`. RefPack returns the header size even on a short stream and 0 for an empty resource (0 is not an error signal). Needs `pip install unicorn capstone`.
 
+**ThreadedObjects stalls (docs/64, 2026-10-16, from existing samples):** slices over 200 ms are 80% single native route searches (`Route_Plan`), run by Sims doing travel interactions (go home, visit lot/community lot, rabbit holes, Go Here With); the 885 ms max is one 862 ms plan. Gangway re-plans (House Boat Fix + game exit path) are 33-38% of plan samples in long slices. Autonomy and SimUpdate are steady per-tick cost, not stalls. Next: cap only retried plans (DoRoute replans, plans to an already-failed lot), skip/reuse gangway re-plans (behaviour spec, no code copy), yield between plans in the ts3fixes `Route.Plan` hook; confirm with a per-task timer at the ThreadedObjects calls `0xD7FA74`/`0xD7FB53` (task id `host+0xBD0`). H6 async routing is the structural fix.
+
 **Open decisions for Rodney:** v0.1.2 defaults (kFastRefTable on, others opt-in) and whether university/future travel must pass first; x64 feasibility study (docs/31) yes/no.
 
 ## Resume here (updated 2026-10-14 evening, hand-off)
