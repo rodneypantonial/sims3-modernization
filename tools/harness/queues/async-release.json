@@ -1,7 +1,7 @@
 [
   {
     "id": "bp-async-matrix",
-    "note": "Async release check: full save matrix with async + queue + D on (0.12.4)",
+    "note": "Async release check: full save matrix with async + queue + D on (0.16.0 with fix D-X)",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -10,7 +10,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-BP-Spring",
     "run": {
       "matrix": []
@@ -18,11 +18,12 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 60
+    "timeoutMin": 60,
+    "minCounters": 34
   },
   {
     "id": "sv-async-matrix",
-    "note": "Async release check: full save matrix with async + queue + D on (0.12.4)",
+    "note": "Async release check: full save matrix with async + queue + D on (0.16.0 with fix D-X)",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -31,7 +32,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-SV-Spring",
     "run": {
       "matrix": []
@@ -39,11 +40,12 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 60
+    "timeoutMin": 60,
+    "minCounters": 34
   },
   {
     "id": "ip-async-matrix",
-    "note": "Async release check: full save matrix with async + queue + D on (0.12.4)",
+    "note": "Async release check: full save matrix with async + queue + D on (0.16.0 with fix D-X)",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -52,7 +54,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-IP-Spring",
     "run": {
       "matrix": []
@@ -60,7 +62,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 60
+    "timeoutMin": 60,
+    "minCounters": 34
   },
   {
     "id": "bp-async-travel-france",
@@ -73,7 +76,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-BP-Spring",
     "run": {
       "matrix": [
@@ -87,7 +90,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 45
+    "timeoutMin": 45,
+    "minCounters": 34
   },
   {
     "id": "bp-async-travel-china",
@@ -100,7 +104,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-BP-Spring",
     "run": {
       "matrix": [
@@ -114,7 +118,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 45
+    "timeoutMin": 45,
+    "minCounters": 34
   },
   {
     "id": "bp-async-travel-egypt",
@@ -127,7 +132,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-BP-Spring",
     "run": {
       "matrix": [
@@ -141,7 +146,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 45
+    "timeoutMin": 45,
+    "minCounters": 34
   },
   {
     "id": "bp-async-travel-university",
@@ -154,7 +160,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-BP-Spring",
     "run": {
       "matrix": [
@@ -168,7 +174,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 45
+    "timeoutMin": 45,
+    "minCounters": 34
   },
   {
     "id": "bp-async-travel-future",
@@ -181,7 +188,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-BP-Spring",
     "run": {
       "matrix": [
@@ -195,7 +202,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 45
+    "timeoutMin": 45,
+    "minCounters": 34
   },
   {
     "id": "bp-async-soak",
@@ -208,7 +216,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-BP-Spring",
     "run": {
       "soak": {
@@ -219,7 +227,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 70
+    "timeoutMin": 70,
+    "minCounters": 34
   },
   {
     "id": "sv-async-off",
@@ -232,7 +241,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-SV-Spring",
     "run": {
       "profile": {
@@ -240,7 +249,7 @@
         "seed": 12345
       }
     },
-    "minCounters": 30,
+    "minCounters": 34,
     "gameArgs": [
       "-disablestoryprogression"
     ],
@@ -257,7 +266,7 @@
       "RouteGate.Enforce": 1,
       "Discourage.Enabled": 1
     },
-    "asi": "game-copy/ts3native.asi.h6m1",
+    "asi": "game-copy/ts3native.asi.dx",
     "save": "Baseline-SV-Spring",
     "run": {
       "profile": {
@@ -265,7 +274,7 @@
         "seed": 12345
       }
     },
-    "minCounters": 30,
+    "minCounters": 34,
     "gameArgs": [
       "-disablestoryprogression"
     ],

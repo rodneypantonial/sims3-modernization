@@ -336,5 +336,35 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-pet-guard-dx-ab",
+    "note": "Fix D-X (docs/84 §7.2, 0.16.0): pet guard then cancel during route jobs; in-load A/B of the destroy gate (DeadSweep on in both halves); pass: T-D5 holds, gate-on discDestroyApplied > 0 and discDeadHit near 0, discIdMismatch 0",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "Discourage.Mode": 1,
+      "Discourage.DestroyApply": 1,
+      "Discourage.DeadSweep": 1
+    },
+    "asi": "game-copy/ts3native.asi.dx",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 34,
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "repro": "pet-guard-cancel",
+        "ab": "discdestroy",
+        "slice": 2
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]
