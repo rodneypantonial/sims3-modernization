@@ -76,3 +76,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-17 | 13:51 | 5h 23%, 7d 61% | G | bp-env-on | |
 | 2026-10-17 | 14:04 | 5h 31%, 7d 62% | G | ip-env-off | |
 | 2026-10-17 | 14:16 | 5h 39%, 7d 63% | G | ip-env-on | |
+| 2026-10-17 | 18:17 | 5h 23%, 7d 71% | G | bp-clock-minimize-pause | |
