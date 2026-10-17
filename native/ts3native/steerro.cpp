@@ -20,6 +20,8 @@
 // the worker thread for the whole call; the frame stack and leave thunk of routegate.cpp release it (RG_REL_QL).
 // Fix C-A ([FpRebuildLock], docs/84 §4.4) is the sim-thread branch of the W6a stub (CaEnter below); it installs that stub
 // alone when [SteerRO] is off.
+// Tripwires T4 and T-S7 (0.15.0, counters v33, docs/84 §3.6): 11 counting stubs, installed with the W stubs; a writer outside
+// the "job + W1-W6 only" assumption running beside a clone makes it give up (steerFbTrip).
 
 static const DWORD STEER_LOCO = 0x0085FD10;
 static const u8 kLocoPro[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0};  // push ebp; mov ebp,esp; and esp,-16 (no relative operand)
@@ -188,6 +190,82 @@ static void __cdecl QlEnter(int i, DWORD* slot) {
 QL_STUB(0) QL_STUB(1) QL_STUB(2) QL_STUB(3) QL_STUB(4) QL_STUB(5) QL_STUB(6) QL_STUB(7) QL_STUB(8) QL_STUB(9) QL_STUB(10) QL_STUB(11)
 static void (*const kQlStubs[QL_N])() = {QlStub0, QlStub1, QlStub2, QlStub3, QlStub4, QlStub5, QlStub6, QlStub7, QlStub8, QlStub9,
                                          QlStub10, QlStub11};
+
+// Tripwires T4 and T-S7 (docs/83 §7, docs/84 §3.6 and §7.3; 0.15.0, counters v33): counting stubs on the writers that the
+// clone's assumption says never run beside it. T4: the tree node and map entry helpers outside QL on any thread but the sim
+// (static: only inside W1/W2). T-S7: the writers of fp+0x20 (slot +0x8C, the footprint load slot +0xA0's base), of the lock-key
+// component vectors behind it, and LotGraph_Reset (static: sim thread only, docs/84 §7.3). While a job runs or a clone is open,
+// a hit on another thread is counted, keeps g_twActive up for the call (released by the routegate leave thunk, RG_REL_TRIP) and
+// moves g_twEpoch on the leave; a clone that sees either drops its answer and the game's call runs (steerFbTrip, steerTripDiscard).
+struct TwSite { DWORD addr; u8 len; u8 pro[9]; const char* name; };
+static const int TW_T4 = 4, TW_N = 11;
+static const TwSite kTwSites[TW_N] = {  // bytes read from the exe (2026-10-17): whole instructions, no relative operand
+    {0x006653A0, 5, {0x83, 0xEC, 0x68, 0x53, 0x55}, "LotQuadTree node insert helper (T4)"},                       // ret 0xC
+    {0x00666010, 6, {0x81, 0xEC, 0x8C, 0x00, 0x00, 0x00}, "LotQuadTree node remove helper (T4)"},              // ret 8
+    {0x0061ED80, 6, {0x56, 0x68, 0x6C, 0xAC, 0xFE, 0x00}, "FootprintMapEntry_Alloc (T4)"},                     // ret
+    {0x0061ED10, 9, {0x56, 0x8B, 0xF1, 0xC7, 0x06, 0x7C, 0xAC, 0xFE, 0x00}, "FootprintMapEntry_DeletingDtor (T4)"},  // ret 4
+    {0x00807110, 7, {0x8B, 0x41, 0x20, 0x8B, 0x54, 0x24, 0x04}, "Footprint_SetLockKeyObject (T-S7)"},          // ret 4
+    {0x008077A0, 5, {0x51, 0x53, 0x55, 0x8B, 0xE9}, "Footprint_Load (T-S7)"},                                  // ret 0x10
+    {0x0062E420, 5, {0x83, 0xEC, 0x0C, 0x53, 0x55}, "LotGraph_Reset (T-S7)"},                                  // ret 8
+    {0x00947FA0, 6, {0x8B, 0x44, 0x24, 0x0C, 0x85, 0xC0}, "LockKeys_Set (T-S7)"},                              // ret 0xC
+    {0x00948050, 7, {0x8B, 0x44, 0x24, 0x0C, 0x83, 0xEC, 0x08}, "LockKeys_Add (T-S7)"},                        // ret 0xC
+    {0x009479D0, 6, {0x8B, 0x44, 0x24, 0x0C, 0x85, 0xC0}, "LockKeys_Remove (T-S7)"},                           // ret 0xC
+    {0x00947620, 6, {0x8B, 0x41, 0x08, 0x89, 0x41, 0x0C}, "LockKeys_Clear (T-S7)"},                            // ret
+};
+static void* g_twTramp[TW_N];
+static volatile LONG g_twActive;   // tripwire calls running now on other threads
+static volatile LONG g_twEpoch;    // moves when one of them leaves
+static volatile LONG g_srInClone;  // the sim is between its QL acquire and release in SrRun
+static __declspec(thread) LONG t_twDepth;
+
+static void TwLeave() {  // RgUndo (RG_REL_TRIP); the epoch first, so a clone that sees g_twActive drop also sees it move
+    t_twDepth--;
+    InterlockedIncrement(&g_twEpoch);
+    InterlockedDecrement(&g_twActive);
+}
+
+static void __cdecl TwEnter(int i, DWORD* slot) {
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD tid = GetCurrentThreadId();
+    if (RgIsSim(tid)) {  // the writers' own thread (T-S7 by design); the clone calls none of them
+        if (t_inRo) { InterlockedIncrement(&k.steerSimWriteInRo); t_srFail = SR_FB_TRIP; }
+        if (i >= TW_T4 && g_async.state == A_RUNNING) InterlockedIncrement(&k.steerS7Sim);
+        return;
+    }
+    if (i < TW_T4 && t_qlDepth) return;  // inside a W1-W6 frame: QL covers it
+    InterlockedIncrement(&g_twActive);   // before the window test (the clone sets g_srInClone, then reads g_twActive)
+    if (g_async.state != A_RUNNING && !g_srInClone) { InterlockedDecrement(&g_twActive); return; }
+    InterlockedIncrement(i < TW_T4 ? &k.steerT4Bare : &k.steerS7Foreign);
+    InterlockedIncrement(&k.steerTwSite[i]);
+    RgThread& t = t_rg;
+    RgDrop(t, slot);
+    if (t_twDepth) { InterlockedIncrement(&g_twEpoch); InterlockedDecrement(&g_twActive); return; }  // the outer frame covers it
+    if (!RgPush(t, slot, 0, RG_REL_TRIP)) {  // no frame for the leave: the clone could miss this writer, so it stays off
+        InterlockedExchange(&g_steerBroken, 1);
+        InterlockedIncrement(&k.steerUntracked);
+        InterlockedIncrement(&g_twEpoch);
+        InterlockedDecrement(&g_twActive);
+        return;
+    }
+    t_twDepth++;
+}
+
+#define TW_STUB(i) static __declspec(naked) void TwStub##i() { __asm pushad __asm pushfd __asm lea eax, [esp + 36] \
+    __asm push eax __asm push i __asm call TwEnter __asm add esp, 8 __asm popfd __asm popad __asm jmp dword ptr [g_twTramp + i * 4] }
+TW_STUB(0) TW_STUB(1) TW_STUB(2) TW_STUB(3) TW_STUB(4) TW_STUB(5) TW_STUB(6) TW_STUB(7) TW_STUB(8) TW_STUB(9) TW_STUB(10)
+static void (*const kTwStubs[TW_N])() = {TwStub0, TwStub1, TwStub2, TwStub3, TwStub4, TwStub5, TwStub6, TwStub7, TwStub8, TwStub9,
+                                         TwStub10};
+
+// all eleven or none (a missing one would leave the clone blind to that writer)
+static int InstallTripwires() {
+    for (int i = 0; i < TW_N; i++)
+        if (!Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len)) return 0;
+    int n = 0;
+    for (int i = 0; i < TW_N; i++)
+        n += (g_twTramp[i] = InstallDetour(kTwSites[i].name, kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len, (void*)kTwStubs[i])) != NULL;
+    ts3native_counters.steerTwStubs = n;
+    return n;
+}
 
 // --- the clone ---
 // 0x85AE60's output (0x34 bytes, 16-aligned, as Locomotion's and EditPath's stack copies): xyz w, a zero vector, 1.0, level
@@ -477,6 +555,8 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     if (!TryAcquireSRWLockShared(&g_ql)) return SR_FB_TRY;
     if (g_steerBroken) { ReleaseSRWLockShared(&g_ql); return SR_FB_STATE; }
     const LONG seq = g_qlSeq;
+    InterlockedExchange(&g_srInClone, 1);  // T4 / T-S7 writers on other threads count from here (then g_twActive is read)
+    const LONG twEpoch = g_twEpoch;
     t_inRo = true;
     t_qlShared = 1;  // T-L2
     t_srFail = SR_OK;
@@ -486,8 +566,9 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     rec[0x24] = 1;
     static DWORD excl[kSrCap][2];
     int nExcl = 0;
-    int why = SR_OK;
-    if (nodes[0].gLot) why = SrQuery(c, p, nodes[0].gLo, nodes[0].gHi, nodes[0].conv, true, *(const float*)(agent + 0x40), rec);
+    bool tw = g_twActive != 0;  // a tripwire writer is running: no answer from this clone
+    int why = tw ? SR_FB_TRIP : SR_OK;
+    if (!why && nodes[0].gLot) why = SrQuery(c, p, nodes[0].gLo, nodes[0].gHi, nodes[0].conv, true, *(const float*)(agent + 0x40), rec);
     else c->n = 0;
     for (int i = 0; !why && i < c->n; i++) {
         const u8* sub = c->objs[i] + 4;
@@ -504,9 +585,12 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     }
     if (!why && t_srFail) why = t_srFail;
     if (!why && g_qlSeq != seq) { InterlockedIncrement(&ts3native_counters.steerSeqSkew); why = SR_FB_TRIP; }
+    if (!why && (g_twActive || g_twEpoch != twEpoch)) { tw = true; why = SR_FB_TRIP; }  // one ran (or runs) beside the clone
+    if (tw) InterlockedIncrement(&ts3native_counters.steerTripDiscard);
     t_inRo = false;
     t_qlShared = 0;
     ReleaseSRWLockShared(&g_ql);
+    InterlockedExchange(&g_srInClone, 0);
     return why;
 }
 
@@ -624,7 +708,8 @@ static void InstallSteerRO(const wchar_t* ini) {
     if (!k.rgEnforce || !k.asyncReady) { Log("SKIP steer RO: needs [RouteGate] Enforce=1 with the async path"); return; }
     bool ok = Matches((const void*)(uintptr_t)STEER_LOCO, kLocoPro, sizeof(kLocoPro)) && g_rgTramp[3] != NULL;  // W4 = gate stub 3
     for (int i = 0; ok && i < QL_N; i++) ok = Matches((const void*)(uintptr_t)kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len);
-    if (!ok) { Log("SKIP steer RO: a prologue differs (0x85FD10, W1-W6) or the LotGraph_Build gate stub is missing"); return; }
+    for (int i = 0; ok && i < TW_N; i++) ok = Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len);
+    if (!ok) { Log("SKIP steer RO: a prologue differs (0x85FD10, W1-W6, T4/T-S7) or the LotGraph_Build gate stub is missing"); return; }
     int n = 0;
     for (int i = 0; i < QL_N; i++)
         n += (g_qlTramp[i] = InstallDetour(kQlSites[i].name, kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len, (void*)kQlStubs[i])) != NULL;
@@ -634,10 +719,16 @@ static void InstallSteerRO(const wchar_t* ini) {
         Log("FAIL steer RO: %d of %d worker writer detours, read-only steering stays off", n, QL_N);
         return;
     }
+    const int tws = InstallTripwires();
+    if (tws != TW_N) {  // the stubs that exist only count
+        Log("FAIL steer RO: %d of %d tripwire stubs (T4/T-S7), read-only steering stays off", tws, TW_N);
+        return;
+    }
     g_locoOrig = (LocoFn)InstallDetour("Locomotion_ObstacleCheck", STEER_LOCO, kLocoPro, sizeof(kLocoPro), (void*)LocoHook);
     if (!g_locoOrig) return;
     k.steerMode = Clamp(GetPrivateProfileIntW(L"SteerRO", L"Mode", 1, ini), 0, 1);
     k.steerShadow = Clamp(GetPrivateProfileIntW(L"SteerRO", L"Shadow", 0, ini), 0, 1);
     k.steerReady = 1;
-    Log("OK   steer RO: 0x85FD10 + %d worker writer detours + LotGraph_Build gate (Mode=%ld Shadow=%ld)", n, k.steerMode, k.steerShadow);
+    Log("OK   steer RO: 0x85FD10 + %d worker writer detours + LotGraph_Build gate + %d tripwire stubs (Mode=%ld Shadow=%ld)", n, tws,
+        k.steerMode, k.steerShadow);
 }

@@ -3510,6 +3510,170 @@ static void TestSteerRO() {
     for (u8* f : fps) { _aligned_free(*(u8**)(f + 0x38)); _aligned_free(f); }
 }
 
+// --- S2 tripwires T4 and T-S7 (0.15.0): who is counted, the frame and its leave, a clone dropping its answer ---
+// One tripwire call on a thread that is neither the sim nor (unless `worker`) the worker: enter, optionally block, leave.
+struct TwCall { int site; bool worker; LONG qlDepth; HANDLE in, go; int nested; int fill; };
+static DWORD WINAPI TwThread(void* p) {
+    TwCall* c = (TwCall*)p;
+    if (c->worker) g_workerTid = GetCurrentThreadId();
+    t_qlDepth = c->qlDepth;
+    DWORD stack[40] = {};
+    for (int i = 0; i < c->fill; i++) RgPush(t_rg, &stack[39 - i], 0);  // frames already open on this thread
+    stack[20] = 0x555;
+    TwEnter(c->site, &stack[20]);
+    if (c->nested) {  // a second tripwire call inside the first: the outer frame covers it
+        stack[10] = 0x666;
+        TwEnter(c->nested, &stack[10]);
+        assert(stack[10] == 0x666 && t_twDepth == 1);
+    }
+    if (c->in) { SetEvent(c->in); WaitForSingleObject(c->go, 5000); }
+    if (stack[20] != 0x555) assert(RgLeave() == 0x555);  // the site returned through the leave thunk
+    assert(t_twDepth == 0);
+    t_qlDepth = 0;
+    return 0;
+}
+static void TwRun(TwCall c) {
+    HANDLE t = CreateThread(NULL, 0, TwThread, &c, 0, NULL);
+    WaitForSingleObject(t, 5000);
+    CloseHandle(t);
+}
+static int g_twFkMode;  // 1: a foreign tripwire call starts and ends inside the clone (from the fake active-lot lookup)
+static u8 g_twAct[0x60];
+static const u8* TwFkActiveLot() {
+    if (g_twFkMode == 1) TwRun({6});
+    return g_twAct;
+}
+
+static void TestSteerTrip() {
+    static_assert(offsetof(Ts3nCounters, steerTwStubs) == 0x131C && offsetof(Ts3nCounters, steerT4Bare) == 0x1320 &&
+                  offsetof(Ts3nCounters, steerS7Foreign) == 0x1324 && offsetof(Ts3nCounters, steerS7Sim) == 0x1328 &&
+                  offsetof(Ts3nCounters, steerTripDiscard) == 0x132C && offsetof(Ts3nCounters, steerTwSite) == 0x1330 &&
+                  sizeof(Ts3nCounters) == 1239 * 4, "v33 layout");
+    static_assert(TW_N == 11 && TW_T4 == 4, "sites");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.steerTwStubs, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, steerTwStubs));
+    const LONG fb0 = k.steerFb[SR_FB_TRIP - 1], inRo0 = k.steerSimWriteInRo, unt0 = k.steerUntracked;
+    const DWORD me = GetCurrentThreadId();
+    static DWORD simTid;
+    simTid = me;
+    const DWORD* const savedSimSlot = g_rtSimTidSlot;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    g_workerTid = me + 7;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+
+    // no job and no clone: nothing counted, nothing held
+    LONG e0 = g_twEpoch;
+    TwRun({4});
+    assert(k.steerS7Foreign == 0 && g_twActive == 0 && g_twEpoch == e0);
+    // a job: T-S7 on another thread is counted, held for the call, the epoch moves on the leave
+    g_async.state = A_RUNNING;
+    TwRun({4});
+    assert(k.steerS7Foreign == 1 && k.steerTwSite[4] == 1 && g_twActive == 0 && g_twEpoch == e0 + 1);
+    TwRun({0});  // T4 on a thread outside QL
+    assert(k.steerT4Bare == 1 && k.steerTwSite[0] == 1 && g_twEpoch == e0 + 2);
+    // the worker: T4 inside a W frame (QL depth > 0) is covered; outside it counts; T-S7 counts either way
+    TwRun({1, true, 1});
+    assert(k.steerT4Bare == 1 && g_twEpoch == e0 + 2);
+    TwRun({1, true, 0});
+    assert(k.steerT4Bare == 2 && k.steerTwSite[1] == 1);
+    TwRun({5, true, 1});
+    assert(k.steerS7Foreign == 2 && k.steerTwSite[5] == 1);
+    g_workerTid = me + 7;
+    // the sim thread: T-S7 by design (counted apart), T4 not at all; inside the clone either one drops the answer
+    DWORD fr[4] = {0, 0x777, 0, 0};
+    const int rgN = t_rg.n;
+    TwEnter(4, &fr[1]);
+    TwEnter(2, &fr[1]);
+    assert(k.steerS7Sim == 1 && k.steerS7Foreign == 2 && k.steerT4Bare == 2 && fr[1] == 0x777 && t_rg.n == rgN);
+    t_inRo = true;
+    TwEnter(3, &fr[1]);
+    assert(t_srFail == SR_FB_TRIP && k.steerSimWriteInRo == inRo0 + 1 && fr[1] == 0x777);
+    t_inRo = false;
+    t_srFail = 0;
+    // nested on one thread: one frame, the inner call only moves the epoch
+    e0 = g_twEpoch;
+    TwRun({6, false, 0, NULL, NULL, 7});
+    assert(k.steerTwSite[6] == 1 && k.steerTwSite[7] == 1 && g_twActive == 0 && g_twEpoch == e0 + 2);
+    // no frame left (16 open): the call is counted, the clone is switched off for good (it could not see this writer leave)
+    TwRun({8, false, 0, NULL, NULL, 0, 16});
+    assert(k.steerTwSite[8] == 1 && g_steerBroken == 1 && k.steerUntracked == unt0 + 1 && g_twActive == 0);
+    g_steerBroken = 0;
+
+    // the clone: a fake world whose only flagged node lies on a lot the active-lot check rejects (no walk, nothing appended)
+    static u8 fworld[0xA00], fwm[0x200], fp[0x200], flot[0x60];
+    fworld[0x974] = 1;
+    *(u8**)(fworld + 0x95C) = fp;
+    *(u8**)(fworld + 0x964) = fwm;
+    *(DWORD*)(flot + 0x48) = 0x55;
+    *(DWORD*)(g_twAct + 0x48) = 0x55;
+    static u8* fwmSlot;
+    fwmSlot = fwm;
+    const SrWorldFn savedWorld = g_srWorldGet;
+    u8* const* savedWm = g_srWmSlot;
+    const SrConvFn savedConv = g_srConv;
+    const SrLotLookupFn savedLook = g_srLotLookup;
+    const SrActiveLotFn savedAct = g_srActiveLot;
+    const float* savedOne = g_srOne;
+    static const float one = 1.0f;
+    g_srOne = &one;
+    g_srWorldGet = []() -> u8* { return fworld; };
+    g_srWmSlot = &fwmSlot;
+    g_srConv = [](const void*, void*) {};
+    g_srLotLookup = [](void*, void*, float, float) -> u8* { return flot; };
+    g_srActiveLot = TwFkActiveLot;
+    g_locoOrig = FkLoco;
+    g_srLocoCalls = 0;
+    static u8 agent[0x100], node[0x40];
+    *(u8**)(agent + 8) = node;
+    *(u8**)node = agent + 8;
+    node[0x30] = 1;
+    static DWORD idsv[3];
+    g_async.owner = me;
+    k.steerMode = 1;
+    // no tripwire call: a read-only answer
+    const LONG tk0 = k.steerTaken;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 0 && k.steerTaken == tk0 + 1 && k.steerTripDiscard == 0 && g_srInClone == 0);
+    // a writer already running on another thread: the clone gives up at once, the game's call runs
+    HANDLE in = CreateEventW(NULL, FALSE, FALSE, NULL), go = CreateEventW(NULL, FALSE, FALSE, NULL);
+    TwCall blk = {9, false, 0, in, go};
+    HANDLE th = CreateThread(NULL, 0, TwThread, &blk, 0, NULL);
+    WaitForSingleObject(in, 5000);
+    assert(g_twActive == 1);
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 1 && k.steerTripDiscard == 1 && k.steerFb[SR_FB_TRIP - 1] == fb0 + 1 && k.steerTaken == tk0 + 1);
+    SetEvent(go);
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    assert(g_twActive == 0);
+    // a writer that starts and ends inside the clone: the epoch moved, the answer is dropped
+    g_twFkMode = 1;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 2 && k.steerTripDiscard == 2 && k.steerFb[SR_FB_TRIP - 1] == fb0 + 2 && k.steerTwSite[6] == 2);
+    // shadow (no job): the clone's window alone makes the call count, and the clone's answer is dropped
+    g_async.state = A_IDLE;
+    k.steerShadow = 1;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 3 && k.steerTwSite[6] == 3 && k.steerTripDiscard == 3 && k.steerShadowMismatch == 0 &&
+           g_rgOffSimOpen == 0 && g_srInClone == 0);
+    g_twFkMode = 0;
+    k.steerShadow = 0;
+    assert(k.steerS7Foreign == 8 && k.steerT4Bare == 2 && g_twActive == 0);
+    CloseHandle(in);
+    CloseHandle(go);
+    g_srWorldGet = savedWorld;
+    g_srWmSlot = savedWm;
+    g_srConv = savedConv;
+    g_srLotLookup = savedLook;
+    g_srActiveLot = savedAct;
+    g_srOne = savedOne;
+    g_async.owner = 0;
+    k.steerMode = 0;
+    g_workerTid = savedWorker;
+    g_rtSimTidSlot = savedSimSlot;
+}
+
 // --- design L1 and probe P1b (0.14.0, lotfd.cpp): clone rules on fakes, no writes, QL rules, hook dispatch, P1b keys, T-L3 ---
 static u64 g_fdSkew;
 static int g_fdCalls;
@@ -3537,7 +3701,7 @@ static void TestLotFd() {
                   offsetof(Ts3nCounters, p1bReady) == 0x1190 && offsetof(Ts3nCounters, p1bKey) == 0x1194 &&
                   offsetof(Ts3nCounters, p1bN) == 0x1214 && offsetof(Ts3nCounters, p1bUs) == 0x1294 &&
                   offsetof(Ts3nCounters, p1bOther) == 0x1314 && offsetof(Ts3nCounters, p1bNoFrame) == 0x1318 &&
-                  sizeof(Ts3nCounters) == 1223 * 4, "v32 layout");
+                  sizeof(Ts3nCounters) >= 1223 * 4, "v32 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.ltReady, 0, offsetof(Ts3nCounters, p1bNoFrame) + 4 - offsetof(Ts3nCounters, ltReady));
     const DWORD me = GetCurrentThreadId();
@@ -3879,6 +4043,7 @@ int main() {
     TestG11CloseBy();
     TestDiscourage();
     TestSteerRO();
+    TestSteerTrip();
     TestLotFd();
     TestJobQueue();
     TestLotSinCos();

@@ -59,8 +59,9 @@ static void P1bNote(int site, DWORD key, const DWORD* slot, LONG us);  // lotfd.
 
 // rel: what the leave undoes (S3b): RG_REL_LOCK releases `lock`, RG_REL_QT leaves g_qtCs, RG_REL_BUSY drops rtBusy,
 // RG_REL_OFFSIM drops g_rgOffSimOpen
-// RG_REL_STEER puts back the previous t_steerRet (kept in `lock`); RG_REL_QL releases the worker's QL hold (steerro.cpp)
-enum { RG_REL_LOCK = 1, RG_REL_QT = 2, RG_REL_BUSY = 4, RG_REL_OFFSIM = 8, RG_REL_STEER = 16, RG_REL_QL = 32 };
+// RG_REL_STEER puts back the previous t_steerRet (kept in `lock`); RG_REL_QL releases the worker's QL hold (steerro.cpp);
+// RG_REL_TRIP ends a T4 / T-S7 tripwire call (steerro.cpp TwLeave)
+enum { RG_REL_LOCK = 1, RG_REL_QT = 2, RG_REL_BUSY = 4, RG_REL_OFFSIM = 8, RG_REL_STEER = 16, RG_REL_QL = 32, RG_REL_TRIP = 64 };
 struct RgFrame { DWORD* slot; DWORD ret; LONG reader; LONG rel; void* lock; };
 struct RgThread { int n; LONG readers; RgFrame f[16]; };
 static __declspec(thread) RgThread t_rg;
@@ -68,8 +69,10 @@ static CRITICAL_SECTION g_qtCs;            // H6 S3b #1: physics quadtree, worke
 static volatile LONG g_qlOn;               // [SteerRO] (steerro.cpp): the LotGraph_Build gate stub (site 3) is W4
 static void QlReleaseEx();                                        // steerro.cpp
 static bool QlPushWorker(RgThread& t, DWORD* slot, LONG reader);  // steerro.cpp
+static void TwLeave();                                            // steerro.cpp
 
 static void RgUndo(const RgFrame& f) {
+    if (f.rel & RG_REL_TRIP) TwLeave();
     if (f.rel & RG_REL_QL) QlReleaseEx();
     if (f.rel & RG_REL_LOCK) LockReleaseHook(f.lock, NULL);
     if (f.rel & RG_REL_QT) LeaveCriticalSection(&g_qtCs);

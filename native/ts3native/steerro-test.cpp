@@ -12,7 +12,9 @@
 //   D. checks the lot transforms 0x62ED40 / 0x62EF30 against SrXform bit for bit;
 //   E. design L1 (lotfd.cpp, docs/84 §4.6): the game's LotRouting_FrontDoorPortal 0x631800 vs LtFrontDoor on random lot
 //      tables (EDX:EAX, *out, portal counts unchanged; AddRef == Release through the T-L3 thunks in vtable 0xFED048), then the
-//      L1 detour on the mapped 0x631800 (job: clone, else the game's code), shadow mode, and QL busy -> the game's code.
+//      L1 detour on the mapped 0x631800 (job: clone, else the game's code), shadow mode, and QL busy -> the game's code;
+//   F. tripwires T4 / T-S7 (0.15.0): the 11 stubs on the game's prologues; the game's 0x807110 (another thread) and 0x61ED10
+//      (worker outside QL) run through them and block inside: the hook drops the clone, the game's call gives the same ids.
 // Built by build.cmd, not run there (needs the exe):  out\steerro-test.exe ["<path>\TS3W.exe"] [cases, default 400] [seed]
 #define TS3NATIVE_NO_DLLMAIN
 #include "ts3native.cpp"
@@ -127,6 +129,7 @@ static u8* __fastcall FkLotLookup(void*, void*, float x, float z) {
     return NULL;
 }
 
+static long g_twAfter;  // F: read-only answers once the tripwire writer had left
 static void* A(size_t n) { void* p = _aligned_malloc(n, 16); memset(p, 0, n); return p; }
 
 // --- the fake world ---
@@ -471,6 +474,16 @@ static void __fastcall CbRebuildSim(u8*, void*, DWORD) {
     assert(*(LONG*)(g_caLock + 0x20) == 1 && t_qlDepth == 0);  // inside the rebuild: +0x918 held, no QL
     g_caRebuilds++;
 }
+// F: the callees that block inside a tripwire writer (thiscall: the lock-key deleting destructor, ret 4; a footprint release)
+static void __fastcall TwKeyDtor(u8*, void*, DWORD flag) {
+    assert(flag == 1);
+    SetEvent(g_wIn);
+    WaitForSingleObject(g_wGo, 5000);
+}
+static void __fastcall TwFpRelease(u8*, void*) {
+    SetEvent(g_wIn);
+    WaitForSingleObject(g_wGo, 5000);
+}
 static DWORD WINAPI WorkerThread(void*) {
     g_workerTid = GetCurrentThreadId();
     ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0080E5B0)(g_wFp, NULL, 0);
@@ -509,6 +522,7 @@ int main(int argc, char** argv) {
     // every address the clone calls, unchanged in the image (the same bytes the game runs)
     assert(Matches((const void*)(uintptr_t)STEER_LOCO, kLocoPro, sizeof(kLocoPro)));
     for (int i = 0; i < QL_N; i++) assert(Matches((const void*)(uintptr_t)kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len));
+    for (int i = 0; i < TW_N; i++) assert(Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len));
     Jmp(0x004E69D0, (void*)FkMalloc);
     Jmp(0x004E6A20, (void*)FkMemalign);
     Jmp(0x004E5920, (void*)FkFree);
@@ -856,6 +870,110 @@ int main(int argc, char** argv) {
         printf("E: L1 hook %ld read-only answers equal to the game's; shadow %ld runs, 0 mismatches; QL busy -> game's call\n", ltTaken,
                k.ltShadowRuns);
         k.ltMode = k.ltShadow = 0;
+    }
+    // F. tripwires T4 and T-S7 (0.15.0) on the game's prologues: the game's own writer runs on another thread through its stub
+    // and blocks inside (a fake callee); meanwhile the S2 hook drops the clone and runs the game's call; same ids as with no job
+    {
+        assert(InstallTripwires() == TW_N && k.steerTwStubs == TW_N);
+        g_async.owner = me;
+        g_workerTid = me + 7;
+        k.steerMode = 1;
+        k.steerShadow = 0;
+        g_wIn = CreateEventW(NULL, FALSE, FALSE, NULL);
+        g_wGo = CreateEventW(NULL, FALSE, FALSE, NULL);
+        // a fake lock-key object: vtable slot 0 = deleting destructor (0x807110 tail-jumps to it on the last reference)
+        static DWORD keyVt[4], relVt[0x30];
+        keyVt[0] = (DWORD)(uintptr_t)TwKeyDtor;
+        relVt[0x94 / 4] = (DWORD)(uintptr_t)TwFpRelease;  // footprint release from the entry dtor
+        static u8 keyOld[0x10], keyNew[0x10], keyFp[0x80], entry[0x20], relObj[0x10];
+        auto oneCase = [&](DWORD (WINAPI* writer)(void*), int site) {
+            BuildWorld();
+            Agent ag = NewAgent(false);
+            ag.nodes[0][0x30] = 1;
+            IdVec a, b;
+            NewIds(&a, 1);
+            b = a;
+            b.b = (DWORD*)_aligned_malloc(8 * 2, 16);
+            memcpy(b.b, a.b, 8);
+            b.e = b.b + 2, b.c = b.b + 4;
+            const LONG fb0 = k.steerFb[SR_FB_TRIP - 1], tk0 = k.steerTaken, d0 = k.steerTripDiscard, s0 = k.steerTwSite[site];
+            g_async.state = A_RUNNING;
+            HANDLE th = CreateThread(NULL, 0, writer, NULL, 0, NULL);
+            WaitForSingleObject(g_wIn, INFINITE);
+            assert(g_twActive == 1 && k.steerTwSite[site] == s0 + 1);
+            ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &a, NULL, 0, NULL, 0);  // job running, writer inside: game's call
+            assert(k.steerFb[SR_FB_TRIP - 1] == fb0 + 1 && k.steerTripDiscard == d0 + 1 && k.steerTaken == tk0);
+            SetEvent(g_wGo);
+            WaitForSingleObject(th, INFINITE);
+            CloseHandle(th);
+            assert(g_twActive == 0);
+            g_async.state = A_IDLE;
+            ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &b, NULL, 0, NULL, 0);  // no job: the trampoline
+            assert(a.e - a.b == b.e - b.b && memcmp(a.b, b.b, (a.e - a.b) * 4) == 0);
+            // the same world with the writer gone: the clone answers again, and the same
+            IdVec c = b;
+            c.b = (DWORD*)_aligned_malloc(8 * 2, 16);
+            memcpy(c.b, a.b, 8);
+            c.e = c.b + 2, c.c = c.b + 4;
+            g_async.state = A_RUNNING;
+            ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &c, NULL, 0, NULL, 0);
+            g_async.state = A_IDLE;
+            assert(c.e - c.b == b.e - b.b && memcmp(c.b, b.b, (c.e - c.b) * 4) == 0);
+            g_twAfter += k.steerTaken - tk0;  // read-only again (or an ordinary fall-back such as a lot miss)
+            const long added = (long)(a.e - a.b) / 2 - 1;
+            _aligned_free(a.b);
+            _aligned_free(b.b);
+            _aligned_free(c.b);
+            return added;
+        };
+        // T-S7: the game's Footprint_SetLockKeyObject 0x807110 on a plain thread replaces fp+0x20; the old key's last reference
+        long idsS7 = 0, idsT4 = 0;
+        for (int i = 0; i < 200; i++) {
+            *(DWORD**)keyOld = keyVt, *(LONG*)(keyOld + 4) = 1;
+            *(DWORD**)keyNew = keyVt, *(LONG*)(keyNew + 4) = 1;
+            *(u8**)(keyFp + 0x20) = keyOld;
+            idsS7 += oneCase([](void*) -> DWORD {
+                ((void(__fastcall*)(u8*, void*, u8*))(uintptr_t)0x00807110)(keyFp, NULL, keyNew);
+                assert(*(u8**)(keyFp + 0x20) == keyNew && *(LONG*)(keyNew + 4) == 2 && *(LONG*)(keyOld + 4) == 1);
+                assert(t_rg.n == 0 && t_twDepth == 0);  // left through the leave thunk (the destructor's ret 4 came back to it)
+                return 0;
+            }, 4);
+        }
+        // T4: the game's FootprintMapEntry_DeletingDtor 0x61ED10 (flag 0: no pool write) on the worker outside QL; its footprint
+        // release (+0x94) blocks. Inside a W frame (QL depth 1) the same call is not counted.
+        for (int i = 0; i < 200; i++) {
+            *(DWORD*)entry = 0x00FEAC7C;
+            *(u8**)(entry + 8) = relObj;
+            *(DWORD**)relObj = relVt;
+            idsT4 += oneCase([](void*) -> DWORD {
+                g_workerTid = GetCurrentThreadId();
+                ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0061ED10)(entry, NULL, 0);
+                assert(*(DWORD*)entry == 0x0107396C && t_rg.n == 0 && t_twDepth == 0);
+                const LONG bare = ts3native_counters.steerT4Bare;
+                t_qlDepth = 1;
+                *(u8**)(entry + 8) = NULL;
+                ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0061ED10)(entry, NULL, 0);
+                assert(ts3native_counters.steerT4Bare == bare && t_rg.n == 0);
+                t_qlDepth = 0;
+                g_workerTid = 0x7FFFFFFF;
+                return 0;
+            }, 3);
+        }
+        // the sim thread's own lock-key write during a job: counted apart, nothing dropped
+        *(LONG*)(keyOld + 4) = 5;
+        *(u8**)(keyFp + 0x20) = keyOld;
+        const LONG sim0 = k.steerS7Sim, f0 = k.steerS7Foreign;
+        g_async.state = A_RUNNING;
+        ((void(__fastcall*)(u8*, void*, u8*))(uintptr_t)0x00807110)(keyFp, NULL, keyNew);
+        g_async.state = A_IDLE;
+        assert(k.steerS7Sim == sim0 + 1 && k.steerS7Foreign == f0 && *(u8**)(keyFp + 0x20) == keyNew && g_twActive == 0);
+        printf("F: 11 tripwire stubs on the game's prologues; T-S7 (0x807110 on another thread) and T4 (0x61ED10 on the worker "
+               "outside QL) each 200 x: clone dropped, the game's call ran, same ids as with no job (%ld / %ld ids); T-S7 %ld, T4 %ld, "
+               "sim %ld, dropped %ld; read-only again after the writer left %ld / 400\n", idsS7, idsT4, k.steerS7Foreign, k.steerT4Bare,
+               k.steerS7Sim, k.steerTripDiscard, g_twAfter);
+        assert(k.steerS7Foreign == 200 && k.steerT4Bare == 200 && k.steerTripDiscard == 400 && k.steerUntracked == 0 && g_twAfter > 200 &&
+               idsS7 + idsT4 > 10);
+        k.steerMode = 0;
     }
     printf("visitor branches: masked %ld, leaf %ld, children %ld\n", g_srVisitKind[0], g_srVisitKind[1], g_srVisitKind[2]);
     printf("steerro-test ok\n");
