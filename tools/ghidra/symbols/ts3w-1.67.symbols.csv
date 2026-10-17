@@ -3374,3 +3374,22 @@ address,name,type,comment
 0x00807A20,Footprint_BaseCtor,function,[verified: disassembly] Footprint base constructor (outer 0x10205B8; sub-object at +4 with refcount at +8) <docs/82>
 0x0080EED0,Footprint_MidCtor,function,[verified: disassembly] Middle footprint constructor (outer 0x1020AE8); 17 callers <docs/82>
 0x0080F3D0,Footprint_Dtor,function,[verified: disassembly] Footprint destructor; 0x80F2F0 takes global lock 0x11D9068 <docs/82>
+0x00669CD0,LotQuadTree_FootprintVisitor,function,"[verified: disassembly] Quadtree walk visitor body (via 0x662DD0/0x662DB0): masked list 0x669230, leaf list 0x669850 or children 0x669B90 <docs/83>"
+0x00669230,LotQuadTree_CollectMasked,function,[verified: decompiled] Leaf entry list filtered by a 64-bit mask bit; addrefs footprints into the set and a local list <docs/83>
+0x00669850,LotQuadTree_CollectLeaf,function,[verified: decompiled] Leaf entry list collector; footprint slots +0x60/+0x28/+8/+0xC; set insert or local list (+0x90/+0x94) <docs/83>
+0x00669B30,LotQuadTree_CollectSubtree,function,[verified: disassembly] Leaf: tail jump to 0x669850; else recurse into the 4 children at node+0xC <docs/83>
+0x00669B90,LotQuadTree_CollectChildren,function,[verified: disassembly] Calls 0x669B30 for the 4 children at node+0xC <docs/83>
+0x00665C50,LotQuadTree_ApplyInsert,function,"[verified: decompiled] Creates one FootprintMapEntry per level (footprint ref at entry+8, 0x665D99), links it into tree nodes (0x6653A0); called by Flush and Insert only <docs/83>"
+0x00666750,LotQuadTree_ApplyRemove,function,[verified: callers] Unlinks and releases FootprintMapEntry objects (0x666010); called by Flush and Remove only <docs/83>
+0x0061ECF0,FootprintMapEntry_ctor,function,"[verified: disassembly] ""Routing/FootprintMapEntry"" (0x14 bytes, vtable 0xFEAC7C, refcount +4, footprint +8, quadtree +0xC, level/flags +0x10) <docs/83>"
+0x0061ED10,FootprintMapEntry_DeletingDtor,function,[verified: disassembly] Releases the quadtree (+0xC slot 4) and the footprint (+8 slot +0x94); pool lock 0x11CEFA8 <docs/83>
+0x00FEAC7C,vt_FootprintMapEntry,data,[verified: constructor store 0x61ECF7] FootprintMapEntry vtable; slot 0 = 0x61ED10 <docs/83>
+0x00628340,FootprintSet_Insert,function,[verified: decompiled] Red-black tree insert keyed by footprint pointer (node alloc and +0x90 in 0x626B70) <docs/83>
+0x00626B70,FootprintSet_InsertNode,function,[verified: disassembly] Allocates a set node and addrefs the footprint (+0x90 at 0x626BCF) <docs/83>
+0x006282F0,FootprintSet_FreeTree,function,[verified: decompiled] Frees the set tree; +0x94 release per node <docs/83>
+0x00915880,RefCounted_AddRefAt8,function,[verified: disassembly] Non-atomic ++[this+8] (footprint outer slot +0x90) <docs/83>
+0x0080F6A0,Footprint_SetLevelPolygons,function,"[verified: disassembly] Stores a level's polygons (0x80BA90), +0xFC bounds, then valid byte +0x20 = 1; callers LotGraph_Build, 0x639DE0, 0x63A1C0, footprint writers <docs/83>"
+0x0085FF30,RouteFollow_EditPathForRoute,function,"[verified: callers] Calls RouteFollow_EditPath (return 0x85FFC7); from Route_PlanCommon 0x760F92 after Route_PlanLocked, and from IC_Route_SetAGS/Insert*PathAtIndex <docs/83>"
+0x00572400,IdVec_PushBack,function,[verified: disassembly] Appends an 8-byte object id to a vector (grow in 0x572260) <docs/83>
+0x0085AAA0,IdList_Contains,function,[verified: disassembly] Linear search of an (id lo/hi) array of n entries <docs/83>
+0x0080E690,Footprint_SegmentHitsLevel,function,"[verified: decompiled] Footprint slot +0xE8: level <= slot 0 count, 0x80E5B0 if the level cache is invalid, segment vs polygons (0x7CE550) <docs/83>"
