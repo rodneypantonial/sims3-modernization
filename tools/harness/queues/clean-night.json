@@ -165,5 +165,63 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 15
+  },
+  {
+    "id": "bp-s2-shadow",
+    "note": "Design S2 shadow (0.13.0, counters v31): clone vs game outside jobs; pass = steerShadowMismatch 0, steerShadowQueryMismatch 0, steerShadowRuns > 1000, 0 watchdog lines, vfRtQtBare 0; C-A observe-only (T-L5 caSimInJob)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SteerRO.Enabled": 1,
+      "SteerRO.Mode": 0,
+      "SteerRO.Shadow": 1,
+      "FpRebuildLock.Enabled": 1,
+      "FpRebuildLock.Mode": 0
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.s2",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 31,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-s2-on",
+    "note": "Design S2 on + shadow (0.13.0): pass = steerTaken > 0, steerSimWriteInRo/steerSeqSkew/steerUntracked 0, shadow mismatches 0, blockKey 0x85FE10 near 0; compare iterations/s and blockUs with bp-env-on (only if both machine load lines ok)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SteerRO.Enabled": 1,
+      "SteerRO.Mode": 1,
+      "SteerRO.Shadow": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.s2",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 31,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]
