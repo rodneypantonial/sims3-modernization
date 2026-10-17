@@ -529,7 +529,17 @@ namespace Ts3Agent
                 else if (Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason == Season.Winter || Sims3.Gameplay.Seasons.SeasonsManager.IsExtremeCold())
                 {
                     changed.Add("winter or extreme cold -> spring");
-                    Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestSeason(Season.Spring);
+                    if (Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason != Season.Spring)
+                        Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestSeason(Season.Spring);
+                    // the season switch keeps the running weather: snow or hail would keep it freezing into spring
+                    // (2026-10-17 first run: spring, snow, 21.5 degrees); end it with a few hours of sun, then the
+                    // spring weather queue takes over
+                    Weather w = Sims3.Gameplay.Seasons.SeasonsManager.CurrentWeather;
+                    if (w == Weather.Snow || w == Weather.Hail)
+                    {
+                        Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestWeather(Weather.Sunny, 6f);
+                        changed.Add("snow or hail -> 6 h sun");
+                    }
                 }
                 r["season"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason.ToString();
                 r["weather"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentWeather.ToString();
@@ -545,7 +555,8 @@ namespace Ts3Agent
                     World.ForceLunarPhase(phase);
                     changed.Add("moon phase fixed");
                 }
-                else if (World.GetLunarPhase() == 0 || World.GetNumDaysUntilFullMoon() < a.Long("min_days_to_full", 3))
+                // GetNumDaysUntilFullMoon returns -1 after a forced phase (2026-10-17): unknown, not "today"
+                else if (World.GetLunarPhase() == 0 || (World.GetNumDaysUntilFullMoon() >= 0 && World.GetNumDaysUntilFullMoon() < a.Long("min_days_to_full", 3)))
                 {
                     changed.Add("full moon near -> first quarter");
                     World.ForceLunarPhase(2);
