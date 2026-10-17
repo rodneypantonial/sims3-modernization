@@ -1,0 +1,156 @@
+[
+  {
+    "id": "bp-env-off",
+    "note": "Fresh baseline in the realistic test_env (winter/extreme cold -> spring, full moon -> first quarter): async installed, Mode 0",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 0,
+      "Discourage.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 30,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-env-on",
+    "note": "Same with async + job queue + design D on (0.12.4)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1,
+      "Discourage.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 30,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-env-on",
+    "note": "Isla Paradiso, realistic test_env, async + queue + D on",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1,
+      "Discourage.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 30,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-env-off",
+    "note": "Isla Paradiso, realistic test_env, async Mode 0 (first IP run of the queue + D build)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 0,
+      "Discourage.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 30,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-ab-routeasync",
+    "note": "In-load A/B: async Mode 1 on/off every 2 min, one load (rules out load-to-load noise)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1,
+      "Discourage.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 12,
+        "seed": 12345,
+        "ab": "routeasync",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 30,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-ab-routeasync",
+    "note": "In-load A/B: async Mode 1 on/off every 2 min, one load (rules out load-to-load noise)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1,
+      "Discourage.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 12,
+        "seed": 12345,
+        "ab": "routeasync",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 30,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  }
+]
