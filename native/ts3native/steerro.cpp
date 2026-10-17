@@ -478,6 +478,7 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     if (g_steerBroken) { ReleaseSRWLockShared(&g_ql); return SR_FB_STATE; }
     const LONG seq = g_qlSeq;
     t_inRo = true;
+    t_qlShared = 1;  // T-L2
     t_srFail = SR_OK;
     // the obstacle query (both of Locomotion's 0x82EDB0 calls: identical inputs): option record as 0x82EDB0 builds it
     __declspec(align(16)) u8 rec[0x30] = {};
@@ -504,6 +505,7 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     if (!why && t_srFail) why = t_srFail;
     if (!why && g_qlSeq != seq) { InterlockedIncrement(&ts3native_counters.steerSeqSkew); why = SR_FB_TRIP; }
     t_inRo = false;
+    t_qlShared = 0;
     ReleaseSRWLockShared(&g_ql);
     return why;
 }

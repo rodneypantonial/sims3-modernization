@@ -451,9 +451,12 @@ static void __cdecl VfEnter(int id, DWORD* slot) {
 }
 
 // For an owner stub that ran VfEnter first (routegate.cpp, rtsites.cpp, the terrain graveyard): the caller behind our leave thunk
+// (any open frame: probe P1b reads the slot of a caller further up, lotfd.cpp)
 static DWORD VfRealRet(const DWORD* slot) {
     const VfThread& t = t_vf;
-    return *slot == (DWORD)(uintptr_t)VfLeaveThunk && t.n && t.f[t.n - 1].slot == slot ? t.f[t.n - 1].ret : *slot;
+    if (*slot == (DWORD)(uintptr_t)VfLeaveThunk)
+        for (int i = t.n - 1; i >= 0; i--) if (t.f[i].slot == slot) return t.f[i].ret;
+    return *slot;
 }
 
 // docs/68 §6 rule 3: another section's stub owns this probe's address; it calls VfEnter(probe) itself (slot = index + 1)

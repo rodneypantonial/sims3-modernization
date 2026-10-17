@@ -3124,7 +3124,7 @@ static void TestSteerRO() {
                   offsetof(Ts3nCounters, steerShadow) == 0x10A8 && offsetof(Ts3nCounters, steerFb) == 0x10B4 &&
                   offsetof(Ts3nCounters, steerUntracked) == 0x1108 && offsetof(Ts3nCounters, caMode) == 0x1110 &&
                   offsetof(Ts3nCounters, caSimInJob) == 0x1114 && offsetof(Ts3nCounters, caQlHeld) == 0x112C &&
-                  sizeof(Ts3nCounters) == 1100 * 4, "v31 layout");
+                  sizeof(Ts3nCounters) >= 1100 * 4, "v31 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.steerReady, 0, offsetof(Ts3nCounters, caQlHeld) + 4 - offsetof(Ts3nCounters, steerReady));
     const DWORD me = GetCurrentThreadId();
@@ -3510,6 +3510,331 @@ static void TestSteerRO() {
     for (u8* f : fps) { _aligned_free(*(u8**)(f + 0x38)); _aligned_free(f); }
 }
 
+// --- design L1 and probe P1b (0.14.0, lotfd.cpp): clone rules on fakes, no writes, QL rules, hook dispatch, P1b keys, T-L3 ---
+static u64 g_fdSkew;
+static int g_fdCalls;
+static u64 __fastcall FkFd(const u8* p, void*, DWORD lo, DWORD hi, DWORD type, const u8** out) {  // stands for 0x631800
+    g_fdCalls++;
+    u64 r;
+    const u8* pt;
+    LtFrontDoor(p, lo, hi, type, &r, &pt);
+    if (out && pt) *out = pt;
+    return r + g_fdSkew;
+}
+static LONG __fastcall FkPortalAddRef(u8* o, void*) { return ++*(LONG*)(o + 0x70); }
+static LONG __fastcall FkPortalRelease(u8* o, void*) { return --*(LONG*)(o + 0x70); }
+static DWORD Fnv32(const void* p, size_t n) {
+    DWORD h = 2166136261u;
+    for (size_t i = 0; i < n; i++) h = (h ^ ((const u8*)p)[i]) * 16777619u;
+    return h;
+}
+
+static void TestLotFd() {
+    static_assert(offsetof(Ts3nCounters, ltReady) == 0x1130 && offsetof(Ts3nCounters, ltMode) == 0x1134 &&
+                  offsetof(Ts3nCounters, ltShadow) == 0x1138 && offsetof(Ts3nCounters, ltFb) == 0x1144 &&
+                  offsetof(Ts3nCounters, ltUs) == 0x115C && offsetof(Ts3nCounters, ltShadowMismatch) == 0x1168 &&
+                  offsetof(Ts3nCounters, ltQlHeldBlock) == 0x116C && offsetof(Ts3nCounters, portalRef) == 0x1170 &&
+                  offsetof(Ts3nCounters, p1bReady) == 0x1190 && offsetof(Ts3nCounters, p1bKey) == 0x1194 &&
+                  offsetof(Ts3nCounters, p1bN) == 0x1214 && offsetof(Ts3nCounters, p1bUs) == 0x1294 &&
+                  offsetof(Ts3nCounters, p1bOther) == 0x1314 && offsetof(Ts3nCounters, p1bNoFrame) == 0x1318 &&
+                  sizeof(Ts3nCounters) == 1223 * 4, "v32 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.ltReady, 0, offsetof(Ts3nCounters, p1bNoFrame) + 4 - offsetof(Ts3nCounters, ltReady));
+    const DWORD me = GetCurrentThreadId();
+    static DWORD simTid;
+    simTid = me;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    g_workerTid = me + 7;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+
+    // a lot table: P+0x48, buckets +0x4C (2 + the end slot), count +0x50; lots 0x10 (head of bucket 0), 0x12 (behind it),
+    // 0x13 (bucket 1; its node+0x10 holds another key); the active lot 0x99
+    static u8 p[0x200], wm[0x200], act[0x60], nodes[3][0x1A0], portals[3][0x80];
+    static DWORD bk[3], vt[2], vec[4];
+    static u8* wmSlot;
+    wmSlot = wm;
+    u8* const* savedWm = g_srWmSlot;
+    g_srWmSlot = &wmSlot;
+    *(u8**)(wm + 0xB0) = act;
+    *(DWORD*)(act + 0x48) = 0x99;
+    const DWORD keys[3] = {0x10, 0x12, 0x13};
+    for (int i = 0; i < 3; i++) {
+        *(DWORD*)nodes[i] = keys[i];
+        *(DWORD*)(nodes[i] + 0x10) = keys[i];
+    }
+    *(DWORD*)(nodes[2] + 0x10) = 0x77;
+    bk[0] = (DWORD)(uintptr_t)nodes[0];
+    *(u8**)(nodes[0] + 0x190) = nodes[1];
+    bk[1] = (DWORD)(uintptr_t)nodes[2];
+    bk[2] = 0x5E117E1;
+    *(DWORD**)(p + 0x4C) = bk;
+    *(DWORD*)(p + 0x50) = 2;
+    // lot 0x12's entry: 3 portals (the middle one NULL), front door indices +0x18 = 0, +0x1C = 2
+    u8* e = nodes[1] + 0x10;
+    vt[0] = (DWORD)(uintptr_t)FkPortalAddRef;
+    vt[1] = (DWORD)(uintptr_t)FkPortalRelease;
+    for (int i = 0; i < 3; i++) {
+        *(DWORD**)portals[i] = vt;
+        *(DWORD*)(portals[i] + 8) = 0x1000 + i;
+        *(DWORD*)(portals[i] + 0xC) = 0xA0 + i;
+        *(LONG*)(portals[i] + 0x70) = 1;
+        vec[i] = i == 1 ? 0 : (DWORD)(uintptr_t)portals[i];
+    }
+    *(DWORD**)(e + 0x44) = vec;
+    *(DWORD**)(e + 0x48) = vec + 3;
+    *(DWORD*)(e + 0x18) = 0;
+    *(DWORD*)(e + 0x1C) = 2;
+    const DWORD savedAdd = g_ltAddRef, savedRel = g_ltRelease;
+    g_ltAddRef = vt[0];
+    g_ltRelease = vt[1];
+    auto sum = [&] { return Fnv32(p, sizeof(p)) ^ Fnv32(nodes, sizeof(nodes)) ^ Fnv32(portals, sizeof(portals)) ^ Fnv32(vec, sizeof(vec)) ^ Fnv32(act, sizeof(act)); };
+    auto fd = [&](DWORD lo, DWORD hi, DWORD type, u64 want, const u8* wantPt) {
+        u64 r;
+        const u8* pt;
+        const DWORD before = sum();
+        const int why = LtFrontDoor(p, lo, hi, type, &r, &pt);
+        assert(sum() == before);  // the clone writes nothing (no refcount either)
+        if (!why) assert(r == want && pt == wantPt);
+        return why;
+    };
+    const u64 id0 = 0xA0ull << 32 | 0x1000, id2 = 0xA2ull << 32 | 0x1002;
+    assert(fd(0, 0, 0, 0, NULL) == 0 && fd(0xFFFFFFFF, 0xFFFFFFFF, 0, 0, NULL) == 0);  // Contains rejects
+    *(DWORD*)(act + 0x48) = 0x12;
+    assert(fd(0x12, 0, 0, 0, NULL) == 0);  // the active lot
+    *(DWORD*)(act + 0x48) = 0x99;
+    assert(fd(0x12, 0, 0, id2, portals[2]) == 0);  // type 0: +0x1C valid
+    assert(fd(0x12, 0, 1, id2, portals[2]) == 0 && fd(0x12, 0, 2, id0, portals[0]) == 0 && fd(0x12, 0, 3, 0, NULL) == 0);
+    assert(fd(0x12, 1, 0, 0, NULL) == 0 && fd(0x14, 0, 0, 0, NULL) == 0);  // chain miss (hi differs), chain end
+    assert(fd(0x13, 0, 0, 0, NULL) == 0);  // node+0x10 holds another key: Contains says no
+    *(DWORD*)(e + 0x1C) = 0xFFFFFFFF;
+    assert(fd(0x12, 0, 0, id0, portals[0]) == 0 && fd(0x12, 0, 1, 0, NULL) == 0);  // -1: type 0 takes +0x18, type 1 none
+    *(DWORD*)(e + 0x1C) = 3;
+    assert(fd(0x12, 0, 0, id0, portals[0]) == 0 && fd(0x12, 0, 1, 0, NULL) == 0);  // >= n: the same
+    *(DWORD*)(e + 0x18) = 1;
+    assert(fd(0x12, 0, 0, 0, NULL) == 0 && fd(0x12, 0, 2, 0, NULL) == 0);  // NULL portal
+    *(DWORD*)(e + 0x18) = 0xFFFFFFFF;
+    assert(fd(0x12, 0, 2, 0, NULL) == 0);
+    *(DWORD*)(e + 0x18) = 0;
+    *(DWORD*)(e + 0x1C) = 2;
+    assert(fd(0x10, 0, 0, 0, NULL) == 0);  // head of the chain, no portals
+    // doubts: slots that are not the count pair, a count below 1 (the original's Release would delete), no table, no active lot
+    vt[1] = (DWORD)(uintptr_t)FkPortalAddRef;
+    assert(fd(0x12, 0, 0, 0, NULL) == LT_FB_SHAPE);
+    vt[1] = (DWORD)(uintptr_t)FkPortalRelease;
+    *(LONG*)(portals[2] + 0x70) = 0;
+    assert(fd(0x12, 0, 0, 0, NULL) == LT_FB_SHAPE);
+    *(LONG*)(portals[2] + 0x70) = 1;
+    *(DWORD*)(p + 0x50) = 0;
+    assert(fd(0x12, 0, 0, 0, NULL) == LT_FB_SHAPE);
+    *(DWORD*)(p + 0x50) = 2;
+    *(u8**)(wm + 0xB0) = NULL;
+    assert(fd(0x12, 0, 0, 0, NULL) == LT_FB_NOWM);
+    *(u8**)(wm + 0xB0) = act;
+    wmSlot = NULL;
+    assert(fd(0x12, 0, 0, 0, NULL) == LT_FB_NOWM);
+    wmSlot = wm;
+
+    // QL rules: never nested (QL exclusive or shared already held on this thread), never with a lost writer frame; T-L2 flag
+    // set only inside the hold
+    u64 r;
+    const u8* pt;
+    assert(LtClone(p, 0x12, 0, 0, &r, &pt) == LT_OK && r == id2 && t_qlShared == 0 && TryAcquireSRWLockExclusive(&g_ql));
+    ReleaseSRWLockExclusive(&g_ql);
+    t_qlDepth = 1;
+    assert(LtClone(p, 0x12, 0, 0, &r, &pt) == LT_FB_NESTED && r == 0);
+    t_qlDepth = 0;
+    t_qlShared = 1;
+    assert(LtClone(p, 0x12, 0, 0, &r, &pt) == LT_FB_NESTED);
+    t_qlShared = 0;
+    g_steerBroken = 1;
+    assert(LtClone(p, 0x12, 0, 0, &r, &pt) == LT_FB_BROKEN && TryAcquireSRWLockExclusive(&g_ql));
+    ReleaseSRWLockExclusive(&g_ql);
+    g_steerBroken = 0;
+    // T-L2: a Lock_Acquire while this thread holds QL shared is counted
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = [](void*, void*, const DWORD*) -> LONG { return 1; };
+    static const DWORD inf = 0xFFFFFFFF;
+    static u8 otherLock[0x28];
+    t_qlShared = 1;
+    LockAcquireHook(otherLock, NULL, &inf);
+    t_qlShared = 0;
+    LockAcquireHook(otherLock, NULL, &inf);
+    assert(k.ltQlHeldBlock == 1);
+    g_lockOrig = savedLock;
+
+    // the hook: switches off, not the owner, no job, a job (read-only answer), each fall-back
+    const FdFn savedFd = g_fdOrig;
+    g_fdOrig = FkFd;
+    g_fdCalls = 0;
+    const u8* out = NULL;
+    g_async.owner = me;
+    assert(FdHook(p, NULL, 0x12, 0, 0, &out) == id2 && g_fdCalls == 1 && k.ltCalls == 0);  // switches off
+    k.ltMode = 1;
+    g_async.owner = me + 1;
+    assert(FdHook(p, NULL, 0x12, 0, 0, &out) == id2 && g_fdCalls == 2 && k.ltCalls == 0);
+    g_async.owner = me;
+    g_async.state = A_IDLE;
+    assert(FdHook(p, NULL, 0x12, 0, 0, &out) == id2 && g_fdCalls == 3 && k.ltCalls == 1 && k.ltShadowRuns == 0);
+    g_async.state = A_RUNNING;
+    out = NULL;
+    assert(FdHook(p, NULL, 0x12, 0, 0, &out) == id2 && g_fdCalls == 3 && k.ltTaken == 1 && out == portals[2]);
+    assert(FdHook(p, NULL, 0x12, 0, 3, NULL) == 0 && g_fdCalls == 3 && k.ltTaken == 2);
+    g_inInvoke = 1;
+    assert(FdHook(p, NULL, 0x12, 0, 0, NULL) == id2 && g_fdCalls == 4 && k.ltFb[LT_FB_STATE - 1] == 1);
+    g_inInvoke = 0;
+    k.rgOwnerTid = (LONG)me;
+    assert(FdHook(p, NULL, 0x12, 0, 0, NULL) == id2 && g_fdCalls == 5 && k.ltFb[LT_FB_STATE - 1] == 2);
+    k.rgOwnerTid = 0;
+    t_rg.n = 1;  // a gate frame open on this thread
+    assert(FdHook(p, NULL, 0x12, 0, 0, NULL) == id2 && g_fdCalls == 6 && k.ltFb[LT_FB_STATE - 1] == 3);
+    t_rg.n = 0;
+    t_qlDepth = 1;
+    assert(FdHook(p, NULL, 0x12, 0, 0, NULL) == id2 && g_fdCalls == 7 && k.ltFb[LT_FB_NESTED - 1] == 1);
+    t_qlDepth = 0;
+    *(LONG*)(portals[2] + 0x70) = 0;
+    FdHook(p, NULL, 0x12, 0, 0, NULL);  // (the fake game call refuses it too)
+    assert(g_fdCalls == 8 && k.ltFb[LT_FB_SHAPE - 1] == 1);
+    *(LONG*)(portals[2] + 0x70) = 1;
+    // QL held exclusive by a worker writer: try fails, the game's call
+    HANDLE held = CreateEventW(NULL, TRUE, FALSE, NULL), go = CreateEventW(NULL, TRUE, FALSE, NULL);
+    struct Hold { HANDLE held, go; } h = {held, go};
+    HANDLE th = CreateThread(NULL, 0, [](void* a) -> DWORD {
+        Hold* hh = (Hold*)a;
+        AcquireSRWLockExclusive(&g_ql);
+        SetEvent(hh->held);
+        WaitForSingleObject(hh->go, 5000);
+        ReleaseSRWLockExclusive(&g_ql);
+        return 0;
+    }, &h, 0, NULL);
+    WaitForSingleObject(held, 5000);
+    assert(LtClone(p, 0x12, 0, 0, &r, &pt) == LT_FB_TRY);
+    assert(FdHook(p, NULL, 0x12, 0, 0, NULL) == id2 && g_fdCalls == 9 && k.ltFb[LT_FB_TRY - 1] == 1);
+    SetEvent(go);
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    CloseHandle(held);
+    CloseHandle(go);
+    // shadow (no job): the game's call, then the clone; a different answer is counted, *out compared with what the game left
+    k.ltMode = 0;
+    k.ltShadow = 1;
+    assert(FdHook(p, NULL, 0x12, 0, 0, NULL) == id2 && g_fdCalls == 10 && k.ltFb[LT_FB_TRY - 1] == 1);  // job: game only
+    g_async.state = A_IDLE;
+    out = (const u8*)(uintptr_t)0x1234;
+    assert(FdHook(p, NULL, 0x14, 0, 0, &out) == 0 && out == (const u8*)(uintptr_t)0x1234 && g_fdCalls == 11);
+    assert(FdHook(p, NULL, 0x12, 0, 0, &out) == id2 && out == portals[2] && g_fdCalls == 12);
+    assert(k.ltShadowRuns == 2 && k.ltShadowMismatch == 0 && g_rgOffSimOpen == 0);
+    g_fdSkew = 1;
+    FdHook(p, NULL, 0x12, 0, 0, NULL);
+    assert(k.ltShadowRuns == 3 && k.ltShadowMismatch == 1);
+    g_fdSkew = 0;
+    k.ltShadow = 0;
+    g_fdOrig = savedFd;
+
+    // P1b: second frames at the fixed offsets of the four gate-12 keys, the ebp frame of the gate-0 key
+    DWORD st[48] = {};
+    st[37] = 0x0080CF36;  // slot[7]
+    P1bNote(12, 0x0062F782, &st[30], 100);
+    P1bNote(12, 0x0062F782, &st[30], 50);
+    assert(k.p1bKey[0] == (LONG)(1u << 24 | 0x80CF36) && k.p1bN[0] == 2 && k.p1bUs[0] == 150);
+    st[34] = 0x0076F15D;  // slot[4]
+    P1bNote(12, 0x0062FB74, &st[30], 1);
+    st[34] = 0x00788373;
+    P1bNote(12, 0x00631814, &st[30], 1);
+    st[39] = 0x00634F15;  // slot[9]
+    P1bNote(12, 0x00631F40, &st[30], 1);
+    assert(k.p1bKey[1] == (LONG)(2u << 24 | 0x76F15D) && k.p1bKey[2] == (LONG)(3u << 24 | 0x788373) &&
+           k.p1bKey[3] == (LONG)(4u << 24 | 0x634F15));
+    st[24] = (DWORD)(uintptr_t)&st[40];  // slot[-6] = ebp of 0x62EF30; [ebp + 4] = its return address
+    st[41] = 0x0062F3D0;
+    P1bNote(0, 0x0062EF7A, &st[30], 1);
+    assert(k.p1bKey[4] == (LONG)(5u << 24 | 0x62F3D0) && k.p1bN[4] == 1);
+    st[24] = (DWORD)(uintptr_t)&st[10];  // ebp below the slot: no frame
+    P1bNote(0, 0x0062EF7A, &st[30], 1);
+    assert(k.p1bNoFrame == 1);
+    P1bNote(0, 0x0062F782, &st[30], 1);  // a gate-12 key seen at another gate, an unknown key: nothing
+    P1bNote(12, 0x00123456, &st[30], 1);
+    st[37] = 0x10001000;  // a return address outside the exe
+    P1bNote(12, 0x0062F782, &st[30], 1);
+    assert(k.p1bKey[5] == (LONG)(1u << 24 | 0xFFFFFF) && !k.p1bKey[6] && k.p1bNoFrame == 1);
+    for (DWORD i = 0; i < 32; i++) {  // the table fills, then p1bOther
+        st[37] = 0x00500000 + i;
+        P1bNote(12, 0x0062F782, &st[30], 1);
+    }
+    assert(k.p1bOther == 6 && k.p1bKey[31] == (LONG)(1u << 24 | 0x500019));
+    // through the gate stub's entry: an enforced gate-12 wait during a job is keyed by its second frame too
+    memset(k.p1bKey, 0, sizeof(k.p1bKey) * 3 + 8);
+    {
+        const HANDLE savedDone = g_asyncDone, savedInv = g_invReady;
+        g_lockOrig = RgTryAcquire;
+        g_rgRelOrig = RgFakeRelease;
+        InitializeCriticalSection(&g_rgFakeCs);
+        g_asyncDone = CreateEventW(NULL, FALSE, FALSE, NULL);
+        g_invReady = CreateEventW(NULL, FALSE, FALSE, NULL);
+        g_enfHeld = CreateEventW(NULL, TRUE, FALSE, NULL);
+        k.rgReady = 7;
+        k.rgEnforce = 1;
+        g_async.lock = g_rgLockObj;
+        g_rgLock = g_rgLockObj;
+        g_p1bOn = 1;
+        st[30] = 0x0062FB74;
+        st[34] = 0x0080D798;
+        HANDLE w = EnfStartWorker();
+        RgEnter(12, &st[30]);
+        assert(k.p1bKey[0] == (LONG)(2u << 24 | 0x80D798) && k.p1bN[0] == 1 && k.p1bUs[0] >= 10000 && t_rg.n == 1);
+        assert(RgLeave() == 0x0062FB74 && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
+        EnfJoin(w);
+        g_p1bOn = 0;
+        g_async.state = A_IDLE;
+        g_async.lock = NULL;
+        g_rgLock = NULL;
+        k.rgEnforce = 0;
+        k.rgReady = 0;
+        k.rgOwnerTid = 0;
+        g_lockOrig = savedLock;
+        CloseHandle(g_asyncDone);
+        CloseHandle(g_invReady);
+        CloseHandle(g_enfHeld);
+        g_asyncDone = savedDone;
+        g_invReady = savedInv;
+        DeleteCriticalSection(&g_rgFakeCs);
+    }
+
+    // T-L3: the counting thunks in the vtable slots, by thread, during a job only
+    static u8 portal[0x80];
+    static DWORD pvt[2];
+    pvt[0] = vt[0];
+    pvt[1] = vt[1];
+    assert(InstallPortalRefThunks(pvt) && pvt[0] == (DWORD)(uintptr_t)PortalAddRefThunk);
+    assert(!InstallPortalRefThunks(pvt));  // swapped already: refused
+    *(DWORD**)portal = pvt;
+    *(LONG*)(portal + 0x70) = 1;
+    typedef LONG(__fastcall * RefFn)(u8*, void*);
+    g_async.state = A_RUNNING;
+    assert(((RefFn)(uintptr_t)pvt[0])(portal, NULL) == 2 && ((RefFn)(uintptr_t)pvt[1])(portal, NULL) == 1);
+    assert(k.portalRef[0] == 1 && k.portalRef[4] == 1);
+    simTid = me + 3;
+    g_workerTid = me;
+    t_qlDepth = 1;
+    ((RefFn)(uintptr_t)pvt[0])(portal, NULL);
+    t_qlDepth = 0;
+    ((RefFn)(uintptr_t)pvt[1])(portal, NULL);
+    g_workerTid = me + 7;
+    ((RefFn)(uintptr_t)pvt[0])(portal, NULL);
+    g_async.state = A_IDLE;
+    ((RefFn)(uintptr_t)pvt[0])(portal, NULL);
+    assert(k.portalRef[1] == 1 && k.portalRef[6] == 1 && k.portalRef[3] == 1 && *(LONG*)(portal + 0x70) == 3);
+    assert(k.portalRef[0] + k.portalRef[1] + k.portalRef[2] + k.portalRef[3] == 3);
+
+    g_ltAddRef = savedAdd;
+    g_ltRelease = savedRel;
+    g_srWmSlot = savedWm;
+    g_workerTid = savedWorker;
+    g_async.owner = 0;
+    k.ltMode = 0;
+    simTid = 0;
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -3554,6 +3879,7 @@ int main() {
     TestG11CloseBy();
     TestDiscourage();
     TestSteerRO();
+    TestLotFd();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

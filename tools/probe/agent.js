@@ -946,6 +946,12 @@ rpc.exports = {
       'steerSeqSkew', 'steerUntracked', // 0.13.0: design S2 (+0x10A0..)
       'caReady', 'caMode', ...['FEB848', 'FEB970', 'FEBD10', 'FEBE38'].map(n => `caSimInJob${n}`), 'caWaits', 'caWaitUs',
       'caQlHeld'); // 0.13.0: fix C-A (+0x110C..)
+    if (c.readS32() >= 32) f.push('ltReady', 'ltMode', 'ltShadow', 'ltCalls', 'ltTaken',
+      ...['State', 'Nested', 'NoWm', 'QlBusy', 'Shape', 'Broken'].map(n => `ltFb${n}`), 'ltUs', 'ltMaxUs', 'ltShadowRuns',
+      'ltShadowMismatch', 'ltQlHeldBlock',
+      ...['AddRef', 'Release'].flatMap(o => ['Sim', 'WorkerInQl', 'WorkerNoQl', 'Other'].map(t => `portalRef${o}${t}`)),
+      'p1bReady', ...['p1bKey', 'p1bN', 'p1bUs'].flatMap(n => [...Array(32).keys()].map(i => `${n}_${i}`)), 'p1bOther',
+      'p1bNoFrame'); // 0.14.0: design L1 + probe P1b (+0x1130..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

@@ -54,6 +54,8 @@ static volatile LONG g_rgVf[RG_SITES];  // Verify probe index + 1 counted from i
 
 static void __cdecl VfEnter(int id, DWORD* slot);  // verify.cpp
 static DWORD VfRealRet(const DWORD* slot);          // verify.cpp: the caller behind a Verify leave thunk in *slot
+static volatile LONG g_p1bOn;                                     // lotfd.cpp: probe P1b
+static void P1bNote(int site, DWORD key, const DWORD* slot, LONG us);  // lotfd.cpp
 
 // rel: what the leave undoes (S3b): RG_REL_LOCK releases `lock`, RG_REL_QT leaves g_qtCs, RG_REL_BUSY drops rtBusy,
 // RG_REL_OFFSIM drops g_rgOffSimOpen
@@ -210,10 +212,12 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
                 static const DWORD kInfinite = 0xFFFFFFFF;
                 LARGE_INTEGER t0;
                 QueryPerformanceCounter(&t0);
-                t_waitKey = VfRealRet(slot);  // P1 (docs/84 §4): gate waits keyed by the leaf's caller, not the site
+                const DWORD key = VfRealRet(slot);
+                t_waitKey = key;  // P1 (docs/84 §4): gate waits keyed by the leaf's caller, not the site
                 LockAcquireHook(lock, NULL, &kInfinite);  // the owner pumps the job's managed calls while it waits
                 t_waitKey = 0;
                 const LONG us = UsSince(t0);
+                if (g_p1bOn) P1bNote(site, key, slot, us);  // P1b: and by the caller's caller
                 InterlockedIncrement(&k.rgGateWaits);
                 InterlockedExchangeAdd(&k.rgGateWaitUs, us);
                 Max(&k.rgGateWaitMaxUs, us);

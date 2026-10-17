@@ -9,7 +9,10 @@
 //   C. installs the 12 worker writer stubs on the mapped W1-W6 prologues (the bytes must match) and runs the game's
 //      Footprint_EnsureLevelPolygons 0x80E5B0 through its stub on a "worker" thread: QL is held exclusive inside, released
 //      after; while it is held the hook falls back (QL busy) and still answers the same ids;
-//   D. checks the lot transforms 0x62ED40 / 0x62EF30 against SrXform bit for bit.
+//   D. checks the lot transforms 0x62ED40 / 0x62EF30 against SrXform bit for bit;
+//   E. design L1 (lotfd.cpp, docs/84 §4.6): the game's LotRouting_FrontDoorPortal 0x631800 vs LtFrontDoor on random lot
+//      tables (EDX:EAX, *out, portal counts unchanged; AddRef == Release through the T-L3 thunks in vtable 0xFED048), then the
+//      L1 detour on the mapped 0x631800 (job: clone, else the game's code), shadow mode, and QL busy -> the game's code.
 // Built by build.cmd, not run there (needs the exe):  out\steerro-test.exe ["<path>\TS3W.exe"] [cases, default 400] [seed]
 #define TS3NATIVE_NO_DLLMAIN
 #include "ts3native.cpp"
@@ -706,6 +709,153 @@ int main(int argc, char** argv) {
         g_async.state = A_IDLE;
         assert(g_caAcq == 1 && k.caSimInJob[0] == 1);
         printf("C-A: the game's 0x80E5B0 on the sim thread during a job took +0x918 before marking the level valid, released on return\n");
+    }
+    // E. design L1 (lotfd.cpp): the game's 0x631800 vs LtFrontDoor on random lot tables, then the L1 detour on it, with the
+    // T-L3 counting thunks in the game's portal vtable 0xFED048 (the game's own AddRef 0x64E8E0 / Release 0x64E8F0 behind them)
+    {
+        assert(Matches((const void*)(uintptr_t)LT_FD, kFdPro, sizeof(kFdPro)));
+        assert(InstallPortalRefThunks((DWORD*)(uintptr_t)LT_PORTAL_VT));
+        static u8 fwm[0x200], fact[0x60];
+        *(u8**)(uintptr_t)0x011ECBC4 = fwm;
+        *(u8**)(fwm + 0xB0) = fact;
+        struct FdLot { DWORD lo, hi; };
+        static FdLot lots[64];
+        static u8* portals[64 * 5];
+        static LONG counts[64 * 5];
+        auto build = [&](int* nLots, int* nPortals) -> u8* {
+            u8* p = (u8*)A(0x200);
+            const DWORD cnt = 1 + Rnd(16);
+            DWORD* bk = (DWORD*)A((cnt + 1) * 4);
+            bk[cnt] = kSentinel;
+            *(DWORD**)(p + 0x4C) = bk;
+            *(DWORD*)(p + 0x50) = cnt;
+            *nLots = 1 + Rnd(64);
+            *nPortals = 0;
+            for (int i = 0; i < *nLots; i++) {
+                lots[i].lo = 1 + Rnd(cnt * 4) + (DWORD)i * 0x100;  // distinct, several per bucket
+                lots[i].hi = Rnd(4) ? 0 : Rnd(3);
+                u8* node = (u8*)A(0x200);
+                *(DWORD*)node = lots[i].lo, *(DWORD*)(node + 4) = lots[i].hi;
+                u8* e = node + 0x10;
+                *(DWORD*)e = Rnd(40) ? lots[i].lo : lots[i].lo + 1;  // rarely a node whose entry holds another key
+                *(DWORD*)(e + 4) = lots[i].hi;
+                const int n = (int)Rnd(5);
+                if (n) {
+                    DWORD* v = (DWORD*)A(4 * n);
+                    for (int j = 0; j < n; j++) {
+                        if (Rnd(6) == 0) continue;  // a NULL slot
+                        u8* pt = (u8*)A(0x80);
+                        *(DWORD*)pt = LT_PORTAL_VT;
+                        *(DWORD*)(pt + 8) = Rnd(0xFFFFFF) * 7, *(DWORD*)(pt + 0xC) = Rnd(0xFFFF);
+                        *(LONG*)(pt + 0x70) = 1 + (LONG)Rnd(3);
+                        portals[*nPortals] = pt;
+                        counts[(*nPortals)++] = *(LONG*)(pt + 0x70);
+                        v[j] = (DWORD)(uintptr_t)pt;
+                    }
+                    *(DWORD**)(e + 0x44) = v, *(DWORD**)(e + 0x48) = v + n;
+                }
+                *(DWORD*)(e + 0x18) = Rnd(4) ? Rnd(n + 2) : 0xFFFFFFFF;  // sometimes n or n + 1: out of range
+                *(DWORD*)(e + 0x1C) = Rnd(4) ? Rnd(n + 2) : 0xFFFFFFFF;
+                const DWORD b = lots[i].lo % cnt;
+                *(DWORD*)(node + 0x190) = bk[b];
+                bk[b] = (DWORD)(uintptr_t)node;
+            }
+            *(DWORD*)(fact + 0x48) = Rnd(8) ? 0x77777777 : lots[Rnd(*nLots)].lo;  // sometimes a table lot is the active lot
+            *(DWORD*)(fact + 0x4C) = Rnd(8) ? 0 : lots[0].hi;
+            return p;
+        };
+        auto pick = [&](int nLots, DWORD* lo, DWORD* hi) {
+            const DWORD r = Rnd(20);
+            if (r == 0) *lo = *hi = 0;
+            else if (r == 1) *lo = *hi = 0xFFFFFFFF;
+            else if (r == 2) { *lo = *(DWORD*)(fact + 0x48); *hi = *(DWORD*)(fact + 0x4C); }
+            else if (r < 6) { *lo = Rnd(0x10000); *hi = Rnd(2); }  // mostly not in the table
+            else { const FdLot& l = lots[Rnd(nLots)]; *lo = l.lo; *hi = l.hi; }
+        };
+        typedef u64(__fastcall * GameFdFn)(const u8*, void*, DWORD, DWORD, DWORD, const u8**);
+        const u8* const kOutMark = (const u8*)(uintptr_t)0x0BAD0BAD;
+        g_async.owner = me;
+        long cmp = 0, withDoor = 0, perType[5] = {};
+        for (int c = 0; c < cases * 5; c++) {
+            int nLots, nPortals;
+            const u8* p = build(&nLots, &nPortals);
+            for (int q = 0; q < 8; q++) {
+                DWORD lo, hi;
+                pick(nLots, &lo, &hi);
+                const DWORD type = Rnd(5);  // 3 and 4: no door
+                const u8* out1 = kOutMark;
+                const bool withOut = Rnd(2) != 0;  // the IC passes NULL; the out path is checked anyway
+                g_async.state = A_RUNNING;  // T-L3 counts only during a job
+                const u64 r1 = ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, type, withOut ? &out1 : NULL);
+                g_async.state = A_IDLE;
+                for (int i = 0; i < nPortals; i++) assert(*(LONG*)(portals[i] + 0x70) == counts[i]);  // the game's net change is 0
+                u64 r2;
+                const u8* pt;
+                assert(LtFrontDoor(p, lo, hi, type, &r2, &pt) == LT_OK);
+                assert(r1 == r2 && out1 == (withOut && pt ? pt : kOutMark) && (pt || r2 == 0));
+                cmp++;
+                withDoor += pt != NULL;
+                perType[type] += pt != NULL;
+            }
+        }
+        printf("E: game 0x631800 vs clone: %ld calls, all equal; with a door %ld (type 0 %ld, 1 %ld, 2 %ld); portal AddRef %ld = Release %ld\n",
+               cmp, withDoor, perType[0], perType[1], perType[2], k.portalRef[0], k.portalRef[4]);
+        assert(withDoor > cmp / 10 && perType[3] == 0 && perType[4] == 0 && k.portalRef[0] == withDoor && k.portalRef[4] == withDoor);
+        // the L1 detour on the mapped 0x631800: job -> clone (no AddRef/Release), no job -> the game's code; shadow; QL busy
+        g_fdOrig = (FdFn)InstallDetour("LotRouting_FrontDoorPortal", LT_FD, kFdPro, sizeof(kFdPro), (void*)FdHook);
+        assert(g_fdOrig);
+        k.ltMode = 1;
+        const LONG ref0 = k.portalRef[0];
+        long ltTaken = 0;
+        for (int c = 0; c < cases; c++) {
+            int nLots, nPortals;
+            const u8* p = build(&nLots, &nPortals);
+            DWORD lo, hi;
+            pick(nLots, &lo, &hi);
+            const DWORD type = Rnd(3);
+            const LONG t0 = k.ltTaken;
+            g_async.state = A_RUNNING;
+            const u64 a = ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, type, NULL);
+            g_async.state = A_IDLE;
+            const u64 b = ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, type, NULL);
+            assert(a == b && k.ltTaken == t0 + 1);
+            ltTaken++;
+        }
+        assert(k.portalRef[0] == ref0);  // read-only answers took no reference
+        k.ltShadow = 1;
+        for (int c = 0; c < cases; c++) {
+            int nLots, nPortals;
+            const u8* p = build(&nLots, &nPortals);
+            DWORD lo, hi;
+            pick(nLots, &lo, &hi);
+            const u8* o = kOutMark;
+            ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, Rnd(4), &o);
+        }
+        assert(k.ltShadowRuns == cases && k.ltShadowMismatch == 0 && g_rgOffSimOpen == 0);
+        // a worker writer holds QL: the hook falls back to the game's code, same answer
+        g_wIn = CreateEventW(NULL, FALSE, FALSE, NULL);
+        g_wGo = CreateEventW(NULL, FALSE, FALSE, NULL);
+        HANDLE qh = CreateThread(NULL, 0, [](void*) -> DWORD {
+            AcquireSRWLockExclusive(&g_ql);
+            SetEvent(g_wIn);
+            WaitForSingleObject(g_wGo, 5000);
+            ReleaseSRWLockExclusive(&g_ql);
+            return 0;
+        }, NULL, 0, NULL);
+        WaitForSingleObject(g_wIn, INFINITE);
+        int nLots, nPortals;
+        const u8* p = build(&nLots, &nPortals);
+        const DWORD lo = lots[0].lo, hi = lots[0].hi;
+        g_async.state = A_RUNNING;
+        const u64 a = ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, 0, NULL);
+        g_async.state = A_IDLE;
+        SetEvent(g_wGo);
+        WaitForSingleObject(qh, INFINITE);
+        CloseHandle(qh);
+        assert(k.ltFb[LT_FB_TRY - 1] == 1 && a == ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, 0, NULL));
+        printf("E: L1 hook %ld read-only answers equal to the game's; shadow %ld runs, 0 mismatches; QL busy -> game's call\n", ltTaken,
+               k.ltShadowRuns);
+        k.ltMode = k.ltShadow = 0;
     }
     printf("visitor branches: masked %ld, leaf %ld, children %ld\n", g_srVisitKind[0], g_srVisitKind[1], g_srVisitKind[2]);
     printf("steerro-test ok\n");

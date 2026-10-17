@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.13.0"
+#define TS3NATIVE_VERSION "0.14.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1100 int32 (v31).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1223 int32 (v32).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -602,8 +602,31 @@ struct Ts3nCounters {
     LONG caWaits;                 // +0x1124, of those that took +0x918 (waited for the job)
     LONG caWaitUs;                // +0x1128
     LONG caQlHeld;                // +0x112C, would have waited while this thread held QL (not taken; must stay 0)
+    // v32: design L1 (read-only LotRouting_FrontDoorPortal 0x631800) and probe P1b (docs/84 §4.6), lotfd.cpp
+    LONG ltReady;                 // +0x1130, 1 = the L1 detour on 0x631800 is in place ([LotFrontDoorRO] Enabled=1)
+    volatile LONG ltMode;         // +0x1134, switch: 1 = while a job runs, answer from the read-only clone
+    volatile LONG ltShadow;       // +0x1138, switch: 1 = with no job running, the game's call then the clone, compared
+    LONG ltCalls;                 // +0x113C, owner-thread entries with a switch on
+    LONG ltTaken;                 // +0x1140, read-only answers during a job (no +0x918 wait)
+    LONG ltFb[6];                 // +0x1144, fall-backs to the game's call: state, nested QL, no world manager / active lot,
+                                  //          QL busy, shape (table, portal vtable or count), QL frames lost (broken)
+    LONG ltUs;                    // +0x115C
+    LONG ltMaxUs;                 // +0x1160
+    LONG ltShadowRuns;            // +0x1164
+    LONG ltShadowMismatch;        // +0x1168, T-L4: EDX:EAX or *out differ from the game's (must stay 0)
+    LONG ltQlHeldBlock;           // +0x116C, T-L2: Lock_Acquire, host or managed call while this thread holds QL shared (= 0)
+    LONG portalRef[8];            // +0x1170, T-L3: portal AddRef (0..3) / Release (4..7) through vtable 0xFED048 during a job,
+                                  //          by thread: sim, worker inside a QL writer stub, worker outside, other
+    LONG p1bReady;                // +0x1190, 1 = [ProbeP1b] Enabled=1
+    LONG p1bKey[32];              // +0x1194, gate waits by second frame: (first-key index 1-5) << 24 | caller's return address
+                                  //          (0xFFFFFF = outside the exe); 1 0x62F782, 2 0x62FB74, 3 0x631814, 4 0x631F40 (gate
+                                  //          12), 5 0x62EF7A (gate 0)
+    LONG p1bN[32];                // +0x1214
+    LONG p1bUs[32];               // +0x1294
+    LONG p1bOther;                // +0x1314, table full
+    LONG p1bNoFrame;              // +0x1318, a known first key whose second frame could not be read (gate 0: bad ebp)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -713,6 +736,13 @@ static LONG UsSince(LARGE_INTEGER t0) {
 
 static void Max(LONG* m, LONG v) {
     for (LONG o; v > (o = *m) && InterlockedCompareExchange(m, v, o) != o;) {}
+}
+
+// T-L2 (docs/84 §4.4): set while this thread holds QL shared (S2 and L1 clones); a lock, host or managed call then could
+// wait for a job that needs QL exclusive (deadlock), so it must never happen
+static __declspec(thread) LONG t_qlShared;
+static inline void QlSharedTrip() {
+    if (t_qlShared) InterlockedIncrement(&ts3native_counters.ltQlHeldBlock);
 }
 
 // --- Route search budget (docs/11 Q3, docs/15 phase 4) ---
@@ -983,6 +1013,7 @@ static void* Proxy(InvokeJob& v) {
 
 // In the runtime_invoke slot: every thread but the worker goes straight to the original.
 static void* __cdecl InvokeHook(void* method, void* obj, void** params, void** exc) {
+    QlSharedTrip();
     if (!ForCaller()) return g_invokeOrig(method, obj, params, exc);
     InvokeJob v = {{method, obj, params, exc}, NULL, NULL};
     return Proxy(v);
@@ -990,6 +1021,7 @@ static void* __cdecl InvokeHook(void* method, void* obj, void** params, void** e
 
 // Detour of 0xD75FA0: the same for the whole host delegate call (boxing and EA's task-id guard included).
 static void* __fastcall HostCallHook(void* self, void* edx, void* out, void* a2, void* a3, void* a4) {
+    QlSharedTrip();
     if (!ForCaller()) return g_hostCallOrig(self, edx, out, a2, a3, a4);
     InvokeJob v = {{out, a2, a3, a4}, self, NULL};
     return Proxy(v);
@@ -1393,6 +1425,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
 // [RouteGate] (routegate.cpp) owner tracking for world+0x918: success returns the recursion count (> 0), -1/-2 = failed
 static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
+    QlSharedTrip();
     // H6 borrow rule: the owner runs a callback for the job while the worker, holding the job's lock, waits in it; an acquire
     // of that lock here is nested in the job, as it was when the plan ran on this thread. Waiting would deadlock.
     if (lock == g_async.lock && g_inInvoke && g_async.state == A_RUNNING && GetCurrentThreadId() == g_async.owner) {
@@ -1543,6 +1576,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "rtsites.cpp"
 #include "discourage.cpp"
 #include "steerro.cpp"
+#include "lotfd.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -1603,6 +1637,8 @@ static void Run(HMODULE self) {
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
         InstallDiscourage(ini);
         InstallSteerRO(ini);
+        InstallLotFd(ini);
+        InstallLotFd(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
