@@ -99,6 +99,19 @@ for (const s of r.steps ?? []) {
   if (!res.ok && !s.optional) { console.log('FAIL: step failed'); process.exit(1); }
   if (res.ok) prev = res.result;
   if (s.waitS) await sleep(s.waitS * 1000);
+  // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
+  // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17)
+  if (s.until) {
+    const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path.split('.').reduce((x, k) => x?.[k], o);
+    const ok = (res: any) => res?.ok && u.all.every((c: any) => { const v = get(res.result, c.path);
+      return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost : !!v; });
+    let last: any = null;
+    while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
+      if (Date.now() - t0 > (u.maxS ?? 300) * 1000) { console.log(`${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify(last?.result ?? last?.error).slice(0, 200)}`); process.exit(1); }
+      await sleep((u.everyS ?? 5) * 1000);
+    }
+    console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(last.result).slice(0, 160)}`);
+  }
   await mem(`after ${s.cmd}`);
 }
 

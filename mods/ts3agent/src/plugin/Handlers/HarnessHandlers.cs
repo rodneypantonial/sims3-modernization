@@ -515,11 +515,13 @@ namespace Ts3Agent
         static object TestEnv(Args a)
         {
             Dictionary<string, object> r = Util.Obj();
-            bool fixedMode = a.Str("mode", "realistic").ToLowerInvariant() == "fixed";
+            string mode = a.Str("mode", "realistic").ToLowerInvariant();
+            bool fixedMode = mode == "fixed", readOnly = mode == "read"; // read: report only (polling)
             List<object> changed = new List<object>();
             if (GameUtils.IsInstalled(ProductVersion.EP8))
             {
-                if (fixedMode)
+                if (readOnly) { }
+                else if (fixedMode)
                 {
                     string s = a.Str("season", "summer").ToLowerInvariant();
                     Season season = s == "fall" ? Season.Fall : s == "winter" ? Season.Winter : s == "spring" ? Season.Spring : Season.Summer;
@@ -545,11 +547,13 @@ namespace Ts3Agent
                 r["season"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason.ToString();
                 r["weather"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentWeather.ToString();
                 r["temperature"] = Sims3.Gameplay.Seasons.SeasonsManager.Temperature;
+                r["snow_level"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSnowLevel.ToString();
             }
             else r["season"] = "Seasons (EP8) not installed";
             if (GameUtils.IsInstalled(ProductVersion.EP7))
             {
-                if (fixedMode)
+                if (readOnly) { }
+                else if (fixedMode)
                 {
                     int phase = (int)a.Long("moon_phase", 2);
                     if (phase < 0 || phase > 7) throw new McpException("moon_phase must be 0..7");

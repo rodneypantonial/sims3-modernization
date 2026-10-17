@@ -2942,8 +2942,30 @@
         "args": {
           "speed": "ultra"
         },
-        "waitS": 240,
-        "note": "warm up, melt snow on the ground"
+        "waitS": 10,
+        "note": "warm up until 35 degrees, no snow on the ground, sunny (polled every 5 s, max 5 min)",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
       },
       {
         "cmd": "test_env",
@@ -3014,7 +3036,19 @@
         "args": {
           "name": "Baseline-BP-Spring"
         },
-        "waitS": 90
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
       }
     ]
   },
@@ -3047,8 +3081,30 @@
         "args": {
           "speed": "ultra"
         },
-        "waitS": 240,
-        "note": "warm up, melt snow on the ground"
+        "waitS": 10,
+        "note": "warm up until 35 degrees, no snow on the ground, sunny (polled every 5 s, max 5 min)",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
       },
       {
         "cmd": "test_env",
@@ -3119,7 +3175,19 @@
         "args": {
           "name": "Baseline-IP-Spring"
         },
-        "waitS": 90
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
       }
     ]
   },
@@ -3152,8 +3220,30 @@
         "args": {
           "speed": "ultra"
         },
-        "waitS": 240,
-        "note": "warm up, melt snow on the ground"
+        "waitS": 10,
+        "note": "warm up until 35 degrees, no snow on the ground, sunny (polled every 5 s, max 5 min)",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
       },
       {
         "cmd": "test_env",
@@ -3224,7 +3314,19 @@
         "args": {
           "name": "Baseline-SV-Spring"
         },
-        "waitS": 90
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
       }
     ]
   }
