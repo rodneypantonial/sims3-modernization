@@ -29,7 +29,7 @@ static SvcFn g_objSvc = (SvcFn)(uintptr_t)0x00938B50;
 static FindRefFn g_findRef = (FindRefFn)(uintptr_t)0x009395A0;
 static ReleaseFn g_objRelease = (ReleaseFn)(uintptr_t)0x007460F0;
 
-struct DiscRec { u8 add, high, allow, placement; DWORD idLo, idHi, t; int n; u8* pts; void* lock; };  // lock: the world it was made in
+struct DiscRec { bool add; DWORD high, allow, placement, idLo, idHi, t; int n; u8* pts; void* lock; };  // flags kept as whole dwords  // lock: the world it was made in
 static const int kDiscCap = 256;
 static const DWORD kDiscMaxAgeMs = 250;  // older records are applied even if that means waiting for the running job
 static DiscRec g_disc[kDiscCap];
@@ -48,7 +48,7 @@ static void DiscApplyOne(DiscRec& r, void* world) {
     } else {
         if (r.add) {
             u8* vec[3] = {r.pts, r.pts + r.n * 16, r.pts + r.n * 16};  // begin, end, capacity (the original reads begin and end)
-            g_discAddOrig(world, NULL, obj, vec, r.high, r.allow, r.placement);
+            g_discAddOrig(world, NULL, obj, vec, (int)r.high, (int)r.allow, (int)r.placement);
         } else {
             g_discRemoveOrig(world, NULL, obj);
         }
@@ -106,9 +106,9 @@ static bool DiscDefer(bool add, void* obj, const u8* begin, int n, int high, int
     if (g_discCount == kDiscCap) { InterlockedIncrement(&k.discOverflow); return false; }
     DiscRec& r = g_disc[(g_discHead + g_discCount) % kDiscCap];
     r.add = add;
-    r.high = (u8)high;
-    r.allow = (u8)allow;
-    r.placement = (u8)placement;
+    r.high = (DWORD)high;
+    r.allow = (DWORD)allow;
+    r.placement = (DWORD)placement;
     r.idLo = *(const DWORD*)((const u8*)obj + 8);
     r.idHi = *(const DWORD*)((const u8*)obj + 0xC);
     r.t = GetTickCount();
@@ -145,7 +145,9 @@ static u8 __fastcall DiscRemoveHook(void* world, void* edx, void* obj) {
 
 static void InstallDiscourage(const wchar_t* ini) {
     if (!ts3native_counters.rgEnforce) return;  // the deferral is only needed (and only safe to reason about) with the gate on
-    if (!GetPrivateProfileIntW(L"Discourage", L"Enabled", 1, ini)) { Log("discourage deferral off (Enabled=0)"); return; }
+    // default off: 0.12.2 crashed applying a deferred Add (AV in the lot lookup 0xC62D40 under 0x834519, 2026-10-17): the
+    // object's state at apply time can differ from the call (docs/84 §2.4 risk). Off until that is understood.
+    if (!GetPrivateProfileIntW(L"Discourage", L"Enabled", 0, ini)) { Log("discourage deferral off (Enabled=0)"); return; }
     g_discAddOrig = (DiscAddFn)InstallDetour("RoutingWorld_AddDiscourageFootprint", DISC_ADD, kDiscAddPro, sizeof(kDiscAddPro), (void*)DiscAddHook);
     g_discRemoveOrig = g_discAddOrig ? (DiscRemoveFn)InstallDetour("RoutingWorld_RemoveDiscourageFootprint", DISC_REMOVE, kDiscRemovePro,
                                                                  sizeof(kDiscRemovePro), (void*)DiscRemoveHook) : NULL;
