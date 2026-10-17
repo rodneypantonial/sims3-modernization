@@ -142,6 +142,8 @@ Read-only literals in the same sources (no write): `0xF42400` is a size limit, n
 
 ---
 
+Not a site: `0x00F00000` in `ts3native.cpp` is the upper bound of the exe code range the crash logger's stack scan reports (`[Crash] Log=1`, 0.12.1) [verified].
+
 ## 3. Planned sites (not built)
 
 | Source | Address | Kind | Shares with |
