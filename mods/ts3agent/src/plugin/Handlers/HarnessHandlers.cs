@@ -503,40 +503,64 @@ namespace Ts3Agent
             }
         }
 
-        // seed_rng {seed}: swap RandomGen.gRandomGen (every RandomUtil draw) for a seeded stream; {seed: null} puts the
-        // game's back. Call at the start of the measured window. firstDraws come from a twin stream (ours is not consumed):
-        // same seed = same draws. System.Random() and the native RDTSC-seeded RNGs stay unseeded (docs/27).
-        // Same world conditions for every test run (Rodney, 2026-10-17: a Sim "frozen solid" in winter stood still and
-        // counted as stuck): Seasons forced to summer with sunny weather, the Supernatural moon to a phase far from full.
-        // Only the running session changes (forced season, weather queue, moon phase); no option is written.
-        // season: summer|fall|winter|spring (default summer), weather: sunny|none (default sunny), weather_hours
-        // (default 48), moon_phase: 0 full .. 7 waning crescent (LunarCycleManager.LunarPhase; default 2 = first quarter).
+        // test_env: world conditions that skew measurements, corrected without making runs unrealistic (Rodney, 2026-10-17:
+        // a Sim frozen solid in winter counted as stuck; the goal is no skew, not a fake world). Only the running session
+        // changes (forced season, weather queue, moon phase); no option is written.
+        // mode realistic (default): the save's own season, weather and moon play out; winter or extreme cold switches to spring
+        //   (freezing needs extreme cold), and a full moon closer than min_days_to_full (default 3) moves the moon to first
+        //   quarter. Idempotent: profile-world calls it again every 30 s as a guard (min_days_to_full 1 there).
+        // mode fixed: season (summer|fall|winter|spring, default summer), sunny weather for weather_hours (default 48),
+        //   moon_phase (0 full .. 7 waning crescent, LunarCycleManager.LunarPhase; default 2 first quarter): identical runs.
         static object TestEnv(Args a)
         {
             Dictionary<string, object> r = Util.Obj();
+            bool fixedMode = a.Str("mode", "realistic").ToLowerInvariant() == "fixed";
+            List<object> changed = new List<object>();
             if (GameUtils.IsInstalled(ProductVersion.EP8))
             {
-                string s = a.Str("season", "summer").ToLowerInvariant();
-                Season season = s == "fall" ? Season.Fall : s == "winter" ? Season.Winter : s == "spring" ? Season.Spring : Season.Summer;
-                Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestSeason(season);
-                r["season"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason.ToString();
-                if (a.Str("weather", "sunny").ToLowerInvariant() == "sunny")
+                if (fixedMode)
+                {
+                    string s = a.Str("season", "summer").ToLowerInvariant();
+                    Season season = s == "fall" ? Season.Fall : s == "winter" ? Season.Winter : s == "spring" ? Season.Spring : Season.Summer;
+                    Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestSeason(season);
                     Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestWeather(Weather.Sunny, (float)a.Double("weather_hours", 48));
+                    changed.Add("season and weather fixed");
+                }
+                else if (Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason == Season.Winter || Sims3.Gameplay.Seasons.SeasonsManager.IsExtremeCold())
+                {
+                    changed.Add("winter or extreme cold -> spring");
+                    Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestSeason(Season.Spring);
+                }
+                r["season"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason.ToString();
                 r["weather"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentWeather.ToString();
+                r["temperature"] = Sims3.Gameplay.Seasons.SeasonsManager.Temperature;
             }
             else r["season"] = "Seasons (EP8) not installed";
             if (GameUtils.IsInstalled(ProductVersion.EP7))
             {
-                int phase = (int)a.Long("moon_phase", 2);
-                if (phase < 0 || phase > 7) throw new McpException("moon_phase must be 0..7");
-                World.ForceLunarPhase(phase);
+                if (fixedMode)
+                {
+                    int phase = (int)a.Long("moon_phase", 2);
+                    if (phase < 0 || phase > 7) throw new McpException("moon_phase must be 0..7");
+                    World.ForceLunarPhase(phase);
+                    changed.Add("moon phase fixed");
+                }
+                else if (World.GetLunarPhase() == 0 || World.GetNumDaysUntilFullMoon() < a.Long("min_days_to_full", 3))
+                {
+                    changed.Add("full moon near -> first quarter");
+                    World.ForceLunarPhase(2);
+                }
                 r["moon_phase"] = World.GetLunarPhase();
                 r["days_to_full_moon"] = World.GetNumDaysUntilFullMoon();
             }
             else r["moon_phase"] = "Supernatural (EP7) not installed";
+            r["changed"] = changed;
             return r;
         }
 
+        // seed_rng {seed}: swap RandomGen.gRandomGen (every RandomUtil draw) for a seeded stream; {seed: null} puts the
+        // game's back. Call at the start of the measured window. firstDraws come from a twin stream (ours is not consumed):
+        // same seed = same draws. System.Random() and the native RDTSC-seeded RNGs stay unseeded (docs/27).
         static object SeedRng(Args a)
         {
             FieldInfo f = typeof(RandomGen).GetField("gRandomGen", BindingFlags.NonPublic | BindingFlags.Static);

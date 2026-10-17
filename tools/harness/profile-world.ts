@@ -49,8 +49,9 @@ console.log(`${stamp()} ${values.tag}: ${JSON.stringify(st.result)}`);
 const alive = watchGame();
 console.log(`${stamp()} game window ${focusGame() ? 'focused' : 'NOT focused (fps capped, numbers not comparable)'}`);
 await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
-// same world conditions every run (summer, sunny, first-quarter moon; agent test_env); before seeding so the forced
-// weather and moon do not shift the seeded draws. --no-env keeps the save's own season, weather and moon.
+// world conditions that skew measurements (agent test_env, docs/TESTING.md): the save's season, weather and moon play out;
+// winter / extreme cold (Sims freeze solid) becomes spring and a near full moon becomes first quarter. Before seeding so
+// a correction does not shift the seeded draws; the clock guard below repeats it every 30 s. --no-env turns it off.
 const env = values['no-env'] ? null : await ag('test_env', {});
 if (env && !env.ok) throw new Error(`test_env failed: ${env.error}`); // an agent without test_env would silently test another season
 if (env) console.log(`${stamp()} test_env: ${JSON.stringify(env.result)}`);
@@ -68,6 +69,10 @@ const clockGuard = (async () => {
   let last = rng.simMinutes.start, misses = 0;
   for (const end = Date.now() + secs * 1000; Date.now() < end;) {
     await sleep(30000);
+    if (env) {  // keep skew sources out during the run (idempotent; only acts on winter, extreme cold or a full moon)
+      const g = (await ag('test_env', { min_days_to_full: 1 }).catch(() => null))?.result;
+      if (g?.changed?.length) console.log(`${stamp()} test_env guard: ${g.changed.join(', ')} (season ${g.season}, moon ${g.moon_phase})`);
+    }
     const t = (await ag('time').catch(() => null))?.result;
     if (!t || t.speed === 'Paused' || t.minutes_total !== last) { misses = 0; last = t?.minutes_total ?? last; continue; }
     if (++misses < 2) continue;
