@@ -2880,7 +2880,9 @@ static void TestG11CloseBy() {
                   offsetof(Ts3nCounters, g11CloseLostUs) == 0xE58 && offsetof(Ts3nCounters, g11CloseOther) == 0xED8 &&
                   sizeof(Ts3nCounters) >= 951 * 4, "v27 layout");
     static_assert(offsetof(Ts3nCounters, asyncSkipped) == 0xEDC && offsetof(Ts3nCounters, asyncQueueMax) == 0xEE8 &&
-                  sizeof(Ts3nCounters) == 955 * 4, "v28 layout");
+                  sizeof(Ts3nCounters) >= 955 * 4, "v28 layout");
+    static_assert(offsetof(Ts3nCounters, blockKey) == 0xEEC && offsetof(Ts3nCounters, blockOther) == 0x106C &&
+                  sizeof(Ts3nCounters) == 1052 * 4, "v29 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.g11CloseKey, 0, offsetof(Ts3nCounters, g11CloseOther) + 4 - offsetof(Ts3nCounters, g11CloseKey));
     const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;

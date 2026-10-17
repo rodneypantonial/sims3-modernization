@@ -936,6 +936,7 @@ rpc.exports = {
       ...[...Array(32).keys()].map(i => `g11CloseKey_${i}`), ...[...Array(32).keys()].map(i => `g11CloseN_${i}`),
       ...[...Array(32).keys()].map(i => `g11CloseLostUs_${i}`), 'g11CloseOther');
     if (c.readS32() >= 28) f.push('asyncSkipped', 'asyncBackoffs', 'asyncQueueFull', 'asyncQueueMax'); // 0.11.3: async job queue (+0xEDC..)
+    if (c.readS32() >= 29) f.push(...['blockKey', 'blockN', 'blockUs'].flatMap(n => [...Array(32).keys()].map(i => `${n}_${i}`)), 'blockOther'); // 0.11.4: P0 owner-thread waits (+0xEEC..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

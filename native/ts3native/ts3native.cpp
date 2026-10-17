@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.11.3"
+#define TS3NATIVE_VERSION "0.11.4"
 
 typedef unsigned char u8;
 
@@ -512,8 +512,16 @@ struct Ts3nCounters {
     LONG asyncBackoffs;           // +0xEE0, job starts taken back because a guarded routing call was open elsewhere
     LONG asyncQueueFull;          // +0xEE4, STARTs refused: all 8 slots busy
     LONG asyncQueueMax;           // +0xEE8, most jobs queued or running at once
+    // v29 (0.11.4): what the owner (sim) thread waits on while async jobs run (probe P0, docs/83). Key as g11CloseKey:
+    // steering caller (outermost of RouteFollow_EditPath 0x85F5A0 / 0x82EDB0 / 0x82F0B0), else the lock wait's
+    // Lock_Acquire return address; 0x01000000 | gate site; 0x02000000 | rtsites kind (destroy, save drain);
+    // 0x05000000 a sync plan waiting for the running job (RunPlan).
+    LONG blockKey[32];             // +0xEEC
+    LONG blockN[32];               // +0xF6C
+    LONG blockUs[32];             // +0xFEC
+    LONG blockOther;              // +0x106C
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {28, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {29, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -775,6 +783,18 @@ static DWORD g_jobSeq;  // sim thread only
 static volatile LONG g_rgOffSimOpen;
 // [RouteGate] (routegate.cpp): the routing lock world+0x918, learned in PlanLockedHook
 static void* volatile g_rgLock;
+static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
+static __declspec(thread) DWORD t_waitKey;   // routegate.cpp: set around a gate's +0x918 wait (probe P0)
+// P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
+static void WaitNote(DWORD key, LONG us) {
+    Ts3nCounters& k = ts3native_counters;
+    int i = 0;
+    while (i < 32 && k.blockKey[i] && k.blockKey[i] != (LONG)key) i++;
+    if (i == 32) { InterlockedIncrement(&k.blockOther); return; }
+    k.blockKey[i] = (LONG)key;
+    InterlockedIncrement(&k.blockN[i]);
+    InterlockedExchangeAdd(&k.blockUs[i], us);
+}
 static HANDLE g_asyncReady, g_asyncDone;
 // IC_Route_Plan 0x765160: cdecl, [esp+4] = hidden RoutePlanResult* (also returned in eax), [esp+8] = route handle.
 typedef u8*(__cdecl* IcPlanFn)(u8* out, DWORD handle);
@@ -1008,7 +1028,12 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
     // worker, which waits in InvokeHook. Any other plan waits here for the job, running its managed calls, then goes on.
     if (g_async.state == A_RUNNING && me == g_async.owner) {
         if (g_inInvoke) viaWorker = true;
-        else WaitAsyncDone();
+        else {
+            LARGE_INTEGER w0;
+            QueryPerformanceCounter(&w0);
+            WaitAsyncDone();
+            WaitNote(0x05000000, UsSince(w0));
+        }
     }
     if (!viaWorker || !ts3native_counters.workerReady)
         return CallPlan(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
@@ -1280,10 +1305,9 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
 // finite deadlines, an absolute GetTickCount): try-lock (deadline 0 = one TryEnter/0 ms wait in the original) in a loop,
 // running the job's managed calls in between. A finite deadline that passes ends with one original call with it (one
 // last try; the original's own result, -2 = timed out).
-static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline);
+static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD key);
 // [RouteGate] (routegate.cpp) owner tracking for world+0x918: success returns the recursion count (> 0), -1/-2 = failed
 static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
-static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     // H6 borrow rule: the owner runs a callback for the job while the worker, holding the job's lock, waits in it; an acquire
     // of that lock here is nested in the job, as it was when the plan ran on this thread. Waiting would deadlock.
@@ -1292,7 +1316,8 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
         InterlockedIncrement(&ts3native_counters.rgBorrows);
         return 2;
     }
-    const LONG r = LockAcquireAsync(lock, edx, deadline);
+    const LONG r = LockAcquireAsync(lock, edx, deadline,
+                                    t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : (DWORD)(uintptr_t)_ReturnAddress());
     if (lock == g_rgLock && r > 0) {
         if (r == 1) {
             InterlockedIncrement(&ts3native_counters.rgAcquires);
@@ -1311,7 +1336,7 @@ static bool AsyncBusy() {
     return false;
 }
 
-static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline) {
+static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD key) {
     // with jobs queued the worker may take any lock between jobs and then need this thread for a managed call: pump
     if (*deadline == 0 || GetCurrentThreadId() != g_async.owner || !AsyncBusy()) return g_lockOrig(lock, edx, deadline);
     static const DWORD kTry = 0;
@@ -1336,7 +1361,9 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline) {
         }
     }
     if (hold) InterlockedDecrement(&g_rgOffSimOpen);
-    InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, UsSince(t0));
+    const LONG waited = UsSince(t0);
+    InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, waited);
+    WaitNote(key, waited);
     return r;
 }
 

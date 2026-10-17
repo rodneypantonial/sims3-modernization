@@ -160,5 +160,51 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-p0-sync",
+    "note": "P0 (docs/83): same as bp-g11-closeby with RouteFollow_EditPath keyed by its caller: 0x85FEDC = locomotion, 0x85FFC7 = the plan's own Route_PlanCommon tail (not a window closer in async mode)",
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP",
+    "minCounters": 29,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "ini": {
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345,
+        "repro": "rt-s2b-sweep"
+      }
+    },
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-p0-async",
+    "note": "P0 (docs/83): job queue on, seeded; blockKey/N/Us = what the sim thread really waits on during jobs (locomotion EditPath 0x85FEDC, gate sites, destroys, other lock sites)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP",
+    "minCounters": 29,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]

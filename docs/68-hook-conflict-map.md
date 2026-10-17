@@ -156,7 +156,7 @@ Read-only literals in the same sources (no write): `0xF42400` is a size limit, n
 | docs/60 #7 | `0x835240`, `0x835110` (gates 14, 15) | detour | - |
 | docs/60 #9 | `0x818EA0` | detour | - |
 | docs/60 #10 | `0x829410`, `0x82D140`, `0x8299E0` | detour | - |
-| vfG11CloseBy (0.11.2, `[RouteGate] Sites=1`) | `0x82EDB0` (`RoutingWorld_ObstacleQuery`), `0x82F0B0` (`GoalFootprintGather`): caller frame only | detour | - |
+| vfG11CloseBy (0.11.2, `[RouteGate] Sites=1`) | `0x82EDB0` (`RoutingWorld_ObstacleQuery`), `0x82F0B0` (`GoalFootprintGather`), `0x85F5A0` (`RouteFollow_EditPath`, 0.11.4): caller frame only | detour | - |
 | docs/60 #1 extra readers (0.11.1, `[RouteGate] Sites=1`) | `0x681E50` (realm ray wrapper), `0x686FD0` (`PhysicsWorld_RayCastSegment`), `0x682590` (realm range wrapper) | detour | - (found by `vfRtQtBare` in the 2026-10-17 BP M1 run) |
 | docs/60 §2.5 (0.11.0, `[RouteGate] Sites=1`) | `0xEC1180` (`IC_GameUtils_TransitionToLoadWorldImpl`; starts with `call 0x7692B0`, re-targeted in the trampoline), `0xEC11B0` (`IC_GameUtils_TransitionToNotInWorldImpl`; `mov eax,[0x11FF7AC]`, absolute, copied as is) | detour | - (nearest third-party site S3SS `0xEC9F00`, 0x8D50 past) |
 | PLAN #1 | see docs/60 #2 | | |

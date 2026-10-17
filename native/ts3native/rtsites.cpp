@@ -24,7 +24,7 @@
 enum { RT_QREAD, RT_QWRITE, RT_QLEAF, RT_DESTROY, RT_LOTGRID, RT_PENDING, RT_IDXREBUILD, RT_SAVE, RT_BRD, RT_LOTSAVE, RT_DEBUG,
        RT_TEARDOWN, RT_CLOSING, RT_STEER };
 struct RtSite { DWORD addr; u8 len; u8 pro[10]; u8 kind; const char* name; };
-static const int RT_N = 25;
+static const int RT_N = 26;
 static const RtSite kRtSites[RT_N] = {
     {0x006583E0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_QREAD, "Routing_PhysicsRayVertical"},
     {0x0083B3A0, 5, {0x83, 0xEC, 0x10, 0x53, 0x55}, RT_QREAD, "Routing_PhysicsRangeQuery"},
@@ -58,6 +58,8 @@ static const RtSite kRtSites[RT_N] = {
     // 0.11.2 (vfG11CloseBy, docs/81/82): the two per-tick steering +0x918 takers; their caller keys the G11 close
     {0x0082EDB0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_STEER, "RoutingWorld_ObstacleQuery"},
     {0x0082F0B0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_STEER, "GoalFootprintGather"},
+    // 0.11.4 (probe P0, docs/83): EditPath's caller tells locomotion (0x85FEDC) from the plan's own tail (0x85FFC7)
+    {0x0085F5A0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_STEER, "RouteFollow_EditPath"},
 };
 static const LONG RT_ALL = (1 << RT_N) - 1;
 static void* g_rtTramp[RT_N];
@@ -69,7 +71,7 @@ static inline int RtRole(DWORD tid) {  // 0 main, 1 sim, 2 worker, 3 other
 
 // Waits until the async job is done unless this thread may not or need not: the worker, a real +0x918 owner (the worker is
 // outside its job body), the owner inside a callback for the job (returns false: waiting would deadlock). The owner pumps.
-static bool RtWaitJob(volatile LONG* us) {
+static bool RtWaitJob(volatile LONG* us, DWORD key) {
     const DWORD tid = GetCurrentThreadId();
     if (g_async.state != A_RUNNING || !g_async.lock || RgIsWorker(tid) || ts3native_counters.rgOwnerTid == (LONG)tid) return true;
     if (tid == g_async.owner && g_inInvoke) return false;
@@ -77,7 +79,9 @@ static bool RtWaitJob(volatile LONG* us) {
     QueryPerformanceCounter(&t0);
     if (tid == g_async.owner) WaitAsyncDone();
     else while (g_async.state == A_RUNNING) Sleep(1);
-    InterlockedExchangeAdd(us, UsSince(t0));
+    const LONG waited = UsSince(t0);
+    InterlockedExchangeAdd(us, waited);
+    if (tid == g_async.owner) WaitNote(key, waited);
     return true;
 }
 
@@ -167,7 +171,7 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
             if (enforce && !worker) {  // published first (no job starts during the destroy), then wait for a running one
                 InterlockedIncrement(&g_rgOffSimOpen);
                 if (!RgPush(t, slot, 1, RG_REL_OFFSIM)) InterlockedDecrement(&g_rgOffSimOpen);
-                if (!RtWaitJob(&k.vfRtDestroyWaitUs)) { InterlockedIncrement(&k.vfRtDestroyInInvoke); note = "destroy inside a job callback"; }
+                if (!RtWaitJob(&k.vfRtDestroyWaitUs, 0x02000000 | RT_DESTROY)) { InterlockedIncrement(&k.vfRtDestroyInInvoke); note = "destroy inside a job callback"; }
             }
             break;
         case RT_LOTGRID:
@@ -207,7 +211,7 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
             if (!enforce) break;
             InterlockedExchange(&k.rtClosing, 1);
             InterlockedIncrement(&k.vfRtClosingDrains);
-            RtWaitJob(&k.vfRtDrainWaitUs);
+            RtWaitJob(&k.vfRtDrainWaitUs, 0x02000000 | RT_CLOSING);
             break;
     }
     // #6: refuse START and hold queued jobs until the call returns, then wait for a running job
@@ -215,7 +219,7 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
         InterlockedIncrement(&k.rtBusy);
         InterlockedIncrement(&g_rgOffSimOpen);
         if (!RgPush(t, slot, 1, RG_REL_BUSY | RG_REL_OFFSIM)) { InterlockedDecrement(&k.rtBusy); InterlockedDecrement(&g_rgOffSimOpen); }
-        RtWaitJob(&k.vfRtDrainWaitUs);
+        RtWaitJob(&k.vfRtDrainWaitUs, 0x02000000 | s.kind);
     }
     if (note) RgNoteAs(32 + i, s.name, s.addr, note, VfRealRet(slot), (LONG)tid);
     return 0;
@@ -227,10 +231,10 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
     __asm popfd __asm popad __asm jmp dword ptr [g_rtTramp + i * 4] __asm skip##i: __asm popfd __asm popad __asm ret }
 RT_STUB(0) RT_STUB(1) RT_STUB(2) RT_STUB(3) RT_STUB(4) RT_STUB(5) RT_STUB(6) RT_STUB(7) RT_STUB(8) RT_STUB(9) RT_STUB(10)
 RT_STUB(11) RT_STUB(12) RT_STUB(13) RT_STUB(14) RT_STUB(15) RT_STUB(16) RT_STUB(17) RT_STUB(18) RT_STUB(19) RT_STUB(20)
-RT_STUB(21) RT_STUB(22) RT_STUB(23) RT_STUB(24)
+RT_STUB(21) RT_STUB(22) RT_STUB(23) RT_STUB(24) RT_STUB(25)
 static void (*const kRtStubs[RT_N])() = {RtStub0, RtStub1, RtStub2, RtStub3, RtStub4, RtStub5, RtStub6, RtStub7, RtStub8, RtStub9,
                                          RtStub10, RtStub11, RtStub12, RtStub13, RtStub14, RtStub15, RtStub16, RtStub17,
-                                         RtStub18, RtStub19, RtStub20, RtStub21, RtStub22, RtStub23, RtStub24};
+                                         RtStub18, RtStub19, RtStub20, RtStub21, RtStub22, RtStub23, RtStub24, RtStub25};
 
 // [RouteGate] Sites=1 (needs the gate installed: job and thread tests, G11): one detour per docs/60 §2.2 site.
 static void InstallRtSites(const wchar_t* ini, bool gate) {
