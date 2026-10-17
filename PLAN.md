@@ -40,7 +40,7 @@ Rules for every item: static study up to 5 hops (verified/inferred per claim, do
 10. **docs/84 §7.1:** resolve Remove's footprint/component vtable calls for managed reach; if reachable, drain D's Removes at IC points too.
 11. **docs/84 §7.2:** verify a destroy removes the object's routing footprints (`RemoveFootprintLocked 0x82A0C0`), so D's drop rule is safe.
 12. **T-S7 / docs/84 §7.3:** which thread writes `fp+0x20` and calls `LotGraph_Reset`.
-13. **Release checklist jobs (prepare only):** save matrix, `travel-all`, 30-60 min soak with async on, Sunset Valley run, as a `queues/async-release.json`.
+13. **Done 2026-10-17: release checklist queue `queues/async-release.json`** (11 jobs, ~5-6 h, async + queue + D on, 0.12.4 `game-copy/ts3native.asi.h6m1`, spring saves): full save matrix BP/SV/IP, travel save case to France/China/Egypt/University/Future, 45-min BP soak, Sunset Valley profile off/on. Run on a clean night after `clean-night.json`; split with `--only`. University/Future travel failed before for test-tool reasons (2026-10-16), not async.
 14. **Repro entries + changelog:** `repros.json` entries for S2 and `lot-front-door-burst` (L1); CHANGELOG lines when a feature ships.
 
 ## Resume here (2026-10-16 23:15 PHT hand-off; superseded by the section above)
