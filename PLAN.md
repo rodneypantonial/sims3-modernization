@@ -24,6 +24,25 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 5. Warm base saves (TESTING.md §3 run length): save after ~5 min seeded play; validate a 5-min run on it against minutes 5-10 of a 10-min run before using 5-min A/B.
 6. Open: why some townies' motives did not rise after `MaxEverything` in the first live probe (now measured as `unsettableSims`, 0 in the latest runs).
 
+### Routing off-thread: work that needs no game run (listed 2026-10-17, in suggested order)
+
+Rules for every item: static study up to 5 hops (verified/inferred per claim, docs/51 ledger rows), read the disassembly of every game function called, code OFF by default behind an ini switch with a shadow mode and tripwires, offline proof in the style of `native/ts3native/steerro-test.cpp` (runs the game's own code mapped from TS3W.exe) plus selftest and `tools/emu` specs, `node tools/hook-sites.ts --check`, `node tools/check-docs-code.ts`. Live checks only in `queues/clean-night.json` (clean machine). Gains do not add (docs/84 §5): re-run P0 after each step. Shares below are from `bp-p0-async` / `bp-env-on` (load-skewed).
+
+1. **P1b probe + L1 read-only front door (0.14.0):** in progress (agent, 2026-10-17); add its jobs to `clean-night.json` (asi `game-copy/ts3native.asi.l1`).
+2. **Gate 0 `0x62EF7A` (transform wrapper `0x62EF30`):** 11.4 ms/s with design D on, more than gate 12 (docs/84 §7 item 8). Static study and design from the docs/80 families A/C1.
+3. **Destroys (`0x2000003`, 11.8% of the sim wait):** why a destroy waits on the job; can it be queued to the worker like design D (docs/84 §2.4) or deferred on the sim thread.
+4. **Avoidance steering `0x846D21`:** part of steering's 26%; S2 covers only the locomotion caller `0x85FD10`. Read-only clone of the avoidance caller reusing S2's QL and W stubs (docs/84 §3.6, `steerro.cpp`).
+5. **`UpdateSimFootprint 0x833560` (key `0x833593`, 4.8%):** also called from the animation path (docs/84 §7 item 4); study and design.
+6. **Gate 10, goal step `0x75C2D0`:** ~3-4%; study and design.
+7. **Build what 2-6 decide:** same flow as S2/L1.
+8. **S2 tripwires T4 and T-S7:** not built in 0.13.0 (docs/84 §3.6 open risks).
+9. **L2, L4, S4 (docs/84 §4.4):** only if P1b ranks them; L2 only after T-L3 is read.
+10. **docs/84 §7.1:** resolve Remove's footprint/component vtable calls for managed reach; if reachable, drain D's Removes at IC points too.
+11. **docs/84 §7.2:** verify a destroy removes the object's routing footprints (`RemoveFootprintLocked 0x82A0C0`), so D's drop rule is safe.
+12. **T-S7 / docs/84 §7.3:** which thread writes `fp+0x20` and calls `LotGraph_Reset`.
+13. **Release checklist jobs (prepare only):** save matrix, `travel-all`, 30-60 min soak with async on, Sunset Valley run, as a `queues/async-release.json`.
+14. **Repro entries + changelog:** `repros.json` entries for S2 and `lot-front-door-burst` (L1); CHANGELOG lines when a feature ships.
+
 ## Resume here (2026-10-16 23:15 PHT hand-off; superseded by the section above)
 
 **2026-10-17 session: focus on new features with big gains, starting with routing off the sim thread (Rodney).**
