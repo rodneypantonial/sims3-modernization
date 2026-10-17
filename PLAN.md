@@ -35,11 +35,11 @@ Rules for every item: static study up to 5 hops (verified/inferred per claim, do
 5. **`UpdateSimFootprint 0x833560` (key `0x833593`, 4.8%):** also called from the animation path (docs/84 §7 item 4); study and design.
 6. **Gate 10, goal step `0x75C2D0`:** ~3-4%; study and design.
 7. **Build what 2-6 decide:** same flow as S2/L1.
-8. **S2 tripwires T4 and T-S7:** not built in 0.13.0 (docs/84 §3.6 open risks).
+8. **Done (offline) 2026-10-17: S2 tripwires T4 and T-S7 (0.15.0, counters v33),** with item 12: writers of the clone's fields drop its answer and run the game's call; steerro-test section F runs the game's own writers concurrently (400/400 dropped, same ids). Parked `game-copy/ts3native.asi.s2t`; `bp-s2-*` night jobs use it.
 9. **L2, L4, S4 (docs/84 §4.4):** only if P1b ranks them; L2 only after T-L3 is read.
 10. **docs/84 §7.1:** resolve Remove's footprint/component vtable calls for managed reach; if reachable, drain D's Removes at IC points too.
 11. **docs/84 §7.2:** verify a destroy removes the object's routing footprints (`RemoveFootprintLocked 0x82A0C0`), so D's drop rule is safe.
-12. **T-S7 / docs/84 §7.3:** which thread writes `fp+0x20` and calls `LotGraph_Reset`.
+12. **Done (static) 2026-10-17, docs/84 §7.3:** every `fp+0x20` writer and `LotGraph_Reset` caller runs on the sim thread (Reset also under `+0x918`), so 'job + W1-W6 is the only concurrent writer' holds statically; slot +0xA0/+0xA8 callers unresolved (tripwires cover them).
 13. **Done 2026-10-17: release checklist queue `queues/async-release.json`** (11 jobs, ~5-6 h, async + queue + D on, 0.12.4 `game-copy/ts3native.asi.h6m1`, spring saves): full save matrix BP/SV/IP, travel save case to France/China/Egypt/University/Future, 45-min BP soak, Sunset Valley profile off/on. Run on a clean night after `clean-night.json`; split with `--only`. University/Future travel failed before for test-tool reasons (2026-10-16), not async.
 14. **Repro entries + changelog:** `repros.json` entries for S2 and `lot-front-door-burst` (L1); CHANGELOG lines when a feature ships.
 
