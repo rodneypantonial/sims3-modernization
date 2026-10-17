@@ -21,7 +21,9 @@ static DiscAddFn g_discAddOrig;
 static DiscRemoveFn g_discRemoveOrig;
 // the IC's own lookup and release (IC_RouteManager_RemoveDiscourageFootprint 0x754580)
 typedef void*(__cdecl* SvcFn)();
-typedef void*(__fastcall* FindRefFn)(void* svc, void* edx, DWORD idLo, DWORD idHi);  // ObjectService_FindByIdAddRef
+// ObjectService_FindByIdAddRef 0x9395A0: thiscall(svc; idLo, idHi, Object** out), ret 0xC, true + AddRef'd *out when found
+// [verified disassembly 2026-10-17; 0.12.0 declared two arguments and crashed the game: the callee popped 4 bytes too many]
+typedef u8(__fastcall* FindRefFn)(void* svc, void* edx, DWORD idLo, DWORD idHi, void** out);
 typedef void(__fastcall* ReleaseFn)(void** pp, void* edx);                            // releases *pp
 static SvcFn g_objSvc = (SvcFn)(uintptr_t)0x00938B50;
 static FindRefFn g_findRef = (FindRefFn)(uintptr_t)0x009395A0;
@@ -39,7 +41,8 @@ static bool DiscWorldOk(void* world) { return world && *((const u8*)world + 0x97
 static void DiscApplyOne(DiscRec& r, void* world) {
     Ts3nCounters& k = ts3native_counters;
     void* svc = g_objSvc();
-    void* obj = svc ? g_findRef(svc, NULL, r.idLo, r.idHi) : NULL;
+    void* obj = NULL;
+    if (!svc || !g_findRef(svc, NULL, r.idLo, r.idHi, &obj)) obj = NULL;
     if (!obj) {
         InterlockedIncrement(&k.discDropped);
     } else {

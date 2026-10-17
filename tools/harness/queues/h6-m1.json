@@ -253,5 +253,29 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-d-async-2",
+    "note": "Design D after the FindByIdAddRef fix (0.12.2; 0.12.0/0.12.1 crashed 10 s in: wrong argument count corrupted the stack). Design D + P1 (0.12.0, counters v30): job queue on, discourage footprints deferred while a job runs; seeded, compare iterations/s and blockKey/N/Us totals with bp-p0-async (74 ms/s sim waits) and seed-off (28.4 it/s); pass also needs discDropped explained, discOverflow 0, 0 watchdog lines, vfRtQtBare 0",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP",
+    "minCounters": 30,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]

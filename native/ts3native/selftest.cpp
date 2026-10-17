@@ -2968,7 +2968,11 @@ static u8 __fastcall FakeDiscRemove(void* world, void*, void* obj) {
 }
 static void* __cdecl FakeSvc() { return (void*)1; }
 static bool g_dObjBGone;
-static void* __fastcall FakeFindRef(void*, void*, DWORD lo, DWORD) { return lo == 0xA ? (void*)g_dObjA : g_dObjBGone ? NULL : (void*)g_dObjB; }
+static u8 __fastcall FakeFindRef(void*, void*, DWORD lo, DWORD, void** out) {  // same convention as 0x9395A0 (ret 0xC)
+    void* o = lo == 0xA ? (void*)g_dObjA : g_dObjBGone ? NULL : (void*)g_dObjB;
+    if (o) *out = o;
+    return o != NULL;
+}
 static int g_dReleases;
 static void __fastcall FakeObjRelease(void** pp, void*) { assert(*pp); g_dReleases++; }
 
