@@ -413,6 +413,18 @@ if (values['self-check']) {
 
 const gameRunning = () => { try { return execFileSync('tasklist', ['/NH', '/FI', 'IMAGENAME eq TS3W.exe']).toString().includes('TS3W.exe'); } catch { return true; } };
 const fixesTool = join(ROOT, 'tools', 'setup', 'install-fixes.ts');
+// the Steam TS3W.exe exits on its own ("application-requested") when Steam is not running: start it silently, wait up to 90 s
+// for its web helper (2026-10-17: Steam had closed, so one job's game quit mid-run and the next two quit at launch)
+const steamUp = () => { try { return execFileSync('tasklist', ['/NH', '/FI', 'IMAGENAME eq steamwebhelper.exe']).toString().includes('steamwebhelper'); } catch { return false; } };
+async function ensureSteam() {
+  if (steamUp()) return;
+  const exe = join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Steam', 'steam.exe');
+  log(`Steam not running: starting ${exe} -silent`);
+  spawn(exe, ['-silent'], { detached: true, stdio: 'ignore' }).unref();
+  for (let i = 0; i < 90 && !steamUp(); i++) await sleep(1000);
+  if (!steamUp()) throw new Error('Steam is not running and did not start in 90 s (the Steam game quits without it)');
+  await sleep(15000); // login
+}
 
 if (values['restore-content']) {
   if (!existsSync(manifestOf(CONTENT_STASH))) { console.log(`no content stash manifest in ${CONTENT_STASH}: nothing to restore`); process.exit(0); }
@@ -577,6 +589,7 @@ for (const [n, j] of jobs.entries()) {
   let probe: ReturnType<typeof spawn> | undefined, applied = { install: [] as string[], uninstall: [] as string[] }, launched = false, defaultIniOrig: string | null = null, s3ppIniOrig: string | null = null, s3ssTomlOrig: string | null = null, stashed = false;
   try {
     if (!existsSync(asiPath(j))) throw new Error(`asi missing: ${j.asi} (refused before touching the game)`);
+    if (!values['dry-run']) await ensureSteam();
     if (CONTENT[row.content].length) {
       await closeGame(); // files must not be open when they move
       if (gameRunning()) throw new Error('content: TS3W.exe still running, nothing moved');

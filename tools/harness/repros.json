@@ -2918,7 +2918,7 @@
     "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
     "fix": "New base save Baseline-BP-Spring: spring, new moon, sunny and warming, no snow; test runs start from it (test_env still guards during runs)",
     "save": "Baseline-BP",
-    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save",
+    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save; final checks: fresh_world check, pet, season/temperature/weather/snow/moon",
     "steps": [
       {
         "cmd": "test_env",
@@ -2930,6 +2930,14 @@
         },
         "waitS": 5,
         "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 5,
+        "note": "household pet: a dog joins the active household if it has none (kept in the save)"
       },
       {
         "cmd": "fresh_world",
@@ -3019,6 +3027,226 @@
         },
         "waitS": 1,
         "note": "final check while paused"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 1,
+        "note": "final check: the household has a pet",
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "ensure"
+          },
+          "all": [
+            {
+              "path": "pets",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "final check: spring, warm, sunny, no snow, new moon",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "season",
+              "equals": "Spring"
+            },
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            },
+            {
+              "path": "moon_phase",
+              "equals": 4
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-BP-Spring"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
+      }
+    ]
+  },
+  {
+    "id": "update-spring-bp",
+    "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
+    "fix": "Add a household pet to Baseline-BP-Spring and re-check it (Rodney, 2026-10-17): build on the current save, not from scratch",
+    "save": "Baseline-BP-Spring",
+    "note": "overwrites Baseline-BP-Spring (backup in Documents/Electronic Arts/ts3-save-backups/spring-2026-10-17); final checks: fresh_world check, pet, season/temperature/weather/snow/moon",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 5,
+        "note": "household pet: a dog joins the active household if it has none (kept in the save)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the new pet settle in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "new moon (LunarPhase 4), spring, 72 h sun: the old spring saves were at phase 0/1 (IP at the full moon)"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "max motives (pet too), drop negative moodlets, repair, clean"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 1,
+        "note": "final check: the household has a pet",
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "ensure"
+          },
+          "all": [
+            {
+              "path": "pets",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "final check: spring, warm, sunny, no snow, new moon",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "season",
+              "equals": "Spring"
+            },
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            },
+            {
+              "path": "moon_phase",
+              "equals": 4
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
       },
       {
         "cmd": "test_env",
@@ -3057,7 +3285,7 @@
     "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
     "fix": "New base save Baseline-IP-Spring: spring, new moon, sunny and warming, no snow; test runs start from it (test_env still guards during runs)",
     "save": "Baseline-IP",
-    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save",
+    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save; final checks: fresh_world check, pet, season/temperature/weather/snow/moon",
     "steps": [
       {
         "cmd": "test_env",
@@ -3069,6 +3297,14 @@
         },
         "waitS": 5,
         "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 5,
+        "note": "household pet: a dog joins the active household if it has none (kept in the save)"
       },
       {
         "cmd": "fresh_world",
@@ -3158,6 +3394,226 @@
         },
         "waitS": 1,
         "note": "final check while paused"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 1,
+        "note": "final check: the household has a pet",
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "ensure"
+          },
+          "all": [
+            {
+              "path": "pets",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "final check: spring, warm, sunny, no snow, new moon",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "season",
+              "equals": "Spring"
+            },
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            },
+            {
+              "path": "moon_phase",
+              "equals": 4
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-IP-Spring"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
+      }
+    ]
+  },
+  {
+    "id": "update-spring-ip",
+    "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
+    "fix": "Add a household pet to Baseline-IP-Spring and re-check it (Rodney, 2026-10-17): build on the current save, not from scratch",
+    "save": "Baseline-IP-Spring",
+    "note": "overwrites Baseline-IP-Spring (backup in Documents/Electronic Arts/ts3-save-backups/spring-2026-10-17); final checks: fresh_world check, pet, season/temperature/weather/snow/moon",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 5,
+        "note": "household pet: a dog joins the active household if it has none (kept in the save)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the new pet settle in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "new moon (LunarPhase 4), spring, 72 h sun: the old spring saves were at phase 0/1 (IP at the full moon)"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "max motives (pet too), drop negative moodlets, repair, clean"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 1,
+        "note": "final check: the household has a pet",
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "ensure"
+          },
+          "all": [
+            {
+              "path": "pets",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "final check: spring, warm, sunny, no snow, new moon",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "season",
+              "equals": "Spring"
+            },
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            },
+            {
+              "path": "moon_phase",
+              "equals": 4
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
       },
       {
         "cmd": "test_env",
@@ -3196,7 +3652,7 @@
     "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
     "fix": "New base save Baseline-SV-Spring: spring, new moon, sunny and warming, no snow; test runs start from it (test_env still guards during runs)",
     "save": "Baseline-SV",
-    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save",
+    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save; final checks: fresh_world check, pet, season/temperature/weather/snow/moon",
     "steps": [
       {
         "cmd": "test_env",
@@ -3208,6 +3664,14 @@
         },
         "waitS": 5,
         "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 5,
+        "note": "household pet: a dog joins the active household if it has none (kept in the save)"
       },
       {
         "cmd": "fresh_world",
@@ -3297,6 +3761,226 @@
         },
         "waitS": 1,
         "note": "final check while paused"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 1,
+        "note": "final check: the household has a pet",
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "ensure"
+          },
+          "all": [
+            {
+              "path": "pets",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "final check: spring, warm, sunny, no snow, new moon",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "season",
+              "equals": "Spring"
+            },
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            },
+            {
+              "path": "moon_phase",
+              "equals": 4
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-SV-Spring"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
+      }
+    ]
+  },
+  {
+    "id": "update-spring-sv",
+    "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
+    "fix": "Add a household pet to Baseline-SV-Spring and re-check it (Rodney, 2026-10-17): build on the current save, not from scratch",
+    "save": "Baseline-SV-Spring",
+    "note": "overwrites Baseline-SV-Spring (backup in Documents/Electronic Arts/ts3-save-backups/spring-2026-10-17); final checks: fresh_world check, pet, season/temperature/weather/snow/moon",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 5,
+        "note": "household pet: a dog joins the active household if it has none (kept in the save)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the new pet settle in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "new moon (LunarPhase 4), spring, 72 h sun: the old spring saves were at phase 0/1 (IP at the full moon)"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "max motives (pet too), drop negative moodlets, repair, clean"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "ensure"
+        },
+        "waitS": 1,
+        "note": "final check: the household has a pet",
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "ensure"
+          },
+          "all": [
+            {
+              "path": "pets",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "final check: spring, warm, sunny, no snow, new moon",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "season",
+              "equals": "Spring"
+            },
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            },
+            {
+              "path": "moon_phase",
+              "equals": 4
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
       },
       {
         "cmd": "test_env",

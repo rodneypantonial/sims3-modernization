@@ -36,6 +36,8 @@ namespace Ts3Agent
         // arrives the guard adds a route discourage footprint on a hidden DynamicSlot (Route.AddDiscourageFootprint).
         // cancel: cancels the pet's interactions; the guard's Cleanup then removes the footprint and destroys the slot in the
         // same script call (Remove, then Destroy: the case D dropped). state: guarding / area present, for an "until" step.
+        // ensure: base saves (spring-saves): with no pet in the household, a random adult dog joins it on the home lot and is
+        // NOT tracked, so it stays in the save; returns pets (the household's pet count) for an "until" check.
         static object PetGuard(Args a)
         {
             RequireLive();
@@ -45,6 +47,25 @@ namespace Ts3Agent
             Sim pet = null;
             foreach (Sim s in h.Pets) if (s != null && s.InteractionQueue != null) { pet = s; break; }
             Dictionary<string, object> r = Util.Obj();
+            if (action == "ensure")
+            {
+                if (pet == null)
+                {
+                    SimDescription sd = GeneticsPet.MakeRandomPet(CASAgeGenderFlags.Adult, CASAgeGenderFlags.Female, CASAgeGenderFlags.Dog);
+                    if (sd == null) throw new McpException("could not make a dog (Pets not installed?)");
+                    h.Add(sd);
+                    Sim near = Sim.ActiveActor; // next to the active Sim (inside the house, on the lot); the lot centre may be inside a wall
+                    Vector3 pos = near != null && near.LotCurrent == h.LotHome ? near.Position : h.LotHome.GetCenterPosition();
+                    pet = sd.Instantiate(pos);
+                    if (pet == null) throw new McpException("dog made but not instantiated");
+                    r["spawned"] = true;
+                }
+                int n = 0;
+                foreach (Sim s in h.Pets) if (s != null) n++;
+                r["pets"] = n;
+                r["pet"] = pet.FullName;
+                return r;
+            }
             if (action == "start")
             {
                 GameObject target = a.Has("target") ? Util.FindObject(a, "target") : null;
@@ -76,7 +97,7 @@ namespace Ts3Agent
             }
             else if (pet == null) throw new McpException("the active household has no pet (run pet_guard start first)");
             else if (action == "cancel") pet.InteractionQueue.CancelAllInteractions();
-            else if (action != "state") throw new McpException("action must be start, state or cancel");
+            else if (action != "state") throw new McpException("action must be ensure, start, state or cancel");
             PetGuardSitutation.GuardObject g = pet.InteractionQueue.GetHeadInteraction() as PetGuardSitutation.GuardObject;
             FieldInfo area = typeof(PetGuardSitutation.GuardObject).GetField("mDiscourageArea", BindingFlags.NonPublic | BindingFlags.Instance);
             GameObject slot = g != null && area != null ? area.GetValue(g) as GameObject : null;
