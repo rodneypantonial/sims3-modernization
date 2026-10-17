@@ -203,6 +203,10 @@ namespace Ts3Agent
             }
             if (GF.GameSpeedLocked && target != GameSpeed.Pause)
                 throw new McpException("game speed is locked (a dialog is open or the game is saving)");
+            // An explicit speed is the autopilot's new target: pause holds nothing (2026-10-17: the autopilot, left at
+            // "ultra" by repro.ts, undid every pause within a second, so "paused" cleanups ran at x3 and Sims arrived)
+            Dictionary<string, object> ap = ApCfg();
+            ap["speed"] = target == GameSpeed.Pause ? "none" : target == GameSpeed.Normal ? "normal" : target == GameSpeed.Double ? "fast" : target == GameSpeed.Triple ? "ultra" : ap["speed"];
             // SetGameSpeed(Pause) toggles when already paused, so only call it when it changes something.
             if (GF.CurrentGameSpeed != target) GF.SetGameSpeed(target, GF.SetGameSpeedContext.User);
             return TimeInfo(a);
