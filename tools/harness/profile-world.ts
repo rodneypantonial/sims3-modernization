@@ -21,7 +21,7 @@ import { appendFileSync, createWriteStream, mkdirSync, readFileSync, writeFileSy
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { reproSave } from './repro-save.ts';
-import { focusGame } from './focus-game.ts';
+import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 
@@ -47,7 +47,10 @@ const st = await ag('game_state');
 if (st.result?.sub_state !== 'LiveModeState') throw new Error(`not in live mode: ${JSON.stringify(st)}`);
 console.log(`${stamp()} ${values.tag}: ${JSON.stringify(st.result)}`);
 const alive = watchGame();
-console.log(`${stamp()} game window ${focusGame() ? 'focused' : 'NOT focused (fps capped, numbers not comparable)'}`);
+// runs are measured unfocused (Rodney, 2026-10-17): the game takes focus at launch; give it back to the window that was in
+// front when the queue started, then record the state (a focused run is not comparable with unfocused ones)
+console.log(`${stamp()} focus: ${giveFocusBack()}`);
+console.log(`${stamp()} game window ${focusGame() ? 'FOCUSED (not comparable with unfocused runs)' : 'not focused (standard)'}`);
 // set up while paused (Rodney, 2026-10-17): test_env, seed, profiler attach happen with the world still; the measured
 // window starts when autopilot unpauses to x3 right after the profiler spawn (seeded draws only start there)
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });

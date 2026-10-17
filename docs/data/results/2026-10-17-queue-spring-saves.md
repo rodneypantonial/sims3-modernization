@@ -13,3 +13,9 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | make-spring-bp | 04:39 (12:39) | 6.6 | **FAIL** | FAIL: step failed | 1 | 2154.3/1832.2/1540.9 -> 2257.5/2064.8/1349.1 | - | Make Baseline-BP-Spring (spring, new moon, warm, no snow) |
+
+## 2026-10-17T04:47 UTC, build 7f8f027, jobs make-spring-bp, make-spring-ip, make-spring-sv
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| make-spring-bp | 04:47 (12:47) | 6.5 | **FAIL** | FAIL: step failed | 1 | 2241.8/1836.8/1508.9 -> 2321.5/2058.1/1301.1 | - | Make Baseline-BP-Spring (spring, new moon, warm, no snow) |

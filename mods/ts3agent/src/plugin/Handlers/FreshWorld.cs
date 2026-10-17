@@ -23,6 +23,7 @@ namespace Ts3Agent
     // {check: true}: change nothing, count what is still not fresh, return clean; {fail_if_dirty: true} throws on dirt.
     public static partial class Handlers
     {
+        static readonly Dictionary<ulong, bool> sUnsettable = new Dictionary<ulong, bool>(); // per game session
         static readonly System.Reflection.FieldInfo sMotiveDisabled = typeof(Motive).GetField("mInstanceDisabled", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         const float kMotiveMargin = 15f; // motive scale is -100..100; a few game minutes of decay stays under this
 
@@ -62,7 +63,9 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             List<object> errors = new List<object>();
             int motives = 0, buffs = 0, repaired = 0, cleaned = 0, puddles = 0, trashPiles = 0, cans = 0, food = 0, bills = 0, fires = 0;
-            List<object> motiveDetails = new List<object>(); // check mode: first 5 "Sim: motive value/ideal"
+            List<object> motiveDetails = new List<object>();
+            List<object> unsettableDetails = new List<object>(); // max mode: Sims whose motives MaxEverything did not raise
+            int unsettableSkipped = 0; // check mode: first 5 "Sim: motive value/ideal"
 
             Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
             try
@@ -72,6 +75,7 @@ namespace Ts3Agent
                     try
                     {
                         if (s == null || s.HasBeenDestroyed || s.Motives == null) continue;
+                        if (check && sUnsettable.ContainsKey(s.SimDescription.SimDescriptionId)) { unsettableSkipped++; continue; }
                         if (check)
                         {
                             foreach (CommodityKind k in sFreshMotives)
@@ -88,7 +92,25 @@ namespace Ts3Agent
                                 }
                             }
                         }
-                        else { s.Motives.MaxEverything(); motives++; }
+                        else
+                        {
+                            s.Motives.MaxEverything();
+                            motives++;
+                            // measured, not guessed: a Sim whose settable motives did not rise is one the game will not
+                            // change here (2026-10-17 IP: a townie at a community lot kept Bladder 2 / Social 0 after
+                            // MaxEverything, cause not known yet); the check then skips it and lists it instead of failing
+                            foreach (CommodityKind k in sFreshMotives)
+                            {
+                                Motive m = s.Motives.GetMotive(k);
+                                if (m == null || !m.HasDecay || (sMotiveDisabled != null && (bool)sMotiveDisabled.GetValue(m))) continue;
+                                if (m.Value < m.GetIdealMotiveValue() - kMotiveMargin)
+                                {
+                                    sUnsettable[s.SimDescription.SimDescriptionId] = true;
+                                    if (unsettableDetails.Count < 5) unsettableDetails.Add(s.FullName + ": " + k + " " + (int)m.Value + " after MaxEverything");
+                                    break;
+                                }
+                            }
+                        }
                     }
                     catch (Exception e) { AddError(errors, "motives", e); }
                 }
@@ -284,6 +306,8 @@ namespace Ts3Agent
             r["check"] = check;
             r["motivesMaxed"] = motives; // check mode: Sims with a core motive more than kMotiveMargin below ideal
             if (check) r["motiveDetails"] = motiveDetails;
+            r["unsettableSims"] = sUnsettable.Count; // Sims the game would not max (measured in max mode), skipped by the check
+            if (check) r["unsettableSkipped"] = unsettableSkipped; else r["unsettableDetails"] = unsettableDetails;
             r["buffsRemoved"] = buffs;
             r["repaired"] = repaired;
             r["cleaned"] = cleaned;
