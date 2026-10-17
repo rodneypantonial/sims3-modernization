@@ -102,8 +102,8 @@ for (const s of r.steps ?? []) {
   await mem(`after ${s.cmd}`);
 }
 
-const w = r.watch, t0 = Date.now();
-let verdict = '';
+const w = r.watch ?? { kind: 'none' }, t0 = Date.now(); // no watch: a steps-only repro (e.g. making a base save)
+let verdict = w.kind === 'none' ? 'PASS: steps done (no watch)' : '';
 if (w.kind === 'counter') {
   const start = counterStart;
   while (Date.now() - t0 < w.minutes * 60000) {
@@ -113,7 +113,7 @@ if (w.kind === 'counter') {
     if (n >= w.min) { verdict = 'PASS'; break; }
   }
   verdict ||= `FAIL: ${w.counter} rose less than ${w.min} in ${w.minutes} min`;
-} else {
+} else if (w.kind !== 'none') {
   const seen = new Map<string, { key: string; checks: number }>();
   const stuck = new Set<string>();
   while (Date.now() - t0 < w.minutes * 60000) {
@@ -134,4 +134,4 @@ if (w.kind === 'counter') {
 }
 await alive.check();
 console.log(`${stamp()} ${r.id}: ${verdict} (expected: ${r.expect})`);
-process.exit(verdict === 'PASS' ? 0 : 1);
+process.exit(verdict.startsWith('PASS') ? 0 : 1);
