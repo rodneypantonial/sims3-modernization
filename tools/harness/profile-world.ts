@@ -24,6 +24,7 @@ import { reproSave } from './repro-save.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
+import { startMachineLoad, summarize } from './machine-load.ts';
 
 const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, 'no-env': { type: 'boolean' } } });
 if (!values.tag) throw new Error('--tag required');
@@ -147,6 +148,8 @@ async function checkStuck() {
   }
 }
 writeFileSync(`${pre}-upkeep.log`, '');
+writeFileSync(`${pre}-machine.jsonl`, '');
+const stopLoad = startMachineLoad(`${pre}-machine.jsonl`); // other processes and CPU clock (machine-load.ts)
 writeFileSync(`${pre}-activity.jsonl`, '');
 const upkeep = (async () => {
   while (Date.now() - t0 < secs * 1000) {
@@ -199,6 +202,8 @@ for (const end = Date.now() + window * 1000; Date.now() < end;) {
 }
 if (window) console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`);
 await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun]);
+stopLoad();
+console.log(`${stamp()} ${summarize(`${pre}-machine.jsonl`).line}`);
 rng.simMinutes.end = (await ag('time')).result?.minutes_total ?? null;
 if (rng.seed !== null) rng.restored = (await ag('seed_rng')).result?.restored ?? false;
 writeFileSync(`${pre}-rng.json`, JSON.stringify(rng, null, 1));
