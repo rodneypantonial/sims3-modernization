@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const { values } = parseArgs({ options: {
-  close: { type: 'boolean' }, force: { type: 'boolean' }, wait: { type: 'boolean' }, queue: { type: 'string' }, only: { type: 'string' },
+  close: { type: 'boolean' }, force: { type: 'boolean' }, wait: { type: 'boolean' }, queue: { type: 'string' }, only: { type: 'string' }, from: { type: 'string' },
   'idle-min': { type: 'string', default: '5' }, 'self-check': { type: 'boolean' } } });
 
 // app -> process names (without .exe). Edge covers Disney+ and Netflix in the browser; the Netflix store app runs as WWAHost.
@@ -82,6 +82,6 @@ console.log(left.length ? `still open after 30 s: ${left.map(a => a.app).join(',
 if (values.queue) {
   const q = values.queue.includes('/') || values.queue.includes('\\') ? values.queue : join(ROOT, 'tools', 'harness', 'queues', values.queue);
   console.log(`starting queue ${q}`);
-  const r = spawnSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), q], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [join(ROOT, 'tools', 'harness', 'queue.ts'), q, ...(values.from ? ['--from', values.from] : [])], { stdio: 'inherit' });
   process.exit(r.status ?? 1);
 }
