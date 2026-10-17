@@ -22,10 +22,10 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { reproSave } from './repro-save.ts';
 import { focusGame } from './focus-game.ts';
-import { endlessJob } from './stuck-rule.ts';
+import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, 'no-env': { type: 'boolean' } } });
 if (!values.tag) throw new Error('--tag required');
 if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -49,6 +49,11 @@ console.log(`${stamp()} ${values.tag}: ${JSON.stringify(st.result)}`);
 const alive = watchGame();
 console.log(`${stamp()} game window ${focusGame() ? 'focused' : 'NOT focused (fps capped, numbers not comparable)'}`);
 await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
+// same world conditions every run (summer, sunny, first-quarter moon; agent test_env); before seeding so the forced
+// weather and moon do not shift the seeded draws. --no-env keeps the save's own season, weather and moon.
+const env = values['no-env'] ? null : await ag('test_env', {});
+if (env && !env.ok) throw new Error(`test_env failed: ${env.error}`); // an agent without test_env would silently test another season
+if (env) console.log(`${stamp()} test_env: ${JSON.stringify(env.result)}`);
 const rng: any = { seed: values.seed === undefined ? null : Number(values.seed), reply: null, simMinutes: {} };
 if (rng.seed !== null) {
   const r = await ag('seed_rng', { seed: rng.seed });
@@ -122,7 +127,7 @@ async function checkStuck() {
     const prev = simSeen.get(sim.id);
     const e = prev && prev.key === key ? { key, checks: prev.checks + 1, reported: prev.reported } : { key, checks: 1, reported: false };
     simSeen.set(sim.id, e);
-    if (!e.reported && sim.interaction && !endlessJob(sim.interaction) && e.checks >= (sim.routing ? 3 : 6)) {
+    if (!e.reported && mayBeStuck(sim.interaction, !!sim.routing) && e.checks >= (sim.routing ? 3 : 6)) {
       e.reported = true;
       stuck.push({ ...sim, checks: e.checks, shortcut: moved[sim.name] ?? false });
     }

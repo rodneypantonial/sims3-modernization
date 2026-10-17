@@ -9,6 +9,7 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
 using Sims3.SimIFace;
+using Sims3.SimIFace.Enums;
 using Sims3.UI;
 using Sims3.UI.GameEntry;
 
@@ -44,6 +45,7 @@ namespace Ts3Agent
             Dispatcher.Register("decline_requests", DeclineRequests);
             Dispatcher.Register("queues", Queues);
             Dispatcher.Register("seed_rng", SeedRng);
+            Dispatcher.Register("test_env", TestEnv);
             Dispatcher.Register("quiet_ui", QuietUi);
             Dispatcher.Register("autopilot", Autopilot);
             StartAutopilot();
@@ -504,6 +506,37 @@ namespace Ts3Agent
         // seed_rng {seed}: swap RandomGen.gRandomGen (every RandomUtil draw) for a seeded stream; {seed: null} puts the
         // game's back. Call at the start of the measured window. firstDraws come from a twin stream (ours is not consumed):
         // same seed = same draws. System.Random() and the native RDTSC-seeded RNGs stay unseeded (docs/27).
+        // Same world conditions for every test run (Rodney, 2026-10-17: a Sim "frozen solid" in winter stood still and
+        // counted as stuck): Seasons forced to summer with sunny weather, the Supernatural moon to a phase far from full.
+        // Only the running session changes (forced season, weather queue, moon phase); no option is written.
+        // season: summer|fall|winter|spring (default summer), weather: sunny|none (default sunny), weather_hours
+        // (default 48), moon_phase: 0 full .. 7 waning crescent (LunarCycleManager.LunarPhase; default 2 = first quarter).
+        static object TestEnv(Args a)
+        {
+            Dictionary<string, object> r = Util.Obj();
+            if (GameUtils.IsInstalled(ProductVersion.EP8))
+            {
+                string s = a.Str("season", "summer").ToLowerInvariant();
+                Season season = s == "fall" ? Season.Fall : s == "winter" ? Season.Winter : s == "spring" ? Season.Spring : Season.Summer;
+                Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestSeason(season);
+                r["season"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason.ToString();
+                if (a.Str("weather", "sunny").ToLowerInvariant() == "sunny")
+                    Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestWeather(Weather.Sunny, (float)a.Double("weather_hours", 48));
+                r["weather"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentWeather.ToString();
+            }
+            else r["season"] = "Seasons (EP8) not installed";
+            if (GameUtils.IsInstalled(ProductVersion.EP7))
+            {
+                int phase = (int)a.Long("moon_phase", 2);
+                if (phase < 0 || phase > 7) throw new McpException("moon_phase must be 0..7");
+                World.ForceLunarPhase(phase);
+                r["moon_phase"] = World.GetLunarPhase();
+                r["days_to_full_moon"] = World.GetNumDaysUntilFullMoon();
+            }
+            else r["moon_phase"] = "Supernatural (EP7) not installed";
+            return r;
+        }
+
         static object SeedRng(Args a)
         {
             FieldInfo f = typeof(RandomGen).GetField("gRandomGen", BindingFlags.NonPublic | BindingFlags.Static);

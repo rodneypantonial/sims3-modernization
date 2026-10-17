@@ -154,3 +154,9 @@ Post results (in a PR or issue) as a table against your own baseline:
 - mark each conclusion `[measured]`, `[verified]` or `[inferred]`.
 
 Use the tables in `docs/04-re-findings.md` (F13, F15, F16) as the pattern. Never attach saves, game files or crash dumps with personal paths.
+
+## Test world conditions (2026-10-17)
+
+`profile-world.ts` calls the agent action `test_env` before seeding: Seasons forced to **summer** with **sunny** weather for 48 sim hours, the Supernatural moon forced to **first quarter** (phase 2, 2+ sim days from full moon). Only the running session changes; no game option is written. `--no-env` keeps the save's own season, weather and moon. Results from before this change (winter, any moon) are not comparable with runs after it: take new baselines. Why: in winter a Sim froze solid and counted as stuck; a full moon adds zombies and werewolf changes.
+
+Stuck Sims: every check (`profile-world`, `watchdog`, `repro`, `stuck-scan`, `verify-shortcut`) uses `mayBeStuck` in `tools/harness/stuck-rule.ts`. Loop-by-design jobs (`Watch Door`) and still-by-design states (`Freeze Solid`, `Thaw`, `Pass Out`, `Faint`, `Sleep`, `Nap`) do not count unless the Sim is routing without moving.
