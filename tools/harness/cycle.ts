@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { focusGame } from './focus-game.ts';
+import { focusGame, giveFocusBack } from './focus-game.ts';
 import { stallGuard } from './game-alive.ts';
 
 const { values } = parseArgs({ options: { save: { type: 'string' }, restart: { type: 'boolean' }, port: { type: 'string', default: '47891' } } });
@@ -151,7 +151,8 @@ if (values.save) {
       return (await agent('game_state')).result?.sub_state === 'LiveModeState';
     }, 1000, stallGuard('enter live mode', { port: Number(values.port) }));
   }
-  log(`ready: ${JSON.stringify((await agent('game_state')).result)}; window ${focusGame() ? 'focused' : 'NOT focused'}`);
+  // never leave the game in front (the game takes focus at launch): return it to the window saved by queue.ts
+  log(`ready: ${JSON.stringify((await agent('game_state')).result)}; focus: ${giveFocusBack()}; window ${focusGame() ? 'focused' : 'NOT focused'}`);
   // record the change set this run uses, so a later crash can be tied to it (crash-ledger.ts triage)
   log(execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'crash-ledger.ts'), 'snapshot']).toString().trim());
 }
