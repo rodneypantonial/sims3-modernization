@@ -3329,5 +3329,480 @@
         "note": "until the save is written"
       }
     ]
+  },
+  {
+    "id": "make-spring-all",
+    "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
+    "fix": "All three spring base saves (BP, IP, SV) in one game session: saves the game restart per world (Rodney, 2026-10-17)",
+    "save": "Baseline-BP",
+    "note": "steps of make-spring-bp/ip/sv joined with in-world loads between them",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 5,
+        "note": "fresh start: max motives, drop negative moodlets, repair, clean, clear clutter and bills"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "note": "warm up until 35 degrees, no snow on the ground, sunny (polled every 5 s, max 5 min)",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "again: the moon may have moved on; want the start of the new moon"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "clean up after the warm-up, paused"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the cleanup take effect in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-BP-Spring"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Baseline-IP.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Baseline-IP.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "load Baseline-IP in the same session (EA in-game load path)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 3,
+        "note": "popups cleared in the new world, speed left to the steps"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 5,
+        "note": "fresh start: max motives, drop negative moodlets, repair, clean, clear clutter and bills"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "note": "warm up until 35 degrees, no snow on the ground, sunny (polled every 5 s, max 5 min)",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "again: the moon may have moved on; want the start of the new moon"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "clean up after the warm-up, paused"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the cleanup take effect in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-IP-Spring"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Baseline-SV.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Baseline-SV.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "load Baseline-SV in the same session (EA in-game load path)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 3,
+        "note": "popups cleared in the new world, speed left to the steps"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 5,
+        "note": "fresh start: max motives, drop negative moodlets, repair, clean, clear clutter and bills"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "note": "warm up until 35 degrees, no snow on the ground, sunny (polled every 5 s, max 5 min)",
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "again: the moon may have moved on; want the start of the new moon"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "clean up after the warm-up, paused"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the cleanup take effect in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-SV-Spring"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
+      }
+    ]
   }
 ]

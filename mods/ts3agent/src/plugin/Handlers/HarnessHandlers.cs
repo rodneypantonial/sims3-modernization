@@ -400,13 +400,19 @@ namespace Ts3Agent
         // file: a save such as "Baseline-SV.sims3" from Documents\Electronic Arts\The Sims 3\Saves.
         static object LoadSave(Args a)
         {
-            if (GameStates.IsInWorld()) throw new McpException("already in a world; quit to the main menu first");
+            // reload: true loads another save from inside a world with EA's in-game load path (ReloadWorld), so several
+            // saves can be made in one game session (spring base saves, 2026-10-17)
+            bool reload = a.Bool("reload", false);
+            if (GameStates.IsInWorld() && !reload) throw new McpException("already in a world; quit to the main menu first, or pass reload: true");
             string file = a.Str("file");
             SaveGameMetadata info = new SaveGameMetadata();
             info.mSaveFile = file;
             if (!Sims3.Gameplay.UI.Responder.Instance.MainMenuModel.GetSaveFileDetails(ref info))
                 throw new McpException("unknown save '" + file + "'");
-            RunAsync("load_save " + file, delegate { GameStates.TransitionToGameStateToInWorld(file, info, InWorldState.SubState.LiveMode, true); });
+            if (GameStates.IsInWorld())
+                RunAsync("load_save " + file, delegate { GameStates.TransitionToGameStateReloadWorld(file, info, InWorldState.SubState.LiveMode, true); });
+            else
+                RunAsync("load_save " + file, delegate { GameStates.TransitionToGameStateToInWorld(file, info, InWorldState.SubState.LiveMode, true); });
             Dictionary<string, object> r = Util.Obj();
             r["loading"] = file;
             return r;
