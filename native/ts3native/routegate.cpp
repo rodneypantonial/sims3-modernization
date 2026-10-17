@@ -195,9 +195,10 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
         else if (!worker) InterlockedIncrement(&k.vfRtGateOffSim);
         RgNoteAs(site, kRgSites[site].name, kRgSites[site].addr, "unlocked entry", VfRealRet(slot), me);
         if (k.rgEnforce && !worker) {
-            // off-sim frames are published before the job state is read; START sets RUNNING before it reads them (AsyncStart)
-            LONG rel = 0;
-            if (!sim) { InterlockedIncrement(&g_rgOffSimOpen); rel = RG_REL_OFFSIM; }
+            // every non-worker frame is published before the job state is read; the worker sets RUNNING before it reads
+            // them (ServeAsync), so a leaf entry that saw no job and a job start never overlap
+            InterlockedIncrement(&g_rgOffSimOpen);
+            LONG rel = RG_REL_OFFSIM;
             void* lock = g_async.state == A_RUNNING ? g_async.lock : NULL;
             if (lock && tid == g_async.owner && g_inInvoke) {
                 InterlockedIncrement(&k.rgBorrows);  // the worker waits in this callback: nested in the job, as without us

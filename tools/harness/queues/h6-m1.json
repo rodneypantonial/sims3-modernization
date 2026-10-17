@@ -136,5 +136,29 @@
       }
     },
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-h6-queue-seed-on",
+    "note": "H6 job queue (0.11.3, counters v28): async on with 8 per-route slots run FIFO, same seed as bp-h6-m1-seed-off/on; stability first (no crash, 0 watchdog lines, vfRtQtBare 0, asyncSkipped/asyncBackoffs/asyncQueueFull read); timing vs seed-off expected still worse until the 0x82F0B0 read-only fix",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP",
+    "minCounters": 28,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]

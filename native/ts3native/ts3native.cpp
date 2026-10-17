@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.11.2"
+#define TS3NATIVE_VERSION "0.11.3"
 
 typedef unsigned char u8;
 
@@ -507,8 +507,13 @@ struct Ts3nCounters {
     LONG g11CloseN[32];           // +0xDD8
     LONG g11CloseLostUs[32];      // +0xE58, sum of (plan length - movable) for the closes with this key
     LONG g11CloseOther;           // +0xED8, closes whose key did not fit the 32 slots
+    // v28 (0.11.3): async job queue (8 per-route slots, FIFO)
+    LONG asyncSkipped;            // +0xEDC, queued jobs not run: the world changed since START (M1 limits, closing, save, new world)
+    LONG asyncBackoffs;           // +0xEE0, job starts taken back because a guarded routing call was open elsewhere
+    LONG asyncQueueFull;          // +0xEE4, STARTs refused: all 8 slots busy
+    LONG asyncQueueMax;           // +0xEE8, most jobs queued or running at once
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {28, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -740,22 +745,36 @@ static DWORD g_workerTid;
 static volatile DWORD g_callerTid;  // the thread waiting for the worker's current plan, 0 when idle
 static CRITICAL_SECTION g_workerCs;  // one caller at a time; another calling thread waits here (recursive for nesting)
 
-// Async route plan (docs/18 "Async plan"): one job slot. The owner (sim) thread writes it while idle or done, the worker
-// while running; `state` is the hand-off.
-enum { A_IDLE, A_RUNNING, A_DONE };
+// Async route plan (docs/18 "Async plan"). 0.11.3: a queue of per-route jobs (g_jobs, FIFO by seq) that the worker runs
+// one after another; g_async is the job the worker runs NOW: state A_RUNNING exactly while the worker holds that job's
+// routing lock (the "job live" test of every closure), A_IDLE between jobs.
+enum { A_IDLE, A_RUNNING };
 struct AsyncSlot {
     volatile LONG state;
-    DWORD handle;  // script route handle (0x25xxxxxx)
-    DWORD owner;   // thread that started the job (the Mono sim thread); only it can run the job's managed calls
+    DWORD handle;  // script route handle (0x25xxxxxx) of the running job
+    DWORD owner;   // the thread that starts jobs (the Mono sim thread); only it can run the jobs' managed calls
+    void* lock;    // routing lock world+0x918 the worker holds for the whole running job (H6 S3b)
+};
+enum { J_FREE, J_QUEUED, J_RUNNING, J_DONE, J_SKIPPED };
+struct AsyncJob {
+    volatile LONG state;  // FREE -> QUEUED (sim) -> RUNNING (worker claims) -> DONE / SKIPPED (worker) -> FREE (sim)
+    DWORD handle, seq, doneTick;
     unsigned short x87;
     unsigned int mxcsr;
-    u8 result[0x48];  // RoutePlanResult as IC_Route_Plan writes it
-    void* lock;       // routing lock world+0x918 the worker holds for the whole job (H6 S3b), NULL = none (gate not enforced)
-    DWORD doneTick;   // GetTickCount when the job finished; a DONE result is kept for its Sim for kDoneKeepMs
+    void* lock;        // world+0x918 when START was accepted; the job is skipped if the world changed since
+    u8 result[0x48];   // RoutePlanResult as IC_Route_Plan writes it
 };
+static const int kJobs = 8;
 static const DWORD kDoneKeepMs = 5000;  // a Sim collects within a tick or two; older results lost their caller (reset)
 static AsyncSlot g_async;
-static volatile LONG g_rgOffSimOpen;  // routegate.cpp: outermost gate frames open on threads other than sim and worker
+static AsyncJob g_jobs[kJobs];
+static DWORD g_jobSeq;  // sim thread only
+// routegate.cpp / rtsites.cpp: guarded routing calls open now on threads other than the worker (gate leaves, quadtree
+// mutators, destroys, saves). The worker does not start a job while > 0: it sets A_RUNNING, then reads this, and backs
+// off if set; those callers add 1, then read A_RUNNING (Dekker order, both interlocked).
+static volatile LONG g_rgOffSimOpen;
+// [RouteGate] (routegate.cpp): the routing lock world+0x918, learned in PlanLockedHook
+static void* volatile g_rgLock;
 static HANDLE g_asyncReady, g_asyncDone;
 // IC_Route_Plan 0x765160: cdecl, [esp+4] = hidden RoutePlanResult* (also returned in eax), [esp+8] = route handle.
 typedef u8*(__cdecl* IcPlanFn)(u8* out, DWORD handle);
@@ -900,29 +919,58 @@ static bool EnsureInvokeHook() {
 
 // Worker side of an async job: the whole original IC_Route_Plan (start points, Route_PlanCommon, Route_PlanLocked under
 // the routing lock, result mapping) with the starter's FPU state. Its managed calls go to the owner thread (InvokeHook).
+static bool RtQuietWorld(const void* lock);  // rtsites.cpp: M1 world conditions that do not need the sim thread
+
+// Worker side: runs every queued job, oldest first. Each job: the whole original IC_Route_Plan (start points,
+// Route_PlanCommon, Route_PlanLocked, result mapping) with the starter's FPU state, under +0x918 for the whole job (H6 S3b;
+// recursive, so the planner's own acquires nest). Its managed calls go to the owner thread (InvokeHook).
 static void ServeAsync() {
-    AsyncSlot& a = g_async;
-    const unsigned short cw = GetX87();
-    const unsigned int csr = _mm_getcsr();
-    SetX87(a.x87);
-    _mm_setcsr(a.mxcsr);
-    LARGE_INTEGER t0;
-    QueryPerformanceCounter(&t0);
-    // H6 S3b: the whole job under +0x918 (start points and goal step run outside it in the game); recursive, so the
-    // planner's own acquires nest. Gate entries on other threads wait for it (routegate.cpp), the owner borrows it.
+    Ts3nCounters& k = ts3native_counters;
     static const DWORD kInfinite = 0xFFFFFFFF;
-    void* lock = a.lock;
-    if (lock) LockAcquireHook(lock, NULL, &kInfinite);
-    g_icPlanOrig(a.result, a.handle);
-    if (lock) LockReleaseHook(lock, NULL);
-    LONG us = UsSince(t0);
-    InterlockedExchangeAdd(&ts3native_counters.asyncUs, us);
-    Max(&ts3native_counters.asyncMaxUs, us);
-    SetX87(cw);
-    _mm_setcsr(csr);
-    a.doneTick = GetTickCount();
-    InterlockedExchange(&a.state, A_DONE);
-    SetEvent(g_asyncDone);
+    for (;;) {
+        AsyncJob* j = NULL;
+        for (int i = 0; i < kJobs; i++)
+            if (g_jobs[i].state == J_QUEUED && (!j || (LONG)(g_jobs[i].seq - j->seq) < 0)) j = &g_jobs[i];
+        if (!j) return;
+        if (InterlockedCompareExchange(&j->state, J_RUNNING, J_QUEUED) != J_QUEUED) continue;  // cancelled meanwhile
+        // the world may have changed since START: wrong world, closing, saving, pending lot updates, dirty lot index
+        if (j->lock != g_rgLock || k.rtClosing || k.rtBusy || !RtQuietWorld(j->lock)) {
+            InterlockedIncrement(&k.asyncSkipped);
+            j->doneTick = GetTickCount();
+            InterlockedExchange(&j->state, J_SKIPPED);
+            SetEvent(g_asyncDone);
+            continue;
+        }
+        // start only when no guarded routing call is open elsewhere (g_rgOffSimOpen); else back off and retry
+        for (;;) {
+            while (g_rgOffSimOpen) Sleep(0);
+            LockAcquireHook(j->lock, NULL, &kInfinite);
+            g_async.handle = j->handle;
+            g_async.lock = j->lock;
+            InterlockedExchange(&g_async.state, A_RUNNING);
+            if (!g_rgOffSimOpen) break;
+            InterlockedExchange(&g_async.state, A_IDLE);
+            LockReleaseHook(j->lock, NULL);
+            InterlockedIncrement(&k.asyncBackoffs);
+        }
+        const unsigned short cw = GetX87();
+        const unsigned int csr = _mm_getcsr();
+        SetX87(j->x87);
+        _mm_setcsr(j->mxcsr);
+        LARGE_INTEGER t0;
+        QueryPerformanceCounter(&t0);
+        g_icPlanOrig(j->result, j->handle);
+        const LONG us = UsSince(t0);
+        SetX87(cw);
+        _mm_setcsr(csr);
+        LockReleaseHook(j->lock, NULL);
+        InterlockedExchange(&g_async.state, A_IDLE);
+        InterlockedExchangeAdd(&k.asyncUs, us);
+        Max(&k.asyncMaxUs, us);
+        j->doneTick = GetTickCount();
+        InterlockedExchange(&j->state, J_DONE);
+        SetEvent(g_asyncDone);
+    }
 }
 
 static DWORD WINAPI WorkerMain(LPVOID) {
@@ -1025,8 +1073,6 @@ static u8 PlanCached(void* world, void* edx, int* outList, int* starts, int* goa
     return r;
 }
 
-// [RouteGate] (routegate.cpp): the routing lock world+0x918, set from every plan while the gate measurement is on
-static void* volatile g_rgLock;
 // exact G11 window (docs/18 (3), S2b): what closed a sim-thread plan's free window (index into g11End)
 enum { G11_LOCK, G11_GATE, G11_GATE13, G11_DESTROY, G11_QTWRITE, G11_PLAN };
 static void G11Touch(int kind, DWORD key);
@@ -1093,7 +1139,7 @@ static LockAcquireFn g_lockOrig;
 static bool RtM1Allows(void** lock);  // rtsites.cpp
 static DWORD g_collect;  // handle whose READY said "done": the owner's next IC_Route_Plan for it takes the stored result
 
-// Owner side: runs the job's managed calls until it is done (2 s watchdog: log and keep waiting, as RunPlan does).
+// Owner side: runs the running job's managed calls until no job runs (2 s watchdog: log and keep waiting, as RunPlan does).
 static void WaitAsyncDone() {
     for (DWORD s = 0; g_async.state == A_RUNNING;) {
         HANDLE h[2] = {g_asyncDone, g_invReady};
@@ -1107,63 +1153,102 @@ static void WaitAsyncDone() {
     }
 }
 
-// Owner side: waits for its job (running the job's managed calls) and throws the result away. No-op on other threads.
-static void DropOwnJob() {
-    if (g_async.state == A_IDLE || GetCurrentThreadId() != g_async.owner) return;
-    WaitAsyncDone();
-    InterlockedIncrement(&ts3native_counters.asyncDropped);
-    InterlockedExchange(&g_async.state, A_IDLE);
+// Owner side: the same for one job (queued jobs ahead of it run first)
+static void WaitJobDone(AsyncJob* j) {
+    for (DWORD s = 0; j->state == J_QUEUED || j->state == J_RUNNING;) {
+        HANDLE h[2] = {g_asyncDone, g_invReady};
+        const DWORD w = WaitForMultipleObjects(2, h, FALSE, 2000);
+        if (w == WAIT_OBJECT_0 + 1) ServeInvoke();
+        else if (w == WAIT_TIMEOUT) {
+            s += 2;
+            InterlockedIncrement(&ts3native_counters.watchdogs);
+            Log("route async: thread %lu waited %lu s for the job of route %08lX, still waiting", GetCurrentThreadId(), s, j->handle);
+        }
+    }
+}
+
+static AsyncJob* JobFor(DWORD handle) {
+    for (int i = 0; i < kJobs; i++)
+        if (g_jobs[i].state != J_FREE && g_jobs[i].handle == handle) return &g_jobs[i];
+    return NULL;
+}
+
+// Owner side: a queued job is taken back; a running one is waited for (its managed calls served); the result is thrown away.
+static void DropJob(AsyncJob* j) {
+    if (InterlockedCompareExchange(&j->state, J_FREE, J_QUEUED) == J_QUEUED) { InterlockedIncrement(&ts3native_counters.asyncDropped); return; }
+    WaitJobDone(j);
+    if (j->state == J_DONE) InterlockedIncrement(&ts3native_counters.asyncDropped);
+    InterlockedExchange(&j->state, J_FREE);
+}
+
+// Owner side, async switched off mid-run: no job may be left without a collector. No-op on other threads.
+static void DropAllJobs() {
+    if (GetCurrentThreadId() != g_async.owner) return;
+    for (int i = 0; i < kJobs; i++)
+        if (g_jobs[i].state != J_FREE) DropJob(&g_jobs[i]);
 }
 
 static u8* __cdecl IcPlanHook(u8* out, DWORD handle) {
-    if (ts3native_counters.asyncMode != 1) DropOwnJob();  // switched off mid-job: no job left without a collector
+    if (ts3native_counters.asyncMode != 1) DropAllJobs();  // switched off mid-job: no job left without a collector
     // only the Mono sim thread calls internal calls (the worker calls g_icPlanOrig directly), so g_collect needs no lock
     const bool collect = g_collect == handle;
     g_collect = 0;
-    if (g_async.state == A_IDLE || GetCurrentThreadId() != g_async.owner) return g_icPlanOrig(out, handle);
-    // another route: its Route_PlanLocked waits for the job first (RunPlan)
-    if (g_async.handle != handle) return g_icPlanOrig(out, handle);
-    WaitAsyncDone();  // normally already done (READY said so)
-    if (collect) {
-        memcpy(out, g_async.result, sizeof(g_async.result));
+    AsyncJob* j = GetCurrentThreadId() == g_async.owner ? JobFor(handle) : NULL;
+    // no job for this route: plan as asked (its Route_PlanLocked waits for a running job first: Lock_Acquire pump)
+    if (!j) return g_icPlanOrig(out, handle);
+    // never started: take it back and plan it here
+    if (InterlockedCompareExchange(&j->state, J_FREE, J_QUEUED) == J_QUEUED) {
+        InterlockedIncrement(&ts3native_counters.asyncDropped);
+        return g_icPlanOrig(out, handle);
+    }
+    WaitJobDone(j);  // normally already done (READY said so)
+    const bool done = j->state == J_DONE;
+    if (done && collect) {
+        memcpy(out, j->result, sizeof(j->result));
         InterlockedIncrement(&ts3native_counters.asyncCollected);
-    } else {
+    } else if (done) {
         InterlockedIncrement(&ts3native_counters.asyncDropped);  // a plan the C# hook did not arm: plan it now, as asked
     }
-    InterlockedExchange(&g_async.state, A_IDLE);
-    return collect ? out : g_icPlanOrig(out, handle);
+    InterlockedExchange(&j->state, J_FREE);
+    return done && collect ? out : g_icPlanOrig(out, handle);
 }
 
 static u8 AsyncStart(DWORD handle) {
     g_collect = 0;
-    if (ts3native_counters.asyncMode != 1 || !ts3native_counters.asyncReady) return 0;  // asyncMode is writable at runtime
-    // another job runs, or the caller could not sleep (nested native->managed call: its yield would abort the game)
-    // a finished result waits for its Sim (one slot): a START now would drop it, and that Sim would plan again
-    // synchronously behind this job (BP M1 run 2026-10-17: 2,500 of 4,783 jobs dropped that way)
-    const bool fresh = g_async.state == A_DONE && GetTickCount() - g_async.doneTick < kDoneKeepMs;
-    if (g_async.state == A_RUNNING || fresh || !CanYield()) { InterlockedIncrement(&ts3native_counters.asyncRefused); return 0; }
+    Ts3nCounters& k = ts3native_counters;
+    if (k.asyncMode != 1 || !k.asyncReady) return 0;  // asyncMode is writable at runtime
+    // the caller could not sleep (nested native->managed call: its yield would abort the game)
+    if (!CanYield()) { InterlockedIncrement(&k.asyncRefused); return 0; }
     // H6 M1 (docs/60 §2.4): only a quiet world, and only with the gate enforced (rtsites.cpp); the job's lock comes from there
     void* lock = NULL;
-    if (!RtM1Allows(&lock)) { InterlockedIncrement(&ts3native_counters.asyncRefused); return 0; }
-    if (g_async.state == A_DONE) InterlockedIncrement(&ts3native_counters.asyncDropped);  // its caller gave up
+    if (!RtM1Allows(&lock)) { InterlockedIncrement(&k.asyncRefused); return 0; }
+    AsyncJob* j = JobFor(handle);
+    if (j) {
+        if (j->state == J_RUNNING) { InterlockedIncrement(&k.asyncRefused); return 0; }  // planned now; READY / plan collects it
+        DropJob(j);  // the same route again: the older request lost its caller
+    }
+    for (int i = 0; i < kJobs && !j; i++) if (g_jobs[i].state == J_FREE) j = &g_jobs[i];
+    for (int i = 0; i < kJobs && !j; i++)  // full: reclaim a finished result its Sim never collected (reset)
+        if ((g_jobs[i].state == J_DONE || g_jobs[i].state == J_SKIPPED) && GetTickCount() - g_jobs[i].doneTick >= kDoneKeepMs) {
+            if (g_jobs[i].state == J_DONE) InterlockedIncrement(&k.asyncDropped);
+            j = &g_jobs[i];
+        }
+    if (!j) { InterlockedIncrement(&k.asyncQueueFull); InterlockedIncrement(&k.asyncRefused); return 0; }
     EnterCriticalSection(&g_workerCs);
-    const bool invokeOk = EnsureInvokeHook();  // the job's managed calls must come back to this thread
+    const bool invokeOk = EnsureInvokeHook();  // the jobs' managed calls must come back to this thread
     LeaveCriticalSection(&g_workerCs);
     if (!invokeOk) return 0;
-    g_async.handle = handle;
     g_async.owner = GetCurrentThreadId();
-    g_async.x87 = GetX87();
-    g_async.mxcsr = _mm_getcsr();
-    g_async.lock = lock;
-    ResetEvent(g_asyncDone);
-    InterlockedExchange(&g_async.state, A_RUNNING);
-    if (lock && g_rgOffSimOpen) {  // another thread is inside a gate leaf without the lock (it saw no job): not now
-        InterlockedExchange(&g_async.state, A_IDLE);
-        InterlockedIncrement(&ts3native_counters.asyncRefusedM1[5]);
-        InterlockedIncrement(&ts3native_counters.asyncRefused);
-        return 0;
-    }
-    InterlockedIncrement(&ts3native_counters.asyncStarted);
+    j->handle = handle;
+    j->seq = ++g_jobSeq;
+    j->x87 = GetX87();
+    j->mxcsr = _mm_getcsr();
+    j->lock = lock;
+    InterlockedExchange(&j->state, J_QUEUED);
+    LONG queued = 0;
+    for (int i = 0; i < kJobs; i++) queued += g_jobs[i].state == J_QUEUED || g_jobs[i].state == J_RUNNING;
+    Max(&k.asyncQueueMax, queued);
+    InterlockedIncrement(&k.asyncStarted);
     SetEvent(g_asyncReady);
     return 1;
 }
@@ -1171,17 +1256,23 @@ static u8 AsyncStart(DWORD handle) {
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
     if (optLo != 0 || (optHi & ~(kAsyncCancelHi | kNoYieldHi)) != kAsyncOptHi) return g_getOptOrig(handle, optLo, optHi, options2);
     if (optHi & kNoYieldHi) return !CanYield();
-    if (ts3native_counters.asyncMode != 1) DropOwnJob();  // switched off mid-job: READY then says "done", Route.Plan plans inline
+    if (ts3native_counters.asyncMode != 1) DropAllJobs();  // switched off mid-job: READY then says "done", Route.Plan plans inline
     if (!(u8)options2) return AsyncStart(handle);
-    const bool mine = g_async.state != A_IDLE && g_async.handle == handle && GetCurrentThreadId() == g_async.owner;
+    AsyncJob* j = GetCurrentThreadId() == g_async.owner ? JobFor(handle) : NULL;
     if (optHi & kAsyncCancelHi) {  // the caller gives up (finally, Sim reset): its job must not outlive it
         g_collect = 0;
-        if (mine) DropOwnJob();
+        if (j) DropJob(j);
         return 1;
     }
-    if (mine && g_async.state == A_RUNNING && WaitForSingleObject(g_invReady, 0) == WAIT_OBJECT_0) ServeInvoke();  // keep it moving
-    if (mine && g_async.state == A_RUNNING) return 0;
-    g_collect = mine ? handle : 0;
+    if (j && (j->state == J_QUEUED || j->state == J_RUNNING)) {
+        if (WaitForSingleObject(g_invReady, 0) == WAIT_OBJECT_0) ServeInvoke();  // keep the running job moving
+        return 0;
+    }
+    if (j && j->state == J_SKIPPED) {  // not planned (world changed): the plan runs synchronously
+        InterlockedExchange(&j->state, J_FREE);
+        j = NULL;
+    }
+    g_collect = j ? handle : 0;
     return 1;
 }
 
@@ -1212,16 +1303,28 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
     return r;
 }
 
+// A job runs or waits in the queue (only the owner thread queues jobs, so on the owner this cannot turn true meanwhile).
+static bool AsyncBusy() {
+    if (g_async.state == A_RUNNING) return true;
+    for (int i = 0; i < kJobs; i++)
+        if (g_jobs[i].state == J_QUEUED || g_jobs[i].state == J_RUNNING) return true;
+    return false;
+}
+
 static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline) {
-    if (g_async.state != A_RUNNING || *deadline == 0 || GetCurrentThreadId() != g_async.owner) return g_lockOrig(lock, edx, deadline);
+    // with jobs queued the worker may take any lock between jobs and then need this thread for a managed call: pump
+    if (*deadline == 0 || GetCurrentThreadId() != g_async.owner || !AsyncBusy()) return g_lockOrig(lock, edx, deadline);
     static const DWORD kTry = 0;
     LONG r = g_lockOrig(lock, edx, &kTry);
     if (r != -2) return r;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     InterlockedIncrement(&ts3native_counters.asyncPumpWaits);
+    // waiting for the routing lock: the worker starts no further job until this thread has had it (g_rgOffSimOpen)
+    const bool hold = lock == g_rgLock;
+    if (hold) InterlockedIncrement(&g_rgOffSimOpen);
     for (DWORD start = GetTickCount(), next = 2000;;) {
-        if (g_async.state != A_RUNNING) { r = g_lockOrig(lock, edx, deadline); break; }  // job over: wait as the game would
+        if (!AsyncBusy()) { r = g_lockOrig(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
         if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) ServeInvoke();
         if ((r = g_lockOrig(lock, edx, &kTry)) != -2) break;
@@ -1232,6 +1335,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline) {
             Log("route async: lock %p busy for %lu s during the job of route %08lX, still waiting", lock, next / 1000 - 2, g_async.handle);
         }
     }
+    if (hold) InterlockedDecrement(&g_rgOffSimOpen);
     InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, UsSince(t0));
     return r;
 }

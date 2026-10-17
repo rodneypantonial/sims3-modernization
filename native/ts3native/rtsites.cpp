@@ -92,19 +92,27 @@ static void RtQtEnter() {
     Max(&ts3native_counters.vfRtQtWaitMaxUs, us);
 }
 
+// M1 world state for a job on the lock's world: 0 = quiet, 1 = unreadable, 3 = pending lot updates (the worker would apply
+// them), 4 = dirty lot index (the worker would rebuild it; shortcut: refused, not cleaned first)
+static int RtWorldState(const void* lock) {
+    const u8* world = lock ? (const u8*)lock - 0x918 : NULL;
+    const u8* p = world && Readable(world + 0x95C, 12) ? *(const u8* const*)(world + 0x95C) : NULL;
+    const u8* wm = p ? *(const u8* const*)(world + 0x964) : NULL;
+    if (!wm || !Readable(p + 0x10E, 1) || !Readable(wm + 0x1CC, 1)) return 1;
+    return p[0x10E] ? 3 : wm[0x1CC] ? 4 : 0;
+}
+static bool RtQuietWorld(const void* lock) { return RtWorldState(lock) == 0; }  // worker, before each queued job
+
 // H6 M1 (docs/60 §2.4), on the sim thread from AsyncStart: true = this START may go async, *lock = the job's lock.
 static bool RtM1Allows(void** lock) {
     Ts3nCounters& k = ts3native_counters;
     int why = -1;
-    const u8* world = g_rgLock ? (const u8*)g_rgLock - 0x918 : NULL;
-    const u8* p = world && Readable(world + 0x95C, 12) ? *(const u8* const*)(world + 0x95C) : NULL;
-    const u8* wm = p ? *(const u8* const*)(world + 0x964) : NULL;
     const RgThread& t = t_rg;
-    if (!k.rgEnforce || !wm || !Readable(p + 0x10E, 1) || !Readable(wm + 0x1CC, 1)) why = 0;
+    const int ws = RtWorldState(g_rgLock);
+    if (!k.rgEnforce || ws == 1) why = 0;
     else if (k.rtBusy > 0) why = 1;
     else if (k.rtClosing) why = 2;
-    else if (p[0x10E]) why = 3;   // pending lot updates: the worker would apply them
-    else if (wm[0x1CC]) why = 4;  // dirty lot index: the worker would rebuild it (shortcut: refused, not cleaned first; clean on the sim thread if this is common)
+    else if (ws) why = ws;
     else if (t.n > t.readers || k.rgOwnerTid == (LONG)GetCurrentThreadId()) why = 5;
     if (why >= 0) { InterlockedIncrement(&k.asyncRefusedM1[why]); return false; }
     *lock = g_rgLock;
@@ -144,17 +152,23 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
         case RT_QWRITE:
             if (job) { InterlockedIncrement(&k.vfRtQtWriteInJob); if (worker) note = "quadtree write on the worker"; }
             G11Touch(G11_QTWRITE, 0x03000000 | i);
-            // a sim-thread mutator that saw no job ends before the next START (only the sim thread starts jobs)
-            if (enforce && running && !worker) {
-                RtQtEnter();
-                if (!RgPush(t, slot, 1, RG_REL_QT)) LeaveCriticalSection(&g_qtCs);
+            // published first (no job starts while it is open), then the quadtree lock if a job already runs
+            if (enforce && !worker) {
+                InterlockedIncrement(&g_rgOffSimOpen);
+                LONG rel = RG_REL_OFFSIM;
+                if (g_async.state == A_RUNNING) { RtQtEnter(); rel |= RG_REL_QT; }
+                if (!RgPush(t, slot, 1, rel)) RgUndo(RgFrame{NULL, 0, 0, rel, NULL});
             }
             break;
         case RT_DESTROY:
             if (job) InterlockedIncrement(&k.vfRtDestroyInJob);
             if (!RgIsSim(tid)) { InterlockedIncrement(&k.vfRtDestroyOffSim); note = "destroy off the sim thread"; }
             G11Touch(G11_DESTROY, 0x02000000);
-            if (enforce && !RtWaitJob(&k.vfRtDestroyWaitUs)) { InterlockedIncrement(&k.vfRtDestroyInInvoke); note = "destroy inside a job callback"; }
+            if (enforce && !worker) {  // published first (no job starts during the destroy), then wait for a running one
+                InterlockedIncrement(&g_rgOffSimOpen);
+                if (!RgPush(t, slot, 1, RG_REL_OFFSIM)) InterlockedDecrement(&g_rgOffSimOpen);
+                if (!RtWaitJob(&k.vfRtDestroyWaitUs)) { InterlockedIncrement(&k.vfRtDestroyInInvoke); note = "destroy inside a job callback"; }
+            }
             break;
         case RT_LOTGRID:
             if (worker) InterlockedIncrement(&k.vfRtLotGridWorker);
@@ -196,11 +210,12 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
             RtWaitJob(&k.vfRtDrainWaitUs);
             break;
     }
-    // #6: wait for the job, then refuse START until the call returns
-    if (enforce && (s.kind == RT_SAVE || s.kind == RT_BRD || s.kind == RT_LOTSAVE)) {
-        RtWaitJob(&k.vfRtDrainWaitUs);
+    // #6: refuse START and hold queued jobs until the call returns, then wait for a running job
+    if (enforce && !worker && (s.kind == RT_SAVE || s.kind == RT_BRD || s.kind == RT_LOTSAVE)) {
         InterlockedIncrement(&k.rtBusy);
-        if (!RgPush(t, slot, 1, RG_REL_BUSY)) InterlockedDecrement(&k.rtBusy);
+        InterlockedIncrement(&g_rgOffSimOpen);
+        if (!RgPush(t, slot, 1, RG_REL_BUSY | RG_REL_OFFSIM)) { InterlockedDecrement(&k.rtBusy); InterlockedDecrement(&g_rgOffSimOpen); }
+        RtWaitJob(&k.vfRtDrainWaitUs);
     }
     if (note) RgNoteAs(32 + i, s.name, s.addr, note, VfRealRet(slot), (LONG)tid);
     return 0;

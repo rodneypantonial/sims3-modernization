@@ -413,22 +413,41 @@ static void TestRouteAsync() {
     Cancel(kH1);
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 1 && c.asyncCollected == 1);
 
-    // another route's START while a job runs is refused; a plain plan of the running route waits for it, then plans itself
+    // 0.11.3 queue: another route's START while a job runs is queued behind it; a plain plan of the running route waits
+    // for it, drops the result and plans itself; the queued one runs next on the worker and is collected
     g_icSleepMs = 50;
     assert(Start(kH1));
-    assert(!Start(kH2) && c.asyncRefused == 2);  // 1 + the M1 refusal above
-    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 2 && g_async.state == A_IDLE);
-
-    // a finished result is kept for its Sim: another START is refused; once stale (Sim reset while sleeping) it is dropped
+    assert(Start(kH2) && c.asyncRefused == 1 && c.asyncQueueMax >= 2);  // 1 = the M1 refusal above
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 2);
+    WaitReady(kH2);
+    assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 2 && !AsyncBusy());
+    // a queued job that has not started yet is taken back by its route's own plan and planned on this thread
+    g_icSleepMs = 50;
+    assert(Start(kH1) && Start(kH2));
+    assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 3);
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 3 && !AsyncBusy());
+    // the same route started again drops its older request; a result whose Sim vanished is reclaimed when the queue is full
     g_icSleepMs = 0;
     assert(Start(kH1));
-    while (g_async.state == A_RUNNING) Sleep(1);
-    const LONG refusedDone = c.asyncRefused;
-    assert(!Start(kH2) && c.asyncRefused == refusedDone + 1 && c.asyncDropped == 2 && g_async.state == A_DONE);
-    g_async.doneTick -= kDoneKeepMs;
-    assert(Start(kH2) && c.asyncDropped == 3);
+    WaitReady(kH1);
+    assert(Start(kH1) && c.asyncDropped == 4);
+    WaitReady(kH1);
+    Cancel(kH1);
+    assert(c.asyncDropped == 5 && !JobFor(kH1));
+    for (DWORD i = 0; i < 8; i++) assert(Start(0x25000100 + i));
+    for (DWORD i = 0; i < 8; i++) WaitReady(0x25000100 + i);
+    const LONG full0 = c.asyncQueueFull;
+    assert(!Start(kH2) && c.asyncQueueFull == full0 + 1);  // 8 uncollected results, all fresh
+    g_jobs[3].doneTick -= kDoneKeepMs;
+    assert(Start(kH2) && c.asyncDropped == 6 && !JobFor(0x25000103));
     WaitReady(kH2);
-    assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 2);
+    assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 4);
+    for (DWORD i = 0; i < 8; i++) Cancel(0x25000100 + i);
+    assert(c.asyncDropped == 13 && !AsyncBusy());
+    // the counts below continue from the single-slot test: dropped 3, collected 2 (relative checks keep them readable)
+    ts3native_counters.asyncDropped = 3;
+    ts3native_counters.asyncCollected = 2;
 
     // lock pump: the job holds the routing lock and makes a managed call; the owner, blocked on that lock, runs it meanwhile
     g_icHoldLock = g_icInvoke = 1;
@@ -453,8 +472,9 @@ static void TestRouteAsync() {
     u8 opts[0x38] = {0};
     int s[2] = {1, 2}, g[2] = {3, 4}, list[2];
     assert(Start(kH1));
+    while (g_async.state != A_RUNNING) Sleep(0);  // the worker has claimed it (queued jobs start a moment later)
     assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 1, opts, NULL, NULL, 1, 0) == 1 && g_planTid == me);
-    assert(g_async.state == A_DONE && g_invokeTid == me && c.invokes == inv0 + 2);
+    assert(JobFor(kH1) && JobFor(kH1)->state == J_DONE && g_invokeTid == me && c.invokes == inv0 + 2);
     Cancel(kH1);  // drops the done kH1 result nobody collected
     assert(c.asyncDropped == 4 && g_async.state == A_IDLE);
     assert(Start(kH2) && c.asyncDropped == 4);
@@ -467,7 +487,7 @@ static void TestRouteAsync() {
     g_icSleepMs = 40;
     assert(Start(kH1));
     Cancel(kH2);  // another route's CANCEL leaves it alone
-    assert(g_async.state == A_RUNNING);
+    assert(JobFor(kH1) != NULL);
     Cancel(kH1);
     assert(g_async.state == A_IDLE && c.asyncDropped == 5);
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 5);
@@ -2651,7 +2671,7 @@ static DWORD WINAPI EnfWorker(LPVOID) {  // plays the worker: holds the job's lo
     SetEvent(g_enfHeld);
     Sleep(30);
     LockReleaseHook(g_rgLockObj, NULL);
-    InterlockedExchange(&g_async.state, A_DONE);
+    InterlockedExchange(&g_async.state, A_IDLE);
     SetEvent(g_asyncDone);
     return 0;
 }
@@ -2698,7 +2718,7 @@ static void TestRouteEnforce() {
     g_async.lock = g_rgLockObj;
     LONG& count = *(LONG*)(g_rgLockObj + 0x20);
     DWORD stack[24] = {};
-    auto reset = [&] { t_rg.n = 0; t_rg.readers = 0; };
+    auto reset = [&] { t_rg.n = 0; t_rg.readers = 0; g_rgOffSimOpen = 0; };
 
     // M1: each refusal reason, then allowed with the world's lock
     static u8 world[0xA00], planner[0x200], wm[0x200];
@@ -2735,7 +2755,7 @@ static void TestRouteEnforce() {
     assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 2 && count == 0 && k.rgBorrows == 1 && t_borrow == 1);
     assert(LockReleaseHook(g_rgLockObj, NULL) == 1 && t_borrow == 0 && count == 0);
     RgEnter(0, &stack[20]);
-    assert(k.rgBorrows == 2 && t_rg.n == 1 && t_rg.f[0].rel == 0 && k.rgGateWaits == 0);
+    assert(k.rgBorrows == 2 && t_rg.n == 1 && t_rg.f[0].rel == RG_REL_OFFSIM && k.rgGateWaits == 0);
     reset();
     RtEnter(7, &stack[20]);  // a destroy there cannot wait for the job
     assert(k.vfRtDestroyInInvoke == 1 && k.vfRtDestroyWaitUs == 0);
@@ -2746,29 +2766,29 @@ static void TestRouteEnforce() {
     HANDLE w = EnfStartWorker();
     stack[20] = 0x444;
     RgEnter(0, &stack[20]);
-    assert(k.rgGateWaits == 1 && k.rgGateWaitUs >= 10000 && count == 1 && t_rg.n == 1 && t_rg.f[0].rel == RG_REL_LOCK);
+    assert(k.rgGateWaits == 1 && k.rgGateWaitUs >= 10000 && count == 1 && t_rg.n == 1 && t_rg.f[0].rel == (RG_REL_LOCK | RG_REL_OFFSIM));
     assert(k.rgOwnerTid == (LONG)me);
     RgEnter(1, &stack[16]);  // nested: no second acquire
     assert(count == 1 && k.rgGateWaits == 1 && t_rg.n == 2);
     RgLeave();
-    assert(RgLeave() == 0x444 && count == 0 && t_rg.n == 0 && k.rgOwnerTid == 0);
+    assert(RgLeave() == 0x444 && count == 0 && t_rg.n == 0 && g_rgOffSimOpen == 0 && k.rgOwnerTid == 0);
     EnfJoin(w);
-    assert(g_async.state == A_DONE);
+    assert(g_async.state == A_IDLE);
     // no job running: the gate takes nothing
     g_async.state = A_IDLE;
     RgEnter(0, &stack[20]);
-    assert(count == 0 && t_rg.f[0].rel == 0 && k.rgGateWaits == 1);
+    assert(count == 0 && t_rg.f[0].rel == RG_REL_OFFSIM && k.rgGateWaits == 1);
     reset();
 
     // destroy and save during a job wait for it; the save refuses START until it returns
     w = EnfStartWorker();
     RtEnter(7, &stack[20]);
-    assert(g_async.state == A_DONE && k.vfRtDestroyWaitUs >= 10000 && t_rg.n == 0);
+    assert(g_async.state == A_IDLE && k.vfRtDestroyWaitUs >= 10000 && t_rg.n == 1 && g_rgOffSimOpen == 1);
     EnfJoin(w);
     w = EnfStartWorker();
     stack[20] = 0x555;
     RtEnter(11, &stack[20]);
-    assert(g_async.state == A_DONE && k.vfRtDrainWaitUs >= 10000 && k.rtBusy == 1 && t_rg.n == 1);
+    assert(g_async.state == A_IDLE && k.vfRtDrainWaitUs >= 10000 && k.rtBusy == 1 && t_rg.n == 1);
     EnfJoin(w);
     g_rgLock = world + 0x918;
     assert(!RtM1Allows(&lock) && k.asyncRefusedM1[1] == 2);
@@ -2810,7 +2830,7 @@ static void TestRouteEnforce() {
     assert(RgLeave() == 0x777 && g_qtCs.RecursionCount == 0);
     g_async.state = A_IDLE;
     RtEnter(2, &stack[20]);
-    assert(t_rg.n == 0 && g_qtCs.RecursionCount == 0);
+    assert(t_rg.n == 1 && g_rgOffSimOpen == 1 && g_qtCs.RecursionCount == 0);
 
     // travel / quit ICs set the closing flag; world init clears it and forgets the lock
     RtEnter(18, &stack[20]);
@@ -2858,7 +2878,9 @@ static void TestRouteEnforce() {
 static void TestG11CloseBy() {
     static_assert(offsetof(Ts3nCounters, g11CloseKey) == 0xD58 && offsetof(Ts3nCounters, g11CloseN) == 0xDD8 &&
                   offsetof(Ts3nCounters, g11CloseLostUs) == 0xE58 && offsetof(Ts3nCounters, g11CloseOther) == 0xED8 &&
-                  sizeof(Ts3nCounters) == 951 * 4, "v27 layout");
+                  sizeof(Ts3nCounters) >= 951 * 4, "v27 layout");
+    static_assert(offsetof(Ts3nCounters, asyncSkipped) == 0xEDC && offsetof(Ts3nCounters, asyncQueueMax) == 0xEE8 &&
+                  sizeof(Ts3nCounters) == 955 * 4, "v28 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.g11CloseKey, 0, offsetof(Ts3nCounters, g11CloseOther) + 4 - offsetof(Ts3nCounters, g11CloseKey));
     const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
