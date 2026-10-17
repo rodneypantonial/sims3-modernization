@@ -57,6 +57,20 @@ if (rng.seed !== null) {
   console.log(`${stamp()} seed_rng: ${JSON.stringify(r.result)}`);
 }
 rng.simMinutes.start = (await ag('time')).result?.minutes_total ?? null;
+// fail fast (docs/TESTING.md): game time must move unless the game says it is paused; 2026-10-17 bp-p0-sync froze after its
+// save step twice and still "passed" with 39-47 stuck Sims. 2 checks 30 s apart without movement = FAIL.
+const clockGuard = (async () => {
+  let last = rng.simMinutes.start, misses = 0;
+  for (const end = Date.now() + secs * 1000; Date.now() < end;) {
+    await sleep(30000);
+    const t = (await ag('time').catch(() => null))?.result;
+    if (!t || t.speed === 'Paused' || t.minutes_total !== last) { misses = 0; last = t?.minutes_total ?? last; continue; }
+    if (++misses < 2) continue;
+    console.log(`${stamp()} FAIL: sim clock stuck at day ${t.day_number} ${t.clock} for ~60 s (speed ${t.speed}; fail-fast guard)`);
+    prof.kill();
+    process.exit(1);
+  }
+})();
 const boats0 = (await ag('houseboats')).result ?? []; // empty outside Isla Paradiso
 if (values.taskstall) console.log(`${stamp()} taskstall: ${JSON.stringify(await get(`taskstall?start=1&ms=${Number(values.taskstall)}`))}`);
 

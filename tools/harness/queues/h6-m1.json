@@ -206,5 +206,28 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-p0-sync-noedit",
+    "note": "Bisect: bp-p0-sync with the RouteFollow_EditPath frame unhooked (game time froze after the save_game step in 2 of 2 bp-p0-sync runs on 0.11.4)",
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP",
+    "minCounters": 29,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "ini": {
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.EditPathFrame": 0
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345,
+        "repro": "rt-s2b-sweep"
+      }
+    },
+    "timeoutMin": 30
   }
 ]

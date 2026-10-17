@@ -3393,3 +3393,12 @@ address,name,type,comment
 0x00572400,IdVec_PushBack,function,[verified: disassembly] Appends an 8-byte object id to a vector (grow in 0x572260) <docs/83>
 0x0085AAA0,IdList_Contains,function,[verified: disassembly] Linear search of an (id lo/hi) array of n entries <docs/83>
 0x0080E690,Footprint_SegmentHitsLevel,function,"[verified: decompiled] Footprint slot +0xE8: level <= slot 0 count, 0x80E5B0 if the level cache is invalid, segment vs polygons (0x7CE550) <docs/83>"
+0x00C8ADD0,Object_UpdateLotMembership,function,"[verified: decompiled] Stores a new lot id in the lot component (+8/+0xC) when it differs, then 0xC89AB0 and 0xC8A290 (World_FireEvent 0x11); reached from AddDiscourageFootprint <docs/84>"
+0x00C8A290,Object_FireLotChangedEvent,function,"[verified: decompiled] World_FireEvent(0x11) with the object id and lot data when the object has a script component <docs/84>"
+0x00947A90,FootprintComp_SetPolygon,function,"[verified: decompiled] Footprint component: swap polygon pointer +0x2C (AddRef/Release), rebuild array +0x48 from the 0x9342D0 list <docs/84>"
+0x00807110,Footprint_SetLockKeyObject,function,"[verified: disassembly] Footprint slot +0x8C: replaces the refcounted object at +0x20 (plain refcounts); role from RouteManager_FootprintLockKeyApply [inferred] <docs/84>"
+0x00663E20,LotQuadTree_WalkPoint,function,"[verified: decompiled] Per-level quadtree walk around a point and radius (cell test 0x66A8E0), visitor callback per hit cell; writes only its stack iterators <docs/84>"
+0x00631FD0,LotRouting_FootprintsAtPointNoLock,function,"[verified: decompiled] Contains, 0x62FB10, QueryPoint 0x667480 without world+0x918; only caller RoutingWorld_SurfaceAtPoint <docs/84>"
+0x0062DDB0,LotTable_Erase,function,"[verified: only caller LotGraph_Reset 0x62E420] Erase of the lot table node found by LotTable_Find [inferred from the call order] <docs/84>"
+0x00635700,LotRouting_RemoveObjectFootprints,function,"[verified: decompiled] Removes an object's footprints from the lot quadtrees per level (0x6649C0, 0x635440, 0x6675B0) and marks the lot (0x62D9F0) <docs/84>"
+0x0066A8E0,QuadTreeCell_HitsCircle,function,"[verified: decompiled] Cell iterator vs point and radius test used by LotQuadTree_WalkPoint <docs/84>"

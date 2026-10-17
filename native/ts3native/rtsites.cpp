@@ -24,7 +24,7 @@
 enum { RT_QREAD, RT_QWRITE, RT_QLEAF, RT_DESTROY, RT_LOTGRID, RT_PENDING, RT_IDXREBUILD, RT_SAVE, RT_BRD, RT_LOTSAVE, RT_DEBUG,
        RT_TEARDOWN, RT_CLOSING, RT_STEER };
 struct RtSite { DWORD addr; u8 len; u8 pro[10]; u8 kind; const char* name; };
-static const int RT_N = 26;
+static const int RT_N = 25;
 static const RtSite kRtSites[RT_N] = {
     {0x006583E0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_QREAD, "Routing_PhysicsRayVertical"},
     {0x0083B3A0, 5, {0x83, 0xEC, 0x10, 0x53, 0x55}, RT_QREAD, "Routing_PhysicsRangeQuery"},
@@ -58,8 +58,9 @@ static const RtSite kRtSites[RT_N] = {
     // 0.11.2 (vfG11CloseBy, docs/81/82): the two per-tick steering +0x918 takers; their caller keys the G11 close
     {0x0082EDB0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_STEER, "RoutingWorld_ObstacleQuery"},
     {0x0082F0B0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_STEER, "GoalFootprintGather"},
-    // 0.11.4 (probe P0, docs/83): EditPath's caller tells locomotion (0x85FEDC) from the plan's own tail (0x85FFC7)
-    {0x0085F5A0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RT_STEER, "RouteFollow_EditPath"},
+    // 0.11.4 probe P0 also framed RouteFollow_EditPath 0x85F5A0 (caller key: locomotion 0x85FEDC vs the plan's own tail
+    // 0x85FFC7). Removed in 0.11.5: with that frame game time froze after a save in 2 of 2 runs, and not without it (bisect
+    // 2026-10-17). P0 had answered: the tail, not locomotion. Do not frame 0x85F5A0 again before that freeze is understood.
 };
 static const LONG RT_ALL = (1 << RT_N) - 1;
 static void* g_rtTramp[RT_N];
@@ -231,10 +232,10 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
     __asm popfd __asm popad __asm jmp dword ptr [g_rtTramp + i * 4] __asm skip##i: __asm popfd __asm popad __asm ret }
 RT_STUB(0) RT_STUB(1) RT_STUB(2) RT_STUB(3) RT_STUB(4) RT_STUB(5) RT_STUB(6) RT_STUB(7) RT_STUB(8) RT_STUB(9) RT_STUB(10)
 RT_STUB(11) RT_STUB(12) RT_STUB(13) RT_STUB(14) RT_STUB(15) RT_STUB(16) RT_STUB(17) RT_STUB(18) RT_STUB(19) RT_STUB(20)
-RT_STUB(21) RT_STUB(22) RT_STUB(23) RT_STUB(24) RT_STUB(25)
+RT_STUB(21) RT_STUB(22) RT_STUB(23) RT_STUB(24)
 static void (*const kRtStubs[RT_N])() = {RtStub0, RtStub1, RtStub2, RtStub3, RtStub4, RtStub5, RtStub6, RtStub7, RtStub8, RtStub9,
                                          RtStub10, RtStub11, RtStub12, RtStub13, RtStub14, RtStub15, RtStub16, RtStub17,
-                                         RtStub18, RtStub19, RtStub20, RtStub21, RtStub22, RtStub23, RtStub24, RtStub25};
+                                         RtStub18, RtStub19, RtStub20, RtStub21, RtStub22, RtStub23, RtStub24};
 
 // [RouteGate] Sites=1 (needs the gate installed: job and thread tests, G11): one detour per docs/60 §2.2 site.
 static void InstallRtSites(const wchar_t* ini, bool gate) {
