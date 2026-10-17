@@ -2884,7 +2884,7 @@ static void TestG11CloseBy() {
     static_assert(offsetof(Ts3nCounters, blockKey) == 0xEEC && offsetof(Ts3nCounters, blockOther) == 0x106C &&
                   sizeof(Ts3nCounters) >= 1052 * 4, "v29 layout");
     static_assert(offsetof(Ts3nCounters, discReady) == 0x1070 && offsetof(Ts3nCounters, discOverflow) == 0x109C &&
-                  sizeof(Ts3nCounters) == 1064 * 4, "v30 layout");
+                  sizeof(Ts3nCounters) >= 1064 * 4, "v30 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.g11CloseKey, 0, offsetof(Ts3nCounters, g11CloseOther) + 4 - offsetof(Ts3nCounters, g11CloseKey));
     const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
@@ -3077,6 +3077,439 @@ static void TestDiscourage() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- design S2 (0.13.0, docs/84 §3.6): QL frames on the worker, W4, tripwires and the clone's give-up paths on fakes.
+// The clone against the game's own code: steerro-test.exe (needs the exe). ---
+static int g_srLocoCalls;
+static void __fastcall FkLoco(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; }
+static u8 __fastcall FkS60(const u8*, void*, DWORD) { return 1; }
+static u8 __fastcall FkSFalse(const u8*, void*) { return 0; }
+static u8 __fastcall FkSTrue(const u8*, void*) { return 1; }
+static int __fastcall FkS8(const u8* o, void*, const void*, DWORD) { return o[0x34]; }
+static int __fastcall FkSC(const u8* o, void*) { return o[0x35]; }
+static unsigned __int64 __fastcall FkSId(const u8* o, void*) { return *(const unsigned __int64*)(o + 0x14); }
+static unsigned __int64 __fastcall FkSubId(const u8* s, void*) { return *(const unsigned __int64*)(s - 4 + 0x14); }
+static int __fastcall FkSubType(const u8* s, void*) { return s[-4 + 0x35]; }
+static bool g_srE8Touch;
+static u8 __fastcall FkSE8(const u8* o, void*, DWORD, const float* a, const float* b) {
+    assert(((uintptr_t)a & 15) == 0 && ((uintptr_t)b & 15) == 0);  // 0x80E690 reads them with movaps
+    if (g_srE8Touch) (*(u8**)(o + 0x38))[0x10]++;                 // a bounds write by someone else meanwhile
+    return 1;
+}
+static void* g_srFkVt[0x40];
+static void* g_srFkSubVt[4];
+static u8* SrFakeFp(u8 cls, u8 type, DWORD id) {
+    u8* f = (u8*)_aligned_malloc(0x80, 16);
+    memset(f, 0, 0x80);
+    *(void***)f = g_srFkVt;
+    *(void***)(f + 4) = g_srFkSubVt;
+    f[0x34] = cls;
+    f[0x35] = type;
+    *(DWORD*)(f + 0x14) = id;
+    u8* cache = (u8*)_aligned_malloc(0x24, 16);
+    memset(cache, 0, 0x24);
+    cache[0x20] = 1;
+    *(u8**)(f + 0x38) = cache;
+    return f;
+}
+static u8 g_srLeaf[0x20];
+static u8 g_srIter[0x24];
+static bool g_srBumpQ;
+static void __fastcall FkWalkPt(const void* q, void*, void* ctx, float, float, float, void* visit, void* list) {
+    if (g_srBumpQ) (*(LONG*)((u8*)q + 0x48))++;  // a job's query or pin on the same tree during the walk
+    ((u8(__stdcall*)(void*, const u8*, void*))visit)(ctx, g_srIter, list);
+}
+
+static void TestSteerRO() {
+    static_assert(offsetof(Ts3nCounters, steerReady) == 0x10A0 && offsetof(Ts3nCounters, steerMode) == 0x10A4 &&
+                  offsetof(Ts3nCounters, steerShadow) == 0x10A8 && offsetof(Ts3nCounters, steerFb) == 0x10B4 &&
+                  offsetof(Ts3nCounters, steerUntracked) == 0x1108 && offsetof(Ts3nCounters, caMode) == 0x1110 &&
+                  offsetof(Ts3nCounters, caSimInJob) == 0x1114 && offsetof(Ts3nCounters, caQlHeld) == 0x112C &&
+                  sizeof(Ts3nCounters) == 1100 * 4, "v31 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.steerReady, 0, offsetof(Ts3nCounters, caQlHeld) + 4 - offsetof(Ts3nCounters, steerReady));
+    const DWORD me = GetCurrentThreadId();
+    static DWORD simTid;
+    simTid = me + 3;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    DWORD stack[40] = {};
+    auto reset = [&] { t_rg.n = 0; t_rg.readers = 0; };
+
+    // worker: QlEnter holds QL exclusive until the leave; nested entries count up; the leave releases
+    g_workerTid = me;
+    stack[30] = 0x111;
+    QlEnter(4, &stack[30]);
+    assert(t_qlDepth == 1 && t_rg.n == 1 && t_rg.f[0].rel == RG_REL_QL && t_rg.readers == 1 && !TryAcquireSRWLockShared(&g_ql));
+    stack[20] = 0x222;
+    QlEnter(0, &stack[20]);
+    assert(t_qlDepth == 2 && k.steerQlHolds == 1);
+    assert(RgLeave() == 0x222 && t_qlDepth == 1);
+    assert(RgLeave() == 0x111 && t_qlDepth == 0 && TryAcquireSRWLockShared(&g_ql));
+    ReleaseSRWLockShared(&g_ql);
+    // a frame left without returning is released at the next entry (RgDrop)
+    QlEnter(4, &stack[20]);
+    QlEnter(4, &stack[30]);  // the slot above the open frame: that frame is gone
+    assert(t_qlDepth == 1 && t_rg.n == 1);
+    RgLeave();
+    assert(t_qlDepth == 0);
+    // no frame left (16 open): QL is released at once and the clone is switched off for good
+    for (int i = 0; i < 16; i++) RgPush(t_rg, &stack[39 - i], 1);
+    QlEnter(4, &stack[2]);
+    assert(k.steerUntracked == 1 && g_steerBroken == 1 && t_qlDepth == 0 && TryAcquireSRWLockShared(&g_ql));
+    ReleaseSRWLockShared(&g_ql);
+    reset();
+    // W4: the LotGraph_Build gate stub (site 3) on the worker holds QL; other sites and other threads do not
+    static u8 world[0xA00];
+    g_rgLock = world + 0x918;
+    k.rgReady = 7;
+    g_qlOn = 1;
+    stack[30] = 0x333;
+    RgEnter(3, &stack[30]);
+    assert(t_rg.n == 1 && t_rg.f[0].rel == RG_REL_QL && t_qlDepth == 1);
+    assert(RgLeave() == 0x333 && t_qlDepth == 0);
+    RgEnter(2, &stack[30]);
+    assert(t_rg.f[0].rel == 0 && t_qlDepth == 0);
+    reset();
+    g_workerTid = me + 7;
+    RgEnter(3, &stack[30]);
+    assert(t_rg.f[0].rel == 0 && t_qlDepth == 0);
+    reset();
+    k.rgReady = 0;
+    g_rgLock = NULL;
+    // sim-thread writes during a job are counted; inside the clone the answer is dropped
+    simTid = me;
+    g_async.state = A_RUNNING;
+    QlEnter(5, &stack[30]);
+    QlEnter(1, &stack[30]);
+    assert(k.steerSimCacheWrite == 1 && k.steerSimTreeWrite == 1 && t_rg.n == 0);
+    t_inRo = true;
+    QlEnter(5, &stack[30]);
+    assert(k.steerSimWriteInRo == 1 && t_srFail == SR_FB_TRIP);
+    t_inRo = false;
+    t_srFail = 0;
+    g_async.state = A_IDLE;
+    QlEnter(5, &stack[30]);
+    assert(k.steerSimCacheWrite == 2);
+
+    // fix C-A: on the sim thread during a job, an invalid level of one of the four classes takes +0x918 in the W6a stub,
+    // i.e. before the original body marks the level valid and frees its polygons; never with QL held
+    {
+        const LockAcquireFn savedLock = g_lockOrig;
+        g_lockOrig = RgTryAcquire;
+        g_rgRelOrig = RgFakeRelease;
+        InitializeCriticalSection(&g_rgFakeCs);
+        if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+        LONG& count = *(LONG*)(g_rgLockObj + 0x20);
+        g_rgLock = g_rgLockObj;
+        g_async.lock = g_rgLockObj;
+        g_async.owner = me;
+        g_async.state = A_RUNNING;
+        g_caOn = 1;
+        static u8 caFp[0x40], caCache[0x24 * 2];
+        *(DWORD*)caFp = g_caClasses[1];
+        *(u8**)(caFp + 0x38) = caCache;
+        DWORD fr[8] = {};
+        fr[2] = (DWORD)(uintptr_t)caFp;  // ecx in the pushad frame (slot[-2])
+        fr[4] = 0x444;                   // return address (slot)
+        fr[5] = 1;                       // level argument (slot[1])
+        k.caMode = 0;  // count only
+        QlEnter(QL_W6A, &fr[4]);
+        assert(k.caSimInJob[1] == 1 && k.caWaits == 0 && count == 0 && t_rg.n == 0);
+        k.caMode = 1;
+        QlEnter(QL_W6A, &fr[4]);
+        assert(count == 1 && k.caWaits == 1 && caCache[0x24 + 0x20] == 0);  // held before the body touches the level
+        assert(t_rg.n == 1 && t_rg.f[0].rel == (RG_REL_LOCK | RG_REL_OFFSIM) && fr[4] == (DWORD)(uintptr_t)RgLeaveThunk);
+        caCache[0x24 + 0x20] = 1;  // the body ran: level valid
+        assert(RgLeave() == 0x444 && count == 0 && g_rgOffSimOpen == 0);
+        // valid level, other class, other level index: nothing
+        fr[4] = 0x444;
+        QlEnter(QL_W6A, &fr[4]);
+        *(DWORD*)caFp = 0x00FEBBC0;
+        caCache[0x24 + 0x20] = 0;
+        QlEnter(QL_W6A, &fr[4]);
+        assert(count == 0 && t_rg.n == 0 && k.caSimInJob[1] == 2 && k.caSimInJob[0] + k.caSimInJob[2] + k.caSimInJob[3] == 0);
+        // QL held on this thread: counted, no wait (lock order: +0x918 is never awaited under QL)
+        *(DWORD*)caFp = g_caClasses[3];
+        t_qlDepth = 1;
+        QlEnter(QL_W6A, &fr[4]);
+        assert(k.caQlHeld == 1 && count == 0 && t_rg.n == 0 && k.caSimInJob[3] == 1);
+        t_qlDepth = 0;
+        // the +0x918 owner, or a callback served for the job: no wait
+        k.rgOwnerTid = (LONG)me;
+        QlEnter(QL_W6A, &fr[4]);
+        assert(count == 0 && t_rg.n == 0);
+        k.rgOwnerTid = 0;
+        g_inInvoke = 1;
+        QlEnter(QL_W6A, &fr[4]);
+        assert(count == 0 && t_rg.n == 0);
+        g_inInvoke = 0;
+        // no job: the stub does nothing
+        g_async.state = A_IDLE;
+        QlEnter(QL_W6A, &fr[4]);
+        assert(k.caSimInJob[3] == 3 && k.caWaits == 1);  // counted twice above (owner, invoke), not here
+        g_caOn = 0;
+        k.caMode = 0;
+        g_async.lock = NULL;
+        g_rgLock = NULL;
+        k.rgOwnerTid = 0;
+        k.rgAcquires = 0;
+        g_lockOrig = savedLock;
+        DeleteCriticalSection(&g_rgFakeCs);
+    }
+
+    // the clone's pieces on fakes (slot whitelist off: these vtables are ours)
+    g_srCheckSlots = false;
+    const float* savedOne = g_srOne;
+    static const float one = 1.0f;
+    g_srOne = &one;  // 0x107A538 does not exist here
+    g_srFkVt[0x60 / 4] = (void*)FkS60;
+    g_srFkVt[0x28 / 4] = (void*)FkSFalse;
+    g_srFkVt[2] = (void*)FkS8;
+    g_srFkVt[3] = (void*)FkSC;
+    g_srFkVt[0x84 / 4] = (void*)FkSId;
+    g_srFkVt[0xC0 / 4] = (void*)FkSTrue;
+    g_srFkVt[0xE8 / 4] = (void*)FkSE8;
+    g_srFkSubVt[1] = (void*)FkSubId;
+    g_srFkSubVt[2] = (void*)FkSubType;
+    // a leaf with a heap list: class 3 type 5; class 2 (local list) type 5; type 0x1F ("seen"); class 1; class 0xD; id 0
+    u8* fps[6] = {SrFakeFp(3, 5, 0x10), SrFakeFp(2, 5, 0x11), SrFakeFp(3, 0x1F, 0x12), SrFakeFp(1, 5, 0x13), SrFakeFp(0xD, 5, 0x14),
+                  SrFakeFp(3, 5, 0)};
+    u8 ents[6][0x20] = {};
+    DWORD list[6][3];
+    for (int i = 0; i < 6; i++) {
+        *(u8**)(ents[i] + 8) = fps[i];
+        list[i][0] = (DWORD)(uintptr_t)ents[i];
+        list[i][1] = list[i][2] = 0xFFFFFFFF;
+    }
+    *(DWORD*)(g_srLeaf + 8) = (DWORD)(uintptr_t)list | 1;
+    *(DWORD*)(g_srLeaf + 0xC) = 6;
+    static SrCtx c;
+    auto collect = [&](const u8* rec, DWORD flag) {
+        c.n = 0;
+        c.fail = 0;
+        c.rec = rec;
+        c.flag = flag;
+        SrCollect(&c, g_srLeaf, false, 0);
+    };
+    collect(NULL, 1);  // EditPath's filter: class >= 2 and not 0xD; class 2 only with a "seen" entry in the same leaf
+    assert(!c.fail && c.n == 3 && c.objs[0] == fps[0] && c.objs[1] == fps[5] && c.objs[2] == fps[1]);
+    fps[2][0x35] = 5;
+    collect(NULL, 1);
+    assert(c.n == 3 && c.objs[0] == fps[0] && c.objs[1] == fps[2] && c.objs[2] == fps[5]);  // no "seen": class 2 dropped
+    __declspec(align(16)) u8 rec[0x30] = {};
+    collect(rec, 0);  // the obstacle query: all classes, but not the record's own id (0)
+    assert(c.n == 5 && c.objs[4] == fps[4]);
+    // masked lists: the entry's bit for the sub-cell
+    list[0][1] = 0;
+    list[0][2] = 1u << 3;
+    c.n = 0;
+    c.fail = 0;
+    c.rec = rec;
+    c.flag = 0;
+    SrCollect(&c, g_srLeaf, true, 35);
+    assert(c.n == 5);
+    c.n = 0;
+    SrCollect(&c, g_srLeaf, true, 3);
+    assert(c.n == 4);  // fps[0] not in sub-cell 3
+    list[0][1] = list[0][2] = 0xFFFFFFFF;
+    // a NULL footprint (the original would dereference it), the whitelist, overflow: give up
+    *(u8**)(ents[3] + 8) = NULL;
+    collect(rec, 0);
+    assert(c.fail == SR_FB_SHAPE);
+    *(u8**)(ents[3] + 8) = fps[3];
+    g_srCheckSlots = true;
+    collect(rec, 0);
+    assert(c.fail == SR_FB_SHAPE);
+    g_srCheckSlots = false;
+    c.n = kSrCap;
+    c.fail = 0;
+    c.flag = 0;
+    SrCollect(&c, g_srLeaf, false, 0);
+    assert(c.fail == SR_FB_SHAPE);
+
+    // walks: the deferred flag with the pin counter below 1 (the original flushes first), the pin counter moving meanwhile
+    static u8 q[0x60];
+    *(u8**)(g_srIter + 0xC) = g_srLeaf;
+    g_srIter[0x1C] = 0;
+    const SrWalkPtFn savedWalk = g_srWalkPt;
+    g_srWalkPt = FkWalkPt;
+    q[0x4C] = 1;
+    *(LONG*)(q + 0x48) = 0;
+    c.fail = 0;
+    c.n = 0;
+    assert(SrWalk(&c, q, true, 0, 0, 1) == SR_FB_DEFERRED && c.n == 0);
+    *(LONG*)(q + 0x48) = 1;
+    assert(SrWalk(&c, q, true, 0, 0, 1) == SR_OK && c.n == 5);
+    g_srBumpQ = true;
+    c.n = 0;
+    assert(SrWalk(&c, q, true, 0, 0, 1) == SR_FB_TRIP && k.steerPinMoved == 1);
+    g_srBumpQ = false;
+    g_srWalkPt = savedWalk;
+
+    // EditPath's consumer: the level-0 test needs a valid cache, and the cache must not change under it (T3)
+    static u8 entry[0x100];  // lot entry: rows identity
+    float* rows = (float*)(((uintptr_t)entry + 15) & ~(uintptr_t)15);
+    (void)rows;
+    SrNode nd = {};
+    static float rawPt[4] = {1, 0, 2, 0};
+    nd.raw = (const u8*)rawPt;
+    nd.eLot = false;
+    static SrOut out;
+    out.nIds = 0;
+    c.n = 1;
+    c.objs[0] = fps[0];
+    const SrIdListFn savedIdList = g_srIdList;
+    g_srIdList = [](DWORD lo, DWORD hi, const void* l, DWORD n) -> u8 {  // IdList_Contains 0x85AAA0
+        for (DWORD i = 0; l && i < n; i++) if (((const DWORD*)l)[i * 2] == lo && ((const DWORD*)l)[i * 2 + 1] == hi) return 1;
+        return 0;
+    };
+    assert(SrConsume(&c, NULL, nd, NULL, 0, &out, NULL, 0, NULL, 0, NULL, 0) == SR_OK && out.nIds == 1 && out.ids[0][0] == 0x10);
+    // ignore list, ids already present, exclude list: no second append
+    const DWORD have[2] = {0x10, 0};
+    out.nIds = 0;
+    assert(SrConsume(&c, NULL, nd, have, 1, &out, NULL, 0, NULL, 0, NULL, 0) == SR_OK && out.nIds == 0);
+    assert(SrConsume(&c, NULL, nd, NULL, 0, &out, have, 1, NULL, 0, NULL, 0) == SR_OK && out.nIds == 0);
+    assert(SrConsume(&c, NULL, nd, NULL, 0, &out, NULL, 0, have, 1, NULL, 0) == SR_OK && out.nIds == 0);
+    // with a lot for the level-0 test: an invalid cache gives up (the original would rebuild it), a changed one too (T3)
+    static u8 p[0x200], lotNode[0x200];
+    static DWORD buckets[2];
+    u8* ln = (u8*)(((uintptr_t)lotNode + 15) & ~(uintptr_t)15);
+    *(DWORD*)ln = 0x20;
+    float* r = (float*)(ln + 0x10 + 0xA0);
+    r[0] = r[5] = r[10] = r[15] = 1;
+    buckets[0] = (DWORD)(uintptr_t)ln;
+    buckets[1] = 0x5E117E1;
+    *(DWORD**)(p + 0x4C) = buckets;
+    *(DWORD*)(p + 0x50) = 1;
+    const SrLotFindFn savedFind = g_srLotFind;
+    g_srLotFind = [](const void* tbl, void*, DWORD* o, const DWORD* key) {  // LotTable_Find 0x627E00, one bucket
+        const u8* n = (const u8*)(uintptr_t)(*(const DWORD* const*)((const u8*)tbl + 4))[0];
+        o[0] = *(const DWORD*)n == key[0] ? (DWORD)(uintptr_t)n : 0x5E117E1;
+        o[1] = 0;
+    };
+    nd.eLot = true;
+    nd.eLo = 0x20;
+    (*(u8**)(fps[0] + 0x38))[0x20] = 0;
+    assert(SrConsume(&c, p, nd, NULL, 0, &out, NULL, 0, NULL, 0, NULL, 0) == SR_FB_CACHE);
+    (*(u8**)(fps[0] + 0x38))[0x20] = 1;
+    g_srE8Touch = true;
+    assert(SrConsume(&c, p, nd, NULL, 0, &out, NULL, 0, NULL, 0, NULL, 0) == SR_FB_CACHE);
+    g_srE8Touch = false;
+    out.nIds = 0;
+    assert(SrConsume(&c, p, nd, NULL, 0, &out, NULL, 0, NULL, 0, NULL, 0) == SR_OK && out.nIds == 1);
+    nd.eLo = 0x21;  // EditPath's lot not in the table: GetOrInsert would insert it
+    assert(SrConsume(&c, p, nd, NULL, 0, &out, NULL, 0, NULL, 0, NULL, 0) == SR_FB_LOTMISS);
+    // Contains rules: key 0 and -1 and the active lot have no entry; a key mismatch at the entry neither
+    static u8 act[0x60];
+    static const u8* actp;
+    actp = act;
+    const SrActiveLotFn savedAct = g_srActiveLot;
+    g_srActiveLot = []() -> const u8* { return actp; };
+    const u8* e;
+    assert(SrEntry(p, 0, 0, true, &e) == SR_OK && !e);
+    assert(SrEntry(p, 0xFFFFFFFF, 0xFFFFFFFF, true, &e) == SR_OK && !e);
+    *(DWORD*)(act + 0x48) = 0x20;
+    assert(SrEntry(p, 0x20, 0, true, &e) == SR_OK && !e);
+    *(DWORD*)(act + 0x48) = 0x99;
+    assert(SrEntry(p, 0x20, 0, true, &e) == SR_OK && !e);  // node+0x10 holds no key yet
+    *(DWORD*)(ln + 0x10) = 0x20;
+    assert(SrEntry(p, 0x20, 0, true, &e) == SR_OK && e == ln + 0x10);
+    assert(SrEntry(p, 0x21, 0, true, &e) == SR_OK && !e);
+    actp = NULL;
+    assert(SrEntry(p, 0x20, 0, true, &e) == SR_FB_SHAPE);
+    // cell graph bounds (level base +0x40, vector +0x74/+0x78)
+    static DWORD qv[2] = {0x1234, 0x5678};
+    *(LONG*)(ln + 0x10 + 0x40) = 1;
+    *(DWORD**)(ln + 0x10 + 0x74) = qv;
+    *(DWORD**)(ln + 0x10 + 0x78) = qv + 2;
+    assert(!SrCell(ln + 0x10, 0) && SrCell(ln + 0x10, 1) == (const u8*)0x1234 && SrCell(ln + 0x10, 2) == (const u8*)0x5678 && !SrCell(ln + 0x10, 3));
+    g_srActiveLot = savedAct;
+    g_srLotFind = savedFind;
+    g_srIdList = savedIdList;
+
+    // the hook: no switch, not the owner, a job with QL held elsewhere, the job's callback, the broken flag
+    g_locoOrig = FkLoco;
+    static u8 agent[0x100], node[0x40];
+    *(u8**)(agent + 8) = node;
+    *(u8**)node = agent + 8;
+    node[0x30] = 1;
+    static DWORD idsv[3];
+    g_srLocoCalls = 0;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 1 && k.steerCalls == 0);
+    k.steerMode = 1;
+    g_async.owner = me + 1;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 2 && k.steerCalls == 0);
+    g_async.owner = me;
+    g_async.state = A_RUNNING;
+    g_steerBroken = 0;
+    g_inInvoke = 1;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 3 && k.steerFb[SR_FB_STATE - 1] == 1);
+    g_inInvoke = 0;
+    g_steerBroken = 1;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 4 && k.steerFb[SR_FB_STATE - 1] == 2);
+    g_steerBroken = 0;
+    // QL held exclusive by another thread (a worker writer): try fails, today's call (fake world: World_Get answers it)
+    static u8 fworld[0xA00], fwm[0x200], fp[0x200];
+    fworld[0x974] = 1;
+    *(u8**)(fworld + 0x95C) = fp;
+    *(u8**)(fworld + 0x964) = fwm;
+    static u8* fwmSlot;
+    fwmSlot = fwm;
+    const SrWorldFn savedWorld = g_srWorldGet;
+    u8* const* savedWm = g_srWmSlot;
+    const SrConvFn savedConv = g_srConv;
+    const SrLotLookupFn savedLook = g_srLotLookup;
+    g_srWorldGet = []() -> u8* { return fworld; };
+    g_srWmSlot = &fwmSlot;
+    g_srConv = [](const void*, void*) {};
+    g_srLotLookup = [](void*, void*, float, float) -> u8* { return NULL; };
+    HANDLE held = CreateEventW(NULL, TRUE, FALSE, NULL), go = CreateEventW(NULL, TRUE, FALSE, NULL);
+    struct Hold { HANDLE held, go; } h = {held, go};
+    HANDLE th = CreateThread(NULL, 0, [](void* p) -> DWORD {
+        Hold* hh = (Hold*)p;
+        AcquireSRWLockExclusive(&g_ql);
+        SetEvent(hh->held);
+        WaitForSingleObject(hh->go, 5000);
+        ReleaseSRWLockExclusive(&g_ql);
+        return 0;
+    }, &h, 0, NULL);
+    WaitForSingleObject(held, 5000);
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 5 && k.steerFb[SR_FB_TRY - 1] == 1);
+    SetEvent(go);
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    CloseHandle(held);
+    CloseHandle(go);
+    // QL free, no lot anywhere: the read-only answer is "nothing to add" without the game's call
+    const LONG taken0 = k.steerTaken;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 5 && k.steerTaken == taken0 + 1);
+    // a dirty lot index: give up
+    fwm[0x1CC] = 1;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 6 && k.steerFb[SR_FB_DIRTY - 1] == 1);
+    fwm[0x1CC] = 0;
+    g_srWorldGet = savedWorld;
+    g_srWmSlot = savedWm;
+    g_srConv = savedConv;
+    g_srLotLookup = savedLook;
+    g_srOne = savedOne;
+    g_srCheckSlots = true;
+    g_async.state = A_IDLE;
+    g_async.owner = 0;
+    g_qlOn = 0;
+    g_workerTid = savedWorker;
+    k.steerMode = 0;
+    simTid = 0;
+    for (u8* f : fps) { _aligned_free(*(u8**)(f + 0x38)); _aligned_free(f); }
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -3120,6 +3553,7 @@ int main() {
     TestRouteEnforce();
     TestG11CloseBy();
     TestDiscourage();
+    TestSteerRO();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

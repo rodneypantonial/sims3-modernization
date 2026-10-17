@@ -939,6 +939,13 @@ rpc.exports = {
     if (c.readS32() >= 29) f.push(...['blockKey', 'blockN', 'blockUs'].flatMap(n => [...Array(32).keys()].map(i => `${n}_${i}`)), 'blockOther'); // 0.11.4: P0 owner-thread waits (+0xEEC..)
     if (c.readS32() >= 30) f.push('discReady', 'discMode', 'discDeferredAdd', 'discDeferredRemove', 'discApplied', 'discDropped',
       'discPendingMax', 'discDrainWaitUs', 'discAgeMaxMs', 'discForced', 'discNested', 'discOverflow'); // 0.12.0: design D (+0x1070..)
+    if (c.readS32() >= 31) f.push('steerReady', 'steerMode', 'steerShadow', 'steerCalls', 'steerTaken',
+      ...['State', 'QlBusy', 'Dirty', 'LotMiss', 'Deferred', 'Cache', 'Shape', 'Trip'].map(n => `steerFb${n}`),
+      'steerUs', 'steerMaxUs', 'steerShadowRuns', 'steerShadowMismatch', 'steerShadowOrder', 'steerShadowQueryMismatch',
+      'steerQlHolds', 'steerQlWaitUs', 'steerSimTreeWrite', 'steerSimCacheWrite', 'steerSimWriteInRo', 'steerPinMoved',
+      'steerSeqSkew', 'steerUntracked', // 0.13.0: design S2 (+0x10A0..)
+      'caReady', 'caMode', ...['FEB848', 'FEB970', 'FEBD10', 'FEBE38'].map(n => `caSimInJob${n}`), 'caWaits', 'caWaitUs',
+      'caQlHeld'); // 0.13.0: fix C-A (+0x110C..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

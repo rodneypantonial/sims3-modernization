@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.12.4"
+#define TS3NATIVE_VERSION "0.13.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 838 int32 (v25).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1100 int32 (v31).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -572,8 +572,38 @@ struct Ts3nCounters {
     LONG discForced;              // +0x1094, drains that waited for a job (record too old, queue full, save, transition)
     LONG discNested;              // +0x1098, records made during a drain (event handlers)
     LONG discOverflow;            // +0x109C, calls not deferred because the queue was full
+    // v31 (0.13.0): design S2, read-only Locomotion_ObstacleCheck while a job runs (steerro.cpp, docs/84 §3.6)
+    LONG steerReady;              // +0x10A0, 1 = 0x85FD10 and the 12 worker writer detours in place
+    volatile LONG steerMode;      // +0x10A4, switch: 1 = answer from the read-only clone while a job runs
+    volatile LONG steerShadow;    // +0x10A8, switch: 1 = with no job running, game call then clone, differences counted
+    LONG steerCalls;              // +0x10AC, owner-thread calls with a flagged node while a switch is on
+    LONG steerTaken;              // +0x10B0, read-only answers given during a job
+    LONG steerFb[8];              // +0x10B4, gave up: state (lock owner, job callback, gate frame), QL busy, dirty lot index,
+                                  //          lot not in table, deferred quadtree flag, polygon cache, shape (slot/overflow/null), tripwire
+    LONG steerUs;                 // +0x10D4, time of the read-only answers
+    LONG steerMaxUs;              // +0x10D8
+    LONG steerShadowRuns;         // +0x10DC
+    LONG steerShadowMismatch;     // +0x10E0, appended ids differ (must stay 0)
+    LONG steerShadowOrder;        // +0x10E4, same ids in another order
+    LONG steerShadowQueryMismatch; // +0x10E8, 0x82EDB0's footprints differ from the clone's point query (must stay 0)
+    LONG steerQlHolds;            // +0x10EC, worker QL exclusive holds (outermost)
+    LONG steerQlWaitUs;           // +0x10F0, worker waits for QL (a clone was reading)
+    LONG steerSimTreeWrite;       // +0x10F4, sim-thread W1-W5 entries during a job (tree / lot table writes; existing race)
+    LONG steerSimCacheWrite;      // +0x10F8, sim-thread W6 entries during a job (polygon cache rebuilds; existing race)
+    LONG steerSimWriteInRo;       // +0x10FC, of those while the clone ran (answer dropped; must stay 0)
+    LONG steerPinMoved;           // +0x1100, Q+0x48 / Q+0x4C moved during a clone walk (answer dropped)
+    LONG steerSeqSkew;            // +0x1104, an exclusive QL hold during a shared one (must stay 0)
+    LONG steerUntracked;          // +0x1108, worker W frames without a leave slot (clone switched off for good)
+    // v31 too: fix C-A (docs/84 §4.4), sim-thread polygon level rebuilds take +0x918 first while a job runs (steerro.cpp)
+    LONG caReady;                 // +0x110C, 1 = the W6a stub on 0x80E5B0 is in place with [FpRebuildLock] Enabled=1
+    volatile LONG caMode;         // +0x1110, switch: 0 = count only (T-L5), 1 = take +0x918 before the rebuild
+    LONG caSimInJob[4];           // +0x1114, T-L5: sim rebuilds of an invalid level during a job, by class 0xFEB848,
+                                  //          0xFEB970, 0xFEBD10, 0xFEBE38 (the classes whose rebuild reaches the lot table)
+    LONG caWaits;                 // +0x1124, of those that took +0x918 (waited for the job)
+    LONG caWaitUs;                // +0x1128
+    LONG caQlHeld;                // +0x112C, would have waited while this thread held QL (not taken; must stay 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1512,6 +1542,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "routegate.cpp"
 #include "rtsites.cpp"
 #include "discourage.cpp"
+#include "steerro.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -1571,6 +1602,7 @@ static void Run(HMODULE self) {
         if (asyncMode >= 0 && worker && keepLog) InstallAsync(asyncMode);
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
         InstallDiscourage(ini);
+        InstallSteerRO(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
