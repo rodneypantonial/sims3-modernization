@@ -23,6 +23,7 @@ namespace Ts3Agent
     // {check: true}: change nothing, count what is still not fresh, return clean; {fail_if_dirty: true} throws on dirt.
     public static partial class Handlers
     {
+        static readonly System.Reflection.FieldInfo sMotiveDisabled = typeof(Motive).GetField("mInstanceDisabled", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         const float kMotiveMargin = 15f; // motive scale is -100..100; a few game minutes of decay stays under this
 
         static readonly CommodityKind[] sFreshMotives = {
@@ -61,6 +62,7 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             List<object> errors = new List<object>();
             int motives = 0, buffs = 0, repaired = 0, cleaned = 0, puddles = 0, trashPiles = 0, cans = 0, food = 0, bills = 0, fires = 0;
+            List<object> motiveDetails = new List<object>(); // check mode: first 5 "Sim: motive value/ideal"
 
             Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
             try
@@ -75,7 +77,15 @@ namespace Ts3Agent
                             foreach (CommodityKind k in sFreshMotives)
                             {
                                 Motive m = s.Motives.GetMotive(k);
-                                if (m != null && m.Value < m.GetIdealMotiveValue() - kMotiveMargin) { motives++; break; }
+                                // Motive.SetValue does nothing for a disabled motive or one without decay, so MaxEverything
+                                // cannot raise those: not "dirty" (2026-10-17 first run: 39 Sims flagged right after the cleanup)
+                                if (m == null || !m.HasDecay || (sMotiveDisabled != null && (bool)sMotiveDisabled.GetValue(m))) continue;
+                                if (m.Value < m.GetIdealMotiveValue() - kMotiveMargin)
+                                {
+                                    motives++;
+                                    if (motiveDetails.Count < 5) motiveDetails.Add(s.FullName + ": " + k + " " + (int)m.Value + "/" + (int)m.GetIdealMotiveValue());
+                                    break;
+                                }
                             }
                         }
                         else { s.Motives.MaxEverything(); motives++; }
@@ -273,6 +283,7 @@ namespace Ts3Agent
 
             r["check"] = check;
             r["motivesMaxed"] = motives; // check mode: Sims with a core motive more than kMotiveMargin below ideal
+            if (check) r["motiveDetails"] = motiveDetails;
             r["buffsRemoved"] = buffs;
             r["repaired"] = repaired;
             r["cleaned"] = cleaned;
@@ -290,7 +301,7 @@ namespace Ts3Agent
                 foreach (string k in new string[] { "motivesMaxed", "buffsRemoved", "repaired", "cleaned", "puddles", "trashPiles", "trashCansEmptied", "dishesAndFood", "bills", "fires" })
                     if ((int)r[k] > 0) dirty.Add(k + "=" + r[k]);
                 r["clean"] = dirty.Count == 0;
-                if (dirty.Count > 0 && a.Bool("fail_if_dirty", false)) throw new McpException("world not fresh: " + string.Join(", ", dirty.ToArray()));
+                if (dirty.Count > 0 && a.Bool("fail_if_dirty", false)) throw new McpException("world not fresh: " + string.Join(", ", dirty.ToArray()) + (motiveDetails.Count > 0 ? " (e.g. " + string.Join("; ", motiveDetails.ConvertAll(x => (string)x).ToArray()) + ")" : ""));
             }
             return r;
         }

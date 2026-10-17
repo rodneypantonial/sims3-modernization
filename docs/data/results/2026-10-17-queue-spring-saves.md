@@ -1,0 +1,15 @@
+# Queue spring-saves 2026-10-17
+
+Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). Rows: `probe-out/queue/spring-saves-2026-10-17.jsonl`.
+
+## 2026-10-17T04:25 UTC, build 6ccfe2c, jobs make-spring-bp, make-spring-ip, make-spring-sv
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| make-spring-bp | 04:25 (12:25) | 7.5 | **FAIL** | - | 1 | 2233.5/1835.8/1527.6 -> 2318.1/2043.4/1321 | - | Make Baseline-BP-Spring (spring, new moon, warm, no snow) |
+
+## 2026-10-17T04:39 UTC, build 794f63f, jobs make-spring-bp, make-spring-ip, make-spring-sv
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| make-spring-bp | 04:39 (12:39) | 6.6 | **FAIL** | FAIL: step failed | 1 | 2154.3/1832.2/1540.9 -> 2257.5/2064.8/1349.1 | - | Make Baseline-BP-Spring (spring, new moon, warm, no snow) |
