@@ -90,13 +90,20 @@ const mem = async (what: string) => {
   } catch (e) { console.log(`${stamp()}   allocations ${what}: ? (${e})`); }
 };
 await mem('before');
+// "cleanup": [{cmd, args?}] runs before a FAIL exit, e.g. window_restore so a failed clock-minimize-pause never leaves the
+// game minimized (and paused) for the next job
+const fail = async (msg: string) => {
+  console.log(msg);
+  for (const c of r.cleanup ?? []) { const res = await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${res.ok ? JSON.stringify(res.result).slice(0, 160) : 'ERROR ' + res.error}`); }
+  process.exit(1);
+};
 let prev: any = null;
 for (const s of r.steps ?? []) {
   // "keysFromPrev": true fills args.keys with the keys of the previous step's items (e.g. cas_parts -> wear_parts)
   const args = s.keysFromPrev && prev?.items ? { ...s.args, keys: prev.items.map((x: any) => x.key) } : s.args;
   const res = await ag(s.cmd, args);
   console.log(`${stamp()} step ${s.cmd} ${JSON.stringify(args ?? {}).slice(0, 200)}: ${res.ok ? JSON.stringify(res.result).slice(0, 160) : 'ERROR ' + res.error}`);
-  if (!res.ok && !s.optional) { console.log('FAIL: step failed'); process.exit(1); }
+  if (!res.ok && !s.optional) await fail('FAIL: step failed');
   if (res.ok) prev = res.result;
   if (s.waitS) await sleep(s.waitS * 1000);
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
@@ -107,7 +114,7 @@ for (const s of r.steps ?? []) {
       return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost : !!v; });
     let last: any = null;
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
-      if (Date.now() - t0 > (u.maxS ?? 300) * 1000) { console.log(`${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify(last?.result ?? last?.error).slice(0, 200)}`); process.exit(1); }
+      if (Date.now() - t0 > (u.maxS ?? 300) * 1000) await fail(`${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify(last?.result ?? last?.error).slice(0, 200)}`);
       await sleep((u.everyS ?? 5) * 1000);
     }
     console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(last.result).slice(0, 160)}`);

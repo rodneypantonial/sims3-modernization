@@ -3804,5 +3804,109 @@
         "note": "until the save is written"
       }
     ]
+  },
+  {
+    "id": "clock-minimize-pause",
+    "bug": "Game time stops for good in unattended runs while the sim loop keeps iterating with 0 steps (bp-p0-sync 2026-10-17, bp-h6-m1 2026-10-16; docs/85)",
+    "fix": "none (diagnosis, docs/85 §6 H5): minimizing the game window sets GameClock pause bit 2 (0x11CDD48+0x40) unless SimWhileMinimized; restoring clears it. Ledger I-85-1, I-85-2",
+    "save": "Baseline-BP-Spring",
+    "note": "window_minimize / window_restore are probe-side ShowWindowAsync(SW_SHOWMINNOACTIVE / SW_SHOWNOACTIVATE): never focus, never move (Rodney approved these two for this repro, 2026-10-17). minutes_moved = game minutes since the previous clock_state call",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "note": "clock moves"
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 5,
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "minimize_pause",
+              "equals": false
+            },
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 20
+        },
+        "note": "before: bit 2 clear, not iconic, clock moving"
+      },
+      {
+        "cmd": "window_minimize",
+        "waitS": 20
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 10,
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "minimize_pause",
+              "equals": true
+            },
+            {
+              "path": "window.iconic",
+              "equals": true
+            },
+            {
+              "path": "minutes_moved",
+              "atMost": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "minimized: bit 2 set, iconic, minutes_total unchanged over 10 s (H5)"
+      },
+      {
+        "cmd": "window_restore",
+        "waitS": 20,
+        "note": "sends the restored WM_SIZE, no focus"
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 10,
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "minimize_pause",
+              "equals": false
+            },
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "restored: bit 2 clear, clock moving again"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "window_restore"
+      }
+    ],
+    "expect": "PASS when every until holds: bit 2 set and clock frozen while minimized, clear and moving after restore. A FAIL at the minimized step with bit 2 clear refutes H5 (docs/85 §7)"
   }
 ]

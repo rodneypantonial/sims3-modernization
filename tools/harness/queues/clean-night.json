@@ -152,5 +152,18 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-clock-minimize-pause",
+    "note": "docs/85 §6: does minimizing the game window pause the sim clock (pause bit 2) and restoring resume it? ~90 s of steps",
+    "asi": "tested",
+    "save": "Baseline-BP-Spring",
+    "run": {
+      "repro": "clock-minimize-pause"
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 15
   }
 ]

@@ -16,13 +16,13 @@ All commands run from the repo root. Paths: `<Documents>` = your Documents folde
 
 Typical start: `cycle.ts --restart`, then `ts3probe.py serve --launch` (in its own terminal or in the background), then `cycle.ts --save <save>`.
 
-**Agent commands** (handlers in `mods/ts3agent/src/plugin/Handlers/`): harness control (`game_state`, `load_save`, `save_game`, `autopilot` holds speed 3 and clears popups, `keep_alive`, `decline_requests`, `quiet_ui`), repro triggers (`place_sim`, `sim_go_home`, `sim_visit_lot`, `sim_route_to`, `sim_strand`, `sim_portal_trip`), fix switches and counters (`patches`, e.g. `patches '{"gohome":false}'`), content (`catalog_search`, `buy_object`, `place_objects`, `cas_open`, `cas_category`, `label_check`), travel (`travel_*`) and reflection helpers. `node tools/harness/build-agent.ts --hot` plus `reload-agent.ts` swaps the plugin without a restart.
+**Agent commands** (handlers in `mods/ts3agent/src/plugin/Handlers/`): harness control (`game_state`, `load_save`, `save_game`, `autopilot` holds speed 3 and clears popups, `keep_alive`, `decline_requests`, `quiet_ui`), repro triggers (`place_sim`, `sim_go_home`, `sim_visit_lot`, `sim_route_to`, `sim_strand`, `sim_portal_trip`), fix switches and counters (`patches`, e.g. `patches '{"gohome":false}'`), content (`catalog_search`, `buy_object`, `place_objects`, `cas_open`, `cas_category`, `label_check`), travel (`travel_*`), clock state (`clock_state`, read-only: GameClock pause bits, game dt, speed, managed speed, game minutes since the previous call; the probe adds `window.iconic` and `window.foreground`) and reflection helpers. Probe-side commands on the same `/agent` endpoint (the game's Mono has no user32): `window_minimize` and `window_restore` (`ShowWindowAsync` `SW_SHOWMINNOACTIVE` / `SW_SHOWNOACTIVATE`, never focus or move; approved only for the `clock-minimize-pause` repro, docs/85 §6). `node tools/harness/build-agent.ts --hot` plus `reload-agent.ts` swaps the plugin without a restart.
 
 ## 2. Repro first
 
 Every fix and every bug gets a repro: a saved situation plus agent steps that trigger it, and a check.
 
-- Entries: `tools/harness/repros.json` (`{ id, bug, fix, save, steps: [{cmd, args, waitS?}], watch, expect }`).
+- Entries: `tools/harness/repros.json` (`{ id, bug, fix, save, steps: [{cmd, args, waitS?, until?}], watch, expect, cleanup? }`). A step's `until` polls a command until every condition holds and FAILs after `maxS`; `cleanup` steps run before any FAIL exit (e.g. `window_restore`).
 - `watch.kind "stuck"`: PASS when the watched Sims (or all) are not stuck for `watch.minutes`. `watch.kind "counter"`: PASS when `patches.<counter>` rose by at least `watch.min`.
 - Run: `node tools/harness/repro.ts run <id> [--set a=true,b=false]`. It reloads the save unless `--no-load` (use `--no-load` for a second pass in the same load). `run-many id,id` runs several repros in one load when their areas are 150 m apart and they share no Sims.
 - Off/on: `--set <switch>=false` runs the same repro with the fix off. A fixed bug's repro stays as a regression test.
@@ -77,6 +77,7 @@ Other tools: `travel-trip.ts` (travel legs), `save-stats.ts` / `save-sources.ts`
 - **Focus:** `node tools/harness/focus-game.ts` brings the game to the front (`cycle.ts --save` and `profile-world.ts` call it). Unfocused, the game drops below 60 FPS and runs do not compare.
 - **Change ledger:** every `cycle.ts --save` appends the active change set (git hash, dirty flag, installed fixes, note) to `docs/data/change-ledger.jsonl` (`crash-ledger.ts snapshot --note "why"` by hand).
 - **Fail-fast guards:** see below; no wait sits for long when nothing is happening.
+- **Clock guard** (`profile-world.ts`): game minutes unchanged at 2 checks 30 s apart while not paused = `FAIL`; on the trip it logs `clock_state` (pause bits: 2 = window minimized, 4 = device; `window.iconic`) to the run log (docs/85). The probe also logs `game window minimized` / `restored` events with UTC to `events.jsonl`, and the stutter profiler writes `simPaused` / `stepAcc` per second.
 - **Crash triage:** `node tools/harness/crash-ledger.ts triage` maps each game crash report (`xcpt*.txt`) to the change set active then and what changed just before. Triage every crash before the next run. Keep notable crash reports in `docs/data/crashes/` (strip personal paths).
 
 ### Fail-fast guards
