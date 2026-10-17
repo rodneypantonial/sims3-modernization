@@ -8,7 +8,7 @@
 // --ab: A/B in one load. The named fixes (patches switches; `routeworker` / `routebudget` / `routeasync` = ts3native [RouteWorker] / [RouteBudget] / [RouteAsync] via /native) alternate on/off every --slice minutes, starting on;
 // slice boundaries go to <tag>-ab.json and profile-compare.mjs splits the per-second rows into <tag>:on and <tag>:off.
 // The samplers are skipped in this mode (they would mix both sides); hitches, iterations, routes, GC and stuck Sims remain.
-// --seed N: seed_rng {seed: N} right after autopilot sets the speed (window start, docs/27 §B), game RNG put back at the end.
+// --seed N: seed_rng {seed: N} while paused, just before the unpause that starts the window (docs/27 §B); game RNG put back at the end.
 // --repro ID: run the steps of that tools/harness/repros.json entry (agent commands, waitS after each) from the window start,
 // e.g. the lot streaming pan (lotstream-pan, docs/28 §5.5). The stack samplers are skipped (they suspend the sim thread);
 // with --mainstack too, only the main-thread stacks run, for the whole window (they never suspend the sim thread).
@@ -48,7 +48,11 @@ if (st.result?.sub_state !== 'LiveModeState') throw new Error(`not in live mode:
 console.log(`${stamp()} ${values.tag}: ${JSON.stringify(st.result)}`);
 const alive = watchGame();
 console.log(`${stamp()} game window ${focusGame() ? 'focused' : 'NOT focused (fps capped, numbers not comparable)'}`);
-await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
+// set up while paused (Rodney, 2026-10-17): test_env, seed, profiler attach happen with the world still; the measured
+// window starts when autopilot unpauses to x3 right after the profiler spawn (seeded draws only start there)
+await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
+const paused = await ag('set_speed', { speed: 'pause' });
+if (!paused.ok) throw new Error(`pause before setup failed: ${paused.error}`);
 // world conditions that skew measurements (agent test_env, docs/TESTING.md): the save's season, weather and moon play out;
 // winter / extreme cold (Sims freeze solid) becomes spring and a near full moon becomes first quarter. Before seeding so
 // a correction does not shift the seeded draws; the clock guard below repeats it every 30 s. --no-env turns it off.
@@ -92,6 +96,7 @@ const profDone = new Promise(r => prof.on('exit', r));
 // fail fast: the profiler stops itself after -t; one still running 90 s past that is hung, and the run would wait on it forever
 setTimeout(() => { if (prof.exitCode === null && prof.signalCode === null) { console.log(`${stamp()} FAIL: stutter profiler still running 90 s past -t ${secs}; killed (fail-fast guard)`); prof.kill(); } }, (secs + 90) * 1000).unref();
 
+await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true }); // window start: unpause to x3
 const t0 = Date.now(), at = (s: number) => t0 + s * 1000;
 const abNames = values.ab ? values.ab.split(',') : [];
 const slices: { from: number; on: boolean }[] = [];
