@@ -6,7 +6,20 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Long-term goal: offload the sim thread (Rodney, 2026-10-14).** Move everything that can safely leave the game's single busy core (the sim thread) to other cores, so longer saves, more objects and more Sims scale instead of hitting that one core's limit. This needs a major architecture redesign and is a multi-step, long-term track (roadmap: docs/23 #17). Acceptance rule for offload changes: a change that moves measurable work off the sim thread is accepted even with no speed gain today, or a loss of up to ~2% in sim iterations/s, as long as it is stable (no crashes, no new stuck Sims, same results). Measure it as sim-thread ms/s moved off (route ms/s, stage ms/s), not only iterations/s. Losses over ~2% need a plan to win them back.
 
-## Resume here (2026-10-16 23:15 PHT hand-off, read first; on "continue" do "Next on continue" in order)
+## Resume here (2026-10-17 05:20 UTC hand-off, read first; on "continue" do these in order)
+
+**Async routing (H6) state:** ts3native 0.12.4 parked at `game-copy/ts3native.asi.h6m1` (`out/` stays the tested `dd8c43a7a854`). Async + job queue + design D: seeded BP same build, unfocused: +10-12% iterations/s, -17% hitches, sim route 119 -> 50 ms/s vs async off; p99 tail unchanged within noise (steering `0x82EDB0` waits add ~17 ms to some long hitches; design S2 in docs/84 §3 would remove them). Off by default (`[RouteAsync]`, `[RouteGate] Enforce=1`, `[Discourage] Enabled=1`). Design D crashes fixed and confirmed (2 clean runs): wrong `FindByIdAddRef` argument count, 8-byte aligned points copy read with `movaps`.
+
+**Test setup changed 2026-10-17 (take new baselines; older runs are not comparable):** base saves `Baseline-<world>-Spring` (spring, new moon, warm, no snow, `fresh_world` cleanup, saved paused) made by `tools/harness/queues/spring-saves.json` (one game per world) or `spring-saves-one.json` (one session, not run yet). `profile-world` pauses during setup, runs `test_env` (realistic: winter/extreme cold -> spring, near full moon -> first quarter) every 30 s, gives focus back to the window that was in front when the queue started, and fails on a frozen clock. Stuck rule `mayBeStuck` (`tools/harness/stuck-rule.ts`). Harness fix: `set_speed` sets the autopilot target, so pauses hold. Saves status at hand-off: IP-Spring PASS, SV-Spring running, **BP-Spring must be redone** (its run failed on an agent/repro version mix).
+
+**Next on continue:**
+1. `node tools/harness/queue.ts tools/harness/queues/spring-saves.json --only make-spring-bp` (and SV if it did not pass); check each `fresh_world {check}` passed and the `-Spring.sims3` files exist. Optional: try `spring-saves-one.json` once to confirm the in-world load path.
+2. Point the `h6-m1.json` env jobs (`bp-env-off/on`, `ip-env-off/on`) at the `-Spring` saves and run them: fresh async off/on baselines in BP and IP.
+3. Release checklist for async routing (off by default, opt-in): `rt-s2b-sweep` with queue + D twice, full save matrix with async on, `travel-all` with async on, a 30-60 min soak, Sunset Valley run.
+4. Root cause of the `RouteFollow_EditPath 0x85F5A0` frame freeze (game time stopped after saves with that frame; AGENTS rule 'Crash cause before fix'); then crash B (docs/67 §3) and crash A (`[Alloc]`) only if `[Alloc]` is wanted again.
+5. Open: why some townies' motives did not rise after `MaxEverything` in the first live probe (now measured as `unsettableSims`, 0 in the latest runs).
+
+## Resume here (2026-10-16 23:15 PHT hand-off; superseded by the section above)
 
 **2026-10-17 session: focus on new features with big gains, starting with routing off the sim thread (Rodney).**
 - G11 IP measured: movable 6.3 of 65.9 plan ms/s (BP 14.2 of 55.1), so both under the docs/18 gates. Built anyway under the offload rule (stable steps accepted at <= ~2% loss). Almost every window close is gate site `0x62EAB0` (lot table find-or-insert, ~1,860 outermost unlocked sim-thread entries/s); every other site together ~10/s.
