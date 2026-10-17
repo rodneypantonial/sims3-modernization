@@ -55,7 +55,7 @@ static void DiscApplyOne(DiscRec& r, void* world) {
         g_objRelease(&obj, NULL);
         InterlockedIncrement(&k.discApplied);
     }
-    free(r.pts);
+    _aligned_free(r.pts);
     r.pts = NULL;
 }
 
@@ -85,7 +85,7 @@ static void DiscDrain(bool force) {
         g_discCount--;
         Max(&k.discAgeMaxMs, (LONG)(now - r.t));
         if (r.lock == lock && DiscWorldOk(world)) DiscApplyOne(r, world);  // a record from another world is dropped
-        else { InterlockedIncrement(&k.discDropped); free(r.pts); }
+        else { InterlockedIncrement(&k.discDropped); _aligned_free(r.pts); }
     }
     if (lock) LockReleaseHook(lock, NULL);
     InterlockedDecrement(&g_rgOffSimOpen);
@@ -116,7 +116,9 @@ static bool DiscDefer(bool add, void* obj, const u8* begin, int n, int high, int
     r.pts = NULL;
     r.lock = g_rgLock;
     if (add) {
-        r.pts = (u8*)malloc((size_t)n * 16);
+        // 16-byte aligned like the game's own vector: the original reads the points with movaps (0xAB88BD); a malloc'd
+        // copy (8-byte aligned) crashed it in 0.12.2 (#GP reported as an access violation at 0xFFFFFFFF, 2026-10-17)
+        r.pts = (u8*)_aligned_malloc((size_t)n * 16, 16);
         if (!r.pts) { InterlockedIncrement(&k.discOverflow); return false; }
         memcpy(r.pts, begin, (size_t)n * 16);
     }
@@ -145,8 +147,7 @@ static u8 __fastcall DiscRemoveHook(void* world, void* edx, void* obj) {
 
 static void InstallDiscourage(const wchar_t* ini) {
     if (!ts3native_counters.rgEnforce) return;  // the deferral is only needed (and only safe to reason about) with the gate on
-    // default off: 0.12.2 crashed applying a deferred Add (AV in the lot lookup 0xC62D40 under 0x834519, 2026-10-17): the
-    // object's state at apply time can differ from the call (docs/84 §2.4 risk). Off until that is understood.
+    // default off until the 0.12.4 alignment fix has run in game (0.12.2 crashed on an 8-byte aligned points copy)
     if (!GetPrivateProfileIntW(L"Discourage", L"Enabled", 0, ini)) { Log("discourage deferral off (Enabled=0)"); return; }
     g_discAddOrig = (DiscAddFn)InstallDetour("RoutingWorld_AddDiscourageFootprint", DISC_ADD, kDiscAddPro, sizeof(kDiscAddPro), (void*)DiscAddHook);
     g_discRemoveOrig = g_discAddOrig ? (DiscRemoveFn)InstallDetour("RoutingWorld_RemoveDiscourageFootprint", DISC_REMOVE, kDiscRemovePro,

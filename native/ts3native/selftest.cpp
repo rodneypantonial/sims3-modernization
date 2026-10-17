@@ -2959,6 +2959,7 @@ static u8 __fastcall FakeDiscAdd(void* world, void*, void* obj, void* points, in
     const u8* const* v = (const u8* const*)points;
     g_dLog[g_dLogN++] = obj == g_dObjA ? 'A' : 'B';
     assert(v && ((v[1] - v[0]) / 16 < 3 || *(const float*)v[0] == 1.5f));  // 3+ points: the copy made at defer time
+    assert(((uintptr_t)v[0] & 15) == 0);  // the original reads them with movaps (0xAB88BD)
     if (g_dNestOnce) { g_dNestOnce = false; DiscRemoveHook(world, NULL, g_dObjB); }  // an event handler during the drain
     return 1;
 }
@@ -2999,7 +3000,7 @@ static void TestDiscourage() {
     *(DWORD*)(g_dObjB + 8) = 0xB;
     k.discMode = 1;
     g_async.owner = me;
-    float pts[3][4] = {{1.5f}, {2}, {3}};
+    __declspec(align(16)) float pts[3][4] = {{1.5f}, {2}, {3}};
     u8* vec[3] = {(u8*)pts, (u8*)pts + 48, (u8*)pts + 48};
     g_dLogN = 0;
 
