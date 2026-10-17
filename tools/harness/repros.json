@@ -646,16 +646,61 @@
     "fix": "ts3fixes CasGrid.cs (switches casgrid, casmemo; tuning kCasGrid, default off): hair and makeup grids filled with ItemGrid.BeginPopulating at most 8 ms of tile work per UI tick (featured store tiles from the original first), hair preset data cached per CAS session. Run twice: --set casgrid=true,casmemo=true and --set casgrid=false,casmemo=false; Sim and outfit pinned so both runs list the same parts",
     "save": "Baseline-BP",
     "steps": [
-      { "cmd": "cas_open", "args": { "sim": "Lala Angelista", "outfit": "everyday" }, "waitS": 30 },
-      { "cmd": "cas_category", "args": { "category": "hair" }, "waitS": 15 },
-      { "cmd": "cas_bench", "waitS": 30 },
-      { "cmd": "cas_category", "args": { "category": "makeup" }, "waitS": 10 },
-      { "cmd": "cas_category", "args": { "category": "hair" }, "waitS": 15 },
-      { "cmd": "cas_category", "args": { "category": "makeup" }, "waitS": 10 },
-      { "cmd": "cas_state", "waitS": 2 },
-      { "cmd": "patches", "waitS": 1 },
-      { "cmd": "cas_close", "waitS": 20 },
-      { "cmd": "cas_state" }
+      {
+        "cmd": "cas_open",
+        "args": {
+          "sim": "Lala Angelista",
+          "outfit": "everyday"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_bench",
+        "waitS": 30
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "makeup"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "makeup"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_state",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "cas_state"
+      }
     ],
     "watch": {
       "kind": "stuck",
@@ -746,7 +791,8 @@
         "cmd": "cas_parts",
         "args": {
           "filter": "cc",
-          "max": 5, "sim": "active"
+          "max": 5,
+          "sim": "active"
         }
       },
       {
@@ -1654,18 +1700,90 @@
     "fix": "ts3fixes UiCaches.cs MotiveBarHook (switch motivebar, tuning kMotiveBarImageCache, default off): per bar and side, skip the image loads while the moodlet icon and background row are those the game's update last set; SetMinMaxValues and MotivesPanel.Dispose drop the state. A/B in one load: patches {motivebar:true} then {motivebar:false}",
     "save": "Baseline-BP",
     "steps": [
-      { "cmd": "patches", "args": { "motivebar": true }, "waitS": 1 },
-      { "cmd": "set_motive", "args": { "motive": "Hunger", "value": -50 }, "waitS": 2, "note": "active Sim: Hungry moodlet on the hunger bar (negative side)" },
-      { "cmd": "set_motive", "args": { "motive": "Energy", "value": 95 }, "waitS": 2, "optional": true, "note": "positive moodlet on the energy bar" },
-      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 30, "note": "bars update with the same moodlets: motivebar_cached rises" },
-      { "cmd": "set_motive", "args": { "motive": "Hunger", "value": -90 }, "waitS": 5, "note": "Starving: new icon on the same side, one motivebar_loads" },
-      { "cmd": "set_motive", "args": { "motive": "Hunger", "value": 100 }, "waitS": 5, "note": "moodlet gone: game's update, no image loads" },
-      { "cmd": "set_motive", "args": { "motive": "Hunger", "value": -90 }, "waitS": 10, "note": "same icon back on the same side: no new load needed" },
-      { "cmd": "patches", "waitS": 1 },
-      { "cmd": "patches", "args": { "motivebar": false }, "waitS": 30, "note": "B half: game's update every time" },
-      { "cmd": "patches", "waitS": 1 }
+      {
+        "cmd": "patches",
+        "args": {
+          "motivebar": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "motive": "Hunger",
+          "value": -50
+        },
+        "waitS": 2,
+        "note": "active Sim: Hungry moodlet on the hunger bar (negative side)"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "motive": "Energy",
+          "value": 95
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "positive moodlet on the energy bar"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "bars update with the same moodlets: motivebar_cached rises"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "motive": "Hunger",
+          "value": -90
+        },
+        "waitS": 5,
+        "note": "Starving: new icon on the same side, one motivebar_loads"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "motive": "Hunger",
+          "value": 100
+        },
+        "waitS": 5,
+        "note": "moodlet gone: game's update, no image loads"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "motive": "Hunger",
+          "value": -90
+        },
+        "waitS": 10,
+        "note": "same icon back on the same side: no new load needed"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "motivebar": false
+        },
+        "waitS": 30,
+        "note": "B half: game's update every time"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
     ],
-    "watch": { "kind": "counter", "counter": "motivebar_cached", "min": 1, "minutes": 2 },
+    "watch": {
+      "kind": "counter",
+      "counter": "motivebar_cached",
+      "min": 1,
+      "minutes": 2
+    },
     "expect": "with the switch on: motivebar_cached >> motivebar_loads (loads only on first show, icon or polarity change); off: both flat. By eye: hunger bar moodlet icon switches Hungry -> Starving -> hidden -> Starving, tooltips match, arrows and bar length move as before; no blank icons, no script errors"
   },
   {
@@ -1674,18 +1792,91 @@
     "fix": "ts3fixes UiCaches.cs BuffGridHook (switch buffgrid, tuning kBuffGridInPlace, default off): same moodlets in the same order with the same polarity and icon -> the game's UpdateMoodletTimeouts on the existing cells; anything else -> the game's rebuild. A/B in one load: patches {buffgrid:true} then {buffgrid:false}",
     "save": "Baseline-BP",
     "steps": [
-      { "cmd": "patches", "args": { "buffgrid": true }, "waitS": 1 },
-      { "cmd": "moodlet", "args": { "action": "add", "moodlet": "Inspired" }, "waitS": 5, "optional": true, "note": "add: rebuild" },
-      { "cmd": "moodlet", "args": { "action": "add", "moodlet": "Excited" }, "waitS": 5, "optional": true, "note": "add: rebuild" },
-      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 30, "note": "timeouts tick: buffgrid_inplace rises if the HUD reports value-only changes" },
-      { "cmd": "moodlet", "args": { "action": "remove", "moodlet": "Inspired" }, "waitS": 5, "optional": true, "note": "remove: rebuild" },
-      { "cmd": "moodlet", "args": { "action": "list" }, "waitS": 1, "note": "compare with the grid by eye: same moodlets, same order" },
-      { "cmd": "patches", "waitS": 1 },
-      { "cmd": "moodlet", "args": { "action": "remove", "moodlet": "Excited" }, "waitS": 5, "optional": true },
-      { "cmd": "patches", "args": { "buffgrid": false }, "waitS": 30, "note": "B half: game's rebuild every time" },
-      { "cmd": "patches", "waitS": 1 }
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgrid": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "moodlet",
+        "args": {
+          "action": "add",
+          "moodlet": "Inspired"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "add: rebuild"
+      },
+      {
+        "cmd": "moodlet",
+        "args": {
+          "action": "add",
+          "moodlet": "Excited"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "add: rebuild"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "timeouts tick: buffgrid_inplace rises if the HUD reports value-only changes"
+      },
+      {
+        "cmd": "moodlet",
+        "args": {
+          "action": "remove",
+          "moodlet": "Inspired"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "remove: rebuild"
+      },
+      {
+        "cmd": "moodlet",
+        "args": {
+          "action": "list"
+        },
+        "waitS": 1,
+        "note": "compare with the grid by eye: same moodlets, same order"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "moodlet",
+        "args": {
+          "action": "remove",
+          "moodlet": "Excited"
+        },
+        "waitS": 5,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgrid": false
+        },
+        "waitS": 30,
+        "note": "B half: game's rebuild every time"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
     ],
-    "watch": { "kind": "counter", "counter": "buffgrid_rebuilds", "min": 1, "minutes": 2 },
+    "watch": {
+      "kind": "counter",
+      "counter": "buffgrid_rebuilds",
+      "min": 1,
+      "minutes": 2
+    },
     "expect": "switch on: buffgrid_rebuilds counts each add/remove, buffgrid_inplace counts the rest (0 means the HUD only fires on add/remove: then the fix has nothing to save, report it). By eye: grid order and icons equal moodlet list, time-left text counts down, tooltips open on every cell; no script errors"
   },
   {
@@ -1694,15 +1885,59 @@
     "fix": "ts3fixes NameCache.cs NameCacheHook (switch namecache, tuning kSimNameCache, default off): answers cached by the stored name strings, robot check on every FullName read, cleared at world load and on locale change. Self-check Ts3Fixes.Fixes.NameCacheCheck compares off vs on for every Sim",
     "save": "Baseline-BP",
     "steps": [
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.NameCacheCheck" }, "waitS": 2, "note": "self-check: mismatches 0" },
-      { "cmd": "patches", "args": { "namecache": true }, "waitS": 1 },
-      { "cmd": "set_speed", "args": { "speed": "ultra" }, "waitS": 60, "note": "HUD and sim code read names: namecache_hits rises" },
-      { "cmd": "list_sims", "waitS": 2, "note": "reads every Sim's name through the getters" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.NameCacheCheck" }, "waitS": 2 },
-      { "cmd": "patches", "waitS": 1 },
-      { "cmd": "patches", "args": { "namecache": false }, "waitS": 1 }
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NameCacheCheck"
+        },
+        "waitS": 2,
+        "note": "self-check: mismatches 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "namecache": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "HUD and sim code read names: namecache_hits rises"
+      },
+      {
+        "cmd": "list_sims",
+        "waitS": 2,
+        "note": "reads every Sim's name through the getters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.NameCacheCheck"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "namecache": false
+        },
+        "waitS": 1
+      }
     ],
-    "watch": { "kind": "counter", "counter": "namecache_hits", "min": 1, "minutes": 2 },
+    "watch": {
+      "kind": "counter",
+      "counter": "namecache_hits",
+      "min": 1,
+      "minutes": 2
+    },
     "expect": "both NameCacheCheck calls: ready True, mismatches 0, sims > 0; namecache_hits >> namecache_misses after the speed step; rename a Sim in CAS (by hand, optional) and the HUD shows the new name at once"
   },
   {
@@ -2520,22 +2755,110 @@
     "save": "Baseline-BP",
     "note": "world-agnostic (no Sim names or coordinates), so the queue sets BP or IP; autopilot keeps the Sims routing; the object churn runs twice so both Mode slices see destroys and quadtree writes; about 7 min of steps",
     "steps": [
-      { "cmd": "spawn_sims", "args": { "count": 5 }, "waitS": 30, "note": "more routing Sims and object moves" },
-      { "cmd": "set_speed", "args": { "speed": "ultra" }, "waitS": 30 },
-      { "cmd": "place_objects", "args": { "filter": "ea", "count": 10 }, "waitS": 30, "note": "quadtree adds (Realm_AddShape 0x6823E0)" },
-      { "cmd": "remove_objects", "args": {}, "waitS": 20, "note": "destroys: ObjectService_DestroyById 0x939420 (vfRtDestroyInJob)" },
-      { "cmd": "buy_open", "waitS": 15, "note": "lot routing rebuild 0x835110 (gate 15)" },
-      { "cmd": "buy_close", "waitS": 15, "note": "build/buy exit 0x835240 (gate 14)" },
-      { "cmd": "camera_pan", "args": { "lots": 8, "height": 25, "seconds": 40, "passes": 2 }, "waitS": 85, "note": "lot streaming: lot index rebuilds 0xC68680, pending lot updates" },
-      { "cmd": "camera_pan", "args": { "stop": true }, "optional": true },
-      { "cmd": "save_game", "args": { "name": "H6-S2b-Scratch" }, "waitS": 60, "note": "Save_WritePackage 0xAAC110, lot save 0x8361B0 (vfRtDrain*); a scratch name, never the loaded Baseline save" },
-      { "cmd": "set_speed", "args": { "speed": "ultra" }, "waitS": 30 },
-      { "cmd": "place_objects", "args": { "filter": "ea", "count": 10 }, "waitS": 30 },
-      { "cmd": "remove_objects", "args": {}, "waitS": 20 },
-      { "cmd": "remove_sims", "args": {}, "waitS": 20 },
-      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 5 }
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "more routing Sims and object moves"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "count": 10
+        },
+        "waitS": 30,
+        "note": "quadtree adds (Realm_AddShape 0x6823E0)"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20,
+        "note": "destroys: ObjectService_DestroyById 0x939420 (vfRtDestroyInJob)"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 15,
+        "note": "lot routing rebuild 0x835110 (gate 15)"
+      },
+      {
+        "cmd": "buy_close",
+        "waitS": 15,
+        "note": "build/buy exit 0x835240 (gate 14)"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 2
+        },
+        "waitS": 85,
+        "note": "lot streaming: lot index rebuilds 0xC68680, pending lot updates"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "H6-S2b-Scratch"
+        },
+        "waitS": 60,
+        "note": "Save_WritePackage 0xAAC110, lot save 0x8361B0 (vfRtDrain*); a scratch name, never the loaded Baseline save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "count": 10
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      }
     ],
-    "watch": { "kind": "stuck", "sims": [], "minutes": 1 },
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
     "expect": "no crash, 0 watchdog lines; rgUnlocked_lotTableContains > 0; Mode 1 slices: sim-thread in-job counts 0 (only the worker's), vfRtQtBare = 0, vfRtTeardownInJob = 0; per job (divide by workerCalls) destroys, Contains calls and quadtree writes; Mode 0 slices: g11MovableUs / seconds = G11 movable ms/s (go >= 15 BP, >= 30 IP), g11End shows what closes the window"
   },
   {
@@ -2545,13 +2868,241 @@
     "save": "Baseline-BP",
     "note": "long pan so every A/B slice sees terrain LOD swaps; autopilot keeps Sims routing (sim-thread height rays); about 12 min",
     "steps": [
-      { "cmd": "camera", "args": {}, "note": "start pose, for the log" },
-      { "cmd": "set_speed", "args": { "speed": "ultra" }, "waitS": 5 },
-      { "cmd": "camera_pan", "args": { "lots": 8, "height": 25, "seconds": 40, "passes": 16 }, "waitS": 690, "note": "the lotstream-pan path, there and back 8 times" },
-      { "cmd": "camera_pan", "args": { "stop": true }, "optional": true },
-      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 5 }
+      {
+        "cmd": "camera",
+        "args": {},
+        "note": "start pose, for the log"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 40,
+          "passes": 16
+        },
+        "waitS": 690,
+        "note": "the lotstream-pan path, there and back 8 times"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      }
     ],
-    "watch": { "kind": "stuck", "sims": [], "minutes": 1 },
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
     "expect": "no crash; vfSwaps > 0 in both slices; vfRtGraveRaces only in off slices; on slices vfRtGraveParked > 0 with vfRtGraveFreed following it and vfRtGraveHeld <= 64; vfRtGraveSpins small; memory flat"
+  },
+  {
+    "id": "make-spring-bp",
+    "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
+    "fix": "New base save Baseline-BP-Spring: spring, new moon, sunny and warming, no snow; test runs start from it (test_env still guards during runs)",
+    "save": "Baseline-BP",
+    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 240,
+        "note": "warm up, melt snow on the ground"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "again: the moon may have moved on; want the start of the new moon"
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-BP-Spring"
+        },
+        "waitS": 90
+      }
+    ]
+  },
+  {
+    "id": "make-spring-ip",
+    "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
+    "fix": "New base save Baseline-IP-Spring: spring, new moon, sunny and warming, no snow; test runs start from it (test_env still guards during runs)",
+    "save": "Baseline-IP",
+    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 240,
+        "note": "warm up, melt snow on the ground"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "again: the moon may have moved on; want the start of the new moon"
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-IP-Spring"
+        },
+        "waitS": 90
+      }
+    ]
+  },
+  {
+    "id": "make-spring-sv",
+    "bug": "Test runs started in winter (Sims froze solid and counted as stuck) or near a full moon (zombies, werewolf changes): skewed data (Rodney, 2026-10-17)",
+    "fix": "New base save Baseline-SV-Spring: spring, new moon, sunny and warming, no snow; test runs start from it (test_env still guards during runs)",
+    "save": "Baseline-SV",
+    "note": "makes a save, changes no existing file; check the test_env readbacks in the log before using the new save",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "spring, 72 h sun, new moon (LunarPhase 4)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 240,
+        "note": "warm up, melt snow on the ground"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "again: the moon may have moved on; want the start of the new moon"
+      },
+      {
+        "cmd": "test_env",
+        "args": {},
+        "waitS": 2,
+        "note": "readback in realistic mode: changed must be empty"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Baseline-SV-Spring"
+        },
+        "waitS": 90
+      }
+    ]
   }
 ]
