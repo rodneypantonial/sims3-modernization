@@ -124,6 +124,8 @@ static bool RtM1Allows(void** lock) {
     return true;
 }
 
+static void DiscDrain(bool force);  // discourage.cpp
+
 // 1 = skip the site's body and return to its caller (only the routing debug frame, a plain `ret` function)
 static int __cdecl RtEnter(int i, DWORD* slot) {
     if (g_rtVf[i]) VfEnter(g_rtVf[i] - 1, slot);
@@ -210,6 +212,7 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
             break;
         case RT_CLOSING:
             if (!enforce) break;
+            DiscDrain(true);  // deferred discourage footprints belong to this world: apply them before it goes
             InterlockedExchange(&k.rtClosing, 1);
             InterlockedIncrement(&k.vfRtClosingDrains);
             RtWaitJob(&k.vfRtDrainWaitUs, 0x02000000 | RT_CLOSING);
@@ -217,6 +220,7 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
     }
     // #6: refuse START and hold queued jobs until the call returns, then wait for a running job
     if (enforce && !worker && (s.kind == RT_SAVE || s.kind == RT_BRD || s.kind == RT_LOTSAVE)) {
+        if (s.kind == RT_SAVE) DiscDrain(true);  // the save must see every deferred discourage footprint
         InterlockedIncrement(&k.rtBusy);
         InterlockedIncrement(&g_rgOffSimOpen);
         if (!RgPush(t, slot, 1, RG_REL_BUSY | RG_REL_OFFSIM)) { InterlockedDecrement(&k.rtBusy); InterlockedDecrement(&g_rgOffSimOpen); }

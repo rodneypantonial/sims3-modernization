@@ -2882,7 +2882,9 @@ static void TestG11CloseBy() {
     static_assert(offsetof(Ts3nCounters, asyncSkipped) == 0xEDC && offsetof(Ts3nCounters, asyncQueueMax) == 0xEE8 &&
                   sizeof(Ts3nCounters) >= 955 * 4, "v28 layout");
     static_assert(offsetof(Ts3nCounters, blockKey) == 0xEEC && offsetof(Ts3nCounters, blockOther) == 0x106C &&
-                  sizeof(Ts3nCounters) == 1052 * 4, "v29 layout");
+                  sizeof(Ts3nCounters) >= 1052 * 4, "v29 layout");
+    static_assert(offsetof(Ts3nCounters, discReady) == 0x1070 && offsetof(Ts3nCounters, discOverflow) == 0x109C &&
+                  sizeof(Ts3nCounters) == 1064 * 4, "v30 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.g11CloseKey, 0, offsetof(Ts3nCounters, g11CloseOther) + 4 - offsetof(Ts3nCounters, g11CloseKey));
     const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
@@ -2948,6 +2950,128 @@ static void TestG11CloseBy() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- design D (0.12.0, docs/84 §2.4): discourage footprints deferred while a job runs, applied in order later ---
+static char g_dLog[64];
+static int g_dLogN;
+static u8 g_dObjA[16], g_dObjB[16];
+static bool g_dNestOnce;
+static u8 __fastcall FakeDiscAdd(void* world, void*, void* obj, void* points, int, int, int) {
+    const u8* const* v = (const u8* const*)points;
+    g_dLog[g_dLogN++] = obj == g_dObjA ? 'A' : 'B';
+    assert(v && ((v[1] - v[0]) / 16 < 3 || *(const float*)v[0] == 1.5f));  // 3+ points: the copy made at defer time
+    if (g_dNestOnce) { g_dNestOnce = false; DiscRemoveHook(world, NULL, g_dObjB); }  // an event handler during the drain
+    return 1;
+}
+static u8 __fastcall FakeDiscRemove(void* world, void*, void* obj) {
+    g_dLog[g_dLogN++] = obj == g_dObjA ? 'a' : 'b';
+    return world ? 1 : 0;
+}
+static void* __cdecl FakeSvc() { return (void*)1; }
+static bool g_dObjBGone;
+static void* __fastcall FakeFindRef(void*, void*, DWORD lo, DWORD) { return lo == 0xA ? (void*)g_dObjA : g_dObjBGone ? NULL : (void*)g_dObjB; }
+static int g_dReleases;
+static void __fastcall FakeObjRelease(void** pp, void*) { assert(*pp); g_dReleases++; }
+
+static void TestDiscourage() {
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
+    const DWORD me = GetCurrentThreadId();
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = RgTryAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    const HANDLE savedDone = g_asyncDone, savedInv = g_invReady;
+    g_asyncDone = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_invReady = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_discAddOrig = FakeDiscAdd;
+    g_discRemoveOrig = FakeDiscRemove;
+    g_objSvc = FakeSvc;
+    g_findRef = FakeFindRef;
+    g_objRelease = FakeObjRelease;
+    static u8 world[0xA00];
+    world[0x974] = 1;
+    g_rgLock = world + 0x918;
+    *(DWORD*)(g_dObjA + 8) = 0xA;
+    *(DWORD*)(g_dObjB + 8) = 0xB;
+    k.discMode = 1;
+    g_async.owner = me;
+    float pts[3][4] = {{1.5f}, {2}, {3}};
+    u8* vec[3] = {(u8*)pts, (u8*)pts + 48, (u8*)pts + 48};
+    g_dLogN = 0;
+
+    // no job: straight to the original
+    assert(DiscAddHook(world, NULL, g_dObjA, vec, 0, 1, 0) == 1 && g_dLogN == 1 && k.discDeferredAdd == 0);
+    // a job runs: recorded (points copied), answered 1, nothing applied yet; early outs still go to the original
+    g_async.state = A_RUNNING;
+    assert(DiscAddHook(world, NULL, g_dObjA, vec, 0, 1, 0) == 1 && DiscRemoveHook(world, NULL, g_dObjB) == 1);
+    assert(DiscRemoveHook(world, NULL, g_dObjA) == 1 && g_dLogN == 1 && k.discDeferredAdd == 1 && k.discDeferredRemove == 2);
+    pts[0][0] = 9;  // the record holds its own copy
+    u8* shortVec[3] = {(u8*)pts, (u8*)pts + 32, (u8*)pts + 32};
+    assert(DiscAddHook(world, NULL, g_dObjA, shortVec, 0, 0, 0) == 1 && g_dLogN == 2);  // fewer than 3 points: original
+    DiscPoll();  // a job still runs and the records are fresh: nothing applied
+    assert(g_dLogN == 2 && g_discCount == 3);
+    // job over: the next poll applies all three in order with the object's reference held
+    g_async.state = A_IDLE;
+    g_dLogN = 0;
+    DiscPoll();
+    assert(g_dLogN == 3 && memcmp(g_dLog, "Aba", 3) == 0 && g_discCount == 0 && k.discApplied == 3 && g_dReleases == 3);
+    assert(*(LONG*)(g_rgLockObj + 0x20) == 0);
+    // an object gone by then is dropped; a record from another world is dropped
+    pts[0][0] = 1.5f;
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, g_dObjB);
+    DiscAddHook(world, NULL, g_dObjA, vec, 0, 0, 0);
+    g_async.state = A_IDLE;
+    g_dObjBGone = true;
+    g_dLogN = 0;
+    DiscPoll();
+    assert(g_dLogN == 1 && g_dLog[0] == 'A' && k.discDropped == 1);
+    g_dObjBGone = false;
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, g_dObjA);
+    static u8 world2[0xA00];
+    world2[0x974] = 1;
+    g_rgLock = world2 + 0x918;  // travel: a new world before the drain
+    g_async.state = A_IDLE;
+    g_dLogN = 0;
+    DiscPoll();
+    assert(g_dLogN == 0 && k.discDropped == 2);
+    g_rgLock = world + 0x918;
+    // a record made during a drain (event handler) is applied in the same drain, after the one that made it
+    g_async.state = A_RUNNING;
+    DiscAddHook(world, NULL, g_dObjA, vec, 0, 0, 0);
+    g_async.state = A_IDLE;
+    g_dNestOnce = true;
+    g_dLogN = 0;
+    DiscPoll();
+    assert(g_dLogN == 2 && memcmp(g_dLog, "Ab", 2) == 0 && k.discNested == 1 && g_discCount == 0);
+    // a record older than the age limit is applied even while a job runs (the drain waits for it: here none runs)
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, g_dObjA);
+    g_disc[g_discHead].t -= kDiscMaxAgeMs;
+    g_async.state = A_IDLE;  // WaitAsyncDone returns at once in the test
+    DiscPoll();
+    assert(g_discCount == 0 && k.discForced == 0);  // no job ran: a plain drain
+    // mode 0: never deferred
+    k.discMode = 0;
+    g_async.state = A_RUNNING;
+    g_dLogN = 0;
+    assert(DiscRemoveHook(world, NULL, g_dObjA) == 1 && g_dLogN == 1 && g_discCount == 0);
+    g_async.state = A_IDLE;
+
+    g_async.owner = 0;
+    g_rgLock = NULL;
+    k.discMode = 0;
+    k.rgOwnerTid = 0;
+    k.rgAcquires = 0;
+    g_lockOrig = savedLock;
+    CloseHandle(g_asyncDone);
+    CloseHandle(g_invReady);
+    g_asyncDone = savedDone;
+    g_invReady = savedInv;
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -2990,6 +3114,7 @@ int main() {
     TestRouteSites();
     TestRouteEnforce();
     TestG11CloseBy();
+    TestDiscourage();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

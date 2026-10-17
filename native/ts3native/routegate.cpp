@@ -206,7 +206,7 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
                 static const DWORD kInfinite = 0xFFFFFFFF;
                 LARGE_INTEGER t0;
                 QueryPerformanceCounter(&t0);
-                t_waitKey = 0x01000000 | site;  // P0: the wait is keyed by this gate site
+                t_waitKey = VfRealRet(slot);  // P1 (docs/84 §4): gate waits keyed by the leaf's caller, not the site
                 LockAcquireHook(lock, NULL, &kInfinite);  // the owner pumps the job's managed calls while it waits
                 t_waitKey = 0;
                 const LONG us = UsSince(t0);

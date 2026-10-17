@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.11.5"
+#define TS3NATIVE_VERSION "0.12.0"
 
 typedef unsigned char u8;
 
@@ -520,8 +520,21 @@ struct Ts3nCounters {
     LONG blockN[32];               // +0xF6C
     LONG blockUs[32];             // +0xFEC
     LONG blockOther;              // +0x106C
+    // v30 (0.12.0): design D, discourage footprints deferred while a job runs (discourage.cpp, docs/84 §2.4)
+    LONG discReady;               // +0x1070, 1 = both detours in place
+    volatile LONG discMode;       // +0x1074, switch: 0 = the game's calls, 1 = defer while a job runs
+    LONG discDeferredAdd;         // +0x1078
+    LONG discDeferredRemove;      // +0x107C
+    LONG discApplied;             // +0x1080, records applied later in order
+    LONG discDropped;             // +0x1084, records whose object was gone or whose world changed
+    LONG discPendingMax;          // +0x1088
+    LONG discDrainWaitUs;         // +0x108C, waits for a running job before a drain
+    LONG discAgeMaxMs;            // +0x1090, oldest record at its drain
+    LONG discForced;              // +0x1094, drains that waited for a job (record too old, queue full, save, transition)
+    LONG discNested;              // +0x1098, records made during a drain (event handlers)
+    LONG discOverflow;            // +0x109C, calls not deferred because the queue was full
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {29, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1162,6 +1175,7 @@ typedef LONG(__fastcall* LockAcquireFn)(void* lock, void* edx, const DWORD* dead
 static GetOptionFn g_getOptOrig;
 static LockAcquireFn g_lockOrig;
 static bool RtM1Allows(void** lock);  // rtsites.cpp
+static void DiscPoll();               // discourage.cpp
 static DWORD g_collect;  // handle whose READY said "done": the owner's next IC_Route_Plan for it takes the stored result
 
 // Owner side: runs the running job's managed calls until no job runs (2 s watchdog: log and keep waiting, as RunPlan does).
@@ -1282,6 +1296,7 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
     if (optLo != 0 || (optHi & ~(kAsyncCancelHi | kNoYieldHi)) != kAsyncOptHi) return g_getOptOrig(handle, optLo, optHi, options2);
     if (optHi & kNoYieldHi) return !CanYield();
     if (ts3native_counters.asyncMode != 1) DropAllJobs();  // switched off mid-job: READY then says "done", Route.Plan plans inline
+    DiscPoll();  // a script-IC point: deferred discourage footprints may be applied here (docs/84 §2.4)
     if (!(u8)options2) return AsyncStart(handle);
     AsyncJob* j = GetCurrentThreadId() == g_async.owner ? JobFor(handle) : NULL;
     if (optHi & kAsyncCancelHi) {  // the caller gives up (finally, Sim reset): its job must not outlive it
@@ -1457,6 +1472,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "iclock.cpp"
 #include "routegate.cpp"
 #include "rtsites.cpp"
+#include "discourage.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -1514,6 +1530,7 @@ static void Run(HMODULE self) {
         keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini), gate);
         if (asyncMode >= 0 && worker && keepLog) InstallAsync(asyncMode);
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
+        InstallDiscourage(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
