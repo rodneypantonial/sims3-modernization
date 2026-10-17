@@ -17,7 +17,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 2. `h6-m1.json` env jobs (`bp-env-off/on`, `ip-env-off/on`) now use the `-Spring` saves; run them: fresh async off/on baselines in BP and IP.
 3. Release checklist for async routing (off by default, opt-in): `rt-s2b-sweep` with queue + D twice, full save matrix with async on, `travel-all` with async on, a 30-60 min soak, Sunset Valley run.
 4. Root cause of the `RouteFollow_EditPath 0x85F5A0` frame freeze (game time stopped after saves with that frame; AGENTS rule 'Crash cause before fix'); then crash B (docs/67 §3) and crash A (`[Alloc]`) only if `[Alloc]` is wanted again.
-5. Open: why some townies' motives did not rise after `MaxEverything` in the first live probe (now measured as `unsettableSims`, 0 in the latest runs).
+5. Warm base saves (TESTING.md §3 run length): save after ~5 min seeded play; validate a 5-min run on it against minutes 5-10 of a 10-min run before using 5-min A/B.
+6. Open: why some townies' motives did not rise after `MaxEverything` in the first live probe (now measured as `unsettableSims`, 0 in the latest runs).
 
 ## Resume here (2026-10-16 23:15 PHT hand-off; superseded by the section above)
 
