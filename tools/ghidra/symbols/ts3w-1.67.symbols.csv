@@ -3360,3 +3360,17 @@ address,name,type,comment
 0x00631BF0,LotRouting_PinLotQuadTrees,function,[verified: call sites] From LotPlan_Inner 0x63FB79; reaches 0x62FB90 -> LotQuadTree_Pin <docs/81>
 0x0063C5B0,LotRouting_UnpinLotQuadTrees,function,[verified: decompiled] P+200 -= 1; 0x662CF0 (Q+0x48 -= 1) on every level; 7 call sites in LotPlan_Inner <docs/81>
 0x00AAC090,FootprintRefVec_ReleaseRange,function,[verified: decompiled] Plain -1 on [fp+4] per element; vtable slot 0 delete at zero <docs/81>
+0x01044590,vt_LocomotionAgent,data,[verified: unique .rdata match of slot signatures plus code reference] Locomotion agent vtable; +0x60 obstacle ids (0x954750) and +0x64 goal obstructed (0x954790) forward to the listener at [agent+0x90] <docs/82>
+0x00954750,LocomotionAgent_NotifyObstacles,function,[verified: disassembly] Agent vtable +0x60 from Locomotion_UpdateAgent 0x9573DB; forwards id list to listener slot 0 <docs/82>
+0x00954790,LocomotionAgent_NotifyGoalObstructed,function,[verified: disassembly] Agent vtable +0x64 from ObstacleAvoidance 0x8476AD; listener slot +8 with route event type 0x12 <docs/82>
+0x010047CC,vt_Route,data,"[unverified: role inferred from IC_Route_CreateRoute and slot signatures] Native Route object vtable; agent listener at [agent+0x90] <docs/82>"
+0x0074B280,Route_OnObstacleIds,function,[verified: disassembly] Route vtable slot 0: forwards to 0x796580 (World_FireEvent 0x3A) <docs/82>
+0x007521B0,Route_OnRouteEvent,function,[verified: decompiled] Route vtable slot 8: lock route+0xB0; progress fields; then 0x791510 (World_FireEvent 0x39) <docs/82>
+0x00796580,Route_FireObstacleEvent,function,[verified: disassembly] Variant array of object ids then World_FireEvent(0x3A) <docs/82>
+0x00791510,Route_FireRouteEvent,function,[verified: disassembly] Variant args then World_FireEvent(0x39) <docs/82>
+0x0080E5B0,Footprint_EnsureLevelPolygons,function,[verified: disassembly] Lazy per-level polygon cache at [fp+0x38]+lvl*0x24 (valid byte +0x20); rebuild via vtable +0xF8/+0xFC; also called by RouteFollow_EditPath 0x85FA50 <docs/82>
+0x0080E610,Footprint_EnsureAllPolygons,function,[verified: disassembly] Footprint vtable +0x70: all levels; called by quadtree apply-insert 0x665D36 <docs/82>
+0x0080E0B0,Footprint_InvalidatePolygons,function,[verified: disassembly] Footprint vtable +0x18: clears the valid byte of every level <docs/82>
+0x00807A20,Footprint_BaseCtor,function,[verified: disassembly] Footprint base constructor (outer 0x10205B8; sub-object at +4 with refcount at +8) <docs/82>
+0x0080EED0,Footprint_MidCtor,function,[verified: disassembly] Middle footprint constructor (outer 0x1020AE8); 17 callers <docs/82>
+0x0080F3D0,Footprint_Dtor,function,[verified: disassembly] Footprint destructor; 0x80F2F0 takes global lock 0x11D9068 <docs/82>
