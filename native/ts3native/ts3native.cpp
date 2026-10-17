@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.12.0"
+#define TS3NATIVE_VERSION "0.12.1"
 
 typedef unsigned char u8;
 
@@ -129,6 +129,45 @@ static const Site kBudgetCeiling[] = {
 };
 
 static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// [Crash] Log=1 (0.12.1): the first 16 first-chance exceptions with code, address, thread and up to 8 code addresses found
+// on the stack (game .text or this module), written unbuffered to ts3native.log. Added after a run died with no EA xcpt
+// report and no WER event (2026-10-17 bp-d-async). C++ exceptions (0xE06D7363) count for 2 lines at most.
+static volatile LONG g_xcptN, g_xcptCpp;
+static DWORD g_selfLo, g_selfHi;
+static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
+    const EXCEPTION_RECORD* r = e->ExceptionRecord;
+    const DWORD code = r->ExceptionCode;
+    if (code == 0x406D1388 || code == 0x40010006 || code == 0x4001000A || code == DBG_CONTROL_C) return EXCEPTION_CONTINUE_SEARCH;
+    if (code == 0xE06D7363 && InterlockedIncrement(&g_xcptCpp) > 2) return EXCEPTION_CONTINUE_SEARCH;
+    if (InterlockedIncrement(&g_xcptN) > 16) return EXCEPTION_CONTINUE_SEARCH;
+    const CONTEXT* c = e->ContextRecord;
+    char refs[128];
+    int len = 0, k = 0;
+    refs[0] = 0;
+    const DWORD* sp = (const DWORD*)(uintptr_t)c->Esp;
+    for (int i = 0; i < 512 && k < 8 && Readable(sp + i, 4); i++) {
+        const DWORD v = sp[i];
+        if ((v >= 0x00401000 && v < 0x00F00000) || (v >= g_selfLo && v < g_selfHi)) {
+            len += sprintf_s(refs + len, sizeof(refs) - len, " %08lX", v);
+            k++;
+        }
+    }
+    Log("exception %08lX at 0x%08lX (info %08lX %08lX) thread %lu eip %08lX esp %08lX; stack code refs:%s", code,
+        (DWORD)(uintptr_t)r->ExceptionAddress, r->NumberParameters > 0 ? (DWORD)r->ExceptionInformation[0] : 0,
+        r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0, GetCurrentThreadId(), c->Eip, c->Esp, refs);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void InstallXcptLog(const wchar_t* ini) {
+    if (!GetPrivateProfileIntW(L"Crash", L"Log", 1, ini)) return;
+    HMODULE self = NULL;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(void*)XcptLog, &self);
+    const IMAGE_NT_HEADERS* nt = self ? (const IMAGE_NT_HEADERS*)((const u8*)self + ((const IMAGE_DOS_HEADER*)self)->e_lfanew) : NULL;
+    g_selfLo = (DWORD)(uintptr_t)self;
+    g_selfHi = nt ? g_selfLo + nt->OptionalHeader.SizeOfImage : g_selfLo;
+    if (AddVectoredExceptionHandler(1, XcptLog)) Log("crash log: first 16 first-chance exceptions (module 0x%08lX-0x%08lX)", g_selfLo, g_selfHi);
+}
 
 static void ApplyGc(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"GC", L"Enabled", 1, ini)) { Log("GC patches disabled (Enabled=0)"); return; }
@@ -1521,6 +1560,7 @@ static void Run(HMODULE self) {
     if (base != (HMODULE)0x400000 || _wcsicmp(name ? name + 1 : exe, L"TS3W.exe") != 0) {
         Log("SKIP all: host is not TS3W.exe at 0x400000");
     } else {
+        InstallXcptLog(ini);
         ApplyGc(ini);
         bool cache = ApplyRouteCache(ini);
         bool worker = ApplyRouteWorker(ini);
