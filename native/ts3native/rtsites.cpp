@@ -125,6 +125,7 @@ static bool RtM1Allows(void** lock) {
 }
 
 static void DiscDrain(bool force);  // discourage.cpp
+static void DiscOnDestroy(DWORD idLo, DWORD idHi, bool canWait);
 
 // 1 = skip the site's body and return to its caller (only the routing debug frame, a plain `ret` function)
 static int __cdecl RtEnter(int i, DWORD* slot) {
@@ -174,7 +175,10 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
             if (enforce && !worker) {  // published first (no job starts during the destroy), then wait for a running one
                 InterlockedIncrement(&g_rgOffSimOpen);
                 if (!RgPush(t, slot, 1, RG_REL_OFFSIM)) InterlockedDecrement(&g_rgOffSimOpen);
-                if (!RtWaitJob(&k.vfRtDestroyWaitUs, 0x02000000 | RT_DESTROY)) { InterlockedIncrement(&k.vfRtDestroyInInvoke); note = "destroy inside a job callback"; }
+                const bool waited = RtWaitJob(&k.vfRtDestroyWaitUs, 0x02000000 | RT_DESTROY);
+                if (!waited) { InterlockedIncrement(&k.vfRtDestroyInInvoke); note = "destroy inside a job callback"; }
+                // D-X (docs/84 §7.2): thiscall(svc; idLo, idHi), ret 8 [verified 0x939420..0x939506]: slot[1], slot[2]
+                DiscOnDestroy(slot[1], slot[2], waited);
             }
             break;
         case RT_LOTGRID:

@@ -3077,6 +3077,201 @@ static void TestDiscourage() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- fix D-X (0.16.0, docs/84 §7.2): destroy-gate apply, dead-id sweep, pointer check ---
+static u8 g_xObj[3][16];          // objects with ids 0xA, 0xB, 0xC
+static u8* g_xLive[3];            // what the id hash answers per id (NULL = gone, another object = reused id)
+static char g_xLog[64];
+static int g_xLogN, g_xSweeps, g_xKeyFinds;
+static bool g_xSweepHit, g_xKeyHit;
+static DWORD g_xSweepArgs[4];
+static int XIdx(const void* o) { return o == g_xObj[0] ? 0 : o == g_xObj[1] ? 1 : 2; }
+static u8 __fastcall XAdd(void*, void*, void* obj, void*, int, int, int) { g_xLog[g_xLogN++] = (char)('A' + XIdx(obj)); return 1; }
+static u8 __fastcall XRemove(void*, void*, void* obj) { g_xLog[g_xLogN++] = (char)('a' + XIdx(obj)); return 1; }
+static u8 __fastcall XFindRef(void*, void*, DWORD lo, DWORD hi, void** out) {
+    assert(hi == 0 && lo >= 0xA && lo <= 0xC);
+    u8* o = g_xLive[lo - 0xA];
+    if (o) *out = o;
+    return o != NULL;
+}
+static u8 __fastcall XLotRemove(void* p, void*, DWORD lotLo, DWORD lotHi, DWORD idLo, DWORD idHi) {
+    assert(p != NULL);
+    g_xSweeps++;
+    g_xSweepArgs[0] = lotLo, g_xSweepArgs[1] = lotHi, g_xSweepArgs[2] = idLo, g_xSweepArgs[3] = idHi;
+    return g_xSweepHit;
+}
+static void __fastcall XKeyFind(void* map, void*, DWORD* out, const DWORD* id) {
+    g_xKeyFinds++;
+    const DWORD* buckets = *(const DWORD* const*)((u8*)map + 4);
+    out[0] = g_xKeyHit && id[0] == 0xA ? 0x1234 : buckets[*(const DWORD*)((u8*)map + 8)];
+    out[1] = 0;
+}
+
+static void TestDiscourageDX() {
+    static_assert(offsetof(Ts3nCounters, discDestroyMode) == 0x135C && offsetof(Ts3nCounters, discSweepMode) == 0x1360 &&
+                  offsetof(Ts3nCounters, discDropAdd) == 0x1364 && offsetof(Ts3nCounters, discDropRemove) == 0x1368 &&
+                  offsetof(Ts3nCounters, discDestroyApplied) == 0x136C && offsetof(Ts3nCounters, discDestroyInInvoke) == 0x1370 &&
+                  offsetof(Ts3nCounters, discDeadSweep) == 0x1374 && offsetof(Ts3nCounters, discDeadHit) == 0x1378 &&
+                  offsetof(Ts3nCounters, discDeadKeyMap) == 0x137C && offsetof(Ts3nCounters, discIdMismatch) == 0x1380 &&
+                  sizeof(Ts3nCounters) == 1249 * 4, "v34 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
+    memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
+    const DWORD me = GetCurrentThreadId();
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = RgTryAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    const HANDLE savedDone = g_asyncDone, savedInv = g_invReady;
+    g_asyncDone = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_invReady = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_discAddOrig = XAdd;
+    g_discRemoveOrig = XRemove;
+    g_objSvc = FakeSvc;
+    g_findRef = XFindRef;
+    g_objRelease = FakeObjRelease;
+    g_lotRemove = XLotRemove;
+    g_keyFind = XKeyFind;
+    static u8 world[0xA00];
+    static u8 planner[0x200];
+    static DWORD buckets[2] = {0, 0x5E5E5E5E};  // one bucket, then the end sentinel
+    world[0x974] = 1;
+    *(u8**)(world + 0x95C) = planner;
+    *(DWORD**)(world + 0x8BC) = buckets;
+    *(DWORD*)(world + 0x8C0) = 1;
+    *(DWORD*)(world + 0x8C4) = 1;  // the lock-key map holds entries
+    g_rgLock = world + 0x918;
+    for (int i = 0; i < 3; i++) { *(DWORD*)(g_xObj[i] + 8) = 0xA + i; *(DWORD*)(g_xObj[i] + 0xC) = 0; g_xLive[i] = g_xObj[i]; }
+    u8* const A = g_xObj[0], * const B = g_xObj[1], * const C = g_xObj[2];
+    k.discMode = 1;
+    k.discDestroyMode = 1;
+    k.discSweepMode = 1;
+    g_async.owner = me;
+    __declspec(align(16)) float pts[3][4] = {{1.5f}, {2}, {3}};
+    u8* vec[3] = {(u8*)pts, (u8*)pts + 48, (u8*)pts + 48};
+    const int rel0 = g_dReleases;
+
+    // 1. destroy of A with A's and others' records queued: A's Removes applied in order, A's Add dropped, B and C keep order
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, A);
+    DiscAddHook(world, NULL, B, vec, 0, 0, 0);
+    DiscAddHook(world, NULL, A, vec, 0, 0, 0);
+    DiscRemoveHook(world, NULL, C);
+    DiscRemoveHook(world, NULL, A);
+    assert(g_discCount == 5 && g_xLogN == 0);
+    g_async.state = A_IDLE;  // RT_DESTROY waited for the job
+    DiscOnDestroy(0xA, 0, true);
+    assert(g_xLogN == 2 && memcmp(g_xLog, "aa", 2) == 0 && k.discDestroyApplied == 2 && k.discDropAdd == 1 && k.discDropped == 1);
+    assert(g_discCount == 2 && k.rgOwnerTid == 0 && !g_discDraining);
+    DiscPoll();
+    assert(g_xLogN == 4 && memcmp(g_xLog, "aaBc", 4) == 0 && g_discCount == 0 && k.discApplied == 4 && g_dReleases - rel0 == 4);
+    // a destroy of an object with no record, and one with an empty queue: nothing happens
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, B);
+    DiscOnDestroy(0xC, 0, true);
+    assert(g_discCount == 1 && g_xLogN == 4);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    DiscOnDestroy(0xA, 0, true);
+    assert(g_xLogN == 5 && g_xLog[4] == 'b' && g_discCount == 0);
+
+    // 2. destroy inside a job callback: skipped and counted, the record stays; at the drain the object is gone: dead-id sweep
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, A);
+    DiscAddHook(world, NULL, A, vec, 0, 0, 0);
+    DiscOnDestroy(0xA, 0, false);
+    assert(k.discDestroyInInvoke == 1 && g_discCount == 2 && k.discDestroyApplied == 2);
+    g_xLive[0] = NULL;  // DestroyById ran
+    g_xSweepHit = true;
+    g_xKeyHit = true;
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(g_xLogN == 5 && g_discCount == 0 && k.discDropRemove == 1 && k.discDropAdd == 2 && k.discDropped == 3);
+    assert(k.discDeadSweep == 1 && k.discDeadHit == 1 && k.discDeadKeyMap == 1 && g_xSweeps == 1 && g_xKeyFinds == 1);
+    assert(g_xSweepArgs[0] == 0 && g_xSweepArgs[1] == 0 && g_xSweepArgs[2] == 0xA && g_xSweepArgs[3] == 0);  // lot 0 = all lots
+    assert(world[0x994] == 0 && k.discDropRemove == k.discDeadSweep);  // T-D5
+    // an empty lock-key map is not looked up; a sweep that finds nothing is not a hit
+    world[0x994] = 1;
+    *(DWORD*)(world + 0x8C4) = 0;
+    g_xSweepHit = false;
+    g_async.state = A_RUNNING;
+    g_xLive[0] = A;
+    DiscRemoveHook(world, NULL, A);
+    g_xLive[0] = NULL;
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(k.discDeadSweep == 2 && k.discDeadHit == 1 && g_xKeyFinds == 1 && world[0x994] == 0 && k.discDropRemove == k.discDeadSweep);
+
+    // 3. switches off: no gate, no sweep (the A/B baseline of the bug: discDropRemove > discDeadSweep)
+    k.discDestroyMode = 0;
+    k.discSweepMode = 0;
+    g_xLive[0] = A;
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, A);
+    DiscOnDestroy(0xA, 0, true);
+    assert(g_discCount == 1 && k.discDestroyApplied == 2);
+    g_xLive[0] = NULL;
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(k.discDropRemove == 3 && k.discDeadSweep == 2 && g_xSweeps == 2);
+    k.discDestroyMode = 1;
+    k.discSweepMode = 1;
+
+    // 4. pointer check: the id now names another object (reused): dropped, counted, released, never swept or applied
+    g_xLive[0] = A;
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, B);
+    DiscAddHook(world, NULL, B, vec, 0, 0, 0);
+    g_xLive[1] = C;
+    const int rel1 = g_dReleases;
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(k.discIdMismatch == 2 && g_xLogN == 5 && g_xSweeps == 2 && g_dReleases - rel1 == 2 && k.discDropRemove == 3);
+    // the destroy gate does the same check: a reused id is not applied there either
+    g_async.state = A_RUNNING;
+    g_xLive[1] = B;
+    DiscRemoveHook(world, NULL, B);
+    g_xLive[1] = C;
+    DiscOnDestroy(0xB, 0, true);
+    assert(k.discIdMismatch == 3 && k.discDestroyApplied == 2 && g_discCount == 0 && g_xLogN == 5);
+    g_xLive[1] = B;
+    g_async.state = A_IDLE;
+
+    // 5. through the RT_DESTROY stub: DestroyById's arguments (idLo, idHi) are slot[1], slot[2]
+    static DWORD simTid;
+    simTid = me;
+    g_rtSimTidSlot = &simTid;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    k.rtReady = RT_ALL;
+    k.rgEnforce = 1;
+    g_async.state = A_RUNNING;
+    DiscRemoveHook(world, NULL, C);
+    DiscRemoveHook(world, NULL, B);
+    g_async.state = A_IDLE;
+    DWORD stack[24] = {};
+    stack[20] = 0x999;
+    stack[21] = 0xC;
+    stack[22] = 0;
+    RtEnter(7, &stack[20]);
+    assert(k.discDestroyApplied == 3 && g_discCount == 1 && g_xLogN == 6 && g_xLog[5] == 'c' && g_rgOffSimOpen == 1);
+    assert(RgLeave() == 0x999 && g_rgOffSimOpen == 0);
+    DiscPoll();
+    assert(g_discCount == 0 && g_xLogN == 7 && g_xLog[6] == 'b');
+    k.rtReady = 0;
+    k.rgEnforce = 0;
+
+    g_async.owner = 0;
+    g_rgLock = NULL;
+    k.discMode = 0;
+    k.rgOwnerTid = 0;
+    k.rgAcquires = 0;
+    g_lockOrig = savedLock;
+    CloseHandle(g_asyncDone);
+    CloseHandle(g_invReady);
+    g_asyncDone = savedDone;
+    g_invReady = savedInv;
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 // --- design S2 (0.13.0, docs/84 §3.6): QL frames on the worker, W4, tripwires and the clone's give-up paths on fakes.
 // The clone against the game's own code: steerro-test.exe (needs the exe). ---
 static int g_srLocoCalls;
@@ -3548,7 +3743,7 @@ static void TestSteerTrip() {
     static_assert(offsetof(Ts3nCounters, steerTwStubs) == 0x131C && offsetof(Ts3nCounters, steerT4Bare) == 0x1320 &&
                   offsetof(Ts3nCounters, steerS7Foreign) == 0x1324 && offsetof(Ts3nCounters, steerS7Sim) == 0x1328 &&
                   offsetof(Ts3nCounters, steerTripDiscard) == 0x132C && offsetof(Ts3nCounters, steerTwSite) == 0x1330 &&
-                  sizeof(Ts3nCounters) == 1239 * 4, "v33 layout");
+                  sizeof(Ts3nCounters) >= 1239 * 4, "v33 layout");
     static_assert(TW_N == 11 && TW_T4 == 4, "sites");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.steerTwStubs, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, steerTwStubs));
@@ -4042,6 +4237,7 @@ int main() {
     TestRouteEnforce();
     TestG11CloseBy();
     TestDiscourage();
+    TestDiscourageDX();
     TestSteerRO();
     TestSteerTrip();
     TestLotFd();

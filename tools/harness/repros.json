@@ -3908,5 +3908,301 @@
       }
     ],
     "expect": "PASS when every until holds: bit 2 set and clock frozen while minimized, clear and moving after restore. A FAIL at the minimized step with bit 2 clear refutes H5 (docs/85 §7)"
+  },
+  {
+    "id": "pet-guard-cancel",
+    "bug": "Design D (docs/84 §2.4) dropped a deferred discourage Remove whose object was destroyed before the drain: the footprint stayed under a dead id (docs/84 §7.2, PetGuardSitutation Remove then Destroy)",
+    "fix": "ts3native 0.16.0 fix D-X: [Discourage] DestroyApply=1 (destroy gate applies the queued Removes) + DeadSweep=1 (dead-id sweep 0x635700); needs [RouteAsync] + [RouteGate] Enforce=1 + [Discourage] Enabled=1; A/B in one load with --ab discdestroy (or discourage on the 0.15.x build)",
+    "save": "Baseline-BP-Spring",
+    "note": "world-agnostic: any save whose active household has a home lot. pet_guard uses the household's pet or makes a dog (GeneticsPet.MakeRandomPet) next to a random home-lot object; remove_sims removes the dog and the routing Sims. Spawned Sims at ultra speed keep route jobs running so the cancels land during jobs. 8 guard/cancel cycles of ~55 s spread over a 10-min profile, so every --ab slice of 2 min sees about two",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 20,
+        "note": "route plans in the background (jobs running when the guard is cancelled)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "start"
+        },
+        "waitS": 40,
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "area",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "the pet routes to the object and adds its discourage footprint (Add, D1); a dog joins the active household when it has no pet"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "cancel"
+        },
+        "waitS": 15,
+        "note": "GuardObject.Cleanup: RemoveDiscourageFootprint then Destroy of the slot in one script call (D2 deferred while a job runs, then DestroyById)"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "start"
+        },
+        "waitS": 40,
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "area",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "cycle 2"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "cancel"
+        },
+        "waitS": 15,
+        "note": "cycle 2"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "start"
+        },
+        "waitS": 40,
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "area",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "cycle 3"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "cancel"
+        },
+        "waitS": 15,
+        "note": "cycle 3"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "start"
+        },
+        "waitS": 40,
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "area",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "cycle 4"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "cancel"
+        },
+        "waitS": 15,
+        "note": "cycle 4"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "start"
+        },
+        "waitS": 40,
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "area",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "cycle 5"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "cancel"
+        },
+        "waitS": 15,
+        "note": "cycle 5"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "start"
+        },
+        "waitS": 40,
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "area",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "cycle 6"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "cancel"
+        },
+        "waitS": 15,
+        "note": "cycle 6"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "start"
+        },
+        "waitS": 40,
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "area",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "cycle 7"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "cancel"
+        },
+        "waitS": 15,
+        "note": "cycle 7"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "start"
+        },
+        "waitS": 40,
+        "until": {
+          "cmd": "pet_guard",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "area",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "cycle 8"
+      },
+      {
+        "cmd": "pet_guard",
+        "args": {
+          "action": "cancel"
+        },
+        "waitS": 15,
+        "note": "cycle 8"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20,
+        "note": "Sim disposal with their footprints (docs/51 I-84-7-15) and the dog, if one was made"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      }
+    ],
+    "watch": {
+      "kind": "native",
+      "minutes": 1,
+      "checks": [
+        {
+          "name": "discDropRemove",
+          "equalsName": "discDeadSweep"
+        },
+        {
+          "name": "discIdMismatch",
+          "equals": 0
+        },
+        {
+          "name": "discDestroyApplied",
+          "atLeast": 1
+        }
+      ]
+    },
+    "expect": "After D-X (0.16.0, D on): T-D5 discDropRemove = discDeadSweep, discIdMismatch 0, discDestroyApplied > 0 (each = a Remove vanilla ran before its destroy), discDeadHit near 0 (the gate catches them first); no crash. --ab discdestroy: the off slices show discDropRemove > 0 and discDeadHit > 0 (zombie footprint proven live, swept). Before D-X (0.15.x, --ab discourage): discDropped > 0 in discMode 1 slices with discDeferredRemove > 0 shows the bug. discDeferredRemove 0 = no cancel landed during a job: inconclusive, rerun"
   }
 ]

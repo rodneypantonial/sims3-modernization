@@ -975,6 +975,98 @@ int main(int argc, char** argv) {
                idsS7 + idsT4 > 10);
         k.steerMode = 0;
     }
+    // G. fix D-X (0.16.0, discourage.cpp, docs/84 §7.2): our call sites into the game's own ObjectService_FindByIdAddRef
+    //    0x9395A0 (empty and one-object id hash), object release 0x7460F0, RoutingWorld_RemoveDiscourageFootprint 0x834860 (an
+    //    object without a footprint component: lock, component lookup, unlock, ret 4), the lock-key find 0x82AD60 and
+    //    LotRouting_RemoveObjectFootprints 0x635700 with lot 0 on fake id maps (the dead id's routing record has lost its lot:
+    //    the erase path; a quadtree hit needs the lot quadtrees and is left to the game run)
+    {
+        struct GxLock {
+            static LONG __fastcall Acq(void* lock, void*, const DWORD*) { ++*(LONG*)((u8*)lock + 0x20); return 1; }
+            static LONG __fastcall Rel(void* lock, void*) { return --*(LONG*)((u8*)lock + 0x20); }
+        };
+        g_lockOrig = GxLock::Acq;
+        g_rgRelOrig = GxLock::Rel;
+        *(u8**)(uintptr_t)0x011D9128 = NULL;  // RoutingWorld_Get: the lot mark 0x62D9F0 at the end of 0x635700 returns at once
+        u8* svc = (u8*)A(0x1040);             // ObjectService: 0x409 buckets at +0x10, end node [+0x1034] = 0
+        *(u8**)(uintptr_t)0x011DC350 = svc;   // ObjectService_Get 0x938B50 reads it
+        u8* world = (u8*)A(0xA00);
+        world[0x974] = 1;
+        u8* p = (u8*)A(0x200);
+        *(u8**)(world + 0x95C) = p;
+        const DWORD dead = 0x5151, live = 0x6262;
+        // P+0x3C and P+0x24: id maps (buckets +4, bucket count +8, size +0xC; node: key +0/+4, value +8, next +0x10)
+        auto newMap = [](DWORD n, DWORD size) {
+            u8* m = (u8*)A(0x20);
+            DWORD* bk = (DWORD*)A((n + 1) * 4);
+            bk[n] = kSentinel;
+            *(DWORD**)(m + 4) = bk;
+            *(DWORD*)(m + 8) = n;
+            *(DWORD*)(m + 0xC) = size;
+            return m;
+        };
+        u8* m3c = newMap(3, 0);
+        u8* m24 = newMap(3, 1);
+        *(u8**)(p + 0x3C) = m3c;
+        *(u8**)(p + 0x24) = m24;
+        u8* pool = (u8*)A(0x20);     // node pool of the map (0x6281A0 pushes freed nodes on its list +0x10)
+        *(u8**)(m24 + 0x1C) = pool;
+        u8* rec = (u8*)A(0x20);      // the id's per-lot routing record: owner +0xC gone
+        *(LONG*)(rec + 4) = 100;     // references (never reach 0: its deleting destructor is not ours to run)
+        u8* node = (u8*)A(0x20);
+        *(DWORD*)node = dead;
+        *(u8**)(node + 8) = rec;
+        (*(DWORD**)(m24 + 4))[dead % 3] = (DWORD)(uintptr_t)node;
+        // the lock-key map world+0x8B8 (buckets +0x8BC, count +0x8C0, size +0x8C4; node: key +0/+4, next +0x20): holds the dead id
+        DWORD* kb = (DWORD*)A(3 * 4);
+        u8* kn = (u8*)A(0x28);
+        *(DWORD*)kn = dead;
+        kb[dead % 2] = (DWORD)(uintptr_t)kn;
+        kb[2] = kSentinel;
+        *(DWORD**)(world + 0x8BC) = kb;
+        *(DWORD*)(world + 0x8C0) = 2;
+        *(DWORD*)(world + 0x8C4) = 1;
+        world[0x994] = 1;
+        // a live object without a footprint component, in the id hash
+        u8* obj = (u8*)A(0x80);
+        *(LONG*)(obj + 4) = 5;
+        *(DWORD*)(obj + 8) = live;
+        *(DWORD*)(svc + 0x10 + (live % 0x409) * 4) = (DWORD)(uintptr_t)obj;
+        u8* deadObj = (u8*)A(0x80);  // the destroyed object: no longer in the hash
+        *(DWORD*)(deadObj + 8) = dead;
+        g_discRemoveOrig = (DiscRemoveFn)(uintptr_t)DISC_REMOVE;  // the game's code (no detour on the mapped image)
+        g_rgLock = world + 0x918;
+        g_async.owner = GetCurrentThreadId();
+        g_async.state = A_IDLE;
+        k.discMode = 1;
+        k.discDestroyMode = 1;
+        k.discSweepMode = 1;
+        // the dead id's Remove at the drain: dropped, the sweep runs the game's 0x635700 (erase path, nothing removed)
+        g_async.state = A_RUNNING;
+        assert(DiscRemoveHook(world, NULL, deadObj) == 1 && g_discCount == 1);
+        g_async.state = A_IDLE;
+        DiscPoll();
+        assert(g_discCount == 0 && k.discDropRemove == 1 && k.discDeadSweep == 1 && k.discDeadHit == 0 && k.discDeadKeyMap == 1);
+        assert((*(DWORD**)(m24 + 4))[dead % 3] == 0 && *(DWORD*)(m24 + 0xC) == 0 && world[0x994] == 0);
+        assert(*(LONG*)(rec + 4) == 99 && *(u8**)(pool + 0x10) == node);  // the map's reference dropped, node back in the pool
+        assert(*(LONG*)(world + 0x918 + 0x20) == 0);
+        // the destroy gate on the live object: the game's Remove runs (returns 0 with no footprint component), reference balanced
+        g_async.state = A_RUNNING;
+        DiscRemoveHook(world, NULL, obj);
+        DiscRemoveHook(world, NULL, deadObj);
+        g_async.state = A_IDLE;
+        DiscOnDestroy(live, 0, true);
+        assert(k.discDestroyApplied == 1 && k.discApplied == 1 && g_discCount == 1 && *(LONG*)(obj + 4) == 5);
+        assert(*(LONG*)(world + 0x918 + 0x20) == 0);
+        DiscPoll();  // the dead id again: the map no longer has it, the sweep finds nothing
+        assert(g_discCount == 0 && k.discDeadSweep == 2 && k.discDeadHit == 0 && k.discDropRemove == k.discDeadSweep);
+        printf("G: D-X on the game's code: dead-id sweep 0x635700 (lot 0, erase path) + lock-key find 0x82AD60 (%ld key-map "
+               "hit); destroy gate ran the game's Remove 0x834860 through FindByIdAddRef / release, references balanced; T-D5 %ld = %ld\n",
+               k.discDeadKeyMap, k.discDropRemove, k.discDeadSweep);
+        g_async.owner = 0;
+        g_rgLock = NULL;
+        k.discMode = 0;
+    }
     printf("visitor branches: masked %ld, leaf %ld, children %ld\n", g_srVisitKind[0], g_srVisitKind[1], g_srVisitKind[2]);
     printf("steerro-test ok\n");
     return 0;

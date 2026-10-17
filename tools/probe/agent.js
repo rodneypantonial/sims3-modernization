@@ -955,6 +955,8 @@ rpc.exports = {
     if (c.readS32() >= 33) f.push('steerTwStubs', 'steerT4Bare', 'steerS7Foreign', 'steerS7Sim', 'steerTripDiscard',
       ...['6653A0', '666010', '61ED80', '61ED10', '807110', '8077A0', '62E420', '947FA0', '948050', '9479D0', '947620']
         .map(n => `steerTwSite${n}`)); // 0.15.0: S2 tripwires T4 + T-S7 (+0x131C..)
+    if (c.readS32() >= 34) f.push('discDestroyMode', 'discSweepMode', 'discDropAdd', 'discDropRemove', 'discDestroyApplied',
+      'discDestroyInInvoke', 'discDeadSweep', 'discDeadHit', 'discDeadKeyMap', 'discIdMismatch'); // 0.16.0: fix D-X (+0x135C..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {
