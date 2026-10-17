@@ -60,3 +60,15 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-17 | 10:52 | 5h 51%, 7d 55% | G | bp-p0-async | |
 | 2026-10-17 | 11:05 | 5h 56%, 7d 56% | G | bp-p0-sync | |
 | 2026-10-17 | 11:18 | 5h 60%, 7d 57% | G | bp-p0-sync-noedit | |
+| 2026-10-17 | 11:23 | 5h 62%, 7d 57% | G | bp-d-async | |
+| 2026-10-17 | 11:50 | 5h -, 7d 57% | G | bp-d-async-3 | |
+| 2026-10-17 | 12:02 | 5h 2%, 7d 58% | G | bp-d-off-same | |
+| 2026-10-17 | 12:11 | 5h 4%, 7d 58% | G | bp-d-async-4 | |
+| 2026-10-17 | 12:31 | 5h 7%, 7d 58% | G | make-spring-bp | |
+| 2026-10-17 | 12:46 | 5h 10%, 7d 59% | G | make-spring-bp | |
+| 2026-10-17 | 12:54 | 5h 12%, 7d 59% | G | make-spring-bp | |
+| 2026-10-17 | 13:04 | 5h 13%, 7d 59% | G | make-spring-bp | |
+| 2026-10-17 | 13:11 | 5h 15%, 7d 60% | G | make-spring-bp | |
+| 2026-10-17 | 13:17 | 5h 16%, 7d 60% | G | make-spring-ip | |
+| 2026-10-17 | 13:20 | 5h 17%, 7d 60% | G | make-spring-sv | |
+| 2026-10-17 | 13:26 | 5h 18%, 7d 60% | G | make-spring-bp | |

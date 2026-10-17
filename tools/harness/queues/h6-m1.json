@@ -371,7 +371,7 @@
       }
     },
     "asi": "game-copy/ts3native.asi.h6m1",
-    "save": "Baseline-BP",
+    "save": "Baseline-BP-Spring",
     "minCounters": 30,
     "gameArgs": [
       "-disablestoryprogression"
@@ -396,7 +396,7 @@
       }
     },
     "asi": "game-copy/ts3native.asi.h6m1",
-    "save": "Baseline-BP",
+    "save": "Baseline-BP-Spring",
     "minCounters": 30,
     "gameArgs": [
       "-disablestoryprogression"
@@ -421,7 +421,7 @@
       }
     },
     "asi": "game-copy/ts3native.asi.h6m1",
-    "save": "Baseline-IP",
+    "save": "Baseline-IP-Spring",
     "minCounters": 30,
     "gameArgs": [
       "-disablestoryprogression"
@@ -446,7 +446,7 @@
       }
     },
     "asi": "game-copy/ts3native.asi.h6m1",
-    "save": "Baseline-IP",
+    "save": "Baseline-IP-Spring",
     "minCounters": 30,
     "gameArgs": [
       "-disablestoryprogression"
