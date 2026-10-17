@@ -2932,6 +2932,12 @@
         "note": "spring, 72 h sun, new moon (LunarPhase 4)"
       },
       {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 5,
+        "note": "fresh start: max motives, drop negative moodlets, repair, clean, clear clutter and bills"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -2951,6 +2957,48 @@
         "note": "again: the moon may have moved on; want the start of the new moon"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "clean up after the warm-up, paused"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the cleanup take effect in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
         "cmd": "test_env",
         "args": {},
         "waitS": 2,
@@ -2960,13 +3008,6 @@
         "cmd": "time",
         "args": {},
         "waitS": 1
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "waitS": 5
       },
       {
         "cmd": "save_game",
@@ -2996,6 +3037,12 @@
         "note": "spring, 72 h sun, new moon (LunarPhase 4)"
       },
       {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 5,
+        "note": "fresh start: max motives, drop negative moodlets, repair, clean, clear clutter and bills"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -3015,6 +3062,48 @@
         "note": "again: the moon may have moved on; want the start of the new moon"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "clean up after the warm-up, paused"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the cleanup take effect in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
         "cmd": "test_env",
         "args": {},
         "waitS": 2,
@@ -3024,13 +3113,6 @@
         "cmd": "time",
         "args": {},
         "waitS": 1
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "waitS": 5
       },
       {
         "cmd": "save_game",
@@ -3060,6 +3142,12 @@
         "note": "spring, 72 h sun, new moon (LunarPhase 4)"
       },
       {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 5,
+        "note": "fresh start: max motives, drop negative moodlets, repair, clean, clear clutter and bills"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -3079,6 +3167,48 @@
         "note": "again: the moon may have moved on; want the start of the new moon"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3,
+        "note": "clean up after the warm-up, paused"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the cleanup take effect in game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "fresh_world",
+        "args": {
+          "check": true,
+          "fail_if_dirty": true
+        },
+        "waitS": 1,
+        "note": "final check while paused"
+      },
+      {
         "cmd": "test_env",
         "args": {},
         "waitS": 2,
@@ -3088,13 +3218,6 @@
         "cmd": "time",
         "args": {},
         "waitS": 1
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "waitS": 5
       },
       {
         "cmd": "save_game",

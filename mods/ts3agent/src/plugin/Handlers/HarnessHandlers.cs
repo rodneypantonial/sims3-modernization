@@ -46,6 +46,7 @@ namespace Ts3Agent
             Dispatcher.Register("queues", Queues);
             Dispatcher.Register("seed_rng", SeedRng);
             Dispatcher.Register("test_env", TestEnv);
+            RegisterFreshWorld();
             Dispatcher.Register("quiet_ui", QuietUi);
             Dispatcher.Register("autopilot", Autopilot);
             StartAutopilot();
