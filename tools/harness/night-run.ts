@@ -2,7 +2,7 @@
 // Docker, ...), then start a test queue, so the runs measure the game and nothing else.
 //
 //   node tools/harness/night-run.ts                       report only: what runs, what would close, lock and idle state
-//   node tools/harness/night-run.ts --close [--queue clean-night.json] [--only a,b] [--force]
+//   node tools/harness/night-run.ts --close [--wait] [--queue clean-night.json] [--only a,b] [--force]
 //
 // Safety: nothing closes without --close (Claude passes it only when Rodney asks), and --close refuses unless the screen
 // is locked (LogonUI.exe running) AND there was no keyboard/mouse input for --idle-min minutes (default 5). Apps get a
@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const { values } = parseArgs({ options: {
-  close: { type: 'boolean' }, force: { type: 'boolean' }, queue: { type: 'string' }, only: { type: 'string' },
+  close: { type: 'boolean' }, force: { type: 'boolean' }, wait: { type: 'boolean' }, queue: { type: 'string' }, only: { type: 'string' },
   'idle-min': { type: 'string', default: '5' }, 'self-check': { type: 'boolean' } } });
 
 // app -> process names (without .exe). Edge covers Disney+ and Netflix in the browser; the Netflix store app runs as WWAHost.
@@ -61,8 +61,14 @@ const java = procs.filter(p => p.name === 'java');
 if (java.length) console.log(`note: java is running (${java.map(p => p.cpu).join(', ')} CPU s): IntelliJ, or builds from other sessions; not closed here`);
 
 if (!values.close) { console.log('report only: add --close to close them (only when Rodney asks)'); process.exit(0); }
-if (!isLocked) { console.log('refused: the screen is not locked'); process.exit(2); }
-if (idle < needIdle) { console.log(`refused: input ${idle.toFixed(1)} min ago (someone may be using the laptop)`); process.exit(2); }
+// --wait: poll every 30 s for up to 30 min until locked and idle long enough, instead of refusing at once
+for (let t = 0; values.wait && t < 60 && !(locked() && idleMin() >= needIdle); t++) {
+  if (t % 4 === 0) console.log(`waiting: screen ${locked() ? 'locked' : 'not locked'}, idle ${idleMin().toFixed(1)} min`);
+  await new Promise(r => setTimeout(r, 30000));
+}
+if (!locked()) { console.log('refused: the screen is not locked'); process.exit(2); }
+const idleNow = idleMin();
+if (idleNow < needIdle) { console.log(`refused: input ${idleNow.toFixed(1)} min ago (someone may be using the laptop)`); process.exit(2); }
 
 for (const a of targets) {
   if (a.app === 'docker') spawnSync('docker', ['desktop', 'stop'], { timeout: 60000, stdio: 'ignore' }); // its own clean stop
