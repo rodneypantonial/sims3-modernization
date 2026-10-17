@@ -25,3 +25,11 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | make-spring-bp | 04:58 (12:58) | 6.5 | **FAIL** | FAIL: step failed | 1 | 2246/1849.3/1523.3 -> 2291.3/2064/1300.3 | - | Make Baseline-BP-Spring (spring, new moon, warm, no snow) |
+
+## 2026-10-17T05:05 UTC, build d82b561, jobs make-spring-bp, make-spring-ip, make-spring-sv
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| make-spring-bp | 05:05 (13:05) | 7.2 | **FAIL** | FAIL: set_speed until [{"path":"temperature","atLeast":35},{"path":"snow_level","equals":"None"},{"path":"weather","equals":"Sunny"}] not met in 300 s: {"changed":[],"temperature":40.0877457,"weather":"Sunny","days_to_full_moon":-1,"moon_phase":2,"season":"Spring"} | 1 | 2220.4/1830.8/1527.4 -> 2338.8/2037.3/1321 | - | Make Baseline-BP-Spring (spring, new moon, warm, no snow) |
+| make-spring-ip | 05:13 (13:13) | 4.5 | PASS | make-spring-ip: PASS: steps done (no watch) (expected: undefined) | 0 | 2266.7/1867.4/1503.3 -> 2217.9/1870.4/1503.3 | - | Make Baseline-IP-Spring (spring, new moon, warm, no snow) |
+| make-spring-sv | 05:17 (13:17) | 3.1 | PASS | make-spring-sv: PASS: steps done (no watch) (expected: undefined) | 0 | 2210.8/1808.5/1564.9 -> 2200.4/1831.1/1556.9 | - | Make Baseline-SV-Spring (spring, new moon, warm, no snow) |
