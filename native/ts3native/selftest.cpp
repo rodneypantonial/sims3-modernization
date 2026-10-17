@@ -2513,11 +2513,11 @@ static void TestRouteSites() {
     reset();
     assert(k.g11Plans == 1 && k.g11End[G11_GATE13] == 1 && k.g11PlanUs >= 1000 && k.g11MovableUs > 0 &&
            k.g11MovableUs <= k.g11PlanUs && k.g11MovableUs <= k.g11GapUs);
-    G11Touch(G11_LOCK);
+    G11Touch(G11_LOCK, 1);
     assert(k.g11Plans == 1);
     // nested plans: the inner one opens nothing and touches inside a plan are ignored
     assert(G11PlanBegin() && G11PlanBegin());
-    G11Touch(G11_LOCK);
+    G11Touch(G11_LOCK, 1);
     G11PlanEnd(true);
     assert(t_g11.end.QuadPart == 0 && k.g11Plans == 1);
     G11PlanEnd(true);
@@ -2671,7 +2671,7 @@ static void EnfJoin(HANDLE w) {
 static void TestRouteEnforce() {
     static_assert(offsetof(Ts3nCounters, rgEnforce) == 0xD18 && offsetof(Ts3nCounters, asyncRefusedM1) == 0xD30 &&
                   offsetof(Ts3nCounters, vfRtDestroyInInvoke) == 0xD48 && offsetof(Ts3nCounters, rtClosing) == 0xD54 &&
-                  sizeof(Ts3nCounters) == 854 * 4, "v26 layout");
+                  sizeof(Ts3nCounters) >= 854 * 4, "v26 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.rgEnforce, 0, offsetof(Ts3nCounters, rtClosing) + 4 - offsetof(Ts3nCounters, rgEnforce));
     const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
@@ -2854,6 +2854,76 @@ static void TestRouteEnforce() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- vfG11CloseBy (0.11.2): each G11 close is keyed by its closer; a +0x918 acquire inside a steering query by its caller ---
+static void TestG11CloseBy() {
+    static_assert(offsetof(Ts3nCounters, g11CloseKey) == 0xD58 && offsetof(Ts3nCounters, g11CloseN) == 0xDD8 &&
+                  offsetof(Ts3nCounters, g11CloseLostUs) == 0xE58 && offsetof(Ts3nCounters, g11CloseOther) == 0xED8 &&
+                  sizeof(Ts3nCounters) == 951 * 4, "v27 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.g11CloseKey, 0, offsetof(Ts3nCounters, g11CloseOther) + 4 - offsetof(Ts3nCounters, g11CloseKey));
+    const DWORD me = GetCurrentThreadId(), inf = 0xFFFFFFFF;
+    static DWORD simTid;
+    simTid = me;
+    g_rtSimTidSlot = &simTid;
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = RgTryAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    k.rgReady = 7;
+    k.rtReady = RT_ALL;
+    g_rgLock = g_rgLockObj;
+    memset(&t_g11, 0, sizeof(t_g11));
+    DWORD stack[24] = {};
+
+    // a plan, then the steering query called from 0x85FE10 takes +0x918: the close is keyed by that call site
+    G11PlanBegin();
+    Sleep(1);
+    G11PlanEnd(true);
+    stack[20] = 0x0085FE10;
+    RtEnter(23, &stack[20]);
+    assert(t_steerRet == 0x0085FE10 && t_rg.n == 1);
+    RtEnter(24, &stack[16]);  // nested gather: keeps the outer caller
+    assert(t_steerRet == 0x0085FE10 && t_rg.n == 1);
+    assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 1);
+    assert(k.g11CloseKey[0] == 0x0085FE10 && k.g11CloseN[0] == 1 && k.g11CloseLostUs[0] >= 0);
+    LockReleaseHook(g_rgLockObj, NULL);
+    assert(RgLeave() == 0x0085FE10 && t_steerRet == 0 && t_rg.n == 0);
+    // outside a steering query an acquire is keyed by Lock_Acquire's return address (here: inside this test)
+    G11PlanBegin();
+    G11PlanEnd(true);
+    LockAcquireHook(g_rgLockObj, NULL, &inf);
+    LockReleaseHook(g_rgLockObj, NULL);
+    assert(k.g11CloseKey[1] != 0 && k.g11CloseKey[1] != 0x0085FE10 && k.g11CloseN[1] == 1);
+    // a gate entry and a repeat of the first key
+    G11PlanBegin();
+    G11PlanEnd(true);
+    RgEnter(0, &stack[20]);
+    t_rg.n = 0;
+    t_rg.readers = 0;
+    assert(k.g11CloseKey[2] == 0x01000000 && k.g11CloseN[2] == 1);
+    G11PlanBegin();
+    G11PlanEnd(true);
+    G11Touch(G11_LOCK, 0x0085FE10);
+    assert(k.g11CloseN[0] == 2 && k.g11CloseKey[3] == 0);
+    // a full table: the 33rd key counts as other
+    for (DWORD i = 0; i < 40; i++) {
+        G11PlanBegin();
+        G11PlanEnd(true);
+        G11Touch(G11_LOCK, 0x00900000 + i);
+    }
+    assert(k.g11CloseKey[31] != 0 && k.g11CloseOther == 40 - 29);
+
+    k.rgReady = 0;
+    k.rtReady = 0;
+    k.rgOwnerTid = 0;
+    k.rgAcquires = 0;
+    g_rgLock = NULL;
+    g_lockOrig = savedLock;
+    memset(&t_g11, 0, sizeof(t_g11));
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -2895,6 +2965,7 @@ int main() {
     TestVerify();
     TestRouteSites();
     TestRouteEnforce();
+    TestG11CloseBy();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

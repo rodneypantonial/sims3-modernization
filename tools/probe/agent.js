@@ -932,6 +932,9 @@ rpc.exports = {
       'rgEnforce', 'rgGateWaits', 'rgGateWaitUs', 'rgGateWaitMaxUs', 'rgBorrows', 'rgDropLocked',
       ...['NoLock', 'Busy', 'Closing', 'Pending', 'DirtyIndex', 'FrameOpen'].map(s => `asyncRefusedM1${s}`),
       'vfRtDestroyInInvoke', 'vfRtClosingDrains', 'rtBusy', 'rtClosing');
+    if (c.readS32() >= 27) f.push( // 0.11.2: vfG11CloseBy, closer key table (+0xD58..)
+      ...[...Array(32).keys()].map(i => `g11CloseKey_${i}`), ...[...Array(32).keys()].map(i => `g11CloseN_${i}`),
+      ...[...Array(32).keys()].map(i => `g11CloseLostUs_${i}`), 'g11CloseOther');
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

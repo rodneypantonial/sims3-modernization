@@ -10,8 +10,9 @@
 #include <math.h>
 #include <xmmintrin.h>
 #include <emmintrin.h>
+#include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.11.1"
+#define TS3NATIVE_VERSION "0.11.2"
 
 typedef unsigned char u8;
 
@@ -498,8 +499,16 @@ struct Ts3nCounters {
     LONG vfRtClosingDrains;       // +0xD4C, travel / quit transition ICs (0xEC1180, 0xEC11B0) that set the closing flag
     LONG rtBusy;                  // +0xD50, save / BuildRoutingData / lot save calls open now (START refused while > 0)
     LONG rtClosing;               // +0xD54, 1 = a world transition was asked for, until the next world init
+    // v27 (0.11.2): G11 closer attribution (vfG11CloseBy, docs/80-82): per closing key, closes and the movable time lost.
+    // Key: a +0x918 acquire inside RoutingWorld_ObstacleQuery 0x82EDB0 / GoalFootprintGather 0x82F0B0 = the return
+    // address of the call into them (the steering call site); any other +0x918 acquire = Lock_Acquire's return address;
+    // 0x01000000 | gate site; 0x02000000 destroy; 0x03000000 | rtsites index (quadtree write); 0x04000000 next plan.
+    LONG g11CloseKey[32];         // +0xD58
+    LONG g11CloseN[32];           // +0xDD8
+    LONG g11CloseLostUs[32];      // +0xE58, sum of (plan length - movable) for the closes with this key
+    LONG g11CloseOther;           // +0xED8, closes whose key did not fit the 32 slots
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {26,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1020,7 +1029,7 @@ static u8 PlanCached(void* world, void* edx, int* outList, int* starts, int* goa
 static void* volatile g_rgLock;
 // exact G11 window (docs/18 (3), S2b): what closed a sim-thread plan's free window (index into g11End)
 enum { G11_LOCK, G11_GATE, G11_GATE13, G11_DESTROY, G11_QTWRITE, G11_PLAN };
-static void G11Touch(int kind);
+static void G11Touch(int kind, DWORD key);
 static bool G11PlanBegin();
 static void G11PlanEnd(bool begun);
 
@@ -1183,6 +1192,7 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
 static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline);
 // [RouteGate] (routegate.cpp) owner tracking for world+0x918: success returns the recursion count (> 0), -1/-2 = failed
 static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
+static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     // H6 borrow rule: the owner runs a callback for the job while the worker, holding the job's lock, waits in it; an acquire
     // of that lock here is nested in the job, as it was when the plan ran on this thread. Waiting would deadlock.
@@ -1195,7 +1205,7 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
     if (lock == g_rgLock && r > 0) {
         if (r == 1) {
             InterlockedIncrement(&ts3native_counters.rgAcquires);
-            G11Touch(G11_LOCK);
+            G11Touch(G11_LOCK, t_steerRet ? t_steerRet : (DWORD)(uintptr_t)_ReturnAddress());
         }
         ts3native_counters.rgOwnerTid = (LONG)GetCurrentThreadId();
     }

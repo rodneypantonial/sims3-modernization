@@ -57,7 +57,8 @@ static DWORD VfRealRet(const DWORD* slot);          // verify.cpp: the caller be
 
 // rel: what the leave undoes (S3b): RG_REL_LOCK releases `lock`, RG_REL_QT leaves g_qtCs, RG_REL_BUSY drops rtBusy,
 // RG_REL_OFFSIM drops g_rgOffSimOpen
-enum { RG_REL_LOCK = 1, RG_REL_QT = 2, RG_REL_BUSY = 4, RG_REL_OFFSIM = 8 };
+// RG_REL_STEER puts back the previous t_steerRet (kept in `lock`)
+enum { RG_REL_LOCK = 1, RG_REL_QT = 2, RG_REL_BUSY = 4, RG_REL_OFFSIM = 8, RG_REL_STEER = 16 };
 struct RgFrame { DWORD* slot; DWORD ret; LONG reader; LONG rel; void* lock; };
 struct RgThread { int n; LONG readers; RgFrame f[16]; };
 static __declspec(thread) RgThread t_rg;
@@ -68,6 +69,7 @@ static void RgUndo(const RgFrame& f) {
     if (f.rel & RG_REL_QT) LeaveCriticalSection(&g_qtCs);
     if (f.rel & RG_REL_BUSY) InterlockedDecrement(&ts3native_counters.rtBusy);
     if (f.rel & RG_REL_OFFSIM) InterlockedDecrement(&g_rgOffSimOpen);
+    if (f.rel & RG_REL_STEER) t_steerRet = (DWORD)(uintptr_t)f.lock;
 }
 
 static inline volatile LONG* RgUnl(int s) { return s < 12 ? &ts3native_counters.rgUnlocked[s] : &ts3native_counters.rgUnlocked2[s - 12]; }
@@ -136,7 +138,7 @@ static bool G11PlanBegin() {
     if (ts3native_counters.rgReady != 7 || !RgIsSim(GetCurrentThreadId())) return false;
     G11State& g = t_g11;
     if (g.depth == 0) {
-        G11Touch(G11_PLAN);  // a plan right after a plan closes the window too
+        G11Touch(G11_PLAN, 0x04000000);  // a plan right after a plan closes the window too
         QueryPerformanceCounter(&g.t0);
     }
     g.depth++;
@@ -151,7 +153,7 @@ static void G11PlanEnd(bool begun) {
     g.planUs = (LONG)((g.end.QuadPart - g.t0.QuadPart) * 1000000 / g_qpf.QuadPart);
 }
 
-static void G11Touch(int kind) {
+static void G11Touch(int kind, DWORD key) {
     G11State& g = t_g11;
     if (g.depth || !g.end.QuadPart || !RgIsSim(GetCurrentThreadId())) return;
     LARGE_INTEGER now;
@@ -160,11 +162,19 @@ static void G11Touch(int kind) {
     if (gap > 1000000) gap = 1000000;
     g.end.QuadPart = 0;
     Ts3nCounters& k = ts3native_counters;
+    const LONG movable = gap < g.planUs ? (LONG)gap : g.planUs;
     InterlockedIncrement(&k.g11Plans);
     InterlockedExchangeAdd(&k.g11PlanUs, g.planUs);
-    InterlockedExchangeAdd(&k.g11MovableUs, gap < g.planUs ? (LONG)gap : g.planUs);
+    InterlockedExchangeAdd(&k.g11MovableUs, movable);
     InterlockedExchangeAdd(&k.g11GapUs, (LONG)gap);
     InterlockedIncrement(&k.g11End[kind]);
+    // vfG11CloseBy: only the sim thread gets here, so the table needs no interlocked insert
+    int i = 0;
+    while (i < 32 && k.g11CloseKey[i] && k.g11CloseKey[i] != (LONG)key) i++;
+    if (i == 32) { InterlockedIncrement(&k.g11CloseOther); return; }
+    k.g11CloseKey[i] = (LONG)key;
+    InterlockedIncrement(&k.g11CloseN[i]);
+    InterlockedExchangeAdd(&k.g11CloseLostUs[i], g.planUs - movable);
 }
 
 // Stub side: slot = the caller's return-address slot ([esp] at the site's entry).
@@ -181,7 +191,7 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
         InterlockedIncrement(RgUnl(site));
         if (RgJobLive()) InterlockedIncrement(RgJob(site));
         const bool sim = RgIsSim(tid), worker = RgIsWorker(tid);
-        if (sim) G11Touch(site < 12 ? G11_GATE : G11_GATE13);
+        if (sim) G11Touch(site < 12 ? G11_GATE : G11_GATE13, 0x01000000 | site);
         else if (!worker) InterlockedIncrement(&k.vfRtGateOffSim);
         RgNoteAs(site, kRgSites[site].name, kRgSites[site].addr, "unlocked entry", VfRealRet(slot), me);
         if (k.rgEnforce && !worker) {

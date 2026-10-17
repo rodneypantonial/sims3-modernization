@@ -92,5 +92,49 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-g11-closeby",
+    "note": "vfG11CloseBy (docs/82 §9, ts3native 0.11.2, counters v27): async off, gate + sites counting only; per close key (steering call site 0x85FE10/0x85FE81/0x846D21/0x85B50C/0x85F6CB, other +0x918 acquire site, gate site, destroy, quadtree write, next plan) the closes and movable time lost. Decides design E: build it if the steering sites are >= ~75% of the lost time",
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-BP",
+    "minCounters": 27,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "ini": {
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345,
+        "repro": "rt-s2b-sweep"
+      }
+    },
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-g11-closeby",
+    "note": "vfG11CloseBy (docs/82 §9, ts3native 0.11.2, counters v27): async off, gate + sites counting only; per close key (steering call site 0x85FE10/0x85FE81/0x846D21/0x85B50C/0x85F6CB, other +0x918 acquire site, gate site, destroy, quadtree write, next plan) the closes and movable time lost. Decides design E: build it if the steering sites are >= ~75% of the lost time",
+    "asi": "game-copy/ts3native.asi.h6m1",
+    "save": "Baseline-IP",
+    "minCounters": 27,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "ini": {
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345,
+        "repro": "rt-s2b-sweep"
+      }
+    },
+    "timeoutMin": 30
   }
 ]
