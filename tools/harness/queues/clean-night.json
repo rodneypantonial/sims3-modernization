@@ -112,7 +112,7 @@
     },
     "run": {
       "profile": {
-        "minutes": 12,
+        "minutes": 18,
         "seed": 12345,
         "ab": "routeasync",
         "slice": 2
@@ -139,7 +139,7 @@
     },
     "run": {
       "profile": {
-        "minutes": 12,
+        "minutes": 18,
         "seed": 12345,
         "ab": "routeasync",
         "slice": 2

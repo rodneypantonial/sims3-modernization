@@ -70,7 +70,7 @@
     },
     "run": {
       "profile": {
-        "minutes": 12,
+        "minutes": 18,
         "seed": 12345,
         "ab": "steerro",
         "slice": 2
