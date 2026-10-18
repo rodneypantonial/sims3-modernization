@@ -15,3 +15,14 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | ip-p10 | 03:16 (11:16) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2241.5/1834.2/1484.9 -> 2318.9/1990.1/1228.6 | asyncStarted +6895, asyncRefused +39, asyncCollected +6886, asyncDropped +9, asyncUs +73038798, asyncMaxUs +473168, asyncPumpUs +50799321, asyncPumpWaits +5056, asyncRefusedM1Pending +35, asyncBackoffs +3, asyncQueueFull +4, asyncQueueMax +7 | bp-p10 in Isla Paradiso (0.20.0): same pass rules; IP sync plans were 125 ms/s |
+
+## 2026-10-18T03:29 UTC, build e861de8, jobs bp-s2cov-shadow
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-s2cov-shadow | 03:29 (11:29) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2220.9/1848/1500.9 -> 2362/2157.7/1180.8 | asyncStarted +15993, asyncRefused +51, asyncCollected +15989, asyncDropped +4, asyncUs +88850798, asyncMaxUs +224598, asyncPumpUs +52665712, asyncPumpWaits +10509, asyncRefusedM1Pending +46, asyncBackoffs +15, asyncQueueFull +5, asyncQueueMax +5 | S2 coverage (0.21.0, counters v39): same ini as bp-s2-shadow; SR_FB_SHAPE split per site (s2Shape*) and buffer demand (s2MaxObjs/Local/Nodes/Ids/Depth) after the limits doubled (kSrCap 1024, kSrLocal 128, kSrNodes 32, kSrIds 512); pass = steerShadowMismatch 0, steerShadowQueryMismatch 0, steerShadowRuns > 1000, fallback share (sum of steerFb* / steerCalls) well under 10% (bp-s2-shadow: 28% shape), |
+
+## 2026-10-18T03:43 UTC, build e861de8, jobs bp-g0w-shadow
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
