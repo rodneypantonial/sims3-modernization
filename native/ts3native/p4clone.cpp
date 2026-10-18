@@ -210,7 +210,7 @@ static DWORD PcCutFn() {
     const int pend = PcPrepare(world, P);
     if (pend) k.snPcPortalPend[0]++;
     g_spLastCut = GetTickCount64();
-    const bool cut = SpCut(world);  // P3 images + the replay's RpCut (publishes the ring position)
+    const bool cut = SpCut(world, true) && SpTilesAll(g_spCur);  // P3 images (every tile: PcHighCost reads them all) + RpCut
     AcquireSRWLockExclusive(&g_pcCutLock);
     PcCut& c = g_pcCut;
     SpVerRel(c.v);

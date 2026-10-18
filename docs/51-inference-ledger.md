@@ -1572,3 +1572,14 @@ Same columns as §3. Static reads with capstone on the Steam 1.67 exe and EA's r
 | I-67-4 | 67 §5.4 | The crash is a game lighting race, not caused by the agent's direct future trip | queue `future-lighting-uaf.json`: crash rate direct vs portal | `future-direct-lighting-uaf` | crashes in portal jobs too, or in none | direct-only crashes = our `FutureDirect` order | open |
 | I-67-5 | 67 §5.3 | S3SS mimalloc turns the stale read into `MEM_FREE` (segment returned to the OS); the stock heap would keep the page mapped | same repro with S3SS `Mimalloc` off: no crash, but a probe still sees a freed node read | `future-direct-lighting-uaf` | no AV with Mimalloc off | — | inferred |
 | I-67-6 | 67 §5.3 | S3SS `LotStreamingOptimizations` (throttled lot LoD after arrival) triggers the stale solver | job `bp-future-direct-nolotstream` vs the direct jobs | `future-direct-lighting-uaf` | crash only with it on | — | open |
+
+## 98. Additions 2026-10-19 (docs/94 §21.9, lazy Gtiles in 0.31.0)
+
+Same columns as §3. Offline checks only (selftest, steerro-test SNAP LAZY seeds 1-2); nothing of 0.31.0 was run in game. (§95 is on main.)
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-173 | 94 §21.9 | A 64-cell Gtile rebuild costs about 50 µs on BP, so ~0.5 ms of the 0.83 ms cut (9.9 tiles) | v55 counters: `spTileFillUs / spTileFill` | `bp-snap-p3b` on 0.31.0 | 30-80 µs per tile | far off = the cut residual is elsewhere | inferred (two runs' cut vs tile counts, §16.8) |
+| I-94-174 | 94 §21.9 | With lazy tiles a `Mode=0` BP cut costs about 1.1-1.2 ms/s (G3 cut cost PASS), the tile builds moving to the audit | report: cut cost, `Lazy tiles:` line | `bp-snap-p3b` on 0.31.0 | cut cost <= 2 ms/s, reader builds 0 | over 2 = replay cut work or residual dominate | inferred |
+| I-94-175 | 94 §21.9 | A remove of a key re-stamped after a G build: the game clears only the new polygon's record, the snapshot marks only its box, so the two agree; the old cells stay in both | docs/100 §12.1 record free; steerro SNAP LAZY with the fixed fake | steerro-test seeds 1-2 | 0 carried-tile differences | a difference = the snapshot misses a remove | verified (offline, game rasteriser); live open |
+| I-94-176 | 94 §21.9 | Every reader of P3 tiles is a cut with `read` set or the audit right after its cut: `PcHighCost` (via `PcCutFn`) and `SpAudit`; nothing else reads `SpVer::tiles` | grep of `tiles` users in native/ts3native | static | as stated | another reader = it must call `SpTilesFill` or refuse | verified (source) |

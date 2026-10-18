@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.30.2"
+#define TS3NATIVE_VERSION "0.31.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2745 int32 (v54).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2750 int32 (v55).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1027,8 +1027,13 @@ struct Ts3nCounters {
     LONG rpPortalRefs;               // +0x2AD8, portal references the replay clone holds now (H20b; gauge, 0 with no clone)
     LONG snPcPortalPend[2];          // +0x2ADC, H20c: 0 armed cuts refused for a live lot with pending portal adds +0x54 /
                                      //   removes +0x64; 1 acquires refused for a clone lot with them
+    // v55 (0.31.0, lazy Gtiles, snap.cpp; docs/94 §21.9): dirty tiles are built only for a reader
+    LONG spTileFill[2];              // +0x2AE4, tiles built after the cut left them out: 0 for a reader (armed P4 cut), 1 the audit
+    LONG spTileFillUs[2];            // +0x2AEC, time in those builds (µs; [0] is inside spCutUs, [1] inside neither spCutUs
+                                     //   nor spAuditUs)
+    LONG spTileOut;                  // +0x2AF4, tiles the current version does not carry (gauge; 0 after a reader or audit)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {54,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {55,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

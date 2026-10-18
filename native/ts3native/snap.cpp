@@ -25,7 +25,8 @@
 // Cut (docs/94 §8.5): on the sim thread at a route START (P1's IC entry), at most every CutMs, holding +0x918 through the
 // game's Lock_Acquire (so [RouteGate] / async bookkeeping sees it); skipped while an async job runs or is queued (P3 has no
 // consumer, so it never adds a wait). Epoch moved or no version: full build. Else only the dirty images are rebuilt and the
-// rest shared; a new version is published and the old one released. Not forced at the cut in P3 (no search reads the
+// rest shared (dirty Gtiles only when the cut has a reader, else left out of the version: lazy tiles, docs/94 §21.9); a new
+// version is published and the old one released. Not forced at the cut in P3 (no search reads the
 // images yet): first use of the start/goal lots (§9.3), ApplyPendingUpdates (counted: spPendingAtCut) and the deferred
 // quadtree flush (counted: spDeferredAtCut); P4 adds them with the START handshake.
 // Audit (Mode=0, every AuditEvery cuts, same lock): every image is rebuilt from live memory and compared with the version
@@ -605,8 +606,11 @@ static void SpRefBegin(SpVer* v, const SpVer* old, const u8* world, const SpDirt
 static const SpImg* SpRefImage(const SpVer* v, u64 key) { return SpOldLot(v, key); }
 static const SpLotStrategy kSpLotCopyRef = {"copy-ref (tests)", SpRefNote, SpRefBegin, SpRefImage};
 
-// a new version from `old` (NULL = full) and the dirty set; the caller holds +0x918 on the sim thread
-static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d) {
+// a new version from `old` (NULL = full) and the dirty set; the caller holds +0x918 on the sim thread.
+// Lazy tiles (0.31.0, docs/94 §21.9): a dirty tile is rebuilt only when `fill` (a reader: an armed P4 cut) asks; else the
+// version does not carry it (NULL) and the next cut with a reader, or the audit, builds it (SpTilesFill). A tile a version
+// carries equals live at its cut: shared only when the old version carried it and no mark hit it since.
+static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d, bool fill) {
     Ts3nCounters& k = ts3native_counters;
     const bool full = !old || (d.flags & SPD_EPOCH);
     const u8* g = world + 0x8C;
@@ -651,14 +655,40 @@ static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d
                 const bool bit = tx < kSpTileMax && tz < kSpTileMax && (d.tiles[t >> 5] >> (t & 31) & 1);
                 SpImg* o = same ? old->tiles[tz * v->tw + tx] : NULL;
                 if (o && !bit) { v->tiles[tz * v->tw + tx] = SpImgRef(o); continue; }
-                v->tiles[tz * v->tw + tx] = SpKeep(SpBuildTile(g, tx, tz), o);
+                if (!fill) continue;  // not carried until a reader needs it
+                v->tiles[tz * v->tw + tx] = SpBuildTile(g, tx, tz);  // a fault leaves it uncarried (never a stale image)
                 k.spCopies[SP_GHC]++;
             }
     }
     if (g_spLot->begin) g_spLot->begin(v, old, world, d, NULL, 0);  // per-lot images: the strategy
     k.spLots = v->nLots;
     k.spTiles = v->tw * v->th;
+    k.spTileOut = 0;
+    for (int i = 0; i < v->tw * v->th; i++) k.spTileOut += !v->tiles[i];
     return v;
+}
+
+// build the tiles `v` does not carry; only right after v's cut under the same +0x918 hold (live == v's cut). why: 0 a reader
+// at the cut (armed P4), 1 the audit. true = v carries every tile (a fault leaves one out)
+static bool SpTilesFill(SpVer* v, const u8* world, int why) {
+    Ts3nCounters& k = ts3native_counters;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    LONG out = 0;
+    for (int i = 0; i < v->tw * v->th; i++) {
+        if (v->tiles[i]) continue;
+        if ((v->tiles[i] = SpBuildTile(world + 0x8C, i % v->tw, i / v->tw)) != NULL) k.spCopies[SP_GHC]++, k.spTileFill[why]++;
+        else out++;
+    }
+    k.spTileOut = out;
+    InterlockedExchangeAdd(&k.spTileFillUs[why], UsSince(t0));
+    return !out;
+}
+// a reader's check: every tile carried (P4's clone copies them all)
+static bool SpTilesAll(const SpVer* v) {
+    if (!v) return false;
+    for (int i = 0; i < v->tw * v->th; i++) if (!v->tiles[i]) return false;
+    return true;
 }
 
 // address in live memory that an image offset came from (for the mismatch log; best effort)
@@ -684,8 +714,10 @@ static bool SpSame(int in, const SpImg* img, SpImg* live, const void* base) {
     return eq;
 }
 
-// invariant S: every image of `v` equals a fresh build from live memory (same lock, same moment)
-static void SpAudit(const SpVer* v, const u8* world) {
+// invariant S: every image of `v` equals a fresh build from live memory (same lock, same moment). Called right after v's cut:
+// the tiles v does not carry are built first (lazy tiles; that build is audit cost, not cut cost), then every tile is checked
+static void SpAudit(SpVer* v, const u8* world) {
+    SpTilesFill(v, world, 1);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     const u8* g = world + 0x8C;
@@ -713,8 +745,9 @@ static void SpAudit(const SpVer* v, const u8* world) {
     Max(&ts3native_counters.spAuditMaxUs, us);
 }
 
-// one cut on the sim thread holding +0x918; true = a version was published
-static bool SpCut(const u8* world) {
+// one cut on the sim thread holding +0x918; true = a version was published. read: a reader (armed P4 cut) reads this version,
+// so the tiles it would not carry are built now, in the cut's time; false leaves dirty tiles uncarried (lazy tiles)
+static bool SpCut(const u8* world, bool read = false) {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
@@ -728,8 +761,9 @@ static bool SpCut(const u8* world) {
     if (d.flags & SPD_EPOCH) { g_spEpoch++; k.spEpochs++; SpDoorInvalidateAll(); g_spKeysDirty = 1; }
     const u8* p = (const u8*)(uintptr_t)SpD(world + 0x95C);
     if (p && p[0x10E]) k.spPendingAtCut++;
-    SpVer* v = SpBuildVersion(world, g_spCur, d);
+    SpVer* v = SpBuildVersion(world, g_spCur, d, false);
     if (!v) return false;
+    if (read) SpTilesFill(v, world, 0);
     if (!g_spCur || (d.flags & SPD_EPOCH)) k.spFullBuilds++;
     const int nl = p ? SpLotTable(p, g_spB2) : 0;  // some lot's level-0 quadtree has a deferred flush queued (E17)
     __try {
