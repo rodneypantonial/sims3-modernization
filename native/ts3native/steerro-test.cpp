@@ -651,6 +651,14 @@ static u8* RkFp(DWORD id) {
     *(u8**)(f + 0x38) = cache;
     return f;
 }
+// H20 (docs/109 §8.9): a portal object with the game's vtable 0xFED048 (count +0x70; the deleting slot +8 is never reached:
+// every portal keeps at least one live hold)
+static u8* RkPortal() {
+    u8* p = (u8*)RfAlloc(0x80);
+    memset(p, 0, 0x80);
+    *(DWORD*)p = LT_PORTAL_VT;
+    return p;
+}
 static void RkSetup(DWORD seed) {
     g_rfMakeQ = RkQ, g_rfMakeFp = RkFp, g_rfIdentity = true;
     RfSetup(seed, true);  // RfStep's new lots, Qs and footprints are game objects too
@@ -725,6 +733,42 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 3; i++) assert(Matches((const void*)(uintptr_t)kP4Dl[i].at, kP4Dl[i].pro, kP4Dl[i].len));
     assert(callsTo(0x0075AB9C, 0x0081C880) && Matches((const void*)(uintptr_t)0x0075AB95, (const u8*)"\x68\x00\x00\x00\x02", 5));  // push 0x2000000
     printf("P4 part B: pending / flush callees, 3 display level writer prologues and the Los option test match\n");
+    // P4 H20 (0.30.0, docs/109 §8.9): the layouts the portal reference fix relies on, on the image
+    {
+        const DWORD* vt = (const DWORD*)(uintptr_t)LT_PORTAL_VT;
+        assert(vt[0] == 0x0064E8E0 && vt[1] == 0x0064E8F0 && vt[2] == 0x0064F1A0);  // AddRef, Release, deleting dtor
+        assert(Matches((const void*)(uintptr_t)0x0064E8E0, (const u8*)"\x83\x41\x70\x01\x8B\x41\x70\xC3", 8));  // add [ecx+0x70],1; mov eax,[ecx+0x70]; ret
+        assert(Matches((const void*)(uintptr_t)0x0064E8F0, (const u8*)"\x8B\x41\x70\x83\xF8\x01\x7F", 7));       // mov eax,[ecx+0x70]; cmp eax,1; jg
+        // nothing calls or jumps to the pair directly: the vtable slots are the only way in, so the slot swap covers every caller
+        int direct = 0;
+        for (DWORD a = 0x00401000; a + 5 < 0x00F95000; a++) {
+            const u8* q = (const u8*)(uintptr_t)a;
+            if (q[0] != 0xE8 && q[0] != 0xE9) continue;
+            const DWORD t = a + 5 + *(const DWORD*)(q + 1);
+            if (t == 0x0064E8E0 || t == 0x0064E8F0) direct++;
+        }
+        assert(direct == 0);
+        // room record copy 0x6223C0: vectors +4 and +0x14 copied through 0x9EC420 (AddRef per element); destroy 0x621D20:
+        // release through 0x5BF1E0 for +0x14 and +4
+        assert(callsTo(0x006223FB, 0x009EC420) && callsTo(0x00622437, 0x009EC420) && callsTo(0x00621D3E, 0x005BF1E0));
+        assert(Matches((const void*)(uintptr_t)0x00621D47, (const u8*)"\xE9", 1) && 0x00621D47 + 5 + *(const DWORD*)(uintptr_t)0x00621D48 == 0x005BF1E0);
+        assert(Matches((const void*)(uintptr_t)0x009EC44E, (const u8*)"\x8B\x11\x8B\x02\xFF\xD0", 6));  // AddRef = slot 0
+        assert(Matches((const void*)(uintptr_t)0x005BF1F6, (const u8*)"\x8B\x01\x8B\x50\x04\xFF\xD2", 7));  // Release = slot +4
+        // unpin 0x639A80: pending adds +0x54 (4-byte pointers) into +0x44, pending removes +0x64 walked as 8-byte ids (sar edi,3)
+        assert(Matches((const void*)(uintptr_t)0x00639A87, (const u8*)"\x8B\x6B\x58\x56\x8B\x73\x54", 7));
+        assert(Matches((const void*)(uintptr_t)0x00639AFA, (const u8*)"\x8B\x7B\x68\x2B\x7B\x64\x33\xF6\xC1\xFF\x03", 11));
+        assert(callsTo(0x00639AC6, 0x008B70E0) && callsTo(0x00639B26, 0x00635EE0));
+        // LotRouting_AddPortal: +0x54 only while the planner's pin count P+0xC8 is set (0x637BAF), else +0x44
+        assert(Matches((const void*)(uintptr_t)0x00637BAF, (const u8*)"\x83\xBF\xC8\x00\x00\x00\x00", 7));
+        // H20a: P4PortalRefs puts the interlocked pair in the vtable (and the clone's references on)
+        DWORD* wvt = (DWORD*)(uintptr_t)LT_PORTAL_VT;
+        assert(P4PortalRefs() && wvt[0] == (DWORD)(uintptr_t)PortalAddRefX && wvt[1] == (DWORD)(uintptr_t)PortalReleaseX &&
+               g_rpPortalRefs && ts3native_counters.slRefSwap == 1);
+        g_rpPortalRefs = false, ts3native_counters.slRefSwap = 0;
+        wvt[0] = 0x0064E8E0, wvt[1] = 0x0064E8F0;
+        printf("P4 H20: portal vtable 0xFED048 pair (no direct caller), room copy / destroy vectors +4 / +0x14, unpin +0x54 / +0x64 "
+               "(8-byte ids), AddPortal pin branch match; P4PortalRefs installs the interlocked pair\n");
+    }
     // [RouteSnap] (routesnap.cpp, docs/94 P1): every entry prologue and call edge, and every IC slot holds its expected fn
     for (int i = 0; i < SN_N; i++) {
         const SnSite& s = kSn[i];
@@ -1914,6 +1958,18 @@ int main(int argc, char** argv) {
             assert(kr.rpMis > mis0);
             RfTeardown();
             assert(g_rpBytes == 0 && kr.rpFps == 0);
+        }
+        // H20b on game objects: portals with the game's vtable 0xFED048 (the interlocked pair in it, H20a) in every lot's +0x44
+        // and rooms; the clone's references exact after a race with sim-side AddRef / Release, released at the teardown
+        {
+            DWORD* vt = (DWORD*)(uintptr_t)LT_PORTAL_VT;
+            assert(InstallPortalRefX());
+            g_rfMakePortal = RkPortal;
+            const LONG n = RfPortalRefsRun(RkSetup, seedArg, cases < 600 ? cases : 600);
+            g_rfMakePortal = NULL;
+            vt[0] = 0x0064E8E0, vt[1] = 0x0064E8F0;
+            printf("REPLAY H20b: game portal objects (vtable 0xFED048, interlocked pair): clone references exact (9 per lot copy) "
+                   "after %ld sim AddRef/Release pairs raced over rebases and frees; all released at the teardown\n", n);
         }
         RkUnpatch();
         assert(ents > 100 && midCopies > 0);

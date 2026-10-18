@@ -180,7 +180,7 @@ struct P4Path { DWORD type, status; unsigned __int64 obj; float len; int n0, nn;
 struct P4Node { float x, y, z, seg; DWORD flags; };
 static const int kP4Paths = 16, kP4Nodes = 4096, kP4Doors = 128, kP4Dirty = 64;
 static const DWORD kP4OptSz = 0x80;  // the route options object (docs/94 §18.7)
-static const int kP4Fam = 8;  // D5 writer families: physics, terrain swap, destroy, lot index rebuild, events 0x0D-0x10, blend, lock keys, display level
+static const int kP4Fam = 9;  // D5 writer families: physics, terrain swap, destroy, lot index rebuild, events 0x0D-0x10, blend, lock keys, display level, portal ICs
 struct P4Ans { bool valid; u8 ok; int out1, out2, nPaths, nNodes; P4Path p[kP4Paths]; P4Node n[kP4Nodes]; };
 struct P4Door { DWORD a[9]; DWORD eax; LONG used; };
 struct P4Job {
@@ -213,7 +213,8 @@ static DWORD g_p4StartN;  // sim thread only
 static const char* const kP4Ab[P4_AB_N] = {"clone", "nover", "epoch", "cold", "unsupported", "capture", "nrbusy", "mat",
                                             "door-miss", "door-over", "managed", "event", "livelock", "lazy", "fault", "other"};
 static const char* const kP4Ic[4] = {"Plan", "Replan", "PlanFromPoint", "ReplanFromPosition"};
-static DWORD g_p4Guards[3] = {kPvGuards[0], kPvGuards[1], kPvGuards[2]};  // docs/101 §2.2 #12, #14 (selftest: own memory)
+// docs/101 §2.2 #12, #14, and #27's guard dword (bit 0, identity matrix of 0x80D8C0) (selftest: own memory)
+static DWORD g_p4Guards[4] = {kPvGuards[0], kPvGuards[1], kPvGuards[2], 0x011D9060};
 
 // tripwires and abort reasons from the stubs (worker only: a clone run, or the live capture for door-over)
 static void P4Abort(int why) {
@@ -226,7 +227,15 @@ static void P4Abort(int why) {
     } else if (why == P4_AB_LAZY) InterlockedIncrement(&k.snCloneLazy);
     if (g_p4Job.abort < 0) g_p4Job.abort = why;
 }
-static void P4Lazy() { P4Abort(P4_AB_LAZY); }
+// D4 (docs/94 §17.4, H20c 0.30.0): a lazy LotGraph_Build (gate site 3) or LotTable_Insert (PV_LAZY0) in a clone run would grow
+// the clone's private vectors with the game's allocator (EA-free of an RpAlloc block) or write portals into them, so the run
+// stops before the call: this exception unwinds to P4Guarded, which ends the run as "lazy" and discards the clone. Only from
+// a clone run (callers test t_snapRun).
+static const DWORD kP4LazyCode = 0xE0503401;
+static void P4Lazy() {
+    P4Abort(P4_AB_LAZY);
+    RaiseException(kP4LazyCode, 0, 0, NULL);
+}
 
 static void P4WorkerDirty(bool known, unsigned __int64 key) {
     Ts3nCounters& k = ts3native_counters;
@@ -294,11 +303,16 @@ static void P4NrSnap(LONG* out) {
     out[5] = k.snLeaf[SL_BLEND][0] + k.snLeaf[SL_BLEND][1] + k.snLeaf[SL_BLEND][2];
     out[6] = k.snIc[0] + k.snIc[1] + k.snIc[2] + k.snIc[3];
     out[7] = g_nrN[7];  // display level writers (docs/94 §17.9 N15, 0.29.0)
+    // portal ICs (H20d, 0.30.0): AddPortal .. SetPortalLockStatus, routesnap.cpp IC slots 4-14. The clone holds live portal
+    // objects (cost +0x2C, age/gender flags +0x78/+0x7C, variation vector +0x5C) that these write on the sim
+    LONG portal = 0;
+    for (int i = 4; i <= 14; i++) portal += k.snIc[i];
+    out[8] = portal;
 }
 // a family counts only if the plan called one of its readers in either run (destroys, events, blend and lock keys have no
 // reader stub: always counted; the display level counts only when the plan ran the planner's vertical ray 0x6583E0)
 static LONG P4NrBits(const LONG* nr0, const LONG* nr1, LONG read) {
-    static const LONG kNeed[kP4Fam] = {P4R_PHYS, P4R_TERRAIN, 0, P4R_LOTIDX, 0, 0, 0, P4R_VRAY};
+    static const LONG kNeed[kP4Fam] = {P4R_PHYS, P4R_TERRAIN, 0, P4R_LOTIDX, 0, 0, 0, P4R_VRAY, 0};
     LONG bits = 0;
     for (int f = 0; f < kP4Fam; f++)
         if (nr1[f] != nr0[f] && (!kNeed[f] || (read & kNeed[f]))) bits |= 1 << f;
@@ -626,13 +640,14 @@ static bool P4FreeList(int* head) {
     return true;
 }
 
-// statics the clone run must find set (§12.3.2 #12, #14): otherwise "cold" [I-94-64]
+// statics the clone run must find set (§12.3.2 #12, #14, #27): otherwise "cold" [I-94-64, I-109-21]
 static bool P4Cold() {
     const u8* g12 = (const u8*)(uintptr_t)g_p4Guards[0];
     const DWORD* g14a = (const DWORD*)(uintptr_t)g_p4Guards[1];
     const DWORD* g14b = (const DWORD*)(uintptr_t)g_p4Guards[2];
-    if (!Readable(g12, 1) || !Readable(g14a, 4) || !Readable(g14b, 4)) return true;
-    return !*g12 || !(*g14a | *g14b);
+    const u8* g27 = (const u8*)(uintptr_t)g_p4Guards[3];
+    if (!Readable(g12, 1) || !Readable(g14a, 4) || !Readable(g14b, 4) || !Readable(g27, 1)) return true;
+    return !*g12 || !(*g14a | *g14b) || !(*g27 & 1);
 }
 
 // one clone run; sets g_p4Copy or an abort reason. Returns P4REL_* flags for the provider.
@@ -668,6 +683,12 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
     t_p4Read = 0;
     InterlockedExchangeAdd(&k.snShadowUs, c.jobUs);
     Max(&k.snShadowMaxUs, c.jobUs);
+    if (!done && r.faultCode == kP4LazyCode) {  // D4 stop (P4Lazy): not a fault; the clone may hold half-done writes
+        RgDrop(t_rg, (const DWORD*)_AddressOfReturnAddress());
+        if (!P4FreeList(head)) Log("P4: private path list of plan %lu not released after a lazy stop", c.seq);
+        c.abort = P4_AB_LAZY;
+        return P4REL_DISCARD;
+    }
     if (!done) {
         // crash-cause rule: our code is at fault until proven otherwise. P4 off for the session; the copy is thrown away.
         InterlockedIncrement(&k.snShadowFault);
@@ -831,7 +852,7 @@ static void P4Shadow() {
     LONG nr1[kP4Fam];
     P4NrSnap(nr1);
     const LONG nr = P4NrBits(c.nr0, nr1, c.liveRead | c.cloneRead);
-    for (int f = 0; f < kP4Fam; f++) if (nr & (1 << f)) InterlockedIncrement(f < 7 ? &k.snNrBits[f] : &k.snNrBitDl);
+    for (int f = 0; f < kP4Fam; f++) if (nr & (1 << f)) InterlockedIncrement(f < 7 ? &k.snNrBits[f] : f == 7 ? &k.snNrBitDl : &k.snNrBitPortal);
     int cls = 4;
     if (why >= 0) InterlockedIncrement(&k.snAbort[why]);
     else if (g_p4Live.valid && g_p4Copy.valid) cls = P4Classify(g_p4Live, g_p4Copy, nr);
@@ -841,6 +862,16 @@ static void P4Shadow() {
     if (have) P4CloneRelease(&cl, rel, c.dirty, c.nDirty);
     if (rel & P4REL_WRAP) g_p4Work.wrap = 0;
     P4JobFree(c);
+}
+
+// H20a (docs/109 §8.9, 0.30.0): while P4 is armed the portal count pair of vtable 0xFED048 is design SH's interlocked one
+// (slotro.cpp InstallPortalRefX), because the clone run's lot searches AddRef / Release live portals on the worker while the
+// sim does the same outside +0x918; then the replay clone takes one reference per portal it holds (H20b, replay.cpp)
+static bool P4PortalRefs() {
+    if (!InstallPortalRefX()) return false;
+    ts3native_counters.slRefSwap = 1;
+    g_rpPortalRefs = true;
+    return true;
 }
 
 // [RouteSnap] Enabled=1 Mode=1 (after ApplySnapImages; the async route, the gate with Sites=1 Enforce=1 and P1's sites first)
@@ -880,6 +911,7 @@ static bool ApplyP4(const wchar_t* ini) {
     if (!ready) return false;
     ready |= P4InstallDoor(P4_DOOR_AT, P4_DOOR_TARGET);
     if (!(ready & 12)) { Log("FAIL route snapshot P4: door stub not installed; P4 stays off (the thunks serve live values)"); return false; }
+    if (!P4PortalRefs()) { Log("SKIP route snapshot P4: portal vtable 0xFED048 holds other count slots (H20a)"); return false; }
     static const DWORD kDlAt[3] = {kP4Dl[0].at, kP4Dl[1].at, kP4Dl[2].at};
     const int dl = P4InstallDl(kDlAt);
     if (dl != 3) Log("P4: display level family (D5): %d of 3 writer stubs installed; the others are not counted", dl);

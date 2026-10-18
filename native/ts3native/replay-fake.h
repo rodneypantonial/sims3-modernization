@@ -145,6 +145,44 @@ static DWORD g_rfOp;  // the last step's kind and lot (diagnostics)
 static int g_rfOpLot;
 static u8* RfFootprint(DWORD id) { return g_rfMakeFp(id); }
 static u8* RfQ(u64 key) { return g_rfMakeQ(key); }
+// portals (H20, docs/109 §8.9): with g_rfMakePortal set, each new lot's portal list +0x44 holds 3 counted portal objects and
+// its 2 room records +0x90 hold them again in their portal vectors +4 / +0x14 (one count per element, as the game's room copy
+// 0x6223C0); g_rfPortalHold is the live world's share of each count, so a portal's count must be that plus the clone's
+static u8* (*g_rfMakePortal)() = NULL;
+static u8* g_rfPortals[1024];
+static LONG g_rfPortalHold[1024];
+static int g_rfNPortals;
+static void RfPortalHold(u8* pt) {
+    (*(LONG*)(pt + 0x70))++;
+    for (int i = 0; i < g_rfNPortals; i++) if (g_rfPortals[i] == pt) { g_rfPortalHold[i]++; return; }
+    assert(g_rfNPortals < 1024);
+    g_rfPortals[g_rfNPortals] = pt, g_rfPortalHold[g_rfNPortals++] = 1;
+}
+static void RfPortalLot(u8* g, DWORD* pv) {
+    for (int i = 0; i < 3; i++) RfPortalHold((u8*)(uintptr_t)(pv[i] = (DWORD)(uintptr_t)g_rfMakePortal()));
+    u8* rooms = RfVec(g + 0x90, 2 * 0x44);
+    memset(rooms, 0, 2 * 0x44);
+    for (int r = 0; r < 2; r++) {
+        u8* rr = rooms + r * 0x44;
+        DWORD* a = (DWORD*)RfVec(rr + 4, 8);
+        DWORD* b = (DWORD*)RfVec(rr + 0x14, 4);
+        a[0] = pv[r], a[1] = pv[2], b[0] = pv[(r + 1) % 3];
+        RfPortalHold((u8*)(uintptr_t)a[0]), RfPortalHold((u8*)(uintptr_t)a[1]), RfPortalHold((u8*)(uintptr_t)b[0]);
+        RfVec(rr + 0x24, 0), RfVec(rr + 0x34, 0);
+    }
+}
+static int RfPortalCheck() {  // every portal's count = live holds + the references the clone's lot copies hold; returns the clone's
+    int clone = 0;
+    for (int i = 0; i < g_rfNPortals; i++) {
+        LONG want = g_rfPortalHold[i];
+        for (int l = 0; g_rpClone && l < g_rpClone->nLots; l++)
+            for (int j = 0; j < g_rpClone->lots[l].nPrefs; j++) if (g_rpClone->lots[l].prefs[j] == g_rfPortals[i]) want++, clone++;
+        if (*(LONG*)(g_rfPortals[i] + 0x70) != want) printf("portal %d: count %ld, expected %ld\n", i, *(LONG*)(g_rfPortals[i] + 0x70), want);
+        assert(*(LONG*)(g_rfPortals[i] + 0x70) == want);
+    }
+    return clone;
+}
+
 static u8* RfLot(DWORD key) {
     u8* node = (u8*)RfAlloc(0x200);
     memset(node, 0, 0x200);
@@ -153,7 +191,8 @@ static u8* RfLot(DWORD key) {
     *(DWORD*)g = key;
     *(LONG*)(g + 0x40) = 0;
     DWORD* pv = (DWORD*)RfVec(g + 0x44, 4 * 3);
-    for (int i = 0; i < 3; i++) pv[i] = 0x7000 + RfRnd(100);
+    if (g_rfMakePortal) RfPortalLot(g, pv);
+    else for (int i = 0; i < 3; i++) pv[i] = 0x7000 + RfRnd(100);
     RfVec(g + 0x54, 0), RfVec(g + 0x64, 0);
     const DWORD nq = 1 + RfRnd(3);
     u8** qv = (u8**)RfVec(g + 0x74, 4 * nq);
@@ -331,6 +370,7 @@ static const u8* g_rfWorldSlot;
 static void RfBuild(DWORD seed) {
     g_rfSeed = seed;
     memset(&g_rf, 0, sizeof(g_rf));
+    g_rfNPortals = 0;
     g_rf.world = (u8*)RfAlloc(0xA00);
     memset(g_rf.world, 0, 0xA00);
     g_rf.p = (u8*)RfAlloc(0x200);
@@ -405,7 +445,9 @@ static void RfStep() {
         }
         case 11: {  // a portal list change (an IC, no leaf record): found by the cut's signature compare
             u8* g = g_rf.lots[lot] + 0x10;
-            (*(DWORD**)(g + 0x44))[0] ^= 0x10;
+            DWORD* pv = *(DWORD**)(g + 0x44);
+            if (g_rfMakePortal) { const DWORD t = pv[0]; pv[0] = pv[1], pv[1] = t; }  // real portals: reordered, counts unchanged
+            else pv[0] ^= 0x10;
             break;
         }
         case 12: {  // a lot added (W5: the table compare finds it) or removed
@@ -523,4 +565,50 @@ static void RfDiffLot(u64 key) {
     printf("lot %lX: live %d words, clone %d, first difference at %d:", (DWORD)key, na, nb, d);
     for (int i = d < 6 ? 0 : d - 6; i < d + 8 && i < na; i++) printf(" %lX/%lX", a[i], i < nb ? b[i] : 0xBAD);
     printf("\n");
+}
+
+// the sim's side of the race (H20a/b): AddRef / Release pairs on random portals through their own vtables while the clone takes
+// and drops references on the calling thread (cuts, rebases, the consumer's frees)
+static volatile LONG g_rfRaceStop, g_rfRaceN;
+static int g_rfRacePortals;
+static DWORD WINAPI RfPortalRace(LPVOID) {
+    DWORD r = 7;
+    while (!g_rfRaceStop) {
+        r = r * 1103515245 + 12345;
+        u8* pt = g_rfPortals[(r >> 8) % g_rfRacePortals];
+        ((RpRefFn)(uintptr_t)RpD(RpP(pt)))(pt, NULL);
+        ((RpRefFn)(uintptr_t)RpD(RpP(pt) + 4))(pt, NULL);
+        InterlockedIncrement(&g_rfRaceN);
+    }
+    return 0;
+}
+// H20b with g_rfMakePortal set: `setup` builds the world and its first clone; every lot copy holds 9 references (3 in +0x44,
+// 2 rooms x 3 in +4 / +0x14); after `steps` writes with cuts (rebases, lot adds and removals) raced by the sim, every count is
+// exact; after the teardown only the live holds are left. Returns the race's AddRef/Release pairs
+static LONG RfPortalRefsRun(void (*setup)(DWORD), DWORD seed, int steps) {
+    Ts3nCounters& k = ts3native_counters;
+    g_rpPortalRefs = true;
+    setup(seed);
+    assert(g_rpClone && g_rpClone->nLots == g_rf.nLots);
+    for (int l = 0; l < g_rpClone->nLots; l++) assert(g_rpClone->lots[l].rooms && g_rpClone->lots[l].nPrefs == 9);
+    assert(RfPortalCheck() == 9 * g_rpClone->nLots && k.rpPortalRefs == 9 * g_rpClone->nLots);
+    const LONG mis0 = k.rpMis, faults0 = k.rpFaults;
+    g_rfRaceStop = 0, g_rfRaceN = 0, g_rfRacePortals = g_rfNPortals;
+    HANDLE th = CreateThread(NULL, 0, RfPortalRace, NULL, 0, NULL);
+    assert(th);
+    for (int i = 0; i < steps; i++) {
+        RfStep();
+        if (RfRnd(3) == 0) RfCut();
+    }
+    RfCut();
+    while (g_rfRaceN < 1000) Sleep(1);
+    g_rfRaceStop = 1;
+    WaitForSingleObject(th, INFINITE);
+    CloseHandle(th);
+    const int held = RfPortalCheck();
+    assert(held == k.rpPortalRefs && held > 0 && k.rpMis == mis0 && k.rpFaults == faults0);
+    RfTeardown();
+    assert(RfPortalCheck() == 0 && k.rpPortalRefs == 0);
+    g_rpPortalRefs = false;
+    return g_rfRaceN;
 }

@@ -162,7 +162,7 @@ static const DWORD kPvLotBits[11] = {0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x100, 0x80
 static void __cdecl PvEnter(int id, DWORD* slot) {
     if (g_snPv[id]) SnEnter(g_snPv[id] - 1, slot);  // [RouteSnap] shares this stub (one owner, docs/68 rule 3); first, before a frame swaps *slot
     if (t_snapRun) {  // P4 clone run (docs/94 §12.4.3): pass through; 0x64F4D3 replays behind this stub (p4.cpp P4DoorStub)
-        if (id == PV_LAZY0) P4Lazy();  // D4: LotTable_Insert on the copy
+        if (id == PV_LAZY0) P4Lazy();  // D4: LotTable_Insert in a clone run: P4Lazy stops the run before it (0.30.0, H20c)
         return;
     }
     Ts3nCounters& k = ts3native_counters;

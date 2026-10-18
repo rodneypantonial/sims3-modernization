@@ -65,6 +65,7 @@ No `fs:` (TLS) store anywhere in D+V [verified]. 1,168 register-indirect sites r
 | 24 | `0x11D8FC0..0x11D8FC8` | `0x8082F0` (footprint `+0xF8` class `0xFEBD10`) | I | D+V | tangent constants | warm-up |
 | 25 | `0x11D8FCC..0x11D8FD4` | `0x808480` | I | D+V | as #24 | warm-up |
 | 26 | `0x11D8FD8`, `0x11D8FDC` | `0x808620` | I | D+V | as #24 | warm-up |
+| 27 | `0x11D9020..0x11D905F`, guard dword `0x11D9060` (bit 0) | `0x80D8C0` (slot `+0x18` of component vtable `0x10440A8`; guard `test` at `0x80D8CE`, `or` at `0x80D8E5`, then four constant 16-byte stores) | I | live-extended (docs/109 §8.2): `Matrix_CopyVirtual 0x80E060`, component lookup `0x958643` (N7), `DoorRouting_AddDoorPortals` (lazy) | function-local identity matrix the slot returns by address. Added 2026-10-19 (docs/109 §8.5, I-109-21); docs/102 and closure D missed it because it is reached only through a vtable slot | warm-up: the bytes are always the same, so no redirect and no copy; but the first call on a worker would race the sim's first call (guard set before the stores), so the P4 cold check (`P4Cold`, docs/94 §12.3.2) also needs bit 0 of `0x11D9060` set |
 
 Data addresses the closure passes to callees but does not write [verified callee bodies]: `0x11582B0` and `0x1165D28` (constant polygon sets, only `PolySet_*` readers; written only by static initialisers), `0x11CDDE0` (config bit test `0x523860`), `0x11EB8E0` (default record copied from), `0x114C900`, `0x11ED220` (keys pushed to lookups), and the three pool locks.
 
@@ -105,6 +106,7 @@ Pointer roots the closure reads (all live state, none written by the search exce
 | H17 | `RoutingJob` on the stack; its destructor `Job_Release 0x59A990 -> Job_Cancel -> JobManager_*` | job manager under its own locks | per request; shared locked | unchanged | unchanged |
 | H18 | object reference counts from `ObjectService_FindById` | `lock xadd` | shared atomic | unchanged | ours if objects are copied |
 | H19 | managed `SimRoutingComponent.LockedDoorsDuringPlan` | event 59 callback | managed | proxied to the sim (docs/94 E12) | proxied |
+| H20 | **portal reference counts** `portal+0x70` (vtable `0xFED048`: AddRef `0x64E8E0`, Release `0x64E8F0`, plain read-modify-write; delete at <= 1) | room record copy in `0x633FA0` (`0x6223C0` / `0x621D20`), `LotPath_AddPortalNodes 0x62FBE0` local vector, unpin `0x639A80` (pending adds `+0x54` into `+0x44`); live on the route worker in probe pass 3 (added 2026-10-19, docs/109 §8.9) [verified paths and live targets] | shared world state (live portals; the sim AddRefs and Releases the same portals, portal ICs unlocked) | **built 0.30.0, offline checks only** (docs/94 §21.8): the interlocked count pair while P4 is armed (H20a), one clone reference per portal element of `+0x44`, `+0x54` and room `+4`/`+0x14` with the room vectors copied (H20b), cut and acquire refuse a lot with pending `+0x54` (pointers) or `+0x64` (8-byte ids) and D4 stops a clone run before a lazy build (H20c), portal IC family in D5 (H20d). Left live: portal cost, flags and the variation vector `+0x5C` (M5 by H20d; a variation grow in the window is a fault risk, docs/94 §21.8 risk 1) | ours |
 
 ## 3. G or R
 

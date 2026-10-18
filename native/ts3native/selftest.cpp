@@ -5408,6 +5408,31 @@ static void TestProbeSnap() {
     code[1] = 0x51;
     VcArmAll();
     assert(g_vc[0].dead && code[0] == 0xFF && k.vcSkipped == 2 && k.vcWindows == 2 && k.vcArmed == 3);
+    // Threads=1 (docs/109 §8.8): hits by thread class; only job hits spend PerWindow, the rest VC_OTHER_MUL x it
+    {
+        const DWORD me = GetCurrentThreadId(), savedWorker = g_workerTid, savedCaller = g_callerTid;
+        DWORD simTid = me;
+        const DWORD* const savedSim = g_rtSimTidSlot;
+        g_rtSimTidSlot = &simTid;
+        g_vcThreads = 1;
+        g_vcPer = 2;
+        g_vc[3].hits = 0;  // still armed from window 1 (one hit then), so window 2 did not reset it
+        g_workerTid = me + 7;
+        VcExec(b + 24, 0, 0, (DWORD)(uintptr_t)VcT2);  // sim
+        g_workerTid = me;
+        VcExec(b + 24, 0, 0, (DWORD)(uintptr_t)VcT2);  // worker between plans
+        assert(code[24] == 0xCC && g_vc[3].hits == 0 && g_vc[3].other == 2);
+        g_callerTid = me;
+        VcExec(b + 24, 0, 0, (DWORD)(uintptr_t)VcT2);  // job
+        VcExec(b + 24, 0, 0, (DWORD)(uintptr_t)VcT2);  // second job hit: budget spent, disarmed
+        const VcPair& q = g_vc[3].p[0];
+        assert(code[24] == 0xFF && q.cls[VC_JOB] == 2 && q.cls[VC_WORKER] == 1 && q.cls[VC_SIM] == 1 && q.cls[VC_OTHER] == 0);
+        assert(VcLogPairs() == 1);
+        g_callerTid = savedCaller;
+        g_workerTid = savedWorker;
+        g_rtSimTidSlot = savedSim;
+        g_vcThreads = 0;
+    }
     assert(RemoveVectoredExceptionHandler(h));
     AcquireSRWLockExclusive(&g_vcPoke);
     for (int i = 0; i < g_vcN; i++) VcPokeLocked(g_vc[i], false);
@@ -6046,6 +6071,18 @@ static void TestRouteSnapP1b() {
 
 // [RouteSnap] Lots=replay (replay.cpp, docs/94 §11 B, §16): random writer sequences through P1's stubs on the fake world of
 // replay-fake.h (random allocation addresses), replayed into the clone; at every cut the audit compares every lot's hash
+// H20 (docs/109 §8.9): fake portals with the interlocked count pair (H20a) and a deleting slot that only counts
+static volatile LONG g_stPortalDel;
+static void __fastcall StPortalDel(u8*, void*, DWORD) { InterlockedIncrement(&g_stPortalDel); }
+static DWORD g_stPortalVt[3];
+static u8* StPortal() {
+    u8* p = (u8*)RfAlloc(0x80);
+    memset(p, 0, 0x80);
+    *(DWORD*)p = (DWORD)(uintptr_t)g_stPortalVt;
+    return p;
+}
+static void StPortalSetup(DWORD seed) { RfSetup(seed); RfCut(); }
+
 static void TestSnapReplay() {
     Ts3nCounters& k = ts3native_counters;
     static DWORD simTid;
@@ -6269,6 +6306,17 @@ static void TestSnapReplay() {
         assert(g_rpBytes == 0 && k.rpFps == 0);
     }
     printf("snap replay: leaf-only FME with a refused footprint leaves its lot out (cause named); one without a footprint is copied\n");
+    {  // H20b: the clone's portal references (3 in +0x44 and 2 rooms x 3 in +4 / +0x14 per lot), raced by the sim
+        g_stPortalVt[0] = (DWORD)(uintptr_t)PortalAddRefX, g_stPortalVt[1] = (DWORD)(uintptr_t)PortalReleaseX;
+        g_stPortalVt[2] = (DWORD)(uintptr_t)StPortalDel;
+        g_rfMakePortal = StPortal;
+        const LONG rb = k.rpRebaseLots;
+        const LONG n1 = RfPortalRefsRun(StPortalSetup, 21, 600), n2 = RfPortalRefsRun(StPortalSetup, 22, 600);
+        g_rfMakePortal = NULL;
+        assert(g_stPortalDel == 0 && k.rpRebaseLots > rb);
+        printf("snap replay H20b: clone portal references exact (9 per lot copy), raced by %ld sim AddRef/Release pairs over rebases and "
+               "frees; none deleted, all released at teardown\n", n1 + n2);
+    }
     // 0.29.3 (BP on 0.29.2: "child not in its parent's list" left 209 lots out; "FME ... on another lot's Q (lot 0)" failed
     // the builds): (c) a child-class footprint whose +0xC parent does not list it, inserted on its own: own block, +0xC = the
     // parent's copy (pinned); (d) a map FME without a Q (world-level hanging footprint, 0x6377F0): copied with Q 0
@@ -6498,8 +6546,11 @@ static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters
 static_assert(offsetof(Ts3nCounters, snPcRefused) == 0x2A64 && offsetof(Ts3nCounters, snPcAcquired) == 0x2A84 &&
                   offsetof(Ts3nCounters, snPcDiscard) == 0x2AA4 && offsetof(Ts3nCounters, arLosRefused) == 0x2AB0 &&
                   offsetof(Ts3nCounters, plReady) == 0x2AB4, "v51 layout");
-static_assert(offsetof(Ts3nCounters, rpLivePool) == 0x2AB8 && offsetof(Ts3nCounters, plJobs) == 0x2AD0 && sizeof(Ts3nCounters) == 0x2AD4,
+static_assert(offsetof(Ts3nCounters, rpLivePool) == 0x2AB8 && offsetof(Ts3nCounters, plJobs) == 0x2AD0,
               "v53 layout (pools.cpp; after a merged v52 it moves, docs/registry.md)");
+static_assert(offsetof(Ts3nCounters, snNrBitPortal) == 0x2AD4 && offsetof(Ts3nCounters, rpPortalRefs) == 0x2AD8 &&
+                  offsetof(Ts3nCounters, snPcPortalPend) == 0x2ADC && sizeof(Ts3nCounters) == 0x2AE4,
+              "v54 layout (P4 portal references H20)");
 
 static DWORD g_t4Live = 0x1111, g_t2Live = 0x0041FFFF, g_clipLive[8] = {1, 2, 3, 0xA11C, 5, 6, 7, 0xA11D};
 static u8* g_p4Code;  // dummy sites: T1 +0, T2 +16, T2' +32, T3 +48, T4 +64 (each followed by ret)
@@ -6583,6 +6634,7 @@ static void P4AddPath(int* head, DWORD status, int nodes, float yMid) {
 static void* g_p4CloneWorld = (void*)(uintptr_t)0xC10E;
 static int g_p4Variant;  // 0 same, 1 node y, 2 goal index, 3 status, 4 door miss, 5 fault, 6 destroy in the window
 static int g_p4LiveCalls, g_p4CloneCalls;
+static volatile LONG g_p4PastLazy;
 static const unsigned __int64* g_p4IdSet;  // the live options' +0x08 id set
 static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, int* goals, DWORD agent, DWORD, u8* opts, int* out1,
                                 int* out2, DWORD, DWORD) {
@@ -6599,6 +6651,12 @@ static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, i
         if (g_p4Variant == 5) *(volatile int*)0 = 1;
         if (g_p4Variant == 6) InterlockedIncrement(&g_nrN[2]);  // a destroy counted in the window (D5)
         if (g_p4Variant == 7 || g_p4Variant == 8) InterlockedIncrement(&g_nrN[7]);  // a display level write in the window
+        if (g_p4Variant == 11) InterlockedIncrement(&ts3native_counters.snIc[12]);  // SetPortalCost in the window (H20d)
+        if (g_p4Variant == 9 || g_p4Variant == 10) {  // D4 (H20c): a lazy build / lot table insert stops the run before the call
+            DWORD stk[16] = {};
+            if (g_p4Variant == 9) RgEnter(3, stk + 4); else PvEnter(PV_LAZY0, stk + 4);
+            g_p4PastLazy = 1;  // never reached
+        }
     } else g_p4LiveCalls++;
     if (g_p4Variant == 7 && t_p4Read) t_p4Read |= P4R_VRAY;  // the plan ran the vertical ray 0x6583E0 (variant 8 did not)
     // arg 9 carries different register junk above its byte in the two runs (docs/94 §18.7)
@@ -6827,7 +6885,7 @@ static void TestP4() {
     RgUndo(RgFrame{NULL, 0, 0, RG_REL_NR, NULL});
     assert(g_snNrIn == 0);
     // D5 bits: physics needs a physics read, destroys count always
-    LONG n0[7] = {}, n1[7] = {1, 0, 0, 0, 0, 0, 0};
+    LONG n0[kP4Fam] = {}, n1[kP4Fam] = {1, 0, 0, 0, 0, 0, 0};
     assert(P4NrBits(n0, n1, 0) == 0 && P4NrBits(n0, n1, P4R_PHYS) == 1);
     n1[0] = 0; n1[2] = 1;
     assert(P4NrBits(n0, n1, 0) == 4);
@@ -6852,9 +6910,11 @@ static void TestP4() {
     g_p4Jsonl = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     static u8 guard12 = 1;
     static DWORD guard14[2] = {0, 3};
+    static u8 guard27 = 1;
     g_p4Guards[0] = (DWORD)(uintptr_t)&guard12;
     g_p4Guards[1] = (DWORD)(uintptr_t)&guard14[0];
     g_p4Guards[2] = (DWORD)(uintptr_t)&guard14[1];
+    g_p4Guards[3] = (DWORD)(uintptr_t)&guard27;
     strcpy_s(g_p4WorldTag, "ST");
     k.snP4Ready = 1;
     g_p4On = 1;
@@ -6941,6 +7001,21 @@ static void TestP4() {
         g_asRoute = savedRoute, g_asRmSlot = savedSlot;
         k.asyncMode = savedMode, k.asyncReady = savedReady;
     }
+    // H20d: a portal IC (SetPortalCost) in the window is D5 family 9, always counted (no reader stub): M5 with nr 256
+    {
+        const LONG m5p = k.snM[5], bp = k.snNrBitPortal;
+        rec = P4RunJob(11, list, s, g, opts);
+        assert(k.snM[5] == m5p + 1 && k.snNrBitPortal == bp + 1 && strstr(rec, "\"nr\":256"));
+    }
+    // D4 (H20c): a lazy LotGraph_Build (gate site 3) or LotTable_Insert (PV_LAZY0) in a clone run stops it before the call:
+    // "lazy", the clone discarded, P4 stays on (not a fault)
+    for (int v = 9; v <= 10; v++) {
+        const LONG lazy = k.snCloneLazy, faults = k.snShadowFault, m4l = k.snM[4];
+        g_p4PastLazy = 0;
+        rec = P4RunJob(v, list, s, g, opts);
+        assert(strstr(rec, "\"refused\":\"lazy\"") && k.snCloneLazy == lazy + 1 && k.snM[4] == m4l + 1 && !g_p4PastLazy);
+        assert(k.snShadowFault == faults && g_p4On && (k.snP4Ready & 1) && g_pvRel == (P4REL_DISCARD | 0x100) && !t_snapRun && !SnLive());
+    }
     // door miss: refused, NoListeners answered, no managed call
     rec = P4RunJob(4, list, s, g, opts);
     assert(strstr(rec, "\"refused\":\"door-miss\"") && strstr(rec, "\"copy\":null"));
@@ -6969,6 +7044,9 @@ static void TestP4() {
     guard12 = 0;
     assert(strstr(P4RunJob(0, list, s, g, opts), "\"refused\":\"cold\""));
     guard12 = 1;
+    guard27 = 2;  // #27: only bit 0 is the guard
+    assert(strstr(P4RunJob(0, list, s, g, opts), "\"refused\":\"cold\""));
+    guard27 = 1;
     g_p4Kinds = 1;  // Replan not in Kinds
     assert(strstr(P4RunJob(0, list, s, g, opts), "\"refused\":\"unsupported\""));
     g_p4Kinds = 15;
@@ -7012,6 +7090,26 @@ static void TestP4() {
         PcRunJob(2, list, s, g, opts);  // a world byte written after the cut: the copy has the cut's, status differs, M3
         assert(k.snM[3] == c3 + 1);
         g_rf.world[0x9F0] = 0;
+        // H20c: a live lot with a pending portal add (+0x54) refuses the armed cut ("nover"); a clone lot with a pending remove
+        // (+0x64, 8-byte ids) refuses the acquire ("mat")
+        {
+            u8* g0 = g_rf.lots[0] + 0x10;
+            static DWORD pendAdd[1] = {0};
+            const DWORD sb = RpD(g0 + 0x54), se = RpD(g0 + 0x58);
+            *(DWORD**)(g0 + 0x54) = pendAdd, *(DWORD**)(g0 + 0x58) = pendAdd + 1;
+            const LONG pc = k.snPcPortalPend[0], pa = k.snPcPortalPend[1];
+            const char* rp = PcRunJob(0, list, s, g, opts);
+            assert(strstr(rp, "\"refused\":\"nover\"") && k.snPcPortalPend[0] == pc + 1);
+            *(DWORD*)(g0 + 0x54) = sb, *(DWORD*)(g0 + 0x58) = se;
+            rp = PcRunJob(0, list, s, g, opts);  // settled: the lot is rebased to the empty vector again
+            assert(strstr(rp, "\"refused\":null") && k.snPcPortalPend[0] == pc + 1);
+            u8* cg = RpGraph(g_rpClone->lots[0].node);
+            const DWORD ce = RpD(cg + 0x68);
+            *(DWORD*)(cg + 0x68) = RpD(cg + 0x64) + 8;
+            rp = PcRunJob(0, list, s, g, opts);
+            assert(strstr(rp, "\"refused\":\"mat\"") && k.snPcPortalPend[1] == pa + 1);
+            *(DWORD*)(cg + 0x68) = ce;
+        }
         // a held cut the worker never acquires expires; an older cut is refused "epoch"
         AsyncJob j = {};
         j.kind = 1;
@@ -7029,7 +7127,8 @@ static void TestP4() {
         P4SetCloneProvider(&kP4Fake);
         g_rtSimTidSlot = savedSim;
         printf("P4 part B: replay clone provider end to end (fake planner on the working copy): M0 unchanged and after recorded "
-               "writes, M1 for an unrecorded tree insert, M3 for a world byte after the cut; lock-key sets private; stale cut refused\n");
+               "writes, M1 for an unrecorded tree insert, M3 for a world byte after the cut; lock-key sets private; stale cut refused; H20c: pending portal add on a live lot "
+               "refuses the cut, pending remove on a clone lot refuses the acquire\n");
     }
     // an exception in the clone run: caught, P4 off for the session, the copy discarded, the record says "fault"
     rec = P4RunJob(5, list, s, g, opts);
@@ -7050,7 +7149,8 @@ static void TestP4() {
     g_p4On = 0;
     printf("P4 part A: T1-T4 by thread (wrap, dead stamp, T3 registers and flags, T1 in the gate trampoline), door record/replay/miss, "
            "D2 handshake and arm limit, D5 bits, shadow M0-M5 with a fake clone, fallbacks clone/epoch/cold/unsupported/busy/door-miss/"
-           "fault ok; records in %s\n", path);
+           "fault ok; D4 lazy build / lot table insert stop the clone run (lazy, discarded, P4 stays on); D5 portal IC family (nr 256) "
+           "ok; records in %s\n", path);
 }
 
 int main() {

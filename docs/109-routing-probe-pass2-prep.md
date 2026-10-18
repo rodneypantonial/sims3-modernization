@@ -181,6 +181,7 @@ Open points for the run:
 - `tools/snap-vcall-sites.py`: pass-2 options (§5.1); default output unchanged.
 - `docs/data/snap-pass2-roots.txt`, `docs/data/snap-pass2-sites.txt`, `native/ts3native/vcallsites2.h`: pass-2 inputs and outputs (§5.2). `vcallsites2.h` is not included by any source file.
 - `tools/harness/queues/snap-probe2.json`: eight draft jobs (§5.3, §6, §6.1), not run.
+- Pass 3 (§8.8): `native/ts3native/vcallsites3.h` (4 sites, `/DTS3N_VCSITES3`), `[ProbeSnap] Threads` in `vcall.cpp`, `tools/harness/queues/snap-probe3.json` (`bp-snap-probe3-worker`).
 - `mods/ts3agent` (`BuildHandlers.cs`, `ControlHandlers.cs`, `ReproHandlers.cs`) and `tools/harness/repros.json`: the §6.1 steps and repros.
 - `tools/ghidra/symbols/ts3w-1.67.symbols.csv`: 8 names appended (§4).
 - Ledger: docs/51 §45 (I-109-1 to I-109-7), with verdicts on I-106-3 and I-106-4.
@@ -335,5 +336,96 @@ Inside: 30 pairs; every target is a routing-family slot, a folded constant or a 
 
 **G2 gaps left:**
 
-1. The class-I static `0x11D9020..0x11D9060` (§8.5): add it to docs/101 §2.2 as #27 and to the warm-up check. ~0.5 h, no game run.
+1. The class-I static `0x11D9020..0x11D9060` (§8.5): add it to docs/101 §2.2 as #27 and to the warm-up check. ~0.5 h, no game run. **Done 2026-10-19** (§8.8.1).
 2. Shared-helper attribution, now 4 sites: `0x8A65EB` (one more non-routing target here, `0x7DBC30`), `0x5BF1FB`, `0x8CE574` and `0x9158AB`, plus the sites reached only through them (now also `0x731DA1`). The job release sites `0x59A688`, `0x59A603` and `0x59974F` drop out: `RoutingJob_dtor` calls `Job_Release` only for a non-zero handle `+0x10`, which the ctor zeroes (docs/112 §4), so the whole release path is dead for a route job and their live hits belong to other jobs (I-109-29). What is left is the worker-only pass of §8.6: ~1 h build, then one 10-minute BP job (game run). If a non-routing target fires on the worker, its §8.5 writes become search state (I-109-30).
+
+### 8.8 G2 gaps 1 and 2: warm-up item #27 and probe pass 3 (built, not run)
+
+Written 2026-10-19. Code built and self-tested; no game run.
+
+#### 8.8.1 Gap 1 closed: docs/101 §2.2 #27
+
+`0x11D9020..0x11D905F` with guard dword `0x11D9060` is now docs/101 §2.2 row #27 (class I). The guard is bit 0: `test` against `eax = 1` at `0x80D8CE`, `or` at `0x80D8E5` [verified]. The `or` comes **before** the four stores (I-109-31), so a thread that sees the guard set while another thread runs the first call would read a matrix that is not written yet. The bytes never change, so it needs no redirect and no copy, only warm-up: the P4 cold check (`P4Cold` in `native/ts3native/p4.cpp`, docs/94 §12.3.2) now also refuses a clone run (`cold`) while bit 0 of `0x11D9060` is clear. Selftest: P4 part A refuses `cold` with the #27 guard at 2 (bit 0 clear). The `[ProbeValues]` guard print (`pvGuard`, counters v44) is unchanged: it still prints #12 and #14 only.
+
+#### 8.8.2 Gap 2: probe pass 3 (worker-only attribution of the four shared-helper sites)
+
+Question: do `0x8A65EB`, `0x5BF1FB`, `0x8CE574` and `0x9158AB` fire on the route worker during a route job, and with which targets (I-109-22, I-109-32)?
+
+Pass 2 logged no thread. The pass-2 logs show all four sites spend their 16-hit budget in most windows, so a worker-only answer needs both a thread tag and a budget the sim thread cannot use up.
+
+**Build.** `[ProbeSnap] Threads=1` (`native/ts3native/vcall.cpp`, ts3native 0.29.0, counters unchanged at v53, no registry slot). Every (site, target) pair also counts its hits per thread class: `job` = the route worker (`g_workerTid`) inside a plan (`g_callerTid` set or an async job running, the existing `ForCaller()` test), `worker` = the route worker between plans, `sim` = the game's sim thread (`0x11D8A8C`, as `[RouteGate]`), `other` = any other thread. The log line gains ` thr=job:N,worker:N,sim:N,other:N` at the end. Only `job` hits spend `PerWindow`; other hits disarm a site after 16 x `PerWindow` (a fixed share, so a busy sim thread cannot keep the int3 armed for long). With `Threads=0` (default) the sampler and its log lines are unchanged. The four-site table is `native/ts3native/vcallsites3.h` (rows copied from `vcallsites2.h`, all `call edx`), chosen by building with `/DTS3N_VCSITES3`; the shipped build still includes `vcallsites.h`. `tools/harness/snap-report.ts` reads the `thr=` split, adds it across logs and prints it per pair.
+
+Build steps (done in the agent worktree; Rodney parks the result):
+
+1. `set CL=/DTS3N_VCSITES3` then `native\ts3native\build.cmd out\probe3` (selftest runs as usual); clear `CL` afterwards.
+2. Copy `native\ts3native\out\probe3\ts3native.asi` to `game-copy\ts3native.asi.snapprobe3` in the main checkout.
+3. `node tools/harness/queue.ts tools/harness/queues/snap-probe3.json --dry-run`: the `MISSING` notice must be gone.
+
+**Job.** `bp-snap-probe3-worker` in `tools/harness/queues/snap-probe3.json`: Baseline-BP-Spring, 10-minute profile, seed 12345, `RouteAsync.Enabled=1`, `Mode=1`, `RouteGate` and `Discourage` as `bp-snap-probe2`, `ProbeSnap.Enabled=1`, `ProbeSnap.Threads=1`, `minCounters` 53. One game run (~15 min with load).
+
+**Run pass rule.** No crash; `vcReady` 1, `vcSites` 4, `vcFaults` 0, `vcSkipped` 0; machine load ok; at least one window with a `job` hit at each of the four sites (otherwise that site is **not answered**: rerun with `repro: rt-s2b-sweep` added, as `bp-snap2-objects`, so lot graphs are rebuilt during plans).
+
+**How to read.** `node tools/harness/snap-report.ts <row.nativeLog> --all`, then per site:
+
+- every target with `job > 0` must be a routing target: at `0x8A65EB` `vt_LotQuadTree` Release `0x662E00`, at `0x9158AB` the footprint releases `0x626320`, `0x624E20`, `0x624E70`. Pass 2 also fired `0x64E8F0` (at `0x5BF1FB`, `0x8A65EB`, `0x8CE574`) and `0x5B07A0` (at `0x5BF1FB`, `0x8A65EB`), which have no symbol row and are not in the §8.4 lists; if either shows `job > 0`, read its body as §8.3 before the verdict;
+- a §8.4 non-routing target with `job > 0` (`0x7DBC30`, `0x731D40`, `0x92C5F0`, `0x8BC100`, `0x8FD860`, `0x8E8DD0`, `0x8DD3D0`, `0x8A7160`, `0x9106E0`) fails I-109-22 for that target: its §8.5 writes become search state, and the target goes into docs/101 §2.2 or §2.3 with a redirect plan;
+- non-routing targets with only `sim`/`other` hits confirm the §8.4 class evidence (I-109-22 verified for that site);
+- `worker` hits (between plans) are not search work and do not count either way.
+
+If all four sites pass, G2 has no open gap left (docs/116).
+
+### 8.9 Probe pass 3 result and G2 verdict
+
+Written 2026-10-19 from `bp-snap-probe3-worker` (Baseline-BP-Spring, 2026-10-18 21:34-21:44 UTC = 2026-10-19 05:34-05:44 PHT, ts3native 0.29.0 built with `/DTS3N_VCSITES3`, settings of §8.8.2). No game run and no code change for this section. Static reads with capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67), `functions.csv` bounds and a direct-call closure of `Route_PlanLocked 0x82C6E0` (E8 calls and outgoing E9, 12 hops, stopped at `Lock_Acquire`/`Lock_Release`/`EA_AllocTagged`: 1,295 functions, as §8.5); `native/ts3native/replay.cpp` for the clone side. Ledger: docs/51 §91 (I-109-33 to I-109-39).
+
+**Run.** PASS on the run rules of §8.8.2 except one site: game alive, 20 windows, 14,120 hits, 17 pairs, `faults 0`, `skipped 0`, machine load ok (other CPU 3.4%, clock at least 180%), 0 stuck Sims. `job` hits came in 20 of 20 windows at `0x5BF1FB`, 19 at `0x8A65EB` and 19 at `0x9158AB`. **`0x8CE574` had no `job` hit in any window** (4,352 hits, all `other`), so by the §8.8.2 rule it is not answered live; it is closed statically below. `worker` (route worker between plans) is 0 for every pair. Counts are capped by the window budget (16 `job` hits per site per 30 s), so they are not rates.
+
+**Per pair** (`node tools/harness/snap-report.ts --all <log>`; bodies [verified, disassembly]; class as §8.3):
+
+| Site | Target | job / worker / sim / other | Body | Class | Verdict |
+|---|---|---|---|---|---|
+| `0x5BF1FB` (`0x5BF1E0`, release every element of a pointer vector) | `0x64E8F0` | 268 / 0 / 1,953 / 0 | portal Release, slot `+4` of the portal vtable `0xFED048` (docs/92 §1): plain load, decrement and store of the portal's count `+0x70`; at a count <= 1 it calls slot `+8` (deleting dtor `0x64F1A0`: frees the variation vector `+0x5C` and the portal, both on the locked EA heap). No global | **inside the search, routing class** (portal). Writes the **live portal's reference count** | not in the snapshot design (H20 below) |
+| `0x5BF1FB` | `0x7DBC30` (UI resource release, vtable `0x101A9D8`) | 0 / 0 / 0 / 98 | as §8.4 | outside | I-109-22 verified for this pair |
+| `0x5BF1FB` | `RefCounted_AtomicRelease 0x692720` | 0 / 0 / 0 / 1 | render and resource objects (§8.4) | outside | other thread only |
+| `0x8A65EB` (`0x8A65D0`, the same loop over a range) | `0x64E8F0` | 286 / 0 / 2,252 / 0 | portal Release as above | **inside, routing class** (portal) | as the first row (H20) |
+| `0x8A65EB` | `0x924180`, `0x92C5F0`, `0x7DBC30` | 0 / 0 / 0 / 10, 3, 1 | Swarm and UI classes (§8.4) | outside | I-109-22 verified |
+| `0x8CE574` (`0x8CE540`, assign a range of counted pointers) | `0x8BC100` (20 vtables built by `0x86DF20`), `RefCounted_ReleaseAt8 0x915890` | 0 / 0 / 0 / 4,129 and 223 | as §8.4 | outside | site not answered live; **closed statically** (below) |
+| `0x9158AB` (`RefCounted_ReleaseAt8`: slot 0 of the secondary vtable when the count reaches 0) | `0x626320` | 16 / 0 / 838 / 0 | this-adjust thunk to `0x626330`: deleting dtor of a footprint member block (secondary vtable `0xFEBF6C`); returns the block to pool #5 `0x1165B80` under lock `0x11D8F90` (`0x807050`) | inside, footprint lifetime | covered: docs/101 §2.2 #5 (locked); clone footprints are never deleted (below) |
+| `0x9158AB` | `0x624F20` | 8 / 0 / 0 / 0 | thunk to `0x625050`: deleting dtor of the one-level cached classes `0xFEB5F8` and `0xFEB720` (secondary vtables `0xFEB5D4`, `0xFEB6F8`); runs the middle dtor `0x80F3D0` (level polygon and vertex arrays to the EA heap, the one-level block to pool #6 `0x1165D48` under lock `0x11D9068`) and the base dtor `0x807AA0` (child list `+0x24`: release each child, free the list nodes; the lock-key set at `+0x20`: plain decrement of its count `+4`, delete at 0), then the EA free | inside, footprint lifetime | covered: #6 locked, EA heap locked, `fp+0x20` private in the clone (docs/94 §21.1) |
+| `0x9158AB` | `0x80EF70` | 8 / 0 / 0 / 0 | thunk to `0x80F660`: deleting dtor of the middle class `0x1020AE8` itself (the lot-edge and polygon footprints of docs/94 §16.8); same chain as `0x624F20` | inside, footprint lifetime | covered, as `0x624F20` |
+| `0x9158AB` | `0x624E20`, `0x624E70` | 0 / 0 / 743, 18 / 0 | footprint deleting dtors (§8.3) | inside | sim only in this run |
+| `0x9158AB` | `0x8FD860`, `0x8DD3D0`, `0x8E8DD0` | 0 / 0 / 0 / 2,829, 215, 209 | Swarm VFX classes (below) | outside | I-109-22 verified |
+
+`0x5B07A0` (§8.8.2) did not fire; `0x8A7160` and `0x9106E0` (§8.4) did not fire in this run.
+
+**No §8.4 non-routing target fired on the route worker.** Every `job` hit is a routing class: portal Release and three footprint deleting destructors. I-109-22 is **verified** for `0x5BF1FB`, `0x8A65EB` and `0x9158AB` (I-109-33). The §8.5 writes of the non-routing classes stay outside the search.
+
+**`0x8CE574` closed statically [verified].** The closure reaches `0x8CE540` only through the lazy builds: `0x6290F4` (in `0x6290E0`, under `0x62A860` <- W3 `0x62F8A0`) and `0x621E30`/`0x621E6F` (`0x621DB0`, under `0x6230F0` <- `0x6234D0` <- W4 `LotGraph_Build 0x63CB90`). With W3, W4 and `ApplyPendingUpdates 0x82C420` as extra stops the closure drops to 1,043 functions, and `0x8CE540` and `0x621DB0` leave it (I-109-34). A P4 clone run builds no lot (prebuild at load, the cut's first use, D4 tripwire: docs/94 §16.1, §17.4), so this site is not clone-run code. No rerun with `rt-s2b-sweep` is needed for G2.
+
+**Which search code releases portals on the worker** [paths verified; per-hit attribution inferred, the probe logs no caller; I-109-35]. With the lazy builds and pending updates cut off (the 1,043-function closure), three paths remain, all in the lot-level search:
+
+1. **Room record copy** in `0x633FA0` (under `LotSearch_Entry 0x640E00`, call at `0x640F29`): copies one 0x44-byte room record of `graph+0x90` by value (`0x6223C0`; its two pointer vectors `+4` and `+0x14` are copied with an AddRef per element through `0x9EC420`, site `0x9EC452`) and destroys the copy with `0x621D20` (a Release per element through `0x5BF1E0`). The release fires `0x5BF1FB`.
+2. **`LotPath_AddPortalNodes 0x62FBE0`**: pushes portals into a local vector (`0xD53DB0` -> `0x8B70E0`; a grow AddRefs into a new EA block, releases the old elements through `0x8A65D0`, which fires `0x8A65EB`, and EA-frees the old block at `0x8B7205`), and releases the vector at the end (`0x62FD62`, `0x63040F`; fires `0x5BF1FB`).
+3. **Quadtree unpin** (H13, docs/101 §2.3): `0x63C5B0` -> `0x63AF30` -> `0x639A80` moves the lot graph's pending portal adds `+0x54` into the portal list `+0x44` (AddRef per element at `0x639ABE`; push and grow through `0x8B70E0`), releases `+0x54` (`0x639AEB`) and applies the pending removes `+0x64` through `0x635EE0`. `+0x54` is filled only while the planner's pin count `P+0xC8` is non-zero (`LotRouting_AddPortal 0x6379E0`, branch at `0x637BAF`), that is, by a portal IC that ran while a plan had the lot pinned (I-109-37).
+
+**Footprint destructors on the worker** [path inferred, bodies verified; I-109-38]. A footprint is deleted on the worker only when its count reaches 0 there: the plan's own `ApplyPendingUpdates` and the unpin's pending removes (H12, H13) drop the routing world's last reference to a footprint the sim removed. Nothing else holds a counted reference, so there is no docs/88 lifetime question: docs/88 design G is about objects that a job's `FindById` pointers reach, and these blocks have no holder left. The writes are the locked pools #5 and #6, the locked EA heap, the footprint's own child list and the count of its lock-key set `fp+0x20` (a set on the object's footprint component, docs/101 §6; the plain decrement races the unlocked lock-key ICs, which is vanilla async behaviour, not something the snapshot adds). **In a P4 clone run these destructors cannot run on clone footprints:** the clone's footprints carry `RP_BIAS` in their count (docs/94 §16.1), their `fp+0x20` points to private set copies (§21.1), and the cut runs `ApplyPendingUpdates` and the flushes on the sim before the clone run (§21.1 `cut`), so the clone run has no pending footprint removes.
+
+**The "other" thread** [inferred; the probe records the thread class, not the thread; I-109-39]: every `other` target is a Swarm VFX or render class. `0x8FD860` (vtable slot at `0x103EDCC`) and `0x8E8DD0` (`0x103E14C`) belong to classes built by `0x8FD2C0` and `0x8E8860`, whose allocator tags are `Swarm/ParticlesDesc/SurfaceRecs`, `.../StateData`, `.../PathPoints`, `Swarm/PendingDescriptions` and `Swarm/MetaParticlesEffects`; the vtable of `0x8DD3D0` (`0x103B980`) is stored by 21 functions in the same Swarm range `0x8C4600`-`0x930400`; `0x924180` and `0x92C5F0` lie in it too; `0x7DBC30` is `UIResource_ReleaseD3D`, and `RefCounted_AtomicRelease 0x692720` releases render and resource objects (§8.4). docs/44 §1 places Swarm and the render blocks on the main (render) thread, so `other` is the main thread. `0x8BC100`'s family (20 vtables built by `0x86DF20`) is unnamed; it fired only there.
+
+**New shared state: live portal reference counts (H20)** [verified source and disassembly; consequences inferred; I-109-36]. Under option G the clone does not own the portals:
+
+- `replay.cpp` copies the lot graph vectors `+0x44`, `+0x54`, `+0x64`, `+0x74` and the room records `+0x90` with their `+0x24` and `+0x34` vectors into private buffers, but the elements of `+0x44`/`+0x54` are raw pointers to **live** portal objects with **no reference taken**, and the room records' `+4` and `+0x14` portal vectors are **not copied**: their buffers are the live room record's.
+- Paths 1 and 2 run in every clone-run lot search. They AddRef and Release live portals (plain read-modify-write on `+0x70`) from the worker while the clone run does not hold the live `+0x918`, and they read the live room buffers. The sim does the same on the same portals (`PortalsForObject 0x62F760` and the sim's own plans: the `sim` counts above), and the portal ICs (`AddPortal`, `RemovePortals`) run on the sim without `+0x918` (docs/101 §6). Results: a lost update leaks a portal or deletes it early later on the sim (a crash at a later use); a `RemovePortals` or lot graph rebuild on the sim during the clone window frees a portal or a room buffer the clone still points to (use after free on the worker).
+- Path 3 is a no-op in a clone run while the clone's `+0x54` and `+0x64` are empty. If they were not, the grow in `0x8B70E0` would EA-free a buffer that `RpAlloc` took from our private heap (heap corruption). The same holds for a lazy `LotGraph_Build` in a clone run (D4 lets it run "on the copy"; its pushes grow `RpAlloc` vectors the same way).
+- docs/101 §2.3 had no row for this write; it is now H20. It is not a global, so docs/101 §2.2 and the warm-up check do not change.
+
+**G2 verdict: PASS.** Everything the route search executed on the worker in pass 3 is inside the static map (routing classes only, all with CSV rows), the non-routing targets of the four shared-helper sites never ran on the job thread, `0x8CE574` is lazy-build-only code, and no new global appeared. G2 has no open gap left. What pass 3 adds is one P4 design item for the heap write set, not a G2 gap:
+
+| Item | Belongs in | What | Effort |
+|---|---|---|---|
+| P4-H20a: interlocked portal counts while P4 is armed | docs/94 §21 (P4 part B: the §21.2 private/live table and §21.6 risks) | with `[RouteSnap] Mode>=1`, swap portal vtable `0xFED048` slots 0/`+4` to the interlocked `PortalAddRefX`/`PortalReleaseX` pair that design SH already has (`slotro.cpp`, `lotfd.cpp`; equal to the game's pair offline, I-90-4) | ~0.5 h |
+| P4-H20b: the clone owns its portal references | docs/94 §21 (replay clone, `RpLotShell`/`RpLotFree`) | copy room `+4`/`+0x14` into private buffers; at clone build and rebase (sim, under `+0x918`) AddRef each portal in the cloned `+0x44`, `+0x54` and room `+4`/`+0x14`, and Release them when the lot copy is freed. A sim-side portal removal then cannot delete a portal the clone holds (the docs/88 design G "park a reference" rule applied to portals) | ~1-1.5 h + selftest |
+| P4-H20c: no game resize of a private vector | docs/94 §17.4 (D4) and §21.1 (`cut`) | refuse or rebase a lot whose clone `+0x54`/`+0x64` is not empty at the cut (expected never, I-109-37); D4: a lazy build in a clone run sets `abort = lazy` **before** the build runs instead of letting it write the copy | ~0.5 h |
+| P4-H20d: portal fields read live | docs/94 §17 (non-routing reads, D5) | the clone run also reads live portal fields (cost `+0x2C`, flags, lock word) that the unlocked portal ICs write on the sim; add the portal IC family to D5's window counters (M5 class), unless H20b copies the portals as plain records (docs/92 §1) instead of referencing them | ~0.5 h |
+
+Total ~2.5-3 h, no game run of its own (it rides on the P4 shadow jobs of docs/94 §21.4). **Built 2026-10-19 in ts3native 0.30.0 (counters v54), offline checks only: docs/94 §21.8** (`+0x64` holds 8-byte ids, not pointers; H20d needed no new hook, the `[RouteSnap]` IC slot counts 4-14 are the family).
