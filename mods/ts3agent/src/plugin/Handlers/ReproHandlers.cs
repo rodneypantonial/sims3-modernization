@@ -29,7 +29,7 @@ namespace Ts3Agent
             Dispatcher.Register("pet_guard", PetGuard);
             Dispatcher.Register("wildflower_drain", WildflowerDrain);
             // Reflect roots for the docs/109 §6 repros (reflect_call "@door.SetLockType", go_here {target: "@upstairs"}).
-            AddRoot("route", delegate { return sLastRoute; });
+            AddRoot("route", LastLiveRoute);
             AddRoot("door", NearestHomeDoor);
             AddRoot("upstairs", NearestUpstairsObject);
             AddRoot("gangway", RepoGangway);
@@ -37,6 +37,15 @@ namespace Ts3Agent
 
         // The last route sim_route_to planned: reflect_call "@route.Replan" replans a route object that already holds paths.
         static Route sLastRoute;
+
+        // "@route": sLastRoute while its native handle and follower Sim still exist (a disposed route has handle 0).
+        static object LastLiveRoute()
+        {
+            if (sLastRoute == null) throw new McpException("no live route: run sim_route_to first");
+            if (sLastRoute.RouteHandle == 0 || sLastRoute.Follower == null)
+                throw new McpException("no live route: the last sim_route_to route was disposed or its Sim is gone");
+            return sLastRoute;
+        }
         static Sims3.Gameplay.Objects.Island.Gangway sGangway;
 
         // "@door": the door (CommonDoor) on the home lot nearest the active Sim.
