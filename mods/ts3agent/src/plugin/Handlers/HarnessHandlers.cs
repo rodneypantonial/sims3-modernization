@@ -558,7 +558,7 @@ namespace Ts3Agent
                     {
                         // freeze level 100 and the end state of the game's own Liquid -> FreezingMelting -> FrozenSolid
                         // steps (TerrainCoverManager.UpdatePondFreezing; that last step fires no event either). Routing then
-                        // sets EnablePondPlanning for human child+ Sims (SimRoutingComponent, docs/100 §1.6)
+                        // sets EnablePondPlanning for human child+ Sims (SimRoutingComponent, docs/100 §1 item 6)
                         Sims3.Gameplay.Seasons.SeasonsManager.Debug_SetPondFreezeLevel(100f);
                         const BindingFlags kPriv = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
                         object sm = typeof(Sims3.Gameplay.Seasons.SeasonsManager).GetField("sInstance", kPriv).GetValue(null);
