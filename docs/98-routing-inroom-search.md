@@ -1,0 +1,443 @@
+# 98. Routing I/O study E: the in-room quadtree A*, as a reimplementation spec
+
+Written 2026-10-18. Static only; the game was not run, no probe, no native code. Part E of the routing I/O study (docs/91 inputs, docs/92 portals and script callbacks, docs/93 outputs and contract, docs/94 snapshot and the G-vs-R gate). Goal: a replacement search over our own snapshot must give the game's answer (docs/93 §8: status, chosen goal and start, subpath signature exact; geometry equivalent). This doc covers the lot-level search inside one level of one lot: `InRoomPlan 0x632E40` and its point-to-point twin `0x632630`, the search `QuadTreeCellAStar 0x61E500`, its three node classes, the quadtree cell decomposition, costs, heuristic, open-list order and ties, termination, path extraction and the 64-byte search nodes it emits. Out of scope: portal and room graph search, portal locks and script callbacks (docs/92), the world graph R and water grid G (docs/91, agent F).
+
+Tools: Ghidra 12.1.4 headless decompiles (read-only) on a private copy `game-copy/ghidra-io-e` of `ghidra-usf`, about 120 functions; capstone 5 over `game-copy/bin/TS3W.exe` (Steam 1.67) for every offset, branch direction and constant below; a raw `E8`/`E9` caller scan of `.text`; constant tables read from the file. Scratch scripts stayed in the session scratchpad.
+
+Tags as in AGENTS.md: **[verified]** = read in the disassembly or decompile (address given); **[inferred]** = reasoning, with a ledger row in docs/51 §31 (I-98-*). Pseudocode is our own description, not decompiled code.
+
+## 1. Summary
+
+- **What it is.** A best-first A\* over the cells of one level's lot quadtree. Leaves of the quadtree are split further on the fly into up to 85 implicit sub-cells (whole, halves, quarters, eighths of the leaf side) by a 21-bit "final" mask per leaf [verified, §3.2]. Cells are created lazily in a hash table that lives until the next reset of the planner's A\* object, which happens at the start of every hierarchical plan (`0x65E345 -> 0x625400 -> 0x61E320`) [verified].
+- **Nodes.** Every cell owns one graph node (vtable `0xFEA080`). The wrapper adds one **start node** (vtable `0xFEABD0`, "Routing/AStarStartNode", 0x48 bytes, ctor `0x61EB40`) and one **goal node per goal record** (vtable `0xFE9AD0`, "Routing/AStarGoalNode", 0x50 bytes, ctor `0x61AC40`), each linked both ways to the node of the cell under its point [verified]. **Correction to docs/91 §3.6 and the symbol CSV:** `0x61AC40` is the goal-node constructor and `0x61EB40` the start-node constructor; the CSV rows `AStarStartNode_ctor 0x61AC40` and `AStarGoalNode_ctor 0x61EB40` have the names swapped (CSV is append-only, so this doc and I-98-1 carry the correction).
+- **Neighbours.** Four sides in the fixed order −z, +x, +z, −x; per side the edge-adjacent final cells found by climbing to the common ancestor and descending the mirrored path; along a side the cells come high end first [verified, §6].
+- **Cost.** Per cell a class byte and a cost multiplier (walkable classes 0, 1, 13; anything else costs FLT_MAX). An edge from cell A to cell B enters B at a point on the shared edge, 0.01 inside B, chosen where the line from A's entry point to the search target crosses that edge, clamped to the shared span; cost = length × (multiplier of A for the part in A, of B for the part in B), +50 when stepping from a normal cell into a penalised one under flag `0x20` [verified, §7].
+- **Heuristic.** Plain 2D Euclidean distance (x, z) from the node's entry point to one target point, weight 1 [verified, `0x61ECD0`].
+- **Order and ties.** Open list = 50,000 buckets by `trunc(f)`, each bucket kept sorted by exact `f`; a new node goes **before** nodes of equal `f` (newest first); a node whose `f` drops inside its bucket goes **after** equal ones. Pops always take the head of the lowest bucket, so expansion is exact best-first on `f` [verified, §8.3].
+- **Termination.** Not at the first goal. The search keeps the goal node with the highest score seen (strictly greater wins, so the first popped among equal scores stays) and stops when that score is within 2^-16 of a threshold (the best same-room goal score, or the caller's primary goal score), when the open list empties, or when the number of inserted nodes reaches 64,000 (262,146 with context flag `0x100000`) [verified, §8.4]. A found goal at the cap is a success.
+- **Output.** The node chain start → cells → goal becomes 64-byte search nodes: entry point x/z, y = −100, level, cumulative cost, type 6/0/7, and fixed defaults elsewhere (`+0x2C` = `0xB828`, `+0x3C` stale stack) [verified, §10]. The lot layer then pulls a single directed goal back by 0.125 m (and appends the real goal again), inserts internal-portal node pairs (docs/92) and moves the nodes to world space with lot-edge flags 4/8/0x10 [verified, §10.2].
+- **Answers to docs/93 open questions.** Q4 (tie order of equal-cost goals) is answered for the in-room search: §8.3 and §8.4. Q1 (64-byte node fields) is answered for in-room nodes: §10.1. Nothing in this search calls managed code; the only script-reaching step is the portal-lock refresh of the start room (`0x632460`, docs/92) [verified call; script reach per docs/18].
+- **Remaining unknowns: none that block the spec;** seven small items are listed in §13 with the offline or live check that closes each. The largest is a quirk at the quadtree root border (§6.3) that a replacement must copy if it occurs in real trees.
+
+## 2. Entry points and call shape
+
+| Caller | Calls | Purpose | Tag |
+|---|---|---|---|
+| `LotPlan_Inner 0x63F6E0` (lot leg of `PathPlanner_PlanHierarchical 0x65E0D0` via `LotPlan 0x6410B0`) | `InRoomPlan` at `0x63FBFC` (start and goal in the same room) and at `0x64007B`, `0x640754`, `0x640AB5` (portal-to-goal probe inside the portal-failure loop; the no-portal path with any-room = 1; the last leg after portals); `0x632630` at `0x6401FB`, `0x640421` (first and middle legs, point to portal point) | lot leg | verified call sites; site-to-role mapping from the decompile order |
+| `0x633FA0` | `InRoomPlan` at `0x6343AB` | called from `0x63DF60` (`0x63DFF8`, `0x63E105`, next to `RoomGraph_ConnectedRooms`) and `LotSearch_Entry 0x640E00` (`0x640F29`); room and goal-step probes | verified callers; purpose inferred |
+| `0x635080` | `0x632630` at `0x63513D` | not traced | verified call |
+
+`InRoomPlan` is thiscall on the lot planner `P` (`ecx`), with 11 stack arguments [verified `0x632E40..0x632E5D`, `0x63FBC1..0x63FBFC`]:
+
+| # | Argument | Meaning |
+|---|---|---|
+| 1 | `X` | lot search context (§3.5), built by `LotPlan_Inner` on its stack |
+| 2, 3 | lot key lo/hi | 64-bit lot id |
+| 4 | start point | lot-local `{x, z, level:int}` |
+| 5 | goal point | lot-local `{x, z, level}`, the caller's primary goal |
+| 6 | threshold score | float, the primary goal's score |
+| 7 | goal vector | 28-byte records `{x, z, level, dirx, dirz, ?, score}` (lot-local) |
+| 8 | path out | "Routing/Path" object; nodes appended to its vector `+0x08..+0x0C` |
+| 9 | goal index out | written on success |
+| 10 | any-room flag | goals in other rooms may set the target and threshold |
+| 11 | no-nudge flag | fail instead of nudging an unwalkable start |
+
+Return codes: 0 success, 1 no lot / lot object / nudge failed, 2 no start node, 4 no usable goal, 5 search failed [verified]. `LotPlan_Inner` returns them upward; `PathPlan_WithRetries` maps them (docs/93 §2.1).
+
+`0x632630` (we name it `InRoomPlanToPoint`) is the same shape with one target point instead of a goal vector: arguments `X`, lot key, start point, target point, path out, no-nudge flag; one goal node with index 0 and score 1.0, threshold 1.0 [verified decompile; call to `0x61E500` at `0x632C1A` with `0x3F800000`].
+
+## 3. Data structures
+
+### 3.1 The level quadtree ("tree")
+
+Per lot and level, `LotTable` entry `+0x74[level − entry+0x40]` [verified `RoomGraph_NodeFor 0x6320D0`]. Fields used by the search [verified reads]:
+
+| Field | Meaning |
+|---|---|
+| `+0x04, +0x08, +0x0C, +0x10` | bounds minX, minZ, maxX, maxZ (half-open: a point at maxX or maxZ is outside) [`0x663900`] |
+| `+0x24` | root node |
+| `+0x2C` | default class of empty space |
+| `+0x30` | default multiplier of empty space |
+| `+0x38` | root cell side length ("scale" of depth 0) |
+| `+0x44` | level |
+| `+0x48` | pin counter (docs/81) |
+| `+0x50` | tree id (part of the cell key) |
+
+Quadtree node [verified `0x66A040`, `0x667960`, `0x669FB0`, `0x6681E0`]: `+0x04` dword: bits 0-1 kind (0 leaf, 1 internal), bits 3-23 "final" mask for sub-cell shapes 0..20 (bit `shape+3`), byte `+0x07` refcount; internal: four children at `+0x0C + 4k`; leaf: footprint entry list at `+0x08` (bit 0 of `+0x08` set: heap array `(+0x08 & ~1)` with count `+0x0C`; clear: one inline entry at `+0x08..+0x13`). Entry = 12 bytes `{FootprintMapEntry*, maskLo, maskHi}`; `FootprintMapEntry` (`0xFEAC7C`): footprint (outer object) at `+0x08`, byte `+0x10` = sub-index passed to the footprint's class and multiplier slots, `+0x10` bits `0x400`, `0x800` used by the masked path (§5.2).
+
+### 3.2 Cells: position record and shapes
+
+A cell position is a 0x24-byte record (vtable `0x107396C`, ctor `0x669BE0`, set `0x669C30`) [verified]:
+
+| Field | Meaning |
+|---|---|
+| `+0x04` | tree |
+| `+0x08` | parent quadtree node of `+0x0C` |
+| `+0x0C` | quadtree node (0 = empty quadrant under an internal node) |
+| `+0x10` | cost multiplier (cached, §5.4) |
+| `+0x14` | side length of the node's square ("scale") |
+| `+0x18` | packed: bits 0-11 ix, 12-15 level+4, 16-27 iz, 28-31 depth |
+| `+0x1C` | byte: shape (sub-cell 0..84); bits 8-31: cache key |
+| `+0x20` | byte: class; bits 8-9 quadrant (child index in parent); bit 10 (`0x400`) "neighbours not yet expanded" |
+
+Child index k: dx = k & 1, dz = k >> 1 (table `0xFEED3C`: (0,0), (1,0), (0,1), (1,1)) [verified]. Descending into an internal node: ix' = 2·ix + dx, iz' = 2·iz + dz, scale' = scale·0.5, depth+1, node' = child k (may be 0), quadrant = k [verified `0x66A040`]. Descending inside a leaf only changes the shape: shape' = `childShape[shape][k]` [verified]. Shape tables (identical copies at `0xFED500/0xFED7A8`, `0xFEE118/0xFEE3C0`, `0xFEED98/0xFEF040`) [verified file read]:
+
+| Shapes | Offset (x, z) in node units | Size |
+|---|---|---|
+| 0 | (0, 0) | 1 |
+| 1-4 | k = shape−1: (0.5·dx, 0.5·dz) | 0.5 |
+| 5-20 | 4×4 grid, row-major by parent quadrant pairs (5:(0,0) 6:(.25,0) 7:(.5,0) 8:(.75,0) 9:(0,.25) … 20:(.75,.75)) | 0.25 |
+| 21-84 | 8×8 eighths | 0.125 |
+
+`childShape` (`0xFEE518`, stride 16): 0→1,2,3,4; 1→5,6,9,10; 2→7,8,11,12; 3→13,14,17,18; 4→15,16,19,20; 5..20 → the eighths (5→21,22,29,30 … 20→75,76,83,84); 21+ → none. `parentShape` (`0xFEEA68`) and `parentQuadrant` (`0xFEEBC0`) are the inverse [verified].
+
+Cell rectangle: minX = (ix + offX[shape])·scale + tree.minX; maxX = minX + size[shape]·scale; same for z with iz and tree.minZ; centre = min + size·scale·0.5 [verified `0x662BC0`, `0x662E80`, `0x662C00`, `0x662EC0`, `0x662C30`, `0x662C80`].
+
+**Final cell** (a search cell): node = 0, or shape ≥ 21, or (node kind ≠ 1 and the node's mask bit `shape+3` is set) [verified `0x66AC60`, `0x66B6E0`, `0x669D40`]. An internal node is never final.
+
+Cell object (0x3C bytes, "AStarNodeTable" entry, created by `0x61C2C0` -> `0x61BEC0`): the 0x24-byte position at `+0x00`, refcount object `+0x24/+0x28`, hash links `+0x2C`, key `+0x30/+0x34`, graph node `+0x38` [verified]. Key (`0x669FF0`): k0 = ix | iz<<16 | depth<<12 (packed from `+0x18`), k1 = shape | (level+4)<<8 | tree id<<12; bucket = (k0 xor k1) mod 10007 [verified `0x664370`]. On creation the graph node's entry point is the cell centre, its level bits copied from the cell, and `0x400` set [verified `0x66BC30`, `0x61C2C0`].
+
+### 3.3 A\* nodes
+
+Common layout (base ctor `0x61B380`) [verified]:
+
+| Field | Meaning |
+|---|---|
+| `+0x04` | u16 refcount |
+| `+0x08..+0x10` | explicit neighbour vector ("cAStarGraphNode/mNeighborNodes"), insertion order, erase keeps order (`0x61B740` append, `0x61B6D0` erase) |
+| `+0x18` | parent |
+| `+0x1C` | cell (0 for none) |
+| `+0x20` | g |
+| `+0x24` | f |
+| `+0x28, +0x2C` | entry point x, z |
+| `+0x30` | low u16 generation stamp; bits 16-19 level+4; bits 20-21 state (0 new, 1 open, 2 closed); bit 22 fixed position |
+| `+0x34` | open-list bucket index |
+| `+0x38, +0x3C` | bucket links prev, next |
+
+Start node: fixed position, `+0x40` = −999.0, `+0x44` = 1.0. Goal node: `+0x40` u16 stamp seen, `+0x44` score, `+0x48` goal index, `+0x4C` byte "stamp saved", `+0x4D` byte disabled [verified ctors].
+
+Vtable slots (offsets) [verified file read of the three vtables and the stubs `0x7EAEA0` true, `0x620D60` false, `0xF626F0` this, `0x5BFB90` null]:
+
+| Slot | Graph `0xFEA080` | Start `0xFEABD0` | Goal `0xFE9AD0` |
+|---|---|---|---|
+| `+0x04` detach | `0x61B440` | `0x61EC90` | `0x61EC90` |
+| `+0x08` add neighbour / `+0x0C` remove | `0x61B740` / `0x61B6D0` | same | same |
+| `+0x10` is goal | false | false | true |
+| `+0x14`, `+0x18` goal self | null | null | this |
+| `+0x1C` is start | false | true | false |
+| `+0x20`, `+0x24` start self | null | this | null |
+| `+0x28` is terminal | false | true | true |
+| `+0x2C` expand | `0x61AF40` | same | same |
+| `+0x30` edge cost into this node | `0x61AF80` | `0x61AF80` | `0x61AD90` |
+| `+0x34`, `+0x38` | `0x61B010` (cell multiplier, else 1.0; not used by the search loop) | same | same |
+| `+0x3C` per-search reset | `0x61B170` | `0x61B170` | `0x61ACD0` |
+
+Reset `0x61B170`: state 0, g = f = 0, parent released, bucket fields 0, and sets `0x400` on its cell; position and the fixed bit are kept. Goal reset `0x61ACD0`: base reset, then the first time it saves the stamp; if a later generation resets it again, `+0x4D` = 1 and its cost becomes FLT_MAX (goal nodes are single-search objects) [verified].
+
+### 3.4 Search object Q and open list
+
+Q is the planner's only A\* object, `P+0xBC` (0x9C90 bytes; docs/18): `+0x08..+0x10` target point, `+0x14` result vector (node pointers, start first), `+0x18` open list, `+0x1C` result goal index (−1 on failure), `+0x24` inserted-node counter, `+0x28..+0x9C84` cell hash table [verified `0x61E360`, `0x61E500`, `0x61C020`].
+
+Open list (`Q+0x18`): `+0x04` vector of 12-byte buckets `{head, tail, end}`, `+0x14` lowest non-empty index (−1 empty), `+0x18` highest used index (−1 empty) [verified `0x61DF50`, `0x62BD60`, `0x61BAF0`].
+
+### 3.5 Lot search context X
+
+Built per `LotPlan_Inner` call: `0x6298F0` initialises it, then [verified `0x63F7B6..0x63F828`]: `+0x40` route options (agent), `+0x44` P, `+0x48` → heuristic object at `X+0xA0` (vtable `0xFEBF48`, slot 0 `0x61ECD0`), `+0x4C` = 0, `+0x50` flags = caller flags | `0x10000` (| `0xF` in obstacle mode, docs/93 E4; | `0x2000000` when the start and goal points disagree in the `Lot_RoomLookup` height test against `0xAB3380`, only for lots with byte `+0x4B0` set; decompile of `0x63F6E0`), `+0x54` lot object.
+
+Flag bits of `X+0x50` read by this search [verified reads]:
+
+| Bit | Effect |
+|---|---|
+| `0x1, 0x2, 0x4, 0x8` | turn blocked classes ≤ 4 / 6 / 8 / 10 (highest set bit wins) into penalised walkable (§5.3) |
+| `0x10` | walkable non-1 classes get multiplier 1.0 |
+| `0x20` | +50 per extra blocking type in a penalised cell; +50 to enter a penalised cell from a normal one |
+| `0x100` | any multiplier > 1.0 makes the cell blocked (class 10) |
+| `0x80000` | retry mode: footprint types 0x13 and 0x18 block (class 12) |
+| `0x100000` | node cap 0x40002 instead of 64,000 |
+| `0x200000` | small-cell clearance test (§5.3) |
+| `0x2000000` | footprints of type 0x1E ignored; also defeats the class cache (§5.4) |
+| `0x10000` | always set by `LotPlan_Inner`; no reader in this search [verified absence in the functions of this doc] |
+
+## 4. From a point to a cell
+
+`RoomGraph_NodeFor 0x6320D0(lot, point)`: lot must be in the lot table, level tree must exist, then `AStarNode_Get 0x664B10` on the tree: `0x663900` descends from the root [verified]:
+
+1. Point outside [minX, maxX) × [minZ, maxZ) → no cell.
+2. Start at root: ix = iz = 0, depth 0, scale = tree `+0x38`, shape 0.
+3. Loop: if node = 0 → stop. If node is a leaf and the cell is final → stop. Child k = (x ≥ centreX ? 1 : 0) + (z ≥ centreZ ? 2 : 0); descend.
+4. Find-or-create the cell in Q's table.
+
+A point exactly on a split line goes to the higher child [verified decompile of `0x663900`: the child is chosen with "centre ≤ coordinate"].
+
+## 5. Cell class and multiplier
+
+### 5.1 One footprint
+
+Slots of the footprint's outer vtable used here [verified, all 9 classes of docs/82 §3.1]: `+0x0C` type (byte `fp+0x35`, `0x624450`), `+0x08` class(options, subIndex), `+0x04` multiplier(options, subIndex), `+0x28` "ignore" (false except `0xFEAE08`: byte `fp+0x48`), `+0x60` applies to agent (always true, `0x9C1B00`), `+0x84` object id (via `+0x7C`), `+0x34` rectangle overlap test (`0x80F0D0`, `0x80B4F0`).
+
+| Class (outer vtable) | Class slot | Multiplier slot |
+|---|---|---|
+| base and `0xFEBE38`, `0xFEB5F8`, `0xFEB720`, `0x1020AE8` | `0x807090`: 0 if the agent's ignore list (options `+0x28` object, list `+0x38..+0x3C` of ids) holds this footprint's object id; if `fp+0x20` has allow/deny lists (`0x946E70`): 6 when the agent passes `0x946E90`, else 0; otherwise byte `fp+0x34` | `0x806F70`: 1.0 if the agent's own object id (options `+0x08/+0x0C`) equals `fp+0x14/+0x18`, else float `fp+0x1C` |
+| `0xFEBBC0` (object footprints) | `0x80F840`: byte `fp+0x34` only if options `+0x08/+0x0C` equals `fp+0x40/+0x44` and option bit `0x1000000` (word 1) is clear; else 0 | `0x80F7D0`: `fp+0x1C` under the same test, else 1.0 |
+| `0xFEBA98` | `0x807090` | `0x620DC0`: `fp+0x1C` |
+| `0xFEB848` | `0x80C300`: with options, 0 when (`fp+0x41 & 1`, agent kind `options & 0xCF00` = `0x300`, option `0x10000` clear) or (`fp+0x41 & 2` and option `0x20000`) or (`fp+0x41 & 0xC` = `0xC`); then by sub-index: 0 → 8, 1 → byte `fp+0x34`, 2 → 8, other → 0 | `0x80C3D0`: 1.0 when (`fp+0x41 & 2` and option `0x20000`) or sub-index is 0 or 2, else `fp+0x1C` |
+| `0xFEB970` | `0x8066C0`: 0 for the agent's own object, else byte `fp+0x34` | `0x80C3D0` |
+| `0xFEBD10` | `0x807B70`: types 0x1A/0x1B → 0 under option `0x20000000`; type 0x1E → 10 unless option test (2,0,1) or `0x10000000`; else base | `0x807C20`: type 0x1E → FLT_MAX under the same test; else base |
+| `0xFEAE08` | `0x6119F0`: 0 | `0x620DC0`: `fp+0x1C` |
+
+(Option tests are `RoutingOptions_Test 0x81C880`: words `+0x28/+0x2C`, or `+0x30/+0x34` when the third argument is set.)
+
+### 5.2 One cell from its entries
+
+For a final cell with a leaf node and shape 0 (`0x6681E0`), with an internal node (`0x668C40`: max over children, recursive), or a leaf sub-cell (`0x667DB0`: only entries whose 64-bit mask has bit `bitOfShape[shape]` (table `0xFEDE48`) set) [verified]:
+
+1. class = 0, mult = 1.0, any = false.
+2. For each entry with a footprint fp, skip it when the agent's ignore list holds fp's object id, or fp `+0x28` is true; in the generic case (step 3) also when fp is the agent's own object (options `+0x08/+0x0C` = fp id).
+3. By type: **0x16** → remember (class, mult) of this entry (last one wins), any = true. **0x0A** → same, second slot. **0x1F** → any = true, and remember "keep class 2". **0x1E** with flag `0x2000000` → skip. Otherwise: c = class slot, m = multiplier slot; in retry mode (`0x80000`) types 0x13/0x18 give c = 12, m = FLT_MAX; type **0x14** gives c = 1, m = 100,000 unless the agent has option `0x1004`; class = max(class, c) (signed), mult = max(mult, m), any = true.
+4. Masked path only: an entry with `+0x10` bit `0x800` sets (class, mult) from that entry and ends the scan; bit `0x400` marks any = true without the generic max.
+5. After the scan: if a 0x16 entry was seen, class = max(class, c16), mult = max(mult, m16); else if a 0x0A entry was seen, the same with it.
+6. If class = 2 and no 0x1F entry: class = 0.
+7. If class not in {0, 1, 13}: mult = FLT_MAX.
+8. If no entry applied (any = false), or the node is 0: class = tree default (`+0x2C`), mult = tree `+0x30` when that class is walkable, else FLT_MAX; with no tree: class 12.
+
+### 5.3 Context adjustment (`QuadTreeCellPos_C 0x66B090`)
+
+After §5.2 (class starts at 12 with mult FLT_MAX when nothing sets it) [verified]:
+
+1. If `X+0x4C` < 2, or = 13, or < class (the normal case; `LotPlan_Inner` sets `X+0x4C` = 0): if flags `0xF` is non-zero, let t = 10, 8, 6, 4 for the highest of bits 8, 4, 2, 1; if class ≤ t (signed) → **penalise**. Else, if flag `0x10` and class in {0, 13}: mult = 1.0.
+   Otherwise (`X+0x4C` ≥ 2, ≠ 13, ≥ class): `X+0x4C` = class; walkable → the `0x10` rule; else penalise.
+2. **Penalise:** mult = 1.0 (class ≤ 4), 2.0 (5-6), 3.0 (7-8), 400.0 (≥ 9); class = 13. With flag `0x20` and a node, if the leaf has more than one entry (`0x626360`) and the number of distinct blocking footprint types in this sub-cell (`0x669530`, bit count) is n > 1: mult += 50·(n − 1).
+3. **Small-cell clearance** (flag `0x200000`, class walkable, shape ≠ 0, has a parent, size·scale < 0.5): collect the leaf's footprints (`0x669850`/`0x669B90`); a footprint that is the agent's own object or of type 9, 0x12, 0x13 or 0x18 ends the test with "keep"; a footprint whose every sub-class is walkable is skipped; types 1 (unless ignored), 0x0C, 0x0D, 0x10, 0x11, 0x15, 0x17, 0x1D count if their rectangle test overlaps the cell grown upward (`0x66A380`) until its side ≥ 0.5. Any count and no "keep" → class 10, mult FLT_MAX.
+4. Flag `0x100` and mult > 1.0 → class 10.
+5. Class 1 cells clear their cache key (recomputed on every use).
+
+Walkable = class 0, 1 or 13 (`0x620CA0`) [verified].
+
+### 5.4 Cache
+
+`mult(cell, X)` (`0x66B670`) and `class(cell, X)` (`0x66B600`) recompute when `X+0x50` differs from the key `cell+0x1C >> 8` (24 bits; with no context the key is `0x2000000`) [verified]. Because only 24 bits are stored, a context with any flag above bit 23 (for example `0x2000000`) recomputes on every call: cost only, not answers. Cells die at the Q reset at the start of each hierarchical plan, so a class never leaks across agents [verified `0x65E345`].
+
+## 6. Neighbours
+
+### 6.1 When
+
+A popped node gets its quadtree neighbours only if it is neither start nor goal, has a cell, and the cell's `0x400` bit is set (cleared on use, set again by the next generation's reset) [verified `0x61E777..0x61E7B9`, `0x66BFD0`]. Then, for each neighbour cell in order, if its node differs from this one: `NodeState(neighbour, parent = this)` (§8.2). Afterwards the node's explicit neighbours (start/goal links, `0x61AF40`) are relaxed in vector order, skipping its own parent [verified].
+
+### 6.2 Which (`0x66B9C0`)
+
+For side d = 0, 1, 2, 3 (−z, +x, +z, −x), with climb set S_d, mirror M_d and edge children E_d [verified call arguments `0x66BA6A..0x66BB31`]:
+
+| d | Side | S_d (climb while quadrant in) | M_d (k → k') | E_d (c1, c2) |
+|---|---|---|---|---|
+| 0 | −z | {0, 1} | 0→2, 1→3, 2→0, 3→1 | (2, 3) |
+| 1 | +x | {1, 3} | 0→1, 1→0, 2→3, 3→2 | (0, 2) |
+| 2 | +z | {2, 3} | 0→2, 1→3, 2→0, 3→1 | (0, 1) |
+| 3 | −x | {0, 2} | 0→1, 1→0, 2→3, 3→2 | (1, 3) |
+
+1. **Climb** (`0x66B8D0`): if the cell has no parent and shape 0, there is no climb (cur = cell, empty path). Else go to the parent (sub-cell: parent shape; shape 0: parent node, ix and iz halved after removing dx/dz, scale doubled) and push the cell's quadrant; while cur has a parent node and the last pushed quadrant is in S_d: push cur's quadrant, go up.
+2. **Mirror down** (`0x66AC60`): while the path is not empty and cur is not final: descend into M_d[last pushed quadrant], pop.
+3. **Collect** (`0x66B6E0`): stack = [cur]; while the stack is not empty: pop; if final, find-or-create its cell and append it to the output; else push child c1, then child c2 (so the c2 side is visited first).
+
+Resulting order: sides −z, +x, +z, −x; along a side the cells come from the +x end (sides −z, +z) or the +z end (sides +x, −x) first, depth first [verified]. Cells are listed even when blocked; the cost rejects them (§7). No diagonals.
+
+### 6.3 Border quirk
+
+When the climb reaches the root while the last quadrant is still in S_d (the cell lies on the tree's border on side d), the mirror step still runs and lands in the sibling on the opposite side, so the "neighbour" on side d is a cell from side d + 2 (a duplicate of a real neighbour when that sibling is final, otherwise non-adjacent cells of its far row) [verified control flow; effect inferred, I-98-6]. A replacement must reproduce this if real trees put walkable cells on the root border; the offline check in §13 decides.
+
+## 7. Costs
+
+All costs are lot-local units (metres) times multipliers; INF threshold = 1.7014117e38 (`0x11580F4`, `0x11585D4`), FLT_MAX = 3.4028235e38 [verified].
+
+### 7.1 Edge into a cell node (`0x61AF80` -> `0x66C0C0`)
+
+Inputs: target cell C (of node N), parent node P with entry point p, Q's target point T, fixed bit of N. Output: entry point e of N and the cost [verified]:
+
+1. P = none: e = N's point, cost 0.
+2. P is terminal (start or goal node): e = N's point if fixed, else p clamped into C's rectangle; cost = |e − p| · mult(C).
+3. P has no cell: e = N's point if fixed, else C's centre; cost = |e − p| · mult(C).
+4. Otherwise (P's cell D):
+   - **Type gate:** if C's node has a footprint of type 0x18 that applies (`0x6685B0`/`0x668DB0`) and overlaps C's rectangle, and D does not have an applying type-0x13 footprint overlapping D's rectangle → cost FLT_MAX (rejected).
+   - **Entry point** (if not fixed): zGap = max(minZ(D) − maxZ(C), minZ(C) − maxZ(D)), xGap the same in x. If zGap ≥ xGap (cells stacked in z): ez = minZ(C) + 0.01 if minZ(C) > centreZ(D), else maxZ(C) − 0.01; span = [max(minX(C), minX(D)) + 0.01, min(maxX(C), maxX(D)) − 0.01]; x = T.x; if ez lies between centreZ(D) and T.z (inclusive) and |T.z − p.z| > 1e-4: x = p.x + (T.x − p.x)·(ez − p.z)/(T.z − p.z); ex = lo if x ≤ lo, else hi if x ≥ hi, else x. Else (side by side in x): the same with x and z swapped.
+   - **Cost** (`0x66BCE0`, this = C, other = D): mD = mult(D), mC = mult(C); either > INF → FLT_MAX. t = 0 if C = D; else the first of: e.x > maxX(D) and e.x ≠ p.x → t = (e.x − maxX(D))/(e.x − p.x); e.x < minX(D) → (e.x − minX(D))/(e.x − p.x); e.z > maxZ(D) → (e.z − maxZ(D))/(e.z − p.z); e.z < minZ(D) → (e.z − minZ(D))/(e.z − p.z); clamp t to [0, 1]. cost = (t·mC + (1 − t)·mD)·|e − p|; + 50.0 when C's class is 13, D's class < 2 and flag `0x20`.
+
+Constants: 0.01 (`0x106D6CC`), 1e-4 (`0xF988E8`), 50.0 (`0xFEED90`) [verified].
+
+### 7.2 Edge into a goal node (`0x61AD90`)
+
+e = goal point. Disabled goal → FLT_MAX. No parent → 0. Goal with a cell: |e − p| · mult(goal cell); without: |e − p| [verified].
+
+### 7.3 Edge into a start node
+
+Start nodes are fixed; the cost path is §7.1 with N = start (only reached when a cell node re-relaxes an open start; it can never beat g = 0) [verified].
+
+### 7.4 Heuristic
+
+h(N) = sqrt((N.x − T.x)² + (N.z − T.z)²) (`0x61ECD0`, called as `X+0x48` slot 0 with x, z, level, g, &T; level and g unused) [verified]. f = g + h.
+
+## 8. The search (`QuadTreeCellAStar 0x61E500`)
+
+### 8.1 Call
+
+thiscall on Q with (X, start set, target T, threshold, unused, stamp flag). The wrappers pass the stamp flag 0, so `AStarSearch_StampReader 0x61C9B0` never runs here [verified `0x633593`, `0x632C1A`].
+
+### 8.2 NodeState (`AStarSearch_NodeState 0x61E030`): insert or relax N from parent P
+
+1. If N's stamp ≠ the global generation (u16 at `0x11580C4`): N's reset slot, then stamp = generation.
+2. State new: if P is given: (c, e) = N's cost slot from P (§7); reject if c ≥ INF; g = c + P.g; reject if g ≥ INF; parent = P; if not fixed, N's point = e; N.g = g. If P is none: parent none, g = 0. Then h at N's (new) point; f = g + h; reject if f > INF (strict); state = open; insert (§8.3); Q`+0x24` += 1.
+3. State open and P given: (c, e) from P; reject if c ≥ INF; g = c + P.g; h at N's **current** point (not e); f' = g + h; only if N.f > f' (strict): parent = P, point = e (if not fixed), f = f', g = g, update (§8.3).
+4. State closed: nothing (no reopen).
+
+Note the open-state quirk: the new f uses h at the old entry point while the point moves to e [verified `0x61E1FD..0x61E28A`].
+
+### 8.3 Open list order and ties
+
+- Bucket b = trunc(f), clamped to [0, 49999] (`0xC350`) [verified `0x61DF56`].
+- **Insert** (`0x61DF50` -> `0x61B880`): walk the bucket from the head while node.f > cur.f; insert before the first cur with cur.f ≥ node.f; so a new node precedes every node of equal f.
+- **Update** (`0x61DFB0`): same bucket and not head: walk backward while prev.f > node.f and move N right behind the first prev with prev.f ≤ node.f, so it follows nodes of equal f; head: no move. Different bucket: remove (`0x61BC90`) and insert as above.
+- **Pop:** head of bucket min; if the bucket empties, min advances to the next non-empty bucket up to max, else min = max = −1 (`0x61BAF0`).
+
+Result: strict best-first on f; ties go to the most recently inserted node, except nodes moved up inside a bucket, which queue behind equals [verified].
+
+### 8.4 Loop and termination
+
+1. Init (`0x61E360`): generation += 1; T = target; open list emptied; result vector cleared; every start node in the start set, in ascending pointer order (red-black set `0x61C1E0`), gets NodeState(start, none).
+2. While open list not empty: pop N; state = closed.
+   - If N is a goal node: if best is none or N.score > best.score: best = N, and if |best.score − threshold| ≤ 2^-16 (`0xFEA55C`) → stop.
+   - If Q`+0x24` ≥ cap (64,000; 0x40002 with flag `0x100000`) → stop.
+   - If N is neither start nor goal and has a cell: quadtree neighbours (§6).
+   - Explicit neighbours of N (§6.1).
+3. Best goal found → success: Q`+0x1C` = best's goal index, path = best, parent, … up to and including the first start node, reversed to start-first (`0x61DD40`). Else Q`+0x1C` = −1, failure [verified `0x61E6E2..0x61E805`].
+
+The cap counts inserted nodes (state new → open), not pops [verified].
+
+## 9. The wrappers
+
+### 9.1 `InRoomPlan`
+
+1. Lot not in the table or `FindLotById` fails → 1.
+2. startRoom = `Lot_RoomIdAtPoint 0x624780` (room id + 16, or level + 4 outside rooms, −1 none). `0x632460`: for each portal of startRoom whose level tree exists: find its footprint; if its class ≠ (locked ? 8 : 0), remove it from the tree, set the class, re-insert (portal lock refresh, docs/92; quadtree write, docs/81).
+3. startCell = cell at the start point.
+4. Loop (at most twice):
+   - Start walkable? (cell exists and class walkable). If not and no-nudge → 1. If not: **nudge**: for i = 0..63: ring r = i/8 + 1, radius = r·0.5, or 2^r·0.5 when `options & 0xCF00` is 0x4100, 0x4200 or 0x4300; angle = (i mod 8)·π/4; candidate = (start.x + sin(angle)·radius, start.z + cos(angle)·radius, start.level); if its cell is walkable: remember the first such cell from any room; if the candidate's room = startRoom, take it and stop. After 64 tries take the same-room cell, else the first any-room one, else → 1.
+   - If the cell has a node: unless fixed, set the cell node's point to the start point; make the start node at the **original** start point (fixed), link start ↔ cell node, start's cell = this cell, put it in the start set. No start node → code 2.
+   - **Goals**, in vector order with index k: cell at the goal point; if it has a node: unless fixed, the cell node's point = goal point; make goal node (point, index k, score); if the cell is walkable: link goal ↔ cell node, keep the node; and if score > best (strict, best starts at −FLT_MAX) and (goal room = startRoom or any-room flag): best = score, bestPoint = goal point. Goals OK = some walkable goal and best ≠ −FLT_MAX; else code 4.
+   - **Target and threshold:** if threshold > best, or the primary goal point's cell is not walkable: target = bestPoint, threshold = best; else target = primary goal point.
+   - Search (§8). Success: goal index out, emit nodes (§10.1). Failure: code 5.
+   - Detach and release the start and goal nodes (they unlink themselves from the cell nodes).
+   - If success, or already retried: restore `X+0x50`, return. Else set `0x80000`; if the (nudged) start cell is walkable under the new flags, return the failure; otherwise run the loop again with `0x80000` (so a start inside a type 0x13/0x18 area is nudged out and searched again) [verified].
+
+### 9.2 `InRoomPlanToPoint 0x632630`
+
+Same as §9.1 with: room from the start point; nudge radius always r·0.5 and only same-room cells (no any-room fallback); one goal node at the target point, index 0, score 1.0, made only if that cell is walkable (else code 4); target = the point; threshold 1.0 [verified].
+
+## 10. Output
+
+### 10.1 The 64-byte search nodes (`0x62A470`, thiscall on P)
+
+One node per path element, start first, appended to the path vector [verified `0x62A5A0..0x62A72A`]:
+
+| Off | Content |
+|---|---|
+| `+0x00` | entry point x (lot-local here) |
+| `+0x04` | −100.0 (`0xFEAFA8`) |
+| `+0x08` | entry point z |
+| `+0x0C` | s16 level ((`+0x30` >> 16) & 0xF) − 4 |
+| `+0x0E` | u16 flags = 0 |
+| `+0x10` | g (cumulative cost, multiplier units) |
+| `+0x14` | −999.0 (start node: its `+0x40`, also −999.0) |
+| `+0x18` | 1.0 (start node: its `+0x44`, also 1.0) |
+| `+0x1C` | type: 6 start, 7 goal, 0 cell |
+| `+0x20, +0x24` | 0 (globals `0x1158260/4`) |
+| `+0x28` | 0 |
+| `+0x2C` | `0xB828` (global `0x115826C`, initialised data, no absolute writer) |
+| `+0x30, +0x34` | 0 (globals `0x1158270/4`) |
+| `+0x38` | 0 |
+| `+0x3C` | not written: stale stack |
+
+### 10.2 What the lot layer does with them
+
+- **Same room** (`LotPlan_Inner`, `0x63FBFC..0x63FD05`): nodes go straight into the result path.
+- **Single directed goal** (exactly one goal record with a non-zero direction): before the search the goal is moved 0.125 m (`0xFE8278`) back along its direction if the segment test `0x6672E0` from the goal to that point (radius 0.001) is clear; after success the last node's type is set to 0 and a copy moved forward again by 0.125·direction (type 7, same g) is appended [verified `0x63FC70..0x63FC9F`].
+- **Internal portals** (`DAT_0115824c` = 1 in the file): `0x632150 -> 0x62FBE0` replaces runs of type-0 nodes near an internal portal of their room with a type-2/type-3 portal pair (docs/92).
+- **World space** (`0x62F140`): every node goes through the lot transform (`0x62ECD0`), y set to −100.0; nodes on the lot's level of type ≠ 2, 3 get `+0x0E` |= 0x10 (outside the lot rectangle), else |= 8 (within 1.0 of its edge), else |= 4 (within the routing world margin `world+0x24`).
+- **Several rooms:** legs from `0x632630` and the last `InRoomPlan` are stitched with portal nodes (types 2, 3) by `LotPlan_Inner` (docs/92); each leg's own nodes are as in §10.1.
+
+## 11. Reimplementation sketch
+
+<!-- docs-code: ok -->
+```text
+inroom_plan(lot, level tree, ctx, start, primary, thr, goals, flags):
+  room0 = room_at(start)
+  refresh_portal_locks(room0)                       # docs/92; sim thread or snapshot answers
+  repeat at most twice:
+    cell0 = cell_at(start)
+    if not walkable(cell0):
+      if no_nudge: return 1
+      cell0 = nudge(start, room0, ctx)  or return 1   # 64 tries, sin for x, cos for z
+    S = start_node(start, fixed) linked to node(cell0)
+    G = []; best = -FLT_MAX; bestPt = none
+    for k, g in goals:
+      c = cell_at(g); n = goal_node(g, k, g.score)
+      if c and walkable(c):
+        link n to node(c); G.append(n)
+        if g.score > best and (room_at(g) == room0 or any_room): best, bestPt = g.score, g.pos
+    if no walkable goal or best == -FLT_MAX: code = 4
+    else:
+      if thr > best or not walkable(cell_at(primary)): T, th = bestPt, best
+      else: T, th = primary, thr
+      ok, path, gi = astar({S}, T, th, cap(flags))
+      code = 0 if ok else 5
+    detach S and G
+    if code == 0 or retried: return code
+    flags |= 0x80000; retried = true
+    if walkable(cell0): return code
+
+astar(starts, T, th, cap):
+  gen += 1; open = bucket queue; inserted = 0; best = none
+  for s in starts by address: open_insert(s, g=0, f=h(s))
+  while open not empty:
+    n = pop_min(open); closed(n)
+    if n is goal and (best is none or n.score > best.score):
+      best = n
+      if abs(best.score - th) <= 2**-16: break
+    if inserted >= cap: break
+    if n is cell node and first expansion this generation:
+      for c in neighbours(cell(n)) in side order -z,+x,+z,-x, high end first:
+        if node(c) != n: relax(node(c), n)
+    for m in n.explicit_neighbours in order, except n.parent: relax(m, n)
+  return best is not none, chain(best .. first start) reversed, best.index
+```
+
+## 12. Mapping to the docs/93 contract
+
+| Contract item | What decides it here | Exact match needs |
+|---|---|---|
+| Status | §9 codes 1/2/4/5 and the retry rule | the class model (§5) bit for bit, the nudge, the goal filter |
+| Chosen goal | best = strictly higher score in pop order; stop at threshold ± 2^-16 | f order with the tie rules of §8.3 and the open-state quirk of §8.2 |
+| Start | always the wrapper's start point; the nudge only picks the cell | — |
+| Subpath signature | in-room nodes are types 6/0/7 only, flags 0 until §10.2 | §10 post-passes |
+| Geometry | entry points of §7.1 (straight-line projection onto shared edges, 0.01 inside) | same decomposition (§3.2) and neighbour order (§6.2); a different cell split gives a different polyline |
+| Length | g of the last node is cost, not length; length comes from the builder (docs/93 §4.3) | — |
+| Shadow `G-tie` | two goals of equal score reached at equal f | tie rule §8.3 |
+
+Effort (Claude with Rodney): the search, cell model and wrappers as specified, with an offline A/B against the game's functions on dumped trees, about 4-6 days; the footprint class slots (§5.1) are the main risk because they read agent options and per-footprint lists that the snapshot must carry.
+
+## 13. Remaining unknowns and the check that closes each
+
+| # | Unknown | Why it matters | Check |
+|---|---|---|---|
+| U1 | Root-border mirror (§6.3): do real trees have walkable final cells on the root border? | spurious neighbours change paths and costs near lot edges | offline harness (docs/94 §4.4): dump each level tree after load, run the game's `0x66B9C0` on every border cell, compare with true adjacency |
+| U2 | `0xF7EDF6` is an import thunk (IAT `0xF956AC`); with the MSVC `_CIpow` convention (base loaded first, here 2.0, then the exponent r) the radius is 2^r·0.5, i.e. 1 to 128 m, for agent classes 0x4100-0x4300 | nudge radius for those agents | read the IAT name at `0xF956AC`, or run it in `tools/emu` with 2.0 and 3.0 |
+| U3 | Allow/deny lists of `fp+0x20` (`0x946E70`/`0x946E90` -> `0x81CEF0`) and the option bits by name | class 6 vs 0 for gated footprints | read `0x81CEF0` and the C# `RouteOption` enum (docs/91 part B list) |
+| U4 | `bitOfShape` table `0xFEDE48` beyond shape 23 and the producer of entry masks | masked sub-cell class | read the table to 85 entries and the mask writer in `LotQuadTree_ApplyInsert 0x665C50` |
+| U5 | Footprint rectangle tests `+0x34` (`0x80F0D0` -> `0x67CBF0`, polygon cache docs/82) | type gate (§7.1) and clearance (§5.3) | offline: call the game's slot on recorded footprints vs our polygon test |
+| U6 | Callers' flag words: which plans set `0x1-0x8`, `0x10`, `0x20`, `0x100`, `0x100000`, `0x200000` | the class model depends on them | count per flag value at `LotPlan_Inner` entry (read-set probe, docs/91 §6) |
+| U7 | Is `X+0x4C` ever non-zero for in-room searches (other `0x633FA0` callers)? | §5.3 step 1 else-branch | trace writers of `+0x4C` on the context in `0x633FA0` and `RoomGraph_FirstUse` |
+
+None of U1-U7 changes the algorithm's structure; each fixes a constant, a table or an input field.
+
+## 14. Names and ledger
+
+Appended to `tools/ghidra/symbols/ts3w-1.67.symbols.csv` (tag `<docs/98>`): `InRoomPlanToPoint 0x632630`, `InRoom_RefreshPortalLocks 0x632460`, `InRoom_EmitSearchNodes 0x62A470`, `LotPlanCtx_Init 0x6298F0`, `LotPath_ToWorldAndEdgeFlags 0x62F140`, `LotPath_InsertInternalPortals 0x62FBE0`, `Lot_RoomIdAtPoint 0x624780`, `InRoomHeuristic_Euclid 0x61ECD0`, `AStarGoalNode_Cost 0x61AD90`, `AStarGraphNode_Cost 0x61AF80`, `AStarGoalNode_Reset 0x61ACD0`, `AStarNode_Reset 0x61B170`, `AStarNode_Detach 0x61B440`, `AStarTerminalNode_Detach 0x61EC90`, `AStarNode_AddNeighbor 0x61B740`, `AStarNode_RemoveNeighbor 0x61B6D0`, `AStarOpen_Insert 0x61DF50`, `AStarOpen_Update 0x61DFB0`, `AStarBucket_InsertSorted 0x61B880`, `AStarBucket_MoveUp 0x61B910`, `AStarOpen_Remove 0x61BC90`, `AStarOpen_AdvanceMin 0x61BAF0`, `AStarOpen_Grow 0x62BD60`, `AStarSearch_ExtractPath 0x61DD40`, `QuadCell_EdgeCost 0x66C0C0`, `QuadCell_SegmentCost 0x66BCE0`, `QuadCell_Multiplier 0x66B670`, `QuadCell_Class 0x66B600`, `QuadCell_Neighbours 0x66B9C0`, `QuadCell_ClimbToSideAncestor 0x66B8D0`, `QuadCell_MirrorDescend 0x66AC60`, `QuadCell_CollectSideCells 0x66B6E0`, `QuadCell_ExpandNeighbours 0x66BFD0`, `QuadCell_InitNodeAtCentre 0x66BC30`, `QuadCell_Key 0x669FF0`, `AStarCellTable_Find 0x664370`, `QuadCellPos_Parent 0x66A220`, `QuadCellPos_Set 0x669C30`, `QuadCellPos_ctor 0x669BE0`, `LotQuadTree_CellAtPoint 0x663900`, `QuadLeaf_ClassFromEntries 0x6681E0`, `QuadNode_ClassFromChildren 0x668C40`, `QuadLeaf_ClassFromMaskedEntries 0x667DB0`, `QuadLeaf_CountBlockingTypes 0x669530`.
+
+Ledger rows `I-98-1` .. `I-98-12` in docs/51 §31.
