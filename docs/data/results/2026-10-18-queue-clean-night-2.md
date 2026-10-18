@@ -33,3 +33,15 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-p1b | 03:56 (11:56) | 13.3 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2204.2/1819.3/1500.9 -> 2362.2/2140.1/1148.8 | asyncStarted +14734, asyncRefused +60, asyncCollected +14729, asyncDropped +4, asyncUs +82998001, asyncMaxUs +212186, asyncPumpUs +49896858, asyncPumpWaits +9575, asyncRefusedM1Pending +54, asyncBackoffs +6, asyncQueueFull +6, asyncQueueMax +5 | Probe P1b observe (0.14.0, counters v32): gate-12/gate-0 waits by second frame, T-L3 portalRef, T-L5 caSimInJob; pass = node tools/harness/p1b-report.ts PASS on both checks, ltQlHeldBlock 0, 0 watchdog lines, game alive |
+
+## 2026-10-18T05:21 UTC, build dc58451, jobs bp-ar-shadow
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-ar-shadow | 05:21 (13:21) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2216/1833.7/1500.9 -> 2354/2201/1020.8 | asyncStarted +16928, asyncRefused +52, asyncCollected +16925, asyncDropped +3, asyncUs +83640106, asyncMaxUs +191653, asyncPumpUs +51602179, asyncPumpWaits +9542, asyncRefusedM1Pending +47, asyncBackoffs +15, asyncQueueFull +5, asyncQueueMax +5 | Design A10 shadow (0.22.0, counters v40, docs/87 §5-§6): Kinds=7, KindsMode=0: the three Replan-family ICs run every START check, count would-be jobs (arShadow*) and plan synchronously. Pass = game alive, 0 watchdog lines, arReady 7, arMismatch = 0, arOrphan = 0, arStarted* = 0. Read with node tools/harness/p10-report.ts: arShadow vs arRefused/arActive per IC (refusals by reason in the log), arSyn |
+
+## 2026-10-18T05:35 UTC, build dc58451, jobs bp-g0ro-shadow
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-g0ro-shadow | 05:35 (13:35) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2237.1/1849.1/1500.9 -> 2360.6/2153.6/1148.8 | asyncStarted +16586, asyncRefused +60, asyncCollected +16578, asyncDropped +5, asyncUs +88350452, asyncMaxUs +234711, asyncPumpUs +53560987, asyncPumpWaits +10277, asyncRefusedM1Pending +51, asyncBackoffs +24, asyncQueueFull +9, asyncQueueMax +5 | Gate-0 fix shadow (0.21.1, counters v41, docs/86 §10): [ObstructedRO] Mode=0 Shadow=1, async + queue + D on. Pass = game alive, 0 watchdog lines, clock guard ok, orReady 1, orShadowRuns > 100, orShadowMismatch 0, ltQlHeldBlock 0, steerT4Bare 0, steerS7Foreign 0; report orFb* (state, QL busy, lot, cache, shape, tripwire) against orCalls |
