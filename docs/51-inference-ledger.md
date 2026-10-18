@@ -613,3 +613,15 @@ Same columns as §3. Static study only; the read-set probe of docs/91 §6 (not b
 | I-91-10 | 91 §1 | A plan writes its own inputs: lot-table inserts, lazy lot builds (`LotGraph_Build` via `RoomGraph_FirstUse`), deferred quadtree flushes, `ApplyLotUpdate`, water marks inside lazy builds | per-plan write counters (docs/91 §6 item 2) | read-set probe | small, non-zero; lazy builds mostly at the first plans per lot | print | verified paths; rates open |
 | I-91-11 | 91 §3.8 | The heightmap resource `0x2AD195F2` plus per-lot floor heights reproduces `Terrain_GetHeight` within the tolerance route following needs | offline sampler vs live `0xC6A540` answers logged for 1,000 points | read-set probe + offline | max error < 5 cm off floors | assert | inferred |
 | I-91-12 | 91 §2 | Static base data per world: R 0.74-1.17 MB (`0x05CD4BB3`), lot routing 12.5-27.0 MB (`0x046A7235`, version 5), walls 2.1-3.9 MB (`0x312E7545`), heightmap 4.7-8.4 MB (`0x2AD195F2`) | DBPF index of the installed `.world` packages (done) | static only | - | - | verified |
+
+## 35. Additions 2026-10-18 (docs/94 §7, [ProbeSnap] indirect-target sampler built in 0.23.0)
+
+Same columns as §3. Built and tested offline only (selftest, steerro-test); the rows wait for `bp-snap-probe` / `ip-snap-probe` (`tools/harness/queues/snap-probe.json`, report `tools/harness/snap-report.ts`).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-12 | 94 §7, 91 §4 | The 1,182 indirect call/jmp sites of the routing closure reach only targets the static maps already have (footprint classes, A\* node classes, RefPtr/allocator slots, RoutingJob, route options; docs/82, docs/91 §4) | `snap-report.ts` NEW targets over both logs | bp/ip-snap-probe | 0 NEW targets outside known vtable slots, or each NEW one mapped to a listed class | print | open |
+| I-94-13 | 94 §7 | No routing-closure site calls into code outside TS3W.exe (mod or EP DLLs, Mono-generated code) | `vcOutside`, `OUT=` lines | bp/ip-snap-probe | `vcOutside` 0 | assert | open |
+| I-94-14 | 91 §4 | The per-search callbacks `InRoomPlan` passes to `QuadTreeCellAStar` (search object `+0x10..+0x2C`) are a small fixed set | targets of the sites in `QuadTreeCellAStar` and its callees (`snap-report.ts --all`) | bp/ip-snap-probe | <= 8 targets per site, no overflow, all inside the routing ranges | print | open |
+| I-94-15 | 94 §7 | The sampler costs well under 2% of the sim (one exception dispatch per sampled hit, <= 16 hits per site per 30 s window) | `vcHits` x ~10 µs over the run; frame times vs `bp-env-on` / `ip-env-on` | bp/ip-snap-probe | `vcHits` x 10 µs < 1% of run time; frame times within noise | print | inferred |
+| I-94-16 | 94 §7 | Arming 90 s after start-up leaves every site's original bytes in place (no S3SS, S3PP or Frida hook rewrites a closure site later) | `vcSkipped` and `vcall skip` log lines | bp/ip-snap-probe | `vcSkipped` 0, no `vcall skip` lines | assert | open |

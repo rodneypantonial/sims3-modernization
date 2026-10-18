@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.22.2"
+#define TS3NATIVE_VERSION "0.23.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1369 int32 (v41).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1403 int32 (v43).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -750,8 +750,19 @@ struct Ts3nCounters {
     LONG slShadowDrop;               // +0x15B8, dry holds that dropped (reasons in slDrop)
     LONG slRefSwap;                  // +0x15BC, 1 = portal vtable 0xFED048 AddRef/Release are interlocked (ours, or P1b's thunks to ours)
     LONG slRelRetry;                 // +0x15C0, interlocked Release compare-exchange retries (another thread changed the count)
+    // v43 (0.23.0): [ProbeSnap] indirect call/jmp target sampler over the routing closure (vcall.cpp, docs/94 §7)
+    LONG vcReady;                    // +0x15C4, 1 = vectored handler in place and the sites armed (DelaySec after start-up)
+    LONG vcSites;                    // +0x15C8, sites in the table that decoded
+    LONG vcSkipped;                  // +0x15CC, sites rejected (decode, order) or dropped (bytes rewritten by another hook)
+    LONG vcHits;                     // +0x15D0, int3 hits handled (each one is an exception dispatch: the probe's cost)
+    LONG vcPairs;                    // +0x15D4, distinct (site, target) pairs seen
+    LONG vcOutside;                  // +0x15D8, of those, targets outside TS3W.exe (other DLLs, mods, heap code)
+    LONG vcOverflow;                 // +0x15DC, hits whose target did not fit (more than 8 per site)
+    LONG vcFaults;                   // +0x15E0, unreadable or null targets (site disarmed for good, the original ran)
+    LONG vcWindows;                  // +0x15E4, arming windows started
+    LONG vcArmed;                    // +0x15E8, sites armed now
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {42,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {43,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1946,6 +1957,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "lotsincos.cpp"
 #include "idcache.cpp"
 #include "verify.cpp"
+#include "vcall.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2024,6 +2036,7 @@ static void Run(HMODULE self) {
         ApplyD3dMultithreaded(ini);
         keepLog = ApplyLotSinCos(ini) || keepLog;
         keepLog = ApplyIdCache(ini) || keepLog;
+        keepLog = ApplyProbeSnap(ini) || keepLog;
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
     Log("done");
