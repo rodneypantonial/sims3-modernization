@@ -244,7 +244,7 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
     if (g_rgVf[site]) VfEnter(g_rgVf[site] - 1, slot);
     if (g_pvRg[site]) PvEnter(g_pvRg[site] - 1, slot);  // count only: no frame, *slot unchanged
     if (t_snapRun) {  // P4 clone run (docs/94 §12.4.3): pass through; site 8's trampoline still runs the T1 thunk
-        if (site == 3) P4Lazy();  // D4: a lazy LotGraph_Build on the copy
+        if (site == 3) P4Lazy();  // D4: a lazy LotGraph_Build in a clone run: P4Lazy stops the run before it (0.30.0, H20c)
         return;
     }
     Ts3nCounters& k = ts3native_counters;

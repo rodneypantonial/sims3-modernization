@@ -357,7 +357,9 @@ static LONG RpFpRefs(const u8* fp) {
 }
 
 // --- the clone ---
-struct RpLot { u64 key; u8* node; int nQ; u8* q[16]; DWORD liveQ[16]; bool stale, rooms; };
+// prefs: the portal references this lot copy holds (H20b, 0.30.0): one per non-null element of the lot graph's portal list +0x44,
+// its pending adds +0x54 and every room record's portal vectors +4 / +0x14, taken at the copy and released at RpLotFree
+struct RpLot { u64 key; u8* node; int nQ; u8* q[16]; DWORD liveQ[16]; bool stale, rooms; u8** prefs; int nPrefs; };
 struct RpClone {
     u8* p; u8* m; u8* dummyQ;
     DWORD* lotBk; DWORD lotN;
@@ -369,6 +371,43 @@ struct RpClone {
 };
 
 static u8* RpGraph(u8* node) { return node + 0x10; }
+
+// H20 (docs/109 §8.9, docs/94 §21.8): the lot graph and room vectors hold counted pointers to LIVE portal objects (vtable
+// 0xFED048: AddRef slot 0 = 0x64E8E0, Release slot +4 = 0x64E8F0, count +0x70, deleting slot +8 at a count <= 1; verified
+// disassembly, Steam 1.67). With g_rpPortalRefs (set by P4 once the interlocked pair is in the vtable, H20a) each lot copy
+// takes one reference per element it holds, so a sim-side Release (RemovePortals, a lot rebuild) never deletes a portal the
+// clone points at. Without it (P3-B audit only: nothing follows the pointers) no reference is taken. The calls go through
+// the element's own vtable, as the game's vector copy 0x9EC420 and release 0x5BF1E0 do.
+static bool g_rpPortalRefs;
+typedef LONG(__fastcall* RpRefFn)(u8* self, void*);
+static void RpPortalRefsTake(RpLot* l, u8* g) {
+    int n = 0;
+    const DWORD vecs[2] = {0x44, 0x54};
+    for (int v = 0; v < 2; v++) n += (int)((RpP(g + vecs[v] + 4) - RpP(g + vecs[v])) / 4);
+    for (u8* r = RpP(g + 0x90); r && r + 0x44 <= RpP(g + 0x94); r += 0x44) n += (int)((RpP(r + 8) - RpP(r + 4)) / 4 + (RpP(r + 0x18) - RpP(r + 0x14)) / 4);
+    l->prefs = n ? (u8**)RpAlloc(n * 4) : NULL;
+    if (!l->prefs) return;
+    auto take = [&](const u8* b, const u8* e) {
+        for (const u8* p = b; p && p < e; p += 4)
+            if (u8* pt = RpP(p)) {
+                ((RpRefFn)(uintptr_t)RpD(RpP(pt)))(pt, NULL);
+                l->prefs[l->nPrefs++] = pt;
+                InterlockedIncrement(&ts3native_counters.rpPortalRefs);  // per reference: a fault mid-way leaves the gauge right
+            }
+    };
+    for (int v = 0; v < 2; v++) take(RpP(g + vecs[v]), RpP(g + vecs[v] + 4));
+    for (u8* r = RpP(g + 0x90); r && r + 0x44 <= RpP(g + 0x94); r += 0x44) take(RpP(r + 4), RpP(r + 8)), take(RpP(r + 0x14), RpP(r + 0x18));
+}
+static void RpPortalRefsDrop(RpLot* l) {
+    __try {
+        for (int i = 0; i < l->nPrefs; i++) {
+            ((RpRefFn)(uintptr_t)RpD(RpP(l->prefs[i]) + 4))(l->prefs[i], NULL);
+            InterlockedDecrement(&ts3native_counters.rpPortalRefs);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.rpFaults++; }
+    RpFree(l->prefs);
+    l->prefs = NULL, l->nPrefs = 0;
+}
 static bool RpVecCopy(u8* g, DWORD off, DWORD elem) {  // vector begin/end/cap at g+off: our own copy of begin..end
     const u8* b = RpP(g + off);
     const u8* e = RpP(g + off + 4);
@@ -534,17 +573,23 @@ static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l) {
     memcpy(node, live, kRpNodeSz);
     *(DWORD*)(node + 0x190) = 0;
     u8* g = RpGraph(node);
-    if (!RpVecCopy(g, 0x44, 4) || !RpVecCopy(g, 0x54, 4) || !RpVecCopy(g, 0x64, 4) || !RpVecCopy(g, 0x74, 4)) RpFailW(x, RW_ALLOC, x.lot, 5);
+    // +0x64 holds 8-byte portal ids (pending removes, 0x639A80 walks it with sar 3), not pointers [verified disassembly]
+    const bool pv = RpVecCopy(g, 0x44, 4) && RpVecCopy(g, 0x54, 4);
+    if (!pv || !RpVecCopy(g, 0x64, 4) || !RpVecCopy(g, 0x74, 4)) RpFailW(x, RW_ALLOC, x.lot, 5);
     // rooms (P4, 0.29.0): the 0x44-byte room records +0x90 with their portal index list +0x24 and connectivity lists +0x34,
     // so a clone search reads no live room vector (docs/94 §16.5). shortcut: +0x24 / +0x34 copied as flat byte vectors; if
-    // +0x34 holds vectors of vectors their inner buffers stay live (I-94-133), deep-copy them when a K4 run says so
+    // +0x34 holds vectors of vectors their inner buffers stay live (I-94-133), deep-copy them when a K4 run says so.
+    // H20b (0.30.0): the portal vectors +4 and +0x14 (counted portal pointers; the room copy 0x6223C0 AddRefs each element
+    // through 0x9EC420, the room destroy 0x621D20 releases them through 0x5BF1E0 [verified disassembly]) are copied too
     bool rooms = RpVecCopy(g, 0x90, 0x44);
     for (u8* r = rooms ? RpP(g + 0x90) : NULL; r && r + 0x44 <= RpP(g + 0x94); r += 0x44)
-        rooms = rooms && RpVecCopy(r, 0x24, 1) && RpVecCopy(r, 0x34, 1);
+        rooms = rooms && RpVecCopy(r, 4, 4) && RpVecCopy(r, 0x14, 4) && RpVecCopy(r, 0x24, 1) && RpVecCopy(r, 0x34, 1);
     l->rooms = rooms;  // false: some room vectors stay live (leaked copies, never a free of a live pointer)
     if (!rooms) RpFailW(x, RW_ROOMS, x.lot, (DWORD)((RpP(g + 0x94) - RpP(g + 0x90)) / 0x44));
     l->key = ((u64)RpD(live + 4) << 32) | RpD(live);
     l->node = node, l->stale = false;
+    l->prefs = NULL, l->nPrefs = 0;
+    if (g_rpPortalRefs && pv && rooms) RpPortalRefsTake(l, g);  // only private vectors: a live one is never ours to count
     u8** qv = *(u8***)(g + 0x74);
     l->nQ = (int)(*(u8***)(g + 0x78) - qv);
     if (l->nQ > 16) { RpFailW(x, RW_NQ, x.lot, l->nQ); l->nQ = 0; }
@@ -574,11 +619,13 @@ static void RpLotFill(RpCtx& x, RpLot* l) {
 static void RpLotFree(RpLot* l) {  // trees released first; the caller has dropped the map nodes that reference its Qs
     for (int i = 0; i < l->nQ; i++) if (l->q[i]) RpTreeRel(l->q[i]);
     for (int i = 0; i < l->nQ; i++) RpFree(l->q[i]);
+    if (l->prefs) RpPortalRefsDrop(l);
     if (l->node) {
         u8* g = RpGraph(l->node);
         RpFree(RpP(g + 0x44)), RpFree(RpP(g + 0x54)), RpFree(RpP(g + 0x64)), RpFree(RpP(g + 0x74));
         if (l->rooms) {  // ours only when the shell copied them (RpVecCopy failures leave live pointers: never freed)
-            for (u8* r = RpP(g + 0x90); r && r + 0x44 <= RpP(g + 0x94); r += 0x44) RpFree(RpP(r + 0x24)), RpFree(RpP(r + 0x34));
+            for (u8* r = RpP(g + 0x90); r && r + 0x44 <= RpP(g + 0x94); r += 0x44)
+                RpFree(RpP(r + 4)), RpFree(RpP(r + 0x14)), RpFree(RpP(r + 0x24)), RpFree(RpP(r + 0x34));
             RpFree(RpP(g + 0x90));
         }
         RpFree(l->node);

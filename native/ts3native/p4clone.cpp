@@ -168,9 +168,18 @@ static u64 PcActiveLot() {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
 
-// §8.5 steps 2-4 at the async START (sim, +0x918 held): the game's own writers, so P1's leaves record them for the clone
-static void PcPrepare(const u8* world, const u8* P) {
+// H20c (docs/109 §8.9, 0.30.0): a lot graph whose pending portal adds +0x54 or pending removes +0x64 (8-byte ids) are not
+// empty. A clone run's quadtree unpin (0x639A80, H13) would move +0x54 into +0x44 through the game's grow 0x8B70E0, which
+// EA-frees the old buffer (ours, from RpAlloc: heap corruption), and apply +0x64 through 0x635EE0. Filled only while a plan
+// has the lot pinned (LotRouting_AddPortal 0x6379E0 branch at 0x637BAF on P+0xC8) [verified disassembly]; expected never at
+// a START (I-109-37), so such a cut or clone is refused, not rebased
+static bool PcPortalPending(const u8* g) { return RpD(g + 0x58) != RpD(g + 0x54) || RpD(g + 0x68) != RpD(g + 0x64); }
+
+// §8.5 steps 2-4 at the async START (sim, +0x918 held): the game's own writers, so P1's leaves record them for the clone.
+// Returns the lots left with pending portal changes (H20c: the cut is refused)
+static int PcPrepare(const u8* world, const u8* P) {
     Ts3nCounters& k = ts3native_counters;
+    int pend = 0;
     __try {
         if (P[0x10E] && g_pcApplyPending) { g_pcApplyPending(world, NULL); k.snPcPending++; }
         const int n = RpLiveLots(P, g_rpLive, kRpMaxLots);
@@ -181,8 +190,10 @@ static void PcPrepare(const u8* world, const u8* P) {
             if (!g[0x8C] && g_rpContains(P, NULL, (DWORD)g_rpLive[i].key, (DWORD)(g_rpLive[i].key >> 32)) &&
                 g_rpFirstUse(P, NULL, g, *(const WORD*)(g + 0x16C)))
                 k.snPcFirstUse++;
+            if (PcPortalPending(g)) pend++;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) { k.snPcFaults++; }
+    return pend;
 }
 
 static DWORD PcCutFn() {
@@ -196,14 +207,15 @@ static DWORD PcCutFn() {
     if (g_spAcq(lk, NULL, &kInf) <= 0) { k.snPcRefused[0]++; return 0; }
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
-    PcPrepare(world, P);
+    const int pend = PcPrepare(world, P);
+    if (pend) k.snPcPortalPend[0]++;
     g_spLastCut = GetTickCount64();
     const bool cut = SpCut(world);  // P3 images + the replay's RpCut (publishes the ring position)
     AcquireSRWLockExclusive(&g_pcCutLock);
     PcCut& c = g_pcCut;
     SpVerRel(c.v);
     c.v = NULL, c.ok = 0, c.ver = 0;
-    if (cut && g_spCur && g_rpHave && !g_rpNeedEpoch && g_rpPub) {
+    if (cut && !pend && g_spCur && g_rpHave && !g_rpNeedEpoch && g_rpPub) {
         __try {
             memcpy(c.world, world, kPcWorldSz);
             memcpy(c.p, P, sizeof(c.p));
@@ -429,6 +441,9 @@ static int PcAcquire(DWORD ver, P4Clone* out) {
     if (g_rpTail != ver || c.ver != ver || !c.ok) why = P4_AB_EPOCH, k.snPcRefused[3]++;
     else if (c.epoch != g_spEpoch || PcActiveLot() != c.active) why = P4_AB_EPOCH, k.snPcRefused[5]++;  // I-94-87: refuse
     else if (!g_rpClone || g_rpNeedEpoch) why = P4_AB_MAT, k.snPcRefused[2]++;
+    else
+        for (int i = 0; i < g_rpClone->nLots; i++)  // H20c on the clone itself (what the run reads)
+            if (g_rpClone->lots[i].node && PcPortalPending(RpGraph(g_rpClone->lots[i].node))) { why = P4_AB_MAT, k.snPcPortalPend[1]++; break; }
     if (why < 0) {
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);

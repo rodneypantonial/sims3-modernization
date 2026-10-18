@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.29.2"
+#define TS3NATIVE_VERSION "0.30.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2733 int32 (v51).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2745 int32 (v54).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1022,8 +1022,13 @@ struct Ts3nCounters {
     LONG plKB;                       // +0x2AC8, private region committed (KB)
     LONG plFull;                     // +0x2ACC, private block requests refused (region full or commit failed)
     LONG plJobs;                     // +0x2AD0, PoolsEnterJob calls (P4 clone runs on private pools)
+    // v54 (0.30.0, P4 portal references H20, docs/109 §8.9 P4-H20a-d, docs/94 §21.8)
+    LONG snNrBitPortal;              // +0x2AD4, D5 family 9 "portal ICs" changed in a clone window (M5; snIc[4..14])
+    LONG rpPortalRefs;               // +0x2AD8, portal references the replay clone holds now (H20b; gauge, 0 with no clone)
+    LONG snPcPortalPend[2];          // +0x2ADC, H20c: 0 armed cuts refused for a live lot with pending portal adds +0x54 /
+                                     //   removes +0x64; 1 acquires refused for a clone lot with them
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {53,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {54,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2366,7 +2371,6 @@ static void Run(HMODULE self) {
         keepLog = ApplySnapImages(ini) || keepLog;  // P3 images on P1's sites
         keepLog = ApplyP4(ini) || keepLog;          // P4 part A: thunks, door stub, shadow (after [ProbeValues] and P3)
         PcRegister();                               // P4 part B: the replay clone as P4's clone provider
-        PcRegister();                               // P4 part B: the replay clone as the clone provider
         keepLog = ApplyProbeSnap(ini) || keepLog;
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
