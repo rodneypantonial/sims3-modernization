@@ -62,6 +62,8 @@ If step 4 throws, the flag stays set and `SwitchWorlds` is never queued. That is
 
 The ErrorTrap log written 36 s after the 2026-10-16 command (docs/19) fits a caught script exception, but we did not read it.
 
+Read 2026-10-18 for the `travel-all` future job (build be4267a): its ErrorTrap file (`ScriptError_..._10-16-2026__20-54-54`, 46 s after `travel_future`, kept in the probe's `events.jsonl`) holds only ErrorTrap's correction log (`Destroyed Object Found` for dishes, mirrors, a bathtub and a `UniversityWelcomeKit`) and no exception [verified]. So that run gives no evidence for the §2.2 throw; the trip stayed in Bridgeport with `in_travel` set while the Sims went on with autonomy (the harness since turns autonomy off for the traveller and fails after 90 s without progress).
+
 ## 3. Traveler's call sequences
 
 ### 3.1 Shared pattern [verified]
