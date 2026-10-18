@@ -43,6 +43,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSimNameCache value="True" />
     <kDetailPriorityCache value="False" />
     <kHoursMemo value="False" />
+    <kSafeSpotReuse value="False" />
     <kCaneEarlyOut value="False" />
     <kTooltipThrottle value="False" />
   </Current_Tuning>

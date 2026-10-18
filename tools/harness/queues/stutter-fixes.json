@@ -1,0 +1,21 @@
+[
+  {
+    "id": "ip-safespot-ab",
+    "note": "docs/95 5.1: SafeSpot reuses the FindGoodLocation result stored with a verified spot (switch safespotreuse, off by default); 10 min seeded Isla Paradiso, A/B in one load (2-min slices), verify on (1 in 8 also searches); pass = safespotreuse_hits > 0, searches lower on the on halves, mismatches small, no script errors, 0 stuck Sims",
+    "asi": "tested",
+    "save": "Baseline-IP",
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345,
+        "ab": "safespotreuse",
+        "slice": 2,
+        "repro": "safespotreuse-verify"
+      }
+    },
+    "timeoutMin": 30
+  }
+]
