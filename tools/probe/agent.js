@@ -957,6 +957,9 @@ rpc.exports = {
         .map(n => `steerTwSite${n}`)); // 0.15.0: S2 tripwires T4 + T-S7 (+0x131C..)
     if (c.readS32() >= 34) f.push('discDestroyMode', 'discSweepMode', 'discDropAdd', 'discDropRemove', 'discDestroyApplied',
       'discDestroyInInvoke', 'discDeadSweep', 'discDeadHit', 'discDeadKeyMap', 'discIdMismatch'); // 0.16.0: fix D-X (+0x135C..)
+    if (c.readS32() >= 35) f.push(...[...Array(8).keys()].map(i => `v35Reserved_${i}`)); // placeholder: the merge keeps the real v35 names (+0x1384..)
+    if (c.readS32() >= 36) f.push('s2TscPerUs', 's2ArmJobs', 's2JobEndDrop', 's2EntryKt', 's2EntryMaxT', 's2TwCalls', 's2TwKt',
+      's2TwMaxT', 's2QlCalls', 's2QlKt', 's2QlMaxT', 's2ShadowKt', 's2ShadowMaxT', 's2TryCalls', 's2TryKt', 's2TryMaxT'); // 0.18.0: S2 armed stubs + timers (+0x13A4..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (vfResetMax === 1 && r.version >= 20) {

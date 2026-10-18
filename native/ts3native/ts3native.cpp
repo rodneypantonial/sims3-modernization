@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.16.0"
+#define TS3NATIVE_VERSION "0.18.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1249 int32 (v34).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1273 int32 (v36).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -645,8 +645,28 @@ struct Ts3nCounters {
     LONG discDeadHit;                // +0x1378, sweeps that removed a quadtree footprint (a zombie vanilla would not leave)
     LONG discDeadKeyMap;             // +0x137C, dead ids still in the lock-key map world+0x8B8 (counted, not touched)
     LONG discIdMismatch;             // +0x1380, the id names another object than the recorded one (dropped, no sweep; = 0)
+    // v35: placeholder (8 int32) for the v35 fields another branch adds at 0x1384-0x13A3; the merge keeps those real fields
+    LONG v35Reserved[8];             // +0x1384
+    // v36 (0.18.0): S2 tripwire stubs armed only during jobs, per-call timers (steerro.cpp, docs/84 §3.6). Timers: `*Kt` =
+    // rdtsc ticks / 1024 summed, `*MaxT` = largest single call in ticks; us = ticks / s2TscPerUs
+    LONG s2TscPerUs;                 // +0x13A4, rdtsc ticks per microsecond (QPC-calibrated at job arms; 0 until 1 s after the first)
+    LONG s2ArmJobs;                  // +0x13A8, async jobs that armed the tripwire stubs
+    LONG s2JobEndDrop;               // +0x13AC, Mode 1 clone answers dropped: the stubs were disarmed (job ended) at or during the clone
+    LONG s2EntryKt;                  // +0x13B0, our own time per S2 call (job: checks + clone, before the game's call on a fall-back;
+    LONG s2EntryMaxT;                // +0x13B4  shadow: the compare after the game's call); calls = steerCalls
+    LONG s2TwCalls;                  // +0x13B8, armed tripwire stub entries (TwEnter, all threads)
+    LONG s2TwKt;                     // +0x13BC
+    LONG s2TwMaxT;                   // +0x13C0
+    LONG s2QlCalls;                  // +0x13C4, W1-W6 stub entries while armed (QlEnter, incl. the worker's QL wait)
+    LONG s2QlKt;                     // +0x13C8
+    LONG s2QlMaxT;                   // +0x13CC
+    LONG s2ShadowKt;                 // +0x13D0, shadow compares (clone + obstacle query after the game's call); runs = steerShadowRuns
+    LONG s2ShadowMaxT;               // +0x13D4
+    LONG s2TryCalls;                 // +0x13D8, QL shared try-locks in the clone (busy = steerFbQlBusy)
+    LONG s2TryKt;                    // +0x13DC
+    LONG s2TryMaxT;                  // +0x13E0
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {34,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {36,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1074,6 +1094,7 @@ static bool EnsureInvokeHook() {
 // Worker side of an async job: the whole original IC_Route_Plan (start points, Route_PlanCommon, Route_PlanLocked under
 // the routing lock, result mapping) with the starter's FPU state. Its managed calls go to the owner thread (InvokeHook).
 static bool RtQuietWorld(const void* lock);  // rtsites.cpp: M1 world conditions that do not need the sim thread
+static void TwArm(bool on);  // steerro.cpp: S2 tripwire stubs armed for one job (0.18.0)
 
 // Worker side: runs every queued job, oldest first. Each job: the whole original IC_Route_Plan (start points,
 // Route_PlanCommon, Route_PlanLocked, result mapping) with the starter's FPU state, under +0x918 for the whole job (H6 S3b;
@@ -1095,7 +1116,9 @@ static void ServeAsync() {
             SetEvent(g_asyncDone);
             continue;
         }
-        // start only when no guarded routing call is open elsewhere (g_rgOffSimOpen); else back off and retry
+        // start only when no guarded routing call is open elsewhere (g_rgOffSimOpen); else back off and retry. The S2 tripwire
+        // stubs are armed before A_RUNNING is published and stay armed through back-offs until after A_IDLE below
+        TwArm(true);
         for (;;) {
             while (g_rgOffSimOpen) Sleep(0);
             LockAcquireHook(j->lock, NULL, &kInfinite);
@@ -1119,6 +1142,7 @@ static void ServeAsync() {
         _mm_setcsr(csr);
         LockReleaseHook(j->lock, NULL);
         InterlockedExchange(&g_async.state, A_IDLE);
+        TwArm(false);
         InterlockedExchangeAdd(&k.asyncUs, us);
         Max(&k.asyncMaxUs, us);
         j->doneTick = GetTickCount();

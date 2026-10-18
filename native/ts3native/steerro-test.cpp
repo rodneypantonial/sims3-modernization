@@ -15,6 +15,8 @@
 //      L1 detour on the mapped 0x631800 (job: clone, else the game's code), shadow mode, and QL busy -> the game's code;
 //   F. tripwires T4 / T-S7 (0.15.0): the 11 stubs on the game's prologues; the game's 0x807110 (another thread) and 0x61ED10
 //      (worker outside QL) run through them and block inside: the hook drops the clone, the game's call gives the same ids.
+//   F2. arm / disarm races (0.18.0): disarmed site not counted; writer gone before the arm; writer entering after the arm
+//      but before A_RUNNING; the job ending (and the next arming) inside the clone with a writer in the disarmed site.
 // Built by build.cmd, not run there (needs the exe):  out\steerro-test.exe ["<path>\TS3W.exe"] [cases, default 400] [seed]
 #define TS3NATIVE_NO_DLLMAIN
 #include "ts3native.cpp"
@@ -484,6 +486,41 @@ static void __fastcall TwFpRelease(u8*, void*) {
     SetEvent(g_wIn);
     WaitForSingleObject(g_wGo, 5000);
 }
+// a "job" as ServeAsync runs it (0.18.0): the tripwire stubs are armed before A_RUNNING and disarmed after A_IDLE
+static void Job(bool on) {
+    if (on) { TwArm(true); g_async.state = A_RUNNING; }
+    else { g_async.state = A_IDLE; TwArm(false); }
+}
+// F2: the game's 0x807110 on a plain thread (T-S7 site 4), blocking in TwKeyDtor until g_wGo
+static u8 g_kOld[0x10], g_kNew[0x10], g_kFp[0x80];
+static DWORD g_kVt[4];
+static void KeyReset() {
+    g_kVt[0] = (DWORD)(uintptr_t)TwKeyDtor;
+    *(DWORD**)g_kOld = g_kVt, *(LONG*)(g_kOld + 4) = 1;
+    *(DWORD**)g_kNew = g_kVt, *(LONG*)(g_kNew + 4) = 1;
+    *(u8**)(g_kFp + 0x20) = g_kOld;
+}
+static DWORD WINAPI KeyWriter(void*) {
+    ((void(__fastcall*)(u8*, void*, u8*))(uintptr_t)0x00807110)(g_kFp, NULL, g_kNew);
+    assert(*(u8**)(g_kFp + 0x20) == g_kNew && t_rg.n == 0 && t_twDepth == 0);
+    return 0;
+}
+// F2: inside the clone (its active-lot lookup in phase 2): the job ends (disarm), a writer enters the now disarmed site and
+// blocks; mode 2 also arms the next job before the clone goes on
+static int g_f2Mode, g_f2Runs;
+static HANDLE g_f2Writer;
+static const u8* __cdecl F2ActiveLot() {
+    if (g_f2Mode && !g_f2Writer) {
+        TwArm(false);
+        KeyReset();
+        g_f2Writer = CreateThread(NULL, 0, KeyWriter, NULL, 0, NULL);
+        WaitForSingleObject(g_wIn, INFINITE);
+        if (g_f2Mode == 2) TwArm(true);
+        g_f2Runs++;
+    }
+    return ((SrActiveLotFn)(uintptr_t)0x00C88FD0)();
+}
+
 static DWORD WINAPI WorkerThread(void*) {
     g_workerTid = GetCurrentThreadId();
     ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0080E5B0)(g_wFp, NULL, 0);
@@ -585,9 +622,9 @@ int main(int argc, char** argv) {
         memcpy(b.b, a.b, 16);
         b.e = b.b + 4, b.c = b.b + 6;
         const LONG t0 = k.steerTaken;
-        g_async.state = A_RUNNING;
+        Job(true);
         ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &a, NULL, 0, NULL, 0);
-        g_async.state = A_IDLE;
+        Job(false);
         ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &b, NULL, 0, NULL, 0);  // no job: the trampoline
         taken += k.steerTaken - t0;
         assert(a.e - a.b == b.e - b.b && memcmp(a.b, b.b, (a.e - a.b) * 4) == 0);
@@ -631,7 +668,7 @@ int main(int argc, char** argv) {
         IdVec v;
         NewIds(&v, 0);
         const LONG st0 = k.steerFb[SR_FB_STATE - 1];
-        g_async.state = A_RUNNING;
+        Job(true);
         for (int i = 0; i < ag.nn; i++) { float* p = (float*)(ag.nodes[i] + 0x10); p[0] = -0.5f; p[2] = 0; }
         k.rgOwnerTid = (LONG)me;
         ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &v, NULL, 0, NULL, 0);
@@ -639,7 +676,7 @@ int main(int argc, char** argv) {
         g_inInvoke = 1;
         ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &v, NULL, 0, NULL, 0);
         g_inInvoke = 0;
-        g_async.state = A_IDLE;
+        Job(false);
         assert(k.steerFb[SR_FB_STATE - 1] == st0 + 2);
         _aligned_free(v.b);
     }
@@ -678,7 +715,7 @@ int main(int argc, char** argv) {
         NewIds(&a, 0);
         NewIds(&b, 0);
         const LONG busy0 = k.steerFb[SR_FB_TRY - 1];
-        g_async.state = A_RUNNING;
+        Job(true);
         ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &a, NULL, 0, NULL, 0);
         assert(k.steerFb[SR_FB_TRY - 1] == busy0 + 1);
         // a sim-thread cache rebuild during a job is counted (here on a valid cache: no rebuild, the stub still counts)
@@ -686,7 +723,7 @@ int main(int argc, char** argv) {
         u8* fp = W.fps[0];
         ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0080E5B0)(fp, NULL, 0);
         assert(k.steerSimCacheWrite == sc0 + 1);
-        g_async.state = A_IDLE;
+        Job(false);
         SetEvent(g_wGo);
         WaitForSingleObject(th, INFINITE);
         ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &b, NULL, 0, NULL, 0);
@@ -712,15 +749,15 @@ int main(int argc, char** argv) {
         g_caOn = 1;
         k.caMode = 1;
         cache[0x20] = 0;
-        g_async.state = A_RUNNING;
+        Job(true);
         ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0080E5B0)(g_wFp, NULL, 0);
-        g_async.state = A_IDLE;
+        Job(false);
         assert(g_caAcq == 1 && g_caRebuilds == 2 && cache[0x20] == 1 && *(LONG*)(g_caLock + 0x20) == 0 && t_rg.n == 0);
         assert(k.caSimInJob[0] == 1 && k.caWaits == 1 && k.caQlHeld == 0);
         // a valid level: no lock, nothing counted
-        g_async.state = A_RUNNING;
+        Job(true);
         ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0080E5B0)(g_wFp, NULL, 0);
-        g_async.state = A_IDLE;
+        Job(false);
         assert(g_caAcq == 1 && k.caSimInJob[0] == 1);
         printf("C-A: the game's 0x80E5B0 on the sim thread during a job took +0x918 before marking the level valid, released on return\n");
     }
@@ -799,9 +836,9 @@ int main(int argc, char** argv) {
                 const DWORD type = Rnd(5);  // 3 and 4: no door
                 const u8* out1 = kOutMark;
                 const bool withOut = Rnd(2) != 0;  // the IC passes NULL; the out path is checked anyway
-                g_async.state = A_RUNNING;  // T-L3 counts only during a job
+                Job(true);  // T-L3 counts only during a job
                 const u64 r1 = ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, type, withOut ? &out1 : NULL);
-                g_async.state = A_IDLE;
+                Job(false);
                 for (int i = 0; i < nPortals; i++) assert(*(LONG*)(portals[i] + 0x70) == counts[i]);  // the game's net change is 0
                 u64 r2;
                 const u8* pt;
@@ -828,9 +865,9 @@ int main(int argc, char** argv) {
             pick(nLots, &lo, &hi);
             const DWORD type = Rnd(3);
             const LONG t0 = k.ltTaken;
-            g_async.state = A_RUNNING;
+            Job(true);
             const u64 a = ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, type, NULL);
-            g_async.state = A_IDLE;
+            Job(false);
             const u64 b = ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, type, NULL);
             assert(a == b && k.ltTaken == t0 + 1);
             ltTaken++;
@@ -860,9 +897,9 @@ int main(int argc, char** argv) {
         int nLots, nPortals;
         const u8* p = build(&nLots, &nPortals);
         const DWORD lo = lots[0].lo, hi = lots[0].hi;
-        g_async.state = A_RUNNING;
+        Job(true);
         const u64 a = ((GameFdFn)(uintptr_t)LT_FD)(p, NULL, lo, hi, 0, NULL);
-        g_async.state = A_IDLE;
+        Job(false);
         SetEvent(g_wGo);
         WaitForSingleObject(qh, INFINITE);
         CloseHandle(qh);
@@ -897,7 +934,7 @@ int main(int argc, char** argv) {
             memcpy(b.b, a.b, 8);
             b.e = b.b + 2, b.c = b.b + 4;
             const LONG fb0 = k.steerFb[SR_FB_TRIP - 1], tk0 = k.steerTaken, d0 = k.steerTripDiscard, s0 = k.steerTwSite[site];
-            g_async.state = A_RUNNING;
+            Job(true);
             HANDLE th = CreateThread(NULL, 0, writer, NULL, 0, NULL);
             WaitForSingleObject(g_wIn, INFINITE);
             assert(g_twActive == 1 && k.steerTwSite[site] == s0 + 1);
@@ -907,7 +944,7 @@ int main(int argc, char** argv) {
             WaitForSingleObject(th, INFINITE);
             CloseHandle(th);
             assert(g_twActive == 0);
-            g_async.state = A_IDLE;
+            Job(false);
             ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &b, NULL, 0, NULL, 0);  // no job: the trampoline
             assert(a.e - a.b == b.e - b.b && memcmp(a.b, b.b, (a.e - a.b) * 4) == 0);
             // the same world with the writer gone: the clone answers again, and the same
@@ -915,9 +952,9 @@ int main(int argc, char** argv) {
             c.b = (DWORD*)_aligned_malloc(8 * 2, 16);
             memcpy(c.b, a.b, 8);
             c.e = c.b + 2, c.c = c.b + 4;
-            g_async.state = A_RUNNING;
+            Job(true);
             ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &c, NULL, 0, NULL, 0);
-            g_async.state = A_IDLE;
+            Job(false);
             assert(c.e - c.b == b.e - b.b && memcmp(c.b, b.b, (c.e - c.b) * 4) == 0);
             g_twAfter += k.steerTaken - tk0;  // read-only again (or an ordinary fall-back such as a lot miss)
             const long added = (long)(a.e - a.b) / 2 - 1;
@@ -959,19 +996,109 @@ int main(int argc, char** argv) {
                 return 0;
             }, 3);
         }
+        // F2 (0.18.0): arm / disarm races, the writer is the game's 0x807110 on a plain thread. Every answer given while a
+        // writer that entered at or after the arm still runs must be dropped; a disarmed site must cost nothing.
+        {
+            const LONG f0 = k.steerS7Foreign;
+            long beforeArm = 0, armedEarly = 0, endDrop = 0, f2Ids = 0;
+            for (int i = 0; i < 100; i++) {
+                // (a) no job, disarmed: the site goes straight to the trampoline (nothing counted, held or timed)
+                const LONG tw0 = k.s2TwCalls, site0 = k.steerTwSite[4];
+                KeyReset();
+                SetEvent(g_wGo);  // TwKeyDtor does not block this time
+                HANDLE wt = CreateThread(NULL, 0, KeyWriter, NULL, 0, NULL);
+                WaitForSingleObject(wt, INFINITE);
+                CloseHandle(wt);
+                ResetEvent(g_wIn);
+                assert(g_twArmed == 0 && g_twActive == 0 && k.s2TwCalls == tw0 && k.steerTwSite[4] == site0);
+                // (b) that writer ran and left before the arm: the clone answers, and the same as the game's call
+                BuildWorld();
+                Agent ag = NewAgent(false);
+                ag.nodes[0][0x30] = 1;
+                IdVec a, b;
+                NewIds(&a, 1);
+                b = a;
+                b.b = (DWORD*)_aligned_malloc(8 * 2, 16);
+                memcpy(b.b, a.b, 8);
+                b.e = b.b + 2, b.c = b.b + 4;
+                ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &b, NULL, 0, NULL, 0);  // the reference: no job
+                IdVec c = a;
+                c.b = (DWORD*)_aligned_malloc(8 * 2, 16);
+                memcpy(c.b, a.b, 8);
+                c.e = c.b + 2, c.c = c.b + 4;
+                LONG tk0 = k.steerTaken;
+                Job(true);
+                ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &c, NULL, 0, NULL, 0);
+                Job(false);
+                beforeArm += k.steerTaken - tk0;
+                assert(c.e - c.b == b.e - b.b && memcmp(c.b, b.b, (c.e - c.b) * 4) == 0);
+                // (c) a writer that enters after the arm but before A_RUNNING (back-off window) is counted: the clone drops
+                KeyReset();
+                TwArm(true);
+                wt = CreateThread(NULL, 0, KeyWriter, NULL, 0, NULL);
+                WaitForSingleObject(g_wIn, INFINITE);
+                assert(g_twActive == 1);
+                g_async.state = A_RUNNING;
+                tk0 = k.steerTaken;
+                const LONG d0 = k.steerTripDiscard;
+                memcpy(c.b, a.b, 8);
+                c.e = c.b + 2;
+                ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &c, NULL, 0, NULL, 0);
+                assert(k.steerTaken == tk0 && k.steerTripDiscard == d0 + 1);
+                assert(c.e - c.b == b.e - b.b && memcmp(c.b, b.b, (c.e - c.b) * 4) == 0);
+                armedEarly++;
+                SetEvent(g_wGo);
+                WaitForSingleObject(wt, INFINITE);
+                CloseHandle(wt);
+                Job(false);
+                // (d) the job ends during the clone and a writer enters the disarmed site (mode 1), or the next job arms
+                // again before the clone goes on (mode 2): the generation moved, the answer is dropped
+                for (g_f2Mode = 1; g_f2Mode <= 2; g_f2Mode++) {
+                    memcpy(c.b, a.b, 8);
+                    c.e = c.b + 2;
+                    tk0 = k.steerTaken;
+                    const LONG e0 = k.s2JobEndDrop, r0 = g_f2Runs;
+                    g_srActiveLot = F2ActiveLot;
+                    Job(true);
+                    ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &c, NULL, 0, NULL, 0);
+                    g_srActiveLot = (SrActiveLotFn)(uintptr_t)0x00C88FD0;
+                    if (g_f2Runs != r0) {  // the clone reached its lot lookup with the writer inside: dropped, the game's call ran
+                        assert(k.steerTaken == tk0 && k.s2JobEndDrop == e0 + 1);
+                        endDrop++;
+                        SetEvent(g_wGo);
+                        WaitForSingleObject(g_f2Writer, INFINITE);
+                        CloseHandle(g_f2Writer);
+                        g_f2Writer = NULL;
+                    }
+                    Job(false);
+                    assert(c.e - c.b == b.e - b.b && memcmp(c.b, b.b, (c.e - c.b) * 4) == 0);
+                }
+                g_f2Mode = 0;
+                f2Ids += (long)(b.e - b.b) / 2 - 1;
+                _aligned_free(a.b);
+                _aligned_free(b.b);
+                _aligned_free(c.b);
+            }
+            printf("F2: arm/disarm 100 x: disarmed site not counted; writer gone before the arm -> %ld read-only answers, same ids; "
+                   "writer entering after the arm, before A_RUNNING -> %ld dropped; job ending inside the clone with a writer in "
+                   "the disarmed site -> %ld dropped (s2JobEndDrop %ld); %ld ids; contaminated answers taken 0\n", beforeArm,
+                   armedEarly, endDrop, k.s2JobEndDrop, f2Ids);
+            assert(beforeArm > 30 && armedEarly == 100 && endDrop > 30 && k.steerS7Foreign == f0 + 100 && g_twActive == 0 &&
+                   g_twArmed == 0 && f2Ids > 5);
+        }
         // the sim thread's own lock-key write during a job: counted apart, nothing dropped
         *(LONG*)(keyOld + 4) = 5;
         *(u8**)(keyFp + 0x20) = keyOld;
         const LONG sim0 = k.steerS7Sim, f0 = k.steerS7Foreign;
-        g_async.state = A_RUNNING;
+        Job(true);
         ((void(__fastcall*)(u8*, void*, u8*))(uintptr_t)0x00807110)(keyFp, NULL, keyNew);
-        g_async.state = A_IDLE;
+        Job(false);
         assert(k.steerS7Sim == sim0 + 1 && k.steerS7Foreign == f0 && *(u8**)(keyFp + 0x20) == keyNew && g_twActive == 0);
         printf("F: 11 tripwire stubs on the game's prologues; T-S7 (0x807110 on another thread) and T4 (0x61ED10 on the worker "
                "outside QL) each 200 x: clone dropped, the game's call ran, same ids as with no job (%ld / %ld ids); T-S7 %ld, T4 %ld, "
                "sim %ld, dropped %ld; read-only again after the writer left %ld / 400\n", idsS7, idsT4, k.steerS7Foreign, k.steerT4Bare,
                k.steerS7Sim, k.steerTripDiscard, g_twAfter);
-        assert(k.steerS7Foreign == 200 && k.steerT4Bare == 200 && k.steerTripDiscard == 400 && k.steerUntracked == 0 && g_twAfter > 200 &&
+        assert(k.steerS7Foreign == 300 && k.steerT4Bare == 200 && k.steerTripDiscard == 500 && k.steerUntracked == 0 && g_twAfter > 200 &&
                idsS7 + idsT4 > 10);
         k.steerMode = 0;
     }
@@ -1037,24 +1164,24 @@ int main(int argc, char** argv) {
         g_discRemoveOrig = (DiscRemoveFn)(uintptr_t)DISC_REMOVE;  // the game's code (no detour on the mapped image)
         g_rgLock = world + 0x918;
         g_async.owner = GetCurrentThreadId();
-        g_async.state = A_IDLE;
+        Job(false);
         k.discMode = 1;
         k.discDestroyMode = 1;
         k.discSweepMode = 1;
         // the dead id's Remove at the drain: dropped, the sweep runs the game's 0x635700 (erase path, nothing removed)
-        g_async.state = A_RUNNING;
+        Job(true);
         assert(DiscRemoveHook(world, NULL, deadObj) == 1 && g_discCount == 1);
-        g_async.state = A_IDLE;
+        Job(false);
         DiscPoll();
         assert(g_discCount == 0 && k.discDropRemove == 1 && k.discDeadSweep == 1 && k.discDeadHit == 0 && k.discDeadKeyMap == 1);
         assert((*(DWORD**)(m24 + 4))[dead % 3] == 0 && *(DWORD*)(m24 + 0xC) == 0 && world[0x994] == 0);
         assert(*(LONG*)(rec + 4) == 99 && *(u8**)(pool + 0x10) == node);  // the map's reference dropped, node back in the pool
         assert(*(LONG*)(world + 0x918 + 0x20) == 0);
         // the destroy gate on the live object: the game's Remove runs (returns 0 with no footprint component), reference balanced
-        g_async.state = A_RUNNING;
+        Job(true);
         DiscRemoveHook(world, NULL, obj);
         DiscRemoveHook(world, NULL, deadObj);
-        g_async.state = A_IDLE;
+        Job(false);
         DiscOnDestroy(live, 0, true);
         assert(k.discDestroyApplied == 1 && k.discApplied == 1 && g_discCount == 1 && *(LONG*)(obj + 4) == 5);
         assert(*(LONG*)(world + 0x918 + 0x20) == 0);
