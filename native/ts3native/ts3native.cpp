@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.25.0"
+#define TS3NATIVE_VERSION "0.26.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2096 int32 (v46).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2150 int32 (v47).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -855,8 +855,36 @@ struct Ts3nCounters {
     LONG snSeqGBuild;                // +0x20B4, sequence number of the last G build
     LONG snSeqEv7;                   // +0x20B8, sequence number of the last world event 7
     LONG snFrameFull;                // +0x20BC, source frames not taken (16 open on the thread)
+    // v47 (0.26.0): [RouteSnap] Enabled=1 Mode=0, snapshot H images and audit, no search (snap.cpp, docs/94 P3). Inputs
+    // (SP_*): R, Gcore, Gtiles, bnm, grid, blend, tune, lots.
+    LONG spReady;                    // +0x20C0, bit 0 images on, bit 1 some P1 sites shared with another stub, bit 2 door channel
+    volatile LONG spMode;            // +0x20C4, switch: 0 = audit only (P3)
+    LONG spCuts;                     // +0x20C8, versions published (cuts at a route START under +0x918)
+    LONG spCutSkip[3];               // +0x20CC, cuts not taken: async job running or queued, no world / planner, Lock_Acquire failed
+    LONG spCutUs;                    // +0x20D8, sim time in cuts (microseconds, summed)
+    LONG spCutMaxUs;                 // +0x20DC
+    LONG spEpochs;                   // +0x20E0, world epochs (world events 5, 7, 9, 0x0A, or a new routing world)
+    LONG spFullBuilds;               // +0x20E4, cuts that rebuilt every image
+    LONG spVersionsLive;             // +0x20E8
+    LONG spImgLive;                  // +0x20EC, images alive (shared between versions)
+    LONG spKB;                       // +0x20F0, image memory now (KB)
+    LONG spKBMax;                    // +0x20F4
+    LONG spCopies[8];                // +0x20F8, images rebuilt per input (Gtiles: tiles, lots: lot images)
+    LONG spAudits[8];                // +0x2118, images audited per input
+    LONG spMis[8];                   // +0x2138, audit mismatches per input (gate G3: all 0)
+    LONG spAuditUs;                  // +0x2158, sim time in audits (microseconds, summed)
+    LONG spAuditMaxUs;               // +0x215C
+    LONG spLots;                     // +0x2160, lot images in the current version
+    LONG spTiles;                    // +0x2164, high-cost tiles in the current version
+    LONG spDirtyOver;                // +0x2168, dirty-set overflows (that input then rebuilt whole)
+    LONG spKeyMapFull;               // +0x216C, high-cost polygon keys not recorded (their remove marks every tile)
+    LONG spPendingAtCut;             // +0x2170, cuts with pending lot updates P+0x10E set (applied at the cut from P4 on)
+    LONG spDeferredAtCut;            // +0x2174, cuts with a deferred quadtree flush queued on some lot (E17)
+    LONG spFaults;                   // +0x2178, image builds stopped by a fault or a shape cap (old image kept)
+    LONG spCapOff;                   // +0x217C, 1 = switched off at CapMB
+    LONG spDoor[6];                  // +0x2180, door channel: messages, lots filled, doors, invalidations, protocol errors, spare
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {46,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {47,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1838,7 +1866,9 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL) {
 static const DWORD kArHi = 0x08000000, kArPtHi = 0x10000000, kArKindHi = 0x03000000;
 static DWORD g_arPt[3], g_arPtSet;  // sim thread only
 
+static u8 SpDoorMsg(DWORD lo, DWORD hi);  // snap.cpp: door mirror channel (RouteOption bits 63 + 58)
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
+    if ((u8)options2 && (optHi & 0xFF000000) == 0x84000000) return SpDoorMsg(optLo, optHi);
     if ((u8)options2 && (optHi & ~(kArKindHi | kArPtHi)) == (kAsyncOptHi | kArHi)) {
         const int idx = (int)(optHi >> 24) & 3;
         if (optHi & kArPtHi) {
@@ -2054,6 +2084,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "vcall.cpp"
 #include "values.cpp"
 #include "routesnap.cpp"
+#include "snap.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2134,6 +2165,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyIdCache(ini) || keepLog;
         keepLog = ApplyProbeValues(ini) || keepLog;  // after every behaviour section: it counts inside their stubs or skips
         keepLog = ApplyRouteSnap(ini) || keepLog;  // after [ProbeValues]: counts inside its, [SteerRO]'s and [RouteGate]'s stubs
+        keepLog = ApplySnapImages(ini) || keepLog;  // P3 images on P1's sites
         keepLog = ApplyProbeSnap(ini) || keepLog;
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }

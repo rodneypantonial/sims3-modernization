@@ -1000,6 +1000,12 @@ rpc.exports = {
         'snObjNodes', 'snObjRegFails', 'snObjOpenAtIc', ...n('snIc', 39), ...n('snIcWrites', 39), 'snIcOffSim', ...n('snGSite', 5),
         'snStarts', ...n('snStartLots', 8), ...n('snStartWrites', 8), 'snStartUnknown', 'snSetFull', ...n('snFpEn', 3), 'snSeq',
         'snSeqGBuild', 'snSeqEv7', 'snFrameFull');
+      // 0.26.0: [RouteSnap] Enabled=1 P3 images and audit (+0x20C0..0x2197, 54 fields; docs/94 P3, snap-audit-report.ts).
+      // spCopies_/spAudits_/spMis_<input>: 0 R, 1 Gcore, 2 Gtiles, 3 bnm, 4 grid, 5 blend, 6 tune, 7 lots
+      if (c.readS32() >= 47) f.push('spReady', 'spMode', 'spCuts', ...n('spCutSkip', 3), 'spCutUs', 'spCutMaxUs', 'spEpochs',
+        'spFullBuilds', 'spVersionsLive', 'spImgLive', 'spKB', 'spKBMax', ...n('spCopies', 8), ...n('spAudits', 8), ...n('spMis', 8),
+        'spAuditUs', 'spAuditMaxUs', 'spLots', 'spTiles', 'spDirtyOver', 'spKeyMapFull', 'spPendingAtCut', 'spDeferredAtCut',
+        'spFaults', 'spCapOff', ...n('spDoor', 6));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

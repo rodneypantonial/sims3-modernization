@@ -436,3 +436,84 @@ Checked: no `E8`/`E9`/`0F 8x` rel32 in `.text` and no jump inside each function 
 **Run (counts only, daytime OK):** asi parked at `game-copy/ts3native.asi.snapp1` (sha256 `cd21cb12330041eef8f9f5b2d1c4aae8d641284e87906db999cce30aebc08dfc`); `node tools/harness/queue.ts tools/harness/queues/snap-p1.json` (jobs `bp-snap-p1`, `ip-snap-p1`: env-on settings, Spring saves, seed 12345, 10 min, `RouteSnap.Count=1`), then `node tools/harness/snap-counters-report.ts probe-out/queue/snap-p1-<date>-bp-snap-p1-native.json` and the same for IP.
 
 **Cost [inferred]:** one pushad stub per hit (~50-100 ns) at the docs/94 §3.3 estimate of 20-60 writer calls/s plus W6 cache rebuilds, the event rates of docs/76 (0x0E is the high one: two extra cdecl calls per transform publish), and ~6 STARTs/s; well under 1 ms/s of sim time. The build/buy and portal repros of §4.5 (`bp-snap-events-bb`, `bp-snap-events-portal`) are not in this queue: they need new agent actions (memory: repro actions) and add only the E8-E13 slot counts.
+
+## 11. P3 build status: snapshot H world images and audit (0.26.0, counters v47)
+
+Built 2026-10-18, offline only; not run in the game. Code: `native/ts3native/snap.cpp`, switch `[RouteSnap] Enabled=1 Mode=0` (default off; the section is shared with P1's `Count=`, and `Enabled=1` installs P1's sites too). No search reads the images (that is P4). No detour of its own: the change signals come from P1's stubs (`SnEnter` calls `SpNote`; `SnIcEnter` calls `SpIcNote` and, at a route START, `SpStart`). Counters v47 at `+0x20C0..0x2197` (54 fields, docs/registry.md), after v46's real end.
+
+**Scope change after the P1 live run (BP, §10 report, G1 FAIL):** footprint state is hot (writer rows ~1,600/s: W6 polygon caches 26k/min, footprint removes and grid removes 20k/min, `UpdateObjectFootprintCore` 14k/min driven by object event `0x0E`, W1-W3 4-6k/min each; dirty lots per START p95 6-10), while R bit 7 changes 20-30 times a minute and G and blend not at all in play. So the world-level images below are built as designed, and **the per-lot footprint / quadtree image is a pluggable strategy with no live implementation**: only its interface and the audit/compare scaffolding are built.
+
+**World images** (immutable, refcounted, shared between versions):
+
+| Input | Image | Dirty when | Not imaged (why) |
+|---|---|---|---|
+| R | `world+0x54`: w, h, size, chunk offset table, record area (type and blocked bits included) | `0x82B590`, `0x82A190`, any G build | component vectors (built once by the flood at load) |
+| Gcore | G header `+0..+0x1C`, cells, body table `+0x39C..+0x79C`, sizes `+0x7A0..+0x7AF`, the passability maps | G build | shoreline trees (G-build only; P4 adds them if the G search reads them) |
+| Gtiles | the 10 high-cost maps in 64 x 64-cell tiles, one image per tile with every map | `0x6733C0`: vertex box of the polygon argument (arg 5) plus one 4 m cell, recorded per (owner, footprint) key (args 1-4) and replayed at `0x670510`; an unknown key or a full key map: every tile; G build: every tile (§9.2) | |
+| bnm | `blockedNodeMap`, sorted (cell, count) pairs (node key `+0`, byte `+4`, next `+8`, as `0xD38B00` reads them) | `0x636BF0`, `0x62D9F0` | |
+| grid | `P+0xDC` records (bounds, key, owner, flag, mask, lot id) sorted by lot id; only dirty lot ids are re-read | `0x636BF0` (lot pointer arg 2), `0x62D9F0` (lot id args 1-2); world events `0x0D`-`0x10`: whole grid | polygon set pointer `+0x08` |
+| blend | world-builder layer 0 as decoded bytes (layer = `[[WM+0x54]+0x0C]+0x2C`[0]: block array `+0`, count `+4`; map width `+8`, height `+0xC`, blocks per row `+0x10`; a block value up to `0xFF` is uniform, else it points at 256 bytes, as `0xC21AE0` reads it) | blend reload job pass 4 (`0xC62AC0`, main thread: value copy, §9.4) | |
+| tune | `W+0x8C/+0x90`, `W+0x18+0x24..+0x63` | world epoch only | |
+
+**Per-lot footprints and quadtrees: where the strategy plugs in.** `struct SpLotStrategy` in `snap.cpp` (the design agent's delta log or per-plan copy implements it; the result is documented in this section):
+
+| Hook | When | Contract |
+|---|---|---|
+| `note(site, slot)` | every hit of a lot leaf (W1-W6, `0x8321F0`, `0x831BA0`, `0x82A0C0`, `0x635700`, `0x829D50`), any thread, under the snapshot's dirty lock, from `SpNote` | `site` = P1's `kSn` index, `slot` = the stub's return-address slot (`slot[-2]` = ecx, `slot[1..]` = arguments) |
+| `begin(v, old, world, d, lots, n)` | at the cut (sim thread, `+0x918` held), from `SpBuildVersion` | give version `v` the images it carries for the lot set (`lots == NULL`: every lot; P4 passes the request's lots); `d` holds the cut's dirty flags (portal ICs and lot events set "every lot") |
+| `image(v, key)` | from the audit | the carried image of one lot in the canonical `SpBuildLot` format, or NULL when not carried |
+
+`v->lots` / `v->nLots` (sorted by key) hold what `begin` built; `SpVerRel` releases them. The audit compares every carried image with a fresh `SpBuildLot` of the live lot, and a carried lot that left the table counts as a mismatch. The canonical lot image: key, lot graph pointer, level base `+0x40`, built byte `+0x8C`, both transforms `+0xA0..+0x11F`, portal pointers `+0x44`, add/remove list sizes, and per level quadtree its pointer, `+0x44` and every leaf entry (leaf node, FootprintMapEntry, mask, footprint, footprint id) from the root `Q+0x24`. It leaves out lazy state and search outputs: room records, polygon caches, the Q pin counter `+0x48` and deferred flag `+0x4C`, and lock byte `+0x8F` (the planner clears it, §2.2 E11). Live default: `none` (no lot images, no lot audits). A reference strategy "copy the whole lot when marked" (`kSpLotCopyRef`) exists for the offline tests only. It exercises the interface, the marks (Q from W1/W2 ecx, lot graph from W4 arg 1, lot id from W3 and the remove leaves) and the audit. It is not a design candidate.
+
+**Cut and versions.** At a route START (P1's IC entry, sim thread), at most every `CutMs` (250), never while an async job runs or is queued (`AsyncBusy`: P3 has no consumer, so it never adds a wait), holding `+0x918` through the game's `Lock_Acquire 0x4E16F0` / `Lock_Release 0x4E17B0` (so `[RouteGate]` and the async bookkeeping see the hold). World events `5`, `7`, `9`, `0x0A` or a new routing world move the epoch: full build (the load's G build precedes event 7, §9.1). Otherwise only the dirty images are rebuilt and the rest are shared. A fault while copying keeps the old image (`spFaults`). The new version replaces the current one; a job (P4) holds one with `SpVerRef` / `SpVerRel`. Above `CapMB` (64) the build switches itself off. P3 does not force anything at the cut: first use of the start/goal lots (§9.3), `ApplyPendingUpdates` (counted, `spPendingAtCut`) and deferred quadtree flushes (counted, `spDeferredAtCut`) are left to P4.
+
+**Audit (Mode=0).** Every `AuditEvery` cuts (20; the queue uses 4), under the same hold, every image is rebuilt from live memory and compared with the version (invariant S): `spAudits[input]`, `spMis[input]`. The first `LogMismatch` (32) differences are logged as `snap audit MISMATCH <input> key ...: first difference at +0x.. (image XX, live YY), object <live address>`. A mismatch on an image that was not dirty at its cut is a missed change signal (S1). Report: `node tools/harness/snap-audit-report.ts <native.json> --log <ts3native.log>`. It gives G3 for one world: build on, every world input audited, at least 5,000 image audits, 0 mismatches, cut cost at most 2 ms/s, memory at most 64 MB. Lot audits count only once a strategy is plugged in. `--self-check` tests the report itself.
+
+**Door mirror contract (native side; managed side docs/105 §10.5).** Channel: `Route.GetOption2` with RouteOption bits 63 and 58 set and a code in bits 48-55 (the native hook sees `optHi = 0x84000000 | code << 16`), a 32-bit value in the low half (`optLo`); the route handle is ignored (0 is fine); answer 1 = accepted, 0 = protocol error. Sim thread only. Codes:
+
+| Code | Value |
+|---|---|
+| `1` / `2` | lot id low / high (high opens the lot and clears its records) |
+| `3` / `4` | door object id (portal owner id) low / high (high starts a record) |
+| `5` | `DoorRecord.Kind` bits (Door 1, IBarnDoor 2, GateDouble 4, IElectronicGate 8, CanLargeAnimalUse 16, DoorSingleGender 32) |
+| `6` | lock type (`tLock` 0-6) |
+| `7` / `8` | lock owner SimDescription id low / high |
+| `9` / `10` | lock owner household id low / high |
+| `11` | one-way room |
+| `12` / `13` | room A / room B |
+| `14` / `15` | one owner-list id low / high (appended to the record) |
+| `16` | managed epoch (`GetLotDoors`' `out epoch`) |
+| `17` | end; value = record count (a different count leaves the lot invalid) |
+| `18` / `19` | invalidate one lot (low / high) |
+| `20` | invalidate all |
+| `21` / `22` | query (low / high): answer 1 when the native table of that lot is valid in the current native epoch |
+
+Adapter for ts3fixes (not built; ~30-60 min on the managed side): at a route START, for each lot it mirrors, query `21`/`22`. On 0 it calls `DoorMirror.GetLotDoors(lot, out epoch)`; when the answer is not null it sends `1`, `2`, then per record `3`-`16`, then `17`. A null answer sends nothing, so the lot stays invalid. The native side invalidates at the world epoch and at the build/buy exit IC; ts3fixes keeps its own `Invalidate` for `ImportContent`. P4's native reader `SpDoorFind(lot, owner id)` answers only for a valid lot of the current epoch. An owner id with no record is unknown and takes the guard path, never Anybody (I-105-32).
+
+**Checks [offline]:**
+
+- `build.cmd` selftest `TestSnapImages`: K1 on 3 seeds x 300 writes with a C rasteriser (210 cuts; audit 0 mismatches and incremental == full rebuild at every cut; unsignalled writes are found), K2, K5, strategy `none` (no lot images, world audit only), the tile rule, world events, START gating and the door channel through the GetOption hook.
+- `steerro-test` section SNAP, seeds 1 and 2 x 3000 writes, high-cost stamps and removes through the game's own `WaterGrid_MarkB 0x670750`: 714 and 718 cuts, 0 mismatches, incremental == full, unsignalled writes found, 9,281 and 9,564 tiles rebuilt. The other steerro-test sections pass.
+- `node tools/hook-sites.ts --check`: 0 missing, no new site.
+- `snap-audit-report.ts --self-check`, `queue.ts tools/harness/queues/snap-p3.json --dry-run`, `node tools/check-docs-code.ts`.
+
+The fake world's writers are stand-ins with the game's layouts (only the rasteriser is game code); the live audit checks the game's footprint writers.
+
+**Run (audit only, no timing claim, so daytime is fine):** asi parked at `game-copy/ts3native.asi.snapp3` (sha256 `6c8a8971f20174cb90f347a4ed663585d08d006ec82df0ec628b0de2355bc365`). Command: `node tools/harness/queue.ts tools/harness/queues/snap-p3.json` (jobs `bp-snap-p3`, `ip-snap-p3`: env-on settings, Spring saves, seed 12345, 10 min, `RouteSnap.Enabled=1 Mode=0 AuditEvery=4`). Then `node tools/harness/snap-audit-report.ts probe-out/queue/snap-p3-<date>-<job>-native.json --log <that job's ts3native.log>`.
+
+**Cost [inferred, I-94-37]:**
+
+- A cut that rebuilds nothing walks the lot table once (deferred-flush count) and copies pointers: tens of µs.
+- Grid and bnm are rebuilt at most once per cut while footprints churn: grid removes run at ~330/s live, but one rebuild per cut, ~4 cuts/s.
+- A full build (epoch) copies about 8-10 MB: R ~1 MB, G cells and maps ~4 MB, blend 4 MB at 2,048 m.
+- An audit rebuilds every world image, several ms. At `AuditEvery=4` that is about one audit per second, so the audit run is not a performance run. The audit's fresh copies count in `spKBMax` while they live.
+
+**Left for P4:**
+
+- The per-lot strategy (design agent) plugged into `SpLotStrategy`.
+- The cut moves into the async START handshake with the request's lot set, and the START forces first use, `ApplyPendingUpdates` and the deferred flushes.
+- The shoreline trees, if the G search reads them.
+- The ts3fixes door adapter above.
+- The search on the copy, and K3/K4.
+
+Effort: this build took about 3 h of session time. Left in P3: the two audit jobs (2 x 10 min) and their report.

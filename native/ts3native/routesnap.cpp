@@ -267,6 +267,9 @@ static void SnObjRegister() {
     if (k.snObjNodes) k.snReady |= 8;
 }
 
+static void SpNote(int i, const DWORD* slot);  // snap.cpp (P3 dirty marks)
+static void SpIcNote(int i);
+static void SpStart();
 // slot = the return-address slot at the hooked instruction (a function entry or a call)
 static void __cdecl SnEnter(int i, DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
@@ -275,6 +278,7 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
     const int cls = PvSwClass(tid);
     SnThread& t = t_sn;
     SnDrop(t, slot);
+    SpNote(i, slot);
     if (i == SN_WEV) {  // World_FireEvent(arg 1, id): id read at 0x78F2B3 from [esp+0x4C] after sub esp,0x44
         const DWORD id = slot[2];
         InterlockedIncrement(&k.snWev[id < 95 ? id : 95]);
@@ -323,7 +327,8 @@ static void __cdecl SnIcEnter(int i, DWORD* slot) {
     SnThread& t = t_sn;
     SnDrop(t, slot);
     if (t.objDepth) { k.snObjOpenAtIc++; t.objDepth = 0; }  // a chain that stopped before our tail node
-    if (i >= SN_IC_START) SnStart();
+    SpIcNote(i);
+    if (i >= SN_IC_START) { SnStart(); SpStart(); }
     SnPush(t, slot, SRC_IC, i);
 }
 
@@ -396,7 +401,7 @@ static bool SnSwapIc(int i) {
 
 // [RouteSnap] Count=1: every site checked and hooked or shared now (DllMain, after [ProbeValues]); nodes at world event 7
 static bool ApplyRouteSnap(const wchar_t* ini) {
-    if (!GetPrivateProfileIntW(L"RouteSnap", L"Count", 0, ini)) { Log("route snapshot counters off (Count=0)"); return false; }
+    if (!GetPrivateProfileIntW(L"RouteSnap", L"Count", 0, ini) && !GetPrivateProfileIntW(L"RouteSnap", L"Enabled", 0, ini)) { Log("route snapshot counters off (Count=0)"); return false; }
     Ts3nCounters& k = ts3native_counters;
     memcpy(g_snIc, kSnIcDef, sizeof(g_snIc));
     for (int i = 0; i < SN_N; i++) {
