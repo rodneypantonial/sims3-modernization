@@ -23,6 +23,8 @@
 //      0x74B2C0, 0xADD860, 0xB015B0, 0x74A8F0 and the route's vtable pair), then its detour: job, shadow, QL busy.
 //   SNAP. route snapshot P3 (snap.cpp, docs/94 §4.4): K1, K2, K5 on the fake world of snap-fake.h, high-cost stamps and
 //      removes through the game's WaterGrid_MarkB 0x670750.
+//   K3 / K4 / K5 (docs/94 §13.3, gate G4): the game's InRoomPlanToPoint 0x632630 on live P vs the replay clone's P (sweeps,
+//      a tie lot, writes between plans, uncut writes, a clone path outliving its lot copy).
 // Built by build.cmd, not run there (needs the exe):  out\steerro-test.exe ["<path>\TS3W.exe"] [cases, default 400] [seed]
 #define TS3NATIVE_NO_DLLMAIN
 #include "ts3native.cpp"
@@ -620,6 +622,9 @@ static u8* RkQ(u64 key) {  // LotQuadTree_ctor 0x664650 + SetBounds 0x6646F0 as 
     ((void(__fastcall*)(u8*, void*, u8*, float, float, float, float, float, DWORD, DWORD, DWORD))(uintptr_t)0x006646F0)(
         q, NULL, g_rf.p, 0.0f, 0.0f, 64.0f, 64.0f, 1.0f, 0, 0, 0);
     *(LONG*)(q + 0x34) = 1000;  // held by its lot (the game's release at <= 1 deletes it)
+    // default cell class 0 (walkable), multiplier 1, as QuadTreeBuild's 0x662CD0 call at 0x62FABD for a lot with a default in
+    // P+0x68 (SetBounds leaves 12 = blocked); K3's in-room searches need open ground
+    ((void(__fastcall*)(u8*, void*, DWORD, float))(uintptr_t)0x00662CD0)(q, NULL, 0, 1.0f);
     return q;
 }
 // + the middle class 0x1020AE8 (LotEdgeFootprint / PolygonFootprint, 0x40 bytes; 0.29.0's copy did not know it)
@@ -664,6 +669,172 @@ static void RkSetup(DWORD seed) {
     RfSetup(seed, true);  // RfStep's new lots, Qs and footprints are game objects too
     RfCut();              // first cut: the clone
     assert(ts3native_counters.rpEpochs > 0 && g_rpClone && g_rpClone->nLots == g_rf.nLots);
+}
+
+// --- K3 / K4 / K5 (docs/94 §4.4, gate G4): the game's in-room search InRoomPlanToPoint 0x632630 (cell A* QuadTreeCellAStar
+// 0x61E500 inside, docs/98) on the REPLAY world, once on the live planner P and once on the replay clone's P, each with its own
+// cAStarSearch object (ctor 0x61BF60) at P+0xBC and in its trees' +0x28 as the P4 provider's acquire sets them (p4clone.cpp).
+// Faked: FindLotById 0xC62D40 (a dummy lot object; the search only hands it on), Lot_RoomIdAtPoint 0x624780 (every point in
+// the outside room of its level, 4) and the start room's portal lock refresh 0x632460 (it rewrites portal footprints in the
+// trees; no portal footprints here). The routing pools the search pops (goal / start / cell node / cell object) get the game's
+// own pool objects (their init functions). Answers compared: return code and every 64-byte node except +0x3C (stale stack,
+// docs/98 §10.1). ---
+typedef DWORD(__fastcall* K3PlanFn)(u8* P, void*, u8* X, DWORD keyLo, DWORD keyHi, const void* start, const void* target, u8* path,
+                                    DWORD noNudge);
+static const K3PlanFn kK3Plan = (K3PlanFn)(uintptr_t)0x00632630;
+static u8 g_k3LotObj[0x600];
+static u8* __fastcall K3FindLot(void*, void*, DWORD, DWORD, DWORD) { return g_k3LotObj; }
+static DWORD __fastcall K3RoomAt(void*, void*, const void*, const float*) { return 4; }
+static void __fastcall K3Refresh(void*, void*, void*, void*, DWORD) {}
+static RkSite g_k3Sites[] = {{0x00C62D40, (const void*)K3FindLot}, {0x00624780, (const void*)K3RoomAt}, {0x00632460, (const void*)K3Refresh}};
+static u8* K3Astar() {
+    u8* a = (u8*)RfAlloc(0x9C90);
+    memset(a, 0, 0x9C90);
+    ((void(__fastcall*)(u8*, void*))(uintptr_t)0x0061BF60)(a, NULL);
+    *(LONG*)(a + 4) = 1 << 24;  // held: no tree release deletes it
+    return a;
+}
+static u8 *g_k3ALive, *g_k3AClone;
+// Clone defect found by K3 (docs/94 §13.3, I-94-193): replay.cpp RpTree copies an inner node's 0x1C bytes with +8, the parent
+// link, still pointing at the LIVE parent; the game's cell neighbour step (0x66A220: pos+0xC = node+8, pos+8 = parent+8) climbs
+// those links, so a clone run walks into the live tree. Stand-in for the replay.cpp fix: relink before each search; counts
+// what it had to fix (0 once RpTree sets the clone parent).
+static long g_k3LiveParents;
+static void K3Relink(u8* n, u8* parent) {
+    if (!n || !(n[4] & 1)) return;
+    if (parent && RpP(n + 8) != parent) *(u8**)(n + 8) = parent, g_k3LiveParents++;
+    for (int k = 0; k < 4; k++) K3Relink(RpP(n + 0xC + 4 * k), n);
+}
+static void K3Point() {  // as PcAcquire: P+0xBC and every tree's +0x28 -> that side's A* object (lots and trees change per cut)
+    *(u8**)(g_rf.p + 0xBC) = g_k3ALive;
+    for (int l = 0; l < g_rf.nLots; l++)
+        for (u8** q = *(u8***)(g_rf.lots[l] + 0x10 + 0x74); q < *(u8***)(g_rf.lots[l] + 0x10 + 0x78); q++) *(u8**)(*q + 0x28) = g_k3ALive;
+    *(u8**)(g_rpClone->p + 0xBC) = g_k3AClone;
+    for (int i = 0; i < g_rpClone->nLots; i++)
+        for (int j = 0; j < g_rpClone->lots[i].nQ; j++)
+            if (g_rpClone->lots[i].q[j]) {
+                *(u8**)(g_rpClone->lots[i].q[j] + 0x28) = g_k3AClone;
+                if (!GetEnvironmentVariableA("K3_NORELINK", NULL, 0)) K3Relink(RpP(g_rpClone->lots[i].q[j] + 0x24), NULL);
+            }
+}
+struct K3Ans { DWORD ret; int n; u8 nodes[256][64]; };
+static long g_k3Plans, g_k3Ok, g_k3Nodes, g_k3Detours;
+// one plan on one side: the hierarchical plan's Q reset first (0x625400 -> AStarSearch_Reset 0x61E320, arg 0), then the search
+static void K3Run(u8* P, u64 key, const float* s, const float* t, K3Ans* a) {
+    ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0061E320)(*(u8**)(P + 0xBC), NULL, 0);
+    __declspec(align(16)) u8 X[0xC0];
+    ((void(__fastcall*)(u8*, void*))(uintptr_t)0x006298F0)(X, NULL);
+    *(DWORD*)(X + 0xA0) = 0x00FEBF48;  // heuristic object (slot 0 0x61ECD0), as LotPlan_Inner 0x63F7C1
+    *(u8**)(X + 0x40) = NULL;           // no agent options
+    *(u8**)(X + 0x44) = P;
+    *(u8**)(X + 0x48) = X + 0xA0;
+    *(DWORD*)(X + 0x4C) = 0;
+    *(DWORD*)(X + 0x50) = 0x10000;
+    *(u8**)(X + 0x54) = g_k3LotObj;
+    u8 path[0x100] = {};
+    a->ret = kK3Plan(P, NULL, X, (DWORD)key, (DWORD)(key >> 32), s, t, path, 0);
+    const u8* b = *(u8**)(path + 8);
+    const u8* e = *(u8**)(path + 0xC);
+    a->n = b ? (int)((e - b) / 64) : 0;
+    assert(a->n <= 256);
+    if (a->n) memcpy(a->nodes, b, a->n * 64);
+    for (int i = 0; i < a->n; i++) memset(a->nodes[i] + 0x3C, 0, 4);  // stale stack (docs/98 §10.1)
+}
+static bool K3Same(const K3Ans& x, const K3Ans& y) { return x.ret == y.ret && x.n == y.n && !memcmp(x.nodes, y.nodes, x.n * 64); }
+static void K3Dump(const char* what, const K3Ans& g, const K3Ans& c) {
+    printf("K3 MISMATCH %s: ret %lu/%lu, nodes %d/%d\n", what, g.ret, c.ret, g.n, c.n);
+    for (int i = 0; i < g.n || i < c.n; i++) {
+        const float* p = (const float*)g.nodes[i < g.n ? i : 0];
+        const float* q = (const float*)c.nodes[i < c.n ? i : 0];
+        printf("  %d: game", i);
+        for (int f = 0; f < 16; f++) printf(" %g", p[f]);
+        printf(" | clone");
+        for (int f = 0; f < 16; f++) printf(" %g", q[f]);
+        printf("\n");
+    }
+}
+// a sweep of start / target pairs on every live lot and level: live answer vs clone answer (K3); returns the live answers
+static int K3Sweep(int pairs, K3Ans* keep, int nKeep, u64* keys, float (*pts)[6]) {
+    K3Point();
+    int kept = 0;
+    static K3Ans g, c;
+    for (int l = 0; l < g_rf.nLots; l++) {
+        const u8* gr = g_rf.lots[l] + 0x10;
+        const u64 key = *(DWORD*)gr;
+        const int nq = (int)(*(u8***)(gr + 0x78) - *(u8***)(gr + 0x74));
+        for (int i = 0; i < pairs; i++) {
+            const float lv = (float)(*(LONG*)(gr + 0x40) + (int)RfRnd(nq));
+            float s[3] = {Rf(1, 63), Rf(1, 63), 0}, t[3] = {Rf(1, 63), Rf(1, 63), 0};
+            *(LONG*)&s[2] = *(LONG*)&t[2] = (LONG)lv;  // {x, z, level:int}
+            K3Run(g_rf.p, key, s, t, &g);
+            K3Run(g_rpClone->p, key, s, t, &c);
+            g_k3Plans++;
+            g_k3Ok += g.ret == 0;
+            g_k3Nodes += g.n;
+            g_k3Detours += g.n > 3;  // start, start cell, goal cell, goal: more crosses at least one more cell
+            if (!K3Same(g, c)) {
+                static K3Ans g2, c2;
+                K3Run(g_rf.p, key, s, t, &g2);
+                K3Run(g_rpClone->p, key, s, t, &c2);
+                printf("K3 debug: live again %s, clone again %s, live again vs clone again %s\n", K3Same(g, g2) ? "same" : "DIFFERS",
+                       K3Same(c, c2) ? "same" : "DIFFERS", K3Same(g2, c2) ? "same" : "DIFFERS");
+                K3Dump("sweep", g, c);
+                assert(false);
+            }
+            if (kept < nKeep) keep[kept] = g, keys[kept] = key, memcpy(pts[kept], s, 12), memcpy(pts[kept] + 3, t, 12), kept++;
+        }
+    }
+    return kept;
+}
+// the tie lot: one blocking square (class 0xFEB5F8, byte +0x34 = 3, docs/98 §5.1) centred on x = 32 and z = 32 in an otherwise
+// empty lot, so the two ways round it cost exactly the same (mirror images in exact binary coordinates); the game breaks the tie
+// by insertion order (docs/98 §8.3), which the clone must keep
+static u8* K3Box() {
+    u8* f = (u8*)RfAlloc(0x50);
+    memset(f, 0, 0x50);
+    *(DWORD*)f = 0xFEB5F8, *(DWORD*)(f + 4) = 0xFEB5D4;
+    *(LONG*)(f + 8) = 1000;
+    *(DWORD*)(f + 0x14) = 0xB0B0, *(DWORD*)(f + 0x18) = 0;
+    *(u8**)(f + 0x24) = f + 0x24, *(u8**)(f + 0x28) = f + 0x24;
+    f[0x34] = 3;
+    const DWORD lv = RpLevels(f);
+    u8* cache = (u8*)RfAlloc(lv * 0x24);
+    memset(cache, 0, lv * 0x24);
+    for (DWORD l = 0; l < lv; l++) {
+        u8* e = cache + l * 0x24;
+        u8* polys = RfVec(e, 16);
+        float* v = (float*)RfVec(polys, 4 * 8);
+        *(DWORD*)(polys + 12) = 0;
+        v[0] = 28, v[1] = 28, v[2] = 36, v[3] = 28, v[4] = 36, v[5] = 36, v[6] = 28, v[7] = 36;
+        *(float*)(e + 0x10) = 28, *(float*)(e + 0x14) = 28, *(float*)(e + 0x18) = 36, *(float*)(e + 0x1C) = 36;
+        e[0x20] = 1;
+    }
+    *(u8**)(f + 0x38) = cache;
+    return f;
+}
+static long g_k3Ties;
+static void K3TieCases(u64 key) {
+    static K3Ans g, c;
+    static const float kPairs[4][4] = {{32, 8, 32, 56}, {8, 32, 56, 32}, {32, 56, 32, 8}, {56, 32, 8, 32}};
+    K3Point();
+    for (int i = 0; i < 4; i++) {
+        float s[3] = {kPairs[i][0], kPairs[i][1], 0}, t[3] = {kPairs[i][2], kPairs[i][3], 0};
+        K3Run(g_rf.p, key, s, t, &g);
+        K3Run(g_rpClone->p, key, s, t, &c);
+        if (!K3Same(g, c)) {
+            K3Dump("tie", g, c);
+            assert(false);
+        }
+        if (!(g.ret == 0 && g.n > 2)) K3Dump("tie: not round the box", g, c);
+        assert(g.ret == 0 && g.n > 2);  // found, round the box
+        // one side only: every inner node on one side of the axis (the tie broken one way, not a straight line through)
+        const int ax = kPairs[i][0] == kPairs[i][2] ? 0 : 2;
+        int lo = 0, hi = 0;
+        for (int n = 1; n + 1 < g.n; n++) { const float v = ((const float*)g.nodes[n])[ax]; lo += v < 32, hi += v > 32; }
+        if (!(lo == 0 || hi == 0)) K3Dump("tie side", g, c);
+        assert((lo == 0) != (hi == 0));
+        g_k3Ties++;
+    }
 }
 
 int main(int argc, char** argv) {
@@ -1985,6 +2156,88 @@ int main(int argc, char** argv) {
             vt[0] = 0x0064E8E0, vt[1] = 0x0064E8F0;
             printf("REPLAY H20b: game portal objects (vtable 0xFED048, interlocked pair): clone references exact (9 per lot copy) "
                    "after %ld sim AddRef/Release pairs raced over rebases and frees; all released at the teardown\n", n);
+        }
+        // K3 / K4 / K5 (docs/94 §4.4, G4): the game's in-room search on live P and on the clone's P
+        {
+            for (RkSite& s : g_k3Sites) { memcpy(s.saved, (void*)(uintptr_t)s.at, 5); Jmp(s.at, s.to); }
+            static const DWORD kPoolInit[4] = {0x0061AD30, 0x0061AEE0, 0x0061EC00, 0x0066BBD0};  // goal, cell node, start, cell object
+            DWORD savedPool[4];
+            static const DWORD kPoolGlobal[4] = {0x011CEF50, 0x011CEF68, 0x011CEF90, 0x011CF448};
+            for (int i = 0; i < 4; i++) savedPool[i] = *(DWORD*)(uintptr_t)kPoolGlobal[i], ((void(__cdecl*)())(uintptr_t)kPoolInit[i])();
+            static K3Ans kept[64];
+            static u64 keptKey[64];
+            static float keptPts[64][6];
+            long k4Cuts = 0, k4Version = 0, k4Moved = 0, k5 = 0;
+            for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
+                RkSetup(seed);
+                g_k3ALive = K3Astar(), g_k3AClone = K3Astar();
+                K3Sweep(4, kept, 0, keptKey, keptPts);  // K3 on the freshly built clone
+                // tie lot: an empty lot with the box, recorded like any lot add and insert (the clone gets it at the cut)
+                u8* tl = RfLot(0x7E0 + seed);
+                g_rf.lots[g_rf.nLots++] = tl;
+                RfRelink();
+                RfIns(**(u8***)(tl + 0x10 + 0x74), K3Box(), 0, true);
+                RfCut();
+                // K3: a sweep on the cut
+                K3Sweep(cases / 40 + 4, kept, 0, keptKey, keptPts);
+                K3TieCases(0x7E0 + seed);
+                // K4: random writes through P1's stubs between plans, the consumer applies them at each cut; after a cut
+                // clone == live, and between cuts the clone keeps answering for its version, not the moved live data
+                for (int r = 0; r < 12; r++) {
+                    for (int i = 0; i < 25; i++) RfStep();
+                    RfCut();
+                    k4Cuts++;
+                    const int nk = K3Sweep(3, kept, 64, keptKey, keptPts);
+                    for (int i = 0; i < 25; i++) RfStep();  // live moves on, no cut
+                    K3Point();
+                    static K3Ans c, g;
+                    for (int i = 0; i < nk; i++) {
+                        bool lotThere = false;  // a lot removed since the cut: the clone still has it, the live table not
+                        for (int l = 0; l < g_rf.nLots; l++) lotThere |= *(DWORD*)(g_rf.lots[l] + 0x10) == (DWORD)keptKey[i];
+                        K3Run(g_rpClone->p, keptKey[i], keptPts[i], keptPts[i] + 3, &c);
+                        if (!K3Same(kept[i], c)) { K3Dump("K4 version", kept[i], c); assert(false); }
+                        k4Version++;
+                        if (lotThere) { K3Run(g_rf.p, keptKey[i], keptPts[i], keptPts[i] + 3, &g); k4Moved += !K3Same(kept[i], g); }
+                    }
+                }
+                // K5: a path built on the clone outlives the clone's lot (I-94-66: nodes hold values only): the lot is removed live,
+                // the cut frees the clone's copy, the path bytes are unchanged; memory back to 0 at the teardown (RfTeardown)
+                {
+                    RfCut();
+                    K3Point();
+                    static K3Ans c, c2;
+                    u8* gone = g_rf.lots[0];
+                    const u64 key = *(DWORD*)(gone + 0x10);
+                    for (int i = 0; i < 8 && (i == 0 || c.ret); i++) {  // a found path (start and target walkable)
+                        const float s[3] = {Rf(1, 63), Rf(1, 63), 0}, t[3] = {Rf(1, 63), Rf(1, 63), 0};
+                        K3Run(g_rpClone->p, key, s, t, &c);
+                    }
+                    c2 = c;
+                    for (u8** qp = *(u8***)(gone + 0x10 + 0x74); qp < *(u8***)(gone + 0x10 + 0x78); qp++)
+                        for (int i = 0; i < g_rf.nFps; i++) RfRem(*qp, g_rf.fps[i], true);
+                    g_rf.lots[0] = g_rf.lots[--g_rf.nLots];
+                    RfRelink();
+                    RfCut();
+                    for (int i = 0; i < g_rpClone->nLots; i++) assert(g_rpClone->lots[i].key != key);  // the clone's copy is gone
+                    assert(K3Same(c, c2));
+                    k5 += c.ret == 0;
+                }
+                RfTeardown();
+                assert(g_rpBytes == 0 && ts3native_counters.rpFps == 0);
+            }
+            for (int i = 0; i < 4; i++) *(DWORD*)(uintptr_t)kPoolGlobal[i] = savedPool[i];  // shortcut: the game's pool objects leak
+            for (RkSite& s : g_k3Sites) memcpy((void*)(uintptr_t)s.at, s.saved, 5);
+            assert(g_k3Ok > 0 && g_k3Detours > 0 && k4Moved > 0);
+            printf("K3 (seeds %lu-%lu): the game's InRoomPlanToPoint 0x632630 on live P vs the replay clone's P: %ld plans equal "
+                   "(%ld found, %ld crossing more than 2 cells, %ld nodes); tie lot: %ld cases equal, the tie broken to one side the same way\n",
+                   seedArg, seedArg + 1, g_k3Plans, g_k3Ok, g_k3Detours, g_k3Nodes, g_k3Ties);
+            if (g_k3LiveParents)
+                printf("K3 WARNING (I-94-193): %ld clone inner tree nodes had +8 (parent) pointing at the live tree (replay.cpp RpTree "
+                       "copies it); relinked by the test before each search. Without that the first sweep plan differs (K3_NORELINK=1)\n",
+                       g_k3LiveParents);
+            printf("K4: %ld cuts with writes between plans: clone == live after each; %ld plans on the clone after 25 more uncut "
+                   "writes equal the version's answers (%ld live answers had moved); K5: %ld clone paths unchanged after their lot "
+                   "was removed and the clone's copy freed, clone memory back to 0\n", k4Cuts, k4Version, k4Moved, k5);
         }
         RkUnpatch();
         assert(ents > 100 && midCopies > 0);

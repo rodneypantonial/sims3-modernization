@@ -556,15 +556,16 @@ static void RpPreTree(RpCtx& x, const u8* n, int depth) {
         RpFpFor(x, RpP(f + 8), RpD(f + 0xC));
     }
 }
-static u8* RpTree(RpCtx& x, const u8* n, int depth) {
+static u8* RpTree(RpCtx& x, const u8* n, int depth, u8* parent = NULL) {
     if (!n || x.fail) return NULL;
     if (depth > 40) { RpFailW(x, RW_DEPTH, x.lot, depth); return NULL; }
     if (n[4] & 1) {  // inner (0x628B70): children +0xC..+0x18
         u8* m = (u8*)PlAlloc(PL_INNER);  // private pool (pools.cpp; the pop site 0x667990 would pick it on this thread too)
         if (!m) { RpFailW(x, RW_ALLOC, x.lot, 1); return NULL; }
         memcpy(m, n, 0x1C);
+        *(u8**)(m + 8) = parent;  // the clone's parent, not the live one (inner +8; the root's is 0), I-94-193
         m[7] = 1;
-        for (int i = 0; i < 4; i++) *(u8**)(m + 0xC + 4 * i) = RpTree(x, RpP(n + 0xC + 4 * i), depth + 1);
+        for (int i = 0; i < 4; i++) *(u8**)(m + 0xC + 4 * i) = RpTree(x, RpP(n + 0xC + 4 * i), depth + 1, m);
         return m;
     }
     u8* m = (u8*)PlAlloc(PL_LEAF);  // leaf (0x667B10), private pool

@@ -708,15 +708,45 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
     return g_p4Work.wrap ? P4REL_WRAP : 0;
 }
 
+// --- goal tie set (docs/99 §4.1, docs/94 §13.1; RoutingJob_Execute 0x81B8CC..0x81BC65 [verified]) ---
+// The job draws its goal with rng(n) over all n records when n > 1, every priority (+0x20) equals the running best's and each
+// record's squared xz distance to the first start (x +0, z +8, float) is within 0.05f of the running best d² before it
+// (x87 compare at 0x81BA11). The job is a stack local of Route_PlanLocked seeded from RDTSC in its ctor (0x819DBE -> 0x4FA800):
+// the live run and the clone run draw independently, so on a tie any index is the game's answer. Returns n, or 0 (no draw).
+static int P4TieN(const DWORD* starts, const DWORD* goals) {
+    const u8* s = (const u8*)(uintptr_t)starts[0];
+    const u8* b = (const u8*)(uintptr_t)goals[0];
+    const u8* e = (const u8*)(uintptr_t)goals[1];
+    if (!s || (const u8*)(uintptr_t)starts[1] < s + 64 || !b || e < b + 128) return 0;
+    const int n = (int)((e - b) / 64);
+    const float px = *(const float*)s, pz = *(const float*)(s + 8), prio = *(const float*)(b + 0x20);
+    volatile float best = 0;
+    for (int i = 0; i < n; i++) {
+        const u8* g = b + i * 64;
+        volatile float dx = *(const float*)g - px, dz = *(const float*)(g + 8) - pz;
+        volatile float dx2 = dx * dx, dz2 = dz * dz;
+        volatile float d2 = dx2 + dz2;  // float32 each step, as the SSE code at 0x81B9E7..0x81BA01
+        const float pr = *(const float*)(g + 0x20);
+        if (!(pr == prio)) return 0;  // ucomiss: unequal or NaN clears the flag
+        if (i && fabs((double)d2 - (double)best) > (double)0.05f) return 0;
+        if (!i || best > d2) best = d2;
+    }
+    return n;
+}
+
 // --- compare (docs/94 §13 rules, exact under G) ---
 static bool P4Eq(float a, float b) { return *(const DWORD*)&a == *(const DWORD*)&b; }
-static int P4Classify(const P4Ans& g, const P4Ans& c, LONG nr) {
+// tieN: P4TieN of the job; a goal index that differs inside the tie set is M1 goal-tie (nothing else compared, §13)
+static int P4Classify(const P4Ans& g, const P4Ans& c, LONG nr, int tieN) {
     const int mg = P4MType(g), mc = P4MType(c);
     const DWORD sg = g.nPaths ? g.p[0].status : 0, sc = c.nPaths ? c.p[0].status : 0;
     int cls;
     if (mg != mc || sg != sc) cls = 3;
     else if (mg != 1) cls = 0;
-    else {
+    else if (g.out2 != c.out2 && tieN && g.out2 >= 0 && c.out2 >= 0 && g.out2 < tieN && c.out2 < tieN) {
+        if (!nr) InterlockedIncrement(&ts3native_counters.snM1Tie);  // with nr it is M5 below
+        cls = 1;
+    } else {
         bool m2 = g.out1 != c.out1 || g.out2 != c.out2 || g.nPaths != c.nPaths, m1 = false;
         float costG = 0, costC = 0;
         for (int i = 0; i < g.nPaths; i++) costG += g.p[i].len;
@@ -797,7 +827,9 @@ static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     P4PutPoint(c.starts, 0);
     P4Put(",\"goal\":");
     P4PutPoint(c.goals, g_p4Live.out2);
-    P4Put(",\"tie\":[],\"refused\":");  // tie: the docs/108 F-7 tie set is not captured yet (part B)
+    P4Put(",\"tie\":[");  // the job's goal tie set (P4TieN): every record index, or empty
+    for (int i = 0, n = P4TieN(c.starts, c.goals); i < n; i++) P4Put(i ? ",%d" : "%d", i);
+    P4Put("],\"refused\":");
     if (refused) P4Put("\"%s\"", refused); else P4Put("null");
     P4Put(",\"stale\":false,\"nr\":%ld,\"gameUs\":%ld,\"jobUs\":%ld,\"game\":", nr, c.gameUs, c.jobUs);
     P4PutAns(g_p4Live);
@@ -855,7 +887,7 @@ static void P4Shadow() {
     for (int f = 0; f < kP4Fam; f++) if (nr & (1 << f)) InterlockedIncrement(f < 7 ? &k.snNrBits[f] : f == 7 ? &k.snNrBitDl : &k.snNrBitPortal);
     int cls = 4;
     if (why >= 0) InterlockedIncrement(&k.snAbort[why]);
-    else if (g_p4Live.valid && g_p4Copy.valid) cls = P4Classify(g_p4Live, g_p4Copy, nr);
+    else if (g_p4Live.valid && g_p4Copy.valid) cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals));
     InterlockedIncrement(&k.snM[cls]);
     InterlockedIncrement(&k.snShadow);
     P4Record(c, why >= 0 ? kP4Ab[why] : NULL, nr);

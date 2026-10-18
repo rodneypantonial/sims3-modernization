@@ -181,10 +181,10 @@ New section K in `native/ts3native/steerro-test.cpp` (mapped TS3W.exe, random lo
 |---|---|---|
 | K1 sync | random sequences of the game's own writers on the mapped data (`0x8321F0`, `0x833560`, `0x831BA0`, `0x82A0C0`, `LotRouting_AddPortal 0x6379E0`, `RemovePortals 0x6399E0`, `LotGraph_Build`, `LotTable_Insert`, flush `0x666A40`) through the installed leaf stubs; cut after random steps | incremental version == fresh full build, every cut (invariant S); seeds 1-4 x 3000 |
 | K2 cut order | a pending update and a deferred insert left open at the cut | images equal to a build after the game's own `ApplyPendingUpdates` and flush |
-| K3 search (G) | the game's lot search and world A\* on the game's data vs the same code on the worker clone | M0 for every case |
+| K3 search (G) | the game's lot search and world A\* on the game's data vs the same code on the worker clone | M0 for every case (2026-10-19: built for the in-room search on the replay clone, §13.3) |
 | K3 search (R) | the game's search vs ours on the same data | M3 = 0, M2 classes listed |
-| K4 concurrency | sim-thread writers running while the worker searches an older version | no read of game memory by the worker (guard page on the mapped game heap during the worker's run); answers equal to the version, not the live data |
-| K5 lifetime | versions released while a job holds one; lot removed mid-job | no use after free (debug heap), refcounts back to 0 |
+| K4 concurrency | sim-thread writers running while the worker searches an older version | no read of game memory by the worker (guard page on the mapped game heap during the worker's run); answers equal to the version, not the live data (2026-10-19: built without the guard page, writes between plans and uncut writes, §13.3; it found the clone's live parent links, I-94-193) |
+| K5 lifetime | versions released while a job holds one; lot removed mid-job | no use after free (debug heap), refcounts back to 0 (2026-10-19: the replay clone's form, a clone path outliving its lot copy, §13.3) |
 
 `tools/emu` specs (docs/63) for the pure pieces: the image builder's footprint polygon copy and the hash.
 
@@ -594,6 +594,8 @@ Logging: counters `snShadow`, `snM[6]` + `snM1Tie`, `snAbort[reason]`, `snShadow
 
 ### 12.7 Gate G4 as applied to G
 
+> **2026-10-19:** the rule as the report applies it, with the tie classes, is §13.2; K3, K4 and K5 as built are §13.3.
+
 G4 (§5) needs all of the following:
 
 - ≥ 10k compares per world (BP, IP); M3 = 0; M2 = 0; M1-tie no more often than the live F-7 tie rate; M4 < 5%;
@@ -657,7 +659,7 @@ If §11 picks per-footprint records instead of game-layout clones, the materiali
 | `search` | `G` (game's code on the clone) or `R` (our search), §3.4 | build |
 | `epoch`, `ver` | live routing epoch at `Route_PlanLocked` entry, version id the copy ran on | §3.2 |
 | `start`, `goal` | first start record xyz, the game's chosen goal record xyz | job `+0x28` records |
-| `tie` | goal indices of the job's tie set by the docs/99 §4.1 rule (equal priority, every distance within 0.05 m² of the best); `[]` or absent = no tie | job, before its `rng(n)` draw |
+| `tie` | goal indices of the job's tie set by the docs/99 §4.1 rule (equal priority, every distance within 0.05 m² of the best); `[]` or absent = no tie. Filled since 0.30.3: all n indices when the job draws (§13.1), `[]` before | `p4.cpp` `P4TieN` on the captured records |
 | `refused` | null, or the refusal reason (`option`, `kind`, `lot`, `epoch`, ...) = M4; `copy` is then null | our START hook |
 | `stale` | true when a dirty mark for a lot on the path arrived between the cut and the game's plan = M5 | §4.3 |
 | `nr` | **v2** (§17.4 D5, added 2026-10-18 with the P4 part A build, §18): bits of the non-routing writer families that changed between the live `Route_PlanLocked` entry and the end of the shadow and that the plan read (1 physics, 2 terrain swap, 4 destroy, 8 lot index rebuild, 16 world events `0x0D`-`0x10`, 32 blend reload, 64 lock-key ICs); a mismatch (M1-M3) with `nr` ≠ 0 is M5 | p4.cpp `P4NrBits` |
@@ -688,9 +690,90 @@ Answer: `mType` (result `+0x00`, docs/93 §2.1), `status` (first path `+0x94`), 
 
 The docs/93 §9 letters map onto these: `S` -> M3, `G`/`T` -> M2, `G-tie` -> M1 goal-tie, `H`/`N` -> M1, `L` -> M2 (route) or M1 (one path only), `stale` -> M5. Under R the docs/93 §9 "equivalent" tolerances (length max(0.25 m, 1%), Hausdorff 0.5 m) are looser than this exact compare; the report does not apply them yet (G is the planned path).
 
-**G4 verdict per world** (§5): compares = M0 + M1 + M2 + M3 (fresh, both answers). PASS when compares ≥ 10,000, M3 = 0, M2 = 0, M4 < 5% of all records, and the summed `jobUs` over the compares ≤ the summed `gameUs`. FAIL on any of those, except M2 under R, which is OPEN (explain each class). A non-tie M1 under G is OPEN too: the clone runs the game's own code, so §4.4 K3 (G) expects M0 every case. The report also prints a per-IC class table and the first mismatches (M3, then M2, then M1) with their diff lines; exit code 1 when a world FAILs.
+**G4 verdict per world:** §13.2 (2026-10-19; replaces the first rule written here, which had no path ties, no percentiles and left a real M1 under G OPEN). The report also prints a per-IC class table and the first mismatches (M3, then M2, then M1) with their diff lines; exit code 1 when a world FAILs.
 
-**Run:** `node tools/harness/shadow-compare-report.ts <bp-shadow.jsonl> <ip-shadow.jsonl> [--first 10]`; `--self-check` covers every class, the tie set, the epsilon, each gate rule and the report layout on synthetic records.
+**Run:** `node tools/harness/shadow-compare-report.ts <bp-shadow.jsonl> <ip-shadow.jsonl> [--first 10]`; `--self-check` covers every class, the tie set, both tie kinds, the epsilons, each gate rule and the report layout on synthetic records.
+
+### 13.1 Tie rules of the searches P4 runs (2026-10-19)
+
+> **Changes 2026-10-19:** new subsection (G4 prep). Static reads with capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67), raw `E8`/`E9` caller scans of `.text`, and the offline K3 of §13.3. Ledger: docs/51 §100 (I-94-190 to I-94-195; ids start at 190 to stay clear of rows the parallel 0.30.2 work may add).
+
+A tie is two answers of equal cost where the search picks one by its own order. Under G the clone runs the game's code, so it picks the same one whenever its data is in the same order and no draw is random. Per search:
+
+| Search | How it breaks ties | Same in a clone run? | Tag |
+|---|---|---|---|
+| Goal pick, `RoutingJob_Execute 0x81B2A0` (docs/99 §4.1) | Loop `0x81B8CC..0x81BAB9`: tie flag starts as n > 1; a record whose priority `+0x20` is not equal (`ucomiss`) to the running best's clears it; so does a record i ≥ 1 whose float d² (`0x81B9E7..0x81BA01`, SSE: dx², dz², sum) to the first start (x `+0`, z `+8`, pushed by `0x6563E0` at `0x81B767`) is more than 0.05f (`0x106C770`) from the running best d² before it (x87 `fsub; fabs; fcompi` at `0x81BA11`). With the flag still set the index is `rng(n)` over all n records (`0x81BC5A..0x81BC65`) | **No.** The job is a stack local of `Route_PlanLocked` (ctor `0x819D50` at `0x82C7A4`, `Execute` at `0x82C7AD`); the ctor seeds `job+0xD0` from RDTSC (`push -1` at `0x819DBE` -> `0x4FA800`, `rdtsc` when the argument is -1); 1337 only with the debug byte (`0x588780` true, `0x81BC41`). The clone run builds its own job and draws again: on a tie any index of the set is the game's answer | verified |
+| World A\* `WorldAStar_Search 0x676260` (docs/99 §2.5) | Binary heap on f: push sifts up while `parent.f > f` (`0x5EB920`: `comiss; jbe` stops on equal), pop prefers the right child on equal f; push order = R record order, then G-map entries in key order | Yes, when R and G keep their order: R is the P3 image copied in record order (audited), G is live | verified (heap); order of R inferred from the P3 audit |
+| In-room cell A\* `QuadTreeCellAStar 0x61E500` (docs/98 §8.3) | Bucket insert walks while `node.f > cur.f` and inserts before the first `cur.f >= node.f` (`0x61B880`: `comiss; jbe`), so a new node goes before equals; best goal by strictly greater score; neighbours in side order -z, +x, +z, -x, high end first | Yes, when entry and child order match (replay K1 audits it) **and** the clone's tree links are its own: they were not (I-94-193, §13.3) | verified; K3 |
+| In-room start set (red-black set, `0x61C1E0`: `cmp edi,[node+0x10]; setb`, unsigned pointer key) | Ascending pointer order, the only pointer-keyed order in the search | Moot: one start node per search. One insert site per wrapper (`0x632987` in `InRoomPlanToPoint`, `0x63328B` via `0x61C330` in `InRoomPlan`), outside every loop but the retry loop, which releases the node first | verified (call sites, loop edges) |
+| Goal lookup order `0x65E0D0`, lot exits `0x654CC0`, closest waypoints `0x6543B0` (docs/99 §4.2-4.5) | EASTL sort: insertion sort with strict `>` for 28 or fewer (stable), introsort above (deterministic for the same input order) | Yes (input order copied) | verified (docs/99) |
+| Other random draws | No caller of the two LCG draws `0x4FA840` and `0x4FA820` in `0x600000-0x6FFFFF` or `0x810000-0x83FFFF` except `0x81BC65`. The A\* object (`0x61BFA5`) and the world planner (`0x657C9C`) seed RNGs at construction that nothing there draws | — | verified for those ranges; the rest of the closure inferred (I-94-191) |
+
+**Result.** Under G a correct clone gives bit-equal answers except at goal ties. A path tie (same result, start, goal, subpaths and end, equal cost, other nodes) means the clone's order or links differ from the game's: an order defect to find, not an accepted answer. Goal ties are real answers of the game.
+
+**Capture (ts3native 0.30.3, `p4.cpp`).** `P4TieN` applies the goal rule above to the captured start and goal records (float steps as the game's, the 0.05 test in double on float operands) and writes `"tie": [0, ..., n-1]` into the §13 record (empty when no draw); `P4Classify` counts a differing goal index inside the set as M1 and `snM1Tie` (v50 slot, already reserved). Record version stays 2: the field existed and was always `[]`. Selftest: d² ties at 0.04 / 0.06 / 0.08 from the running best, a moved running best, unequal priority, one record, no start; end to end `"tie":[0,1]` and M1 goal-tie.
+
+### 13.2 G4 pass rule (2026-10-19)
+
+`tools/harness/shadow-compare-report.ts` classes, first match wins (epsilon 1e-3 relative above 1; tie epsilon 1e-5 relative):
+
+| Order | Class | Rule |
+|---|---|---|
+| 1 | M4 | refused or no copy answer |
+| 2 | M5 | `stale`, or `nr` ≠ 0 with M1-M3 (§17.4 D5) |
+| 3 | M3 | `mType` or status differs |
+| 4 | M0 | both failed with the same code |
+| 5 | **M1 goal-tie** | goal index differs, both in `tie` (§13.1) |
+| 6 | M2 | start index differs; goal index differs outside the set; route cost differs beyond 1e-3; subpath type or object differs (portal choice follows the copied portal list, never a tie); a path's `o58` differs; end point differs |
+| 7 | **M1 path-tie** | none of 6, route cost equal within 1e-5 (float rounding of a sum in another order), and a path's node count or a node's xz differs |
+| 8 | M2 | other geometry at a cost that differs beyond 1e-5 |
+| 9 | M1 (real) | same geometry, another y, `+0x20`, flags, type or `len`: the data differs |
+| 10 | M0 | equal |
+
+**G4 per world (BP and IP each)**, compares = M0 + M1 + M2 + M3:
+
+| # | Rule | Fails as |
+|---|---|---|
+| 1 | compares ≥ 10,000 | FAIL |
+| 2 | M3 = 0; M2 = 0; real M1 = 0 (under R: M2 and real M1 OPEN, explain each) | FAIL |
+| 3 | goal ties: any number, counted apart; records with a tie set ≤ 0.5% of compares (live F-7: 0 in 21,063 BP plans, 2 in 8,257 IP, docs/108 §7) | above 0.5%: OPEN (the tie rule or `P4TieN` is suspect) |
+| 4 | path ties = 0 under G (under R they pass) | OPEN: read each; it passes only once its order source is named and fixed |
+| 5 | M4 < 5% of all records | FAIL |
+| 6 | worker job time ≤ game plan time: sum, p50 and p95 over the compares | FAIL |
+| 7 | from the run's counter dump (not in the JSONL): `snShadowFault`, `snCloneManaged`, `snCloneEvent`, `snCloneLiveLock`, `snDeadStamp`, `snDlOnClone` all 0 (§12.7, §21.4) | FAIL |
+| 8 | offline: `steerro-test` K3, K4, K5 (§13.3) pass **without** the relink stand-in (no `K3 WARNING` line), and §12.7's U1 or its K3 stand-in | not ready to judge |
+
+PASS = every rule holds. The report applies 1-6 and prints `M1 = goal-tie a + path-tie b + real c`, the tie-set count and the p50/p95 times; 7 and 8 are read by hand from the counter dump and the steerro-test output.
+
+### 13.3 K3, K4, K5 on the mapped game image (steerro-test, 2026-10-19)
+
+> **Changes 2026-10-19:** new subsection. Built in `native/ts3native/steerro-test.cpp` (test only) next to REPLAY K1; ts3native 0.30.3 (the `p4.cpp` tie capture of §13.1). The game was not run.
+
+**What runs.** The REPLAY world (replay-fake.h built from game objects, the game's own ApplyInsert/ApplyRemove, random allocation pads) and its replay clone. The search is the game's `InRoomPlanToPoint 0x632630` (cell A\* `0x61E500`, cell classes, neighbours, node emit `0x62A470`), called once with `ecx` = live P and once with the clone's P, each with its own `cAStarSearch` (ctor `0x61BF60`) in P `+0xBC` and its trees' `+0x28`, as `PcAcquire` sets them, and a Q reset (`0x61E320`) before each plan as the hierarchical plan does. Compared: the return code and every 64-byte node except `+0x3C` (stale stack). Fakes: `FindLotById 0xC62D40` (a dummy lot object the search only hands on), `Lot_RoomIdAtPoint 0x624780` (room 4, the outside room of level 0) and the portal lock refresh `0x632460` (no portal footprints here). The routing pools get the game's pool objects from their own init functions (`0x61AD30`, `0x61AEE0`, `0x61EC00`, `0x66BBD0`), and every tree gets the default class 0 / multiplier 1 through `0x662CD0` as `QuadTreeBuild` does at `0x62FABD` for a lot with a default in P `+0x68` (SetBounds leaves class 12 = blocked) [verified].
+
+| Case | What | Result, seeds 1-2 and 2-3 x 3000 |
+|---|---|---|
+| K3 | a sweep of random start/target pairs on every lot and level, on the freshly built clone and after the tie lot's cut; a **tie lot**: an empty lot with one blocking square (class `0xFEB5F8`, byte `+0x34` = 3) at 28..36, queried across it on both axes in both directions, so the two ways round cost exactly the same (mirror images in exact binary coordinates) | 1,579 / 1,576 plans equal (1,438 / 1,433 found); tie lot 8 / 8 equal, each path on one side of the box (the tie broken by insertion order, the same way on the clone) |
+| K4 | 12 rounds per seed: 25 recorded writer steps, a cut (the consumer applies them), a sweep (clone == live), then 25 more writes **without** a cut and the kept queries again on the clone | 24 cuts, clone == live after each; 591 / 588 clone plans after the uncut writes equal the version's answers while 182 / 171 live answers had moved |
+| K5 | a path built on the clone, then its lot removed live and the cut frees the clone's copy | the path bytes unchanged (values only, I-94-66), the clone's copy gone, clone memory back to 0 at the teardown |
+
+**Defect found (I-94-193) [verified offline + static].** The first K3 plan differed (live 28 nodes, clone 10; each side deterministic; every cell's class, multiplier and position record equal on both sides). Cause: `replay.cpp` `RpTree` copies an inner node's 0x1C bytes and keeps `+8`, the parent link, pointing at the **live** parent (309 of 310 inner nodes in the first tree). The game's live trees hold `+8` = parent (0 bad links in 310), and the cell neighbour step `0x66A220` climbs them (`pos+0xC = node+8`, `pos+8 = parent+8`, `0x66A31A..0x66A32A`; called from the neighbour functions `0x66B8D0`/`0x66B9C0` and the small-cell clearance `0x66A380`). So a clone run walks into the live tree: unlocked reads of live memory (the K4 guard page would trip) and answers mixed from both trees (M1/M2 noise in a shadow run). `ApplyInsert`/`ApplyRemove` reach `0x66A040` (descend) only, not `0x66A220` [verified call graph; inline `+8` reads there not checked, I-94-194]. **Fix (replay.cpp, not made here: 0.30.2 is being built there by another agent):** give `RpTree` the clone parent and set it after the copy:
+
+<!-- docs-code: ok -->
+```cpp
+static u8* RpTree(RpCtx& x, const u8* n, int depth, u8* parent = NULL) {
+    ...
+        memcpy(m, n, 0x1C);
+        *(u8**)(m + 8) = parent;  // the clone's parent, not the live one (inner +8; the root's is 0), I-94-193
+        m[7] = 1;
+        for (int i = 0; i < 4; i++) *(u8**)(m + 0xC + 4 * i) = RpTree(x, RpP(n + 0xC + 4 * i), depth + 1, m);
+```
+
+Until then the test relinks every clone tree before each search (`K3Relink`, a stand-in for the fix) and prints `K3 WARNING (I-94-193)` with the count; `K3_NORELINK=1` shows the failure. G4 rule 8 needs the fix and no warning line. No P4 shadow run is worth judging before it: its in-room plans would carry this noise.
+
+**Not covered offline:** the world A\* (needs a fake R and G; under G it runs on the P3 R image, copied in record order, and the live G); the goal draw (`RoutingJob_Execute` is above `InRoomPlanToPoint`; covered by the selftest of §13.1 and the live `tie` field); door answers and portal costs (the lot-level planner; door record/replay is in the selftest, H20 references in REPLAY H20b); the P4 provider's acquire itself (the test sets P `+0xBC` and the trees' `+0x28` the same way; selftest P4 part B covers acquire); agent options (X `+0x40` = NULL); a guard page (the live heap here is the CRT heap; the parent-link check is the live-read finding it would have made).
+
+**Effort (hours, Claude with Rodney):** tie rules and scans ~1; `P4TieN`, classifier, report rule and self-checks ~1; K3/K4/K5 harness and the I-94-193 hunt ~2; docs ~0.5: **~4.5 h**. Left for G4: the `RpTree` fix (~10 min + K3 rerun), the two shadow runs (~30-60 min) and the report.
 
 ## 14. P3 build status: snapshot H world images and audit (0.26.0, counters v47)
 
