@@ -32,3 +32,4 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-p1b | 03:56 (11:56) | 13.3 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2204.2/1819.3/1500.9 -> 2362.2/2140.1/1148.8 | asyncStarted +14734, asyncRefused +60, asyncCollected +14729, asyncDropped +4, asyncUs +82998001, asyncMaxUs +212186, asyncPumpUs +49896858, asyncPumpWaits +9575, asyncRefusedM1Pending +54, asyncBackoffs +6, asyncQueueFull +6, asyncQueueMax +5 | Probe P1b observe (0.14.0, counters v32): gate-12/gate-0 waits by second frame, T-L3 portalRef, T-L5 caSimInJob; pass = node tools/harness/p1b-report.ts PASS on both checks, ltQlHeldBlock 0, 0 watchdog lines, game alive |
