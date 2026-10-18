@@ -162,7 +162,7 @@
         "seed": 12345
       }
     },
-    "asi": "game-copy/ts3native.asi.l1",
+    "asi": "game-copy/ts3native.asi.l1b",
     "save": "Baseline-BP-Spring",
     "minCounters": 32,
     "gameArgs": [
@@ -172,7 +172,7 @@
   },
   {
     "id": "ip-p1b",
-    "note": "Probe P1b observe on Isla Paradiso (0.14.0): as bp-p1b",
+    "note": "Probe P1b observe on Isla Paradiso (0.19.0, l1b: single InstallLotFd): as bp-p1b",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -190,7 +190,7 @@
         "seed": 12345
       }
     },
-    "asi": "game-copy/ts3native.asi.l1",
+    "asi": "game-copy/ts3native.asi.l1b",
     "save": "Baseline-IP-Spring",
     "minCounters": 32,
     "gameArgs": [
@@ -200,7 +200,7 @@
   },
   {
     "id": "bp-l1-shadow",
-    "note": "Design L1 shadow (0.14.0): clone vs game outside jobs; pass = ltShadowMismatch 0, ltShadowRuns > 100, ltQlHeldBlock 0, 0 watchdog lines (P1b on: 0x631814 second frames show 0x788373)",
+    "note": "Design L1 shadow (0.19.0, l1b: single InstallLotFd): clone vs game outside jobs; pass = ltShadowMismatch 0, ltShadowRuns > 100, ltQlHeldBlock 0, 0 watchdog lines (P1b on: 0x631814 second frames show 0x788373)",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -219,7 +219,7 @@
         "seed": 12345
       }
     },
-    "asi": "game-copy/ts3native.asi.l1",
+    "asi": "game-copy/ts3native.asi.l1b",
     "save": "Baseline-BP-Spring",
     "minCounters": 32,
     "gameArgs": [
@@ -229,7 +229,7 @@
   },
   {
     "id": "bp-l1-on",
-    "note": "Design L1 on + shadow (0.14.0): pass = ltTaken > 0, ltShadowMismatch 0, ltQlHeldBlock 0, P0 blockKey 0x631814 near 0; compare total blockUs and iterations/s with bp-p1b (only if both machine load lines ok)",
+    "note": "Design L1 on + shadow (0.19.0, l1b: single InstallLotFd): pass = ltTaken > 0, ltShadowMismatch 0, ltQlHeldBlock 0, P0 blockKey 0x631814 near 0; compare total blockUs and iterations/s with bp-p1b (only if both machine load lines ok)",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -247,7 +247,7 @@
         "seed": 12345
       }
     },
-    "asi": "game-copy/ts3native.asi.l1",
+    "asi": "game-copy/ts3native.asi.l1b",
     "save": "Baseline-BP-Spring",
     "minCounters": 32,
     "gameArgs": [
@@ -308,6 +308,91 @@
     "asi": "game-copy/ts3native.asi.rlog",
     "save": "Baseline-IP-Spring",
     "minCounters": 35,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-g0w-shadow",
+    "note": "Design H2 shadow (0.19.0, counters v37, docs/86 §6): [LocoWindow] Mode 0 = count only. Pass = game alive, 0 watchdog lines, clock guard ok, g0wDropJobWait = g0wDropSyncPlan = 0, g0wWatchdog = 0, g0wPasses about = sim iterations, and g0wJobStartInPass > 0 (else H2 has nothing to remove). Also read g0wRunningAtEntry, g0wPassUs/g0wPasses, g0wGate0Waits",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "LocoWindow.Enabled": 1,
+      "LocoWindow.Mode": 0
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h2",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 37,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-g0w-ab",
+    "note": "Design H2 A/B (0.19.0): in-load --ab locowin (g0wMode 1/0 every 2 min); ignore the first slice (warm-up). Mode 1 halves: g0wJobStartInPass = 0, g0wWatchdog = 0, g0wDrop* = 0, g0wHoldUs/g0wJobsHeld under 1 ms, gate-0 waits (g0wGate0Waits, blockKey 0x62EF7A) near 0; compare total blockUs and iterations/s with the Mode 0 halves; 0 stuck Sims (log only). Re-run P0 after (gains do not add)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "LocoWindow.Enabled": 1,
+      "LocoWindow.Mode": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "locowin",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h2",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 37,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-g0w-ab",
+    "note": "bp-g0w-ab in Isla Paradiso (0.19.0): in-load --ab locowin, same pass rules; IP gate-0 waits were 5.3-6.2 ms/s",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "LocoWindow.Enabled": 1,
+      "LocoWindow.Mode": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "locowin",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.h2",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 37,
     "gameArgs": [
       "-disablestoryprogression"
     ],

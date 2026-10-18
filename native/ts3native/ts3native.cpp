@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.18.0"
+#define TS3NATIVE_VERSION "0.19.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1273 int32 (v36).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1289 int32 (v37).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -670,8 +670,24 @@ struct Ts3nCounters {
     LONG s2TryCalls;                 // +0x13D8, QL shared try-locks in the clone (busy = steerFbQlBusy)
     LONG s2TryKt;                    // +0x13DC
     LONG s2TryMaxT;                  // +0x13E0
+    // v37 (0.19.0): design H2, no queued route job starts during the locomotion pass (locowin.cpp, docs/86 §5)
+    LONG g0wReady;                   // +0x13E4, 1 = the Locomotion_Update call 0xD81C5C goes through LocoWinThunk
+    LONG g0wMode;                    // +0x13E8, switch (--ab locowin): 0 = count only, 1 = hold job starts for the pass
+    LONG g0wPasses;                  // +0x13EC, passes (outermost thunk calls)
+    LONG g0wPassUs;                  // +0x13F0, their summed length
+    LONG g0wPassMaxUs;               // +0x13F4
+    LONG g0wRunningAtEntry;          // +0x13F8, passes that began while a job ran (that job may finish inside)
+    LONG g0wJobStartInPass;          // +0x13FC, jobs that started while the sim was inside (Mode 1: only after a drop/watchdog)
+    LONG g0wJobsHeld;                // +0x1400, job starts the window held back (worker)
+    LONG g0wHoldUs;                  // +0x1404, worker start delay those holds caused (includes g_rgOffSimOpen time meanwhile)
+    LONG g0wHoldMaxUs;               // +0x1408
+    LONG g0wDrop[2];                 // +0x140C, windows dropped before a sim wait on a job: WaitJobDone, sync worker plan (RunPlan)
+    LONG g0wWatchdog;                // +0x1414, holds the worker gave up after 250 ms (a wait site we missed; logged once)
+    LONG g0wGateWaits;               // +0x1418, gate waits on the sim thread inside the pass (all keys)
+    LONG g0wGate0Waits;              // +0x141C, of those keyed 0x62EF7A (gate 0, the transform wrapper)
+    LONG g0wGate0Us;                 // +0x1420, their summed wait
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {36,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {37,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -938,6 +954,13 @@ static DWORD g_jobSeq;  // sim thread only
 // mutators, destroys, saves). The worker does not start a job while > 0: it sets A_RUNNING, then reads this, and backs
 // off if set; those callers add 1, then read A_RUNNING (Dekker order, both interlocked).
 static volatile LONG g_rgOffSimOpen;
+// [LocoWindow] (locowin.cpp, design H2): g_g0wIn = 1 while the sim thread is inside Locomotion_Update (both modes);
+// g_g0Win = 1 meanwhile in Mode 1 only: the worker starts no queued job (ServeAsync, same Dekker order as g_rgOffSimOpen).
+// Written by the sim thread only; every sim wait that needs a not yet started job clears g_g0Win first (G0wDrop).
+static volatile LONG g_g0wIn, g_g0Win;
+enum { G0W_JOBWAIT, G0W_SYNCPLAN };
+static void G0wDrop(int site, const void* ret);  // locowin.cpp
+static void G0wGateWait(DWORD key, LONG us);     // locowin.cpp: gate waits inside the pass
 // [RouteGate] (routegate.cpp): the routing lock world+0x918, learned in PlanLockedHook
 static void* volatile g_rgLock;
 static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
@@ -1100,6 +1123,34 @@ static bool EnsureInvokeHook() {
 // the routing lock, result mapping) with the starter's FPU state. Its managed calls go to the owner thread (InvokeHook).
 static bool RtQuietWorld(const void* lock);  // rtsites.cpp: M1 world conditions that do not need the sim thread
 static void TwArm(bool on);  // steerro.cpp: S2 tripwire stubs armed for one job (0.18.0)
+// Worker side of [LocoWindow] (design H2): does the sim's window hold this job's start? The first hold notes the time; after
+// kG0wMaxHoldUs the worker lets go (watchdog: a sim wait for a held job that no G0wDrop covers would otherwise deadlock).
+struct G0wHold { bool held, expired; LARGE_INTEGER t0; };
+static const LONG kG0wMaxHoldUs = 250000;
+static bool G0wHolds(G0wHold& h) {
+    if (!g_g0Win || h.expired) return false;
+    if (!h.held) {
+        h.held = true;
+        QueryPerformanceCounter(&h.t0);
+        InterlockedIncrement(&ts3native_counters.g0wJobsHeld);
+        return true;
+    }
+    if (UsSince(h.t0) < kG0wMaxHoldUs) return true;
+    h.expired = true;
+    if (InterlockedIncrement(&ts3native_counters.g0wWatchdog) == 1)
+        Log("loco window: a job start was held %ld ms, started anyway (watchdog; a sim wait without G0wDrop?)", kG0wMaxHoldUs / 1000);
+    return false;
+}
+// Worker: the job starts now (A_RUNNING published, no back-off)
+static void G0wStarted(const G0wHold& h) {
+    Ts3nCounters& k = ts3native_counters;
+    if (h.held) {
+        const LONG us = UsSince(h.t0);
+        InterlockedExchangeAdd(&k.g0wHoldUs, us);
+        Max(&k.g0wHoldMaxUs, us);
+    }
+    if (g_g0wIn) InterlockedIncrement(&k.g0wJobStartInPass);
+}
 
 // Worker side: runs every queued job, oldest first. Each job: the whole original IC_Route_Plan (start points,
 // Route_PlanCommon, Route_PlanLocked, result mapping) with the starter's FPU state, under +0x918 for the whole job (H6 S3b;
@@ -1124,17 +1175,19 @@ static void ServeAsync() {
         // start only when no guarded routing call is open elsewhere (g_rgOffSimOpen); else back off and retry. The S2 tripwire
         // stubs are armed before A_RUNNING is published and stay armed through back-offs until after A_IDLE below
         TwArm(true);
+        G0wHold h = {};  // H2: the sim's locomotion window holds the start too (locowin.cpp)
         for (;;) {
-            while (g_rgOffSimOpen) Sleep(0);
+            while (g_rgOffSimOpen || G0wHolds(h)) Sleep(0);
             LockAcquireHook(j->lock, NULL, &kInfinite);
             g_async.handle = j->handle;
             g_async.lock = j->lock;
             InterlockedExchange(&g_async.state, A_RUNNING);
-            if (!g_rgOffSimOpen) break;
+            if (!g_rgOffSimOpen && !G0wHolds(h)) break;
             InterlockedExchange(&g_async.state, A_IDLE);
             LockReleaseHook(j->lock, NULL);
             InterlockedIncrement(&k.asyncBackoffs);
         }
+        G0wStarted(h);
         const unsigned short cw = GetX87();
         const unsigned int csr = _mm_getcsr();
         SetX87(j->x87);
@@ -1216,6 +1269,7 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
     const DWORD prevCaller = g_callerTid;
     g_job = &j;
     g_callerTid = me;
+    G0wDrop(G0W_SYNCPLAN, _ReturnAddress());  // H2: a worker held inside ServeAsync serves g_jobReady only after its queue
     SetEvent(g_jobReady);
     // Serve the worker's managed calls until the plan is done. Watchdog: log deadlock evidence and keep waiting;
     // there is no safe way to take the search back.
@@ -1344,6 +1398,8 @@ static void WaitAsyncDone() {
 
 // Owner side: the same for one job (queued jobs ahead of it run first)
 static void WaitJobDone(AsyncJob* j) {
+    // H2: a queued or claimed job may be held by this thread's locomotion window; it must start for this wait to end
+    if (j->state == J_QUEUED || j->state == J_RUNNING) G0wDrop(G0W_JOBWAIT, _ReturnAddress());
     for (DWORD s = 0; j->state == J_QUEUED || j->state == J_RUNNING;) {
         HANDLE h[2] = {g_asyncDone, g_invReady};
         const DWORD w = WaitForMultipleObjects(2, h, FALSE, 2000);
@@ -1676,6 +1732,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "discourage.cpp"
 #include "steerro.cpp"
 #include "lotfd.cpp"
+#include "locowin.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -1737,7 +1794,7 @@ static void Run(HMODULE self) {
         InstallDiscourage(ini);
         InstallSteerRO(ini);
         InstallLotFd(ini);
-        InstallLotFd(ini);
+        InstallLocoWindow(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)

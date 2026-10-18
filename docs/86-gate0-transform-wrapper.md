@@ -107,3 +107,28 @@ Live, in `queues/clean-night.json` only (clean machine):
 ## 8. Ledger
 
 Rows `I-86-1` .. `I-86-9` in docs/51 §18.
+
+## 9. H2 as built (2026-10-18; built, not run)
+
+`native/ts3native/locowin.cpp`, ts3native **0.19.0**, counters **v37** (docs/registry.md), `[LocoWindow] Enabled=0 Mode=1`, runtime switch `g0wMode` (+0x13E8, `--ab locowin`). Parked `game-copy/ts3native.asi.h2` (sha256 `1747f896e9d9...`). Night jobs `bp-g0w-shadow`, `bp-g0w-ab`, `ip-g0w-ab` at the end of `tools/harness/queues/clean-night-2.json`.
+
+**Site [verified, capstone on `game-copy/bin/TS3W.exe`].** The call at `0xD81C5C` is preceded by `fld [esp+58h]; push ecx; fstp [esp]` (the dt float, popped from x87 before the call), `ecx = [0x11D9140]` tested non-null. `Locomotion_Update 0x83CED0` reads only `ecx` and `[ebp+8]` at entry (`eax` is zeroed first, `edx` written before any read), has one `ret 4` at `0x83D383`, and the caller's next instruction reloads `ecx`, so no register, flag or x87 result is used. The install checks the 13 bytes from `0xD81C54` and that the `E8` targets `0x83CED0`, then rewrites only the rel32 (`PatchCalls`); any difference: `SKIP`, nothing written. Needs `[RouteGate] Enforce=1` and the async path.
+
+**Window.** The thunk (`__fastcall(self, edx, float)`, the same stack contract) sets `g_g0wIn` (both modes) and, in Mode 1, `g_g0Win`, then reads `g_async.state` (`g0wRunningAtEntry`). `ServeAsync` publishes `A_RUNNING`, then reads `g_g0Win` next to `g_rgOffSimOpen` and backs off (same Dekker order). A job already running finishes; the next queued job is claimed but held until the pass returns. `__try/__finally` closes the window when an exception leaves the pass; a nested call passes straight through. Departures from §5: the window is a 0/1 flag owned by the sim thread, not a count; a drop is for the rest of the pass, not restored after the wait (later starts in that pass count as `g0wJobStartInPass`); the 250 ms watchdog is on the worker (it stops honouring the window for that job, logs once, `g0wWatchdog`), so a sim wait that no drop covers stalls up to 250 ms instead of deadlocking.
+
+**Sim waits on the worker, each checked in our code [verified source]:**
+
+| Wait | Where | Needs a queued job to start? | Handling |
+|---|---|---|---|
+| `WaitJobDone` | `IcPlanHook`, `DropJob` (from `AsyncStart`, CANCEL, `DropAllJobs`) | yes: a job claimed by the worker (`J_RUNNING` state, `A_RUNNING` not yet set) is held by the window | `G0wDrop(G0W_JOBWAIT)` first, `g0wDropJobWait` |
+| `RunPlan` hand-off (`[RouteWorker]` Mode 1) | `PlanLockedHook` -> `RunPlan` | yes: the worker serves `g_jobReady` only after `ServeAsync` returns | `G0wDrop(G0W_SYNCPLAN)` before `SetEvent`, `g0wDropSyncPlan` |
+| `WaitAsyncDone` | `RunPlan` (plan behind a job), `RtWaitJob` (destroy, closing, saves), `DiscDrain` | no: loops while `A_RUNNING`; a held start never sets it | none |
+| `RtWaitJob`, other threads | `rtsites.cpp` | no: `Sleep(1)` while `A_RUNNING` | none |
+| Gate waits | `RgEnter` (`routegate.cpp`) | no: only when `A_RUNNING`, on the job's lock | none; counted in the pass (`g0wGateWaits`, `g0wGate0Waits`/`Us` for key `0x62EF7A`) |
+| `Lock_Acquire` pump | `LockAcquireAsync` | no: waits for a lock; the held worker holds none (it takes `+0x918` only after the hold) | none |
+| QL shared wait, C-A `+0x918` | `steerro.cpp` | no: only while a job runs | none |
+| `jobqueue.cpp` | EA JobManager slot stub | no route-worker wait | none |
+
+**Offline proof.** selftest `TestLocoWindow` (real worker, `ServeAsync`, fake `IC_Route_Plan`): the thunk called with the game's convention (`ecx`, one pushed float, `esp` balanced); hold (queued job not started inside, `g0wHoldUs` >= 40 ms); job running at entry finishes inside while the next is held; drop before `WaitJobDone` (completes in < 200 ms, no watchdog); drop before the sync worker plan; a raw wait with the window up ends through the 250 ms watchdog (no deadlock); nested pass; Mode 0 counts the start; an SEH exception through the pass closes the window; nothing left (`AsyncBusy` false, `g_rgOffSimOpen` 0, no route watchdog). steerro-test section H on the mapped game image: `InstallLocoWindow` refuses a changed byte at `0xD81C58` and patches the real site; a stub with the caller's instruction sequence calls the patched rel32; the fake pass (jump at the mapped `0x83CED0`) runs the game's `Locomotion_ObstacleCheck 0x85FD10`: seeds 1 and 2 x 3000 cases x Mode 1 and 0, 6000 passes each, every answer equal to the same call without the window, window closed after each. Not done: §6 items 1(a)/(b)/(d) with a worker thread and the game's `RouteFollow_A`/`0x82EDB0` under a real lock in steerro-test (the mapped `Lock_Acquire` is a no-op there; the scheduling cases are in selftest instead), and the `tools/emu` spec `loco_window_thunk.py`.
+
+**Unverified [inferred]:** that the 13 site bytes are untouched in the live process with S3SS and S3PP loaded (the install logs `SKIP` if not); I-86-6 (whether `ObstacleAvoidance`/`RouteFollow_B` run inside the pass), I-86-8 and I-86-10 (no drop and no watchdog in game), I-86-7 (hold per job under 1 ms, net gain). Ledger rows I-86-10, I-86-11 added (docs/51 §18).

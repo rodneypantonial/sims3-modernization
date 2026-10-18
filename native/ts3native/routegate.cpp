@@ -224,6 +224,7 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
                 InterlockedIncrement(&k.rgGateWaits);
                 InterlockedExchangeAdd(&k.rgGateWaitUs, us);
                 Max(&k.rgGateWaitMaxUs, us);
+                G0wGateWait(key, us);
                 rel |= RG_REL_LOCK;
             }
             if (!RgPush(t, slot, 0, rel, lock)) RgUndo(RgFrame{NULL, 0, 0, rel, lock});
