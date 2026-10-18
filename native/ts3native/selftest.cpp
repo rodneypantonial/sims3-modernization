@@ -542,7 +542,7 @@ static void TestRouteAsync() {
     // v35: a long sync plan after a refused START is counted under its reason; short ones and LogFallbackMs=0 are not
     static_assert(offsetof(Ts3nCounters, rfbLogMs) == 0x1384 && offsetof(Ts3nCounters, rfbMs) == 0x1388 &&
                   offsetof(Ts3nCounters, rfbN) == 0x1394 && offsetof(Ts3nCounters, rfbMax) == 0x13A0 &&
-                  sizeof(Ts3nCounters) == 1257 * 4, "v35 layout");
+                  sizeof(Ts3nCounters) >= 1257 * 4, "v35 layout");
     Ts3nCounters& w = ts3native_counters;
     w.rtBusy = 1;  // save busy: M1 refuses (asyncRefusedM1[1])
     g_icSleepMs = 60;
@@ -3661,6 +3661,7 @@ static void TestSteerRO() {
     assert(g_srLocoCalls == 2 && k.steerCalls == 0);
     g_async.owner = me;
     g_async.state = A_RUNNING;
+    g_twArmed = 1;  // the worker arms the tripwire stubs for its job (0.18.0)
     g_steerBroken = 0;
     g_inInvoke = 1;
     LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
@@ -3720,6 +3721,7 @@ static void TestSteerRO() {
     g_srOne = savedOne;
     g_srCheckSlots = true;
     g_async.state = A_IDLE;
+    g_twArmed = 0;
     g_async.owner = 0;
     g_qlOn = 0;
     g_workerTid = savedWorker;
@@ -3755,10 +3757,13 @@ static void TwRun(TwCall c) {
     WaitForSingleObject(t, 5000);
     CloseHandle(t);
 }
-static int g_twFkMode;  // 1: a foreign tripwire call starts and ends inside the clone (from the fake active-lot lookup)
+static int g_twFkMode;  // inside the clone (from the fake active-lot lookup): 1 = a foreign tripwire call starts and ends;
+                        // 2 = the job ends (the worker disarms the stubs); 3 = the job ends and the next one arms them again
 static u8 g_twAct[0x60];
 static const u8* TwFkActiveLot() {
     if (g_twFkMode == 1) TwRun({6});
+    if (g_twFkMode >= 2) TwArm(false);
+    if (g_twFkMode == 3) TwArm(true);
     return g_twAct;
 }
 
@@ -3767,6 +3772,10 @@ static void TestSteerTrip() {
                   offsetof(Ts3nCounters, steerS7Foreign) == 0x1324 && offsetof(Ts3nCounters, steerS7Sim) == 0x1328 &&
                   offsetof(Ts3nCounters, steerTripDiscard) == 0x132C && offsetof(Ts3nCounters, steerTwSite) == 0x1330 &&
                   sizeof(Ts3nCounters) >= 1239 * 4, "v33 layout");
+    static_assert(offsetof(Ts3nCounters, rfbLogMs) == 0x1384 && offsetof(Ts3nCounters, s2TscPerUs) == 0x13A4 &&
+                  offsetof(Ts3nCounters, s2EntryKt) == 0x13B0 && offsetof(Ts3nCounters, s2TwCalls) == 0x13B8 &&
+                  offsetof(Ts3nCounters, s2QlCalls) == 0x13C4 && offsetof(Ts3nCounters, s2ShadowKt) == 0x13D0 &&
+                  offsetof(Ts3nCounters, s2TryMaxT) == 0x13E0 && sizeof(Ts3nCounters) == 1273 * 4, "v36 layout");
     static_assert(TW_N == 11 && TW_T4 == 4, "sites");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.steerTwStubs, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, steerTwStubs));
@@ -3849,10 +3858,29 @@ static void TestSteerTrip() {
     static DWORD idsv[3];
     g_async.owner = me;
     k.steerMode = 1;
+    // the stubs not armed (a job seen running, but the worker has already disarmed): no answer, the game's call (0.18.0)
+    const LONG tkA = k.steerTaken;
+    LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+    assert(g_srLocoCalls == 1 && k.s2JobEndDrop == 1 && k.steerTaken == tkA && g_srInClone == 0);
+    g_srLocoCalls = 0;
+    TwArm(true);
+    assert(g_twArmed == 1 && k.s2ArmJobs == 1);
     // no tripwire call: a read-only answer
     const LONG tk0 = k.steerTaken;
     LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
     assert(g_srLocoCalls == 0 && k.steerTaken == tk0 + 1 && k.steerTripDiscard == 0 && g_srInClone == 0);
+    // the job ends during the clone (disarm), with or without the next job's arm before the clone ends: writers after the
+    // disarm were not seen, so the answer is dropped (generation moved)
+    for (int m = 2; m <= 3; m++) {
+        const LONG d0 = k.s2JobEndDrop, c0 = g_srLocoCalls;
+        g_twFkMode = m;
+        LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+        g_twFkMode = 0;
+        assert(g_srLocoCalls == c0 + 1 && k.s2JobEndDrop == d0 + 1 && k.steerTaken == tk0 + 1 && g_srInClone == 0);
+        TwArm(true);
+    }
+    g_srLocoCalls = 0;
+    assert(k.s2EntryMaxT > 0 && k.s2TryCalls == 4 && k.steerTaken == tk0 + 1);
     // a writer already running on another thread: the clone gives up at once, the game's call runs
     HANDLE in = CreateEventW(NULL, FALSE, FALSE, NULL), go = CreateEventW(NULL, FALSE, FALSE, NULL);
     TwCall blk = {9, false, 0, in, go};
@@ -3869,8 +3897,9 @@ static void TestSteerTrip() {
     g_twFkMode = 1;
     LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
     assert(g_srLocoCalls == 2 && k.steerTripDiscard == 2 && k.steerFb[SR_FB_TRIP - 1] == fb0 + 2 && k.steerTwSite[6] == 2);
-    // shadow (no job): the clone's window alone makes the call count, and the clone's answer is dropped
+    // shadow (no job, stubs disarmed): the clone's window alone makes the call count, and the clone's answer is dropped
     g_async.state = A_IDLE;
+    TwArm(false);
     k.steerShadow = 1;
     LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
     assert(g_srLocoCalls == 3 && k.steerTwSite[6] == 3 && k.steerTripDiscard == 3 && k.steerShadowMismatch == 0 &&

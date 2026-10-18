@@ -85,6 +85,64 @@
     "timeoutMin": 30
   },
   {
+    "id": "bp-s2arm-on",
+    "note": "S2 armed stubs (0.18.0, counters v36): S2 on, shadow off, tripwire stubs armed only during jobs; compare with bp-s2t-off and bp-s2-noshadow (machine load ok). Read s2EntryKt/s2TwKt/s2QlKt/s2TryKt (us = Kt*1024/s2TscPerUs) against steerCalls/s2TwCalls/s2QlCalls/s2TryCalls; pass = steerShadowMismatch 0, steerUntracked 0, steerSimWriteInRo 0, 0 watchdog lines",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SteerRO.Enabled": 1,
+      "SteerRO.Mode": 1,
+      "SteerRO.Shadow": 0
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.s2arm",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 36,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-s2arm-ab",
+    "note": "S2 armed stubs (0.18.0): in-load --ab steerro (S2 answering on/off every 2 min; stubs still armed during jobs in both halves), shadow off; ignore the first slice (warm-up); compare the gain with bp-s2-ab",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SteerRO.Enabled": 1,
+      "SteerRO.Mode": 1,
+      "SteerRO.Shadow": 0
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "steerro",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.s2arm",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 36,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
     "id": "bp-p1b",
     "note": "Probe P1b observe (0.14.0, counters v32): gate-12/gate-0 waits by second frame, T-L3 portalRef, T-L5 caSimInJob; pass = node tools/harness/p1b-report.ts PASS on both checks, ltQlHeldBlock 0, 0 watchdog lines, game alive",
     "ini": {

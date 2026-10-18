@@ -22,6 +22,9 @@
 // alone when [SteerRO] is off.
 // Tripwires T4 and T-S7 (0.15.0, counters v33, docs/84 §3.6): 11 counting stubs, installed with the W stubs; a writer outside
 // the "job + W1-W6 only" assumption running beside a clone makes it give up (steerFbTrip).
+// 0.18.0 (counters v36, docs/84 §3.6): the tripwire sites jump through g_twGo, which points at the counting stub only while
+// the worker has a job armed (TwArm, ServeAsync) and at the trampoline otherwise; per-call timers (rdtsc) for the S2 entry,
+// the stubs, shadow compares and the QL try-lock.
 
 static const DWORD STEER_LOCO = 0x0085FD10;
 static const u8 kLocoPro[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0};  // push ebp; mov ebp,esp; and esp,-16 (no relative operand)
@@ -79,6 +82,29 @@ enum { SR_OK, SR_FB_STATE, SR_FB_TRY, SR_FB_DIRTY, SR_FB_LOTMISS, SR_FB_DEFERRED
 static const char* const kSrFbName[] = {"", "state", "QL busy", "dirty lot index", "lot not in table", "deferred quadtree flag",
                                         "polygon cache", "unknown slot/overflow/null", "tripwire"};
 static const int kSrCap = 512, kSrLocal = 64, kSrNodes = 16, kSrIds = 256;
+
+// v36 per-call timers: rdtsc ticks summed in 64 bits, published as units of 1024 ticks (`*Kt`); maxima in ticks (`*MaxT`);
+// s2TscPerUs converts both (calibrated against QPC on each job arm)
+static volatile LONGLONG g_s2Acc[5];  // entry, tripwire stubs, QL stubs, shadow, try-lock
+enum { S2T_ENTRY, S2T_TW, S2T_QL, S2T_SHADOW, S2T_TRY };
+static void S2Time(int what, unsigned __int64 t0) {
+    Ts3nCounters& k = ts3native_counters;
+    static LONG* const kKt[5] = {&k.s2EntryKt, &k.s2TwKt, &k.s2QlKt, &k.s2ShadowKt, &k.s2TryKt};
+    static LONG* const kMax[5] = {&k.s2EntryMaxT, &k.s2TwMaxT, &k.s2QlMaxT, &k.s2ShadowMaxT, &k.s2TryMaxT};
+    const LONGLONG d = (LONGLONG)(__rdtsc() - t0);
+    *kKt[what] = (LONG)((InterlockedExchangeAdd64(&g_s2Acc[what], d) + d) >> 10);
+    Max(kMax[what], d > 0x7FFFFFFF ? 0x7FFFFFFF : (LONG)d);
+}
+static unsigned __int64 g_s2Tsc0;
+static LARGE_INTEGER g_s2Qpc0;
+static void S2Calibrate() {  // worker, once per job arm; the first call only takes the reference
+    LARGE_INTEGER q;
+    QueryPerformanceCounter(&q);
+    const unsigned __int64 t = __rdtsc();
+    if (!g_s2Tsc0) { g_s2Tsc0 = t, g_s2Qpc0 = q; return; }
+    const LONGLONG us = (q.QuadPart - g_s2Qpc0.QuadPart) * 1000000 / g_qpf.QuadPart;
+    if (us > 1000000) ts3native_counters.s2TscPerUs = (LONG)((t - g_s2Tsc0) / (unsigned __int64)us);
+}
 
 static void QlAcquireEx() {
     if (t_qlDepth++) return;
@@ -167,7 +193,16 @@ static void CaEnter(DWORD tid, DWORD* slot) {
     if (!RgPush(t, slot, 0, rel, lock)) RgUndo(RgFrame{NULL, 0, 0, rel, lock});
 }
 
+static volatile LONG g_twArmed;  // tripwire stubs armed (TwArm below); also gates the QL stub timer
+static void QlEnterBody(int i, DWORD* slot);
 static void __cdecl QlEnter(int i, DWORD* slot) {
+    if (!g_twArmed) { QlEnterBody(i, slot); return; }
+    const unsigned __int64 t0 = __rdtsc();
+    QlEnterBody(i, slot);
+    InterlockedIncrement(&ts3native_counters.s2QlCalls);
+    S2Time(S2T_QL, t0);
+}
+static void QlEnterBody(int i, DWORD* slot) {
     const DWORD tid = GetCurrentThreadId();
     if (RgIsWorker(tid)) {
         RgThread& t = t_rg;
@@ -217,6 +252,16 @@ static volatile LONG g_twActive;   // tripwire calls running now on other thread
 static volatile LONG g_twEpoch;    // moves when one of them leaves
 static volatile LONG g_srInClone;  // the sim is between its QL acquire and release in SrRun
 static __declspec(thread) LONG t_twDepth;
+static volatile LONG g_twGen;      // moves at each disarm: a clone that sees it move dropped out of the armed window
+
+// Arming (0.18.0). Each site's detour jumps to TwGo<i>, a single `jmp [g_twGo + i*4]` (no flag, no register touched): to
+// the counting stub TwStub<i> while armed, to the trampoline otherwise. Only the route worker arms, around each async job
+// (ServeAsync: armed before A_RUNNING is published, disarmed after A_IDLE), one job at a time, so no count is needed.
+// Order: arm = stubs in place, then g_twArmed = 1; disarm = g_twArmed = 0, then g_twGen + 1, then the trampolines. A Mode 1
+// clone (SrRun) reads g_twGen, then g_twArmed, at its start and g_twGen again at its end: armed at the start and the same
+// generation at the end means the stubs counted every writer entry during the whole clone. A clone that straddles a disarm
+// gives up (s2JobEndDrop). Shadow clones (no job, starts held off) do not need the stubs: their answer is never used.
+static void* volatile g_twGo[TW_N];
 
 static void TwLeave() {  // RgUndo (RG_REL_TRIP); the epoch first, so a clone that sees g_twActive drop also sees it move
     t_twDepth--;
@@ -224,7 +269,14 @@ static void TwLeave() {  // RgUndo (RG_REL_TRIP); the epoch first, so a clone th
     InterlockedDecrement(&g_twActive);
 }
 
+static void TwEnterBody(int i, DWORD* slot);
 static void __cdecl TwEnter(int i, DWORD* slot) {
+    const unsigned __int64 t0 = __rdtsc();
+    TwEnterBody(i, slot);
+    InterlockedIncrement(&ts3native_counters.s2TwCalls);
+    S2Time(S2T_TW, t0);
+}
+static void TwEnterBody(int i, DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
     const DWORD tid = GetCurrentThreadId();
     if (RgIsSim(tid)) {  // the writers' own thread (T-S7 by design); the clone calls none of them
@@ -234,7 +286,8 @@ static void __cdecl TwEnter(int i, DWORD* slot) {
     }
     if (i < TW_T4 && t_qlDepth) return;  // inside a W1-W6 frame: QL covers it
     InterlockedIncrement(&g_twActive);   // before the window test (the clone sets g_srInClone, then reads g_twActive)
-    if (g_async.state != A_RUNNING && !g_srInClone) { InterlockedDecrement(&g_twActive); return; }
+    // window: armed (from before A_RUNNING), a job runs, or a clone is open (0.15.0 had only the last two)
+    if (!g_twArmed && g_async.state != A_RUNNING && !g_srInClone) { InterlockedDecrement(&g_twActive); return; }
     InterlockedIncrement(i < TW_T4 ? &k.steerT4Bare : &k.steerS7Foreign);
     InterlockedIncrement(&k.steerTwSite[i]);
     RgThread& t = t_rg;
@@ -255,14 +308,36 @@ static void __cdecl TwEnter(int i, DWORD* slot) {
 TW_STUB(0) TW_STUB(1) TW_STUB(2) TW_STUB(3) TW_STUB(4) TW_STUB(5) TW_STUB(6) TW_STUB(7) TW_STUB(8) TW_STUB(9) TW_STUB(10)
 static void (*const kTwStubs[TW_N])() = {TwStub0, TwStub1, TwStub2, TwStub3, TwStub4, TwStub5, TwStub6, TwStub7, TwStub8, TwStub9,
                                          TwStub10};
+#define TW_GO(i) static __declspec(naked) void TwGo##i() { __asm jmp dword ptr [g_twGo + i * 4] }
+TW_GO(0) TW_GO(1) TW_GO(2) TW_GO(3) TW_GO(4) TW_GO(5) TW_GO(6) TW_GO(7) TW_GO(8) TW_GO(9) TW_GO(10)
+static void (*const kTwGo[TW_N])() = {TwGo0, TwGo1, TwGo2, TwGo3, TwGo4, TwGo5, TwGo6, TwGo7, TwGo8, TwGo9, TwGo10};
 
-// all eleven or none (a missing one would leave the clone blind to that writer)
+// Worker only (one job at a time; steerro-test and selftest call it from their "job"). Aligned pointer stores are atomic;
+// the interlocked operations after them order them before the flag (arm) and the flag before them (disarm).
+static void TwArm(bool on) {
+    if (on) {
+        S2Calibrate();
+        for (int i = 0; i < TW_N; i++) if (g_twTramp[i]) g_twGo[i] = (void*)kTwStubs[i];
+        InterlockedExchange(&g_twArmed, 1);
+        InterlockedIncrement(&ts3native_counters.s2ArmJobs);
+        return;
+    }
+    InterlockedExchange(&g_twArmed, 0);
+    InterlockedIncrement(&g_twGen);
+    for (int i = 0; i < TW_N; i++) if (g_twTramp[i]) g_twGo[i] = g_twTramp[i];
+}
+
+// all eleven or none (a missing one would leave the clone blind to that writer). The detour targets TwGo<i>; until the
+// trampoline exists g_twGo[i] is the counting stub (as 0.15.0, which jumps through g_twTramp), then the trampoline unless armed.
 static int InstallTripwires() {
     for (int i = 0; i < TW_N; i++)
         if (!Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len)) return 0;
     int n = 0;
-    for (int i = 0; i < TW_N; i++)
-        n += (g_twTramp[i] = InstallDetour(kTwSites[i].name, kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len, (void*)kTwStubs[i])) != NULL;
+    for (int i = 0; i < TW_N; i++) {
+        g_twGo[i] = (void*)kTwStubs[i];
+        n += (g_twTramp[i] = InstallDetour(kTwSites[i].name, kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len, (void*)kTwGo[i])) != NULL;
+        if (g_twTramp[i] && !g_twArmed) g_twGo[i] = g_twTramp[i];
+    }
     ts3native_counters.steerTwStubs = n;
     return n;
 }
@@ -513,7 +588,9 @@ static u8* SrFirstFlagged(u8* agent) {
 
 // The clone: ids that Locomotion_ObstacleCheck would append, in order, into out (ids0/n0 = the caller's ids before the call).
 // Caller: owner thread, preconditions checked. QL is taken here (try only) for phase 2.
-static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n1, const void* ign2, DWORD n2, SrOut* out, SrCtx* c) {
+// job = the answer will be used (Mode 1): the tripwire stubs must be armed for the whole clone.
+static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n1, const void* ign2, DWORD n2, SrOut* out, SrCtx* c,
+                 bool job = false) {
     out->nIds = out->nSubs = 0;
     u8* world = g_srWorldGet();
     u8* wm = *g_srWmSlot;
@@ -552,11 +629,17 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     }
     if (!nn) return SR_FB_STATE;
     // phase 2, QL shared
-    if (!TryAcquireSRWLockShared(&g_ql)) return SR_FB_TRY;
+    const unsigned __int64 tTry = __rdtsc();
+    const bool got = TryAcquireSRWLockShared(&g_ql) != 0;
+    InterlockedIncrement(&ts3native_counters.s2TryCalls);
+    S2Time(S2T_TRY, tTry);
+    if (!got) return SR_FB_TRY;
     if (g_steerBroken) { ReleaseSRWLockShared(&g_ql); return SR_FB_STATE; }
     const LONG seq = g_qlSeq;
     InterlockedExchange(&g_srInClone, 1);  // T4 / T-S7 writers on other threads count from here (then g_twActive is read)
     const LONG twEpoch = g_twEpoch;
+    const LONG twGen = g_twGen;  // then g_twArmed (TwArm's disarm order is the reverse)
+    bool jobEnd = job && !g_twArmed;
     t_inRo = true;
     t_qlShared = 1;  // T-L2
     t_srFail = SR_OK;
@@ -567,7 +650,7 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     static DWORD excl[kSrCap][2];
     int nExcl = 0;
     bool tw = g_twActive != 0;  // a tripwire writer is running: no answer from this clone
-    int why = tw ? SR_FB_TRIP : SR_OK;
+    int why = jobEnd ? SR_FB_STATE : tw ? SR_FB_TRIP : SR_OK;
     if (!why && nodes[0].gLot) why = SrQuery(c, p, nodes[0].gLo, nodes[0].gHi, nodes[0].conv, true, *(const float*)(agent + 0x40), rec);
     else c->n = 0;
     for (int i = 0; !why && i < c->n; i++) {
@@ -586,7 +669,9 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     if (!why && t_srFail) why = t_srFail;
     if (!why && g_qlSeq != seq) { InterlockedIncrement(&ts3native_counters.steerSeqSkew); why = SR_FB_TRIP; }
     if (!why && (g_twActive || g_twEpoch != twEpoch)) { tw = true; why = SR_FB_TRIP; }  // one ran (or runs) beside the clone
+    if (!why && job && g_twGen != twGen) { jobEnd = true; why = SR_FB_STATE; }  // disarmed during the clone: writers unseen
     if (tw) InterlockedIncrement(&ts3native_counters.steerTripDiscard);
+    if (jobEnd) InterlockedIncrement(&ts3native_counters.s2JobEndDrop);
     t_inRo = false;
     t_qlShared = 0;
     ReleaseSRWLockShared(&g_ql);
@@ -609,6 +694,7 @@ static void SrShadow(u8* agent, u8* ids, const void* ign1, DWORD n1, const void*
     Ts3nCounters& k = ts3native_counters;
     const int n0 = (int)((*(DWORD**)(ids + 4) - *(DWORD**)ids) / 2);
     g_locoOrig(agent, NULL, ids, ign1, n1, ign2, n2);
+    struct Timer { unsigned __int64 t0 = __rdtsc(); ~Timer() { S2Time(S2T_SHADOW, t0); S2Time(S2T_ENTRY, t0); } } timer;  // ours only
     const int why = SrRun(agent, *(const DWORD* const*)ids, n0, ign1, n1, ign2, n2, out, c);
     InterlockedIncrement(&k.steerShadowRuns);
     if (why) { SrFallback(why); return; }
@@ -663,20 +749,24 @@ static void __fastcall LocoHook(u8* agent, void* edx, u8* ids, const void* ign1,
     // the worker lost a QL frame
     int why = SR_FB_STATE;
     const RgThread& t = t_rg;
+    const unsigned __int64 tEntry = __rdtsc();
     if (k.steerMode && !g_inInvoke && k.rgOwnerTid != (LONG)tid && t.n == t.readers && !g_steerBroken) {
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
-        why = SrRun(agent, *(const DWORD* const*)ids, (int)((*(DWORD**)(ids + 4) - *(DWORD**)ids) / 2), ign1, n1, ign2, n2, &out, &ctx);
+        why = SrRun(agent, *(const DWORD* const*)ids, (int)((*(DWORD**)(ids + 4) - *(DWORD**)ids) / 2), ign1, n1, ign2, n2, &out, &ctx,
+                    true);
         if (!why) {
             for (int i = 0; i < out.nIds; i++) g_srIdPush(ids, NULL, out.ids[i]);
             const LONG us = UsSince(t0);
             InterlockedIncrement(&k.steerTaken);
             InterlockedExchangeAdd(&k.steerUs, us);
             Max(&k.steerMaxUs, us);
+            S2Time(S2T_ENTRY, tEntry);
             return;
         }
     }
     SrFallback(why);
+    S2Time(S2T_ENTRY, tEntry);  // ours only: the game's call below is today's cost
     g_locoOrig(agent, edx, ids, ign1, n1, ign2, n2);
 }
 

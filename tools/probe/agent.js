@@ -959,6 +959,8 @@ rpc.exports = {
       'discDestroyInInvoke', 'discDeadSweep', 'discDeadHit', 'discDeadKeyMap', 'discIdMismatch'); // 0.16.0: fix D-X (+0x135C..)
     if (c.readS32() >= 35) f.push('rfbLogMs', 'rfbMsRefused', 'rfbMsQueue', 'rfbMsOther', 'rfbNRefused', 'rfbNQueue', 'rfbNOther',
       'rfbMax'); // 0.17.0: sync fallbacks >= 50 ms by reason group; rfbMax = ms << 8 | reason (+0x1384..)
+    if (c.readS32() >= 36) f.push('s2TscPerUs', 's2ArmJobs', 's2JobEndDrop', 's2EntryKt', 's2EntryMaxT', 's2TwCalls', 's2TwKt',
+      's2TwMaxT', 's2QlCalls', 's2QlKt', 's2QlMaxT', 's2ShadowKt', 's2ShadowMaxT', 's2TryCalls', 's2TryKt', 's2TryMaxT'); // 0.18.0: S2 armed stubs + timers (+0x13A4..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (r.version >= 35) { // reason codes: RFB_* in ts3native.cpp (5 = M1Pending, 9 = QueueFull); the log names them
