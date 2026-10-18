@@ -439,11 +439,14 @@ static LONG P4InstallDoor(DWORD at, DWORD target) {
 }
 
 // --- capture ---
+// 16-aligned: RoutingJob_ctor's vector assignment (0x758760 -> 0x7564D0 -> 0x651350) copies the start/goal records with
+// movaps, and HeapAlloc gives 8 on x86 (the 0.30.1 C0000005 at 0x651374, docs/94 §21.10). bufs[] keeps the raw block.
 static void* P4Alloc(P4Job& c, size_t n) {
     if (c.nBufs == 8) return NULL;
-    void* p = HeapAlloc(g_p4Heap, 0, n ? n : 1);
-    if (p) c.bufs[c.nBufs++] = p;
-    return p;
+    u8* p = (u8*)HeapAlloc(g_p4Heap, 0, n + 15);
+    if (!p) return NULL;
+    c.bufs[c.nBufs++] = p;
+    return (void*)(((uintptr_t)p + 15) & ~(uintptr_t)15);
 }
 static void P4JobFree(P4Job& c) {
     for (int i = 0; i < c.nBufs; i++) HeapFree(g_p4Heap, 0, c.bufs[i]);

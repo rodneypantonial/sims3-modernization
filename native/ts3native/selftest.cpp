@@ -6741,6 +6741,14 @@ static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, i
         assert(*(DWORD*)(opts + 0x38) != 0 || *(DWORD*)(opts + 0x3C) == *(DWORD*)(opts + 0x38));  // a private vector header
         const unsigned __int64* ids = *(const unsigned __int64* const*)(opts + 0x08);  // +0x08 deep-copied too
         assert(ids != g_p4IdSet && *(DWORD*)(opts + 0x0C) == (DWORD)(uintptr_t)(ids + 3) && ids[2] == 0x33);
+        // RoutingJob_ctor copies the private start/goal records with movaps (0x651350, docs/94 §21.10): 16-aligned or C0000005
+        const int* const vecs[2] = {starts, goals};
+        for (const int* v : vecs)
+            for (const float* r = (const float*)(uintptr_t)v[0]; r < (const float*)(uintptr_t)v[1]; r += 16) {
+                assert(((uintptr_t)r & 15) == 0);
+                volatile __m128 x = _mm_load_ps(r), y = _mm_load_ps(r + 4);
+                (void)x, (void)y;
+            }
         if (g_p4Variant == 5) *(volatile int*)0 = 1;
         if (g_p4Variant == 6) InterlockedIncrement(&g_nrN[2]);  // a destroy counted in the window (D5)
         if (g_p4Variant == 7 || g_p4Variant == 8) InterlockedIncrement(&g_nrN[7]);  // a display level write in the window
@@ -6996,7 +7004,13 @@ static void TestP4() {
     g_fpVt[0x88 / 4] = g_fpVt[0x90 / 4] = (void*)P4FpUnlink;
     g_p4DoorJmp = (void*)P4FakeDoor;
     g_p4Heap = HeapCreate(0, 0, 0);
-    g_p4Buf = (char*)VirtualAlloc(NULL, kP4BufCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    for (size_t n = 0; n < 200; n += 8) {  // HeapAlloc gives 8 on x86; the capture buffers must be 16-aligned (0.30.1 fault)
+        void* p = P4Alloc(g_p4Job, n);
+        assert(p && ((uintptr_t)p & 15) == 0);
+        memset(p, 0xCD, n);
+        P4JobFree(g_p4Job);
+    }
+    g_p4Buf =(char*)VirtualAlloc(NULL, kP4BufCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     char path[MAX_PATH];
     GetTempPathA(MAX_PATH, path);
     strcat_s(path, "ts3native-p4-selftest.jsonl");

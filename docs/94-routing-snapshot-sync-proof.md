@@ -1871,3 +1871,27 @@ Built 2026-10-19, offline only; not run in the game. Code: `native/ts3native/sna
 **Run:** none of its own. The next `bp-snap-p3b` / `snap-p4` jobs on 0.31.0 read the `Lazy tiles:` line and G3 cut cost. asi: `native/ts3native/out/ts3native.asi` of the worktree build, sha256 `fef3bd0312157f55fe40ac01ff95be3f5898d79136d8821c0ca95f43e9201706`.
 
 **Effort (hours, Claude with Rodney):** design and code ~0.5, tests and the fake fix ~1, report and docs ~0.5: ~2 h. Game runs: rides on the next P3-B / P4 jobs (10 min each).
+
+### 21.10 P4 clone-run fault at `0x651374` (live 0.30.1, fixed in 0.31.2)
+
+> **Changes 2026-10-19:** new subsection. Logs and static reads only (capstone 5 on `game-copy/bin/TS3W.exe`, Steam 1.67, raw `E8` caller scans); the game was not run. Ledger: docs/51 §101 (I-94-196, I-94-197).
+
+**Live result [verified, logs].** Both `snap-p4` jobs on 0.30.1 (BP `2259`, IP `2311`, 2026-10-18 queue) logged `P4 FAULT in a clone run: exception C0000005 at 0x00651374 (plan 2, kind 0); P4 off for this session` on the first plan that reached a clone run (IP plan 1 was refused `mat`, before any clone run). The BP record has start == goal; the IP record does not (start (862.3, 51.7, 1075.3), goal (723.9, 28.5, 886.0)), so start == goal is not the cause.
+
+**Cause [verified static; the alignment of the faulting block inferred].** `0x651350` is the 64-byte record copy loop; its first source read is `movaps xmm0, [ecx]` at `0x651374`, which needs a 16-aligned source. In a clone run its caller chain is `Route_PlanLocked` → `RoutingJob_ctor 0x819D50` → vector assignment `0x758760` (called at `0x819DDE` for job `+0x18` from the starts argument and at `0x819DEA` for job `+0x28` from the goals argument) → allocate-and-copy `0x7564D0` (allocates with alignment `0x10`) → `0x651350`. The source is P4's private copy of the live starts/goals vectors (`P4CopyVec` → `P4Alloc`), which came from `HeapAlloc` on P4's private heap: 8-byte alignment on x86. A block at 8 mod 16 makes the `movaps` raise a general-protection fault, which Windows reports as `C0000005`. The live run never faults because the game's own vectors come from its allocator with alignment 16. The source, not the destination, is ours, so this is P4's capture code, not the clone.
+
+**Not the I-94-193 clone tree links [verified static].** The fault is in the job constructor, before the search reads any tree, and the vectors are P4's capture buffers, which the replay clone never touches.
+
+**Fix (0.31.2, counters unchanged at v55).** `P4Alloc` allocates 15 bytes more, keeps the raw block in `bufs[]` for `P4JobFree` and returns it rounded up to 16. All P4 capture buffers (starts, goals, the five option vectors) are now 16-aligned.
+
+**Checks [offline].**
+
+- selftest `TestP4`: (1) `P4Alloc` for 25 sizes 0..192 returns 16-aligned blocks; (2) the fake planner's clone branch reads every start and goal record with `_mm_load_ps` (the `movaps` of `0x651350`) and asserts alignment. Before the fix the selftest stops at that assert on the first clone run (reproduced); after it `selftest ok`.
+- `steerro-test` seeds 1 and 2 x 3000: `steerro-test ok`, no `K3 WARNING`.
+- `node tools/hook-sites.ts --check` (422 addresses, 0 not in docs/68), `node tools/harness/shadow-compare-report.ts --self-check` ok, `node tools/check-docs-code.ts`.
+
+**Not checked.** Whether the game's goal step (`0x75C2D0`, reserves at `0x75C44A`/`0x75C45B`) can grow the caller's start/goal vectors (P4's copies have capacity == end, so a growth would EA-free our heap block). Inferred no: those reserves act on the job's own vectors, which the constructor already copied into game memory.
+
+**Run:** the next `snap-p4` BP and IP jobs on 0.31.2 (10 min each). Expected: no `P4 FAULT` line and shadow records past plan 2.
+
+**Effort (hours, Claude with Rodney):** logs and disassembly ~0.5, fix and selftest ~0.25, tests and docs ~0.5: ~1.25 h.
