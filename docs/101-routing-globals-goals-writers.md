@@ -106,6 +106,7 @@ Pointer roots the closure reads (all live state, none written by the search exce
 | H17 | `RoutingJob` on the stack; its destructor `Job_Release 0x59A990 -> Job_Cancel -> JobManager_*` | job manager under its own locks | per request; shared locked | unchanged | unchanged |
 | H18 | object reference counts from `ObjectService_FindById` | `lock xadd` | shared atomic | unchanged | ours if objects are copied |
 | H19 | managed `SimRoutingComponent.LockedDoorsDuringPlan` | event 59 callback | managed | proxied to the sim (docs/94 E12) | proxied |
+| H20 | **portal reference counts** `portal+0x70` (vtable `0xFED048`: AddRef `0x64E8E0`, Release `0x64E8F0`, plain read-modify-write; delete at <= 1) | room record copy in `0x633FA0` (`0x6223C0` / `0x621D20`), `LotPath_AddPortalNodes 0x62FBE0` local vector, unpin `0x639A80` (pending adds `+0x54` into `+0x44`); live on the route worker in probe pass 3 (added 2026-10-19, docs/109 §8.9) [verified paths and live targets] | shared world state (live portals; the sim AddRefs and Releases the same portals, portal ICs unlocked) | **not covered yet**: the clone holds raw live portal pointers; design items P4-H20a-d of docs/109 §8.9 (interlocked count pair while P4 is armed, the clone owns one reference per portal it holds, cut guard on `+0x54`/`+0x64`) | ours |
 
 ## 3. G or R
 
