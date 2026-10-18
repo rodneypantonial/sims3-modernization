@@ -936,3 +936,64 @@ Information lines (no longer gates): STARTs/s, known dirty lots per START p95, w
 **Cost [inferred]:** P1's stubs plus six frame stubs (the frames are entries of rare functions except the terrain lookup and the flush), two QPC reads per record (~0.5-2k records/s), one 100-500 byte copy per sim W1 (~100/s) and one lot walk per sim lot build (0.1-0.2/s): well under 1 ms/s of sim time, the same order as the quantity being measured; the report's check 3 includes our own bookkeeping, so it overstates design B slightly.
 
 **Effort (hours, Claude with Rodney):** this build ~1.5 h; the two runs ~25 min of game time plus reading; if check 1 still fails, one more frame per remaining family ~10-20 min each.
+
+## 19. P5 prerequisites: door answers and mod guard (2026-10-18)
+
+Static design only: no code, no game run. Question: what `Mode=2` (P5, our clone answer taken, §12.5) needs for portal/door answers, which no longer have a live run to replay, and which mod checks of docs/104 must pass before `Mode=2` is allowed. Inputs: §12.4-§12.6, §14 (door channel), docs/105 (§2-§5 rules, §9.3 shadow, §10.5 door mirror), docs/104 and docs/107 §2 (mod guard, `[TypePatch]`), docs/103 §7, docs/108 §7 (event 59: 4.30 / 8.78 per plan BP / IP), docs/115 (`invcache`), docs/60 §2 (async proxy latency), docs/116 (go/no-go, gap group J). Ledger rows in docs/51 §74 (I-94-110 to I-94-118). Hours are Claude with Rodney (CLAUDE.md).
+
+### 19.1 Door answers in `Mode=2`
+
+In `Mode=1` the stub at `0x64F4D3` replays the live job's recorded answers (§12.5). In `Mode=2` the clone run is the only run, before `J_DONE`, with no live `+0x918` held, so each `World_FirePortalLockedQuery 0x791C00` call needs an answer from somewhere. Three options:
+
+| | (a) Native evaluator from the door mirror | (b) Proxy the managed callback to the sim thread | (c) Sync fallback for plans that ask |
+|---|---|---|---|
+| What | docs/105 §4.5: evaluate §2's rules natively from the door mirror (§14, docs/105 §10.5), the lot mirror and a per-plan Sim profile written by a `ScriptCore.Route` prologue; S-tier lots (privacy, turnstile, VIP door, apartment elevator) answered in the prologue or sent to "ask" | the stub calls `0x791C00` as the game does; the host delegate call is already proxied to the owner thread by the `0xD75FA0` detour (0.7.1) whenever an async job runs, and served at READY polls and blocking acquires (docs/60 §2) | the clone run aborts on its first event 59 ask (`J_SKIPPED`) and the collect runs the plan sync; only plans that ask nothing keep the clone answer |
+| Build (hours) | evaluator 2-3, prologue + Sim profile + channel codes 1-1.5, S-tier answers 1 (or 0 by sending those lots to "ask"), I-105-12 shadow patch 1 + 1-2 live jobs; **plus the full docs/104 guard** (§19.2) 5-8 and mod probes ~2: **~11-16 h** + 2-4 live jobs | stub branch, tripwire exemption, counters, selftest: **~1-1.5 h**; no extra live job (the P5 daytime check and the G5 night measure it) | ~0.5 h |
+| Coverage | all plans whose lots pass the guard; the rest fall to (b) per lot | **all `Mode=2` plans** | plans with 0 asks inside `Route_PlanLocked`: **not measured**. docs/108 gives only the mean (4.30 / 8.78). A Poisson spread with those means would leave 1.4% / 0.02% of plans with no ask; the real spread is lumpier (world legs and in-room plans ask 0, door-heavy house plans many), so the share is higher but unknown [inferred]. A plan cannot be classified before the run (asks are lazy), so every asking plan pays the clone run **and** the sync plan |
+| Correctness risk | **medium**: a reimplementation of 12 decisions (venue hours, greeted lists, 8 `OtherSimCanIgnorePrivacy` overrides, turnstiles, VIP rooms). Inputs verified static (I-105-7), equivalence open (I-105-12); a miss is a visible door bug (Sims walk through locked doors or stand at open ones). Correct only together with the mod guard | **low**: the game's own chain (vanilla or modded) answers the same lazy asks the live search would make, on the sim thread, as A10 does today. Answers read managed state at serve time, not cut time: the same skew A10 already has [inferred] | none for answers (the game plans); high waste |
+| Sim cost | removes the 121-151 dispatches/s (docs/115 §5) from the sim: a sim-thread gain of its own [inferred, ~0.5-2 ms/s] | keeps today's managed dispatches on the sim (same as A10 and sync) | worse than A10 for asking plans: worker work thrown away, then a sync plan on the sim |
+| Latency | none added | each ask waits for the next serve point, up to about one sim tick [inferred, docs/60 §2]; with 4.3 / 8.8 asks per plan (fewer after `Portal_LockState`'s per-search cache) a plan can take several ticks longer. **Difference from A10:** A10's live job waits while holding live `+0x918`, which is what grows sim keyed waits (I-94-11); the `Mode=2` clone holds only the working copy's lock, so the wait delays that Sim's route only (I-94-111) | sync plan latency for asking plans |
+
+Not chosen either: §3.5 option 2 (pre-answer every portal at START) is the eager table that docs/105 §4.7 rejected (20-100 dispatches per plan, more than today).
+
+**Decision: (b) for P5.** It is the only option that covers every plan, keeps the game's own answer (mods included, §19.2), and costs about an hour. (c) is rejected as a mode: it cannot pick plans in advance and doubles the cost of every plan that asks; it survives only as the existing `J_SKIPPED` error path. **(a) is a later, separate step**, built only if G5 shows the door waits are what limits `Mode=2` (rule below), and always together with the docs/104 guard, which (a) needs and (b) does not.
+
+**Rule for building (a)** (from the P5 counters, I-94-112): build it when, in the G5 in-load A/B, either the door wait is more than half of `Mode=2` job wall time (`snM2DoorWaitUs / snM2JobUs` > 0.5), or ticks slept per plan in `PlanAsync` at p95 exceed A10's by more than 1 tick. Otherwise (b) stays.
+
+**What P5 builds for (b)** (ts3native, `[RouteSnap] Mode=2` only; `Mode=1` unchanged):
+
+1. **Stub `0x64F4D3`, `Mode=2` branch.** When `t_snap.running` and the job is `Mode=2`: set a thread-local `t_snapDoorAsk`, call the original `0x791C00` (9 dwords, cdecl, answer in eax, I-94-68), clear the flag, return the answer. No record lookup, no `door-miss` abort. `Mode=1` keeps the replay.
+2. **Tripwire exemption.** `InvokeHook` (`snCloneManaged`) and `World_FireEvent` in `routesnap.cpp` (`snCloneEvent`) accept a call from a clone run only while `t_snapDoorAsk` is set and the event is `0x3B`; any other managed call or event from a clone run stays a tripwire (M4 `managed`/`event`, the job `J_SKIPPED`).
+3. **No new pump.** The `Mode=2` clone run is inside the async job before `J_DONE`, so A10's serve points already serve it (I-94-110). CANCEL or route destroy during a pending proxied ask takes A10's existing path for a live job.
+4. **`LockedDoorsDuringPlan`** is written by the handler as it is served, as in A10; nothing at collect. A `Mode=2` job that asked and is then `J_SKIPPED` replans sync and may add the same doors again: the same as A10's async-to-sync fallback today (I-94-116).
+5. **Counters** (reserve a counter version in docs/registry.md): `snM2DoorAsk` (sum), `snM2DoorHist[5]` per job (0, 1-2, 3-5, 6-10, 11+ asks), `snM2DoorWaitUs` (QPC around each proxied ask), `snM2JobUs`. The histogram also measures (c)'s coverage (I-94-113) for the record.
+6. **Selftest:** in `TestSnapImages`, a fake clone run through the stub in both modes: `Mode=1` replays, `Mode=2` calls the original once per ask, an exempt ask raises no tripwire, a second managed call does.
+
+### 19.2 Mod guard for `Mode=2`
+
+docs/104 guards the **S tier**: managed code that runs inside event 59. It exists because the PAT variants and the native evaluator replace or batch that chain (docs/104 §2). Under (b) nothing replaces it: every ask the clone run makes goes to the game's own chain, lazily, in the order the search makes it. When the clone equals live, that ask set is the live set (G4's "door questions" row, §12.6), so a modded chain (GoHere's lot handler, a MonoPatcher `[TypePatch]` on `Lot.OnPortalPathPlan` or `Sim.OnPortalPathPlan`, a mod door class overriding `IsAllowedThrough`) runs exactly as it does under A10 today (I-94-114). NRaas overrides in the C and R tiers (GoHere `SimRoutingComponentEx.CreateRoute`, `RoutingComponentEx.DoRoute`) run on the sim before submit and after collect, also unchanged from A10 (docs/104 §3.4).
+
+**Checks P5 must pass before `Mode=2` runs (option (b)):**
+
+| # | Check | When | Trip action |
+|---|---|---|---|
+| M2-1 | Foreign native hooks inside the clone closure: every hooked site the clone run executes (`Route_PlanLocked` closure, the §12.2 patch sites, the §12.4.3 stub table) has our expected prologue or a site owner listed in the compiled docs/68 table (`hook-sites.ts`) | install (P4's existing "P4 not ready" check, now gating `Mode=2` too) | `Mode=2` off for the session, P4 shadow off, log line `RouteSnap: Mode=2 off: site <addr> owned by unknown hook`; plans run as A10 |
+| M2-2 | Event 59 asks come only through the stub (tripwire, §19.1 item 2) | per clone run | that job `J_SKIPPED` (M4 `managed`/`event`), the plan runs sync; after 3 in a session, `Mode=2` off for the session (crash-cause rule: our design is wrong until shown otherwise) |
+| M2-3 (log only) | docs/104 L1 (10 EA image GUIDs) and L2 (MonoPatcher ASI signatures: the `0xD7E560` detour and the `0xE59218` bytes, docs/107 §2.2) | load, world load | **no fallback**; one `ModGuard:` info line per finding so G5/G6 run files and player reports show the mod setup (~0.5 h) |
+
+Nothing else from docs/104 is a P5 prerequisite: not L3 (method integrity), L4, L5, the census, P1 (event 59 delegate), P2 (lot handler lists) or O1-O5. They become prerequisites **of (a)**, not of `Mode=2`.
+
+**Checks (a) needs, when it is built** (docs/104 §3, with three amendments):
+
+1. L1, L2 (with the docs/107 §2.2 signatures added to `0xE5CA90`, `0xE5637D`, `0xE648DC`), L3 over the 550 S methods, L5, the census on `0xEA1E30`, P1 (event 59 delegate = one element, `LotManager::PortalLockedCallback`), P2 for each lot the evaluator answers for (chain = `Sim::OnPortalPathPlan`, then `PrivacySituation::OnPortalPathPlan` x n), O1 for census door classes, O2-O5 Sim side in the prologue.
+2. **L3 checks the declaring class of each guarded method**, not the patched type, and resolves slots before mods load or by scanning `MonoClass+0xBC`, because a `[TypePatch]` on a subclass can swap the base's `MonoMethod` and overwrites `+0x1C` (docs/107 §2.1, I-107-5).
+3. **L4's whitelist adds our own `Lot.OnPortalPathPlan` body patch** (`invcache`, docs/115, and the I-105-12 shadow hook in the same patch, docs/115 §4). `Lot.OnPortalPathPlan` is the dispatcher at the root of the S closure; docs/104 L4 lists only `hoursmemo`, so without this every vanilla install with `invcache` on would trip L3 (I-94-117).
+
+**Trip action under (a): downgrade the answer source, never turn `Mode=2` off** (I-94-118). Session-level trips (L1, L2, L3, P1): evaluator off for the session, every ask proxied as in (b). Lot-level trips (P2, O1/O2 census hit on that lot): the evaluator returns "ask" for that lot's portals, which takes the (b) proxy. Sim-level trips (O3-O5): every ask of that plan takes the proxy. Only M2-1 and M2-2 turn `Mode=2` off or send a plan sync.
+
+### 19.3 Effort and what changes in the plan
+
+- **P5 door path (b) + guard M2-1 to M2-3: ~1.5-2 h** (stub branch, exemption, counters, selftest ~1-1.5 h; M2-3 log lines ~0.5 h; M2-1 is P4's check reused). This replaces docs/116 §4's "door path: proxy ~0 h / evaluator ~3-6 h" for P5; P5 becomes ~3.5-5 h + 1 clean night.
+- **(a) evaluator + guard: ~11-16 h + 2-4 live jobs**, deferred behind the I-94-112 rule. In docs/116 gap group J, I-105-7/I-105-12 and I-104-2 to I-104-10 move from "P5 yes" to "(a) only"; the door-mirror rows (I-105-14 to I-105-32, I-105-40 to I-105-43) were already "evaluator path only".
+- **Mod runs belong to G6 (release)**, not P5: one `Mode=2` job on a GoHere save with door settings and one with a MonoPatcher test mod (I-94-114), plus one with S3PP installed for M2-1 (I-94-115).
+- This section is design only; nothing here is built or measured.
