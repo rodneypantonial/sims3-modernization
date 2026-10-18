@@ -3474,3 +3474,29 @@ address,name,type,comment
 0x0061B380,AStarGraphNode_ctor,function,"[verified: ""Routing/cAStarGraphNode/mNeighborNodes"" tag] Stores vtable 0xFEA080 <docs/91>"
 0x0061EB40,AStarGoalNode_ctor,function,[unverified: name from slot pattern] Stores vtable 0xFEABD0 <docs/91>
 0x00651DA0,LotRouting_LotEdgeWaypoints,function,[unverified: role inferred from use in ApplyLotUpdate] thiscall(W)(lot) edge waypoint list <docs/91>
+0x00836200,RoutingWorld_GetImpl,function,[verified: disassembly] Body of RoutingWorld_Get (thunk 0x8292D0): loads the routing world global 0x11D9128; the one root load of the search <docs/101>
+0x0066AB70,QuadTreeCell_ClipScratch,function,[verified: disassembly] Passes the global scratch object 0x1158580 (two vectors) as this to 0x67C6A0/0x67C070 <docs/101>
+0x00664650,LotQuadTree_ctor,function,[unverified: role from vtable 0xFED994 store and the live count 0x11CF168 increment] <docs/101>
+0x00666350,LotQuadTree_dtor,function,[unverified: role from vtable 0xFED994 store and the live count 0x11CF168 decrement] <docs/101>
+0x00632460,LotRouting_SyncPortalLockFootprints,function,"[verified: decompiled] Per portal of a room: Portal_IsLocked, and when the footprint lock flag differs, quadtree remove, slot +0xCC, LotQuadTree_Insert <docs/101>"
+0x00759560,RouteDest_Point_Generate,function,"[verified: decompiled] Point destination vtable 0x10041C8 slot +0x10; one candidate, returns true <docs/101>"
+0x007596E0,RouteDest_SlotArray_Generate,function,"[verified: decompiled] Slot-array destination vtable 0x100421C slot +0x10; per slot RouteToObjectCheck, records blocker id in the result <docs/101>"
+0x0075BE60,RouteDest_RadialRange_Generate,function,[verified: decompiled] Radial-range destination vtable 0x100423C slot +0x10; rings of candidate points <docs/101>
+0x0074FB00,RouteDest_Lot_Generate,function,[verified: decompiled] Lot destination vtable 0x100425C slot +0x10; lot points through the world planner <docs/101>
+0x0081FCD0,RoutingPathImp_InterestPoints,function,[verified: disassembly] Path vtable +0x15C: returns path+0x170 (interest point list head) <docs/101>
+0x00821940,RoutingPathImp_AppendFrom,function,[unverified: role from callers IC_Route_Append and SmoothenSubPathConnections] Path vtable +0xF8; only allocation site of RoutingInterestPoint records (copies) <docs/101>
+0x0081FA20,RoutingPathImp_CopyFrom,function,[unverified: role from callers IC_Route_Clone and 0x764420] Copies a path including the interest point list <docs/101>
+0x00AB78B0,Lot_LevelAtPoint,function,[verified: decompiled] Walks levels top-down with the floor-height sampler 0xA8DF80 and returns the level under a point <docs/101>
+0x0074BC60,Route_RoomAtPoint,function,"[verified: decompiled] World to lot-local (0xAB88A0), then PartitionManager_RoomAtPoint; 0xFFFF when no lot <docs/101>"
+0x00B499D0,PartitionManager_RoomAtPoint,function,"[verified: disassembly] this = Lot+0x298; partition = this+0x44+kind*4; tile, level and quarter from the point, then 0xC05430 <docs/101>"
+0x00C05430,Partition_RoomIdAtTile,function,"[verified: decompiled] Grid at +0x14 (dims +4/+8/+0xC), base level +0x10; picks one of four 16-bit room ids by quarter mask <docs/101>"
+0x00AA2160,PartitionGrid_Cell,function,"[verified: disassembly] Block index +0x48 (0x8000 = uniform block in +0x38), else per-tile cells in +0x28; 8 bytes per tile <docs/101>"
+0x00B50B10,PartitionManager_ctor,function,"[verified: allocation tag Lot/PartitionManager, 0x290 bytes, stored at Lot+0x298 by 0xAC9B10 and 0xACA060] <docs/101>"
+0x00635440,LotRouting_FootprintRoomIds,function,"[verified: decompiled] Room ids of an object footprint from the room partition (0xC08510, Routing/roomIDs), invalidates those room records, marks the lot dirty <docs/101>"
+0x00630F70,LotRouting_InvalidateRoom,function,[verified: decompiled] Clears a room record's built byte and the lot graph's +0x8C flag <docs/101>
+0x00C08510,Partition_RoomIdsOnLevel,function,[unverified: role from the decompile] Iterates the partition room table (+0x38) and collects room ids on a level <docs/101>
+0x00947700,FootprintComponent_LockKeySet,function,"[verified: disassembly] Gets or creates (arg 1) the lock-key set of an object footprint component (vtables 0x1043918, 0x1043950) <docs/101>"
+0x00948050,LockKeySet_Add,function,[unverified: role from IC_RouteManager_FootprintAddLockKey] Sorted insert of a 64-bit key (0x62C010) <docs/101>
+0x009479D0,LockKeySet_Remove,function,[unverified: role from IC_RouteManager_FootprintRemoveLockKey] Erase (0x81CF40) <docs/101>
+0x00947FA0,LockKeySet_Assign,function,[unverified: role from IC_RouteManager_FootprintSetLockKeys] Replaces the key array <docs/101>
+0x00829520,RoutingWorld_SetOceanPortalOwner,function,[verified: disassembly] Stores the owner id at world+0x988/+0x98C <docs/101>
