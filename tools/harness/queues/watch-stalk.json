@@ -45,7 +45,7 @@
     {
       "id": "bp-watch-stalk-worker",
       "note": "docs/113 §8: U1 on the route worker (docs/101 names it for P4). Env-on async settings (snap-p1.json without RouteSnap): RouteAsync Mode 1 + RouteGate Enforce + Discourage, so plans run as worker jobs. Watch phase as bp-watch-stalk (now ended at the Route dtor 0x75D640, clean U10 liveness). Stalk phase follows Route_PlanLocked on the worker (first non-sim caller; plan prologue = ts3native detour jump, accepted only into ts3native*), looser caps: 6 plans per window, 48 max, stop above 5 s per plan (Stalker stalls only the worker; the sim waits on it only at gates/destroy drain). After: node tools/harness/watch-stalk-report.ts --worker probe-out/profile/<tag>-watchstalk.json; pass = reason complete, nothing refused, routes > 0, worker plans > 0, no WARN line. (asi snapp1b = ts3native 0.27.0 with the route gate; the tested build is the pinned 0.10.1 without it, docs/113 §8.6)",
-      "asi": "snapp1b",
+      "asi": "game-copy/ts3native.asi.snapp1b",
       "ini": {
         "RouteAsync.Enabled": 1,
         "RouteGate.Enabled": 1,
@@ -70,7 +70,7 @@
     {
       "id": "ip-watch-stalk-worker",
       "note": "bp-watch-stalk-worker on Isla Paradiso (water routes, houseboats). Queue total with the two sim-thread jobs ~36 min; --only bp-watch-stalk-worker,ip-watch-stalk-worker for these two. (asi snapp1b = ts3native 0.27.0 with the route gate; the tested build is the pinned 0.10.1 without it, docs/113 §8.6)",
-      "asi": "snapp1b",
+      "asi": "game-copy/ts3native.asi.snapp1b",
       "ini": {
         "RouteAsync.Enabled": 1,
         "RouteGate.Enabled": 1,
