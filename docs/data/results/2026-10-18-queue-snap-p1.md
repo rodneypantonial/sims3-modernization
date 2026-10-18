@@ -12,3 +12,4 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| ip-snap-p1 | 12:43 (20:43) | 13.2 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2240.8/1852.3/1484.9 -> 2212.9/1939.9/1356.6 | asyncStarted +6350, asyncRefused +39, asyncCollected +6345, asyncDropped +4, asyncUs +69378971, asyncMaxUs +349476, asyncPumpUs +48429865, asyncPumpWaits +4943, asyncRefusedM1Pending +33, asyncBackoffs +3, asyncQueueFull +6, asyncQueueMax +7 | the same on Isla Paradiso (houseboats, water, EP portals) |
