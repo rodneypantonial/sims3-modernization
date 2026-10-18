@@ -630,3 +630,15 @@ Same columns as §3. Static only; nothing here is in verify.json. The probes are
 | I-92-8 | 92 §7 | The search reads standing Sims through their lot-quadtree footprints and never reads moving agents' positions | count quadtree collector visits of Sim-owned footprints inside jobs; assert no locomotion agent function runs on the worker | `bp-ar-ab` with a footprint-owner counter | Sim footprint visits > 0; agent functions 0 on the worker | agent reads on the worker = live position dependency | unverified (static: no agent code in the closures) |
 | I-92-9 | 92 §6 | RouteOption bits are read at job start (`RoutingJob_Execute` 34 tests, `0x81A340` 14) and once inside the search (`0x669850`); ignore list (`route+0x190/+0x194`) and forbidden portals (`route+0x1C0/+0x1C4`) are read through the agent record during the search | static | n/a | — | — | verified (static) |
 | I-92-10 | 92 §4 | `Route_OnRouteEvent 0x7521B0` (route vtable slot `+8`) is never entered from a plan: the planner's `+8` sites call footprint/quadtree receivers | count `0x7521B0` entries while a P10 IC tag is set or inside a job | `bp-p10` | 0 | > 0 = route events from planning | unverified (receiver inferred) |
+
+## 35. Additions 2026-10-18 (docs/94 §7, [ProbeSnap] indirect-target sampler built in 0.23.0)
+
+Same columns as §3. Built and tested offline only (selftest, steerro-test); the rows wait for `bp-snap-probe` / `ip-snap-probe` (`tools/harness/queues/snap-probe.json`, report `tools/harness/snap-report.ts`).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-12 | 94 §7, 91 §4 | The 1,182 indirect call/jmp sites of the routing closure reach only targets the static maps already have (footprint classes, A\* node classes, RefPtr/allocator slots, RoutingJob, route options; docs/82, docs/91 §4) | `snap-report.ts` NEW targets over both logs | bp/ip-snap-probe | 0 NEW targets outside known vtable slots, or each NEW one mapped to a listed class | print | open |
+| I-94-13 | 94 §7 | No routing-closure site calls into code outside TS3W.exe (mod or EP DLLs, Mono-generated code) | `vcOutside`, `OUT=` lines | bp/ip-snap-probe | `vcOutside` 0 | assert | open |
+| I-94-14 | 91 §4 | The per-search callbacks `InRoomPlan` passes to `QuadTreeCellAStar` (search object `+0x10..+0x2C`) are a small fixed set | targets of the sites in `QuadTreeCellAStar` and its callees (`snap-report.ts --all`) | bp/ip-snap-probe | <= 8 targets per site, no overflow, all inside the routing ranges | print | open |
+| I-94-15 | 94 §7 | The sampler costs well under 2% of the sim (one exception dispatch per sampled hit, <= 16 hits per site per 30 s window) | `vcHits` x ~10 µs over the run; frame times vs `bp-env-on` / `ip-env-on` | bp/ip-snap-probe | `vcHits` x 10 µs < 1% of run time; frame times within noise | print | inferred |
+| I-94-16 | 94 §7 | Arming 90 s after start-up leaves every site's original bytes in place (no S3SS, S3PP or Frida hook rewrites a closure site later) | `vcSkipped` and `vcall skip` log lines | bp/ip-snap-probe | `vcSkipped` 0, no `vcall skip` lines | assert | open |
