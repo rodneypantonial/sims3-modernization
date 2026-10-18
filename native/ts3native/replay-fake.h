@@ -6,6 +6,28 @@
 // steerro-test.cpp (the game's own ApplyInsert / ApplyRemove on the mapped image, its own world).
 // shortcut: the stand-ins are not the game's algorithms; steerro-test runs the game's code on its world.
 
+// pools.cpp helpers for the stand-ins: a game-layout pool's push, a pool object, and the site stubs called as plain functions
+// (the same selection a patched pop / push site makes)
+static void PlPushTo(u8* pool, void* n) { *(u8**)n = *(u8**)(pool + 0x10); *(u8**)(pool + 0x10) = (u8*)n; }
+static void PlInitPool(u8* p, DWORD elem, void* alloc) {
+    memset(p, 0, 0x20);
+    *(DWORD*)p = elem, *(DWORD*)(p + 4) = 8, *(DWORD*)(p + 8) = 0x80;
+    *(void**)(p + 0x14) = alloc, *(void**)(p + 0x18) = (void*)PlBlockFree;
+}
+// the stubs as plain calls (the tests' stand-ins for the game's pop / push bodies use them: same selection as a patched site)
+static u8* PlPickPop(int i) { return ((u8*(__cdecl*)())kPlPopStub[i])(); }
+static u8* PlPickPush(int i, void* node) {
+    void* s = kPlPushStub[i];
+    u8* r;
+    __asm { push esi
+            mov esi, node
+            mov ecx, node
+            call s
+            pop esi
+            mov r, eax }
+    return r;
+}
+
 static DWORD g_rfSeed = 1;
 static DWORD RfRnd(DWORD n) { g_rfSeed = g_rfSeed * 1103515245 + 12345; return ((g_rfSeed >> 8) & 0xFFFFFF) % (n ? n : 1); }
 static LONG g_rfLive;  // allocations alive

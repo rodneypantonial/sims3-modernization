@@ -12,7 +12,7 @@
 // cache [fp+0x38] of 0x24-byte levels with 16-byte polygon records of 8-byte points; children list +0x24). Insertion
 // order is kept (bucket chains, leaf lists); caches are copied valid (EnsureAllPolygons +0x70 on the live footprint
 // first); node stamps do not exist at this level. Objects the game's code may free come from the game's allocators: tree
-// nodes and map nodes from the game's pools (unlocked, docs/94 §16.6: private pools are a separate build), leaf arrays,
+// nodes and map nodes from PRIVATE pools (pools.cpp, docs/94 §16.7: the game's pools are unlocked, §16.6), leaf arrays,
 // buckets and FMEs from the locked EA heap / FME pool; the rest is ours (P, M, lot nodes, Q, footprints).
 // Clone Qs and footprints carry RP_BIAS in their refcount so the game's release never deletes them; we free them.
 // Pointers left live (opaque, never followed by the replay): P fields other than +0x24/+0x48..+0x50, lot graph fields
@@ -34,8 +34,8 @@
 // without them; P4 adds them for the search.
 // Consumer (§11.4 step 5): the "snap replay" thread applies records up to the published position with the game's own
 // ApplyInsert 0x665C50 / ApplyRemove 0x666750 on the clone, holding +0x918 through the game's Lock_Acquire (it serialises
-// the consumer with the sim's cut and builder, which also write the clone; it does NOT make the game's pools safe: they are
-// unlocked, docs/94 §16.6, I-106-6 refuted; private pools come in a separate build), at most ~1 ms per hold. AUDIT: clone lots hashed the same way and compared (rpAudits / rpMis, first LogMismatch logged). SYNC: map
+// the consumer with the sim's cut and builder, which also write the clone; NOT the game's pools: those are unlocked and the
+// clone uses private ones, pools.cpp, docs/94 §16.6-§16.7; the thread is the replay op thread inside each hold), at most ~1 ms per hold. AUDIT: clone lots hashed the same way and compared (rpAudits / rpMis, first LogMismatch logged). SYNC: map
 // size or lot count different = divergence, rebuilt at the next cut. Footprint identity (§11.4 step 6): live pointer ->
 // clone block; an INS reuses the clone footprint while clone FMEs still hold it, else takes the record's copy; blocks no
 // FME holds are freed after each batch.
@@ -53,7 +53,6 @@ typedef char(__fastcall* RpRemFn)(u8* q, void*, DWORD lo, DWORD hi);            
 typedef void*(__fastcall* RpMapAllocFn)(void* alloc, void*, DWORD size, DWORD flags);       // 0x624A10 (M+0x1C)
 typedef void(__fastcall* RpMapFreeFn)(void* alloc, void*, void* p, DWORD size);             // 0x624AB0 (M+0x1C)
 typedef void(__fastcall* RpMapNodeFreeFn)(u8* m, void*, u8* node);                          // 0x6281A0: FME release + pool
-typedef void*(__cdecl* RpPoolFn)(DWORD size);                                               // 0x667920 / 0x667990
 typedef void*(__cdecl* RpFmePoolFn)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);               // 0x61ED80 (locked pool)
 typedef void*(__cdecl* RpNewFn)(DWORD size, DWORD flags, DWORD, DWORD, DWORD name, DWORD line);  // 0x4E3F90
 typedef DWORD(__fastcall* RpVoidFn)(const u8* self, void*);                                 // footprint slots +0, +0x70
@@ -63,7 +62,6 @@ static RpRemFn g_rpRem = (RpRemFn)(uintptr_t)0x00666750;
 static RpMapAllocFn g_rpMapAlloc = (RpMapAllocFn)(uintptr_t)0x00624A10;
 static RpMapFreeFn g_rpMapFree = (RpMapFreeFn)(uintptr_t)0x00624AB0;
 static RpMapNodeFreeFn g_rpMapNodeFree = (RpMapNodeFreeFn)(uintptr_t)0x006281A0;
-static RpPoolFn g_rpLeafPool = (RpPoolFn)(uintptr_t)0x00667920, g_rpInnerPool = (RpPoolFn)(uintptr_t)0x00667990;
 static RpFmePoolFn g_rpFmePool = (RpFmePoolFn)(uintptr_t)0x0061ED80;
 static RpNewFn g_rpNew = (RpNewFn)(uintptr_t)0x004E3F90;
 typedef void(__cdecl* RpDelFn)(void* p);                                                    // EA_Free 0x4E3F70
@@ -331,6 +329,7 @@ struct RpClone {
     RpTab fps;   // live footprint -> clone footprint block (top level; a block holds its children)
     RpTab kids;  // live child footprint -> its clone inside the parent's block (children are inserted by their parent)
     u64 ex[64]; int nEx;  // lots left out at the build (a footprint the copy refuses, e.g. an unknown class): rpExclLots
+    PlSeen seen;          // the game's pool objects at the build (pools.cpp): a change drops this clone at the drain
 };
 
 static u8* RpGraph(u8* node) { return node + 0x10; }
@@ -400,14 +399,14 @@ static u8* RpTree(RpCtx& x, const u8* n, int depth) {
     if (!n || x.fail) return NULL;
     if (depth > 40) { x.fail = true; return NULL; }
     if (n[4] & 1) {  // inner (0x628B70): children +0xC..+0x18
-        u8* m = (u8*)g_rpInnerPool(0x1C);
+        u8* m = (u8*)PlAlloc(PL_INNER);  // private pool (pools.cpp; the pop site 0x667990 would pick it on this thread too)
         if (!m) { x.fail = true; return NULL; }
         memcpy(m, n, 0x1C);
         m[7] = 1;
         for (int i = 0; i < 4; i++) *(u8**)(m + 0xC + 4 * i) = RpTree(x, RpP(n + 0xC + 4 * i), depth + 1);
         return m;
     }
-    u8* m = (u8*)g_rpLeafPool(0x14);  // leaf (0x667B10)
+    u8* m = (u8*)PlAlloc(PL_LEAF);  // leaf (0x667B10), private pool
     if (!m) { x.fail = true; return NULL; }
     memcpy(m, n, 0x14);
     m[7] = 1;
@@ -579,7 +578,7 @@ static bool RpMapAdd(RpClone* c, DWORD lo, DWORD hi, u8* f) {  // after the run 
     return true;
 }
 
-static void RpFreeClone(RpClone* c) {  // caller holds +0x918 (the clone's writers and the pools, docs/94 §16.6)
+static void RpFreeClone(RpClone* c) {  // caller holds +0x918 (the clone's writers); nodes go back to the private pools by address
     if (!c) return;
     __try {
         for (int i = 0; i < c->nLots; i++) for (int j = 0; j < c->lots[i].nQ; j++) if (c->lots[i].q[j]) RpTreeRel(c->lots[i].q[j]);
@@ -635,6 +634,10 @@ static RpClone* RpBuild(const u8* world) {
         else {
             memcpy(c->p, P, kRpPSz);
             memcpy(c->m, M, kRpMSz);
+            // the map's node pool: the allocator object is inline at M+0x1C with the pool at +0; ours, not the live planner's
+            // [P+0x28] (docs/94 §16.6 step 1). +4 (bucket sub-allocator, the locked EA heap) stays as copied
+            if (u8* pool = PlMapPool(RpP(M + 0x1C))) *(u8**)(c->m + 0x1C) = pool; else x.fail = true;
+            c->seen = PlSeenNow(P);
             *(u8**)(c->p + 0x24) = c->m;
             x.cp = c->p, x.dummyQ = c->dummyQ;
             x.excl = true;  // a footprint the copy refuses leaves its lot out (rpExclLots) instead of failing the whole build
@@ -915,7 +918,14 @@ static RpMirror* RpMirrorFind(u64 key) {
 static ULONGLONG g_rpRetryAt;
 static const u8* g_rpFailWorld;
 static const DWORD kRpRetryMs = 10000;
-static void RpEpoch(const u8* world) {  // sim, +0x918 held
+static PlSeen g_rpSimSeen;  // the game's pool objects at the last clone build (sim)
+static void RpEpochBody(const u8* world);
+static void RpEpoch(const u8* world) {  // sim, +0x918 held; clone work on private pools (pools.cpp)
+    const LONG op = RpOpEnter();
+    RpEpochBody(world);
+    RpOpLeave(op);
+}
+static void RpEpochBody(const u8* world) {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
@@ -932,6 +942,7 @@ static void RpEpoch(const u8* world) {  // sim, +0x918 held
     }
     k.rpEpochs++;
     g_rpRetryAt = 0, g_rpFailWorld = NULL;
+    g_rpSimSeen = c->seen;
     g_rpNEx = c->nEx;
     memcpy(g_rpEx, c->ex, c->nEx * sizeof(u64));
     k.rpExclLots = c->nEx;
@@ -1146,6 +1157,10 @@ static void RpCut(const u8* world) {
         return;
     }
     if (g_rpNeedEpoch && world == g_rpFailWorld && GetTickCount64() < g_rpRetryAt) goto publish;  // backing off; no audit of a stale clone
+    if (g_rpHave && !g_rpNeedEpoch && world == g_rpWorld && PlMoved(g_rpSimSeen, RpP(world + 0x95C))) {
+        k.plEpochs++;  // PathPlanner_Reset recreated the game's pools: new epoch (docs/94 §16.6 step 3)
+        g_rpNeedEpoch = 1;
+    }
     if (!g_rpHave || g_rpNeedEpoch || world != g_rpWorld) { RpEpoch(world); goto publish; }
     {
         const u8* P = RpP(world + 0x95C);
@@ -1198,13 +1213,15 @@ static void RpCut(const u8* world) {
             LARGE_INTEGER t0;
             QueryPerformanceCounter(&t0);
             RpMirrorSet(g_rpLive, n);  // first: the batch's map order names Qs of the lots as they are now
+            const LONG op = RpOpEnter();  // private pools; the push too (a full ring frees the batch here)
             RpBatch* b = RpRebase(world, set, ns, gone, ng, unk, nUnk, exLive);
             const LONG us = UsSince(t0);
             k.rpRebaseUs += us;
             Max(&k.rpRebaseMaxUs, us);
+            if (b) RpPush(RP_LOTS, 0, 0, 0, b);
+            RpOpLeave(op);
             if (!b) { RpTabFree(exLive); RpEpoch(world); goto publish; }
             k.rpRebaseLots += ns + ng;
-            RpPush(RP_LOTS, 0, 0, 0, b);
         }
         const u8* M = RpP(P + 0x24);
         DWORD exNodes = 0;  // map entries of the left-out lots (the clone does not hold them)
@@ -1532,10 +1549,17 @@ static void RpDrainBody(bool lock) {
         QueryPerformanceCounter(&tw);
         void* lk = world ? (void*)(world + 0x918) : NULL;
         if (lock && (!lk || g_spAcq(lk, NULL, &kInf) <= 0)) return;
+        const LONG op = RpOpEnter();  // inside the hold: this thread's tree pool pops are private (pools.cpp)
         k.rpLockWaitUs += UsSince(tw);
         QueryPerformanceCounter(&t0);
         const RpRec* audit = NULL;
         __try {
+            if (g_rpClone && world && PlMoved(g_rpClone->seen, RpP(world + 0x95C))) {  // the game's pools were recreated (§16.6)
+                RpFreeClone(g_rpClone);  // private memory only: safe after PathPlanner_Reset; records skip until the next EPOCH
+                g_rpClone = NULL;
+                k.rpReady &= ~2;
+                g_rpNeedEpoch = 1;
+            }
             while (g_rpTail != RpLimit()) {
                 const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
                 if (!RpApply(r)) { audit = &r; break; }
@@ -1553,6 +1577,7 @@ static void RpDrainBody(bool lock) {
         const LONG us = UsSince(t0);
         k.rpApplyUs += us;
         Max(&k.rpApplyMaxUs, us);
+        RpOpLeave(op);
         if (lock) g_spRel(lk, NULL);
         if (audit) {
             if (g_rpClone) RpAudit(g_rpClone, (const RpAuditRec*)audit->p);
@@ -1567,7 +1592,9 @@ static void RpDrainBody(bool lock) {
     if (!g_rpOn && g_rpClone) {  // switched off: drop the clone under the lock
         const u8* world = *g_spWorldSlot;
         if (!lock || (world && g_spAcq((void*)(world + 0x918), NULL, &kInf) > 0)) {
+            const LONG op = RpOpEnter();
             RpFreeClone(g_rpClone);
+            RpOpLeave(op);
             g_rpClone = NULL;
             k.rpReady &= ~2;
             if (lock) g_spRel((void*)(world + 0x918), NULL);
@@ -1602,6 +1629,8 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!g_rpRing || !g_rpEvent) { Log("SKIP route snapshot replay: no ring"); return false; }
+    // private tree and map pools (docs/94 §16.6-§16.7): without them the clone would share unlocked free lists with the game
+    if (!PlInstall()) { Log("SKIP route snapshot replay: no private pools"); return false; }
     g_rpHeap = g_rpHeap ? g_rpHeap : HeapCreate(0, 0, 0);
     g_rpThread = CreateThread(NULL, 1 << 20, RpThread, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (!g_rpThread) { Log("SKIP route snapshot replay: no thread"); return false; }
