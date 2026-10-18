@@ -12,3 +12,4 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| ip-inroom-reads | 11:44 (19:44) | 8.4 | PASS | PASS: profile 5 min, seed 12345 (rng-compare.ts) | 0 | 2154.4/1855.1/1564.9 -> 2170/1898.3/1483.1 | - | bp-inroom-reads on Isla Paradiso (houseboat lots, water, EP objects; more lot shapes for the root-border and SetBounds reads). Queue total ~16 min. |

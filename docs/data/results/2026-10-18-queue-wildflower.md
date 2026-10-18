@@ -13,3 +13,8 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | ip-firstmin-wildflowerprobe | 11:28 (19:28) | 7.3 | PASS | PASS: profile 5 min, seed 12345 (rng-compare.ts) | 0 | 2304.5/1911.6/1484.8 -> 2218.4/1921.1/1484.8 | - | bp-firstmin-wildflowerprobe in Isla Paradiso; the wildflower_log simmin column explains the IP fire spacing (docs/110 §2) |
+
+## 2026-10-18T11:55 UTC, build de44bff, jobs bp-firstmin-wildflowerprobe
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
