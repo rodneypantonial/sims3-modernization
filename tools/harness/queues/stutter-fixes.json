@@ -1,0 +1,6 @@
+[
+  { "id": "bp-overwatch-cleanup-ab", "note": "DRAFT, docs/96 cause B: Overwatch daily CleanupInventory (~500 ms TaskObjects, 3-4 per 10 min run). Run A = save Baseline-BP (Clean up Inventory on, default). Run B = save Baseline-BP-noinv: a copy of Baseline-BP saved once after City Hall > NRaas > Overwatch > Settings > Clean up Inventory = off (the kCleanupInventory tuning only seeds new saves, the value lives in the save). Both runs: same build, seed 12345, story progression off. Pass = TaskObjects iterations >= 300 ms (node tools/harness/worst-hitches.ts) 3-4 in A, 0-1 in B, no NRaas.OverwatchSpace.Alarms.CleanupInventory sample in B, 0 watchdog lines, clock guard ok. External-load rule: rerun if other CPU >= 10%. Clean night only.", "asi": "tested",
+    "save": "Baseline-BP", "gameArgs": ["-disablestoryprogression"], "run": { "profile": { "minutes": 10, "seed": 12345 } }, "timeoutMin": 30 },
+  { "id": "bp-overwatch-cleanup-off", "note": "DRAFT, run B of bp-overwatch-cleanup-ab (see there): same as A, save with Overwatch Clean up Inventory off", "asi": "tested",
+    "save": "Baseline-BP-noinv", "gameArgs": ["-disablestoryprogression"], "run": { "profile": { "minutes": 10, "seed": 12345 } }, "timeoutMin": 30 }
+]
