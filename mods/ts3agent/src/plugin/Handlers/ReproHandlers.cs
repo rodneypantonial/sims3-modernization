@@ -423,6 +423,12 @@ namespace Ts3Agent
         static Lot FindLotByName(string name)
         {
             if (string.Equals(name, "home", StringComparison.OrdinalIgnoreCase)) return HomeLot();
+            if (string.Equals(name, "far", StringComparison.OrdinalIgnoreCase))  // farthest community lot from the active Sim (docs/117)
+            {
+                Lot far = FarLot(Util.ActiveSim());
+                if (far == null) throw new McpException("no community lot in this world");
+                return far;
+            }
             Lot partial = null;
             foreach (Lot l in LotManager.AllLots)
             {
@@ -434,7 +440,7 @@ namespace Ts3Agent
             return partial;
         }
 
-        // sim_visit_lot {sim, lot}: the game's own visit interaction (VisitCommunityLot for community lots, VisitLot for
+        // sim_visit_lot {sim, lot} (lot "home", "far" or a name): the game's own visit interaction (VisitCommunityLot for community lots, VisitLot for
         // homes), autonomous priority like a townie's own choice; triggers the lot-visit shortcuts on demand.
         static object SimVisitLot(Args a)
         {
