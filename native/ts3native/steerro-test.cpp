@@ -28,6 +28,7 @@
 #include "ts3native.cpp"
 #include <assert.h>
 #include "snap-fake.h"
+#include "replay-fake.h"
 
 static DWORD g_seed = 12345;
 static DWORD Rnd(DWORD n) { g_seed = g_seed * 1103515245 + 12345; return ((g_seed >> 8) & 0xFFFFFF) % n; }
@@ -584,6 +585,75 @@ static DWORD WINAPI WorkerThread(void*) {
     ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)0x0080E5B0)(g_wFp, NULL, 0);
     assert(t_qlDepth == 0 && t_rg.n == 0);
     return 0;
+}
+
+// --- REPLAY K1 world: replay-fake.h's world built from game objects. The game's pools and its general new/free are pointed
+// at RfAlloc / RfFreeP for the section (random pads), everything else runs as the game ships it ---
+struct RkSite { DWORD at; const void* to; u8 saved[5]; };
+static RkSite g_rkSites[] = {
+    {0x00667920, (const void*)RfPool}, {0x00667990, (const void*)RfPool}, {0x006679D0, (const void*)RfFreeP},  // tree node pools
+    {0x0061ED80, (const void*)RfFmePool},                                                                       // FootprintMapEntry pool
+    {0x00624A10, (const void*)RfMapAlloc}, {0x00624AB0, (const void*)RfMapFree}, {0x006281A0, (const void*)RfMapNodeFree},  // map nodes
+    {0x004E3F90, (const void*)RfNew}, {0x004E3F70, (const void*)RfFreeP},                                       // leaf arrays
+};
+static u8* g_rkWm;
+static DWORD g_rkSavedWm;
+static void RkPatch() {
+    for (RkSite& s : g_rkSites) { memcpy(s.saved, (void*)(uintptr_t)s.at, 5); Jmp(s.at, s.to); }
+    g_rkSavedWm = *(DWORD*)(uintptr_t)0x011ECBC4;
+    g_rkWm = (u8*)RfAlloc(0x200);
+    memset(g_rkWm, 0, 0x200);
+    u8* act = (u8*)RfAlloc(0x60);
+    memset(act, 0, 0x60);
+    *(DWORD*)(act + 0x48) = 0x99;  // the active lot (LotTable_Contains says no for it) is none of ours
+    *(u8**)(g_rkWm + 0xB0) = act;
+    *(u8**)(uintptr_t)0x011ECBC4 = g_rkWm;
+}
+static void RkUnpatch() {
+    for (RkSite& s : g_rkSites) memcpy((void*)(uintptr_t)s.at, s.saved, 5);
+    *(DWORD*)(uintptr_t)0x011ECBC4 = g_rkSavedWm;
+}
+static u8* RkQ(u64 key) {  // LotQuadTree_ctor 0x664650 + SetBounds 0x6646F0 as LotRouting_QuadTreeBuild calls them: 64 x 64, c 1
+    u8* q = (u8*)RfAlloc(0x60);
+    memset(q, 0, 0x60);
+    ((void(__fastcall*)(u8*, void*, DWORD, DWORD))(uintptr_t)0x00664650)(q, NULL, (DWORD)key, (DWORD)(key >> 32));
+    ((void(__fastcall*)(u8*, void*, u8*, float, float, float, float, float, DWORD, DWORD, DWORD))(uintptr_t)0x006646F0)(
+        q, NULL, g_rf.p, 0.0f, 0.0f, 64.0f, 64.0f, 1.0f, 0, 0, 0);
+    *(LONG*)(q + 0x34) = 1000;  // held by its lot (the game's release at <= 1 deletes it)
+    return q;
+}
+static const DWORD kRkCls[6][2] = {{0xFEBBC0, 0xFEBB98}, {0xFEBA98, 0xFEBA74}, {0xFEB848, 0xFEB820},
+                                   {0xFEB970, 0xFEB94C}, {0xFEB5F8, 0xFEB5D4}, {0xFEB720, 0xFEB6F8}};  // polygon rebuild is a leaf or empty
+static u8* RkFp(DWORD id) {
+    const int c = (int)RfRnd(6);
+    u8* f = (u8*)RfAlloc(0x50);
+    memset(f, 0, 0x50);
+    *(DWORD*)f = kRkCls[c][0], *(DWORD*)(f + 4) = kRkCls[c][1];
+    *(LONG*)(f + 8) = 1000;  // held by its object: the game's release never deletes it here
+    *(DWORD*)(f + 0x14) = id, *(DWORD*)(f + 0x18) = RfRnd(3) ? 0 : 5;
+    *(u8**)(f + 0x24) = f + 0x24, *(u8**)(f + 0x28) = f + 0x24;
+    f[0x34] = 3;
+    const DWORD lv = RpLevels(f);
+    u8* cache = (u8*)RfAlloc(lv * 0x24);
+    memset(cache, 0, lv * 0x24);
+    for (DWORD l = 0; l < lv; l++) {  // one quad per level, valid, bounds set
+        u8* e = cache + l * 0x24;
+        u8* polys = RfVec(e, 16);
+        float* v = (float*)RfVec(polys, 4 * 8);
+        *(DWORD*)(polys + 12) = 0;
+        const float x = (float)(2 + RfRnd(50)), z = (float)(2 + RfRnd(50)), w = (float)(1 + RfRnd(10)), h = (float)(1 + RfRnd(10));
+        v[0] = x, v[1] = z, v[2] = x + w, v[3] = z, v[4] = x + w, v[5] = z + h, v[6] = x, v[7] = z + h;
+        *(float*)(e + 0x10) = x, *(float*)(e + 0x14) = z, *(float*)(e + 0x18) = x + w, *(float*)(e + 0x1C) = z + h;
+        e[0x20] = 1;
+    }
+    *(u8**)(f + 0x38) = cache;
+    return f;
+}
+static void RkSetup(DWORD seed) {
+    g_rfMakeQ = RkQ, g_rfMakeFp = RkFp, g_rfIdentity = true;
+    RfSetup(seed, true);  // RfStep's new lots, Qs and footprints are game objects too
+    RfCut();              // first cut: the clone
+    assert(ts3native_counters.rpEpochs > 0 && g_rpClone && g_rpClone->nLots == g_rf.nLots);
 }
 
 int main(int argc, char** argv) {
@@ -1766,6 +1836,7 @@ int main(int argc, char** argv) {
         auto callsTo2 = [](DWORD at, DWORD to) { const u8* p = (const u8*)(uintptr_t)at; return p[0] == 0xE8 && at + 5 + *(const DWORD*)(p + 1) == to; };
         assert(callsTo2(0x00673479, 0x00670750));  // 0x6733C0's per-edge call (arg 5 = the polygon read at 0x673411)
         g_sfRaster = (SfRasterFn)(uintptr_t)0x00670750;
+        g_log = GetStdHandle(STD_OUTPUT_HANDLE);  // "snap audit MISMATCH" lines name the input and offset
         long cuts = 0, writes = 0;
         SnapK1(seedArg, cases, &cuts, &writes);
         long marked = 0;  // the game's rasteriser did write cells (else the tile rule was not exercised)
@@ -1782,6 +1853,50 @@ int main(int argc, char** argv) {
         printf("SNAP K2: pending lot update, deferred flush, pin counter and lock byte at the cut: counted (%ld, %ld), not imaged; "
                "K5: version held across cuts and a lot removal, images kept, references back to 0\n", k.spPendingAtCut, k.spDeferredAtCut);
         g_sfRaster = SfRasterC;
+    }
+    // REPLAY K1 (replay.cpp, docs/94 §11 B, §16): random writer sequences through P1's stubs, the game's own ApplyInsert
+    // 0x665C50 / ApplyRemove 0x666750 on the live world and the same functions replayed on the clone; every allocation has a
+    // random pad (RfAlloc), so live and clone objects sit at unrelated addresses; the audit compares every lot's hash
+    {
+        long cuts = 0, steps = 0;
+        DWORD ents = 0;  // live leaf entries at the end of each seed (the game's trees were filled)
+        g_log = GetStdHandle(STD_OUTPUT_HANDLE);  // "snap replay ..." lines (a mismatch names its lot)
+        char nopad[4] = "";
+        if (GetEnvironmentVariableA("RF_NOPAD", nopad, sizeof(nopad))) g_rfPad = 0;
+        const bool cutAll = GetEnvironmentVariableA("RF_CUTALL", nopad, sizeof(nopad)) != 0;  // a cut after every step
+        RkPatch();
+        for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
+            RkSetup(seed);
+            Ts3nCounters& kr = ts3native_counters;
+            const LONG mis0 = kr.rpMis, dv0 = kr.rpDiverge, ep0 = kr.rpEpochs;
+            for (int i = 0; i < cases; i++) {
+                RfStep();
+                steps++;
+                if (RfRnd(4) == 0 || cutAll) {
+                    RfCut();
+                    cuts++;
+                    if (kr.rpMis != mis0 || kr.rpFaults) {
+                        printf("REPLAY seed %lu step %d (kind %lu, lot %d): mismatches %ld faults %ld (copies refused %ld, skips %ld %ld %ld %ld)\n", seed, i,
+                               g_rfOp, g_rfOpLot, kr.rpMis - mis0, kr.rpFaults, kr.rpCopyFail, kr.rpSkip[0], kr.rpSkip[1], kr.rpSkip[2], kr.rpSkip[3]);
+                        for (int l = 0; l < g_rf.nLots; l++) RfDiffLot(*(DWORD*)g_rf.lots[l]);
+                    }
+                    assert(kr.rpMis == mis0 && kr.rpFaults == 0);
+                }
+            }
+            RfCut();
+            assert(kr.rpMis == mis0 && kr.rpDiverge == dv0 && kr.rpEpochs == ep0 && g_rpTail == g_rpPub);
+            for (int l = 0; l < g_rf.nLots; l++) { DWORD e = 0; RpLotHash(g_rf.lots[l], &e); ents += e; }
+            RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
+            RfCut();
+            assert(kr.rpMis > mis0);
+            RfTeardown();
+            assert(g_rpBytes == 0 && kr.rpFps == 0);
+        }
+        RkUnpatch();
+        assert(ents > 100);
+        printf("REPLAY K1 (seeds %lu-%lu): %ld cuts over %ld writes through the game's ApplyInsert / ApplyRemove, random addresses: "
+               "clone == live at every cut (%ld lot audits, %ld rebased lots, %lu leaf entries at the ends), unrecorded insert found\n",
+               seedArg, seedArg + 1, cuts, steps, ts3native_counters.rpAudits, ts3native_counters.rpRebaseLots, ents);
     }
     printf("steerro-test ok\n");
     return 0;

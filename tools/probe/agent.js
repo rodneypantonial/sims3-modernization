@@ -1012,6 +1012,14 @@ rpc.exports = {
         ...n('snRecSec', 8), 'snRecMaxSec', 'snRecUs', 'snCloneUs', 'snCloneN', 'snCloneBytesK', 'snCloneMaxBytes', 'snCloneFault',
         'snLotCopyN', ...n('snLotCopyUs', 8), 'snLotCopyMaxUs', 'snLotCopyMaxKB', 'snLotCopyFault', ...n('snUa2Key', 64),
         ...n('snUa2Next', 64), ...n('snUa2N', 64), 'snUa2Other');
+      // 0.28.0: [RouteSnap] Lots=replay P3-B, replay clone and lot audit (+0x2768..0x2967, 128 fields; docs/94 §16,
+      // snap-audit-report.ts). rpRec_/rpApplied_<type>: 1 INS, 2 REM, 3 STALE, 4 LOTS, 5 EPOCH, 6 AUDIT, 7 SYNC; rpSkip_: Q not
+      // in the clone, applied to a stale lot, no footprint copy, no clone
+      if (c.readS32() >= 49) f.push('rpReady', 'rpEpochs', 'rpEpochFails', 'rpEpochUs', 'rpEpochMaxUs', 'rpLots', 'rpFps', 'rpKB',
+        'rpKBMax', ...n('rpRec', 8), 'rpDrop', 'rpRingMax', 'rpCopyUs', 'rpCopyFail', 'rpUnknownVt', ...n('rpApplied', 8), ...n('rpSkip', 4),
+        'rpApplyUs', 'rpApplyMaxUs', 'rpLockWaitUs', 'rpLag', 'rpRebaseLots', 'rpRebaseUs', 'rpRebaseMaxUs', 'rpSyncs', 'rpDiverge',
+        'rpFaults', 'rpAudits', 'rpMis', 'rpAuditUs', 'rpAuditMaxUs', 'rpAuditWorkerUs', 'rpGcFreed', 'rpOrphanFme', 'rpCapOff',
+        'rpPrebuilt', 'rpPrebuildFail', 'rpPrebuildUs', 'rpPrebuildKB', ...n('rpSpare', 72));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

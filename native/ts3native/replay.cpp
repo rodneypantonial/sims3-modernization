@@ -1,0 +1,1432 @@
+// [RouteSnap] Lots=replay (docs/94 §11 design B, §16 status; 0.28.0, counters v49): per-lot footprints and quadtrees by
+// ordered leaf replay into a private clone, audit only (no search reads the clone; that is P4). Included by ts3native.cpp
+// after snap.cpp, plugged into its SpLotStrategy. Off unless [RouteSnap] Enabled=1 and Lots=replay.
+//
+// Clone (game layout, docs/94 §11.4 step 1 and §12.8): planner P (0x110 bytes) with its own footprint map M = [P+0x24]
+// (EASTL hash map: buckets +4, count +8, size +0xC, rehash policy +0x10, node pool +0x1C; 0x18-byte nodes key +0, FME +8,
+// next +0x10), its own lot table (P+0x4C buckets, P+0x50 count, 0x194-byte nodes chained at +0x190, lot graph at +0x10),
+// per lot the quadtrees Q (0x58 bytes: P +0x20, root +0x24, refcount +0x34), tree nodes (inner 0x1C from pool 0x667990,
+// leaf 0x14 from pool 0x667920; flags +4, refcount byte +7; leaf entry list +8: one inline 12-byte entry or a heap array
+// | 1 with count +0xC), FootprintMapEntry FME (0x14: vtable 0xFEAC7C, ref +4, footprint +8, Q +0xC, level/flags +0x10;
+// pool 0x61ED80; the map node holds its only reference) and footprints (9 classes, 0x40-0x4C bytes; per-level polygon
+// cache [fp+0x38] of 0x24-byte levels with 16-byte polygon records of 8-byte points; children list +0x24). Insertion
+// order is kept (bucket chains, leaf lists); caches are copied valid (EnsureAllPolygons +0x70 on the live footprint
+// first); node stamps do not exist at this level. Objects the game's code may free come from the game's own pools and
+// allocator (tree nodes, leaf arrays, FMEs, map nodes and buckets); the rest is ours (P, M, lot nodes, Q, footprints).
+// Clone Qs and footprints carry RP_BIAS in their refcount so the game's release never deletes them; we free them.
+// Pointers left live (opaque, never followed by the replay): P fields other than +0x24/+0x48..+0x50, lot graph fields
+// other than the portal / add / remove / Q vectors, footprint +0x20 lock-key set and owner fields (P4 copies those).
+//
+// Recorder (§11.4 step 2): routesnap.cpp's P1 stubs call SpNote; before taking the dirty lock it calls RpPre, which turns
+// W1 apply insert (Q, footprint, flag) into an INS record carrying a fresh footprint copy made right there on the writing
+// thread (caches forced first), W2 apply remove (Q, key) into a REM record, and W3 QuadTreeBuild / W4 LotGraph_Build
+// into a STALE mark for their lot (rebase at the next cut). W1's own child recursion (return 0x665F87) is not recorded:
+// the replayed parent inserts its children. W5, lot removal, portal and lock ICs, and lot graph builds are found by the
+// cut's lot signature compare and rebased (step 3). W6 cache fills are not recorded (§11.6).
+// Ring: one record per logical change, appended under a spin lock by any writing thread (the sim and the game's own route
+// job, both under +0x918), read by one consumer. Full ring = records dropped, clone rebuilt at the next cut.
+// Cut (§11.4 step 4, sim at a route START under +0x918, from SpBuildVersion): lot signatures compared with the sim's
+// mirror of what the clone was built from; changed / new / removed lots go out as one LOTS rebase (whole-lot copies made
+// here); then a SYNC record (live map size and lot count) and, every AuditEvery cuts, an AUDIT record with a hash of every
+// live lot; then the ring position is published. §8.5 steps 2-4 (forced first use, ApplyPendingUpdates, deferred flushes)
+// are not forced: records are taken at the apply leaves, so live state and clone stay equal at the published position
+// without them; P4 adds them for the search.
+// Consumer (§11.4 step 5): the "snap replay" thread applies records up to the published position with the game's own
+// ApplyInsert 0x665C50 / ApplyRemove 0x666750 on the clone, holding +0x918 through the game's Lock_Acquire (the node,
+// FME and map node pools are unlocked globals that only the routing lock serialises, docs/106 I-106-6), at most ~1 ms
+// per hold. AUDIT: clone lots hashed the same way and compared (rpAudits / rpMis, first LogMismatch logged). SYNC: map
+// size or lot count different = divergence, rebuilt at the next cut. Footprint identity (§11.4 step 6): live pointer ->
+// clone block; an INS reuses the clone footprint while clone FMEs still hold it, else takes the record's copy; blocks no
+// FME holds are freed after each batch.
+// Epoch (§11.4 step 1): at world event 7 (sim, +0x918 taken here) the whole clone is built; world events 5, 9, 0x0A, a new
+// routing world, a ring overflow, a divergence or a fault rebuild it at the next cut.
+
+static const LONG RP_BIAS = 0x20000000;
+enum { RP_INS = 1, RP_REM, RP_STALE, RP_LOTS, RP_EPOCH, RP_AUDIT, RP_SYNC, RP_NTYPES };
+enum { RPS_NOQ, RPS_STALE, RPS_NOCOPY, RPS_NOCLONE };  // RPS_STALE counts records applied to a lot waiting for its rebase
+static const DWORD kRpNodeSz = 0x194, kRpQSz = 0x58, kRpPSz = 0x110, kRpMSz = 0x40, kRpRet665F87 = 0x00665F87;
+
+// game entry points (thiscall as fastcall with a dummy edx; the tests point them at fakes)
+typedef char(__fastcall* RpInsFn)(u8* q, void*, u8* fp, DWORD flag);                        // 0x665C50, ret 8
+typedef char(__fastcall* RpRemFn)(u8* q, void*, DWORD lo, DWORD hi);                        // 0x666750, ret 8
+typedef void*(__fastcall* RpMapAllocFn)(void* alloc, void*, DWORD size, DWORD flags);       // 0x624A10 (M+0x1C)
+typedef void(__fastcall* RpMapFreeFn)(void* alloc, void*, void* p, DWORD size);             // 0x624AB0 (M+0x1C)
+typedef void(__fastcall* RpMapNodeFreeFn)(u8* m, void*, u8* node);                          // 0x6281A0: FME release + pool
+typedef void*(__cdecl* RpPoolFn)(DWORD size);                                               // 0x667920 / 0x667990
+typedef void*(__cdecl* RpFmePoolFn)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);               // 0x61ED80 (locked pool)
+typedef void*(__cdecl* RpNewFn)(DWORD size, DWORD flags, DWORD, DWORD, DWORD name, DWORD line);  // 0x4E3F90
+typedef DWORD(__fastcall* RpVoidFn)(const u8* self, void*);                                 // footprint slots +0, +0x70
+typedef void(__fastcall* RpDtorFn)(u8* self, void*, DWORD flags);                           // deleting destructors
+static RpInsFn g_rpIns = (RpInsFn)(uintptr_t)0x00665C50;
+static RpRemFn g_rpRem = (RpRemFn)(uintptr_t)0x00666750;
+static RpMapAllocFn g_rpMapAlloc = (RpMapAllocFn)(uintptr_t)0x00624A10;
+static RpMapFreeFn g_rpMapFree = (RpMapFreeFn)(uintptr_t)0x00624AB0;
+static RpMapNodeFreeFn g_rpMapNodeFree = (RpMapNodeFreeFn)(uintptr_t)0x006281A0;
+static RpPoolFn g_rpLeafPool = (RpPoolFn)(uintptr_t)0x00667920, g_rpInnerPool = (RpPoolFn)(uintptr_t)0x00667990;
+static RpFmePoolFn g_rpFmePool = (RpFmePoolFn)(uintptr_t)0x0061ED80;
+static RpNewFn g_rpNew = (RpNewFn)(uintptr_t)0x004E3F90;
+typedef void(__cdecl* RpDelFn)(void* p);                                                    // EA_Free 0x4E3F70
+static RpDelFn g_rpDel = (RpDelFn)(uintptr_t)0x004E3F70;
+static const DWORD* g_rpNewFlags = (const DWORD*)(uintptr_t)0x01158060;  // the leaf array resize 0x663766 passes it
+
+// footprint classes (docs/82 §3.1; sizes from the factory 0x62CD40): cache = [fp+0x38] is a polygon cache
+struct RpCls { DWORD vt, size, cache; };
+static const RpCls kRpClsGame[9] = {{0xFEBBC0, 0x48, 1}, {0xFEBA98, 0x44, 1}, {0xFEB848, 0x44, 1}, {0xFEB970, 0x44, 1}, {0xFEBE38, 0x48, 1},
+                                    {0xFEBD10, 0x44, 1}, {0xFEB5F8, 0x40, 1}, {0xFEB720, 0x40, 1}, {0xFEAE08, 0x4C, 0}};
+static const RpCls* g_rpCls = kRpClsGame;
+static int g_rpNCls = 9;
+
+// --- our memory (16-aligned: the lot transforms are read with movaps) ---
+static HANDLE g_rpHeap;
+static volatile LONG g_rpBytes;
+static LONG g_rpCapBytes = 64 << 20;
+static void* RpAlloc(DWORD n) {
+    if (!g_rpHeap) g_rpHeap = HeapCreate(0, 0, 0);
+    u8* raw = (u8*)HeapAlloc(g_rpHeap, HEAP_ZERO_MEMORY, n + 24);
+    if (!raw) return NULL;
+    u8* a = (u8*)(((uintptr_t)raw + 8 + 15) & ~(uintptr_t)15);
+    ((void**)a)[-1] = raw;
+    ((DWORD*)a)[-2] = n;
+    Ts3nCounters& k = ts3native_counters;
+    k.rpKB = (InterlockedExchangeAdd(&g_rpBytes, (LONG)n) + (LONG)n) >> 10;
+    Max(&k.rpKBMax, k.rpKB);
+    return a;
+}
+static void RpFree(void* a) {
+    if (!a) return;
+    ts3native_counters.rpKB = (InterlockedExchangeAdd(&g_rpBytes, -(LONG)((DWORD*)a)[-2]) - (LONG)((DWORD*)a)[-2]) >> 10;
+    HeapFree(g_rpHeap, 0, ((void**)a)[-1]);
+}
+static inline DWORD A16(DWORD n) { return (n + 15) & ~15u; }
+static inline DWORD RpD(const u8* p) { return *(volatile const DWORD*)p; }
+static inline u8* RpP(const u8* p) { return (u8*)(uintptr_t)*(volatile const DWORD*)p; }
+
+// pointer -> pointer table (open addressing; key 1 = erased)
+struct RpTab { DWORD* k; DWORD* v; DWORD cap, used; };
+static DWORD RpTabH(DWORD key, DWORD cap) { return (key * 0x9E3779B1u >> 4) & (cap - 1); }
+static void RpTabFree(RpTab& t) { RpFree(t.k); RpFree(t.v); t.k = t.v = NULL; t.cap = t.used = 0; }
+static bool RpTabPut(RpTab& t, DWORD key, DWORD v);
+static bool RpTabGrow(RpTab& t) {
+    RpTab n = {NULL, NULL, t.cap ? t.cap * 2 : 1024, 0};
+    n.k = (DWORD*)RpAlloc(n.cap * 4), n.v = (DWORD*)RpAlloc(n.cap * 4);
+    if (!n.k || !n.v) { RpFree(n.k); RpFree(n.v); return false; }
+    for (DWORD i = 0; i < t.cap; i++) if (t.k[i] > 1) RpTabPut(n, t.k[i], t.v[i]);
+    RpTabFree(t);
+    t = n;
+    return true;
+}
+static bool RpTabPut(RpTab& t, DWORD key, DWORD v) {
+    if ((t.used + 1) * 2 > t.cap && !RpTabGrow(t)) return false;
+    DWORD h = RpTabH(key, t.cap), at = 0xFFFFFFFF;
+    for (;; h = (h + 1) & (t.cap - 1)) {
+        if (t.k[h] == key) { t.v[h] = v; return true; }
+        if (t.k[h] == 1 && at == 0xFFFFFFFF) at = h;
+        if (!t.k[h]) break;
+    }
+    if (at == 0xFFFFFFFF) { at = h; t.used++; }
+    t.k[at] = key, t.v[at] = v;
+    return true;
+}
+static DWORD* RpTabFind(const RpTab& t, DWORD key) {
+    if (!t.cap) return NULL;
+    for (DWORD h = RpTabH(key, t.cap);; h = (h + 1) & (t.cap - 1)) {
+        if (t.k[h] == key) return &t.v[h];
+        if (!t.k[h]) return NULL;
+    }
+}
+static void RpTabDel(RpTab& t, DWORD key) {
+    DWORD* v = RpTabFind(t, key);
+    if (v) t.k[v - t.v] = 1;
+}
+
+// --- footprint copies: one block per footprint and its children, header 16 bytes before the footprint ---
+struct RpFpHdr { u8* live; DWORD bytes, nKids, pad; };
+static const RpCls* RpClass(DWORD vt) {
+    for (int i = 0; i < g_rpNCls; i++) if (g_rpCls[i].vt == vt) return &g_rpCls[i];
+    return NULL;
+}
+static DWORD RpLevels(const u8* fp) { return ((RpVoidFn)(uintptr_t)RpD(RpP(fp)))(fp, NULL); }  // slot +0 (1 or 3)
+// bytes of the block for fp and its children (footprints, level arrays, child list nodes; polygon and vertex arrays come
+// from the game's allocator, as the game's own cache clear 0x61EE20 frees them); 0 = not copyable (unknown class, a level
+// not valid after the forced build, shape caps). Forces the caches first, on the writing thread (never on the consumer):
+// slot +0x70 is EnsureAllPolygons 0x80E610 exactly for the classes with a cache (docs/94 §15.1); the box class 0xFEAE08 has
+// box floats at +0x38..+0x44 and is copied flat.
+static DWORD RpFpMeasure(const u8* f, int depth, DWORD* kids) {
+    const RpCls* c = RpClass(RpD(f));
+    if (!c) { ts3native_counters.rpUnknownVt = (LONG)RpD(f); return 0; }
+    DWORD n = A16(c->size);
+    if (c->cache) {
+        ((RpVoidFn)(uintptr_t)RpD(RpP(f) + 0x70))(f, NULL);  // EnsureAllPolygons 0x80E610 on the live footprint (a W6 fill)
+        const DWORD lv = RpLevels(f);
+        const u8* lc = RpP(f + 0x38);
+        if (!lc || lv == 0 || lv > 8) return 0;
+        n += A16(lv * 0x24);
+        for (DWORD l = 0; l < lv; l++) {
+            const u8* e = lc + l * 0x24;
+            if (!e[0x20]) return 0;  // still invalid: a clone run would rebuild it from live objects (docs/82)
+            const u8* pb = RpP(e);
+            const u8* pe = RpP(e + 4);
+            if (pe < pb || pe - pb > 16 * 4096 || (pe - pb) % 16) return 0;
+            for (const u8* r = pb; r < pe; r += 16) {
+                const u8* vb = RpP(r);
+                const u8* ve = RpP(r + 4);
+                if (ve < vb || ve - vb > (1 << 20) || (ve - vb) % 8) return 0;
+            }
+        }
+    }
+    const u8* head = f + 0x24;
+    int nk = 0;
+    for (const u8* l = RpP(head); l != head; l = RpP(l)) {
+        if (!l || ++nk > 64 || depth >= 3) return 0;
+        const DWORD m = RpFpMeasure(RpP(l + 8), depth + 1, kids);
+        if (!m) return 0;
+        n += 16 + 16 + m;  // list node, child header slot, child
+        (*kids)++;
+    }
+    return n;
+}
+static u8* RpGameCopy(const u8* src, DWORD n, bool* ok) {  // a polygon or vertex array in the game's allocator (+0xC words kept)
+    if (!n) return NULL;
+    u8* d = (u8*)g_rpNew(n, *g_rpNewFlags, 0, 0, 0xF98980, 0xE7);
+    if (!d) { *ok = false; return NULL; }
+    memcpy(d, src, n);
+    InterlockedExchangeAdd(&g_rpBytes, (LONG)n);  // counted with ours (ReplayCapMB)
+    return d;
+}
+static void RpGameFree(u8* b, u8* e) { if (b) { InterlockedExchangeAdd(&g_rpBytes, -(LONG)(e - b)); g_rpDel(b); } }
+static void RpFpArrays(u8* g) {  // frees the game-allocated arrays of one copied footprint (not its children)
+    const RpCls* c = RpClass(*(const DWORD*)g);
+    u8* nc = c && c->cache ? *(u8**)(g + 0x38) : NULL;
+    if (!nc) return;
+    const DWORD lv = RpLevels(g);
+    for (DWORD l = 0; l < lv; l++) {
+        u8* e = nc + l * 0x24;
+        for (u8* r = *(u8**)e; r && r < *(u8**)(e + 4); r += 16) RpGameFree(*(u8**)r, *(u8**)(r + 4));
+        RpGameFree(*(u8**)e, *(u8**)(e + 4));
+        *(u8**)e = *(u8**)(e + 4) = *(u8**)(e + 8) = NULL;
+    }
+}
+static u8* RpFpCopyInto(const u8* f, u8*& at, bool* ok) {
+    const RpCls* c = RpClass(RpD(f));
+    u8* g = at;
+    at += A16(c->size);
+    memcpy(g, f, c->size);
+    *(LONG*)(g + 8) = RP_BIAS;
+    if (c->cache) {
+        const DWORD lv = RpLevels(f);
+        const u8* lc = RpP(f + 0x38);
+        u8* nc = at;
+        at += A16(lv * 0x24);
+        memcpy(nc, lc, lv * 0x24);
+        for (DWORD l = 0; l < lv; l++) { u8* e = nc + l * 0x24; *(u8**)e = *(u8**)(e + 4) = *(u8**)(e + 8) = NULL; }
+        *(u8**)(g + 0x38) = nc;
+        for (DWORD l = 0; l < lv && *ok; l++) {
+            u8* e = nc + l * 0x24;
+            const u8* le = lc + l * 0x24;
+            const u8* pb = RpP(le);
+            const DWORD pn = (DWORD)(RpP(le + 4) - pb);
+            u8* np = RpGameCopy(pb, pn, ok);
+            if (!np) continue;
+            for (DWORD r = 0; r < pn; r += 16) *(u8**)(np + r) = *(u8**)(np + r + 4) = *(u8**)(np + r + 8) = NULL;
+            *(u8**)e = np, *(u8**)(e + 4) = np + pn, *(u8**)(e + 8) = np + pn;
+            for (DWORD r = 0; r < pn && *ok; r += 16) {
+                const u8* vb = RpP(pb + r);
+                const DWORD vn = (DWORD)(RpP(pb + r + 4) - vb);
+                u8* nv = RpGameCopy(vb, vn, ok);
+                *(u8**)(np + r) = nv, *(u8**)(np + r + 4) = nv + vn, *(u8**)(np + r + 8) = nv + vn;
+            }
+        }
+    }
+    u8* head = g + 0x24;  // children list {next, prev}; nodes {next, prev, footprint} (0x8075F0)
+    *(u8**)head = head, *(u8**)(head + 4) = head;
+    for (const u8* l = RpP(f + 0x24); l != f + 0x24; l = RpP(l)) {
+        u8* ln = at;
+        at += 16;
+        at += 16;  // keeps the child 16-aligned
+        u8* ch = RpFpCopyInto(RpP(l + 8), at, ok);
+        u8* prev = *(u8**)(head + 4);
+        *(u8**)ln = head, *(u8**)(ln + 4) = prev, *(u8**)(ln + 8) = ch, *(u8**)(ln + 12) = RpP(l + 8);  // +12: the live child
+        *(u8**)prev = ln, *(u8**)(head + 4) = ln;
+    }
+    return g;
+}
+static void RpFpArraysDeep(u8* g) {
+    RpFpArrays(g);
+    for (u8* l = *(u8**)(g + 0x24); l && l != g + 0x24; l = *(u8**)l) if (*(u8**)(l + 8)) RpFpArraysDeep(*(u8**)(l + 8));
+}
+static void RpFpFreeBlock(u8* fp) { if (fp) { RpFpArraysDeep(fp); RpFree(fp - 16); } }
+// fresh clone of a live footprint (any thread; the writer's own thread at an INS); NULL = not copyable (counted)
+static u8* RpFpCopy(u8* live) {
+    Ts3nCounters& k = ts3native_counters;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    u8* fp = NULL;
+    __try {
+        DWORD kids = 0;
+        const DWORD n = live ? RpFpMeasure(live, 0, &kids) : 0;
+        RpFpHdr* h = n ? (RpFpHdr*)RpAlloc(16 + n) : NULL;
+        if (h) {
+            u8* at = (u8*)h + 16;
+            bool ok = true;
+            fp = RpFpCopyInto(live, at, &ok);
+            h->live = live, h->bytes = n, h->nKids = kids;
+            if (!ok) { RpFpFreeBlock(fp); fp = NULL; }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { fp = NULL; }  // shortcut: a fault inside the copy leaks that block (counted as a refused copy)
+    if (!fp) InterlockedIncrement(&k.rpCopyFail); else InterlockedIncrement(&k.rpFps);
+    InterlockedExchangeAdd(&k.rpCopyUs, UsSince(t0));
+    return fp;
+}
+static void RpFpFree(u8* fp) { if (fp) { RpFpFreeBlock(fp); InterlockedDecrement(&ts3native_counters.rpFps); } }
+// children of a copy (list node +12 holds the live child) in or out of a live -> clone table
+static void RpKids(RpTab& kids, const u8* fp, bool put) {
+    for (const u8* l = *(u8* const*)(fp + 0x24); l != fp + 0x24; l = *(u8* const*)l) {
+        u8* ch = *(u8* const*)(l + 8);
+        if (put) RpTabPut(kids, *(const DWORD*)(l + 12), (DWORD)(uintptr_t)ch); else RpTabDel(kids, *(const DWORD*)(l + 12));
+        RpKids(kids, ch, put);
+    }
+}
+// references the clone holds on fp and its children (FMEs; the bias excluded)
+static LONG RpFpRefs(const u8* fp) {
+    LONG r = *(const LONG*)(fp + 8) - RP_BIAS;
+    for (const u8* l = *(u8* const*)(fp + 0x24); l != fp + 0x24; l = *(u8* const*)l) r += RpFpRefs(*(u8* const*)(l + 8));
+    return r;
+}
+
+// --- the clone ---
+struct RpLot { u64 key; u8* node; int nQ; u8* q[16]; DWORD liveQ[16]; bool stale; };
+struct RpClone {
+    u8* p; u8* m; u8* dummyQ;
+    DWORD* lotBk; DWORD lotN;
+    RpLot* lots; int nLots, capLots;
+    RpTab fps;   // live footprint -> clone footprint block (top level; a block holds its children)
+    RpTab kids;  // live child footprint -> its clone inside the parent's block (children are inserted by their parent)
+};
+
+static u8* RpGraph(u8* node) { return node + 0x10; }
+static bool RpVecCopy(u8* g, DWORD off, DWORD elem) {  // vector begin/end/cap at g+off: our own copy of begin..end
+    const u8* b = RpP(g + off);
+    const u8* e = RpP(g + off + 4);
+    const DWORD n = b && e > b && (DWORD)(e - b) <= elem * 65536 ? (DWORD)(e - b) : 0;
+    u8* c = (u8*)RpAlloc(n ? n : 4);
+    if (!c) return false;
+    if (n) memcpy(c, b, n);
+    *(u8**)(g + off) = c, *(u8**)(g + off + 4) = c + n, *(u8**)(g + off + 8) = c + n;
+    return true;
+}
+
+// build context: an epoch build (whole clone) or a rebase batch (some lots against the clone's P)
+struct RpCtx {
+    u8* cp; u8* dummyQ;
+    RpTab qMap;    // live Q -> clone Q
+    RpTab fmeMap;  // live FME -> clone FME
+    RpTab fps;     // live footprint -> clone footprint block (epoch: the clone's table; batch: its own)
+    RpTab kids;    // live child -> clone child inside a block
+    bool fail;
+};
+static u8* RpFpFor(RpCtx& x, u8* live) {
+    if (DWORD* v = RpTabFind(x.kids, (DWORD)(uintptr_t)live)) return (u8*)(uintptr_t)*v;
+    if (DWORD* v = RpTabFind(x.fps, (DWORD)(uintptr_t)live)) return (u8*)(uintptr_t)*v;
+    u8* c = RpFpCopy(live);
+    if (!c || !RpTabPut(x.fps, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)c)) { RpFpFree(c); x.fail = true; return NULL; }
+    RpKids(x.kids, c, true);
+    return c;
+}
+// parents before their children: a child met first would get a block of its own besides the parent's copy
+static void RpPreParent(RpCtx& x, const u8* liveFme) {
+    u8* fp = liveFme ? RpP(liveFme + 8) : NULL;
+    if (fp && RpP(fp + 0x24) != fp + 0x24) RpFpFor(x, fp);
+}
+// clone FME of a live one (reference count 0; the map node adds its one)
+static u8* RpFme(RpCtx& x, const u8* live) {
+    if (DWORD* v = RpTabFind(x.fmeMap, (DWORD)(uintptr_t)live)) return (u8*)(uintptr_t)*v;
+    u8* fp = RpFpFor(x, RpP(live + 8));
+    if (!fp) return NULL;
+    u8* f = (u8*)g_rpFmePool(0x14, 0xFEAC80, 0, 0, 0, 0);
+    if (!f) { x.fail = true; return NULL; }
+    memcpy(f, live, 0x14);
+    *(LONG*)(f + 4) = 0;
+    *(u8**)(f + 8) = fp;
+    (*(LONG*)(fp + 8))++;  // as the game's +0x90 (0x915880)
+    const DWORD* q = RpTabFind(x.qMap, RpD(live + 0xC));
+    *(u8**)(f + 0xC) = q ? (u8*)(uintptr_t)*q : x.dummyQ;
+    if (!RpP(f + 0xC)) x.fail = true;  // a rebase leaf that holds another lot's FME: not a shape we know
+    if (!RpTabPut(x.fmeMap, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)f)) x.fail = true;
+    return f;
+}
+static u8* RpTree(RpCtx& x, const u8* n, int depth) {
+    if (!n || x.fail) return NULL;
+    if (depth > 40) { x.fail = true; return NULL; }
+    if (n[4] & 1) {  // inner (0x628B70): children +0xC..+0x18
+        u8* m = (u8*)g_rpInnerPool(0x1C);
+        if (!m) { x.fail = true; return NULL; }
+        memcpy(m, n, 0x1C);
+        m[7] = 1;
+        for (int i = 0; i < 4; i++) *(u8**)(m + 0xC + 4 * i) = RpTree(x, RpP(n + 0xC + 4 * i), depth + 1);
+        return m;
+    }
+    u8* m = (u8*)g_rpLeafPool(0x14);  // leaf (0x667B10)
+    if (!m) { x.fail = true; return NULL; }
+    memcpy(m, n, 0x14);
+    m[7] = 1;
+    if (m[8] & 1) {  // heap list (ptr | 1, count +0xC), exact size as 0x6636B0 allocates it
+        const DWORD cnt = RpD(n + 0xC);
+        const u8* src = (const u8*)(uintptr_t)(RpD(n + 8) & ~1u);
+        if (cnt) {
+            if (cnt > 65536) { x.fail = true; return m; }
+            u8* arr = (u8*)g_rpNew(cnt * 12, *g_rpNewFlags, 0, 0, 0xF98980, 0xE7);
+            if (!arr) { *(DWORD*)(m + 8) = 1, *(DWORD*)(m + 0xC) = 0; x.fail = true; return m; }
+            for (DWORD j = 0; j < cnt; j++) {
+                memcpy(arr + j * 12, src + j * 12, 12);
+                const u8* f = RpP(src + j * 12);
+                if (f) {
+                    u8* cf = RpFme(x, f);
+                    if (cf && !*(LONG*)(cf + 4)) { *(LONG*)(cf + 4) = 1; ts3native_counters.rpOrphanFme++; }  // not in the map yet
+                    *(u8**)(arr + j * 12) = cf;
+                }
+            }
+            *(DWORD*)(m + 8) = (DWORD)(uintptr_t)arr | 1;
+        }
+    } else if (const u8* f = RpP(n + 8)) {
+        u8* cf = RpFme(x, f);
+        if (cf && !*(LONG*)(cf + 4)) { *(LONG*)(cf + 4) = 1; ts3native_counters.rpOrphanFme++; }
+        *(u8**)(m + 8) = cf;
+    }
+    return m;
+}
+// tree release as 0x664CE0: the root's reference, its deleting destructor frees the subtree into the pools
+static void RpTreeRel(u8* q) {
+    u8* r = *(u8**)(q + 0x24);
+    *(u8**)(q + 0x24) = NULL;
+    if (r && --r[7] == 0) { r[7] = 1; ((RpDtorFn)(uintptr_t)RpD(RpP(r)))(r, NULL, 1); }
+}
+// lot node copy with Q shells (trees filled after the map, so FMEs found in the map get their map reference first)
+static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l) {
+    u8* node = (u8*)RpAlloc(kRpNodeSz);
+    if (!node) { x.fail = true; return NULL; }
+    memcpy(node, live, kRpNodeSz);
+    *(DWORD*)(node + 0x190) = 0;
+    u8* g = RpGraph(node);
+    if (!RpVecCopy(g, 0x44, 4) || !RpVecCopy(g, 0x54, 4) || !RpVecCopy(g, 0x64, 4) || !RpVecCopy(g, 0x74, 4)) x.fail = true;
+    l->key = ((u64)RpD(live + 4) << 32) | RpD(live);
+    l->node = node, l->stale = false;
+    u8** qv = *(u8***)(g + 0x74);
+    l->nQ = (int)(*(u8***)(g + 0x78) - qv);
+    if (l->nQ > 16) { l->nQ = 0; x.fail = true; }
+    for (int i = 0; i < l->nQ; i++) {
+        const u8* lq = qv[i];
+        l->liveQ[i] = (DWORD)(uintptr_t)lq;
+        l->q[i] = NULL;
+        if (!lq) continue;
+        u8* q = (u8*)RpAlloc(kRpQSz);
+        if (!q) { x.fail = true; continue; }
+        memcpy(q, lq, kRpQSz);
+        *(u8**)(q + 0x20) = x.cp, *(u8**)(q + 0x24) = NULL, *(LONG*)(q + 0x34) = RP_BIAS, *(LONG*)(q + 0x48) = 0, q[0x4C] = 0;
+        qv[i] = q;
+        l->q[i] = q;
+        if (!RpTabPut(x.qMap, (DWORD)(uintptr_t)lq, (DWORD)(uintptr_t)q)) x.fail = true;
+    }
+    return node;
+}
+static void RpLotFill(RpCtx& x, RpLot* l) {
+    for (int i = 0; i < l->nQ; i++)
+        if (l->q[i]) *(u8**)(l->q[i] + 0x24) = RpTree(x, RpP((const u8*)(uintptr_t)l->liveQ[i] + 0x24), 0);
+}
+static void RpLotFree(RpLot* l) {  // trees released first; the caller has dropped the map nodes that reference its Qs
+    for (int i = 0; i < l->nQ; i++) if (l->q[i]) RpTreeRel(l->q[i]);
+    for (int i = 0; i < l->nQ; i++) RpFree(l->q[i]);
+    if (l->node) {
+        u8* g = RpGraph(l->node);
+        RpFree(RpP(g + 0x44)), RpFree(RpP(g + 0x54)), RpFree(RpP(g + 0x64)), RpFree(RpP(g + 0x74));
+        RpFree(l->node);
+    }
+    l->node = NULL, l->nQ = 0;
+}
+
+// lot table P+0x48: buckets +4 (P+0x4C), count +8 (P+0x50), sentinel buckets[count], chain +0x190
+struct RpLiveLot { u64 key; u8* node; };
+static int RpLiveLots(const u8* p, RpLiveLot* out, int cap) {
+    int n = 0;
+    __try {
+        const DWORD* bk = (const DWORD*)RpP(p + 0x4C);
+        const DWORD nb = RpD(p + 0x50);
+        if (!bk || nb > (1u << 20)) return 0;
+        const DWORD sentinel = bk[nb];
+        for (DWORD i = 0; i < nb; i++)
+            for (u8* nd = (u8*)(uintptr_t)bk[i]; nd && (DWORD)(uintptr_t)nd != sentinel; nd = RpP(nd + 0x190)) {
+                if (n == cap) return -1;
+                out[n].key = ((u64)RpD(nd + 4) << 32) | RpD(nd), out[n].node = nd;
+                n++;
+            }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+    return n;
+}
+static const int kRpMaxLots = 1024;
+static RpLiveLot g_rpLive[kRpMaxLots];  // sim thread (cuts)
+
+static void RpTableLink(RpClone* c, RpLot* l) {
+    const DWORD b = (DWORD)l->key % (c->lotN ? c->lotN : 1);
+    *(DWORD*)(l->node + 0x190) = c->lotBk[b];
+    c->lotBk[b] = (DWORD)(uintptr_t)l->node;
+}
+static void RpTableUnlink(RpClone* c, RpLot* l) {
+    DWORD* at = &c->lotBk[(DWORD)l->key % (c->lotN ? c->lotN : 1)];
+    while (*at && *at != (DWORD)(uintptr_t)l->node) at = (DWORD*)(uintptr_t)(*at + 0x190);
+    if (*at) *at = *(DWORD*)(l->node + 0x190);
+}
+static RpLot* RpLotAdd(RpClone* c) {
+    if (c->nLots == c->capLots) {
+        const int cap = c->capLots ? c->capLots * 2 : 128;
+        RpLot* n = (RpLot*)RpAlloc(cap * sizeof(RpLot));
+        if (!n) return NULL;
+        if (c->lots) { memcpy(n, c->lots, c->nLots * sizeof(RpLot)); RpFree(c->lots); }
+        c->lots = n, c->capLots = cap;
+    }
+    RpLot* l = &c->lots[c->nLots++];
+    memset(l, 0, sizeof(*l));
+    return l;
+}
+
+// map M: our walk; nodes unlinked by us go through the game's node free (FME release, node pool)
+static void RpMapDrop(RpClone* c, const RpTab& qs) {  // every node whose FME's Q is in qs
+    u8* m = c->m;
+    DWORD* bk = (DWORD*)RpP(m + 4);
+    const DWORD nb = RpD(m + 8);
+    for (DWORD i = 0; nb > 1 && i < nb; i++)
+        for (DWORD* at = &bk[i]; *at;) {
+            u8* nd = (u8*)(uintptr_t)*at;
+            const u8* f = RpP(nd + 8);
+            if (f && RpTabFind(qs, RpD(f + 0xC))) {
+                *at = RpD(nd + 0x10);
+                g_rpMapNodeFree(m, NULL, nd);
+                (*(DWORD*)(m + 0xC))--;
+            } else at = (DWORD*)(nd + 0x10);
+        }
+}
+static bool RpMapAdd(RpClone* c, DWORD lo, DWORD hi, u8* f) {  // after the run of the same key, else at the bucket head
+    u8* m = c->m;
+    const DWORD nb = RpD(m + 8);
+    if (nb <= 1) return false;  // the empty map's shared bucket: the next game insert rehashes; a rebase does not
+    u8* nd = (u8*)g_rpMapAlloc(m + 0x1C, NULL, 0x18, 0);
+    if (!nd) return false;
+    *(DWORD*)nd = lo, *(DWORD*)(nd + 4) = hi, *(u8**)(nd + 8) = f, *(DWORD*)(nd + 0xC) = 0, *(DWORD*)(nd + 0x10) = 0;
+    (*(LONG*)(f + 4))++;
+    DWORD* at = &((DWORD*)RpP(m + 4))[lo % nb];
+    DWORD* after = NULL;
+    for (DWORD* p = at; *p; p = (DWORD*)(uintptr_t)(*p + 0x10)) {
+        const u8* x = (const u8*)(uintptr_t)*p;
+        if (RpD(x) == lo && RpD(x + 4) == hi) after = (DWORD*)(x + 0x10);
+        else if (after) break;
+    }
+    DWORD* link = after ? after : at;
+    *(DWORD*)(nd + 0x10) = *link;
+    *link = (DWORD)(uintptr_t)nd;
+    (*(DWORD*)(m + 0xC))++;
+    return true;
+}
+
+static void RpFreeClone(RpClone* c) {  // caller holds +0x918 (pools)
+    if (!c) return;
+    __try {
+        for (int i = 0; i < c->nLots; i++) for (int j = 0; j < c->lots[i].nQ; j++) if (c->lots[i].q[j]) RpTreeRel(c->lots[i].q[j]);
+        if (u8* m = c->m) {
+            DWORD* bk = (DWORD*)RpP(m + 4);
+            const DWORD nb = RpD(m + 8);
+            if (nb > 1) {
+                for (DWORD i = 0; i < nb; i++)
+                    for (u8* nd = (u8*)(uintptr_t)bk[i]; nd;) { u8* nx = RpP(nd + 0x10); g_rpMapNodeFree(m, NULL, nd); nd = nx; }
+                g_rpMapFree(m + 0x1C, NULL, bk, nb * 4 + 4);
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.rpFaults++; }
+    for (int i = 0; i < c->nLots; i++) RpLotFree(&c->lots[i]);
+    for (DWORD i = 0; i < c->fps.cap; i++) if (c->fps.k[i] > 1) RpFpFree((u8*)(uintptr_t)c->fps.v[i]);
+    RpTabFree(c->fps);
+    RpTabFree(c->kids);
+    RpFree(c->lots), RpFree(c->lotBk), RpFree(c->dummyQ), RpFree(c->m), RpFree(c->p), RpFree(c);
+}
+static void RpCtxDone(RpCtx& x) { RpTabFree(x.qMap); RpTabFree(x.fmeMap); RpTabFree(x.fps); RpTabFree(x.kids); }
+
+// --- the whole clone (sim, +0x918 held) ---
+static RpClone* RpBuild(const u8* world) {
+    const u8* P = RpP(world + 0x95C);
+    const u8* M = P ? RpP(P + 0x24) : NULL;
+    if (!P || !M) return NULL;
+    RpClone* c = (RpClone*)RpAlloc(sizeof(RpClone));
+    RpCtx x;
+    memset(&x, 0, sizeof(x));
+    if (!c) return NULL;
+    __try {
+        c->p = (u8*)RpAlloc(kRpPSz), c->m = (u8*)RpAlloc(kRpMSz), c->dummyQ = (u8*)RpAlloc(kRpQSz);
+        if (!c->p || !c->m || !c->dummyQ) x.fail = true;
+        else {
+            memcpy(c->p, P, kRpPSz);
+            memcpy(c->m, M, kRpMSz);
+            *(u8**)(c->p + 0x24) = c->m;
+            x.cp = c->p, x.dummyQ = c->dummyQ;
+            // lots and Q shells, table in the live chain order
+            const int n = RpLiveLots(P, g_rpLive, kRpMaxLots);
+            const DWORD nb = RpD(P + 0x50);
+            c->lotN = nb;
+            c->lotBk = (DWORD*)RpAlloc((nb + 1) * 4);
+            if (n < 0 || !c->lotBk) x.fail = true;
+            else {
+                c->lotBk[nb] = ((const DWORD*)RpP(P + 0x4C))[nb];
+                *(DWORD**)(c->p + 0x4C) = c->lotBk;
+                for (int i = 0; i < n && !x.fail; i++) {
+                    RpLot* l = RpLotAdd(c);
+                    if (!l || !RpLotShell(x, g_rpLive[i].node, l)) x.fail = true;
+                }
+                for (int i = n - 1; i >= 0 && !x.fail; i--) RpTableLink(c, &c->lots[i]);  // head inserts in reverse = live order within a bucket
+                for (int i = 0; i < c->nLots; i++) if (c->lots[i].nQ && c->lots[i].q[0]) { memcpy(c->dummyQ, c->lots[i].q[0], kRpQSz); break; }
+                *(u8**)(c->dummyQ + 0x24) = NULL, *(LONG*)(c->dummyQ + 0x34) = RP_BIAS;
+            }
+            // map M: same bucket count and chain order; FMEs and footprints cloned as met
+            const DWORD mb = RpD(M + 8);
+            if (!x.fail && mb > 1) {
+                DWORD* bk = (DWORD*)g_rpMapAlloc(c->m + 0x1C, NULL, mb * 4 + 4, 0x400000);
+                const DWORD* lb = (const DWORD*)RpP(M + 4);
+                if (!bk) x.fail = true;
+                else {
+                    memset(bk, 0, mb * 4);
+                    bk[mb] = lb[mb];
+                    *(DWORD**)(c->m + 4) = bk;
+                    DWORD cnt = 0;
+                    for (DWORD i = 0; i < mb && !x.fail; i++)
+                        for (const u8* nd = (const u8*)(uintptr_t)lb[i]; nd && !x.fail; nd = RpP(nd + 0x10)) RpPreParent(x, RpP(nd + 8));
+                    for (DWORD i = 0; i < mb && !x.fail; i++) {
+                        DWORD* tail = &bk[i];
+                        for (const u8* nd = (const u8*)(uintptr_t)lb[i]; nd && !x.fail; nd = RpP(nd + 0x10)) {
+                            u8* f = RpP(nd + 8) ? RpFme(x, RpP(nd + 8)) : NULL;
+                            u8* cn = (u8*)g_rpMapAlloc(c->m + 0x1C, NULL, 0x18, 0);
+                            if (!cn) { x.fail = true; break; }
+                            memcpy(cn, nd, 0x18);
+                            *(u8**)(cn + 8) = f;
+                            *(DWORD*)(cn + 0x10) = 0;
+                            if (f) (*(LONG*)(f + 4))++;
+                            *tail = (DWORD)(uintptr_t)cn;
+                            tail = (DWORD*)(cn + 0x10);
+                            cnt++;
+                        }
+                    }
+                    *(DWORD*)(c->m + 0xC) = cnt;
+                }
+            } else if (!x.fail && RpD(M + 0xC)) x.fail = true;  // a one-bucket map with entries: not a shape we know
+            for (int i = 0; i < c->nLots && !x.fail; i++) RpLotFill(x, &c->lots[i]);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { x.fail = true; ts3native_counters.rpFaults++; }
+    c->fps = x.fps, c->kids = x.kids;
+    x.fps.k = x.fps.v = NULL, x.kids.k = x.kids.v = NULL;
+    RpCtxDone(x);
+    if (x.fail) { ts3native_counters.rpEpochFails++; RpFreeClone(c); return NULL; }
+    return c;
+}
+
+// --- ring ---
+struct RpRec { DWORD type, a, b, c; void* p; DWORD pad; };
+static const DWORD kRpRing = 1 << 16;
+static RpRec* g_rpRing;
+static volatile LONG g_rpRingLock;
+static volatile DWORD g_rpHead, g_rpTail, g_rpPub;  // head: next position written; tail: next read; pub: published
+static volatile LONG g_rpOn, g_rpNeedEpoch;
+static HANDLE g_rpEvent, g_rpThread;
+static bool g_rpThreaded = true;  // selftest drains on its own thread
+static void RpPayloadFree(const RpRec& r);
+static void RpPush(DWORD type, DWORD a, DWORD b, DWORD c, void* p) {
+    Ts3nCounters& k = ts3native_counters;
+    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+    const bool full = g_rpHead - g_rpTail >= kRpRing;
+    if (!full) {
+        RpRec& r = g_rpRing[g_rpHead & (kRpRing - 1)];
+        r.type = type, r.a = a, r.b = b, r.c = c, r.p = p, r.pad = 0;
+        g_rpHead++;
+    }
+    InterlockedExchange(&g_rpRingLock, 0);
+    if (full) {
+        RpRec r = {type, a, b, c, p, 0};
+        RpPayloadFree(r);
+        InterlockedIncrement(&k.rpDrop);
+        g_rpNeedEpoch = 1;
+        return;
+    }
+    InterlockedIncrement(&k.rpRec[type]);
+}
+
+// --- payloads ---
+struct RpBatchLot { u64 key; bool removed; RpLot lot; };
+struct RpBatch {
+    int n; RpBatchLot* lots;
+    DWORD* map; int nMap;  // (lo, hi, FME) triples in the live chain order
+    RpTab fps, kids;  // its footprint blocks (live -> clone) and their children
+    // the whole live map at the cut, chain by chain: (key lo, key hi, live Q, FME +0x10, live footprint) per node, the bucket
+    // count and the rehash policy; the consumer re-chains its map to it after the rebase (equal-key order and rehash timing)
+    DWORD* order; DWORD nOrder, mapN, policy[3];
+};
+struct RpAuditRec { int n; u64* keys; u64* hash; DWORD* ents; DWORD mapN, mapCount; };
+struct RpSyncRec { DWORD mapN, mapCount, lots; };
+static void RpBatchFree(RpBatch* b, bool owned) {  // owned: lots / FMEs not taken by the clone (needs +0x918)
+    if (!b) return;
+    if (owned) {
+        __try {
+            for (int i = 0; i < b->nMap; i++) {  // FMEs: their only reference would have been the map node
+                u8* f = (u8*)(uintptr_t)b->map[i * 3 + 2];
+                if (f && --*(LONG*)(f + 4) <= 0) { *(LONG*)(f + 4) = 1; ((RpDtorFn)(uintptr_t)RpD(RpP(f)))(f, NULL, 1); }
+            }
+            for (int i = 0; i < b->n; i++) if (!b->lots[i].removed) RpLotFree(&b->lots[i].lot);
+        } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.rpFaults++; }
+        for (DWORD i = 0; i < b->fps.cap; i++) if (b->fps.k[i] > 1) RpFpFree((u8*)(uintptr_t)b->fps.v[i]);
+    }
+    RpTabFree(b->fps), RpTabFree(b->kids);
+    RpFree(b->order), RpFree(b->map), RpFree(b->lots), RpFree(b);
+}
+static void RpAuditFree(RpAuditRec* a) { if (a) { RpFree(a->keys), RpFree(a->hash), RpFree(a->ents), RpFree(a); } }
+static void RpPayloadFree(const RpRec& r) {
+    switch (r.type) {
+        case RP_INS: RpFpFree((u8*)r.p); break;
+        case RP_LOTS: RpBatchFree((RpBatch*)r.p, true); break;  // dropped before the clone took it: needs the pools' lock
+        case RP_EPOCH: RpFreeClone((RpClone*)r.p); break;
+        case RP_AUDIT: RpAuditFree((RpAuditRec*)r.p); break;
+        case RP_SYNC: RpFree(r.p); break;
+        default: break;
+    }
+}
+
+// --- lot hash (the audit; same walk on live and clone memory; no pointers) ---
+static u64 RpMix(u64 h, DWORD v) { for (int i = 0; i < 4; i++) { h ^= (v >> (i * 8)) & 0xFF; h *= 0x100000001B3ull; } return h; }
+static u64 RpEntry(u64 h, const u8* e) {  // 12-byte leaf entry: FME, mask
+    const u8* f = RpP(e);
+    h = RpMix(RpMix(h, RpD(e + 4)), RpD(e + 8));
+    if (!f) return RpMix(h, 0);
+    const u8* fp = RpP(f + 8);
+    h = RpMix(h, RpD(f + 0x10));
+    if (fp) h = RpMix(RpMix(RpMix(RpMix(h, RpD(fp)), RpD(fp + 0x14)), RpD(fp + 0x18)), RpD(fp + 0x34));
+    return h;
+}
+static u64 RpTreeHash(u64 h, const u8* n, int depth, DWORD* ents) {
+    if (!n) return RpMix(h, 0xEEEEEEEE);
+    if (depth > 40) return RpMix(h, 0xDDDDDDDD);
+    h = RpMix(h, RpD(n + 4) & 0x00FFFFFF);
+    if (n[4] & 1) { for (int i = 0; i < 4; i++) h = RpTreeHash(h, RpP(n + 0xC + 4 * i), depth + 1, ents); return h; }
+    if (n[8] & 1) {
+        const DWORD cnt = RpD(n + 0xC);
+        const u8* a = (const u8*)(uintptr_t)(RpD(n + 8) & ~1u);
+        h = RpMix(h, cnt);
+        for (DWORD j = 0; j < cnt && j < 65536; j++) h = RpEntry(h, a + j * 12);
+        *ents += cnt;
+        return h;
+    }
+    (*ents)++;
+    return RpEntry(RpMix(h, 0xFFFFFFFF), n + 8);
+}
+static u64 RpLotHash(const u8* node, DWORD* ents) {
+    u64 h = 0xCBF29CE484222325ull;
+    *ents = 0;
+    __try {
+        const u8* g = node + 0x10;
+        h = RpMix(RpMix(RpMix(RpMix(h, RpD(node)), RpD(node + 4)), g[0x8C]), RpD(g + 0x40));
+        for (DWORD o = 0xA0; o < 0x120; o += 4) h = RpMix(h, RpD(g + o));
+        const u8* pb = RpP(g + 0x44);
+        const u8* pe = RpP(g + 0x48);
+        h = RpMix(h, (DWORD)(pe - pb));
+        for (const u8* p = pb; p && p < pe && p < pb + 4 * 4096; p += 4) h = RpMix(h, RpD(p));
+        h = RpMix(RpMix(h, RpD(g + 0x58) - RpD(g + 0x54)), RpD(g + 0x68) - RpD(g + 0x64));
+        const u8* qb = RpP(g + 0x74);
+        const u8* qe = RpP(g + 0x78);
+        h = RpMix(h, (DWORD)(qe - qb));
+        for (const u8* qp = qb; qp && qp < qe && qp < qb + 64; qp += 4) {
+            const u8* q = RpP(qp);
+            if (!q) { h = RpMix(h, 0); continue; }
+            for (DWORD o = 0x18; o <= 0x1C; o += 4) h = RpMix(h, RpD(q + o));
+            for (DWORD o = 0x38; o <= 0x44; o += 4) h = RpMix(h, RpD(q + o));
+            h = RpTreeHash(h, RpP(q + 0x24), 0, ents);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { h = 0; }
+    return h;
+}
+// lot signature (sim mirror): what forces a rebase. Node, built byte, level base, Q pointers, transforms, portals, lists.
+static u64 RpSig(const u8* node) {
+    u64 h = RpMix(0xCBF29CE484222325ull, (DWORD)(uintptr_t)node);
+    __try {
+        const u8* g = node + 0x10;
+        h = RpMix(RpMix(h, g[0x8C]), RpD(g + 0x40));
+        for (DWORD o = 0xA0; o < 0x120; o += 4) h = RpMix(h, RpD(g + o));
+        for (DWORD v = 0x44; v <= 0x74; v += 0x10) {
+            const u8* b = RpP(g + v);
+            const u8* e = RpP(g + v + 4);
+            h = RpMix(h, (DWORD)(e - b));
+            if (v == 0x44 || v == 0x74) for (const u8* p = b; p && p < e && p < b + 4 * 4096; p += 4) h = RpMix(h, RpD(p));
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { h = 0; }
+    return h;
+}
+
+// --- the sim's mirror of what the clone was built from (sim thread only) ---
+struct RpMirror { u64 key, sig; };
+static RpMirror g_rpMir[kRpMaxLots];
+static int g_rpNMir;
+static u8* g_rpSimP;                 // the clone's P (stable until the next epoch); rebase shells point their Qs at it
+static const u8* g_rpWorld;
+static bool g_rpHave;                // an epoch clone was pushed
+static u64 g_rpForce[64];            // W3 / W4 lots: rebase at the next cut (any thread, under the ring lock)
+static int g_rpNForce;
+static LONG g_rpForceAll;
+static DWORD g_rpAuditEvery = 4, g_rpLogMis = 32;
+static LONG g_rpLogged;
+// Qs the clone knows (sim mirror). A record on another Q is skipped by the consumer, so the footprints it touched (their
+// insert counters, polygon transform state) are refreshed from live at the next cut: their keys and ~keys are kept here
+// (any writing thread under the ring lock; the writers and the cut both hold +0x918, so the table does not move under them)
+static RpTab g_rpKnownQ;
+static u64 g_rpUnk[256];
+static int g_rpNUnk;
+static LONG g_rpUnkAll;
+
+static void RpMirrorSet(const RpLiveLot* live, int n) {
+    g_rpNMir = 0;
+    RpTabFree(g_rpKnownQ);
+    for (int i = 0; i < n && g_rpNMir < kRpMaxLots; i++) {
+        g_rpMir[g_rpNMir++] = {live[i].key, RpSig(live[i].node)};
+        __try {
+            const u8* g = live[i].node + 0x10;
+            for (const u8* qp = RpP(g + 0x74); qp && qp < RpP(g + 0x78) && qp < RpP(g + 0x74) + 64; qp += 4)
+                if (RpD(qp)) RpTabPut(g_rpKnownQ, RpD(qp), 1);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+}
+static void RpUnkAdd(u64 key) {  // under the ring lock
+    for (int i = 0; i < g_rpNUnk; i++) if (g_rpUnk[i] == key) return;
+    if (g_rpNUnk < 256) g_rpUnk[g_rpNUnk++] = key; else g_rpUnkAll = 1;
+}
+static bool RpUnkHas(const u64* set, int n, u64 key) {
+    for (int i = 0; i < n; i++) if (set[i] == key) return true;
+    return false;
+}
+static RpMirror* RpMirrorFind(u64 key) {
+    for (int i = 0; i < g_rpNMir; i++) if (g_rpMir[i].key == key) return &g_rpMir[i];
+    return NULL;
+}
+
+static int g_rpRetryIn;  // cuts to wait before the next clone build after a failed one (sim)
+static void RpEpoch(const u8* world) {  // sim, +0x918 held
+    Ts3nCounters& k = ts3native_counters;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    RpClone* c = RpBuild(world);
+    const LONG us = UsSince(t0);
+    k.rpEpochUs += us;
+    Max(&k.rpEpochMaxUs, us);
+    if (!c) {  // retried after 40 cuts (~10 s): a footprint the copy refuses would otherwise cost a full build at every cut
+        g_rpNeedEpoch = 1;
+        g_rpRetryIn = 40;
+        if (k.rpEpochFails <= 8) Log("snap replay: clone build failed (fault, footprint class 0x%08lX unknown or a cache not valid after the forced build, or a shape cap)", k.rpUnknownVt);
+        return;
+    }
+    k.rpEpochs++;
+    g_rpSimP = c->p;
+    g_rpWorld = world;
+    g_rpHave = true;
+    g_rpNeedEpoch = 0;
+    const int n = RpLiveLots(RpP(world + 0x95C), g_rpLive, kRpMaxLots);
+    RpMirrorSet(g_rpLive, n < 0 ? 0 : n);
+    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+    g_rpNForce = 0, g_rpForceAll = 0, g_rpNUnk = 0, g_rpUnkAll = 0;
+    InterlockedExchange(&g_rpRingLock, 0);
+    RpPush(RP_EPOCH, 0, 0, 0, c);
+    Log("snap replay: clone built (%d lots, %lu map entries) in %ld us", c->nLots, RpD(c->m + 0xC), us);
+}
+
+// rebase of the lots in `set` (keys), removal of `gone`, and fresh copies of the live footprints whose key is in `unk`
+// (touched by records the consumer skips) (sim, +0x918 held)
+static RpBatch* RpRebase(const u8* world, const RpLiveLot* set, int n, const u64* gone, int nGone, const u64* unk, int nUnk) {
+    RpBatch* b = (RpBatch*)RpAlloc(sizeof(RpBatch));
+    if (!b) return NULL;
+    b->lots = (RpBatchLot*)RpAlloc((n + nGone) * sizeof(RpBatchLot) + 4);
+    if (!b->lots) { RpFree(b); return NULL; }
+    RpCtx x;
+    memset(&x, 0, sizeof(x));
+    x.cp = g_rpSimP;
+    x.dummyQ = NULL;  // FMEs of other lots are not copied (the map walk below takes only these lots' Qs)
+    __try {
+        for (int i = 0; i < nGone; i++) { b->lots[b->n].key = gone[i]; b->lots[b->n].removed = true; b->n++; }
+        for (int i = 0; i < n && !x.fail; i++) {
+            RpBatchLot& bl = b->lots[b->n++];
+            bl.key = set[i].key, bl.removed = false;
+            if (!RpLotShell(x, set[i].node, &bl.lot)) x.fail = true;
+        }
+        const u8* M = RpP(RpP(world + 0x95C) + 0x24);
+        const DWORD mb = RpD(M + 8);
+        const DWORD* lb = (const DWORD*)RpP(M + 4);
+        int cap = 0;
+        for (DWORD i = 0; mb > 1 && i < mb && !x.fail; i++)
+            for (const u8* nd = (const u8*)(uintptr_t)lb[i]; nd && !x.fail; nd = RpP(nd + 0x10))
+                if (RpP(nd + 8) && (RpTabFind(x.qMap, RpD(RpP(nd + 8) + 0xC)) || RpUnkHas(unk, nUnk, ((u64)RpD(nd + 4) << 32) | RpD(nd))))
+                    RpPreParent(x, RpP(nd + 8));
+        for (DWORD i = 0; mb > 1 && i < mb && !x.fail; i++)  // footprints touched on unknown Qs: fresh copies (swapped in on apply)
+            for (const u8* nd = (const u8*)(uintptr_t)lb[i]; nd && !x.fail && nUnk; nd = RpP(nd + 0x10))
+                if (RpP(nd + 8) && RpUnkHas(unk, nUnk, ((u64)RpD(nd + 4) << 32) | RpD(nd))) RpFpFor(x, RpP(RpP(nd + 8) + 8));
+        for (DWORD i = 0; mb > 1 && i < mb && !x.fail; i++)
+            for (const u8* nd = (const u8*)(uintptr_t)lb[i]; nd && !x.fail; nd = RpP(nd + 0x10)) {
+                const u8* f = RpP(nd + 8);
+                if (!f || !RpTabFind(x.qMap, RpD(f + 0xC))) continue;
+                u8* cf = RpFme(x, f);
+                if (!cf) break;
+                if (b->nMap == cap) {
+                    cap = cap ? cap * 2 : 1024;
+                    DWORD* m = (DWORD*)RpAlloc(cap * 12);
+                    if (!m) { x.fail = true; break; }
+                    if (b->map) { memcpy(m, b->map, b->nMap * 12); RpFree(b->map); }
+                    b->map = m;
+                }
+                b->map[b->nMap * 3] = RpD(nd), b->map[b->nMap * 3 + 1] = RpD(nd + 4), b->map[b->nMap * 3 + 2] = (DWORD)(uintptr_t)cf;
+                b->nMap++;
+                (*(LONG*)(cf + 4))++;  // the batch holds it for its map node (taken over on apply); before the trees, so no orphan
+            }
+        for (int i = 0; i < b->n && !x.fail; i++) if (!b->lots[i].removed) RpLotFill(x, &b->lots[i].lot);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { x.fail = true; ts3native_counters.rpFaults++; }
+    b->fps = x.fps, b->kids = x.kids;
+    x.fps.k = x.fps.v = NULL, x.kids.k = x.kids.v = NULL;
+    RpCtxDone(x);
+    if (!x.fail) {
+        __try {
+            const u8* M = RpP(RpP(world + 0x95C) + 0x24);
+            const DWORD mb = RpD(M + 8), cnt = RpD(M + 0xC);
+            const DWORD* lb = (const DWORD*)RpP(M + 4);
+            b->mapN = mb;
+            memcpy(b->policy, M + 0x10, 12);
+            b->order = (DWORD*)RpAlloc((cnt + 1) * 20);
+            if (!b->order) x.fail = true;
+            for (DWORD i = 0; mb > 1 && i < mb && !x.fail; i++)
+                for (const u8* nd = (const u8*)(uintptr_t)lb[i]; nd; nd = RpP(nd + 0x10)) {
+                    if (b->nOrder > cnt) { x.fail = true; break; }
+                    const u8* f = RpP(nd + 8);
+                    DWORD* o = b->order + b->nOrder++ * 5;
+                    o[0] = RpD(nd), o[1] = RpD(nd + 4);
+                    o[2] = f && RpTabFind(g_rpKnownQ, RpD(f + 0xC)) ? RpD(f + 0xC) : 0, o[3] = f ? RpD(f + 0x10) : 0, o[4] = f ? RpD(f + 8) : 0;
+                }
+            if (b->nOrder != cnt) x.fail = true;
+        } __except (EXCEPTION_EXECUTE_HANDLER) { x.fail = true; }
+    }
+    if (x.fail) { RpBatchFree(b, true); return NULL; }
+    return b;
+}
+
+// --- recorder (any writing thread; from SpNote before its dirty lock) ---
+#include <psapi.h>  // K32GetProcessMemoryInfo (kernel32 on Windows 7+)
+// Prebuild=1 (Rodney 2026-10-18): every lot's graph built on the loading screen, so no lazy first use (LotGraph_Build and the
+// clone's rebase copy of that lot) happens in play. The game's own path, as LotSearch_Entry 0x640E66 runs it: for each lot in
+// the planner's table that LotTable_Contains 0x628A90 accepts and whose built byte +0x8C is 0, RoomGraph_FirstUse 0x63D2F0
+// (thiscall P, entry, outside room word +0x16C) -> LotGraph_Build 0x63CB90 -> LotRouting_FinishBuild 0x63CAF0 ->
+// RestoreLotBlockedBits 0x82A190. Sim thread, +0x918 held, before the clone build.
+// shortcut: lots not yet in the planner's lot table at world event 7 are not built (the table walk is the only lot list
+// used here); rpRebaseLots in play shows what is left.
+typedef char(__fastcall* RpFirstUseFn)(const u8* p, void*, u8* entry, DWORD room);  // 0x63D2F0, ret 8
+typedef char(__fastcall* RpContainsFn)(const u8* p, void*, DWORD lo, DWORD hi);     // 0x628A90, ret 8
+static RpFirstUseFn g_rpFirstUse = (RpFirstUseFn)(uintptr_t)0x0063D2F0;
+static RpContainsFn g_rpContains = (RpContainsFn)(uintptr_t)0x00628A90;
+static bool g_rpPrebuild;
+static LONG RpPrivateKB() {
+    PROCESS_MEMORY_COUNTERS_EX m = {};
+    m.cb = sizeof(m);
+    return K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&m, sizeof(m)) ? (LONG)(m.PrivateUsage >> 10) : 0;
+}
+static void RpPrebuild(const u8* world) {
+    Ts3nCounters& k = ts3native_counters;
+    const u8* P = RpP(world + 0x95C);
+    const int n = P ? RpLiveLots(P, g_rpLive, kRpMaxLots) : 0;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    const LONG kb0 = RpPrivateKB();
+    int built = 0, failed = 0, already = 0;
+    for (int i = 0; i < n; i++) {
+        u8* g = g_rpLive[i].node + 0x10;
+        if (g[0x8C]) { already++; continue; }
+        __try {
+            if (!g_rpContains(P, NULL, (DWORD)g_rpLive[i].key, (DWORD)(g_rpLive[i].key >> 32))) continue;  // the active lot: plans skip it too
+            if (g_rpFirstUse(P, NULL, g, *(const WORD*)(g + 0x16C))) built++; else failed++;
+        } __except (EXCEPTION_EXECUTE_HANDLER) { failed++; }
+    }
+    const LONG us = UsSince(t0), kb = RpPrivateKB() - kb0;
+    k.rpPrebuilt += built, k.rpPrebuildFail += failed, k.rpPrebuildUs += us, k.rpPrebuildKB = kb;
+    Log("snap replay: prebuilt %d lot graphs (%d already built, %d failed, %d lots in the table) in %ld ms; process private +%ld KB",
+        built, already, failed, n, us / 1000, kb);
+}
+static void RpPreBody(int site, const DWORD* slot);
+static void RpPre(int site, const DWORD* slot) {
+    if (!g_rpOn) return;
+    __try { RpPreBody(site, slot); } __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&ts3native_counters.rpFaults); g_rpNeedEpoch = 1; }
+}
+static void RpPreBody(int site, const DWORD* slot) {
+    const SnSite& s = kSn[site];
+    if (site == SN_WEV) {
+        const DWORD id = slot[2];
+        if (id == 5 || id == 9 || id == 0x0A) g_rpNeedEpoch = 1;
+        if (id == 7 && RgIsSim(GetCurrentThreadId())) {  // the load's G build has run (docs/94 §9.1): build the clone now
+            const u8* world = *g_spWorldSlot;
+            static const DWORD kInf = 0xFFFFFFFF;
+            if (world && RpP(world + 0x95C) && g_spAcq((void*)(world + 0x918), NULL, &kInf) > 0) {
+                if (g_rpPrebuild) RpPrebuild(world);
+                RpEpoch(world);
+                g_spRel((void*)(world + 0x918), NULL);
+                g_rpPub = g_rpHead;
+                if (g_rpThreaded) SetEvent(g_rpEvent);
+            } else g_rpNeedEpoch = 1;
+        }
+        return;
+    }
+    if (!g_rpHave) return;
+    switch (s.leaf) {
+        case SL_W1: case SL_W2: {
+            if (s.leaf == SL_W1 && slot[0] == kRpRet665F87) return;  // W1's own child recursion: the replayed parent inserts them
+            u8* fp = s.leaf == SL_W1 ? (u8*)(uintptr_t)slot[1] : NULL;
+            if (!RpTabFind(g_rpKnownQ, slot[-2])) {  // the consumer will skip it: refresh what it touches at the next cut
+                u64 key = ((u64)slot[2] << 32) | slot[1];
+                __try { if (fp) key = ((u64)RpD(fp + 0x18) << 32) | RpD(fp + 0x14); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+                while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+                RpUnkAdd(key), RpUnkAdd(~key);
+                InterlockedExchange(&g_rpRingLock, 0);
+            }
+            if (s.leaf == SL_W1) RpPush(RP_INS, slot[-2], slot[1], slot[2], fp ? RpFpCopy(fp) : NULL);
+            else RpPush(RP_REM, slot[-2], slot[1], slot[2], NULL);
+            break;
+        }
+        case SL_W3: case SL_W4: {  // a tree rebuilt or a lot graph built: rebase at the next cut, skip its records till then
+            const u64 key = s.leaf == SL_W3 ? ((u64)slot[2] << 32) | slot[1] : ((u64)RpD((const u8*)(uintptr_t)slot[1] + 4) << 32) | RpD((const u8*)(uintptr_t)slot[1]);
+            while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+            int i = 0;
+            while (i < g_rpNForce && g_rpForce[i] != key) i++;
+            if (i == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = key; else g_rpForceAll = 1; }
+            InterlockedExchange(&g_rpRingLock, 0);
+            RpPush(RP_STALE, (DWORD)key, (DWORD)(key >> 32), 0, NULL);
+            break;
+        }
+        default: break;
+    }
+}
+
+// --- cut (sim, +0x918 held; from SpBuildVersion through the strategy's begin) ---
+static void RpCut(const u8* world) {
+    Ts3nCounters& k = ts3native_counters;
+    if (!g_rpOn) return;
+    if (g_rpBytes > g_rpCapBytes) {
+        g_rpOn = 0;
+        k.rpCapOff = 1;
+        k.rpReady &= ~1;
+        Log("snap replay: %ld KB, above CapMB: switched off", g_rpBytes >> 10);
+        if (g_rpThreaded) SetEvent(g_rpEvent);
+        return;
+    }
+    if (g_rpRetryIn > 0 && g_rpNeedEpoch && world == g_rpWorld) { g_rpRetryIn--; goto publish; }  // no audit of a known-stale clone
+    if (!g_rpHave || g_rpNeedEpoch || world != g_rpWorld) { RpEpoch(world); goto publish; }
+    {
+        const u8* P = RpP(world + 0x95C);
+        const int n = RpLiveLots(P, g_rpLive, kRpMaxLots);
+        if (n < 0) { g_rpNeedEpoch = 1; return; }
+        u64 force[64];
+        static u64 unk[256];
+        int nForce, nUnk;
+        bool all, unkAll;
+        while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+        nForce = g_rpNForce, all = g_rpForceAll != 0, nUnk = g_rpNUnk, unkAll = g_rpUnkAll != 0;
+        memcpy(force, g_rpForce, nForce * 8);
+        memcpy(unk, g_rpUnk, nUnk * 8);
+        g_rpNForce = 0, g_rpForceAll = 0, g_rpNUnk = 0, g_rpUnkAll = 0;
+        InterlockedExchange(&g_rpRingLock, 0);
+        if (unkAll) { RpEpoch(world); goto publish; }  // too many keys touched on unknown Qs: rebuild
+        static RpLiveLot set[kRpMaxLots];
+        static u64 gone[kRpMaxLots];
+        int ns = 0, ng = 0;
+        for (int i = 0; i < n; i++) {
+            const RpMirror* m = RpMirrorFind(g_rpLive[i].key);
+            bool f = all || !m || m->sig != RpSig(g_rpLive[i].node);
+            for (int j = 0; !f && j < nForce; j++) f = force[j] == g_rpLive[i].key;
+            if (f) set[ns++] = g_rpLive[i];
+        }
+        for (int i = 0; i < g_rpNMir; i++) {
+            int j = 0;
+            while (j < n && g_rpLive[j].key != g_rpMir[i].key) j++;
+            if (j == n) gone[ng++] = g_rpMir[i].key;
+        }
+        if (ns || ng || nUnk) {
+            LARGE_INTEGER t0;
+            QueryPerformanceCounter(&t0);
+            RpMirrorSet(g_rpLive, n);  // first: the batch's map order names Qs of the lots as they are now
+            RpBatch* b = RpRebase(world, set, ns, gone, ng, unk, nUnk);
+            const LONG us = UsSince(t0);
+            k.rpRebaseUs += us;
+            Max(&k.rpRebaseMaxUs, us);
+            if (!b) { RpEpoch(world); goto publish; }
+            k.rpRebaseLots += ns + ng;
+            RpPush(RP_LOTS, 0, 0, 0, b);
+        }
+        const u8* M = RpP(P + 0x24);
+        RpSyncRec* sy = (RpSyncRec*)RpAlloc(sizeof(RpSyncRec));
+        if (sy) { sy->mapN = RpD(M + 8), sy->mapCount = RpD(M + 0xC), sy->lots = (DWORD)n; RpPush(RP_SYNC, 0, 0, 0, sy); }
+        if (g_rpAuditEvery && (k.spCuts + 1) % (LONG)g_rpAuditEvery == 0 && n > 0) {
+            LARGE_INTEGER t0;
+            QueryPerformanceCounter(&t0);
+            RpAuditRec* a = (RpAuditRec*)RpAlloc(sizeof(RpAuditRec));
+            if (a && (a->keys = (u64*)RpAlloc(n * 8)) && (a->hash = (u64*)RpAlloc(n * 8)) && (a->ents = (DWORD*)RpAlloc(n * 4))) {
+                a->n = n;
+                for (int i = 0; i < n; i++) { a->keys[i] = g_rpLive[i].key; a->hash[i] = RpLotHash(g_rpLive[i].node, &a->ents[i]); }
+                a->mapN = RpD(M + 8), a->mapCount = RpD(M + 0xC);
+                RpPush(RP_AUDIT, 0, 0, 0, a);
+            } else RpAuditFree(a);
+            const LONG us = UsSince(t0);
+            k.rpAuditUs += us;
+            Max(&k.rpAuditMaxUs, us);
+        }
+    }
+publish:
+    {
+        const DWORD depth = g_rpHead - g_rpTail;
+        Max(&k.rpRingMax, (LONG)depth);
+    }
+    g_rpPub = g_rpHead;
+    if (g_rpThreaded) SetEvent(g_rpEvent);
+}
+
+// --- consumer (one thread; the clone and its footprint table are its own) ---
+static RpClone* g_rpClone;
+static RpLot* RpFindQ(RpClone* c, DWORD liveQ, u8** q) {
+    for (int i = 0; i < c->nLots; i++) {
+        RpLot& l = c->lots[i];
+        for (int j = 0; j < l.nQ; j++) if (l.liveQ[j] == liveQ && l.q[j]) { *q = l.q[j]; return &l; }
+    }
+    return NULL;
+}
+static RpLot* RpFindLot(RpClone* c, u64 key) {
+    for (int i = 0; i < c->nLots; i++) if (c->lots[i].key == key) return &c->lots[i];
+    return NULL;
+}
+// the clone footprint for a live one: the one FMEs still hold, else the record's copy (registered)
+static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
+    DWORD* v = RpTabFind(c->fps, (DWORD)(uintptr_t)live);
+    u8* old = v ? (u8*)(uintptr_t)*v : NULL;
+    if (old && RpFpRefs(old) > 0) { RpFpFree(fresh); return old; }
+    if (!fresh) return NULL;
+    if (old) { RpKids(c->kids, old, false); RpFpFree(old); }
+    if (!RpTabPut(c->fps, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)fresh)) { RpFpFree(fresh); return NULL; }
+    RpKids(c->kids, fresh, true);
+    return fresh;
+}
+// old -> fresh for every clone FME (the fresh copy is the live footprint at the cut: counters the clone missed while a
+// lot was stale are right again); children by list position
+static void RpFpPairs(RpTab& t, u8* a, u8* b) {
+    RpTabPut(t, (DWORD)(uintptr_t)a, (DWORD)(uintptr_t)b);
+    u8* la = *(u8**)(a + 0x24);
+    u8* lb = *(u8**)(b + 0x24);
+    for (; la != a + 0x24 && lb != b + 0x24; la = *(u8**)la, lb = *(u8**)lb) RpFpPairs(t, *(u8**)(la + 8), *(u8**)(lb + 8));
+    if (la != a + 0x24 || lb != b + 0x24) g_rpNeedEpoch = 1;  // a different child list: rebuild
+}
+static void RpFpSwap(RpClone* c, u8* old, u8* fresh) {
+    RpTab t = {};
+    RpFpPairs(t, old, fresh);
+    u8* m = c->m;
+    DWORD* bk = (DWORD*)RpP(m + 4);
+    const DWORD nb = RpD(m + 8);
+    for (DWORD i = 0; nb > 1 && i < nb; i++)
+        for (u8* nd = (u8*)(uintptr_t)bk[i]; nd; nd = RpP(nd + 0x10)) {
+            u8* f = RpP(nd + 8);
+            DWORD* v = f ? RpTabFind(t, RpD(f + 8)) : NULL;
+            if (!v) continue;
+            u8* to = (u8*)(uintptr_t)*v;
+            (*(LONG*)(RpP(f + 8) + 8))--, (*(LONG*)(to + 8))++;
+            *(u8**)(f + 8) = to;
+        }
+    RpTabFree(t);
+}
+static void RpGc(RpClone* c) {
+    for (DWORD i = 0; i < c->fps.cap; i++)
+        if (c->fps.k[i] > 1 && RpFpRefs((u8*)(uintptr_t)c->fps.v[i]) <= 0) {
+            RpKids(c->kids, (u8*)(uintptr_t)c->fps.v[i], false);
+            RpFpFree((u8*)(uintptr_t)c->fps.v[i]);
+            c->fps.k[i] = 1;
+            ts3native_counters.rpGcFreed++;
+        }
+}
+// re-chain the clone's map in the live order of the batch (bucket count, chains, policy); false = a node had no partner
+struct RpOrd { DWORD t[5]; u8* node; int next; bool used; };
+static bool RpMapResync(RpClone* c, const RpBatch* b) {
+    u8* m = c->m;
+    const DWORD nb = RpD(m + 8), cnt = RpD(m + 0xC);
+    if (cnt != b->nOrder || b->mapN <= 1) return cnt == b->nOrder && cnt == 0;
+    RpTab rev = {}, lq = {}, heads = {};
+    for (DWORD i = 0; i < c->fps.cap; i++) if (c->fps.k[i] > 1) RpTabPut(rev, c->fps.v[i], c->fps.k[i]);
+    for (DWORD i = 0; i < c->kids.cap; i++) if (c->kids.k[i] > 1) RpTabPut(rev, c->kids.v[i], c->kids.k[i]);
+    for (int i = 0; i < c->nLots; i++) for (int j = 0; j < c->lots[i].nQ; j++) if (c->lots[i].q[j]) RpTabPut(lq, (DWORD)(uintptr_t)c->lots[i].q[j], c->lots[i].liveQ[j]);
+    RpOrd* o = (RpOrd*)RpAlloc((cnt + 1) * sizeof(RpOrd));
+    bool ok = o != NULL;
+    DWORD n = 0;
+    DWORD* bk = (DWORD*)RpP(m + 4);
+    for (DWORD i = 0; ok && i < nb; i++)
+        for (u8* nd = (u8*)(uintptr_t)bk[i]; nd; nd = RpP(nd + 0x10)) {
+            if (n >= cnt) { ok = false; break; }
+            const u8* f = RpP(nd + 8);
+            const DWORD* q = f ? RpTabFind(lq, RpD(f + 0xC)) : NULL;
+            const DWORD* lf = f ? RpTabFind(rev, RpD(f + 8)) : NULL;
+            RpOrd& r = o[n];
+            r.t[0] = RpD(nd), r.t[1] = RpD(nd + 4), r.t[2] = q ? *q : 0, r.t[3] = f ? RpD(f + 0x10) : 0, r.t[4] = lf ? *lf : 0;
+            r.node = nd, r.used = false;
+            const DWORD h = (r.t[0] * 31 + r.t[2]) * 31 + r.t[3] * 7 + r.t[4] | 2;
+            DWORD* hd = RpTabFind(heads, h);
+            r.next = hd ? (int)*hd : -1;
+            if (!RpTabPut(heads, h, n)) ok = false;
+            n++;
+        }
+    ok = ok && n == cnt;
+    DWORD* nbk = ok ? (DWORD*)g_rpMapAlloc(m + 0x1C, NULL, b->mapN * 4 + 4, 0x400000) : NULL;
+    if (ok && !nbk) ok = false;
+    if (ok) {
+        memset(nbk, 0, b->mapN * 4);
+        nbk[b->mapN] = 0xFFFFFFFF;
+        DWORD tailBucket = 0xFFFFFFFF;
+        u8* tail = NULL;
+        for (DWORD i = 0; ok && i < b->nOrder; i++) {
+            const DWORD* t = b->order + i * 5;
+            const DWORD h = (t[0] * 31 + t[2]) * 31 + t[3] * 7 + t[4] | 2;
+            const DWORD* hd = RpTabFind(heads, h);
+            int k = hd ? (int)*hd : -1;
+            while (k >= 0 && (o[k].used || memcmp(o[k].t, t, 20))) k = o[k].next;
+            if (k < 0) { ok = false; break; }
+            o[k].used = true;
+            u8* nd = o[k].node;
+            const DWORD bi = t[0] % b->mapN;
+            *(DWORD*)(nd + 0x10) = 0;
+            if (bi == tailBucket) *(DWORD*)(tail + 0x10) = (DWORD)(uintptr_t)nd; else nbk[bi] = (DWORD)(uintptr_t)nd;
+            tailBucket = bi, tail = nd;
+        }
+        if (ok) {
+            if (nb > 1) g_rpMapFree(m + 0x1C, NULL, bk, nb * 4 + 4);
+            *(DWORD**)(m + 4) = nbk, *(DWORD*)(m + 8) = b->mapN;
+            memcpy(m + 0x10, b->policy, 12);
+        } else {  // put the old chains back: they were not touched except +0x10 of nodes already moved, so rebuild them from o
+            memset(bk, 0, nb * 4);
+            for (DWORD i = n; i-- > 0;) { u8* nd = o[i].node; const DWORD bi = RpD(nd) % nb; *(DWORD*)(nd + 0x10) = bk[bi]; bk[bi] = (DWORD)(uintptr_t)nd; }
+            g_rpMapFree(m + 0x1C, NULL, nbk, b->mapN * 4 + 4);
+        }
+    }
+    RpFree(o);
+    RpTabFree(rev), RpTabFree(lq), RpTabFree(heads);
+    return ok;
+}
+static void RpApplyBatch(RpClone* c, RpBatch* b) {
+    RpTab qs = {};
+    for (int i = 0; i < b->n; i++)
+        if (RpLot* old = RpFindLot(c, b->lots[i].key))
+            for (int j = 0; j < old->nQ; j++) if (old->q[j]) RpTabPut(qs, (DWORD)(uintptr_t)old->q[j], 1);
+    RpMapDrop(c, qs);
+    RpTabFree(qs);
+    for (int i = 0; i < b->n; i++) {
+        if (RpLot* old = RpFindLot(c, b->lots[i].key)) {
+            RpTableUnlink(c, old);
+            RpLotFree(old);
+            *old = c->lots[--c->nLots];
+        }
+    }
+    for (int i = 0; i < b->n; i++) {
+        if (b->lots[i].removed) continue;
+        RpLot* l = RpLotAdd(c);
+        if (!l) { g_rpNeedEpoch = 1; continue; }
+        *l = b->lots[i].lot;
+        b->lots[i].removed = true;  // taken
+        RpTableLink(c, l);
+    }
+    for (int i = 0; i < b->nMap; i++) {
+        u8* f = (u8*)(uintptr_t)b->map[i * 3 + 2];
+        (*(LONG*)(f + 4))--;  // the batch's hold, the map node takes its own
+        if (!RpMapAdd(c, b->map[i * 3], b->map[i * 3 + 1], f)) g_rpNeedEpoch = 1;
+        b->map[i * 3 + 2] = 0;
+    }
+    b->nMap = 0;
+    // footprints: the batch's copies (live at the cut) replace the clone's; FMEs of other lots move over to them
+    for (DWORD i = 0; i < b->fps.cap; i++) {
+        if (b->fps.k[i] <= 1) continue;
+        const DWORD live = b->fps.k[i];
+        u8* fresh = (u8*)(uintptr_t)b->fps.v[i];
+        b->fps.k[i] = 1;
+        DWORD* v = RpTabFind(c->fps, live);
+        u8* old = v ? (u8*)(uintptr_t)*v : NULL;
+        if (old) {
+            if (RpFpRefs(old) > 0) RpFpSwap(c, old, fresh);
+            RpKids(c->kids, old, false);
+            if (RpFpRefs(old) <= 0) RpFpFree(old); else ts3native_counters.rpOrphanFme++;  // shortcut: held by an orphan FME, kept
+        }
+        if (!RpTabPut(c->fps, live, (DWORD)(uintptr_t)fresh)) { g_rpNeedEpoch = 1; continue; }
+        RpKids(c->kids, fresh, true);
+    }
+    if (!RpMapResync(c, b)) { g_rpNeedEpoch = 1; ts3native_counters.rpDiverge++; }  // the SYNC after it then reports it too
+}
+static void RpAudit(RpClone* c, const RpAuditRec* a) {
+    Ts3nCounters& k = ts3native_counters;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    int seen = 0;
+    for (int i = 0; i < a->n; i++) {
+        const RpLot* l = RpFindLot(c, a->keys[i]);
+        DWORD ents = 0;
+        const u64 h = l ? RpLotHash(l->node, &ents) : 0;
+        if (l) seen++;
+        k.rpAudits++;
+        if (l && h == a->hash[i]) continue;
+        k.rpMis++;
+        if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis)
+            Log("snap replay audit MISMATCH lot 0x%08lX%08lX: %s, entries live %lu clone %lu (clone %d lots, map %lu / live %lu)",
+                (DWORD)(a->keys[i] >> 32), (DWORD)a->keys[i], l ? "hash differs" : "not in the clone", a->ents[i], ents, c->nLots,
+                RpD(c->m + 0xC), a->mapCount);
+    }
+    if (seen != c->nLots) {
+        k.rpAudits++, k.rpMis++;
+        if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis) Log("snap replay audit MISMATCH: clone has %d lots, live %d", c->nLots, a->n);
+    }
+    k.rpAuditWorkerUs += UsSince(t0);
+}
+static void RpSync(RpClone* c, const RpSyncRec* s) {
+    Ts3nCounters& k = ts3native_counters;
+    k.rpSyncs++;
+    if (RpD(c->m + 8) == s->mapN && RpD(c->m + 0xC) == s->mapCount && (DWORD)c->nLots == s->lots) return;
+    k.rpDiverge++;
+    g_rpNeedEpoch = 1;
+    if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis)
+        Log("snap replay: clone diverged: map buckets %lu / live %lu, entries %lu / %lu, lots %d / %lu (rebuilt at the next cut)",
+            RpD(c->m + 8), s->mapN, RpD(c->m + 0xC), s->mapCount, c->nLots, s->lots);
+}
+// one record; true = keep going in this hold, false = release the lock first (audit / epoch)
+static bool RpApply(const RpRec& r) {
+    Ts3nCounters& k = ts3native_counters;
+    RpClone* c = g_rpClone;
+    switch (r.type) {
+        case RP_EPOCH:
+            RpFreeClone(g_rpClone);
+            g_rpClone = (RpClone*)r.p;
+            k.rpLots = g_rpClone->nLots;
+            k.rpReady |= 2;
+            break;
+        case RP_INS: case RP_REM: {
+            u8* q = NULL;
+            RpLot* l = c ? RpFindQ(c, r.a, &q) : NULL;
+            const int skip = !c ? RPS_NOCLONE : !l ? RPS_NOQ : -1;
+            if (skip >= 0) { k.rpSkip[skip]++; if (r.type == RP_INS) RpFpFree((u8*)r.p); return true; }
+            if (l->stale) k.rpSkip[RPS_STALE]++;  // applied anyway: its footprints are shared with other lots (the rebase replaces the lot)
+            if (r.type == RP_INS) {
+                u8* fp = RpFpUse(c, (u8*)(uintptr_t)r.b, (u8*)r.p);
+                if (!fp) {  // the writer's copy failed (counted in rpCopyFail): this lot is rebased at the next cut instead
+                    k.rpSkip[RPS_NOCOPY]++;
+                    l->stale = true;
+                    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+                    int i = 0;
+                    while (i < g_rpNForce && g_rpForce[i] != l->key) i++;
+                    if (i == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = l->key; else g_rpForceAll = 1; }
+                    InterlockedExchange(&g_rpRingLock, 0);
+                    return true;
+                }
+                g_rpIns(q, NULL, fp, r.c);
+            } else g_rpRem(q, NULL, r.b, r.c);
+            break;
+        }
+        case RP_STALE:
+            if (c) if (RpLot* l = RpFindLot(c, ((u64)r.b << 32) | r.a)) l->stale = true;
+            break;
+        case RP_LOTS:
+            if (c) RpApplyBatch(c, (RpBatch*)r.p);
+            RpBatchFree((RpBatch*)r.p, true);
+            if (c) k.rpLots = c->nLots;
+            break;
+        case RP_SYNC:
+            if (c) RpSync(c, (const RpSyncRec*)r.p);
+            RpFree(r.p);
+            break;
+        case RP_AUDIT: return false;  // compared outside the lock (the clone is ours)
+        default: break;
+    }
+    k.rpApplied[r.type]++;
+    return true;
+}
+// apply up to the published position; lock = take +0x918 (the worker); the tests call it directly
+static void RpDrain(bool lock) {
+    Ts3nCounters& k = ts3native_counters;
+    static const DWORD kInf = 0xFFFFFFFF;
+    while (g_rpTail != g_rpPub) {
+        const u8* world = *g_spWorldSlot;
+        LARGE_INTEGER tw, t0;
+        QueryPerformanceCounter(&tw);
+        void* lk = world ? (void*)(world + 0x918) : NULL;
+        if (lock && (!lk || g_spAcq(lk, NULL, &kInf) <= 0)) return;
+        k.rpLockWaitUs += UsSince(tw);
+        QueryPerformanceCounter(&t0);
+        const RpRec* audit = NULL;
+        __try {
+            while (g_rpTail != g_rpPub) {
+                const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
+                if (!RpApply(r)) { audit = &r; break; }
+                g_rpTail++;
+                if (UsSince(t0) > 1000) break;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            k.rpFaults++;
+            g_rpNeedEpoch = 1;
+            Log("snap replay: fault applying record %lu: clone dropped, rebuilt at the next cut", g_rpTail);
+            g_rpTail++;  // shortcut: that record's payload and the clone may hold half-applied game state: dropped, not freed
+            g_rpClone = NULL;
+            k.rpReady &= ~2;
+        }
+        const LONG us = UsSince(t0);
+        k.rpApplyUs += us;
+        Max(&k.rpApplyMaxUs, us);
+        if (lock) g_spRel(lk, NULL);
+        if (audit) {
+            if (g_rpClone) RpAudit(g_rpClone, (const RpAuditRec*)audit->p);
+            RpAuditFree((RpAuditRec*)audit->p);
+            k.rpApplied[RP_AUDIT]++;
+            g_rpTail++;
+        }
+        if (g_rpClone) RpGc(g_rpClone);  // our heap only: no lock
+        Max(&k.rpLag, (LONG)(g_rpHead - g_rpTail));
+        if (!g_rpOn) break;
+    }
+    if (!g_rpOn && g_rpClone) {  // switched off: drop the clone under the lock
+        const u8* world = *g_spWorldSlot;
+        if (!lock || (world && g_spAcq((void*)(world + 0x918), NULL, &kInf) > 0)) {
+            RpFreeClone(g_rpClone);
+            g_rpClone = NULL;
+            k.rpReady &= ~2;
+            if (lock) g_spRel((void*)(world + 0x918), NULL);
+        }
+    }
+}
+static volatile LONG g_rpStop;  // tests only
+static DWORD WINAPI RpThread(void*) {
+    while (!g_rpStop) {
+        WaitForSingleObject(g_rpEvent, 1000);
+        RpDrain(true);
+    }
+    return 0;
+}
+
+// SpLotStrategy "replay": begin = the cut; no per-version lot images (the replay audit compares hashes itself)
+static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters, rpMis) == 0x281C && sizeof(Ts3nCounters) == 0x2968,
+              "counters v49 layout (docs/registry.md)");
+static void RpBegin(SpVer*, const SpVer*, const u8* world, const SpDirty&, const u64*, int) { RpCut(world); }
+static const SpLotStrategy kSpLotReplay = {"replay", NULL, RpBegin, NULL, RpPre};
+
+// [RouteSnap] Lots=replay (from ApplySnapImages)
+static bool ApplyReplay(const wchar_t* ini) {
+    Ts3nCounters& k = ts3native_counters;
+    wchar_t lots[32];
+    GetPrivateProfileStringW(L"RouteSnap", L"Lots", L"none", lots, 32, ini);
+    if (_wcsicmp(lots, L"replay")) { Log("route snapshot lots: none (Lots=%ls)", lots); return false; }
+    g_rpAuditEvery = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ReplayAuditEvery", 4, ini), 0, 100000);
+    g_rpCapBytes = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ReplayCapMB", 128, ini), 16, 512) << 20;
+    g_rpLogMis = g_spLogMis;
+    g_rpPrebuild = GetPrivateProfileIntW(L"RouteSnap", L"Prebuild", 0, ini) != 0;
+    g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+    if (!g_rpRing || !g_rpEvent) { Log("SKIP route snapshot replay: no ring"); return false; }
+    g_rpHeap = g_rpHeap ? g_rpHeap : HeapCreate(0, 0, 0);
+    g_rpThread = CreateThread(NULL, 1 << 20, RpThread, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    if (!g_rpThread) { Log("SKIP route snapshot replay: no thread"); return false; }
+    g_spLot = &kSpLotReplay;
+    g_rpOn = 1;
+    k.rpReady = 1 | 4;
+    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayCapMB=%ld, Prebuild=%d",
+        kRpRing, g_rpAuditEvery, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0);
+    return true;
+}

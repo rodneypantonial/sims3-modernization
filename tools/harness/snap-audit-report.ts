@@ -1,5 +1,7 @@
 // Report of a [RouteSnap] Enabled=1 Mode=0 run (docs/94 §5 phase P3, ts3native 0.26.0, counters v47): images audited and
-// mismatches per input, cut and audit cost, image memory, door channel, and the gate G3 verdict for this world.
+// mismatches per input, cut and audit cost, image memory, door channel, and the gate G3 verdict for this world. With
+// Lots=replay (P3-B, 0.28.0, counters v49, docs/94 §16) also the replay clone: records, rebases, consumer, lot audits and
+// the P3-B verdict.
 //   node tools/harness/snap-audit-report.ts probe-out/queue/<queue>-<date>-<job>-native.json [--log <ts3native.log>] [--minutes 10]
 //   node tools/harness/snap-audit-report.ts --self-check
 // Counts are after - before (the profile window); memory and the ready bits are taken from `after`. With --log the first
@@ -13,6 +15,50 @@ export const INPUTS = ['R', 'Gcore', 'Gtiles', 'bnm', 'grid', 'blend', 'tune', '
 const SKIPS = ['async job busy', 'no world / planner', 'lock failed'];
 const DOOR = ['messages', 'lots filled', 'doors', 'invalidations', 'protocol errors'];
 export type Gate = { name: string; value: string; verdict: 'PASS' | 'FAIL' | 'OPEN' };
+
+export const REC = ['', 'INS', 'REM', 'STALE', 'LOTS', 'EPOCH', 'AUDIT', 'SYNC'];
+const RP_SKIP = ['Q not in the clone', 'applied to a stale lot', 'no footprint copy', 'no clone'];
+export function replayLines(log: string) {
+  return log.split(/\r?\n/).filter(l => /snap replay (audit MISMATCH|: clone diverged|: clone build failed|: fault)/.test(l))
+    .map(l => l.replace(/^.*?snap replay/, 'snap replay'));
+}
+
+// P3-B (docs/94 §16): the clone built, every lot audit equal, no divergence / fault / dropped record, sim cost <= 1 ms/s
+export function replayReport(before: Counters, after: Counters, minutes: number, log: string, out: (s: string) => void) {
+  const d = (k: string) => (after[k] ?? 0) - (before[k] ?? 0);
+  const a = (k: string) => after[k] ?? 0;
+  const secs = minutes * 60, ready = a('rpReady');
+  out(`\nReplay (Lots=replay): rpReady ${ready} (on ${ready & 1 ? 'y' : 'n'}, clone ${ready & 2 ? 'y' : 'n'}, thread ${ready & 4 ? 'y' : 'n'}); ` +
+    `clone ${a('rpLots')} lots, ${a('rpFps')} footprint blocks, ${(a('rpKB') / 1024).toFixed(1)} MB now, max ${(a('rpKBMax') / 1024).toFixed(1)} MB; cap switch-off ${a('rpCapOff')}`);
+  out(`  builds ${d('rpEpochs')} (failed ${d('rpEpochFails')}, max ${(a('rpEpochMaxUs') / 1000).toFixed(1)} ms); records ` +
+    REC.map((n, i) => (i ? `${n} ${d(`rpRec_${i}`)}` : '')).filter(Boolean).join(', ') + `; dropped ${d('rpDrop')}, ring max ${a('rpRingMax')}`);
+  if (a('rpPrebuilt') || a('rpPrebuildFail'))
+    out(`  prebuild (Prebuild=1): ${a('rpPrebuilt')} lot graphs at load (${a('rpPrebuildFail')} failed), ${(a('rpPrebuildUs') / 1000).toFixed(0)} ms, ` +
+      `process private +${(a('rpPrebuildKB') / 1024).toFixed(1)} MB; rebased lots in the window ${d('rpRebaseLots')} (~0 expected outside build/buy and lot add/remove)`);
+  out(`  applied ${REC.map((n, i) => (i ? `${n} ${d(`rpApplied_${i}`)}` : '')).filter(Boolean).join(', ')}; ` +
+    `not applied: ${RP_SKIP.map((n, i) => `${n} ${d(`rpSkip_${i}`)}`).join(', ')}`);
+  const copyMs = d('rpCopyUs') / 1000 / secs, rebaseMs = d('rpRebaseUs') / 1000 / secs, hashMs = d('rpAuditUs') / 1000 / secs;
+  const applyMs = d('rpApplyUs') / 1000 / secs, waitMs = d('rpLockWaitUs') / 1000 / secs;
+  out(`  sim: footprint copies ${copyMs.toFixed(3)} ms/s (${d('rpCopyFail')} refused, last unknown vtable 0x${(a('rpUnknownVt') >>> 0).toString(16)}), ` +
+    `rebases ${d('rpRebaseLots')} lots ${rebaseMs.toFixed(3)} ms/s (max ${(a('rpRebaseMaxUs') / 1000).toFixed(1)} ms), live lot hashing ${hashMs.toFixed(3)} ms/s`);
+  out(`  consumer: applying ${applyMs.toFixed(3)} ms/s under +0x918 (longest hold ${(a('rpApplyMaxUs') / 1000).toFixed(2)} ms), waiting ${waitMs.toFixed(3)} ms/s, ` +
+    `lag max ${a('rpLag')}, footprints freed ${d('rpGcFreed')}, orphan FMEs ${d('rpOrphanFme')}`);
+  const audits = d('rpAudits'), mis = d('rpMis');
+  out(`  lot audits ${audits}, mismatches ${mis}; syncs ${d('rpSyncs')}, divergences ${d('rpDiverge')}; faults ${d('rpFaults')}`);
+  for (const l of replayLines(log).slice(0, 8)) out(`      ${l}`);
+  const gates: Gate[] = [];
+  gates.push({ name: 'clone', value: ready & 2 ? `built ${d('rpEpochs')}x` : a('rpCapOff') ? 'switched off at ReplayCapMB' : 'none',
+    verdict: ready & 2 && !d('rpEpochFails') ? 'PASS' : 'FAIL' });
+  gates.push({ name: 'lot mismatches', value: `${mis} in ${audits} lot audits (>= 200 needed)`, verdict: mis ? 'FAIL' : audits >= 200 ? 'PASS' : 'OPEN' });
+  gates.push({ name: 'divergence / faults / drops', value: `${d('rpDiverge')} / ${d('rpFaults')} / ${d('rpDrop')}`,
+    verdict: d('rpFaults') ? 'FAIL' : d('rpDiverge') || d('rpDrop') ? 'OPEN' : 'PASS' });
+  gates.push({ name: 'sim cost', value: `${(copyMs + rebaseMs).toFixed(3)} ms/s copies + rebases (<= 1)`, verdict: copyMs + rebaseMs <= 1 ? 'PASS' : 'FAIL' });
+  gates.push({ name: 'memory', value: `${(a('rpKBMax') / 1024).toFixed(1)} MB (<= 128)`, verdict: a('rpKBMax') <= 128 * 1024 ? 'PASS' : 'FAIL' });
+  const v = gates.some(g => g.verdict === 'FAIL') ? 'FAIL' : gates.some(g => g.verdict === 'OPEN') ? 'OPEN' : 'PASS';
+  out(`P3-B (this world): ${v}`);
+  for (const g of gates) out(`  ${g.verdict.padEnd(4)} ${g.name}: ${g.value}`);
+  return { gates, verdict: v };
+}
 
 export function mismatchLines(log: string) {
   const by: Record<string, string[]> = {};
@@ -64,7 +110,8 @@ export function report(before: Counters, after: Counters, minutes: number, log =
   const g3 = gates.some(g => g.verdict === 'FAIL') ? 'FAIL' : gates.some(g => g.verdict === 'OPEN') ? 'OPEN' : 'PASS';
   out(`\nG3 (this world): ${g3}`);
   for (const g of gates) out(`  ${g.verdict.padEnd(4)} ${g.name}: ${g.value}`);
-  return { lines, gates, g3 };
+  const p3b = (after.version ?? 0) >= 49 && (a('rpReady') & 1 || a('rpCapOff')) ? replayReport(before, after, minutes, log, out) : undefined;
+  return { lines, gates, g3, p3b };
 }
 
 function selfCheck() {
@@ -91,6 +138,24 @@ function selfCheck() {
   assert.equal(report({}, { ...ok, spReady: 0, spCapOff: 1 }, 10).gates[0].value, 'switched off at CapMB');
   // the window: before is subtracted
   assert.equal(report({ spMis_0: 3 }, { ...ok, spMis_0: 3 }, 10).g3, 'PASS');
+  // P3-B: no replay rows before v49 or with Lots=none; a clean replay run passes; a lot mismatch with its log line fails
+  assert.equal(report({}, ok, 10).p3b, undefined);
+  const rp: Counters = { ...ok, version: 49, rpReady: 7, rpEpochs: 1, rpAudits: 2400, rpRec_1: 250000, rpRec_2: 240000, rpCopyUs: 300000,
+    rpRebaseUs: 60000, rpKBMax: 40000, rpLots: 82 };
+  r = report({}, rp, 10);
+  assert.equal(r.p3b!.verdict, 'PASS');
+  assert.match(r.lines.join('\n'), /records INS 250000, REM 240000/);
+  assert.doesNotMatch(r.lines.join('\n'), /prebuild/);
+  assert.match(report({}, { ...rp, rpPrebuilt: 80, rpPrebuildUs: 900000, rpPrebuildKB: 30720 }, 10).lines.join('\n'),
+    /prebuild \(Prebuild=1\): 80 lot graphs at load \(0 failed\), 900 ms, process private \+30\.0 MB/);
+  const rlog = 'snap replay audit MISMATCH lot 0x0000000000000123: hash differs, entries live 40 clone 39 (clone 82 lots, map 9 / live 9)\r\n';
+  r = report({}, { ...rp, rpMis: 1 }, 10, rlog);
+  assert.equal(r.p3b!.verdict, 'FAIL');
+  assert.match(r.lines.join('\n'), /snap replay audit MISMATCH lot 0x0000000000000123/);
+  assert.equal(report({}, { ...rp, rpDiverge: 2 }, 10).p3b!.verdict, 'OPEN');
+  assert.equal(report({}, { ...rp, rpAudits: 50 }, 10).p3b!.verdict, 'OPEN');
+  assert.equal(report({}, { ...rp, rpCopyUs: 900000 }, 10).p3b!.gates.find(g => g.name === 'sim cost')!.verdict, 'FAIL');
+  assert.equal(report({}, { ...rp, rpReady: 5 }, 10).p3b!.verdict, 'FAIL');  // no clone held
   console.log('snap-audit-report self-check ok');
 }
 
