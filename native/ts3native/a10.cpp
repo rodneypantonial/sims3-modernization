@@ -36,7 +36,7 @@ static __declspec(noinline) u8* __cdecl ArReplanFromPositionHook(u8* out, DWORD 
     return IcCollect(3, out, handle, pt, ret);
 }
 static void* const kArHooks[4] = {NULL, (void*)ArReplanHook, (void*)ArPlanFromPointHook, (void*)ArReplanFromPositionHook};
-static const int kArBuilt = 4;  // the Kinds bits this build hooks (ts3fixes hooks the same methods)
+static const int kArBuilt = 6;  // the Kinds bits this build hooks (ts3fixes hooks the same methods)
 
 // [RouteAsync] Kinds = bit 0 Replan, bit 1 PlanFromPoint, bit 2 ReplanFromPosition (7 = all); KindsMode = arMode's start.
 // Needs the async path (InstallAsync). Before InstallP10, which then leaves the hooked ICs to these detours.

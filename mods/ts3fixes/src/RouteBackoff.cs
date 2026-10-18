@@ -17,6 +17,7 @@ namespace Ts3Fixes
             // ScriptCore.Route.Plan is the one funnel for every PlanTo* helper (Sims3.SimIFace.Route) and is not overloaded
             Patch(typeof(ScriptCore.Route), "Plan", typeof(RouteBackoffHook), "PlanHook", "PlanOrig");
             // A10 (docs/87 §5): the Replan family through the same async handshake; ts3native [RouteAsync] Kinds decides
+            Patch(typeof(ScriptCore.Route), "PlanFromPoint", typeof(RouteBackoffHook), "PlanFromPointHook", "PlanFromPointOrig");
             Patch(typeof(ScriptCore.Route), "ReplanFromPoint", typeof(RouteBackoffHook), "ReplanFromPointHook", "ReplanFromPointOrig");
         }
 
@@ -120,6 +121,14 @@ namespace Ts3Fixes
             // one component per call (bit 60, component in bits 56-57, float bits in the low dword). The game has no
             // RouteOption2 names up there, so without ts3native START answers false (the point calls are reads whose
             // answer is ignored). ts3native refuses a route that is being followed. Switch "asyncreplan" (default on).
+            public RoutePlanResult PlanFromPointHook(Vector3 startPosition)
+            {
+                if (!AsyncKindStart(2, startPosition)) return PlanFromPointOrig(startPosition);
+                try { AsyncWait(); return PlanFromPointOrig(startPosition); }
+                finally { GetOption2(kAsyncCancel); }
+            }
+            public RoutePlanResult PlanFromPointOrig(Vector3 startPosition) { return default(RoutePlanResult); }
+
             public RoutePlanResult ReplanFromPointHook(Vector3 fromPt)
             {
                 if (!AsyncKindStart(3, fromPt)) return ReplanFromPointOrig(fromPt);
