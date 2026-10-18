@@ -538,6 +538,29 @@ static void TestRouteAsync() {
     assert(NoYield(0) == 1);
     FakeTask(kRoot, 7);
     assert(GetOptionHook(kH1, 0, kNoYieldHi, 1) == 0 && GetOptionHook(kH1, 1, kAsyncOptHi | kNoYieldHi, 1) == 0);  // not ours: passes through
+
+    // v35: a long sync plan after a refused START is counted under its reason; short ones and LogFallbackMs=0 are not
+    static_assert(offsetof(Ts3nCounters, rfbLogMs) == 0x1384 && offsetof(Ts3nCounters, rfbMs) == 0x1388 &&
+                  offsetof(Ts3nCounters, rfbN) == 0x1394 && offsetof(Ts3nCounters, rfbMax) == 0x13A0 &&
+                  sizeof(Ts3nCounters) == 1257 * 4, "v35 layout");
+    Ts3nCounters& w = ts3native_counters;
+    w.rtBusy = 1;  // save busy: M1 refuses (asyncRefusedM1[1])
+    g_icSleepMs = 60;
+    assert(!Start(kH1) && IcPlanHook(out, kH1) == out && w.rfbN[0] == 0);  // LogFallbackMs=0: not timed
+    w.rfbLogMs = 55;
+    assert(!Start(kH1) && IcPlanHook(out, kH1) == out && w.rfbN[0] == 1 && w.rfbMs[0] >= 55);
+    assert((w.rfbMax & 0xFF) == RFB_M1 + 1 && (w.rfbMax >> 8) >= 55 && g_rfbLines == 1 && g_rfbHandle == 0);
+    assert(IcPlanHook(out, kH2) == out && w.rfbN[2] == 1);  // no START for this route: NoStart
+    w.rtBusy = 0;
+    g_icSleepMs = 0;
+    assert(Start(kH1));
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out);  // async: collected, not counted
+    assert(w.rfbN[0] == 1 && w.rfbN[1] == 0 && w.rfbN[2] == 1);
+    for (int i = 0; i < 30; i++) RfbNote(RFB_QFULL, 300, "nojob", kH1, NULL);
+    assert(w.rfbN[1] == 30 && w.rfbMs[1] == 9000 && (w.rfbMax >> 8) == 300 && (w.rfbMax & 0xFF) == RFB_QFULL);
+    assert(g_rfbLines == (DWORD)kRfbLinesPerMin && g_rfbDropped == 30 - (kRfbLinesPerMin - 2));  // rate limit: 20 lines/min
+    memset(&w.rfbLogMs, 0, sizeof(LONG) * 8);
     ts3native_counters.rgEnforce = 0;
     ts3native_counters.rgOwnerTid = 0;
     ts3native_counters.rgAcquires = 0;  // the worker took m1Lock as the learned lock
@@ -3112,7 +3135,7 @@ static void TestDiscourageDX() {
                   offsetof(Ts3nCounters, discDestroyApplied) == 0x136C && offsetof(Ts3nCounters, discDestroyInInvoke) == 0x1370 &&
                   offsetof(Ts3nCounters, discDeadSweep) == 0x1374 && offsetof(Ts3nCounters, discDeadHit) == 0x1378 &&
                   offsetof(Ts3nCounters, discDeadKeyMap) == 0x137C && offsetof(Ts3nCounters, discIdMismatch) == 0x1380 &&
-                  sizeof(Ts3nCounters) == 1249 * 4, "v34 layout");
+                  sizeof(Ts3nCounters) >= 1249 * 4, "v34 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));

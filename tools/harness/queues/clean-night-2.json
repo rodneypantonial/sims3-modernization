@@ -226,5 +226,33 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "ip-ab-routeasync-rlog",
+    "note": "ip-ab-routeasync on 0.17.0 (counters v35, docs/60 §2.3): log why long route plans fall back to sync. In-load A/B async Mode 1 on/off (warm-up slice, then ABBA). Read: rfbN*/rfbMs* by group and rfbMaxMs/rfbMaxWhy in the on slices, and the \"route async: sync plan\" lines in ts3native.log (reason per plan >= 200 ms)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1,
+      "Discourage.Enabled": 1,
+      "RouteAsync.LogFallbackMs": 200
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "routeasync",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.rlog",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 35,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]
