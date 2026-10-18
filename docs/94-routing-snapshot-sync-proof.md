@@ -1438,6 +1438,30 @@ Install: `[RouteSnap] Lots=replay` runs `PlInstall` before the consumer thread s
 
 **Effort (hours, Claude with Rodney):** ~5 h of session time (port of the WIP onto the merged P4-B code, fakes moved onto pool objects, the lot table order bug, tests, docs). Left: the P3-B audit jobs and the P4 shadow jobs on this asi (10 min each).
 
+### 16.8 P3-B on the pools build: middle class 0x1020AE8 unknown (0.29.1)
+
+> **Changes 2026-10-19:** new subsection. Live result of `bp-snap-p3b` on ts3native 0.29.0 (counters v53), cause, fix built (0.29.1, counters unchanged). Ledger: docs/51 §90 (I-94-148 to I-94-151). The fix was not run in game.
+
+**Live result (BP, 10 min, 2026-10-18 20:44 run; the 14:50 run on the pre-pools build failed the same way)** [verified, `snap-audit-report.ts` on `snap-p3b-2026-10-18-bp-snap-p3b-native.json`]: the replay clone never built (60 builds failed, max 163.1 ms, 0 lot audits); the log names `footprint class 0x01020AE8 unknown` and 8 `clone build failed` lines; sim side 3,774,454 refused footprint copies (1.34 ms/s). P3-B: FAIL (clone none, sim cost 1.34 ms/s). G3 on the same run: 0 mismatches in 40,014 image audits, but cut cost 10.77 ms/s (gate 2).
+
+**Cause [verified, disassembly of the Steam 1.67 exe].** `0x1020AE8` is the vtable the middle constructor `0x80EED0` stores; two callers keep it, because no derived constructor runs after it: `0x63A1C0` (allocator tag "Routing/LotEdgeFootprint", every lot's edge) and the footprint factory `0x62CD40` (tag "Routing/PolygonFootprint"). Both allocate 0x40 bytes through `0x4E3F90` and pass 1 level. Layout: the base fields up to `+0x37`, the level array at `+0x38`, the level count at `+0x3C`; slot 0 is `0x619EF0` (returns 1), slot `+0x70` is `Footprint_EnsureAllPolygons 0x80E610`. So it is the same shape as `0xFEB5F8` / `0xFEB720` (0x40 bytes, one cached level). The copier's class table in `replay.cpp` listed the 8 derived classes, the box and the child class, but not the middle class itself. Every lot holds a lot-edge footprint, so more than 64 lots were left out (or a refusal met only in a tree leaf) and each build failed as a whole.
+
+**Why the cut cost was 10.8 ms/s [verified from the counters].** The cut runs the replay's begin (`RpCut`) inside `spCutUs`. Of 6.46 s in cuts, 4.81 s were the 60 failed clone builds (`rpEpochUs`, ~80 ms each). The 10 s back-off of 0.29.0 was active (60 builds in 600 s; 0.28.0 had 1,978). Each build refused the same footprints again for every FME and leaf entry that held them: 3.77 M refusals / 60 builds = ~63,000 per build. Without the builds the cut is 0.80 ms (2.75 ms/s at 3.42 cuts/s), against 0.50 ms in `bp-snap-p3` (v47). The difference follows the tile rebuilds: 19,413 Gtiles rebuilt (9.5 per cut) against 7,756 (3.3 per cut), both with 64-cell tiles; bnm and grid are rebuilt at every cut in both runs [inferred: more high-cost polygon writes in this session, not a code change; `spKeyMapFull` was 0].
+
+**Fix (0.29.1)** [offline]:
+
+| Part | Change |
+|---|---|
+| Class table | `{0x1020AE8, 0x40, cache, not child}` added to the copier's table; the copy forces the cache with slot `+0x70` and copies its level array as for the other cached classes |
+| Refused once | a build or rebase batch remembers the live footprints whose copy it refused (`RpCtx::bad`): one refusal per object per build, not one per FME or leaf entry |
+| Back-off | the wait after a failed build doubles on the same world: 10, 20, 40, 80, 160 s, reset by a good build or another world |
+
+**Checks [offline]:** selftest: the unknown-class test now puts the odd footprint in three Qs of one lot and asserts one refusal for the build; the game table must hold `0x1020AE8` as 0x40 bytes with a cache. steerro-test REPLAY K1 (game code on the mapped exe, including `0x80E610` on the copies) now builds middle-class footprints too: seeds 1-2 and 2-3 x 3000, 1,536 / 1,572 cuts, 12,246 / 11,953 lot audits, clone == live at every cut, no copy refused, `rpExclLots` 0, 10 / 7 middle-class blocks in the final clones. `node tools/hook-sites.ts --check` (0 not in docs/68), `snap-audit-report.ts --self-check`.
+
+**Expected on the next run [inferred]:** the clone builds once per epoch (one build of ~80-160 ms at load instead of one every 10 s); BP cut cost about 2.75 ms/s plus the replay's own cut work (rebases, SYNC, audits), so G3's 2 ms/s cut gate likely still fails on tile rebuilds alone. Options if it does: rebuild dirty tiles lazily (only at armed P4 cuts, §21.5), or a longer `CutMs`. P3-B's sim cost gate (copies + rebases <= 1 ms/s) is then measured for the first time.
+
+**Effort (hours, Claude with Rodney):** ~1.5 h (static check, fix, tests, docs). Left: rerun `bp-snap-p3b` (10 min) on 0.29.1, then IP.
+
 ### 18.7 Door replay key and capture checks (2026-10-18)
 
 > **Changes 2026-10-18:** new subsection of §18 (P4 part A; §18.1 to §18.6 come with the P4 part A commit `4879cba`). Static only: capstone over `game-copy/bin/TS3W.exe` (Steam 1.67) and a read of `p4.cpp` at `4879cba`. No game run, no code change. Answers §18.5 risk 1 (I-94-103) and checks I-94-100 to I-94-102. Ledger: docs/51 §78 (I-94-140 to I-94-147).

@@ -622,10 +622,12 @@ static u8* RkQ(u64 key) {  // LotQuadTree_ctor 0x664650 + SetBounds 0x6646F0 as 
     *(LONG*)(q + 0x34) = 1000;  // held by its lot (the game's release at <= 1 deletes it)
     return q;
 }
-static const DWORD kRkCls[6][2] = {{0xFEBBC0, 0xFEBB98}, {0xFEBA98, 0xFEBA74}, {0xFEB848, 0xFEB820},
-                                   {0xFEB970, 0xFEB94C}, {0xFEB5F8, 0xFEB5D4}, {0xFEB720, 0xFEB6F8}};  // polygon rebuild is a leaf or empty
+// + the middle class 0x1020AE8 (LotEdgeFootprint / PolygonFootprint, 0x40 bytes; 0.29.0's copy did not know it)
+static const DWORD kRkCls[7][2] = {{0xFEBBC0, 0xFEBB98}, {0xFEBA98, 0xFEBA74}, {0xFEB848, 0xFEB820},
+                                   {0xFEB970, 0xFEB94C}, {0xFEB5F8, 0xFEB5D4}, {0xFEB720, 0xFEB6F8},
+                                   {0x1020AE8, 0x1020AC4}};  // polygon rebuild is a leaf or empty
 static u8* RkFp(DWORD id) {
-    const int c = (int)RfRnd(6);
+    const int c = (int)RfRnd(7);
     u8* f = (u8*)RfAlloc(0x50);
     memset(f, 0, 0x50);
     *(DWORD*)f = kRkCls[c][0], *(DWORD*)(f + 4) = kRkCls[c][1];
@@ -1876,7 +1878,7 @@ int main(int argc, char** argv) {
     {
         long cuts = 0, steps = 0;
         DWORD ents = 0;  // live leaf entries at the end of each seed (the game's trees were filled)
-        long poolNodes = 0;
+        long poolNodes = 0, midCopies = 0;
         g_log = GetStdHandle(STD_OUTPUT_HANDLE);  // "snap replay ..." lines (a mismatch names its lot)
         char nopad[4] = "";
         if (GetEnvironmentVariableA("RF_NOPAD", nopad, sizeof(nopad))) g_rfPad = 0;
@@ -1885,7 +1887,7 @@ int main(int argc, char** argv) {
         for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
             RkSetup(seed);
             Ts3nCounters& kr = ts3native_counters;
-            const LONG mis0 = kr.rpMis, dv0 = kr.rpDiverge, ep0 = kr.rpEpochs;
+            const LONG mis0 = kr.rpMis, dv0 = kr.rpDiverge, ep0 = kr.rpEpochs, cf0 = kr.rpCopyFail;
             for (int i = 0; i < cases; i++) {
                 RfStep();
                 steps++;
@@ -1902,6 +1904,9 @@ int main(int argc, char** argv) {
             }
             RfCut();
             assert(kr.rpMis == mis0 && kr.rpDiverge == dv0 && kr.rpEpochs == ep0 && g_rpTail == g_rpPub);
+            assert(kr.rpCopyFail == cf0 && kr.rpExclLots == 0);  // every class copied, the middle class 0x1020AE8 too
+            for (DWORD i = 0; i < g_rpClone->fps.cap; i++)
+                if (g_rpClone->fps.k[i] > 1 && *(DWORD*)(uintptr_t)g_rpClone->fps.v[i] == 0x1020AE8) midCopies++;
             for (int l = 0; l < g_rf.nLots; l++) { DWORD e = 0; RpLotHash(g_rf.lots[l], &e); ents += e; }
             poolNodes += RfPoolCheck();  // clone nodes private, live nodes the game's (pools.cpp)
             RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
@@ -1911,10 +1916,11 @@ int main(int argc, char** argv) {
             assert(g_rpBytes == 0 && kr.rpFps == 0);
         }
         RkUnpatch();
-        assert(ents > 100);
+        assert(ents > 100 && midCopies > 0);
         printf("REPLAY K1 (seeds %lu-%lu): %ld cuts over %ld writes through the game's ApplyInsert / ApplyRemove, random addresses: "
-               "clone == live at every cut (%ld lot audits, %ld rebased lots, %lu leaf entries at the ends), unrecorded insert found\n",
-               seedArg, seedArg + 1, cuts, steps, ts3native_counters.rpAudits, ts3native_counters.rpRebaseLots, ents);
+               "clone == live at every cut (%ld lot audits, %ld rebased lots, %lu leaf entries at the ends), unrecorded insert found; "
+               "no copy refused, %ld middle-class 0x1020AE8 blocks in the final clones\n",
+               seedArg, seedArg + 1, cuts, steps, ts3native_counters.rpAudits, ts3native_counters.rpRebaseLots, ents, midCopies);
         if (ts3native_counters.rpLivePool || ts3native_counters.plForeign)
             printf("REPLAY private pools: rpLivePool %ld plForeign %ld\n", ts3native_counters.rpLivePool, ts3native_counters.plForeign);
         assert(ts3native_counters.rpLivePool == 0 && ts3native_counters.plForeign == 0 && poolNodes > 100);
