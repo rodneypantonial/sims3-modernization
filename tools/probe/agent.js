@@ -1035,6 +1035,8 @@ rpc.exports = {
       if (c.readS32() >= 53) f.push('plReady', 'rpLivePool', 'plForeign', 'plOverlap', 'plEpochs', 'plKB', 'plFull', 'plJobs');
       // P4 portal references H20 (+0x2AD4..0x2AE3; docs/94 §21.8): D5 portal family bit, clone portal references, H20c refusals
       if (c.readS32() >= 54) f.push('snNrBitPortal', 'rpPortalRefs', ...n('snPcPortalPend', 2));
+      // lazy Gtiles (+0x2AE4..0x2AF7; docs/94 §21.9): tiles built after the cut left them out, [0] reader [1] audit
+      if (c.readS32() >= 55) f.push(...n('spTileFill', 2), ...n('spTileFillUs', 2), 'spTileOut');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

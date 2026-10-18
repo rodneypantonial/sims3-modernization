@@ -1661,3 +1661,34 @@ The P3-B BP run spent 3.37 s in cuts over 10 min (5.5 ms/s): 1.67 s were the fai
 4. While P4 is armed each lot copy pays 9-30 interlocked AddRefs at the copy and the same Releases at the free (a few lots per cut); not measured (I-94-160).
 
 **Effort (hours, Claude with Rodney):** layouts ~0.5, H20a-d code ~1.5, tests (fake portals, race, cut and acquire refusals, lazy stop, D5 bit, steerro on the image) ~1, docs ~0.5: ~3.5 h. No game run of its own: it rides on the `snap-p4` shadow jobs (§21.4) with this asi (`ts3native.asi` sha256 `e275dbba916902ceadba9f5a37ce8be1c67988394ec09d021b45b437e4ee94cb`; `snap-p4.json` now needs `minCounters` 54). Pass for H20 in those runs: `snPcPortalPend` 0/0, `snShadowFault` 0, `rpPortalRefs` back near 0 after the clone is dropped, `lazy` records without faults.
+
+### 21.9 Lazy Gtiles (0.31.0, counters v55)
+
+Built 2026-10-19, offline only; not run in the game. Code: `native/ts3native/snap.cpp` (`SpBuildVersion`, `SpTilesFill`, `SpTilesAll`, `SpCut`, `SpAudit`), one call in `p4clone.cpp` (`PcCutFn`). No switch: it replaces the eager tile rebuild.
+
+**Problem [verified, counters, §16.9-§16.10]:** the G3 cut cost on BP is about 2.8 ms/s without failed clone builds (gate 2 ms/s): ~0.8 ms per cut at ~3.3 cuts/s, with ~9.9 dirty Gtiles rebuilt per cut. Most cuts have no reader: in a P3 / P3-B run (`Mode=0`) only the audit reads the version, and in a P4 run (`Mode=1`) only the armed START's cut (`PcCutFn`) hands a version to the clone; `SpStart`'s periodic cuts publish versions nobody takes.
+
+**Design:**
+
+- At a cut, a tile that is dirty (its bit, `SPD_TILES`, `SPD_G`, epoch or a new shape) is not rebuilt. The new version does not carry it (null slot). A tile the old version carried and no mark has hit since is shared, as before. So every tile a version carries equals live at its cut (invariant S on what can be read), and an uncarried tile is never a stale image.
+- The marks need no state of their own between cuts: "uncarried in the current version" is the pending set. A tile stays uncarried over unread cuts until a reader builds it once, however many marks it collected.
+- Readers: (1) `PcCutFn` calls `SpCut(world, true)`: every uncarried tile is built inside the cut (the cut's own time, `spTileFill[0]`), and the cut is refused (`snPcRefused[1]`) if a tile is still missing after a fault (`SpTilesAll`), because `PcHighCost` copies every tile and skips null ones. (2) `SpAudit`, always called right after its cut under the same `+0x918` hold, first builds the uncarried tiles (`spTileFill[1]`, audit time) and then checks every tile, as before.
+- A build fault leaves the tile uncarried (before: the old, possibly stale image was kept).
+- Not done: building pending tiles in batches off the sim thread. A tile has to be read while live equals the cut, which only holds under the cut's `+0x918` hold on the sim thread; a worker copy outside it would need its own change signal per cell (inferred, not designed further).
+
+**Counters v55** (`+0x2AE4..0x2AF7`, docs/registry.md): `spTileFill[2]` (tiles built after a cut left them out: 0 for a reader, 1 for the audit), `spTileFillUs[2]` (their time; `[0]` is inside `spCutUs`, `[1]` in neither `spCutUs` nor `spAuditUs`), `spTileOut` (tiles the current version does not carry, gauge). `spCopies[SP_GHC]` still counts every tile built.
+
+**G3 cut cost, meaning from v55:** the formula is unchanged (`spCutUs` per second, gate 2 ms/s), but from v55 it holds the cut work plus the tiles a reader needs, and no longer the tiles only the audit needs. `snap-audit-report.ts` adds those to the audit cost and prints a `Lazy tiles:` line (reader and audit builds, ms/s, µs per tile, tiles not carried now). In a `Mode=0` run the gate therefore measures a cut with no reader; a P4 run (`snap-p4`) measures the real armed share. Pre-v55 dumps report as before.
+
+**Checks [offline]:**
+
+- `build.cmd` selftest: K1 (3 seeds x 300), K2, K5 as before, plus LAZY (seed 5, 400 writes, a cut after every write): a reader every 8 cuts builds fewer tiles than eager cuts; with a reader at every cut the tiles built equal the dirty tiles exactly; every cut: each carried tile equals a fresh build from live, a cut without a reader builds no tile; reader cuts: every tile carried, audit 0 mismatches, version == full rebuild. `selftest ok`.
+- `steerro-test` new section SNAP LAZY, game rasteriser `WaterGrid_MarkB 0x670750` for the high-cost writes, 3000 cuts, a reader every 16 cuts: seed 1: 1,404 tiles built (0.47 per cut, 7.5 per reader) against 2,864 eager (0.95 per cut); seed 2: 1,453 against 3,006. Carried tiles == live at every cut, audits 0 mismatches. With a reader at every cut: built == dirty (2,864 / 3,006). The fake G has only 9 tiles, so a reader rebuilds at most 9; BP has 72. Other sections pass (`steerro-test ok`, seeds 1-2 x 3000).
+- **Fake fix found by this test [verified, docs/100 §12.1]:** the fake's G build (case 8 in `snap-fake.h`) kept its polygon list, so a later remove of a polygon stamped before the build still cleared its cells, which the game never does (the build frees the records; a missing record writes nothing). With a key reused after the build, the snapshot's record held only the new polygon's box and missed those cells (seed 1 step 2122, seed 2 step 2201, also with a reader at every cut, so not a lazy-tile fault). The fake now forgets its polygons at a G build. Not a live gap: the game's remove of such a key clears only the new polygon's record (I-94-175).
+- `node tools/hook-sites.ts --check` (0 not in docs/68, no new site), `snap-audit-report.ts --self-check` (v55 case: audit-only builds go to the audit cost), `node tools/check-docs-code.ts`.
+
+**Expected cut cost [inferred, I-94-173, I-94-174]:** from §16.8 the cut went from 0.50 ms (3.3 tiles per cut) to 0.80 ms (9.5 tiles), about 50 µs per 64-cell tile (copy of 10 strided 64-byte rows per map plus the byte-wise FNV hash of 40 KB). With 9.9 tiles that is ~0.5 ms of the 0.83 ms cut, leaving ~0.35 ms, so a `Mode=0` BP run should show about 1.1-1.2 ms/s cut cost (G3 PASS) plus the replay's own cut work if `Lots=replay` (not split out here). In `Mode=1` the armed cuts pay the union of the tiles dirtied since the last reader, at most 72 x ~50 µs; with ShadowEvery=1 on BP's async START rate that is likely the larger share, so G3 there depends on the armed rate (`spTileFillUs[0]` gives it directly). The audit cuts pay more (union of `AuditEvery` cuts' tiles), counted as audit cost.
+
+**Run:** none of its own. The next `bp-snap-p3b` / `snap-p4` jobs on 0.31.0 read the `Lazy tiles:` line and G3 cut cost. asi: `native/ts3native/out/ts3native.asi` of the worktree build, sha256 `fef3bd0312157f55fe40ac01ff95be3f5898d79136d8821c0ca95f43e9201706`.
+
+**Effort (hours, Claude with Rodney):** design and code ~0.5, tests and the fake fix ~1, report and docs ~0.5: ~2 h. Game runs: rides on the next P3-B / P4 jobs (10 min each).

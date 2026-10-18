@@ -5828,6 +5828,12 @@ static void TestSnapImages() {
     for (DWORD seed = 1; seed <= 3; seed++) SnapK1(seed, 300, &cuts, &writes);
     SnapK2(7);
     SnapK5(9);
+    {  // lazy Gtiles: reader every 8 cuts builds fewer tiles than eager cuts; reader every cut builds exactly the dirty ones
+        long r = 0, b = 0, e = 0, r1 = 0, b1 = 0, e1 = 0;
+        SnapLazy(5, 400, 8, &r, &b, &e);
+        SnapLazy(5, 400, 1, &r1, &b1, &e1);
+        assert(r == 50 && b < e && r1 == 400 && b1 == e1 && e1 == e);
+    }
     // live default strategy "none": world images and their audit only, no lot images and no lot audits
     SfSetup(13);
     g_spLot = &kSpLotNone;
@@ -5909,7 +5915,7 @@ static void TestSnapImages() {
     // through the GetOption hook (GetOption2 only; GetOption with the same bits is not ours)
     assert(GetOptionHook(0, 0, 0x84000000 | SDM_INV_ALL << 16, 1) == 1);
     printf("snap: K1 %ld cuts over %ld writes (3 seeds), audit 0 mismatches and incremental == full at each; negative control "
-           "found; K2 lazy state not imaged; K5 held version kept its images, references back to 0; lot strategy none: world audit only; door channel ok\n", cuts, writes);
+           "found; K2 lazy state not imaged; K5 held version kept its images, references back to 0; lazy Gtiles (built only for a reader, carried == live); lot strategy none: world audit only; door channel ok\n", cuts, writes);
     g_spEpoch = 0;
     g_spDoorN = 0;
     g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
@@ -6549,8 +6555,11 @@ static_assert(offsetof(Ts3nCounters, snPcRefused) == 0x2A64 && offsetof(Ts3nCoun
 static_assert(offsetof(Ts3nCounters, rpLivePool) == 0x2AB8 && offsetof(Ts3nCounters, plJobs) == 0x2AD0,
               "v53 layout (pools.cpp; after a merged v52 it moves, docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, snNrBitPortal) == 0x2AD4 && offsetof(Ts3nCounters, rpPortalRefs) == 0x2AD8 &&
-                  offsetof(Ts3nCounters, snPcPortalPend) == 0x2ADC && sizeof(Ts3nCounters) == 0x2AE4,
+                  offsetof(Ts3nCounters, snPcPortalPend) == 0x2ADC,
               "v54 layout (P4 portal references H20)");
+static_assert(offsetof(Ts3nCounters, spTileFill) == 0x2AE4 && offsetof(Ts3nCounters, spTileFillUs) == 0x2AEC &&
+                  offsetof(Ts3nCounters, spTileOut) == 0x2AF4 && sizeof(Ts3nCounters) == 0x2AF8,
+              "v55 layout (lazy Gtiles)");
 
 static DWORD g_t4Live = 0x1111, g_t2Live = 0x0041FFFF, g_clipLive[8] = {1, 2, 3, 0xA11C, 5, 6, 7, 0xA11D};
 static u8* g_p4Code;  // dummy sites: T1 +0, T2 +16, T2' +32, T3 +48, T4 +64 (each followed by ret)

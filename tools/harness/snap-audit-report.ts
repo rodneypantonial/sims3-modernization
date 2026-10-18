@@ -86,9 +86,18 @@ export function report(before: Counters, after: Counters, minutes: number, log =
   const cuts = d('spCuts'), secs = minutes * 60;
   out(`Cuts ${cuts} (${(cuts / secs).toFixed(2)}/s); skipped: ${SKIPS.map((s, i) => `${s} ${d(`spCutSkip_${i}`)}`).join(', ')}; ` +
     `epochs ${d('spEpochs')}, full builds ${d('spFullBuilds')}; pending updates at the cut ${d('spPendingAtCut')}, deferred flushes ${d('spDeferredAtCut')}`);
-  const cutMsPerS = d('spCutUs') / 1000 / secs, auditMsPerS = d('spAuditUs') / 1000 / secs;
+  // v55 lazy Gtiles (docs/94 §21.9): cut cost = cut work + tiles built for a reader (armed P4 cut); tiles built only for the
+  // audit are audit cost. Before v55 every dirty tile was built at every cut (inside spCutUs)
+  const lazy = (after.version ?? 0) >= 55;
+  const cutMsPerS = d('spCutUs') / 1000 / secs, auditMsPerS = (d('spAuditUs') + d('spTileFillUs_1')) / 1000 / secs;
   out(`Cut cost ${cutMsPerS.toFixed(3)} ms/s (max ${(a('spCutMaxUs') / 1000).toFixed(1)} ms); audit cost ${auditMsPerS.toFixed(3)} ms/s ` +
     `(max ${(a('spAuditMaxUs') / 1000).toFixed(1)} ms)`);
+  if (lazy) {
+    const per = (n: number, us: number) => n ? `${(us / n).toFixed(0)} us/tile` : '-';
+    out(`Lazy tiles: built for a reader ${d('spTileFill_0')} (${(d('spTileFillUs_0') / 1000 / secs).toFixed(3)} ms/s, in the cut cost, ` +
+      `${per(d('spTileFill_0'), d('spTileFillUs_0'))}), for the audit ${d('spTileFill_1')} (${(d('spTileFillUs_1') / 1000 / secs).toFixed(3)} ms/s, ` +
+      `${per(d('spTileFill_1'), d('spTileFillUs_1'))}); not carried now ${a('spTileOut')}`);
+  }
   out(`Images: ${a('spImgLive')} live in ${a('spVersionsLive')} version(s), ${(a('spKB') / 1024).toFixed(1)} MB now, max ${(a('spKBMax') / 1024).toFixed(1)} MB; ` +
     `${a('spLots')} lots, ${a('spTiles')} tiles; faults ${d('spFaults')}, dirty-set overflows ${d('spDirtyOver')}, key map full ${d('spKeyMapFull')}`);
   out(`\nPer input: rebuilt / audited / mismatches`);
@@ -110,7 +119,8 @@ export function report(before: Counters, after: Counters, minutes: number, log =
   const missing = INPUTS.filter((n, i) => n !== 'lots' && !d(`spAudits_${i}`));
   gates.push({ name: 'audits', value: missing.length ? `none for ${missing.join(', ')}` : `${audits} (>= 5000 needed)`,
     verdict: missing.length ? 'FAIL' : audits >= 5000 ? 'PASS' : 'OPEN' });
-  gates.push({ name: 'cut cost', value: `${cutMsPerS.toFixed(3)} ms/s (<= 2)`, verdict: cutMsPerS <= 2 ? 'PASS' : 'FAIL' });
+  gates.push({ name: 'cut cost', value: `${cutMsPerS.toFixed(3)} ms/s (<= 2${lazy ? '; reader tile builds in, audit-only ones out' : ''})`,
+    verdict: cutMsPerS <= 2 ? 'PASS' : 'FAIL' });
   gates.push({ name: 'memory', value: `${(a('spKBMax') / 1024).toFixed(1)} MB (<= 64)`, verdict: a('spKBMax') <= 64 * 1024 ? 'PASS' : 'FAIL' });
   gates.push({ name: 'faults', value: `${d('spFaults')} image builds stopped`, verdict: d('spFaults') ? 'OPEN' : 'PASS' });
   const g3 = gates.some(g => g.verdict === 'FAIL') ? 'FAIL' : gates.some(g => g.verdict === 'OPEN') ? 'OPEN' : 'PASS';
@@ -164,6 +174,12 @@ function selfCheck() {
   assert.equal(report({}, { ...rp, rpReady: 5 }, 10).p3b!.verdict, 'FAIL');  // no clone held
   assert.equal(report({}, { ...rp, rpLivePool: 1 }, 10).p3b!.verdict, 'FAIL');  // the clone touched a game pool
   assert.equal(report({}, { ...rp, version: 51 }, 10).p3b!.verdict, 'OPEN');  // no private pools
+  // v55 lazy tiles: audit-only tile builds count as audit cost, reader builds stay in the cut cost
+  r = report({}, { ...ok, version: 55, spTileFill_0: 300, spTileFillUs_0: 30000, spTileFill_1: 900, spTileFillUs_1: 600000, spTileOut: 4 }, 10);
+  assert.equal(r.g3, 'PASS');
+  assert.match(r.lines.join('\n'), /Cut cost 1\.000 ms\/s .*audit cost 6\.000 ms\/s/);
+  assert.match(r.lines.join('\n'), /Lazy tiles: built for a reader 300 \(0\.050 ms\/s, in the cut cost, 100 us\/tile\), for the audit 900 \(1\.000 ms\/s, 667 us\/tile\); not carried now 4/);
+  assert.doesNotMatch(report({}, ok, 10).lines.join('\n'), /Lazy tiles/);
   console.log('snap-audit-report self-check ok');
 }
 

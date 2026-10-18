@@ -293,6 +293,10 @@ static int SfStep() {
         }
         case 8: {  // G build: cells, a passability map and R type bits rewritten; the call-site stub runs first
             SfSignal(24 + SfRnd(5), s);
+            // the build frees the game's high-cost records, so a later remove of a polygon stamped before writes nothing and
+            // its cells stay (docs/100 §12.1). Before 0.31.0 the fake still cleared them: with a reused key stamped after the
+            // build, the snapshot's record (that key's new box only) missed those cells (LAZY seeds 1-2, steps 2122 / 2201)
+            g_sf.nPolys = 0;
             u8* g = g_sf.world + 0x8C;
             u8* cv = *(u8**)(g + 0x1C);
             for (int i = 0; i < 50; i++) cv[SfRnd(g_sf.gw * g_sf.gh * 2)] = (u8)SfRnd(256);
@@ -336,7 +340,7 @@ static bool SfSameImg(const SpImg* a, const SpImg* b) { return a && b && a->size
 static bool SfEqualsFull(const SpVer* v) {
     SpDirty none;
     memset(&none, 0, sizeof(none));
-    SpVer* f = SpBuildVersion(g_sf.world, NULL, none);
+    SpVer* f = SpBuildVersion(g_sf.world, NULL, none, true);
     bool eq = f && f->tw == v->tw && f->th == v->th && f->nLots == v->nLots;
     for (int i = 0; eq && i < SP_IN; i++) if (i != SP_GHC && i != SP_LOTS) eq = SfSameImg(f->w[i], v->w[i]);
     for (int i = 0; eq && i < v->tw * v->th; i++) eq = SfSameImg(f->tiles[i], v->tiles[i]);
@@ -385,7 +389,7 @@ static void SnapK1(DWORD seed, int steps, long* cuts, long* writes) {
         }
     }
     // negative control: a transform float, a grid record and a high-cost byte changed with no signal
-    assert(SpCut(g_sf.world));  // nothing dirty left, so the next cut shares every image
+    assert(SpCut(g_sf.world, true));  // a reader: every tile carried, so the next cut (nothing dirty) shares every image
     const LONG m0 = SfMisSum();
     ((float*)(g_sf.nodes[0] + 0x10 + 0xA0))[3] += 1.0f;
     (*(u8**)*(u8**)(g_sf.world + 0x8C + 0x7C0))[5] ^= 1;
@@ -435,4 +439,48 @@ static void SnapK5(DWORD seed) {
     assert(k.spVersionsLive == ver0 + 1);
     SfTeardown();
     assert(k.spVersionsLive == ver0 && k.spImgLive == img0);
+}
+
+// LAZY (docs/94 §21.9): a cut after every write, a reader (armed P4 cut) every `readEvery` cuts. Every cut: each tile the
+// version carries equals live (invariant S for what can be read) and a cut without a reader builds no tile. Reader cuts:
+// every tile carried, audit 0 mismatches, version == full rebuild. eager = tiles an eager cut would have rebuilt (dirty marks)
+static void SnapLazy(DWORD seed, int steps, int readEvery, long* reads, long* built, long* eager) {
+    SfSetup(seed);
+    Ts3nCounters& k = ts3native_counters;
+    assert(SpCut(g_sf.world, true));
+    const LONG m0 = SfMisSum();
+    for (int i = 1; i <= steps; i++) {
+        SfStep();
+        const int nt = g_spCur->tw * g_spCur->th;
+        long dirty = 0;
+        for (int t = 0; t < nt; t++) {
+            const int b = (t / g_spCur->tw) * kSpTileMax + t % g_spCur->tw;
+            dirty += (g_spD.flags & (SPD_G | SPD_TILES | SPD_EPOCH)) || (g_spD.tiles[b >> 5] >> (b & 31) & 1);
+        }
+        *eager += dirty;
+        const bool read = i % readEvery == 0;
+        const LONG c0 = k.spCopies[SP_GHC];
+        assert(SpCut(g_sf.world, read));
+        if (!read) assert(k.spCopies[SP_GHC] == c0);  // no reader: no tile built
+        *built += k.spCopies[SP_GHC] - c0;
+        for (int t = 0; t < nt; t++) {
+            const SpImg* ti = g_spCur->tiles[t];
+            if (!ti) continue;
+            SpImg* live = SpBuildTile(g_sf.world + 0x8C, t % g_spCur->tw, t / g_spCur->tw);
+            if (!SfSameImg(ti, live)) {
+                DWORD off = 0;
+                while (off < ti->size && ti->data[off] == live->data[off]) off++;
+                printf("LAZY seed %lu step %d: carried tile %d differs from live at +%lu\n", seed, i, t, off);
+                assert(0);
+            }
+            SpImgRel(live);
+        }
+        if (read) {
+            assert(SpTilesAll(g_spCur) && k.spTileOut == 0);
+            SpAudit(g_spCur, g_sf.world);
+            assert(SfMisSum() == m0 && SfEqualsFull(g_spCur));
+            (*reads)++;
+        }
+    }
+    SfTeardown();
 }

@@ -1916,6 +1916,21 @@ int main(int argc, char** argv) {
                "K5: version held across cuts and a lot removal, images kept, references back to 0\n", k.spPendingAtCut, k.spDeferredAtCut);
         g_sfRaster = SfRasterC;
     }
+    // SNAP LAZY (snap.cpp lazy Gtiles, docs/94 §21.9): a cut after every write, a reader every 16 cuts, the game's rasteriser
+    // for the high-cost writes. Every cut: carried tiles == live, no tile built without a reader; reader cuts: audit 0
+    // mismatches, version == full rebuild. Then the same writes with a reader at every cut (= the eager build) for comparison
+    {
+        g_sfRaster = (SfRasterFn)(uintptr_t)0x00670750;
+        long r = 0, b = 0, e = 0, r1 = 0, b1 = 0, e1 = 0;
+        const LONG m0 = k.spMis[SP_GHC];
+        SnapLazy(seedArg, cases, 16, &r, &b, &e);
+        SnapLazy(seedArg, cases, 1, &r1, &b1, &e1);
+        assert(b < e && b1 == e1 && e1 == e && k.spMis[SP_GHC] == m0);
+        printf("SNAP LAZY (seed %lu): %d cuts, %ld reader cuts: %ld tiles built (%.2f per cut, %.2f per reader) against %ld eager "
+               "(%.2f per cut); reader at every cut: %ld built == %ld dirty; carried tiles == live at every cut, audit 0 mismatches\n",
+               seedArg, cases, r, b, (double)b / cases, r ? (double)b / r : 0.0, e, (double)e / cases, b1, e1);
+        g_sfRaster = SfRasterC;
+    }
     // REPLAY K1 (replay.cpp, docs/94 §11 B, §16): random writer sequences through P1's stubs, the game's own ApplyInsert
     // 0x665C50 / ApplyRemove 0x666750 on the live world and the same functions replayed on the clone; every allocation has a
     // random pad (RfAlloc), so live and clone objects sit at unrelated addresses; the audit compares every lot's hash

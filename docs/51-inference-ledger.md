@@ -1535,3 +1535,14 @@ Same columns as §3. Static reads with capstone on the Steam 1.67 exe, the 0.29.
 | I-94-164 | 94 §16.10 | Child footprints `0xFEBF90` are made by `0x807400` (parent set and listed) and alone by `0x6261F0` from the type factory (`+0xC` = 0); a loaded child's `+0xC` is set by its own fix-up `0x806ED0` from an id lookup, the parent's list by the parent's fix-up `0x807990`, independently | disassembly of the five functions | static | as stated | — | verified (disassembly) |
 | I-94-165 | 94 §16.10 | The 209 lots left out on 0.29.2 hold children whose `+0xC` parent does not list them, copied as their own block on 0.29.3 | 0.29.3 `clone built` line: own-block child count; `rpExclLots` 0 | `bp-snap-p3b` | clone built, own-block children > 0 | lots still left out = read the cause line | inferred |
 | I-94-166 | 94 §16.10 | Every `+0xC` use in the child's vtable forwards to the parent without a null check (slot 0 `0x626210` and 21 others), so a live child's parent outlives its use | slot scan; a live run never sees `+0xC` = 0 on an inserted child | static | as stated | — | verified (slot scan); lifetime inferred |
+
+## 96. Additions 2026-10-19 (docs/94 §21.9, lazy Gtiles in 0.31.0)
+
+Same columns as §3. Offline checks only (selftest, steerro-test SNAP LAZY seeds 1-2); nothing of 0.31.0 was run in game. (§95 is on main.)
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-173 | 94 §21.9 | A 64-cell Gtile rebuild costs about 50 µs on BP, so ~0.5 ms of the 0.83 ms cut (9.9 tiles) | v55 counters: `spTileFillUs / spTileFill` | `bp-snap-p3b` on 0.31.0 | 30-80 µs per tile | far off = the cut residual is elsewhere | inferred (two runs' cut vs tile counts, §16.8) |
+| I-94-174 | 94 §21.9 | With lazy tiles a `Mode=0` BP cut costs about 1.1-1.2 ms/s (G3 cut cost PASS), the tile builds moving to the audit | report: cut cost, `Lazy tiles:` line | `bp-snap-p3b` on 0.31.0 | cut cost <= 2 ms/s, reader builds 0 | over 2 = replay cut work or residual dominate | inferred |
+| I-94-175 | 94 §21.9 | A remove of a key re-stamped after a G build: the game clears only the new polygon's record, the snapshot marks only its box, so the two agree; the old cells stay in both | docs/100 §12.1 record free; steerro SNAP LAZY with the fixed fake | steerro-test seeds 1-2 | 0 carried-tile differences | a difference = the snapshot misses a remove | verified (offline, game rasteriser); live open |
+| I-94-176 | 94 §21.9 | Every reader of P3 tiles is a cut with `read` set or the audit right after its cut: `PcHighCost` (via `PcCutFn`) and `SpAudit`; nothing else reads `SpVer::tiles` | grep of `tiles` users in native/ts3native | static | as stated | another reader = it must call `SpTilesFill` or refuse | verified (source) |
