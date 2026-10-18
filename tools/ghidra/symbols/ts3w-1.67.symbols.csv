@@ -3725,3 +3725,19 @@ address,name,type,comment
 0x0074F3C0,RouteDestRadial_TypeId,function,[verified: returns 0x7216A82; slot 0 of vt_RadialRangeDestination 0x100423C (not a destructor)] <docs/106>
 0x00619EF0,Stub_Return1,function,[verified: returns 1; slot 0 of the footprint vtables (type query) and slot +0x40 of the Lot-type check in WorldManager_FindLotByIdTyped] <docs/106>
 0x0083F5F0,Stub_Return3,function,[verified: returns 3; slot 0 of 0xFEB848/0xFEB970 (type query)] <docs/106>
+0x006646F0,LotQuadTree_SetBounds,function,"[verified: offline run, inroom-test] thiscall(tree)(owner, minX, minZ, maxX, maxZ, cell, ...); bounds rounded outward, levels +0x40, root side +0x38 = cell*2^(levels-1), default class +0x2C = 12 <docs/98>"
+0x006653A0,LotQuadTree_InsertEntryAt,function,"[verified: disassembly] Recursive insert of one FootprintMapEntry into a quadtree node; deepest level: eighth mask via 0x662FF0; above: slot +0x38 contains -> mask all ones, else split <docs/98>"
+0x00662FF0,QuadLeaf_EighthMask,function,"[verified: offline run, inroom-test] cdecl(cell, entry, mask*): bit i = footprint slot +0x34 on eighth i (8*row(z) + col(x)), part = entry byte +0x10 <docs/98>"
+0x00667BA0,QuadLeaf_AddEntry,function,"[verified: offline run, inroom-test] thiscall(leaf)(entry, mask*): appends {entry, mask}; clears final bit s when the mask covers shape s partly <docs/98>"
+0x00667B10,QuadLeaf_ctor,function,"[verified: disassembly] vtable 0xFEE0B4, final bits 0xFFFFF8, empty entry list <docs/98>"
+0x00667740,QuadShapeMasks_Init,function,"[verified: offline run, inroom-test] Builds the 21 shape masks at 0x11CF180 once (guard byte 0x11CF428) <docs/98>"
+0x011CF180,g_QuadShapeMasks,data,"[verified: offline run, inroom-test] 21 x 64-bit: eighths covered by shapes 0..20 <docs/98>"
+0x00946E70,FootprintGate_HasLists,function,"[verified: offline run, inroom-test] Gate object (footprint +0x20): true if list A (+0x08) or list B (+0x1C) is non-empty <docs/98>"
+0x00946E90,FootprintGate_Excludes,function,"[verified: offline run, inroom-test] thiscall(gate)(agent): 1 when an A id is not held (or no options) or a B id is held <docs/98>"
+0x0081CEF0,RoutingOptions_HoldsId,function,"[verified: offline run, inroom-test] thiscall(options)(lo, hi): id != 0 and (own id +0x20/+0x24 or in the sorted id vector +0x08) <docs/98>"
+0x00626AA0,IdVector_LowerBound,function,"[verified: disassembly] cdecl(begin, end, key*, unused): lower bound over 8-byte ids by high then low word <docs/98>"
+0x0080F0D0,Footprint_PolyOverlapsRect,function,"[verified: offline run, inroom-test] Slot +0x34 of the polygon footprint classes: positive-area overlap of the rectangle with a polygon of the part; grow only with flag 0x2000000 <docs/98>"
+0x0080F200,Footprint_PolyContainsRect,function,"[verified: offline run, inroom-test] Slot +0x38: one polygon of the part contains the rectangle <docs/98>"
+0x0080B4F0,BoxFootprint_OverlapsRect,function,"[verified: offline run, inroom-test] Slot +0x34 of 0xFEAE08: per axis min(max) - max(min) + grow > 0 <docs/98>"
+0x0080B1C0,BoxFootprint_ContainsRect,function,"[verified: offline run, inroom-test] Slot +0x38 of 0xFEAE08: rectangle inside the box grown by grow <docs/98>"
+0x008072F0,Footprint_GrowRadius,function,"[verified: disassembly] Slot +0x40: +0x30 when flag 0x2000000 is set and the list at +0x24 is empty, else 0 <docs/98>"
