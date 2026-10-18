@@ -12,3 +12,15 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-snap2-build | 12:03 (20:03) | 8.6 | PASS | PASS: profile 5 min, seed 12345 (rng-compare.ts) | 0 | 2216.7/1837.7/1484.9 -> 2486.4/2156.2/991.3 | asyncStarted +6868, asyncRefused +13, asyncCollected +6866, asyncDropped +1, asyncUs +38911708, asyncMaxUs +175655, asyncPumpUs +22043625, asyncPumpWaits +4617, asyncRefusedM1Pending +12, asyncSkipped +1, asyncBackoffs +6, asyncQueueFull +1, asyncQueueMax +5 | DRAFT (docs/109 §6 group B): build mode, floor up/down, a wall run and floor tiles on levels 0 and 1, a stair try, build exit (repro bp-build-levels) for LotRouting_QuadTreeBuild, LotRouting_FootprintRoomIds, Footprint_EnsureLevelPolygons |
+
+## 2026-10-18T12:12 UTC, build f07bb9a, jobs bp-snap2-upstairs
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-snap2-upstairs | 12:12 (20:12) | 8.4 | PASS | PASS: profile 5 min, seed 12345 (rng-compare.ts) | 0 | 2221.4/1838.6/1500.9 -> 2441.5/2131.7/1110.1 | asyncStarted +7443, asyncRefused +28, asyncCollected +7441, asyncDropped +2, asyncUs +48798928, asyncMaxUs +214115, asyncPumpUs +28643067, asyncPumpWaits +5567, asyncRefusedM1Pending +26, asyncBackoffs +9, asyncQueueFull +2, asyncQueueMax +6 | DRAFT (docs/109 §6): plans and a walk to an upstairs object, then Route.Replan on the used route (repro bp-upstairs-route) for the stair/level sites and Route_UnlinkPaths, Route_PlanCommon 0x760F0A |
+
+## 2026-10-18T12:20 UTC, build e2bec05, jobs bp-snap2-door
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|

@@ -54,6 +54,8 @@ static void* g_rgTramp[RG_SITES];
 static volatile LONG g_rgVf[RG_SITES];  // Verify probe index + 1 counted from inside the stub, 0 = none
 static volatile LONG g_pvRg[RG_SITES];  // [ProbeValues] site index + 1 counted from inside the stub, 0 = none (values.cpp)
 static void __cdecl PvEnter(int id, DWORD* slot);  // values.cpp
+static volatile LONG g_snRg[RG_SITES];  // [RouteSnap] site index + 1 counted from inside the stub, 0 = none (routesnap.cpp)
+static void __cdecl SnEnter(int id, DWORD* slot);  // routesnap.cpp
 
 static void __cdecl VfEnter(int id, DWORD* slot);  // verify.cpp
 static DWORD VfRealRet(const DWORD* slot);          // verify.cpp: the caller behind a Verify leave thunk in *slot
@@ -236,6 +238,7 @@ static void G11Touch(int kind, DWORD key) {
 
 // Stub side: slot = the caller's return-address slot ([esp] at the site's entry).
 static void __cdecl RgEnter(int site, DWORD* slot) {
+    if (g_snRg[site]) SnEnter(g_snRg[site] - 1, slot);  // first: reads the caller's return address before a probe swaps it
     if (g_rgVf[site]) VfEnter(g_rgVf[site] - 1, slot);
     if (g_pvRg[site]) PvEnter(g_pvRg[site] - 1, slot);  // count only: no frame, *slot unchanged
     Ts3nCounters& k = ts3native_counters;

@@ -993,6 +993,13 @@ rpc.exports = {
         'pvEv68InCanSee', 'pvFrameFull');
       if (c.readS32() >= 45) f.push(...n('pvRaiseIn', 3), ...n('pvRoomBuild', 3), ...n('pvLevelBuild', 3), ...n('pvRestore', 3),
         ...n('pvRBlk', 3), 'pvRRebase'); // 0.24.1: value probe fixes (+0x19DC..0x1A1B; docs/112, docs/108 §8)
+      // 0.25.0: [RouteSnap] snapshot change counters P1 (+0x1A1C..0x20BF, 425 fields; docs/94 §10, snap-counters-report.ts).
+      // snLeaf_<row>_<class> (rows: routesnap.cpp SL_*, classes sim/worker/other), snSrc_<row>_<source> (none/ic/wev/obj/fpen)
+      if (c.readS32() >= 46) f.push('snReady', 'snHooks', 'snShared', 'snSkipped', 'snIcSlots', ...n('snLeaf', 57, 3), ...n('snSrc', 95, 5),
+        'snUnattributed', ...n('snUaKey', 16), ...n('snUaN', 16), 'snUaOther', ...n('snWev', 96), 'snWevOffSim', ...n('snObj', 24, 3),
+        'snObjNodes', 'snObjRegFails', 'snObjOpenAtIc', ...n('snIc', 39), ...n('snIcWrites', 39), 'snIcOffSim', ...n('snGSite', 5),
+        'snStarts', ...n('snStartLots', 8), ...n('snStartWrites', 8), 'snStartUnknown', 'snSetFull', ...n('snFpEn', 3), 'snSeq',
+        'snSeqGBuild', 'snSeqEv7', 'snFrameFull');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

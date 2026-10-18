@@ -5432,7 +5432,7 @@ static void TestProbeValues() {
                   offsetof(Ts3nCounters, pvLazy) == 0x195C && offsetof(Ts3nCounters, pvFrameFull) == 0x19D8 &&
                   offsetof(Ts3nCounters, pvRaiseIn) == 0x19DC && offsetof(Ts3nCounters, pvRestore) == 0x1A00 &&
                   offsetof(Ts3nCounters, pvRBlk) == 0x1A0C && offsetof(Ts3nCounters, pvRRebase) == 0x1A18 &&
-                  sizeof(Ts3nCounters) == 1671 * 4, "v45 layout");
+                  offsetof(Ts3nCounters, snReady) == 1671 * 4, "v45 layout");
     static_assert(PV_N == 43 && sizeof(kPvStubs) / sizeof(kPvStubs[0]) == PV_N, "one stub per site");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.pvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pvReady));
@@ -5588,6 +5588,205 @@ static void TestProbeValues() {
     memset(&k.pvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pvReady));
 }
 
+// --- [RouteSnap] (routesnap.cpp, docs/94 P1): layout, attribution, START windows, object nodes, live stubs, sharing ---
+static int __cdecl SnFakeIc(int a, int b) { return a + b; }
+static int __cdecl SnFakeCallee() { return 77; }
+struct SnFakeNode { LONG pri; void* fn; SnFakeNode* next; };
+static SnFakeNode g_snFakeNodes[64];
+static int g_snFakeN;
+static DWORD g_snFakeHeads[42];
+static char __cdecl SnFakeReg(DWORD id, void* fn, LONG pri) {  // ObjectEvents_Register: before the first node with a lower priority
+    if (g_snFakeN == 64) return 0;
+    SnFakeNode* n = &g_snFakeNodes[g_snFakeN++];
+    n->pri = pri;
+    n->fn = fn;
+    SnFakeNode *prev = NULL, *cur = (SnFakeNode*)(uintptr_t)g_snFakeHeads[id];
+    while (cur && cur->pri >= pri) { prev = cur; cur = cur->next; }
+    n->next = cur;
+    if (prev) prev->next = n; else g_snFakeHeads[id] = (DWORD)(uintptr_t)n;
+    return 1;
+}
+static char SnFakeChain(DWORD id) {  // GlobalHandlerChain 0x936C90: stops at the first handler that returns 0
+    for (SnFakeNode* n = (SnFakeNode*)(uintptr_t)g_snFakeHeads[id]; n; n = n->next)
+        if (!((char(__cdecl*)(void*, void*))n->fn)(NULL, NULL)) return 0;
+    return 1;
+}
+static DWORD g_snFakeStk[8];
+static char __cdecl SnFakeFootprintHandler(void*, void*) { g_snFakeStk[0] = 0x00947100; SnEnter(13, &g_snFakeStk[0]); return 1; }
+static char __cdecl SnFakeStopper(void*, void*) { return 0; }
+
+static void TestRouteSnap() {
+    static_assert(offsetof(Ts3nCounters, snReady) == 0x1A1C && offsetof(Ts3nCounters, snLeaf) == 0x1A30 &&
+                  offsetof(Ts3nCounters, snSrc) == 0x1B14 && offsetof(Ts3nCounters, snUnattributed) == 0x1C90 &&
+                  offsetof(Ts3nCounters, snUaKey) == 0x1C94 && offsetof(Ts3nCounters, snWev) == 0x1D18 &&
+                  offsetof(Ts3nCounters, snObj) == 0x1E9C && offsetof(Ts3nCounters, snIc) == 0x1F08 &&
+                  offsetof(Ts3nCounters, snIcWrites) == 0x1FA4 && offsetof(Ts3nCounters, snGSite) == 0x2044 &&
+                  offsetof(Ts3nCounters, snStartLots) == 0x205C && offsetof(Ts3nCounters, snFpEn) == 0x20A4 &&
+                  offsetof(Ts3nCounters, snFrameFull) == 0x20BC && sizeof(Ts3nCounters) == 2096 * 4, "v46 layout");
+    static_assert(SN_N == 32 && sizeof(kSnStubs) / sizeof(kSnStubs[0]) == SN_N && SN_IC_N == 39 &&
+                  sizeof(kSnIcShims) / sizeof(kSnIcShims[0]) == SN_IC_N && SL_N == 19, "one stub per site and slot");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.snReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, snReady));
+    memcpy(g_snIc, kSnIcDef, sizeof(g_snIc));
+    DWORD* const sim = (DWORD*)g_rtSimTidSlot;
+    const DWORD savedSim = *sim;
+
+    // off the sim thread: counted by class, no attribution
+    DWORD stk[64] = {};
+    static u8 lotA[0x50], lotB[0x50];
+    *(DWORD*)(lotA + 0x48) = 0x1234;
+    *(DWORD*)(lotB + 0x48) = 0x5678;
+    stk[20] = 0x00ABCDEF;
+    stk[21] = (DWORD)(uintptr_t)lotA;
+    SnEnter(18, &stk[20]);  // ApplyLotUpdate
+    assert(k.snLeaf[SL_APPLYLOT][2] == 1 && k.snUnattributed == 0 && k.snSrc[SL_APPLYLOT][SRC_NONE] == 0);
+
+    *sim = GetCurrentThreadId();
+    // no source open: unattributed, keyed by the caller
+    SnEnter(18, &stk[20]);
+    assert(k.snLeaf[SL_APPLYLOT][0] == 1 && k.snSrc[SL_APPLYLOT][SRC_NONE] == 1 && k.snUnattributed == 1 &&
+           k.snUaKey[0] == 0x00ABCDEF && k.snUaN[0] == 1);
+    // IC frame: writes inside it count for that IC; the leave restores the return address
+    stk[40] = 0x1111;
+    SnIcEnter(4, &stk[40]);  // AddPortal
+    assert(k.snIc[4] == 1 && t_sn.n == 1 && stk[40] == (DWORD)(uintptr_t)SnLeaveThunk);
+    SnEnter(13, &stk[20]);   // UpdateObjectFootprintCore
+    assert(k.snSrc[SL_FPCORE][SRC_IC] == 1 && k.snIcWrites[4] == 1 && k.snUnattributed == 1);
+    assert(SnLeave(&stk[40]) == 0x1111 && t_sn.n == 0);
+    // World_FireEvent frame, counted by id (argument 2)
+    stk[40] = 0x2222;
+    stk[42] = 0x2F;
+    SnEnter(SN_WEV, &stk[40]);
+    SnEnter(15, &stk[20]);  // remove leaf
+    assert(k.snWev[0x2F] == 1 && k.snSrc[SL_FPREMOVE][SRC_WEV] == 1 && SnLeave(&stk[40]) == 0x2222);
+    // Footprint_SetEnabled frame; a frame left by an unwind is dropped at the next entry above it
+    stk[40] = 0x3333;
+    SnEnter(SN_FPEN, &stk[40]);
+    SnEnter(14, &stk[20]);  // AddPrivateFootprint
+    assert(k.snFpEn[0] == 1 && k.snSrc[SL_PRIVATE][SRC_FPEN] == 1 && t_sn.n == 1);
+    SnEnter(14, &stk[50]);  // above the frame's slot: it was unwound
+    assert(t_sn.n == 0 && k.snSrc[SL_PRIVATE][SRC_NONE] == 1);
+
+    // object nodes: registered once at world event 7 (head first, tail last), a game handler between them is attributed
+    g_snObjReg = SnFakeReg;
+    g_snObjHeads = g_snFakeHeads;
+    SnFakeReg(0x21, (void*)SnFakeFootprintHandler, 0);
+    SnFakeReg(0x0E, (void*)SnFakeStopper, 0);
+    stk[40] = 0x4444;
+    stk[42] = 7;
+    SnEnter(SN_WEV, &stk[40]);
+    assert(SnLeave(&stk[40]) == 0x4444 && k.snObjNodes == 16 && k.snObjRegFails == 0 && (k.snReady & 8) && k.snSeqEv7 == 1);
+    SnObjRegister();  // already listed: nothing new
+    assert(k.snObjNodes == 16 && g_snFakeN == 18);
+    assert(((SnFakeNode*)(uintptr_t)g_snFakeHeads[0x21])->fn == (void*)SnObjHead<7>);
+    assert(SnFakeChain(0x21) == 1 && k.snObj[7][0] == 1 && t_sn.objDepth == 0 && k.snSrc[SL_FPCORE][SRC_OBJ] == 1);
+    assert(SnFakeChain(0x0E) == 0 && k.snObj[5][0] == 1 && t_sn.objDepth == 1);  // stopped before the tail
+    stk[40] = 0x5555;
+    SnIcEnter(25, &stk[40]);
+    assert(k.snObjOpenAtIc == 1 && t_sn.objDepth == 0 && SnLeave(&stk[40]) == 0x5555);
+
+    // START windows: distinct known lots, writes, unknown-lot writes; overflow past 16 lots
+    SnStart();  // closes the window of the writes above; its bins are cleared
+    memset(k.snStartLots, 0, offsetof(Ts3nCounters, snFpEn) - offsetof(Ts3nCounters, snStartLots));
+    const LONG starts = k.snStarts;
+    stk[21] = (DWORD)(uintptr_t)lotA;
+    SnEnter(18, &stk[20]);
+    SnEnter(18, &stk[20]);
+    stk[21] = (DWORD)(uintptr_t)lotB;
+    SnEnter(19, &stk[20]);  // RestoreLotBlockedBits, the same lot key rule
+    stk[21] = 7;
+    stk[22] = 0;
+    SnEnter(17, &stk[20]);  // RemoveLot(lo, hi)
+    SnEnter(13, &stk[20]);  // no lot argument
+    stk[40] = 0x6666;
+    SnIcEnter(SN_IC_START, &stk[40]);
+    assert(k.snStarts == starts + 1 && k.snStartLots[3] == 1 && k.snStartWrites[2] == 1 && k.snStartUnknown == 1);
+    assert(SnLeave(&stk[40]) == 0x6666 && k.snIc[SN_IC_START] == 1);
+    for (DWORD i = 0; i < 18; i++) { stk[21] = 100 + i; SnEnter(17, &stk[20]); }
+    SnIcEnter(SN_IC_START + 1, &stk[40]);
+    assert(k.snStartLots[7] == 1 && k.snSetFull == 1 && k.snStartWrites[4] == 1 && k.snStartUnknown == 1);
+    SnLeave(&stk[40]);
+
+    // blend reload: only the reload pass (argument 3 == 4); G builds: per site, sequenced after event 7
+    stk[23] = 3;
+    SnEnter(29, &stk[20]);
+    stk[23] = 4;
+    SnEnter(29, &stk[20]);
+    SnEnter(SN_G0 + 3, &stk[20]);
+    assert(k.snLeaf[SL_BLEND][0] == 1 && k.snGSite[3] == 1 && k.snLeaf[SL_GBUILD][0] == 1 && k.snSeqGBuild > k.snSeqEv7);
+
+    // live: an entry detour, a call site and an IC slot on dummies of the same shape
+    u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(code);
+    static const u8 kFn[] = {0x83, 0xEC, 0x08, 0x56, 0x57, 0xB8, 0x2A, 0x00, 0x00, 0x00, 0x5F, 0x5E, 0x83, 0xC4, 0x08, 0xC3};
+    memcpy(code, kFn, sizeof(kFn));  // sub esp,8; push esi; push edi; mov eax,42; pop edi; pop esi; add esp,8; ret
+    assert(SnInstallAt(15, (DWORD)(uintptr_t)code, 0) == 1);
+    const LONG rm = k.snLeaf[SL_FPREMOVE][0];
+    assert(((int(__cdecl*)())code)() == 42 && k.snLeaf[SL_FPREMOVE][0] == rm + 1 && t_sn.n == 0);
+    u8* c = code + 256;
+    const DWORD site = (DWORD)(uintptr_t)c, fake = (DWORD)(uintptr_t)SnFakeCallee;
+    *c++ = 0xE8;
+    *(LONG*)c = (LONG)(fake - (site + 5));
+    c += 4;
+    *c++ = 0xC3;
+    assert(SnInstallAt(SN_G0, site, fake + 1) == 0);  // E8 to another target: skipped
+    assert(SnInstallAt(SN_G0, site, fake) == 1 && g_snJmp[SN_G0] == (void*)SnFakeCallee);
+    assert(((int(__cdecl*)())(code + 256))() == 77 && k.snGSite[0] == 1);
+    assert(SnInstallAt(13, 0x10, 0) == 0);  // unreadable, no owner: skipped
+    static DWORD tbl[2] = {(DWORD)(uintptr_t)SnFakeIc, 0x1234};
+    g_snIc[0].slot = (DWORD)(uintptr_t)&tbl[0];
+    g_snIc[0].fn = (DWORD)(uintptr_t)SnFakeIc;
+    g_snIc[1].slot = (DWORD)(uintptr_t)&tbl[1];
+    assert(SnSwapIc(0) && tbl[0] == (DWORD)(uintptr_t)SnIc0 && !SnSwapIc(1) && tbl[1] == 0x1234);
+    assert(((int(__cdecl*)(int, int))(uintptr_t)tbl[0])(2, 3) == 5 && k.snIc[0] == 1 && t_sn.n == 0);
+    *sim = 0;
+    assert(((int(__cdecl*)(int, int))(uintptr_t)tbl[0])(4, 5) == 9 && k.snIc[0] == 2 && k.snIcOffSim == 1);
+    *sim = GetCurrentThreadId();
+    VirtualFree(code, 0, MEM_RELEASE);
+
+    // one owner per address: a site another stub of ours owns is counted from inside it
+    void* saved = g_qlTramp[0];
+    g_qlTramp[0] = (void*)1;
+    assert(SnInstallAt(0, kQlSites[0].addr, 0) == 2 && g_snQl[0] == 1);
+    const LONG w1 = k.snLeaf[SL_W1][0];
+    QlEnter(0, &stk[20]);
+    assert(k.snLeaf[SL_W1][0] == w1 + 1);
+    g_qlTramp[0] = saved;
+    g_snQl[0] = 0;
+    saved = g_rgTramp[3];
+    g_rgTramp[3] = (void*)1;
+    assert(SnInstallAt(12, kRgSites[3].addr, 0) == 2 && g_snRg[3] == 13);
+    g_rgTramp[3] = saved;
+    g_snRg[3] = 0;
+    saved = g_pvJmp[PV_LAZY3];
+    g_pvJmp[PV_LAZY3] = (void*)1;
+    assert(SnInstallAt(18, kPv[PV_LAZY3].at, 0) == 2 && g_snPv[PV_LAZY3] == 19);
+    const LONG al = k.snLeaf[SL_APPLYLOT][0];
+    stk[21] = 0;
+    PvEnter(PV_LAZY3, &stk[20]);
+    assert(k.snLeaf[SL_APPLYLOT][0] == al + 1);
+    g_pvJmp[PV_LAZY3] = saved;
+    g_snPv[PV_LAZY3] = 0;
+    saved = g_pvJmp[PV_GB_MSG];
+    g_pvJmp[PV_GB_MSG] = (void*)1;
+    assert(SnInstallAt(SN_G0, kPv[PV_GB_MSG].at, kPv[PV_GB_MSG].target) == 2 && g_snPv[PV_GB_MSG] == SN_G0 + 1);
+    g_pvJmp[PV_GB_MSG] = saved;
+    g_snPv[PV_GB_MSG] = 0;
+    // every shared row has the owner's bytes (same address, same prologue or call target)
+    for (int i = 0; i < SN_N; i++) {
+        for (int q = 0; q < QL_N; q++) if (kQlSites[q].addr == kSn[i].at) assert(!memcmp(kQlSites[q].pro, kSn[i].pro, kSn[i].len) && kQlSites[q].len == kSn[i].len);
+        for (int p = 0; p < PV_N; p++) if (kPv[p].at == kSn[i].at) assert(kPv[p].target == kSn[i].target && (kSn[i].target || !memcmp(kPv[p].pro, kSn[i].pro, kSn[i].len)));
+    }
+
+    *sim = savedSim;
+    g_snObjReg = (SnObjRegFn)(uintptr_t)0x00936BC0;
+    g_snObjHeads = (DWORD*)(uintptr_t)0x011DC2A8;
+    memcpy(g_snIc, kSnIcDef, sizeof(g_snIc));
+    t_sn.n = 0;
+    t_sn.objDepth = 0;
+    memset(&k.pvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pvReady));
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -5640,6 +5839,7 @@ int main() {
     TestP10();
     TestProbeSnap();
     TestProbeValues();
+    TestRouteSnap();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

@@ -633,6 +633,19 @@ int main(int argc, char** argv) {
     }
     assert(callsTo(PV_INROOM_RET - 5, 0x0064F550));  // the in-room path's Portal_IsLocked call (0x632554)
     printf("values: %d sites match\n", (int)PV_N);
+    // [RouteSnap] (routesnap.cpp, docs/94 P1): every entry prologue and call edge, and every IC slot holds its expected fn
+    for (int i = 0; i < SN_N; i++) {
+        const SnSite& s = kSn[i];
+        const bool ok = s.target ? callsTo(s.at, s.target) : Matches((const void*)(uintptr_t)s.at, s.pro, s.len);
+        if (!ok) printf("routesnap site %s 0x%08lX differs\n", s.name, s.at);
+        assert(ok);
+    }
+    for (int i = 0; i < SN_IC_N; i++) {
+        const DWORD have = *(const DWORD*)(uintptr_t)kSnIcDef[i].slot;
+        if (have != kSnIcDef[i].fn) printf("routesnap IC slot %s 0x%08lX holds 0x%08lX\n", kSnIcDef[i].name, kSnIcDef[i].slot, have);
+        assert(have == kSnIcDef[i].fn);
+    }
+    printf("routesnap: %d sites and %d IC slots match\n", (int)SN_N, (int)SN_IC_N);
     Jmp(0x004E69D0, (void*)FkMalloc);
     Jmp(0x004E6A20, (void*)FkMemalign);
     Jmp(0x004E5920, (void*)FkFree);

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.24.1"
+#define TS3NATIVE_VERSION "0.25.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1671 int32 (v45).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2096 int32 (v46).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -820,8 +820,43 @@ struct Ts3nCounters {
     LONG pvRestore[3];               // +0x1A00, RoutingWorld_RestoreLotBlockedBits 0x82A190: calls / inside a plan / off the sim thread
     LONG pvRBlk[3];                  // +0x1A0C, R blocked-bit hash at the baseline, now; 60 s checks that saw it change
     LONG pvRRebase;                  // +0x1A18, R baselines retaken after the first G build of a world (docs/112 §3.1)
+    // v46 (0.25.0): [RouteSnap] Count=1, snapshot change counters P1 (routesnap.cpp, docs/94 §5, §10). Thread classes: sim,
+    // route worker, other. Leaf rows (SL_*): W1, W2, W3, W4, W5, W6 (8 sites), 0x8321F0, 0x831BA0, 0x82A0C0, 0x635700,
+    // 0x829D50, 0x82B590, 0x82A190, 0x636BF0, 0x62D9F0, 0x6733C0, 0x670510, G build (5 call sites), blend reload 0xC62AC0.
+    // Sources (SRC_*): none, IC frame, World_FireEvent frame, object event (head/tail nodes), Footprint_SetEnabled frame.
+    LONG snReady;                    // +0x1A1C, bit 0 leaf sites, bit 1 World_FireEvent, bit 2 IC slots, bit 3 object nodes
+    LONG snHooks;                    // +0x1A20, sites with our own stub
+    LONG snShared;                   // +0x1A24, sites counted inside another stub of ours ([SteerRO], [RouteGate], [ProbeValues])
+    LONG snSkipped;                  // +0x1A28, sites whose bytes differ (log: SKIP routesnap)
+    LONG snIcSlots;                  // +0x1A2C, IC binding slots swapped (of 39)
+    LONG snLeaf[19][3];              // +0x1A30, leaf hits by thread class (blend: reload pass only)
+    LONG snSrc[19][5];               // +0x1B14, sim-thread leaf hits by source (G build and blend rows stay 0)
+    LONG snUnattributed;             // +0x1C90, sim-thread leaf hits with no source open (docs/94 §4.2; G1)
+    LONG snUaKey[16];                // +0x1C94, their callers (return address of the leaf)
+    LONG snUaN[16];                  // +0x1CD4
+    LONG snUaOther;                  // +0x1D14, callers past the 16 keys
+    LONG snWev[96];                  // +0x1D18, World_FireEvent calls by event id (95 = 95 and above), any thread
+    LONG snWevOffSim;                // +0x1E98, of those, off the sim thread
+    LONG snObj[8][3];                // +0x1E9C, object events 4, 6, 9, 0x0A, 0x0B, 0x0E, 0x18, 0x21 by thread class (head node)
+    LONG snObjNodes;                 // +0x1EFC, nodes registered (16 per object service)
+    LONG snObjRegFails;              // +0x1F00, ObjectEvents_Register returned 0
+    LONG snObjOpenAtIc;              // +0x1F04, IC entries that found an object chain still open (a handler stopped it)
+    LONG snIc[39];                   // +0x1F08, IC calls per slot (kSnIcDef order; 35-38 = route STARTs)
+    LONG snIcWrites[39];             // +0x1FA4, sim leaf hits attributed to that IC frame
+    LONG snIcOffSim;                 // +0x2040, IC calls off the sim thread (not framed)
+    LONG snGSite[5];                 // +0x2044, G builds per call site 0x82A098, 0x834A82, 0x8352F1, 0x835390, 0x8358B5
+    LONG snStarts;                   // +0x2058, route STARTs (sim entries of the four route ICs)
+    LONG snStartLots[8];             // +0x205C, distinct known lots marked since the previous START: 0, 1, 2, 3, 4, 5, 6-10, >10
+    LONG snStartWrites[8];           // +0x207C, leaf hits since the previous START: 0, 1-2, 3-5, 6-10, 11-20, 21-50, 51-100, >100
+    LONG snStartUnknown;             // +0x209C, STARTs whose window had a leaf hit with no lot argument
+    LONG snSetFull;                  // +0x20A0, STARTs whose lot set overflowed (16)
+    LONG snFpEn[3];                  // +0x20A4, Footprint_SetEnabled 0x947590 calls by thread class
+    LONG snSeq;                      // +0x20B0, sequence of G builds and world events 7 (I-94-18)
+    LONG snSeqGBuild;                // +0x20B4, sequence number of the last G build
+    LONG snSeqEv7;                   // +0x20B8, sequence number of the last world event 7
+    LONG snFrameFull;                // +0x20BC, source frames not taken (16 open on the thread)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {45,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {46,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2018,6 +2053,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "verify.cpp"
 #include "vcall.cpp"
 #include "values.cpp"
+#include "routesnap.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2097,6 +2133,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyLotSinCos(ini) || keepLog;
         keepLog = ApplyIdCache(ini) || keepLog;
         keepLog = ApplyProbeValues(ini) || keepLog;  // after every behaviour section: it counts inside their stubs or skips
+        keepLog = ApplyRouteSnap(ini) || keepLog;  // after [ProbeValues]: counts inside its, [SteerRO]'s and [RouteGate]'s stubs
         keepLog = ApplyProbeSnap(ini) || keepLog;
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
