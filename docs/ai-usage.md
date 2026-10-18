@@ -102,3 +102,14 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-18 | 11:41 | 5h 58%, 7d 81% | G | bp-s2cov-shadow | |
 | 2026-10-18 | 11:56 | 5h 62%, 7d 82% | G | bp-g0w-shadow | |
 | 2026-10-18 | 12:08 | 5h 65%, 7d 82% | G | bp-p1b | |
+| 2026-10-18 | 13:34 | 5h 0%, 7d 85% | G | bp-ar-shadow | |
+| 2026-10-18 | 13:48 | 5h 1%, 7d 85% | G | bp-g0ro-shadow | |
+| 2026-10-18 | 14:06 | 5h 2%, 7d 85% | G | bp-slotro-shadow | |
+| 2026-10-18 | 14:24 | 5h 3%, 7d 85% | G | bp-l1-shadow | |
+| 2026-10-18 | 14:44 | 5h 4%, 7d 85% | G | ip-ar-ab | |
+| 2026-10-18 | 14:48 | 5h 4%, 7d 85% | G | bp-ar-ab | |
+| 2026-10-18 | 15:09 | 5h 5%, 7d 85% | G | bp-slotro-ab | |
+| 2026-10-18 | 15:31 | 5h 6%, 7d 85% | G | ip-slotro-ab | |
+| 2026-10-18 | 15:53 | 5h 7%, 7d 86% | G | ip-ab-routeasync-rlog | |
+| 2026-10-18 | 16:06 | 5h 9%, 7d 86% | G | ip-p1b | |
+| 2026-10-18 | 16:27 | 5h 11%, 7d 86% | G | ip-ar-ab-wait | |
