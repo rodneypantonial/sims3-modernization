@@ -49,3 +49,8 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-snap2-travel | 15:15 (23:15) | 4.6 | PASS | travel: PASS<br>summary: 1 cases, 1 passed, 0 failed | 0 | 2240.5/1837.3/1500.9 -> 2231.9/1879.6/1484.9 | - | DRAFT (docs/109 §6 group A): travel save case to France and back (save-matrix travel case, as travel-all.json) for the lot-table miss path, LotGraph_dtor, the lot-index rebuild 0xC66700 and lot unload; arming starts DelaySec after start-up, so the arrival load is covered |
+
+## 2026-10-18T15:44 UTC, build db1d7c6, jobs ip-snap2-houseboat
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
