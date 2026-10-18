@@ -1,7 +1,8 @@
 // Read-only decoder for the world waypoint graph R ("RTData", DBPF resource type 0x05CD4BB3) in a .world package.
 // Layout and rules: docs/99. Prints stats; the game copy is never written.
-// Usage: node tools/rtdata-decode.ts <file.world> [--survey] [--checksum] [--chunk N]   |   node tools/rtdata-decode.ts --self-check
-import { readFileSync } from 'node:fs';
+// Usage: node tools/rtdata-decode.ts <file.world> [--survey] [--checksum] [--chunk N] [--dump nodes|edges] [--mem-image <out>]
+//        node tools/rtdata-decode.ts --self-check
+import { readFileSync, writeFileSync } from 'node:fs';
 import { readIndex, refpack } from './extract-assemblies.ts';
 
 export const TYPE_RTDATA = 0x05cd4bb3;
@@ -168,6 +169,42 @@ export function rtChecksum(d: RTData, keep = 0x7f): { sum: number; wps: number; 
   return { sum: h >>> 0, wps, blocked };
 }
 
+// The loader's in-memory form (= a version-2 resource body after the 12-byte header): u32 offset per chunk relative to the
+// record area, then per chunk u16 count + u16 record offsets + 5-byte-head records. Surface byte: the stored one, else the
+// 0x66CB90 rule for the fixed types and 0 for the rest (shortcut: the loader samples terrain there; no cost mode reads it).
+export function memoryImage(d: RTData): { offsets: Buffer; raw: Buffer } {
+  const offsets = Buffer.alloc(4 * d.chunks.length), parts: Buffer[] = [];
+  let at = 0;
+  d.chunks.forEach((ch, c) => {
+    const recs = ch.map(wp => Buffer.from([wp.edges, wp.flags, wp.surface ?? FIXED_SURFACE[wp.type] ?? 0, wp.bx, wp.bz,
+      ...wp.refs.flatMap(r => [r & 0xff, r >> 8]), ...(wp.edgeBytes ? wp.edgeByte : [])]));
+    const head = Buffer.alloc(2 + 2 * ch.length); head.writeUInt16LE(ch.length, 0);
+    let o = head.length; recs.forEach((r, i) => { head.writeUInt16LE(o, 2 + 2 * i); o += r.length; });
+    offsets.writeUInt32LE(at, 4 * c); at += o;
+    parts.push(head, ...recs);
+  });
+  return { offsets, raw: Buffer.concat(parts) };
+}
+
+// World position of a waypoint in the cost functions' frame (docs/99 §10.1: no world origin, chunk x = c mod w, z = c div w).
+export const wpPos = (d: RTData, c: number, wp: Waypoint) => [(c % d.w) * CHUNK + wp.bx * POS, Math.floor(c / d.w) * CHUNK + wp.bz * POS];
+
+// CSV dumps of R for offline work (docs/99 §11): one row per waypoint or per directed edge, record order kept.
+export function dumpRows(d: RTData, what: 'nodes' | 'edges'): string[] {
+  const rows = [what === 'nodes' ? 'chunk,wp,type,flags,blocked,x,z,edges,firstRef'
+    : 'chunk,wp,k,toChunk,toWp,edgeByte,fromType,toType,length'];
+  d.chunks.forEach((ch, c) => ch.forEach((wp, i) => {
+    const [x, z] = wpPos(d, c, wp);
+    if (what === 'nodes') { rows.push(`${c},${i},${wp.type},${wp.flags},${wp.blocked ? 1 : 0},${x},${z},${wp.edges},${wp.refs[0] ?? ''}`); return; }
+    wp.refs.forEach((r, k) => {
+      const t = decodeRef(r, c, d.w), q = d.chunks[t.chunk]?.[t.wp];
+      const [qx, qz] = q ? wpPos(d, t.chunk, q) : [NaN, NaN];
+      rows.push(`${c},${i},${k},${t.chunk},${t.wp},${wp.edgeByte[k]},${wp.type},${q?.type ?? ''},${Math.hypot(qx - x, qz - z).toFixed(4)}`);
+    });
+  }));
+  return rows;
+}
+
 export function loadFromPackage(path: string): Buffer {
   const pkg = readFileSync(path);
   const e = readIndex(pkg).find(x => x.type === TYPE_RTDATA);
@@ -209,6 +246,10 @@ function selfCheck() {
     console.assert(pairs(d).get('4:1-2') === 1 && pairs(d).get('3:2-1') === 1, 'pair cross-tab');
     const cs = rtChecksum(d); // the same constants are asserted for PvRSum in native/ts3native/selftest.cpp
     console.assert(cs.sum === 0xe6f9d31a && rtChecksum(d, 0x60).sum === 0x1750a4d1 && cs.wps === 3 && cs.blocked === 1, 'checksum v' + v);
+    const im = memoryImage(d), h2 = Buffer.alloc(12); h2.writeUInt32LE(2, 0); h2.writeUInt32LE(d.w, 4); h2.writeUInt32LE(d.h, 8);
+    const d2 = parse(Buffer.concat([h2, im.offsets, im.raw])), strip = (x: RTData) => JSON.stringify(x.chunks.map(ch => ch.map(w => ({ ...w, surface: 0 }))));
+    console.assert(strip(d2) === strip(d) && im.raw.length === s.memory && d2.chunks[0][0].surface === 0x28, 'memory image round trip v' + v);
+    console.assert(dumpRows(d, 'nodes').length === 4 && dumpRows(d, 'edges').length === 3 && dumpRows(d, 'edges')[1] === `0,0,0,1,0,4,1,2,${Math.hypot(56, 29.875).toFixed(4)}`, 'dumps v' + v);
   }
   // A 4-waypoint type-0xE ring (edge byte 6) in one version-2 chunk: one closed loop.
   const ring = [0, 1, 2, 3].map(k => {
@@ -231,11 +272,12 @@ if (process.argv[1]?.endsWith('rtdata-decode.ts')) {
   else {
     const d = parse(loadFromPackage(args[0]));
     const s = stats(d);
-    console.log(`version ${d.version}, ${d.w}x${d.h} chunks of ${CHUNK} m (${d.w * CHUNK} x ${d.h * CHUNK} m)`);
-    console.log(`waypoints ${s.wps}, directed edges ${s.edges}, max per chunk ${s.maxPerChunk}, blocked ${s.blocked}, flag 0x20 set ${s.unknownBit}, without edge bytes ${s.noEdgeBytes}`);
-    console.log(`refs out of range ${s.bad}, one-way edges ${s.oneWay}, components ${s.components}, in-memory size ${s.memory} bytes`);
-    console.log('waypoint types', hist(s.types));
-    console.log('edge bytes', hist(s.bytes));
+    const say = args.includes('--dump') ? console.error : console.log; // keep stdout pure CSV for --dump
+    say(`version ${d.version}, ${d.w}x${d.h} chunks of ${CHUNK} m (${d.w * CHUNK} x ${d.h * CHUNK} m)`);
+    say(`waypoints ${s.wps}, directed edges ${s.edges}, max per chunk ${s.maxPerChunk}, blocked ${s.blocked}, flag 0x20 set ${s.unknownBit}, without edge bytes ${s.noEdgeBytes}`);
+    say(`refs out of range ${s.bad}, one-way edges ${s.oneWay}, components ${s.components}, in-memory size ${s.memory} bytes`);
+    say('waypoint types', hist(s.types));
+    say('edge bytes', hist(s.bytes));
     if (args.includes('--survey')) {
       console.log('pairs', [...pairs(d)].sort().map(([k, v]) => `${k}=${v}`).join(' '));
       for (const t of [0xe, 0x11]) {
@@ -248,6 +290,13 @@ if (process.argv[1]?.endsWith('rtdata-decode.ts')) {
     if (args.includes('--checksum')) { // compare with pvR / the "values world ... R sum A / B" log line of [ProbeValues]
       const a = rtChecksum(d), b = rtChecksum(d, 0x60);
       console.log(`R sum 0x${a.sum.toString(16).toUpperCase().padStart(8, '0')} / 0x${b.sum.toString(16).toUpperCase().padStart(8, '0')}, ${a.wps} waypoints, ${a.blocked} blocked`);
+    }
+    const di = args.indexOf('--dump'); // CSV to stdout; redirect it outside the repo (game data)
+    if (di >= 0) for (const r of dumpRows(d, args[di + 1] === 'edges' ? 'edges' : 'nodes')) console.log(r);
+    const mi = args.indexOf('--mem-image'); // u32 w, u32 h, offset table, record area: input of tools/emu/specs/world_cost_mode1.py
+    if (mi >= 0) {
+      const im = memoryImage(d), h = Buffer.alloc(8); h.writeUInt32LE(d.w, 0); h.writeUInt32LE(d.h, 4);
+      writeFileSync(args[mi + 1], Buffer.concat([h, im.offsets, im.raw]));
     }
     const ci = args.indexOf('--chunk');
     if (ci >= 0) {

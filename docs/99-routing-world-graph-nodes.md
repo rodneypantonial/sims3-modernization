@@ -494,3 +494,80 @@ Before planning, Execute stores the goal index from the priority/distance/RNG ch
 Closed statically: F-5 (types `0x0E`, `0x11`, edge byte 6), F-6 (no non-square world), F-8 (lot-hub rules), F-9 (closest-waypoint order), the cost rules of modes 2-4, the node-reader question for the 64-byte node (I-99-10, corrected for `+0x38`), the `+0x38`/`+0x3C` disagreement.
 
 Still live (values, not logic): F-1 (ini tuning replaces the defaults), F-2 (memory R equals the decoder's records), F-3 (meaning of the `+0x0E` bits), F-4 (now a route-side question: where world-node y = -100 is resolved), F-7 (RNG tie frequency), F-10 (polygon-set content), and three new ones from §10.1: F-11 the values of `opts+0x14`/`+0x44` at A\* entry and whether context bits 1, 2, 4 or 8 are ever set (a probe at `0x676260` entry), F-12 the world origin (`WM+0xB4/+0xB8`) per world (non-zero means the cost functions mix frames), F-13 a probe of edge-byte-1 and byte-2 costs against §10.1.
+
+## 11. F-3, F-4 and F-13 closed offline (2026-10-18)
+
+The value probe (docs/108 §4) skipped these three because they need node or edge dumps or route-side reads. This pass runs the game's own functions offline under the emulator harness (docs/63) on decoded world data and on built node arrays; no game run, no ts3native change. Tags as in the rest of this doc; **[verified, emu]** = the exe's own bytes produced the stated output in `tools/emu` for every listed case.
+
+Tools added:
+
+- `tools/rtdata-decode.ts`: `--dump nodes|edges` (CSV to stdout: per waypoint chunk, index, type, flags, blocked, x, z, edge count, first ref; per directed edge both ends, edge byte, both types, length in metres, record order kept) and `--mem-image <file>` (the loader's in-memory form: offset table + version-2 records, the input of the cost spec). Both are read-only on the package; write their output outside the repo. `--self-check` now also round-trips the memory image and checks the dumps.
+- `tools/emu/emu.py`: the CFG follows MSVC jump tables (`cmp idx, n` ... `jmp [idx*4 + table]`, n + 1 entries), so functions with a `switch` (mode 1's edge-byte table `0x6757EC`) can run under the strict policy. The 8 self-check specs still pass.
+- Three specs (not in `--self-check`, they need world data or are characterisations): `world_cost_mode1.py` (F-13), `route_copy_nodes.py` (F-4), `subpath_split.py` (F-3).
+
+<!-- docs-code: ok -->
+```sh
+node tools/rtdata-decode.ts --self-check
+node tools/rtdata-decode.ts "<world>.world" --dump edges > <scratch>/edges.csv      # or --dump nodes, --mem-image <scratch>/r.bin
+TS3W_EXE=<main checkout>/game-copy/bin/TS3W.exe python tools/emu/run.py --cases 3000 tools/emu/specs/world_cost_mode1.py
+TS3_WORLD="<Steam>/The Sims 3/EP10/GameData/Shared/NonPackaged/Worlds/IslaParadiso.world" python tools/emu/run.py --cases 3000 tools/emu/specs/world_cost_mode1.py
+python tools/emu/run.py tools/emu/specs/route_copy_nodes.py
+python tools/emu/run.py --cases 1000 tools/emu/specs/subpath_split.py
+```
+
+### 11.1 F-3: what the node flags `+0x0E` and node class `+0x38` mean to the splitter (closed)
+
+`RoutingJob_SplitSubPaths 0x81A340` ran on 8-node pedestrian routes (start type 6, inner type 0, goal type 7) with one inner run (nodes 3-4) changed by a flag bit, a node type, a kind hash or a route option; route options sit at `job+0x40` (`RouteOption` at `+0x28`, `RouteOption2` at `+0x30`, both 64-bit, read through `RoutingOptions_Test 0x81C880`; names from SimIFace `Route.cs`). Sweeps: every flag bit alone under each of the 14 option bits the splitter tests at entry (and none), on node types 0, 1, 3, 10, 11 and kinds `0xB828`, `0x3B83`, `0x347C`, `0xA582`, `0xB0C2`, then 6,000 random combinations of options, flag masks, types and kinds [verified, emu]. The pinned result is the table in `subpath_split.py` (31 routes) plus 1,000 random routes that add the inert bits below and any `+0x38` value: 1,031 of 1,031 pass, 182/240 splitter blocks (the rest: portal object lookups, stubbed to "not found", vector growth, real portal pairs).
+
+| node run | route option needed | subpath type of the run |
+|---|---|---|
+| flag `0x80` | `EnableWaterPlanning` (bit 60) or `RouteOption2.EnablePlanningAsBoat` (`0x2`) | WadePath |
+| flag `0x100` | `EnableWaterPlanning` only (not the boat option) | OceanPath |
+| flag `0x200` | `EnablePondPlanning` (bit 61) | FrozenPondPath |
+| flag `0x800` and kind `0xA582` | `EnablePlanningAsBoat` (not water planning); `BeginAsBoat` (`0x8`) starts the route with it | BoatPath |
+| flag `0x1000` or `0x2000` on type-1 car nodes (kind `0x3B83`) | `EnablePlanningAsCar` (`0x10`) and `EnableUFOPlanning` (bit 59); without the UFO option the run stays VehiclePath | UFOPath |
+| flag `0x40` | `PlanUsingStroller` (bit 39) | SimPath inside a stroller route: the run is walked without the stroller |
+| type 1, kind `0x3B83` or `0x347C` | `EnablePlanningAsCar`; `DisablePlanningAsPedestrian` (`0x20`) or `BeginAsCar` (`0x40`) start the route as a car | VehiclePath |
+| type 11 | `RouteWhileMounted` (bit 46) | HorseLanePath |
+| type 2 (kind `0xB828` or `0xB0C2`) | none | portal records: here PortalPath, PortalPath, PortalTraversalPath (two lone entry nodes, portal object lookup stubbed to "not found"; real entry/exit pairs were not built) |
+| types 1, 5, 8, 9, 11 (not 10) | `PlanUsingStroller` | SimPath run inside the stroller route |
+
+- **No option, no split**: with no route option set, no flag bit and no type except 2 changes the plain route's single SimPath [verified, emu].
+- **Inert for the splitter**: flag bits `0x01`, `0x02`, `0x04`, `0x08`, `0x10`, `0x20`, `0x400`, `0x4000`, `0x8000` and every value of `+0x38` (0, `0xD`, `0x10`, `0x13`, `0x14`, `0x15`, 9, 13, 16, 20 tested) never changed a split [verified, emu, within the tested space]. Their users are the post passes and CopyNodes (§10.3; bits 0 and 1 below).
+- `BeginAsCar` / `BeginAsBoat` erase the walking nodes before the first car/boat node (`PathNodes_Erase 0x7AA5C0`), so the route starts in the vehicle [verified, emu].
+- The subpath record's `+0x00` points at the subpath's **last** node; neighbouring subpaths share the joint node [verified, emu].
+- Meanings [inferred from option names and the post-pass writers in §10.3]: `0x80` wade (shallow water on foot), `0x100` ocean swim, `0x200` frozen pond (pass 15 `0x64A950` reads it and turns it into `0x400` under its option gate), `0x800` boat leg (read by pass 11 `0x64BBD0`), `0x1000`/`0x2000` the UFO leg of a car route, `0x40` "no stroller here" (written by pass 8 `0x643210` on world nodes and pass 17 on portals). `+0x38` (leg class) steers only the post passes (§10.3).
+- CopyNodes reads bit 0 and bit 1 of the **same** node (route node flags `0x10` / `0x20`), not the previous node as §10.3 says [verified, emu: `route_copy_nodes.py`].
+
+This also answers the offline half of ledger I-93-6 for these inputs: the splitter's `PathType` choice is fully determined by node type, kind, the bits above and the options.
+
+### 11.2 F-4: where world-node y = -100 is resolved (closed for the route build; consumer use is F-4b)
+
+- **Every planner node carries y = -100, not only world nodes** [verified, disassembly]: the world records (`0x656550`), the lot-path writer `LotPath_ToWorldAndEdgeFlags 0x62F140` (stores x, -100, z per node) and the node builder at `0x62A662` (x, -100, z, level = low nibble - 4) all use the constant. Only the start and goal nodes get a terrain height (§3).
+- **Nothing between the planner and the route node resolves it**: no post pass, the splitter or CopyNodes writes y (§10.3, re-checked: pass 16 `0x64C7C0` samples terrain height `0xC6A250` per node into its own temporary list "TempPathListTH" and its body writes no node field) [verified, disassembly; pass 16's callees were not re-read].
+- **CopyNodes copies y as it is and uses it** [verified, emu: 303 node arrays, 16/19 blocks, the 3 missed are the null-world exit, the same-point helper `0x819680` and vector growth]: each 48-byte route node is `{x, y, z, x}`, the unit direction to the next node and the segment length are computed over **x, y and z**, `+0x24` is the running length, and the path total goes to vtable slot `+0x130`. A segment from a start node at terrain height h to the first planner node at -100 therefore gets a length of at least `100 + h` metres and a direction pointing steeply down.
+- So y = -100 is never resolved on the build side; route nodes keep it. Whether a consumer uses the 3D length or direction (follow progress, `Route_UpdateLengths 0x750260`, walk-or-run thresholds, docs/93 §6) is the remaining question, now **F-4b**: read a planned route's first two 48-byte nodes (y, `+0x20`) and the path length against the 2D sum. Two outcomes: lengths include about 2 x (100 + h) m (a real inflation every consumer sees) or the start/goal heights are also -100 at that point (then §3's "terrain height for start/goal" is wrong) [inferred; the static reading of §3 favours the first].
+
+### 11.3 F-13: edge-byte-1 and byte-2 costs against §10.1 (closed)
+
+`RouteCost_Mode1 0x674E40` ran on real edges of three worlds, R built in emulator memory exactly as the loader keeps it (`--mem-image`), against a model written from §10.1 as text (`world_cost_mode1.py`). Each world: 3,010 cases, about 40% byte-1 and 30% byte-2 edges, the rest bytes 3, 5, 6, 7 and heuristic calls; random context flags (bits 1, 2, 4, 8, `0x10`, `0x20`, `0x80`, `0x100`, `0x200`), hubs, lot-edge groups and group sets, parents, blocked targets, type-`0x15` targets, circle, tuning values and point/polygon test answers.
+
+| world | waypoints | byte-1 / byte-2 edges | cases | result |
+|---|---|---|---|---|
+| Sunset Valley (`game-copy/worlds`) | 39,265 | 13,296 / 13,296 | 3,010 | 3,010 pass |
+| Bridgeport (read in place) | 35,313 | 12,970 / 12,970 | 3,010 | 3,010 pass |
+| Isla Paradiso (read in place) | 43,942 | 15,658 / 15,658 | 3,010 | 3,010 pass |
+
+[verified, emu] Every real-end block of the function ran (74/110; not reached: the 32 blocks of the virtual water branch from `0x675417`, which need G, and four unreachable unsigned fix-ups after `fild` of a chunk coordinate). Bit-exact float32 results once the tuning values are float32. This confirms §10.1 steps 1-12 for real ends, including: the hub-out group test against the **parent**, the parent's in-chunk offsets with the current chunk, the 5,000,000 return before any distance or circle step, the factor 30 and its flag 4/8 and `+0x14`/`+0x44` bypasses, `k <= 0` returning 0, the type-2/`0x15` point test only with a world manager, and the circle skipped for byte 3 only. What stays live is values, not logic: the real lot-edge groups (`W+0xA0`), the tuning (F-1) and the bits 1, 2, 4, 8 (F-11).
+
+### 11.4 World files
+
+The main checkout's `game-copy/worlds/` now holds only `Sunset Valley.world` (the 13 others of §10.4 are no longer there). The specs read any world in place through `TS3_WORLD`, so nothing has to be copied for this pass. For the default path and the `--survey` rerun of §10.4, Rodney can copy these (never into git; `game-copy/` is ignored), all under `<Steam library>\steamapps\common\The Sims 3\`:
+
+- `EP3\GameData\Shared\NonPackaged\Worlds\Bridgeport.world`
+- `EP10\GameData\Shared\NonPackaged\Worlds\IslaParadiso.world`
+- the rest of §10.4: `EP1\...\Worlds\China.world`, `Egypt.world`, `France.world`; `EP2\...\Twinbrook.world`; `EP5\...\AppaloosaPlains.world`; `EP6\...\Starlight Shores.world`; `EP7\...\Moonlight Falls.world`; `EP9\...\Sims University.world`; `EP11\...\Oasis Landing.world`; `GameData\Shared\NonPackaged\Worlds\GPE8_Future.world` and `SWE7UniversityTest.world`.
+
+### 11.5 Status of §7 after this pass
+
+Closed: F-3 (splitter meaning of `+0x0E` and `+0x38`), F-13 (edge-byte-1/2 costs), F-4 as asked (no pass resolves y; the route keeps -100). New: F-4b (does a consumer use the 3D length or direction; live read in §11.2). Still live: F-1, F-2, F-7, F-11, F-12; F-10 is answered in docs/107 §3. Ledger: docs/51 §51 (I-99-28 to I-99-33). Names: `PathNodes_Erase 0x7AA5C0`, `SubPaths_PushBack 0x81A0E0`, `IntSet_Find 0x526490`, `RoutePathNodes_Reserve 0x819B60`, appended to the symbols CSV.
