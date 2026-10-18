@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.27.0"
+#define TS3NATIVE_VERSION "0.28.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2522 int32 (v48).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2650 int32 (v49).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -911,8 +911,50 @@ struct Ts3nCounters {
     LONG snUa2Next[64];              // +0x2564, next frame: first call-preceded exe address above the return slot (heuristic)
     LONG snUa2N[64];                 // +0x2664
     LONG snUa2Other;                 // +0x2764, keys past 64
+    // v49 (0.28.0): [RouteSnap] Lots=replay, per-lot footprints and quadtrees by ordered leaf replay into a clone, audit
+    // only (replay.cpp, docs/94 §11 design B, §16)
+    LONG rpReady;                    // +0x2768, bit 0 replay on, bit 1 the consumer holds a clone, bit 2 consumer thread
+    LONG rpEpochs;                   // +0x276C, clones built (world event 7, epoch, overflow, divergence, fault)
+    LONG rpEpochFails;               // +0x2770, clone builds that failed (fault, unknown footprint class, shape)
+    LONG rpEpochUs;                  // +0x2774, sim time in clone builds (microseconds, summed)
+    LONG rpEpochMaxUs;               // +0x2778
+    LONG rpLots;                     // +0x277C, lots in the consumer's clone
+    LONG rpFps;                      // +0x2780, clone footprint blocks alive (records in flight included)
+    LONG rpKB;                       // +0x2784, our replay memory now (clone, footprint copies, payloads; KB)
+    LONG rpKBMax;                    // +0x2788
+    LONG rpRec[8];                   // +0x278C, records appended by type (RP_*: 1 INS, 2 REM, 3 STALE, 4 LOTS, 5 EPOCH, 6 AUDIT, 7 SYNC)
+    LONG rpDrop;                     // +0x27AC, records dropped on a full ring (clone rebuilt)
+    LONG rpRingMax;                  // +0x27B0, ring depth at a cut, max
+    LONG rpCopyUs;                   // +0x27B4, time in footprint copies (INS records and builds, all threads, summed)
+    LONG rpCopyFail;                 // +0x27B8, footprint copies refused (unknown class, invalid level after the forced build, shape caps, fault)
+    LONG rpUnknownVt;                // +0x27BC, last footprint vtable with no class row
+    LONG rpApplied[8];               // +0x27C0, records applied by type
+    LONG rpSkip[4];                  // +0x27E0, INS/REM not applied: Q not in the clone, lot stale (rebase pending), no footprint copy, no clone
+    LONG rpApplyUs;                  // +0x27F0, consumer time applying under +0x918 (summed)
+    LONG rpApplyMaxUs;               // +0x27F4, longest hold
+    LONG rpLockWaitUs;               // +0x27F8, consumer time waiting for +0x918
+    LONG rpLag;                      // +0x27FC, records behind the head after a drain, max
+    LONG rpRebaseLots;               // +0x2800, lots rebased or removed at cuts
+    LONG rpRebaseUs;                 // +0x2804, sim time in rebase copies (summed)
+    LONG rpRebaseMaxUs;              // +0x2808
+    LONG rpSyncs;                    // +0x280C, SYNC checks (map buckets, entries, lot count)
+    LONG rpDiverge;                  // +0x2810, SYNC differences (clone rebuilt at the next cut)
+    LONG rpFaults;                   // +0x2814, faults while building, applying or freeing
+    LONG rpAudits;                   // +0x2818, lot audits (clone lot hash vs the live lot at the same record)
+    LONG rpMis;                      // +0x281C, lot audit mismatches (gate: 0)
+    LONG rpAuditUs;                  // +0x2820, sim time hashing live lots (summed)
+    LONG rpAuditMaxUs;               // +0x2824
+    LONG rpAuditWorkerUs;            // +0x2828, consumer time hashing clone lots (summed)
+    LONG rpGcFreed;                  // +0x282C, clone footprint blocks freed when no clone FME held them
+    LONG rpOrphanFme;                // +0x2830, clone FMEs met only in a tree leaf (not in the map; kept until the next epoch)
+    LONG rpCapOff;                   // +0x2834, 1 = switched off at ReplayCapMB
+    LONG rpPrebuilt;                 // +0x2838, Prebuild=1: lot graphs built at world event 7 (RoomGraph_FirstUse on each unbuilt lot)
+    LONG rpPrebuildFail;             // +0x283C, lots whose forced first use returned 0 or faulted
+    LONG rpPrebuildUs;               // +0x2840, sim time in the prebuild (summed over loads)
+    LONG rpPrebuildKB;               // +0x2844, process private bytes added by the last prebuild (KB; the game's lot graphs)
+    LONG rpSpare[72];                // +0x2848, v49 is 128 int32 (0x2768..0x2967, the size P4 reserved); v50 starts at 0x2968
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {48,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {49,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2113,6 +2155,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "values.cpp"
 #include "routesnap.cpp"
 #include "snap.cpp"
+#include "replay.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding

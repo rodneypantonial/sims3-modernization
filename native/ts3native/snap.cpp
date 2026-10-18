@@ -10,8 +10,8 @@
 //   grid   P's footprint grid P+0xDC (32-byte cells, records chained at +0x48), rows sorted by lot id, cell, key
 //   blend  world-builder layer 0 of the terrain blend map ([WM+0x54]+0x0C, vector +0x2C), decoded bytes (value copy, §9.4)
 //   tune   W+0x8C/+0x90 and the tuning block W+0x18+0x24..+0x63 (pvTune's fields)
-//   lots   per-lot footprints / quadtrees: a pluggable strategy (SpLotStrategy below; live default none: the design is open,
-//          P1 measured ~1,600 writer calls/s). The canonical lot image (SpBuildLot, what the audit compares with): key, lot
+//   lots   per-lot footprints / quadtrees: a pluggable strategy (SpLotStrategy below; default none; Lots=replay is design B of
+//          docs/94 §11 in replay.cpp, audit only, docs/94 §16). The canonical lot image (SpBuildLot, what the audit compares with): key, lot
 //          graph pointer, level base, built byte +0x8C, both transforms +0xA0..+0x11F, portal pointers (+0x44), add/remove
 //          list sizes, per level quadtree: pointer, +0x44, every leaf entry (leaf node, FootprintMapEntry, mask, footprint,
 //          footprint id). Not in it (lazy state or search outputs, §2.2 E16-E18): room records, polygon caches, Q pin
@@ -38,7 +38,7 @@ static_assert(offsetof(Ts3nCounters, spReady) == 0x20C0 && offsetof(Ts3nCounters
               offsetof(Ts3nCounters, spDoor) == 0x2180 && offsetof(Ts3nCounters, snSrc2) == 0x2198, "counters v47 layout (docs/registry.md)");
 enum { SP_R, SP_GCORE, SP_GHC, SP_BNM, SP_GRID, SP_BLEND, SP_TUNE, SP_LOTS, SP_IN };
 static const char* const kSpName[SP_IN] = {"R", "Gcore", "Gtiles", "bnm", "grid", "blend", "tune", "lots"};
-static const int kSpTile = 64, kSpTileMax = 64;  // cells per tile side; tiles per side kept in the dirty bitmap
+static const int kSpTile = 32, kSpTileMax = 64;  // cells per tile side (32: a footprint's box copies 10 KB, not 40; IP P3 run); tiles per side in the bitmap
 
 struct SpImg { volatile LONG refs; DWORD size, hash; DWORD pad; u64 key; u8 data[8]; };
 struct SpVer {
@@ -395,8 +395,8 @@ static int SpLotTable(const u8* p, SpBuf& out) {
 
 // --- dirty marks (SpNote: any thread) ---
 enum { SPD_EPOCH = 1, SPD_R = 2, SPD_G = 4, SPD_BNM = 8, SPD_BLEND = 16, SPD_LOTS = 32, SPD_GRID = 64, SPD_TILES = 128 };
-static const int kSpSet = 64, kSpKeys = 4096;
-struct SpKeyBox { u64 a, b; short x0, z0, x1, z1; };  // cells; x0 > x1 = empty slot
+static const int kSpSet = 64, kSpKeys = 16384, kSpProbe = 64;  // key map: IP's P3 run filled 4,096 x 16 (stale keys, no erase)
+struct SpKeyBox { u64 a, b; short x0, z0, x1, z1; };  // cells; x0 > x1 = free slot: x0 == 1 empty, x0 == 2 erased (tombstone)
 struct SpDirty {
     DWORD flags;
     int nPtr, nLot, nGrid;
@@ -433,17 +433,18 @@ static void SpMarkBox(int x0, int z0, int x1, int z1) {  // cells, inclusive
 static int SpCellOf(float v) { return v >= 0 && v < 1e7f ? (int)v >> 2 : -1; }  // 0x670750: trunc(v) >> 2, negative fails
 static SpKeyBox* SpKeySlot(u64 a, u64 b, bool add) {
     DWORD h = (DWORD)(a ^ (a >> 32) ^ b * 0x9E3779B1u ^ (b >> 32)) % kSpKeys;
-    for (int i = 0; i < 16; i++, h = (h + 1) % kSpKeys) {
+    SpKeyBox* freeSlot = NULL;
+    for (int i = 0; i < kSpProbe; i++, h = (h + 1) % kSpKeys) {
         SpKeyBox& e = g_spKeys[h];
-        if (e.x0 <= e.x1 && e.a == a && e.b == b) return &e;
-        if (e.x0 > e.x1) {
-            if (!add) return NULL;
-            e.a = a, e.b = b, e.x0 = 0x7FFF, e.z0 = 0x7FFF, e.x1 = -1, e.z1 = -1;  // filled by the caller
-            return &e;
-        }
+        if (e.x0 <= e.x1) { if (e.a == a && e.b == b) return &e; continue; }
+        if (!freeSlot) freeSlot = &e;
+        if (e.x0 == 1) break;  // empty: the key is not further on
     }
-    return NULL;
+    if (!add || !freeSlot) return NULL;
+    freeSlot->a = a, freeSlot->b = b, freeSlot->x0 = 0x7FFF, freeSlot->z0 = 0x7FFF, freeSlot->x1 = -1, freeSlot->z1 = -1;  // filled by the caller
+    return freeSlot;
 }
+static void SpKeyErase(SpKeyBox* e) { e->x0 = 2, e->x1 = 0; }  // 0x670510 cleared the key's cells: its record goes too
 static void SpKeysClear() { for (int i = 0; i < kSpKeys; i++) { g_spKeys[i].x0 = 1; g_spKeys[i].x1 = 0; } }
 
 // --- per-lot footprint / quadtree images: a pluggable strategy (docs/94 §11 design, §14 status) ---
@@ -463,6 +464,7 @@ struct SpLotStrategy {
     void (*note)(int site, const DWORD* slot);
     void (*begin)(SpVer* v, const SpVer* old, const u8* world, const SpDirty& d, const u64* lots, int n);
     const SpImg* (*image)(const SpVer* v, u64 key);
+    void (*pre)(int site, const DWORD* slot);  // every P1 site, any thread, before the dirty lock (replay.cpp's recorder)
 };
 static const SpLotStrategy kSpLotNone = {"none", NULL, NULL, NULL};
 static const SpLotStrategy* g_spLot = &kSpLotNone;
@@ -496,6 +498,7 @@ static void SpMarkPolygon(const DWORD* slot) {
 // from SnEnter (routesnap.cpp), every thread, before P1's own counting returns
 static void SpNote(int i, const DWORD* slot) {
     if (!g_spOn) return;
+    if (g_spLot->pre) g_spLot->pre(i, slot);
     const SnSite& s = kSn[i];
     SpLockD();
     __try {
@@ -517,8 +520,8 @@ static void SpNote(int i, const DWORD* slot) {
                     break;
                 case SL_HIGHCOST: SpMarkPolygon(slot); break;
                 case SL_MARKREMOVE: {
-                    const SpKeyBox* e = SpKeySlot(((u64)slot[2] << 32) | slot[1], ((u64)slot[4] << 32) | slot[3], false);
-                    if (e) SpMarkBox(e->x0, e->z0, e->x1, e->z1); else g_spD.flags |= SPD_TILES;  // no record: every tile
+                    SpKeyBox* e = SpKeySlot(((u64)slot[2] << 32) | slot[1], ((u64)slot[4] << 32) | slot[3], false);
+                    if (e) { SpMarkBox(e->x0, e->z0, e->x1, e->z1); SpKeyErase(e); } else g_spD.flags |= SPD_TILES;  // no record: every tile
                     break;
                 }
                 case SL_GBUILD: g_spD.flags |= SPD_R | SPD_G | SPD_TILES | SPD_BNM; break;
@@ -618,7 +621,13 @@ static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d
     take(SP_GCORE, (d.flags & SPD_G) != 0, SpBuildGCore, g);
     take(SP_BNM, (d.flags & SPD_BNM) != 0, SpBuildBnm, g);
     take(SP_BLEND, (d.flags & SPD_BLEND) != 0, SpBuildBlend, wm);
-    take(SP_TUNE, false, SpBuildTune, world);
+    {  // tune: re-read at every cut (72 bytes). W+0x8C has a play-time writer, IC_RouteManager_SetMinimumDistanceForCarTravel
+       // 0x74B500 -> 0x82A590 (P3 runs: 580/483 mismatches at +0x2), and the G-build path copies world+0x968/+0x970 at 0x829FE8
+        SpImg* t = SpBuildTune(world);
+        SpImg* o = ow ? ow[SP_TUNE] : NULL;
+        if (t && o && t->size == o->size && t->hash == o->hash && !memcmp(t->data, o->data, t->size)) { SpImgRel(t); v->w[SP_TUNE] = SpImgRef(o); }
+        else { v->w[SP_TUNE] = SpKeep(t, o); k.spCopies[SP_TUNE]++; }
+    }
     if (!old || (d.flags & SPD_GRID) || d.nGrid) {
         v->w[SP_GRID] = SpKeep(p ? SpBuildGrid(p, old ? old->w[SP_GRID] : NULL, old && !(d.flags & SPD_GRID) ? d.grid : NULL, d.nGrid)
                                  : NULL, old ? old->w[SP_GRID] : NULL);
@@ -884,6 +893,7 @@ static u8 SpDoorMsg(DWORD lo, DWORD hi) {
     }
 }
 
+static bool ApplyReplay(const wchar_t* ini);  // replay.cpp: [RouteSnap] Lots=replay
 // [RouteSnap] Enabled=1 (after ApplyRouteSnap, which installs P1's sites for Count=1 or Enabled=1)
 static bool ApplySnapImages(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
@@ -902,6 +912,7 @@ static bool ApplySnapImages(const wchar_t* ini) {
     const bool part = !(k.snReady & 1) || k.snSkipped || k.snIcSlots != SN_IC_N;
     Log("%s route snapshot images: Mode=%ld CutMs=%lu AuditEvery=%lu CapMB=%ld (P1 sites: %ld own, %ld shared, %ld skipped)",
         part ? "PART" : "OK  ", k.spMode, g_spCutMs, g_spAuditEvery, g_spCapBytes >> 20, k.snHooks, k.snShared, k.snSkipped);
+    ApplyReplay(ini);
     return true;
 }
 

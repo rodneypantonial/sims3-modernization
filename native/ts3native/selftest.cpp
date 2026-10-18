@@ -4,6 +4,7 @@
 #include <assert.h>
 #include "savecompress-fake.h"
 #include "snap-fake.h"
+#include "replay-fake.h"
 
 static int __cdecl Hook() { return 7; }
 
@@ -5822,10 +5823,10 @@ static void TestSnapImages() {
     DWORD* s = SfSlot();
     s[1] = 0x77, s[3] = 0x88, s[5] = (DWORD)(uintptr_t)vec;
     SnEnter(22, s);
-    assert(g_spD.tiles[0] == 3 && !(g_spD.flags & SPD_TILES));  // cells 1-76 x 1-6 -> tiles (0,0), (1,0)
+    assert(g_spD.tiles[0] == 7 && !(g_spD.flags & SPD_TILES));  // cells 1-76 x 1-6 -> 32-cell tiles (0,0), (1,0), (2,0)
     memset(g_spD.tiles, 0, sizeof(g_spD.tiles));
     SnEnter(23, s);
-    assert(g_spD.tiles[0] == 3);
+    assert(g_spD.tiles[0] == 7);  // the key is erased with it (a second remove of it marks every tile)
     s[1] = 0x99;  // a key never stamped: every tile
     SnEnter(23, s);
     assert(g_spD.flags & SPD_TILES);
@@ -6042,6 +6043,105 @@ static void TestRouteSnapP1b() {
     memset(&k.snReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, snReady));
 }
 
+// [RouteSnap] Lots=replay (replay.cpp, docs/94 §11 B, §16): random writer sequences through P1's stubs on the fake world of
+// replay-fake.h (random allocation addresses), replayed into the clone; at every cut the audit compares every lot's hash
+static void TestSnapReplay() {
+    Ts3nCounters& k = ts3native_counters;
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    long cuts = 0, steps = 0;
+    for (DWORD seed = 1; seed <= 4; seed++) {
+        RfSetup(seed);
+        RfCut();  // first cut: the clone
+        assert(k.rpEpochs >= 1 && g_rpClone && g_rpClone->nLots == g_rf.nLots && k.rpEpochFails == 0);
+        const LONG mis0 = k.rpMis, dv0 = k.rpDiverge, ep0 = k.rpEpochs;
+        for (int i = 0; i < 600; i++) {
+            RfStep();
+            steps++;
+            if (RfRnd(5) == 0) {
+                RfCut();
+                cuts++;
+                if (k.rpMis != mis0 || k.rpFaults) {
+                    printf("replay seed %lu step %d: audit mismatch %ld faults %ld diverge %ld epochs %ld\n", seed, i, k.rpMis - mis0, k.rpFaults, k.rpDiverge - dv0, k.rpEpochs - ep0);
+                    fflush(stdout);
+                }
+                assert(k.rpMis == mis0 && k.rpFaults == 0);
+            }
+        }
+        RfCut();
+        assert(k.rpMis == mis0 && g_rpTail == g_rpPub && k.rpDiverge == dv0 && k.rpEpochs == ep0);  // no rebuild needed either
+        RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
+        RfCut();
+        assert(k.rpMis > mis0);
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+    }
+    assert(k.rpRec[RP_INS] > 1000 && k.rpApplied[RP_REM] > 500 && k.rpRebaseLots > 0 && k.rpGcFreed > 0 && k.rpRec[RP_STALE] > 0 &&
+           k.rpSkip[RPS_NOQ] + k.rpSkip[RPS_STALE] > 0 && k.rpAudits > 1000 && g_rfEnsure > 0 && k.rpSyncs > 0);
+    // the consumer thread: the same sequences drained by RpThread (lock taken through g_spAcq), audits equal
+    {
+        RfSetup(7);
+        g_rpThreaded = true;
+        g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+        g_rpStop = 0;
+        HANDLE th = CreateThread(NULL, 0, RpThread, NULL, 0, NULL);
+        assert(th);
+        const LONG mis0 = k.rpMis, a0 = k.rpAudits;
+        auto wait = [] { for (int w = 0; w < 5000 && g_rpTail != g_rpPub; w++) Sleep(1); assert(g_rpTail == g_rpPub); };
+        RpCut(g_rf.world);
+        wait();
+        for (int i = 0; i < 300; i++) {
+            RfStep();
+            if (RfRnd(5) == 0) { RpCut(g_rf.world); wait(); }  // the sim waits only in the test (it checks each audit)
+        }
+        RpCut(g_rf.world);
+        wait();
+        assert(k.rpMis == mis0 && k.rpAudits > a0 + 50 && k.rpFaults == 0);
+        g_rpStop = 1;
+        SetEvent(g_rpEvent);
+        WaitForSingleObject(th, 5000);
+        CloseHandle(th), CloseHandle(g_rpEvent);
+        g_rpThreaded = false;
+        RfTeardown();
+        assert(g_rpBytes == 0);
+    }
+    // world event 7 builds the clone on the sim at once (+0x918 taken) and publishes it; with Prebuild=1 every unbuilt lot the
+    // table accepts gets its first use before (the fake first use sets the built byte; lot 0x101 plays the active lot)
+    RfSetup(5);
+    struct Fu {
+        static char __fastcall FirstUse(const u8*, void*, u8* g, DWORD) { g[0x8C] = 1; return 1; }
+        static char __fastcall Contains(const u8*, void*, DWORD lo, DWORD) { return lo != 0x101; }
+    };
+    g_rpFirstUse = Fu::FirstUse, g_rpContains = Fu::Contains, g_rpPrebuild = true;
+    for (int i = 0; i < g_rf.nLots; i++) g_rf.lots[i][0x10 + 0x8C] = (u8)(i % 2);  // lots 0x100, 0x102, 0x104 unbuilt
+    DWORD* s = RfSlot();
+    s[2] = 7;
+    const LONG e0 = k.rpEpochs, pb0 = k.rpPrebuilt;
+    SpNote(SN_WEV, s);
+    assert(k.rpEpochs == e0 + 1 && g_rpPub == g_rpHead && g_rpHead == 1);
+    assert(k.rpPrebuilt == pb0 + 3 && g_rf.lots[0][0x10 + 0x8C] == 1 && g_rf.lots[1][0x10 + 0x8C] == 1);  // 0x101 was built already
+    g_rpPrebuild = false, g_rpFirstUse = (RpFirstUseFn)(uintptr_t)0x0063D2F0, g_rpContains = (RpContainsFn)(uintptr_t)0x00628A90;
+    RpDrain(false);
+    assert(g_rpClone && g_rpTail == 1);
+    // W1's own child recursion (return 0x665F87) is not recorded: the replayed parent inserts its children
+    const LONG ins0 = k.rpRec[RP_INS];
+    s = RfSlot();
+    s[-2] = (DWORD)(uintptr_t)RfQOf(0, 0), s[1] = (DWORD)(uintptr_t)g_rf.fps[1], s[0] = 0x00665F87;
+    SnEnter(0, s);
+    assert(k.rpRec[RP_INS] == ins0);
+    RfTeardown();
+    assert(g_rpBytes == 0);
+    printf("snap replay: %ld cuts over %ld writes on 4 seeds (random allocation addresses): clone == live at every cut (%ld lot audits, "
+           "%ld rebased lots, %ld syncs, %ld rebuilds after divergence), unrecorded insert found, consumer thread ok, event 7 prebuild + clone ok, memory back to 0\n", cuts, steps,
+           k.rpAudits, k.rpRebaseLots, k.rpSyncs, k.rpDiverge);
+    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
+    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
+    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_rtSimTidSlot = savedSim;
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -6097,6 +6197,7 @@ int main() {
     TestRouteSnap();
     TestSnapImages();
     TestRouteSnapP1b();
+    TestSnapReplay();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();
