@@ -3451,3 +3451,26 @@ address,name,type,comment
 0x00752C20,Route_HandPathsToSteering,function,"[verified: decompiled] fastcall(route): follower's steering component takes the path list when route+0x141; sets route+0x60 (docs/87 I-87-11) <docs/93>"
 0x00751FF0,Route_GenerateDestinationCandidates,function,"[verified: decompiled] Calls each destination object's vtable +0x10 (candidate / non-candidate lists, result codes); an obstructing object id -> mType 16, blocker type 3 <docs/93>"
 0x0075D4B0,Route_ctor,function,"[verified: disassembly] native route object ctor (vtables 0xFD7AF4/0x1053988/0xFF39F8); writes the replan counter +0x1F4 <docs/93>"
+0x00657C50,PathPlannerWorld_ctor,function,"[verified: decompile] 0x198-byte world planner at [world+0x960], vtable 0xFED364; embedded PathContainer at +0x18 <docs/91>"
+0x00654060,PathPlannerWorld_Init,function,"[verified: call args at 0x829FC4..0x829FE3] thiscall(W)([world+0x964], P, R=world+0x54, G=world+0x8C); field roles [unverified] <docs/91>"
+0x00829C00,RoutingWorld_GetWorldPlanner,function,[verified: disassembly] Returns [world+0x960] when world+0x974 is set <docs/91>
+0x0066CD30,RTData_ctor,function,[verified: called with ecx = world+0x54 from 0x82F9FA] Packed waypoint grid R <docs/91>
+0x0066CD70,RTData_Clear,function,[verified: decompile] Frees chunk offsets and records <docs/91>
+0x0066D110,RTData_Load,function,"[verified: decompile] Reads resource type 0x05CD4BB3 (w, h, chunk offsets, records) under world+0x918 <docs/91>"
+0x0066CC30,RTData_Save,function,[unverified: role inferred] References type 0x05CD4BB3; called from RoutingWorld_LockedOp_Save <docs/91>
+0x0066CB90,RTData_WaypointSurfaceClass,function,[verified: decompile] Byte 2 of a waypoint record from its type or the terrain type at the point (0xC6C0C0) <docs/91>
+0x0066CE10,RTData_BuildComponents,function,"[verified: decompile] ""Routing/seeds"" flood fill, one component byte per waypoint <docs/91>"
+0x008349C0,RoutingWorld_BuildWorldRoutingData,function,[unverified: role inferred] Street/footpath chunks to R (0x810720) and water grid build (0x6734A0); save and BuildRoutingData <docs/91>
+0x00671E30,WaterGrid_ctor,function,[verified: called with ecx = world+0x8C from 0x82FA05] Water/cell grid G <docs/91>
+0x006734A0,WaterGrid_Build,function,[unverified: role inferred from callees] Builds G from heightmap, lots and roads; from 0x8349C0 and OnExitBuildBuy <docs/91>
+0x006729D0,WaterGrid_BuildCells,function,"[unverified: role inferred] ""Routing/lowBridges"", PassabilityMap, heightmap reads <docs/91>"
+0x0066D850,WaterGrid_CellIndex,function,[verified: decompile] Cell index from world origin WM+0xB4/+0xB8 with 4-unit cells <docs/91>
+0x0066DA10,WaterGrid_IsWaterCell,function,[verified: decompile] Cell byte non-zero and not 0x7F <docs/91>
+0x00670510,WaterGrid_MarkA,function,[unverified: role inferred] Writes the G+0x7C0 mark grids; from 0x62D9F0 <docs/91>
+0x00670750,WaterGrid_MarkB,function,[unverified: role inferred] Writes the G+0x7B0/+0x7C0 grids; from 0x6729D0 and 0x6733C0 <docs/91>
+0x0062D9F0,LotRouting_FootprintWaterMarks,function,[unverified: role inferred] Called by LotRouting_RemoveObjectFootprints; calls WaterGrid_MarkA twice <docs/91>
+0x0061AF40,AStarNode_Expand,function,[verified: vtable slot +0x2C of 0xFE9AD0/0xFEA080/0xFEABD0] Touches only AStarSearch_NodeState <docs/91>
+0x0061AC40,AStarStartNode_ctor,function,[unverified: name from slot pattern] Stores vtable 0xFE9AD0 <docs/91>
+0x0061B380,AStarGraphNode_ctor,function,"[verified: ""Routing/cAStarGraphNode/mNeighborNodes"" tag] Stores vtable 0xFEA080 <docs/91>"
+0x0061EB40,AStarGoalNode_ctor,function,[unverified: name from slot pattern] Stores vtable 0xFEABD0 <docs/91>
+0x00651DA0,LotRouting_LotEdgeWaypoints,function,[unverified: role inferred from use in ApplyLotUpdate] thiscall(W)(lot) edge waypoint list <docs/91>
