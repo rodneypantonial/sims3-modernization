@@ -80,3 +80,9 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| ip-slotro-ab | 07:10 (15:10) | 21.1 | PASS | PASS: profile 18 min, seed 12345 (rng-compare.ts) | 0 | 2236.7/1848.3/1484.9 -> 2458/2140.3/972.5 | asyncStarted +11495, asyncRefused +51, asyncCollected +11474, asyncDropped +18, asyncUs +117596249, asyncMaxUs +277666, asyncPumpUs +82329302, asyncPumpWaits +9521, asyncRefusedM1Pending +51, asyncSkipped +1, asyncBackoffs +21, asyncQueueMax +7 | Design SH A/B on an IP save (0.22.2): --ab slotenabledro, 18 min, 2-min slices, shadow on. Same pass criteria as bp-slotro-ab. |
+
+## 2026-10-18T07:32 UTC, build 90eeebc, jobs ip-ab-routeasync-rlog
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
