@@ -3725,3 +3725,11 @@ address,name,type,comment
 0x0074F3C0,RouteDestRadial_TypeId,function,[verified: returns 0x7216A82; slot 0 of vt_RadialRangeDestination 0x100423C (not a destructor)] <docs/106>
 0x00619EF0,Stub_Return1,function,[verified: returns 1; slot 0 of the footprint vtables (type query) and slot +0x40 of the Lot-type check in WorldManager_FindLotByIdTyped] <docs/106>
 0x0083F5F0,Stub_Return3,function,[verified: returns 3; slot 0 of 0xFEB848/0xFEB970 (type query)] <docs/106>
+0x00FEBB98,vt_FootprintIface_FEBBC0,data,[verified: second vtable of the private footprint 0xFEBBC0 (subobject at +4); stored next to it at 0x831FFB and 0x8326AF; 9 slots: +0/+4/+8/+0xC/+0x20 this-4 thunks, +0x10/+0x14 shared 0x80E410/0x807220, +0x18 empty ret, +0x1C FootprintIface_IsKind] <docs/109>
+0x00FEBCE8,vt_FootprintIface_FEBD10,data,[verified: second vtable of the lot floor footprint 0xFEBD10 (subobject at +4); stored at 0x807CB4; same slot layout as 0xFEBB98] <docs/109>
+0x00FEBE10,vt_FootprintIface_FEBE38,data,[verified: second vtable of the lot wall footprint 0xFEBE38 (subobject at +4); stored at 0x80B763; same slot layout as 0xFEBB98] <docs/109>
+0x00FEBBC0,vt_PrivateFootprint,data,"[verified: stored by RoutingWorld_AddPrivateFootprint 0x831FF4 and UpdateObjectFootprintCore 0x8326A8 (""Routing/PrivateFootprint"", docs/84)] <docs/109>"
+0x00FEBD10,vt_LotFloorFootprint,data,"[verified: stored by LotFloorFootprint_ctor 0x807C90, whose 11 callers are all in RoutingWorld_UpdateLotFloorFootprints with tag ""Routing/LotFloorFootprint""] <docs/109>"
+0x00FEBE38,vt_LotWallFootprint,data,"[verified: stored by LotWallFootprint_ctor 0x80B740, called twice from RoutingWorld_UpdateLotWalls with tags ""Routing/LotWallFootprintImpassable"" / ""...Passable""] <docs/109>"
+0x00807C90,LotFloorFootprint_ctor,function,[verified: stores vt_LotFloorFootprint at +0 and vt_FootprintIface_FEBD10 at +4; callers only RoutingWorld_UpdateLotFloorFootprints] <docs/109>
+0x0080B740,LotWallFootprint_ctor,function,[verified: stores vt_LotWallFootprint at +0 and vt_FootprintIface_FEBE38 at +4; callers only RoutingWorld_UpdateLotWalls 0x830AAA/0x830B19] <docs/109>

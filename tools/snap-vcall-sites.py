@@ -2,7 +2,14 @@
 
     python tools/snap-vcall-sites.py [--exe game-copy/bin/TS3W.exe] [--functions game-copy/analysis/functions.csv]
                                      [--depth 12] [--out native/ts3native/vcallsites.h]
+                                     [--extra-roots FILE] [--arm-thunk-prologues] [--list FILE] [--base HEADER]
     python tools/snap-vcall-sites.py --self-check
+
+Pass 2 (docs/109): --extra-roots adds roots from a file (one `0xADDR name` per line, # comments) to the built-in ROOTS.
+An extra root that functions.csv lacks (a vtable-only function Ghidra never made) is read to its first ret/int3 or
+outgoing jmp, capped at the next functions.csv entry. --arm-thunk-prologues keeps the sites in the first 16 bytes of
+those csv-less extra roots (vtable thunks: no detour relocates them; the arm-time byte check still applies).
+--list writes one tab-separated row per site (site, len, call/jmp, function, name, hops, root, pass1/new vs --base).
 
 Direct-call closure (E8 calls and direct jumps that leave the function) from the roots below, depth-limited and stopped at
 Lock_Acquire / Lock_Release / EA_AllocTagged like docs/91 §4. Every `FF /2` (call r/m32) and `FF /4` (jmp r/m32) in a closure
@@ -92,7 +99,32 @@ def self_check():
     assert decode_len(bytes([0xFF, 0x54, 0x24, 0x10])) == 4  # call [esp+0x10]
     assert decode_len(bytes([0xFF, 0x92, 1, 2, 3, 4])) == 6  # call [edx+disp32]
     assert decode_len(bytes([0xFF, 0x30])) is None           # push [eax]
+    assert parse_roots(["# c", "0x61E500 QuadTreeCellAStar x", "", "4F65B0"]) == {0x61E500: "QuadTreeCellAStar x", 0x4F65B0: "root 0x4F65B0"}
+    code = bytes([0x83, 0xE9, 0x04, 0xFF, 0x60, 0x08, 0xCC, 0x90])  # sub ecx,4; jmp [eax+8]; int3
+    assert linear_end(lambda a, n: code[a - 0x1000:a - 0x1000 + n], 0x1000, 0x2000) == 0x1006
     print("snap-vcall-sites self-check ok")
+
+
+def parse_roots(lines):
+    """extra roots: `0xADDR [name]` per line, # comments"""
+    out = {}
+    for ln in lines:
+        ln = ln.split("#", 1)[0].strip()
+        if ln:
+            a, _, n = ln.partition(" ")
+            out[int(a, 16)] = n.strip() or "root 0x%X" % int(a, 16)
+    return out
+
+
+def linear_end(read, r, cap):
+    """end of a csv-less function: after its first ret/int3 or a jmp that leaves it, at most cap"""
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    for ins in md.disasm(read(r, cap - r), r):
+        e = ins.address + ins.size
+        if ins.mnemonic in ("ret", "int3") or ins.mnemonic == "jmp" and not (
+                ins.op_str.startswith("0x") and r <= int(ins.op_str, 16) < cap):
+            return e
+    return cap
 
 
 def main():
@@ -101,10 +133,19 @@ def main():
     ap.add_argument("--functions", default=os.path.join(REPO, "game-copy", "analysis", "functions.csv"))
     ap.add_argument("--depth", type=int, default=12)
     ap.add_argument("--out", default=os.path.join(REPO, "native", "ts3native", "vcallsites.h"))
+    ap.add_argument("--extra-roots")
+    ap.add_argument("--arm-thunk-prologues", action="store_true")
+    ap.add_argument("--list")
+    ap.add_argument("--base", default=os.path.join(REPO, "native", "ts3native", "vcallsites.h"))
     ap.add_argument("--self-check", action="store_true")
     a = ap.parse_args()
     if a.self_check:
         return self_check()
+    extra = {}
+    if a.extra_roots:
+        with open(a.extra_roots, encoding="utf-8") as f:
+            extra = {r: n for r, n in parse_roots(f).items() if r not in ROOTS}
+    roots = {**ROOTS, **extra}
     read = load_pe(a.exe)
     funcs, names = [], {}
     with open(a.functions, newline="") as f:
@@ -114,13 +155,18 @@ def main():
             names[e] = r["name"]
     funcs.sort()
     starts = [e for e, _ in funcs]
-    missing = [hex(r) for r in ROOTS if r not in names]
-    for r in ROOTS:  # a root functions.csv lacks (0x80E610, a slot target inside a Ghidra range): up to the next entry
+    missing = [hex(r) for r in roots if r not in names]
+    thunks = set()  # csv-less extra roots
+    for r in sorted(roots):  # a root functions.csv lacks (0x80E610, a slot target inside a Ghidra range): up to the next entry
         if r not in names:
             i = bisect.bisect_right(starts, r)
-            funcs.insert(i, (r, starts[i] if i < len(starts) else r + 0x100))
+            end = starts[i] if i < len(starts) else r + 0x100
+            if r in extra:
+                end = linear_end(read, r, end)
+                thunks.add(r)
+            funcs.insert(i, (r, end))
             starts.insert(i, r)
-            names[r] = ROOTS[r]
+            names[r] = roots[r]
     stop = STOP
     hooks = set()
     frida = os.path.join(REPO, "tools", "frida")
@@ -140,7 +186,8 @@ def main():
 
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     md.skipdata = True
-    depth = {r: 0 for r in ROOTS if r in names}
+    depth = {r: 0 for r in roots if r in names}
+    origin = {r: r for r in depth}  # the root each function was first reached from
     queue = list(depth)
     sites, skipped = {}, {"prologue": 0, "hook": 0}
     while queue:
@@ -156,12 +203,13 @@ def main():
                     continue
                 if t in names and t not in stop and t not in depth and depth[fe] < a.depth:
                     depth[t] = depth[fe] + 1
+                    origin[t] = origin[fe]
                     queue.append(t)
                 continue
             n = decode_len(b)
             if n is None or n != len(b):
                 continue
-            if ins.address - fe < 16:
+            if ins.address - fe < 16 and not (a.arm_thunk_prologues and fe in thunks):
                 skipped["prologue"] += 1
             elif near_hook(ins.address, n):
                 skipped["hook"] += 1
@@ -170,7 +218,10 @@ def main():
     calls = sum(1 for b, _ in sites.values() if (b[1] >> 3 & 7) == 2)
     with open(a.out, "w", newline="\n") as o:
         o.write("// Generated by tools/snap-vcall-sites.py (do not edit): indirect call/jmp sites of the routing closure for the\n")
-        o.write(f"// [ProbeSnap] int3 sampler (vcall.cpp). {len(depth)} functions within {a.depth} direct-call hops of {len(ROOTS)} roots,\n")
+        o.write(f"// [ProbeSnap] int3 sampler (vcall.cpp). {len(depth)} functions within {a.depth} direct-call hops of {len(roots)} roots,\n")
+        if extra:
+            o.write(f"// incl. {len(extra)} extra roots from {os.path.basename(a.extra_roots)}"
+                    f"{' (thunk prologues armed)' if a.arm_thunk_prologues else ''},\n")
         o.write(f"// {len(sites)} sites ({calls} call, {len(sites) - calls} jmp); skipped {skipped['prologue']} in function prologues,\n")
         o.write(f"// {skipped['hook']} near docs/68 or Frida script addresses. Row: address, length, instruction bytes (checked before arming).\n")
         o.write("static const VcSiteDef kVcSites[] = {\n")
@@ -178,6 +229,19 @@ def main():
             b = sites[s][0]
             o.write("    {0x%06X, %d, {%s}},\n" % (s, len(b), ", ".join("0x%02X" % x for x in b)))
         o.write("};\n")
+    if a.list:
+        base = set()
+        if os.path.exists(a.base):
+            with open(a.base, encoding="utf-8") as f:
+                base = {int(m.group(1), 16) for m in re.finditer(r"^\s*\{0x([0-9A-F]+),", f.read(), re.M)}
+        with open(a.list, "w", newline="\n") as o:
+            o.write("# site\tlen\tkind\tfunction\tname\thops\troot\tvs-base\n")
+            for s in sorted(sites):
+                b, fe = sites[s]
+                o.write("0x%06X\t%d\t%s\t0x%06X\t%s\t%d\t0x%06X %s\t%s\n" % (
+                    s, len(b), "call" if (b[1] >> 3 & 7) == 2 else "jmp", fe, names.get(fe, "?"), depth[fe],
+                    origin[fe], roots[origin[fe]], "pass1" if s in base else "new"))
+        print(f"wrote {a.list} ({sum(1 for s in sites if s not in base)} sites not in {os.path.basename(a.base)})")
     print(f"{len(depth)} functions, {len(sites)} sites ({calls} call), skipped {skipped}, roots not in functions.csv: {missing or 'none'}")
     print(f"wrote {a.out}")
 
