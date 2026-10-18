@@ -7240,5 +7240,588 @@
       }
     ],
     "expect": "no crash; crowd_go sends 30+ Sims each wave; no Sim stuck at the end (profile stuck list)"
+  },
+  {
+    "id": "rare-world-walk",
+    "bug": "none (probe coverage): docs/117 §2.11, walking and routing in another world (University campus, a vacation world) after a real trip",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-19): never run. Run by profile.travel (profile-world.ts --travel: save-matrix travel case with --stay first), so it runs in the destination world. World-neutral: no home lot used (on a vacation or at University the household's home may be in the other world). 'far' = the community lot farthest from the active Sim, so the second walk crosses back. spawn_sims needs a non-active household with a home lot in this world (optional)",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "log: season, weather, moon, hour"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "note": "walk to the farthest community lot"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "note": "and to the lot farthest from there"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 60,
+        "optional": true,
+        "note": "the game's own visit (car, bike or walk, the game picks)"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "plan only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 6
+        },
+        "waitS": 20,
+        "optional": true
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: who is in this world"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10,
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; the walks finish in the destination world (the probe log covers campus or vacation-world routing)"
+  },
+  {
+    "id": "rare-owned-vehicles",
+    "bug": "none (probe coverage): docs/117 §2.12, driving an owned car and riding an owned bike to the farthest lot and home (vehicle legs, parking, get in / out)",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-19): never run. own_vehicle makes the cheapest car from the parking space purchase list (ParkingSpace.sPurchasableVehicleInfo), owner lot = home, into the Sim's inventory (else placed), preferred vehicle; sim_visit_lot {vehicle: true} reserves it before the game's visit interaction, as CarOwnable.VisitCommunityLot does. The game still decides walk vs drive by the planner's path type; the result's can_drive says if the Sim may drive (teens need a licence with Generations). Bikes are not allowed in worlds with special car rules (Vehicle.WorldHasSpecialCarRules)",
+    "steps": [
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "car"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far",
+          "vehicle": true
+        },
+        "waitS": 90,
+        "note": "drive to the farthest community lot"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "plan with the car owned"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "vehicle": true
+        },
+        "waitS": 75,
+        "note": "drive home"
+      },
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "bike"
+        },
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far",
+          "vehicle": true
+        },
+        "waitS": 90,
+        "optional": true,
+        "note": "ride the bike there"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "vehicle": true
+        },
+        "waitS": 75,
+        "optional": true,
+        "note": "and home"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: occult, vehicle, household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; own_vehicle returns a CarOwnable subtype with where inventory or placed; the Sim drives (car leg in the probe log) to the far lot and back"
+  },
+  {
+    "id": "rare-stroller",
+    "bug": "none (probe coverage): docs/117 §2.13, a stroller walk with a toddler (stroller path type, follower routing)",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-19): never run. make_sim adds a random toddler to the household of the lot the active Sim stands on (the active home at save load; household cap 8). The stroller is the first catalog product named *stroller* (Generations), owner lot home, in the Sim's inventory or placed. stroll queues Stroller.GoOnStrollSocial with that stroller (the public variant, no Sim picker): a walk to a lot 0..360 m away for about 2 Sim hours. A baby instead of a toddler lies on the floor when made (Pregnancy has the mother hold it), so toddler",
+    "steps": [
+      {
+        "cmd": "make_sim",
+        "args": {
+          "age": "Toddler"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "stroller"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "stroll",
+        "args": {},
+        "waitS": 150,
+        "note": "stroll with the toddler"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45,
+        "optional": true
+      },
+      {
+        "cmd": "make_sim",
+        "args": {
+          "age": "Baby"
+        },
+        "waitS": 10,
+        "optional": true,
+        "note": "second child, for a second stroll"
+      },
+      {
+        "cmd": "stroll",
+        "args": {},
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "sim_details",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: occult, vehicle, household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; stroll queued true; the Sim pushes the stroller off the home lot and back (stroller path in the probe log)"
+  },
+  {
+    "id": "rare-horse-ride",
+    "bug": "none (probe coverage): docs/117 §2.14, riding a horse across a world that is not Appaloosa Plains (mounted routing, car planning off)",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-19): never run. No world check found for horses in the scripts (only EP5 installed; apartments refuse pet adoption) [verified in the scripts, not live]. make_sim {species: Horse} = Sim.MakePet at the active Sim's position: joins the household of that lot (cap 6 pets), liking 50 with the active Sim (Mount needs 5 / 10). ride queues Mount, then Terrain.RideHere (tests-skipping definition) to the goal",
+    "steps": [
+      {
+        "cmd": "make_sim",
+        "args": {
+          "species": "Horse",
+          "age": "Adult"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "ride",
+        "args": {},
+        "waitS": 30,
+        "note": "mount"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "ride",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "ride to the farthest community lot"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "plan while mounted"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "ride",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 75,
+        "note": "ride home"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 45,
+        "optional": true,
+        "note": "refused while mounted (logged)"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: occult, vehicle, household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; the second ride call answers ride: true (mounted); the horse and rider reach the far lot and home"
+  },
+  {
+    "id": "rare-zombies",
+    "bug": "none (probe coverage): docs/117 §2.15, full-moon zombies walking (zombie walk style, grave rise near the active Sim, slow crowd)",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-19): never run. Needs profile.noEnv (the guard moves a full moon). The game's own wave is LunarCycleManager.TriggerLunarEvents (private static, sunset alarm): on moon phase 0 it gives 2 townies the Zombie buff and starts the hourly 20% spawn alarm. zombies {spawn} does what PossiblySpawnZombie does without the roll (townies that pass IsZombifiable, instantiated on the active lot, BeReanimatedSolo); zombies {spawned: true} buffs the spawn_sims Sims. Our zombies are not in the sunrise list: they stay zombies until the game closes",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "fall",
+          "weather": "fog",
+          "weather_hours": 12,
+          "moon_phase": 0,
+          "hour": 22
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "log: season, weather, moon, hour"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Sims3.Gameplay.Controllers.LunarCycleManager.TriggerLunarEvents"
+        },
+        "waitS": 10,
+        "optional": true,
+        "note": "the game's own full-moon picks and spawn alarm"
+      },
+      {
+        "cmd": "zombies",
+        "args": {
+          "spawn": 4,
+          "target": "home"
+        },
+        "waitS": 45,
+        "note": "4 townies rise near the active Sim and walk to the home lot"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 6
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "zombies",
+        "args": {
+          "spawned": true,
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "the spawned Sims turn zombie and shamble to the far lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 75
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: zombies out tonight"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; zombies lists risen townies and buffed spawned Sims with walking > 0"
+  },
+  {
+    "id": "rare-flight-broom",
+    "bug": "none (probe coverage): docs/117 §2.16, fairy flight (FairyRun walk style) and a witch flying her broom to the farthest lot",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-19): never run. Fairy flight is no route mode: SimWalkStyleRules picks the FairyRun walk style for a fairy's run [verified in the scripts]; the ICanFly interaction is an animation in place (FairyMagic 4). The broom: OccultWitch setup grants the hidden inventory broom; own_vehicle {kind: broom} calls GrantWitchTraitBroom(true) again (no-op when there is one) and reserves it; brooms count as bikes for Sim.GetVehicle. Fairy plus witch on one Sim as in rare-occult-walks (AddOccultType may refuse the mix, logged)",
+    "steps": [
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "@sim.OccultManager.AddOccultType",
+          "args": [
+            "Fairy",
+            true,
+            false,
+            false
+          ]
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_skill",
+        "args": {
+          "skill": "FairyMagic",
+          "level": 4
+        },
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "me",
+          "interaction": "fly"
+        },
+        "waitS": 15,
+        "optional": true,
+        "note": "ICanFly (pie menu label match 'fly'; in place)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "note": "fairy run"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "@sim.OccultManager.AddOccultType",
+          "args": [
+            "Witch",
+            true,
+            false,
+            false
+          ]
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "broom"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far",
+          "vehicle": true
+        },
+        "waitS": 90,
+        "note": "broom flight to the farthest lot"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "vehicle": true
+        },
+        "waitS": 75,
+        "note": "and home"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: occult, vehicle, household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; own_vehicle answers a MagicBroom subtype; the Sim flies the broom (vehicle leg in the probe log)"
   }
 ]
