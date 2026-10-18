@@ -122,7 +122,33 @@ Profile time 51 min plus two trips (~30 min each); with loads about 2.5 hours.
 
 | Job | Date (UTC) | Build | Ran | Steps failed | New sites vs bp-snap-probe2 | Writer counters (p1b) | Notes |
 |---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| bp-rare-winter-pond | 2026-10-18 17:00 | tested | PASS 7.9 min | 2/15 (@route.Replan TargetException) | not analysed yet | - |  |
+| bp-rare-thunderstorm | 17:07 | tested | PASS 7.8 min | 0/11 | not analysed yet | - |  |
+| bp-rare-fullmoon-werewolf | 17:15 | tested | PASS 9.8 min | 0/13 | not analysed yet | - |  |
+| bp-rare-route-bits | 17:25 | tested | PASS 7.7 min | 12/29 (all Replan calls) | not analysed yet | - | **void**: every replan failed, the option bits were never exercised |
+| bp-rare-ghost-walk | 17:33 | tested | PASS 7.7 min | 1/9 (Replan) | not analysed yet | - |  |
+| bp-rare-occult-walks | 17:41 | tested | PASS 9.7 min | 1/14 (Replan) | not analysed yet | - |  |
+| bp-rare-death-walk | 17:51 | tested | PASS 7.8 min | 0/10 | not analysed yet | - |  |
+| bp-rare-big-crowd | 17:59 | tested | PASS 9.9 min | 0/9 | not analysed yet | - |  |
+| ip-rare-ip-water | 18:09 | tested | PASS 7.7 min | 5/17 (Replan) | not analysed yet | - |  |
+| sv-rare-route-bits | 18:16 | tested | PASS 7.8 min | 12/29 (all Replan calls) | not analysed yet | - | **void**, as bp |
+| sv-rare-winter-pond | 18:24 | tested | PASS 7.7 min | 6/15 | not analysed yet | - | **void**: no pond point near the Sim in SV (go_here, sim_route_to, crowd_go) |
+| sv-rare-death-walk | 18:32 | tested | PASS 7.8 min | 0/10 | not analysed yet | - |  |
+| sv-rare-big-crowd | 18:40 | tested | PASS 9.7 min | 0/9 | not analysed yet | - |  |
+| bp-rare-winter-pond-p1b | 18:50 | snapp1b | PASS 7.8 min | 2/15 (Replan) | not analysed yet | not read yet |  |
+| bp-rare-death-walk-p1b | 18:58 | snapp1b | PASS 7.8 min | 0/10 | not analysed yet | not read yet | 23 possible stuck Sims listed (log only) |
+| bp-rare-big-crowd-p1b | 19:06 | snapp1b | PASS 9.8 min | 0/9 | not analysed yet | not read yet |  |
+| bp-rare-travel-university | 19:16 | tested | PASS 4.9 min | - | not analysed yet | - | trip home fix works live (docs/77 §2.3) |
+| uni-rare-world-walk | 19:21 | tested | PASS 9.7 min | 1/12 (Replan) | not analysed yet | - |  |
+| fr-rare-world-walk | 19:31 | tested | FAIL 2.8 min | - | not analysed yet | - | trip to France PASS, then agent `test_env` NullReferenceException (no SeasonsManager in vacation worlds); fixed in e519e07, rerun after an agent build |
+| bp-rare-owned-vehicles | 19:34 | tested | PASS 8.7 min | 1/11 (Replan) | not analysed yet | - |  |
+| bp-rare-stroller | 19:43 | tested | PASS 7.7 min | 4/9 | not analysed yet | - | **void**: no stroller or baby could be made (expansion content missing or household full) |
+| bp-rare-horse-ride | 19:51 | tested | PASS 7.8 min | 1/10 (Replan) | not analysed yet | - |  |
+| bp-rare-zombies | 19:59 | tested | PASS 8.8 min | 0/11 | not analysed yet | - |  |
+| bp-rare-flight-broom | 20:08 | tested | PASS 8.7 min | 0/12 | not analysed yet | - |  |
+| sv-rare-horse-ride | 20:17 | tested | PASS 7.8 min | 1/10 (Replan) | not analysed yet | - |  |
+
+Night 2026-10-18/19 (chains 24-25, `tested` = the pinned 0.10.1 build, `snapp1b` = ts3native 0.27.0). A PASS here only means the job ran to the end: the queue did not yet fail a job on a failed repro step (fix held on branch, b0d062f). `@route.Replan` fails with TargetException in every job that calls it (cause under investigation), so replan-driven parts of each job are missing. Next: new-site analysis against bp-snap-probe2, then reruns of the void jobs.
 
 ## 7. Effort
 
