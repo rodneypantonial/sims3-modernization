@@ -114,6 +114,7 @@ Gain caps are upper bounds: the owner's whole share, before any fix overhead [in
 
 **Fix idea.** (a) Budget `FindGoodLocation` calls in `SafeSpot` per sim tick (e.g. 2 calls or ~3 ms), and when over budget yield the Sim's task one tick (`Simulator.Sleep(0)` where the existing yield guard allows) instead of falling through to the full walk; the result is the same spot one tick later. (b) Try a verified spot first without a fresh search when nobody stands on it (one occupancy query instead of `FindGoodLocation`); that changes placement slightly, so behind its own switch. (c) With async routing on, measure whether the shortcut still saves sim-thread time against the async walk it replaces.
 **Gain cap:** IP ~22% of >= 100 slices = ~385 ms/min of long-slice time and ~10% of >= 50 = ~290 ms/min (school-run minutes); average ~9 ms/s IP, ~2 ms/s BP [inferred]. **Effort:** 0.5-1 day.
+**Status (2026-10-18).** Built, not run: ts3fixes switch `safespotreuse` (tuning `kSafeSpotReuse`, default off, verify `safespotreuseverify`, counters 90-92). A verified spot stores its facing, so later tries answer from it without `FindGoodLocation` while the lot's cached verdict holds (fix idea (b) done as reuse, not an occupancy query; no per-tick budget needed because only a lot with no verified spot still searches). Queue job `ip-safespot-ab` in `tools/harness/queues/stutter-fixes.json`.
 
 ### 5.2 Velvet-rope bouncer re-routes to its slot on every loop (BP)
 

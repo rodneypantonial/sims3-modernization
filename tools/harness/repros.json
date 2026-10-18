@@ -2707,6 +2707,29 @@
     "expect": "applied lists UIManager.GetWindowFromPoint: ok (if refused: the task ran before the mod loaded; fix stays inert, game unchanged); switch on: tooltipthrottle_walks ~10 per second, tooltipthrottle_skipped ~70-77% of passes; by eye (Rodney, by hand): HUD tooltips still show after ~1.5 s, hide on leave and after 15 s"
   },
   {
+    "id": "safespotreuse-verify",
+    "bug": "docs/95 5.1: SafeSpot runs FindGoodLocation (a native placement search) on every try, up to 5 per child at the Isla Paradiso school run",
+    "fix": "ts3fixes Fixes.cs SafeSpot (switch safespotreuse, tuning kSafeSpotReuse, default off): a verified spot is answered with the facing stored from its first search while its cached verdict holds; safespotreuseverify (this repro, whole load) also searches 1 in 8 and counts a fresh search that lands more than 0.5 m away; meant to run beside profile-world --ab safespotreuse",
+    "save": "Baseline-IP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "safespotreuseverify": true
+        },
+        "waitS": 1,
+        "note": "verify on for the whole load"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "safespotreuse_hits",
+      "min": 1,
+      "minutes": 10
+    },
+    "expect": "end of run: safespotreuse_hits > 0 and safespotreuse_searches far below the off half; safespotreuse_mismatches a small share of the verified hits (a Sim standing on the spot); no script errors, 0 stuck Sims, no Sims stacked on one spot"
+  },
+  {
     "id": "hotspots-verify",
     "bug": "docs/74 tick memos (detailprio, hoursmemo) may differ from the game's answer when a Sim changes lot or a bachelor party starts mid-tick",
     "fix": "verify switches detailprioverify + hoursmemoverify on for the whole load (1 answer in 8 also computed the game's way, game's answer returned, mismatches counted); meant to run beside profile-world --ab detailprio,hoursmemo,caneearly,tooltipthrottle",
