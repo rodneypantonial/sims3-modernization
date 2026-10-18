@@ -113,3 +113,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-18 | 15:53 | 5h 7%, 7d 86% | G | ip-ab-routeasync-rlog | |
 | 2026-10-18 | 16:06 | 5h 9%, 7d 86% | G | ip-p1b | |
 | 2026-10-18 | 16:27 | 5h 11%, 7d 86% | G | ip-ar-ab-wait | |
+| 2026-10-18 | 17:32 | 5h 17%, 7d 5% | G | bp-snap-probe | |
