@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.21.0"
+#define TS3NATIVE_VERSION "0.21.1"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1321 int32 (v39).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1369 int32 (v41).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -702,8 +702,23 @@ struct Ts3nCounters {
     LONG s2MaxNodes;                 // +0x1498, most flagged path nodes one call needed (nodes[] entries incl. the first-node copy)
     LONG s2MaxIds;                   // +0x149C, most ids one EditPath node would append (past kSrIds: an upper bound)
     LONG s2MaxDepth;                 // +0x14A0, deepest CollectChildren recursion
+    // v40: placeholder in this branch (another change takes v40, 32 int32 at +0x14A4); a merge keeps the real v40 fields
+    LONG v40Reserved[32];            // +0x14A4
+    // v41 (0.21.1): read-only IC_Route_IsPointObstructedBySim, the gate-0 fix (obstructro.cpp, docs/86 §10)
+    LONG orReady;                    // +0x1524
+    LONG orMode;                     // +0x1528, switch: 1 = while a job runs, answer from the read-only clone (--ab obstructedro)
+    LONG orShadow;                   // +0x152C, switch: with no job running, the game's call, then the clone, compared
+    LONG orCalls;                    // +0x1530, owner-thread entries with a switch on
+    LONG orTaken;                    // +0x1534, read-only answers (Mode 1)
+    LONG orFb[6];                    // +0x1538, fell back to the game's call: state, QL busy, lot (dirty index / not in the
+                                     // table / deferred flush), polygon cache, shape (slot, buffer, planner), tripwire
+    LONG orUs;                       // +0x1550, time of the read-only answers
+    LONG orMaxUs;                    // +0x1554
+    LONG orShadowRuns;               // +0x1558
+    LONG orShadowMismatch;           // +0x155C, must stay 0
+    LONG orHits;                     // +0x1560, read-only answers that named a Sim
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {39,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {41,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1776,6 +1791,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "discourage.cpp"
 #include "steerro.cpp"
 #include "lotfd.cpp"
+#include "obstructro.cpp"
 #include "locowin.cpp"
 #include "p10.cpp"
 #include "monothread.cpp"
@@ -1839,6 +1855,7 @@ static void Run(HMODULE self) {
         InstallDiscourage(ini);
         InstallSteerRO(ini);
         InstallLotFd(ini);
+        InstallObstructedRO(ini);
         InstallLocoWindow(ini);
         InstallP10(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
