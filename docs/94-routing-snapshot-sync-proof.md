@@ -1462,6 +1462,9 @@ Install: `[RouteSnap] Lots=replay` runs `PlInstall` before the consumer thread s
 
 **Effort (hours, Claude with Rodney):** ~1.5 h (static check, fix, tests, docs). Left: rerun `bp-snap-p3b` (10 min) on 0.29.1, then IP.
 
+
+**IP on 0.29.0 (`ip-snap-p3b`, 2026-10-19 04:56 PHT, queue PASS 11.9 min):** same shape as BP. Clone builds 0 (59 failed, max 150 ms), 0 lot audits, sim cost 1.56 ms/s, G3 image audits 0 mismatches in 34,008 but cut cost 11.98 ms/s (1,742 cuts, 74 skipped for a busy async job). Private pools gate PASS in both worlds (sites in place, `rpLivePool`, `plForeign`, `plOverlap` 0, region 1.3 / 2.7 MB). Reruns of BP and IP on 0.29.1 are queued (chain30, `game-copy/ts3native.asi.snapp3b291`), then snap-p4 on the same build; the night snap-p4 run on 0.29.0 has no clone to plan on.
+
 ### 18.7 Door replay key and capture checks (2026-10-18)
 
 > **Changes 2026-10-18:** new subsection of §18 (P4 part A; §18.1 to §18.6 come with the P4 part A commit `4879cba`). Static only: capstone over `game-copy/bin/TS3W.exe` (Steam 1.67) and a read of `p4.cpp` at `4879cba`. No game run, no code change. Answers §18.5 risk 1 (I-94-103) and checks I-94-100 to I-94-102. Ledger: docs/51 §78 (I-94-140 to I-94-147).
