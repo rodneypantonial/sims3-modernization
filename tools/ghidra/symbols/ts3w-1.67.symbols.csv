@@ -3497,3 +3497,9 @@ address,name,type,comment
 0x00789DD0,World_CanSeeObject,function,"[verified: callers] Line-of-sight test; sets the lot display level (Lot_SetDisplayLevel, forced) at 0x789EB5 and 0x78A218 <docs/92>"
 0x00AC0570,Lot_SetDisplayLevel,function,"[verified: disassembly] Lot +0x39C display level; fires World event 68 through 0x7920A0 <docs/92>"
 0x007920A0,World_FireLotLevelInfoChange,function,[verified: disassembly] World_FireEvent(0x44) = OnLotLevelInfoChange <docs/92>
+0x00681F20,PhysShape_SetLevelEnableBit,function,"[verified: decompiled] Sets or clears bit 0x10000 of shape +0x2C; called per level shape by Lot_SetDisplayLevel through 0x686B30 <docs/105>"
+0x00686B30,PhysicsWorld_SetShapeLevelEnable,function,[verified: decompiled] Thunk to 0x681F20 (shape enable bit 0x10000) <docs/105>
+0x00789A80,LineOfSight_SeeThroughTest,function,"[verified: decompiled] For hit shapes with flag 2 and type 0x65BAD16: lot wall data lot+0x290, Lot_WorldToLocal2D, 0x788F20 twice; purpose inferred <docs/105>"
+0x00C62D40,WorldManager_FindLotByIdTyped,function,[verified: decompiled] WorldManager_FindLotById then vtable +0x40 == 1 <docs/105>
+0x0074CB80,GoalPoint_LevelLotConstraint,function,"[verified: decompiled] Level range -4..12 and lot/valid-rooms constraint before the line-of-sight test in GoalPoint_Validate <docs/105>"
+0x00AC068B,Lot_SetDisplayLevel_QuietTest,label,"[verified: disassembly] 4th argument (quiet) set: skip scene refresh, message 0x41F76BB and event 68 (0x7920A0); World_CanSeeObject always passes quiet, so it never fires event 68 (corrects the 0xAC0570 row) <docs/105>"
