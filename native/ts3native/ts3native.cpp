@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.30.1"
+#define TS3NATIVE_VERSION "0.30.3"
 
 typedef unsigned char u8;
 
@@ -964,7 +964,7 @@ struct Ts3nCounters {
     LONG snShadowBusy;               // +0x2974, armed but skipped at the worker: another job was queued
     LONG snShadow;                   // +0x2978, shadows finished (one record each)
     LONG snM[6];                     // +0x297C, native class M0-M5 (docs/94 §13 rules)
-    LONG snM1Tie;                    // +0x2994, M1 goal-tie (0 until the tie set is captured)
+    LONG snM1Tie;                    // +0x2994, M1 goal-tie (P4TieN, docs/94 §13.1; 0.30.3)
     LONG snAbort[16];                // +0x2998, refusal / abort reason (p4.cpp kP4Ab: clone, nover, epoch, cold, unsupported,
                                      //   capture, nrbusy, mat, door-miss, door-over, managed, event, livelock, lazy, fault, other)
     LONG snShadowUs;                 // +0x29D8, clone-run time summed

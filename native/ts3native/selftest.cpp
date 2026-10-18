@@ -7007,6 +7007,35 @@ static void TestP4() {
         rec = P4RunJob(11, list, s, g, opts);
         assert(k.snM[5] == m5p + 1 && k.snNrBitPortal == bp + 1 && strstr(rec, "\"nr\":256"));
     }
+    // goal tie set (docs/94 §13.1, RoutingJob_Execute 0x81B8CC..0x81BC65): equal priority and every d² within 0.05f of the
+    // running best -> the job's rng(n) draw, any index valid; a goal index that differs inside the set is M1 goal-tie
+    {
+        assert(strstr(rec, "\"tie\":[]"));  // the records above: d² 11.25 and 8, no draw
+        float tg[3 * 16] = {}, ts[16] = {1.0f, 0, 2.0f};
+        const DWORD tsv[2] = {(DWORD)(uintptr_t)ts, (DWORD)(uintptr_t)(ts + 16)};
+        auto tieN = [&](int n, float d0, float d1, float d2, float p2) {
+            const float d[3] = {d0, d1, d2};
+            for (int i = 0; i < 3; i++) tg[i * 16] = 1.0f + sqrtf(d[i]), tg[i * 16 + 2] = 2.0f, tg[i * 16 + 8] = i == 2 ? p2 : 7.0f;
+            const DWORD gv[2] = {(DWORD)(uintptr_t)tg, (DWORD)(uintptr_t)(tg + n * 16)};
+            return P4TieN(tsv, gv);
+        };
+        assert(tieN(3, 10, 10, 10, 7) == 3 && tieN(2, 10, 10.04f, 99, 7) == 2 && tieN(1, 10, 10, 10, 7) == 0);  // one record: no draw
+        assert(tieN(3, 10, 10.04f, 10.08f, 7) == 0);   // 10.08 is 0.08 from the running best 10
+        assert(tieN(3, 10.04f, 10, 10.04f, 7) == 3);   // the best moved to 10: 10.04 is within 0.05 of it
+        assert(tieN(3, 10, 10, 10, 8) == 0);           // a priority differs
+        assert(tieN(3, 10, 10.06f, 10, 7) == 0);
+        const DWORD noStart[2] = {0, 0};
+        assert(P4TieN(noStart, tsv) == 0);
+        // end to end: goal record 0 moved to d² 8 like record 1 -> "tie":[0,1]; the clone's other index (variant 2) is M1
+        const float g0x = gp[0], g0z = gp[2];
+        gp[0] = -0.5f, gp[2] = 5.0f;  // start (1.5, 3): record 0 d² 4 + 4, record 1 (3.5, 5) d² 4 + 4
+        const LONG m1t = k.snM[1], tie = k.snM1Tie, m2t = k.snM[2];
+        rec = P4RunJob(2, list, s, g, opts);
+        assert(k.snM[1] == m1t + 1 && k.snM1Tie == tie + 1 && k.snM[2] == m2t && strstr(rec, "\"tie\":[0,1]"));
+        rec = P4RunJob(6, list, s, g, opts);  // tie set present, same goal, node y + a destroy in the window: M5, no tie count
+        assert(k.snM1Tie == tie + 1 && strstr(rec, "\"nr\":4"));
+        gp[0] = g0x, gp[2] = g0z;
+    }
     // D4 (H20c): a lazy LotGraph_Build (gate site 3) or LotTable_Insert (PV_LAZY0) in a clone run stops it before the call:
     // "lazy", the clone discarded, P4 stays on (not a fault)
     for (int v = 9; v <= 10; v++) {
@@ -7150,7 +7179,7 @@ static void TestP4() {
     printf("P4 part A: T1-T4 by thread (wrap, dead stamp, T3 registers and flags, T1 in the gate trampoline), door record/replay/miss, "
            "D2 handshake and arm limit, D5 bits, shadow M0-M5 with a fake clone, fallbacks clone/epoch/cold/unsupported/busy/door-miss/"
            "fault ok; D4 lazy build / lot table insert stop the clone run (lazy, discarded, P4 stays on); D5 portal IC family (nr 256) "
-           "ok; records in %s\n", path);
+           "ok; goal tie set (equal priority, d2 within 0.05f of the running best) -> \"tie\" and M1 goal-tie ok; records in %s\n", path);
 }
 
 int main() {
