@@ -100,7 +100,10 @@ Other types the code tests: 5, 6, 8, 9, `0xB` (node type mapping, §3) [verified
 
 ### 1.7 Blocked flag
 
-- Never set in the package (0 of 39,265 in Sunset Valley) [verified]. Set and cleared in play only by `RoutingWorld_ApplyLotUpdate 0x82B590` and `0x832890` on lot-edge waypoints (docs/91 §3.1) [verified there].
+> **Changes 2026-10-18** (docs/112 §3): the second writer is `0x82A190`, not `0x832890`; when the bit appears after load added.
+
+- Never set in the package (0 of 39,265 in Sunset Valley) [verified]. Set and cleared in play only by `RoutingWorld_ApplyLotUpdate 0x82B590` and `0x832890` on lot-edge waypoints (docs/91 §3.1) [verified there]. (corrected 2026-10-18, docs/112 §3.2: the two writers are `0x82B590` and `RoutingWorld_RestoreLotBlockedBits 0x82A190`, which copies portal word bit 29 back into bit 7 when a lot's routing is (re)built (`LotRouting_FinishBuild 0x63CAF0` from `LotGraph_Build`, `World.LotSetEntranceByTargetPoint`, lot-load message `0xF252DC33`); `0x832890` only reads bit 7 and copies it into the portal word [verified]. The bit appears lazily as lots get their first plan after load (BP: 0 at load, 284 after 10 min; IP: 98) [measured, docs/108 §7].)
+- Type bits of the same flag byte are not static either: every G build rewrites `0x10`->`0x13` and `0x02`->`0x15` on shoreline waypoints (`0x66FD00`, docs/112 §3.1, docs/100 §3.2 step 8) [verified]; so §1.5's type counts are the package values, before the load's G build.
 - Effect in modes 1, 3 and 4 [verified]: an edge **into** a blocked waypoint is a wall unless both ends are lot-edge types (`0x02` or `0x15`) **and** both records' first neighbour reference is the same u16 (the same lot hub). So a blocked lot edge cannot be entered from the street, but movement between edge waypoints of the same lot stays possible. Mode 2 ignores the flag. The start waypoint's own flag is never tested.
 - The gather of lot exits (`0x654CC0`) skips portals whose R waypoint is blocked (§4.4) [verified].
 
