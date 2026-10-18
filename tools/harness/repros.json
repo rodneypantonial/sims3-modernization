@@ -5735,5 +5735,128 @@
       }
     ],
     "expect": "no crash; the first call returns a lot id (not 0); snap-report shows hits at 0x62DF97/0x62DFB1, 0x62B9D8/0x62B9EC or 0xC66714..0xC66786"
+  },
+  {
+    "id": "f4b-inlot-route",
+    "bug": "none (probe coverage): docs/99 §12.6 F-4b, in-lot routes: node y / +0x20 / path length after CopyNodes 0x819E10, follower prepends through path slot +0x100 0x821E90, agent y vs terrain",
+    "fix": "measurement only: queues/f4b.json bp-f4b-inlot",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Measurement only, docs/99 §12.6 / §12.7: profile job with --f4b (tools/frida/f4b-reads.js). Household autonomy off first (agent autonomy command, the game's own counter) so the active Sim's routes are the ones we order; townies still plan (their CopyNodes calls are logged too). The last step gives autonomy back (profile-world ignores cleanup). go_here walks (the follower runs, so slot +0x100 can fire); sim_route_to only plans",
+    "steps": [
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 2,
+        "note": "active Sim idle"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@door"
+        },
+        "waitS": 25,
+        "note": "walk to the home-lot door nearest the active Sim (in-lot route)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 25,
+        "note": "walk to the home lot centre"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@door"
+        },
+        "waitS": 25
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 25
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "sim": "active",
+          "target": "@door"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "plan only (CopyNodes without a follow)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "give back what this repro turned off"
+      }
+    ],
+    "expect": "no crash; f4b-report: reason complete, CopyNodes calls > 0, prepend calls logged with the follower return addresses; the outcome line names one docs/99 §12.6 row"
+  },
+  {
+    "id": "f4b-street-route",
+    "bug": "none (probe coverage): docs/99 §12.6 F-4b, a route off the home lot across the street and back (world legs: searched world-graph routes)",
+    "fix": "measurement only: queues/f4b.json bp-f4b-street",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Measurement only, docs/99 §12.6 / §12.7: profile job with --f4b (tools/frida/f4b-reads.js). Household autonomy off first (agent autonomy command, the game's own counter) so the active Sim's routes are the ones we order; townies still plan (their CopyNodes calls are logged too). The last step gives autonomy back (profile-world ignores cleanup). go_here walks (the follower runs, so slot +0x100 can fire); sim_route_to only plans. The point (312.4, 1496.7) is the off-lot walk target of detail-priority-cache / cane-early-out on the Bridgeport saves; that it lies across a street is inferred",
+    "steps": [
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 2,
+        "note": "active Sim idle"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 312.4,
+          "z": 1496.7
+        },
+        "waitS": 70,
+        "note": "walk off the home lot"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 70,
+        "note": "and back"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "give back what this repro turned off"
+      }
+    ],
+    "expect": "no crash; f4b-report: reason complete, searched paths (n > 2) logged; the outcome line names one docs/99 §12.6 row"
   }
 ]

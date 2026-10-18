@@ -653,3 +653,39 @@ Frida, no native build; neither address is a hook site in `native/`, `tools/prob
 | Item 1: inner nodes at real heights | a y writer exists outside the scan (§12.2 negative wrong) |
 
 Ledger: docs/51 §60 (I-99-34 to I-99-39). I-99-33 stays open; its live read is item 1 here.
+
+### 12.7 F-4b live read: probe and plan (2026-10-18, built, not run)
+
+Built for §12.6; nothing here has run in the game. Ledger: docs/51 §64 (I-99-40 to I-99-43).
+
+**Probe** `tools/frida/f4b-reads.js` (read-only; writes no game memory; prologue bytes checked, an existing `jmp rel32` is chained and listed, anything else refused; every list bounded; fail-fast when neither hook fires for 2 checks of 30 s; it detaches its hooks itself 3 s before the window ends):
+
+- Item 1: `0x819E10` (`55 8B EC 83 E4 F0 81 EC`; stack argument 7 = `[ebp+0x20]` = the path [verified, disassembly: `mov edi,[ebp+0x20]` at `0x819E45`, `ret 0x20` at `0x819E38`]). On leave, when `al` is 1: node count, y and `+0x20` (and `+0x24`) of nodes 0, 1, n-2, n-1, `path+0x8C`, and over all nodes the 2D sum, the 3D sum and the sum of `+0x20`. Each path gets a layout: `flat` (every y -100), `real` (no y -100), `ends` (real y only at the first or last node) or `inner` (an inner node at a real height); "searched" = more than 2 nodes, "direct" = 2 nodes.
+- Item 2: `0x821E90` (`55 8B EC 83 E4 F0 83 EC`; `ecx` = path, stack argument 1 = the point, `ret 4`). On enter: the point, node count, node 0 y, `path+0x8C`, return address; on leave: node count change, node 0 and node 1 y and `+0x20`, `path+0x8C`.
+- Item 3: the point of item 2 is the agent's transform position (stored by agent slot `+0x1C` at `0x85289F`, passed as `[esp+0x30]` at `0x852B1C`; the group loop passes a member's position at `0x8529EC`) [verified, disassembly]. Its terrain height comes from **`World_GetTerrainHeightImpl 0x786200`**, the script `World.GetTerrainHeight` IC: cdecl(x, z, flag), plain `ret`, result in st0; it loads the world manager from `0x11ECBC4` and calls `World_GetHeightAt 0xC6A250` (9 stack arguments, `ret 0x24`; the flag lands in its byte argument at `[ebp+0x18]`) [verified, disassembly]. The probe passes flag 0 [meaning inferred] and calls it only inside item 2's hook when the return address is one of the follower's two call sites (`0x8529F5`, `0x852B21`), so on the sim thread inside `RouteFollow 0x852700`, the same thread scripts call it from; the lot-manager lock it reaches (`+0x228`, docs/18) is taken after `+0x918` as in the game's own lock order. At most 200 calls. Why this read and not another: a direct heightmap read would need the cell shapes and lot floors (`0xC2A570`, `0xAB8EE0`), and the steering ground read (`0x829470`) is for a look-ahead point, not the agent. Frida 17 returns garbage for an x87 `float` return on ia32 (checked on the dummy), so the call goes through a 3-instruction thunk of ours that moves st0 to eax.
+
+**Dummy test** `tools/probe/f4b-reads-test.py` (32-bit ping.exe, never the game): CopyNodes (8 arguments, `ret 0x20`) and slot `+0x100` (`ret 4`, grows the node vector by one node) stubs on two threads with flat, direct and "ends" paths; checks refusal, chaining, every read, the terrain call only from the follower return address (thunk result = the stub's st0), fail-fast at 60 s, clean unhook and the report's outcome line. **PASS** 2026-10-18.
+
+**Report** `node tools/harness/f4b-report.ts probe-out/profile/<tag>-f4b.json` prints the §12.6 outcome row and the I-99-33 / I-99-37 / I-99-39 / item-3 verdicts; `--self-check` (the probe's path reader on fake memory plus every outcome) passes. Rules, checked in this order over searched paths:
+
+| Row | Rule |
+|---|---|
+| D | any searched path `inner` or `real` |
+| C | else any searched path `ends` |
+| B | else (every searched path `flat`) a prepend (node count +1) with a point y other than -100 and node 0 `+0x20` >= 100 m |
+| A | else no prepend at all (prepends without that layout print "no table row, read the prepend rows") |
+| item 3 | every reading within 0.5 m of the terrain = §12.4 candidate (a) refuted; readings further off support it |
+
+**Jobs** `tools/harness/queues/f4b.json` (Baseline-BP-Spring, asi `tested`, `RouteWorker`/`RouteAsync` off as in the live-reads jobs, seed 12345, 3-minute profile window with `--f4b`, about 6 minutes per job with load and teardown, about 12 minutes for the queue):
+
+- `bp-f4b-inlot`: repro `f4b-inlot-route`: household autonomy off (agent `autonomy`), `cancel_interactions`, `go_here` to `@door` / `home` twice (25 s each), one plan-only `sim_route_to @door`, autonomy back on.
+- `bp-f4b-street`: repro `f4b-street-route`: same start, `go_here` to (312.4, 1496.7) and back home (70 s each). That this point is across a street is inferred (it is the off-lot target of `detail-priority-cache`).
+
+Run (main checkout): `node tools/harness/queue.ts tools/harness/queues/f4b.json`, then `node tools/harness/f4b-report.ts probe-out/profile/f4b-<date>-bp-f4b-inlot-f4b.json probe-out/profile/f4b-<date>-bp-f4b-street-f4b.json`.
+
+**Results** (fill after the run):
+
+| Job | Reason | CopyNodes calls (searched / direct) | Searched layouts | Prepends (+1 / calls) | Item 3 \|agent y - terrain\| | Outcome row |
+|---|---|---|---|---|---|---|
+| bp-f4b-inlot | | | | | | |
+| bp-f4b-street | | | | | | |
