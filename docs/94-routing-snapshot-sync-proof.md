@@ -436,3 +436,204 @@ Checked: no `E8`/`E9`/`0F 8x` rel32 in `.text` and no jump inside each function 
 **Run (counts only, daytime OK):** asi parked at `game-copy/ts3native.asi.snapp1` (sha256 `cd21cb12330041eef8f9f5b2d1c4aae8d641284e87906db999cce30aebc08dfc`); `node tools/harness/queue.ts tools/harness/queues/snap-p1.json` (jobs `bp-snap-p1`, `ip-snap-p1`: env-on settings, Spring saves, seed 12345, 10 min, `RouteSnap.Count=1`), then `node tools/harness/snap-counters-report.ts probe-out/queue/snap-p1-<date>-bp-snap-p1-native.json` and the same for IP.
 
 **Cost [inferred]:** one pushad stub per hit (~50-100 ns) at the docs/94 §3.3 estimate of 20-60 writer calls/s plus W6 cache rebuilds, the event rates of docs/76 (0x0E is the high one: two extra cdecl calls per transform publish), and ~6 STARTs/s; well under 1 ms/s of sim time. The build/buy and portal repros of §4.5 (`bp-snap-events-bb`, `bp-snap-events-portal`) are not in this queue: they need new agent actions (memory: repro actions) and add only the E8-E13 slot counts.
+
+## 12. P4 design: option G redirect (2026-10-18)
+
+> **Changes 2026-10-18:** new section. Static design only: no code, no game run. New static facts come from capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67): the bytes of the five patch sites, a raw 4-byte reference scan of the whole image for the three redirected addresses, and the call shape at `0x64F4D3`. Sources: docs/101 §2-§3 (globals census, the five-site thunk form), docs/109 §2 (stamp reader dead), docs/113 (U1/U3 probe, not run), docs/98 §3.3-§3.4, docs/99 §12.5, docs/93 §4, §8-§9, docs/108 §7 F-7, docs/92 §3.2, docs/87 §10 (A10), `ts3native.cpp` `ServeAsync`, `routegate.cpp` (`kRgSites`, `t_rg`), `steerro.cpp` (S2 clone). The footprint and quadtree image format is decided in §11 (parallel branch); §12.8 names where it plugs in. Ledger: docs/51 §68 (I-94-60 to I-94-69; ids start at 60 to stay clear of rows §11 may add).
+
+### 12.1 Summary
+
+- **Five instruction sites, four thunks** (§12.2). docs/101 §3 names the sites; docs/94 §3.4 only gives the rule. Two sites hold the A\* generation stamp (`AStarSearch_Init 0x61E360` and `AStarSearch_NodeState 0x61E030`). One stamp site is dead code (`0x61CC73` in `AStarSearch_StampReader`, docs/109 §2): we patch it anyway because it costs nothing. One site is the clip scratch (`0x66AC37`) and one is the routing world root (`RoutingWorld_GetImpl 0x836200`). The raw scan finds no other reference to these three addresses that the search could run (§12.2.2) [verified].
+- **Corrections to docs/101:** the stamp `add` is **8 bytes** (`66 83 05 C4 80 15 01 01`), not 9 [verified]. **`[RouteGate]` already owns `0x61E360`** (gate site 8, a relocating detour), so the stamp patch must be shared with it (docs/68 rule 3).
+- **Thread rule:** each thunk compares the TEB thread id (`fs:[0x24]`) with `g_snapRunTid`. That value is non-zero only while the route worker runs the game's search on the working copy. A match takes the per-job context `g_snapCtx`; any other thread gets the original global. No TLS lookup sits on the hot path, which matters because `AStarSearch_NodeState` runs once per node.
+- **The stamp lives with the working copy, not the job** (§12.3). Nodes keep their stamp field from one search to the next, so restarting the stamp at each job would make old nodes look current. The scratch object belongs to the worker. The root belongs to the job.
+- **How the copy runs** (§12.4, §12.5): `Mode=1` adds a shadow step to `ServeAsync`. The live A10/`PlanAsync` job runs as today, and its `Route_PlanLocked` inputs and outputs are captured. After the live lock is released and `J_DONE` is published, the worker calls the game's `Route_PlanLocked` trampoline with `ecx` = the working copy's world and a private path list. The door answers are replayed from the live run at the `0x64F4D3` call site, so the clone run makes no managed calls. The worker then compares the two results and keeps the game's answer. The handshake is the same one A10 uses: START, then READY, then collect. Collect does not change in `Mode=1`.
+- **Every ts3native stub passes through during a clone run** (§12.4.3). This covers the gate, W1-W6/QL, `[ProbeValues]`, `[RouteSnap]` leaves and `[Verify]`. The `[RouteSnap]` leaves instead mark the touched lot "worker-dirty", and that lot is rematerialised from its image before the next job.
+- **Effort:** P4 (G) is **~8-13 h** hands-on plus two 10-min shadow jobs. This replaces §5's 4-8 h. Most of the difference is the stub pass-through rule, the door replay and the output capture, which §5 did not cost (§12.9).
+
+### 12.2 The patch list
+
+#### 12.2.1 Sites [bytes verified, Steam 1.67]
+
+| # | Address (function) | Bytes now | Instruction | Redirects (live -> copy) | Patch kind | Thunk (behaviour) | Owner today |
+|---|---|---|---|---|---|---|---|
+| T1 | `0x61E360` (`AStarSearch_Init`, first instruction) | `66 83 05 C4 80 15 01 01` | `add word [0x11580C4], 1` | stamp word `0x11580C4` -> `ctx->work->stamp` | call-site redirect: `E8 rel32` to `SnStampAdd` + `90 90 90` (8 bytes) | sim/other threads: `add word [0x11580C4],1`. Clone run: `add word [ctx.stamp],1`, then if it wrapped to 0, set it to 1 and set `ctx.work->wrap`. Saves no flags: the next flag writer is `or ecx,-1` at `0x61E375`, and nothing reads flags before it [verified, I-94-61] | **`[RouteGate]` site 8** (relocating detour, 8 stolen bytes). Shared: when site 8 is installed, its trampoline runs `call SnStampAdd` in place of the relocated `add`, and `routegate.cpp` takes that instruction from `routesnap.cpp`. Otherwise `[RouteSnap]` writes the 8 bytes itself |
+| T2 | `0x61E030` (`AStarSearch_NodeState`, first instruction) | `A1 C4 80 15 01` | `mov eax, [0x11580C4]` | stamp read -> `ctx->work->stamp` | call-site redirect: `E8 rel32` to `SnStampLoad` (5 bytes) | eax only: the live dword on other threads, the context dword in a clone run. Only `ax` is used after it (`cmp ax,[esi+0x30]`, `movzx edi,ax`) [verified]. Flags are free: `sub esp,0x10` follows | none (not in docs/68, `native/`, `tools/probe`, `tools/frida`) |
+| T2' | `0x61CC73` (`AStarSearch_StampReader`, mid-function, target of `je` at `0x61CC68`) | `A1 C4 80 15 01` | `mov eax, [0x11580C4]` | as T2 | call-site redirect to the same `SnStampLoad` (the branch lands on the instruction start, which is fine) | as T2. Dead in 1.67 (docs/109 §2, I-109-3). Patched so a future caller cannot read the live stamp from a clone run; a counter in the thunk that should stay 0 (`snDeadStamp`) | none |
+| T3 | `0x66AC37` (`QuadTreeCell_ClipScratch 0x66AB70`, mid-function) | `B9 80 85 15 01` | `mov ecx, 0x1158580` | clip scratch object (two vectors, 0x20 bytes) -> `ctx->worker->clip` | call-site redirect: `E8 rel32` to `SnClipEcx` (5 bytes) | ecx only. `0x1158580` on other threads, the worker's private object in a clone run. eax and edx are already pushed (`0x66AC30..36`) and must be kept. `mov` leaves flags alone, and so does the thunk | none (`watch-stalk.js` reads it under Frida only: never run both) |
+| T4 | `0x836200` (`RoutingWorld_GetImpl`, the whole body; `RoutingWorld_Get 0x8292D0` is `jmp 0x836200`) | `A1 28 91 1D 01 C3` | `mov eax, [0x11D9128]; ret` | routing world root -> `ctx->world` (the working copy's world object) | body replacement: `E9 rel32` to `SnWorldGet` + `CC` | eax only: `[0x11D9128]` on other threads, `ctx.world` in a clone run. 32 call sites in the search (docs/101 §2.2) | none. `steerro.cpp` calls `0x8292D0` from the sim (unaffected). `values.cpp` and the tests read or write `0x11D9128` directly, which the thunk still serves |
+
+`this` of `Route_PlanLocked` (`ecx`) is the second root (docs/101 §3). It needs no patch, because the worker passes the working copy's world when it calls the trampoline.
+
+#### 12.2.2 Completeness of the redirected addresses [verified, raw 4-byte scan of the whole image, I-94-60]
+
+| Address | References | Meaning |
+|---|---|---|
+| `0x11580C4` | `0x61E363`, `0x61E031`, `0x61CC74` | T1, T2, T2': all three |
+| `0x1158580` | `0x66AC38`, `0xF91F63` | T3; `0xF91F63` is the static destructor at exit |
+| `0x11D9128` | `0x836201`, `0x836224`, `0x83626A`, `0x8362F2` | T4; set in the routing system init `0x836210`, cleared at teardown `0x836260`, null-tested by the setter `0x8362F0` (which sets byte `0x11D912C`). None of the three is in the search closure |
+
+The patch set closes the docs/101 §2.2 must-redirect items only if docs/101 §2.2 is the whole write set. The docs/113 U1 probe checks that; it has not been run yet. Gate (§12.7): U1 verified, or the K3 offline section plus the shadow compare showing no M2/M3, before `Mode=1` counts toward G4.
+
+#### 12.2.3 Thunk mechanics [design]
+
+- Each thunk is four to six instructions. For example: `mov eax, fs:[0x24]`, `cmp eax, [g_snapRunTid]`, `jne live`, then the context load. (T3 and T4 use the register they return in as scratch. T1 needs one push/pop because it returns nothing.) Cost on other threads: one TEB read, one compare and one predicted branch, about 1-2 ns. T2 runs per A\* node, so this is the hot one [inferred].
+- `g_snapRunTid` and `g_snapCtx` are written only by the worker. It sets them right before the trampoline call and clears them right after, and also in the exception handler. Another thread can see a stale non-zero value, but its own thread id never equals the worker's, so it always takes the live path. That makes the selector safe without fences [design, I-94-62].
+- Install: `[RouteSnap] Mode>=1` with `Enabled=1`. Before writing, each site's bytes are compared with the table above; a mismatch refuses P4 as a whole (`snP4Ready` bit cleared, logged with the site), and plans run as today. T1 is installed through `[RouteGate]` when that section owns the site, so the gate stub's relocated copy runs the thunk call; a selftest checks that the trampoline holds the call. docs/68 gains rows for T2, T2', T3 and T4, and the site 8 row gets "shared with `[RouteSnap]` P4". `hook-sites.ts --check` must pass.
+- Uninstall at world close (docs/60 §2.5 drain point): restore the bytes only when no clone run is active (`g_snapRunTid == 0`, checked under the job lock).
+
+### 12.3 Per-job and per-copy state
+
+#### 12.3.1 The context
+
+`SnapCtx` (one per job, in the job slot) points at `SnapWork` (one per working copy) and `SnapWorker` (one per worker thread). The asm thunks read them through `g_snapCtx`. C++ code on the worker also has `t_snap` (`__declspec(thread)`, the pattern of `t_rg` in `routegate.cpp`), so stubs can test "am I in a clone run" without the thread id compare.
+
+| Field | Lifetime | Source | Read by |
+|---|---|---|---|
+| `world` | job | the working copy's routing world object for `ver` (§12.8) | T4, `ecx` of the trampoline call |
+| `ver` | job (refcount held from START to the end of the shadow) | the cut at START (§8.5) | materialiser, epoch check |
+| `work->stamp` (u16 in a dword) | working copy, monotonic across jobs | 0 after a full materialise (every node stamp field reset to 0 by the materialiser), then T1 increments | T1, T2, T2' |
+| `work->wrap` | working copy | T1 when the stamp wraps | after the job: all lots of the working copy rematerialised and stamps reset (the game itself never resets at wrap; we do because our copy restarts from 0 on every rematerialise and could otherwise meet an old stamp sooner) |
+| `worker->clip` (0x20 bytes) | worker thread | at worker start: zeroed vectors, with the allocator words copied from the live object at `0x1158580`, so the game's own clear and refill (`0x67C070`) allocate and free through the same allocator. The exact layout is read in the build [inferred, I-94-63]; freed at worker exit through the game's free (`0x4E3F70`, the static destructor's call) | T3 |
+| `args` | job | captured at the live `Route_PlanLocked` entry on the worker: `starts` and `goals` vectors deep-copied, `agent`, `doPlan`, the options object copied (length taken from the copy in `0x81D440`), `guidLo/Hi` | trampoline call |
+| `outList` | job | a private EASTL list head laid out like `route+0xE0` (docs/93 §4.1), empty (I-94-67); `out1`, `out2` private ints | trampoline call; compare; release afterwards (path vtable unlink slots and refcount release as `0x757250` does, list nodes through `0x866E90`) |
+| `live` | job | captured at the live `Route_PlanLocked` leave: the bool, `out1`/`out2`, then per path in `route+0xE0`: status `+0x94`, `PathType +0xB0`, object id `+0xB8`, `PortalStartPos`, node count, per node xyz, `+0x20`, `+0x24`, flags `+0x2C`, the path length `+0x8C`, blocker records `+0xD0..+0xD8` | compare |
+| `doors` | job | (9 argument dwords -> eax) of every `World_FirePortalLockedQuery 0x791C00` call the live run made on the worker (call site `0x64F4D3`, cdecl, `add esp,0x24` [verified]) | replay at `0x64F4D3` in the clone run |
+| `abort` | job | first reason that voids the compare (§12.6) | compare -> M4 |
+| `workerDirty` (lot keys, max 64, overflow = all) | working copy | `[RouteSnap]` leaf stubs hit inside the clone run | rematerialise before the next job |
+
+#### 12.3.2 Every global the search writes (docs/101 §2.2) under G
+
+| docs/101 item | Class | Under G |
+|---|---|---|
+| #1 stamp `0x11580C4` | S | T1/T2/T2', per working copy |
+| #2 clip scratch `0x1158580` | S | T3, per worker. U3 (docs/113) says how often it runs; it is patched either way |
+| #3 quadtree count `0x11CF168` (`0x664650` +1, `0x666350` -1) | C | not redirected. The materialiser creates and destroys quadtrees on the worker, so the non-atomic live count drifts more than today. Nothing in the closure reads it except as the new tree's serial `+0x50` (I-101-3). A drift is harmless. If P4 shows a serial reader, give the worker its own count through two more call-site thunks |
+| #4-#6 pools `0x11581DC`, `0x1165B80/8C`, `0x1165D48` | P | none. Each pool takes its own lock; the clone run and the sim share them, as the async jobs do today |
+| #7-#10 cached flags | L | none (idempotent) |
+| #11-#26 statics | L/I | **warm-up check before the first clone run:** the sim must have run at least one plan of each kind in this load, and the guard bytes of #12 (`0x11CF010`) and #14 (`0x11CF02C/30`) must be set; otherwise the clone run is refused (M4 `cold`). #14 takes its value from field `+0xB8` of the object being built, so it must be set by the live data first. A clone-set value would equal it only if the materialiser copies `+0xB8` exactly [inferred, I-94-64] |
+
+Heap state (docs/101 §2.3) under G: H1-H8 and H12-H14 are private because they hang off the cloned root. H9 (the portal-lock flag rewrite `0x632460`) and H10 (lot `+0x8F` clear) write the working copy, and their leaves make the lot worker-dirty, so the next job starts from the image again. H11 is per job. H15 (lot index rebuild under `WM+0x228`) stays live and locked. H16-H17 are per request. H18 is atomic. H19 (`LockedDoorsDuringPlan`) is not touched by the clone run (door replay, §12.5).
+
+### 12.4 How the worker job gets the copy
+
+#### 12.4.1 START (sim, inside the existing `PlanAsync`/A10 START, before the job is posted)
+
+1. If `[RouteSnap] Enabled=1` and P4 is ready: run the §8.5 cut under `+0x918`, then take a reference on the new version: `j->snap.ver`. A cut that fails (memory cap, set overflow while the epoch moves) leaves `j->snap.ver` null, and the job runs as today (M4 `nover`).
+2. Shadow sampling: arm `j->snap` for 1 in `ShadowEvery` jobs (default 1). Skip it if the slot table holds another queued job (`snShadowBusy`), so the shadow never delays a live job's start. A skipped job releases its version at once.
+3. The request inputs are not copied here. `Route_PlanLocked`'s arguments are built by `Route_PlanCommon` inside the job (the goal step runs there, docs/87 §10), so they are captured at the worker's live `Route_PlanLocked` entry (§12.3.1 `args`). This keeps the compare boundary at `Route_PlanLocked`, which is docs/93's boundary.
+
+#### 12.4.2 Worker (`ServeAsync`, `Mode=1`)
+
+1. Live part as today: take `+0x918`, `CallIc`, release. Inside it, the `Route_PlanLocked` detour sees `t_snap.armed`, so it captures `args` at entry and `live` at leave, and the `0x64F4D3` stub (shared with `[ProbeValues]`, which owns that call site) records `doors`.
+2. Publish `J_DONE` and signal as today. The sim's collect runs from here on, unchanged. The job's `SnapCtx` moves out of the slot into the worker's shadow queue, so collect and slot reuse never wait for the shadow.
+3. Shadow part, with no live lock held:
+   - **Epoch check.** `ver->epoch` must equal the live world epoch now, or the run is refused (M4 `epoch`).
+   - **Materialise.** Bring the working copy to `ver`: rebuild every lot whose image pointer changed since the last job, or that is in `workerDirty`, or every lot after `work->wrap` (§12.8).
+   - **Arm.** Set `t_snap`, `g_snapCtx = ctx`, `g_snapRunTid = GetCurrentThreadId()`. Save the FPU state and load the job's (`x87`, `mxcsr`, as `ServeAsync` does).
+   - **Run.** Call `g_planOrig(ctx->world, 0, &ctx->outList, args...)` inside `__try`. `Route_PlanLocked` takes the working copy's own `+0x918`. `LockAcquireHook` sees a lock that is not `g_rgLock`, so it passes the call straight through.
+   - **Disarm.** Clear the selector and the FPU state, then compare (§12.6), release the private paths and release `ver`.
+4. Any exception in step 3 is caught: log the fault address, disarm, throw the working copy away, set `snP4Ready = 0` for the rest of the session (crash-cause rule: our code is at fault until proven otherwise), and count `snShadowFault`.
+
+#### 12.4.3 Pass-through rule for our own stubs during a clone run
+
+Every ts3native stub whose code can run inside the search must test `t_snap.running` first. When it is set, the stub calls the original and does nothing else: no gate counting, no `+0x918` take or borrow, no QL hold, no tripwire, no probe value, no dirty mark on the live sets. One exception: the `[RouteSnap]` writer leaves add the lot to `workerDirty`.
+
+| Module | Stubs in the closure | During a clone run |
+|---|---|---|
+| `routegate.cpp` | 15 gate sites (site 8 = T1 host), `LockAcquireHook`/`LockReleaseHook` | pass through; T1 still runs its thunk |
+| `steerro.cpp` | W1-W6, QL, tripwires T4/T-S7 | pass through (the clone writes are not game data, and the sim's S2 clone must not see a QL hold) |
+| `values.cpp` (`[ProbeValues]`) | 43 sites incl. `0x82C7AD`, `0x63257E`, `0x632595`, `0x64F4D3`, `0x6733C0`, `0x670510` | pass through, except `0x64F4D3`, which replays (§12.5) |
+| `routesnap.cpp` | writer leaves, G-build sites, `World_FireEvent` | leaves -> `workerDirty`; `World_FireEvent` from a clone run is a tripwire (`snCloneEvent`, M4 `event`): docs/92 finds no event other than 59, and 59 goes through `0x791C00` |
+| `verify.cpp`, `rtsites.cpp`, `lotfd.cpp`, `slotro.cpp`, `discourage.cpp` | any of their sites hit from the worker | pass through |
+| `InvokeHook` (managed proxy) | — | a call from a clone run is a tripwire (`snCloneManaged`, M4 `managed`); it is still served so the game does not hang |
+
+### 12.5 Answers and the handshake
+
+- **`Mode=1` (P4, shadow).** No change on the sim side. START, READY, CANCEL and collect (`IcCollect`) stay exactly as A10 built them, the game's answer is the only one handed back, and the shadow result is only compared and counted. A CANCEL or route destroy after `J_DONE` does not affect the shadow, because the shadow holds only its own copies (`args`, `live`, `doors`, `outList`).
+- **Door replay.** At `0x64F4D3` in a clone run, the stub looks up the 9 argument dwords in `doors`. On a hit it returns the recorded eax without calling `0x791C00` (I-94-68). On a miss (the clone asks about a portal the live run did not ask about, which means the paths already differ) it returns 0 (`NoListeners`, the native answer is kept) and sets `abort = door-miss`. A miss is counted with the portal id and logged on the first 20. The clone therefore makes no managed call, does not touch `LockedDoorsDuringPlan` (H19), and needs no owner-thread pump after `J_DONE`.
+- **`Mode=2` (P5 preview, not built in P4).** The job runs only the clone part, before `J_DONE`, with no live `+0x918` held. It writes into the real `route+0xE0` (the route is owned by the job during A10 as today). Door answers then come from the docs/105 evaluator or the per-request proxy, because there is no live run to replay. This needs I-94-66: paths built on the copy hold no pointer into the working copy.
+
+### 12.6 Shadow compare and fallbacks
+
+**Compare at the end of the shadow (worker).** Under G the same code runs on the same data, so the default rule is **exact**. Tolerances are logged but count only for the classes shown below.
+
+| Field | Rule | Class |
+|---|---|---|
+| `Route_PlanLocked` bool, path count, per path status `+0x94` | equal | M3 |
+| `out1` (start index), `out2` (goal index) | equal; if the goal differs and both goals are in the tie set, the class is M1-tie. The tie set comes from the docs/108 F-7 hook (goal pick, owned by `[ProbeValues]`), which records the candidate scores in both runs. Ties are real: 2 in 8,257 IP plans | M2 / M1-tie |
+| per path `PathType`, object id, `PortalStartPos` | equal | M2 |
+| node count; node xz | equal; xz bit-equal, with the ULP distance logged on a difference (threshold 1e-3 for the docs/94 §4.3 M0 class) | M2 |
+| node y | **bit-equal** (docs/99 §12.5: y feeds every follow reader; inner nodes are -100, start and goal as built) | M2 |
+| `+0x20` segment length, `+0x24` running length, `+0x8C` path length | bit-equal (docs/99 §12) | M2 |
+| node flags `+0x2C` | equal | M2 |
+| blocker records (status 16) | id, type equal; location bit-equal | M2 |
+| door questions | the clone asked exactly the live set (no `door-miss`, and every recorded entry was used) | M2 if a recorded entry was unused |
+| time | `snShadowUs` against the live `Route_PlanLocked` time | report (G4: worker time ≤ game plan time) |
+
+Classes follow §4.3. Under G, M1 (a different node list at the same cost) and M1-tie are logged as **order defects of the working copy** (§12.8). They are not allowed to pass silently: G4 counts them as M2 unless they are tie-set members and their rate is not above the live F-7 tie rate. M5 (staleness) is recorded when a dirty mark for a lot on either path arrived between the cut and the live plan's entry (`[RouteSnap]` keeps the per-lot mark sequence). An M5 job's mismatches count as M5, not M2/M3.
+
+Logging: counters `snShadow`, `snM[6]` + `snM1Tie`, `snAbort[reason]`, `snShadowUs`, `snMatUs`, `snShadowBusy`, `snShadowFault`, `snDeadStamp`, `snCloneManaged`, `snCloneEvent`, `snP4Ready` (reserve a counter version, docs/registry.md). One JSONL record per M2/M3/M1-tie with the args, the version id, both results and the dirty marks since the cut, capped at 20 per run with `DumpOnMismatch=1` (§4.3).
+
+**Fallbacks.** In every case the game's answer from the live run stands. In `Mode=2` the job is marked `J_SKIPPED`, so the collect runs the plan sync, as `ServeAsync` already does for a changed world.
+
+| Condition | Where detected | Result |
+|---|---|---|
+| P4 not ready (site bytes differ, a site is owned by an unknown hook, P3 audit off, an earlier fault) | install / START | no shadow; `Mode=2` stays the plain live job |
+| no version (cut failed, memory cap 64 MB, `[RouteSnap] Enabled=0`) | START | M4 `nover` |
+| version stale: `ver->epoch` ≠ live epoch, or `rtClosing`/`rtBusy` set | worker, before materialise | M4 `epoch`; `Mode=2` sync |
+| cold statics (§12.3.2) | worker | M4 `cold` |
+| materialise failed (allocation, unknown footprint vtable, §11's own checks) | worker | M4 `mat`; working copy dropped |
+| request outside the supported set (kinds not in `Kinds`, a world with a sailing houseboat lot, options with bits not seen live, e.g. `0x200000` until checked) | START / worker | M4 `unsupported` |
+| door miss, managed call, world event, live lock acquire from the clone run (`LockAcquireHook` sees `g_rgLock` with `t_snap.running`) | stubs | M4 with the reason; the live-lock case also logs the caller (a design breach: the clone reached live routing data) |
+| exception in the clone run | `__try` | M4 `fault`, P4 off for the session |
+
+### 12.7 Gate G4 as applied to G
+
+G4 (§5) needs all of the following:
+
+- ≥ 10k compares per world (BP, IP); M3 = 0; M2 = 0; M1-tie no more often than the live F-7 tie rate; M4 < 5%;
+- `snShadowFault` = 0, `snCloneManaged` = 0, `snCloneEvent` = 0, live-lock aborts = 0, `snDeadStamp` = 0;
+- worker shadow time ≤ the game's plan time at p50 and p95;
+- U1 (docs/113) verified, or K3 offline plus the 10k-compare shadow, as the stand-in;
+- steerro-test K3 (G) and K4 pass. K4 puts a guard page on the mapped live routing heap and checks the clone run never touches it.
+
+### 12.8 Where §11 (footprint and quadtree images) plugs in
+
+§11 picks the image strategy. The G redirect needs these properties from it, whichever strategy it picks:
+
+1. **Game layout with private pointers.** The working copy is a routing world object whose fields the search reads at the game's offsets: lot planner P `+0x95C` with lot table `P+0x48`, Q `P+0xBC`, water planner `+0x960`, flags `+0x974..+0x983`, the footprint grid `P+0xDC`, R `+0x54`, and G. Every pointer reachable from it is private, apart from the non-routing roots docs/101 lists (world manager, object service, physics, terrain, allocators). The footprint lock-key pointer `fp+0x20` must point at a copied key set (docs/101 §1), not the live object's component.
+2. **Insertion order kept.** Cell entry lists, neighbour vectors (docs/98 §3.3, insertion order) and lot table bucket order must equal the live order. Otherwise ties break differently, which is the M1/M1-tie class.
+3. **Polygon caches prebuilt** (H7). A lazy rebuild (`0x80E5B0`) in a clone run reaches live owner objects and their `X+0xA0` lock (docs/82). The `[RouteSnap]` stub on it counts `snClonePolyRebuild` and aborts (M4 `poly`).
+4. **Node stamps reset to 0** on every materialise (§12.3.1).
+5. **A registry of working-copy objects** (or a private heap) so that K4 and the live-lock tripwire can tell copy memory from live memory.
+6. **Rematerialise by lot.** The working copy rebuilds only the lots whose image changed, plus `workerDirty`. The materialise time goes into `snMatUs` and is charged to the worker, not the sim.
+
+If §11 picks per-footprint records instead of game-layout clones, the materialiser has to build game objects with the game's own constructors and insert functions on the worker (`LotQuadTree_ctor 0x664650`, `LotQuadTree_Insert 0x666C50`, footprint constructors). Those calls run inside a clone run (selector armed), so their writes land in the copy, and properties 2 and 3 are then the materialiser's job.
+
+### 12.9 Effort (hours, Claude with Rodney, CLAUDE.md)
+
+| Work | Hours |
+|---|---|
+| T1-T4 thunks, installer with byte checks, the `[RouteGate]` site 8 share, selftest on dummies (thread selector, wrap, flags, register preservation) | 0.75-1 |
+| `SnapCtx`/`SnapWork`/`SnapWorker`, capture at the live `Route_PlanLocked`, private out list and release, the shadow step in `ServeAsync`, `__try`, fallbacks | 1-1.5 |
+| Pass-through rule in every stub module (§12.4.3), `workerDirty` | 0.5-0.75 |
+| Door record and replay at `0x64F4D3` (shared with `[ProbeValues]`) | 0.5 |
+| Compare, counters (new version), JSONL, report script with the G4 rule | 1 |
+| Materialiser on top of the §11 images (game layout, order, polygon caches, stamps) | 1-2 (depends on §11) |
+| steerro-test K3 (G) and K4 | 1-1.5 |
+| Shadow runs `bp-snap-shadow`, `ip-snap-shadow` (10 min each) + report | 0.5-1 |
+| Fix rounds | 2-4 |
+| **Total P4 (G)** | **~8-13 h** (§5 had 4-8 h) |
+
+### 12.10 Open risks
+
+1. **Write set not proven live** (U1, docs/113, not run). A global written through a computed address would not be redirected, so the sim and the worker would race on it. The shadow would show this as M2/M3 noise, not as a crash, and the cause would be hard to find. Run U1 before P4 runs.
+2. **Live non-routing reads without `+0x918`.** Today's async job holds `+0x918` for the whole job. The clone run holds no live lock while it reads the world manager lot list, Lot objects (floor heights `Lot+0x290`, partitions `Lot+0x298`), the object service, physics and terrain. Those reads were never under `+0x918`, but the job's hold kept sim routing writers out at the same time. Writers that update a Lot object and its routing data together could now be seen half-done (the K4 guard page does not cover non-routing memory). Edit Town and travel are covered by the epoch check (I-94-69).
+3. **Order preservation** (§12.8 item 2). Any reordering in the materialiser shows up as M1/M1-tie at a low rate, which is easy to misread as real ties.
+4. **Stamp persistence** (I-94-65). If nodes outlive a search inside cells, a stamp scheme other than the per-working-copy one would give wrong state. The design assumes they do.
+5. **Door replay misses.** These happen only when the paths already differ, so a high `door-miss` rate means the data differs. It is a symptom, not a cause; the logged portal ids point to the lot.
+6. **Shadow sampling.** Skipping the shadow while other jobs are queued lowers the compare count. Reaching 10k per world may take longer runs, or `ShadowEvery=1` with the worker's spare time.
+7. **`Mode=2` path validity** (I-94-66): blocker records and the undecoded node fields have not been checked for pointers into the routing world.
+8. **Hook sharing.** T1 inside `[RouteGate]`'s trampoline and the door replay inside `[ProbeValues]`'s `0x64F4D3` stub each depend on another module's stub layout. Both need selftests and docs/68 rows in the commit that builds them.
+9. **Quadtree count drift (#3).** Harmless only while I-101-3 holds.
