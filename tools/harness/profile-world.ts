@@ -17,6 +17,9 @@
 // --inroom: also run tools/frida/inroom-reads.js (docs/111: lot tree root-border dumps, SetBounds / QuadTreeBuild reads, in-room
 // context flags) from the window start for the whole run, into <tag>-inroom.json (inroom-report.ts) and <tag>-inroom.log; the
 // stack samplers are skipped (they suspend the sim thread, where its tree dumps run).
+// --livereads2: also run tools/frida/live-reads2.js (docs/114: O+0x58, footprint grid, grid writer threads, 0xC6BAB0 points,
+// follow slot +0x38 callers, houseboat start frame) from the window start, into <tag>-livereads2.json (live-reads2-report.ts) and
+// <tag>-livereads2.log; the stack samplers are skipped (its grid dumps and point calls run on the sim thread).
 // Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,mainstack.jsonl,stuck.json,houseboats.json,
 // rng.json (seed reply, sim minutes at window start and end), activity.jsonl (every Sim's interaction per 30 s check; rng-compare.ts)}.
 import { spawn } from 'node:child_process';
@@ -29,7 +32,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, 'no-env': { type: 'boolean' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, livereads2: { type: 'boolean' }, 'no-env': { type: 'boolean' } } });
 if (!values.tag) throw new Error('--tag required');
 if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -118,6 +121,16 @@ const inroomDone = values.inroom ? new Promise(r => {
   p.on('exit', r);
   setTimeout(() => { if (p.exitCode === null && p.signalCode === null) { console.log(`${stamp()} FAIL: inroom-reads still running 90 s past -t ${secs}; killed (fail-fast guard)`); p.kill(); } }, (secs + 90) * 1000).unref();
 }) : Promise.resolve();
+// --livereads2: the same pattern, its own Frida session
+const lr2Done = values.livereads2 ? new Promise(r => {
+  const p = spawn('python', ['-m', 'frida_tools.repl', '-n', 'TS3W.exe', '-l', join(ROOT, 'tools', 'frida', 'live-reads2.js'),
+    '-P', JSON.stringify({ out: pre.replace(/\\/g, '/'), minutes: mins }), '-q', '-t', String(secs)], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const log = createWriteStream(`${pre}-livereads2.log`);
+  p.stdout.on('data', (d: Buffer) => { log.write(d); for (const l of String(d).split(/\r?\n/)) if (l.includes('[livereads2]')) console.log(`${stamp()} ${l.trim()}`); });
+  p.stderr.pipe(log);
+  p.on('exit', r);
+  setTimeout(() => { if (p.exitCode === null && p.signalCode === null) { console.log(`${stamp()} FAIL: live-reads2 still running 90 s past -t ${secs}; killed (fail-fast guard)`); p.kill(); } }, (secs + 90) * 1000).unref();
+}) : Promise.resolve();
 const abNames = values.ab ? values.ab.split(',') : [];
 const slices: { from: number; on: boolean }[] = [];
 const toggler = (async () => {
@@ -186,7 +199,7 @@ const run = (args: string[], file: string) => new Promise(r => {
   p.stdout.pipe(createWriteStream(file)); p.on('exit', r);
 });
 // none with --taskstall: two samplers suspending the sim thread deadlocked the probe agent (bp-detour, 2026-10-13)
-const window = abNames.length || values.taskstall || values.repro || values.inroom ? 0 : Math.min(180, Math.floor(secs / 2) - 60); // 3 min each in a 10 min run; none in --ab mode
+const window = abNames.length || values.taskstall || values.repro || values.inroom || values.livereads2 ? 0 : Math.min(180, Math.floor(secs / 2) - 60); // 3 min each in a 10 min run; none in --ab mode
 const mainSample = async (t: number) => {
   try {
     const r = await get(`threadstack?which=${values.mainstack}&frames=24`, 5000);
@@ -221,7 +234,7 @@ for (const end = Date.now() + window * 1000; Date.now() < end;) {
   await sleep(Math.max(0, 200 - (Date.now() - t)));
 }
 if (window) console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`);
-await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun, inroomDone]);
+await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun, inroomDone, lr2Done]);
 stopLoad();
 console.log(`${stamp()} ${summarize(`${pre}-machine.jsonl`).line}`);
 rng.simMinutes.end = (await ag('time')).result?.minutes_total ?? null;
