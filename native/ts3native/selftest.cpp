@@ -5408,6 +5408,31 @@ static void TestProbeSnap() {
     code[1] = 0x51;
     VcArmAll();
     assert(g_vc[0].dead && code[0] == 0xFF && k.vcSkipped == 2 && k.vcWindows == 2 && k.vcArmed == 3);
+    // Threads=1 (docs/109 §8.8): hits by thread class; only job hits spend PerWindow, the rest VC_OTHER_MUL x it
+    {
+        const DWORD me = GetCurrentThreadId(), savedWorker = g_workerTid, savedCaller = g_callerTid;
+        DWORD simTid = me;
+        const DWORD* const savedSim = g_rtSimTidSlot;
+        g_rtSimTidSlot = &simTid;
+        g_vcThreads = 1;
+        g_vcPer = 2;
+        g_vc[3].hits = 0;  // still armed from window 1 (one hit then), so window 2 did not reset it
+        g_workerTid = me + 7;
+        VcExec(b + 24, 0, 0, (DWORD)(uintptr_t)VcT2);  // sim
+        g_workerTid = me;
+        VcExec(b + 24, 0, 0, (DWORD)(uintptr_t)VcT2);  // worker between plans
+        assert(code[24] == 0xCC && g_vc[3].hits == 0 && g_vc[3].other == 2);
+        g_callerTid = me;
+        VcExec(b + 24, 0, 0, (DWORD)(uintptr_t)VcT2);  // job
+        VcExec(b + 24, 0, 0, (DWORD)(uintptr_t)VcT2);  // second job hit: budget spent, disarmed
+        const VcPair& q = g_vc[3].p[0];
+        assert(code[24] == 0xFF && q.cls[VC_JOB] == 2 && q.cls[VC_WORKER] == 1 && q.cls[VC_SIM] == 1 && q.cls[VC_OTHER] == 0);
+        assert(VcLogPairs() == 1);
+        g_callerTid = savedCaller;
+        g_workerTid = savedWorker;
+        g_rtSimTidSlot = savedSim;
+        g_vcThreads = 0;
+    }
     assert(RemoveVectoredExceptionHandler(h));
     AcquireSRWLockExclusive(&g_vcPoke);
     for (int i = 0; i < g_vcN; i++) VcPokeLocked(g_vc[i], false);
@@ -6758,9 +6783,11 @@ static void TestP4() {
     g_p4Jsonl = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     static u8 guard12 = 1;
     static DWORD guard14[2] = {0, 3};
+    static u8 guard27 = 1;
     g_p4Guards[0] = (DWORD)(uintptr_t)&guard12;
     g_p4Guards[1] = (DWORD)(uintptr_t)&guard14[0];
     g_p4Guards[2] = (DWORD)(uintptr_t)&guard14[1];
+    g_p4Guards[3] = (DWORD)(uintptr_t)&guard27;
     strcpy_s(g_p4WorldTag, "ST");
     k.snP4Ready = 1;
     g_p4On = 1;
@@ -6875,6 +6902,9 @@ static void TestP4() {
     guard12 = 0;
     assert(strstr(P4RunJob(0, list, s, g, opts), "\"refused\":\"cold\""));
     guard12 = 1;
+    guard27 = 2;  // #27: only bit 0 is the guard
+    assert(strstr(P4RunJob(0, list, s, g, opts), "\"refused\":\"cold\""));
+    guard27 = 1;
     g_p4Kinds = 1;  // Replan not in Kinds
     assert(strstr(P4RunJob(0, list, s, g, opts), "\"refused\":\"unsupported\""));
     g_p4Kinds = 15;

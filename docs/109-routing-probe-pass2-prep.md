@@ -181,6 +181,7 @@ Open points for the run:
 - `tools/snap-vcall-sites.py`: pass-2 options (§5.1); default output unchanged.
 - `docs/data/snap-pass2-roots.txt`, `docs/data/snap-pass2-sites.txt`, `native/ts3native/vcallsites2.h`: pass-2 inputs and outputs (§5.2). `vcallsites2.h` is not included by any source file.
 - `tools/harness/queues/snap-probe2.json`: eight draft jobs (§5.3, §6, §6.1), not run.
+- Pass 3 (§8.8): `native/ts3native/vcallsites3.h` (4 sites, `/DTS3N_VCSITES3`), `[ProbeSnap] Threads` in `vcall.cpp`, `tools/harness/queues/snap-probe3.json` (`bp-snap-probe3-worker`).
 - `mods/ts3agent` (`BuildHandlers.cs`, `ControlHandlers.cs`, `ReproHandlers.cs`) and `tools/harness/repros.json`: the §6.1 steps and repros.
 - `tools/ghidra/symbols/ts3w-1.67.symbols.csv`: 8 names appended (§4).
 - Ledger: docs/51 §45 (I-109-1 to I-109-7), with verdicts on I-106-3 and I-106-4.
@@ -335,5 +336,40 @@ Inside: 30 pairs; every target is a routing-family slot, a folded constant or a 
 
 **G2 gaps left:**
 
-1. The class-I static `0x11D9020..0x11D9060` (§8.5): add it to docs/101 §2.2 as #27 and to the warm-up check. ~0.5 h, no game run.
+1. The class-I static `0x11D9020..0x11D9060` (§8.5): add it to docs/101 §2.2 as #27 and to the warm-up check. ~0.5 h, no game run. **Done 2026-10-19** (§8.8.1).
 2. Shared-helper attribution, now 4 sites: `0x8A65EB` (one more non-routing target here, `0x7DBC30`), `0x5BF1FB`, `0x8CE574` and `0x9158AB`, plus the sites reached only through them (now also `0x731DA1`). The job release sites `0x59A688`, `0x59A603` and `0x59974F` drop out: `RoutingJob_dtor` calls `Job_Release` only for a non-zero handle `+0x10`, which the ctor zeroes (docs/112 §4), so the whole release path is dead for a route job and their live hits belong to other jobs (I-109-29). What is left is the worker-only pass of §8.6: ~1 h build, then one 10-minute BP job (game run). If a non-routing target fires on the worker, its §8.5 writes become search state (I-109-30).
+
+### 8.8 G2 gaps 1 and 2: warm-up item #27 and probe pass 3 (built, not run)
+
+Written 2026-10-19. Code built and self-tested; no game run.
+
+#### 8.8.1 Gap 1 closed: docs/101 §2.2 #27
+
+`0x11D9020..0x11D905F` with guard dword `0x11D9060` is now docs/101 §2.2 row #27 (class I). The guard is bit 0: `test` against `eax = 1` at `0x80D8CE`, `or` at `0x80D8E5` [verified]. The `or` comes **before** the four stores (I-109-31), so a thread that sees the guard set while another thread runs the first call would read a matrix that is not written yet. The bytes never change, so it needs no redirect and no copy, only warm-up: the P4 cold check (`P4Cold` in `native/ts3native/p4.cpp`, docs/94 §12.3.2) now also refuses a clone run (`cold`) while bit 0 of `0x11D9060` is clear. Selftest: P4 part A refuses `cold` with the #27 guard at 2 (bit 0 clear). The `[ProbeValues]` guard print (`pvGuard`, counters v44) is unchanged: it still prints #12 and #14 only.
+
+#### 8.8.2 Gap 2: probe pass 3 (worker-only attribution of the four shared-helper sites)
+
+Question: do `0x8A65EB`, `0x5BF1FB`, `0x8CE574` and `0x9158AB` fire on the route worker during a route job, and with which targets (I-109-22, I-109-32)?
+
+Pass 2 logged no thread. The pass-2 logs show all four sites spend their 16-hit budget in most windows, so a worker-only answer needs both a thread tag and a budget the sim thread cannot use up.
+
+**Build.** `[ProbeSnap] Threads=1` (`native/ts3native/vcall.cpp`, ts3native 0.29.0, counters unchanged at v53, no registry slot). Every (site, target) pair also counts its hits per thread class: `job` = the route worker (`g_workerTid`) inside a plan (`g_callerTid` set or an async job running, the existing `ForCaller()` test), `worker` = the route worker between plans, `sim` = the game's sim thread (`0x11D8A8C`, as `[RouteGate]`), `other` = any other thread. The log line gains ` thr=job:N,worker:N,sim:N,other:N` at the end. Only `job` hits spend `PerWindow`; other hits disarm a site after 16 x `PerWindow` (a fixed share, so a busy sim thread cannot keep the int3 armed for long). With `Threads=0` (default) the sampler and its log lines are unchanged. The four-site table is `native/ts3native/vcallsites3.h` (rows copied from `vcallsites2.h`, all `call edx`), chosen by building with `/DTS3N_VCSITES3`; the shipped build still includes `vcallsites.h`. `tools/harness/snap-report.ts` reads the `thr=` split, adds it across logs and prints it per pair.
+
+Build steps (done in the agent worktree; Rodney parks the result):
+
+1. `set CL=/DTS3N_VCSITES3` then `native\ts3native\build.cmd out\probe3` (selftest runs as usual); clear `CL` afterwards.
+2. Copy `native\ts3native\out\probe3\ts3native.asi` to `game-copy\ts3native.asi.snapprobe3` in the main checkout.
+3. `node tools/harness/queue.ts tools/harness/queues/snap-probe3.json --dry-run`: the `MISSING` notice must be gone.
+
+**Job.** `bp-snap-probe3-worker` in `tools/harness/queues/snap-probe3.json`: Baseline-BP-Spring, 10-minute profile, seed 12345, `RouteAsync.Enabled=1`, `Mode=1`, `RouteGate` and `Discourage` as `bp-snap-probe2`, `ProbeSnap.Enabled=1`, `ProbeSnap.Threads=1`, `minCounters` 53. One game run (~15 min with load).
+
+**Run pass rule.** No crash; `vcReady` 1, `vcSites` 4, `vcFaults` 0, `vcSkipped` 0; machine load ok; at least one window with a `job` hit at each of the four sites (otherwise that site is **not answered**: rerun with `repro: rt-s2b-sweep` added, as `bp-snap2-objects`, so lot graphs are rebuilt during plans).
+
+**How to read.** `node tools/harness/snap-report.ts <row.nativeLog> --all`, then per site:
+
+- every target with `job > 0` must be a routing target: at `0x8A65EB` `vt_LotQuadTree` Release `0x662E00`, at `0x9158AB` the footprint releases `0x626320`, `0x624E20`, `0x624E70`. Pass 2 also fired `0x64E8F0` (at `0x5BF1FB`, `0x8A65EB`, `0x8CE574`) and `0x5B07A0` (at `0x5BF1FB`, `0x8A65EB`), which have no symbol row and are not in the §8.4 lists; if either shows `job > 0`, read its body as §8.3 before the verdict;
+- a §8.4 non-routing target with `job > 0` (`0x7DBC30`, `0x731D40`, `0x92C5F0`, `0x8BC100`, `0x8FD860`, `0x8E8DD0`, `0x8DD3D0`, `0x8A7160`, `0x9106E0`) fails I-109-22 for that target: its §8.5 writes become search state, and the target goes into docs/101 §2.2 or §2.3 with a redirect plan;
+- non-routing targets with only `sim`/`other` hits confirm the §8.4 class evidence (I-109-22 verified for that site);
+- `worker` hits (between plans) are not search work and do not count either way.
+
+If all four sites pass, G2 has no open gap left (docs/116).

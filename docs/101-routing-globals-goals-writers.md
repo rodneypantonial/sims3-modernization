@@ -65,6 +65,7 @@ No `fs:` (TLS) store anywhere in D+V [verified]. 1,168 register-indirect sites r
 | 24 | `0x11D8FC0..0x11D8FC8` | `0x8082F0` (footprint `+0xF8` class `0xFEBD10`) | I | D+V | tangent constants | warm-up |
 | 25 | `0x11D8FCC..0x11D8FD4` | `0x808480` | I | D+V | as #24 | warm-up |
 | 26 | `0x11D8FD8`, `0x11D8FDC` | `0x808620` | I | D+V | as #24 | warm-up |
+| 27 | `0x11D9020..0x11D905F`, guard dword `0x11D9060` (bit 0) | `0x80D8C0` (slot `+0x18` of component vtable `0x10440A8`; guard `test` at `0x80D8CE`, `or` at `0x80D8E5`, then four constant 16-byte stores) | I | live-extended (docs/109 §8.2): `Matrix_CopyVirtual 0x80E060`, component lookup `0x958643` (N7), `DoorRouting_AddDoorPortals` (lazy) | function-local identity matrix the slot returns by address. Added 2026-10-19 (docs/109 §8.5, I-109-21); docs/102 and closure D missed it because it is reached only through a vtable slot | warm-up: the bytes are always the same, so no redirect and no copy; but the first call on a worker would race the sim's first call (guard set before the stores), so the P4 cold check (`P4Cold`, docs/94 §12.3.2) also needs bit 0 of `0x11D9060` set |
 
 Data addresses the closure passes to callees but does not write [verified callee bodies]: `0x11582B0` and `0x1165D28` (constant polygon sets, only `PolySet_*` readers; written only by static initialisers), `0x11CDDE0` (config bit test `0x523860`), `0x11EB8E0` (default record copied from), `0x114C900`, `0x11ED220` (keys pushed to lookups), and the three pool locks.
 
