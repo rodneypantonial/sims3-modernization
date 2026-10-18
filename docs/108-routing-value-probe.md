@@ -89,3 +89,29 @@ Per hit: one `pushad`/`pushfd` and a C call (about 30-60 ns), plus a TLS frame f
 ## 6. Pass rule for the run
 
 `pvReady` 3, `pvSkipped` 0 (any `SKIP values` line names the site), `pvWorlds` at least 1, `pvFrameFull` 0, no crash, and the S3SS / S3PP install lines present (docs/68 §6 rule 7). A crash with this build is our bug until proven otherwise (capture, disassemble, ledger).
+
+## 7. Results 2026-10-18 (`queues/value-probe.json`, ts3native 0.24.0, counters v44)
+
+Both jobs PASS (pvReady 3, 42 sites, 0 skipped, 1 world snapshot, 0 frames not taken). BP 19:06 PHT, IP 19:20 PHT, 10 min seeded, env-on (async + gate + D). Daytime counts only. In both jobs the stutter profiler overran its window and the fail-fast guard killed it; that does not touch the value counters. Reports: `node tools/harness/values-report.ts probe-out/queue/value-probe-2026-10-18-<bp|ip>-value-probe-native.json --log <ts3native.log>`.
+
+| Item | BP | IP | Verdict |
+|---|---|---|---|
+| F-1 tuning | threshold 50; keep 1.3; SHORT trespass/sidewalk/riding/street/water-lot 2; LONG 2/4/10/10/10 | same | the defaults of `0x673C70`; Sims3.ini does not replace them [verified live] |
+| F-2 R checksum | `0x1CCBD509 / 0xFB9E8561`, 35,313 waypoints | `0x2E522F2F / 0xBC04C598`, 43,942 waypoints | compare offline with `rtdata-decode.ts --checksum` once the BP/IP `.world` files are in game-copy |
+| 91 §6.6 R after load | 1 change: first sum moved, second sum and waypoint count kept, blocked 0 -> 284 | no change apart from the blocked bit (98 blocked) | **R is static except the per-waypoint blocked bit (bit 7)**: the snapshot must copy blocked bits on change (writer: docs/112) |
+| F-7 goal ties | 0 in 21,063 plans | 2 in 8,257 (0.02%) | ties happen: a shadow compare must accept any member of the tie set |
+| F-11 world A* context bits 1/2/4/8 | 0 of 16,325 | 0 of 3,292 | substitution and factor-30 bypass paths dead in play [verified live] |
+| F-12 world origin | 0,0, max 2048 | same | cost frame agrees |
+| 98 U6 `LotPlan_Inner` option bits | 0x4 on 744 of 13,857 Plan/Replan; 0x1/0x2/0x8/0x10 9 each; obstacle mode 10 | 0x4 642 of 6,665; 0x1/0x2/0x8/0x10 68; **0x200000 6** | bits match docs/109 §3; 0x200000 seen in IP only (retry bit family) |
+| L1/L3 water grid G | built once at load on the sim thread, 688 ms; no rebuild in play | 505 ms; no rebuild | G is load-time state |
+| L10 sea height | 13.63, no change | 27.38, no change | fixed after load |
+| 101 U4 interest points | 0 allocs, 717 queries all empty | 0, 554 empty | I-101-6 holds |
+| 101 U5 status | 19,188 plans in bucket 19+ | 9,036 in 19+ | **suspect read** (probe field/time or real codes): docs/112 decides |
+| 101 U6 portal-lock answers | values 1 and 2 only | value 3 seen (goal step 916, lot A* 320) | lock answer 3 occurs in IP |
+| 101 U7 H9 rewrites | 48 inside plans, 8 of 21,063 plans | 0 | rare |
+| 101 U8 partition grid | 0 writes | 0 | no write in live play |
+| 91 §6.2 lazy work | `RoomGraph_FirstUse` 961,649 (444k off sim); `LotGraph_Build` 257 (192 off sim); `EnsureLevelPolygons` 5,651 | 727,071; 236 (134 off sim) | lazy builds run on the worker with async on: race check in docs/112 |
+| I-105-1 event 68 | 19, none inside CanSee | 47, none | quiet flag holds |
+| I-105-3 display-level calls inside CanSee | 1,278 | 3,616 | a state call inside the goal search: docs/112 |
+| I-105-4 portal queries with initialLocked 1 | 11,835 | 5,206 | script asks with initialLocked 1 |
+| I-105-5 event 59 per plan | 4.30 | 8.78 | inside the 2-30 estimate |
