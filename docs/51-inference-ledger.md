@@ -1535,3 +1535,16 @@ Same columns as §3. Static reads with capstone on the Steam 1.67 exe, the 0.29.
 | I-94-164 | 94 §16.10 | Child footprints `0xFEBF90` are made by `0x807400` (parent set and listed) and alone by `0x6261F0` from the type factory (`+0xC` = 0); a loaded child's `+0xC` is set by its own fix-up `0x806ED0` from an id lookup, the parent's list by the parent's fix-up `0x807990`, independently | disassembly of the five functions | static | as stated | — | verified (disassembly) |
 | I-94-165 | 94 §16.10 | The 209 lots left out on 0.29.2 hold children whose `+0xC` parent does not list them, copied as their own block on 0.29.3 | 0.29.3 `clone built` line: own-block child count; `rpExclLots` 0 | `bp-snap-p3b` | clone built, own-block children > 0 | lots still left out = read the cause line | inferred |
 | I-94-166 | 94 §16.10 | Every `+0xC` use in the child's vtable forwards to the parent without a null check (slot 0 `0x626210` and 21 others), so a live child's parent outlives its use | slot scan; a live run never sees `+0xC` = 0 on an inserted child | static | as stated | — | verified (slot scan); lifetime inferred |
+
+## 96. Additions 2026-10-19 (docs/67 §5, crash C: lighting room hash use after free after a direct future trip)
+
+Same columns as §3. Static reads with capstone on the Steam 1.67 exe and EA's report of 2026-10-18 16:11:26 UTC. (§95 is taken on master by docs/94 §16.11.)
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-67-1 | 67 §5.2 | The fault at `0x6A81D6` is the main-thread light update: `LightManager_FrameUpdate 0x6B0500` -> `0x6C5E20` -> `0x6C5C20` (RankArray pick) -> `0x6A8190` walking a LightingSolver's room hash `+0x234`; EA's printed stack is stale | disassembly; return address `0x6C5CCD` at `[esp+0x20]` | static | as stated | — | verified (disassembly + report) |
+| I-67-2 | 67 §5.2 | The freed object is a room hash node reached through a live node's `+0x80` link (bucket head `0x40A0FF90` != `esi`): a node freed without unlink, or a stale predecessor | registers; a Frida watch on frees with tag `Lighting/LightingSolver/Rooms` | `future-direct-lighting-uaf` | a node freed while still linked | — | inferred (registers verified) |
+| I-67-3 | 67 §5.3 | No code of ours runs on the faulting path or writes LightingSolver / LightUpdateTree data (ts3native 0.10.1 hooks, ts3fixes door adapter, probe) | source and hook-site read | static | as stated | — | verified |
+| I-67-4 | 67 §5.4 | The crash is a game lighting race, not caused by the agent's direct future trip | queue `future-lighting-uaf.json`: crash rate direct vs portal | `future-direct-lighting-uaf` | crashes in portal jobs too, or in none | direct-only crashes = our `FutureDirect` order | open |
+| I-67-5 | 67 §5.3 | S3SS mimalloc turns the stale read into `MEM_FREE` (segment returned to the OS); the stock heap would keep the page mapped | same repro with S3SS `Mimalloc` off: no crash, but a probe still sees a freed node read | `future-direct-lighting-uaf` | no AV with Mimalloc off | — | inferred |
+| I-67-6 | 67 §5.3 | S3SS `LotStreamingOptimizations` (throttled lot LoD after arrival) triggers the stale solver | job `bp-future-direct-nolotstream` vs the direct jobs | `future-direct-lighting-uaf` | crash only with it on | — | open |

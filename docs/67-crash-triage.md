@@ -1,4 +1,4 @@
-# 67. Crash triage: the 2026-10-14 Swarm wild call and the 2026-10-15 ModelBuilder teardown
+# 67. Crash triage: the 2026-10-14 Swarm wild call, the 2026-10-15 ModelBuilder teardown and the 2026-10-18 lighting room hash (§5)
 
 Static only: Ghidra headless on a private copy of the UI4 project (`game-copy/ghidra-crash`, symbols CSV imported first), the two EA crash reports (`<Documents>/Electronic Arts/The Sims 3/xcpt <machine> 26-10-14 11.58.36.txt` and `... 26-10-15 15.38.26.txt`; no `.mdmp` exists for either, only for 2026-10-11), `crash-ledger.ts triage`, a byte scan of the installed ASI files, and a read of `native/ts3native/alloc.cpp` and the agent's `TravelHandlers.cs`. The game was not run. Times are UTC; the report file names keep the local clock.
 
@@ -107,3 +107,55 @@ The ModelBuilder is refcounted with an atomic release and is shared: `RefCounted
 - No `.mdmp` for either crash, so the garbage bytes at `0x0804695B` and the exact Swarm object type stay unknown. Keep EA's minidump for the next crash (copy it out of `<Documents>` before the next run) [inferred: the game writes one only sometimes].
 - Name the Swarm object types: the entry vector at `+0x21C` (0x58-byte entries) and the class with Release at vtable `+0x3C`.
 - Confirm whether EA's `GeneralAllocator_Free 0x4E5920` detects a double free on its own (decides how bad the stock behaviour is without the cache).
+
+## 5. Crash C (2026-10-18 16:11:26 UTC): lighting room hash use after free, 9 s after a direct future-world arrival
+
+Static only (2026-10-19): capstone on the Steam 1.67 exe copy, EA's report `<Documents>/Electronic Arts/The Sims 3/xcpt <machine> 26-10-19 00.11.26.txt` (no `.mdmp`), the job log `probe-out/queue/travel-all-2026-10-18-bp-travel-future-direct.log`, the ts3native and probe logs of the same job, `S3SS.toml`, the change ledger (`5c328696e19f`) and our source. The game was not run.
+
+### 5.1 Facts
+
+| | |
+|---|---|
+| Report | ACCESS_VIOLATION reading `0x44973010`, State `MEM_FREE`, EIP `0x006A81D6`, main thread (stack `0x1AF9C4`, the same range as crash A's main-thread stack) [verified] |
+| Job | `bp-travel-future-direct` (queue `travel-all.json`): agent `travel_future {prepare, direct}`, left NewDowntownWorld 16:10:56, arrived in FutureWorld 16:11:17, autonomy back on 16:11:17, crash 16:11:26, process gone 16:11:31 [verified job log] |
+| Change set | `5c328696e19f`: `ts3fixes.package` `dae594e7da39 -> 2b3834b912c1` (door adapter build, `doormirror` off), new `ts3agent.package`, ts3native pinned `tested` 0.10.1 (save compress, footprint index, decompress, flush only) [verified ledger + ts3native log] |
+| Modules | S3SS 1.6.3 (`Mimalloc` on, `LotStreamingOptimizations` on), S3PP, MonoPatcher, ts3native, DXVK, the Frida agent of `ts3probe serve` (no opt-in watch started) [verified report, `S3SS.toml`, probe log] |
+| Same EIP elsewhere | none: the other nine `xcpt` files, `probe-out` and docs/67 §1-4 have no fault at `0x6A81xx` or `0x6C5Cxx` [verified grep] |
+| Script errors | one NRaas ErrorTrap report at 16:11:05 (during the load): "Destroyed Object Found" corrections only, no exception [verified] |
+
+### 5.2 Where it faulted [verified: disassembly + report registers and stack]
+
+EA's printed call stack (`0x1AFAA0`, `0x608BDD`, `0x608BEE`) is stale stack data. The real frame: `0x6A8190` pushes 0x20 bytes, and `[esp+0x20]` = `0x6C5CCD`, the return address after the only call to `0x6A8190` (at `0x6C5CC8`).
+
+| Frame | Function | Role |
+|---|---|---|
+| `Renderer_PreRenderUpdate 0x6EBB70` | (docs/44 §1) | main-thread frame entry |
+| `LightManager_FrameUpdate 0x6B0500` | (docs/44 §2) | calls `0x6C5E20` on the light update tree at `+0xD4` |
+| `0x6C5E20` | LightUpdateTree update | two passes over the lots, then a tail jump to `0x6C5C20` |
+| `0x6C5C20` | LightUpdateTree pick-next-room (tag `Lighting/LightUpdateTree/RankArray`) | only when no room is in progress (`+0x74` = 0); for each entry of the tree's lot hash `+0x58` (tag `Lighting/LightUpdateTree/mLots`, constructor at `0x6C5340`) and each level -4..7, takes the level's LightingSolver from the lot object (`+0x10 + (level+4)*0x1A4`) and calls `0x6A8190`; then sorts the pairs (`0x6C58B0`) and starts the best room above a threshold (`0x69E860`: room state 2 -> 3) |
+| `0x6A8190` | LightingSolver collect-ranked-rooms | walks the solver's room hash at `+0x234` (buckets) / `+0x238` (bucket count) (tag `Lighting/LightingSolver/Rooms`, constructor `0x6A8489`); per node: room = node `+0x10`, rank = `0x69E770(room)` (non-zero only in state 2), push (room, rank); next node = node `+0x80` |
+| EIP `0x6A81D6` | read of node `+0x10` | node `esi = 0x44973000` lies in released memory |
+
+Registers: `esi = 0x44973000` (the node), `ebx = 0x77A3057C` (current bucket slot, holds `0x40A0FF90`), `ebp = 0x1AF9FC` (the caller's inline pair vector: begin `0x1AFA10`, end `0x1AFAA0`, so 18 rooms were already collected). The bucket slot's head is not `esi`, so `esi` came from the `+0x80` link of a node that is still mapped: a node was freed without being unlinked from its chain, or its predecessor is stale too [verified registers; reading inferred].
+
+### 5.3 Whose code is on the path
+
+- **ts3native 0.10.1:** no hook in `0x69E000-0x6CA000` or on `0x6B0500` / `0x6EBB70`; its hooks are the save compress commit `0x4A850F` and codec slot, the footprint index `0x666488` / `0x82C940` / `0xAAC320`, the decompress and the save flush [verified ts3native log + source grep]. The decompress reported 0 mismatches [verified log].
+- **ts3fixes door adapter (`DoorMirror.cs`):** a managed postfix on `CommonDoor.ImportContent` that runs the game's body first, then only marks its own table invalid and sends `GetOption2` messages on a handle-0 route; the game answers false for handle 0 (docs/18) and 0.10.1 has no door channel. It touches no native lighting or room data [verified source]. `doormirror` was off, so no table was built.
+- **Agent:** `FutureDirect` (our copy of `TimePortal.TravelToFuture`'s boarding plus `GameStates.TravelToVacationWorld`, docs/77 §4.2) ran 50 s before the crash, in the old world; after arrival the harness only turned autonomy back on [verified job log + `TravelHandlers.cs`]. The boarding calls match the game's interaction; the order differs only in `SetDepartureTimePortal` (ours before the switch call, the game's after it) and in skipping the walk and animations [verified source compare].
+- **Frida probe:** only opt-in watches hook game code; none was started in this job [verified probe log + `agent.js`].
+- **S3SS:** `Mimalloc` replaces the game heap; mimalloc returns a segment to the OS once its last block is freed, which is what turns a stale read into `MEM_FREE` [inferred: mimalloc design; the stock EA heap would usually keep the page mapped and the stale read would pass]. `LotStreamingOptimizations` (throttled lot LoD transitions, map view blocker in `WorldManager::Update 0xC6D570`) changes when lots and their lighting load right after arrival [inferred: not read].
+
+### 5.4 Verdict
+
+- Freed object: a node of one lot level's LightingSolver room hash (key = room id, LightSolverRoom pointer at `+0x10`), read by the main-thread light update [verified].
+- Who freed it: not found statically. Candidates: a room erase that left the chain linked, or the solver of a lot unloaded or rebuilt right after arrival while the light update tree still lists it [inferred].
+- Owner: **game (EA lighting); none of our code runs on the faulting path or writes its data** [verified for ts3native, ts3fixes and the probe; inferred for the agent as trigger]. The rule "our build crashed = our bug until proven" is not closed: the direct trip is our own sequence and the only difference from the portal run of the same queue (16:04 job: arrived 16:07:50, ran 20 s and saved). One run per mode is not enough.
+- No fix written: nothing of ours is on the path. A guard (SEH around `0x6A8190`) would protect one reader only; the same hash is walked by `0x6A7CF0`, `0x6A7FF0`, `0x6A80E0`, `0x6A86F0` and `0x6A88B0` [verified `+0x234` readers], so it is not worth building before a repro.
+
+### 5.5 Repro and next steps
+
+- Queue `tools/harness/queues/future-lighting-uaf.json`: three direct trips, two portal trips, one direct trip with S3SS `LotStreamingOptimizations` off; same `tested` asi and ini as `bp-travel-future-direct`. Repro entry `future-direct-lighting-uaf` (`repros.json`) is the short manual version.
+- Reading: a crash at `0x6A81D6` (or in another `+0x234` reader) in direct jobs only = our direct sequence leaves lighting state behind (fix in `FutureDirect`, start with the `SetDepartureTimePortal` order); in both modes = game bug, and the S3SS-off job says whether lot streaming triggers it; no crash in 6 runs = rare game race, log it and move on.
+- If it repeats: a Frida watch on frees of room hash nodes (allocator tag `Lighting/LightingSolver/Rooms`) per solver names the eraser.
+- Effort: 6 game runs of ~4-5 min (~30 min with restarts), then 1-2 hours of analysis if it repeats; a guard, if still wanted, ~2 hours.
