@@ -121,3 +121,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-18 | 19:04 | 5h 41%, 7d 11% | G | bp-value-probe | |
 | 2026-10-18 | 19:18 | 5h 45%, 7d 12% | G | ip-value-probe | |
 | 2026-10-18 | 19:28 | 5h 47%, 7d 12% | G | bp-firstmin-wildflowerprobe | |
+| 2026-10-18 | 19:34 | 5h 49%, 7d 13% | G | ip-firstmin-wildflowerprobe | |
