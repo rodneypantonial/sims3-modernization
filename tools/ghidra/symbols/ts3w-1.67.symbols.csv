@@ -3669,3 +3669,59 @@ address,name,type,comment
 0x00D70870,Class_GetInterfaceOffset,function,"[unverified: inferred from callers (class, interface id at MonoClass+0x44)] <docs/104>"
 0x011D72C4,g_WorldEventDelegate59,data,[verified: 0x11D6A78 + 59 * 0x24] OnPortalLocked delegate object <docs/104>
 0x011D7408,g_WorldEventDelegate68,data,[verified: 0x11D6A78 + 68 * 0x24] OnLotLevelInfoChange delegate object <docs/104>
+0x00806FE0,Footprint_GetOwnerId,function,[verified: returns the 64-bit owner id at +0x14/+0x18; slot +0x7C of every primary footprint vtable; live at 0x6371E8 0x665C7F 0x6675C0] <docs/106>
+0x00620CC0,Footprint_GetOwnerIdAlias,function,[verified: jumps to the object's own slot +0x7C; slot +0x84 of 0xFEAE08; live at 0x637101] <docs/106>
+0x006262B0,FootprintMember_GetOwnerIdInv,function,"[verified: owner [this+0xC] slot +0x7C, result bitwise inverted; slot +0x7C of the member vtable 0xFEBF90] <docs/106>"
+0x006262D0,FootprintMember_GetOwnerIdAlias,function,[verified: owner [this+0xC] slot +0x7C; member slot +0x84] <docs/106>
+0x00626280,FootprintMember_FwdSlot64,function,[verified: owner [this+0xC] slot +0x64; member slot +0x64] <docs/106>
+0x00626220,FootprintMember_FwdSlotC,function,[verified: owner [this+0xC] slot +0xC; member slot +0xC] <docs/106>
+0x00626210,FootprintMember_FwdSlot0,function,[verified: owner [this+0xC] slot +0x0; member slot +0x0 (type query of the owner)] <docs/106>
+0x00620DB0,Footprint_HasTypeBits,function,[verified: tests +0x34 against 0x7C000000; footprint slot +0x64; live at 0x636C76] <docs/106>
+0x00806C50,FootprintMember_FwdSlot2C,function,[verified: owner [this+0xC] slot +0x2C with the member float +0x10; member slot +0x2C] <docs/106>
+0x0080EF80,Footprint_LevelPolygonQuery,function,"[verified: calls Footprint_EnsureLevelPolygons 0x80E5B0 (lazy polygon cache, docs/83 W6a) then 0x807310; footprint slot +0x2C; live at 0x636D18] [role inferred] <docs/106>"
+0x008075F0,Footprint_HasMembers,function,[verified: member list +0x24 non-empty; footprint slot +0x58; live at 0x6374B3] <docs/106>
+0x00964230,FootprintMember_GetFloat10,function,[verified: returns float +0x10; member slot +0x40; live at 0x636D5A] <docs/106>
+0x00807400,Footprint_GetOrCreateMember,function,"[verified: finds the member with key +0x18/+0x1C in list +0x24, else allocates one under lock 0x11D8F90 (pool 0x1165B80); footprint slot +0x50; live at 0x80E24F..0x80E403] <docs/106>"
+0x00624450,Footprint_GetTypeByte,function,[verified: returns signed byte +0x35; footprint slot +0xC] <docs/106>
+0x0070AE20,Stub_Return10,function,[verified: returns 10; slot +0xC of 0xFEAE08] <docs/106>
+0x00620DC0,Footprint_GetFloat1C,function,[verified: returns float +0x1C; slot +0x4 of 0xFEAE08 and 0xFEBA98 (not a Release)] <docs/106>
+0x00806F70,Footprint_AgentCostScale,function,"[verified: 1.0 when the agent id matches +0x14/+0x18, else float +0x1C; slot +0x4 of 0xFEB720 (not a Release)] <docs/106>"
+0x00807C20,Footprint_AgentCostScaleOpt,function,[verified: RoutingOptions_Test on the agent then Footprint_AgentCostScale; footprint slot +0x4 (not a Release)] <docs/106>
+0x0080C3D0,Footprint_AgentCostScaleOptB,function,[verified: reads RoutingAgent_GetOptions/RoutingOptions_Test; slot +0x4 of 0xFEB848 and 0xFEB970 (not a Release)] <docs/106>
+0x0080F7D0,Footprint_AgentCostScaleOptC,function,[verified: option 0x1000000 test and id match at +0x40/+0x44; footprint slot +0x4 (not a Release)] <docs/106>
+0x00806B70,FootprintMember_AgentCost,function,[verified: member slot +0x4 (cost through the owner's slots +0x8/+0x4); not a Release] <docs/106>
+0x00620E60,FootprintIface_GetOwnerId,function,[verified: this-4 then Footprint_GetOwnerId; slot +0x4 of every footprint interface vtable (not a Release); live at 0x75CC83] <docs/106>
+0x006262E0,FootprintMemberIface_GetOwnerIdInv,function,[verified: this-4 then FootprintMember_GetOwnerIdInv; slot +0x4 of 0xFEBF6C] <docs/106>
+0x00620E50,FootprintIface_GetTypeConst,function,[verified: this-4 then Stub_Return10; slot +0x8 of 0xFEADE0] <docs/106>
+0x00624ED0,FootprintIface_GetTypeByte,function,[verified: this-4 then Footprint_GetTypeByte; slot +0x8 of the footprint interface vtables] <docs/106>
+0x00626300,FootprintMemberIface_FwdSlotC,function,[verified: this-4 then FootprintMember_FwdSlotC; slot +0x8 of 0xFEBF6C] <docs/106>
+0x00620D20,FootprintIface_IsKind,function,"[verified: primary slot +0x8 with (0, arg), true unless the answer is 2..12 or 13; slot +0x1C of the footprint interface vtables; live at 0x75CCBF] [meaning inferred] <docs/106>"
+0x00FEADE0,vt_FootprintIface_FEAE08,data,"[verified: 9 slots; the second vtable of the 0xFEAE08 footprint (subobject at +4, thunks subtract 4)] <docs/106>"
+0x00FEB5D4,vt_FootprintIface_FEB5F8,data,[verified: second vtable of 0xFEB5F8 (subobject at +4)] <docs/106>
+0x00FEB6F8,vt_FootprintIface_FEB720,data,[verified: second vtable of 0xFEB720 (subobject at +4)] <docs/106>
+0x00FEB820,vt_FootprintIface_FEB848,data,[verified: second vtable of 0xFEB848 (subobject at +4)] <docs/106>
+0x00FEB94C,vt_FootprintIface_FEB970,data,[verified: second vtable of 0xFEB970 (subobject at +4)] <docs/106>
+0x00FEBA74,vt_FootprintIface_FEBA98,data,[verified: second vtable of 0xFEBA98 (subobject at +4)] <docs/106>
+0x01020AC4,vt_FootprintIface_1020AE8,data,[verified: second vtable of the middle class 0x1020AE8 (subobject at +4)] <docs/106>
+0x00FEBF6C,vt_FootprintMemberIface,data,[verified: second vtable of the member class 0xFEBF90 (subobject at +4)] <docs/106>
+0x00FEBF48,vt_AStarHeuristicEuclid,data,[verified: slot 0 = InRoomHeuristic_Euclid 0x61ECD0; receiver at AStarSearch_NodeState 0x61E155/0x61E23E (not a node class); ctor 0x633750] <docs/106>
+0x00FEBCC0,vt_AStarHeuristicZero,data,[verified: slot 0 = AStarHeuristic_Zero 0x624870; built in RoomGraph_FirstUse 0x63D2F0] <docs/106>
+0x00624870,AStarHeuristic_Zero,function,[verified: returns 0.0 (Dijkstra heuristic); live at 0x61E155/0x61E23E] <docs/106>
+0x00FEF3A8,vt_WaterPathGoal,data,"[verified: slots +0 WaterPathGoal_BothNear, +4 WaterRoute_NearStartOrGoal, +8 WaterPathGoal_Heuristic; built by WaterPath_Plan 0x671930 via 0x66DBE0] <docs/106>"
+0x0066DBE0,WaterPathGoal_ctor,function,[verified: stores vt_WaterPathGoal; only caller WaterPath_Plan 0x671930] <docs/106>
+0x0066DCB0,WaterPathGoal_BothNear,function,[verified: own slot +4 on both arguments; slot +0 (not a destructor); live at 0x61FFE9] <docs/106>
+0x0066F430,WaterPathGoal_Heuristic,function,[verified: float distance from the cell to the goal fields +0x10..+0x24; slot +8; live at 0x620008] [role inferred] <docs/106>
+0x00AB18D0,Lot_GetVec190,function,[verified: copies the vector at Lot +0x190; Lot vtable 0x1065268 slot +0x64; live at 0xA8E064 0xAB33B6] <docs/106>
+0x00AB18F0,Lot_GetFloat1A0,function,[verified: returns float Lot +0x1A0; Lot vtable slot +0x68; live at 0xB0A358] <docs/106>
+0x0108B690,vt_MonoScriptHost,data,[verified: stored by MonoScriptHost_ctor 0xD7E010; slot +0x68 = 0xD71E10 live at IC_Route_SetLockKeys 0x74D1B2] <docs/106>
+0x00D71E10,MonoScriptHost_ArrayData,function,"[verified: no calls; out-params = managed array data (+0x10) and count (+8), zero for null] <docs/106>"
+0x0061AD00,AStarNode_DeletingDtor,function,[verified: 0x61B490 then pushes the node on the free list at [0x11CEF50]+0x10 (no lock) when flag 1; vt 0xFE9AD0 slot 0] <docs/106>
+0x0061EBD0,AStarGoalNode_DeletingDtor,function,[verified: 0x61B490 then pushes the node on the free list at [0x11CEF90]+0x10 (no lock) when flag 1; vt 0xFEABD0 slot 0] <docs/106>
+0x00668920,LotQuadNodeList_DeletingDtor,function,"[verified: frees the buffer, pushes the object on the free list at [0x11CF42C]+0x10 (no lock) when flag 1; vt 0xFEE0B4 slot 0] [class name inferred] <docs/106>"
+0x00820630,RoutingPathImp_DeletingDtor,function,[verified: 0x81FF60 then EA_Free when flag 1; vt 0x10214D8 slot 0] <docs/106>
+0x00820070,RoutingPathImp_Reset,function,"[verified: clears the path's own fields +0x8C..+0x170; vt 0x10214D8 slot +4 (not a Release)] <docs/106>"
+0x0074EFE0,RouteDestPoint_TypeId,function,[verified: returns 0x7216AB6; slot 0 of 0x10041C8 (not a destructor)] <docs/106>
+0x0074F0E0,RouteDestSlotArray_TypeId,function,[verified: returns 0x7216AAD; slot 0 of 0x100421C (not a destructor)] <docs/106>
+0x0074F3C0,RouteDestRadial_TypeId,function,[verified: returns 0x7216A82; slot 0 of vt_RadialRangeDestination 0x100423C (not a destructor)] <docs/106>
+0x00619EF0,Stub_Return1,function,[verified: returns 1; slot 0 of the footprint vtables (type query) and slot +0x40 of the Lot-type check in WorldManager_FindLotByIdTyped] <docs/106>
+0x0083F5F0,Stub_Return3,function,[verified: returns 3; slot 0 of 0xFEB848/0xFEB970 (type query)] <docs/106>
