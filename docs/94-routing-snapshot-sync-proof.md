@@ -937,6 +937,49 @@ Information lines (no longer gates): STARTs/s, known dirty lots per START p95, w
 
 **Effort (hours, Claude with Rodney):** this build ~1.5 h; the two runs ~25 min of game time plus reading; if check 1 still fails, one more frame per remaining family ~10-20 min each.
 
+### 15.1 Polygon cache layout (I-94-72)
+
+> **Changes 2026-10-18:** new subsection. Static only (disassembly of the Steam 1.67 exe plus one emulator run); no game run, no code change. Answers I-94-72 and explains the live P1b result: the clone-equivalent copy faulted 647 times out of 39,132 (1.7%, `snCloneFault`). Ledger: docs/51 §79 (I-94-120 to I-94-127).
+
+**Who has a cache [verified].** Only footprints built by the middle constructor `0x80EED0` (outer vtable `0x1020AE8`) have one; that is every concrete class in docs/82 §3.1 except the box footprint `0xFEAE08`. Their vtable slot `+0x70` is `Footprint_EnsureAllPolygons 0x80E610`. The box class (constructors `0x80B3C0`, `0x620C80`, on the base constructor `0x807A20` only, 0x4C-byte object) has slot `+0x70` = an empty `ret` (`0xC0FD60`) and stores its box as four floats at `+0x38`, `+0x3C`, `+0x40`, `+0x44` (`0x80B451..0x80B46B`), flags at `+0x48`/`+0x49`. The lot table entry holds two such boxes at `+0x84`/`+0x88` (`LotTable_InitLotEntry 0x630CF0`, allocated with tag `0xFEAF90`, size 0x4C).
+
+**Layout [verified at the addresses given].**
+
+| Where | Field | Evidence |
+|---|---|---|
+| footprint `+0x38` | pointer to the level entry array, 0 if the allocation failed | `0x80EEF0` zeroes it, `0x80EDC0` fills it |
+| footprint `+0x3C` | level count n (1 or 3; equals vtable slot 0: `0x619EF0` returns 1, `0x83F5F0` returns 3) | `0x80EE48`, `0x80EEB8` |
+| array | n = 1: one 0x24-byte block from a pool free list (`0x1165D48`); n > 1: `GeneralAllocator_Memalign` of n * 0x24, align 4 | `0x80EDC0` |
+| entry `+0x00/+0x04/+0x08` | polygon vector begin, end, capacity (16-byte elements) | `0x80E716..0x80E749`, `0x806700` |
+| entry `+0x0C` | allocator name pointer (`0x1020AA0` after construction) | `0x80EF1E` |
+| entry `+0x10..+0x1C` | bounds, four floats: zeroed by the build, then `+0x18 = +0x10`, `+0x1C = +0x14` and grown over the polygons by `0x676EB0` (bounds slot `+0xFC 0x80E570`); min x, min z, max x, max z order [inferred] | `0x80E5E2..0x80E5F1`, `0x80E57D..0x80E59A` |
+| entry `+0x20` | valid byte: 0 = not built or invalidated, 1 = built **or build in progress** | `0x80E5BF`, `0x80E5CB`, `0x80E0C8`, `0x80F6F9` |
+| polygon element `+0x00/+0x04` | vertex begin, end; vertex stride 8 bytes (x, z floats; count = (end - begin) >> 3) | `0x80E720..0x80E72B` (count passed to `0x7CE550`) |
+| polygon element `+0x08` | vertex capacity | `0x806700` (16-byte element) |
+| polygon element `+0x0C` | allocator name pointer (`0xFEBF4C` "Routing/PathPlan/FootprintPoly" from resize, `0x1020498` "Routing/Footprint" in the box path of `0x80CB40`) | `0x80673A`, `0x80CCB3` |
+
+**When it is built and cleared [verified].**
+
+- **Build** `Footprint_EnsureLevelPolygons 0x80E5B0(level)`: returns at once if the valid byte is set. Otherwise it sets the valid byte to 1 **first**, clears the polygon vector with `0x61EE20`, zeroes the bounds, then calls vtable `+0xF8` (polygon build; for `0xFEB848`/`0xFEB970` it forwards to `+0x100`, e.g. `0x80CB40`, which resizes the vector with `0x806700` and fills vertices) and `+0xFC` (bounds). `0x80E610` (slot `+0x70`) does the same for every level. Emulator: 300 cases, 100% block coverage of `0x80E5B0` and `0x61EE20` (spec run from the scratch directory, not committed): the build stub sees valid = 1 and an empty vector, every non-null vertex block is freed, the element `+0` words stay as they were, bounds end at 0, a valid entry makes no call.
+- **Clear** `0x61EE20` (vector of polygons): frees each element's vertex block with `EA_Free 0x4E3F70` and sets end = begin. It does not free the polygon array and does not null the element `+0` words (dangling, but outside [begin, end)).
+- **Invalidate** vtable `+0x18` `0x80E0B0`: sets the valid byte to 0 for all n levels and nothing else; the old polygons and vertex blocks stay allocated (stale) until the next build frees them.
+- **Install from outside** `0x80F6A0` (copy-assign through `0x80BA90`) and `0x80F710` (swap begin/end/capacity with the caller's vector): bounds, then valid = 1.
+- **Who builds on the sim path:** W1 itself. `LotQuadTree_ApplyInsert 0x665C50` calls slot `+0x70` at `0x665D36`, after its early exits and **after** the P1b detour point (the entry). Lazy readers (`0x80E690`, `0x80EF80`, `0x80F790`, steering `0x85FA50`, ten call sites in all) build one level on first use.
+
+**Copy recipe (design B clone, sim thread).**
+
+1. Read the outer vtable `[fp]`. If slot `+0x70` is not `0x80E610`, the object has no polygon cache: copy it flat (a box footprint is 0x4C bytes, so 0x44 is short by its flags) and stop. Never read `+0x38` as a pointer for such an object.
+2. Read n = `[fp+0x3C]` and the array `[fp+0x38]`. If the array is 0, copy the footprint with array 0 (`0x80E610` and `0x80E0B0` check for 0, `0x80E5B0` and the lazy readers do not, so such a clone must not reach them).
+3. Take the copy **after** the game's own build: hook W1 so the copy runs after `0x665D36` (or call slot `+0x70` yourself on the sim thread before copying; it is what W1 does next anyway). Then every level has valid = 1 and current polygons.
+4. For each level L < n, entry = array + L * 0x24. If the valid byte is 0 (only possible when step 3 was skipped), do not copy the polygons: they are stale. Either build first (step 3) or give the clone an empty vector with valid = 0, and then the clone must never be built on the worker, because the build reads the object model (`0x938B50`, `0x939560`, `0x935770` in `0x80CB40`).
+5. Copy the 0x24-byte entry, then give the clone its own polygon array: count = (end - begin) >> 4 elements of 16 bytes; for each element allocate its own vertex block of (end - begin) bytes, copy, and set begin, end, capacity = end in the clone. Keep each `+0x0C` allocator name word as it is.
+6. Allocate the clone's vertex blocks and polygon array with the game allocator (`EA_AllocTagged 0x4E3F90` with the same tag), not our own heap: any game code that clears the clone's cache frees vertex blocks with `EA_Free 0x4E3F70`. The clone's level array (n * 0x24 bytes) is ours and is freed by our code; do not take it from the n = 1 pool free list `0x1165D48`, which the game's footprint code owns (not shown to be thread-safe [inferred]).
+7. Point the clone's `+0x38` at its own array and keep `+0x3C`. Valid = 1 and an empty vector is a real built state (a build that produced no polygon, e.g. `0x80CB40` with no object), not an unbuilt one.
+
+**How to tell an unbuilt cache:** valid byte `+0x20` = 0. Begin = end alone does not mean unbuilt, and begin ≠ end with valid = 0 means stale (invalidated, polygons from the previous transform). On a thread other than the builder's, valid = 1 can also mean a build in progress (the byte is set before the vector is filled), so off the sim thread neither field proves a finished cache.
+
+**Likely cause of the 1.7% faults [inferred, I-94-125].** `SnCloneProbe` treats `[fp+0x38]` as the level array for every W1 argument. For a box footprint `0xFEAE08` that word is the box's min x as a float, so the probe reads 0x24 bytes and then two more pointers from an address made of float bits: a fault when unmapped, garbage copied (and counted as a success) when it hits mapped memory. Faults are therefore a lower bound on box hits. Less likely causes: an invalidated level is stale but still allocated, so it does not fault (I-94-123); a build racing on another thread frees vertex blocks the probe may read, but the freed heap memory normally stays mapped (I-94-126). Test: the next probe build checks slot `+0x70` before reading `+0x38` and counts W1 hits per outer vtable; if `snCloneFault` drops to 0 and the box count is at least 647, the cause is confirmed. Copy time from P1b is still a lower bound for design B: it did not build the cache and did not allocate (I-94-127).
+
 ## 17. P4: non-routing live reads (I-94-69, I-94-66)
 
 > **Changes 2026-10-18:** new section. Static design only: no code, no game run. Sources: docs/101 §2.2 (pointer roots) and §7 (rooms, floor heights); docs/91 rows 3, 8-10, 14; docs/102 §4.1 and docs/106 §3 (engine sites that fired live); docs/60 §2.2 (closures #1-#10 of the async job); docs/88 §1-§2 (destroys); docs/38 C1 and `heightcache.cpp` (terrain graveyard); docs/108 §7 and §11.1 (rates). New static facts from capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67): the blocker record builder and both its call sites, the path's blocker getter, the node copy `0x819E10` and the subpath record setter `0x81A0E0` (§17.5). Ledger: docs/51 §71 (I-94-90 to I-94-98).
