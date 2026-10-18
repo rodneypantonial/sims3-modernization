@@ -647,6 +647,7 @@ namespace Ts3Agent
                 GameObject t = FindTarget(a, "target");
                 pos = t is Lot ? ((Lot)t).GetCenterPosition() : t.Position;
             }
+            else if (a.Has("to")) pos = RequireRarePoint(s, a.Str("to"));  // "pond", "ocean", "far" (RareHandlers)
             else pos = new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
             InteractionInstance ii = Terrain.GoHere.GetSingleton(s, pos).CreateInstance(Terrain.Singleton, s,
                 new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);

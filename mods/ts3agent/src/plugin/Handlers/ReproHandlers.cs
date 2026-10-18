@@ -450,18 +450,32 @@ namespace Ts3Agent
         }
 
         // sim_route_to {sim, x, z} or {sim, target, radius?: 1}: plan a route for any Sim to a point or to an object (any
-        // FindTarget form, e.g. "@upstairs" for a plan across levels) (go_here only drives the active Sim); a route-failure
+        // FindTarget form, e.g. "@upstairs" for a plan across levels) or {sim, to: pond|ocean|far}, options?, options2? (go_here only drives the active Sim); a route-failure
         // trigger for the backoff / route-fail repros (the plan goes through the patched planner). Plans only: walking must
         // run in the Sim's own task, not the agent's. The route is kept as "@route" for reflect_call "@route.Replan".
         static object SimRouteTo(Args a)
         {
             Sim s = Util.FindSim(a, "sim");
             Route route = s.CreateRoute();
+            // options / options2: extra Route.RouteOption / RouteOption2 bits by name on top of the Sim's own
+            // (SetRouteOptions), e.g. ["RouteAsGhost", "PassThroughWalls"], ["EnablePlanningAsBoat"] (docs/117)
+            List<string> set = new List<string>();
+            foreach (object o in a.List("options") ?? new List<object>())
+            {
+                route.SetOption((Route.RouteOption)Enum.Parse(typeof(Route.RouteOption), (string)o, true), true);
+                set.Add((string)o);
+            }
+            foreach (object o in a.List("options2") ?? new List<object>())
+            {
+                route.SetOption2((Route.RouteOption2)Enum.Parse(typeof(Route.RouteOption2), (string)o, true), true);
+                set.Add((string)o);
+            }
             if (a.Has("target"))
             {
                 GameObject t = FindTarget(a, "target");
                 route.PlanToPointRadius(t, t.Position, (float)a.Double("radius", 1.0));
             }
+            else if (a.Has("to")) route.PlanToPoint(RequireRarePoint(s, a.Str("to")));  // "pond", "ocean", "far"
             else
             {
                 Vector3 p = new Vector3((float)a.Double("x"), 0f, (float)a.Double("z"));
@@ -471,6 +485,7 @@ namespace Ts3Agent
             sLastRoute = route;
             Dictionary<string, object> r = Util.Obj();
             r["plan"] = route.PlanResult.mType.ToString();
+            if (set.Count > 0) r["options"] = set;
             return r;
         }
 
@@ -498,15 +513,8 @@ namespace Ts3Agent
             }
             else
             {
-                for (float rad = 10f; rad <= 400f && what == null; rad += 10f)
-                    for (int i = 0; i < 24 && what == null; i++)
-                    {
-                        double ang = i * Math.PI / 12;
-                        Vector3 dir = new Vector3((float)Math.Cos(ang), 0f, (float)Math.Sin(ang));
-                        Vector3 p = s.Position + dir * rad, far = s.Position + dir * (rad + 10f);
-                        if ((TerrainType)World.GetTerrainType(p.x, p.z, 0) == TerrainType.WorldSea
-                            && (TerrainType)World.GetTerrainType(far.x, far.z, 0) == TerrainType.WorldSea) { pos = far; what = "sea"; }
-                    }
+                pos = SeaPoint(s);
+                if (pos != Vector3.Invalid) what = "sea";
             }
             if (what == null) throw new McpException(via == "houseboat" ? "no houseboat in this world" : "no sea within 400 m of " + s.FullName);
             InteractionInstance ii = Terrain.GoHere.GetSingleton(s, pos).CreateInstance(Terrain.Singleton, s,
