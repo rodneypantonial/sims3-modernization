@@ -9,6 +9,8 @@ Tags as in AGENTS.md: **[verified]** = read in the disassembly, decompile, sourc
 ## 1. Summary
 
 > **Changes 2026-10-18:** §8 added: per world-level input (R base, R type bits, R blocked bits, footprint grid `P+0xDC`, G and its marks, blend layer 0, tuning, door lock state) what the snapshot copies, on which change signal and which hook, and what docs/76 misses (sources: docs/100, 105 §9, 107 §9-§11, 108 §7, 109, 112). Rows E12, E13, E14, E16, E26 and E28 are amended there (§8.3). Phase plan and effort updated in §5: P1 and P3 grew; totals **~13-21 h hands-on (G)** and **~19-31 h (R)**, plus 2-3 clean nights.
+>
+> **Changes 2026-10-18 (§11):** the P1 runs failed G1 (1,598 / 1,941 writer rows/s BP / IP, 19-38 STARTs/s, start or goal lot dirty at most STARTs). The lot side of §3.2-§3.3 is replaced by **ordered leaf replay into a worker-owned clone** (§11.4): the P1 leaf stubs record each routing-data write, the worker applies the same game functions to its own clone up to the START's sequence number, no lot is copied at START. G1 is rewritten in §11.5; the unattributed callers are mapped in §11.6. Totals **~15-24 h (G)**.
 
 - **Mirror the routing data, not the object world.** The search reads the game's routing structures (lot table, lot graphs, per-lot quadtrees, footprints, portals, lock-key map, world road graph; docs/60 §1.1, docs/83 §2). Those are written only by a small set of routing-world writer functions, and the game itself keeps them in step with objects through its own handlers (footprint component events `0x21`, `0x0E`, `9`, `0x0A`, docs/89 §2). So the sync point for our copy is **the routing-data writer layer**, not the object events of docs/76/79: whatever the game's routing data says, our copy says, bugs included (a carried grandchild whose routing footprint the game never updates is stale in both, which is what "same answer as the game" needs).
 - **Every source is now placed (§2).** Footprint writes funnel into `RoutingWorld_UpdateObjectFootprintCore 0x8321F0` (7 call sites, 6 functions) plus the remove leaves `0x82A0C0`, `LotRouting_RemoveObjectFootprints 0x635700` and the lot rebuilds `0x834DC0`/`0x834DF0`/`0x834F00`/`0x8350C0` [verified callers]. The quadtree, lot table, lot graph and polygon writers are the W1-W6 leaves (docs/83 §6) that ts3native already stubs. World/lot lifecycle has `World_FireEvent` ids and the docs/60 §2.5 drain ICs.
@@ -208,6 +210,8 @@ Repros named here are new `repros.json` entries with agent actions (memory: repr
 ## 5. Phased build plan and gates
 
 > **Changes 2026-10-18** (§8): P1 gains pass-through counters on the four new leaves and the G-build call sites (~+0.5 h); P3 gains the world-level images (R, footprint grid, G with mark tiles, blend layer 0 and tuning) and their audit (~+1-2 h); G3 checks them. P2, P4, P5 and P6 unchanged. The docs/105 door scheme (including the `CommonDoor.ImportContent` refresh) is costed in docs/105, not here.
+>
+> **Changes 2026-10-18 (§11):** G1 below is superseded by §11.5 (design B limits); P1b (§11.7, ~1-1.5 h + a count run) comes before P3; P3 becomes the clone, recorder and replay (~4-6 h), P4 loses the materialiser (~3.5-7.5 h for G).
 
 Effort in wall-clock hours for Claude with agents and Rodney, from measured pace (build, game runs, fix rounds); clean nights run unattended and are listed separately.
 
@@ -767,3 +771,126 @@ The fake world's writers are stand-ins with the game's layouts (only the rasteri
 - The search on the copy, and K3/K4.
 
 Effort: this build took about 3 h of session time. Left in P3: the two audit jobs (2 x 10 min) and their report.
+
+## 11. Footprint image design from P1 data (2026-10-18)
+
+> **Changes 2026-10-18:** new section. Static design from the first P1 runs (`bp-snap-p1`, `ip-snap-p1`, ts3native 0.25.0, 10 min each, env-on settings) plus a raw `E8`/`E9` caller scan of the Steam exe for the unattributed callers; no game run, no code. It replaces the lot side of §3.2-§3.3 (per-lot immutable images copied at START) and gate G1 of §5/§10. World-level inputs (§8) are unchanged. Ledger: docs/51 §67 (I-94-50 to I-94-58).
+
+### 11.1 What P1 measured
+
+Per second over the 10-minute window, from `node tools/harness/snap-counters-report.ts probe-out/queue/snap-p1-2026-10-18-{bp,ip}-snap-p1-native.json` [verified run files]:
+
+| Row | BP | IP | What it is |
+|---|---|---|---|
+| Writer rows, all threads | 1,598 | 1,941 | every hit of rows 0-16, so one logical change counts at several leaves |
+| W1 apply insert / W2 apply remove | 96 / 60 | 81 / 48 | quadtree entry changes, the only per-entry tree writes |
+| `0x8321F0` UpdateObjectFootprintCore | 240 | 322 | "rebuild this object's routing footprints": remove-all, new 0x44-byte footprint per level, insert. Object event `0x0E` causes 73% (BP) / 84% (IP) |
+| `0x635700` remove-all = `0x62D9F0` grid remove | 337 | 407 | one grid remove per remove-all, also when the object had nothing in the grid |
+| Grid add `0x636BF0`; high-cost marks `0x6733C0` + `0x670510` | 5.8; 9.8 | 13; 14 | world-level footprint grid and G marks (§8.2) |
+| W6 polygon caches (8 sites) | 433 | 571 | 94-95% on the sim; mostly lazy cache fills by readers (§11.6) |
+| Discourage ICs: calls / writer rows inside | 59 / 501 | 39 / 320 | design D's Add/Remove; a third (BP) / a sixth (IP) of all rows |
+| Route STARTs (4 route ICs) | **38.3** | **19.1** | sync and async; §3.3 assumed ~6/s |
+| Known dirty lots per START: p50 / p95 | 2 / 6-10 | 2-3 / 6-10 | only leaves that carry a lot id; 85% (BP) / 81% (IP) of STARTs also had writes of an unknown lot |
+| Writer rows per START, median bucket | 11-20 | 21-50 | |
+| R bit 7, lot graph builds on the sim | 0.3, 0.12 | 0.3, 0.18 | rare, as §8 expected |
+
+Reading: the rows are dominated by Sims and objects moving on the lots where plans start and end (`0x0E` handlers, discourage footprints). The G1 limits of §5 ("≤ 200 rows/s", "≤ 5 dirty lots per START at p95") assumed that per-lot images would be copied rarely; with 19-38 STARTs/s and the start or goal lot dirty at most of them, any design that copies a lot at START copies on almost every plan.
+
+### 11.2 Which lots a plan reads, and when they are known
+
+| Lot | Reader | Known at START? |
+|---|---|---|
+| Start lot | `LotSearch_Entry` for the first start point, then the start lot leg (§9.3, docs/99 §2.8 step 6) | yes: `World_LotLookup` on the first start point |
+| Goal lot(s) | goal step on the sim (`Route_GoalStep 0x75C2D0`, before the job), then `LotSearch_Entry` for the goal and, on failure, for each goal record in lookup order (docs/99 §2.8 step 7) | the primary goal's lot yes; with several goal records on different lots, only as a set of candidates |
+| Transit lots | the world path through a third lot's hub gets its own lot leg between the neighbouring waypoints (docs/99 §2.8 step 9) | **no**: known only after the world A\* returns [I-94-50] |
+| PlanCommon tail (`EditPath`, in the job in async mode) | `0x82F0B0` on the goal lot, else the start lot (docs/83 §2) | yes |
+| World A\* | R, G, the grid `P+0xDC`, high-cost maps, `W` hashes; no per-lot quadtree [inferred, I-94-51] | world-level, §8 |
+
+So a per-plan copy can cover start and goal at START, but transit lots are discovered during the search. Their lot legs would need either a stale image (wrong answers possible), a lazy copy requested from the sim (a round trip and a wait: the A10 failure mode in small), or a refusal and a sync fallback.
+
+### 11.3 Options
+
+**Lot copy cost.** BP has 82 lots and 330-386 level trees (4-4.7 per lot; 330 levels in the docs/25 `[FootprintIndex]` verify, 386 trees in the docs/98 count). Footprint entries are not measured; the docs/25 save scan (0.84 s for 330 full-map scans, cache-missing entries) suggests about 100k-250k entries world-wide, so 1.2k-3k per average lot and several times that on busy lots [inferred, I-94-56]. A deep copy into game layout (tree nodes, 12-byte leaf slots, 0x14-byte `FootprintMapEntry`, 0x44-byte footprint, polygon cache `0x24` per level plus vertex vectors, pointer fix-up through a map) costs about 0.2-0.5 µs per entry, so **0.25-1.5 ms per average lot** [inferred, I-94-56].
+
+| | A. Per-plan copy at START | B. Ordered leaf replay into a worker clone (**recommended**) | C1. Shared immutable parts + versioned overlay | C2. Live reads under a reader lock (docs/83 QL) |
+|---|---|---|---|---|
+| What runs | sim copies the start and goal lots (1-2) under `+0x918`; transit lots lazily or refused | the P1 leaf stubs record each routing-data write in order; the worker applies the same game function to its own full clone, then searches | lot images with copy-on-write nodes; static footprints (walls, floors, terrain) shared, dynamic ones in an overlay | the worker reads game data while holding QL shared; sim writers take QL exclusive |
+| Sim cost | 0.25-1.5 ms x ~1.3 lots x misses (85%) per START: **12-73 ms/s** BP for all STARTs, **1.8-11 ms/s** for async STARTs only (5.6/s, PLAN item 6) | record header ~0.1 µs per leaf record, footprint clone with forced polygon build ~2-5 µs per insert: **~0.15-0.6 ms/s** BP and IP [inferred, I-94-57] | as B for the overlay plus compaction copies | none, until a writer meets a held lock |
+| Worker cost | none extra | 1-3 µs per applied record: ~0.5-1.7 ms/s, off the sim | composition per read | none |
+| Budget (≤ 2 ms/s sim, PLAN Goal) | **fails** except the best case with async only | **passes** on both worlds with a 3x margin | passes, but see risks | **fails by design**: worker duty ~3.4% (5.6 jobs/s x ~6 ms) x 250-400 writer calls/s ≈ 9-14 collisions/s x 3-5 ms ≈ **30-70 ms/s** of sim waits, the A10 +49 ms/s failure again |
+| Exact cut | yes for copied lots; transit lots stale or refused | yes: the worker applies records up to the START's sequence number before searching | yes | yes |
+| Main risk | cost, transit lots | a write that bypasses the recorded leaves; replay determinism | leaf entries of static and dynamic footprints share leaves, final bits and entry order (§11.4), so "immutable parts" are not separable below the leaf | waits; deferring writes instead (design D style) changes what the game's own sync plans and steering see |
+
+**Why not "rebuild from current footprints".** Tree state depends on history, not only on the current set: a leaf's final bits are cleared when an added entry covers a shape partly (docs/98 §15.4) and removes do not set them back [inferred, I-94-52]; the class rule keeps the last type `0x16`/`0x0A` entry of a leaf list (docs/98 §5.2), so entry order matters; node splits and merges follow the insert order. A from-scratch image (and C1's shared/overlay split) can differ from the live tree. Option A copies the live result and is exact; option B is exact if it replays the game's own leaf functions in the game's order on an identical prior state [inferred, I-94-53].
+
+### 11.4 Recommendation: B, ordered leaf replay into a worker-owned clone
+
+1. **Epoch (sim, loading screen):** at world event 7 (after the load's G build, §9.1), build the full clone in the worker's heap in game layout: lot table, lot graphs, level trees, entries, footprints with valid polygon caches, portals, lock-key set contents (`fp+0x20`, docs/101 §6), plus the §8 world images. Cost 30-150 ms (§3.3), once per load, travel, build/buy exit and Edit Town.
+2. **Recorder (sim, the existing P1 stubs):** each hit of W1 apply insert, W2 apply remove, W3 tree create, W5 lot table insert, grid add `0x636BF0` and remove `0x62D9F0`, high-cost `0x6733C0`/`0x670510` and R bit 7 appends one record (sequence number, leaf, arguments with live pointers mapped to clone ids) to a single-producer ring. An insert record carries a clone of the footprint made on the sim right there (EnsureAllPolygons `0x80E610` first, so the worker never runs a cache rebuild that reads live lots, heights or the `X+0xA0` lock, docs/82). W6 cache fills are not recorded (§11.6). Inline writers (portal cost, age/gender flags, portal lock status, ocean owner, the 4 lock-key ICs) record the new value from their IC slot shim (the P1 slots).
+3. **Rebase records:** a sim-side `LotGraph_Build` / `LotRouting_FinishBuild`, a portal IC that reaches `LotRouting_AddPortal`/`RemovePortals`, lot load, lot remove and build/buy exit record "copy lot K" after the call (option A's copier, used rarely: 0.12-0.18 lot builds/s on the sim) and suppress the leaf records nested inside.
+4. **Cut at START (sim, `+0x918`):** §8.5 steps 2-4 (force first use of unbuilt start and goal lots, `ApplyPendingUpdates`, flush the deferred queue of every tree with queued inserts, which the W stubs track), then publish the ring's sequence number with the request. No lot is copied at START.
+5. **Worker:** before each job, apply records up to that sequence number with the game's own functions on the clone (single consumer, so no versions, refcounts or copy-on-write for lot data), then run the search (G, docs/101 thunks). Records that arrive during a search wait in the ring.
+6. **Footprint identity:** clone ids keyed by the live footprint pointer, dropped at its last W2 remove and at footprint delete (`0x80F2F0`, one more pass-through stub) so a reused address cannot alias. Object pointers stay opaque ids on the worker (owner tests compare them, never dereference).
+7. **Overflow:** ring full (4 MB, ~50k records) = world epoch rebase on the sim at the next START; async refused until it is done (counted).
+
+**Costs** [inferred, I-94-57]: sim ~0.15-0.6 ms/s (BP 510, IP 564 records/s by the rows above), plus the cut's deferred flushes (work the game's own first query would do anyway) and rebases ≤ ~0.5 ms/s; worker ~0.5-1.7 ms/s; memory one clone (10-40 MB, §3.3) plus the 4 MB ring, under the 64 MB cap and below H's ~2.2x.
+
+**Correctness risks and their check:**
+
+| Risk | Check |
+|---|---|
+| A write that bypasses the recorded leaves (in-place footprint scalar writes, portal fields from a path without an IC slot) | P3 audit (§4.2): at 1 START in 50 (async STARTs only, audit runs only) the sim hashes the live lot and the worker the clone lot at the same sequence number; mismatch class S1 names the lot and the last records |
+| Replay non-determinism: anything keyed or ordered by pointer value (`FootprintSet` sorted by sub-object pointer in `0x82F0B0`, docs/83 §2) | steerro-test K1 with randomised clone allocation addresses; tree hashes must match, answers through K3 |
+| A clone footprint slot that reads live state (polygon rebuild `+0xF8`, per-footprint agent lists) | caches forced valid at record time; a worker-side guard on those slot targets refuses the plan (M4) instead of reading |
+| Order of deferred inserts | records are taken at the apply leaves, so the clone sees the game's apply order, including flushes started by readers |
+| Lot graphs need live non-routing reads (walls, rooms, `Lot+0x298`) | built only on the sim (step 3 rebases); the worker never first-builds a lot |
+
+**What changes in P3/P4.** P3 drops lot images, versions and the per-lot working-copy materialiser; it gains the epoch clone builder, the recorder (the P1 counters become producers), the ring, the worker apply loop, the lot rebase and the clone-vs-live audit. steerro-test K1 becomes "random writer sequences through the stubs, replay, compare clone and live trees by hash"; K2 (cut order) and K5 (lifetime: footprint delete during queued records) stay; K4 checks that the worker reads only the clone. P4 is unchanged except that the materialiser step disappears (the clone is already in game layout). World-level images (§8) go into the same clone through the same ring.
+
+**Effort** (Claude with Rodney, hands-on hours): P1b (§11.7) ~1-1.5 h + one daytime count run per world; P3 ~4-6 h (was 3-5); P4 (G) ~3.5-7.5 h (materialiser gone); P2, P5, P6 as §5. Totals **~15-24 h (G)** plus 2-3 clean nights; R would replay into its own structures instead and keeps its +6-10 h.
+
+### 11.5 G1 rewritten for design B
+
+Applied by `snap-counters-report.ts` after the P1b additions; PASS only when all pass.
+
+| # | Check | Limit | BP / IP today |
+|---|---|---|---|
+| 1 | Unattributed sim writer-row hits, after the §11.6 frames | ≤ 1% of sim writer rows, and no single caller ≥ 0.5%; the caller table has no "other" bucket above 1% (64 keys, keyed by leaf + return + the next frame) | OPEN: 16,336 / 7,841 (1.7% / 0.7% of rows), 61% / 47% in "other" |
+| 2 | Replay records (W1, W2, W3, W5, grid add/remove, high-cost, R bit 7, inline IC records) | ≤ 1,000/s mean and ≤ 5,000/s in the worst 1-s bucket (ring sizing) | ~510 / ~564 per s (mean) PASS; buckets need P1b |
+| 3 | Estimated sim record cost = records x measured per-record time (selftest timing of the clone path) | ≤ 1 ms/s | needs P1b |
+| 4 | Rebase rate (sim-side lot graph builds, portal list changes, lot load/remove, build/buy exit) | ≤ 1/s in live play; measured copy time per rebase p95 ≤ 2 ms | 0.12 / 0.18 per s PASS; copy time needs P1b |
+| 5 | Off-sim writer rows | only the game's own route job (absent with the snapshot on) and the blend reload | PASS |
+| 6 | Probe complete | as §10 | PASS |
+
+Dropped: "writer rows ≤ 200/s" and "known dirty lots per START ≤ 5 at p95" (they sized per-START copies, which design B does not do). Kept as information: STARTs per second and dirty lots per START.
+
+### 11.6 Attribution of the unattributed callers
+
+The P1 caller table keys a hit by the leaf's return address. Static closure: callers of each address through raw `E8`/`E9` scans, stopping at the P1 source frames (39 IC slots, `World_FireEvent`, `Footprint_SetEnabled`, the object event handlers) [verified call edges; which family dominates each count is inferred, I-94-54].
+
+| Return address (hits BP / IP) | Leaf called there | Unattributed sources above it |
+|---|---|---|
+| `0x63590B` in `0x635700` (2,330 / 815) | grid remove `0x62D9F0` (one per remove-all) | every unattributed remove-all: the `0x82B51F` row, lazy terrain footprints, lazy lot builds, the platform manager and the design D drain (below) |
+| `0x82B51F` in `RoutingWorld_LockedLotUpdate 0x82B450` (1,459 / 516) | remove-all `0x635700` | the remove-all of `0x8321F0`/`0x833560` when no frame is open: **Lot PlatformManager footprint refresh `0xB57F20`** (strings "Lot/PlatformManager/existingPlatformObjects"; from `Lot_FinishLoad`, `IC_World_SetActiveLotImpl`, `IC_UserToolUtils_UserToolGenericImpl`, vtables at `0x1085260` and `0x107F8E8`) -> `0x8334A0`; **UserToolWorldObject TryDrop `0xD442B0`** (vtable `0x1087FFC`), which calls the `0x0E` handler `0x9470B0` directly, outside the event list; **`TreeComponent_Create 0x95EC10` -> `FootprintComp_TreeInit 0x948F30`** -> `0x833560`. BP's `0x8321F0` "none" rate (146/min) equals this row |
+| `0x833534` in `RoutingWorld_ObjectFootprintFromTool 0x8334A0` (72 / -) | `0x8321F0` | the same `0xB57F20` and `0xD442B0` paths (the only callers of `0x8334A0` besides the `0x0E` handler) |
+| `0x666C7A` in `LotQuadTree_Insert 0x666C50` (879 / 388) | W1 apply insert (immediate, tree not pinned) | `PathPlanner_AddFootprint 0x6376D0` under: **lazy terrain footprints** (`World_SurfaceTypeAtPoint 0xAB9580` -> `RoutingWorld_SurfaceAtPoint 0x834B80` -> `EnsureTerrainFootprints 0x8341D0` -> `UpdateTerrainFootprints 0x831710`), reached from `FootstepAudio_Surface 0x8693E0` (audio event handler `0x86C000`) and non-slot ICs (`TestObjectPlacement*`, `FindGoodLocation*`, `FindPlaceOnRoad`, `GetTerrainSurfaceType`, `GetFloorSurfaceType`, `GetInformationAboutRoom`); the `0x82B51F` families; `InRoom_ApplyPortalLockFootprints 0x632460` in plans without a slot frame (`World_FindPlaceOnRoadOffScreen` `0xC7BF70` -> `Route_PlanLocked`) |
+| `0x666E54` in `LotQuadTree_Remove 0x666E30` (829 / 283) | W2 apply remove | remove side of the same families (`0x6675B0` from `0x637900` terrain footprints, `0x635700`, `0x632460` portal-lock flips) |
+| `0x6669B2` in `LotQuadTree_ApplyRemove 0x666750` (736 / -) | `call edx`: footprint slot inside the remove (W6) | nested in the W2 row |
+| `0x63D315` in `RoomGraph_FirstUse 0x63D2F0` (5 / -) | W4 `LotGraph_Build` | lazy first use outside the route ICs: `IC_World_GetConnectedRoomsImpl 0x7929F0`, `IC_World_FindPlacesOnShoreline 0x78C440` (via `LotSearch_Entry`), `0x655EE0` (via `0x63D880`), the `0xC7BF70` plan |
+| `0x636CA3`, `0x637365`, `0x637480` in `PathPlanner_AddHangingFootprint 0x636BF0` (1 each / -) | footprint slots, `0x6733C0` | AddFootprint under the same roots |
+| `0x85FA55` in `RouteFollow_EditPath 0x85F5A0` (in "other" / 1,927) | W6 `Footprint_EnsureLevelPolygons 0x80E5B0` | **cache fill by steering**: `Locomotion_ObstacleCheck 0x85FD10` in the locomotion tick (docs/82 §2); not an input change |
+| `0x834964` in `RoutingWorld_RemoveDiscourageFootprint 0x834860` (in "other" / 203) | remove-all `0x635700` | **design D's own drain** (ts3native replays queued discourage removes at `+0x918` acquires and `RgEnter`, outside the IC frame, docs/84 §2.1) |
+| "other callers" (10,023 / 3,709) | | table full after the first keys. By the static map: W6 fills from readers (`0x80E5B0` callers `0x80E690`, `0x80E8A0`, `0x80E910`, `0x85FA50`), deferred flushes started by readers (`LotQuadTree_FlushDeferred 0x666A40` from `QuerySegment 0x667400` (steering `0x82F0B0`), `QueryPoint 0x667480` (`FootprintsNearPoint 0x631F10`, `FootprintsAtPointNoLock 0x631FD0`), `Pin 0x666F70`), and the families above |
+
+**P1b frames** (pass-through stubs or return-address frames as in `values.cpp`; prologues to check with `hook-sites.ts --check` and docs/68): "lazy terrain" `0x834B80`; "platform" `0xB57F20`; "user tool" `0xD442B0`; "tree init" `0x948F30`; "lazy lot build" `0x63D2F0` when no route IC frame is open; "off-IC plan" `Route_PlanLocked 0x82C6E0` when no route IC frame is open; "reader flush" `0x666A40` (its W1/W2 hits belong to the earlier queued insert, order kept); "design D drain" (ts3native sets the frame itself in its drain loop); W6 hits outside any writer frame count as "cache fill" and leave the unattributed total. The caller table grows to 64 keys keyed by (leaf, return, next frame).
+
+### 11.7 P1b: what to add before P3
+
+| Item | Why | Effort |
+|---|---|---|
+| The §11.6 frames, the 64-key caller table, a "cache fill" class for W6 | G1 check 1 | ~30-45 min |
+| Records per 1-s bucket (max, p99) and the record count by kind | G1 check 2, ring size | ~15 min |
+| Lot size walk at world event 7 (per lot: trees, leaves, entries, footprint bytes, polygon vertices) and one timed deep copy of the largest and the median lot on the sim | I-94-56, rebase cost (G1 check 4); confirms A's cost estimate | ~30 min |
+| Lots per job: distinct lots passed to `LotSearch_Entry` per `RoutingJob_Execute`, split start / goal / transit | I-94-50, how often option A would have needed a lazy lot | ~15 min |
+
+Run: the `snap-p1` queue again (counts only, daytime OK), BP and IP, 10 min each.
