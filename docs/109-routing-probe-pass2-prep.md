@@ -428,4 +428,4 @@ Written 2026-10-19 from `bp-snap-probe3-worker` (Baseline-BP-Spring, 2026-10-18 
 | P4-H20c: no game resize of a private vector | docs/94 §17.4 (D4) and §21.1 (`cut`) | refuse or rebase a lot whose clone `+0x54`/`+0x64` is not empty at the cut (expected never, I-109-37); D4: a lazy build in a clone run sets `abort = lazy` **before** the build runs instead of letting it write the copy | ~0.5 h |
 | P4-H20d: portal fields read live | docs/94 §17 (non-routing reads, D5) | the clone run also reads live portal fields (cost `+0x2C`, flags, lock word) that the unlocked portal ICs write on the sim; add the portal IC family to D5's window counters (M5 class), unless H20b copies the portals as plain records (docs/92 §1) instead of referencing them | ~0.5 h |
 
-Total ~2.5-3 h, no game run of its own (it rides on the P4 shadow jobs of docs/94 §21.4).
+Total ~2.5-3 h, no game run of its own (it rides on the P4 shadow jobs of docs/94 §21.4). **Built 2026-10-19 in ts3native 0.30.0 (counters v54), offline checks only: docs/94 §21.8** (`+0x64` holds 8-byte ids, not pointers; H20d needed no new hook, the `[RouteSnap]` IC slot counts 4-14 are the family).
