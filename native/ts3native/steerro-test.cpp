@@ -1194,6 +1194,87 @@ int main(int argc, char** argv) {
         g_rgLock = NULL;
         k.discMode = 0;
     }
+    // H. design H2 (locowin.cpp, docs/86 §6): InstallLocoWindow on the game's bytes at 0xD81C5C (refused when one differs);
+    // the patched rel32 called the way MonoScriptHost_Simulate calls it (ecx, one float pushed, callee pops it); the mapped
+    // 0x83CED0 replaced by a fake pass that runs the game's Locomotion_ObstacleCheck: answers equal to the call without the
+    // window, the window up only inside (Mode 1) or never (Mode 0), nothing left open after
+    {
+        static const u8 kUpdatePro[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0x84, 0x00, 0x00, 0x00};
+        assert(Matches((const void*)(uintptr_t)LOCO_UPDATE, kUpdatePro, sizeof(kUpdatePro)));
+        assert(Matches((const void*)(uintptr_t)0x0083D383, (const u8*)"\xC2\x04\x00", 3));  // its one return: ret 4
+        wchar_t ini[MAX_PATH];
+        GetTempPathW(MAX_PATH, ini);
+        wcscat_s(ini, L"steerro-test-h2.ini");
+        WritePrivateProfileStringW(L"LocoWindow", L"Enabled", L"1", ini);
+        WritePrivateProfileStringW(L"LocoWindow", L"Mode", L"1", ini);
+        const LONG enf = k.rgEnforce, ready = k.asyncReady;
+        k.rgEnforce = k.asyncReady = 1;
+        u8* site = (u8*)(uintptr_t)LOCO_CALL;
+        const LONG rel0 = *(LONG*)(site + 1);
+        site[-4] = 0x90;  // `push ecx` changed: refused, nothing written
+        InstallLocoWindow(ini);
+        assert(k.g0wReady == 0 && *(LONG*)(site + 1) == rel0);
+        site[-4] = 0x51;
+        InstallLocoWindow(ini);
+        DeleteFileW(ini);
+        const DWORD target = LOCO_CALL + 5 + *(LONG*)(site + 1);
+        assert(k.g0wReady == 1 && k.g0wMode == 1 && target == (DWORD)(uintptr_t)LocoWinThunk && g_g0wOrig == (LocoUpdateFn)(uintptr_t)LOCO_UPDATE);
+        // the caller's sequence: mov ecx,self; fld [dt]; push ecx; fstp [esp]; call <the site's target>; ret
+        static float hDt = 0.25f;
+        static void* const kSelf = (void*)0x5A5A0001;
+        u8* stub = (u8*)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        u8* p = stub;
+        *p++ = 0xB9, *(void**)p = kSelf, p += 4;
+        *p++ = 0xD9, *p++ = 0x05, *(float**)p = &hDt, p += 4;
+        *p++ = 0x51, *p++ = 0xD9, *p++ = 0x1C, *p++ = 0x24;
+        *p++ = 0xE8, *(LONG*)p = (LONG)(target - (DWORD)(uintptr_t)(p + 4)), p += 4;
+        *p++ = 0xC3;
+        static u8* hAgent;
+        static IdVec* hIds;
+        static long hRuns;
+        struct H {
+            static void __fastcall Pass(void* self, void*, float dt) {
+                const Ts3nCounters& c = ts3native_counters;
+                assert(self == kSelf && dt == hDt && g_g0wIn == 1 && g_g0Win == (c.g0wMode == 1 ? 1 : 0) && t_g0wDepth == 1);
+                ((GameLocoFn)(uintptr_t)STEER_LOCO)(hAgent, NULL, hIds, NULL, 0, NULL, 0);
+                hRuns++;
+            }
+        };
+        Jmp(LOCO_UPDATE, (void*)H::Pass);
+        const int hCases = cases;
+        long equal = 0, withIds = 0;
+        for (int mode = 1; mode >= 0; mode--) {
+            k.g0wMode = mode;
+            for (int i = 0; i < hCases; i++) {
+                BuildWorld();
+                Agent ag = NewAgent(Rnd(4) == 0);
+                IdVec a, b;
+                NewIds(&a, 2);
+                b = a;
+                b.b = (DWORD*)_aligned_malloc(8 * 3, 16);
+                memcpy(b.b, a.b, 16);
+                b.e = b.b + 4, b.c = b.b + 6;
+                hAgent = ag.a;
+                hIds = &a;
+                ((void(__cdecl*)())stub)();
+                ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &b, NULL, 0, NULL, 0);  // the same call, no window
+                assert(a.e - a.b == b.e - b.b && memcmp(a.b, b.b, (a.e - a.b) * 4) == 0);
+                assert(g_g0Win == 0 && g_g0wIn == 0 && t_g0wDepth == 0);
+                equal++;
+                withIds += a.e - a.b > 4;
+                _aligned_free(a.b);
+                _aligned_free(b.b);
+            }
+        }
+        assert(hRuns == 2 * hCases && k.g0wPasses == 2 * hCases && withIds > 0 && g_rgOffSimOpen == 0);
+        assert(k.g0wJobsHeld == 0 && k.g0wJobStartInPass == 0 && k.g0wDrop[0] == 0 && k.g0wDrop[1] == 0 && k.g0wWatchdog == 0);
+        printf("H: loco window on the game's call site 0xD81C5C (refused on a changed byte); %ld passes through the patched rel32 "
+               "(Mode 1 and 0), the game's 0x85FD10 inside: %ld answers equal to the call without the window (%ld with new ids); "
+               "window closed after each\n", hRuns, equal, withIds);
+        k.rgEnforce = enf;
+        k.asyncReady = ready;
+        k.g0wReady = 0;
+    }
     printf("visitor branches: masked %ld, leaf %ld, children %ld\n", g_srVisitKind[0], g_srVisitKind[1], g_srVisitKind[2]);
     printf("steerro-test ok\n");
     return 0;

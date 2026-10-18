@@ -362,6 +362,162 @@ static void Cancel(DWORD h) { assert(GetOptionHook(h, 0, kAsyncOptHi | kAsyncCan
 static void WaitReady(DWORD h) { while (!Ready(h)) Sleep(1); }
 static u8 NoYield(DWORD h) { return GetOptionHook(h, 0, kAsyncOptHi | kNoYieldHi, 1); }
 
+// --- H2 locomotion window (locowin.cpp): thunk convention, hold, running at entry, drop before a wait, watchdog, nesting ---
+static void* g_lpSelf;
+static float g_lpDt;
+static int g_lpCase, g_lpRuns;
+static DWORD g_lpMs;  // case 4: how long the raw wait took
+static void __fastcall FakePass(void* self, void*, float dt) {
+    g_lpSelf = self;
+    g_lpDt = dt;
+    g_lpRuns++;
+    const Ts3nCounters& c = ts3native_counters;
+    u8 out[0x48];
+    const int which = g_lpCase;
+    g_lpCase = 0;  // a nested pass runs case 0
+    switch (which) {
+        case 1:  // Mode 1: a job queued inside the pass is not started before it returns (claimed at most, held)
+            assert(g_g0Win == 1 && g_g0wIn == 1 && t_g0wDepth == 1);
+            assert(Start(kH1));
+            Sleep(60);
+            assert(g_async.state != A_RUNNING && JobFor(kH1)->state != J_DONE && c.g0wJobsHeld >= 1);
+            break;
+        case 2:  // a job running at entry finishes inside; the one queued meanwhile is held
+            assert(JobFor(kH1)->state == J_RUNNING || JobFor(kH1)->state == J_DONE);
+            assert(Start(kH2));
+            while (JobFor(kH1)->state != J_DONE) Sleep(1);  // waits only for the running job: allowed
+            Sleep(40);
+            assert(JobFor(kH2)->state != J_DONE && g_async.state != A_RUNNING);
+            break;
+        case 3: {  // a sim wait for a held job drops the window first and completes (no 250 ms watchdog)
+            assert(Start(kH1));
+            while (JobFor(kH1)->state != J_RUNNING) Sleep(0);  // claimed by the worker, start held
+            Sleep(10);
+            assert(g_async.state != A_RUNNING);
+            const DWORD t0 = GetTickCount();
+            assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == GetCurrentThreadId());  // not READY: planned here
+            assert(GetTickCount() - t0 < 200 && g_g0Win == 0 && g_g0wIn == 1 && c.g0wDrop[G0W_JOBWAIT] == 1);
+            break;
+        }
+        case 4: {  // [RouteWorker] Mode 1 sync plan while a start is held: dropped, the worker runs the job then the plan
+            assert(Start(kH1));
+            while (JobFor(kH1)->state != J_RUNNING) Sleep(0);
+            u8 opts[0x38] = {0};
+            int s[2] = {1, 2}, g[2] = {3, 4}, list[2];
+            assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 1, opts, NULL, NULL, 1, 0) == 1 && g_planTid == g_workerTid);
+            assert(g_g0Win == 0 && c.g0wDrop[G0W_SYNCPLAN] == 1);
+            break;
+        }
+        case 5: {  // a wait no G0wDrop covers: the worker lets go after 250 ms (watchdog), no deadlock
+            assert(Start(kH1));
+            const DWORD t0 = GetTickCount();
+            while (JobFor(kH1)->state != J_DONE) Sleep(1);
+            g_lpMs = GetTickCount() - t0;
+            break;
+        }
+        case 6:  // nested pass: the inner call leaves the outer window alone
+            LocoWinThunk((void*)0x77, NULL, 2.5f);
+            assert(g_lpSelf == (void*)0x77 && g_lpDt == 2.5f && g_g0Win == 1 && g_g0wIn == 1 && t_g0wDepth == 1);
+            g_lpSelf = self;
+            g_lpDt = dt;
+            break;
+        case 7:  // Mode 0: count only, the job starts inside
+            assert(g_g0Win == 0 && g_g0wIn == 1);
+            assert(Start(kH1));
+            while (JobFor(kH1)->state != J_DONE) Sleep(1);
+            break;
+        case 8:  // an exception leaves the pass: the window must not stay open
+            RaiseException(0xE0000001, 0, 0, NULL);
+    }
+}
+// the thunk as the game calls it: ecx = self, one float pushed, callee pops it (ret 4)
+static void* volatile g_ctSelf;
+static volatile float g_ctDt;
+static void* g_ctThunk = (void*)LocoWinThunk;
+static volatile DWORD g_ctEsp0, g_ctEsp1;
+static __declspec(noinline) void CallThunk(void* self, float dt) {
+    g_ctSelf = self;
+    g_ctDt = dt;
+    __asm {
+        mov g_ctEsp0, esp
+        push g_ctDt
+        mov ecx, g_ctSelf
+        call g_ctThunk
+        mov g_ctEsp1, esp
+    }
+    assert(g_ctEsp0 == g_ctEsp1 && g_lpSelf == g_ctSelf && g_lpDt == g_ctDt);
+}
+static void Collect(DWORD h) {
+    u8 out[0x48];
+    WaitReady(h);
+    assert(IcPlanHook(out, h) == out && *(DWORD*)(out + 0x40) == g_workerTid && *(DWORD*)(out + 4) == h);
+}
+static void TestLocoWindow() {
+    static_assert(offsetof(Ts3nCounters, g0wReady) == 0x13E4 && offsetof(Ts3nCounters, g0wMode) == 0x13E8 &&
+                  offsetof(Ts3nCounters, g0wDrop) == 0x140C && offsetof(Ts3nCounters, g0wGate0Us) == 0x1420 &&
+                  sizeof(Ts3nCounters) == 1289 * 4, "v37 layout");
+    Ts3nCounters& k = ts3native_counters;
+    const LONG wd0 = k.watchdogs;
+    g_g0wOrig = FakePass;
+    k.g0wReady = 1;
+    k.g0wMode = 1;
+    g_icSleepMs = 0;
+    // 1. hold, through the game's calling convention
+    g_lpCase = 1;
+    CallThunk((void*)0x55, 1.5f);
+    assert(g_g0Win == 0 && g_g0wIn == 0 && t_g0wDepth == 0 && g_rgOffSimOpen == 0);
+    Collect(kH1);
+    assert(k.g0wPasses == 1 && k.g0wJobsHeld == 1 && k.g0wJobStartInPass == 0 && k.g0wHoldUs >= 40000 && k.g0wRunningAtEntry == 0);
+    // 2. running at entry
+    g_icSleepMs = 50;
+    assert(Start(kH1));
+    while (g_async.state != A_RUNNING) Sleep(0);
+    g_lpCase = 2;
+    CallThunk((void*)0x55, 1.0f);
+    assert(k.g0wRunningAtEntry == 1 && k.g0wJobStartInPass == 0 && k.g0wJobsHeld == 2);
+    Collect(kH1);
+    Collect(kH2);
+    g_icSleepMs = 0;
+    // 3. drop before WaitJobDone
+    g_lpCase = 3;
+    CallThunk((void*)0x55, 1.0f);
+    assert(k.g0wDrop[G0W_JOBWAIT] == 1 && k.g0wWatchdog == 0 && k.g0wJobStartInPass == 1);  // it started after the drop
+    // 4. drop before a sync worker plan
+    k.workerReady = k.workerMode = 1;
+    g_planOrig = WorkerPlan;
+    g_lpCase = 4;
+    CallThunk((void*)0x55, 1.0f);
+    k.workerReady = k.workerMode = 0;
+    Collect(kH1);
+    assert(k.g0wDrop[G0W_SYNCPLAN] == 1 && k.g0wWatchdog == 0);
+    // 5. watchdog: a raw wait with the window up ends after ~250 ms, logged once
+    g_lpCase = 5;
+    CallThunk((void*)0x55, 1.0f);
+    assert(g_lpMs >= 240 && g_lpMs < 2000 && k.g0wWatchdog == 1 && k.g0wHoldMaxUs >= 240000);
+    Collect(kH1);
+    // 6. nested
+    const LONG passes = k.g0wPasses;
+    g_lpCase = 6;
+    CallThunk((void*)0x55, 3.0f);
+    assert(g_lpRuns > 0 && k.g0wPasses == passes + 1 && g_g0Win == 0 && g_g0wIn == 0);
+    // 7. Mode 0 counts the start it would have held
+    k.g0wMode = 0;
+    const LONG held = k.g0wJobsHeld, inPass = k.g0wJobStartInPass;
+    g_lpCase = 7;
+    CallThunk((void*)0x55, 1.0f);
+    assert(k.g0wJobsHeld == held && k.g0wJobStartInPass == inPass + 1);
+    Collect(kH1);
+    // 8. an exception through the pass closes the window
+    k.g0wMode = 1;
+    g_lpCase = 8;
+    __try { LocoWinThunk((void*)0x55, NULL, 1.0f); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    assert(g_g0Win == 0 && g_g0wIn == 0 && t_g0wDepth == 0 && k.g0wPasses == passes + 3);
+    // nothing left: no job, no window, no open off-sim frame, only the deliberate watchdog
+    assert(!AsyncBusy() && g_rgOffSimOpen == 0 && k.watchdogs == wd0 && k.g0wPassMaxUs >= 240000);
+    g_g0wOrig = (LocoUpdateFn)(uintptr_t)LOCO_UPDATE;
+    memset(&k.g0wReady, 0, sizeof(LONG) * 16);
+}
+
 static void TestRouteAsync() {
     const DWORD me = GetCurrentThreadId();
     const Ts3nCounters& c = ts3native_counters;
@@ -561,6 +717,7 @@ static void TestRouteAsync() {
     assert(w.rfbN[1] == 30 && w.rfbMs[1] == 9000 && (w.rfbMax >> 8) == 300 && (w.rfbMax & 0xFF) == RFB_QFULL);
     assert(g_rfbLines == (DWORD)kRfbLinesPerMin && g_rfbDropped == 30 - (kRfbLinesPerMin - 2));  // rate limit: 20 lines/min
     memset(&w.rfbLogMs, 0, sizeof(LONG) * 8);
+    TestLocoWindow();  // H2 on the same async setup (real worker, M1 world, gate enforced)
     ts3native_counters.rgEnforce = 0;
     ts3native_counters.rgOwnerTid = 0;
     ts3native_counters.rgAcquires = 0;  // the worker took m1Lock as the learned lock
@@ -3775,7 +3932,7 @@ static void TestSteerTrip() {
     static_assert(offsetof(Ts3nCounters, rfbLogMs) == 0x1384 && offsetof(Ts3nCounters, s2TscPerUs) == 0x13A4 &&
                   offsetof(Ts3nCounters, s2EntryKt) == 0x13B0 && offsetof(Ts3nCounters, s2TwCalls) == 0x13B8 &&
                   offsetof(Ts3nCounters, s2QlCalls) == 0x13C4 && offsetof(Ts3nCounters, s2ShadowKt) == 0x13D0 &&
-                  offsetof(Ts3nCounters, s2TryMaxT) == 0x13E0 && sizeof(Ts3nCounters) == 1273 * 4, "v36 layout");
+                  offsetof(Ts3nCounters, s2TryMaxT) == 0x13E0 && sizeof(Ts3nCounters) >= 1273 * 4, "v36 layout");
     static_assert(TW_N == 11 && TW_T4 == 4, "sites");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.steerTwStubs, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, steerTwStubs));
