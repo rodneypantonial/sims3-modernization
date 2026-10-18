@@ -3432,3 +3432,29 @@ address,name,type,comment
 0x0082CBF0,RoutingWorld_UpdateLotLockedForObject,function,"[verified: decompiled] thiscall(world, obj): RoutingWorld_UpdateLotLocked(id, Object_GetRoutingLotId(obj)) when world +0x974 <docs/89>"
 0x00624620,LotPlanner_SwapFlag10D,function,"[verified: disassembly] thiscall(P, v): returns P+0x10D and stores v <docs/89>"
 0x00949040,FootprintComp_RegisterEvents,function,"[verified: disassembly; not in functions.csv] ObjectEvents_Register for events 0/7 (0x948F90), 1/2 (0x948FC0), 9 (0x946F40), 0x0A (0x946F70), 0x21 (0x947630), 0x0E (0x947660) <docs/89>"
+0x00FED048,vt_Portal,data,"[verified: stored by both portal constructors] Four slots: AddRef 0x64E8E0, Release 0x64E8F0, deleting dtor 0x64F1A0, type query 0x64E8B0; the only portal class <docs/92>"
+0x0064EEF0,Portal_ctor,function,"[verified: disassembly] Default portal: type 0xB828 at +0x34/+0x40, rooms 0xFFFF, AGS mask all ones; from lot load 0x62C920 <docs/92>"
+0x0064EF70,Portal_ctorAdd,function,[verified: disassembly] Portal constructor used by LotRouting_AddPortal <docs/92>
+0x0064E910,Portal_EndpointForAgent,function,"[verified: call shape] (portal, agentAGS, side, dir): endpoint from the variation matching the Sim's AGS <docs/92>"
+0x00632460,InRoom_ApplyPortalLockFootprints,function,"[verified: decompiled] Per room portal: footprint bit 8 = Portal_IsLocked for this Sim, quadtree remove/reinsert on change; shared write during plans <docs/92>"
+0x006338A0,LotPlan_PortalPointCheck,function,"[verified: decompiled] ""Routing/PortalCheckCache"" point test on portal endpoints from PortalEdgeCost [role inferred] <docs/92>"
+0x0062C920,LotRouting_LoadPortal,function,"[verified: decompiled] ""Routing/Portal"": deserializes portals at lot load (Portal_ctor) <docs/92>"
+0x0082D2E0,RoutingWorld_AddHelperPortals,function,"[verified: decompiled] (objId, kind): portals between helper slots PoolHelper/PoolLadder/StairsHelper/PlatformHelper/FountainHelper; kinds 0 platform, 3 stairs, 5 diving board, 6 water slide <docs/92>"
+0x0080CB40,DoorRouting_AddDoorPortals,function,"[verified: strings] RoutingSlot_Door%i_Front/Rear; vtable 0xFEB948 slot [owner class inferred] <docs/92>"
+0x00832890,RoutingWorld_ReAddExistingPortals,function,"[verified: decompiled] ""Routing/existingPortals"" after a lot footprint rebuild (RoutingSystem_RebuildLotRouting) <docs/92>"
+0x00829520,RoutingWorld_SetOceanPortalOwner,function,[verified: disassembly] Stores the ocean portal owner id at world+0x988/+0x98C <docs/92>
+0x008294E0,RoutingAgent_GetOptions,function,[verified: disassembly] Returns agent+0x28 (the route options object) or 0 <docs/92>
+0x0081C810,RoutingOptions_Set,function,"[verified: disassembly] Sets/clears RouteOption (O+0x28) or RouteOption2 (O+0x30) bits <docs/92>"
+0x0081C8D0,RoutingOptions_IgnoreList,function,[verified: disassembly] Returns O+0x38 (ignore-for-route ids; route+0x190) <docs/92>
+0x0081C8F0,RoutingOptions_ForbiddenPortalList,function,[verified: disassembly] Returns O+0x68 (forbidden portal owner ids; route+0x1C0) <docs/92>
+0x0081C900,RoutingOptions_SetPreferredPortal,function,[verified: disassembly] Stores O+0x78/+0x7C <docs/92>
+0x0081C970,RoutingOptions_IgnoreListHas,function,[verified: disassembly] Id in O+0x38..+0x3C <docs/92>
+0x0081C9B0,RoutingOptions_ForbiddenPortalHas,function,[verified: disassembly] Id in O+0x68..+0x6C; used by Portal_LockState <docs/92>
+0x00752130,Route_GetDestinationSet,function,"[verified: disassembly] Returns route+0x144, creating it (0x50 bytes, vtable 0x1004448) when absent <docs/92>"
+0x00751FF0,RouteDestinationSet_BuildGoals,function,"[verified: disassembly] thiscall(route+0x144): calls each destination's slot +0x10 (list at +0x18); from Route_PlanCommon 0x76099F <docs/92>"
+0x0100423C,vt_RadialRangeDestination,data,[verified: stored by 0x74F220 from IC_Route_AddRadialRangeDestination] Slot +0x10 = 0x75BE60 <docs/92>
+0x0075BE60,RadialRangeDest_GenerateGoals,function,"[verified: disassembly] Target FindById, goal points; reaches World_CanSeeObject through 0x75AFA0/0x759B20 <docs/92>"
+0x00759B20,GoalPoint_Validate,function,"[verified: disassembly] Lot/level tests, ignore list; World_CanSeeObject at 0x75AC22 behind ForcePhysicsBasedRaycast <docs/92>"
+0x00789DD0,World_CanSeeObject,function,"[verified: callers] Line-of-sight test; sets the lot display level (Lot_SetDisplayLevel, forced) at 0x789EB5 and 0x78A218 <docs/92>"
+0x00AC0570,Lot_SetDisplayLevel,function,"[verified: disassembly] Lot +0x39C display level; fires World event 68 through 0x7920A0 <docs/92>"
+0x007920A0,World_FireLotLevelInfoChange,function,[verified: disassembly] World_FireEvent(0x44) = OnLotLevelInfoChange <docs/92>
