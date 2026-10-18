@@ -1572,9 +1572,8 @@ static void RpDrainBody(bool lock) {
         __try {
             if (g_rpClone && world && PlMoved(g_rpClone->seen, RpP(world + 0x95C))) {  // the game's pools were recreated (§16.6)
                 RpFreeClone(g_rpClone);  // private memory only: safe after PathPlanner_Reset; records skip until the next EPOCH
-                g_rpClone = NULL;
+                g_rpClone = NULL;        // (the sim's next cut sees the change itself and builds that EPOCH)
                 k.rpReady &= ~2;
-                g_rpNeedEpoch = 1;
             }
             while (g_rpTail != RpLimit()) {
                 const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
