@@ -148,3 +148,8 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-18 | 23:31 | 5h 23%, 7d 24% | G | bp-value-probe | |
 | 2026-10-18 | 23:41 | 5h 24%, 7d 25% | G | check | |
 | 2026-10-18 | 23:43 | 5h 25%, 7d 25% | G | ip-value-probe | |
+| 2026-10-18 | 23:49 | 5h 26%, 7d 25% | G | ip-snap2-houseboat | |
+| 2026-10-19 | 00:04 | 5h 31%, 7d 26% | G | bp-travel-university | |
+| 2026-10-19 | 00:06 | 5h 31%, 7d 27% | G | bp-travel-future | |
+| 2026-10-19 | 00:09 | 5h 32%, 7d 27% | G | bp-travel-future-direct | |
+| 2026-10-19 | 00:15 | 5h 34%, 7d 27% | G | bp-travel-china | |
