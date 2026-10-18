@@ -4888,5 +4888,236 @@
       ]
     },
     "expect": "After D-X (0.16.0, D on): T-D5 discDropRemove = discDeadSweep, discIdMismatch 0, discDestroyApplied > 0 (each = a Remove vanilla ran before its destroy), discDeadHit near 0 (the gate catches them first); no crash. --ab discdestroy: the off slices show discDropRemove > 0 and discDeadHit > 0 (zombie footprint proven live, swept). Before D-X (0.15.x, --ab discourage): discDropped > 0 in discMode 1 slices with discDeferredRemove > 0 shows the bug. discDeferredRemove 0 = no cancel landed during a job: inconclusive, rerun"
+  },
+  {
+    "id": "steer-crowd",
+    "bug": "none (feature check): design S2 read-only steering (docs/84 §3) answers locomotion steering checks off the sim thread's lock while route jobs run; needs a crowd steering near each other",
+    "fix": "ts3native 0.15.0 [SteerRO] Enabled=1 Mode=1 (Shadow=1: with no job running, the game's call then the clone, compared); needs [RouteGate] Enforce=1 and [RouteAsync]; A/B in one load with --ab steerro (or --ab steershadow)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Crowd = 10 spawned Sims round a home lot plus 6 named townies sent to Hogan's Deep-Fried Diner at once, active Sim walks there too, ultra speed so route jobs overlap the walks. Visits are optional: a missing townie does not fail the run. Counters are deltas over watch.minutes (steer* from counters v31/v33)",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "background route plans (jobs running while the crowd steers)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Johnny Jones",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Paul Hogue",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Lilly-Bo Chique",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Marie Desmarais",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wayne Bumble",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 312.4,
+          "z": 1496.7
+        },
+        "waitS": 90,
+        "note": "active Sim joins the crowd at the diner; arrivals steer round each other"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "native",
+      "minutes": 3,
+      "checks": [
+        {
+          "name": "steerCalls",
+          "atLeast": 1
+        },
+        {
+          "name": "steerTaken",
+          "atLeast": 1
+        },
+        {
+          "name": "steerShadowMismatch",
+          "equals": 0
+        },
+        {
+          "name": "steerShadowQueryMismatch",
+          "equals": 0
+        }
+      ]
+    },
+    "expect": "With S2 on (Mode 1, Shadow 1): steerCalls and steerTaken > 0, both shadow mismatch counters 0, no crash, no stuck Sim. steerTaken 0 with steerCalls > 0 = no job held the lock during the walks or every check fell back (read steerFb*): inconclusive, rerun. Off slices of --ab: steerTaken stays 0"
+  },
+  {
+    "id": "lot-front-door-burst",
+    "bug": "none (feature check): design L1 read-only lot front door (docs/84 §4) answers the front-door lookup (LotRouting_FrontDoorPortal 0x631800, Lot.GetFrontDoor) without the +0x918 wait while a route job runs; needs many Sims sent to one lot's front door at once",
+    "fix": "ts3native 0.14.0 [LotFrontDoorRO] Enabled=1 Mode=1 (Shadow=1: with no job running, the game's call then the clone, compared); needs [RouteGate] Enforce=1 and [RouteAsync]; A/B in one load with --ab lotfdro (or --ab lotfdshadow)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. 6 named townies get the game's visit interaction to one lot in the same second (no waitS between steps), 2 more 60 s later. Hogan's Deep-Fried Diner is a community lot (VisitCommunityLot); if lt counters stay 0 there, retry with a home lot (VisitLot routes to the front door). Visits are optional. Counters are deltas over watch.minutes (lt* from counters v32)",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "background route plans (jobs running during the burst)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Johnny Jones",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Paul Hogue",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Lilly-Bo Chique",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Marie Desmarais",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wayne Bumble",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true,
+        "waitS": 60
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Suzy Strummer",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Lala Angelista",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "native",
+      "minutes": 3,
+      "checks": [
+        {
+          "name": "ltCalls",
+          "atLeast": 1
+        },
+        {
+          "name": "ltTaken",
+          "atLeast": 1
+        },
+        {
+          "name": "ltShadowMismatch",
+          "equals": 0
+        }
+      ]
+    },
+    "expect": "With L1 on (Mode 1, Shadow 1): ltCalls and ltTaken > 0, ltShadowMismatch 0, no crash, no stuck Sim. ltCalls 0 = the burst did not reach the front-door lookup (try a home lot): inconclusive. ltTaken 0 with ltCalls > 0 = every call fell back (read ltFb*). Off slices of --ab: ltTaken stays 0"
   }
 ]
