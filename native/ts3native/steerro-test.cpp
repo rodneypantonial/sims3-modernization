@@ -560,6 +560,15 @@ int main(int argc, char** argv) {
     assert(Matches((const void*)(uintptr_t)STEER_LOCO, kLocoPro, sizeof(kLocoPro)));
     for (int i = 0; i < QL_N; i++) assert(Matches((const void*)(uintptr_t)kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len));
     for (int i = 0; i < TW_N; i++) assert(Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len));
+    // P10 / G10-C (p10.cpp, docs/87): the three IC stubs' prologues, Route_PlanCommon has the goal step's prologue (site 10
+    // moves there), and the call edges the P1b row and the G10-C keys rely on: 0x760BFA -> goal step, 0x764298 / 0x7643FB ->
+    // Route_PlanCommon (returns 0x76429D / 0x764400)
+    for (int i = 1; i < 4; i++) assert(Matches((const void*)(uintptr_t)kP10Ic[i], kP10Pro[i], sizeof(kP10Pro[i])));
+    assert(Matches((const void*)(uintptr_t)ROUTE_PLAN_COMMON, kRgSites[10].pro, kRgSites[10].len) && kRgSites[10].addr == 0x0075C2D0);
+    assert(Matches((const void*)(uintptr_t)kRgSites[10].addr, kRgSites[10].pro, kRgSites[10].len));
+    auto callsTo = [](DWORD at, DWORD to) { const u8* p = (const u8*)(uintptr_t)at; return p[0] == 0xE8 && at + 5 + *(const DWORD*)(p + 1) == to; };
+    assert(callsTo(0x00760BFA, 0x0075C2D0) && callsTo(0x00764298, ROUTE_PLAN_COMMON) && callsTo(0x007643FB, ROUTE_PLAN_COMMON));
+    printf("P10 / G10-C: IC prologues, Route_PlanCommon prologue and the three call edges match\n");
     Jmp(0x004E69D0, (void*)FkMalloc);
     Jmp(0x004E6A20, (void*)FkMemalign);
     Jmp(0x004E5920, (void*)FkFree);

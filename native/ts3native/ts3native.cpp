@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.19.0"
+#define TS3NATIVE_VERSION "0.20.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1289 int32 (v37).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1305 int32 (v38).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -686,8 +686,15 @@ struct Ts3nCounters {
     LONG g0wGateWaits;               // +0x1418, gate waits on the sim thread inside the pass (all keys)
     LONG g0wGate0Waits;              // +0x141C, of those keyed 0x62EF7A (gate 0, the transform wrapper)
     LONG g0wGate0Us;                 // +0x1420, their summed wait
+    // v38 (0.20.0): probe P10 and design G10-C (p10.cpp, docs/87 §5-§6), observe only except G10-C. IC index: 0 Plan
+    // 0x765160, 1 Replan 0x765490, 2 PlanFromPoint 0x765240, 3 ReplanFromPosition 0x765550 (sim thread only)
+    LONG p10Ready;                   // +0x1424, bit 0 = P10 on the four route ICs, bit 1 = G10-C (gate site 10 on 0x7606E0)
+    LONG p10Entries[4];              // +0x1428, IC entries (Plan: also the ones that collect an async result)
+    LONG p10PlanUs[4];               // +0x1438, Route_PlanLocked time inside the IC
+    LONG p10EarlyRet[4];             // +0x1448, entries that reached gate site 10 but called no Route_PlanLocked
+    LONG p10CanYield[3];             // +0x1458, Replan / PlanFromPoint / ReplanFromPosition entries where CanYield() held
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {37,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {38,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -961,6 +968,13 @@ static volatile LONG g_g0wIn, g_g0Win;
 enum { G0W_JOBWAIT, G0W_SYNCPLAN };
 static void G0wDrop(int site, const void* ret);  // locowin.cpp
 static void G0wGateWait(DWORD key, LONG us);     // locowin.cpp: gate waits inside the pass
+// [ProbeP10] (p10.cpp): t_p10 = the route IC this sim-thread code runs in (index + 1, 0 = none) | P10_* flags
+static volatile LONG g_p10On;
+static __declspec(thread) DWORD t_p10;
+enum { P10_REACHED = 0x100, P10_PLANNED = 0x200 };
+// [RouteGate] G10Common=1 (design G10-C): depth of this thread's open site-10 frame on Route_PlanCommon (RunPlan keeps
+// its plan on this thread then: the worker may be waiting in ServeAsync for that frame to close)
+static __declspec(thread) int t_g10cOpen;
 // [RouteGate] (routegate.cpp): the routing lock world+0x918, learned in PlanLockedHook
 static void* volatile g_rgLock;
 static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
@@ -1251,6 +1265,7 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
             WaitNote(0x05000000, UsSince(w0));
         }
     }
+    if (t_g10cOpen && !g_inInvoke) viaWorker = false;  // G10-C: no job can run now, and a worker in ServeAsync waits for us
     if (!viaWorker || !ts3native_counters.workerReady)
         return CallPlan(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     if (me == g_workerTid) {  // waiting for ourselves would deadlock
@@ -1321,8 +1336,26 @@ static void G11Touch(int kind, DWORD key);
 static bool G11PlanBegin();
 static void G11PlanEnd(bool begun);
 
-static u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent,
-                                    DWORD doPlan, u8* opts, int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
+static u8 PlanLockedBody(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent,
+                         DWORD doPlan, u8* opts, int* out1, int* out2, DWORD guidLo, DWORD guidHi);
+static DWORD P10PlanBegin(const DWORD* slot, LARGE_INTEGER* t0);  // p10.cpp
+static void P10PlanEnd(DWORD tag, LARGE_INTEGER t0);
+static void __cdecl P10Enter(int ic, DWORD* slot);
+
+// noinline: P10 reads this frame's own return slot (selftest calls it directly)
+static __declspec(noinline) u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* starts, int* goals,
+                                                         DWORD agent, DWORD doPlan, u8* opts, int* out1, int* out2,
+                                                         DWORD guidLo, DWORD guidHi) {
+    if (!t_p10) return PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
+    LARGE_INTEGER t0;  // P10: a sim-thread plan inside one of the four route ICs
+    const DWORD tag = P10PlanBegin((const DWORD*)_AddressOfReturnAddress(), &t0);
+    const u8 r = PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
+    P10PlanEnd(tag, t0);
+    return r;
+}
+
+static u8 PlanLockedBody(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent,
+                         DWORD doPlan, u8* opts, int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
     if (ts3native_counters.rgReady == 7 && g_rgLock != (u8*)world + 0x918) {  // a new world (load, travel) has a new lock
         g_rgLock = (u8*)world + 0x918;
         ts3native_counters.rgLock = (LONG)(uintptr_t)g_rgLock;
@@ -1474,12 +1507,14 @@ static u8* SyncPlan(u8* out, DWORD handle, int why, const char* entry, const voi
     return r;
 }
 
-static u8* __cdecl IcPlanHook(u8* out, DWORD handle) {
+// noinline: P10 swaps this frame's own return slot (selftest calls it directly)
+static __declspec(noinline) u8* __cdecl IcPlanHook(u8* out, DWORD handle) {
     if (ts3native_counters.asyncMode != 1) DropAllJobs();  // switched off mid-job: no job left without a collector
     // only the Mono sim thread calls internal calls (the worker calls g_icPlanOrig directly), so g_collect needs no lock
     const bool collect = g_collect == handle;
     g_collect = 0;
     const void* ret = _ReturnAddress();
+    if (g_p10On) P10Enter(0, (DWORD*)_AddressOfReturnAddress());  // P10: tags this IC until it returns (swaps the return slot)
     const int why = g_rfbHandle == handle ? g_rfbWhy : RFB_NOSTART;
     if (g_rfbHandle == handle) g_rfbHandle = 0;
     AsyncJob* j = GetCurrentThreadId() == g_async.owner ? JobFor(handle) : NULL;
@@ -1733,6 +1768,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "steerro.cpp"
 #include "lotfd.cpp"
 #include "locowin.cpp"
+#include "p10.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -1795,6 +1831,7 @@ static void Run(HMODULE self) {
         InstallSteerRO(ini);
         InstallLotFd(ini);
         InstallLocoWindow(ini);
+        InstallP10(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)

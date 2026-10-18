@@ -455,7 +455,7 @@ static void Collect(DWORD h) {
 static void TestLocoWindow() {
     static_assert(offsetof(Ts3nCounters, g0wReady) == 0x13E4 && offsetof(Ts3nCounters, g0wMode) == 0x13E8 &&
                   offsetof(Ts3nCounters, g0wDrop) == 0x140C && offsetof(Ts3nCounters, g0wGate0Us) == 0x1420 &&
-                  sizeof(Ts3nCounters) == 1289 * 4, "v37 layout");
+                  sizeof(Ts3nCounters) >= 1289 * 4, "v37 layout");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     g_g0wOrig = FakePass;
@@ -4403,6 +4403,197 @@ static void TestLotFd() {
     simTid = 0;
 }
 
+// --- P10 (docs/87 §6): route IC tags, plan time, early returns, gate-10 waits by IC; G10-C frame (docs/87 §5) ---
+static DWORD g_p10PlanTid;
+static u8 __fastcall P10FakePlan(void*, void*, int*, int*, int*, DWORD, DWORD, u8*, int*, int*, DWORD, DWORD) {
+    g_p10PlanTid = GetCurrentThreadId();
+    Sleep(2);
+    return 1;
+}
+static void TestP10() {
+    static_assert(offsetof(Ts3nCounters, p10Ready) == 0x1424 && offsetof(Ts3nCounters, p10Entries) == 0x1428 &&
+                  offsetof(Ts3nCounters, p10PlanUs) == 0x1438 && offsetof(Ts3nCounters, p10EarlyRet) == 0x1448 &&
+                  offsetof(Ts3nCounters, p10CanYield) == 0x1458 && sizeof(Ts3nCounters) == 1305 * 4, "v38 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.p10Ready, 0, sizeof(LONG) * 16);
+    memset(k.p1bKey, 0, sizeof(k.p1bKey) * 3 + 8);
+    const DWORD me = GetCurrentThreadId();
+    static DWORD simTid;
+    simTid = me;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    const LockAcquireFn savedLock = g_lockOrig;
+    const PlanLockedFn savedPlan = g_planOrig;
+    const HANDLE savedDone = g_asyncDone, savedInv = g_invReady;
+    g_lockOrig = RgTryAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    g_asyncDone = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_invReady = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_enfHeld = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    g_workerTid = me + 7;
+    g_async.owner = me;
+    g_rgLock = g_rgLockObj;
+    g_planOrig = P10FakePlan;
+    g_hostPtr = &g_fakeHostPtr;
+    g_curState = &g_fakeCur;
+    FakeTask(kRoot, 7);
+    DWORD st[48] = {};
+    const DWORD thunk = (DWORD)(uintptr_t)RgLeaveThunk;
+    int list[2] = {}, pts[2] = {1, 2};  // starts != ends: the hook plans (no early-out)
+    u8 opts[0x38] = {};
+
+    // off: nothing tagged
+    st[40] = 0x111;
+    P10Enter(1, &st[40]);
+    assert(t_p10 == 0 && t_rg.n == 0 && st[40] == 0x111 && k.p10Entries[1] == 0);
+    g_p10On = 1;
+    // another thread than the sim: not tagged
+    simTid = me + 1;
+    P10Enter(1, &st[40]);
+    assert(t_p10 == 0 && t_rg.n == 0);
+    simTid = me;
+
+    // 1. tags nest and clear; a reader frame, not a gate frame; CanYield counted (not for Plan)
+    P10Enter(1, &st[40]);
+    assert(t_p10 == 2 && st[40] == thunk && t_rg.n == 1 && t_rg.readers == 1 && k.p10Entries[1] == 1 && k.p10CanYield[0] == 1);
+    st[30] = 0x222;
+    FakeTask(kNested, 7);  // a nested interpreter state: no yield here
+    P10Enter(2, &st[30]);
+    FakeTask(kRoot, 7);
+    assert(t_p10 == 3 && t_rg.n == 2 && k.p10Entries[2] == 1 && k.p10CanYield[1] == 0);
+    // gate site 10 reached inside PlanFromPoint, no plan: an early return of that IC at its leave
+    k.rgReady = 7;
+    const LONG unl10 = k.rgUnlocked[10];
+    st[20] = 0x00760BFF;
+    RgEnter(10, &st[20]);
+    assert(t_p10 == (3 | P10_REACHED) && k.rgUnlocked[10] == unl10 + 1 && t_rg.n == 3);
+    assert(RgLeave() == 0x00760BFF && RgLeave() == 0x222 && t_p10 == 2 && k.p10EarlyRet[2] == 1);
+    // a plan inside Replan: timed and charged to Replan; reached + planned is no early return
+    st[20] = 0x00760BFF;
+    RgEnter(10, &st[20]);
+    RgLeave();
+    k.rgReady = 0;  // PlanLockedHook would learn a lock from the NULL world otherwise
+    assert(PlanLockedHook(NULL, NULL, list, pts, pts, 0x100, 1, opts, NULL, NULL, 1, 0) == 1 && g_p10PlanTid == me);
+    assert(k.p10PlanUs[1] >= 1000 && k.p10PlanUs[0] == 0 && t_p10 == (2 | P10_REACHED | P10_PLANNED));
+    assert(RgLeave() == 0x111 && t_p10 == 0 && t_rg.n == 0 && t_rg.readers == 0 && k.p10EarlyRet[1] == 0);
+    // no tag: a plan is not charged
+    const LONG planUs1 = k.p10PlanUs[1];
+    PlanLockedHook(NULL, NULL, list, pts, pts, 0x100, 1, opts, NULL, NULL, 1, 0);
+    assert(k.p10PlanUs[1] == planUs1 && k.p10PlanUs[0] + k.p10PlanUs[2] + k.p10PlanUs[3] == 0);
+
+    // 2. a frame left without returning (managed exception): dropped at the next entry, its tag cleared
+    k.rgReady = 7;
+    st[40] = 0x333;
+    P10Enter(3, &st[40]);
+    st[30] = 0x00760BFF;
+    RgEnter(10, &st[30]);
+    assert(t_p10 == (4 | P10_REACHED) && t_rg.n == 2);
+    st[44] = 0x444;
+    P10Enter(1, &st[44]);  // above both: they are dead
+    assert(t_p10 == 2 && t_rg.n == 1 && t_rg.f[0].ret == 0x444 && k.p10EarlyRet[3] == 1 && k.p10Entries[3] == 1);
+    // a stale tag is not charged to a plan outside that IC: the plan's own slot drops it first
+    k.rgReady = 0;
+    const LONG planUs1b = k.p10PlanUs[1];
+    t_rg.f[0].slot = (DWORD*)((u8*)st - 0x10000);  // pretend the Replan frame lay below this call (left by an exception)
+    PlanLockedHook(NULL, NULL, list, pts, pts, 0x100, 1, opts, NULL, NULL, 1, 0);
+    assert(t_p10 == 0 && t_rg.n == 0 && k.p10PlanUs[1] == planUs1b);
+    k.rgReady = 7;
+
+    // 3. IcPlanHook tags Plan through its own return slot (no job: plain sync plan)
+    {
+        struct Fake { static u8* __cdecl Ic(u8* out, DWORD) {
+            assert(t_p10 == 1 && t_rg.n == 1);
+            return out;
+        } };
+        const IcPlanFn savedIc = g_icPlanOrig;
+        g_icPlanOrig = Fake::Ic;
+        u8 out[0x48];
+        assert(IcPlanHook(out, 0x77) == out && t_p10 == 0 && t_rg.n == 0 && k.p10Entries[0] == 1);
+        g_icPlanOrig = savedIc;
+    }
+
+    // 4. a gate-10 wait during a job, keyed in the P1b table by the IC (row 6): Replan
+    k.rgEnforce = 1;
+    g_async.lock = g_rgLockObj;
+    st[40] = 0x555;
+    P10Enter(1, &st[40]);
+    st[30] = 0x00760BFF;
+    HANDLE w = EnfStartWorker();
+    RgEnter(10, &st[30]);
+    assert(k.p1bKey[0] == (LONG)(6u << 24 | 0x765490) && k.p1bN[0] == 1 && k.p1bUs[0] >= 10000);
+    assert(RgLeave() == 0x00760BFF && RgLeave() == 0x555 && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
+    EnfJoin(w);
+    // without P10 (P1b alone) the row keys by Route_PlanCommon's caller through the ebp frame
+    g_p10On = 0;
+    st[24] = (DWORD)(uintptr_t)&st[40];
+    st[41] = 0x0076429D;
+    P1bNote(10, 0x00760BFF, &st[30], 1);
+    assert(k.p1bKey[1] == (LONG)(6u << 24 | 0x76429D));
+    g_p10On = 1;
+
+    // 5. G10-C: the prologue is checked; the frame on Route_PlanCommon keeps job starts off for the whole plan, the goal
+    // step and other gate sites inside are nested (not counted), the plan stays on this thread, a dropped frame closes
+    static const u8 badPro[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};
+    static const u8 goodPro[6] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0};
+    const RgSite saved10 = kRgSites[10];
+    assert(!RgUseG10Common(badPro) && !g_g10c && kRgSites[10].addr == 0x0075C2D0);
+    assert(RgUseG10Common(goodPro) && g_g10c && kRgSites[10].addr == (DWORD)(uintptr_t)goodPro);
+    g_async.state = A_IDLE;
+    st[30] = 0x0076429D;
+    RgEnter(10, &st[30]);
+    assert(t_g10cOpen == 1 && g_rgOffSimOpen == 1 && t_rg.f[0].rel == (RG_REL_OFFSIM | RG_REL_G10C));
+    const LONG unl1 = k.rgUnlocked[1];
+    RgEnter(1, &st[26]);  // the goal step's lot planner inside the frame
+    assert(k.rgUnlocked[1] == unl1 && t_rg.n == 2 && g_rgOffSimOpen == 1);
+    RgLeave();
+    k.workerMode = k.workerReady = 1;  // a sync worker plan would wait for a worker held by this frame: planned here
+    g_p10PlanTid = 0;
+    RunPlan(NULL, NULL, list, pts, pts, 0x100, 1, opts, NULL, NULL, 1, 0);
+    assert(g_p10PlanTid == me);
+    k.workerMode = k.workerReady = 0;
+    assert(RgLeave() == 0x0076429D && t_g10cOpen == 0 && g_rgOffSimOpen == 0);
+    // a job running at entry: one wait, +0x918 held to the frame's end
+    w = EnfStartWorker();
+    st[30] = 0x0076429D;  // a leave does not write the slot back (the thunk returns there itself)
+    RgEnter(10, &st[30]);
+    assert(*(LONG*)(g_rgLockObj + 0x20) == 1 && t_rg.f[0].rel == (RG_REL_LOCK | RG_REL_OFFSIM | RG_REL_G10C) && t_g10cOpen == 1);
+    EnfJoin(w);
+    RgEnter(2, &st[26]);
+    assert(*(LONG*)(g_rgLockObj + 0x20) == 1 && t_rg.n == 2);  // no second acquire inside
+    RgLeave();
+    assert(RgLeave() == 0x0076429D && *(LONG*)(g_rgLockObj + 0x20) == 0 && t_g10cOpen == 0 && t_rg.n == 0);
+    // dropped: the next outer entry closes it
+    RgEnter(10, &st[30]);
+    RgEnter(0, &st[34]);
+    assert(t_g10cOpen == 0 && t_rg.n == 1 && g_rgOffSimOpen == 1);
+    RgLeave();
+    assert(g_rgOffSimOpen == 0);
+    kRgSites[10] = saved10;
+    g_g10c = 0;
+
+    g_p10On = 0;
+    k.rgEnforce = 0;
+    k.rgReady = 0;
+    k.rgOwnerTid = 0;
+    g_async.state = A_IDLE;
+    g_async.lock = NULL;
+    g_async.owner = 0;
+    g_rgLock = NULL;
+    g_workerTid = savedWorker;
+    g_lockOrig = savedLock;
+    g_planOrig = savedPlan;
+    CloseHandle(g_asyncDone);
+    CloseHandle(g_invReady);
+    CloseHandle(g_enfHeld);
+    g_asyncDone = savedDone;
+    g_invReady = savedInv;
+    DeleteCriticalSection(&g_rgFakeCs);
+    simTid = 0;
+    memset(&k.p10Ready, 0, sizeof(LONG) * 16);
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -4450,6 +4641,7 @@ int main() {
     TestSteerRO();
     TestSteerTrip();
     TestLotFd();
+    TestP10();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();
