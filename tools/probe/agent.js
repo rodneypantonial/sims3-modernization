@@ -970,6 +970,13 @@ rpc.exports = {
       'p10CanYieldPlanFromPoint', 'p10CanYieldReplanFromPosition'); // 0.20.0: probe P10 + G10-C (+0x1424..)
     if (c.readS32() >= 39) f.push(...['ObjCap', 'NullFp', 'Slot', 'LocalCap', 'Depth', 'NoActLot', 'LotTbl', 'IdCap', 'NoPlanner',
       'NodeCap', 'NodeCap2'].map(n => `s2Shape${n}`), 's2MaxObjs', 's2MaxLocal', 's2MaxNodes', 's2MaxIds', 's2MaxDepth'); // 0.21.0: S2 shape split (+0x1464..)
+    // v40 / v41: placeholders on this branch (the merge keeps master's real v40 A10 and v41 names)
+    if (c.readS32() >= 40) f.push(...Array.from({ length: 32 }, (_, i) => `v40Reserved_${i}`)); // +0x14A4..
+    if (c.readS32() >= 41) f.push(...Array.from({ length: 16 }, (_, i) => `v41Reserved_${i}`)); // +0x1524..
+    if (c.readS32() >= 42) f.push('slReady', 'slMode', 'slShadow', 'slCalls', 'slTaken', 'slUs', 'slMaxUs', 'slPass12', 'slPass0',
+      ...['Gate', 'Miss', 'Portal', 'Lock', 'Managed', 'Table'].map(n => `slDrop${n}`),
+      ...['State', 'Nested', 'Broken', 'Try'].map(n => `slFb${n}`), 'slShadowRuns', 'slShadowMismatch', 'slShadowDrop',
+      'slRefSwap', 'slRelRetry'); // 0.22.2: design SH slot position hold (+0x1564..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (r.version >= 35) { // reason codes: RFB_* in ts3native.cpp (5 = M1Pending, 9 = QueueFull); the log names them

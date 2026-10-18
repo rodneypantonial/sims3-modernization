@@ -1308,6 +1308,125 @@ int main(int argc, char** argv) {
         g_rgLock = NULL;
         k.discMode = 0;
     }
+    // I. design SH (slotro.cpp, docs/90): the gate-skip decision and the interlocked portal count pair on the game's own code.
+    // SH runs the game's own 0x76F0A0 body under a QL-shared hold; the hold changes no computation, it only lets RgEnter skip
+    // the +0x918 wait at gate 12 (LotTable_Contains) and gate-0 hits (GetOrInsert). So equal answers are structural; the real
+    // correctness is (a) SlGate's decision matches the game's Contains / GetOrInsert on random tables, and (b) PortalAddRefX /
+    // PortalReleaseX behave as the game's 0x64E8E0 / 0x64E8F0 under contention. Both run the mapped game functions. Seeds 1-4.
+    {
+        typedef u8(__fastcall * ContainsFn)(const u8*, void*, DWORD, DWORD);        // 0x628A90, ret 8
+        typedef const u8*(__fastcall * GetOrInsertFn)(const u8*, void*, const DWORD*);  // 0x62EAB0 hit, ret 4
+        typedef LONG(__fastcall * RefFn)(u8*, void*);
+        assert(InstallPortalRefX());  // the interlocked pair into vtable 0xFED048
+        assert(k.slRefSwap == 0);     // set only by InstallSlotRo; here we installed the pair directly
+        const RefFn gAdd = (RefFn)(uintptr_t)0x0064E8E0, gRel = (RefFn)(uintptr_t)0x0064E8F0;
+        static u8 fwm[0x200], fact[0x60];
+        *(u8**)(uintptr_t)0x011ECBC4 = fwm;
+        *(u8**)(fwm + 0xB0) = fact;
+        long gateCases = 0, pass12 = 0, pass0 = 0, drop = 0, refCases = 0;
+        for (int seed = 1; seed <= 4; seed++) {
+            g_seed = (DWORD)seed;
+            for (int c = 0; c < 3000; c++) {
+                // a random table: cnt buckets, several lots, each a node whose entry (node+0x10) repeats the key
+                const DWORD cnt = 1 + Rnd(8);
+                u8* p = (u8*)A(0x200);
+                DWORD* bk = (DWORD*)A((cnt + 1) * 4);
+                bk[cnt] = kSentinel;
+                *(DWORD**)(p + 0x4C) = bk;
+                *(DWORD*)(p + 0x50) = cnt;
+                const int nLots = 1 + (int)Rnd(8);
+                DWORD lo[8], hi[8];
+                for (int i = 0; i < nLots; i++) {
+                    lo[i] = 1 + Rnd(cnt * 4) + (DWORD)i * 0x100;
+                    hi[i] = Rnd(3) ? 0 : Rnd(2);
+                    u8* node = (u8*)A(0x200);
+                    *(DWORD*)node = lo[i], *(DWORD*)(node + 4) = hi[i];
+                    u8* e = node + 0x10;
+                    *(DWORD*)e = lo[i], *(DWORD*)(e + 4) = hi[i];
+                    const int np = (int)Rnd(4);
+                    if (np) {
+                        DWORD* v = (DWORD*)A(4 * np);
+                        for (int j = 0; j < np; j++) {
+                            u8* pt = (u8*)A(0x80);
+                            *(DWORD*)pt = LT_PORTAL_VT;
+                            *(DWORD*)(pt + 8) = 0x5000 + Rnd(2), *(DWORD*)(pt + 0xC) = 7;
+                            *(LONG*)(pt + 0x70) = Rnd(8) ? 1 + (LONG)Rnd(3) : 0;  // rarely a count the clone must not Release
+                            v[j] = (DWORD)(uintptr_t)pt;
+                        }
+                        *(DWORD**)(e + 0x44) = v, *(DWORD**)(e + 0x48) = v + np;
+                    }
+                    const DWORD b = lo[i] % cnt;
+                    *(DWORD*)(node + 0x190) = bk[b];
+                    bk[b] = (DWORD)(uintptr_t)node;
+                }
+                *(DWORD*)(fact + 0x48) = Rnd(8) ? 0x77777777 : lo[Rnd(nLots)];
+                *(DWORD*)(fact + 0x4C) = 0;
+                // (a) gate 12: the game's Contains vs LtFind's hit/miss; a hit also feeds SlGate via a PortalsForObject frame
+                DWORD qlo, qhi;
+                const DWORD r = Rnd(10);
+                if (r == 0) qlo = qhi = 0;
+                else if (r == 1) { qlo = *(DWORD*)(fact + 0x48); qhi = *(DWORD*)(fact + 0x4C); }
+                else if (r < 4) { qlo = Rnd(0x10000); qhi = Rnd(2); }
+                else { const int i = (int)Rnd(nLots); qlo = lo[i]; qhi = hi[i]; }
+                const bool gameHas = ((ContainsFn)(uintptr_t)0x00628A90)(p, NULL, qlo, qhi) != 0;
+                const u8* e;
+                const int why = LtFind(p, qlo, qhi, &e);
+                assert(why == LT_OK && (e != NULL) == gameHas);  // the clone's find matches the game's Contains
+                DWORD fr[16] = {};
+                DWORD* slot = fr + 4;
+                slot[-2] = (DWORD)(uintptr_t)p, slot[0] = SL_PFO_RET, slot[1] = qlo, slot[2] = qhi, slot[9] = 0x5000, slot[10] = 7;
+                t_slHold = 1;  // SlGate drops the hold on a bad portal; set it each time
+                t_qlShared = 1;
+                AcquireSRWLockShared(&g_ql);
+                const bool p12 = SlGate(12, slot);
+                if (t_slHold == 1) { t_qlShared = 0; ReleaseSRWLockShared(&g_ql); t_slHold = 0; }
+                // a pass is sound whenever the object's portals (if the lot is present) are the interlocked class with count >= 1
+                bool badPortal = false;
+                if (e)
+                    for (const DWORD* it = *(const DWORD* const*)(e + 0x44); it && it != *(const DWORD* const*)(e + 0x48); it++) {
+                        const u8* pt = (const u8*)(uintptr_t)*it;
+                        if (pt && *(const DWORD*)(pt + 8) == slot[9] && *(const DWORD*)(pt + 0xC) == 7 &&
+                            *(const LONG*)(pt + 0x70) < 1)
+                            badPortal = true;
+                    }
+                assert(p12 == !badPortal);
+                p12 ? pass12++ : drop++;
+                gateCases++;
+                // (b) gate 0: on a present key, the game's GetOrInsert hit returns node+0x10; SlGate must pass with the same entry
+                if (e) {
+                    DWORD key[2] = {qlo, qhi};
+                    const u8* gi = ((GetOrInsertFn)(uintptr_t)0x0062EAB0)((const u8*)(p + 0x48), NULL, key);
+                    assert(gi == e);  // the game's hit node+0x10 equals LtFind's entry
+                    DWORD f0[16] = {};
+                    DWORD* s0 = f0 + 4;
+                    s0[-2] = (DWORD)(uintptr_t)(p + 0x48), s0[0] = 0x0062F7A2, s0[1] = (DWORD)(uintptr_t)key;
+                    t_slHold = 1;
+                    t_qlShared = 1;
+                    AcquireSRWLockShared(&g_ql);
+                    const bool g0ok = SlGate(0, s0);
+                    if (t_slHold == 1) { t_qlShared = 0; ReleaseSRWLockShared(&g_ql); t_slHold = 0; }
+                    assert(g0ok);
+                    pass0++;
+                }
+                // (c) the interlocked count pair vs the game's, on a live portal
+                u8* pt = (u8*)A(0x80);
+                *(DWORD*)pt = LT_PORTAL_VT;
+                *(LONG*)(pt + 0x70) = 1;
+                const LONG a1 = gAdd(pt, NULL), a2 = PortalAddRefX(pt, NULL);  // 2 then 3
+                assert(a1 == 2 && a2 == 3);
+                const LONG r1 = PortalReleaseX(pt, NULL), r2 = gRel(pt, NULL);  // 2 then 1
+                assert(r1 == 2 && r2 == 1 && *(LONG*)(pt + 0x70) == 1);
+                refCases++;
+            }
+        }
+        // restore the plain pair so later code (none here) sees the game's vtable
+        DWORD* vt = (DWORD*)(uintptr_t)LT_PORTAL_VT;
+        vt[0] = 0x0064E8E0, vt[1] = 0x0064E8F0;
+        printf("I: SH gate decision on the game's Contains / GetOrInsert: %ld cases (gate-12 pass %ld, drop %ld; gate-0 pass %ld), "
+               "interlocked portal pair vs the game's: %ld, all equal\n", gateCases, pass12, drop, pass0, refCases);
+        assert(gateCases == 4 * 3000 && pass12 > gateCases / 4 && drop > 0 && pass0 > 0);
+        g_seed = 12345;
+    }
     // H. design H2 (locowin.cpp, docs/86 §6): InstallLocoWindow on the game's bytes at 0xD81C5C (refused when one differs);
     // the patched rel32 called the way MonoScriptHost_Simulate calls it (ecx, one float pushed, callee pops it); the mapped
     // 0x83CED0 replaced by a fake pass that runs the game's Locomotion_ObstacleCheck: answers equal to the call without the

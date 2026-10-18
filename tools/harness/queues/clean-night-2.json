@@ -257,7 +257,7 @@
   },
   {
     "id": "bp-pet-guard-dx-ab",
-    "note": "Fix D-X (docs/84 §7.2, 0.16.0): pet guard then cancel during route jobs; in-load A/B of the destroy gate (DeadSweep on in both halves); pass: T-D5 holds, gate-on discDestroyApplied > 0 and discDeadHit near 0, discIdMismatch 0",
+    "note": "Fix D-X (docs/84 \u00a77.2, 0.16.0): pet guard then cancel during route jobs; in-load A/B of the destroy gate (DeadSweep on in both halves); pass: T-D5 holds, gate-on discDestroyApplied > 0 and discDeadHit near 0, discIdMismatch 0",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -287,7 +287,7 @@
   },
   {
     "id": "ip-ab-routeasync-rlog",
-    "note": "ip-ab-routeasync on 0.17.0 (counters v35, docs/60 §2.3): log why long route plans fall back to sync. In-load A/B async Mode 1 on/off (warm-up slice, then ABBA). Read: rfbN*/rfbMs* by group and rfbMaxMs/rfbMaxWhy in the on slices, and the \"route async: sync plan\" lines in ts3native.log (reason per plan >= 200 ms)",
+    "note": "ip-ab-routeasync on 0.17.0 (counters v35, docs/60 \u00a72.3): log why long route plans fall back to sync. In-load A/B async Mode 1 on/off (warm-up slice, then ABBA). Read: rfbN*/rfbMs* by group and rfbMaxMs/rfbMaxWhy in the on slices, and the \"route async: sync plan\" lines in ts3native.log (reason per plan >= 200 ms)",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteGate.Enabled": 1,
@@ -315,7 +315,7 @@
   },
   {
     "id": "bp-g0w-shadow",
-    "note": "Design H2 shadow (0.19.0, counters v37, docs/86 §6): [LocoWindow] Mode 0 = count only. Pass = game alive, 0 watchdog lines, clock guard ok, g0wDropJobWait = g0wDropSyncPlan = 0, g0wWatchdog = 0, g0wPasses about = sim iterations, and g0wJobStartInPass > 0 (else H2 has nothing to remove). Also read g0wRunningAtEntry, g0wPassUs/g0wPasses, g0wGate0Waits",
+    "note": "Design H2 shadow (0.19.0, counters v37, docs/86 \u00a76): [LocoWindow] Mode 0 = count only. Pass = game alive, 0 watchdog lines, clock guard ok, g0wDropJobWait = g0wDropSyncPlan = 0, g0wWatchdog = 0, g0wPasses about = sim iterations, and g0wJobStartInPass > 0 (else H2 has nothing to remove). Also read g0wRunningAtEntry, g0wPassUs/g0wPasses, g0wGate0Waits",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -430,7 +430,7 @@
   },
   {
     "id": "bp-p10",
-    "note": "Probe P10 observe (0.20.0, counters v38, docs/87 §6): sync plans by route IC. Pass = game alive, 0 watchdog lines, clock guard ok, p10Ready 1, p10Entries* > 0. Read with node tools/harness/p10-report.ts: per IC entries, Route_PlanLocked ms/s, early returns, CanYield share; gate-10 waits by IC (P1b row 6); decides A10's order and size (docs/87 §5)",
+    "note": "Probe P10 observe (0.20.0, counters v38, docs/87 \u00a76): sync plans by route IC. Pass = game alive, 0 watchdog lines, clock guard ok, p10Ready 1, p10Entries* > 0. Read with node tools/harness/p10-report.ts: per IC entries, Route_PlanLocked ms/s, early returns, CanYield share; gate-10 waits by IC (P1b row 6); decides A10's order and size (docs/87 \u00a75)",
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -475,6 +475,94 @@
     "asi": "game-copy/ts3native.asi.p10",
     "save": "Baseline-IP-Spring",
     "minCounters": 38,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-slotro-shadow",
+    "note": "Design SH shadow (0.22.2, counters v42, docs/90): [SlotEnabledRO] Mode 0 Shadow 1 = with no job the game's call then a dry hold, compared. Pass = game alive, 0 watchdog lines, clock guard ok, slShadowMismatch 0 with slShadowRuns > 100, slShadowDrop small, ltQlHeldBlock 0. Also read slCalls, slDrop* split.",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SlotEnabledRO.Enabled": 1,
+      "SlotEnabledRO.Mode": 0,
+      "SlotEnabledRO.Shadow": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.slotro",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 42,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-slotro-ab",
+    "note": "Design SH A/B (0.22.2): in-load --ab slotenabledro (slMode 1/0 every 2 min), shadow on; ignore the first slice (warm-up). Mode 1 halves: slTaken > 0, gate-12 waits (blockKey 0x62F782, second frame 0x76F15D) and slPass12/slPass0 rise, slShadowMismatch 0, slDrop Lock/Managed small; compare total blockUs and iterations/s with the Mode 0 halves; 0 stuck Sims (log only). Re-run P0 after (gains do not add).",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SlotEnabledRO.Enabled": 1,
+      "SlotEnabledRO.Mode": 1,
+      "SlotEnabledRO.Shadow": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "slotenabledro",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.slotro",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 42,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-slotro-ab",
+    "note": "Design SH A/B on an IP save (0.22.2): --ab slotenabledro, 18 min, 2-min slices, shadow on. Same pass criteria as bp-slotro-ab.",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SlotEnabledRO.Enabled": 1,
+      "SlotEnabledRO.Mode": 1,
+      "SlotEnabledRO.Shadow": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "slotenabledro",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.slotro",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 42,
     "gameArgs": [
       "-disablestoryprogression"
     ],

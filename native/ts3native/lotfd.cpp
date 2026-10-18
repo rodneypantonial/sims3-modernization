@@ -54,6 +54,25 @@ static __declspec(naked) void PortalReleaseThunk() {
     }
 }
 
+// Design SH (slotro.cpp, docs/90 §4): interlocked forms of the portal count pair, put in vtable 0xFED048 (or behind P1b's
+// counting thunks) because SH lets the sim AddRef/Release portals while the worker does the same outside QL (T-L3). Same
+// rules as 0x64E8E0 / 0x64E8F0: AddRef returns the new count; Release at a count <= 1 calls the deleting slot +8 with 1 and
+// returns 0 (no decrement first), else stores count - 1 and returns it.
+static LONG __fastcall PortalAddRefX(u8* p, void*) { return InterlockedIncrement((volatile LONG*)(p + 0x70)); }
+static LONG __fastcall PortalReleaseX(u8* p, void*) {
+    volatile LONG* c = (volatile LONG*)(p + 0x70);
+    for (;;) {
+        const LONG v = *c;
+        if (v <= 1) {
+            typedef void(__fastcall * DelFn)(u8*, void*, DWORD);
+            ((DelFn)(uintptr_t)(*(const DWORD* const*)p)[2])(p, NULL, 1);
+            return 0;
+        }
+        if (InterlockedCompareExchange(c, v - 1, v) == v) return v - 1;
+        InterlockedIncrement(&ts3native_counters.slRelRetry);
+    }
+}
+
 enum { LT_OK, LT_FB_STATE, LT_FB_NESTED, LT_FB_NOWM, LT_FB_TRY, LT_FB_SHAPE, LT_FB_BROKEN };
 
 // LotTable_Contains 0x628A90 (key 0, all-ones key, the active lot [[0x11ECBC4]+0xB0]: no), LotTable_Find 0x627E00 on P+0x48
@@ -102,8 +121,9 @@ static int LtFrontDoor(const u8* p, DWORD lo, DWORD hi, DWORD type, u64* res, co
     if (!pt) return LT_OK;
     const DWORD* vt = *(const DWORD* const*)pt;
     // the skipped AddRef/Release must be the plain count pair (0x64E8E0 / 0x64E8F0), and Release must not delete (count >= 1)
-    if (g_ltCheckVt && !(vt && (vt[0] == g_ltAddRef || vt[0] == (DWORD)(uintptr_t)PortalAddRefThunk) &&
-                         (vt[1] == g_ltRelease || vt[1] == (DWORD)(uintptr_t)PortalReleaseThunk)))  // P1b's T-L3 thunks may sit there
+    // P1b's T-L3 thunks or SH's interlocked pair may sit there
+    if (g_ltCheckVt && !(vt && (vt[0] == g_ltAddRef || vt[0] == (DWORD)(uintptr_t)PortalAddRefThunk || vt[0] == (DWORD)(uintptr_t)PortalAddRefX) &&
+                         (vt[1] == g_ltRelease || vt[1] == (DWORD)(uintptr_t)PortalReleaseThunk || vt[1] == (DWORD)(uintptr_t)PortalReleaseX)))
         return LT_FB_SHAPE;
     if (*(const LONG*)(pt + 0x70) < 1) return LT_FB_SHAPE;
     *res = (u64)*(const DWORD*)(pt + 0xC) << 32 | *(const DWORD*)(pt + 8);

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.21.0"
+#define TS3NATIVE_VERSION "0.22.2"
 
 typedef unsigned char u8;
 
@@ -702,8 +702,29 @@ struct Ts3nCounters {
     LONG s2MaxNodes;                 // +0x1498, most flagged path nodes one call needed (nodes[] entries incl. the first-node copy)
     LONG s2MaxIds;                   // +0x149C, most ids one EditPath node would append (past kSrIds: an upper bound)
     LONG s2MaxDepth;                 // +0x14A0, deepest CollectChildren recursion
+    // v40 / v41: placeholders on this branch so the v42 offsets are right; the merge keeps master's real v40 (A10) and v41 fields
+    LONG v40Reserved[32];            // +0x14A4
+    LONG v41Reserved[16];            // +0x1524
+    // v42 (0.22.2): design SH, QL-shared hold over the slot position helper 0x76F0A0 (slotro.cpp, docs/90)
+    LONG slReady;                    // +0x1564, 1 = the detour on 0x76F0A0 and the interlocked portal refcounts are in place
+    volatile LONG slMode;            // +0x1568, switch: 1 = while a job runs, run the call under QL shared and pass gates 12 / 0 hits
+    volatile LONG slShadow;          // +0x156C, switch: 1 = with no job running, the game's call, then the call under a dry hold, compared
+    LONG slCalls;                    // +0x1570, owner-thread entries with a switch on (age/gender flags and object set)
+    LONG slTaken;                    // +0x1574, holds during a job that lasted to the call's return (no +0x918 wait in it)
+    LONG slUs;                       // +0x1578, time in those calls
+    LONG slMaxUs;                    // +0x157C
+    LONG slPass12;                   // +0x1580, gate-12 entries passed inside a hold (LotTable_Contains under QL shared)
+    LONG slPass0;                    // +0x1584, gate-0 entries passed inside a hold (GetOrInsert, a hit by our own find)
+    LONG slDrop[6];                  // +0x1588, holds dropped (QL released, then today's wait): other gate site, gate-0 miss,
+                                     // portal class / count, Lock_Acquire, managed or host call, lot table shape (job and dry)
+    LONG slFb[4];                    // +0x15A0, no hold (the game's call): state, nested QL, lost writer frame, QL busy
+    LONG slShadowRuns;               // +0x15B0
+    LONG slShadowMismatch;           // +0x15B4, return value or point differ from the game's call (must stay 0)
+    LONG slShadowDrop;               // +0x15B8, dry holds that dropped (reasons in slDrop)
+    LONG slRefSwap;                  // +0x15BC, 1 = portal vtable 0xFED048 AddRef/Release are interlocked (ours, or P1b's thunks to ours)
+    LONG slRelRetry;                 // +0x15C0, interlocked Release compare-exchange retries (another thread changed the count)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {39,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {42,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -818,7 +839,13 @@ static void Max(LONG* m, LONG v) {
 // T-L2 (docs/84 §4.4): set while this thread holds QL shared (S2 and L1 clones); a lock, host or managed call then could
 // wait for a job that needs QL exclusive (deadlock), so it must never happen
 static __declspec(thread) LONG t_qlShared;
-static inline void QlSharedTrip() {
+// Design SH (slotro.cpp): 1 while this thread holds QL shared over the game's 0x76F0A0, 2 once that hold was dropped. A lock,
+// host or managed call inside the hold drops it (QL released first, then the call as today), so it never counts in T-L2.
+static __declspec(thread) LONG t_slHold;
+enum { SLD_GATE, SLD_MISS, SLD_PORTAL, SLD_LOCK, SLD_MANAGED, SLD_TABLE };
+static void SlDrop(int why);
+static inline void QlSharedTrip(int slWhy) {
+    if (t_slHold == 1) { SlDrop(slWhy); return; }
     if (t_qlShared) InterlockedIncrement(&ts3native_counters.ltQlHeldBlock);
 }
 
@@ -1104,7 +1131,7 @@ static void* Proxy(InvokeJob& v) {
 
 // In the runtime_invoke slot: every thread but the worker goes straight to the original.
 static void* __cdecl InvokeHook(void* method, void* obj, void** params, void** exc) {
-    QlSharedTrip();
+    QlSharedTrip(SLD_MANAGED);
     if (!ForCaller()) return g_invokeOrig(method, obj, params, exc);
     InvokeJob v = {{method, obj, params, exc}, NULL, NULL};
     return Proxy(v);
@@ -1112,7 +1139,7 @@ static void* __cdecl InvokeHook(void* method, void* obj, void** params, void** e
 
 // Detour of 0xD75FA0: the same for the whole host delegate call (boxing and EA's task-id guard included).
 static void* __fastcall HostCallHook(void* self, void* edx, void* out, void* a2, void* a3, void* a4) {
-    QlSharedTrip();
+    QlSharedTrip(SLD_MANAGED);
     if (!ForCaller()) return g_hostCallOrig(self, edx, out, a2, a3, a4);
     InvokeJob v = {{out, a2, a3, a4}, self, NULL};
     return Proxy(v);
@@ -1622,7 +1649,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
 // [RouteGate] (routegate.cpp) owner tracking for world+0x918: success returns the recursion count (> 0), -1/-2 = failed
 static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
-    QlSharedTrip();
+    QlSharedTrip(SLD_LOCK);
     // H6 borrow rule: the owner runs a callback for the job while the worker, holding the job's lock, waits in it; an acquire
     // of that lock here is nested in the job, as it was when the plan ran on this thread. Waiting would deadlock.
     if (lock == g_async.lock && g_inInvoke && g_async.state == A_RUNNING && GetCurrentThreadId() == g_async.owner) {
@@ -1776,6 +1803,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "discourage.cpp"
 #include "steerro.cpp"
 #include "lotfd.cpp"
+#include "slotro.cpp"
 #include "locowin.cpp"
 #include "p10.cpp"
 #include "monothread.cpp"
@@ -1839,6 +1867,7 @@ static void Run(HMODULE self) {
         InstallDiscourage(ini);
         InstallSteerRO(ini);
         InstallLotFd(ini);
+        InstallSlotRo(ini);
         InstallLocoWindow(ini);
         InstallP10(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
