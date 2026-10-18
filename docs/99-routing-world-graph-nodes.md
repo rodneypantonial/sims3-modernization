@@ -574,3 +574,82 @@ The main checkout's `game-copy/worlds/` now holds only `Sunset Valley.world` (th
 ### 11.5 Status of §7 after this pass
 
 Closed: F-3 (splitter meaning of `+0x0E` and `+0x38`), F-13 (edge-byte-1/2 costs), F-4 as asked (no pass resolves y; the route keeps -100). New: F-4b (does a consumer use the 3D length or direction; live read in §11.2). Still live: F-1, F-2, F-7, F-11, F-12; F-10 is answered in docs/107 §3. Ledger: docs/51 §51 (I-99-28 to I-99-33). Names: `PathNodes_Erase 0x7AA5C0`, `SubPaths_PushBack 0x81A0E0`, `IntSet_Find 0x526490`, `RoutePathNodes_Reserve 0x819B60`, appended to the symbols CSV.
+
+## 12. F-4b: who reads the 3D lengths and directions CopyNodes writes (2026-10-18, static + emulator)
+
+Question (§11.2): CopyNodes builds route-node direction `+0x10`, segment length `+0x20`, running length `+0x24` and the path total (`+0x8C`, via vtable `+0x130`) over x, y and z, while planner nodes carry y = -100. Who reads these, is the read 3D, and could about 100 m extra on a segment change a decision? Static reading of the 1.67 image (capstone) plus a new emulator spec; no game run, no native change. Tags as in the rest of this doc.
+
+### 12.1 Verdict
+
+**F-4b is not closed offline; it is narrowed to one live read (§12.6).** Every reader found uses the stored 3D lengths or recomputes in 3D, and none rewrites node y except one last-node case (§12.2) [verified]. What that means depends on the y values a followed path really carries, and the static chain gives a contradiction (§12.4):
+
+- **All nodes at one height** (every node -100, or every node at its real height): lengths, projections and look-ahead points equal the 2D answers; F-4b is harmless [verified, emu].
+- **A real-height node next to -100 nodes** (start/goal with terrain height as §3 says, or the Sim position the follower prepends at route start, §12.3): the segment is at least `100 + h` m long, the follower's projected progress on it is about 6% of the real progress, its look-ahead point lies behind the Sim, and the path length is several times the 2D length [verified, emu, for the path functions; the follower's use of them is inferred].
+- The second case would make every route start misbehave and every path look long to the walk-style rules, which the game does not visibly do [inferred]. So one static link does not hold live; which one needs the read in §12.6.
+
+### 12.2 Readers [verified unless marked]
+
+`RoutingPathImp` vtable `0x10214D8`; nodes 48 bytes at `path+0x98..+0x9C` as in §11.2.
+
+| # | Reader | Reads | 3D? | Decision it feeds |
+|---|---|---|---|---|
+| 1 | Path slot `+0x44` `0x81EEB0` (running lengths) | sums stored `+0x20` into each `+0x24` and `path+0x8C`; resets the cursor block | inherits CopyNodes' 3D lengths (no recompute) | every distance-along-path below |
+| 2 | Path slot `+0x40` `0x820830` (recompute segments) | recomputes `+0x10`/`+0x20` from node positions over x, y, z (`sqrtps` of the 3-lane sum), then `+0x24`, `+0x8C` | 3D | same; for PathType hash `0xE99B65D5` only (`path+0xB0`), the last segment's end is moved to terrain height (`0xC6A250` with the world manager): the **only y write on the route side** found, last node only |
+| 3 | Path slot `+0x100` `0x821E90` (prepend a point) | squared 3D distance of the point to node 0 and to every segment (`0x81D800`), guard 0.00145 m² (`0x1021704`); builds a new first node {point, 3D unit direction, 3D length}, copies the rest (`0x81F820`), slot `+0x44`, node flags (`0x81D680`) | 3D | called by the follower (§12.3) |
+| 4 | Path slot `+0x118` `0x821820` -> `0x821120` (project a point) | closest segment by **3D** distance (`0x81D800`: clamped projection over x, y, z), local search from cursor `+0x108`, then a global split search when the local best is more than 1 cm away (`1e-4` m² at `0xF988E8`); result = running length `+0x24` + t | 3D [verified, emu] | follower progress (`0x852700` at `0x852B5B`, `0x852BEE`), steering B (docs/107 §12.2) |
+| 5 | Path slot `+0x120` `0x821850` -> `0x821120` | same projection | 3D | `Route_UpdateLengths 0x750260`: route `+0xA8` (distance remaining) = route length (`0x74FEF0`) minus the projection of the Sim's transform position (`0x935770` + `0x959000`) |
+| 6 | Path slot `+0x11C` `0x81D9F0` (point at distance) | running lengths `+0x24`/`+0x20`; point = node + (d - run) x direction | 3D [verified, emu] | follower and steering look-ahead (docs/107 §4.2) |
+| 7 | Path slot `+0x12C` `0x641360` | `path+0x8C` | inherits 3D | follower: path shorter than 0.15 m (`0x106B4B4`, at `0x852A51`) takes the short-path branch; steering B; `IC_Route_GetPathLength 0x751A20` |
+| 8 | `RouteFollow_A 0x846B70` | its point argument | **y replaced** by ground height (`0x829470` -> `0xC6A540` or `0xC6A250`, at `0x846C0D`) before use | steering is y-insensitive for that point |
+| 9 | End facing in `RoutingJob_Execute` (`0x81C2A9..0x81C3B7`) | last node minus the job's end point, **y zeroed** before normalising, then path slot `+0x144` | 2D | end orientation |
+| 10 | Script ICs: `Route_GetPathLength 0x751A20` (path `+0x12C`), `Route_GetRouteLength 0x751AE0` (`0x74FEF0`), `Route_GetDistanceRemaining 0x74CF70` (route `+0xA8`), `Route_GetPathDistanceRemaining 0x751830`, `Route_GetPointAtDistanceOnRoute/Pathway 0x751CC0/0x751BE0`, segment start/end point and direction ICs, `RouteEvent_GetRouteEventDistanceRemaining/Travelled 0x74DE00/0x74DDC0`, `Route_GetEstimatedTravelTime 0x7656D0` (`docs/data/ic-safety.csv`) | the values of rows 1-7 | inherit 3D [verified slot reads for `0x751A20` and `0x750260`; the others inferred from the CSV reads] | managed decisions below |
+
+Managed users that turn these lengths into a decision (`node tools/managed-callgraph.ts callers ...`) [verified callers; thresholds not read]:
+
+- Walk style (walk, jog or run): `SimWalkStyleRules.GetAdjustedWalkStyleForRoute`, `BoatWalkStyleRules.GetAdjustedWalkStyleForRoute`, `SimScriptAdaptor.OnAboutToStartFollowingRoute` (all `GetPathLength`).
+- Route action per subpath and replans: `RoutingComponent.GetRouteActionForSubPath`, `SimRoutingComponent.DoSingleRoute` / `CheckAndUpdateRouteForStations`, `Lot.TryTeleportAndReplan`, `Sim.PushCanePostureIfNecessary` / `PushBackpackPostureIfNecessary`, `CommonDoor.GetRouteThroughDoor`, `Stairs.RouteUpOrDownStairs`, `ToddlerWander.Run` (all `GetDistanceRemaining`).
+- Placement and vehicles: `GlobalFunctions.FindGoodLocationAlongRoute`, `Vehicle.OnRouteFinished`, `Terrain.ModifyRouteForSpecies`, `SocialTest.GetClosestAvailableBoxStallForWooHoo` (`GetRouteLength`); chases (`GetEstimatedTravelTime`).
+
+Not found [verified negative within the scan]: no route-side function stores a height getter's result into a node (every call of `0xC6A250`, `0xC6A540` and `0x829470` in `0x740000..0x770000`, `0x81D000..0x830000`, `0x840000..0x870000` and `0x930000..0x960000` stores to the stack); no code in those ranges loads the -100 constant (the only users are the planner builders `0x62A470`, `0x62F140`, `0x6412F0`, `0x644FD0`, `0x647EB0`, `0x64DC70`, `0x6552D0`, `0x656550`, `0x656A70`, and three unrelated sites). So nothing treats -100 as "height unknown" on the route side.
+
+### 12.3 The follower prepends the Sim's position at route start [verified call sites; condition meaning inferred]
+
+`0x852700` reads the agent position through agent slot `+0x1C` (`0x954380`: component lookup `0x935770`, then the transform `0x959000`, so the object's world position) at `0x85289C`. When path slot `+0xA4` returns 0 for it (`|x| <= 1.19e-7`, at `0x852AD5..0x852B05`; also per group member in the loop at `0x852977`), it calls path slot `+0x100` with that position (`0x852B1F`, `0x8529F3`). Row 3's guard is 3D: a position 100 m or more above every node is never "on the path", so on a path whose nodes are all -100 the prepend always runs and creates a first segment from the Sim's real height down to -100 [verified guard; that it fires at every route start is inferred from the slot `+0xA4` value at start].
+
+### 12.4 Emulator result
+
+`tools/emu/specs/route_follow_geometry.py` runs path slots `+0x118` (with `0x821120`, `0x81D800` and the global search `0x81D8D0`/`0x8210C0`) and `+0x11C` on nodes built as CopyNodes builds them, with a Sim on the path's xz track at height h (0-40 m), q metres along the first segment, and a look-ahead of 0.5 m. The model is the 3D rule of rows 4 and 6, written as text. 300 cases pass (100 per layout, `--cases 300`); stubbed only the allocator pair `0x4E3F70`/`0x4E3FB0`.
+
+| Layout | Projected progress / real progress q | Path total / 2D length | Look-ahead point | Search taken |
+|---|---|---|---|---|
+| real: every node at h | 1.000 | 1.00 | 0.5 m ahead | local |
+| flat: every node at -100 | 1.000 | 1.00 | 0.5 m ahead (at y = -100) | global split search, every call (the local best is never within 1 cm) |
+| prepended: first node at h, the rest -100 | median 0.058, min 0.009 | median 6.4, max 72.8 | **behind the Sim in 100 of 100 cases** (median 2.9 m from it) | global split search |
+
+[verified, emu] The flat layout gives exact 2D answers because a constant y offset changes neither the closest horizontal segment nor t. Its only cost is the fallback search on every projection call (a few segments of extra work per Sim per tick on long paths) [cost size inferred].
+
+The contradiction: the build side (§11.2) plus row 3 predict the "prepended" layout at the start of every searched route, with a look-ahead behind the Sim and a path length that is many times the walk distance (so the walk-style rules would see long routes everywhere). Normal play does not show Sims turning back at route starts [inferred, not measured]. Candidates, none settled statically: (a) the agent position fed to rows 3 and 4 is not at ground height; (b) a y writer outside every scope scanned; (c) slot `+0xA4` is not 0 at follow start, so the prepend is rare; (d) the lot planner's paths are flat and start/goal keep -100 too (`LotPath_ToWorldAndEdgeFlags 0x62F140` writes -100 to every node of the lot path vector, the first and last included, `0x62F1E0..0x62F331`), and only the direct start-to-goal branches of `0x65E0D0` (`0x65E669..0x65E71F`, `0x65FFB6..0x6600A0`, `0x660222..0x660319`) store real start/goal heights (from `0xC6A250`/`0xC6A540`) [verified writes; which branch a typical route takes is inferred], which would make §3's "terrain height for start/goal" a property of 2-node routes only. Even (d) leaves the prepend of (c).
+
+### 12.5 What it means for the replacement contract
+
+- **Copy y exactly as the game builds it; never "fix" it.** Every consumer (follow progress, look-ahead, steering B, distance remaining, the managed walk-style, route-action and placement rules) reads 3D values. Inner nodes stay at -100 and start/goal keep whatever the branch sets, and the game's CopyNodes computes `+0x10`/`+0x20`/`+0x24`/`+0x8C`. Snapping inner nodes to terrain would turn today's 2D-equivalent behaviour into real slopes (other lengths, other walk styles, other look-ahead) and is a separate, A/B-tested change, not part of a like-for-like replacement. This confirms docs/93 §4.4's caveat with a reader list.
+- **The shadow compare (docs/93 §8, §9) must compare node y and `+0x20`,** not only xz and node count, because a y difference changes every reader in §12.2.
+- If the live read shows the prepended layout on real routes, that is an existing game defect (route-start look-ahead and inflated lengths), worth its own item; it is not ours to reproduce differently.
+- The flat-path fallback search (§12.4) is sim-thread work per follow tick that exists today; a replacement neither adds nor removes it as long as y is copied.
+
+### 12.6 Live read still needed (exact)
+
+Frida, no native build; neither address is a hook site in `native/`, `tools/probe/` or `tools/frida/`. Clean load of a lot with autonomy off, then one in-lot route and one route across the street about 2 minutes.
+
+1. `RoutingPath_CopyNodes 0x819E10`, thiscall, `ret 0x20`: on enter keep stack argument 7 (the path); on leave log the node count, then for nodes 0, 1, n-2 and n-1: y (`+0x04`) and `+0x20`; `path+0x8C`; and the 2D sum of segment lengths.
+2. Path slot `+0x100` `0x821E90`, thiscall(path)(point*), `ret 4`: on enter log the point's y, node 0's y and `path+0x8C`; on leave the node count change (+1 = prepended; the return value is not a flag), node 0 and node 1 y and `+0x20`, and `path+0x8C`.
+3. The same agent's transform y (the point of item 2) against terrain height at its xz, once per route.
+
+| Outcome | Meaning |
+|---|---|
+| Item 1: every y -100 on searched routes; item 2 never adds a node | flat paths, F-4b harmless; §3 corrected (start/goal heights only on direct routes) |
+| Item 1 flat; item 2 prepends with a real y and `+0x20` >= 100 m | the prepended layout is live: route-start look-ahead and length inflation are real game behaviour; measure walk-style effects next |
+| Item 1: start/goal at real height next to -100 nodes | §3 holds; the inflation starts at build time |
+| Item 1: inner nodes at real heights | a y writer exists outside the scan (§12.2 negative wrong) |
+
+Ledger: docs/51 §60 (I-99-34 to I-99-39). I-99-33 stays open; its live read is item 1 here.

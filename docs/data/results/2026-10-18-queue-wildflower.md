@@ -18,3 +18,4 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-firstmin-wildflowerprobe | 11:55 (19:55) | 7.3 | PASS | PASS: profile 5 min, seed 12345 (rng-compare.ts) | 0 | 2214.7/1852.8/1452.9 -> 2250.4/1929.2/1452.9 | - | docs/110 §7.5 verify run: bp-firstmin-taskstall with ts3fixes wildflowerprobe on (repro wildflower-probe sets it at the window start; game behaviour unchanged). Read the patches step: wildflower_* counters and wildflower_log (tries, max/sum ms per fire: 20 failing searches or one long one), and the taskstall rows against probe-out/20261018-182629-taskstall.jsonl |
