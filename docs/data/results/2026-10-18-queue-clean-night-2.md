@@ -57,3 +57,14 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-l1-shadow | 06:11 (14:11) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2209.2/1833.9/1500.9 -> 2444.1/2116.1/1094.1 | asyncStarted +16364, asyncRefused +48, asyncCollected +16358, asyncDropped +3, asyncUs +87201445, asyncMaxUs +194083, asyncPumpUs +53369428, asyncPumpWaits +10175, asyncRefusedM1Pending +47, asyncSkipped +3, asyncBackoffs +26, asyncQueueFull +1, asyncQueueMax +5 | Design L1 shadow (0.19.0, l1b: single InstallLotFd): clone vs game outside jobs; pass = ltShadowMismatch 0, ltShadowRuns > 100, ltQlHeldBlock 0, 0 watchdog lines (P1b on: 0x631814 second frames show 0x788373) |
+
+## 2026-10-18T06:25 UTC, build 41052ac, jobs ip-ar-ab
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| ip-ar-ab | 06:25 (14:25) | 21.1 | PASS | PASS: profile 18 min, seed 12345 (rng-compare.ts) | 0 | 2239.8/1835.1/1484.8 -> 2438.2/2114.4/972.3 | asyncStarted +12458, asyncRefused +62, asyncCollected +12450, asyncDropped +8, asyncUs +150178652, asyncMaxUs +397947, asyncPumpUs +106433637, asyncPumpWaits +11090, asyncRefusedM1Pending +59, asyncBackoffs +11, asyncQueueFull +3, asyncQueueMax +8 | bp-ar-ab in Isla Paradiso (0.22.0): same pass rules; P10 had ReplanFromPosition at 77 ms/s of sim plan time in IP (~38 ms per call), the main target. Needs the A10 ts3fixes (RouteBackoff.cs Replan/PlanFromPoint/ReplanFromPoint hooks) installed in Mods before the run: node tools/setup/install-fixes.ts install --only stutter-fixes from the merged checkout (the queue does not pick a ts3fixes build pe |
+
+## 2026-10-18T06:46 UTC, build 41052ac, jobs bp-ar-ab
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
