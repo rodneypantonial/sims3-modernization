@@ -5268,5 +5268,472 @@
       "minutes": 3
     },
     "expect": "save succeeds; a task pending at the save shows a '(save)' line in wildflower_log and wildflower_saveaborts +1 (none pending = inconclusive, rerun; it only hits when fires fail tries); reload Wildflower-Scratch: no uncollected wildflower lying out of world (list_objects), no script errors"
+  },
+  {
+    "id": "bp-build-levels",
+    "bug": "none (probe coverage): docs/109 §6 group B, the build-side routing sites probe pass 1 never saw fire (lot rebuilds at build exit with new walls, level polygons, quadtree inserts) and walls on a second floor",
+    "fix": "measurement only: [ProbeSnap] pass 2 (snap-probe2.json bp-snap2-build)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. World-agnostic: tile coordinates on the active home lot (tool_drag tiles), camera aimed by build_level. Tool ids from Sims3.UI.ToolMessageID (0 wall, 2 floor, 16 stairs); product \"first\" = first catalog entry. Tiles 1..5 near the lot corner may be blocked by the house or objects: the tool then refuses, which is harmless; the stair click is a try (needs a valid upstairs spot). Every tool step is optional so a refusal never stops the run",
+    "steps": [
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 15,
+        "note": "build mode on the home lot"
+      },
+      {
+        "cmd": "build_level",
+        "args": {
+          "level": 0,
+          "aim": [
+            3,
+            3
+          ]
+        },
+        "waitS": 3,
+        "note": "ground floor, camera on tile 3,3"
+      },
+      {
+        "cmd": "tool_select",
+        "args": {
+          "tool": 0,
+          "product": "first"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "wall tool"
+      },
+      {
+        "cmd": "tool_drag",
+        "args": {
+          "tiles": true,
+          "points": [
+            [
+              1,
+              1
+            ],
+            [
+              5,
+              1
+            ]
+          ]
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "one wall run, 4 tiles"
+      },
+      {
+        "cmd": "tool_select",
+        "args": {
+          "tool": 2,
+          "product": "first"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "floor tool, first floor pattern preset"
+      },
+      {
+        "cmd": "tool_drag",
+        "args": {
+          "tiles": true,
+          "points": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "floor rectangle"
+      },
+      {
+        "cmd": "build_level",
+        "args": {
+          "up": true,
+          "aim": [
+            3,
+            3
+          ]
+        },
+        "waitS": 3,
+        "note": "floor up (the build UI floor-up button)"
+      },
+      {
+        "cmd": "tool_select",
+        "args": {
+          "tool": 0,
+          "product": "first"
+        },
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "tool_drag",
+        "args": {
+          "tiles": true,
+          "points": [
+            [
+              1,
+              1
+            ],
+            [
+              5,
+              1
+            ]
+          ]
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "wall on level 1 over the ground wall"
+      },
+      {
+        "cmd": "tool_select",
+        "args": {
+          "tool": 2,
+          "product": "first"
+        },
+        "waitS": 2,
+        "optional": true
+      },
+      {
+        "cmd": "tool_drag",
+        "args": {
+          "tiles": true,
+          "points": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "floor tiles on level 1 against the new wall"
+      },
+      {
+        "cmd": "tool_select",
+        "args": {
+          "tool": 16,
+          "product": "first"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "stairs tool, first stair product"
+      },
+      {
+        "cmd": "tool_drag",
+        "args": {
+          "tiles": true,
+          "points": [
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "one click: stairs if the spot is valid"
+      },
+      {
+        "cmd": "build_level",
+        "args": {
+          "level": 0
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "build exit: RoutingWorld_UpdateLotWalls -> LotRouting_QuadTreeBuild, LotGraph_Build"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 40,
+        "note": "a plan across the rebuilt lot (level polygons on the next segment test)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        }
+      }
+    ],
+    "expect": "no crash; build_level reports level 1 after \"up\" (it stays 0 on a lot with nothing above the ground floor: then the level-1 steps are refused); snap-report shows new hits at LotRouting_QuadTreeBuild 0x62F9C1, LotRouting_FootprintRoomIds 0x6354D7 or Footprint_EnsureLevelPolygons 0x80E5F6"
+  },
+  {
+    "id": "bp-upstairs-route",
+    "bug": "none (probe coverage): docs/109 §6, routing over stairs (multi-level footprints, stair portals) and route reuse (Route_UnlinkPaths 0x75732D/0x75733A, Route_PlanCommon 0x760F0A) on a replan of a used route object",
+    "fix": "measurement only: [ProbeSnap] pass 2 (snap-probe2.json bp-snap2-upstairs)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. \"@upstairs\" = the in-world object with Level >= 1 nearest the active Sim on any lot (fails if the world has none). sim_route_to plans only; go_here walks. \"@route\" = the last sim_route_to route, so reflect_call \"@route.Replan\" replans a route that already holds paths",
+    "steps": [
+      {
+        "cmd": "list_objects",
+        "args": {
+          "min_level": 1,
+          "include_sims": false,
+          "limit": 5
+        },
+        "waitS": 1,
+        "note": "log: upstairs candidates on the current lot"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "@upstairs"
+        },
+        "waitS": 5,
+        "note": "plan across levels"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 3,
+        "note": "replan of a used route: Route_UnlinkPaths sites"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@upstairs"
+        },
+        "waitS": 60,
+        "note": "walk up the stairs"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45,
+        "note": "and back down"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "@upstairs"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 3
+      }
+    ],
+    "expect": "no crash; sim_route_to plan Success (not Failure); snap-report shows hits at 0x75732D/0x75733A and 0x760F0A after the Replan steps"
+  },
+  {
+    "id": "bp-door-lock",
+    "bug": "none (probe coverage): docs/109 §6 group B, the deferred quadtree insert LotQuadTree_Insert 0x666D88/0x666E04 (door-lock refresh InRoom_ApplyPortalLockFootprints 0x632460 during in-room planning, docs/101 §4.4)",
+    "fix": "measurement only: [ProbeSnap] pass 2 (snap-probe2.json bp-snap2-door)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. \"@door\" = the home-lot door nearest the active Sim; tLock.SelectedHousehold = locked for all but the household [inferred from the enum and the lock menu]. Visitor townies (Wogan Hemlock, Johnny Jones, as steer-crowd) are optional. The lock is restored to Anybody (unlocked, the default) at the end and in cleanup",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@door.SetLockType",
+          "args": [
+            "SelectedHousehold"
+          ]
+        },
+        "waitS": 2,
+        "note": "lock for non-household"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@door"
+        },
+        "waitS": 40,
+        "note": "household Sim routes to/through the door"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "lot": "home"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "visitor plans into the home"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Johnny Jones",
+          "lot": "home"
+        },
+        "waitS": 5,
+        "optional": true
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "target": "@door"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "visitor plan to the locked door"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 40
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "sim": "Johnny Jones",
+          "target": "@door"
+        },
+        "waitS": 5,
+        "optional": true
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@door"
+        },
+        "waitS": 40
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@door.SetLockType",
+          "args": [
+            "Anybody"
+          ]
+        },
+        "waitS": 2,
+        "note": "unlock"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@door.SetLockType",
+          "args": [
+            "Anybody"
+          ]
+        }
+      }
+    ],
+    "expect": "no crash; snap-report shows hits at 0x666D88 or 0x666E04 (if not: the visitors never planned into the locked room; check their queues)"
+  },
+  {
+    "id": "ip-houseboat-create",
+    "bug": "none (probe coverage): docs/109 §6 groups A and D, a lot added and removed in a running world: lot-table miss (LotTable_GetOrInsert 0x62EAB0 miss branch, 0x62DE40), LotGraph_dtor, lot index rebuild 0xC66700 (WorldManager_MarkLotIndexDirty from houseboat create, World_RemoveLotCommon)",
+    "fix": "measurement only: [ProbeSnap] pass 2 (snap-probe2.json ip-snap2-houseboat)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. \"@gangway\" = a port gangway without a houseboat (kept for the remove call). Gangway.ChangeHouseboatSize is what the new-houseboat flow calls (PlayFlowModel.CreateHouseboatLot): a size creates and docks a houseboat with its own lot (World.CreateHouseboatLot), None deletes it (World.DeleteHouseboatLot)",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@gangway.ChangeHouseboatSize",
+          "args": [
+            "Small"
+          ]
+        },
+        "waitS": 30,
+        "note": "houseboat lot create"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@gangway.GetHouseboat"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@gangway.ChangeHouseboatSize",
+          "args": [
+            "None"
+          ]
+        },
+        "waitS": 30,
+        "note": "houseboat lot delete"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@gangway.ChangeHouseboatSize",
+          "args": [
+            "Medium"
+          ]
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@gangway.ChangeHouseboatSize",
+          "args": [
+            "None"
+          ]
+        },
+        "waitS": 30
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@gangway.ChangeHouseboatSize",
+          "args": [
+            "None"
+          ]
+        }
+      }
+    ],
+    "expect": "no crash; the first call returns a lot id (not 0); snap-report shows hits at 0x62DF97/0x62DFB1, 0x62B9D8/0x62B9EC or 0xC66714..0xC66786"
   }
 ]

@@ -25,6 +25,7 @@ namespace Ts3Agent
             Dispatcher.Register("tile_info", TileInfo);
             Dispatcher.Register("tool_select", ToolSelect);
             Dispatcher.Register("tool_drag", ToolDrag);
+            Dispatcher.Register("build_level", BuildLevel);
             Dispatcher.Register("build_presets", BuildPresets);
             Dispatcher.Register("auto_roof", AutoRoof);
         }
@@ -193,33 +194,99 @@ namespace Ts3Agent
                                    uint.Parse(k[1], NumberStyles.HexNumber));
         }
 
-        // tool: 0 wall, 1 wallpaper, 2 floor, 3 foundation, 4 object, ... (Sims3.UI.ToolMessageID)
+        // tool: 0 wall, 1 wallpaper, 2 floor, 3 foundation, 4 object, 8 fence, 12 sledgehammer, 16 stairs, 17 railings,
+        // 20 column, 25 wall drag (room), 30 half wall (Sims3.UI.ToolMessageID in UI.dll). product "first": the first
+        // catalog entry for that tool, as the build catalog fills it: the first wall/floor pattern preset for 1/2, else the
+        // first UserToolUtils.GetProductList entry of the same number (the BuildBuyProductType values equal the tool ids for
+        // 0, 2, 3, 8, 16, 17, 20); no entry leaves the empty key.
         static object ToolSelect(Args a)
         {
             uint tool = (uint)a.Long("tool");
-            ResourceKey key = ParseKey(a.Has("product") ? a.Str("product") : null);
-            if (a.Has("preset")) UserToolUtils.UserToolGeneric(tool, key, (uint)a.Long("preset"));
+            string prod = a.Has("product") ? a.Str("product") : null;
+            bool hasPreset = a.Has("preset");
+            uint preset = hasPreset ? (uint)a.Long("preset") : 0u;
+            ResourceKey key = ParseKey(prod == "first" ? null : prod);
+            if (prod == "first" && (tool == 1 || tool == 2))
+            {
+                List<object> ps = tool == 1 ? UserToolUtils.GetWallPatternPresetListByType(0xFFFFFFFF)
+                                            : UserToolUtils.GetFloorPatternPresetListByType(0xFFFFFFFF);
+                BuildBuyPreset first = null;
+                if (ps != null)
+                    foreach (object o in ps)
+                    {
+                        first = o as BuildBuyPreset;
+                        if (first != null && first.Product != null) break;
+                        first = null;
+                    }
+                if (first == null) throw new McpException("no pattern preset for tool " + tool);
+                key = first.Product.ProductResourceKey;
+                preset = (uint)first.ID;
+                hasPreset = true;
+            }
+            else if (prod == "first")
+            {
+                List<object> list = UserToolUtils.GetProductList((UserToolUtils.BuildBuyProductType)tool);
+                BuildBuyProduct first = list != null && list.Count > 0 ? list[0] as BuildBuyProduct : null;
+                if (first != null) key = first.ProductResourceKey;
+            }
+            if (hasPreset) UserToolUtils.UserToolGeneric(tool, key, preset);
             else UserToolUtils.UserToolGeneric(tool, key);
             UIManager.GetSceneWindow().StartForwardingEventsToUserTools();
             Dictionary<string, object> r = Util.Obj();
             r["tool"] = tool;
             r["product"] = KeyString(key);
+            if (hasPreset) r["preset"] = preset;
+            return r;
+        }
+
+        // build_level {up?: true} or {level: n}: the build UI's floor up/down buttons (ZoomPuck -> Lot.ChangeDisplayLevel) on
+        // the home lot. Walls, floors and stairs are drawn on the displayed level. aim: [lx, lz] also points the camera at
+        // that home-lot tile (from 15 m up and 12 m back), so a later tool_drag with "tiles" can calibrate on screen.
+        // Returns the level after the change.
+        static object BuildLevel(Args a)
+        {
+            Lot lot = HomeLot();
+            bool changed = a.Has("level") ? lot.SetDisplayLevel((int)a.Long("level"))
+                                          : lot.ChangeDisplayLevel(a.Bool("up", true) ? 1 : -1);
+            sHomography = null;  // floor picks move with the displayed level
+            List<object> aim = a.List("aim");
+            if (aim != null && aim.Count == 2)
+            {
+                Vector3 t = Vector3.Zero;
+                World.GetWorldPosition(lot.LotId, new LotLocation(Convert.ToInt32(aim[0], CultureInfo.InvariantCulture),
+                    Convert.ToInt32(aim[1], CultureInfo.InvariantCulture), (sbyte)lot.CurrentLotDisplayLevel, 0), ref t);
+                CameraController.SetPositionAndTarget(new Vector3(t.x, t.y + 15f, t.z - 12f), t);
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["changed"] = changed;
+            r["level"] = lot.CurrentLotDisplayLevel;
+            r["top"] = lot.RoofLevel;
             return r;
         }
 
         // Press at the first point, move through the rest, release at the last (world x,z pairs, or pixels with
-        // "pixels": true). One drag draws a wall run, paints a floor rectangle, or clicks (single point).
+        // "pixels": true, or home-lot tile coordinates [lx,lz] on the displayed level with "tiles": true, so a repro needs
+        // no world coordinates). One drag draws a wall run, paints a floor rectangle, or clicks (single point).
         static object ToolDrag(Args a)
         {
             List<object> raw = a.List("points");
             if (raw == null || raw.Count == 0) throw new McpException("points: [[x,z], ...] required");
             bool pixels = a.Bool("pixels", false);
+            bool tiles = a.Bool("tiles", false);
+            Lot tileLot = tiles ? HomeLot() : null;
             int frames = (int)a.Long("frames", 3);
             List<double[]> px = new List<double[]>();
             foreach (object o in raw)
             {
                 IList p = (IList)o;
                 double x = Convert.ToDouble(p[0], CultureInfo.InvariantCulture), z = Convert.ToDouble(p[1], CultureInfo.InvariantCulture);
+                if (tiles)
+                {
+                    Vector3 wp = Vector3.Zero;
+                    World.GetWorldPosition(tileLot.LotId, new LotLocation((int)x, (int)z, (sbyte)tileLot.CurrentLotDisplayLevel, 0), ref wp);
+                    x = wp.x;
+                    z = wp.z;
+                }
                 px.Add(pixels ? new double[] { x, z } : ToPixels(x, z));
             }
             uint button = (uint)a.Long("button", 1000);
