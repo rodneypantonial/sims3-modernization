@@ -503,6 +503,15 @@ for (const j of jobs) {
   if (!saveOf(j)) { console.error(`${j.id}: no save`); process.exit(2); }
 }
 
+// Keyboard/chassis RGB off while the queue runs (night runs in a dark room): Alienware Command Center turns the lights back
+// on, so alienfx-cli (AlienFX Tools, if installed) sets them to black every minute. TS3_LIGHTS=on skips it.
+const AFX = join(process.env.LOCALAPPDATA ?? '', 'AlienFX Tools', 'alienfx-cli.exe');
+if (!values['dry-run'] && process.env.TS3_LIGHTS !== 'on' && existsSync(AFX)) {
+  const lightsOff = () => { try { execFileSync(AFX, ['setall=0,0,0'], { stdio: 'ignore', timeout: 15000, windowsHide: true }); } catch { /* next tick retries */ } };
+  lightsOff();
+  setInterval(lightsOff, 60000).unref();
+}
+
 if (values['dry-run']) {
   console.log(`queue ${queueName}: ${jobs.length} of ${all.length} jobs (dry run, nothing touched)`);
   if (stale) console.log(`** a real run would refuse to start: ${stale}`);
