@@ -3648,3 +3648,10 @@ address,name,type,comment
 0x00C62D40,WorldManager_FindLotByIdTyped,function,[verified: decompiled] WorldManager_FindLotById then vtable +0x40 == 1 <docs/105>
 0x0074CB80,GoalPoint_LevelLotConstraint,function,"[verified: decompiled] Level range -4..12 and lot/valid-rooms constraint before the line-of-sight test in GoalPoint_Validate <docs/105>"
 0x00AC068B,Lot_SetDisplayLevel_QuietTest,label,"[verified: disassembly] 4th argument (quiet) set: skip scene refresh, message 0x41F76BB and event 68 (0x7920A0); World_CanSeeObject always passes quiet, so it never fires event 68 (corrects the 0xAC0570 row) <docs/105>"
+0x00FED994,vt_LotQuadTree,data,"[verified: stored by 0x664650] +0 AddRef and +4 Release on a count at +0x34, +8 deleting destructor; quadtree role inferred from the only constructor caller <docs/102>"
+0x00FEC058,vt_RoutingSearchPath,data,"[verified: stored by RoutingSearchPath_ctor 0x64E5C0] +0 AddRef 0x7D9FA0, +4 Release 0xEC4FC0 <docs/102>"
+0x00F7E8AC,purecall_thunk,function,[verified: jmp to MSVCR80!_purecall] Slot value of 155 abstract vtables <docs/102>
+0x00662D00,LotQuadTree_QueryCbA,function,[verified: callback passed by 0x6672E0 to QuadTreeCellPos_A 0x663B20] <docs/102>
+0x00662D30,LotQuadTree_QueryCbB,function,[verified: callback passed by 0x667350 to QuadTreeCellPos_A 0x663B20] <docs/102>
+0x00662DB0,LotQuadTree_QueryCbC,function,"[verified: callback passed by 0x667400, 0x667480, 0x6674F0, 0x667560 to the quadtree walkers; calls LotQuadTree_FootprintVisitor 0x669CD0] <docs/102>"
+0x00662DD0,LotQuadTree_QueryCbD,function,"[verified: callback passed by 0x667400, 0x667480, 0x6674F0, 0x667560 to the quadtree walkers] <docs/102>"
