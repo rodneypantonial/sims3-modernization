@@ -6014,5 +6014,1231 @@
       }
     ],
     "expect": "no crash; f4b-report: reason complete, searched paths (n > 2) logged; the outcome line names one docs/99 §12.6 row"
+  },
+  {
+    "id": "rare-winter-pond",
+    "bug": "none (probe coverage): docs/117 §2.1, snow on the ground and frozen ponds: FrozenPondPath subpaths (EnablePondPlanning, docs/100 §1.6, docs/99 §11 flag 0x200), snow routing",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Needs profile.noEnv (the test_env guard turns winter into spring). freeze_ponds sets freeze level 100 and the FrozenSolid pond state by reflection (the end state of the game's own freezing steps); temperature -15 keeps it frozen (override flag). \"to: pond\" = RepresentativePondPosition of the nearest world pond: fails in a world with no world pond (then only the snow part runs). Lot ponds are not searched",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "snow",
+          "intensity": "Heavy",
+          "weather_hours": 24,
+          "temperature": -15,
+          "snow_level": "Deep",
+          "freeze_ponds": true,
+          "moon_phase": 4
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "log: season, weather, temperature, snow level, pond state, moon, hour"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "pond"
+        },
+        "waitS": 60,
+        "optional": true,
+        "note": "walk onto the frozen pond (Sim route options get EnablePondPlanning from SimRoutingComponent)"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "pond"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "plan to the pond with the Sim's own options"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "pond",
+          "options": [
+            "EnablePondPlanning"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "plan with the pond bit set explicitly"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 6
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "pond"
+        },
+        "waitS": 60,
+        "optional": true,
+        "note": "six Sims cross the ice to one point"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45,
+        "note": "back across the snow"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45,
+        "optional": true
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "log: season, weather, temperature, snow level, pond state, moon, hour"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; test_env read shows Winter, snow_level Deep, pond_state FrozenSolid; sim_route_to to the pond plans Success; snap-report/indirect-live-vs-static list the sites hit (compare with bp-snap-probe2 for new ones)"
+  },
+  {
+    "id": "rare-thunderstorm",
+    "bug": "none (probe coverage): docs/117 §2.2, heavy rain (thunderstorm: lightning strikes need Heavy, SeasonsManager rain tuning): Sims run in rain and reroute to shelter",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Needs profile.noEnv. Lightning may strike a Sim or object (fire, scorch): routing round reactions is wanted. The weather is forced for 12 h",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "weather": "rain",
+          "intensity": "Heavy",
+          "weather_hours": 12,
+          "moon_phase": 4
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "log: season, weather, temperature, snow level, pond state, moon, hour"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 60,
+        "note": "eight Sims walk across town in the storm"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "note": "active Sim walks to the farthest community lot in the rain"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "log: season, weather, temperature, snow level, pond state, moon, hour"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; test_env read shows Rain; Sims reach the crowd point or the far lot (no stuck Sim)"
+  },
+  {
+    "id": "rare-fullmoon-werewolf",
+    "bug": "none (probe coverage): docs/117 §2.3, full moon night: werewolf change and run, full-moon zombies (if the world spawns them), night routing",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Needs profile.noEnv (the guard moves a full moon to first quarter). moon_phase 0 = full (test_env guard reads 0 as full). hour 22 jumps the clock with SimClock.AddOneHour (alarms in between fire at once). Zombies are not spawned by us: the game spawns them on full-moon nights when the lunar cycle settings allow [inferred]",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "fall",
+          "weather": "fog",
+          "weather_hours": 12,
+          "moon_phase": 0,
+          "hour": 22
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "log: season, weather, temperature, snow level, pond state, moon, hour"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "@sim.OccultManager.AddOccultType",
+          "args": [
+            "Werewolf",
+            true,
+            false,
+            false
+          ]
+        },
+        "waitS": 15,
+        "note": "active Sim becomes Werewolf (OccultManager.AddOccultType(type, addOutfit, isReward, fromRestore), on a game task)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 6
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "note": "werewolf runs across town"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: zombies or werewolf townies out tonight"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "log: season, weather, temperature, snow level, pond state, moon, hour"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; moon_phase 0 and hour 22..23 in the read; the active Sim is a werewolf (sim_details occult) and walks to the far lot and back"
+  },
+  {
+    "id": "rare-route-bits",
+    "bug": "none (probe coverage): docs/117 §2.4, planner bits no save in our set exercises (docs/109 §3, docs/11 table): ghost pass-through, flier, horse/dog followers, stroller, large animal, car-only, UFO; plans only, each replanned",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. World-neutral. sim_route_to plans for the active Sim with extra RouteOption bits by name on top of the Sim's own; no walk (a plan with a follower type it is not may fail: the plan result is logged, the probe still sees the job). \"far\" = farthest community lot, \"@upstairs\" = nearest upper-floor object",
+    "steps": [
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "@upstairs",
+          "options": [
+            "RouteAsGhost",
+            "PassThroughWalls",
+            "PassThroughObjects"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "ghost: through walls and objects (as repoman/ghost routing)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "RouteAsGhost",
+            "PassThroughWalls",
+            "PassThroughObjects"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "ghost across town"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "RouteAsFlier"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "flier follower (fairy/bird agent class)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "RouteAsSimLeadingHorse"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "Sim leading a horse"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "RouteAsLargeAnimal",
+            "RouteWhileMounted"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "mounted / large animal"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "RouteAsSimWalkingDog"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "walking a dog"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "PlanUsingStroller",
+            "BeginAsStroller",
+            "EndAsStroller"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "stroller"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "EnablePlanningAsCar"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "pedestrian + car (mode 3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "EnablePlanningAsCar",
+            "DisablePlanningAsPedestrian",
+            "BeginAsCar",
+            "EndAsCar"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "car only (mode 2, docs/51 I-99-9)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "EnableUFOPlanning"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "UFO planning"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "EnableSubwayPlanning"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "subway (EP3) planning"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "UseMostDirectPath",
+            "DisableAvoidance",
+            "BlockedByPeople"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "direct path / no avoidance / people block"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "home",
+          "options": [
+            "RouteAsGhost",
+            "PassThroughWalls",
+            "PassThroughObjects"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "ghost home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "a real long walk (car or taxi if the household has one)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; every sim_route_to step logs a plan result and the options it set; snap-report shows sites the plain profile run never hits (agent class 0x800/0x900/0xb00/0x4400 paths, car-only edges)"
+  },
+  {
+    "id": "rare-ghost-walk",
+    "bug": "none (probe coverage): docs/117 §2.5, a playable ghost walking: RouteAsGhost from HasGhostBuff (SimRoutingComponent), through walls on its own lot",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Urnstone.SimToPlayableGhost on a living Sim makes a grave and runs GhostSetup (the CAS-ghost path; not tried on a living Sim before). Session only: the profile run does not save. If the step fails, the plan-level ghost bits are in rare-route-bits",
+    "steps": [
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Urnstone.SimToPlayableGhost",
+          "args": [
+            "@sim"
+          ]
+        },
+        "waitS": 15,
+        "note": "active Sim becomes a playable ghost"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: ghost state"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@upstairs"
+        },
+        "waitS": 45,
+        "optional": true
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "@upstairs"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "plan with the ghost's own options"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; the active Sim shows as a ghost; walks complete"
+  },
+  {
+    "id": "rare-occult-walks",
+    "bug": "none (probe coverage): docs/117 §2.6, occult Sims routing: vampire (runs), fairy, witch",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. One Sim, three occult types added in turn (a Sim can hold several; AddOccultType may refuse a mix, logged). Fairy flight and witch broom riding are interactions we do not drive; the walk uses whatever the game picks. RouteAsFlier is never set by the game scripts (only rare-route-bits sets it)",
+    "steps": [
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "@sim.OccultManager.AddOccultType",
+          "args": [
+            "Vampire",
+            true,
+            false,
+            false
+          ]
+        },
+        "waitS": 15,
+        "note": "active Sim becomes Vampire (OccultManager.AddOccultType(type, addOutfit, isReward, fromRestore), on a game task)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "note": "vampire run"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "@sim.OccultManager.AddOccultType",
+          "args": [
+            "Fairy",
+            true,
+            false,
+            false
+          ]
+        },
+        "waitS": 15,
+        "note": "active Sim becomes Fairy (OccultManager.AddOccultType(type, addOutfit, isReward, fromRestore), on a game task)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "note": "fairy"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "target": "home",
+          "options": [
+            "RouteAsFlier"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "flier plan home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "@sim.OccultManager.AddOccultType",
+          "args": [
+            "Witch",
+            true,
+            false,
+            false
+          ]
+        },
+        "waitS": 15,
+        "note": "active Sim becomes Witch (OccultManager.AddOccultType(type, addOutfit, isReward, fromRestore), on a game task)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 60,
+        "note": "witch"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45
+      },
+      {
+        "cmd": "sim_details",
+        "args": {},
+        "waitS": 1,
+        "optional": true,
+        "note": "log: occult types held"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; sim_details lists the occult types; walks complete"
+  },
+  {
+    "id": "rare-ip-water",
+    "bug": "none (probe coverage): docs/117 §2.7, water routing on Isla Paradiso: mermaid in the ocean (RouteAsMermaid), boat planning bits, shark/lifeguard followers",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. IP only. \"to: ocean\" = 10 m into the sea found on rings round the active Sim (as sim_portal_trip). Boat and shark plans are bits on the active Sim's route; no boat object is used (sailing a boat needs one; not driven)",
+    "steps": [
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "@sim.OccultManager.AddOccultType",
+          "args": [
+            "Mermaid",
+            true,
+            false,
+            false
+          ]
+        },
+        "waitS": 15,
+        "note": "active Sim becomes Mermaid (OccultManager.AddOccultType(type, addOutfit, isReward, fromRestore), on a game task)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "to": "ocean"
+        },
+        "waitS": 60,
+        "note": "mermaid swims out (RouteAsMermaid set when the group is teen+ mermaids)"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "ocean",
+          "options2": [
+            "RouteAsMermaid"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "mermaid plan"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "ocean",
+          "options2": [
+            "EnablePlanningAsBoat"
+          ],
+          "options": [
+            "EnableWaterPlanning"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "boat + water planning"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "ocean",
+          "options2": [
+            "EnablePlanningAsBoat",
+            "BeginAsBoat",
+            "EndAsBoat",
+            "DestinationMustBeInDeepWater"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "boat to deep water"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "ocean",
+          "options2": [
+            "RouteAsShark",
+            "DisablePlanningOnLand"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "shark follower"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "ocean",
+          "options2": [
+            "RouteAsLifeguard"
+          ]
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "lifeguard"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@route.Replan"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "replan of the used route object"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 60,
+        "note": "back to land"
+      },
+      {
+        "cmd": "sim_portal_trip",
+        "args": {
+          "via": "houseboat"
+        },
+        "waitS": 60,
+        "optional": true,
+        "note": "onto a houseboat (water portal)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 45
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; plans log Success or Failure per bit set; the mermaid reaches the sea and comes back"
+  },
+  {
+    "id": "rare-death-walk",
+    "bug": "none (probe coverage): docs/117 §2.8, a Sim killed while it walks (Sim.Kill -> Urnstone.KillSim at MaxDeath cancels the route; the Sim object is destroyed or becomes a ghost while route jobs run)",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. World-neutral. kill_sim picks a spawn_sims Sim that is routing at that moment (falls back to any spawned Sim; result field routing says which). Death type Electrocution (no fire). Ultra speed keeps route jobs running round the deaths",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 6,
+        "note": "everyone walks to the active home lot"
+      },
+      {
+        "cmd": "kill_sim",
+        "args": {
+          "pick": "routing"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "kill_sim",
+        "args": {
+          "pick": "routing"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 6
+      },
+      {
+        "cmd": "kill_sim",
+        "args": {
+          "pick": "routing"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "kill_sim",
+        "args": {
+          "pick": "routing",
+          "death": "Drown"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20,
+        "note": "disposal of the dead and the living spawned Sims"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; at least two kill_sim results with routing true; the dead Sims leave the world (urns or ghosts) without a stuck route"
+  },
+  {
+    "id": "rare-big-crowd",
+    "bug": "none (probe coverage): docs/117 §2.9, a big crowd routing to one spot (extends steer-crowd: 30 spawned Sims plus the household, several waves)",
+    "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. World-neutral. 30 Sims cost address space (docs/66: tens of MB): watch commitMB. Waves: home lot, the farthest community lot, home again",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 90,
+        "note": "wave 1: everyone onto the active home lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 120,
+        "note": "wave 2: everyone to one far lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 90,
+        "note": "wave 3"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; crowd_go sends 30+ Sims each wave; no Sim stuck at the end (profile stuck list)"
   }
 ]
