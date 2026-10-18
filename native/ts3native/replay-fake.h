@@ -6,6 +6,28 @@
 // steerro-test.cpp (the game's own ApplyInsert / ApplyRemove on the mapped image, its own world).
 // shortcut: the stand-ins are not the game's algorithms; steerro-test runs the game's code on its world.
 
+// pools.cpp helpers for the stand-ins: a game-layout pool's push, a pool object, and the site stubs called as plain functions
+// (the same selection a patched pop / push site makes)
+static void PlPushTo(u8* pool, void* n) { *(u8**)n = *(u8**)(pool + 0x10); *(u8**)(pool + 0x10) = (u8*)n; }
+static void PlInitPool(u8* p, DWORD elem, void* alloc) {
+    memset(p, 0, 0x20);
+    *(DWORD*)p = elem, *(DWORD*)(p + 4) = 8, *(DWORD*)(p + 8) = 0x80;
+    *(void**)(p + 0x14) = alloc, *(void**)(p + 0x18) = (void*)PlBlockFree;
+}
+// the stubs as plain calls (the tests' stand-ins for the game's pop / push bodies use them: same selection as a patched site)
+static u8* PlPickPop(int i) { return ((u8*(__cdecl*)())kPlPopStub[i])(); }
+static u8* PlPickPush(int i, void* node) {
+    void* s = kPlPushStub[i];
+    u8* r;
+    __asm { push esi
+            mov esi, node
+            mov ecx, node
+            call s
+            pop esi
+            mov r, eax }
+    return r;
+}
+
 static DWORD g_rfSeed = 1;
 static DWORD RfRnd(DWORD n) { g_rfSeed = g_rfSeed * 1103515245 + 12345; return ((g_rfSeed >> 8) & 0xFFFFFF) % (n ? n : 1); }
 static LONG g_rfLive;  // allocations alive
@@ -28,16 +50,16 @@ static void __fastcall RfFmeDtor(u8* f, void*, DWORD flags) {  // as 0x61ED10: f
     if (fp) (*(LONG*)(fp + 8))--;
     if (flags & 1) RfFreeP(f);
 }
-static void __fastcall RfLeafDtor(u8* n, void*, DWORD flags) {  // as 0x668920: heap list, pool
+static void __fastcall RfLeafDtor(u8* n, void*, DWORD flags) {  // as 0x668920: heap list, pool (push site 0x668962's choice)
     if ((n[8] & 1) && *(DWORD*)(n + 0xC)) RfFreeP((void*)(uintptr_t)(*(DWORD*)(n + 8) & ~1u));
-    if (flags & 1) RfFreeP(n);
+    if (flags & 1) PlPushTo(PlPickPush(PL_LEAF, n), n);
 }
 static void RfNodeRel(u8* n) {
     if (n && --n[7] == 0) { n[7] = 1; ((RpDtorFn)(uintptr_t)**(DWORD**)n)(n, NULL, 1); }
 }
 static void __fastcall RfInnerDtor(u8* n, void*, DWORD flags) {  // as 0x628A40: children released, pool
     for (int i = 0; i < 4; i++) { u8* c = *(u8**)(n + 0xC + 4 * i); *(u8**)(n + 0xC + 4 * i) = NULL; RfNodeRel(c); }
-    if (flags & 1) RfFreeP(n);
+    if (flags & 1) PlPushTo(PlPickPush(PL_INNER, n), n);
 }
 static DWORD __fastcall RfLevels1(const u8*, void*) { return 1; }
 static DWORD __fastcall RfLevels3(const u8*, void*) { return 3; }
@@ -154,7 +176,7 @@ static void RfRelink() {  // lot table: 7 buckets, chain +0x190, sentinel
 // --- the stand-ins for ApplyInsert / ApplyRemove (also run on the clone by replay.cpp) ---
 static DWORD RfRoute(const u8* f) { return RpD(RpP(f + 8) + 0x14) * 2654435761u + RpD(f + 0x10) * 97u; }
 static u8* RfNewLeaf() {
-    u8* n = (u8*)g_rpLeafPool(0x14);
+    u8* n = (u8*)PlPopFrom(PlPickPop(PL_LEAF));  // as 0x667920 with its pop site redirected (pools.cpp)
     memset(n, 0, 0x14);
     *(DWORD*)n = (DWORD)(uintptr_t)g_rfLeafVt;
     *(DWORD*)(n + 4) = 0x00FFFF00;
@@ -176,7 +198,7 @@ static void RfTreeAdd(u8** slot, const u8* e, int depth) {
     if (n[4] & 1) { RfTreeAdd((u8**)(n + 0xC + 4 * ((RfRoute(RpP(e)) >> (2 * depth)) & 3)), e, depth + 1); return; }
     RfLeafAdd(n, e);
     if (*(DWORD*)(n + 0xC) <= 3 || depth >= 3) return;
-    u8* in = (u8*)g_rpInnerPool(0x1C);  // split: entries go down in their order
+    u8* in = (u8*)PlPopFrom(PlPickPop(PL_INNER));  // split: entries go down in their order
     memset(in, 0, 0x1C);
     *(DWORD*)in = (DWORD)(uintptr_t)g_rfInnerVt;
     *(DWORD*)(in + 4) = 1;
@@ -258,10 +280,10 @@ static char __fastcall RfApplyInsert(u8* q, void*, u8* fp, DWORD flag) {
     if (!RpIsChild(fp)) for (u8* l = *(u8**)(fp + 0x24); l != fp + 0x24; l = *(u8**)l) RfApplyInsert(q, NULL, *(u8**)(l + 8), 1);
     return 1;
 }
-static void __fastcall RfMapNodeFree(u8*, void*, u8* nd) {  // as 0x6281A0
+static void __fastcall RfMapNodeFree(u8* m, void*, u8* nd) {  // as 0x6281A0
     u8* f = *(u8**)(nd + 8);
     if (f && --*(LONG*)(f + 4) == 0) { *(LONG*)(f + 4) = 1; ((RpDtorFn)(uintptr_t)**(DWORD**)f)(f, NULL, 1); }
-    RfFreeP(nd);
+    PlPushTo(*(u8**)(m + 0x1C), nd);  // the map's node pool (the clone's is private)
 }
 static char __fastcall RfApplyRemove(u8* q, void*, DWORD lo0, DWORD hi0) {
     u8* m = *(u8**)(*(u8**)(q + 0x20) + 0x24);
@@ -283,11 +305,24 @@ static char __fastcall RfApplyRemove(u8* q, void*, DWORD lo0, DWORD hi0) {
     }
     return 1;
 }
-static void* __cdecl RfPool(DWORD n) { return RfAlloc(n); }
 static void* __cdecl RfFmePool(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD) { return RfAlloc(0x14); }
 static void* __cdecl RfNew(DWORD n, DWORD, DWORD, DWORD, DWORD, DWORD) { return RfAlloc(n); }
-static void* __fastcall RfMapAlloc(void*, void*, DWORD n, DWORD) { return RfAlloc(n); }
-static void __fastcall RfMapFree(void*, void*, void* p, DWORD) { RfFreeP(p); }
+// as 0x624A10 / 0x624AB0 (this = M+0x1C, pool at +0): 0x18-byte nodes from the pool, other sizes from the heap
+static void* __fastcall RfMapAlloc(void* a, void*, DWORD n, DWORD) { return n == 0x18 ? PlPopFrom(*(u8**)a) : RfAlloc(n); }
+static void __fastcall RfMapFree(void* a, void*, void* p, DWORD n) { if (n == 0x18) PlPushTo(*(u8**)a, p); else RfFreeP(p); }
+// the game's own pools in the fake world: leaf, inner (selftest: globals of its own; steerro-test: the image's 0x11CF42C /
+// 0x11CF430) and the planner's map node pool (P+0x28 = M+0x1C), blocks from RfAlloc
+static __declspec(align(16)) u8 g_rfPools[3][0x20];
+static u8* g_rfPoolSlot[2];
+static DWORD g_rfSub[4];  // M+0x20: the bucket sub-allocator (0x624A10 reads its +0 for the heap call)
+static void* __cdecl RfBlock(DWORD n, DWORD) { return RfAlloc(n); }
+static void RfPoolsSetup() {
+    if (!g_rfGame) g_plGlobal[PL_LEAF] = (DWORD)(uintptr_t)&g_rfPoolSlot[0], g_plGlobal[PL_INNER] = (DWORD)(uintptr_t)&g_rfPoolSlot[1];
+    PlInitPool(g_rfPools[0], 0x14, (void*)RfBlock), PlInitPool(g_rfPools[1], 0x1C, (void*)RfBlock), PlInitPool(g_rfPools[2], 0x18, (void*)RfBlock);
+    *(u8**)(uintptr_t)g_plGlobal[PL_LEAF] = g_rfPools[0], *(u8**)(uintptr_t)g_plGlobal[PL_INNER] = g_rfPools[1];
+    assert(PlRegion());
+    g_plOn = 1;
+}
 static DWORD g_rfZero;
 static LONG __fastcall RfAcq(void*, void*, const DWORD*) { return 1; }
 static LONG __fastcall RfRel(void*, void*) { return 0; }
@@ -305,6 +340,7 @@ static void RfBuild(DWORD seed) {
     memset(g_rf.m, 0, 0x40);
     *(DWORD**)(g_rf.m + 4) = g_rfOneBucket, *(DWORD*)(g_rf.m + 8) = 1;
     *(float*)(g_rf.m + 0x10) = 1.0f, *(float*)(g_rf.m + 0x14) = 2.0f, *(DWORD*)(g_rf.m + 0x18) = 0;
+    *(u8**)(g_rf.m + 0x1C) = g_rfPools[2], *(DWORD**)(g_rf.m + 0x20) = g_rfSub, *(u8**)(g_rf.p + 0x28) = g_rfPools[2];
     *(u8**)(g_rf.p + 0x24) = g_rf.m;
     DWORD* lbk = (DWORD*)RfAlloc(8 * 4);
     lbk[7] = 0x05E117E1;
@@ -394,13 +430,14 @@ static void RfStep() {
 static void RfSetup(DWORD seed, bool game = false) {
     RfVtInit();
     g_rfGame = game;
-    if (!game) {  // stand-ins; with game = true the game's functions run (steerro-test patches their pools to RfAlloc)
+    if (!game) {  // stand-ins; with game = true the game's functions run (steerro-test redirects their pool sites, pools.cpp)
         g_rpIns = RfApplyInsert, g_rpRem = RfApplyRemove;
         g_rpMapAlloc = RfMapAlloc, g_rpMapFree = RfMapFree, g_rpMapNodeFree = RfMapNodeFree;
-        g_rpLeafPool = RfPool, g_rpInnerPool = RfPool, g_rpFmePool = RfFmePool, g_rpNew = RfNew, g_rpNewFlags = &g_rfZero, g_rpDel = RfFreeP;
+        g_rpFmePool = RfFmePool, g_rpNew = RfNew, g_rpNewFlags = &g_rfZero, g_rpDel = RfFreeP;
         g_rpCls = g_rfCls, g_rpNCls = 4;
     }
     g_rpLogged = 0;
+    RfPoolsSetup();
     RfBuild(seed);
     for (int i = 0; i < 120; i++) RfIns(RfQOf((int)RfRnd(g_rf.nLots), RfRnd(4)), g_rf.fps[RfRnd(g_rf.nFps)], 0, false);  // the loaded world
     g_rfWorldSlot = g_rf.world;
@@ -416,13 +453,41 @@ static void RfCut() { RpCut(g_rf.world); RpDrain(false); }
 static void RfTeardown() {
     RpCut(g_rf.world);  // nothing new: publishes what is left
     RpDrain(false);
+    const LONG op = RpOpEnter();  // as the consumer's drop: clone work (pools.cpp counts a private push from anyone else)
     RpFreeClone(g_rpClone);
+    RpOpLeave(op);
     g_rpClone = NULL;
     RpTabFree(g_rpKnownQ);
     g_rpHave = false, g_rpOn = 0, g_spOn = 0;
     g_spLot = &kSpLotNone;
     g_rpIns = (RpInsFn)(uintptr_t)0x00665C50, g_rpRem = (RpRemFn)(uintptr_t)0x00666750;
     g_rpCls = kRpClsGame, g_rpNCls = kRpNClsGame;
+}
+
+// pools.cpp check: every clone tree node and map node is private, every live one the game's; returns the nodes looked at
+static int RfTreeOwn(const u8* n, bool priv) {
+    if (!n) return 0;
+    assert(PlOwns(n) == priv);
+    int c = 1;
+    if (n[4] & 1) for (int i = 0; i < 4; i++) c += RfTreeOwn(RpP(n + 0xC + 4 * i), priv);
+    return c;
+}
+static int RfMapOwn(const u8* m, bool priv) {
+    int c = 0;
+    for (DWORD i = 0; RpD(m + 8) > 1 && i < RpD(m + 8); i++)
+        for (const u8* nd = RpP(RpP(m + 4) + 4 * i); nd; nd = RpP(nd + 0x10)) { assert(PlOwns(nd) == priv); c++; }
+    return c;
+}
+static int RfPoolCheck() {
+    int c = RfMapOwn(g_rf.m, false) + (g_rpClone ? RfMapOwn(g_rpClone->m, true) : 0);
+    for (int l = 0; l < g_rf.nLots; l++) {
+        const u8* g = g_rf.lots[l] + 0x10;
+        for (u8** q = *(u8***)(g + 0x74); q < *(u8***)(g + 0x78); q++) c += RfTreeOwn(RpP(*q + 0x24), false);
+    }
+    for (int i = 0; g_rpClone && i < g_rpClone->nLots; i++)
+        for (int j = 0; j < g_rpClone->lots[i].nQ; j++) if (g_rpClone->lots[i].q[j]) c += RfTreeOwn(RpP(g_rpClone->lots[i].q[j] + 0x24), true);
+    assert(!g_rpClone || *(u8**)(g_rpClone->m + 0x1C) == g_plPool[PL_MAP]);
+    return c;
 }
 
 // diagnostics for a failed check: the first word where a live lot's tree stream and the clone's differ

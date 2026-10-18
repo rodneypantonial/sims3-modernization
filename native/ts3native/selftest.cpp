@@ -6225,6 +6225,175 @@ static void TestSnapReplay() {
     g_rtSimTidSlot = savedSim;
 }
 
+// --- private pools (pools.cpp, docs/94 §16.6-§16.7): the 12 site stubs on dummy code shaped like the game's pop / push sites,
+// selection by thread, a pool-object change as an epoch on the replay, and two threads on the game's and the private pools ---
+static volatile LONG g_tpGo, g_tpBad;
+static u8* g_tpPool;  // the "game" pool of the race test
+static DWORD WINAPI TpRace(void* arg) {
+    const bool owner = arg != NULL;
+    const DWORD sig = owner ? 0xC10E0000u : 0x6A3E0000u;
+    if (owner) RpOpEnter();
+    u8* held[64];
+    int n = 0;
+    DWORD seed = owner ? 7 : 11;
+    while (!g_tpGo) YieldProcessor();
+    for (int i = 0; i < 200000; i++) {
+        seed = seed * 1103515245 + 12345;
+        if (n < 64 && (n == 0 || (seed >> 16) & 1)) {
+            u8* pool = PlPickPop(PL_LEAF);
+            if (pool != (owner ? g_plPool[PL_LEAF] : g_tpPool)) InterlockedIncrement(&g_tpBad);
+            u8* x = (u8*)PlPopFrom(pool);
+            if (!x || PlOwns(x) != owner || (*(DWORD*)(x + 4) & 0xFFFF0000) == (owner ? 0x6A3E0000u : 0xC10E0000u)) InterlockedIncrement(&g_tpBad);
+            *(DWORD*)(x + 4) = sig | (DWORD)i;  // a node held by the other thread would carry its mark
+            *(DWORD*)(x + 8) = sig;
+            held[n++] = x;
+        } else {
+            u8* x = held[--n];
+            if (*(DWORD*)(x + 8) != sig) InterlockedIncrement(&g_tpBad);
+            u8* pool = PlPickPush(PL_LEAF, x);
+            if (pool != (owner ? g_plPool[PL_LEAF] : g_tpPool)) InterlockedIncrement(&g_tpBad);
+            PlPushTo(pool, x);
+        }
+    }
+    while (n) { u8* x = held[--n]; PlPushTo(PlPickPush(PL_LEAF, x), x); }
+    if (owner) RpOpLeave(0);
+    return 0;
+}
+static int TpFree(const u8* pool) {  // free-list length, -1 on a loop
+    int n = 0;
+    for (const u8* x = *(u8* const*)(pool + 0x10); x; x = *(u8* const*)x) if (++n > 1 << 20) return -1;
+    return n;
+}
+static void TestPools() {
+    Ts3nCounters& k = ts3native_counters;
+    static __declspec(align(16)) u8 livePool[PL_N][0x20];
+    static u8* liveSlot[PL_N];
+    u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(code && PlRegion());
+    DWORD savedPop[PL_N], savedPush[PL_N], savedGlobal[PL_N];
+    memcpy(savedPop, g_plPopAt, sizeof(savedPop)), memcpy(savedPush, g_plPushAt, sizeof(savedPush)), memcpy(savedGlobal, g_plGlobal, sizeof(savedGlobal));
+    const LONG savedReady = k.plReady, savedOn = g_plOn;
+    u8* at = code;
+    for (int i = 0; i < PL_N; i++) {
+        PlInitPool(livePool[i], i == PL_INNER ? 0x1C : 0x14, (void*)RfBlock);
+        liveSlot[i] = livePool[i];
+        g_plGlobal[i] = (DWORD)(uintptr_t)&liveSlot[i];
+        g_plPopAt[i] = (DWORD)(uintptr_t)at;  // mov eax, [global]; ret
+        *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0xC3;
+        if (kPlPushReg[i] == 0) {  // push esi; mov esi, [esp+8]; mov eax, [global]; pop esi; ret
+            *at++ = 0x56, *at++ = 0x8B, *at++ = 0x74, *at++ = 0x24, *at++ = 0x08;
+            g_plPushAt[i] = (DWORD)(uintptr_t)at;
+            *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0x5E, *at++ = 0xC3;
+        } else {  // mov ecx, [esp+4]; mov eax, [global]; ret
+            *at++ = 0x8B, *at++ = 0x4C, *at++ = 0x24, *at++ = 0x04;
+            g_plPushAt[i] = (DWORD)(uintptr_t)at;
+            *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0xC3;
+        }
+    }
+    typedef u8*(__cdecl * PopFn)();
+    typedef u8*(__cdecl * PushFn)(void* node);
+    auto pop = [&](int i) { return ((PopFn)(uintptr_t)g_plPopAt[i])(); };
+    auto push = [&](int i, void* n) { return ((PushFn)(uintptr_t)(g_plPushAt[i] - (kPlPushReg[i] ? 4 : 5)))(n); };
+    *(u8*)(uintptr_t)g_plPushAt[1] = 0xB8;  // one differing byte: nothing patched
+    assert(!PlPatch(0, PL_N - 1, "test") && *(u8*)(uintptr_t)g_plPopAt[0] == 0xA1);
+    *(u8*)(uintptr_t)g_plPushAt[1] = 0xA1;
+    assert(PlPatch(0, PL_N - 1, "test") && *(u8*)(uintptr_t)g_plPopAt[0] == 0xE8 && *(u8*)(uintptr_t)g_plPushAt[5] == 0xE8);
+    const LONG live0 = k.rpLivePool, for0 = k.plForeign, ov0 = k.plOverlap;
+    for (int i = 0; i < PL_N; i++) assert(pop(i) == livePool[i]);  // no clone thread: the game's pools
+    LONG op = RpOpEnter();  // the replay op thread: tree pools private, the A* family the game's
+    assert(pop(PL_LEAF) == g_plPool[PL_LEAF] && pop(PL_INNER) == g_plPool[PL_INNER] && pop(PL_ASTAR) == livePool[PL_ASTAR]);
+    assert(*(DWORD*)g_plPool[PL_INNER] == 0x1C && *(void**)(g_plPool[PL_INNER] + 0x14) == (void*)PlBlockAlloc);
+    u8* mine = (u8*)PlBlockAlloc(0x1000, 0);
+    assert(mine && PlOwns(mine) && k.plKB > 0);
+    u8 other[0x20];
+    assert(push(PL_LEAF, mine) == g_plPool[PL_LEAF] && push(PL_INNER, mine + 0x40) == g_plPool[PL_INNER] && k.plForeign == for0);
+    assert(push(PL_LEAF, other) == livePool[PL_LEAF] && k.rpLivePool == live0 + 1);  // the op thread pushing a game node
+    RpOpLeave(op);
+    assert(push(PL_LEAF, other) == livePool[PL_LEAF] && k.rpLivePool == live0 + 1);
+    assert(push(PL_ASTAR, mine) == g_plPool[PL_ASTAR] && k.plForeign == for0 + 1);  // a private node from a thread owning nothing
+    assert(!PoolsEnterJob());  // sites not in place: no private job
+    k.plReady = 3;
+    assert(PoolsEnterJob() && k.plOverlap == ov0);  // a P4 clone run: every pool
+    for (int i = 0; i < PL_N; i++) assert(pop(i) == g_plPool[i]);
+    assert(push(PL_CELL, other) == livePool[PL_CELL] && k.rpLivePool == live0 + 2 && push(PL_QCELL, mine) == g_plPool[PL_QCELL] && k.plForeign == for0 + 1);
+    PoolsLeaveJob();
+    for (int i = 0; i < PL_N; i++) assert(pop(i) == livePool[i]);
+    // another thread while this one holds the switch: the game's pools; an overlapping job is counted
+    op = RpOpEnter();
+    struct T { static DWORD WINAPI Run(void* p) { *(u8**)p = ((PopFn)(uintptr_t)g_plPopAt[PL_LEAF])(); PoolsEnterJob(); PoolsLeaveJob(); return 0; } };
+    u8* got = NULL;
+    HANDLE th = CreateThread(NULL, 0, T::Run, &got, 0, NULL);
+    WaitForSingleObject(th, 5000), CloseHandle(th);
+    assert(got == livePool[PL_LEAF] && k.plOverlap == ov0 + 1);
+    RpOpLeave(op);
+    // the map: the clone's M+0x1C gets a private pool made from the live one; a live pool object change is an epoch
+    g_plOn = 0;
+    assert(!PlMapPool(livePool[PL_ASTAR]));  // off
+    g_plOn = 1;
+    assert(PlMapPool(NULL) == g_plPool[PL_MAP] && *(DWORD*)g_plPool[PL_MAP] == 0x18);
+    u8 fakeP[0x40] = {};
+    *(u8**)(fakeP + 0x28) = livePool[PL_ASTAR];
+    const PlSeen seen = PlSeenNow(fakeP);
+    assert(!PlMoved(seen, fakeP));
+    liveSlot[PL_LEAF] = livePool[PL_GOAL];
+    assert(PlMoved(seen, fakeP));
+    liveSlot[PL_LEAF] = livePool[PL_LEAF];
+    *(u8**)(fakeP + 0x28) = livePool[PL_GOAL];
+    assert(PlMoved(seen, fakeP));
+    // race: one thread on the game's leaf pool, one (the op thread) on the private one, 200k pops / pushes each; no node
+    // reaches the other thread, every node comes back, the free lists hold every node once
+    g_tpPool = livePool[PL_LEAF];
+    g_tpGo = 0, g_tpBad = 0;
+    const int liveFree0 = TpFree(g_tpPool), privFree0 = TpFree(g_plPool[PL_LEAF]);
+    HANDLE ta = CreateThread(NULL, 0, TpRace, NULL, 0, NULL), tb = CreateThread(NULL, 0, TpRace, (void*)1, 0, NULL);
+    assert(ta && tb);
+    g_tpGo = 1;
+    WaitForSingleObject(ta, 30000), WaitForSingleObject(tb, 30000);
+    CloseHandle(ta), CloseHandle(tb);
+    const int liveFree = TpFree(g_tpPool), privFree = TpFree(g_plPool[PL_LEAF]);
+    assert(g_tpBad == 0 && liveFree >= liveFree0 && privFree >= privFree0 && liveFree > 0 && privFree > 0 && g_rpOpTid == 0);
+    for (const u8* x = *(u8* const*)(g_tpPool + 0x10); x; x = *(u8* const*)x) assert(!PlOwns(x));
+    for (const u8* x = *(u8* const*)(g_plPool[PL_LEAF] + 0x10); x; x = *(u8* const*)x) assert(PlOwns(x));
+    memcpy(g_plPopAt, savedPop, sizeof(savedPop)), memcpy(g_plPushAt, savedPush, sizeof(savedPush)), memcpy(g_plGlobal, savedGlobal, sizeof(savedGlobal));
+    k.plReady = savedReady, g_plOn = savedOn;
+    VirtualFree(code, 0, MEM_RELEASE);
+    // epoch: the replay on its fake world; the game's leaf pool object replaced between cuts (PathPlanner_Reset): the cut
+    // counts it and rebuilds, the drain drops the old clone first; audits stay equal and every clone node stays private
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    RfSetup(21);
+    RfCut();
+    for (int i = 0; i < 150; i++) { RfStep(); if (RfRnd(4) == 0) RfCut(); }
+    RfCut();
+    const LONG mis0 = k.rpMis, ep0 = k.rpEpochs, pe0 = k.plEpochs, fa0 = k.rpFaults;
+    assert(RfPoolCheck() > 50);
+    static __declspec(align(16)) u8 reset[0x20];
+    PlInitPool(reset, 0x14, (void*)RfBlock);
+    g_rfPoolSlot[0] = reset;
+    RpCut(g_rf.world);
+    assert(k.plEpochs == pe0 + 1 && k.rpEpochs == ep0 + 1);
+    RpClone* old = g_rpClone;
+    RpDrain(false);
+    assert(g_rpClone && g_rpClone != old && g_rpClone->seen.leaf == (DWORD)(uintptr_t)reset);
+    for (int i = 0; i < 150; i++) { RfStep(); if (RfRnd(4) == 0) RfCut(); }
+    RfCut();
+    if (k.rpMis != mis0 || k.rpEpochs != ep0 + 1 || k.rpLivePool != live0 + 2 || k.plForeign != for0 + 1)
+        printf("pools epoch: mis %ld faults %ld epochs %ld diverge %ld livePool %ld foreign %ld\n", k.rpMis - mis0, k.rpFaults - fa0, k.rpEpochs - ep0,
+               k.rpDiverge, k.rpLivePool - live0, k.plForeign - for0);
+    assert(k.rpMis == mis0 && k.rpFaults == fa0 && k.rpEpochs == ep0 + 1 && k.rpLivePool == live0 + 2 && k.plForeign == for0 + 1);
+    assert(RfPoolCheck() > 50);
+    RfTeardown();
+    g_rtSimTidSlot = savedSim;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
+    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
+    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    printf("private pools: 12 site stubs (byte check all-or-none; pops private on the replay op thread (tree) and in a P4 job (all), pushes "
+           "by address; rpLivePool / plForeign / plOverlap count misuse), map pool, pool-object change = epoch (clone dropped and rebuilt, "
+           "audits equal), race 2 x 200k ops game vs private pool: 0 corruption (free lists %d / %d)\n", liveFree, privFree);
+}
+
 // --- [RouteSnap] Mode=1, P4 part A (p4.cpp, docs/94 §12, §17, §18): thunks on dummies, door record / replay, shadow flow with
 // a fake clone provider, fallbacks, D2 handshake, the §13 v2 record ---
 static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters, snP4Ready) == 0x2968 &&
@@ -6234,7 +6403,9 @@ static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters
                   offsetof(Ts3nCounters, snPcReady) == 0x2A54, "v50 layout");
 static_assert(offsetof(Ts3nCounters, snPcRefused) == 0x2A64 && offsetof(Ts3nCounters, snPcAcquired) == 0x2A84 &&
                   offsetof(Ts3nCounters, snPcDiscard) == 0x2AA4 && offsetof(Ts3nCounters, arLosRefused) == 0x2AB0 &&
-                  sizeof(Ts3nCounters) == 0x2AB4, "v51 layout");
+                  offsetof(Ts3nCounters, plReady) == 0x2AB4, "v51 layout");
+static_assert(offsetof(Ts3nCounters, rpLivePool) == 0x2AB8 && offsetof(Ts3nCounters, plJobs) == 0x2AD0 && sizeof(Ts3nCounters) == 0x2AD4,
+              "v53 layout (pools.cpp; after a merged v52 it moves, docs/registry.md)");
 
 static DWORD g_t4Live = 0x1111, g_t2Live = 0x0041FFFF, g_clipLive[8] = {1, 2, 3, 0xA11C, 5, 6, 7, 0xA11D};
 static u8* g_p4Code;  // dummy sites: T1 +0, T2 +16, T2' +32, T3 +48, T4 +64 (each followed by ret)
@@ -6391,7 +6562,7 @@ static u8 __fastcall PcFakePlan(void* world, void*, int* outList, int*, int*, DW
     const bool clone = t_snapRun != 0;
     u8* w = (u8*)world;
     assert(clone == (w != g_rf.world));
-    if (!clone && g_pcVariant == 1) RfIns(RfQOf(0, 0), g_rf.fps[3], 0, false);  // no record: the clone cannot know
+    if (!clone && g_pcVariant == 1) RfIns(RfQOf(0, 0), g_rf.fps[3], 1, false);  // no record: the clone cannot know (flag 1: never a no-op)
     if (!clone && g_pcVariant == 2) w[0x9F0] = 1;
     const u8* P = *(const u8* const*)(w + 0x95C);
     u64 h = 0xCBF29CE484222325ull;
@@ -6849,6 +7020,7 @@ int main() {
     TestSnapImages();
     TestRouteSnapP1b();
     TestSnapReplay();
+    TestPools();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

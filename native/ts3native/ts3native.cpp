@@ -1012,8 +1012,18 @@ struct Ts3nCounters {
     LONG snNrBitDl;                  // +0x2AA8, D5 family 8 "display level" changed in a window whose plan ran 0x6583E0 (M5)
     LONG snDlOnClone;                // +0x2AAC, display level writer called from a clone run (tripwire, expected 0)
     LONG arLosRefused;               // +0x2AB0, async STARTs refused "Los": ForcePhysicsBasedRaycast routes stay sync (§17.9)
+    // v53 (private pools for the replay clone and P4 clone runs, pools.cpp; docs/94 §16.7). v52 is design G's (unmerged): when
+    // it lands first, this block moves after it (docs/registry.md)
+    LONG plReady;                    // +0x2AB4, bit 0 tree pool sites, 1 A*/goal/cell/quadtree cell sites, 2 region reserved
+    LONG rpLivePool;                 // +0x2AB8, a clone thread (replay op or P4 job) popped / pushed a game pool (must stay 0)
+    LONG plForeign;                  // +0x2ABC, a private node pushed by a thread that owns no clone work (must stay 0)
+    LONG plOverlap;                  // +0x2AC0, PoolsEnterJob while another thread held a switch (must stay 0)
+    LONG plEpochs;                   // +0x2AC4, game pool objects changed at a cut (PathPlanner_Reset): clone rebuilt
+    LONG plKB;                       // +0x2AC8, private region committed (KB)
+    LONG plFull;                     // +0x2ACC, private block requests refused (region full or commit failed)
+    LONG plJobs;                     // +0x2AD0, PoolsEnterJob calls (P4 clone runs on private pools)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {51,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {53,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2269,6 +2279,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "values.cpp"
 #include "routesnap.cpp"
 #include "snap.cpp"
+#include "pools.cpp"
 #include "replay.cpp"
 #include "p4.cpp"
 #include "p4clone.cpp"

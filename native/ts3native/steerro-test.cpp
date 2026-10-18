@@ -587,19 +587,19 @@ static DWORD WINAPI WorkerThread(void*) {
     return 0;
 }
 
-// --- REPLAY K1 world: replay-fake.h's world built from game objects. The game's pools and its general new/free are pointed
-// at RfAlloc / RfFreeP for the section (random pads), everything else runs as the game ships it ---
+// --- REPLAY K1 world: replay-fake.h's world built from game objects. The FootprintMapEntry pool and the general new/free are
+// pointed at RfAlloc / RfFreeP for the section (random pads); the tree node and map node pools run the game's code on pool
+// objects of the fake world, with pools.cpp's pop / push sites patched in (the clone on private pools, docs/94 §16.7) ---
 struct RkSite { DWORD at; const void* to; u8 saved[5]; };
 static RkSite g_rkSites[] = {
-    {0x00667920, (const void*)RfPool}, {0x00667990, (const void*)RfPool}, {0x006679D0, (const void*)RfFreeP},  // tree node pools
     {0x0061ED80, (const void*)RfFmePool},                                                                       // FootprintMapEntry pool
-    {0x00624A10, (const void*)RfMapAlloc}, {0x00624AB0, (const void*)RfMapFree}, {0x006281A0, (const void*)RfMapNodeFree},  // map nodes
     {0x004E3F90, (const void*)RfNew}, {0x004E3F70, (const void*)RfFreeP},                                       // leaf arrays
 };
 static u8* g_rkWm;
 static DWORD g_rkSavedWm;
 static void RkPatch() {
     for (RkSite& s : g_rkSites) { memcpy(s.saved, (void*)(uintptr_t)s.at, 5); Jmp(s.at, s.to); }
+    if (!(ts3native_counters.plReady & 1)) assert(PlInstall());  // all 12 pool sites on the image (byte check first)
     g_rkSavedWm = *(DWORD*)(uintptr_t)0x011ECBC4;
     g_rkWm = (u8*)RfAlloc(0x200);
     memset(g_rkWm, 0, 0x200);
@@ -1876,6 +1876,7 @@ int main(int argc, char** argv) {
     {
         long cuts = 0, steps = 0;
         DWORD ents = 0;  // live leaf entries at the end of each seed (the game's trees were filled)
+        long poolNodes = 0;
         g_log = GetStdHandle(STD_OUTPUT_HANDLE);  // "snap replay ..." lines (a mismatch names its lot)
         char nopad[4] = "";
         if (GetEnvironmentVariableA("RF_NOPAD", nopad, sizeof(nopad))) g_rfPad = 0;
@@ -1902,6 +1903,7 @@ int main(int argc, char** argv) {
             RfCut();
             assert(kr.rpMis == mis0 && kr.rpDiverge == dv0 && kr.rpEpochs == ep0 && g_rpTail == g_rpPub);
             for (int l = 0; l < g_rf.nLots; l++) { DWORD e = 0; RpLotHash(g_rf.lots[l], &e); ents += e; }
+            poolNodes += RfPoolCheck();  // clone nodes private, live nodes the game's (pools.cpp)
             RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
             RfCut();
             assert(kr.rpMis > mis0);
@@ -1913,6 +1915,11 @@ int main(int argc, char** argv) {
         printf("REPLAY K1 (seeds %lu-%lu): %ld cuts over %ld writes through the game's ApplyInsert / ApplyRemove, random addresses: "
                "clone == live at every cut (%ld lot audits, %ld rebased lots, %lu leaf entries at the ends), unrecorded insert found\n",
                seedArg, seedArg + 1, cuts, steps, ts3native_counters.rpAudits, ts3native_counters.rpRebaseLots, ents);
+        if (ts3native_counters.rpLivePool || ts3native_counters.plForeign)
+            printf("REPLAY private pools: rpLivePool %ld plForeign %ld\n", ts3native_counters.rpLivePool, ts3native_counters.plForeign);
+        assert(ts3native_counters.rpLivePool == 0 && ts3native_counters.plForeign == 0 && poolNodes > 100);
+        printf("REPLAY private pools: the game's pool code on the fake world's pool objects, 12 sites patched on the image; %ld tree and map "
+               "nodes checked (clone private, live the game's), rpLivePool 0, plForeign 0, region %ld KB\n", poolNodes, ts3native_counters.plKB);
     }
     printf("steerro-test ok\n");
     return 0;

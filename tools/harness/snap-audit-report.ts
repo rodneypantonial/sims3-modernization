@@ -54,6 +54,12 @@ export function replayReport(before: Counters, after: Counters, minutes: number,
     verdict: d('rpFaults') ? 'FAIL' : d('rpDiverge') || d('rpDrop') ? 'OPEN' : 'PASS' });
   gates.push({ name: 'sim cost', value: `${(copyMs + rebaseMs).toFixed(3)} ms/s copies + rebases (<= 1)`, verdict: copyMs + rebaseMs <= 1 ? 'PASS' : 'FAIL' });
   gates.push({ name: 'memory', value: `${(a('rpKBMax') / 1024).toFixed(1)} MB (<= 128)`, verdict: a('rpKBMax') <= 128 * 1024 ? 'PASS' : 'FAIL' });
+  // docs/94 §16.6-§16.7: the clone on private pools (v53); an older asi shares the game's unlocked pools, so its audits are not trusted
+  gates.push(a('version') >= 53
+    ? { name: 'private pools', value: `sites ${a('plReady') & 1 ? 'in' : 'NOT in'} place, rpLivePool ${a('rpLivePool')}, plForeign ${a('plForeign')}, ` +
+        `plOverlap ${a('plOverlap')}, pool epochs ${d('plEpochs')}, region ${(a('plKB') / 1024).toFixed(1)} MB`,
+        verdict: a('plReady') & 1 && !a('rpLivePool') && !a('plForeign') && !a('plOverlap') ? 'PASS' : 'FAIL' }
+    : { name: 'private pools', value: 'none (pre-v53 asi: the clone shares the unlocked game pools)', verdict: 'OPEN' });
   const v = gates.some(g => g.verdict === 'FAIL') ? 'FAIL' : gates.some(g => g.verdict === 'OPEN') ? 'OPEN' : 'PASS';
   out(`P3-B (this world): ${v}`);
   for (const g of gates) out(`  ${g.verdict.padEnd(4)} ${g.name}: ${g.value}`);
@@ -140,7 +146,7 @@ function selfCheck() {
   assert.equal(report({ spMis_0: 3 }, { ...ok, spMis_0: 3 }, 10).g3, 'PASS');
   // P3-B: no replay rows before v49 or with Lots=none; a clean replay run passes; a lot mismatch with its log line fails
   assert.equal(report({}, ok, 10).p3b, undefined);
-  const rp: Counters = { ...ok, version: 49, rpReady: 7, rpEpochs: 1, rpAudits: 2400, rpRec_1: 250000, rpRec_2: 240000, rpCopyUs: 300000,
+  const rp: Counters = { ...ok, version: 53, plReady: 7, rpReady: 7, rpEpochs: 1, rpAudits: 2400, rpRec_1: 250000, rpRec_2: 240000, rpCopyUs: 300000,
     rpRebaseUs: 60000, rpKBMax: 40000, rpLots: 82 };
   r = report({}, rp, 10);
   assert.equal(r.p3b!.verdict, 'PASS');
@@ -156,6 +162,8 @@ function selfCheck() {
   assert.equal(report({}, { ...rp, rpAudits: 50 }, 10).p3b!.verdict, 'OPEN');
   assert.equal(report({}, { ...rp, rpCopyUs: 900000 }, 10).p3b!.gates.find(g => g.name === 'sim cost')!.verdict, 'FAIL');
   assert.equal(report({}, { ...rp, rpReady: 5 }, 10).p3b!.verdict, 'FAIL');  // no clone held
+  assert.equal(report({}, { ...rp, rpLivePool: 1 }, 10).p3b!.verdict, 'FAIL');  // the clone touched a game pool
+  assert.equal(report({}, { ...rp, version: 51 }, 10).p3b!.verdict, 'OPEN');  // no private pools
   console.log('snap-audit-report self-check ok');
 }
 
