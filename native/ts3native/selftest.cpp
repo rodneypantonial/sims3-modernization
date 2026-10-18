@@ -518,6 +518,264 @@ static void TestLocoWindow() {
     memset(&k.g0wReady, 0, sizeof(LONG) * 16);
 }
 
+// --- A10 (a10.cpp, docs/87 §5-§6): Replan-family jobs through the real worker, M1 world and gate (TestRouteAsync's setup) ---
+// fake originals: FakeIc's result plus the kind at +0x3C and the point at +0x10 (kinds 2-3)
+static u8* __cdecl ArFakeReplan(u8* out, DWORD h) { FakeIc(out, h); out[0x3C] = 1; return out; }
+static float g_arSeen[3];
+static u8* ArFakePt(int kind, u8* out, DWORD h, float x, float y, float z) {
+    FakeIc(out, h);
+    out[0x3C] = (u8)kind;
+    const float p[3] = {x, y, z};
+    memcpy(out + 0x10, p, 12);
+    memcpy(g_arSeen, p, 12);
+    return out;
+}
+static u8* __cdecl ArFakePt2(u8* out, DWORD h, float x, float y, float z) { return ArFakePt(2, out, h, x, y, z); }
+static u8* __cdecl ArFakePt3(u8* out, DWORD h, float x, float y, float z) { return ArFakePt(3, out, h, x, y, z); }
+static u8 g_arActive;
+static u8 __cdecl ArFakeIsActive(DWORD) { return g_arActive; }
+static u8 ArStart(DWORD h, int kind, const float* pt) {
+    for (int i = 0; pt && i < 3; i++) {
+        DWORD b;
+        memcpy(&b, &pt[i], 4);
+        assert(GetOptionHook(h, b, kAsyncOptHi | kArHi | kArPtHi | (DWORD)i << 24, 1) == 1);
+    }
+    return GetOptionHook(h, 0, kAsyncOptHi | kArHi | (DWORD)kind << 24, 1);
+}
+static u8* ArCollect(int kind, u8* out, DWORD h, const float* pt) {
+    switch (kind) {
+        case 0: return IcPlanHook(out, h);
+        case 1: return ArReplanHook(out, h);
+        case 2: return ArPlanFromPointHook(out, h, pt[0], pt[1], pt[2]);
+        default: return ArReplanFromPositionHook(out, h, pt[0], pt[1], pt[2]);
+    }
+}
+// the result came from the worker's job of this kind (and point)
+static bool ArFromJob(const u8* out, DWORD h, int kind, const float* pt) {
+    return *(const DWORD*)(out + 4) == h && *(const DWORD*)(out + 0x40) == g_workerTid && out[0x3C] == kind &&
+           (kind < 2 || memcmp(out + 0x10, pt, 12) == 0);
+}
+static bool ArSync(const u8* out, int kind) { return *(const DWORD*)(out + 0x40) == GetCurrentThreadId() && out[0x3C] == kind; }
+static char g_arDLog[8];
+static int g_arDLogN, g_arDAtJob;
+static u8 __fastcall ArDRemove(void*, void*, void*) { g_arDLog[g_arDLogN++] = 'r'; return 1; }
+static u8 g_arDObj[16];
+static u8 __fastcall ArDFind(void*, void*, DWORD lo, DWORD, void** out) { *out = g_arDObj; return lo == 0xD; }
+static void __fastcall ArDRelease(void**, void*) {}
+static void* __cdecl ArDSvc() { return (void*)1; }
+static u8* __cdecl ArFakePt3D(u8* out, DWORD h, float x, float y, float z) { g_arDAtJob = g_arDLogN; return ArFakePt3(out, h, x, y, z); }
+
+static void TestA10() {
+    static_assert(offsetof(Ts3nCounters, arReady) == 0x14A4 && offsetof(Ts3nCounters, arMode) == 0x14A8 &&
+                  offsetof(Ts3nCounters, arStarted) == 0x14AC && offsetof(Ts3nCounters, arCollected) == 0x14B8 &&
+                  offsetof(Ts3nCounters, arRefused) == 0x14C4 && offsetof(Ts3nCounters, arDropped) == 0x14D0 &&
+                  offsetof(Ts3nCounters, arShadow) == 0x14DC && offsetof(Ts3nCounters, arActive) == 0x14E8 &&
+                  offsetof(Ts3nCounters, arJobUs) == 0x14F4 && offsetof(Ts3nCounters, arSyncUs) == 0x1500 &&
+                  offsetof(Ts3nCounters, arSyncN) == 0x150C && offsetof(Ts3nCounters, arMismatch) == 0x1518 &&
+                  offsetof(Ts3nCounters, arOrphan) == 0x151C && offsetof(Ts3nCounters, arReserved) == 0x1520 && sizeof(Ts3nCounters) == 1353 * 4, "v40 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.arReady, 0, sizeof(LONG) * 32);
+    const LONG wd0 = k.watchdogs;
+    const RouteIsActiveFn savedActive = g_routeIsActive;
+    g_routeIsActive = ArFakeIsActive;
+    g_arOrig[1] = (void*)ArFakeReplan;
+    g_arOrig[2] = (void*)ArFakePt2;
+    g_arOrig[3] = (void*)ArFakePt3;
+    u8 out[0x48];
+    const float p1[3] = {1.5f, 2.25f, -3.0f}, p2[3] = {7.0f, 0.5f, 9.75f};
+    const DWORD kH3 = 0x25000003;
+    g_icSleepMs = 0;
+
+    // 1. a kind whose detour is not in place: refused, plain sync plan; the old encodings stay what they were
+    k.arMode = 1;
+    assert(!ArStart(kH1, 3, p1) && k.arRefused[2] == 1 && k.arStarted[2] == 0 && !JobFor(kH1));
+    assert(!ArStart(kH1, 0, NULL));  // kind 0 is not an A10 START
+    k.arRefused[2] = 0;
+    k.arReady = kArBuilt;
+    for (int kind = 1; kind <= 3; kind++) {
+        const int i = kind - 1;
+        if (!(kArBuilt >> i & 1)) continue;
+        const float* pt = kind >= 2 ? p1 : NULL;
+        k.arSyncN[i] = 0;  // the previous kind's mismatch case planned this IC once
+        // 2. start -> not ready while running -> ready -> the IC takes the worker's result of its own kind
+        g_icSleepMs = 30;
+        assert(ArStart(kH1, kind, pt) && k.arStarted[i] == 1 && JobFor(kH1)->kind == kind);
+        assert(!Ready(kH1));
+        WaitReady(kH1);
+        assert(ArCollect(kind, out, kH1, pt) == out && ArFromJob(out, kH1, kind, pt) && k.arCollected[i] == 1 && k.arJobUs[i] >= 25000);
+        assert(!JobFor(kH1) && k.arSyncN[i] == 0);
+        Cancel(kH1);
+        g_icSleepMs = 0;
+        // 3. refusals: nested interpreter state (NoYield), route being followed (Active), M1 (save busy); each planned sync
+        FakeTask(kNested, 7);
+        assert(!ArStart(kH1, kind, pt) && k.arRefused[i] == 1);
+        FakeTask(kRoot, 7);
+        g_arActive = 1;
+        assert(!ArStart(kH1, kind, pt) && k.arActive[i] == 1 && k.arRefused[i] == 2);
+        g_arActive = 0;
+        k.rtBusy = 1;
+        assert(!ArStart(kH1, kind, pt) && k.arRefused[i] == 3);
+        k.rtBusy = 0;
+        assert(ArCollect(kind, out, kH1, pt) == out && ArSync(out, kind) && k.arSyncN[i] == 1 && !JobFor(kH1));
+        // kinds 2-3 need the point first (all three components since the last START)
+        if (kind >= 2) {
+            assert(!ArStart(kH1, kind, NULL) && k.arRefused[i] == 4 && !JobFor(kH1));
+            k.arRefused[i] = 3;
+        }
+        // 4. Mode 0 (shadow): counted, refused, no job, nothing else touched (a done job of the route stays)
+        assert(ArStart(kH2, kind, pt));
+        WaitReady(kH2);
+        k.arMode = 0;
+        assert(!ArStart(kH2, kind, pt) && k.arShadow[i] == 1 && k.arStarted[i] == 2 && JobFor(kH2) && JobFor(kH2)->state == J_DONE);
+        k.arMode = 1;
+        // 5. the same route started again drops the older request (its caller is gone)
+        assert(ArStart(kH2, kind, pt) && k.arDropped[i] == 1);
+        WaitReady(kH2);
+        assert(ArCollect(kind, out, kH2, pt) == out && ArFromJob(out, kH2, kind, pt) && k.arCollected[i] == 2);
+        Cancel(kH2);
+        // 6. kind mismatch: another IC of the same route meets the job: dropped, that IC plans here, logged once
+        const LONG mm = k.arMismatch;
+        assert(ArStart(kH2, kind, pt));
+        WaitReady(kH2);
+        const int other = kind < 3 && (kArBuilt >> kind & 1) ? kind + 1 : 0;
+        assert(ArCollect(other, out, kH2, p2) == out && ArSync(out, other) && k.arMismatch == mm + 1 && k.arDropped[i] == 2 && !JobFor(kH2));
+        Cancel(kH2);
+        // ... and Route.Plan's job met by this IC
+        assert(Start(kH2));
+        WaitReady(kH2);
+        assert(ArCollect(kind, out, kH2, pt) == out && ArSync(out, kind) && k.arMismatch == mm + 2 && !JobFor(kH2));
+        Cancel(kH2);
+        if (kind >= 2) {  // another start point is another plan
+            assert(ArStart(kH2, kind, p1));
+            WaitReady(kH2);
+            assert(ArCollect(kind, out, kH2, p2) == out && ArSync(out, kind) && memcmp(g_arSeen, p2, 12) == 0 && k.arMismatch == mm + 3);
+            Cancel(kH2);
+        }
+        // 7. a job queued behind another route's running one, its IC called before it started: taken back, planned here
+        g_icSleepMs = 40;
+        assert(Start(kH1) && ArStart(kH2, kind, pt));
+        const LONG dr = k.arDropped[i];
+        assert(ArCollect(kind, out, kH2, pt) == out && ArSync(out, kind) && k.arDropped[i] == dr + 1);
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid && out[0x3C] == 0);
+        g_icSleepMs = 0;
+        // 8. armed by READY, then async switched off before the IC: the job is drained, the IC plans here (tripwire)
+        const LONG orphan = k.arOrphan;
+        assert(ArStart(kH2, kind, pt));
+        WaitReady(kH2);
+        k.asyncMode = 0;
+        assert(ArCollect(kind, out, kH2, pt) == out && ArSync(out, kind) && k.arOrphan == orphan + 1);
+        k.asyncMode = 1;
+        // 9. CANCEL while running (Sim reset): waited for, dropped; the next START is not refused
+        g_icSleepMs = 30;
+        assert(ArStart(kH1, kind, pt));
+        Cancel(kH1);
+        assert(g_async.state == A_IDLE && !JobFor(kH1) && ArStart(kH1, kind, pt));
+        WaitReady(kH1);
+        assert(ArCollect(kind, out, kH1, pt) == out && ArFromJob(out, kH1, kind, pt));
+        g_icSleepMs = 0;
+        // 10. a destroy during the job (RT_DESTROY, closure #4) waits for it; the result is still collected after
+        k.rtReady = RT_ALL;
+        g_icSleepMs = 40;
+        assert(ArStart(kH3, kind, pt));
+        while (g_async.state != A_RUNNING) Sleep(0);
+        DWORD stack[24] = {};
+        stack[20] = 0x999;
+        stack[21] = 0x77;
+        static DWORD simTid;
+        simTid = GetCurrentThreadId();  // the destroy comes from the sim thread
+        const DWORD* const savedSim = g_rtSimTidSlot;
+        g_rtSimTidSlot = &simTid;
+        RtEnter(7, &stack[20]);
+        g_rtSimTidSlot = savedSim;
+        assert(JobFor(kH3)->state == J_DONE && g_rgOffSimOpen == 1);
+        assert(RgLeave() == 0x999 && g_rgOffSimOpen == 0);
+        assert(Ready(kH3) && ArCollect(kind, out, kH3, pt) == out && ArFromJob(out, kH3, kind, pt));
+        k.rtReady = 0;
+        g_icSleepMs = 0;
+        assert(!AsyncBusy() && g_rgOffSimOpen == 0);
+    }
+
+    // 11. design D: a discourage Remove deferred during a Replan job is applied at the next A10 START, before that job runs
+    {
+        u8* world = (u8*)g_rgLock - 0x918;
+        const u8 w974 = world[0x974];
+        world[0x974] = 1;  // DiscWorldOk
+        LONG* const depth = (LONG*)((u8*)g_rgLock + 0x20);  // the game lock's count: the drain's release ends the ownership
+        *depth = 1;
+        *(DWORD*)(g_arDObj + 8) = 0xD;
+        g_discRemoveOrig = ArDRemove;
+        g_findRef = ArDFind;
+        g_objSvc = ArDSvc;
+        g_objRelease = ArDRelease;
+        k.discMode = 1;
+        g_icSleepMs = 30;
+        assert(ArStart(kH1, 3, p1));
+        while (g_async.state != A_RUNNING) Sleep(0);
+        assert(DiscRemoveHook(world, NULL, g_arDObj) == 1 && g_discCount == 1 && g_arDLogN == 0);  // deferred
+        while (JobFor(kH1)->state != J_DONE) Sleep(1);  // no READY in between (READY is a drain point too)
+        g_arOrig[3] = (void*)ArFakePt3D;
+        g_arDAtJob = -1;
+        assert(ArStart(kH2, 3, p1) && g_discCount == 0 && g_arDLogN == 1);  // drained by the START, then queued
+        WaitReady(kH1);
+        assert(ArCollect(3, out, kH1, p1) == out && ArFromJob(out, kH1, 3, p1));
+        WaitReady(kH2);
+        assert(ArCollect(3, out, kH2, p1) == out && ArFromJob(out, kH2, 3, p1) && g_arDAtJob == 1);  // the job ran after the apply
+        g_arOrig[3] = (void*)ArFakePt3;
+        g_icSleepMs = 0;
+        k.discMode = 0;
+        world[0x974] = w974;
+        *depth = 0;
+        memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
+    }
+
+    // 12. random order over 4 routes and all kinds (incl. Route.Plan): START / READY / IC / CANCEL; every collected result
+    // is its own route's and kind's, nothing is left at the end
+    {
+        static const DWORD kHs[4] = {0x25000011, 0x25000012, 0x25000013, 0x25000014};
+        int want[4] = {-1, -1, -1, -1};  // kind of the START each route last got answered yes, -1 = none
+        float pts[4][3];
+        DWORD seed = 0xA10;
+        auto rnd = [&seed](DWORD n) { seed = seed * 1103515245 + 12345; return (seed >> 16) % n; };
+        long collected = 0, sync = 0;
+        for (int step = 0; step < 600; step++) {
+            const int r = (int)rnd(4), op = (int)rnd(4);
+            const DWORD h = kHs[r];
+            g_icSleepMs = rnd(3) ? 0 : rnd(4) + 1;
+            if (op == 0) {
+                int kind = (int)rnd(4);
+                if (kind && !(kArBuilt >> (kind - 1) & 1)) kind = 0;  // an IC this build does not hook: Route.Plan
+                for (int c = 0; c < 3; c++) pts[r][c] = (float)rnd(100) * 0.25f;
+                const u8 ok = kind ? ArStart(h, kind, pts[r]) : Start(h);
+                want[r] = ok ? kind : -1;
+            } else if (op == 1 && want[r] >= 0) {  // the C# side: READY loop, then the original method's IC
+                WaitReady(h);
+                assert(ArCollect(want[r], out, h, pts[r]) == out && ArFromJob(out, h, want[r], pts[r]));
+                Cancel(h);
+                want[r] = -1;
+                collected++;
+            } else if (op == 2) {  // an IC call nobody armed (another caller of the route): plans here
+                int kind = (int)rnd(4);
+                if (kind && !(kArBuilt >> (kind - 1) & 1)) kind = 0;  // an IC this build does not hook: Route.Plan
+                assert(ArCollect(kind, out, h, pts[r]) == out && ArSync(out, kind) && !JobFor(h));
+                want[r] = -1;
+                sync++;
+            } else {
+                Cancel(h);
+                want[r] = -1;
+            }
+        }
+        for (int r = 0; r < 4; r++) Cancel(kHs[r]);
+        g_icSleepMs = 0;
+        assert(collected > 20 && sync > 20 && !AsyncBusy() && g_rgOffSimOpen == 0 && g_async.state == A_IDLE);
+        for (int i = 0; i < kJobs; i++) assert(g_jobs[i].state == J_FREE);
+    }
+    assert(k.watchdogs == wd0);
+    g_routeIsActive = savedActive;
+    memset(g_arOrig, 0, sizeof(g_arOrig));
+    memset(&k.arReady, 0, sizeof(LONG) * 32);
+}
+
 static void TestRouteAsync() {
     const DWORD me = GetCurrentThreadId();
     const Ts3nCounters& c = ts3native_counters;
@@ -717,6 +975,7 @@ static void TestRouteAsync() {
     assert(w.rfbN[1] == 30 && w.rfbMs[1] == 9000 && (w.rfbMax >> 8) == 300 && (w.rfbMax & 0xFF) == RFB_QFULL);
     assert(g_rfbLines == (DWORD)kRfbLinesPerMin && g_rfbDropped == 30 - (kRfbLinesPerMin - 2));  // rate limit: 20 lines/min
     memset(&w.rfbLogMs, 0, sizeof(LONG) * 8);
+    TestA10();         // A10 on the same setup
     TestLocoWindow();  // H2 on the same async setup (real worker, M1 world, gate enforced)
     ts3native_counters.rgEnforce = 0;
     ts3native_counters.rgOwnerTid = 0;
@@ -3797,7 +4056,7 @@ static void TestSteerRO() {
     assert(SrEntry(p, 0x20, 0, true, &e) == SR_FB_SHAPE && t_srShape == SRS_NOACTLOT);
     static_assert(offsetof(Ts3nCounters, p10Ready) == 0x1424 && offsetof(Ts3nCounters, s2Shape) == 0x1464 &&
                       offsetof(Ts3nCounters, s2MaxObjs) == 0x1490 && offsetof(Ts3nCounters, s2MaxDepth) == 0x14A0 &&
-                      sizeof(Ts3nCounters) == 1321 * 4 && SRS_N == 11,
+                      sizeof(Ts3nCounters) >= 1321 * 4 && SRS_N == 11,
                   "v39 layout");
     const LONG sh0 = k.s2Shape[SRS_NOACTLOT], fbs0 = k.steerFb[SR_FB_SHAPE - 1];
     SrFallback(SR_FB_SHAPE);  // counted under the last site

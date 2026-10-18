@@ -1,7 +1,8 @@
-// Probe P10 report (docs/87 §6): the sim thread's sync route plans by route IC, and gate-10 waits by IC (P1b row 6).
+// Probe P10 report (docs/87 §6): the sim thread's sync route plans by route IC, and gate-10 waits by IC (P1b row 6);
+// with counters v40 also design A10's per-IC jobs (a10Report, docs/87 §5).
 //   node tools/harness/p10-report.ts probe-out/queue/<queue>-<date>-<job>-native.json [...]
 //   node tools/harness/p10-report.ts --self-check
-// Reads the queue's native counter dump ({before, after}, ts3native counters v38) and uses after - before.
+// Reads the queue's native counter dump ({before, after}, ts3native counters v38; A10 part v40) and uses after - before.
 // Pass: P10 installed (p10Ready bit 0), some IC entries, early returns and CanYield entries never above the entries.
 import { readFileSync } from 'node:fs';
 
@@ -34,6 +35,25 @@ export function report(before: Counters, after: Counters) {
   return { ok, lines };
 }
 
+// A10 (docs/87 §5, counters v40): the Replan-family jobs per IC. Pass: hooks in place, no kind mismatch or orphan collect,
+// collected never above started; Mode 0 (shadow): nothing started.
+export function a10Report(before: Counters, after: Counters) {
+  const lines: string[] = [];
+  const ready = after.arReady ?? 0, mode = after.arMode ?? 0;
+  const mismatch = d(before, after, 'arMismatch'), orphan = d(before, after, 'arOrphan');
+  let ok = ready !== 0 && mismatch === 0 && orphan === 0;
+  lines.push(`arReady ${ready} (hooked: ${IC.slice(1).filter((_, i) => ready >> i & 1).join(', ') || 'none'}), arMode ${mode} at the end, ` +
+    `kind mismatches ${mismatch}, orphan collects ${orphan}`);
+  for (const ic of IC.slice(1)) {
+    const v = (n: string) => d(before, after, `ar${n}${ic}`);
+    if (v('Collected') > v('Started')) ok = false;
+    lines.push(`  ${ic.padEnd(18)} started ${v('Started')}, collected ${v('Collected')} (${(v('JobUs') / 1000).toFixed(1)} ms moved), ` +
+      `refused ${v('Refused')} (route followed ${v('Active')}), dropped ${v('Dropped')}, shadow ${v('Shadow')}, ` +
+      `sync ${v('SyncN')} plans ${(v('SyncUs') / 1000).toFixed(1)} ms`);
+  }
+  return { ok, lines };
+}
+
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const args = process.argv.slice(2);
   if (args[0] === '--self-check') {
@@ -48,14 +68,24 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
       throw new Error('p10-report self-check failed\n' + r.lines.join('\n'));
     a.p10EarlyRetReplan = 200;
     if (report(b, a).ok) throw new Error('p10-report self-check: early returns above entries must fail');
+    const ab: Counters = { arStartedReplanFromPosition: 5 }, aa: Counters = { arReady: 7, arMode: 1, arStartedReplanFromPosition: 105,
+      arCollectedReplanFromPosition: 90, arJobUsReplanFromPosition: 3400000, arActiveReplanFromPosition: 4, arRefusedReplanFromPosition: 6 };
+    const ar = a10Report(ab, aa);
+    if (!ar.ok || !ar.lines.some(l => l.includes('ReplanFromPosition') && l.includes('started 100, collected 90 (3400.0 ms moved), refused 6 (route followed 4)')))
+      throw new Error('p10-report self-check (A10) failed\n' + ar.lines.join('\n'));
+    aa.arMismatch = 1;
+    if (a10Report(ab, aa).ok) throw new Error('p10-report self-check: a kind mismatch must fail');
     console.log('p10-report self-check ok');
   } else {
     let ok = true;
     for (const f of args) {
       const j = JSON.parse(readFileSync(f, 'utf8'));
-      const r = report(j.before ?? {}, j.after ?? j);
-      console.log(`== ${f}\n${r.lines.join('\n')}`);
-      ok &&= r.ok;
+      const before: Counters = j.before ?? {}, after: Counters = j.after ?? j;
+      // P10 part when P10 ran (or nothing else did), A10 part when its hooks were in place
+      const parts = [(after.p10Ready ?? 0) & 1 || !after.arReady ? report(before, after) : null, after.arReady ? a10Report(before, after) : null]
+        .filter(r => r !== null);
+      console.log(`== ${f}\n${parts.flatMap(r => r.lines).join('\n')}`);
+      ok &&= parts.every(r => r.ok);
     }
     process.exitCode = ok ? 0 : 1;
   }

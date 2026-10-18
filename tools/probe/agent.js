@@ -970,6 +970,9 @@ rpc.exports = {
       'p10CanYieldPlanFromPoint', 'p10CanYieldReplanFromPosition'); // 0.20.0: probe P10 + G10-C (+0x1424..)
     if (c.readS32() >= 39) f.push(...['ObjCap', 'NullFp', 'Slot', 'LocalCap', 'Depth', 'NoActLot', 'LotTbl', 'IdCap', 'NoPlanner',
       'NodeCap', 'NodeCap2'].map(n => `s2Shape${n}`), 's2MaxObjs', 's2MaxLocal', 's2MaxNodes', 's2MaxIds', 's2MaxDepth'); // 0.21.0: S2 shape split (+0x1464..)
+    if (c.readS32() >= 40) f.push('arReady', 'arMode', ...['Started', 'Collected', 'Refused', 'Dropped', 'Shadow', 'Active', 'JobUs',
+      'SyncUs', 'SyncN'].flatMap(n => ['Replan', 'PlanFromPoint', 'ReplanFromPosition'].map(ic => `ar${n}${ic}`)), 'arMismatch',
+      'arOrphan', 'arReserved'); // 0.22.0: design A10 (+0x14A4..0x1523)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
     if (r.version >= 35) { // reason codes: RFB_* in ts3native.cpp (5 = M1Pending, 9 = QueueFull); the log names them

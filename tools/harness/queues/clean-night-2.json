@@ -479,5 +479,90 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-ar-shadow",
+    "note": "Design A10 shadow (0.22.0, counters v40, docs/87 §5-§6): Kinds=7, KindsMode=0: the three Replan-family ICs run every START check, count would-be jobs (arShadow*) and plan synchronously. Pass = game alive, 0 watchdog lines, arReady 7, arMismatch = 0, arOrphan = 0, arStarted* = 0. Read with node tools/harness/p10-report.ts: arShadow vs arRefused/arActive per IC (refusals by reason in the log), arSyncUs per IC (the plan time A10 could move). Needs the A10 ts3fixes (RouteBackoff.cs Replan/PlanFromPoint/ReplanFromPoint hooks) installed in Mods before the run: node tools/setup/install-fixes.ts install --only stutter-fixes from the merged checkout (the queue does not pick a ts3fixes build per job).",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "RouteAsync.Kinds": 7,
+      "RouteAsync.KindsMode": 0
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.a10",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 40,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-ar-ab",
+    "note": "Design A10 A/B (0.22.0): in-load --ab asyncreplan (arMode 1/0 every 2 min, ABBA after a warm-up slice; ignore the first). Mode 1 halves: arCollected* > 0, arMismatch = 0, arOrphan = 0, gate-10 waits (blockKey 0x760BFF) near 0, arSyncUs* and g11PlanUs down; compare total blockUs and iterations/s with the Mode 0 halves; 0 stuck Sims (log only). Re-run P0 after (gains do not add). Needs the A10 ts3fixes (RouteBackoff.cs Replan/PlanFromPoint/ReplanFromPoint hooks) installed in Mods before the run: node tools/setup/install-fixes.ts install --only stutter-fixes from the merged checkout (the queue does not pick a ts3fixes build per job).",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "RouteAsync.Kinds": 7,
+      "RouteAsync.KindsMode": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "asyncreplan",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.a10",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 40,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-ar-ab",
+    "note": "bp-ar-ab in Isla Paradiso (0.22.0): same pass rules; P10 had ReplanFromPosition at 77 ms/s of sim plan time in IP (~38 ms per call), the main target. Needs the A10 ts3fixes (RouteBackoff.cs Replan/PlanFromPoint/ReplanFromPoint hooks) installed in Mods before the run: node tools/setup/install-fixes.ts install --only stutter-fixes from the merged checkout (the queue does not pick a ts3fixes build per job).",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "RouteAsync.Kinds": 7,
+      "RouteAsync.KindsMode": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "asyncreplan",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.a10",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 40,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]

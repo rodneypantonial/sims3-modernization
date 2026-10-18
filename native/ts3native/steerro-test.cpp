@@ -1389,6 +1389,85 @@ int main(int argc, char** argv) {
         k.asyncReady = ready;
         k.g0wReady = 0;
     }
+    // I. design A10 (a10.cpp, docs/87 §6): the four route ICs' bytes, Route_IsActive reads route+0x60 and
+    // Route_StopFollowingRoute's helper clears it; InstallA10 on the game's prologues (refused per IC when a byte differs);
+    // each patched IC called the way Mono calls an internal call (cdecl, hidden result pointer, floats by value) reaches our
+    // hook with its arguments and, with no job, the game's own IC through the trampoline (route manager 0x11D40C4 is NULL in
+    // the mapped image: the IC's own "no manager" path, status 2), stack balanced, result pointer returned. The job queue
+    // itself (kinds, collect rules, D, destroy, random order) runs in selftest TestA10 on fake originals.
+    {
+        assert(Matches((const void*)(uintptr_t)IC_ROUTE_PLAN, kIcPlanPrologue, sizeof(kIcPlanPrologue)));
+        static const u8 kIsActive[] = {0x8B, 0x0D, 0xC4, 0x40, 0x1D, 0x01, 0x85, 0xC9, 0x56, 0x74, 0x2B};
+        assert(Matches((const void*)(uintptr_t)0x0074CFC0, kIsActive, sizeof(kIsActive)));
+        assert(Matches((const void*)(uintptr_t)0x0074CFEA, (const u8*)"\x8A\x5E\x60", 3));          // mov bl,[esi+60h]
+        assert(Matches((const void*)(uintptr_t)0x00753294, (const u8*)"\xC6\x47\x60\x00", 4));      // mov byte [edi+60h],0
+        assert(callsTo(0x0075766C, 0x00753230));  // in IC_Route_StopFollowingRoute 0x757640
+        assert(callsTo(0x007654C8, 0x007641D0) && callsTo(0x007655C3, 0x007642C0) && callsTo(0x0076542C, 0x007642C0));
+        assert(*(const DWORD*)(uintptr_t)0x011D40C4 == 0);
+        wchar_t ini[MAX_PATH];
+        GetTempPathW(MAX_PATH, ini);
+        wcscat_s(ini, L"steerro-test-a10.ini");
+        WritePrivateProfileStringW(L"RouteAsync", L"Kinds", L"7", ini);
+        const LONG ready = k.asyncReady;
+        const IcPlanFn savedIc = g_icPlanOrig;
+        k.asyncReady = 1;
+        g_icPlanOrig = (IcPlanFn)(uintptr_t)IC_ROUTE_PLAN;
+        u8* p3 = (u8*)(uintptr_t)kP10Ic[3];
+        p3[5] = 0xF8;  // ReplanFromPosition's `and esp,-16` changed: that IC alone is refused
+        InstallA10(ini);
+        assert(k.arReady == (kArBuilt & 3) && k.arMode == 1 && p3[0] == 0x55);
+        p3[5] = 0xF0;
+        WritePrivateProfileStringW(L"RouteAsync", L"Kinds", L"4", ini);
+        InstallA10(ini);
+        DeleteFileW(ini);
+        assert(k.arReady == kArBuilt);
+        for (int i = 1; i < 4; i++) {
+            if (!(kArBuilt >> (i - 1) & 1)) continue;
+            const u8* e = (const u8*)(uintptr_t)kP10Ic[i];
+            assert(e[0] == 0xE9 && kP10Ic[i] + 5 + *(const LONG*)(e + 1) == (DWORD)(uintptr_t)kArHooks[i]);
+            assert(memcmp(g_arOrig[i], kP10Pro[i], 6) == 0);
+        }
+        static u8 res[0x48];
+        static DWORD iEsp0, iEsp1, iOut, iFn;
+        static float fx = 1.5f, fy = -2.0f, fz = 3.25f;
+        for (int i = 1; i < 4; i++) {
+            if (!(kArBuilt >> (i - 1) & 1)) continue;
+            memset(res, 0xCC, sizeof(res));
+            iFn = kP10Ic[i];
+            if (i == 1) {
+                __asm {
+                    mov iEsp0, esp
+                    push 0x25000077
+                    push offset res
+                    call iFn
+                    add esp, 8
+                    mov iOut, eax
+                    mov iEsp1, esp
+                }
+            } else {
+                __asm {
+                    mov iEsp0, esp
+                    push fz
+                    push fy
+                    push fx
+                    push 0x25000077
+                    push offset res
+                    call iFn
+                    add esp, 20
+                    mov iOut, eax
+                    mov iEsp1, esp
+                }
+            }
+            assert(iEsp0 == iEsp1 && iOut == (DWORD)(uintptr_t)res && *(const DWORD*)res == 2 && *(const DWORD*)(res + 4) == 0);
+            assert(k.arSyncN[i - 1] == 1 && k.arStarted[i - 1] == 0);
+        }
+        printf("I: A10 detours on the game's three IC prologues (refused on a changed byte); IC calls through them reach the "
+               "hook and, with no job, the game's IC via the trampoline (status 2, stack balanced); Route_IsActive / "
+               "route+0x60 bytes and the start-point call edges match\n");
+        k.asyncReady = ready;
+        g_icPlanOrig = savedIc;
+        memset(&k.arReady, 0, sizeof(LONG) * 32);
+    }
     printf("visitor branches: masked %ld, leaf %ld, children %ld\n", g_srVisitKind[0], g_srVisitKind[1], g_srVisitKind[2]);
     printf("steerro-test ok\n");
     return 0;

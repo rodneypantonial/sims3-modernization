@@ -63,13 +63,15 @@ static void InstallP10(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     if (!GetPrivateProfileIntW(L"ProbeP10", L"Enabled", 0, ini)) { Log("probe P10 off (Enabled=0)"); return; }
     if (!k.rgEnforce || !k.asyncReady || !g_icPlanOrig) { Log("SKIP probe P10: needs [RouteGate] Enforce=1 with the async path"); return; }
+    // an IC with an A10 collect detour (a10.cpp, installed first) tags itself: no stub there
+    auto a10 = [&k](int i) { return (k.arReady >> (i - 1) & 1) != 0; };
     for (int i = 1; i < 4; i++)
-        if (!Matches((const void*)(uintptr_t)kP10Ic[i], kP10Pro[i], sizeof(kP10Pro[i]))) {
+        if (!a10(i) && !Matches((const void*)(uintptr_t)kP10Ic[i], kP10Pro[i], sizeof(kP10Pro[i]))) {
             Log("SKIP probe P10: %s 0x%08X bytes differ, nothing hooked", kP10Name[i], kP10Ic[i]);
             return;
         }
     for (int i = 1; i < 4; i++)
-        if (!(g_p10Tramp[i] = InstallDetour(kP10Name[i], kP10Ic[i], kP10Pro[i], sizeof(kP10Pro[i]), (void*)kP10Stubs[i]))) {
+        if (!a10(i) && !(g_p10Tramp[i] = InstallDetour(kP10Name[i], kP10Ic[i], kP10Pro[i], sizeof(kP10Pro[i]), (void*)kP10Stubs[i]))) {
             Log("FAIL probe P10: %s detour (stubs installed so far stay pass-through)", kP10Name[i]);
             return;
         }
