@@ -68,3 +68,9 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-ar-ab | 06:46 (14:46) | 2.7 | **FAIL** | cycle.ts --save exit 1 | - | ? -> ? | - | Design A10 A/B (0.22.0): in-load --ab asyncreplan (arMode 1/0 every 2 min, ABBA after a warm-up slice; ignore the first). Mode 1 halves: arCollected* > 0, arMismatch = 0, arOrphan = 0, gate-10 waits (blockKey 0x760BFF) near 0, arSyncUs* and g11PlanUs down; compare total blockUs and iterations/s with the Mode 0 halves; 0 stuck Sims (log only). Re-run P0 after (gains do not add). Needs the A10 ts3fi |
+
+## 2026-10-18T06:49 UTC, build 4a140d2, jobs bp-slotro-ab
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
