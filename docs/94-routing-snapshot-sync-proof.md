@@ -742,7 +742,7 @@ Built 2026-10-18, offline only; not run in the game. Code: `native/ts3native/sna
 | `20` | invalidate all |
 | `21` / `22` | query (low / high): answer 1 when the native table of that lot is valid in the current native epoch |
 
-Adapter for ts3fixes (not built; ~30-60 min on the managed side): at a route START, for each lot it mirrors, query `21`/`22`. On 0 it calls `DoorMirror.GetLotDoors(lot, out epoch)`; when the answer is not null it sends `1`, `2`, then per record `3`-`16`, then `17`. A null answer sends nothing, so the lot stays invalid. The native side invalidates at the world epoch and at the build/buy exit IC; ts3fixes keeps its own `Invalidate` for `ImportContent`. P4's native reader `SpDoorFind(lot, owner id)` answers only for a valid lot of the current epoch. An owner id with no record is unknown and takes the guard path, never Anybody (I-105-32).
+Adapter for ts3fixes (built 2026-10-18, offline only; mapping and tests in docs/105 §10.5 "Native binding"; differences: it sends `16` once per lot right after `2`, and on a 0 answer it drops its own cached lot before the read): at a route START, for each lot it mirrors, query `21`/`22`. On 0 it calls `DoorMirror.GetLotDoors(lot, out epoch)`; when the answer is not null it sends `1`, `2`, then per record `3`-`16`, then `17`. A null answer sends nothing, so the lot stays invalid. The native side invalidates at the world epoch and at the build/buy exit IC; ts3fixes keeps its own `Invalidate` for `ImportContent`. P4's native reader `SpDoorFind(lot, owner id)` answers only for a valid lot of the current epoch. An owner id with no record is unknown and takes the guard path, never Anybody (I-105-32).
 
 **Checks [offline]:**
 
@@ -767,7 +767,7 @@ The fake world's writers are stand-ins with the game's layouts (only the rasteri
 - The per-lot strategy (design agent) plugged into `SpLotStrategy`.
 - The cut moves into the async START handshake with the request's lot set, and the START forces first use, `ApplyPendingUpdates` and the deferred flushes.
 - The shoreline trees, if the G search reads them.
-- The ts3fixes door adapter above.
+- The ts3fixes door adapter above is built (docs/105 §10.5); P4 adds the reader and the request's lot set.
 - The search on the copy, and K3/K4.
 
 Effort: this build took about 3 h of session time. Left in P3: the two audit jobs (2 x 10 min) and their report.

@@ -15,7 +15,9 @@ namespace Ts3Fixes
     // - DoorMirror.GetLotDoors(lotId, out epoch): the lot's door records, built at the first ask after an invalidation;
     //   null = the lot is invalid (switch off, lot gone, or a door that cannot be read): take the guard path.
     // - DoorMirror.Invalidate(lotId) / InvalidateAll(): for the native invalidation sources (docs/76 load epoch 5, 7, 9,
-    //   0x0A, lot added 0x0D, lot bounds 0x0F, build/buy exit). The binding to the native export is pending (§10.5).
+    //   0x0A, lot added 0x0D, lot bounds 0x0F, build/buy exit); both are also sent to ts3native (channel codes 18-20).
+    // - DoorMirror.SyncRoute: the native binding (docs/94 §14): at each plan, the start and goal lots are pushed over the
+    //   GetOption2 door channel when ts3native's table of that lot is not valid (DoorChannel in DoorMirrorCore.cs).
     // - A postfix on CommonDoor.ImportContent (every door subclass chains to it, incl. the closed ElectronicGate) marks
     //   the door's lot invalid after the import wrote mLockType, which raises no lock event (docs/105 §10.1).
     // A door with no bound managed target is not in the lot's managed object query, so the native side must treat a
@@ -48,9 +50,51 @@ namespace Ts3Fixes
                 return r;
             }
 
-            public static void Invalidate(ulong lotId) { sTable.Invalidate(lotId); PatchCounters()[103]++; }
+            // Also sent to ts3native (channel codes 18-20), whatever the switch says: cheap, rare, and a native table filled
+            // while the switch was on never outlives a managed invalidation. Without ts3native the game answers false.
+            public static void Invalidate(ulong lotId) { sTable.Invalidate(lotId); PatchCounters()[103]++; DoorChannel.Invalidate(lotId, sSend); }
 
-            public static void InvalidateAll() { sTable.InvalidateAll(); PatchCounters()[103]++; }
+            public static void InvalidateAll() { sTable.InvalidateAll(); PatchCounters()[103]++; DoorChannel.InvalidateAll(sSend); }
+
+            // Native binding (docs/94 §14 adapter): at a plan's start (Route.Plan and the Replan family), for the start
+            // lot and the goal lot, ask ts3native whether its table of that lot is valid; when not, push a fresh read
+            // (DoorChannel.Sync). start Invalid = the follower's position. Lot 0 (no lot) and a missing goal are skipped.
+            // shortcut: start and primary goal lot only (docs/94 §11.2: transit lots are known only after the world search);
+            // add P4's request lot set when the native START handshake carries it.
+            internal static void SyncRoute(ScriptCore.Route r, Vector3 start)
+            {
+                if (!ShortcutOn("doormirror")) return;
+                try
+                {
+                    if (start == Vector3.Invalid)
+                    {
+                        IScriptProxy proxy = r.Follower;
+                        GameObject g = proxy != null ? proxy.Target as GameObject : null;
+                        if (g == null) return;
+                        start = g.Position;
+                    }
+                    LotLocation loc = default(LotLocation);
+                    ulong a = World.GetLotLocation(start, ref loc);
+                    Vector3 dest = r.GetApproximateOriginalDestination();
+                    ulong b = dest == Vector3.Invalid || dest == Vector3.Origin ? 0 : World.GetLotLocation(dest, ref loc);
+                    Sync(a);
+                    if (b != a) Sync(b);
+                }
+                catch (Exception) { } // a failed sync pushes nothing: the lot stays invalid natively (guard path)
+            }
+
+            static void Sync(ulong lotId)
+            {
+                if (lotId == 0) return;
+                int built = sTable.Builds, refused = sTable.Refused;
+                DoorChannel.Sync(lotId, sTable, sRead, sSend);
+                int[] c = PatchCounters();
+                c[104] += sTable.Builds - built;
+                c[105] += sTable.Refused - refused;
+            }
+
+            // one channel message: GetOption2 on a handle-0 route (RouteBackoff.cs MayYield's probe; the handle is ignored)
+            static readonly DoorChannel.Sender sSend = delegate(ulong o) { return sYieldProbe.GetOption2((Route.RouteOption2)o); };
 
             // Every CommonDoor on the lot (Lot.GetObjects, the native lot object query); false on the first door that is
             // gone or whose lock state cannot be mirrored (DoorRecord.Make).

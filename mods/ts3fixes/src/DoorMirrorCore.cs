@@ -101,4 +101,63 @@ namespace Ts3Fixes
             Invalidations++;
         }
     }
+
+    // Encoder for the ts3native door channel (docs/94 §14, decoder SpDoorMsg in native/ts3native/snap.cpp): one
+    // Route.GetOption2 call per message, RouteOption2 bits 63 + 58 set, the code in bits 48-55 and a 32-bit value in
+    // bits 0-31 (native sees optHi = 0x84000000 | code << 16, optLo = value). Answer true = accepted. Without
+    // ts3native the game answers false for every message, so Query reports "no channel" and nothing is pushed.
+    public static class DoorChannel
+    {
+        public const int kLotLo = 1, kLotHi = 2, kObjLo = 3, kObjHi = 4, kKind = 5, kLock = 6, kOwnerLo = 7, kOwnerHi = 8,
+            kHhLo = 9, kHhHi = 10, kOneWay = 11, kRoomA = 12, kRoomB = 13, kListLo = 14, kListHi = 15, kEpoch = 16, kEnd = 17,
+            kInvLo = 18, kInvHi = 19, kInvAll = 20, kQueryLo = 21, kQueryHi = 22;
+        public const ulong kBits = 0x8400000000000000UL;
+
+        public delegate bool Sender(ulong option); // one GetOption2 call with this RouteOption2 value
+
+        public static ulong Option(int code, uint value) { return kBits | (ulong)(uint)code << 48 | value; }
+
+        static bool Pair(Sender s, int loCode, ulong v) { return s(Option(loCode, (uint)v)) && s(Option(loCode + 1, (uint)(v >> 32))); }
+
+        // 1 = ts3native's table of the lot is valid in its current epoch, 0 = not valid, -1 = no channel (the low half,
+        // which ts3native always accepts, was refused: no ts3native, or a build without the door channel)
+        public static int Query(ulong lot, Sender s)
+        {
+            if (!s(Option(kQueryLo, (uint)lot))) return -1;
+            return s(Option(kQueryHi, (uint)(lot >> 32))) ? 1 : 0;
+        }
+
+        // The lot's records: open (clears the native lot), epoch, per door its fields and owner list, then END with the
+        // count, which ts3native checks before it marks the lot valid. False at the first refused message (lot stays invalid).
+        public static bool Push(ulong lot, DoorRecord[] doors, uint epoch, Sender s)
+        {
+            if (!Pair(s, kLotLo, lot) || !s(Option(kEpoch, epoch))) return false; // epoch once per lot, so an empty lot has one too
+            foreach (DoorRecord d in doors)
+            {
+                if (!Pair(s, kObjLo, d.ObjectId) || !s(Option(kKind, (uint)d.Kind)) || !s(Option(kLock, d.LockType))
+                    || !Pair(s, kOwnerLo, d.LockOwnerId) || !Pair(s, kHhLo, d.LockOwnerHouseholdId) || !s(Option(kOneWay, (uint)d.OneWayRoom))
+                    || !s(Option(kRoomA, (uint)d.RoomA)) || !s(Option(kRoomB, (uint)d.RoomB))) return false;
+                foreach (ulong id in d.OwnerList) if (!Pair(s, kListLo, id)) return false;
+            }
+            return s(Option(kEnd, (uint)doors.Length));
+        }
+
+        public static bool Invalidate(ulong lot, Sender s) { return Pair(s, kInvLo, lot); }
+
+        public static bool InvalidateAll(Sender s) { return s(Option(kInvAll, 0)); }
+
+        // The adapter step for one lot at a route START: ask ts3native; when its table of the lot is not valid, drop our
+        // cached records too (ts3native also invalidates on what our table never hears: world epochs, the door lock
+        // event, build/buy exit) and push a fresh read. A refused read pushes nothing, so the lot stays invalid there.
+        // Returns -1 no channel, 1 already valid, 0 nothing pushed, 2 pushed.
+        public static int Sync(ulong lot, DoorMirrorTable table, DoorMirrorTable.LotReader read, Sender s)
+        {
+            int q = Query(lot, s);
+            if (q != 0) return q;
+            table.Invalidate(lot);
+            uint epoch;
+            DoorRecord[] d = table.Get(lot, read, out epoch);
+            return d != null && Push(lot, d, epoch, s) ? 2 : 0;
+        }
+    }
 }
