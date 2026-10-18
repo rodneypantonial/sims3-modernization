@@ -19,11 +19,29 @@
 // sites, [ProbeValues] entries and call sites) is counted from inside that stub (g_snQl, g_snRg, g_snPv); else we own it.
 // shortcut: the lot is known only for leaves that take it as an argument (snStartUnknown counts STARTs with other writes);
 // resolving footprint -> lot belongs to P3, where the cut needs it anyway.
+//
+// P1b (0.27.0, counters v48, docs/94 §11.6-§11.7, §15), still observe only:
+// - Six more source frames for the §11.6 unattributed families (rows SN_F0..): Lot PlatformManager refresh 0xB57F20,
+//   UserToolWorldObject TryDrop 0xD442B0, FootprintComp_TreeInit 0x948F30 (its one call, 0x95EFF2 in TreeComponent_Create),
+//   lazy terrain footprints RoutingWorld_SurfaceAtPoint 0x834B80, the off-screen road plan 0xC7BF70 and
+//   LotQuadTree_FlushDeferred 0x666A40. A frame is pushed only when the stub is ours: at a site another stub owns (0x666A40
+//   with [ProbeValues] on) a pushed return address would change the owner's caller keys, so there it only counts. The
+//   design D drain (discourage.cpp, g_discDraining) is a source of its own and wins over any frame. W6 hits with no source
+//   are "cache fills" (lazy polygon caches, not input changes) and leave the unattributed total; the rest go into a
+//   64-key table keyed by leaf, return address and the next frame above it.
+// - Design B records (§11.4 step 2: one per logical change) with 1-s buckets, the record bookkeeping time, and on sim W1 hits
+//   a clone-equivalent copy of the footprint (0x44 bytes, level 0 polygon cache entry and its polygons) into a scratch ring,
+//   timed and counted in bytes. Records inside a rebase IC frame (portal ICs, build/buy exit, world ICs) count as suppressed.
+// - The lot of each sim LotGraph_Build (W4, a rebase in design B) is copied once with P3's canonical SpBuildLot at the next
+//   START and timed (rebase copy cost, G1 check 4).
+// shortcut: W4's own nested records are not suppressed (W4 is a [RouteGate] site, no frame of ours there), so the record
+// rate is an upper bound by the leaves of 0.12-0.18 lot builds/s; frame W4 when P3 owns the recorder.
 
 enum { SL_W1, SL_W2, SL_W3, SL_W4, SL_W5, SL_W6, SL_FPCORE, SL_PRIVATE, SL_FPREMOVE, SL_LOTREMOVEFP, SL_REMOVELOT,
        SL_APPLYLOT, SL_RESTORE, SL_GRIDADD, SL_GRIDREMOVE, SL_HIGHCOST, SL_MARKREMOVE, SL_GBUILD, SL_BLEND, SL_N, SL_SRC = 0xFF };
-enum { SRC_NONE, SRC_IC, SRC_WEV, SRC_OBJ, SRC_FPEN, SRC_N };
-static const int SN_N = 32, SN_G0 = 24, SN_WEV = 30, SN_FPEN = 31;
+enum { SRC_NONE, SRC_IC, SRC_WEV, SRC_OBJ, SRC_FPEN, SRC_N,  // v46 columns (snSrc)
+       SRC_PLATFORM = SRC_N, SRC_USERTOOL, SRC_TREEINIT, SRC_TERRAIN, SRC_ROADPLAN, SRC_FLUSH, SRC_DRAIN, SRC_N2 };  // v48 (snSrc2)
+static const int SN_N = 38, SN_G0 = 24, SN_WEV = 30, SN_FPEN = 31, SN_F0 = 32;
 static const int SN_IC_N = 39, SN_IC_START = 35, SN_OBJ_N = 8;
 // lot: 1 = lot pointer in argument `arg` (key at +0x48/+0x4C, NULL = lot 0), 2 = lot id in arguments arg, arg + 1
 struct SnSite { DWORD at; u8 len; u8 pro[10]; DWORD target; u8 leaf; u8 lot; u8 arg; const char* name; };
@@ -63,6 +81,13 @@ static const SnSite kSn[SN_N] = {
     {0x00C62AC0, 8, {0x83, 0xEC, 0x18, 0x83, 0x7C, 0x24, 0x24, 0x04}, 0, SL_BLEND, 0, 0, "TerrainData_ReloadJob"},
     {0x0078F2B0, 7, {0x83, 0xEC, 0x44, 0x8B, 0x44, 0x24, 0x4C}, 0, SL_SRC, 0, 0, "World_FireEvent"},
     {0x00947590, 5, {0x53, 0x8A, 0x5C, 0x24, 0x08}, 0, SL_SRC, 0, 0, "Footprint_SetEnabled"},
+    // P1b frames (arg = source); prologues and the call edge checked on the Steam 1.67 exe, no branch into the stolen bytes
+    {0x00B57F20, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, 0, SL_SRC, 0, SRC_PLATFORM, "Lot PlatformManager footprint refresh"},
+    {0x00D442B0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, 0, SL_SRC, 0, SRC_USERTOOL, "UserToolWorldObject TryDrop"},
+    {0x0095EFF2, 5, {}, 0x00948F30, SL_SRC, 0, SRC_TREEINIT, "FootprintComp_TreeInit from TreeComponent_Create"},
+    {0x00834B80, 6, {0x81, 0xEC, 0x80, 0x00, 0x00, 0x00}, 0, SL_SRC, 0, SRC_TERRAIN, "RoutingWorld_SurfaceAtPoint (lazy terrain)"},
+    {0x00C7BF70, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, 0, SL_SRC, 0, SRC_ROADPLAN, "World_FindPlaceOnRoadOffScreen"},
+    {0x00666A40, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF8}, 0, SL_SRC, 0, SRC_FLUSH, "LotQuadTree_FlushDeferred"},
 };
 
 // IC binding table {fn, name} slots (tools/internal-calls-map.ts layout; slot = address of fn), expected fn checked first
@@ -202,10 +227,166 @@ static void SnStart() {  // sim, at a route IC entry: close the window since the
     if (full) k.snSetFull++;
 }
 
+// sim thread only: the drain runs on the owner (sim) thread and replays the game's own Add/Remove outside any IC frame
 static int SnSource(const SnThread& t, int* idx) {
-    if (t.n) { *idx = t.f[t.n - 1].idx; return t.f[t.n - 1].src; }
     *idx = 0;
+    if (g_discDraining) return SRC_DRAIN;
+    if (t.n) { *idx = t.f[t.n - 1].idx; return t.f[t.n - 1].src; }
     return t.objDepth > 0 ? SRC_OBJ : SRC_NONE;
+}
+
+// --- P1b: design B records (docs/94 §11.4 step 2), per-second buckets, recorder-equivalent cost ---
+enum { RK_W1, RK_W2, RK_W3, RK_W5, RK_GRIDADD, RK_GRIDREMOVE, RK_HCADD, RK_HCREMOVE, RK_RBIT, RK_LOCKKEY, RK_PORTAL, RK_SUPPRESSED, RK_N };
+static int SnRecKind(int leaf) {
+    switch (leaf) {
+        case SL_W1: return RK_W1;
+        case SL_W2: return RK_W2;
+        case SL_W3: return RK_W3;
+        case SL_W5: return RK_W5;
+        case SL_GRIDADD: return RK_GRIDADD;
+        case SL_GRIDREMOVE: return RK_GRIDREMOVE;
+        case SL_HIGHCOST: return RK_HCADD;
+        case SL_MARKREMOVE: return RK_HCREMOVE;
+        case SL_APPLYLOT: case SL_RESTORE: return RK_RBIT;
+        default: return -1;  // W4 and W6 and the footprint/lot leaves above W1/W2 are not records
+    }
+}
+static bool SnRebaseIc(int ic) { return (ic >= 4 && ic <= 11) || ic == 22 || (ic >= 29 && ic <= 33); }
+static bool SnInRebase(const SnThread& t) {
+    for (int i = 0; i < t.n; i++) if (t.f[i].src == SRC_IC && SnRebaseIc(t.f[i].idx)) return true;
+    return false;
+}
+
+static LARGE_INTEGER g_snQpf;
+static LONG SnUs(unsigned __int64 ticks) {
+    if (!g_snQpf.QuadPart) QueryPerformanceFrequency(&g_snQpf);
+    return (LONG)(ticks * 1000000 / (unsigned __int64)g_snQpf.QuadPart);
+}
+
+static unsigned __int64 g_snRecSec, g_snRecTicks;  // under g_snLotLock
+static LONG g_snRecCur;
+static ULONGLONG(WINAPI* g_snNowMs)() = GetTickCount64;  // selftest steps the clock
+static void SnRecClose(unsigned __int64 sec) {
+    Ts3nCounters& k = ts3native_counters;
+    static const LONG kTop[8] = {0, 250, 500, 1000, 2000, 5000, 10000, 0x7FFFFFFF};
+    if (g_snRecSec) {
+        k.snRecSec[SnBin(g_snRecCur, kTop, 8)]++;
+        if (g_snRecCur > k.snRecMaxSec) k.snRecMaxSec = g_snRecCur;
+        if (sec > g_snRecSec + 1) k.snRecSec[0] += (LONG)min(sec - g_snRecSec - 1, (unsigned __int64)86400);  // seconds with none
+    }
+    g_snRecSec = sec;
+    g_snRecCur = 0;
+}
+static void SnRecord(int kind, bool suppressed) {
+    LARGE_INTEGER t0, t1;
+    QueryPerformanceCounter(&t0);
+    Ts3nCounters& k = ts3native_counters;
+    SnLotLock();
+    const unsigned __int64 sec = g_snNowMs() / 1000;
+    if (sec != g_snRecSec) SnRecClose(sec);
+    if (suppressed) k.snRec[RK_SUPPRESSED]++;
+    else { k.snRec[kind]++; g_snRecCur++; }
+    QueryPerformanceCounter(&t1);
+    g_snRecTicks += (unsigned __int64)(t1.QuadPart - t0.QuadPart);
+    k.snRecUs = SnUs(g_snRecTicks);
+    SnLotUnlock();
+}
+
+// sim W1 (LotQuadTree_ApplyInsert, thiscall Q, arg 1 = footprint [verified 0x665C58]): what an insert record would copy.
+// Footprint 0x44 bytes, the level 0 cache entry [fp+0x38] (0x24 bytes, verified 0x80E5B9), and its polygon vector
+// (+0/+4, 16-byte elements whose +0 is a heap block, verified 0x61EE20; element +4 = block end [inferred]).
+// shortcut: level 0 only and no forced polygon build (§11.4 would run EnsureAllPolygons first); upgrade if G1 check 3 is close.
+static u8 g_snScratch[1 << 16];
+static DWORD g_snScrAt;
+static unsigned __int64 g_snCloneTicks;  // sim thread only
+static DWORD SnScratch(const void* p, DWORD n) {
+    if (n > sizeof(g_snScratch)) n = sizeof(g_snScratch);
+    if (g_snScrAt + n > sizeof(g_snScratch)) g_snScrAt = 0;
+    memcpy(g_snScratch + g_snScrAt, p, n);
+    g_snScrAt += n;
+    return n;
+}
+static void SnCloneProbe(const u8* fp) {
+    Ts3nCounters& k = ts3native_counters;
+    if (!fp) return;
+    LARGE_INTEGER t0, t1;
+    QueryPerformanceCounter(&t0);
+    DWORD bytes = 0;
+    __try {
+        bytes += SnScratch(fp, 0x44);
+        const u8* lv = *(const u8* const*)(fp + 0x38);
+        if (lv) {
+            bytes += SnScratch(lv, 0x24);
+            const u8* b = *(const u8* const*)lv;
+            const u8* e = *(const u8* const*)(lv + 4);
+            for (int i = 0; b && e > b && b + 16 <= e && i < 256; b += 16, i++) {
+                bytes += SnScratch(b, 16);
+                const u8* vb = *(const u8* const*)b;
+                const u8* ve = *(const u8* const*)(b + 4);
+                if (vb && ve > vb) bytes += SnScratch(vb, (DWORD)min(ve - vb, 4096));
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { k.snCloneFault++; return; }
+    QueryPerformanceCounter(&t1);
+    g_snCloneTicks += (unsigned __int64)(t1.QuadPart - t0.QuadPart);
+    k.snCloneUs = SnUs(g_snCloneTicks);
+    k.snCloneN++;
+    static DWORD bytesLow;  // bytes below 1 KB carried into the next probe
+    bytesLow += bytes;
+    k.snCloneBytesK += (LONG)(bytesLow >> 10);
+    bytesLow &= 1023;
+    if ((LONG)bytes > k.snCloneMaxBytes) k.snCloneMaxBytes = (LONG)bytes;
+}
+
+// rebase copy cost (G1 check 4): the lot of a sim LotGraph_Build, copied once at the next START (sim thread only)
+static LONG SpProbeLotCopy(unsigned __int64 key, LONG* us);  // snap.cpp
+static unsigned __int64 g_snCopyKey;
+static bool g_snCopyPending;
+static void SnLotCopyProbe() {
+    Ts3nCounters& k = ts3native_counters;
+    g_snCopyPending = false;
+    LONG us = 0;
+    const LONG bytes = SpProbeLotCopy(g_snCopyKey, &us);
+    if (bytes <= 0) { k.snLotCopyFault++; return; }
+    static const LONG kTop[8] = {100, 250, 500, 1000, 2000, 5000, 10000, 0x7FFFFFFF};
+    k.snLotCopyN++;
+    k.snLotCopyUs[SnBin(us, kTop, 8)]++;
+    Max(&k.snLotCopyMaxUs, us);
+    Max(&k.snLotCopyMaxKB, bytes >> 10);
+}
+
+// --- P1b: unattributed caller table (64 keys: leaf, return address, next frame) ---
+static DWORD g_snTextLo, g_snTextHi;  // the exe's first section (code); the selftest points it at its own
+static void SnTextInit() {
+    const u8* b = (const u8*)GetModuleHandleW(NULL);
+    const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(b + ((const IMAGE_DOS_HEADER*)b)->e_lfanew);
+    const IMAGE_SECTION_HEADER* s = IMAGE_FIRST_SECTION(nt);
+    g_snTextLo = (DWORD)(uintptr_t)(b + s->VirtualAddress);
+    g_snTextHi = g_snTextLo + s->Misc.VirtualSize;
+}
+// a return address: inside the code section and right after a call (E8 rel32, FF /2 reg, [reg+disp8], [disp32]/[reg+disp32])
+static bool SnIsRet(DWORD v) {
+    if (v < g_snTextLo + 8 || v >= g_snTextHi) return false;
+    const u8* p = (const u8*)(uintptr_t)v;
+    return p[-5] == 0xE8 || (p[-2] == 0xFF && (p[-1] & 0xF8) == 0xD0) || (p[-3] == 0xFF && (p[-2] & 0xF8) == 0x50) ||
+           (p[-6] == 0xFF && ((p[-5] & 0xF8) == 0x90 || p[-5] == 0x15));
+}
+// heuristic: the first return address above the leaf's own (frame sizes are not known per caller)
+static DWORD SnNextRet(const DWORD* slot) {
+    for (int j = 1; j <= 32; j++) if (SnIsRet(slot[j])) return slot[j];
+    return 0;
+}
+static void SnUaNote(int leaf, const DWORD* slot) {  // sim thread only: no interlocked insert
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD ret = slot[0];
+    const LONG key = (LONG)((DWORD)leaf << 24 | (ret < 0x01000000 ? ret : 0x00FFFFFF));
+    const LONG next = (LONG)SnNextRet(slot);
+    int j = 0;
+    while (j < 64 && k.snUa2Key[j] && !(k.snUa2Key[j] == key && k.snUa2Next[j] == next)) j++;
+    if (j == 64) { k.snUa2Other++; return; }
+    k.snUa2Key[j] = key;
+    k.snUa2Next[j] = next;
+    k.snUa2N[j]++;
 }
 
 static bool SnLot(const SnSite& s, const DWORD* slot, unsigned __int64* key) {
@@ -292,6 +473,12 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
         if (cls == 0) SnPush(t, slot, SRC_FPEN, 0);
         return;
     }
+    if (s.leaf == SL_SRC) {  // P1b frames: a frame only at our own stub (see the header)
+        if (cls != 0) return;
+        k.snFrameCalls[i - SN_F0]++;
+        if (g_snJmp[i]) SnPush(t, slot, s.arg, 0);
+        return;
+    }
     const int leaf = s.leaf;
     if (leaf == SL_BLEND && slot[3] != 4) return;  // the job's other phases (cmp [esp+0x24],4 at 0xC62AC3)
     InterlockedIncrement(&k.snLeaf[leaf][cls]);
@@ -304,31 +491,42 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
     unsigned __int64 key = 0;
     const bool known = SnLot(s, slot, &key);
     SnMark(known, key);
+    const int rk = SnRecKind(leaf);
+    if (rk >= 0 && cls != 1) SnRecord(rk, cls == 0 && SnInRebase(t));  // the route worker's writes go to its clone in design B
     if (cls != 0) return;
+    if (leaf == SL_W1) SnCloneProbe((const u8*)(uintptr_t)slot[1]);
+    if (leaf == SL_W4 && !g_snCopyPending) {  // W4 arg 1 = the lot graph = lot table node + 0x10 (snap.cpp SpRefNote)
+        DWORD lo, hi;
+        const u8* node = (const u8*)(uintptr_t)slot[1] - 0x10;
+        if (slot[1] && PvRead(node, &lo) && PvRead(node + 4, &hi)) { g_snCopyKey = (unsigned __int64)hi << 32 | lo; g_snCopyPending = true; }
+    }
     int idx;
     const int src = SnSource(t, &idx);
-    InterlockedIncrement(&k.snSrc[leaf][src]);
+    InterlockedIncrement(src < SRC_N ? &k.snSrc[leaf][src] : &k.snSrc2[leaf][src - SRC_N]);
     if (src == SRC_IC) InterlockedIncrement(&k.snIcWrites[idx]);
     if (src != SRC_NONE) return;
+    if (leaf == SL_W6) { k.snCacheFill++; return; }  // a reader filling a lazy polygon cache, not an input change
     InterlockedIncrement(&k.snUnattributed);
-    const LONG ret = (LONG)slot[0];  // the leaf's caller; only the sim gets here, so the table needs no interlocked insert
-    int j = 0;
-    while (j < 16 && k.snUaKey[j] && k.snUaKey[j] != ret) j++;
-    if (j == 16) { InterlockedIncrement(&k.snUaOther); return; }
-    k.snUaKey[j] = ret;
-    InterlockedIncrement(&k.snUaN[j]);
+    SnUaNote(leaf, slot);
 }
 
 static void __cdecl SnIcEnter(int i, DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
     InterlockedIncrement(&k.snIc[i]);
     const DWORD tid = GetCurrentThreadId();
-    if (!RgIsSim(tid)) { InterlockedIncrement(&k.snIcOffSim); return; }
+    const bool sim = RgIsSim(tid);
     SnThread& t = t_sn;
-    SnDrop(t, slot);
+    if (sim) SnDrop(t, slot);
+    // inline writers record the new value from the slot shim (design B): lock keys 0-3, portal cost/flags/lock/ocean 12-15
+    if (i <= 3 || (i >= 12 && i <= 15)) SnRecord(i <= 3 ? RK_LOCKKEY : RK_PORTAL, sim && SnInRebase(t));
+    if (!sim) { InterlockedIncrement(&k.snIcOffSim); return; }
     if (t.objDepth) { k.snObjOpenAtIc++; t.objDepth = 0; }  // a chain that stopped before our tail node
     SpIcNote(i);
-    if (i >= SN_IC_START) { SnStart(); SpStart(); }
+    if (i >= SN_IC_START) {
+        SnStart();
+        SpStart();
+        if (g_snCopyPending) SnLotCopyProbe();
+    }
     SnPush(t, slot, SRC_IC, i);
 }
 
@@ -337,11 +535,12 @@ static void __cdecl SnIcEnter(int i, DWORD* slot) {
 SN_STUB(0) SN_STUB(1) SN_STUB(2) SN_STUB(3) SN_STUB(4) SN_STUB(5) SN_STUB(6) SN_STUB(7) SN_STUB(8) SN_STUB(9) SN_STUB(10)
 SN_STUB(11) SN_STUB(12) SN_STUB(13) SN_STUB(14) SN_STUB(15) SN_STUB(16) SN_STUB(17) SN_STUB(18) SN_STUB(19) SN_STUB(20)
 SN_STUB(21) SN_STUB(22) SN_STUB(23) SN_STUB(24) SN_STUB(25) SN_STUB(26) SN_STUB(27) SN_STUB(28) SN_STUB(29) SN_STUB(30)
-SN_STUB(31)
+SN_STUB(31) SN_STUB(32) SN_STUB(33) SN_STUB(34) SN_STUB(35) SN_STUB(36) SN_STUB(37)
 static void (*const kSnStubs[SN_N])() = {
     SnStub0, SnStub1, SnStub2, SnStub3, SnStub4, SnStub5, SnStub6, SnStub7, SnStub8, SnStub9, SnStub10, SnStub11, SnStub12,
     SnStub13, SnStub14, SnStub15, SnStub16, SnStub17, SnStub18, SnStub19, SnStub20, SnStub21, SnStub22, SnStub23, SnStub24,
-    SnStub25, SnStub26, SnStub27, SnStub28, SnStub29, SnStub30, SnStub31};
+    SnStub25, SnStub26, SnStub27, SnStub28, SnStub29, SnStub30, SnStub31, SnStub32, SnStub33, SnStub34, SnStub35, SnStub36,
+    SnStub37};
 
 #define SN_IC(i) static __declspec(naked) void SnIc##i() { __asm pushad __asm pushfd __asm lea eax, [esp + 36] \
     __asm push eax __asm push i __asm call SnIcEnter __asm add esp, 8 __asm popfd __asm popad __asm jmp dword ptr [g_snIcOrig + i * 4] }
@@ -404,6 +603,7 @@ static bool ApplyRouteSnap(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"RouteSnap", L"Count", 0, ini) && !GetPrivateProfileIntW(L"RouteSnap", L"Enabled", 0, ini)) { Log("route snapshot counters off (Count=0)"); return false; }
     Ts3nCounters& k = ts3native_counters;
     memcpy(g_snIc, kSnIcDef, sizeof(g_snIc));
+    SnTextInit();
     for (int i = 0; i < SN_N; i++) {
         const int r = SnInstallAt(i, kSn[i].at, kSn[i].target);
         if (r == 1) k.snHooks++; else if (r == 2) k.snShared++; else k.snSkipped++;
