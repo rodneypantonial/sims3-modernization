@@ -952,7 +952,10 @@ struct Ts3nCounters {
     LONG rpPrebuildFail;             // +0x283C, lots whose forced first use returned 0 or faulted
     LONG rpPrebuildUs;               // +0x2840, sim time in the prebuild (summed over loads)
     LONG rpPrebuildKB;               // +0x2844, process private bytes added by the last prebuild (KB; the game's lot graphs)
-    LONG rpSpare[72];                // +0x2848, v49 is 128 int32 (0x2768..0x2967, the size P4 reserved); v50 starts at 0x2968
+    LONG rpExclLots;                 // +0x2848, lots the last clone build left out (a footprint the copy refuses; 0.29.0)
+    LONG rpUnkClsVt[4];              // +0x284C, unknown footprint vtables met by a copy (first 4)
+    LONG rpUnkClsN[4];               // +0x285C, copies refused per vtable above
+    LONG rpSpare[63];                // +0x286C, v49 is 128 int32 (0x2768..0x2967, the size P4 reserved); v50 starts at 0x2968
     // v50 (0.28.0, [RouteSnap] Mode=1, P4 part A, p4.cpp; docs/94 §12, §17, §18)
     LONG snP4Ready;                  // +0x2968, bit 0 thunks T1-T4, 1 T1 in the [RouteGate] trampoline, 2 door stub chained behind
                                      //   [ProbeValues], 3 door stub on its own call site, 4 clone provider registered; 0 = off

@@ -6133,7 +6133,89 @@ static void TestSnapReplay() {
     assert(k.rpRec[RP_INS] == ins0);
     RfTeardown();
     assert(g_rpBytes == 0);
-    printf("snap replay: %ld cuts over %ld writes on 4 seeds (random allocation addresses): clone == live at every cut (%ld lot audits, "
+    // the child class (0xFEBF90 in the game: 0x28 bytes, +0xC the parent, no list; P3-B live run 2026-10-18: every clone build
+    // failed on it): the children RfBuild made become child objects; copied inside the parent's block, +0xC re-pointed
+    {
+        RfSetup(11);
+        u8* kids[6];
+        for (int i = 0; i < 6; i++) {
+            u8* par = g_rf.fps[i];
+            u8* ch = kids[i] = *(u8**)(*(u8**)(par + 0x24) + 8);
+            *(DWORD*)ch = g_rfCls[3].vt, *(u8**)(ch + 0xC) = par, *(DWORD*)(ch + 0x24) = 0x12345678;  // +0x24: data, not a list
+        }
+        const LONG mis0 = k.rpMis, f0 = k.rpEpochFails, dv0 = k.rpDiverge;
+        RfCut();
+        assert(g_rpClone && k.rpEpochFails == f0 && g_rpClone->nLots == g_rf.nLots && k.rpExclLots == 0);
+        int seen = 0;
+        for (int i = 0; i < 6; i++) {
+            const DWORD* cp = RpTabFind(g_rpClone->fps, (DWORD)(uintptr_t)g_rf.fps[i]);
+            const DWORD* cc = RpTabFind(g_rpClone->kids, (DWORD)(uintptr_t)kids[i]);
+            if (!cp) continue;  // a parent no lot holds yet
+            assert(cc && *(DWORD*)(uintptr_t)(*cc + 0xC) == *cp && *(DWORD*)(uintptr_t)(*cc + 0x24) == 0x12345678);
+            seen++;
+        }
+        assert(seen > 0);
+        for (int i = 0; i < 300; i++) {
+            RfStep();
+            if (RfRnd(5) == 0) RfCut();
+            assert(k.rpMis == mis0 && k.rpFaults == 0);
+        }
+        RfCut();
+        assert(k.rpMis == mis0 && k.rpDiverge == dv0 && k.rpEpochFails == f0);
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+    }
+    // a footprint class no table knows: its lot is left out of the clone (counted per vtable), the others are cloned and audited
+    {
+        RfSetup(12);
+        const HANDLE savedLog = g_log;
+        g_log = GetStdHandle(STD_OUTPUT_HANDLE);  // shows divergence lines if any
+        u8* odd = RfFootprint(0x3999);
+        *(DWORD*)odd = (DWORD)(uintptr_t)g_rfFpVt[4];
+        RfIns(RfQOf(0, 0), odd, 0, false);  // before the build: lot 0 holds it
+        g_rf.fps[g_rf.nFps++] = odd;  // the steps insert it into other lots too (their rebase fails: rebuilt without them) and remove it
+        const LONG mis0 = k.rpMis, f0 = k.rpEpochFails, dv0 = k.rpDiverge, u0 = k.rpUnkClsN[0] + k.rpUnkClsN[1] + k.rpUnkClsN[2] + k.rpUnkClsN[3];
+        RfCut();
+        assert(g_rpClone && k.rpEpochFails == f0 && k.rpExclLots == 1 && g_rpClone->nLots == g_rf.nLots - 1 && !RpFindLot(g_rpClone, 0x100));
+        assert(k.rpUnkClsN[0] + k.rpUnkClsN[1] + k.rpUnkClsN[2] + k.rpUnkClsN[3] > u0);
+        bool vtSeen = false;
+        for (int i = 0; i < 4; i++) vtSeen |= (DWORD)k.rpUnkClsVt[i] == (DWORD)(uintptr_t)g_rfFpVt[4];
+        assert(vtSeen);
+        for (int i = 0; i < 300; i++) {
+            RfStep();
+            const LONG d0 = k.rpDiverge;
+            if (RfRnd(5) == 0) RfCut();
+            if (k.rpDiverge != d0) {  // diagnostics: live map nodes by the lot of their Q
+                int noLot = 0, ex = 0;
+                const u8* M = g_rf.m;
+                for (DWORD b = 0; RpD(M + 8) > 1 && b < RpD(M + 8); b++)
+                    for (const u8* nd = RpP(RpP(M + 4) + 4 * b); nd; nd = RpP(nd + 0x10)) {
+                        const DWORD q = RpD(RpP(nd + 8) + 0xC);
+                        int lot = -1;
+                        for (int l = 0; l < g_rf.nLots && lot < 0; l++)
+                            for (u8** qp = *(u8***)(g_rf.lots[l] + 0x10 + 0x74); qp < *(u8***)(g_rf.lots[l] + 0x10 + 0x78); qp++)
+                                if ((DWORD)(uintptr_t)*qp == q) lot = l;
+                        if (lot < 0) noLot++; else if (RpIsEx(*(DWORD*)g_rf.lots[lot])) ex++;
+                    }
+                printf("step %d op %lu lot %d: nodes with no lot %d, in left-out lots %d, nEx %d\n", i, g_rfOp, g_rfOpLot, noLot, ex, g_rpNEx);
+                fflush(stdout);
+            }
+            if (!(k.rpMis == mis0 && k.rpFaults == 0 && g_rpClone)) {
+                printf("step %d op %lu lot %d: mis %ld faults %ld clone %p epochs %ld fails %ld\n", i, g_rfOp, g_rfOpLot, k.rpMis - mis0, k.rpFaults, (void*)g_rpClone, k.rpEpochs, k.rpEpochFails);
+                fflush(stdout);
+            }
+            assert(k.rpMis == mis0 && k.rpFaults == 0 && g_rpClone);
+        }
+        RfCut();
+        if (k.rpDiverge != dv0) printf("left-out lot test: %ld divergences, %ld epochs, excl %ld\n", k.rpDiverge - dv0, k.rpEpochs, k.rpExclLots);
+        assert(k.rpMis == mis0 && k.rpDiverge == dv0);
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+        g_rpNEx = 0;
+        g_log = savedLog;
+    }
+    printf("snap replay: child footprint class copied in its parent's block; an unknown class leaves its lot out (rpExclLots), audits equal\n");
+    printf("snap replay:%ld cuts over %ld writes on 4 seeds (random allocation addresses): clone == live at every cut (%ld lot audits, "
            "%ld rebased lots, %ld syncs, %ld rebuilds after divergence), unrecorded insert found, consumer thread ok, event 7 prebuild + clone ok, memory back to 0\n", cuts, steps,
            k.rpAudits, k.rpRebaseLots, k.rpSyncs, k.rpDiverge);
     g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
