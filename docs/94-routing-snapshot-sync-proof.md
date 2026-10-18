@@ -169,7 +169,7 @@ At START, the worker runs our search on the version and the game's planner runs 
 | M4 | ours refused (unsupported option, kind, lot, epoch mid-flight) | counted, falls back; target < 5% |
 | M5 | version stale: a dirty mark for a lot on the path arrived between the cut and the game's plan | not a mismatch; counted to size the staleness window |
 
-Logging: counters `snapShadow`, `snapM[6]`, `snapShadowUs`; a JSONL record per M2/M3 with the request (start, goals, options, Sim id, lots), version id and the dirty marks since the cut, so the case can be replayed offline from a version dump (`[RouteSnap] DumpOnMismatch=1`, capped at 20 per run).
+Logging: counters `snapShadow`, `snapM[6]`, `snapShadowUs`; a JSONL record per M2/M3 with the request (start, goals, options, Sim id, lots), version id and the dirty marks since the cut, so the case can be replayed offline from a version dump (`[RouteSnap] DumpOnMismatch=1`, capped at 20 per run). (2026-10-18) The per-compare record the G4 report reads is §13.
 
 ### 4.4 Offline harness (steerro-test style)
 
@@ -436,3 +436,52 @@ Checked: no `E8`/`E9`/`0F 8x` rel32 in `.text` and no jump inside each function 
 **Run (counts only, daytime OK):** asi parked at `game-copy/ts3native.asi.snapp1` (sha256 `cd21cb12330041eef8f9f5b2d1c4aae8d641284e87906db999cce30aebc08dfc`); `node tools/harness/queue.ts tools/harness/queues/snap-p1.json` (jobs `bp-snap-p1`, `ip-snap-p1`: env-on settings, Spring saves, seed 12345, 10 min, `RouteSnap.Count=1`), then `node tools/harness/snap-counters-report.ts probe-out/queue/snap-p1-<date>-bp-snap-p1-native.json` and the same for IP.
 
 **Cost [inferred]:** one pushad stub per hit (~50-100 ns) at the docs/94 §3.3 estimate of 20-60 writer calls/s plus W6 cache rebuilds, the event rates of docs/76 (0x0E is the high one: two extra cdecl calls per transform publish), and ~6 STARTs/s; well under 1 ms/s of sim time. The build/buy and portal repros of §4.5 (`bp-snap-events-bb`, `bp-snap-events-portal`) are not in this queue: they need new agent actions (memory: repro actions) and add only the E8-E13 slot counts.
+
+## 13. Shadow compare record (P4, 2026-10-18)
+
+> **Changes 2026-10-18:** new section. Format and report only; no native side yet, the game was not run.
+
+**Where:** the P4 build (`[RouteSnap] Mode=1`) writes one JSON line per shadow compare at collect, all classes (not only M2/M3 as §4.3 first planned: G4 needs the M0 count and the times), to `probe-out/.../<tag>-shadow.jsonl`, next to the §4.3 counters. A line is written for every START the shadow path saw, refused or stale ones included. Version field `v` = 1; a field change bumps it and the report together. No counter slots: this is a log, not a `Ts3nCounters` block (the §4.3 counters get their own docs/registry.md row when P4 is built).
+
+| Field | Content | Source |
+|---|---|---|
+| `v` | record version, 1 | |
+| `plan` | plan id (per-run sequence of STARTs) | our START hook |
+| `ic` | `Plan`, `Replan`, `PlanFromPoint`, `ReplanFromPosition` | the route IC slot (§10 START windows) |
+| `world` | world tag (`BP`, `IP`, `SV`, ...) | harness job |
+| `search` | `G` (game's code on the clone) or `R` (our search), §3.4 | build |
+| `epoch`, `ver` | live routing epoch at `Route_PlanLocked` entry, version id the copy ran on | §3.2 |
+| `start`, `goal` | first start record xyz, the game's chosen goal record xyz | job `+0x28` records |
+| `tie` | goal indices of the job's tie set by the docs/99 §4.1 rule (equal priority, every distance within 0.05 m² of the best); `[]` or absent = no tie | job, before its `rng(n)` draw |
+| `refused` | null, or the refusal reason (`option`, `kind`, `lot`, `epoch`, ...) = M4; `copy` is then null | our START hook |
+| `stale` | true when a dirty mark for a lot on the path arrived between the cut and the game's plan = M5 | §4.3 |
+| `gameUs`, `jobUs` | the game's plan time (sim thread, sync or A10 job) and our worker job time, µs | |
+| `game`, `copy` | an answer each (below) | |
+
+Answer: `mType` (result `+0x00`, docs/93 §2.1), `status` (first path `+0x94`), `startIdx` and `goalIdx` (`*job+0x38`, `*job+0x3C`, docs/93 §4.3), `paths` in route order, each with `type` (`PathType` hash, path `+0xB0`), `obj` (path object id `+0xB8/+0xBC`, hex string), `len` (path `+0x8C`, which CopyNodes computes in 3D, docs/99 §12), `o58` (path options `+0x58` id list, docs/93 §4.4, hex strings) and `nodes`: per 48-byte route node `[x, y, z, +0x20 segment length, +0x2C flags, type]`, where type is the O2 search node `+0x1C` the node came from (-1 when not known). Route cost = the sum of `len` (route `+0xA4`).
+
+<!-- docs-code: ok -->
+```json
+{"v":1,"plan":1234,"ic":"Replan","world":"BP","search":"G","epoch":77,"ver":76,"start":[310.2,-100,1490.5],"goal":[312.4,4.1,1496.7],"tie":[],"refused":null,"stale":false,"gameUs":812,"jobUs":640,
+ "game":{"mType":1,"status":2,"startIdx":0,"goalIdx":0,"paths":[{"type":"0xC6600B67","obj":"0x0","len":7.1,"o58":[],"nodes":[[310.2,-100,1490.5,0,0,0],[312.4,-100,1496.7,6.6,8,0]]}]},
+ "copy":{ "...": "same shape" }}
+```
+
+**Classes as the report applies §4.3** (`tools/harness/shadow-compare-report.ts`, first match wins; epsilon = 1e-3, relative above 1):
+
+| Order | Class | Rule |
+|---|---|---|
+| 1 | M4 | `refused` set or no copy answer |
+| 2 | M5 | `stale` |
+| 3 | M3 | `mType` or path status differs |
+| 4 | M0 | both failed with the same code (failures compare status only, docs/93 §8) |
+| 5 | M1 goal-tie | goal index differs and both indices are in `tie` (docs/108 §7: ties occur, any member is valid); nothing else is compared |
+| 6 | M2 | start index differs; goal index differs outside the tie set; route cost differs; subpath signature (count, type, object id, order) differs; a path's `o58` set differs; last node xz differs |
+| 7 | M1 | same result, cost, ends and subpaths, but a path's `len`, node count, or a node's xz, y, `+0x20`, flags or type differs (y and `+0x20` per docs/99 §12.5) |
+| 8 | M0 | everything equal within epsilon |
+
+The docs/93 §9 letters map onto these: `S` -> M3, `G`/`T` -> M2, `G-tie` -> M1 goal-tie, `H`/`N` -> M1, `L` -> M2 (route) or M1 (one path only), `stale` -> M5. Under R the docs/93 §9 "equivalent" tolerances (length max(0.25 m, 1%), Hausdorff 0.5 m) are looser than this exact compare; the report does not apply them yet (G is the planned path).
+
+**G4 verdict per world** (§5): compares = M0 + M1 + M2 + M3 (fresh, both answers). PASS when compares ≥ 10,000, M3 = 0, M2 = 0, M4 < 5% of all records, and the summed `jobUs` over the compares ≤ the summed `gameUs`. FAIL on any of those, except M2 under R, which is OPEN (explain each class). A non-tie M1 under G is OPEN too: the clone runs the game's own code, so §4.4 K3 (G) expects M0 every case. The report also prints a per-IC class table and the first mismatches (M3, then M2, then M1) with their diff lines; exit code 1 when a world FAILs.
+
+**Run:** `node tools/harness/shadow-compare-report.ts <bp-shadow.jsonl> <ip-shadow.jsonl> [--first 10]`; `--self-check` covers every class, the tie set, the epsilon, each gate rule and the report layout on synthetic records.
