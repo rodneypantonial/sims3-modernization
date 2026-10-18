@@ -74,3 +74,9 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-slotro-ab | 06:49 (14:49) | 21.2 | PASS | PASS: profile 18 min, seed 12345 (rng-compare.ts) | 0 | 2217.3/1840.3/1452.9 -> 2538.9/2205.8/981.8 | asyncStarted +26738, asyncRefused +96, asyncCollected +26726, asyncDropped +8, asyncUs +146454918, asyncMaxUs +205552, asyncPumpUs +87718952, asyncPumpWaits +16270, asyncRefusedM1Pending +85, asyncSkipped +4, asyncBackoffs +32, asyncQueueFull +11, asyncQueueMax +5 | Design SH A/B (0.22.2): in-load --ab slotenabledro (slMode 1/0 every 2 min), shadow on; ignore the first slice (warm-up). Mode 1 halves: slTaken > 0, gate-12 waits (blockKey 0x62F782, second frame 0x76F15D) and slPass12/slPass0 rise, slShadowMismatch 0, slDrop Lock/Managed small; compare total blockUs and iterations/s with the Mode 0 halves; 0 stuck Sims (log only). Re-run P0 after (gains do not a |
+
+## 2026-10-18T07:10 UTC, build bfaed94, jobs ip-slotro-ab
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
