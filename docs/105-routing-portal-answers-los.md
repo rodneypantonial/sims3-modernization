@@ -314,7 +314,7 @@ Open: (i) a virtual path inside `0x997540` to `0x80CB40`; (ii) where the pending
 
 The managed half of the §10.4.5 plan, switch `doormirror` (tuning `kDoorMirror`, default off). Built and self-tested offline; not run in game. Code: `mods/ts3fixes/src/DoorMirror.cs` (game reads, postfix, interface) and `mods/ts3fixes/src/DoorMirrorCore.cs` (records, per-lot table; no game types). Self-test: `node tools/selftest/doormirror/run.ts`.
 
-**Interface for the native binding (pending).** The native side (P3, `snap.cpp`, ts3native 0.26.0) is defining its export contract in parallel; until it lands the managed side is fixed as follows, all calls on the sim thread:
+**Interface for the native binding.** The native contract landed in ts3native 0.26.0 (docs/94 §14); the binding is built (below). Managed interface, all calls on the sim thread:
 
 | Call | Meaning |
 |---|---|
@@ -332,4 +332,19 @@ The managed half of the §10.4.5 plan, switch `doormirror` (tuning `kDoorMirror`
 
 **Self-test** [measured offline]: record building (owner list copied, not aliased; room fallback; refused cases), lazy build and epochs, refused and throwing reads keep the lot invalid and are retried, `InvalidateAll`, and a random model (50 runs x 400 operations over 6 fake lots) where every lock change, bind change or new door is followed by its invalidation: every valid answer equals a fresh read of the fake doors and one epoch never maps to two record sets. Passes.
 
-**Not done here:** the native binding (export call path, who calls `Invalidate` for the native events) and the shadow diff of I-105-8 (mirror vs `IsAllowedThrough` at each plan). This file does not touch `Lot.OnPortalPathPlan` (docs/115 patches it). No ts3agent command dumps the table yet; add one with the binding. Effort left on the managed side once the native contract lands: ~30-60 min (binding calls, one agent dump command, a `bp-door-lock` repro run with the switch on), plus one live job (~10-15 min).
+**Native binding (built 2026-10-18, offline only; ledger docs/51 §72, I-105-40 to I-105-43).** `DoorChannel` in `DoorMirrorCore.cs` (no game types) encodes the docs/94 §14 channel; `DoorMirror.SyncRoute` in `DoorMirror.cs` calls it from the `ScriptCore.Route.Plan`, `Replan`, `PlanFromPoint` and `ReplanFromPoint` hooks (`RouteBackoff.cs`), switch `doormirror` only. Each message is one `GetOption2` on the handle-0 route that `MayYield` already uses, RouteOption2 value `0x8400000000000000 | code << 48 | value` (ts3native sees `optHi = 0x84000000 | code << 16`, `optLo = value`).
+
+| Step | Messages (code: value) |
+|---|---|
+| Lots | the start lot (`World.GetLotLocation` of the follower's position, or of the point for the `*FromPoint` kinds) and the primary goal lot (of `GetApproximateOriginalDestination()`); lot 0 skipped, one sync when both are the same lot |
+| Query | `21` lot low, `22` lot high. `21` refused = no channel (no ts3native, or one without the door channel): stop, nothing read. `22` = 1: native table current, done |
+| Push (on `22` = 0) | the managed lot entry is invalidated first, then read fresh (`GetLotDoors` rules); a refused read sends nothing. Else `1`/`2` lot, `16` managed epoch (once per lot, right after the open, so an empty lot carries one too), per record `3`/`4` object id, `5` kind, `6` lock, `7`/`8` lock owner, `9`/`10` household, `11` one-way room, `12`/`13` rooms (ints sent as their 32-bit pattern), `14`/`15` per owner-list id; then `17` with the record count. Stops at the first refused message (the lot stays invalid natively) |
+| `Invalidate(lot)` / `InvalidateAll()` | also send `18`/`19` lot, or `20`, whatever the switch says (rare; a native table filled while the switch was on never outlives a managed invalidation) |
+
+Why a push re-reads instead of using the managed cache: ts3native invalidates on events the managed table never hears (the door lock event, build/buy exit, world epoch; docs/94 §14), so "native not valid" has to mean "managed stale" too. The managed cache only spares reads between a native-valid answer and the next invalidation.
+
+Counters: none new. Native `spDoor[0..4]` (messages, lots ended, records, invalidations, protocol errors) show the channel; ts3fixes `[104]`/`[105]` count the reads the pushes make.
+
+Self-test (`node tools/selftest/doormirror/run.ts`) [measured offline]: a C# port of `SpDoorMsg` replays snap.cpp's own door-channel selftest sequence (`selftest.cpp`, "door channel") message for message with the same expected answers; the option bit layout; 200 random lots (0-5 doors, 64-bit ids, owner lists, negative room ids) pushed and decoded field for field; the adapter against the port: no channel (one call, no read), first push, query only when valid, a native-only lock-event invalidation and a world epoch each push a fresh read, a refused read pushes nothing and leaves the lot invalid natively, managed `Invalidate`/`InvalidateAll` over the channel, 0 protocol errors. The port has to follow snap.cpp; the replayed vectors are the check.
+
+**Not done here:** P4's reader (nothing native reads the table yet), transit lots (docs/94 §11.2: known only after the world search), an agent dump command, the live rows I-105-40 to I-105-43, and the shadow diff of I-105-8 (mirror vs `IsAllowedThrough` at each plan). This file does not touch `Lot.OnPortalPathPlan` (docs/115 patches it). No ts3agent command dumps the table yet; add one with the binding. Effort left on the managed side once the native contract lands: ~30-60 min (binding calls, one agent dump command, a `bp-door-lock` repro run with the switch on), plus one live job (~10-15 min).
