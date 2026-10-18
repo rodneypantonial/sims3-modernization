@@ -74,6 +74,7 @@ struct RfWorld {
 };
 static RfWorld g_rf;
 static DWORD g_rfOneBucket[2] = {0, 0xFFFFFFFF};  // the empty map's shared bucket
+static u8* g_rfMapAllocObj;  // M+0x1C (NULL: the stand-ins ignore it)
 
 static u8* RfVec(u8* at, DWORD bytes) {
     u8* b = (u8*)RfAlloc(bytes ? bytes : 4);
@@ -305,6 +306,7 @@ static void RfBuild(DWORD seed) {
     memset(g_rf.m, 0, 0x40);
     *(DWORD**)(g_rf.m + 4) = g_rfOneBucket, *(DWORD*)(g_rf.m + 8) = 1;
     *(float*)(g_rf.m + 0x10) = 1.0f, *(float*)(g_rf.m + 0x14) = 2.0f, *(DWORD*)(g_rf.m + 0x18) = 0;
+    if (g_rfMapAllocObj) memcpy(g_rf.m + 0x1C, g_rfMapAllocObj, 0x10);  // steerro-test private-pool pass: the inline allocator (pool, sub)
     *(u8**)(g_rf.p + 0x24) = g_rf.m;
     DWORD* lbk = (DWORD*)RfAlloc(8 * 4);
     lbk[7] = 0x05E117E1;

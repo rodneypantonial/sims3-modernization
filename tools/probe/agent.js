@@ -1019,7 +1019,8 @@ rpc.exports = {
         'rpKBMax', ...n('rpRec', 8), 'rpDrop', 'rpRingMax', 'rpCopyUs', 'rpCopyFail', 'rpUnknownVt', ...n('rpApplied', 8), ...n('rpSkip', 4),
         'rpApplyUs', 'rpApplyMaxUs', 'rpLockWaitUs', 'rpLag', 'rpRebaseLots', 'rpRebaseUs', 'rpRebaseMaxUs', 'rpSyncs', 'rpDiverge',
         'rpFaults', 'rpAudits', 'rpMis', 'rpAuditUs', 'rpAuditMaxUs', 'rpAuditWorkerUs', 'rpGcFreed', 'rpOrphanFme', 'rpCapOff',
-        'rpPrebuilt', 'rpPrebuildFail', 'rpPrebuildUs', 'rpPrebuildKB', 'rpExclLots', ...n('rpUnkClsVt', 4), ...n('rpUnkClsN', 4), ...n('rpSpare', 63));
+        'rpPrebuilt', 'rpPrebuildFail', 'rpPrebuildUs', 'rpPrebuildKB', 'rpExclLots', ...n('rpUnkClsVt', 4), ...n('rpUnkClsN', 4), 'rpLivePool', 'rpPoolKB', 'rpPoolFull',
+        ...n('rpSpare', 60));
       // 0.29.0: [RouteSnap] Mode=1 P4 part A (+0x2968..0x2A53, 59 fields; docs/94 §18). snAbort_<i>: p4.cpp kP4Ab order
       if (c.readS32() >= 50) f.push('snP4Ready', 'snP4Mode', 'snShadowArmed', 'snShadowBusy', 'snShadow', ...n('snM', 6), 'snM1Tie',
         ...n('snAbort', 16), 'snShadowUs', 'snShadowMaxUs', 'snLiveUs', 'snMatUs', 'snShadowFault', 'snDeadStamp', 'snStampWrap',

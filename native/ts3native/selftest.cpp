@@ -5823,10 +5823,11 @@ static void TestSnapImages() {
     DWORD* s = SfSlot();
     s[1] = 0x77, s[3] = 0x88, s[5] = (DWORD)(uintptr_t)vec;
     SnEnter(22, s);
-    assert(g_spD.tiles[0] == 7 && !(g_spD.flags & SPD_TILES));  // cells 1-76 x 1-6 -> 32-cell tiles (0,0), (1,0), (2,0)
+    const DWORD tl = kSpTile == 64 ? 3u : 7u;  // cells 1-76 x 1-6: 64-cell tiles (0,0), (1,0); 32-cell (0,0), (1,0), (2,0)
+    assert(g_spD.tiles[0] == tl && !(g_spD.flags & SPD_TILES));
     memset(g_spD.tiles, 0, sizeof(g_spD.tiles));
     SnEnter(23, s);
-    assert(g_spD.tiles[0] == 7);  // the key is erased with it (a second remove of it marks every tile)
+    assert(g_spD.tiles[0] == tl);  // the key is erased with it (a second remove of it marks every tile)
     s[1] = 0x99;  // a key never stamped: every tile
     SnEnter(23, s);
     assert(g_spD.flags & SPD_TILES);
@@ -6224,6 +6225,85 @@ static void TestSnapReplay() {
     g_rtSimTidSlot = savedSim;
 }
 
+// --- private pools (pools.cpp, docs/94 §16.6): the 12 site stubs on dummy code shaped like the game's pop / push sites ---
+static void TestPools() {
+    Ts3nCounters& k = ts3native_counters;
+    static u8 livePool[PL_N + 1][0x20];
+    static u8* liveSlot[PL_N];
+    u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(code);
+    const DWORD savedPop[PL_N] = {g_plPopAt[0], g_plPopAt[1], g_plPopAt[2], g_plPopAt[3], g_plPopAt[4], g_plPopAt[5]};
+    const DWORD savedPush[PL_N] = {g_plPushAt[0], g_plPushAt[1], g_plPushAt[2], g_plPushAt[3], g_plPushAt[4], g_plPushAt[5]};
+    const DWORD savedGlobal[PL_N] = {g_plGlobal[0], g_plGlobal[1], g_plGlobal[2], g_plGlobal[3], g_plGlobal[4], g_plGlobal[5]};
+    u8* at = code;
+    for (int i = 0; i < PL_N; i++) {
+        memset(livePool[i], 0, 0x20);
+        *(DWORD*)livePool[i] = i == PL_INNER ? 0x1C : 0x14, *(DWORD*)(livePool[i] + 4) = 8, *(DWORD*)(livePool[i] + 8) = 0x80;
+        liveSlot[i] = livePool[i];
+        g_plGlobal[i] = (DWORD)(uintptr_t)&liveSlot[i];
+        g_plPopAt[i] = (DWORD)(uintptr_t)at;  // mov eax, [global]; ret
+        *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0xC3;
+        if (kPlPushReg[i] == 0) {  // push esi; mov esi, [esp+8]; mov eax, [global]; pop esi; ret
+            *at++ = 0x56, *at++ = 0x8B, *at++ = 0x74, *at++ = 0x24, *at++ = 0x08;
+            g_plPushAt[i] = (DWORD)(uintptr_t)at;
+            *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0x5E, *at++ = 0xC3;
+        } else {  // mov ecx, [esp+4]; mov eax, [global]; ret
+            *at++ = 0x8B, *at++ = 0x4C, *at++ = 0x24, *at++ = 0x04;
+            g_plPushAt[i] = (DWORD)(uintptr_t)at;
+            *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0xC3;
+        }
+    }
+    typedef u8*(__cdecl * PopFn)();
+    typedef u8*(__cdecl * PushFn)(void* node);
+    auto pop = [&](int i) { return ((PopFn)(uintptr_t)g_plPopAt[i])(); };
+    auto push = [&](int i, void* n) { return ((PushFn)(uintptr_t)(g_plPushAt[i] - (kPlPushReg[i] ? 4 : 5)))(n); };
+    *(u8*)(uintptr_t)g_plPopAt[0] = 0xB8;  // one differing byte: nothing patched
+    assert(!PlPatch(0, PL_N - 1, "test") && *(u8*)(uintptr_t)g_plPopAt[1] == 0xA1);
+    *(u8*)(uintptr_t)g_plPopAt[0] = 0xA1;
+    assert(PlPatch(0, PL_N - 1, "test") && *(u8*)(uintptr_t)g_plPopAt[0] == 0xE8 && *(u8*)(uintptr_t)g_plPushAt[5] == 0xE8);
+    const LONG live0 = k.rpLivePool;
+    for (int i = 0; i < PL_N; i++) assert(pop(i) == livePool[i]);  // no clone thread: the game's pools
+    LONG op = RpOpEnter();
+    assert(pop(PL_LEAF) == g_plPool[PL_LEAF] && pop(PL_INNER) == g_plPool[PL_INNER] && pop(PL_ASTAR) == livePool[PL_ASTAR]);
+    assert(*(DWORD*)g_plPool[PL_INNER] == 0x1C && *(void**)(g_plPool[PL_INNER] + 0x14) == (void*)PlBlockAlloc && !*(DWORD*)(g_plPool[PL_INNER] + 0x10));
+    u8* mine = (u8*)PlBlockAlloc(0x1000, 0);
+    assert(mine && PlOwns(mine) && k.rpPoolKB > 0);
+    u8 other[0x20];
+    assert(push(PL_LEAF, mine) == g_plPool[PL_LEAF] && push(PL_INNER, mine + 0x40) == g_plPool[PL_INNER]);
+    assert(push(PL_LEAF, other) == livePool[PL_LEAF] && k.rpLivePool == live0 + 1);  // a clone thread pushing a game node
+    RpOpLeave(op);
+    assert(push(PL_LEAF, other) == livePool[PL_LEAF] && push(PL_ASTAR, mine) == g_plPool[PL_ASTAR] && k.rpLivePool == live0 + 1);
+    g_snapRunTid = (LONG)GetCurrentThreadId();  // a P4 clone run: every pool
+    for (int i = 0; i < PL_N; i++) assert(pop(i) == g_plPool[i]);
+    assert(push(PL_CELL, other) == livePool[PL_CELL] && k.rpLivePool == live0 + 2);
+    g_snapRunTid = 0;
+    // another thread with g_rpOpTid set to this one: the game's pools
+    op = RpOpEnter();
+    struct T { static DWORD WINAPI Run(void* p) { *(u8**)p = ((PopFn)(uintptr_t)g_plPopAt[PL_LEAF])(); return 0; } };
+    u8* got = NULL;
+    HANDLE th = CreateThread(NULL, 0, T::Run, &got, 0, NULL);
+    WaitForSingleObject(th, 5000), CloseHandle(th);
+    assert(got == livePool[PL_LEAF]);
+    RpOpLeave(op);
+    // the map: the clone's M+0x1C gets a private pool made from the live one; a live pool object change is an epoch
+    *(DWORD*)livePool[PL_N] = 0x18;
+    assert(!PlMapPool(livePool[PL_N]));  // off
+    g_plOn = 1;
+    assert(PlMapPool(livePool[PL_N]) == g_plPool[PL_MAP] && *(DWORD*)g_plPool[PL_MAP] == 0x18);
+    u8 fakeP[0x40] = {};
+    *(u8**)(fakeP + 0x28) = livePool[PL_N];
+    PlSeenNow(g_plSeen, fakeP);
+    assert(!PlLiveMoved(fakeP));
+    liveSlot[PL_LEAF] = livePool[PL_INNER];
+    assert(PlLiveMoved(fakeP));
+    g_plOn = 0;
+    for (int i = 0; i < PL_N; i++) g_plPopAt[i] = savedPop[i], g_plPushAt[i] = savedPush[i], g_plGlobal[i] = savedGlobal[i];
+    for (int i = 0; i <= PL_N; i++) g_plMade[i] = 0;
+    VirtualFree(code, 0, MEM_RELEASE);
+    printf("private pools: 12 site stubs (byte check all-or-none; pops private on the replay op thread (tree) and in a P4 clone run (all), "
+           "pushes by address; rpLivePool counts a clone thread on a game pool), map allocator, pool-change epoch ok\n");
+}
+
 // --- [RouteSnap] Mode=1, P4 part A (p4.cpp, docs/94 §12, §17, §18): thunks on dummies, door record / replay, shadow flow with
 // a fake clone provider, fallbacks, D2 handshake, the §13 v2 record ---
 static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters, snP4Ready) == 0x2968 &&
@@ -6603,6 +6683,11 @@ static void TestP4() {
 }
 
 int main() {
+    setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
+    SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
+        printf("selftest: unhandled exception %08lX at %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress);
+        return EXCEPTION_EXECUTE_HANDLER;
+    });
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
     // PatchImm32: all sites match -> written; one differs -> nothing written.
@@ -6658,6 +6743,7 @@ int main() {
     TestSnapImages();
     TestRouteSnapP1b();
     TestSnapReplay();
+    TestPools();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

@@ -955,7 +955,10 @@ struct Ts3nCounters {
     LONG rpExclLots;                 // +0x2848, lots the last clone build left out (a footprint the copy refuses; 0.29.0)
     LONG rpUnkClsVt[4];              // +0x284C, unknown footprint vtables met by a copy (first 4)
     LONG rpUnkClsN[4];               // +0x285C, copies refused per vtable above
-    LONG rpSpare[63];                // +0x286C, v49 is 128 int32 (0x2768..0x2967, the size P4 reserved); v50 starts at 0x2968
+    LONG rpLivePool;                 // +0x286C, a clone thread popped / pushed a game pool (pools.cpp; must stay 0)
+    LONG rpPoolKB;                   // +0x2870, private pool region committed (KB)
+    LONG rpPoolFull;                 // +0x2874, private block requests refused (region full or commit failed)
+    LONG rpSpare[60];                // +0x2878, v49 is 128 int32 (0x2768..0x2967, the size P4 reserved); v50 starts at 0x2968
     // v50 (0.28.0, [RouteSnap] Mode=1, P4 part A, p4.cpp; docs/94 §12, §17, §18)
     LONG snP4Ready;                  // +0x2968, bit 0 thunks T1-T4, 1 T1 in the [RouteGate] trampoline, 2 door stub chained behind
                                      //   [ProbeValues], 3 door stub on its own call site, 4 clone provider registered; 0 = off
@@ -2234,6 +2237,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "values.cpp"
 #include "routesnap.cpp"
 #include "snap.cpp"
+#include "pools.cpp"
 #include "replay.cpp"
 #include "p4.cpp"
 

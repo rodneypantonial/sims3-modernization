@@ -38,7 +38,10 @@ static_assert(offsetof(Ts3nCounters, spReady) == 0x20C0 && offsetof(Ts3nCounters
               offsetof(Ts3nCounters, spDoor) == 0x2180 && offsetof(Ts3nCounters, snSrc2) == 0x2198, "counters v47 layout (docs/registry.md)");
 enum { SP_R, SP_GCORE, SP_GHC, SP_BNM, SP_GRID, SP_BLEND, SP_TUNE, SP_LOTS, SP_IN };
 static const char* const kSpName[SP_IN] = {"R", "Gcore", "Gtiles", "bnm", "grid", "blend", "tune", "lots"};
-static const int kSpTile = 32, kSpTileMax = 64;  // cells per tile side (32: a footprint's box copies 10 KB, not 40; IP P3 run); tiles per side in the bitmap
+// cells per tile side; tiles per side in the bitmap. 64 again (0.29.0): the 32-cell tiles of 0.28.0 rebuilt 7.5x as many
+// tiles on BP (57,892 vs 7,756 in 10 min, bp-snap-p3b vs bp-snap-p3) and the cut went from 0.50 to 0.86 ms without the
+// failed clone builds; the IP tile storm 32 cells were meant for came from the key map that never erased (fixed in 0.28.0)
+static const int kSpTile = 64, kSpTileMax = 64;
 
 struct SpImg { volatile LONG refs; DWORD size, hash; DWORD pad; u64 key; u8 data[8]; };
 struct SpVer {

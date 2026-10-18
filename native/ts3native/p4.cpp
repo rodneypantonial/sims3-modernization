@@ -830,6 +830,10 @@ static bool ApplyP4(const wchar_t* ini) {
         Log("SKIP route snapshot P4: door call 0x%08lX differs, nothing patched", P4_DOOR_AT);
         return false;
     }
+    // A*, goal, cell and quadtree cell pools: private in a clone run (docs/94 §16.6 P4 note; the stubs serve the game's
+    // pools to every other thread, so a later refusal below leaves them harmless)
+    if (!g_plAstarOn && !PlPatch(PL_ASTAR, PL_QCELL, "P4")) { Log("SKIP route snapshot P4: no private A* pools"); return false; }
+    g_plAstarOn = 1;
     LONG ready = P4PatchSites(g_p4At, (u8*)g_rgTramp[8]);
     if (!ready) return false;
     ready |= P4InstallDoor(P4_DOOR_AT, P4_DOOR_TARGET);
