@@ -87,3 +87,9 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | ip-ab-routeasync-rlog | 07:32 (15:32) | 21.1 | PASS | PASS: profile 18 min, seed 12345 (rng-compare.ts) | 0 | 2232.7/1857.5/1484.9 -> 2448.3/2138.4/972.5 | asyncMode -1, asyncStarted +6073, asyncRefused +18, asyncCollected +6065, asyncDropped +8, asyncUs +59210435, asyncMaxUs +251929, asyncPumpUs +40695602, asyncPumpWaits +4639, asyncRefusedM1Pending +18, asyncBackoffs +6, asyncQueueMax +4 | ip-ab-routeasync on 0.17.0 (counters v35, docs/60 §2.3): log why long route plans fall back to sync. In-load A/B async Mode 1 on/off (warm-up slice, then ABBA). Read: rfbN*/rfbMs* by group and rfbMaxMs/rfbMaxWhy in the on slices, and the "route async: sync plan" lines in ts3native.log (reason per plan >= 200 ms) |
+
+## 2026-10-18T07:54 UTC, build 283c834, jobs ip-p1b
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| ip-p1b | 07:54 (15:54) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2229.9/1837.8/1484.9 -> 2325.2/1992.2/1228.6 | asyncStarted +6598, asyncRefused +43, asyncCollected +6584, asyncDropped +14, asyncUs +73778584, asyncMaxUs +296012, asyncPumpUs +51105126, asyncPumpWaits +5724, asyncRefusedM1Pending +41, asyncBackoffs +2, asyncQueueFull +2, asyncQueueMax +6 | Probe P1b observe on Isla Paradiso (0.19.0, l1b: single InstallLotFd): as bp-p1b |
