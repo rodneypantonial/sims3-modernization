@@ -16,6 +16,11 @@
 // Writes no game memory. Hook prologues are checked first: a mismatch refuses that hook, except a jmp rel32 into executable
 // memory (another Frida session or a ts3native detour on the same site), which is chained and listed. The terrain call runs only
 // when its first 8 bytes are the game's. Every read is guarded (a bad pointer = an error entry, not a crash); every list is bounded.
+// Safe unload (docs/99 §12.7, docs/51 §81): the terrain NativeFunction releases the JS lock during the call, so an unload could
+// free the script while the sim thread is still inside the thunk (Frida 17 waits for it on the dummy, I-99-61; we do not rely
+// on that). finish() (timer or dispose) first sets `closing` (no new game
+// call), waits up to 2 s for the in-flight game calls to return, then detaches and flushes. The thunk page comes from
+// VirtualAlloc and is never freed (a call that outlives the wait still returns into valid code).
 'use strict';
 
 const cfg = { out: null, minutes: 3, addrs: null };
@@ -26,6 +31,7 @@ const HOOKS = {
 const CALLS = { terrain: [0x786200, '8b 0d c4 cb 1e 01 85 c9'] };
 const FOLLOW_RA = [0x8529f5, 0x852b21]; // returns of the two `call [vtable+0x100]` sites in RouteFollow 0x852700
 const ROWS = 400, TERRAIN_CALLS = 200;
+let closing = false, inCall = 0, unloadWait = null; // inCall: threads inside a game call (JS lock released)
 
 // --- logic begin: pure functions over mem = {u32, f32}(address number); no Frida API (f4b-report.ts --self-check runs them in node)
 const r3 = x => Math.round(x * 1e3) / 1e3;
@@ -107,9 +113,11 @@ const prependListener = {
       const n = count(path), pt = [r3(mem.f32(p)), r3(mem.f32(p + 4)), r3(mem.f32(p + 8))];
       this.path = path; this.n = n;
       this.row = { t: nowS(), tid, ra: hex(ra), path: hex(path), point: pt, nBefore: n, node0yBefore: n > 0 ? node(path, 0).y : null, totalBefore: r3(mem.f32(path + 0x8c)) };
-      if (terrain && st.terrain.calls < TERRAIN_CALLS && followRa().includes(ra)) {
+      if (terrain && !closing && st.terrain.calls < (cfg.terrainCalls ?? TERRAIN_CALLS) && followRa().includes(ra)) {
         st.terrain.calls++;
-        const h = terrain(mem.f32(p), mem.f32(p + 8), 0);
+        let h;
+        inCall++;
+        try { h = terrain(mem.f32(p), mem.f32(p + 8), 0); } finally { inCall--; }
         this.row.terrain = r3(h);
         if (st.terrain.rows.length < ROWS) st.terrain.rows.push({ t: this.row.t, point: pt, terrain: r3(h), dy: r3(pt[1] - h) });
       }
@@ -130,8 +138,10 @@ const prependListener = {
 // for an x87 'float' return on ia32 (checked on the dummy, 2026-10-18). The thunk re-pushes the 3 arguments, calls, pops st0.
 let thunkPage = null;
 function floatThunk(target) {
-  thunkPage = Memory.alloc(Process.pageSize);
-  Memory.protect(thunkPage, Process.pageSize, 'rwx');
+  // VirtualAlloc(NULL, page, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE), never freed: leaks one page per load on purpose
+  const va = new NativeFunction(Process.getModuleByName('kernel32.dll').getExportByName('VirtualAlloc'), 'pointer', ['pointer', 'ulong', 'uint32', 'uint32'], 'stdcall');
+  thunkPage = va(NULL, Process.pageSize, 0x3000, 0x40);
+  if (thunkPage.isNull()) throw new Error('VirtualAlloc failed for the terrain thunk');
   const w = new X86Writer(thunkPage, { pc: thunkPage });
   for (let i = 0; i < 3; i++) w.putBytes([0xff, 0x74, 0x24, 0x0c]); // push dword [esp+0xc]: flag, z, x
   w.putCallAddress(ptr(target));
@@ -153,15 +163,20 @@ function hookAt(name, [a, expect], listener) {
   hooked.push(Interceptor.attach(ptr(a), listener)); hookCount++;
 }
 function write(reason) {
-  const res = { version: 1, reason, params: { minutes: cfg.minutes }, seconds: nowS(), refused, chained, hooks: hookCount, ...st };
+  const res = { version: 1, reason, params: { minutes: cfg.minutes }, seconds: nowS(), refused, chained, hooks: hookCount, unloadWait, ...st };
   const f = new File(`${cfg.out}-f4b.json`, 'w');
   f.write(JSON.stringify(res, null, 1)); f.flush(); f.close();
   console.log(`[f4b] wrote ${cfg.out}-f4b.json (${reason})`);
 }
 function finish(reason = 'complete') {
   if (done) return;
-  done = true;
+  done = true; closing = true;
   timers.forEach(clearInterval); timers.forEach(clearTimeout);
+  // bounded wait for game calls in flight; Thread.sleep lets go of the JS lock so the caller can come back into its callback
+  const w0 = Date.now();
+  while (inCall > 0 && Date.now() - w0 < 2000) Thread.sleep(0.005);
+  unloadWait = { ms: Date.now() - w0, inCall };
+  if (inCall) err('unload', `${inCall} game call(s) still in flight after 2 s; detaching anyway (thunk kept)`);
   for (const h of hooked) h.detach();
   hooked = [];
   Interceptor.flush();
@@ -181,7 +196,7 @@ function start(parameters) {
   Object.assign(cfg, parameters || {});
   if (!cfg.out) cfg.out = `f4b-${new Date().toISOString().replace(/[:.]/g, '-')}`;
   t0 = Date.now();
-  const H = cfg.addrs?.hooks ?? HOOKS, C = cfg.addrs?.calls ?? CALLS; // test-only override: tools/probe/f4b-reads-test.py
+  const H = cfg.addrs?.hooks ?? HOOKS, C = cfg.addrs?.calls ?? CALLS; // test-only overrides (also cfg.terrainCalls): tools/probe/f4b-reads-test.py
   const [ta, tb] = C.terrain, got = bytesAt(ta);
   if (got !== tb) refused.terrain = `call target bytes ${got}, expected ${tb}`;
   else terrain = floatThunk(ta);

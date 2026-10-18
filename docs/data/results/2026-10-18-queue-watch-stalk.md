@@ -18,3 +18,9 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-watch-stalk-worker | 14:32 (22:32) | 4.7 | **CRASH** | FAIL: profile 6 min, seed 12345 (rng-compare.ts) | 1 | 2213.4/1851.8/1500.9 -> ? | - | docs/113 §8: U1 on the route worker (docs/101 names it for P4). Env-on async settings (snap-p1.json without RouteSnap): RouteAsync Mode 1 + RouteGate Enforce + Discourage, so plans run as worker jobs. Watch phase as bp-watch-stalk (now ended at the Route dtor 0x75D640, clean U10 liveness). Stalk phase follows Route_PlanLocked on the worker (first non-sim caller; plan prologue = ts3native detour ju |
+
+## 2026-10-18T14:37 UTC, build 9c4a89a, jobs ip-watch-stalk-worker
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|

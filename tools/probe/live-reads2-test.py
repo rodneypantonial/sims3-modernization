@@ -9,10 +9,16 @@
 # through the build stand-in and removes directly. The script under test is the unchanged file; only addresses come in
 # through the test-only init parameter `addrs`. Checks: refusal on wrong bytes, chaining on an existing jmp, every read,
 # dumps and calls on the sim thread, off-sim classification, fail-fast, clean unhook (threads keep running, dummy alive).
+# Section 4 (unload race, docs/51 §81): slow copies of the two call targets (~45 ms each, 40 calls per dump) make the start dump
+# last ~2 s; the probe runs in its own host with -t 1, so it unloads while thread A is inside a call. 5 times; the dummy must
+# survive each and the file must show the bounded wait with nothing left in flight.
+#   python tools/probe/live-reads2-test.py [--race] [script.js]   (--race: section 4 only; script.js: e.g. an older copy)
 import frida, json, pathlib, subprocess, sys, tempfile, time
 HERE = pathlib.Path(__file__).parent
 ROOT = HERE.parent.parent
-src = (ROOT / 'tools' / 'frida' / 'live-reads2.js').read_text(encoding='utf-8')
+args = [x for x in sys.argv[1:] if not x.startswith('--')]
+RACE_ONLY = '--race' in sys.argv
+src = pathlib.Path(args[0] if args else ROOT / 'tools' / 'frida' / 'live-reads2.js').read_text(encoding='utf-8')
 ok = True
 def check(c, msg):
     global ok
@@ -45,6 +51,8 @@ for (let i = 0; i < 6; i++) stub(i).writeByteArray([0x55, 0x8b, 0xec, 0x90, 0x90
 // 6 isRoutable(x, z): al = x < [ecx+0x100]; 7 lotLookup(x, z): eax = z < [ecx+0x104] ? ecx : 0; both ret 8
 stub(6).writeByteArray([0xf3, 0x0f, 0x10, 0x44, 0x24, 0x04, 0x0f, 0x2f, 0x81, 0x00, 0x01, 0x00, 0x00, 0x0f, 0x92, 0xc0, 0xc2, 0x08, 0x00]);
 stub(7).writeByteArray([0xf3, 0x0f, 0x10, 0x44, 0x24, 0x08, 0x0f, 0x2f, 0x81, 0x04, 0x01, 0x00, 0x00, 0xb8, 0, 0, 0, 0, 0x0f, 0x42, 0xc1, 0xc2, 0x08, 0x00]);
+// 11, 12 slow copies of 6 and 7: push ecx; mov ecx, 40000000; loop $; pop ecx; then the same body (unload race, section 4)
+for (const [i, j] of [[11, 6], [12, 7]]) stub(i).writeByteArray([0x51, 0xb9, 0x00, 0x5a, 0x62, 0x02, 0xe2, 0xfe, 0x59, ...new Uint8Array(stub(j).readByteArray(24))]);
 // 8 a jmp rel32 to stub 3 (an existing hook on the follow slot)
 { const s = stub(8); s.writeU8(0xe9); s.add(1).writeS32(u(stub(3)) - (u(s) + 5)); }
 // 9 Route_PlanCommon(a1, starts) thiscall ret 8: EditPathForRoute(path, path+0x60, 0); 10 build: fill(ecx = P)
@@ -83,7 +91,7 @@ const loopA = page.add(Process.pageSize), loopB = page.add(Process.pageSize * 2)
   w.flush();
 }
 rpc.exports = {
-  addrs() { return { stubs: Array.from({ length: 11 }, (_, i) => u(stub(i))), wm: u(wmg), world: u(wg), loopA: u(loopA), build: u(stub(10)), ra9, text: [u(page), u(page) + Process.pageSize * 3] }; },
+  addrs() { return { stubs: Array.from({ length: 13 }, (_, i) => u(stub(i))), wm: u(wmg), world: u(wg), loopA: u(loopA), build: u(stub(10)), ra9, text: [u(page), u(page) + Process.pageSize * 3] }; },
   spawn() { const a = Memory.alloc(4), b = Memory.alloc(4); CT(NULL, 0, loopA, NULL, 0, a); CT(NULL, 0, loopB, NULL, 0, b); return [a.readU32(), b.readU32()]; },
   count() { return [ctr.readU32(), ctr.add(4).readU32()]; },
 };"""
@@ -117,6 +125,27 @@ try:
         sc.load(); sc.exports_sync.init('late', prm)
         return sc
     RA = {str(a['ra9']): 'Route_PlanCommon'}  # return address of the EditPath call inside the PlanCommon stub
+
+    def race():
+        # 4. unload race: own host (frida_tools.repl -t 1, as profile-world.ts runs it), unloaded while the start dump is in a call
+        js = tmp / 'probe.js'; js.write_text(src, encoding='utf-8')
+        for i in range(5):
+            prm = params(tmp / f'race{i}', 0.5); prm['addrs']['ra'] = RA
+            prm['addrs']['calls'] = {'isRoutable': [st[11], '51 b9 00 5a 62 02 e2 fe'], 'lotLookup': [st[12], '51 b9 00 5a 62 02 e2 fe']}
+            subprocess.run([sys.executable, '-m', 'frida_tools.repl', '-p', str(p.pid), '-l', str(js), '-P', json.dumps(prm), '-q', '-t', '1'],
+                           capture_output=True, text=True, timeout=60)
+            time.sleep(0.5)
+            alive = p.poll() is None
+            try: c1 = h.count()[0]; time.sleep(0.3); moving = h.count()[0] > c1
+            except Exception: moving = False
+            r = wait_json(tmp / f'race{i}-livereads2.json', 3)
+            uw = r and r.get('unloadWait')
+            check(alive and moving, f'race {i}: dummy alive and thread A still looping after an unload mid-call')
+            check(r and r['reason'] == 'detached before the end' and uw and uw['inCall'] == 0 and r['errors'] == [],
+                  f"race {i}: file {r and r['reason']}, dumps {r and [(d['which'], len(d['points'].get('points', []))) for d in r['dumps']]}, wait {uw}, errors {r and r['errors'][:1]}")
+            if not alive: return
+    if RACE_ONLY:
+        race(); print('RESULT', 'PASS' if ok else 'FAIL'); sys.exit(0 if ok else 1)
 
     # 1. wrong prologue bytes everywhere, the follow hook on an existing jmp: refused / chained; no 0x85FF30 hook = fail at once
     prm = params(tmp / 'bad', 0.5, '55 8b ec 90 90 90 90 91', ('00', '00')); prm['addrs']['ra'] = RA
@@ -170,6 +199,7 @@ try:
           and 'I-107-20 0x62D9F0: REFUTED' in rep.stdout and 'I-107-21: 40 answers logged' in rep.stdout, 'report reads the file')
     print(rep.stdout, rep.stderr[-2000:])
     print('\n'.join(m['payload'] for m in logs if m['type'] == 'log')[-1500:])
+    race()
 finally:
     p.kill()
 print('RESULT', 'PASS' if ok else 'FAIL')

@@ -31,3 +31,9 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-snap-probe2 | 13:24 (21:24) | 13.6 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2218/1841.3/1500.9 -> 2413.1/2091.3/1142.1 | asyncStarted +13321, asyncRefused +37, asyncCollected +13318, asyncDropped +3, asyncUs +76993290, asyncMaxUs +228624, asyncPumpUs +46235486, asyncPumpWaits +8189, asyncRefusedM1Pending +35, asyncBackoffs +8, asyncQueueFull +2, asyncQueueMax +5 | DRAFT, not run (docs/109 §5): [ProbeSnap] pass 2, site table native/ts3native/vcallsites2.h (pass 1 + 70 extra roots, 1534 sites); same settings as snap-probe.json bp-snap-probe; asi built by the docs/109 §4 steps; after: node tools/harness/snap-report.ts <row.nativeLog> and node tools/indirect-live-vs-static.ts <log> --unfired --sites native/ts3native/vcallsites2.h |
+
+## 2026-10-18T14:37 UTC, build 9c4a89a, jobs bp-snap2-objects
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-snap2-objects | 14:37 (22:37) | 11.9 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2216.7/1835.5/1484.9 -> 2370.5/2077.2/1135.6 | asyncStarted +7826, asyncRefused +17, asyncCollected +7825, asyncDropped +1, asyncUs +50525331, asyncMaxUs +218841, asyncPumpUs +28120334, asyncPumpWaits +5899, asyncRefusedM1Pending +17, asyncBackoffs +7, asyncQueueMax +4 | DRAFT (docs/109 §6 group B): object churn + buy mode (repro rt-s2b-sweep: place/remove 10 objects twice, buy_open/close) for LotQuadTree_Insert/ApplyInsert, LotRouting_FootprintRoomIds, Footprint_EnsureLevelPolygons sites |

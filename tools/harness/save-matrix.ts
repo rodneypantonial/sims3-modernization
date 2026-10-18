@@ -367,13 +367,22 @@ type Case = { id: string; desc: string; optIn?: boolean; timeoutS?: number; run:
 // one line a minute while a trip is pending, so a stalled trip shows where it stopped (2026-10-16 bp-future-travel-2:
 // 20 min with no arrival and nothing in the log to tell "never left" from "never arrived")
 let lastTrip = 0;
+async function queueNow(): Promise<string> {
+  const q = await ag('queues').catch(() => null);
+  return q?.ok ? q.result.map((i: any) => `${i.sim}:${i.name ?? i.type}`).join(', ') || 'empty' : q?.error ?? '?';
+}
+// what the game shows when a trip leg fails: the interaction that replaced the trip, the destination it still holds
+async function tripContext(): Promise<string> {
+  const ts = await ag('travel_state').catch(() => null), t = ts?.ok ? ts.result : {};
+  const gs = await ag('game_state').catch(() => null);
+  return `world ${t.world} dest ${t.destination} in_travel ${t.in_travel} household ${t.household ?? '-'} state ${gs?.result?.sub_state ?? '?'}; queue ${await queueNow()}`;
+}
 async function tripStatus(): Promise<void> {
   if (Date.now() - lastTrip < 60000) return;
   lastTrip = Date.now();
   const st = await get('agentstatus', 5000).catch(() => null);
   const ts = await ag('travel_state').catch(() => null), t = ts?.ok ? ts.result : {};
-  const q = await ag('queues').catch(() => null);
-  const queue = q?.ok ? q.result.map((i: any) => `${i.sim}:${i.name ?? i.type}`).join(', ') || 'empty' : q?.error ?? '?';
+  const queue = await queueNow();
   log(`trip status: loaded ${st?.worldLoaded} in_travel ${t.in_travel} world ${t.world} dest ${t.destination} away ${t.away}; queue ${queue}`);
 }
 
@@ -457,8 +466,10 @@ async function enterWorld(cmd: string, args: object, from: string, who: string):
   catch (e) {
     // the game-task exception is the cause; the wait that noticed it only says "dropped" or "no progress"
     const errs = tripErrors(before, await asyncLog());
-    if (errs.length && !String(e).includes(errs[0])) throw new Error(`${String(e).replace(/^Error: /, '')}; async_log: ${errs.join(' || ')}`);
-    throw e;
+    const msg = String(e).replace(/^Error: /, '');
+    const why = errs.length && !msg.includes(errs[0]) ? `${msg}; async_log: ${errs.join(' || ')}` : msg;
+    // the game's own state at the failure, so a verdict names what replaced the trip (2026-10-16 runs: "trip aborted" alone)
+    throw new Error(`${why}; at failure: ${await tripContext()}`);
   }
   finally { await restoreAutonomy(); } // after arrival, and on every failure (no-op when nothing is tracked)
 }
