@@ -248,3 +248,64 @@ Writes on portal objects that are not mirror inputs (for completeness, no action
 5. **Check limit.** `tools/portal-answer-check.ts` I-105-8a sees only `stfld`. Reflection restores and array element stores are invisible to it. The shadow diff of I-105-8 (mirror vs script read at every plan) remains the live proof and should run with the repros of I-105-18.
 
 Correction to §4.1: replace "Built when a portal object's portals are added" with the lazy per-lot build of point 1, and add the `ImportContent` postfix (point 2) to the refresh hooks.
+
+### 10.4 Native side of I-105-16 and I-105-17 (2026-10-18, static)
+
+Static only, no game run, no native change. Tools: Ghidra headless (`DecompileTo`, `CallerTree`, `StringXrefs`, `XrefsTo` and a one-off breadth-first walk over direct callees from a root, depth 12) on the 1.67 Steam image, capstone 5 scans of the same image (rel32 and absolute references, `[reg+disp]` uses) and the decompiled ScriptCore. "Direct reach" means direct calls only; virtual calls are not followed unless named. Ledger rows: docs/51 §62, I-105-20 to I-105-25 (updates I-105-16 and I-105-17).
+
+#### 10.4.1 Who makes a door's portals [verified]
+
+- **`DoorRouting_AddDoorPortals 0x80CB40` is the door portal creator.** It is footprint slot `+0x100` (classes `0xFEB848`, `0xFEB970`), reached only through `Footprint_EnsureLevelPolygons 0x80E5B0` (level invalid) -> slot `+0xF8` -> `0x80C430` (docs/84 F-A). For level 0 it collects the object's existing portals (`LotRouting_PortalsForObject 0x62F760`, vector tag `Routing/existingPortals`), walks the `RoutingSlot_Door%i_Front` / `_Rear` slot pairs, keeps an existing portal whose four endpoint coordinates match (no add), otherwise adds one through `LotRouting_AddPortal 0x6379E0` (the E9 leaf), then removes the leftovers and resets the front-door index (`0x636130`). So a door portal is created when something first needs that door's level-0 footprint polygons, and re-added only when the slot positions moved.
+- **Callers of `0x80E5B0`** [verified, `CallerTree` with vtable data refs]: `RouteFollow_EditPath 0x85F5A0` (route following, Sim obstacle checks), `0x85FF30` (from `Route_PlanCommon`, `IC_Route_InsertRouteSubPathsAtIndex`, `IC_Route_InsertCustomPathAtIndex`, `IC_Route_SetAGS`) and the four footprint test slots `0x80E690` (`+0xE8`), `0x80E770` (`+0xEC`), `0x80E8A0` (`+0xB8`), `0x80E910` (`+0xBC`). The worker runs `0x80CB40` too, inside jobs (W6g, docs/83, docs/84 §4.2).
+- **The lot rebuild does not make door portals.** `RoutingSystem_RebuildLotRouting` and the lot import both reach `0x832890`, which adds only the lot's edge (entry) portals, one per lot-edge record and only where `PortalsForObject` finds none for that record's id (an id built from the record index, inferred synthetic). Its `Routing/existingPortals` vector is that check. The docs/92 §2 row "re-adds existing portals" therefore means "adds missing lot-edge portals".
+
+#### 10.4.2 (a) I-105-16: does `0x997540` make the door portals before it returns?
+
+**Verdict: no direct path [verified]; door portals come later, on first use [verified mechanism]. A virtual path inside the IC is not excluded [inferred unlikely], so one probe stays (10.4.6).**
+
+The IC body: `0xAD5000` (find the lot, read the export package) -> lot method `0xACE4A0`, which in order imports the lot data layers (`0xAC79E0`: terrain, deck and foundation, walls through `RoutingSystem_RebuildLotWalls 0x8350C0`, then `0x82ABB0` and the lot-edge portals `0x832890`), creates the objects (`0xAB5FC0`, docs/50 path B), updates the lot bounds (`0xA97940` -> `0xA94F40` -> `0xAB6D60`), sets the lot's dirty bytes, and at the end marks the lot table entry dirty and refreshes the room graph (`LotTable_MarkDirty 0x631AA0`, `0x630F10`, `RoomGraph_Refresh 0x63D860`, `0x631AF0`) [verified decompile]. The walk from `0x997540` reaches 3,291 functions. It finds `0x6379E0` only through `0x832890` (lot edge) and does not reach `0x80CB40`, `0x80E5B0` or `RoutingWorld_LoadLotData 0x82CA10`. Not covered: virtual calls to the footprint test slots from inside the import (for example a placement or room-graph step calling slot `+0xE8` on a door footprint); `RoomGraph_Refresh`'s virtual callees were not checked.
+
+Expected order for a bin/library placement or an Edit Town rotate: the IC creates and places the door (constructor lock type) -> the IC returns -> `ImportManagedContent` -> `CommonDoor.ImportContent` writes `mLockType` -> later, the first route plan, route follow or footprint test on that lot runs `0x80CB40` (on the sim thread, or on the worker inside a job) and adds the door portals. A mirror built at portal add would read the imported value here, but it would have to run on the worker whenever the add happens inside a job, which a managed mirror cannot do. Both points keep the lazy build of §10.3 point 1.
+
+#### 10.4.3 (b) I-105-17: save load order
+
+**Verdict: per lot, portals before objects [verified]; managed fields restored before any proxy can reach the object [verified, managed]. Where the `OBJS` read sits inside the world load is not traced.**
+
+1. `WorldManager_LoadWorld 0xC6CF80` fires event `5` (load started), creates the lots (`WorldManager_CreateLotsFromLayer 0xC65E00`), posts world init to the main thread (`0xC622D0`, sync), then loads the lots (`0xC64630` or `WorldManager_LoadLots 0xC678D0`) [verified decompile].
+2. Per lot, `Lot_FinishLoad 0xACF170` calls **`0xAB4920` -> `RoutingWorld_LoadLotData 0x82CA10` first** (site `0xACF22C`) and **`Lot_LoadObjectLayer 0xACE0D0` after it** (site `0xACF293`) [verified]. The routing load deserializes the lot's portals (`0x82CA10 -> 0x63C8E0 -> 0x6236D0 -> 0x62C920 -> 0x64EEF0`); its direct reach (422 functions) has no `LotRouting_AddPortal` and no `World_FireEvent` call [verified]. So loaded door portals exist before their door objects exist natively, **no E9 add fires for them**, and later `0x80CB40` finds them in `existingPortals` and keeps them.
+3. The object layer creates the objects (docs/50 path C); each script component queues (object id, saved index) in the host (`ScriptComponent_LoadFromStream 0x950280` -> `0x9501B0` / `0x94FCE0`) [verified, docs/50].
+4. **Managed field restore.** The ScriptComponent type object (vtable `0x1043F8C`, slots `+4` `0x9501F0` and `+8` `0x950240`) reads the `OBJS` resource (type `0x06B981ED`) in `0x94FF00` and calls host vtable slot `+0xE8` = `0x769B80`, which invokes `ScriptCore.LoadSaveManager.BeginLoadObjects` (string push at `0x769C45`) [verified; host vtable base `0x108B690` inferred, consistent with the docs/50 slots `+0xE0`/`+0xE4`]. `BeginLoadObjects` runs one `PersistReader.Load` over the whole `OBJS` stream: every persisted object, door lock fields included, is created and filled in this one call [verified, managed]. Which world-load step calls the type slot (before or after the lot loop) is not traced; the object service dispatches it virtually.
+5. **Binding.** `BindLoadedObject(proxy, index)` sets the proxy's target to `mObjectGroupReader[index]`, which exists only after step 4; then `ScriptProxy.PostLoad` -> `Init(true)`; `EndLoadObjects` (host slot `+0xF8` = `0x769470`) runs `ExecutePostLoads` and drops the reader [verified, managed code and vtable]. The native drain of the pending (id, index) list, that is the caller of `BindLoadedObject` and `PostLoad`, is not traced: the host caches the managed methods in a table filled from `0xD7E77A` on (fields `+0x1620` to `+0x164C`), and which field holds which method is not settled.
+6. `0xC6CF80` then posts post-load init (`World_PostLoadInit 0xC6AEB0`, sync on main), calls `LoadSaveManager.OnObjectGroupsPostLoad` (host `+0x138`, string push at `0xC6D36E`) and fires event `9` (world file) or `0x0A` (save game) [verified decompile].
+
+What matters for the mirror: a managed door is reachable through its proxy only after step 5, and its fields were restored in step 4, before any binding. Any managed read of a door after load therefore sees the restored lock fields or no target at all, never constructor defaults [verified, managed]. The portals (step 2) are older than both and never pass E9. `CommonDoor` has no load-time lock fixup: `OnStartup` and `Init` do not set the lock [verified C#].
+
+#### 10.4.4 (c) World events of the lot import, and the pending-list drain
+
+**Events** inside `0x997540`, so before it returns and before `ImportContent` [verified call chains; conditions as marked]:
+
+| Event | Name | Path | Condition |
+|---|---|---|---|
+| `0x0F` | `OnLotBoundsChanged` | `0xACE4A0` -> `0xA97940` -> `0xA94F40` -> `0xAB6D60` (fire at `0xAB6F28`) | the calls down to `0xAB6D60` are unconditional; it fires only when lot `+0x290` is set, the field `Lot_FinishLoad` also tests before `0xA952C0` (meaning inferred: the lot has terrain/foundation data, so most lots) |
+| `0x11` | `OnObjectLotUpdate` | `0xAC79E0` -> `0xAB2970` -> `0xA954C0` -> `0xA8FDD0` -> `0xC8AD90` -> `0xC8AC70` -> `0xC8A290` | conditional: `0xAB2970` needs lot `+0x290` and a true `0xA954C0` |
+| `0x19`, `0x2D` | `HandToolAllowUserPickup`, `OnLotEditZonesChanged` | through lot managers `0xB6E4F0` (lot `+0x2BC`) and `0xB552B0` (lot `+0x298`) | in direct reach only; not shown to fire |
+
+No load or lot-added event (`5`, `7`, `9`, `0x0A`, `0x0D`) is in the IC's direct reach [verified]. The docs/76 epoch therefore sees a bin placement only through `0x0F` (in its filter), and that event fires **before** the managed import writes the lock. As a mark (§10.3 point 1) that is fine; an eager rebuild on it would read the pre-import value. The `ImportContent` postfix (§10.3 point 2) stays needed.
+
+**Pending-list drain:** 10.4.3 step 5. Settled: binding and `Init(true)` can only run after `BeginLoadObjects`. Open: which native function drains the list, and whether it runs inside `WorldManager_LoadWorld` or on the first script tick after it. The design does not depend on it.
+
+#### 10.4.5 Effect on the docs/94 door mirror plan
+
+1. **Key the mirror by the lot's managed doors, not by native portals.** Door portals of an imported lot appear after the import, on first use, possibly on the worker inside a job (W6g), and loaded portals never pass E9. The prologue enumerates the named lot's door objects on the managed side and reads their fields; the native evaluator looks up a portal's object id in that table, and an id with no entry takes the guard path (§4.6).
+2. **Drop "E9 portal add" as a door invalidation source** (keep it for other portal kinds if they need it): it does not fire on load, and when it fires for a door the lock fields are already final. Door invalidation: docs/76 load epoch (`5`, `7`, `9`, `0x0A`), lot added `0x0D`, lot bounds `0x0F` (fires inside the bin import), build/buy exit, and the `ImportContent` postfix.
+3. **Never fill a missing managed target with defaults.** After load, a door without a bound target leaves its lot invalid (retry at the next START). Once a target exists, the managed order rules out defaults.
+4. No new native hook.
+
+#### 10.4.6 Live probe (for the open remainders only)
+
+Open: (i) a virtual path inside `0x997540` to `0x80CB40`; (ii) where the pending list is drained. Neither changes 10.4.5; the probe only confirms. **No ts3agent repro places a lot from the bin or library** (`tools/harness/repros.json` has none; the agent can enter Edit Town but has no lot-placement command).
+
+- **`[ProbeDoorImport]`** (ts3native, off by default; reserve a counter slot in `docs/registry.md`): a depth counter around `IC_DownloadContent_ImportLotContentsImpl 0x997540` (IC slot swap, the docs/94 pattern); count entries of `0x80CB40` (through the existing W6g stub in `steerro.cpp`) and of `LotRouting_AddPortal 0x6379E0` while the depth is non-zero, and log the footprint's object id (`+0x14/+0x18`, docs/84 "Footprints outlive their object id"). Expected: 0 entries for doors.
+- **ts3fixes prefix on `CommonDoor.ImportContent`** (debug build): log object id, `mLockType` before and after, and the portal count from a native call of `0x62F760` (thiscall convention of docs/84 §4.1). Expected: count 0 at entry.
+- **Load order:** log a sequence number and thread id at the first return of `RoutingWorld_LoadLotData 0x82CA10`, at entry of host slot `+0xE8` (`0x769B80`), at the first `LoadSaveManager.BindLoadedObject` (ts3fixes prefix on the private static) and the first `ScriptProxy.PostLoad`, plus whether `WorldManager_LoadWorld 0xC6CF80` is on the stack (depth counter). Repro: load `Baseline-BP-Spring`, after `bp-door-lock` has set a locked door.
+- **New repro for (i):** an agent command `place_lot_from_library` (Edit Town, library lot with a `Nobody` door, `BinCommon.PlaceLotContents`) and a repros.json entry; until it exists, a manual placement with the probe on.
