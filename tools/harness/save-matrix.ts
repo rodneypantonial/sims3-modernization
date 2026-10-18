@@ -51,12 +51,25 @@ function sameWorld(a: unknown, b: unknown): boolean {
 
 // No-progress rule for a trip (Rodney 2026-10-16): world loaded, in_travel, no save running, and still in the start world
 // or in another world with no active household. Lasting over STALL_S = the switch hangs (2026-10-16 University: arrived,
-// no household for 20 min; future: in_travel, never left Bridgeport). '' = progress or a load in between.
+// no household for 20 min; future: in_travel, never left Bridgeport). Also world loaded, no switch running and no active
+// household in any world (2026-10-18 University: the trip home removed the student, nothing switched for 8 min).
+// '' = progress or a load in between.
 export const STALL_S = 90;
 export function tripStall(s: { loaded: boolean; inTravel: boolean; saving: boolean; world: unknown; household: unknown }, from: string): string {
-  if (!s.loaded || !s.inTravel || s.saving) return '';
+  if (!s.loaded || s.saving) return '';
+  if (!s.inTravel) return s.household ? '' : `in ${s.world}, no world switch running and no active household`;
   if (sameWorld(s.world, from)) return `in_travel but still in ${from}`;
   return s.household ? '' : `in_travel in ${s.world} with no active household`;
+}
+// Second no-progress rule: the trip status line (travel_state + queue, see statusLine) unchanged for STALE_S while the
+// world is loaded. Feed it a line every ~10 s; '' resets (loading screen, travel save, University arrival grace).
+export const STALE_S = 120;
+export function staleClock(limitS = STALE_S) {
+  let line = '', since = 0;
+  return (l: string, now: number): string => {
+    if (!l || l !== line) { line = l; since = now; return ''; }
+    return now - since > limitS * 1000 ? `no progress: trip status unchanged for ${Math.round((now - since) / 1000)} s: ${l}` : '';
+  };
 }
 
 type Check = { name: string; status: 'pass' | 'fail' | 'info' | 'skip'; why: string };
@@ -166,7 +179,14 @@ if (values['self-check']) {
   assert.equal(tripStall(ts({ loaded: false }), 'NewDowntownWorld'), ''); // loading screen
   assert.match(tripStall(ts({ world: 'University', household: null }), 'NewDowntownWorld'), /no active household/); // University 2026-10-16
   assert.equal(tripStall(ts({ world: 'University' }), 'NewDowntownWorld'), '');
-  assert.equal(tripStall(ts({ inTravel: false, household: null, world: 'University' }), 'NewDowntownWorld'), '');
+  assert.match(tripStall(ts({ inTravel: false, household: null, world: 'University' }), 'University'), /no active household/); // trip home 2026-10-18
+  assert.equal(tripStall(ts({ inTravel: false, household: null, loaded: false }), 'NewDowntownWorld'), '');
+  assert.equal(tripStall(ts({ inTravel: false, world: 'University' }), 'University'), ''); // walking to the van
+  const clk = staleClock(120), line = 'loaded true in_travel false world University dest University away true; queue no active household';
+  assert.equal(clk(line, 0), ''); assert.equal(clk(line, 60000), ''); assert.equal(clk(line, 120000), '');
+  assert.match(clk(line, 130000), /unchanged for 130 s: .*no active household/);
+  assert.equal(clk('', 131000), ''); assert.equal(clk(line, 140000), ''); // reset (load, travel save, grace)
+  assert.equal(clk(line.replace('false', 'true'), 300000), ''); // a changed line restarts the clock
   const old = '1:00 travel_future direct -> error: Exception: old';
   assert.deepEqual(tripErrors([old], [old, '1:01 auto_dialog #3 -> error: x', '1:02 travel_university -> ok',
     '1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']), ['1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']);
@@ -377,15 +397,17 @@ async function queueNow(): Promise<string> {
 async function tripContext(): Promise<string> {
   const ts = await ag('travel_state').catch(() => null), t = ts?.ok ? ts.result : {};
   const gs = await ag('game_state').catch(() => null);
-  return `world ${t.world} dest ${t.destination} in_travel ${t.in_travel} household ${t.household ?? '-'} state ${gs?.result?.sub_state ?? '?'}; queue ${await queueNow()}`;
+  return `world ${t.world} dest ${t.destination} in_travel ${t.in_travel} household ${t.household ?? '-'} state ${gs?.result?.sub_state ?? '?'}; queue ${await queueNow()}; travel_state ${ts?.ok ? JSON.stringify(t) : ts?.error ?? '?'}`;
+}
+async function statusLine(): Promise<string> {
+  const st = await get('agentstatus', 5000).catch(() => null);
+  const ts = await ag('travel_state').catch(() => null), t = ts?.ok ? ts.result : {};
+  return `loaded ${st?.worldLoaded} in_travel ${t.in_travel} world ${t.world} dest ${t.destination} away ${t.away}; queue ${await queueNow()}`;
 }
 async function tripStatus(): Promise<void> {
   if (Date.now() - lastTrip < 60000) return;
   lastTrip = Date.now();
-  const st = await get('agentstatus', 5000).catch(() => null);
-  const ts = await ag('travel_state').catch(() => null), t = ts?.ok ? ts.result : {};
-  const queue = await queueNow();
-  log(`trip status: loaded ${st?.worldLoaded} in_travel ${t.in_travel} world ${t.world} dest ${t.destination} away ${t.away}; queue ${queue}`);
+  log(`trip status: ${await statusLine()}`);
 }
 
 // every shown need of every household Sim to max, then check the six core needs (occult/pet motives have other ranges)
@@ -498,6 +520,9 @@ async function enterWorldInner(cmd: string, args: object, from: string, who: str
   if (!from) throw new Error(`${cmd}: start world unknown (travel_state failed before the trip)`);
   // no-progress clock (tripStall), shared by both waits: in_travel without a world switch or an arrival for STALL_S fails
   let stallSince = 0, inTravelSeen = false;
+  const stale = staleClock();
+  // second rule (staleClock): every ~10 s compare the status line; reset wherever stallSince is reset for progress
+  const staleNow = async (): Promise<string> => n % 10 === 0 ? stale(Date.now() < uniGrace ? '' : await statusLine(), Date.now()) : '';
   const gameTaskError = (now: string[]): string => {
     const errs = tripErrors(before, now);
     return errs.length ? `${cmd} failed on its game task: ${errs.join(' || ')}` : '';
@@ -538,12 +563,13 @@ async function enterWorldInner(cmd: string, args: object, from: string, who: str
     if (n % 5 === 0 && (dead = gameTaskError(await asyncLog()))) return true;
     if (n % 60 === 0) await maxNeeds().catch(e => log(String(e))); // keep needs full while the Sim walks to the trip
     await tripStatus();
-    if (watchTravelSaves(off)) stallSince = 0;
+    if (watchTravelSaves(off)) { stallSince = 0; stale('', Date.now()); }
     if ((await get('agentstatus', 5000)).worldLoaded === false) { leftBy = 'world unloaded'; return true; }
     const ts = await ag('travel_state');
     if (ts.ok && !sameWorld(ts.result.world, from)) { leftBy = `world ${ts.result.world}`; return true; }
     if (ts.ok && ts.result.in_travel === true && !inTravelSeen) { inTravelSeen = true; log(`in_travel set, still in ${from}`); }
     if ((dead = await stalled(true, ts.ok ? ts.result : null))) return true;
+    if ((dead = await staleNow())) return true;
     if (n % 30 === 0 && !(ts.ok && ts.result.in_travel)) { // a trip in progress has left the queue
       misses = (await tripQueued()) === false ? misses + 1 : 0;
       if (misses >= 2) { dead = `trip dropped: no travel interaction in the household queue and no world switch for ~1 min (still in ${from}; direct trips: see async_log)`; return true; }
@@ -555,13 +581,14 @@ async function enterWorldInner(cmd: string, args: object, from: string, who: str
   misses = 0;
   await until('arrived in live mode', 1200, async () => {
     await tripStatus();
-    if (watchTravelSaves(off)) stallSince = 0;
-    if ((await get('agentstatus', 5000)).worldLoaded !== true) { misses = 0; stallSince = 0; return false; }
+    if (watchTravelSaves(off)) { stallSince = 0; stale('', Date.now()); }
+    if ((await get('agentstatus', 5000)).worldLoaded !== true) { misses = 0; stallSince = 0; stale('', Date.now()); return false; }
     if (++n % 10 === 0) await dialogs();
     if (n % 5 === 0 && (dead = gameTaskError(await asyncLog()))) return true;
     const ts = await ag('travel_state');
     if (uni && ts.ok && ts.result.in_travel && sameWorld(ts.result.world, 'University') && (dead = await uniMoveIn(ts.result))) return true;
     if ((dead = await stalled(true, ts.ok ? ts.result : null))) return true;
+    if ((dead = await staleNow())) return true;
     if (!ts.ok || ts.result.in_travel) { misses = 0; return false; }
     if (sameWorld(ts.result.world, from)) { // loaded, not travelling, still the start world: the switch was called off
       if (n % 30 === 0 && ++misses >= 2) { dead = `trip aborted: back in live mode in ${from} for ~1 min without travelling`; return true; }
