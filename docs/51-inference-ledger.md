@@ -1536,7 +1536,6 @@ Same columns as §3. Static reads with capstone on the Steam 1.67 exe, the 0.29.
 | I-94-165 | 94 §16.10 | The 209 lots left out on 0.29.2 hold children whose `+0xC` parent does not list them, copied as their own block on 0.29.3 | 0.29.3 `clone built` line: own-block child count; `rpExclLots` 0 | `bp-snap-p3b` | clone built, own-block children > 0 | lots still left out = read the cause line | inferred |
 | I-94-166 | 94 §16.10 | Every `+0xC` use in the child's vtable forwards to the parent without a null check (slot 0 `0x626210` and 21 others), so a live child's parent outlives its use | slot scan; a live run never sees `+0xC` = 0 on an inserted child | static | as stated | — | verified (slot scan); lifetime inferred |
 
-<<<<<<< HEAD
 ## 95. Additions 2026-10-19 (docs/94 §16.11, P3-B on 0.30.1: rebuild causes, W3 get-or-create, Q-less records)
 
 Same columns as §3. Static reads with capstone on the Steam 1.67 exe, the 0.30.1 `bp-snap-p3b` native dump and log of 2026-10-19 and the offline checks of 0.30.2. Nothing of 0.30.2 was run in game.
@@ -1584,8 +1583,8 @@ Same columns as §3. Offline checks only (selftest, steerro-test SNAP LAZY seeds
 | I-94-174 | 94 §21.9 | With lazy tiles a `Mode=0` BP cut costs about 1.1-1.2 ms/s (G3 cut cost PASS), the tile builds moving to the audit | report: cut cost, `Lazy tiles:` line | `bp-snap-p3b` on 0.31.0 | cut cost <= 2 ms/s, reader builds 0 | over 2 = replay cut work or residual dominate | inferred |
 | I-94-175 | 94 §21.9 | A remove of a key re-stamped after a G build: the game clears only the new polygon's record, the snapshot marks only its box, so the two agree; the old cells stay in both | docs/100 §12.1 record free; steerro SNAP LAZY with the fixed fake | steerro-test seeds 1-2 | 0 carried-tile differences | a difference = the snapshot misses a remove | verified (offline, game rasteriser); live open |
 | I-94-176 | 94 §21.9 | Every reader of P3 tiles is a cut with `read` set or the audit right after its cut: `PcHighCost` (via `PcCutFn`) and `SpAudit`; nothing else reads `SpVer::tiles` | grep of `tiles` users in native/ts3native | static | as stated | another reader = it must call `SpTilesFill` or refuse | verified (source) |
-=======
-## 97. Additions 2026-10-19 (docs/94 §21.8.1, H20 open risks settled statically)
+
+## 99. Additions 2026-10-19 (docs/94 §21.8.1, H20 open risks settled statically)
 
 Same columns as §3. Capstone 5 linear sweep of the whole `.text` of `game-copy/bin/TS3W.exe` (Steam 1.67), direct-call graph from that sweep, `tools/managed-callgraph.ts callers`, our source. No game run.
 
@@ -1597,4 +1596,3 @@ Same columns as §3. Capstone 5 linear sweep of the whole `.text` of `game-copy/
 | I-94-180 | 94 §21.8.1 | A lazy stop leaks, per stop, the counted portal references of live game locals (room copy in `0x633FA0`, local portal vector in `0x62FBE0`), a few KB of EA heap (`0x63EC40` answer map, `0x63F6E0`, `0x81B2A0`, `0x661B50`), and leaves the working copy's `+0x918` owned, which the next `PcAcquire` overwrites | `rpPortalRefs` and portal counts after a forced stop on the game image (steerro-test) | offline | leaks bounded as stated, no hang | — | inferred (which locals are filled at the stop); lock reset **verified** in source |
 | I-94-181 | 94 §21.8.1 | `SetPortalCost` (one aligned float store) and `SetPortalAgeGenderFlags` (two plain stores, a torn pair possible) on clone-held portals cannot fault the worker; they give at worst one wrong plan, classed M5 by H20d | disassembly `0x7581C8`, `0x7582CB`/`0x7582CE`; shadow: M2/M3 with `nr` 256 only | static; `snap-p4` | no fault from these ICs | a fault with `nr` 256 and no tripwire = another reader | **verified** (stores); M5 classing as built |
 | I-94-182 | 94 §21.8.1 | Our `XcptLog` vectored handler logs `0xE0503401` as a first-chance exception, so each lazy stop uses a crash-log slot and looks like a crash | source read (`ts3native.cpp`) | static | as stated | fix: skip the code (~0.1 h) | **verified** (source) |
->>>>>>> worktree-agent-a95eb50608a46b064
