@@ -3497,3 +3497,17 @@ address,name,type,comment
 0x00789DD0,World_CanSeeObject,function,"[verified: callers] Line-of-sight test; sets the lot display level (Lot_SetDisplayLevel, forced) at 0x789EB5 and 0x78A218 <docs/92>"
 0x00AC0570,Lot_SetDisplayLevel,function,"[verified: disassembly] Lot +0x39C display level; fires World event 68 through 0x7920A0 <docs/92>"
 0x007920A0,World_FireLotLevelInfoChange,function,[verified: disassembly] World_FireEvent(0x44) = OnLotLevelInfoChange <docs/92>
+0x00E51FC0,Interp_GetVirtualMethod,function,"[verified: disassembly] callvirt resolver on an inline-cache miss: receiver ecx, declared RuntimeMethod ebx; class slot MonoClass+0xBC[MonoMethod+0x1C >> 12], interface through 0xD70870 <docs/104>"
+0x00E51F20,Interp_GetRuntimeMethod,function,"[verified: disassembly] Returns MonoMethod+0x14, creating the 0x48-byte RuntimeMethod (+0x08 = MonoMethod) on first use <docs/104>"
+0x00E54AF4,Interp_CallvirtInlineCache,label,"[verified: disassembly] Per-site cache {MonoClass*, RuntimeMethod*}; hit skips 0xE51FC0, miss stores the new pair at 0xE54B1A <docs/104>"
+0x00E53370,Delegate_CreateDelegate_internal,icall,"[verified: registered in 0xE5A680] Delegate +0x08 target, +0x10 RuntimeMethod, +0x18 MethodInfo; object header 4 bytes <docs/104>"
+0x00E9D8B0,mono_guid_to_string,function,[verified: format string 0x10ECE30] <docs/104>
+0x00E82FE0,mono_image_load_metadata_ptrs,function,"[unverified: inferred name] Stores the image GUID string at image+0x28 from the #GUID heap (image+0x50/+0x54) at 0xE83221 <docs/104>"
+0x00E6DB40,mono_class_setup_parent,function,[verified: stores MonoClass+0x24] <docs/104>
+0x00E6AA00,mono_class_setup_supertypes,function,"[verified: disassembly] MonoClass+0x3C supertypes, +0x40 depth (u16) <docs/104>"
+0x00E6EBA0,Class_EnsureVtable,function,[unverified: inferred role] Sets up MonoClass+0xBC (virtual slot table) when NULL <docs/104>
+0x00E6F720,mono_class_get_field_from_name,function,[unverified: inferred from the sSimTickCnt lookup at 0xD7E91F] <docs/104>
+0x00E9DD40,mono_vtable_get_static_field_data,function,[unverified: inferred from use at 0xD7E932] <docs/104>
+0x00D70870,Class_GetInterfaceOffset,function,"[unverified: inferred from callers (class, interface id at MonoClass+0x44)] <docs/104>"
+0x011D72C4,g_WorldEventDelegate59,data,[verified: 0x11D6A78 + 59 * 0x24] OnPortalLocked delegate object <docs/104>
+0x011D7408,g_WorldEventDelegate68,data,[verified: 0x11D6A78 + 68 * 0x24] OnLotLevelInfoChange delegate object <docs/104>
