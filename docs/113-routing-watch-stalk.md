@@ -2,6 +2,8 @@
 
 Written 2026-10-18. Plan and tooling; the game has not been run for this doc. Results go in §6 when the queue has run. Ledger: docs/51 §53 (I-113-1 .. I-113-5).
 
+> **Changes 2026-10-18:** `bp-watch-stalk` ran; §6 row filled, §7 reads every site the report listed (static, capstone on the Steam 1.67 image). Verdicts: U10 not refuted (both "live route" sites are freed-and-reused memory), U1 one new address `0x114C900` that needs nothing (zero stored over zero), U3 not seen in 24 plans. Ledger: docs/51 §76 (I-113-10 .. I-113-14).
+
 ## 1. What is open and why a live probe
 
 docs/108 §4 left three docs/101 §8 items to tools outside `[ProbeValues]`:
@@ -67,9 +69,51 @@ Output: `<tag>-watchstalk.json`. Progress line every 30 s. Fail-fast: two 30 s c
 
 ## 6. Results
 
-Not run yet.
-
 | Job | Run | U10 | U1 | U3 | Plans followed / max ms | Routes / hits / stray |
 |---|---|---|---|---|---|---|
-| bp-watch-stalk | | | | | | |
-| ip-watch-stalk | | | | | | |
+| bp-watch-stalk | 2026-10-18, `complete`, 357 s, nothing refused, 0 probe errors | report: REFUTED (2 sites); after §7: **no reader of a live route** | report: REFUTED (`0x114C900`); after §7: **benign, no redirect** | not seen (0 blocks, 0 `0x66AC37` loads) | 24 of 6396 sim-thread plans / 976 ms (median 99) | 40 / 610 / 2 |
+| ip-watch-stalk | not run | | | | | |
+
+Read with `node tools/harness/watch-stalk-report.ts probe-out/profile/watch-stalk-2026-10-18-bp-watch-stalk-watchstalk.json`. The raw JSON also lists `0x11580C4` (A\* stamp, docs/101 §2.2 #1) written by `0x61E360` in 16 of 24 plans: expected, so the report does not flag it. Watch phase: 214 `Replan` and 244 `ReplanFromPosition` increments seen, 31 watches ended on a vtable change, 8 on the 30 s hold.
+
+## 7. Results BP 2026-10-18
+
+Static reading of every site the report flagged, capstone on `game-copy/bin/TS3W.exe` (Steam 1.67). No game run, no native change.
+
+### 7.1 U10: the two "unknown sites on live routes" are freed-and-reused memory [verified static]
+
+| Site (report pc) | Access (instruction before the pc) | Function | What it touches |
+|---|---|---|---|
+| `0x5B8645` (x1, sim) | write at `0x5B863E`: `[edi+0xC]` = constant `0xFE2360`, with `edi` = `this+4` | `0x5B8620`, copy constructor of a 0x1C-byte element (base vtable `0xFE2378`, then a vector: begin, end, capacity, allocator at `+0x10`); called per element from `0x5B8740` (relocate a range into new storage, final vtable `0xFE2418` at `0x5B876E`) | the new element's allocator field, element start = watched route + `0x1E4` |
+| `0x62035B` (x4, sim) | read at `0x620358`: `edx = [esi+0xC]`, the allocator passed to `0x4E3F90` when the vector grows | `0x6202E0`, insert into a vector of 8-byte items (grow path at `0x620349`); reached from the same copy loop (`0x5B865F` -> `0x5B84A0` -> `0xD77370`, backtrace frames `0x5B851A`, `0x5B8664`, `0x5B876E`) | the element's vector at route + `0x1E8`, its allocator word at route + `0x1F4` |
+
+Neither is a route reader. The route was freed and its memory reused by an array of these 0x1C-byte elements:
+
+- Elements at route + `0x1E4` would overwrite live route fields `+0x1E4` (byte), `+0x1E8`, `+0x1EC`, `+0x1F0`, `+0x1F4`, which `Route_ctor 0x75D4B0` sets one by one (`0x75D5D9..0x75D60B`). A live route cannot hold them.
+- Why the probe still saw the Route vtable: `0x1E4 mod 0x1C = 8`, so route `+0` falls at offset `+0x14` of an earlier element in the same array. Neither `0x5B8620` nor `0x5B876E` writes `+0x14` (they write `+0`, `+4..+0x10`, `+0x18`), so the old vtable `0x10047CC` survives in the reused block and the `vtOk` check passed.
+- Both sites hit the same element type: 0x5B8645 is its constructor storing the allocator word, 0x62035B is a later grow of its vector reading that word.
+
+**Verdict U10:** not refuted. No access to `+0x1F4` of a live route outside the known writers was seen; the one writer hit (`0x765590`, x1) shows the watch fired; the zeroing site `0x75D5F7` (`Route_ctor`, x2) is the expected reuse case. docs/101 §5 (dead replan counter) stands for BP. **Probe weakness:** `vtOk` is not a liveness test, since a freed route keeps its vtable until something overwrites `+0`. A rerun that wants clean "live" counts should end a watch when the route is released (hook the release path or the heap free of that pointer) instead of checking the first word only. Not done here (no probe change requested).
+
+The after-free hits (`0x63F02C` x481 and the rest) are, by the same reasoning, other users of the freed memory, not route readers; not read one by one.
+
+### 7.2 U1: `0x114C900` is the shared empty hash-table bucket array; the write stores 0 over 0 [verified static, value inferred]
+
+- **The writer.** The Stalker callout runs before the writing instruction and records that instruction's own address (`transform` in `watch-stalk.js` passes the instruction address `a` to the site table), so "pc after the access" applies only to watch hits, not to U1. `0xD2BC42` is itself a store: `mov dword ptr [ebx+edi*4], 0` [verified]. Attribution correct.
+- **The function.** `0xD2BC10` (2 stack arguments, `ret 8`, `ecx` unused) walks a bucket array: for each bucket, it frees the node chain (next pointer at node `+0x18`, free `0x4E3F70` -> heap `[0x11CB864]`) and then stores 0 into the bucket. It is a hash table's "free all nodes" step, shared by 109 call sites (identical code folding).
+- **The global.** `0x114C900` holds `00000000` and `0x114C904` holds `FFFFFFFF` in the image [verified]. 454 instructions in `.text` load its address as an immediate, and every one stores or passes the address; none writes to it directly [verified: raw 4-byte scan, each hit decoded]. The constructor pattern is "bucket count `+8` = 1, bucket array `+4` = `0x114C900`" (example `0x456243..0x45624A`). This is the EASTL-style shared empty bucket array: every hash table that never had an entry points at it, with one bucket and a terminator.
+- **Which table in the plan** [inferred]. `LotPlanCtx_Init 0x6298F0` puts `0x114C900` at context `+0x20` with count 1 at `+0x24` (docs/112 §4.1). `0x628A60` clears that table (`DoFreeNodes(+0x20, +0x24)` at `0x628A6D`, then element count `+0x28` = 0, then frees the array if count > 1). Its callers include `LotPlan_Inner`'s range (`0x63FDE2`, `0x63FE40`) and `0x834D12`. A lot search context whose table stayed empty therefore clears the shared array: 351 stores in 24 plans, about 15 per plan, matches several lot contexts per plan. The probe did not record the caller, so the table is inferred.
+- **What it means.** An empty table's only bucket is 0; clearing it stores 0. The value never changes: a table gets real buckets on its first insert (rehash first), and a nonzero value here would break every empty hash table in the game at once [inferred from the use pattern; no nonzero writer exists among the 454 references or in the 24 plans]. Two threads storing 0 into an aligned word that is always 0 is not a data race in effect (no torn value, no reader sees a change).
+- **Class:** none of counter, cache, allocator state, Mono/runtime or stat. It is a constant sentinel that the library writes with the value it already holds.
+- **P4 (clone run):** no redirect, no atomic, no thunk. Ignore it. The worker's lot contexts point at the same sentinel and store the same 0. If a write-set check is added to P4's shadow, whitelist `0x114C900` as "zero-store sentinel".
+- **Why the census missed it.** Computed addressing: the store is `[ebx+edi*4]` in a generic helper that receives the bucket pointer from the table object, so no instruction in the closure has `0x114C900` as a store operand. docs/101 §2 listed it as "passed to callees but not written", which was right for the immediate operands and wrong for the callee body. This is the one case of the kind U1 asked about in BP's 24 plans, and it is harmless.
+
+### 7.3 U3 [verified live, BP]
+
+`0x66AB70` never ran: no block in `0x66AB70-0x66AC53` was compiled and the `0x66AC37` load counter stayed 0 in 24 followed plans. By §4's rule (N ≥ 20), the clip scratch `0x1158580` (docs/101 §2.2 #2) is low priority for G. Its thunk stays in docs/94 §12 because it is cheap and H13 can still reach it in rare plans.
+
+### 7.4 What changes
+
+- docs/101 §5 and the U10 row: unchanged, BP evidence added. §2.2 gains no item; the "not written" list now names `0x114C900` as a zero-over-zero writer (note in docs/101).
+- docs/94 §12: no new redirect; risk 1 (U1 not proven live) is answered for BP sim-thread plans (note in §12.10).
+- Still open: `ip-watch-stalk` (second world), U1 on the worker thread (§5), and a cleaner U10 liveness test.
