@@ -66,7 +66,7 @@ The report prints, per caller, the flag words with counts, the bits seen, and th
 
 ## 5. Results
 
-Runs 2026-10-18 (, both PASS, 5 min each, RouteWorker and RouteAsync off). Report: .
+Runs 2026-10-18 (`queues/live-reads.json`, both PASS, 5 min each, RouteWorker and RouteAsync off). Report: `node tools/harness/inroom-report.ts probe-out/profile/live-reads-2026-10-18-<bp|ip>-inroom-reads-inroom.json`.
 
 | Item | BP (19:35 PHT) | IP (19:44 PHT) | Verdict |
 |---|---|---|---|
