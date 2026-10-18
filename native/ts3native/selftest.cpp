@@ -3,6 +3,7 @@
 #include "ts3native.cpp"
 #include <assert.h>
 #include "savecompress-fake.h"
+#include "snap-fake.h"
 
 static int __cdecl Hook() { return 7; }
 
@@ -5622,7 +5623,7 @@ static void TestRouteSnap() {
                   offsetof(Ts3nCounters, snObj) == 0x1E9C && offsetof(Ts3nCounters, snIc) == 0x1F08 &&
                   offsetof(Ts3nCounters, snIcWrites) == 0x1FA4 && offsetof(Ts3nCounters, snGSite) == 0x2044 &&
                   offsetof(Ts3nCounters, snStartLots) == 0x205C && offsetof(Ts3nCounters, snFpEn) == 0x20A4 &&
-                  offsetof(Ts3nCounters, snFrameFull) == 0x20BC && sizeof(Ts3nCounters) == 2096 * 4, "v46 layout");
+                  offsetof(Ts3nCounters, snFrameFull) == 0x20BC && offsetof(Ts3nCounters, spReady) == 2096 * 4, "v46 layout");
     static_assert(SN_N == 32 && sizeof(kSnStubs) / sizeof(kSnStubs[0]) == SN_N && SN_IC_N == 39 &&
                   sizeof(kSnIcShims) / sizeof(kSnIcShims[0]) == SN_IC_N && SL_N == 19, "one stub per site and slot");
     Ts3nCounters& k = ts3native_counters;
@@ -5787,6 +5788,108 @@ static void TestRouteSnap() {
     memset(&k.pvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pvReady));
 }
 
+// [RouteSnap] Enabled=1 (snap.cpp, docs/94 P3): K1/K2/K5 on the fake world (C rasteriser), the tile rule, the door channel
+static void TestSnapImages() {
+    Ts3nCounters& k = ts3native_counters;
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    long cuts = 0, writes = 0;
+    for (DWORD seed = 1; seed <= 3; seed++) SnapK1(seed, 300, &cuts, &writes);
+    SnapK2(7);
+    SnapK5(9);
+    // live default strategy "none": world images and their audit only, no lot images and no lot audits
+    SfSetup(13);
+    g_spLot = &kSpLotNone;
+    const LONG la0 = k.spAudits[SP_LOTS], m0 = SfMisSum();
+    for (int i = 0; i < 200; i++) {
+        SfStep();
+        if (i % 7 == 0) { assert(SpCut(g_sf.world)); SpAudit(g_spCur, g_sf.world); }
+    }
+    assert(g_spCur->nLots == 0 && k.spAudits[SP_LOTS] == la0 && SfMisSum() == m0 && k.spAudits[SP_GHC] > 0);
+    SfTeardown();
+    // tile rule: a polygon from (10, 10) to (300, 20) marks tiles x 0-1, z 0 only; its remove marks them again
+    memset(&g_spD, 0, sizeof(g_spD));
+    SpKeysClear();
+    g_spOn = 1;
+    float pts[6] = {10, 10, 300, 20, 150, 12};
+    u8 vec[12];
+    *(float**)vec = pts, *(float**)(vec + 4) = pts + 6;
+    DWORD* s = SfSlot();
+    s[1] = 0x77, s[3] = 0x88, s[5] = (DWORD)(uintptr_t)vec;
+    SnEnter(22, s);
+    assert(g_spD.tiles[0] == 3 && !(g_spD.flags & SPD_TILES));  // cells 1-76 x 1-6 -> tiles (0,0), (1,0)
+    memset(g_spD.tiles, 0, sizeof(g_spD.tiles));
+    SnEnter(23, s);
+    assert(g_spD.tiles[0] == 3);
+    s[1] = 0x99;  // a key never stamped: every tile
+    SnEnter(23, s);
+    assert(g_spD.flags & SPD_TILES);
+    memset(&g_spD, 0, sizeof(g_spD));
+    // world events: 7 moves the epoch, 0x0E re-images lots and grid
+    s = SfSlot();
+    s[2] = 7;
+    SpNote(SN_WEV, s);  // P1's own handling of event 7 registers object nodes through the game (not here)
+    assert(g_spD.flags & SPD_EPOCH);
+    s[2] = 0x0E;
+    SpNote(SN_WEV, s);
+    assert(g_spD.flags & SPD_LOTS && g_spD.flags & SPD_GRID);
+    memset(&g_spD, 0, sizeof(g_spD));
+    // SpStart: rate limit, async job busy -> skipped (no lock taken)
+    SfSetup(11);
+    g_spCutMs = 100000;
+    g_spLastCut = 0;
+    const LONG c0 = k.spCuts;
+    SpStart();
+    SpStart();  // inside CutMs
+    assert(k.spCuts == c0 + 1);
+    g_spLastCut = 0;
+    const LONG st = g_async.state;
+    g_async.state = A_RUNNING;
+    SpStart();
+    g_async.state = st;
+    assert(k.spCutSkip[0] == 1 && k.spCuts == c0 + 1 && *(LONG*)(g_sf.world + 0x918 + 0x20) == 0);
+    SfTeardown();
+    // door channel (GetOption2, optHi = 0x84000000 | code << 16): lot 0x300000123, two doors, the second with an owner list
+    auto msg = [](DWORD code, DWORD v) { return SpDoorMsg(v, 0x84000000 | code << 16); };
+    g_spEpoch = 5;
+    assert(msg(SDM_Q_LO, 0x123) && !msg(SDM_Q_HI, 3));
+    assert(msg(SDM_LOT_LO, 0x123) && msg(SDM_LOT_HI, 3));
+    assert(msg(SDM_OBJ_LO, 0xA1) && msg(SDM_OBJ_HI, 0) && msg(SDM_KIND, 1) && msg(SDM_LOCK, 2) && msg(SDM_ROOM_A, 4) && msg(SDM_ROOM_B, 5));
+    assert(msg(SDM_OBJ_LO, 0xA2) && msg(SDM_OBJ_HI, 0) && msg(SDM_KIND, 9) && msg(SDM_LOCK, 6) && msg(SDM_OWNER_LO, 0x55) && msg(SDM_OWNER_HI, 0));
+    assert(msg(SDM_HH_LO, 0x66) && msg(SDM_HH_HI, 0) && msg(SDM_ONEWAY, 36863) && msg(SDM_LIST_LO, 0x71) && msg(SDM_LIST_HI, 0));
+    assert(msg(SDM_LIST_LO, 0x72) && msg(SDM_LIST_HI, 1) && msg(SDM_EPOCH, 42) && msg(SDM_END, 2));
+    const u64 lot = 0x300000123ull;
+    const SpDoor* d = SpDoorFind(lot, 0xA2);
+    assert(d && d->kind == 9 && d->lock == 6 && d->owner == 0x55 && d->household == 0x66 && d->oneWay == 36863 && d->listN == 2);
+    const SpDoorLot* dl = SpDoorLotFor(lot, false);
+    assert(dl->ids[d->listOff] == 0x71 && dl->ids[d->listOff + 1] == 0x100000072ull && dl->mEpoch == 42);
+    assert(SpDoorFind(lot, 0xA1)->roomB == 5 && !SpDoorFind(lot, 0xA3));  // no record: unknown, guard path (I-105-32)
+    assert(msg(SDM_Q_LO, 0x123) && msg(SDM_Q_HI, 3));
+    g_spEpoch++;  // a world epoch: the lot is stale until refilled
+    assert(!SpDoorFind(lot, 0xA2) && !msg(SDM_Q_HI, 3));
+    g_spEpoch--;
+    // count mismatch at END: the lot stays invalid; a field outside BEGIN..END is a protocol error
+    const LONG e0 = k.spDoor[4];
+    assert(msg(SDM_LOT_LO, 0x123) && msg(SDM_LOT_HI, 3) && msg(SDM_OBJ_LO, 1) && msg(SDM_OBJ_HI, 0) && !msg(SDM_END, 2));
+    assert(!SpDoorFind(lot, 1) && !msg(SDM_KIND, 1) && k.spDoor[4] == e0 + 2);
+    assert(msg(SDM_LOT_LO, 0x123) && msg(SDM_LOT_HI, 3) && msg(SDM_END, 0) && msg(SDM_INV_LO, 0x123) && msg(SDM_INV_HI, 3));
+    assert(!msg(SDM_Q_HI, 3) && k.spDoor[3] >= 1);
+    // through the GetOption hook (GetOption2 only; GetOption with the same bits is not ours)
+    assert(GetOptionHook(0, 0, 0x84000000 | SDM_INV_ALL << 16, 1) == 1);
+    printf("snap: K1 %ld cuts over %ld writes (3 seeds), audit 0 mismatches and incremental == full at each; negative control "
+           "found; K2 lazy state not imaged; K5 held version kept its images, references back to 0; lot strategy none: world audit only; door channel ok\n", cuts, writes);
+    g_spEpoch = 0;
+    g_spDoorN = 0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
+    g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
+    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
+    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_rtSimTidSlot = savedSim;
+    memset(&k.spReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, spReady));
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -5840,6 +5943,7 @@ int main() {
     TestProbeSnap();
     TestProbeValues();
     TestRouteSnap();
+    TestSnapImages();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

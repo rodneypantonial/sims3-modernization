@@ -21,10 +21,13 @@
 //   G. fix D-X; H. design H2 (see the sections);
 //   J. [ObstructedRO] (0.22.1): the game's IC_Route_IsPointObstructedBySim 0x751480 vs OrRun (fakes for its phase-1 callees
 //      0x74B2C0, 0xADD860, 0xB015B0, 0x74A8F0 and the route's vtable pair), then its detour: job, shadow, QL busy.
+//   SNAP. route snapshot P3 (snap.cpp, docs/94 §4.4): K1, K2, K5 on the fake world of snap-fake.h, high-cost stamps and
+//      removes through the game's WaterGrid_MarkB 0x670750.
 // Built by build.cmd, not run there (needs the exe):  out\steerro-test.exe ["<path>\TS3W.exe"] [cases, default 400] [seed]
 #define TS3NATIVE_NO_DLLMAIN
 #include "ts3native.cpp"
 #include <assert.h>
+#include "snap-fake.h"
 
 static DWORD g_seed = 12345;
 static DWORD Rnd(DWORD n) { g_seed = g_seed * 1103515245 + 12345; return ((g_seed >> 8) & 0xFFFFFF) % n; }
@@ -602,6 +605,7 @@ int main(int argc, char** argv) {
     const char* exe = argc > 1 ? argv[1] : "..\\..\\..\\game-copy\\bin\\TS3W.exe";
     const int cases = argc > 2 ? atoi(argv[2]) : 400;
     if (argc > 3) g_seed = (DWORD)atoi(argv[3]);
+    const DWORD seedArg = g_seed;  // SNAP K: the sections before change g_seed
     HANDLE f = CreateFileA(exe, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) { printf("cannot open %s\n", exe); return 2; }
     const DWORD size = GetFileSize(f, NULL);
@@ -1755,6 +1759,30 @@ int main(int argc, char** argv) {
         k.orMode = 0;
     }
     printf("visitor branches: masked %ld, leaf %ld, children %ld\n", g_srVisitKind[0], g_srVisitKind[1], g_srVisitKind[2]);
+    // SNAP K1, K2, K5 (snap.cpp, docs/94 §4.4, phase P3): the snapshot's dirty marks, cut, versions and audit on the fake
+    // routing world of snap-fake.h, with the game's own high-cost rasteriser WaterGrid_MarkB 0x670750 (the writer of every
+    // high-cost cell, called per polygon edge as 0x6733C0 does) checking the dirty-tile rule of docs/94 §9.2 on the real code
+    {
+        auto callsTo2 = [](DWORD at, DWORD to) { const u8* p = (const u8*)(uintptr_t)at; return p[0] == 0xE8 && at + 5 + *(const DWORD*)(p + 1) == to; };
+        assert(callsTo2(0x00673479, 0x00670750));  // 0x6733C0's per-edge call (arg 5 = the polygon read at 0x673411)
+        g_sfRaster = (SfRasterFn)(uintptr_t)0x00670750;
+        long cuts = 0, writes = 0;
+        SnapK1(seedArg, cases, &cuts, &writes);
+        long marked = 0;  // the game's rasteriser did write cells (else the tile rule was not exercised)
+        for (int m = 0; m < 10; m++) {
+            const u8* map = *(u8**)(*(u8**)(g_sf.world + 0x8C + 0x7C0) + m * 16);
+            for (DWORD i = 0; i < g_sf.gw * g_sf.gh; i++) marked += map[i] != 0;
+        }
+        assert(marked > 0);
+        SnapK2(seedArg + 1);
+        SnapK5(seedArg + 2);
+        printf("SNAP K1 (seed %lu): %ld cuts over %ld writes (game rasteriser 0x670750 for high-cost stamps and removes): audit 0 mismatches, "
+               "incremental == full at every cut, unsignalled writes found (%ld lot, %ld tile); %ld tile and %ld lot images (reference lot strategy) rebuilt\n",
+               seedArg, cuts, writes, k.spMis[SP_LOTS], k.spMis[SP_GHC], k.spCopies[SP_GHC], k.spCopies[SP_LOTS]);
+        printf("SNAP K2: pending lot update, deferred flush, pin counter and lock byte at the cut: counted (%ld, %ld), not imaged; "
+               "K5: version held across cuts and a lot removal, images kept, references back to 0\n", k.spPendingAtCut, k.spDeferredAtCut);
+        g_sfRaster = SfRasterC;
+    }
     printf("steerro-test ok\n");
     return 0;
 }
