@@ -3601,3 +3601,34 @@ address,name,type,comment
 0x00948050,LockKeySet_Add,function,[unverified: role from IC_RouteManager_FootprintAddLockKey] Sorted insert of a 64-bit key (0x62C010) <docs/101>
 0x009479D0,LockKeySet_Remove,function,[unverified: role from IC_RouteManager_FootprintRemoveLockKey] Erase (0x81CF40) <docs/101>
 0x00947FA0,LockKeySet_Assign,function,[unverified: role from IC_RouteManager_FootprintSetLockKeys] Replaces the key array <docs/101>
+0x00835300,RoutingWorld_OnMessage,function,"[verified: raw disassembly; not a function in the Ghidra database] Routing world EAMessage handler (vtable 0x102267C slot +4): 0x38E3C0E world init (flag +0x983), 0x38E3C1E load done (G build), 0x4E11976/0x4E119BB build/buy enter/exit (+0x97B), 0x6EF1610 (G build), 0x7FDA974 (0x8349C0), 0xCB484F51 (+0x983 = 1), 0x38E3C6C RoutingWorld_Clear <docs/100>"
+0x0082A030,WaterGrid_BuildFromWorld,function,"[verified: decompile] Builds G (0x6734A0) always (0x624F70 returns 0) with P when planners are ready, then shorelines (0x672440); from RoutingWorld_OnMessage and OnExitBuildBuy while world+0x983 <docs/100>"
+0x006714A0,WaterGrid_Clear,function,[verified: decompile] Resets G header and frees shoreline trees and houseboat offset sets <docs/100>
+0x00671FF0,WaterGrid_dtor,function,[verified: decompile; caller RoutingWorld_ctor cleanup] Frees all G members <docs/100>
+0x00671580,WaterGrid_LabelBodies,function,"[verified: decompile] Flood fill of 0x80 cells into body ids 1-0x7E (overflow 0x7F), seed/count table G+0x39C; sets G+0 = 1 <docs/100>"
+0x00672480,WaterGrid_InitNeighbourOffsets,function,[verified: decompile] 8 neighbour deltas G+0x37C..+0x398 and the houseboat offset sets <docs/100>
+0x0066E040,WaterGrid_UpdateCellPassability,function,"[verified: decompile] Cell class from flags (0x02/0x04/0x08/0x10) to the 5 passability maps via 0x66D920 <docs/100>"
+0x0066D920,PassMaps_SetCellClass,function,[verified: decompile] map k cell = (k < class) for every passability map <docs/100>
+0x0061F5C0,PassMaps_Resize,function,"[verified: decompile] Sizes w, h, 5 passability and 10 high-cost byte maps; keeps contents when the size is unchanged <docs/100>"
+0x006733C0,WaterGrid_MarkFootprintPolygon,function,[verified: decompile] Rasterises a footprint polygon's edges into the high-cost maps of its agent classes and records new water cells (from 0x636BF0) <docs/100>
+0x00672920,WaterGrid_GetFootprintRecord,function,"[verified: decompile] Find or add the highCostFootprints record (G+0x7D0) for (owner id, footprint id) <docs/100>"
+0x0066D5E0,WaterGrid_FootprintMarkClasses,function,[verified: decompile] 64-bit agent mask to a 10-bit high-cost map set (table 0x1158610) <docs/100>
+0x0066D6E0,WaterGrid_RouteMarkClass,function,[verified: decompile] Route option word to the high-cost map index read by the water JPS <docs/100>
+0x0066FB40,WaterGrid_BlockedNodesAdd,function,[verified: decompile] blockedNodeMap (G+0x35C) +1 over a footprint bounding box (from 0x636BF0) <docs/100>
+0x0066F6D0,WaterGrid_BlockedNodesRemove,function,[verified: decompile] blockedNodeMap -1 over a bounding box (from 0x62D9F0) <docs/100>
+0x00672440,WaterGrid_BuildShorelines,function,[verified: decompile] 0x66FD00 then 0x672110 <docs/100>
+0x0066FD00,WaterGrid_BuildShorelineMap,function,"[verified: decompile] shorelineMap/reverseShorelineMap from R waypoints; rewrites R surface bytes 0x10->0x13, 0x02->0x15 <docs/100>"
+0x00672110,WaterGrid_BuildLotInternalShorelines,function,[verified: decompile] lotInternalShorelineMaps (lot land cell next to lot water) <docs/100>
+0x00671000,WaterGrid_CutWorldObjects,function,[verified: decompile] Cuts small non-lot world object footprints out of unlabelled water (WM+0x9C list) <docs/100>
+0x00670F50,WaterGrid_CutHardcodedPatches,function,[verified: decompile] Three hard-coded quads (table 0x1158740) in world id 0x859DB48 (Egypt) <docs/100>
+0x00670C70,WaterGrid_CutPolygon,function,[verified: decompile] Unlabelled water cells inside a polygon become land <docs/100>
+0x00C61FE0,WorldManager_PostWaterGridDirty,function,"[verified: disassembly] If WM+0x1B4 != 0 and latch WM+0x110 clear: posts 0xCB484F51 to the script message server <docs/100>"
+0x00769950,ScriptHost_PostWorldReady,function,"[unverified: name inferred] From ScriptHost_ScriptTick when ScriptHost+0xA2C runs out: World event 7, posts 0x6EF1610 <docs/100>"
+0x00C6ACB0,WorldManager_FindHouseboatLotSlot,function,"[verified: decompile] First free 72 m slot past the world's max Z edge, at sea height + 3 <docs/100>"
+0x00AB9C40,Lot_SetHouseboatParent,function,[verified: decompile] Writes Lot+0x444 flag, +0x460/+0x464 boat id and display offsets +0x470..+0x4AC only <docs/100>
+0x00AB33F0,Lot_GetHouseboatDisplayTransform,function,[verified: decompile] Display transform from the boat object's transform and Lot+0x470.. <docs/100>
+0x005A2110,World_GetWorldNameId,function,[verified: decompile] WorldName enum value of the current world (SV/Riverview/Starlight/Moonlight by file name else WM+0x60) <docs/100>
+0x00C60E70,WorldManager_FindPondAtPoint,function,[verified: decompile] Pond (WM+0x100 list) containing a point <docs/100>
+0x00C61670,WorldManager_GetSeaHeight,function,"[verified: decompile] WM+0x60 sea object +0x14, else -100 <docs/100>"
+0x00C6BBC0,WorldManager_IsRoutableTerrainPoint,function,"[unverified: name inferred] In world bounds and (terrain query 0xC22050 < 1 or a lot at the point) <docs/100>"
+0x00624F70,Stub_ReturnFalse,function,[verified: decompile] Shared return-0 body (290 references) <docs/100>
