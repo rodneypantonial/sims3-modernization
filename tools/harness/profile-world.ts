@@ -144,6 +144,7 @@ const reproRun = (async () => {
   for (const s of reproSteps) {
     const r = await ag(s.cmd, s.args);
     console.log(`${stamp()} repro ${values.repro} step ${s.cmd}: ${JSON.stringify(r).slice(0, 200)}`);
+    appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), cmd: s.cmd, args: s.args, r }) + '\n'); // full result: the log line is cut
     if (s.waitS) await sleep(s.waitS * 1000);
   }
 })();
