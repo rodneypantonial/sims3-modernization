@@ -899,7 +899,7 @@ static bool ApplySnapImages(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     if (!GetPrivateProfileIntW(L"RouteSnap", L"Enabled", 0, ini)) { Log("route snapshot images off (Enabled=0)"); return false; }
     if (!g_snOn) { Log("SKIP route snapshot images: the P1 sites are not installed"); return false; }
-    k.spMode = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"Mode", 0, ini), 0, 0);  // 0 = audit only (P3); 1-2 are P4/P5
+    k.spMode = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"Mode", 0, ini), 0, 1);  // 0 = audit only (P3); 1 = P4 shadow (p4.cpp); 2 is P5
     g_spCutMs = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"CutMs", 250, ini), 0, 60000);
     g_spAuditEvery = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"AuditEvery", 20, ini), 0, 100000);
     g_spCapBytes = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"CapMB", 64, ini), 8, 512) << 20;

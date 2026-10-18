@@ -1402,7 +1402,7 @@ static DWORD WINAPI RpThread(void*) {
 }
 
 // SpLotStrategy "replay": begin = the cut; no per-version lot images (the replay audit compares hashes itself)
-static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters, rpMis) == 0x281C && sizeof(Ts3nCounters) == 0x2968,
+static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters, rpMis) == 0x281C && offsetof(Ts3nCounters, snP4Ready) == 0x2968,
               "counters v49 layout (docs/registry.md)");
 static void RpBegin(SpVer*, const SpVer*, const u8* world, const SpDirty&, const u64*, int) { RpCut(world); }
 static const SpLotStrategy kSpLotReplay = {"replay", NULL, RpBegin, NULL, RpPre};

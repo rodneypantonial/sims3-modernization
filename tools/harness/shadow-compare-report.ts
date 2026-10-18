@@ -4,12 +4,16 @@
 //   node tools/harness/shadow-compare-report.ts --self-check
 //
 // Record (one JSON line per compare, written by the native side at collect; spec = docs/94 §13, keep both in step):
-//   { "v": 1, "plan": 1234, "ic": "Plan" | "Replan" | "PlanFromPoint" | "ReplanFromPosition", "world": "BP",
+//   { "v": 2, "plan": 1234, "ic": "Plan" | "Replan" | "PlanFromPoint" | "ReplanFromPosition", "world": "BP",
 //     "search": "G" | "R", "epoch": 77, "ver": 76,
 //     "start": [x, y, z], "goal": [x, y, z],        request: first start record, game's chosen goal record
 //     "tie": [0, 3],                                 goal indices of the job's tie set (docs/99 §4.1), [] or absent = no tie
 //     "refused": null | "option" | "kind" | "lot" | "epoch" | "<reason>",   set = M4, no copy answer
 //     "stale": false,                                a dirty mark for a lot on the path arrived after the cut = M5
+//     "nr": 0,                                       v2 (docs/94 §17.4 D5): bits of the non-routing writer families that
+//                                                    changed in the window and the plan read (1 physics, 2 terrain swap,
+//                                                    4 destroy, 8 lot index, 16 world events 0x0D-0x10, 32 blend, 64 lock
+//                                                    keys); a mismatch (M1-M3) with nr != 0 is time skew = M5
 //     "gameUs": 812, "jobUs": 640,                   game plan time on the sim thread, our worker job time
 //     "game": Answer, "copy": Answer }               copy is null when refused
 //   Answer = { "mType": 1, "status": 2, "startIdx": 0, "goalIdx": 3,
@@ -26,7 +30,7 @@ type Path = { type: string; obj: string; len: number; o58?: string[]; nodes: Nod
 type Answer = { mType: number; status: number; startIdx: number; goalIdx: number; paths: Path[] };
 export type Rec = {
   v: number; plan: number; ic: string; world: string; search: 'G' | 'R'; epoch?: number; ver?: number;
-  start?: number[]; goal?: number[]; tie?: number[]; refused?: string | null; stale?: boolean;
+  start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; stale?: boolean; nr?: number;
   gameUs: number; jobUs: number; game: Answer; copy: Answer | null;
 };
 export type Cls = 'M0' | 'M1' | 'M2' | 'M3' | 'M4' | 'M5';
@@ -36,8 +40,15 @@ const near = (a: number, b: number) => Math.abs(a - b) <= EPS_POS * Math.max(1, 
 const cost = (a: Answer) => a.paths.reduce((s, p) => s + p.len, 0);
 const sameSet = (a: string[] = [], b: string[] = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
-// class plus the diff lines that put it there (empty for M0)
+// class plus the diff lines that put it there (empty for M0); v2: a mismatch with non-routing writes in the window is M5
 export function classify(r: Rec): { cls: Cls; why: string[] } {
+  const k = classifyCopy(r);
+  if (r.nr && (k.cls === 'M1' || k.cls === 'M2' || k.cls === 'M3'))
+    return { cls: 'M5', why: [`nr 0x${r.nr.toString(16)} (non-routing writes in the window), would be ${k.cls}`, ...k.why] };
+  return k;
+}
+
+function classifyCopy(r: Rec): { cls: Cls; why: string[] } {
   if (r.refused || !r.copy) return { cls: 'M4', why: [`refused: ${r.refused ?? 'no copy answer'}`] };
   if (r.stale) return { cls: 'M5', why: ['stale version'] };
   const g = r.game, c = r.copy;
@@ -173,6 +184,21 @@ function selfCheck() {
   }
   assert.match(classify(rec({ copy: withNodes([base[0], base[1], base[1], base[2]]) })).why[0], /node count game 3 copy 4/);
   assert.equal(cls(rec({ copy: withNodes(base.map(n => [n[0] + 1e-4, ...n.slice(1)] as Node)) })), 'M0');  // within 1e-3
+  // v2 nr (docs/94 §17.4 D5): a mismatch with non-routing writes in the window is M5; a match stays M0
+  k = classify(rec({ v: 2, nr: 4, copy: ans({ goalIdx: 1 }) }));
+  assert.equal(k.cls, 'M5'); assert.match(k.why[0], /^nr 0x4 .*would be M2/);
+  assert.equal(cls(rec({ v: 2, nr: 1 })), 'M0');
+  assert.equal(cls(rec({ v: 2, nr: 1, refused: 'clone', copy: null })), 'M4');
+  // a line exactly as ts3native 0.28.0 writes it (p4.cpp P4Record, selftest TestP4): M0, and M1 with one node's y changed
+  const nat = '{"v":2,"plan":100,"ic":"Replan","world":"ST","search":"G","epoch":1,"ver":9,"start":[1.5,2,3],"goal":[3.5,4,5],"tie":[],' +
+    '"refused":null,"stale":false,"nr":0,"gameUs":1,"jobUs":0,"game":{"mType":1,"status":2,"startIdx":0,"goalIdx":1,"paths":[{"type":' +
+    '"0xC6600B67","obj":"0x0","len":7.5,"o58":[],"nodes":[[10,-100,20,0,0,-1],[11,-100,19,1.25,0,-1],[12,-100,18,2.5,8,-1]]}]},"copy":' +
+    '{"mType":1,"status":2,"startIdx":0,"goalIdx":1,"paths":[{"type":"0xC6600B67","obj":"0x0","len":7.5,"o58":[],"nodes":[[10,-100,20,0,0,-1],' +
+    '[11,-100,19,1.25,0,-1],[12,-100,18,2.5,8,-1]]}]}}';
+  assert.equal(cls(JSON.parse(nat)), 'M0');
+  const natY = nat.slice(0, nat.lastIndexOf('[11,-100')) + '[11,0' + nat.slice(nat.lastIndexOf('[11,-100') + 8);
+  assert.equal(cls(JSON.parse(natY)), 'M1');
+  assert.equal(cls(JSON.parse(natY.replace('"nr":0', '"nr":4'))), 'M5');
 
   // gate: 10 compares needed (scaled down), M3 / M2 under G / M4 >= 5% / slow jobs fail; M2 under R and non-tie M1 under G are OPEN
   const many = (n: number, o: Partial<Rec> = {}) => Array.from({ length: n }, (_, i) => rec({ plan: i, ...o }));
@@ -216,7 +242,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       for (const f of files) for (const [i, l] of readFileSync(f, 'utf8').split(/\r?\n/).entries()) {
         if (!l.trim()) continue;
         const r = JSON.parse(l);
-        if (r.v !== 1) throw new Error(`${f}:${i + 1}: record v${r.v}, this report reads v1 (docs/94 §13)`);
+        if (r.v !== 1 && r.v !== 2) throw new Error(`${f}:${i + 1}: record v${r.v}, this report reads v1-v2 (docs/94 §13)`);
         recs.push(r);
       }
       const { lines, verdicts } = report(recs, first);

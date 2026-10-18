@@ -1020,6 +1020,12 @@ rpc.exports = {
         'rpApplyUs', 'rpApplyMaxUs', 'rpLockWaitUs', 'rpLag', 'rpRebaseLots', 'rpRebaseUs', 'rpRebaseMaxUs', 'rpSyncs', 'rpDiverge',
         'rpFaults', 'rpAudits', 'rpMis', 'rpAuditUs', 'rpAuditMaxUs', 'rpAuditWorkerUs', 'rpGcFreed', 'rpOrphanFme', 'rpCapOff',
         'rpPrebuilt', 'rpPrebuildFail', 'rpPrebuildUs', 'rpPrebuildKB', ...n('rpSpare', 72));
+      // 0.29.0: [RouteSnap] Mode=1 P4 part A (+0x2968..0x2A53, 59 fields; docs/94 §18). snAbort_<i>: p4.cpp kP4Ab order
+      if (c.readS32() >= 50) f.push('snP4Ready', 'snP4Mode', 'snShadowArmed', 'snShadowBusy', 'snShadow', ...n('snM', 6), 'snM1Tie',
+        ...n('snAbort', 16), 'snShadowUs', 'snShadowMaxUs', 'snLiveUs', 'snMatUs', 'snShadowFault', 'snDeadStamp', 'snStampWrap',
+        'snCloneManaged', 'snCloneEvent', 'snCloneLazy', 'snCloneLiveLock', 'snDoorRec', 'snDoorReplay', 'snDoorMiss', 'snDoorUnused',
+        'snDoorOver', 'snWorkerDirty', 'snDirtyOver', 'snNrWaits', 'snNrWaitUs', 'snNrArmWaitUs', ...n('snNrBits', 7), 'snJsonl',
+        'snJsonlFail', 'snPathsFreed');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

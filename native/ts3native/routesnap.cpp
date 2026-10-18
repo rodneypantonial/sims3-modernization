@@ -455,6 +455,15 @@ static void SpStart();
 static void __cdecl SnEnter(int i, DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
     const SnSite& s = kSn[i];
+    if (t_snapRun) {  // P4 clone run (docs/94 §12.4.3): no counting; a writer leaf makes its lot worker-dirty, an event trips
+        if (i == SN_WEV) P4Abort(P4_AB_EVENT);
+        else if (s.leaf != SL_SRC && i != SN_FPEN) {
+            unsigned __int64 key = 0;
+            const bool known = s.leaf != SL_GBUILD && s.leaf != SL_BLEND && SnLot(s, slot, &key);
+            P4WorkerDirty(known, key);
+        }
+        return;
+    }
     const DWORD tid = GetCurrentThreadId();
     const int cls = PvSwClass(tid);
     SnThread& t = t_sn;
@@ -511,6 +520,7 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
 }
 
 static void __cdecl SnIcEnter(int i, DWORD* slot) {
+    if (t_snapRun) return;  // P4 clone run: pass through
     Ts3nCounters& k = ts3native_counters;
     InterlockedIncrement(&k.snIc[i]);
     const DWORD tid = GetCurrentThreadId();
