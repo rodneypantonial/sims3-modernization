@@ -441,3 +441,127 @@ None of U1-U7 changes the algorithm's structure; each fixes a constant, a table 
 Appended to `tools/ghidra/symbols/ts3w-1.67.symbols.csv` (tag `<docs/98>`): `InRoomPlanToPoint 0x632630`, `InRoom_RefreshPortalLocks 0x632460`, `InRoom_EmitSearchNodes 0x62A470`, `LotPlanCtx_Init 0x6298F0`, `LotPath_ToWorldAndEdgeFlags 0x62F140`, `LotPath_InsertInternalPortals 0x62FBE0`, `Lot_RoomIdAtPoint 0x624780`, `InRoomHeuristic_Euclid 0x61ECD0`, `AStarGoalNode_Cost 0x61AD90`, `AStarGraphNode_Cost 0x61AF80`, `AStarGoalNode_Reset 0x61ACD0`, `AStarNode_Reset 0x61B170`, `AStarNode_Detach 0x61B440`, `AStarTerminalNode_Detach 0x61EC90`, `AStarNode_AddNeighbor 0x61B740`, `AStarNode_RemoveNeighbor 0x61B6D0`, `AStarOpen_Insert 0x61DF50`, `AStarOpen_Update 0x61DFB0`, `AStarBucket_InsertSorted 0x61B880`, `AStarBucket_MoveUp 0x61B910`, `AStarOpen_Remove 0x61BC90`, `AStarOpen_AdvanceMin 0x61BAF0`, `AStarOpen_Grow 0x62BD60`, `AStarSearch_ExtractPath 0x61DD40`, `QuadCell_EdgeCost 0x66C0C0`, `QuadCell_SegmentCost 0x66BCE0`, `QuadCell_Multiplier 0x66B670`, `QuadCell_Class 0x66B600`, `QuadCell_Neighbours 0x66B9C0`, `QuadCell_ClimbToSideAncestor 0x66B8D0`, `QuadCell_MirrorDescend 0x66AC60`, `QuadCell_CollectSideCells 0x66B6E0`, `QuadCell_ExpandNeighbours 0x66BFD0`, `QuadCell_InitNodeAtCentre 0x66BC30`, `QuadCell_Key 0x669FF0`, `AStarCellTable_Find 0x664370`, `QuadCellPos_Parent 0x66A220`, `QuadCellPos_Set 0x669C30`, `QuadCellPos_ctor 0x669BE0`, `LotQuadTree_CellAtPoint 0x663900`, `QuadLeaf_ClassFromEntries 0x6681E0`, `QuadNode_ClassFromChildren 0x668C40`, `QuadLeaf_ClassFromMaskedEntries 0x667DB0`, `QuadLeaf_CountBlockingTypes 0x669530`.
 
 Ledger rows `I-98-1` .. `I-98-12` in docs/51 §31.
+
+## 10. Offline checks (U1-U5)
+
+Added 2026-10-18. No game, probe server or test queue. Tool: `native/ts3native/inroom-test.cpp` (standalone, build and run lines in its header). Like `steerro-test` it maps the Steam 1.67 `TS3W.exe` at its own addresses in a 32-bit process and calls the game's own functions on constructed inputs, on the real CPU. Stand-ins: the GeneralAllocator entry points and the four routing pools (`0x66BB50` cells, `0x61AE80` graph nodes, `0x667920` leaves, `0x667990` internal nodes) allocate from the CRT heap; the IAT slot of `_CIpow` points at the static CRT's `_CIpow` (same x87 convention); two capture jumps sit inside `InRoomPlan` for U2. Every other instruction is the game's. Default run (300 random trees, seed 12345) and a second run (1,000 trees, seed 777): `PASS`, 0 failed checks. **[verified]** below = shown by these runs; **[inferred]** = reasoning, with a ledger row in docs/51 §41.
+
+### 10.1 U1: neighbours at the quadtree root border (`QuadCell_Neighbours 0x66B9C0`)
+
+Setup: random level trees (side 64, internal depth 1-2, leaves split into sub-cells down to eighths by random final masks, empty quadrants included), every final cell found through `LotQuadTree_CellAtPoint 0x663900`, then the game's neighbour list for each cell compared, entry by entry and in order, with a geometric model. 300 trees: 21,189 cells, 98,182 list entries; 1,000 trees: 69,424 cells, 323,133 entries; **0 lists differ from the model** [verified].
+
+The model that matches every list:
+
+| Cell | Side d list |
+|---|---|
+| no parent node and shape 0 (the root as one whole leaf) | empty: `0x66B9C0` returns before the side loop (`0x66B9DE`..`0x66B9E8`). Correction to §6.2 step 1, which said the cell lists itself |
+| not on the border of side d of its box | every final cell sharing a positive-length edge on side d, high end first (x descending for −z/+z, z descending for +x/−x) |
+| on the border of side d of its box | **wrap:** every final cell on the box's *opposite* border whose span along the side overlaps the cell's span, same order |
+
+The box is the root square, except for sub-cells of a root that is a leaf: there it is the cell's parent shape, because the climb (`0x66B8D0`) continues only while the current position has a parent node, so inside a root leaf it stops after one shape level. Example from the run, 2 × 2 tree of side 64: cell [0,32]×[0,32] gets, in order, [0,32]×[32,64] (wrap, its −z entry), [32,64]×[0,32] (+x), [0,32]×[32,64] (+z), [32,64]×[0,32] (wrap, its −x entry). Every root-border cell had wrap entries (5,165 and 17,290 cells); 1,006 and 4,040 wrap entries were also a true neighbour on the other side (the duplicate case of §6.3).
+
+So §6.3 is confirmed and sharpened: the root border is treated as a torus, not as a source of arbitrary far cells. A replacement copies it with the rule above (I-98-13, I-98-14).
+
+When it can matter in play. `LotQuadTree_SetBounds 0x6646F0`, called as `LotRouting_QuadTreeBuild` calls it (lot rectangle grown by c on each side, cell size c, where c is the planner's `+0xB8`, docs/101 #14), gives [verified for these inputs]:
+
+| Lot (lot-local, from 0) | c | Bounds x, z | Root side | Levels `+0x40` | +x / +z root border on the bounds edge |
+|---|---|---|---|---|---|
+| 20 × 30 | 0.5 or 1 | −1..21, −1..31 | 32 | 7 / 6 | no / yes |
+| 30 × 30 | 0.5 or 1 | −1..31, −1..31 | 32 | 7 / 6 | yes / yes |
+| 40 × 40, 50 × 50, 60 × 60 | 0.5 or 1 | −1..w+1 | 64 | 8 / 7 | no / no |
+| 64 × 64 | 0.5 or 1 | −1..65 | 128 | 9 / 8 | no / no |
+| 30 × 62 | 0.5 or 1 | −1..31, −1..63 | 64 | 8 / 7 | no / yes |
+| 62 × 62 | 0.5 or 1 | −1..63 | 64 | 8 / 7 | yes / yes |
+
+Bounds are rounded outward to whole units; the root starts at the bounds minimum and its side is c·2^(levels−1) ≥ the larger extent; empty space has class 12 (blocked, `+0x2C`). So the −x and −z root borders are always the outer edge of the margin ring about 1 m outside the lot, and the +x/+z borders lie on the bounds edge only when the root side equals the extent; otherwise they lie in empty space beyond the bounds, which no point lookup reaches and whose empty cells are blocked. A wrap edge is relaxed only when a walkable cell on a root border is expanded and the opposite-border cell is walkable too; its cost is the straight distance between the two entry points times the multipliers (§7.1), so it is never cheaper than a clear straight walk but ignores everything between the two borders: a path could jump across the lot through walls [inferred]. Whether real lots have walkable cells on both opposite margin borders is the one part of U1 that needs a live read (I-98-15: dump the border cells of each level tree after load). Sub-cells appear only in leaves at the deepest level (§10.4), so a root that is a split leaf needs a one-level tree, which lots do not have (6-9 levels above) [inferred]; the parent-shape wrap is then out of play.
+
+### 10.2 U2: nudge radius
+
+The import behind thunk `0xF7EDF6` (IAT `0xF956AC`) is `MSVCR80!_CIpow` [verified, import table]. The harness ran the game's own bytes: the class test `0x632F18..0x632F4D` with a fake context, and the radius code `0x632F91..0x633067` for every i and both flag values [verified]:
+
+| Agent class word (options `+0x00`) | Big-nudge flag |
+|---|---|
+| `& 0xCF00` = `0x4100`, `0x4200`, `0x4300` (also `0x7100`: bits outside `0xCF00` ignored) | 1 |
+| `0x4000`, `0x4400`, `0x4500`, `0x0100`, `0x0300`, `0x0800`, `0x0B00`, `0xC100`, no route options | 0 |
+
+| Ring r (candidates i = 8(r−1) .. 8r−1) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Radius, flag 0 (r·0.5) | 0.5 | 1 | 1.5 | 2 | 2.5 | 3 | 3.5 | 4 m |
+| Radius, flag 1 (2^r·0.5) | 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 m |
+
+The formula of §9.1 holds. `0x4100`-`0x4300` are the houseboat kinds (docs/100 §4, I-100-5), so a houseboat start in a blocked cell is searched for up to 128 m away. I-98-10's open pow order is closed (I-98-16).
+
+### 10.3 U3: per-footprint and per-agent inputs of the class slots
+
+All rows [verified] by calling the slot on constructed footprints and agents (agent object: `+0x00` class word, `+0x08/+0x0C` own object id, `+0x28` route options; options: `+0x08..+0x0C` sorted vector of 8-byte ids, `+0x20/+0x24` own id again, `+0x28/+0x2C` RouteOption, `+0x30/+0x34` RouteOption2, `+0x38..+0x3C` ignore list). `RoutingWorld_Get` only has to be non-null.
+
+**Allow/deny gate** (footprint `+0x20`; list A at `+0x08..+0x0C`, list B at `+0x1C..+0x20`, 8-byte ids). `0x946E70` = "a list is non-empty". `0x946E90(agent)` returns 1 = **excluded** when A is non-empty and (the agent has no options, or some A id is not held), or when B is non-empty, the agent has options and some B id is held. "Held" (`0x81CEF0`): id ≠ 0, and the id is the agent's own id or is in the sorted id vector (lower bound by high word, then low word). So A = ids the agent must all hold, B = ids it must not hold. Base class slot `0x807090` with the result (byte `+0x34` = 3 in the table):
+
+| Gate | no agent | agent, no options | holds {} | holds {X} | holds {X, Y} | own id = X |
+|---|---|---|---|---|---|---|
+| none | 3 | 3 | 3 | 3 | 3 | 3 |
+| A = {X} | 3 | 6 | 6 | 0 | 0 | 0 |
+| A = {X, Y} | 3 | 6 | 6 | 6 | 0 | 6 |
+| B = {X} | 3 | 0 | 0 | 6 | 6 | 6 |
+| A = {X}, B = {Y} | 3 | 6 | 6 | 0 | 6 | 0 |
+| A = {X}, B = {X} | 3 | 6 | 6 | 6 | 6 | 6 |
+| A = {0} | 3 | 6 | 6 | 6 | 6 | 6 |
+| B = {0} | 3 | 0 | 0 | 0 | 0 | 0 |
+
+Correction to §5.1: with a gate the class is 6 when the agent is excluded and 0 when it is admitted (the byte is not used); without an agent the gate is not consulted at all and the byte is the class. The ignore list (checked first) gives 0 in every case. Multiplier `0x806F70`: 1.0 for the agent's own object, else `+0x1C`, also without an agent.
+
+**Other classes:**
+
+| Class (outer vtable) | Rule found |
+|---|---|
+| `0xFEBBC0` object footprints, `0x80F840` / `0x80F7D0` | class = byte and mult = `+0x1C` only when the agent's id equals `+0x40/+0x44` and RouteOption `IgnorePrivateFootprints` is clear; otherwise class 0, mult 1.0; no agent: 0 and 1.0. These footprints block one agent only |
+| `0xFEB848`, `0x80C300` | class 0 when (`+0x41` bit 1, agent class `0x300`, `PreventCatsRoutingThroughPlants` clear) or (bit 2 and `RouteAsFlier`) or (bits 4 and 8 both set); else by sub-index 0 → 8, 1 → byte, 2 → 8, 3 → 0. Bit 4 or bit 8 alone changes nothing |
+| `0xFEB848`, `0xFEB970` multiplier `0x80C3D0` | 1.0 for every sub-index with bit 2 and `RouteAsFlier`; else 1.0 for sub-index 0 and 2, `+0x1C` for 1 and 3 |
+| `0xFEB970`, `0x8066C0` | 0 for the agent's own object, else the byte |
+| `0xFEBD10`, `0x807B70` / `0x807C20` | types 0x1A, 0x1B: class 0 with `EnablePondPlanning`, else base; type 0x1E: class 10 and mult FLT_MAX unless `EnableWaterPlanning` or RouteOption2 `EnablePlanningAsBoat`, then base; other types: base |
+
+**Option bits by name.** `RoutingOptions_Test(lo, hi, which)` tests RouteOption (`which` 0) or RouteOption2 (1) (docs/92 §6); the arguments at each call site [verified, push order] with the names of the C# enums `RouteOption` / `RouteOption2` (SimIFace):
+
+| Test in | Word, bits | Name |
+|---|---|---|
+| `0x80F840`, `0x80F7D0` | RouteOption hi `0x01000000` (bit 56) | `IgnorePrivateFootprints` |
+| `0x80C300` | RouteOption hi `0x00010000` (bit 48) | `PreventCatsRoutingThroughPlants` |
+| `0x80C300`, `0x80C3D0` | RouteOption hi `0x00020000` (bit 49) | `RouteAsFlier` |
+| `0x807B70`, `0x807C20` | RouteOption hi `0x10000000` (bit 60) | `EnableWaterPlanning` |
+| `0x807B70` | RouteOption hi `0x20000000` (bit 61) | `EnablePondPlanning` |
+| `0x807B70`, `0x807C20` | RouteOption2 lo `2` | `EnablePlanningAsBoat` |
+| `0x6681E0`, `0x667DB0`, `0x669530`, `0x669850` (type 0x14 rule, §5.2) | RouteOption lo `0x1004`, either bit | `BlockedByPeople` (4), `BlockedByDynamicFootprints` (0x1000) |
+
+Agent class `0x300` in `0x80C300` is the cat class by the option's name [inferred].
+
+**What a snapshot must keep per footprint and per agent** (the inputs these slots read): footprint class byte `+0x34`, type `+0x35`, flags dword `+0x34` (bit `0x2000000`), multiplier `+0x1C`, grow `+0x30`, whether the list at `+0x24` is empty, object id `+0x14/+0x18`, the one-agent id `+0x40/+0x44` (`0xFEBBC0`), bits `+0x41` (`0xFEB848`, `0xFEB970`), the gate's two id lists, the ignore byte `+0x48` (`0xFEAE08`), the polygon parts (§10.5) or the box `+0x38..+0x44` (`0xFEAE08`); per agent the class word, own id, both option words, the held-id vector and the ignore list.
+
+### 10.4 U4: sub-cell masks and their writer
+
+All [verified]:
+
+- **`bitOfShape` (`0xFEDE48`), all 85 entries:** shapes 21-84 → bits 0-63 (eighth = 8·row + column, row along z, column along x); shapes 0-20 → the lowest eighth of the shape (0, 0, 4, 32, 36, then 0, 2, 4, 6, 16, 18, 20, 22, 32, 34, 36, 38, 48, 50, 52, 54).
+- **Shape masks** `0x11CF180` (21 × 64 bits, built once by `0x667740`, guard byte `0x11CF428`): the eighths each shape covers, e.g. shape 1 `0x0F0F0F0F`, shape 4 `0xF0F0F0F000000000`, shape 5 `0x0303`; all 21 equal the squares from the shape tables of §3.2.
+- **Writer of an entry's mask:** `0x662FF0(cell, entry, mask*)`, called by the insert `0x6653A0` when the node is at the deepest level (depth = tree `+0x40` − 1). Bit i is the footprint's rectangle slot `+0x34` on eighth i of the leaf with grow 0, part index = entry byte `+0x10` (400 random polygons: every bit equals the slot; no bit set for an eighth the polygon only touches). Its first test (slot `+0x30`, `0x806FA0` in all nine classes) always returns false. Above the deepest level a footprint that contains the node (slot `+0x38`) gets all ones, otherwise the node is split [static reading of `0x6653A0`].
+- **Final bits:** a new leaf has all 21 set (`0x667B10` writes `0xFFFFF8`); `0x667BA0(leaf)(entry, mask*)` appends `{entry, mask}` and clears the bit of shape s exactly when the new mask covers s partly (2,000 random leaves, 4,933 adds, 0 differences).
+- Consequence: for every shape that stays final, each entry's mask is all or nothing on it, so the masked class rule of §5.2 (one bit, `bitOfShape[s]`) is exact (checked on every case). A snapshot can keep the per-entry 64-bit masks and the 21 final bits, or rebuild both from the footprint polygons with the slot rule of §10.5.
+
+### 10.5 U5: footprint rectangle tests
+
+All [verified]; 20,000 random cases per test and run (convex polygons in both windings, L-shapes, boxes; one case in four built to touch the polygon's bounding box), compared with exact clipping:
+
+| Slot | Classes | Answer |
+|---|---|---|
+| `+0x34` `0x80F0D0`(part, minX, minZ, maxX, maxZ, grow) | all except `0xFEAE08` | true iff the rectangle overlaps some polygon of the part with positive area. Edge or corner contact without area is false (the bounding-box pre-test is strict). Part = index into the polygon cache `+0x38` (0x24 bytes per part, rebuilt by `0x80E5B0` when invalid). Then `0x67CBF0` on the global scratch `0x1165D28` (shared state, docs/101) |
+| `+0x38` `0x80F200` | same | true iff one polygon contains the whole rectangle: two squares that tile a rectangle do not contain a rectangle across their seam |
+| grow, both slots | same | only with flag `0x2000000` in dword `+0x34`; then `+0x30` when the list at `+0x24` is empty (the argument is ignored), else the argument; without the flag no grow at all (`0x8072F0`, `0x807310`) |
+| `+0x34` `0x80B4F0` | `0xFEAE08` (box `+0x38..+0x44`) | per axis min(max) − max(min) + grow > 0; strict, grow counted once, part ignored, no flag rule (20,000 of 20,000) |
+| `+0x38` `0x80B1C0` | `0xFEAE08` | rectangle inside the box grown by grow on every side |
+
+The entry byte `+0x10` that §3.1 calls the sub-index is the polygon part index: the same byte goes to the class and multiplier slots and to these tests [verified at `0x6631AD`]. Not run here: the callers `0x6685B0`/`0x668DB0` (type gate, §7.1) and `0x66A380` (clearance, §5.3), which pass these slots their rectangles.
+
+### 10.6 Still open
+
+- U1 residual: do real level trees have walkable cells on two opposite root borders (I-98-15)? One read of each level tree after load; until then a replacement copies the wrap rule.
+- c (planner `+0xB8`) and the exact lot rectangle passed to `0x6646F0` (lot `+0x84` slot `+0x2C`) were not read; the table in §10.1 assumes lot-local rectangles from 0 and c = 0.5 or 1.
+- U6 and U7 are unchanged (live counts).
