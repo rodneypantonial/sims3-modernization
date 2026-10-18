@@ -1,0 +1,24 @@
+{
+  "jobs": [
+    {
+      "id": "bp-watch-stalk",
+      "note": "docs/113 / docs/51 §53: docs/101 U10, U1, U3 by read-only Frida (tools/frida/watch-stalk.js), no native change. 3 min watch: up to 4 live routes at a time with a 4-byte rw hardware watchpoint on route+0x1F4 on every game thread (routes taken after the IC_Route_Replan / ReplanFromPosition increments; 40 routes max, 30 s each). Then 3 min stalk: Route_PlanLocked on the sim thread followed by Stalker in 5 s windows every 20 s, 3 plans per window, 24 max; .data/.tls writes, 0x66AB70 coverage, 0x66AC37 counter. RouteWorker and RouteAsync off so every plan runs on the sim thread. Stutter profiler and stack samplers skipped (profile-world --watchstalk). ~9 min with load and teardown. After: node tools/harness/watch-stalk-report.ts probe-out/profile/<tag>-watchstalk.json; pass = reason complete, nothing refused, routes > 0, plans > 0.",
+      "asi": "tested",
+      "ini": { "RouteWorker.Enabled": 0, "RouteAsync.Enabled": 0 },
+      "save": "Baseline-BP-Spring",
+      "run": { "profile": { "minutes": 6, "seed": 12345, "watchstalk": true } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 20
+    },
+    {
+      "id": "ip-watch-stalk",
+      "note": "bp-watch-stalk on Isla Paradiso (water routes, houseboats, boats: more route kinds for U10 and more plan paths for U1/U3). Queue total ~18 min.",
+      "asi": "tested",
+      "ini": { "RouteWorker.Enabled": 0, "RouteAsync.Enabled": 0 },
+      "save": "Baseline-IP-Spring",
+      "run": { "profile": { "minutes": 6, "seed": 12345, "watchstalk": true } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 20
+    }
+  ]
+}
