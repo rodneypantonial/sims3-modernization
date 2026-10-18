@@ -220,6 +220,7 @@ static void __cdecl QlEnter(int i, DWORD* slot) {
 }
 static void QlEnterBody(int i, DWORD* slot) {
     if (g_snQl[i]) SnEnter(g_snQl[i] - 1, slot);  // P1 counters (docs/94 §5): count only, every thread
+    if (t_snapRun) return;  // P4 clone run: no QL hold, no tripwire (the copy is not game data, docs/94 §12.4.3)
     const DWORD tid = GetCurrentThreadId();
     if (RgIsWorker(tid)) {
         RgThread& t = t_rg;
@@ -294,6 +295,7 @@ static void __cdecl TwEnter(int i, DWORD* slot) {
     S2Time(S2T_TW, t0);
 }
 static void TwEnterBody(int i, DWORD* slot) {
+    if (t_snapRun) return;  // P4 clone run: pass through
     Ts3nCounters& k = ts3native_counters;
     const DWORD tid = GetCurrentThreadId();
     if (RgIsSim(tid)) {  // the writers' own thread (T-S7 by design); the clone calls none of them

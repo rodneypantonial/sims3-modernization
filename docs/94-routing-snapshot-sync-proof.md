@@ -646,7 +646,7 @@ If §11 picks per-footprint records instead of game-layout clones, the materiali
 
 > **Changes 2026-10-18:** new section. Format and report only; no native side yet, the game was not run.
 
-**Where:** the P4 build (`[RouteSnap] Mode=1`) writes one JSON line per shadow compare at collect, all classes (not only M2/M3 as §4.3 first planned: G4 needs the M0 count and the times), to `probe-out/.../<tag>-shadow.jsonl`, next to the §4.3 counters. A line is written for every START the shadow path saw, refused or stale ones included. Version field `v` = 1; a field change bumps it and the report together. No counter slots: this is a log, not a `Ts3nCounters` block (the §4.3 counters get their own docs/registry.md row when P4 is built).
+**Where:** the P4 build (`[RouteSnap] Mode=1`) writes one JSON line per shadow compare at collect, all classes (not only M2/M3 as §4.3 first planned: G4 needs the M0 count and the times), to `probe-out/.../<tag>-shadow.jsonl`, next to the §4.3 counters. A line is written for every START the shadow path saw, refused or stale ones included. Version field `v` = 1, **2 since the P4 part A build** (adds `nr`, §18; the report reads both); a field change bumps it and the report together. No counter slots: this is a log, not a `Ts3nCounters` block (the §4.3 counters get their own docs/registry.md row when P4 is built).
 
 | Field | Content | Source |
 |---|---|---|
@@ -660,6 +660,7 @@ If §11 picks per-footprint records instead of game-layout clones, the materiali
 | `tie` | goal indices of the job's tie set by the docs/99 §4.1 rule (equal priority, every distance within 0.05 m² of the best); `[]` or absent = no tie | job, before its `rng(n)` draw |
 | `refused` | null, or the refusal reason (`option`, `kind`, `lot`, `epoch`, ...) = M4; `copy` is then null | our START hook |
 | `stale` | true when a dirty mark for a lot on the path arrived between the cut and the game's plan = M5 | §4.3 |
+| `nr` | **v2** (§17.4 D5, added 2026-10-18 with the P4 part A build, §18): bits of the non-routing writer families that changed between the live `Route_PlanLocked` entry and the end of the shadow and that the plan read (1 physics, 2 terrain swap, 4 destroy, 8 lot index rebuild, 16 world events `0x0D`-`0x10`, 32 blend reload, 64 lock-key ICs); a mismatch (M1-M3) with `nr` ≠ 0 is M5 | p4.cpp `P4NrBits` |
 | `gameUs`, `jobUs` | the game's plan time (sim thread, sync or A10 job) and our worker job time, µs | |
 | `game`, `copy` | an answer each (below) | |
 
@@ -1125,6 +1126,69 @@ Rejected: a lock that every reader takes (main-thread camera, render and pick pa
 
 For P5 (`Mode=2`): the clone answer depends on the display level at clone time, as the live answer depends on it at plan time; a level change between the two is M5, so P5 needs nothing more. Effort on P4: +0.25 h (one D5 family, one tripwire).
 
+
+## 18. P4 part A status: redirect, capture and shadow plumbing (0.28.0, counters v50)
+
+> **Changes 2026-10-18:** new section. Build only; the game was not run and no asi is parked (nothing can run a clone before P3-B). Code: `native/ts3native/p4.cpp` (new), hooks in `ts3native.cpp`, `routegate.cpp`, `rtsites.cpp`, `values.cpp`, `routesnap.cpp`, `steerro.cpp`, `verify.cpp`, `discourage.cpp`, `heightcache.cpp`, `snap.cpp` (`Mode` now 0-1). Builds §12 except what needs the clone's internals, plus §17 D1-D5. Ledger: docs/51 §73 (I-94-100 to I-94-106).
+
+### 18.1 What is built [verified offline]
+
+Switch `[RouteSnap] Enabled=1 Mode=1` (default `Mode=0`). It installs only with the P3 images, `[RouteAsync]`, `[RouteGate] Enabled=1 Sites=1 Enforce=1` (every docs/60 site) and the `Route_PlanLocked` detour; otherwise `SKIP` and nothing is patched.
+
+| Part | What it does | Counters (v50) |
+|---|---|---|
+| T1-T4, T2' (§12.2) | the five sites as §12.2.1, every byte set checked first (all or nothing). T1 goes into `[RouteGate]` site 8's trampoline (its relocated `add` becomes `call SnStampAdd` + 3 `nop`), or onto the game's bytes when the gate does not own the site. Thunks compare `fs:[0x24]` with `g_snapRunTid`; the worker's clone run reads `g_snapCtx` (`+0` world, `+4` per-copy stamp, `+8` per-worker clip). T1 wraps to 1 and sets the copy's wrap flag; T2' counts; T3 keeps eax, edx and the flags | `snP4Ready` bits 0-1, `snStampWrap`, `snDeadStamp` |
+| Door answers (§12.5) | `P4DoorStub` at the call `0x64F4D3`: chained behind `[ProbeValues]`' stub (its jump slot re-pointed, one owner of the code bytes) or on its own call site. Live capture: calls `0x791C00` itself and records the 9 argument dwords and eax (128 per job). Clone run: first unused entry with equal arguments, else 0 (`NoListeners`) and abort `door-miss`; never a managed call | `snP4Ready` bit 2 / 3, `snDoorRec`, `snDoorReplay`, `snDoorMiss`, `snDoorUnused`, `snDoorOver` |
+| Per-job context (§12.3.1) | armed at the async START (1 in `ShadowEvery`, the provider's cut as version); `ServeAsync` sets a capture flag around the job's IC call; `PlanLockedHook` then captures at the live `Route_PlanLocked`: start and goal vectors deep-copied, the options object as 0x9C bytes with its four id vectors (I-94-100), agent, plan byte, guid, the out-list head's tail words; at the leave the answer (per path status `+0x94`, type `+0xB0`, object id `+0xB8`, length `+0x8C`, per 48-byte node xyz, `+0x20`, `+0x2C`), the plan time, the D5 counters at entry, the reader bits | `snShadowArmed` |
+| Shadow (§12.4.2) | after `J_DONE` and the signal, on the worker, from private copies only: busy check (another job queued: skipped, no record), refusals (below), `P4CloneAcquire`, arm (`t_snapRun`, `g_snapCtx`, interlocked `g_snapRunTid`, then wait for `g_snNrIn == 0`, D2), the job's FPU state, `g_planOrig(copy world, private args, private list head)` under `__try`, disarm, answer capture, private paths released (`0x757250`'s per-path loop, then `0x866E90` on the head; verified shapes, I-94-106), compare, one JSON line, `P4CloneRelease` with the wrap/discard flags and the worker-dirty lots | `snShadow`, `snM[6]`, `snShadowUs`, `snShadowMaxUs`, `snLiveUs`, `snMatUs`, `snPathsFreed` |
+| Fallbacks (§12.6, §17.4) | refusal reasons in `snAbort` (record `refused`): `clone` (no provider), `nover`, `epoch` (`rtClosing`, `rtBusy`, or the P3 epoch moved since the live entry), `cold` (I-94-105), `unsupported` (kind not in `Kinds`), `capture` (a copy failed, more than 16 paths or 4,096 nodes; the IC returning before `Route_PlanLocked` is counted with no record), `nrbusy` (a writer stayed in flight > 250 ms at the arm), `mat` (provider), `door-miss`, `door-over`, `managed`, `event`, `livelock`, `lazy`, `fault`, `other`. A fault: logged with code and address, the worker's leftover gate frames undone, the copy discarded, `snP4Ready = 0` and `g_p4On = 0` for the session (the thunks stay and serve live values) | `snAbort[16]`, `snShadowFault` |
+| Pass-through (§12.4.3 with D1) | `t_snapRun` checks: `RgEnter` (site 8's trampoline still runs T1; site 3 = D4), `LockAcquireHook` (live `+0x918` = `livelock`), `LockReleaseHook`, `PvEnter` (`LotTable_Insert` = D4; the door replays behind it), `SnEnter` (writer leaves -> worker-dirty lot keys, 64, overflow = every lot; `World_FireEvent` = `event`), `SnIcEnter`, `QlEnterBody`, `TwEnterBody`, `VfEnter`, the discourage Add/Remove hooks, `RtEnter` except #1 (`g_qtCs` readers) and #5 (lot grid, pending updates), which keep acting (D1); `InvokeHook` / `HostCallHook` = `managed` (still served). `[HeightCache]`'s ray stub stays on (D1). `lotfd`, `slotro`, `obstructro` already pass every thread but the job owner | `snCloneManaged`, `snCloneEvent`, `snCloneLazy`, `snCloneLiveLock`, `snWorkerDirty`, `snDirtyOver` |
+| D2 handshake | `P4NrEnter`: publish in `g_snNrIn`, step back and wait while `SnLive()`; a reader-marked gate frame (`RG_REL_NR`) ends it at the call's return. At the 8 sim-side sites while P4 is installed: destroy `0x939420`, gates 14/15, `Save_WritePackage`, `BuildRoutingData`, lot save, both travel/quit ICs (the shadow runs inline, so there is no queue to empty; `rtClosing` refuses the next one as `epoch`) | `snNrWaits`, `snNrWaitUs`, `snNrArmWaitUs` |
+| D3 | the #1 physics mutators take `g_qtCs` on every call while P4 is installed | (existing `vfRtQtWaitUs`) |
+| D5 | seven families: physics mutations, destroys and lot index rebuilds (our stubs, `g_nrN`), `vfSwaps`, `snWev[0x0D..0x10]`, the blend leaf, the four lock-key IC slots. A family counts when it changed between the live entry and the end of the shadow and the plan read it (reader bits from the #1, #5 and `[HeightCache]` stubs in either run; destroys, events, blend and lock keys always). A mismatch with `nr` ≠ 0 is M5, natively and in the report | `snNrBits[7]` |
+| Record (§13) | `ts3native-shadow.jsonl` next to the asi, one line per shadow (refused ones included), **v2** (adds `nr`); `ShadowWorld` gives `world`. `shadow-compare-report.ts` reads v1 and v2 and applies the `nr` rule | `snJsonl`, `snJsonlFail` |
+
+### 18.2 Interfaces left for the clone (P3-B)
+
+`struct P4CloneProvider { cut, acquire, release }`, registered with `P4SetCloneProvider(&provider)` (external linkage, callable from snap.cpp or a new file):
+
+- `DWORD cut()`: sim thread, inside the async START before the job is queued (§12.4.1 step 1; design B: publish the ring sequence, §11.4 step 4). 0 = no version (`nover`).
+- `int acquire(DWORD ver, P4Clone* out)`: worker, before each clone run: bring the clone to `ver` (apply records, rematerialise worker-dirty lots and, after a wrap, every lot), fill `world` (a routing world object in game layout, §12.8), `ver`, `epoch`, and `fresh = 1` when every node stamp was reset to 0 (P4 then restarts the per-copy stamp). Return -1, or a `P4_AB_*` reason (`epoch`, `mat`, `unsupported`).
+- `void release(const P4Clone*, LONG flags, const u64* dirty, int nDirty)`: worker, after the run: `P4REL_WRAP` (the stamp wrapped: rematerialise every lot), `P4REL_DISCARD` (fault: throw the copy away), the lot keys the clone run wrote (`nDirty = -1`: every lot).
+
+Not P4's: the epoch build of the clone, the record ring, the materialiser with its order and polygon-cache guarantees (§12.8 items 1-3, 5-6), and the steerro-test K3/K4/K5 sections that need a real copy.
+
+### 18.3 Deviations from §12/§13 and what is not built
+
+- **Boundary values.** The record's `mType` is derived at the `Route_PlanLocked` boundary for both answers (first path status through `0x752620`'s table, no path = 2, I-94-104); `o58` is `[]` on both sides (the PlanCommon tail fills it later); node `type` is -1; `tie` is `[]` (the docs/108 F-7 tie set is not captured, so a goal tie shows as M2 until part B adds it); `stale` is false (the per-lot mark sequence is P3-B's). `PortalStartPos` and the blocker records of §12.6 are not compared (not in the §13 format).
+- **Written on the worker after the shadow**, not at the sim's collect (§13 said collect): no sim time. `gameUs` is the live job's `Route_PlanLocked` time on the worker.
+- **Unused door answers** are counted (`snDoorUnused`), not classed M2 (no record field).
+- **Private arguments** rest on I-94-100 to I-94-102 (options size, plain start/goal records, out-list tail words).
+- **Not built:** the `Lot_dtor 0xAC1EB0` count stub of §17.6; the §12.2.3 uninstall at world close (the thunks are inert without a clone run); freeing the per-worker clip scratch at worker exit (the worker never exits); the "one plan of each kind" part of the cold check (the live job of the same kind always runs first, so only the guards are tested, I-94-105); options bits "not seen live" and the sailing-houseboat case as `unsupported`.
+- **Counters v50 sit after a 128-int32 placeholder for P3-B's v49** (`p3bReserved`, `+0x2768..+0x2967`). When P3-B merges, its v49 replaces the placeholder; if it is not exactly 128 int32, v50 moves to its end (update the `static_assert` in `TestP4`, `agent.js` and docs/registry.md).
+
+### 18.4 Checks
+
+- `build.cmd` selftest `TestP4`: the v50 layout; T1-T4 on dummy code (refused on one differing byte; live values by default; the copy's values for the armed thread and the live ones for another thread at the same time; the word-only stamp add; the wrap to 1; T2' counted; T3 keeps eax, edx and CF; T1 inside a gate trampoline); the door stub chained behind `[ProbeValues]`' slot and on its own call site, pass-through, record, replay, a used-up entry as `door-miss`; D2 (a writer thread waits for the armed window and enters after the disarm; the arm gives up on a writer in flight; the `RG_REL_NR` undo); D5 bits; the whole shadow with a fake planner and a fake provider: refused `clone` with no provider, M0 with the door replayed and the private path released through a fake `0x866E90`, M1 (node y), M2 (goal index), M3 (status), M5 (a destroy in the window, `nr` 4), `door-miss`, busy (no record), `epoch`, `cold`, `unsupported`, tripwires, worker-dirty keys and overflow, and a fault in the clone run (P4 off, copy discarded, nothing armed afterwards). The 11 records it writes, read by `node tools/harness/shadow-compare-report.ts`, give the same classes (M0 1, M1 1, M2 1, M3 1, M4 6, M5 1).
+- `shadow-compare-report.ts --self-check`: v2 `nr` cases and one line exactly as `P4Record` writes it.
+- `steerro-test` seeds 1 and 2 x 3000: ok; new line "P4: 5 thunk sites, the door call and the list release prologue match" on the Steam 1.67 image.
+- `node tools/hook-sites.ts --check`: 0 missing (docs/68 row added, site 8 row amended); `node tools/check-docs-code.ts`.
+
+### 18.5 Risks
+
+1. **Door replay key** (I-94-103): if any of the 9 arguments is a pointer into routing data, every clone-run query misses (`door-miss` on every plan that asks about a door). Read this first in part B, before the first shadow run.
+2. **Private arguments** (I-94-100 to I-94-102): the options size and the out-list tail words are inferred; a wrong guess shows as M2/M3 noise or a fault (caught, P4 off).
+3. **D2 waits**: destroys, saves and gates 14/15 wait for a running clone run (§17.4 cost note). The worker's arm waits at most 250 ms for writers already in flight; after the arm a clone run must never need a lock a waiting D2 writer holds. The only shared lock is `g_qtCs` (D3), which the sim takes in physics mutators; a D2 writer that finds itself inside one (it owns `g_qtCs`) does not wait and logs "did not wait" (first 20), so no deadlock, but that write is unguarded. None is expected: no destroy, save or gate 14/15 entry is known to run inside a mutator [inferred].
+4. **D3 lock always**: one uncontended critical section per physics shape update while P4 is installed, also when no shadow runs.
+5. **A fault leaves the game consistent only if the clone run touched nothing live**: the K4 guard page (with P3-B's copy) is the check.
+
+### 18.6 Effort (hours, Claude with Rodney)
+
+| Work | Hours |
+|---|---|
+| This build (p4.cpp, hooks in 10 modules, D1-D5, counters v50, report v2, selftest, steerro-test site checks, docs) | ~3 |
+| Left of §12.9 and §17.7 for part B: plug in P3-B's provider, the I-94-103 and I-94-100..102 reads, the F-7 tie set, the `Lot_dtor` stub, K3 (G), K4, K5, the two shadow runs and their report, fix rounds | ~6-11 |
+
 ## 19. P5 prerequisites: door answers and mod guard (2026-10-18)
 
 Static design only: no code, no game run. Question: what `Mode=2` (P5, our clone answer taken, §12.5) needs for portal/door answers, which no longer have a live run to replay, and which mod checks of docs/104 must pass before `Mode=2` is allowed. Inputs: §12.4-§12.6, §14 (door channel), docs/105 (§2-§5 rules, §9.3 shadow, §10.5 door mirror), docs/104 and docs/107 §2 (mod guard, `[TypePatch]`), docs/103 §7, docs/108 §7 (event 59: 4.30 / 8.78 per plan BP / IP), docs/115 (`invcache`), docs/60 §2 (async proxy latency), docs/116 (go/no-go, gap group J). Ledger rows in docs/51 §74 (I-94-110 to I-94-118). Hours are Claude with Rodney (CLAUDE.md).
@@ -1376,3 +1440,64 @@ None of the 9 is a pointer, so the I-94-103 worry (a pointer into routing data t
 | I-94-102 out-list head words | `Route_PlanLocked 0x82C6E0`, `RoutingJob_Execute 0x81B2A0`, route list resets `0x759510`, `0x756840` | **Wording refuted, conclusion holds.** `Route_PlanLocked` reads only `head+0` (`0x82C7BB`), but `RoutingJob_Execute` reads `head+0x08` at `0x81B318` and `0x81C139` and passes it as the name argument of the allocator `0x4E3F90` for every 12-byte node it appends (the same argument slot gets the string `Routing/RoutingPathImp` at `0x81B2B7`). So `route+0xE8` is the list's allocator member and the private head must carry the live value, which P4 does (`head[2] = outTail[0]`). `route+0xEC` is the route's refcounted current path (released at `0x756855`, `0x759534`), not a list field; neither function reads `head+0x0C`, so P4's copy without an AddRef is fine. Deeper closure not scanned |
 
 **Effort (hours, Claude with Rodney):** masked door key, its selftest case and the log line ~0.5; `+0x08` in `kVec` with a `TestP4` check that all five private vectors are private ~0.5.
+
+## 21. P4 part B status: the replay clone as P4's clone provider (0.29.0, counters v51)
+
+> **Changes 2026-10-18:** new section. Build only; the game was not run. Code: `native/ts3native/p4clone.cpp` (new), `replay.cpp`, `p4.cpp`, `snap.cpp`, `rtsites.cpp`, `ts3native.cpp`, `selftest.cpp`, `steerro-test.cpp`, `tools/harness/queue.ts`, `tools/harness/queues/snap-p4.json`. P4 part A (§18) is merged on P3-B (§16): ts3native **0.29.0**, counters v49 (P3-B's real fields replace part A's placeholder), v50 unchanged at `0x2968`, v51 new. Ledger: docs/51 §83 (I-94-130 to I-94-139). **Private pools (§16.6) are not in this build**: a separate agent builds them (`pools.cpp`, counters v53); this build must not run in game before that merge (§21.6 risk 1).
+
+### 21.1 What is built [verified offline]
+
+| Part | What it does | Counters |
+|---|---|---|
+| P3-B fixes from `bp-snap-p3b` | every clone build failed on footprint vtable `0xFEBF90` (1,978 builds, up to 10.5 ms each): it is a 0x28-byte **child** sub-footprint (`0x807400`, pool `0x1165B80`, `+0xC` the parent, no child list; I-94-130); now copied flat inside the parent's block with `+0xC` re-pointed, never alone; the lot hash reads `+0x34` only for classes that long. An unknown class leaves its lots out of the clone (SYNC, audit and map order skip them; a refused insert copy on a cloned lot rebuilds before that cut's SYNC/audit) instead of failing the build. A failed build backs off 10 s on the same world (0.28.0 compared against a world it never stored, so it rebuilt at every cut). High-cost tiles back to 64 cells (§21.5) | v49 `rpExclLots`, `rpUnkClsVt[4]`, `rpUnkClsN[4]` |
+| Door key, options (§18.7) | replay key = args 1-6 whole, 7-8 `& 0xFFFF`, 9 `& 0xFF`, masked at record and lookup, masked key in the miss log; the options copy is 0x80 bytes with the fifth vector `+0x08` deep-copied | (v50) |
+| Provider `cut` (sim, armed async START) | refused while an async job runs (the lock must be free); takes `+0x918`; §8.5 steps 2-4 with the game's own writers so P1's leaves record them: `ApplyPendingUpdates 0x82C420` when `P+0x10E`, `FlushDeferred 0x666A40` on each lot Q with `+0x4C`, first use (`RoomGraph_FirstUse 0x63D2F0`) of unbuilt lots `LotTable_Contains` accepts; a forced P3 cut (images + the replay cut, which publishes the ring position); then a snapshot: world bytes (0xA00, I-94-135), P bytes (0x110), the A\* stamp word, the active lot id, the live high-cost map headers and the blockedNodeMap end value, a deep copy of P's footprint grid `+0xDC` when P3's grid image changed (I-94-131), copies of every lock-key set reachable from P's map when a lock-key IC ran or the epoch moved. The consumer is held at the published position (`g_rpHoldAt`, 3 s) | `snPcCuts`, `snPcCutUs`, `snPcCutMaxUs`, `snPcPending`, `snPcFlushed`, `snPcFirstUse`, `snPcRefused_0/1` |
+| Provider `acquire` (worker) | waits up to 50 ms until the consumer reached the position, then takes the clone exclusively (`g_rpUse`; the consumer drains under it); refuses `epoch` for an older cut, a passed position, a moved epoch or **a moved active lot (I-94-87: refused, not copied)**, `mat` on a timeout or a failed copy. Working copy: the world bytes with a private unlocked `+0x918` (I-94-136), `+0x95C` = the clone's P with the cut's P bytes over everything the clone does not own (map `+0x24`, lot table `+0x48..+0x67`), P's grid → the private copy, `P+0xBC` and every clone Q's `+0x28` → a private cAStarSearch object (`0x61BF60` on a 0x9C90 block; I-94-134), R (`+0x54`) from the P3 R image, the high-cost maps (`G+0x7C0`) from the P3 tiles (only changed tiles copied), blockedNodeMap rebuilt from the P3 image (`key % count`, I-94-138), every clone footprint's `fp+0x20` → the private lock-key set of its live set (our copies carry their origin). A new A\* object starts the per-copy stamp at the cut's live stamp (`fresh`) | `snPcAcquired`, `snPcMatUs`, `snPcOddQ`, `snPcRefused_2..6` |
+| Provider `release` (worker) | the lots the clone run wrote are forced into the next cut's rebase (every lot on `-1` or a fault); `DISCARD` also rebuilds the clone and drops the A\* object, `WRAP` drops it (fresh stamps next time); hold and clone lock released | `snPcDirtyLots`, `snPcDiscard` |
+| Rooms | each cloned lot's room records `+0x90` (0x44 bytes) with their `+0x24` and `+0x34` vectors are copied at the clone build and every rebase (flat; I-94-133) | |
+| `Los` refusal (§17.9) | async START refuses a route whose option word has `ForcePhysicsBasedRaycast` (`0x2000000`, route `+0x158+0x28`, as `RoutingOptions_Test 0x81C880` at `0x75AB9C`); those plans stay on the sim thread | `arLosRefused`, refusal name `Los` |
+| N15 (§17.9) | D5 family 8 "display level": count-only detours on `Lot_SetDisplayLevel 0xAC0570`, `Lot_RoofUp 0xAC2190`, `0xAC5C90`; counted only when the plan ran `0x6583E0` (reader bit set in the `[RouteGate]` #1 stub); a write in the window = M5 (`nr` bit 128); a writer call from a clone run is the tripwire | `snNrBitDl`, `snDlOnClone` |
+| Pools hook | `p4.cpp` calls `g_p4PoolsEnterJob()` / `g_p4PoolsLeaveJob()` around each clone run when set (NULL here) | |
+
+### 21.2 Private and live in a clone run
+
+| Data | In the working copy | Evidence |
+|---|---|---|
+| Lot planner P: map, lot table, lot graphs, Qs, trees, FMEs, footprints with polygon caches | the replay clone (§16) | audited (P3-B) |
+| Room records, grid, A\* object, lock-key sets, R, high-cost maps, blockedNodeMap, `+0x918` | private copies (§21.1) | offline only |
+| G cells, passability maps, body table, shoreline trees, water planner `+0x960`, lot-edge data, `+0x964` | **live**: load-time state, rebuilt only by a G build (I-94-137) | inferred |
+| Tree, map node, A\*, goal and cell pools | **live** (the game's unlocked pools): the separate pools build makes them private | §16.6 |
+| Non-routing roots (world manager, object service, physics, terrain) | live, guarded by D1-D5 (§17) | §17 |
+
+### 21.3 Checks [offline]
+
+- `build.cmd` selftest: `TestSnapReplay` child class (copied in its parent's block, `+0xC` re-pointed, 300 steps 0 mismatches) and left-out lot (unknown class: lot out, per-vtable count, 300 steps 0 mismatches and no divergence); **P4 part B end to end** in `TestP4`: replay-fake.h's world, its replay clone registered as the provider, a fake planner that reads only the routing world it is handed (P's lot table and every lot's trees via the audit hash, the lock-key sets through P's map, one world byte as the status): **M0** on an unchanged world and again after 40 recorded writes, **M1** for an unrecorded tree insert after the cut (only the inner node's y differs), **M3** for a world byte written after the cut (the copy has the cut's), lock-key sets private, the copy's `+0x918` unlocked, an older cut refused `epoch`; door key with register junk in args 7-9; options `+0x08` private; N15: M5 with `nr` 128 when the plan ran the vertical ray, M1 without; the three writer stubs on dummy prologues (counted, tripwire from a clone run); `Los` refusal. `shadow-compare-report.ts` on the selftest records gives the same classes.
+- `steerro-test` seeds 1 and 2 x 3000: ok (REPLAY 1,479 / 1,537 cuts, 0 mismatches); new line "P4 part B: pending / flush callees, 3 display level writer prologues and the Los option test match".
+- `node tools/hook-sites.ts --check`: 0 missing (docs/68 row for P4 part B); `node tools/check-docs-code.ts`; `node --check tools/probe/agent.js`; `shadow-compare-report.ts --self-check`.
+
+### 21.4 Run
+
+asi parked at `game-copy/ts3native.asi.snapp4` (sha256 `dd2477dce5f69d20148c28ffae79921b6fa7339e5eab8148f0872c412bd6eb60`, built at `c609218`). **Not before the private pools build is merged and the asi rebuilt with it.** Then: `node tools/harness/queue.ts tools/harness/queues/snap-p4.json` (jobs `bp-snap-p4`, `ip-snap-p4`: env-on async + `[RouteSnap] Enabled=1 Lots=replay Prebuild=1 Mode=1 ShadowEvery=1 Kinds=15`, 10 min each, `minCounters` 51, daytime OK: shadow only). `queue.ts` now copies `Bin/ts3native-shadow.jsonl` per job (`row.shadowLog`). After: `node tools/harness/shadow-compare-report.ts <row.shadowLog>` and `node tools/harness/snap-audit-report.ts <row.nativeDump> --log <row.nativeLog>`. First-run pass: no crash, `snShadowFault` 0, tripwires 0 (`snCloneManaged`, `snCloneEvent`, live-lock aborts, `snDeadStamp`, `snDlOnClone`), `rpMis` 0, `snPcAcquired` > 0; M2/M3 are findings to triage (G4 needs 0 over 10k compares per world).
+
+### 21.5 Cut cost
+
+The P3-B BP run spent 3.37 s in cuts over 10 min (5.5 ms/s): 1.67 s were the failing clone builds, the rest 0.86 ms per cut against 0.50 in `bp-snap-p3`, with 57,892 32-cell tiles rebuilt against 7,756 64-cell ones (I-94-139). Expected with this build [inferred]: BP world cuts back to ~1.9 ms/s; each armed P4 START adds a forced cut plus the snapshot (world 2.5 KB, P, headers: µs; grid and lock-key copies only when changed), so at `ShadowEvery=1` the cut count follows the async START rate instead of `CutMs`. If G3's 2 ms/s is exceeded, raise `ShadowEvery` or rebuild dirty tiles lazily at armed cuts only.
+
+### 21.6 Risks
+
+1. **No private pools in this build** (§16.6): the replay consumer and a clone run pop and push the game's unlocked tree, map and A\* pools. Do not run `snap-p4` (or `snap-p3b`) with it; merge the pools build first and fill the `g_p4PoolsEnterJob/LeaveJob` hook.
+2. **Live G and water planner** (I-94-137): a G build inside a clone window would free what the copy points at (caught as a fault: P4 off).
+3. **Shared footprint state in the copy**: a clone run that writes footprints (lazy polygon rebuild, D4) writes the clone's copies; release rebases those lots only when the writer leaves named them (`snPcDirtyLots`).
+4. **Inferred layouts**: grid record size (I-94-131), room `+0x34` (I-94-133), world size (I-94-135), Q `+0x28` (I-94-134, counter `snPcOddQ`). A wrong one shows as M2 noise or a fault, not silent success.
+5. **Consumer hold**: the consumer stops at the armed cut for up to 3 s; a long job lets the ring fill (65,536 records), which rebuilds the clone (`rpDrop`).
+
+### 21.7 Effort (hours, Claude with Rodney)
+
+| Work | Hours |
+|---|---|
+| Merge P4 part A on P3-B (0.29.0, v49/v50) | ~0.5 |
+| P3-B live fixes (class `0xFEBF90`, left-out lots, back-off, tiles) | ~1.5 |
+| Private pools (built here, then handed to the separate build: removed) | ~1.5 |
+| Provider (cut, acquire, release, working copy parts, rooms), selftest end to end | ~3 |
+| §18.7 door key and options, §17.9 `Los` and N15, docs, queue | ~1.5 |
+| Left for G4: pools merge and rebuild, F-7 tie set, K3/K4/K5 on the game image, the two shadow runs and fix rounds | ~6-10 |

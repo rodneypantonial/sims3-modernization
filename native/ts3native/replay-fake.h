@@ -22,7 +22,7 @@ static void* __cdecl RfAlloc(DWORD n) {
 static void __cdecl RfFreeP(void* a) { if (a) { free(((void**)a)[-1]); g_rfLive--; } }
 
 // --- vtables (fastcall stand-ins for the thiscall slots replay.cpp and the stand-ins call) ---
-static DWORD g_rfFmeVt[1], g_rfLeafVt[1], g_rfInnerVt[1], g_rfQVt[3], g_rfFpVt[3][0x80];
+static DWORD g_rfFmeVt[1], g_rfLeafVt[1], g_rfInnerVt[1], g_rfQVt[3], g_rfFpVt[5][0x80];  // 3 classes, the child class, one class no table knows
 static void __fastcall RfFmeDtor(u8* f, void*, DWORD flags) {  // as 0x61ED10: footprint release (+0x94), pool
     u8* fp = *(u8**)(f + 8);
     if (fp) (*(LONG*)(fp + 8))--;
@@ -48,7 +48,8 @@ static DWORD __fastcall RfEnsure(const u8* fp, void*) {  // as 0x80E610: every l
     for (DWORD l = 0; l < lv; l++) (*(u8**)(fp + 0x38))[l * 0x24 + 0x20] = 1;
     return 0;
 }
-static RpCls g_rfCls[3];
+static RpCls g_rfCls[4];  // [3]: the child class (0x28 bytes, no list, +0xC parent)
+static DWORD __fastcall RfNoop(const u8*, void*) { return 0; }
 
 static void RfVtInit() {
     g_rfFmeVt[0] = (DWORD)(uintptr_t)RfFmeDtor;
@@ -57,8 +58,11 @@ static void RfVtInit() {
     for (int c = 0; c < 3; c++) {
         g_rfFpVt[c][0] = (DWORD)(uintptr_t)(c == 2 ? RfLevels3 : RfLevels1);
         g_rfFpVt[c][0x70 / 4] = (DWORD)(uintptr_t)RfEnsure;
-        g_rfCls[c] = {(DWORD)(uintptr_t)g_rfFpVt[c], c == 1 ? 0x48u : 0x44u, 1};
+        g_rfCls[c] = {(DWORD)(uintptr_t)g_rfFpVt[c], c == 1 ? 0x48u : 0x44u, 1, 0};
     }
+    g_rfFpVt[3][0] = (DWORD)(uintptr_t)RfLevels1, g_rfFpVt[3][0x70 / 4] = (DWORD)(uintptr_t)RfNoop;  // child class
+    g_rfCls[3] = {(DWORD)(uintptr_t)g_rfFpVt[3], 0x28, 0, 1};
+    memcpy(g_rfFpVt[4], g_rfFpVt[0], sizeof(g_rfFpVt[0]));  // a class the copy does not know
 }
 
 // --- the world ---
@@ -244,14 +248,14 @@ static char __fastcall RfApplyInsert(u8* q, void*, u8* fp, DWORD flag) {
         *(u8**)(f + 8) = fp, (*(LONG*)(fp + 8))++;
         *(u8**)(f + 0xC) = q;
         *(DWORD*)(f + 0x10) = l | (flag ? 0x400 : 0);
-        *(DWORD*)(fp + 0x34) += 1u << 26;
+        if (!RpIsChild(fp)) *(DWORD*)(fp + 0x34) += 1u << 26;  // the 0x28-byte child class has no +0x34
         RfMapIns(m, lo, hi, f);
         u8 e[12];
         *(u8**)e = f, *(DWORD*)(e + 4) = lo ^ (l * 0x1111), *(DWORD*)(e + 8) = hi | l << 8;
         RfTreeAdd((u8**)(q + 0x24), e, 0);
         if (--*(LONG*)(f + 4) == 0) ((RpDtorFn)(uintptr_t)**(DWORD**)f)(f, NULL, 1);
     }
-    for (u8* l = *(u8**)(fp + 0x24); l != fp + 0x24; l = *(u8**)l) RfApplyInsert(q, NULL, *(u8**)(l + 8), 1);
+    if (!RpIsChild(fp)) for (u8* l = *(u8**)(fp + 0x24); l != fp + 0x24; l = *(u8**)l) RfApplyInsert(q, NULL, *(u8**)(l + 8), 1);
     return 1;
 }
 static void __fastcall RfMapNodeFree(u8*, void*, u8* nd) {  // as 0x6281A0
@@ -270,7 +274,7 @@ static char __fastcall RfApplyRemove(u8* q, void*, DWORD lo0, DWORD hi0) {
             u8* f = RpP(x + 8);
             if (RpD(x) == lo && RpD(x + 4) == hi && RpD(f + 0xC) == (DWORD)(uintptr_t)q) {
                 RfTreeDrop((u8**)(q + 0x24), f);
-                *(DWORD*)(RpP(f + 8) + 0x34) -= 1u << 26;
+                if (!RpIsChild(RpP(f + 8))) *(DWORD*)(RpP(f + 8) + 0x34) -= 1u << 26;
                 *at = *(DWORD*)(x + 0x10);
                 RfMapNodeFree(m, NULL, x);
                 (*(DWORD*)(m + 0xC))--;
@@ -394,7 +398,7 @@ static void RfSetup(DWORD seed, bool game = false) {
         g_rpIns = RfApplyInsert, g_rpRem = RfApplyRemove;
         g_rpMapAlloc = RfMapAlloc, g_rpMapFree = RfMapFree, g_rpMapNodeFree = RfMapNodeFree;
         g_rpLeafPool = RfPool, g_rpInnerPool = RfPool, g_rpFmePool = RfFmePool, g_rpNew = RfNew, g_rpNewFlags = &g_rfZero, g_rpDel = RfFreeP;
-        g_rpCls = g_rfCls, g_rpNCls = 3;
+        g_rpCls = g_rfCls, g_rpNCls = 4;
     }
     g_rpLogged = 0;
     RfBuild(seed);
@@ -418,7 +422,7 @@ static void RfTeardown() {
     g_rpHave = false, g_rpOn = 0, g_spOn = 0;
     g_spLot = &kSpLotNone;
     g_rpIns = (RpInsFn)(uintptr_t)0x00665C50, g_rpRem = (RpRemFn)(uintptr_t)0x00666750;
-    g_rpCls = kRpClsGame, g_rpNCls = 9;
+    g_rpCls = kRpClsGame, g_rpNCls = kRpNClsGame;
 }
 
 // diagnostics for a failed check: the first word where a live lot's tree stream and the clone's differ

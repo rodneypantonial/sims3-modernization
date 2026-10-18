@@ -38,7 +38,10 @@ static_assert(offsetof(Ts3nCounters, spReady) == 0x20C0 && offsetof(Ts3nCounters
               offsetof(Ts3nCounters, spDoor) == 0x2180 && offsetof(Ts3nCounters, snSrc2) == 0x2198, "counters v47 layout (docs/registry.md)");
 enum { SP_R, SP_GCORE, SP_GHC, SP_BNM, SP_GRID, SP_BLEND, SP_TUNE, SP_LOTS, SP_IN };
 static const char* const kSpName[SP_IN] = {"R", "Gcore", "Gtiles", "bnm", "grid", "blend", "tune", "lots"};
-static const int kSpTile = 32, kSpTileMax = 64;  // cells per tile side (32: a footprint's box copies 10 KB, not 40; IP P3 run); tiles per side in the bitmap
+// cells per tile side; tiles per side in the bitmap. 64 again (0.29.0): the 32-cell tiles of 0.28.0 rebuilt 7.5x as many
+// tiles on BP (57,892 vs 7,756 in 10 min, bp-snap-p3b vs bp-snap-p3) and the cut went from 0.50 to 0.86 ms without the
+// failed clone builds; the IP tile storm 32 cells were meant for came from the key map that never erased (fixed in 0.28.0)
+static const int kSpTile = 64, kSpTileMax = 64;
 
 struct SpImg { volatile LONG refs; DWORD size, hash; DWORD pad; u64 key; u8 data[8]; };
 struct SpVer {
@@ -536,7 +539,9 @@ static void SpNote(int i, const DWORD* slot) {
 static void SpDoorInvalidateAll();
 // from SnIcEnter: portal and lock-status ICs (E9-E11, E24, portal handle destroy) re-image every lot; build/buy exit and
 // the door lock event invalidate the door mirror
+static volatile LONG g_spKeysDirty = 1;  // a lock-key IC ran (slots 0-3) or a new epoch: P4 re-copies the lock-key sets at its next cut
 static void SpIcNote(int i) {
+    if (i <= 3) g_spKeysDirty = 1;
     if (!g_spOn) return;
     if (i >= 4 && i <= 16) { SpLockD(); g_spD.flags |= SPD_LOTS; SpUnlockD(); }  // what that costs is the strategy's choice
     if (i == 22) SpDoorInvalidateAll();
@@ -720,7 +725,7 @@ static bool SpCut(const u8* world) {
     if (d.flags & (SPD_G | SPD_EPOCH)) SpKeysClear();  // a G build drops the game's records too (docs/100 §12.1)
     SpUnlockD();
     if (world != g_spWorld) { d.flags |= SPD_EPOCH; g_spWorld = world; }
-    if (d.flags & SPD_EPOCH) { g_spEpoch++; k.spEpochs++; SpDoorInvalidateAll(); }
+    if (d.flags & SPD_EPOCH) { g_spEpoch++; k.spEpochs++; SpDoorInvalidateAll(); g_spKeysDirty = 1; }
     const u8* p = (const u8*)(uintptr_t)SpD(world + 0x95C);
     if (p && p[0x10E]) k.spPendingAtCut++;
     SpVer* v = SpBuildVersion(world, g_spCur, d);
@@ -899,7 +904,7 @@ static bool ApplySnapImages(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     if (!GetPrivateProfileIntW(L"RouteSnap", L"Enabled", 0, ini)) { Log("route snapshot images off (Enabled=0)"); return false; }
     if (!g_snOn) { Log("SKIP route snapshot images: the P1 sites are not installed"); return false; }
-    k.spMode = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"Mode", 0, ini), 0, 0);  // 0 = audit only (P3); 1-2 are P4/P5
+    k.spMode = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"Mode", 0, ini), 0, 1);  // 0 = audit only (P3); 1 = P4 shadow (p4.cpp); 2 is P5
     g_spCutMs = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"CutMs", 250, ini), 0, 60000);
     g_spAuditEvery = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"AuditEvery", 20, ini), 0, 100000);
     g_spCapBytes = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"CapMB", 64, ini), 8, 512) << 20;

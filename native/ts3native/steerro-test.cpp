@@ -707,6 +707,22 @@ int main(int argc, char** argv) {
     }
     assert(callsTo(PV_INROOM_RET - 5, 0x0064F550));  // the in-room path's Portal_IsLocked call (0x632554)
     printf("values: %d sites match\n", (int)PV_N);
+    // P4 part A (p4.cpp, docs/94 §12.2, §18): the five thunk sites, the door call, and the list release P4FreeList calls
+    // (0x866E90: push ecx; push ebx; mov ebx,ecx; push esi; mov esi,[ebx] = thiscall on the list head, no stack argument)
+    for (int i = 0; i < P4_SITES; i++) {
+        if (!Matches((const void*)(uintptr_t)g_p4At[i], kP4Pro[i], kP4Len[i])) printf("P4 site T%d 0x%08lX differs\n", i, g_p4At[i]);
+        assert(Matches((const void*)(uintptr_t)g_p4At[i], kP4Pro[i], kP4Len[i]));
+    }
+    assert(callsTo(P4_DOOR_AT, P4_DOOR_TARGET));
+    assert(Matches((const void*)(uintptr_t)0x00866E90, (const u8*)"\x51\x53\x8B\xD9\x56\x8B\x33", 7));
+    printf("P4: 5 thunk sites, the door call and the list release prologue match\n");
+    // P4 part B (p4clone.cpp, 0.29.0): ApplyPendingUpdates and FlushDeferred are thiscall with no stack argument (both end in
+    // a plain ret); the three display level writers carry the prologues P4InstallDl checks; the Los option test
+    assert(Matches((const void*)(uintptr_t)0x0082C420, (const u8*)"\x57\x8B\xF9\x8B\x87\x5C\x09\x00\x00", 9));  // push edi; mov edi,ecx; mov eax,[edi+0x95C]
+    assert(Matches((const void*)(uintptr_t)0x00666A40, (const u8*)"\x55\x8B\xEC\x83\xE4\xF8", 6));
+    for (int i = 0; i < 3; i++) assert(Matches((const void*)(uintptr_t)kP4Dl[i].at, kP4Dl[i].pro, kP4Dl[i].len));
+    assert(callsTo(0x0075AB9C, 0x0081C880) && Matches((const void*)(uintptr_t)0x0075AB95, (const u8*)"\x68\x00\x00\x00\x02", 5));  // push 0x2000000
+    printf("P4 part B: pending / flush callees, 3 display level writer prologues and the Los option test match\n");
     // [RouteSnap] (routesnap.cpp, docs/94 P1): every entry prologue and call edge, and every IC slot holds its expected fn
     for (int i = 0; i < SN_N; i++) {
         const SnSite& s = kSn[i];

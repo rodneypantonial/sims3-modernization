@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.28.0"
+#define TS3NATIVE_VERSION "0.29.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2650 int32 (v49).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2733 int32 (v51).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -952,9 +952,68 @@ struct Ts3nCounters {
     LONG rpPrebuildFail;             // +0x283C, lots whose forced first use returned 0 or faulted
     LONG rpPrebuildUs;               // +0x2840, sim time in the prebuild (summed over loads)
     LONG rpPrebuildKB;               // +0x2844, process private bytes added by the last prebuild (KB; the game's lot graphs)
-    LONG rpSpare[72];                // +0x2848, v49 is 128 int32 (0x2768..0x2967, the size P4 reserved); v50 starts at 0x2968
+    LONG rpExclLots;                 // +0x2848, lots the last clone build left out (a footprint the copy refuses; 0.29.0)
+    LONG rpUnkClsVt[4];              // +0x284C, unknown footprint vtables met by a copy (first 4)
+    LONG rpUnkClsN[4];               // +0x285C, copies refused per vtable above
+    LONG rpSpare[63];                // +0x286C, v49 is 128 int32 (0x2768..0x2967, the size P4 reserved); v50 starts at 0x2968
+    // v50 (0.28.0, [RouteSnap] Mode=1, P4 part A, p4.cpp; docs/94 §12, §17, §18)
+    LONG snP4Ready;                  // +0x2968, bit 0 thunks T1-T4, 1 T1 in the [RouteGate] trampoline, 2 door stub chained behind
+                                     //   [ProbeValues], 3 door stub on its own call site, 4 clone provider registered; 0 = off
+    LONG snP4Mode;                   // +0x296C, [RouteSnap] Mode (1 = shadow)
+    LONG snShadowArmed;              // +0x2970, async STARTs armed for a shadow (1 in ShadowEvery)
+    LONG snShadowBusy;               // +0x2974, armed but skipped at the worker: another job was queued
+    LONG snShadow;                   // +0x2978, shadows finished (one record each)
+    LONG snM[6];                     // +0x297C, native class M0-M5 (docs/94 §13 rules)
+    LONG snM1Tie;                    // +0x2994, M1 goal-tie (0 until the tie set is captured)
+    LONG snAbort[16];                // +0x2998, refusal / abort reason (p4.cpp kP4Ab: clone, nover, epoch, cold, unsupported,
+                                     //   capture, nrbusy, mat, door-miss, door-over, managed, event, livelock, lazy, fault, other)
+    LONG snShadowUs;                 // +0x29D8, clone-run time summed
+    LONG snShadowMaxUs;              // +0x29DC
+    LONG snLiveUs;                   // +0x29E0, live Route_PlanLocked time of the shadowed jobs summed
+    LONG snMatUs;                    // +0x29E4, clone acquire (materialise) time summed
+    LONG snShadowFault;              // +0x29E8, exceptions in a clone run (P4 off for the session)
+    LONG snDeadStamp;                // +0x29EC, T2' 0x61CC73 hits (dead code: must stay 0)
+    LONG snStampWrap;                // +0x29F0, per-copy stamp wraps
+    LONG snCloneManaged;             // +0x29F4, managed calls from a clone run (tripwire)
+    LONG snCloneEvent;               // +0x29F8, World_FireEvent from a clone run (tripwire)
+    LONG snCloneLazy;                // +0x29FC, lazy lot build / lot table insert in a clone run (D4)
+    LONG snCloneLiveLock;            // +0x2A00, live +0x918 acquire from a clone run (tripwire)
+    LONG snDoorRec;                  // +0x2A04, door answers recorded at 0x64F4D3 in live runs
+    LONG snDoorReplay;               // +0x2A08, replayed in clone runs
+    LONG snDoorMiss;                 // +0x2A0C, clone asked a door the live run did not
+    LONG snDoorUnused;               // +0x2A10, recorded answers the clone did not use
+    LONG snDoorOver;                 // +0x2A14, door table full in a live run
+    LONG snWorkerDirty;              // +0x2A18, [RouteSnap] writer leaves hit inside a clone run
+    LONG snDirtyOver;                // +0x2A1C, workerDirty lot set overflow (= every lot)
+    LONG snNrWaits;                  // +0x2A20, D2: sim-side writers that waited for a clone run
+    LONG snNrWaitUs;                 // +0x2A24
+    LONG snNrArmWaitUs;              // +0x2A28, worker wait for g_snNrIn == 0 at arm
+    LONG snNrBits[7];                // +0x2A2C, D5 families changed in a window the plan read: physics, terrain swap, destroy,
+                                     //   lot index rebuild, world events 0x0D-0x10, blend reload, lock-key ICs
+    LONG snJsonl;                    // +0x2A48, shadow records written
+    LONG snJsonlFail;                // +0x2A4C
+    LONG snPathsFreed;               // +0x2A50, private clone-run paths released
+    // v51 (0.29.0, P4 part B: the replay clone provider, p4clone.cpp; docs/94 §21)
+    LONG snPcReady;                  // +0x2A54, 1 = provider registered (Mode=1 with Lots=replay)
+    LONG snPcCuts;                   // +0x2A58, armed cuts that gave a version
+    LONG snPcCutUs;                  // +0x2A5C, sim time in those cuts (prepare + P3 cut + snapshot, summed)
+    LONG snPcCutMaxUs;               // +0x2A60
+    LONG snPcRefused[8];             // +0x2A64, 0 cut: busy / no world / lock; 1 cut: no version; 2 acquire: no clone; 3 an older
+                                     //   cut or the consumer passed it; 4 wait timeout; 5 epoch or active lot moved; 6 copy failed
+    LONG snPcAcquired;               // +0x2A84, working copies handed out
+    LONG snPcMatUs;                  // +0x2A88, worker time building them (summed)
+    LONG snPcPending;                // +0x2A8C, ApplyPendingUpdates run at a START (§8.5 step 3)
+    LONG snPcFlushed;                // +0x2A90, deferred quadtree flushes run at a START (step 4)
+    LONG snPcFirstUse;               // +0x2A94, unbuilt lots first-used at a START (step 2)
+    LONG snPcFaults;                 // +0x2A98, faults in the START steps or the working copy build
+    LONG snPcOddQ;                   // +0x2A9C, clone Qs whose +0x28 is neither the live nor our A* object
+    LONG snPcDirtyLots;              // +0x2AA0, lots a clone run wrote (rebased at the next cut; -1 counts 1)
+    LONG snPcDiscard;                // +0x2AA4, faulted clone runs (clone rebuilt, A* object dropped)
+    LONG snNrBitDl;                  // +0x2AA8, D5 family 8 "display level" changed in a window whose plan ran 0x6583E0 (M5)
+    LONG snDlOnClone;                // +0x2AAC, display level writer called from a clone run (tripwire, expected 0)
+    LONG arLosRefused;               // +0x2AB0, async STARTs refused "Los": ForcePhysicsBasedRaycast routes stay sync (§17.9)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {49,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {51,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1072,6 +1131,26 @@ static __declspec(thread) LONG t_qlShared;
 // Design SH (slotro.cpp): 1 while this thread holds QL shared over the game's 0x76F0A0, 2 once that hold was dropped. A lock,
 // host or managed call inside the hold drops it (QL released first, then the call as today), so it never counts in T-L2.
 static __declspec(thread) LONG t_slHold;
+// [RouteSnap] Mode=1, P4 (p4.cpp, docs/94 §12, §17). A clone run = the route worker running the game's Route_PlanLocked on
+// the working copy. g_snapRunTid (TEB thread id) and g_snapCtx select the copy in the T1-T4 thunks; written by the worker only.
+// t_snapRun: the same test for C++ stubs (§12.4.3 pass-through rule). g_snNrIn: D2 sim-side non-routing writers in flight.
+// t_p4Read: reader bits of the plan in the live run and the clone run (D5), bit 31 = collecting on this thread.
+static volatile LONG g_snapRunTid;
+static void* volatile g_snapCtx;
+static __declspec(thread) LONG t_snapRun;
+static volatile LONG g_snNrIn;
+static volatile LONG g_p4On;  // P4 installed: D2 handshakes, D3 physics lock, D5 counts
+static volatile LONG g_nrN[8];  // D5 writer families counted in our stubs: [0] physics, [2] destroys, [3] lot index rebuilds, [7] display level
+static __declspec(thread) LONG t_p4Read;
+static __declspec(thread) LONG t_p4Cap;  // the worker captures the live job's Route_PlanLocked (args, answer, doors)
+enum { P4R_PHYS = 1, P4R_TERRAIN = 2, P4R_LOTIDX = 4, P4R_VRAY = 8, P4R_ON = (LONG)0x80000000 };  // VRAY: Routing_PhysicsRayVertical 0x6583E0
+static inline bool SnLive() { return g_snapRunTid != 0; }
+static void P4Abort(int why);                                // p4.cpp
+static void P4WorkerDirty(bool known, unsigned __int64 key);
+static void P4Lazy();
+static void P4NrEnter();                                     // D2: returns with g_snNrIn held and no clone run live
+enum { P4_AB_CLONE, P4_AB_NOVER, P4_AB_EPOCH, P4_AB_COLD, P4_AB_UNSUP, P4_AB_CAPTURE, P4_AB_NRBUSY, P4_AB_MAT, P4_AB_DOORMISS,
+       P4_AB_DOOROVER, P4_AB_MANAGED, P4_AB_EVENT, P4_AB_LIVELOCK, P4_AB_LAZY, P4_AB_FAULT, P4_AB_OTHER, P4_AB_N };
 enum { SLD_GATE, SLD_MISS, SLD_PORTAL, SLD_LOCK, SLD_MANAGED, SLD_TABLE };
 static void SlDrop(int why);
 static inline void QlSharedTrip(int slWhy) {
@@ -1220,6 +1299,8 @@ struct AsyncJob {
     int kind;          // A10 (a10.cpp): 0 IC_Route_Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition
     float pt[3];       // kinds 2-3: the start point, copied at START (the IC's x, y, z by value)
     LONG us;           // worker time of the IC call
+    LONG p4;           // P4 (p4.cpp): 1 = armed for a shadow at START
+    DWORD p4Ver;       // P4: the clone version cut at START (0 = none)
 };
 static const int kJobs = 8;
 static const DWORD kDoneKeepMs = 5000;  // a Sim collects within a tick or two; older results lost their caller (reset)
@@ -1272,6 +1353,10 @@ static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
     return ((IcPointFn)g_arOrig[kind])(out, handle, pt[0], pt[1], pt[2]);
 }
 static void WaitAsyncDone();
+static void P4LiveBegin(AsyncJob* j);  // p4.cpp: the worker captures this job's Route_PlanLocked
+static void P4LiveEnd(AsyncJob* j);    // copies what the shadow needs before J_DONE
+static void P4Shadow();                // after J_DONE: the clone run, compare, record
+static void P4OnStart(AsyncJob* j);    // sim, START: sampling and the clone cut
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline);
 static LONG __fastcall LockReleaseHook(void* lock, void* edx);  // routegate.cpp
 static int g_inInvoke;  // > 0 while the caller/owner thread runs a managed call for the worker (ServeInvoke)
@@ -1374,6 +1459,7 @@ static void* Proxy(InvokeJob& v) {
 // In the runtime_invoke slot: every thread but the worker goes straight to the original.
 static void* __cdecl InvokeHook(void* method, void* obj, void** params, void** exc) {
     QlSharedTrip(SLD_MANAGED);
+    if (t_snapRun) P4Abort(P4_AB_MANAGED);  // P4 tripwire (§12.4.3): served as without us so the game does not hang
     if (!ForCaller()) return g_invokeOrig(method, obj, params, exc);
     InvokeJob v = {{method, obj, params, exc}, NULL, NULL};
     return Proxy(v);
@@ -1382,6 +1468,7 @@ static void* __cdecl InvokeHook(void* method, void* obj, void** params, void** e
 // Detour of 0xD75FA0: the same for the whole host delegate call (boxing and EA's task-id guard included).
 static void* __fastcall HostCallHook(void* self, void* edx, void* out, void* a2, void* a3, void* a4) {
     QlSharedTrip(SLD_MANAGED);
+    if (t_snapRun) P4Abort(P4_AB_MANAGED);
     if (!ForCaller()) return g_hostCallOrig(self, edx, out, a2, a3, a4);
     InvokeJob v = {{out, a2, a3, a4}, self, NULL};
     return Proxy(v);
@@ -1487,9 +1574,11 @@ static void ServeAsync() {
         _mm_setcsr(j->mxcsr);
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
+        P4LiveBegin(j);
         CallIc(j->kind, j->result, j->handle, j->pt);
         const LONG us = UsSince(t0);
         j->us = us;
+        P4LiveEnd(j);
         SetX87(cw);
         _mm_setcsr(csr);
         LockReleaseHook(j->lock, NULL);
@@ -1500,6 +1589,7 @@ static void ServeAsync() {
         j->doneTick = GetTickCount();
         InterlockedExchange(&j->state, J_DONE);
         SetEvent(g_asyncDone);
+        P4Shadow();  // works on its own copies only: collect and slot reuse never wait for it (docs/94 §12.4.2)
     }
 }
 
@@ -1621,11 +1711,14 @@ static u8 PlanLockedBody(void* world, void* edx, int* outList, int* starts, int*
 static DWORD P10PlanBegin(const DWORD* slot, LARGE_INTEGER* t0);  // p10.cpp
 static void P10PlanEnd(DWORD tag, LARGE_INTEGER t0);
 static void __cdecl P10Enter(int ic, DWORD* slot);
+static u8 P4LivePlan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
+                     int* out1, int* out2, DWORD guidLo, DWORD guidHi);  // p4.cpp: calls PlanLockedBody between its captures
 
 // noinline: P10 reads this frame's own return slot (selftest calls it directly)
 static __declspec(noinline) u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* starts, int* goals,
                                                          DWORD agent, DWORD doPlan, u8* opts, int* out1, int* out2,
                                                          DWORD guidLo, DWORD guidHi) {
+    if (t_p4Cap) return P4LivePlan(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     if (!t_p10) return PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     LARGE_INTEGER t0;  // P10: a sim-thread plan inside one of the four route ICs
     const DWORD tag = P10PlanBegin((const DWORD*)_AddressOfReturnAddress(), &t0);
@@ -1756,10 +1849,25 @@ static void DropAllJobs() {
 // route; its IC_Route_Plan right after takes it. Codes 1-7 = group 0 (refused), 8-11 = group 1 (queue), else group 2.
 // A10 (0.22.0) adds Shadow (Mode 0 refusal), KindMismatch (the job was another IC's) and Active (route being followed).
 enum { RFB_NOSTART, RFB_NOYIELD, RFB_M1, RFB_RUNNING = RFB_M1 + 6, RFB_QFULL, RFB_INVOKE, RFB_UNSTARTED, RFB_SKIPPED, RFB_UNCOLLECTED,
-       RFB_SHADOW, RFB_KIND, RFB_ACTIVE };
+       RFB_SHADOW, RFB_KIND, RFB_ACTIVE, RFB_LOS };
 static const char* const kRfbName[] = {"NoStart", "NoYield", "M1NoLock", "M1Busy", "M1Closing", "M1Pending", "M1DirtyIndex",
                                        "M1FrameOpen", "Running", "QueueFull", "InvokeHook", "Unstarted", "Skipped", "Uncollected",
-                                       "Shadow", "KindMismatch", "Active"};
+                                       "Shadow", "KindMismatch", "Active", "Los"};
+
+// docs/94 §17.9 (I-105-3, 0.29.0): a route with ForcePhysicsBasedRaycast (RouteOption bit 0x2000000, route+0x158+0x28: the
+// test RoutingOptions_Test 0x81C880 makes at 0x75AB9C before World_CanSeeObject 0x75AC22) raises the lot display level
+// (lot +0x39C, level group bit 0x10000) from inside the plan; on the worker that races the sim's level writers. Those plans
+// stay on the sim thread (refusal "Los"). Route lookup as the route ICs: RouteHandle_Lookup 0x74B2C0 on [0x11D40C4].
+typedef const u8*(__fastcall* AsRouteFn)(const void* rm, void* edx, DWORD handle);
+static AsRouteFn g_asRoute = (AsRouteFn)(uintptr_t)0x0074B2C0;
+static const u8* const* g_asRmSlot = (const u8* const*)(uintptr_t)0x011D40C4;
+static bool AsyncLosRoute(DWORD handle) {
+    __try {
+        const u8* rm = *g_asRmSlot;
+        const u8* route = rm ? g_asRoute(rm, NULL, handle) : NULL;
+        return route && (*(const DWORD*)(route + 0x158 + 0x28) & 0x2000000) != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 static const char* const kArIcName[4] = {"Plan", "Replan", "PlanFromPoint", "ReplanFromPosition"};
 static DWORD g_rfbHandle;  // sim thread only, like g_collect
 static int g_rfbWhy;
@@ -1883,6 +1991,7 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL) {
     Ts3nCounters& k = ts3native_counters;
     if (k.asyncMode != 1 || !k.asyncReady) return 0;  // asyncMode is writable at runtime
     if (kind && !(k.arReady & (1 << (kind - 1)))) return AsyncRefuse(handle, RFB_NOSTART, kind, false);  // that IC not hooked
+    if (AsyncLosRoute(handle)) { InterlockedIncrement(&k.arLosRefused); return AsyncRefuse(handle, RFB_LOS, kind); }
     // the caller could not sleep (nested native->managed call: its yield would abort the game)
     if (!CanYield()) return AsyncRefuse(handle, RFB_NOYIELD, kind);
     // H6 M1 (docs/60 §2.4): only a quiet world, and only with the gate enforced (rtsites.cpp); the job's lock comes from there
@@ -1920,6 +2029,7 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL) {
     j->lock = lock;
     j->kind = kind;
     if (pt) memcpy(j->pt, pt, sizeof(j->pt));
+    P4OnStart(j);
     InterlockedExchange(&j->state, J_QUEUED);
     LONG queued = 0;
     for (int i = 0; i < kJobs; i++) queued += g_jobs[i].state == J_QUEUED || g_jobs[i].state == J_RUNNING;
@@ -1987,6 +2097,10 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
 static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     QlSharedTrip(SLD_LOCK);
+    if (t_snapRun) {  // P4 clone run: the copy's own +0x918 passes straight through; the live lock is a design breach (§12.6)
+        if (lock == g_rgLock) P4Abort(P4_AB_LIVELOCK);
+        return g_lockOrig(lock, edx, deadline);
+    }
     // H6 borrow rule: the owner runs a callback for the job while the worker, holding the job's lock, waits in it; an acquire
     // of that lock here is nested in the job, as it was when the plan ran on this thread. Waiting would deadlock.
     if (lock == g_async.lock && g_inInvoke && g_async.state == A_RUNNING && GetCurrentThreadId() == g_async.owner) {
@@ -2156,6 +2270,8 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "routesnap.cpp"
 #include "snap.cpp"
 #include "replay.cpp"
+#include "p4.cpp"
+#include "p4clone.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2237,6 +2353,9 @@ static void Run(HMODULE self) {
         keepLog = ApplyProbeValues(ini) || keepLog;  // after every behaviour section: it counts inside their stubs or skips
         keepLog = ApplyRouteSnap(ini) || keepLog;  // after [ProbeValues]: counts inside its, [SteerRO]'s and [RouteGate]'s stubs
         keepLog = ApplySnapImages(ini) || keepLog;  // P3 images on P1's sites
+        keepLog = ApplyP4(ini) || keepLog;          // P4 part A: thunks, door stub, shadow (after [ProbeValues] and P3)
+        PcRegister();                               // P4 part B: the replay clone as P4's clone provider
+        PcRegister();                               // P4 part B: the replay clone as the clone provider
         keepLog = ApplyProbeSnap(ini) || keepLog;
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
