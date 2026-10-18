@@ -68,6 +68,8 @@ No `fs:` (TLS) store anywhere in D+V [verified]. 1,168 register-indirect sites r
 
 Data addresses the closure passes to callees but does not write [verified callee bodies]: `0x11582B0` and `0x1165D28` (constant polygon sets, only `PolySet_*` readers; written only by static initialisers), `0x11CDDE0` (config bit test `0x523860`), `0x11EB8E0` (default record copied from), `0x114C900`, `0x11ED220` (keys pushed to lookups), and the three pool locks.
 
+> **Note 2026-10-18 (docs/113 §7.2, U1 live in BP):** `0x114C900` is written after all, through a computed address: it is the shared empty hash-table bucket array (`0` then `FFFFFFFF`), and the generic node-free helper `0xD2BC10` stores 0 into bucket 0 at `0xD2BC42` (`[ebx+edi*4]`) when a lot search context's still-empty table is cleared (`0x628A60`, inferred). The value is always 0, so it needs no redirect and no atomic; §2.2 gains no item. It is the only computed-address global write seen in 24 sim-thread plans.
+
 Pointer roots the closure reads (all live state, none written by the search except through locked or atomic paths) [verified loads]:
 
 | Root | Readers in P | What the search reaches through it |
@@ -209,16 +211,16 @@ Data source and writers:
 
 | # | Unknown | Live check (all observe-only, existing probe or harness) |
 |---|---|---|
-| U1 | The global write set on the worker matches §2.2 (no global missed by static scanning, e.g. through register-computed addresses) | P2 L2 (docs/94 §4.1): Stalker memory-operand callouts on the route worker, sampled jobs; diff the written `.data` addresses against §2.2 |
+| U1 | The global write set on the worker matches §2.2 (no global missed by static scanning, e.g. through register-computed addresses) | P2 L2 (docs/94 §4.1): Stalker memory-operand callouts on the route worker, sampled jobs; diff the written `.data` addresses against §2.2 **BP 2026-10-18, sim thread (docs/113 §7.2): one extra address, `0x114C900`, zero stored over zero, benign; worker and IP still open.** |
 | U2 | Static inits #12-#26 are all set before the first worker job, and #14's cached value is the same for every lot | read the guard words and `0x11CF02C` after load and after 10 min; compare `0x11CF02C` with `+0xB8` of several lot graphs |
-| U3 | `0x1158580` is used inside jobs at all (only through H13) | P2 L1 block coverage of `0x66AB70` on the worker |
+| U3 | `0x1158580` is used inside jobs at all (only through H13) | P2 L1 block coverage of `0x66AB70` on the worker **BP 2026-10-18 (docs/113 §7.3): `0x66AB70` never ran in 24 plans; #2 low priority.** |
 | U4 | Interest point lists are always empty | counter on `0x821B3D` (allocation) and on non-zero returns of `IC_Route_GetNumInterestPoints` |
 | U5 | Status codes stay in {1, 2, 3, 4, 10, 16, 18} | histogram of `mType` at the four plan ICs' return |
 | U6 | Goal-step and search door asks per plan (same portals asked twice, or different sets) | `Portal_LockState` caller histogram by return address (`0x63F65E` vs `0x641026`, `0x63E708`, `0x632554`) with portal id and plan id |
 | U7 | How often H9 rewrites the quadtree inside a plan | counter on `0x63257E`/`0x632595` per plan |
 | U8 | Partition grid writes happen only on build edits and lot events, on the sim thread | counter and thread id on `0xC08C30` and `0xC094E0` in a build-edit repro and in 10 min of live play |
 | U9 | The unlocked portal IC writes reach `0x635700` in live play (rate, thread) | P1 leaf counters bucketed by return address into `0x635920`/`0x635EE0`/`0x636130` |
-| U10 | route `+0x1F4` has no hidden reader | one session with a hardware read watchpoint on a live route's `+0x1F4` (x32dbg), expect only the two IC writers |
+| U10 | route `+0x1F4` has no hidden reader | one session with a hardware read watchpoint on a live route's `+0x1F4` (x32dbg), expect only the two IC writers **BP 2026-10-18 (docs/113 §7.1): not refuted; the two flagged sites are freed-and-reused route memory, §5 stands.** |
 
 ## 9. Symbols added (CSV, append only)
 
