@@ -37,3 +37,14 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-snap2-objects | 14:37 (22:37) | 11.9 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2216.7/1835.5/1484.9 -> 2370.5/2077.2/1135.6 | asyncStarted +7826, asyncRefused +17, asyncCollected +7825, asyncDropped +1, asyncUs +50525331, asyncMaxUs +218841, asyncPumpUs +28120334, asyncPumpWaits +5899, asyncRefusedM1Pending +17, asyncBackoffs +7, asyncQueueMax +4 | DRAFT (docs/109 §6 group B): object churn + buy mode (repro rt-s2b-sweep: place/remove 10 objects twice, buy_open/close) for LotQuadTree_Insert/ApplyInsert, LotRouting_FootprintRoomIds, Footprint_EnsureLevelPolygons sites |
+
+## 2026-10-18T15:03 UTC, build 82f7176, jobs bp-snap2-cancel
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-snap2-cancel | 15:03 (23:03) | 12 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2222.6/1855.6/1452.9 -> 2335.1/2064.7/1222.2 | asyncStarted +10359, asyncRefused +17, asyncCollected +10355, asyncUs +60309441, asyncMaxUs +239746, asyncPumpUs +35478262, asyncPumpWaits +6848, asyncRefusedM1Pending +14, asyncSkipped +4, asyncBackoffs +5, asyncQueueFull +3, asyncQueueMax +6 | DRAFT (docs/109 §6 group C): cancels landing during route jobs (repro pet-guard-cancel, 8 guard/cancel cycles at ultra speed) for Job_Cancel 0x59A603 |
+
+## 2026-10-18T15:15 UTC, build 406d23d, jobs bp-snap2-travel
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|

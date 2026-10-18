@@ -11,6 +11,8 @@
 # docs/113 §8: a route released through the dtor stub (vtable left intact) ends its watch as 'released'; worker mode follows
 # only the second thread (the "route worker"), takes looser default caps, accepts an e9 detour into a named module and still
 # refuses one into anonymous memory.
+# docs/113 §8.6 (2d): the bp-watch-stalk-worker shape: a third thread enters a hook in another module through an e9 and waits
+# there, is hit in the watch phase, and is followed after the switch with no workerTid given.
 import frida, json, pathlib, subprocess, sys, tempfile, time
 HERE = pathlib.Path(__file__).parent
 ROOT = HERE.parent.parent
@@ -66,8 +68,18 @@ function loop(o, ctr, calls) {
 }
 loop(0x800, ctrA, [0x000, 0x300, 0x400]);
 loop(0x900, ctrB, [0x500, 0x000, 0xa80]);
+// docs/113 §8.6 worker shape: a "PlanLockedHook" inside another module (spare bytes of PING.EXE's header page, made rwx) that
+// calls the plan stub and then a real wait (SwitchToThread), reached through an e9 at +0x780; a third thread loops reader + jump
+const mainMod = Process.mainModule, modHook = mainMod.base.add(0xe00), ctrC = cells.add(32);
+Memory.protect(mainMod.base, Process.pageSize, 'rwx');
+{ const w = new X86Writer(modHook, { pc: modHook }); w.putBytes([0x55, 0x8b, 0xec, 0x56, 0x57]); w.putCallAddress(at(0x000));
+  w.putCallAddress(k.getExportByName('SwitchToThread')); w.putBytes([0x5f, 0x5e, 0x5d]); w.putRet(); w.flush(); }
+emit(0x780, w => w.putBytes([0xe9, ...le(u(modHook) - (u(page) + 0x785)), 0x90, 0x90, 0x90]));
+loop(0xb00, ctrC, [0x500, 0x780]);
 rpc.exports = {
-  addrs() { return { page: u(page), D: u(D), simTid: u(simTid), r1: u(r1), r2: u(r2), r3: u(r3), beepMod: Process.findModuleByAddress(beep).name }; },
+  addrs() { return { page: u(page), D: u(D), simTid: u(simTid), r1: u(r1), r2: u(r2), r3: u(r3), beepMod: Process.findModuleByAddress(beep).name, mainMod: mainMod.name }; },
+  spawnWorker() { const id = Memory.alloc(4); CT(NULL, 0, at(0xb00), NULL, 0, id); return id.readU32(); },
+  workerCount() { return ctrC.readU32(); },
   spawn() {
     const id = Memory.alloc(4);
     CT(NULL, 0, at(0x800), NULL, 0, id); simTid.writeU32(id.readU32());
@@ -176,6 +188,27 @@ try:
     check(rf and rf['reason'] == 'fail: no usable hook' and 'another Frida session' in rf['refused'].get('plan', ''), 'worker mode still refuses a jump into anonymous memory')
     sc.unload()
     check(p.poll() is None, 'alive after the worker runs')
+
+    # 2d. docs/113 §8.6 crash shape (bp-watch-stalk-worker): mode both + worker, no workerTid (unknown until the first call), a
+    # worker thread that is armed and hit in the watch phase and is inside the module "hook" (or its wait) at the switch, then
+    # followed through the jump into the other module; the sim thread never calls the hook
+    wk = h.spawnWorker(); time.sleep(0.3)
+    prm = params(tmp / 'ws', 0.4, worker=True, watchS=8, everyS=2, windowS=1)
+    prm['addrs']['hooks']['plan'] = [P + 0x780, '81 ec d8 00 00 00 53 56']; prm['addrs']['detourMod'] = a['mainMod']
+    sc = load(prm); r4 = wait_json(tmp / 'ws-watchstalk.json', 45)
+    w4, s4 = (r4 or {}).get('watch', {}), (r4 or {}).get('stalk', {})
+    check(r4 and r4['reason'] == 'complete' and not r4['refused'] and a['mainMod'] in (s4.get('planVia') or '') and w4.get('endReason') == 'time',
+          f"worker shape: complete, jump into {a['mainMod']} accepted, watch ended on time ({r4 and r4['reason']}, {r4 and r4['refused']}, {s4.get('planVia')})")
+    rd4 = {x['pc']: x for x in w4.get('hits', [])}.get(hex(P + 0x50d))
+    check(rd4 and str(wk) in rd4['tids'], f"watch hits on the worker thread before the switch ({rd4 and rd4['tids']})")
+    got = {int(x['addr'], 16) - D for x in s4.get('written', [])}
+    check(s4.get('workerTid') == wk and s4.get('simCalls') == 0 and s4.get('plans', 0) > 0 and got == {0x10, 0x20, 0x40, 0x50, 0x60},
+          f"worker followed through the module hook ({s4.get('workerTid')} vs {wk}, plans {s4.get('plans')}, {sorted(hex(x) for x in got)})")
+    check(r4 and r4['errors'] == [] and w4.get('unsetErrors') == 0 and w4.get('armErrors') == 0, f"no probe errors ({r4 and r4['errors'][:2]})")
+    sc.unload(); time.sleep(0.3)
+    c5, n5 = h.counts(), h.workerCount(); time.sleep(0.5)
+    c6, n6 = h.counts(), h.workerCount()
+    check(p.poll() is None and c6[0] > c5[0] and c6[1] > c5[1] and n6 > n5, f'all three threads alive after unload ({n5} -> {n6})')
 
     # 3. fail-fast: watch hooks on a stub nobody calls -> 2 progress checks of 30 s without a replan = fail with the reason
     prm = params(tmp / 'idle', 2, mode='watch')
