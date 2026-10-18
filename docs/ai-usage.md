@@ -119,3 +119,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-18 | 18:33 | 5h 32%, 7d 8% | G | bp-firstmin-taskstall | |
 | 2026-10-18 | 18:40 | 5h 34%, 7d 9% | G | ip-firstmin-taskstall | |
 | 2026-10-18 | 19:04 | 5h 41%, 7d 11% | G | bp-value-probe | |
+| 2026-10-18 | 19:18 | 5h 45%, 7d 12% | G | ip-value-probe | |
