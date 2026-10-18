@@ -6348,7 +6348,7 @@ static DWORD WINAPI P4OtherThread(LPVOID p) {
 
 // fake door target (cdecl, 9 args)
 static int g_p4FdCalls;
-static DWORD __cdecl P4FakeDoor(DWORD a1, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD a9) { g_p4FdCalls++; return a1 * 10 + a9; }
+static DWORD __cdecl P4FakeDoor(DWORD a1, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD a9) { g_p4FdCalls++; return a1 * 10 + (a9 & 0xFF); }  // the game reads arg 9 as a byte
 
 // fake RoutingPathImp (docs/93 §4.2 offsets) with a vtable: [0] destroy, +0x88 / +0x90 unlink
 static int g_fpDestroy, g_fpUnlink, g_fpListFree;
@@ -6394,6 +6394,7 @@ static void P4AddPath(int* head, DWORD status, int nodes, float yMid) {
 static void* g_p4CloneWorld = (void*)(uintptr_t)0xC10E;
 static int g_p4Variant;  // 0 same, 1 node y, 2 goal index, 3 status, 4 door miss, 5 fault, 6 destroy in the window
 static int g_p4LiveCalls, g_p4CloneCalls;
+static const unsigned __int64* g_p4IdSet;  // the live options' +0x08 id set
 static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, int* goals, DWORD agent, DWORD, u8* opts, int* out1,
                                 int* out2, DWORD, DWORD) {
     const bool clone = t_snapRun != 0;
@@ -6404,10 +6405,13 @@ static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, i
     if (clone) {
         g_p4CloneCalls++;
         assert(*(DWORD*)(opts + 0x38) != 0 || *(DWORD*)(opts + 0x3C) == *(DWORD*)(opts + 0x38));  // a private vector header
+        const unsigned __int64* ids = *(const unsigned __int64* const*)(opts + 0x08);  // +0x08 deep-copied too
+        assert(ids != g_p4IdSet && *(DWORD*)(opts + 0x0C) == (DWORD)(uintptr_t)(ids + 3) && ids[2] == 0x33);
         if (g_p4Variant == 5) *(volatile int*)0 = 1;
         if (g_p4Variant == 6) InterlockedIncrement(&g_nrN[2]);  // a destroy counted in the window (D5)
     } else g_p4LiveCalls++;
-    const DWORD door = ((P4DoorFn)P4DoorStub)(clone && g_p4Variant == 4 ? 4 : 3, 0, 0, 0, 0, 0, 0, 0, 2);
+    // arg 9 carries different register junk above its byte in the two runs (docs/94 §18.7)
+    const DWORD door = ((P4DoorFn)P4DoorStub)(clone && g_p4Variant == 4 ? 4 : 3, 0, 0, 0, 0, 0, 0, 0, clone ? 0xAB000002 : 0x12000002);
     assert(door == (clone && g_p4Variant == 4 ? 0u : 32u));
     const bool alt = clone && g_p4Variant;
     P4AddPath(outList, alt && g_p4Variant == 3 ? 7 : 2, 3, alt && (g_p4Variant == 1 || g_p4Variant == 6) ? 0.0f : -100.0f);
@@ -6525,11 +6529,15 @@ static void TestP4() {
     g_p4Job.abort = -1;
     g_p4Job.nDoors = 0;
     t_p4DoorRec = 1;
-    assert(((P4DoorFn)P4DoorStub)(3, 0, 0, 0, 0, 0, 0, 0, 2) == 32 && g_p4FdCalls == 2 && g_p4Job.nDoors == 1);  // recorded
+    // rooms (args 7-8) and initialLocked (arg 9) carry register junk above their low word / byte (docs/94 §18.7)
+    assert(((P4DoorFn)P4DoorStub)(3, 0, 0, 0, 0, 0, 0x11110005, 0x22220006, 0xABCDEF02) == 32 && g_p4FdCalls == 2 && g_p4Job.nDoors == 1);  // recorded
+    assert(g_p4Job.doors[0].a[6] == 5 && g_p4Job.doors[0].a[7] == 6 && g_p4Job.doors[0].a[8] == 2);  // stored masked
     t_p4DoorRec = 0;
     t_snapRun = 1;
-    assert(((P4DoorFn)P4DoorStub)(3, 0, 0, 0, 0, 0, 0, 0, 2) == 32 && g_p4FdCalls == 2 && g_p4Job.doors[0].used);  // replayed
-    assert(((P4DoorFn)P4DoorStub)(3, 0, 0, 0, 0, 0, 0, 0, 2) == 0 && g_p4Job.abort == P4_AB_DOORMISS && g_p4FdCalls == 2);  // used up
+    assert(((P4DoorFn)P4DoorStub)(3, 0, 0, 0, 0, 0, 0x7F7F0007, 0x00000006, 0x13579B02) == 0 && g_p4Job.abort == P4_AB_DOORMISS);  // room 7: a miss
+    g_p4Job.abort = -1;
+    assert(((P4DoorFn)P4DoorStub)(3, 0, 0, 0, 0, 0, 0x99990005, 0x00000006, 0x13579B02) == 32 && g_p4FdCalls == 2 && g_p4Job.doors[0].used);  // replayed, other junk
+    assert(((P4DoorFn)P4DoorStub)(3, 0, 0, 0, 0, 0, 5, 6, 2) == 0 && g_p4Job.abort == P4_AB_DOORMISS && g_p4FdCalls == 2);  // used up
     t_snapRun = 0;
 
     // D2 handshake (K4-NR): a writer waits for a running clone run; the worker's arm waits for writers in flight
@@ -6591,6 +6599,10 @@ static void TestP4() {
     u8 opts[0x100] = {};
     *(DWORD*)(opts + 0x38) = (DWORD)(uintptr_t)ign;
     *(DWORD*)(opts + 0x3C) = (DWORD)(uintptr_t)(ign + 2);
+    static unsigned __int64 idset[3] = {0x11, 0x22, 0x33};  // +0x08: the sorted id set (docs/94 §18.7)
+    *(DWORD*)(opts + 0x08) = (DWORD)(uintptr_t)idset;
+    *(DWORD*)(opts + 0x0C) = (DWORD)(uintptr_t)(idset + 3);
+    g_p4IdSet = idset;
     *(DWORD*)(opts + 0x78) = 0x7777;
     int list[4] = {0, 0, 0x5A5A, 0};
     // no provider: refused "clone" (M4), the game's answer recorded, no clone run

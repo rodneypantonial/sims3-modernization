@@ -173,6 +173,7 @@ static LONG P4PatchSites(const DWORD* at, u8* t1Tramp) {
 struct P4Path { DWORD type, status; unsigned __int64 obj; float len; int n0, nn; };
 struct P4Node { float x, y, z, seg; DWORD flags; };
 static const int kP4Paths = 16, kP4Nodes = 4096, kP4Doors = 128, kP4Dirty = 64;
+static const DWORD kP4OptSz = 0x80;  // the route options object (docs/94 §18.7)
 struct P4Ans { bool valid; u8 ok; int out1, out2, nPaths, nNodes; P4Path p[kP4Paths]; P4Node n[kP4Nodes]; };
 struct P4Door { DWORD a[9]; DWORD eax; LONG used; };
 struct P4Job {
@@ -184,7 +185,7 @@ struct P4Job {
     LONG gameUs, jobUs, liveRead, cloneRead, nr0[7];
     // args (deep copies, private heap): starts/goals/option vectors, the options object, the out list tail words
     DWORD starts[4], goals[4], agent, doPlan, guidLo, guidHi, outTail[2];
-    u8 opts[0x9C];
+    u8 opts[0x80];
     void* bufs[8];
     int nBufs;
     P4Door doors[kP4Doors];
@@ -302,14 +303,24 @@ static void* g_p4DoorJmp;          // World_FirePortalLockedQuery 0x791C00 (self
 static volatile DWORD g_p4DoorAns; // the answer the stub returns (worker only)
 static volatile LONG g_p4DoorMissLog;
 
+// the replay key (docs/94 §18.7, ledger §78): args 1-6 whole (lot, Sim and portal owner ids, 64-bit each), args 7-8 room
+// indices (low word), arg 9 initialLocked (low byte). The other bits of 7-9 are register leftovers (a lot table slot index
+// on a hit, heap bytes on a miss) that differ between the live and the clone run [verified disassembly, master §18.7].
+static void P4DoorKey(const DWORD* args, DWORD* key) {
+    for (int i = 0; i < 6; i++) key[i] = args[i];
+    key[6] = args[6] & 0xFFFF, key[7] = args[7] & 0xFFFF, key[8] = args[8] & 0xFF;
+}
+
 // slot = the call's return slot: slot[1..9] = the arguments. 0 = pass through to the target, 1 = return g_p4DoorAns.
 static int __cdecl P4DoorEnter(DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
     P4Job& c = g_p4Job;
     if (t_snapRun) {
+        DWORD key[9];
+        P4DoorKey(slot + 1, key);
         for (int i = 0; i < c.nDoors; i++) {
             P4Door& d = c.doors[i];
-            if (d.used || memcmp(d.a, slot + 1, sizeof(d.a))) continue;
+            if (d.used || memcmp(d.a, key, sizeof(d.a))) continue;
             d.used = 1;
             g_p4DoorAns = d.eax;
             InterlockedIncrement(&k.snDoorReplay);
@@ -318,8 +329,8 @@ static int __cdecl P4DoorEnter(DWORD* slot) {
         // the clone asks about a portal the live run did not: the paths already differ (§12.5); NoListeners, no managed call
         InterlockedIncrement(&k.snDoorMiss);
         if (InterlockedIncrement(&g_p4DoorMissLog) <= 20)
-            Log("P4 door miss: args %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX (plan %lu)", slot[1], slot[2], slot[3],
-                slot[4], slot[5], slot[6], slot[7], slot[8], slot[9], c.seq);
+            Log("P4 door miss: key %08lX %08lX %08lX %08lX %08lX %08lX %04lX %04lX %02lX (plan %lu)", key[0], key[1], key[2], key[3],
+                key[4], key[5], key[6], key[7], key[8], c.seq);
         P4Abort(P4_AB_DOORMISS);
         g_p4DoorAns = 0;
         return 1;
@@ -328,7 +339,7 @@ static int __cdecl P4DoorEnter(DWORD* slot) {
     const DWORD r = ((P4DoorFn)g_p4DoorJmp)(slot[1], slot[2], slot[3], slot[4], slot[5], slot[6], slot[7], slot[8], slot[9]);
     if (c.nDoors < kP4Doors) {
         P4Door& d = c.doors[c.nDoors++];
-        memcpy(d.a, slot + 1, sizeof(d.a));
+        P4DoorKey(slot + 1, d.a);
         d.eax = r;
         d.used = 0;
         InterlockedIncrement(&k.snDoorRec);
@@ -413,8 +424,8 @@ static bool P4CopyVec(P4Job& c, DWORD* dst, const DWORD* src, DWORD elem) {
 }
 
 // Route_PlanLocked's arguments (§12.3.1 `args`): 64-byte start and goal records; the options object (vtable 0x10213E4,
-// route+0x158) as 0x9C bytes up to route+0x1F4 with its four id vectors (+0x38, +0x48, +0x58, +0x68, u64) copied
-// [layout docs/107 §1.1; the 0x9C size is inferred, I-94-100]
+// route+0x158) as 0x80 bytes with its five heap vectors (+0x08 sorted set of 64-bit ids, +0x38, +0x48, +0x58, +0x68, u64)
+// copied [docs/94 §18.7: 0x80 bytes and the +0x08 vector; I-94-100 as first written (0x9C, four vectors) was wrong]
 static bool P4CaptureArgs(P4Job& c, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts, DWORD guidLo,
                           DWORD guidHi) {
     c.agent = agent;
@@ -423,9 +434,9 @@ static bool P4CaptureArgs(P4Job& c, int* outList, int* starts, int* goals, DWORD
     c.guidHi = guidHi;
     if (!P4Copy(c.outTail, outList + 2, sizeof(c.outTail))) return false;
     if (!P4CopyVec(c, c.starts, (const DWORD*)starts, 64) || !P4CopyVec(c, c.goals, (const DWORD*)goals, 64)) return false;
-    if (!opts || !P4Copy(c.opts, opts, sizeof(c.opts))) return false;
-    static const DWORD kVec[4] = {0x38, 0x48, 0x58, 0x68};
-    for (int i = 0; i < 4; i++)
+    if (!opts || !P4Copy(c.opts, opts, kP4OptSz)) return false;
+    static const DWORD kVec[5] = {0x08, 0x38, 0x48, 0x58, 0x68};
+    for (int i = 0; i < 5; i++)
         if (!P4CopyVec(c, (DWORD*)(c.opts + kVec[i]), (const DWORD*)(opts + kVec[i]), 8)) return false;
     return true;
 }
