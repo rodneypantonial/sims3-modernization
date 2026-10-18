@@ -565,3 +565,4 @@ The entry byte `+0x10` that §3.1 calls the sub-index is the polygon part index:
 - U1 residual: do real level trees have walkable cells on two opposite root borders (I-98-15)? One read of each level tree after load; until then a replacement copies the wrap rule.
 - c (planner `+0xB8`) and the exact lot rectangle passed to `0x6646F0` (lot `+0x84` slot `+0x2C`) were not read; the table in §15.1 assumes lot-local rectangles from 0 and c = 0.5 or 1.
 - U6 and U7 are unchanged (live counts).
+- All four have a read-only live probe and a queue since 2026-10-18: docs/111 (`tools/harness/queues/live-reads.json`, ledger docs/51 §47).
