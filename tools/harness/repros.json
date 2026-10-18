@@ -7240,5 +7240,20 @@
       }
     ],
     "expect": "no crash; crowd_go sends 30+ Sims each wave; no Sim stuck at the end (profile stuck list)"
+  },
+  {
+    "id": "uni-trip-home",
+    "bug": "University trip home hung with no active household and no world switch (2026-10-18 chain21): travel_home sent the NPC dorm roommates along and never dropped the student out, so the van took the early-single-departure path (docs/77 §2.3)",
+    "fix": "agent travel_home in University = phone 'Leave University' (DropOut, roommates stay); save-matrix stall rules (no household without a switch 90 s, unchanged trip status 120 s)",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-19). Load a Matrix-* copy, not the Baseline (travel saves go to the current file). The full check is the queue job bp-travel-university (save-matrix travel case); these steps are the short direct version",
+    "steps": [
+      { "cmd": "travel_university", "args": { "days": 2, "direct": true }, "waitS": 120, "note": "world switch and fly-through" },
+      { "cmd": "uni_move_in", "args": {}, "waitS": 60, "note": "repeat until started, then done" },
+      { "cmd": "travel_state", "args": {}, "waitS": 2, "note": "household set, in_travel false" },
+      { "cmd": "travel_home", "args": {}, "waitS": 180, "note": "travellers = the student, staying = the dorm roommates" },
+      { "cmd": "travel_state", "args": {}, "waitS": 2 }
+    ],
+    "expect": "travel_home lists the student as traveller and the roommates as staying; the student drops out, walks to the van, the 'term over' message shows, the game loads Bridgeport with the household active; async_log has no travel_home error; never 'no active household' in University"
   }
 ]
