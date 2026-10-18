@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.24.0"
+#define TS3NATIVE_VERSION "0.24.1"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1655 int32 (v44).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1671 int32 (v45).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -813,8 +813,15 @@ struct Ts3nCounters {
     LONG pvEv68;                     // +0x19D0, World event 68 fires from Lot_SetDisplayLevel (0xAC0763)
     LONG pvEv68InCanSee;             // +0x19D4, of those, inside World_CanSeeObject from 0x75AC22
     LONG pvFrameFull;                // +0x19D8, leave frames not taken (16 open on the thread)
+    // v45 (0.24.1): [ProbeValues] fixes (docs/112, docs/108 §8). Thread classes here: sim, route worker (g_workerTid), other
+    LONG pvRaiseIn[3];               // +0x19DC, Lot_SetDisplayLevel (0x789EB5, 0x78A218) inside an open CanSee frame from 0x75AC22
+    LONG pvRoomBuild[3];             // +0x19E8, RoomGraph_FirstUse entries that build (lot graph +0x8C byte 0 or room record byte 0)
+    LONG pvLevelBuild[3];            // +0x19F4, Footprint_EnsureLevelPolygons entries that rebuild (level valid byte 0)
+    LONG pvRestore[3];               // +0x1A00, RoutingWorld_RestoreLotBlockedBits 0x82A190: calls / inside a plan / off the sim thread
+    LONG pvRBlk[3];                  // +0x1A0C, R blocked-bit hash at the baseline, now; 60 s checks that saw it change
+    LONG pvRRebase;                  // +0x1A18, R baselines retaken after the first G build of a world (docs/112 §3.1)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {44,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {45,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
