@@ -41,6 +41,12 @@ static void P4CloneRelease(const P4Clone* c, LONG flags, const unsigned __int64*
     if (g_p4Clone) g_p4Clone->release(c, flags, dirty, nDirty);
 }
 
+// Hook for the private pools (docs/94 §16.6 P4 note; pools.cpp is a separate build): set these to switch the A*, goal and
+// cell pools to per-job private ones around each clone run (on the worker, g_snapRunTid already set). NULL = no pools build:
+// the clone run uses the game's pools as part A did.
+void (*g_p4PoolsEnterJob)() = NULL;
+void (*g_p4PoolsLeaveJob)() = NULL;
+
 // --- state the thunks read (fixed offsets: asm below) ---
 struct SnapWork { DWORD stamp; LONG wrap; };       // per working copy: +0 stamp (u16 in a dword), +4 wrapped
 struct SnapWorker { u8 clip[0x20]; LONG init; };   // per worker thread: +0 the clip scratch object
@@ -174,6 +180,7 @@ struct P4Path { DWORD type, status; unsigned __int64 obj; float len; int n0, nn;
 struct P4Node { float x, y, z, seg; DWORD flags; };
 static const int kP4Paths = 16, kP4Nodes = 4096, kP4Doors = 128, kP4Dirty = 64;
 static const DWORD kP4OptSz = 0x80;  // the route options object (docs/94 §18.7)
+static const int kP4Fam = 8;  // D5 writer families: physics, terrain swap, destroy, lot index rebuild, events 0x0D-0x10, blend, lock keys, display level
 struct P4Ans { bool valid; u8 ok; int out1, out2, nPaths, nNodes; P4Path p[kP4Paths]; P4Node n[kP4Nodes]; };
 struct P4Door { DWORD a[9]; DWORD eax; LONG used; };
 struct P4Job {
@@ -182,7 +189,7 @@ struct P4Job {
     DWORD seq, ver, epoch;
     unsigned short x87;
     unsigned int mxcsr;
-    LONG gameUs, jobUs, liveRead, cloneRead, nr0[7];
+    LONG gameUs, jobUs, liveRead, cloneRead, nr0[kP4Fam];
     // args (deep copies, private heap): starts/goals/option vectors, the options object, the out list tail words
     DWORD starts[4], goals[4], agent, doPlan, guidLo, guidHi, outTail[2];
     u8 opts[0x80];
@@ -286,13 +293,14 @@ static void P4NrSnap(LONG* out) {
     out[4] = k.snWev[0x0D] + k.snWev[0x0E] + k.snWev[0x0F] + k.snWev[0x10];
     out[5] = k.snLeaf[SL_BLEND][0] + k.snLeaf[SL_BLEND][1] + k.snLeaf[SL_BLEND][2];
     out[6] = k.snIc[0] + k.snIc[1] + k.snIc[2] + k.snIc[3];
+    out[7] = g_nrN[7];  // display level writers (docs/94 §17.9 N15, 0.29.0)
 }
 // a family counts only if the plan called one of its readers in either run (destroys, events, blend and lock keys have no
-// reader stub: always counted)
+// reader stub: always counted; the display level counts only when the plan ran the planner's vertical ray 0x6583E0)
 static LONG P4NrBits(const LONG* nr0, const LONG* nr1, LONG read) {
-    static const LONG kNeed[7] = {P4R_PHYS, P4R_TERRAIN, 0, P4R_LOTIDX, 0, 0, 0};
+    static const LONG kNeed[kP4Fam] = {P4R_PHYS, P4R_TERRAIN, 0, P4R_LOTIDX, 0, 0, 0, P4R_VRAY};
     LONG bits = 0;
-    for (int f = 0; f < 7; f++)
+    for (int f = 0; f < kP4Fam; f++)
         if (nr1[f] != nr0[f] && (!kNeed[f] || (read & kNeed[f]))) bits |= 1 << f;
     return bits;
 }
@@ -370,6 +378,31 @@ static __declspec(naked) void P4DoorStub() {
         mov eax, g_p4DoorAns
         ret
     }
+}
+
+// D5 display level family (docs/94 §17.9 N15, 0.29.0): the three writers of lot +0x39C and the level groups' bit 0x10000
+// counted (any thread but a clone run); a call from a clone-running thread is the tripwire snDlOnClone (expected 0: the
+// clone run reads the bits through the vertical rays 0x6583E0 -> 0x686CC0 but never reaches a writer)
+struct P4DlSite { DWORD at; u8 len; u8 pro[10]; const char* name; };
+static const P4DlSite kP4Dl[3] = {
+    {0x00AC0570, 10, {0x53, 0x56, 0x8B, 0xF1, 0x8B, 0x86, 0x80, 0x01, 0x00, 0x00}, "Lot_SetDisplayLevel"},  // ... mov eax,[esi+0x180]
+    {0x00AC2190, 5, {0x83, 0xEC, 0x08, 0x53, 0x56}, "Lot_RoofUp"},
+    {0x00AC5C90, 5, {0x8B, 0x44, 0x24, 0x04, 0x55}, "Lot_DisplayLevelWriter3"},
+};
+static void* g_p4DlJmp[3];
+static void __cdecl P4DlEnter() {
+    if (t_snapRun) InterlockedIncrement(&ts3native_counters.snDlOnClone);
+    else InterlockedIncrement(&g_nrN[7]);
+}
+#define P4_DL_STUB(i) static __declspec(naked) void P4DlStub##i() { __asm pushad __asm pushfd __asm call P4DlEnter \
+    __asm popfd __asm popad __asm jmp dword ptr [g_p4DlJmp + i * 4] }
+P4_DL_STUB(0) P4_DL_STUB(1) P4_DL_STUB(2)
+static void* const kP4DlStub[3] = {(void*)P4DlStub0, (void*)P4DlStub1, (void*)P4DlStub2};
+static int P4InstallDl(const DWORD* at) {  // count of the stubs installed (prologue checked by InstallDetour)
+    int n = 0;
+    for (int i = 0; i < 3; i++)
+        if (!g_p4DlJmp[i] && (g_p4DlJmp[i] = InstallDetour(kP4Dl[i].name, at[i], kP4Dl[i].pro, kP4Dl[i].len, kP4DlStub[i]))) n++;
+    return n;
 }
 
 static const DWORD P4_DOOR_AT = 0x0064F4D3, P4_DOOR_TARGET = 0x00791C00;
@@ -624,7 +657,9 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
     _mm_setcsr(c.mxcsr);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    if (g_p4PoolsEnterJob) g_p4PoolsEnterJob();  // per-job A*, goal and cell pools (docs/94 §16.6 P4 note): hook for pools.cpp
     const bool done = P4Guarded(&r);
+    if (g_p4PoolsLeaveJob) g_p4PoolsLeaveJob();
     c.jobUs = UsSince(t0);
     SetX87(cw);
     _mm_setcsr(csr);
@@ -793,10 +828,10 @@ static void P4Shadow() {
         rel = P4RunClone(c, cl);
         if (c.abort >= 0) why = c.abort;
     }
-    LONG nr1[7];
+    LONG nr1[kP4Fam];
     P4NrSnap(nr1);
     const LONG nr = P4NrBits(c.nr0, nr1, c.liveRead | c.cloneRead);
-    for (int f = 0; f < 7; f++) if (nr & (1 << f)) InterlockedIncrement(&k.snNrBits[f]);
+    for (int f = 0; f < kP4Fam; f++) if (nr & (1 << f)) InterlockedIncrement(f < 7 ? &k.snNrBits[f] : &k.snNrBitDl);
     int cls = 4;
     if (why >= 0) InterlockedIncrement(&k.snAbort[why]);
     else if (g_p4Live.valid && g_p4Copy.valid) cls = P4Classify(g_p4Live, g_p4Copy, nr);
@@ -841,14 +876,13 @@ static bool ApplyP4(const wchar_t* ini) {
         Log("SKIP route snapshot P4: door call 0x%08lX differs, nothing patched", P4_DOOR_AT);
         return false;
     }
-    // A*, goal, cell and quadtree cell pools: private in a clone run (docs/94 §16.6 P4 note; the stubs serve the game's
-    // pools to every other thread, so a later refusal below leaves them harmless)
-    if (!g_plAstarOn && !PlPatch(PL_ASTAR, PL_QCELL, "P4")) { Log("SKIP route snapshot P4: no private A* pools"); return false; }
-    g_plAstarOn = 1;
     LONG ready = P4PatchSites(g_p4At, (u8*)g_rgTramp[8]);
     if (!ready) return false;
     ready |= P4InstallDoor(P4_DOOR_AT, P4_DOOR_TARGET);
     if (!(ready & 12)) { Log("FAIL route snapshot P4: door stub not installed; P4 stays off (the thunks serve live values)"); return false; }
+    static const DWORD kDlAt[3] = {kP4Dl[0].at, kP4Dl[1].at, kP4Dl[2].at};
+    const int dl = P4InstallDl(kDlAt);
+    if (dl != 3) Log("P4: display level family (D5): %d of 3 writer stubs installed; the others are not counted", dl);
     wchar_t path[MAX_PATH];
     wcscpy_s(path, ini);
     wchar_t* dot = wcsrchr(path, L'.');

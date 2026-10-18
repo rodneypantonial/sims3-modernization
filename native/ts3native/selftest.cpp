@@ -6225,85 +6225,6 @@ static void TestSnapReplay() {
     g_rtSimTidSlot = savedSim;
 }
 
-// --- private pools (pools.cpp, docs/94 §16.6): the 12 site stubs on dummy code shaped like the game's pop / push sites ---
-static void TestPools() {
-    Ts3nCounters& k = ts3native_counters;
-    static u8 livePool[PL_N + 1][0x20];
-    static u8* liveSlot[PL_N];
-    u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    assert(code);
-    const DWORD savedPop[PL_N] = {g_plPopAt[0], g_plPopAt[1], g_plPopAt[2], g_plPopAt[3], g_plPopAt[4], g_plPopAt[5]};
-    const DWORD savedPush[PL_N] = {g_plPushAt[0], g_plPushAt[1], g_plPushAt[2], g_plPushAt[3], g_plPushAt[4], g_plPushAt[5]};
-    const DWORD savedGlobal[PL_N] = {g_plGlobal[0], g_plGlobal[1], g_plGlobal[2], g_plGlobal[3], g_plGlobal[4], g_plGlobal[5]};
-    u8* at = code;
-    for (int i = 0; i < PL_N; i++) {
-        memset(livePool[i], 0, 0x20);
-        *(DWORD*)livePool[i] = i == PL_INNER ? 0x1C : 0x14, *(DWORD*)(livePool[i] + 4) = 8, *(DWORD*)(livePool[i] + 8) = 0x80;
-        liveSlot[i] = livePool[i];
-        g_plGlobal[i] = (DWORD)(uintptr_t)&liveSlot[i];
-        g_plPopAt[i] = (DWORD)(uintptr_t)at;  // mov eax, [global]; ret
-        *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0xC3;
-        if (kPlPushReg[i] == 0) {  // push esi; mov esi, [esp+8]; mov eax, [global]; pop esi; ret
-            *at++ = 0x56, *at++ = 0x8B, *at++ = 0x74, *at++ = 0x24, *at++ = 0x08;
-            g_plPushAt[i] = (DWORD)(uintptr_t)at;
-            *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0x5E, *at++ = 0xC3;
-        } else {  // mov ecx, [esp+4]; mov eax, [global]; ret
-            *at++ = 0x8B, *at++ = 0x4C, *at++ = 0x24, *at++ = 0x04;
-            g_plPushAt[i] = (DWORD)(uintptr_t)at;
-            *at++ = 0xA1, *(DWORD*)at = g_plGlobal[i], at += 4, *at++ = 0xC3;
-        }
-    }
-    typedef u8*(__cdecl * PopFn)();
-    typedef u8*(__cdecl * PushFn)(void* node);
-    auto pop = [&](int i) { return ((PopFn)(uintptr_t)g_plPopAt[i])(); };
-    auto push = [&](int i, void* n) { return ((PushFn)(uintptr_t)(g_plPushAt[i] - (kPlPushReg[i] ? 4 : 5)))(n); };
-    *(u8*)(uintptr_t)g_plPopAt[0] = 0xB8;  // one differing byte: nothing patched
-    assert(!PlPatch(0, PL_N - 1, "test") && *(u8*)(uintptr_t)g_plPopAt[1] == 0xA1);
-    *(u8*)(uintptr_t)g_plPopAt[0] = 0xA1;
-    assert(PlPatch(0, PL_N - 1, "test") && *(u8*)(uintptr_t)g_plPopAt[0] == 0xE8 && *(u8*)(uintptr_t)g_plPushAt[5] == 0xE8);
-    const LONG live0 = k.rpLivePool;
-    for (int i = 0; i < PL_N; i++) assert(pop(i) == livePool[i]);  // no clone thread: the game's pools
-    LONG op = RpOpEnter();
-    assert(pop(PL_LEAF) == g_plPool[PL_LEAF] && pop(PL_INNER) == g_plPool[PL_INNER] && pop(PL_ASTAR) == livePool[PL_ASTAR]);
-    assert(*(DWORD*)g_plPool[PL_INNER] == 0x1C && *(void**)(g_plPool[PL_INNER] + 0x14) == (void*)PlBlockAlloc && !*(DWORD*)(g_plPool[PL_INNER] + 0x10));
-    u8* mine = (u8*)PlBlockAlloc(0x1000, 0);
-    assert(mine && PlOwns(mine) && k.rpPoolKB > 0);
-    u8 other[0x20];
-    assert(push(PL_LEAF, mine) == g_plPool[PL_LEAF] && push(PL_INNER, mine + 0x40) == g_plPool[PL_INNER]);
-    assert(push(PL_LEAF, other) == livePool[PL_LEAF] && k.rpLivePool == live0 + 1);  // a clone thread pushing a game node
-    RpOpLeave(op);
-    assert(push(PL_LEAF, other) == livePool[PL_LEAF] && push(PL_ASTAR, mine) == g_plPool[PL_ASTAR] && k.rpLivePool == live0 + 1);
-    g_snapRunTid = (LONG)GetCurrentThreadId();  // a P4 clone run: every pool
-    for (int i = 0; i < PL_N; i++) assert(pop(i) == g_plPool[i]);
-    assert(push(PL_CELL, other) == livePool[PL_CELL] && k.rpLivePool == live0 + 2);
-    g_snapRunTid = 0;
-    // another thread with g_rpOpTid set to this one: the game's pools
-    op = RpOpEnter();
-    struct T { static DWORD WINAPI Run(void* p) { *(u8**)p = ((PopFn)(uintptr_t)g_plPopAt[PL_LEAF])(); return 0; } };
-    u8* got = NULL;
-    HANDLE th = CreateThread(NULL, 0, T::Run, &got, 0, NULL);
-    WaitForSingleObject(th, 5000), CloseHandle(th);
-    assert(got == livePool[PL_LEAF]);
-    RpOpLeave(op);
-    // the map: the clone's M+0x1C gets a private pool made from the live one; a live pool object change is an epoch
-    *(DWORD*)livePool[PL_N] = 0x18;
-    assert(!PlMapPool(livePool[PL_N]));  // off
-    g_plOn = 1;
-    assert(PlMapPool(livePool[PL_N]) == g_plPool[PL_MAP] && *(DWORD*)g_plPool[PL_MAP] == 0x18);
-    u8 fakeP[0x40] = {};
-    *(u8**)(fakeP + 0x28) = livePool[PL_N];
-    PlSeenNow(g_plSeen, fakeP);
-    assert(!PlLiveMoved(fakeP));
-    liveSlot[PL_LEAF] = livePool[PL_INNER];
-    assert(PlLiveMoved(fakeP));
-    g_plOn = 0;
-    for (int i = 0; i < PL_N; i++) g_plPopAt[i] = savedPop[i], g_plPushAt[i] = savedPush[i], g_plGlobal[i] = savedGlobal[i];
-    for (int i = 0; i <= PL_N; i++) g_plMade[i] = 0;
-    VirtualFree(code, 0, MEM_RELEASE);
-    printf("private pools: 12 site stubs (byte check all-or-none; pops private on the replay op thread (tree) and in a P4 clone run (all), "
-           "pushes by address; rpLivePool counts a clone thread on a game pool), map allocator, pool-change epoch ok\n");
-}
-
 // --- [RouteSnap] Mode=1, P4 part A (p4.cpp, docs/94 §12, §17, §18): thunks on dummies, door record / replay, shadow flow with
 // a fake clone provider, fallbacks, D2 handshake, the §13 v2 record ---
 static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters, snP4Ready) == 0x2968 &&
@@ -6312,7 +6233,8 @@ static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters
                   offsetof(Ts3nCounters, snNrBits) == 0x2A2C && offsetof(Ts3nCounters, snPathsFreed) == 0x2A50 &&
                   offsetof(Ts3nCounters, snPcReady) == 0x2A54, "v50 layout");
 static_assert(offsetof(Ts3nCounters, snPcRefused) == 0x2A64 && offsetof(Ts3nCounters, snPcAcquired) == 0x2A84 &&
-                  offsetof(Ts3nCounters, snPcDiscard) == 0x2AA4 && sizeof(Ts3nCounters) == 0x2AA8, "v51 layout");
+                  offsetof(Ts3nCounters, snPcDiscard) == 0x2AA4 && offsetof(Ts3nCounters, arLosRefused) == 0x2AB0 &&
+                  sizeof(Ts3nCounters) == 0x2AB4, "v51 layout");
 
 static DWORD g_t4Live = 0x1111, g_t2Live = 0x0041FFFF, g_clipLive[8] = {1, 2, 3, 0xA11C, 5, 6, 7, 0xA11D};
 static u8* g_p4Code;  // dummy sites: T1 +0, T2 +16, T2' +32, T3 +48, T4 +64 (each followed by ret)
@@ -6411,12 +6333,14 @@ static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, i
         assert(ids != g_p4IdSet && *(DWORD*)(opts + 0x0C) == (DWORD)(uintptr_t)(ids + 3) && ids[2] == 0x33);
         if (g_p4Variant == 5) *(volatile int*)0 = 1;
         if (g_p4Variant == 6) InterlockedIncrement(&g_nrN[2]);  // a destroy counted in the window (D5)
+        if (g_p4Variant == 7 || g_p4Variant == 8) InterlockedIncrement(&g_nrN[7]);  // a display level write in the window
     } else g_p4LiveCalls++;
+    if (g_p4Variant == 7 && t_p4Read) t_p4Read |= P4R_VRAY;  // the plan ran the vertical ray 0x6583E0 (variant 8 did not)
     // arg 9 carries different register junk above its byte in the two runs (docs/94 §18.7)
     const DWORD door = ((P4DoorFn)P4DoorStub)(clone && g_p4Variant == 4 ? 4 : 3, 0, 0, 0, 0, 0, 0, 0, clone ? 0xAB000002 : 0x12000002);
     assert(door == (clone && g_p4Variant == 4 ? 0u : 32u));
     const bool alt = clone && g_p4Variant;
-    P4AddPath(outList, alt && g_p4Variant == 3 ? 7 : 2, 3, alt && (g_p4Variant == 1 || g_p4Variant == 6) ? 0.0f : -100.0f);
+    P4AddPath(outList, alt && g_p4Variant == 3 ? 7 : 2, 3, alt && (g_p4Variant == 1 || g_p4Variant >= 6) ? 0.0f : -100.0f);
     *out1 = 0;
     *out2 = alt && g_p4Variant == 2 ? 0 : 1;
     return !(alt && g_p4Variant == 3);
@@ -6707,6 +6631,51 @@ static void TestP4() {
     P4RunJob(3, list, s, g, opts);
     rec = P4RunJob(6, list, s, g, opts);
     assert(k.snM[1] == m1 + 1 && k.snM[2] == m2 + 1 && k.snM[3] == m3 + 1 && k.snM[5] == m5 + 1 && strstr(rec, "\"nr\":4"));
+    // N15 (docs/94 §17.9): a display level write in the window is M5 only when the plan ran the vertical ray 0x6583E0
+    {
+        const LONG m5n = k.snM[5], m1n = k.snM[1], dl = k.snNrBitDl;
+        rec = P4RunJob(7, list, s, g, opts);
+        assert(k.snM[5] == m5n + 1 && k.snNrBitDl == dl + 1 && strstr(rec, "\"nr\":128"));
+        P4RunJob(8, list, s, g, opts);
+        assert(k.snM[1] == m1n + 1 && k.snNrBitDl == dl + 1);  // no vertical ray: the write does not excuse the difference
+        // the three writer stubs on dummies with the game's prologues: counted; a call from a clone run is the tripwire
+        u8* dc = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        memcpy(dc, kP4Dl[0].pro, 10), memcpy(dc + 10, "\x5E\x5B\xC3", 3);                    // pop esi; pop ebx; ret
+        memcpy(dc + 32, kP4Dl[1].pro, 5), memcpy(dc + 37, "\x5E\x5B\x83\xC4\x08\xC3", 6);   // pop esi; pop ebx; add esp,8; ret
+        memcpy(dc + 64, kP4Dl[2].pro, 5), memcpy(dc + 69, "\x5D\xC3", 2);                    // pop ebp; ret
+        const DWORD dlAt[3] = {(DWORD)(uintptr_t)dc, (DWORD)(uintptr_t)(dc + 32), (DWORD)(uintptr_t)(dc + 64)};
+        void* savedDl[3] = {g_p4DlJmp[0], g_p4DlJmp[1], g_p4DlJmp[2]};
+        g_p4DlJmp[0] = g_p4DlJmp[1] = g_p4DlJmp[2] = NULL;
+        assert(P4InstallDl(dlAt) == 3 && dc[0] == 0xE9 && dc[32] == 0xE9 && dc[64] == 0xE9);
+        const LONG n7 = g_nrN[7], trip = k.snDlOnClone;
+        static u8 lotObj[0x200];
+        ((void(__fastcall*)(void*, void*))(void*)dc)(lotObj, NULL);
+        ((void(__cdecl*)())(void*)(dc + 32))();
+        ((void(__cdecl*)(DWORD))(void*)(dc + 64))(5);
+        assert(g_nrN[7] == n7 + 3 && k.snDlOnClone == trip);
+        t_snapRun = 1;
+        ((void(__cdecl*)())(void*)(dc + 32))();
+        t_snapRun = 0;
+        assert(k.snDlOnClone == trip + 1 && g_nrN[7] == n7 + 3);
+        g_p4DlJmp[0] = savedDl[0], g_p4DlJmp[1] = savedDl[1], g_p4DlJmp[2] = savedDl[2];
+    }
+    // Los (docs/94 §17.9): a route with ForcePhysicsBasedRaycast (option bit 0x2000000) never becomes a job
+    {
+        static u8 losRoute[0x200];
+        static u8 losRm[16];
+        static const u8* losRmSlot = losRm;
+        struct R { static const u8* __fastcall Look(const void*, void*, DWORD h) { return h == 0x4C05 ? losRoute : NULL; } };
+        const AsRouteFn savedRoute = g_asRoute;
+        const u8* const* savedSlot = g_asRmSlot;
+        const LONG savedMode = k.asyncMode, savedReady = k.asyncReady, los0 = k.arLosRefused;
+        g_asRoute = R::Look, g_asRmSlot = &losRmSlot;
+        k.asyncMode = 1, k.asyncReady = 1;
+        *(DWORD*)(losRoute + 0x158 + 0x28) = 0x2000000;
+        assert(AsyncStart(0x4C05) == 0 && k.arLosRefused == los0 + 1 && g_rfbWhy == RFB_LOS);
+        assert(!AsyncLosRoute(0x4C06));  // another route: not refused for Los
+        g_asRoute = savedRoute, g_asRmSlot = savedSlot;
+        k.asyncMode = savedMode, k.asyncReady = savedReady;
+    }
     // door miss: refused, NoListeners answered, no managed call
     rec = P4RunJob(4, list, s, g, opts);
     assert(strstr(rec, "\"refused\":\"door-miss\"") && strstr(rec, "\"copy\":null"));
@@ -6880,7 +6849,6 @@ int main() {
     TestSnapImages();
     TestRouteSnapP1b();
     TestSnapReplay();
-    TestPools();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();

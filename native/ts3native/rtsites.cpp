@@ -142,6 +142,7 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
     // lookups / pending updates, which keep acting; they also note the plan's reader bits (D5)
     if (t_snapRun && s.kind != RT_QREAD && s.kind != RT_QLEAF && s.kind != RT_LOTGRID && s.kind != RT_PENDING) return 0;
     if (t_p4Read) t_p4Read |= s.kind == RT_QREAD || s.kind == RT_QLEAF ? P4R_PHYS : s.kind == RT_LOTGRID ? P4R_LOTIDX : 0;
+    if (t_p4Read && s.addr == 0x006583E0) t_p4Read |= P4R_VRAY;  // D5 display level family (docs/94 §17.9 N15)
     const DWORD tid = GetCurrentThreadId();
     const bool worker = RgIsWorker(tid), job = RgJobLive();
     RgThread& t = t_rg;

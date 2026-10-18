@@ -598,35 +598,8 @@ static RkSite g_rkSites[] = {
 };
 static u8* g_rkWm;
 static DWORD g_rkSavedWm;
-// private-pool pass (pools.cpp, docs/94 §16.6): the tree node and map node pools stay the game's code on real pool objects
-// (blocks from RfAlloc), the clone's come from pools.cpp's private pools through the patched pop / push sites
-static bool g_rkGamePools;
-static void* __cdecl RkBlock(DWORD size, DWORD) { return RfAlloc(size); }
-static __declspec(align(16)) u8 g_rkLivePool[3][0x20];
-static u8 g_rkLiveAlloc[0x10];
-static DWORD g_rkSub[4];
-static DWORD g_rkSavedPools[2];
-static void RkMakePool(u8* p, DWORD size) {
-    memset(p, 0, 0x20);
-    // the game's constructor 0x4E43D0 on the mapped image: thiscall(size, 0, 0x80, 0, -1, alloc, free, name), as 0x62D710
-    ((void(__fastcall*)(u8*, void*, DWORD, DWORD, DWORD, DWORD, DWORD, void*, void*, DWORD))(uintptr_t)0x004E43D0)(
-        p, NULL, size, 0, 0x80, 0, 0xFFFFFFFF, (void*)RkBlock, (void*)PlBlockFree, 0x00FEC52C);
-}
 static void RkPatch() {
-    for (int i = 0; i < (int)(sizeof(g_rkSites) / sizeof(g_rkSites[0])); i++) {
-        RkSite& s = g_rkSites[i];
-        memcpy(s.saved, (void*)(uintptr_t)s.at, 5);
-        if (g_rkGamePools && (i <= 2 || (i >= 4 && i <= 6))) continue;  // tree and map node pools: the game's code
-        Jmp(s.at, s.to);
-    }
-    if (g_rkGamePools) {
-        RkMakePool(g_rkLivePool[0], 0x14), RkMakePool(g_rkLivePool[1], 0x1C), RkMakePool(g_rkLivePool[2], 0x18);
-        g_rkSavedPools[0] = *(DWORD*)(uintptr_t)0x011CF42C, g_rkSavedPools[1] = *(DWORD*)(uintptr_t)0x011CF430;
-        *(u8**)(uintptr_t)0x011CF42C = g_rkLivePool[0], *(u8**)(uintptr_t)0x011CF430 = g_rkLivePool[1];
-        *(u8**)g_rkLiveAlloc = g_rkLivePool[2], *(DWORD**)(g_rkLiveAlloc + 4) = g_rkSub, *(DWORD*)(g_rkLiveAlloc + 0xC) = 0x00FEC52C;
-        g_rfMapAllocObj = g_rkLiveAlloc;
-        if (!g_plOn) { assert(PlPatch(PL_LEAF, PL_INNER, "steerro-test")); g_plOn = 1; }
-    }
+    for (RkSite& s : g_rkSites) { memcpy(s.saved, (void*)(uintptr_t)s.at, 5); Jmp(s.at, s.to); }
     g_rkSavedWm = *(DWORD*)(uintptr_t)0x011ECBC4;
     g_rkWm = (u8*)RfAlloc(0x200);
     memset(g_rkWm, 0, 0x200);
@@ -638,10 +611,6 @@ static void RkPatch() {
 }
 static void RkUnpatch() {
     for (RkSite& s : g_rkSites) memcpy((void*)(uintptr_t)s.at, s.saved, 5);
-    if (g_rkGamePools) {
-        *(DWORD*)(uintptr_t)0x011CF42C = g_rkSavedPools[0], *(DWORD*)(uintptr_t)0x011CF430 = g_rkSavedPools[1];
-        g_rfMapAllocObj = NULL;
-    }
     *(DWORD*)(uintptr_t)0x011ECBC4 = g_rkSavedWm;
 }
 static u8* RkQ(u64 key) {  // LotQuadTree_ctor 0x664650 + SetBounds 0x6646F0 as LotRouting_QuadTreeBuild calls them: 64 x 64, c 1
@@ -747,17 +716,13 @@ int main(int argc, char** argv) {
     assert(callsTo(P4_DOOR_AT, P4_DOOR_TARGET));
     assert(Matches((const void*)(uintptr_t)0x00866E90, (const u8*)"\x51\x53\x8B\xD9\x56\x8B\x33", 7));
     printf("P4: 5 thunk sites, the door call and the list release prologue match\n");
-    // private pools (pools.cpp, docs/94 §16.6): every pop and push site reads its pool global with A1 imm32; P4 part B
-    // (p4clone.cpp) calls the cAStarSearch ctor, ApplyPendingUpdates and FlushDeferred as thiscall with no stack argument
-    for (int i = 0; i < PL_N; i++)
-        for (int s = 0; s < 2; s++) {
-            u8 want[5] = {0xA1};
-            *(DWORD*)(want + 1) = g_plGlobal[i];
-            assert(Matches((const void*)(uintptr_t)(s ? g_plPushAt[i] : g_plPopAt[i]), want, 5));
-        }
+    // P4 part B (p4clone.cpp, 0.29.0): ApplyPendingUpdates and FlushDeferred are thiscall with no stack argument (both end in
+    // a plain ret); the three display level writers carry the prologues P4InstallDl checks; the Los option test
     assert(Matches((const void*)(uintptr_t)0x0082C420, (const u8*)"\x57\x8B\xF9\x8B\x87\x5C\x09\x00\x00", 9));  // push edi; mov edi,ecx; mov eax,[edi+0x95C]
     assert(Matches((const void*)(uintptr_t)0x00666A40, (const u8*)"\x55\x8B\xEC\x83\xE4\xF8", 6));
-    printf("pools: 12 pop / push sites match; P4 part B callees match\n");
+    for (int i = 0; i < 3; i++) assert(Matches((const void*)(uintptr_t)kP4Dl[i].at, kP4Dl[i].pro, kP4Dl[i].len));
+    assert(callsTo(0x0075AB9C, 0x0081C880) && Matches((const void*)(uintptr_t)0x0075AB95, (const u8*)"\x68\x00\x00\x00\x02", 5));  // push 0x2000000
+    printf("P4 part B: pending / flush callees, 3 display level writer prologues and the Los option test match\n");
     // [RouteSnap] (routesnap.cpp, docs/94 P1): every entry prologue and call edge, and every IC slot holds its expected fn
     for (int i = 0; i < SN_N; i++) {
         const SnSite& s = kSn[i];
@@ -1915,8 +1880,6 @@ int main(int argc, char** argv) {
         char nopad[4] = "";
         if (GetEnvironmentVariableA("RF_NOPAD", nopad, sizeof(nopad))) g_rfPad = 0;
         const bool cutAll = GetEnvironmentVariableA("RF_CUTALL", nopad, sizeof(nopad)) != 0;  // a cut after every step
-        for (int pass = 0; pass < 2; pass++) {  // 1: the game's pool code on real pool objects, the clone on private pools
-        g_rkGamePools = pass == 1;
         RkPatch();
         for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
             RkSetup(seed);
@@ -1947,14 +1910,9 @@ int main(int argc, char** argv) {
         }
         RkUnpatch();
         assert(ents > 100);
-        printf("REPLAY K1%s (seeds %lu-%lu): %ld cuts over %ld writes through the game's ApplyInsert / ApplyRemove, random addresses: "
+        printf("REPLAY K1 (seeds %lu-%lu): %ld cuts over %ld writes through the game's ApplyInsert / ApplyRemove, random addresses: "
                "clone == live at every cut (%ld lot audits, %ld rebased lots, %lu leaf entries at the ends), unrecorded insert found\n",
-               pass ? " on private pools" : "", seedArg, seedArg + 1, cuts, steps, ts3native_counters.rpAudits, ts3native_counters.rpRebaseLots, ents);
-        if (pass) {
-            assert(ts3native_counters.rpLivePool == 0 && g_plMade[PL_LEAF] && g_plMade[PL_INNER] && g_plMade[PL_MAP] && ts3native_counters.rpPoolKB > 0);
-            printf("REPLAY private pools: leaf, inner and map pools private (%ld KB), rpLivePool 0\n", ts3native_counters.rpPoolKB);
-        }
-        }
+               seedArg, seedArg + 1, cuts, steps, ts3native_counters.rpAudits, ts3native_counters.rpRebaseLots, ents);
     }
     printf("steerro-test ok\n");
     return 0;
