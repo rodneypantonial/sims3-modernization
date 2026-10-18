@@ -564,5 +564,96 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-g0ro-shadow",
+    "note": "Gate-0 fix shadow (0.21.1, counters v41, docs/86 §10): [ObstructedRO] Mode=0 Shadow=1, async + queue + D on. Pass = game alive, 0 watchdog lines, clock guard ok, orReady 1, orShadowRuns > 100, orShadowMismatch 0, ltQlHeldBlock 0, steerT4Bare 0, steerS7Foreign 0; report orFb* (state, QL busy, lot, cache, shape, tripwire) against orCalls",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "ObstructedRO.Enabled": 1,
+      "ObstructedRO.Mode": 0,
+      "ObstructedRO.Shadow": 1,
+      "ProbeP1b.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.g0ro",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 41,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-g0ro-ab",
+    "note": "Gate-0 fix A/B (0.21.1): in-load --ab obstructedro, 2-min slices, Shadow=1 in both halves. Pass = game alive, 0 watchdog lines, clock guard ok, orShadowMismatch 0, orTaken > 0 in the on halves; gate-0 waits (P0 key 0x62EF7A / P1b second frame 0x75167F) near 0 in the on halves (bp-p1b: 1,041 waits, 11.9 ms/s for the whole key), total sim wait (blockUs sum) and iterations/s against the off halves; watch the next touch (0x82EDB0 keys) for the wait moving, stuck Sims log only",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "ObstructedRO.Enabled": 1,
+      "ObstructedRO.Mode": 1,
+      "ObstructedRO.Shadow": 1,
+      "ProbeP1b.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "obstructedro",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.g0ro",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 41,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-g0ro-ab",
+    "note": "bp-g0ro-ab in Isla Paradiso (0.21.1): same pass rules; IP gate-0 waits were 5.3-6.2 ms/s",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "ObstructedRO.Enabled": 1,
+      "ObstructedRO.Mode": 1,
+      "ObstructedRO.Shadow": 1,
+      "ProbeP1b.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "obstructedro",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.g0ro",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 41,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]

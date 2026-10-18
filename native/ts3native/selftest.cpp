@@ -572,7 +572,7 @@ static void TestA10() {
                   offsetof(Ts3nCounters, arShadow) == 0x14DC && offsetof(Ts3nCounters, arActive) == 0x14E8 &&
                   offsetof(Ts3nCounters, arJobUs) == 0x14F4 && offsetof(Ts3nCounters, arSyncUs) == 0x1500 &&
                   offsetof(Ts3nCounters, arSyncN) == 0x150C && offsetof(Ts3nCounters, arMismatch) == 0x1518 &&
-                  offsetof(Ts3nCounters, arOrphan) == 0x151C && offsetof(Ts3nCounters, arReserved) == 0x1520 && sizeof(Ts3nCounters) == 1353 * 4, "v40 layout");
+                  offsetof(Ts3nCounters, arOrphan) == 0x151C && offsetof(Ts3nCounters, arReserved) == 0x1520 && sizeof(Ts3nCounters) >= 1353 * 4, "v40 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.arReady, 0, sizeof(LONG) * 32);
     const LONG wd0 = k.watchdogs;
@@ -4863,6 +4863,270 @@ static void TestP10() {
     memset(&k.p10Ready, 0, sizeof(LONG) * 16);
 }
 
+// --- [ObstructedRO] (obstructro.cpp, docs/86 §10): read-only IC_Route_IsPointObstructedBySim ---
+static int g_orRefIn, g_orRefOut, g_orGameCalls, g_orQueryWhy;
+static u64 g_orGameAnswer;
+static u8* g_orFakeRoute;
+static const u8* g_orFps[8];
+static int g_orNFps;
+static float g_orPtU, g_orPtV;
+static u8* g_orCacheSkew;  // the +0xD4 fake writes this cache (a writer the clone must notice)
+static void __fastcall FkOrRef(u8*, void*) { g_orRefIn++; }
+static void __fastcall FkOrUnref(u8*, void*) { g_orRefOut++; }
+static u8* __fastcall FkOrRoute(const void*, void*, DWORD handle) { return handle == 0x25000001 || handle == 0x25000002 ? g_orFakeRoute : NULL; }
+static void __cdecl FkOrLevel(const u8*, const float* pt, float* io) {
+    assert(((uintptr_t)pt & 15) == 0 && pt[3] == pt[0]);  // 0x76BF90's {x, y, z, x}, 16-aligned as the IC's frame
+    io[0] = io[1] = 7.0f;
+    *(LONG*)&io[2] = 0;
+}
+static int FkOrQuery(SrCtx* c, const u8*, DWORD lo, DWORD, const SrPt& pt, float r, const u8* rec) {
+    assert(lo == 0x30 && r == 0.25f && pt.v[0] == 3.0f && pt.v[2] == 5.0f && *(const DWORD*)rec == 0xABCD && rec[0x24] == 1);
+    c->n = g_orNFps;
+    for (int i = 0; i < g_orNFps; i++) c->objs[i] = g_orFps[i];
+    return g_orQueryWhy;
+}
+static int __fastcall FkOrType(const u8* o, void*) { return (signed char)o[0x35]; }
+static unsigned __int64 __fastcall FkOrId(const u8* o, void*) { return (u64)*(const DWORD*)(o + 0x18) << 32 | *(const DWORD*)(o + 0x14); }
+static u8 __fastcall FkOrC0(const u8* o, void*) { return o[0x48]; }
+static u8 __fastcall FkOrPt(const u8* o, void*, DWORD level, float u, float v, float r) {
+    assert(level == 0 && r == 0.25f);
+    g_orPtU = u, g_orPtV = v;
+    if (g_orCacheSkew) g_orCacheSkew[0] ^= 1;
+    return o[0x49];
+}
+static u64 __cdecl FkOrGame(DWORD, OrV3) { g_orGameCalls++; return g_orGameAnswer; }
+static void TestObstructedRO() {
+    static_assert(offsetof(Ts3nCounters, arReady) == 0x14A4 && offsetof(Ts3nCounters, orReady) == 0x1524 &&
+                      offsetof(Ts3nCounters, orMode) == 0x1528 && offsetof(Ts3nCounters, orShadow) == 0x152C &&
+                      offsetof(Ts3nCounters, orFb) == 0x1538 && offsetof(Ts3nCounters, orUs) == 0x1550 &&
+                      offsetof(Ts3nCounters, orShadowMismatch) == 0x155C && offsetof(Ts3nCounters, orHits) == 0x1560 &&
+                      sizeof(Ts3nCounters) == 1369 * 4,
+                  "v41 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.orReady, 0, 16 * 4);
+    const DWORD me = GetCurrentThreadId();
+    static DWORD simTid;
+    simTid = me;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    g_workerTid = me + 7;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    // world, world manager, planner P with one lot (key 0x30) in a 1-bucket table; identity rows, so (u, v) = (x, z)
+    static u8 world[0xA00], wm[0x200], wmw[0x200], p[0x200], lot[0x60], act[0x60], rm[0x10];
+    static __declspec(align(16)) u8 node[0x200];
+    static DWORD bk[2];
+    static u8 *wmSlot, *rmSlot;
+    wmSlot = wm;
+    rmSlot = rm;
+    world[0x974] = 1;
+    *(u8**)(world + 0x95C) = p;
+    *(u8**)(world + 0x964) = wmw;
+    *(u8**)(wm + 0xB0) = act;
+    *(DWORD*)(act + 0x48) = 0x99;
+    *(DWORD*)(lot + 0x48) = 0x30;
+    *(DWORD*)node = 0x30;
+    *(DWORD*)(node + 0x10) = 0x30;
+    float* rows = (float*)(node + 0x10 + 0xA0);
+    memset(rows, 0, 64);
+    rows[0] = rows[5] = rows[10] = rows[15] = 1.0f;
+    rows[12] = 10.0f;  // translation in x: u = x + 10
+    bk[0] = (DWORD)(uintptr_t)node;
+    bk[1] = 0x5E117E1;
+    *(DWORD**)(p + 0x4C) = bk;
+    *(DWORD*)(p + 0x50) = 1;
+    static float one = 1.0f, radius = 0.25f;
+    static bool lotMissing;
+    const SrWorldFn savedWorld = g_srWorldGet;
+    const SrLotLookupFn savedLook = g_srLotLookup;
+    const SrLotFindFn savedFind = g_srLotFind;
+    u8* const* savedWm = g_srWmSlot;
+    const float* savedOne = g_srOne;
+    g_srWorldGet = []() -> u8* { return world; };
+    g_srLotLookup = [](void*, void*, float, float) -> u8* { return lotMissing ? NULL : lot; };
+    g_srLotFind = [](const void* tbl, void*, DWORD* o, const DWORD* key) {
+        const DWORD* b = *(const DWORD* const*)((const u8*)tbl + 4);
+        o[0] = key[0] == *(const DWORD*)(uintptr_t)b[0] ? b[0] : b[1];
+    };
+    g_srWmSlot = &wmSlot;
+    g_srOne = &one;
+    g_orRmSlot = &rmSlot;
+    g_orRadius = &radius;
+    g_orRoute = FkOrRoute;
+    g_orLevel = FkOrLevel;
+    g_orQuery = FkOrQuery;
+    g_srCheckSlots = false;
+    // the route: vtable pair +0x10 / +0x14, option word +0x3C, own Sim id +0x40, ignore list at +0x158 + 0x38
+    static DWORD rvt[8], ign[4];
+    rvt[4] = (DWORD)(uintptr_t)FkOrRef;
+    rvt[5] = (DWORD)(uintptr_t)FkOrUnref;
+    static u8 route[0x200];
+    g_orFakeRoute = route;
+    *(DWORD**)route = rvt;
+    *(DWORD*)(route + 0x3C) = 0xABCD;
+    *(DWORD*)(route + 0x40) = 0x500;
+    ign[0] = 0x600;
+    *(DWORD**)(route + 0x190) = ign;
+    *(DWORD**)(route + 0x194) = ign + 2;
+    // footprints (fake class): type +0x35, id +0x14/+0x18, slot +0xC0 = byte +0x48, slot +0xD4 = byte +0x49, cache +0x38
+    static DWORD fvt[0x40];
+    fvt[3] = (DWORD)(uintptr_t)FkOrType;
+    fvt[0x84 / 4] = (DWORD)(uintptr_t)FkOrId;
+    fvt[0xC0 / 4] = (DWORD)(uintptr_t)FkOrC0;
+    fvt[0xD4 / 4] = (DWORD)(uintptr_t)FkOrPt;
+    static u8 fps[6][0x60], caches[6][0x24];
+    const DWORD ids[6] = {0x700, 0x500, 0x600, 0x701, 0x702, 0x703};  // own Sim and ignored at 1 and 2
+    for (int i = 0; i < 6; i++) {
+        *(DWORD**)fps[i] = fvt;
+        *(DWORD*)(fps[i] + 0x14) = ids[i];
+        fps[i][0x35] = 0x14;
+        fps[i][0x48] = 1;
+        *(u8**)(fps[i] + 0x38) = caches[i];
+        caches[i][0x20] = 1;
+        g_orFps[i] = fps[i];
+    }
+    fps[0][0x35] = 3;     // not a Sim
+    fps[3][0x48] = 0;     // slot +0xC0 false
+    fps[4][0x49] = 0;     // the point test misses
+    fps[5][0x49] = 1;     // the answer
+    g_orNFps = 6;
+    const OrV3 at = {3.0f, 1.0f, 5.0f};
+    u64 r;
+    auto run = [&](bool job) {
+        const int in0 = g_orRefIn, out0 = g_orRefOut;
+        const int why = OrRun(0x25000001, at, job, &r);
+        assert(g_orRefIn - in0 == g_orRefOut - out0 && t_qlShared == 0 && t_inRo == false && g_srInClone == 0);  // pair balanced
+        return why;
+    };
+    assert(run(false) == SR_OK && r == 0x703 && g_orPtU == 13.0f && g_orPtV == 5.0f && g_orRefIn == 1);
+    assert(run(true) == SR_FB_STATE && r == 0);  // a job answer needs the tripwire stubs armed
+    TwArm(true);
+    assert(run(true) == SR_OK && r == 0x703);
+    fps[5][0x49] = 0;
+    assert(run(true) == SR_OK && r == 0);  // no footprint covers the point
+    fps[5][0x49] = 1;
+    // shapes and doubts: no route, no world manager, no lot: 0 as the IC; dirty lot index, lot not in the table, deferred
+    // flush (query), invalid or changed cache, unknown +0xD4 target, planner missing, tripwire, lost writer frame
+    assert(OrRun(0x25000009, at, true, &r) == SR_OK && r == 0);
+    wmSlot = NULL;
+    assert(run(true) == SR_OK && r == 0);
+    wmSlot = wm;
+    lotMissing = true;
+    assert(run(true) == SR_OK && r == 0);
+    lotMissing = false;
+    wmw[0x1CC] = 1;
+    assert(run(true) == SR_FB_DIRTY);
+    wmw[0x1CC] = 0;
+    *(DWORD*)(lot + 0x48) = 0x31;
+    assert(run(true) == SR_FB_LOTMISS && r == 0);  // GetOrInsert would insert
+    *(DWORD*)(lot + 0x48) = 0x30;
+    g_orQueryWhy = SR_FB_DEFERRED;
+    assert(run(true) == SR_FB_DEFERRED && OrMap(SR_FB_DEFERRED) == OR_FB_LOT);
+    g_orQueryWhy = SR_OK;
+    caches[4][0x20] = 0;
+    assert(run(true) == SR_FB_CACHE && r == 0);  // the original would rebuild level 0
+    caches[4][0x20] = 1;
+    g_orCacheSkew = caches[4];
+    assert(run(true) == SR_FB_CACHE);
+    g_orCacheSkew = NULL;
+    caches[4][0] = 0;
+    g_srCheckSlots = true;
+    assert(run(true) == SR_FB_SHAPE);  // +0xD4 is not 0x80F030
+    g_srCheckSlots = false;
+    world[0x974] = 0;
+    assert(run(true) == SR_FB_SHAPE);
+    world[0x974] = 1;
+    g_twActive = 1;
+    assert(run(true) == SR_FB_TRIP);
+    g_twActive = 0;
+    g_steerBroken = 1;
+    assert(run(true) == SR_FB_STATE);
+    g_steerBroken = 0;
+    t_qlDepth = 1;
+    assert(run(true) == SR_FB_STATE);
+    t_qlDepth = 0;
+    assert(run(true) == SR_OK && r == 0x703);
+
+    // the hook: switches off, not the owner, no job, a job (read-only answer), each state fall-back, QL busy, shadow
+    const OrFn savedOrig = g_orOrig;
+    g_orOrig = FkOrGame;
+    g_orGameAnswer = 0x703;
+    g_async.owner = me;
+    g_async.handle = 0x25000002;
+    g_async.state = A_RUNNING;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 1 && k.orCalls == 0);  // switches off
+    k.orMode = 1;
+    g_async.owner = me + 1;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 2 && k.orCalls == 0);
+    g_async.owner = me;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 2 && k.orTaken == 1 && k.orHits == 1);
+    fps[5][0x49] = 0;
+    assert(OrHook(0x25000001, at) == 0 && g_orGameCalls == 2 && k.orTaken == 2 && k.orHits == 1);
+    fps[5][0x49] = 1;
+    assert(OrHook(0x25000002, at) == 0x703 && g_orGameCalls == 3 && k.orFb[OR_FB_STATE - 1] == 1);  // the job plans this route
+    g_inInvoke = 1;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 4 && k.orFb[OR_FB_STATE - 1] == 2);
+    g_inInvoke = 0;
+    k.rgOwnerTid = (LONG)me;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 5 && k.orFb[OR_FB_STATE - 1] == 3);
+    k.rgOwnerTid = 0;
+    t_rg.n = 1;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 6 && k.orFb[OR_FB_STATE - 1] == 4);
+    t_rg.n = 0;
+    caches[4][0x20] = 0;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 7 && k.orFb[OR_FB_CACHE - 1] == 1);
+    caches[4][0x20] = 1;
+    g_twActive = 1;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 8 && k.orFb[OR_FB_TRIP - 1] == 1);
+    g_twActive = 0;
+    // QL held exclusive by a worker writer: the try fails, the game's call
+    HANDLE held = CreateEventW(NULL, TRUE, FALSE, NULL), go = CreateEventW(NULL, TRUE, FALSE, NULL);
+    struct Hold { HANDLE held, go; } h = {held, go};
+    HANDLE th = CreateThread(NULL, 0, [](void* a) -> DWORD {
+        Hold* hh = (Hold*)a;
+        AcquireSRWLockExclusive(&g_ql);
+        SetEvent(hh->held);
+        WaitForSingleObject(hh->go, 5000);
+        ReleaseSRWLockExclusive(&g_ql);
+        return 0;
+    }, &h, 0, NULL);
+    WaitForSingleObject(held, 5000);
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 9 && k.orFb[OR_FB_TRY - 1] == 1);
+    SetEvent(go);
+    WaitForSingleObject(th, 5000);
+    CloseHandle(th);
+    CloseHandle(held);
+    CloseHandle(go);
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 9 && k.orTaken == 3);
+    // no job: the game's call (Mode 1 alone), then shadow: the game's call and the clone compared, job starts held meanwhile
+    TwArm(false);
+    g_async.state = A_IDLE;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 10 && k.orShadowRuns == 0);
+    k.orShadow = 1;
+    assert(OrHook(0x25000001, at) == 0x703 && g_orGameCalls == 11 && k.orShadowRuns == 1 && k.orShadowMismatch == 0);
+    g_orGameAnswer = 0x702;
+    assert(OrHook(0x25000001, at) == 0x702 && g_orGameCalls == 12 && k.orShadowRuns == 2 && k.orShadowMismatch == 1);
+    caches[4][0x20] = 0;  // a shadow clone that gives up is counted, not compared
+    assert(OrHook(0x25000001, at) == 0x702 && k.orShadowRuns == 3 && k.orShadowMismatch == 1 && k.orFb[OR_FB_CACHE - 1] == 2);
+    caches[4][0x20] = 1;
+    assert(g_rgOffSimOpen == 0 && g_orRefIn == g_orRefOut);
+    printf("obstructed RO: clone, %ld read-only answers, fallbacks %ld/%ld/%ld/%ld/%ld/%ld, shadow %ld runs\n", k.orTaken, k.orFb[0],
+           k.orFb[1], k.orFb[2], k.orFb[3], k.orFb[4], k.orFb[5], k.orShadowRuns);
+
+    g_orOrig = savedOrig;
+    g_srWorldGet = savedWorld;
+    g_srLotLookup = savedLook;
+    g_srLotFind = savedFind;
+    g_srWmSlot = savedWm;
+    g_srOne = savedOne;
+    g_srCheckSlots = true;
+    g_orQuery = OrQueryGame;
+    g_workerTid = savedWorker;
+    g_async.owner = 0;
+    g_async.handle = 0;
+    memset(&k.orReady, 0, 16 * 4);
+    simTid = 0;
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -4910,6 +5174,7 @@ int main() {
     TestSteerRO();
     TestSteerTrip();
     TestLotFd();
+    TestObstructedRO();
     TestP10();
     TestJobQueue();
     TestLotSinCos();

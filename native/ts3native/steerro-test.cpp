@@ -18,6 +18,9 @@
 //      (worker outside QL) run through them and block inside: the hook drops the clone, the game's call gives the same ids.
 //   F2. arm / disarm races (0.18.0): disarmed site not counted; writer gone before the arm; writer entering after the arm
 //      but before A_RUNNING; the job ending (and the next arming) inside the clone with a writer in the disarmed site.
+//   G. fix D-X; H. design H2 (see the sections);
+//   J. [ObstructedRO] (0.22.1): the game's IC_Route_IsPointObstructedBySim 0x751480 vs OrRun (fakes for its phase-1 callees
+//      0x74B2C0, 0xADD860, 0xB015B0, 0x74A8F0 and the route's vtable pair), then its detour: job, shadow, QL busy.
 // Built by build.cmd, not run there (needs the exe):  out\steerro-test.exe ["<path>\TS3W.exe"] [cases, default 400] [seed]
 #define TS3NATIVE_NO_DLLMAIN
 #include "ts3native.cpp"
@@ -277,7 +280,7 @@ static void BuildWorld() {
     }
     // two lots in the table (one of them sometimes the active lot), one that is not
     for (int i = 0; i < 3; i++) {
-        W.lots[i] = (u8*)A(0x60);
+        W.lots[i] = (u8*)A(0x420);  // the IC 0x751480 reads lot +0x408/+0x40C (section I)
         *(DWORD*)(W.lots[i] + 0x48) = 0x10 + i;
         *(DWORD*)(W.lots[i] + 0x4C) = 0;
     }
@@ -554,6 +557,24 @@ static const u8* __cdecl F2ActiveLot() {
     }
     return ((SrActiveLotFn)(uintptr_t)0x00C88FD0)();
 }
+
+// I: fakes for the IC's phase-1 callees (RouteHandle_Lookup, the route's vtable pair, 0xADD860, 0xB015B0, 0x74A8F0)
+struct I {
+    static u8* __fastcall Route(const void*, void*, DWORD h) { return h == 0x25000001 ? route : NULL; }
+    static void __fastcall Ref(u8*, void*) { refIn++; }
+    static void __fastcall Unref(u8*, void*) { refOut++; }
+    static void __cdecl Level(const u8*, const float* pt, float* io) {  // the point's level: 0 mostly, 1 or -1 sometimes
+        const DWORD h = (DWORD)(LONG)(pt[0] * 7.0f + pt[2] * 13.0f);
+        io[0] = io[1] = 0.5f;
+        *(LONG*)&io[2] = h % 7 == 0 ? 1 : h % 11 == 0 ? -1 : 0;
+    }
+    static u8 __cdecl Inside(const u8*, const void*) { return 0; }
+    static float __cdecl Height(float x, float z, LONG, DWORD, DWORD) { return x * 0.5f - z; }
+    static u8* route;
+    static int refIn, refOut;
+};
+u8* I::route;
+int I::refIn, I::refOut;
 
 static DWORD WINAPI WorkerThread(void*) {
     g_workerTid = GetCurrentThreadId();
@@ -1467,6 +1488,130 @@ int main(int argc, char** argv) {
         k.asyncReady = ready;
         g_icPlanOrig = savedIc;
         memset(&k.arReady, 0, sizeof(LONG) * 32);
+    }
+    // J. [ObstructedRO] (obstructro.cpp, docs/86 §10): the game's IC_Route_IsPointObstructedBySim 0x751480 (its own transform
+    // 0x62EF30, obstacle query 0x82EDB0, ignore list 0x81C970, point test 0x80F030 -> 0x67B130) vs OrRun on the section A
+    // worlds; then the detour on the mapped 0x751480: job -> clone, no job -> the game's code, shadow, QL busy -> the game's code
+    {
+        assert(Matches((const void*)(uintptr_t)OR_IC, kOrPro, sizeof(kOrPro)));
+        // the IC's call edges the clone mirrors (rel32 targets read from the image)
+        assert(callsTo(0x007514A3, 0x0074B2C0) && callsTo(0x007514BF, 0x008292D0) && callsTo(0x007514CA, 0x00829BC0) &&
+               callsTo(0x0075156E, 0x00C68990) && callsTo(0x007515A0, 0x00ADD860) && callsTo(0x0075167A, 0x0062EF30) &&
+               callsTo(0x007516B3, 0x0082EDB0) && callsTo(0x00751739, 0x0081C970));
+        Jmp(0x0074B2C0, (void*)I::Route);
+        Jmp(0x00ADD860, (void*)I::Level);
+        Jmp(0x00B015B0, (void*)I::Inside);
+        Jmp(0x0074A8F0, (void*)I::Height);
+        static u8 rmObj[0x10];
+        *(u8**)(uintptr_t)0x011D40C4 = rmObj;
+        static DWORD rvt[8];
+        rvt[4] = (DWORD)(uintptr_t)I::Ref;
+        rvt[5] = (DWORD)(uintptr_t)I::Unref;
+        I::route = (u8*)A(0x200);
+        *(DWORD**)I::route = rvt;
+        static DWORD ign[8];
+        auto newCase = [&](OrV3* at) {
+            BuildWorld();
+            for (int i = 0; i < W.nfp; i++) if (Rnd(2)) W.fps[i][0x35] = 0x14;  // more Sims (classes with the +0x35 type)
+            const int lot = Rnd(2);
+            float x, z;
+            WorldPoint(lot, Rf(-4, 68), Rf(-4, 68), &x, &z);
+            if (lot == 0 && x >= 0) x = -0.5f;
+            if (lot == 1 && x < 0) x = 0.5f;
+            if (Rnd(8) == 0) x += lot == 0 ? 50 : 150;  // another lot's frame, or lot 2 (not in the table)
+            *at = OrV3{x, Rf(0, 2), z};
+            u8* r = I::route;
+            *(DWORD*)(r + 0x3C) = Rnd(0x10000);
+            const u8* own = W.fps[Rnd(W.nfp)];  // the route's own Sim: one of the ids in play, sometimes
+            *(DWORD*)(r + 0x40) = Rnd(3) ? *(const DWORD*)(own + 0x14) : 0x7777;
+            *(DWORD*)(r + 0x44) = Rnd(3) ? *(const DWORD*)(own + 0x18) : 0;
+            const int ni = (int)Rnd(4);
+            for (int i = 0; i < ni; i++) { ign[i * 2] = 0x1000 + Rnd(40); ign[i * 2 + 1] = Rnd(3) ? 0 : 7; }
+            *(DWORD**)(r + 0x158 + 0x38) = ign;
+            *(DWORD**)(r + 0x158 + 0x3C) = ign + ni * 2;
+        };
+        g_async.owner = me;
+        g_workerTid = me + 7;
+        long cmp = 0, hits = 0, fb[8] = {};
+        for (int c = 0; c < cases; c++) {
+            OrV3 at;
+            newCase(&at);
+            u64 mine;
+            const int i0 = I::refIn, o0 = I::refOut;
+            const int why = OrRun(0x25000001, at, false, &mine);  // the clone first: it must not change what the game reads
+            assert(I::refIn - i0 == 1 && I::refOut - o0 == 1);
+            const u64 game = ((OrFn)(uintptr_t)OR_IC)(0x25000001, at);
+            assert(I::refIn - i0 == 2 && I::refOut - o0 == 2);
+            for (int i = 0; i < W.nfp; i++) assert(*(LONG*)(W.fps[i] + 8) == 100);  // the game's references are balanced
+            fb[why < 8 ? why : 7]++;
+            if (why) continue;
+            if (game != mine) {
+                printf("MISMATCH obstructed: case %d at (%.3f, %.3f): game %08lX:%08lX, clone %08lX:%08lX\n", c, at.x, at.z, (DWORD)(game >> 32),
+                       (DWORD)game, (DWORD)(mine >> 32), (DWORD)mine);
+                exit(1);
+            }
+            cmp++;
+            hits += game != 0;
+        }
+        assert(((OrFn)(uintptr_t)OR_IC)(0x25000009, OrV3{0, 0, 0}) == 0);  // no route: 0, nothing else read
+        printf("I: game 0x751480 vs clone: %ld cases, %ld compared equal (%ld name a Sim); clone gave up: lot %ld, deferred %ld, "
+               "cache %ld, shape %ld, other %ld\n", (long)cases, cmp, hits, fb[SR_FB_LOTMISS], fb[SR_FB_DEFERRED], fb[SR_FB_CACHE],
+               fb[SR_FB_SHAPE], cases - cmp - fb[SR_FB_LOTMISS] - fb[SR_FB_DEFERRED] - fb[SR_FB_CACHE] - fb[SR_FB_SHAPE]);
+        assert(cmp > cases / 2 && hits > cases / 20);
+        // the detour on the mapped 0x751480 (tripwire and W stubs in place since C and F): job -> clone, no job -> the game's code
+        g_orOrig = (OrFn)InstallDetour("IC_Route_IsPointObstructedBySim", OR_IC, kOrPro, sizeof(kOrPro), (void*)OrHook);
+        assert(g_orOrig);
+        k.orMode = 1;
+        long orN = 0;
+        for (int c = 0; c < cases; c++) {
+            OrV3 at;
+            newCase(&at);
+            const LONG t0 = k.orTaken;
+            Job(true);
+            const u64 a = ((OrFn)(uintptr_t)OR_IC)(0x25000001, at);
+            Job(false);
+            const u64 b = ((OrFn)(uintptr_t)OR_IC)(0x25000001, at);  // no job: the trampoline
+            assert(a == b);
+            orN += k.orTaken - t0;
+        }
+        assert(orN > cases / 2 && I::refIn == I::refOut);
+        k.orShadow = 1;
+        for (int c = 0; c < cases; c++) {
+            OrV3 at;
+            newCase(&at);
+            ((OrFn)(uintptr_t)OR_IC)(0x25000001, at);
+        }
+        assert(k.orShadowRuns > cases / 2 && k.orShadowMismatch == 0 && g_rgOffSimOpen == 0);
+        k.orShadow = 0;
+        // a worker writer holds QL: the hook falls back to the game's code, same answer
+        g_wIn = CreateEventW(NULL, FALSE, FALSE, NULL);
+        g_wGo = CreateEventW(NULL, FALSE, FALSE, NULL);
+        HANDLE qh = CreateThread(NULL, 0, [](void*) -> DWORD {
+            AcquireSRWLockExclusive(&g_ql);
+            SetEvent(g_wIn);
+            WaitForSingleObject(g_wGo, 5000);
+            ReleaseSRWLockExclusive(&g_ql);
+            return 0;
+        }, NULL, 0, NULL);
+        WaitForSingleObject(g_wIn, INFINITE);
+        long busy = 0;
+        for (int c = 0; c < 50; c++) {
+            OrV3 at;
+            newCase(&at);
+            const LONG f0 = k.orFb[OR_FB_TRY - 1];
+            Job(true);
+            const u64 a = ((OrFn)(uintptr_t)OR_IC)(0x25000001, at);
+            Job(false);
+            busy += k.orFb[OR_FB_TRY - 1] - f0;
+            assert(a == ((OrFn)(uintptr_t)OR_IC)(0x25000001, at));  // no job: the trampoline
+        }
+        SetEvent(g_wGo);
+        WaitForSingleObject(qh, INFINITE);
+        CloseHandle(qh);
+        printf("I: hook %ld read-only answers equal to the game's; shadow %ld runs, 0 mismatches; QL busy %ld x -> game's call; route "
+               "pair balanced (%d / %d)\n", orN, k.orShadowRuns, busy, I::refIn, I::refOut);
+        assert(busy > 25);
+        k.orMode = 0;
     }
     printf("visitor branches: masked %ld, leaf %ld, children %ld\n", g_srVisitKind[0], g_srVisitKind[1], g_srVisitKind[2]);
     printf("steerro-test ok\n");

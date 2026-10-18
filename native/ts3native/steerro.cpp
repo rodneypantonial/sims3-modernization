@@ -815,6 +815,36 @@ static void InstallCa(const wchar_t* ini, bool needStub) {
     Log("OK   footprint rebuild lock C-A (Mode=%ld: %s)", k.caMode, k.caMode ? "take +0x918 first" : "count only");
 }
 
+// The S2 writer set: W1-W6 (12 stubs) with W4 (the LotGraph_Build gate stub) and the 11 tripwire stubs. Every prologue
+// not hooked yet is checked first (one differs: nothing installed). Shared by S2 and [ObstructedRO] (obstructro.cpp); the
+// second call returns the first one's result. True = all in place; false with g_qlOn set = some QL stubs only (they lock).
+static bool InstallSrWriters() {
+    static int done;  // 1 all in place, -1 not
+    if (done) return done > 0;
+    done = -1;
+    bool ok = g_rgTramp[3] != NULL;  // W4 = gate stub 3
+    for (int i = 0; ok && i < QL_N; i++) ok = g_qlTramp[i] || Matches((const void*)(uintptr_t)kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len);
+    for (int i = 0; ok && i < TW_N; i++) ok = Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len);
+    if (!ok) { Log("SKIP S2 writer set: a prologue differs (W1-W6, T4/T-S7) or the LotGraph_Build gate stub is missing"); return false; }
+    int n = 0;
+    for (int i = 0; i < QL_N; i++) {  // [LotFrontDoorRO] / [ProbeP1b] may have W5 and W6g in place already
+        if (!g_qlTramp[i]) g_qlTramp[i] = InstallDetour(kQlSites[i].name, kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len, (void*)kQlStubs[i]);
+        n += g_qlTramp[i] != NULL;
+    }
+    g_qlOn = 1;
+    if (n != QL_N) {  // a W site without QL: a clone could read under its writes; the clones stay off (the stubs that exist still lock)
+        Log("FAIL S2 writer set: %d of %d worker writer detours, read-only clones stay off", n, QL_N);
+        return false;
+    }
+    const int tws = InstallTripwires();
+    if (tws != TW_N) {  // the stubs that exist only count
+        Log("FAIL S2 writer set: %d of %d tripwire stubs (T4/T-S7), read-only clones stay off", tws, TW_N);
+        return false;
+    }
+    done = 1;
+    return true;
+}
+
 // [SteerRO] Enabled=1: every prologue is checked first; one differs and nothing is hooked
 static void InstallSteerRO(const wchar_t* ini) {
     const bool ca = GetPrivateProfileIntW(L"FpRebuildLock", L"Enabled", 0, ini) != 0;
@@ -827,24 +857,11 @@ static void InstallSteerRO(const wchar_t* ini) {
         return;
     }
     if (!k.rgEnforce || !k.asyncReady) { Log("SKIP steer RO: needs [RouteGate] Enforce=1 with the async path"); return; }
-    bool ok = Matches((const void*)(uintptr_t)STEER_LOCO, kLocoPro, sizeof(kLocoPro)) && g_rgTramp[3] != NULL;  // W4 = gate stub 3
-    for (int i = 0; ok && i < QL_N; i++) ok = Matches((const void*)(uintptr_t)kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len);
-    for (int i = 0; ok && i < TW_N; i++) ok = Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len);
-    if (!ok) { Log("SKIP steer RO: a prologue differs (0x85FD10, W1-W6, T4/T-S7) or the LotGraph_Build gate stub is missing"); return; }
-    int n = 0;
-    for (int i = 0; i < QL_N; i++)
-        n += (g_qlTramp[i] = InstallDetour(kQlSites[i].name, kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len, (void*)kQlStubs[i])) != NULL;
-    g_qlOn = 1;
-    if (ca) InstallCa(ini, false);
-    if (n != QL_N) {  // a W site without QL: the clone could read under its writes; it stays off (the stubs that exist still lock)
-        Log("FAIL steer RO: %d of %d worker writer detours, read-only steering stays off", n, QL_N);
-        return;
-    }
-    const int tws = InstallTripwires();
-    if (tws != TW_N) {  // the stubs that exist only count
-        Log("FAIL steer RO: %d of %d tripwire stubs (T4/T-S7), read-only steering stays off", tws, TW_N);
-        return;
-    }
+    if (!Matches((const void*)(uintptr_t)STEER_LOCO, kLocoPro, sizeof(kLocoPro))) { Log("SKIP steer RO: the 0x85FD10 prologue differs"); return; }
+    const bool writers = InstallSrWriters();
+    if (ca) InstallCa(ini, false);  // rides on the W6a stub when it exists
+    if (!writers) return;
+    const int n = QL_N, tws = k.steerTwStubs;
     g_locoOrig = (LocoFn)InstallDetour("Locomotion_ObstacleCheck", STEER_LOCO, kLocoPro, sizeof(kLocoPro), (void*)LocoHook);
     if (!g_locoOrig) return;
     k.steerMode = Clamp(GetPrivateProfileIntW(L"SteerRO", L"Mode", 1, ini), 0, 1);
