@@ -3796,3 +3796,7 @@ address,name,type,comment
 0x0061F550,ByteMapVector_Resize,function,"[verified: disassembly + emulator] Resizes a vector of 16-byte byte-map entries; grows through 0x61F390, shrinks through 0x61F330 <docs/100>"
 0x0061F330,ByteMapVector_EraseTail,function,"[verified: disassembly + emulator] Erases entries from a position to the end, freeing their data <docs/100>"
 0x0061F280,ByteMapVector_MoveRange,function,"[verified: disassembly + emulator] Moves a range of 16-byte byte-map entries (0x61F070 per entry) <docs/100>"
+0x007AA5C0,PathNodes_Erase,function,"[verified: emu, docs/99 §11.1] vector erase of 64-byte search nodes (rep movsd 16 dwords); used by the splitter for BeginAsCar/BeginAsBoat <docs/99>"
+0x0081A0E0,SubPaths_PushBack,function,"[verified: disassembly + emu] appends a 0x40 subpath record (PathType SimPath, zero ids) to the splitter output vector <docs/99>"
+0x00526490,IntSet_Find,function,"[verified: disassembly] EASTL set<int> find (out iterator, key); end = set+4; mode 1 start/goal lot-edge group sets <docs/99>"
+0x00819B60,RoutePathNodes_Reserve,function,"[verified: emu] reserve for the 48-byte route node vector at path+0x98; returns at once with enough capacity <docs/99>"
