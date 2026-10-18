@@ -323,7 +323,7 @@ static LONG RpFpRefs(const u8* fp) {
 }
 
 // --- the clone ---
-struct RpLot { u64 key; u8* node; int nQ; u8* q[16]; DWORD liveQ[16]; bool stale; };
+struct RpLot { u64 key; u8* node; int nQ; u8* q[16]; DWORD liveQ[16]; bool stale, rooms; };
 struct RpClone {
     u8* p; u8* m; u8* dummyQ;
     DWORD* lotBk; DWORD lotN;
@@ -450,6 +450,14 @@ static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l) {
     *(DWORD*)(node + 0x190) = 0;
     u8* g = RpGraph(node);
     if (!RpVecCopy(g, 0x44, 4) || !RpVecCopy(g, 0x54, 4) || !RpVecCopy(g, 0x64, 4) || !RpVecCopy(g, 0x74, 4)) x.fail = true;
+    // rooms (P4, 0.29.0): the 0x44-byte room records +0x90 with their portal index list +0x24 and connectivity lists +0x34,
+    // so a clone search reads no live room vector (docs/94 §16.5). shortcut: +0x24 / +0x34 copied as flat byte vectors; if
+    // +0x34 holds vectors of vectors their inner buffers stay live (I-94-133), deep-copy them when a K4 run says so
+    bool rooms = RpVecCopy(g, 0x90, 0x44);
+    for (u8* r = rooms ? RpP(g + 0x90) : NULL; r && r + 0x44 <= RpP(g + 0x94); r += 0x44)
+        rooms = rooms && RpVecCopy(r, 0x24, 1) && RpVecCopy(r, 0x34, 1);
+    l->rooms = rooms;  // false: some room vectors stay live (leaked copies, never a free of a live pointer)
+    if (!rooms) x.fail = true;
     l->key = ((u64)RpD(live + 4) << 32) | RpD(live);
     l->node = node, l->stale = false;
     u8** qv = *(u8***)(g + 0x74);
@@ -480,6 +488,10 @@ static void RpLotFree(RpLot* l) {  // trees released first; the caller has dropp
     if (l->node) {
         u8* g = RpGraph(l->node);
         RpFree(RpP(g + 0x44)), RpFree(RpP(g + 0x54)), RpFree(RpP(g + 0x64)), RpFree(RpP(g + 0x74));
+        if (l->rooms) {  // ours only when the shell copied them (RpVecCopy failures leave live pointers: never freed)
+            for (u8* r = RpP(g + 0x90); r && r + 0x44 <= RpP(g + 0x94); r += 0x44) RpFree(RpP(r + 0x24)), RpFree(RpP(r + 0x34));
+            RpFree(RpP(g + 0x90));
+        }
         RpFree(l->node);
     }
     l->node = NULL, l->nQ = 0;
@@ -1504,16 +1516,28 @@ static bool RpApply(const RpRec& r) {
     return true;
 }
 // apply up to the published position; lock = take +0x918 (the worker); the tests call it directly
+// P4 (p4clone.cpp): the consumer stops at g_rpHoldAt (the armed job's cut) until the clone run is done or the hold expires,
+// and never drains while a clone run uses the clone (g_rpUse, exclusive)
+static volatile DWORD g_rpHoldAt;
+static volatile ULONGLONG g_rpHoldUntil;
+static SRWLOCK g_rpUse = SRWLOCK_INIT;
+static DWORD RpLimit() {
+    const DWORD pub = g_rpPub, h = g_rpHoldAt;
+    if (h && GetTickCount64() < g_rpHoldUntil && (DWORD)(h - g_rpTail) <= (DWORD)(pub - g_rpTail)) return h;
+    return pub;
+}
 static void RpDrainBody(bool lock);
 static void RpDrain(bool lock) {  // this thread's tree pool pops are private while it applies (pools.cpp)
+    AcquireSRWLockExclusive(&g_rpUse);
     const LONG op = RpOpEnter();
     RpDrainBody(lock);
     RpOpLeave(op);
+    ReleaseSRWLockExclusive(&g_rpUse);
 }
 static void RpDrainBody(bool lock) {
     Ts3nCounters& k = ts3native_counters;
     static const DWORD kInf = 0xFFFFFFFF;
-    while (g_rpTail != g_rpPub) {
+    while (g_rpTail != RpLimit()) {
         const u8* world = *g_spWorldSlot;
         LARGE_INTEGER tw, t0;
         QueryPerformanceCounter(&tw);
@@ -1524,7 +1548,7 @@ static void RpDrainBody(bool lock) {
         QueryPerformanceCounter(&t0);
         const RpRec* audit = NULL;
         __try {
-            while (g_rpTail != g_rpPub) {
+            while (g_rpTail != RpLimit()) {
                 const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
                 if (!RpApply(r)) { audit = &r; break; }
                 g_rpTail++;

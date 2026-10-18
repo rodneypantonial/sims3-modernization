@@ -539,7 +539,9 @@ static void SpNote(int i, const DWORD* slot) {
 static void SpDoorInvalidateAll();
 // from SnIcEnter: portal and lock-status ICs (E9-E11, E24, portal handle destroy) re-image every lot; build/buy exit and
 // the door lock event invalidate the door mirror
+static volatile LONG g_spKeysDirty = 1;  // a lock-key IC ran (slots 0-3) or a new epoch: P4 re-copies the lock-key sets at its next cut
 static void SpIcNote(int i) {
+    if (i <= 3) g_spKeysDirty = 1;
     if (!g_spOn) return;
     if (i >= 4 && i <= 16) { SpLockD(); g_spD.flags |= SPD_LOTS; SpUnlockD(); }  // what that costs is the strategy's choice
     if (i == 22) SpDoorInvalidateAll();
@@ -723,7 +725,7 @@ static bool SpCut(const u8* world) {
     if (d.flags & (SPD_G | SPD_EPOCH)) SpKeysClear();  // a G build drops the game's records too (docs/100 §12.1)
     SpUnlockD();
     if (world != g_spWorld) { d.flags |= SPD_EPOCH; g_spWorld = world; }
-    if (d.flags & SPD_EPOCH) { g_spEpoch++; k.spEpochs++; SpDoorInvalidateAll(); }
+    if (d.flags & SPD_EPOCH) { g_spEpoch++; k.spEpochs++; SpDoorInvalidateAll(); g_spKeysDirty = 1; }
     const u8* p = (const u8*)(uintptr_t)SpD(world + 0x95C);
     if (p && p[0x10E]) k.spPendingAtCut++;
     SpVer* v = SpBuildVersion(world, g_spCur, d);

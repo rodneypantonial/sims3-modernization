@@ -1027,6 +1027,10 @@ rpc.exports = {
         'snCloneManaged', 'snCloneEvent', 'snCloneLazy', 'snCloneLiveLock', 'snDoorRec', 'snDoorReplay', 'snDoorMiss', 'snDoorUnused',
         'snDoorOver', 'snWorkerDirty', 'snDirtyOver', 'snNrWaits', 'snNrWaitUs', 'snNrArmWaitUs', ...n('snNrBits', 7), 'snJsonl',
         'snJsonlFail', 'snPathsFreed');
+      // 0.29.0: P4 part B clone provider (+0x2A54..0x2AA7, 21 fields; docs/94 §21, p4clone.cpp). snPcRefused_<i>: 0 cut busy,
+      // 1 cut no version, 2 no clone, 3 older cut / passed, 4 wait timeout, 5 epoch or active lot moved, 6 copy failed
+      if (c.readS32() >= 51) f.push('snPcReady', 'snPcCuts', 'snPcCutUs', 'snPcCutMaxUs', ...n('snPcRefused', 8), 'snPcAcquired',
+        'snPcMatUs', 'snPcPending', 'snPcFlushed', 'snPcFirstUse', 'snPcFaults', 'snPcOddQ', 'snPcDirtyLots', 'snPcDiscard');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2709 int32 (v50).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2730 int32 (v51).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -996,8 +996,24 @@ struct Ts3nCounters {
     LONG snJsonl;                    // +0x2A48, shadow records written
     LONG snJsonlFail;                // +0x2A4C
     LONG snPathsFreed;               // +0x2A50, private clone-run paths released
+    // v51 (0.29.0, P4 part B: the replay clone provider, p4clone.cpp; docs/94 §21)
+    LONG snPcReady;                  // +0x2A54, 1 = provider registered (Mode=1 with Lots=replay)
+    LONG snPcCuts;                   // +0x2A58, armed cuts that gave a version
+    LONG snPcCutUs;                  // +0x2A5C, sim time in those cuts (prepare + P3 cut + snapshot, summed)
+    LONG snPcCutMaxUs;               // +0x2A60
+    LONG snPcRefused[8];             // +0x2A64, 0 cut: busy / no world / lock; 1 cut: no version; 2 acquire: no clone; 3 an older
+                                     //   cut or the consumer passed it; 4 wait timeout; 5 epoch or active lot moved; 6 copy failed
+    LONG snPcAcquired;               // +0x2A84, working copies handed out
+    LONG snPcMatUs;                  // +0x2A88, worker time building them (summed)
+    LONG snPcPending;                // +0x2A8C, ApplyPendingUpdates run at a START (§8.5 step 3)
+    LONG snPcFlushed;                // +0x2A90, deferred quadtree flushes run at a START (step 4)
+    LONG snPcFirstUse;               // +0x2A94, unbuilt lots first-used at a START (step 2)
+    LONG snPcFaults;                 // +0x2A98, faults in the START steps or the working copy build
+    LONG snPcOddQ;                   // +0x2A9C, clone Qs whose +0x28 is neither the live nor our A* object
+    LONG snPcDirtyLots;              // +0x2AA0, lots a clone run wrote (rebased at the next cut; -1 counts 1)
+    LONG snPcDiscard;                // +0x2AA4, faulted clone runs (clone rebuilt, A* object dropped)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {50,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {51,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2240,6 +2256,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "pools.cpp"
 #include "replay.cpp"
 #include "p4.cpp"
+#include "p4clone.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2322,6 +2339,8 @@ static void Run(HMODULE self) {
         keepLog = ApplyRouteSnap(ini) || keepLog;  // after [ProbeValues]: counts inside its, [SteerRO]'s and [RouteGate]'s stubs
         keepLog = ApplySnapImages(ini) || keepLog;  // P3 images on P1's sites
         keepLog = ApplyP4(ini) || keepLog;          // P4 part A: thunks, door stub, shadow (after [ProbeValues] and P3)
+        PcRegister();                               // P4 part B: the replay clone as P4's clone provider
+        PcRegister();                               // P4 part B: the replay clone as the clone provider
         keepLog = ApplyProbeSnap(ini) || keepLog;
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }

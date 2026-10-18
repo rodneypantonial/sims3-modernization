@@ -6310,7 +6310,9 @@ static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters
                   offsetof(Ts3nCounters, snM) == 0x297C && offsetof(Ts3nCounters, snAbort) == 0x2998 &&
                   offsetof(Ts3nCounters, snShadowUs) == 0x29D8 && offsetof(Ts3nCounters, snDoorRec) == 0x2A04 &&
                   offsetof(Ts3nCounters, snNrBits) == 0x2A2C && offsetof(Ts3nCounters, snPathsFreed) == 0x2A50 &&
-                  sizeof(Ts3nCounters) == 0x2A54, "v50 layout");
+                  offsetof(Ts3nCounters, snPcReady) == 0x2A54, "v50 layout");
+static_assert(offsetof(Ts3nCounters, snPcRefused) == 0x2A64 && offsetof(Ts3nCounters, snPcAcquired) == 0x2A84 &&
+                  offsetof(Ts3nCounters, snPcDiscard) == 0x2AA4 && sizeof(Ts3nCounters) == 0x2AA8, "v51 layout");
 
 static DWORD g_t4Live = 0x1111, g_t2Live = 0x0041FFFF, g_clipLive[8] = {1, 2, 3, 0xA11C, 5, 6, 7, 0xA11D};
 static u8* g_p4Code;  // dummy sites: T1 +0, T2 +16, T2' +32, T3 +48, T4 +64 (each followed by ret)
@@ -6453,6 +6455,82 @@ static const char* P4RunJob(int variant, int* outList, int* s, int* g, u8* opts)
     P4Shadow();
     g_p4Buf[g_p4Len] = 0;
     return g_p4Buf;
+}
+
+// --- P4 part B end to end (p4clone.cpp): replay-fake.h's world, its replay clone as the provider, and a fake planner that
+// reads only the routing world it is handed: P's lot table and every lot's trees (RpLotHash), the lock-key sets of the
+// footprints in P's map, and one world byte (+0x9F0) as the status. Equal worlds give equal answers. ---
+static int g_pcVariant;  // 0 unchanged, 1 an unrecorded tree insert in the live world after the cut, 2 a world byte after the cut
+static const u8* g_pcLiveSet;
+static int g_pcCloneRuns, g_pcSetsSeen;
+static u8 __fastcall PcFakePlan(void* world, void*, int* outList, int*, int*, DWORD, DWORD, u8*, int* out1, int* out2, DWORD, DWORD) {
+    const bool clone = t_snapRun != 0;
+    u8* w = (u8*)world;
+    assert(clone == (w != g_rf.world));
+    if (!clone && g_pcVariant == 1) RfIns(RfQOf(0, 0), g_rf.fps[3], 0, false);  // no record: the clone cannot know
+    if (!clone && g_pcVariant == 2) w[0x9F0] = 1;
+    const u8* P = *(const u8* const*)(w + 0x95C);
+    u64 h = 0xCBF29CE484222325ull;
+    RpLiveLot lots[64];
+    const int n = RpLiveLots(P, lots, 64);
+    assert(n > 0);
+    for (int i = 0; i < n; i++) { DWORD e; h = RpMix(h, (DWORD)RpLotHash(lots[i].node, &e)); h = RpMix(h, e); }
+    const u8* M = RpP(P + 0x24);  // lock-key sets through the footprints of P's map
+    for (DWORD b = 0; RpD(M + 8) > 1 && b < RpD(M + 8); b++)
+        for (const u8* nd = RpP(RpP(M + 4) + 4 * b); nd; nd = RpP(nd + 0x10)) {
+            const u8* fp = RpP(RpP(nd + 8) + 8);
+            const u8* set = RpP(fp + 0x20);
+            if (!set) continue;
+            if (clone) { assert(set != g_pcLiveSet); g_pcSetsSeen++; }  // a private copy, never the live set
+            for (const u8* id = RpP(set + 8); id < RpP(set + 0xC); id += 8) h = RpMix(h, RpD(id));
+        }
+    if (clone) {
+        g_pcCloneRuns++;
+        assert(w[0x918 + 0x24] == 1 && *(LONG*)(w + 0x918 + 0x20) == 0);  // the copy's own unlocked +0x918
+        assert(P == g_rpClone->p);
+    }
+    const float y = (float)(h % 997);  // the world's content decides the inner node's y
+    P4AddPath(outList, w[0x9F0] ? 7 : 2, 3, y);
+    *out1 = 0, *out2 = 1;
+    return !w[0x9F0];
+}
+static const char* PcRunJob(int variant, int* outList, int* s, int* g, u8* opts) {
+    g_pcVariant = variant;
+    AsyncJob j = {};
+    j.kind = 1;
+    j.seq = 200 + variant;
+    j.x87 = GetX87();
+    j.mxcsr = _mm_getcsr();
+    P4OnStart(&j);
+    P4LiveBegin(&j);
+    outList[0] = outList[1] = (int)(uintptr_t)outList;
+    int o1 = -1, o2 = -1;
+    PlanLockedHook(g_rf.world, NULL, outList, s, g, 0xA6E, 1, opts, &o1, &o2, 5, 0);
+    P4LiveEnd(&j);
+    P4FakeListFree(outList, NULL);
+    P4Shadow();
+    g_p4Buf[g_p4Len] = 0;
+    return g_p4Buf;
+}
+static u8 g_pcWm[0x200], g_pcAct[0x60];
+static const u8* g_pcWmSlot = g_pcWm;
+static void PcSetup(DWORD seed) {
+    RfSetup(seed);
+    for (int i = 0; i < g_rf.nLots; i++) g_rf.lots[i][0x10 + 0x8C] = 1;  // built: no first use at the START
+    static u8 set[0x30];
+    static unsigned __int64 ids[2] = {0x5151, 0x5252};
+    memset(set, 0, sizeof(set));
+    *(u64**)(set + 8) = ids, *(u64**)(set + 0xC) = ids + 2, *(u64**)(set + 0x10) = ids + 2;
+    *(u64**)(set + 0x1C) = ids, *(u64**)(set + 0x20) = ids, *(u64**)(set + 0x24) = ids;
+    *(u8**)(g_rf.fps[2] + 0x20) = set;  // one footprint with a lock-key set (as Footprint_SetLockKeyObject 0x807110 leaves it)
+    g_pcLiveSet = set;
+    memset(g_pcWm, 0, sizeof(g_pcWm));
+    *(u8**)(g_pcWm + 0xB0) = g_pcAct;
+    *(DWORD*)(g_pcAct + 0x48) = 0x77;  // the active lot (none of ours)
+    g_spWmSlot = &g_pcWmSlot;
+    g_spKeysDirty = 1;
+    RfCut();  // the epoch clone, drained
+    assert(g_rpClone && g_rpClone->nLots == g_rf.nLots);
 }
 
 static void TestP4() {
@@ -6672,6 +6750,53 @@ static void TestP4() {
     assert(g_p4Job.nDirty == 2);
     P4WorkerDirty(false, 0);
     assert(g_p4Job.nDirty == -1);
+    // P4 part B end to end: the replay clone provider (p4clone.cpp) on replay-fake.h's world
+    {
+        static DWORD simTid;
+        const DWORD* savedSim = g_rtSimTidSlot;
+        simTid = GetCurrentThreadId();
+        g_rtSimTidSlot = &simTid;
+        PcThisFn savedPending = g_pcApplyPending, savedFlush = g_pcFlushDeferred;
+        PcCtorFn savedCtor = g_pcAstarCtor;
+        g_pcApplyPending = NULL, g_pcFlushDeferred = NULL, g_pcAstarCtor = NULL;  // the game's; the fake world has nothing pending
+        P4SetCloneProvider(&kPcProvider);
+        g_planOrig = (PlanLockedFn)PcFakePlan;
+        const LONG c0 = k.snM[0], c1 = k.snM[1], c3 = k.snM[3], acq = k.snPcAcquired, cuts = k.snPcCuts;
+        PcSetup(31);
+        const char* r0 = PcRunJob(0, list, s, g, opts);  // unchanged world: M0
+        assert(strstr(r0, "\"refused\":null") && !strstr(r0, "\"ver\":0,") && k.snM[0] == c0 + 1 && k.snPcAcquired == acq + 1 && k.snPcCuts == cuts + 1);
+        assert(g_pcCloneRuns == 1 && g_pcSetsSeen > 0 && g_rpHoldAt == 0);
+        for (int i = 0; i < 40; i++) RfStep();  // recorded writes between jobs: the clone follows them
+        r0 = PcRunJob(0, list, s, g, opts);
+        assert(strstr(r0, "\"refused\":null") && k.snM[0] == c0 + 2);
+        RfTeardown();
+        PcSetup(32);
+        PcRunJob(1, list, s, g, opts);  // an unrecorded insert after the cut: the inner node's y differs, M1
+        assert(k.snM[1] == c1 + 1);
+        RfTeardown();
+        PcSetup(33);
+        PcRunJob(2, list, s, g, opts);  // a world byte written after the cut: the copy has the cut's, status differs, M3
+        assert(k.snM[3] == c3 + 1);
+        g_rf.world[0x9F0] = 0;
+        // a held cut the worker never acquires expires; an older cut is refused "epoch"
+        AsyncJob j = {};
+        j.kind = 1;
+        P4OnStart(&j);
+        const DWORD v1 = j.p4Ver;
+        P4OnStart(&j);
+        P4Clone cl = {};
+        assert(v1 && j.p4Ver && v1 != j.p4Ver && PcAcquire(v1, &cl) == P4_AB_EPOCH);  // the second cut replaced the first
+        g_rpHoldAt = 0;
+        RfTeardown();
+        g_p4Variant = 0;
+        g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
+        g_pcApplyPending = savedPending, g_pcFlushDeferred = savedFlush, g_pcAstarCtor = savedCtor;
+        g_planOrig = (PlanLockedFn)P4FakePlan;
+        P4SetCloneProvider(&kP4Fake);
+        g_rtSimTidSlot = savedSim;
+        printf("P4 part B: replay clone provider end to end (fake planner on the working copy): M0 unchanged and after recorded "
+               "writes, M1 for an unrecorded tree insert, M3 for a world byte after the cut; lock-key sets private; stale cut refused\n");
+    }
     // an exception in the clone run: caught, P4 off for the session, the copy discarded, the record says "fault"
     rec = P4RunJob(5, list, s, g, opts);
     assert(strstr(rec, "\"refused\":\"fault\"") && k.snShadowFault == 1 && k.snP4Ready == 0 && !g_p4On && g_pvRel == (P4REL_DISCARD | 0x100));

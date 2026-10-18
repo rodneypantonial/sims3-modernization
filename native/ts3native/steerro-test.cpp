@@ -747,6 +747,17 @@ int main(int argc, char** argv) {
     assert(callsTo(P4_DOOR_AT, P4_DOOR_TARGET));
     assert(Matches((const void*)(uintptr_t)0x00866E90, (const u8*)"\x51\x53\x8B\xD9\x56\x8B\x33", 7));
     printf("P4: 5 thunk sites, the door call and the list release prologue match\n");
+    // private pools (pools.cpp, docs/94 §16.6): every pop and push site reads its pool global with A1 imm32; P4 part B
+    // (p4clone.cpp) calls the cAStarSearch ctor, ApplyPendingUpdates and FlushDeferred as thiscall with no stack argument
+    for (int i = 0; i < PL_N; i++)
+        for (int s = 0; s < 2; s++) {
+            u8 want[5] = {0xA1};
+            *(DWORD*)(want + 1) = g_plGlobal[i];
+            assert(Matches((const void*)(uintptr_t)(s ? g_plPushAt[i] : g_plPopAt[i]), want, 5));
+        }
+    assert(Matches((const void*)(uintptr_t)0x0082C420, (const u8*)"\x57\x8B\xF9\x8B\x87\x5C\x09\x00\x00", 9));  // push edi; mov edi,ecx; mov eax,[edi+0x95C]
+    assert(Matches((const void*)(uintptr_t)0x00666A40, (const u8*)"\x55\x8B\xEC\x83\xE4\xF8", 6));
+    printf("pools: 12 pop / push sites match; P4 part B callees match\n");
     // [RouteSnap] (routesnap.cpp, docs/94 P1): every entry prologue and call edge, and every IC slot holds its expected fn
     for (int i = 0; i < SN_N; i++) {
         const SnSite& s = kSn[i];
