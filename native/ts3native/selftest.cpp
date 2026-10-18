@@ -6234,7 +6234,9 @@ static_assert(offsetof(Ts3nCounters, rpReady) == 0x2768 && offsetof(Ts3nCounters
                   offsetof(Ts3nCounters, snPcReady) == 0x2A54, "v50 layout");
 static_assert(offsetof(Ts3nCounters, snPcRefused) == 0x2A64 && offsetof(Ts3nCounters, snPcAcquired) == 0x2A84 &&
                   offsetof(Ts3nCounters, snPcDiscard) == 0x2AA4 && offsetof(Ts3nCounters, arLosRefused) == 0x2AB0 &&
-                  sizeof(Ts3nCounters) == 0x2AB4, "v51 layout");
+                  offsetof(Ts3nCounters, plReady) == 0x2AB4, "v51 layout");
+static_assert(offsetof(Ts3nCounters, rpLivePool) == 0x2AB8 && offsetof(Ts3nCounters, plJobs) == 0x2AD0 && sizeof(Ts3nCounters) == 0x2AD4,
+              "v53 layout (pools.cpp; after a merged v52 it moves, docs/registry.md)");
 
 static DWORD g_t4Live = 0x1111, g_t2Live = 0x0041FFFF, g_clipLive[8] = {1, 2, 3, 0xA11C, 5, 6, 7, 0xA11D};
 static u8* g_p4Code;  // dummy sites: T1 +0, T2 +16, T2' +32, T3 +48, T4 +64 (each followed by ret)
@@ -6391,7 +6393,7 @@ static u8 __fastcall PcFakePlan(void* world, void*, int* outList, int*, int*, DW
     const bool clone = t_snapRun != 0;
     u8* w = (u8*)world;
     assert(clone == (w != g_rf.world));
-    if (!clone && g_pcVariant == 1) RfIns(RfQOf(0, 0), g_rf.fps[3], 0, false);  // no record: the clone cannot know
+    if (!clone && g_pcVariant == 1) RfIns(RfQOf(0, 0), g_rf.fps[3], 1, false);  // no record: the clone cannot know (flag 1: never a no-op)
     if (!clone && g_pcVariant == 2) w[0x9F0] = 1;
     const u8* P = *(const u8* const*)(w + 0x95C);
     u64 h = 0xCBF29CE484222325ull;

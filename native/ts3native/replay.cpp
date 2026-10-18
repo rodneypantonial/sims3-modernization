@@ -742,6 +742,7 @@ struct RpBatch {
     // the whole live map at the cut, chain by chain: (key lo, key hi, live Q, FME +0x10, live footprint) per node, the bucket
     // count and the rehash policy; the consumer re-chains its map to it after the rebase (equal-key order and rehash timing)
     DWORD* order; DWORD nOrder, mapN, policy[3];
+    u64* lotKeys; int nLotKeys;  // the live lot table at the cut in chain order: the consumer re-links its table to it
 };
 struct RpAuditRec { int n; u64* keys; u64* hash; DWORD* ents; DWORD mapN, mapCount; };
 struct RpSyncRec { DWORD mapN, mapCount, lots; };
@@ -758,7 +759,7 @@ static void RpBatchFree(RpBatch* b, bool owned) {  // owned: lots / FMEs not tak
         for (DWORD i = 0; i < b->fps.cap; i++) if (b->fps.k[i] > 1) RpFpFree((u8*)(uintptr_t)b->fps.v[i]);
     }
     RpTabFree(b->fps), RpTabFree(b->kids);
-    RpFree(b->order), RpFree(b->map), RpFree(b->lots), RpFree(b);
+    RpFree(b->lotKeys), RpFree(b->order), RpFree(b->map), RpFree(b->lots), RpFree(b);
 }
 static void RpAuditFree(RpAuditRec* a) { if (a) { RpFree(a->keys), RpFree(a->hash), RpFree(a->ents), RpFree(a); } }
 static void RpPayloadFree(const RpRec& r) {
@@ -1218,6 +1219,10 @@ static void RpCut(const u8* world) {
             const LONG us = UsSince(t0);
             k.rpRebaseUs += us;
             Max(&k.rpRebaseMaxUs, us);
+            if (b && (b->lotKeys = (u64*)RpAlloc(n * 8 + 8)) != NULL) {
+                for (int i = 0; i < n; i++) b->lotKeys[i] = g_rpLive[i].key;
+                b->nLotKeys = n;
+            }
             if (b) RpPush(RP_LOTS, 0, 0, 0, b);
             RpOpLeave(op);
             if (!b) { RpTabFree(exLive); RpEpoch(world); goto publish; }
@@ -1412,6 +1417,17 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
         *l = b->lots[i].lot;
         b->lots[i].removed = true;  // taken
         RpTableLink(c, l);
+    }
+    // lot table chains in the live order (a rebased lot was linked at its bucket head; the live table may hold it later):
+    // head inserts in reverse live order. shortcut: a live bucket count change is not followed (lotN stays the build's)
+    if (b->lotKeys && c->lotN) {
+        memset(c->lotBk, 0, c->lotN * 4);
+        for (int i = 0; i < c->nLots; i++) {
+            int j = 0;
+            while (j < b->nLotKeys && b->lotKeys[j] != c->lots[i].key) j++;
+            if (j == b->nLotKeys) RpTableLink(c, &c->lots[i]);
+        }
+        for (int j = b->nLotKeys - 1; j >= 0; j--) if (RpLot* l = RpFindLot(c, b->lotKeys[j])) RpTableLink(c, l);
     }
     for (int i = 0; i < b->nMap; i++) {
         u8* f = (u8*)(uintptr_t)b->map[i * 3 + 2];
