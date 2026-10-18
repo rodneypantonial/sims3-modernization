@@ -133,3 +133,13 @@ Built 2026-10-18, offline checks only; not run in game yet. Parked as `game-copy
 | R writers (I-112-3, -4) | `ApplyLotUpdate 0x82B590` counted (`pvLazy[3]`) | both writers log the lot pointer and id (lot `+0x48`/`+0x4C`) and thread class (log "values R writer", first 1,024 lines); new entry detour on `RoutingWorld_RestoreLotBlockedBits 0x82A190` (7 bytes `8B 44 24 04 85 C0 56`, no relative operand, docs/68 row updated) with `pvRestore[3]` = calls / inside a plan / off sim. 43 sites |
 
 Checks: `build.cmd` selftest, `steerro-test` seeds 1-2 x 3000 (43 value sites match the image), `node tools/hook-sites.ts --check`, `node tools/check-docs-code.ts`, `values-report.ts --self-check`, `queue.ts tools/harness/queues/value-probe.json --dry-run`. `values-report.ts` prints the new lines (`R blocked`, `91 §6.2b`, I-105-3 by thread) for v45 dumps and says "no answer" for U5 on v44 dumps. Ledger: docs/51 §57.
+
+## 9. Results 0.24.1 (2026-10-18 23:19-23:44 PHT, `queues/value-probe.json`, both PASS)
+
+| Item | BP | IP | Verdict |
+|---|---|---|---|
+| 101 U5 status (fixed read, slot[1]) | Plan/Replan 1: 15,654, 10: 980, 16: 184, 18: 90; point 1: 1,975, 10: 24, 16: 123, 18: 61 | Plan/Replan 1: 5,049, 10: 860, 16: 635, 18: 19; point 1: 2,011, 10: 28, 16: 198, 18: 8 | **closed**: statuses stay in {1,2,3,4,10,16,18} (docs/101 §4.2 holds; the 19+ reading was the probe bug) |
+| R blocked bits after the post-G-build re-baseline | hash unchanged (165 restores, 252 applies wrote the same values) | **changed in 2 checks** (104 restores, 248 applies); `values R writer` lines name the lots | blocked bits do change in play in IP: the snapshot's copy-on-change for R bit 7 (docs/94 §8) is needed, not optional |
+| Lazy room-graph builds (`RoomGraph_FirstUse`, builds only) | 171 sim / 319 worker of 1,080,370 entries | 157 sim / 248 worker of 786,715 | most real builds run on the async worker; `Prebuild=1` (docs/94 §16) should remove them |
+| `EnsureLevelPolygons` rebuilds | 0 of 5,925 entries | 0 of 2,888 | entries are all cache hits in play |
+| I-105-3 display-level raises inside CanSee (goal building) | **146 sim / 400 worker** (7,022 CanSee calls) | 0 / 0 (2,889 calls) | in BP the async worker writes lot display state (lot `+0x39C`, level-shape bit) during goal building: a cross-thread write in today's async build; design in docs/94 §17.9 (pending) |
