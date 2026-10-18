@@ -4679,6 +4679,201 @@ static u8 __fastcall P10FakePlan(void*, void*, int*, int*, int*, DWORD, DWORD, u
     Sleep(2);
     return 1;
 }
+// --- design SH (slotro.cpp, docs/90): interlocked portal counts, gate pass / drop, hook dispatch, shadow, fallbacks ---
+static int g_slDel;
+static void __fastcall SlFkDelete(u8* p, void*, DWORD flag) { assert(flag == 1 && *(LONG*)(p + 0x70) <= 1); g_slDel++; }
+static int g_slOrigCalls, g_slOrigHold, g_slTripLock, g_slSkew, g_slThrow;
+static DWORD __cdecl SlFkOrig(float* pt, const u8*, DWORD ags, DWORD) {
+    g_slOrigCalls++;
+    g_slOrigHold = t_slHold * 10 + t_qlShared;
+    if (g_slTripLock) QlSharedTrip(SLD_LOCK);  // a Lock_Acquire inside the call
+    if (g_slThrow) RaiseException(0xE0005151, 0, 0, NULL);
+    pt[0] += 1.0f;
+    pt[1] = (float)ags;
+    return t_slDry && g_slSkew ? 0 : 1;
+}
+static void TestSlotRo() {
+    static_assert(offsetof(Ts3nCounters, arReady) == 0x14A4 && offsetof(Ts3nCounters, orReady) == 0x1524 &&
+                  offsetof(Ts3nCounters, slReady) == 0x1564 && offsetof(Ts3nCounters, slMode) == 0x1568 &&
+                  offsetof(Ts3nCounters, slShadow) == 0x156C && offsetof(Ts3nCounters, slPass12) == 0x1580 &&
+                  offsetof(Ts3nCounters, slDrop) == 0x1588 && offsetof(Ts3nCounters, slFb) == 0x15A0 &&
+                  offsetof(Ts3nCounters, slShadowRuns) == 0x15B0 && offsetof(Ts3nCounters, slRelRetry) == 0x15C0 &&
+                  sizeof(Ts3nCounters) == 1393 * 4, "v42 layout");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.slReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, slReady));
+    // interlocked count pair: same results as 0x64E8E0 / 0x64E8F0, delete through slot +8 at a count <= 1, no lost update
+    static DWORD vt[3];
+    static u8 pt[0x80];
+    vt[2] = (DWORD)(uintptr_t)SlFkDelete;
+    *(DWORD**)pt = vt;
+    *(LONG*)(pt + 0x70) = 1;
+    assert(PortalAddRefX(pt, NULL) == 2 && PortalReleaseX(pt, NULL) == 1 && g_slDel == 0);
+    assert(PortalReleaseX(pt, NULL) == 0 && g_slDel == 1 && *(LONG*)(pt + 0x70) == 1);  // deleted, count left as the original does
+    HANDLE th[2];
+    for (int i = 0; i < 2; i++)
+        th[i] = CreateThread(NULL, 0, [](void*) -> DWORD {
+            for (int n = 0; n < 200000; n++) { PortalAddRefX(pt, NULL); PortalReleaseX(pt, NULL); }
+            return 0;
+        }, NULL, 0, NULL);
+    for (int n = 0; n < 200000; n++) { PortalAddRefX(pt, NULL); PortalReleaseX(pt, NULL); }
+    WaitForMultipleObjects(2, th, TRUE, INFINITE);
+    CloseHandle(th[0]);
+    CloseHandle(th[1]);
+    assert(*(LONG*)(pt + 0x70) == 1 && g_slDel == 1);  // 600,000 pairs on three threads: no update lost, never deleted
+
+    // a lot table with lot 0x12 holding two portals of object 0x5000:0x7, one of another object
+    const DWORD me = GetCurrentThreadId();
+    static u8 p[0x200], wm[0x200], act[0x60], node[0x1A0], prt[3][0x80];
+    static DWORD bk[2], vec[3];
+    static u8* wmSlot;
+    wmSlot = wm;
+    u8* const* savedWm = g_srWmSlot;
+    g_srWmSlot = &wmSlot;
+    *(u8**)(wm + 0xB0) = act;
+    *(DWORD*)(act + 0x48) = 0x99;
+    *(DWORD*)node = 0x12;
+    *(DWORD*)(node + 0x10) = 0x12;
+    bk[0] = (DWORD)(uintptr_t)node;
+    bk[1] = 0x5E117E1;
+    *(DWORD**)(p + 0x4C) = bk;
+    *(DWORD*)(p + 0x50) = 1;
+    for (int i = 0; i < 3; i++) {
+        *(DWORD*)prt[i] = LT_PORTAL_VT;
+        *(DWORD*)(prt[i] + 8) = i < 2 ? 0x5000 : 0x6000;
+        *(DWORD*)(prt[i] + 0xC) = 7;
+        *(LONG*)(prt[i] + 0x70) = 1;
+        vec[i] = (DWORD)(uintptr_t)prt[i];
+    }
+    *(DWORD**)(node + 0x10 + 0x44) = vec;
+    *(DWORD**)(node + 0x10 + 0x48) = vec + 3;
+    // gate stacks: f[2] = ecx of the stub's pushad frame (slot[-2]), slot = f + 4
+    DWORD f[16] = {};
+    DWORD* slot = f + 4;
+    auto hold = [&] { assert(SlBegin(false) == SL_OK && t_slHold == 1 && t_qlShared == 1); };
+    auto end = [&] { return SlEnd(); };
+    auto g12 = [&](DWORD lo, DWORD ret, DWORD idLo) {
+        slot[-2] = (DWORD)(uintptr_t)p, slot[0] = ret, slot[1] = lo, slot[2] = 0, slot[9] = idLo, slot[10] = 7;
+        return SlGate(12, slot);
+    };
+    DWORD key[2];
+    auto g0 = [&](DWORD lo) {
+        key[0] = lo, key[1] = 0;
+        slot[-2] = (DWORD)(uintptr_t)(p + 0x48), slot[0] = 0x0062F7A2, slot[1] = (DWORD)(uintptr_t)key;
+        return SlGate(0, slot);
+    };
+    hold();
+    assert(g12(0x12, SL_PFO_RET, 0x5000) && g12(0x12, 0x0062FB74, 0x5000) && g12(0x44, SL_PFO_RET, 0x5000));  // hit, other caller, miss
+    assert(g0(0x12) && t_slHold == 1 && k.slPass12 == 3 && k.slPass0 == 1);
+    *(LONG*)(prt[1] + 0x70) = 0;  // its Release would delete
+    assert(!g12(0x12, SL_PFO_RET, 0x5000) && t_slHold == 2 && t_qlShared == 0 && k.slDrop[SLD_PORTAL] == 1);
+    assert(!end() && t_slHold == 0);
+    hold();
+    assert(g12(0x12, SL_PFO_RET, 0x6000));  // another object's portals only: the bad one is not its
+    *(LONG*)(prt[1] + 0x70) = 1;
+    *(DWORD*)prt[0] = 0x00FED999;  // another class
+    assert(!g12(0x12, SL_PFO_RET, 0x5000) && k.slDrop[SLD_PORTAL] == 2);
+    end();
+    *(DWORD*)prt[0] = LT_PORTAL_VT;
+    hold();
+    assert(!g0(0x44) && k.slDrop[SLD_MISS] == 1 && t_slHold == 2);  // GetOrInsert miss would insert under shared QL
+    end();
+    hold();
+    assert(!g0(0x99) && k.slDrop[SLD_MISS] == 2);  // the active lot: Contains rules say no entry, so no pass
+    end();
+    hold();
+    assert(!SlGate(3, slot) && k.slDrop[SLD_GATE] == 1);  // any other gate site
+    end();
+    hold();
+    *(DWORD*)(p + 0x50) = 0;
+    assert(!g0(0x12) && k.slDrop[SLD_TABLE] == 1);  // the original would divide by 0
+    *(DWORD*)(p + 0x50) = 1;
+    end();
+    hold();
+    const LONG tl2 = k.ltQlHeldBlock;
+    QlSharedTrip(SLD_MANAGED);
+    assert(t_slHold == 2 && k.slDrop[SLD_MANAGED] == 1 && k.ltQlHeldBlock == tl2);  // a managed call drops, never counts in T-L2
+    end();
+    // SlBegin fallbacks
+    t_qlDepth = 1;
+    assert(SlBegin(false) == SL_FB_NESTED);
+    t_qlDepth = 0;
+    g_steerBroken = 1;
+    assert(SlBegin(false) == SL_FB_BROKEN);
+    g_steerBroken = 0;
+
+    // the hook: off, no flags, not the owner, no job, job (hold), drop inside, state fallbacks, QL busy, shadow, unwind
+    g_slOrig = SlFkOrig;
+    g_async.owner = me;
+    g_async.state = A_RUNNING;
+    __declspec(align(16)) float pt4[4] = {1, 2, 3, 0};
+    const u8* obj = p;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigHold == 0 && k.slCalls == 0);  // both switches off
+    k.slMode = 1;
+    assert(SlHook(pt4, obj, 0, 0) == 1 && SlHook(pt4, NULL, 4, 0) == 1 && k.slCalls == 0);  // returns before any routing read
+    g_async.owner = me + 1;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigHold == 0 && k.slCalls == 0);
+    g_async.owner = me;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigHold == 11 && k.slCalls == 1 && k.slTaken == 1 && t_slHold == 0 && t_qlShared == 0);
+    assert(TryAcquireSRWLockExclusive(&g_ql));  // released after the call
+    ReleaseSRWLockExclusive(&g_ql);
+    g_slTripLock = 1;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && k.slTaken == 1 && k.slDrop[SLD_LOCK] == 1 && t_slHold == 0);
+    g_slTripLock = 0;
+    g_inInvoke = 1;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigHold == 0 && k.slFb[SL_FB_STATE - 1] == 1);
+    g_inInvoke = 0;
+    k.rgOwnerTid = (LONG)me;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigHold == 0 && k.slFb[SL_FB_STATE - 1] == 2);
+    k.rgOwnerTid = 0;
+    t_rg.n = 1;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigHold == 0 && k.slFb[SL_FB_STATE - 1] == 3);
+    t_rg.n = 0;
+    {
+        HANDLE ev = CreateEventW(NULL, FALSE, FALSE, NULL);
+        HANDLE qh = CreateThread(NULL, 0, [](void* e) -> DWORD {
+            AcquireSRWLockExclusive(&g_ql);
+            SetEvent((HANDLE)e);
+            Sleep(200);
+            ReleaseSRWLockExclusive(&g_ql);
+            return 0;
+        }, ev, 0, NULL);
+        WaitForSingleObject(ev, INFINITE);
+        assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigHold == 0 && k.slFb[SL_FB_TRY - 1] == 1);  // a worker writer holds QL
+        WaitForSingleObject(qh, INFINITE);
+        CloseHandle(qh);
+        CloseHandle(ev);
+    }
+    // an exception through the held call still releases QL
+    g_slThrow = 1;
+    __try {
+        SlHook(pt4, obj, 4, 0);
+        assert(!"no exception");
+    } __except (GetExceptionCode() == 0xE0005151 ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
+    }
+    g_slThrow = 0;
+    assert(t_slHold == 0 && t_qlShared == 0 && TryAcquireSRWLockExclusive(&g_ql));
+    ReleaseSRWLockExclusive(&g_ql);
+    // shadow (no job): the game's call on the point, then the dry hold on a copy; equal, then a skewed answer counted
+    g_async.state = A_IDLE;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigHold == 0 && k.slShadowRuns == 0);  // shadow off: the game's call only
+    k.slShadow = 1;
+    const int calls0 = g_slOrigCalls;
+    pt4[0] = 1;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && g_slOrigCalls == calls0 + 2 && g_slOrigHold == 11 && pt4[0] == 2.0f);
+    assert(k.slShadowRuns == 1 && k.slShadowMismatch == 0 && g_rgOffSimOpen == 0 && t_slHold == 0);
+    g_slSkew = 1;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && k.slShadowMismatch == 1);  // the game's answer is returned
+    g_slSkew = 0;
+    g_slTripLock = 1;
+    assert(SlHook(pt4, obj, 4, 0) == 1 && k.slShadowDrop == 1 && k.slShadowMismatch == 1);
+    g_slTripLock = 0;
+    k.slMode = k.slShadow = 0;
+    g_async.owner = 0;
+    g_srWmSlot = savedWm;
+    memset(&k.slReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, slReady));
+    puts("slot position RO (SH): interlocked counts, gate pass/drop, hook, fallbacks, shadow, unwind ok");
+}
+
 static void TestP10() {
     static_assert(offsetof(Ts3nCounters, p10Ready) == 0x1424 && offsetof(Ts3nCounters, p10Entries) == 0x1428 &&
                   offsetof(Ts3nCounters, p10PlanUs) == 0x1438 && offsetof(Ts3nCounters, p10EarlyRet) == 0x1448 &&
@@ -4900,7 +5095,7 @@ static void TestObstructedRO() {
                       offsetof(Ts3nCounters, orMode) == 0x1528 && offsetof(Ts3nCounters, orShadow) == 0x152C &&
                       offsetof(Ts3nCounters, orFb) == 0x1538 && offsetof(Ts3nCounters, orUs) == 0x1550 &&
                       offsetof(Ts3nCounters, orShadowMismatch) == 0x155C && offsetof(Ts3nCounters, orHits) == 0x1560 &&
-                      sizeof(Ts3nCounters) == 1369 * 4,
+                      sizeof(Ts3nCounters) >= 1369 * 4,
                   "v41 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.orReady, 0, 16 * 4);
@@ -5175,6 +5370,7 @@ int main() {
     TestSteerTrip();
     TestLotFd();
     TestObstructedRO();
+    TestSlotRo();
     TestP10();
     TestJobQueue();
     TestLotSinCos();

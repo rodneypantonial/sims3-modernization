@@ -57,6 +57,7 @@ static void __cdecl VfEnter(int id, DWORD* slot);  // verify.cpp
 static DWORD VfRealRet(const DWORD* slot);          // verify.cpp: the caller behind a Verify leave thunk in *slot
 static volatile LONG g_p1bOn;                                     // lotfd.cpp: probe P1b
 static void P1bNote(int site, DWORD key, const DWORD* slot, LONG us);  // lotfd.cpp
+static bool SlGate(int site, DWORD* slot);                             // slotro.cpp
 
 // rel: what the leave undoes (S3b): RG_REL_LOCK releases `lock`, RG_REL_QT leaves g_qtCs, RG_REL_BUSY drops rtBusy,
 // RG_REL_OFFSIM drops g_rgOffSimOpen
@@ -250,6 +251,13 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
         else if (!worker) InterlockedIncrement(&k.vfRtGateOffSim);
         RgNoteAs(site, kRgSites[site].name, kRgSites[site].addr, "unlocked entry", VfRealRet(slot), me);
         if (k.rgEnforce && !worker) {
+            // design SH (slotro.cpp): inside the hold a Contains or a GetOrInsert hit is a read QL shared covers, so it passes
+            // without +0x918; anything else drops the hold (QL released) and goes on below as today
+            if (t_slHold == 1 && SlGate(site, slot)) {
+                InterlockedIncrement(&g_rgOffSimOpen);
+                if (!RgPush(t, slot, 0, RG_REL_OFFSIM)) InterlockedDecrement(&g_rgOffSimOpen);
+                return;
+            }
             // every non-worker frame is published before the job state is read; the worker sets RUNNING before it reads
             // them (ServeAsync), so a leaf entry that saw no job and a job start never overlap
             InterlockedIncrement(&g_rgOffSimOpen);

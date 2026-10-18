@@ -655,5 +655,93 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-slotro-shadow",
+    "note": "Design SH shadow (0.22.2, counters v42, docs/90): [SlotEnabledRO] Mode 0 Shadow 1 = with no job the game's call then a dry hold, compared. Pass = game alive, 0 watchdog lines, clock guard ok, slShadowMismatch 0 with slShadowRuns > 100, slShadowDrop small, ltQlHeldBlock 0. Also read slCalls, slDrop* split.",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SlotEnabledRO.Enabled": 1,
+      "SlotEnabledRO.Mode": 0,
+      "SlotEnabledRO.Shadow": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.slotro",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 42,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-slotro-ab",
+    "note": "Design SH A/B (0.22.2): in-load --ab slotenabledro (slMode 1/0 every 2 min), shadow on; ignore the first slice (warm-up). Mode 1 halves: slTaken > 0, gate-12 waits (blockKey 0x62F782, second frame 0x76F15D) and slPass12/slPass0 rise, slShadowMismatch 0, slDrop Lock/Managed small; compare total blockUs and iterations/s with the Mode 0 halves; 0 stuck Sims (log only). Re-run P0 after (gains do not add).",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SlotEnabledRO.Enabled": 1,
+      "SlotEnabledRO.Mode": 1,
+      "SlotEnabledRO.Shadow": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "slotenabledro",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.slotro",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 42,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-slotro-ab",
+    "note": "Design SH A/B on an IP save (0.22.2): --ab slotenabledro, 18 min, 2-min slices, shadow on. Same pass criteria as bp-slotro-ab.",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SlotEnabledRO.Enabled": 1,
+      "SlotEnabledRO.Mode": 1,
+      "SlotEnabledRO.Shadow": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "slotenabledro",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.slotro",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 42,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]
