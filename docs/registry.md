@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[90]`; `int[80]` before the docs/74 hot-spot fixes)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[99]`; `int[80]` before the docs/74 hot-spot fixes)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -52,10 +52,10 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 85-87 | `ScriptHotSpots.cs`, `hoursmemo` (+ `hoursmemoverify`) | reserved (docs/74 §6.3): hours-of-operation memo hits, misses, verify mismatches |
 | 88-89 | `ScriptHotSpots.cs`, `tooltipthrottle` | reserved (docs/74 §5): tooltip window walks skipped, walks run |
 | 90-92 | `Fixes.cs`, `safespotreuse` (+ `safespotreuseverify`) | SafeSpot placements answered by a stored `FindGoodLocation` result, native searches run, verify differences (fresh search found another spot) |
-| 93-98 | `Fixes.cs` (planned), `wildflowerprobe` / `wildflowertask` | reserved (docs/110 §7.2): wildflower fires, tries, placed, failed, max ms, save aborts |
+| 93-98 | `ScriptHotSpots.cs`, `wildflowerprobe` / `wildflowertask` | built 2026-10-18 (docs/110 §7.2): wildflower fires, tries, placed, failed, max ms, save aborts (agent `wildflower_fires` .. `wildflower_saveaborts`) |
 | **99+** | next free | reserve here |
 
-Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[93]`) and `PatchHandlers.cs` (`?? new int[90]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
+Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[99]`) and `PatchHandlers.cs` (`?? new int[99]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
 ## ts3native counters (`ts3native_counters` export, `Ts3nCounters` in `native/ts3native/ts3native.cpp`)
 
