@@ -3536,3 +3536,13 @@ address,name,type,comment
 0x00829500,RoutingWorld_SetWorldManager,function,[unverified: name inferred] Writes world+0x964 from 0xB04BDA and 0xD41AF3 <docs/99>
 0x0066F8D0,WaterLink_Find,function,[verified: decompile] G+0x30 multimap search by waypoint ref and body <docs/99>
 0x0062FBE0,LotPath_AddPortalNodes,function,[verified: decompile] Adds portal entry/exit node pairs (type 2/3; object id; kind hash) <docs/99>
+0x006543B0,ClosestWaypoints_Sort,function,[verified: capstone] EASTL sort of 32-byte closest-waypoint candidates ascending by float +0x08; insertion sort for 28 or fewer <docs/99 §10.2>
+0x00653B70,ClosestWaypoints_IntroLoop,function,[verified: capstone] Introsort loop (median of three on +0x08; heap sort when the depth budget runs out) <docs/99 §10.2>
+0x006502E0,ClosestWaypoints_InsertionSort,function,[verified: capstone] Guarded insertion sort on +0x08 with strict > (stable) <docs/99 §10.2>
+0x00650360,ClosestWaypoints_UnguardedInsertion,function,[inferred: call position after the first 28 in 0x6543B0] Unguarded insertion sort for the tail <docs/99 §10.2>
+0x00652890,ClosestWaypoints_Partition,function,[inferred: call position in 0x653B70] Introsort partition around the pivot <docs/99 §10.2>
+0x00652900,ClosestWaypoints_HeapSort,function,[inferred: call position in 0x653B70] Introsort fallback heap sort <docs/99 §10.2>
+0x00650F90,Vec2_Normalize,function,[verified: capstone] out = in / |in| for an (x z) pair via x87 1/sqrt <docs/99 §10.2>
+0x00654790,ClosestWaypoints_GatherChunk,function,[verified: capstone] Candidate gather; skips blocked and type 0x11 always; mode filters for types 5 8 0xB 0xD 0xE 0x13 <docs/99 §10.2>
+0x006580F0,WorldObstacleRings_ChunkCache,function,[verified: capstone] Per-chunk cache (W+0xC0) of type-0xE waypoint rings (edge byte 6) used as obstacle outlines <docs/99 §10.4>
+0x00658A00,Routing_SegmentClearOfRings,function,[inferred: calls 0x6580F0 and segment crossing 0x7CDAA0; called by 0x659390] Segment test against world obstacle rings and lot polygons <docs/99 §10.4>
