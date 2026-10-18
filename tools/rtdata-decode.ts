@@ -1,6 +1,6 @@
 // Read-only decoder for the world waypoint graph R ("RTData", DBPF resource type 0x05CD4BB3) in a .world package.
 // Layout and rules: docs/99. Prints stats; the game copy is never written.
-// Usage: node tools/rtdata-decode.ts <file.world> [--survey] [--chunk N]   |   node tools/rtdata-decode.ts --self-check
+// Usage: node tools/rtdata-decode.ts <file.world> [--survey] [--checksum] [--chunk N]   |   node tools/rtdata-decode.ts --self-check
 import { readFileSync } from 'node:fs';
 import { readIndex, refpack } from './extract-assemblies.ts';
 
@@ -148,6 +148,26 @@ export function surfaceCheck(d: RTData): { fixedOk: number; fixedBad: number; ot
   return { fixedOk, fixedBad, other };
 }
 
+// The checksum [ProbeValues] computes over the live R (native/ts3native/values.cpp PvRSum, docs/108): FNV-1a 32 over, per
+// chunk, the u16 count and per record n, flags & keep, bx, bz, the refs (u16 LE) and, with flag 0x40, the edge bytes.
+// Surface byte and record offsets are left out, so a version-1 file and the loader's converted memory form agree.
+// keep 0x7F masks the blocked bit (the one runtime writer, docs/91 §6.6); 0x60 also masks the type bits.
+export function rtChecksum(d: RTData, keep = 0x7f): { sum: number; wps: number; blocked: number } {
+  let h = 0x811c9dc5, wps = 0, blocked = 0;
+  const fnv = (...bytes: number[]) => { for (const x of bytes) h = Math.imul(h ^ (x & 0xff), 16777619) >>> 0; };
+  for (const ch of d.chunks) {
+    fnv(ch.length, ch.length >> 8);
+    for (const wp of ch) {
+      fnv(wp.edges, wp.flags & keep, wp.bx, wp.bz);
+      for (const r of wp.refs) fnv(r, r >> 8);
+      if (wp.edgeBytes) fnv(...wp.edgeByte);
+      wps++;
+      if (wp.blocked) blocked++;
+    }
+  }
+  return { sum: h >>> 0, wps, blocked };
+}
+
 export function loadFromPackage(path: string): Buffer {
   const pkg = readFileSync(path);
   const e = readIndex(pkg).find(x => x.type === TYPE_RTDATA);
@@ -187,6 +207,8 @@ function selfCheck() {
     console.assert(s.components === 1 && s.oneWay === 0 && s.bad === 0, 'flood: type 0xE waypoint excluded, one component');
     console.assert(s.memory === (2 + 4 + 5 + 3 + 5) + (2 + 2 + 5 + 3), 'memory size');
     console.assert(pairs(d).get('4:1-2') === 1 && pairs(d).get('3:2-1') === 1, 'pair cross-tab');
+    const cs = rtChecksum(d); // the same constants are asserted for PvRSum in native/ts3native/selftest.cpp
+    console.assert(cs.sum === 0xe6f9d31a && rtChecksum(d, 0x60).sum === 0x1750a4d1 && cs.wps === 3 && cs.blocked === 1, 'checksum v' + v);
   }
   // A 4-waypoint type-0xE ring (edge byte 6) in one version-2 chunk: one closed loop.
   const ring = [0, 1, 2, 3].map(k => {
@@ -222,6 +244,10 @@ if (process.argv[1]?.endsWith('rtdata-decode.ts')) {
       }
       const sc = surfaceCheck(d);
       if (sc) console.log(`stored surface: fixed types ok ${sc.fixedOk} bad ${sc.fixedBad}; other types`, hist(sc.other));
+    }
+    if (args.includes('--checksum')) { // compare with pvR / the "values world ... R sum A / B" log line of [ProbeValues]
+      const a = rtChecksum(d), b = rtChecksum(d, 0x60);
+      console.log(`R sum 0x${a.sum.toString(16).toUpperCase().padStart(8, '0')} / 0x${b.sum.toString(16).toUpperCase().padStart(8, '0')}, ${a.wps} waypoints, ${a.blocked} blocked`);
     }
     const ci = args.indexOf('--chunk');
     if (ci >= 0) {
