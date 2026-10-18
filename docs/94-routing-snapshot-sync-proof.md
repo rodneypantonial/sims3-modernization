@@ -894,3 +894,45 @@ The P1 caller table keys a hit by the leaf's return address. Static closure: cal
 | Lots per job: distinct lots passed to `LotSearch_Entry` per `RoutingJob_Execute`, split start / goal / transit | I-94-50, how often option A would have needed a lazy lot | ~15 min |
 
 Run: the `snap-p1` queue again (counts only, daytime OK), BP and IP, 10 min each.
+
+## 15. P1b status: attribution frames and design B record rates (0.27.0, counters v48)
+
+> **Changes 2026-10-18:** new section. Build only; the game was not run. Builds the G1 inputs of §11.5 on top of P1 (§10) in `routesnap.cpp`; `snap.cpp` gets one helper (`SpProbeLotCopy`) and a layout assert. Ledger: docs/51 §69 (I-94-70 to I-94-76).
+
+**What is built [verified offline]:** still `[RouteSnap] Count=1` (no new switch, observe only, every hook runs the game's code unchanged).
+
+| Part | What it does | Counters (v48) |
+|---|---|---|
+| Six source frames (§11.6) | entry detours on Lot PlatformManager refresh `0xB57F20`, UserToolWorldObject TryDrop `0xD442B0` (its direct `0x0E` handler call is inside), `RoutingWorld_SurfaceAtPoint 0x834B80` (lazy terrain footprints), `World_FindPlaceOnRoadOffScreen 0xC7BF70` (the road plan without a route IC), `LotQuadTree_FlushDeferred 0x666A40`; the call `0x95EFF2` in `TreeComponent_Create` to `FootprintComp_TreeInit 0x948F30` (its only caller; the entry itself has a `call rel32` in its first 5 bytes) [bytes, call edge and branch scan verified on the Steam 1.67 exe]. Each pushes a return-address frame on the sim thread, like the P1 IC frames | `snSrc2[row][source]`, `snFrameCalls[6]` |
+| Design D drain | `g_discDraining` (discourage.cpp, sim thread) is a source of its own and wins over an open frame: the drain replays the game's Add/Remove outside any IC frame | `snSrc2[row][6]` |
+| Cache fills | a W6 hit with no source open counts as a cache fill and leaves the unattributed total (§11.6: steering `0x85FA55`, readers of `0x80E5B0`) | `snCacheFill` |
+| Caller table | 64 keys: leaf << 24 \| return address, plus the next frame (the first word above the return slot that is a code address right after a `call`; heuristic, frame sizes are not known per caller) | `snUa2Key/Next/N[64]`, `snUa2Other`; v46 `snUaKey` stays 0 |
+| Design B records (§11.4 step 2) | one record per hit of W1, W2, W3, W5, grid add `0x636BF0`, grid remove `0x62D9F0`, high-cost `0x6733C0`/`0x670510`, R bit 7 (`0x82B590`, `0x82A190`), and per call of the four lock-key ICs and the four portal-field ICs (cost, age/gender, lock status, ocean owner) from their slot shims; the route worker's own writes are not records (they go to its clone in B); records nested in a rebase IC frame (portal ICs 4-11, `OnExitBuildBuy`, `BuildRoutingData`, bulldoze, houseboat create/delete, `LotSetTerrainHeight`) count as suppressed | `snRec[12]` |
+| 1-s buckets | records per wall-clock second into 8 bins (seconds with none included), the worst second since start | `snRecSec[8]`, `snRecMaxSec` |
+| Record cost | QPC time of the record bookkeeping (lock, bucket), and on each sim W1 hit a clone-equivalent copy into a 64 KB scratch ring: footprint 0x44 bytes (W1 arg 1 = the footprint [verified `0x665C58`]), the level 0 cache entry `[fp+0x38]` (0x24 bytes [verified `0x80E5B9`]) and its polygon vector (16-byte elements whose `+0` is a heap block [verified `0x61EE20`]; element `+4` = block end [inferred, I-94-72]) | `snRecUs`, `snCloneUs/N/BytesK/MaxBytes/Fault` |
+| Rebase copy | the lot of each sim `LotGraph_Build` (W4 arg 1 = lot graph = lot table node + 0x10, as P3's `SpRefNote`) is copied once with P3's canonical `SpBuildLot` at the next route START and timed; P3's image counters are left as they were | `snLotCopyN`, `snLotCopyUs[8]`, `snLotCopyMaxUs/MaxKB`, `snLotCopyFault` |
+
+**Rules kept from P1:** one owner per address (docs/68 rule 3): `0x666A40` is a `[ProbeValues]` site; when that section owns it, `[RouteSnap]` counts from inside its stub and pushes **no** frame there, because a swapped return address would change the owner's caller keys (`VfRealRet` only knows the `[Verify]` thunk). The same holds for W4 (`[RouteGate]` site 3): no rebase frame there.
+
+**G1 as the report now applies it** (`snap-counters-report.ts`, §11.5, PASS only when all six pass; v46 run files give OPEN on 1-4):
+
+| # | Check | Counters |
+|---|---|---|
+| 1 | unattributed ≤ 1% of sim writer rows, top caller < 0.5%, "other" bucket ≤ 1% | `snUnattributed`, `snUa2*`, `snLeaf[0..16][0]` |
+| 2 | records ≤ 1,000/s mean and the worst 1-s bucket ≤ 5,000 (top non-empty bin; p99 printed) | `snRec`, `snRecSec` |
+| 3 | (bookkeeping + clone-equivalent copy time) / window ≤ 1 ms/s | `snRecUs`, `snCloneUs` |
+| 4 | rebases ≤ 1/s (sim W4, sim lot removes, rebase ICs) and lot copy p95 ≤ 2 ms (OPEN while no copy was timed) | `snLeaf`, `snIc`, `snLotCopyUs` |
+| 5 | no writer row on an "other" thread (blend reload and route worker are known) | `snLeaf[..][2]` |
+| 6 | probe complete (`snReady` bits 0-2, 0 skipped, 39 slots, no frame overflow) | as §10 |
+
+Information lines (no longer gates): STARTs/s, known dirty lots per START p95, writer rows/s. On the P1 BP file the new report reads: unattributed 1.87% of 871,618 sim rows (top caller 0.27%, other bucket 1.15%), ~505 records/s from the leaf rows, rebases 0.12/s; checks 1-4 OPEN (v46).
+
+**Known limits [inferred, I-94-73, I-94-74]:** W4's own nested leaf hits are not suppressed (no frame at the `[RouteGate]` site), so the record rate and the worst bucket are upper bounds by the leaves of 0.12-0.18 lot builds/s; the clone-equivalent copy covers level 0 only and does not force the polygon build (a lower bound for the copy, an upper bound for nothing); the deferred flush frame also wraps flushes that a writer starts inside an IC, so `snIcWrites` can drop against P1 for the same play. Not built from §11.7: the lot size walk at world event 7 and lots per job (I-94-50, I-94-56 stay open; the timed lot copies give the rebase side).
+
+**Checks:** `build.cmd` selftest: `TestRouteSnap` (v46 parts, now with the 64-key table) and `TestRouteSnapP1b` (each P1b frame with a leaf inside, a shared site without a frame, the drain over an IC frame, cache fill, caller keys with next frame and overflow, record kinds, 1-s buckets with empty seconds, other-thread records, rebase suppression, IC records, the clone copy on a fake footprint and its fault path, the rebase lot copy on the snap fake world with P3 counters unchanged, a live frame detour on a dummy); `steerro-test` seeds 1 and 2 x 3000 ok, "38 sites and 39 IC slots match" on the image; `hook-sites --check` 0 missing (docs/68 row added); `snap-counters-report.ts --self-check`; queue dry-run; `check-docs-code` ok.
+
+**Run (counts only, daytime OK):** asi parked at `game-copy/ts3native.asi.snapp1b` (sha256 `0b219edeb31aaf7256f43cf74e89989c2cc26eb686797d07c186502f4bff603b`); `node tools/harness/queue.ts tools/harness/queues/snap-p1b.json` (jobs `bp-snap-p1b`, `ip-snap-p1b`: the `snap-p1` settings, 10 min each, `minCounters` 48), then `node tools/harness/snap-counters-report.ts probe-out/queue/snap-p1b-<date>-bp-snap-p1b-native.json` and the same for IP.
+
+**Cost [inferred]:** P1's stubs plus six frame stubs (the frames are entries of rare functions except the terrain lookup and the flush), two QPC reads per record (~0.5-2k records/s), one 100-500 byte copy per sim W1 (~100/s) and one lot walk per sim lot build (0.1-0.2/s): well under 1 ms/s of sim time, the same order as the quantity being measured; the report's check 3 includes our own bookkeeping, so it overstates design B slightly.
+
+**Effort (hours, Claude with Rodney):** this build ~1.5 h; the two runs ~25 min of game time plus reading; if check 1 still fails, one more frame per remaining family ~10-20 min each.

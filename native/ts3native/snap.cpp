@@ -35,7 +35,7 @@
 // (SpDoorMsg, contract in docs/94 "P3 build status"); invalidated at the world epoch, lot events and build/buy exit.
 
 static_assert(offsetof(Ts3nCounters, spReady) == 0x20C0 && offsetof(Ts3nCounters, spMis) == 0x2138 &&
-              offsetof(Ts3nCounters, spDoor) == 0x2180 && sizeof(Ts3nCounters) == 0x2198, "counters v47 layout (docs/registry.md)");
+              offsetof(Ts3nCounters, spDoor) == 0x2180 && offsetof(Ts3nCounters, snSrc2) == 0x2198, "counters v47 layout (docs/registry.md)");
 enum { SP_R, SP_GCORE, SP_GHC, SP_BNM, SP_GRID, SP_BLEND, SP_TUNE, SP_LOTS, SP_IN };
 static const char* const kSpName[SP_IN] = {"R", "Gcore", "Gtiles", "bnm", "grid", "blend", "tune", "lots"};
 static const int kSpTile = 64, kSpTileMax = 64;  // cells per tile side; tiles per side kept in the dirty bitmap
@@ -903,4 +903,32 @@ static bool ApplySnapImages(const wchar_t* ini) {
     Log("%s route snapshot images: Mode=%ld CutMs=%lu AuditEvery=%lu CapMB=%ld (P1 sites: %ld own, %ld shared, %ld skipped)",
         part ? "PART" : "OK  ", k.spMode, g_spCutMs, g_spAuditEvery, g_spCapBytes >> 20, k.snHooks, k.snShared, k.snSkipped);
     return true;
+}
+
+// P1b (routesnap.cpp, docs/94 §15): one timed canonical copy of lot `key` from the live table on the sim thread (at a route
+// START after a sim LotGraph_Build); the rebase copy cost of design B. Returns the image bytes, 0 = not in the table,
+// -1 = fault. Keeps no image, and P3's own image counters stay as they were.
+static LONG SpProbeLotCopy(u64 key, LONG* us) {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG kbMax = k.spKBMax, faults = k.spFaults;
+    DWORD world = 0, p = 0;
+    if (!PvRead(g_spWorldSlot, &world) || !world || !PvRead((const u8*)(uintptr_t)world + 0x95C, &p) || !p) return 0;
+    const int n = SpLotTable((const u8*)(uintptr_t)p, g_spB2);
+    const SpLotRef* refs = (const SpLotRef*)g_spB2.p;
+    int i = 0;
+    while (i < n && refs[i].key != key) i++;
+    LONG r = 0;
+    if (i < n) {
+        LARGE_INTEGER t0, t1, f;
+        QueryPerformanceCounter(&t0);
+        SpImg* m = SpBuildLot(refs[i].node);
+        QueryPerformanceCounter(&t1);
+        QueryPerformanceFrequency(&f);
+        *us = (LONG)((t1.QuadPart - t0.QuadPart) * 1000000 / f.QuadPart);
+        r = m ? (LONG)m->size : -1;
+        SpImgRel(m);
+    } else if (n < 0) r = -1;
+    k.spKBMax = kbMax;
+    k.spFaults = faults;
+    return r;
 }

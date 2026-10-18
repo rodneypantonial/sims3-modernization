@@ -1006,6 +1006,12 @@ rpc.exports = {
         'spFullBuilds', 'spVersionsLive', 'spImgLive', 'spKB', 'spKBMax', ...n('spCopies', 8), ...n('spAudits', 8), ...n('spMis', 8),
         'spAuditUs', 'spAuditMaxUs', 'spLots', 'spTiles', 'spDirtyOver', 'spKeyMapFull', 'spPendingAtCut', 'spDeferredAtCut',
         'spFaults', 'spCapOff', ...n('spDoor', 6));
+      // 0.27.0: [RouteSnap] P1b frames and design B records (+0x2198..0x2767, 372 fields; docs/94 §15, snap-counters-report.ts).
+      // snSrc2_<row>_<source - 5> (platform, user tool, tree init, terrain, road plan, flush, drain); snRec_<kind> (routesnap.cpp RK_*)
+      if (c.readS32() >= 48) f.push(...n('snSrc2', 133, 7), 'snCacheFill', ...n('snFrameCalls', 6), ...n('snRec', 12),
+        ...n('snRecSec', 8), 'snRecMaxSec', 'snRecUs', 'snCloneUs', 'snCloneN', 'snCloneBytesK', 'snCloneMaxBytes', 'snCloneFault',
+        'snLotCopyN', ...n('snLotCopyUs', 8), 'snLotCopyMaxUs', 'snLotCopyMaxKB', 'snLotCopyFault', ...n('snUa2Key', 64),
+        ...n('snUa2Next', 64), ...n('snUa2N', 64), 'snUa2Other');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

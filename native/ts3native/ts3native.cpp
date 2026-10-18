@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.26.0"
+#define TS3NATIVE_VERSION "0.27.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2150 int32 (v47).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2522 int32 (v48).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -883,8 +883,36 @@ struct Ts3nCounters {
     LONG spFaults;                   // +0x2178, image builds stopped by a fault or a shape cap (old image kept)
     LONG spCapOff;                   // +0x217C, 1 = switched off at CapMB
     LONG spDoor[6];                  // +0x2180, door channel: messages, lots filled, doors, invalidations, protocol errors, spare
+    // v48 (0.27.0): [RouteSnap] Count=1 P1b (routesnap.cpp, docs/94 §11.6-§11.7, §15): attribution frames, design B records.
+    // P1b sources (SRC_* 5..11): platform refresh 0xB57F20, user tool TryDrop 0xD442B0, tree init 0x948F30 (call 0x95EFF2),
+    // lazy terrain 0x834B80, off-screen road plan 0xC7BF70, deferred flush 0x666A40, design D drain (discourage.cpp).
+    // From v48 the v46 caller table snUaKey/snUaN/snUaOther stays 0 (replaced by snUa2*), and snUnattributed leaves out
+    // the P1b sources and W6 cache fills. Records (design B, one per logical change, route worker excluded): W1, W2, W3,
+    // W5, grid add, grid remove, high-cost add, high-cost remove, R bit 7, lock-key ICs 0-3, portal field ICs 12-15,
+    // suppressed inside a rebase IC frame (portal 4-11, build/buy exit 22, world 29-33).
+    LONG snSrc2[19][7];              // +0x2198, sim leaf hits by P1b source (row SL_*, column source - 5)
+    LONG snCacheFill;                // +0x23AC, W6 sim hits with no source open (lazy polygon cache fills, not input changes)
+    LONG snFrameCalls[6];            // +0x23B0, sim entries of the six P1b frame sites (shared sites count, frame only when ours)
+    LONG snRec[12];                  // +0x23C8, design B records by kind (11 = suppressed inside a rebase IC frame)
+    LONG snRecSec[8];                // +0x23F8, 1-s buckets by records: 0, 1-250, 251-500, 501-1000, 1001-2000, 2001-5000, 5001-10000, >10000
+    LONG snRecMaxSec;                // +0x2418, most records in one second since start (loads included)
+    LONG snRecUs;                    // +0x241C, time in the record bookkeeping (lock, bucket), microseconds summed
+    LONG snCloneUs;                  // +0x2420, sim W1: footprint clone-equivalent copy (0x44 + level 0 cache + polygons), us summed
+    LONG snCloneN;                   // +0x2424
+    LONG snCloneBytesK;              // +0x2428, bytes copied / 1024
+    LONG snCloneMaxBytes;            // +0x242C
+    LONG snCloneFault;               // +0x2430
+    LONG snLotCopyN;                 // +0x2434, timed canonical lot copies (lot of a sim LotGraph_Build, copied at the next START)
+    LONG snLotCopyUs[8];             // +0x2438, by time: <=100, <=250, <=500, <=1000, <=2000, <=5000, <=10000, >10000 us
+    LONG snLotCopyMaxUs;             // +0x2458
+    LONG snLotCopyMaxKB;             // +0x245C
+    LONG snLotCopyFault;             // +0x2460, faults or lot gone from the table
+    LONG snUa2Key[64];               // +0x2464, unattributed callers: leaf << 24 | return address (0xFFFFFF outside the exe)
+    LONG snUa2Next[64];              // +0x2564, next frame: first call-preceded exe address above the return slot (heuristic)
+    LONG snUa2N[64];                 // +0x2664
+    LONG snUa2Other;                 // +0x2764, keys past 64
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {47,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {48,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

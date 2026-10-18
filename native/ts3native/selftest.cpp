@@ -5624,7 +5624,10 @@ static void TestRouteSnap() {
                   offsetof(Ts3nCounters, snIcWrites) == 0x1FA4 && offsetof(Ts3nCounters, snGSite) == 0x2044 &&
                   offsetof(Ts3nCounters, snStartLots) == 0x205C && offsetof(Ts3nCounters, snFpEn) == 0x20A4 &&
                   offsetof(Ts3nCounters, snFrameFull) == 0x20BC && offsetof(Ts3nCounters, spReady) == 2096 * 4, "v46 layout");
-    static_assert(SN_N == 32 && sizeof(kSnStubs) / sizeof(kSnStubs[0]) == SN_N && SN_IC_N == 39 &&
+    static_assert(offsetof(Ts3nCounters, snSrc2) == 0x2198 && offsetof(Ts3nCounters, snRec) == 0x23C8 &&
+                  offsetof(Ts3nCounters, snLotCopyUs) == 0x2438 && offsetof(Ts3nCounters, snUa2Key) == 0x2464 &&
+                  offsetof(Ts3nCounters, snUa2Other) == 0x2764 && sizeof(Ts3nCounters) >= 0x2768, "v48 layout");
+    static_assert(SN_N == 38 && SN_F0 + 6 == SN_N && SRC_N2 == SRC_N + 7 && sizeof(kSnStubs) / sizeof(kSnStubs[0]) == SN_N && SN_IC_N == 39 &&
                   sizeof(kSnIcShims) / sizeof(kSnIcShims[0]) == SN_IC_N && SL_N == 19, "one stub per site and slot");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.snReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, snReady));
@@ -5633,7 +5636,7 @@ static void TestRouteSnap() {
     const DWORD savedSim = *sim;
 
     // off the sim thread: counted by class, no attribution
-    DWORD stk[64] = {};
+    DWORD stk[128] = {};  // the next-frame scan reads 32 words above a leaf's slot
     static u8 lotA[0x50], lotB[0x50];
     *(DWORD*)(lotA + 0x48) = 0x1234;
     *(DWORD*)(lotB + 0x48) = 0x5678;
@@ -5646,7 +5649,7 @@ static void TestRouteSnap() {
     // no source open: unattributed, keyed by the caller
     SnEnter(18, &stk[20]);
     assert(k.snLeaf[SL_APPLYLOT][0] == 1 && k.snSrc[SL_APPLYLOT][SRC_NONE] == 1 && k.snUnattributed == 1 &&
-           k.snUaKey[0] == 0x00ABCDEF && k.snUaN[0] == 1);
+           k.snUa2Key[0] == (LONG)(SL_APPLYLOT << 24 | 0x00ABCDEF) && k.snUa2N[0] == 1 && k.snUaKey[0] == 0);
     // IC frame: writes inside it count for that IC; the leave restores the return address
     stk[40] = 0x1111;
     SnIcEnter(4, &stk[40]);  // AddPortal
@@ -5890,6 +5893,155 @@ static void TestSnapImages() {
     memset(&k.spReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, spReady));
 }
 
+// --- [RouteSnap] P1b (routesnap.cpp, docs/94 §15): frames, drain, cache fills, caller keys, records, clone and lot copy ---
+static ULONGLONG g_snFakeMs;
+static ULONGLONG WINAPI SnFakeNow() { return g_snFakeMs; }
+static __declspec(noinline) DWORD SnRetHere() { return (DWORD)(uintptr_t)_ReturnAddress(); }
+
+static void TestRouteSnapP1b() {
+    Ts3nCounters& k = ts3native_counters;
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    memset(&k.snReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, snReady));
+    SnTextInit();  // this test's own code section
+    t_sn.n = 0;
+    t_sn.objDepth = 0;
+    DWORD stk[128] = {};
+
+    // each P1b frame at our own stub: a leaf inside it counts for that source; the leave restores the return address
+    for (int i = SN_F0; i < SN_N; i++) {
+        g_snJmp[i] = (void*)1;
+        stk[40] = 0x9000 + i;
+        SnEnter(i, &stk[40]);
+        assert(t_sn.n == 1 && stk[40] == (DWORD)(uintptr_t)SnLeaveThunk && k.snFrameCalls[i - SN_F0] == 1);
+        SnEnter(13, &stk[20]);  // UpdateObjectFootprintCore
+        assert(k.snSrc2[SL_FPCORE][kSn[i].arg - SRC_N] == 1 && SnLeave(&stk[40]) == 0x9000u + i && t_sn.n == 0);
+        g_snJmp[i] = NULL;
+    }
+    assert(k.snUnattributed == 0);
+    // a site another stub owns (no trampoline of ours): counted, no frame
+    stk[40] = 0x9999;
+    SnEnter(SN_F0 + 5, &stk[40]);
+    assert(t_sn.n == 0 && stk[40] == 0x9999 && k.snFrameCalls[5] == 2);
+    // design D drain: wins over an open IC frame
+    g_discDraining = true;
+    SnIcEnter(4, &stk[40]);
+    SnEnter(13, &stk[20]);
+    assert(k.snSrc2[SL_FPCORE][SRC_DRAIN - SRC_N] == 1 && k.snIcWrites[4] == 0 && SnLeave(&stk[40]) == 0x9999);
+    g_discDraining = false;
+    // W6 with no source: a cache fill, not unattributed
+    SnEnter(4, &stk[20]);
+    assert(k.snCacheFill == 1 && k.snSrc[SL_W6][SRC_NONE] == 1 && k.snUnattributed == 0);
+
+    // caller table: leaf, return address and next frame (the first call-preceded code address above the slot)
+    const DWORD here = SnRetHere();
+    assert(SnIsRet(here) && !SnIsRet(0x00ABCDEF) && !SnIsRet(0));
+    stk[20] = 0x00ABCDEF;
+    stk[25] = here;
+    SnEnter(15, &stk[20]);  // footprint remove 0x82A0C0
+    SnEnter(15, &stk[20]);
+    stk[25] = 0;
+    SnEnter(15, &stk[20]);
+    assert(k.snUnattributed == 3 && k.snUa2Key[0] == (LONG)(SL_FPREMOVE << 24 | 0x00ABCDEF) && k.snUa2Next[0] == (LONG)here &&
+           k.snUa2N[0] == 2 && k.snUa2Key[1] == k.snUa2Key[0] && k.snUa2Next[1] == 0 && k.snUa2N[1] == 1);
+    for (DWORD r = 0; r < 70; r++) { stk[20] = 0x500000 + r; SnEnter(15, &stk[20]); }
+    assert(k.snUa2Other == 8 && k.snUa2N[63] == 1);
+    stk[20] = 0x01234567;  // outside the exe range of the game: 0xFFFFFF
+    memset(k.snUa2Key, 0, sizeof(k.snUa2Key) * 3);
+    SnEnter(15, &stk[20]);
+    assert(k.snUa2Key[0] == (LONG)(SL_FPREMOVE << 24 | 0x00FFFFFF));
+
+    // design B records: kinds, 1-s buckets with empty seconds, other threads, rebase suppression, IC records
+    g_snNowMs = SnFakeNow;
+    g_snRecSec = 0;
+    g_snFakeMs = 5000;
+    static u8 fp[0x44], lv[0x24], poly[2][16], verts[2][24];
+    *(u8**)(fp + 0x38) = lv;
+    *(u8**)lv = poly[0];
+    *(u8**)(lv + 4) = poly[0] + 32;
+    for (int i = 0; i < 2; i++) { *(u8**)poly[i] = verts[i]; *(u8**)(poly[i] + 4) = verts[i] + 24; }
+    stk[21] = (DWORD)(uintptr_t)fp;
+    SnEnter(0, &stk[20]);  // W1 apply insert: a record and the clone-equivalent copy
+    assert(k.snRec[RK_W1] == 1 && k.snCloneN == 1 && k.snCloneMaxBytes == 0x44 + 0x24 + 2 * 16 + 2 * 24 && k.snCloneFault == 0);
+    for (int i = 0; i < 3; i++) SnEnter(1, &stk[20]);  // W2
+    g_snFakeMs = 8200;
+    SnEnter(2, &stk[20]);  // W3: closes second 5 (4 records), seconds 6 and 7 had none
+    assert(k.snRec[RK_W2] == 3 && k.snRec[RK_W3] == 1 && k.snRecSec[1] == 1 && k.snRecSec[0] == 2 && k.snRecMaxSec == 4);
+    SnEnter(13, &stk[20]);  // UpdateObjectFootprintCore: reaches W1/W2, not a record itself
+    SnEnter(4, &stk[20]);   // W6: not a record
+    LONG sum = 0;
+    for (int i = 0; i < RK_N; i++) sum += k.snRec[i];
+    assert(sum == 5);
+    simTid = 0;  // another thread (not the route worker): a record, no clone
+    SnEnter(0, &stk[20]);
+    assert(k.snRec[RK_W1] == 2 && k.snCloneN == 1);
+    simTid = GetCurrentThreadId();
+    stk[40] = 0x7777;
+    SnIcEnter(22, &stk[40]);  // OnExitBuildBuy: a rebase, its nested records are suppressed
+    SnEnter(1, &stk[20]);
+    assert(k.snRec[RK_SUPPRESSED] == 1 && k.snRec[RK_W2] == 3 && SnLeave(&stk[40]) == 0x7777);
+    SnIcEnter(12, &stk[40]);  // SetPortalCost: an inline record from the slot shim
+    SnLeave(&stk[40]);
+    SnIcEnter(2, &stk[40]);   // FootprintRemoveLockKey
+    SnLeave(&stk[40]);
+    assert(k.snRec[RK_PORTAL] == 1 && k.snRec[RK_LOCKKEY] == 1);
+    g_snFakeMs = 9000;
+    SnEnter(5, &stk[20]);  // W6 only: no record, no bucket change
+    assert(k.snRecSec[1] == 1);
+    SnEnter(21, &stk[20]);  // grid remove: closes second 8
+    assert(k.snRecSec[1] == 2 && k.snRec[RK_GRIDREMOVE] == 1);
+    stk[21] = 0x10;  // unreadable footprint
+    SnEnter(0, &stk[20]);
+    assert(k.snCloneFault == 1 && k.snCloneN == 1 && k.snRecUs >= 0);
+    g_snNowMs = GetTickCount64;
+
+    // rebase copy: the lot of a sim LotGraph_Build, timed at the next START; a lot gone from the table is a fault
+    SfSetup(13);
+    g_snCopyPending = false;  // TestSnapImages' fake steps leave one
+    DWORD* s = SfSlot();
+    s[1] = (DWORD)(uintptr_t)(g_sf.nodes[2] + 0x10);
+    SnEnter(12, s);  // W4 (counted here; with [RouteGate] on its stub calls SnEnter the same way)
+    assert(g_snCopyPending && g_snCopyKey == 0x102);
+    s = SfSlot();
+    s[0] = 0x8888;
+    SnIcEnter(SN_IC_START, s);
+    assert(!g_snCopyPending && k.snLotCopyN == 1 && SnLeave(s) == 0x8888);
+    LONG n = 0;
+    for (int i = 0; i < 8; i++) n += k.snLotCopyUs[i];
+    const LONG kbMax = k.spKBMax, faults = k.spFaults;
+    g_snCopyPending = true;
+    SnLotCopyProbe();
+    assert(n == 1 && k.snLotCopyN == 2 && k.spKBMax == kbMax && k.spFaults == faults && k.snLotCopyMaxKB >= 0);
+    g_snCopyKey = 0x999;
+    SnLotCopyProbe();
+    assert(k.snLotCopyFault == 1 && k.snLotCopyN == 2);
+    SfTeardown();
+
+    // live: a frame row on a dummy with the same prologue; the frame is popped by the leave thunk on return
+    u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(code);
+    static const u8 kFn[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0xB8, 0x2A, 0x00, 0x00, 0x00, 0x8B, 0xE5, 0x5D, 0xC3};
+    memcpy(code, kFn, sizeof(kFn));  // push ebp; mov ebp,esp; and esp,-16; mov eax,42; mov esp,ebp; pop ebp; ret
+    assert(SnInstallAt(SN_F0, (DWORD)(uintptr_t)code, 0) == 1 && g_snJmp[SN_F0]);
+    const LONG f0 = k.snFrameCalls[0];
+    assert(((int(__cdecl*)())code)() == 42 && k.snFrameCalls[0] == f0 + 1 && t_sn.n == 0);
+    g_snJmp[SN_F0] = NULL;
+    VirtualFree(code, 0, MEM_RELEASE);
+
+    printf("routesnap P1b: %d frames, drain, cache fill, 64-key caller table, %d record kinds with 1-s buckets and suppression, "
+           "clone-equivalent copy, rebase lot copy ok\n", SN_N - SN_F0, (int)RK_N);
+    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
+    g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
+    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
+    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_rtSimTidSlot = savedSim;
+    g_snRecSec = 0;
+    t_sn.n = 0;
+    memset(&k.snReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, snReady));
+}
+
 int main() {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
@@ -5944,6 +6096,7 @@ int main() {
     TestProbeValues();
     TestRouteSnap();
     TestSnapImages();
+    TestRouteSnapP1b();
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();
