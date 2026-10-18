@@ -225,7 +225,7 @@ Figures were converted 2026-10-18 from the older coarse "d" unit.
 | P3 | Snapshot H: cut, images, versions, audit; no search yet (`[RouteSnap] Enabled=0 Mode=0` audit-only); steerro-test K1, K2, K5; (2026-10-18) world-level images of §8.2: R, footprint grid table, G with high-cost tiles and `blockedNodeMap`, blend layer 0 and tuning | build ~1.5-2 h, runs 2-4 jobs ~30-60 min, fixes ~1-2 h; total ~3-5 h | **G3:** 0 audit mismatches on BP/IP/SV, travel and Edit Town, **including** the R image against live R (both docs/108 sums plus a bit-7 hash), the grid table and the G tiles; cut cost ≤ 2 ms/s BP; memory ≤ 64 MB; 0 crashes. A miss here stops the plan before any search work |
 | P4 | Search on the copy, shadow only (`Mode=1`): G materialiser or R search; steerro-test K3, K4 | G: build ~1-2 h, shadow runs ~30-60 min, fix rounds ~2-4 h; total ~4-8 h. R adds ~6-10 h | **G4:** ≥ 10k shadow compares per world, M3 = 0, M2 = 0 (G) or explained (R), M4 < 5%, worker job time ≤ the game's plan time |
 | P5 | Answers taken (`Mode=2`) for `ReplanFromPosition`, the A10 order; in-load A/B | build ~30-60 min, daytime check ~30 min + one clean-night A/B, fixes ~1 h; total ~2-3 h + 1 night | **G5 (no-regression gate, PLAN.md offload goal):** sim keyed waits not above off (the A10 failure mode: `wait-ab.ts` per site), it/s not down more than ~2% vs off on BP and IP, 0 crashes, 0 new sim-thread waits, 0 audit mismatches; else stop and keep the build off |
-| P6 | Widen to `PlanFromPoint`, `Replan`, `Plan`; soak, save matrix, travel; release notes | build ~1 h, release checklist queue ~5-6 h unattended, fixes ~1-2 h; total ~2-3 h + 1-2 nights | **G6:** release checklist (`queues/async-release.json` pattern) passes with the snapshot on |
+| P6 | Widen to `PlanFromPoint`, `Replan`, `Plan`; soak, save matrix, travel; release notes | build ~1 h, release checklist queue ~5-6 h unattended, fixes ~1-2 h; total ~2-3 h + 1-2 nights | **G6:** release checklist (`queues/async-release.json` pattern, drafted as `queues/snap-release.json`, §20) passes with the snapshot on |
 
 Totals: **option G ~13-21 h hands-on + 2-3 clean nights (~2-4 working days calendar)**, **option R ~19-31 h + nights**. The first stop points are cheap: G1 (~2 h in) shows whether the writer layer is closed, G3 (~6-10 h in) whether sync holds live, before any search is written.
 
@@ -549,7 +549,7 @@ Every ts3native stub whose code can run inside the search must test `t_snap.runn
 | `steerro.cpp` | W1-W6, QL, tripwires T4/T-S7 | pass through (the clone writes are not game data, and the sim's S2 clone must not see a QL hold) |
 | `values.cpp` (`[ProbeValues]`) | 43 sites incl. `0x82C7AD`, `0x63257E`, `0x632595`, `0x64F4D3`, `0x6733C0`, `0x670510` | pass through, except `0x64F4D3`, which replays (§12.5) |
 | `routesnap.cpp` | writer leaves, G-build sites, `World_FireEvent` | leaves -> `workerDirty`; `World_FireEvent` from a clone run is a tripwire (`snCloneEvent`, M4 `event`): docs/92 finds no event other than 59, and 59 goes through `0x791C00` |
-| `verify.cpp`, `rtsites.cpp`, `lotfd.cpp`, `slotro.cpp`, `discourage.cpp` | any of their sites hit from the worker | pass through |
+| `verify.cpp`, `rtsites.cpp`, `lotfd.cpp`, `slotro.cpp`, `discourage.cpp` | any of their sites hit from the worker | pass through (corrected 2026-10-18, §17.4 D1: except the `rtsites.cpp` #1 and #5 worker guards and `[HeightCache]`'s `0xC2A570` in-flight count, which keep acting) |
 | `InvokeHook` (managed proxy) | — | a call from a clone run is a tripwire (`snCloneManaged`, M4 `managed`); it is still served so the game does not hang |
 
 ### 12.5 Answers and the handshake
@@ -632,13 +632,13 @@ If §11 picks per-footprint records instead of game-layout clones, the materiali
 
 ### 12.10 Open risks
 
-1. **Write set not proven live** (U1, docs/113, not run). A global written through a computed address would not be redirected, so the sim and the worker would race on it. The shadow would show this as M2/M3 noise, not as a crash, and the cause would be hard to find. Run U1 before P4 runs.
-2. **Live non-routing reads without `+0x918`.** Today's async job holds `+0x918` for the whole job. The clone run holds no live lock while it reads the world manager lot list, Lot objects (floor heights `Lot+0x290`, partitions `Lot+0x298`), the object service, physics and terrain. Those reads were never under `+0x918`, but the job's hold kept sim routing writers out at the same time. Writers that update a Lot object and its routing data together could now be seen half-done (the K4 guard page does not cover non-routing memory). Edit Town and travel are covered by the epoch check (I-94-69).
+1. **Write set not proven live** (U1, docs/113, not run). A global written through a computed address would not be redirected, so the sim and the worker would race on it. The shadow would show this as M2/M3 noise, not as a crash, and the cause would be hard to find. Run U1 before P4 runs. (BP answered 2026-10-18, docs/113 §7.2: 24 sim-thread plans write one address outside docs/101 §2.2, `0x114C900`, the shared empty hash-table bucket array; the store is 0 over 0, so no redirect, no atomic and no new thunk. U3: `0x66AB70` never ran. Still open: IP and the worker thread.)
+2. **Live non-routing reads without `+0x918`.** Today's async job holds `+0x918` for the whole job. The clone run holds no live lock while it reads the world manager lot list, Lot objects (floor heights `Lot+0x290`, partitions `Lot+0x298`), the object service, physics and terrain. Those reads were never under `+0x918`, but the job's hold kept sim routing writers out at the same time. Writers that update a Lot object and its routing data together could now be seen half-done (the K4 guard page does not cover non-routing memory). Edit Town and travel are covered by the epoch check (I-94-69). (Answered 2026-10-18 in §17: guards D1-D3 for the seven changing reads, M5 classing D5.)
 3. **Order preservation** (§12.8 item 2). Any reordering in the materialiser shows up as M1/M1-tie at a low rate, which is easy to misread as real ties.
 4. **Stamp persistence** (I-94-65). If nodes outlive a search inside cells, a stamp scheme other than the per-working-copy one would give wrong state. The design assumes they do.
 5. **Door replay misses.** These happen only when the paths already differ, so a high `door-miss` rate means the data differs. It is a symptom, not a cause; the logged portal ids point to the lot.
 6. **Shadow sampling.** Skipping the shadow while other jobs are queued lowers the compare count. Reaching 10k per world may take longer runs, or `ShadowEvery=1` with the worker's spare time.
-7. **`Mode=2` path validity** (I-94-66): blocker records and the undecoded node fields have not been checked for pointers into the routing world.
+7. **`Mode=2` path validity** (I-94-66): blocker records and the undecoded node fields have not been checked for pointers into the routing world. (Answered 2026-10-18 in §17.5: no pointer in any field the plan writes [verified]; K5 still closes it.)
 8. **Hook sharing.** T1 inside `[RouteGate]`'s trampoline and the door replay inside `[ProbeValues]`'s `0x64F4D3` stub each depend on another module's stub layout. Both need selftests and docs/68 rows in the commit that builds them.
 9. **Quadtree count drift (#3).** Harmless only while I-101-3 holds.
 
@@ -742,7 +742,7 @@ Built 2026-10-18, offline only; not run in the game. Code: `native/ts3native/sna
 | `20` | invalidate all |
 | `21` / `22` | query (low / high): answer 1 when the native table of that lot is valid in the current native epoch |
 
-Adapter for ts3fixes (not built; ~30-60 min on the managed side): at a route START, for each lot it mirrors, query `21`/`22`. On 0 it calls `DoorMirror.GetLotDoors(lot, out epoch)`; when the answer is not null it sends `1`, `2`, then per record `3`-`16`, then `17`. A null answer sends nothing, so the lot stays invalid. The native side invalidates at the world epoch and at the build/buy exit IC; ts3fixes keeps its own `Invalidate` for `ImportContent`. P4's native reader `SpDoorFind(lot, owner id)` answers only for a valid lot of the current epoch. An owner id with no record is unknown and takes the guard path, never Anybody (I-105-32).
+Adapter for ts3fixes (built 2026-10-18, offline only; mapping and tests in docs/105 §10.5 "Native binding"; differences: it sends `16` once per lot right after `2`, and on a 0 answer it drops its own cached lot before the read): at a route START, for each lot it mirrors, query `21`/`22`. On 0 it calls `DoorMirror.GetLotDoors(lot, out epoch)`; when the answer is not null it sends `1`, `2`, then per record `3`-`16`, then `17`. A null answer sends nothing, so the lot stays invalid. The native side invalidates at the world epoch and at the build/buy exit IC; ts3fixes keeps its own `Invalidate` for `ImportContent`. P4's native reader `SpDoorFind(lot, owner id)` answers only for a valid lot of the current epoch. An owner id with no record is unknown and takes the guard path, never Anybody (I-105-32).
 
 **Checks [offline]:**
 
@@ -767,7 +767,7 @@ The fake world's writers are stand-ins with the game's layouts (only the rasteri
 - The per-lot strategy (design agent) plugged into `SpLotStrategy`.
 - The cut moves into the async START handshake with the request's lot set, and the START forces first use, `ApplyPendingUpdates` and the deferred flushes.
 - The shoreline trees, if the G search reads them.
-- The ts3fixes door adapter above.
+- The ts3fixes door adapter above is built (docs/105 §10.5); P4 adds the reader and the request's lot set.
 - The search on the copy, and K3/K4.
 
 Effort: this build took about 3 h of session time. Left in P3: the two audit jobs (2 x 10 min) and their report.
@@ -936,6 +936,263 @@ Information lines (no longer gates): STARTs/s, known dirty lots per START p95, w
 **Cost [inferred]:** P1's stubs plus six frame stubs (the frames are entries of rare functions except the terrain lookup and the flush), two QPC reads per record (~0.5-2k records/s), one 100-500 byte copy per sim W1 (~100/s) and one lot walk per sim lot build (0.1-0.2/s): well under 1 ms/s of sim time, the same order as the quantity being measured; the report's check 3 includes our own bookkeeping, so it overstates design B slightly.
 
 **Effort (hours, Claude with Rodney):** this build ~1.5 h; the two runs ~25 min of game time plus reading; if check 1 still fails, one more frame per remaining family ~10-20 min each.
+
+### 15.1 Polygon cache layout (I-94-72)
+
+> **Changes 2026-10-18:** new subsection. Static only (disassembly of the Steam 1.67 exe plus one emulator run); no game run, no code change. Answers I-94-72 and explains the live P1b result: the clone-equivalent copy faulted 647 times out of 39,132 (1.7%, `snCloneFault`). Ledger: docs/51 §79 (I-94-120 to I-94-127).
+
+**Who has a cache [verified].** Only footprints built by the middle constructor `0x80EED0` (outer vtable `0x1020AE8`) have one; that is every concrete class in docs/82 §3.1 except the box footprint `0xFEAE08`. Their vtable slot `+0x70` is `Footprint_EnsureAllPolygons 0x80E610`. The box class (constructors `0x80B3C0`, `0x620C80`, on the base constructor `0x807A20` only, 0x4C-byte object) has slot `+0x70` = an empty `ret` (`0xC0FD60`) and stores its box as four floats at `+0x38`, `+0x3C`, `+0x40`, `+0x44` (`0x80B451..0x80B46B`), flags at `+0x48`/`+0x49`. The lot table entry holds two such boxes at `+0x84`/`+0x88` (`LotTable_InitLotEntry 0x630CF0`, allocated with tag `0xFEAF90`, size 0x4C).
+
+**Layout [verified at the addresses given].**
+
+| Where | Field | Evidence |
+|---|---|---|
+| footprint `+0x38` | pointer to the level entry array, 0 if the allocation failed | `0x80EEF0` zeroes it, `0x80EDC0` fills it |
+| footprint `+0x3C` | level count n (1 or 3; equals vtable slot 0: `0x619EF0` returns 1, `0x83F5F0` returns 3) | `0x80EE48`, `0x80EEB8` |
+| array | n = 1: one 0x24-byte block from a pool free list (`0x1165D48`); n > 1: `GeneralAllocator_Memalign` of n * 0x24, align 4 | `0x80EDC0` |
+| entry `+0x00/+0x04/+0x08` | polygon vector begin, end, capacity (16-byte elements) | `0x80E716..0x80E749`, `0x806700` |
+| entry `+0x0C` | allocator name pointer (`0x1020AA0` after construction) | `0x80EF1E` |
+| entry `+0x10..+0x1C` | bounds, four floats: zeroed by the build, then `+0x18 = +0x10`, `+0x1C = +0x14` and grown over the polygons by `0x676EB0` (bounds slot `+0xFC 0x80E570`); min x, min z, max x, max z order [inferred] | `0x80E5E2..0x80E5F1`, `0x80E57D..0x80E59A` |
+| entry `+0x20` | valid byte: 0 = not built or invalidated, 1 = built **or build in progress** | `0x80E5BF`, `0x80E5CB`, `0x80E0C8`, `0x80F6F9` |
+| polygon element `+0x00/+0x04` | vertex begin, end; vertex stride 8 bytes (x, z floats; count = (end - begin) >> 3) | `0x80E720..0x80E72B` (count passed to `0x7CE550`) |
+| polygon element `+0x08` | vertex capacity | `0x806700` (16-byte element) |
+| polygon element `+0x0C` | allocator name pointer (`0xFEBF4C` "Routing/PathPlan/FootprintPoly" from resize, `0x1020498` "Routing/Footprint" in the box path of `0x80CB40`) | `0x80673A`, `0x80CCB3` |
+
+**When it is built and cleared [verified].**
+
+- **Build** `Footprint_EnsureLevelPolygons 0x80E5B0(level)`: returns at once if the valid byte is set. Otherwise it sets the valid byte to 1 **first**, clears the polygon vector with `0x61EE20`, zeroes the bounds, then calls vtable `+0xF8` (polygon build; for `0xFEB848`/`0xFEB970` it forwards to `+0x100`, e.g. `0x80CB40`, which resizes the vector with `0x806700` and fills vertices) and `+0xFC` (bounds). `0x80E610` (slot `+0x70`) does the same for every level. Emulator: 300 cases, 100% block coverage of `0x80E5B0` and `0x61EE20` (spec run from the scratch directory, not committed): the build stub sees valid = 1 and an empty vector, every non-null vertex block is freed, the element `+0` words stay as they were, bounds end at 0, a valid entry makes no call.
+- **Clear** `0x61EE20` (vector of polygons): frees each element's vertex block with `EA_Free 0x4E3F70` and sets end = begin. It does not free the polygon array and does not null the element `+0` words (dangling, but outside [begin, end)).
+- **Invalidate** vtable `+0x18` `0x80E0B0`: sets the valid byte to 0 for all n levels and nothing else; the old polygons and vertex blocks stay allocated (stale) until the next build frees them.
+- **Install from outside** `0x80F6A0` (copy-assign through `0x80BA90`) and `0x80F710` (swap begin/end/capacity with the caller's vector): bounds, then valid = 1.
+- **Who builds on the sim path:** W1 itself. `LotQuadTree_ApplyInsert 0x665C50` calls slot `+0x70` at `0x665D36`, after its early exits and **after** the P1b detour point (the entry). Lazy readers (`0x80E690`, `0x80EF80`, `0x80F790`, steering `0x85FA50`, ten call sites in all) build one level on first use.
+
+**Copy recipe (design B clone, sim thread).**
+
+1. Read the outer vtable `[fp]`. If slot `+0x70` is not `0x80E610`, the object has no polygon cache: copy it flat (a box footprint is 0x4C bytes, so 0x44 is short by its flags) and stop. Never read `+0x38` as a pointer for such an object.
+2. Read n = `[fp+0x3C]` and the array `[fp+0x38]`. If the array is 0, copy the footprint with array 0 (`0x80E610` and `0x80E0B0` check for 0, `0x80E5B0` and the lazy readers do not, so such a clone must not reach them).
+3. Take the copy **after** the game's own build: hook W1 so the copy runs after `0x665D36` (or call slot `+0x70` yourself on the sim thread before copying; it is what W1 does next anyway). Then every level has valid = 1 and current polygons.
+4. For each level L < n, entry = array + L * 0x24. If the valid byte is 0 (only possible when step 3 was skipped), do not copy the polygons: they are stale. Either build first (step 3) or give the clone an empty vector with valid = 0, and then the clone must never be built on the worker, because the build reads the object model (`0x938B50`, `0x939560`, `0x935770` in `0x80CB40`).
+5. Copy the 0x24-byte entry, then give the clone its own polygon array: count = (end - begin) >> 4 elements of 16 bytes; for each element allocate its own vertex block of (end - begin) bytes, copy, and set begin, end, capacity = end in the clone. Keep each `+0x0C` allocator name word as it is.
+6. Allocate the clone's vertex blocks and polygon array with the game allocator (`EA_AllocTagged 0x4E3F90` with the same tag), not our own heap: any game code that clears the clone's cache frees vertex blocks with `EA_Free 0x4E3F70`. The clone's level array (n * 0x24 bytes) is ours and is freed by our code; do not take it from the n = 1 pool free list `0x1165D48`, which the game's footprint code owns (not shown to be thread-safe [inferred]).
+7. Point the clone's `+0x38` at its own array and keep `+0x3C`. Valid = 1 and an empty vector is a real built state (a build that produced no polygon, e.g. `0x80CB40` with no object), not an unbuilt one.
+
+**How to tell an unbuilt cache:** valid byte `+0x20` = 0. Begin = end alone does not mean unbuilt, and begin ≠ end with valid = 0 means stale (invalidated, polygons from the previous transform). On a thread other than the builder's, valid = 1 can also mean a build in progress (the byte is set before the vector is filled), so off the sim thread neither field proves a finished cache.
+
+**Likely cause of the 1.7% faults [inferred, I-94-125].** `SnCloneProbe` treats `[fp+0x38]` as the level array for every W1 argument. For a box footprint `0xFEAE08` that word is the box's min x as a float, so the probe reads 0x24 bytes and then two more pointers from an address made of float bits: a fault when unmapped, garbage copied (and counted as a success) when it hits mapped memory. Faults are therefore a lower bound on box hits. Less likely causes: an invalidated level is stale but still allocated, so it does not fault (I-94-123); a build racing on another thread frees vertex blocks the probe may read, but the freed heap memory normally stays mapped (I-94-126). Test: the next probe build checks slot `+0x70` before reading `+0x38` and counts W1 hits per outer vtable; if `snCloneFault` drops to 0 and the box count is at least 647, the cause is confirmed. Copy time from P1b is still a lower bound for design B: it did not build the cache and did not allocate (I-94-127).
+
+## 17. P4: non-routing live reads (I-94-69, I-94-66)
+
+> **Changes 2026-10-18:** new section. Static design only: no code, no game run. Sources: docs/101 §2.2 (pointer roots) and §7 (rooms, floor heights); docs/91 rows 3, 8-10, 14; docs/102 §4.1 and docs/106 §3 (engine sites that fired live); docs/60 §2.2 (closures #1-#10 of the async job); docs/88 §1-§2 (destroys); docs/38 C1 and `heightcache.cpp` (terrain graveyard); docs/108 §7 and §11.1 (rates). New static facts from capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67): the blocker record builder and both its call sites, the path's blocker getter, the node copy `0x819E10` and the subpath record setter `0x81A0E0` (§17.5). Ledger: docs/51 §71 (I-94-90 to I-94-98).
+
+### 17.1 Summary
+
+- **Twelve non-routing reads** sit in `Route_PlanLocked`'s closure (§17.2). Under option G the clone run reads them live, without the live `+0x918`. One needs a copy (lock-key sets, already §12.8 item 1). One is replayed (door answers, §12.5). Three are static after load or while the sim runs and are read live with no guard (world bounds and sea level, blend layer 0, floor heights). Seven change in play and **need a guard during the clone window**: lot index, world lot tree, Lot objects, room partitions, objects by id, physics quadtree, terrain cell shapes. None needs the sync fallback in normal play; the fallback stays for lazy lot builds (D4) and the cases already in §12.6.
+- **The guards exist already, for the async job** (docs/60 §2.2 closures #1, #2, #4, #5, #6, #7, #10). The §12 design switches most of them off for the clone run, in two ways: (1) §12.4.3 passes every `rtsites.cpp` stub through on the worker, which drops the worker-side `g_qtLock` hold (#1) and the `WM+0x228` hold (#5); (2) the sim-side closures key on job-live (`RgJobLive()` in `routegate.cpp`: `g_callerTid` set or `g_async.state == A_RUNNING` [verified source]), which is false after `J_DONE`, when the shadow runs (§12.4.2 step 2). So the shadow as designed would read the physics quadtree, the object hash, Lot objects and partitions with no guard, a crash risk the async job does not have today. **Design change (§17.4): the clone window counts as "live" for the non-routing closures only**, through `SnLive()` with an in-flight handshake, and the worker-side guards stay on in a clone run.
+- **Answers can differ between the live run and the shadow** for reasons that are not defects of the copy: Sims move (physics), objects are destroyed, the camera swaps terrain LOD shapes. §17.4 D5 counts each writer family between the live `Route_PlanLocked` entry and the end of the shadow; a mismatch with such a write in the window is M5 (stale), not M2.
+- **I-94-66 [verified for every field the plan writes]:** blocker records are 40-byte plain values (kind, two 64-bit ids, x, z, a level number), built by one function from two call sites and copied with `rep movsd`; route nodes and subpath records hold only scalars. A path built in a clone run holds no pointer into the routing world, only links to sibling paths of its own list (§17.5). K5 stays as the closing test.
+- **Effort:** +2-3 h on P4 (P4 (G) now ~10-16 h). docs/88 design G becomes a prerequisite of `Mode=2` (§17.4 D6).
+
+### 17.2 The reads
+
+"Window" = from the live `Route_PlanLocked` entry to the end of the shadow: the live job (mean 5.1-6.1 ms in BP, 10.6 ms in IP, docs/88 §4) plus the shadow (§12.4.2), at 38.3 / 19.1 route STARTs per second (§11.1).
+
+| # | Read in the search | Data, writer, thread | Rate in play | If read while it changes | Handling |
+|---|---|---|---|---|---|
+| N1 | World manager root `0x11ECBC4`: origin and bounds `WM+0xB4..+0xC4` (G cell index `0x66D850`, range test of `0xC6BAB0`); sea level `0xC61670` | world load | 0 [verified live, docs/108 §7 F-12, L10] | nothing | **live, static after load**; a new world moves the epoch (§12.6 `epoch`) |
+| N2 | Lot index: `World_LotLookup 0xC68990 -> WorldManager_LotGridLookup 0xC688A0` (42 sites in P, also cost mode 3), lot list `0xC68960` | `WorldManager_RebuildLotIndex 0xC68680` under `WM+0x228`, main or sim, lazily when `WM+0x1CC` is set (by `Lot_Load`, houseboat create, `World_RemoveLotCommon 0xA48CC0`, docs/109 §D) | rare: lot add, remove, move [not measured] | the rebuild swaps the vectors: freed memory (crash) or a lot not found (other answer) | **live under the docs/60 #5 worker-side `WM+0x228` hold**: a worker-only stub, so it covers a clone run once it is not passed through (D1). A lazy rebuild on the worker nests, as today |
+| N3 | World lot tree `WM+0x9C`: `WorldManager_FindLotById 0xC60D30` / `FindLotById 0xC62D40` -> `SceneNode_FindRecursive` (docs/102 §4.1 #18-20, fired live, docs/106 §3), from lot builds and room ids `0x635440` | lot load, houseboat create and delete, lot remove (sim) | rare | a relinked tree under the walk: crash | **live, writers drained** (D2: gate 15, saves, travel); world events `0x0D`/`0x0E` in the window give M5 |
+| N4 | Lot objects: key `+0x48/+0x4C`, flag `+0x4BC`, bounds `+0x148..`, houseboat corners `+0x134`, transform for `Lot_WorldToLocal2D 0xAB8540`; job start test `0xB01390`, floor helper `0xAB1F00` | lot load and create (`Lot_FinishLoad`, `0xACEB20`), houseboat sailing (`Lot_SetHouseboatParent 0xAB9C40`), lot remove and `Lot_dtor 0xAC1EB0` (sim). Streaming bytes `+0xC1/+0xC4` (main) are not search inputs [inferred] | 0 outside lot events and sailing | torn transform: another lot-local point (M2); freed Lot: crash | **live, static between lot events**; a sailing houseboat lot is already refused (§12.6 `unsupported`); lot create and remove drained (D2) [I-94-95] |
+| N5 | Floor heights `Lot+0x290` (`0xA8DF80` through `Lot_LevelAtPoint 0xAB78B0`, from `LotPlan_Inner`) | lot load; floor and terrain edits in build mode (`LotSetTerrainHeight` IC, floor tools) | not measured; none expected outside build mode | another level or height (M2); a resized level grid: crash | **live, static while the sim runs**: build/buy pauses the sim, so no route START happens during edits, and a window open at build entry closes in ms [inferred, I-94-94] |
+| N6 | Room partitions `Lot+0x298` (`PartitionManager_RoomAtPoint 0xB499D0` from `0x624780`; `0x635440` in lazy builds) | lot load and create; rebuild `0xB54B60` from `RoutingSystem_RebuildLotRouting 0x835110` (bulldoze, houseboat, lot save, `BuildRoutingData`); wall-graph edits (build mode) (sim) | **0 writes in 10 min, BP and IP** [verified live, docs/108 §7 U8] | a rebuild frees grid blocks: crash; a stale room id | **live, writers drained** (D2: gate 15 and saves wait for the window) |
+| N7 | Objects by id: `ObjectService_FindById 0x939560` (no lock, no AddRef; 15 sites in the job closure, docs/88 §1), component lookup `0x958560`: footprint owners, stairs, portal owners | create (lock-free insert, publish order verified, docs/60 #4); `ObjectService_DestroyById 0x939420`: hash erase (safe for a concurrent reader [verified, docs/88 §1]), then the last `Release` frees the object (not safe) (sim) | ~35 destroys/s in all; 1.0-1.2/s inside a job in BP, 0.15-0.3/s in IP [verified, docs/88 §2] | object freed under a raw pointer: crash; destroyed in the window but found by the live run: other answer (M5) | **hold a reference.** P4: a destroy in the window waits for it (docs/60 #4, extended by D2). Before `Mode=2`: docs/88 design G (park one reference, destroy now, release at a point with no job and no clone run) covers the window without a wait |
+| N8 | Physics loose quadtree: `Routing_PhysicsRangeQuery 0x83B3A0` (from `0x654CC0`, hierarchical planner) and `Routing_PhysicsRayVertical 0x6583E0` (from `0x6593F0`, the obstacle path that builds blocker records) | shape add `0x6823E0`, remove `0x682080`, move `0x6819B0` (through `PhysShape_SetTransform 0x6871C0`); sim thread only, other threads post messages (docs/33); no lock | every moving object, every tick [not counted per second; object event `0x0E` drives 73-84% of the 240-322 footprint rebuilds/s, §11.1] | reinsert under a query: crash or a missed shape; positions also move between the live run and the shadow (other answer) | **live under `g_qtLock`** (docs/60 #1). No copy (thousands of shapes, changed every tick) and no fallback: the async job reads it live today. D3: the sim's mutators take the lock always while P4 is armed. Mutations in the window give M5 when the plan called a physics reader |
+| N9 | Terrain height: `Terrain_GetHeight 0xC6A540`, `World_GetHeightAt 0xC6A250 -> WorldCellGrid_Raycast 0xC2A570` -> cell shape `cell+0x38` (~70 call sites; cost mode 3) | `WorldCellGrid_SetCellShapes 0xC2A840` on a terrain LOD change (main, no lock); terrain edits (build mode) | 64 swaps per 7 min in BP (~0.15/s) [measured, docs/60 #2] | use-after-free of the old shape (docs/38 C1); a height from another LOD shape [inferred equal, docs/91 §3.8] | **live**: `[TerrainGrave]` parks the swap's release while any ray is in flight on any thread (`g_tgInFlight`, counted in `[HeightCache]`'s `0xC2A570` stub, which the worker's rays also pass). That stub must stay active in a clone run (D1). A swap in the window gives M5 [I-94-96] |
+| N10 | Terrain blend layer 0 (`0xC6BAB0` from the cost modes; `[[WM+0x54]+0x0C]+0x2C`) | world load; reload pass `0xC62AC0` (main, a value copy, §9.4) | 0 in play [verified, §14 from the P1 data] | another weight (other answer), no free | **live, static after load**; a reload in the window gives M5 |
+| N11 | Lock-key sets through `fp+0x20` (on the object's footprint component, docs/101 §6) | the 4 lock-key ICs (sim, unlocked) | rare [not measured] | set reallocated under the read: crash; another door answer | **copy** (already §12.8 item 1: the working copy's footprints point at copied sets; design B records the IC values) |
+| N12 | Door permission: World event 59 through the script host `0x11D4BBC` (`0x791C00` from `0x64F4D3`) | managed, per Sim | 4.30 / 8.78 calls per plan [verified, docs/108 §7] | — | **replay** in `Mode=1` (§12.5); docs/105 mirror in `Mode=2`. Not new |
+
+Not reads of changing data: allocators and the three locked pools (docs/101 §2.2 #4-#6), component bit constants. `0xAC5832` (world object queries) was not reached in either world (docs/106 §3).
+
+### 17.3 Pairs a writer updates together (I-94-69)
+
+I-94-69 asks whether a writer that changes a Lot object and its routing data together can be seen half-done. Under G the routing half is the copy (the cut plus design B records up to the START sequence) and the non-routing half is live, so the question becomes: which pairs can the clone see from two different times?
+
+| Pair | Writer | Seen split? | Effect | Handled by |
+|---|---|---|---|---|
+| Lot index, lot tree + lot table, lot graph | lot add and remove, houseboat create and delete | yes, if the lot event lands after the cut | a lot found live but missing in the copy: the clone run starts a lazy `LotGraph_Build` on the copy | D2 drains the writers during the window; D4 trips on a lazy build in a clone run (M4 `lazy`, sync in `Mode=2`) |
+| Partitions + footprint room ids (`0x635440`) | `RebuildLotRouting 0x835110` | yes | stale rooms, or a freed grid | D2 (gate 15 waits for the window) |
+| Floor heights + floor footprints | build-mode edits, then `OnExitBuildBuy` | no in live mode (no START while building) [inferred, I-94-94] | — | build/buy exit is already a rebase and gate 14 |
+| Physics shape + object footprint | object move: `0x6871C0` (physics, live) and `UpdateObjectFootprintCore 0x8321F0` (copy, recorded) | yes: the footprint as of the START sequence, the shape as of the clone run | another obstacle answer; no crash | M5 through D5. The async job has the same skew today in a smaller window (footprint writers wait on its `+0x918`, physics writers do not) |
+| Object + footprint owner id | destroy | yes | owner not found in the shadow | D2 wait (P4), design G (P5); M5 |
+
+So I-94-69 resolves as: **no crash path once D1-D3 are in; time skew only, which D5 classifies.** The live verdict comes from the shadow runs (I-94-92).
+
+### 17.4 Design changes to §12
+
+- **D1. Pass-through exceptions (§12.4.3).** In a clone run these keep acting: the `rtsites.cpp` #1 reader stubs `0x6583E0`/`0x83B3A0` (take `g_qtLock`), the #5 worker stubs `0xC688A0` and `0x82C420` (take `WM+0x228`), and `[HeightCache]`'s `0xC2A570` in-flight count used by `[TerrainGrave]`. The §12.4.3 row "`rtsites.cpp` ... pass through" becomes "pass through except #1 and #5". The other `rtsites.cpp` sites (destroy, saves, debug frame, lifecycle) are sim-side and are not hit from the worker.
+- **D2. The clone window is "live" for the non-routing closures.** `SnLive()` = `g_snapRunTid != 0`. Rare sim-side writers use an in-flight handshake (the `[TerrainGrave]` pattern): the stub does an interlocked increment of `g_snNrIn`, then reads `SnLive()`; if live, it decrements and waits for the window to close (pumping, as `WaitAsyncDone` does); if not, it runs the original and decrements. The worker sets `g_snapRunTid` with an interlocked exchange and spins until `g_snNrIn` is 0 before its first read. Interlocked operations are full fences on x86, so a writer has either finished before the first clone read or waits [design, I-94-91]. Applied to 8 sites: `ObjectService_DestroyById 0x939420` (#4), gate sites 14 `0x835240` and 15 `0x835110` (#7), `Save_WritePackage 0xAAC110`, `IC_World_BuildRoutingDataImpl 0x78AE40` and `RoutingSystem_SaveLot 0x8361B0` (#6), and the travel/quit transition ICs `0xEC1180`/`0xEC11B0` (docs/60 §2.5 drain), which also empty the shadow queue. Job-live behaviour is unchanged; `SnLive()` is an extra condition.
+- **D3. Physics mutators lock always while P4 is armed.** With `[RouteSnap] Mode>=1` the #1 writer stubs (`0x6823E0`, `0x682080`, `0x6819B0`) take `g_qtLock` on every call, not only while a job runs, so the hottest writer needs no handshake. Cost: one uncontended critical section per shape update, tens of ns; contended only while the worker is inside one of the two physics readers [inferred, I-94-93; the existing `vfRtQtWaitUs` measures it].
+- **D4. Lazy-build tripwire.** `LotGraph_Build 0x63CB90` (owned by `[RouteGate]` site 3) and the insert path of `LotTable_GetOrInsert 0x62EAB0` count `snCloneLazy` when hit in a clone run and set `abort = lazy` (M4). The run is not cut short: the build writes only the copy (through T4) and reads Lot objects under D2. In `Mode=2` the job becomes `J_SKIPPED` and the plan runs sync. Expected 0 with design B's full clone [inferred, I-94-97].
+- **D5. Window counters and M5.** At the live `Route_PlanLocked` entry the job saves seven counters and reads them again at the end of the shadow: physics mutations (the #1 writer stubs), terrain swaps (`vfSwaps`), destroys (`0x939420`), lot index rebuilds (`0xC68680`, count-only today), world events `0x0D`-`0x10`, blend reloads (`0xC62AC0`) and lock-key IC calls. A family counts only if the plan called one of its readers (a per-job bitmask set by the N2, N7, N8 and N9 reader stubs on both runs). Each family that changed sets a bit in a new `nr` field of the §13 record (record `v` 2); `shadow-compare-report.ts` classes a mismatch with `nr != 0` as M5 and prints the bits.
+- **D6. `Mode=2` prerequisite.** Before P5 takes clone answers, docs/88 design G is built and tests `SnLive()` as well as job-live, so a destroy in the window parks a reference instead of waiting.
+
+**Fallbacks added to §12.6:** `lazy` (D4); a travel/quit drain during a shadow discards it (`epoch`). No other read needs the sync plan: N2-N10 are safe under D1-D3, and N11/N12 read no live data.
+
+**What D2 costs in a shadow run.** Destroys in the window wait for it. At 1.0-1.2 destroys/s inside jobs in BP and a window of one job plus one shadow, that is about the docs/88 job-wait cost again (7.8-8.8 ms per wait, ~8-9 ms/s of sim waits in BP) [inferred from docs/88 §4]. Shadow runs are correctness runs, not timing runs; the report prints `snNrWaitUs` so this cost is not read as a P4 result. Design G (D6) removes it.
+
+### 17.5 I-94-66: do paths built in a clone run point into the routing world?
+
+[verified, capstone on the Steam 1.67 exe, unless marked]
+
+- **Blocker records.** `0x64E7E0` builds one 40-byte record from eight by-value stack arguments and appends it with `rep movsd` (10 dwords). Its only callers are `0x62737F` (in `0x6271A0`, quadtree leaf entries) and `0x659597` (in `0x6593F0`, the physics vertical-ray obstacle path). Layout: `+0x00` kind (footprint slot `+0xC`: type byte `+0x35`, or 10 for class `0xFEAE08`); `+0x08` 64-bit footprint id (slot `+0x7C`: `fp+0x14/+0x18`); `+0x10` a 64-bit value (slot `+0x80`: `fp+0xC/+0x10`, stored by `UpdateObjectFootprintCore 0x8321F0` at `0x832397` and `0x8326EE` from its 64-bit third and fourth arguments; an id, not a pointer, since pointers are 32 bits here [meaning inferred]); `+0x18`/`+0x1C` the query point x and z; `+0x20` a level number (`(byte +0x32 & 0xF) - 4` of the query). The physics site passes its kind, zeros for both ids and `+0x20`, and two floats. `+0x04` and `+0x24` are never written or read (the getter `0x81D990`, path slot `+0x164`, reads `+0x00` and `+0x08..+0x20` only). `RoutingJob_Execute` copies the records into `path+0xD0` with `rep movsd` at `0x81C6D7`. **No pointer.**
+- **Route nodes.** `0x819E10` writes position, direction, `+0x20`, `+0x24`, `+0x28` (always 0: the local is zeroed at `0x819E9C` and never stored again) and flags `+0x2C` (from search-node word `+0x0E`, bits 0 and 1). It does read the routing world (`RoutingWorld_Get` at `0x819E23`, passed on to `0x819680`), which T4 serves as the copy in a clone run, but stores no pointer. The undecoded 64-byte search-node fields (docs/93 §4.3) are read by the builder and the splitter, not stored in the path.
+- **Subpath records.** `0x81A0E0` sets up a 64-byte record with `PathType` `+0x10`, object id `+0x18/+0x1C` and `PortalStartPos` `+0x20`, the three values `RoutingJob_Execute` copies into each `RoutingPathImp` (docs/93 §4.2). The splitter also reads world `+0x988/+0x98C` (ocean portal owner, an id).
+- **Pointers the path does hold:** its own node and blocker vectors, the sibling links (path slots `+0x78/+0x80`, other paths of the same private list) and its refcount. None points into the working copy.
+
+Verdict: a path built in a clone run stays valid after the working copy is rematerialised or freed, for every field `Route_PlanLocked` writes. The rest of the 0x190-byte object (constructor `0x8204B0` state, the options copy filled by the PlanCommon tail, which runs live) is not written in the clone run [inferred]. K5 (free the working copy, then walk the paths under the debug heap) stays as the closing test.
+
+### 17.6 Checks this adds
+
+| Check | Where | Pass |
+|---|---|---|
+| K4-NR: a fake sim thread runs the #1 mutators, `DestroyById`, gate 15 and a save entry against dummies while a clone run is armed | `TestRouteSnap` selftest | each writer either finished before the worker's first read or waited for the window; `g_snNrIn` 0 at disarm; no read of a freed dummy (debug heap) |
+| K5 (I-94-66) | steerro-test, offline | as I-94-66 |
+| Shadow: `snCloneLazy`, `snNrWaitUs`, the `nr` bits, M2/M3 with `nr = 0` | `bp-snap-shadow`, `ip-snap-shadow` | `snCloneLazy` 0; every M2/M3 either has `nr != 0` (then M5) or is explained |
+| `Lot_dtor 0xAC1EB0` hits with `SnLive()` set | count-only stub | 0 |
+
+### 17.7 Effort (hours, Claude with Rodney)
+
+| Work | Hours |
+|---|---|
+| D1 pass-through exceptions, D3 always-lock under P4 | 0.25-0.5 |
+| D2 `SnLive()` and the `g_snNrIn` handshake at 8 sim-side sites; the drain empties the shadow queue | 0.75-1 |
+| D4 tripwire, D5 window counters, record `v` 2 and the report's M5 rule | 0.5-0.75 |
+| K4-NR selftest, `Lot_dtor` count stub, docs/68 rows | 0.5-0.75 |
+| **Total added to P4** | **2-3 h** (P4 (G) now ~10-16 h) |
+
+docs/88 design G (D6) is costed in docs/88 and is needed only before `Mode=2`.
+
+### 17.8 Note 2026-10-18: pass 16 node heights (docs/99 §12.8)
+
+Post pass 16 `0x64C7C0` and its helper `0x64C580` give every planner node its real y inside `Route_PlanLocked` (docs/99 §12.8, I-99-50), so the clone run computes node heights on the worker from live data. The reads are the existing N1, N2, N4, N5 and N9, plus two that §17.2 did not list, both inside `World_GetHeightAt 0xC6A250` (and `0xC6A540` for water):
+
+| # | Read in the search | Data, writer, thread | Rate in play | If read while it changes | Handling |
+|---|---|---|---|---|---|
+| N13 | Foundation height `0xB06A10 -> 0xB066E0` (lot-local through `Lot_WorldToLocal2D 0xAB8540`), from pass 16 for every node | foundation edits in build mode [inferred] | none expected outside build mode [not measured] | another node y (M2) | **live, static while the sim runs**, as N5 [inferred, I-99-54] |
+| N14 | Water height `0xB793F0 -> 0xB74D10`, `0xB745A0` (world manager `0x11ECBC4`, `0x7CE4A0`, `0xC6A540`), from pass 16 | pond edits in build mode; ocean static [inferred] | none expected outside build mode [not measured] | another node y (M2) | **live, static while the sim runs** [inferred, I-99-54] |
+
+No new guard: both writers run only in build mode, like N5. A node y that differs between the live plan and the clone run with a terrain swap in the window is M5 through D5 (N9). The §13 example record shows y = -100; real records carry the pass 16 heights, and the compare keeps y (docs/99 §12.5).
+
+## 19. P5 prerequisites: door answers and mod guard (2026-10-18)
+
+Static design only: no code, no game run. Question: what `Mode=2` (P5, our clone answer taken, §12.5) needs for portal/door answers, which no longer have a live run to replay, and which mod checks of docs/104 must pass before `Mode=2` is allowed. Inputs: §12.4-§12.6, §14 (door channel), docs/105 (§2-§5 rules, §9.3 shadow, §10.5 door mirror), docs/104 and docs/107 §2 (mod guard, `[TypePatch]`), docs/103 §7, docs/108 §7 (event 59: 4.30 / 8.78 per plan BP / IP), docs/115 (`invcache`), docs/60 §2 (async proxy latency), docs/116 (go/no-go, gap group J). Ledger rows in docs/51 §74 (I-94-110 to I-94-118). Hours are Claude with Rodney (CLAUDE.md).
+
+### 19.1 Door answers in `Mode=2`
+
+In `Mode=1` the stub at `0x64F4D3` replays the live job's recorded answers (§12.5). In `Mode=2` the clone run is the only run, before `J_DONE`, with no live `+0x918` held, so each `World_FirePortalLockedQuery 0x791C00` call needs an answer from somewhere. Three options:
+
+| | (a) Native evaluator from the door mirror | (b) Proxy the managed callback to the sim thread | (c) Sync fallback for plans that ask |
+|---|---|---|---|
+| What | docs/105 §4.5: evaluate §2's rules natively from the door mirror (§14, docs/105 §10.5), the lot mirror and a per-plan Sim profile written by a `ScriptCore.Route` prologue; S-tier lots (privacy, turnstile, VIP door, apartment elevator) answered in the prologue or sent to "ask" | the stub calls `0x791C00` as the game does; the host delegate call is already proxied to the owner thread by the `0xD75FA0` detour (0.7.1) whenever an async job runs, and served at READY polls and blocking acquires (docs/60 §2) | the clone run aborts on its first event 59 ask (`J_SKIPPED`) and the collect runs the plan sync; only plans that ask nothing keep the clone answer |
+| Build (hours) | evaluator 2-3, prologue + Sim profile + channel codes 1-1.5, S-tier answers 1 (or 0 by sending those lots to "ask"), I-105-12 shadow patch 1 + 1-2 live jobs; **plus the full docs/104 guard** (§19.2) 5-8 and mod probes ~2: **~11-16 h** + 2-4 live jobs | stub branch, tripwire exemption, counters, selftest: **~1-1.5 h**; no extra live job (the P5 daytime check and the G5 night measure it) | ~0.5 h |
+| Coverage | all plans whose lots pass the guard; the rest fall to (b) per lot | **all `Mode=2` plans** | plans with 0 asks inside `Route_PlanLocked`: **not measured**. docs/108 gives only the mean (4.30 / 8.78). A Poisson spread with those means would leave 1.4% / 0.02% of plans with no ask; the real spread is lumpier (world legs and in-room plans ask 0, door-heavy house plans many), so the share is higher but unknown [inferred]. A plan cannot be classified before the run (asks are lazy), so every asking plan pays the clone run **and** the sync plan |
+| Correctness risk | **medium**: a reimplementation of 12 decisions (venue hours, greeted lists, 8 `OtherSimCanIgnorePrivacy` overrides, turnstiles, VIP rooms). Inputs verified static (I-105-7), equivalence open (I-105-12); a miss is a visible door bug (Sims walk through locked doors or stand at open ones). Correct only together with the mod guard | **low**: the game's own chain (vanilla or modded) answers the same lazy asks the live search would make, on the sim thread, as A10 does today. Answers read managed state at serve time, not cut time: the same skew A10 already has [inferred] | none for answers (the game plans); high waste |
+| Sim cost | removes the 121-151 dispatches/s (docs/115 §5) from the sim: a sim-thread gain of its own [inferred, ~0.5-2 ms/s] | keeps today's managed dispatches on the sim (same as A10 and sync) | worse than A10 for asking plans: worker work thrown away, then a sync plan on the sim |
+| Latency | none added | each ask waits for the next serve point, up to about one sim tick [inferred, docs/60 §2]; with 4.3 / 8.8 asks per plan (fewer after `Portal_LockState`'s per-search cache) a plan can take several ticks longer. **Difference from A10:** A10's live job waits while holding live `+0x918`, which is what grows sim keyed waits (I-94-11); the `Mode=2` clone holds only the working copy's lock, so the wait delays that Sim's route only (I-94-111) | sync plan latency for asking plans |
+
+Not chosen either: §3.5 option 2 (pre-answer every portal at START) is the eager table that docs/105 §4.7 rejected (20-100 dispatches per plan, more than today).
+
+**Decision: (b) for P5.** It is the only option that covers every plan, keeps the game's own answer (mods included, §19.2), and costs about an hour. (c) is rejected as a mode: it cannot pick plans in advance and doubles the cost of every plan that asks; it survives only as the existing `J_SKIPPED` error path. **(a) is a later, separate step**, built only if G5 shows the door waits are what limits `Mode=2` (rule below), and always together with the docs/104 guard, which (a) needs and (b) does not.
+
+**Rule for building (a)** (from the P5 counters, I-94-112): build it when, in the G5 in-load A/B, either the door wait is more than half of `Mode=2` job wall time (`snM2DoorWaitUs / snM2JobUs` > 0.5), or ticks slept per plan in `PlanAsync` at p95 exceed A10's by more than 1 tick. Otherwise (b) stays.
+
+**What P5 builds for (b)** (ts3native, `[RouteSnap] Mode=2` only; `Mode=1` unchanged):
+
+1. **Stub `0x64F4D3`, `Mode=2` branch.** When `t_snap.running` and the job is `Mode=2`: set a thread-local `t_snapDoorAsk`, call the original `0x791C00` (9 dwords, cdecl, answer in eax, I-94-68), clear the flag, return the answer. No record lookup, no `door-miss` abort. `Mode=1` keeps the replay.
+2. **Tripwire exemption.** `InvokeHook` (`snCloneManaged`) and `World_FireEvent` in `routesnap.cpp` (`snCloneEvent`) accept a call from a clone run only while `t_snapDoorAsk` is set and the event is `0x3B`; any other managed call or event from a clone run stays a tripwire (M4 `managed`/`event`, the job `J_SKIPPED`).
+3. **No new pump.** The `Mode=2` clone run is inside the async job before `J_DONE`, so A10's serve points already serve it (I-94-110). CANCEL or route destroy during a pending proxied ask takes A10's existing path for a live job.
+4. **`LockedDoorsDuringPlan`** is written by the handler as it is served, as in A10; nothing at collect. A `Mode=2` job that asked and is then `J_SKIPPED` replans sync and may add the same doors again: the same as A10's async-to-sync fallback today (I-94-116).
+5. **Counters** (reserve a counter version in docs/registry.md): `snM2DoorAsk` (sum), `snM2DoorHist[5]` per job (0, 1-2, 3-5, 6-10, 11+ asks), `snM2DoorWaitUs` (QPC around each proxied ask), `snM2JobUs`. The histogram also measures (c)'s coverage (I-94-113) for the record.
+6. **Selftest:** in `TestSnapImages`, a fake clone run through the stub in both modes: `Mode=1` replays, `Mode=2` calls the original once per ask, an exempt ask raises no tripwire, a second managed call does.
+
+### 19.2 Mod guard for `Mode=2`
+
+docs/104 guards the **S tier**: managed code that runs inside event 59. It exists because the PAT variants and the native evaluator replace or batch that chain (docs/104 §2). Under (b) nothing replaces it: every ask the clone run makes goes to the game's own chain, lazily, in the order the search makes it. When the clone equals live, that ask set is the live set (G4's "door questions" row, §12.6), so a modded chain (GoHere's lot handler, a MonoPatcher `[TypePatch]` on `Lot.OnPortalPathPlan` or `Sim.OnPortalPathPlan`, a mod door class overriding `IsAllowedThrough`) runs exactly as it does under A10 today (I-94-114). NRaas overrides in the C and R tiers (GoHere `SimRoutingComponentEx.CreateRoute`, `RoutingComponentEx.DoRoute`) run on the sim before submit and after collect, also unchanged from A10 (docs/104 §3.4).
+
+**Checks P5 must pass before `Mode=2` runs (option (b)):**
+
+| # | Check | When | Trip action |
+|---|---|---|---|
+| M2-1 | Foreign native hooks inside the clone closure: every hooked site the clone run executes (`Route_PlanLocked` closure, the §12.2 patch sites, the §12.4.3 stub table) has our expected prologue or a site owner listed in the compiled docs/68 table (`hook-sites.ts`) | install (P4's existing "P4 not ready" check, now gating `Mode=2` too) | `Mode=2` off for the session, P4 shadow off, log line `RouteSnap: Mode=2 off: site <addr> owned by unknown hook`; plans run as A10 |
+| M2-2 | Event 59 asks come only through the stub (tripwire, §19.1 item 2) | per clone run | that job `J_SKIPPED` (M4 `managed`/`event`), the plan runs sync; after 3 in a session, `Mode=2` off for the session (crash-cause rule: our design is wrong until shown otherwise) |
+| M2-3 (log only) | docs/104 L1 (10 EA image GUIDs) and L2 (MonoPatcher ASI signatures: the `0xD7E560` detour and the `0xE59218` bytes, docs/107 §2.2) | load, world load | **no fallback**; one `ModGuard:` info line per finding so G5/G6 run files and player reports show the mod setup (~0.5 h) |
+
+Nothing else from docs/104 is a P5 prerequisite: not L3 (method integrity), L4, L5, the census, P1 (event 59 delegate), P2 (lot handler lists) or O1-O5. They become prerequisites **of (a)**, not of `Mode=2`.
+
+**Checks (a) needs, when it is built** (docs/104 §3, with three amendments):
+
+1. L1, L2 (with the docs/107 §2.2 signatures added to `0xE5CA90`, `0xE5637D`, `0xE648DC`), L3 over the 550 S methods, L5, the census on `0xEA1E30`, P1 (event 59 delegate = one element, `LotManager::PortalLockedCallback`), P2 for each lot the evaluator answers for (chain = `Sim::OnPortalPathPlan`, then `PrivacySituation::OnPortalPathPlan` x n), O1 for census door classes, O2-O5 Sim side in the prologue.
+2. **L3 checks the declaring class of each guarded method**, not the patched type, and resolves slots before mods load or by scanning `MonoClass+0xBC`, because a `[TypePatch]` on a subclass can swap the base's `MonoMethod` and overwrites `+0x1C` (docs/107 §2.1, I-107-5).
+3. **L4's whitelist adds our own `Lot.OnPortalPathPlan` body patch** (`invcache`, docs/115, and the I-105-12 shadow hook in the same patch, docs/115 §4). `Lot.OnPortalPathPlan` is the dispatcher at the root of the S closure; docs/104 L4 lists only `hoursmemo`, so without this every vanilla install with `invcache` on would trip L3 (I-94-117).
+
+**Trip action under (a): downgrade the answer source, never turn `Mode=2` off** (I-94-118). Session-level trips (L1, L2, L3, P1): evaluator off for the session, every ask proxied as in (b). Lot-level trips (P2, O1/O2 census hit on that lot): the evaluator returns "ask" for that lot's portals, which takes the (b) proxy. Sim-level trips (O3-O5): every ask of that plan takes the proxy. Only M2-1 and M2-2 turn `Mode=2` off or send a plan sync.
+
+### 19.3 Effort and what changes in the plan
+
+- **P5 door path (b) + guard M2-1 to M2-3: ~1.5-2 h** (stub branch, exemption, counters, selftest ~1-1.5 h; M2-3 log lines ~0.5 h; M2-1 is P4's check reused). This replaces docs/116 §4's "door path: proxy ~0 h / evaluator ~3-6 h" for P5; P5 becomes ~3.5-5 h + 1 clean night.
+- **(a) evaluator + guard: ~11-16 h + 2-4 live jobs**, deferred behind the I-94-112 rule. In docs/116 gap group J, I-105-7/I-105-12 and I-104-2 to I-104-10 move from "P5 yes" to "(a) only"; the door-mirror rows (I-105-14 to I-105-32, I-105-40 to I-105-43) were already "evaluator path only".
+- **Mod runs belong to G6 (release)**, not P5: one `Mode=2` job on a GoHere save with door settings and one with a MonoPatcher test mod (I-94-114), plus one with S3PP installed for M2-1 (I-94-115).
+- This section is design only; nothing here is built or measured.
+
+## 20. P6 release checklist (2026-10-18)
+
+Draft queue `tools/harness/queues/snap-release.json` for gate G6 (§5), modelled on `queues/async-release.json`. **DRAFT, not run**: every job note says so. Nothing in it can run before P5 (`Mode=2`, §19) and the P6 widening are built. `node tools/harness/queue.ts tools/harness/queues/snap-release.json --dry-run` parses all 20 jobs; it flags `game-copy/ts3native.asi.snapp5` as missing on every job (the P5/P6 build, not built yet; copy the build there under that name).
+
+### 20.1 Settings shared by every job
+
+- ini: the A10 stack as `async-release.json` (`RouteAsync` Enabled=1 Mode=1, `RouteGate` Enabled/Sites/Enforce=1, `Discourage` Enabled=1) plus `RouteAsync.Kinds=7` (all three Replan-family ICs, P6's widening), `RouteSnap.Enabled=1`, `RouteSnap.Mode=2` and `RouteSnap.Kinds=7`.
+- **Placeholders**: `RouteSnap.Mode=2` is the §19 name but P5 has not built it; `RouteSnap.Kinds` is an invented name for "which plan kinds take the clone answer" (P5 = `ReplanFromPosition` only, P6 = all; bits mirror `RouteAsync.Kinds`). Rename both to what P5/P6 define.
+- `minCounters: 49` is a floor (v49 is the next free version, docs/registry.md); raise it to P5's reserved counter version so an older asi refuses.
+- `-disablestoryprogression`, Spring baseline saves (as `async-release.json`).
+
+### 20.2 Jobs and pass rules
+
+**Pass rule for every job:** 0 crashes, 0 watchdog lines, 0 stuck Sims (logged only, per the stuck-Sims rule), 0 snapshot audit mismatches (`snap-audit-report.ts`), `Mode=2` still on at the end (no `RouteSnap: Mode=2 off` line), fewer than 3 M2-2 `J_SKIPPED` trips (§19.2). One failure of any job fails G6; a crash is our bug until shown otherwise (two clean runs to call it fixed).
+
+| # | Job | Run | Extra pass rule | Expected min | Timeout |
+|---|---|---|---|---|---|
+| 1-3 | `bp-`, `sv-`, `ip-snap-matrix` | full save matrix (`matrix: []`, all cases + reload) | every case passes (save-change test matrix rule) | ~20 each | 60 each |
+| 4-9 | `bp-snap-travel-france`, `-china`, `-egypt`, `-university`, `-future`, `-future-direct` | travel save case, as `travel-all.json` | travel case passes; audit 0 after each world load | ~15 each | 45 each |
+| 10 | `bp-snap-soak` | soak 45 min, ultra | largest free block not falling; image memory under `CapMB` | ~55 | 70 |
+| 11-12 | `bp-`, `ip-snap-rt-s2b-sweep` | profile 10 min, repro `rt-s2b-sweep` | (shared rules) | ~14 each | 30 each |
+| 13 | `bp-snap-steer-crowd` | profile 5 min, repro `steer-crowd` | steering waits not above the A10 level | ~9 | 20 |
+| 14 | `bp-snap-door-lock` | profile 5 min, repro `bp-door-lock` | locked-out Sims stop at the door, household passes, `snM2DoorAsk` > 0 | ~9 | 20 |
+| 15 | `ip-snap-houseboat` | profile 5 min, repro `ip-houseboat-create` | (shared rules) | ~9 | 20 |
+| 16 | `bp-snap-mod-gohere` | profile 10 min, repro `bp-door-lock`, save `Snap-GoHere-BP` | door behaviour as with `RouteSnap` off on the same save; no M2-2 trip from GoHere's lot handler (I-94-114) | ~14 | 30 |
+| 17 | `bp-snap-mod-monopatcher` | profile 10 min, repro `bp-door-lock`, `fixes.install: monopatcher` + test mod | the `[TypePatch]` handler runs for clone-run asks; `ModGuard:` L2 line present; no M2-2 trip (I-94-114) | ~15 | 30 |
+| 18 | `bp-snap-mod-s3pp` | profile 10 min, `fixes.install: s3pp` | M2-1: `Mode=2` stays on, or turns off naming a site owner listed in the docs/68 table, never "owned by unknown hook" (replaces the shared `Mode=2`-on rule) (I-94-115) | ~15 | 30 |
+| 19-20 | `bp-`, `ip-snap-ab` | profile 10 min, seed 12345, `ab: routesnap`, slice 2 (warm-up, then ABBA) | **G5 no-regression**: it/s on ≥ off − 2%, sim keyed waits on ≤ off (`wait-ab.ts` per site), 0 new sim-thread waits; valid only with the machine load line ok | ~14 each | 30 each |
+
+Jobs 19-20 are timing runs: **clean night only**. Jobs 1-18 are correctness runs and can go in the same night queue; run them in a daytime window only with `--only` and never mix their timings into G5.
+
+### 20.3 Total queue time
+
+- Expected: ~60 (matrix) + ~90 (travel) + ~55 (soak) + ~28 (sweeps) + ~27 (repros) + ~44 (mods) + ~28 (A/B) = **~330 min, ~5.5 h** unattended, within P6's ~5-6 h (§5). Per-job figures come from past runs: profile 5 min ≈ 8.5 min and 10 min ≈ 13.6 min a job (snap-probe2, 2026-10-18), save matrix 7-9 min of cases per world plus load and reload (2026-10-15 save-matrix runs); travel and soak are [inferred] from their timeouts and `async-release.json`.
+- Worst case (every job hits its timeout): 790 min, ~13 h; the queue stops earlier on two crashes in a row.
+
+### 20.4 What is still missing
+
+| Missing | Blocks | Effort (hours, Claude with Rodney) |
+|---|---|---|
+| P5/P6 build: `Mode=2`, P6 widening, the real ini key names and counter version; copy to `game-copy/ts3native.asi.snapp5` | every job | P5 ~3.5-5 h (§19.3), P6 build ~1 h (§5) |
+| `routesnap` runtime switch in `profile-world.ts` (`nativeNames` or `counterSwitches`); without it the toggler sends `routesnap` as a C# patch name | 19-20 | ~0.25 h, with P5 |
+| GoHere: no entry in `tools/setup/fixes.json`, no save `Snap-GoHere-BP` with GoHere door settings (dry-run does not check saves) | 16 | ~1-1.5 h (fixes entry, build the save in game) |
+| MonoPatcher test mod: a `[TypePatch]` on `Lot.OnPortalPathPlan` that logs or counts each call, packaged for Mods (MonoPatcher itself is in fixes.json) | 17 | ~1.5-2 h |
+| Repros `steer-crowd` and `ip-houseboat-create` never run (UNVERIFIED in repros.json); verify each in a short run first (repro-actions rule) | 13, 15 | ~0.5 h + 2 short runs |
+| Travel: the 2026-10-16 `travel-all` runs failed (trip aborted); only IP to France has passed (2026-10-15). G6 needs the travel cases passing with the snapshot **off** first, or a failure cannot be blamed on it | 4-9 | not estimated here (travel harness work, outside docs/94) |
+| `S3PP` is a manual download (`fixes.json` s3pp `source.kind: manual`); the archive must be in place for `install-fixes.ts` | 18 | ~0 h if already downloaded |
+
+Writing this checklist: ~1 h (this section and the queue file). Running it: one clean night plus ~1-2 h of fix rounds (§5).
 
 ## 16. P3-B status: design B replay clone and lot audit (0.28.0, counters v49)
 
