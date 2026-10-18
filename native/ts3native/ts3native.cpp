@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.19.0"
+#define TS3NATIVE_VERSION "0.21.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1289 int32 (v37).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1321 int32 (v39).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -686,8 +686,19 @@ struct Ts3nCounters {
     LONG g0wGateWaits;               // +0x1418, gate waits on the sim thread inside the pass (all keys)
     LONG g0wGate0Waits;              // +0x141C, of those keyed 0x62EF7A (gate 0, the transform wrapper)
     LONG g0wGate0Us;                 // +0x1420, their summed wait
+    // v38: placeholder in this branch (another change takes v38, 16 int32 at +0x1424); a merge keeps the real v38 fields
+    LONG v38Reserved[16];            // +0x1424
+    // v39 (0.21.0): S2 SR_FB_SHAPE fallbacks per return site and the buffer sizes the clone needed (steerro.cpp, docs/84 §3.6)
+    LONG s2Shape[11];                // +0x1464, per site (SRS_*): objects > kSrCap, NULL footprint, unknown slot, local > kSrLocal,
+                                     // depth > kSrDepth, no active lot, empty lot table, ids > kSrIds, no planner / wm world,
+                                     // nodes > kSrNodes, nodes > kSrNodes (first-node copy)
+    LONG s2MaxObjs;                  // +0x1490, most footprints one gather needed (past kSrCap: not deduplicated, an upper bound)
+    LONG s2MaxLocal;                 // +0x1494, most class-2 footprints one cell kept (with a type 0x1F entry)
+    LONG s2MaxNodes;                 // +0x1498, most flagged path nodes one call needed (nodes[] entries incl. the first-node copy)
+    LONG s2MaxIds;                   // +0x149C, most ids one EditPath node would append (past kSrIds: an upper bound)
+    LONG s2MaxDepth;                 // +0x14A0, deepest CollectChildren recursion
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {37,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {39,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

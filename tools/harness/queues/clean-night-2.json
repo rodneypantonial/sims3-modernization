@@ -397,5 +397,35 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-s2cov-shadow",
+    "note": "S2 coverage (0.21.0, counters v39): same ini as bp-s2-shadow; SR_FB_SHAPE split per site (s2Shape*) and buffer demand (s2MaxObjs/Local/Nodes/Ids/Depth) after the limits doubled (kSrCap 1024, kSrLocal 128, kSrNodes 32, kSrIds 512); pass = steerShadowMismatch 0, steerShadowQueryMismatch 0, steerShadowRuns > 1000, fallback share (sum of steerFb* / steerCalls) well under 10% (bp-s2-shadow: 28% shape), 0 watchdog lines; report which s2Shape* site dominates and s2Max* against the limits",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "SteerRO.Enabled": 1,
+      "SteerRO.Mode": 0,
+      "SteerRO.Shadow": 1,
+      "FpRebuildLock.Enabled": 1,
+      "FpRebuildLock.Mode": 0
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.s2cov",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 39,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]

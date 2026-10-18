@@ -4,6 +4,7 @@
 // lots, lot tables, quadtrees and footprints with the game's own vtables, then:
 //   A. compares the game's Locomotion_ObstacleCheck 0x85FD10 with the read-only clone SrRun (appended ids, in order) and the
 //      game's RoutingWorld_ObstacleQuery 0x82EDB0 with the clone's point query (footprint sub-objects, in order);
+//   A2. buffer limits (0.21.0): worlds past the 0.13.0 limits must compare equal, past the 0.21.0 ones must give up at the site;
 //   B. installs the S2 detour on the mapped 0x85FD10 and checks the hook (job running: clone; trampoline otherwise), shadow mode
 //      and every fallback reason;
 //   C. installs the 12 worker writer stubs on the mapped W1-W6 prologues (the bytes must match) and runs the game's
@@ -144,7 +145,7 @@ struct World {
     u8* lots[3];       // [0], [1] in the table, [2] not
     u8* entries[2];
     u8* qs[2][2];      // per lot entry, two levels
-    u8* fps[96];
+    u8* fps[2400];  // A2 adds its big leaf's footprints after the random ones
     int nfp;
 };
 static World W;
@@ -301,6 +302,36 @@ static void BuildWorld() {
     g_rects[2] = {W.lots[2], 100, -100, 200, 100};
 }
 
+// A2 (0.21.0): buffer limits. One leaf with g_big.objs footprints (unique ids, a covering quad) replaces level 0 of both lots;
+// g_big.cls2 of them have class byte 2, and one has type 0x1F (so the segment gather keeps the class-2 ones); agents get
+// g_big.nodes flagged nodes in one lot
+struct Big { int objs, cls2, nodes; bool noRadius; };
+static Big g_big;
+static void BigLeaf() {
+    const int cnt = g_big.objs;
+    u8* list = (u8*)A(12 * cnt);
+    for (int i = 0; i < cnt; i++) {
+        u8* p = (u8*)A(16);
+        float* v = (float*)A(4 * 8);
+        v[0] = -8, v[1] = -8, v[2] = 72, v[3] = -8, v[4] = 72, v[5] = 72, v[6] = -8, v[7] = 72;
+        *(float**)p = v;
+        *(float**)(p + 4) = v + 8;
+        u8* f = NewFootprint(p, 1);
+        *(DWORD*)(f + 0x14) = 0x100000 + i;  // unique: every footprint can add an id
+        *(DWORD*)(f + 0x18) = 0;
+        f[0x34] = i < g_big.cls2 ? 2 : 3;
+        f[0x35] = i == cnt - 1 ? 0x1F : 3;
+        f[0x48] = 0;
+        W.fps[W.nfp++] = f;
+        *(u8**)(list + i * 12) = NewEntry(f);
+        *(DWORD*)(list + i * 12 + 4) = *(DWORD*)(list + i * 12 + 8) = 0xFFFFFFFF;
+    }
+    u8* n = (u8*)A(0x20);
+    *(DWORD*)(n + 8) = (DWORD)(uintptr_t)list | 1;
+    *(DWORD*)(n + 0xC) = cnt;
+    for (int i = 0; i < 2; i++) *(u8**)(W.qs[i][0] + 0x24) = n;
+}
+
 // local (u, v) in lot i -> world (x, z): the inverse of the rows (rotation by ang, translation)
 static void WorldPoint(int lot, float u, float v, float* x, float* z) {
     const float* r = (const float*)(W.entries[lot] + 0xA0);
@@ -311,12 +342,12 @@ static void WorldPoint(int lot, float u, float v, float* x, float* z) {
     *z = -s * du + c * dv;
 }
 
-struct Agent { u8* a; u8* nodes[6]; int nn; };
+struct Agent { u8* a; u8* nodes[80]; int nn; };
 static Agent NewAgent(bool otherLot) {
     Agent ag = {};
     ag.a = (u8*)A(0x100);
     u8* head = ag.a + 8;
-    ag.nn = 1 + Rnd(5);
+    ag.nn = g_big.nodes ? g_big.nodes : 1 + Rnd(5);
     u8* prev = head;
     const int lot = Rnd(2);
     for (int i = 0; i < ag.nn; i++) {
@@ -331,10 +362,10 @@ static Agent NewAgent(bool otherLot) {
         if (otherLot && Rnd(2)) x += lot == 0 ? 50 : 150;  // lot 2 (not in the table) or lot 1 seen from lot 0's frame
         float* p = (float*)(n + 0x10);
         p[0] = x, p[1] = Rf(0, 2), p[2] = z, p[3] = (float)(Rnd(5) == 0 ? 1 : 0);
-        n[0x30] = (u8)(Rnd(3) != 0);
+        n[0x30] = (u8)(g_big.nodes || Rnd(3) != 0);
     }
     *(u8**)prev = head;
-    *(float*)(ag.a + 0x40) = Rnd(4) ? Rf(0.2f, 6) : -1.0f;  // -1: the obstacle query finds nothing, so nothing is excluded
+    *(float*)(ag.a + 0x40) = Rnd(4) && !g_big.noRadius ? Rf(0.2f, 6) : -1.0f;  // -1: the obstacle query finds nothing, so nothing is excluded
     *(DWORD*)(ag.a + 0xB8) = Rnd(0x10000);
     return ag;
 }
@@ -361,9 +392,12 @@ static void Dump(const char* what, const DWORD* a, int na, const DWORD* b, int n
 
 // one case: the game's 0x85FD10 vs SrRun; returns the clone's fallback reason (0 = compared)
 static long g_cases, g_withIds, g_idsTotal, g_withExcl, g_fbCases[9], g_gatherObjs;
+static int RunCase(const Agent& ag);
 static int OneCase() {
     BuildWorld();
-    Agent ag = NewAgent(Rnd(4) == 0);
+    return RunCase(NewAgent(Rnd(4) == 0));
+}
+static int RunCase(const Agent& ag) {
     DWORD ign1[8], ign2[8];
     const DWORD n1 = Rnd(3), n2 = Rnd(3);
     for (DWORD i = 0; i < 8; i++) { ign1[i] = 0x1000 + Rnd(40); ign2[i] = 0x1000 + Rnd(40); }
@@ -599,6 +633,48 @@ int main(int argc, char** argv) {
            g_srVisitKind[1], g_srVisitKind[2]);
     assert(g_fbCases[0] > cases / 2 && g_withIds > cases / 20 && g_withExcl > cases / 10 && g_srVisitKind[0] > cases);
 
+    // A2. buffer limits (0.21.0): past the 0.13.0 sizes the clone must answer as the game's call; past the 0.21.0 ones it must
+    // give up with SR_FB_SHAPE at that limit's site (RunCase still runs the game's call on the same world)
+    {
+        Ts3nCounters& kc = ts3native_counters;
+        struct Lim { const char* name; int old, now, site; LONG* seen; Big lo, hi; };
+        Lim lims[] = {
+            {"objects", 512, kSrCap, SRS_OBJCAP, &kc.s2MaxObjs, {700, 0, 0, false}, {1200, 0, 0, false}},
+            {"local", 64, kSrLocal, SRS_LOCALCAP, &kc.s2MaxLocal, {300, 100, 3, true}, {300, 200, 3, true}},
+            {"nodes", 17, kSrNodes + 1, SRS_NODECAP, &kc.s2MaxNodes, {30, 0, 26, false}, {30, 0, 40, false}},
+            {"ids", 256, kSrIds, SRS_IDCAP, &kc.s2MaxIds, {450, 0, 3, true}, {900, 0, 3, true}},
+        };
+        const int per = cases / 40 > 10 ? cases / 40 : 10;
+        for (Lim& l : lims) {
+            int okOld = 0, fbNew = 0, overOld = 0, overNew = 0;
+            LONG most = 0;
+            for (int side = 0; side < 2; side++)
+                for (int i = 0; i < per; i++) {
+                    g_big = side ? l.hi : l.lo;
+                    BuildWorld();
+                    BigLeaf();
+                    Agent ag = NewAgent(false);
+                    *l.seen = 0;
+                    t_srShape = -1;
+                    const int why = RunCase(ag);  // exits on a mismatch
+                    const LONG seen = *l.seen;
+                    if (seen > most) most = seen;
+                    if (seen > l.now) {  // past the new limit: never an answer, and the site is this limit's
+                        overNew++;
+                        assert(why != SR_OK);
+                        if (why == SR_FB_SHAPE) { assert(t_srShape == l.site); fbNew++; }
+                    } else if (seen > l.old) {
+                        overOld++;
+                        okOld += why == SR_OK;
+                    }
+                }
+            printf("A2: %-7s old %d new %d: %d cases past the old limit (%d compared equal), %d past the new (%d gave up at its "
+                   "site), most seen %ld\n", l.name, l.old, l.now, overOld, okOld, overNew, fbNew, most);
+            assert(okOld > 0 && fbNew > 0);
+        }
+        g_big = Big{};
+    }
+
     // B. the S2 hook on the mapped 0x85FD10
     Ts3nCounters& k = ts3native_counters;
     g_locoOrig = (LocoFn)InstallDetour("Locomotion_ObstacleCheck", STEER_LOCO, kLocoPro, sizeof(kLocoPro), (void*)LocoHook);
@@ -679,6 +755,35 @@ int main(int argc, char** argv) {
         Job(false);
         assert(k.steerFb[SR_FB_STATE - 1] == st0 + 2);
         _aligned_free(v.b);
+    }
+    {  // A2 through the hook during a job: past kSrCap the fallback is counted under its site and the game's call answers
+        int atSite = 0, ids = 0;
+        for (int i = 0; i < 20; i++) {
+            g_big = Big{1200, 0, 3, true};
+            BuildWorld();
+            BigLeaf();
+            Agent ag = NewAgent(false);
+            g_big = Big{};
+            IdVec a, b;
+            NewIds(&a, 0);
+            NewIds(&b, 0);
+            const LONG s0 = k.s2Shape[SRS_OBJCAP], f0 = k.steerFb[SR_FB_SHAPE - 1], t0 = k.steerTaken;
+            Job(true);
+            ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &a, NULL, 0, NULL, 0);
+            Job(false);
+            ((GameLocoFn)(uintptr_t)STEER_LOCO)(ag.a, NULL, &b, NULL, 0, NULL, 0);
+            if (k.s2Shape[SRS_OBJCAP] != s0) {  // a gather past kSrCap: no answer, one shape fallback, the game's call
+                assert(k.s2Shape[SRS_OBJCAP] == s0 + 1 && k.steerFb[SR_FB_SHAPE - 1] == f0 + 1 && k.steerTaken == t0);
+                atSite++;
+            }
+            assert(a.e - a.b == b.e - b.b && memcmp(a.b, b.b, (a.e - a.b) * 4) == 0);
+            ids += (int)(a.e - a.b) / 2;
+            _aligned_free(a.b);
+            _aligned_free(b.b);
+        }
+        printf("B: past kSrCap through the hook, 20 calls: %d shape fallbacks at its site (no answer taken), %d ids from the game's call\n",
+               atSite, ids);
+        assert(atSite > 0);
     }
     printf("B: fallbacks %ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld (state, QL busy, dirty, lot miss, deferred, cache, shape, tripwire)\n",
            k.steerFb[0], k.steerFb[1], k.steerFb[2], k.steerFb[3], k.steerFb[4], k.steerFb[5], k.steerFb[6], k.steerFb[7]);

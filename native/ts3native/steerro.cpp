@@ -81,7 +81,22 @@ static __declspec(thread) bool t_inRo;
 enum { SR_OK, SR_FB_STATE, SR_FB_TRY, SR_FB_DIRTY, SR_FB_LOTMISS, SR_FB_DEFERRED, SR_FB_CACHE, SR_FB_SHAPE, SR_FB_TRIP };
 static const char* const kSrFbName[] = {"", "state", "QL busy", "dirty lot index", "lot not in table", "deferred quadtree flag",
                                         "polygon cache", "unknown slot/overflow/null", "tripwire"};
-static const int kSrCap = 512, kSrLocal = 64, kSrNodes = 16, kSrIds = 256;
+// Buffer limits; a call that needs more gives up (SR_FB_SHAPE). 0.21.0 doubled the 0.13.0 sizes (512 / 64 / 16 / 256): the
+// live split (v39 s2Shape, s2Max*) was not known yet. All buffers are static (owner thread only) except SrCollect's local list
+// on the sim stack (kSrLocal * 4 = 512 bytes); depth 32 stays (a quadtree 32 levels deep is 2^32 cells across)
+static const int kSrCap = 1024;    // distinct footprints per gather (SrCtx.objs, SrOut.subs, the exclude list)
+static const int kSrLocal = 128;   // class-2 footprints per cell in a segment gather, kept only with a type 0x1F one
+static const int kSrNodes = 32;    // flagged path nodes after the first (nodes[] holds kSrNodes + 1)
+static const int kSrIds = 512;     // ids appended per call
+static const int kSrDepth = 32;    // CollectChildren recursion
+// v39: which SR_FB_SHAPE return gave up (s2Shape[] index, agent.js names in the same order)
+enum { SRS_OBJCAP, SRS_NULLFP, SRS_SLOT, SRS_LOCALCAP, SRS_DEPTH, SRS_NOACTLOT, SRS_LOTTBL, SRS_IDCAP, SRS_NOPLANNER, SRS_NODECAP,
+       SRS_NODECAP2, SRS_N };
+static __declspec(thread) int t_srShape;  // the last SrShape site on this thread; SrFallback counts it with SR_FB_SHAPE
+static int SrShape(int site) {
+    t_srShape = site;
+    return SR_FB_SHAPE;
+}
 
 // v36 per-call timers: rdtsc ticks summed in 64 bits, published as units of 1024 ticks (`*Kt`); maxima in ticks (`*MaxT`);
 // s2TscPerUs converts both (calibrated against QPC on each job arm)
@@ -345,7 +360,7 @@ static int InstallTripwires() {
 // --- the clone ---
 // 0x85AE60's output (0x34 bytes, 16-aligned, as Locomotion's and EditPath's stack copies): xyz w, a zero vector, 1.0, level
 struct alignas(16) SrPt { float v[4]; float zero[4]; float one; LONG level; DWORD tail[6]; };
-struct SrCtx { const u8* rec; DWORD flag; int n; int fail; const u8* objs[kSrCap]; };
+struct SrCtx { const u8* rec; DWORD flag; int n; int fail; int over; const u8* objs[kSrCap]; };  // over: adds past kSrCap
 
 static bool SrIn(DWORD v, const DWORD* s, int n) {
     for (int i = 0; i < n; i++) if (s[i] == v) return true;
@@ -368,7 +383,7 @@ static bool SrSlotsOk(const u8* obj) {
 
 static void SrAdd(SrCtx* c, const u8* obj) {
     for (int i = 0; i < c->n; i++) if (c->objs[i] == obj) return;
-    if (c->n == kSrCap) { c->fail = SR_FB_SHAPE; return; }
+    if (c->n == kSrCap) { c->over++; return; }  // counted on (not deduplicated: an upper bound); SrWalk gives up after the walk
     c->objs[c->n++] = obj;
 }
 
@@ -392,7 +407,8 @@ static void SrCollect(SrCtx* c, const u8* node, bool masked, DWORD bit) {
         if (masked && !(bit < 32 ? *(const DWORD*)(e + 4) & (1u << (bit & 31)) : *(const DWORD*)(e + 8) & (1u << ((bit - 32) & 31))))
             continue;
         const u8* obj = *(const u8* const*)(ent + 8);
-        if (!obj || !SrSlotsOk(obj)) { c->fail = SR_FB_SHAPE; return; }  // the original dereferences a NULL footprint
+        if (!obj) { c->fail = SrShape(SRS_NULLFP); return; }  // the original dereferences a NULL footprint
+        if (!SrSlotsOk(obj)) { c->fail = SrShape(SRS_SLOT); return; }
         const void* const* vt = *(const void* const* const*)obj;
         if (!((SlotBoolArgFn)vt[0x60 / 4])(obj, NULL, ow)) continue;
         if (((SlotBoolFn)vt[0x28 / 4])(obj, NULL)) continue;
@@ -403,20 +419,24 @@ static void SrCollect(SrCtx* c, const u8* node, bool masked, DWORD bit) {
         if (t == 0x14) cls = 1;
         if (c->flag) {
             if (cls == 2) {
-                if (nl == kSrLocal) { c->fail = SR_FB_SHAPE; return; }
-                local[nl++] = obj;
+                if (nl < kSrLocal) local[nl] = obj;
+                nl++;  // past kSrLocal: counted on, matters only with a type 0x1F entry (below)
                 continue;
             }
             if ((DWORD)cls < 2 || cls == 0xD) continue;
         }
         SrAdd(c, obj);
     }
-    if (c->flag && seen)
+    if (c->flag && seen) {
+        Max(&ts3native_counters.s2MaxLocal, nl);
+        if (nl > kSrLocal) { c->fail = SrShape(SRS_LOCALCAP); return; }
         for (int i = 0; i < nl; i++) SrAdd(c, local[i]);
+    }
 }
 
 static void SrChildren(SrCtx* c, const u8* node, int depth) {  // CollectChildren 0x669B90 / CollectSubtree 0x669B30
-    if (depth > 32) { c->fail = SR_FB_SHAPE; return; }
+    Max(&ts3native_counters.s2MaxDepth, depth);
+    if (depth > kSrDepth) { c->fail = SrShape(SRS_DEPTH); return; }
     for (int i = 0; i < 4 && !c->fail; i++) {
         const u8* ch = *(const u8* const*)(node + 0xC + i * 4);
         if (!ch) continue;
@@ -448,13 +468,13 @@ static int SrEntry(const u8* p, DWORD lo, DWORD hi, bool contains, const u8** en
     if (contains) {
         if (!(lo | hi) || (lo & hi) == 0xFFFFFFFF) return SR_OK;
         const u8* act = g_srActiveLot();
-        if (!act) return SR_FB_SHAPE;  // the original reads [0 + 0x48]
+        if (!act) return SrShape(SRS_NOACTLOT);  // the original reads [0 + 0x48]
         if (lo == *(const DWORD*)(act + 0x48) && hi == *(const DWORD*)(act + 0x4C)) return SR_OK;
     }
     const u8* tbl = p + 0x48;
     const DWORD cnt = *(const DWORD*)(tbl + 8);
     const DWORD* bk = *(const DWORD* const*)(tbl + 4);
-    if (!cnt || !bk) return SR_FB_SHAPE;
+    if (!cnt || !bk) return SrShape(SRS_LOTTBL);
     DWORD out[2];
     const DWORD key[2] = {lo, hi};
     g_srLotFind(tbl, NULL, out, key);
@@ -500,6 +520,8 @@ static int SrWalk(SrCtx* c, const u8* q, bool point, float x, float y, float r) 
         InterlockedIncrement(&ts3native_counters.steerPinMoved);
         return SR_FB_TRIP;
     }
+    Max(&ts3native_counters.s2MaxObjs, c->n + c->over);
+    if (!c->fail && c->over) return SrShape(SRS_OBJCAP);
     return c->fail;
 }
 
@@ -513,6 +535,7 @@ static int SrCmpPtr(const void* a, const void* b) {
 static int SrQuery(SrCtx* c, const u8* p, DWORD lo, DWORD hi, const SrPt& pt, bool point, float r, const u8* rec) {
     c->n = 0;
     c->fail = SR_OK;
+    c->over = 0;
     c->rec = point ? rec : NULL;
     c->flag = point ? 0 : 1;
     const u8* entry;
@@ -550,6 +573,7 @@ static int SrConsume(SrCtx* c, const u8* p, const SrNode& nd, const DWORD* ids0,
         a[1] = v;
         memcpy(b, a, sizeof(b));
     }
+    int over = 0;  // ids past kSrIds (counted on for s2MaxIds; not deduplicated among themselves)
     for (int i = 0; i < c->n; i++) {
         const u8* obj = c->objs[i];
         const u8* sub = obj + 4;
@@ -571,12 +595,13 @@ static int SrConsume(SrCtx* c, const u8* p, const SrNode& nd, const DWORD* ids0,
             if (memcmp(before, cache, sizeof(before)) != 0) return SR_FB_CACHE;  // T3: a writer outside W1-W6
             if (!hit) continue;
         }
-        if (out->nIds == kSrIds) return SR_FB_SHAPE;
+        if (out->nIds == kSrIds) { over++; continue; }
         out->ids[out->nIds][0] = lo;
         out->ids[out->nIds][1] = hi;
         out->nIds++;
     }
-    return SR_OK;
+    Max(&ts3native_counters.s2MaxIds, out->nIds + over);
+    return over ? SrShape(SRS_IDCAP) : SR_OK;
 }
 
 static u8* SrFirstFlagged(u8* agent) {
@@ -597,7 +622,7 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     if (!world || !wm) return SR_FB_STATE;
     const u8* p = world[0x974] ? *(const u8* const*)(world + 0x95C) : NULL;  // RoutingWorld_GetLotPlanner 0x829BC0
     u8* wmw = *(u8* const*)(world + 0x964);
-    if (!p || !wmw) return SR_FB_SHAPE;
+    if (!p || !wmw) return SrShape(SRS_NOPLANNER);
     if (wmw[0x1CC] || wm[0x1CC]) return SR_FB_DIRTY;  // World_LotLookup would rebuild the lot index (wm+0x228)
     // phase 1, no lock: 0x85AE60 and the lot lookups, as the originals run them before their lock. nodes[0] = the first
     // flagged node (both 0x82EDB0 calls); nodes[1..] = the flagged nodes from the second node on (the EditPath loop starts
@@ -607,7 +632,11 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
     u8* head = agent + 8;
     for (u8* n = *(u8**)head; n != head; n = *(u8**)n) {
         if (!n[0x30]) continue;
-        if (nn == kSrNodes + 1) return SR_FB_SHAPE;
+        if (nn == kSrNodes + 1) {  // the flagged nodes left, for s2MaxNodes
+            for (; n != head; n = *(u8**)n) nn += n[0x30] != 0;
+            Max(&ts3native_counters.s2MaxNodes, nn);
+            return SrShape(SRS_NODECAP);
+        }
         SrNode& nd = nodes[nn++];
         nd.raw = n + 0x10;
         memset(&nd.conv, 0, sizeof(nd.conv));
@@ -623,11 +652,12 @@ static int SrRun(u8* agent, const DWORD* ids0, int n0, const void* ign1, DWORD n
         nd.eLo = lot ? *(const DWORD*)(lot + 0x48) : 0;
         nd.eHi = lot ? *(const DWORD*)(lot + 0x4C) : 0;
         if (nn == 1 && n != *(u8**)head) {  // the first flagged node is also an EditPath node: second entry, same point
-            if (nn == kSrNodes + 1) return SR_FB_SHAPE;
+            if (nn == kSrNodes + 1) return SrShape(SRS_NODECAP2);
             nodes[nn++] = nd;
         }
     }
     if (!nn) return SR_FB_STATE;
+    Max(&ts3native_counters.s2MaxNodes, nn);
     // phase 2, QL shared
     const unsigned __int64 tTry = __rdtsc();
     const bool got = TryAcquireSRWLockShared(&g_ql) != 0;
@@ -686,6 +716,7 @@ static void SrNote(const char* what, const u8* agent, int a, int b) {
 
 static void SrFallback(int why) {
     if (why > 0 && why <= 8) InterlockedIncrement(&ts3native_counters.steerFb[why - 1]);
+    if (why == SR_FB_SHAPE) InterlockedIncrement(&ts3native_counters.s2Shape[t_srShape]);
 }
 
 // Shadow (no job running, job starts held off): the game's call, then the clone on the same world; then the obstacle query

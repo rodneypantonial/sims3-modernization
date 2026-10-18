@@ -455,7 +455,7 @@ static void Collect(DWORD h) {
 static void TestLocoWindow() {
     static_assert(offsetof(Ts3nCounters, g0wReady) == 0x13E4 && offsetof(Ts3nCounters, g0wMode) == 0x13E8 &&
                   offsetof(Ts3nCounters, g0wDrop) == 0x140C && offsetof(Ts3nCounters, g0wGate0Us) == 0x1420 &&
-                  sizeof(Ts3nCounters) == 1289 * 4, "v37 layout");
+                  sizeof(Ts3nCounters) >= 1289 * 4, "v37 layout");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     g_g0wOrig = FakePass;
@@ -3690,17 +3690,20 @@ static void TestSteerRO() {
     // a NULL footprint (the original would dereference it), the whitelist, overflow: give up
     *(u8**)(ents[3] + 8) = NULL;
     collect(rec, 0);
-    assert(c.fail == SR_FB_SHAPE);
+    assert(c.fail == SR_FB_SHAPE && t_srShape == SRS_NULLFP);
     *(u8**)(ents[3] + 8) = fps[3];
     g_srCheckSlots = true;
     collect(rec, 0);
-    assert(c.fail == SR_FB_SHAPE);
+    assert(c.fail == SR_FB_SHAPE && t_srShape == SRS_SLOT);
     g_srCheckSlots = false;
-    c.n = kSrCap;
+    c.n = kSrCap;  // full: the walk goes on counting (v39 s2MaxObjs), SrWalk gives up after it
+    memset(c.objs, 0, sizeof(c.objs));  // none of the leaf's footprints stored yet
     c.fail = 0;
+    c.over = 0;
     c.flag = 0;
     SrCollect(&c, g_srLeaf, false, 0);
-    assert(c.fail == SR_FB_SHAPE);
+    assert(!c.fail && c.n == kSrCap && c.over == 5);
+    c.over = 0;
 
     // walks: the deferred flag with the pin counter below 1 (the original flushes first), the pin counter moving meanwhile
     static u8 q[0x60];
@@ -3791,7 +3794,14 @@ static void TestSteerRO() {
     assert(SrEntry(p, 0x20, 0, true, &e) == SR_OK && e == ln + 0x10);
     assert(SrEntry(p, 0x21, 0, true, &e) == SR_OK && !e);
     actp = NULL;
-    assert(SrEntry(p, 0x20, 0, true, &e) == SR_FB_SHAPE);
+    assert(SrEntry(p, 0x20, 0, true, &e) == SR_FB_SHAPE && t_srShape == SRS_NOACTLOT);
+    static_assert(offsetof(Ts3nCounters, v38Reserved) == 0x1424 && offsetof(Ts3nCounters, s2Shape) == 0x1464 &&
+                      offsetof(Ts3nCounters, s2MaxObjs) == 0x1490 && offsetof(Ts3nCounters, s2MaxDepth) == 0x14A0 &&
+                      sizeof(Ts3nCounters) == 1321 * 4 && SRS_N == 11,
+                  "v39 layout");
+    const LONG sh0 = k.s2Shape[SRS_NOACTLOT], fbs0 = k.steerFb[SR_FB_SHAPE - 1];
+    SrFallback(SR_FB_SHAPE);  // counted under the last site
+    assert(k.s2Shape[SRS_NOACTLOT] == sh0 + 1 && k.steerFb[SR_FB_SHAPE - 1] == fbs0 + 1);
     // cell graph bounds (level base +0x40, vector +0x74/+0x78)
     static DWORD qv[2] = {0x1234, 0x5678};
     *(LONG*)(ln + 0x10 + 0x40) = 1;
