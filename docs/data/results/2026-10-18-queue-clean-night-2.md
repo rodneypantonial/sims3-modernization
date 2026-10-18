@@ -26,3 +26,9 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-g0w-shadow | 03:43 (11:43) | 13.2 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2217.8/1847.3/1500.9 -> 2393.3/2214.6/1036.8 | asyncStarted +16119, asyncRefused +50, asyncCollected +16114, asyncDropped +4, asyncUs +82062900, asyncMaxUs +190972, asyncPumpUs +49077491, asyncPumpWaits +9642, asyncRefusedM1Pending +41, asyncSkipped +1, asyncBackoffs +11, asyncQueueFull +9, asyncQueueMax +7 | Design H2 shadow (0.19.0, counters v37, docs/86 §6): [LocoWindow] Mode 0 = count only. Pass = game alive, 0 watchdog lines, clock guard ok, g0wDropJobWait = g0wDropSyncPlan = 0, g0wWatchdog = 0, g0wPasses about = sim iterations, and g0wJobStartInPass > 0 (else H2 has nothing to remove). Also read g0wRunningAtEntry, g0wPassUs/g0wPasses, g0wGate0Waits |
+
+## 2026-10-18T03:56 UTC, build 98338a4, jobs bp-p1b
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
