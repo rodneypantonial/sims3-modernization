@@ -184,3 +184,122 @@ Open points for the run:
 - `mods/ts3agent` (`BuildHandlers.cs`, `ControlHandlers.cs`, `ReproHandlers.cs`) and `tools/harness/repros.json`: the §6.1 steps and repros.
 - `tools/ghidra/symbols/ts3w-1.67.symbols.csv`: 8 names appended (§4).
 - Ledger: docs/51 §45 (I-109-1 to I-109-7), with verdicts on I-106-3 and I-106-4.
+
+## 8. G2 verdict from probe pass 2
+
+Written 2026-10-19 from the logs of 2026-10-18 (UTC). No game run and no code change: this section, 490 rows appended to `docs/data/routing-indirect-sites.csv` and docs/51 §86 (I-109-20 to I-109-27). Static checks with capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67) and `game-copy/analysis/functions.csv`; scratch scripts in the session scratchpad (`g2/`). Tags as in AGENTS.md.
+
+Gate G2 (docs/94 §3.4, docs/116 §4): is everything the route search executes inside the static map (docs/102 closure plus the CSV), and are its global writes known?
+
+### 8.1 Input and join
+
+Nine `ts3native.log` files from `probe-out/queue/snap-probe2-2026-10-18-*`: `bp-snap-probe2` (the main job, plus an earlier short start of it), `bp-snap2-objects`, `-cancel`, `-travel`, `-build`, `-upstairs`, `-door` (all Baseline-BP-Spring) and `ip-snap2-houseboat` (Baseline-IP-Spring, the only IP job). Join: `node tools/indirect-live-vs-static.ts <the nine logs> --pairs --unfired --sites native/ts3native/vcallsites2.h`, against the CSV as it was before this section.
+
+| Class | Pairs | Sites |
+|---|---|---|
+| match | 364 | 246 |
+| resolves | 368 | 216 |
+| family | 346 | 251 |
+| hint | 5 | 4 |
+| **new** | **103** | **75** |
+| **no-row** | **720** | **415** |
+| all | 1,906 | 1,202 |
+
+The main job alone gave the 1,059 sites and 1,543 pairs of the brief (85 new, 580 no-row). The repro jobs and the IP job add 18 new and 140 no-row pairs; 61 pairs come only from the IP job.
+
+### 8.2 Method: inside or outside the search
+
+The probe records no thread and no caller per hit, so "inside" is decided by reachability [verified per function, inferred per hit]:
+
+1. Direct closure of `Route_PlanLocked 0x82C6E0`: direct calls, tail jumps and function-pointer immediates (as docs/101 closure D, which reaches the world cost modes; docs/102 did not follow immediates), stopped at `Lock_Acquire`, `Lock_Release` and `EA_AllocTagged` as `tools/snap-vcall-sites.py` is. 1,334 functions. Without the stop list: 1,339, and no site changes class.
+2. Live-extended closure: plus every live (site, target) pair whose site lies in a function already reached. Live pairs only: CSV predictions are not used as edges, because heuristic rows made false bridges (for example `0xB7C28F` predicted `Footprint_LevelPolygonQuery`, live `0xB71940`). 2,629 functions within 4 indirect hops. The script host entries `ScriptHost_InvokeDelegate 0xD75FA0` and `0xD7D2F0` are not expanded (their callers are the event-59 door callback, N12).
+3. A site is **inside** when its function is in the live-extended closure and the first indirect edge on its path is not a shared helper whose live target belongs to a class built outside the search (§8.4). Every other site is **outside**, labelled by the docs/102 group of its row (new pairs) or by the pass-2 root it was first reached from (no-row).
+4. For every inside target the body was read (writes to non-stack memory, global writes, callees), and every global write in the 1,295 functions of the live-extended closure that are not in the direct closure was listed and compared with docs/101 §2.2, docs/91 and docs/94 §8/§12/§17.
+
+### 8.3 Classes
+
+| Join class | Class | Sites | Pairs |
+|---|---|---|---|
+| new | inside the search | 38 | 54 |
+| new | outside: writer or writer+portal group (`0x80E200`, resource lookups from writers, object removal `World_RemoveObjectFromObjectManager 0x798D86`, `0xB96380`, `0xC63140`, `0xC89F20`, `0x637900`) | 26 | 32 |
+| new | outside: plan group (`Route_GoalStep 0x75C2D0`, sim thread before the job) | 5 | 10 |
+| new | outside: portal and route ICs (`IC_Route_SetLockKeys`, `IC_RouteManager_AddPortal`, `IC_RouteManager_AddPortalLocationVariation`, `RouteHandle_Lookup`, `0x56F830`, `0x6257F0`) | 6 | 7 |
+| no-row | inside the search | 43 | 66 |
+| no-row | outside: route following (`RouteFollow_Update 0x8538B0`, `RouteFollow_Slot38`, `0x84C590`, `0x851710`, `Footprint_SegmentHitsLevel`, docs/107) | 186 | 264 |
+| no-row | outside: steering (`Steering_PathStep 0x847390`, `Locomotion_ObstacleList 0x85FFE0`, `RouteFollow_A/B`) | 65 | 74 |
+| no-row | outside: Mono host and runtime behind event 59 (`ScriptHost_InvokeDelegate`, `0xD7D2F0`, the GC and class code under them; 11 sites call MSVCR80 or ntdll) | 66 | 196 |
+| no-row | outside: destination generation (`RouteDest_SlotArray_Generate 0x7596E0`, `0x830340`, `0x82A780`, `0x76F0A0`) | 27 | 27 |
+| no-row | outside: resource system (`0x5C2880` family, `ResourceMan_FindDatabase`, `0x739DA0`/`0x739DE0`/`0x739E30`) | 17 | 35 |
+| no-row | outside: route object release (`Route_Release 0x8ABE60`) | 1 | 8 |
+| no-row | outside: shared helper, receiver class built outside the search (§8.4) | 10 | 50 |
+| no-row | inside, mixed shared helper (`RefCounted_ReleaseAt8 0x9158AB`: 3 footprint targets inside, 5 other classes outside) | 1 | 8 |
+
+Kinds of the 490 rows (from the call instruction and the register load up to 24 instructions before it, as docs/102 names them): vcall 316 (slot `+0x8` and up), vcall-lifetime 118 (slot `+0`/`+4`; docs/106 §6: footprint classes use these slots for type and cost queries, not lifetime), jumptable 36 (the two world cost modes inside the search, the rest in route following, the allocator, the timer and the Mono runtime), global-fnptr 14 (CRT and ntdll imports called through pointers, all in the Mono runtime) and fnptr 6 (register loaded outside the window; all outside). Inside the search there is no callback, CRT or Mono site: 79 vtable-slot calls and 2 switch tables.
+
+**Inside, new targets (38 sites, 54 pairs).** 23 of the sites are already named in docs/106 (§4 rows A, D, E, F, G, or §7 as never fired); the CSV was never corrected, which is why they still showed as new. All targets were read [verified]:
+
+| Family | Sites | Live targets | Reads / writes |
+|---|---|---|---|
+| Footprint refcount `+0x90`/`+0x94` (docs/106 §4 A) | `0x807421`, `0x807443`, `0x8295F5`, `0x6644B4`, `0x625D26`, `0x6688BE` | `RefCounted_AddRefAt8`, `RefCounted_ReleaseAt8` | the footprint's own count |
+| Footprint type, owner and polygon slots (docs/106 §4 E, G) | 12 in `PathPlanner_AddHangingFootprint 0x636BF0`, `0x631471`, `0x631492`, `LotQuadTree_ApplyInsert 0x665C7F`, `LotRouting_FootprintRoomIds 0x6354D7` (IP only, first hit of this docs/109 §6 group-B site) | owner id and alias getters, type and kind queries, `Footprint_HasMembers`, `FootprintMember_GetFloat10`, `Footprint_LevelPolygonQuery` (W6a, known writer), `0x806FD0` (forwards to slot `+0x70`) | read only, except W6a |
+| A\* heuristic and path extract (docs/106 §4 D, F) | `AStarSearch_NodeState 0x61E155`, `0x61E23E`, `AStarSearch_ExtractPath 0x61DD67` | `InRoomHeuristic_Euclid`, `AStarHeuristic_Zero`, `0x7EAEA0` | read only (`0x7EAEA0` = return 1; its symbol name is one of 546 vtable uses of a folded stub, not a log reporter) |
+| Water goal (docs/106 §4 E) | `WaterJps_EdgeCost 0x61FFE9`, `0x620008` | `WaterPathGoal_BothNear`, `WaterPathGoal_Heuristic` | read only |
+| Physics and scene stubs (docs/106 §4 D, E; N8) | `FootprintQuadtree_Leaf 0x681BD9`, `0xB7C28F`, `0xB7C2AC`, `0xB7C45D`, `0xB7CC9E` | `0x67DEE0` (return 0.0, folded stub), `0x6827D0` (negated float field), `0xB71940` (array getter, vtable `0x106ED60`), `0x8AB4F0` (byte getter) | read only |
+| Lot getters (docs/106 §4 D; N2, N4) | `Lot_RoomLookup 0xA8E064`, `0xAB33B6`, `0xB0A358`, `WorldManager_FindLotByIdTyped 0xC62D62`, lot index rebuild `0xC66755` | `Lot_GetVec190`, `Lot_GetFloat1A0`, `Stub_Return1`, `0xAA93C0` (vector length, slot `+0x58` of `0x10641B0`) | read only. `0xC66755` is the first hit of docs/109 §6 group D (`0xC66700`) |
+| Object component (N7) | `0x958643` | `0x7F1620` (address of field `+0x20`) | read only |
+
+**Inside, no-row sites (43 sites, 66 pairs).** None is in the CSV because docs/102 stopped where a live target first leads; all now have rows:
+
+| Family | Sites | What runs | State |
+|---|---|---|---|
+| A\* nodes | `AStarNode_Reset 0x61B1B4`, `0x61B41B` | node release (`0x61B520`, `AStarGoalNode_DeletingDtor`), `AStarNode_RemoveNeighbor` | A\* scratch and the goal-node free list `0x11CEF90` (docs/91 §3.6, docs/106 §6, I-106-6) |
+| Quadtree entry lifetime (lazy) | `FootprintMapEntry_DeletingDtor 0x61ED25`, `0x61ED36`, `0x662E0F` | `0x662E00` = `vt_LotQuadTree` `+4` Release, `LotQuadTree_dtor` | docs/101 §2.2 #3 (`0x11CF168`) and #4 (`0x11581DC`) |
+| Footprint member and interface slots | `0x620D30`, `0x626217`, `0x626288`, `0x6262B8`, `0x6262CB` (IP only), `0x6262D8`, `0x806B8D`, `0x806BFE`, `0x806C3C`, `0x806C6C`, `0x806CBE`, `0x806D08`, `0x806D48`, `0x8070BB`, `0xEC4FD0` | forwards to the primary footprint slot; kind tests (`0x80C300`, `0x807B70`, `0x80F840` read route options through `RoutingWorld_Get`); polygon overlap and contain tests; `0x6263B0` frees a member block | read only, except `0x6263B0` (a footprint member's own block) |
+| Water goal | `WaterPathGoal_BothNear 0x66DCD1` | `WaterRoute_NearStartOrGoal` | read only |
+| World cost modes | `RouteCost_Mode3 0x674360`, `RouteCost_Mode1 0x674F4F` (switch tables `0x674E2C`, `0x6757EC`) | cases inside the same functions | read only. Missing from docs/102 because the cost modes are reached by function-pointer immediates |
+| Physics loose quadtree ray (N8) | `0x683E9B` | `0x682F70` fills the caller's hit record | the caller's record only |
+| Polygon caches and door portals (lazy: W6a, W6d, W6g) | `0x80C43F`, `DoorRouting_AddDoorPortals 0x80CD6D`, `0x80D00E`, `0x80D1B8`, `0x80E11D`, `0x80E15D`, `Footprint_EnsureAllPolygons 0x80E668`, `0x80E675`, `0x80EC8C`, `0x80ED95`, `0x744A72` | `DoorRouting_AddDoorPortals 0x80CB40` (W6g root), `0x80EC30` (W6d), `0x80E570`, getters `0xC6DD50`, `0xAB1CD0`, `0x80C450` | known writers (docs/83, docs/94 §11, §15); reached from `LotQuadTree_ApplyInsert`/`ApplyRemove` and `PathPlanner_AddHangingFootprint`, the lazy work docs/94 E16-E18 forces at the cut |
+| Object transform | `Matrix_CopyVirtual 0x80E071` | `0x80D8C0` (slot `+0x18` of component vtable `0x10440A8`) | **writes a function-local static, not in docs/101 §2.2** (§8.5) |
+| `RoutingPathImp` slots (docs/93) | `0x81DECA`, `0x81E42B`, `0x81E603`, `0x81E618`, `0x81F353`, `0x81FE90` | path slots `+0x80`, `+0xC4`, `+0xEC`, `+0x148` of `0x10214D8`, `RoutingPathImp_DeletingDtor`, node vector frees | the plan's own output path (H11, per job); `0x820830` reads terrain height through `World_GetHeightAt` (N9) |
+| Lot graph release (lazy) | `RefCounted_ReleaseAt8 0x9158AB` | footprint releases `0x626320`, `0x624E20`, `0x624E70` (inside); `0x8FD860`, `0x8E8DD0`, `0x8DD3D0`, `0x8A7160`, `0x9106E0` (outside, §8.4) | footprint pools #5, #6 |
+
+### 8.4 Shared helpers: targets that belong to other callers
+
+Five helpers inside the closure take a receiver from their caller and fire, live, targets of classes the search never builds. They are generic loops: `0x8A65D0` and `0x5BF1E0` call slot `+4` on every element of a pointer vector, `0x8CE540` assigns a range of refcounted pointers, `RefCounted_ReleaseAt8 0x915890` and `Job_Destroy 0x59A650` release a payload. `0x8A65D0` has 8 direct callers, `0x5BF1E0` 78.
+
+| Site (search caller) | Targets classed outside | Evidence |
+|---|---|---|
+| `0x8A65EB` (`0x628EA0`, from `LotGraph_ctor`) | `0x731D40` (52 vtable uses; its own sites fan out to 30 targets in `0x6C`-`0x6D` code), `0x92C5F0` | the routing target at the same site is `vt_LotQuadTree` Release `0x662E00` (inside) |
+| `0x5BF1FB` (`LotGraph_dtor`) | `0x7DBC30` (UI resource: `UIResource_ReleaseD3D`; vtable `0x101A9D8`) | vtable stored only by `0x7DBC80`, outside the live-extended closure |
+| `0x8CE574` (`0x621DB0`, `LotGraph_Build` path) | `0x8BC100` (20 vtables `0x10297F8`..) | vtables stored only by `0x86DF20`, outside |
+| `0x9158AB` (`LotGraph_dtor 0x62B9EC`) | `0x8FD860`, `0x8E8DD0`, `0x8DD3D0`, `0x8A7160`, `0x9106E0` | `0x8A7160`'s class (`0x103A4A0`) is built only by `0x8A7170`, outside |
+| `0x59A688` (`RoutingJob_dtor -> Job_Release -> Job_Destroy`) | `RefCounted_AtomicRelease` (10 destructors: model builder, render and resource objects), `0x727690` | job payloads of other job kinds; the job release path is outside the search proper (docs/101 closure P stops at `RoutingJob_dtor`/`Job_Release`) |
+
+One more is **verified** outside: `0x4CF583` (an array helper that calls its function-pointer argument per element) fired `0x5A8CD0` and `0x5C9D50`, which only `0x91A4A0`, `0xC10800` and `0x5DA9E0` pass; the search's caller `0xB76F60` passes `0x5C89E0`.
+
+The same applies to two `resolves` sites outside this task's classes: `JobManager_ExecuteJob 0x59974F` (all job kinds, reached from the job release path through `Job_Cancel` and `JobManager_ReadyJob`) and `Job_Cancel 0x59A603`.
+
+These targets write globals the routing docs do not list (§8.5). Classing them outside rests on the class evidence above, not on a live attribution [inferred, I-109-22, I-109-25].
+
+### 8.5 State not already listed
+
+Global writes in the 1,295 functions the live edges add to the direct closure: 66 store instructions, 61 at addresses no routing doc names.
+
+- **Inside the search, new: `0x80D8C0` writes `0x11D9020..0x11D905F` (four 16-byte rows) behind the guard bit `0x11D9060`** [verified: `test`/`or` of bit 1 at `0x80D8CE`/`0x80D8E5`, then four `movaps` stores of constants]. It is a function-local static (an identity matrix) returned by slot `+0x18` of the component class `0x10440A8` (built by `0x9512F0`). Reached from `Matrix_CopyVirtual 0x80E060` (4,919 hits) and `0x958643` (component lookup `0x958560`, N7, search hop 7), and from `DoorRouting_AddDoorPortals` (lazy). Class **I** of docs/101 §2.2: written once, always the same bytes. It needs no redirect; it joins the warm-up check of docs/94 §12.3.2 as item #27 [I-109-21].
+- Inside, already listed: `0x11581DC` (#4), `0x1165B80` (#5), `0x1165D48` (#6), `0x11CF168` (#3), `0x11D8FC0..0x11D8FDC` (#24-#26), `0x114C908` (#7), the goal-node free list `0x11CEF90` (docs/106 §6).
+- Allocator path, gated off: `0x4E431F` (a hash table's allocation callback) reaches `0x624590`, which calls the debug memory tracker `0x9336F0` (writes `0x117B6E0`, `0x11DC190`) only when `[0x11DC18C]` is non-zero; release builds leave it zero (docs/84) and the tracker's sites never fired.
+- Outside by class (§8.4), not search state if I-109-22 holds: the unlocked free list `0x11DA038` (deleting destructor `0x8A71E0` of class `0x103A4A0`), `0x11D9FE0` (`0x8A6A50`), `0x1157E40` (`0x6000D0`, design-mode compositor data in `docs/data/ic-safety-a.csv`), UI texture statics `0x11CD034..0x11CD078` (`UTFWin_PendingTexturesInit`), render and job statics (`0x11CE310..0x11CE370`, `0x11D16C0`/`D0`, `0x11D2FD0`/`E0`, `0x115B8E0`, `0x11D3C58..68`, `0x11CEB68..80`, `0x11D1CE0`/`F0`), thread and allocator statics (`0x11AF588..98`, `0x11CB744`, `0x11DC168..84`, `0x1234380`/`7C`), and config bytes `0x11ECEEC`/`ED`, `0x11E9128` (handler chain behind `Job_Cancel`).
+
+Heap state: every inside target writes only state docs/91, docs/93, docs/101 §2.3 or docs/94 §11/§15/§17 already lists (A\* scratch and free lists, the plan's own path, footprint refcounts and member blocks, the W6 polygon caches, quadtree lifetime) or a caller's stack record. No new routing input and no new non-routing read: the reads are N2, N4, N7, N8 and N9 of docs/94 §17.2.
+
+Managed exits: the only edges from the closure into the script host are `World_FireEvent 0x78F2FC`/`0x78F363` (event 59, N12, replayed under `Mode=1`); `0xD71510` is the allocator's core-block callback (`GeneralAllocator_MallocCore 0x4E626C`) and calls `GeneralAllocator_Malloc` only.
+
+### 8.6 Verdict
+
+After the 490 rows, the join shows **0 new and 0 no-row pairs** over the nine logs (match 364, family 1,169, resolves 368, hint 5): every target the probe saw has a row. **G2 does not pass yet. The gaps:**
+
+1. **New global, class I:** `0x11D9020..0x11D9060` (`0x80D8C0`, §8.5). Add it to docs/101 §2.2 as #27 and to the warm-up check. No redirect needed, so G stays the choice under the docs/94 §3.4 rule.
+2. **Attribution not proven live:** the non-routing targets of the five shared helpers of §8.4 (`0x8A65EB`, `0x5BF1FB`, `0x8CE574`, `0x9158AB`, `0x59A688`; also `0x59974F` and `0x59A603`): 5 non-routing targets at `0x9158AB` plus 8 no-row sites (45 pairs) reached only through them. Static class evidence says outside; the check is a worker-only pass: sample these seven sites only on the route worker inside `ServeAsync`, or only while `g_callerTid` is set, and expect only routing targets (I-109-22, I-109-25). If a non-routing target shows up, its writes in §8.5 become search state.
+3. **IP coverage:** pass 2 has one 5-minute IP job (houseboat create and delete). It added 61 pairs that only IP produced, 3 of them at inside sites. Water, boat and portal plans in IP were sampled by pass 1 only. Run the main pass-2 job once in Baseline-IP-Spring (I-109-26).
+
+Not counted as gaps: the 1,139 CSV sites that never fired (as docs/106 §7; the rare-path repros are §6) and the outside classes of §8.3, which are not the search.
