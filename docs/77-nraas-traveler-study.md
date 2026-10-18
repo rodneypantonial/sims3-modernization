@@ -92,6 +92,9 @@ Sources:
 - EA forums, cannot leave University / term never ends: https://forums.ea.com/discussions/the-sims-3-technical-issues-en/cannot-leave-university/8320136 and https://forums.ea.com/discussions/the-sims-3-technical-issues-en/re-sims-3-uni-term-never-ends-sims-stuck-for-weeks-in-college/8290677/replies/8290687
 - EA product sheet (University Life press release, housing and roommates): https://s204.q4cdn.com/701424631/files/doc_news/2013/03/1/744808.pdf
 
+
+**Fix verified live (2026-10-19 03:16 PHT, `bp-rare-travel-university`, PASS in 4.9 min):** move-in to Henry Hall after the fly-through wait, away save OK (8.0 s), then `travel_home` via `LeaveUniversity` (DropOut + TriggerTravelHomeFromUniversity) queued Travel Home for the student and See Student Off for a roommate, the travel save ran (7.1 s) and the home save loaded back in NewDowntownWorld (10.0 s). No stall. One clean run; a second run calls it fixed.
+
 ## 3. Traveler's call sequences
 
 ### 3.1 Shared pattern [verified]
