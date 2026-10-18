@@ -7869,5 +7869,37 @@
       }
     ],
     "expect": "travel_home lists the student as traveller and the roommates as staying; the student drops out, walks to the van, the 'term over' message shows, the game loads Bridgeport with the household active; async_log has no travel_home error; never 'no active household' in University"
+  },
+  {
+    "id": "future-direct-lighting-uaf",
+    "bug": "Main thread read a freed LightingSolver room hash node at 0x6A81D6 (LightUpdateTree pick 0x6C5C20 -> 0x6A8190) 9 s after a direct future-world arrival (2026-10-18 16:11 UTC, bp-travel-future-direct; docs/67 §5)",
+    "fix": "none yet: game lighting bug unless it repeats only with the agent's direct trip (then FutureDirect order, docs/77 §4.2)",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-19). Load a Matrix-* copy, not the Baseline. The full A/B is queue future-lighting-uaf.json (3 direct, 2 portal, 1 direct with S3SS LotStreamingOptimizations off)",
+    "steps": [
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true,
+          "direct": true
+        },
+        "waitS": 90,
+        "note": "world switch; the crash came 9 s after arrival"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "stay in FutureWorld 2 min with the camera on the lot"
+      },
+      {
+        "cmd": "travel_state",
+        "args": {},
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash in FutureWorld; a crash at 0x6A81D6 (or 0x6A7CF0 / 0x6A7FF0 / 0x6A80E0 / 0x6A86F0 / 0x6A88B0) = repeat; compare with the portal trip"
   }
 ]
