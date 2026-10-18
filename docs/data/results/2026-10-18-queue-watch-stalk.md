@@ -12,3 +12,4 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| ip-watch-stalk | 13:47 (21:47) | 9.3 | PASS | PASS: profile 6 min, seed 12345 (rng-compare.ts) | 0 | 2244.1/1853.6/1484.9 -> 2161.5/1873.5/1500.3 | - | bp-watch-stalk on Isla Paradiso (water routes, houseboats, boats: more route kinds for U10 and more plan paths for U1/U3). Queue total ~18 min. |

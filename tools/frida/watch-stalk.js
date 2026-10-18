@@ -23,6 +23,16 @@
 //    Block starts in 0x66AB70-0x66AC53 are counted at compile time. Lock_Acquire/Release and 0x4E3F90, 0x78F2B0, 0x791C00
 //    run natively (Stalker.exclude: their writes are not recorded). A window close forces an unfollow; a plan slower than
 //    maxPlanMs stops stalking for the rest of the run (each followed plan recompiles its blocks: 50 ms - 1 s stall).
+// Route release (docs/113 §8): a hook on the Route dtor 0x75D640 (reached from the deleting dtor 0x760350 when the last
+//    reference goes, Release 0x8ABE60 -> [route+8] slot 0) marks a watched route released: later hits count as after-free
+//    (the vtable check alone passed on freed memory that still held the old vtable, §7.1) and the timer unsets the slot.
+// Worker mode (worker: true, docs/113 §8): the stalk phase follows Route_PlanLocked on the route worker instead of the sim
+//    thread (RouteAsync on: the worker runs the whole original IC, so its Route_PlanLocked call goes through ts3native's
+//    detour jump at 0x82C6E0; the strict check accepts an e9 whose target lies in a module matching detourMod, and Interceptor
+//    follows that jump, so the hook sits on ts3native's PlanLockedHook). Worker tid = workerTid if given, else the first
+//    non-sim thread that calls it (all non-sim callers are counted in stalk.tids). Looser caps (WORKER_CAPS): Stalker stalls
+//    only the worker; the sim thread waits on a followed job only where it waits for any running job (gate entries on +0x918,
+//    destroy drain, Mode 1 pumping), so a slow plan still costs sim time there and the caps stay.
 // Hook clash: tools/frida/stutter-profile.js also hooks 0x82C6E0 (and 0x81B2A0 inside the plan). The prologue check is
 // strict, so a prologue already patched by another Frida session is refused (listed in `refused`); do not run both:
 // profile-world.ts --watchstalk skips the stutter profiler. agent.js's exception handler (ts3probe.py --exception-stacks
@@ -30,11 +40,13 @@
 'use strict';
 
 const cfg = { out: null, minutes: 6, mode: 'both', watchS: null, slots: 4, holdS: 30, maxRoutes: 40, maxHits: 5000,
-  everyS: 20, windowS: 5, perWindow: 3, maxPlans: 24, maxPlanMs: 3000, addrs: null };
+  everyS: 20, windowS: 5, perWindow: 3, maxPlans: 24, maxPlanMs: 3000, worker: false, workerTid: 0, addrs: null };
+const WORKER_CAPS = { perWindow: 6, maxPlans: 48, maxPlanMs: 5000 }; // worker mode defaults; explicit parameters still win
 const A = {
   simTid: 0x11d8a8c, routeVt: 0x10047cc, data: [0x1146000, 0x1235009], cov: [0x66ab70, 0x66ac53], c37: 0x66ac37,
-  exclude: [0x4e16f0, 0x4e17b0, 0x4e3f90, 0x78f2b0, 0x791c00],
-  hooks: { replan: [0x7654c1, '8d 4c 24 08 51 8b ce e8'], replanPos: [0x765590, 'f3 0f 11 4c 24 18 f3 0f'], plan: [0x82c6e0, '81 ec d8 00 00 00 53 56'] },
+  exclude: [0x4e16f0, 0x4e17b0, 0x4e3f90, 0x78f2b0, 0x791c00], detourMod: 'ts3native',
+  hooks: { replan: [0x7654c1, '8d 4c 24 08 51 8b ce e8'], replanPos: [0x765590, 'f3 0f 11 4c 24 18 f3 0f'], plan: [0x82c6e0, '81 ec d8 00 00 00 53 56'],
+    routeDtor: [0x75d640, '83 ec 08 53 8b d9 8b 83'] },
 };
 let X = A; // A plus the test-only `addrs` override (tools/probe/watch-stalk-test.py)
 
@@ -86,13 +98,13 @@ void on_write (GumCpuContext * c, gpointer ud)
 void on_c37 (GumCpuContext * c, gpointer ud) { c37++; if (c37last != plan) { c37last = plan; c37plans++; } }
 `;
 
-let t0 = 0, done = false, phase = 'init', timers = [], hooked = [], refused = {}, cm = null, mm = null;
+let t0 = 0, done = false, phase = 'init', timers = [], hooked = [], refused = {}, cm = null, mm = null, planVia = null;
 const errors = [];
 const W = { replans: { replan: 0, replanPos: 0 }, badRoute: 0, badVt: 0, pending: [], seen: new Set(), slots: [], routes: 0,
-  everArmed: false, nHits: 0, stray: 0, noDr: 0, hits: {}, ended: [], dropped: { freed: 0, held: 0, end: 0, freedBeforeArm: 0 },
+  everArmed: false, nHits: 0, stray: 0, noDr: 0, hits: {}, ended: [], dropped: { freed: 0, released: 0, held: 0, end: 0, freedBeforeArm: 0 }, dtors: 0,
   armErrors: 0, unsetErrors: 0, threads: 0, stop: null };
 const S = { calls: 0, simCalls: 0, otherThread: 0, plans: 0, open: false, winPlans: 0, windows: 0, following: 0, forced: 0,
-  stopped: null, rows: [], cov: {}, curCov: false, sites: 0, siteFull: 0, transforms: 0 };
+  stopped: null, rows: [], cov: {}, curCov: false, sites: 0, siteFull: 0, transforms: 0, workerTid: 0, workerCalls: 0, tids: {} };
 const mem = { u32: a => ptr(a).readU32() };
 const hex = x => '0x' + (x >>> 0).toString(16);
 const nowS = () => Math.round((Date.now() - t0) / 100) / 10;
@@ -122,6 +134,14 @@ function onReplan(kind) {
     },
   };
 }
+function onRouteDtor(r) {
+  if (phase !== 'watch') return;
+  W.dtors++;
+  const s = W.slots.find(x => x && x.route === r);
+  if (s) { s.released ??= nowS(); return; } // the timer unsets it; hits until then count as after-free
+  const i = W.pending.indexOf(r);
+  if (i >= 0) { W.pending.splice(i, 1); W.dropped.freedBeforeArm++; }
+}
 const threadsById = () => new Map(Process.enumerateThreads().map(t => [t.id, t]));
 function unsetSlot(i, why) {
   const s = W.slots[i];
@@ -134,13 +154,14 @@ function unsetSlot(i, why) {
     try { t.unsetHardwareWatchpoint(i); } catch (e) { W.unsetErrors++; err(`unset slot ${i} tid ${id}: ${e.message}`); }
   }
   W.dropped[why]++;
-  if (W.ended.length < 200) W.ended.push({ route: hex(s.route), slot: i, from: s.from, held: nowS() - s.from, threads: s.tids.size, end: why });
+  if (W.ended.length < 200) W.ended.push({ route: hex(s.route), slot: i, from: s.from, held: nowS() - s.from, threads: s.tids.size, end: why, released: s.released ?? null });
 }
 function armTick() {
   if (phase !== 'watch') return;
   for (let i = 0; i < cfg.slots; i++) {
     const s = W.slots[i];
     if (!s) continue;
+    if (s.released) { unsetSlot(i, 'released'); continue; }
     let gone = false;
     try { gone = mem.u32(s.route) !== X.routeVt; } catch (e) { gone = true; }
     if (gone) unsetSlot(i, 'freed');
@@ -188,8 +209,8 @@ function onException(d) {
     const s = slot >= 0 ? W.slots[slot] : W.slots.find(Boolean);
     if (phase !== 'watch' || !s) { W.stray++; return true; }
     W.nHits++;
-    let vtOk = false;
-    try { vtOk = mem.u32(s.route) === X.routeVt; } catch (e) { /* unmapped: freed */ }
+    let vtOk = false; // live: vtable intact and the dtor not seen (a freed block can keep the old vtable, §7.1)
+    try { vtOk = !s.released && mem.u32(s.route) === X.routeVt; } catch (e) { /* unmapped: freed */ }
     const key = hex(pc) + (vtOk ? '' : ':freed');
     if (!W.hits[key] && Object.keys(W.hits).length >= 500) return true;
     const h = W.hits[key] ??= { pc: hex(pc), at: modOf(pc), vtOk, n: 0, sim: 0, tids: {}, stacks: [] };
@@ -245,8 +266,13 @@ const planListener = {
     if (phase !== 'stalk') return;
     S.calls++;
     const tid = Process.getCurrentThreadId();
-    if (tid !== simTid()) { S.otherThread++; return; }
-    S.simCalls++;
+    if (tid === simTid()) S.simCalls++;
+    else {
+      S.otherThread++;
+      if (cfg.worker) { if (S.tids[tid] || Object.keys(S.tids).length < 16) bump(S.tids, tid); S.workerTid ||= tid; }
+    }
+    if (tid !== (cfg.worker ? S.workerTid : simTid())) return;
+    if (cfg.worker) S.workerCalls++;
     if (!S.open || S.following || S.stopped || S.winPlans >= cfg.perWindow || S.plans >= cfg.maxPlans) return;
     S.plans++; S.winPlans++;
     vset('plan', S.plans);
@@ -303,6 +329,10 @@ function check(name) {
   const [a, expect] = X.hooks[name];
   const got = bytesAt(a);
   if (got === expect) return true;
+  if (name === 'plan' && cfg.worker && got.startsWith('e9')) { // ts3native's detour (InstallDetour: e9 straight to the hook)
+    const t = (a + 5 + ptr(a + 1).readS32()) >>> 0, m = Process.findModuleByAddress(ptr(t));
+    if (m && new RegExp(X.detourMod, 'i').test(m.name)) { planVia = `${m.name} detour, hook at ${modOf(t)}`; return true; }
+  }
   refused[name] = `bytes ${got}, expected ${expect}` + (got.startsWith('e9') ? ' (a jump: another Frida session hooks it, e.g. stutter-profile.js; run without it)' : '');
   console.log(`[watchstalk] ${name} refused: ${refused[name]}`);
   return false;
@@ -310,10 +340,10 @@ function check(name) {
 function write(reason) {
   const c = vget;
   const res = { version: 1, reason, params: { ...cfg, addrs: undefined }, seconds: nowS(), refused, hooks: hooked.length,
-    watch: { replans: W.replans, badRoute: W.badRoute, badVt: W.badVt, routes: W.routes, threads: W.threads, nHits: W.nHits,
+    watch: { replans: W.replans, badRoute: W.badRoute, badVt: W.badVt, routes: W.routes, threads: W.threads, nHits: W.nHits, dtors: W.dtors,
       stray: W.stray, noDr: W.noDr, endReason: W.endReason ?? null, armErrors: W.armErrors, unsetErrors: W.unsetErrors,
       dropped: W.dropped, ended: W.ended, hits: Object.values(W.hits).sort((x, y) => y.n - x.n) },
-    stalk: { calls: S.calls, simCalls: S.simCalls, otherThread: S.otherThread, plans: S.plans, windows: S.windows, forced: S.forced,
+    stalk: { worker: cfg.worker, planVia, workerTid: S.workerTid, workerCalls: S.workerCalls, tids: S.tids, calls: S.calls, simCalls: S.simCalls, otherThread: S.otherThread, plans: S.plans, windows: S.windows, forced: S.forced,
       stopped: S.stopped, sites: S.sites, siteFull: S.siteFull, transforms: S.transforms, rows: S.rows, cov: S.cov,
       c37: c('c37'), c37plans: c('c37plans'), writes: c('writes'), inrange: c('inrange'), segWrites: c('segw'), tableFull: c('full'),
       data: X.data.map(hex), excluded: X.exclude.map(hex), written: readTable() },
@@ -333,26 +363,28 @@ function finish(reason = 'complete') {
   Interceptor.flush();
   write(reason);
 }
-let last = { replans: 0, simCalls: 0 }, misses = 0;
+let last = { replans: 0, plans: 0 }, misses = 0;
+const planCalls = () => (cfg.worker ? S.workerCalls : S.simCalls);
 function progress() {
   if (done) return;
   const left = Math.max(0, cfg.minutes * 60 - (Date.now() - t0) / 1000), rp = W.replans.replan + W.replans.replanPos;
   console.log(`[watchstalk] ${nowS()} s, ${phase}: replans ${rp}, routes ${W.routes} (live ${W.slots.filter(Boolean).length}), hits ${W.nHits}, threads ${W.threads}; ` +
-    `plans followed ${S.plans} of ${S.simCalls} sim plans${S.stopped ? ` (stopped: ${S.stopped})` : ''}; job ${Math.ceil(left / 60)} min left`);
+    `plans followed ${S.plans} of ${planCalls()} ${cfg.worker ? `worker (tid ${S.workerTid || '?'})` : 'sim'} plans${S.stopped ? ` (stopped: ${S.stopped})` : ''}; job ${Math.ceil(left / 60)} min left`);
   // fail-fast: 2 checks of 30 s without the event the phase needs = fail with the reason
-  const stuck = phase === 'watch' ? rp === last.replans : phase === 'stalk' ? S.simCalls === last.simCalls : false;
+  const stuck = phase === 'watch' ? rp === last.replans : phase === 'stalk' ? planCalls() === last.plans : false;
   if (stuck && ++misses >= 2) {
-    const what = phase === 'watch' ? 'route replan' : 'sim-thread Route_PlanLocked call';
+    const what = phase === 'watch' ? 'route replan' : cfg.worker ? 'worker Route_PlanLocked call' : 'sim-thread Route_PlanLocked call';
     console.log(`[watchstalk] FAIL: no ${what} for ${misses * 30} s (game paused or not routing?)`);
     finish(`fail: no ${what} for ${misses * 30} s`);
     return;
   }
   if (!stuck) misses = 0;
-  last = { replans: rp, simCalls: S.simCalls };
+  last = { replans: rp, plans: planCalls() };
 }
 function start(parameters) {
   if (t0) return;
-  Object.assign(cfg, parameters || {});
+  Object.assign(cfg, parameters?.worker ? WORKER_CAPS : {}, parameters || {});
+  S.workerTid = cfg.workerTid || 0;
   if (!cfg.out) cfg.out = `watchstalk-${new Date().toISOString().replace(/[:.]/g, '-')}`;
   X = { ...A, ...(cfg.addrs || {}), hooks: { ...A.hooks, ...(cfg.addrs?.hooks || {}) } };
   t0 = Date.now();
@@ -361,12 +393,14 @@ function start(parameters) {
     if (cfg.mode !== 'stalk') {
       const ok = ['replan', 'replanPos'].filter(check);
       for (const n of ok) hooked.push(Interceptor.attach(ptr(X.hooks[n][0]), onReplan(n)));
+      // optional: when refused, the vtable check alone decides liveness, as before §8
+      if (ok.length && check('routeDtor')) hooked.push(Interceptor.attach(ptr(X.hooks.routeDtor[0]), { onEnter() { onRouteDtor(this.context.ecx.toUInt32()); } }));
     }
     if (cfg.mode !== 'watch') check('plan');
   } catch (e) { refused.install = String(e.message); }
   const watchOk = cfg.mode !== 'stalk' && hooked.length > 0, stalkOk = cfg.mode !== 'watch' && !refused.plan && !refused.install;
   if (!watchOk && !stalkOk) { finish('fail: no usable hook'); return; }
-  console.log(`[watchstalk] ${cfg.minutes} min, mode ${cfg.mode}; refused: ${Object.keys(refused).join(', ') || 'none'}`);
+  console.log(`[watchstalk] ${cfg.minutes} min, mode ${cfg.mode}${cfg.worker ? ' (worker)' : ''}${planVia ? `, plan via ${planVia}` : ''}; refused: ${Object.keys(refused).join(', ') || 'none'}`);
   timers.push(setInterval(progress, 30000));
   if (watchOk && watchS > 0) {
     Process.setExceptionHandler(onException);
