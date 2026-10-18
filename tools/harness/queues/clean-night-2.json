@@ -743,5 +743,34 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "ip-ar-ab-wait",
+    "note": "A10 A/B in IP again, with counter snapshots at every switch (profile-world <tag>-ab-native.jsonl): node tools/harness/wait-ab.ts <tag> splits the sim-thread waits (P0 keys, pump, worker time) per side. Question: where did the planning time A10 moved off the sim thread come back (ip-ar-ab 2026-10-18: no stutter gain)?",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "RouteAsync.Kinds": 7,
+      "RouteAsync.KindsMode": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 18,
+        "seed": 12345,
+        "ab": "asyncreplan",
+        "slice": 2
+      }
+    },
+    "asi": "game-copy/ts3native.asi.a10",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 40,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]
