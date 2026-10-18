@@ -427,5 +427,57 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30
+  },
+  {
+    "id": "bp-p10",
+    "note": "Probe P10 observe (0.20.0, counters v38, docs/87 §6): sync plans by route IC. Pass = game alive, 0 watchdog lines, clock guard ok, p10Ready 1, p10Entries* > 0. Read with node tools/harness/p10-report.ts: per IC entries, Route_PlanLocked ms/s, early returns, CanYield share; gate-10 waits by IC (P1b row 6); decides A10's order and size (docs/87 §5)",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "ProbeP10.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.p10",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 38,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-p10",
+    "note": "bp-p10 in Isla Paradiso (0.20.0): same pass rules; IP sync plans were 125 ms/s",
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "ProbeP10.Enabled": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "asi": "game-copy/ts3native.asi.p10",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 38,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
   }
 ]

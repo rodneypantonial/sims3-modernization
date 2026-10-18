@@ -964,7 +964,10 @@ rpc.exports = {
     if (c.readS32() >= 37) f.push('g0wReady', 'g0wMode', 'g0wPasses', 'g0wPassUs', 'g0wPassMaxUs', 'g0wRunningAtEntry',
       'g0wJobStartInPass', 'g0wJobsHeld', 'g0wHoldUs', 'g0wHoldMaxUs', 'g0wDropJobWait', 'g0wDropSyncPlan', 'g0wWatchdog',
       'g0wGateWaits', 'g0wGate0Waits', 'g0wGate0Us'); // 0.19.0: design H2 locomotion window (+0x13E4..)
-    if (c.readS32() >= 38) f.push(...Array.from({ length: 16 }, (_, i) => `v38Reserved_${i}`)); // placeholder (+0x1424..)
+    if (c.readS32() >= 38) f.push('p10Ready', 'p10EntriesPlan', 'p10EntriesReplan', 'p10EntriesPlanFromPoint',
+      'p10EntriesReplanFromPosition', 'p10PlanUsPlan', 'p10PlanUsReplan', 'p10PlanUsPlanFromPoint', 'p10PlanUsReplanFromPosition',
+      'p10EarlyRetPlan', 'p10EarlyRetReplan', 'p10EarlyRetPlanFromPoint', 'p10EarlyRetReplanFromPosition', 'p10CanYieldReplan',
+      'p10CanYieldPlanFromPoint', 'p10CanYieldReplanFromPosition'); // 0.20.0: probe P10 + G10-C (+0x1424..)
     if (c.readS32() >= 39) f.push(...['ObjCap', 'NullFp', 'Slot', 'LocalCap', 'Depth', 'NoActLot', 'LotTbl', 'IdCap', 'NoPlanner',
       'NodeCap', 'NodeCap2'].map(n => `s2Shape${n}`), 's2MaxObjs', 's2MaxLocal', 's2MaxNodes', 's2MaxIds', 's2MaxDepth'); // 0.21.0: S2 shape split (+0x1464..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));

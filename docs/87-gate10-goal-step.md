@@ -102,4 +102,17 @@ Live, in `queues/clean-night.json` only (clean machine):
 
 ## 8. Ledger
 
-Rows `I-87-1` .. `I-87-7` in docs/51 §19.
+Rows `I-87-1` .. `I-87-9` in docs/51 §19.
+
+## 9. Status 2026-10-18: P10 and G10-C built, not run
+
+ts3native 0.20.0, counters v38 (`0x1424-0x1463`, docs/registry.md), `native/ts3native/p10.cpp`; parked `game-copy/ts3native.asi.p10` (sha256 `ae4d1ee581e0`). Both off by default.
+
+**P10 as built** (`[ProbeP10] Enabled=0`; needs `[RouteGate] Enforce=1` and `[RouteAsync]`):
+- Pass-through stubs on `IC_Route_Replan 0x765490` (6 bytes `mov ecx,[0x11D40C4]`), `IC_Route_PlanFromPoint 0x765240` and `IC_Route_ReplanFromPosition 0x765550` (`55 8B EC 83 E4 F0`) [verified bytes, steerro-test on the Steam exe]; `IC_Route_Plan` is tagged inside the existing `IcPlanHook`. A sim-thread entry pushes a reader frame on the gate frame stack (`RG_REL_P10`, not a gate frame) that sets the thread's tag and restores the previous one at the leave; a frame dropped by a managed exception is undone at the next gate or IC entry (`RgDrop`), and `PlanLockedHook` drops dead frames before it reads the tag.
+- Counters: `p10Entries[4]`, `p10PlanUs[4]` (sim `Route_PlanLocked` time inside the IC), `p10EarlyRet[4]` (reached gate site 10, no `Route_PlanLocked`), `p10CanYield[3]` (not for `Plan`: its yield refusals are `asyncRefused` / v35 `rfb*`). Deviations from §6: no `p10GateWaits[4]` counter (16 fields only): gate-10 waits by IC go to the v32 P1b table as row 6 (key `0x760BFF`, second frame = the IC address with P10 on, else `[ebp+4]` of `Route_PlanCommon` = `0x76429D` / `0x764400`, the `kP1b` row this section asked for); no `p10SimTask` (the Sim-task half of `MayYield()` is managed state; A10 Mode 0 counts it). Report: `node tools/harness/p10-report.ts <native.json>` (`p1b-report.ts` knows row 6 as "gate 10").
+- Jobs `bp-p10`, `ip-p10` in `queues/clean-night-2.json` (10 min, async + queue + D, seeded, asi `.p10`, minCounters 38).
+
+**G10-C as built** (`[RouteGate] G10Common=0`, load time only): gate site 10 moves to `Route_PlanCommon 0x7606E0` when its 6 bytes equal the goal step's (`RgUseG10Common`; else logged and site 10 stays). An outermost non-worker entry with Enforce on waits once for a running job and holds `+0x918`, or with no job keeps job starts off (`g_rgOffSimOpen`), for the whole plan; the wait key is then `Route_PlanCommon`'s caller (`0x76429D` / `0x764400`). Found while building [verified code, I-87-8]: a sync plan that `[RouteWorker] Mode=1` would send to the worker from inside that frame could deadlock against a worker waiting in `ServeAsync` for the frame to close; `RunPlan` keeps it on the sim thread while `t_g10cOpen`. Hold-time watchdog: log lines for holds ≥ 100 ms (first 20), no counter (no room in v38). No runtime switch, so no `bp-g10c-ab` job (an A/B needs a `counterSwitches` entry and both sites hooked).
+
+**Offline checks:** selftest `TestP10` (tags nest and clear, CanYield split, early return, plan time charged to the right IC, no charge with a stale tag, dropped frames, `IcPlanHook` tagging through its own return slot, an enforced gate-10 wait during a job keyed by IC in P1b row 6, the ebp fallback; G10-C: prologue refused/accepted, frame with and without a running job, nested gate sites uncounted, `RunPlan` stays local, dropped frame closes); steerro-test seeds 1 and 2 x 3000 pass with the new prologue and call-edge checks (`0x760BFA` -> goal step, `0x764298` / `0x7643FB` -> `Route_PlanCommon`); `tools/hook-sites.ts --check` (docs/68 rows added), `tools/check-docs-code.ts`. **Not verified:** live stacks (I-87-9), the IP/BP numbers, G10-C in game.
