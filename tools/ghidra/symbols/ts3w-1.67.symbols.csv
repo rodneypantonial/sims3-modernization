@@ -3402,3 +3402,9 @@ address,name,type,comment
 0x0062DDB0,LotTable_Erase,function,"[verified: only caller LotGraph_Reset 0x62E420] Erase of the lot table node found by LotTable_Find [inferred from the call order] <docs/84>"
 0x00635700,LotRouting_RemoveObjectFootprints,function,"[verified: decompiled] Removes an object's footprints from the lot quadtrees per level (0x6649C0, 0x635440, 0x6675B0) and marks the lot (0x62D9F0) <docs/84>"
 0x0066A8E0,QuadTreeCell_HitsCircle,function,"[verified: decompiled] Cell iterator vs point and radius test used by LotQuadTree_WalkPoint <docs/84>"
+0x00630CF0,LotTable_InitLotEntry,function,"[verified: disassembly] GetOrInsert for the lot, then copies the lot matrices (0xAB2F00 to entry+0xA0..+0xDF, 0xAB2E30 to +0xE0..+0x11F); callers RemoveLot 0x829D50 and RebuildLotRouting 0x835110 <docs/86>"
+0x00970200,CameraCtl_UpdateTarget,function,"[verified: vtable 0x10459F8 slot +0x1C] Camera controller update (float time step): InputService_SetMouseFrozenIfAny, ObjectService_FindById, RoutingWorld_BlockerCheck2d on the target move <docs/86>"
+0x0096FD10,CameraCtl_ctor,function,[verified: stores vtable 0x10459F8] Camera controller class next to the Misc/Camera strings <docs/86>
+0x00846820,AvoidanceBehaviour_ctor,function,[verified: stores vtable 0x1026E04; slot +0xC = ObstacleAvoidance 0x847390] Built from 0x953410 <- 0x956850 <- Locomotion_UpdateAgent <docs/86>
+0x00956850,Locomotion_BuildBehaviours,function,[verified: calls the behaviour ctor callers 0x953410/0x9534A0/0x953530] Called from Locomotion_UpdateAgent and 0x956E60; role inferred <docs/86>
+0x00655880,RouteObstructionAtPoint,function,"[verified: callers IC_Route_GetObstructionAtWorldOrLotPoint 0x751940 and planner 0x6435B0] World_LotLookup, LotXformA_XY, then RoutingWorld_ObstacleQuery <docs/86>"
