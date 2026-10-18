@@ -1,0 +1,17 @@
+# Queue clean-night-2 2026-10-18
+
+Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). Rows: `probe-out/queue/clean-night-2-2026-10-18.jsonl`.
+
+## 2026-10-18T03:01 UTC, build 3b87d16, jobs bp-p10, ip-p10
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-p10 | 03:01 (11:01) | 13.3 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2223.1/1853.9/1500.9 -> 2408.2/2176.2/1116.8 | asyncStarted +16861, asyncRefused +42, asyncCollected +16855, asyncDropped +5, asyncUs +87988421, asyncMaxUs +199529, asyncPumpUs +52357015, asyncPumpWaits +11192, asyncRefusedM1Pending +42, asyncSkipped +1, asyncBackoffs +16, asyncQueueMax +6 | Probe P10 observe (0.20.0, counters v38, docs/87 §6): sync plans by route IC. Pass = game alive, 0 watchdog lines, clock guard ok, p10Ready 1, p10Entries* > 0. Read with node tools/harness/p10-report.ts: per IC entries, Route_PlanLocked ms/s, early returns, CanYield share; gate-10 waits by IC (P1b row 6); decides A10's order and size (docs/87 §5) |
+
+Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT) | read 2 min ago); resume with `--from ip-p10`.
+
+## 2026-10-18T03:16 UTC, build 3b87d16, jobs ip-p10
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| ip-p10 | 03:16 (11:16) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2241.5/1834.2/1484.9 -> 2318.9/1990.1/1228.6 | asyncStarted +6895, asyncRefused +39, asyncCollected +6886, asyncDropped +9, asyncUs +73038798, asyncMaxUs +473168, asyncPumpUs +50799321, asyncPumpWaits +5056, asyncRefusedM1Pending +35, asyncBackoffs +3, asyncQueueFull +4, asyncQueueMax +7 | bp-p10 in Isla Paradiso (0.20.0): same pass rules; IP sync plans were 125 ms/s |
