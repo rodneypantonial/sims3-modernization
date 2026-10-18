@@ -47,4 +47,4 @@ See `PLAN.md` ("Where things stand" and "Next tasks"): it is the source of truth
 - Rodney wants every avenue tried, including binary patches and DLL hooks.
 - Mark claims as verified, community-reported, or inferred, and confirm inferred ones in the disassembly or by measurement.
 - Change one thing at a time and compare against the baseline table.
-- Effort in days (task tables, designs, docs) means days for Claude working with Rodney's help, not days for a human developer working alone.
+- Effort estimates (task tables, designs, docs) are wall-clock time for Claude with agents and Rodney's help, in the smallest fitting unit: minutes, hours, or days only for work that really takes 24 h or more. Base them on measured pace (an agent build is ~10-60 min, a live job ~8-15 min) and list game runs and clean nights separately. Older docs that say "N d" used a much coarser unit (0.5 d was often ~30 min of work).
