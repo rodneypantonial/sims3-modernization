@@ -51,3 +51,9 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-slotro-shadow | 05:54 (13:54) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2219/1835.2/1484.9 -> 2363.3/2116.5/1164.8 | asyncStarted +17036, asyncRefused +44, asyncCollected +17031, asyncDropped +5, asyncUs +84749614, asyncMaxUs +186008, asyncPumpUs +50660091, asyncPumpWaits +11106, asyncRefusedM1Pending +38, asyncBackoffs +22, asyncQueueFull +6, asyncQueueMax +4 | Design SH shadow (0.22.2, counters v42, docs/90): [SlotEnabledRO] Mode 0 Shadow 1 = with no job the game's call then a dry hold, compared. Pass = game alive, 0 watchdog lines, clock guard ok, slShadowMismatch 0 with slShadowRuns > 100, slShadowDrop small, ltQlHeldBlock 0. Also read slCalls, slDrop* split. |
+
+## 2026-10-18T06:11 UTC, build 1d823c3, jobs bp-l1-shadow
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-l1-shadow | 06:11 (14:11) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2209.2/1833.9/1500.9 -> 2444.1/2116.1/1094.1 | asyncStarted +16364, asyncRefused +48, asyncCollected +16358, asyncDropped +3, asyncUs +87201445, asyncMaxUs +194083, asyncPumpUs +53369428, asyncPumpWaits +10175, asyncRefusedM1Pending +47, asyncSkipped +3, asyncBackoffs +26, asyncQueueFull +1, asyncQueueMax +5 | Design L1 shadow (0.19.0, l1b: single InstallLotFd): clone vs game outside jobs; pass = ltShadowMismatch 0, ltShadowRuns > 100, ltQlHeldBlock 0, 0 watchdog lines (P1b on: 0x631814 second frames show 0x788373) |
