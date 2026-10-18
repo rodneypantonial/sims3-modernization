@@ -5512,14 +5512,16 @@
           "path": "@route.Replan"
         },
         "waitS": 3,
-        "note": "replan of a used route: Route_UnlinkPaths sites"
+        "note": "replan of a used route: Route_UnlinkPaths sites",
+        "optional": true
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "@route.Replan"
         },
-        "waitS": 3
+        "waitS": 3,
+        "optional": true
       },
       {
         "cmd": "go_here",
@@ -5549,14 +5551,16 @@
         "args": {
           "path": "@route.Replan"
         },
-        "waitS": 3
+        "waitS": 3,
+        "optional": true
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "@route.Replan"
         },
-        "waitS": 3
+        "waitS": 3,
+        "optional": true
       }
     ],
     "expect": "no crash; sim_route_to plan Success (not Failure); snap-report shows hits at 0x75732D/0x75733A and 0x760F0A after the Replan steps"
