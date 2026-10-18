@@ -1031,6 +1031,8 @@ rpc.exports = {
       if (c.readS32() >= 51) f.push('snPcReady', 'snPcCuts', 'snPcCutUs', 'snPcCutMaxUs', ...n('snPcRefused', 8), 'snPcAcquired',
         'snPcMatUs', 'snPcPending', 'snPcFlushed', 'snPcFirstUse', 'snPcFaults', 'snPcOddQ', 'snPcDirtyLots', 'snPcDiscard',
         'snNrBitDl', 'snDlOnClone', 'arLosRefused');
+      // private pools (+0x2AB4..0x2AD3, 8 fields; docs/94 §16.7, pools.cpp). v52 (design G) goes before this line when it merges
+      if (c.readS32() >= 53) f.push('plReady', 'rpLivePool', 'plForeign', 'plOverlap', 'plEpochs', 'plKB', 'plFull', 'plJobs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
