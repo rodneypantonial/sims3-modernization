@@ -6317,6 +6317,41 @@ static void TestSnapReplay() {
         printf("snap replay H20b: clone portal references exact (9 per lot copy), raced by %ld sim AddRef/Release pairs over rebases and "
                "frees; none deleted, all released at teardown\n", n1 + n2);
     }
+    // 0.29.3 (BP on 0.29.2: "child not in its parent's list" left 209 lots out; "FME ... on another lot's Q (lot 0)" failed
+    // the builds): (c) a child-class footprint whose +0xC parent does not list it, inserted on its own: own block, +0xC = the
+    // parent's copy (pinned); (d) a map FME without a Q (world-level hanging footprint, 0x6377F0): copied with Q 0
+    {
+        RfSetup(15);
+        u8* par = g_rf.fps[2];
+        u8* ch = (u8*)RfAlloc(0x50);
+        memset(ch, 0, 0x50);
+        *(DWORD*)ch = g_rfCls[3].vt, *(LONG*)(ch + 8) = 1000, *(u8**)(ch + 0xC) = par;
+        *(DWORD*)(ch + 0x14) = 0x3997, *(DWORD*)(ch + 0x24) = 0x12345678;
+        RfIns(RfQOf(1, 1), ch, 0, false);
+        u8* noq = (u8*)g_rpFmePool(0x14, 0, 0, 0, 0, 0);
+        memset(noq, 0, 0x14);
+        *(DWORD*)noq = (DWORD)(uintptr_t)g_rfFmeVt;
+        *(u8**)(noq + 8) = g_rf.fps[3], (*(LONG*)(g_rf.fps[3] + 8))++;
+        RfMapIns(g_rf.m, *(DWORD*)(g_rf.fps[3] + 0x14), *(DWORD*)(g_rf.fps[3] + 0x18), noq);  // the map's reference only
+        const LONG mis0 = k.rpMis, f0 = k.rpEpochFails;
+        RfCut();
+        assert(g_rpClone && k.rpEpochFails == f0 && k.rpExclLots == 0 && g_rpClone->nLots == g_rf.nLots);
+        assert(g_rpBuildAlone == 1 && g_rpBuildNoQ == 1 && RpD(g_rpClone->m + 0xC) == RpD(g_rf.m + 0xC));
+        const DWORD* cc = RpTabFind(g_rpClone->fps, (DWORD)(uintptr_t)ch);
+        const DWORD* cp = RpTabFind(g_rpClone->fps, (DWORD)(uintptr_t)par);
+        assert(cc && cp && *(DWORD*)(uintptr_t)(*cc + 0xC) == *cp && *(DWORD*)(uintptr_t)(*cc + 0x24) == 0x12345678);
+        assert(RpFpRefs((u8*)(uintptr_t)*cp) >= 1);  // the child's pin keeps the parent's copy past the GC
+        for (int i = 0; i < 200; i++) {
+            RfStep();
+            if (RfRnd(5) == 0) RfCut();
+            assert(k.rpMis == mis0 && k.rpFaults == 0 && g_rpClone);
+        }
+        RfCut();
+        assert(k.rpMis == mis0);
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+    }
+    printf("snap replay: a child outside its parent's list gets its own block (parent pinned); a map FME without a Q is copied\n");
     {  // the middle class 0x1020AE8 (LotEdgeFootprint, PolygonFootprint; 0.29.0 left it out): 0x40 bytes with a polygon cache
         const RpCls* m = RpClass(0x1020AE8);
         assert(g_rpCls == kRpClsGame && m && m->size == 0x40 && m->cache && !m->child);

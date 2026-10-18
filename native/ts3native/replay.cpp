@@ -125,7 +125,10 @@ static bool RpTabGrow(RpTab& t) {
     t = n;
     return true;
 }
+// keys 0 (empty) and 1 (erased) are never stored: 0.29.2 looked up key 0 (an FME without a Q, "lot 0"), matched an empty
+// slot and read its value 0 as "no copy" (BP 2026-10-19: 6 builds failed)
 static bool RpTabPut(RpTab& t, DWORD key, DWORD v) {
+    if (key <= 1) return false;
     if ((t.used + 1) * 2 > t.cap && !RpTabGrow(t)) return false;
     DWORD h = RpTabH(key, t.cap), at = 0xFFFFFFFF;
     for (;; h = (h + 1) & (t.cap - 1)) {
@@ -138,7 +141,7 @@ static bool RpTabPut(RpTab& t, DWORD key, DWORD v) {
     return true;
 }
 static DWORD* RpTabFind(const RpTab& t, DWORD key) {
-    if (!t.cap) return NULL;
+    if (!t.cap || key <= 1) return NULL;
     for (DWORD h = RpTabH(key, t.cap);; h = (h + 1) & (t.cap - 1)) {
         if (t.k[h] == key) return &t.v[h];
         if (!t.k[h]) return NULL;
@@ -183,7 +186,7 @@ static const char* const kRwName[RW_N] = {
     "leaf list over 65536 (a = count)", "FME of a rebase leaf on another lot's Q", "unknown footprint class",
     "level count or cache pointer (a = levels, b = cache)", "level not valid after the forced build (a = level)",
     "polygon vector shape (a = level, b = bytes)", "vertex vector shape (a = level, b = bytes)",
-    "child list over 64 or deeper than 3 (a = children)", "child footprint copied on its own", "child not in its parent's list"};
+    "child list over 64 or deeper than 3 (a = children)", "child footprint copied on its own", "child whose +0xC parent is a child (b = its class)"};
 struct RpWhy { int code; u64 lot; DWORD fp, vt, a, b; };
 static RpWhy g_rpCopyWhy;  // the last refused footprint copy (any writing thread; diagnostics only)
 static void RpCopyRefused(int code, const u8* f, DWORD a = 0, DWORD b = 0) {
@@ -338,7 +341,30 @@ static u8* RpFpCopy(u8* live) {
     InterlockedExchangeAdd(&k.rpCopyUs, UsSince(t0));
     return fp;
 }
-static void RpFpFree(u8* fp) { if (fp) { RpFpFreeBlock(fp); InterlockedDecrement(&ts3native_counters.rpFps); } }
+// A child footprint (0xFEBF90) that its parent's list does not hold gets a block of its own, +0xC = the parent's copy, which
+// it pins (+8) so the GC keeps the parent while the child lives (hdr.pad = 1). Its slots forward to +0xC unchecked
+// (0x626210 and 21 others [verified]), so the parent must stay. Mass frees (whole clone, whole batch) skip the unpin.
+static __declspec(thread) bool g_rpMassFree;  // per thread: the consumer's GC and the sim's batch drop may overlap
+static void RpFpFree(u8* fp) {
+    if (!fp) return;
+    if (((RpFpHdr*)(fp - 16))->pad == 1 && !g_rpMassFree)
+        if (u8* par = *(u8**)(fp + 0xC)) (*(LONG*)(par + 8))--;
+    RpFpFreeBlock(fp);
+    InterlockedDecrement(&ts3native_counters.rpFps);
+}
+static u8* RpFpCopyChild(const u8* live, u8* parCopy) {
+    const RpCls* c = RpClass(RpD(live));
+    RpFpHdr* h = (RpFpHdr*)RpAlloc(16 + A16(c->size));
+    if (!h) { RpCopyRefused(RW_ALLOC, live, 2); return NULL; }
+    u8* g = (u8*)h + 16;
+    memcpy(g, live, c->size);
+    *(LONG*)(g + 8) = RP_BIAS;
+    *(u8**)(g + 0xC) = parCopy;
+    if (parCopy) (*(LONG*)(parCopy + 8))++;
+    h->live = (u8*)live, h->bytes = A16(c->size), h->nKids = 0, h->pad = 1;
+    InterlockedIncrement(&ts3native_counters.rpFps);
+    return g;
+}
 // children of a copy (list node +12 holds the live child) in or out of a live -> clone table
 static void RpKids(RpTab& kids, const u8* fp, bool put) {
     if (!RpHasList(fp)) return;
@@ -433,6 +459,8 @@ struct RpCtx {
     RpWhy why;     // first cause of x.fail
     RpWhy exWhy;   // first cause of a lot left out (exQ)
     u64 lot;       // the lot being shelled or filled (for RpWhy)
+    int nAlone;    // child footprints copied in a block of their own (not in their parent's list)
+    int nNoQ;      // FMEs without a Q (world-level hanging footprints, 0x6377F0) copied
 };
 static void RpFailW(RpCtx& x, int code, u64 lot = 0, DWORD a = 0, DWORD b = 0) {
     if (!x.why.code) x.why = {code, lot, 0, 0, a, b};
@@ -442,7 +470,7 @@ static void RpFailW(RpCtx& x, int code, u64 lot = 0, DWORD a = 0, DWORD b = 0) {
 static void RpRefused(RpCtx& x, DWORD q) {
     RpWhy w = g_rpCopyWhy;
     w.lot = RpQKey(q);
-    if (x.excl) {
+    if (x.excl && q) {  // an FME without a Q (world-level) has no lot to leave out: the build fails, named
         if (!x.exWhy.code) x.exWhy = w;
         RpTabPut(x.exQ, q, 1);
     } else {
@@ -454,13 +482,20 @@ static u8* RpFpFor(RpCtx& x, u8* live, DWORD q) {
     if (!live) return NULL;  // key 0 would match an empty table slot
     if (DWORD* v = RpTabFind(x.kids, (DWORD)(uintptr_t)live)) return (u8*)(uintptr_t)*v;
     if (DWORD* v = RpTabFind(x.fps, (DWORD)(uintptr_t)live)) return (u8*)(uintptr_t)*v;
-    if (RpIsChild(live)) {  // copied only inside its parent's block (+0xC is the parent)
+    if (RpIsChild(live)) {  // inside its parent's block when the parent's list holds it (+0xC is the parent)
         u8* par = RpP(live + 0xC);
-        if (par && !RpIsChild(par) && RpFpFor(x, par, q))
+        u8* pc = par && !RpIsChild(par) ? RpFpFor(x, par, q) : NULL;
+        if (pc)
             if (DWORD* v = RpTabFind(x.kids, (DWORD)(uintptr_t)live)) return (u8*)(uintptr_t)*v;
-        // a refused parent has left q's lot out already; else the child is not in its parent's list
-        if (!par || RpIsChild(par) || RpTabFind(x.fps, (DWORD)(uintptr_t)par)) { RpCopyRefused(RW_NOPARENT, live); RpRefused(x, q); }
-        return NULL;
+        if (par && !pc && !RpIsChild(par)) return NULL;  // a refused parent has left q's lot out already
+        if (par && !pc) { RpCopyRefused(RW_NOPARENT, live, 1, RpD(par)); RpRefused(x, q); return NULL; }  // parent is a child
+        // not in its parent's list (BP 0.29.2: 209 lots left out; e.g. children linked by the load fix-up 0x806ED0, which
+        // sets +0xC from an id lookup, or created alone by the factory, "Routing/ExtensionFootprint" 0x6261F0): own block
+        u8* c = RpFpCopyChild(live, pc);
+        if (!c) { RpRefused(x, q); return NULL; }
+        if (!RpTabPut(x.fps, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)c)) { RpFpFree(c); RpFailW(x, RW_ALLOC); return NULL; }
+        x.nAlone++;
+        return c;
     }
     if (DWORD* b = RpTabFind(x.bad, (DWORD)(uintptr_t)live)) {  // refused before in this build: same reason, no second copy
         RpCopyRefused((int)*b, live);
@@ -498,9 +533,11 @@ static u8* RpFme(RpCtx& x, const u8* live) {
     *(LONG*)(f + 4) = 0;
     *(u8**)(f + 8) = fp;
     if (fp) (*(LONG*)(fp + 8))++;  // as the game's +0x90 (0x915880)
-    const DWORD* q = RpTabFind(x.qMap, RpD(live + 0xC));
-    *(u8**)(f + 0xC) = q ? (u8*)(uintptr_t)*q : x.dummyQ;
-    if (!RpP(f + 0xC)) RpFailW(x, RW_FMEQ, RpQKey(RpD(live + 0xC)));  // a rebase leaf that holds another lot's FME
+    const DWORD lq = RpD(live + 0xC);  // 0: a world-level hanging footprint's FME (0x6377F0 clears it) [verified]: kept 0
+    const DWORD* q = RpTabFind(x.qMap, lq);
+    *(u8**)(f + 0xC) = !lq ? NULL : q ? (u8*)(uintptr_t)*q : x.dummyQ;
+    if (!lq) x.nNoQ++;
+    else if (!RpP(f + 0xC)) RpFailW(x, RW_FMEQ, RpQKey(RpD(live + 0xC)));  // a rebase leaf that holds another lot's FME
     if (!RpTabPut(x.fmeMap, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)f)) RpFailW(x, RW_ALLOC);
     return f;
 }
@@ -730,7 +767,9 @@ static void RpFreeClone(RpClone* c) {  // caller holds +0x918 (the clone's write
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.rpFaults++; }
     for (int i = 0; i < c->nLots; i++) RpLotFree(&c->lots[i]);
+    g_rpMassFree = true;  // every block goes: no unpin into a parent freed before its child
     for (DWORD i = 0; i < c->fps.cap; i++) if (c->fps.k[i] > 1) RpFpFree((u8*)(uintptr_t)c->fps.v[i]);
+    g_rpMassFree = false;
     RpTabFree(c->fps);
     RpTabFree(c->kids);
     RpFree(c->lots), RpFree(c->lotBk), RpFree(c->dummyQ), RpFree(c->m), RpFree(c->p), RpFree(c);
@@ -757,7 +796,8 @@ static bool RpExclude(RpClone* c, const RpTab& exQ) {
 }
 
 // --- the whole clone (sim, +0x918 held) ---
-static RpWhy g_rpBuildWhy, g_rpBuildExWhy;  // the last build's first failure / left-out cause (sim; RpEpochBody logs them)
+static RpWhy g_rpBuildWhy, g_rpBuildExWhy;
+static int g_rpBuildAlone, g_rpBuildNoQ;  // the last build's child footprints in their own block, FMEs without a Q  // the last build's first failure / left-out cause (sim; RpEpochBody logs them)
 static int RpFaultW(RpWhy& w, DWORD code) { w = {RW_FAULT, 0, 0, 0, code, 0}; return EXCEPTION_EXECUTE_HANDLER; }
 static RpClone* RpBuild(const u8* world) {
     const u8* P = RpP(world + 0x95C);
@@ -837,6 +877,7 @@ static RpClone* RpBuild(const u8* world) {
         }
     } __except (RpFaultW(x.why, GetExceptionCode())) { x.fail = true; ts3native_counters.rpFaults++; }
     g_rpBuildWhy = x.fail ? x.why : RpWhy{}, g_rpBuildExWhy = x.exWhy;
+    g_rpBuildAlone = x.nAlone, g_rpBuildNoQ = x.nNoQ;
     c->fps = x.fps, c->kids = x.kids;
     x.fps.k = x.fps.v = NULL, x.kids.k = x.kids.v = NULL;
     RpCtxDone(x);
@@ -897,7 +938,9 @@ static void RpBatchFree(RpBatch* b, bool owned) {  // owned: lots / FMEs not tak
             }
             for (int i = 0; i < b->n; i++) if (!b->lots[i].removed) RpLotFree(&b->lots[i].lot);
         } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.rpFaults++; }
+        g_rpMassFree = true;
         for (DWORD i = 0; i < b->fps.cap; i++) if (b->fps.k[i] > 1) RpFpFree((u8*)(uintptr_t)b->fps.v[i]);
+        g_rpMassFree = false;
     }
     RpTabFree(b->fps), RpTabFree(b->kids);
     RpFree(b->lotKeys), RpFree(b->order), RpFree(b->map), RpFree(b->lots), RpFree(b);
@@ -1109,7 +1152,8 @@ static void RpEpochBody(const u8* world) {
     g_rpNForce = 0, g_rpForceAll = 0, g_rpNUnk = 0, g_rpUnkAll = 0;
     InterlockedExchange(&g_rpRingLock, 0);
     RpPush(RP_EPOCH, 0, 0, 0, c);
-    Log("snap replay: clone built (%d lots, %lu map entries) in %ld us", c->nLots, RpD(c->m + 0xC), us);
+    Log("snap replay: clone built (%d lots, %lu map entries; %d child footprints outside their parent's list, %d FMEs without a Q) in %ld us",
+        c->nLots, RpD(c->m + 0xC), g_rpBuildAlone, g_rpBuildNoQ, us);
 }
 
 // rebase of the lots in `set` (keys), removal of `gone`, and fresh copies of the live footprints whose key is in `unk`
@@ -1586,6 +1630,16 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
         b->map[i * 3 + 2] = 0;
     }
     b->nMap = 0;
+    // children in a block of their own (RpFpCopyChild) whose parent the batch replaces: re-pointed to the fresh parent and the
+    // pin moved with them, so the old parent can go below
+    for (DWORD i = 0; i < c->fps.cap; i++) {
+        u8* ch = c->fps.k[i] > 1 ? (u8*)(uintptr_t)c->fps.v[i] : NULL;
+        u8* par = ch && ((RpFpHdr*)(ch - 16))->pad == 1 ? *(u8**)(ch + 0xC) : NULL;
+        const DWORD* nv = par ? RpTabFind(b->fps, (DWORD)(uintptr_t)((RpFpHdr*)(par - 16))->live) : NULL;
+        if (!nv || (u8*)(uintptr_t)*nv == par) continue;
+        (*(LONG*)(par + 8))--, (*(LONG*)((u8*)(uintptr_t)*nv + 8))++;
+        *(u8**)(ch + 0xC) = (u8*)(uintptr_t)*nv;
+    }
     // footprints: the batch's copies (live at the cut) replace the clone's; FMEs of other lots move over to them
     for (DWORD i = 0; i < b->fps.cap; i++) {
         if (b->fps.k[i] <= 1) continue;
