@@ -45,3 +45,9 @@ Paused after bp-p10 (AI usage 5h 54% (reset 13:10 PHT) | 7d 81% (reset 14:00 PHT
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-g0ro-shadow | 05:35 (13:35) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2237.1/1849.1/1500.9 -> 2360.6/2153.6/1148.8 | asyncStarted +16586, asyncRefused +60, asyncCollected +16578, asyncDropped +5, asyncUs +88350452, asyncMaxUs +234711, asyncPumpUs +53560987, asyncPumpWaits +10277, asyncRefusedM1Pending +51, asyncBackoffs +24, asyncQueueFull +9, asyncQueueMax +5 | Gate-0 fix shadow (0.21.1, counters v41, docs/86 §10): [ObstructedRO] Mode=0 Shadow=1, async + queue + D on. Pass = game alive, 0 watchdog lines, clock guard ok, orReady 1, orShadowRuns > 100, orShadowMismatch 0, ltQlHeldBlock 0, steerT4Bare 0, steerS7Foreign 0; report orFb* (state, QL busy, lot, cache, shape, tripwire) against orCalls |
+
+## 2026-10-18T05:54 UTC, build 6adde4d, jobs bp-slotro-shadow
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-slotro-shadow | 05:54 (13:54) | 13.1 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2219/1835.2/1484.9 -> 2363.3/2116.5/1164.8 | asyncStarted +17036, asyncRefused +44, asyncCollected +17031, asyncDropped +5, asyncUs +84749614, asyncMaxUs +186008, asyncPumpUs +50660091, asyncPumpWaits +11106, asyncRefusedM1Pending +38, asyncBackoffs +22, asyncQueueFull +6, asyncQueueMax +4 | Design SH shadow (0.22.2, counters v42, docs/90): [SlotEnabledRO] Mode 0 Shadow 1 = with no job the game's call then a dry hold, compared. Pass = game alive, 0 watchdog lines, clock guard ok, slShadowMismatch 0 with slShadowRuns > 100, slShadowDrop small, ltQlHeldBlock 0. Also read slCalls, slDrop* split. |
