@@ -334,3 +334,163 @@ Not the same object [verified]. `PathPlannerWorld_Init 0x654060` stores its four
 ## 8. Names added
 
 Appended to `tools/ghidra/symbols/ts3w-1.67.symbols.csv` (tag `<docs/99>`), no existing row changed: `WorldAStar_BuildPath 0x676130`, `WorldAStar_NewNode 0x6760D0`, `WorldAStar_CirclePrepass 0x673600`, `WorldAStar_HeapSiftUp 0x5EB920`, `WorldAStar_MakeHeap 0x673BF0`, `WorldAStar_ReleaseChain 0x6735D0`, `WaterLink_SlotFree 0x66F890`, `WorldAStar_ClosedListInit 0x673500`, `WorldAStarContainer_ctor 0x673C70`, `WorldPath_ToRecords 0x656550`, `PathNode_Init 0x6412F0`, `PathNodes_Append 0x62A300`, `PathNodes_Insert 0x629140`, `WorldRecord_NodeType 0x64FD10`, `Plan_ChooseStartGoalIndex 0x650950`, `GoalOrder_Sort 0x6542E0`, `GoalOrder_Greater 0x64FE80`, `PlannerWorld_LotExitMasks 0x64FEA0`, `WaypointRef_Equal 0x64FCE0`, `PlannerWorld_LotEdgeGroup 0x653200`, `WaterGrid_BodyValue 0x66D8D0`, `LotEdge_WaypointPosition 0x653020`, `LotEdgePortals_Gather 0x654CC0`, `LotEdgePortals_Choose 0x65BC20`, `LotEdgePortals_Sort 0x6564D0`, `LotEdgePortals_InsertionSort 0x650FD0`, `ClosestWaypoints_Try 0x6595B0`, `ClosestWaypoints_Find 0x65BB90`, `ClosestWaypoints_Params 0x652D80`, `LotTable_HubRef 0x631BB0`, `PlannerWorld_LotHubRef 0x650D40`, `RTData_Colour 0x650870`, `WaterLink_Body 0x66F540`, `Geom_PointSegmentDist2 0x7CD1A0`, `JobRng_Seed 0x4FA800`, `JobRng_Next 0x4FA840`, `RoutingWorld_SetWorldManager 0x829500`, `WaterLink_Find 0x66F8D0`, `LotPath_AddPortalNodes 0x62FBE0`.
+
+## 10. Follow-ups (2026-10-18)
+
+Second static pass on the open items of §7, same rules as above (no game, no probe, no native code). Tools: capstone 5 on `game-copy/bin/TS3W.exe` 1.67 (no Ghidra run was needed), and `tools/rtdata-decode.ts` with the new `--survey` switch on all 14 `.world` files of the Steam install. Tags as in the rest of this doc.
+
+### 10.1 Cost modes 1-4 in full (F-8 closed)
+
+Shared by all modes [verified]:
+
+- Called only by the A\* `0x676260` through its mode table (`0x676CA0`); the A\* is called only by the planner `0x65E0D0` (`0x65F809`, `0x65FB99`, `0x65FDA5`) and by its own circle rerun (`0x6762B4`). Heuristic calls pass edge flag 0, edge byte 0, parent null; real edges pass the record's edge byte and the expanded node's parent; virtual edges pass byte 8.
+- Wall = any cost `>= 1e8` (`0xFEF678`); NaN also fails the A\*'s test. The 5,000,000 hub cost (`0xFEF684`) is **not** a wall.
+- Cost slots in the context (`opts+0x64..`): keep, trespass, sidewalk, riding, street, water-lot, then 1/sidewalk, 1/riding, 1/street, each a float32 division done only when the source is non-zero. Flag `0x40` (retry) puts FLT_MAX into trespass. The A\* copies LONG, computes h0, and keeps SHORT when `threshold >= h0` (`0x6762E0..0x6763AA`).
+- Positions inside the cost functions are `(c mod w)*32 + bx*0.125`, `(c div w)*32 + bz*0.125`, **without the world origin**; the start and goal points in the context come from the job in world coordinates. The two frames only meet in the start/goal point substitutions, the virtual start/goal distances and the circle centre, so they agree only when the world origin is 0 [inferred risk; the origin per world needs a live read].
+- Float order: `dx = from - to`, `s = dz² + dx²`, `d = sqrt(s)` in float32, `cost = d * k`, with `k` built by successive float32 multiplies in the order given below (`0x6753E1..0x67540C`).
+- **No cost function reads the surface byte** (`+2` of a record); every `+2` read in them is the body id of a virtual ref.
+- Lot-edge group `0x653200`: hash map at `W+0xA0` keyed `chunk<<16 | wp` (the reverse of the planner's u32 ref form), returns the group or -1. Start and goal group sets are EASTL int sets at `opts+0x18` and `opts+0x48` (corrects §2.3, which put them at `+0x14`/`+0x44`), filled by `LotSearch_Entry 0x640E00` (last argument 0 = start set at `0x65EB8E`, 1 = goal set at `0x65ECDE`), looked up with `0x526490`.
+- `opts+0x14` and `opts+0x44` are single refs compared for equality; no writer was found in `0x65E0D0`, `0x652BF0`, `0x640E00`, `0x654CC0` or `0x65BC20` [inferred: stale stack values, so the equality is practically never true]. The planner sets only flag bits `0x10`, `0x20`, `0x40`, `0x80`, `0x100` and `0x200` (`0x65E865..0x65E8FB`, `0x65EBEB`, `0x65EE5D`); no store of bits 1, 2, 4 or 8 was found [inferred: the start/goal point substitutions and the factor-30 bypasses are dead for this caller].
+
+**Mode 1, pedestrian `0x674E40`** [verified], in this order:
+
+1. Either end virtual (chunk `0xFFFF`): the virtual rules below, also for heuristic calls (the test comes before the edge flag test).
+2. Walls: flag `0x200` with a type-2 target; a type-`0x15` target without flag `0x80` or `0x100`; a blocked target unless both ends are type 2/`0x15` with the same first ref; edge byte 0.
+3. `k = 10`. Jump table `0x6757EC` for bytes 1-5; bytes 6, 7 keep 10.
+4. Byte 1 (hub):
+   a. into the start hub (`opts+0x04`) with flag `0x10`: **return 5e6** at once (no distance, keep or circle step);
+   b. into the goal hub (`opts+0x34`): with flag `0x20` return 5e6; else wall unless group(from) is in the goal set; then `k = 10` when flag 8 is set or from equals `opts+0x44`, else `k = 30` (`0xFBB86C`);
+   c. into any other hub: `k = 10`;
+   d. out of a hub with a parent: the group test compares the **parent's** waypoint with the target (corrects §2.6, which said from vs target): `k = trespass * 1000` across groups, else `trespass * 10`; the parent's record also replaces from for the type test and the in-chunk offsets (the quirk of §2.6, confirmed at `0x6752E2..0x675353`);
+   e. out of a hub with no parent: wall unless group(to) is in the start set; then `k = 10` with flag 4 or to equal to `opts+0x14`, else `k = 30`.
+5. Byte 2: `k = trespass * 1000` across groups, else `trespass * 10`.
+6. Bytes 3-5: `k = (1/sidewalk) * 10`.
+7. Types differ: `k = keep * k`. `k <= 0`: cost 0.
+8. Tail shared with the heuristic (heuristic `k = 1`): flag 2 with the goal hub as target uses the goal point and `k = keep * k`; otherwise a type-2/`0x15` target must pass `0xC6BAB0`, else wall.
+9. Circle: when `r² > 0` and the edge byte is not 3 (heuristic calls included), a target strictly outside the circle is a wall.
+10. From position: flag 1 with the start hub uses the start point and `k = keep * k`; otherwise the from chunk with the offsets of the record in use.
+11. Edge bytes 2 and 7 only: `RouteCost_Dispatch 0x627780` (this = P) with the two points at y 0 and the polygon set `opts+0x8C`; a hit is a wall.
+12. `cost = d * k`.
+
+Mode 1 virtual edges [verified, `0x675417..0x6757DF`]: wall without flag `0x80`; both ends virtual: 1 for the same body, else wall; G null: 100; from a virtual node: if it is the A\* start (`opts+0xA4`), `10 * |start point - target|`; else a type-`0x15` target returns the raw water-lot value (no distance); else `max(10 * bodyValue, 1)` (`0x66D8D0`). To a virtual node: the mirror with the goal ref (`+0xB4`) and goal point (`+0xB8`). No circle, keep or polygon step; a heuristic call from a virtual node returns a body cost, not a distance (corrects §2.6).
+
+**Mode 2, car only `0x673850`** [verified]: any virtual end is a wall (heuristic too); an edge needs byte 3, else wall; `k = 1/street` if either end is type `0xD`, else `1/riding`, no x 10; heuristic `k = 1`; no blocked test, no point test, no substitutions, no keep factor; the circle test reaches only heuristic calls (every edge is byte 3, which skips it) and the polygon branch can never run. **The heuristic is not admissible** here: h costs 1 per metre while street edges cost 1/3 (SHORT) or 1/6 (LONG) per metre with the ini values [inferred from the arithmetic], so the car-only search behaves close to greedy best-first. A port must copy that, not fix it.
+
+**Mode 3, pedestrian + car `0x674250`** [verified, normalised diff against mode 1, jump table `0x674E2C`]: as mode 1 except byte 3 gives `(1/street) * 10` if either end is `0xD`, else `(1/riding) * 10`; and the virtual edges add a lot water rule: for a type-`0x15` end the water-lot value is returned only when the lot at the goal point (or start point) exists, its `+0x4B0` is set, the waypoint belongs to that lot (`0x650030`) and the sea level (`0xC61670`, minus 0.75 with the boat flag) is above the terrain height (`0xC6A250`); otherwise the start/goal or body rules apply. Boat flag = `0x100`; the from-virtual branch also needs the AGS test `0x55DA60(job & 0xCF00)`, the to-virtual branch uses the raw bit.
+
+**Mode 4, ignore sidewalk and lot restrictions `0x675800`** [verified]: walls as mode 1; bytes 3 and up give 10; byte 2 gives 10, or 1000 across groups, **without the trespass factor**, and on the retry flag the product with FLT_MAX makes it a wall; hub rules as mode 1 but case d gives 10/1000 (or infinity on retry), again without trespass; **no keep factor for differing types** (only the flag 1/2 substitutions multiply by keep, `0x6759AD`, `0x675C86`); virtual edges: from a virtual node with G, `bodyValue` without x 10 (0 gives 100); every other case 100; no water-lot or start/goal rules.
+
+**Default `0x6734E0`**: edges are walls, heuristic 1. **Circle prepass `0x673600`**: start and goal waypoint positions (the context points for virtual ends), centre = (s + g) / 2, `r = 0.5 |s - g| + 48`, `opts+0xA0 = r²` when `r < 600`, else 0 [verified].
+
+Not read: what `0x627780` and `0xC6BAB0` test inside (lot-side geometry, docs/91 §3.6).
+### 10.2 Closest-waypoint order (F-9 closed)
+
+`ClosestWaypoints_Try 0x6595B0` [verified, capstone]:
+
+1. The cached search area (`0x652D80`, "FindClosestParams") holds the query point A at `+0x00/+0x04`, a direction point B at `+0x08/+0x0C` (B = A unless the caller passes a far end), option flags at `+0x2C` (low 3 bits = mode) and a vector of 32-byte candidates at `+0x30/+0x34`. The candidates come from `ClosestWaypoints_GatherChunk 0x654790`.
+2. Candidate filter in `0x654790` [verified, `0x6549A7..0x654A95`]: blocked waypoints are skipped; type `0x11` is **always** skipped; with option `0x4000` only type `0x13` passes; pedestrian modes (mode & 5) skip types 5, 8, `0xB` and `0xE`; car-only (mode 2) keeps only types 5, 8, `0xB` and `0xD`.
+3. Candidate record: `+0x00` d²(A), `+0x04` d²(B), `+0x08` sort key, `+0x0C/+0x10` x, z, `+0x14` u16 waypoint, `+0x16` u16 chunk, `+0x18` record pointer, `+0x1C` waypoint type.
+4. First key: with option `0x200`, types 1, 2 and `0x15` get key `1e8` (`0xFED3D4`) and are not counted; every other candidate gets key = d²(A). In car-only mode the code walks the record's edge bytes looking for byte 3 but never uses the result (dead loop) [verified].
+5. Sort 1: `0x6543B0` over the whole vector, **ascending by `+0x08`**. It is EASTL `sort`: introsort `0x653B70` (median of three of first, middle, last on `+0x08`, partition `0x652890`, heap sort `0x652900` when the depth budget `2*floor(log2 n) - 2` runs out) down to blocks of 28, then `0x6502E0` insertion sort on the first 28 and `0x650360` unguarded insertion on the rest. With 28 or fewer candidates it is a plain insertion sort with strict `>`, so **equal keys keep gather order** (chunk order, then record order); above 28 equal keys can be reordered.
+6. Direction re-score, only when more than one candidate counted and `|B - A|² >= 0.01`: for the first `min(count, 6)` candidates (`0xFED3D0` = 6) whose d²(A) and d²(B) are both above 0.01 and whose type is not `0xD` or 7: key = `(1 - dot(u, v)) x d²(B) + d²(A)`, with u = unit(B - A) (x87 `1/sqrt`, then float) and v = unit(candidate - A) (`Vec2_Normalize 0x650F90`). Float order: `vz*uz + vx*ux`, then `1 - dot`, then `x d²(B)`, then `+ d²(A)`. Candidates skipped by the tests keep their d²(A) key.
+7. Sort 2: the same `0x6543B0` over the first `min(count, 6)` entries only.
+8. Pick: walk in order while key `< 1e8`, run the routability test `0x659390` (unless the caller's skip byte is set; with option `0x100` the skip byte comes from `0x658830`), append each passing ref to the output vector until the caller's limit. `ClosestWaypoints_Find 0x65BB90` calls this up to 3 times with the try index 0, 1, 2 and stops at the first success.
+
+Water short cut [verified]: option `0x1000` with `0x2000` returns the virtual node `{0xFFFF, body}` when A lies in a water cell of G (cell byte not 0 and not `0x7F`).
+
+For a replacement: the order is fully defined by float32 keys and the EASTL procedure. Ties at exactly equal d² are the only place where gather order matters, and with 28 or fewer candidates it is the gather order.
+
+### 10.3 Node field readers (item 3; corrects §3 and I-99-10)
+
+Scan of 101 functions: the 19 passes of `0x64E380`, the street pass `0x659BC0`, the splitter `0x81A340`, `RoutingPath_CopyNodes 0x819E10`, `0x650950`, and one level of their direct callees. Capstone, with every `[reg+off]` hit traced back to a 64-byte node pointer.
+
+| field | readers | verdict |
+|---|---|---|
+| `+0x10` | none on a node; every `+0x10` hit is the path object's capacity, a list entry (`0x64C580`, `0x64C7C0`), the tuning object or a subpath record | no reader [verified negative, scope above] |
+| `+0x14`, `+0x18` | written only (default node built inline from -100, -999, 1.0, `0xB828` in `0x644FD0` and `0x647EB0`) | no reader [verified negative] |
+| `+0x28` | the copies in `0x6438D0`, `0x819E10` and `0x6578F0` read `+0x28` of 48-byte path nodes or street-run records, not 64-byte nodes | no reader [verified negative] |
+| `+0x30`, `+0x32`, `+0x34` | no access at all | no reader [verified negative] |
+| `+0x3C` | the only hit (`0x648409`) is y of the next node, through a pointer biased by -0x38 | no reader [verified negative] |
+| **`+0x38`** | **9 functions**: `0x64DD40` (`== 9` with the neighbours' node types), `0x644630` and `0x642880` (level checks only when both nodes have `+0x38 == 0`, the lot-leg nodes), `0x645310` and `0x641B40` (`== 0x14`, virtual water node, with the neighbour `0x13`), `0x647EB0` (`0x14`/`0x15`, then non-zero), `0x643210` (non-zero = world node), `0x6418B0` (non-zero: level from the lot via `0xAB1F00`), `0x659BC0` (copied into its street-run record, runs of `0x0D` found) | **read by the post passes** [verified reads; roles inferred] |
+
+So §3's "no reader" for `+0x38` is wrong: the leg class steers the post passes (street runs, water entry, level checks, lot-crossing check), although the splitter, CopyNodes and `0x650950` never read it. A replacement must fill `+0x38` exactly as §3 lists (world waypoint type, `0x14` for virtual water nodes, 16 for the start node, 13 on the car-start node, 20 on special lot joints, 0 on lot-leg nodes). The fields `+0x10`, `+0x14`, `+0x18`, `+0x28`, `+0x30..+0x36` and `+0x3C` can stay at the defaults within the scanned scope.
+
+Flag word `+0x0E` (bit users; meanings still open) [verified accesses]: bit 0x01 written by `0x64C580`, read by CopyNodes (path flag `0x10` from the previous node); 0x02 read by CopyNodes (path flag `0x20`); 0x10 written by `0x642570`; 0x20 written by `0x641FC0` and `0x659BC0`, read by `0x64DD40`; 0x40 written and read by `0x643210` and `0x64D5B0`, read by the splitter; 0x80 and 0x100 read by the splitter; 0x200 read by `0x64A950` and the splitter; 0x400 written by `0x64A950`; 0x800 read by `0x64BBD0`, `0x64C7C0` and the splitter; 0x1000 read by `0x64C7C0`; 0x2000 read by `0x645310` and `0x64B430`. Masks `0x1180`, `0x900`, `0x600` and `0x1F80` are tested whole.
+
+**The 19 passes** (`0x64E380`, in call order; gate G = byte `0x115824C`; without G only passes 16-19 run; the first pass that returns false fails the plan) [call list and gates verified, roles inferred from constants and gates]:
+
+| # | address | gate | role |
+|---|---|---|---|
+| 1 | `0x644FD0` | G | inserts default nodes where consecutive nodes change lot; node type 10 |
+| 2 | `0x641BF0` | G, not options `0xC0000280`, 4+ nodes | retypes an isolated equal pair of type 1, 10 or `0xB` to 0 [verified] |
+| 3 | `0x64DD40` | G | lot-crossing / type-10 check with leg class 9; sets flag `0x20` |
+| 4 | `0x6426B0` | G | position cleanup (constant 0.9, writes x) |
+| 5 | `0x64C170` | G, options `0x8000` and `0x1000000` | sea level / water |
+| 6 | `0x645310` | G | water legs and virtual nodes (`+0x38 == 0x14`, flag `0x2000`), types 6 and `0xB` |
+| 7 | `0x642880` | G | level changes between lot-leg nodes |
+| 8 | `0x643210` | G, option `0x800` | marks world nodes with flag `0x40` |
+| 9 | `0x647EB0` | G | water entry for leg class `0x14`/`0x15` and the special lot kind; inserts nodes |
+| 10 | `0x64B430` | G, `0x8000`, sea level | boat; kind `0xA582` |
+| 11 | `0x64BBD0` | G, `0x8000` | boat; flag `0x800` |
+| 12 | `0x648BE0` | G, `0x1000000`, sea level | wade / ocean |
+| 13 | `0x6495E0` | G, `0x1000000` | rewrites the flag word (`0x1180` class) |
+| 14 | `0x649890` | G, `0x1000000` | tuning `[obj+0x50]+0x14/+0x18`; kind `0xB0C2` |
+| 15 | `0x64A950` | G, `0x8000000` | pond / frozen water: flags `& ~0x200 | 0x400` |
+| 16 | `0x64C7C0` | always | smoothing / straightening ("Routing/TempPathListTH"); helper `0x64C580` sets flag `0x01` |
+| 17 | `0x64D5B0` | option `0x800` | portal pass (type 3, flag `0x40`) |
+| 18 | `0x64A690` | option `0x1000000` | portal entry (type 2, mask `0x1180`) |
+| 19 | `0x641DF0` | always | node types 8, 9, 10 become 0 [verified] |
+
+`0x659BC0` ("Routing/AnalyzeStreets", "StreetRuns") runs before the chain and needs 2+ nodes and a non-null `[[ecx+0xC]+0x5C]` [verified].
+
+**F-4 (height of world nodes)**: no pass, CopyNodes or the splitter writes node y, and no code in the scope compares y with -100; -100 appears only as the default in the two inline node builders [verified negative]. So the -100 heights reach the 48-byte route nodes as they are, and the height is resolved later on the route side [inferred]. F-4 moves to the route consumers (docs/93 §6): a static read of the route-side height code or a live read of route node y settles it.
+
+### 10.4 Every installed world (item 4; closes F-6)
+
+Copied the 14 `.world` files of the Steam install (base, EP1-EP11; no SP or store world ships one, and `InstalledWorlds` in Documents is empty) into `game-copy/worlds/` and ran `node tools/rtdata-decode.ts <file> --survey` [verified, package data]:
+
+| world | ver | chunks | waypoints | directed edges | components | type counts (hex:count) |
+|---|---|---|---|---|---|---|
+| Sunset Valley | 1 | 64x64 | 39,265 | 159,662 | 77 | 1:92 2:6648 7:275 d:924 e:12151 10:19167 11:8 |
+| China (EP1) | 2 | 64x64 | 50,104 | 223,864 | 60 | 1:54 2:3286 7:2676 d:625 e:6870 10:36593 |
+| Egypt (EP1) | 2 | 64x64 | 55,218 | 254,170 | 75 | 1:50 2:3646 7:1888 d:1126 e:8184 10:40288 11:36 |
+| France (EP1) | 2 | 64x64 | 39,427 | 183,294 | 25 | 1:60 2:4073 7:22 d:927 e:5800 10:28002 11:543 |
+| Twinbrook (EP2) | 2 | 64x64 | 46,686 | 210,814 | 121 | 1:83 2:5741 7:188 d:1909 e:7748 10:31013 11:4 |
+| Bridgeport (EP3) | 2 | 64x64 | 35,313 | 157,482 | 50 | 1:82 2:6485 7:425 d:2325 e:6349 10:19647 |
+| Appaloosa Plains (EP5) | 2 | 48x48 | 36,175 | 159,800 | 33 | 1:69 2:5407 7:984 d:1137 e:7716 10:20862 |
+| Starlight Shores (EP6) | 2 | 64x64 | 25,588 | 119,534 | 12 | 1:73 2:5620 7:644 d:987 e:3652 10:14612 |
+| Moonlight Falls (EP7) | 2 | 48x48 | 49,350 | 216,834 | 37 | 1:81 2:6055 7:451 d:1060 e:11523 10:30180 |
+| Sims University (EP9) | 2 | 48x48 | 51,746 | 236,882 | 30 | 1:56 2:4642 7:1543 d:905 e:11528 10:32368 13:704 |
+| Isla Paradiso (EP10) | 2 | 64x64 | 43,942 | 179,444 | 115 | 1:109 2:5406 7:868 d:1190 e:9716 10:21365 13:2865 15:2423 |
+| Oasis Landing (EP11) | 2 | 48x48 | 64,638 | 278,624 | 38 | 1:65 2:5803 7:1760 d:1303 e:15287 10:39269 11:459 13:658 15:34 |
+| GPE8_Future (test) | 2 | 64x64 | 6,344 | 29,230 | 1 | 1:31 2:2208 d:151 10:2195 11:1759 |
+| SWE7UniversityTest (test) | 2 | 16x16 | 3,253 | 18,704 | 1 | 1:19 2:1490 d:194 10:1524 11:26 |
+
+Common to all 14 [verified]: 0 refs out of range, 0 one-way edges (every edge has its reverse with the same byte), 0 blocked waypoints, flag `0x20` never set, every record has edge bytes, edge bytes only 1, 2, 3, 5, 6, 7, at most 382 waypoints per chunk (Oasis Landing; the 10-bit index allows 1,024), at most 121 components (well under the 254-flood limit of the signed colour byte).
+
+- **No non-square world** [verified]: every shipped world is square (64x64, 48x48, 16x16), so the loader/builder `c div h` versus search `c div w` quirk (§1.2) never changes a result on shipped data. It stays a trap only for custom (CAW) worlds; our loader should reject `w != h` or follow each consumer's own rule.
+- **Only Sunset Valley ships version 1**; the other 13 are version 2 and carry the surface byte. The stored bytes match the `0x66CB90` rule for types 1, 7 and `0xD` (`0x28`, `0x0A`, `0x1F`, 0 mismatches in 13 worlds), and **every other type stores 0**, not a terrain type. With the loader copying version-2 records as they are (§1.1), the in-memory surface byte of a terrain-typed waypoint is computed in Sunset Valley but 0 in every other world [verified file content; the copy rule verified in §1.1]. No cost function reads the byte (§10.1), so the difference has no routing effect found so far.
+- **Edge byte pairing holds in every world** [verified]: 1 = hub ↔ lot edge (types 1 ↔ 2 or 1 ↔ `0x15`), 2 = lot edge ↔ lot edge of the same lot (2, `0x15`), 3 = `0xD` ↔ `0xD`, 5 = 7 ↔ 7, 6 = `0xE` ↔ `0xE`, 7 = everything else. Median lengths: byte 2 is 2.0 m in every world (lot-edge spacing), byte 1 is 20 m (hub to edge), byte 6 1.25-2.5 m, byte 3 4.3-9.6 m, byte 7 3-8 m.
+
+**Type `0x0E` and edge byte 6 = world obstacle outlines** [geometry verified; use verified; name inferred]:
+
+- Every type-`0x0E` waypoint has exactly two neighbours, both type `0x0E` with byte 6, and every group is a **closed ring** (Sunset Valley 3,032 rings, all closed; 911 to 3,241 per world). Median ring: 4 corners, 4-8 m perimeter, 1.6-5.6 m² area; the largest go to hundreds of corners and up to 24,800 m². No ring contains a lot hub.
+- Each corner sits next to a walk waypoint (median 0.8-0.9 m to the nearest type `0x10`), the pattern of a visibility graph whose walk nodes sit just outside obstacle corners.
+- Code: the flood skips them (§1.8); the closest-waypoint gather never returns them in pedestrian modes (`0x654790`); **`0x6580F0` builds a per-chunk cache (hash at `W+0xC0`) of the type-`0x0E` waypoints and their ring edges**, consumed by `Routing_PhysicsRayVertical 0x6583E0` (point test through `PolySet_PointWithinRadius 0x67B130`) and by `0x658A00` (segment crossing `0x7CDAA0`), the latter called from the routability test `0x659390` [verified calls at `0x658754`, `0x6591D4`].
+- So R carries two graphs: the walk/street network and, as rings of type `0x0E`, the footprints of fixed world objects (trees, rocks, props, small buildings). The A\* never reaches a ring (no edge joins one to the walk network), but the closest-waypoint step uses the rings to reject candidates whose straight segment from the query point crosses an obstacle. **A replacement must keep the rings** for the closest-waypoint test even though its A\* never visits them.
+
+**Type `0x11` = pass-through walk waypoints** [counts and code verified; name inferred]: every type-`0x11` waypoint has degree 2 with edge byte 7, linked to type `0x10`, 2, `0xD` or other `0x11` waypoints; they form open chains (single nodes in Sunset Valley, Egypt and Twinbrook; chains of up to 31 nodes and 1.7 km in GPE8_Future, France and Oasis Landing, mostly far from streets and lots, e.g. France's 543 lie at x 1,309-1,988 m). They are flooded with the walk network and the A\* expands them like type `0x10`, but `0x654790` **never offers them as a closest waypoint** (unconditional skip at `0x6549C0`), so a route can pass through them and never starts or ends on one. The keep-type factor applies on every edge between a `0x11` and a different type (§2.6 step 3).
+
+**Types `0x13` and `0x15` (water) now have data** [verified]: Isla Paradiso (2,865 / 2,423), Oasis Landing (658 / 34), Sims University (704 / 0). Type `0x15` is a lot-edge type of water lots: byte 1 to the lot hub, byte 2 to other edge waypoints of the same lot, exactly like type 2. Type `0x13` sits in the walk network (byte 7, median 2-5 m from a type `0x10`) and is the waypoint that owns water links in G's map (§2.4). The other worlds have neither type, so water links in the world A\* only occur in those three worlds.
+
+### 10.5 `job+0x38` / `job+0x3C` (item 5; docs/93 §4.3 is wrong)
+
+[verified, capstone] `RoutingJob_Execute` passes `[job+0x38]` and `[job+0x3C]` as arguments 7 and 8 of `PathPlan_WithRetries 0x661B50` (`0x81BF3B..0x81BF48`). `0x661B50` forwards its 13 arguments in the same positions to `PathPlanner_PlanHierarchical 0x65E0D0` (`0x661B5C..0x661B93`, the same for the retry call). All six calls of `Plan_ChooseStartGoalIndex 0x650950` (`0x65E4D5`, `0x65E59D`, `0x66012F`, `0x660348`, `0x66194B`, `0x661ACB`) pass the planner's argument 7 (`[ebp+0x20]`) as their second argument and argument 8 (`[ebp+0x24]`) as their fourth. `0x650950` stores its first argument (the start index from the start lot leg, or 0) through the second and the chosen goal record index through the fourth.
+
+Before planning, Execute stores the goal index from the priority/distance/RNG choice through `[job+0x3C]` (`0x81BCA7`), and reads it back after a success at `0x81C20C`. So **`job+0x38` = start index, `job+0x3C` = goal index**, as §0 says and as docs/93 §2 (start hash from arg 7, goal from arg 8) implies. docs/93 §4.3 has the two the other way round; this doc does not edit docs/93, the ledger row I-99-15 records the correction.
+
+### 10.6 What is closed and what still needs a live value
+
+Closed statically: F-5 (types `0x0E`, `0x11`, edge byte 6), F-6 (no non-square world), F-8 (lot-hub rules), F-9 (closest-waypoint order), the cost rules of modes 2-4, the node-reader question for the 64-byte node (I-99-10, corrected for `+0x38`), the `+0x38`/`+0x3C` disagreement.
+
+Still live (values, not logic): F-1 (ini tuning replaces the defaults), F-2 (memory R equals the decoder's records), F-3 (meaning of the `+0x0E` bits), F-4 (now a route-side question: where world-node y = -100 is resolved), F-7 (RNG tie frequency), F-10 (polygon-set content), and three new ones from §10.1: F-11 the values of `opts+0x14`/`+0x44` at A\* entry and whether context bits 1, 2, 4 or 8 are ever set (a probe at `0x676260` entry), F-12 the world origin (`WM+0xB4/+0xB8`) per world (non-zero means the cost functions mix frames), F-13 a probe of edge-byte-1 and byte-2 costs against §10.1.

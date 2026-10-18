@@ -1,6 +1,6 @@
 // Read-only decoder for the world waypoint graph R ("RTData", DBPF resource type 0x05CD4BB3) in a .world package.
 // Layout and rules: docs/99. Prints stats; the game copy is never written.
-// Usage: node tools/rtdata-decode.ts <file.world> [--chunk N]   |   node tools/rtdata-decode.ts --self-check
+// Usage: node tools/rtdata-decode.ts <file.world> [--survey] [--chunk N]   |   node tools/rtdata-decode.ts --self-check
 import { readFileSync } from 'node:fs';
 import { readIndex, refpack } from './extract-assemblies.ts';
 
@@ -104,6 +104,50 @@ export function stats(d: RTData) {
   return { wps, edges, blocked, unknownBit, noEdgeBytes, bad, oneWay, maxPerChunk, types, bytes, components: comp.count, memory: memorySize(d) };
 }
 
+// Edge counts per "edgeByte:fromType-toType" (types in hex), the cross-tab docs/99 §1.5/§10.4 name the types from.
+export function pairs(d: RTData): Map<string, number> {
+  const m = new Map<string, number>();
+  d.chunks.forEach((ch, c) => ch.forEach(wp => wp.refs.forEach((r, k) => {
+    const t = decodeRef(r, c, d.w), q = d.chunks[t.chunk]?.[t.wp];
+    if (!q) return;
+    const key = `${wp.edgeByte[k]}:${wp.type.toString(16)}-${q.type.toString(16)}`;
+    m.set(key, (m.get(key) ?? 0) + 1);
+  })));
+  return m;
+}
+
+// Closed cycles formed by waypoints of one type through same-type references (type 0xE: obstacle outlines, docs/99 §10.4).
+// Counts each connected same-type group once; a group is closed when every member has exactly two same-type neighbours.
+export function typeLoops(d: RTData, type: number): { groups: number; closed: number; sizes: number[] } {
+  const seen = new Set<number>(), sizes: number[] = [];
+  let closed = 0;
+  d.chunks.forEach((ch, c) => ch.forEach((wp, i) => {
+    if (wp.type !== type || seen.has(c * 1024 + i)) return;
+    const stack = [[c, i]]; let n = 0, ring = true;
+    seen.add(c * 1024 + i);
+    while (stack.length) {
+      const [sc, si] = stack.pop()!; n++;
+      const same = d.chunks[sc][si].refs.map(r => decodeRef(r, sc, d.w)).filter(t => d.chunks[t.chunk]?.[t.wp]?.type === type);
+      if (same.length !== 2) ring = false;
+      for (const t of same) if (!seen.has(t.chunk * 1024 + t.wp)) { seen.add(t.chunk * 1024 + t.wp); stack.push([t.chunk, t.wp]); }
+    }
+    sizes.push(n); if (ring) closed++;
+  }));
+  return { groups: sizes.length, closed, sizes };
+}
+
+// Stored surface bytes (version >= 2) against the RTData_WaypointSurfaceClass 0x66CB90 rule for the fixed types.
+const FIXED_SURFACE: Record<number, number> = { 1: 0x28, 7: 0x0a, 0xd: 0x1f };
+export function surfaceCheck(d: RTData): { fixedOk: number; fixedBad: number; other: Map<number, number> } | null {
+  if (d.version < 2) return null;
+  let fixedOk = 0, fixedBad = 0; const other = new Map<number, number>();
+  for (const ch of d.chunks) for (const wp of ch) {
+    if (wp.type in FIXED_SURFACE) { if (wp.surface === FIXED_SURFACE[wp.type]) fixedOk++; else fixedBad++; }
+    else other.set(wp.surface!, (other.get(wp.surface!) ?? 0) + 1);
+  }
+  return { fixedOk, fixedBad, other };
+}
+
 export function loadFromPackage(path: string): Buffer {
   const pkg = readFileSync(path);
   const e = readIndex(pkg).find(x => x.type === TYPE_RTDATA);
@@ -142,7 +186,20 @@ function selfCheck() {
     const s = stats(d);
     console.assert(s.components === 1 && s.oneWay === 0 && s.bad === 0, 'flood: type 0xE waypoint excluded, one component');
     console.assert(s.memory === (2 + 4 + 5 + 3 + 5) + (2 + 2 + 5 + 3), 'memory size');
+    console.assert(pairs(d).get('4:1-2') === 1 && pairs(d).get('3:2-1') === 1, 'pair cross-tab');
   }
+  // A 4-waypoint type-0xE ring (edge byte 6) in one version-2 chunk: one closed loop.
+  const ring = [0, 1, 2, 3].map(k => {
+    const a = (k + 1) % 4, b = (k + 3) % 4, r = (x: number) => x | (3 << 10) | (3 << 13);
+    return Buffer.from([2, 0x4e, 0, k * 8, 0, r(a) & 0xff, r(a) >> 8, r(b) & 0xff, r(b) >> 8, 6, 6]);
+  });
+  const head = Buffer.alloc(2 + 8); head.writeUInt16LE(4, 0);
+  let o = head.length; ring.forEach((x, i) => { head.writeUInt16LE(o, 2 + i * 2); o += x.length; });
+  const hdr = Buffer.alloc(16); hdr.writeUInt32LE(2, 0); hdr.writeUInt32LE(1, 4); hdr.writeUInt32LE(1, 8);
+  const rd = parse(Buffer.concat([hdr, head, ...ring]));
+  const lp = typeLoops(rd, 0xe);
+  console.assert(lp.groups === 1 && lp.closed === 1 && lp.sizes[0] === 4, 'type 0xE ring');
+  console.assert(surfaceCheck(rd)?.other.get(0) === 4, 'surface check');
   console.log('rtdata-decode self-check done');
 }
 
@@ -157,6 +214,15 @@ if (process.argv[1]?.endsWith('rtdata-decode.ts')) {
     console.log(`refs out of range ${s.bad}, one-way edges ${s.oneWay}, components ${s.components}, in-memory size ${s.memory} bytes`);
     console.log('waypoint types', hist(s.types));
     console.log('edge bytes', hist(s.bytes));
+    if (args.includes('--survey')) {
+      console.log('pairs', [...pairs(d)].sort().map(([k, v]) => `${k}=${v}`).join(' '));
+      for (const t of [0xe, 0x11]) {
+        const lp = typeLoops(d, t);
+        if (lp.groups) console.log(`type 0x${t.toString(16)} groups ${lp.groups}, closed rings ${lp.closed}, largest ${Math.max(...lp.sizes)}`);
+      }
+      const sc = surfaceCheck(d);
+      if (sc) console.log(`stored surface: fixed types ok ${sc.fixedOk} bad ${sc.fixedBad}; other types`, hist(sc.other));
+    }
     const ci = args.indexOf('--chunk');
     if (ci >= 0) {
       const c = Number(args[ci + 1]);
