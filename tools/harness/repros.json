@@ -5665,6 +5665,162 @@
     "expect": "no crash; snap-report shows hits at 0x666D88 or 0x666E04 (if not: the visitors never planned into the locked room; check their queues)"
   },
   {
+    "id": "make-snap-gohere-bp",
+    "bug": "none (test save): docs/94 §20 job 16 bp-snap-mod-gohere needs a Bridgeport save that was loaded and saved with NRaas GoHere installed (GoHere keeps its settings in the save)",
+    "fix": "New save Snap-GoHere-BP from Baseline-BP-Spring (queues/snap-gohere-save.json installs nraas-gohere for the job)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Makes a save, changes no existing file. GoHere door filters are not set by this repro (no agent command for them): set them by hand afterwards if the test needs them (docs/94 §20.4)",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 10,
+        "note": "let GoHere finish its world-load setup"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Snap-GoHere-BP"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "until the save is written"
+      }
+    ],
+    "expect": "no crash; Snap-GoHere-BP.sims3 exists in Saves"
+  },
+  {
+    "id": "bp-door-lock-typepatch",
+    "bug": "none (probe coverage): docs/109 §6 group B, the deferred quadtree insert LotQuadTree_Insert 0x666D88/0x666E04 (door-lock refresh InRoom_ApplyPortalLockFootprints 0x632460 during in-room planning, docs/101 §4.4)",
+    "fix": "measurement only: docs/94 §20 job 17 bp-snap-mod-monopatcher, the steps of bp-door-lock with the TypePatch test mod (mods/portalplan-test) counts read before and after",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-18): never run. Copy of bp-door-lock (keep the two in step) plus reflect_call Ts3PortalPlanTest.PortalPlanCounts.Read first and last; needs fixes monopatcher + portalplan-typepatch-test installed. UNVERIFIED (static only, 2026-10-18): never run. \"@door\" = the home-lot door nearest the active Sim; tLock.SelectedHousehold = locked for all but the household [inferred from the enum and the lock menu]. Visitor townies (Wogan Hemlock, Johnny Jones, as steer-crowd) are optional. The lock is restored to Anybody (unlocked, the default) at the end and in cleanup",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3PortalPlanTest.PortalPlanCounts.Read"
+        },
+        "waitS": 1,
+        "note": "counts before (calls > 0 already: the patch is live)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@door.SetLockType",
+          "args": [
+            "SelectedHousehold"
+          ]
+        },
+        "waitS": 2,
+        "note": "lock for non-household"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@door"
+        },
+        "waitS": 40,
+        "note": "household Sim routes to/through the door"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "lot": "home"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "visitor plans into the home"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Johnny Jones",
+          "lot": "home"
+        },
+        "waitS": 5,
+        "optional": true
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "target": "@door"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "visitor plan to the locked door"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 40
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "sim": "Johnny Jones",
+          "target": "@door"
+        },
+        "waitS": 5,
+        "optional": true
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@door"
+        },
+        "waitS": 40
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@door.SetLockType",
+          "args": [
+            "Anybody"
+          ]
+        },
+        "waitS": 2,
+        "note": "unlock"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3PortalPlanTest.PortalPlanCounts.Read"
+        },
+        "waitS": 1,
+        "note": "counts after: calls and locked went up = the patched handler ran for the door plans"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@door.SetLockType",
+          "args": [
+            "Anybody"
+          ]
+        }
+      }
+    ],
+    "expect": "no crash; counts after > counts before, locked > 0; no crash; snap-report shows hits at 0x666D88 or 0x666E04 (if not: the visitors never planned into the locked room; check their queues)"
+  },
+  {
     "id": "ip-houseboat-create",
     "bug": "none (probe coverage): docs/109 §6 groups A and D, a lot added and removed in a running world: lot-table miss (LotTable_GetOrInsert 0x62EAB0 miss branch, 0x62DE40), LotGraph_dtor, lot index rebuild 0xC66700 (WorldManager_MarkLotIndexDirty from houseboat create, World_RemoveLotCommon)",
     "fix": "measurement only: [ProbeSnap] pass 2 (snap-probe2.json ip-snap2-houseboat)",
