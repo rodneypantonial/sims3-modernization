@@ -107,7 +107,7 @@ namespace Ts3Agent
             FieldInfo lotsF = wt.GetField("sLotsToGetWildflowers", st), alarmF = wt.GetField("sGrowWildflowerInSpringAlarm", st);
             FieldInfo collected = wt.GetField("mCollected", BindingFlags.Instance | BindingFlags.NonPublic);
             MethodInfo grow = wt.GetMethod("OnGrowWildflowersOnLot", st);
-            if (lotsF == null || alarmF == null || collected == null || grow == null) throw new McpException("Wildflower drain members not found (no Seasons/wildflower content?)");
+            if (lotsF == null || alarmF == null || collected == null || grow == null) throw new McpException("Wildflower drain members not found:" + (lotsF == null ? " sLotsToGetWildflowers" : "") + (alarmF == null ? " sGrowWildflowerInSpringAlarm" : "") + (collected == null ? " mCollected" : "") + (grow == null ? " OnGrowWildflowersOnLot" : ""));
             Sims3.Gameplay.Utilities.AlarmManager.Global.RemoveAlarm(sWfDrainAlarm);
             sWfDrainAlarm = Sims3.Gameplay.Utilities.AlarmHandle.kInvalidHandle;
             Dictionary<string, object> r = Util.Obj();
