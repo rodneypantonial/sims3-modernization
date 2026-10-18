@@ -97,7 +97,7 @@ Both jobs PASS (pvReady 3, 42 sites, 0 skipped, 1 world snapshot, 0 frames not t
 | Item | BP | IP | Verdict |
 |---|---|---|---|
 | F-1 tuning | threshold 50; keep 1.3; SHORT trespass/sidewalk/riding/street/water-lot 2; LONG 2/4/10/10/10 | same | the defaults of `0x673C70`; Sims3.ini does not replace them [verified live] |
-| F-2 R checksum | `0x1CCBD509 / 0xFB9E8561`, 35,313 waypoints | `0x2E522F2F / 0xBC04C598`, 43,942 waypoints | compare offline with `rtdata-decode.ts --checksum` once the BP/IP `.world` files are in game-copy |
+| F-2 R checksum | `0x1CCBD509 / 0xFB9E8561`, 35,313 waypoints | `0x2E522F2F / 0xBC04C598`, 43,942 waypoints | **match**: `rtdata-decode.ts --checksum` on Bridgeport.world and IslaParadiso.world gives the same sums and waypoint counts (0 blocked in the file) [verified]: R at load is the `.world` data, nothing computed at load |
 | 91 §6.6 R after load | 1 change: first sum moved, second sum and waypoint count kept, blocked 0 -> 284 | no change apart from the blocked bit (98 blocked) | **R is static except the per-waypoint blocked bit (bit 7)**: the snapshot must copy blocked bits on change (writer: docs/112) |
 | F-7 goal ties | 0 in 21,063 plans | 2 in 8,257 (0.02%) | ties happen: a shadow compare must accept any member of the tie set |
 | F-11 world A* context bits 1/2/4/8 | 0 of 16,325 | 0 of 3,292 | substitution and factor-30 bypass paths dead in play [verified live] |
@@ -115,3 +115,5 @@ Both jobs PASS (pvReady 3, 42 sites, 0 skipped, 1 world snapshot, 0 frames not t
 | I-105-3 display-level calls inside CanSee | 1,278 | 3,616 | a state call inside the goal search: docs/112 |
 | I-105-4 portal queries with initialLocked 1 | 11,835 | 5,206 | script asks with initialLocked 1 |
 | I-105-5 event 59 per plan | 4.30 | 8.78 | inside the 2-30 estimate |
+
+Blend layer 0 (`rtdata-decode.ts --blend0`, docs/107 §10): Bridgeport 79.79 % of the map at weight >= 0.5, 482 of 35,313 R waypoints on it; Isla Paradiso 18.32 %, 1,332 of 43,942 (Sunset Valley 83.77 %, 665 of 39,265). `.world` files copied from the Steam install into the ignored `game-copy/worlds/`.
