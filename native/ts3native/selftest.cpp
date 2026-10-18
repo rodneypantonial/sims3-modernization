@@ -6244,6 +6244,56 @@ static void TestSnapReplay() {
         g_rpNEx = 0;
         g_log = savedLog;
     }
+    // 0.29.2 (BP on 0.29.1: 6 builds failed with no fault, no refused copy, no unknown class): FMEs that only a tree leaf holds
+    // (no map node). (a) one whose footprint the copy refuses: its lot is left out (before: "met only in a tree leaf", the whole
+    // build failed), the cause is named; (b) one without a footprint (+8 = 0): copied as it is (before: the table lookup of
+    // key 0 hit an empty slot, so its lot was left out, or the build failed)
+    auto leafOnlyFme = [](u8* q, u8* fp) {
+        u8* f = (u8*)g_rpFmePool(0x14, 0, 0, 0, 0, 0);
+        memset(f, 0, 0x14);
+        *(DWORD*)f = (DWORD)(uintptr_t)g_rfFmeVt;
+        *(LONG*)(f + 4) = 1;  // held by the test (no map node holds it)
+        *(u8**)(f + 8) = fp, (*(LONG*)(fp + 8))++;
+        *(u8**)(f + 0xC) = q;
+        u8 e[12];
+        *(u8**)e = f, *(DWORD*)(e + 4) = *(DWORD*)(fp + 0x14), *(DWORD*)(e + 8) = 0;
+        RfTreeAdd((u8**)(q + 0x24), e, 0);
+        return f;
+    };
+    {
+        RfSetup(13);
+        u8* odd = RfFootprint(0x3998);
+        *(DWORD*)odd = (DWORD)(uintptr_t)g_rfFpVt[4];
+        leafOnlyFme(RfQOf(1, 0), odd);
+        const u64 key1 = ((u64)*(DWORD*)(g_rf.lots[1] + 4) << 32) | *(DWORD*)g_rf.lots[1];
+        const LONG mis0 = k.rpMis, f0 = k.rpEpochFails;
+        RfCut();
+        assert(g_rpClone && k.rpEpochFails == f0 && k.rpExclLots == 1 && !RpFindLot(g_rpClone, key1));
+        assert(g_rpBuildExWhy.code == RW_UNKNOWN && g_rpBuildExWhy.lot == key1 && g_rpBuildExWhy.vt == (DWORD)(uintptr_t)g_rfFpVt[4]);
+        for (int i = 0; i < 100; i++) {
+            RfStep();
+            if (RfRnd(5) == 0) RfCut();
+            assert(k.rpMis == mis0 && k.rpFaults == 0 && g_rpClone);
+        }
+        RfCut();
+        assert(k.rpMis == mis0);
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+        g_rpNEx = 0;
+    }
+    {
+        RfSetup(14);
+        u8* f = leafOnlyFme(RfQOf(2, 0), g_rf.fps[0]);
+        (*(LONG*)(g_rf.fps[0] + 8))--, *(u8**)(f + 8) = NULL;  // the footprint went, the leaf entry stayed
+        const LONG mis0 = k.rpMis, f0 = k.rpEpochFails, au0 = k.rpAudits;
+        RfCut();
+        assert(g_rpClone && k.rpEpochFails == f0 && k.rpExclLots == 0 && g_rpClone->nLots == g_rf.nLots && !g_rpBuildExWhy.code);
+        RfCut();  // audits every lot, the one with the footprint-less FME too
+        assert(k.rpMis == mis0 && k.rpAudits > au0);
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+    }
+    printf("snap replay: leaf-only FME with a refused footprint leaves its lot out (cause named); one without a footprint is copied\n");
     {  // the middle class 0x1020AE8 (LotEdgeFootprint, PolygonFootprint; 0.29.0 left it out): 0x40 bytes with a polygon cache
         const RpCls* m = RpClass(0x1020AE8);
         assert(g_rpCls == kRpClsGame && m && m->size == 0x40 && m->cache && !m->child);
