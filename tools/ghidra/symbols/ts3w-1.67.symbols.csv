@@ -3497,3 +3497,42 @@ address,name,type,comment
 0x00789DD0,World_CanSeeObject,function,"[verified: callers] Line-of-sight test; sets the lot display level (Lot_SetDisplayLevel, forced) at 0x789EB5 and 0x78A218 <docs/92>"
 0x00AC0570,Lot_SetDisplayLevel,function,"[verified: disassembly] Lot +0x39C display level; fires World event 68 through 0x7920A0 <docs/92>"
 0x007920A0,World_FireLotLevelInfoChange,function,[verified: disassembly] World_FireEvent(0x44) = OnLotLevelInfoChange <docs/92>
+0x00676130,WorldAStar_BuildPath,function,"[verified: decompile] Parent chain to a vector of u32 waypoint refs, ""Routing/WorldPath"" <docs/99>"
+0x006760D0,WorldAStar_NewNode,function,[verified: decompile] Pool node g/f/ref/parent/refcount 1 <docs/99>
+0x00673600,WorldAStar_CirclePrepass,function,[verified: decompile] Midpoint circle radius 0.5*d+48 if < 600; stores centre opts+0x90 and r^2 opts+0xA0 <docs/99>
+0x005EB920,WorldAStar_HeapSiftUp,function,[verified: decompile] EASTL promote_heap on f (+4); stops when parent.f <= value.f <docs/99>
+0x00673BF0,WorldAStar_MakeHeap,function,[verified: decompile] EASTL make_heap over the open vector <docs/99>
+0x006735D0,WorldAStar_ReleaseChain,function,[verified: decompile] Refcount release up the parent chain into the free list <docs/99>
+0x0066F890,WaterLink_SlotFree,function,[verified: decompile] Water-link slot test against a hash in G (+0x360/+0x364) <docs/99>
+0x00673500,WorldAStar_ClosedListInit,function,"[verified: decompile] ""Routing/ClosedList"" per-chunk bit offsets, 256 bytes for virtual nodes <docs/99>"
+0x00673C70,WorldAStarContainer_ctor,function,[verified: decompile] PathHeap container; World Routing Tuning defaults and registration <docs/99>
+0x00656550,WorldPath_ToRecords,function,[verified: decompile] u32 refs to 20-byte records (chunk; wp; x; y=-100; z; type); lot-edge positions snapped <docs/99>
+0x006412F0,PathNode_Init,function,[verified: decompile] 64-byte search node defaults (y -100; +0x14 -999; +0x18 1.0; +0x2C 0xB828) <docs/99>
+0x0062A300,PathNodes_Append,function,[verified: decompile] Push one 64-byte node into the Routing/Path node vector <docs/99>
+0x00629140,PathNodes_Insert,function,[verified: decompile] EASTL vector insert/grow for 64-byte nodes <docs/99>
+0x0064FD10,WorldRecord_NodeType,function,[verified: decompile] Waypoint type to node type (+0x1C) and kind hash (+0x2C) <docs/99>
+0x00650950,Plan_ChooseStartGoalIndex,function,[verified: decompile] Writes start index and goal index (goal kept if its x/z match the reached goal) <docs/99>
+0x006542E0,GoalOrder_Sort,function,[verified: decompile] EASTL sort of (index; score) pairs; insertion sort for <= 28 <docs/99>
+0x0064FE80,GoalOrder_Greater,function,[verified: decompile] a.score > b.score <docs/99>
+0x0064FEA0,PlannerWorld_LotExitMasks,function,[verified: decompile] W+0x11C/+0x120 from RoutingWorld +0x4A..+0x4F; W+0x124 <docs/99>
+0x0064FCE0,WaypointRef_Equal,function,[verified: decompile] Compares two u16 pairs <docs/99>
+0x00653200,PlannerWorld_LotEdgeGroup,function,[verified: decompile] W+0xA4 hash lookup: waypoint ref to lot-edge connectivity group or -1 <docs/99>
+0x0066D8D0,WaterGrid_BodyValue,function,[verified: decompile] G+0x3A0 + 8*id for ids < 0x80 <docs/99>
+0x00653020,LotEdge_WaypointPosition,function,[verified: decompile] Lot-edge waypoint or outside-room portal to a lot position <docs/99>
+0x00654CC0,LotEdgePortals_Gather,function,[verified: decompile] Outside-room portals of a lot into a BestLotEdgePortals set <docs/99>
+0x0065BC20,LotEdgePortals_Choose,function,[verified: decompile] Scores and sorts lot exit/entry candidates; returns the first's R ref <docs/99>
+0x006564D0,LotEdgePortals_Sort,function,[verified: decompile] EASTL sort of 28-byte candidates by +0x14 ascending <docs/99>
+0x00650FD0,LotEdgePortals_InsertionSort,function,[verified: decompile] Stable insertion sort on +0x14 <docs/99>
+0x006595B0,ClosestWaypoints_Try,function,[verified: decompile] One closest-waypoint attempt (cached area; sort; up to 6 rescored; routability test) <docs/99>
+0x0065BB90,ClosestWaypoints_Find,function,"[verified: decompile] Up to 3 ClosestWaypoints_Try calls, ""Routing/closestWps"" <docs/99>"
+0x00652D80,ClosestWaypoints_Params,function,[verified: decompile] FindClosestParams cache lookup/insert <docs/99>
+0x00631BB0,LotTable_HubRef,function,[verified: decompile] Lot table entry +8 (lot hub waypoint ref) or -1 <docs/99>
+0x00650D40,PlannerWorld_LotHubRef,function,[verified: decompile] Lot hub ref as a u16 pair <docs/99>
+0x00650870,RTData_Colour,function,[verified: decompile] Component colour of a waypoint or -2 <docs/99>
+0x0066F540,WaterLink_Body,function,[verified: decompile] G+0x30 map: waypoint ref to water body byte <docs/99>
+0x007CD1A0,Geom_PointSegmentDist2,function,[verified: decompile] Squared 2D distance from a point to a segment <docs/99>
+0x004FA800,JobRng_Seed,function,[verified: disassembly] LCG seed; -1 or 0 = RDTSC <docs/99>
+0x004FA840,JobRng_Next,function,[verified: disassembly] s = s*0x41C64E6D + 0x3039; returns high part scaled to n <docs/99>
+0x00829500,RoutingWorld_SetWorldManager,function,[unverified: name inferred] Writes world+0x964 from 0xB04BDA and 0xD41AF3 <docs/99>
+0x0066F8D0,WaterLink_Find,function,[verified: decompile] G+0x30 multimap search by waypoint ref and body <docs/99>
+0x0062FBE0,LotPath_AddPortalNodes,function,[verified: decompile] Adds portal entry/exit node pairs (type 2/3; object id; kind hash) <docs/99>
