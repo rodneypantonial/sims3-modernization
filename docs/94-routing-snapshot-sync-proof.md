@@ -225,7 +225,7 @@ Figures were converted 2026-10-18 from the older coarse "d" unit.
 | P3 | Snapshot H: cut, images, versions, audit; no search yet (`[RouteSnap] Enabled=0 Mode=0` audit-only); steerro-test K1, K2, K5; (2026-10-18) world-level images of §8.2: R, footprint grid table, G with high-cost tiles and `blockedNodeMap`, blend layer 0 and tuning | build ~1.5-2 h, runs 2-4 jobs ~30-60 min, fixes ~1-2 h; total ~3-5 h | **G3:** 0 audit mismatches on BP/IP/SV, travel and Edit Town, **including** the R image against live R (both docs/108 sums plus a bit-7 hash), the grid table and the G tiles; cut cost ≤ 2 ms/s BP; memory ≤ 64 MB; 0 crashes. A miss here stops the plan before any search work |
 | P4 | Search on the copy, shadow only (`Mode=1`): G materialiser or R search; steerro-test K3, K4 | G: build ~1-2 h, shadow runs ~30-60 min, fix rounds ~2-4 h; total ~4-8 h. R adds ~6-10 h | **G4:** ≥ 10k shadow compares per world, M3 = 0, M2 = 0 (G) or explained (R), M4 < 5%, worker job time ≤ the game's plan time |
 | P5 | Answers taken (`Mode=2`) for `ReplanFromPosition`, the A10 order; in-load A/B | build ~30-60 min, daytime check ~30 min + one clean-night A/B, fixes ~1 h; total ~2-3 h + 1 night | **G5 (no-regression gate, PLAN.md offload goal):** sim keyed waits not above off (the A10 failure mode: `wait-ab.ts` per site), it/s not down more than ~2% vs off on BP and IP, 0 crashes, 0 new sim-thread waits, 0 audit mismatches; else stop and keep the build off |
-| P6 | Widen to `PlanFromPoint`, `Replan`, `Plan`; soak, save matrix, travel; release notes | build ~1 h, release checklist queue ~5-6 h unattended, fixes ~1-2 h; total ~2-3 h + 1-2 nights | **G6:** release checklist (`queues/async-release.json` pattern) passes with the snapshot on |
+| P6 | Widen to `PlanFromPoint`, `Replan`, `Plan`; soak, save matrix, travel; release notes | build ~1 h, release checklist queue ~5-6 h unattended, fixes ~1-2 h; total ~2-3 h + 1-2 nights | **G6:** release checklist (`queues/async-release.json` pattern, drafted as `queues/snap-release.json`, §20) passes with the snapshot on |
 
 Totals: **option G ~13-21 h hands-on + 2-3 clean nights (~2-4 working days calendar)**, **option R ~19-31 h + nights**. The first stop points are cheap: G1 (~2 h in) shows whether the writer layer is closed, G3 (~6-10 h in) whether sync holds live, before any search is written.
 
@@ -1089,3 +1089,53 @@ Nothing else from docs/104 is a P5 prerequisite: not L3 (method integrity), L4, 
 - **(a) evaluator + guard: ~11-16 h + 2-4 live jobs**, deferred behind the I-94-112 rule. In docs/116 gap group J, I-105-7/I-105-12 and I-104-2 to I-104-10 move from "P5 yes" to "(a) only"; the door-mirror rows (I-105-14 to I-105-32, I-105-40 to I-105-43) were already "evaluator path only".
 - **Mod runs belong to G6 (release)**, not P5: one `Mode=2` job on a GoHere save with door settings and one with a MonoPatcher test mod (I-94-114), plus one with S3PP installed for M2-1 (I-94-115).
 - This section is design only; nothing here is built or measured.
+
+## 20. P6 release checklist (2026-10-18)
+
+Draft queue `tools/harness/queues/snap-release.json` for gate G6 (§5), modelled on `queues/async-release.json`. **DRAFT, not run**: every job note says so. Nothing in it can run before P5 (`Mode=2`, §19) and the P6 widening are built. `node tools/harness/queue.ts tools/harness/queues/snap-release.json --dry-run` parses all 20 jobs; it flags `game-copy/ts3native.asi.snapp5` as missing on every job (the P5/P6 build, not built yet; copy the build there under that name).
+
+### 20.1 Settings shared by every job
+
+- ini: the A10 stack as `async-release.json` (`RouteAsync` Enabled=1 Mode=1, `RouteGate` Enabled/Sites/Enforce=1, `Discourage` Enabled=1) plus `RouteAsync.Kinds=7` (all three Replan-family ICs, P6's widening), `RouteSnap.Enabled=1`, `RouteSnap.Mode=2` and `RouteSnap.Kinds=7`.
+- **Placeholders**: `RouteSnap.Mode=2` is the §19 name but P5 has not built it; `RouteSnap.Kinds` is an invented name for "which plan kinds take the clone answer" (P5 = `ReplanFromPosition` only, P6 = all; bits mirror `RouteAsync.Kinds`). Rename both to what P5/P6 define.
+- `minCounters: 49` is a floor (v49 is the next free version, docs/registry.md); raise it to P5's reserved counter version so an older asi refuses.
+- `-disablestoryprogression`, Spring baseline saves (as `async-release.json`).
+
+### 20.2 Jobs and pass rules
+
+**Pass rule for every job:** 0 crashes, 0 watchdog lines, 0 stuck Sims (logged only, per the stuck-Sims rule), 0 snapshot audit mismatches (`snap-audit-report.ts`), `Mode=2` still on at the end (no `RouteSnap: Mode=2 off` line), fewer than 3 M2-2 `J_SKIPPED` trips (§19.2). One failure of any job fails G6; a crash is our bug until shown otherwise (two clean runs to call it fixed).
+
+| # | Job | Run | Extra pass rule | Expected min | Timeout |
+|---|---|---|---|---|---|
+| 1-3 | `bp-`, `sv-`, `ip-snap-matrix` | full save matrix (`matrix: []`, all cases + reload) | every case passes (save-change test matrix rule) | ~20 each | 60 each |
+| 4-9 | `bp-snap-travel-france`, `-china`, `-egypt`, `-university`, `-future`, `-future-direct` | travel save case, as `travel-all.json` | travel case passes; audit 0 after each world load | ~15 each | 45 each |
+| 10 | `bp-snap-soak` | soak 45 min, ultra | largest free block not falling; image memory under `CapMB` | ~55 | 70 |
+| 11-12 | `bp-`, `ip-snap-rt-s2b-sweep` | profile 10 min, repro `rt-s2b-sweep` | (shared rules) | ~14 each | 30 each |
+| 13 | `bp-snap-steer-crowd` | profile 5 min, repro `steer-crowd` | steering waits not above the A10 level | ~9 | 20 |
+| 14 | `bp-snap-door-lock` | profile 5 min, repro `bp-door-lock` | locked-out Sims stop at the door, household passes, `snM2DoorAsk` > 0 | ~9 | 20 |
+| 15 | `ip-snap-houseboat` | profile 5 min, repro `ip-houseboat-create` | (shared rules) | ~9 | 20 |
+| 16 | `bp-snap-mod-gohere` | profile 10 min, repro `bp-door-lock`, save `Snap-GoHere-BP` | door behaviour as with `RouteSnap` off on the same save; no M2-2 trip from GoHere's lot handler (I-94-114) | ~14 | 30 |
+| 17 | `bp-snap-mod-monopatcher` | profile 10 min, repro `bp-door-lock`, `fixes.install: monopatcher` + test mod | the `[TypePatch]` handler runs for clone-run asks; `ModGuard:` L2 line present; no M2-2 trip (I-94-114) | ~15 | 30 |
+| 18 | `bp-snap-mod-s3pp` | profile 10 min, `fixes.install: s3pp` | M2-1: `Mode=2` stays on, or turns off naming a site owner listed in the docs/68 table, never "owned by unknown hook" (replaces the shared `Mode=2`-on rule) (I-94-115) | ~15 | 30 |
+| 19-20 | `bp-`, `ip-snap-ab` | profile 10 min, seed 12345, `ab: routesnap`, slice 2 (warm-up, then ABBA) | **G5 no-regression**: it/s on ≥ off − 2%, sim keyed waits on ≤ off (`wait-ab.ts` per site), 0 new sim-thread waits; valid only with the machine load line ok | ~14 each | 30 each |
+
+Jobs 19-20 are timing runs: **clean night only**. Jobs 1-18 are correctness runs and can go in the same night queue; run them in a daytime window only with `--only` and never mix their timings into G5.
+
+### 20.3 Total queue time
+
+- Expected: ~60 (matrix) + ~90 (travel) + ~55 (soak) + ~28 (sweeps) + ~27 (repros) + ~44 (mods) + ~28 (A/B) = **~330 min, ~5.5 h** unattended, within P6's ~5-6 h (§5). Per-job figures come from past runs: profile 5 min ≈ 8.5 min and 10 min ≈ 13.6 min a job (snap-probe2, 2026-10-18), save matrix 7-9 min of cases per world plus load and reload (2026-10-15 save-matrix runs); travel and soak are [inferred] from their timeouts and `async-release.json`.
+- Worst case (every job hits its timeout): 790 min, ~13 h; the queue stops earlier on two crashes in a row.
+
+### 20.4 What is still missing
+
+| Missing | Blocks | Effort (hours, Claude with Rodney) |
+|---|---|---|
+| P5/P6 build: `Mode=2`, P6 widening, the real ini key names and counter version; copy to `game-copy/ts3native.asi.snapp5` | every job | P5 ~3.5-5 h (§19.3), P6 build ~1 h (§5) |
+| `routesnap` runtime switch in `profile-world.ts` (`nativeNames` or `counterSwitches`); without it the toggler sends `routesnap` as a C# patch name | 19-20 | ~0.25 h, with P5 |
+| GoHere: no entry in `tools/setup/fixes.json`, no save `Snap-GoHere-BP` with GoHere door settings (dry-run does not check saves) | 16 | ~1-1.5 h (fixes entry, build the save in game) |
+| MonoPatcher test mod: a `[TypePatch]` on `Lot.OnPortalPathPlan` that logs or counts each call, packaged for Mods (MonoPatcher itself is in fixes.json) | 17 | ~1.5-2 h |
+| Repros `steer-crowd` and `ip-houseboat-create` never run (UNVERIFIED in repros.json); verify each in a short run first (repro-actions rule) | 13, 15 | ~0.5 h + 2 short runs |
+| Travel: the 2026-10-16 `travel-all` runs failed (trip aborted); only IP to France has passed (2026-10-15). G6 needs the travel cases passing with the snapshot **off** first, or a failure cannot be blamed on it | 4-9 | not estimated here (travel harness work, outside docs/94) |
+| `S3PP` is a manual download (`fixes.json` s3pp `source.kind: manual`); the archive must be in place for `install-fixes.ts` | 18 | ~0 h if already downloaded |
+
+Writing this checklist: ~1 h (this section and the queue file). Running it: one clean night plus ~1-2 h of fix rounds (§5).
