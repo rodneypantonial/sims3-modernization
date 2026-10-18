@@ -1072,6 +1072,17 @@ Verdict: a path built in a clone run stays valid after the working copy is remat
 
 docs/88 design G (D6) is costed in docs/88 and is needed only before `Mode=2`.
 
+### 17.8 Note 2026-10-18: pass 16 node heights (docs/99 §12.8)
+
+Post pass 16 `0x64C7C0` and its helper `0x64C580` give every planner node its real y inside `Route_PlanLocked` (docs/99 §12.8, I-99-50), so the clone run computes node heights on the worker from live data. The reads are the existing N1, N2, N4, N5 and N9, plus two that §17.2 did not list, both inside `World_GetHeightAt 0xC6A250` (and `0xC6A540` for water):
+
+| # | Read in the search | Data, writer, thread | Rate in play | If read while it changes | Handling |
+|---|---|---|---|---|---|
+| N13 | Foundation height `0xB06A10 -> 0xB066E0` (lot-local through `Lot_WorldToLocal2D 0xAB8540`), from pass 16 for every node | foundation edits in build mode [inferred] | none expected outside build mode [not measured] | another node y (M2) | **live, static while the sim runs**, as N5 [inferred, I-99-54] |
+| N14 | Water height `0xB793F0 -> 0xB74D10`, `0xB745A0` (world manager `0x11ECBC4`, `0x7CE4A0`, `0xC6A540`), from pass 16 | pond edits in build mode; ocean static [inferred] | none expected outside build mode [not measured] | another node y (M2) | **live, static while the sim runs** [inferred, I-99-54] |
+
+No new guard: both writers run only in build mode, like N5. A node y that differs between the live plan and the clone run with a terrain swap in the window is M5 through D5 (N9). The §13 example record shows y = -100; real records carry the pass 16 heights, and the compare keeps y (docs/99 §12.5).
+
 ## 19. P5 prerequisites: door answers and mod guard (2026-10-18)
 
 Static design only: no code, no game run. Question: what `Mode=2` (P5, our clone answer taken, §12.5) needs for portal/door answers, which no longer have a live run to replay, and which mod checks of docs/104 must pass before `Mode=2` is allowed. Inputs: §12.4-§12.6, §14 (door channel), docs/105 (§2-§5 rules, §9.3 shadow, §10.5 door mirror), docs/104 and docs/107 §2 (mod guard, `[TypePatch]`), docs/103 §7, docs/108 §7 (event 59: 4.30 / 8.78 per plan BP / IP), docs/115 (`invcache`), docs/60 §2 (async proxy latency), docs/116 (go/no-go, gap group J). Ledger rows in docs/51 §74 (I-94-110 to I-94-118). Hours are Claude with Rodney (CLAUDE.md).
