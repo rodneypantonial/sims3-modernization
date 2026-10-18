@@ -48,7 +48,8 @@ if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const OUT = join(ROOT, 'probe-out', 'profile');
 mkdirSync(OUT, { recursive: true });
-const reproSteps: any[] | undefined = values.repro ? (JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[]).find(r => r.id === values.repro)?.steps : [];
+const reproEntry: any = values.repro ? (JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[]).find(r => r.id === values.repro) : { steps: [] };
+const reproSteps: any[] | undefined = reproEntry?.steps;
 if (!reproSteps) throw new Error(`--repro: no entry ${values.repro} in tools/harness/repros.json`);
 const mins = Number(values.minutes), secs = mins * 60, pre = join(OUT, `${values.tag}`);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -168,6 +169,13 @@ const reproRun = (async () => {
     const r = await ag(s.cmd, s.args);
     console.log(`${stamp()} repro ${values.repro} step ${s.cmd}: ${JSON.stringify(r).slice(0, 200)}`);
     appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), cmd: s.cmd, args: s.args, r }) + '\n'); // full result: the log line is cut
+    // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
+    // ended PASS after wildflower_drain failed); "optional": true steps may fail. The queue closes the game after the job.
+    if (!r.ok && !s.optional) {
+      console.log(`${stamp()} FAIL: repro step ${s.cmd} failed: ${String(r.error).split('\n')[0].slice(0, 300)}`);
+      for (const c of reproEntry.cleanup ?? []) { const cr = await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${cr.ok ? 'ok' : 'ERROR ' + cr.error}`); }
+      process.exit(1);
+    }
     if (s.waitS) await sleep(s.waitS * 1000);
   }
 })();
