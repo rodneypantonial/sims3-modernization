@@ -957,8 +957,14 @@ rpc.exports = {
         .map(n => `steerTwSite${n}`)); // 0.15.0: S2 tripwires T4 + T-S7 (+0x131C..)
     if (c.readS32() >= 34) f.push('discDestroyMode', 'discSweepMode', 'discDropAdd', 'discDropRemove', 'discDestroyApplied',
       'discDestroyInInvoke', 'discDeadSweep', 'discDeadHit', 'discDeadKeyMap', 'discIdMismatch'); // 0.16.0: fix D-X (+0x135C..)
+    if (c.readS32() >= 35) f.push('rfbLogMs', 'rfbMsRefused', 'rfbMsQueue', 'rfbMsOther', 'rfbNRefused', 'rfbNQueue', 'rfbNOther',
+      'rfbMax'); // 0.17.0: sync fallbacks >= 50 ms by reason group; rfbMax = ms << 8 | reason (+0x1384..)
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
+    if (r.version >= 35) { // reason codes: RFB_* in ts3native.cpp (5 = M1Pending, 9 = QueueFull); the log names them
+      r.rfbMaxMs = r.rfbMax >> 8;
+      r.rfbMaxWhy = r.rfbMax & 0xFF;
+    }
     if (vfResetMax === 1 && r.version >= 20) {
       let n = 0;
       f.forEach((name, i) => { if (/^vf\w*Max/.test(name)) { c.add(i * 4).writeS32(0); n++; } });

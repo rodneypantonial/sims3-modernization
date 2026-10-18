@@ -109,7 +109,7 @@ static int RtWorldState(const void* lock) {
 static bool RtQuietWorld(const void* lock) { return RtWorldState(lock) == 0; }  // worker, before each queued job
 
 // H6 M1 (docs/60 §2.4), on the sim thread from AsyncStart: true = this START may go async, *lock = the job's lock.
-static bool RtM1Allows(void** lock) {
+static bool RtM1Allows(void** lock, int* whyOut) {
     Ts3nCounters& k = ts3native_counters;
     int why = -1;
     const RgThread& t = t_rg;
@@ -119,7 +119,11 @@ static bool RtM1Allows(void** lock) {
     else if (k.rtClosing) why = 2;
     else if (ws) why = ws;
     else if (t.n > t.readers || k.rgOwnerTid == (LONG)GetCurrentThreadId()) why = 5;
-    if (why >= 0) { InterlockedIncrement(&k.asyncRefusedM1[why]); return false; }
+    if (why >= 0) {
+        InterlockedIncrement(&k.asyncRefusedM1[why]);
+        if (whyOut) *whyOut = why;
+        return false;
+    }
     *lock = g_rgLock;
     return true;
 }
