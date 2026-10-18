@@ -637,6 +637,15 @@ int main(int argc, char** argv) {
     }
     assert(callsTo(PV_INROOM_RET - 5, 0x0064F550));  // the in-room path's Portal_IsLocked call (0x632554)
     printf("values: %d sites match\n", (int)PV_N);
+    // P4 part A (p4.cpp, docs/94 §12.2, §18): the five thunk sites, the door call, and the list release P4FreeList calls
+    // (0x866E90: push ecx; push ebx; mov ebx,ecx; push esi; mov esi,[ebx] = thiscall on the list head, no stack argument)
+    for (int i = 0; i < P4_SITES; i++) {
+        if (!Matches((const void*)(uintptr_t)g_p4At[i], kP4Pro[i], kP4Len[i])) printf("P4 site T%d 0x%08lX differs\n", i, g_p4At[i]);
+        assert(Matches((const void*)(uintptr_t)g_p4At[i], kP4Pro[i], kP4Len[i]));
+    }
+    assert(callsTo(P4_DOOR_AT, P4_DOOR_TARGET));
+    assert(Matches((const void*)(uintptr_t)0x00866E90, (const u8*)"\x51\x53\x8B\xD9\x56\x8B\x33", 7));
+    printf("P4: 5 thunk sites, the door call and the list release prologue match\n");
     // [RouteSnap] (routesnap.cpp, docs/94 P1): every entry prologue and call edge, and every IC slot holds its expected fn
     for (int i = 0; i < SN_N; i++) {
         const SnSite& s = kSn[i];
