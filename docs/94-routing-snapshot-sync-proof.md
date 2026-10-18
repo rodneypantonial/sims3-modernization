@@ -1489,6 +1489,43 @@ Install: `[RouteSnap] Lots=replay` runs `PlInstall` before the consumer thread s
 
 **Effort (hours, Claude with Rodney):** ~1.5 h (counter reading, static candidates, diagnostics, two fixes, tests, docs). Left: one 10-min run.
 
+### 16.10 P3-B on 0.29.2: children outside their parent's list, FMEs without a Q (0.29.3)
+
+> **Changes 2026-10-19:** new subsection. The 0.29.2 rerun (log of 2026-10-19 06:09) named both causes. This section verifies them in the exe and describes the 0.29.3 model fix and its offline tests. Ledger: docs/51 §93 (I-94-156 to I-94-160). 0.29.3 was not run in game; counters unchanged (v53).
+
+**Live result (BP, 10 min)** [verified, log]: still no clone (6 failed builds, max 188.5 ms, 0 lot audits); sim cost 0.24 ms/s (PASS), cut cost 3.81 ms/s, pools PASS. Causes logged: 8x `first lot left out: child not in its parent's list` (class `0xFEBF90`), 6x `clone build failed: FME of a rebase leaf on another lot's Q (lot 0, ...)`, 2x `more than 64 lots left out (a 209)`.
+
+**Cause 1, FMEs without a Q [verified disassembly + code].** `0x6376D0` (the hanging-footprint path for a footprint with no lot, lot id 0) creates an FME at `0x637809`, sets its Q `+0xC` to 0 at `0x637830` and puts it in the planner's map. So map M holds FMEs whose Q is 0. The copier looked the Q up in its live-to-clone Q table with key 0. That table uses 0 for an empty slot, so the lookup "found" an empty slot with value 0, and the copy got Q 0. The check meant for "a rebase leaf on another lot's Q" fired and failed the build. This is the same key-0 slip as the footprint-less FME of §16.9; that FME shape is still unproven live.
+
+**Cause 2, child footprints outside their parent's list [verified disassembly; how many objects take each path is inferred].** The 0x28-byte class `0xFEBF90` ("Routing/ExtensionFootprint") is made in two ways:
+- by `0x807400` on a parent, which sets `+0xC` = the parent and links the child into the parent's `+0x24` list (`0x8075AB..0x8075B8`);
+- alone, by `0x6261F0` from the type factory at `0x62CD1B` (the load path), with `+0xC` = 0.
+
+A loaded child gets its parent later, in its own post-load fix-up `0x806ED0` (slot `+0xA4`, step 2), which sets `+0xC` from an id lookup (`0x628C50`). The parent's list is filled in a separate step: `0x807990` (base slot `+0xA4`, step 1) looks up child ids and links whatever it finds via `0x8073A0`. Nothing makes the two agree: a child's `+0xC` parent need not list that child. All 22 of the child's slots that use `+0xC` forward to the parent without a null check (slot 0 `0x626210`). So the game treats `+0xC` as the owner, and the list is only the set of children that the parent's insert recurses into. The 209 left-out lots of one build show that this is systematic, not rare. A likely source is lots loaded from the save, but that is inferred.
+
+**Fix (0.29.3)** [offline]:
+
+| Part | Change |
+|---|---|
+| Table keys | the copier's open-address tables never store or look up keys 0 and 1 (empty and erased slots) |
+| FME without a Q | copied with Q 0, as live (counted in the `clone built` log line) |
+| Child outside its parent's list | copied in a block of its own: flat 0x28 bytes, `+0xC` = the parent's clone copy, which it pins (`+8` + 1, so the GC and the record path never free a parent that a child still forwards to); `+0xC` = 0 stays 0. Freeing the child block unpins, except in whole-clone and whole-batch frees (a per-thread flag, so no write goes into a parent freed first). When a rebase batch replaces a parent, the clone's own-block children are re-pointed to the fresh parent and the pin moves with them, so the old parent block is freed, not leaked. |
+| Diagnostics | `RW_NOPARENT` is now only "the `+0xC` parent is itself a child" (a = 1, b = its class); the build log adds the counts of own-block children and Q-less FMEs |
+
+**Checks [offline]:** selftest (c) and (d), in one world:
+- a child-class footprint whose `+0xC` parent does not list it, inserted on its own into lot 1;
+- a map FME without a Q.
+
+The clone builds with every lot, one own-block child and one Q-less FME, and the map counts are equal. The child copy's `+0xC` is the parent's copy, with the parent pinned. After that, 200 random steps (rebases, GC, re-inserts) and cuts run with audits equal, and memory and `rpFps` are back to 0 at teardown. A first try without the re-pointing leaked a parent block, which this test caught.
+
+Earlier tests still pass: (a)/(b) of §16.9, middle class, unknown class. steerro-test K1 seeds 1-2 and 2-3 x 3000 give the same numbers as §16.8. Also `hook-sites.ts --check` (0 not in docs/68), `snap-audit-report.ts --self-check` and `selftest ok`.
+
+**Not covered:** whether a live parent can be freed while a child that is not in its list still forwards to it. The clone pins its copy, so the clone stays safe either way. Whether the next run finds a further shape: the reason log of §16.9 stays on.
+
+**Cut cost:** unchanged from §16.9 (3.81 ms/s with 6 failed builds; about 2.8 ms/s of it is tile rebuilds).
+
+**Effort (hours, Claude with Rodney):** ~1.5 h (static reads, model fix, pin handling, tests, docs). Left: rerun `bp-snap-p3b` on 0.29.3 (10 min).
+
 ### 18.7 Door replay key and capture checks (2026-10-18)
 
 > **Changes 2026-10-18:** new subsection of §18 (P4 part A; §18.1 to §18.6 come with the P4 part A commit `4879cba`). Static only: capstone over `game-copy/bin/TS3W.exe` (Steam 1.67) and a read of `p4.cpp` at `4879cba`. No game run, no code change. Answers §18.5 risk 1 (I-94-103) and checks I-94-100 to I-94-102. Ledger: docs/51 §78 (I-94-140 to I-94-147).
