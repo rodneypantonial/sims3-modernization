@@ -53,7 +53,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 88-89 | `ScriptHotSpots.cs`, `tooltipthrottle` | reserved (docs/74 §5): tooltip window walks skipped, walks run |
 | 90-92 | `Fixes.cs`, `safespotreuse` (+ `safespotreuseverify`) | SafeSpot placements answered by a stored `FindGoodLocation` result, native searches run, verify differences (fresh search found another spot) |
 | 93-98 | `ScriptHotSpots.cs`, `wildflowerprobe` / `wildflowertask` | built 2026-10-18 (docs/110 §7.2): wildflower fires, tries, placed, failed, max ms, save aborts (agent `wildflower_fires` .. `wildflower_saveaborts`) |
-| **99+** | next free | reserve here |
+| 99-101 | `ScriptHotSpots.cs`, `invcache` (+ `invcacheverify`) | reserved (docs/115): event 59 dispatches served from the cached handler list, list rebuilds (new handler reference), verify mismatches |
+| **102+** | next free | reserve here |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[99]`) and `PatchHandlers.cs` (`?? new int[99]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
