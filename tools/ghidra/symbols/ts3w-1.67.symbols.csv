@@ -3470,9 +3470,9 @@ address,name,type,comment
 0x00670750,WaterGrid_MarkB,function,[unverified: role inferred] Writes the G+0x7B0/+0x7C0 grids; from 0x6729D0 and 0x6733C0 <docs/91>
 0x0062D9F0,LotRouting_FootprintWaterMarks,function,[unverified: role inferred] Called by LotRouting_RemoveObjectFootprints; calls WaterGrid_MarkA twice <docs/91>
 0x0061AF40,AStarNode_Expand,function,[verified: vtable slot +0x2C of 0xFE9AD0/0xFEA080/0xFEABD0] Touches only AStarSearch_NodeState <docs/91>
-0x0061AC40,AStarStartNode_ctor,function,[unverified: name from slot pattern] Stores vtable 0xFE9AD0 <docs/91>
+0x0061AC40,AStarGoalNode_ctor,function,[verified: vtable 0xFE9AD0 = "Routing/AStarGoalNode"; corrected from the docs/91 name] Builds goal nodes <docs/98 §1>
 0x0061B380,AStarGraphNode_ctor,function,"[verified: ""Routing/cAStarGraphNode/mNeighborNodes"" tag] Stores vtable 0xFEA080 <docs/91>"
-0x0061EB40,AStarGoalNode_ctor,function,[unverified: name from slot pattern] Stores vtable 0xFEABD0 <docs/91>
+0x0061EB40,AStarStartNode_ctor,function,[verified: vtable 0xFEABD0 = "Routing/AStarStartNode"; corrected from the docs/91 name] Builds start nodes <docs/98 §1>
 0x00651DA0,LotRouting_LotEdgeWaypoints,function,[unverified: role inferred from use in ApplyLotUpdate] thiscall(W)(lot) edge waypoint list <docs/91>
 0x00FED048,vt_Portal,data,"[verified: stored by both portal constructors] Four slots: AddRef 0x64E8E0, Release 0x64E8F0, deleting dtor 0x64F1A0, type query 0x64E8B0; the only portal class <docs/92>"
 0x0064EEF0,Portal_ctor,function,"[verified: disassembly] Default portal: type 0xB828 at +0x34/+0x40, rooms 0xFFFF, AGS mask all ones; from lot load 0x62C920 <docs/92>"
@@ -3536,3 +3536,45 @@ address,name,type,comment
 0x00829500,RoutingWorld_SetWorldManager,function,[unverified: name inferred] Writes world+0x964 from 0xB04BDA and 0xD41AF3 <docs/99>
 0x0066F8D0,WaterLink_Find,function,[verified: decompile] G+0x30 multimap search by waypoint ref and body <docs/99>
 0x0062FBE0,LotPath_AddPortalNodes,function,[verified: decompile] Adds portal entry/exit node pairs (type 2/3; object id; kind hash) <docs/99>
+0x00632630,InRoomPlanToPoint,function,"[verified: decompile] In-room leg to one point: one goal node (index 0, score 1.0), threshold 1.0, same-room-only nudge; calls QuadTreeCellAStar at 0x632C1A <docs/98>"
+0x0062A470,InRoom_EmitSearchNodes,function,"[verified: disassembly] thiscall(P)(X, path): one 64-byte search node per A* path node (type 6/0/7, y -100, +0x2C 0xB828) <docs/98>"
+0x006298F0,LotPlanCtx_Init,function,"[verified: disassembly] Initialises the lot search context X on LotPlan_Inner's stack <docs/98>"
+0x0062F140,LotPath_ToWorldAndEdgeFlags,function,"[verified: decompile] Lot-local to world for every node, y = -100; flags 0x10/8/4 by distance to the lot rectangle on the lot level <docs/98>"
+0x00624780,Lot_RoomIdAtPoint,function,"[verified: decompile] Room id + 16, level + 4 outside rooms, -1 when the lot has no room data <docs/98>"
+0x0061ECD0,InRoomHeuristic_Euclid,function,"[verified: disassembly] Slot 0 of vtable 0xFEBF48: 2D distance from (x, z) to the target <docs/98>"
+0x0061AD90,AStarGoalNode_Cost,function,"[verified: disassembly] Goal node slot +0x30: distance times the goal cell's multiplier; FLT_MAX when disabled <docs/98>"
+0x0061AF80,AStarGraphNode_Cost,function,"[verified: decompile] Graph/start node slot +0x30: QuadCell_EdgeCost on the node's cell, else plain distance <docs/98>"
+0x0061ACD0,AStarGoalNode_Reset,function,"[verified: disassembly] Slot +0x3C: base reset; a second generation disables the goal (+0x4D) <docs/98>"
+0x0061B170,AStarNode_Reset,function,"[verified: disassembly] Slot +0x3C: state, g, f, parent, bucket links cleared; sets 0x400 on the cell <docs/98>"
+0x0061B440,AStarNode_Detach,function,"[verified: decompile] Graph node slot +4: reset, unlink from neighbours, release cell <docs/98>"
+0x0061EC90,AStarTerminalNode_Detach,function,"[verified: decompile] Start/goal node slot +4: reset, unlink from neighbours, release cell <docs/98>"
+0x0061B740,AStarNode_AddNeighbor,function,"[verified: disassembly] Slot +8: append to the explicit neighbour vector +0x08 <docs/98>"
+0x0061B6D0,AStarNode_RemoveNeighbor,function,"[verified: decompile] Slot +0xC: erase from the neighbour vector, order kept <docs/98>"
+0x0061DF50,AStarOpen_Insert,function,"[verified: disassembly] Bucket trunc(f) clamped to 0..49999, sorted insert before equal f <docs/98>"
+0x0061DFB0,AStarOpen_Update,function,"[verified: disassembly] Same bucket: move up behind equal f; else remove and insert <docs/98>"
+0x0061B880,AStarBucket_InsertSorted,function,"[verified: disassembly] Insert before the first node with f >= new f <docs/98>"
+0x0061B910,AStarBucket_MoveUp,function,"[verified: disassembly] Move a node toward the head while prev.f > its f <docs/98>"
+0x0061BC90,AStarOpen_Remove,function,"[verified: disassembly] Unlink from its bucket, fix min/max <docs/98>"
+0x0061BAF0,AStarOpen_AdvanceMin,function,"[verified: decompile] Next non-empty bucket, else min = max = -1 <docs/98>"
+0x0062BD60,AStarOpen_Grow,function,"[verified: disassembly] Grow the bucket vector to index + 1 with empty buckets <docs/98>"
+0x0061DD40,AStarSearch_ExtractPath,function,"[verified: decompile] Goal to first start via +0x18 parents, then reversed into Q+0x14 <docs/98>"
+0x0066C0C0,QuadCell_EdgeCost,function,"[verified: disassembly] Entry point on the shared edge (0.01 inside, line to target, clamped) and cost; type 0x18/0x13 gate <docs/98>"
+0x0066BCE0,QuadCell_SegmentCost,function,"[verified: disassembly] Segment cost split by the two cells' multipliers; +50 into a class-13 cell under flag 0x20 <docs/98>"
+0x0066B670,QuadCell_Multiplier,function,"[verified: decompile] Cached multiplier, recomputed when ctx+0x50 differs from the 24-bit key <docs/98>"
+0x0066B600,QuadCell_Class,function,"[verified: decompile] Cached class byte, same cache as QuadCell_Multiplier <docs/98>"
+0x0066B9C0,QuadCell_Neighbours,function,"[verified: disassembly] Sides -z, +x, +z, -x: climb, mirror, collect <docs/98>"
+0x0066B8D0,QuadCell_ClimbToSideAncestor,function,"[verified: disassembly] Push quadrants while they lie on the side, stop at the root <docs/98>"
+0x0066AC60,QuadCell_MirrorDescend,function,"[verified: disassembly] Descend the mirrored quadrant path until final <docs/98>"
+0x0066B6E0,QuadCell_CollectSideCells,function,"[verified: disassembly] Depth-first final cells along the side, second child first; find-or-create <docs/98>"
+0x0066BFD0,QuadCell_ExpandNeighbours,function,"[verified: disassembly] Once per generation (cell bit 0x400): NodeState for each neighbour cell node <docs/98>"
+0x0066BC30,QuadCell_InitNodeAtCentre,function,"[verified: decompile] New cell's node at the cell centre with the cell's level <docs/98>"
+0x00669FF0,QuadCell_Key,function,"[verified: decompile] Two-dword cell key: ix/iz/depth and shape/level/tree id <docs/98>"
+0x00664370,AStarCellTable_Find,function,"[verified: decompile] Bucket (k0 xor k1) mod 10007 <docs/98>"
+0x0066A220,QuadCellPos_Parent,function,"[verified: decompile] Up one level: parent shape inside a leaf, else parent node <docs/98>"
+0x00669C30,QuadCellPos_Set,function,"[verified: decompile] Sets tree, parent, quadrant, ix/iz/level/depth, scale, node, shape <docs/98>"
+0x00669BE0,QuadCellPos_ctor,function,"[verified: decompile] Empty 0x24-byte cell position, vtable 0x107396C <docs/98>"
+0x00663900,LotQuadTree_CellAtPoint,function,"[verified: decompile] Descend from the root to the final cell holding a point; half-open bounds <docs/98>"
+0x006681E0,QuadLeaf_ClassFromEntries,function,"[verified: disassembly] Class and multiplier of a whole leaf from its footprint entries <docs/98>"
+0x00668C40,QuadNode_ClassFromChildren,function,"[verified: decompile] Max class and multiplier over the children <docs/98>"
+0x00667DB0,QuadLeaf_ClassFromMaskedEntries,function,"[verified: decompile] As QuadLeaf_ClassFromEntries for one sub-cell (entry mask bit from 0xFEDE48) <docs/98>"
+0x00669530,QuadLeaf_CountBlockingTypes,function,"[verified: decompile] Bit count of distinct blocking footprint types in a sub-cell <docs/98>"
