@@ -305,3 +305,103 @@ On the sim thread at START, holding `+0x918`: (1) if the world epoch moved, full
 - I-94-21: whether a plan that first-builds its start or goal lot restores that lot's bits before the world A\* reads them (decides whether step 2 of §8.5 is needed).
 - The `0x636BF0`/`0x62D9F0` prologues and their relocation (P1, `hook-sites.ts --check`).
 - I-107-19 (grid cell and record counts per world) sizes the grid table; I-107-15 (`O+0x58` non-empty rate) does not affect the snapshot.
+
+## 9. Answers to §8 open questions (2026-10-18)
+
+> **Changes 2026-10-18:** new section. Static only (capstone on the Steam exe, raw `E8`/`E9`/`0F 8x` caller scans, one emulator spec); no game run, no native change. Ledger: docs/51 §59 (I-94-24 to I-94-31). The §8 tables are left as written; §9.7 lists the amendments.
+
+### 9.1 I-94-18: the load's G build runs before world event `7` [verified static; event 7 timing inferred]
+
+Order inside `WorldManager_LoadWorld 0xC6CF80` (sim, from `IC_LoadSaveManager_LoadGame_Impl`, docs/38 §5), with the event and message sites:
+
+| Step | Site | Thread | Routing effect |
+|---|---|---|---|
+| 1. Old world shut down (if one) | `WorldManager_Shutdown 0xC6B780` at `0xC6CF92` | sim | message `0x38E3C6C` |
+| 2. **World event `5`** (load started) | `World_FireEvent` at `0xC6CFD6` | sim | none |
+| 3. Message `0x38E3C0E`, sync send through `ScriptMessageServer` slot `+0x18` | `0xC6D154` | sim | routing handler branch `0x8353D0` (docs/100 §3.1: `0x38E3C0E` sets `+0x983`); sent only on one branch |
+| 4. World init `World_LotStreaming 0xC622D0`, `RemoteCall_PostSync(0, ...)` | `0xC6D176` | main, sim waits | terrain, R load (`0x66D110`, docs/91), blend maps (`0xC2ECA0` through `0xC2EFE0`/`0xC2F000` from `0xC622D0+0x2B8`/`+0x2BF`) |
+| 5. Lots: `WorldManager_CreateLotsFromLayer 0xC65E00`, then `WorldManager_LoadLots 0xC678D0` (or `0xC64630`) | `0xC6D105`, `0xC6D264` | sim | per lot `Lot_Load 0xACF520`: event `0x10` (`0xACF78B`), message `0xF252DC33` (`0xACF984`) -> `0x82B590`, `0x82A190` (docs/112 §3.2) |
+| 6. `World_PostLoadInit 0xC6AEB0`, `RemoteCall_PostSync(0, ...)` | `0xC6D311` | main, sim waits | sends `0x38E3C1E` to the main `MessageServer` (`0x44C470`, slot `+0x18`) at `0xC6B07B` |
+| 7. **G build**: `0x38E3C1E` sync send through `ScriptMessageServer` slot `+0x18` | `0xC6D33A` | sim | `RoutingWorld_OnMessage 0x835300` -> `0x835390` -> `WaterGrid_BuildFromWorld 0x82A030` while `+0x983` is set, then clears it |
+| 8. **World event `0x0A`** (save loaded, `[mgr+0x44]` set) or **`9`** (world file) | `0xC6D3E4` / `0xC6D402` | sim | none |
+| 9. `RemoteCall_PostAsync(0xC60230)`, return to the managed caller | `0xC6D424` | sim | none |
+| 10. **World event `7`** (load finished), then message `0x6EF1610` posted (slot `+0x1C`) | `ScriptHost_PostWorldReady 0x769950` at `0x769993`, `0x7699CF`; from `ScriptHost_ScriptTick 0xD80BC0` (`0xD81222`, `0xD81296`, `0xD814FC`) | sim | `0x6EF1610` reaches `0x8358B5` -> `0x82A030` only if `+0x983` was set again after step 7 |
+
+The live log (docs/112 §5.4) saw the load build at `0x835390` on the sim thread, which is step 7 (step 6 runs on main) [verified live + static]. Event `7` comes later: `0x769950` fires it only when the script host's pending-task counter `+0xA2C` (raised by `ScriptHost_AddPendingTask 0x769930` from the task starters `0xD7EE21`, `0xD7F81C`, lowered in the tick) reaches 0 and `+0xA28` is 0, then latches the counter at -1 [verified]. The load runs inside a script task (the LoadGame IC), and steps 1-9 are one synchronous call on the sim thread, so no tick can fire event `7` between them [inferred: the load task is one of the counted tasks; not traced through the managed side]. Events `9`/`0x0A` come after the build in the same call [verified].
+
+**Answer:** world event `7` (and `9`/`0x0A`) come after the load's G build. A world image built at event `7` holds the post-build R type bits and a full G. The G-build stubs stay for the later builds: the `0x6EF1610` post right after event `7`, build/buy exit, `RoutingWorld_BuildWorldRoutingData 0x8349C0` (world save, `IC_World_BuildRoutingDataImpl`, world-file save `0xC6CC40`, message `0x7FDA974`, sender not found statically).
+
+### 9.2 I-94-20: high-cost cells vs footprint bounds [line extent verified by emulator; bounds rule refuted as stated]
+
+**Line rasteriser.** `WaterGrid_MarkFootprintPolygon 0x6733C0` draws the closed outline of one polygon (8-byte x, z points; edge i -> i+1, last -> first) into each selected class map with `WaterGrid_MarkB 0x670750(x0, z0, x1, z1, 1, class, record)`. `0x670750` steps in 1 m units from the start point (step count `|floor(x1) - floor(x0)| + |floor(z1) - floor(z0)| + 1`) and writes cell `trunc(v) >> 2` (4 m cells; negative values fail the unsigned bounds check). `tools/emu/specs/watergrid_mark_line_extent.py` runs it on 2,000 random segments (30% with end points on or next to 4 m lines): **every written cell lies inside the box of the two end cells widened by one cell**, only the selected map is written, the start cell always is; 147 cases write a cell outside the strict end-cell box, so the one-cell margin is needed [verified, emulator, 2,000/2,000; ftol ran its x87 path, the live SSE2 path truncates the same way]. So the cells of one `0x6733C0` call lie inside the bounding box of its polygon's vertices plus one cell.
+
+**Polygons vs bounds.** In `PathPlanner_AddHangingFootprint 0x636BF0` the bounds (slot `+0x2C(out, 0, 0.0)`) and the stamped polygons (slot `+0xDC(0, list)`) are widened differently [verified]:
+
+- `w` (bounds widening): 0.75 when slot `+0x5C` is true, the agent mask is not all ones and `fp+0x1C & 0xE1C` is non-zero; 0.25 when slot `+0x5C` is false and the flag argument is 0; else 0. The bounds grow by `w` on each side; these widened bounds go to the grid records and to `WaterGrid_BlockedNodesAdd 0x66FB40`.
+- `r` (polygon inflation): `w`, plus `slot +0x40() + 0.25` in the first case. When `r > 0` every polygon is offset outward by `r` with `Polygon_Offset 0x832FB0` (per vertex along the corner bisector with a corner factor: constants 0.95, 1.4 and 0.5 in the code, so a vertex can move more than `r` [exact factor inferred]).
+
+So in the first case the stamped outline can reach `slot +0x40() + 0.25` (times the corner factor) past the widened bounds, and the rasteriser adds one more cell. "Bounds plus one cell" is not a safe dirty rule [verified for the widening; whether the un-inflated `+0xDC` polygons always lie inside the `+0x2C` bounds was not checked per shape class].
+
+**Exact rule instead:** take the dirty tiles from the polygon argument at `0x6733C0` entry (vertex box of each polygon plus one 4 m cell). `0x6733C0` is the only insert-side writer of the high-cost maps after load (docs/100 §5), and `[ProbeValues]` already detours it (docs/68): one shared stub. For removes, `0x670510` clears only recorded cells of the record keyed (owner, footprint); the stub records the tiles per key at the `0x6733C0` call (args 1-4 are that key) and marks them again at `0x670510` entry (also a `[ProbeValues]` detour). After a G rebuild the remove finds no record and writes nothing (docs/100 §12.1), so the stale key entry only over-marks. `blockedNodeMap` (`0x66FB40`/`0x66F6D0`) uses the widened bounds and stays a whole-hash copy when dirty.
+
+### 9.3 I-94-21: first use of the start and goal lots comes before the world A\* in the same plan [verified static]
+
+`PathPlan_WithRetries` (from `RoutingJob_Execute+0xCD9`, inside `Route_PlanLocked`) calls `PathPlanner_PlanHierarchical 0x65E0D0`. Its order:
+
+1. Start lot (`[esp+0x50]` non-null): `LotSearch_Entry 0x640E00` at `0x65EB8E`; failure returns 5 before any world search.
+2. Goal lot (`[esp+0x58]`): `LotSearch_Entry` at `0x65ECDE`, then per goal candidate at `0x65EDE5`.
+3. `LotEdgePortals_Gather`/`Choose`, `ClosestWaypoints_Find`, then **`WorldAStar_Search 0x676260`** at `0x65F809` (retries at `0x65FB99`, `0x65FDA5`).
+
+`LotSearch_Entry`, once `LotTable_Contains` passes, calls `RoomGraph_FirstUse 0x63D2F0` on the lot's outside room (`entry+0x16C`, at `0x640E66`), which calls `LotGraph_Build 0x63CB90` when the entry's built byte `+0x8C` is 0 (`0x63D310`); `LotGraph_Build` reaches `LotRouting_FinishBuild 0x63CAF0` -> `RoutingWorld_RestoreLotBlockedBits 0x82A190` (docs/112 §3.2). No function under `WorldAStar_Search` reaches `LotGraph_Build` (its callers are `RoomGraph_FirstUse`, `LotGraph_RebuildRooms` and their lot-level callers only).
+
+The goal lot is often built earlier on the sim by `Route_GoalStep 0x75C2D0` (`LotPlanner_GoalRooms` -> `RoomGraph_FirstUse`), which `Route_PlanCommon` runs at `0x760BFA`, before `Route_PlanLocked` at `0x760DE1`; the start lot has no such earlier step.
+
+**Answer:** yes, a plan that first-builds its start or goal lot writes that lot's R bit 7 before the world A\* reads R. A version cut before such a plan would hold the old bits, so §8.5 step 2 (force first use of unbuilt start and goal lots under `+0x918` before the copy) is needed. Intermediate lots the world path crosses are never first-built inside the plan; their bits stay as the last builder left them, which the R image copies as is.
+
+### 9.4 I-94-22: blend layer 0 has no play-time value writer; it is reloaded [verified for the blend-map code; values equal inferred]
+
+Code that touches the world-builder layer vector `+0x2C` after load (every function in `0xC21000-0xC24400` that indexes it, plus the 42 callers of the `+0x0C` getter `0x89F6C0`, none of which indexes `+0x2C`/`+0x30` of the result):
+
+| Function | Caller | What it does to `+0x2C` |
+|---|---|---|
+| `TerrainBlendMap_RemoveWorldBuilderLayer 0xC22D70(index)` | `TerrainRender_UpdateBlend 0xC825F0` at `0xC8265C` with index **1**, when terrain flags `+0x140 & 6` are 0 | frees layer 1, never layer 0 |
+| `TerrainBlendMap_CompactLayers 0xC23580` via `0xC23820` | `0xC825F0` at `0xC82B73` | frees a raw 16 x 16 block only when every byte is 0 inside the rectangle and the block lies fully in it, storing the uniform value 0: weights unchanged; also lists the layers with data in the rectangle |
+| `TerrainLayerMaps_CopyRegion 0xC220B0` via `0xC22390` | `0xC24720` <- `0xC24800` <- `0xC825F0` | reads layer blocks into a texture buffer |
+| `0xC223C0`, `0xC22C30` | `TerrainData_SaveBlendMaps 0xC2C740` (world-file save `0xC6CC40`) | read: presence test, serialise to resource `0x05DA8AF6` |
+| `0xC23370` (via the vtable thunk `0xC23430`) | blend map destruction | frees all layers |
+
+`0xC825F0` runs from `WorldTerrain_Update` (render side). The terrain paint helpers (`0xC223E0`, `0xC22360`, `0xC22A70`, `0xC23270`) work on the paint layers `+0x1C`. So no in-place writer changes layer-0 weights.
+
+**But the layer object is rebuilt during play:** `TerrainData_ReloadJob 0xC62AC0` (a rendering job posted by `WorldManager_PostTerrainReload 0xC63840` on the main record queue) reloads the height map, `TerrainData_LoadBlendMap 0xC29DB0` and `TerrainData_LoadWorldBuilderLayer0 0xC29CE0`. `0xC63840` is called by `IC_World_LoadHeightMapRelatedDataImpl`, `0xB04AF0` (`IC_World_BulldozeLotImpl`, `IC_World_DeleteHouseboatLotImpl`, Edit Town `0xD42640`) and `WorldManager_LotRebuildCaller 0xC6BCC0` (world save, `IC_World_BuildRoutingDataImpl`) [verified callers]. The reload reads resource `0x05DA8AF6` again; the only writer of that resource is the save serialiser above, which writes the in-memory layer, so the content round-trips unchanged [inferred]. The map object and its block pointers change, on main, outside `+0x918`.
+
+**Answer for the design:** copy layer 0 as decoded values (offline decode per world, or a copy at the world epoch), never a pointer into the live map. Re-check at the reload points (bulldoze, houseboat delete, Edit Town lot change, world save, `BuildRoutingData`) only if I-94-28 fails; build/buy exit needs no check (no reload there).
+
+### 9.5 I-94-23: writer threads [verified for the routing writers; two non-routing exceptions]
+
+| Input | Writers | Thread and lock |
+|---|---|---|
+| R bit 7 | `0x82B590` from `ApplyPendingUpdates` (inside `Route_PlanLocked`), `RoutingWorld_RebuildLot`, `RoutingSystem_RebuildLotRouting`, `RoutingSystem_OnExitBuildBuy`, message `0xF252DC33` (`Lot_Load`); `0x82A190` from `LotRouting_FinishBuild` (lazy first use, `LotRouting_SetEntranceTransform`) and the same message | worker only inside `Route_PlanLocked` / `RoutingJob_Execute`, under the job's `+0x918` hold (docs/112 §5.2 measured); every other caller is an IC, a message from `Lot_Load` (sim at load and lot add) or a save (sim) |
+| R type bits, G | `WaterGrid_Build 0x6734A0` from `0x82A030` (`0x835390`, `0x8358B5`, `0x8352F1` build/buy exit) and `0x8349C0` (`LotRebuildCaller`, `0xC6CC40`, message `0x7FDA974`) | sim (load: §9.1 step 7, live); none of the 24 `+0x918` acquire sites is in `0x82A030`, `0x8349C0`, `0x835300` or `0x835240`, but the cut runs on the sim, so a sim writer cannot overlap it |
+| Footprint grid `P+0xDC`, high-cost maps, `blockedNodeMap` | `0x636BF0`, `0x62D9F0` and their inner writers | sim writer leaves, or inside `LotGraph_Build` on the worker under `+0x918` |
+| Blend layer 0 | reload `0xC62AC0` (§9.4) | **main render job, no `+0x918`** (exception 1; values unchanged, so a value copy stays right) |
+| World load | `World_LotStreaming 0xC622D0` (R base load, sets up the planners) and `World_PostLoadInit 0xC6AEB0` | **main with the sim waiting** in `RemoteCall_PostSync` (exception 2; before the world epoch, no plan runs) |
+
+**Answer:** every routing-input writer of §8.2 runs on the sim thread or on the worker inside the job's `+0x918` hold, so a cut on the sim holding `+0x918` sees no concurrent routing write. The two exceptions are outside the cut's reach: the blend reload is copied by value (§9.4), and the world-load steps finish before the epoch. Sim-side writers (lazy first use from the goal step, G builds) take no `+0x918` in the vanilla game outside our `[RouteGate]` stubs; they can overlap a running job today, which the snapshot removes for the worker's reads.
+
+### 9.6 Detour prologues of `0x636BF0`, `0x62D9F0`, `0x82A190` [verified]
+
+| Function | First bytes | Stolen bytes | Relative operand | Branch into bytes 1-4 |
+|---|---|---|---|---|
+| `0x636BF0` | `55 8B EC 83 E4 F0` (push ebp; mov ebp, esp; and esp, -16) | 6 | none | none |
+| `0x62D9F0` | `83 EC 4C 53 55` (sub esp, 0x4C; push ebx; push ebp) | 5 | none | none |
+| `0x82A190` | `8B 44 24 04 85 C0` (mov eax, [esp+4]; test eax, eax) | 6 (docs/112's 7 with `56` also works) | none | none |
+
+Checked: no `E8`/`E9`/`0F 8x` rel32 in `.text` and no jump inside each function targets entry+1..+4 (callers: 8, 3 and 2). `node tools/hook-sites.ts --check` passes today (347 addresses, 0 missing) because it scans only `native/ts3native` sources; it will need docs/68 §2 rows for `0x636BF0`, `0x62D9F0` and `0x82A190` in the commit that adds the `[RouteSnap]` stubs, and the `[ProbeValues]` row gains "shared with `[RouteSnap]`" for `0x82B590`, `0x6733C0` and `0x670510`. No third-party window in docs/68 §1 is near these addresses.
+
+### 9.7 Changes to the snapshot design
+
+- §8.2 R base / G rows: the world image may be built at world event `7` (the load's G build precedes it); keep the G-build stubs for the later builds (§9.1).
+- §8.2 high-cost row: dirty tiles come from the polygon argument at `0x6733C0` (vertex box plus one 4 m cell) and from a per-key tile list replayed at `0x670510`, both on the existing `[ProbeValues]` detours; the footprint bounds are not used for these maps (§9.2). The `0x636BF0`/`0x62D9F0` detours stay for the grid table.
+- §8.5 step 2 (force first use of unbuilt start and goal lots) is required (§9.3).
+- §8.2 blend row: value copy only; no blend epoch needed while I-94-28 holds (§9.4).
+- §8.2 thread note: confirmed for routing writers; the two exceptions in §9.5 need no lock.
