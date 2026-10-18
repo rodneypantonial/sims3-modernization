@@ -82,7 +82,9 @@ static void RfVtInit() {
         g_rfFpVt[c][0x70 / 4] = (DWORD)(uintptr_t)RfEnsure;
         g_rfCls[c] = {(DWORD)(uintptr_t)g_rfFpVt[c], c == 1 ? 0x48u : 0x44u, 1, 0};
     }
+    for (int c = 0; c < 3; c++) g_rfFpVt[c][0x7C / 4] = 0x00806FE0;  // id slot as the game's (compared, never called)
     g_rfFpVt[3][0] = (DWORD)(uintptr_t)RfLevels1, g_rfFpVt[3][0x70 / 4] = (DWORD)(uintptr_t)RfNoop;  // child class
+    g_rfFpVt[3][0x7C / 4] = 0x006262B0;
     g_rfCls[3] = {(DWORD)(uintptr_t)g_rfFpVt[3], 0x28, 0, 1};
     memcpy(g_rfFpVt[4], g_rfFpVt[0], sizeof(g_rfFpVt[0]));  // a class the copy does not know
 }
@@ -430,15 +432,21 @@ static void RfStep() {
             RfIns(q, g_rf.fps[i], 0, true);
             break;
         }
-        case 10: {  // QuadTreeBuild (W3, lot id args 1-2): the lot's level 0 tree replaced, filled through W1 (skipped till the rebase)
+        case 10: {  // QuadTreeBuild 0x62F8A0 (W3; lot id args 1-2, level 3, create 4) is get-or-create: a get of an existing
+            // Q changes nothing (every footprint add does one); else the level 0 Q goes (its entries through W2) and the
+            // call creates a new one, filled through W1 (skipped till the rebase)
             u8* g = g_rf.lots[lot] + 0x10;
             DWORD* s = RfSlot();
-            s[1] = *(DWORD*)g, s[2] = 0;
-            SnEnter(2, s);
+            s[1] = *(DWORD*)g, s[2] = 0, s[3] = 0, s[4] = 1;
+            if (RfRnd(2)) { SnEnter(2, s); break; }
             u8** qv = *(u8***)(g + 0x74);
             const u64 key = *(DWORD*)g;
             u8* old = qv[0];
             for (int i = 0; i < g_rf.nFps; i++) RfRem(old, g_rf.fps[i], true);  // the old tree's entries go with it (through W2)
+            qv[0] = NULL;
+            s = RfSlot();  // RfRem reused the slot buffer
+            s[1] = *(DWORD*)g, s[2] = 0, s[3] = 0, s[4] = 1;
+            SnEnter(2, s);
             qv[0] = RfQ(key);
             for (int i = 0; i < 4; i++) RfIns(qv[0], g_rf.fps[RfRnd(g_rf.nFps)], 0, true);
             break;
@@ -487,7 +495,7 @@ static void RfSetup(DWORD seed, bool game = false) {
     g_spAcq = RfAcq, g_spRel = (SpRelFn)RfRel;
     g_spLot = &kSpLotReplay;
     g_spOn = 1;
-    g_rpOn = 1, g_rpThreaded = false, g_rpAuditEvery = 1, g_rpLogMis = 4, g_rpHave = false, g_rpNeedEpoch = 0;
+    g_rpOn = 1, g_rpThreaded = false, g_rpAuditEvery = 1, g_rpAuditLots = 0, g_rpLogMis = 4, g_rpHave = false, g_rpNeedEpoch = 0;
     if (!g_rpRing) g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     g_rpHead = g_rpTail = g_rpPub = 0;
 }
