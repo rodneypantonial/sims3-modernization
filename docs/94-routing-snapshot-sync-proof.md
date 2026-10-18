@@ -1462,6 +1462,33 @@ Install: `[RouteSnap] Lots=replay` runs `PlInstall` before the consumer thread s
 
 **Effort (hours, Claude with Rodney):** ~1.5 h (static check, fix, tests, docs). Left: rerun `bp-snap-p3b` (10 min) on 0.29.1, then IP.
 
+### 16.9 P3-B rerun on 0.29.1: builds still fail, cause now logged (0.29.2)
+
+> **Changes 2026-10-19:** new subsection. Live rerun of `bp-snap-p3b` on 0.29.1 (log of 2026-10-19 05:45), what the counters rule out, the 0.29.2 build (exact failure reasons, leaf-only and footprint-less FMEs), offline tests. Ledger: docs/51 §92 (I-94-152 to I-94-155). 0.29.2 was not run in game; counters unchanged (v53).
+
+**Live result (BP, 10 min)** [verified, report and native dump]: the class fix of §16.8 works: 0 refused copies, `rpUnknownVt` 0, footprint copies 0.225 ms/s (P3-B sim cost PASS). The clone still never built: 6 failed builds in the window (8 in the session), max 162.6 ms, `rpFaults` 0, and the log line of 0.29.1 named no cause ("class 0x00000000"). G3: 0 mismatches in 39,780 image audits, cut cost 3.93 ms/s over 2,037 cuts. Prebuild 36 lot graphs (82 lots in the table), pools gate PASS.
+
+**Cut cost split** [verified, counter deltas]: 2.36 s in cuts, of which 0.66 s were the 6 failed builds inside the cut (1.10 ms/s); the rest is 1.70 s = 0.83 ms per cut (2.83 ms/s), with 20,173 Gtiles rebuilt (9.9 per cut). So even with no failed build, G3's 2 ms/s gate fails on the tiles alone in this session (§16.8, §21.5 for the options).
+
+**What the counters rule out** [verified]: not a fault in the build (`rpFaults` 0; the build's own exception handler counts it), not a refused footprint copy (`rpCopyFail` 0), not the 1,024-lot or 128 MB caps (82 lots, 22 MB), not the private pools (`rpLivePool` 0, `plFull` 0). The builds ran for about 110 ms each, so they got past the lot shells and the map walk. What is left: an allocation, a shape check (lot with more than 16 Qs, a one-bucket map, tree depth, leaf list length), more than 64 lots left out, or a lot left out from a tree leaf only, which 0.29.1 turned into a failed build.
+
+**Most likely cause [inferred, I-94-152].** An FME whose footprint pointer `+8` is 0. The copier looked the footprint up in its live-to-copy tables with key 0, and those tables use 0 for an empty slot, so the lookup "found" the empty slot and returned no copy, without counting a refused copy or a fault. In the map walk that left the lot out; in a tree leaf only (an FME that no map node holds), it failed the whole build. A leaf-only FME whose footprint copy is refused fails the build the same way (that one would show in `rpCopyFail`, which was 0 here). The fake world and steerro-test K1 never make such FMEs. Whether the live game has them is not known: the 0.29.2 log answers it.
+
+**0.29.2** [offline]:
+
+| Part | Change |
+|---|---|
+| Failure reason | the build records its first cause (21 codes: fault with the exception code, allocation site, no private map pool, lot table walk, more than 16 Qs, room vectors, one-bucket map, more than 64 lots left out, leaf-only refusal, tree depth, leaf list length, FME on another lot's Q, and for a refused copy: unknown class, level count or cache pointer, level not valid after the forced build, polygon or vertex vector shape, child list, child alone, child not in its parent's list) with the lot id (from the Q), footprint address, class and two values. Log: `snap replay: clone build failed: <cause> (lot ..., footprint ..., class ..., a .., b ..)` for the first 8 failures and whenever the cause changes, plus `first lot left out: <cause> ...` for left-out lots. No new counters. |
+| Footprint-less FME | copied as it is (`+8` = 0), no lot left out; the table lookup is never made with key 0 |
+| Leaf-only FMEs | before the lots are filled, every FME in the live trees gets its footprint copy (`RpPreTree`), so a refusal met only in a leaf leaves its lot out like one met in the map, instead of failing the build |
+| Refused copies | the per-build refused table keeps the reason per footprint, so a repeat reports the same cause |
+
+**Checks [offline]:** selftest: (a) a leaf-only FME on lot 1 whose footprint has an unknown class: the build succeeds with that lot left out, the cause is "unknown footprint class" with lot 1's id and the class; 100 random steps after it, audits equal (on 0.29.1 this build fails); (b) a leaf-only FME without a footprint on lot 2: the clone builds with every lot, the next cut audits every lot equal. steerro-test K1 seeds 1-2 and 2-3 x 3000: as in §16.8 (1,536 / 1,572 cuts, 12,246 / 11,953 audits, no copy refused). `hook-sites.ts --check` (0 not in docs/68), `snap-audit-report.ts --self-check`, `selftest ok`.
+
+**Next:** rerun `bp-snap-p3b` on 0.29.2 (10 min). If the clone builds, P3-B gets its first lot audits; if not, the log names the cause, lot and footprint. Cut cost stays about 2.8 ms/s from tiles until the lazy tile rebuild of §21.5 is built.
+
+**Effort (hours, Claude with Rodney):** ~1.5 h (counter reading, static candidates, diagnostics, two fixes, tests, docs). Left: one 10-min run.
+
 ### 18.7 Door replay key and capture checks (2026-10-18)
 
 > **Changes 2026-10-18:** new subsection of §18 (P4 part A; §18.1 to §18.6 come with the P4 part A commit `4879cba`). Static only: capstone over `game-copy/bin/TS3W.exe` (Steam 1.67) and a read of `p4.cpp` at `4879cba`. No game run, no code change. Answers §18.5 risk 1 (I-94-103) and checks I-94-100 to I-94-102. Ledger: docs/51 §78 (I-94-140 to I-94-147).
