@@ -16,6 +16,8 @@
 // thread and only when their first 8 bytes are the game's. Hook prologues are checked first: a mismatch refuses that hook,
 // except a jmp rel32 into executable memory (another Frida session or a ts3native detour on the same site), which is
 // chained and listed. Every read is guarded (a bad pointer = an error entry, not a crash); every list is bounded.
+// Safe unload (docs/114 §5, docs/51 §81): a NativeFunction call releases the JS lock, so finish() (timer or dispose) first sets
+// `closing` (no new game call; checked before each one), waits up to 2 s for calls in flight to return, then detaches and flushes.
 'use strict';
 
 const cfg = { out: null, minutes: 5, addrs: null };
@@ -128,13 +130,16 @@ function err(where, e) { if (st.errors.length < 50) st.errors.push(`${where}: ${
 const tidNow = () => Process.getCurrentThreadId();
 const simTid = () => { let best = null; for (const [t, n] of Object.entries(st.simVotes)) if (!best || n > best[1]) best = [t, n]; return best ? Number(best[0]) : 0; };
 const curRoute = {}; // tid -> stack of routes inside Route_PlanCommon
-let routable = null, lotLookup = null;
+let routable = null, lotLookup = null, closing = false, inCall = 0, unloadWait = null; // inCall: threads inside a game call
 
 function pointsCheck(wm) {
   if (!routable || !lotLookup || !wm) return { skipped: !wm ? 'no world manager' : 'call targets refused' };
   const b = [0xb4, 0xb8, 0xbc, 0xc0].map(o => mem.f32(wm + o)), pts = [];
   for (const [x, z] of pointGrid(b)) {
-    const ans = routable(ptr(wm), x, z), lot = lotLookup(ptr(wm), x, z);
+    if (closing) return { bounds: b.map(r3), closing: true, points: pts };
+    let ans, lot;
+    inCall++;
+    try { ans = routable(ptr(wm), x, z); lot = lotLookup(ptr(wm), x, z); } finally { inCall--; }
     pts.push({ x: r3(x), z: r3(z), ans: ans & 0xff ? 1 : 0, lot: lot.isNull() ? 0 : 1, hb: lot.isNull() ? 0 : mem.u8(lot.toUInt32() + 0x444) });
   }
   return { bounds: b.map(r3), zone: r3(mem.f32(wm + 0xc4)), points: pts };
@@ -260,15 +265,20 @@ function hookAt(name, [a, expect], listener) {
   hooked.push(Interceptor.attach(ptr(a), listener)); hookCount++;
 }
 function write(reason) {
-  const res = { version: 1, reason, params: { minutes: cfg.minutes }, seconds: nowS(), refused, chained, hooks: hookCount, simTid: simTid(), ...st };
+  const res = { version: 1, reason, params: { minutes: cfg.minutes }, seconds: nowS(), refused, chained, hooks: hookCount, simTid: simTid(), unloadWait, ...st };
   const f = new File(`${cfg.out}-livereads2.json`, 'w');
   f.write(JSON.stringify(res, null, 1)); f.flush(); f.close();
   console.log(`[livereads2] wrote ${cfg.out}-livereads2.json (${reason})`);
 }
 function finish(reason = 'complete') {
   if (done) return;
-  done = true;
+  done = true; closing = true;
   timers.forEach(clearInterval); timers.forEach(clearTimeout);
+  // bounded wait for game calls in flight; Thread.sleep lets go of the JS lock so the caller can come back into its callback
+  const w0 = Date.now();
+  while (inCall > 0 && Date.now() - w0 < 2000) Thread.sleep(0.005);
+  unloadWait = { ms: Date.now() - w0, inCall };
+  if (inCall) err('unload', `${inCall} game call(s) still in flight after 2 s; detaching anyway`);
   for (const h of hooked) h.detach();
   hooked = [];
   Interceptor.flush();

@@ -9,10 +9,16 @@
 # test is the unchanged file; only addresses come in through the test-only init parameter `addrs`. Checks: refusal on wrong
 # bytes, chaining on an existing jmp, every read, the terrain call only from the follower site, fail-fast, clean unhook
 # (threads keep running, dummy alive), and the report's outcome line on the file.
+# Section 4 (unload race, docs/51 §81): thread C loops inside a slow hooked prepend whose onEnter calls a slow terrain stub
+# through the thunk (no call cap), so a thread is inside the game call at almost every moment; the script is unloaded mid-call
+# 5 times. The dummy must survive each and the file must show the bounded wait with nothing left in flight.
+#   python tools/probe/f4b-reads-test.py [--race] [script.js]   (--race: section 4 only; script.js: e.g. an older copy to compare)
 import frida, json, pathlib, subprocess, sys, tempfile, time
 HERE = pathlib.Path(__file__).parent
 ROOT = HERE.parent.parent
-src = (ROOT / 'tools' / 'frida' / 'f4b-reads.js').read_text(encoding='utf-8')
+args = [x for x in sys.argv[1:] if not x.startswith('--')]
+RACE_ONLY = '--race' in sys.argv
+src = pathlib.Path(args[0] if args else ROOT / 'tools' / 'frida' / 'f4b-reads.js').read_text(encoding='utf-8')
 ok = True
 def check(c, msg):
     global ok
@@ -52,7 +58,20 @@ stub(2).writeByteArray([0xd9, 0x44, 0x24, 0x08, 0xc3, 0x90, 0x90, 0x90]);
 // 3 idle (nobody calls it), 4 a jmp rel32 to stub 1 (an existing hook on the prepend slot)
 stub(3).writeByteArray([0x55, 0x8b, 0xec, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x5d, 0xc3]);
 { const s = stub(4); s.writeU8(0xe9); s.add(1).writeS32(u(stub(1)) - (u(s) + 5)); }
+// 5 slow terrain IC: mov ecx, 8000000; loop $; fld dword [esp+8]; ret (~10-20 ms inside the call)
+stub(5).writeByteArray([0xb9, 0x00, 0x12, 0x7a, 0x00, 0xe2, 0xfe, 0xd9, 0x44, 0x24, 0x08, 0xc3]);
+// 6 slow prepend-shaped slot: push ebp; mov ebp,esp; 5 nops; mov ecx, 200000; loop $; pop ebp; ret 4 (no node added)
+stub(6).writeByteArray([0x55, 0x8b, 0xec, 0x90, 0x90, 0x90, 0x90, 0x90, 0xb9, 0x40, 0x0d, 0x03, 0x00, 0xe2, 0xfe, 0x5d, 0xc2, 0x04, 0x00]);
 const ctr = alloc(16); ctr.add(8).writeU32(300000);
+const loopC = page.add(0x800);
+let raC = 0;
+{
+  const w = new X86Writer(loopC, { pc: loopC });
+  w.putLabel('top');
+  w.putMovRegAddress('eax', ctr.add(12)); w.putIncRegPtr('dword', 'eax');
+  w.putPushU32(u(point)); w.putMovRegAddress('ecx', pre.path); w.putCallAddress(stub(6)); raC = u(w.pc);
+  w.putJmpNearLabel('top'); w.flush();
+}
 const loopA = page.add(Process.pageSize), loopB = page.add(Process.pageSize * 2);
 const copy = (w, p) => { w.putPushU32(0); w.putPushU32(u(p)); for (let i = 0; i < 6; i++) w.putPushU32(0); w.putMovRegAddress('ecx', ptr(0x1234)); w.putCallAddress(stub(0)); };
 const delay = w => { w.putMovRegAddress('edx', ctr.add(8)); w.putMovRegRegPtr('edx', 'edx'); w.putLabel('d'); w.putDecReg('edx'); w.putJccNearLabel('jne', 'd', 'no-hint'); };
@@ -78,9 +97,10 @@ let raFollow = 0, raOther = 0;
   delay(w); w.putJmpNearLabel('top'); w.flush();
 }
 rpc.exports = {
-  addrs() { return { stubs: Array.from({ length: 5 }, (_, i) => u(stub(i))), raFollow, raOther, pre: u(pre.path) }; },
+  addrs() { return { stubs: Array.from({ length: 7 }, (_, i) => u(stub(i))), raFollow, raOther, raC, pre: u(pre.path) }; },
+  spawnRace() { const c = Memory.alloc(4); CT(NULL, 0, loopC, NULL, 0, c); return c.readU32(); },
   spawn() { const a = Memory.alloc(4), b = Memory.alloc(4); CT(NULL, 0, loopA, NULL, 0, a); CT(NULL, 0, loopB, NULL, 0, b); return [a.readU32(), b.readU32()]; },
-  count() { return [ctr.readU32(), ctr.add(4).readU32()]; },
+  count() { return [ctr.readU32(), ctr.add(4).readU32(), ctr.add(12).readU32()]; },
 };"""
 
 STUB = '55 8b ec 90 90 90 90 90'
@@ -109,6 +129,31 @@ try:
         sc.on('message', lambda m, d: logs.append(m))
         sc.load(); sc.exports_sync.init('late', prm)
         return sc
+
+    def race():
+        # 4. unload race: C inside the slow prepend and the slow terrain call through the thunk; unload at 5 different moments
+        # The probe runs in its own host (frida_tools.repl -t, as profile-world.ts runs it): its own frida-agent, loaded after
+        # this one and unloaded first (LIFO, docs/TESTING.md), so the unload is the probe's alone, as in the game.
+        h.spawn_race(); time.sleep(0.3)
+        js = tmp / 'probe.js'; js.write_text(src, encoding='utf-8')
+        for i in range(5):
+            prm = params(tmp / f'race{i}', 0.25, terrain_bytes='b9 00 12 7a 00 e2 fe d9')
+            prm['addrs']['hooks']['prepend'][0] = st[6]; prm['addrs']['calls']['terrain'][0] = st[5]; prm['addrs']['followRa'] = [a['raC']]
+            prm['terrainCalls'] = 10 ** 9
+            rp = subprocess.run([sys.executable, '-m', 'frida_tools.repl', '-p', str(p.pid), '-l', str(js), '-P', json.dumps(prm), '-q', '-t', '1'],
+                                capture_output=True, text=True, timeout=60)
+            time.sleep(0.5)
+            alive = p.poll() is None
+            try: c1 = h.count()[2]; time.sleep(0.3); moving = h.count()[2] > c1
+            except Exception: moving = False
+            r = wait_json(tmp / f'race{i}-f4b.json', 3)
+            uw = r and r.get('unloadWait')
+            check(alive and moving, f'race {i}: dummy alive and thread C still looping after an unload mid-call')
+            check(r and r['reason'] == 'detached before the end' and r['terrain']['calls'] > 0 and uw and uw['inCall'] == 0 and r['errors'] == [],
+                  f"race {i}: file {r and r['reason']}, terrain calls {r and r['terrain']['calls']}, wait {uw}, errors {r and r['errors'][:1]}")
+            if not alive: return
+    if RACE_ONLY:
+        race(); print('RESULT', 'PASS' if ok else 'FAIL'); sys.exit(0 if ok else 1)
 
     # 1. wrong prologue bytes, the prepend hook on an existing jmp: refused / chained; no 0x819E10 hook = fail at once
     prm = params(tmp / 'bad', 0.5, '55 8b ec 90 90 90 90 91', '00'); prm['addrs']['hooks']['prepend'][0] = st[4]
@@ -157,6 +202,7 @@ try:
           and 'item 3 agent y vs terrain' in rep.stdout and 'candidate (a) supported' in rep.stdout, 'report reads the file')
     print(rep.stdout, rep.stderr[-2000:])
     print('\n'.join(m['payload'] for m in logs if m['type'] == 'log')[-1500:])
+    race()
 finally:
     p.kill()
 print('RESULT', 'PASS' if ok else 'FAIL')

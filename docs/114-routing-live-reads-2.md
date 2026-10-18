@@ -74,6 +74,7 @@ Jobs: `bp-live-reads2` (Baseline-BP-Spring) and `ip-live-reads2` (Baseline-IP-Sp
 - Off-sim stack test is a scan of code words on the stack, not an unwound chain: a stale `LotGraph_Build` address above the caller could mark a call "under the build" wrongly (false verified); the caller histogram is the cross-check.
 - Houseboat lots parented before the window (at world load) are not in the corner list; I-100-13 then rests on the `z > WM+0xC0` test alone (only houseboat slots lie there, docs/100 §12.2 [verified, emulator]).
 - 20 points cannot show row-order errors in a mask region smaller than the grid spacing.
+- Unload guard (2026-10-18, after the `bp-f4b-street` crash at unload, docs/99 §12.7, docs/51 §81): the `0xC6BAB0` / `0xC68990` calls release the JS lock, so `finish()` (timer or dispose) sets `closing` first (the point loop checks it before each point and stops), waits up to 2 s until no thread is inside a call, then detaches and flushes. The file records `unloadWait` (`ms`, calls still in flight). A dump cut short by the unload keeps the points read so far and `points.closing: true`. Dummy test section 4 (`tools/probe/live-reads2-test.py --race`): slow copies of both call targets, 5 unloads through a `frida_tools.repl -t 1` host while thread A is inside the start dump's calls; the fixed script waited 13-76 ms and the dummy survived every time. The old script also survived, but its file lost the dump in progress (`dumps: []`).
 
 ## 6. Results
 
