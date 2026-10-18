@@ -87,6 +87,7 @@ static void* g_pvJmp[PV_N];         // trampoline (E) or original callee (C)
 static volatile LONG g_pvOn;        // 1 once ApplyProbeValues installed the hooks
 static volatile LONG g_pvGDone;     // G builds finished (PV_GB_* leaves): the poll thread re-baselines R after the first
 static DWORD g_pvPollMs = 2000;
+static volatile LONG g_snPv[PV_N];  // [RouteSnap] site index + 1 counted from inside this stub, 0 = none (routesnap.cpp)
 
 // the expected bytes of a site: the prologue (E, target 0) or E8 rel32 to the target (C)
 static void PvExpect(const PvSite& s, DWORD at, DWORD target, u8* out) {
@@ -159,6 +160,7 @@ static const DWORD kPvLotBits[11] = {0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x100, 0x80
 // slot = the return-address slot at the hooked instruction ([esp] at a function entry or at the call); pushad below it:
 // slot[-1] eax, slot[-2] ecx, slot[-3] edx, slot[-4] ebx
 static void __cdecl PvEnter(int id, DWORD* slot) {
+    if (g_snPv[id]) SnEnter(g_snPv[id] - 1, slot);  // [RouteSnap] shares this stub (one owner, docs/68 rule 3); first, before a frame swaps *slot
     Ts3nCounters& k = ts3native_counters;
     PvThread& t = t_pv;
     while (t.n && t.f[t.n - 1].slot <= slot) t.n--;  // frames whose return slot is gone (unwound)
