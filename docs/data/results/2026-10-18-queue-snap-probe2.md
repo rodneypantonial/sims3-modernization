@@ -24,3 +24,4 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-snap2-door | 12:20 (20:20) | 8.5 | PASS | PASS: profile 5 min, seed 12345 (rng-compare.ts) | 0 | 2215.1/1830.5/1500.9 -> 2406.3/2093/1174.1 | asyncStarted +7479, asyncRefused +21, asyncCollected +7477, asyncDropped +1, asyncUs +46028566, asyncMaxUs +191550, asyncPumpUs +28196776, asyncPumpWaits +4801, asyncRefusedM1Pending +19, asyncSkipped +1, asyncBackoffs +4, asyncQueueFull +2, asyncQueueMax +5 | DRAFT (docs/109 §6 group B): home door locked for non-household, household Sim and visitors plan through it (repro bp-door-lock) for the deferred LotQuadTree_Insert 0x666D88/0x666E04 |

@@ -48,6 +48,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWildflowerTask value="False" />
     <kCaneEarlyOut value="False" />
     <kTooltipThrottle value="False" />
+    <kDoorMirror value="False" />
   </Current_Tuning>
 </base>
 `;
