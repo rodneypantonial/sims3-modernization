@@ -986,3 +986,14 @@ Same columns as §3. Static (capstone on the 1.67 image) plus the counters and l
 | I-112-10 | 112 §5.2 | `RoomGraph_FirstUse` entries are mostly the read path; builds are rare and serialised by the job's `+0x918` hold and the gate stub | fixed probe: count entries that build (lot `+0x8C` or room byte 0) | bp/ip-value-probe | builds << entries, ~1 per room per load | builds on the worker while a sim gated entry is open = race | verified code; race-free inferred from the gate design |
 | I-112-11 | 112 §5.3 | `Footprint_EnsureLevelPolygons` entries are mostly the valid fast path; worker entries come from the IC part of the job (goal building), none from the search proper | fixed probe: count rebuilds per thread class, inside/outside the PV_JOB frame | bp/ip-value-probe | worker rebuilds outside the job frame only | worker rebuilds inside the job frame = docs/82 job-side rebuild live | inferred |
 | I-112-12 | 112 §3.1 | `pvR[4]` cannot see blocked-bit flips that keep the blocked count | add a hash over (chunk, record, bit 7) | next probe build | hash changes track `ApplyLotUpdate` calls | n/a (tool gap) | verified (`PvRSum` masks bit 7 out of both sums) |
+
+## 57. Additions 2026-10-18 (docs/108 §8, ts3native 0.24.1: value probe fixes)
+
+Same columns as §3. The probe changes behind I-112-1, -2, -9 to -12 are built (counters v45) and tested offline; their verdicts wait for the rerun of `queues/value-probe.json`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-112-13 | 108 §8 | With argument 1 read, the U5 histogram lands in the native set {1, 2, 3, 4, 10, 16, 18} | `pvStatus` in the 0.24.1 run | bp/ip-value-probe | no bucket outside the set, bucket 19 empty | entries outside = real codes (docs/101 §4.2 wrong) | probe fixed (selftest dummy with `ret 8`); live open |
+| I-112-14 | 108 §8 | After the baseline retaken behind the load G build, R's sums stay fixed in play; only blocked bits move, and the blocked-bit hash changes with the logged writer calls | `pvR[4]`, `pvRBlk[2]`, "values R writer" lines | bp/ip-value-probe | `pvR[4]` 0, `pvRBlk[2]` > 0 only with writer lines in the same minute | sum change without a G build = another type writer | open |
+| I-112-15 | 108 §8 | `RoutingWorld_RestoreLotBlockedBits 0x82A190` runs at lot first use (inside `LotGraph_Build`) and lot load, on the sim thread or the worker | `pvRestore[3]`, writer log | bp-value-probe | calls about equal to `LotGraph_Build` plus lot loads; off-sim share with async on | none = the docs/112 §3.2 caller list is wrong | open |
+| I-112-16 | 108 §8 | The new counters read the right fields: room build = `G+0x8C` byte or room record byte at `G+0x90 + room*0x44`; level rebuild = byte `[fp+0x38] + level*0x24 + 0x20` | disassembly of `0x63D2F0`, `0x80E5B0`; selftest fakes | offline | — | — | verified (capstone on the 1.67 image; selftest) |

@@ -5430,8 +5430,10 @@ static void TestProbeValues() {
                   offsetof(Ts3nCounters, pvLotPlanBit) == 0x176C && offsetof(Ts3nCounters, pvStatus) == 0x17FC &&
                   offsetof(Ts3nCounters, pvPortal) == 0x18A8 && offsetof(Ts3nCounters, pvQuery) == 0x190C &&
                   offsetof(Ts3nCounters, pvLazy) == 0x195C && offsetof(Ts3nCounters, pvFrameFull) == 0x19D8 &&
-                  sizeof(Ts3nCounters) == 1655 * 4, "v44 layout");
-    static_assert(PV_N == 42 && sizeof(kPvStubs) / sizeof(kPvStubs[0]) == PV_N, "one stub per site");
+                  offsetof(Ts3nCounters, pvRaiseIn) == 0x19DC && offsetof(Ts3nCounters, pvRestore) == 0x1A00 &&
+                  offsetof(Ts3nCounters, pvRBlk) == 0x1A0C && offsetof(Ts3nCounters, pvRRebase) == 0x1A18 &&
+                  sizeof(Ts3nCounters) == 1671 * 4, "v45 layout");
+    static_assert(PV_N == 43 && sizeof(kPvStubs) / sizeof(kPvStubs[0]) == PV_N, "one stub per site");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.pvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pvReady));
 
@@ -5439,8 +5441,9 @@ static void TestProbeValues() {
     static const u8 raw[31] = {0x02, 0x00, 0x06, 0x00, 0x0E, 0x00, 0x01, 0x41, 0x28, 0x08, 0x10, 0x00, 0x70, 0x04, 0x00, 0x8E,
                                0x28, 0x01, 0x02, 0x01, 0x00, 0x04, 0x00, 0x01, 0x42, 0x28, 0xC8, 0xFF, 0x00, 0x68, 0x03};
     static DWORD tbl[2] = {0, 19};
-    DWORD R[5] = {2, 1, (DWORD)(uintptr_t)tbl, (DWORD)(uintptr_t)raw, sizeof(raw)}, out[4] = {};
-    assert(PvRSum((const u8*)R, out) && out[0] == 0xE6F9D31A && out[1] == 0x1750A4D1 && out[2] == 3 && out[3] == 1);
+    DWORD R[5] = {2, 1, (DWORD)(uintptr_t)tbl, (DWORD)(uintptr_t)raw, sizeof(raw)}, out[5] = {};
+    // blocked hash: FNV-1a over the dwords (chunk 0, record 1), the one record with bit 7
+    assert(PvRSum((const u8*)R, out) && out[0] == 0xE6F9D31A && out[1] == 0x1750A4D1 && out[2] == 3 && out[3] == 1 && out[4] == 0x4BB53254);
     R[4] = 30;  // one byte short: the last record runs past the area
     assert(!PvRSum((const u8*)R, out));
     R[3] = 0;
@@ -5456,7 +5459,7 @@ static void TestProbeValues() {
     assert(t_pv.n == 1 && stk[40] == (DWORD)(uintptr_t)PvLeaveThunk && k.pvJobs == 1);
     PvEnter(PV_H9REM, &stk[30]);
     PvEnter(PV_H9INS, &stk[30]);
-    stk[22] = (DWORD)(uintptr_t)&mType;
+    stk[21] = (DWORD)(uintptr_t)&mType;  // argument 1 of the call at slot 20
     stk[20] = 0x5678;
     PvEnter(PV_PC_POINT, &stk[20]);
     stk[16] = (DWORD)(uintptr_t)opts;
@@ -5487,6 +5490,47 @@ static void TestProbeValues() {
     PvLeave(&stk[40]);
     assert(t_pv.n == 0);
 
+    // v45: display-level raises only inside the CanSee frame, by class (this thread is neither sim nor route worker: 2)
+    PvEnter(PV_RAISE0, &stk[20]);
+    stk[40] = 0x2222;
+    PvEnter(PV_CANSEE, &stk[40]);
+    PvEnter(PV_RAISE1, &stk[30]);
+    assert(k.pvCanSeeRaise == 2 && k.pvRaiseIn[2] == 1 && k.pvRaiseIn[0] == 0 && k.pvRaiseIn[1] == 0);
+    assert(PvLeave(&stk[40]) == 0x2222 && t_pv.n == 0);
+    // RoomGraph_FirstUse builds: lot graph unbuilt, or room record byte 0; built rooms and rooms past the end are reads
+    static u8 graph[0x98], recs[3 * 0x44];
+    graph[0x8C] = 1;
+    *(DWORD*)(graph + 0x90) = (DWORD)(uintptr_t)recs;
+    *(DWORD*)(graph + 0x94) = (DWORD)(uintptr_t)(recs + sizeof(recs));
+    recs[0] = 1;
+    stk[21] = (DWORD)(uintptr_t)graph;
+    const DWORD rooms[4] = {0, 1, 0x10005, 0};
+    for (int i = 0; i < 4; i++) {
+        if (i == 3) graph[0x8C] = 0;
+        stk[22] = rooms[i];
+        PvEnter(PV_LAZY2, &stk[20]);
+    }
+    assert(k.pvLazy[2][0] == 4 && k.pvRoomBuild[2] == 2 && k.pvRoomBuild[0] == 0);
+    // EnsureLevelPolygons rebuilds: level valid byte 0 (ecx = fp at slot[-2])
+    static u8 levels[2 * 0x24];
+    static DWORD fp[16];
+    levels[0x20] = 1;
+    fp[0x38 / 4] = (DWORD)(uintptr_t)levels;
+    stk[18] = (DWORD)(uintptr_t)fp;
+    for (DWORD lv = 0; lv < 2; lv++) { stk[21] = lv; PvEnter(PV_LAZY5, &stk[20]); }
+    assert(k.pvLazy[5][0] == 2 && k.pvLevelBuild[2] == 1);
+    // RestoreLotBlockedBits: a pvLazy-style row (calls / in a plan / off sim) and a writer log line
+    static u8 lot[0x50];
+    *(DWORD*)(lot + 0x48) = 0x1234;
+    stk[21] = (DWORD)(uintptr_t)lot;
+    PvEnter(PV_RESTORE, &stk[20]);
+    PvEnter(PV_JOB, &stk[40]);
+    PvEnter(PV_RESTORE, &stk[20]);
+    assert(k.pvRestore[0] == 2 && k.pvRestore[1] == 1 && k.pvRestore[2] == 2);
+    stk[39] = 0;
+    PvLeave(&stk[40]);
+    assert(t_pv.n == 0);
+
     // live: a call site (frame, args, return value) and an entry detour, on dummies of the same shape
     u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     assert(code);
@@ -5506,13 +5550,32 @@ static void TestProbeValues() {
     static const u8 kLp[] = {0x81, 0xEC, 0xC0, 0x01, 0x00, 0x00, 0x81, 0xC4, 0xC0, 0x01, 0x00, 0x00, 0xC2, 0x34, 0x00};
     memcpy(lp, kLp, sizeof(kLp));
     assert(PvInstallAt(PV_LOTPLAN, (DWORD)(uintptr_t)lp, 0) == 1);
-    stk[42] = (DWORD)(uintptr_t)&mType;
+    stk[41] = (DWORD)(uintptr_t)&mType;
     stk[40] = 0x1111;
     PvEnter(PV_PC_PLAN, &stk[40]);  // the plan family frame (its slot is above this function's callees)
     ((PvLotFn)lp)(1, 2, 3, 4, 5, 6, 7, 8, 0x200011, 10, 11, 1, 13);
     assert(k.pvLotPlan[1] == 1 && k.pvLotPlanBit[1][0] == 1 && k.pvLotPlanBit[1][4] == 1 && k.pvLotPlanBit[1][9] == 1 &&
            k.pvLotPlanBit[1][1] == 0 && k.pvLotPlanObst[1] == 1 && t_pv.n == 1);
     assert(PvLeave(&stk[40]) == 0x1111 && k.pvStatus[0][16] == 1);
+    // U5 (docs/112 §2): Route_PlanCommon's shape, thiscall with two stack args and `ret 8`; the callee writes mType 16 into
+    // argument 1 and argument 2 is a vector whose first dword is a heap pointer (reading arg 2 bins it as 19+)
+    static DWORD res[18], vec[3];
+    vec[0] = (DWORD)(uintptr_t)vec;
+    u8* pc = code + 512;
+    static const u8 kPc[] = {0x8B, 0x44, 0x24, 0x04, 0xC7, 0x00, 0x10, 0x00, 0x00, 0x00, 0xC2, 0x08, 0x00};  // eax = arg 1; [eax] = 16; ret 8
+    memcpy(pc, kPc, sizeof(kPc));
+    c = code + 640;
+    u8* const pcCall = c;
+    *c++ = 0x68; *(DWORD*)c = (DWORD)(uintptr_t)vec; c += 4;  // push arg 2
+    *c++ = 0x68; *(DWORD*)c = (DWORD)(uintptr_t)res; c += 4;  // push arg 1
+    const DWORD pcSite = (DWORD)(uintptr_t)c;
+    *c++ = 0xE8;
+    *(LONG*)c = (LONG)((DWORD)(uintptr_t)pc - (pcSite + 5));
+    c += 4;
+    *c++ = 0xC3;
+    assert(PvInstallAt(PV_PC_PLAN, pcSite, (DWORD)(uintptr_t)pc) == 1);
+    assert(((DWORD(__cdecl*)())pcCall)() == (DWORD)(uintptr_t)res && res[0] == 16);
+    assert(k.pvStatus[0][16] == 2 && k.pvStatus[0][19] == 0 && t_pv.n == 0);
     VirtualFree(code, 0, MEM_RELEASE);
 
     // an entry owned by a route gate stub is counted from inside it (0x63D2F0 is not mapped here: the bytes differ)

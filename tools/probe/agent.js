@@ -991,6 +991,8 @@ rpc.exports = {
         ...n('pvQuery', 10, 5), 'pvQueryInPlan', ...n('pvH9', 2), 'pvH9InPlan', 'pvH9Plans', 'pvH9Max', ...n('pvPart', 2),
         ...n('pvPartOffSim', 2), ...n('pvLazy', 24, 3), ...n('pvBlk', 2), 'pvHighCost', 'pvCanSee', 'pvCanSeeRaise', 'pvEv68',
         'pvEv68InCanSee', 'pvFrameFull');
+      if (c.readS32() >= 45) f.push(...n('pvRaiseIn', 3), ...n('pvRoomBuild', 3), ...n('pvLevelBuild', 3), ...n('pvRestore', 3),
+        ...n('pvRBlk', 3), 'pvRRebase'); // 0.24.1: value probe fixes (+0x19DC..0x1A1B; docs/112, docs/108 §8)
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

@@ -117,3 +117,19 @@ Both jobs PASS (pvReady 3, 42 sites, 0 skipped, 1 world snapshot, 0 frames not t
 | I-105-5 event 59 per plan | 4.30 | 8.78 | inside the 2-30 estimate |
 
 Blend layer 0 (`rtdata-decode.ts --blend0`, docs/107 §10): Bridgeport 79.79 % of the map at weight >= 0.5, 482 of 35,313 R waypoints on it; Isla Paradiso 18.32 %, 1,332 of 43,942 (Sunset Valley 83.77 %, 665 of 39,265). `.world` files copied from the Steam install into the ignored `game-copy/worlds/`.
+
+## 8. 0.24.1 fixes (counters v45, docs/112)
+
+Built 2026-10-18, offline checks only; not run in game yet. Parked as `game-copy/ts3native.asi.values`; `queues/value-probe.json` now requires counters v45. Fields in docs/registry.md (v45, `+0x19DC..0x1A1B`); thread classes of the new fields are sim / route worker (`g_workerTid`) / other.
+
+| Item | 0.24.0 | 0.24.1 |
+|---|---|---|
+| 101 U5 status (I-112-1) | read argument 2 of `Route_PlanCommon` (a caller-local vector): every plan in bucket 19 | reads argument 1 (`slot[1]`, the 18-dword result, `mType` at +0). Selftest: a live call site to a two-argument `ret 8` dummy that writes `mType` 16 into argument 1, with a heap pointer as the first dword of argument 2; reading argument 2 fails it (bucket 19) |
+| I-105-3 raises (I-112-9) | `pvCanSeeRaise` = every `Lot_SetDisplayLevel` call at `0x789EB5`/`0x78A218`, any `World_CanSeeObject` caller | kept; new `pvRaiseIn[3]` counts only calls with an open `PV_CANSEE` frame (goal building, `0x75AC22`) |
+| `RoomGraph_FirstUse` (I-112-10) | entries | `pvLazy[2]` still entries; new `pvRoomBuild[3]` counts entries that build: byte `G+0x8C` 0 (`0x63D300`) or the room's record byte 0 (record `0x44` bytes from `G+0x90`, room index = u16 argument 2, `0x63D359`) [verified disassembly]. Also counted when the route gate stub owns the entry |
+| `EnsureLevelPolygons` (I-112-11) | entries | `pvLazy[5]` still entries; new `pvLevelBuild[3]` counts entries with byte `[fp+0x38] + level*0x24 + 0x20` 0 (`0x80E5BF`) [verified disassembly] |
+| R baseline (I-112-2) | snapshot at the second poll with R present; the load G build after it counted as an R change | `pvR[0..1]` keep the snapshot (F-2 compare with the `.world` file); when a G build finishes after the snapshot, the poll thread retakes the baseline once (`pvRRebase`, log "values R baseline after the G build"); `pvR[4]` then counts changes against that baseline |
+| R blocked bits (I-112-12) | count only (`pvR[3]`) | `PvRSum` adds an FNV-1a hash over (chunk, record) of every waypoint with bit 7; `pvRBlk` = hash at the baseline, now, and 60 s checks that saw it change (log "values R blocked bits changed") |
+| R writers (I-112-3, -4) | `ApplyLotUpdate 0x82B590` counted (`pvLazy[3]`) | both writers log the lot pointer and id (lot `+0x48`/`+0x4C`) and thread class (log "values R writer", first 1,024 lines); new entry detour on `RoutingWorld_RestoreLotBlockedBits 0x82A190` (7 bytes `8B 44 24 04 85 C0 56`, no relative operand, docs/68 row updated) with `pvRestore[3]` = calls / inside a plan / off sim. 43 sites |
+
+Checks: `build.cmd` selftest, `steerro-test` seeds 1-2 x 3000 (43 value sites match the image), `node tools/hook-sites.ts --check`, `node tools/check-docs-code.ts`, `values-report.ts --self-check`, `queue.ts tools/harness/queues/value-probe.json --dry-run`. `values-report.ts` prints the new lines (`R blocked`, `91 §6.2b`, I-105-3 by thread) for v45 dumps and says "no answer" for U5 on v44 dumps. Ledger: docs/51 §57.
