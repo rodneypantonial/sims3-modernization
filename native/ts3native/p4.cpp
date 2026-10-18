@@ -213,7 +213,8 @@ static DWORD g_p4StartN;  // sim thread only
 static const char* const kP4Ab[P4_AB_N] = {"clone", "nover", "epoch", "cold", "unsupported", "capture", "nrbusy", "mat",
                                             "door-miss", "door-over", "managed", "event", "livelock", "lazy", "fault", "other"};
 static const char* const kP4Ic[4] = {"Plan", "Replan", "PlanFromPoint", "ReplanFromPosition"};
-static DWORD g_p4Guards[3] = {kPvGuards[0], kPvGuards[1], kPvGuards[2]};  // docs/101 §2.2 #12, #14 (selftest: own memory)
+// docs/101 §2.2 #12, #14, and #27's guard dword (bit 0, identity matrix of 0x80D8C0) (selftest: own memory)
+static DWORD g_p4Guards[4] = {kPvGuards[0], kPvGuards[1], kPvGuards[2], 0x011D9060};
 
 // tripwires and abort reasons from the stubs (worker only: a clone run, or the live capture for door-over)
 static void P4Abort(int why) {
@@ -626,13 +627,14 @@ static bool P4FreeList(int* head) {
     return true;
 }
 
-// statics the clone run must find set (§12.3.2 #12, #14): otherwise "cold" [I-94-64]
+// statics the clone run must find set (§12.3.2 #12, #14, #27): otherwise "cold" [I-94-64, I-109-21]
 static bool P4Cold() {
     const u8* g12 = (const u8*)(uintptr_t)g_p4Guards[0];
     const DWORD* g14a = (const DWORD*)(uintptr_t)g_p4Guards[1];
     const DWORD* g14b = (const DWORD*)(uintptr_t)g_p4Guards[2];
-    if (!Readable(g12, 1) || !Readable(g14a, 4) || !Readable(g14b, 4)) return true;
-    return !*g12 || !(*g14a | *g14b);
+    const u8* g27 = (const u8*)(uintptr_t)g_p4Guards[3];
+    if (!Readable(g12, 1) || !Readable(g14a, 4) || !Readable(g14b, 4) || !Readable(g27, 1)) return true;
+    return !*g12 || !(*g14a | *g14b) || !(*g27 & 1);
 }
 
 // one clone run; sets g_p4Copy or an abort reason. Returns P4REL_* flags for the provider.
