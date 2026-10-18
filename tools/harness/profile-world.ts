@@ -120,7 +120,8 @@ const t0 = Date.now(), at = (s: number) => t0 + s * 1000;
 // --inroom / --watchstalk: own Frida session like the stutter profiler; the script writes <tag>-<name>.json itself and prints a line every 30 s
 const side = (on: boolean | undefined, file: string, name: string, extra = {}) => on ? new Promise(r => {
   const p = spawn('python', ['-m', 'frida_tools.repl', '-n', 'TS3W.exe', '-l', join(ROOT, 'tools', 'frida', file),
-    '-P', JSON.stringify({ out: pre.replace(/\\/g, '/'), minutes: mins, ...extra }), '-q', '-t', String(secs)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    // +5 s: unload apart from the stutter profiler's session (two agents unloading together, docs/99 §12.7 / I-99-62)
+    '-P', JSON.stringify({ out: pre.replace(/\\/g, '/'), minutes: mins, ...extra }), '-q', '-t', String(secs + 5)], { stdio: ['ignore', 'pipe', 'pipe'] });
   const log = createWriteStream(`${pre}-${name}.log`);
   p.stdout.on('data', (d: Buffer) => { log.write(d); for (const l of String(d).split(/\r?\n/)) if (l.includes(`[${name}]`)) console.log(`${stamp()} ${l.trim()}`); });
   p.stderr.pipe(log);
