@@ -20,6 +20,7 @@
 // --watchstalk: run tools/frida/watch-stalk.js instead of the stutter profiler (docs/113: route +0x1F4 watchpoints, then Stalker
 // on sampled sim-thread Route_PlanLocked calls) into <tag>-watchstalk.json (watch-stalk-report.ts) and <tag>-watchstalk.log; no
 // <tag>-<secs>-* profiler files (it hooks Route_PlanLocked too, and Stalker would follow into its listeners); samplers skipped.
+// --watchstalk-worker: with --watchstalk, the stalk phase follows the route worker instead of the sim thread (docs/113 §8).
 // --livereads2: also run tools/frida/live-reads2.js (docs/114: O+0x58, footprint grid, grid writer threads, 0xC6BAB0 points,
 // follow slot +0x38 callers, houseboat start frame) from the window start, into <tag>-livereads2.json (live-reads2-report.ts) and
 // <tag>-livereads2.log; the stack samplers are skipped (its grid dumps and point calls run on the sim thread).
@@ -38,7 +39,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, 'no-env': { type: 'boolean' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, 'no-env': { type: 'boolean' } } });
 if (!values.tag) throw new Error('--tag required');
 if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -117,9 +118,9 @@ setTimeout(() => { if (prof && prof.exitCode === null && prof.signalCode === nul
 await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true }); // window start: unpause to x3
 const t0 = Date.now(), at = (s: number) => t0 + s * 1000;
 // --inroom / --watchstalk: own Frida session like the stutter profiler; the script writes <tag>-<name>.json itself and prints a line every 30 s
-const side = (on: boolean | undefined, file: string, name: string) => on ? new Promise(r => {
+const side = (on: boolean | undefined, file: string, name: string, extra = {}) => on ? new Promise(r => {
   const p = spawn('python', ['-m', 'frida_tools.repl', '-n', 'TS3W.exe', '-l', join(ROOT, 'tools', 'frida', file),
-    '-P', JSON.stringify({ out: pre.replace(/\\/g, '/'), minutes: mins }), '-q', '-t', String(secs)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    '-P', JSON.stringify({ out: pre.replace(/\\/g, '/'), minutes: mins, ...extra }), '-q', '-t', String(secs)], { stdio: ['ignore', 'pipe', 'pipe'] });
   const log = createWriteStream(`${pre}-${name}.log`);
   p.stdout.on('data', (d: Buffer) => { log.write(d); for (const l of String(d).split(/\r?\n/)) if (l.includes(`[${name}]`)) console.log(`${stamp()} ${l.trim()}`); });
   p.stderr.pipe(log);
@@ -127,7 +128,7 @@ const side = (on: boolean | undefined, file: string, name: string) => on ? new P
   setTimeout(() => { if (p.exitCode === null && p.signalCode === null) { console.log(`${stamp()} FAIL: ${file} still running 90 s past -t ${secs}; killed (fail-fast guard)`); p.kill(); } }, (secs + 90) * 1000).unref();
 }) : Promise.resolve();
 const inroomDone = side(values.inroom, 'inroom-reads.js', 'inroom');
-const watchDone = side(values.watchstalk, 'watch-stalk.js', 'watchstalk');
+const watchDone = side(values.watchstalk, 'watch-stalk.js', 'watchstalk', values['watchstalk-worker'] ? { worker: true } : {});
 const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
 const f4bDone = side(values.f4b, 'f4b-reads.js', 'f4b');
 const abNames = values.ab ? values.ab.split(',') : [];
