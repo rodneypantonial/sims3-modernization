@@ -6173,12 +6173,16 @@ static void TestSnapReplay() {
         g_log = GetStdHandle(STD_OUTPUT_HANDLE);  // shows divergence lines if any
         u8* odd = RfFootprint(0x3999);
         *(DWORD*)odd = (DWORD)(uintptr_t)g_rfFpVt[4];
-        RfIns(RfQOf(0, 0), odd, 0, false);  // before the build: lot 0 holds it
+        RfIns(RfQOf(0, 0), odd, 0, false);  // before the build: lot 0 holds it, in three of its Qs (three FMEs)
+        RfIns(RfQOf(0, 1), odd, 0, false);
+        RfIns(RfQOf(0, 2), odd, 0, false);
         g_rf.fps[g_rf.nFps++] = odd;  // the steps insert it into other lots too (their rebase fails: rebuilt without them) and remove it
         const LONG mis0 = k.rpMis, f0 = k.rpEpochFails, dv0 = k.rpDiverge, u0 = k.rpUnkClsN[0] + k.rpUnkClsN[1] + k.rpUnkClsN[2] + k.rpUnkClsN[3];
+        const LONG cf0 = k.rpCopyFail;
         RfCut();
         assert(g_rpClone && k.rpEpochFails == f0 && k.rpExclLots == 1 && g_rpClone->nLots == g_rf.nLots - 1 && !RpFindLot(g_rpClone, 0x100));
         assert(k.rpUnkClsN[0] + k.rpUnkClsN[1] + k.rpUnkClsN[2] + k.rpUnkClsN[3] > u0);
+        assert(k.rpCopyFail == cf0 + 1);  // refused once per build, not once per FME or leaf entry (0.29.0 BP: 63k per build)
         bool vtSeen = false;
         for (int i = 0; i < 4; i++) vtSeen |= (DWORD)k.rpUnkClsVt[i] == (DWORD)(uintptr_t)g_rfFpVt[4];
         assert(vtSeen);
@@ -6215,7 +6219,12 @@ static void TestSnapReplay() {
         g_rpNEx = 0;
         g_log = savedLog;
     }
-    printf("snap replay: child footprint class copied in its parent's block; an unknown class leaves its lot out (rpExclLots), audits equal\n");
+    {  // the middle class 0x1020AE8 (LotEdgeFootprint, PolygonFootprint; 0.29.0 left it out): 0x40 bytes with a polygon cache
+        const RpCls* m = RpClass(0x1020AE8);
+        assert(g_rpCls == kRpClsGame && m && m->size == 0x40 && m->cache && !m->child);
+    }
+    printf("snap replay: child footprint class copied in its parent's block; an unknown class leaves its lot out (rpExclLots), "
+           "refused once per build, audits equal; middle class 0x1020AE8 known\n");
     printf("snap replay:%ld cuts over %ld writes on 4 seeds (random allocation addresses): clone == live at every cut (%ld lot audits, "
            "%ld rebased lots, %ld syncs, %ld rebuilds after divergence), unrecorded insert found, consumer thread ok, event 7 prebuild + clone ok, memory back to 0\n", cuts, steps,
            k.rpAudits, k.rpRebaseLots, k.rpSyncs, k.rpDiverge);

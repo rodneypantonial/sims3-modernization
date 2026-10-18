@@ -74,10 +74,14 @@ static const DWORD* g_rpNewFlags = (const DWORD*)(uintptr_t)0x01158060;  // the 
 // +0x18/+0x1C key, +0x20 byte; slot 0 forwards to the parent's; no child list of its own: +0x24 is the object's last word)
 // [verified disassembly, Steam 1.67; P3-B live run 2026-10-18: every clone build failed on it]. Copied flat inside the
 // parent's block with +0xC re-pointed at the parent's copy; never copied on its own.
+// middle = 0x1020AE8, objects of the middle constructor 0x80EED0 itself: "Routing/LotEdgeFootprint" (0x63A1C0, every lot)
+// and "Routing/PolygonFootprint" (factory 0x62CD40), both 0x40 bytes from 0x4E3F90, levels 1 (slot 0 = 0x619EF0), cache
+// at +0x38 / count +0x3C, slot +0x70 = 0x80E610 [verified disassembly, Steam 1.67; P3-B live run 2026-10-18 on 0.29.0:
+// left out of the table, every clone build failed on it].
 struct RpCls { DWORD vt, size, cache, child; };
 static const RpCls kRpClsGame[] = {{0xFEBBC0, 0x48, 1, 0}, {0xFEBA98, 0x44, 1, 0}, {0xFEB848, 0x44, 1, 0}, {0xFEB970, 0x44, 1, 0},
                                    {0xFEBE38, 0x48, 1, 0}, {0xFEBD10, 0x44, 1, 0}, {0xFEB5F8, 0x40, 1, 0}, {0xFEB720, 0x40, 1, 0},
-                                   {0xFEAE08, 0x4C, 0, 0}, {0xFEBF90, 0x28, 0, 1}};
+                                   {0x1020AE8, 0x40, 1, 0}, {0xFEAE08, 0x4C, 0, 0}, {0xFEBF90, 0x28, 0, 1}};
 static const int kRpNClsGame = sizeof(kRpClsGame) / sizeof(kRpClsGame[0]);
 static const RpCls* g_rpCls = kRpClsGame;
 static int g_rpNCls = kRpNClsGame;
@@ -354,6 +358,7 @@ struct RpCtx {
     bool fail;
     bool excl;     // a refused footprint copy leaves its FME's lot out (exQ: live Qs) instead of failing (epoch build, soft refresh)
     RpTab exQ;
+    RpTab bad;     // live footprints whose copy this build or batch refused: refused once, not once per FME / leaf entry
 };
 static u8* RpFpFor(RpCtx& x, u8* live) {
     if (DWORD* v = RpTabFind(x.kids, (DWORD)(uintptr_t)live)) return (u8*)(uintptr_t)*v;
@@ -365,8 +370,8 @@ static u8* RpFpFor(RpCtx& x, u8* live) {
         if (!x.excl) x.fail = true;
         return NULL;
     }
-    u8* c = RpFpCopy(live);
-    if (!c) { if (!x.excl) x.fail = true; return NULL; }
+    u8* c = RpTabFind(x.bad, (DWORD)(uintptr_t)live) ? NULL : RpFpCopy(live);
+    if (!c) { RpTabPut(x.bad, (DWORD)(uintptr_t)live, 1); if (!x.excl) x.fail = true; return NULL; }
     if (!RpTabPut(x.fps, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)c)) { RpFpFree(c); x.fail = true; return NULL; }
     RpKids(x.kids, c, true);
     return c;
@@ -598,7 +603,7 @@ static void RpFreeClone(RpClone* c) {  // caller holds +0x918 (the clone's write
     RpTabFree(c->kids);
     RpFree(c->lots), RpFree(c->lotBk), RpFree(c->dummyQ), RpFree(c->m), RpFree(c->p), RpFree(c);
 }
-static void RpCtxDone(RpCtx& x) { RpTabFree(x.qMap); RpTabFree(x.fmeMap); RpTabFree(x.fps); RpTabFree(x.kids); RpTabFree(x.exQ); }
+static void RpCtxDone(RpCtx& x) { RpTabFree(x.qMap); RpTabFree(x.fmeMap); RpTabFree(x.fps); RpTabFree(x.kids); RpTabFree(x.exQ); RpTabFree(x.bad); }
 
 // lots of the build whose live Qs are in exQ: map nodes dropped, lot unlinked and freed (no trees yet); false = over 64
 static bool RpExclude(RpClone* c, const RpTab& exQ) {
@@ -915,9 +920,11 @@ static RpMirror* RpMirrorFind(u64 key) {
 
 // back-off after a failed build (sim): no new build before g_rpRetryAt on the same world, except world event 7 (its own
 // call). 0.28.0 counted cuts but never set the world it compared with, so a failing build ran at every cut (P3-B live run:
-// 1,978 failed builds of up to 10.5 ms in 10 min).
+// 1,978 failed builds of up to 10.5 ms in 10 min). 0.29.1: the wait doubles per failure on the same world, 10 s to 160 s
+// (0.29.0 BP: 60 failed builds of ~80 ms each, 8 of the 10.8 ms/s cut cost).
 static ULONGLONG g_rpRetryAt;
 static const u8* g_rpFailWorld;
+static int g_rpFailRun;  // failed builds in a row on g_rpFailWorld
 static const DWORD kRpRetryMs = 10000;
 static PlSeen g_rpSimSeen;  // the game's pool objects at the last clone build (sim)
 static void RpEpochBody(const u8* world);
@@ -936,13 +943,14 @@ static void RpEpochBody(const u8* world) {
     Max(&k.rpEpochMaxUs, us);
     if (!c) {
         g_rpNeedEpoch = 1;
-        g_rpRetryAt = GetTickCount64() + kRpRetryMs;
+        g_rpFailRun = world == g_rpFailWorld ? g_rpFailRun + 1 : 0;
+        g_rpRetryAt = GetTickCount64() + ((ULONGLONG)kRpRetryMs << (g_rpFailRun < 4 ? g_rpFailRun : 4));
         g_rpFailWorld = world;
         if (k.rpEpochFails <= 8) Log("snap replay: clone build failed (fault, footprint class 0x%08lX unknown or a cache not valid after the forced build, or a shape cap)", k.rpUnknownVt);
         return;
     }
     k.rpEpochs++;
-    g_rpRetryAt = 0, g_rpFailWorld = NULL;
+    g_rpRetryAt = 0, g_rpFailWorld = NULL, g_rpFailRun = 0;
     g_rpSimSeen = c->seen;
     g_rpNEx = c->nEx;
     memcpy(g_rpEx, c->ex, c->nEx * sizeof(u64));
