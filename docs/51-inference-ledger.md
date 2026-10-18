@@ -436,3 +436,18 @@ Same columns as §3. Static study only; nothing here is in verify.json. P1b rows
 | I-86-7 | 86 §5 | H2 adds at most the locomotion pass length (~0.5 ms) to a job's start, and part of the removed steering waits reappears in the script stage | `g0wHoldUs` per job; total `blockUs` per half | `bp-g0w-ab`, `ip-g0w-ab` (`--ab locowin`) | hold under 1 ms per job; net sim wait 3-10 ms/s lower in Mode 1 | fix build |  |
 | I-86-8 | 86 §5 | No collect (`WaitJobDone` / `WaitAsyncDone`) is reached inside `Locomotion_Update` (no managed reach within 5 direct hops; vtable calls not followed) | `g0wSuspend` with its return-address log | `bp-g0w-shadow` | 0 | `g0wSuspend` = 0 |  |
 | I-86-9 | 86 §2 | The gate-0 rise from P0 (0 waits) to `bp-env-on` (734) comes from design D moving the job overlap into the steering pass, not from the 0.11.5 EditPath frame removal | gate-0 waits per half of an in-load `--ab discourage` run | `bp-env-on`-style run with `--ab discourage` | gate-0 waits clearly higher in the D-on halves | print |  |
+
+## 19. Additions 2026-10-18 (docs/88, destroy waits, key `0x2000003`)
+
+Same columns as §3. Static study only; nothing here is in verify.json. P-G and G rows need the design G build (`[DestroyGrave]`, not built).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-88-1 | 88 §3.1 | `DestroyById 0x939420` and its owner callbacks touch no routing state (no footprint, lot table, quadtree mutator, room graph, route handle or `+0x918`) within 7 direct hops | during G Mode 1 halves, the S2/L1 tripwires and `vfRtQtWriteInJob` from destroys stay as in Mode 0; offline: section I runs the game's destroy with a fake world | `bp-dg-ab` | no tripwire or mismatch change between halves | tripwires = 0 |  |
+| I-88-2 | 88 §3.3 | The hash erase is safe for a concurrent `ObjectId_Lookup` while the erased node's memory stays valid (erase leaves the node's `+0x10`) | steerro-test section I: worker loop on the game's `FindById` during the game's destroys | offline | 0 poisoned reads with G, 0 broken chains | assert |  |
+| I-88-3 | 88 §3.3 | Without the wait, a destroy during a job can free an object the worker holds (H-b) or leave the last release to the worker (H-c) | section I negative control (option P) | offline | poisoned reads or worker destructors > 0 | print |  |
+| I-88-4 | 88 §2 | Most destroys during jobs are effects, state machines and props from the script/finalizer/SACS stages, not footprint owners | P-G caller keys and component bits | `bp-dg-shadow` | footprint-owner share small | print |  |
+| I-88-5 | 88 §2 | Destroys cluster outside job time (1.1/s inside jobs against ~35/s total) | P-G total and in-job destroy counts in one run | `bp-dg-shadow` | in-job share well under the 14% job-busy share | print |  |
+| I-88-6 | 88 §3.3 | H-d (a parked object missed by a later lookup in the same plan) is rare and harmless | `dgJobMissParked` in shadow; stuck Sims logged | `bp-dg-shadow`, `bp-dg-ab` | small count, no plan failures above Mode 0 | print |  |
+| I-88-7 | 88 §2 | The host slot behind `IC_Simulator_DestroyObjectImpl` (`ScriptHost_GetWorld` vtable `+0x17C` -> `+0xC`) ends in `DestroyById` without other routing work | P-G caller key for script destroys (return into the host) | `bp-dg-shadow` | a host return address carries the script destroys | print |  |
+| I-88-8 | 88 §5 | G removes most of the 8.8 ms/s destroy wait, and 3-6 ms/s of total sim wait remains removed after the waits move | `vfRtDestroyWaitUs`, total `blockUs`, iterations/s per half; T-G1..T-G3 | `bp-dg-ab`, `ip-dg-ab` (`--ab destroygrave`) | destroy wait near 0 except kept waits; net 3-6 ms/s lower in BP | fix build |  |
