@@ -451,7 +451,12 @@
   },
   {
     "id": "bp-snap-mod-gohere",
-    "note": "DRAFT, not run (docs/94 §20, P6 gate G6): needs the P5/P6 build (asi snapp5, not built) and its counter version (minCounters 49 is a floor: raise it to P5's reserved version); RouteSnap.Mode=2 and RouteSnap.Kinds=7 are PLACEHOLDER keys for the names P5/P6 define (docs/94 §19.1; Kinds mirrors RouteAsync.Kinds: 1 Replan, 2 PlanFromPoint, 4 ReplanFromPosition). mod run (docs/94 §19.2, I-94-114): NRaas GoHere with door settings. MISSING: the save Snap-GoHere-BP and a GoHere entry in tools/setup/fixes.json do not exist yet. Pass: also door behaviour as in the same save with RouteSnap off, no M2-2 trips from GoHere's lot handler. Pass (every job): 0 crashes, 0 watchdog lines, 0 stuck Sims, snapshot audit 0 mismatches (snap-audit-report.ts), Mode=2 still on at the end (no 'RouteSnap: Mode=2 off' line), M2-2 J_SKIPPED trips < 3.",
+    "note": "DRAFT, not run (docs/94 §20, P6 gate G6): needs the P5/P6 build (asi snapp5, not built) and its counter version (minCounters 49 is a floor: raise it to P5's reserved version); RouteSnap.Mode=2 and RouteSnap.Kinds=7 are PLACEHOLDER keys for the names P5/P6 define (docs/94 §19.1; Kinds mirrors RouteAsync.Kinds: 1 Replan, 2 PlanFromPoint, 4 ReplanFromPosition). mod run (docs/94 §19.2, I-94-114): NRaas GoHere with door settings. GoHere installed for the job (fixes.json nraas-gohere, manual download, uninstalled after the job); save Snap-GoHere-BP made by queues/snap-gohere-save.json (door filters set by hand, docs/94 §20.4). Pass: also door behaviour as in the same save with RouteSnap off, no M2-2 trips from GoHere's lot handler. Pass (every job): 0 crashes, 0 watchdog lines, 0 stuck Sims, snapshot audit 0 mismatches (snap-audit-report.ts), Mode=2 still on at the end (no 'RouteSnap: Mode=2 off' line), M2-2 J_SKIPPED trips < 3.",
+    "fixes": {
+      "install": [
+        "nraas-gohere"
+      ]
+    },
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -481,10 +486,10 @@
   },
   {
     "id": "bp-snap-mod-monopatcher",
-    "note": "DRAFT, not run (docs/94 §20, P6 gate G6): needs the P5/P6 build (asi snapp5, not built) and its counter version (minCounters 49 is a floor: raise it to P5's reserved version); RouteSnap.Mode=2 and RouteSnap.Kinds=7 are PLACEHOLDER keys for the names P5/P6 define (docs/94 §19.1; Kinds mirrors RouteAsync.Kinds: 1 Replan, 2 PlanFromPoint, 4 ReplanFromPosition). mod run (docs/94 §19.2, I-94-114): MonoPatcher (fixes.json monopatcher, uninstalled after the job) plus a test mod with a [TypePatch] on Lot.OnPortalPathPlan. MISSING: the test mod package is not built. Pass: also the patched handler runs for clone-run asks, a ModGuard: L2 info line, no M2-2 trips. Pass (every job): 0 crashes, 0 watchdog lines, 0 stuck Sims, snapshot audit 0 mismatches (snap-audit-report.ts), Mode=2 still on at the end (no 'RouteSnap: Mode=2 off' line), M2-2 J_SKIPPED trips < 3.",
+    "note": "DRAFT, not run (docs/94 §20, P6 gate G6): needs the P5/P6 build (asi snapp5, not built) and its counter version (minCounters 49 is a floor: raise it to P5's reserved version); RouteSnap.Mode=2 and RouteSnap.Kinds=7 are PLACEHOLDER keys for the names P5/P6 define (docs/94 §19.1; Kinds mirrors RouteAsync.Kinds: 1 Replan, 2 PlanFromPoint, 4 ReplanFromPosition). mod run (docs/94 §19.2, I-94-114): the test mod portalplan-typepatch-test (mods/portalplan-test: [TypePatch] on Lot.OnPortalPathPlan, same behaviour plus call counts; uninstalled after the job) with MonoPatcher (fixes.json monopatcher, installed through requires and left installed: it is in the default set, and listing it would uninstall it after the job); repro bp-door-lock-typepatch = bp-door-lock with the counts read before and after (in <tag>-repro.jsonl). Pass: also the patched handler runs for clone-run asks, a ModGuard: L2 info line, no M2-2 trips. Pass (every job): 0 crashes, 0 watchdog lines, 0 stuck Sims, snapshot audit 0 mismatches (snap-audit-report.ts), Mode=2 still on at the end (no 'RouteSnap: Mode=2 off' line), M2-2 J_SKIPPED trips < 3.",
     "fixes": {
       "install": [
-        "monopatcher"
+        "portalplan-typepatch-test"
       ]
     },
     "ini": {
@@ -505,7 +510,7 @@
       "profile": {
         "minutes": 10,
         "seed": 12345,
-        "repro": "bp-door-lock"
+        "repro": "bp-door-lock-typepatch"
       }
     },
     "gameArgs": [
