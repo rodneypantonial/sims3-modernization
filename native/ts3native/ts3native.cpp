@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.21.0"
+#define TS3NATIVE_VERSION "0.22.0"
 
 typedef unsigned char u8;
 
@@ -195,7 +195,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1321 int32 (v39).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 1353 int32 (v40).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -702,8 +702,25 @@ struct Ts3nCounters {
     LONG s2MaxNodes;                 // +0x1498, most flagged path nodes one call needed (nodes[] entries incl. the first-node copy)
     LONG s2MaxIds;                   // +0x149C, most ids one EditPath node would append (past kSrIds: an upper bound)
     LONG s2MaxDepth;                 // +0x14A0, deepest CollectChildren recursion
+    // v40 (0.22.0): design A10, the Replan-family route ICs as async jobs (a10.cpp, docs/87 §5). Arrays by job kind - 1:
+    // Replan 0x765490, PlanFromPoint 0x765240, ReplanFromPosition 0x765550 (Plan, kind 0, stays in the v5 async* totals,
+    // which now count every kind)
+    LONG arReady;                    // +0x14A4, bit kind-1 = that IC's collect detour is in place ([RouteAsync] Kinds)
+    volatile LONG arMode;            // +0x14A8, switch (--ab asyncreplan): 0 = shadow (checks run, START refused), 1 = async
+    LONG arStarted[3];               // +0x14AC, jobs queued
+    LONG arCollected[3];             // +0x14B8, results handed to the IC call
+    LONG arRefused[3];               // +0x14C4, STARTs refused (any reason, incl. arActive; not the Mode 0 ones)
+    LONG arDropped[3];               // +0x14D0, jobs thrown away (uncollected, cancelled, replaced, kind mismatch)
+    LONG arShadow[3];                // +0x14DC, Mode 0: STARTs that passed every check (would-be jobs)
+    LONG arActive[3];                // +0x14E8, refused because the route is being followed (route+0x60, Route_IsActive)
+    LONG arJobUs[3];                 // +0x14F4, worker time of the collected jobs (sim-thread plan time saved)
+    LONG arSyncUs[3];                // +0x1500, sim-thread time of the IC calls that planned there (not collected)
+    LONG arSyncN[3];                 // +0x150C, their count
+    LONG arMismatch;                 // +0x1518, an IC met its route's job of another kind or start point (dropped, planned sync)
+    LONG arOrphan;                   // +0x151C, an IC armed by READY found no job (planned sync)
+    LONG arReserved;                 // +0x1520, unused (v40 is 32 fields; v41 starts at 0x1524)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {39,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {40,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -960,6 +977,9 @@ struct AsyncJob {
     unsigned int mxcsr;
     void* lock;        // world+0x918 when START was accepted; the job is skipped if the world changed since
     u8 result[0x48];   // RoutePlanResult as IC_Route_Plan writes it
+    int kind;          // A10 (a10.cpp): 0 IC_Route_Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition
+    float pt[3];       // kinds 2-3: the start point, copied at START (the IC's x, y, z by value)
+    LONG us;           // worker time of the IC call
 };
 static const int kJobs = 8;
 static const DWORD kDoneKeepMs = 5000;  // a Sim collects within a tick or two; older results lost their caller (reset)
@@ -1002,6 +1022,15 @@ static HANDLE g_asyncReady, g_asyncDone;
 // IC_Route_Plan 0x765160: cdecl, [esp+4] = hidden RoutePlanResult* (also returned in eax), [esp+8] = route handle.
 typedef u8*(__cdecl* IcPlanFn)(u8* out, DWORD handle);
 static IcPlanFn g_icPlanOrig;
+// A10 (a10.cpp): IC_Route_Replan 0x765490 has IC_Route_Plan's signature; IC_Route_PlanFromPoint 0x765240 and
+// IC_Route_ReplanFromPosition 0x765550 add the start point as three floats by value ([ebp+0x10..0x18]) [verified disassembly]
+typedef u8*(__cdecl* IcPointFn)(u8* out, DWORD handle, float x, float y, float z);
+static void* g_arOrig[4];  // [kind]: the trampolines of the three collect detours ([0] unused: g_icPlanOrig)
+static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
+    if (!kind) return g_icPlanOrig(out, handle);
+    if (kind == 1) return ((IcPlanFn)g_arOrig[1])(out, handle);
+    return ((IcPointFn)g_arOrig[kind])(out, handle, pt[0], pt[1], pt[2]);
+}
 static void WaitAsyncDone();
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline);
 static LONG __fastcall LockReleaseHook(void* lock, void* edx);  // routegate.cpp
@@ -1175,8 +1204,9 @@ static void G0wStarted(const G0wHold& h) {
     if (g_g0wIn) InterlockedIncrement(&k.g0wJobStartInPass);
 }
 
-// Worker side: runs every queued job, oldest first. Each job: the whole original IC_Route_Plan (start points,
-// Route_PlanCommon, Route_PlanLocked, result mapping) with the starter's FPU state, under +0x918 for the whole job (H6 S3b;
+// Worker side: runs every queued job, oldest first. Each job: the whole original route IC of its kind (IC_Route_Plan, or
+// with A10 Replan / PlanFromPoint / ReplanFromPosition: start points, Route_PlanCommon, Route_PlanLocked, result mapping)
+// with the starter's FPU state, under +0x918 for the whole job (H6 S3b;
 // recursive, so the planner's own acquires nest). Its managed calls go to the owner thread (InvokeHook).
 static void ServeAsync() {
     Ts3nCounters& k = ts3native_counters;
@@ -1217,8 +1247,9 @@ static void ServeAsync() {
         _mm_setcsr(j->mxcsr);
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
-        g_icPlanOrig(j->result, j->handle);
+        CallIc(j->kind, j->result, j->handle, j->pt);
         const LONG us = UsSince(t0);
+        j->us = us;
         SetX87(cw);
         _mm_setcsr(csr);
         LockReleaseHook(j->lock, NULL);
@@ -1460,11 +1491,17 @@ static AsyncJob* JobFor(DWORD handle) {
     return NULL;
 }
 
+// a job's result thrown away (v5 total; A10 kinds also per kind)
+static void NoteDrop(const AsyncJob* j) {
+    InterlockedIncrement(&ts3native_counters.asyncDropped);
+    if (j->kind) InterlockedIncrement(&ts3native_counters.arDropped[j->kind - 1]);
+}
+
 // Owner side: a queued job is taken back; a running one is waited for (its managed calls served); the result is thrown away.
 static void DropJob(AsyncJob* j) {
-    if (InterlockedCompareExchange(&j->state, J_FREE, J_QUEUED) == J_QUEUED) { InterlockedIncrement(&ts3native_counters.asyncDropped); return; }
+    if (InterlockedCompareExchange(&j->state, J_FREE, J_QUEUED) == J_QUEUED) { NoteDrop(j); return; }
     WaitJobDone(j);
-    if (j->state == J_DONE) InterlockedIncrement(&ts3native_counters.asyncDropped);
+    if (j->state == J_DONE) NoteDrop(j);
     InterlockedExchange(&j->state, J_FREE);
 }
 
@@ -1477,9 +1514,13 @@ static void DropAllJobs() {
 
 // v35 (docs/60 §2.3): why a Mode 1 plan ran synchronously on the sim thread. START and READY note the reason for their
 // route; its IC_Route_Plan right after takes it. Codes 1-7 = group 0 (refused), 8-11 = group 1 (queue), else group 2.
-enum { RFB_NOSTART, RFB_NOYIELD, RFB_M1, RFB_RUNNING = RFB_M1 + 6, RFB_QFULL, RFB_INVOKE, RFB_UNSTARTED, RFB_SKIPPED, RFB_UNCOLLECTED };
+// A10 (0.22.0) adds Shadow (Mode 0 refusal), KindMismatch (the job was another IC's) and Active (route being followed).
+enum { RFB_NOSTART, RFB_NOYIELD, RFB_M1, RFB_RUNNING = RFB_M1 + 6, RFB_QFULL, RFB_INVOKE, RFB_UNSTARTED, RFB_SKIPPED, RFB_UNCOLLECTED,
+       RFB_SHADOW, RFB_KIND, RFB_ACTIVE };
 static const char* const kRfbName[] = {"NoStart", "NoYield", "M1NoLock", "M1Busy", "M1Closing", "M1Pending", "M1DirtyIndex",
-                                       "M1FrameOpen", "Running", "QueueFull", "InvokeHook", "Unstarted", "Skipped", "Uncollected"};
+                                       "M1FrameOpen", "Running", "QueueFull", "InvokeHook", "Unstarted", "Skipped", "Uncollected",
+                                       "Shadow", "KindMismatch", "Active"};
+static const char* const kArIcName[4] = {"Plan", "Replan", "PlanFromPoint", "ReplanFromPosition"};
 static DWORD g_rfbHandle;  // sim thread only, like g_collect
 static int g_rfbWhy;
 static DWORD g_rfbMinute, g_rfbLines, g_rfbDropped;  // log rate limit
@@ -1489,107 +1530,188 @@ static u8 RfbRefuse(DWORD handle, int why) {
     g_rfbWhy = why;
     return 0;
 }
-static void RfbNote(int why, LONG ms, const char* entry, DWORD handle, const void* ret) {
+// kind 0 adds to the v35 counters; A10 kinds only log (v35 stays Route.Plan's)
+static void RfbNote(int why, LONG ms, const char* entry, DWORD handle, const void* ret, int kind = 0) {
     Ts3nCounters& k = ts3native_counters;
-    const int g = why >= RFB_NOYIELD && why < RFB_RUNNING ? 0 : why >= RFB_RUNNING && why <= RFB_UNSTARTED ? 1 : 2;
-    InterlockedExchangeAdd(&k.rfbMs[g], ms);
-    InterlockedIncrement(&k.rfbN[g]);
-    const LONG kMsCap = (1 << 23) - 1;  // ms in 23 bits: the packed value stays positive
-    Max(&k.rfbMax, (ms < kMsCap ? ms : kMsCap) << 8 | why);
+    if (!kind) {
+        const int g = why >= RFB_NOYIELD && why < RFB_RUNNING ? 0 : why >= RFB_RUNNING && why <= RFB_UNSTARTED ? 1 : 2;
+        InterlockedExchangeAdd(&k.rfbMs[g], ms);
+        InterlockedIncrement(&k.rfbN[g]);
+        const LONG kMsCap = (1 << 23) - 1;  // ms in 23 bits: the packed value stays positive
+        Max(&k.rfbMax, (ms < kMsCap ? ms : kMsCap) << 8 | why);
+    }
     if (ms < k.rfbLogMs) return;
     const DWORD now = GetTickCount();
     if (now - g_rfbMinute >= 60000) { g_rfbMinute = now; g_rfbLines = 0; }
     if (g_rfbLines >= (DWORD)kRfbLinesPerMin) { g_rfbDropped++; return; }
     g_rfbLines++;
-    Log("route async: sync plan %ld ms, reason %s, entry %s, route %08lX, caller %p (%lu lines rate-limited before)", ms,
-        kRfbName[why], entry, handle, ret, g_rfbDropped);
+    Log("route async: sync plan %ld ms, IC %s, reason %s, entry %s, route %08lX, caller %p (%lu lines rate-limited before)", ms,
+        kArIcName[kind], kRfbName[why], entry, handle, ret, g_rfbDropped);
     g_rfbDropped = 0;
 }
-// IC_Route_Plan on this thread, timed only in Mode 1 with LogFallbackMs set (two QPC reads per sync plan)
-static u8* SyncPlan(u8* out, DWORD handle, int why, const char* entry, const void* ret) {
-    if (!ts3native_counters.rfbLogMs || ts3native_counters.asyncMode != 1) return g_icPlanOrig(out, handle);
+// the route IC on this thread. Plan: timed only in Mode 1 with LogFallbackMs set (two QPC reads per sync plan); A10 kinds:
+// always timed (arSyncUs), logged like Plan's
+static u8* SyncIc(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret) {
+    Ts3nCounters& k = ts3native_counters;
+    if (!kind && (!k.rfbLogMs || k.asyncMode != 1)) return g_icPlanOrig(out, handle);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
-    u8* r = g_icPlanOrig(out, handle);
-    const LONG ms = UsSince(t0) / 1000;
-    if (ms >= kRfbCountMs) RfbNote(why, ms, entry, handle, ret);
+    u8* r = CallIc(kind, out, handle, pt);
+    const LONG us = UsSince(t0), ms = us / 1000;
+    if (kind) {
+        InterlockedExchangeAdd(&k.arSyncUs[kind - 1], us);
+        InterlockedIncrement(&k.arSyncN[kind - 1]);
+        if (!k.rfbLogMs || k.asyncMode != 1) return r;
+    }
+    if (ms >= kRfbCountMs) RfbNote(why, ms, entry, handle, ret, kind);
     return r;
 }
 
-// noinline: P10 swaps this frame's own return slot (selftest calls it directly)
-static __declspec(noinline) u8* __cdecl IcPlanHook(u8* out, DWORD handle) {
-    if (ts3native_counters.asyncMode != 1) DropAllJobs();  // switched off mid-job: no job left without a collector
-    // only the Mono sim thread calls internal calls (the worker calls g_icPlanOrig directly), so g_collect needs no lock
+// A10 tripwires: logged once each with the IC's caller (docs/87 §5)
+static void ArTrip(LONG* n, const char* what, int kind, int jobKind, DWORD handle, const void* ret) {
+    if (InterlockedIncrement(n) == 1)
+        Log("route async: %s: IC %s met job kind %s, route %08lX, caller %p (logged once)", what, kArIcName[kind],
+            jobKind >= 0 ? kArIcName[jobKind] : "none", handle, ret);
+}
+
+// The collect side of every async route IC (IcPlanHook, a10.cpp hooks): hands the stored result over when READY armed it
+// for this route and the job is this IC's (kind, start point), else plans here. Sim thread only.
+static u8* IcCollect(int kind, u8* out, DWORD handle, const float* pt, const void* ret) {
+    Ts3nCounters& k = ts3native_counters;
+    if (k.asyncMode != 1) DropAllJobs();  // switched off mid-job: no job left without a collector
+    // only the Mono sim thread calls internal calls (the worker calls the originals directly), so g_collect needs no lock
     const bool collect = g_collect == handle;
     g_collect = 0;
-    const void* ret = _ReturnAddress();
-    if (g_p10On) P10Enter(0, (DWORD*)_AddressOfReturnAddress());  // P10: tags this IC until it returns (swaps the return slot)
     const int why = g_rfbHandle == handle ? g_rfbWhy : RFB_NOSTART;
     if (g_rfbHandle == handle) g_rfbHandle = 0;
     AsyncJob* j = GetCurrentThreadId() == g_async.owner ? JobFor(handle) : NULL;
     // no job for this route: plan as asked (its Route_PlanLocked waits for a running job first: Lock_Acquire pump)
-    if (!j) return SyncPlan(out, handle, why, "nojob", ret);
+    if (!j) {
+        if (collect && kind) ArTrip(&k.arOrphan, "armed collect without a job", kind, -1, handle, ret);
+        return SyncIc(kind, out, handle, pt, why, "nojob", ret);
+    }
+    // the route's job is another IC's (or another start point): its result is not this call's answer
+    if (j->kind != kind || (kind >= 2 && memcmp(j->pt, pt, sizeof(j->pt)) != 0)) {
+        ArTrip(&k.arMismatch, "kind mismatch", kind, j->kind, handle, ret);
+        DropJob(j);
+        return SyncIc(kind, out, handle, pt, RFB_KIND, "mismatch", ret);
+    }
     // never started: take it back and plan it here
     if (InterlockedCompareExchange(&j->state, J_FREE, J_QUEUED) == J_QUEUED) {
-        InterlockedIncrement(&ts3native_counters.asyncDropped);
-        return SyncPlan(out, handle, RFB_UNSTARTED, "unstarted", ret);
+        NoteDrop(j);
+        return SyncIc(kind, out, handle, pt, RFB_UNSTARTED, "unstarted", ret);
     }
     WaitJobDone(j);  // normally already done (READY said so)
     const bool done = j->state == J_DONE;
     if (done && collect) {
         memcpy(out, j->result, sizeof(j->result));
-        InterlockedIncrement(&ts3native_counters.asyncCollected);
+        InterlockedIncrement(&k.asyncCollected);
+        if (kind) {
+            InterlockedIncrement(&k.arCollected[kind - 1]);
+            InterlockedExchangeAdd(&k.arJobUs[kind - 1], j->us);
+        }
     } else if (done) {
-        InterlockedIncrement(&ts3native_counters.asyncDropped);  // a plan the C# hook did not arm: plan it now, as asked
+        NoteDrop(j);  // a plan the C# hook did not arm: plan it now, as asked
     }
     InterlockedExchange(&j->state, J_FREE);
-    return done && collect ? out : SyncPlan(out, handle, done ? RFB_UNCOLLECTED : RFB_SKIPPED, "job", ret);
+    return done && collect ? out : SyncIc(kind, out, handle, pt, done ? RFB_UNCOLLECTED : RFB_SKIPPED, "job", ret);
 }
 
-static u8 AsyncStart(DWORD handle) {
+// noinline: P10 swaps this frame's own return slot (selftest calls it directly)
+static __declspec(noinline) u8* __cdecl IcPlanHook(u8* out, DWORD handle) {
+    const void* ret = _ReturnAddress();
+    if (g_p10On) P10Enter(0, (DWORD*)_AddressOfReturnAddress());  // P10: tags this IC until it returns (swaps the return slot)
+    return IcCollect(0, out, handle, NULL, ret);
+}
+
+// A10: is the route being followed (Route_IsActive 0x74CFC0 reads route+0x60, set when following starts, cleared by
+// Route_StopFollowingRoute 0x753230 [verified writers])? Locomotion reads such a route every tick, so it is never replanned
+// on the worker [inferred race, never tested]. cdecl(handle), bool in AL; selftest swaps it.
+typedef u8(__cdecl* RouteIsActiveFn)(DWORD handle);
+static RouteIsActiveFn g_routeIsActive = (RouteIsActiveFn)(uintptr_t)0x0074CFC0;
+
+static u8 AsyncRefuse(DWORD handle, int why, int kind, bool total = true) {
+    if (total) InterlockedIncrement(&ts3native_counters.asyncRefused);
+    if (kind) InterlockedIncrement(&ts3native_counters.arRefused[kind - 1]);
+    return RfbRefuse(handle, why);
+}
+
+// kind 0 = Route.Plan's START; kinds 1-3 (A10) also need their collect detour and a route nobody follows; pt = kinds 2-3
+static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL) {
     g_collect = 0;
     g_rfbHandle = 0;
     Ts3nCounters& k = ts3native_counters;
     if (k.asyncMode != 1 || !k.asyncReady) return 0;  // asyncMode is writable at runtime
+    if (kind && !(k.arReady & (1 << (kind - 1)))) return AsyncRefuse(handle, RFB_NOSTART, kind, false);  // that IC not hooked
     // the caller could not sleep (nested native->managed call: its yield would abort the game)
-    if (!CanYield()) { InterlockedIncrement(&k.asyncRefused); return RfbRefuse(handle, RFB_NOYIELD); }
+    if (!CanYield()) return AsyncRefuse(handle, RFB_NOYIELD, kind);
     // H6 M1 (docs/60 §2.4): only a quiet world, and only with the gate enforced (rtsites.cpp); the job's lock comes from there
     void* lock = NULL;
     int m1 = 0;
-    if (!RtM1Allows(&lock, &m1)) { InterlockedIncrement(&k.asyncRefused); return RfbRefuse(handle, RFB_M1 + m1); }
-    AsyncJob* j = JobFor(handle);
-    if (j) {
-        // planned now; READY / plan collects it
-        if (j->state == J_RUNNING) { InterlockedIncrement(&k.asyncRefused); return RfbRefuse(handle, RFB_RUNNING); }
-        DropJob(j);  // the same route again: the older request lost its caller
+    if (!RtM1Allows(&lock, &m1)) return AsyncRefuse(handle, RFB_M1 + m1, kind);
+    if (kind && g_routeIsActive(handle)) {
+        InterlockedIncrement(&k.arActive[kind - 1]);
+        return AsyncRefuse(handle, RFB_ACTIVE, kind);
     }
+    AsyncJob* j = JobFor(handle);
+    // planned now; READY / plan collects it
+    if (j && j->state == J_RUNNING) return AsyncRefuse(handle, RFB_RUNNING, kind);
+    if (kind && k.arMode != 1) {  // A10 Mode 0: every check passed, no side effect
+        InterlockedIncrement(&k.arShadow[kind - 1]);
+        return RfbRefuse(handle, RFB_SHADOW);
+    }
+    if (j) DropJob(j);  // the same route again: the older request lost its caller
     for (int i = 0; i < kJobs && !j; i++) if (g_jobs[i].state == J_FREE) j = &g_jobs[i];
     for (int i = 0; i < kJobs && !j; i++)  // full: reclaim a finished result its Sim never collected (reset)
         if ((g_jobs[i].state == J_DONE || g_jobs[i].state == J_SKIPPED) && GetTickCount() - g_jobs[i].doneTick >= kDoneKeepMs) {
-            if (g_jobs[i].state == J_DONE) InterlockedIncrement(&k.asyncDropped);
+            if (g_jobs[i].state == J_DONE) NoteDrop(&g_jobs[i]);
             j = &g_jobs[i];
         }
-    if (!j) { InterlockedIncrement(&k.asyncQueueFull); InterlockedIncrement(&k.asyncRefused); return RfbRefuse(handle, RFB_QFULL); }
+    if (!j) { InterlockedIncrement(&k.asyncQueueFull); return AsyncRefuse(handle, RFB_QFULL, kind); }
     EnterCriticalSection(&g_workerCs);
     const bool invokeOk = EnsureInvokeHook();  // the jobs' managed calls must come back to this thread
     LeaveCriticalSection(&g_workerCs);
-    if (!invokeOk) return RfbRefuse(handle, RFB_INVOKE);
+    if (!invokeOk) return AsyncRefuse(handle, RFB_INVOKE, kind, false);
     g_async.owner = GetCurrentThreadId();
     j->handle = handle;
     j->seq = ++g_jobSeq;
     j->x87 = GetX87();
     j->mxcsr = _mm_getcsr();
     j->lock = lock;
+    j->kind = kind;
+    if (pt) memcpy(j->pt, pt, sizeof(j->pt));
     InterlockedExchange(&j->state, J_QUEUED);
     LONG queued = 0;
     for (int i = 0; i < kJobs; i++) queued += g_jobs[i].state == J_QUEUED || g_jobs[i].state == J_RUNNING;
     Max(&k.asyncQueueMax, queued);
     InterlockedIncrement(&k.asyncStarted);
+    if (kind) InterlockedIncrement(&k.arStarted[kind - 1]);
     SetEvent(g_asyncReady);
     return 1;
 }
 
+// A10 handshake (ts3fixes RouteBackoff.cs), GetOption2 with bits 58 + 59 (no RouteOption2 names up there; the game answers
+// false, older ts3native builds pass them to the game): kind in bits 56-57. Bit 60 set = POINT: start point component
+// (bits 56-57: 0 x, 1 y, 2 z) as float bits in the low dword, sent before the START of kinds 2-3.
+static const DWORD kArHi = 0x08000000, kArPtHi = 0x10000000, kArKindHi = 0x03000000;
+static DWORD g_arPt[3], g_arPtSet;  // sim thread only
+
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
+    if ((u8)options2 && (optHi & ~(kArKindHi | kArPtHi)) == (kAsyncOptHi | kArHi)) {
+        const int idx = (int)(optHi >> 24) & 3;
+        if (optHi & kArPtHi) {
+            if (idx < 3) { g_arPt[idx] = optLo; g_arPtSet |= 1u << idx; }
+            return 1;
+        }
+        if (ts3native_counters.asyncMode != 1) DropAllJobs();
+        DiscPoll();  // a script-IC point, as Route.Plan's START (docs/84 §2.4)
+        const bool ptOk = idx == 1 || g_arPtSet == 7;  // kinds 2-3: all three components since the last START
+        g_arPtSet = 0;
+        if (!idx || !ptOk) { g_collect = 0; return idx ? AsyncRefuse(handle, RFB_NOSTART, idx, false) : 0; }
+        float pt[3];
+        memcpy(pt, g_arPt, sizeof(pt));
+        return AsyncStart(handle, idx, idx >= 2 ? pt : NULL);
+    }
     if (optLo != 0 || (optHi & ~(kAsyncCancelHi | kNoYieldHi)) != kAsyncOptHi) return g_getOptOrig(handle, optLo, optHi, options2);
     if (optHi & kNoYieldHi) return !CanYield();
     if (ts3native_counters.asyncMode != 1) DropAllJobs();  // switched off mid-job: READY then says "done", Route.Plan plans inline
@@ -1778,6 +1900,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "lotfd.cpp"
 #include "locowin.cpp"
 #include "p10.cpp"
+#include "a10.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -1834,7 +1957,7 @@ static void Run(HMODULE self) {
         if (asyncMode >= 0 && !worker && !(worker = StartWorker())) Log("FAIL route async: worker thread start (err %lu)", GetLastError());
         const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
         keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini), gate);
-        if (asyncMode >= 0 && worker && keepLog) InstallAsync(asyncMode);
+        if (asyncMode >= 0 && worker && keepLog && InstallAsync(asyncMode)) InstallA10(ini);
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
         InstallDiscourage(ini);
         InstallSteerRO(ini);
