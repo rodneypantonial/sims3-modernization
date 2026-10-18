@@ -526,7 +526,11 @@ namespace Ts3Agent
             string mode = a.Str("mode", "realistic").ToLowerInvariant();
             bool fixedMode = mode == "fixed", readOnly = mode == "read"; // read: report only (polling)
             List<object> changed = new List<object>();
-            if (GameUtils.IsInstalled(ProductVersion.EP8))
+            // vacation worlds (France, University...) have no SeasonsManager instance: CurrentSeason throws there
+            bool seasonsLive = GameUtils.IsInstalled(ProductVersion.EP8) && typeof(Sims3.Gameplay.Seasons.SeasonsManager)
+                .GetField("sInstance", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) != null;
+            if (GameUtils.IsInstalled(ProductVersion.EP8) && !seasonsLive) r["seasons"] = "none in this world";
+            if (seasonsLive)
             {
                 if (readOnly) { }
                 else if (fixedMode)
