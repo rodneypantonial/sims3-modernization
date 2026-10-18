@@ -1529,6 +1529,65 @@ Earlier tests still pass: (a)/(b) of §16.9, middle class, unknown class. steerr
 
 **Effort (hours, Claude with Rodney):** ~1.5 h (static reads, model fix, pin handling, tests, docs). Left: rerun `bp-snap-p3b` on 0.29.3 (10 min).
 
+### 16.11 P3-B on 0.30.1: the clone builds, but rebuilds every 1.2 s (0.30.2)
+
+> **Changes 2026-10-19:** new subsection. Live run of `bp-snap-p3b` on 0.30.1 (log of 2026-10-19 06:35), the causes of the rebuilds and of the cost, the 0.30.2 fixes and their offline tests. Ledger: docs/51 §95 (I-94-167 to I-94-172). 0.30.2 was not run in game; counters unchanged (v54); new ini key `ReplayAuditLots`.
+
+**Live result (BP, 10 min)** [verified, report + log]:
+- **Clone:** built, 82 lots, 74,406 footprint blocks, max 42.3 MB. Each build counts about 5,783 children outside their parent's list and 0 to 38 FMEs without a Q.
+- **Audits:** 19,188 lot audits, 0 mismatches (PASS).
+- **Rebuilds:** 486 builds in 600 s, max 258 ms; 872 divergences in 949 syncs.
+- **Records:** STALE 11,712, LOTS (rebase batches) 919; 21,103 records skipped "Q not in the clone", 16,826 applied to a stale lot.
+- **Cost:** cut cost 224 ms/s; P3-B sim cost 55.6 ms/s.
+
+**Where the 134.4 s of cut time went** [verified, counter deltas]:
+
+| Part | Time | ms/s |
+|---|---|---|
+| 486 clone builds | 92.1 s | 153 |
+| lot audits: all 82 lots hashed on the sim every 4th cut, ~97 ms each | 22.8 s | 38 |
+| 919 rebase batches, ~20 ms each, each walking the whole live map for the batch's map order | 18.4 s | 31 |
+| the rest | ~1.1 s | 2 |
+
+Footprint copies (15.0 s) are mostly inside the builds.
+
+**Cause 1, divergence and rebuild: Q-less FMEs had no record** [verified disassembly, matches the log]:
+- **Adds:** a footprint with no lot reaches map M straight from `0x6376D0`. It calls `PathPlanner_AddHangingFootprint 0x636BF0` with lot pointer 0, makes the FME at `0x637809` and inserts it into the map at `0x63787E`.
+- **Removes:** they leave through `LotRouting_RemoveObjectFootprints 0x635700` with lot id 0, called from `0x637931`.
+- **No record:** neither path runs W1 or W2, so the clone never saw these changes. The map count drifted by 1 to 3 (log: entries 126,755 live 126,756, and so on), the next SYNC called it a divergence and the clone was rebuilt. The Q-less count in the build log grows from 0 to 38 over the run, which fits Sims and objects moving off lots.
+
+**Cause 2, STALE storm: W3 is get-or-create** [verified `0x62F8B5..0x62F901`]:
+- **What the function does:** `LotRouting_QuadTreeBuild 0x62F8A0` (lot lo, lot hi, level, create) returns the existing Q of that level. It builds one only when the Q is missing and create is not 0.
+- **Why it fired so often:** `0x6376D0` calls it at `0x637713` with create 1 for every footprint add. 0.30.1 treated each call as a rebuilt tree: STALE, lot marked stale, rebase at the next cut.
+- **Effect:** 11,712 STALE records, 919 batches and the 16,826 "applied to a stale lot" records come from this.
+
+**Cause 3, "Q not in the clone"** [not explained; the next run will log it]. Inserts and removes on a Q that no clone lot holds. The writer also turns each such record into a footprint refresh at the next cut, which forces a batch, and each batch walks the whole map. One explained part: a Q that the create path of `0x62F8A0` really made is unknown until the rebase. Whether the W3 fix removes most of these is not known. 0.30.2 logs the first 8 such records with the Q, its lot id and whether the clone has that lot.
+
+**Fix (0.30.2)** [offline]:
+
+| Part | Change |
+|---|---|
+| W3 | the pre-hook reads the live lot table (bucket `lot % count`, chain `+0x190`) and the lot's Q vector (`+0x74`, level base `+0x40`); only a missing Q with create != 0 on a lot in the table is marked stale |
+| Q-less records | `0x636BF0` with lot pointer 0 (key from the footprint's id slot: `0x806FE0` = `+0x14/+0x18`, `0x6262B0` = ~ the parent's) and `0x635700` with lot id 0 note the key. At the cut, before any batch (a batch re-chains the map to live order), each noted key's live Q-less nodes go to the consumer in chain order with fresh footprint copies (record type 0, `RP_NOQ`, counted in `rpRec[0]` / `rpApplied[0]`). The consumer swaps its Q-less nodes of that key for them. A footprint whose id slot is neither target resyncs every Q-less node once. Shortcut: equal-key order within a bucket follows `RpMapAdd`, not the game's insert. The SYNC count is exact. |
+| Audit cost | `[RouteSnap] ReplayAuditLots` (default 2): lots hashed per audit cut, rotating through the table (0 = all, the old way); the consumer checks the live lot count separately. At 2 lots and every 4th cut, a 10-min BP run still gets ~700 lot audits (gate >= 200). |
+| Diagnostics | first 8 "Q not in the clone" records logged (Q, lot id, whether the clone has the lot) |
+
+**Checks [offline]:**
+- **selftest (e):** a W3 get of an existing Q, a missing Q without create, a lot not in the table and an out-of-range level each give no STALE; a missing Q with create gives one.
+- **selftest (f):** 400 steps mixed with the random writer steps; 206 Q-less adds and 171 removes through the two sites. 368 `RP_NOQ` records, 0 divergences, 0 rebuilds, map counts equal.
+- **selftest (g):** 2 lots per audit cut, rotating, 80 audits in 40 cuts, equal.
+- **Fake world W3 step:** now models get-or-create (a get, or Q removed then created). The main replay test still sees STALE records, rebases and skips.
+- **Other checks:** steerro-test K1 seeds 1-2 and 2-3 x 3000 equal (1,507 / 1,478 cuts); `hook-sites.ts --check` (0 not in docs/68, the two id-slot constants added to the P3-B row); `snap-audit-report.ts --self-check`; `selftest ok`.
+
+**Expected on the next run [inferred]:**
+- **Builds:** one at load, plus one per world change.
+- **Batches:** STALE and batches only where a level Q is really created or a lot graph is built.
+- **Cut cost:** about 0.8 ms per cut plus ~2.4 ms per audit cut, so roughly 3 ms/s at BP's 2.4 cuts/s, still over G3's 2 ms/s. The tiles are ~2.8 ms/s of the old figure; with `ReplayAuditLots=1` and the lazy tile rebuild (§21.5) it would fit.
+- **Sim cost:** copies at INS (~0.24 ms/s) plus rebases.
+- **Open:** if "Q not in the clone" stays high, the batches stay too (each one a whole-map walk); the new log lines say which Qs.
+
+**Effort (hours, Claude with Rodney):** ~2 h (counter split, static reads of `0x62F8A0` / `0x6376D0` / `0x637900` / `0x635700`, three fixes, tests, docs). Left: one 10-min run.
+
 ### 18.7 Door replay key and capture checks (2026-10-18)
 
 > **Changes 2026-10-18:** new subsection of §18 (P4 part A; §18.1 to §18.6 come with the P4 part A commit `4879cba`). Static only: capstone over `game-copy/bin/TS3W.exe` (Steam 1.67) and a read of `p4.cpp` at `4879cba`. No game run, no code change. Answers §18.5 risk 1 (I-94-103) and checks I-94-100 to I-94-102. Ledger: docs/51 §78 (I-94-140 to I-94-147).

@@ -6116,6 +6116,7 @@ static void TestSnapReplay() {
         RfTeardown();
         assert(g_rpBytes == 0 && k.rpFps == 0);
     }
+    printf("replay totals: ins %ld rem applied %ld rebased %ld gc %ld stale %ld skips %ld/%ld audits %ld ensure %ld syncs %ld\n", k.rpRec[RP_INS], k.rpApplied[RP_REM], k.rpRebaseLots, k.rpGcFreed, k.rpRec[RP_STALE], k.rpSkip[RPS_NOQ], k.rpSkip[RPS_STALE], k.rpAudits, g_rfEnsure, k.rpSyncs);
     assert(k.rpRec[RP_INS] > 1000 && k.rpApplied[RP_REM] > 500 && k.rpRebaseLots > 0 && k.rpGcFreed > 0 && k.rpRec[RP_STALE] > 0 &&
            k.rpSkip[RPS_NOQ] + k.rpSkip[RPS_STALE] > 0 && k.rpAudits > 1000 && g_rfEnsure > 0 && k.rpSyncs > 0);
     // the consumer thread: the same sequences drained by RpThread (lock taken through g_spAcq), audits equal
@@ -6352,6 +6353,89 @@ static void TestSnapReplay() {
         assert(g_rpBytes == 0 && k.rpFps == 0);
     }
     printf("snap replay: a child outside its parent's list gets its own block (parent pinned); a map FME without a Q is copied\n");
+    // 0.30.2 (BP on 0.30.1: 486 builds, 872 divergences, 919 rebases in 10 min): (e) W3 = QuadTreeBuild 0x62F8A0 is get-or-
+    // create: a get of an existing Q, a missing Q without create, a lot not in the table: no STALE; a missing Q with create:
+    // STALE. (f) Q-less map FMEs added (0x636BF0 with lot 0, then the map insert) and removed (0x635700 with lot 0) between
+    // cuts, mixed with the random steps: the clone follows through RP_NOQ, no divergence, no rebuild
+    {
+        int iGrid = -1, iLotRem = -1;
+        for (int i = 0; i < SN_N; i++) {
+            if (kSn[i].leaf == SL_GRIDADD) iGrid = i;
+            if (kSn[i].leaf == SL_LOTREMOVEFP) iLotRem = i;
+        }
+        assert(iGrid >= 0 && iLotRem >= 0 && kSn[2].leaf == SL_W3);
+        RfSetup(16);
+        RfCut();
+        const LONG st0 = k.rpRec[RP_STALE];
+        const DWORD lot0 = *(DWORD*)g_rf.lots[0];
+        auto w3 = [](DWORD lo, DWORD level, DWORD create) {
+            DWORD* s = RfSlot();
+            s[1] = lo, s[2] = 0, s[3] = level, s[4] = create;
+            SnEnter(2, s);
+        };
+        w3(lot0, 0, 1), w3(lot0, 0, 0), w3(lot0, 9, 0), w3(0xDEAD, 0, 1), w3(lot0, 13, 1);
+        assert(k.rpRec[RP_STALE] == st0);
+        w3(lot0, 9, 1);  // level 9 has no Q: built
+        assert(k.rpRec[RP_STALE] == st0 + 1);
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+
+        RfSetup(17);
+        RfCut();
+        const LONG mis0 = k.rpMis, dv0 = k.rpDiverge, ep0 = k.rpEpochs, nq0 = k.rpApplied[0];
+        int adds = 0, rems = 0;
+        for (int i = 0; i < 400; i++) {
+            if (RfRnd(3) == 0) RfStep();
+            u8* fp = g_rf.fps[RfRnd(g_rf.nFps)];
+            const DWORD lo = *(DWORD*)(fp + 0x14), hi = *(DWORD*)(fp + 0x18);
+            DWORD* sl = RfSlot();
+            if (RfRnd(2)) {  // add: 0x636BF0 (fp, lot 0), then the Q-less FME into the map
+                sl[1] = (DWORD)(uintptr_t)fp, sl[2] = 0;
+                SnEnter(iGrid, sl);
+                u8* f = (u8*)g_rpFmePool(0x14, 0, 0, 0, 0, 0);
+                memset(f, 0, 0x14);
+                *(DWORD*)f = (DWORD)(uintptr_t)g_rfFmeVt;
+                *(u8**)(f + 8) = fp, (*(LONG*)(fp + 8))++;
+                RfMapIns(g_rf.m, lo, hi, f);
+                adds++;
+            } else {  // remove: 0x635700 (lot 0, key), the key's Q-less nodes go
+                sl[1] = 0, sl[2] = 0, sl[3] = lo, sl[4] = hi;
+                SnEnter(iLotRem, sl);
+                u8* m = g_rf.m;
+                const DWORD nb = *(DWORD*)(m + 8);
+                for (DWORD* at = nb > 1 ? &(*(DWORD**)(m + 4))[lo % nb] : NULL; at && *at;) {
+                    u8* nd = (u8*)(uintptr_t)*at;
+                    const u8* f = RpP(nd + 8);
+                    if (RpD(nd) == lo && RpD(nd + 4) == hi && f && !RpD(f + 0xC)) {
+                        *at = *(DWORD*)(nd + 0x10);
+                        RfMapNodeFree(m, NULL, nd);
+                        (*(DWORD*)(m + 0xC))--;
+                        rems++;
+                    } else at = (DWORD*)(nd + 0x10);
+                }
+            }
+            if (RfRnd(4) == 0) RfCut();
+            if (k.rpDiverge != dv0) printf("Q-less step %d (op %lu): %ld divergences\n", i, g_rfOp, k.rpDiverge - dv0);
+            assert(k.rpMis == mis0 && k.rpFaults == 0 && k.rpDiverge == dv0);
+        }
+        RfCut();
+        assert(k.rpMis == mis0 && k.rpDiverge == dv0 && k.rpApplied[0] > nq0 && adds > 50 && rems > 0);
+        assert(RpD(g_rpClone->m + 0xC) == RpD(g_rf.m + 0xC));
+        const LONG rebuilt = k.rpEpochs - ep0;
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+        RfSetup(18);  // (g) ReplayAuditLots: 2 lots per audit cut, rotating, still equal
+        g_rpAuditLots = 2;
+        RfCut();
+        const LONG au0 = k.rpAudits, mis1 = k.rpMis;
+        for (int i = 0; i < 40; i++) { RfStep(); RfCut(); }
+        assert(k.rpAudits - au0 == 80 && k.rpMis == mis1);
+        g_rpAuditLots = 0;
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+        printf("snap replay: W3 get-or-create (no STALE for a get); %d Q-less adds, %d removes followed by RP_NOQ (%ld records), "
+               "0 divergences, %ld rebuilds\n", adds, rems, k.rpApplied[0] - nq0, rebuilt);
+    }
     {  // the middle class 0x1020AE8 (LotEdgeFootprint, PolygonFootprint; 0.29.0 left it out): 0x40 bytes with a polygon cache
         const RpCls* m = RpClass(0x1020AE8);
         assert(g_rpCls == kRpClsGame && m && m->size == 0x40 && m->cache && !m->child);
