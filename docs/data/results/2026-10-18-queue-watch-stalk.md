@@ -1,0 +1,14 @@
+# Queue watch-stalk 2026-10-18
+
+Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). Rows: `probe-out/queue/watch-stalk-2026-10-18.jsonl`.
+
+## 2026-10-18T13:38 UTC, build b63ea49, jobs bp-watch-stalk
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| bp-watch-stalk | 13:38 (21:38) | 9.3 | PASS | PASS: profile 6 min, seed 12345 (rng-compare.ts) | 0 | 2215.2/1847.9/1500.9 -> 2351/1952.8/1349.8 | - | docs/113 / docs/51 §53: docs/101 U10, U1, U3 by read-only Frida (tools/frida/watch-stalk.js), no native change. 3 min watch: up to 4 live routes at a time with a 4-byte rw hardware watchpoint on route+0x1F4 on every game thread (routes taken after the IC_Route_Replan / ReplanFromPosition increments; 40 routes max, 30 s each). Then 3 min stalk: Route_PlanLocked on the sim thread followed by Stalker |
+
+## 2026-10-18T13:47 UTC, build b40b793, jobs ip-watch-stalk
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
