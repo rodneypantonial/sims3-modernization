@@ -13,3 +13,4 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-snap-probe | 09:47 (17:47) | 13.4 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2225/1850.3/1516.9 -> 2500.8/2185.1/1078.1 | asyncStarted +14475, asyncRefused +50, asyncCollected +14473, asyncUs +82482141, asyncMaxUs +196387, asyncPumpUs +48051889, asyncPumpWaits +9138, asyncRefusedM1Pending +49, asyncBackoffs +12, asyncQueueFull +1, asyncQueueMax +5 | docs/94 §7: [ProbeSnap] indirect call/jmp targets of the routing closure (0.23.0, counters v43), env-on settings (async + job queue + D), BP Spring, seeded; after: node tools/harness/snap-report.ts <row.nativeLog>; pass = vcReady 1, vcFaults 0, no crash, vcHits / 600 s within the overhead budget |
