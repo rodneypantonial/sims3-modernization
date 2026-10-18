@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
@@ -17,6 +19,7 @@ namespace Ts3Agent
         {
             Dispatcher.Register("crowd_go", CrowdGo);
             Dispatcher.Register("kill_sim", KillSim);
+            Dispatcher.Register("zombies", Zombies);
         }
 
         // Point for {to}: "pond" = representative point of the world pond nearest the Sim; "ocean" = 10 m into the sea
@@ -43,16 +46,24 @@ namespace Ts3Agent
             }
             if (to == "far")
             {
-                foreach (Lot l in LotManager.AllLots)
-                {
-                    if (l == null || !l.IsCommunityLot || l.IsWorldLot) continue;
-                    Vector3 c = l.GetCenterPosition();
-                    float d = (c - s.Position).LengthSqr();
-                    if (d > best) { best = d; pos = c; }
-                }
-                return pos;
+                Lot far = FarLot(s);
+                return far != null ? far.GetCenterPosition() : pos;
             }
             throw new McpException("to must be pond, ocean or far");
+        }
+
+        // The community lot (not the world lot) farthest from the Sim; null when the world has none.
+        static Lot FarLot(Sim s)
+        {
+            Lot far = null;
+            float best = -1f;
+            foreach (Lot l in LotManager.AllLots)
+            {
+                if (l == null || !l.IsCommunityLot || l.IsWorldLot) continue;
+                float d = (l.GetCenterPosition() - s.Position).LengthSqr();
+                if (d > best) { best = d; far = l; }
+            }
+            return far;
         }
 
         static Vector3 SeaPoint(Sim s)
@@ -103,14 +114,8 @@ namespace Ts3Agent
         {
             RequireLive();
             Sim me = Util.ActiveSim();
-            Vector3 pos;
-            if (a.Has("target"))
-            {
-                GameObject t = FindTarget(a, "target");
-                pos = t is Lot ? ((Lot)t).GetCenterPosition() : t.Position;
-            }
-            else if (a.Has("to")) pos = RequireRarePoint(me, a.Str("to"));
-            else pos = new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
+            Vector3 pos = WalkGoal(a, me);
+            if (pos == Vector3.Invalid) throw new McpException("give target, to or x,z");
             List<Sim> crowd = SpawnedInWorld();
             if (a.Bool("household", false) && Household.ActiveHousehold != null)
                 foreach (Sim s in Household.ActiveHousehold.AllActors) if (!crowd.Contains(s)) crowd.Add(s);
@@ -153,6 +158,67 @@ namespace Ts3Agent
             r["routing"] = routing;
             r["death"] = dt.ToString();
             r["killed"] = victim.Kill(dt);
+            return r;
+        }
+
+        // Destination of a walk for commands that take {target | to | x,z}; Vector3.Invalid when none is given.
+        static Vector3 WalkGoal(Args a, Sim me)
+        {
+            if (a.Has("target"))
+            {
+                GameObject t = FindTarget(a, "target");
+                return t is Lot ? ((Lot)t).GetCenterPosition() : t.Position;
+            }
+            if (a.Has("to")) return RequireRarePoint(me, a.Str("to"));
+            if (a.Has("x")) return new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
+            return Vector3.Invalid;
+        }
+
+        // zombies {spawn?: 0, spawned?: false, target | to | x,z?}: Supernatural full-moon zombies on demand (docs/117).
+        // spawn: n townies that pass the game's own LunarCycleManager.IsZombifiable are instantiated on the active Sim's lot
+        // and get Sim.BeReanimatedSolo at CriticalNPCBehavior, as LunarCycleManager.PossiblySpawnZombie does without its 20%
+        // roll (grave-rise animation, Zombie transformation buff). spawned: every spawn_sims Sim gets the Zombie buff
+        // (Origin.FromFullMoon, what TriggerLunarEvents gives its two picks). With a goal every zombie then gets a Go Here
+        // there. Our zombies are not in the game's sunrise list: they stay zombies until the game ends.
+        static object Zombies(Args a)
+        {
+            RequireLive();
+            Sim me = Util.ActiveSim();
+            List<Sim> zs = new List<Sim>();
+            List<object> names = new List<object>();
+            int n = (int)a.Long("spawn", 0);
+            if (n > 0)
+            {
+                MethodInfo ok = typeof(Sims3.Gameplay.Controllers.LunarCycleManager).GetMethod("IsZombifiable", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+                if (ok == null) throw new McpException("LunarCycleManager.IsZombifiable not found");
+                foreach (SimDescription sd in Household.AllTownieSimDescriptions())
+                {
+                    if (zs.Count >= n) break;
+                    if (sd == null || (sd.CreatedSim != null && !sd.CreatedSim.InWorld) || !(bool)ok.Invoke(null, new object[] { sd })) continue;
+                    Sim z = sd.CreatedSim ?? sd.Instantiate(me.LotCurrent);
+                    if (z == null) continue;
+                    InteractionInstance ii = Sim.BeReanimatedSolo.Singleton.CreateInstance(z, z,
+                        new InteractionPriority(InteractionPriorityLevel.CriticalNPCBehavior), false, false);
+                    z.InteractionQueue.AddNext(ii);
+                    zs.Add(z); names.Add(z.FullName + " (risen)");
+                }
+            }
+            if (a.Bool("spawned", false))
+                foreach (Sim s in SpawnedInWorld())
+                {
+                    bool added = s.BuffManager != null && s.BuffManager.AddElement(BuffNames.Zombie, Origin.FromFullMoon);
+                    if (added) zs.Add(s);
+                    names.Add(s.FullName + (added ? " (buff)" : " (buff refused)"));
+                }
+            if (zs.Count == 0) throw new McpException("no zombie made: spawn n (needs zombifiable townies) or spawned: true after spawn_sims");
+            Vector3 goal = WalkGoal(a, me);
+            int walking = 0;
+            if (goal != Vector3.Invalid)
+                foreach (Sim z in zs)
+                    try { QueueGoHere(z, goal); walking++; } catch (Exception e) { names.Add(z.FullName + ": " + e.Message); }
+            Dictionary<string, object> r = Util.Obj();
+            r["zombies"] = names;
+            r["walking"] = walking;
             return r;
         }
     }

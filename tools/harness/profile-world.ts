@@ -27,6 +27,9 @@
 // --f4b: also run tools/frida/f4b-reads.js (docs/99 §12.6: CopyNodes node y / +0x20 / path length, path slot +0x100 prepends, agent
 // y vs terrain) from the window start, into <tag>-f4b.json (f4b-report.ts) and <tag>-f4b.log; the stack samplers are skipped
 // (its terrain call runs on the sim thread).
+// --travel WORLD: before anything else, travel there with save-matrix.ts --cases travel --to WORLD --stay (university, future,
+// or a vacation world: france | china | egypt; the trip code and its fail-fast checks are save-matrix's; it saves the loaded
+// save as a Matrix-* copy first) and run the window in the destination world (docs/117 §2.11). A failed trip fails the run.
 // Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,mainstack.jsonl,stuck.json,houseboats.json,
 // rng.json (seed reply, sim minutes at window start and end), activity.jsonl (every Sim's interaction per 30 s check; rng-compare.ts)}.
 import { spawn } from 'node:child_process';
@@ -39,7 +42,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, 'no-env': { type: 'boolean' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, 'no-env': { type: 'boolean' }, travel: { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -57,6 +60,12 @@ const ag = async (cmd: string, args?: object): Promise<any> => {
   try { return await get(`agent?${q}`); } catch (e) { return { ok: false, error: String(e) }; }
 };
 
+if (values.travel) {
+  if (!/^[a-z]+$/i.test(values.travel)) throw new Error('--travel must be a world name (university, future, france, china, egypt)');
+  console.log(`${stamp()} travel to ${values.travel} (save-matrix.ts --stay)`);
+  const code = await new Promise<number | null>(res => spawn(process.execPath, [join(ROOT, 'tools', 'harness', 'save-matrix.ts'), '--cases', 'travel', '--to', values.travel!, '--stay'], { stdio: 'inherit' }).on('exit', res));
+  if (code !== 0) throw new Error(`travel to ${values.travel} failed: save-matrix.ts exit ${code}`);
+}
 const st = await ag('game_state');
 if (st.result?.sub_state !== 'LiveModeState') throw new Error(`not in live mode: ${JSON.stringify(st)}`);
 console.log(`${stamp()} ${values.tag}: ${JSON.stringify(st.result)}`);

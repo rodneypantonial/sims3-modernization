@@ -1,6 +1,8 @@
 // Save-safety test matrix: proves the save-path fixes write the same save as the game, in one load, before a release.
 //   node tools/harness/save-matrix.ts [--cases control,identical,...] [--travel] [--to france|university|future] [--direct] [--case-timeout 900]
 //   --direct: university / future skip the queued trip interaction (agent `direct: true`); default the real queued trip
+//   --stay: travel case only goes out and stays (no save away, no trip back) and leaves the save fixes as they are; for
+//     profile-world.ts --travel, which runs a repro in the destination world after this exits (docs/117 §2.11)
 //   node tools/harness/save-matrix.ts --list            cases and what each checks
 //   node tools/harness/save-matrix.ts --reload-check    second half of case `reload`, after loading its ON save (printed commands)
 //   node tools/harness/save-matrix.ts --reload-check --off   same for its OFF save in a second load; the later check compares both
@@ -22,7 +24,7 @@ import { GUARD_MS, stallGuard } from './game-alive.ts';
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
-  to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
+  to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   port: { type: 'string', default: '47891' },
 } });
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -702,14 +704,14 @@ const CASES: Case[] = [
     return { fixes, saves: [a, s], checks: [...missingCheck(fixes, [...FIXES]), ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
   { id: 'travel', optIn: true, timeoutS: 3600, desc: 'fixes on: vacation (travel save), save in the vacation world, travel home (travel save), save at home', run: async () => {
-    const fixes = await setFixes(allOn);
+    const fixes = values.stay ? {} : await setFixes(allOn); // --stay: the trip is a means, fixes as the job's ini set them
     // the travel saves go to the game's current file; the loaded save may still be it, so never travel from a Baseline-*
     const start = String(st.result.save_name ?? '');
     if (/^baseline-/i.test(start)) return { fixes, saves: [], checks: [{ name: 'start save', status: 'fail', why: `${start} is a Baseline-* save: the travel saves could overwrite it; load a copy (e.g. a Matrix-* save) first` }] };
     const startDir = join(SAVES, `${start.replace(/.sims3$/, '')}.sims3`), startM = existsSync(startDir) ? statSync(startDir).mtimeMs : 0;
     const s0 = await save('travel-start'); // save-as: makes a Matrix-* save the current one
     // only fixes this game has: a fix its startup probe refused (cachedreflection, 2026-10-16) is listed, not failed
-    const checks = [...availableCheck(fixes), ...saveChecks(s0)];
+    const checks = [...(values.stay ? [] : availableCheck(fixes)), ...saveChecks(s0)];
     if (!s0.ok) return { fixes, saves: [s0], checks };
     const home = (await ag('travel_state')).result?.world;
     await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
@@ -727,6 +729,7 @@ const CASES: Case[] = [
       // autonomy off for the travellers only: University / future take the active Sim alone, a vacation the household
       const out = await enterWorld(trip[0], trip[1], home, uni || fut ? 'active' : 'household');
       checks.push(...travelSaveChecks('trip out', out.travelEvs));
+      if (values.stay) { checks.push({ name: 'stay', status: 'info', why: `staying in ${out.world} (--stay)` }); return { fixes, saves, checks }; }
       const s1 = await save('travel-away'); saves.push(s1); checks.push(...saveChecks(s1));
       leg = 'trip back';
       const back = await enterWorld('travel_home', {}, out.world, 'household'); // away, the household is the travellers

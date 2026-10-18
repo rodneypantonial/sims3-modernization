@@ -423,6 +423,12 @@ namespace Ts3Agent
         static Lot FindLotByName(string name)
         {
             if (string.Equals(name, "home", StringComparison.OrdinalIgnoreCase)) return HomeLot();
+            if (string.Equals(name, "far", StringComparison.OrdinalIgnoreCase))  // farthest community lot from the active Sim (docs/117)
+            {
+                Lot far = FarLot(Util.ActiveSim());
+                if (far == null) throw new McpException("no community lot in this world");
+                return far;
+            }
             Lot partial = null;
             foreach (Lot l in LotManager.AllLots)
             {
@@ -434,7 +440,7 @@ namespace Ts3Agent
             return partial;
         }
 
-        // sim_visit_lot {sim, lot}: the game's own visit interaction (VisitCommunityLot for community lots, VisitLot for
+        // sim_visit_lot {sim, lot} (lot "home", "far" or a name): the game's own visit interaction (VisitCommunityLot for community lots, VisitLot for
         // homes), autonomous priority like a townie's own choice; triggers the lot-visit shortcuts on demand.
         static object SimVisitLot(Args a)
         {
@@ -443,6 +449,14 @@ namespace Ts3Agent
             InteractionDefinition def = lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
             InteractionInstance i = def.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.Autonomous), true, true);
             Dictionary<string, object> r = Util.Obj();
+            // vehicle: true reserves the own_vehicle object ("@vehicle"), as CarOwnable.VisitCommunityLot does before its visit
+            if (a.Bool("vehicle", false))
+            {
+                Sims3.Gameplay.Objects.Vehicles.Vehicle v = sVehicle as Sims3.Gameplay.Objects.Vehicles.Vehicle;
+                if (v == null) throw new McpException("no vehicle: own_vehicle first");
+                s.SetReservedVehicle(v);
+                r["vehicle"] = Util.ObjectName(v);
+            }
             r["queued"] = s.InteractionQueue.Add(i);
             r["lot"] = lot.Name;
             r["interaction"] = def.GetType().DeclaringType != null ? def.GetType().DeclaringType.Name : def.GetType().Name;

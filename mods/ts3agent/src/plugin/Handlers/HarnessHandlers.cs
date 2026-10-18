@@ -28,6 +28,7 @@ namespace Ts3Agent
             Dispatcher.Register("houseboats", Houseboats);
             RegisterRepro();
             RegisterRare();
+            RegisterRareVehicles();
             RegisterCas();
             RegisterContent();
             RegisterLabels();
