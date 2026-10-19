@@ -1760,3 +1760,15 @@ Same columns as §3. Capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67), the jo
 | I-67-18 | 67 §10 | In this run the clone's `0x61EE20` freed live `+0x34` inner buffers before the fault | the room's live state at the cut | — | only if the room had been built and then reset by `0x630F70` | — | inferred (mechanism verified, occurrence unknown) |
 | I-94-250 | 94 §21.13.2 | `0x630F70` clears only the room's built byte and the lot's `+0x8C`; the room's `+0x24` / `+0x34` lists keep the last build's buffers | disassembly `0x630F70..0x631003` | — | as stated | — | verified |
 | I-94-251 | 94 §21.13.2 | No clone-run writer touches room `+4` / `+0x14` (portal vectors) except `LotGraph_Build`, which is a D4 stop in a clone run | caller scan of the room destroy `0x621D20` and copy `0x6223C0` in the clone run's closure | — | only the lot build path | — | inferred (not scanned) |
+
+## 115. Additions 2026-10-19 (docs/94 §16.14, P3-B on 0.32.4: shared footprint copies refreshed in place, one pending epoch)
+
+Same columns as §3. The 0.32.4 `bp-snap-p3b` native dump and log of 2026-10-19, the code of `replay.cpp`, and the offline checks of 0.32.8. Nothing of 0.32.8 was run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-260 | 94 §16.14 | The 0.32.4 lot mismatches (fewer clone tree entries, equal map counts) came from a reused clone copy with stale state, no longer refreshed since the consumer stopped recording its own applies | 0.32.8 run: 0 mismatches | `bp-snap-p3b` | 0 mismatches | mismatches remain = read the new Q / footprint lines | inferred (selftest (j) reproduces the shape) |
+| I-94-261 | 94 §16.14 | Before 0.32.1, the self-records' footprint refreshes hid the stale copies (0 mismatches on 0.31.6) | compare 0.31.6 (0 in 798) with 0.32.1 / 0.32.4 (5 / 6) | the run logs | as stated | — | inferred |
+| I-94-262 | 94 §16.14 | The 126 MB clone memory of 0.32.4 was up to three ~40 MB clones alive while rebuilds outran the consumer | 0.32.8 run: `rpKBMax` near two clones (≤ ~85 MB) | `bp-snap-p3b` | max ≤ ~85 MB | higher = look at retired blocks | inferred |
+| I-94-263 | 94 §16.14 | Retired blocks do not accumulate: freed once no FME holds them | selftest (k): 20,000 steps, memory flat | selftest | flat | — | verified offline |
+| I-94-264 | 94 §16.14 | The resync failures on child FMEs share the stale-copy cause | 0.32.8 run: no `map resync failed` lines | `bp-snap-p3b` | none | a line names class and copy kind | open |
