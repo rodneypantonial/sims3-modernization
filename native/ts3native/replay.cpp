@@ -981,6 +981,16 @@ static volatile LONG g_rpOn, g_rpNeedEpoch;
 static volatile LONG g_rpStale;
 static int g_rpSoftRun;  // consumer
 static const int kRpSoftMax = 3;
+// 0.35.5 (docs/94 §21.20): kRpSoftMax counted every failed batch, but a force only reaches the batch of the NEXT cut. With
+// the consumer behind (BP lag up to 756 records), the batches already cut before the force miss the same lot again and used
+// the tries up (BP 76, IP 21 rebuilds of ~170 ms in a sim cut, "soft tries used up"); so did a new unrecorded change on a lot
+// rebased since. Now only a miss on a lot this very batch rebased counts as a try (kRpSoftMax); a miss on a lot whose force
+// is still pending (g_rpSoftPend) is in flight (not forced again), any other one is fresh (forced); a failed batch without
+// such a lot counts in g_rpSoftFresh (kRpSoftFreshMax in a row, then the rebuild as before). The clone stays stale (P4 refuses) until the whole map matches.
+static u64 g_rpSoftPend[64];  // lots forced by a soft resync, not yet in an applied batch (consumer; the sim reads them under the ring lock)
+static int g_rpNSoftPend;
+static int g_rpSoftFresh;  // consumer
+static const int kRpSoftFreshMax = 32;
 // what asked for the next clone rebuild (0.31.4, log only): the source line in replay.cpp, negative for p4clone.cpp
 static volatile LONG g_rpEpochWhy;
 #define RP_NEED_EPOCH() (g_rpEpochWhy = __LINE__, g_rpNeedEpoch = 1)
@@ -1140,8 +1150,17 @@ static u64 RpSig(const u8* node) {
     return h;
 }
 
+static u64 RpQSig(const u8* node) {  // 0.35.5: the Q vector +0x74 alone (what a shell-only rebase would keep)
+    u64 h = 0xCBF29CE484222325ull;
+    __try {
+        const u8* b = RpP(node + 0x10 + 0x74);
+        const u8* e = RpP(node + 0x10 + 0x78);
+        for (const u8* p = b; p && p < e && p < b + 64; p += 4) h = RpMix(h, RpD(p));
+    } __except (EXCEPTION_EXECUTE_HANDLER) { h = 0; }
+    return h;
+}
 // --- the sim's mirror of what the clone was built from (sim thread only) ---
-struct RpMirror { u64 key, sig; };
+struct RpMirror { u64 key, sig, qsig; };  // qsig: the lot's Q pointer list only (rpRebaseQSame)
 static RpMirror g_rpMir[kRpMaxLots];
 static int g_rpNMir;
 static u8* g_rpSimP;                 // the clone's P (stable until the next epoch); rebase shells point their Qs at it
@@ -1187,7 +1206,7 @@ static void RpMirrorSet(const RpLiveLot* live, int n) {
     g_rpNMir = 0;
     RpTabFree(g_rpKnownQ);
     for (int i = 0; i < n && g_rpNMir < kRpMaxLots; i++) {
-        g_rpMir[g_rpNMir++] = {live[i].key, RpSig(live[i].node)};
+        g_rpMir[g_rpNMir++] = {live[i].key, RpSig(live[i].node), RpQSig(live[i].node)};
         if (RpIsEx(live[i].key)) continue;
         __try {
             const u8* g = live[i].node + 0x10;
@@ -1591,6 +1610,9 @@ static void RpCut(const u8* world) {
         while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
         nForce = g_rpNForce, all = g_rpForceAll != 0, nUnk = g_rpNUnk, unkAll = g_rpUnkAll != 0;
         memcpy(force, g_rpForce, nForce * 8);
+        u64 softP[64];  // the soft resync's share of the forces (counted only)
+        const int nSoftP = g_rpNSoftPend;
+        memcpy(softP, g_rpSoftPend, nSoftP * 8);
         memcpy(unk, g_rpUnk, nUnk * 8);
         DWORD badQ[16];
         const int nBad = g_rpNBadQ;
@@ -1619,14 +1641,22 @@ static void RpCut(const u8* world) {
         for (int i = 0; i < n; i++) {
             if (g_rpNEx && RpIsEx(g_rpLive[i].key)) { nExLive++; continue; }
             const RpMirror* m = RpMirrorFind(g_rpLive[i].key);
-            bool f = all || !m || m->sig != RpSig(g_rpLive[i].node);
+            bool f = all;
             for (int j = 0; !f && j < nForce; j++) f = force[j] == g_rpLive[i].key;
-            if (f) set[ns++] = g_rpLive[i];
+            int why = 0;  // rpRebaseWhy (0.35.5): forced (by a write or a soft resync), signature, new
+            if (f) {
+                for (int j = 0; j < nSoftP; j++) if (softP[j] == g_rpLive[i].key) why = 1;
+            } else if (!m) f = true, why = 3;
+            else if (m->sig != RpSig(g_rpLive[i].node)) {
+                f = true, why = 2;
+                if (m->qsig == RpQSig(g_rpLive[i].node)) k.rpRebaseQSame++;
+            }
+            if (f) set[ns++] = g_rpLive[i], k.rpRebaseWhy[why]++;
         }
         for (int i = 0; i < g_rpNMir; i++) {
             int j = 0;
             while (j < n && g_rpLive[j].key != g_rpMir[i].key) j++;
-            if (j == n) gone[ng++] = g_rpMir[i].key;
+            if (j == n) gone[ng++] = g_rpMir[i].key, k.rpRebaseWhy[3]++;
         }
         if (ns || ng || nUnk) {
             LARGE_INTEGER t0;
@@ -2043,27 +2073,51 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
     RpOldGc(c);
     u64 soft[16];
     int nSoft = 0;
+    Ts3nCounters& k = ts3native_counters;
+    // this batch's lots leave the pending soft forces (it carries them as they were at its cut)
+    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+    for (int i = 0; i < b->n; i++)
+        for (int j = 0; j < g_rpNSoftPend; j++)
+            if (g_rpSoftPend[j] == b->lots[i].key) { g_rpSoftPend[j--] = g_rpSoftPend[--g_rpNSoftPend]; }
+    InterlockedExchange(&g_rpRingLock, 0);
     if (!RpMapResync(c, b, soft, &nSoft)) {  // the SYNC after it then reports a count difference too
-        ts3native_counters.rpDiverge++;
-        if (nSoft > 0 && g_rpSoftRun < kRpSoftMax) {
+        k.rpDiverge++;
+        int real = 0, fresh = 0, flight = 0;
+        for (int i = 0; i < nSoft; i++) {
+            int j = 0;
+            while (j < b->n && b->lots[j].key != soft[i]) j++;
+            if (j < b->n) { real++; continue; }
+            j = 0;
+            while (j < g_rpNSoftPend && g_rpSoftPend[j] != soft[i]) j++;
+            if (j < g_rpNSoftPend) flight++; else fresh++;
+        }
+        const bool tries = real ? g_rpSoftRun < kRpSoftMax : g_rpSoftFresh < kRpSoftFreshMax;  // in-flight-only batches count as fresh: a lost force ends too
+        if (nSoft > 0 && tries) {
+            k.rpSoftReal += real, k.rpSoftFresh += fresh, k.rpSoftInFlight += flight;
             while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
             for (int i = 0; i < nSoft; i++) {
                 int j = 0;
+                while (j < g_rpNSoftPend && g_rpSoftPend[j] != soft[i]) j++;
+                if (j < g_rpNSoftPend) continue;  // in flight: its force is already waiting for the next cut
+                if (g_rpNSoftPend < 64) g_rpSoftPend[g_rpNSoftPend++] = soft[i];
+                j = 0;
                 while (j < g_rpNForce && g_rpForce[j] != soft[i]) j++;
                 if (j == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = soft[i]; else g_rpForceAll = 1; }
             }
             InterlockedExchange(&g_rpRingLock, 0);
             g_rpStale = 1;
-            g_rpSoftRun++;
+            if (real) g_rpSoftRun++;
+            else g_rpSoftFresh++;
             if (InterlockedIncrement(&g_rpResyncLog) <= 16)
-                Log("snap replay: map resync: %d lot(s) forced to rebase at the next cut (first 0x%08lX%08lX; try %d), no rebuild",
-                    nSoft, (DWORD)(soft[0] >> 32), (DWORD)soft[0], g_rpSoftRun);
+                Log("snap replay: map resync: %d lot(s) missed (%d rebased in this batch, %d fresh, %d forced already), forced to "
+                    "rebase at the next cut (first 0x%08lX%08lX; tries %d, fresh %d), no rebuild",
+                    nSoft, real, fresh, flight, (DWORD)(soft[0] >> 32), (DWORD)soft[0], g_rpSoftRun, g_rpSoftFresh);
         } else {
             // 0.35.2 (docs/94 §21.17): why the soft path was not taken; each of these is a whole rebuild in the next cut (sim)
             ts3native_counters.rpHard[nSoft == -2 ? 0 : nSoft > 0 ? 1 : nSoft == -1 ? 2 : 3]++;
             RP_NEED_EPOCH();
         }
-    } else if (g_rpStale) g_rpStale = 0, g_rpSoftRun = 0;  // the whole map matched live again
+    } else if (g_rpStale) g_rpStale = 0, g_rpSoftRun = 0, g_rpSoftFresh = 0;  // the whole map matched live again
 }
 static void RpAudit(RpClone* c, const RpAuditRec* a) {
     Ts3nCounters& k = ts3native_counters;
@@ -2153,7 +2207,10 @@ static bool RpApply(const RpRec& r) {
         case RP_EPOCH:
             RpFreeClone(g_rpClone);
             g_rpClone = (RpClone*)r.p;
-            g_rpStale = 0, g_rpSoftRun = 0;
+            g_rpStale = 0, g_rpSoftRun = 0, g_rpSoftFresh = 0;
+            while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+            g_rpNSoftPend = 0;  // the new clone was built after those forces' misses
+            InterlockedExchange(&g_rpRingLock, 0);
             k.rpLots = g_rpClone->nLots;
             k.rpReady |= 2;
             break;

@@ -50,6 +50,11 @@ export function replayReport(before: Counters, after: Counters, minutes: number,
     out(`  resync rebuilds: no clone lot for the Q ${d('rpHard_0')}, soft tries used up ${d('rpHard_1')}, counts differ / > 16 lots ` +
       `${d('rpHard_2')}, other ${d('rpHard_3')}; P4 cuts behind a queued job ${d('p4QCut')} (missed ${d('p4QCutMiss')}), shadow ` +
       `waits past 250 ms ${d('p4WaitExt')}; [OptsInit] clone-run zeroings ${d('oiClone')}`);
+  // v70 (0.35.5, docs/94 §21.20): soft resync misses by kind, why lots were rebased
+  if (a('version') >= 70)
+    out(`  soft resync misses: on a lot the batch rebased ${d('rpSoftReal')}, fresh ${d('rpSoftFresh')}, forced already (in flight) ` +
+      `${d('rpSoftInFlight')}; rebased lots by reason: forced by a write ${d('rpRebaseWhy_0')}, soft resync ${d('rpRebaseWhy_1')}, ` +
+      `signature ${d('rpRebaseWhy_2')} (Q list unchanged ${d('rpRebaseQSame')}), new or gone ${d('rpRebaseWhy_3')}`);
   for (const l of replayLines(log).slice(0, 8)) out(`      ${l}`);
   const gates: Gate[] = [];
   gates.push({ name: 'clone', value: ready & 2 ? `built ${d('rpEpochs')}x` : a('rpCapOff') ? 'switched off at ReplayCapMB' : 'none',
