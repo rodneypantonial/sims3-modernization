@@ -1975,6 +1975,17 @@ Same columns as §3. Sources: our source (`p5b-test.h`, `p5c-test.h`, `rtsites.c
 | id | doc § | claim | how to test | repro | expected if true | rule | verdict |
 |---|---|---|---|---|---|---|---|
 | I-94-420 | 94 §22.12.1 | The `TestP5cIn` bad-at-7 (and bad-at-6) failure is a test race: the fake worker published `A_RUNNING` without ServeAsync's `g_rgOffSimOpen` check, and the test skipped `RtEnter`'s hold | loop selftest before and after the fix | selftest loops | master fails about 1-2% with bad 7, fixed test 0 | 0 P5c failures in 160 fixed runs | verified (source + offline) |
-| I-94-421 | 94 §22.12.1 | The 0.35.4 line-316 failure (hand-over sub-conditions) is a tripwire that never fired in jobs 380-388, not a second or late hand-over and not a count below 1 | the printed values on the next hit | selftest loops | `hand at -1` or `389`, hand-overs +0/+1, count low +0 | any other value is a product bug | open (not reproduced in about 400 runs) |
+| I-94-421 | 94 §22.12.1 | The 0.35.4 line-316 failure (hand-over sub-conditions) is a tripwire that never fired in jobs 380-388, not a second or late hand-over and not a count below 1 | the printed values on the next hit | selftest loops | `hand at -1` or `389`, hand-overs +0/+1, count low +0 | any other value is a product bug | verified (seen once under load, 0.35.11: `hand at -1`, hand-overs +0, count low +0; test fixed, I-94-425) |
 | I-94-422 | 94 §22.12.2 | A ServeAsync back-off without `SetEvent(g_asyncDone)` could leave the owner in `WaitAsyncDone` until its 2 s timeout | `watchdogs` together with `asyncBackoffs` in a game log | none | before 0.35.7: a watchdog line right after a back-off | fixed in 0.35.7 | inferred (source) |
-| I-94-423 | 94 §22.12.3 | The P4 threaded M1 at selftest.cpp:7599 (about 8% of runs) is its own flake, unrelated to P5c | P4 lane | selftest loops | M1 = 1, M2/M3 0 | P4 owner | open |
+| I-94-423 | 94 §22.12.3 | The P4 threaded M1 at selftest.cpp:7599 (about 8% of runs) is its own flake, unrelated to P5c | P4 lane | selftest loops | M1 = 1, M2/M3 0 | P4 owner | verified (0.35.11: a test race in the queued-STARTs phase, I-94-424) |
+
+## 135. Additions 2026-10-19 (docs/94 §22.14: selftest flakes behind the 50-clean gate; 0.35.11)
+
+Same columns as §3. Sources: our source (`selftest.cpp`, `p4clone.cpp`, `p5b-test.h`, `p5c-test.h`) and offline selftest loops (4-6 parallel lanes beside a live game queue). Nothing was run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-424 | 94 §22.14.1 | The P4 threaded M1 is a test race: the queued-STARTs phase ran `RfStep`'s unrecorded kinds while the other job sat between its cut and its live plan (or before a START that shares its cut), which the fake world cannot flag as nr | recorded writes only while a job is queued or running; loop the selftest | selftest loops | M1 gone | about 8% before, 0 after | verified (source + 150 clean runs) |
+| I-94-425 | 94 §22.14.1 | The `TestP5cIn` hand-over failure is the tripwire never firing in jobs 380-389 under CPU load, not a P5c fault | jobs continue until the hand-over has happened | selftest loops under load | `hand at -1`, hand-overs +0 | seen once on master, 0 after | verified (printed values + 150 clean runs) |
+| I-94-426 | 94 §22.14.1 | The P5b steering ratio failure (e.g. 38 of 76) comes from waits that start in the held parts of a body, which stretch under load; lending itself works | count only waits started while the window is open | selftest loops under load | ratio of window-started waits stays above half | 7 of about 28 loaded master runs failed, 0 after | verified (offline) |
+| I-94-427 | 94 §22.14.3 | The CPU-bound hang under 4-lane load (§22.12.3) is not in 0.35.11's selftest | hang hunts with a 300 s per-run limit and a thread sampler ready | selftest loops | no hang | 0 in 150 fixed runs (4 and 6 lanes) | open (not reproduced; cause unknown) |

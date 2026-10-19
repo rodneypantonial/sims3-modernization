@@ -2179,8 +2179,8 @@ static void TestLotStream() {
     g_lsLot2[0xC9] = 1;
     wchar_t tmp[MAX_PATH], path[MAX_PATH], ini[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
-    swprintf_s(path, L"%sts3n-selftest-lotstream.jsonl", tmp);
-    swprintf_s(ini, L"%sts3n-selftest-lotstream.ini", tmp);
+    swprintf_s(path, L"%sts3n-selftest-lotstream-%lu.jsonl", tmp, GetCurrentProcessId());  // per process: parallel runs
+    swprintf_s(ini, L"%sts3n-selftest-lotstream-%lu.ini", tmp, GetCurrentProcessId());
     assert(LsOpenLog(path));
 
     // mode 0: every hook passes straight through, nothing counted or logged
@@ -2478,8 +2478,8 @@ static void TestVerify() {
     }
     wchar_t tmp[MAX_PATH], path[MAX_PATH], ini[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
-    swprintf_s(path, L"%sts3n-selftest-verify.jsonl", tmp);
-    swprintf_s(ini, L"%sts3n-selftest-verify.ini", tmp);
+    swprintf_s(path, L"%sts3n-selftest-verify-%lu.jsonl", tmp, GetCurrentProcessId());
+    swprintf_s(ini, L"%sts3n-selftest-verify-%lu.ini", tmp, GetCurrentProcessId());
     g_vfLog = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     assert(g_vfLog != INVALID_HANDLE_VALUE);
     static DWORD buckets[0x40C], obj[3][5];
@@ -2797,7 +2797,7 @@ static void TestLotSinCos() {
     // install in this process: Enabled=0 does nothing; Enabled=1 finds no matching prologue in our own image
     wchar_t ini[MAX_PATH];
     GetTempPathW(MAX_PATH, ini);
-    wcscat_s(ini, L"ts3n-lsc-test.ini");
+    swprintf_s(ini + wcslen(ini), MAX_PATH - wcslen(ini), L"ts3n-lsc-test-%lu.ini", GetCurrentProcessId());
     WritePrivateProfileStringW(L"LotSinCos", L"Enabled", L"0", ini);
     assert(!ApplyLotSinCos(ini));
     DeleteFileW(ini);
@@ -2920,7 +2920,7 @@ static void TestIdCache() {
     assert(k.idcObjects == 2998 && k.idcLookupsK == (LONG)(g_idcLookups / 1000));
     wchar_t ini[MAX_PATH];
     GetTempPathW(MAX_PATH, ini);
-    wcscat_s(ini, L"ts3n-idc-test.ini");
+    swprintf_s(ini + wcslen(ini), MAX_PATH - wcslen(ini), L"ts3n-idc-test-%lu.ini", GetCurrentProcessId());
     WritePrivateProfileStringW(L"IdCache", L"Enabled", L"0", ini);
     assert(!ApplyIdCache(ini));
     DeleteFileW(ini);
@@ -7740,6 +7740,8 @@ static void TestPcThreadedB2b() {
     const LONG q0 = k.p4QCut, qm0 = k.p4QCutMiss, recsQ0 = k.snShadow, busyQ0 = k.snShadowBusy, capQ0 = k.snAbort[P4_AB_CAPTURE];
     const LONG bq0 = k.p4Borrow, bmq0 = k.p4BorrowMiss, bdq0 = k.p4BorrowDirty;
     const LONG jobsQ0 = g_stJobs;
+    LONG mq0[6];
+    memcpy(mq0, (const void*)k.snM, sizeof(mq0));
     g_stB2b = 1;
     int startedQ = 0;
     for (int i = 0; i < 200; i++) {
@@ -7755,8 +7757,17 @@ static void TestPcThreadedB2b() {
             }
             Sleep(0);
         }
+        // 0.35.11: RfStep's unrecorded kinds only with no job between its cut and its live plan (as the phases above); with
+        // the other job queued or running, recorded writes only (they make its record stale, M5). Before, an unrecorded write
+        // in a queued job's window (or before a START that shares its cut) made the live plan differ from the clone: M1 ~8%
         EnterCriticalSection(&g_stCs);
-        for (int n = (int)RfRnd(3); n >= 0; n--) RfStep();
+        bool inWin = false;
+        for (int s2 = 0; s2 < 2; s2++) inWin |= g_jobs[s2].state == J_QUEUED || g_jobs[s2].state == J_RUNNING;
+        for (int n = (int)RfRnd(3); n >= 0; n--) {
+            if (!inWin) { RfStep(); continue; }
+            u8* q = RfQOf((int)RfRnd(g_rf.nLots), RfRnd(4));
+            if (RfRnd(2)) RfIns(q, g_rf.fps[RfRnd(g_rf.nFps)], 1, true); else RfRem(q, g_rf.fps[RfRnd(g_rf.nFps)], true);
+        }
         LeaveCriticalSection(&g_stCs);
         AsyncJob& j = g_jobs[slot];
         memset(&j, 0, sizeof(j));
@@ -7764,7 +7775,9 @@ static void TestPcThreadedB2b() {
         P4OnStart(&j);
         InterlockedExchange(&j.state, J_QUEUED);
         startedQ++;
-        SetEvent(g_stGo);
+        // 0.35.11: every 4th job no wake-up (the worker's 20 ms poll takes it), so the next START finds it still queued and
+        // takes the queued-job cut; with a wake-up each time, under CPU load every START found the job running (0 cuts, 190 shared)
+        if (i % 4) SetEvent(g_stGo);
     }
     const ULONGLONG tq = GetTickCount64();
     while (g_stJobs - jobsQ0 < startedQ || g_p4Parked) {
@@ -7777,6 +7790,9 @@ static void TestPcThreadedB2b() {
     printf("P4 0.35.2 queued STARTs: %d jobs, %ld cuts behind a queued job, %ld tries missed, %ld records, %ld busy drops; "
            "0.35.6 shared cuts %ld (none to share %ld, refused dirty %ld)\n", startedQ, k.p4QCut - q0, k.p4QCutMiss - qm0, recsQ,
            busyQ, k.p4Borrow - bq0, k.p4BorrowMiss - bmq0, k.p4BorrowDirty - bdq0);
+    printf("  queued STARTs classes M0-M5:");
+    for (int c2 = 0; c2 < 6; c2++) printf(" %ld", k.snM[c2] - mq0[c2]);
+    printf("\n");
     assert(recsQ + busyQ + (k.snAbort[P4_AB_CAPTURE] - capQ0) == startedQ && k.p4QCut + k.p4QCutMiss > q0 + qm0);
 }
 
@@ -8026,7 +8042,7 @@ static void TestP4() {
     g_p4Buf =(char*)VirtualAlloc(NULL, kP4BufCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     char path[MAX_PATH];
     GetTempPathA(MAX_PATH, path);
-    strcat_s(path, "ts3native-p4-selftest.jsonl");
+    sprintf_s(path + strlen(path), MAX_PATH - strlen(path), "ts3native-p4-selftest-%lu.jsonl", GetCurrentProcessId());
     g_p4Jsonl = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     static u8 guard12 = 1;
     static DWORD guard14[2] = {0, 3};
@@ -8339,6 +8355,7 @@ static void TestP4() {
         assert(!j.p4);  // nothing armed any more
     }
     CloseHandle(g_p4Jsonl);
+    DeleteFileA(path);  // per-process name (parallel runs): no leftovers in %TEMP%
     g_p4Jsonl = INVALID_HANDLE_VALUE;
     P4SetCloneProvider(NULL);
     g_planOrig = planSave;

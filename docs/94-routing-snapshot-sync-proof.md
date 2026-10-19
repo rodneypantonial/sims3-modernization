@@ -3220,3 +3220,27 @@ No new run of its own: the first `snap-p5*` night on 0.35.9 (`game-copy/ts3nativ
 - selftest.cpp:1099 (save fallback counts) and 2184 (`LsOpenLog`): only with 4 lanes in parallel, likely files that two lanes share [inferred].
 - Master with the 7599 assert disabled hung twice (CPU-bound, more than 25 min) in about 60 runs under 4-lane load. A rerun with a hang watchdog did not reproduce it, so where it hangs is unknown.
 - The final 50-run loop on 0.35.7 was stopped by the host because memory was low, before it reported.
+
+### 22.14 Selftest flakes behind the 50-clean gate (0.35.11, tests only, no counter change)
+
+Goal: 50 clean selftest runs in a row, the gate for P5c going live (§22.12). Loops ran with 4 parallel lanes while a live game queue ran on the same machine (CPU load from the game plus the lanes). Master 0.35.10 failed in most such runs. Every failure below was in the test, not in shipped code. `ts3native.cpp` changes only its version string.
+
+#### 22.14.1 Causes and fixes [verified: cause read in the source, failure values seen, gone after the fix]
+
+- **P4 threaded M1 (was selftest.cpp:7599, now the M1-M3 assert at the end of `TestPcThreaded`), about 8%:** a test race. The queued-STARTs phase (0.35.2) ran `RfStep()` before each START while the other job could still be queued or running. `RfStep`'s unrecorded kinds (portal list IC, lot table, polygon cache) then landed between that job's cut and its live plan, or before a START that shares its cut (`PcBorrow`, 0.35.6). The live plan saw the write and the clone did not, and the fake world does not count these kinds as nr bits, so the record was M1 instead of M5. The two earlier phases already keep these writes out of a job's window. Fix: with the other job queued or running, the phase now makes recorded writes only (they make the record stale, M5), as phase 1 does. The phase also prints its own M0-M5 classes. P4 shipped code is unchanged: in the game these families are D5 nr bits (§17).
+- **Queued-STARTs coverage (`k.p4QCut + k.p4QCutMiss > q0 + qm0`):** under load every START found the other job already running (0 queued-job cuts, 190 shared). Fix: every 4th job is queued without a wake-up. The worker's 20 ms poll still takes it, so the next START finds it queued and takes the queued-job cut.
+- **`TestP5cIn` hand-over (old line 316, now p5c-test.h ~327):** reproduced once under load with `hand at -1, hand-overs +0, count low +0`. That is the tripwire never firing in jobs 380-389 (no lent window was seen while a body ran), as I-94-421 predicted. No hand-over was attempted, so P5c had no fault. Fix: the job loop goes on past 390 (cap 1000) until the hand-over has happened and one job ran after it.
+- **P5b steering ratio (p5b-test.h ~426, most loaded runs, e.g. steering 38 of 76):** the assert wanted more than half of all steering waits that start during a job body to be granted inside it. Waits that start in the held parts of the body (before the window opens, after the retake) can only be granted after the job, and under load those parts stretch. Fix: the ratio now counts only waits that start while the window is open (more than half of those granted inside it). Both old counts are printed with any failure.
+- **P5b class coverage (`all[p][c] > 0`):** under load few sim steps land in bodies, and the rare classes (1-2 acts in 32) sometimes had none in a phase. Fix: a class with no start in a body yet in this phase goes first.
+- **Parallel lanes only (`LsOpenLog`, line 2184):** the lot-stream, verify, LotSinCos and IdCache test files and the P4 jsonl had fixed names in `%TEMP%`, shared by parallel runs. They are now per process (the P4 jsonl is also deleted at the end).
+
+#### 22.14.2 Runs [offline]
+
+- Master 0.35.10 (with this load): 9 failures in about 28 runs (7 P5b ratio, 1 hand-over `hand at -1`, 1 `LsOpenLog`), then 6 in 48 (2 P4 M1, 2 `LsOpenLog`, 1 P5b ratio, 1 P5b gate-acquire coverage at p5b-test.h:414).
+- 0.35.11 with only the P4 change switched off: M1 in 4 of 40 runs, each time in the queued-STARTs phase (its classes print `M0 1, M1 1`); nothing else failed. That pins the M1 to that phase.
+- With the P4, hand-over, ratio and temp-file fixes: 32 of 32 clean (4 lanes). With the class-coverage fix too (0.35.11): 60 of 60 clean in a row (4 lanes), then 90 of 90 (6 lanes): 150 clean in a row, the gate met. `build.cmd` (all targets, `/W4 /WX`, its own selftest run) passes.
+- The CPU-bound hang (§22.12.3) was not reproduced in these runs; see §22.14.3.
+
+#### 22.14.3 Hang under load
+
+Not reproduced: 0 hangs in 150 runs of 0.35.11 (4 and 6 lanes) and 0 in about 76 runs of master 0.35.10 (4 lanes, 240-300 s per-run limit, hung processes kept for a thread sample). Every failure seen ended at once (assert, exit 0xC0000409). Where the two earlier hangs spun is still unknown (I-94-427). Next hit: keep the process, sample its threads (EIP and stack per thread), and match the last printed test line.
