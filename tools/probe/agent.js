@@ -1081,6 +1081,8 @@ rpc.exports = {
       // v70 (0.35.5, docs/94 §21.20): replay soft resync by miss kind, rebase reasons
       // rpRebaseWhy_<0 forced by a write, 1 soft resync force, 2 signature, 3 new or gone>
       if (c.readS32() >= 70) f.push('rpSoftReal', 'rpSoftFresh', 'rpSoftInFlight', ...n('rpRebaseWhy', 4), 'rpRebaseQSame');
+      // v71 (0.35.6, docs/94 §21.21): P4 STARTs during a running job sharing the pending cut
+      if (c.readS32() >= 71) f.push('p4Borrow', 'p4BorrowMiss', 'p4BorrowDirty');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

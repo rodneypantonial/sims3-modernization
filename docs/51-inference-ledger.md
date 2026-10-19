@@ -1927,3 +1927,14 @@ Same columns as §3. Sources: `snap-p3b` BP and IP on 0.35.2 (`-native.json`, BP
 | I-94-402 | 94 §21.20 | The live map insert `0x628220` is called directly only from ApplyInsert `0x665C50`, `0x63787E` (Q-less add), `0x6671A6` (Q stream load) and two local-map copies (`0x639C42`, `0x63B103`); ApplyInsert's child recursion enumerates through slot `+0x58` = `0x8075F0` for every parent class, which walks the `+0x24` list only | exe scan of direct calls; vtable slot reads | static | as stated | - | verified (disassembly; direct calls only) |
 | I-94-403 | 94 §21.20 | 0.34.3 raised the rebuild rate through its consumer lock order (more cuts while a failing batch waits), not through the child re-pointing pass | the `rpSoftInFlight` share on 0.35.5 | `bp-snap-p3b` | in-flight misses are a large share of the misses | - | inferred |
 | I-94-404 | 94 §21.20 | Most of the 1,272 BP lot rebases outside build/buy are signature changes that leave the Q list as it was (a shell-only refresh would do) | `rpRebaseWhy[2]` vs `rpRebaseQSame` | `bp-snap-p3b` | `rpRebaseQSame` close to `rpRebaseWhy[2]` | - | open |
+
+## 130. Additions 2026-10-19 (docs/94 §21.21: a START during a running job shares the pending cut; 0.35.6)
+
+Same columns as §3. Sources: `snap-p4` BP and IP on 0.35.2 (shadow files, BP `-native.json`), our source (`p4clone.cpp`, `p4.cpp`). Nothing of 0.35.6 was run in game. Lane D.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-410 | 94 §21.21 | Every `nover`/`busy` refusal on 0.35.2 BP is a START while a job is `J_RUNNING` (the cut-behind-queued branch never missed) | BP counters `p4QCut` 395, `p4QCutMiss` 0; `PcCutFn` source | `bp-snap-p4` 0.35.2 | `p4QCutMiss` 0 | - | verified (counters and source) |
+| I-94-411 | 94 §21.21 | A shared cut gives a valid compare in most cases: the running job's IC seldom makes a recorded routing write before the next job's live plan | share of stale records among shared cuts on 0.35.6 | `snap-p4` BP + IP | `p4Borrow` large, M5 small next to it | - | open |
+| I-94-412 | 94 §21.21 | Before 0.35.6, a worker that started a queued job between the cut's `+0x918` release and `P4OnStart`'s read of `g_spWrites` could write without marking the record stale | source order in `PcCutFn` / `P4OnStart` | - | - | - | verified (source); frequency unknown |
+| I-94-413 | 94 §21.21 | A clone run leaves the clone as the cut made it unless it releases dirty lots or discards, so a second shadow on the same version reads the cut's state | selftest (a2); `p4BorrowDirty` against M2/M3 on 0.35.6 | `snap-p4` BP | 0 M1-M3 among shared cuts | - | inferred (same assumption as runs on consecutive versions) |

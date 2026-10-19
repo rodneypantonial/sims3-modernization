@@ -58,6 +58,10 @@ export function replayReport(before: Counters, after: Counters, minutes: number,
     out(`  soft resync misses: on a lot the batch rebased ${d('rpSoftReal')}, fresh ${d('rpSoftFresh')}, forced already (in flight) ` +
       `${d('rpSoftInFlight')}; rebased lots by reason: forced by a write ${d('rpRebaseWhy_0')}, soft resync ${d('rpRebaseWhy_1')}, ` +
       `signature ${d('rpRebaseWhy_2')} (Q list unchanged ${d('rpRebaseQSame')}), new or gone ${d('rpRebaseWhy_3')}`);
+  // v71 (0.35.6, docs/94 §21.21): STARTs during a running job that shared the pending cut
+  if (a('version') >= 71)
+    out(`  P4 shared cuts (START during a running job) ${d('p4Borrow')}, none to share ${d('p4BorrowMiss')}, second shadow ` +
+      `refused (clone lots written) ${d('p4BorrowDirty')}`);
   for (const l of replayLines(log).slice(0, 8)) out(`      ${l}`);
   const gates: Gate[] = [];
   gates.push({ name: 'clone', value: ready & 2 ? `built ${d('rpEpochs')}x` : a('rpCapOff') ? 'switched off at ReplayCapMB' : 'none',

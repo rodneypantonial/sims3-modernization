@@ -2704,6 +2704,50 @@ A batch's lots leave `g_rpSoftPend` when it is applied; an applied EPOCH clears 
 
 **Effort (hours, Claude):** log and counter reads ~0.5, exe check of the insert paths ~0.75, fix and counters ~0.5, test ~0.25, docs ~0.5: **~2.5 h**. Left: `snap-p3b` BP + IP (~13 min each).
 
+### 21.21 `nover`/`busy`: a START during a running job shares the pending cut (0.35.6, counters v71)
+
+> **Changes 2026-10-19:** new subsection (lane D; another lane works on the P5c hand-over test). Sources: `bp-snap-p4` on 0.35.2 (`snap-p4-2026-10-19-bp-snap-p4-0940-shadow.jsonl` and `-native.json`), `ip-snap-p4` on 0.35.2 (`...-ip-snap-p4-0952-shadow.jsonl`, refusal counts only). Code: `p4clone.cpp` (`PcBorrow`, cut slot `w` / `dirtied`, hold count), `p4.cpp` (`P4OnStart`), `ts3native.cpp` (v71), `selftest.cpp`, layout asserts in `hitchattr-test.h`, `p5b-test.h`, `p5c-test.h`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`. Ledger docs/51 §130 (I-94-410 to I-94-413). Offline only; the game was not run.
+
+#### 21.21.1 What `nover`/`busy` is on 0.35.2 [measured; cause verified in source]
+
+BP: 5,507 compares, 0 mismatches, M4 16.4%, of which `nover`/`busy` 708 (the largest kind). IP: 2,479 compares, 0 mismatches, M4 10.0%, `nover`/`busy` 140. The BP counters: `p4QCut` 395, `p4QCutMiss` 0, `snPcRefused[0]` 754. So every `busy` refusal is the branch 0.35.2 kept: `PcCutFn` at a START while a job is `J_RUNNING` (the worker holds `+0x918` for the whole IC call). A sim cut there would wait for the job; a worker cut would read state the sim writes at the same time (§21.16).
+
+#### 21.21.2 The fix: share the newest pending cut [verified offline]
+
+The job that is running took its own cut at its START (or shares one). That cut is a copy of live at a known point, with a known count of recorded routing writes (`g_spWrites`). The new job's live plan comes later. If no recorded write lands between that cut and the new job's live plan, the clone at that cut is what the live plan reads. That is the same rule every P4 record already uses (`stale` = `g_spWrites` at the live plan differs from the count at the cut; a stale mismatch is M5, never M1-M3), and the same reasoning as 0.35.2's cut behind queued jobs.
+
+So in `Mode=1`, where 0.35.2 returned `busy` (a job running, or the one `+0x918` try behind a queued job missed), `PcBorrow` now gives the START the newest cut slot that is still pending (its shadow has not ended), `ok`, younger than `kPcPendMs`, and not dirtied. The job gets that slot's version and that slot's write count as `w0`. No sim wait, no new cut, no `+0x918` touch. If no slot qualifies, the START is refused `busy` as before (`p4BorrowMiss`).
+
+What keeps a shared cut correct:
+
+| Risk | Handling |
+|---|---|
+| Writes after the shared cut (the running job's own leaf writes, the sim's) | `w0` is the cut's count, so they make the record stale (M5) |
+| The first shadow ends and the consumer moves past the cut | the slot's `pend` is now a count; each shadow's end (release, refusal, drop) takes one off, and the hold stays until both end |
+| The first shadow's clone run wrote clone lots (`PcRelease` with dirty lots or a discard) | those lots wait for a rebase at the next cut, so the second shadow on the same version would read them: the slot is marked `dirtied` and the second acquire is refused `mat`/`stale` (`p4BorrowDirty`). A `dirtied` slot is never shared again |
+| An epoch or active-lot change after the shared cut | the acquire's existing `moved` check compares the slot with the state at acquire time |
+| `Mode=2` (P5) | not shared: P5 keeps one cut at a time and still refuses |
+
+Also fixed: `P4OnStart` read `g_spWrites` for `w0` after the cut had released `+0x918`. With jobs queued (0.35.2's path), a worker that started one in that gap could write before the read, and that write would not have marked the record stale. `w0` is now read inside the cut's hold (`PcCut.w`, `g_pcCutW`) [verified source; how often it happened is not known].
+
+`snPcRefused[0]` still counts every START with no cut of its own, shared or not; `p4Borrow` is the shared share.
+
+#### 21.21.3 What it does not cover
+
+`mat`/`stale` (IP 68, BP 33) is the acquire finding `g_rpStale`: a lot the consumer forced is not rebased yet. That is a different case (the clone itself lags) and this change leaves it alone. A shared cut can add to it only through `p4BorrowDirty`, which is counted on its own. A shared cut keeps the consumer at the older version a little longer, so `mat`/`timeout` and `epoch`/`replaced` may rise slightly [inferred].
+
+#### 21.21.4 Checks [offline]
+
+- selftest 3 of 3 ok. `TestPcTwoSlots` (a2): a START with a job `J_RUNNING` gets the pending cut's version and its write count (a write after the cut does not change `w0`); the hold stays after the first release and ends after the second; with nothing pending, the START is refused `busy` (`p4BorrowMiss`); a release with a dirty lot refuses the second shadow (`mat`/`stale`, `p4BorrowDirty`) and ends the hold; a new cut is clean again. In `TestPcThreaded`'s queued-START phase, 184-185 STARTs per run shared a cut (0 with nothing to share, 0 dirty), and the threaded M1-M3 assert stayed at 0 / 0 / 0 (M5 154-161, M0 593-602). Most of those shared jobs ended as busy drops, because that phase queues the next job at once and a shadow gives way to a queued job. The game has gaps between jobs.
+- `steerro-test` ok on the Steam 1.67 image.
+- `snap-audit-report.ts --self-check`, `node --check tools/probe/agent.js`, `check-docs-code` ok.
+
+#### 21.21.5 Run
+
+Park as `game-copy/ts3native.asi.laneD`. `snap-p4.json` BP and IP. Pass: `nover`/`busy` far below 708 / 140, `p4Borrow` > 0, M4 down by most of that share, still 0 M1-M3. Read the share of stale (M5) records among shared cuts against the share of `p4BorrowDirty`: many M5 would mean the running job's own writes usually touch routing state (I-94-411).
+
+**Effort (hours, Claude):** data and source read ~0.5, fix ~0.5, tests ~0.5, docs ~0.5: **~2 h**. Left: one `snap-p4` BP + IP pair (~13 min each).
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).

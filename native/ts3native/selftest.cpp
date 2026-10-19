@@ -7369,6 +7369,41 @@ static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
     assert(PcAcquire(a.p4Ver, &ca) == P4_AB_EPOCH && g_pcAcqWhy == PS_PASSED);
     assert(PcAcquire(b.p4Ver, &cb) < 0);
     PcRelease(&cb, 0, NULL, 0);
+    // (a2) 0.35.6 (docs/94 §21.21): a START while a job runs shares the newest pending cut: same version, that cut's write
+    // count, the hold until both shadows end; a shadow that wrote clone lots refuses the other ("mat"/"stale")
+    {
+        const LONG js = g_jobs[0].state, bw0 = k.p4Borrow, bm0 = k.p4BorrowMiss, bd0 = k.p4BorrowDirty;
+        P4OnStart(&a);
+        assert(a.p4Ver && g_rpHoldAt == a.p4Ver);
+        InterlockedIncrement(&g_spWrites);  // a write after the cut (the running job's): the shared cut's count stays the cut's
+        g_jobs[0].state = J_RUNNING;
+        P4OnStart(&b);
+        assert(b.p4Ver == a.p4Ver && b.p4W == a.p4W && b.p4W != g_spWrites && k.p4Borrow == bw0 + 1);
+        assert(PcAcquire(a.p4Ver, &ca) < 0);
+        PcRelease(&ca, 0, NULL, 0);
+        assert(g_rpHoldAt == a.p4Ver);  // still held for b's shadow
+        assert(PcAcquire(b.p4Ver, &cb) < 0);
+        PcRelease(&cb, 0, NULL, 0);
+        assert(!g_rpHoldAt);
+        P4OnStart(&b);  // nothing pending to share: refused as before
+        assert(!b.p4Ver && b.p4Why == PS_BUSY && k.p4BorrowMiss == bm0 + 1);
+        g_jobs[0].state = J_FREE;
+        P4OnStart(&a);
+        g_jobs[0].state = J_RUNNING;
+        P4OnStart(&b);
+        g_jobs[0].state = js;
+        assert(b.p4Ver == a.p4Ver);
+        const unsigned __int64 lot = 0x5A5A5A5A5A5A5A5Aull;  // no such lot: the force list is cleared below
+        assert(PcAcquire(a.p4Ver, &ca) < 0);
+        PcRelease(&ca, 0, &lot, 1);
+        assert(PcAcquire(b.p4Ver, &cb) == P4_AB_MAT && g_pcAcqWhy == PS_STALE && k.p4BorrowDirty == bd0 + 1 && !g_rpHoldAt);
+        g_rpNForce = 0;
+        P4OnStart(&a);  // a new cut is clean again
+        assert(a.p4Ver && PcAcquire(a.p4Ver, &ca) < 0);
+        PcRelease(&ca, 0, NULL, 0);
+        printf("P4 0.35.6 shared cut: a START during a running job shares the pending cut (w0 the cut's), hold kept for both "
+               "shadows, a dirty release refuses the second\n");
+    }
     // (b)
     const LONG ep = k.rpEpochs, dv = k.rpDiverge, st = k.snPcRefused[7], m0 = k.snM[0];
     u8* m = g_rf.m;
@@ -7661,6 +7696,7 @@ static void TestPcThreadedB2b() {
     // +0x918 once (p4QCut, or p4QCutMiss when the worker took it first); every job still ends in a record, a busy drop or a
     // capture refusal, and the caller's M1-M3 assert covers these jobs (the queued job's writes make a record stale, M5)
     const LONG q0 = k.p4QCut, qm0 = k.p4QCutMiss, recsQ0 = k.snShadow, busyQ0 = k.snShadowBusy, capQ0 = k.snAbort[P4_AB_CAPTURE];
+    const LONG bq0 = k.p4Borrow, bmq0 = k.p4BorrowMiss, bdq0 = k.p4BorrowDirty;
     const LONG jobsQ0 = g_stJobs;
     g_stB2b = 1;
     int startedQ = 0;
@@ -7695,8 +7731,10 @@ static void TestPcThreadedB2b() {
     }
     g_stB2b = 0;
     const LONG recsQ = k.snShadow - recsQ0, busyQ = k.snShadowBusy - busyQ0;
-    printf("P4 0.35.2 queued STARTs: %d jobs, %ld cuts behind a queued job, %ld tries missed, %ld records, %ld busy drops\n", startedQ,
-           k.p4QCut - q0, k.p4QCutMiss - qm0, recsQ, busyQ);
+    // 0.35.6: STARTs while the other job runs share its pending cut (p4Borrow); the caller's M1-M3 assert covers their records
+    printf("P4 0.35.2 queued STARTs: %d jobs, %ld cuts behind a queued job, %ld tries missed, %ld records, %ld busy drops; "
+           "0.35.6 shared cuts %ld (none to share %ld, refused dirty %ld)\n", startedQ, k.p4QCut - q0, k.p4QCutMiss - qm0, recsQ,
+           busyQ, k.p4Borrow - bq0, k.p4BorrowMiss - bmq0, k.p4BorrowDirty - bdq0);
     assert(recsQ + busyQ + (k.snAbort[P4_AB_CAPTURE] - capQ0) == startedQ && k.p4QCut + k.p4QCutMiss > q0 + qm0);
 }
 
@@ -8308,17 +8346,19 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3151 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3154 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3151 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3154 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
                   "counters v69 layout after v68 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpSoftReal) == 0x311C && offsetof(Ts3nCounters, rpRebaseWhy) == 0x3128 &&
                   offsetof(Ts3nCounters, rpRebaseQSame) == 0x3138, "counters v70 layout (docs/registry.md)");
-    assert(k.version == 70);
+    static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
+                  offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
+    assert(k.version == 71);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
