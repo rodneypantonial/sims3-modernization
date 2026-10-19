@@ -3268,3 +3268,70 @@ Selftest `TestReplayLongRun`: (a0) one table, 1M distinct keys with at most 64 l
 #### 22.15.3 Run
 
 `snap-p4-long` BP + IP on `game-copy/ts3native.asi.snap03512`, on a quiet machine. Pass: replay memory well under 128 MB for 20+ min (no cap switch-off), "waits for the batch in flight" lines while the consumer is behind, `plOverlap` 0, few "cut deferred" lines, consumer longest hold and `mat/timeout` down, 0 M1-M3. Not fixed here, so the G3 / P3-B cost gates may still fail: the whole-map order in each batch and its resync on the consumer (a delta format is the next step), P3 image builds in the cut.
+
+### 22.16 `snap-p4-long` on 0.35.12: the IP lot mismatch, the BP M2, `noclone` and the long holds (0.35.13, no counter change)
+
+Input: `snap-p4-long` on 0.35.12 (2026-10-19 18:40-19:18 UTC, BP + IP, quiet machine, `[OptsInit] Enabled=1`) and the 0.35.9 `snap-p3b` IP runs. Memory was fixed (BP max 62.7 MB, IP 76.8 MB, no switch-off; BP 10,092 compares). Still open: IP lot audit mismatches 3 in 3,824 plus 1 divergence (0.35.9 `snap-p3b` IP: 2 in 868), BP M2 plan 43, M4 9.93 / 12.61% (`nover/noclone` 997 / 638), consumer holds 206 ms/s (longest 186-206 ms), cut cost 17.7 / 23.3 ms/s, sim cost 6.2 / 11.0 ms/s. Code: `replay.cpp`, `pools.cpp` (`RpOpEnter` inline), `selftest.cpp`. Ledger docs/51 §137 (I-94-463 to I-94-467). Offline only; the game was not run.
+
+#### 22.16.1 IP lot mismatch: lot `0x08F300536B484DF0`, Q 1
+
+| Run | Log lines | Live / clone entries (Q 1) | Lot total |
+|---|---|---|---|
+| 0.35.12 IP 18:56 | 334, 345, 358 | 13,590 / 13,599 | 14,061 / 14,070 |
+| 0.35.9 `snap-p3b` IP 13:14 | 282, 294 | 13,590 / 13,599 | 14,061 / 14,070 |
+
+Two runs on two builds show the same lot, the same Q and the same counts, and the map totals are equal (122,891 / 122,891). So the clone holds 9 Q 1 leaf entries that live no longer has, while the map itself agrees [measured]. Each time, the lot stayed wrong until the next whole clone build (0.35.12: the build at line 361 after a P4 discard, then no more mismatches) [measured]. The other two 0.35.9 mismatches (`...84FC9A50` clone 4 fewer, `...956C2AB0` clone 36 fewer) are different lots and shapes, each seen once [measured].
+
+**Why it persisted [verified, source]:** `RpAudit` only counted and logged a mismatch. Nothing forced the lot to rebase, so the wrong copy fed every P4 shadow on that lot until a whole rebuild.
+
+**Which game write leaves 9 entries behind: not found.** The writers that reach a lot Q are hooked (W1 `0x665C50` and W2 `0x666750`; deferred removes reach W2 through the flush `0x666A40`, I-94-207). So the gap is either a remove path that does not end in W2, or a replayed remove that the clone's tree resolves differently. A stable count across two runs points at a deterministic sim action on that lot (inferred). The audit record holds only counts, so the entries cannot be named offline.
+
+**Fix (0.35.13, I-94-463).** (a) An audited mismatch forces that lot to rebase at the next cut (`RpAuditForce`: the same force list as a write or a soft resync; log "forced to rebase at the next cut", first 16). The gate still counts the mismatch. (b) The first 4 mismatches per session with a known Q are named. The consumer's next hold (`+0x918` held, so live trees are stable) lists that Q's leaf entries on both sides (footprint key, class, FME `+0x10`, entry `+4` / `+8`), sorts and merges them, and logs the entries only one side has (first 12) plus a total line, before the forced rebase arrives. The next run therefore names the 9 entries by class and flags, which points at the writer.
+
+#### 22.16.2 BP M2 plan 43: the stack theory does not explain it
+
+Plan 43 matches 0.33.3 plan 55 and 0.33.1 plan 78 (§21.15, §21.16) in every field: start, goal, costs (33.2857 / 31.4671), goal records (15 / 16) and door pair (game `0x285900362D9533C0`, copy `0x6C1100337D22F4D0`) [measured]. 0.35.12 ran with `[OptsInit] Enabled=1`, which zeroes the options' hub references `+4` / `+0x34` on both sides before the ctor, and the M2 is still there [measured]. Static reads this round [verified disassembly]: the ctor `0x652BF0` writes only `+0x1C..+0x30`, `+0x4C..+0x60` and `+0xA0`. The hub compare `0x64FCE0` (called from `0x674F5D` and `0x674F7F`) reads only the two words at `+4` / `+0x34`. So with Enabled=1 both sides compare equal hubs, and I-94-380 (the copy's stack hub) does not cover this plan. I-94-380's single matching record with Enabled=2 was luck or a different stack (I-94-464).
+
+The two doors are on different lots (`0x28590036...` and `0x6C110033...`). In every run the game pays 1.82 more to avoid the other lot's door. So something the live search sees and the copy does not makes door `...7D22F4D0` or lot `0x6C110033` more expensive or unusable for this Sim (inferred). Candidates:
+
+- a lot or door permission read outside the door query. Door answers are replayed by key, and a key the live run never asked would have stopped the copy with `door-miss`;
+- that lot's copy (rooms, portal costs) differing from live.
+
+Not fixed. Next: a P4 option that dumps, for this goal, the door answers the live run recorded and the copy's lot `0x6C110033` portal records next to live (I-94-362's test).
+
+#### 22.16.3 `nover/noclone`: the pool set taken for every cut
+
+0.35.12's `RpCut` took the private pool set before anything else. When a P4 run owned the set, it deferred the whole cut: nothing published, P4 refused `noclone` [verified, source]. Only a rebase (13,086 BP cuts: 576 rebased lots) and a clone build need the pools. A cut that only publishes records, SYNC and AUDIT does not, and the sim's W1 hook already pushes records without the set.
+
+**Fix (0.35.13, I-94-465).** `RpCut` no longer takes the set. `RpEpoch` tries it as before. The rebase tries it and, when busy, waits as for a batch in flight: forces and unknown keys are put back, P4 refuses that cut, and the log says "rebase of N lot(s) waits, a P4 run owns the private pools". A fault inside the cut still releases the set. The batch-in-flight deferral is unchanged (I-94-459): letting a cut through while lots it needs wait would need a per-lot stop in the clone run, which is not built. The log does not say how much of the 997 / 638 was pool contention (both causes stayed under 1,024 lines); the next run's two log lines split them.
+
+#### 22.16.4 Consumer holds: the frees of replaced clone memory
+
+The logged long records were `RP_EPOCH` (115-130 ms: freeing the old clone, `RpFreeClone`) and full `RP_LOTS` batches (119 lots, 122k map nodes, 81k footprints: 182-206 ms, which include freeing 119 old lots) [measured, log lines "record type N applied in M ms"]. Both freed inside one `+0x918` hold [verified, source].
+
+**Fix (0.35.13, I-94-466).** A grave. The EPOCH and the batch move the replaced clone or lots there, dropping their portal references at once (those are live objects). Each consumer hold frees at most about 1 ms of it, in RpFreeClone's order (trees, map nodes 512 buckets at a time, lots, blocks 1,024 slots at a time, tables), with `+0x918` and the pool set held as before. The consumer also takes holds for the grave alone, except while a P4 hold is armed. A pool epoch and the switch-off free the grave first. Expected: the EPOCH record drops to near 0 ms, and a full batch by its free share (not measured offline).
+
+**Not fixed:** the rest of a full batch (map drop, unify, the whole-map resync) and the cause of 119-lot batches (`g_rpForceAll` from a P4 release with an unknown dirty set). **Diagnostic (I-94-467):** every 5 minutes the consumer logs its time under the lock by record type and for the grave, so the next run splits the 206 ms/s into INS / REM / LOTS / EPOCH / SYNC / grave.
+
+#### 22.16.5 Cut and sim cost
+
+`snap-audit-report.ts` on the BP run: cut cost 17.7 ms/s (max 184.9 ms), of which reader tile builds 2.1, rebases 5.4 (max 184.7 ms, a forced all-lot rebase) and footprint copies 0.8; the rest is P3 image builds (bnm / grid 11,463 rebuilds each, R 578) [measured]. Nothing changed here this round. The all-lot rebase after a P4 release with an unknown dirty set (`nDirty < 0`) is the largest single item, and the P3 image builds are the largest share. Item 6 (IP compare rate) needs no fix.
+
+#### 22.16.6 Checks [offline]
+
+- Selftest ok. New, per seed: after the negative control (an insert with no record) the mismatched lot is forced (`g_rpAuditForced`), the next hold names the live-only entry (`g_rpDiffOnly[0]`), and two cuts later there is no new mismatch (before, the same lot mismatched at every audit). Seed 1: an EPOCH applied while a P4 hold is armed leaves the old clone in the grave; after the hold the grave is empty and audits stay equal. `TestReplayLongRun`, `TestPools` and the teardown memory checks pass with the grave.
+- `steerro-test` ok on the Steam 1.67 image (K1-K8).
+
+#### 22.16.7 Run
+
+`snap-p4-long` BP + IP and `snap-p3b` IP on 0.35.13. Pass:
+
+- lot mismatches are followed by "forced to rebase", and the same lot does not repeat;
+- "audit diff" lines name the entries;
+- fewer `nover/noclone` (the "waits, a P4 run owns the private pools" lines are the pool share);
+- no "record type 5 applied in" lines;
+- the 5-minute "consumer time under the routing lock by record" lines pick the next cut.
+
+BP M2 plan 43 is expected to remain.
+
+**Effort (hours, Claude):** logs and reports ~0.5, source trace ~1, disassembly ~0.25, fixes and tests ~1.25, docs ~0.5: **~3.5 h**. Left: the runs (~40 min per BP + IP pair).
