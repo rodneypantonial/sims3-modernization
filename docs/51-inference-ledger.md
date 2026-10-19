@@ -1927,3 +1927,14 @@ Same columns as §3. Sources: `snap-p3b` BP and IP on 0.35.2 (`-native.json`, BP
 | I-94-402 | 94 §21.20 | The live map insert `0x628220` is called directly only from ApplyInsert `0x665C50`, `0x63787E` (Q-less add), `0x6671A6` (Q stream load) and two local-map copies (`0x639C42`, `0x63B103`); ApplyInsert's child recursion enumerates through slot `+0x58` = `0x8075F0` for every parent class, which walks the `+0x24` list only | exe scan of direct calls; vtable slot reads | static | as stated | - | verified (disassembly; direct calls only) |
 | I-94-403 | 94 §21.20 | 0.34.3 raised the rebuild rate through its consumer lock order (more cuts while a failing batch waits), not through the child re-pointing pass | the `rpSoftInFlight` share on 0.35.5 | `bp-snap-p3b` | in-flight misses are a large share of the misses | - | inferred |
 | I-94-404 | 94 §21.20 | Most of the 1,272 BP lot rebases outside build/buy are signature changes that leave the Q list as it was (a shell-only refresh would do) | `rpRebaseWhy[2]` vs `rpRebaseQSame` | `bp-snap-p3b` | `rpRebaseQSame` close to `rpRebaseWhy[2]` | - | open |
+
+## 130. Additions 2026-10-19 (docs/94 §22.12: the `TestP5cIn` flake; 0.35.7)
+
+Same columns as §3. Sources: our source (`p5b-test.h`, `p5c-test.h`, `rtsites.cpp`, `ts3native.cpp`) and offline selftest loops. Nothing was run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-420 | 94 §22.12.1 | The `TestP5cIn` bad-at-7 (and bad-at-6) failure is a test race: the fake worker published `A_RUNNING` without ServeAsync's `g_rgOffSimOpen` check, and the test skipped `RtEnter`'s hold | loop selftest before and after the fix | selftest loops | master fails about 1-2% with bad 7, fixed test 0 | 0 P5c failures in 160 fixed runs | verified (source + offline) |
+| I-94-421 | 94 §22.12.1 | The 0.35.4 line-316 failure (hand-over sub-conditions) is a tripwire that never fired in jobs 380-388, not a second or late hand-over and not a count below 1 | the printed values on the next hit | selftest loops | `hand at -1` or `389`, hand-overs +0/+1, count low +0 | any other value is a product bug | open (not reproduced in about 400 runs) |
+| I-94-422 | 94 §22.12.2 | A ServeAsync back-off without `SetEvent(g_asyncDone)` could leave the owner in `WaitAsyncDone` until its 2 s timeout | `watchdogs` together with `asyncBackoffs` in a game log | none | before 0.35.7: a watchdog line right after a back-off | fixed in 0.35.7 | inferred (source) |
+| I-94-423 | 94 §22.12.3 | The P4 threaded M1 at selftest.cpp:7599 (about 8% of runs) is its own flake, unrelated to P5c | P4 lane | selftest loops | M1 = 1, M2/M3 0 | P4 owner | open |

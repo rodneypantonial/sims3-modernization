@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.35.5"
+#define TS3NATIVE_VERSION "0.35.7"
 
 typedef unsigned char u8;
 
@@ -1754,6 +1754,7 @@ static void ServeAsync() {
             if (!g_rgOffSimOpen && !G0wHolds(h)) break;
             InterlockedExchange(&g_async.state, A_IDLE);
             LockReleaseHook(j->lock, NULL);
+            SetEvent(g_asyncDone);  // an owner that saw A_RUNNING meanwhile waits in WaitAsyncDone: wake it now, not at its 2 s timeout
             InterlockedIncrement(&k.asyncBackoffs);
         }
         G0wStarted(h);
