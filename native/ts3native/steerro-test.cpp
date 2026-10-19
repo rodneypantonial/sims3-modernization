@@ -844,11 +844,13 @@ static void K3TieCases(u64 key) {
 // §1.2-§1.4, §2.1-§2.4): R chunks and records (types, edge bytes, blocked bits), G's water-link trees +0x30 / +0x4C, the body
 // table +0x3A0 and the blockedNodeMap +0x35C, the lot-edge group hash W+0xA0, the container with the game's closed list
 // (0x6735C0). R and G are read from W+0x10 / W+0x14 as the planner passes them (0x65F7F4..0x65F806). Each plan runs once on
-// live and once on a working copy materialised from the P3 version of the cut by p4clone.cpp's own PcR / PcHighCost / PcBnm,
-// under a private W' (its +0x10 / +0x14 -> the copy, a fresh container, G's two trees copied node by node): the copy P4 needs
-// (I-94-220, I-94-221). Not driven: the segment test 0x627780 (edge bytes 2 and 7) and the point test 0xC6BAB0 (lot-edge
-// targets) answer "clear" without a world manager ([0x11ECBC4] = 0 here); mode 3's lot-bound water entry (RoutingWorld_Get,
-// lot lookup 0xC68990, sea level 0xC61670) is left out (no flag 0x80 in mode 3). ---
+// live and once on the working copy p4clone.cpp's PcSnap (the cut) and PcAcquire (the worker) make from the P3 version of the
+// cut, through the W' that 0x829C00 hands out on the copy (0.32.0: I-94-220, I-94-221 fixed in PcAcquire). Every live structure
+// the world search could reach (W, R's table and records, G's tree nodes, the group hash, the blockedNodeMap) sits on pages
+// that are PAGE_NOACCESS during the acquire and each copy run: a read or write of live memory there fails K6. Not driven: the
+// segment test 0x627780 (edge bytes 2 and 7) and the point test 0xC6BAB0 (lot-edge targets) answer "clear" without a world
+// manager ([0x11ECBC4] = 0 here); mode 3's lot-bound water entry (RoutingWorld_Get, lot lookup 0xC68990, sea level 0xC61670)
+// is left out (no flag 0x80 in mode 3). ---
 typedef DWORD*(__fastcall* K6SearchFn)(u8* ctr, void*, const u8* R, const u8* G, const DWORD* s, const DWORD* g, DWORD mode, DWORD* opts,
                                        DWORD* best);
 static const K6SearchFn kK6Search = (K6SearchFn)(uintptr_t)0x00676260;
@@ -856,14 +858,27 @@ static const int kK6Lat = 15;  // 4 x 4 chunks of 32 m; chunk 15 is the tie latt
 struct K6Wp { int c, i; u8 type; u8 bx, bz; bool noEdge; int n; int nb[24]; u8 eb[24]; DWORD rec; };
 static K6Wp g_k6Wp[16 * 16];
 static int g_k6N;
-static u8* g_k6Wc;             // W': the working copy's planner (private)
-static PcWork g_k6Work;        // p4clone.cpp's working copy state (R, high-cost maps, blockedNodeMap)
-static PcCut g_k6Cut;
+static u8* g_k6Wc;             // W': the working copy's planner (PcAcquire's)
+static P4Clone g_k6Cl;         // the acquired working copy (held until the next cut)
+static RpClone g_k6Clone;      // a lot-less replay clone: PcAcquire's clone P
+static u8* g_k6Live;           // live W, R, G tree nodes, group hash, blockedNodeMap: guarded pages
+static DWORD g_k6LiveUsed;
+static const DWORD kK6LiveSz = 1 << 20;
 static DWORD g_k6Job;          // the job parameter block's first word (opts +0x8C -> it): the boat AGS code test
 static DWORD g_k6Slots[64];    // water-link foot / boat slot values (blockedNodeMap keys)
 static int g_k6NSlots;
 static const DWORD kK6BnmEnd = 0x13579BDF, kK6GrpEnd = 0x2468ACE0;  // bucket sentinels (compared, never read through)
 
+static void* K6L(DWORD n) {  // live memory on the guarded pages (bump, freed with the world)
+    const DWORD at = (g_k6LiveUsed + 15) & ~15u;
+    assert(at + n <= kK6LiveSz);
+    g_k6LiveUsed = at + n;
+    return g_k6Live + at;
+}
+static void K6Guard(bool on) {
+    DWORD old;
+    assert(VirtualProtect(g_k6Live, kK6LiveSz, on ? PAGE_NOACCESS : PAGE_READWRITE, &old));
+}
 static DWORD K6Ref(const K6Wp& w) { return (DWORD)w.c | ((DWORD)w.i << 16); }  // chunk | waypoint << 16 (docs/99 §2.2)
 static void K6Pos(const K6Wp& w, float* x, float* z) { *x = (w.c % 4) * 32.0f + w.bx * 0.125f, *z = (w.c / 4) * 32.0f + w.bz * 0.125f; }
 static u8 K6Edge(u8 a, u8 b) {  // edge byte by the type pairing of docs/99 §1.6
@@ -894,25 +909,12 @@ static u8* K6TreeBuild(u8* nodes, int lo, int hi, u8* parent) {
     return n;
 }
 static void K6TreeSet(u8* anchor, const u8* recs, int n) {  // recs: n x 16 bytes (the node's +0x10..+0x1F)
-    u8* nodes = (u8*)A(0x20 * (n ? n : 1));  // shortcut: never freed (test process)
+    u8* nodes = (u8*)K6L(0x20 * (n ? n : 1));
     for (int i = 0; i < n; i++) memcpy(nodes + i * 0x20 + 0x10, recs + i * 16, 16);
     memset(anchor, 0, 0x14);
     if (!n) { *(u8**)anchor = anchor, *(u8**)(anchor + 4) = anchor; return; }
     u8* root = K6TreeBuild(nodes, 0, n - 1, anchor);
     *(u8**)anchor = nodes + (n - 1) * 0x20, *(u8**)(anchor + 4) = nodes, *(u8**)(anchor + 8) = root, *(DWORD*)(anchor + 0x10) = n;
-}
-// the copy's trees: the live tree walked in order through its own links, re-made under the copy's anchor
-static int K6TreeCopy(u8* dst, const u8* src) {
-    static u8 recs[256 * 16];
-    int n = 0;
-    const u8* x = *(u8**)(src + 4);  // leftmost
-    while (x && x != src && n < 256) {
-        memcpy(recs + 16 * n++, x + 0x10, 16);
-        if (*(u8**)x) { x = *(u8**)x; while (*(u8**)(x + 4)) x = *(u8**)(x + 4); }
-        else { const u8* p = *(u8**)(x + 8); while (p != src && x == *(u8**)p) x = p, p = *(u8**)(p + 8); x = p; }
-    }
-    K6TreeSet(dst, recs, n);
-    return n;
 }
 static bool K6BnmHas(const u8* g, DWORD key) {  // as 0x66F890 reads it: key % count, chain +8
     const DWORD* bk = *(DWORD**)(g + 0x360);
@@ -924,7 +926,7 @@ static void K6BnmToggle(u8* g, DWORD key) {
     DWORD* bk = *(DWORD**)(g + 0x360);
     for (DWORD* at = &bk[key % *(DWORD*)(g + 0x364)]; *at; at = (DWORD*)(uintptr_t)(*at + 8))
         if (*(DWORD*)(uintptr_t)*at == key) { *at = *(DWORD*)(uintptr_t)(*at + 8); (*(DWORD*)(g + 0x368))--; return; }
-    u8* nd = (u8*)A(16);
+    u8* nd = (u8*)K6L(16);
     *(DWORD*)nd = key, nd[4] = 1;
     *(DWORD*)(nd + 8) = bk[key % *(DWORD*)(g + 0x364)];
     bk[key % *(DWORD*)(g + 0x364)] = (DWORD)(uintptr_t)nd;
@@ -949,6 +951,10 @@ static void K6Build(DWORD seed) {
     SfSetup(seed);
     g_seed = seed * 7919 + 13;
     u8* world = g_sf.world;
+    if (!g_k6Live) g_k6Live = (u8*)VirtualAlloc(NULL, kK6LiveSz, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    assert(g_k6Live);
+    g_k6LiveUsed = 0;
+    memset(g_k6Live, 0, kK6LiveSz);
     u8* g = world + 0x8C;
     g_k6N = 0;
     for (int c = 0; c < 16; c++) {
@@ -1032,8 +1038,8 @@ static void K6Build(DWORD seed) {
         for (int k = 0; k < cnt; k++) size += 5 + 2 * g_k6Wp[a + k].n + (g_k6Wp[a + k].noEdge ? 0 : g_k6Wp[a + k].n);
         a += cnt;
     }
-    DWORD* tbl = (DWORD*)A(16 * 4);
-    u8* raw = (u8*)A(size);
+    DWORD* tbl = (DWORD*)K6L(16 * 4);
+    u8* raw = (u8*)K6L(size);
     DWORD at = 0;
     for (int c = 0, a = 0; c < 16; c++) {
         int cnt = 0;
@@ -1085,23 +1091,28 @@ static void K6Build(DWORD seed) {
     K6TreeSet(g + 0x30, r30, n30);
     K6TreeSet(g + 0x4C, r4c, n4c);
     for (int b = 0; b < 4; b++) *(DWORD*)(g + 0x3A0 + 8 * b) = 1 + b;
-    DWORD* bk = (DWORD*)A(8 * 4);
+    DWORD* bk = (DWORD*)K6L(8 * 4);
     bk[7] = kK6BnmEnd;
     *(DWORD**)(g + 0x360) = bk, *(DWORD*)(g + 0x364) = 7, *(DWORD*)(g + 0x368) = 0;
     for (int i = 0; i < g_k6NSlots; i++) if (Rnd(3) == 0) K6BnmToggle(g, g_k6Slots[i]);
     // W: P, R, G as 0x654060 sets them, the container, the lot-edge group hash (+0xA0: buckets +0xA4, count +0xA8; node key,
     // group, next; key chunk << 16 | wp as 0x653200 builds it)
-    u8* Wl = g_sf.W;
+    u8* Wl = (u8*)K6L(0x200);  // on the guarded pages
+    memcpy(Wl, g_sf.W, 0x200);
+    g_sf.W = Wl, *(u8**)(world + 0x960) = Wl;
     *(u8**)(Wl + 8) = g_sf.p, *(u8**)(Wl + 0x10) = world + 0x54, *(u8**)(Wl + 0x14) = g;
+    *(DWORD*)(Wl + 0x9C) = 0x1234567 + seed;  // the RNG word (0x4FA800): W' takes it from the cut
     K6Ctr(Wl + 0x18, world + 0x54);
-    DWORD* gk = (DWORD*)A(6 * 4);
+    DWORD* gk = (DWORD*)K6L(6 * 4);
     gk[5] = kK6GrpEnd;
+    *(DWORD*)(Wl + 0xAC) = 0;
     for (int a = 0; a < g_k6N; a++) {
         const K6Wp& x = g_k6Wp[a];
         if (x.type != 2 && x.type != 0x15) continue;
-        DWORD* nd = (DWORD*)A(16);
+        DWORD* nd = (DWORD*)K6L(16);
         nd[0] = (DWORD)x.c << 16 | (DWORD)x.i, nd[1] = 2 * x.c + Rnd(2), nd[2] = gk[nd[0] % 5];
         gk[nd[0] % 5] = (DWORD)(uintptr_t)nd;
+        (*(DWORD*)(Wl + 0xAC))++;  // size
     }
     *(DWORD**)(Wl + 0xA4) = gk, *(DWORD*)(Wl + 0xA8) = 5;
     g_k6Wc = NULL;
@@ -1148,47 +1159,70 @@ static void K6Write() {
     }
 }
 
-// a reader cut (an armed P4 START: every tile built) and the working copy as PcAcquire makes it: the cut's world bytes, then
-// PcR, PcHighCost, PcBnm on the P3 version. Then W' (private): the live W's bytes with +0x10 / +0x14 -> the copy, G's trees
-// copied, its own container. Checks: audit 0 mismatches, the copy's R, high-cost maps and blockedNodeMap == live at the cut
-static long g_k6LiveW, g_k6LiveAnchor, g_k6Cuts, g_k6HcCells;
+// a reader cut (an armed P4 START: every tile built), p4clone.cpp's snapshot of it (PcSnap, as PcCutFn takes it) and the
+// working copy from p4clone.cpp's PcAcquire on a lot-less replay clone, with the live pages guarded. Checks: audit 0 mismatches;
+// I-94-220: 0x829C00 on the copy hands out W' (not the live W) whose P / R / G are the clone's / the copy's; I-94-221: the
+// game's tree step 0x4E0B20 from the copy's last +0x30 node ends at the copy's anchor; the copy's R, high-cost maps,
+// blockedNodeMap, trees and group hash == live at the cut
+static long g_k6Cuts, g_k6HcCells, g_k6TreeEnds, g_k6Guarded;
+static DWORD g_k6Fault;
 static void K6Cut() {
-    Ts3nCounters& k = ts3native_counters;
     u8* world = g_sf.world;
     u8* g = world + 0x8C;
+    if (g_k6Wc) PcRelease(&g_k6Cl, 0, NULL, 0);  // the previous copy
     assert(SpCut(world, true) && SpTilesAll(g_spCur));
     const LONG m0 = SfMisSum();
     SpAudit(g_spCur, world);
     assert(SfMisSum() == m0);
-    PcCut& c = g_k6Cut;
-    PcWork& w = g_k6Work;
+    PcCut& c = g_pcCut;
     SpVerRel(c.v);
-    c.v = SpVerRef(g_spCur);
-    memcpy(c.world, world, kPcWorldSz);
-    c.nHc = *(DWORD*)(g + 0x7AC);
-    memcpy(c.hcHdr, *(u8**)(g + 0x7C0), c.nHc * 16);
-    c.bnmSentinel = (*(DWORD**)(g + 0x360))[*(DWORD*)(g + 0x364)];
-    if (!w.world) w.world = (u8*)RpAlloc(kPcWorldSz);
-    memcpy(w.world, c.world, kPcWorldSz);
-    assert(PcR(w, c.v->w[SP_R]) && PcHighCost(w, c, c.v) && PcBnm(w, c, c.v->w[SP_BNM]));
+    assert(PcSnap(c, world, g_sf.p));
+    c.v = SpVerRef(g_spCur), c.epoch = g_spEpoch, c.active = PcActiveLot(), c.grid = NULL, c.keys = NULL;
+    c.ver = ++g_rpPub, c.ok = 1;
+    // the replay side PcAcquire expects: the consumer at the position, the clone (no lots: the world search reads none)
+    g_rpOn = 1, g_rpHave = true, g_rpThreaded = true, g_rpNeedEpoch = 0, g_rpTail = g_rpHead = c.ver;
+    if (!g_k6Clone.p) g_k6Clone.p = (u8*)A(0x110);
+    g_rpClone = &g_k6Clone;
+    K6Guard(true);
+    const int why = PcAcquire(c.ver, &g_k6Cl);
+    K6Guard(false);
+    g_rpOn = 0;
+    if (why >= 0) { printf("K6 FAIL: PcAcquire refused (%d; a fault in the copy build reads live memory?)\n", why); assert(false); }
+    PcWork& w = g_pcWork;
+    assert(g_k6Cl.world == w.world);
     u8* cg = w.world + 0x8C;
-    // I-94-220: the copy keeps [world+0x960] = the live W; RoutingJob_Execute takes W through 0x829C00 (0x81B3E7) on the world
-    // RoutingWorld_Get hands it (the copy in a clone run), and the planner reads R, G and P from that W
-    u8* wg = ((u8*(__fastcall*)(const u8*, void*))(uintptr_t)0x00829C00)(w.world, NULL);
-    if (wg == g_sf.W && *(u8**)(wg + 0x10) == world + 0x54 && *(u8**)(wg + 0x14) == g && *(u8**)(wg + 8) == g_sf.p) g_k6LiveW++;
-    // I-94-221: a byte copy of G keeps the live anchors: the game's tree step 0x4E0B20 from the copy's last +0x30 node returns
-    // the live anchor, never the copy's end, so an equal_range that ends at end() walks out of the copy (needs >= 2 nodes)
-    const u8* last = *(u8**)(cg + 0x30);
-    if (last != cg + 0x30 && *(u8**)(cg + 0x38) != last &&
-        ((const u8*(__cdecl*)(const u8*))(uintptr_t)0x004E0B20)(last) == g + 0x30) g_k6LiveAnchor++;
-    assert(K6TreeCopy(cg + 0x30, g + 0x30) == (int)*(DWORD*)(g + 0x40) && K6TreeCopy(cg + 0x4C, g + 0x4C) == (int)*(DWORD*)(g + 0x5C));
-    if (!g_k6Wc) {
-        g_k6Wc = (u8*)A(0x200);
-        memcpy(g_k6Wc, g_sf.W, 0x200);
-        *(u8**)(g_k6Wc + 0x10) = w.world + 0x54, *(u8**)(g_k6Wc + 0x14) = cg;
-        K6Ctr(g_k6Wc + 0x18, w.world + 0x54);
+    // I-94-220: RoutingJob_Execute takes W through 0x829C00 (0x81B3E7) on the world RoutingWorld_Get hands it (the copy in a
+    // clone run); the planner reads P (+8), R (+0x10), G (+0x14) from it and writes its container and caches
+    g_k6Wc = ((u8*(__fastcall*)(const u8*, void*))(uintptr_t)0x00829C00)(w.world, NULL);
+    if (g_k6Wc == g_sf.W || !g_k6Wc) { printf("K6 FAIL (I-94-220): the working copy's [world+0x960] is the live W\n"); assert(false); }
+    assert(g_k6Wc == w.wp && *(u8**)(g_k6Wc + 8) == g_k6Clone.p && *(u8**)(g_k6Wc + 0x10) == w.world + 0x54 && *(u8**)(g_k6Wc + 0x14) == cg);
+    assert(*(u8**)(g_k6Wc + 0x18 + 4) == w.world + 0x54 && *(u8**)(g_k6Wc + 0x18 + 0x10) != *(u8**)(g_sf.W + 0x18 + 0x10));  // own closed list
+    assert(*(u8**)(g_k6Wc + 0xEC) == g_k6Clone.p && *(u8**)(g_k6Wc + 0xF0) == g_k6Wc && *(u8**)(g_k6Wc + 0xE0) != g_k6Wc + 0xE0);  // FindClosest: 10 blocks
+    assert(*(DWORD*)(g_k6Wc + 0x9C) == *(DWORD*)(g_sf.W + 0x9C) && !memcmp(g_k6Wc + 0x18 + 0x24, g_sf.W + 0x18 + 0x24, 0x4C));
+    // the group hash: private, every live entry found with its value
+    const DWORD* gbk = *(DWORD**)(g_k6Wc + 0xA4);
+    assert(gbk != *(DWORD**)(g_sf.W + 0xA4) && *(DWORD*)(g_k6Wc + 0xAC) == *(DWORD*)(g_sf.W + 0xAC) && gbk[5] == kK6GrpEnd);
+    for (DWORD b = 0; b < 5; b++)
+        for (const DWORD* n = (const DWORD*)(uintptr_t)(*(DWORD**)(g_sf.W + 0xA4))[b]; n; n = (const DWORD*)(uintptr_t)n[2]) {
+            const DWORD* m = (const DWORD*)(uintptr_t)gbk[n[0] % 5];
+            while (m && m[0] != n[0]) m = (const DWORD*)(uintptr_t)m[2];
+            assert(m && m != n && m[1] == n[1]);
+        }
+    // I-94-221: the copy's trees end at the copy's anchors and hold the live values in order
+    for (int t = 0; t < 2; t++) {
+        const u8 *la = g + (t ? 0x4C : 0x30), *ca = cg + (t ? 0x4C : 0x30);
+        static u8 lv[256 * 16], cv[256 * 16];
+        const int n = PcTreeWalk(la, lv);
+        assert(n >= 0 && n <= 256 && PcTreeWalk(ca, cv) == n && !memcmp(lv, cv, n * 16));
+        const u8* last = *(u8**)ca;
+        if (n >= 2) {
+            if (((const u8*(__cdecl*)(const u8*))(uintptr_t)0x004E0B20)(last) != ca) {
+                printf("K6 FAIL (I-94-221): the game's tree step from the copy's last node left the copy\n");
+                assert(false);
+            }
+            g_k6TreeEnds++;
+        }
     }
-    assert(*(u8**)(g_k6Wc + 0x10) == w.world + 0x54);
     // the copy == live at the cut: R (table and records), every high-cost map, every blockedNodeMap slot
     const DWORD rsz = *(DWORD*)(world + 0x64);
     assert(*(u8**)(w.world + 0x5C) != *(u8**)(world + 0x5C) && !memcmp(*(u8**)(w.world + 0x5C), *(u8**)(world + 0x5C), 64) &&
@@ -1203,7 +1237,6 @@ static void K6Cut() {
     assert(*(u8**)(cg + 0x360) != *(u8**)(g + 0x360));
     for (int i = 0; i < g_k6NSlots; i++) assert(K6BnmHas(g, g_k6Slots[i]) == K6BnmHas(cg, g_k6Slots[i]));
     g_k6Cuts++;
-    (void)k;
 }
 
 struct K6Ans { int found, n; DWORD best, closedN; DWORD refs[512]; u8 closed[1024]; };
@@ -1226,6 +1259,29 @@ static void K6Run(u8* Wp, const K6Q& q, K6Ans* a) {
     a->closedN = *(DWORD*)(Wp + 0x18 + 8);
     assert(a->closedN <= sizeof(a->closed));
     memcpy(a->closed, *(u8**)(Wp + 0x18 + 0x10), a->closedN);
+}
+// a run on the working copy: the live pages guarded, so any read or write of live W, R, G trees, group hash or blockedNodeMap
+// by the world search faults here and fails K6
+static int K6RunCopyTry(const K6Q& q, K6Ans* a) {
+    __try {
+        K6Run(g_k6Wc, q, a);
+        return 0;
+    } __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION
+                    ? (g_k6Fault = (DWORD)GetExceptionInformation()->ExceptionRecord->ExceptionInformation[1], EXCEPTION_EXECUTE_HANDLER)
+                    : EXCEPTION_CONTINUE_SEARCH) {
+        return 1;
+    }
+}
+static void K6RunCopy(const K6Q& q, K6Ans* a) {
+    K6Guard(true);
+    const int f = K6RunCopyTry(q, a);
+    K6Guard(false);
+    if (f) {
+        printf("K6 FAIL (I-94-220): a world search on the working copy touched live memory at %08lX (live %08lX..%08lX)\n", g_k6Fault,
+               (DWORD)(uintptr_t)g_k6Live, (DWORD)(uintptr_t)g_k6Live + kK6LiveSz);
+        assert(false);
+    }
+    g_k6Guarded++;
 }
 static bool K6Same(const K6Ans& x, const K6Ans& y) {
     return x.found == y.found && x.n == y.n && x.best == y.best && x.closedN == y.closedN && !memcmp(x.refs, y.refs, x.n * 4) &&
@@ -1269,7 +1325,7 @@ static int K6Sweep(int pairs, K6Q* keep, K6Ans* keepAns, int nKeep) {
             for (int a = 0; a < g_k6N; a++) if (g_k6Wp[a].type == 1) { q.opts[1] = K6Ref(g_k6Wp[a]), q.opts[0] |= 0x10; break; }
         q.job = Rnd(2) ? 0xC00 : 0;
         K6Run(g_sf.W, q, &l);
-        K6Run(g_k6Wc, q, &c);
+        K6RunCopy(q, &c);
         if (!K6Same(l, c)) { K6Dump("sweep", q, l, c); assert(false); }
         g_k6Plans++, g_k6Mode[mode]++;
         if (l.found) {
@@ -1305,8 +1361,8 @@ static void K6TieCases() {
     u8* rv = (u8*)A(0x40);
     memcpy(rv, world + 0x54, 0x14);
     *(u8**)(rv + 0xC) = raw;
-    u8* wr = (u8*)A(0x200);
-    memcpy(wr, g_k6Wc, 0x200);
+    u8* wr = (u8*)A(kPcWSz);  // shortcut: shares W''s caches (the search reads none of them)
+    memcpy(wr, g_k6Wc, kPcWSz);
     *(u8**)(wr + 0x10) = rv;
     K6Ctr(wr + 0x18, rv);
     int lat = 0;
@@ -1318,7 +1374,7 @@ static void K6TieCases() {
             for (DWORD mode = 1; mode <= 4; mode += 3) {
                 const K6Q q = K6Query(lat + sa, lat + ga, mode, 0);
                 K6Run(g_sf.W, q, &l);
-                K6Run(g_k6Wc, q, &c);
+                K6RunCopy(q, &c);
                 K6Run(wr, q, &r);
                 if (!K6Same(l, c)) { K6Dump("tie", q, l, c); assert(false); }
                 assert(l.found && l.n == di + dj + 1 && r.found && r.n == l.n);  // shortest on the lattice either way
@@ -2854,6 +2910,14 @@ int main(int argc, char** argv) {
         const DWORD savedRw = *(DWORD*)(uintptr_t)0x011D9128, savedWm = *(DWORD*)(uintptr_t)0x011ECBC4;
         *(DWORD*)(uintptr_t)0x011D9128 = 0, *(DWORD*)(uintptr_t)0x011ECBC4 = 0;  // no routing world / world manager: 0x627780 and 0xC6BAB0 skip
         g_sfRaster = (SfRasterFn)(uintptr_t)0x00670750;
+        const PcCtorFn savedAstar = g_pcAstarCtor;
+        g_pcAstarCtor = NULL;  // no lot-level search here: no private cAStarSearch object
+        // W' entry points as p4clone.cpp calls them (prologues unchanged in the image)
+        assert(Matches((const void*)(uintptr_t)0x00652C50, (const u8*)"\x8B\x44\x24\x04\x53\x55", 6));      // FindClosest init
+        assert(Matches((const void*)(uintptr_t)0x00654110, (const u8*)"\x83\xEC\x0C\x55\x56", 5));          // FindClosest reset
+        assert(Matches((const void*)(uintptr_t)0x006741D0, (const u8*)"\x53\x56\x8B\xD9\x8B\x73\x14", 7));  // container clear
+        assert(callsTo3(0x00654101, 0x00652C50) && callsTo3(0x00657ADA, 0x007F3790) && callsTo3(0x00657B47, 0x00657650) &&
+               callsTo3(0x00657FDF, 0x006741D0) && callsTo3(0x00657FEA, 0x00654110));
         static K6Q keep[64];
         static K6Ans keepAns[64], k6c, k6l;
         long k4Version = 0, k4Moved = 0;
@@ -2870,25 +2934,34 @@ int main(int argc, char** argv) {
                 const int nk = K6Sweep(cases / 60 + 6, keep, keepAns, 64);
                 for (int i = 0; i < 25; i++) K6Write();
                 for (int i = 0; i < nk; i++) {
-                    K6Run(g_k6Wc, keep[i], &k6c);
+                    K6RunCopy(keep[i], &k6c);
                     if (!K6Same(keepAns[i], k6c)) { K6Dump("K4 version", keep[i], keepAns[i], k6c); assert(false); }
                     k4Version++;
                     K6Run(g_sf.W, keep[i], &k6l);
                     k4Moved += !K6Same(keepAns[i], k6l);
                 }
             }
-            PcWork& pw = g_k6Work;
-            RpFree(pw.r), RpFree(pw.bnm), RpFree((void*)pw.tileImg), RpFree(pw.world);
+            // teardown: the copy released, W' freed through the game's clear functions, the working copy and the cut dropped
+            PcRelease(&g_k6Cl, 0, NULL, 0);
+            g_k6Wc = NULL;
+            PcWork& pw = g_pcWork;
+            PcWpDrop(pw);
+            RpFree(pw.r), RpFree(pw.bnm), RpFree((void*)pw.tileImg), RpFree(pw.world), RpFree(pw.wx);
             for (int m = 0; m < 16; m++) RpFree(pw.hc[m]);
+            SpVerRel(pw.v);
+            if (pw.csInit) DeleteCriticalSection(&pw.cs);
             memset(&pw, 0, sizeof(pw));
-            SpVerRel(g_k6Cut.v);
-            g_k6Cut.v = NULL;
+            SpVerRel(g_pcCut.v), PcWxRel(g_pcCut.wx), PcWxRel(g_pcWxLast);
+            g_pcCut.v = NULL, g_pcCut.wx = NULL, g_pcWxLast = NULL, g_rpClone = NULL, g_rpHave = false;
             SfTeardown();
         }
+        VirtualFree(g_k6Live, 0, MEM_RELEASE);
+        g_k6Live = NULL;
+        g_pcAstarCtor = savedAstar;
         g_sfRaster = SfRasterC;
         *(DWORD*)(uintptr_t)0x011D9128 = savedRw, *(DWORD*)(uintptr_t)0x011ECBC4 = savedWm;
-        printf("K6 (seeds %lu-%lu): the game's WorldAStar_Search 0x676260 on live R/G vs the working copy (P3 version through p4clone.cpp's "
-               "PcR / PcHighCost / PcBnm, private W', G trees copied, own container): %ld plans equal (path, best, closed bits; modes 1-4: "
+        printf("K6 (seeds %lu-%lu): the game's WorldAStar_Search 0x676260 on live R/G vs the working copy (p4clone.cpp's PcSnap and "
+               "PcAcquire on the P3 version, W' from 0x829C00 on the copy): %ld plans equal (path, best, closed bits; modes 1-4: "
                "%ld/%ld/%ld/%ld; %ld found, %ld nodes, %ld through water links); %ld reader cuts after R blocked-bit, blockedNodeMap and "
                "high-cost (0x670750) writes (%ld/%ld/%ld): audit 0 mismatches, copy == live at each\n",
                seedArg, seedArg + 1, g_k6Plans, g_k6Mode[1], g_k6Mode[2], g_k6Mode[3], g_k6Mode[4], g_k6Found, g_k6Nodes, g_k6Water, g_k6Cuts,
@@ -2896,15 +2969,12 @@ int main(int argc, char** argv) {
         printf("K6 ties: %ld lattice cases equal (shortest either way); the same R with reversed neighbour order picks another equal-length "
                "path in %ld; K4: %ld copy plans after 25 uncut writes equal the version's answers (%ld live answers had moved)\n",
                g_k6Ties, g_k6TieFlip, k4Version, k4Moved);
-        assert(g_k6Found > g_k6Plans / 4 && g_k6Water > 0 && g_k6TieFlip > 0 && k4Moved > 0 && g_k6HcCells > 0);
-        if (g_k6LiveW)
-            printf("K6 WARNING (I-94-220): P4's working copy keeps [world+0x960] = the live W (0x829C00 on the copy returned it at %ld of %ld "
-                   "cuts): a clone run's planner reads live P (W+8), live R (W+0x10), live G (W+0x14) and writes the live container W+0x18; "
-                   "the P3 R / blockedNodeMap / high-cost images never reach the world search\n", g_k6LiveW, g_k6Cuts);
-        if (g_k6LiveAnchor)
-            printf("K6 WARNING (I-94-221): a byte copy of G keeps the live anchors of the water-link trees G+0x30 / +0x4C: the game's "
-                   "0x4E0B20 from the copy's last node returned the live anchor at %ld cuts (an equal_range to end() leaves the copy)\n",
-                   g_k6LiveAnchor);
+        printf("K6 W' (I-94-220, I-94-221): at every one of %ld acquires 0x829C00 on the copy returned PcAcquire's W' (P = the clone's, R / G "
+               "= the copy's, own closed list and FindClosest blocks, group hash private and equal); %ld copy trees end at the copy's anchor "
+               "(0x4E0B20); %ld copy runs with live W, R, G trees, group hash and blockedNodeMap on PAGE_NOACCESS pages: no access\n",
+               g_k6Cuts, g_k6TreeEnds, g_k6Guarded);
+        assert(g_k6Found > g_k6Plans / 4 && g_k6Water > 0 && g_k6TieFlip > 0 && k4Moved > 0 && g_k6HcCells > 0 && g_k6TreeEnds > 0 &&
+               g_k6Guarded >= g_k6Plans);
     }
     printf("steerro-test ok\n");
     return 0;

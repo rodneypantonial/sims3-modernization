@@ -6915,8 +6915,59 @@ static const char* PcRunJob(int variant, int* outList, int* s, int* g, u8* opts)
 }
 static u8 g_pcWm[0x200], g_pcAct[0x60];
 static const u8* g_pcWmSlot = g_pcWm;
+// a world planner W (I-94-220) with a lot-edge group hash, and G's two water-link trees (I-94-221), on replay-fake's world
+static __declspec(align(16)) u8 g_pcW[2][0x198];
+static DWORD g_pcGrpBk[6], g_pcGrpNd[4][3];
+static u8 g_pcTreeNd[2][3][0x20];
+static void PcFakeW(int which) {
+    u8* W = g_pcW[which];
+    memset(W, 0, sizeof(g_pcW[0]));
+    memset(g_pcGrpBk, 0, sizeof(g_pcGrpBk));
+    g_pcGrpBk[5] = 0x2468ACE0;
+    for (int i = 0; i < 4; i++) {
+        DWORD* n = g_pcGrpNd[i];
+        n[0] = (DWORD)(i + 1) << 16 | (DWORD)(2 * i + 1), n[1] = 10 + i, n[2] = g_pcGrpBk[n[0] % 5];
+        g_pcGrpBk[n[0] % 5] = (DWORD)(uintptr_t)n;
+    }
+    *(DWORD**)(W + 0xA4) = g_pcGrpBk, *(DWORD*)(W + 0xA8) = 5, *(DWORD*)(W + 0xAC) = 4;
+    *(DWORD*)(W + 0x9C) = 0x5EED0000 + which;  // the RNG word
+    for (int t = 0; t < 2; t++) {
+        u8* anc = g_rf.world + 0x8C + (t ? 0x4C : 0x30);
+        u8(*n)[0x20] = g_pcTreeNd[t];
+        memset(n, 0, sizeof(g_pcTreeNd[0]));
+        for (int i = 0; i < 3; i++) *(DWORD*)(n[i] + 0x10) = 100 * t + i;
+        *(u8**)(n[1] + 4) = n[0], *(u8**)n[1] = n[2], *(u8**)(n[1] + 8) = anc, *(u8**)(n[0] + 8) = *(u8**)(n[2] + 8) = n[1];
+        *(u8**)anc = n[2], *(u8**)(anc + 4) = n[0], *(u8**)(anc + 8) = n[1], *(DWORD*)(anc + 0x10) = 3;
+    }
+    *(u8**)(g_rf.world + 0x960) = W;
+}
+// after an acquire: [copy+0x960] = W' (private), its P / R / G the copy's, the group hash and the trees private and equal
+static void PcCheckWp(const u8* liveW) {
+    const PcWork& w = g_pcWork;
+    u8* W = w.wp;
+    assert(W && W != liveW && *(u8**)(w.world + 0x960) == W && w.wpLive == liveW && *(LONG*)(W + 4) == RP_BIAS);
+    assert(*(u8**)(W + 8) == g_rpClone->p && *(u8**)(W + 0x10) == w.world + 0x54 && *(u8**)(W + 0x14) == w.world + 0x8C);
+    assert(*(u8**)(W + 0xEC) == g_rpClone->p && *(u8**)(W + 0xF0) == W && *(u8**)(W + 0xF8) == w.world + 0x54);
+    assert(*(DWORD*)(W + 0x9C) == *(const DWORD*)(liveW + 0x9C) && *(DWORD*)(W + 0xC4) == kPcEmptyBk && *(u8**)(W + 0xE0) == W + 0xE0);
+    const DWORD* bk = *(DWORD**)(W + 0xA4);
+    assert(bk != *(DWORD**)(liveW + 0xA4) && *(DWORD*)(W + 0xA8) == 5 && *(DWORD*)(W + 0xAC) == 4 && bk[5] == 0x2468ACE0);
+    for (int i = 0; i < 4; i++) {
+        const DWORD key = g_pcGrpNd[i][0];
+        const DWORD* n = (const DWORD*)(uintptr_t)bk[key % 5];
+        while (n && n[0] != key) n = (const DWORD*)(uintptr_t)n[2];
+        assert(n && n != g_pcGrpNd[i] && n[1] == g_pcGrpNd[i][1]);
+    }
+    for (int t = 0; t < 2; t++) {
+        const u8* la = g_rf.world + 0x8C + (t ? 0x4C : 0x30);
+        const u8* ca = w.world + 0x8C + (t ? 0x4C : 0x30);
+        u8 lv[3 * 16], cv[3 * 16];
+        assert(PcTreeWalk(la, lv) == 3 && PcTreeWalk(ca, cv) == 3 && !memcmp(lv, cv, sizeof(lv)));  // the copy's walk ends at its own anchor
+        assert(*(u8**)(ca + 4) != *(u8**)(la + 4) && *(u8**)(*(u8**)(ca + 8) + 8) == ca);
+    }
+}
 static void PcSetup(DWORD seed) {
     RfSetup(seed);
+    PcFakeW(0);
     for (int i = 0; i < g_rf.nLots; i++) g_rf.lots[i][0x10 + 0x8C] = 1;  // built: no first use at the START
     static u8 set[0x30];
     static unsigned __int64 ids[2] = {0x5151, 0x5252};
@@ -7265,6 +7316,12 @@ static void TestP4() {
         PcThisFn savedPending = g_pcApplyPending, savedFlush = g_pcFlushDeferred;
         PcCtorFn savedCtor = g_pcAstarCtor;
         g_pcApplyPending = NULL, g_pcFlushDeferred = NULL, g_pcAstarCtor = NULL;  // the game's; the fake world has nothing pending
+        const PcFcInitFn savedFc = g_pcFcInit;
+        const PcClosedFn savedClosed = g_pcClosedInit;
+        const PcThisFn savedFcReset = g_pcFcReset, savedCtrClear = g_pcCtrClear;
+        const PcHashClrFn savedC0 = g_pcClrC0, savedFC = g_pcClrFC;
+        const PcGameFreeFn savedFree = g_pcGameFree;
+        g_pcFcInit = NULL, g_pcClosedInit = NULL, g_pcFcReset = NULL, g_pcCtrClear = NULL, g_pcClrC0 = NULL, g_pcClrFC = NULL, g_pcGameFree = NULL;  // W': game code, steerro-test K6
         P4SetCloneProvider(&kPcProvider);
         g_planOrig = (PlanLockedFn)PcFakePlan;
         const LONG c0 = k.snM[0], c1 = k.snM[1], c3 = k.snM[3], acq = k.snPcAcquired, cuts = k.snPcCuts;
@@ -7272,9 +7329,17 @@ static void TestP4() {
         const char* r0 = PcRunJob(0, list, s, g, opts);  // unchanged world: M0
         assert(strstr(r0, "\"refused\":null") && !strstr(r0, "\"ver\":0,") && k.snM[0] == c0 + 1 && k.snPcAcquired == acq + 1 && k.snPcCuts == cuts + 1);
         assert(g_pcCloneRuns == 1 && g_pcSetsSeen > 0 && g_rpHoldAt == 0);
+        PcCheckWp(g_pcW[0]);  // I-94-220 / I-94-221
+        const u8* wp0 = g_pcWork.wp;
         for (int i = 0; i < 40; i++) RfStep();  // recorded writes between jobs: the clone follows them
         r0 = PcRunJob(0, list, s, g, opts);
         assert(strstr(r0, "\"refused\":null") && k.snM[0] == c0 + 2);
+        assert(g_pcWork.wp == wp0);  // W' kept across acquires
+        PcFakeW(1);  // another live W (a world load): W' made again from it
+        r0 = PcRunJob(0, list, s, g, opts);
+        assert(strstr(r0, "\"refused\":null"));
+        PcCheckWp(g_pcW[1]);
+        *(u8**)(g_rf.world + 0x960) = g_pcW[0];
         RfTeardown();
         PcSetup(32);
         PcRunJob(1, list, s, g, opts);  // an unrecorded insert after the cut: the inner node's y differs, M1
@@ -7317,11 +7382,15 @@ static void TestP4() {
         g_p4Variant = 0;
         g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
         g_pcApplyPending = savedPending, g_pcFlushDeferred = savedFlush, g_pcAstarCtor = savedCtor;
+        g_pcFcInit = savedFc, g_pcClosedInit = savedClosed, g_pcFcReset = savedFcReset, g_pcCtrClear = savedCtrClear;
+        g_pcClrC0 = savedC0, g_pcClrFC = savedFC, g_pcGameFree = savedFree;
         g_planOrig = (PlanLockedFn)P4FakePlan;
         P4SetCloneProvider(&kP4Fake);
         g_rtSimTidSlot = savedSim;
         printf("P4 part B: replay clone provider end to end (fake planner on the working copy): M0 unchanged and after recorded "
-               "writes, M1 for an unrecorded tree insert, M3 for a world byte after the cut; lock-key sets private; stale cut refused; H20c: pending portal add on a live lot "
+               "writes, M1 for an unrecorded tree insert, M3 for a world byte after the cut; lock-key sets private; W' (I-94-220: P / R / G "
+               "the copy's, group hash private, kept across acquires, made again for a new live W) and G trees re-made under the copy's "
+               "anchors (I-94-221); stale cut refused; H20c: pending portal add on a live lot "
                "refuses the cut, pending remove on a clone lot refuses the acquire\n");
     }
     // an exception in the clone run: caught, P4 off for the session, the copy discarded, the record says "fault"
