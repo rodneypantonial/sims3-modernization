@@ -237,6 +237,40 @@ static void P4Lazy() {
     RaiseException(kP4LazyCode, 0, 0, NULL);
 }
 
+// H20 tripwire (docs/94 §21.8.1 risk 1, 0.31.3): IC_RouteManager_AddPortalLocationVariation 0x74D3F0 grows the portal's
+// variation vector +0x5C (EA free of the old buffer). Static reads say its portal is always one made after the cut, so never
+// one a clone copy holds; a call during a clone run on a portal in the clone's `prefs` is counted and logged, never stopped
+// (non-zero = put D2 on that slot). The handle resolves as the IC does: script host 0x11D4BBC slot +0xCC, then the object's
+// type test +0xC with the portal id (0x64E8B0 returns the object or NULL). Selftests swap g_p4VarPortal.
+typedef u8* (__fastcall* P4ObjArgFn)(void* self, void* edx, DWORD arg);  // thiscall, one stack argument
+static u8* P4VarPortalGame(DWORD h) {
+    if ((h & 0xFF000000) != 0x28000000) return NULL;  // the IC's own handle type check (0x74D437)
+    u8* host = *(u8* volatile*)(uintptr_t)0x011D4BBC;
+    if (!host) return NULL;
+    u8* obj = ((P4ObjArgFn)(uintptr_t)RpD(RpP(host) + 0xCC))(host, NULL, h);
+    return obj ? ((P4ObjArgFn)(uintptr_t)RpD(RpP(obj) + 0xC))(obj, NULL, 0xF0464184) : NULL;
+}
+static u8* (*g_p4VarPortal)(DWORD) = P4VarPortalGame;
+static volatile LONG g_p4VarLog;
+// the run holds g_rpUse, so the clone does not change under it; at the run's end the consumer may free it, so reads fault-guarded
+static bool P4CloneHolds(const u8* pt) {
+    __try {
+        const RpClone* c = g_rpClone;
+        for (int l = 0; c && l < c->nLots; l++)
+            for (int j = 0; j < c->lots[l].nPrefs; j++) if (c->lots[l].prefs[j] == pt) return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return false;
+}
+static void P4VarTrip(DWORD handle) {
+    if (!SnLive() || !g_rpClone) return;
+    const u8* pt = g_p4VarPortal(handle);  // no guard: the lookup takes the handle lock, and the IC runs the same lookup next
+    if (!pt || !P4CloneHolds(pt) || !SnLive()) return;
+    InterlockedIncrement(&ts3native_counters.p4VarTrip);
+    if (InterlockedIncrement(&g_p4VarLog) <= 20)
+        Log("P4 H20 tripwire: AddPortalLocationVariation on portal 0x%08lX (handle 0x%08lX) that the clone holds, during a clone run",
+            (DWORD)(uintptr_t)pt, handle);
+}
+
 static void P4WorkerDirty(bool known, unsigned __int64 key) {
     Ts3nCounters& k = ts3native_counters;
     InterlockedIncrement(&k.snWorkerDirty);

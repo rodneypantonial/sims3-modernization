@@ -1841,6 +1841,13 @@ Other native callers of `LotRouting_AddPortal 0x6379E0` (`RoutingWorld_AddLotObj
 
 **Effort for all three (hours, Claude with Rodney):** this study ~1.5; fixes ~0.6 (risk 1 tripwire ~0.5, `XcptLog` skip ~0.1); risks 2 and 3 need no other fix. Pass rule added to the `snap-p4` runs: the new tripwire 0, `lazy` stops (if any) without crash-log lines once the `XcptLog` fix is in.
 
+**Built in 0.31.3 (counters v56, 2026-10-19, offline only; ledger docs/51 §102):**
+
+- **H20 tripwire** (`p4VarTrip`, +0x2AF8): the `[RouteSnap]` slot shim of `AddPortalLocationVariation` (IC slot 5, `routesnap.cpp` `SnIcEnter`) calls `P4VarTrip` (p4.cpp) when `SnLive()`. Its argument 3 is the portal handle, not a pointer [verified, `0x74D432`-`0x74D46E`]: the IC checks the handle type (top byte `0x28`), resolves it through the script host `0x11D4BBC` slot `+0xCC` (`ScriptHandles_HandleToPtr 0x76A520`, under the handle lock) and the object's type test `+0xC` with id `0xF0464184` (`0x64E8B0` returns the portal or NULL), and passes that portal as argument 4 of `LotRouting_AddPortalVariation 0x637C30`. `P4VarTrip` does the same lookup (only while a clone run is live and a replay clone exists), then looks for the portal in every clone lot's `prefs` (fault-guarded: the run holds `g_rpUse`, but the consumer may free the clone after the run ends). A hit is counted and the first 20 are logged (`P4 H20 tripwire: ...`); the IC runs as before. The lookup is the IC's own first step, run once more on the same thread. `snap-audit-report.ts` prints `H20 tripwire: ... N (expected 0; non-zero = put D2 on that IC slot)`; `agent.js` reads it from v56.
+- **`XcptLog` skips `0xE0503401`**: a lazy stop no longer uses one of the 16 first-chance slots or writes an exception line.
+- Checks: selftest (the replay H20b run: no count outside a run, +1 through `SnIcEnter(5)` on a portal the clone holds during a run, no count for another portal or an unknown handle; the D4 lazy stops with `XcptLog` installed as a vectored handler leave its slot count unchanged, and fail that assert without the skip), `steerro-test` seeds 1 and 2 x 3000 ok (the same tripwire check on game portal objects), `hook-sites.ts --check` (422 addresses, 0 not in docs/68), `snap-audit-report.ts --self-check`.
+- Effort: ~0.75 h (tripwire, logger skip, tests, docs).
+
 ### 21.9 Lazy Gtiles (0.31.0, counters v55)
 
 Built 2026-10-19, offline only; not run in the game. Code: `native/ts3native/snap.cpp` (`SpBuildVersion`, `SpTilesFill`, `SpTilesAll`, `SpCut`, `SpAudit`), one call in `p4clone.cpp` (`PcCutFn`). No switch: it replaces the eager tile rebuild.
@@ -1874,7 +1881,7 @@ Built 2026-10-19, offline only; not run in the game. Code: `native/ts3native/sna
 
 ### 21.10 P4 clone-run fault at `0x651374` (live 0.30.1, fixed in 0.31.2)
 
-> **Changes 2026-10-19:** new subsection. Logs and static reads only (capstone 5 on `game-copy/bin/TS3W.exe`, Steam 1.67, raw `E8` caller scans); the game was not run. Ledger: docs/51 §101 (I-94-196, I-94-197).
+> **Changes 2026-10-19:** new subsection. Logs and static reads only (capstone 5 on `game-copy/bin/TS3W.exe`, Steam 1.67, raw `E8` caller scans); the game was not run. Ledger: docs/51 §101 (I-94-196, I-94-197). Later the same day (0.31.3): I-94-197 checked statically and verified (no growth possible), docs/51 §102.
 
 **Live result [verified, logs].** Both `snap-p4` jobs on 0.30.1 (BP `2259`, IP `2311`, 2026-10-18 queue) logged `P4 FAULT in a clone run: exception C0000005 at 0x00651374 (plan 2, kind 0); P4 off for this session` on the first plan that reached a clone run (IP plan 1 was refused `mat`, before any clone run). The BP record has start == goal; the IP record does not (start (862.3, 51.7, 1075.3), goal (723.9, 28.5, 886.0)), so start == goal is not the cause.
 
@@ -1890,7 +1897,12 @@ Built 2026-10-19, offline only; not run in the game. Code: `native/ts3native/sna
 - `steerro-test` seeds 1 and 2 x 3000: `steerro-test ok`, no `K3 WARNING`.
 - `node tools/hook-sites.ts --check` (422 addresses, 0 not in docs/68), `node tools/harness/shadow-compare-report.ts --self-check` ok, `node tools/check-docs-code.ts`.
 
-**Not checked.** Whether the game's goal step (`0x75C2D0`, reserves at `0x75C44A`/`0x75C45B`) can grow the caller's start/goal vectors (P4's copies have capacity == end, so a growth would EA-free our heap block). Inferred no: those reserves act on the job's own vectors, which the constructor already copied into game memory.
+**Can game code grow P4's copies? No [verified static, 2026-10-19, I-94-197; docs/51 §102].** P4's copies have capacity == end, so a growth would EA-free our heap block; nothing in a clone run can reach them:
+
+- `Route_PlanLocked 0x82C6E0` reads its start and goal arguments only for the two emptiness checks (`0x82C708`-`0x82C71F`) and passes them to `RoutingJob_ctor 0x819D50` (pushed at `0x82C79B`/`0x82C79C`); it keeps no other copy of the pointers. After the constructor it calls only the search `0x81B2A0` and the job destructor `0x819AE0` on the job.
+- The constructor uses them only as the sources of its two vector assignments `0x758760` (`0x819DDE`, `0x819DEA`), which read the source's begin and end and write only the destination (job `+0x18`/`+0x28`). The job stores no pointer to them: its stored arguments are the out list (`+0xC`), argument 2 (`+0x14`), the two out pointers (`+0x38`/`+0x3C`), the agent (`+0xC0`) and the guid (`+0xC8`/`+0xCC`). The options object (argument 6) only feeds `0x81D440` → `0x81D090`, which reads the five source vectors and inserts into the job's own. So P4's five option vector copies are read-only too.
+- The goal step `0x75C2D0` (only direct caller `Route_PlanCommon 0x7606E0`, at `0x760BFA`) reserves (`0x758700`) its arguments 3 and 4, vectors of `Route_PlanCommon`, before that function's own `Route_PlanLocked` call at `0x760DE1`. These are the live, game-allocated vectors, on the sim thread, before P4's hook copies them at the `Route_PlanLocked` entry. A clone run enters at `Route_PlanLocked` (`g_planOrig`) and never runs the goal step. The other two callers of `Route_PlanLocked` (`0xC7C6E3`, `0xC7C9D5`) also hand over their vectors at the hooked entry.
+- No fix: `P4Alloc` keeps capacity == end. Paths through indirect calls were not walked; none can reach the copies, since no pointer to them is ever stored.
 
 **Run:** the next `snap-p4` BP and IP jobs on 0.31.2 (10 min each). Expected: no `P4 FAULT` line and shadow records past plan 2.
 

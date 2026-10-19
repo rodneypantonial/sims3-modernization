@@ -600,6 +600,31 @@ static LONG RfPortalRefsRun(void (*setup)(DWORD), DWORD seed, int steps) {
     assert(g_rpClone && g_rpClone->nLots == g_rf.nLots);
     for (int l = 0; l < g_rpClone->nLots; l++) assert(g_rpClone->lots[l].rooms && g_rpClone->lots[l].nPrefs == 9);
     assert(RfPortalCheck() == 9 * g_rpClone->nLots && k.rpPortalRefs == 9 * g_rpClone->nLots);
+    // H20 tripwire (0.31.3, docs/94 §21.8.1): the AddPortalLocationVariation slot shim (IC 5) counts a call during a clone
+    // run on a portal the clone holds; not outside a run, not another portal, not an unknown handle. Count only
+    {
+        static u8* s_pt;
+        static u8 other[0x80];
+        struct V { static u8* Look(DWORD h) { return h == 0x28000001 ? s_pt : NULL; } };
+        u8* (*const saved)(DWORD) = g_p4VarPortal;
+        const LONG trip = k.p4VarTrip, ic5 = k.snIc[5], off = k.snIcOffSim;
+        g_p4VarPortal = V::Look;
+        s_pt = g_rpClone->lots[g_rpClone->nLots - 1].prefs[8];
+        P4VarTrip(0x28000001);
+        assert(k.p4VarTrip == trip);  // no clone run
+        InterlockedExchange(&g_snapRunTid, 1);  // a clone run on another thread
+        DWORD stk[8] = {0x1111, 0, 0, 0x28000001};
+        SnIcEnter(5, stk);
+        if (stk[0] != 0x1111) SnLeave(stk);  // on the sim thread the shim opened an IC frame
+        assert(k.p4VarTrip == trip + 1 && k.snIc[5] == ic5 + 1);
+        P4VarTrip(0x28000002);
+        s_pt = other;
+        P4VarTrip(0x28000001);
+        assert(k.p4VarTrip == trip + 1);
+        InterlockedExchange(&g_snapRunTid, 0);
+        g_p4VarPortal = saved;
+        k.p4VarTrip = trip, k.snIc[5] = ic5, k.snIcOffSim = off;
+    }
     const LONG mis0 = k.rpMis, faults0 = k.rpFaults;
     g_rfRaceStop = 0, g_rfRaceN = 0, g_rfRacePortals = g_rfNPortals;
     HANDLE th = CreateThread(NULL, 0, RfPortalRace, NULL, 0, NULL);
