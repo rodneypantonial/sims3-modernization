@@ -25,6 +25,8 @@
 //      removes through the game's WaterGrid_MarkB 0x670750.
 //   K3 / K4 / K5 (docs/94 §13.3, gate G4): the game's InRoomPlanToPoint 0x632630 on live P vs the replay clone's P (sweeps,
 //      a tie lot, writes between plans, uncut writes, a clone path outliving its lot copy).
+//   K6 (docs/94 §13.3, G4): the game's world A* WorldAStar_Search 0x676260 on a fake R / G, live vs the working copy that
+//      p4clone.cpp's PcR / PcHighCost / PcBnm build from a P3 reader cut (sweeps, a tie lattice, writes between cuts).
 // Built by build.cmd, not run there (needs the exe):  out\steerro-test.exe ["<path>\TS3W.exe"] [cases, default 400] [seed]
 #define TS3NATIVE_NO_DLLMAIN
 #include "ts3native.cpp"
@@ -835,6 +837,495 @@ static void K3TieCases(u64 key) {
         assert((lo == 0) != (hi == 0));
         g_k3Ties++;
     }
+}
+
+// --- K6 (docs/94 §13.3, gate G4): the game's world A* WorldAStar_Search 0x676260 (thiscall on the PathContainer W+0x18;
+// R, G, &start ref, &goal ref, cost mode, opts, &best; ret 0x1C) on a fake routing world in the game's layouts (docs/99
+// §1.2-§1.4, §2.1-§2.4): R chunks and records (types, edge bytes, blocked bits), G's water-link trees +0x30 / +0x4C, the body
+// table +0x3A0 and the blockedNodeMap +0x35C, the lot-edge group hash W+0xA0, the container with the game's closed list
+// (0x6735C0). R and G are read from W+0x10 / W+0x14 as the planner passes them (0x65F7F4..0x65F806). Each plan runs once on
+// live and once on a working copy materialised from the P3 version of the cut by p4clone.cpp's own PcR / PcHighCost / PcBnm,
+// under a private W' (its +0x10 / +0x14 -> the copy, a fresh container, G's two trees copied node by node): the copy P4 needs
+// (I-94-220, I-94-221). Not driven: the segment test 0x627780 (edge bytes 2 and 7) and the point test 0xC6BAB0 (lot-edge
+// targets) answer "clear" without a world manager ([0x11ECBC4] = 0 here); mode 3's lot-bound water entry (RoutingWorld_Get,
+// lot lookup 0xC68990, sea level 0xC61670) is left out (no flag 0x80 in mode 3). ---
+typedef DWORD*(__fastcall* K6SearchFn)(u8* ctr, void*, const u8* R, const u8* G, const DWORD* s, const DWORD* g, DWORD mode, DWORD* opts,
+                                       DWORD* best);
+static const K6SearchFn kK6Search = (K6SearchFn)(uintptr_t)0x00676260;
+static const int kK6Lat = 15;  // 4 x 4 chunks of 32 m; chunk 15 is the tie lattice (4 x 4 waypoints, 4 m apart)
+struct K6Wp { int c, i; u8 type; u8 bx, bz; bool noEdge; int n; int nb[24]; u8 eb[24]; DWORD rec; };
+static K6Wp g_k6Wp[16 * 16];
+static int g_k6N;
+static u8* g_k6Wc;             // W': the working copy's planner (private)
+static PcWork g_k6Work;        // p4clone.cpp's working copy state (R, high-cost maps, blockedNodeMap)
+static PcCut g_k6Cut;
+static DWORD g_k6Job;          // the job parameter block's first word (opts +0x8C -> it): the boat AGS code test
+static DWORD g_k6Slots[64];    // water-link foot / boat slot values (blockedNodeMap keys)
+static int g_k6NSlots;
+static const DWORD kK6BnmEnd = 0x13579BDF, kK6GrpEnd = 0x2468ACE0;  // bucket sentinels (compared, never read through)
+
+static DWORD K6Ref(const K6Wp& w) { return (DWORD)w.c | ((DWORD)w.i << 16); }  // chunk | waypoint << 16 (docs/99 §2.2)
+static void K6Pos(const K6Wp& w, float* x, float* z) { *x = (w.c % 4) * 32.0f + w.bx * 0.125f, *z = (w.c / 4) * 32.0f + w.bz * 0.125f; }
+static u8 K6Edge(u8 a, u8 b) {  // edge byte by the type pairing of docs/99 §1.6
+    if (a == 0x0D && b == 0x0D) return 3;
+    if (a == 0x07 && b == 0x07) return 5;
+    if (a == 0x0E && b == 0x0E) return 6;
+    const bool la = a == 2 || a == 0x15, lb = b == 2 || b == 0x15;
+    if ((a == 1 && lb) || (b == 1 && la)) return 1;
+    if (la && lb) return 2;
+    return Rnd(20) ? 7 : 4;
+}
+static void K6Link(int a, int b, u8 e) {
+    K6Wp &x = g_k6Wp[a], &y = g_k6Wp[b];
+    if (a == b || x.n == 24 || y.n == 24) return;
+    for (int k = 0; k < x.n; k++) if (x.nb[k] == b) return;
+    x.nb[x.n] = b, x.eb[x.n++] = e;
+    y.nb[y.n] = a, y.eb[y.n++] = e;
+}
+// a balanced red-black-shaped tree of 0x20-byte nodes (EASTL rbtree_node_base: right +0, left +4, parent +8, colour +0xC;
+// value from +0x10) from records in key order; anchor = &G+0x30 or &G+0x4C: right = rightmost, left = leftmost, parent = root
+static u8* K6TreeBuild(u8* nodes, int lo, int hi, u8* parent) {
+    if (lo > hi) return NULL;
+    const int m = (lo + hi) / 2;
+    u8* n = nodes + m * 0x20;
+    *(u8**)(n + 8) = parent;
+    *(u8**)(n + 4) = K6TreeBuild(nodes, lo, m - 1, n);
+    *(u8**)n = K6TreeBuild(nodes, m + 1, hi, n);
+    return n;
+}
+static void K6TreeSet(u8* anchor, const u8* recs, int n) {  // recs: n x 16 bytes (the node's +0x10..+0x1F)
+    u8* nodes = (u8*)A(0x20 * (n ? n : 1));  // shortcut: never freed (test process)
+    for (int i = 0; i < n; i++) memcpy(nodes + i * 0x20 + 0x10, recs + i * 16, 16);
+    memset(anchor, 0, 0x14);
+    if (!n) { *(u8**)anchor = anchor, *(u8**)(anchor + 4) = anchor; return; }
+    u8* root = K6TreeBuild(nodes, 0, n - 1, anchor);
+    *(u8**)anchor = nodes + (n - 1) * 0x20, *(u8**)(anchor + 4) = nodes, *(u8**)(anchor + 8) = root, *(DWORD*)(anchor + 0x10) = n;
+}
+// the copy's trees: the live tree walked in order through its own links, re-made under the copy's anchor
+static int K6TreeCopy(u8* dst, const u8* src) {
+    static u8 recs[256 * 16];
+    int n = 0;
+    const u8* x = *(u8**)(src + 4);  // leftmost
+    while (x && x != src && n < 256) {
+        memcpy(recs + 16 * n++, x + 0x10, 16);
+        if (*(u8**)x) { x = *(u8**)x; while (*(u8**)(x + 4)) x = *(u8**)(x + 4); }
+        else { const u8* p = *(u8**)(x + 8); while (p != src && x == *(u8**)p) x = p, p = *(u8**)(p + 8); x = p; }
+    }
+    K6TreeSet(dst, recs, n);
+    return n;
+}
+static bool K6BnmHas(const u8* g, DWORD key) {  // as 0x66F890 reads it: key % count, chain +8
+    const DWORD* bk = *(DWORD**)(g + 0x360);
+    for (const u8* nd = (const u8*)(uintptr_t)bk[key % *(DWORD*)(g + 0x364)]; nd; nd = *(u8**)(nd + 8))
+        if (*(DWORD*)nd == key) return true;
+    return false;
+}
+static void K6BnmToggle(u8* g, DWORD key) {
+    DWORD* bk = *(DWORD**)(g + 0x360);
+    for (DWORD* at = &bk[key % *(DWORD*)(g + 0x364)]; *at; at = (DWORD*)(uintptr_t)(*at + 8))
+        if (*(DWORD*)(uintptr_t)*at == key) { *at = *(DWORD*)(uintptr_t)(*at + 8); (*(DWORD*)(g + 0x368))--; return; }
+    u8* nd = (u8*)A(16);
+    *(DWORD*)nd = key, nd[4] = 1;
+    *(DWORD*)(nd + 8) = bk[key % *(DWORD*)(g + 0x364)];
+    bk[key % *(DWORD*)(g + 0x364)] = (DWORD)(uintptr_t)nd;
+    (*(DWORD*)(g + 0x368))++;
+}
+// a PathContainer (docs/99 §2.1; +0 is the vtable 0xFEF990, R at +4): pool anchor +0x14/+0x18 self-linked, "Routing/PathHeap"
+// at +0x1C, empty free list +0x20, the compiled tuning defaults of 0x673C70 (threshold 50; SHORT and LONG sets, I-91 row 11 /
+// docs/108 §7 F-1), then the game's closed list for R (0x6735C0 -> 0x673500)
+static void K6Ctr(u8* c, const u8* R) {
+    static const float kShort[9] = {1.3f, 2, 2, 2, 2, 2, 0, 0, 0}, kLong[9] = {1.3f, 2, 4, 10, 10, 10, 0, 0, 0};
+    memset(c, 0, 0x70);
+    *(DWORD*)c = 0x00FEF990;
+    *(u8**)(c + 0x14) = c + 0x14, *(u8**)(c + 0x18) = c + 0x14;
+    *(const char**)(c + 0x1C) = "Routing/PathHeap";
+    *(float*)(c + 0x24) = 50.0f;
+    memcpy(c + 0x28, kShort, 36), memcpy(c + 0x4C, kLong, 36);
+    ((void(__fastcall*)(u8*, void*, const u8*, DWORD))(uintptr_t)0x006735C0)(c, NULL, R, 0);
+}
+
+// the world: snap-fake.h's (G, P, lots, W, WM; the snapshot on), then R, G's water links, the blockedNodeMap and W replaced
+static void K6Build(DWORD seed) {
+    SfSetup(seed);
+    g_seed = seed * 7919 + 13;
+    u8* world = g_sf.world;
+    u8* g = world + 0x8C;
+    g_k6N = 0;
+    for (int c = 0; c < 16; c++) {
+        const int n = c == kK6Lat ? 16 : 5 + (int)Rnd(8);
+        for (int i = 0; i < n; i++) {
+            K6Wp& w = g_k6Wp[g_k6N++];
+            memset(&w, 0, sizeof(w));
+            w.c = c, w.i = i;
+            if (c == kK6Lat) { w.type = 0x10, w.bx = (u8)(64 + 32 * (i % 4)), w.bz = (u8)(64 + 32 * (i / 4)); continue; }
+            static const u8 kTypes[24] = {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x07, 0x07, 0x0D,
+                                          0x0D, 0x0D, 0x0E, 0x02, 0x02, 0x01, 0x13, 0x15};
+            w.type = kTypes[Rnd(24)];
+            w.bx = (u8)(16 * Rnd(16)), w.bz = (u8)(16 * Rnd(16));  // a 2 m grid: many exact equal-cost alternatives
+            w.noEdge = Rnd(30) == 0;                                 // a record without edge bytes (flag 0x40 clear): byte 0
+        }
+    }
+    // neighbours: the 1-4 nearest compatible waypoints in the same or an adjacent chunk (both directions, one edge byte)
+    for (int a = 0; a < g_k6N; a++) {
+        const K6Wp& x = g_k6Wp[a];
+        if (x.c == kK6Lat) continue;
+        static int cand[256];
+        static float d2[256];
+        int nc = 0;
+        float ax, az;
+        K6Pos(x, &ax, &az);
+        for (int b = 0; b < g_k6N; b++) {
+            const K6Wp& y = g_k6Wp[b];
+            if (b == a || y.c == kK6Lat || abs(y.c % 4 - x.c % 4) > 1 || abs(y.c / 4 - x.c / 4) > 1 || (x.type == 0x0E) != (y.type == 0x0E)) continue;
+            float bx, bz;
+            K6Pos(y, &bx, &bz);
+            int k = nc++;
+            const float d = (bx - ax) * (bx - ax) + (bz - az) * (bz - az);
+            while (k && d2[k - 1] > d) cand[k] = cand[k - 1], d2[k] = d2[k - 1], k--;
+            cand[k] = b, d2[k] = d;
+        }
+        const int want = 2 + (int)Rnd(3);
+        for (int k = 0; k < nc && k < want; k++) K6Link(a, cand[k], K6Edge(x.type, g_k6Wp[cand[k]].type));
+        for (int k = 0; k < nc; k++)  // streets: each 0x0D also to its nearest 0x0D (a car-only network for mode 2)
+            if (x.type == 0x0D && g_k6Wp[cand[k]].type == 0x0D) { K6Link(a, cand[k], 3); break; }
+    }
+    // chunk to chunk: the nearest compatible pair of each chunk and its right and lower neighbour (a connected walk network)
+    for (int c = 0; c < 16; c++)
+        for (int nbc = c + 1; nbc <= c + 4; nbc += 3) {
+            if (c == kK6Lat || nbc == kK6Lat || nbc > 15 || (nbc == c + 1 && c % 4 == 3)) continue;
+            int ba = -1, bb = -1;
+            float bd = 1e30f;
+            for (int a = 0; a < g_k6N; a++)
+                for (int b = 0; b < g_k6N; b++) {
+                    const K6Wp &x = g_k6Wp[a], &y = g_k6Wp[b];
+                    if (x.c != c || y.c != nbc || x.type == 0x0E || y.type == 0x0E) continue;
+                    float ax, az, bx, bz;
+                    K6Pos(x, &ax, &az), K6Pos(y, &bx, &bz);
+                    const float d = (bx - ax) * (bx - ax) + (bz - az) * (bz - az);
+                    if (d < bd) bd = d, ba = a, bb = b;
+                }
+            if (ba >= 0) K6Link(ba, bb, K6Edge(g_k6Wp[ba].type, g_k6Wp[bb].type));
+        }
+    int lat0 = -1;
+    for (int a = 0; a < g_k6N; a++)
+        if (g_k6Wp[a].c == kK6Lat) {
+            if (lat0 < 0) lat0 = a;
+            const int i = g_k6Wp[a].i;
+            if (i % 4 < 3) K6Link(a, a + 1, 7);
+            if (i / 4 < 3) K6Link(a, a + 4, 7);
+        }
+    for (int b = 0; b < g_k6N; b++)  // one bridge from the lattice into chunk 10 (walk network)
+        if (g_k6Wp[b].c == 10 && g_k6Wp[b].type == 0x10) { K6Link(lat0, b, 7); break; }
+    // a lot-edge waypoint lists its hub first (docs/99 §1.5), so the blocked rule compares hub references
+    for (int a = 0; a < g_k6N; a++) {
+        K6Wp& x = g_k6Wp[a];
+        if (x.type != 2 && x.type != 0x15) continue;
+        for (int k = 1; k < x.n; k++)
+            if (g_k6Wp[x.nb[k]].type == 1) { int t = x.nb[0]; x.nb[0] = x.nb[k], x.nb[k] = t; u8 e = x.eb[0]; x.eb[0] = x.eb[k], x.eb[k] = e; break; }
+    }
+    // R: chunk = u16 count, u16 record offsets, records (n, flags, surface, bx, bz, refs, edge bytes)
+    DWORD size = 0;
+    for (int c = 0, a = 0; c < 16; c++) {
+        int cnt = 0;
+        while (a + cnt < g_k6N && g_k6Wp[a + cnt].c == c) cnt++;
+        size += 2 + 2 * cnt;
+        for (int k = 0; k < cnt; k++) size += 5 + 2 * g_k6Wp[a + k].n + (g_k6Wp[a + k].noEdge ? 0 : g_k6Wp[a + k].n);
+        a += cnt;
+    }
+    DWORD* tbl = (DWORD*)A(16 * 4);
+    u8* raw = (u8*)A(size);
+    DWORD at = 0;
+    for (int c = 0, a = 0; c < 16; c++) {
+        int cnt = 0;
+        while (a + cnt < g_k6N && g_k6Wp[a + cnt].c == c) cnt++;
+        tbl[c] = at;
+        *(WORD*)(raw + at) = (WORD)cnt;
+        DWORD r = at + 2 + 2 * cnt;
+        for (int k = 0; k < cnt; k++) {
+            K6Wp& x = g_k6Wp[a + k];
+            ((WORD*)(raw + at + 2))[k] = (WORD)(r - at);
+            x.rec = r;
+            u8* p = raw + r;
+            p[0] = (u8)x.n, p[1] = (u8)(x.type | (x.noEdge ? 0 : 0x40)), p[2] = 0, p[3] = x.bx, p[4] = x.bz;
+            for (int j = 0; j < x.n; j++) {
+                const K6Wp& y = g_k6Wp[x.nb[j]];
+                const int dx = y.c % 4 - x.c % 4, dz = y.c / 4 - x.c / 4;
+                ((WORD*)(p + 5))[j] = (WORD)(y.i | (dx + 3) << 10 | (dz + 3) << 13);
+                if (!x.noEdge) p[5 + 2 * x.n + j] = x.eb[j];
+            }
+            r += 5 + 2 * x.n + (x.noEdge ? 0 : x.n);
+        }
+        at = r, a += cnt;
+    }
+    assert(at == size);
+    *(DWORD*)(world + 0x54) = 4, *(DWORD*)(world + 0x58) = 4, *(DWORD**)(world + 0x5C) = tbl, *(u8**)(world + 0x60) = raw, *(DWORD*)(world + 0x64) = size;
+    world[0x974] = 1;  // routing on: 0x829C00 hands out W
+    // G: water links (types 0x13 / 0x15) in +0x30 (key chunk << 16 | wp: body byte +0x14, foot slot +0x18, boat slot +0x1C;
+    // -1 = none) and +0x4C (key body byte: ref +0x14, slots), body values +0x3A0 + 8 * body, blockedNodeMap on the slots
+    static u8 r30[256 * 16], r4c[256 * 16];
+    int n30 = 0, n4c = 0;
+    g_k6NSlots = 0;
+    for (int a = 0; a < g_k6N; a++) {
+        const K6Wp& x = g_k6Wp[a];
+        if (x.type != 0x13 && x.type != 0x15) continue;
+        const DWORD body = Rnd(4), key = (DWORD)x.c << 16 | (DWORD)x.i;
+        const DWORD foot = Rnd(5) ? 2000 + a : 0xFFFFFFFF, boat = Rnd(3) ? 3000 + a : 0xFFFFFFFF;
+        if (foot != 0xFFFFFFFF && g_k6NSlots < 64) g_k6Slots[g_k6NSlots++] = foot;
+        if (boat != 0xFFFFFFFF && g_k6NSlots < 64) g_k6Slots[g_k6NSlots++] = boat;
+        DWORD* e = (DWORD*)(r30 + 16 * n30++);
+        e[0] = key, e[1] = body, e[2] = foot, e[3] = boat;
+        e = (DWORD*)(r4c + 16 * n4c++);
+        e[0] = body, e[1] = key, e[2] = foot, e[3] = boat;
+    }
+    qsort(r30, n30, 16, [](const void* p, const void* q) { const DWORD a = *(const DWORD*)p, b = *(const DWORD*)q; return a < b ? -1 : a > b; });
+    for (int i = 1; i < n4c; i++)  // stable by body (a multimap keeps insertion order among equal keys [inferred, docs/99 §2.5])
+        for (int j = i; j && *(DWORD*)(r4c + 16 * (j - 1)) > *(DWORD*)(r4c + 16 * j); j--) {
+            u8 t[16]; memcpy(t, r4c + 16 * j, 16); memcpy(r4c + 16 * j, r4c + 16 * (j - 1), 16); memcpy(r4c + 16 * (j - 1), t, 16);
+        }
+    K6TreeSet(g + 0x30, r30, n30);
+    K6TreeSet(g + 0x4C, r4c, n4c);
+    for (int b = 0; b < 4; b++) *(DWORD*)(g + 0x3A0 + 8 * b) = 1 + b;
+    DWORD* bk = (DWORD*)A(8 * 4);
+    bk[7] = kK6BnmEnd;
+    *(DWORD**)(g + 0x360) = bk, *(DWORD*)(g + 0x364) = 7, *(DWORD*)(g + 0x368) = 0;
+    for (int i = 0; i < g_k6NSlots; i++) if (Rnd(3) == 0) K6BnmToggle(g, g_k6Slots[i]);
+    // W: P, R, G as 0x654060 sets them, the container, the lot-edge group hash (+0xA0: buckets +0xA4, count +0xA8; node key,
+    // group, next; key chunk << 16 | wp as 0x653200 builds it)
+    u8* Wl = g_sf.W;
+    *(u8**)(Wl + 8) = g_sf.p, *(u8**)(Wl + 0x10) = world + 0x54, *(u8**)(Wl + 0x14) = g;
+    K6Ctr(Wl + 0x18, world + 0x54);
+    DWORD* gk = (DWORD*)A(6 * 4);
+    gk[5] = kK6GrpEnd;
+    for (int a = 0; a < g_k6N; a++) {
+        const K6Wp& x = g_k6Wp[a];
+        if (x.type != 2 && x.type != 0x15) continue;
+        DWORD* nd = (DWORD*)A(16);
+        nd[0] = (DWORD)x.c << 16 | (DWORD)x.i, nd[1] = 2 * x.c + Rnd(2), nd[2] = gk[nd[0] % 5];
+        gk[nd[0] % 5] = (DWORD)(uintptr_t)nd;
+    }
+    *(DWORD**)(Wl + 0xA4) = gk, *(DWORD*)(Wl + 0xA8) = 5;
+    g_k6Wc = NULL;
+}
+
+// one writer step on live, with the signal the real site gives (snap-fake.h's site numbers): an R blocked bit (ApplyLotUpdate /
+// RestoreLotBlockedBits), a blockedNodeMap slot (grid add, lot pointer arg 2), a high-cost polygon (0x6733C0 -> 0x670750)
+static int g_k6WriteKind[3];
+static void K6Write() {
+    DWORD* s = SfSlot();
+    const int lot = (int)Rnd(g_sf.nLots);
+    switch (Rnd(3)) {
+        case 0: {
+            const K6Wp& x = g_k6Wp[(Rnd(12) * 37) % g_k6N];  // 12 waypoints flip, so only a few are blocked at a time
+            (*(u8**)(g_sf.world + 0x60))[x.rec + 1] ^= 0x80;
+            s[1] = (DWORD)(uintptr_t)g_sf.lotObj[lot];
+            SfSignal(Rnd(2) ? 18 : 19, s);
+            g_k6WriteKind[0]++;
+            break;
+        }
+        case 1: {
+            if (!g_k6NSlots) break;
+            K6BnmToggle(g_sf.world + 0x8C, g_k6Slots[Rnd(g_k6NSlots)]);
+            s[1] = 0, s[2] = (DWORD)(uintptr_t)g_sf.lotObj[lot];
+            SfSignal(20, s);
+            g_k6WriteKind[1]++;
+            break;
+        }
+        default: {
+            if (g_sf.nPolys == 64) break;
+            const float cx = (float)Rnd(g_sf.gw * 4), cz = (float)Rnd(g_sf.gh * 4), r = 1.0f + (float)Rnd(30);
+            u8* vec = (u8*)A(12);
+            float* pts = (float*)SfVec(vec, 4 * 8);
+            for (int i = 0; i < 4; i++) pts[2 * i] = cx + (i == 1 || i == 2 ? r : -r), pts[2 * i + 1] = cz + (i >= 2 ? r : -r);
+            DWORD key[4] = {0x5000 + (DWORD)g_sf.nPolys, 0, 0x6000 + Rnd(50), 0};
+            memcpy(s + 1, key, 16);
+            s[5] = (DWORD)(uintptr_t)vec;
+            SfSignal(22, s);
+            SfPolyStamp(s, vec);
+            memcpy(g_sf.polyKey[g_sf.nPolys], key, 16);
+            g_sf.polys[g_sf.nPolys++] = vec;
+            g_k6WriteKind[2]++;
+        }
+    }
+}
+
+// a reader cut (an armed P4 START: every tile built) and the working copy as PcAcquire makes it: the cut's world bytes, then
+// PcR, PcHighCost, PcBnm on the P3 version. Then W' (private): the live W's bytes with +0x10 / +0x14 -> the copy, G's trees
+// copied, its own container. Checks: audit 0 mismatches, the copy's R, high-cost maps and blockedNodeMap == live at the cut
+static long g_k6LiveW, g_k6LiveAnchor, g_k6Cuts, g_k6HcCells;
+static void K6Cut() {
+    Ts3nCounters& k = ts3native_counters;
+    u8* world = g_sf.world;
+    u8* g = world + 0x8C;
+    assert(SpCut(world, true) && SpTilesAll(g_spCur));
+    const LONG m0 = SfMisSum();
+    SpAudit(g_spCur, world);
+    assert(SfMisSum() == m0);
+    PcCut& c = g_k6Cut;
+    PcWork& w = g_k6Work;
+    SpVerRel(c.v);
+    c.v = SpVerRef(g_spCur);
+    memcpy(c.world, world, kPcWorldSz);
+    c.nHc = *(DWORD*)(g + 0x7AC);
+    memcpy(c.hcHdr, *(u8**)(g + 0x7C0), c.nHc * 16);
+    c.bnmSentinel = (*(DWORD**)(g + 0x360))[*(DWORD*)(g + 0x364)];
+    if (!w.world) w.world = (u8*)RpAlloc(kPcWorldSz);
+    memcpy(w.world, c.world, kPcWorldSz);
+    assert(PcR(w, c.v->w[SP_R]) && PcHighCost(w, c, c.v) && PcBnm(w, c, c.v->w[SP_BNM]));
+    u8* cg = w.world + 0x8C;
+    // I-94-220: the copy keeps [world+0x960] = the live W; RoutingJob_Execute takes W through 0x829C00 (0x81B3E7) on the world
+    // RoutingWorld_Get hands it (the copy in a clone run), and the planner reads R, G and P from that W
+    u8* wg = ((u8*(__fastcall*)(const u8*, void*))(uintptr_t)0x00829C00)(w.world, NULL);
+    if (wg == g_sf.W && *(u8**)(wg + 0x10) == world + 0x54 && *(u8**)(wg + 0x14) == g && *(u8**)(wg + 8) == g_sf.p) g_k6LiveW++;
+    // I-94-221: a byte copy of G keeps the live anchors: the game's tree step 0x4E0B20 from the copy's last +0x30 node returns
+    // the live anchor, never the copy's end, so an equal_range that ends at end() walks out of the copy (needs >= 2 nodes)
+    const u8* last = *(u8**)(cg + 0x30);
+    if (last != cg + 0x30 && *(u8**)(cg + 0x38) != last &&
+        ((const u8*(__cdecl*)(const u8*))(uintptr_t)0x004E0B20)(last) == g + 0x30) g_k6LiveAnchor++;
+    assert(K6TreeCopy(cg + 0x30, g + 0x30) == (int)*(DWORD*)(g + 0x40) && K6TreeCopy(cg + 0x4C, g + 0x4C) == (int)*(DWORD*)(g + 0x5C));
+    if (!g_k6Wc) {
+        g_k6Wc = (u8*)A(0x200);
+        memcpy(g_k6Wc, g_sf.W, 0x200);
+        *(u8**)(g_k6Wc + 0x10) = w.world + 0x54, *(u8**)(g_k6Wc + 0x14) = cg;
+        K6Ctr(g_k6Wc + 0x18, w.world + 0x54);
+    }
+    assert(*(u8**)(g_k6Wc + 0x10) == w.world + 0x54);
+    // the copy == live at the cut: R (table and records), every high-cost map, every blockedNodeMap slot
+    const DWORD rsz = *(DWORD*)(world + 0x64);
+    assert(*(u8**)(w.world + 0x5C) != *(u8**)(world + 0x5C) && !memcmp(*(u8**)(w.world + 0x5C), *(u8**)(world + 0x5C), 64) &&
+           !memcmp(*(u8**)(w.world + 0x60), *(u8**)(world + 0x60), rsz));
+    const DWORD cells = g_sf.gw * g_sf.gh;
+    for (DWORD m = 0; m < c.nHc; m++) {
+        const u8* lm = *(u8**)(*(u8**)(g + 0x7C0) + m * 16);
+        const u8* cm = *(u8**)(*(u8**)(cg + 0x7C0) + m * 16);
+        assert(lm != cm && !memcmp(lm, cm, cells));
+        for (DWORD i = 0; i < cells; i++) g_k6HcCells += lm[i] != 0;
+    }
+    assert(*(u8**)(cg + 0x360) != *(u8**)(g + 0x360));
+    for (int i = 0; i < g_k6NSlots; i++) assert(K6BnmHas(g, g_k6Slots[i]) == K6BnmHas(cg, g_k6Slots[i]));
+    g_k6Cuts++;
+    (void)k;
+}
+
+struct K6Ans { int found, n; DWORD best, closedN; DWORD refs[512]; u8 closed[1024]; };
+struct K6Q { DWORD s, g, mode, job; DWORD opts[64]; };
+// one search on one planner W: R and G from W+0x10 / W+0x14 as 0x65F7F4..0x65F806 pass them, opts +0x88 = W; the answer is
+// the world path (u32 refs, 0x676130), the best (closest-heuristic) ref and the closed bits the search left
+static void K6Run(u8* Wp, const K6Q& q, K6Ans* a) {
+    __declspec(align(16)) DWORD o[64];  // the circle prepass 0x673600 stores the centre with movaps at opts+0x90
+    DWORD s = q.s, g = q.g, best = 0;
+    memcpy(o, q.opts, sizeof(o));
+    o[0x22] = (DWORD)(uintptr_t)Wp;
+    g_k6Job = q.job;
+    const DWORD* v = kK6Search(Wp + 0x18, NULL, *(u8**)(Wp + 0x10), *(u8**)(Wp + 0x14), &s, &g, q.mode, o, &best);
+    a->found = v != NULL, a->n = 0, a->best = best;
+    if (v) {  // shortcut: the path vector is not freed (test process)
+        a->n = (int)(((const DWORD*)(uintptr_t)v[1]) - ((const DWORD*)(uintptr_t)v[0]));
+        assert(a->n <= 512);
+        memcpy(a->refs, (const void*)(uintptr_t)v[0], a->n * 4);
+    }
+    a->closedN = *(DWORD*)(Wp + 0x18 + 8);
+    assert(a->closedN <= sizeof(a->closed));
+    memcpy(a->closed, *(u8**)(Wp + 0x18 + 0x10), a->closedN);
+}
+static bool K6Same(const K6Ans& x, const K6Ans& y) {
+    return x.found == y.found && x.n == y.n && x.best == y.best && x.closedN == y.closedN && !memcmp(x.refs, y.refs, x.n * 4) &&
+           !memcmp(x.closed, y.closed, x.closedN);
+}
+static void K6Dump(const char* what, const K6Q& q, const K6Ans& l, const K6Ans& c) {
+    printf("K6 MISMATCH %s: %08lX -> %08lX mode %lu flags %lX: found %d/%d, nodes %d/%d, best %08lX/%08lX, closed %s\n", what, q.s, q.g, q.mode,
+           q.opts[0], l.found, c.found, l.n, c.n, l.best, c.best, l.closedN == c.closedN && !memcmp(l.closed, c.closed, l.closedN) ? "same" : "DIFFERS");
+    for (int i = 0; i < l.n || i < c.n; i++)
+        if (i >= l.n || i >= c.n || l.refs[i] != c.refs[i]) { printf("  first differing node %d: %08lX / %08lX\n", i, i < l.n ? l.refs[i] : 0, i < c.n ? c.refs[i] : 0); break; }
+}
+static K6Q K6Query(int sa, int ga, DWORD mode, DWORD flags) {
+    K6Q q;
+    memset(&q, 0, sizeof(q));
+    const K6Wp &s = g_k6Wp[sa], &g = g_k6Wp[ga];
+    q.s = K6Ref(s), q.g = K6Ref(g), q.mode = mode;
+    q.opts[0] = flags, q.opts[1] = 0xFFFFFFFF, q.opts[0xD] = 0xFFFFFFFF;  // no start / goal lot hub
+    K6Pos(s, (float*)&q.opts[2], (float*)&q.opts[3]), K6Pos(g, (float*)&q.opts[0xE], (float*)&q.opts[0xF]);
+    K6Pos(s, (float*)&q.opts[0x2A], (float*)&q.opts[0x2B]), K6Pos(g, (float*)&q.opts[0x2E], (float*)&q.opts[0x2F]);
+    q.opts[0x23] = (DWORD)(uintptr_t)&g_k6Job;
+    return q;
+}
+static long g_k6Plans, g_k6Found, g_k6Nodes, g_k6Water, g_k6Mode[5];
+// random pairs over every waypoint, modes 1-4, option bits: 0x40 retry (trespass = wall), 0x80 water (modes 1 and 4), 0x100
+// boat with 0x80 (AGS code 0xC00 or 0 in the job block), 0x200 (no lot-edge targets), sometimes a start lot hub with 0x10
+static int K6Sweep(int pairs, K6Q* keep, K6Ans* keepAns, int nKeep) {
+    static K6Ans l, c;
+    int kept = 0;
+    for (int p = 0; p < pairs; p++) {
+        const DWORD mode = 1 + Rnd(4);
+        DWORD flags = 0;
+        if (Rnd(5) == 0) flags |= 0x40;
+        if ((mode == 1 || mode == 4) && Rnd(3)) flags |= 0x80;
+        if ((flags & 0x80) && Rnd(2)) flags |= 0x100;
+        if (Rnd(5) == 0) flags |= 0x200;
+        int sa = (int)Rnd(g_k6N), ga = (int)Rnd(g_k6N);
+        for (int t = 0; mode == 2 && t < 50 && g_k6Wp[sa].type != 0x0D; t++) sa = (int)Rnd(g_k6N);  // car-only: street to street
+        for (int t = 0; mode == 2 && t < 50 && g_k6Wp[ga].type != 0x0D; t++) ga = (int)Rnd(g_k6N);
+        K6Q q = K6Query(sa, ga, mode, flags);
+        if (Rnd(6) == 0)
+            for (int a = 0; a < g_k6N; a++) if (g_k6Wp[a].type == 1) { q.opts[1] = K6Ref(g_k6Wp[a]), q.opts[0] |= 0x10; break; }
+        q.job = Rnd(2) ? 0xC00 : 0;
+        K6Run(g_sf.W, q, &l);
+        K6Run(g_k6Wc, q, &c);
+        if (!K6Same(l, c)) { K6Dump("sweep", q, l, c); assert(false); }
+        g_k6Plans++, g_k6Mode[mode]++;
+        if (l.found) {
+            g_k6Found++, g_k6Nodes += l.n;
+            for (int i = 0; i < l.n; i++) if ((l.refs[i] & 0xFFFF) == 0xFFFF) { g_k6Water++; break; }
+        }
+        if (kept < nKeep && l.found && l.n > 2) keep[kept] = q, keepAns[kept++] = c;
+    }
+    return kept;
+}
+// ties: the lattice chunk (4 x 4 type 0x10, 4 m apart, edge byte 7) has many shortest paths of exactly equal cost; live ==
+// copy on every corner pair, and a third planner on an R whose lattice records list their neighbours in reverse order
+// (otherwise the same bytes) must pick another path of the same length in some of them: the tie is decided by record order,
+// which the image keeps
+static long g_k6Ties, g_k6TieFlip;
+static void K6TieCases() {
+    static K6Ans l, c, r;
+    u8* world = g_sf.world;
+    const DWORD rsz = *(DWORD*)(world + 0x64);
+    u8* raw = (u8*)A(rsz);
+    memcpy(raw, *(u8**)(world + 0x60), rsz);
+    for (int a = 0; a < g_k6N; a++) {
+        const K6Wp& x = g_k6Wp[a];
+        if (x.c != kK6Lat) continue;
+        u8* p = raw + x.rec;
+        for (int j = 0; j < x.n / 2; j++) {
+            WORD* rf = (WORD*)(p + 5);
+            const WORD t = rf[j]; rf[j] = rf[x.n - 1 - j], rf[x.n - 1 - j] = t;
+            u8* e = p + 5 + 2 * x.n;
+            const u8 te = e[j]; e[j] = e[x.n - 1 - j], e[x.n - 1 - j] = te;
+        }
+    }
+    u8* rv = (u8*)A(0x40);
+    memcpy(rv, world + 0x54, 0x14);
+    *(u8**)(rv + 0xC) = raw;
+    u8* wr = (u8*)A(0x200);
+    memcpy(wr, g_k6Wc, 0x200);
+    *(u8**)(wr + 0x10) = rv;
+    K6Ctr(wr + 0x18, rv);
+    int lat = 0;
+    while (g_k6Wp[lat].c != kK6Lat) lat++;
+    for (int sa = 0; sa < 16; sa++)
+        for (int ga = 0; ga < 16; ga++) {
+            const int di = abs(sa % 4 - ga % 4), dj = abs(sa / 4 - ga / 4);
+            if (!di || !dj) continue;
+            for (DWORD mode = 1; mode <= 4; mode += 3) {
+                const K6Q q = K6Query(lat + sa, lat + ga, mode, 0);
+                K6Run(g_sf.W, q, &l);
+                K6Run(g_k6Wc, q, &c);
+                K6Run(wr, q, &r);
+                if (!K6Same(l, c)) { K6Dump("tie", q, l, c); assert(false); }
+                assert(l.found && l.n == di + dj + 1 && r.found && r.n == l.n);  // shortest on the lattice either way
+                g_k6Ties++;
+                g_k6TieFlip += memcmp(l.refs, r.refs, l.n * 4) != 0;
+            }
+        }
 }
 
 int main(int argc, char** argv) {
@@ -2350,6 +2841,70 @@ int main(int argc, char** argv) {
         assert(ts3native_counters.rpLivePool == 0 && ts3native_counters.plForeign == 0 && poolNodes > 100);
         printf("REPLAY private pools: the game's pool code on the fake world's pool objects, 12 sites patched on the image; %ld tree and map "
                "nodes checked (clone private, live the game's), rpLivePool 0, plForeign 0, region %ld KB\n", poolNodes, ts3native_counters.plKB);
+    }
+    // K6 (docs/94 §13.3, G4): the game's world A* on live R/G vs the working copy from the P3 version (see K6Build / K6Cut)
+    {
+        static const u8 kSearchPro[] = {0x83, 0xEC, 0x3C, 0x53, 0x8B, 0x5C, 0x24, 0x58};  // sub esp,0x3C; push ebx; mov ebx,[esp+0x58]
+        assert(Matches((const void*)(uintptr_t)0x00676260, kSearchPro, sizeof(kSearchPro)));
+        assert(Matches((const void*)(uintptr_t)0x006735C0, (const u8*)"\x83\xC1\x04\xE9", 4));          // add ecx,4; jmp 0x673500
+        assert(Matches((const void*)(uintptr_t)0x00829C00, (const u8*)"\x51\x33\xD2\x89\x14\x24", 6));  // W getter
+        assert(Matches((const void*)(uintptr_t)0x004E0B20, (const u8*)"\x8B\x4C\x24\x04\x8B\x01", 6));  // tree step (cdecl)
+        auto callsTo3 = [](DWORD at, DWORD to) { const u8* p = (const u8*)(uintptr_t)at; return p[0] == 0xE8 && at + 5 + *(const DWORD*)(p + 1) == to; };
+        assert(callsTo3(0x0081B3E7, 0x00829C00) && callsTo3(0x0065F809, 0x00676260));  // job: W from the world; planner: the A*
+        const DWORD savedRw = *(DWORD*)(uintptr_t)0x011D9128, savedWm = *(DWORD*)(uintptr_t)0x011ECBC4;
+        *(DWORD*)(uintptr_t)0x011D9128 = 0, *(DWORD*)(uintptr_t)0x011ECBC4 = 0;  // no routing world / world manager: 0x627780 and 0xC6BAB0 skip
+        g_sfRaster = (SfRasterFn)(uintptr_t)0x00670750;
+        static K6Q keep[64];
+        static K6Ans keepAns[64], k6c, k6l;
+        long k4Version = 0, k4Moved = 0;
+        for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
+            K6Build(seed);
+            K6Cut();
+            K6Sweep(cases / 20 + 10, keep, keepAns, 0);
+            K6TieCases();
+            // writes between cuts (K4 on the world search): after each cut copy == live; after 25 uncut writes the copy still
+            // answers for its version while live has moved
+            for (int r = 0; r < 12; r++) {
+                for (int i = 0; i < 25; i++) K6Write();
+                K6Cut();
+                const int nk = K6Sweep(cases / 60 + 6, keep, keepAns, 64);
+                for (int i = 0; i < 25; i++) K6Write();
+                for (int i = 0; i < nk; i++) {
+                    K6Run(g_k6Wc, keep[i], &k6c);
+                    if (!K6Same(keepAns[i], k6c)) { K6Dump("K4 version", keep[i], keepAns[i], k6c); assert(false); }
+                    k4Version++;
+                    K6Run(g_sf.W, keep[i], &k6l);
+                    k4Moved += !K6Same(keepAns[i], k6l);
+                }
+            }
+            PcWork& pw = g_k6Work;
+            RpFree(pw.r), RpFree(pw.bnm), RpFree((void*)pw.tileImg), RpFree(pw.world);
+            for (int m = 0; m < 16; m++) RpFree(pw.hc[m]);
+            memset(&pw, 0, sizeof(pw));
+            SpVerRel(g_k6Cut.v);
+            g_k6Cut.v = NULL;
+            SfTeardown();
+        }
+        g_sfRaster = SfRasterC;
+        *(DWORD*)(uintptr_t)0x011D9128 = savedRw, *(DWORD*)(uintptr_t)0x011ECBC4 = savedWm;
+        printf("K6 (seeds %lu-%lu): the game's WorldAStar_Search 0x676260 on live R/G vs the working copy (P3 version through p4clone.cpp's "
+               "PcR / PcHighCost / PcBnm, private W', G trees copied, own container): %ld plans equal (path, best, closed bits; modes 1-4: "
+               "%ld/%ld/%ld/%ld; %ld found, %ld nodes, %ld through water links); %ld reader cuts after R blocked-bit, blockedNodeMap and "
+               "high-cost (0x670750) writes (%ld/%ld/%ld): audit 0 mismatches, copy == live at each\n",
+               seedArg, seedArg + 1, g_k6Plans, g_k6Mode[1], g_k6Mode[2], g_k6Mode[3], g_k6Mode[4], g_k6Found, g_k6Nodes, g_k6Water, g_k6Cuts,
+               g_k6WriteKind[0], g_k6WriteKind[1], g_k6WriteKind[2]);
+        printf("K6 ties: %ld lattice cases equal (shortest either way); the same R with reversed neighbour order picks another equal-length "
+               "path in %ld; K4: %ld copy plans after 25 uncut writes equal the version's answers (%ld live answers had moved)\n",
+               g_k6Ties, g_k6TieFlip, k4Version, k4Moved);
+        assert(g_k6Found > g_k6Plans / 4 && g_k6Water > 0 && g_k6TieFlip > 0 && k4Moved > 0 && g_k6HcCells > 0);
+        if (g_k6LiveW)
+            printf("K6 WARNING (I-94-220): P4's working copy keeps [world+0x960] = the live W (0x829C00 on the copy returned it at %ld of %ld "
+                   "cuts): a clone run's planner reads live P (W+8), live R (W+0x10), live G (W+0x14) and writes the live container W+0x18; "
+                   "the P3 R / blockedNodeMap / high-cost images never reach the world search\n", g_k6LiveW, g_k6Cuts);
+        if (g_k6LiveAnchor)
+            printf("K6 WARNING (I-94-221): a byte copy of G keeps the live anchors of the water-link trees G+0x30 / +0x4C: the game's "
+                   "0x4E0B20 from the copy's last node returned the live anchor at %ld cuts (an equal_range to end() leaves the copy)\n",
+                   g_k6LiveAnchor);
     }
     printf("steerro-test ok\n");
     return 0;
