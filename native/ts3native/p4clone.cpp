@@ -16,12 +16,18 @@
 //   the P3 R image, the 10 high-cost maps from the P3 tiles, blockedNodeMap rebuilt from the P3 image, every clone
 //   footprint's fp+0x20 -> the private lock-key set. Refusals: P4_AB_EPOCH (an older cut, the epoch or active lot moved,
 //   the consumer passed the position), P4_AB_MAT (no clone, timeout, a copy failed).
+//   0.32.0 (I-94-220, I-94-221; docs/94 §13.3, §21.13): the copy's world planner [world+0x960] = a private W' (PcWp): the
+//   live W's bytes from the cut with +8 = the clone's P, +0x10 / +0x14 = the copy's R / G, its own A* container (closed
+//   list for the copy's R, own node pool), empty caches, its own FindClosest object, the lot-edge group hash copied at the
+//   cut; and the copy's G water-link trees (+0x30, +0x4C) re-made node by node under the copy's anchors.
 // release (worker): the lots the clone run wrote (or every lot) are rebased at the next cut; DISCARD (fault) rebuilds the
-//   clone and drops the A* object; WRAP drops the A* object (fresh stamps next time); the hold and g_rpUse are released.
-// Left live (read-only in a search, load-time state; docs/94 §21): G cells, passability maps, shoreline trees and body
-// table (rebuilt only at a G build), the water planner +0x960, lot-edge data, the non-routing roots of docs/101.
+//   clone and drops the A* object and W'; WRAP drops the A* object (fresh stamps next time); the hold and g_rpUse are released.
+// Left live (read-only in a search, load-time state; docs/94 §21): G cells, passability maps and body table (rebuilt only at
+// a G build), lot-edge data, the world manager-like object [world+0x964] (= W+0xC), the non-routing roots of docs/101.
 
 static const DWORD kPcWorldSz = 0xA00;   // the routing world object reaches past +0x994 (docs/101); 0xA00 covers it
+static const DWORD kPcWSz = 0x198;       // PathPlannerWorld W (allocated with 0x198 at 0x82998B, ctor 0x657C50) [verified]
+static const DWORD kPcEmptyBk = 0x0114C900;  // the shared empty bucket array an EASTL hash starts on (ctor 0x657CE7) [verified]
 static const DWORD kPcGridRec = 0x50;    // footprint grid record (chain +0x48) [size inferred, I-94-131]
 static const DWORD kPcHoldMs = 3000;
 static const DWORD kPcWaitMs = 50;
@@ -30,6 +36,9 @@ static const DWORD kPcKeyMagic = 0x4B455953;  // "SEYK" in the 16-byte header of
 struct PcBlocks { void* p[4096]; int n; PcBlocks* next; };
 struct PcGrid { volatile LONG refs; u8* cells; DWORD nCells; PcBlocks* blk; const SpImg* img; };
 struct PcKeys { volatile LONG refs; RpTab map; PcBlocks* blk; };  // live set -> private set (16-byte header: origin)
+// G's two water-link trees (values in key order) and W's lot-edge group hash (entries bucket by bucket in chain order) at
+// the cut; data follows the header: (nT[0] + nT[1]) x 16 bytes of node values, then gN x {bucket, key, value}
+struct PcWx { volatile LONG refs; DWORD nT[2]; DWORD gCount, gEnd, gN, bytes; };
 struct PcCut {
     DWORD ver; LONG epoch; LONG ok;
     SpVer* v;
@@ -41,11 +50,15 @@ struct PcCut {
     PcKeys* keys;
     DWORD hcHdr[16 * 4]; DWORD nHc;  // live high-cost map vector entries (16 bytes each)
     DWORD bnmSentinel;
+    const u8* liveW;                  // [world+0x960] at the cut (NULL: no world planner, no W')
+    u8 wb[kPcWSz];                    // its bytes
+    PcWx* wx;
 };
 static PcCut g_pcCut;                 // the latest armed cut (sim writes it at cut, the worker reads it after the hold)
 static SRWLOCK g_pcCutLock = SRWLOCK_INIT;
 static PcGrid* g_pcGridLast;          // sim: the last grid copy (shared while P3's grid image is unchanged)
 static PcKeys* g_pcKeysLast;
+static PcWx* g_pcWxLast;              // sim: the last trees / group hash copy (shared while unchanged)
 
 // game entry points (thiscall as fastcall; the selftest points them at fakes or NULL = skipped)
 typedef void(__fastcall* PcThisFn)(const u8* self, void*);
@@ -53,6 +66,18 @@ static PcThisFn g_pcApplyPending = (PcThisFn)(uintptr_t)0x0082C420;   // Routing
 static PcThisFn g_pcFlushDeferred = (PcThisFn)(uintptr_t)0x00666A40;  // LotQuadTree_FlushDeferred (Q)
 typedef void*(__fastcall* PcCtorFn)(void* self, void*);
 static PcCtorFn g_pcAstarCtor = (PcCtorFn)(uintptr_t)0x0061BF60;     // cAStarSearch ctor (0x9C90 bytes, docs/18)
+// W' (docs/94 §21.13). Not the W ctor 0x657C50 / dtor 0x657A80: their container ctor 0x673C70 / dtor 0x674010 register and
+// unregister the tuning variables by name (0x5A00A0), which would unbind the live container's [verified disassembly]
+typedef void(__fastcall* PcFcInitFn)(u8* fc, void*, DWORD wm, u8* W, u8* P, const u8* R);  // ret 0x10
+static PcFcInitFn g_pcFcInit = (PcFcInitFn)(uintptr_t)0x00652C50;   // FindClosest object W+0xE0 init (as 0x654101)
+typedef void(__fastcall* PcClosedFn)(u8* ctr, void*, const u8* R, DWORD);  // 0x6735C0 = add ecx,4; jmp 0x673500 (ret 8)
+static PcClosedFn g_pcClosedInit = (PcClosedFn)(uintptr_t)0x006735C0;   // frees and rebuilds the closed list for R
+static PcThisFn g_pcFcReset = (PcThisFn)(uintptr_t)0x00654110;          // W+0xE0: blocks, nodes freed, +0xC / +0x10 released
+static PcThisFn g_pcCtrClear = (PcThisFn)(uintptr_t)0x006741D0;         // W+0x18: pool blocks and closed list freed
+typedef void(__fastcall* PcHashClrFn)(u8* h, void*, DWORD bk, DWORD n);  // ret 8 (the W dtor's calls at 0x657ADA, 0x657B47)
+static PcHashClrFn g_pcClrC0 = (PcHashClrFn)(uintptr_t)0x00657650, g_pcClrFC = (PcHashClrFn)(uintptr_t)0x007F3790;
+typedef void(__cdecl* PcGameFreeFn)(void*);
+static PcGameFreeFn g_pcGameFree = (PcGameFreeFn)(uintptr_t)0x004E3F70;  // NULL-safe (0x4E3F74)
 
 // --- small arena (our heap; freed as a whole) ---
 static void* PcAlloc(PcBlocks*& b, DWORD n) {
@@ -160,6 +185,58 @@ static PcKeys* PcKeysCopy(const u8* P) {
     return k;
 }
 
+// I-94-221: G holds its two water-link trees inline (anchors G+0x30, G+0x4C: EASTL rbtree, anchor right = last, left =
+// first, parent = root, size +0x10; node 0x20 bytes: right +0, left +4, parent +8, value +0x10..+0x1F; docs/94 §13.3 K6), so
+// a byte copy of G links into the live tree. Read here in key order; PcWxApply re-makes them under the copy's anchors.
+// W+0xA0: the lot-edge group hash (buckets +4, count +8, size +0xC; node key, value, next +8 as find 0xD38B00 reads it); its
+// only writers are ApplyLotUpdate 0x82B590 (0x656120 at 0x82B703) and LoadLotData 0x82CA10 (0x656150 at 0x82CBAA), both on
+// the sim thread [verified xrefs]; the planner only finds in it (0x653214, 0x65694F, 0x6574EA). Both read at the cut (sim,
+// +0x918 held). Returns the count or -1 (a walk that does not end at the anchor after `size` nodes)
+static int PcTreeWalk(const u8* anc, u8* out) {
+    const DWORD n = RpD(anc + 0x10);
+    if (!n) return 0;
+    DWORD i = 0;
+    for (const u8* x = RpP(anc + 4); x != anc; i++) {
+        if (!x || i == n) return -1;
+        if (out) memcpy(out + 16 * i, x + 0x10, 16);
+        if (RpP(x)) { x = RpP(x); while (RpP(x + 4)) x = RpP(x + 4); }
+        else { const u8* p = RpP(x + 8); while (p != anc && x == RpP(p)) x = p, p = RpP(p + 8); x = p; }
+    }
+    return i == n ? (int)n : -1;
+}
+static void PcWxRel(PcWx* x) { if (x && !InterlockedDecrement(&x->refs)) RpFree(x); }
+static PcWx* PcWxGather(const u8* G, const u8* W) {
+    PcWx* x = NULL;
+    __try {
+        const DWORD n0 = RpD(G + 0x30 + 0x10), n1 = RpD(G + 0x4C + 0x10), cnt = RpD(W + 0xA8), gn = RpD(W + 0xAC);
+        const DWORD* bk = (const DWORD*)RpP(W + 0xA4);
+        if (n0 > (1u << 16) || n1 > (1u << 16) || !cnt || cnt > (1u << 20) || gn > (1u << 20) || !bk) return NULL;
+        const DWORD bytes = (n0 + n1) * 16 + gn * 12;
+        if (!(x = (PcWx*)RpAlloc(sizeof(PcWx) + bytes))) return NULL;
+        x->refs = 1, x->bytes = bytes, x->gCount = cnt, x->gEnd = bk[cnt], x->gN = gn;
+        u8* d = (u8*)(x + 1);
+        const int a = PcTreeWalk(G + 0x30, d), b = a < 0 ? -1 : PcTreeWalk(G + 0x4C, d + n0 * 16);
+        DWORD* e = (DWORD*)(d + (n0 + n1) * 16);
+        DWORD m = 0;
+        for (DWORD i = 0; i < cnt && m <= gn; i++)
+            for (const u8* nd = (const u8*)(uintptr_t)bk[i]; nd && m <= gn; nd = RpP(nd + 8), m++)
+                if (m < gn) e[3 * m] = i, e[3 * m + 1] = RpD(nd), e[3 * m + 2] = RpD(nd + 4);
+        if (a < 0 || b < 0 || m != gn) { RpFree(x); return NULL; }
+        x->nT[0] = n0, x->nT[1] = n1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { RpFree(x); return NULL; }
+    // unchanged since the last cut (the usual case: they change at a G build or a lot update): share that copy
+    PcWx* l = g_pcWxLast;
+    if (l && l->bytes == x->bytes && !memcmp(l->nT, x->nT, sizeof(PcWx) - offsetof(PcWx, nT)) && !memcmp(l + 1, x + 1, x->bytes)) {
+        RpFree(x);
+        InterlockedIncrement(&l->refs);
+        return l;
+    }
+    PcWxRel(l);
+    g_pcWxLast = x;
+    InterlockedIncrement(&x->refs);
+    return x;
+}
+
 static u64 PcActiveLot() {
     __try {
         const u8* wm = *g_spWmSlot;
@@ -196,6 +273,30 @@ static int PcPrepare(const u8* world, const u8* P) {
     return pend;
 }
 
+// the snapshot of what the clone does not hold (sim, +0x918 held): world and P bytes, the A* stamp, the high-cost map headers,
+// the blockedNodeMap sentinel, the world planner W's bytes, G's water-link trees and W's group hash
+static bool PcSnap(PcCut& c, const u8* world, const u8* P) {
+    bool ok = true;
+    __try {
+        memcpy(c.world, world, kPcWorldSz);
+        memcpy(c.p, P, sizeof(c.p));
+        c.stamp = *g_p4StampLive;
+        c.nHc = 0;
+        const DWORD nh = RpD(world + 0x8C + 0x7AC);
+        const u8* hv = RpP(world + 0x8C + 0x7C0);
+        if (hv && nh <= 16) { memcpy(c.hcHdr, hv, nh * 16); c.nHc = nh; }
+        const DWORD* bk = (const DWORD*)RpP(world + 0x8C + 0x360);
+        c.bnmSentinel = bk ? bk[RpD(world + 0x8C + 0x364)] : 0;
+        c.liveW = RpP(world + 0x960);
+        if (c.liveW) memcpy(c.wb, c.liveW, kPcWSz);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { ok = false; }
+    PcWx* x = ok && c.liveW ? PcWxGather(world + 0x8C, c.liveW) : NULL;
+    if (c.liveW && !x) ok = false;
+    PcWxRel(c.wx);
+    c.wx = x;
+    return ok;
+}
+
 static DWORD PcCutFn() {
     Ts3nCounters& k = ts3native_counters;
     if (!g_rpOn || !g_spOn || AsyncBusy()) { k.snPcRefused[0]++; return 0; }
@@ -216,18 +317,7 @@ static DWORD PcCutFn() {
     SpVerRel(c.v);
     c.v = NULL, c.ok = 0, c.ver = 0;
     if (cut && !pend && g_spCur && g_rpHave && !g_rpNeedEpoch && g_rpPub) {
-        __try {
-            memcpy(c.world, world, kPcWorldSz);
-            memcpy(c.p, P, sizeof(c.p));
-            c.stamp = *g_p4StampLive;
-            c.nHc = 0;
-            const DWORD nh = RpD(world + 0x8C + 0x7AC);
-            const u8* hv = RpP(world + 0x8C + 0x7C0);
-            if (hv && nh <= 16) { memcpy(c.hcHdr, hv, nh * 16); c.nHc = nh; }
-            const DWORD* bk = (const DWORD*)RpP(world + 0x8C + 0x360);
-            c.bnmSentinel = bk ? bk[RpD(world + 0x8C + 0x364)] : 0;
-            c.ok = 1;
-        } __except (EXCEPTION_EXECUTE_HANDLER) { c.ok = 0; }
+        c.ok = PcSnap(c, world, P);
         c.active = PcActiveLot();
         c.epoch = g_spEpoch;
         // grid: a new copy only when P3's grid image changed (else shared)
@@ -277,6 +367,9 @@ struct PcWork {
     SpVer* v;
     DWORD ver;
     bool held;           // g_rpUse taken
+    u8* wp; const u8* wpLive;            // W' (private world planner) and the live W it was made from
+    const SpImg* wpRImg; bool wpClosed;  // the R image its closed list was built for
+    u8* wx; DWORD wxCap;                 // the copy's G tree nodes and W' group hash (buckets + nodes)
 };
 static PcWork g_pcWork;
 
@@ -419,6 +512,124 @@ static bool PcKeysApply(const PcKeys* k, const RpTab& t) {
     return true;
 }
 
+// --- W' (I-94-220; docs/94 §21.13). RoutingJob_Execute takes W from the world it runs on through 0x829C00 (0x81B3E7), and
+// the hierarchical planner 0x65E0D0 reads P [W+8] (LotPlan_Inner, LotSearch_Entry, ...), R [W+0x10] and G [W+0x14], and
+// writes the container W+0x18 and the caches. Layout from the ctor 0x657C50 and dtor 0x657A80 [verified]: +4 refs, +0xC
+// [world+0x964], +0x18 container (0x70: vtable, +4 R, +8 closed size, +0xC offsets, +0x10 bits, +0x14 pool list, +0x1C name,
+// +0x20 free list, +0x24.. tuning), +0x88 R-usable byte, +0x8C..+0x98 tuning, +0x9C RNG word (0x4FA800), +0xA0 group hash,
+// +0xC0 "ObjectFootprints" hash (filled lazily from R by 0x6580F0), +0xE0 FindClosest object (list of 10 blocks; +0xEC P,
+// +0xF0 W, +0xF4 [world+0x964], +0xF8 R), +0xFC "GoalPtSet" hash (cleared per plan, 0x65FBD6), +0x11C..+0x127 lot-exit masks,
+// +0x128 and +0x160 the BestLotEdgePortals sets (vectors at +0x128 / +0x160)
+
+// the copy's G trees under its own anchors (a balanced tree; the copy is read only: no insert rebalances it), then the group
+// hash in its own buckets, chain order kept
+static u8* PcTreeLink(u8* nodes, int lo, int hi, u8* parent) {
+    if (lo > hi) return NULL;
+    const int m = (lo + hi) / 2;
+    u8* n = nodes + m * 0x20;
+    *(u8**)(n + 8) = parent;
+    *(u8**)(n + 4) = PcTreeLink(nodes, lo, m - 1, n);
+    *(u8**)n = PcTreeLink(nodes, m + 1, hi, n);
+    return n;
+}
+static bool PcWxApply(PcWork& w, const PcWx* x, u8* W) {
+    const DWORD nt = x->nT[0] + x->nT[1], cnt = x->gCount;
+    if (!PcGrow(w.wx, w.wxCap, nt * 0x20 + (cnt + 1) * 4 + x->gN * 12)) return false;
+    const u8* d = (const u8*)(x + 1);
+    u8* nodes = w.wx;
+    memset(nodes, 0, nt * 0x20);
+    for (int t = 0; t < 2; t++) {
+        u8* anc = w.world + 0x8C + (t ? 0x4C : 0x30);
+        const DWORD n = x->nT[t];
+        for (DWORD i = 0; i < n; i++) memcpy(nodes + i * 0x20 + 0x10, d + 16 * i, 16);
+        if (!n) *(u8**)anc = *(u8**)(anc + 4) = anc, *(u8**)(anc + 8) = NULL;
+        else {
+            *(u8**)(anc + 8) = PcTreeLink(nodes, 0, (int)n - 1, anc);
+            *(u8**)anc = nodes + (n - 1) * 0x20, *(u8**)(anc + 4) = nodes;
+        }
+        *(DWORD*)(anc + 0x10) = n;
+        d += n * 16, nodes += n * 0x20;
+    }
+    DWORD* bk = (DWORD*)nodes;
+    memset(bk, 0, cnt * 4);
+    bk[cnt] = x->gEnd;  // the end bucket keeps its value (find compares against it, 0xD38B2C)
+    u8* gn = nodes + (cnt + 1) * 4;
+    DWORD* link = NULL;
+    DWORD cur = 0xFFFFFFFF;
+    for (DWORD i = 0; i < x->gN; i++, d += 12) {
+        const DWORD b = *(const DWORD*)d;
+        u8* nd = gn + i * 12;
+        *(DWORD*)nd = *(const DWORD*)(d + 4), *(DWORD*)(nd + 4) = *(const DWORD*)(d + 8), *(DWORD*)(nd + 8) = 0;
+        if (b != cur) link = &bk[b], cur = b;
+        *link = (DWORD)(uintptr_t)nd;
+        link = (DWORD*)(nd + 8);
+    }
+    *(DWORD**)(W + 0xA4) = bk, *(DWORD*)(W + 0xA8) = cnt, *(DWORD*)(W + 0xAC) = x->gN;
+    return true;
+}
+
+// W' freed: what the game allocated in it (FindClosest blocks, cache nodes and buckets, vectors, pool blocks, closed list)
+// through the game's own clear functions, as the dtor 0x657A80 does minus its tuning unregistration; the group hash is ours
+static void PcWpDrop(PcWork& w) {
+    u8* W = w.wp;
+    w.wp = NULL, w.wpLive = NULL, w.wpRImg = NULL, w.wpClosed = false;
+    if (!W) return;
+    __try {
+        *(DWORD*)(W + 0xEC) = 0, *(DWORD*)(W + 0xF0) = 0;  // no release of the clone's P or of W' itself
+        if (g_pcFcReset) g_pcFcReset(W + 0xE0, NULL);
+        if (g_pcClrC0) g_pcClrC0(W + 0xC0, NULL, RpD(W + 0xC4), RpD(W + 0xC8));
+        if (g_pcClrFC) g_pcClrFC(W + 0xFC, NULL, RpD(W + 0x100), RpD(W + 0x104));
+        if (g_pcGameFree) {
+            if (RpD(W + 0xC8) > 1) g_pcGameFree(RpP(W + 0xC4));
+            if (RpD(W + 0x104) > 1) g_pcGameFree(RpP(W + 0x100));
+            g_pcGameFree(RpP(W + 0x128)), g_pcGameFree(RpP(W + 0x160));
+        }
+        if (g_pcCtrClear) g_pcCtrClear(W + 0x18, NULL);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.snPcFaults++; }  // leaked, never freed twice
+    RpFree(W);
+}
+
+// W' for this acquire: made once from the cut's W bytes (again after a DISCARD or for a new live W), then per acquire the
+// live scalars of the cut and the copy's P, R, G
+static bool PcWp(PcWork& w, const PcCut& c, u8* cp) {
+    if (w.wp && w.wpLive != c.liveW) PcWpDrop(w);  // another world's W (a world load): its caches belong to that world
+    u8* W = w.wp;
+    u8* const R = w.world + 0x54;
+    if (!W) {
+        if (!(W = (u8*)RpAlloc(kPcWSz))) return false;  // 16-aligned like the game's
+        memcpy(W, c.wb, kPcWSz);
+        *(LONG*)(W + 4) = RP_BIAS;  // nobody's release deletes it
+        u8* ctr = W + 0x18;         // container: vtable, name, tuning as live; closed list, pool, free list ours (empty)
+        memset(ctr + 4, 0, 0x10);
+        *(u8**)(ctr + 0x14) = *(u8**)(ctr + 0x18) = ctr + 0x14, *(DWORD*)(ctr + 0x20) = 0;
+        *(DWORD*)(W + 0xC4) = kPcEmptyBk, *(DWORD*)(W + 0xC8) = 1, *(DWORD*)(W + 0xCC) = 0;  // caches empty as the ctor leaves them
+        *(DWORD*)(W + 0x100) = kPcEmptyBk, *(DWORD*)(W + 0x104) = 1, *(DWORD*)(W + 0x108) = 0;
+        static const WORD kZero[] = {0x128, 0x12C, 0x130, 0x138, 0x13C, 0x150, 0x154, 0x158,
+                                     0x160, 0x164, 0x168, 0x170, 0x174, 0x188, 0x18C, 0x190};  // as the ctor zeroes them
+        for (int i = 0; i < (int)(sizeof(kZero) / sizeof(kZero[0])); i++) *(DWORD*)(W + kZero[i]) = 0;
+        // FindClosest: an empty list, then the game's init; +0xC / +0x10 already equal the P and W it is handed, so it takes no
+        // reference (0x652C66, 0x652C8E) and appends its 10 blocks to our list
+        *(u8**)(W + 0xE0) = *(u8**)(W + 0xE4) = W + 0xE0;
+        *(u8**)(W + 0xEC) = cp, *(u8**)(W + 0xF0) = W, *(DWORD*)(W + 0xF4) = 0, *(DWORD*)(W + 0xF8) = 0;
+        if (g_pcFcInit) g_pcFcInit(W + 0xE0, NULL, RpD(c.wb + 0xC), W, cp, R);
+        w.wp = W, w.wpLive = c.liveW;
+    }
+    memcpy(W, c.wb, 4);                      // vtable
+    memcpy(W + 0xC, c.wb + 0xC, 4);          // [world+0x964] (live: the world manager-like object, docs/99 §5)
+    memcpy(W + 0x88, c.wb + 0x88, 0x18);     // R-usable byte, tuning floats, the RNG word +0x9C as live at the cut
+    memcpy(W + 0x18 + 0x24, c.wb + 0x18 + 0x24, 0x4C);  // container tuning: threshold, SHORT and LONG sets
+    memcpy(W + 0x11C, c.wb + 0x11C, 0xC);    // lot-exit masks and +0x124 (rebuilt per plan)
+    *(u8**)(W + 8) = cp, *(u8**)(W + 0x10) = R, *(u8**)(W + 0x14) = w.world + 0x8C;
+    *(u8**)(W + 0xEC) = cp, *(u8**)(W + 0xF0) = W, *(DWORD*)(W + 0xF4) = RpD(c.wb + 0xC), *(u8**)(W + 0xF8) = R;
+    if (!w.wpClosed || w.wpRImg != w.rImg) {  // the closed list follows R's shape: rebuilt with each new R image
+        if (g_pcClosedInit) g_pcClosedInit(W + 0x18, NULL, R, 0);
+        w.wpClosed = true, w.wpRImg = w.rImg;
+    }
+    if (!PcWxApply(w, c.wx, W)) return false;
+    *(u8**)(w.world + 0x960) = W;
+    return true;
+}
+
 static int PcAcquire(DWORD ver, P4Clone* out) {
     Ts3nCounters& k = ts3native_counters;
     PcWork& w = g_pcWork;
@@ -477,6 +688,7 @@ static int PcAcquire(DWORD ver, P4Clone* out) {
                 }
                 *(u8**)(w.world + 0x95C) = cp;
                 ok = ok && PcR(w, c.v->w[SP_R]) && PcHighCost(w, c, c.v) && PcBnm(w, c, c.v->w[SP_BNM]);
+                ok = ok && (!c.liveW || (c.wx && PcWp(w, c, cp)));  // I-94-220 / I-94-221: [copy+0x960] = W'
                 if (w.clone != g_rpClone) {  // a new clone: its footprints hold live sets only
                     for (int i = 0; i < w.nKeys; i++) PcKeysRel(w.keysAll[i]);
                     w.nKeys = 0, w.clone = g_rpClone;
@@ -528,7 +740,7 @@ static void PcRelease(const P4Clone* cl, LONG flags, const unsigned __int64* dir
         InterlockedExchange(&g_rpRingLock, 0);
         k.snPcDirtyLots += nDirty < 0 ? 1 : nDirty;
     }
-    if (flags & P4REL_DISCARD) { g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1; PcAstarDrop(w); k.snPcDiscard++; }  // the clone may hold half-done writes
+    if (flags & P4REL_DISCARD) { g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1; PcAstarDrop(w); PcWpDrop(w); k.snPcDiscard++; }  // the clone (and W') may hold half-done writes
     else if (flags & P4REL_WRAP) { PcAstarDrop(w); w.fresh = 1; }  // stamps wrapped: a new A* object, fresh stamps
     if (g_rpHoldAt == cl->ver) g_rpHoldAt = 0;
     w.held = false;
