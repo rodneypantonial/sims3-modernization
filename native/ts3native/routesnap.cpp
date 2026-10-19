@@ -516,6 +516,7 @@ static void InstallLotRemoveGuard(const wchar_t* ini) {
 static void __cdecl SnEnter(int i, DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
     const SnSite& s = kSn[i];
+    if (t_rpReplay) return;  // the replay consumer replaying on its clone (replay.cpp RpDrain)
     if (t_snapRun) {  // P4 clone run (docs/94 §12.4.3): no counting; a writer leaf makes its lot worker-dirty, an event trips
         if (i == SN_WEV) P4Abort(P4_AB_EVENT);
         else if (s.leaf != SL_SRC && i != SN_FPEN) {

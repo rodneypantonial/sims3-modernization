@@ -6422,13 +6422,20 @@ static void TestSnapReplay() {
         const DWORD* cp = RpTabFind(g_rpClone->fps, (DWORD)(uintptr_t)par);
         assert(cc && cp && *(DWORD*)(uintptr_t)(*cc + 0xC) == *cp && *(DWORD*)(uintptr_t)(*cc + 0x24) == 0x12345678);
         assert(RpFpRefs((u8*)(uintptr_t)*cp) >= 1);  // the child's pin keeps the parent's copy past the GC
+        const LONG dvc = k.rpDiverge, epc = k.rpEpochs, rbc = k.rpRebaseLots;
+        const HANDLE savedLogC = g_log;
+        g_log = GetStdHandle(STD_OUTPUT_HANDLE);  // resync failure lines, if any
         for (int i = 0; i < 200; i++) {
             RfStep();
             if (RfRnd(5) == 0) RfCut();
             assert(k.rpMis == mis0 && k.rpFaults == 0 && g_rpClone);
         }
         RfCut();
-        assert(k.rpMis == mis0);
+        // 0.32.1: lot rebases around the own-block child and the Q-less FME resync the map without a rebuild
+        if (k.rpDiverge != dvc || k.rpEpochs != epc)
+            printf("own-block child / Q-less world: %ld divergences, %ld rebuilds, %ld rebased lots\n", k.rpDiverge - dvc, k.rpEpochs - epc, k.rpRebaseLots - rbc);
+        g_log = savedLogC;
+        assert(k.rpMis == mis0 && k.rpDiverge == dvc && k.rpEpochs == epc && k.rpRebaseLots > rbc);
         RfTeardown();
         assert(g_rpBytes == 0 && k.rpFps == 0);
     }
@@ -6513,6 +6520,28 @@ static void TestSnapReplay() {
         g_rpAuditLots = 0;
         RfTeardown();
         assert(g_rpBytes == 0 && k.rpFps == 0);
+        // (h) 0.32.1: the stand-ins behind a P1 stub, as the patched entries are in the game, so the consumer's own applies on
+        // clone Qs reach the recorder too; the replay counters must equal those of the same steps without the stub
+        LONG cnt[2][14];
+        for (int hooked = 0; hooked < 2; hooked++) {
+            g_rfHooked = hooked != 0;
+            const LONG r0[14] = {k.rpRec[RP_INS], k.rpRec[RP_REM], k.rpRec[RP_STALE], k.rpRec[RP_LOTS], k.rpRec[RP_EPOCH], k.rpSkip[RPS_NOQ],
+                                 k.rpSkip[RPS_STALE], k.rpRebaseLots, k.rpDiverge, k.rpMis, k.rpApplied[RP_INS], k.rpApplied[RP_REM], k.rpFaults, k.rpRec[0]};
+            RfSetup(19);
+            RfCut();
+            for (int i = 0; i < 600; i++) { RfStep(); if (RfRnd(5) == 0) RfCut(); }
+            RfCut();
+            const LONG r1[14] = {k.rpRec[RP_INS], k.rpRec[RP_REM], k.rpRec[RP_STALE], k.rpRec[RP_LOTS], k.rpRec[RP_EPOCH], k.rpSkip[RPS_NOQ],
+                                 k.rpSkip[RPS_STALE], k.rpRebaseLots, k.rpDiverge, k.rpMis, k.rpApplied[RP_INS], k.rpApplied[RP_REM], k.rpFaults, k.rpRec[0]};
+            for (int j = 0; j < 14; j++) cnt[hooked][j] = r1[j] - r0[j];
+            RfTeardown();
+            g_rfHooked = false;
+            assert(g_rpBytes == 0 && k.rpFps == 0);
+        }
+        for (int j = 0; j < 14; j++)
+            if (cnt[0][j] != cnt[1][j]) printf("hooked replay counter %d: %ld without the stub, %ld with it\n", j, cnt[0][j], cnt[1][j]);
+        printf("hooked replay: ins %ld rem %ld stale %ld lots %ld epochs %ld noQ %ld staleSkip %ld rebased %ld diverge %ld mis %ld applied %ld/%ld faults %ld noq %ld\n", cnt[0][0], cnt[0][1], cnt[0][2], cnt[0][3], cnt[0][4], cnt[0][5], cnt[0][6], cnt[0][7], cnt[0][8], cnt[0][9], cnt[0][10], cnt[0][11], cnt[0][12], cnt[0][13]);
+        assert(!memcmp(cnt[0], cnt[1], sizeof(cnt[0])) && cnt[0][8] == 0 && cnt[0][9] == 0 && cnt[0][10] > 100);
         printf("snap replay: W3 get-or-create (no STALE for a get); %d Q-less adds, %d removes followed by RP_NOQ (%ld records), "
                "0 divergences, %ld rebuilds\n", adds, rems, k.rpApplied[0] - nq0, rebuilt);
     }

@@ -1694,6 +1694,54 @@ Footprint copies (15.0 s) are mostly inside the builds.
 
 **Effort (hours, Claude with Rodney):** ~2 h (counter split, static reads of `0x62F8A0` / `0x6376D0` / `0x637900` / `0x635700`, three fixes, tests, docs). Left: one 10-min run.
 
+### 16.12 P3-B on 0.31.6: rebase batches fail the map resync (0.32.1)
+
+> **Changes 2026-10-19:** new subsection. Live run of `bp-snap-p3b` on 0.31.6 (log of 2026-10-19 09:43), the two causes, the 0.32.1 fixes and offline tests. Ledger: docs/51 §109 (I-94-232 to I-94-236). 0.32.1 was not run in game; counters unchanged (v54).
+
+**Live result (BP, 10 min)** [verified, report + log]:
+- **Clone:** correct, 0 mismatches in 798 lot audits.
+- **Rebuilds:** 114 builds (max 272 ms) and 116 divergences. Of the rebuilds, 112 were requested from `RpMapResync` failing at the end of a rebase batch.
+- **Records:** INS 34,145 and REM 34,077; of these, 34,086 were skipped "Q not in the clone". LOTS 1,543.
+- **Cost:** sim cost 39.8 ms/s (rebases 34.8), cut cost 71 ms/s.
+- **The 0.30.2 diagnostic lines** name one Q, `0x7B404EC0`, with lot id 0 that no clone lot holds; it is both inserted into and removed from.
+
+**Cause 1, the consumer recorded its own replay [verified: code path; the counts match].**
+- **The loop:** the consumer replays INS and REM with the game's own `0x665C50` / `0x666750`. Those entries carry P1's W1/W2 stubs, so every applied record came back as a new record on a clone Q.
+- **The counts:** 17,072 + 17,037 applied ≈ 34,086 skipped.
+- **The cost:** each such record also queued a footprint refresh for its key, so nearly every cut sent a rebase batch (1,543), and each batch walks the whole 126k-node live map.
+- **Thread-safety:** the recorder also ran on the consumer thread against sim-owned tables (`g_rpKnownQ`), which was not safe.
+
+**Cause 2, the rebase dropped live map nodes [verified offline; whether BP hit it is inferred].**
+- **What the apply did:** `RpApplyBatch` dropped every clone map node on the old lot's Qs and re-added only the batch's nodes, which are those on the lot's current Qs.
+- **What it lost:** a node whose FME is still in the live map on a Q the lot no longer holds. That happens when a level Q was replaced, or when a removed lot's Q still has footprints nobody removed.
+- **Result:** the clone count fell one short and the resync failed.
+- **Offline reproduction:** the selftest world of §16.10 (a child outside its parent's list, inserted on its own) with 200 random steps: `map resync failed (clone 67 entries): live node 67 of 68 has no clone partner (key 0x3997, Q 0, footprint = the child)`, 2 divergences, 1 rebuild.
+
+**Fix (0.32.1)** [offline]:
+
+| Part | Change |
+|---|---|
+| No self-records | `RpDrain` sets a thread flag around the apply; P1's `SnEnter` returns at once on that thread, so the consumer's own game calls are neither counted nor recorded |
+| Rebase apply | an old Q of a rebased lot that the new lot does not hold, and every Q of a removed lot, keeps its map nodes; their FMEs move to the clone's dummy Q (as the clone build treats FMEs on a Q no lot holds). Only Qs the lot still holds have their nodes dropped and re-added from the batch. |
+| Diagnostics | the first 8 resync failures are logged with the first node that has no partner (key, live Q, `+0x10`, footprint) or with the counts |
+
+Shortcut: later records on such an orphaned live Q are still skipped as "Q not in the clone". If the game removes footprints from a Q no lot holds, the counts drift again, and the next run's resync line names it.
+
+**Checks [offline]:**
+- **selftest (h):** the stand-ins run behind a P1 stub, as the patched entries do in the game, so the consumer's applies reach the recorder. The same seed and steps give identical replay counters with and without the stub: 308 INS, 4,603 REM, 59 batches, 0 divergences. 0.32.0 would add a record per applied one.
+- **selftest (c):** now asserts 0 divergences and 0 rebuilds over its 200 steps with rebases (it failed before the rebase fix).
+- **steerro-test K1 seeds 1-2 and 2-3 x 3000:** 16,172 / 15,924 lot audits, clone equal to live at every cut, 1,235 / 1,239 rebased lots; no K3/K6 WARNING.
+- **Other checks:** `hook-sites.ts --check` (430 addresses, 0 not in docs/68), `snap-audit-report.ts --self-check`, `selftest ok`.
+
+**Expected on the next run [inferred]:**
+- **Records:** about half as many INS/REM, and "Q not in the clone" near 0.
+- **Batches:** near the STALE and W4 count (119), not 1,543.
+- **Rebuilds:** near 1 per load.
+- **Sim cost:** footprint copies (~5 ms/s on 0.31.6, two thirds of them for the self-records) plus a few rebases.
+- **Cut cost:** tiles and audit hashing.
+
+**Effort (hours, Claude with Rodney):** ~1.5 h (log reading, the stub loop, offline reproduction of the resync failure, fixes, tests, docs). Left: one 10-min run.
+
 ### 18.7 Door replay key and capture checks (2026-10-18)
 
 > **Changes 2026-10-18:** new subsection of §18 (P4 part A; §18.1 to §18.6 come with the P4 part A commit `4879cba`). Static only: capstone over `game-copy/bin/TS3W.exe` (Steam 1.67) and a read of `p4.cpp` at `4879cba`. No game run, no code change. Answers §18.5 risk 1 (I-94-103) and checks I-94-100 to I-94-102. Ledger: docs/51 §78 (I-94-140 to I-94-147).
