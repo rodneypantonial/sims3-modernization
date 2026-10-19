@@ -1958,3 +1958,13 @@ Same columns as §3. Sources: `snap-p3b` BP and IP on 0.35.6 (BP log, coordinato
 | I-94-441 | 94 §21.23 | No game path puts a child footprint into the live map past P1: `0x628220` and `0x665C50` appear nowhere as data, so only their direct callers reach them, and ApplyInsert's entry is hooked | exe scan (rel32 calls, data words) | static | as stated | - | verified (disassembly scan) |
 | I-94-442 | 94 §21.23 | Child addresses are reused soon after a free (pool `0x1165B80`), often by another parent's child | `rpKidsKept` on 0.35.8 | `bp-snap-p3b` | `rpKidsKept` in the hundreds per 10 min | - | inferred (the miss count) |
 | I-94-443 | 94 §21.23 | Every signature rebase keeps its Q list (BP 79 of 79, IP 75 of 75), so a shell-only lot refresh covers all of them; not built (about 10% of rebased lots) | `rpRebaseQSame` vs `rpRebaseWhy[2]` | `snap-p3b` BP, IP on 0.35.6 | equal | - | measured (closes I-94-404) |
+
+## 133. Additions 2026-10-19 (docs/94 §22.13: P5 / P5b / P5c audit after one clone per session; 0.35.9)
+
+Same columns as §3. Sources: our source (`p5.cpp`, `p5b.cpp`, `p5c.cpp`, `p4clone.cpp`, `replay.cpp`), selftest `TestPcMode2`. Nothing of 0.35.9 was run in game. Lane H.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-450 | 94 §22.13 | A lock-key apply that keeps failing refused every P4/P5 acquire for the rest of the session once soft resync stopped the rebuilds; 8 failures in a row now ask one rebuild | selftest (d) on 0.35.8 and 0.35.9 | P4 part B selftest | 0.35.8: no rebuild, every job falls back; 0.35.9: rebuild, then taken | - | verified offline (the old code fails (d)); how often the live game hits it unknown |
+| I-94-451 | 94 §22.13 | `Mode=2` refuses a bad clone and the game's plan answers; no shared cut reaches `Mode=2`; P5/P5b/P5c hold no state that only a clone epoch resets | selftest (a)-(c); source | P4 part B selftest | as stated | - | verified offline |
+| I-94-452 | 94 §22.13 | Stale `g_rpSoftPend` entries (lots left out of the clone) stop re-forcing that lot until an epoch; bounded by the 32-batch fresh-count rebuild | `rpSoftInFlight` vs `rpSoftFresh` on a long run | `snap-p3b` | in-flight counts without later rebases of that lot | - | inferred (source only) |

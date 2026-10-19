@@ -3175,3 +3175,27 @@ Other checks: `build.cmd` (selftest) ok and selftest 5 more runs ok; `steerro-te
 | G5 A/B for P5c + reading | ~0.5 + 1 clean night |
 | Window-based stale rule, if item 4 asks for it | ~1 |
 | Retry once on a fresh cut instead of the fallback (not built: needs a worker-side cut in p4.cpp) | ~2-3 [inferred] |
+
+### 22.13 P5 / P5b / P5c after one clone per session (0.35.9, lane H, no counter)
+
+Lanes A (0.35.5, soft resync instead of rebuilds), B (0.35.3, a replaced clone marked bad), D (0.35.6, shared cuts), F (0.35.7, the 64-table cap) and G (0.35.8, child table) changed the replay clone's life and were checked only in P4 shadow mode (`Mode=1`). Before live nights on `Mode=2`, an offline audit of `p5.cpp`, `p5b.cpp`, `p5c.cpp` and the provider calls they make (`p4clone.cpp` cut / acquire / release, `replay.cpp` epoch state). No game run.
+
+#### 22.13.1 Findings
+
+| # | What | Verdict | Change |
+|---|---|---|---|
+| 1 | A lock-key apply that keeps failing (an origin no later table has, or 64 partial applies) refused every acquire, so every `Mode=2` job fell back to the game's plan, until a clone rebuild. Since 0.35.5 no rebuild comes, so that was the rest of the session (the same class as lane F's cap, on the failure path) | verified (source `PcAcquireBody`; selftest (d) fails on 0.35.8: no rebuild asked after 8 failures) | 8 failed applies in a row (`kPcKeyFailMax`) ask one rebuild (`g_rpNeedEpoch`, the build log names `p4clone.cpp`); the new clone's footprints hold live sets only. Both modes: a shadow and a P5 job use the same acquire |
+| 2 | `Mode=2` and a bad clone (lane B `g_rpBad`): `PcAcquireBody` refuses it (`mat`, sub `noclone`), `P5Plan` runs the game's plan (`m2Fb[mat]`), no window is lent | verified (source; selftest (b)) | none |
+| 3 | Shared cuts (lane D) in `Mode=2`: `PcBorrow` returns 0 unless `snP4Mode == 1`, `PcCutFn` clears pending slots when the mode is not 1, `P4ParkCur` is `Mode=1` only. A P5 START during a running job gets no cut and plans as A10 | verified (source; selftest (c)) | none |
+| 4 | Lane F's fix covers `Mode=2`: 70 taken jobs with a new lock-key table each keep one table, every answer the clone's, the P5b/P5c window lent each time | verified (selftest (a)) | none |
+| 5 | Nothing in P5, P5b or P5c is reset at a clone epoch: they read `g_spWrites`, `g_async`, the lock and their own cut table (`g_p5cCut[seq & 15]`); `m2Trips` (3 = off) and `p5cOff` are per session by design | verified (source) | none |
+| 6 | P5c parked destroys hold game object references, not clone memory; the graveyard (512) is flushed at no-job points (destroy, save, closing, teardown entries; START/READY polls), never at a clone build. The destroy itself runs in the window, so its footprint removals are recorded then (lane G's child table sees them as before) | verified (source); no interaction with lane G inferred | none |
+| 7 | Growth over a long clone life: the grid and key copies are refcounted and replaced on change, the working copy reuses its buffers, the A* object is dropped only on discard or stamp wrap (as before lane A), `g_rpForce` / `g_rpBadQ` / `g_rpUnk` reset at every cut. Open: `g_rpSoftPend` (64) entries of a lot that never reaches a batch (a lot left out of the clone) are cleared only at an epoch; such a lot is then never forced again and its misses end in the fresh-count rebuild (32 batches) as before. Replay layer, not a P5 path | inferred | none |
+
+#### 22.13.2 Checks [offline]
+
+`TestPcMode2` (selftest, P4 part B world, the test thread as the worker, `world+0x918` the game's lock through P5b's lock fakes, `ReleaseLock=1 FreeLock=1`): (a)-(d) above. Selftest 9 runs: 8 ok, 1 at the P5c hand-over assert (`p5c-test.h` ~315, the known flake another lane owns); steerro-test ok.
+
+#### 22.13.3 Run
+
+No new run of its own: the first `snap-p5*` night on 0.35.9 (`game-copy/ts3native.asi.laneH`) carries it. Pass: no session-long `mat`/`copy` run in `m2Fb`, and a clone build log "asked by p4clone.cpp" only after a run of key refusals.
