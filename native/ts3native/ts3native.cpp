@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2751 int32 (v56).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2934 int32 (v59; no v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1049,8 +1049,20 @@ struct Ts3nCounters {
                                      //   precondition stays (expected 0)
     LONG pcDeferStop;                // +0x2B04, a quadtree insert / remove deferral (0x666C50 / 0x666E30 with Q+0x48 > 0) in a
                                      //   P4 clone run, stopped before it wrote the live pending maps P+0x30 / P+0x3C
+    // v59 (0.32.0, [LoadProf] world-load routing build share, loadprof.cpp; docs/39 §10). v58 is reserved by a parallel
+    // branch: these fields move after its fields when it merges first (agent.js reads them in version order)
+    LONG lpReady;                    // +0x2B08, 1 = the window has both ends hooked (LoadWorld call, world event 7 call)
+    LONG lpHooks;                    // +0x2B0C, sites hooked
+    LONG lpSkipped;                  // +0x2B10, sites skipped (bytes differ: another section owns them)
+    LONG lpLoads;                    // +0x2B14, LoadWorld calls (each zeroes the fields from lpWindowMs on)
+    LONG lpEv7;                      // +0x2B18, windows closed by world event 7
+    LONG lpFrameFull;                // +0x2B1C, entries not timed (32 frames open on the thread)
+    LONG lpWindowMs;                 // +0x2B20, LoadWorld entry -> world event 7 (ms)
+    LONG lpRtUs[2];                  // +0x2B24, routing time, outermost routing frames only: [0] in the window, [1] after
+    LONG lpRtThrUs[3];               // +0x2B2C, lpRtUs[0] by thread: main, sim, other
+    LONG lpSite[28][2][3];           // +0x2B38, per site (kLp order) and row (0 window, 1 after): calls, us (inclusive), max us
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {57,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {59,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2310,6 +2322,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "replay.cpp"
 #include "p4.cpp"
 #include "p4clone.cpp"
+#include "loadprof.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2395,6 +2408,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyP4(ini) || keepLog;          // P4 part A: thunks, door stub, shadow (after [ProbeValues] and P3)
         PcRegister();                               // P4 part B: the replay clone as P4's clone provider
         keepLog = ApplyProbeSnap(ini) || keepLog;
+        keepLog = ApplyLoadProf(ini) || keepLog;  // measurement: skips every site another section already hooked
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
     Log("done");
