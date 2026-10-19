@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.34.0"
+#define TS3NATIVE_VERSION "0.34.2"
 
 typedef unsigned char u8;
 
@@ -1124,8 +1124,13 @@ struct Ts3nCounters {
     LONG p5bHeldOut;                 // +0x305C, other acquires while lent out: refused (tries) or held until the window closed
     LONG p5bWatchdog;                // +0x3060, retakes still waiting after 2 s (logged with the owner thread)
     LONG p5bRecMax;                  // +0x3064, highest recursion count lent out
+    // v63 (0.34.2): P5b read-only gate leaves ([RouteSnap] ReleaseGates=1, p5b.cpp P5bGate; docs/94 §22.10)
+    volatile LONG p5bGates;          // +0x3068, switch (`--ab routesnapgate`): 1 = gate-12 reads (F-B, F-C, F-G) and gate-0 hits
+                                     //   also take the lent lock, 0 = steering only (0.34.0)
+    LONG p5bGateAcq[2];              // +0x306C, outermost gate acquires granted while lent: 0 gate 12, 1 gate-0 hit
+    LONG p5bGateMiss;                // +0x3074, gate-0 entries that got the lent lock on a miss: given back, waited as before
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {62,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {63,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

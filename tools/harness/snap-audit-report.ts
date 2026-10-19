@@ -94,6 +94,9 @@ export function p5Report(before: Counters, after: Counters, out: (s: string) => 
     `${job ? (100 * lent / job).toFixed(1) : '0.0'}% of clone run time; retake ${(d('p5bRetakeUs') / 1000).toFixed(1)} ms (max ` +
     `${a('p5bRetakeMaxUs')} us; asks ${d('p5bRetakeAsk')}, tripwires ${d('p5bRetakeTrip')}); steering acquires granted ` +
     `${d('p5bSimAcq')}, others held out ${d('p5bHeldOut')}; watchdog ${d('p5bWatchdog')}`);
+  // v63 (0.34.2, docs/94 §22.10): read-only gate leaves admitted too
+  if (p5b && a('version') >= 63) out(`  P5b gates: switch ${a('p5bGates')}, granted while lent: gate 12 ${d('p5bGateAcq_0')}, ` +
+    `gate-0 hits ${d('p5bGateAcq_1')}; gate-0 misses given back ${d('p5bGateMiss')}`);
   const gates: Gate[] = [];
   if (p5b) gates.push({ name: 'P5b retake watchdog', value: `${d('p5bWatchdog')}`, verdict: d('p5bWatchdog') ? 'FAIL' : 'PASS' });
   gates.push({ name: 'Mode=2 on at the end', value: off ? M2_OFF[off] ?? String(off) : 'on', verdict: !off && ready & 1 ? 'PASS' : 'FAIL' });
