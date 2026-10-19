@@ -695,6 +695,27 @@ static bool P4Cold() {
     return !*g12 || !(*g14a | *g14b) || !(*g27 & 1);
 }
 
+// crash H (docs/67 §10, 0.32.6): EA's general allocator [0x11CB864] takes its lock object [+0x4E4] (a CRITICAL_SECTION, depth
+// word +0x18) around every alloc / free (0x4E69D0, 0x4E5920) [verified disassembly]. A fault inside them, unwound by
+// P4Guarded, never left it: the worker kept the heap lock and every other thread's next allocation waited for ever (the
+// 0.32.4 run hung, heartbeat frozen, no xcpt). A clone run starts outside the allocator, so any hold left here is orphaned.
+static DWORD* g_p4EaHeap = (DWORD*)(uintptr_t)0x011CB864;
+static int P4EaHeapUnlock() {
+    int n = 0;
+    if (!g_p4EaHeap || !Readable(g_p4EaHeap, 4)) return 0;  // no first-chance AV for the crash log (offline: not mapped)
+    __try {
+        u8* h = (u8*)(uintptr_t)*g_p4EaHeap;
+        u8* lk = h && Readable(h + 0x4E4, 4) ? *(u8**)(h + 0x4E4) : NULL;
+        if (lk && !Readable(lk, 0x1C)) return -1;
+        CRITICAL_SECTION* cs = (CRITICAL_SECTION*)lk;
+        for (; cs && (DWORD)(uintptr_t)cs->OwningThread == GetCurrentThreadId() && n < 16; n++) {
+            (*(LONG*)(lk + 0x18))--;
+            LeaveCriticalSection(cs);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+    return n;
+}
+
 // one clone run; sets g_p4Copy or an abort reason. Returns P4REL_* flags for the provider.
 static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
     Ts3nCounters& k = ts3native_counters;
@@ -719,6 +740,7 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
     QueryPerformanceCounter(&t0);
     if (g_p4PoolsEnterJob) g_p4PoolsEnterJob();  // per-job A*, goal and cell pools (docs/94 §16.6 P4 note): hook for pools.cpp
     const bool done = P4Guarded(&r);
+    const int eaHeld = done ? 0 : P4EaHeapUnlock();
     if (g_p4PoolsLeaveJob) g_p4PoolsLeaveJob();
     c.jobUs = UsSince(t0);
     SetX87(cw);
@@ -742,6 +764,7 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
         Log("P4 FAULT context: info %08lX %08lX thread %lu eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX "
             "esp %08lX; stack code refs:%s", r.info[0], r.info[1], GetCurrentThreadId(), r.reg[0], r.reg[1], r.reg[2], r.reg[3],
             r.reg[4], r.reg[5], r.reg[6], r.reg[7], r.refs);
+        if (eaHeld) Log("P4 FAULT: EA heap lock %s (%d holds the unwind left)", eaHeld > 0 ? "released" : "not readable", eaHeld);
         RgDrop(t_rg, (const DWORD*)_AddressOfReturnAddress());  // gate / reader frames the unwind left behind (their holds)
         k.snP4Ready = 0;
         g_p4On = 0;

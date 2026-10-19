@@ -3022,6 +3022,74 @@ int main(int argc, char** argv) {
                    "writes equal the version's answers (%ld live answers had moved); K5: %ld clone paths unchanged after their lot "
                    "was removed and the clone's copy freed, clone memory back to 0\n", k4Cuts, k4Version, k4Moved, k5);
         }
+        // K7 (crash H, docs/67 §10): the game's RoomGraph_FirstUse 0x63D2F0 on a clone lot's unbuilt room, as a clone run's lot
+        // planner reaches it (0x63F488 -> 0x63D516). The live room: built byte 0 as 0x630F70 leaves it, one portal, an empty +0x24
+        // (the grow 0x5D1D60 frees the old buffer) and one +0x34 list whose buffer sits on a PAGE_NOACCESS page during the call
+        // (0x61EE20 frees it). Pass: no free of a block that is not an EA one (RfFreeP stands in for 0x4E3F70), no live access,
+        // the clone's room built with index 0 in +0x24, the live room untouched.
+        {
+            assert(InstallPortalRefX());
+            DWORD* vt = (DWORD*)(uintptr_t)LT_PORTAL_VT;
+            u8* page = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+            assert(page);
+            long k7 = 0;
+            for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
+                g_rfMakePortal = RkPortal;
+                RkSetup(seed);
+                g_rfMakePortal = NULL;
+                for (int l = 0; l < g_rf.nLots; l++) {
+                    u8* r = RpP(g_rf.lots[l] + 0x10 + 0x90);  // room 0
+                    *(u8**)(r + 8) = RpP(r + 4) + 4;         // one portal (the second keeps its hold: no release here)
+                    r[0] = 0;
+                    *(u8**)(r + 0x28) = RpP(r + 0x24), *(u8**)(r + 0x2C) = RpP(r + 0x24);
+                    u8* lists = (u8*)RfAlloc(16);
+                    u8* buf = page + 0x40 * (l + 1);  // a list entry of the room's last build, live
+                    memset(buf, 0x11, 8);
+                    *(u8**)lists = buf, *(u8**)(lists + 4) = *(u8**)(lists + 8) = buf + 8, *(DWORD*)(lists + 12) = 0x00FEAEE0;
+                    *(u8**)(r + 0x34) = lists, *(u8**)(r + 0x38) = *(u8**)(r + 0x3C) = lists + 16;
+                }
+                g_rpForceAll = 1;
+                RfCut();  // the clone's lots copied again with these rooms
+                const LONG bad0 = g_rfBadFree;
+                const DWORD savedA = RpD(g_rpClone->p + 0xBC);
+                *(DWORD*)(g_rpClone->p + 0xBC) = 0;  // no Q reset (the room-to-room A* needs 2+ portals; one here)
+                DWORD old;
+                for (int i = 0; i < g_rpClone->nLots; i++) {
+                    u8* g = RpGraph(g_rpClone->lots[i].node);
+                    u8* r = RpP(g + 0x90);
+                    assert(r && !r[0]);
+                    assert(VirtualProtect(page, 0x1000, PAGE_NOACCESS, &old));
+                    char built = 0;
+                    __try { built = g_rpFirstUse(g_rpClone->p, NULL, g, 0); }
+                    __except (EXCEPTION_EXECUTE_HANDLER) {
+                        VirtualProtect(page, 0x1000, PAGE_READWRITE, &old);
+                        printf("K7 FAIL (crash H): RoomGraph_FirstUse on clone lot %d faulted (%08lX): it touched a live room buffer\n", i,
+                               GetExceptionCode());
+                        assert(false);
+                    }
+                    assert(VirtualProtect(page, 0x1000, PAGE_READWRITE, &old));
+                    if (g_rfBadFree != bad0) {
+                        printf("K7 FAIL (crash H): RoomGraph_FirstUse on clone lot %d EA-freed %ld blocks that are not EA blocks\n", i,
+                               g_rfBadFree - bad0);
+                        assert(false);
+                    }
+                    assert(built == 1 && r[0] == 1 && RpP(r + 0x28) - RpP(r + 0x24) == 2 && *(WORD*)RpP(r + 0x24) == 0);
+                    k7++;
+                }
+                *(DWORD*)(g_rpClone->p + 0xBC) = savedA;
+                for (int l = 0; l < g_rf.nLots; l++) {  // live rooms untouched
+                    const u8* r = RpP(g_rf.lots[l] + 0x10 + 0x90);
+                    assert(!r[0] && RpP(r + 0x24) == RpP(r + 0x28) && RpP(RpP(r + 0x34)) == page + 0x40 * (l + 1));
+                    *(u8**)RpP(r + 0x34) = NULL, *(u8**)(RpP(r + 0x34) + 4) = *(u8**)(RpP(r + 0x34) + 8) = NULL;  // not a heap block
+                }
+                RfTeardown();
+                assert(g_rpBytes == 0 && g_rfBadFree == bad0);
+            }
+            vt[0] = 0x0064E8E0, vt[1] = 0x0064E8F0;
+            VirtualFree(page, 0, MEM_RELEASE);
+            printf("K7 (crash H): the game's RoomGraph_FirstUse 0x63D2F0 built %ld unbuilt clone rooms (list grow 0x5D1D60, list clear "
+                   "0x61EE20) on private EA blocks: no free of a foreign block, live room buffers on no-access pages untouched\n", k7);
+        }
         RkUnpatch();
         assert(ents > 100 && midCopies > 0);
         printf("REPLAY K1 (seeds %lu-%lu): %ld cuts over %ld writes through the game's ApplyInsert / ApplyRemove, random addresses: "
