@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.32.2"
+#define TS3NATIVE_VERSION "0.32.10"
 
 typedef unsigned char u8;
 
@@ -1061,8 +1061,29 @@ struct Ts3nCounters {
     LONG lpRtUs[2];                  // +0x2B24, routing time, outermost routing frames only: [0] in the window, [1] after
     LONG lpRtThrUs[3];               // +0x2B2C, lpRtUs[0] by thread: main, sim, other
     LONG lpSite[28][2][3];           // +0x2B38, per site (kLp order) and row (0 window, 1 after): calls, us (inclusive), max us
+    // v60 (0.32.10): [PlanRepeat] plan cache probe (planrepeat.cpp, docs/23 §18). Offsets without v58 (+v58's size when it
+    // merges first). Class index: 0 Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition, 4 sim outside a route IC, 5 other
+    // thread. Windows: 0 <= 1 s, 1 <= 5 s, 2 <= 30 s (cumulative).
+    LONG prReady;                    // +0x2DD8, bit 0 counting, bit 1 world version from the [RouteSnap] counters
+    LONG prRing;                     // +0x2DDC, ring entries (gauge, max 4096)
+    LONG prEvictYoung;               // +0x2DE0, entries younger than 30 s overwritten (30 s column is a lower bound)
+    LONG prFault;                    // +0x2DE4, plans whose key or result could not be read (timed, not keyed)
+    LONG prUnwound;                  // +0x2DE8, an outer plan left without its end (managed exception)
+    LONG prVersion;                  // +0x2DEC, world version after the last plan (gauge)
+    LONG prPlans[6];                 // +0x2DF0, plans by class
+    LONG prUs[6];                    // +0x2E08, their time (us)
+    LONG prExact[6][3];              // +0x2E20, exact repeats (same key, same world version) by window
+    LONG prExactUs[6][3];            // +0x2E68, time of those plans (the cache's savings bound)
+    LONG prFpOnly[6];                // +0x2EB0, same key <= 30 s, only per-object footprint writers changed
+    LONG prFpOnlyUs[6];              // +0x2EC8
+    LONG prFpOnlyMatch[6];           // +0x2EE0, of those, the same result
+    LONG prChanged[6];               // +0x2EF8, same key <= 30 s, other routing writers changed
+    LONG prMatch[6];                 // +0x2F10, exact repeats <= 30 s with the same result
+    LONG prMismatch[6];              // +0x2F28, exact repeats <= 30 s with another result (nondeterminism or unseen input)
+    LONG prLoose[6];                 // +0x2F40, loose-key (0.5 m cells) repeats <= 30 s, same world version
+    LONG prLooseUs[6];               // +0x2F58
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {59,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {60,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1144,10 +1165,13 @@ static PlanLockedFn g_planOrig;
 typedef int(__fastcall* PathStatusFn)(void* path, void* edx);  // path vtable +0x20, thiscall, no args
 static volatile LONG64 g_nextLog;
 
+static void PrLog();  // planrepeat.cpp
+
 static void MaybeLogCounters(ULONGLONG now) {
     LONG64 next = g_nextLog;
     if ((LONG64)now < next || InterlockedCompareExchange64(&g_nextLog, (LONG64)now + 60000, next) != next) return;
     const Ts3nCounters& c = ts3native_counters;
+    if (c.prReady) PrLog();
     if (c.windowMs) Log("route cache: calls %ld hits %ld misses %ld stored %ld otherFails %ld", c.calls, c.hits, c.misses, c.stored, c.otherFails);
     if (c.workerReady)
         Log("route worker: mode %ld calls %ld worker %ld ms max %ld us wait %ld ms fallbacks %ld watchdogs %ld invokeHook %ld invokes %ld",
@@ -1763,6 +1787,10 @@ static void P10PlanEnd(DWORD tag, LARGE_INTEGER t0);
 static void __cdecl P10Enter(int ic, DWORD* slot);
 static u8 P4LivePlan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
                      int* out1, int* out2, DWORD guidLo, DWORD guidHi);  // p4.cpp: calls PlanLockedBody between its captures
+struct PrTok { u64 key, loose; LARGE_INTEGER t0; DWORD ver, sver; int cls; bool keyed; };  // planrepeat.cpp
+static bool PrBegin(PrTok& t, const void* world, const int* starts, const int* goals, DWORD agent, DWORD doPlan, const u8* opts,
+                    DWORD guidLo, DWORD guidHi);
+static void PrEnd(bool on, const PrTok& t, const int* outList, u8 r);
 
 // noinline: P10 reads this frame's own return slot (selftest calls it directly)
 static __declspec(noinline) u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* starts, int* goals,
@@ -1795,7 +1823,10 @@ static u8 PlanLockedBody(void* world, void* edx, int* outList, int* starts, int*
     const bool on = (c.workerMode == 1 && c.workerReady) || (c.asyncMode == 1 && c.asyncReady);
     InterlockedIncrement(on ? &ts3native_counters.planOnCalls : &ts3native_counters.planOffCalls);
     const bool g11 = G11PlanBegin();
+    PrTok pr;
+    const bool prOn = PrBegin(pr, world, starts, goals, agent, doPlan, opts, guidLo, guidHi);
     const u8 r = PlanCached(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi, now);
+    PrEnd(prOn, pr, outList, r);
     G11PlanEnd(g11);
     if (!r) InterlockedIncrement(on ? &ts3native_counters.planOnFails : &ts3native_counters.planOffFails);
     return r;
@@ -2324,6 +2355,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "p4.cpp"
 #include "p4clone.cpp"
 #include "loadprof.cpp"
+#include "planrepeat.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2373,7 +2405,8 @@ static void Run(HMODULE self) {
         const int asyncMode = ReadRouteAsync(ini);
         if (asyncMode >= 0 && !worker && !(worker = StartWorker())) Log("FAIL route async: worker thread start (err %lu)", GetLastError());
         const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
-        keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini), gate);
+        // [PlanRepeat] (planrepeat.cpp) counts inside this detour
+        keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini), gate || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
         if (asyncMode >= 0 && worker && keepLog && InstallAsync(asyncMode)) InstallA10(ini);
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
         InstallDiscourage(ini);
@@ -2410,6 +2443,7 @@ static void Run(HMODULE self) {
         PcRegister();                               // P4 part B: the replay clone as P4's clone provider
         keepLog = ApplyProbeSnap(ini) || keepLog;
         keepLog = ApplyLoadProf(ini) || keepLog;  // measurement: skips every site another section already hooked
+        keepLog = ApplyPlanRepeat(ini) || keepLog;  // after [RouteSnap] (its world version) and the plan detour
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
     }
     Log("done");

@@ -5615,6 +5615,123 @@ static void TestProbeValues() {
     memset(&k.pvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pvReady));
 }
 
+// --- [PlanRepeat] (planrepeat.cpp, docs/23 §18): key, result summary, IC class, ring windows, world version split ---
+static __declspec(noinline) bool PrNestedBegin(const int* s, const int* g, const u8* opts) {  // a frame deeper than the caller's token
+    PrTok inner;
+    return PrBegin(inner, (void*)0x1000, s, g, 0x100, 1, opts, 5, 0);
+}
+static void TestPlanRepeat() {
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.prReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, prReady));
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    // key: two 64-byte goal records, options with an ignore list
+    static DWORD rec[3][16] = {};
+    rec[0][0] = 0x41200000; rec[1][0] = 0x42480000; rec[1][8] = 0x3F800000;  // x = 10 / 50, a radius-like word at +0x20
+    int s[2] = {(int)(uintptr_t)rec[0], (int)(uintptr_t)rec[1]}, g[2] = {(int)(uintptr_t)rec[1], (int)(uintptr_t)rec[2]};
+    static u64 ign[2] = {0x1234, 0x5678};
+    static u8 opts[0x80] = {};
+    *(u64**)(opts + 0x38) = ign;
+    *(u64**)(opts + 0x3C) = ign + 2;
+    u64 key, loose, k2, l2;
+    assert(PrKey((void*)0x1000, s, g, 0x100, 1, opts, 5, 0, &key, &loose) && key && loose);
+    assert(PrKey((void*)0x1000, s, g, 0x100, 0x7701, opts, 5, 0, &k2, &l2) && k2 == key && l2 == loose);  // doPlan: low byte only
+    rec[1][8] = 0x40000000;  // radius word: strict key changes, loose key (positions in 0.5 m cells) does not
+    assert(PrKey((void*)0x1000, s, g, 0x100, 1, opts, 5, 0, &k2, &l2) && k2 != key && l2 == loose);
+    rec[1][8] = 0x3F800000;
+    ign[1] = 0x9999;  // ignore list content
+    assert(PrKey((void*)0x1000, s, g, 0x100, 1, opts, 5, 0, &k2, &l2) && k2 != key);
+    ign[1] = 0x5678;
+    assert(PrKey((void*)0x2000, s, g, 0x100, 1, opts, 5, 0, &k2, &l2) && k2 != key);  // another routing world
+    assert(!PrKey((void*)0x1000, s, g, 0x100, 1, (const u8*)0x10, 5, 0, &k2, &l2));  // unreadable options: fault, no key
+    // result: out list anchor {next, prev} -> node {next, prev, path}; path status +0x94, 48-byte nodes +0x98/+0x9C
+    static u8 path[0x190] = {};
+    static float nodes[2][12] = {{1, 2, 3}, {4, 5, 6}};
+    *(float**)(path + 0x98) = nodes[0];
+    *(float**)(path + 0x9C) = nodes[0] + 24;  // end = past node 1
+    int anchor[2], node[3];
+    anchor[0] = (int)(uintptr_t)node; anchor[1] = (int)(uintptr_t)node;
+    node[0] = (int)(uintptr_t)anchor; node[1] = (int)(uintptr_t)anchor; node[2] = (int)(uintptr_t)path;
+    u64 res, res2;
+    assert(PrResult(anchor, 1, &res) && PrResult(anchor, 1, &res2) && res == res2);
+    assert(PrResult(anchor, 0, &res2) && res2 != res);  // failed plan
+    nodes[1][2] = 6.5f;  // end point moved
+    assert(PrResult(anchor, 1, &res2) && res2 != res);
+    nodes[1][2] = 6;
+    node[2] = 0x10;  // unreadable path
+    assert(!PrResult(anchor, 1, &res2));
+    node[2] = (int)(uintptr_t)path;
+    // class: sim thread inside a Replan IC frame (dead frames below `here` ignored), outside any IC, another thread
+    DWORD simTid = GetCurrentThreadId();
+    const DWORD* const savedSim = g_rtSimTidSlot;
+    g_rtSimTidSlot = &simTid;
+    DWORD slots[4];
+    t_sn.n = 2;
+    t_sn.f[0] = {&slots[3], 0, SRC_IC, (u8)(SN_IC_START + 1)};
+    t_sn.f[1] = {&slots[0], 0, SRC_IC, (u8)(SN_IC_START + 3)};  // at or below `here`: unwound
+    assert(PrClass(&slots[1]) == 1);
+    t_sn.n = 0;
+    assert(PrClass(&slots[1]) == 4);
+    simTid = simTid + 1;
+    assert(PrClass(&slots[1]) == 5);  // stays another thread for the begin/end part below
+    // ring: exact repeats by window, result stability, footprint-only and other changes, loose key, window edge
+    if (!g_prRing) g_prRing = (PrEntry*)calloc(PR_RING, sizeof(PrEntry));
+    assert(g_prRing);
+    g_prHead = g_prN = 0;
+    const ULONGLONG t0 = 1000000;
+    PrNote(0, 0xA, 0xAA, 10, 5, 10, 5, t0, 0x111, 100);
+    assert(k.prExact[0][2] == 0 && k.prRing == 1);
+    PrNote(1, 0xA, 0xAA, 10, 5, 10, 5, t0 + 500, 0x111, 200);  // 0.5 s, same answer
+    assert(k.prExact[1][0] == 1 && k.prExact[1][1] == 1 && k.prExact[1][2] == 1 && k.prExactUs[1][0] == 200 && k.prMatch[1] == 1);
+    PrNote(1, 0xA, 0xAA, 10, 5, 10, 5, t0 + 4000, 0x222, 300);  // 3.5 s after the newest, another answer
+    assert(k.prExact[1][0] == 1 && k.prExact[1][1] == 2 && k.prExactUs[1][1] == 500 && k.prMismatch[1] == 1);
+    PrNote(2, 0xA, 0xAA, 12, 5, 12, 5, t0 + 20000, 0x222, 50);  // only footprints changed, same answer
+    assert(k.prFpOnly[2] == 1 && k.prFpOnlyMatch[2] == 1 && k.prFpOnlyUs[2] == 50 && k.prExact[2][2] == 0);
+    PrNote(2, 0xA, 0xAA, 15, 7, 15, 7, t0 + 49000, 0x333, 50);  // 29 s later, a static writer changed
+    assert(k.prChanged[2] == 1 && k.prLoose[2] == 0);
+    PrNote(3, 0xB, 0xAA, 15, 7, 16, 7, t0 + 49100, 0x333, 70);  // other strict key, same loose key and version
+    assert(k.prLoose[3] == 1 && k.prLooseUs[3] == 70 && k.prExact[3][2] == 0);
+    PrNote(3, 0xB, 0xBB, 16, 7, 16, 7, t0 + 79200, 0x333, 70);  // 30.1 s after the last 0xB: outside every window
+    assert(k.prExact[3][2] == 0 && k.prChanged[3] == 0 && k.prFpOnly[3] == 0 && k.prVersion == 16);
+    // a full ring of young entries counts evictions
+    for (LONG i = 0; i < PR_RING; i++) PrNote(4, 0x100 + i, 0x100 + i, 16, 7, 16, 7, t0 + 80000, 1, 1);
+    assert(k.prRing == PR_RING && k.prEvictYoung == 1);  // only the 0.8 s old entry was young
+    // versions: a footprint leaf moves only the full version, a static leaf or writer IC both
+    DWORD v0, s0, v1, s1;
+    PrVersions(&v0, &s0);
+    k.snLeaf[SL_W1][0]++;
+    PrVersions(&v1, &s1);
+    assert(v1 == v0 + 1 && s1 == s0);
+    k.snLeaf[SL_W6][0]++;  // cache fill: no change
+    k.snIc[SN_IC_START]++;  // a route IC: no change
+    PrVersions(&v1, &s1);
+    assert(v1 == v0 + 1 && s1 == s0);
+    k.snLeaf[SL_W4][2]++;
+    k.snIc[0]++;
+    PrVersions(&v1, &s1);
+    assert(v1 == v0 + 3 && s1 == s0 + 2);
+    // begin/end: off = not counted; on: nested plan not counted, an unwound outer one is
+    g_prOn = 0;
+    PrTok tok;
+    assert(!PrBegin(tok, (void*)0x1000, s, g, 0x100, 1, opts, 5, 0));
+    g_prOn = 1;
+    g_prHead = g_prN = 0;
+    assert(PrBegin(tok, (void*)0x1000, s, g, 0x100, 1, opts, 5, 0) && tok.keyed);
+    assert(!PrNestedBegin(s, g, opts));
+    PrEnd(true, tok, anchor, 1);
+    assert(k.prPlans[5] == 1 && t_prOuter == 0 && k.prRing == 1);
+    assert(PrBegin(tok, (void*)0x1000, s, g, 0x100, 1, opts, 5, 0));
+    PrEnd(true, tok, anchor, 1);
+    assert(k.prExact[5][0] == 1 && k.prMatch[5] == 1);
+    t_prOuter = (uintptr_t)&tok - 64;  // an outer plan deeper than us that never ended
+    assert(PrBegin(tok, (void*)0x1000, s, g, 0x100, 1, opts, 5, 0) && k.prUnwound == 1);
+    PrEnd(true, tok, anchor, 1);
+    g_prOn = 0;
+    memset(&k.prReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, prReady));
+    memset(k.snLeaf, 0, sizeof(k.snLeaf));
+    memset(k.snIc, 0, sizeof(k.snIc));
+    g_rtSimTidSlot = savedSim;
+}
+
 // --- [LoadProf] (loadprof.cpp, docs/39 §10): window, rows, outermost routing time, sites skipped on other bytes ---
 typedef int(__cdecl* LpInnerFn)();
 static LpInnerFn g_lpInner;
@@ -6784,8 +6901,13 @@ static_assert(offsetof(Ts3nCounters, lrPendFlush) == 0x2AFC && offsetof(Ts3nCoun
               "v57 layout (lot-0 remove guard, P4 deferral stop)");
 static_assert(offsetof(Ts3nCounters, lpReady) == 0x2B08 && offsetof(Ts3nCounters, lpWindowMs) == 0x2B20 &&
                   offsetof(Ts3nCounters, lpRtUs) == 0x2B24 && offsetof(Ts3nCounters, lpRtThrUs) == 0x2B2C &&
-                  offsetof(Ts3nCounters, lpSite) == 0x2B38 && sizeof(Ts3nCounters) == 0x2DD8 && sizeof(Ts3nCounters) / 4 == 2934,
+                  offsetof(Ts3nCounters, lpSite) == 0x2B38 && offsetof(Ts3nCounters, prReady) == 0x2DD8,
               "v59 layout ([LoadProf]; v58 not in this build)");
+static_assert(offsetof(Ts3nCounters, prPlans) == 0x2DF0 && offsetof(Ts3nCounters, prExact) == 0x2E20 &&
+                  offsetof(Ts3nCounters, prExactUs) == 0x2E68 && offsetof(Ts3nCounters, prFpOnly) == 0x2EB0 &&
+                  offsetof(Ts3nCounters, prMismatch) == 0x2F28 && offsetof(Ts3nCounters, prLooseUs) == 0x2F58 &&
+                  sizeof(Ts3nCounters) == 0x2F70 && sizeof(Ts3nCounters) / 4 == 3036,
+              "v60 layout ([PlanRepeat]; v58 not in this build)");
 
 // 0.31.4 (docs/94 §21.11): a quadtree insert / remove on a clone Q that is being iterated would defer into the live pending
 // maps (the clone P carries the live P+0x30 / P+0x3C); in a clone run the hook stops the run (lazy stop) before the original.
@@ -7597,6 +7719,7 @@ int main() {
     TestProbeSnap();
     TestProbeValues();
     TestLoadProf();
+    TestPlanRepeat();
     TestRouteSnap();
     TestSnapImages();
     TestRouteSnapP1b();
