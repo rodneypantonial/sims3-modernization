@@ -38,6 +38,7 @@ enum { PS_NONE, PS_BUSY, PS_OFF, PS_PORTAL, PS_NOCLONE, PS_P3, PS_COPY, PS_TIMEO
 static const char* const kPcSub[PS_N] = {"", "busy", "off", "portal", "noclone", "p3", "copy", "timeout", "stale", "passed",
                                           "replaced", "moved", "shadow", "queued", "lock", "held"};
 static int g_pcCutWhy;  // sim: the last cut's PS_* (0 = cut made)
+static LONG g_pcCutW;    // sim: g_spWrites at the last cut, read under its +0x918 hold (0.35.6; a shared cut: that cut's)
 static int g_pcAcqWhy;  // worker: the last acquire's PS_*
 static const P4CloneProvider* g_p4Clone;  // NULL: unavailable (this build)
 // external linkage: unreferenced until P3-B calls it (no C4505)
@@ -648,9 +649,12 @@ static void P4OnStart(AsyncJob* j) {
     if (ts3native_counters.snP4Mode == 2) { P5OnStart(j); return; }
     if (++g_p4StartN % (DWORD)g_p4Every) return;
     j->p4 = 1;
+    g_pcCutW = g_spWrites;
     j->p4Ver = P4CloneCut();
     j->p4Why = j->p4Ver ? PS_NONE : g_pcCutWhy;
-    j->p4W = g_spWrites;  // this thread wrote nothing since the cut
+    // the cut's own count (0.35.6): read after the cut released +0x918, a worker that started a queued job meanwhile could
+    // have written already, and its write would not mark the record stale
+    j->p4W = j->p4Ver ? g_pcCutW : g_spWrites;
     InterlockedIncrement(&ts3native_counters.snShadowArmed);
 }
 

@@ -54,6 +54,8 @@ struct PcCut {
     const u8* liveW;                  // [world+0x960] at the cut (NULL: no world planner, no W')
     u8 wb[kPcWSz];                    // its bytes
     PcWx* wx;
+    LONG w;               // g_spWrites at the cut (under its +0x918 hold)
+    LONG dirtied;         // a shadow on this cut released with clone lots written: a second shadow on it is refused (0.35.6)
     LONG pend; ULONGLONG tick; DWORD seq;  // seq: cut order (tick has 15 ms steps)        // pend: a Mode=1 job's cut its shadow has not ended yet (acquire + release, refusal, drop)
 };
 // Two slots (0.33.1, docs/94 §21.14): the next job's START used to replace the cut of a job whose shadow had not acquired yet
@@ -355,12 +357,34 @@ static void PcHoldPick(ULONGLONG now) {
 // the job of cut `ver` is done with it (released, refused or dropped): the hold moves to the next pending cut, if any
 static void PcHoldEnd(DWORD ver) {
     AcquireSRWLockExclusive(&g_pcCutLock);
-    for (int i = 0; i < kPcSlots; i++) if (g_pcCuts[i].ver == ver) g_pcCuts[i].pend = 0;
+    for (int i = 0; i < kPcSlots; i++) if (g_pcCuts[i].ver == ver && g_pcCuts[i].pend > 0) g_pcCuts[i].pend--;  // a shared cut: one per shadow
     PcHoldPick(GetTickCount64());
     ReleaseSRWLockExclusive(&g_pcCutLock);
     if (g_rpThreaded) SetEvent(g_rpEvent);
 }
 static void PcDrop(DWORD ver) { PcHoldEnd(ver); }
+
+// 0.35.6 (docs/94 §21.21): a Mode=1 START while a job holds +0x918 shares the newest pending cut instead of a "busy"
+// refusal: no sim wait and no new cut. The job's w0 is that cut's write count, so any recorded routing write after it (the
+// running job's own, the sim's) makes the record stale (M5), as for a cut behind queued jobs (0.35.2). The slot holds the
+// consumer until both shadows end (pend counts them); a shadow that wrote clone lots refuses the other one (PcAcquire)
+static DWORD PcBorrow() {
+    Ts3nCounters& k = ts3native_counters;
+    if (k.snP4Mode != 1 || !g_rpOn || !g_spOn) return 0;
+    AcquireSRWLockExclusive(&g_pcCutLock);
+    const ULONGLONG now = GetTickCount64();
+    int b = -1;
+    for (int i = 0; i < kPcSlots; i++) {
+        const PcCut& h = g_pcCuts[i];
+        if (h.pend > 0 && h.ok && h.ver && !h.dirtied && now - h.tick < kPcPendMs && (b < 0 || (LONG)(h.seq - g_pcCuts[b].seq) > 0)) b = i;
+    }
+    DWORD ver = 0;
+    if (b >= 0) g_pcCuts[b].pend++, ver = g_pcCuts[b].ver, g_pcCutW = g_pcCuts[b].w;
+    ReleaseSRWLockExclusive(&g_pcCutLock);
+    if (ver) k.p4Borrow++, g_pcCutWhy = PS_NONE;
+    else k.p4BorrowMiss++;
+    return ver;
+}
 
 static DWORD PcCutFn() {
     Ts3nCounters& k = ts3native_counters;
@@ -375,7 +399,7 @@ static DWORD PcCutFn() {
     if (AsyncBusy()) {
         bool running = g_async.state == A_RUNNING;
         for (int i = 0; i < kJobs && !running; i++) running = g_jobs[i].state == J_RUNNING;
-        if (running || k.snP4Mode != 1) { g_pcCutWhy = PS_BUSY; k.snPcRefused[0]++; return 0; }
+        if (running || k.snP4Mode != 1) { g_pcCutWhy = PS_BUSY; k.snPcRefused[0]++; return PcBorrow(); }
         qcut = true;
     }
     const u8* world = *g_spWorldSlot;
@@ -384,8 +408,8 @@ static DWORD PcCutFn() {
     static const DWORD kInf = 0xFFFFFFFF, kTry = 0;
     void* lk = (void*)(world + 0x918);
     if (g_spAcq(lk, NULL, qcut ? &kTry : &kInf) <= 0) {
-        if (qcut) g_pcCutWhy = PS_BUSY, k.p4QCutMiss++;
         k.snPcRefused[0]++;
+        if (qcut) { g_pcCutWhy = PS_BUSY, k.p4QCutMiss++; return PcBorrow(); }
         return 0;
     }
     if (qcut) k.p4QCut++;
@@ -433,6 +457,7 @@ static DWORD PcCutFn() {
             c.v = SpVerRef(g_spCur);
             c.ver = g_rpPub;
             c.pend = 1, c.tick = now, c.seq = ++g_pcCutSeq;
+            c.w = g_pcCutW = g_spWrites, c.dirtied = 0;  // +0x918 still held: no write of a worker job lands before this read
             g_pcCutWhy = PS_NONE;
         }
     }
@@ -807,6 +832,7 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
     const PcCut& c = g_pcCuts[ci];
     int why = -1;
     if (g_rpTail != ver || c.ver != ver || !c.ok) why = P4_AB_EPOCH, k.snPcRefused[3]++, g_pcAcqWhy = PS_REPLACED;
+    else if (c.dirtied) why = P4_AB_MAT, k.p4BorrowDirty++, g_pcAcqWhy = PS_STALE;  // a shared cut's clone was written by its other shadow
     else if (c.epoch != g_spEpoch || PcActiveLot() != c.active) why = P4_AB_EPOCH, k.snPcRefused[5]++, g_pcAcqWhy = PS_MOVED;  // I-94-87
     else if (!g_rpClone || g_rpNeedEpoch || g_rpBad) {  // g_rpBad alone: a rebuild cleared the ask, its EPOCH is after this cut
         why = P4_AB_MAT, k.snPcRefused[2]++, g_pcAcqWhy = PS_NOCLONE;
@@ -902,6 +928,11 @@ static void PcRelease(const P4Clone* cl, LONG flags, const unsigned __int64* dir
         }
         InterlockedExchange(&g_rpRingLock, 0);
         k.snPcDirtyLots += nDirty < 0 ? 1 : nDirty;
+    }
+    if (nDirty || (flags & P4REL_DISCARD)) {  // a second shadow on this cut (shared, 0.35.6) would read those lots
+        AcquireSRWLockExclusive(&g_pcCutLock);
+        for (int i = 0; i < kPcSlots; i++) if (g_pcCuts[i].ver == cl->ver) g_pcCuts[i].dirtied = 1;
+        ReleaseSRWLockExclusive(&g_pcCutLock);
     }
     if (flags & P4REL_DISCARD) { g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1, g_rpBad = 1; PcAstarDrop(w); PcWpDrop(w); k.snPcDiscard++; }  // the clone (and W') may hold half-done writes
     else if (flags & P4REL_WRAP) { PcAstarDrop(w); w.fresh = 1; }  // stamps wrapped: a new A* object, fresh stamps
