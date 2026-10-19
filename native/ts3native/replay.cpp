@@ -449,6 +449,34 @@ static bool RpVecCopy(u8* g, DWORD off, DWORD elem) {  // vector begin/end/cap a
     *(u8**)(g + off) = c, *(u8**)(g + off + 4) = c + n, *(u8**)(g + off + 8) = c + n;
     return true;
 }
+// crash H (docs/67 §10, 0.32.6): a vector the game itself grows or clears in a clone run must be an EA block, as the game's
+// vector grow allocates it (0x4E3F90 with the vector's own +0xC word, 0x5D1DCD); an RpAlloc block there reaches EA's free
+// (0x4E3F70) with no EA chunk header. Empty: NULL (the game's grow and clear accept it, 0x5D1D83 / 0x61EE2A). Freed with g_rpDel
+static bool RpVecCopyEA(u8* g, DWORD off, DWORD elem) {
+    const u8* b = RpP(g + off);
+    const u8* e = RpP(g + off + 4);
+    const DWORD n = b && e > b && (DWORD)(e - b) <= elem * 65536 ? (DWORD)(e - b) : 0;
+    u8* c = n ? (u8*)g_rpNew(n, RpD(g + off + 0xC), 0, 0, 0xF98980, 0xE7) : NULL;
+    if (n && !c) return false;
+    if (n) memcpy(c, b, n);
+    *(u8**)(g + off) = c, *(u8**)(g + off + 4) = c + n, *(u8**)(g + off + 8) = c + n;
+    return true;
+}
+// a room record's +0x24 (u16 portal index list) and +0x34 (one 16-byte vector of 8-byte entries per portal). RoomGraph_FirstUse
+// 0x63D2F0 on an unbuilt room (never built, or reset by 0x630F70, which clears only the built byte) empties +0x24, EA-frees every
+// +0x34 element's buffer (0x61EE20), resizes +0x34 (0x622A30) and pushes into both (0x5D1D60, 0x6202E0) [verified disassembly].
+// So both levels are private EA blocks: the flat 0.29.0 copy left the inner buffers live (I-94-133: a clone run freed live
+// blocks) and the outer ones in our heap (crash H)
+static bool RpRoomListsCopy(u8* r) {
+    if (!RpVecCopyEA(r, 0x24, 2) || !RpVecCopyEA(r, 0x34, 16)) return false;
+    for (u8* e = RpP(r + 0x34); e && e < RpP(r + 0x38); e += 16)
+        if (!RpVecCopyEA(e, 0, 8)) return false;  // the rest stay live: l->rooms false, the build fails, nothing is freed
+    return true;
+}
+static void RpRoomListsFree(u8* r) {
+    for (u8* e = RpP(r + 0x34); e && e < RpP(r + 0x38); e += 16) g_rpDel(RpP(e));
+    g_rpDel(RpP(r + 0x34)), g_rpDel(RpP(r + 0x24));
+}
 
 // build context: an epoch build (whole clone) or a rebase batch (some lots against the clone's P)
 struct RpCtx {
@@ -620,13 +648,13 @@ static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l) {
     const bool pv = RpVecCopy(g, 0x44, 4) && RpVecCopy(g, 0x54, 4);
     if (!pv || !RpVecCopy(g, 0x64, 4) || !RpVecCopy(g, 0x74, 4)) RpFailW(x, RW_ALLOC, x.lot, 5);
     // rooms (P4, 0.29.0): the 0x44-byte room records +0x90 with their portal index list +0x24 and connectivity lists +0x34,
-    // so a clone search reads no live room vector (docs/94 §16.5). shortcut: +0x24 / +0x34 copied as flat byte vectors; if
-    // +0x34 holds vectors of vectors their inner buffers stay live (I-94-133), deep-copy them when a K4 run says so.
+    // so a clone search reads no live room vector (docs/94 §16.5). +0x34 is a vector of vectors: deep-copied, both lists as EA
+    // blocks since 0.32.6 (I-94-133 refuted, crash H: RpRoomListsCopy).
     // H20b (0.30.0): the portal vectors +4 and +0x14 (counted portal pointers; the room copy 0x6223C0 AddRefs each element
     // through 0x9EC420, the room destroy 0x621D20 releases them through 0x5BF1E0 [verified disassembly]) are copied too
     bool rooms = RpVecCopy(g, 0x90, 0x44);
     for (u8* r = rooms ? RpP(g + 0x90) : NULL; r && r + 0x44 <= RpP(g + 0x94); r += 0x44)
-        rooms = rooms && RpVecCopy(r, 4, 4) && RpVecCopy(r, 0x14, 4) && RpVecCopy(r, 0x24, 1) && RpVecCopy(r, 0x34, 1);
+        rooms = rooms && RpVecCopy(r, 4, 4) && RpVecCopy(r, 0x14, 4) && RpRoomListsCopy(r);  // 0.32.6: +0x24 / +0x34 EA, deep
     l->rooms = rooms;  // false: some room vectors stay live (leaked copies, never a free of a live pointer)
     if (!rooms) RpFailW(x, RW_ROOMS, x.lot, (DWORD)((RpP(g + 0x94) - RpP(g + 0x90)) / 0x44));
     l->key = ((u64)RpD(live + 4) << 32) | RpD(live);
@@ -668,7 +696,7 @@ static void RpLotFree(RpLot* l) {  // trees released first; the caller has dropp
         RpFree(RpP(g + 0x44)), RpFree(RpP(g + 0x54)), RpFree(RpP(g + 0x64)), RpFree(RpP(g + 0x74));
         if (l->rooms) {  // ours only when the shell copied them (RpVecCopy failures leave live pointers: never freed)
             for (u8* r = RpP(g + 0x90); r && r + 0x44 <= RpP(g + 0x94); r += 0x44)
-                RpFree(RpP(r + 4)), RpFree(RpP(r + 0x14)), RpFree(RpP(r + 0x24)), RpFree(RpP(r + 0x34));
+                RpFree(RpP(r + 4)), RpFree(RpP(r + 0x14)), RpRoomListsFree(r);
             RpFree(RpP(g + 0x90));
         }
         RpFree(l->node);

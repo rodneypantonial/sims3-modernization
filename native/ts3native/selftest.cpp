@@ -7115,6 +7115,7 @@ static int g_p4Variant;  // 0 same, 1 node y, 2 goal index, 3 status, 4 door mis
 static int g_p4LiveCalls, g_p4CloneCalls;
 static volatile LONG g_p4PastLazy;
 static const unsigned __int64* g_p4IdSet;  // the live options' +0x08 id set
+static struct { CRITICAL_SECTION cs; LONG depth; } g_fkEaLock;  // EA heap lock object (heap +0x4E4: CS, depth +0x18)
 static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, int* goals, DWORD agent, DWORD, u8* opts, int* out1,
                                 int* out2, DWORD, DWORD) {
     const bool clone = t_snapRun != 0;
@@ -7135,7 +7136,11 @@ static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, i
                 volatile __m128 x = _mm_load_ps(r), y = _mm_load_ps(r + 4);
                 (void)x, (void)y;
             }
-        if (g_p4Variant == 5) *(volatile int*)0 = 1;
+        if (g_p4Variant == 5) {  // crash H: the fault inside EA's free, its heap lock taken as 0x4E5920 takes it
+            EnterCriticalSection(&g_fkEaLock.cs);
+            g_fkEaLock.depth++;
+            *(volatile int*)0 = 1;
+        }
         if (g_p4Variant == 6) InterlockedIncrement(&g_nrN[2]);  // a destroy counted in the window (D5)
         if (g_p4Variant == 7 || g_p4Variant == 8) InterlockedIncrement(&g_nrN[7]);  // a display level write in the window
         if (g_p4Variant == 11) InterlockedIncrement(&ts3native_counters.snIc[12]);  // SetPortalCost in the window (H20d)
@@ -7730,9 +7735,19 @@ static void TestP4() {
                "anchors (I-94-221); stale cut refused; H20c: pending portal add on a live lot "
                "refuses the cut, pending remove on a clone lot refuses the acquire\n");
     }
-    // an exception in the clone run: caught, P4 off for the session, the copy discarded, the record says "fault"
+    // an exception in the clone run: caught, P4 off for the session, the copy discarded, the record says "fault"; crash H: the
+    // EA heap lock the fault left held is released (else every other thread's next allocation waits for ever)
+    static u8 fkHeap[0x4E8];
+    static DWORD fkHeapSlot;
+    InitializeCriticalSection(&g_fkEaLock.cs);
+    *(void**)(fkHeap + 0x4E4) = &g_fkEaLock, fkHeapSlot = (DWORD)(uintptr_t)fkHeap;
+    DWORD* const savedEaHeap = g_p4EaHeap;
+    g_p4EaHeap = &fkHeapSlot;
     rec = P4RunJob(5, list, s, g, opts);
     assert(strstr(rec, "\"refused\":\"fault\"") && k.snShadowFault == 1 && k.snP4Ready == 0 && !g_p4On && g_pvRel == (P4REL_DISCARD | 0x100));
+    assert(!g_fkEaLock.cs.OwningThread && !g_fkEaLock.cs.RecursionCount && g_fkEaLock.depth == 0);
+    g_p4EaHeap = savedEaHeap;
+    DeleteCriticalSection(&g_fkEaLock.cs);
     assert(!t_snapRun && !SnLive() && g_snapCtx == NULL);
     {
         AsyncJob j = {};
