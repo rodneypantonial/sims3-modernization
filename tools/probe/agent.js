@@ -1051,6 +1051,11 @@ rpc.exports = {
       if (c.readS32() >= 60) f.push('prReady', 'prRing', 'prEvictYoung', 'prFault', 'prUnwound', 'prVersion', ...n('prPlans', 6),
         ...n('prUs', 6), ...n('prExact', 18, 3), ...n('prExactUs', 18, 3), ...n('prFpOnly', 6), ...n('prFpOnlyUs', 6),
         ...n('prFpOnlyMatch', 6), ...n('prChanged', 6), ...n('prMatch', 6), ...n('prMismatch', 6), ...n('prLoose', 6), ...n('prLooseUs', 6));
+      // [RouteSnap] Mode=2, P5 (+0x2F70..0x3027 without v58; docs/94 §22, p5.cpp): m2Fb_<P4_AB_* index> (as snAbort),
+      // m2VerM_<class>, m2DoorHist_<0 / 1-2 / 3-5 / 6-10 / 11+ asks>; m2Take is the `--ab routesnap` switch
+      if (c.readS32() >= 61) f.push('m2Ready', 'm2Take', 'm2Off', 'm2Sites', 'm2SiteAt', 'm2Armed', 'm2Plans', 'm2Taken', ...n('m2Fb', 16),
+        'm2FbList', 'm2FbNr', 'm2Verify', ...n('m2VerM', 6), 'm2VerBad', 'm2Trips', 'm2DoorAsk', ...n('m2DoorHist', 5), 'm2DoorWaitUs',
+        'm2JobUs', 'm2Stale', 'm2StaleRecs', 'm2Guard');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

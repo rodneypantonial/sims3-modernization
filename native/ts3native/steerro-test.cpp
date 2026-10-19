@@ -1587,6 +1587,9 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 3; i++) assert(Matches((const void*)(uintptr_t)kP4Dl[i].at, kP4Dl[i].pro, kP4Dl[i].len));
     assert(callsTo(0x0075AB9C, 0x0081C880) && Matches((const void*)(uintptr_t)0x0075AB95, (const u8*)"\x68\x00\x00\x00\x02", 5));  // push 0x2000000
     printf("P4 part B: pending / flush callees, 3 display level writer prologues and the Los option test match\n");
+    // P5 M2-3 (p5.cpp g_p5L2, docs/107 §2.2): MonoPatcher's five sites hold the vanilla bytes p5.cpp compares on the image
+    for (int i = 0; i < 5; i++) assert(Matches((const void*)(uintptr_t)g_p5L2[i].at, g_p5L2[i].b, g_p5L2[i].len));
+    printf("P5: the 5 MonoPatcher L2 sites hold the vanilla bytes\n");
     // P4 H20 (0.30.0, docs/109 §8.9): the layouts the portal reference fix relies on, on the image
     {
         const DWORD* vt = (const DWORD*)(uintptr_t)LT_PORTAL_VT;

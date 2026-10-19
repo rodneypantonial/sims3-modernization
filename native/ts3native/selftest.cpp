@@ -6998,7 +6998,7 @@ static_assert(offsetof(Ts3nCounters, lpReady) == 0x2B08 && offsetof(Ts3nCounters
 static_assert(offsetof(Ts3nCounters, prPlans) == 0x2DF0 && offsetof(Ts3nCounters, prExact) == 0x2E20 &&
                   offsetof(Ts3nCounters, prExactUs) == 0x2E68 && offsetof(Ts3nCounters, prFpOnly) == 0x2EB0 &&
                   offsetof(Ts3nCounters, prMismatch) == 0x2F28 && offsetof(Ts3nCounters, prLooseUs) == 0x2F58 &&
-                  sizeof(Ts3nCounters) == 0x2F70 && sizeof(Ts3nCounters) / 4 == 3036,
+                  sizeof(Ts3nCounters) >= 0x2F70 && offsetof(Ts3nCounters, m2Ready) == 0x2F70,
               "v60 layout ([PlanRepeat]; v58 not in this build)");
 
 // 0.31.4 (docs/94 §21.11): a quadtree insert / remove on a clone Q that is being iterated would defer into the live pending
@@ -7154,6 +7154,11 @@ static u8 __fastcall P4FakePlan(void* world, void*, int* outList, int* starts, i
     // arg 9 carries different register junk above its byte in the two runs (docs/94 §18.7)
     const DWORD door = ((P4DoorFn)P4DoorStub)(clone && g_p4Variant == 4 ? 4 : 3, 0, 0, 0, 0, 0, 0, 0, clone ? 0xAB000002 : 0x12000002);
     assert(door == (clone && g_p4Variant == 4 ? 0u : 32u));
+    if (clone) {
+        assert(t_snapRun && SnLive() && P4CallEax(g_p4Code + 64) == (DWORD)(uintptr_t)g_p4CloneWorld);  // armed again after a P5 ask
+        if (g_p4Variant == 12) g_spEpoch++;                // P5: the world moved during the run (stale cut)
+        if (g_p4Variant == 13) P4Abort(P4_AB_MANAGED);     // P5 M2-2: a managed call outside a door ask
+    }
     const bool alt = clone && g_p4Variant;
     P4AddPath(outList, alt && g_p4Variant == 3 ? 7 : 2, 3, alt && (g_p4Variant == 1 || g_p4Variant >= 6) ? 0.0f : -100.0f);
     *out1 = 0;
@@ -7490,7 +7495,7 @@ static void TestP4() {
     const char* rec = P4RunJob(0, list, s, g, opts);
     assert(strstr(rec, "\"refused\":\"clone\"") && strstr(rec, "\"copy\":null") && strstr(rec, "\"ver\":0") && k.snM[4] == m4 + 1 &&
            k.snAbort[P4_AB_CLONE] == abClone + 1 && g_p4CloneCalls == 0 && g_p4LiveCalls == 1);
-    assert(strstr(rec, "{\"v\":2,\"plan\":100,\"ic\":\"Replan\",\"world\":\"ST\",\"search\":\"G\"") && strstr(rec, "\"start\":[1.5,2,3]") &&
+    assert(strstr(rec, "{\"v\":3,\"plan\":100,\"ic\":\"Replan\",\"world\":\"ST\",\"search\":\"G\"") && strstr(rec, "\"start\":[1.5,2,3]") &&
            strstr(rec, "\"goal\":[3.5,4,5]") && strstr(rec, "\"nodes\":[[10,-100,20,0,0,-1],[11,-100,19,1.25,0,-1],[12,-100,18,2.5,8,-1]]"));
     // provider registered: the clone run on the copy, door replayed, private paths released, M0
     P4SetCloneProvider(&kP4Fake);
@@ -7768,6 +7773,228 @@ static void TestP4() {
            "ok; goal tie set (equal priority, d2 within 0.05f of the running best) -> \"tie\" and M1 goal-tie ok; records in %s\n", path);
 }
 
+// --- P5 ([RouteSnap] Mode=2, p5.cpp; docs/94 §22): the clone answer taken, door asks to the game's chain, every fallback ---
+static int g_p5DoorCalls, g_p5PoolIn, g_p5PoolOut;
+static DWORD __cdecl P5FakeDoor(DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) {
+    assert(!t_snapRun && !SnLive());  // a P5 ask runs disarmed: its proxy and any nested plan see the live world
+    g_p5DoorCalls++;
+    return P4FakeDoor(a1, a2, a3, a4, a5, a6, a7, a8, a9);
+}
+// one ReplanFromPosition job through START, the job's Route_PlanLocked and J_DONE; keepList: the route's list is not reset
+static u8 P5RunJob(int variant, int* outList, int* s, int* g, u8* opts, int* o2, bool keepList = false) {
+    g_p4Variant = variant;
+    AsyncJob j = {};
+    j.kind = 3;
+    j.seq = 300 + variant;
+    j.x87 = GetX87();
+    j.mxcsr = _mm_getcsr();
+    P4OnStart(&j);
+    P4LiveBegin(&j);
+    if (!keepList) outList[0] = outList[1] = (int)(uintptr_t)outList;
+    int o1 = -1;
+    *o2 = -1;
+    g_p4Len = 0;
+    g_p4Buf[0] = 0;
+    const u8 r = PlanLockedHook((void*)(uintptr_t)0x2000, NULL, outList, s, g, 0xA6E, 1, opts, &o1, o2, 5, 0);
+    P4LiveEnd(&j);
+    P4Shadow();  // P5 left nothing armed: no shadow, no second record
+    g_p4Buf[g_p4Len] = 0;
+    return r;
+}
+// the §13 answer JSON of an answer (what shadow-compare-report.ts compares)
+static void P5AnsStr(const P4Ans& a, char* out, size_t n) {
+    g_p4Len = 0;
+    P4PutAns(a);
+    g_p4Buf[g_p4Len] = 0;
+    strcpy_s(out, n, g_p4Buf);
+}
+// a fallback: the game's own plan answered (the live fake ran, its answer in the list), nothing taken, `cnt` up by one
+static void P5Fallback(int variant, const volatile LONG* cnt, int* list, int* s, int* g, u8* opts, bool keepList = false) {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG c0 = *cnt, taken = k.m2Taken, live = g_p4LiveCalls;
+    int o2;
+    const u8 r = P5RunJob(variant, list, s, g, opts, &o2, keepList);
+    assert(r == 1 && o2 == 1 && *cnt == c0 + 1 && k.m2Taken == taken && g_p4LiveCalls == live + 1);
+    assert(!t_snapRun && !SnLive() && !g_p4Job.armed);
+    P4FakeListFree(list, NULL);
+}
+static void TestP5() {
+    Ts3nCounters& k = ts3native_counters;
+    static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
+                  offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
+                  offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
+                  sizeof(Ts3nCounters) == 3082 * 4, "counters v61 layout (docs/registry.md)");
+    assert(k.version == 61);
+    PlanLockedFn planSave = g_planOrig;
+    CacheEntry* tab = g_tab;
+    const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
+    void (*poolIn)() = g_p4PoolsEnterJob;
+    void (*poolOut)() = g_p4PoolsLeaveJob;
+    g_tab = NULL;
+    k.workerMode = 0;
+    k.budgetMode = 0;
+    g_planOrig = P4FakePlan;
+    g_p4ListFree = P4FakeListFree;
+    g_p4DoorJmp = (void*)P5FakeDoor;
+    g_p4PoolsEnterJob = [] { g_p5PoolIn++; };
+    g_p4PoolsLeaveJob = [] { g_p5PoolOut++; };
+    static u8 guard12 = 1, guard27 = 1;
+    static DWORD guard14[2] = {0, 3};
+    const DWORD guardsSave[4] = {g_p4Guards[0], g_p4Guards[1], g_p4Guards[2], g_p4Guards[3]};
+    g_p4Guards[0] = (DWORD)(uintptr_t)&guard12;
+    g_p4Guards[1] = (DWORD)(uintptr_t)&guard14[0];
+    g_p4Guards[2] = (DWORD)(uintptr_t)&guard14[1];
+    g_p4Guards[3] = (DWORD)(uintptr_t)&guard27;
+    // M2-3 rows on our own bytes (vanilla first)
+    static u8 l2[5][8] = {{0x51}, {0x55, 0x8D, 0x6C, 0x24, 0x98, 0x81, 0xEC, 0x08}, {0x0F, 0x86, 0xA9, 0xB1, 0xFF, 0xFF}, {0x75, 0x26}, {0x74, 0x4C}};
+    DWORD l2Save[5];
+    for (int i = 0; i < 5; i++) l2Save[i] = g_p5L2[i].at, g_p5L2[i].at = (DWORD)(uintptr_t)l2[i];
+    k.snP4Ready = 1;
+    k.snP4Mode = 2;
+    g_p4On = 1;
+    g_p4Kinds = 15;
+    P4SetCloneProvider(&kP4Fake);
+    g_p5On = 1;
+    k.m2Take = 1;
+    k.m2Ready = 1;
+    k.m2Off = 0;
+    g_p5Verify = 0;
+    g_p5NSites = 0;
+    g_p5GuardLock = (void*)(uintptr_t)1;  // another world: the first START reads L2
+    static float sp[16] = {1.5f, 2.0f, 3.0f}, gp[32] = {0};
+    gp[16] = 3.5f; gp[17] = 4.0f; gp[18] = 5.0f;
+    int s[4] = {(int)(uintptr_t)sp, (int)(uintptr_t)(sp + 16), (int)(uintptr_t)(sp + 16), 0};
+    int g[4] = {(int)(uintptr_t)gp, (int)(uintptr_t)(gp + 32), (int)(uintptr_t)(gp + 32), 0};
+    static unsigned __int64 ign[2] = {0x123, 0x456}, idset[3] = {0x11, 0x22, 0x33};
+    u8 opts[0x100] = {};
+    *(DWORD*)(opts + 0x38) = (DWORD)(uintptr_t)ign;
+    *(DWORD*)(opts + 0x3C) = (DWORD)(uintptr_t)(ign + 2);
+    *(DWORD*)(opts + 0x08) = (DWORD)(uintptr_t)idset;
+    *(DWORD*)(opts + 0x0C) = (DWORD)(uintptr_t)(idset + 3);
+    g_p4IdSet = idset;
+    *(DWORD*)(opts + 0x78) = 0x7777;
+    int list[4] = {0, 0, 0x5A5A, 0x6B6B};
+
+    // taken: one clone run, its door ask answered by the game's chain (disarmed, pools handed back), no game plan
+    const LONG taken = k.m2Taken, asks = k.m2DoorAsk, h1 = k.m2DoorHist[1], live0 = g_p4LiveCalls, clone0 = g_p4CloneCalls;
+    g_p5PoolIn = g_p5PoolOut = g_p5DoorCalls = 0;
+    int o2;
+    u8 r = P5RunJob(0, list, s, g, opts, &o2);
+    assert(r == 1 && o2 == 1 && k.m2Taken == taken + 1 && g_p4CloneCalls == clone0 + 1 && g_p4LiveCalls == live0);
+    assert(k.m2DoorAsk == asks + 1 && k.m2DoorHist[1] == h1 + 1 && g_p5DoorCalls == 1 && g_p5PoolIn == 2 && g_p5PoolOut == 2);
+    assert(k.m2Guard == 0 && (k.m2Ready & 4) && !g_p4Job.armed && !t_snapRun && !SnLive() && g_p4Buf[0] == 0);  // no record
+    // the route's list holds exactly the answer the shadow compare would compare: the §13 answer JSON of the list equals the
+    // one of the clone run's capture (g_p4Copy), node for node; the head's allocator words are the route's own
+    static P4Ans got;
+    assert(P4CaptureAnswerRaw(list, r, 0, o2, &got) && got.nPaths == 1 && got.nNodes == 3);
+    static char ja[8192], jb[8192];
+    P5AnsStr(g_p4Copy, ja, sizeof(ja));
+    P5AnsStr(got, jb, sizeof(jb));
+    assert(!strcmp(ja, jb) && strstr(ja, "\"nodes\":[[10,-100,20,0,0,-1],[11,-100,19,1.25,0,-1],[12,-100,18,2.5,8,-1]]"));
+    const int* first = (const int*)(uintptr_t)list[0];
+    assert(first != list && first[1] == (int)(uintptr_t)list && ((const int*)(uintptr_t)list[1])[0] == (int)(uintptr_t)list);
+    assert(list[2] == 0x5A5A && list[3] == 0x6B6B);
+    P4FakeListFree(list, NULL);
+
+    // verify (VerifyEvery=1): the clone run, then the game's plan; the game's answer kept; one §13 record v3 with "m2":1
+    g_p5Verify = 1;
+    const LONG ver = k.m2Verify, vm0 = k.m2VerM[0], vm2 = k.m2VerM[2], bad = k.m2VerBad, jsonl = k.snJsonl;
+    r = P5RunJob(0, list, s, g, opts, &o2);
+    assert(r == 1 && o2 == 1 && g_p4LiveCalls == live0 + 1 && g_p4CloneCalls == clone0 + 2 && k.m2Verify == ver + 1 && k.m2VerM[0] == vm0 + 1);
+    assert(strstr(g_p4Buf, "{\"v\":3,") && strstr(g_p4Buf, "\"ic\":\"ReplanFromPosition\"") && strstr(g_p4Buf, "\"nr\":0,\"m2\":1,") &&
+           strstr(g_p4Buf, "\"refused\":null") && k.snJsonl == jsonl + 1 && k.m2Taken == taken + 1);
+    P4FakeListFree(list, NULL);
+    r = P5RunJob(2, list, s, g, opts, &o2);  // the clone's goal index differs: M2, logged, the game's index kept, Mode=2 stays on
+    assert(o2 == 1 && k.m2VerM[2] == vm2 + 1 && k.m2VerBad == bad + 1 && g_p5On);
+    P4FakeListFree(list, NULL);
+    g_p5Verify = 0;
+
+    // fallbacks: each request still gets the game's own plan
+    P4SetCloneProvider(NULL);
+    P5Fallback(0, &k.m2Fb[P4_AB_CLONE], list, s, g, opts);  // no clone provider
+    P4SetCloneProvider(&kP4Fake);
+    list[0] = list[1] = (int)(uintptr_t)list;
+    P4AddPath(list, 2, 2, -100.0f);  // the route's list not empty at entry
+    const LONG fbList = k.m2FbList;
+    P5Fallback(0, &k.m2Fb[P4_AB_CAPTURE], list, s, g, opts, true);
+    assert(k.m2FbList == fbList + 1);
+    k.rtBusy = 1;  // a save in progress at entry
+    P5Fallback(0, &k.m2Fb[P4_AB_EPOCH], list, s, g, opts);
+    k.rtBusy = 0;
+    const LONG freed = g_fpListFree;
+    P5Fallback(12, &k.m2Fb[P4_AB_EPOCH], list, s, g, opts);  // stale cut: the world moved during the clone run
+    assert(g_fpListFree > freed);                            // the clone's private list released, not leaked into the route
+    P5Fallback(6, &k.m2FbNr, list, s, g, opts);               // a destroy in the window (nr 4): M5 skew
+    P5Fallback(9, &k.m2Fb[P4_AB_LAZY], list, s, g, opts);    // D4 lazy stop
+    guard12 = 0;
+    P5Fallback(0, &k.m2Fb[P4_AB_COLD], list, s, g, opts);    // cold statics
+    guard12 = 1;
+    // M2-2: three tripwires (a managed call outside an ask) turn Mode=2 off; then jobs run as plain A10 jobs
+    const LONG trips = k.m2Trips;
+    for (int i = 0; i < 3; i++) P5Fallback(13, &k.m2Fb[P4_AB_MANAGED], list, s, g, opts);
+    assert(k.m2Trips == trips + 3 && !g_p5On && k.m2Off == 2 && !(k.m2Ready & 1));
+    const LONG plans = k.m2Plans, armed = k.m2Armed;
+    r = P5RunJob(0, list, s, g, opts, &o2);
+    assert(r == 1 && o2 == 1 && k.m2Plans == plans && k.m2Armed == armed && g_p4LiveCalls == live0 + 13);
+    P4FakeListFree(list, NULL);
+    g_p5On = 1, k.m2Off = 0, k.m2Ready |= 1;
+    // the runtime switch (`--ab routesnap`): 0 = plain A10 jobs
+    k.m2Take = 0;
+    P5RunJob(0, list, s, g, opts, &o2);
+    assert(k.m2Armed == armed && g_p4LiveCalls == live0 + 14);
+    P4FakeListFree(list, NULL);
+    k.m2Take = 1;
+    // M2-1: a snapshotted site whose bytes change (a foreign hook installed after us) turns Mode=2 off at the next START
+    static u8 site[8] = {0xE8, 1, 2, 3, 4, 0x90};
+    P5SnapAt((DWORD)(uintptr_t)site);
+    P5SnapAt((DWORD)(uintptr_t)site);  // once
+    assert(g_p5NSites == 1);
+    P5RunJob(0, list, s, g, opts, &o2);  // unchanged: taken
+    assert(k.m2Taken == taken + 2);
+    P4FakeListFree(list, NULL);
+    site[0] = 0xE9;
+    P5RunJob(0, list, s, g, opts, &o2);
+    assert(!g_p5On && k.m2Off == 1 && k.m2SiteAt == (LONG)(uintptr_t)site && o2 == 1 && k.m2Taken == taken + 2);
+    P4FakeListFree(list, NULL);
+    g_p5NSites = 0, g_p5On = 1, k.m2Off = 0, k.m2SiteAt = 0, k.m2Ready |= 1;
+    // M2-3: MonoPatcher's bytes logged once per finding, Mode=2 stays on
+    l2[0][0] = 0xE9;
+    l2[2][1] = 0xE9;
+    P5ModGuard();
+    P5ModGuard();
+    assert(k.m2Guard == (1 | 4) && g_p5On);
+    // a fault in the clone run: P4 and Mode=2 off for the session, the request answered by the game's plan
+    static u8 fkHeap[0x4E8];
+    static DWORD fkHeapSlot;
+    InitializeCriticalSection(&g_fkEaLock.cs);
+    *(void**)(fkHeap + 0x4E4) = &g_fkEaLock, fkHeapSlot = (DWORD)(uintptr_t)fkHeap;
+    DWORD* const savedEaHeap = g_p4EaHeap;
+    g_p4EaHeap = &fkHeapSlot;
+    const LONG faults = k.snShadowFault;
+    P5Fallback(5, &k.m2Fb[P4_AB_FAULT], list, s, g, opts);
+    assert(k.snShadowFault == faults + 1 && !g_p4On && !(k.snP4Ready & 1) && !g_p5On && k.m2Off == 3 && !g_fkEaLock.cs.OwningThread);
+    g_p4EaHeap = savedEaHeap;
+    DeleteCriticalSection(&g_fkEaLock.cs);
+
+    for (int i = 0; i < 5; i++) g_p5L2[i].at = l2Save[i];
+    for (int i = 0; i < 4; i++) g_p4Guards[i] = guardsSave[i];
+    P4SetCloneProvider(NULL);
+    g_p4PoolsEnterJob = poolIn;
+    g_p4PoolsLeaveJob = poolOut;
+    g_planOrig = planSave;
+    g_tab = tab;
+    k.workerMode = workerMode;
+    k.budgetMode = budgetMode;
+    k.snP4Mode = 0;
+    k.snP4Ready = 0;
+    g_p4On = 0;
+    g_p5On = 0;
+    printf("P5 (Mode=2): counters v61; ReplanFromPosition answer taken from the clone run (no game plan), its list node for node "
+           "the answer the shadow compare reads; door ask to the game's chain disarmed (pools handed back); verify records v3 "
+           "\"m2\":1, M2 kept the game's answer; fallbacks clone / list / rtBusy / stale cut / nr / lazy / cold / tripwires (3 = off) "
+           "/ fault (off) all planned by the game; runtime switch; M2-1 site change off; M2-3 L2 log only ok\n");
+}
+
 int main() {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
@@ -7837,6 +8064,7 @@ int main() {
     TestIdCache();
     TestP4();
     TestP4DeferStop();
+    TestP5();
     puts("selftest ok");
     return 0;
 }

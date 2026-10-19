@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.32.8"
+#define TS3NATIVE_VERSION "0.33.0"
 
 typedef unsigned char u8;
 
@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 2934 int32 (v59; no v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3082 int32 (v61; no v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1082,8 +1082,33 @@ struct Ts3nCounters {
     LONG prMismatch[6];              // +0x2F28, exact repeats <= 30 s with another result (nondeterminism or unseen input)
     LONG prLoose[6];                 // +0x2F40, loose-key (0.5 m cells) repeats <= 30 s, same world version
     LONG prLooseUs[6];               // +0x2F58
+    // v61 (0.33.0): [RouteSnap] Mode=2, P5: the game takes the clone run's answer for ReplanFromPosition jobs (p5.cpp, docs/94
+    // §19, §22). Offsets without v58 (+v58's size when it merges first). Fallback reasons in P4_AB_* order (as snAbort).
+    LONG m2Ready;                    // +0x2F70, bit 0 Mode=2 on (cleared when it turns off), 1 M2-1 sites snapshotted, 2 L2 read
+    volatile LONG m2Take;            // +0x2F74, switch (`--ab routesnap`): 1 = Mode=2 jobs take the clone answer, 0 = plain A10 jobs
+    LONG m2Off;                      // +0x2F78, why Mode=2 turned off for the session: 0 on, 1 M2-1 site, 2 M2-2 trips, 3 P4 fault
+    LONG m2Sites;                    // +0x2F7C, code sites in the M2-1 snapshot
+    LONG m2SiteAt;                   // +0x2F80, the first snapshotted site whose bytes changed (M2-1), 0 = none
+    LONG m2Armed;                    // +0x2F84, Mode=2 STARTs armed (ReplanFromPosition, Kinds bit 8, m2Take on)
+    LONG m2Plans;                    // +0x2F88, armed jobs that reached Route_PlanLocked
+    LONG m2Taken;                    // +0x2F8C, the clone run's answer moved into the route (no game plan)
+    LONG m2Fb[16];                   // +0x2F90, the game's own plan instead, by reason (P4_AB_* order)
+    LONG m2FbList;                   // +0x2FD0, of m2Fb capture: the route's out list was not empty at entry
+    LONG m2FbNr;                     // +0x2FD4, clean run, but a non-routing family the plan read changed (nr != 0: M5 skew)
+    LONG m2Verify;                   // +0x2FD8, verify jobs (VerifyEvery): clone run and game plan, the game's kept, one record
+    LONG m2VerM[6];                  // +0x2FDC, their class M0-M5 (native, as snM)
+    LONG m2VerBad;                   // +0x2FF4, verify M2 / M3 (would have been taken wrong; logged)
+    LONG m2Trips;                    // +0x2FF8, M2-2: managed call or world event in a clone run outside a door ask
+    LONG m2DoorAsk;                  // +0x2FFC, door asks of Mode=2 clone runs (the game's chain, proxied to the sim thread)
+    LONG m2DoorHist[5];              // +0x3000, clone runs by asks: 0, 1-2, 3-5, 6-10, 11+
+    LONG m2DoorWaitUs;               // +0x3014, time inside those asks (us)
+    LONG m2JobUs;                    // +0x3018, Mode=2 clone run time including the asks (us)
+    LONG m2Stale;                    // +0x301C, runs whose cut had replay records after it (the world moved since START)
+    LONG m2StaleRecs;                // +0x3020, sum of those records
+    LONG m2Guard;                    // +0x3024, M2-3 log-only findings: bit 0 0xD7E560 detour, 1 0xE5CA90, 2 0xE59218, 3 0xE5637D,
+                                     //   4 0xE648DC (MonoPatcher.asi, docs/107 §2.2)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {60,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {61,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1373,7 +1398,7 @@ struct AsyncJob {
     int kind;          // A10 (a10.cpp): 0 IC_Route_Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition
     float pt[3];       // kinds 2-3: the start point, copied at START (the IC's x, y, z by value)
     LONG us;           // worker time of the IC call
-    LONG p4;           // P4 (p4.cpp): 1 = armed for a shadow at START
+    LONG p4;           // P4 (p4.cpp): 1 = armed for a shadow at START; P5 (p5.cpp): 2 = take the clone answer, 3 = also verify
     DWORD p4Ver;       // P4: the clone version cut at START (0 = none)
 };
 static const int kJobs = 8;
@@ -2354,6 +2379,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "replay.cpp"
 #include "p4.cpp"
 #include "p4clone.cpp"
+#include "p5.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 
@@ -2445,6 +2471,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyLoadProf(ini) || keepLog;  // measurement: skips every site another section already hooked
         keepLog = ApplyPlanRepeat(ini) || keepLog;  // after [RouteSnap] (its world version) and the plan detour
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
+        P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }
