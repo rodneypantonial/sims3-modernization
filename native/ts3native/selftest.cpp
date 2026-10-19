@@ -7380,6 +7380,7 @@ static void PcSetup(DWORD seed) {
 //     shadow ends (release or drop); an older hold past kPcPendMs is replaced as before ("epoch", sub "replaced" / "passed")
 // (b) soft resync: an unrecorded footprint swap on a lot-0 FME, then a lot-1 change: the batch's map resync misses the lot-0
 //     node, lot 0 is forced, the clone is stale (acquire refused "mat", sub "stale"), no rebuild; the next cut rebases lot 0
+static void TestPcMode2(int* list, int* s, int* g, u8* opts);  // after p5c-test.h (P5b's lock fakes)
 static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
     Ts3nCounters& k = ts3native_counters;
     const LONG mode = k.snP4Mode;
@@ -8257,6 +8258,7 @@ static void TestP4() {
             }
             assert(g_rpClone == cl0 && g_pcWork.nKeys == 1);
         }
+        TestPcMode2(list, s, g, opts);  // 0.35.9: the same clone life under P5 / P5b / P5c
         PcFakeW(1);  // another live W (a world load): W' made again from it
         r0 = PcRunJob(0, list, s, g, opts);
         assert(strstr(r0, "\"refused\":null"));
@@ -8587,6 +8589,121 @@ static void TestP5() {
 #include "p5b-test.h"  // TestP5b (P5b, docs/94 §22.9)
 #include "hitchattr-test.h"  // TestHitchAttr ([HitchAttr], docs/96 §9)
 #include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
+
+// 0.35.9 (docs/94 §22.13, I-94-450..452): P5 (Mode=2) with ReleaseLock=1 and FreeLock=1 on the replay clone provider, in one
+// clone's life (no epoch, as with soft resync since 0.35.5); the test thread is the worker, world+0x918 the game's lock:
+// (a) 70 taken jobs, a new lock-key table each: every answer the clone's, the window lent each time, one table kept (lane F)
+// (b) a bad clone (lane B): refused "mat", the game's plan answers, no window
+// (c) a START while a job runs, with another cut pending: no shared cut in Mode=2 (lane D is Mode=1 only)
+// (d) a clone footprint whose lock-key origin no table has: kPcKeyFailMax refusals, then one rebuild, then taken again
+// (0.35.8 refused it for the rest of the session)
+static u8 PcRunM2(DWORD seq, int* list, int* s, int* g, u8* opts) {
+    void* const lock = g_rf.world + 0x918;
+    static const DWORD kInf = 0xFFFFFFFF;
+    AsyncJob j = {};
+    j.kind = 3;
+    j.seq = seq;
+    j.x87 = GetX87();
+    j.mxcsr = _mm_getcsr();
+    P4OnStart(&j);
+    assert(j.p4 == 2 && j.p4Ver);
+    P5bAcq(lock, NULL, &kInf);  // ServeAsync's hold for the job
+    g_async.state = A_RUNNING;
+    P4LiveBegin(&j);
+    list[0] = list[1] = (int)(uintptr_t)list;
+    int o1 = -1, o2 = -1;
+    const u8 r = PlanLockedHook(g_rf.world, NULL, list, s, g, 0xA6E, 1, opts, &o1, &o2, 5, 0);
+    P4LiveEnd(&j);
+    g_async.state = A_IDLE;
+    assert(P5bOwner(lock) == (LONG)GetCurrentThreadId() && *(LONG*)((u8*)lock + 0x20) == 1);  // retaken, every level
+    P5bRel(lock, NULL);
+    assert(!g_p5bWin && !g_p5cJob);
+    P4FakeListFree(list, NULL);
+    return r;
+}
+static void TestPcMode2(int* list, int* s, int* g, u8* opts) {
+    Ts3nCounters& k = ts3native_counters;
+    void* const lock = g_rf.world + 0x918;
+    u8 w918[0x28];
+    memcpy(w918, lock, sizeof(w918));
+    memset(lock, 0, sizeof(w918));
+    InitializeCriticalSection((CRITICAL_SECTION*)lock);
+    const LockAcquireFn savedAcq = g_lockOrig;
+    const LockReleaseFn savedRel = g_rgRelOrig;
+    void* const savedRgLock = g_rgLock;
+    const AsyncSlot savedAsync = g_async;
+    const LONG mode = k.snP4Mode, kinds = g_p4Kinds, verify = g_p5Verify, nSites = g_p5NSites;
+    void* const guardLock = g_p5GuardLock;
+    g_lockOrig = P5bAcq, g_rgRelOrig = P5bRel, g_rgLock = lock;
+    g_async.lock = lock, g_async.state = A_IDLE;
+    k.snP4Mode = 2, g_p4Kinds = 15;
+    g_p5On = 1, k.m2Take = 1, k.m2Ready = 1, k.m2Off = 0, g_p5Verify = 0, g_p5NSites = 0, g_p5GuardLock = lock;
+    g_p5bOn = 1, k.p5bRelease = 1, k.p5bGates = 0;
+    g_p5cOn = 1, k.p5cFree = 1, k.p5cOff = 0;
+    DWORD seq = 900;
+    // (a)
+    const RpClone* const cl0 = g_rpClone;
+    const LONG taken0 = k.m2Taken, wins0 = k.p5bWins, jobs0 = k.p5cJobs;
+    for (int i = 0; i < 70; i++) {
+        if (i % 7 == 0) RfStep();
+        g_spKeysDirty = 1;
+        const LONG t = k.m2Taken;
+        PcRunM2(seq++, list, s, g, opts);
+        if (k.m2Taken != t + 1) { printf("Mode=2 lock-key tables: job %d not taken (fallbacks mat %ld)\n", i, k.m2Fb[P4_AB_MAT]); assert(false); }
+    }
+    assert(g_rpClone == cl0 && g_pcWork.nKeys == 1 && k.m2Taken == taken0 + 70 && k.p5bWins == wins0 + 70 && k.p5cJobs == jobs0 + 70);
+    // (b)
+    LONG mat = k.m2Fb[P4_AB_MAT], wins = k.p5bWins, taken = k.m2Taken;
+    g_rpBad = 1;
+    PcRunM2(seq++, list, s, g, opts);
+    assert(k.m2Fb[P4_AB_MAT] == mat + 1 && k.m2Taken == taken && k.p5bWins == wins);
+    g_rpBad = 0;
+    PcRunM2(seq++, list, s, g, opts);
+    assert(k.m2Taken == taken + 1);
+    // (c)
+    {
+        AsyncJob a = {}, b = {};
+        a.kind = b.kind = 3;
+        a.seq = seq++, b.seq = seq++;
+        const LONG borrow = k.p4Borrow, miss = k.p4BorrowMiss;
+        P4OnStart(&a);
+        assert(a.p4 == 2 && a.p4Ver);
+        g_async.state = A_RUNNING;
+        P4OnStart(&b);
+        g_async.state = A_IDLE;
+        assert(b.p4 == 2 && !b.p4Ver && k.p4Borrow == borrow && k.p4BorrowMiss == miss);
+        P4CloneDrop(a.p4Ver);
+        assert(!g_rpHoldAt);
+    }
+    // (d)
+    u8* fp = NULL;
+    for (DWORD e = 0; e < g_rpClone->fps.cap && !fp; e++)
+        if (g_rpClone->fps.k[e] > 1 && *(u8**)((u8*)(uintptr_t)g_rpClone->fps.v[e] + 0x20)) fp = (u8*)(uintptr_t)g_rpClone->fps.v[e];
+    assert(fp);
+    static u8 foreign[0x40];
+    u8* const set0 = *(u8**)(fp + 0x20);
+    *(u8**)(fp + 0x20) = foreign + 16;  // an origin no lock-key table has
+    mat = k.m2Fb[P4_AB_MAT], taken = k.m2Taken;
+    const RpClone* const cl1 = g_rpClone;
+    for (int n = 0; n < kPcKeyFailMax; n++) {
+        g_spKeysDirty = n & 1;  // with and without a new table
+        assert(!g_rpNeedEpoch);
+        PcRunM2(seq++, list, s, g, opts);
+    }
+    assert(k.m2Fb[P4_AB_MAT] == mat + kPcKeyFailMax && k.m2Taken == taken && g_rpNeedEpoch && g_rpClone == cl1);
+    *(u8**)(fp + 0x20) = set0;  // the old clone is freed with its own pointer
+    PcRunM2(seq++, list, s, g, opts);  // the START cut rebuilds; the new clone's footprints hold live sets
+    assert(g_rpClone != cl1 && !g_rpNeedEpoch && k.m2Taken == taken + 1 && g_pcWork.nKeys == 1 && !g_pcWork.keyFails);
+    g_p5On = 0, k.m2Take = 0, g_p5bOn = 0, k.p5bRelease = 0, g_p5cOn = 0, k.p5cFree = 0;
+    g_p5Verify = verify, g_p5NSites = nSites, g_p5GuardLock = guardLock;
+    k.snP4Mode = mode, g_p4Kinds = kinds;
+    g_lockOrig = savedAcq, g_rgRelOrig = savedRel, g_rgLock = savedRgLock, g_async = savedAsync;
+    DeleteCriticalSection((CRITICAL_SECTION*)lock);
+    memcpy(lock, w918, sizeof(w918));
+    printf("P5 / P5b / P5c on the replay clone, one clone life (0.35.9): 70 taken jobs with a new lock-key table each (window lent "
+           "each time, one table kept); bad clone refused (game plan); no shared cut in Mode=2; a key origin no table has: %d "
+           "refusals, then one rebuild, then taken\n", kPcKeyFailMax);
+}
 
 int main() {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed

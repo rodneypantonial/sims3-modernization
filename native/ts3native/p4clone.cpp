@@ -31,6 +31,7 @@ static const DWORD kPcEmptyBk = 0x0114C900;  // the shared empty bucket array an
 static const DWORD kPcGridRec = 0x50;    // footprint grid record (chain +0x48) [size inferred, I-94-131]
 static const DWORD kPcHoldMs = 3000;
 static const DWORD kPcWaitMs = 50;
+static const int kPcKeyFailMax = 8;  // lock-key applies failed in a row before a clone rebuild is asked (0.35.9)
 static const DWORD kPcWaitShadowMs = 250;  // Mode=1: the worker is idle after J_DONE (0.33.1)
 static const DWORD kPcKeyMagic = 0x4B455953;  // "SEYK" in the 16-byte header of our lock-key set copies
 
@@ -485,6 +486,7 @@ struct PcWork {
     const SpImg* bnmImg; u8* bnm; DWORD bnmCap;  // blockedNodeMap buckets + nodes
     PcGrid* grid;        // held for the run
     PcKeys* keysAll[64]; int nKeys; const RpClone* clone;  // every lock-key table this clone's footprints may point into
+    int keyFails;        // lock-key applies failed in a row on this clone (0.35.9)
     SpVer* v;
     DWORD ver;
     bool held;           // g_rpUse taken
@@ -881,13 +883,22 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
                 ok = ok && (!c.liveW || (c.wx && PcWp(w, c, cp)));  // I-94-220 / I-94-221: [copy+0x960] = W'
                 if (w.clone != g_rpClone) {  // a new clone: its footprints hold live sets only
                     for (int i = 0; i < w.nKeys; i++) PcKeysRel(w.keysAll[i]);
-                    w.nKeys = 0, w.clone = g_rpClone;
+                    w.nKeys = 0, w.keyFails = 0, w.clone = g_rpClone;
                 }
+                bool kok = true;
                 if (c.keys && (!w.nKeys || w.keysAll[w.nKeys - 1] != c.keys)) {
-                    if (w.nKeys == 64) ok = false;  // shortcut: 64 failed applies in a row in one clone's life: refused until the next epoch
+                    if (w.nKeys == 64) kok = false;  // 64 failed applies in a row in one clone's life (kPcKeyFailMax asks a rebuild first)
                     else { InterlockedIncrement(&c.keys->refs); w.keysAll[w.nKeys++] = c.keys; }
                 }
-                ok = ok && PcKeysApply(c.keys, g_rpClone->fps) && PcKeysApply(c.keys, g_rpClone->kids);
+                if (ok) {
+                    kok = kok && PcKeysApply(c.keys, g_rpClone->fps) && PcKeysApply(c.keys, g_rpClone->kids);
+                    // 0.35.9 (docs/94 §22.13, I-94-450): a clone lives the session since soft resync (0.35.5), so an apply that
+                    // keeps failing (an origin no later table has, or the cap above) refused every acquire, Mode=2 included, until
+                    // an epoch that no longer comes; kPcKeyFailMax failures in a row ask one (the new clone holds live sets only)
+                    if (kok) w.keyFails = 0;
+                    else if (++w.keyFails >= kPcKeyFailMax) w.keyFails = 0, g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1;  // the build log names this line
+                    ok = kok;
+                }
                 // 0.35.7 (I-94-430): a full apply re-pointed every clone footprint set into c.keys (an origin it lacks fails
                 // the apply), so the older tables are unreferenced; a partial apply keeps them all (mixed pointers)
                 if (ok && c.keys && w.nKeys > 1 && w.keysAll[w.nKeys - 1] == c.keys) {
