@@ -45,6 +45,11 @@ export function replayReport(before: Counters, after: Counters, minutes: number,
     `lag max ${a('rpLag')}, footprints freed ${d('rpGcFreed')}, orphan FMEs ${d('rpOrphanFme')}`);
   const audits = d('rpAudits'), mis = d('rpMis');
   out(`  lot audits ${audits}, mismatches ${mis}; syncs ${d('rpSyncs')}, divergences ${d('rpDiverge')}; faults ${d('rpFaults')}`);
+  // v67 (0.35.2, docs/94 §21.17): why a map resync miss rebuilt the clone instead of forcing lots (each rebuild is in a sim cut)
+  if (a('version') >= 67)
+    out(`  resync rebuilds: no clone lot for the Q ${d('rpHard_0')}, soft tries used up ${d('rpHard_1')}, counts differ / > 16 lots ` +
+      `${d('rpHard_2')}, other ${d('rpHard_3')}; P4 cuts behind a queued job ${d('p4QCut')} (missed ${d('p4QCutMiss')}), shadow ` +
+      `waits past 250 ms ${d('p4WaitExt')}; [OptsInit] clone-run zeroings ${d('oiClone')}`);
   for (const l of replayLines(log).slice(0, 8)) out(`      ${l}`);
   const gates: Gate[] = [];
   gates.push({ name: 'clone', value: ready & 2 ? `built ${d('rpEpochs')}x` : a('rpCapOff') ? 'switched off at ReplayCapMB' : 'none',

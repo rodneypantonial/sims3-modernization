@@ -1071,6 +1071,9 @@ rpc.exports = {
         'p5cFlushed', 'p5cFlushRefused', 'p5cPendMax', 'p5cAgeMaxUs', 'p5cCountLow', 'p5cPlanHere', 'p5cHandOver', 'p5cOff');
       // v66 (0.34.10 [HitchAttr], after P5c v65)
       if (c.readS32() >= 66) f.push('haReady', ...n('haWaits', 4), ...n('haUs', 4), 'haMaxUs');
+      // v67 (0.35.2, docs/94 §21.17): P4 cuts behind queued jobs, longer shadow wait, [OptsInit] Enabled=2, replay hard-resync
+      // reasons rpHard_<0 no clone lot for the Q, 1 soft tries used up, 2 counts differ / > 16 lots, 3 other>
+      if (c.readS32() >= 67) f.push('p4QCut', 'p4QCutMiss', 'p4WaitExt', 'oiClone', ...n('rpHard', 4));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

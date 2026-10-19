@@ -368,13 +368,27 @@ static DWORD PcCutFn() {
     if (!g_rpOn || !g_spOn) { k.snPcRefused[0]++; return 0; }
     // a job queued or running holds or will take +0x918: the cut would wait for it on the sim, and its own lazy writes
     // (first use, pending updates) would land between this START and its live plan (kept: docs/94 §21.14)
-    if (AsyncBusy()) { g_pcCutWhy = PS_BUSY; k.snPcRefused[0]++; return 0; }
+    // 0.35.2 (docs/94 §21.17): Mode=1 with jobs only queued (none running, so the worker holds no +0x918, e.g. it runs a
+    // shadow): the lock is tried once, no sim wait. The queued jobs' writes before this job's live plan count in g_spWrites
+    // after this cut, so such a record is stale (M5) instead of a refusal. A running job, or P5 (Mode=2), refuses as before
+    bool qcut = false;
+    if (AsyncBusy()) {
+        bool running = g_async.state == A_RUNNING;
+        for (int i = 0; i < kJobs && !running; i++) running = g_jobs[i].state == J_RUNNING;
+        if (running || k.snP4Mode != 1) { g_pcCutWhy = PS_BUSY; k.snPcRefused[0]++; return 0; }
+        qcut = true;
+    }
     const u8* world = *g_spWorldSlot;
     const u8* P = world ? RpP(world + 0x95C) : NULL;
     if (!P) { k.snPcRefused[0]++; return 0; }
-    static const DWORD kInf = 0xFFFFFFFF;
+    static const DWORD kInf = 0xFFFFFFFF, kTry = 0;
     void* lk = (void*)(world + 0x918);
-    if (g_spAcq(lk, NULL, &kInf) <= 0) { k.snPcRefused[0]++; return 0; }
+    if (g_spAcq(lk, NULL, qcut ? &kTry : &kInf) <= 0) {
+        if (qcut) g_pcCutWhy = PS_BUSY, k.p4QCutMiss++;
+        k.snPcRefused[0]++;
+        return 0;
+    }
+    if (qcut) k.p4QCut++;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     const int pend = PcPrepare(world, P);
@@ -736,11 +750,24 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
     // the consumer reaches the position (it stops there) and is idle; offline tests drain here. A shadow (Mode=1) waits up to
     // kPcWaitShadowMs unless a live job queues meanwhile (0.33.1: 50 ms refused BP shadows while the consumer applied a rebase
     // batch); a P5 acquire runs inside the live job and keeps 50 ms
-    const ULONGLONG until = GetTickCount64() + (k.snP4Mode == 1 ? kPcWaitShadowMs : kPcWaitMs);
+    const ULONGLONG until0 = GetTickCount64() + (k.snP4Mode == 1 ? kPcWaitShadowMs : kPcWaitMs);
+    ULONGLONG until = until0;
+    // 0.35.2 (docs/94 §21.17): a shadow waits on, up to 900 ms after its cut (the hold lasts kPcPendMs = 1 s), while nothing is
+    // queued: the worker is idle and holds no game lock here, so a longer wait costs the sim nothing ("mat"/"timeout" was the
+    // consumer still applying a batch or a clone free when 250 ms ran out)
+    if (k.snP4Mode == 1) {
+        AcquireSRWLockShared(&g_pcCutLock);
+        for (int i = 0; i < kPcSlots; i++)
+            if (g_pcCuts[i].ver == ver && g_pcCuts[i].ok && g_pcCuts[i].tick + kPcPendMs - 100 > until) until = g_pcCuts[i].tick + kPcPendMs - 100;
+        ReleaseSRWLockShared(&g_pcCutLock);
+    }
     g_p4Phase = 3;
     for (;;) {
         if (!g_rpThreaded) RpDrain(false);
-        if (g_rpTail == ver) break;
+        if (g_rpTail == ver) {
+            if (GetTickCount64() > until0) k.p4WaitExt++;
+            break;
+        }
         if ((DWORD)(ver - g_rpTail) > (DWORD)(g_rpHead - g_rpTail)) {  // passed it
             k.snPcRefused[3]++, g_pcAcqWhy = PS_PASSED;
             PcHoldEnd(ver);

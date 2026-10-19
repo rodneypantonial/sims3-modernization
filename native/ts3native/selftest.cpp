@@ -7598,6 +7598,47 @@ static void TestPcThreadedB2b() {
     for (int r2 = 0; r2 < P4_AB_N; r2++) if (k.snAbort[r2] != ab0[r2]) printf(" %s %ld", kP4Ab[r2], k.snAbort[r2] - ab0[r2]);
     printf("\n");
     assert(recs + busy + (k.snAbort[P4_AB_CAPTURE] - cap0) == started && runs <= parks);  // parking follows the schedule: 0 parks is a valid run
+    // 0.35.2 (docs/94 §21.17): STARTs while the other job may still be queued (only a free slot is waited for): the cut tries
+    // +0x918 once (p4QCut, or p4QCutMiss when the worker took it first); every job still ends in a record, a busy drop or a
+    // capture refusal, and the caller's M1-M3 assert covers these jobs (the queued job's writes make a record stale, M5)
+    const LONG q0 = k.p4QCut, qm0 = k.p4QCutMiss, recsQ0 = k.snShadow, busyQ0 = k.snShadowBusy, capQ0 = k.snAbort[P4_AB_CAPTURE];
+    const LONG jobsQ0 = g_stJobs;
+    g_stB2b = 1;
+    int startedQ = 0;
+    for (int i = 0; i < 200; i++) {
+        const ULONGLONG tq = GetTickCount64();
+        int slot = -1;
+        while (slot < 0) {
+            for (int s2 = 0; s2 < 2 && slot < 0; s2++) if (g_jobs[s2].state == J_FREE) slot = s2;
+            if (slot >= 0) break;
+            if (GetTickCount64() - tq > 5000) {
+                printf("threaded P4 (queued STARTs) HANG at job %d: worker phase %ld, states %ld / %ld\n", i, g_stWorkPhase,
+                       g_jobs[0].state, g_jobs[1].state);
+                assert(false);
+            }
+            Sleep(0);
+        }
+        EnterCriticalSection(&g_stCs);
+        for (int n = (int)RfRnd(3); n >= 0; n--) RfStep();
+        LeaveCriticalSection(&g_stCs);
+        AsyncJob& j = g_jobs[slot];
+        memset(&j, 0, sizeof(j));
+        j.kind = 1, j.seq = 9000 + i, j.x87 = GetX87(), j.mxcsr = _mm_getcsr();
+        P4OnStart(&j);
+        InterlockedExchange(&j.state, J_QUEUED);
+        startedQ++;
+        SetEvent(g_stGo);
+    }
+    const ULONGLONG tq = GetTickCount64();
+    while (g_stJobs - jobsQ0 < startedQ || g_p4Parked) {
+        if (GetTickCount64() - tq > 5000) { printf("threaded P4 (queued STARTs): jobs or a parked shadow never finished\n"); assert(false); }
+        Sleep(1);
+    }
+    g_stB2b = 0;
+    const LONG recsQ = k.snShadow - recsQ0, busyQ = k.snShadowBusy - busyQ0;
+    printf("P4 0.35.2 queued STARTs: %d jobs, %ld cuts behind a queued job, %ld tries missed, %ld records, %ld busy drops\n", startedQ,
+           k.p4QCut - q0, k.p4QCutMiss - qm0, recsQ, busyQ);
+    assert(recsQ + busyQ + (k.snAbort[P4_AB_CAPTURE] - capQ0) == startedQ && k.p4QCut + k.p4QCutMiss > q0 + qm0);
 }
 
 // 0.33.1: the grid copy's records own their polygon sets (both levels private; 0.32.8 fault at 0x7CDAA8 read a freed one)
@@ -8140,8 +8181,12 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3131 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
-    assert(k.version == 66);
+                  sizeof(Ts3nCounters) == 3139 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+    static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
+                  offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3139 * 4,
+                  "counters v67 layout (docs/registry.md)");
+    assert(k.version == 67);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
