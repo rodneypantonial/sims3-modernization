@@ -2538,6 +2538,57 @@ Then one BP run with `[OptsInit] Enabled=1` for the M2.
 
 **Effort (hours, Claude):** log reads and the holder ~0.75, the quadratic walk and fix ~0.5, consumer lock order ~0.75, parked shadows and three slots ~1.5, OptsInit and K8 ~1, threaded tests ~1, docs ~0.5: **~6 h**. Left: `snap-p4` BP and IP (~13 min each) and the OptsInit BP run.
 
+### 21.17 Toward G4: the two M2s, the refusals, the P3-B cut cost (0.35.2, counters v67)
+
+> **Changes 2026-10-19:** new subsection. Sources: `bp-snap-p4` on 0.34.3 (`probe-out/queue/snap-p4-2026-10-19-bp-snap-p4-0744-*`), the `[OptsInit] Enabled=1` BP run (`snap-p4-optsinit-2026-10-19-bp-snap-p4-optsinit-0731-*`), every `snap-p4` BP shadow file of 2026-10-19 (0.31.2 to 0.34.3), `bp-snap-p3b` / `ip-snap-p3b` on 0.33.1 and 0.34.3 (logs and `-native.json`). Code: `optsinit.cpp`, `p4clone.cpp`, `replay.cpp`, `ts3native.cpp`, `ts3native.ini`, `selftest.cpp`, `steerro-test.cpp`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`. Ledger docs/51 §126 (I-94-380 to I-94-386). Offline only; the game was not run.
+
+#### 21.17.1 M2 plan 71 (BP): the copy's stack, I-94-322 [verified by measurement]
+
+Plan 71 (start 1242.12, 72.62, 1754.48, goal 1261.20, 68.38, 1758.27) is the same request as 0.33.1's plan 78 and 0.33.3's plan 55: the goal point recurs in every BP run. All records with that goal across the day's runs:
+
+| Build | Records (goal 1261.20 / 1758.27) | Game | Copy |
+|---|---|---|---|
+| 0.31.2, 0.31.4 | 2 compares | door `...2D9533C0`, 42.878 | the same (M0) |
+| 0.33.1, 0.33.3, 0.34.3 (no OptsInit) | 4 compares (plans 78, 55, 61, 71) | `...2D9533C0` every time | `...7D22F4D0` every time, 1.2-1.9 shorter (M2, or M5 when `nr` was set) |
+| 0.34.3, `[OptsInit] Enabled=1` | 1 compare (plan 90) | `...2D9533C0` | the same (M0; the record is `stale`, the answers are equal anyway) |
+
+The game's answer is the same in all 8 runs, with and without the options ctor patch; only the copy changes, and only on builds whose shadow path changed (0.33.1 two slots, 0.34.1 parked shadows run from `ServeAsync`). So the copy side's stack held a hub id in options `+4`/`+0x34` and the live side's did not (I-94-322, now verified for this request). Not a clone input and not a race.
+
+Fix: `[OptsInit] Enabled=2` zeroes `+4`/`+0x34` only when the ctor runs inside a clone run (`t_snapRun`, P4 shadows and P5 runs). The game's own plans are untouched; the copy gets what the game's stack gave in every run. `Enabled=1` (both sides) stays the stricter choice and the one that removes the game's own uninitialised read; the decision between them is Rodney's. Counter `oiClone`. Risk: a live stack that does hold a hub would now give an M2 that Enabled=1 would not; none was seen for this goal.
+
+#### 21.17.2 M2 plan 2337 (BP, OptsInit run): open [inferred]
+
+Short in-room path (one subpath, flags 8, `status` 2, goal tie set `[0,1]`, both answers goal index 1): game 19 nodes 2.460, copy 17 nodes 2.591. Both curve round the same obstacle near (1250.2, 1732.4) with radius ~0.4 m, on different polygon vertices from the second node on. `stale` false, `nr` 0; the request occurs once in all runs. The shape fits a dynamic obstacle that moved between the cut and the live plan without a recorded write (a Sim's private footprint or a footprint polygon refreshed in place), or a polygon cache state that differs between the copy and live. OptsInit does not touch in-room plans. The record has no obstacle data, so neither K3-K8 nor the record can reproduce it (I-94-381). Kept as one open M2 for G4; the next occurrence needs a record field with the start lot's footprint hash at the cut and at the live plan (not built).
+
+#### 21.17.3 Refusals [measured, our code]
+
+`nover`/`busy` (BP 842, IP 170) is `PcCutFn` at a START while any job is queued or running. In Mode=1 the worker runs each shadow after the job (state `J_DONE`), so the next STARTs queue behind it. 0.35.2 cuts when jobs are only queued (none `J_RUNNING`, the worker holds no `+0x918`): one `+0x918` try (deadline 0, no sim wait), else `busy` as before (`p4QCutMiss`). The queued jobs' writes before this job's live plan count in `g_spWrites` after the cut, so such a record is `stale` (M5), never an M1-M3. A running job and P5 (Mode=2) keep the old refusal. Counter `p4QCut`. The sim's cut cost per cut is unchanged; the number of cuts rises with the share of queued STARTs.
+
+`mat`/`timeout` (BP 149, IP 224) is the shadow's acquire giving up after 250 ms while the consumer had not reached the cut. The P3-B logs show why: consumer holds of 100-190 ms per record (`record type 5 applied in 102-149 ms`, i.e. freeing a replaced clone, and `type 4` lot batches) after each clone rebuild. 0.35.2 lets a shadow wait until 900 ms after its cut (the hold lasts `kPcPendMs` = 1 s) while nothing is queued; the worker is idle and holds no game lock there, and a queued job still ends the wait (park). Counter `p4WaitExt`. `nover`/`noclone` and `mat`/`stale` fall with fewer rebuilds (§21.17.4).
+
+#### 21.17.4 P3-B cut cost: more clone rebuilds, not a slower path [measured; cause inferred]
+
+| Run | Build | Clone rebuilds (by `replay.cpp` resync failure) | Soft resyncs logged |
+|---|---|---|---|
+| BP 13:43 | 0.33.1 | 11 (9) | 2 |
+| BP 16:09 | 0.34.3 | 51 (49) | 1 |
+| IP 13:55 | 0.33.1 | 6 (4) | 1 |
+| IP 16:22 (quiet machine) | 0.34.3 | 23 (21) | 0 |
+
+Each rebuild is 165-277 ms inside a sim cut: 49 x ~190 ms over 10 min is ~15 ms/s of BP's 30.7 ms/s, and the forced and stale lots then rebase (11 ms/s, max 54.8 / 106.9 ms for a multi-lot batch). The quiet IP run (22.1 ms/s, 21 rebuilds) shows it is not machine noise. The failure is the same in both builds: a live child footprint `0xFEBF90` whose clone copy is missing ("clone copy: none"), so the rate changed, not the kind. Read of the 0.33.1 to 0.34.3 diff of `replay.cpp` [verified source]: the batch's own child re-pointing pass replaces `RpRepin` for every parent the batch replaces (same result, keyed by the parent's live object), and the consumer's lock order lets the sim cut while the consumer waits for `+0x918` between records. Neither changes the miss path; which one raises the rate is not shown by the logs, which print only the first 8 misses (I-94-384). 0.35.2 counts why each miss rebuilt instead of forcing lots: `rpHard[4]` (no clone lot holds the missed node's Q, soft tries used up, counts differ or > 16 lots, other), printed by `snap-audit-report.ts`. The next P3-B pair names the branch to fix; no behaviour change here.
+
+#### 21.17.5 Checks [offline]
+
+- selftest 3 of 3 ok. `TestPcThreaded`'s new queued-START phase (200 jobs, the next START waits only for a free slot) made 11-15 cuts behind a queued job per run, with 1-2 tries missed. Every job ended in a record or a busy drop (2-8 records, 192-198 busy drops: the shadow gives way to the queued job). M1-M3 stayed 0 and nothing hung.
+- `steerro-test` ok. K8 `[OptsInit]` ran 180 dirty-stack plans: 0 differ without the patch, 0 with `Enabled=1`, and 0 with `Enabled=2` (copy side as a clone run, zeroings counted).
+- `check-docs-code`, `snap-audit-report.ts --self-check` and `node --check tools/probe/agent.js` all ok.
+
+#### 21.17.6 Run
+
+Park the build as `game-copy/ts3native.asi.snap0352`. `snap-p4.json` BP and IP with `[OptsInit] Enabled=2` (or 1); `snap-p3b.json` BP and IP for `rpHard`. Pass: plan 71's goal M0; "M4 by refusal" with `nover`/`busy` and `mat`/`timeout` well below 0.34.3's; `p4QCut` > 0 and no new M1-M3; no lock-busy line naming the sim.
+
+**Effort (hours, Claude):** M2 triage ~1, refusal changes ~1, P3-B diff and counters ~0.75, tests and docs ~1: **~3.75 h**. Left: `snap-p4` BP + IP and `snap-p3b` BP + IP (~13 min each).
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).

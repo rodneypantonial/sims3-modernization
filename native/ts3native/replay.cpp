@@ -1934,7 +1934,7 @@ static bool RpMapResync(RpClone* c, const RpBatch* b, u64* soft = NULL, int* nSo
                 if (nSoft && *nSoft >= 0) {
                     int s = 0;
                     while (s < *nSoft && soft[s] != lot) s++;
-                    if (!lot || (s == *nSoft && *nSoft == 16)) *nSoft = -1;
+                    if (!lot || (s == *nSoft && *nSoft == 16)) *nSoft = lot ? -1 : -2;  // -2: no clone lot holds the Q (rpHard[0])
                     else if (s == *nSoft) soft[(*nSoft)++] = lot;
                 }
                 if (!nSoft || *nSoft < 0) break;
@@ -2058,7 +2058,11 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
             if (InterlockedIncrement(&g_rpResyncLog) <= 16)
                 Log("snap replay: map resync: %d lot(s) forced to rebase at the next cut (first 0x%08lX%08lX; try %d), no rebuild",
                     nSoft, (DWORD)(soft[0] >> 32), (DWORD)soft[0], g_rpSoftRun);
-        } else RP_NEED_EPOCH();
+        } else {
+            // 0.35.2 (docs/94 §21.17): why the soft path was not taken; each of these is a whole rebuild in the next cut (sim)
+            ts3native_counters.rpHard[nSoft == -2 ? 0 : nSoft > 0 ? 1 : nSoft == -1 ? 2 : 3]++;
+            RP_NEED_EPOCH();
+        }
     } else if (g_rpStale) g_rpStale = 0, g_rpSoftRun = 0;  // the whole map matched live again
 }
 static void RpAudit(RpClone* c, const RpAuditRec* a) {

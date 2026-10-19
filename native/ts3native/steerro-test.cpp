@@ -2056,6 +2056,7 @@ static int K8RandQ(K8Q& q) {
 }
 // [OptsInit] pass: dirty stacks that differ per side; returns the plans whose live and copy answers differ
 static long g_k8OiPlans, g_k8OiDiffOff;
+static bool g_k8OiClone;  // 0.35.2: the copy side runs marked as a clone run ([OptsInit] Enabled=2 zeroes only there)
 static int K8OiPass(int pairs) {
     static K8Ans l, c;
     int diff = 0;
@@ -2064,7 +2065,9 @@ static int K8OiPass(int pairs) {
         K8RandQ(q);
         g_k8Dirty = true;
         K8Run(g_sf.W, g_sf.world, q, &l);
+        if (g_k8OiClone) t_snapRun = 1;
         K8RunCopy(q, &c);
+        t_snapRun = 0;
         g_k8Dirty = false;
         diff += !K8Same(l, c);
         g_k8OiPlans++, g_k8Guarded--;  // not a K8 sweep plan (its count check)
@@ -3855,6 +3858,15 @@ int main(int argc, char** argv) {
                 assert(OiInstall());
                 const int on = K8OiPass(cases / 20 + 10);
                 if (on) { printf("K8 WARNING: [OptsInit] on, %d plans still differ with dirty stacks\n", on); assert(false); }
+                // 0.35.2 Enabled=2: only the copy side (run as a clone run, t_snapRun) is zeroed; live keeps its cleared stack
+                const LONG oc0 = ts3native_counters.oiClone;
+                g_oiMode = 2, g_k8OiClone = true;
+                const int on2 = K8OiPass(cases / 20 + 10);
+                g_oiMode = 1, g_k8OiClone = false;
+                if (on2 || ts3native_counters.oiClone == oc0) {
+                    printf("K8 WARNING: [OptsInit] Enabled=2, %d plans differ, %ld clone-run zeroings\n", on2, ts3native_counters.oiClone - oc0);
+                    assert(false);
+                }
                 DWORD old;
                 VirtualProtect((void*)(uintptr_t)0x00652BF0, 5, PAGE_EXECUTE_READWRITE, &old);
                 memcpy((void*)(uintptr_t)0x00652BF0, saved, 5);  // off again for the next seed (the trampoline leaks)

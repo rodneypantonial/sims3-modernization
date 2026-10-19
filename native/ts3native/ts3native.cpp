@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.35.1"
+#define TS3NATIVE_VERSION "0.35.2"
 
 typedef unsigned char u8;
 
@@ -1154,8 +1154,15 @@ struct Ts3nCounters {
     LONG haWaits[4];                 // +0x30C8, waits: 0 +0x918, 1 other lock during a job, 2 job wait, 3 plan waited for the job
     LONG haUs[4];                    // +0x30D8, their time (us)
     LONG haMaxUs;                    // +0x30E8, longest single wait
+    // v67 (0.35.2, docs/94 §21.17): P4 Mode=1 cuts behind queued jobs, the longer shadow acquire wait, [OptsInit] Enabled=2
+    LONG p4QCut;                     // +0x30EC, START cuts made while jobs were only queued (none running; try-lock, no sim wait)
+    LONG p4QCutMiss;                 // +0x30F0, such cuts refused "busy": the routing lock was taken (the worker started a job)
+    LONG p4WaitExt;                  // +0x30F4, shadow acquires that reached the cut after the old 250 ms limit
+    LONG oiClone;                    // +0x30F8, options ctor calls zeroed in a clone run ([OptsInit] Enabled=2)
+    LONG rpHard[4];                  // +0x30FC, replay map resync misses that rebuilt the clone: 0 no clone lot holds the missed
+                                     // node's Q, 1 soft tries used up (kRpSoftMax), 2 entry counts differ or > 16 lots, 3 other
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {66,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {67,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
