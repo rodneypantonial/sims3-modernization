@@ -36,7 +36,7 @@ static u8* volatile g_plTop;
 static u8* g_plEnd;
 static u8* g_plCommit;
 static volatile LONG g_plLock;
-static const DWORD kPlRegionMB = 64;  // per clone-run worker; ~3x the most seen live (19.9 MB, 0.30.1 BP), Rodney 2026-10-19
+static const DWORD kPlRegionMB = 96;
 
 // block callback of the private pools (cdecl(size, ctx), as 0x624590): bump from the region; NULL when full (the game's
 // pop then returns 0: a fault in our clone work, caught there)

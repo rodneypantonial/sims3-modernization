@@ -1509,8 +1509,6 @@ Without the change, a U1-U4 write on the sim during a drain can corrupt a free l
 
 ### 16.7 Private pools built (counters v53)
 
-> **Decision 2026-10-19 (Rodney):** the private pool region is 64 MB per clone-run worker (was 96 MB). The most used live so far is 19.9 MB (0.30.1, BP), so 64 MB is about 3x. With 2-3 workers that is 128-192 MB reserved against a live largest free block of ~1.25-1.5 GB (docs/66). Committed as used, never handed back.
-
 > **Changes 2026-10-19:** new subsection. Build only; the game was not run. Implements §16.6 steps 1-5 and the P4 note in a new `native/ts3native/pools.cpp`, with small changes in `replay.cpp`. Ledger: docs/51 §87 (I-106-40 to I-106-47). Reuses the design of the earlier P4-B WIP commit `8f4d437` (never merged), with its own owner switch for P4 jobs and the counters as their own block.
 
 **What is built** [verified static for the site bytes, offline tests for the rest]:
