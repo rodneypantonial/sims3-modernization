@@ -675,7 +675,9 @@ static bool SnSwapIc(int i) {
 
 // [RouteSnap] Count=1: every site checked and hooked or shared now (DllMain, after [ProbeValues]); nodes at world event 7
 static bool ApplyRouteSnap(const wchar_t* ini) {
-    if (!GetPrivateProfileIntW(L"RouteSnap", L"Count", 0, ini) && !GetPrivateProfileIntW(L"RouteSnap", L"Enabled", 0, ini)) { Log("route snapshot counters off (Count=0)"); return false; }
+    // [PlanRepeat] (planrepeat.cpp) reads these counters as its world version
+    if (!GetPrivateProfileIntW(L"RouteSnap", L"Count", 0, ini) && !GetPrivateProfileIntW(L"RouteSnap", L"Enabled", 0, ini) &&
+        !GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini)) { Log("route snapshot counters off (Count=0)"); return false; }
     Ts3nCounters& k = ts3native_counters;
     memcpy(g_snIc, kSnIcDef, sizeof(g_snIc));
     SnTextInit();

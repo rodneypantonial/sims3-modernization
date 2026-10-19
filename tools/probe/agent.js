@@ -1046,6 +1046,11 @@ rpc.exports = {
       // site in kLpSites order, row 0 = load window / 1 = after, k 0 calls / 1 us / 2 max us
       if (c.readS32() >= 59) f.push('lpReady', 'lpHooks', 'lpSkipped', 'lpLoads', 'lpEv7', 'lpFrameFull', 'lpWindowMs', ...n('lpRtUs', 2),
         ...n('lpRtThrUs', 3), ...n('lpSite', 168, 6));
+      // [PlanRepeat] plan cache probe (+0x2DD8..0x2F6F without v58; docs/23 §18, planrepeat.cpp): class index 0 Plan,
+      // 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition, 4 sim outside a route IC, 5 other thread; prExact_<cls>_<window>
+      if (c.readS32() >= 60) f.push('prReady', 'prRing', 'prEvictYoung', 'prFault', 'prUnwound', 'prVersion', ...n('prPlans', 6),
+        ...n('prUs', 6), ...n('prExact', 18, 3), ...n('prExactUs', 18, 3), ...n('prFpOnly', 6), ...n('prFpOnlyUs', 6),
+        ...n('prFpOnlyMatch', 6), ...n('prChanged', 6), ...n('prMatch', 6), ...n('prMismatch', 6), ...n('prLoose', 6), ...n('prLooseUs', 6));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
