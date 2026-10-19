@@ -6676,6 +6676,47 @@ static void TestSnapReplay() {
             RfTeardown();
             assert(g_rpBytes == 0 && k.rpFps == 0);
         }
+        // (i2) 0.35.8 (I-94-440; BP 0.35.6: 692 fresh soft misses, every one a child FME with "clone copy: none"): a live
+        // child address reused by a new child of another parent. Parent 1 (in two lots, so its old block stays) drops child
+        // X; X becomes parent 2's child; parent 2 is inserted again (the child table maps X to its new copy), then parent 1
+        // (its old block is retired). 0.35.7 deleted X's entry with the old block: X's FMEs had no clone partner
+        {
+            RfSetup(23);
+            RfCut();
+            const LONG dv4 = k.rpDiverge, ep4 = k.rpEpochs, kept0 = k.rpKidsKept;
+            u8* p1 = g_rf.fps[0];
+            u8* p2 = g_rf.fps[1];
+            u8* qa = RfQOf(0, 0);
+            u8* qb = RfQOf(1, 0);
+            u8* qc = RfQOf(2, 0);
+            RfIns(qa, p1, 0, true), RfIns(qb, p1, 0, true), RfIns(qc, p2, 0, true);
+            RfCut();
+            RfRem(qa, p1, true), RfRem(qc, p2, true);
+            u8* l1 = *(u8**)(p1 + 0x24);
+            u8* l2 = *(u8**)(p2 + 0x24);
+            u8* x = *(u8**)(l1 + 8);
+            *(DWORD*)(x + 0x14) = ~*(DWORD*)(p2 + 0x14), *(DWORD*)(x + 0x18) = ~*(DWORD*)(p2 + 0x18);  // a new object at X
+            *(u8**)(l2 + 8) = x;
+            u8* nch = RfFootprint(~*(DWORD*)(p1 + 0x14) ^ 0x10);
+            *(DWORD*)(nch + 0x18) = ~*(DWORD*)(p1 + 0x18);
+            *(u8**)(l1 + 8) = nch;
+            RfIns(qc, p2, 0, true);
+            RfIns(qa, p1, 0, true);
+            RfCut();
+            const DWORD* xv = RpTabFind(g_rpClone->kids, (DWORD)(uintptr_t)x);
+            if (!xv || k.rpKidsKept == kept0) printf("reused child address: entry %s, kept %ld\n", xv ? "kept" : "deleted", k.rpKidsKept - kept0);
+            assert(xv && k.rpKidsKept > kept0);
+            for (int i = 0; i < 300; i++) {  // batches re-chain the map: every live node needs its partner
+                RfStep();
+                if (RfRnd(5) == 0) RfCut();
+            }
+            RfCut();
+            if (k.rpDiverge != dv4 || k.rpEpochs != ep4) printf("reused child address: %ld divergences, %ld rebuilds\n", k.rpDiverge - dv4, k.rpEpochs - ep4);
+            assert(k.rpDiverge == dv4 && k.rpEpochs == ep4);
+            RfTeardown();
+            assert(g_rpBytes == 0 && k.rpFps == 0);
+            printf("replay 0.35.8: a reused live child address keeps its child table entry (kept %ld)\n", k.rpKidsKept - kept0);
+        }
         // (j) 0.32.8 (BP on 0.32.4: 6 lot mismatches, clone trees with fewer entries): a footprint held by two lots changes
         // a field the search reads (+0x34) while it is out of one lot, then goes back in; the clone's copy, held by the other
         // lot's FMEs, must take the record's state (0.32.4 reused it unchanged)
@@ -8359,10 +8400,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3154 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3155 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3154 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3155 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -8371,7 +8412,8 @@ static void TestP5() {
                   offsetof(Ts3nCounters, rpRebaseQSame) == 0x3138, "counters v70 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
-    assert(k.version == 71);
+    static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
+    assert(k.version == 72);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;

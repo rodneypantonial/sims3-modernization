@@ -1083,6 +1083,8 @@ rpc.exports = {
       if (c.readS32() >= 70) f.push('rpSoftReal', 'rpSoftFresh', 'rpSoftInFlight', ...n('rpRebaseWhy', 4), 'rpRebaseQSame');
       // v71 (0.35.6, docs/94 §21.21): P4 STARTs during a running job sharing the pending cut
       if (c.readS32() >= 71) f.push('p4Borrow', 'p4BorrowMiss', 'p4BorrowDirty');
+      // v72 (0.35.8, docs/94 §21.23): replay child table entries kept for a reused live child address
+      if (c.readS32() >= 72) f.push('rpKidsKept');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

@@ -147,10 +147,6 @@ static DWORD* RpTabFind(const RpTab& t, DWORD key) {
         if (!t.k[h]) return NULL;
     }
 }
-static void RpTabDel(RpTab& t, DWORD key) {
-    DWORD* v = RpTabFind(t, key);
-    if (v) t.k[v - t.v] = 1;
-}
 
 // --- footprint copies: one block per footprint and its children, header 16 bytes before the footprint ---
 struct RpFpHdr { u8* live; DWORD bytes, nKids, pad; };
@@ -368,12 +364,19 @@ static u8* RpFpCopyChild(const u8* live, u8* parCopy) {
     InterlockedIncrement(&ts3native_counters.rpFps);
     return g;
 }
-// children of a copy (list node +12 holds the live child) in or out of a live -> clone table
+// children of a copy (list node +12 holds the live child) in or out of a live -> clone table. Out only when the entry is this
+// copy's child (0.35.8, I-94-440): a live child freed after the copy was made and its address reused by a new child of
+// another parent (the 0x28-byte pool 0x1165B80) maps to that parent's copy now; retiring or freeing the old block deleted
+// that entry, and the new child's FMEs lost their clone partner ("clone copy: none", BP 0.35.6: 692 fresh soft misses)
 static void RpKids(RpTab& kids, const u8* fp, bool put) {
     if (!RpHasList(fp)) return;
     for (const u8* l = *(u8* const*)(fp + 0x24); l != fp + 0x24; l = *(u8* const*)l) {
         u8* ch = *(u8* const*)(l + 8);
-        if (put) RpTabPut(kids, *(const DWORD*)(l + 12), (DWORD)(uintptr_t)ch); else RpTabDel(kids, *(const DWORD*)(l + 12));
+        if (put) RpTabPut(kids, *(const DWORD*)(l + 12), (DWORD)(uintptr_t)ch);
+        else if (DWORD* v = RpTabFind(kids, *(const DWORD*)(l + 12))) {
+            if (*v == (DWORD)(uintptr_t)ch) kids.k[v - kids.v] = 1;
+            else ts3native_counters.rpKidsKept++;
+        }
         RpKids(kids, ch, put);
     }
 }

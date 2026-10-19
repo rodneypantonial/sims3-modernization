@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.35.7"
+#define TS3NATIVE_VERSION "0.35.8"
 
 typedef unsigned char u8;
 
@@ -1178,8 +1178,10 @@ struct Ts3nCounters {
     LONG p4Borrow;                   // +0x313C, START cuts shared with a pending cut (a job running; no sim wait, no new cut)
     LONG p4BorrowMiss;               // +0x3140, such STARTs with no pending cut to share: refused "nover"/"busy" as before
     LONG p4BorrowDirty;              // +0x3144, shadow acquires refused "mat"/"stale": a shadow on the same cut wrote clone lots
+    // v72 (0.35.8, docs/94 §21.23): replay child table entries kept because a reused live child address belongs to another copy
+    LONG rpKidsKept;                 // +0x3148, retire / GC of a block skipped a child entry another copy holds (I-94-440)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {71,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {72,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
