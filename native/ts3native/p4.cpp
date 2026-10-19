@@ -30,7 +30,15 @@ struct P4CloneProvider {
     DWORD (*cut)();                            // sim thread, async START: version of the cut (0 = none); §12.4.1 step 1
     int (*acquire)(DWORD ver, P4Clone* out);   // worker, before a clone run: -1 = ok, else a P4_AB_* reason (epoch, mat, ...)
     void (*release)(const P4Clone* c, LONG flags, const unsigned __int64* dirty, int nDirty);  // nDirty -1 = every lot
+    void (*drop)(DWORD ver);                   // worker: the job of cut `ver` ends its shadow without an acquire (0.33.1)
 };
+// refusal detail for the §13 record's "sub" (0.33.1, docs/94 §21.14): which check of the cut, the acquire or the shadow refused
+enum { PS_NONE, PS_BUSY, PS_OFF, PS_PORTAL, PS_NOCLONE, PS_P3, PS_COPY, PS_TIMEOUT, PS_STALE, PS_PASSED, PS_REPLACED, PS_MOVED,
+       PS_SHADOW, PS_N };
+static const char* const kPcSub[PS_N] = {"", "busy", "off", "portal", "noclone", "p3", "copy", "timeout", "stale", "passed",
+                                          "replaced", "moved", "shadow"};
+static int g_pcCutWhy;  // sim: the last cut's PS_* (0 = cut made)
+static int g_pcAcqWhy;  // worker: the last acquire's PS_*
 static const P4CloneProvider* g_p4Clone;  // NULL: unavailable (this build)
 // external linkage: unreferenced until P3-B calls it (no C4505)
 void P4SetCloneProvider(const P4CloneProvider* p) {
@@ -45,6 +53,9 @@ static int P4CloneAcquire(DWORD ver, P4Clone* out) {
 }
 static void P4CloneRelease(const P4Clone* c, LONG flags, const unsigned __int64* dirty, int nDirty) {
     if (g_p4Clone) g_p4Clone->release(c, flags, dirty, nDirty);
+}
+static void P4CloneDrop(DWORD ver) {
+    if (g_p4Clone && g_p4Clone->drop && ver) g_p4Clone->drop(ver);
 }
 
 // Hook for the private pools (docs/94 §16.6 P4 note; pools.cpp is a separate build): set these to switch the A*, goal and
@@ -184,7 +195,8 @@ static LONG P4PatchSites(const DWORD* at, u8* t1Tramp) {
 // --- per-job state (one route worker: one job in capture or shadow at a time) ---
 struct P4Path { DWORD type, status; unsigned __int64 obj; float len; int n0, nn; };
 struct P4Node { float x, y, z, seg; DWORD flags; };
-static const int kP4Paths = 16, kP4Nodes = 4096, kP4Doors = 128, kP4Dirty = 64;
+// 0.33.1: 16 paths / 128 doors refused 166 / 1 of 4,001 BP plans ("capture" / "door-over"): every capture refusal had 16 paths
+static const int kP4Paths = 64, kP4Nodes = 4096, kP4Doors = 512, kP4Dirty = 64;
 static const DWORD kP4OptSz = 0x80;  // the route options object (docs/94 §18.7)
 static const int kP4Fam = 9;  // D5 writer families: physics, terrain swap, destroy, lot index rebuild, events 0x0D-0x10, blend, lock keys, display level, portal ICs
 struct P4Ans { bool valid; u8 ok; int out1, out2, nPaths, nNodes; P4Path p[kP4Paths]; P4Node n[kP4Nodes]; };
@@ -192,6 +204,7 @@ struct P4Door { DWORD a[9]; DWORD eax; LONG used; };
 struct P4Job {
     LONG armed, seen;  // armed at START and claimed by the worker; seen = the live Route_PlanLocked was captured
     int kind, abort;   // abort: first P4_AB_* that voids the compare, -1 = none
+    int sub;           // PS_* detail of the refusal (0.33.1)
     int mode, nAsk;    // AsyncJob::p4 (1 shadow, 2 P5 take, 3 P5 take + verify); P5 door asks of this job's clone run
     DWORD seq, ver, epoch;
     unsigned short x87;
@@ -623,11 +636,13 @@ static u8 P4LivePlan(void* world, void* edx, int* outList, int* starts, int* goa
 static void P4OnStart(AsyncJob* j) {
     j->p4 = 0;
     j->p4Ver = 0;
+    j->p4Why = PS_NONE;
     if (!(ts3native_counters.snP4Ready & 1)) return;
     if (ts3native_counters.snP4Mode == 2) { P5OnStart(j); return; }
     if (++g_p4StartN % (DWORD)g_p4Every) return;
     j->p4 = 1;
     j->p4Ver = P4CloneCut();
+    j->p4Why = j->p4Ver ? PS_NONE : g_pcCutWhy;
     InterlockedIncrement(&ts3native_counters.snShadowArmed);
 }
 
@@ -642,6 +657,7 @@ static void P4LiveBegin(AsyncJob* j) {
     c.mode = j->p4;
     c.nAsk = 0;
     c.abort = -1;
+    c.sub = j->p4Why;
     c.seq = j->seq;
     c.ver = j->p4Ver;
     c.x87 = j->x87;
@@ -941,6 +957,8 @@ static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     for (int i = 0, n = P4TieN(c.starts, c.goals); i < n; i++) P4Put(i ? ",%d" : "%d", i);
     P4Put("],\"refused\":");
     if (refused) P4Put("\"%s\"", refused); else P4Put("null");
+    if (refused && c.sub > PS_NONE && c.sub < PS_N && (!strcmp(refused, "nover") || !strcmp(refused, "mat") || !strcmp(refused, "epoch")))
+        P4Put(",\"sub\":\"%s\"", kPcSub[c.sub]);
     P4Put(",\"stale\":false,\"nr\":%ld,\"m2\":%d,\"gameUs\":%ld,\"jobUs\":%ld,\"game\":", nr, c.mode >= 2, c.gameUs, c.jobUs);
     P4PutAns(g_p4Live);
     P4Put(",\"copy\":");
@@ -963,18 +981,20 @@ static void P4Shadow() {
     for (int i = 0; i < kJobs; i++)
         if (g_jobs[i].state == J_QUEUED) {  // the shadow never delays a live job's start
             InterlockedIncrement(&k.snShadowBusy);
+            P4CloneDrop(c.ver);
             P4JobFree(c);
             return;
         }
     if (!c.seen) {  // the IC returned before Route_PlanLocked (no goal, early out): nothing to compare, no record
         InterlockedIncrement(&k.snAbort[P4_AB_CAPTURE]);
+        P4CloneDrop(c.ver);
         P4JobFree(c);
         return;
     }
     int why = c.abort;
     InterlockedExchangeAdd(&k.snLiveUs, c.gameUs);
     if (why < 0 && !(k.snP4Ready & 1)) why = P4_AB_OTHER;
-    if (why < 0 && (k.rtClosing || k.rtBusy || c.epoch != (DWORD)g_spEpoch)) why = P4_AB_EPOCH;
+    if (why < 0 && (k.rtClosing || k.rtBusy || c.epoch != (DWORD)g_spEpoch)) why = P4_AB_EPOCH, c.sub = PS_SHADOW;
     if (why < 0 && !((g_p4Kinds >> (c.kind & 3)) & 1)) why = P4_AB_UNSUP;
     if (why < 0 && P4Cold()) why = P4_AB_COLD;
     P4Clone cl = {};
@@ -982,10 +1002,11 @@ static void P4Shadow() {
     if (why < 0) {
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
+        g_pcAcqWhy = PS_NONE;
         const int r = P4CloneAcquire(c.ver, &cl);
         InterlockedExchangeAdd(&k.snMatUs, UsSince(t0));
-        if (r >= 0) why = r; else have = true;
-    }
+        if (r >= 0) { why = r; if (g_pcAcqWhy) c.sub = g_pcAcqWhy; } else have = true;
+    } else P4CloneDrop(c.ver);  // refused before the acquire: the hold moves on to the next job's cut
     LONG rel = 0;
     if (have) {
         int head[4];

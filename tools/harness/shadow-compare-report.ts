@@ -9,6 +9,8 @@
 //     "start": [x, y, z], "goal": [x, y, z],        request: first start record, game's chosen goal record
 //     "tie": [0, 3],                                 goal indices of the job's tie set (docs/99 §4.1), [] or absent = no tie
 //     "refused": null | "option" | "kind" | "lot" | "epoch" | "<reason>",   set = M4, no copy answer
+//     "sub": "busy",                                 ts3native 0.33.1, nover / mat / epoch only: the check that refused (busy, off,
+//                                                    portal, noclone, p3, copy, timeout, stale, passed, replaced, moved, shadow)
 //     "stale": false,                                a dirty mark for a lot on the path arrived after the cut = M5
 //     "nr": 0,                                       v2 (docs/94 §17.4 D5): bits of the non-routing writer families that
 //                                                    changed in the window and the plan read (1 physics, 2 terrain swap,
@@ -32,7 +34,7 @@ type Path = { type: string; obj: string; len: number; o58?: string[]; nodes: Nod
 type Answer = { mType: number; status: number; startIdx: number; goalIdx: number; paths: Path[] };
 export type Rec = {
   v: number; plan: number; ic: string; world: string; search: 'G' | 'R'; epoch?: number; ver?: number;
-  start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; stale?: boolean; nr?: number; m2?: number;
+  start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; sub?: string; stale?: boolean; nr?: number; m2?: number;
   gameUs: number; jobUs: number; game: Answer; copy: Answer | null;
 };
 export type Cls = 'M0' | 'M1' | 'M2' | 'M3' | 'M4' | 'M5';
@@ -156,6 +158,10 @@ export function report(recs: Rec[], first = 10, minCompares = 10000) {
       `${ms(v.gameUs)} (p50 ${v.p.job50}/${v.p.game50} us, p95 ${v.p.job95}/${v.p.game95} us)`);
     out(`  G4 ${v.verdict}${v.reasons.length ? ': ' + v.reasons.join('; ') : ''}`);
   }
+  // M4 by refusal (and its 0.33.1 sub-check), most first: what to raise next for G4's M4 < 5%
+  const m4 = new Map<string, number>();
+  for (const r of recs) if (r.refused || !r.copy) { const key = (r.refused ?? 'no copy') + (r.sub ? '/' + r.sub : ''); m4.set(key, (m4.get(key) ?? 0) + 1); }
+  if (m4.size) out(`M4 by refusal: ${[...m4].sort((a, b) => b[1] - a[1]).map(([k2, v]) => `${k2} ${v}`).join(', ')}`);
   // v3 m2 (docs/94 §22): P5 verify jobs; their copy answer is what Mode=2 takes on the jobs it does not verify
   const m2 = recs.filter(r => r.m2);
   if (m2.length) {

@@ -7332,6 +7332,115 @@ static void PcSetup(DWORD seed) {
     assert(g_rpClone && g_rpClone->nLots == g_rf.nLots);
 }
 
+// 0.33.1 (docs/94 §21.14), on PcSetup's world with the replay clone provider registered:
+// (a) two cut slots: with Mode=1 the next START's cut goes to the other slot and the hold stays on the older cut until its
+//     shadow ends (release or drop); an older hold past kPcPendMs is replaced as before ("epoch", sub "replaced" / "passed")
+// (b) soft resync: an unrecorded footprint swap on a lot-0 FME, then a lot-1 change: the batch's map resync misses the lot-0
+//     node, lot 0 is forced, the clone is stale (acquire refused "mat", sub "stale"), no rebuild; the next cut rebases lot 0
+static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG mode = k.snP4Mode;
+    k.snP4Mode = 1;
+    AsyncJob a = {}, b = {};
+    a.kind = b.kind = 1;
+    P4OnStart(&a);
+    P4OnStart(&b);  // every cut pushes SYNC / AUDIT records: b's version is newer
+    assert(a.p4Ver && b.p4Ver && a.p4Ver != b.p4Ver && g_rpHoldAt == a.p4Ver && g_pcHoldNext == b.p4Ver);
+    P4Clone ca = {}, cb = {};
+    assert(PcAcquire(a.p4Ver, &ca) < 0);  // the older cut: the consumer stopped at it
+    PcRelease(&ca, 0, NULL, 0);
+    assert(g_rpHoldAt == b.p4Ver && !g_pcHoldNext);
+    assert(PcAcquire(b.p4Ver, &cb) < 0);
+    PcRelease(&cb, 0, NULL, 0);
+    assert(!g_rpHoldAt && !g_pcHoldNext);
+    P4OnStart(&a);
+    P4OnStart(&b);
+    PcDrop(a.p4Ver);  // a shadow that ends without an acquire (busy, refused before it) moves the hold on
+    assert(g_rpHoldAt == b.p4Ver && !g_pcHoldNext);
+    PcDrop(b.p4Ver);
+    assert(!g_rpHoldAt);
+    P4OnStart(&a);
+    for (int i = 0; i < 2; i++) if (g_pcCuts[i].ver == a.p4Ver) g_pcCuts[i].tick -= kPcPendMs + 1;  // its job never got to the shadow
+    P4OnStart(&b);
+    assert(g_rpHoldAt == b.p4Ver && !g_pcHoldNext);
+    assert(PcAcquire(a.p4Ver, &ca) == P4_AB_EPOCH && g_pcAcqWhy == PS_PASSED);
+    assert(PcAcquire(b.p4Ver, &cb) < 0);
+    PcRelease(&cb, 0, NULL, 0);
+    // (b)
+    const LONG ep = k.rpEpochs, dv = k.rpDiverge, st = k.snPcRefused[7], m0 = k.snM[0];
+    u8* m = g_rf.m;
+    u8* f = NULL;
+    for (DWORD i = 0; !f && i < *(DWORD*)(m + 8); i++)
+        for (u8* nd = (u8*)(uintptr_t)(*(DWORD**)(m + 4))[i]; nd && !f; nd = RpP(nd + 0x10)) {
+            u8* fme = RpP(nd + 8);
+            const u8* fp = fme ? RpP(fme + 8) : NULL;
+            if (!fp || RpIsChild(fp)) continue;
+            for (u8** qp = *(u8***)(g_rf.lots[0] + 0x10 + 0x74); qp < *(u8***)(g_rf.lots[0] + 0x10 + 0x78); qp++)
+                if (*qp == RpP(fme + 0xC)) f = fme;
+        }
+    assert(f);
+    u8* old = RpP(f + 8);
+    u8* nf = RfFootprint(*(DWORD*)(old + 0x14));
+    *(DWORD*)(nf + 0x18) = *(DWORD*)(old + 0x18), *(DWORD*)(nf + 0x34) = *(DWORD*)(old + 0x34);
+    (*(LONG*)(old + 8))--, (*(LONG*)(nf + 8))++;
+    *(u8**)(f + 8) = nf;  // no record, no lot signature change: the clone keeps the old footprint's copy on this node
+    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x10;  // lot 1's portal list (an IC): its signature moves, a batch rebases it
+    const char* r = PcRunJob(0, list, s, g, opts);
+    assert(strstr(r, "\"refused\":\"mat\"") && strstr(r, "\"sub\":\"stale\"") && k.snPcRefused[7] == st + 1);
+    assert(k.rpDiverge == dv + 1 && k.rpEpochs == ep && g_rpStale && !g_rpNeedEpoch);
+    r = PcRunJob(0, list, s, g, opts);  // lot 0 forced into this cut's batch: the map resyncs, the clone answers again
+    assert(strstr(r, "\"refused\":null") && k.snM[0] == m0 + 1 && !g_rpStale && k.rpEpochs == ep && k.rpDiverge == dv + 1);
+    k.snP4Mode = mode;
+    printf("P4 0.33.1: two cut slots (older hold kept until its shadow ends, dropped shadows move it on, stale holds replaced); "
+           "soft map resync (lot forced, clone stale, no rebuild, next cut compares M0)\n");
+}
+
+// 0.33.1: the grid copy's records own their polygon sets (both levels private; 0.32.8 fault at 0x7CDAA8 read a freed one)
+static void TestPcGridPoly() {
+    static u8 P[0x110], cell[32];
+    static DWORD bk[2];
+    static __declspec(align(16)) u8 rec[2][0x50];
+    static float pts[2][2][6];
+    static u8 polys[2][2][16];
+    memset(P, 0, sizeof(P)), memset(cell, 0, sizeof(cell)), memset(rec, 0, sizeof(rec));
+    for (int r = 0; r < 2; r++) {
+        for (int p = 0; p < 2; p++) {
+            for (int i = 0; i < 6; i++) pts[r][p][i] = (float)(r * 100 + p * 10 + i);
+            *(float**)polys[r][p] = pts[r][p], *(float**)(polys[r][p] + 4) = *(float**)(polys[r][p] + 8) = pts[r][p] + 6;
+            *(DWORD*)(polys[r][p] + 12) = 0xA110C;
+        }
+        *(u8**)(rec[r] + 8) = polys[r][0], *(u8**)(rec[r] + 0xC) = *(u8**)(rec[r] + 0x10) = polys[r][0] + 32;
+        *(DWORD*)(rec[r] + 0x38) = 0x1000 + r;
+    }
+    *(u8**)(rec[0] + 0x48) = rec[1];
+    bk[0] = (DWORD)(uintptr_t)rec[0], bk[1] = 0xFFFFFFFF;
+    *(DWORD**)(cell + 4) = bk, *(DWORD*)(cell + 8) = 1;
+    *(u8**)(P + 0xDC) = cell, *(u8**)(P + 0xE0) = cell + 32;
+    PcGrid* gr = PcGridCopy(P);
+    assert(gr && gr->nCells == 1);
+    float want[2][2][6];
+    memcpy(want, pts, sizeof(pts));
+    memset(pts, 0xCC, sizeof(pts)), memset(polys, 0, sizeof(polys));  // the sim freed and reused the live sets after the cut
+    const u8* c = (const u8*)(uintptr_t)(*(DWORD**)(gr->cells + 4))[0];
+    for (int r = 0; r < 2; r++, c = RpP(c + 0x48)) {
+        assert(c && c != rec[r] && RpD(c + 0x38) == 0x1000 + (DWORD)r);
+        const u8* pb = RpP(c + 8);
+        assert(pb && pb != polys[r][0] && RpP(c + 0xC) == pb + 32 && RpP(c + 0x10) == pb + 32);
+        for (int p = 0; p < 2; p++) {
+            const float* v = (const float*)RpP(pb + p * 16);
+            assert(v && v != pts[r][p] && RpP(pb + p * 16 + 4) == (const u8*)(v + 6) && RpD(pb + p * 16 + 12) == 0xA110C);
+            assert(!memcmp(v, want[r][p], sizeof(want[r][p])));
+        }
+    }
+    assert(!c);
+    PcGridRel(gr);
+    // a broken set (end before begin) fails the copy: the cut is refused, never a half-live copy
+    memcpy(pts, want, sizeof(pts));
+    *(u8**)(rec[1] + 0xC) = polys[1][0] - 16;
+    assert(!PcGridCopy(P));
+    printf("P4 0.33.1: grid records' polygon sets deep-copied (live freed after the cut: copy intact); a broken set refuses the copy\n");
+}
+
 static void TestP4() {
     Ts3nCounters& k = ts3native_counters;
     // T1-T4 on dummies: bytes checked first (all or nothing), then each thunk by thread state
@@ -7672,6 +7781,7 @@ static void TestP4() {
         P4SetCloneProvider(&kPcProvider);
         g_planOrig = (PlanLockedFn)PcFakePlan;
         const LONG c0 = k.snM[0], c1 = k.snM[1], c3 = k.snM[3], acq = k.snPcAcquired, cuts = k.snPcCuts;
+        TestPcGridPoly();
         PcSetup(31);
         const char* r0 = PcRunJob(0, list, s, g, opts);  // unchanged world: M0
         assert(strstr(r0, "\"refused\":null") && !strstr(r0, "\"ver\":0,") && k.snM[0] == c0 + 1 && k.snPcAcquired == acq + 1 && k.snPcCuts == cuts + 1);
@@ -7705,7 +7815,7 @@ static void TestP4() {
             *(DWORD**)(g0 + 0x54) = pendAdd, *(DWORD**)(g0 + 0x58) = pendAdd + 1;
             const LONG pc = k.snPcPortalPend[0], pa = k.snPcPortalPend[1];
             const char* rp = PcRunJob(0, list, s, g, opts);
-            assert(strstr(rp, "\"refused\":\"nover\"") && k.snPcPortalPend[0] == pc + 1);
+            assert(strstr(rp, "\"refused\":\"nover\"") && strstr(rp, "\"sub\":\"portal\"") && k.snPcPortalPend[0] == pc + 1);
             *(DWORD*)(g0 + 0x54) = sb, *(DWORD*)(g0 + 0x58) = se;
             rp = PcRunJob(0, list, s, g, opts);  // settled: the lot is rebased to the empty vector again
             assert(strstr(rp, "\"refused\":null") && k.snPcPortalPend[0] == pc + 1);
@@ -7713,7 +7823,7 @@ static void TestP4() {
             const DWORD ce = RpD(cg + 0x68);
             *(DWORD*)(cg + 0x68) = RpD(cg + 0x64) + 8;
             rp = PcRunJob(0, list, s, g, opts);
-            assert(strstr(rp, "\"refused\":\"mat\"") && k.snPcPortalPend[1] == pa + 1);
+            assert(strstr(rp, "\"refused\":\"mat\"") && strstr(rp, "\"sub\":\"portal\"") && k.snPcPortalPend[1] == pa + 1);
             *(DWORD*)(cg + 0x68) = ce;
         }
         // a held cut the worker never acquires expires; an older cut is refused "epoch"
@@ -7725,6 +7835,7 @@ static void TestP4() {
         P4Clone cl = {};
         assert(v1 && j.p4Ver && v1 != j.p4Ver && PcAcquire(v1, &cl) == P4_AB_EPOCH);  // the second cut replaced the first
         g_rpHoldAt = 0;
+        TestPcTwoSlots(list, s, g, opts);
         RfTeardown();
         g_p4Variant = 0;
         g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.33.0"
+#define TS3NATIVE_VERSION "0.33.1"
 
 typedef unsigned char u8;
 
@@ -1005,7 +1005,8 @@ struct Ts3nCounters {
     LONG snPcCutUs;                  // +0x2A5C, sim time in those cuts (prepare + P3 cut + snapshot, summed)
     LONG snPcCutMaxUs;               // +0x2A60
     LONG snPcRefused[8];             // +0x2A64, 0 cut: busy / no world / lock; 1 cut: no version; 2 acquire: no clone; 3 an older
-                                     //   cut or the consumer passed it; 4 wait timeout; 5 epoch or active lot moved; 6 copy failed
+                                     //   cut or the consumer passed it; 4 wait timeout; 5 epoch or active lot moved; 6 copy failed;
+                                     //   7 (0.33.1) clone stale: a lot the consumer forced after a failed map resync not rebased yet
     LONG snPcAcquired;               // +0x2A84, working copies handed out
     LONG snPcMatUs;                  // +0x2A88, worker time building them (summed)
     LONG snPcPending;                // +0x2A8C, ApplyPendingUpdates run at a START (§8.5 step 3)
@@ -1400,6 +1401,7 @@ struct AsyncJob {
     LONG us;           // worker time of the IC call
     LONG p4;           // P4 (p4.cpp): 1 = armed for a shadow at START; P5 (p5.cpp): 2 = take the clone answer, 3 = also verify
     DWORD p4Ver;       // P4: the clone version cut at START (0 = none)
+    int p4Why;         // P4: PS_* why the cut was refused (p4.cpp, 0.33.1)
 };
 static const int kJobs = 8;
 static const DWORD kDoneKeepMs = 5000;  // a Sim collects within a tick or two; older results lost their caller (reset)
