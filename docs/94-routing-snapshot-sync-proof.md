@@ -2458,7 +2458,7 @@ Not a per-request fallback: a verify M2/M3 (the game's answer is already the one
 
 ### 22.4 Not built, and why
 
-1. **The live `+0x918` stays held through the clone run.** A10's `ServeAsync` holds it for the whole job; `P5Plan` runs inside it. So P5 as built removes the game's search from the job, not the job's lock. Dropping the lock around the clone run (§12.5's "no live `+0x918` held") is a separate step, **P5b**, blocked by A10's job-live invariant (I-94-287): `g_async.state == A_RUNNING` means "the worker holds the lock" to every closure. Keeping `A_RUNNING` while the lock is released lets the sim own `+0x918` inside a job, which `RtWaitJob` reads as "the worker is outside its job body" and lets destroys through while the worker's IC frame is suspended; setting `A_IDLE` instead lets every destroy, save and gate run with no wait at all under that frame. P5b needs: what the IC frame holds across `Route_PlanLocked` (start points, goal records, the Sim), docs/88 design G (§17.4 D6: park a reference instead of waiting), and a reacquire that cannot deadlock against a sim holder waiting for the job. Estimate in §22.8.
+1. **The live `+0x918` stays held through the clone run.** A10's `ServeAsync` holds it for the whole job; `P5Plan` runs inside it. So P5 as built removes the game's search from the job, not the job's lock. Dropping the lock around the clone run (§12.5's "no live `+0x918` held") is a separate step, **P5b**, blocked by A10's job-live invariant (I-94-287): `g_async.state == A_RUNNING` means "the worker holds the lock" to every closure. Keeping `A_RUNNING` while the lock is released lets the sim own `+0x918` inside a job, which `RtWaitJob` reads as "the worker is outside its job body" and lets destroys through while the worker's IC frame is suspended; setting `A_IDLE` instead lets every destroy, save and gate run with no wait at all under that frame. P5b needs: what the IC frame holds across `Route_PlanLocked` (start points, goal records, the Sim), docs/88 design G (§17.4 D6: park a reference instead of waiting), and a reacquire that cannot deadlock against a sim holder waiting for the job. Estimate in §22.8. **Update 0.34.0:** the steering slice is built (§22.9): `A_RUNNING` is kept, and the lock is lent only to the sim's steering calls, so no destroy or job wait changes.
 2. **L1** (the 10 EA image GUIDs) is not built: log only under (b) (§19.2) and it needs a managed class lookup; it comes with docs/104's guard for option (a).
 3. **Staleness by lot.** The clone answers the world as of the START cut; routing writes between START and the job are not refused, only counted (`m2Stale`, I-94-285). A10 has the same kind of skew (START to collect); a sync plan at the IC call would have seen the START state.
 4. **E1 and E2 of docs/93 §5** run only in the game's own plan: pending routing updates are applied at the cut (§21.1), later ones by the next sim plan; the one-byte E2 write lands on W' (§21.13) [inferred harmless, reader not traced].
@@ -2494,4 +2494,76 @@ Not a per-request fallback: a verify M2/M3 (the game's answer is already the one
 | `snap-p5` clean night + reading the two reports | ~0.5 + 1 clean night |
 | Fix rounds after the first run | ~1-3 |
 | G5 in-load A/B (BP, IP) + reading | ~0.5 + 1 clean night |
-| P5b: release `+0x918` around the clone run (IC frame audit, design G of docs/88, a reacquire that cannot deadlock, selftests) | ~4-7 [inferred] + 1 clean night |
+| P5b: release `+0x918` around the clone run (IC frame audit, design G of docs/88, a reacquire that cannot deadlock, selftests) | ~4-7 [inferred] + 1 clean night; the steering slice is built in 0.34.0 (§22.9, ~4.5 h) |
+
+### 22.9 P5b: `+0x918` lent to the sim's steering during the clone run (0.34.0, counters v62)
+
+> **Changes 2026-10-19:** new subsection (numbered 22.9 because §22.5 to §22.8 already exist). Build only; the game was not run and no asi is parked. Code: `native/ts3native/p5b.cpp` (new), `p5b-test.h` (new, `TestP5b`), hooks in `p5.cpp` (`P5Plan` around `P4RunClone`, `ApplyP5`), `p4.cpp` (`P4Abort`, the `Mode=2` branch of `P4DoorEnter`), `ts3native.cpp` (`LockAcquireAsync`, counters v62, include), `selftest.cpp` (`TestP5` layout line, include, call), `ts3native.ini` (`ReleaseLock`), `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts` (P5b line), `profile-world.ts` (switch `routesnaprel`), `queues/snap-p5b.json` (new). Ledger docs/51 §121 (I-94-340 to I-94-346). Offline only.
+
+This is the smallest safe slice of the P5b step of §22.4 item 1. It does not change A10's job-live invariant. It hands the routing lock to one known, bounded caller (the steering pair) while the worker runs only on the clone.
+
+#### 22.9.1 What is built [verified offline]
+
+Switch `[RouteSnap] ReleaseLock=1` (default 0), only with `Mode=2`; needs `[RouteGate] Enabled=1 Sites=1 Enforce=1` (the gate's `Lock_Release` trampoline and the two `RT_STEER` frames), else `FAIL route snapshot P5b` and P5 as before. Runtime switch `p5bRelease` (`--ab routesnaprel`).
+
+| Part | What it does | Counters (v62) |
+|---|---|---|
+| Lend (worker, `P5Plan` after the clone acquire, before `P4RunClone`) | taken jobs only (a verify job keeps the hold: G4 compares against the held run). Checks that the lock is the job's (`g_async.lock`, `g_rgLock`, `A_RUNNING`), that the worker owns the CRITICAL_SECTION and that its recursion count equals the game's own count at `+0x20` (1 to 16). Then publishes `g_p5bWin`, waits up to 200 us until no disallowed acquire is inside the game's `Lock_Acquire` (else no window: such a waiter would get the lock the moment the worker lets go), and releases every level with the game's `Lock_Release`. `rgOwnerTid` is cleared | `p5bWins`, `p5bRefused[4]` (switch or verify, owner or count, waiter, other), `p5bRecMax` |
+| Admission (`P5bLock`, every game `Lock_Acquire` call in `LockAcquireAsync`) | while lent, only two kinds of acquire reach the real lock: a recursive acquire of the current holder, and the sim thread inside an `RT_STEER` frame (`0x82EDB0` / `0x82F0B0`, `t_steerRet` set) outside a gate wait (`t_waitKey`) and outside a job callback (`g_inInvoke`). Every other acquire sees the worker's hold, as before: a try fails (-2), a wait sleeps until the window closes and then goes on as today (for the owner: the pump loop until the job ends). Disallowed callers count themselves in `g_p5bIn` before they read `g_p5bWin` (Dekker with the lend step, as `g_rgOffSimOpen` with `ServeAsync`) | `p5bSimAcq` (outermost acquires granted while lent), `p5bHeldOut` |
+| Retake (worker) | the lock back, all levels, with tries in a loop (`SwitchToThread`, a log line every 2 s naming the owner), then `rgOwnerTid` = worker and `g_p5bWin` = 0. The window closes only after the worker owns the lock again, so no disallowed acquirer can slip into the gap. Three places: after `P4RunClone` (before the post-run checks, the answer move and any fallback plan); before a `Mode=2` door ask (`P4DoorEnter`; lent again after the ask); at any tripwire (`P4Abort`: managed call, world event, live `+0x918` acquire, lazy stop; not lent again in that run) | `p5bWinUs`, `p5bRetakeUs`, `p5bRetakeMaxUs`, `p5bRetakeAsk`, `p5bRetakeTrip`, `p5bWatchdog` |
+
+Shared lines touched outside the new files: `p4.cpp` 3 lines (`P5bAbort()` first in `P4Abort`; `P5bAsk(true)` before the pools leave and `P5bAsk(false)` after they re-enter in the `Mode=2` ask branch), `p5.cpp` 8 lines (3 forward declarations, `P5bBegin` / `P5bEnd` around `P4RunClone`, `ApplyP5b` at the end of `ApplyP5`, the header comment), `ts3native.cpp` (5 `g_lockOrig` calls in `LockAcquireAsync` now `P5bLock`, 3 forward declarations, the v62 fields, version, include), `selftest.cpp` (`TestP5`'s layout line now 3098 int32 and v62, one include, one call).
+
+#### 22.9.2 Why A10's assumptions still hold [verified in our source unless marked]
+
+A10's invariant is "`A_RUNNING` = the worker holds the job's lock" (I-94-287). P5b keeps the first half and narrows the second:
+
+1. **`g_async.state` stays `A_RUNNING` for the whole job.** Every closure that waits for a job keeps waiting, unchanged: destroys (closure #4, `RtWaitJob`), saves, BuildRoutingData, lot saves, travel and quit drains, D drains (`WaitAsyncDone`), the collect (`WaitJobDone`), a sync plan on the owner (`RunPlan`), the D2 writers (`RtWaitJob` or their gate wait). So no object the suspended IC frame holds is destroyed or freed while the lock is lent, and no world closes under it. docs/88 design G (park a reference, destroy now) is **not needed** for this slice, because no destroy runs early. It stays the way to let destroys through (§22.9.4).
+2. **Who can hold the lock while it is lent: only a steering call.** Its `+0x918` closure has no managed call, remote call, world event or object destroy within 5 hops, and its events fire after it releases the lock (docs/83 §1, docs/82 §1, [verified there]). It waits for no job, so it always returns the lock. Neither of A10's two hazards can arise: the sim never owns the lock while it waits for the job, and no destroy runs because the sim holds the lock (`RtWaitJob`'s owner shortcut needs the sim to hold `+0x918` at a destroy; steering does not destroy [inferred from the same closure], I-94-342).
+3. **No deadlock at the retake.** The worker waits only for a steering holder. That holder waits for nothing the worker holds at a retake point: after the clone run the worker holds only `g_rpUse` (ours), and steering takes none of our locks. The replay consumer cannot be inside its `+0x918` try, because it needs `g_rpUse` first. Other threads' blocking waits refuse the window (`p5bRefused[2]`). One case remains open [inferred, I-94-343]: a tripwire retake inside clone-run code that holds a game lock which steering also takes (footprint registry `0x11D9068`, `0x11D8F90`, `X+0xA0`, docs/82 §1). That would be a lock-order inversion. The livelock tripwire has been 0 in every P4 run so far, and the watchdog line names the holder.
+4. **The suspended frame reads nothing that the steering call could free.** Start and goal records are plain 64-byte values (I-94-101). The route is AddRef'd by the IC (a10.cpp header). The options object belongs to the route. Steering writes the lot quadtree's query counter (balanced), the deferred flush (only when no pin is held), footprint refcounts (balanced) and polygon caches (docs/81 §1, docs/82 §1). The clone run reads none of these: it reads the copy, exactly as P4's shadow already does with the lock free and the whole sim running (§21). The frame resumes under the lock and reads the world as a sync plan would after a steering call [inferred, I-94-341].
+5. **Door asks and tripwires run under the job's hold.** The ask's managed call goes to the sim, and the sim's callbacks borrow the job's hold (the H6 borrow rule). Nested plans served in `Proxy` take the lock recursively on the worker. Both assume that the worker holds the lock, so the worker takes it back first.
+6. **H2 and the gates.** No job starts during a window (this job is running), so `[LocoWindow]`'s "no queued start inside `Locomotion_Update`" and the `g_rgOffSimOpen` start rule are untouched. Gate entries other than steering keep their `+0x918` wait. With `[SteerRO]` on, steering during a job already runs read-only without `+0x918`, so P5b helps only the calls that fall back (gains do not add).
+
+#### 22.9.3 Offline proof (`TestP5b`, selftest)
+
+The test thread is the sim (the jobs' owner) and a second thread is the route worker. The worker runs each `ReplanFromPosition` job the way `ServeAsync` does: the job's hold, `A_RUNNING`, `PlanLockedHook -> P4LivePlan -> P5Plan`, then the IC's tail under the hold again. `+0x918` is a real CRITICAL_SECTION in a fake routing world, with the game's count at `+0x20`. Each fake clone run spins 3 ms, asks one door through `P4DoorStub` and spins 3 ms. During each job the sim makes steering calls (`t_steerRet` set, `LockAcquireHook`, a nested acquire, a plain +1/-1 counter and a cache freed and allocated again), tries without a steering frame, gate waits, and one destroy of the object the job's IC frame holds. That object is a page the worker reads after `Route_PlanLocked`; the destroy runs `RtWaitJob`, then `VirtualFree`, so a use after free faults the test. Every 8th lent job's clone run takes the live lock (the livelock tripwire).
+
+Results (one build run; ranges over 12 recorded runs):
+
+| Check | 40 jobs held (`p5bRelease` 0) | 160 jobs lent |
+|---|---|---|
+| steering calls started inside a job body that got the lock inside it | 0 of 21 (0 in every run) | 654 of 676 (85-97% over the runs) |
+| their mean wait | 5.95 ms (until the job ends) | 0.23 ms (0.19-0.94) |
+| lock lent / job body time | 0 | 93.2% (93.1-93.3%) |
+| a non-steering holder, or a steering holder without a window, during a job body | 0 | 0 |
+| destroys of the frame's object | all waited for the job | all waited (34 started while lent); 0 faults |
+| answers (§13 answer JSON of the route's list) | equal to the first | equal to the first: 180 taken; 20 livelock tripwires retaken and answered by the game's plan |
+| door asks | 200, every one with the worker owning the lock and the window closed | (same) |
+| hangs | none (5 s watchdog per job) | none |
+
+Also covered: refusals for the switch off, a verify job, no job, not the owner, and a waiter in flight; a recursive hold of 2 lent and both levels taken back; a try without a steering frame refused while lent.
+
+Other checks: `build.cmd` selftest ok. Of 12 more runs on this base, 10 passed and 2 stopped in `TestPcThreaded` (hang at job 0, `selftest.cpp` 7490), which runs before `TestP5b`. That is the 0.33.2 flake that master's 0.33.3 fixed (`cff7b2f`, recycled `g_rpEvent` handle). With that commit's `selftest.cpp` diff applied on top (not committed here), the build run and 10 of 10 more runs passed. `TestP5b` passed in all 23 runs that reached it. steerro-test seeds 1 and 2 x 3000: ok, 0 WARNING. `node tools/hook-sites.ts --check`: 451 addresses, 0 not in docs/68 (P5b hooks no new site; it calls the game's `Lock_Acquire` / `Lock_Release` through the existing trampolines). `snap-audit-report.ts --self-check` ok, `node --check tools/probe/agent.js` ok, `queue.ts queues/snap-p5b.json --dry-run` ok.
+
+#### 22.9.4 What remains (not built)
+
+1. **Wider admission.** Read-only gate leaves (`LotTable_Contains` site 12, lot-table hits at gate 0, docs/86, docs/90) and the sim-thread quadtree readers. Each needs its closure shown free of destroys, job waits and writes that the frame reads; then add it to `P5bAllowed`.
+2. **Destroys while lent:** docs/88 design G (park one reference with `FindByIdAddRef`, destroy now, release at a no-job IC point). Gain cap 8.8 ms/s BP. With G, `RtWaitJob` could let the sim through during a window instead of waiting for the whole job.
+3. **Sync plans and G10-C frames on the sim during a window** still wait. Admitting them needs the shared lot-planner and goal-step state the frame consumed before `Route_PlanLocked` (docs/87) to be private or re-checked after the retake.
+4. **Verify jobs** keep the hold. Lending there too would move the G4 baseline, so it waits for G5.
+5. **Live-only facts:** that the game's count at `+0x20` equals the CRITICAL_SECTION's recursion count on every lend (`p5bRefused[1]` = 0, I-94-340), and the steering share of the sim's waits during P5 jobs (docs/81 §6 put steering at 2-7 ms/s). The livelock and lock-order risk of item 3 in §22.9.2 is read from `p5bRetakeTrip` / `p5bWatchdog`.
+
+#### 22.9.5 Run and the G5 plan
+
+1. After `snap-p5.json` has passed (P5 correctness first): park the build as `game-copy/ts3native.asi.snap0340`, then **one clean night** of `node tools/harness/queue.ts tools/harness/queues/snap-p5b.json` (BP + IP, 10 min, `ReleaseLock=1`). Pass: no crash or hang, no `P5b: worker waited` line, `p5bWins` > 0, `p5bRefused[1]` 0, `p5bWatchdog` 0, `p5bSimAcq` > 0, verify M2/M3 0, Mode=2 still on (snap-audit-report P5 and P5b lines).
+2. **G5 for P5b**, in one load with `--ab routesnaprel` (switch `p5bRelease`, ABBA slices, seed 12345, BP and IP, clean night, machine load line ok). Pass: it/s with the switch on ≥ off − 2%, the sim's keyed waits at the steering keys (`blockKey` `0x82EDB0` / `0x82F0B0` callers, `wait-ab.ts`) lower with it on, 0 new sim-thread waits, verify M2/M3 0, `p5bWatchdog` 0. Expected [inferred]: the steering share of the waits during P5 jobs moves (docs/81 cap ~6-7 ms/s BP for all jobs; only ReplanFromPosition jobs lend here, so less). The `routesnap` A/B of §22.7 stays the P5-vs-A10 comparison.
+3. Then widen admission (§22.9.4 items 1-2) by what G5 shows as the next closer.
+
+| Work | Hours |
+|---|---|
+| This slice (p5b.cpp, hooks, counters v62, threaded selftest, report line, switch, queue, docs) | ~4.5 |
+| `snap-p5b` clean night + reading | ~0.5 + 1 clean night |
+| G5 A/B for P5b + reading | ~0.5 + 1 clean night |
+| Admission for read-only gate leaves (closure read, selftest) | ~2-3 [inferred] |
+| docs/88 design G in the window | ~3-5 [inferred] + 1 clean night |

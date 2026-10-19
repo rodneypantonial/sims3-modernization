@@ -87,7 +87,15 @@ export function p5Report(before: Counters, after: Counters, out: (s: string) => 
     `${(wait / 1000).toFixed(1)} ms of ${(job / 1000).toFixed(1)} ms clone run time (${job ? (wait / job).toFixed(2) : '0.00'}; > 0.50 = build the ` +
     `evaluator (a), docs/94 §19.1)`);
   out(`  cuts with replay records after them ${d('m2Stale')} (${d('m2StaleRecs')} records); tripwires ${d('m2Trips')}; ModGuard L2 bits ${a('m2Guard')}`);
+  // P5b (docs/94 §22.9, counters v62): +0x918 lent to the sim's steering during clone runs
+  const p5b = a('p5bReady') & 1, lent = d('p5bWinUs');
+  if (p5b) out(`  P5b: switch ${a('p5bRelease')}, windows ${d('p5bWins')} (refused: switch/verify ${d('p5bRefused_0')}, owner ` +
+    `${d('p5bRefused_1')}, waiter ${d('p5bRefused_2')}, other ${d('p5bRefused_3')}); lent ${(lent / 1000).toFixed(1)} ms = ` +
+    `${job ? (100 * lent / job).toFixed(1) : '0.0'}% of clone run time; retake ${(d('p5bRetakeUs') / 1000).toFixed(1)} ms (max ` +
+    `${a('p5bRetakeMaxUs')} us; asks ${d('p5bRetakeAsk')}, tripwires ${d('p5bRetakeTrip')}); steering acquires granted ` +
+    `${d('p5bSimAcq')}, others held out ${d('p5bHeldOut')}; watchdog ${d('p5bWatchdog')}`);
   const gates: Gate[] = [];
+  if (p5b) gates.push({ name: 'P5b retake watchdog', value: `${d('p5bWatchdog')}`, verdict: d('p5bWatchdog') ? 'FAIL' : 'PASS' });
   gates.push({ name: 'Mode=2 on at the end', value: off ? M2_OFF[off] ?? String(off) : 'on', verdict: !off && ready & 1 ? 'PASS' : 'FAIL' });
   gates.push({ name: 'answers taken', value: `${taken} of ${plans}`, verdict: taken ? 'PASS' : 'OPEN' });
   gates.push({ name: 'verify M2 / M3', value: `${d('m2VerBad')} in ${d('m2Verify')} verify jobs`, verdict: d('m2VerBad') ? 'FAIL' : d('m2Verify') ? 'PASS' : 'OPEN' });

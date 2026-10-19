@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.33.2"
+#define TS3NATIVE_VERSION "0.34.0"
 
 typedef unsigned char u8;
 
@@ -1108,8 +1108,24 @@ struct Ts3nCounters {
     LONG m2StaleRecs;                // +0x3020, sum of those records
     LONG m2Guard;                    // +0x3024, M2-3 log-only findings: bit 0 0xD7E560 detour, 1 0xE5CA90, 2 0xE59218, 3 0xE5637D,
                                      //   4 0xE648DC (MonoPatcher.asi, docs/107 §2.2)
+    // v62 (0.34.0): [RouteSnap] ReleaseLock=1, P5b: the job's +0x918 lent to the sim's steering while a P5 clone run runs
+    // (p5b.cpp, docs/94 §22.9). Offsets without v58 (+v58's size when it merges first).
+    LONG p5bReady;                   // +0x3028, 1 = installed (ReleaseLock=1 with Mode=2, the gate's Lock_Release and steering frames)
+    volatile LONG p5bRelease;        // +0x302C, switch (`--ab routesnaprel`): 1 = lend +0x918 out during clone runs, 0 = keep it (P5)
+    LONG p5bWins;                    // +0x3030, windows opened (a clone run's start, again after each door ask)
+    LONG p5bRefused[4];              // +0x3034, not opened: 0 switch off or verify job, 1 not the owner / counts differ, 2 an
+                                     //   acquire waiting inside the game's Lock_Acquire, 3 not the job's lock or no job
+    LONG p5bWinUs;                   // +0x3044, time the lock was lent out (us; compare m2JobUs)
+    LONG p5bRetakeUs;                // +0x3048, worker time to get it back (us)
+    LONG p5bRetakeMaxUs;             // +0x304C
+    LONG p5bRetakeAsk;               // +0x3050, taken back for a door ask (lent out again after it)
+    LONG p5bRetakeTrip;              // +0x3054, taken back for a tripwire (P4Abort: managed call, event, live lock, lazy stop)
+    LONG p5bSimAcq;                  // +0x3058, outermost +0x918 acquires granted while lent out (the sim's steering)
+    LONG p5bHeldOut;                 // +0x305C, other acquires while lent out: refused (tries) or held until the window closed
+    LONG p5bWatchdog;                // +0x3060, retakes still waiting after 2 s (logged with the owner thread)
+    LONG p5bRecMax;                  // +0x3064, highest recursion count lent out
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {61,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {62,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2245,11 +2261,15 @@ static bool AsyncBusy() {
     return false;
 }
 
+// P5b (p5b.cpp, docs/94 §22.9): every game Lock_Acquire below goes through P5bLock (the job's +0x918 lent to steering)
+static LONG P5bLock(void* lock, void* edx, const DWORD* deadline);
+static void P5bAsk(bool begin);  // p4.cpp P4DoorEnter
+static void P5bAbort();          // p4.cpp P4Abort
 static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD key) {
     // with jobs queued the worker may take any lock between jobs and then need this thread for a managed call: pump
-    if (*deadline == 0 || GetCurrentThreadId() != g_async.owner || !AsyncBusy()) return g_lockOrig(lock, edx, deadline);
+    if (*deadline == 0 || GetCurrentThreadId() != g_async.owner || !AsyncBusy()) return P5bLock(lock, edx, deadline);
     static const DWORD kTry = 0;
-    LONG r = g_lockOrig(lock, edx, &kTry);
+    LONG r = P5bLock(lock, edx, &kTry);
     if (r != -2) return r;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
@@ -2258,11 +2278,11 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     const bool hold = lock == g_rgLock;
     if (hold) InterlockedIncrement(&g_rgOffSimOpen);
     for (DWORD start = GetTickCount(), next = 2000;;) {
-        if (!AsyncBusy()) { r = g_lockOrig(lock, edx, deadline); break; }  // no job left: wait as the game would
+        if (!AsyncBusy()) { r = P5bLock(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
         if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) ServeInvoke();
-        if ((r = g_lockOrig(lock, edx, &kTry)) != -2) break;
-        if (*deadline != 0xFFFFFFFF && (LONG)(GetTickCount() - *deadline) >= 0) { r = g_lockOrig(lock, edx, deadline); break; }
+        if ((r = P5bLock(lock, edx, &kTry)) != -2) break;
+        if (*deadline != 0xFFFFFFFF && (LONG)(GetTickCount() - *deadline) >= 0) { r = P5bLock(lock, edx, deadline); break; }
         if (GetTickCount() - start >= next) {
             next += 2000;
             InterlockedIncrement(&ts3native_counters.watchdogs);
@@ -2397,6 +2417,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "p4.cpp"
 #include "p4clone.cpp"
 #include "p5.cpp"
+#include "p5b.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 
