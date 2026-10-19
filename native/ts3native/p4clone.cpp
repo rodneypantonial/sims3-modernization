@@ -528,7 +528,7 @@ static void PcRelease(const P4Clone* cl, LONG flags, const unsigned __int64* dir
         InterlockedExchange(&g_rpRingLock, 0);
         k.snPcDirtyLots += nDirty < 0 ? 1 : nDirty;
     }
-    if (flags & P4REL_DISCARD) { g_rpNeedEpoch = 1; PcAstarDrop(w); k.snPcDiscard++; }  // the clone may hold half-done writes
+    if (flags & P4REL_DISCARD) { g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1; PcAstarDrop(w); k.snPcDiscard++; }  // the clone may hold half-done writes
     else if (flags & P4REL_WRAP) { PcAstarDrop(w); w.fresh = 1; }  // stamps wrapped: a new A* object, fresh stamps
     if (g_rpHoldAt == cl->ver) g_rpHoldAt = 0;
     w.held = false;
@@ -536,10 +536,34 @@ static void PcRelease(const P4Clone* cl, LONG flags, const unsigned __int64* dir
     if (g_rpThreaded) SetEvent(g_rpEvent);
 }
 
+// 0.31.4 (docs/94 §21.11): the clone's P is a copy of the live P, so its pending-insert / pending-remove maps P+0x30 / P+0x3C
+// (and their node allocators) are the LIVE ones. A quadtree insert 0x666C50 or remove 0x666E30 on a clone Q while that Q is
+// being iterated (+0x48 > 0) would defer into them from the worker, and a later flush 0x666A40 of the clone Q would erase live
+// nodes there, unlocked against the sim [verified disassembly 0x666C84..0x666D6D, 0x666E5D..0x666EBF, 0x666A59..0x666B50;
+// the clone P copy: replay.cpp RpBuild, PcAcquire]. Every other path of the two wrappers writes only the Q itself. So a clone run
+// stops (D4 lazy stop, the clone is discarded) before such a deferral. Live calls pass through untouched.
+typedef DWORD(__fastcall* PcQInsFn)(void* q, void* edx, void* fp);            // thiscall(Q; footprint), ret 4
+typedef DWORD(__fastcall* PcQRemFn)(void* q, void* edx, DWORD lo, DWORD hi);  // thiscall(Q; id lo, id hi), ret 8
+static PcQInsFn g_pcQIns;
+static PcQRemFn g_pcQRem;
+static void PcDeferStop(const void* q) {
+    if (!t_snapRun || !q || *(const LONG*)((const u8*)q + 0x48) <= 0) return;
+    if (InterlockedIncrement(&ts3native_counters.pcDeferStop) <= 8)
+        Log("P4: quadtree deferral on clone Q %p in a clone run (would write the live pending maps): run stopped", q);
+    P4Lazy();
+}
+static DWORD __fastcall PcQInsHook(void* q, void* edx, void* fp) { PcDeferStop(q); return g_pcQIns(q, edx, fp); }
+static DWORD __fastcall PcQRemHook(void* q, void* edx, DWORD lo, DWORD hi) { PcDeferStop(q); return g_pcQRem(q, edx, lo, hi); }
+
 static const P4CloneProvider kPcProvider = {PcCutFn, PcAcquire, PcRelease};
 static void PcRegister() {
     if (!g_p4On) return;
     if (!g_rpOn) { Log("route snapshot P4: no clone provider (needs [RouteSnap] Lots=replay): every shadow refused \"clone\""); return; }
+    static const u8 kIns[] = {0x83, 0xEC, 0x18, 0x53, 0x55}, kRem[] = {0x83, 0xEC, 0x10, 0x53, 0x56};  // sub esp,n; push x2
+    g_pcQIns = (PcQInsFn)InstallDetour("LotQuadTree_Insert (P4 deferral stop)", 0x00666C50, kIns, sizeof(kIns), (void*)PcQInsHook);
+    g_pcQRem = g_pcQIns ? (PcQRemFn)InstallDetour("LotQuadTree_Remove (P4 deferral stop)", 0x00666E30, kRem, sizeof(kRem),
+                                                 (void*)PcQRemHook) : NULL;
+    if (!g_pcQRem) { Log("FAIL route snapshot P4: deferral stop not installed: no clone provider (every shadow refused \"clone\")"); return; }
     P4SetCloneProvider(&kPcProvider);
     ts3native_counters.snPcReady = 1;
     Log("OK   route snapshot P4 clone provider: replay clone + P3 images (docs/94 §21)");

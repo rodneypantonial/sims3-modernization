@@ -306,6 +306,7 @@ static DWORD SnScratch(const void* p, DWORD n) {
     g_snScrAt += n;
     return n;
 }
+static bool RpFpHasCache(DWORD vt);  // replay.cpp: a footprint class with a polygon cache at +0x38
 static void SnCloneProbe(const u8* fp) {
     Ts3nCounters& k = ts3native_counters;
     if (!fp) return;
@@ -314,8 +315,10 @@ static void SnCloneProbe(const u8* fp) {
     DWORD bytes = 0;
     __try {
         bytes += SnScratch(fp, 0x44);
-        const u8* lv = *(const u8* const*)(fp + 0x38);
-        if (lv) {
+        // only classes with a cache have one at +0x38: the box class 0xFEAE08 keeps floats there (-0.5f = 0xBF000000 read as a
+        // pointer: 11 first-chance AVs per load in the snap-p4 runs 0.29.0-0.31.2) and the 0x28-byte child class ends before it
+        const u8* lv = RpFpHasCache(*(const DWORD*)fp) ? *(const u8* const*)(fp + 0x38) : NULL;
+        if (lv && lv[0x20]) {  // +0x20: the level is valid (an invalid one may hold freed arrays)
             bytes += SnScratch(lv, 0x24);
             const u8* b = *(const u8* const*)lv;
             const u8* e = *(const u8* const*)(lv + 4);
@@ -451,6 +454,46 @@ static void SnObjRegister() {
 static void SpNote(int i, const DWORD* slot);  // snap.cpp (P3 dirty marks)
 static void SpIcNote(int i);
 static void SpStart();
+static const u8* SpWorld();  // snap.cpp: the routing world (RoutingWorld_Get slot)
+
+// 0.31.4 (docs/94 §21.11): LotRouting_RemoveObjectFootprints 0x635700 with lot 0 walks map M's range for the id. An FME whose
+// removal is pending in P+0x3C (deferred while its Q was iterated, 0x666E30) is stepped over twice: once by the pending check
+// (0x635794..0x6357A8) and once more after Q_FindFootprint 0x6649C0 answers 0 for a pending id (0x63580B). When that FME ends
+// the range, the walk passes the range end, runs to the bucket sentinel and reads [0xFFFFFFFF + 8] at 0x63576A (the bp-snap-p4
+// crash on 0.31.2) [verified disassembly; reproduced on the game's code in steerro-test G2]. Before the original runs, the Qs
+// with a pending remove of this id are flushed with the game's own LotQuadTree_FlushDeferred 0x666A40, as the game's remove
+// 0x666E30 does whenever the Q is not being iterated; an iterated Q (+0x48 > 0) cannot be flushed and is counted.
+typedef void(__fastcall* SnQFn)(void* q, void* edx);
+static SnQFn g_snFlushDeferred = (SnQFn)(uintptr_t)0x00666A40;
+static void SnLotRemovePending(DWORD lo, DWORD hi) {
+    Ts3nCounters& k = ts3native_counters;
+    u8* qs[8];
+    int n = 0;
+    __try {
+        const u8* world = SpWorld();
+        const u8* p = world ? *(const u8* const*)(world + 0x95C) : NULL;
+        const u8* m = p ? *(const u8* const*)(p + 0x3C) : NULL;  // pending removes: EASTL map, node key +0/+4, Q +8, next +0x10
+        if (!m || !*(const DWORD*)(m + 0xC)) return;
+        const DWORD nb = *(const DWORD*)(m + 8);
+        const DWORD* bk = *(const DWORD* const*)(m + 4);
+        if (!nb || !bk) return;
+        for (const u8* nd = (const u8*)(uintptr_t)bk[lo % nb]; nd && n < 8; nd = *(const u8* const*)(nd + 0x10)) {
+            u8* q = *(u8* const*)(nd + 8);
+            if (*(const DWORD*)nd != lo || *(const DWORD*)(nd + 4) != hi || !q) continue;
+            bool dup = false;
+            for (int i = 0; i < n; i++) dup = dup || qs[i] == q;
+            if (!dup) qs[n++] = q;
+        }
+        for (int i = 0; i < n; i++) {
+            if (*(const LONG*)(qs[i] + 0x48) <= 0) continue;
+            if (InterlockedIncrement(&k.lrPendBusy) <= 8)
+                Log("routesnap: pending remove of id 0x%08lX%08lX on Q %p while it is iterated (+0x48 > 0): lot-0 remove 0x635700 "
+                    "may walk past its range (0x63576A)", hi, lo, qs[i]);
+            qs[i--] = qs[--n];
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    for (int i = 0; i < n; i++) { g_snFlushDeferred(qs[i], NULL); InterlockedIncrement(&k.lrPendFlush); }  // outside __try: the game's code
+}
 // slot = the return-address slot at the hooked instruction (a function entry or a call)
 static void __cdecl SnEnter(int i, DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
@@ -464,6 +507,7 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
         }
         return;
     }
+    if (s.leaf == SL_LOTREMOVEFP && !(slot[1] | slot[2])) SnLotRemovePending(slot[3], slot[4]);  // before the flush's own leaves
     const DWORD tid = GetCurrentThreadId();
     const int cls = PvSwClass(tid);
     SnThread& t = t_sn;

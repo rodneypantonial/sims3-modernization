@@ -1907,3 +1907,66 @@ Built 2026-10-19, offline only; not run in the game. Code: `native/ts3native/sna
 **Run:** the next `snap-p4` BP and IP jobs on 0.31.2 (10 min each). Expected: no `P4 FAULT` line and shadow records past plan 2.
 
 **Effort (hours, Claude with Rodney):** logs and disassembly ~0.5, fix and selftest ~0.25, tests and docs ~0.5: ~1.25 h.
+
+### 21.11 `bp-snap-p4` on 0.31.2 crashed at `0x63576A` (fixed in 0.31.4, counters v57)
+
+> **Changes 2026-10-19:** new subsection. Logs, EA's crash report and static reads only (capstone 5 on `game-copy/bin/TS3W.exe`, Steam 1.67; a map file of an identical 0.31.2 rebuild, `.text` byte-equal to `game-copy/ts3native.asi.snap0312`, sha256 `a3260bd7…`); the game was not run. Ledger: docs/51 §104 (I-94-200 to I-94-206). Crash row: docs/67 §6.
+
+**Live result [verified, logs].** Job `bp-snap-p4`, ts3native 0.31.2, 2026-10-19 08:16-08:21 PHT (log `snap-p4-2026-10-19-bp-snap-p4-0016-ts3native.log`, report `xcpt LAPTOP-M15 26-10-19 08.21.02.txt`). The game died after 5.1 min with `ACCESS_VIOLATION reading 0x00000007 at 0x0063576A`. Before that:
+
+- **P4:** 83 plans got a clone run. Plan 84 faulted at `0x7CEF3688` (eip in heap, not in any module) and turned P4 off. There was no `0x651374` fault: that line comes from the 0.31.1 log of the queue before (`…-2344-ts3native.log`, first line `0.31.1 07:44`). So the §21.10 alignment fix works.
+- **Clone:** 36 builds in 5 min, 1 divergence (live map 6 entries ahead).
+- **First-chance AVs:** 11 inside ts3native at load (below). They used up the 16 first-chance log lines, so neither the P4 fault nor the crash got a line of its own.
+
+**Cause 1, the crash: the game's lot-0 footprint remove walks past its range [mechanism verified; what set it up inferred].**
+
+- **Path [verified, report stack and our map file]:** the managed `RouteManager.RemoveDiscourageFootprint` IC (our count stub `SnIc19`) → `DiscRemoveHook` (after its `DiscDrain`) → `RoutingWorld_RemoveDiscourageFootprint 0x834860` → `LotRouting_RemoveObjectFootprints 0x635700` with lot 0 (call at `0x83495F`, return `0x834964` on the stack) → fault.
+- **Our detour at `0x635700` is not the cause [verified]:** the 7 stolen bytes are whole instructions with no relative operand. The stub only counts and records (`RpNoQNote`); the return slot still holds `0x834964`, and the loop ran several steps with the right arguments.
+- **What the loop does:** with lot 0, the function walks map M's equal range for the object id. For each FME it first steps the iterator once for every pending remove of the same id and Q in `P+0x3C` (`0x635794..0x6357A8`). Then it asks `Q_FindFootprint 0x6649C0`, which answers 0 for an id whose remove is pending. On that 0 it steps again (`0x63580B`) without testing the range end.
+- **How it runs off:** when the FME with the pending remove is the last one of the range, the first step lands on the end node and the second steps past it. The walk then goes through other ids' nodes to the bucket sentinel. `esi` becomes `0xFFFFFFFF`, which is not the end node, and `[esi+8]` reads `0x7`.
+- **The report matches exactly:** `esi = 0xFFFFFFFF`; `edi = 0x9AFA2E9C` is the bucket array end (the range began at bucket `0x9AF9F600`, its end node `0x79B304D8` sat at bucket `0x9AF9F618`); `ebx` = P. The last FME handled (`0x7A490690`) had a Q.
+- **Reproduced on the game's code:** `steerro-test` G2 builds one id with one FME, the next id's node after it, and that id's pending remove. The game's `0x635700` then faults reading `0x00000007` at `0x0063576A`.
+- **What left the remove pending [inferred]:** a remove deferred by `LotQuadTree_Remove 0x666E30` while its Q was being iterated (`+0x48 > 0`) and not yet flushed when the lot-0 remove ran. Candidates: (a) the game's own window between a remove inside a query callback and the next touch of that Q; (b) the iteration counter raised by another thread, since `+0x48` is a plain unlocked counter (async job vs. sim); (c) Cause 3. The next run counts which (below).
+
+**Cause 2, first-chance AVs inside ts3native [verified].** All 11 per load are `SnCloneProbe` (P1b's clone-cost probe on sim W1 hits; `SnScratch` → CRT memcpy) reading `0xBF000000`. The probe followed `[fp+0x38]` as a polygon cache for every footprint class. The box class `0xFEAE08` keeps box floats there (`-0.5f` = `0xBF000000`), and the 0x28-byte child class ends before `+0x38` (replay.cpp class table). `__try` caught them, so they were harmless, but they have happened since 0.29.0 and hid later exceptions from the log. Fix: follow `+0x38` only for classes with a cache, and only when level 0 is valid (`+0x20`).
+
+**Cause 3, P4 fault at `0x7CEF3688` [not found; one hazard fixed].** No context was logged. Found by reading code:
+
+- **The hazard [verified static]:** the replay clone's P is a byte copy of the live P. So its pending-insert and pending-remove maps (`P+0x30`, `P+0x3C`) and their node allocators are the live ones; P4's acquire copies the cut's P bytes again, apart from the map at `+0x24` and the lot table. `LotQuadTree_Insert 0x666C50` and `LotQuadTree_Remove 0x666E30` defer into `[Q+0x20]+0x30` / `+0x3C` when `Q+0x48 > 0`, and a later `LotQuadTree_FlushDeferred 0x666A40` on that Q erases nodes from those maps. On a clone Q in a clone run, all of this would happen on the worker, against the live maps, unlocked against the sim.
+- **Not shown [inferred]:** that a clone run reaches an iterated clone Q. If one does, a freed and reused node handed to a footprint call fits an eip in heap. If it does not, the cause is still open.
+
+**Fixes (0.31.4, counters v57).**
+
+| Part | Change | Counter |
+|---|---|---|
+| Lot-0 remove guard (`routesnap.cpp` `SnLotRemovePending`) | in the `[RouteSnap]` stub at `0x635700`, before a lot-0 call: finds the id's pending removes in `P+0x3C` and flushes each of their Qs with the game's `0x666A40`. The game's own remove does the same whenever the Q is not iterated, and its leaves (W2) are recorded as usual. An iterated Q is left alone and counted (logged the first 8 times) | `lrPendFlush`, `lrPendBusy` |
+| P4 deferral stop (`p4clone.cpp`) | entry detours on `0x666C50` and `0x666E30` (5-byte prologues, no branch into them). In a clone run on a Q with `+0x48 > 0`, the run stops as a D4 lazy stop (clone discarded, no fault) before the original writes the live maps. Every other call passes through | `pcDeferStop` |
+| Probe | `SnCloneProbe` class and valid-level checks | (`snCloneFault`) |
+| Fault context | `P4 FAULT context:` line with fault info, thread, registers and 12 stack code refs; `XcptRefs` is shared with `XcptLog` | |
+| Rebuild cause | each `clone built` line names the request: `asked by replay.cpp:<line>` (`p4clone.cpp` for a P4 discard) | |
+
+**`0x651374` audit [verified code read].** Every buffer a clone run hands to the game comes from `P4Alloc` (16-aligned since 0.31.2), `RpAlloc` (16-aligned header), `PcAlloc` (on `RpAlloc`) or the private pools' `PlBlockAlloc` (16-aligned bumps). P3 images are copied into those buffers, never handed over in place. No other source was found. The 0.31.2 run had no `0x651374` fault in 83 clone runs.
+
+**Clone rebuilds (item 4) [open].** 36 builds against 1 divergence: the others come from other requests (world events 5, 9, `0x0A`, P4 discards, failed cut steps). 0.31.4 logs the requesting line; read it after the next run.
+
+**Checks [offline].**
+
+- `build.cmd` selftest `selftest ok`, including:
+  - the SnCloneProbe cases: box class, child class and an invalid level give no fault and no copy past `0x44`;
+  - `TestP4DeferStop`: an iterated clone Q stops the run with the lazy code, counted; live calls and non-iterated calls pass;
+  - the v57 `static_assert`.
+- `steerro-test` seeds 1 and 2 x 3000: `steerro-test ok`, no `K3 WARNING`. New section G2: the crash reproduced on the game's `0x635700` (reads `0x00000007` at `0x0063576A`); after `SnLotRemovePending` (flush swapped for a fake that does what the flush does to those maps) the call returns; an iterated Q is counted and the walk still faults.
+- `node tools/hook-sites.ts --check` (424 addresses, 0 not in docs/68; new row), `snap-audit-report.ts --self-check`, `node --check tools/probe/agent.js`, `node tools/check-docs-code.ts`.
+
+**Run:** `snap-p4` BP and IP on 0.31.4 (`minCounters` 57). Pass:
+
+- no crash;
+- `lrPendBusy` 0 and `pcDeferStop` 0, or a logged stop instead of a fault;
+- a `P4 FAULT context` line if P4 faults again;
+- the `asked by` causes of the clone builds.
+
+`lrPendFlush` > 0 shows how often the crash precondition happens in a run.
+
+**Not done.** The guard needs `[RouteSnap]` on: the game's own window (a) is not covered in other bundles. Not checked whether (b) happens; `lrPendBusy` will show it.
+
+**Effort (hours, Claude with Rodney):** logs, map rebuild and disassembly ~1.5, fixes and tests ~1, docs ~0.5: ~3 h. One 10-min game run per world.

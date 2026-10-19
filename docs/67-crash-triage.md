@@ -1,4 +1,4 @@
-# 67. Crash triage: the 2026-10-14 Swarm wild call, the 2026-10-15 ModelBuilder teardown and the 2026-10-18 lighting room hash (§5)
+# 67. Crash triage: the 2026-10-14 Swarm wild call, the 2026-10-15 ModelBuilder teardown, the 2026-10-18 lighting room hash (§5) and the 2026-10-19 lot-0 footprint remove (§6)
 
 Static only: Ghidra headless on a private copy of the UI4 project (`game-copy/ghidra-crash`, symbols CSV imported first), the two EA crash reports (`<Documents>/Electronic Arts/The Sims 3/xcpt <machine> 26-10-14 11.58.36.txt` and `... 26-10-15 15.38.26.txt`; no `.mdmp` exists for either, only for 2026-10-11), `crash-ledger.ts triage`, a byte scan of the installed ASI files, and a read of `native/ts3native/alloc.cpp` and the agent's `TravelHandlers.cs`. The game was not run. Times are UTC; the report file names keep the local clock.
 
@@ -159,3 +159,17 @@ Registers: `esi = 0x44973000` (the node), `ebx = 0x77A3057C` (current bucket slo
 - Reading: a crash at `0x6A81D6` (or in another `+0x234` reader) in direct jobs only = our direct sequence leaves lighting state behind (fix in `FutureDirect`, start with the `SetDepartureTimePortal` order); in both modes = game bug, and the S3SS-off job says whether lot streaming triggers it; no crash in 6 runs = rare game race, log it and move on.
 - If it repeats: a Frida watch on frees of room hash nodes (allocator tag `Lighting/LightingSolver/Rooms`) per solver names the eraser.
 - Effort: 6 game runs of ~4-5 min (~30 min with restarts), then 1-2 hours of analysis if it repeats; a guard, if still wanted, ~2 hours.
+
+## 6. Crash D (2026-10-19 00:21:02 UTC): lot-0 footprint remove runs past its range, `bp-snap-p4` on ts3native 0.31.2
+
+Static only (2026-10-19): EA's report `<Documents>/Electronic Arts/The Sims 3/xcpt <machine> 26-10-19 08.21.02.txt` (no `.mdmp`), the job's ts3native log (`probe-out/queue/snap-p4-2026-10-19-bp-snap-p4-0016-ts3native.log`), capstone on the Steam 1.67 exe copy and a map file of an identical 0.31.2 rebuild. Full write-up: docs/94 §21.11; ledger docs/51 §104.
+
+| | Crash D |
+|---|---|
+| Report | ACCESS_VIOLATION reading `0x00000007` at `0x0063576A` (`LotRouting_RemoveObjectFootprints 0x635700`), sim thread, 5.1 min into a 10-min shadow run |
+| Change set | `617090506a92`: ts3native 0.31.2 (`a3260bd7…`) and its ini (`[RouteSnap] Enabled=1 Lots=replay Mode=1`, async routing, discourage deferral) [verified ledger] |
+| Stack | managed `RemoveDiscourageFootprint` IC (`SnIc19`) → `DiscRemoveHook` → `0x834860` → `0x635700` (lot 0) [verified] |
+| Where | the lot-0 walk over map M stepped twice over an FME whose remove was pending in `P+0x3C` and ran from the range end to the bucket sentinel (`esi = 0xFFFFFFFF`) [verified disassembly; reproduced on the game's code in `steerro-test` G2] |
+| Whose code | the game's loop; our `0x635700` stub only counts (contract checked) [verified]. Why the remove was pending: inferred (deferral while the Q was iterated; a clone-run deferral into the live maps is one candidate) |
+| Verdict | our build's run, so treated as ours: 0.31.4 flushes the id's pending removes before a lot-0 remove (`lrPendFlush`, `lrPendBusy`) and stops clone-run deferrals (`pcDeferStop`). Also fixed: 11 first-chance AVs per load in `SnCloneProbe` that hid later exceptions from the crash log |
+| Next | `snap-p4` BP and IP on 0.31.4; two clean runs to call it fixed |
