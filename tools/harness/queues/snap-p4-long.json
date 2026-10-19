@@ -28,6 +28,7 @@
       "profile": {
         "minutes": 20,
         "seed": 12345,
+        "untilCompares": 10000,
         "fixesOff": "gohome,rabbithole,visit,visitlot,gotolot,gotocommunity,virtualhome"
       }
     },
@@ -65,6 +66,7 @@
       "profile": {
         "minutes": 20,
         "seed": 12345,
+        "untilCompares": 10000,
         "fixesOff": "gohome,rabbithole,visit,visitlot,gotolot,gotocommunity,virtualhome"
       }
     },
