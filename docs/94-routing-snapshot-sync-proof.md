@@ -2589,6 +2589,47 @@ Park the build as `game-copy/ts3native.asi.snap0352`. `snap-p4.json` BP and IP w
 
 **Effort (hours, Claude):** M2 triage ~1, refusal changes ~1, P3-B diff and counters ~0.75, tests and docs ~1: **~3.75 h**. Left: `snap-p4` BP + IP and `snap-p3b` BP + IP (~13 min each).
 
+### 21.18 The refusals 0.35.2 left: `noclone`, `stale`, `lock`, `lazy` (0.35.3, counters v68)
+
+> **Changes 2026-10-19:** new subsection (lane B of three parallel lanes; lane A works on the P3-B rebuild path, lane C on obstacle data in the record). Sources: `snap-p4-2026-10-19-bp-snap-p4-0744-*` and `ip-snap-p4-0757-*` (shadow files and logs, 0.34.4). Code: `replay.cpp` (`RpAskEpoch`, the `RP_EPOCH` apply), `p4clone.cpp` (acquire, discard), `ts3native.cpp` (v68), `selftest.cpp`, `replay-fake.h`, `steerro-test.cpp`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`. Ledger docs/51 §127 (I-94-395 to I-94-398). Offline only.
+
+#### 21.18.1 The kinds on 0.34.4 [measured]
+
+| Kind | BP | IP | Cause | Here |
+|---|---|---|---|---|
+| `nover`/`noclone` | 184 | 0 | a rebuild ask pending at the cut, the rebuild put off because the consumer has not applied the last EPOCH (`replay.cpp` "a rebuild waits while the last EPOCH is not applied yet") [verified source; which share inferred] | fixed (§21.18.2) |
+| `mat`/`noclone` | 3 | 9 | the same ask pending at the acquire | the same fix; plus a missed-clone accept closed (§21.18.3) |
+| `mat`/`stale` | 14 | 43 | a soft map resync forced lots that the shadow's cut does not rebase yet (consumer lag: the force list misses the next cut, so 1-2 cuts per soft miss, the `SS` pairs in the record order) | kept: the clone really differs from live there; fewer with lane A's resync fix |
+| `mat`/`lock` | 0 | 3 | the shadow's `g_rpUse` / cut-lock tries reach the acquire deadline | 0.35.2's longer deadline (900 ms after the cut) already applies to both loops [verified source] |
+| `lazy` | 1 | 3 | a lazy lot graph build or quadtree deferral inside a clone run (D4 stop) | not changed (0.05%); the discard now also marks the clone bad (§21.18.3) |
+| `nover`/`busy`, job running | ? | ? | START while a job's live plan holds `+0x918` | not changed: live plans take 0.1-0.6 ms (`gameUs`), so the share is small next to 0.35.2's queued case [inferred]; the 0.35.2 run's `p4QCutMiss` and `busy` remainder say how many |
+
+In BP the `noclone` refusals come in bursts (31 runs in plan order, up to 25 long) right after `busy`/`timeout` clusters, and the log shows clone rebuilds in back-to-back pairs (all asked by the hard resync miss).
+
+#### 21.18.2 Second rebuilds for a clone already replaced [verified source; effect inferred]
+
+The consumer applies the ring in order. When a batch fails the map resync hard, it asks a rebuild (`g_rpNeedEpoch`). The sim's next cut builds a new clone from live and clears the ask, then pushes its EPOCH. If the consumer was more than one cut behind (holds at pending cuts last up to 1 s), it then applies the older batches to the old, already diverged clone; they fail too and set the ask again. Result: the cuts until the consumer reaches the EPOCH are refused `nover`/`noclone` (the rebuild is put off), and once it has, the sim rebuilds a second time for nothing (~200 ms in a sim cut plus ~110 ms of clone free on the consumer). The new clone was built from live after all those records, so their miss says nothing about it.
+
+Fix (`RpAskEpoch`, behind every `RP_NEED_EPOCH()`): on the consumer (`t_rpReplay`), a miss marks the clone it applies to bad (`g_rpBad`); it asks the rebuild only when no newer EPOCH is in the ring (the record is at or after `g_rpEpochAt`). Skipped asks count `rpOldAsk`. Sim-side asks (world events, pool reset, writer faults, P4's discard) are unchanged. The consumer's EPOCH apply clears `g_rpBad`. No sim-thread work is added; the sim saves the second rebuild. Misses on the newest clone still rebuild as before, and its SYNC and audit records still check it. The window between the sim clearing the ask and setting `g_rpEpochAt` (a few instructions in `RpEpochBody`) still asks as before.
+
+#### 21.18.3 A shadow could run on a missed clone [verified source]
+
+Before 0.35.3 the acquire refused on `g_rpNeedEpoch`, a sim-wide flag. A shadow whose cut is older than a rebuild found the ask already cleared by that rebuild while the consumer, held at the shadow's cut, still had the old clone that missed a record: the run went on and compared a diverged clone (M2 risk; plan 2337 of §21.17.2 fits that shape but is not shown to be one). Now the acquire also refuses on `g_rpBad` (`mat`/`noclone`, counted in `p4AcqBad` when no ask is pending), and P4's lazy-stop discard sets `g_rpBad` too (a half-written clone). P5 (`Mode=2`) uses the same acquire, so it falls back to the game's plan there. This adds a few refusals; it never turns a refusal into an answer.
+
+Switch: none. The change only stops a duplicate rebuild and closes an accept of a clone known to be wrong; with no lag and no miss it does nothing.
+
+#### 21.18.4 Checks [offline]
+
+- selftest 3 of 3: the 0.33.1 soft-resync block gains a consumer miss before a queued EPOCH (no ask, `g_rpBad`, `rpOldAsk` +1), a miss after it (ask as before), an acquire on a bad clone with no ask pending (`noclone`, `p4AcqBad` +1), then the same job answered again once the EPOCH cleared it.
+- `steerro-test` ok on the Steam 1.67 image; `snap-audit-report.ts --self-check`, `node --check tools/probe/agent.js`, `check-docs-code` ok.
+- Of 20 selftest runs on this build, 1 stopped with 0xC0000409 (output not kept). The 0.35.2 base built from the same commit failed 1 of 19 the same way, at `p5c-test.h` 315 (`P5c FAIL: bad 1`): an existing P5c test flake, not this change [measured]. The new block does not move `g_rpTail` (a consumer thread may read it).
+
+#### 21.18.5 Run
+
+Park as `game-copy/ts3native.asi.laneB` (or merged into the next snap build). `snap-p4.json` BP and IP: pass = `nover`/`noclone` near 0 in BP, `rpOldAsk` > 0 where 0.34.4 had rebuild pairs, clone rebuilds (`rpEpochs`) down, no new M1-M3. `p4AcqBad` is the count of shadows that 0.35.2 would have run on a missed clone.
+
+**Effort (hours, Claude):** data and cause ~0.75, fix + counters + test ~0.5, docs ~0.5: **~1.75 h**. Left: one `snap-p4` BP + IP pair (~13 min each).
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).

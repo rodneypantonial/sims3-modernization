@@ -50,6 +50,9 @@ export function replayReport(before: Counters, after: Counters, minutes: number,
     out(`  resync rebuilds: no clone lot for the Q ${d('rpHard_0')}, soft tries used up ${d('rpHard_1')}, counts differ / > 16 lots ` +
       `${d('rpHard_2')}, other ${d('rpHard_3')}; P4 cuts behind a queued job ${d('p4QCut')} (missed ${d('p4QCutMiss')}), shadow ` +
       `waits past 250 ms ${d('p4WaitExt')}; [OptsInit] clone-run zeroings ${d('oiClone')}`);
+  // v68 (0.35.3, docs/94 §21.18): misses on a clone a queued EPOCH already replaces (no second rebuild), acquires refused on it
+  if (a('version') >= 68)
+    out(`  rebuild asks skipped (newer EPOCH queued) ${d('rpOldAsk')}; P4 acquires refused on a bad clone ${d('p4AcqBad')}`);
   for (const l of replayLines(log).slice(0, 8)) out(`      ${l}`);
   const gates: Gate[] = [];
   gates.push({ name: 'clone', value: ready & 2 ? `built ${d('rpEpochs')}x` : a('rpCapOff') ? 'switched off at ReplayCapMB' : 'none',
