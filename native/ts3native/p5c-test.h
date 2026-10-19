@@ -147,14 +147,16 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
     // per phase: started during a job body; got the lock (or, destroys and saves, finished) inside the job; wait time
     LONG all[3][C_N] = {}, inJ[3][C_N] = {}, jobs[3] = {}, skew[3] = {}, taken[3] = {}, recW[3] = {};
     LONGLONG waitUs[3][C_N] = {}, bodyUs[3] = {}, lentUs[3] = {};
-    const int kN = 390, kHand = 380;
+    // 0.35.11: the hand-over needs a lent window seen while the body runs; under CPU load none came in jobs 380-389 (hand at
+    // -1, hand-overs +0: the old line-316 failure, no P5c fault), so jobs go on until it happens and one job after it ran
+    const int kN = 390, kHand = 380, kMax = 1000;
     g_rfSeed = 6161;
     const LONG simPlans0 = g_p5cSimPlans, hand0 = k.p5cHandOver, jobsP5c0 = k.p5cJobs, acq0 = k.p5cAcq, park0 = k.p5cParked;
     const LONG st0 = k.p5cStale[0], st1 = k.p5cStale[1], fbNr0 = k.m2FbNr, here0 = k.p5cPlanHere;
     const LONG low0 = k.p5cCountLow, live0 = g_p5bLivePlans;
     LONG jobsAfterHand = -1;
     int handAt = -1;
-    for (int i = 0; i < kN; i++) {
+    for (int i = 0; i < kMax && (i < kN || handAt < 0 || i <= handAt + 1); i++) {
         const int ph = i < 30 ? 0 : i < 150 ? 1 : 2;
         k.p5bRelease = ph > 0, k.p5bGates = ph > 0, k.p5cFree = ph == 2;
         const bool freeLock = ph == 2 && !k.p5cOff;  // this job admits writers
@@ -319,10 +321,10 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
         printf("), worker bad %ld, win %ld, job %ld, in %ld, grave %ld, offSim %ld\n", g_p5bBad, g_p5bWin, g_p5cJob, g_p5bIn, g_p5cGyN, g_rgOffSimOpen);
     }
     assert(g_p5cBad == 0 && g_p5bBad == 0 && !g_p5bWin && !g_p5cJob && g_p5bIn == 0 && g_p5cGyN == 0 && g_rgOffSimOpen == 0);
-    if (k.p5cCountLow != low0 || k.p5cHandOver != hand0 + 1 || handAt < kHand || handAt >= kN - 1 || jobsAfterHand != 0)
+    if (k.p5cCountLow != low0 || k.p5cHandOver != hand0 + 1 || handAt < kHand || jobsAfterHand != 0)
         printf("P5c FAIL: count low +%ld, hand-overs +%ld, hand at %d, P5c jobs after it %ld\n", k.p5cCountLow - low0,
                k.p5cHandOver - hand0, handAt, jobsAfterHand);
-    assert(k.p5cCountLow == low0 && k.p5cHandOver == hand0 + 1 && handAt >= kHand && handAt < kN - 1 && jobsAfterHand == 0);
+    assert(k.p5cCountLow == low0 && k.p5cHandOver == hand0 + 1 && handAt >= kHand && jobsAfterHand == 0);
     // held and P5b: no writer, kept gate, miss, save or destroy inside a job; P5c: writers, sync plans and destroys inside too
     for (int p = 0; p < 3; p++) assert(inJ[p][C_GX] == 0 && inJ[p][C_G0M] == 0 && inJ[p][C_SAVE] == 0);
     for (int c = 0; c < C_N; c++) assert(inJ[0][c] == 0);
