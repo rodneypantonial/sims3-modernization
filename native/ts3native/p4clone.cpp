@@ -553,6 +553,10 @@ static bool PcWxApply(PcWork& w, const PcWx* x, u8* W) {
         *(DWORD*)(anc + 0x10) = n;
         d += n * 16, nodes += n * 0x20;
     }
+    // I-94-231: G's highCostFootprints tree (anchor G+0x7D4, size +0x7E4; ctor 0x671F97) is a byte copy of live nodes, and its
+    // only reader 0x670510 erases and EA-frees the node it finds. The copy gets it empty (SnEnter also stops a clone run there)
+    u8* hca = w.world + 0x8C + 0x7D4;
+    *(u8**)hca =*(u8**)(hca + 4) = hca, *(u8**)(hca + 8) = NULL, *(DWORD*)(hca + 0x10) = 0;
     DWORD* bk = (DWORD*)nodes;
     memset(bk, 0, cnt * 4);
     bk[cnt] = x->gEnd;  // the end bucket keeps its value (find compares against it, 0xD38B2C)

@@ -1116,6 +1116,19 @@ static void K6Build(DWORD seed) {
         (*(DWORD*)(Wl + 0xAC))++;  // size
     }
     *(DWORD**)(Wl + 0xA4) = gk, *(DWORD*)(Wl + 0xA8) = 5;
+    // W+0xC = [world+0x964]: a live object read for the world origin (+0xB4 / +0xB8) by the ObjectFootprints fill 0x6580F0;
+    // read only in a plan (I-94-231 row), so it stays off the guarded pages
+    static u8 wmLike[0x100];
+    *(float*)(wmLike + 0xB4) = 0, *(float*)(wmLike + 0xB8) = 0;
+    *(u8**)(Wl + 0xC) = wmLike;
+    // G's highCostFootprints tree (anchor G+0x7D4, size +0x7E4; node: links +0..+0xC, key +0x10..+0x1F compared hi/lo/hi/lo as
+    // 0x66F390 does, cell vector +0x20/+0x24) with 3 live nodes on the guarded pages: a byte copy would hand them to 0x670510
+    u8* hca = g + 0x7D4;
+    u8* hn = (u8*)K6L(3 * 0x30);
+    for (int i = 0; i < 3; i++) *(DWORD*)(hn + i * 0x30 + 0x14) = 0x100 + i;
+    u8 *n0 = hn, *n1 = hn + 0x30, *n2 = hn + 0x60;
+    *(u8**)(n1 + 4) = n0, *(u8**)n1 = n2, *(u8**)(n0 + 8) = n1, *(u8**)(n2 + 8) = n1, *(u8**)(n1 + 8) = hca;
+    *(u8**)hca = n2, *(u8**)(hca + 4) = n0, *(u8**)(hca + 8) = n1, *(DWORD*)(hca + 0x10) = 3;
     g_k6Wc = NULL;
 }
 
@@ -1160,13 +1173,111 @@ static void K6Write() {
     }
 }
 
+// I-94-231 (docs/94 §21.13.1): the pieces of the hierarchical planner 0x65E0D0 that run without a world manager, terrain or
+// lots, on W' with the live pages guarded after every acquire: the lot-exit masks 0x64FEA0 (W'+0x11C/+0x120/+0x124 from the
+// routing world RoutingWorld_Get hands out, the copy as in a clone run), the "ObjectFootprints" cache fill 0x6580F0 (W'+0xC0
+// from the copy's R and the world origin [W+0xC]+0xB4/+0xB8) on every chunk whose type-0x0E first-neighbour chains close
+// (the game walks them until it is back at the start), and the highCostFootprints erase 0x670510 on the copy's G with a key
+// the live tree holds (a byte-copied anchor hands it the live node: read on a guarded page = K6 FAIL). Then the clone-run stop
+// on the world-level writer leaves (routesnap.cpp SnEnter: P4Lazy before 0x62D9F0, 0x670510, 0x636BF0, 0x6733C0, ...)
+static long g_k6Masks, g_k6ObjFp, g_k6ObjFpPts, g_k6HcfMiss, g_k6Stops;
+static DWORD g_k6Fault;  // the address a guarded copy run touched
+typedef void(__fastcall* K6MasksFn)(u8* W, void*);
+typedef u8*(__fastcall* K6ObjFpFn)(u8* W, void*, DWORD chunk);  // returns the cache value: a vector of 16-byte point vectors
+typedef void(__fastcall* K6HcfFn)(u8* G, void*, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);  // owner id, footprint id, map mask
+static u8* g_k6ObjFpOut;
+static int K6PlannerTry(int what, u8* a, DWORD b) {
+    __try {
+        if (what == 0) ((K6MasksFn)(uintptr_t)0x0064FEA0)(a, NULL);
+        else if (what == 1) g_k6ObjFpOut = ((K6ObjFpFn)(uintptr_t)0x006580F0)(a, NULL, b);
+        else ((K6HcfFn)(uintptr_t)0x00670510)(a, NULL, 0, b, 0, 0, 0xFFFFFFFF, 0xFFFFFFFF);
+        return 0;
+    } __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION
+                    ? (g_k6Fault = (DWORD)GetExceptionInformation()->ExceptionRecord->ExceptionInformation[1], EXCEPTION_EXECUTE_HANDLER)
+                    : EXCEPTION_CONTINUE_SEARCH) {
+        return 1;
+    }
+}
+static void K6PlannerRun(const char* what, int kind, u8* a, DWORD b) {
+    K6Guard(true);
+    const int f = K6PlannerTry(kind, a, b);
+    K6Guard(false);
+    if (f) { printf("K6 FAIL (I-94-231): %s on the working copy touched live memory at %08lX\n", what, g_k6Fault); assert(false); }
+}
+static int K6Cycle(int a) {  // length of a's first-neighbour chain back to a (0: it does not come back)
+    int n = 1;
+    for (int x = g_k6Wp[a].nb[0]; x != a; x = g_k6Wp[x].nb[0], n++)
+        if (n > 64 || !g_k6Wp[x].n) return 0;
+    return n;
+}
+static void K6Planner(PcWork& w) {
+    u8* const world = g_sf.world;
+    u8** const rw = (u8**)(uintptr_t)0x011D9128;
+    // lot-exit masks: RoutingWorld_Get = the copy (T4 in a clone run)
+    *rw = w.world;
+    K6PlannerRun("lot-exit masks 0x64FEA0", 0, g_k6Wc, 0);
+    *rw = NULL;
+    DWORD m0 = world[0x4A] ? 0x11 : 0x10, m1 = world[0x4D] ? 9 : 8;
+    if (world[0x4B]) m0 |= 2;
+    if (world[0x4C]) m0 |= 0x100;
+    if (world[0x4E]) m1 |= 2;
+    if (world[0x4F]) m1 |= 0x100;
+    const float t = *(float*)(world + 0x24);
+    assert(*(DWORD*)(g_k6Wc + 0x11C) == m0 && *(DWORD*)(g_k6Wc + 0x120) == m1 && *(float*)(g_k6Wc + 0x124) == t * t + t);
+    g_k6Masks++;
+    // ObjectFootprints on W' (a chunk already in the cache comes back as is)
+    for (int c = 0; c < 16; c++) {
+        bool ok = true, any = false;
+        for (int a = 0; a < g_k6N; a++)
+            if (g_k6Wp[a].c == c && g_k6Wp[a].type == 0x0E) { any = true; ok = ok && g_k6Wp[a].n && K6Cycle(a); }
+        if (!ok) continue;
+        K6PlannerRun("ObjectFootprints fill 0x6580F0", 1, g_k6Wc, (DWORD)c);
+        const DWORD* v = (const DWORD*)g_k6ObjFpOut;
+        assert(v && (v[1] - v[0]) % 16 == 0 && (!any || v[1] > v[0]));
+        for (const DWORD* in = (const DWORD*)(uintptr_t)v[0]; in != (const DWORD*)(uintptr_t)v[1]; in += 4) {
+            const float* p = (const float*)(uintptr_t)in[0];
+            const int np = (int)((in[1] - in[0]) / 8);
+            int hit = -1;
+            for (int a = 0; a < g_k6N && hit < 0; a++) {
+                float x, z;
+                K6Pos(g_k6Wp[a], &x, &z);
+                if (g_k6Wp[a].c == c && g_k6Wp[a].type == 0x0E && x == p[0] && z == p[1]) hit = a;
+            }
+            assert(hit >= 0 && np == K6Cycle(hit));  // the start waypoint, then its chain, from the copy's R
+            g_k6ObjFpPts += np;
+        }
+        g_k6ObjFp++;
+    }
+    // highCostFootprints: the copy's tree is empty (p4clone.cpp PcWxApply), the live one keeps its 3 nodes
+    const u8* lca = world + 0x8C + 0x7D4;
+    const u8* cca = w.world + 0x8C + 0x7D4;
+    K6PlannerRun("highCostFootprints erase 0x670510", 2, w.world + 0x8C, 0x101);
+    assert(*(const u8* const*)cca == cca && !*(const DWORD*)(cca + 0x10) && *(const DWORD*)(lca + 0x10) == 3);
+    g_k6HcfMiss++;
+    // the clone-run stop on the world-level writer leaves
+    for (int i = 0; i < SN_N; i++) {
+        const int lf = kSn[i].leaf;
+        if (lf != SL_REMOVELOT && lf != SL_APPLYLOT && lf != SL_GRIDADD && lf != SL_GRIDREMOVE && lf != SL_HIGHCOST && lf != SL_MARKREMOVE &&
+            lf != SL_GBUILD)
+            continue;
+        DWORD slot[8] = {0};
+        const auto ab = g_p4Job.abort;
+        bool stopped = false;
+        t_snapRun = 1;
+        __try { SnEnter(i, slot); } __except (GetExceptionCode() == kP4LazyCode ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) { stopped = true; }
+        t_snapRun = 0;
+        g_p4Job.abort = ab;
+        assert(stopped);
+        g_k6Stops++;
+    }
+}
+
 // a reader cut (an armed P4 START: every tile built), p4clone.cpp's snapshot of it (PcSnap, as PcCutFn takes it) and the
 // working copy from p4clone.cpp's PcAcquire on a lot-less replay clone, with the live pages guarded. Checks: audit 0 mismatches;
 // I-94-220: 0x829C00 on the copy hands out W' (not the live W) whose P / R / G are the clone's / the copy's; I-94-221: the
 // game's tree step 0x4E0B20 from the copy's last +0x30 node ends at the copy's anchor; the copy's R, high-cost maps,
 // blockedNodeMap, trees and group hash == live at the cut
 static long g_k6Cuts, g_k6HcCells, g_k6TreeEnds, g_k6Guarded, g_k6CacheIns, g_k6Drops;
-static DWORD g_k6Fault;
 static void K6Cut() {
     u8* world = g_sf.world;
     u8* g = world + 0x8C;
@@ -1252,6 +1363,7 @@ static void K6Cut() {
         assert(*(DWORD*)(g_k6Wc + 0xCC) == n0 + 1);
         g_k6CacheIns++;
     }
+    K6Planner(w);
     g_k6Cuts++;
 }
 
@@ -3007,6 +3119,11 @@ int main(int argc, char** argv) {
                g_k6Cuts, g_k6TreeEnds, g_k6Guarded);
         printf("K6 crash G: %ld inserts into W'+0xC0 through the game's 0x657BC0, the shared empty bucket array 0x114C900 untouched; "
                "%ld W' drops on another thread with a filled cache, no fault\n", g_k6CacheIns, g_k6Drops);
+        printf("K6 planner pieces (I-94-231): %ld lot-exit mask builds (0x64FEA0 on the copy world), %ld ObjectFootprints fills "
+               "(0x6580F0, %ld points from the copy's R), %ld highCostFootprints erases (0x670510) on the copy's empty tree, all on W' with "
+               "the live pages guarded: no access; %ld clone-run stops on world-level writer leaves\n",
+               g_k6Masks, g_k6ObjFp, g_k6ObjFpPts, g_k6HcfMiss, g_k6Stops);
+        assert(g_k6Masks == g_k6Cuts && g_k6HcfMiss == g_k6Cuts && g_k6ObjFp > 0 && g_k6ObjFpPts > 0 && g_k6Stops == g_k6Cuts * 11);
         assert(g_k6CacheIns == g_k6Cuts && g_k6Drops == 2 &&g_k6Found > g_k6Plans / 4 && g_k6Water > 0 && g_k6TieFlip > 0 && k4Moved > 0 && g_k6HcCells > 0 && g_k6TreeEnds > 0 &&
                g_k6Guarded >= g_k6Plans);
     }
