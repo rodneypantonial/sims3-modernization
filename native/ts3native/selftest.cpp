@@ -6339,6 +6339,8 @@ static void TestSnapReplay() {
         SetEvent(g_rpEvent);
         WaitForSingleObject(th, 5000);
         CloseHandle(th), CloseHandle(g_rpEvent);
+        g_rpEvent = NULL;  // 0.33.3: a stale value here was recycled as TestPcThreaded's own event (flaky test)
+        g_rpStop = 0;
         g_rpThreaded = false;
         RfTeardown();
         assert(g_rpBytes == 0);
@@ -7410,7 +7412,7 @@ static LONG __fastcall StAcq(void*, void*, const DWORD* d) {
     return 1;
 }
 static LONG __fastcall StRel(void*, void*) { LeaveCriticalSection(g_stLk); return 0; }
-static volatile LONG g_stWorkPhase, g_stJobs, g_stStop;
+static volatile LONG g_stWorkPhase, g_stJobs, g_stStop, g_stLeaks;
 static HANDLE g_stGo;
 static int* g_stArgs[4];
 static DWORD WINAPI StWorker(LPVOID) {
@@ -7418,6 +7420,7 @@ static DWORD WINAPI StWorker(LPVOID) {
         WaitForSingleObject(g_stGo, INFINITE);
         if (g_stStop) return 0;
         AsyncJob& j = g_jobs[0];
+        if (j.state != J_QUEUED) continue;  // a wake-up without a job runs nothing
         InterlockedExchange(&j.state, J_RUNNING);
         g_stWorkPhase = 1;  // live plan under +0x918
         EnterCriticalSection(&g_stCs);
@@ -7433,6 +7436,7 @@ static DWORD WINAPI StWorker(LPVOID) {
         if (!leak) LeaveCriticalSection(&g_stCs);
         InterlockedExchange(&j.state, J_DONE);
         g_stWorkPhase = 2;  // shadow
+        if (leak) InterlockedIncrement(&g_stLeaks);
         P4Shadow();
         if (leak) LeaveCriticalSection(&g_stCs);
         g_stWorkPhase = 0;
@@ -7454,9 +7458,13 @@ static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
     g_spAcq = StAcq, g_spRel = (SpRelFn)StRel;
     g_stArgs[0] = list, g_stArgs[1] = s, g_stArgs[2] = g, g_stArgs[3] = (int*)opts;
     g_rpThreaded = true, g_rpStop = 0;
-    if (!g_rpEvent) g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+    // own events: the consumer's and the worker's must be two (0.33.3: a closed g_rpEvent value left by an earlier test was
+    // recycled as g_stGo, so the consumer's wake-ups ran extra "jobs" and the main thread's go reached the consumer)
+    const HANDLE savedEv = g_rpEvent;
+    g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     g_stGo = CreateEventW(NULL, FALSE, FALSE, NULL);
-    g_stStop = 0, g_stJobs = 0;
+    assert(g_rpEvent && g_stGo && g_rpEvent != g_stGo);
+    g_stStop = 0, g_stJobs = 0, g_stLeaks = 0;
     HANDLE cons = CreateThread(NULL, 0, RpThread, NULL, 0, NULL), work = CreateThread(NULL, 0, StWorker, NULL, 0, NULL);
     const LONG m0 = k.snM[0], recs0 = k.snShadow;
     g_rfSeed = 4242;
@@ -7498,7 +7506,8 @@ static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
     g_rpStop = 1;
     SetEvent(g_rpEvent);
     WaitForSingleObject(cons, 5000);
-    CloseHandle(work), CloseHandle(cons), CloseHandle(g_stGo);
+    CloseHandle(work), CloseHandle(cons), CloseHandle(g_stGo), CloseHandle(g_rpEvent);
+    g_rpEvent = savedEv;
     g_rpThreaded = false, g_rpStop = 0;
     g_rpHoldAt = 0, g_pcHoldNext = 0;
     g_spAcq = savedAcq, g_spRel = savedRel;
@@ -7511,7 +7520,9 @@ static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
     printf("P4 0.33.2 threaded (sim + worker + replay consumer, real +0x918): 400 steps, %ld shadows, M0 %ld, M5 (stale) %ld, "
            "held refusals %ld, M1-M3 %ld / %ld / %ld, no hang\n", k.snShadow - recs0, k.snM[0] - m0, k.snM[5] - m5,
            k.snAbort[P4_AB_OTHER] - oth0, k.snM[1] - m1, k.snM[2] - m2, k.snM[3] - m3);
-    assert(k.snM[1] == m1 && k.snM[2] == m2 && k.snM[3] == m3 && k.snAbort[P4_AB_OTHER] > oth0 && k.snM[0] > m0);
+    // one shadow per job, a "held" refusal for exactly the jobs that kept the lock, M1-M3 0 (stale mismatches are M5)
+    assert(k.snShadow - recs0 == g_stJobs && k.snAbort[P4_AB_OTHER] - oth0 == g_stLeaks && g_stLeaks > 0);
+    assert(k.snM[1] == m1 && k.snM[2] == m2 && k.snM[3] == m3 && k.snM[0] > m0);
 }
 
 // 0.33.1: the grid copy's records own their polygon sets (both levels private; 0.32.8 fault at 0x7CDAA8 read a freed one)

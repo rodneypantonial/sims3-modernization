@@ -2410,6 +2410,31 @@ These are not the hang's kin [measured]:
 
 **Effort (hours, Claude):** log and record reads ~1, lock analysis ~1.5, threaded test ~1, fixes and diagnostics ~1, docs ~0.5: **~5 h**. Left: one `snap-p4` BP run (~13 min).
 
+#### 21.15.4 Flaky `TestPcThreaded` and the live watchdog (0.33.3)
+
+On master af8b44c, `TestPcThreaded` failed 2 of 4 runs with about 2-3 shadows per job and almost all of them refused "held" (e.g. 1,346 shadows, 1,344 held, M0 0).
+
+**Cause: a bug in the test [verified].** An earlier replay test closed `g_rpEvent` and left the old value in the variable. `TestPcThreaded` kept that value and created its own `g_stGo`, and Windows recycled the closed handle value for it. So the consumer and the test worker shared one auto-reset event:
+
+- Every consumer wake-up (`PcAcquire`'s `SetEvent`) ran the last job again on the worker.
+- Its job number was the same each time. When that number was a multiple of 7 (a "keeps the lock" job), every repeat was a "held" refusal.
+- The main thread's go signal could reach the consumer instead of the worker.
+
+**Fixes (selftest only):**
+
+- The earlier test sets `g_rpEvent` back to NULL after closing it.
+- `TestPcThreaded` makes two separate events of its own and restores the old value at the end.
+- The test worker runs only when a job is queued.
+- The asserts are exact: one shadow per job, and as many "held" refusals as jobs that kept the lock.
+
+Result: 42 runs passed, each with 400 shadows and 57 "held".
+
+**Separate, not reproduced:** 4 of 12 runs started right after the 0.33.3 build exited `C0000005` before printing anything. The next 30 runs did not reproduce it [open, I-94-315].
+
+**The live watchdog does not starve [verified, our source].** `ServeAsync` releases the job's routing lock (`LockReleaseHook(j->lock)`) before it sets J_DONE and calls `P4Shadow`. The IC's own nested takes of that lock are balanced inside the job. So in play the worker owns `+0x918` at shadow time only after a real leak. That is the case the watchdog exists to refuse, and the sim would hang on that lock anyway. The lock is the game's critical section at `+0x918`, the same object `PcAcquire` replaces in the copy.
+
+ts3native **0.33.3** (only the version string changes in the DLL). Checks: selftest 42 passing runs (the 4 early exits above aside); steerro-test seeds 1-2 x 3000 ok, no K3/K6/K7 WARNING; `hook-sites.ts --check` 0 missing. **Effort:** ~1 h.
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).
