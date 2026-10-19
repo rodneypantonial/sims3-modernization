@@ -1057,6 +1057,10 @@ rpc.exports = {
       if (c.readS32() >= 61) f.push('m2Ready', 'm2Take', 'm2Off', 'm2Sites', 'm2SiteAt', 'm2Armed', 'm2Plans', 'm2Taken', ...n('m2Fb', 16),
         'm2FbList', 'm2FbNr', 'm2Verify', ...n('m2VerM', 6), 'm2VerBad', 'm2Trips', 'm2DoorAsk', ...n('m2DoorHist', 5), 'm2DoorWaitUs',
         'm2JobUs', 'm2Stale', 'm2StaleRecs', 'm2Guard');
+      // [RouteSnap] ReleaseLock=1, P5b (+0x3028..0x3067 without v58; docs/94 §22.9, p5b.cpp): p5bRefused_<0 switch / verify,
+      // 1 owner / counts, 2 acquire waiting, 3 other>; p5bRelease is the `--ab routesnaprel` switch
+      if (c.readS32() >= 62) f.push('p5bReady', 'p5bRelease', 'p5bWins', ...n('p5bRefused', 4), 'p5bWinUs', 'p5bRetakeUs',
+        'p5bRetakeMaxUs', 'p5bRetakeAsk', 'p5bRetakeTrip', 'p5bSimAcq', 'p5bHeldOut', 'p5bWatchdog', 'p5bRecMax');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

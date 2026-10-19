@@ -239,6 +239,7 @@ static DWORD g_p4Guards[4] = {kPvGuards[0], kPvGuards[1], kPvGuards[2], 0x011D90
 
 // tripwires and abort reasons from the stubs (worker only: a clone run, or the live capture for door-over)
 static void P4Abort(int why) {
+    P5bAbort();  // P5b (p5b.cpp): a lent-out +0x918 back before the tripwire's call goes on
     Ts3nCounters& k = ts3native_counters;
     if (why == P4_AB_MANAGED) InterlockedIncrement(&k.snCloneManaged);
     else if (why == P4_AB_EVENT) InterlockedIncrement(&k.snCloneEvent);
@@ -400,6 +401,7 @@ static int __cdecl P4DoorEnter(DWORD* slot) {
         // nested in that call plans on the live world; the clone run re-arms after it
         SnapCtx* ctx = (SnapCtx*)g_snapCtx;
         const LONG read = t_p4Read;
+        P5bAsk(true);  // P5b (p5b.cpp): the ask runs under the job's +0x918, as in A10
         if (g_p4PoolsLeaveJob) g_p4PoolsLeaveJob();
         P4Disarm();
         t_p4Read = 0;
@@ -411,6 +413,7 @@ static int __cdecl P4DoorEnter(DWORD* slot) {
         c.nAsk++;
         P4Arm(ctx, false);
         if (g_p4PoolsEnterJob) g_p4PoolsEnterJob();
+        P5bAsk(false);
         t_p4Read = read;
         g_p4DoorAns = r;
         return 1;

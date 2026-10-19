@@ -16,9 +16,13 @@
 //   - mod guard (docs/104 as §19.2 narrows it for (b)): M2-1 the code bytes of every site the clone run passes, snapshotted
 //     after the last install, compared at each armed START (a change = a foreign hook: Mode=2 off for the session); M2-2 three
 //     tripwires turn it off; M2-3 MonoPatcher's L2 bytes logged once per finding (no fallback).
-// shortcut: the live +0x918 stays held through the clone run (A10's job hold); releasing it is the P5b step with its own
-// blocker list (docs/94 §22.4). shortcut: L1 (EA image GUIDs) is not built: it is log only under (b) and needs a managed class
+// [RouteSnap] ReleaseLock=1 (P5b, p5b.cpp, docs/94 §22.9) lends the job's +0x918 to the sim's steering while the clone run
+// runs; without it the live +0x918 stays held through the clone run (A10's job hold). shortcut: L1 (EA image GUIDs) is not built: it is log only under (b) and needs a managed class
 // lookup; add it with docs/104's guard for option (a).
+
+static void P5bBegin(void* lock, bool verify);  // p5b.cpp: lend +0x918 out for the clone run
+static void P5bEnd();                           // p5b.cpp: +0x918 back before anything live
+static void ApplyP5b(const wchar_t* ini);
 
 static volatile LONG g_p5On;   // Mode=2 installed and not turned off
 static LONG g_p5Verify = 10;   // VerifyEvery (0 = never)
@@ -159,7 +163,9 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     LONG rel = 0;
     const LONG read0 = t_p4Read;  // the IC's own reader bits so far (P4RunClone resets the thread's)
     if (have) {
+        P5bBegin((u8*)world + 0x918, verify);
         rel = P4RunClone(c, cl, head, true);
+        P5bEnd();
         ran = true;
         t_p4Read = read0;
         if (c.abort >= 0) why = c.abort;
@@ -227,4 +233,5 @@ static void ApplyP5(const wchar_t* ini) {
     g_p5On = 1;
     Log("OK   route snapshot P5 (Mode=2): ReplanFromPosition jobs take the clone answer; VerifyEvery=%ld; door asks proxied to the "
         "sim thread; fallback = the game's own plan", g_p5Verify);
+    ApplyP5b(ini);
 }

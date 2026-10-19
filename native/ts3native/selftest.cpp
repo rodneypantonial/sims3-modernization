@@ -8065,8 +8065,8 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3082 * 4, "counters v61 layout (docs/registry.md)");
-    assert(k.version == 61);
+                  sizeof(Ts3nCounters) == 3098 * 4, "counters v61 layout + v62 (docs/registry.md)");
+    assert(k.version == 62);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -8237,6 +8237,8 @@ static void TestP5() {
            "/ fault (off) all planned by the game; runtime switch; M2-1 site change off; M2-3 L2 log only ok\n");
 }
 
+#include "p5b-test.h"  // TestP5b (P5b, docs/94 §22.9)
+
 int main() {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
@@ -8307,6 +8309,7 @@ int main() {
     TestP4();
     TestP4DeferStop();
     TestP5();
+    TestP5b();
     puts("selftest ok");
     return 0;
 }
