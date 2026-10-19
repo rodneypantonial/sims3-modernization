@@ -8,6 +8,7 @@
 // --ab: A/B in one load. The named fixes (patches switches; `routeworker` / `routebudget` / `routeasync` = ts3native [RouteWorker] / [RouteBudget] / [RouteAsync] via /native) switch every --slice minutes: a warm-up slice
 // (on, not counted), then off,on,on,off repeating (ABBA); use minutes = slice x (1 + multiple of 4). Slice boundaries go to <tag>-ab.json and profile-compare.mjs splits the per-second rows into <tag>:on and <tag>:off.
 // The samplers are skipped in this mode (they would mix both sides); hitches, iterations, routes, GC and stuck Sims remain.
+// --fixes-off a,b,c: switch those ts3fixes patches (--ab names, e.g. gohome,rabbithole,visit) OFF for the whole run while paused, log `fixes off: ... (verified)` after reading them back; previous state restored at the end and on a crash.
 // --seed N: seed_rng {seed: N} while paused, just before the unpause that starts the window (docs/27 §B); game RNG put back at the end.
 // --repro ID: run the steps of that tools/harness/repros.json entry (agent commands, waitS after each) from the window start,
 // e.g. the lot streaming pan (lotstream-pan, docs/28 §5.5). The stack samplers are skipped (they suspend the sim thread);
@@ -45,7 +46,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, travel: { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'fixes-off': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, travel: { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -89,6 +90,24 @@ if (!paused.ok) throw new Error(`pause before setup failed: ${paused.error}`);
 const env = values['no-env'] ? null : await ag('test_env', {});
 if (env && !env.ok) throw new Error(`test_env failed: ${env.error}`); // an agent without test_env would silently test another season
 if (env) console.log(`${stamp()} test_env: ${JSON.stringify(env.result)}`);
+// --fixes-off: patches switches (same agent command as --ab) off for the whole run; read back, restored in restoreFixes
+const fixesOff = values['fixes-off'] ? values['fixes-off'].split(',') : [];
+if (fixesOff.some(n => !/^[a-z0-9]+$/.test(n))) throw new Error('--fixes-off must be comma-separated switch names');
+const fixesPrev: Record<string, boolean> = {};
+let fixesRestored = !fixesOff.length;
+const restoreFixes = async () => { if (fixesRestored) return; fixesRestored = true; await ag('patches', fixesPrev); };
+if (fixesOff.length) {
+  const both = fixesOff.filter(n => values.ab?.split(',').includes(n));
+  if (both.length) throw new Error(`--fixes-off and --ab both name ${both.join(',')}`);
+  const before = await ag('patches');
+  const unknown = fixesOff.filter(n => typeof before.result?.[n] !== 'boolean'); // native / counter switches and typos are not patches switches
+  if (!before.ok || unknown.length) throw new Error(`--fixes-off: not a patches switch: ${unknown.join(',') || before.error}`);
+  for (const n of fixesOff) fixesPrev[n] = before.result[n];
+  const after = await ag('patches', Object.fromEntries(fixesOff.map(n => [n, false])));
+  if (fixesOff.some(n => after.result?.[n] !== false)) { await restoreFixes(); throw new Error(`--fixes-off: switches not off after set: ${JSON.stringify(after.result && Object.fromEntries(fixesOff.map(n => [n, after.result[n]])))}`); }
+  console.log(`${stamp()} fixes off: ${fixesOff.join(',')} (verified)`);
+  for (const ev of ['uncaughtException', 'unhandledRejection'] as const) process.on(ev, e => { console.error(e); restoreFixes().finally(() => process.exit(1)); });
+}
 const rng: any = { seed: values.seed === undefined ? null : Number(values.seed), reply: null, simMinutes: {} };
 if (rng.seed !== null) {
   const r = await ag('seed_rng', { seed: rng.seed });
@@ -115,6 +134,7 @@ const clockGuard = (async () => {
     const cs = await ag('clock_state');
     console.log(`${stamp()} clock_state at the trip: ${JSON.stringify(cs.ok ? cs.result : cs.error)}`);
     prof?.kill();
+    await restoreFixes();
     process.exit(1);
   }
 })();
@@ -258,6 +278,7 @@ for (const end = Date.now() + window * 1000; Date.now() < end;) {
 if (window) console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`);
 await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun, inroomDone, watchDone, lr2Done, f4bDone]);
 stopLoad();
+await restoreFixes();
 console.log(`${stamp()} ${summarize(`${pre}-machine.jsonl`).line}`);
 rng.simMinutes.end = (await ag('time')).result?.minutes_total ?? null;
 if (rng.seed !== null) rng.restored = (await ag('seed_rng')).result?.restored ?? false;
