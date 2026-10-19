@@ -72,6 +72,7 @@ typedef LONG(__fastcall* SpRelFn)(void* lock, void* edx);
 static SpRelFn g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
 static const u8* const* g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;  // routing world
 static const u8* const* g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;     // world manager
+static const u8* SpWorld() { return *g_spWorldSlot; }
 
 // --- images ---
 static DWORD SpHash(const u8* p, DWORD n) { DWORD h = 2166136261u; for (DWORD i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; } return h; }

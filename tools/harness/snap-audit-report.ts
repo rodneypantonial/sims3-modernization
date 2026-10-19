@@ -102,6 +102,10 @@ export function report(before: Counters, after: Counters, minutes: number, log =
   if ((after.version ?? 0) >= 56)
     out(`H20 tripwire: AddPortalLocationVariation on a clone-held portal in a clone run ${d('p4VarTrip')} ` +
       `(expected 0; non-zero = put D2 on that IC slot)`);
+  // v57 (docs/94 §21.11): the lot-0 remove guard and the P4 deferral stop
+  if ((after.version ?? 0) >= 57)
+    out(`Lot-0 remove guard: ${d('lrPendFlush')} pending-remove flushes, ${d('lrPendBusy')} left on an iterated Q (expected 0); ` +
+      `P4 deferral stops ${d('pcDeferStop')} (expected 0)`);
   out(`Images: ${a('spImgLive')} live in ${a('spVersionsLive')} version(s), ${(a('spKB') / 1024).toFixed(1)} MB now, max ${(a('spKBMax') / 1024).toFixed(1)} MB; ` +
     `${a('spLots')} lots, ${a('spTiles')} tiles; faults ${d('spFaults')}, dirty-set overflows ${d('spDirtyOver')}, key map full ${d('spKeyMapFull')}`);
   out(`\nPer input: rebuilt / audited / mismatches`);

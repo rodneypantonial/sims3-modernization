@@ -1658,6 +1658,79 @@ int main(int argc, char** argv) {
         g_rgLock = NULL;
         k.discMode = 0;
     }
+    // G2. the bp-snap-p4 crash on 0.31.2 (docs/94 §21.11): LotRouting_RemoveObjectFootprints 0x635700 with lot 0, on the game's
+    //    code. Id X has one FME (Q1) in map M, the next node in bucket order is another id's (Q2), and X's remove on Q1 is
+    //    pending in P+0x3C. The game steps over X's FME twice (pending check + Q_FindFootprint 0x6649C0 answering 0), passes the
+    //    range end, runs to the bucket sentinel and reads [0xFFFFFFFF + 8] at 0x63576A: the live fault (eip 0x63576A, address
+    //    7, esi -1). Then the 0.31.4 guard SnLotRemovePending: flushes Q1 first (0x666A40 swapped for a fake that does what the
+    //    flush does to these maps) and the game's call returns; an iterated Q1 (+0x48 > 0) is counted and not flushed.
+    {
+        *(u8**)(uintptr_t)0x011D9128 = NULL;  // the lot mark 0x62D9F0 at the end returns at once
+        const DWORD X = 0x10, Y = 0x11;       // buckets 1 and 2 of 3
+        auto newMap = [](DWORD n, DWORD size) {
+            u8* m = (u8*)A(0x20);
+            DWORD* bk = (DWORD*)A((n + 1) * 4);
+            bk[n] = 0xFFFFFFFF;  // the game's EASTL bucket sentinel (the live esi at the fault)
+            *(DWORD**)(m + 4) = bk, *(DWORD*)(m + 8) = n, *(DWORD*)(m + 0xC) = size;
+            return m;
+        };
+        auto node = [](DWORD lo, void* v) { u8* n = (u8*)A(0x18); *(DWORD*)n = lo; *(void**)(n + 8) = v; return n; };
+        u8* world = (u8*)A(0xA00);
+        u8* p = (u8*)A(0x200);
+        *(u8**)(world + 0x95C) = p;
+        static const u8* s_world;
+        s_world = world;
+        g_spWorldSlot = &s_world;
+        u8 *q1 = (u8*)A(0x58), *q2 = (u8*)A(0x58), *fx = (u8*)A(0x14), *fy = (u8*)A(0x14);
+        *(u8**)(q1 + 0x20) = p, *(u8**)(q2 + 0x20) = p;
+        *(LONG*)(fx + 4) = 5, *(u8**)(fx + 0xC) = q1;
+        *(LONG*)(fy + 4) = 5, *(u8**)(fy + 0xC) = q2;
+        static u8 *s_m24, *s_m3c, *s_q1;
+        static int s_flushes;
+        auto setup = [&](LONG iter) {
+            s_m24 = newMap(3, 2), s_m3c = newMap(3, 1), s_q1 = q1;
+            (*(DWORD**)(s_m24 + 4))[X % 3] = (DWORD)(uintptr_t)node(X, fx);
+            (*(DWORD**)(s_m24 + 4))[Y % 3] = (DWORD)(uintptr_t)node(Y, fy);
+            (*(DWORD**)(s_m3c + 4))[X % 3] = (DWORD)(uintptr_t)node(X, q1);
+            *(u8**)(p + 0x24) = s_m24, *(u8**)(p + 0x3C) = s_m3c, *(u8**)(p + 0x30) = newMap(3, 0);
+            *(LONG*)(q1 + 0x48) = iter, q1[0x4C] = 1;
+        };
+        struct G2 {
+            static DWORD Run(DWORD id) {  // the game's 0x635700 (lot 0); returns the fault address read, 0 = returned
+                DWORD at = 0, addr = 0;
+                __try { g_lotRemove(*(void* const*)(s_world + 0x95C), NULL, 0, 0, id, 0); }
+                __except (at = (DWORD)(uintptr_t)GetExceptionInformation()->ExceptionRecord->ExceptionAddress,
+                          addr = (DWORD)GetExceptionInformation()->ExceptionRecord->ExceptionInformation[1], EXCEPTION_EXECUTE_HANDLER) {
+                    return at == 0x0063576A ? addr : 0xDEAD;
+                }
+                return 0;
+            }
+            static void __fastcall Flush(void* q, void*) {  // the flush's effect here: X's pending node and X's FME leave
+                s_flushes++;
+                assert(q == s_q1);
+                (*(DWORD**)(s_m3c + 4))[0x10 % 3] = 0, *(DWORD*)(s_m3c + 0xC) = 0;
+                (*(DWORD**)(s_m24 + 4))[0x10 % 3] = 0, *(DWORD*)(s_m24 + 0xC) = 1;
+                ((u8*)q)[0x4C] = 0;
+            }
+        };
+        setup(0);
+        const DWORD crashAddr = G2::Run(X);
+        assert(crashAddr == 7);  // reproduced: the live fault, reading 0x00000007 at 0x0063576A
+        g_snFlushDeferred = G2::Flush;
+        setup(0);
+        SnLotRemovePending(X, 0);
+        assert(s_flushes == 1 && k.lrPendFlush == 1 && k.lrPendBusy == 0 && G2::Run(X) == 0);
+        SnLotRemovePending(Y, 0);  // no pending remove for Y: nothing flushed
+        assert(s_flushes == 1 && k.lrPendFlush == 1);
+        setup(1);  // Q1 iterated: not flushed, counted; the game's walk still runs off (the precondition stays)
+        SnLotRemovePending(X, 0);
+        assert(s_flushes == 1 && k.lrPendBusy == 1 && G2::Run(X) == 7);
+        g_snFlushDeferred = (SnQFn)(uintptr_t)0x00666A40;
+        g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
+        printf("G2: 0x635700 lot 0 with a pending remove on the id's last FME: the game's walk faults reading 0x%08lX at 0x0063576A "
+               "(the bp-snap-p4 crash); after SnLotRemovePending's flush it returns; an iterated Q is counted (%ld) and not flushed\n",
+               crashAddr, k.lrPendBusy);
+    }
     // K. design SH (slotro.cpp, docs/90): the gate-skip decision and the interlocked portal count pair on the game's own code.
     // SH runs the game's own 0x76F0A0 body under a QL-shared hold; the hold changes no computation, it only lets RgEnter skip
     // the +0x918 wait at gate 12 (LotTable_Contains) and gate-0 hits (GetOrInsert). So equal answers are structural; the real

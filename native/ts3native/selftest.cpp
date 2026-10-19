@@ -5991,6 +5991,8 @@ static void TestRouteSnapP1b() {
     g_snRecSec = 0;
     g_snFakeMs = 5000;
     static u8 fp[0x44], lv[0x24], poly[2][16], verts[2][24];
+    *(DWORD*)fp = 0xFEBA98;  // a class with a polygon cache (replay.cpp kRpClsGame)
+    lv[0x20] = 1;            // level valid
     *(u8**)(fp + 0x38) = lv;
     *(u8**)lv = poly[0];
     *(u8**)(lv + 4) = poly[0] + 32;
@@ -6028,6 +6030,23 @@ static void TestRouteSnapP1b() {
     stk[21] = 0x10;  // unreadable footprint
     SnEnter(0, &stk[20]);
     assert(k.snCloneFault == 1 && k.snCloneN == 1 && k.snRecUs >= 0);
+    {  // 0.31.4: the box class 0xFEAE08 keeps floats at +0x38 (-0.5f): not a cache pointer, no fault (0.31.2 faulted 11x a load)
+        static u8 box[0x4C];
+        *(DWORD*)box = 0xFEAE08;
+        *(DWORD*)(box + 0x38) = 0xBF000000;
+        static u8 kid[0x44];      // the 0x28-byte child class: +0x38 lies past the object
+        *(DWORD*)kid = 0xFEBF90;
+        *(DWORD*)(kid + 0x38) = 0xBF000000;
+        static u8 stale[0x44];    // a cache class whose level 0 is invalid: its arrays are not read
+        static u8 slv[0x24];
+        *(DWORD*)stale = 0xFEBA98;
+        *(u8**)(stale + 0x38) = slv;
+        *(DWORD*)slv = 0xBF000000, *(DWORD*)(slv + 4) = 0xBF000100;
+        const LONG n0 = k.snCloneN;
+        u8* const probes[3] = {box, kid, stale};
+        for (u8* f : probes) { stk[21] = (DWORD)(uintptr_t)f; SnEnter(0, &stk[20]); }
+        assert(k.snCloneFault == 1 && k.snCloneN == n0 + 3);
+    }
     g_snNowMs = GetTickCount64;
 
     // rebase copy: the lot of a sim LotGraph_Build, timed at the next START; a lot gone from the table is a fault
@@ -6644,7 +6663,40 @@ static_assert(offsetof(Ts3nCounters, snNrBitPortal) == 0x2AD4 && offsetof(Ts3nCo
 static_assert(offsetof(Ts3nCounters, spTileFill) == 0x2AE4 && offsetof(Ts3nCounters, spTileFillUs) == 0x2AEC &&
                   offsetof(Ts3nCounters, spTileOut) == 0x2AF4,
               "v55 layout (lazy Gtiles)");
-static_assert(offsetof(Ts3nCounters, p4VarTrip) == 0x2AF8 && sizeof(Ts3nCounters) == 0x2AFC, "v56 layout (H20 tripwire)");
+static_assert(offsetof(Ts3nCounters, p4VarTrip) == 0x2AF8, "v56 layout (H20 tripwire)");
+static_assert(offsetof(Ts3nCounters, lrPendFlush) == 0x2AFC && offsetof(Ts3nCounters, lrPendBusy) == 0x2B00 &&
+                  offsetof(Ts3nCounters, pcDeferStop) == 0x2B04 && sizeof(Ts3nCounters) == 0x2B08,
+              "v57 layout (lot-0 remove guard, P4 deferral stop)");
+
+// 0.31.4 (docs/94 §21.11): a quadtree insert / remove on a clone Q that is being iterated would defer into the live pending
+// maps (the clone P carries the live P+0x30 / P+0x3C); in a clone run the hook stops the run (lazy stop) before the original.
+static int g_dsCalls;
+static DWORD __fastcall DsIns(void*, void*, void*) { return ++g_dsCalls; }
+static DWORD __fastcall DsRem(void*, void*, DWORD, DWORD) { return ++g_dsCalls; }
+static DWORD DsTry(bool ins, u8* q) {
+    __try { if (ins) PcQInsHook(q, NULL, NULL); else PcQRemHook(q, NULL, 1, 2); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); }
+    return 0;
+}
+static void TestP4DeferStop() {
+    Ts3nCounters& k = ts3native_counters;
+    g_pcQIns = DsIns, g_pcQRem = DsRem;
+    static u8 q[0x58];
+    const LONG stop0 = k.pcDeferStop, lazy0 = k.snCloneLazy;
+    *(LONG*)(q + 0x48) = 1;
+    assert(DsTry(true, q) == 0 && DsTry(false, q) == 0 && g_dsCalls == 2);  // live (no clone run): passes, even iterated
+    t_snapRun = 1;
+    g_p4Job.abort = -1;
+    assert(DsTry(true, q) == kP4LazyCode && DsTry(false, q) == kP4LazyCode && g_dsCalls == 2);  // stopped before the original
+    assert(k.pcDeferStop == stop0 + 2 && k.snCloneLazy == lazy0 + 2 && g_p4Job.abort == P4_AB_LAZY);
+    *(LONG*)(q + 0x48) = 0;  // not iterated: the game writes only the clone Q (flush + apply), passes
+    assert(DsTry(true, q) == 0 && DsTry(false, q) == 0 && g_dsCalls == 4 && k.pcDeferStop == stop0 + 2);
+    t_snapRun = 0;
+    g_p4Job.abort = -1;
+    g_pcQIns = NULL, g_pcQRem = NULL;
+    puts("P4 deferral stop: an iterated clone Q's insert / remove stops the clone run (lazy) before the live pending maps; live and "
+         "non-iterated calls pass");
+}
 
 static DWORD g_t4Live = 0x1111, g_t2Live = 0x0041FFFF, g_clipLive[8] = {1, 2, 3, 0xA11C, 5, 6, 7, 0xA11D};
 static u8* g_p4Code;  // dummy sites: T1 +0, T2 +16, T2' +32, T3 +48, T4 +64 (each followed by ret)
@@ -7361,6 +7413,7 @@ int main() {
     TestLotSinCos();
     TestIdCache();
     TestP4();
+    TestP4DeferStop();
     puts("selftest ok");
     return 0;
 }

@@ -636,10 +636,18 @@ static void P4WorkerInit() {
 }
 
 // the game's plan on the copy (POD only: __try)
-struct P4Run { void* world; int* head; P4Job* c; int out1, out2; u8 ok; DWORD faultAt, faultCode; };
+// fault context (0.31.4): the 0.31.2 fault at 0x7CEF3688 (eip in heap) had no caller; registers and stack code refs name it
+struct P4Run { void* world; int* head; P4Job* c; int out1, out2; u8 ok; DWORD faultAt, faultCode, info[2], reg[8]; char refs[160]; };
 static int P4FaultFilter(EXCEPTION_POINTERS* e, P4Run* r) {
-    r->faultCode = e->ExceptionRecord->ExceptionCode;
-    r->faultAt = (DWORD)(uintptr_t)e->ExceptionRecord->ExceptionAddress;
+    const EXCEPTION_RECORD* x = e->ExceptionRecord;
+    const CONTEXT* c = e->ContextRecord;
+    r->faultCode = x->ExceptionCode;
+    r->faultAt = (DWORD)(uintptr_t)x->ExceptionAddress;
+    r->info[0] = x->NumberParameters > 0 ? (DWORD)x->ExceptionInformation[0] : 0;
+    r->info[1] = x->NumberParameters > 1 ? (DWORD)x->ExceptionInformation[1] : 0;
+    const DWORD reg[8] = {c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp};
+    memcpy(r->reg, reg, sizeof(reg));
+    if (r->faultCode != kP4LazyCode) XcptRefs(c, r->refs, sizeof(r->refs), 12);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 static bool P4Guarded(P4Run* r) {
@@ -731,6 +739,9 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
         InterlockedIncrement(&k.snShadowFault);
         Log("P4 FAULT in a clone run: exception %08lX at 0x%08lX (plan %lu, kind %d); P4 off for this session", r.faultCode, r.faultAt,
             c.seq, c.kind);
+        Log("P4 FAULT context: info %08lX %08lX thread %lu eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX "
+            "esp %08lX; stack code refs:%s", r.info[0], r.info[1], GetCurrentThreadId(), r.reg[0], r.reg[1], r.reg[2], r.reg[3],
+            r.reg[4], r.reg[5], r.reg[6], r.reg[7], r.refs);
         RgDrop(t_rg, (const DWORD*)_AddressOfReturnAddress());  // gate / reader frames the unwind left behind (their holds)
         k.snP4Ready = 0;
         g_p4On = 0;

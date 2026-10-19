@@ -1039,6 +1039,8 @@ rpc.exports = {
       if (c.readS32() >= 55) f.push(...n('spTileFill', 2), ...n('spTileFillUs', 2), 'spTileOut');
       // H20 tripwire (+0x2AF8; docs/94 §21.8.1): AddPortalLocationVariation on a clone-held portal in a clone run (expected 0)
       if (c.readS32() >= 56) f.push('p4VarTrip');
+      // lot-0 remove guard and P4 deferral stop (+0x2AFC..0x2B07; docs/94 §21.11): flushes, iterated-Q leftovers, clone-run stops
+      if (c.readS32() >= 57) f.push('lrPendFlush', 'lrPendBusy', 'pcDeferStop');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

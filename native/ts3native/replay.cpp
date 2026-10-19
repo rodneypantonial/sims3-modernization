@@ -159,6 +159,7 @@ static const RpCls* RpClass(DWORD vt) {
     return NULL;
 }
 static bool RpIsChild(const u8* f) { const RpCls* c = RpClass(RpD(f)); return c && c->child; }
+static bool RpFpHasCache(DWORD vt) { const RpCls* c = RpClass(vt); return c && c->cache; }
 static inline bool RpHasList(const u8* f) { return !RpIsChild(f); }  // the child class has no child list at +0x24
 // unknown footprint classes met by a copy: first 4 vtables with counts (rpUnkClsVt / rpUnkClsN), each logged once
 static void RpUnknownClass(DWORD vt) {
@@ -893,6 +894,10 @@ static RpRec* g_rpRing;
 static volatile LONG g_rpRingLock;
 static volatile DWORD g_rpHead, g_rpTail, g_rpPub;  // head: next position written; tail: next read; pub: published
 static volatile LONG g_rpOn, g_rpNeedEpoch;
+// what asked for the next clone rebuild (0.31.4, log only): the source line in replay.cpp, negative for p4clone.cpp
+static volatile LONG g_rpEpochWhy;
+#define RP_NEED_EPOCH() (g_rpEpochWhy = __LINE__, g_rpNeedEpoch = 1)
+#define RP_REBUILD(w) (g_rpEpochWhy = __LINE__, RpEpoch(w))
 static HANDLE g_rpEvent, g_rpThread;
 static bool g_rpThreaded = true;  // selftest drains on its own thread
 static void RpPayloadFree(const RpRec& r);
@@ -910,7 +915,7 @@ static void RpPush(DWORD type, DWORD a, DWORD b, DWORD c, void* p) {
         RpRec r = {type, a, b, c, p, 0};
         RpPayloadFree(r);
         InterlockedIncrement(&k.rpDrop);
-        g_rpNeedEpoch = 1;
+        RP_NEED_EPOCH();
         return;
     }
     InterlockedIncrement(&k.rpRec[type]);
@@ -1189,7 +1194,7 @@ static void RpEpochBody(const u8* world) {
     k.rpEpochUs += us;
     Max(&k.rpEpochMaxUs, us);
     if (!c) {
-        g_rpNeedEpoch = 1;
+        RP_NEED_EPOCH();
         g_rpFailRun = world == g_rpFailWorld ? g_rpFailRun + 1 : 0;
         g_rpRetryAt = GetTickCount64() + ((ULONGLONG)kRpRetryMs << (g_rpFailRun < 4 ? g_rpFailRun : 4));
         g_rpFailWorld = world;
@@ -1219,8 +1224,10 @@ static void RpEpochBody(const u8* world) {
     g_rpNForce = 0, g_rpForceAll = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNNoQ = 0, g_rpNoQAll = 0;
     InterlockedExchange(&g_rpRingLock, 0);
     RpPush(RP_EPOCH, 0, 0, 0, c);
-    Log("snap replay: clone built (%d lots, %lu map entries; %d child footprints outside their parent's list, %d FMEs without a Q) in %ld us",
-        c->nLots, RpD(c->m + 0xC), g_rpBuildAlone, g_rpBuildNoQ, us);
+    const LONG why = g_rpEpochWhy;
+    g_rpEpochWhy = 0;
+    Log("snap replay: clone built (%d lots, %lu map entries; %d child footprints outside their parent's list, %d FMEs without a Q) in %ld us; "
+        "asked by %s:%ld", c->nLots, RpD(c->m + 0xC), g_rpBuildAlone, g_rpBuildNoQ, us, why < 0 ? "p4clone.cpp" : "replay.cpp", why < 0 ? -why : why);
 }
 
 // rebase of the lots in `set` (keys), removal of `gone`, and fresh copies of the live footprints whose key is in `unk`
@@ -1394,23 +1401,23 @@ static void RpPrebuild(const u8* world) {
 static void RpPreBody(int site, const DWORD* slot);
 static void RpPre(int site, const DWORD* slot) {
     if (!g_rpOn) return;
-    __try { RpPreBody(site, slot); } __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&ts3native_counters.rpFaults); g_rpNeedEpoch = 1; }
+    __try { RpPreBody(site, slot); } __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&ts3native_counters.rpFaults); RP_NEED_EPOCH(); }
 }
 static void RpPreBody(int site, const DWORD* slot) {
     const SnSite& s = kSn[site];
     if (site == SN_WEV) {
         const DWORD id = slot[2];
-        if (id == 5 || id == 9 || id == 0x0A) g_rpNeedEpoch = 1;
+        if (id == 5 || id == 9 || id == 0x0A) RP_NEED_EPOCH();
         if (id == 7 && RgIsSim(GetCurrentThreadId())) {  // the load's G build has run (docs/94 §9.1): build the clone now
             const u8* world = *g_spWorldSlot;
             static const DWORD kInf = 0xFFFFFFFF;
             if (world && RpP(world + 0x95C) && g_spAcq((void*)(world + 0x918), NULL, &kInf) > 0) {
                 if (g_rpPrebuild) RpPrebuild(world);
-                RpEpoch(world);
+                RP_REBUILD(world);
                 g_spRel((void*)(world + 0x918), NULL);
                 g_rpPub = g_rpHead;
                 if (g_rpThreaded) SetEvent(g_rpEvent);
-            } else g_rpNeedEpoch = 1;
+            } else RP_NEED_EPOCH();
         }
         return;
     }
@@ -1476,13 +1483,13 @@ static void RpCut(const u8* world) {
     if (g_rpNeedEpoch && world == g_rpFailWorld && GetTickCount64() < g_rpRetryAt) goto publish;  // backing off; no audit of a stale clone
     if (g_rpHave && !g_rpNeedEpoch && world == g_rpWorld && PlMoved(g_rpSimSeen, RpP(world + 0x95C))) {
         k.plEpochs++;  // PathPlanner_Reset recreated the game's pools: new epoch (docs/94 §16.6 step 3)
-        g_rpNeedEpoch = 1;
+        RP_NEED_EPOCH();
     }
-    if (!g_rpHave || g_rpNeedEpoch || world != g_rpWorld) { RpEpoch(world); goto publish; }
+    if (!g_rpHave || g_rpNeedEpoch || world != g_rpWorld) { if (!g_rpNeedEpoch) g_rpEpochWhy = __LINE__; RpEpoch(world); goto publish; }
     {
         const u8* P = RpP(world + 0x95C);
         const int n = RpLiveLots(P, g_rpLive, kRpMaxLots);
-        if (n < 0) { g_rpNeedEpoch = 1; return; }
+        if (n < 0) { RP_NEED_EPOCH(); return; }
         u64 force[64];
         static u64 unk[256];
         int nForce, nUnk;
@@ -1496,8 +1503,8 @@ static void RpCut(const u8* world) {
         memcpy(badQ, g_rpBadQ, nBad * 4);
         g_rpNForce = 0, g_rpForceAll = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNBadQ = 0;
         InterlockedExchange(&g_rpRingLock, 0);
-        if (unkAll) { RpEpoch(world); goto publish; }  // too many keys touched on unknown Qs: rebuild
-        if (!RpNoQCut(P)) { RpEpoch(world); goto publish; }  // Q-less nodes first: a batch below re-chains the map to live order
+        if (unkAll) { RP_REBUILD(world); goto publish; }  // too many keys touched on unknown Qs: rebuild
+        if (!RpNoQCut(P)) { RP_REBUILD(world); goto publish; }  // Q-less nodes first: a batch below re-chains the map to live order
         // an insert the copy refused on a lot the clone holds: rebuild now (that lot is left out), before this cut's SYNC/audit
         bool badIn = false;
         for (int i = 0; i < n && nBad && !badIn; i++) {
@@ -1508,7 +1515,7 @@ static void RpCut(const u8* world) {
                     for (int b = 0; b < nBad; b++) badIn |= RpD(qp) == badQ[b];
             } __except (EXCEPTION_EXECUTE_HANDLER) { badIn = true; }
         }
-        if (badIn) { RpEpoch(world); goto publish; }
+        if (badIn) { RP_REBUILD(world); goto publish; }
         static RpLiveLot set[kRpMaxLots];
         static u64 gone[kRpMaxLots];
         int ns = 0, ng = 0;
@@ -1542,7 +1549,7 @@ static void RpCut(const u8* world) {
             }
             if (b) RpPush(RP_LOTS, 0, 0, 0, b);
             RpOpLeave(op);
-            if (!b) { RpTabFree(exLive); RpEpoch(world); goto publish; }
+            if (!b) { RpTabFree(exLive); RP_REBUILD(world); goto publish; }
             k.rpRebaseLots += ns + ng;
         }
         const u8* M = RpP(P + 0x24);
@@ -1554,7 +1561,7 @@ static void RpCut(const u8* world) {
                 for (DWORD i = 0; mb > 1 && i < mb; i++)
                     for (const u8* nd = (const u8*)(uintptr_t)lb[i]; nd; nd = RpP(nd + 0x10))
                         if (RpP(nd + 8) && RpTabFind(exLive, RpD(RpP(nd + 8) + 0xC))) exNodes++;
-            } __except (EXCEPTION_EXECUTE_HANDLER) { g_rpNeedEpoch = 1; }
+            } __except (EXCEPTION_EXECUTE_HANDLER) { RP_NEED_EPOCH(); }
         }
         RpTabFree(exLive);
         RpSyncRec* sy = (RpSyncRec*)RpAlloc(sizeof(RpSyncRec));
@@ -1624,7 +1631,7 @@ static void RpFpPairs(RpTab& t, u8* a, u8* b) {
     u8* la = *(u8**)(a + 0x24);
     u8* lb = *(u8**)(b + 0x24);
     for (; la != a + 0x24 && lb != b + 0x24; la = *(u8**)la, lb = *(u8**)lb) RpFpPairs(t, *(u8**)(la + 8), *(u8**)(lb + 8));
-    if (la != a + 0x24 || lb != b + 0x24) g_rpNeedEpoch = 1;  // a different child list: rebuild
+    if (la != a + 0x24 || lb != b + 0x24) RP_NEED_EPOCH();  // a different child list: rebuild
 }
 static void RpFpSwap(RpClone* c, u8* old, u8* fresh) {
     RpTab t = {};
@@ -1734,7 +1741,7 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
     for (int i = 0; i < b->n; i++) {
         if (b->lots[i].removed) continue;
         RpLot* l = RpLotAdd(c);
-        if (!l) { g_rpNeedEpoch = 1; continue; }
+        if (!l) { RP_NEED_EPOCH(); continue; }
         *l = b->lots[i].lot;
         b->lots[i].removed = true;  // taken
         RpTableLink(c, l);
@@ -1753,7 +1760,7 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
     for (int i = 0; i < b->nMap; i++) {
         u8* f = (u8*)(uintptr_t)b->map[i * 3 + 2];
         (*(LONG*)(f + 4))--;  // the batch's hold, the map node takes its own
-        if (!RpMapAdd(c, b->map[i * 3], b->map[i * 3 + 1], f)) g_rpNeedEpoch = 1;
+        if (!RpMapAdd(c, b->map[i * 3], b->map[i * 3 + 1], f)) RP_NEED_EPOCH();
         b->map[i * 3 + 2] = 0;
     }
     b->nMap = 0;
@@ -1780,10 +1787,10 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
             RpKids(c->kids, old, false);
             if (RpFpRefs(old) <= 0) RpFpFree(old); else ts3native_counters.rpOrphanFme++;  // shortcut: held by an orphan FME, kept
         }
-        if (!RpTabPut(c->fps, live, (DWORD)(uintptr_t)fresh)) { g_rpNeedEpoch = 1; continue; }
+        if (!RpTabPut(c->fps, live, (DWORD)(uintptr_t)fresh)) { RP_NEED_EPOCH(); continue; }
         RpKids(c->kids, fresh, true);
     }
-    if (!RpMapResync(c, b)) { g_rpNeedEpoch = 1; ts3native_counters.rpDiverge++; }  // the SYNC after it then reports it too
+    if (!RpMapResync(c, b)) { RP_NEED_EPOCH(); ts3native_counters.rpDiverge++; }  // the SYNC after it then reports it too
 }
 static void RpAudit(RpClone* c, const RpAuditRec* a) {
     Ts3nCounters& k = ts3native_counters;
@@ -1814,7 +1821,7 @@ static void RpSync(RpClone* c, const RpSyncRec* s) {
     k.rpSyncs++;
     if (RpD(c->m + 8) == s->mapN && RpD(c->m + 0xC) == s->mapCount && (DWORD)c->nLots == s->lots) return;
     k.rpDiverge++;
-    g_rpNeedEpoch = 1;
+    RP_NEED_EPOCH();
     if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis)
         Log("snap replay: clone diverged: map buckets %lu / live %lu, entries %lu / %lu, lots %d / %lu (rebuilt at the next cut)",
             RpD(c->m + 8), s->mapN, RpD(c->m + 0xC), s->mapCount, c->nLots, s->lots);
@@ -1824,7 +1831,7 @@ static void RpNoQApply(RpClone* c, RpNoQRec* r) {
     u8* m = c->m;
     const DWORD nb = RpD(m + 8);
     DWORD* bk = (DWORD*)RpP(m + 4);
-    if (nb <= 1) { if (r->n) g_rpNeedEpoch = 1; return; }
+    if (nb <= 1) { if (r->n) RP_NEED_EPOCH(); return; }
     const DWORD b0 = r->all ? 0 : (DWORD)r->key % nb, b1 = r->all ? nb : b0 + 1;
     for (DWORD i = b0; i < b1; i++)
         for (DWORD* at = &bk[i]; *at;) {
@@ -1840,9 +1847,9 @@ static void RpNoQApply(RpClone* c, RpNoQRec* r) {
         RpNoQEnt& e = r->e[i];
         u8* fp = e.liveFp ? RpFpUse(c, e.liveFp, e.copy) : NULL;
         e.copy = NULL;  // RpFpUse took it (kept or freed)
-        if (e.liveFp && !fp) { g_rpNeedEpoch = 1; continue; }  // no copy of its footprint: rebuild
+        if (e.liveFp && !fp) { RP_NEED_EPOCH(); continue; }  // no copy of its footprint: rebuild
         u8* f = (u8*)g_rpFmePool(0x14, 0xFEAC80, 0, 0, 0, 0);
-        if (!f) { g_rpNeedEpoch = 1; continue; }
+        if (!f) { RP_NEED_EPOCH(); continue; }
         memcpy(f, e.fme, 0x14);
         *(LONG*)(f + 4) = 0;
         *(u8**)(f + 8) = fp;
@@ -1850,7 +1857,7 @@ static void RpNoQApply(RpClone* c, RpNoQRec* r) {
         *(u8**)(f + 0xC) = NULL;
         // shortcut: RpMapAdd puts it after the run of its key; the live insert 0x628220 may order equal keys otherwise (the
         // count, which the SYNC checks, is exact; order only matters to a search walking equal keys)
-        if (!RpMapAdd(c, e.lo, e.hi, f)) { ((RpDtorFn)(uintptr_t)RpD(RpP(f)))(f, NULL, 1); g_rpNeedEpoch = 1; }
+        if (!RpMapAdd(c, e.lo, e.hi, f)) { ((RpDtorFn)(uintptr_t)RpD(RpP(f)))(f, NULL, 1); RP_NEED_EPOCH(); }
     }
 }
 // one record; true = keep going in this hold, false = release the lock first (audit / epoch)
@@ -1961,7 +1968,7 @@ static void RpDrainBody(bool lock) {
             }
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             k.rpFaults++;
-            g_rpNeedEpoch = 1;
+            RP_NEED_EPOCH();
             Log("snap replay: fault applying record %lu: clone dropped, rebuilt at the next cut", g_rpTail);
             g_rpTail++;  // shortcut: that record's payload and the clone may hold half-applied game state: dropped, not freed
             g_rpClone = NULL;

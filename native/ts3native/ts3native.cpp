@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.31.3"
+#define TS3NATIVE_VERSION "0.31.4"
 
 typedef unsigned char u8;
 
@@ -135,6 +135,19 @@ static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; 
 // report and no WER event (2026-10-17 bp-d-async). C++ exceptions (0xE06D7363) count for 2 lines at most.
 static volatile LONG g_xcptN, g_xcptCpp;
 static DWORD g_selfLo, g_selfHi;
+// up to `max` code addresses (game .text or this module) in the first 512 stack words, as " %08lX" each
+static void XcptRefs(const CONTEXT* c, char* refs, int cap, int max) {
+    int len = 0, k = 0;
+    refs[0] = 0;
+    const DWORD* sp = (const DWORD*)(uintptr_t)c->Esp;
+    for (int i = 0; i < 512 && k < max && Readable(sp + i, 4); i++) {
+        const DWORD v = sp[i];
+        if ((v >= 0x00401000 && v < 0x00F00000) || (v >= g_selfLo && v < g_selfHi)) {
+            len += sprintf_s(refs + len, cap - len, " %08lX", v);
+            k++;
+        }
+    }
+}
 static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
     const EXCEPTION_RECORD* r = e->ExceptionRecord;
     const DWORD code = r->ExceptionCode;
@@ -145,16 +158,7 @@ static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
     if (InterlockedIncrement(&g_xcptN) > 16) return EXCEPTION_CONTINUE_SEARCH;
     const CONTEXT* c = e->ContextRecord;
     char refs[128];
-    int len = 0, k = 0;
-    refs[0] = 0;
-    const DWORD* sp = (const DWORD*)(uintptr_t)c->Esp;
-    for (int i = 0; i < 512 && k < 8 && Readable(sp + i, 4); i++) {
-        const DWORD v = sp[i];
-        if ((v >= 0x00401000 && v < 0x00F00000) || (v >= g_selfLo && v < g_selfHi)) {
-            len += sprintf_s(refs + len, sizeof(refs) - len, " %08lX", v);
-            k++;
-        }
-    }
+    XcptRefs(c, refs, sizeof(refs), 8);
     Log("exception %08lX at 0x%08lX (info %08lX %08lX) thread %lu eip %08lX esp %08lX; stack code refs:%s", code,
         (DWORD)(uintptr_t)r->ExceptionAddress, r->NumberParameters > 0 ? (DWORD)r->ExceptionInformation[0] : 0,
         r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0, GetCurrentThreadId(), c->Eip, c->Esp, refs);
@@ -1037,8 +1041,15 @@ struct Ts3nCounters {
     // v56 (0.31.3, H20 tripwire, p4.cpp; docs/94 §21.8.1 risk 1)
     LONG p4VarTrip;                  // +0x2AF8, AddPortalLocationVariation on a portal the clone holds, during a clone run
                                      //   (count only; expected 0, non-zero = put D2 on that IC slot)
+    // v57 (0.31.4, bp-snap-p4 crash at 0x63576A; docs/94 §21.11)
+    LONG lrPendFlush;                // +0x2AFC, lot-0 LotRouting_RemoveObjectFootprints 0x635700: Qs with a pending remove of the
+                                     //   id flushed first (0x666A40), so the game's walk cannot skip past its range end
+    LONG lrPendBusy;                 // +0x2B00, such a Q left unflushed because it is being iterated (+0x48 > 0): the crash
+                                     //   precondition stays (expected 0)
+    LONG pcDeferStop;                // +0x2B04, a quadtree insert / remove deferral (0x666C50 / 0x666E30 with Q+0x48 > 0) in a
+                                     //   P4 clone run, stopped before it wrote the live pending maps P+0x30 / P+0x3C
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {56,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {57,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
