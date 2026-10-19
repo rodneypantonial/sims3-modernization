@@ -1379,6 +1379,14 @@ int main(int argc, char** argv) {
     }
     assert(callsTo(PV_INROOM_RET - 5, 0x0064F550));  // the in-room path's Portal_IsLocked call (0x632554)
     printf("values: %d sites match\n", (int)PV_N);
+    // [LoadProf] (loadprof.cpp, docs/39 §10): every entry prologue and call edge of the table, on the image
+    for (int i = 0; i < LP_N; i++) {
+        u8 want[8];
+        LpExpect(kLpSites[i], kLpSites[i].at, kLpSites[i].target, want);
+        if (!Matches((const void*)(uintptr_t)kLpSites[i].at, want, kLpSites[i].len)) printf("loadprof site %s 0x%08lX differs\n", kLpSites[i].name, kLpSites[i].at);
+        assert(Matches((const void*)(uintptr_t)kLpSites[i].at, want, kLpSites[i].len));
+    }
+    printf("loadprof: %d sites match\n", (int)LP_N);
     // P4 part A (p4.cpp, docs/94 §12.2, §18): the five thunk sites, the door call, and the list release P4FreeList calls
     // (0x866E90: push ecx; push ebx; mov ebx,ecx; push esi; mov esi,[ebx] = thiscall on the list head, no stack argument)
     for (int i = 0; i < P4_SITES; i++) {

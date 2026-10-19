@@ -5615,6 +5615,61 @@ static void TestProbeValues() {
     memset(&k.pvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pvReady));
 }
 
+// --- [LoadProf] (loadprof.cpp, docs/39 §10): window, rows, outermost routing time, sites skipped on other bytes ---
+typedef int(__cdecl* LpInnerFn)();
+static LpInnerFn g_lpInner;
+static int __cdecl LpFakeOuter() { return g_lpInner() + 1; }  // the routing world setup calling a hooked routing entry
+static void TestLoadProf() {
+    static_assert(LP_N == 28 && sizeof(kLpStubs) / sizeof(kLpStubs[0]) == LP_N && sizeof(kLpSites) / sizeof(kLpSites[0]) == LP_N, "one stub per site");
+    static_assert(sizeof(((Ts3nCounters*)0)->lpSite) / sizeof(((Ts3nCounters*)0)->lpSite[0]) == LP_N, "a counter row per site");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.lpReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, lpReady));
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(code);
+    // entry dummy with LotQuadTree_ApplyInsert's prologue: sub esp,80h; add esp,80h; mov eax,5; ret
+    static const u8 kIns[] = {0x81, 0xEC, 0x80, 0x00, 0x00, 0x00, 0x81, 0xC4, 0x80, 0x00, 0x00, 0x00, 0xB8, 0x05, 0x00, 0x00, 0x00, 0xC3};
+    memcpy(code, kIns, sizeof(kIns));
+    assert(LpInstallAt(LP_QTINS, (DWORD)(uintptr_t)code, 0));
+    g_lpInner = (LpInnerFn)code;
+    u8* c = code + 256;  // call site: call LpFakeOuter; ret
+    const DWORD site = (DWORD)(uintptr_t)c, outer = (DWORD)(uintptr_t)LpFakeOuter;
+    *c++ = 0xE8;
+    *(LONG*)c = (LONG)(outer - (site + 5));
+    c += 4;
+    *c = 0xC3;
+    assert(!LpInstallAt(LP_WORLDINIT, site, outer + 1));  // E8 to another target: skipped
+    assert(LpInstallAt(LP_WORLDINIT, site, outer));
+    assert(!LpInstallAt(LP_LOTINS, 0x10, 0));  // unreadable: skipped
+    const LpInnerFn run = (LpInnerFn)(uintptr_t)site;
+    // window: LoadWorld entry (frame on a slot above this function's callees), the nested routing pair, event 7, LoadWorld leave
+    DWORD stk[4] = {0, 0x1111, 0, 0};
+    LpEnter(LP_LOADWORLD0, &stk[1]);
+    assert(g_lpOpen == 1 && k.lpLoads == 1 && stk[1] == (DWORD)(uintptr_t)LpLeaveThunk && t_lp.n == 1);
+    assert(run() == 6 && t_lp.n == 1);
+    assert(k.lpSite[LP_WORLDINIT][0][0] == 1 && k.lpSite[LP_QTINS][0][0] == 1 && k.lpSite[LP_QTINS][1][0] == 0);
+    assert(k.lpRtUs[0] == k.lpSite[LP_WORLDINIT][0][1] && k.lpSite[LP_QTINS][0][1] <= k.lpRtUs[0]);  // outermost only
+    assert(k.lpRtThrUs[0] + k.lpRtThrUs[1] + k.lpRtThrUs[2] == k.lpRtUs[0]);
+    LpEnter(LP_EV7, &stk[0]);
+    assert(g_lpOpen == 0 && k.lpEv7 == 1 && t_lp.n == 1);
+    LpEnter(LP_EV7, &stk[0]);  // a second event 7 with no window open: nothing
+    assert(k.lpEv7 == 1);
+    assert(LpLeave(&stk[1]) == 0x1111 && t_lp.n == 0 && k.lpSite[LP_LOADWORLD0][0][0] == 1);
+    // after the window: row 1; the inner entry alone is outermost then
+    assert(g_lpInner() == 5 && run() == 6);
+    assert(k.lpSite[LP_QTINS][1][0] == 2 && k.lpSite[LP_WORLDINIT][1][0] == 1 && k.lpSite[LP_QTINS][0][0] == 1);
+    assert(k.lpRtUs[1] >= k.lpSite[LP_WORLDINIT][1][1]);
+    // a new LoadWorld zeroes the rows and opens a new window
+    stk[1] = 0x1111;  // the thunk puts the real return address back; here the test does
+    LpEnter(LP_LOADWORLD1, &stk[1]);
+    assert(k.lpLoads == 2 && k.lpEv7 == 1 && k.lpSite[LP_QTINS][1][0] == 0 && k.lpRtUs[1] == 0 && g_lpOpen == 1);
+    assert(LpLeave(&stk[1]) == 0x1111 && k.lpSite[LP_LOADWORLD1][0][0] == 1);
+    g_lpOpen = 0;
+    VirtualFree(code, 0, MEM_RELEASE);
+    memset(&k.lpReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, lpReady));
+    printf("load profile: window, rows, outermost routing time and skips ok\n");
+}
+
 // --- [RouteSnap] (routesnap.cpp, docs/94 P1): layout, attribution, START windows, object nodes, live stubs, sharing ---
 static int __cdecl SnFakeIc(int a, int b) { return a + b; }
 static int __cdecl SnFakeCallee() { return 77; }
@@ -6665,8 +6720,12 @@ static_assert(offsetof(Ts3nCounters, spTileFill) == 0x2AE4 && offsetof(Ts3nCount
               "v55 layout (lazy Gtiles)");
 static_assert(offsetof(Ts3nCounters, p4VarTrip) == 0x2AF8, "v56 layout (H20 tripwire)");
 static_assert(offsetof(Ts3nCounters, lrPendFlush) == 0x2AFC && offsetof(Ts3nCounters, lrPendBusy) == 0x2B00 &&
-                  offsetof(Ts3nCounters, pcDeferStop) == 0x2B04 && sizeof(Ts3nCounters) == 0x2B08,
+                  offsetof(Ts3nCounters, pcDeferStop) == 0x2B04,
               "v57 layout (lot-0 remove guard, P4 deferral stop)");
+static_assert(offsetof(Ts3nCounters, lpReady) == 0x2B08 && offsetof(Ts3nCounters, lpWindowMs) == 0x2B20 &&
+                  offsetof(Ts3nCounters, lpRtUs) == 0x2B24 && offsetof(Ts3nCounters, lpRtThrUs) == 0x2B2C &&
+                  offsetof(Ts3nCounters, lpSite) == 0x2B38 && sizeof(Ts3nCounters) == 0x2DD8 && sizeof(Ts3nCounters) / 4 == 2934,
+              "v59 layout ([LoadProf]; v58 not in this build)");
 
 // 0.31.4 (docs/94 §21.11): a quadtree insert / remove on a clone Q that is being iterated would defer into the live pending
 // maps (the clone P carries the live P+0x30 / P+0x3C); in a clone run the hook stops the run (lazy stop) before the original.
@@ -7404,6 +7463,7 @@ int main() {
     TestP10();
     TestProbeSnap();
     TestProbeValues();
+    TestLoadProf();
     TestRouteSnap();
     TestSnapImages();
     TestRouteSnapP1b();

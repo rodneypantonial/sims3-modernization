@@ -1041,6 +1041,11 @@ rpc.exports = {
       if (c.readS32() >= 56) f.push('p4VarTrip');
       // lot-0 remove guard and P4 deferral stop (+0x2AFC..0x2B07; docs/94 §21.11): flushes, iterated-Q leftovers, clone-run stops
       if (c.readS32() >= 57) f.push('lrPendFlush', 'lrPendBusy', 'pcDeferStop');
+      // v58 (reserved by a parallel branch) goes before this line when it merges.
+      // [LoadProf] world-load routing share (+0x2B08..0x2DD7 without v58; docs/39 §10, loadprof.cpp): lpSite_<site>_<row*3+k>,
+      // site in kLpSites order, row 0 = load window / 1 = after, k 0 calls / 1 us / 2 max us
+      if (c.readS32() >= 59) f.push('lpReady', 'lpHooks', 'lpSkipped', 'lpLoads', 'lpEv7', 'lpFrameFull', 'lpWindowMs', ...n('lpRtUs', 2),
+        ...n('lpRtThrUs', 3), ...n('lpSite', 168, 6));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
