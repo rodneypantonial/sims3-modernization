@@ -6674,6 +6674,61 @@ static void TestSnapReplay() {
             RfTeardown();
             assert(g_rpBytes == 0 && k.rpFps == 0);
         }
+        // (j) 0.32.8 (BP on 0.32.4: 6 lot mismatches, clone trees with fewer entries): a footprint held by two lots changes
+        // a field the search reads (+0x34) while it is out of one lot, then goes back in; the clone's copy, held by the other
+        // lot's FMEs, must take the record's state (0.32.4 reused it unchanged)
+        {
+            RfSetup(21);
+            RfCut();
+            const LONG mis3 = k.rpMis, dv3 = k.rpDiverge, ep3 = k.rpEpochs;
+            u8* par = g_rf.fps[1];
+            u8* qa = RfQOf(0, 0);
+            u8* qb = RfQOf(2, 0);
+            RfIns(qa, par, 0, true), RfIns(qb, par, 0, true);
+            RfCut();
+            RfRem(qa, par, true);
+            *(DWORD*)(par + 0x34) ^= 0x5;  // e.g. the class / type bytes, set by an IC between the remove and the insert
+            RfIns(qa, par, 0, true);
+            RfCut();
+            RfCut();
+            if (k.rpMis != mis3) printf("changed footprint field: %ld mismatches\n", k.rpMis - mis3);
+            assert(k.rpMis == mis3 && k.rpDiverge == dv3 && k.rpEpochs == ep3);
+            RfTeardown();
+            assert(g_rpBytes == 0 && k.rpFps == 0);
+        }
+        // (k) 0.32.8 (BP on 0.32.4: clone memory 126 MB): 20,000 steps with a child list change every 400; the clone's memory
+        // after the warm-up stays flat (retired blocks freed once no FME holds them)
+        {
+            RfSetup(22);
+            RfCut();
+            const LONG mis4 = k.rpMis;
+            LONG warm = 0, peak = 0;
+            for (int i = 0; i < 20000; i++) {
+                RfStep();
+                if (i % 400 == 199) {  // a parent in two lots gets a new child object while out of one of them
+                    u8* par = g_rf.fps[i / 400 % 6];
+                    u8* qa = RfQOf(0, 0);
+                    RfIns(qa, par, 0, true), RfIns(RfQOf(1, 0), par, 0, true);
+                    RfRem(qa, par, true);
+                    u8* ln = *(u8**)(par + 0x24);
+                    if (ln != par + 0x24) {
+                        u8* nch = RfFootprint(~*(DWORD*)(par + 0x14));
+                        *(DWORD*)(nch + 0x18) = ~*(DWORD*)(par + 0x18);
+                        *(u8**)(ln + 8) = nch;
+                    }
+                    RfIns(qa, par, 0, true);
+                }
+                if (RfRnd(5) == 0) RfCut();
+                if (i == 2000) warm = g_rpBytes;
+                if (i > 2000 && g_rpBytes > peak) peak = g_rpBytes;
+                assert(k.rpMis == mis4 && k.rpFaults == 0);
+            }
+            RfCut();
+            printf("long replay: clone memory %ld KB after the warm-up, peak %ld KB over 18,000 more steps\n", warm >> 10, peak >> 10);
+            assert(k.rpMis == mis4 && peak < warm * 2 + (1 << 20));
+            RfTeardown();
+            assert(g_rpBytes == 0 && k.rpFps == 0);
+        }
         // (h) 0.32.1: the stand-ins behind a P1 stub, as the patched entries are in the game, so the consumer's own applies on
         // clone Qs reach the recorder too; the replay counters must equal those of the same steps without the stub
         LONG cnt[2][14];

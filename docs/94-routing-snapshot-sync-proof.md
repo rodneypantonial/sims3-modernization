@@ -1796,6 +1796,43 @@ Shortcut: later records on such an orphaned live Q are still skipped as "Q not i
 
 **Effort (hours, Claude with Rodney):** ~2 h. Left: one 10-min run.
 
+### 16.14 P3-B on 0.32.4: stale shared footprint copies, clone memory (0.32.8)
+
+> **Changes 2026-10-19:** new subsection. Live run of `bp-snap-p3b` on 0.32.4 (log of 2026-10-19 10:57), the likely cause of the remaining mismatches, the memory growth, the 0.32.8 changes and their offline tests. Ledger: docs/51 §115 (I-94-260 to I-94-264). 0.32.8 was not run in game; counters unchanged (v54).
+
+**Live result (BP, 10 min)** [verified, report + log]:
+- **Better:** sim cost 6.95 ms/s, builds 99, LOTS 121, stale-lot applies 7,121.
+- **Mismatches:** 6 lot mismatches in 620 audits. Every one has the clone tree holding fewer entries than live (for example 11,196 against 11,280), with equal map counts.
+- **Resync failures:** 97 rebuilds from the batch resync. The logged nodes are child FMEs (`+0x10` `0x600`) whose live footprint no clone FME names.
+- **Memory:** clone 126.1 MB (cap 128), private pool region 59.7 MB.
+
+**Cause of the mismatches [inferred; selftest (j) reproduces the shape].**
+- **Fewer tree entries with equal map counts** means the clone inserted the same FMEs into fewer cells: its copy of a footprint had smaller or stale bounds.
+- **Where the stale copy comes from:** `RpFpUse` reuses the clone's existing copy when other lots' FMEs still hold it and the child list is the same. Before 0.32.1, the consumer's own records triggered a refresh of such copies at nearly every cut (§16.12). Since then nothing refreshed them, so a footprint that changed between its remove and its re-insert (moved, re-shaped, its type bytes or counters set) was re-inserted with its old state.
+- **The resync failures on children** fit the same picture: an old parent copy keeps old children while the live parent's children have moved on. This one is not proven.
+
+**Cause of the memory [inferred].** Each BP clone is about 40 MB. 0.30.x had at most two alive (41 MB peak). With rebuilds asked while the previous EPOCH still sat unapplied in the ring, up to three were alive (126 MB). Retired blocks (§16.13) are freed once no FME holds them. The 20,000-step test below shows no growth from them.
+
+**0.32.8** [offline]:
+
+| Part | Change |
+|---|---|
+| Refresh in place | when the existing copy is reused for an insert record, it takes the record's state (`RpFpRefreshIn`): every field except its reference count, child list head, level array pointer and (child class) parent pointer. The polygon vectors of each level are swapped with the record copy's, so freeing the record copy frees the old arrays. Same for each child (matched by live object). Used when class, live children and level counts match; otherwise the retire + unify path of §16.13. |
+| One pending epoch | a rebuild waits while the last EPOCH record is still unapplied in the ring |
+| Mismatch detail | an audit mismatch logs the first Q (level index) whose tree entry count differs, live against clone |
+| Resync detail | a resync failure logs the live footprint's class, whether it is a child, and which clone copy names it (top level, own block, in a parent's block, retired, none) |
+
+**Checks [offline]:**
+- **selftest (j):** a footprint held by two lots changes `+0x34` between its remove from one lot and its re-insert. 0 mismatches; with the refresh disabled the same test gives 8 mismatches.
+- **selftest (k):** 20,000 random steps with a child list change every 400. The clone memory goes from 67 KB after the warm-up to a 100 KB peak (flat), with audits equal.
+- **Earlier tests:** (c), (h), (i) still pass.
+- **steerro-test K1 seeds 1-2 and 2-3 x 3000 on the merged build (0.32.7 crash H + this):** 17,419 / 16,625 lot audits, clone equal to live at every cut, no K3/K6 WARNING.
+- **Other checks:** `hook-sites.ts --check` (446, 0 not in docs/68), `snap-audit-report.ts --self-check`, `selftest ok`.
+
+**Not covered:** the threaded consumer lag behind the one-pending-epoch rule (tests drain synchronously). If mismatches remain, the new lines name the Q and the footprint.
+
+**Effort (hours, Claude with Rodney):** ~1.5 h. Left: one 10-min run.
+
 ### 18.7 Door replay key and capture checks (2026-10-18)
 
 > **Changes 2026-10-18:** new subsection of §18 (P4 part A; §18.1 to §18.6 come with the P4 part A commit `4879cba`). Static only: capstone over `game-copy/bin/TS3W.exe` (Steam 1.67) and a read of `p4.cpp` at `4879cba`. No game run, no code change. Answers §18.5 risk 1 (I-94-103) and checks I-94-100 to I-94-102. Ledger: docs/51 §78 (I-94-140 to I-94-147).
