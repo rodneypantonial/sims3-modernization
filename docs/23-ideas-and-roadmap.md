@@ -181,3 +181,12 @@ Results from different machines only compare when everyone measures the same sav
 - **Decision rule:** build the cache only if sim-thread exact repeats (30 s column) save **>= ~5 ms/s** in BP or IP; below that, drop the idea. If the footprints-only column is large and its answers mostly match, a per-lot version is the variant to study. A cache must not change answers, so more than ~1% other answers on exact repeats needs its cause found first.
 - Limits [inferred]: the world version sees only what the P1 counters see (docs/94 §15: ~2% of writer hits unattributed, all still counted); script callbacks during the search (portal lock answers, docs/92 §5) are not in the key, so they would show as other answers; the 30 s column is a lower bound when the ring evicts young entries (`prEvictYoung`, above ~136 plans/s); probe cost is one hash over inputs and result plus a ring scan per plan, of the order of 10 us per plan [not measured].
 - Effort: probe ~1.5 h (done); two runs ~25 min of game time plus reading; a cache, if the rule says build, ~3-5 h (answer copy, version check, tests).
+
+### 18.1 Results 2026-10-19 (`plan-repeat.json`, 0.32.5, only `[PlanRepeat]` on)
+
+| World | Sim-thread plans (10 min) | Plan time | Exact repeats <= 30 s | Same key, world changed | Loose-key repeats | Savings bound |
+|---|---|---|---|---|---|---|
+| BP | 19,882 | 108.5 ms/s | 0 | 182 | 1 | 0.00 ms/s |
+| IP | 9,810 | 166.9 ms/s | 1 | - | - | 0.00 ms/s |
+
+**Verdict [measured]: no plan cache.** Plans almost never repeat with the same inputs: Sims move between requests, so start points differ, and the few same-key repeats come after a world change. The 108-167 ms/s of sim-thread plan time is real search work; only taking it off the sim thread (docs/94 option G) removes it.
