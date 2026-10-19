@@ -494,6 +494,24 @@ static void SnLotRemovePending(DWORD lo, DWORD hi) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
     for (int i = 0; i < n; i++) { g_snFlushDeferred(qs[i], NULL); InterlockedIncrement(&k.lrPendFlush); }  // outside __try: the game's code
 }
+
+// 0.31.5 [LotRemoveGuard] (docs/94 §21.12): the same guard without [RouteSnap]. The precondition is the game's own (a remove
+// deferred while its Q is iterated, still pending at a later lot-0 call for that id), not one only our reordering makes, so
+// it gets an entry detour of its own on every build; with [RouteSnap] the stub above already runs it.
+typedef u8(__fastcall* LrRemoveFn)(void* p, void* edx, DWORD lotLo, DWORD lotHi, DWORD idLo, DWORD idHi);
+static LrRemoveFn g_lrOrig = (LrRemoveFn)(uintptr_t)0x00635700;
+static u8 __fastcall LrGuardHook(void* p, void* edx, DWORD lotLo, DWORD lotHi, DWORD idLo, DWORD idHi) {
+    if (!(lotLo | lotHi)) SnLotRemovePending(idLo, idHi);
+    return g_lrOrig(p, edx, lotLo, lotHi, idLo, idHi);
+}
+static void InstallLotRemoveGuard(const wchar_t* ini) {
+    for (int i = 0; i < SN_N; i++)
+        if (kSn[i].leaf == SL_LOTREMOVEFP && g_snJmp[i]) { Log("lot-0 remove guard: inside the [RouteSnap] stub"); return; }
+    if (!GetPrivateProfileIntW(L"LotRemoveGuard", L"Enabled", 1, ini)) { Log("lot-0 remove guard off (Enabled=0)"); return; }
+    static const u8 kPro[] = {0x83, 0xEC, 0x34, 0x8B, 0x44, 0x24, 0x38};  // sub esp,34h; mov eax,[esp+38h]
+    void* t = InstallDetour("LotRouting_RemoveObjectFootprints (lot-0 guard)", 0x00635700, kPro, sizeof(kPro), (void*)LrGuardHook);
+    if (t) g_lrOrig = (LrRemoveFn)t;
+}
 // slot = the return-address slot at the hooked instruction (a function entry or a call)
 static void __cdecl SnEnter(int i, DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;

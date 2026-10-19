@@ -1725,6 +1725,33 @@ int main(int argc, char** argv) {
         setup(1);  // Q1 iterated: not flushed, counted; the game's walk still runs off (the precondition stays)
         SnLotRemovePending(X, 0);
         assert(s_flushes == 1 && k.lrPendBusy == 1 && G2::Run(X) == 7);
+        // 0.31.5 (docs/94 §21.12): design D's own lot-0 call on the same state, through the [LotRemoveGuard] hook as live (the
+        // detour sits on 0x635700's entry; g_lrOrig = the game's code here). X's Remove is deferred during a job; at the drain
+        // X is gone, so the dead-id sweep runs 0x635700 (lot 0) with X's remove still pending on Q1: the guard flushes Q1 first
+        // and the game's walk returns (the same call without the guard is G2::Run above: reads 7 at 0x63576A).
+        {
+            u8* deadX = (u8*)A(0x80);
+            *(DWORD*)(deadX + 8) = X;  // not in G's id hash: dropped at the drain, swept
+            world[0x974] = 1;
+            g_rgLock = world + 0x918;
+            g_async.owner = GetCurrentThreadId();
+            k.discMode = 1, k.discSweepMode = 1;
+            g_lotRemove = LrGuardHook;
+            setup(0);
+            const LONG f0 = k.lrPendFlush, s0 = k.discDeadSweep;
+            Job(true);
+            assert(DiscRemoveHook(world, NULL, deadX) == 1 && g_discCount == 1);
+            Job(false);
+            DiscPoll();
+            assert(g_discCount == 0 && k.discDeadSweep == s0 + 1 && k.lrPendFlush == f0 + 1 && s_flushes == 2);
+            assert(*(DWORD*)(s_m3c + 0xC) == 0 && *(DWORD*)(s_m24 + 0xC) == 1 && *(LONG*)(world + 0x918 + 0x20) == 0);
+            g_lotRemove = (LotRemoveFn)(uintptr_t)0x00635700;
+            g_async.owner = 0;
+            g_rgLock = NULL;
+            k.discMode = 0;
+            printf("G2/D: dead-id sweep 0x635700 (lot 0) from DiscDrain with X's remove pending: [LotRemoveGuard] flushed Q1, "
+                   "the game's walk returned\n");
+        }
         g_snFlushDeferred = (SnQFn)(uintptr_t)0x00666A40;
         g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
         printf("G2: 0x635700 lot 0 with a pending remove on the id's last FME: the game's walk faults reading 0x%08lX at 0x0063576A "
