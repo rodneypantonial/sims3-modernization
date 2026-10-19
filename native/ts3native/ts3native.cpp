@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.33.1"
+#define TS3NATIVE_VERSION "0.33.2"
 
 typedef unsigned char u8;
 
@@ -1239,6 +1239,11 @@ static void* volatile g_snapCtx;
 static __declspec(thread) LONG t_snapRun;
 static __declspec(thread) LONG t_rpReplay;  // replay.cpp consumer applying records (its game calls are not writer records)
 static volatile LONG g_snNrIn;
+// 0.33.2 hang diagnostics (docs/94 §21.15): where the route worker and the replay consumer are, for the routing lock watchdog
+// line in LockAcquireAsync. Worker: 0 idle, 1 live job, 2 shadow, 3 acquire: consumer wait, 4 acquire: g_rpUse / cut lock,
+// 5 clone run, 6 release. Consumer: 0 idle, 1 g_rpUse held, 2 +0x918 held (applying), 3 record type in bits 8-15
+static volatile LONG g_p4Phase, g_rpPhase;
+static volatile DWORD g_rpTid;
 static volatile LONG g_p4On;  // P4 installed: D2 handshakes, D3 physics lock, D5 counts
 static volatile LONG g_nrN[8];  // D5 writer families counted in our stubs: [0] physics, [2] destroys, [3] lot index rebuilds, [7] display level
 static __declspec(thread) LONG t_p4Read;
@@ -1402,6 +1407,7 @@ struct AsyncJob {
     LONG p4;           // P4 (p4.cpp): 1 = armed for a shadow at START; P5 (p5.cpp): 2 = take the clone answer, 3 = also verify
     DWORD p4Ver;       // P4: the clone version cut at START (0 = none)
     int p4Why;         // P4: PS_* why the cut was refused (p4.cpp, 0.33.1)
+    LONG p4W;          // P4: snap.cpp's g_spWrites right after the cut (0.33.2)
 };
 static const int kJobs = 8;
 static const DWORD kDoneKeepMs = 5000;  // a Sim collects within a tick or two; older results lost their caller (reset)
@@ -1675,6 +1681,7 @@ static void ServeAsync() {
         _mm_setcsr(j->mxcsr);
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
+        g_p4Phase = 1;
         P4LiveBegin(j);
         CallIc(j->kind, j->result, j->handle, j->pt);
         const LONG us = UsSince(t0);
@@ -1690,7 +1697,9 @@ static void ServeAsync() {
         j->doneTick = GetTickCount();
         InterlockedExchange(&j->state, J_DONE);
         SetEvent(g_asyncDone);
+        g_p4Phase = 2;
         P4Shadow();  // works on its own copies only: collect and slot reuse never wait for it (docs/94 §12.4.2)
+        g_p4Phase = 0;
     }
 }
 
@@ -2257,7 +2266,13 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
         if (GetTickCount() - start >= next) {
             next += 2000;
             InterlockedIncrement(&ts3native_counters.watchdogs);
-            Log("route async: lock %p busy for %lu s during the job of route %08lX, still waiting", lock, next / 1000 - 2, g_async.handle);
+            // 0.33.2: who holds it (the lock is a CRITICAL_SECTION at +0) and where the P4 worker / replay consumer are
+            DWORD owner = 0;
+            __try { owner = (DWORD)(uintptr_t)((const CRITICAL_SECTION*)lock)->OwningThread; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            Log("route async: lock %p busy for %lu s during the job of route %08lX, still waiting (owner thread %lu: worker %lu, "
+                "replay consumer %lu, last gate acquirer %ld; async state %ld, P4 phase %ld, replay phase 0x%lX)", lock, next / 1000 - 2,
+                g_async.handle, owner,
+                g_workerTid, g_rpTid, ts3native_counters.rgOwnerTid, g_async.state, g_p4Phase, g_rpPhase);
         }
     }
     if (hold) InterlockedDecrement(&g_rgOffSimOpen);

@@ -7395,6 +7395,125 @@ static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
            "soft map resync (lot forced, clone stale, no rebuild, next cut compares M0)\n");
 }
 
+// 0.33.2 (docs/94 §21.15): the threaded shape of the 0.33.1 hang. Real locks: +0x918 is a CRITICAL_SECTION (g_spAcq /
+// g_spRel), the replay consumer runs on its own thread (RpThread, RpDrain(true)), the "worker" thread runs each job's live
+// plan under +0x918 and then P4Shadow, the test thread is the sim (recorded writes under +0x918, async STARTs with their
+// cut). A step that makes no progress for 5 s is a hang: the phases of the three threads are printed and the test fails.
+// Every 7th job the worker keeps +0x918 through its shadow (a leaked hold): 0.33.1's consumer then waited for the lock while
+// holding g_rpUse and the shadow waited for g_rpUse (the hang shape); 0.33.2 refuses that shadow ("other", sub "held").
+// +0x918 is a real CRITICAL_SECTION inside the fake world, as in the game (P4HoldsRoutingLock reads its owner).
+static CRITICAL_SECTION* g_stLk;
+#define g_stCs (*g_stLk)
+static LONG __fastcall StAcq(void*, void*, const DWORD* d) {
+    if (d && *d == 0) return TryEnterCriticalSection(g_stLk) ? 1 : -2;  // deadline 0: a try, as Lock_Acquire 0x4E16F0
+    EnterCriticalSection(g_stLk);
+    return 1;
+}
+static LONG __fastcall StRel(void*, void*) { LeaveCriticalSection(g_stLk); return 0; }
+static volatile LONG g_stWorkPhase, g_stJobs, g_stStop;
+static HANDLE g_stGo;
+static int* g_stArgs[4];
+static DWORD WINAPI StWorker(LPVOID) {
+    for (;;) {
+        WaitForSingleObject(g_stGo, INFINITE);
+        if (g_stStop) return 0;
+        AsyncJob& j = g_jobs[0];
+        InterlockedExchange(&j.state, J_RUNNING);
+        g_stWorkPhase = 1;  // live plan under +0x918
+        EnterCriticalSection(&g_stCs);
+        P4LiveBegin(&j);
+        int* list = g_stArgs[0];
+        list[0] = list[1] = (int)(uintptr_t)list;
+        int o1 = -1, o2 = -1;
+        g_pcVariant = 0;
+        PlanLockedHook(g_rf.world, NULL, list, g_stArgs[1], g_stArgs[2], 0xA6E, 1, (u8*)g_stArgs[3], &o1, &o2, 5, 0);
+        P4LiveEnd(&j);
+        P4FakeListFree(list, NULL);
+        const bool leak = j.seq % 7 == 0;
+        if (!leak) LeaveCriticalSection(&g_stCs);
+        InterlockedExchange(&j.state, J_DONE);
+        g_stWorkPhase = 2;  // shadow
+        P4Shadow();
+        if (leak) LeaveCriticalSection(&g_stCs);
+        g_stWorkPhase = 0;
+        InterlockedExchange(&j.state, J_FREE);
+        InterlockedIncrement(&g_stJobs);
+    }
+}
+static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG mode = k.snP4Mode;
+    k.snP4Mode = 1;
+    g_stLk = (CRITICAL_SECTION*)(g_rf.world + 0x918);
+    InitializeCriticalSection(g_stLk);
+    const DWORD* savedWs = g_p4WorldSlot;
+    g_p4WorldSlot = (const DWORD*)&g_rfWorldSlot;
+    const LONG oth0 = k.snAbort[P4_AB_OTHER], m1 = k.snM[1], m2 = k.snM[2], m3 = k.snM[3], m5 = k.snM[5];
+    const LockAcquireFn savedAcq = g_spAcq;
+    const SpRelFn savedRel = g_spRel;
+    g_spAcq = StAcq, g_spRel = (SpRelFn)StRel;
+    g_stArgs[0] = list, g_stArgs[1] = s, g_stArgs[2] = g, g_stArgs[3] = (int*)opts;
+    g_rpThreaded = true, g_rpStop = 0;
+    if (!g_rpEvent) g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_stGo = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_stStop = 0, g_stJobs = 0;
+    HANDLE cons = CreateThread(NULL, 0, RpThread, NULL, 0, NULL), work = CreateThread(NULL, 0, StWorker, NULL, 0, NULL);
+    const LONG m0 = k.snM[0], recs0 = k.snShadow;
+    g_rfSeed = 4242;
+    for (int i = 0; i < 400; i++) {
+        EnterCriticalSection(&g_stCs);  // the sim's own routing writes
+        for (int n = (int)RfRnd(4); n >= 0; n--) RfStep();
+        LeaveCriticalSection(&g_stCs);
+        if (g_jobs[0].state != J_FREE) continue;
+        AsyncJob& j = g_jobs[0];
+        memset(&j, 0, sizeof(j));
+        j.kind = 1, j.seq = 1000 + i, j.x87 = GetX87(), j.mxcsr = _mm_getcsr();
+        P4OnStart(&j);  // the cut takes +0x918 on this thread
+        const LONG done = g_stJobs;
+        InterlockedExchange(&j.state, J_QUEUED);
+        SetEvent(g_stGo);
+        // the sim goes on while the job is queued or runs: recorded writes (W1 / W2 leaves) wait for +0x918. Not RfStep's
+        // unrecorded kinds here (portal list IC, lot table, polygon cache): the cut's signature compare finds those only at
+        // the next cut, and in the game their families are D5 nr bits, which this fake world does not count
+        for (int n = (int)RfRnd(3); n > 0; n--) {
+            EnterCriticalSection(&g_stCs);
+            u8* q = RfQOf((int)RfRnd(g_rf.nLots), RfRnd(4));
+            if (RfRnd(2)) RfIns(q, g_rf.fps[RfRnd(g_rf.nFps)], 1, true); else RfRem(q, g_rf.fps[RfRnd(g_rf.nFps)], true);
+            LeaveCriticalSection(&g_stCs);
+        }
+        const ULONGLONG t0 = GetTickCount64();
+        while (g_stJobs == done) {
+            if (GetTickCount64() - t0 > 5000) {
+                printf("threaded P4 HANG at job %d: worker phase %ld, job state %ld, hold %lu next %lu tail %lu pub %lu head %lu, "
+                       "stale %ld needEpoch %ld\n", i, g_stWorkPhase, g_jobs[0].state, g_rpHoldAt, g_pcHoldNext, g_rpTail, g_rpPub,
+                       g_rpHead, g_rpStale, g_rpNeedEpoch);
+                assert(false);
+            }
+            Sleep(1);
+        }
+    }
+    g_stStop = 1;
+    SetEvent(g_stGo);
+    WaitForSingleObject(work, 5000);
+    g_rpStop = 1;
+    SetEvent(g_rpEvent);
+    WaitForSingleObject(cons, 5000);
+    CloseHandle(work), CloseHandle(cons), CloseHandle(g_stGo);
+    g_rpThreaded = false, g_rpStop = 0;
+    g_rpHoldAt = 0, g_pcHoldNext = 0;
+    g_spAcq = savedAcq, g_spRel = savedRel;
+    g_p4WorldSlot = savedWs;
+    DeleteCriticalSection(g_stLk);
+    memset(g_stLk, 0, sizeof(CRITICAL_SECTION));
+    k.snP4Mode = mode;
+    // the sim's writes between START and the live plan make the clone at the cut older than what the live plan reads: each
+    // such mismatch is "stale" (M5), never M1-M3 (the 0.33.1 M2 shape); leaked holds refuse their shadows
+    printf("P4 0.33.2 threaded (sim + worker + replay consumer, real +0x918): 400 steps, %ld shadows, M0 %ld, M5 (stale) %ld, "
+           "held refusals %ld, M1-M3 %ld / %ld / %ld, no hang\n", k.snShadow - recs0, k.snM[0] - m0, k.snM[5] - m5,
+           k.snAbort[P4_AB_OTHER] - oth0, k.snM[1] - m1, k.snM[2] - m2, k.snM[3] - m3);
+    assert(k.snM[1] == m1 && k.snM[2] == m2 && k.snM[3] == m3 && k.snAbort[P4_AB_OTHER] > oth0 && k.snM[0] > m0);
+}
+
 // 0.33.1: the grid copy's records own their polygon sets (both levels private; 0.32.8 fault at 0x7CDAA8 read a freed one)
 static void TestPcGridPoly() {
     static u8 P[0x110], cell[32];
@@ -7836,6 +7955,7 @@ static void TestP4() {
         assert(v1 && j.p4Ver && v1 != j.p4Ver && PcAcquire(v1, &cl) == P4_AB_EPOCH);  // the second cut replaced the first
         g_rpHoldAt = 0;
         TestPcTwoSlots(list, s, g, opts);
+        TestPcThreaded(list, s, g, opts);
         RfTeardown();
         g_p4Variant = 0;
         g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;

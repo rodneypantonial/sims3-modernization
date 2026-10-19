@@ -2350,6 +2350,66 @@ Fix (0.33.1): `PcPolyCopy` deep-copies both levels of every record's polygon set
 
 **Effort (hours, Claude):** fault read and fix ~1, refusal analysis ~1, two slots + wait + sub ~1, soft resync + tests ~1, docs ~0.5: **~4.5 h**. Left: one `snap-p4` BP run (~13 min) and IP.
 
+### 21.15 `bp-snap-p4` on 0.33.1: a routing-lock hang, the first M2, `mat`/`timeout` (0.33.2)
+
+> **Changes 2026-10-19:** new subsection. Source: `bp-snap-p4` on 0.33.1 (log first line `ts3native 0.33.1 2026-10-19 12:56:59`, `probe-out/queue/snap-p4-2026-10-19-bp-snap-p4-0456-*`). The harness killed the game after 4.6 min (heartbeat frozen, no xcpt). Code: `p4.cpp`, `p4clone.cpp`, `replay.cpp`, `snap.cpp`, `ts3native.cpp`, `selftest.cpp` (`TestPcThreaded`), `shadow-compare-report.ts`; ts3native **0.33.2**, counters v61 (no new field). Ledger docs/51 §119. Offline only; not run.
+
+**Records [measured].** 96 records, 58 compares: M0 57, **M2 1**; M4 38 (`mat`/`timeout` 24, `nover`/`busy` 13, `nover`/`noclone` 1). The log has 2 clone rebuilds right before the hang, both requested by the "map resync" fallback. 8 logged resync misses are all child footprints `0xFEBF90` with "clone copy: none". Then the lines `route async: lock 1FFD9298 busy for 2 .. 62 s during the job of route 254B12BF, still waiting`. The sim thread waits in `LockAcquireAsync` for the routing lock `+0x918` while a job is queued or running.
+
+#### 21.15.1 The hang: who could hold `+0x918`
+
+The log does not name the holder: the 0.33.1 watchdog line printed no owner. Read of our source [verified]:
+
+- The threads that take `+0x918` in our code are the route worker (the job, from `LockAcquireHook` to the release before J_DONE), the sim (its own work, `PcCutFn` at START) and the replay consumer (`RpDrainBody`, per apply round).
+- The shadow runs after the job's release and takes no game lock. Neither the two-slot hold nor the soft resync's stale flag nor the 250 ms acquire wait holds a game lock. Each is a flag or a bounded wait.
+- One wait could combine with a game lock. The consumer held `g_rpUse` while it waited, with no limit, for `+0x918`. `PcAcquire` then waited for `g_rpUse` with no limit. If a thread held `+0x918` while it waited for `g_rpUse`, neither lock would ever be released. P5 is such a thread, because it acquires inside its job with the lock held. A worker that leaves a job with the lock still held is another.
+
+Offline reproduction (`TestPcThreaded`, new): real threads for the sim, the worker and the replay consumer, with `+0x918` as a real CRITICAL_SECTION inside the fake world. The test runs 400 jobs with sim writes during each job, and every 7th job keeps the lock through its shadow.
+
+- 0.33.1's locking (patched back for one build) did **not** hang. The shadow's wait for the consumer timed out first, because the consumer cannot advance while the job's lock is held.
+- So the 0.33.1 hang is **not reproduced offline** with our locks alone. The holder is a thread or a game lock outside the fake world [open, I-94-310].
+
+Changes:
+
+1. The consumer only tries `+0x918` (deadline 0) while it holds `g_rpUse`. If the lock is busy it lets go of `g_rpUse`, sleeps 1 ms and retries. The "switched off" clone drop does the same.
+2. `PcAcquire` tries `g_rpUse` and the cut lock until the same deadline as the consumer wait: 250 ms for a shadow, 50 ms for P5. At the deadline it refuses `mat` with sub `lock`. No wait in a P4 acquire is now unbounded.
+3. Watchdog: `P4Shadow` refuses (`other`, sub `held`, logged 8 times) when the worker still owns the live routing lock. The CRITICAL_SECTION owner at `+0x918` is read through `0x11D9128`. So a shadow never runs with the game's lock held.
+4. Diagnostics: the 2-second "lock busy" line now names the lock's owner thread, the worker's and the consumer's thread ids, the last gate acquirer (`rgOwnerTid`), the async state, a worker phase (1 job, 2 shadow, 3 consumer wait, 4 lock tries, 5 clone run, 6 release) and a consumer phase (1 `g_rpUse`, 2 applying, with the record type in bits 8-15). The next hang names its holder.
+
+Not done: a timed abort of a clone run that is already running. It is game code, has no wait of ours in it, and cannot be stopped safely from outside.
+
+#### 21.15.2 The M2 (plan 78): a stale copy, not a clone fault
+
+- The first 10 subpaths of the two answers are equal (types, objects, lengths, nodes).
+- From subpath 10 on, the game goes through door `0x285900362D9533C0`; the copy goes through door `0x6C1100337D22F4D0`, which is 1.27 shorter (42.88 against 41.61).
+- `nr` is 0, so no non-routing family wrote in the window.
+
+The clone is exact at the cut, but the job's live plan runs later: queued behind the sim, after `LockAcquireHook`. Routing writes between the START and the live plan are in the live world and not in the copy. Examples: a footprint added in the doorway, a lot or tree update. The copy then plans on an older world. 0.33.1 had no marker for this window, and the record's `"stale"` was always false. The cause is inferred: the run kept no write count. The threaded test shows the shape: with sim writes between START and the live plan, the mismatches appear, and each one is marked stale (138 of 400 jobs), with M1-M3 at 0.
+
+Fix (0.33.2):
+
+- `snap.cpp` counts every recorded routing write (`g_spWrites`: writer leaves and lot / epoch world events). Clone runs and the replay consumer are not counted.
+- The START stores the count after the cut (`AsyncJob::p4W`). `P4LivePlan` compares it when the job holds the lock. A difference sets `"stale": true`.
+- A mismatch with stale is M5 (time skew, as with `nr`), not M1-M3. Equal answers stay M0.
+- `shadow-compare-report.ts` now classifies the same way: stale only turns a mismatch into M5.
+- P5 keeps its own `m2Stale` fallback.
+
+#### 21.15.3 `mat`/`timeout` (24)
+
+These are not the hang's kin [measured]:
+
+- Each one is a bounded wait in `PcAcquire`: 250 ms, or the early end when a live job queues.
+- They fall in plans 27 to 120, around the clone rebuilds, before the hang. No record was written during the hang.
+- 18 of 24 are followed by a record of the next plan, so a job queued during the wait. Most are the queued early end, the case the shadow gives up for a live job.
+
+0.33.2 splits the sub-check into `queued`, `timeout` and `lock`. The queued case stays refused, because a shadow never delays a live job. The consumer no longer holds `g_rpUse` while it waits for the routing lock, which removes one source of acquire delay. The rest needs the split from the next run.
+
+**Checks [offline].** selftest ok (`TestPcThreaded`: 400 threaded jobs, no hang, M1-M3 0, stale M5, held refusals); steerro-test seeds 1-2 x 3000 ok, no K3/K6/K7 WARNING; `hook-sites.ts --check` 0 missing; `check-docs-code` ok; report self-check ok.
+
+**Run.** Park `out/ts3native.asi` as `game-copy/ts3native.asi.snap0332`, run `snap-p4.json` BP. Pass: no hang. If the game hangs, the lock-busy lines name the holder and the phases. The `"stale"` field marks M5 instead of M2. Read the "M4 by refusal" line for `mat`/`queued` against `mat`/`timeout`.
+
+**Effort (hours, Claude):** log and record reads ~1, lock analysis ~1.5, threaded test ~1, fixes and diagnostics ~1, docs ~0.5: **~5 h**. Left: one `snap-p4` BP run (~13 min).
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).
