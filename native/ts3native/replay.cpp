@@ -1737,9 +1737,13 @@ static void RpOldGc(RpClone* c) {
     for (DWORD i = 0; i < c->old.cap; i++)
         if (c->old.k[i] > 1) RpOldLiveAdd(c->oldLive, (const u8*)(uintptr_t)c->old.k[i], (DWORD)(uintptr_t)((const RpFpHdr*)(uintptr_t)(c->old.k[i] - 16))->live);
 }
-// old leaves the tables (its own-block children move to fresh) and waits in c->old until no FME holds it
-static void RpRetire(RpClone* c, u8* old, u8* fresh) {
-    RpRepin(c, old, fresh);
+// old leaves the tables (its own-block children move to fresh) and waits in c->old until no FME holds it. repin false: the
+// caller re-pointed the own-block children already in one pass (RpApplyBatch). 0.34.1 (docs/94 §21.16): RpRepin walks every
+// clone footprint, so a batch with F replaced footprints walked F x ~130k slots on the consumer, holding +0x918: the 8-28 s
+// holds of the 0.33.1 / 0.33.3 runs (replay phase 0x402 = an RP_LOTS apply) after soft resyncs forced whole lots
+static volatile LONG g_rpRepinScans;  // tests
+static void RpRetire(RpClone* c, u8* old, u8* fresh, bool repin = true) {
+    if (repin) RpRepin(c, old, fresh);
     RpKids(c->kids, old, false);
     RpTabPut(c->old, (DWORD)(uintptr_t)old, 1);
     RpOldLiveAdd(c->oldLive, old, (DWORD)(uintptr_t)((const RpFpHdr*)(old - 16))->live);
@@ -1834,6 +1838,7 @@ static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
 }
 // own-block children (RpFpCopyChild) whose parent is old: re-pointed to fresh, the pin moved with them
 static void RpRepin(RpClone* c, u8* old, u8* fresh) {
+    g_rpRepinScans++;
     for (DWORD i = 0; i < c->fps.cap; i++) {
         u8* ch = c->fps.k[i] > 1 ? (u8*)(uintptr_t)c->fps.v[i] : NULL;
         if (!ch || ((RpFpHdr*)(ch - 16))->pad != 1 || *(u8**)(ch + 0xC) != old) continue;
@@ -2028,7 +2033,7 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
         u8* fresh = (u8*)(uintptr_t)b->fps.v[i];
         b->fps.k[i] = 1;
         DWORD* v = RpTabFind(c->fps, live);
-        if (u8* old = v ? (u8*)(uintptr_t)*v : NULL) RpRetire(c, old, fresh);
+        if (u8* old = v ? (u8*)(uintptr_t)*v : NULL) RpRetire(c, old, fresh, false);  // children re-pointed above
         if (!RpTabPut(c->fps, live, (DWORD)(uintptr_t)fresh)) { RP_NEED_EPOCH(); continue; }
         RpKids(c->kids, fresh, true);
         RpWant(want, fresh, live);
@@ -2210,6 +2215,7 @@ static DWORD RpLimit() {
 }
 static bool RpDrainBody(bool lock);
 static volatile LONG g_rpStop;  // tests only
+static volatile LONG g_rpLongLog;
 static void RpDrain(bool lock) {  // exclusive with a P4 clone run (g_rpUse)
     for (;;) {
         AcquireSRWLockExclusive(&g_rpUse);
@@ -2225,19 +2231,34 @@ static void RpDrain(bool lock) {  // exclusive with a P4 clone run (g_rpUse)
         Sleep(1);  // the routing lock is busy: wait for it without g_rpUse (0.33.2)
     }
 }
-// true: stopped because the routing lock was busy (the caller retries without g_rpUse). 0.33.2 (docs/94 §21.15): the
-// consumer only tries +0x918 while it holds g_rpUse; 0.33.1 waited for it there, so a thread that held +0x918 and waited for
-// g_rpUse (P5's acquire inside its job, a worker leaving a job with the lock still held) never got either
+// true: stopped because the routing lock was busy (the caller retries without g_rpUse). Never a wait for +0x918 while
+// holding g_rpUse: 0.33.1 waited there (a thread holding +0x918 and waiting for g_rpUse, as P5's acquire inside its job,
+// would never get either); 0.33.2 only tried it, so with the sim and the jobs holding +0x918 most of the time the consumer
+// fell behind (0.33.3: "mat"/"timeout", and parked shadows never reached their cut). 0.34.1 (docs/94 §21.16): lets go of
+// g_rpUse, waits for +0x918 holding nothing of ours, then tries g_rpUse; a clone run that took it meanwhile is waited out
+// with +0x918 released again
 static bool RpDrainBody(bool lock) {
     Ts3nCounters& k = ts3native_counters;
-    static const DWORD kTry = 0;
+    static const DWORD kTry = 0, kInf = 0xFFFFFFFF;
     while (g_rpTail != RpLimit()) {
         const u8* world = *g_spWorldSlot;
         LARGE_INTEGER tw, t0;
         QueryPerformanceCounter(&tw);
         void* lk = world ? (void*)(world + 0x918) : NULL;
         if (lock && !lk) return false;
-        if (lock && g_spAcq(lk, NULL, &kTry) <= 0) { k.rpLockWaitUs += UsSince(tw); return true; }
+        if (lock && g_spAcq(lk, NULL, &kTry) <= 0) {
+            g_rpPhase = 4;  // waiting for +0x918, g_rpUse released
+            ReleaseSRWLockExclusive(&g_rpUse);
+            const LONG r = g_spAcq(lk, NULL, &kInf);
+            if (r <= 0 || !TryAcquireSRWLockExclusive(&g_rpUse)) {
+                if (r > 0) g_spRel(lk, NULL);
+                AcquireSRWLockExclusive(&g_rpUse);  // holding nothing else: a clone run's end
+                g_rpPhase = 1;
+                k.rpLockWaitUs += UsSince(tw);
+                continue;  // the limit again: that run may have moved the hold
+            }
+            g_rpPhase = 1;
+        }
         const LONG op = RpOpEnter();  // inside the hold: this thread's tree pool pops are private (pools.cpp)
         k.rpLockWaitUs += UsSince(tw);
         QueryPerformanceCounter(&t0);
@@ -2251,7 +2272,16 @@ static bool RpDrainBody(bool lock) {
             while (g_rpTail != RpLimit()) {
                 const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
                 g_rpPhase = 2 | (r.type & 0xFF) << 8;
+                LARGE_INTEGER ta;
+                QueryPerformanceCounter(&ta);
+                const DWORD type = r.type;
+                const RpBatch* rb = type == RP_LOTS ? (const RpBatch*)r.p : NULL;
+                const int bn = rb ? rb->n : 0, bm = rb ? rb->nMap : 0, bf = rb ? (int)rb->fps.used : 0;
                 if (!RpApply(r)) { audit = &r; break; }
+                const LONG ua = UsSince(ta);  // 0.34.1: one record's apply under +0x918, logged when long (the hold's cause)
+                if (ua > 100000 && InterlockedIncrement(&g_rpLongLog) <= 16)
+                    Log("snap replay: record type %lu applied in %ld ms under the routing lock (batch: %d lots, %d map nodes, %d footprints)",
+                        type, ua / 1000, bn, bm, bf);
                 g_rpTail++;
                 if (UsSince(t0) > 1000) break;
             }

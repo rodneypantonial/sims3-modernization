@@ -54,14 +54,17 @@ struct PcCut {
     const u8* liveW;                  // [world+0x960] at the cut (NULL: no world planner, no W')
     u8 wb[kPcWSz];                    // its bytes
     PcWx* wx;
-    LONG pend; ULONGLONG tick;        // pend: a Mode=1 job's cut its shadow has not ended yet (acquire + release, refusal, drop)
+    LONG pend; ULONGLONG tick; DWORD seq;  // seq: cut order (tick has 15 ms steps)        // pend: a Mode=1 job's cut its shadow has not ended yet (acquire + release, refusal, drop)
 };
 // Two slots (0.33.1, docs/94 §21.14): the next job's START used to replace the cut of a job whose shadow had not acquired yet
 // (409 "epoch" refusals on BP 0.32.8); now the newer cut goes to the other slot and the hold stays on the older one until its
 // shadow ends, then moves on (g_pcHoldNext). Sim writes a slot at cut, the worker reads it after the hold.
-static PcCut g_pcCuts[2];
+// 0.34.1: three slots, the hold on the oldest pending cut (a parked shadow keeps its cut while the next job runs, docs/94 §21.16)
+static const int kPcSlots = 3;
+static PcCut g_pcCuts[kPcSlots];
 static PcCut& g_pcCut = g_pcCuts[0];  // steerro-test K6 fills slot 0 directly
-static DWORD g_pcHoldNext;            // the newer pending cut while the hold is on the older one
+static DWORD g_pcCutSeq;
+static DWORD g_pcHoldNext;            // the next pending cut after the held one (0 = none; diagnostics and tests)
 static const DWORD kPcPendMs = 1000;  // an older cut keeps the hold only this long (a job that never reaches its shadow)
 static SRWLOCK g_pcCutLock = SRWLOCK_INIT;
 static PcGrid* g_pcGridLast;          // sim: the last grid copy (shared while P3's grid image is unchanged)
@@ -333,16 +336,27 @@ static bool PcSnap(PcCut& c, const u8* world, const u8* P) {
     return ok;
 }
 
-// the job of cut `ver` is done with it (released, refused or dropped): the hold moves to the newer pending cut, if any
+// under g_pcCutLock (exclusive): a pending cut older than kPcPendMs no longer counts (its job never reached the shadow); the
+// hold goes to the oldest pending cut (a new holder gets a fresh kPcHoldMs), g_pcHoldNext names the next one
+static void PcHoldPick(ULONGLONG now) {
+    int a = -1, b = -1;
+    for (int i = 0; i < kPcSlots; i++) {
+        PcCut& h = g_pcCuts[i];
+        if (h.pend && now - h.tick >= kPcPendMs) h.pend = 0;
+        if (!h.pend || !h.ok || !h.ver) continue;
+        if (a < 0 || (LONG)(h.seq - g_pcCuts[a].seq) < 0) b = a, a = i;
+        else if (b < 0 || (LONG)(h.seq - g_pcCuts[b].seq) < 0) b = i;
+    }
+    const DWORD at = a >= 0 ? g_pcCuts[a].ver : 0;
+    if (at && at != g_rpHoldAt) g_rpHoldUntil = now + kPcHoldMs;
+    g_rpHoldAt = at;
+    g_pcHoldNext = b >= 0 ? g_pcCuts[b].ver : 0;
+}
+// the job of cut `ver` is done with it (released, refused or dropped): the hold moves to the next pending cut, if any
 static void PcHoldEnd(DWORD ver) {
     AcquireSRWLockExclusive(&g_pcCutLock);
-    for (int i = 0; i < 2; i++) if (g_pcCuts[i].ver == ver) g_pcCuts[i].pend = 0;
-    if (g_rpHoldAt == ver) {
-        const DWORD nx = g_pcHoldNext;
-        g_pcHoldNext = 0;
-        if (nx) g_rpHoldUntil = GetTickCount64() + kPcHoldMs;
-        g_rpHoldAt = nx;
-    } else if (g_pcHoldNext == ver) g_pcHoldNext = 0;
+    for (int i = 0; i < kPcSlots; i++) if (g_pcCuts[i].ver == ver) g_pcCuts[i].pend = 0;
+    PcHoldPick(GetTickCount64());
     ReleaseSRWLockExclusive(&g_pcCutLock);
     if (g_rpThreaded) SetEvent(g_rpEvent);
 }
@@ -368,15 +382,18 @@ static DWORD PcCutFn() {
     g_spLastCut = GetTickCount64();
     const bool cut = SpCut(world, true) && SpTilesAll(g_spCur);  // P3 images (every tile: PcHighCost reads them all) + RpCut
     AcquireSRWLockExclusive(&g_pcCutLock);
-    // the slot: not the one the hold is on while its Mode=1 job has not ended its shadow (two slots, 0.33.1)
+    // the slot: one no Mode=1 job still waits on (0.33.1 two slots, 0.34.1 three: a parked shadow keeps its cut); none free =
+    // the newest pending one is replaced (its shadow is refused "replaced"). Mode 2 (P5): one cut at a time, as before
     const ULONGLONG now = GetTickCount64();
-    int held = -1;
-    for (int i = 0; i < 2 && k.snP4Mode == 1; i++) {
-        const PcCut& h = g_pcCuts[i];
-        if (h.pend && h.ok && h.ver && h.ver == g_rpHoldAt && now < g_rpHoldUntil && now - h.tick < kPcPendMs) held = i;
+    for (int i = 0; i < kPcSlots; i++) if (g_pcCuts[i].pend && (now - g_pcCuts[i].tick >= kPcPendMs || k.snP4Mode != 1)) g_pcCuts[i].pend = 0;
+    int si = -1;
+    for (int i = 0; i < kPcSlots && si < 0; i++) if (!g_pcCuts[i].pend) si = i;
+    if (si < 0) {
+        si = 0;
+        for (int i = 1; i < kPcSlots; i++) if ((LONG)(g_pcCuts[i].seq - g_pcCuts[si].seq) > 0) si = i;
     }
-    PcCut& c = g_pcCuts[held == 0 ? 1 : 0];
-    if (held < 0 && g_rpHoldAt) g_rpHoldAt = 0, g_pcHoldNext = 0;  // an older hold no shadow ends any more
+    PcCut& c = g_pcCuts[si];
+    c.pend = 0;
     SpVerRel(c.v);
     c.v = NULL, c.ok = 0, c.ver = 0, c.pend = 0;
     g_pcCutWhy = !cut || !g_spCur ? PS_P3 : pend ? PS_PORTAL : !g_rpHave || g_rpNeedEpoch || !g_rpPub ? PS_NOCLONE : PS_COPY;
@@ -401,15 +418,11 @@ static DWORD PcCutFn() {
         if (c.ok) {
             c.v = SpVerRef(g_spCur);
             c.ver = g_rpPub;
-            c.pend = 1, c.tick = now;
+            c.pend = 1, c.tick = now, c.seq = ++g_pcCutSeq;
             g_pcCutWhy = PS_NONE;
-            if (held >= 0) g_pcHoldNext = c.ver;  // the consumer stays at the older cut until its shadow ends
-            else {
-                g_rpHoldUntil = now + kPcHoldMs;
-                g_rpHoldAt = c.ver;
-            }
         }
     }
+    PcHoldPick(now);  // the consumer stays at the oldest pending cut until its shadow ends
     const DWORD ver = c.ok ? c.ver : 0;
     ReleaseSRWLockExclusive(&g_pcCutLock);
     g_spRel(lk, NULL);
@@ -737,7 +750,7 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
         for (int i = 0; i < kJobs && k.snP4Mode == 1; i++) queued |= g_jobs[i].state == J_QUEUED;
         if (GetTickCount64() > until || queued) {
             k.snPcRefused[4]++, g_pcAcqWhy = queued ? PS_QUEUED : PS_TIMEOUT;
-            PcHoldEnd(ver);
+            if (!queued) PcHoldEnd(ver);  // queued: P4Shadow parks the shadow (keeps the cut) or drops it (0.34.1)
             return P4_AB_MAT;
         }
         if (g_rpThreaded) SetEvent(g_rpEvent);
@@ -762,7 +775,9 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
         }
         Sleep(0);
     }
-    const PcCut& c = g_pcCuts[g_pcCuts[1].ver == ver && g_pcCuts[1].ok ? 1 : 0];
+    int ci = 0;
+    for (int i = 1; i < kPcSlots; i++) if (g_pcCuts[i].ver == ver && g_pcCuts[i].ok) ci = i;
+    const PcCut& c = g_pcCuts[ci];
     int why = -1;
     if (g_rpTail != ver || c.ver != ver || !c.ok) why = P4_AB_EPOCH, k.snPcRefused[3]++, g_pcAcqWhy = PS_REPLACED;
     else if (c.epoch != g_spEpoch || PcActiveLot() != c.active) why = P4_AB_EPOCH, k.snPcRefused[5]++, g_pcAcqWhy = PS_MOVED;  // I-94-87

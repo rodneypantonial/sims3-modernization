@@ -989,27 +989,92 @@ static bool P4HoldsRoutingLock() {
                (DWORD)(uintptr_t)((const CRITICAL_SECTION*)(w + 0x918))->OwningThread == GetCurrentThreadId();
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+// --- parked shadows (0.34.1, docs/94 §21.16) ---
+// A shadow never delays a live job: when one is queued at J_DONE or queues while the acquire waits for the consumer, 0.33.x
+// dropped the shadow (689 of 4,091 BP records "mat"/"queued" on 0.33.3). Now one shadow can park: the job's captured state
+// (arguments, door answers, live answer, its private buffers) moves aside and its cut stays held (p4clone.cpp keeps the hold
+// on the oldest pending cut); it runs when the worker is next idle (after the queued job, before that job's own shadow, or
+// from ServeAsync with nothing queued). The compare is the same: the copy at the job's cut against the job's live answer. A
+// cut older than kPcPendMs is released by the next cut, so a parked shadow that waits too long is refused "passed".
+static P4Job g_p4Park, g_p4Stash;
+static P4Ans g_p4ParkLive, g_p4StashLive;
+static bool g_p4Parked;
+static volatile LONG g_p4ParkN, g_p4ParkRun;  // shadows parked / parked shadows run (log every 60 s with the async line)
+static bool P4LiveQueued() {
+    for (int i = 0; i < kJobs; i++) if (g_jobs[i].state == J_QUEUED) return true;
+    return false;
+}
+static bool P4ParkCur() {  // g_p4Job (its shadow not run) moves to the park slot; its buffers go with it
+    if (ts3native_counters.snP4Mode != 1) return false;
+    if (g_p4Parked) {  // one slot: the older parked shadow gives way (its held cut would keep the consumer behind this job's)
+        InterlockedIncrement(&ts3native_counters.snShadowBusy);
+        P4CloneDrop(g_p4Park.ver);
+        P4JobFree(g_p4Park);
+        g_p4Parked = false;
+    }
+    memcpy(&g_p4Park, &g_p4Job, sizeof(P4Job));
+    memcpy(&g_p4ParkLive, &g_p4Live, sizeof(P4Ans));
+    g_p4Job.nBufs = 0, g_p4Job.armed = 0;
+    g_p4Parked = true;
+    InterlockedIncrement(&g_p4ParkN);
+    return true;
+}
+static bool P4ShadowRun();
+// the parked shadow, if any and nothing is queued; the current job's state (armed, not run yet) is kept aside meanwhile
+static void P4ShadowParked() {
+    if (!g_p4Parked || P4LiveQueued()) return;
+    const bool cur = g_p4Job.armed != 0;
+    if (cur) {
+        memcpy(&g_p4Stash, &g_p4Job, sizeof(P4Job));
+        memcpy(&g_p4StashLive, &g_p4Live, sizeof(P4Ans));
+    }
+    memcpy(&g_p4Job, &g_p4Park, sizeof(P4Job));
+    memcpy(&g_p4Live, &g_p4ParkLive, sizeof(P4Ans));
+    g_p4Parked = false;
+    InterlockedIncrement(&g_p4ParkRun);
+    if (g_p4ParkRun % 500 == 1) Log("P4: %ld shadows parked behind a live job so far, %ld run later", g_p4ParkN, g_p4ParkRun);
+    if (P4ShadowRun()) P4JobFree(g_p4Job);  // false: parked again (a job queued during its wait), its buffers went along
+    if (cur) {
+        memcpy(&g_p4Job, &g_p4Stash, sizeof(P4Job));
+        memcpy(&g_p4Live, &g_p4StashLive, sizeof(P4Ans));
+    } else g_p4Job.nBufs = 0, g_p4Job.armed = 0;
+}
+// ServeAsync with nothing queued (worker idle)
+static void P4ShadowIdle() {
+    if (g_p4Parked) P4ShadowParked();
+}
+
 // worker, after J_DONE (§12.4.2 step 3)
 static void P4Shadow() {
     P4Job& c = g_p4Job;
-    if (!c.armed) return;
+    if (!c.armed) { P4ShadowIdle(); return; }
     c.armed = 0;
     Ts3nCounters& k = ts3native_counters;
-    for (int i = 0; i < kJobs; i++)
-        if (g_jobs[i].state == J_QUEUED) {  // the shadow never delays a live job's start
-            InterlockedIncrement(&k.snShadowBusy);
-            P4CloneDrop(c.ver);
-            P4JobFree(c);
-            return;
-        }
     if (!c.seen) {  // the IC returned before Route_PlanLocked (no goal, early out): nothing to compare, no record
         InterlockedIncrement(&k.snAbort[P4_AB_CAPTURE]);
         P4CloneDrop(c.ver);
         P4JobFree(c);
+        P4ShadowIdle();
         return;
     }
+    if (P4LiveQueued()) {  // the shadow never delays a live job's start: park it (or drop it when the slot is taken)
+        if (!P4HoldsRoutingLock() && P4ParkCur()) return;
+        InterlockedIncrement(&k.snShadowBusy);
+        P4CloneDrop(c.ver);
+        P4JobFree(c);
+        return;
+    }
+    c.armed = 1;  // P4ShadowParked keeps an armed current job aside
+    P4ShadowParked();  // an older parked shadow first: its cut is the held one
+    c.armed = 0;
+    if (P4ShadowRun()) P4JobFree(c);
+}
+
+// the shadow of g_p4Job (armed already cleared); false = parked (a live job queued while the acquire waited)
+static bool P4ShadowRun() {
+    P4Job& c = g_p4Job;
+    Ts3nCounters& k = ts3native_counters;
     int why = c.abort;
-    InterlockedExchangeAdd(&k.snLiveUs, c.gameUs);
     if (why < 0 && !(k.snP4Ready & 1)) why = P4_AB_OTHER;
     // 0.33.2 watchdog (docs/94 §21.15): a shadow never runs while this thread still owns the live routing lock (+0x918 is a
     // CRITICAL_SECTION at +0): the job released its hold before J_DONE, so one left here is a leak, and a shadow that then
@@ -1029,6 +1094,10 @@ static void P4Shadow() {
         g_pcAcqWhy = PS_NONE;
         const int r = P4CloneAcquire(c.ver, &cl);
         InterlockedExchangeAdd(&k.snMatUs, UsSince(t0));
+        if (r == P4_AB_MAT && g_pcAcqWhy == PS_QUEUED) {
+            if (P4ParkCur()) return false;  // the cut stays held; the shadow runs after the queued job
+            P4CloneDrop(c.ver);
+        }
         if (r >= 0) { why = r; if (g_pcAcqWhy) c.sub = g_pcAcqWhy; } else have = true;
     } else P4CloneDrop(c.ver);  // refused before the acquire: the hold moves on to the next job's cut
     LONG rel = 0;
@@ -1045,6 +1114,7 @@ static void P4Shadow() {
     const LONG nr = P4NrBits(c.nr0, nr1, c.liveRead | c.cloneRead);
     for (int f = 0; f < kP4Fam; f++) if (nr & (1 << f)) InterlockedIncrement(f < 7 ? &k.snNrBits[f] : f == 7 ? &k.snNrBitDl : &k.snNrBitPortal);
     int cls = 4;
+    InterlockedExchangeAdd(&k.snLiveUs, c.gameUs);
     if (why >= 0) InterlockedIncrement(&k.snAbort[why]);
     else if (g_p4Live.valid && g_p4Copy.valid) cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals), c.stale);
     InterlockedIncrement(&k.snM[cls]);
@@ -1052,7 +1122,7 @@ static void P4Shadow() {
     P4Record(c, why >= 0 ? kP4Ab[why] : NULL, nr);
     if (have) P4CloneRelease(&cl, rel, c.dirty, c.nDirty);
     if (rel & P4REL_WRAP) g_p4Work.wrap = 0;
-    P4JobFree(c);
+    return true;
 }
 
 // H20a (docs/109 §8.9, 0.30.0): while P4 is armed the portal count pair of vtable 0xFED048 is design SH's interlocked one

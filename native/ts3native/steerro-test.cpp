@@ -1613,9 +1613,12 @@ static DWORD WINAPI K8Watch(void*) {
 // unset for a start / goal on open ground, and the cost functions compare a hub with +0x34 without testing flag 0x20
 // (RouteCost_Mode1 0x674F7B, Mode3 0x67438C / 0x6745A6, Mode4 0x675989 / 0x6759F0): an answer then depends on the stack an
 // earlier call left. Both runs get a cleared stack below K8Run, so live and copy compare the planner, not two stack histories
-static __declspec(noinline) void K8ZeroStack() {
-    volatile u8 z[64 * 1024];
-    for (int i = 0; i < (int)sizeof(z); i++) z[i] = 0;
+// 0.34.1 [OptsInit] check: with g_k8Dirty the copy side keeps the stack earlier calls left (live cleared), as two threads'
+// histories would; with the options ctor patch (optsinit.cpp) every plan must still match
+static bool g_k8Dirty;
+static __declspec(noinline) void K8ZeroStack(DWORD fill = 0) {
+    volatile DWORD z[16 * 1024];
+    for (int i = 0; i < 16 * 1024; i++) z[i] = fill;
 }
 static void K8Run(u8* Wp, u8* world, const K8Q& q, K8Ans* a) {
     *(u8**)(uintptr_t)0x011D9128 = world;  // RoutingWorld_Get: the copy in a clone run (T4)
@@ -1633,7 +1636,7 @@ static void K8Run(u8* Wp, u8* world, const K8Q& q, K8Ans* a) {
     const float goal[3] = {q.g[0], q.g[1], q.g[2]};
     u8* path = NULL;
     DWORD si = 0, gi = 0xFFFFFFFF;  // *gIdx < 0: no preselected goal record, the goal point (arg 3) is used (0x65EAB8)
-    K8ZeroStack();
+    if (!g_k8Dirty || Wp == g_sf.W) K8ZeroStack(0);  // dirty: the copy side keeps what earlier calls left (the I-94-322 shape)
     a->ret = kK8Plan(Wp, NULL, job, sv, goal, 0.0f, gv, &path, &si, &gi, q.flags, NULL, q.mode, 0);
     g_k8Since = GetTickCount64();
     a->sIdx = si, a->gIdx = gi, a->n = 0;
@@ -2031,26 +2034,48 @@ static DWORD* __fastcall K8AsCount(u8* c, void* e, const u8* R, const u8* G, con
 // quadtrees (a level without stairs to the other: no route), cost modes 1-4, planner flag words from the job's set (0x8000,
 // 0x1000000, 0x8000000: water planning, docs/99 §2.3; 0x40; 0x800000: the retry)
 static long g_k8Kind[9][2], g_k8Water, g_k8LotLeg, g_k8CrossLevel, g_k8BadFree;
+// a random request; returns its start / goal kind (0..8)
+static int K8RandQ(K8Q& q) {
+    memset(&q, 0, sizeof(q));
+    // where: 0 open ground (the two quadrants without a lot), 1 / 2 lot 0 / 1 at one of its quadtree levels
+    auto pt = [](int where, float* o) {
+        if (!where) { const bool a = Rnd(2) != 0; o[0] = Rf(1, 63) + (a ? 64 : 0), o[1] = Rf(1, 63) + (a ? 0 : 64); return; }
+        o[0] = Rf(1, 63) + 64.0f * (where - 1), o[1] = Rf(1, 63) + 64.0f * (where - 1);
+        const u8* g = g_rf.lots[where - 1] + 0x10;
+        *(LONG*)&o[2] = Rnd(4) ? 0 : (LONG)Rnd((DWORD)(*(u8***)(g + 0x78) - *(u8***)(g + 0x74)));
+    };
+    const int sw = (int)Rnd(3), gw = (int)Rnd(3), kind = sw * 3 + gw;
+    pt(sw, q.s), pt(gw, q.g);
+    g_k8CrossLevel += sw && sw == gw && *(LONG*)&q.s[2] != *(LONG*)&q.g[2];
+    q.mode = 1 + Rnd(4);
+    if (q.mode == 2 && Rnd(2)) q.mode = 1;
+    static const DWORD kFlags[6] = {0x8000, 0x1000000, 0x8000000, 0x40, 0x800000, 0x9008000};
+    if (Rnd(2)) q.flags = kFlags[Rnd(6)];
+    if (Rnd(3) == 0) q.flags = 0x9008000, q.mode = Rnd(2) ? 1 : 4;  // water planning in the modes that allow it (docs/94 §13.3 K6)
+    return kind;
+}
+// [OptsInit] pass: dirty stacks that differ per side; returns the plans whose live and copy answers differ
+static long g_k8OiPlans, g_k8OiDiffOff;
+static int K8OiPass(int pairs) {
+    static K8Ans l, c;
+    int diff = 0;
+    for (int p = 0; p < pairs; p++) {
+        K8Q q;
+        K8RandQ(q);
+        g_k8Dirty = true;
+        K8Run(g_sf.W, g_sf.world, q, &l);
+        K8RunCopy(q, &c);
+        g_k8Dirty = false;
+        diff += !K8Same(l, c);
+        g_k8OiPlans++, g_k8Guarded--;  // not a K8 sweep plan (its count check)
+    }
+    return diff;
+}
 static void K8Sweep(int pairs) {
     static K8Ans l, c;
     for (int p = 0; p < pairs; p++) {
         K8Q q;
-        memset(&q, 0, sizeof(q));
-        // where: 0 open ground (the two quadrants without a lot), 1 / 2 lot 0 / 1 at one of its quadtree levels
-        auto pt = [](int where, float* o) {
-            if (!where) { const bool a = Rnd(2) != 0; o[0] = Rf(1, 63) + (a ? 64 : 0), o[1] = Rf(1, 63) + (a ? 0 : 64); return; }
-            o[0] = Rf(1, 63) + 64.0f * (where - 1), o[1] = Rf(1, 63) + 64.0f * (where - 1);
-            const u8* g = g_rf.lots[where - 1] + 0x10;
-            *(LONG*)&o[2] = Rnd(4) ? 0 : (LONG)Rnd((DWORD)(*(u8***)(g + 0x78) - *(u8***)(g + 0x74)));
-        };
-        const int sw = (int)Rnd(3), gw = (int)Rnd(3), kind = sw * 3 + gw;
-        pt(sw, q.s), pt(gw, q.g);
-        g_k8CrossLevel += sw && sw == gw && *(LONG*)&q.s[2] != *(LONG*)&q.g[2];
-        q.mode = 1 + Rnd(4);
-        if (q.mode == 2 && Rnd(2)) q.mode = 1;
-        static const DWORD kFlags[6] = {0x8000, 0x1000000, 0x8000000, 0x40, 0x800000, 0x9008000};
-        if (Rnd(2)) q.flags = kFlags[Rnd(6)];
-        if (Rnd(3) == 0) q.flags = 0x9008000, q.mode = Rnd(2) ? 1 : 4;  // water planning in the modes that allow it (docs/94 §13.3 K6)
+        const int kind = K8RandQ(q);
         const LONG bad0 = g_rfBadFree;
         K8Run(g_sf.W, g_sf.world, q, &l);
         const LONG bad1 = g_rfBadFree;
@@ -3822,10 +3847,26 @@ int main(int argc, char** argv) {
             K8Build(seed);
             K8Cut();
             K8Sweep(cases / 20 + 10);
+            // I-94-322 / [OptsInit] (0.34.1): dirty stacks without the patch may differ (counted); with it every plan matches
+            {
+                u8 saved[5];
+                memcpy(saved, (void*)(uintptr_t)0x00652BF0, 5);
+                g_k8OiDiffOff += K8OiPass(cases / 20 + 10);
+                assert(OiInstall());
+                const int on = K8OiPass(cases / 20 + 10);
+                if (on) { printf("K8 WARNING: [OptsInit] on, %d plans still differ with dirty stacks\n", on); assert(false); }
+                DWORD old;
+                VirtualProtect((void*)(uintptr_t)0x00652BF0, 5, PAGE_EXECUTE_READWRITE, &old);
+                memcpy((void*)(uintptr_t)0x00652BF0, saved, 5);  // off again for the next seed (the trampoline leaks)
+                VirtualProtect((void*)(uintptr_t)0x00652BF0, 5, old, &old);
+                g_oiJmp = NULL;
+            }
             K8Negative();
             K8Drop();
         }
         g_k8Since = 0;
+        printf("K8 [OptsInit] (I-94-322): %ld plans with dirty stacks (copy side hub-like words): %ld differ without the options ctor "
+               "patch, 0 with it\n", g_k8OiPlans, g_k8OiDiffOff);
         for (RkSite& s : g_k8Sites) memcpy((void*)(uintptr_t)s.at, s.saved, 5);
         for (int i = 0; i < 4; i++) *(DWORD*)(uintptr_t)kPoolGlobal[i] = savedPool[i];  // shortcut: the game's pool objects leak
         RkUnpatch();

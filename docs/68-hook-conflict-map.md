@@ -100,6 +100,7 @@ Every ts3native patch is applied from `DllMain` on the main thread, before the e
 | `[GC]` | `0xE4A1D8`, `0xE4A1FF`, `0xE4A206` | imm | `GC_collect_or_expand`: growth step `0x800` |
 | `[GC]` | `0x01192324` | imm (data) | per-frame GC budget ceiling (`.data`) |
 | `[RouteCache]`/`[RouteWorker]`/`[RouteBudget]` | `0x82C6E0` | detour | `Route_PlanLocked` |
+| `[OptsInit]` (0.34.1, default off) | `0x652BF0` | detour (5 bytes) | the planner's search options ctor: hub references `+4` / `+0x34` start at 0 (I-94-322, docs/94 §21.16) |
 | `[RouteWorker]` | `0xD75FA0` | detour | host delegate call |
 | `[RouteWorker]` | `0x01195B60` | slot (late, CAS) | Mono `runtime_invoke` pointer (expects `0xE5A600`), set at the first worker plan |
 | `[RouteBudget]` | `0x676340`, `0x67634A`, `0x676354`, `0x67635E`, `0x676368` | imm | `mov [esp+0x60], fn`: cost functions `0x674E40`, `0x673850`, `0x674250`, `0x675800`, `0x6734E0` (read) replaced by stubs |

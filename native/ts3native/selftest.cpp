@@ -7345,6 +7345,7 @@ static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
     k.snP4Mode = 1;
     AsyncJob a = {}, b = {};
     a.kind = b.kind = 1;
+    for (PcCut& h : g_pcCuts) h.pend = 0;  // the cut the test above left unacquired (its job is gone)
     P4OnStart(&a);
     P4OnStart(&b);  // every cut pushes SYNC / AUDIT records: b's version is newer
     assert(a.p4Ver && b.p4Ver && a.p4Ver != b.p4Ver && g_rpHoldAt == a.p4Ver && g_pcHoldNext == b.p4Ver);
@@ -7390,7 +7391,9 @@ static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
     const char* r = PcRunJob(0, list, s, g, opts);
     assert(strstr(r, "\"refused\":\"mat\"") && strstr(r, "\"sub\":\"stale\"") && k.snPcRefused[7] == st + 1);
     assert(k.rpDiverge == dv + 1 && k.rpEpochs == ep && g_rpStale && !g_rpNeedEpoch);
+    const LONG repin0 = g_rpRepinScans;
     r = PcRunJob(0, list, s, g, opts);  // lot 0 forced into this cut's batch: the map resyncs, the clone answers again
+    assert(g_rpRepinScans == repin0);  // 0.34.1: a batch never walks every clone footprint per replaced one (the long holds)
     assert(strstr(r, "\"refused\":null") && k.snM[0] == m0 + 1 && !g_rpStale && k.rpEpochs == ep && k.rpDiverge == dv + 1);
     k.snP4Mode = mode;
     printf("P4 0.33.1: two cut slots (older hold kept until its shadow ends, dropped shadows move it on, stale holds replaced); "
@@ -7412,15 +7415,23 @@ static LONG __fastcall StAcq(void*, void*, const DWORD* d) {
     return 1;
 }
 static LONG __fastcall StRel(void*, void*) { LeaveCriticalSection(g_stLk); return 0; }
-static volatile LONG g_stWorkPhase, g_stJobs, g_stStop, g_stLeaks;
+static volatile LONG g_stWorkPhase, g_stJobs, g_stStop, g_stLeaks, g_stB2b;
 static HANDLE g_stGo;
 static int* g_stArgs[4];
+// g_stB2b (0.34.1): back to back, as BP / IP play: the sim STARTs the next job as soon as the last one's live plan is done,
+// so it queues while the worker runs the shadow; with nothing queued the idle worker runs a parked shadow (ServeAsync's)
 static DWORD WINAPI StWorker(LPVOID) {
     for (;;) {
-        WaitForSingleObject(g_stGo, INFINITE);
+        WaitForSingleObject(g_stGo, g_stB2b ? 20 : INFINITE);
         if (g_stStop) return 0;
-        AsyncJob& j = g_jobs[0];
-        if (j.state != J_QUEUED) continue;  // a wake-up without a job runs nothing
+        AsyncJob* jp = NULL;
+        for (int i = 0; i < 2; i++)
+            if (g_jobs[i].state == J_QUEUED && (!jp || (LONG)(g_jobs[i].seq - jp->seq) < 0)) jp = &g_jobs[i];
+        if (!jp) {  // a wake-up without a job: the idle worker's parked shadow
+            if (g_stB2b) { g_stWorkPhase = 3; P4ShadowIdle(); g_stWorkPhase = 0; }
+            continue;
+        }
+        AsyncJob& j = *jp;
         InterlockedExchange(&j.state, J_RUNNING);
         g_stWorkPhase = 1;  // live plan under +0x918
         EnterCriticalSection(&g_stCs);
@@ -7432,7 +7443,7 @@ static DWORD WINAPI StWorker(LPVOID) {
         PlanLockedHook(g_rf.world, NULL, list, g_stArgs[1], g_stArgs[2], 0xA6E, 1, (u8*)g_stArgs[3], &o1, &o2, 5, 0);
         P4LiveEnd(&j);
         P4FakeListFree(list, NULL);
-        const bool leak = j.seq % 7 == 0;
+        const bool leak = !g_stB2b && j.seq % 7 == 0;
         if (!leak) LeaveCriticalSection(&g_stCs);
         InterlockedExchange(&j.state, J_DONE);
         g_stWorkPhase = 2;  // shadow
@@ -7444,6 +7455,7 @@ static DWORD WINAPI StWorker(LPVOID) {
         InterlockedIncrement(&g_stJobs);
     }
 }
+static void TestPcThreadedB2b();
 static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
     Ts3nCounters& k = ts3native_counters;
     const LONG mode = k.snP4Mode;
@@ -7464,7 +7476,8 @@ static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
     g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     g_stGo = CreateEventW(NULL, FALSE, FALSE, NULL);
     assert(g_rpEvent && g_stGo && g_rpEvent != g_stGo);
-    g_stStop = 0, g_stJobs = 0, g_stLeaks = 0;
+    g_stStop = 0, g_stJobs = 0, g_stLeaks = 0, g_stB2b = 0;
+    memset(&g_jobs[1], 0, sizeof(g_jobs[1]));
     HANDLE cons = CreateThread(NULL, 0, RpThread, NULL, 0, NULL), work = CreateThread(NULL, 0, StWorker, NULL, 0, NULL);
     const LONG m0 = k.snM[0], recs0 = k.snShadow;
     g_rfSeed = 4242;
@@ -7500,6 +7513,10 @@ static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
             Sleep(1);
         }
     }
+    // one shadow per job, a "held" refusal for exactly the jobs that kept the lock, M1-M3 0 (stale mismatches are M5)
+    const LONG recs1 = k.snShadow - recs0, held1 = k.snAbort[P4_AB_OTHER] - oth0;
+    assert(recs1 == g_stJobs && held1 == g_stLeaks && g_stLeaks > 0);
+    TestPcThreadedB2b();
     g_stStop = 1;
     SetEvent(g_stGo);
     WaitForSingleObject(work, 5000);
@@ -7517,12 +7534,70 @@ static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
     k.snP4Mode = mode;
     // the sim's writes between START and the live plan make the clone at the cut older than what the live plan reads: each
     // such mismatch is "stale" (M5), never M1-M3 (the 0.33.1 M2 shape); leaked holds refuse their shadows
-    printf("P4 0.33.2 threaded (sim + worker + replay consumer, real +0x918): 400 steps, %ld shadows, M0 %ld, M5 (stale) %ld, "
-           "held refusals %ld, M1-M3 %ld / %ld / %ld, no hang\n", k.snShadow - recs0, k.snM[0] - m0, k.snM[5] - m5,
-           k.snAbort[P4_AB_OTHER] - oth0, k.snM[1] - m1, k.snM[2] - m2, k.snM[3] - m3);
-    // one shadow per job, a "held" refusal for exactly the jobs that kept the lock, M1-M3 0 (stale mismatches are M5)
-    assert(k.snShadow - recs0 == g_stJobs && k.snAbort[P4_AB_OTHER] - oth0 == g_stLeaks && g_stLeaks > 0);
+    printf("P4 threaded (sim + worker + replay consumer, real +0x918): serial 400 jobs, %ld shadows (%ld held); with back-to-back "
+           "jobs: M0 %ld, M5 (stale) %ld, M1-M3 %ld / %ld / %ld, no hang\n", recs1, held1, k.snM[0] - m0, k.snM[5] - m5,
+           k.snM[1] - m1, k.snM[2] - m2, k.snM[3] - m3);
     assert(k.snM[1] == m1 && k.snM[2] == m2 && k.snM[3] == m3 && k.snM[0] > m0);
+}
+
+// back-to-back phase of TestPcThreaded (threads, lock and events already set up): 400 jobs, each START as soon as no job is
+// queued or running; shadows park behind the next job and run before its own; every job ends in a record or a busy drop
+static void TestPcThreadedB2b() {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG recs0 = k.snShadow, busy0 = k.snShadowBusy, park0 = g_p4ParkN, run0 = g_p4ParkRun, cap0 = k.snAbort[P4_AB_CAPTURE];
+    LONG ab0[P4_AB_N], m0s[6], pr0[8];
+    memcpy(ab0, (const void*)k.snAbort, sizeof(ab0)), memcpy(m0s, (const void*)k.snM, sizeof(m0s));
+    memcpy(pr0, (const void*)k.snPcRefused, sizeof(pr0));
+    g_stB2b = 1;
+    const LONG jobs0 = g_stJobs;
+    int started = 0;
+    for (int i = 0; i < 400; i++) {
+        if (i % 2) Sleep(2);  // every other job: the sim does other work first, so the worker has idle gaps (as in play)
+        const ULONGLONG t0 = GetTickCount64();
+        int slot = -1;
+        for (;;) {  // no job queued or running, and a free slot (the other may be in its shadow)
+            bool busy = false;
+            for (int s2 = 0; s2 < 2; s2++) busy |= g_jobs[s2].state == J_QUEUED || g_jobs[s2].state == J_RUNNING;
+            for (int s2 = 0; s2 < 2 && !busy && slot < 0; s2++) if (g_jobs[s2].state == J_FREE) slot = s2;
+            if (!busy && slot >= 0) break;
+            slot = -1;
+            if (GetTickCount64() - t0 > 5000) {
+                printf("threaded P4 (back to back) HANG at job %d: worker phase %ld, states %ld / %ld, hold %lu next %lu, parked %d\n", i,
+                       g_stWorkPhase, g_jobs[0].state, g_jobs[1].state, g_rpHoldAt, g_pcHoldNext, (int)g_p4Parked);
+                assert(false);
+            }
+            Sleep(0);
+        }
+        // the sim's writes after the last job's live plan (it took the job: no unrecorded write lands in a job's window;
+        // in the game those families are D5 nr bits, not counted in this fake world)
+        EnterCriticalSection(&g_stCs);
+        for (int n = (int)RfRnd(3); n >= 0; n--) RfStep();
+        LeaveCriticalSection(&g_stCs);
+        AsyncJob& j = g_jobs[slot];
+        memset(&j, 0, sizeof(j));
+        j.kind = 1, j.seq = 5000 + i, j.x87 = GetX87(), j.mxcsr = _mm_getcsr();
+        P4OnStart(&j);
+        InterlockedExchange(&j.state, J_QUEUED);
+        started++;
+        SetEvent(g_stGo);
+    }
+    const ULONGLONG t0 = GetTickCount64();
+    while (g_stJobs - jobs0 < started || g_p4Parked) {
+        if (GetTickCount64() - t0 > 5000) { printf("threaded P4 (back to back): jobs or a parked shadow never finished\n"); assert(false); }
+        Sleep(1);
+    }
+    g_stB2b = 0;
+    const LONG recs = k.snShadow - recs0, busy = k.snShadowBusy - busy0, parks = g_p4ParkN - park0, runs = g_p4ParkRun - run0;
+    printf("P4 0.34.1 back-to-back jobs: %d jobs, %ld records, %ld busy drops, %ld parked (%ld run later)\n", started, recs, busy,
+           parks, runs);
+    printf("  classes M0-M5:");
+    for (int c2 = 0; c2 < 6; c2++) printf(" %ld", k.snM[c2] - m0s[c2]);
+    printf("; acquire refusals 0-7:");
+    for (int r2 = 0; r2 < 8; r2++) printf(" %ld", k.snPcRefused[r2] - pr0[r2]);
+    printf("; refusals:");
+    for (int r2 = 0; r2 < P4_AB_N; r2++) if (k.snAbort[r2] != ab0[r2]) printf(" %s %ld", kP4Ab[r2], k.snAbort[r2] - ab0[r2]);
+    printf("\n");
+    assert(recs + busy + (k.snAbort[P4_AB_CAPTURE] - cap0) == started && runs <= parks);  // parking follows the schedule: 0 parks is a valid run
 }
 
 // 0.33.1: the grid copy's records own their polygon sets (both levels private; 0.32.8 fault at 0x7CDAA8 read a freed one)

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.34.2"
+#define TS3NATIVE_VERSION "0.34.3"
 
 typedef unsigned char u8;
 
@@ -1484,6 +1484,7 @@ static void WaitAsyncDone();
 static void P4LiveBegin(AsyncJob* j);  // p4.cpp: the worker captures this job's Route_PlanLocked
 static void P4LiveEnd(AsyncJob* j);    // copies what the shadow needs before J_DONE
 static void P4Shadow();                // after J_DONE: the clone run, compare, record
+static void P4ShadowIdle();            // nothing queued: a parked shadow (p4.cpp, 0.34.1)
 static void P4OnStart(AsyncJob* j);    // sim, START: sampling and the clone cut
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline);
 static LONG __fastcall LockReleaseHook(void* lock, void* edx);  // routegate.cpp
@@ -1670,7 +1671,12 @@ static void ServeAsync() {
         AsyncJob* j = NULL;
         for (int i = 0; i < kJobs; i++)
             if (g_jobs[i].state == J_QUEUED && (!j || (LONG)(g_jobs[i].seq - j->seq) < 0)) j = &g_jobs[i];
-        if (!j) return;
+        if (!j) {
+            g_p4Phase = 2;
+            P4ShadowIdle();  // a shadow parked behind the job that just ran (0.34.1)
+            g_p4Phase = 0;
+            return;
+        }
         if (InterlockedCompareExchange(&j->state, J_RUNNING, J_QUEUED) != J_QUEUED) continue;  // cancelled meanwhile
         // the world may have changed since START: wrong world, closing, saving, pending lot updates, dirty lot index
         if (j->lock != g_rgLock || k.rtClosing || k.rtBusy || !RtQuietWorld(j->lock)) {
@@ -2425,6 +2431,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "p5b.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
+#include "optsinit.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2513,6 +2520,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyProbeSnap(ini) || keepLog;
         keepLog = ApplyLoadProf(ini) || keepLog;  // measurement: skips every site another section already hooked
         keepLog = ApplyPlanRepeat(ini) || keepLog;  // after [RouteSnap] (its world version) and the plan detour
+        keepLog = ApplyOptsInit(ini) || keepLog;    // I-94-322: the planner options' hub references start at 0 (default off)
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
     }

@@ -2454,6 +2454,90 @@ Result: 42 runs passed, each with 400 shadows and 57 "held".
 
 ts3native **0.33.3** (only the version string changes in the DLL). Checks: selftest 42 passing runs (the 4 early exits above aside); steerro-test seeds 1-2 x 3000 ok, no K3/K6/K7 WARNING; `hook-sites.ts --check` 0 missing. **Effort:** ~1 h.
 
+### 21.16 The replay consumer's long `+0x918` holds, the repeated M2, parked shadows (0.34.3)
+
+> **Changes 2026-10-19:** new subsection. Source: `bp-snap-p4` on 0.33.3 (log first line `ts3native 0.33.3 2026-10-19 14:08:21`, `probe-out/queue/snap-p4-2026-10-19-bp-snap-p4-0608-*`) and `ip-snap-p4` on 0.33.3 (14:20:37, `...-ip-snap-p4-0620-*`), as forwarded. Code: `replay.cpp`, `p4.cpp`, `p4clone.cpp`, `ts3native.cpp` (`ServeAsync` idle hook), `optsinit.cpp` (new), `ts3native.ini`, `selftest.cpp`, `steerro-test.cpp`; ts3native **0.34.3** on master 0.34.2 (P5b gates). Counters unchanged (v63). Ledger docs/51 §124. Offline only; not run.
+
+**Results [measured].**
+
+| World | Compares | M0 | M2 | M5 | M4 | M4 by refusal | End |
+|---|---|---|---|---|---|---|---|
+| BP | 1,621 | 1,620 | 1 | 0 | 39.6% | `mat`/`queued` 689, `nover`/`busy` 234, `nover`/`noclone` 88, `mat`/`timeout` 49, `mat`/`stale` 2, `mat`/`noclone` 1 | recovered after a 28 s routing-lock hold |
+| IP | 585 | 585 | 0 | 1 | 42% | `mat`/`queued` 322, `mat`/`timeout` 68, `nover`/`busy` 38, `mat`/`stale` 3, `epoch`/`replaced` 1, `lazy` 1 | killed at 9.7 min during a routing-lock hold (no xcpt) |
+
+There were 0 P4 faults. These are the first IP compares.
+
+#### 21.16.1 The consumer's long holds: a quadratic batch apply
+
+The 0.33.2 lock-busy line named the holder in both worlds: `owner thread` = `replay consumer`, `last gate acquirer` the same, `replay phase 0x402`. Phase 0x402 means applying a record of type 4, `RP_LOTS`: a lot rebase batch (`RpApplyBatch`) under `+0x918`. Both holds (BP 28 s, IP 8 s and more) came right after a clone rebuild or a soft resync that forced whole lots (BP: "5 lot(s) forced", IP: "1 lot(s) forced ... try 2").
+
+Cause [verified, our source]:
+
+- For every footprint copy the batch replaces, `RpApplyBatch` calls `RpRetire`, and `RpRetire` calls `RpRepin`. `RpRepin` walks every slot of the clone's footprint table (~130k on BP, about 74k footprints) to re-point own-block children.
+- A batch with F replaced footprints therefore walked F x ~130k slots, holding the routing lock. Forced lots bring thousands of footprints each.
+- The same batch has already re-pointed those children in one pass before that loop, keyed by the batch's own table. The per-footprint walk found nothing to do.
+
+Fix:
+
+- The batch passes `repin = false` to `RpRetire`. The single-record path (`RpFpUse`, one insert) keeps the walk.
+- selftest asserts that a forced-lot batch makes no `RpRepin` walk (`g_rpRepinScans`).
+- Watchdog: any record whose apply takes over 100 ms is logged (16 lines) with its type and batch size.
+
+Not built: slicing one batch over several holds. With the quadratic walk gone, a batch is one table pass plus the lots' own copies, which is milliseconds on BP sizes [inferred from the code; the next run's 100 ms lines will show it].
+
+**The consumer's lock order (0.34.3).** 0.33.2 made the consumer only try `+0x918` while holding `g_rpUse`. The sim and the jobs hold `+0x918` most of the time, so the consumer fell behind. The threaded selftest shows the effect with back-to-back jobs on 0.33.2's order: almost every shadow found the consumer short of its cut, giving `mat`/`queued` and `timeout`, the 0.33.3 refusal pattern. Now the consumer lets go of `g_rpUse`, waits for `+0x918` holding nothing of ours, then tries `g_rpUse`. If a clone run took `g_rpUse` meanwhile, the consumer releases `+0x918` again and waits for that run to end. No thread waits for a lock while holding another of these two in the opposite order:
+
+- the shadow acquire only tries both locks;
+- P5 acquires inside its job and only tries `g_rpUse`.
+
+So the no-hang guarantee of §21.15 stands. In the same test the consumer now keeps up: 400 of 400 back-to-back jobs give records, all M0.
+
+#### 21.16.2 The M2 (BP plan 55): the same answer pair as 0.33.1's plan 78
+
+Plan 55 on 0.33.3 has the same goal point (1261.20, 68.38, 1758.27) as plan 78 on 0.33.1:
+
+- The game goes through door `0x285900362D9533C0` (lot `0x28590036...`).
+- The copy goes through door `0x6C1100337D22F4D0` (lot `0x6C110033...`), 1.82 shorter (33.29 against 31.47), and ends at goal record 16 instead of 15.
+- `"stale": false`, `nr` 0.
+
+The same pair in two runs, with no routing write in the window, is not copy staleness. §21.15.2's reading of plan 78 is withdrawn (I-94-312 refuted). It matches I-94-322 [inferred]: the world A\* costs read the options' goal hub `+0x34`, unset for an open-ground goal. The job's live plan (from `CallIc`) and the shadow's clone run (from `P4Shadow`) run on the same worker with different stack histories. Not verified: whether this goal record is on open ground.
+
+Fix, built and **off by default** (`[OptsInit] Enabled=0`, for a decision):
+
+- `optsinit.cpp` detours the options ctor `0x652BF0` (5 bytes `xorps xmm0,xmm0; mov eax,ecx`; docs/68 row) and sets `+4` and `+0x34` to 0 before it runs. 0 is what K8's cleared stack gives, where all plans matched live against copy. The ctor and the planner still set both references for a start or goal on a lot.
+- This is a real uninitialised read in the game, so the patch can change the game's own path where the stack held a hub. Right before the ctor call, the planner sets four local word pairs to 0 (`0x65E82F`..`0x65E83E`); that these are hub references is inferred. `0xFFFFFFFF` (the ledger's first idea) could equal a "no hub" node id, so it was not used.
+- steerro-test K8 now also runs every request with the copy side keeping its stack history and the live side cleared, without and then with the patch. With the patch, 0 of 640 plans per seed differ (asserted). Without it, also 0 here: the fake world's histories did not reproduce the shape this time.
+- **Decision for Rodney:** run `bp-snap-p4` with `[OptsInit] Enabled=1`. If the plan-55 pair goes away, I-94-322 is the cause. Then decide whether to ship the patch on.
+
+#### 21.16.3 `mat`/`queued`: parked shadows
+
+The shadow gives way when a live job queues: at J_DONE, or while its acquire waits for the consumer. Two changes:
+
+1. **The consumer keeps up** (§21.16.1). Most `queued` refusals were the acquire waiting for a consumer that could not get `+0x918` in time.
+2. **Parking.** If a live job is queued, one shadow is parked instead of dropped: the job's captured state (arguments, door answers, live answer, its private buffers) moves aside and its cut stays held. It runs before the next job's own shadow, or from `ServeAsync` when nothing is queued. The compare is unchanged: the copy at the job's cut against that job's live answer. A newer job that needs to park displaces the older parked one (dropped, no record), because the older one's held cut would keep the consumer behind the newer one.
+
+Cut slots go from 2 to 3. The hold is on the oldest pending cut (ordered by a cut sequence, since `GetTickCount64` has 15 ms steps). A cut older than `kPcPendMs` (1 s) no longer counts as pending.
+
+Shadows still never delay a queued live job. A parked shadow runs only when nothing is queued. Every 500th parked run logs "P4: N shadows parked ..., M run later".
+
+**Checks [offline].**
+
+- **selftest:** 5 of 5 runs ok, via `Start-Process` (the 0.33.3 early-exit open item, I-94-315, did not recur).
+- **`TestPcThreaded`:** the serial phase ran 400 jobs, 57 refused "held". The back-to-back phase ran 400 jobs: 400 records, 0 busy drops, 1-8 parked and all run later, all M0, M1-M3 0, no hang.
+- **steerro-test seeds 1-2 x 3000:** ok, no K3/K6/K7/K8 WARNING. One of five runs crashed after section H (`C0000005` in the test image) while two seeds ran at once. 3 separate reruns passed.
+- **`hook-sites.ts --check`:** 0 missing (453 addresses).
+- **`check-docs-code`:** ok.
+
+**Run.** Park `out/ts3native.asi` as `game-copy/ts3native.asi.snap0343`, run `snap-p4.json` BP and IP. Pass:
+
+- no lock-busy lines owned by the replay consumer;
+- no "applied in ... ms under the routing lock" lines above a few hundred ms;
+- "M4 by refusal" with `mat`/`queued` and `mat`/`timeout` far below 0.33.3's.
+
+Then one BP run with `[OptsInit] Enabled=1` for the M2.
+
+**Effort (hours, Claude):** log reads and the holder ~0.75, the quadratic walk and fix ~0.5, consumer lock order ~0.75, parked shadows and three slots ~1.5, OptsInit and K8 ~1, threaded tests ~1, docs ~0.5: **~6 h**. Left: `snap-p4` BP and IP (~13 min each) and the OptsInit BP run.
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).
