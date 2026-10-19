@@ -395,8 +395,11 @@ static void PcAstarDrop(PcWork& w) {
     u8* a = w.astar;
     w.astar = NULL;
     if (!a) return;
+    // its nodes are private pool nodes: pushed as P4 job work (else each is a plForeign push leaked to the sink, crash G log)
+    if (g_p4PoolsEnterJob) g_p4PoolsEnterJob();
     __try { *(LONG*)(a + 4) = 1; ((RpDtorFn)(uintptr_t)RpD(RpP(a)))(a, NULL, 1); }  // deleting dtor 0x61EB20: nodes back to the pools
     __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.snPcFaults++; }
+    if (g_p4PoolsLeaveJob) g_p4PoolsLeaveJob();
 }
 
 // R (+0x54: w, h, table +8, records +0xC, size +0x10) from the P3 image [w, h, size][table w*h*4][records]
@@ -602,8 +605,11 @@ static bool PcWp(PcWork& w, const PcCut& c, u8* cp) {
         u8* ctr = W + 0x18;         // container: vtable, name, tuning as live; closed list, pool, free list ours (empty)
         memset(ctr + 4, 0, 0x10);
         *(u8**)(ctr + 0x14) = *(u8**)(ctr + 0x18) = ctr + 0x14, *(DWORD*)(ctr + 0x20) = 0;
-        *(DWORD*)(W + 0xC4) = kPcEmptyBk, *(DWORD*)(W + 0xC8) = 1, *(DWORD*)(W + 0xCC) = 0;  // caches empty as the ctor leaves them
-        *(DWORD*)(W + 0x100) = kPcEmptyBk, *(DWORD*)(W + 0x104) = 1, *(DWORD*)(W + 0x108) = 0;
+        // caches empty as the ctor leaves them, next-resize words (+0xD8, +0x114) included: with the live W's threshold the
+        // first insert (0x657800 -> rehash check 0x4E09B0) skips the rehash and links its node into the game's shared empty
+        // bucket array 0x114C900, which every empty hash then sees (crash G, docs/67 §9)
+        *(DWORD*)(W + 0xC4) = kPcEmptyBk, *(DWORD*)(W + 0xC8) = 1, *(DWORD*)(W + 0xCC) = 0, *(DWORD*)(W + 0xD8) = 0;
+        *(DWORD*)(W + 0x100) = kPcEmptyBk, *(DWORD*)(W + 0x104) = 1, *(DWORD*)(W + 0x108) = 0, *(DWORD*)(W + 0x114) = 0;
         static const WORD kZero[] = {0x128, 0x12C, 0x130, 0x138, 0x13C, 0x150, 0x154, 0x158,
                                      0x160, 0x164, 0x168, 0x170, 0x174, 0x188, 0x18C, 0x190};  // as the ctor zeroes them
         for (int i = 0; i < (int)(sizeof(kZero) / sizeof(kZero[0])); i++) *(DWORD*)(W + kZero[i]) = 0;

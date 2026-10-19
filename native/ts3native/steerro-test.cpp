@@ -1102,6 +1102,7 @@ static void K6Build(DWORD seed) {
     g_sf.W = Wl, *(u8**)(world + 0x960) = Wl;
     *(u8**)(Wl + 8) = g_sf.p, *(u8**)(Wl + 0x10) = world + 0x54, *(u8**)(Wl + 0x14) = g;
     *(DWORD*)(Wl + 0x9C) = 0x1234567 + seed;  // the RNG word (0x4FA800): W' takes it from the cut
+    *(DWORD*)(Wl + 0xD8) = 0x61, *(DWORD*)(Wl + 0x114) = 0x61;  // next-resize words of live caches that have grown (crash G)
     K6Ctr(Wl + 0x18, world + 0x54);
     DWORD* gk = (DWORD*)K6L(6 * 4);
     gk[5] = kK6GrpEnd;
@@ -1164,7 +1165,7 @@ static void K6Write() {
 // I-94-220: 0x829C00 on the copy hands out W' (not the live W) whose P / R / G are the clone's / the copy's; I-94-221: the
 // game's tree step 0x4E0B20 from the copy's last +0x30 node ends at the copy's anchor; the copy's R, high-cost maps,
 // blockedNodeMap, trees and group hash == live at the cut
-static long g_k6Cuts, g_k6HcCells, g_k6TreeEnds, g_k6Guarded;
+static long g_k6Cuts, g_k6HcCells, g_k6TreeEnds, g_k6Guarded, g_k6CacheIns, g_k6Drops;
 static DWORD g_k6Fault;
 static void K6Cut() {
     u8* world = g_sf.world;
@@ -1236,6 +1237,21 @@ static void K6Cut() {
     }
     assert(*(u8**)(cg + 0x360) != *(u8**)(g + 0x360));
     for (int i = 0; i < g_k6NSlots; i++) assert(K6BnmHas(g, g_k6Slots[i]) == K6BnmHas(cg, g_k6Slots[i]));
+    // crash G (docs/67 §9): the planner's lazy "ObjectFootprints" cache W'+0xC0 inserts through the game's 0x657BC0 (as
+    // 0x6580F0 at 0x658129). On the first insert into W' the hash must rehash off the game's shared empty bucket array
+    // 0x114C900; with the live next-resize word it linked its node there (every empty hash then had it in bucket 0)
+    {
+        DWORD* const shared = (DWORD*)(uintptr_t)0x0114C900;
+        const DWORD key = 0x10000 + (DWORD)g_k6Cuts, n0 = *(DWORD*)(g_k6Wc + 0xCC);
+        assert(!shared[0]);
+        ((void*(__fastcall*)(u8*, void*, const DWORD*))(uintptr_t)0x00657BC0)(g_k6Wc + 0xC0, NULL, &key);
+        if (shared[0] || *(DWORD*)(g_k6Wc + 0xC4) == kPcEmptyBk) {
+            printf("K6 FAIL (crash G): the insert into W'+0xC0 linked node 0x%08lX into the shared empty bucket array 0x114C900\n", shared[0]);
+            assert(false);
+        }
+        assert(*(DWORD*)(g_k6Wc + 0xCC) == n0 + 1);
+        g_k6CacheIns++;
+    }
     g_k6Cuts++;
 }
 
@@ -2953,7 +2969,15 @@ int main(int argc, char** argv) {
             PcRelease(&g_k6Cl, 0, NULL, 0);
             g_k6Wc = NULL;
             PcWork& pw = g_pcWork;
-            PcWpDrop(pw);
+            {  // W' (its cache now holds the inserted nodes) dropped on another thread, as the worker's DISCARD does
+                struct T { static DWORD WINAPI Run(void* p) { PcWpDrop(*(PcWork*)p); return 0; } };
+                const LONG f0 = ts3native_counters.snPcFaults;
+                HANDLE dropTh = CreateThread(NULL, 0, T::Run, &pw, 0, NULL);
+                assert(dropTh && WaitForSingleObject(dropTh, 10000) == WAIT_OBJECT_0);
+                CloseHandle(dropTh);
+                assert(!pw.wp && ts3native_counters.snPcFaults == f0 && !*(DWORD*)(uintptr_t)0x0114C900);
+                g_k6Drops++;
+            }
             RpFree(pw.r), RpFree(pw.bnm), RpFree((void*)pw.tileImg), RpFree(pw.world), RpFree(pw.wx);
             for (int m = 0; m < 16; m++) RpFree(pw.hc[m]);
             SpVerRel(pw.v);
@@ -2981,7 +3005,9 @@ int main(int argc, char** argv) {
                "= the copy's, own closed list and FindClosest blocks, group hash private and equal); %ld copy trees end at the copy's anchor "
                "(0x4E0B20); %ld copy runs with live W, R, G trees, group hash and blockedNodeMap on PAGE_NOACCESS pages: no access\n",
                g_k6Cuts, g_k6TreeEnds, g_k6Guarded);
-        assert(g_k6Found > g_k6Plans / 4 && g_k6Water > 0 && g_k6TieFlip > 0 && k4Moved > 0 && g_k6HcCells > 0 && g_k6TreeEnds > 0 &&
+        printf("K6 crash G: %ld inserts into W'+0xC0 through the game's 0x657BC0, the shared empty bucket array 0x114C900 untouched; "
+               "%ld W' drops on another thread with a filled cache, no fault\n", g_k6CacheIns, g_k6Drops);
+        assert(g_k6CacheIns == g_k6Cuts && g_k6Drops == 2 &&g_k6Found > g_k6Plans / 4 && g_k6Water > 0 && g_k6TieFlip > 0 && k4Moved > 0 && g_k6HcCells > 0 && g_k6TreeEnds > 0 &&
                g_k6Guarded >= g_k6Plans);
     }
     printf("steerro-test ok\n");

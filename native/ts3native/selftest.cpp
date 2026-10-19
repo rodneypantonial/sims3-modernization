@@ -6599,6 +6599,15 @@ static int TpFree(const u8* pool) {  // free-list length, -1 on a loop
     for (const u8* x = *(u8* const*)(pool + 0x10); x; x = *(u8* const*)x) if (++n > 1 << 20) return -1;
     return n;
 }
+// crash G (0.32.2): a fake private cAStarSearch whose deleting dtor (vtable slot 0, as 0x61EB20) pushes one private node
+// through the A* push site, as the real dtor's node frees do
+static u8* g_saNode;
+static u8* g_saWent;
+static void __fastcall SaDtor(u8*, void*, DWORD) {
+    typedef u8*(__cdecl * PushFn)(void* node);
+    g_saWent = ((PushFn)(uintptr_t)(g_plPushAt[PL_ASTAR] - 5))(g_saNode);
+}
+static void* g_saVt[1] = {(void*)SaDtor};
 static void TestPools() {
     Ts3nCounters& k = ts3native_counters;
     static __declspec(align(16)) u8 livePool[PL_N][0x20];
@@ -6653,6 +6662,28 @@ static void TestPools() {
     assert(push(PL_CELL, other) == g_plSink && k.rpLivePool == live0 + 2 && push(PL_QCELL, mine) == g_plPool[PL_QCELL] && k.plForeign == for0 + 1);
     PoolsLeaveJob();
     for (int i = 0; i < PL_N; i++) assert(pop(i) == livePool[i]);
+    // crash G: the DISCARD / WRAP teardown of the private A* object (PcAstarDrop, worker, after the run left the job) pushes
+    // its private nodes as job work: back to the private pool, not plForeign to the sink (0.32.0 logged 8 such sink lines)
+    {
+        void (*savedEnter)() = g_p4PoolsEnterJob, (*savedLeave)() = g_p4PoolsLeaveJob;
+        g_p4PoolsEnterJob = PoolsEnterJobHook, g_p4PoolsLeaveJob = PoolsLeaveJob;
+        static __declspec(align(16)) u8 fakeA[0x10];
+        *(void***)fakeA = g_saVt;
+        g_saNode = mine + 0x80, g_saWent = NULL;
+        PcWork& pw = g_pcWork;
+        u8* const savedA = pw.astar;
+        pw.astar = fakeA;
+        const LONG f0 = k.plForeign, ov = k.plOverlap;
+        PcAstarDrop(pw);
+        if (g_saWent != g_plPool[PL_ASTAR] || k.plForeign != f0) {
+            printf("TestPools FAIL (crash G): the A* teardown pushed its private node to %s (plForeign +%ld)\n",
+                   g_saWent == g_plSink ? "the sink" : "another pool", k.plForeign - f0);
+            assert(false);
+        }
+        assert(!pw.astar && !g_plJobTid && k.plOverlap == ov);
+        pw.astar = savedA;
+        g_p4PoolsEnterJob = savedEnter, g_p4PoolsLeaveJob = savedLeave;
+    }
     // another thread while this one holds the switch: the game's pools; an overlapping job is counted
     op = RpOpEnter();
     struct T { static DWORD WINAPI Run(void* p) { *(u8**)p = ((PopFn)(uintptr_t)g_plPopAt[PL_LEAF])(); PoolsEnterJob(); PoolsLeaveJob(); return 0; } };
@@ -7019,6 +7050,7 @@ static void PcFakeW(int which) {
     }
     *(DWORD**)(W + 0xA4) = g_pcGrpBk, *(DWORD*)(W + 0xA8) = 5, *(DWORD*)(W + 0xAC) = 4;
     *(DWORD*)(W + 0x9C) = 0x5EED0000 + which;  // the RNG word
+    *(DWORD*)(W + 0xD8) = 0x61, *(DWORD*)(W + 0x114) = 0x61;  // next-resize words of caches that have grown (crash G)
     for (int t = 0; t < 2; t++) {
         u8* anc = g_rf.world + 0x8C + (t ? 0x4C : 0x30);
         u8(*n)[0x20] = g_pcTreeNd[t];
@@ -7037,6 +7069,9 @@ static void PcCheckWp(const u8* liveW) {
     assert(*(u8**)(W + 8) == g_rpClone->p && *(u8**)(W + 0x10) == w.world + 0x54 && *(u8**)(W + 0x14) == w.world + 0x8C);
     assert(*(u8**)(W + 0xEC) == g_rpClone->p && *(u8**)(W + 0xF0) == W && *(u8**)(W + 0xF8) == w.world + 0x54);
     assert(*(DWORD*)(W + 0x9C) == *(const DWORD*)(liveW + 0x9C) && *(DWORD*)(W + 0xC4) == kPcEmptyBk && *(u8**)(W + 0xE0) == W + 0xE0);
+    // crash G: empty caches on the shared empty bucket array must rehash on their first insert (next resize 0, as the ctor)
+    if (*(DWORD*)(W + 0xC4) == kPcEmptyBk && *(DWORD*)(W + 0xD8)) { printf("PcCheckWp FAIL (crash G): W' +0xD8 = live's\n"); assert(false); }
+    if (*(DWORD*)(W + 0x100) == kPcEmptyBk && *(DWORD*)(W + 0x114)) { printf("PcCheckWp FAIL (crash G): W' +0x114 = live's\n"); assert(false); }
     const DWORD* bk = *(DWORD**)(W + 0xA4);
     assert(bk != *(DWORD**)(liveW + 0xA4) && *(DWORD*)(W + 0xA8) == 5 && *(DWORD*)(W + 0xAC) == 4 && bk[5] == 0x2468ACE0);
     for (int i = 0; i < 4; i++) {
