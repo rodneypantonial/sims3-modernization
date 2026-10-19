@@ -898,6 +898,7 @@ struct RpRec { DWORD type, a, b, c; void* p; DWORD pad; };
 static const DWORD kRpRing = 1 << 16;
 static RpRec* g_rpRing;
 static volatile LONG g_rpRingLock;
+static volatile DWORD g_rpEpochAt;  // ring position after the last EPOCH (sim)
 static volatile DWORD g_rpHead, g_rpTail, g_rpPub;  // head: next position written; tail: next read; pub: published
 static volatile LONG g_rpOn, g_rpNeedEpoch;
 // what asked for the next clone rebuild (0.31.4, log only): the source line in replay.cpp, negative for p4clone.cpp
@@ -938,7 +939,7 @@ struct RpBatch {
     DWORD* order; DWORD nOrder, mapN, policy[3];
     u64* lotKeys; int nLotKeys;  // the live lot table at the cut in chain order: the consumer re-links its table to it
 };
-struct RpAuditRec { int n; u64* keys; u64* hash; DWORD* ents; DWORD mapN, mapCount; int nAll; };  // nAll: live lots (n may be a subset)
+struct RpAuditRec { int n; u64* keys; u64* hash; DWORD* ents; DWORD mapN, mapCount; int nAll; DWORD* perQ; };  // perQ: 16 per lot  // nAll: live lots (n may be a subset)
 struct RpSyncRec { DWORD mapN, mapCount, lots; };
 static void RpBatchFree(RpBatch* b, bool owned) {  // owned: lots / FMEs not taken by the clone (needs +0x918)
     if (!b) return;
@@ -957,7 +958,7 @@ static void RpBatchFree(RpBatch* b, bool owned) {  // owned: lots / FMEs not tak
     RpTabFree(b->fps), RpTabFree(b->kids);
     RpFree(b->lotKeys), RpFree(b->order), RpFree(b->map), RpFree(b->lots), RpFree(b);
 }
-static void RpAuditFree(RpAuditRec* a) { if (a) { RpFree(a->keys), RpFree(a->hash), RpFree(a->ents), RpFree(a); } }
+static void RpAuditFree(RpAuditRec* a) { if (a) { RpFree(a->keys), RpFree(a->hash), RpFree(a->ents), RpFree(a->perQ), RpFree(a); } }
 // FMEs without a Q (0.30.2): a footprint with no lot goes into map M straight from 0x6376D0 (FME at 0x637809, Q cleared,
 // map insert 0x628220 at 0x63787E, after PathPlanner_AddHangingFootprint 0x636BF0 with lot pointer 0) and leaves it in
 // LotRouting_RemoveObjectFootprints 0x635700 with lot id 0 [verified]. No W1/W2 runs, so 0.30.1 had no record: the clone's
@@ -1014,9 +1015,10 @@ static u64 RpTreeHash(u64 h, const u8* n, int depth, DWORD* ents) {
     (*ents)++;
     return RpEntry(RpMix(h, 0xFFFFFFFF), n + 8);
 }
-static u64 RpLotHash(const u8* node, DWORD* ents) {
+static u64 RpLotHash(const u8* node, DWORD* ents, DWORD* perQ = NULL) {  // perQ: 16 entry counts, one per Q (0.32.8)
     u64 h = 0xCBF29CE484222325ull;
     *ents = 0;
+    if (perQ) memset(perQ, 0, 16 * 4);
     __try {
         const u8* g = node + 0x10;
         h = RpMix(RpMix(RpMix(RpMix(h, RpD(node)), RpD(node + 4)), g[0x8C]), RpD(g + 0x40));
@@ -1034,7 +1036,9 @@ static u64 RpLotHash(const u8* node, DWORD* ents) {
             if (!q) { h = RpMix(h, 0); continue; }
             for (DWORD o = 0x18; o <= 0x1C; o += 4) h = RpMix(h, RpD(q + o));
             for (DWORD o = 0x38; o <= 0x44; o += 4) h = RpMix(h, RpD(q + o));
+            const DWORD e0 = *ents;
             h = RpTreeHash(h, RpP(q + 0x24), 0, ents);
+            if (perQ) perQ[(qp - qb) / 4] = *ents - e0;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) { h = 0; }
     return h;
@@ -1230,6 +1234,7 @@ static void RpEpochBody(const u8* world) {
     g_rpNForce = 0, g_rpForceAll = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNNoQ = 0, g_rpNoQAll = 0;
     InterlockedExchange(&g_rpRingLock, 0);
     RpPush(RP_EPOCH, 0, 0, 0, c);
+    g_rpEpochAt = g_rpHead;
     const LONG why = g_rpEpochWhy;
     g_rpEpochWhy = 0;
     Log("snap replay: clone built (%d lots, %lu map entries; %d child footprints outside their parent's list, %d FMEs without a Q) in %ld us; "
@@ -1491,6 +1496,9 @@ static void RpCut(const u8* world) {
         k.plEpochs++;  // PathPlanner_Reset recreated the game's pools: new epoch (docs/94 §16.6 step 3)
         RP_NEED_EPOCH();
     }
+    // a rebuild waits while the last EPOCH is not applied yet: each clone is ~40 MB on BP, and 0.32.4 had up to three
+    // alive (126 MB of 128) when the consumer lagged behind rebuilds (0.32.8)
+    if (g_rpNeedEpoch && g_rpHave && world == g_rpWorld && (LONG)(g_rpEpochAt - g_rpTail) > 0) goto publish;
     if (!g_rpHave || g_rpNeedEpoch || world != g_rpWorld) { if (!g_rpNeedEpoch) g_rpEpochWhy = __LINE__; RpEpoch(world); goto publish; }
     {
         const u8* P = RpP(world + 0x95C);
@@ -1585,7 +1593,8 @@ static void RpCut(const u8* world) {
                     if (g_rpAuditLots && j >= (int)g_rpAuditLots) break;
                     if (g_rpNEx && RpIsEx(g_rpLive[i].key)) continue;
                     a->keys[a->n] = g_rpLive[i].key;
-                    a->hash[a->n] = RpLotHash(g_rpLive[i].node, &a->ents[a->n]);
+                    if (!a->perQ) a->perQ = (DWORD*)RpAlloc(n * 16 * 4);
+                    a->hash[a->n] = RpLotHash(g_rpLive[i].node, &a->ents[a->n], a->perQ ? a->perQ + a->n * 16 : NULL);
                     a->n++;
                 }
                 a->mapN = RpD(M + 8), a->mapCount = RpD(M + 0xC) - exNodes;
@@ -1619,7 +1628,6 @@ static RpLot* RpFindLot(RpClone* c, u64 key) {
     return NULL;
 }
 // the clone footprint for a live one: the one FMEs still hold, else the record's copy (registered)
-static bool RpSameKids(const u8* a, const u8* b);
 static void RpRepin(RpClone* c, u8* old, u8* fresh);
 static void RpRevOld(RpTab& rev, const u8* blk, const u8* live);
 // live -> its copy, for blk and its children (list node +12 names the live child)
@@ -1680,12 +1688,57 @@ static void RpUnify(RpClone* c, const RpTab& want) {
         }
     RpTabFree(rev);
 }
+// old takes fresh's state in place (same class, same live children, same level counts): every field but its reference
+// count, child list head, level array pointer and parent back pointer; the level entries' polygon vectors are swapped, so
+// freeing fresh frees the old arrays. FMEs keep pointing at old. false = shapes differ (nothing changed).
+// 0.32.4 reused the old copy as it was: BP lot audits found fewer tree entries than live (the old bounds / counters), since
+// 0.32.1 no longer refreshed copies through its own records (0.32.8)
+static bool RpFpRefreshOk(const u8* o, const u8* f) {
+    if (RpD(o) != RpD(f)) return false;
+    const RpCls* c = RpClass(RpD(o));
+    if (!c) return false;
+    if (c->cache && (RpLevels(o) != RpLevels(f) || !RpP(o + 0x38) || !RpP(f + 0x38))) return false;
+    if (!RpHasList(o)) return true;
+    const u8* lo = RpP(o + 0x24);
+    const u8* lf = RpP(f + 0x24);
+    for (; lo != o + 0x24 && lf != f + 0x24; lo = RpP(lo), lf = RpP(lf))
+        if (RpD(lo + 12) != RpD(lf + 12) || !RpFpRefreshOk(RpP(lo + 8), RpP(lf + 8))) return false;
+    return lo == o + 0x24 && lf == f + 0x24;
+}
+static void RpFpRefreshIn(u8* o, u8* f) {
+    const RpCls* c = RpClass(*(DWORD*)o);
+    const LONG refs = *(LONG*)(o + 8);
+    const DWORD par = *(DWORD*)(o + 0xC);
+    u8 head[8];
+    const bool list = RpHasList(o);
+    if (list) memcpy(head, o + 0x24, 8);
+    u8* lc = c->cache ? *(u8**)(o + 0x38) : NULL;
+    memcpy(o, f, c->size);
+    *(LONG*)(o + 8) = refs;
+    if (c->child) *(DWORD*)(o + 0xC) = par;
+    if (list) memcpy(o + 0x24, head, 8);
+    if (c->cache) {
+        *(u8**)(o + 0x38) = lc;
+        u8* fc = *(u8**)(f + 0x38);
+        const DWORD lv = RpLevels(o);
+        for (DWORD l = 0; l < lv; l++) {
+            u8 t[0x24];
+            memcpy(t, lc + l * 0x24, 0x24), memcpy(lc + l * 0x24, fc + l * 0x24, 0x24), memcpy(fc + l * 0x24, t, 0x24);
+        }
+    }
+    if (!list) return;
+    for (u8 *lo = *(u8**)(o + 0x24), *lf = *(u8**)(f + 0x24); lo != o + 0x24; lo = *(u8**)lo, lf = *(u8**)lf) RpFpRefreshIn(*(u8**)(lo + 8), *(u8**)(lf + 8));
+}
 static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
     DWORD* v = RpTabFind(c->fps, (DWORD)(uintptr_t)live);
     u8* old = v ? (u8*)(uintptr_t)*v : NULL;
-    // other FMEs still hold the old copy: reuse it, unless the live children changed since (0.32.4: BP lot audits found the
-    // replayed insert putting the old children in, and the map resync found their FMEs without a live partner)
-    if (old && RpFpRefs(old) > 0 && (!fresh || RpSameKids(old, fresh))) { RpFpFree(fresh); return old; }
+    // other FMEs still hold the old copy: it takes the record's state in place (0.32.8), unless the live children changed
+    // (0.32.4: BP lot audits found the replayed insert putting the old children in): then fresh replaces it below
+    if (old && RpFpRefs(old) > 0 && (!fresh || RpFpRefreshOk(old, fresh))) {
+        if (fresh) RpFpRefreshIn(old, fresh);
+        RpFpFree(fresh);
+        return old;
+    }
     if (!fresh) return NULL;
     bool unify = old && RpFpRefs(old) > 0;
     if (old) RpRetire(c, old, fresh);
@@ -1698,16 +1751,6 @@ static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
     RpTabFree(want);
     RpOldGc(c);
     return fresh;
-}
-// same live children in the same order, at every depth
-static bool RpSameKids(const u8* a, const u8* b) {
-    if (RpHasList(a) != RpHasList(b)) return false;
-    if (!RpHasList(a)) return true;
-    const u8* la = RpP(a + 0x24);
-    const u8* lb = RpP(b + 0x24);
-    for (; la != a + 0x24 && lb != b + 0x24; la = RpP(la), lb = RpP(lb))
-        if (RpD(la + 12) != RpD(lb + 12) || !RpSameKids(RpP(la + 8), RpP(lb + 8))) return false;
-    return la == a + 0x24 && lb == b + 0x24;
 }
 // own-block children (RpFpCopyChild) whose parent is old: re-pointed to fresh, the pin moved with them
 static void RpRepin(RpClone* c, u8* old, u8* fresh) {
@@ -1785,9 +1828,17 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
             while (k >= 0 && (o[k].used || memcmp(o[k].t, t, 20))) k = o[k].next;
             if (k < 0) {
                 ok = false;
-                if (InterlockedIncrement(&g_rpResyncLog) <= 8)
-                    Log("snap replay: map resync failed (clone %lu entries): live node %lu of %lu has no clone partner (key 0x%08lX%08lX, Q 0x%08lX, +0x10 0x%08lX, footprint 0x%08lX)",
-                        cnt, i, b->nOrder, t[1], t[0], t[2], t[3], t[4]);
+                if (InterlockedIncrement(&g_rpResyncLog) <= 8) {
+                    DWORD vt = 0;  // the live footprint (read under the consumer's +0x918 hold)
+                    __try { vt = t[4] ? RpD((const u8*)(uintptr_t)t[4]) : 0; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+                    const RpCls* lc = RpClass(vt);
+                    const DWORD* cf = RpTabFind(c->fps, t[4]);
+                    const DWORD* ck = RpTabFind(c->kids, t[4]);
+                    Log("snap replay: map resync failed (clone %lu entries): live node %lu of %lu has no clone partner (key 0x%08lX%08lX, Q 0x%08lX, +0x10 0x%08lX, footprint 0x%08lX class 0x%08lX%s; clone copy: %s%s%s)",
+                        cnt, i, b->nOrder, t[1], t[0], t[2], t[3], t[4], vt, lc && lc->child ? " child" : "",
+                        cf ? (((const RpFpHdr*)(uintptr_t)(*cf - 16))->pad == 1 ? "own block" : "top level") : "", ck ? " in a parent's block" : "",
+                        RpTabFind(c->oldLive, t[4]) ? " retired" : (!cf && !ck ? "none" : ""));
+                }
                 break;
             }
             o[k].used = true;
@@ -1899,11 +1950,19 @@ static void RpAudit(RpClone* c, const RpAuditRec* a) {
     for (int i = 0; i < a->n; i++) {
         const RpLot* l = RpFindLot(c, a->keys[i]);
         DWORD ents = 0;
-        const u64 h = l ? RpLotHash(l->node, &ents) : 0;
+        DWORD perQ[16];
+        const u64 h = l ? RpLotHash(l->node, &ents, perQ) : 0;
         if (l) seen++;
         k.rpAudits++;
         if (l && h == a->hash[i]) continue;
         k.rpMis++;
+        {
+            int qd = -1;  // first Q whose tree entry count differs (0.32.8)
+            for (int j = 0; l && a->perQ && j < 16 && qd < 0; j++) if (perQ[j] != a->perQ[i * 16 + j]) qd = j;
+            if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis && l && qd >= 0)
+                Log("snap replay audit MISMATCH lot 0x%08lX%08lX: Q %d (level index) entries live %lu clone %lu", (DWORD)(a->keys[i] >> 32), (DWORD)a->keys[i],
+                    qd, a->perQ[i * 16 + qd], perQ[qd]);
+        }
         if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis)
             Log("snap replay audit MISMATCH lot 0x%08lX%08lX: %s, entries live %lu clone %lu (clone %d lots, map %lu / live %lu)",
                 (DWORD)(a->keys[i] >> 32), (DWORD)a->keys[i], l ? "hash differs" : "not in the clone", a->ents[i], ents, c->nLots,
