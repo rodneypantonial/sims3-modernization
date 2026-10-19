@@ -1061,6 +1061,9 @@ rpc.exports = {
       // 1 owner / counts, 2 acquire waiting, 3 other>; p5bRelease is the `--ab routesnaprel` switch
       if (c.readS32() >= 62) f.push('p5bReady', 'p5bRelease', 'p5bWins', ...n('p5bRefused', 4), 'p5bWinUs', 'p5bRetakeUs',
         'p5bRetakeMaxUs', 'p5bRetakeAsk', 'p5bRetakeTrip', 'p5bSimAcq', 'p5bHeldOut', 'p5bWatchdog', 'p5bRecMax');
+      // P5b read-only gate leaves (+0x3068..0x3077, v63, 0.34.2; docs/94 §22.10): p5bGateAcq_<0 gate 12, 1 gate-0 hit>;
+      // p5bGates is the `--ab routesnapgate` switch
+      if (c.readS32() >= 63) f.push('p5bGates', ...n('p5bGateAcq', 2), 'p5bGateMiss');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

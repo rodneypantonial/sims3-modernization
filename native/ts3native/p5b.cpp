@@ -18,8 +18,16 @@
 //     before a door ask (its managed call goes to the sim, whose callbacks borrow the job's hold; reopened after the ask), and
 //     at any tripwire (P4Abort: managed call, world event, live +0x918 acquire, lazy stop; not reopened). The retake tries in a
 //     loop (the steering holder ends its call) and logs every 2 s with the owner thread.
-// shortcut: only the steering pair is admitted. Read-only gate leaves (LotTable_Contains, lot-table hits), the docs/88
-// graveyard (design G) for destroys and sync plans are not; each needs its own proof (docs/94 §22.9.4).
+// 0.34.2 ([RouteSnap] ReleaseGates=1, switch p5bGates; docs/94 §22.10): read-only gate leaves are admitted too, on the sim
+// (the jobs' owner) outside a job callback, during a gate's +0x918 wait (RgEnter sets t_p5bSite / t_p5bSlot):
+//   - gate 12 LotTable_Contains (reads only the table) for the read families: F-C front door (key 0x631814), F-G placement
+//     (0x631F40), and F-B slot position (key 0x62F782 with second frame 0x76F15D). Not the rest of 0x62F782 / 0x62FB74: F-A
+//     footprint level rebuild, F-D portal writer ICs (they write the live portal objects the clone holds), F-E, F-F;
+//   - gate 0 LotTable_GetOrInsert on a hit (checked with LtFind once the lent lock is ours, so nothing else moves the table):
+//     a hit writes nothing; a miss would insert, so the lock is given back and the entry waits as before.
+// Their callers' portal counts are interlocked while P4 is armed (H20a). Writers (gate 10 and the coarse gates, the footprint
+// writers 0x833593 / 0x8334CC / 0x82D296 / 0x82A0F6, discourage) still wait; destroys still wait (RtWaitJob; design G).
+// shortcut: gate families by fixed keys; a new read family (F-F) needs its closure read first, then a key here.
 
 static volatile LONG g_p5bOn;     // ReleaseLock=1 installed
 static volatile LONG g_p5bWin;    // 1 while the worker has +0x918 lent out (published before the release, cleared after the retake)
@@ -34,21 +42,48 @@ static volatile LONG g_p5bWdLog;
 
 static inline LONG P5bOwner(const void* lock) { return (LONG)(uintptr_t)((const CRITICAL_SECTION*)lock)->OwningThread; }
 
-// may this acquire get the lent-out lock? (the holder's own recursion, or the sim's steering call)
-static bool P5bAllowed(const void* lock) {
+enum { P5B_NO, P5B_STEER, P5B_G12, P5B_G0 };
+static const DWORD kP5bPfoRet = 0x0062F782, kP5bSlotRet = 0x0076F15D;  // F-B: PortalsForObject's key, its caller 0x76F0A0
+
+// a gate's +0x918 wait on the sim: a read-only leaf (P5B_G12, P5B_G0 = a hit still to check) or not (P5B_NO)
+static int P5bGate() {
+    if (!ts3native_counters.p5bGates || !t_waitKey || !t_p5bSlot) return P5B_NO;
+    if (t_p5bSite == 1) return P5B_G0;
+    if (t_p5bSite != 13) return P5B_NO;
+    if (t_waitKey == 0x00631814 || t_waitKey == 0x00631F40) return P5B_G12;
+    return t_waitKey == kP5bPfoRet && VfRealRet(t_p5bSlot + 7) == kP5bSlotRet ? P5B_G12 : P5B_NO;  // P1b's frame offset
+}
+// gate 0 with the lent lock held: GetOrInsert(P+0x48)(key*) finds the key (slot[-2] = ecx, slot[1] = key*)
+static bool P5bGate0Hit() {
+    const DWORD* slot = t_p5bSlot;
+    const DWORD* key = (const DWORD*)(uintptr_t)slot[1];
+    const u8* e;
+    return LtFind((const u8*)(uintptr_t)slot[-2] - 0x48, key[0], key[1], &e) == LT_OK && e;
+}
+
+// may this acquire get the lent-out lock? (the holder's own recursion, the sim's steering call, a read-only gate leaf)
+static int P5bAllowed(const void* lock) {
     const DWORD me = GetCurrentThreadId();
-    return P5bOwner(lock) == (LONG)me || (me == g_async.owner && t_steerRet && !t_waitKey && !g_inInvoke);
+    if (P5bOwner(lock) == (LONG)me) return P5B_STEER;
+    if (me != g_async.owner || g_inInvoke) return P5B_NO;
+    return t_steerRet && !t_waitKey ? P5B_STEER : P5bGate();
 }
 
 // LockAcquireAsync's every call of the game's Lock_Acquire (tries, non-owner waits, the deadline's last try)
 static LONG P5bLock(void* lock, void* edx, const DWORD* d) {
     if (!g_p5bOn || lock != g_rgLock) return g_lockOrig(lock, edx, d);
     Ts3nCounters& k = ts3native_counters;
-    if (P5bAllowed(lock)) {
+    if (const int adm = P5bAllowed(lock)) {
         const bool outer = P5bOwner(lock) != (LONG)GetCurrentThreadId();
         const LONG r = g_lockOrig(lock, edx, d);
-        if (r > 0 && outer && g_p5bWin) InterlockedIncrement(&k.p5bSimAcq);
-        return r;
+        if (r <= 0 || !outer || !g_p5bWin) return r;
+        if (adm != P5B_G0 || P5bGate0Hit()) {
+            InterlockedIncrement(adm == P5B_STEER ? &k.p5bSimAcq : &k.p5bGateAcq[adm - P5B_G12]);
+            return r;
+        }
+        g_rgRelOrig(lock, NULL);  // a miss would insert: the lock back to the window, this entry waits as before
+        t_p5bSite = 0;
+        InterlockedIncrement(&k.p5bGateMiss);
     }
     for (bool counted = false;;) {
         InterlockedIncrement(&g_p5bIn);  // Dekker with P5bOpen: published, then the window read
@@ -176,8 +211,9 @@ static void ApplyP5b(const wchar_t* ini) {
         return;
     }
     k.p5bRelease = 1;
+    k.p5bGates = GetPrivateProfileIntW(L"RouteSnap", L"ReleaseGates", 0, ini) ? 1 : 0;
     k.p5bReady = 1;
     g_p5bOn = 1;
-    Log("OK   route snapshot P5b (ReleaseLock=1): +0x918 lent to the sim's steering while a P5 clone run runs; taken back "
-        "before the answer, each door ask and any tripwire");
+    Log("OK   route snapshot P5b (ReleaseLock=1): +0x918 lent to the sim's steering%s while a P5 clone run runs; taken back "
+        "before the answer, each door ask and any tripwire", k.p5bGates ? " and its read-only gate leaves (ReleaseGates=1)" : "");
 }

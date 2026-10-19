@@ -2611,3 +2611,89 @@ Other checks: `build.cmd` selftest ok. Of 12 more runs on this base, 10 passed a
 | G5 A/B for P5b + reading | ~0.5 + 1 clean night |
 | Admission for read-only gate leaves (closure read, selftest) | ~2-3 [inferred] |
 | docs/88 design G in the window | ~3-5 [inferred] + 1 clean night |
+
+### 22.10 P5b gates: the lent lock also goes to the sim's read-only gate leaves (0.34.2, counters v63)
+
+> **Changes 2026-10-19:** new subsection. Build only; the game was not run and no asi is parked. Code: `native/ts3native/p5b.cpp` (`P5bGate`, `P5bGate0Hit`, `P5bAllowed` returns the class, `P5bLock` counts it and gives a gate-0 miss back, `ApplyP5b` reads `ReleaseGates`), `p5b-test.h` (`TestP5b` extended). Shared lines touched: `routegate.cpp` 4 lines (2 thread-local declarations next to `SlGate`'s, the two existing `t_waitKey` lines in `RgEnter` now also set and clear `t_p5bSite` / `t_p5bSlot`), `ts3native.cpp` (v63 fields, version 0.34.2, counters version 63), `selftest.cpp` (`TestP5`'s layout line: 3102 int32, v63), `ts3native.ini` (`ReleaseGates`), `tools/probe/agent.js` (v63 fields), `tools/harness/profile-world.ts` (switch `routesnapgate`), `snap-audit-report.ts` (P5b gates line), docs/68 (P5b row). `p4.cpp`, `p4clone.cpp`, `p5.cpp` and `replay.cpp` are not touched. Ledger docs/51 §123 (I-94-350 to I-94-355). Offline only.
+
+#### 22.10.1 Who waits for `+0x918` on the sim during jobs, and what each one does
+
+Shares are the sim's keyed waits during jobs in the clean-night `bp-env-on` run (async + queue + D, BP, 10 min, sim wait 57.3 s = 95.5 ms/s) unless another run is named. Sources: docs/84 §1 and §4.1, docs/86 §1, docs/87 §1, docs/88 §1, docs/89 §1, docs/90 §1. "Admitted" = may take the lent lock while a P5 clone run runs.
+
+| Sim acquirer (wait key) | What it does under `+0x918` | ms/s BP (share of sim wait) | Class | P5b |
+|---|---|---|---|---|
+| Steering, locomotion obstacle query `0x85FE10` (`RoutingWorld_ObstacleQuery 0x82EDB0`) | point queries, quadtree query counter (balanced), polygon caches | 19.7 (21%) | read (docs/83 §1) | admitted, 0.34.0 |
+| Steering, avoidance `0x846D21` / `0x85B50C` (`0x82EDB0` from `RouteFollow_A` / `_B`) and the goal footprint gather `0x82F0B0` | same pair | 8.9 (9%) | read | admitted, 0.34.0 |
+| Gate 0 `0x62EF7A` (`LotTable_GetOrInsert 0x62EAB0` from the transform wrapper `0x62EF30`; G-a after a steering release, G-b first touch) | a hit writes only its stack; a miss inserts (and may rehash) | 11.7 (12%); IP 5.3-6.2 | read on a hit, writer on a miss | **hits admitted, 0.34.2**; a miss waits |
+| Gate 12 F-B `0x62F782` with second frame `0x76F15D` (slot position helper `0x76F0A0`) | `LotTable_Contains`: table read | 12.7 (`bp-p1b`; 69% of gate 12) | read | **admitted, 0.34.2** |
+| Gate 12 F-C `0x631814` (front door, `IC_World_GetLotFrontDoorImpl`) | table read | 2.0 (14% of gate 12) | read | **admitted, 0.34.2** |
+| Gate 12 F-G `0x631F40` (placement, `FootprintsNearPoint`) | table read | 0.8 (5% of gate 12) | read | **admitted, 0.34.2** |
+| Gate 12 rest of `0x62F782` (F-A footprint level rebuild, F-D portal writer ICs, F-E) and `0x62FB74` (`GetIfPresent`: F-A, F-D, F-F) | the leaf reads, but the caller rebuilds footprint levels or writes the live portal objects the clone holds (cost, flags) | `0x62FB74` 2.4; F-A/F-D part of `0x62F782` not split | writer families | wait |
+| Gate 10 `0x760BFF` (goal step of a sync plan) | lot planner Q, lazy lot and room graphs, lot table insert, footprint refcounts; then `Route_PlanLocked` | 3.6 (4%) | writer | wait (A10 `Replan`, docs/87) |
+| `UpdateSimFootprint 0x833593` | footprint remove-all and re-insert, lot quadtree, lot table, portals | 8.3 (9%) | writer | wait (design U, docs/89) |
+| `ObjectFootprintFromTool 0x8334CC`, `UpdateObjectLot 0x82D296`, `RemovePrivateFootprint 0x82A0F6` | same family | 2.0-6.8, 0.8-3.5, 0.2-0.8 | writers | wait (U phase 2) |
+| Discourage remove / add `0x834890` / `0x8343B9` | footprint add/remove | 21.4 at P0; ~0 with D on | writer | deferred by D, not a wait now |
+| Destroy, key `0x2000003` (`RtWaitJob`, not a `+0x918` acquire) | object lifetime: the job's `FindById` pointers | 8.8 (9%); IP 3.1-4.3 | lifetime | wait (design G, docs/88) |
+
+So the read-only part that 0.34.0 left waiting is gate 0 (hits) and gate 12's read families: about **27 ms/s BP** (11.7 + 12.7 + 2.0 + 0.8), against the steering pair's 28.6 ms/s that 0.34.0 already admits. The writers (gate 10, the footprint writers, the gate-12 writer families) are about 18-27 ms/s and destroys 8.8 ms/s; they keep waiting.
+
+#### 22.10.2 What is built [verified offline]
+
+Switch `[RouteSnap] ReleaseGates=1` (default 0), only with `ReleaseLock=1`; runtime switch `p5bGates` (`--ab routesnapgate`, +0x3068). `RgEnter` marks its own `+0x918` wait (outermost non-worker gate entry, enforced) with the site and the gate's return slot. While the lock is lent, `P5bAllowed` admits, besides the holder's recursion and the steering frames, the sim thread (the jobs' owner, outside a job callback) in such a wait when:
+
+1. **gate 12** (`LotTable_Contains`) and the wait key is `0x631814` (F-C) or `0x631F40` (F-G), or the key is `0x62F782` and `PortalsForObject`'s own return (P1b's second-frame offset, `slot[7]`) is `0x76F15D` (F-B). Every other gate-12 caller waits as before;
+2. **gate 0** (`GetOrInsert`): the sim takes the lent lock, then checks with `LtFind` (our walk of the table, the one SH and L1 use) that the key is in the table. A hit keeps the lock (the game's `GetOrInsert` then takes its hit path and writes nothing). A miss gives the lock back with the game's `Lock_Release`, clears its mark and waits for the job as before (`p5bGateMiss`). The check runs while the sim owns the lock, so neither the worker (it would first have to take the lock back) nor any other sim holder can change the table meanwhile.
+
+Nothing else changes: the window, the retake points, `A_RUNNING`, the job-start rules (`g_rgOffSimOpen`, H2) and every other acquirer are as in §22.9. Counters v63: `p5bGateAcq[2]` (gate 12, gate-0 hits granted while lent), `p5bGateMiss`.
+
+**Why these may run inside the window** [verified in our source and docs/84, docs/86, docs/90 unless marked]:
+- The admitted leaves read only the lot table (and, for gate 0, nothing else under the lock). They call no managed code, fire no event, destroy nothing and wait for no job, so the sim never owns the lock while it waits for the job (A10's hazard) and the worker's retake always gets it back (the same argument as steering, §22.9.2 items 2-3).
+- The clone run reads only the copy (§22.9.2 item 4), so a sim read of the live table cannot change its answer. The suspended IC frame keeps no lot-table pointer that a read could invalidate.
+- The admitted callers' work after the gate leaves (`PortalsForObject`'s portal AddRef/Release, the slot position helper's reads, the transform's matrix reads) runs beside the clone run. The portal counts are interlocked while P4 is armed (H20a, `slRefSwap`), and the clone holds its own reference per portal (H20b), so a sim Release cannot delete a portal the clone uses. The excluded families are the ones that write what the clone reads: F-D writes the live portal objects (cost `+0x2C`, flags `+0x78/+0x7C`, docs/94 H20d), F-A rebuilds footprint levels.
+- One gap is not new but gets wider [inferred, I-94-352]: an admitted caller's unlocked tail can still be running when the worker takes the lock back and, on a fallback (tripwire or refused answer), runs the game's own plan on live state. This is the same overlap as a queued job that starts in the gap after a sim release (docs/86 §1 side finding, docs/84 §7 item 6). 0.34.0 already had it for the steering callers' tails. With the answer taken (the normal case), the worker moves only the route's own list nodes. Live: fallbacks after a granted window are bounded by `m2Fb` and must show no new crash class.
+
+#### 22.10.3 Offline proof (`TestP5b`, selftest)
+
+The §22.9.3 test, extended. Jobs 0-39 keep the hold, 40-199 lend to steering only, 200-359 lend with `p5bGates` on. During each job the sim makes steering calls, tries, gate waits as `RgEnter` makes them on a fake stack frame (gate-12 reads F-B / F-C / F-G; gate-12 writer families: `0x62F782` with an F-A/F-D second frame, and `0x62FB74`; gate-0 hits and misses in a fake lot table read by the real `LtFind`), writer acquires (a plain acquire and the goal step's gate) that write the live word under the lock, and one destroy of the IC frame's object. New single-thread checks: the gate classes with the switch off and on (8 cases), and with a lent lock a gate-0 hit that keeps the lock and a miss that gives it back.
+
+Results (build run with the full table; ranges over 7 passing runs: 2 build runs and 5 more):
+
+| Sim acquires started during a job body: got the lock inside the job / all (mean wait) | held (40 jobs) | lent, steering only (160) | lent with gates (160) |
+|---|---|---|---|
+| steering | 0/11 (5.9 ms) | 79/96 (1.5 ms) | 149/174 (0.95 ms) |
+| gate-12 reads | 0/3 (6.0 ms) | 0/21 (6.0 ms) | 40/46 (0.79 ms) |
+| gate-0 hits | 0/1 | 0/21 (5.6 ms) | 22/25 (1.1 ms); over the runs 14-29 of 19-36, 0.55-2.4 ms |
+| gate-12 writer families | 0/3 | 0/17 | 0/25 (5.2 ms) |
+| gate-0 misses | 0/2 | 0/10 | 0/12 (5.6 ms; each got the lent lock, found no entry and gave it back) |
+| writers | 0/3 | 0/43 | 0/58 (5.4 ms) |
+
+- **Share admitted:** in the steering-only phase the gate reads are 31-40% of the sim's wait time during job bodies (this test's mix, not the game's). With the gates admitted their own wait per job drops by 49-80% over the runs; the total wait per job stays about the same (3.1-4.6 vs 3.9-4.9 ms), because the sim then reaches more writer waits in the same job. That is the docs/84 §1 rule ("gains do not add") in miniature.
+- No holder other than an admitted class during a job body, no writer or destroy inside a window, no gate-12 writer family or gate-0 miss inside a job, frame objects intact (no use after free: the page is freed by the destroy after `RtWaitJob`), the live word balanced at the IC's tail, answers equal to the held baseline (320 taken; 40 livelock tripwires answered by the game's plan), door asks under the hold, no hang, watchdog 0. Lent share of job time 92.9-93.2%.
+
+Other checks: `build.cmd` selftest ok (twice) and 5 more selftest runs ok; `steerro-test` seeds 1 and 2 x 3000: ok, 0 WARNING; `node tools/hook-sites.ts --check`: 452 addresses, 0 not in docs/68 (new P5b row; no new site); `node tools/check-docs-code.ts` ok; `snap-audit-report.ts --self-check` ok; `node --check tools/probe/agent.js` ok. DLL: `native/ts3native/out/ts3native.asi` in the build worktree, sha256 in the commit message of this change (not parked in `game-copy/`).
+
+#### 22.10.4 Expected live gain [inferred]
+
+Let *f* be the share of the sim's job-time waits that falls inside a lent window: the share of job time that is a taken `ReplanFromPosition` clone run, times 0.93 (lent share of those). *f* is not measured yet; the `snap-p5b` night gives it as `p5bWinUs` over `asyncUs`.
+
+| Step | Cap (BP, all job time lent) | Realistic [inferred] |
+|---|---|---|
+| 0.34.0 steering (docs/81 §6 cap for a steering-only change) | 28.6 ms/s keyed; ~6-7 ms/s by docs/81 | 2-7 ms/s x *f* |
+| **0.34.2 gates** (gate 0 hits 11.7, gate-12 F-B 12.7, F-C 2.0, F-G 0.8) | ~27 ms/s (IP: gate 0 5.3-6.2 plus its gate-12 share) | **~5-9 ms/s x *f*** (about a third of the cap, as for H2 and U: a removed wait meets the next writer or destroy wait in the same iteration) |
+| Both together | ~55 ms/s keyed | ~8-14 ms/s x *f* |
+
+Overlaps: with `[SlotEnabledRO]` (SH) on, F-B already passes its gates without the lock, so the gates step adds only SH's fall-backs (`slFb`). With `[SteerRO]` on, steering runs read-only and the 0.34.0 part adds little (§22.9.2 item 6). With H2 on, part of the gate-0 G-a waits is already gone (docs/86 §5).
+
+**What design G (docs/88) adds on top:** destroys are 8.8 ms/s BP (3.1-4.3 IP), realistic 3-6 ms/s BP. G does not depend on lending: it parks one reference and lets the destroy run during any job, so its gain is not scaled by *f*. Inside a window it also removes the last non-writer reason for the sim to wait on a lent job; the writers (~18-27 ms/s) then remain, and they need design U and A10 `Replan`, not admission.
+
+#### 22.10.5 Run and the G5 plan
+
+1. After `snap-p5b.json` passes: park as `game-copy/ts3native.asi.snap0342` and run the same queue with `"RouteSnap.ReleaseGates": 1` (BP + IP, 10 min, clean night). Pass: as §22.9.5 item 1, plus the P5b gates line shows grants > 0, `p5bGateMiss` small, 0 new crash class, 0 `P5b: worker waited` lines.
+2. G5 in one load with `--ab routesnapgate` (ReleaseLock on in both halves). Pass: it/s on ≥ off - 2%, keyed waits at `0x62EF7A`, `0x631814`, `0x631F40` and the F-B key (P1b second frame) lower with the switch on, 0 new sim waits, verify M2/M3 0.
+
+| Work | Hours |
+|---|---|
+| This slice (wait-site table, gate admission, counters v63, threaded selftest, switch, report line, docs) | ~2.5 |
+| Gates night + reading | ~0.5 + 1 clean night |
+| G5 A/B for the gates + reading | ~0.5 + 1 clean night |
+| docs/88 design G (independent of P5b) | ~3-5 [inferred] + 1 clean night |
