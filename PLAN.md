@@ -597,4 +597,4 @@ Route plans per real second rise only because the sim runs faster (same plans pe
 
 **Earlier findings** (details in docs): scripts run in the Mono 1.2 interpreter, no JIT (docs/04 F6); per-world profiles (F5, F7, F7b); offload phase 0 says the 64-bit cache helper is not worth building (docs/08); graphics VRAM fix (docs/05); references SV ~0.40, BP ~0.33 sim days per real minute.
 
-**Multi-worker note (Rodney, 2026-10-19):** when P4/P5 gets 2-3 route workers, size each worker's private pool region at 64 MB (currently one region of 96 MB; most used live 19.9 MB).
+**Multi-worker note (Rodney, 2026-10-19):** when P4/P5 gets 2-3 route workers, size each worker's private pool region at least 64 MB (96 MB if the budget allows) (currently one region of 96 MB; most used live 19.9 MB).
