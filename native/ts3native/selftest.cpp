@@ -6812,6 +6812,71 @@ static void TestSnapReplay() {
     g_rtSimTidSlot = savedSim;
 }
 
+// 0.35.12 (docs/94 §22.15, I-94-458/459): replay memory over a long run. (a) The pointer tables stay sized to their live
+// entries under key churn (before, erased slots counted as used and every grow doubled: the fake's fps table went 1024 ->
+// 4096 in 50k steps with ~45 live blocks). (b) With the consumer behind (threaded mode, nobody draining) at most one LOTS
+// batch is in the ring: later cuts' rebases wait and go in one batch; after the drain the clone audits equal.
+static int RpRingCount(DWORD type) {
+    int n = 0;
+    for (DWORD i = g_rpTail; i != g_rpHead; i++) n += g_rpRing[i & (kRpRing - 1)].type == type;
+    return n;
+}
+static void TestReplayLongRun() {
+    Ts3nCounters& k = ts3native_counters;
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    {  // (a0) the table alone: 1M distinct keys, at most 64 live
+        RpTab t = {};
+        for (DWORD i = 0; i < 1000000; i++) {
+            assert(RpTabPut(t, 0x1000 + i * 16, i));
+            if (i >= 64) { DWORD* v = RpTabFind(t, 0x1000 + (i - 64) * 16); assert(v); t.k[v - t.v] = 1; }
+        }
+        assert(t.cap <= 1024 && RpTabFind(t, 0x1000 + 999999 * 16) && !RpTabFind(t, 0x1000 + 999935 * 16));
+        RpTabFree(t);
+    }
+    RfSetup(21);
+    RfCut();
+    const LONG mis0 = k.rpMis, dv0 = k.rpDiverge;
+    LONG kb20 = 0, kbMax = 0;
+    DWORD capMax = 0;
+    for (int i = 1; i <= 60000; i++) {
+        RfStep();
+        if (i % 5 == 0) RfCut();
+        if (i == 20000) kb20 = g_rpBytes >> 10;
+        if (i > 20000) kbMax = max(kbMax, g_rpBytes >> 10);
+        if (g_rpClone) capMax = max(capMax, max(max(g_rpClone->fps.cap, g_rpClone->kids.cap), max(g_rpClone->old.cap, g_rpClone->oldLive.cap)));
+    }
+    printf("replay long run: 60k steps, 12k cuts: %ld KB at 20k steps, max %ld KB after; largest clone table %lu slots; fps %lu live / %lu\n",
+           kb20, kbMax, capMax, g_rpClone->fps.used, g_rpClone->fps.cap);
+    assert(capMax <= 2048 && kbMax <= kb20 * 2 + 64 && k.rpMis == mis0 && k.rpDiverge == dv0 && k.rpFaults == 0);
+    // (b) the consumer behind: threaded mode with nobody draining between cuts
+    g_rpThreaded = true;
+    const HANDLE ev = g_rpEvent;
+    g_rpEvent = NULL;
+    int lotsMax = 0, waits = 0;
+    const LONG lw0 = g_rpLotsWait, rb0 = k.rpRec[RP_LOTS];
+    for (int i = 1; i <= 6000; i++) {
+        RfStep();
+        if (i % 5) continue;
+        RpCut(g_rf.world);
+        waits += g_rpCutDeferred;
+        lotsMax = max(lotsMax, RpRingCount(RP_LOTS));
+        if (i % 1000 == 0) RpDrain(false);  // the consumer catches up now and then
+    }
+    g_rpThreaded = false;
+    g_rpEvent = ev;
+    RfCut();  // the waiting rebases in one batch, then SYNC / AUDIT
+    RfCut();
+    printf("replay consumer behind: %d cuts deferred (%ld waits logged), at most %d LOTS batch in the ring, %ld batches; audits equal\n", waits,
+           g_rpLotsWait - lw0, lotsMax, k.rpRec[RP_LOTS] - rb0);
+    assert(lotsMax <= 1 && waits > 0 && g_rpLotsWait > lw0 && k.rpMis == mis0 && k.rpFaults == 0);
+    RfTeardown();
+    assert(g_rpBytes == 0 && k.rpFps == 0);
+    g_rtSimTidSlot = savedSim;
+}
+
 // --- private pools (pools.cpp, docs/94 §16.6-§16.7): the 12 site stubs on dummy code shaped like the game's pop / push sites,
 // selection by thread, a pool-object change as an epoch on the replay, and two threads on the game's and the private pools ---
 static volatile LONG g_tpGo, g_tpBad;
@@ -6936,14 +7001,31 @@ static void TestPools() {
         pw.astar = savedA;
         g_p4PoolsEnterJob = savedEnter, g_p4PoolsLeaveJob = savedLeave;
     }
-    // another thread while this one holds the switch: the game's pools; an overlapping job is counted
+    // another thread while this one holds the switch: the game's pools; a job waits for the set (0.35.12, I-94-460: before,
+    // it ran on the same private lists and only this order was counted as plOverlap); a cut on another thread is deferred
     op = RpOpEnter();
     struct T { static DWORD WINAPI Run(void* p) { *(u8**)p = ((PopFn)(uintptr_t)g_plPopAt[PL_LEAF])(); PoolsEnterJob(); PoolsLeaveJob(); return 0; } };
     u8* got = NULL;
     HANDLE th = CreateThread(NULL, 0, T::Run, &got, 0, NULL);
-    WaitForSingleObject(th, 5000), CloseHandle(th);
-    assert(got == livePool[PL_LEAF] && k.plOverlap == ov0 + 1);
+    assert(WaitForSingleObject(th, 200) == WAIT_TIMEOUT);  // the job waits while the op owns the pool set
+    struct T2 { static DWORD WINAPI Run(void* p) { LONG pv; *(int*)p = RpOpTry(&pv) ? 1 : 2; return 0; } };
+    int tried = 0;
+    HANDLE th2 = CreateThread(NULL, 0, T2::Run, &tried, 0, NULL);
+    WaitForSingleObject(th2, 5000), CloseHandle(th2);
+    assert(tried == 2);  // the sim only tries: refused, no wait
     RpOpLeave(op);
+    WaitForSingleObject(th, 5000), CloseHandle(th);
+    assert(got == livePool[PL_LEAF] && k.plOverlap == ov0 && !g_plJobTid && !g_rpOpTid);
+    {  // the other order: a job owns the set, the replay op tries and is refused (the sim's cut is deferred)
+        assert(PoolsEnterJob());
+        HANDLE th3 = CreateThread(NULL, 0, T2::Run, &tried, 0, NULL);
+        WaitForSingleObject(th3, 5000), CloseHandle(th3);
+        assert(tried == 2 && k.plOverlap == ov0);
+        PoolsLeaveJob();
+        LONG pv;
+        assert(RpOpTry(&pv));
+        RpOpLeave(pv);
+    }
     // the map: the clone's M+0x1C gets a private pool made from the live one; a live pool object change is an epoch
     g_plOn = 0;
     assert(!PlMapPool(livePool[PL_ASTAR]));  // off
@@ -8785,6 +8867,7 @@ int main() {
     TestSnapImages();
     TestRouteSnapP1b();
     TestSnapReplay();
+    TestReplayLongRun();
     TestPools();
     TestJobQueue();
     TestLotSinCos();
