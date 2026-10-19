@@ -709,7 +709,14 @@ static bool PcWp(PcWork& w, const PcCut& c, u8* cp) {
     return true;
 }
 
-static int PcAcquire(DWORD ver, P4Clone* out) {
+static int PcAcquireBody(DWORD ver, P4Clone* out);
+static int PcAcquire(DWORD ver, P4Clone* out) {  // the worker's phase marker back to the caller's (P5 acquires inside its job)
+    const LONG phase = g_p4Phase;
+    const int r = PcAcquireBody(ver, out);
+    g_p4Phase = phase;
+    return r;
+}
+static int PcAcquireBody(DWORD ver, P4Clone* out) {
     Ts3nCounters& k = ts3native_counters;
     PcWork& w = g_pcWork;
     if (!g_rpOn || !g_rpHave) { k.snPcRefused[2]++; g_pcAcqWhy = PS_NOCLONE; PcHoldEnd(ver); return P4_AB_MAT; }
@@ -717,6 +724,7 @@ static int PcAcquire(DWORD ver, P4Clone* out) {
     // kPcWaitShadowMs unless a live job queues meanwhile (0.33.1: 50 ms refused BP shadows while the consumer applied a rebase
     // batch); a P5 acquire runs inside the live job and keeps 50 ms
     const ULONGLONG until = GetTickCount64() + (k.snP4Mode == 1 ? kPcWaitShadowMs : kPcWaitMs);
+    g_p4Phase = 3;
     for (;;) {
         if (!g_rpThreaded) RpDrain(false);
         if (g_rpTail == ver) break;
@@ -727,13 +735,33 @@ static int PcAcquire(DWORD ver, P4Clone* out) {
         }
         bool queued = false;
         for (int i = 0; i < kJobs && k.snP4Mode == 1; i++) queued |= g_jobs[i].state == J_QUEUED;
-        if (GetTickCount64() > until || queued) { k.snPcRefused[4]++, g_pcAcqWhy = PS_TIMEOUT; PcHoldEnd(ver); return P4_AB_MAT; }
+        if (GetTickCount64() > until || queued) {
+            k.snPcRefused[4]++, g_pcAcqWhy = queued ? PS_QUEUED : PS_TIMEOUT;
+            PcHoldEnd(ver);
+            return P4_AB_MAT;
+        }
         if (g_rpThreaded) SetEvent(g_rpEvent);
         Sleep(0);
     }
-    AcquireSRWLockExclusive(&g_rpUse);
+    // 0.33.2 (docs/94 §21.15): never an unbounded wait here. P5 acquires inside its job with the routing lock held, and a
+    // consumer that waited for that lock while holding g_rpUse made both wait for ever (the 0.33.1 hang shape); both locks are
+    // tried until the same deadline, then the shadow is refused
+    g_p4Phase = 4;
+    while (!TryAcquireSRWLockExclusive(&g_rpUse)) {
+        if (GetTickCount64() > until) { k.snPcRefused[4]++, g_pcAcqWhy = PS_LOCK; PcHoldEnd(ver); return P4_AB_MAT; }
+        Sleep(0);
+    }
     w.held = true;
-    AcquireSRWLockShared(&g_pcCutLock);
+    while (!TryAcquireSRWLockShared(&g_pcCutLock)) {
+        if (GetTickCount64() > until) {
+            w.held = false;
+            ReleaseSRWLockExclusive(&g_rpUse);
+            k.snPcRefused[4]++, g_pcAcqWhy = PS_LOCK;
+            PcHoldEnd(ver);
+            return P4_AB_MAT;
+        }
+        Sleep(0);
+    }
     const PcCut& c = g_pcCuts[g_pcCuts[1].ver == ver && g_pcCuts[1].ok ? 1 : 0];
     int why = -1;
     if (g_rpTail != ver || c.ver != ver || !c.ok) why = P4_AB_EPOCH, k.snPcRefused[3]++, g_pcAcqWhy = PS_REPLACED;

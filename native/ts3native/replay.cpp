@@ -2163,25 +2163,36 @@ static DWORD RpLimit() {
     if (h && GetTickCount64() < g_rpHoldUntil && (DWORD)(h - g_rpTail) <= (DWORD)(pub - g_rpTail)) return h;
     return pub;
 }
-static void RpDrainBody(bool lock);
+static bool RpDrainBody(bool lock);
+static volatile LONG g_rpStop;  // tests only
 static void RpDrain(bool lock) {  // exclusive with a P4 clone run (g_rpUse)
-    AcquireSRWLockExclusive(&g_rpUse);
-    // the replay's own ApplyInsert / ApplyRemove on clone Qs enter P1's W1/W2 stubs too: not records (0.32.1; before, each
-    // applied record came back as one on an unknown Q: BP 34,086 skips, a refresh batch at nearly every cut, resync failures)
-    t_rpReplay++;
-    RpDrainBody(lock);
-    t_rpReplay--;
-    ReleaseSRWLockExclusive(&g_rpUse);
+    for (;;) {
+        AcquireSRWLockExclusive(&g_rpUse);
+        g_rpPhase = 1;
+        // the replay's own ApplyInsert / ApplyRemove on clone Qs enter P1's W1/W2 stubs too: not records (0.32.1; before, each
+        // applied record came back as one on an unknown Q: BP 34,086 skips, a refresh batch at nearly every cut, resync failures)
+        t_rpReplay++;
+        const bool busy = RpDrainBody(lock);
+        t_rpReplay--;
+        g_rpPhase = 0;
+        ReleaseSRWLockExclusive(&g_rpUse);
+        if (!busy || g_rpStop) return;
+        Sleep(1);  // the routing lock is busy: wait for it without g_rpUse (0.33.2)
+    }
 }
-static void RpDrainBody(bool lock) {
+// true: stopped because the routing lock was busy (the caller retries without g_rpUse). 0.33.2 (docs/94 §21.15): the
+// consumer only tries +0x918 while it holds g_rpUse; 0.33.1 waited for it there, so a thread that held +0x918 and waited for
+// g_rpUse (P5's acquire inside its job, a worker leaving a job with the lock still held) never got either
+static bool RpDrainBody(bool lock) {
     Ts3nCounters& k = ts3native_counters;
-    static const DWORD kInf = 0xFFFFFFFF;
+    static const DWORD kTry = 0;
     while (g_rpTail != RpLimit()) {
         const u8* world = *g_spWorldSlot;
         LARGE_INTEGER tw, t0;
         QueryPerformanceCounter(&tw);
         void* lk = world ? (void*)(world + 0x918) : NULL;
-        if (lock && (!lk || g_spAcq(lk, NULL, &kInf) <= 0)) return;
+        if (lock && !lk) return false;
+        if (lock && g_spAcq(lk, NULL, &kTry) <= 0) { k.rpLockWaitUs += UsSince(tw); return true; }
         const LONG op = RpOpEnter();  // inside the hold: this thread's tree pool pops are private (pools.cpp)
         k.rpLockWaitUs += UsSince(tw);
         QueryPerformanceCounter(&t0);
@@ -2194,6 +2205,7 @@ static void RpDrainBody(bool lock) {
             }
             while (g_rpTail != RpLimit()) {
                 const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
+                g_rpPhase = 2 | (r.type & 0xFF) << 8;
                 if (!RpApply(r)) { audit = &r; break; }
                 g_rpTail++;
                 if (UsSince(t0) > 1000) break;
@@ -2211,6 +2223,7 @@ static void RpDrainBody(bool lock) {
         Max(&k.rpApplyMaxUs, us);
         RpOpLeave(op);
         if (lock) g_spRel(lk, NULL);
+        g_rpPhase = 1;
         if (audit) {
             if (g_rpClone) RpAudit(g_rpClone, (const RpAuditRec*)audit->p);
             RpAuditFree((RpAuditRec*)audit->p);
@@ -2223,18 +2236,19 @@ static void RpDrainBody(bool lock) {
     }
     if (!g_rpOn && g_rpClone) {  // switched off: drop the clone under the lock
         const u8* world = *g_spWorldSlot;
-        if (!lock || (world && g_spAcq((void*)(world + 0x918), NULL, &kInf) > 0)) {
+        if (!lock || (world && g_spAcq((void*)(world + 0x918), NULL, &kTry) > 0)) {
             const LONG op = RpOpEnter();
             RpFreeClone(g_rpClone);
             RpOpLeave(op);
             g_rpClone = NULL;
             k.rpReady &= ~2;
             if (lock) g_spRel((void*)(world + 0x918), NULL);
-        }
+        } else if (world) return true;
     }
+    return false;
 }
-static volatile LONG g_rpStop;  // tests only
 static DWORD WINAPI RpThread(void*) {
+    g_rpTid = GetCurrentThreadId();
     while (!g_rpStop) {
         WaitForSingleObject(g_rpEvent, 1000);
         RpDrain(true);
