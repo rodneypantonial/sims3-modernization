@@ -8203,6 +8203,19 @@ static void TestP4() {
         r0 = PcRunJob(0, list, s, g, opts);
         assert(strstr(r0, "\"refused\":null") && k.snM[0] == c0 + 2);
         assert(g_pcWork.wp == wp0);  // W' kept across acquires
+        // 0.35.7 (docs/94 §21.22, I-94-430): 70 lock-key tables in one clone's life (no epoch, as soft resync since 0.35.5):
+        // still M0, and the clone keeps only the table its footprints point into (0.35.5 refused "mat"/"copy" from the 64th on)
+        {
+            const RpClone* cl0 = g_rpClone;
+            for (int i = 0; i < 70; i++) {
+                if (i % 7 == 0) RfStep();
+                g_spKeysDirty = 1;  // a lock-key IC ran: the next cut copies a new table
+                const LONG mk = k.snM[0];
+                r0 = PcRunJob(0, list, s, g, opts);
+                if (!strstr(r0, "\"refused\":null") || k.snM[0] != mk + 1) { printf("lock-key tables: run %d: %s\n", i, r0); assert(false); }
+            }
+            assert(g_rpClone == cl0 && g_pcWork.nKeys == 1);
+        }
         PcFakeW(1);  // another live W (a world load): W' made again from it
         r0 = PcRunJob(0, list, s, g, opts);
         assert(strstr(r0, "\"refused\":null"));
