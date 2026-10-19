@@ -6561,12 +6561,12 @@ static void TestPools() {
     assert(push(PL_LEAF, other) == livePool[PL_LEAF] && k.rpLivePool == live0 + 1);  // the op thread pushing a game node
     RpOpLeave(op);
     assert(push(PL_LEAF, other) == livePool[PL_LEAF] && k.rpLivePool == live0 + 1);
-    assert(push(PL_ASTAR, mine) == g_plPool[PL_ASTAR] && k.plForeign == for0 + 1);  // a private node from a thread owning nothing
+    assert(push(PL_ASTAR, mine) == g_plSink && k.plForeign == for0 + 1);  // a private A* node from a thread owning nothing: the sink
     assert(!PoolsEnterJob());  // sites not in place: no private job
     k.plReady = 3;
     assert(PoolsEnterJob() && k.plOverlap == ov0);  // a P4 clone run: every pool
     for (int i = 0; i < PL_N; i++) assert(pop(i) == g_plPool[i]);
-    assert(push(PL_CELL, other) == livePool[PL_CELL] && k.rpLivePool == live0 + 2 && push(PL_QCELL, mine) == g_plPool[PL_QCELL] && k.plForeign == for0 + 1);
+    assert(push(PL_CELL, other) == g_plSink && k.rpLivePool == live0 + 2 && push(PL_QCELL, mine) == g_plPool[PL_QCELL] && k.plForeign == for0 + 1);
     PoolsLeaveJob();
     for (int i = 0; i < PL_N; i++) assert(pop(i) == livePool[i]);
     // another thread while this one holds the switch: the game's pools; an overlapping job is counted

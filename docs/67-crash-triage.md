@@ -1,4 +1,4 @@
-# 67. Crash triage: the 2026-10-14 Swarm wild call, the 2026-10-15 ModelBuilder teardown, the 2026-10-18 lighting room hash (§5) and the 2026-10-19 lot-0 footprint remove (§6)
+# 67. Crash triage: the 2026-10-14 Swarm wild call, the 2026-10-15 ModelBuilder teardown, the 2026-10-18 lighting room hash (§5), the 2026-10-19 lot-0 footprint remove (§6), the 2026-10-19 Frida handler call to NULL beside the int3 sampler (§7) and the 2026-10-19 A\* node on a free list (§8)
 
 Static only: Ghidra headless on a private copy of the UI4 project (`game-copy/ghidra-crash`, symbols CSV imported first), the two EA crash reports (`<Documents>/Electronic Arts/The Sims 3/xcpt <machine> 26-10-14 11.58.36.txt` and `... 26-10-15 15.38.26.txt`; no `.mdmp` exists for either, only for 2026-10-11), `crash-ledger.ts triage`, a byte scan of the installed ASI files, and a read of `native/ts3native/alloc.cpp` and the agent's `TravelHandlers.cs`. The game was not run. Times are UTC; the report file names keep the local clock.
 
@@ -173,3 +173,38 @@ Static only (2026-10-19): EA's report `<Documents>/Electronic Arts/The Sims 3/xc
 | Whose code | the game's loop; our `0x635700` stub only counts (contract checked) [verified]. Why the remove was pending: inferred (deferral while the Q was iterated; a clone-run deferral into the live maps is one candidate) |
 | Verdict | our build's run, so treated as ours: 0.31.4 flushes the id's pending removes before a lot-0 remove (`lrPendFlush`, `lrPendBusy`) and stops clone-run deferrals (`pcDeferStop`). Also fixed: 11 first-chance AVs per load in `SnCloneProbe` that hid later exceptions from the crash log |
 | Next | `snap-p4` BP and IP on 0.31.4; two clean runs to call it fixed |
+
+## 7. Crash E (2026-10-19 01:04:33 UTC): a second Frida agent's exception handler calls NULL while the int3 sampler runs, `bp-rare-winter-pond`
+
+Static only (2026-10-19): EA's report `<Documents>/Electronic Arts/The Sims 3/xcpt <machine> 26-10-19 09.04.33.txt` (no `.mdmp`), the job's logs (`probe-out/queue/rare-scenarios-2026-10-19-bp-rare-winter-pond*.log`, `-0102-ts3native.log`, `probe-out/profile/...-360.log`), capstone on the Steam 1.67 exe copy and on this machine's `SysWOW64\ntdll.dll` (same base `0x770B0000` as in the report). Ledger docs/51 §107.
+
+| | Crash E |
+|---|---|
+| Report | ACCESS_VIOLATION reading `0x00000000` with EIP 0; stack top `0x4445958A` in the **second** `frida-agent.dll` (base `0x443F0000`, RVA `0x6958A`), then `0x7712289F` in ntdll [verified] |
+| Build | `game-copy/ts3native.asi.snapprobe2` (`ed59c43e15c0`, the `[ProbeSnap]` pass-2 indirect-call sampler, `DelaySec=60`), not the tested 0.24.0 asi; same asi and ini as the PASS of 2026-10-18 16:59 UTC [verified queue rows] |
+| Thread | sim thread 31192 (ts3native's route gate lines name it) [verified] |
+| What was being handled | ESI points at an EXCEPTION_RECORD: code `0x80000003` (breakpoint) at `0x00634B4C`; EBX points at its CONTEXT (flags `0x1007F`) [verified report register memory]. `0x634B4C` is a `call edx` site in `vcallsites2.h`: the sampler's own int3 [verified] |
+| Path | ntdll's vectored handler loop (decode, CFG check, `call eax` right before `0x7712289F`) called the second agent's handler, and that handler called a NULL pointer [verified disassembly of the local ntdll; the NULL inside Frida is not analysed] |
+| Timing | the second agent is the stutter profiler (`frida_tools.repl`, spawned at the profile start 01:04:31); its log ends "hooks installed", then "Process terminated". Crash 2 s after the spawn, while the sampler was in its second window (window 1 logged 17,640 int3 hits) [verified logs] |
+| Not the cause | `test_env` (same second, but its reply came back OK; the second `fetch failed` is the dead process); the ts3agent and harness merges (no code of theirs on the stack); agent.js (first agent, base `0x67FC0000`, not on the stack) [verified] |
+| Verdict | ours (our harness combination): a Frida agent attaching while our int3 sampler raises thousands of breakpoints a minute on the sim thread can run its exception handler before it is ready [inferred: race inside Frida's agent start; one crash in about 40 ProbeSnap profile jobs with the same attach] |
+| Fix | `queue.ts` passes `--no-prof` to `profile-world.ts` for every job with `ProbeSnap.Enabled=1`: no stutter profiler session (no second agent attach or unload) beside the sampler. ProbeSnap jobs only need the native log; they lose the `<tag>-<secs>-*` hitch files |
+| Verify | rerun `rare-scenarios.json --only bp-rare-winter-pond` 2x (and the rest of the queue as usual): no crash, the job log shows no stutter profiler files. A crash with no second agent loaded = refuted |
+| Effort | ~1 h analysis + 10 min fix; live: 2 runs of ~8 min |
+
+## 8. Crash F (2026-10-19 01:07:10 UTC): an A\* graph node on a pool free list while the sim thread's search holds it, `bp-snap-p4` on ts3native 0.31.4
+
+Static only (2026-10-19): EA's report `xcpt <machine> 26-10-19 09.07.10.txt`, `probe-out/queue/snap-p4-2026-10-19-bp-snap-p4-0105-ts3native.log` and `-0105-shadow.jsonl`, capstone on the Steam 1.67 exe copy. Ledger docs/51 §107.
+
+| | Crash F |
+|---|---|
+| Report | ACCESS_VIOLATION reading `0x00000000` with EIP 0; return address `0x0061E6E0`, then `0x633599`, `0x640759` (stack refs also `0x664B50`, `0x632DFF`, `0x64E926`, `0x6265FE`, `0x4E3F84`) [verified] |
+| Thread | sim thread 24572 (main 29240, worker 28288 per the route gate lines) [verified] |
+| Where | in-room A\* `0x61E500` (called from `0x633594`): the node it takes from the open list (`esi = 0x49193A08`) gets flag `0x200000` at `+0x30`, then a virtual call through slot `+0x10`. The node's first dword is `0x9C5C3F18`, a heap address, and `[0x9C5C3F18+0x10] = 0`: call to NULL [verified disassembly + registers] |
+| What the node is | `+4` reference count word 2, `+8..+0x10` an empty vector whose allocator name at `+0x14` is `0xFEA058` = "Routing/cAStarGraphNode/mNeighborNodes"; the constructor `0x61B380` writes exactly that layout with vtable `0xFEA080`. `0x9C5C3F18` holds the same layout. A node whose vtable word points at another node of its kind is a node on a pool free list (the deleting destructors `0x61B520` / `0x61AD00` push with node `+0` = old free head) [verified] |
+| Our code on the path | the A\* family pools (`0x11CEF50`, `0x11CEF68`, `0x11CEF90`, `0x11CF448`) have their pop and push sites redirected by `pools.cpp` in this build (`plReady 7`); P4 clone runs ran on the worker during the 12 s before the crash (89 shadow records, copies filled) [verified log, counters at start] |
+| Cause | the node was pushed to a free list while the sim thread's search still held it: an unlocked free list written by two threads [inferred]. In 0.31.4 two pushes do that by design and are only counted: a P4 clone run (worker, no `+0x918`) freeing a game node pushes it into the game's pool (`rpLivePool`), and a thread that owns no clone work freeing a private A\* node pushes it into the private pool the clone run pops (`plForeign`). The counters at the crash are lost (no end dump), so which one fired is not known |
+| Verdict | ours (0.31.4 RouteSnap P4 + private pools; crash D of §6 was the same job on 0.31.2 at a different site) |
+| Fix (0.31.5, counters v57 unchanged) | those two pushes go to a sink pool object nobody pops: the node leaks instead of entering a free list another thread uses; the first 8 are logged (`private pools: pool N node ... leaked to the sink`), the counters still count them. Tree pools keep their old foreign path. Selftest updated (`TestPools`), `selftest ok` |
+| Verify | build 0.31.5, copy to `game-copy/ts3native.asi.snap0315` (the queue points there), run `snap-p4.json` (BP then IP) 2x each. Pass = no crash; read `rpLivePool` / `plForeign` and any sink lines. Sink lines + no crash = cause confirmed. No sink line and a crash at the same place = refuted: next suspect is a non-clone worker job and a sim-thread search on the game's A\* pools at once (check the `+0x918` hold on the `0x633594` path) |
+| Effort | ~1.5 h analysis + 30 min fix; live: 4 runs of ~13 min |

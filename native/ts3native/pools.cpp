@@ -133,19 +133,40 @@ static u8* PlMapPool(const u8* livePool) { return g_plOn ? PlPrivate(PL_MAP, liv
     __asm cmp eax, tree __asm jne live __asm cmp eax, g_rpOpTid __asm je priv \
     __asm live: __asm mov eax, dword ptr [g_plGlobal + i * 4] __asm mov eax, [eax] __asm ret \
     __asm priv: __asm push ecx __asm push edx __asm push i __asm call PlPopSlow __asm add esp, 4 __asm pop edx __asm pop ecx __asm ret } }
+// The sink: a pool object nobody pops. A P4 clone run (worker, no +0x918) pushing a game node, or a thread that owns no clone
+// work pushing a private A* family node, would write an unlocked free list that another thread pops at the same time; such
+// a node is leaked here instead (still counted: rpLivePool / plForeign must stay 0). docs/67 §8: the 2026-10-19 bp-snap-p4
+// crash on 0.31.4 was an A* graph node on a free list while the sim thread's A* still held it.
+static __declspec(align(16)) u8 g_plSink[0x20];
+static volatile LONG g_plSinkLogged;
+static void __cdecl PlSinkNote(int i, int foreign, void* node) {
+    if (InterlockedIncrement(&g_plSinkLogged) <= 8)
+        Log("private pools: pool %d node 0x%p leaked to the sink (%s, thread %lu)", i, node,
+            foreign ? "a private node pushed by a thread owning no clone work" : "a game node pushed by the P4 clone run", GetCurrentThreadId());
+}
 // push stub: node in esi or ecx; a private node goes to the private pool, counted when no owner thread pushes it
-#define PL_PUSH(i, tree, nodereg) static __declspec(naked) void PlPush##i() { __asm { \
+// (`fdest`: the tree pools keep pushing those to the private pool, the A* family leaks them to the sink); a game node pushed
+// by the P4 job thread always goes to the sink
+#define PL_PUSH(i, tree, nodereg, fdest) static __declspec(naked) void PlPush##i() { __asm { \
     __asm mov eax, nodereg __asm cmp eax, g_plBase __asm jb live __asm cmp eax, g_plTop __asm jae live \
     __asm mov eax, dword ptr fs:[24h] __asm cmp eax, g_plJobTid __asm je mine \
     __asm cmp eax, tree __asm jne foreign __asm cmp eax, g_rpOpTid __asm je mine \
-    __asm foreign: __asm lock inc ts3native_counters.plForeign \
+    __asm foreign: __asm lock inc ts3native_counters.plForeign __asm jmp fdest \
     __asm mine: __asm lea eax, [g_plPool + i * 0x20] __asm ret \
-    __asm live: __asm mov eax, dword ptr fs:[24h] __asm cmp eax, g_plJobTid __asm je bad \
+    __asm fsink: __asm push ecx __asm push edx __asm push nodereg __asm push 1 __asm jmp note \
+    __asm live: __asm mov eax, dword ptr fs:[24h] __asm cmp eax, g_plJobTid __asm je jobbad \
     __asm cmp eax, tree __asm jne game __asm cmp eax, g_rpOpTid __asm je bad \
     __asm game: __asm mov eax, dword ptr [g_plGlobal + i * 4] __asm mov eax, [eax] __asm ret \
-    __asm bad: __asm lock inc ts3native_counters.rpLivePool __asm jmp game } }
+    __asm bad: __asm lock inc ts3native_counters.rpLivePool __asm jmp game \
+    __asm jobbad: __asm lock inc ts3native_counters.rpLivePool __asm push ecx __asm push edx __asm push nodereg __asm push 0 \
+    __asm note: __asm push i __asm call PlSinkNote __asm add esp, 12 __asm pop edx __asm pop ecx \
+    __asm lea eax, [g_plSink] __asm ret } }
 PL_POP(0, eax) PL_POP(1, eax) PL_POP(2, 0) PL_POP(3, 0) PL_POP(4, 0) PL_POP(5, 0)
-PL_PUSH(0, eax, esi) PL_PUSH(1, eax, ecx) PL_PUSH(2, 0, esi) PL_PUSH(3, 0, esi) PL_PUSH(4, 0, esi) PL_PUSH(5, 0, esi)
+#pragma warning(push)
+#pragma warning(disable : 4102)  // the tree pools never jump to fsink
+PL_PUSH(0, eax, esi, mine) PL_PUSH(1, eax, ecx, mine)
+#pragma warning(pop)
+PL_PUSH(2, 0, esi, fsink) PL_PUSH(3, 0, esi, fsink) PL_PUSH(4, 0, esi, fsink) PL_PUSH(5, 0, esi, fsink)
 static void* const kPlPopStub[PL_N] = {(void*)PlPop0, (void*)PlPop1, (void*)PlPop2, (void*)PlPop3, (void*)PlPop4, (void*)PlPop5};
 static void* const kPlPushStub[PL_N] = {(void*)PlPush0, (void*)PlPush1, (void*)PlPush2, (void*)PlPush3, (void*)PlPush4, (void*)PlPush5};
 // pools [first, last]: every pop and push site must read `mov eax, [global]` first (all or none); then call-site redirects
