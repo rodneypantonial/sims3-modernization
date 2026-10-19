@@ -2773,6 +2773,53 @@ Park as `game-copy/ts3native.asi.laneF`. `snap-p4` IP (and BP). Pass: no run of 
 
 **Effort (hours, Claude):** cause ~0.3, fix and test ~0.3, docs ~0.2: **~1 h**. Left: one `snap-p4` IP run (~13 min).
 
+### 21.23 Soft resync misses on child footprints: our child table, not a game writer (0.35.8, counters v72)
+
+> **Changes 2026-10-19:** new subsection (lane G). Sources: `bp-snap-p3b` on 0.35.6 (`probe-out/queue/snap-p3b-2026-10-19-bp-snap-p3b-1030-ts3native.log`, `-native.json`; noisy machine, counts valid), `ip-snap-p3b` on 0.35.6 (coordinator's report of `...-ip-snap-p3b-native.json`), the Steam 1.67 exe, our source (`replay.cpp`). Code: `replay.cpp` (`RpKids`), `ts3native.cpp` (v72), `selftest.cpp` (i2), size/version asserts in `hitchattr-test.h`, `p5b-test.h`, `p5c-test.h`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`. Ledger docs/51 §132 (I-94-440 to I-94-443). Offline only; the game was not run.
+
+#### 21.23.1 What 0.35.6 showed [measured]
+
+| | BP | IP |
+|---|---|---|
+| Audit mismatches | 0 | 0 (32,292 image, 818 lot) |
+| Clone rebuilds | 5 | 1 (counts differ) |
+| Soft misses fresh / in flight | 692 / 344 | 474 / 11 |
+| Rebased lots | 865, 13.8 ms/s (max 125 ms) | 654, 11.1 ms/s (max 50 ms) |
+| ... forced by a write / soft resync / signature (Q list unchanged) | 93 / 693 / 79 (79) | 106 / 473 / 75 (75) |
+
+Every logged miss is a live map node whose footprint is a child (`0xFEBF90`) that the clone has in neither table ("clone copy: none"); one child shows up with flags `0x600`, `0x402` and `0x401` (one child insert of ApplyInsert's per-level loop).
+
+#### 21.23.2 No unrecorded game writer [verified disassembly, direct calls and constant pointers]
+
+A scan of the whole exe for rel32 calls and for the address as a data word: the map insert `0x628220` has the five direct callers of §21.20 and no pointer to it anywhere (no vtable or table can reach it). ApplyInsert `0x665C50` is called from `0x665F82` (its own child recursion, flag 1), `0x666B15` and `0x666C75`, again with no pointer to it; P1 hooks its entry, so every insert is seen. Because neither function's address exists as data, an indirect or virtual call cannot reach them except through those direct callers: whatever the child-attach slot `0x807400` (vtable `+0x50` of every parent class; its own virtual calls not resolved here) or animation, slot and attachment updates do, a map insert on a known Q passes the hooked ApplyInsert. So a child reaches the map only through ApplyInsert (recorded, or the recursion of a recorded parent), the Q load or the Q-less add, and I-94-401's "unrecorded write" does not exist as a game path.
+
+#### 21.23.3 The cause: a deleted child table entry [verified offline]
+
+The clone keeps `kids`: live child pointer -> its copy inside a parent's block. `RpKids(..., false)`, called when a block is retired (`RpRetire`: an insert or batch with a changed child list) or freed (`RpGc`), deleted the entry of every live child the old block listed, keyed by address only. Children are 0x28-byte objects from the pool `0x1165B80`; when one is freed its address is soon reused by a new child, often of another parent. Sequence:
+
+1. parent 1's copy O1 lists child X; live parent 1 drops X (X freed); O1 stays while other FMEs hold it;
+2. a new child of parent 2 gets the address X; parent 2's insert brings a fresh copy, so `kids[X]` = parent 2's new child copy (correct);
+3. parent 1 is inserted again (or its last FME goes): O1 is retired or freed and deletes `kids[X]`.
+
+Parent 2's child FMEs still point at the right clone child, so audits stay equal, but the next batch's map resync finds no clone object for live X ("clone copy: none"), forces the lot and rebases it. The forced lot's rebase restores the entry until the next reuse: a steady stream of fresh misses, all on child footprints.
+
+**Fix (0.35.8, no switch: a table bookkeeping fix, no new path).** `RpKids` deletes an entry only when it maps to this block's own child; otherwise it keeps it and counts `rpKidsKept`. `RpTabDel` (its only caller) is gone. Nothing runs on the sim thread; the consumer's work is the same lookups as before.
+
+#### 21.23.4 Not done: the shell-only lot refresh
+
+`rpRebaseQSame` = `rpRebaseWhy[2]` in both runs (79 / 75): every signature rebase keeps its Q list, so a shell-only refresh would cover all of them (I-94-404 confirmed). It is not built: it needs a new batch kind that copies the lot graph, rooms and portal vectors and re-points them at the clone's existing Qs, with the portal hold accounting of a full rebase, for about 9-11% of the rebased lots. The soft resync forces (73-80%) come first; build it if they fall as expected.
+
+#### 21.23.5 Checks [offline]
+
+- selftest 3 of 3 ok. New (i2): parent 1 in two lots drops child X, X becomes parent 2's child (new keys), parent 2 then parent 1 inserted again: `kids[X]` kept (`rpKidsKept` 1), then 300 random steps with cuts: 0 divergences, 0 rebuilds, memory back to 0. With the old delete the same test loses `kids[X]` and the next batches log `has no clone partner (... clone copy: none)` and `1 fresh, forced to rebase`, the live lines.
+- `steerro-test` ok on the Steam 1.67 image; `node --check tools/probe/agent.js`; `snap-audit-report.ts --self-check`.
+
+#### 21.23.6 Run
+
+Parked as `game-copy/ts3native.asi.laneG`. `snap-p3b` BP and IP. Pass: 0 image and lot mismatches; `rpSoftFresh` + `rpSoftInFlight` and `rpRebaseWhy[1]` near 0 (from 1,036 / 693 BP, 485 / 473 IP); `rpKidsKept` > 0; rebase cost well below 13.8 / 11.1 ms/s. If misses remain, their log lines name a different shape.
+
+**Effort (hours, Claude):** log and exe scan ~0.5, source trace ~0.5, fix, counter and test ~0.5, docs ~0.4: **~2 h**. Left: `snap-p3b` BP + IP (~13 min each).
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).

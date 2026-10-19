@@ -62,6 +62,8 @@ export function replayReport(before: Counters, after: Counters, minutes: number,
   if (a('version') >= 71)
     out(`  P4 shared cuts (START during a running job) ${d('p4Borrow')}, none to share ${d('p4BorrowMiss')}, second shadow ` +
       `refused (clone lots written) ${d('p4BorrowDirty')}`);
+  // v72 (0.35.8, docs/94 §21.23): child table entries kept for a reused live child address (the fix of the "clone copy: none" misses)
+  if (a('version') >= 72) out(`  replay child entries kept (reused live child address) ${d('rpKidsKept')}`);
   for (const l of replayLines(log).slice(0, 8)) out(`      ${l}`);
   const gates: Gate[] = [];
   gates.push({ name: 'clone', value: ready & 2 ? `built ${d('rpEpochs')}x` : a('rpCapOff') ? 'switched off at ReplayCapMB' : 'none',
