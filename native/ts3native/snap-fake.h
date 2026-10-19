@@ -17,6 +17,7 @@ static SfWorld g_sf;
 static DWORD g_sfSeed = 1;
 static DWORD SfRnd(DWORD n) { g_sfSeed = g_sfSeed * 1103515245 + 12345; return ((g_sfSeed >> 8) & 0xFFFFFF) % (n ? n : 1); }
 static void* SfA(size_t n) { void* p = _aligned_malloc(n, 16); memset(p, 0, n); return p; }  // shortcut: never freed (test process)
+static u8* g_sfPages;  // steerro-test K8: the world (+0) and P (+0x1000) on these two zeroed pages, so they can be guarded
 
 typedef void(__fastcall* SfRasterFn)(u8* g, void* edx, float x0, float z0, float x1, float z1, DWORD value, DWORD cls, void* rec);
 static void __fastcall SfRasterC(u8* g, void*, float x0, float z0, float x1, float z1, DWORD value, DWORD cls, void*) {
@@ -112,7 +113,7 @@ static void SfGridAddRec(DWORD lotKey, DWORD cell, DWORD key) {
 static void SfBuild(DWORD seed) {
     g_sfSeed = seed;
     memset(&g_sf, 0, sizeof(g_sf));
-    u8* world = g_sf.world = (u8*)SfA(0xA00);
+    u8* world = g_sf.world = g_sfPages ? g_sfPages : (u8*)SfA(0xA00);
     // R: 4 x 4 chunks, 512 bytes of records
     *(DWORD*)(world + 0x54) = 4, *(DWORD*)(world + 0x58) = 4;
     DWORD* tbl = (DWORD*)SfA(16 * 4);
@@ -136,7 +137,7 @@ static void SfBuild(DWORD seed) {
     DWORD* bnm = (DWORD*)SfA(5 * 4);
     *(DWORD**)(g + 0x360) = bnm, *(DWORD*)(g + 0x364) = 5;
     // P: lot table, footprint grid (16 x 16 cells of 32 bytes, 3 buckets each), pending flag
-    u8* p = g_sf.p = (u8*)SfA(0x200);
+    u8* p = g_sf.p = g_sfPages ? g_sfPages + 0x1000 : (u8*)SfA(0x200);
     *(u8**)(world + 0x95C) = p;
     DWORD* lbk = (DWORD*)SfA(8 * 4);
     lbk[7] = 0x05E117E1;

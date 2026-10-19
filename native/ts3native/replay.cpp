@@ -388,7 +388,7 @@ static LONG RpFpRefs(const u8* fp) {
 // --- the clone ---
 // prefs: the portal references this lot copy holds (H20b, 0.30.0): one per non-null element of the lot graph's portal list +0x44,
 // its pending adds +0x54 and every room record's portal vectors +4 / +0x14, taken at the copy and released at RpLotFree
-struct RpLot { u64 key; u8* node; int nQ; u8* q[16]; DWORD liveQ[16]; bool stale, rooms; u8** prefs; int nPrefs; };
+struct RpLot { u64 key; u8* node; int nQ; u8* q[16]; DWORD liveQ[16]; bool stale, rooms; u8** prefs; int nPrefs; u8 hashes; };
 struct RpClone {
     u8* p; u8* m; u8* dummyQ;
     DWORD* lotBk; DWORD lotN;
@@ -476,6 +476,43 @@ static bool RpRoomListsCopy(u8* r) {
 static void RpRoomListsFree(u8* r) {
     for (u8* e = RpP(r + 0x34); e && e < RpP(r + 0x38); e += 16) g_rpDel(RpP(e));
     g_rpDel(RpP(r + 0x34)), g_rpDel(RpP(r + 0x24));
+}
+// I-94-321 (0.33.4, steerro-test K8, docs/94 §13.3): the lot graph's two hashes g+0x120 (lot-edge waypoint key -> exit portal
+// index: LotEdge_WaypointPosition 0x653020, the closest-waypoint gather 0x654C04) and g+0x140 (0x63C326) are 0x20-byte EASTL
+// hashes (+4 buckets, +8 count, +0xC size, +0x1C allocator tag; 12-byte nodes key, value, next +8) that the game's own lot graph
+// copy 0x62DE40 deep-copies through 0x6267E0. The shell's byte copy kept the live bucket array, so a clone run read live nodes,
+// which the sim thread clears and refills (0x656250 at a lot build, LoadLotData, a build/buy exit) [verified disassembly]. Our
+// copy: EA blocks as 0x6267E0 makes them (buckets with flag 0x400000, the end marker kept, chain order kept). A NULL bucket
+// array (the tests' fake lots) is left as it is
+static bool RpHashCopyEA(u8* h) {
+    const DWORD* bk = (const DWORD*)RpP(h + 4);
+    const DWORD n = RpD(h + 8);
+    if (!bk) return true;
+    if (!n || n > (1u << 20)) return false;
+    DWORD* c = (DWORD*)g_rpNew((n + 1) * 4, RpD(h + 0x1C), 0x400000, 0, 0xF98980, 0xE7);
+    if (!c) return false;
+    memset(c, 0, n * 4);
+    c[n] = bk[n];
+    *(DWORD**)(h + 4) = c;
+    for (DWORD i = 0; i < n; i++) {
+        DWORD* link = &c[i];
+        for (const u8* nd = (const u8*)(uintptr_t)bk[i]; nd; nd = RpP(nd + 8)) {
+            u8* m = (u8*)g_rpNew(12, RpD(h + 0x1C), 0, 0, 0xF98980, 0xE7);
+            if (!m) return false;  // the chain ends here: private, short (the caller fails the build)
+            memcpy(m, nd, 8);
+            *(DWORD*)(m + 8) = 0;
+            *link = (DWORD)(uintptr_t)m;
+            link = (DWORD*)(m + 8);
+        }
+    }
+    return true;
+}
+static void RpHashFreeEA(u8* h) {
+    DWORD* bk = (DWORD*)RpP(h + 4);
+    if (!bk) return;
+    for (DWORD i = 0; i < RpD(h + 8); i++)
+        for (u8* nd = (u8*)(uintptr_t)bk[i]; nd;) { u8* nx = RpP(nd + 8); g_rpDel(nd); nd = nx; }
+    g_rpDel(bk);
 }
 
 // build context: an epoch build (whole clone) or a rebase batch (some lots against the clone's P)
@@ -657,6 +694,13 @@ static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l) {
         rooms = rooms && RpVecCopy(r, 4, 4) && RpVecCopy(r, 0x14, 4) && RpRoomListsCopy(r);  // 0.32.6: +0x24 / +0x34 EA, deep
     l->rooms = rooms;  // false: some room vectors stay live (leaked copies, never a free of a live pointer)
     if (!rooms) RpFailW(x, RW_ROOMS, x.lot, (DWORD)((RpP(g + 0x94) - RpP(g + 0x90)) / 0x44));
+    // I-94-321: the two lot hashes (bit set = ours to free)
+    l->hashes = 0;
+    for (int h = 0; h < 2; h++) {
+        const DWORD liveBk = RpD(g + 0x124 + 0x20 * h);
+        if (!RpHashCopyEA(g + 0x120 + 0x20 * h)) RpFailW(x, RW_ALLOC, x.lot, 8);
+        if (RpD(g + 0x124 + 0x20 * h) != liveBk) l->hashes |= (u8)(1 << h);  // our bucket array (even a short one)
+    }
     l->key = ((u64)RpD(live + 4) << 32) | RpD(live);
     l->node = node, l->stale = false;
     l->prefs = NULL, l->nPrefs = 0;
@@ -699,6 +743,7 @@ static void RpLotFree(RpLot* l) {  // trees released first; the caller has dropp
                 RpFree(RpP(r + 4)), RpFree(RpP(r + 0x14)), RpRoomListsFree(r);
             RpFree(RpP(g + 0x90));
         }
+        for (int h = 0; h < 2; h++) if (l->hashes & (1 << h)) RpHashFreeEA(g + 0x120 + 0x20 * h);
         RpFree(l->node);
     }
     l->node = NULL, l->nQ = 0;

@@ -33,7 +33,22 @@ static DWORD RfRnd(DWORD n) { g_rfSeed = g_rfSeed * 1103515245 + 12345; return (
 static LONG g_rfLive;  // allocations alive
 static const DWORD kRfMagic = 0x4B465246;  // "FRFK" at a[-2]: RfAlloc's block (RpAlloc keeps its size there)
 static DWORD g_rfPad = 1;  // 0: no pad and no draw, so the step stream does not depend on how often the clone allocates
+// steerro-test K8: while set, blocks come from this arena (the live world on pages a check can make no-access); freeing one
+// only clears its magic (the arena goes as a whole)
+static u8* g_rfArena;
+static DWORD g_rfArenaUsed, g_rfArenaSz;
 static void* __cdecl RfAlloc(DWORD n) {
+    if (g_rfArena) {
+        const DWORD at = (g_rfArenaUsed + 16 + (g_rfPad ? RfRnd(16) * 16 : 0) + 15) & ~15u;
+        if (at + n > g_rfArenaSz) { printf("RfAlloc: arena full\n"); abort(); }
+        g_rfArenaUsed = at + n;
+        u8* a = g_rfArena + at;
+        ((void**)a)[-1] = NULL;
+        ((DWORD*)a)[-2] = kRfMagic;
+        memset(a, 0xCD, n);
+        g_rfLive++;
+        return a;
+    }
     u8* raw = (u8*)malloc(n + 16 + 256 + 16);
     const DWORD pad = g_rfPad ? RfRnd(16) * 16 : 0;  // random addresses: the clone's objects never mirror the live ones' spacing
     u8* a = (u8*)(((uintptr_t)raw + 16 + pad + 15) & ~(uintptr_t)15);
@@ -49,7 +64,7 @@ static void __cdecl RfFreeP(void* a) {
     if (!a) return;
     if (((DWORD*)a)[-2] != kRfMagic) { if (!g_rfBadFree++) printf("RfFreeP: %p is not a fake EA block (not freed), from %p\n", a, _ReturnAddress()); return; }
     ((DWORD*)a)[-2] = 0;
-    free(((void**)a)[-1]);
+    if (((void**)a)[-1]) free(((void**)a)[-1]);  // NULL: an arena block
     g_rfLive--;
 }
 
