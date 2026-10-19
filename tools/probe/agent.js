@@ -1027,7 +1027,8 @@ rpc.exports = {
         'snDoorOver', 'snWorkerDirty', 'snDirtyOver', 'snNrWaits', 'snNrWaitUs', 'snNrArmWaitUs', ...n('snNrBits', 7), 'snJsonl',
         'snJsonlFail', 'snPathsFreed');
       // 0.29.0: P4 part B clone provider (+0x2A54..0x2AB3, 24 fields; docs/94 §21, p4clone.cpp; §17.9 N15 and Los). snPcRefused_<i>: 0 cut busy,
-      // 1 cut no version, 2 no clone, 3 older cut / passed, 4 wait timeout, 5 epoch or active lot moved, 6 copy failed
+      // 1 cut no version, 2 no clone, 3 older cut / passed, 4 wait timeout, 5 epoch or active lot moved, 6 copy failed,
+      // 7 (0.33.1) clone stale after a soft map resync
       if (c.readS32() >= 51) f.push('snPcReady', 'snPcCuts', 'snPcCutUs', 'snPcCutMaxUs', ...n('snPcRefused', 8), 'snPcAcquired',
         'snPcMatUs', 'snPcPending', 'snPcFlushed', 'snPcFirstUse', 'snPcFaults', 'snPcOddQ', 'snPcDirtyLots', 'snPcDiscard',
         'snNrBitDl', 'snDlOnClone', 'arLosRefused');

@@ -500,6 +500,10 @@ static void SpMarkPolygon(const DWORD* slot) {
     if (z1 > e->z1) e->z1 = (short)(z1 > 0x7FFE ? 0x7FFE : z1);
 }
 
+// recorded routing writes (writer leaves, lot / epoch world events) on any thread but a clone run or the replay consumer
+// (0.33.2, docs/94 §21.15): P4 compares the count at the cut with the count when the job's live plan starts; a difference
+// means the live plan saw writes the clone at the cut does not have ("stale": a mismatch then is M5, not M1-M3)
+static volatile LONG g_spWrites;
 // from SnEnter (routesnap.cpp), every thread, before P1's own counting returns
 static void SpNote(int i, const DWORD* slot) {
     if (!g_spOn) return;
@@ -509,9 +513,10 @@ static void SpNote(int i, const DWORD* slot) {
     __try {
         if (i == SN_WEV) {
             const DWORD id = slot[2];
-            if (id == 5 || id == 7 || id == 9 || id == 0x0A) g_spD.flags |= SPD_EPOCH;
-            else if (id >= 0x0D && id <= 0x10) g_spD.flags |= SPD_LOTS | SPD_GRID;
+            if (id == 5 || id == 7 || id == 9 || id == 0x0A) g_spD.flags |= SPD_EPOCH, InterlockedIncrement(&g_spWrites);
+            else if (id >= 0x0D && id <= 0x10) g_spD.flags |= SPD_LOTS | SPD_GRID, InterlockedIncrement(&g_spWrites);
         } else if (i != SN_FPEN) {
+            if (s.leaf != SL_SRC) InterlockedIncrement(&g_spWrites);
             unsigned __int64 key;
             switch (s.leaf) {
                 case SL_W1: case SL_W2: case SL_W3: case SL_W4: case SL_W5: case SL_W6: case SL_FPCORE: case SL_PRIVATE:

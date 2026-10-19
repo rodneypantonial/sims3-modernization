@@ -6339,6 +6339,8 @@ static void TestSnapReplay() {
         SetEvent(g_rpEvent);
         WaitForSingleObject(th, 5000);
         CloseHandle(th), CloseHandle(g_rpEvent);
+        g_rpEvent = NULL;  // 0.33.3: a stale value here was recycled as TestPcThreaded's own event (flaky test)
+        g_rpStop = 0;
         g_rpThreaded = false;
         RfTeardown();
         assert(g_rpBytes == 0);
@@ -7332,6 +7334,243 @@ static void PcSetup(DWORD seed) {
     assert(g_rpClone && g_rpClone->nLots == g_rf.nLots);
 }
 
+// 0.33.1 (docs/94 §21.14), on PcSetup's world with the replay clone provider registered:
+// (a) two cut slots: with Mode=1 the next START's cut goes to the other slot and the hold stays on the older cut until its
+//     shadow ends (release or drop); an older hold past kPcPendMs is replaced as before ("epoch", sub "replaced" / "passed")
+// (b) soft resync: an unrecorded footprint swap on a lot-0 FME, then a lot-1 change: the batch's map resync misses the lot-0
+//     node, lot 0 is forced, the clone is stale (acquire refused "mat", sub "stale"), no rebuild; the next cut rebases lot 0
+static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG mode = k.snP4Mode;
+    k.snP4Mode = 1;
+    AsyncJob a = {}, b = {};
+    a.kind = b.kind = 1;
+    P4OnStart(&a);
+    P4OnStart(&b);  // every cut pushes SYNC / AUDIT records: b's version is newer
+    assert(a.p4Ver && b.p4Ver && a.p4Ver != b.p4Ver && g_rpHoldAt == a.p4Ver && g_pcHoldNext == b.p4Ver);
+    P4Clone ca = {}, cb = {};
+    assert(PcAcquire(a.p4Ver, &ca) < 0);  // the older cut: the consumer stopped at it
+    PcRelease(&ca, 0, NULL, 0);
+    assert(g_rpHoldAt == b.p4Ver && !g_pcHoldNext);
+    assert(PcAcquire(b.p4Ver, &cb) < 0);
+    PcRelease(&cb, 0, NULL, 0);
+    assert(!g_rpHoldAt && !g_pcHoldNext);
+    P4OnStart(&a);
+    P4OnStart(&b);
+    PcDrop(a.p4Ver);  // a shadow that ends without an acquire (busy, refused before it) moves the hold on
+    assert(g_rpHoldAt == b.p4Ver && !g_pcHoldNext);
+    PcDrop(b.p4Ver);
+    assert(!g_rpHoldAt);
+    P4OnStart(&a);
+    for (int i = 0; i < 2; i++) if (g_pcCuts[i].ver == a.p4Ver) g_pcCuts[i].tick -= kPcPendMs + 1;  // its job never got to the shadow
+    P4OnStart(&b);
+    assert(g_rpHoldAt == b.p4Ver && !g_pcHoldNext);
+    assert(PcAcquire(a.p4Ver, &ca) == P4_AB_EPOCH && g_pcAcqWhy == PS_PASSED);
+    assert(PcAcquire(b.p4Ver, &cb) < 0);
+    PcRelease(&cb, 0, NULL, 0);
+    // (b)
+    const LONG ep = k.rpEpochs, dv = k.rpDiverge, st = k.snPcRefused[7], m0 = k.snM[0];
+    u8* m = g_rf.m;
+    u8* f = NULL;
+    for (DWORD i = 0; !f && i < *(DWORD*)(m + 8); i++)
+        for (u8* nd = (u8*)(uintptr_t)(*(DWORD**)(m + 4))[i]; nd && !f; nd = RpP(nd + 0x10)) {
+            u8* fme = RpP(nd + 8);
+            const u8* fp = fme ? RpP(fme + 8) : NULL;
+            if (!fp || RpIsChild(fp)) continue;
+            for (u8** qp = *(u8***)(g_rf.lots[0] + 0x10 + 0x74); qp < *(u8***)(g_rf.lots[0] + 0x10 + 0x78); qp++)
+                if (*qp == RpP(fme + 0xC)) f = fme;
+        }
+    assert(f);
+    u8* old = RpP(f + 8);
+    u8* nf = RfFootprint(*(DWORD*)(old + 0x14));
+    *(DWORD*)(nf + 0x18) = *(DWORD*)(old + 0x18), *(DWORD*)(nf + 0x34) = *(DWORD*)(old + 0x34);
+    (*(LONG*)(old + 8))--, (*(LONG*)(nf + 8))++;
+    *(u8**)(f + 8) = nf;  // no record, no lot signature change: the clone keeps the old footprint's copy on this node
+    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x10;  // lot 1's portal list (an IC): its signature moves, a batch rebases it
+    const char* r = PcRunJob(0, list, s, g, opts);
+    assert(strstr(r, "\"refused\":\"mat\"") && strstr(r, "\"sub\":\"stale\"") && k.snPcRefused[7] == st + 1);
+    assert(k.rpDiverge == dv + 1 && k.rpEpochs == ep && g_rpStale && !g_rpNeedEpoch);
+    r = PcRunJob(0, list, s, g, opts);  // lot 0 forced into this cut's batch: the map resyncs, the clone answers again
+    assert(strstr(r, "\"refused\":null") && k.snM[0] == m0 + 1 && !g_rpStale && k.rpEpochs == ep && k.rpDiverge == dv + 1);
+    k.snP4Mode = mode;
+    printf("P4 0.33.1: two cut slots (older hold kept until its shadow ends, dropped shadows move it on, stale holds replaced); "
+           "soft map resync (lot forced, clone stale, no rebuild, next cut compares M0)\n");
+}
+
+// 0.33.2 (docs/94 §21.15): the threaded shape of the 0.33.1 hang. Real locks: +0x918 is a CRITICAL_SECTION (g_spAcq /
+// g_spRel), the replay consumer runs on its own thread (RpThread, RpDrain(true)), the "worker" thread runs each job's live
+// plan under +0x918 and then P4Shadow, the test thread is the sim (recorded writes under +0x918, async STARTs with their
+// cut). A step that makes no progress for 5 s is a hang: the phases of the three threads are printed and the test fails.
+// Every 7th job the worker keeps +0x918 through its shadow (a leaked hold): 0.33.1's consumer then waited for the lock while
+// holding g_rpUse and the shadow waited for g_rpUse (the hang shape); 0.33.2 refuses that shadow ("other", sub "held").
+// +0x918 is a real CRITICAL_SECTION inside the fake world, as in the game (P4HoldsRoutingLock reads its owner).
+static CRITICAL_SECTION* g_stLk;
+#define g_stCs (*g_stLk)
+static LONG __fastcall StAcq(void*, void*, const DWORD* d) {
+    if (d && *d == 0) return TryEnterCriticalSection(g_stLk) ? 1 : -2;  // deadline 0: a try, as Lock_Acquire 0x4E16F0
+    EnterCriticalSection(g_stLk);
+    return 1;
+}
+static LONG __fastcall StRel(void*, void*) { LeaveCriticalSection(g_stLk); return 0; }
+static volatile LONG g_stWorkPhase, g_stJobs, g_stStop, g_stLeaks;
+static HANDLE g_stGo;
+static int* g_stArgs[4];
+static DWORD WINAPI StWorker(LPVOID) {
+    for (;;) {
+        WaitForSingleObject(g_stGo, INFINITE);
+        if (g_stStop) return 0;
+        AsyncJob& j = g_jobs[0];
+        if (j.state != J_QUEUED) continue;  // a wake-up without a job runs nothing
+        InterlockedExchange(&j.state, J_RUNNING);
+        g_stWorkPhase = 1;  // live plan under +0x918
+        EnterCriticalSection(&g_stCs);
+        P4LiveBegin(&j);
+        int* list = g_stArgs[0];
+        list[0] = list[1] = (int)(uintptr_t)list;
+        int o1 = -1, o2 = -1;
+        g_pcVariant = 0;
+        PlanLockedHook(g_rf.world, NULL, list, g_stArgs[1], g_stArgs[2], 0xA6E, 1, (u8*)g_stArgs[3], &o1, &o2, 5, 0);
+        P4LiveEnd(&j);
+        P4FakeListFree(list, NULL);
+        const bool leak = j.seq % 7 == 0;
+        if (!leak) LeaveCriticalSection(&g_stCs);
+        InterlockedExchange(&j.state, J_DONE);
+        g_stWorkPhase = 2;  // shadow
+        if (leak) InterlockedIncrement(&g_stLeaks);
+        P4Shadow();
+        if (leak) LeaveCriticalSection(&g_stCs);
+        g_stWorkPhase = 0;
+        InterlockedExchange(&j.state, J_FREE);
+        InterlockedIncrement(&g_stJobs);
+    }
+}
+static void TestPcThreaded(int* list, int* s, int* g, u8* opts) {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG mode = k.snP4Mode;
+    k.snP4Mode = 1;
+    g_stLk = (CRITICAL_SECTION*)(g_rf.world + 0x918);
+    InitializeCriticalSection(g_stLk);
+    const DWORD* savedWs = g_p4WorldSlot;
+    g_p4WorldSlot = (const DWORD*)&g_rfWorldSlot;
+    const LONG oth0 = k.snAbort[P4_AB_OTHER], m1 = k.snM[1], m2 = k.snM[2], m3 = k.snM[3], m5 = k.snM[5];
+    const LockAcquireFn savedAcq = g_spAcq;
+    const SpRelFn savedRel = g_spRel;
+    g_spAcq = StAcq, g_spRel = (SpRelFn)StRel;
+    g_stArgs[0] = list, g_stArgs[1] = s, g_stArgs[2] = g, g_stArgs[3] = (int*)opts;
+    g_rpThreaded = true, g_rpStop = 0;
+    // own events: the consumer's and the worker's must be two (0.33.3: a closed g_rpEvent value left by an earlier test was
+    // recycled as g_stGo, so the consumer's wake-ups ran extra "jobs" and the main thread's go reached the consumer)
+    const HANDLE savedEv = g_rpEvent;
+    g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_stGo = CreateEventW(NULL, FALSE, FALSE, NULL);
+    assert(g_rpEvent && g_stGo && g_rpEvent != g_stGo);
+    g_stStop = 0, g_stJobs = 0, g_stLeaks = 0;
+    HANDLE cons = CreateThread(NULL, 0, RpThread, NULL, 0, NULL), work = CreateThread(NULL, 0, StWorker, NULL, 0, NULL);
+    const LONG m0 = k.snM[0], recs0 = k.snShadow;
+    g_rfSeed = 4242;
+    for (int i = 0; i < 400; i++) {
+        EnterCriticalSection(&g_stCs);  // the sim's own routing writes
+        for (int n = (int)RfRnd(4); n >= 0; n--) RfStep();
+        LeaveCriticalSection(&g_stCs);
+        if (g_jobs[0].state != J_FREE) continue;
+        AsyncJob& j = g_jobs[0];
+        memset(&j, 0, sizeof(j));
+        j.kind = 1, j.seq = 1000 + i, j.x87 = GetX87(), j.mxcsr = _mm_getcsr();
+        P4OnStart(&j);  // the cut takes +0x918 on this thread
+        const LONG done = g_stJobs;
+        InterlockedExchange(&j.state, J_QUEUED);
+        SetEvent(g_stGo);
+        // the sim goes on while the job is queued or runs: recorded writes (W1 / W2 leaves) wait for +0x918. Not RfStep's
+        // unrecorded kinds here (portal list IC, lot table, polygon cache): the cut's signature compare finds those only at
+        // the next cut, and in the game their families are D5 nr bits, which this fake world does not count
+        for (int n = (int)RfRnd(3); n > 0; n--) {
+            EnterCriticalSection(&g_stCs);
+            u8* q = RfQOf((int)RfRnd(g_rf.nLots), RfRnd(4));
+            if (RfRnd(2)) RfIns(q, g_rf.fps[RfRnd(g_rf.nFps)], 1, true); else RfRem(q, g_rf.fps[RfRnd(g_rf.nFps)], true);
+            LeaveCriticalSection(&g_stCs);
+        }
+        const ULONGLONG t0 = GetTickCount64();
+        while (g_stJobs == done) {
+            if (GetTickCount64() - t0 > 5000) {
+                printf("threaded P4 HANG at job %d: worker phase %ld, job state %ld, hold %lu next %lu tail %lu pub %lu head %lu, "
+                       "stale %ld needEpoch %ld\n", i, g_stWorkPhase, g_jobs[0].state, g_rpHoldAt, g_pcHoldNext, g_rpTail, g_rpPub,
+                       g_rpHead, g_rpStale, g_rpNeedEpoch);
+                assert(false);
+            }
+            Sleep(1);
+        }
+    }
+    g_stStop = 1;
+    SetEvent(g_stGo);
+    WaitForSingleObject(work, 5000);
+    g_rpStop = 1;
+    SetEvent(g_rpEvent);
+    WaitForSingleObject(cons, 5000);
+    CloseHandle(work), CloseHandle(cons), CloseHandle(g_stGo), CloseHandle(g_rpEvent);
+    g_rpEvent = savedEv;
+    g_rpThreaded = false, g_rpStop = 0;
+    g_rpHoldAt = 0, g_pcHoldNext = 0;
+    g_spAcq = savedAcq, g_spRel = savedRel;
+    g_p4WorldSlot = savedWs;
+    DeleteCriticalSection(g_stLk);
+    memset(g_stLk, 0, sizeof(CRITICAL_SECTION));
+    k.snP4Mode = mode;
+    // the sim's writes between START and the live plan make the clone at the cut older than what the live plan reads: each
+    // such mismatch is "stale" (M5), never M1-M3 (the 0.33.1 M2 shape); leaked holds refuse their shadows
+    printf("P4 0.33.2 threaded (sim + worker + replay consumer, real +0x918): 400 steps, %ld shadows, M0 %ld, M5 (stale) %ld, "
+           "held refusals %ld, M1-M3 %ld / %ld / %ld, no hang\n", k.snShadow - recs0, k.snM[0] - m0, k.snM[5] - m5,
+           k.snAbort[P4_AB_OTHER] - oth0, k.snM[1] - m1, k.snM[2] - m2, k.snM[3] - m3);
+    // one shadow per job, a "held" refusal for exactly the jobs that kept the lock, M1-M3 0 (stale mismatches are M5)
+    assert(k.snShadow - recs0 == g_stJobs && k.snAbort[P4_AB_OTHER] - oth0 == g_stLeaks && g_stLeaks > 0);
+    assert(k.snM[1] == m1 && k.snM[2] == m2 && k.snM[3] == m3 && k.snM[0] > m0);
+}
+
+// 0.33.1: the grid copy's records own their polygon sets (both levels private; 0.32.8 fault at 0x7CDAA8 read a freed one)
+static void TestPcGridPoly() {
+    static u8 P[0x110], cell[32];
+    static DWORD bk[2];
+    static __declspec(align(16)) u8 rec[2][0x50];
+    static float pts[2][2][6];
+    static u8 polys[2][2][16];
+    memset(P, 0, sizeof(P)), memset(cell, 0, sizeof(cell)), memset(rec, 0, sizeof(rec));
+    for (int r = 0; r < 2; r++) {
+        for (int p = 0; p < 2; p++) {
+            for (int i = 0; i < 6; i++) pts[r][p][i] = (float)(r * 100 + p * 10 + i);
+            *(float**)polys[r][p] = pts[r][p], *(float**)(polys[r][p] + 4) = *(float**)(polys[r][p] + 8) = pts[r][p] + 6;
+            *(DWORD*)(polys[r][p] + 12) = 0xA110C;
+        }
+        *(u8**)(rec[r] + 8) = polys[r][0], *(u8**)(rec[r] + 0xC) = *(u8**)(rec[r] + 0x10) = polys[r][0] + 32;
+        *(DWORD*)(rec[r] + 0x38) = 0x1000 + r;
+    }
+    *(u8**)(rec[0] + 0x48) = rec[1];
+    bk[0] = (DWORD)(uintptr_t)rec[0], bk[1] = 0xFFFFFFFF;
+    *(DWORD**)(cell + 4) = bk, *(DWORD*)(cell + 8) = 1;
+    *(u8**)(P + 0xDC) = cell, *(u8**)(P + 0xE0) = cell + 32;
+    PcGrid* gr = PcGridCopy(P);
+    assert(gr && gr->nCells == 1);
+    float want[2][2][6];
+    memcpy(want, pts, sizeof(pts));
+    memset(pts, 0xCC, sizeof(pts)), memset(polys, 0, sizeof(polys));  // the sim freed and reused the live sets after the cut
+    const u8* c = (const u8*)(uintptr_t)(*(DWORD**)(gr->cells + 4))[0];
+    for (int r = 0; r < 2; r++, c = RpP(c + 0x48)) {
+        assert(c && c != rec[r] && RpD(c + 0x38) == 0x1000 + (DWORD)r);
+        const u8* pb = RpP(c + 8);
+        assert(pb && pb != polys[r][0] && RpP(c + 0xC) == pb + 32 && RpP(c + 0x10) == pb + 32);
+        for (int p = 0; p < 2; p++) {
+            const float* v = (const float*)RpP(pb + p * 16);
+            assert(v && v != pts[r][p] && RpP(pb + p * 16 + 4) == (const u8*)(v + 6) && RpD(pb + p * 16 + 12) == 0xA110C);
+            assert(!memcmp(v, want[r][p], sizeof(want[r][p])));
+        }
+    }
+    assert(!c);
+    PcGridRel(gr);
+    // a broken set (end before begin) fails the copy: the cut is refused, never a half-live copy
+    memcpy(pts, want, sizeof(pts));
+    *(u8**)(rec[1] + 0xC) = polys[1][0] - 16;
+    assert(!PcGridCopy(P));
+    printf("P4 0.33.1: grid records' polygon sets deep-copied (live freed after the cut: copy intact); a broken set refuses the copy\n");
+}
+
 static void TestP4() {
     Ts3nCounters& k = ts3native_counters;
     // T1-T4 on dummies: bytes checked first (all or nothing), then each thunk by thread state
@@ -7672,6 +7911,7 @@ static void TestP4() {
         P4SetCloneProvider(&kPcProvider);
         g_planOrig = (PlanLockedFn)PcFakePlan;
         const LONG c0 = k.snM[0], c1 = k.snM[1], c3 = k.snM[3], acq = k.snPcAcquired, cuts = k.snPcCuts;
+        TestPcGridPoly();
         PcSetup(31);
         const char* r0 = PcRunJob(0, list, s, g, opts);  // unchanged world: M0
         assert(strstr(r0, "\"refused\":null") && !strstr(r0, "\"ver\":0,") && k.snM[0] == c0 + 1 && k.snPcAcquired == acq + 1 && k.snPcCuts == cuts + 1);
@@ -7705,7 +7945,7 @@ static void TestP4() {
             *(DWORD**)(g0 + 0x54) = pendAdd, *(DWORD**)(g0 + 0x58) = pendAdd + 1;
             const LONG pc = k.snPcPortalPend[0], pa = k.snPcPortalPend[1];
             const char* rp = PcRunJob(0, list, s, g, opts);
-            assert(strstr(rp, "\"refused\":\"nover\"") && k.snPcPortalPend[0] == pc + 1);
+            assert(strstr(rp, "\"refused\":\"nover\"") && strstr(rp, "\"sub\":\"portal\"") && k.snPcPortalPend[0] == pc + 1);
             *(DWORD*)(g0 + 0x54) = sb, *(DWORD*)(g0 + 0x58) = se;
             rp = PcRunJob(0, list, s, g, opts);  // settled: the lot is rebased to the empty vector again
             assert(strstr(rp, "\"refused\":null") && k.snPcPortalPend[0] == pc + 1);
@@ -7713,7 +7953,7 @@ static void TestP4() {
             const DWORD ce = RpD(cg + 0x68);
             *(DWORD*)(cg + 0x68) = RpD(cg + 0x64) + 8;
             rp = PcRunJob(0, list, s, g, opts);
-            assert(strstr(rp, "\"refused\":\"mat\"") && k.snPcPortalPend[1] == pa + 1);
+            assert(strstr(rp, "\"refused\":\"mat\"") && strstr(rp, "\"sub\":\"portal\"") && k.snPcPortalPend[1] == pa + 1);
             *(DWORD*)(cg + 0x68) = ce;
         }
         // a held cut the worker never acquires expires; an older cut is refused "epoch"
@@ -7725,6 +7965,8 @@ static void TestP4() {
         P4Clone cl = {};
         assert(v1 && j.p4Ver && v1 != j.p4Ver && PcAcquire(v1, &cl) == P4_AB_EPOCH);  // the second cut replaced the first
         g_rpHoldAt = 0;
+        TestPcTwoSlots(list, s, g, opts);
+        TestPcThreaded(list, s, g, opts);
         RfTeardown();
         g_p4Variant = 0;
         g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;

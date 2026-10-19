@@ -477,7 +477,7 @@ static void RpRoomListsFree(u8* r) {
     for (u8* e = RpP(r + 0x34); e && e < RpP(r + 0x38); e += 16) g_rpDel(RpP(e));
     g_rpDel(RpP(r + 0x34)), g_rpDel(RpP(r + 0x24));
 }
-// I-94-301 (0.33.2, steerro-test K8, docs/94 §13.3): the lot graph's two hashes g+0x120 (lot-edge waypoint key -> exit portal
+// I-94-321 (0.33.4, steerro-test K8, docs/94 §13.3): the lot graph's two hashes g+0x120 (lot-edge waypoint key -> exit portal
 // index: LotEdge_WaypointPosition 0x653020, the closest-waypoint gather 0x654C04) and g+0x140 (0x63C326) are 0x20-byte EASTL
 // hashes (+4 buckets, +8 count, +0xC size, +0x1C allocator tag; 12-byte nodes key, value, next +8) that the game's own lot graph
 // copy 0x62DE40 deep-copies through 0x6267E0. The shell's byte copy kept the live bucket array, so a clone run read live nodes,
@@ -694,7 +694,7 @@ static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l) {
         rooms = rooms && RpVecCopy(r, 4, 4) && RpVecCopy(r, 0x14, 4) && RpRoomListsCopy(r);  // 0.32.6: +0x24 / +0x34 EA, deep
     l->rooms = rooms;  // false: some room vectors stay live (leaked copies, never a free of a live pointer)
     if (!rooms) RpFailW(x, RW_ROOMS, x.lot, (DWORD)((RpP(g + 0x94) - RpP(g + 0x90)) / 0x44));
-    // I-94-301: the two lot hashes (bit set = ours to free)
+    // I-94-321: the two lot hashes (bit set = ours to free)
     l->hashes = 0;
     for (int h = 0; h < 2; h++) {
         const DWORD liveBk = RpD(g + 0x124 + 0x20 * h);
@@ -974,6 +974,13 @@ static volatile LONG g_rpRingLock;
 static volatile DWORD g_rpEpochAt;  // ring position after the last EPOCH (sim)
 static volatile DWORD g_rpHead, g_rpTail, g_rpPub;  // head: next position written; tail: next read; pub: published
 static volatile LONG g_rpOn, g_rpNeedEpoch;
+// 0.33.1 (docs/94 §21.14): a map resync that fails only on live nodes of lots the clone holds forces those lots' rebase at
+// the next cut instead of a whole rebuild (BP 0.32.8: 60 rebuilds of ~170 ms on the sim, each followed by ~25 refused
+// shadows). Until a later batch resyncs, the clone is stale: P4 refuses every acquire ("mat", sub "stale"). After
+// kRpSoftMax soft tries in a row, or a miss on a node of no clone lot, the rebuild as before.
+static volatile LONG g_rpStale;
+static int g_rpSoftRun;  // consumer
+static const int kRpSoftMax = 3;
 // what asked for the next clone rebuild (0.31.4, log only): the source line in replay.cpp, negative for p4clone.cpp
 static volatile LONG g_rpEpochWhy;
 #define RP_NEED_EPOCH() (g_rpEpochWhy = __LINE__, g_rpNeedEpoch = 1)
@@ -1853,7 +1860,8 @@ static void RpRevOld(RpTab& rev, const u8* blk, const u8* live) {
     for (const u8* l = RpP(blk + 0x24); l != blk + 0x24; l = RpP(l)) RpRevOld(rev, RpP(l + 8), RpP(l + 12));
 }
 static LONG g_rpResyncLog;  // first 8 resync failures logged (0.32.1)
-static bool RpMapResync(RpClone* c, const RpBatch* b) {
+// soft / nSoft (0.33.1): the clone lots of the unmatched live nodes (up to 16); *nSoft -1 = a miss no forced lot can fix
+static bool RpMapResync(RpClone* c, const RpBatch* b, u64* soft = NULL, int* nSoft = NULL) {
     u8* m = c->m;
     const DWORD nb = RpD(m + 8), cnt = RpD(m + 0xC);
     const bool same = cnt == b->nOrder;  // else matched dry, to name the first node without a partner (0.32.1)
@@ -1889,6 +1897,8 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
     ok = ok && n == cnt;
     DWORD* nbk = ok && same ? (DWORD*)g_rpMapAlloc(m + 0x1C, NULL, b->mapN * 4 + 4, 0x400000) : NULL;
     if (ok && same && !nbk) ok = false;
+    if (nSoft) *nSoft = same ? 0 : -1;
+    bool miss = false;
     if (ok) {
         if (nbk) memset(nbk, 0, b->mapN * 4), nbk[b->mapN] = 0xFFFFFFFF;
         DWORD tailBucket = 0xFFFFFFFF;
@@ -1912,7 +1922,19 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
                         cf ? (((const RpFpHdr*)(uintptr_t)(*cf - 16))->pad == 1 ? "own block" : "top level") : "", ck ? " in a parent's block" : "",
                         RpTabFind(c->oldLive, t[4]) ? " retired" : (!cf && !ck ? "none" : ""));
                 }
-                break;
+                miss = true;
+                u64 lot = 0;  // the clone lot that holds the node's live Q (0: none)
+                for (int li = 0; t[2] && !lot && li < c->nLots; li++)
+                    for (int j = 0; j < c->lots[li].nQ; j++) if (c->lots[li].liveQ[j] == t[2]) { lot = c->lots[li].key; break; }
+                if (nSoft && *nSoft >= 0) {
+                    int s = 0;
+                    while (s < *nSoft && soft[s] != lot) s++;
+                    if (!lot || (s == *nSoft && *nSoft == 16)) *nSoft = -1;
+                    else if (s == *nSoft) soft[(*nSoft)++] = lot;
+                }
+                if (!nSoft || *nSoft < 0) break;
+                ok = true;  // collect the other misses' lots; the old chains are put back below
+                continue;
             }
             o[k].used = true;
             if (!same) continue;
@@ -1922,6 +1944,7 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
             if (bi == tailBucket) *(DWORD*)(tail + 0x10) = (DWORD)(uintptr_t)nd; else nbk[bi] = (DWORD)(uintptr_t)nd;
             tailBucket = bi, tail = nd;
         }
+        if (miss) ok = false;
         if (ok && !same) {  // every live node matched: the clone has extra ones
             ok = false;
             for (DWORD j = 0; j < n; j++)
@@ -2013,7 +2036,25 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
     if (want.used) RpUnify(c, want);  // FMEs of other lots move to the batch's copies (children matched by their live object)
     RpTabFree(want);
     RpOldGc(c);
-    if (!RpMapResync(c, b)) { RP_NEED_EPOCH(); ts3native_counters.rpDiverge++; }  // the SYNC after it then reports it too
+    u64 soft[16];
+    int nSoft = 0;
+    if (!RpMapResync(c, b, soft, &nSoft)) {  // the SYNC after it then reports a count difference too
+        ts3native_counters.rpDiverge++;
+        if (nSoft > 0 && g_rpSoftRun < kRpSoftMax) {
+            while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+            for (int i = 0; i < nSoft; i++) {
+                int j = 0;
+                while (j < g_rpNForce && g_rpForce[j] != soft[i]) j++;
+                if (j == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = soft[i]; else g_rpForceAll = 1; }
+            }
+            InterlockedExchange(&g_rpRingLock, 0);
+            g_rpStale = 1;
+            g_rpSoftRun++;
+            if (InterlockedIncrement(&g_rpResyncLog) <= 16)
+                Log("snap replay: map resync: %d lot(s) forced to rebase at the next cut (first 0x%08lX%08lX; try %d), no rebuild",
+                    nSoft, (DWORD)(soft[0] >> 32), (DWORD)soft[0], g_rpSoftRun);
+        } else RP_NEED_EPOCH();
+    } else if (g_rpStale) g_rpStale = 0, g_rpSoftRun = 0;  // the whole map matched live again
 }
 static void RpAudit(RpClone* c, const RpAuditRec* a) {
     Ts3nCounters& k = ts3native_counters;
@@ -2103,6 +2144,7 @@ static bool RpApply(const RpRec& r) {
         case RP_EPOCH:
             RpFreeClone(g_rpClone);
             g_rpClone = (RpClone*)r.p;
+            g_rpStale = 0, g_rpSoftRun = 0;
             k.rpLots = g_rpClone->nLots;
             k.rpReady |= 2;
             break;
@@ -2166,25 +2208,36 @@ static DWORD RpLimit() {
     if (h && GetTickCount64() < g_rpHoldUntil && (DWORD)(h - g_rpTail) <= (DWORD)(pub - g_rpTail)) return h;
     return pub;
 }
-static void RpDrainBody(bool lock);
+static bool RpDrainBody(bool lock);
+static volatile LONG g_rpStop;  // tests only
 static void RpDrain(bool lock) {  // exclusive with a P4 clone run (g_rpUse)
-    AcquireSRWLockExclusive(&g_rpUse);
-    // the replay's own ApplyInsert / ApplyRemove on clone Qs enter P1's W1/W2 stubs too: not records (0.32.1; before, each
-    // applied record came back as one on an unknown Q: BP 34,086 skips, a refresh batch at nearly every cut, resync failures)
-    t_rpReplay++;
-    RpDrainBody(lock);
-    t_rpReplay--;
-    ReleaseSRWLockExclusive(&g_rpUse);
+    for (;;) {
+        AcquireSRWLockExclusive(&g_rpUse);
+        g_rpPhase = 1;
+        // the replay's own ApplyInsert / ApplyRemove on clone Qs enter P1's W1/W2 stubs too: not records (0.32.1; before, each
+        // applied record came back as one on an unknown Q: BP 34,086 skips, a refresh batch at nearly every cut, resync failures)
+        t_rpReplay++;
+        const bool busy = RpDrainBody(lock);
+        t_rpReplay--;
+        g_rpPhase = 0;
+        ReleaseSRWLockExclusive(&g_rpUse);
+        if (!busy || g_rpStop) return;
+        Sleep(1);  // the routing lock is busy: wait for it without g_rpUse (0.33.2)
+    }
 }
-static void RpDrainBody(bool lock) {
+// true: stopped because the routing lock was busy (the caller retries without g_rpUse). 0.33.2 (docs/94 §21.15): the
+// consumer only tries +0x918 while it holds g_rpUse; 0.33.1 waited for it there, so a thread that held +0x918 and waited for
+// g_rpUse (P5's acquire inside its job, a worker leaving a job with the lock still held) never got either
+static bool RpDrainBody(bool lock) {
     Ts3nCounters& k = ts3native_counters;
-    static const DWORD kInf = 0xFFFFFFFF;
+    static const DWORD kTry = 0;
     while (g_rpTail != RpLimit()) {
         const u8* world = *g_spWorldSlot;
         LARGE_INTEGER tw, t0;
         QueryPerformanceCounter(&tw);
         void* lk = world ? (void*)(world + 0x918) : NULL;
-        if (lock && (!lk || g_spAcq(lk, NULL, &kInf) <= 0)) return;
+        if (lock && !lk) return false;
+        if (lock && g_spAcq(lk, NULL, &kTry) <= 0) { k.rpLockWaitUs += UsSince(tw); return true; }
         const LONG op = RpOpEnter();  // inside the hold: this thread's tree pool pops are private (pools.cpp)
         k.rpLockWaitUs += UsSince(tw);
         QueryPerformanceCounter(&t0);
@@ -2197,6 +2250,7 @@ static void RpDrainBody(bool lock) {
             }
             while (g_rpTail != RpLimit()) {
                 const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
+                g_rpPhase = 2 | (r.type & 0xFF) << 8;
                 if (!RpApply(r)) { audit = &r; break; }
                 g_rpTail++;
                 if (UsSince(t0) > 1000) break;
@@ -2214,6 +2268,7 @@ static void RpDrainBody(bool lock) {
         Max(&k.rpApplyMaxUs, us);
         RpOpLeave(op);
         if (lock) g_spRel(lk, NULL);
+        g_rpPhase = 1;
         if (audit) {
             if (g_rpClone) RpAudit(g_rpClone, (const RpAuditRec*)audit->p);
             RpAuditFree((RpAuditRec*)audit->p);
@@ -2226,18 +2281,19 @@ static void RpDrainBody(bool lock) {
     }
     if (!g_rpOn && g_rpClone) {  // switched off: drop the clone under the lock
         const u8* world = *g_spWorldSlot;
-        if (!lock || (world && g_spAcq((void*)(world + 0x918), NULL, &kInf) > 0)) {
+        if (!lock || (world && g_spAcq((void*)(world + 0x918), NULL, &kTry) > 0)) {
             const LONG op = RpOpEnter();
             RpFreeClone(g_rpClone);
             RpOpLeave(op);
             g_rpClone = NULL;
             k.rpReady &= ~2;
             if (lock) g_spRel((void*)(world + 0x918), NULL);
-        }
+        } else if (world) return true;
     }
+    return false;
 }
-static volatile LONG g_rpStop;  // tests only
 static DWORD WINAPI RpThread(void*) {
+    g_rpTid = GetCurrentThreadId();
     while (!g_rpStop) {
         WaitForSingleObject(g_rpEvent, 1000);
         RpDrain(true);

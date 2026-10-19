@@ -9,7 +9,10 @@
 //     "start": [x, y, z], "goal": [x, y, z],        request: first start record, game's chosen goal record
 //     "tie": [0, 3],                                 goal indices of the job's tie set (docs/99 §4.1), [] or absent = no tie
 //     "refused": null | "option" | "kind" | "lot" | "epoch" | "<reason>",   set = M4, no copy answer
-//     "stale": false,                                a dirty mark for a lot on the path arrived after the cut = M5
+//     "sub": "busy",                                 ts3native 0.33.1, nover / mat / epoch only: the check that refused (busy, off,
+//                                                    portal, noclone, p3, copy, timeout, stale, passed, replaced, moved, shadow; 0.33.2: queued, lock, held)
+//     "stale": false,                                routing writes landed between the cut and the live plan (ts3native
+//                                                    0.33.2): a mismatch (M1-M3) is then M5, equal answers stay M0
 //     "nr": 0,                                       v2 (docs/94 §17.4 D5): bits of the non-routing writer families that
 //                                                    changed in the window and the plan read (1 physics, 2 terrain swap,
 //                                                    4 destroy, 8 lot index, 16 world events 0x0D-0x10, 32 blend, 64 lock
@@ -32,7 +35,7 @@ type Path = { type: string; obj: string; len: number; o58?: string[]; nodes: Nod
 type Answer = { mType: number; status: number; startIdx: number; goalIdx: number; paths: Path[] };
 export type Rec = {
   v: number; plan: number; ic: string; world: string; search: 'G' | 'R'; epoch?: number; ver?: number;
-  start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; stale?: boolean; nr?: number; m2?: number;
+  start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; sub?: string; stale?: boolean; nr?: number; m2?: number;
   gameUs: number; jobUs: number; game: Answer; copy: Answer | null;
 };
 export type Cls = 'M0' | 'M1' | 'M2' | 'M3' | 'M4' | 'M5';
@@ -53,12 +56,13 @@ export function classify(r: Rec): K {
   const k = classifyCopy(r);
   if (r.nr && (k.cls === 'M1' || k.cls === 'M2' || k.cls === 'M3'))
     return { cls: 'M5', why: [`nr 0x${r.nr.toString(16)} (non-routing writes in the window), would be ${k.cls}`, ...k.why] };
+  if (r.stale && (k.cls === 'M1' || k.cls === 'M2' || k.cls === 'M3'))
+    return { cls: 'M5', why: [`stale (routing writes between the cut and the live plan), would be ${k.cls}`, ...k.why] };
   return k;
 }
 
 function classifyCopy(r: Rec): K {
   if (r.refused || !r.copy) return { cls: 'M4', why: [`refused: ${r.refused ?? 'no copy answer'}`] };
-  if (r.stale) return { cls: 'M5', why: ['stale version'] };
   const g = r.game, c = r.copy;
   if (g.mType !== c.mType || g.status !== c.status) return { cls: 'M3', why: [`mType/status game ${g.mType}/${g.status} copy ${c.mType}/${c.status}`] };
   if (g.mType !== 1) return { cls: 'M0', why: [] };  // same failure code: status only (docs/93 §8)
@@ -156,6 +160,10 @@ export function report(recs: Rec[], first = 10, minCompares = 10000) {
       `${ms(v.gameUs)} (p50 ${v.p.job50}/${v.p.game50} us, p95 ${v.p.job95}/${v.p.game95} us)`);
     out(`  G4 ${v.verdict}${v.reasons.length ? ': ' + v.reasons.join('; ') : ''}`);
   }
+  // M4 by refusal (and its 0.33.1 sub-check), most first: what to raise next for G4's M4 < 5%
+  const m4 = new Map<string, number>();
+  for (const r of recs) if (r.refused || !r.copy) { const key = (r.refused ?? 'no copy') + (r.sub ? '/' + r.sub : ''); m4.set(key, (m4.get(key) ?? 0) + 1); }
+  if (m4.size) out(`M4 by refusal: ${[...m4].sort((a, b) => b[1] - a[1]).map(([k2, v]) => `${k2} ${v}`).join(', ')}`);
   // v3 m2 (docs/94 §22): P5 verify jobs; their copy answer is what Mode=2 takes on the jobs it does not verify
   const m2 = recs.filter(r => r.m2);
   if (m2.length) {
@@ -197,6 +205,7 @@ function selfCheck() {
   assert.equal(cls(rec({ game: ans({ mType: 16, status: 8 }), copy: ans({ mType: 16, status: 8, goalIdx: 4 }) })), 'M0');  // failure: status only
   assert.equal(cls(rec({ refused: 'lot', copy: null })), 'M4');
   assert.equal(cls(rec({ stale: true, copy: ans({ mType: 2 }) })), 'M5');
+  assert.equal(cls(rec({ stale: true })), 'M0');  // stale with equal answers: still a compare
   assert.equal(cls(rec({ copy: ans({ mType: 16, status: 8 }) })), 'M3');
   assert.equal(cls(rec({ copy: ans({ status: 1 }) })), 'M3');
   // goal ties: any member of the tie set is M1 goal-tie; outside the set M2
@@ -262,7 +271,7 @@ function selfCheck() {
   assert.equal(gate('BP', [...many(19), rec({ refused: 'kind', copy: null })], 10).verdict, 'FAIL');   // 1/20 = 5%
   assert.equal(gate('BP', [...many(20), rec({ refused: 'kind', copy: null })], 10).verdict, 'PASS');   // 1/21 < 5%
   assert.equal(gate('BP', many(10, { jobUs: 200 }), 10).verdict, 'FAIL');
-  assert.equal(gate('BP', [...many(10), rec({ stale: true, jobUs: 1e6 })], 10).verdict, 'PASS');      // M5 not a compare
+  assert.equal(gate('BP', [...many(10), rec({ stale: true, jobUs: 1e6, copy: ans({ mType: 2 }) })], 10).verdict, 'PASS');      // M5 not a compare
   // ties counted apart: a goal tie passes; tie sets above 0.5% of compares are OPEN (rule suspect)
   v = gate('BP', [...many(300), rec({ tie: [0, 1], copy: ans({ goalIdx: 1 }) })], 10);
   assert.equal(v.verdict, 'PASS'); assert.equal(v.n.M1, 1); assert.equal(v.goalTie, 1); assert.equal(v.m1NonTie, 0); assert.equal(v.tieSets, 1);

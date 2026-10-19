@@ -31,6 +31,7 @@ static const DWORD kPcEmptyBk = 0x0114C900;  // the shared empty bucket array an
 static const DWORD kPcGridRec = 0x50;    // footprint grid record (chain +0x48) [size inferred, I-94-131]
 static const DWORD kPcHoldMs = 3000;
 static const DWORD kPcWaitMs = 50;
+static const DWORD kPcWaitShadowMs = 250;  // Mode=1: the worker is idle after J_DONE (0.33.1)
 static const DWORD kPcKeyMagic = 0x4B455953;  // "SEYK" in the 16-byte header of our lock-key set copies
 
 struct PcBlocks { void* p[4096]; int n; PcBlocks* next; };
@@ -53,8 +54,15 @@ struct PcCut {
     const u8* liveW;                  // [world+0x960] at the cut (NULL: no world planner, no W')
     u8 wb[kPcWSz];                    // its bytes
     PcWx* wx;
+    LONG pend; ULONGLONG tick;        // pend: a Mode=1 job's cut its shadow has not ended yet (acquire + release, refusal, drop)
 };
-static PcCut g_pcCut;                 // the latest armed cut (sim writes it at cut, the worker reads it after the hold)
+// Two slots (0.33.1, docs/94 §21.14): the next job's START used to replace the cut of a job whose shadow had not acquired yet
+// (409 "epoch" refusals on BP 0.32.8); now the newer cut goes to the other slot and the hold stays on the older one until its
+// shadow ends, then moves on (g_pcHoldNext). Sim writes a slot at cut, the worker reads it after the hold.
+static PcCut g_pcCuts[2];
+static PcCut& g_pcCut = g_pcCuts[0];  // steerro-test K6 fills slot 0 directly
+static DWORD g_pcHoldNext;            // the newer pending cut while the hold is on the older one
+static const DWORD kPcPendMs = 1000;  // an older cut keeps the hold only this long (a job that never reaches its shadow)
 static SRWLOCK g_pcCutLock = SRWLOCK_INIT;
 static PcGrid* g_pcGridLast;          // sim: the last grid copy (shared while P3's grid image is unchanged)
 static PcKeys* g_pcKeysLast;
@@ -96,6 +104,33 @@ static void PcFreeBlocks(PcBlocks* b) {
 static void PcGridRel(PcGrid* g) { if (g && !InterlockedDecrement(&g->refs)) { PcFreeBlocks(g->blk); RpFree(g); } }
 static void PcKeysRel(PcKeys* k) { if (k && !InterlockedDecrement(&k->refs)) { PcFreeBlocks(k->blk); RpTabFree(k->map); RpFree(k); } }
 
+// A grid record's polygon set at +8 (EASTL vector of 16-byte polygons {begin, end, cap, allocator} of 8-byte 2D points; the
+// segment test 0x627780 reads it through PolySet_SegmentIntersects 0x67B190 -> 0x7CDAA0) is owned by the record and freed
+// with it, so a flat record copy points into live memory the sim frees after the cut (0.32.8: C0000005 at 0x7CDAA8 read a
+// polygon {0, garbage} in a clone run; docs/94 §21.14). Both levels deep-copied into the grid's arena (0.33.1).
+static bool PcPolyCopy(PcBlocks*& blk, u8* rec) {
+    const u8* b = RpP(rec + 8);
+    const u8* e = RpP(rec + 0xC);
+    if (!b || e == b) return true;  // empty: never dereferenced (0x67B1E9 compares begin and end first)
+    const DWORD n = (DWORD)(e - b);
+    if (e < b || n % 16 || n > 4096 * 16) return false;
+    u8* nb = (u8*)PcAlloc(blk, n);
+    if (!nb) return false;
+    memcpy(nb, b, n);
+    for (u8* p = nb; p < nb + n; p += 16) {
+        const u8* pb = RpP(p);
+        const u8* pe = RpP(p + 4);
+        const DWORD m = pb && pe > pb ? (DWORD)(pe - pb) : 0;
+        if ((pb && pe < pb) || m % 8 || m > 65536 * 8) return false;
+        u8* np = m ? (u8*)PcAlloc(blk, m) : NULL;
+        if (m && !np) return false;
+        if (m) memcpy(np, pb, m);
+        *(u8**)p = np, *(u8**)(p + 4) = *(u8**)(p + 8) = np ? np + m : NULL;
+    }
+    *(u8**)(rec + 8) = nb, *(u8**)(rec + 0xC) = *(u8**)(rec + 0x10) = nb + n;
+    return true;
+}
+
 // P's footprint grid +0xDC (32-byte cells: buckets +4, count +8, records chained at +0x48), deep-copied in chain order
 static PcGrid* PcGridCopy(const u8* P) {
     PcGrid* g = (PcGrid*)RpAlloc(sizeof(PcGrid));
@@ -129,6 +164,7 @@ static PcGrid* PcGridCopy(const u8* P) {
                     if (!nr) { ok = false; break; }
                     memcpy(nr, r, kPcGridRec);
                     *(DWORD*)(nr + 0x48) = 0;
+                    if (!PcPolyCopy(g->blk, nr)) { ok = false; break; }
                     *link = (DWORD)(uintptr_t)nr;
                     link = (DWORD*)(nr + 0x48);
                 }
@@ -297,9 +333,28 @@ static bool PcSnap(PcCut& c, const u8* world, const u8* P) {
     return ok;
 }
 
+// the job of cut `ver` is done with it (released, refused or dropped): the hold moves to the newer pending cut, if any
+static void PcHoldEnd(DWORD ver) {
+    AcquireSRWLockExclusive(&g_pcCutLock);
+    for (int i = 0; i < 2; i++) if (g_pcCuts[i].ver == ver) g_pcCuts[i].pend = 0;
+    if (g_rpHoldAt == ver) {
+        const DWORD nx = g_pcHoldNext;
+        g_pcHoldNext = 0;
+        if (nx) g_rpHoldUntil = GetTickCount64() + kPcHoldMs;
+        g_rpHoldAt = nx;
+    } else if (g_pcHoldNext == ver) g_pcHoldNext = 0;
+    ReleaseSRWLockExclusive(&g_pcCutLock);
+    if (g_rpThreaded) SetEvent(g_rpEvent);
+}
+static void PcDrop(DWORD ver) { PcHoldEnd(ver); }
+
 static DWORD PcCutFn() {
     Ts3nCounters& k = ts3native_counters;
-    if (!g_rpOn || !g_spOn || AsyncBusy()) { k.snPcRefused[0]++; return 0; }
+    g_pcCutWhy = PS_OFF;
+    if (!g_rpOn || !g_spOn) { k.snPcRefused[0]++; return 0; }
+    // a job queued or running holds or will take +0x918: the cut would wait for it on the sim, and its own lazy writes
+    // (first use, pending updates) would land between this START and its live plan (kept: docs/94 §21.14)
+    if (AsyncBusy()) { g_pcCutWhy = PS_BUSY; k.snPcRefused[0]++; return 0; }
     const u8* world = *g_spWorldSlot;
     const u8* P = world ? RpP(world + 0x95C) : NULL;
     if (!P) { k.snPcRefused[0]++; return 0; }
@@ -313,9 +368,18 @@ static DWORD PcCutFn() {
     g_spLastCut = GetTickCount64();
     const bool cut = SpCut(world, true) && SpTilesAll(g_spCur);  // P3 images (every tile: PcHighCost reads them all) + RpCut
     AcquireSRWLockExclusive(&g_pcCutLock);
-    PcCut& c = g_pcCut;
+    // the slot: not the one the hold is on while its Mode=1 job has not ended its shadow (two slots, 0.33.1)
+    const ULONGLONG now = GetTickCount64();
+    int held = -1;
+    for (int i = 0; i < 2 && k.snP4Mode == 1; i++) {
+        const PcCut& h = g_pcCuts[i];
+        if (h.pend && h.ok && h.ver && h.ver == g_rpHoldAt && now < g_rpHoldUntil && now - h.tick < kPcPendMs) held = i;
+    }
+    PcCut& c = g_pcCuts[held == 0 ? 1 : 0];
+    if (held < 0 && g_rpHoldAt) g_rpHoldAt = 0, g_pcHoldNext = 0;  // an older hold no shadow ends any more
     SpVerRel(c.v);
-    c.v = NULL, c.ok = 0, c.ver = 0;
+    c.v = NULL, c.ok = 0, c.ver = 0, c.pend = 0;
+    g_pcCutWhy = !cut || !g_spCur ? PS_P3 : pend ? PS_PORTAL : !g_rpHave || g_rpNeedEpoch || !g_rpPub ? PS_NOCLONE : PS_COPY;
     if (cut && !pend && g_spCur && g_rpHave && !g_rpNeedEpoch && g_rpPub) {
         c.ok = PcSnap(c, world, P);
         c.active = PcActiveLot();
@@ -337,8 +401,13 @@ static DWORD PcCutFn() {
         if (c.ok) {
             c.v = SpVerRef(g_spCur);
             c.ver = g_rpPub;
-            g_rpHoldUntil = GetTickCount64() + kPcHoldMs;
-            g_rpHoldAt = c.ver;
+            c.pend = 1, c.tick = now;
+            g_pcCutWhy = PS_NONE;
+            if (held >= 0) g_pcHoldNext = c.ver;  // the consumer stays at the older cut until its shadow ends
+            else {
+                g_rpHoldUntil = now + kPcHoldMs;
+                g_rpHoldAt = c.ver;
+            }
         }
     }
     const DWORD ver = c.ok ? c.ver : 0;
@@ -640,31 +709,71 @@ static bool PcWp(PcWork& w, const PcCut& c, u8* cp) {
     return true;
 }
 
-static int PcAcquire(DWORD ver, P4Clone* out) {
+static int PcAcquireBody(DWORD ver, P4Clone* out);
+static int PcAcquire(DWORD ver, P4Clone* out) {  // the worker's phase marker back to the caller's (P5 acquires inside its job)
+    const LONG phase = g_p4Phase;
+    const int r = PcAcquireBody(ver, out);
+    g_p4Phase = phase;
+    return r;
+}
+static int PcAcquireBody(DWORD ver, P4Clone* out) {
     Ts3nCounters& k = ts3native_counters;
     PcWork& w = g_pcWork;
-    if (!g_rpOn || !g_rpHave) { k.snPcRefused[2]++; return P4_AB_MAT; }
-    // the consumer reaches the position (it stops there) and is idle; offline tests drain here
-    const ULONGLONG until = GetTickCount64() + kPcWaitMs;
+    if (!g_rpOn || !g_rpHave) { k.snPcRefused[2]++; g_pcAcqWhy = PS_NOCLONE; PcHoldEnd(ver); return P4_AB_MAT; }
+    // the consumer reaches the position (it stops there) and is idle; offline tests drain here. A shadow (Mode=1) waits up to
+    // kPcWaitShadowMs unless a live job queues meanwhile (0.33.1: 50 ms refused BP shadows while the consumer applied a rebase
+    // batch); a P5 acquire runs inside the live job and keeps 50 ms
+    const ULONGLONG until = GetTickCount64() + (k.snP4Mode == 1 ? kPcWaitShadowMs : kPcWaitMs);
+    g_p4Phase = 3;
     for (;;) {
         if (!g_rpThreaded) RpDrain(false);
         if (g_rpTail == ver) break;
-        if ((DWORD)(ver - g_rpTail) > (DWORD)(g_rpHead - g_rpTail)) { k.snPcRefused[3]++; return P4_AB_EPOCH; }  // passed it
-        if (GetTickCount64() > until) { k.snPcRefused[4]++; return P4_AB_MAT; }
+        if ((DWORD)(ver - g_rpTail) > (DWORD)(g_rpHead - g_rpTail)) {  // passed it
+            k.snPcRefused[3]++, g_pcAcqWhy = PS_PASSED;
+            PcHoldEnd(ver);
+            return P4_AB_EPOCH;
+        }
+        bool queued = false;
+        for (int i = 0; i < kJobs && k.snP4Mode == 1; i++) queued |= g_jobs[i].state == J_QUEUED;
+        if (GetTickCount64() > until || queued) {
+            k.snPcRefused[4]++, g_pcAcqWhy = queued ? PS_QUEUED : PS_TIMEOUT;
+            PcHoldEnd(ver);
+            return P4_AB_MAT;
+        }
         if (g_rpThreaded) SetEvent(g_rpEvent);
         Sleep(0);
     }
-    AcquireSRWLockExclusive(&g_rpUse);
+    // 0.33.2 (docs/94 §21.15): never an unbounded wait here. P5 acquires inside its job with the routing lock held, and a
+    // consumer that waited for that lock while holding g_rpUse made both wait for ever (the 0.33.1 hang shape); both locks are
+    // tried until the same deadline, then the shadow is refused
+    g_p4Phase = 4;
+    while (!TryAcquireSRWLockExclusive(&g_rpUse)) {
+        if (GetTickCount64() > until) { k.snPcRefused[4]++, g_pcAcqWhy = PS_LOCK; PcHoldEnd(ver); return P4_AB_MAT; }
+        Sleep(0);
+    }
     w.held = true;
-    AcquireSRWLockShared(&g_pcCutLock);
-    const PcCut& c = g_pcCut;
+    while (!TryAcquireSRWLockShared(&g_pcCutLock)) {
+        if (GetTickCount64() > until) {
+            w.held = false;
+            ReleaseSRWLockExclusive(&g_rpUse);
+            k.snPcRefused[4]++, g_pcAcqWhy = PS_LOCK;
+            PcHoldEnd(ver);
+            return P4_AB_MAT;
+        }
+        Sleep(0);
+    }
+    const PcCut& c = g_pcCuts[g_pcCuts[1].ver == ver && g_pcCuts[1].ok ? 1 : 0];
     int why = -1;
-    if (g_rpTail != ver || c.ver != ver || !c.ok) why = P4_AB_EPOCH, k.snPcRefused[3]++;
-    else if (c.epoch != g_spEpoch || PcActiveLot() != c.active) why = P4_AB_EPOCH, k.snPcRefused[5]++;  // I-94-87: refuse
-    else if (!g_rpClone || g_rpNeedEpoch) why = P4_AB_MAT, k.snPcRefused[2]++;
+    if (g_rpTail != ver || c.ver != ver || !c.ok) why = P4_AB_EPOCH, k.snPcRefused[3]++, g_pcAcqWhy = PS_REPLACED;
+    else if (c.epoch != g_spEpoch || PcActiveLot() != c.active) why = P4_AB_EPOCH, k.snPcRefused[5]++, g_pcAcqWhy = PS_MOVED;  // I-94-87
+    else if (!g_rpClone || g_rpNeedEpoch) why = P4_AB_MAT, k.snPcRefused[2]++, g_pcAcqWhy = PS_NOCLONE;
+    else if (g_rpStale) why = P4_AB_MAT, k.snPcRefused[7]++, g_pcAcqWhy = PS_STALE;  // a lot the consumer forced is not rebased yet
     else
         for (int i = 0; i < g_rpClone->nLots; i++)  // H20c on the clone itself (what the run reads)
-            if (g_rpClone->lots[i].node && PcPortalPending(RpGraph(g_rpClone->lots[i].node))) { why = P4_AB_MAT, k.snPcPortalPend[1]++; break; }
+            if (g_rpClone->lots[i].node && PcPortalPending(RpGraph(g_rpClone->lots[i].node))) {
+                why = P4_AB_MAT, k.snPcPortalPend[1]++, g_pcAcqWhy = PS_PORTAL;
+                break;
+            }
     if (why < 0) {
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
@@ -711,7 +820,7 @@ static int PcAcquire(DWORD ver, P4Clone* out) {
             }
         } __except (EXCEPTION_EXECUTE_HANDLER) { ok = false; k.snPcFaults++; }
         InterlockedExchangeAdd(&k.snPcMatUs, UsSince(t0));
-        if (!ok) why = P4_AB_MAT, k.snPcRefused[6]++;
+        if (!ok) why = P4_AB_MAT, k.snPcRefused[6]++, g_pcAcqWhy = PS_COPY;
     }
     if (why < 0) {
         PcGridRel(w.grid), SpVerRel(w.v);
@@ -728,8 +837,7 @@ static int PcAcquire(DWORD ver, P4Clone* out) {
     if (why >= 0) {
         w.held = false;
         ReleaseSRWLockExclusive(&g_rpUse);
-        if (g_rpHoldAt == ver) g_rpHoldAt = 0;
-        if (g_rpThreaded) SetEvent(g_rpEvent);
+        PcHoldEnd(ver);
     }
     return why;
 }
@@ -752,10 +860,9 @@ static void PcRelease(const P4Clone* cl, LONG flags, const unsigned __int64* dir
     }
     if (flags & P4REL_DISCARD) { g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1; PcAstarDrop(w); PcWpDrop(w); k.snPcDiscard++; }  // the clone (and W') may hold half-done writes
     else if (flags & P4REL_WRAP) { PcAstarDrop(w); w.fresh = 1; }  // stamps wrapped: a new A* object, fresh stamps
-    if (g_rpHoldAt == cl->ver) g_rpHoldAt = 0;
     w.held = false;
     ReleaseSRWLockExclusive(&g_rpUse);
-    if (g_rpThreaded) SetEvent(g_rpEvent);
+    PcHoldEnd(cl->ver);
 }
 
 // 0.31.4 (docs/94 §21.11): the clone's P is a copy of the live P, so its pending-insert / pending-remove maps P+0x30 / P+0x3C
@@ -777,7 +884,7 @@ static void PcDeferStop(const void* q) {
 static DWORD __fastcall PcQInsHook(void* q, void* edx, void* fp) { PcDeferStop(q); return g_pcQIns(q, edx, fp); }
 static DWORD __fastcall PcQRemHook(void* q, void* edx, DWORD lo, DWORD hi) { PcDeferStop(q); return g_pcQRem(q, edx, lo, hi); }
 
-static const P4CloneProvider kPcProvider = {PcCutFn, PcAcquire, PcRelease};
+static const P4CloneProvider kPcProvider = {PcCutFn, PcAcquire, PcRelease, PcDrop};
 static void PcRegister() {
     if (!g_p4On) return;
     if (!g_rpOn) { Log("route snapshot P4: no clone provider (needs [RouteSnap] Lots=replay): every shadow refused \"clone\""); return; }

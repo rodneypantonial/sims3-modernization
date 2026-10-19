@@ -1609,7 +1609,7 @@ static DWORD WINAPI K8Watch(void*) {
         ExitProcess(3);
     }
 }
-// I-94-302: the planner's search options (stack struct at 0x65E828, ctor 0x652BF0) leave the start / goal lot hub refs +4 / +0x34
+// I-94-322: the planner's search options (stack struct at 0x65E828, ctor 0x652BF0) leave the start / goal lot hub refs +4 / +0x34
 // unset for a start / goal on open ground, and the cost functions compare a hub with +0x34 without testing flag 0x20
 // (RouteCost_Mode1 0x674F7B, Mode3 0x67438C / 0x6745A6, Mode4 0x675989 / 0x6759F0): an answer then depends on the stack an
 // earlier call left. Both runs get a cleared stack below K8Run, so live and copy compare the planner, not two stack histories
@@ -1738,7 +1738,7 @@ static int K8FixRings() {
 // live replay world comes from an arena (RfAlloc) that K8Guard makes no-access with the rest of the live routing data. Lots
 // 0 and 1 sit at world (0, 0) and (64, 64) (64 x 64 m each, lot -> world translation in the transforms g+0xA0 / g+0xE0); the
 // other lots of the table have no world manager lot object (never looked up)
-static u8 g_k8LotObj[2][0x600];
+static __declspec(align(16)) u8 g_k8LotObj[2][0x600];  // 16-aligned: Lot_WorldToLocal2D 0xAB854F reads +0x190 with movaps
 static u8 g_k8Part[0x100];  // a lot's partition object (+0x298): only handed to the room fake
 static u8* __fastcall K8FindLot(void*, void*, DWORD lo, DWORD, DWORD) {
     g_k8Calls[15]++;
@@ -1925,6 +1925,7 @@ static void K8Build(DWORD seed) {
         memset(o, 0, sizeof(g_k8LotObj[l]));
         *(DWORD*)(o + 0x48) = *(DWORD*)g, *(DWORD*)(o + 0x4C) = 0;
         *(u8**)(o + 0x298) = g_k8Part;
+        *(float*)(o + 0x190) = ox, *(float*)(o + 0x198) = oz;  // the lot's world origin x / z, angle +0x1A0 = 0 (0xAB8549)
         g_k8Lots[g_k8NLots++] = K8Lot{o, ox, oz, ox + 64.0f, oz + 64.0f};
     }
     K8LiveW(g_sf.W);
@@ -1959,7 +1960,7 @@ static void K8Cut() {
     if (why >= 0) { printf("K8 FAIL: PcAcquire refused (%d)\n", why); assert(false); }
     g_k6Wc = ((u8*(__fastcall*)(const u8*, void*))(uintptr_t)0x00829C00)(g_pcWork.world, NULL);
     assert(g_k6Wc == g_pcWork.wp && *(u8**)(g_k6Wc + 8) == g_rpClone->p);
-    // I-94-301: every clone lot's two hashes g+0x120 / g+0x140 are private (own bucket arrays and nodes), chains equal to live
+    // I-94-321: every clone lot's two hashes g+0x120 / g+0x140 are private (own bucket arrays and nodes), chains equal to live
     for (int l = 0; l < g_rf.nLots; l++) {
         const u8* lg = g_rf.lots[l] + 0x10;
         const RpLot* cl = RpFindLot(g_rpClone, *(const DWORD*)lg);
@@ -2081,7 +2082,7 @@ static void K8Sweep(int pairs) {
     }
 }
 
-// negative check (I-94-301): the byte copy of a lot hash before 0.33.2, i.e. lot 0's clone graph with the LIVE bucket array
+// negative check (I-94-321): the byte copy of a lot hash before 0.33.4, i.e. lot 0's clone graph with the LIVE bucket array
 // of g+0x120 again; a copy run from lot 0 to open ground (lot exits: LotEdge_WaypointPosition 0x653020) must touch the guarded
 // live arena. The copy is dropped afterwards (the fault left the run half done)
 static long g_k8Neg;
@@ -2104,7 +2105,7 @@ static void K8Negative() {
         assert(!f || hit);  // any other fault is a test bug
     }
     *(DWORD*)(cg + 0x124) = saved;
-    if (!hit) { printf("K8 FAIL (I-94-301 negative): no copy run read lot 0's hash with the live bucket array in place\n"); assert(false); }
+    if (!hit) { printf("K8 FAIL (I-94-321 negative): no copy run read lot 0's hash with the live bucket array in place\n"); assert(false); }
     g_k8Neg++;
 }
 
@@ -3844,8 +3845,8 @@ int main(int argc, char** argv) {
                seedArg, seedArg + 1, g_k8Plans, g_k8Guarded, g_k8Found, g_k8Nodes, g_k8Ret[0], g_k8Ret[4], g_k8Ret[5], g_k8Ret[6], g_k8LotLeg,
                g_k8Water, (int)kinds, g_k8CrossLevel);
         printf("K8 reached: closest waypoints 0x65BB90 %ld (%ld found), lot exit gathers 0x654CC0 %ld (%ld with candidates, %ld "
-               "candidates), world A* 0x676260 %ld (%ld found); %ld lot exits built, %ld cuts; I-94-301: %ld clone lot hashes "
-               "(g+0x120 / g+0x140) private and equal at each cut, %ld negative runs (the byte copy before 0.33.2) read the live hash\n",
+               "candidates), world A* 0x676260 %ld (%ld found); %ld lot exits built, %ld cuts; I-94-321: %ld clone lot hashes "
+               "(g+0x120 / g+0x140) private and equal at each cut, %ld negative runs (the byte copy before 0.33.4) read the live hash\n",
                g_k8Cw[0] + g_k8Cw[1], g_k8Cw[1], g_k8Ga[0] + g_k8Ga[1], g_k8Ga[1], g_k8Ga[2], g_k8As[0] + g_k8As[1], g_k8As[1], (long)g_k8Exits,
                g_k8Cuts, g_k8Hashes, g_k8Neg);
         printf("K8 fakes (world manager, terrain, physics, partition): lot lookups %ld, terrain heights %ld / %ld, sea %ld, ponds %ld, "

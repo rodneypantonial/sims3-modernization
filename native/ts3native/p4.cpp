@@ -30,7 +30,15 @@ struct P4CloneProvider {
     DWORD (*cut)();                            // sim thread, async START: version of the cut (0 = none); §12.4.1 step 1
     int (*acquire)(DWORD ver, P4Clone* out);   // worker, before a clone run: -1 = ok, else a P4_AB_* reason (epoch, mat, ...)
     void (*release)(const P4Clone* c, LONG flags, const unsigned __int64* dirty, int nDirty);  // nDirty -1 = every lot
+    void (*drop)(DWORD ver);                   // worker: the job of cut `ver` ends its shadow without an acquire (0.33.1)
 };
+// refusal detail for the §13 record's "sub" (0.33.1, docs/94 §21.14): which check of the cut, the acquire or the shadow refused
+enum { PS_NONE, PS_BUSY, PS_OFF, PS_PORTAL, PS_NOCLONE, PS_P3, PS_COPY, PS_TIMEOUT, PS_STALE, PS_PASSED, PS_REPLACED, PS_MOVED,
+       PS_SHADOW, PS_QUEUED, PS_LOCK, PS_HELD, PS_N };
+static const char* const kPcSub[PS_N] = {"", "busy", "off", "portal", "noclone", "p3", "copy", "timeout", "stale", "passed",
+                                          "replaced", "moved", "shadow", "queued", "lock", "held"};
+static int g_pcCutWhy;  // sim: the last cut's PS_* (0 = cut made)
+static int g_pcAcqWhy;  // worker: the last acquire's PS_*
 static const P4CloneProvider* g_p4Clone;  // NULL: unavailable (this build)
 // external linkage: unreferenced until P3-B calls it (no C4505)
 void P4SetCloneProvider(const P4CloneProvider* p) {
@@ -45,6 +53,9 @@ static int P4CloneAcquire(DWORD ver, P4Clone* out) {
 }
 static void P4CloneRelease(const P4Clone* c, LONG flags, const unsigned __int64* dirty, int nDirty) {
     if (g_p4Clone) g_p4Clone->release(c, flags, dirty, nDirty);
+}
+static void P4CloneDrop(DWORD ver) {
+    if (g_p4Clone && g_p4Clone->drop && ver) g_p4Clone->drop(ver);
 }
 
 // Hook for the private pools (docs/94 §16.6 P4 note; pools.cpp is a separate build): set these to switch the A*, goal and
@@ -184,7 +195,8 @@ static LONG P4PatchSites(const DWORD* at, u8* t1Tramp) {
 // --- per-job state (one route worker: one job in capture or shadow at a time) ---
 struct P4Path { DWORD type, status; unsigned __int64 obj; float len; int n0, nn; };
 struct P4Node { float x, y, z, seg; DWORD flags; };
-static const int kP4Paths = 16, kP4Nodes = 4096, kP4Doors = 128, kP4Dirty = 64;
+// 0.33.1: 16 paths / 128 doors refused 166 / 1 of 4,001 BP plans ("capture" / "door-over"): every capture refusal had 16 paths
+static const int kP4Paths = 64, kP4Nodes = 4096, kP4Doors = 512, kP4Dirty = 64;
 static const DWORD kP4OptSz = 0x80;  // the route options object (docs/94 §18.7)
 static const int kP4Fam = 9;  // D5 writer families: physics, terrain swap, destroy, lot index rebuild, events 0x0D-0x10, blend, lock keys, display level, portal ICs
 struct P4Ans { bool valid; u8 ok; int out1, out2, nPaths, nNodes; P4Path p[kP4Paths]; P4Node n[kP4Nodes]; };
@@ -192,6 +204,8 @@ struct P4Door { DWORD a[9]; DWORD eax; LONG used; };
 struct P4Job {
     LONG armed, seen;  // armed at START and claimed by the worker; seen = the live Route_PlanLocked was captured
     int kind, abort;   // abort: first P4_AB_* that voids the compare, -1 = none
+    int sub;           // PS_* detail of the refusal (0.33.1)
+    LONG w0; bool stale;  // g_spWrites at the cut; routing writes landed between the cut and the live plan (0.33.2)
     int mode, nAsk;    // AsyncJob::p4 (1 shadow, 2 P5 take, 3 P5 take + verify); P5 door asks of this job's clone run
     DWORD seq, ver, epoch;
     unsigned short x87;
@@ -605,6 +619,7 @@ static u8 P4LivePlan(void* world, void* edx, int* outList, int* starts, int* goa
     t_p4Cap = 0;  // one capture per job; a nested plan is not captured
     P4Job& c = g_p4Job;
     c.seen = 1;
+    c.stale = g_spWrites != c.w0;  // the job holds the routing lock from here: no write lands after this
     c.epoch = (DWORD)g_spEpoch;
     P4NrSnap(c.nr0);
     if (!P4CaptureArgs(c, outList, starts, goals, agent, doPlan, opts, guidLo, guidHi) && c.abort < 0) c.abort = P4_AB_CAPTURE;
@@ -623,11 +638,14 @@ static u8 P4LivePlan(void* world, void* edx, int* outList, int* starts, int* goa
 static void P4OnStart(AsyncJob* j) {
     j->p4 = 0;
     j->p4Ver = 0;
+    j->p4Why = PS_NONE;
     if (!(ts3native_counters.snP4Ready & 1)) return;
     if (ts3native_counters.snP4Mode == 2) { P5OnStart(j); return; }
     if (++g_p4StartN % (DWORD)g_p4Every) return;
     j->p4 = 1;
     j->p4Ver = P4CloneCut();
+    j->p4Why = j->p4Ver ? PS_NONE : g_pcCutWhy;
+    j->p4W = g_spWrites;  // this thread wrote nothing since the cut
     InterlockedIncrement(&ts3native_counters.snShadowArmed);
 }
 
@@ -642,6 +660,8 @@ static void P4LiveBegin(AsyncJob* j) {
     c.mode = j->p4;
     c.nAsk = 0;
     c.abort = -1;
+    c.sub = j->p4Why;
+    c.w0 = j->p4W, c.stale = false;
     c.seq = j->seq;
     c.ver = j->p4Ver;
     c.x87 = j->x87;
@@ -847,14 +867,14 @@ static int P4TieN(const DWORD* starts, const DWORD* goals) {
 // --- compare (docs/94 §13 rules, exact under G) ---
 static bool P4Eq(float a, float b) { return *(const DWORD*)&a == *(const DWORD*)&b; }
 // tieN: P4TieN of the job; a goal index that differs inside the tie set is M1 goal-tie (nothing else compared, §13)
-static int P4Classify(const P4Ans& g, const P4Ans& c, LONG nr, int tieN) {
+static int P4Classify(const P4Ans& g, const P4Ans& c, LONG nr, int tieN, bool stale = false) {
     const int mg = P4MType(g), mc = P4MType(c);
     const DWORD sg = g.nPaths ? g.p[0].status : 0, sc = c.nPaths ? c.p[0].status : 0;
     int cls;
     if (mg != mc || sg != sc) cls = 3;
     else if (mg != 1) cls = 0;
     else if (g.out2 != c.out2 && tieN && g.out2 >= 0 && c.out2 >= 0 && g.out2 < tieN && c.out2 < tieN) {
-        if (!nr) InterlockedIncrement(&ts3native_counters.snM1Tie);  // with nr it is M5 below
+        if (!nr && !stale) InterlockedIncrement(&ts3native_counters.snM1Tie);  // with nr / stale it is M5 below
         cls = 1;
     } else {
         bool m2 = g.out1 != c.out1 || g.out2 != c.out2 || g.nPaths != c.nPaths, m1 = false;
@@ -877,7 +897,8 @@ static int P4Classify(const P4Ans& g, const P4Ans& c, LONG nr, int tieN) {
         }
         cls = m2 ? 2 : m1 ? 1 : 0;
     }
-    return cls && nr ? 5 : cls;  // D5: a mismatch with a non-routing write in the window is time skew (M5)
+    return cls && (nr || stale) ? 5 : cls;  // D5: a mismatch with a non-routing write in the window is time skew (M5); 0.33.2:
+                                             // so is one with routing writes between the cut and the live plan (stale)
 }
 
 // --- the §13 record (v 2: adds `nr`; v 3 (0.33.0): adds `m2`, 1 = a P5 verify job, whose copy answer Mode=2 would take) ---
@@ -941,7 +962,10 @@ static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     for (int i = 0, n = P4TieN(c.starts, c.goals); i < n; i++) P4Put(i ? ",%d" : "%d", i);
     P4Put("],\"refused\":");
     if (refused) P4Put("\"%s\"", refused); else P4Put("null");
-    P4Put(",\"stale\":false,\"nr\":%ld,\"m2\":%d,\"gameUs\":%ld,\"jobUs\":%ld,\"game\":", nr, c.mode >= 2, c.gameUs, c.jobUs);
+    if (refused && c.sub > PS_NONE && c.sub < PS_N && (!strcmp(refused, "nover") || !strcmp(refused, "mat") || !strcmp(refused, "epoch") || !strcmp(refused, "other")))
+        P4Put(",\"sub\":\"%s\"", kPcSub[c.sub]);
+    P4Put(",\"stale\":%s,\"nr\":%ld,\"m2\":%d,\"gameUs\":%ld,\"jobUs\":%ld,\"game\":", c.stale && c.ver ? "true" : "false", nr,
+          c.mode >= 2, c.gameUs, c.jobUs);
     P4PutAns(g_p4Live);
     P4Put(",\"copy\":");
     if (refused) P4Put("null"); else P4PutAns(g_p4Copy);
@@ -954,6 +978,14 @@ static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     else InterlockedIncrement(&k.snJsonlFail);
 }
 
+static volatile LONG g_p4HeldLog;
+static bool P4HoldsRoutingLock() {
+    __try {
+        const u8* w = Readable(g_p4WorldSlot, 4) ? *(const u8* const*)g_p4WorldSlot : NULL;
+        return w && Readable(w + 0x918, sizeof(CRITICAL_SECTION)) &&
+               (DWORD)(uintptr_t)((const CRITICAL_SECTION*)(w + 0x918))->OwningThread == GetCurrentThreadId();
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 // worker, after J_DONE (§12.4.2 step 3)
 static void P4Shadow() {
     P4Job& c = g_p4Job;
@@ -963,18 +995,27 @@ static void P4Shadow() {
     for (int i = 0; i < kJobs; i++)
         if (g_jobs[i].state == J_QUEUED) {  // the shadow never delays a live job's start
             InterlockedIncrement(&k.snShadowBusy);
+            P4CloneDrop(c.ver);
             P4JobFree(c);
             return;
         }
     if (!c.seen) {  // the IC returned before Route_PlanLocked (no goal, early out): nothing to compare, no record
         InterlockedIncrement(&k.snAbort[P4_AB_CAPTURE]);
+        P4CloneDrop(c.ver);
         P4JobFree(c);
         return;
     }
     int why = c.abort;
     InterlockedExchangeAdd(&k.snLiveUs, c.gameUs);
     if (why < 0 && !(k.snP4Ready & 1)) why = P4_AB_OTHER;
-    if (why < 0 && (k.rtClosing || k.rtBusy || c.epoch != (DWORD)g_spEpoch)) why = P4_AB_EPOCH;
+    // 0.33.2 watchdog (docs/94 §21.15): a shadow never runs while this thread still owns the live routing lock (+0x918 is a
+    // CRITICAL_SECTION at +0): the job released its hold before J_DONE, so one left here is a leak, and a shadow that then
+    // waited on the clone would hold the game's lock meanwhile
+    if (why < 0 && P4HoldsRoutingLock()) {
+        why = P4_AB_OTHER, c.sub = PS_HELD;
+        if (InterlockedIncrement(&g_p4HeldLog) <= 8) Log("P4: the worker still holds the routing lock after job %lu: shadow refused", c.seq);
+    }
+    if (why < 0 && (k.rtClosing || k.rtBusy || c.epoch != (DWORD)g_spEpoch)) why = P4_AB_EPOCH, c.sub = PS_SHADOW;
     if (why < 0 && !((g_p4Kinds >> (c.kind & 3)) & 1)) why = P4_AB_UNSUP;
     if (why < 0 && P4Cold()) why = P4_AB_COLD;
     P4Clone cl = {};
@@ -982,15 +1023,18 @@ static void P4Shadow() {
     if (why < 0) {
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
+        g_pcAcqWhy = PS_NONE;
         const int r = P4CloneAcquire(c.ver, &cl);
         InterlockedExchangeAdd(&k.snMatUs, UsSince(t0));
-        if (r >= 0) why = r; else have = true;
-    }
+        if (r >= 0) { why = r; if (g_pcAcqWhy) c.sub = g_pcAcqWhy; } else have = true;
+    } else P4CloneDrop(c.ver);  // refused before the acquire: the hold moves on to the next job's cut
     LONG rel = 0;
     if (have) {
         int head[4];
         P4Head(head, c);
+        g_p4Phase = 5;
         rel = P4RunClone(c, cl, head, false);
+        g_p4Phase = 6;
         if (c.abort >= 0) why = c.abort;
     }
     LONG nr1[kP4Fam];
@@ -999,7 +1043,7 @@ static void P4Shadow() {
     for (int f = 0; f < kP4Fam; f++) if (nr & (1 << f)) InterlockedIncrement(f < 7 ? &k.snNrBits[f] : f == 7 ? &k.snNrBitDl : &k.snNrBitPortal);
     int cls = 4;
     if (why >= 0) InterlockedIncrement(&k.snAbort[why]);
-    else if (g_p4Live.valid && g_p4Copy.valid) cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals));
+    else if (g_p4Live.valid && g_p4Copy.valid) cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals), c.stale);
     InterlockedIncrement(&k.snM[cls]);
     InterlockedIncrement(&k.snShadow);
     P4Record(c, why >= 0 ? kP4Ab[why] : NULL, nr);
