@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.35.2"
+#define TS3NATIVE_VERSION "0.35.4"
 
 typedef unsigned char u8;
 
@@ -1161,8 +1161,11 @@ struct Ts3nCounters {
     LONG oiClone;                    // +0x30F8, options ctor calls zeroed in a clone run ([OptsInit] Enabled=2)
     LONG rpHard[4];                  // +0x30FC, replay map resync misses that rebuilt the clone: 0 no clone lot holds the missed
                                      // node's Q, 1 soft tries used up (kRpSoftMax), 2 entry counts differ or > 16 lots, 3 other
+    // v69 (0.35.4, docs/94 §21.19; offsets assume v68 unused: they move after v68's fields when it merges first)
+    LONG p4Obst;                     // +0x310C, M2/M3 shadow records that carry the obstacle sets (clone and live footprints)
+    LONG p4ObstBusy;                 // +0x3110, of those, live set not read: the one +0x918 try failed
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {67,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {69,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

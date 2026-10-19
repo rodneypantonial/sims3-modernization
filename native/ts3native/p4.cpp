@@ -206,6 +206,7 @@ struct P4Job {
     int kind, abort;   // abort: first P4_AB_* that voids the compare, -1 = none
     int sub;           // PS_* detail of the refusal (0.33.1)
     LONG w0; bool stale;  // g_spWrites at the cut; routing writes landed between the cut and the live plan (0.33.2)
+    LONG wPlan;           // g_spWrites when the live plan began (0.35.4: the obstacle record's liveW)
     int mode, nAsk;    // AsyncJob::p4 (1 shadow, 2 P5 take, 3 P5 take + verify); P5 door asks of this job's clone run
     DWORD seq, ver, epoch;
     unsigned short x87;
@@ -622,7 +623,8 @@ static u8 P4LivePlan(void* world, void* edx, int* outList, int* starts, int* goa
     t_p4Cap = 0;  // one capture per job; a nested plan is not captured
     P4Job& c = g_p4Job;
     c.seen = 1;
-    c.stale = g_spWrites != c.w0;  // the job holds the routing lock from here: no write lands after this
+    c.wPlan = g_spWrites;
+    c.stale = c.wPlan != c.w0;  // the job holds the routing lock from here: no write lands after this
     c.epoch = (DWORD)g_spEpoch;
     P4NrSnap(c.nr0);
     if (!P4CaptureArgs(c, outList, starts, goals, agent, doPlan, opts, guidLo, guidHi) && c.abort < 0) c.abort = P4_AB_CAPTURE;
@@ -954,6 +956,129 @@ static void P4PutAns(const P4Ans& a) {
     }
     P4Put("]}");
 }
+// --- obstacle sets of an M2 / M3 (0.35.4, docs/94 §21.19, I-94-390) ---
+// Every footprint in a planner's map M (P+0x24; nodes key +0, FME +8, next +0x10; FME +8 footprint, +0x10 level/flags) whose
+// polygon cache ([fp+0x38], 0x24-byte levels, valid +0x20, 16-byte polygon records of 8-byte xz points) has a point inside the
+// box round both answers: id (+0x14), class, +0x34 word, FME +0x10, levels, invalid-level mask, a hash of every valid level's
+// points and their xz bounds. Taken from the clone (still held) and from the live map under one +0x918 try, so the next live
+// M2 names the obstacle the two sides disagree on. Off the sim thread; only on a final M2/M3 (rare).
+static const int kP4ObMax = 48;
+struct P4Ob { unsigned __int64 id, h; DWORD vt, f34, fme, lv, inv; float b[4]; };
+struct P4ObSet { int n, more; P4Ob o[kP4ObMax]; };  // more: entries past kP4ObMax; -1 no map, -2 fault in the walk
+static P4ObSet g_p4ObC, g_p4ObL;
+static float g_p4ObBox[4];        // x0, z0, x1, z1
+static int g_p4ObLive;            // 1 read under +0x918, 2 lock busy (no live set), 3 no live world
+static LONG g_p4ObW, g_p4ObUs;    // recorded writes since the live plan began; capture time
+static bool g_p4ObOn;             // the next P4Record carries "obst"
+static bool g_p4ObsOn = true;     // [RouteSnap] ShadowObst (default 1)
+static void P4ObWalk(const u8* world, P4ObSet& s) {  // world: a routing world (planner P at +0x95C)
+    s.n = s.more = 0;
+    const float* bx = g_p4ObBox;
+    __try {
+        const u8* P = world ? RpP(world + 0x95C) : NULL;
+        const u8* M = P ? RpP(P + 0x24) : NULL;
+        const u8* const* lb = M ? (const u8* const*)(uintptr_t)RpD(M + 4) : NULL;
+        if (!lb) { s.more = -1; return; }
+        const DWORD mb = RpD(M + 8);
+        DWORD seen = 0;
+        for (DWORD i = 0; i < mb && i < (1u << 20); i++)
+            for (const u8* nd = lb[i]; nd && ++seen < 400000; nd = RpP(nd + 0x10)) {
+                const u8* f = RpP(nd + 8);
+                const u8* fp = f ? RpP(f + 8) : NULL;
+                const RpCls* c = fp ? RpClass(RpD(fp)) : NULL;
+                if (!c || !c->cache) continue;
+                const DWORD lv = RpLevels(fp);
+                const u8* lc = RpP(fp + 0x38);
+                if (!lc || !lv || lv > 8) continue;
+                P4Ob o = {RpD(fp + 0x14) | (unsigned __int64)RpD(fp + 0x18) << 32, 0xCBF29CE484222325ull, RpD(fp),
+                          c->size > 0x34 ? RpD(fp + 0x34) : 0, RpD(f + 0x10), lv, 0, {1e30f, 1e30f, -1e30f, -1e30f}};
+                for (DWORD l = 0; l < lv; l++) {
+                    const u8* e = lc + l * 0x24;
+                    if (!e[0x20]) { o.inv |= 1u << l; continue; }
+                    const u8* pe = RpP(e + 4);
+                    for (const u8* r = RpP(e); r && r < pe && r < RpP(e) + 16 * 4096; r += 16) {
+                        const float* v = (const float*)RpP(r);
+                        const float* ve = (const float*)RpP(r + 4);
+                        o.h = RpMix(RpMix(o.h, l), (DWORD)(ve - v));
+                        for (int j = 0; v && v + 2 <= ve && j < 4096; v += 2, j++) {
+                            o.h = RpMix(RpMix(o.h, *(const DWORD*)v), *(const DWORD*)(v + 1));
+                            if (v[0] < o.b[0]) o.b[0] = v[0];
+                            if (v[1] < o.b[1]) o.b[1] = v[1];
+                            if (v[0] > o.b[2]) o.b[2] = v[0];
+                            if (v[1] > o.b[3]) o.b[3] = v[1];
+                        }
+                    }
+                }
+                if (o.b[0] > bx[2] || o.b[2] < bx[0] || o.b[1] > bx[3] || o.b[3] < bx[1]) continue;  // no valid point near: skipped
+                bool dup = false;  // the same footprint through several FMEs (lots)
+                for (int j = 0; j < s.n && !dup; j++) dup = s.o[j].id == o.id && s.o[j].h == o.h && s.o[j].vt == o.vt;
+                if (dup) continue;
+                if (s.n == kP4ObMax) { s.more++; continue; }
+                s.o[s.n++] = o;
+            }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { s.more = -2; }
+}
+static void P4ObBoxOf(const P4Ans& a, bool* any) {
+    for (int i = 0; i < a.nNodes; i++) {
+        const P4Node& n = a.n[i];
+        if (!(n.x - n.x == 0) || !(n.z - n.z == 0)) continue;
+        if (!*any || n.x < g_p4ObBox[0]) g_p4ObBox[0] = n.x;
+        if (!*any || n.z < g_p4ObBox[1]) g_p4ObBox[1] = n.z;
+        if (!*any || n.x > g_p4ObBox[2]) g_p4ObBox[2] = n.x;
+        if (!*any || n.z > g_p4ObBox[3]) g_p4ObBox[3] = n.z;
+        *any = true;
+    }
+}
+// worker, P4ShadowRun on a final M2/M3 while the clone is still held; cloneWorld = the clone's routing world (P at +0x95C)
+static void P4ObCapture(const P4Job& c, const void* cloneWorld) {
+    bool any = false;
+    P4ObBoxOf(g_p4Live, &any);
+    P4ObBoxOf(g_p4Copy, &any);
+    if (!any) return;
+    g_p4ObBox[0] -= 1.0f, g_p4ObBox[1] -= 1.0f, g_p4ObBox[2] += 1.0f, g_p4ObBox[3] += 1.0f;  // a footprint's reach past the path
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    P4ObWalk((const u8*)cloneWorld, g_p4ObC);
+    g_p4ObL.n = g_p4ObL.more = 0;
+    g_p4ObLive = 3;
+    const u8* world = g_spWorldSlot ? *g_spWorldSlot : NULL;
+    if (world) {
+        static const DWORD kTry = 0;
+        void* lk = (void*)(world + 0x918);
+        g_p4ObLive = 2;
+        if (g_spAcq(lk, NULL, &kTry) > 0) {  // one try, no wait: a sim holder keeps its lock, the record says "busy"
+            P4ObWalk(world, g_p4ObL);
+            g_spRel(lk, NULL);
+            g_p4ObLive = 1;
+        } else InterlockedIncrement(&ts3native_counters.p4ObstBusy);
+    }
+    g_p4ObW = g_spWrites - c.wPlan;
+    g_p4ObUs = UsSince(t0);
+    g_p4ObOn = true;
+    InterlockedIncrement(&ts3native_counters.p4Obst);
+}
+static void P4PutObSet(const P4ObSet& s) {
+    P4Put("[");
+    for (int i = 0; i < s.n; i++) {
+        const P4Ob& o = s.o[i];
+        P4Put("%s[\"0x%llX\",\"0x%08lX\",%lu,%lu,%lu,%lu,\"0x%016llX\",", i ? "," : "", o.id, o.vt, o.f34, o.fme, o.lv, o.inv, o.h);
+        for (int j = 0; j < 4; j++) { if (j) P4Put(","); P4PutF(o.b[j]); }
+        P4Put("]");
+    }
+    P4Put("]");
+}
+static void P4PutOb() {
+    static const char* const kLive[4] = {"none", "ok", "busy", "noworld"};
+    P4Put(",\"obst\":{\"box\":[");
+    for (int j = 0; j < 4; j++) { if (j) P4Put(","); P4PutF(g_p4ObBox[j]); }
+    P4Put("],\"liveState\":\"%s\",\"liveW\":%ld,\"us\":%ld,\"cloneMore\":%d,\"liveMore\":%d,\"clone\":", kLive[g_p4ObLive & 3], g_p4ObW,
+          g_p4ObUs, g_p4ObC.more, g_p4ObL.more);
+    P4PutObSet(g_p4ObC);
+    P4Put(",\"live\":");
+    P4PutObSet(g_p4ObL);
+    P4Put("}");
+}
+
 static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     g_p4Len = 0;
     P4Put("{\"v\":3,\"plan\":%lu,\"ic\":\"%s\",\"world\":\"%s\",\"search\":\"G\",\"epoch\":%lu,\"ver\":%lu,\"start\":", c.seq,
@@ -972,6 +1097,8 @@ static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     P4PutAns(g_p4Live);
     P4Put(",\"copy\":");
     if (refused) P4Put("null"); else P4PutAns(g_p4Copy);
+    if (g_p4ObOn) P4PutOb();
+    g_p4ObOn = false;
     P4Put("}\n");
     Ts3nCounters& k = ts3native_counters;
     DWORD w = 0;
@@ -1119,6 +1246,7 @@ static bool P4ShadowRun() {
     else if (g_p4Live.valid && g_p4Copy.valid) cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals), c.stale);
     InterlockedIncrement(&k.snM[cls]);
     InterlockedIncrement(&k.snShadow);
+    if (have && (cls == 2 || cls == 3) && g_p4ObsOn) P4ObCapture(c, cl.world);  // before the clone goes back
     P4Record(c, why >= 0 ? kP4Ab[why] : NULL, nr);
     if (have) P4CloneRelease(&cl, rel, c.dirty, c.nDirty);
     if (rel & P4REL_WRAP) g_p4Work.wrap = 0;
@@ -1151,6 +1279,7 @@ static bool ApplyP4(const wchar_t* ini) {
     }
     g_p4Every = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ShadowEvery", 1, ini), 1, 1000);
     g_p4Kinds = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"Kinds", 15, ini), 0, 15);
+    g_p4ObsOn = GetPrivateProfileIntW(L"RouteSnap", L"ShadowObst", 1, ini) != 0;
     wchar_t tag[16];
     GetPrivateProfileStringW(L"RouteSnap", L"ShadowWorld", L"?", tag, 16, ini);
     for (int i = 0; i < 15; i++) {

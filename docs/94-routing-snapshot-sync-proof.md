@@ -2589,6 +2589,50 @@ Park the build as `game-copy/ts3native.asi.snap0352`. `snap-p4.json` BP and IP w
 
 **Effort (hours, Claude):** M2 triage ~1, refusal changes ~1, P3-B diff and counters ~0.75, tests and docs ~1: **~3.75 h**. Left: `snap-p4` BP + IP and `snap-p3b` BP + IP (~13 min each).
 
+### 21.19 In-room M2s made diagnosable: obstacle sets in the record; plan 2337 (0.35.4, counters v69)
+
+> **Changes 2026-10-19:** new subsection (lane C of three parallel lanes; numbered 21.19 so a parallel 21.18 does not clash). Sources: the OptsInit BP shadow file (`snap-p4-optsinit-2026-10-19-bp-snap-p4-optsinit-0731-shadow.jsonl`, plan 2337) and its `-native.json`; a direct-call scan of the Steam 1.67 `TS3W.exe` (`E8`/`E9` targets, capstone around each site); docs/76, 79, 83, 89, §11; our source (`replay.cpp`, `snap.cpp`, `p4clone.cpp`). Code: `p4.cpp` (obstacle capture and record field), `ts3native.cpp` (v69, version), `ts3native.ini` (`ShadowObst`), `selftest.cpp` (`TestP4Obst`, layout asserts), `hitchattr-test.h` / `p5b-test.h` / `p5c-test.h` (size asserts), `tools/probe/agent.js`, `tools/harness/shadow-compare-report.ts`. Ledger docs/51 §128 (I-94-390 to I-94-393). The game was not run.
+
+#### 21.19.1 Writer coverage for in-room obstacles
+
+An in-room search reads footprints through the lot quadtrees and the planner map M. The clone holds a copy of each footprint made when its INS record was taken (polygon caches forced valid first), so a live footprint whose polygons change while it stays inserted is a change the clone never sees.
+
+| Writer of footprint polygons | Callers | Covered by |
+|---|---|---|
+| `Footprint_SetLevelPolygons 0x80F6A0` (W6) | 6 direct sites: `0x831A8D` (new private footprint, then the insert `0x6376D0`), `0x8320E8` and `0x8327B1` (new object footprints in the `UpdateObjectFootprintCore` family, then the insert `0x6376D0` or the park `0x82DC70`), `0x63A0D2`, `0x63A9F0`, `0x63D0EF` (lot build code) | the INS record of the insert that follows (copy made after the polygons are set); lot builds by the cut's signature rebase [verified call sites; the lot-build three inferred from their address range] |
+| footprint `+0xF0` in-place transform `0x80EC30` (W6d) | no direct caller; through the vtable from `0x80E0E0` / `0x80E130` (inside W1 / W2) and `PathPlanner_AddHangingFootprint 0x636BF0` | W1 / W2 (fresh copies of shared footprints at the cut, §16 deviations); `0x636BF0` runs under the insert path [verified: no `E8`/`E9` to `0x80EC30`; vtable callers from docs/data/routing-indirect-sites.csv] |
+| invalidate `+0x18` `0x80E0B0` (W6e), then a lazy refill | no direct caller; vtable callers not resolved (one heuristic site, `0x958643`) | **not recorded** (W6 is not in the ring, §11.6), and the lot audit hash (`RpLotHash`) covers tree shape, entries, class, id and `+0x34`, not polygon points |
+| `UpdateObjectFootprintCore 0x8321F0`, `Footprint_SetEnabled` path `0x833560`, remove leaves | sim and job | leaf hits bump `g_spWrites`, so between the cut and the live plan they make the record `stale` (M5) |
+
+Verdict: **no direct writer moves an inserted obstacle without a record** [verified for the direct callers above]. One path stays open [inferred]: a live cache invalidated and refilled from changed source data (object transform, terrain height) while the footprint stays inserted. Neither the ring nor the 2,852 lot audits of the OptsInit run (0 mismatches) could see it, because the audit hash has no polygon points. Not fixed here: the fix depends on what the next live M2 shows. Options would be a point hash in `RpLotHash` (lane A's file) or recording W6e as a footprint refresh.
+
+#### 21.19.2 Plan 2337 from the data [inferred from node geometry]
+
+Both answers start at (1250.480, 1731.797) and touch the same tangent on the west side of the obstacle, x 1249.797 at z 1732.31-1732.36 (vertex (1249.797, 1732.359) is in both). They differ at both ends. Near the start the copy goes further south (z 1731.743 against 1731.831), and near the goal it goes further out (1250.117, 1733.184 against 1250.190, 1733.053). So the west obstacle agrees, and the copy sees something larger or extra close to the start and the goal. Possible causes: a footprint the live plan no longer has, or one whose live polygons were refilled (§21.19.1 open row). The routing Sim's own footprint is not a candidate: the options' ignore set (`+0x08`) is copied. The record cannot say more. The next occurrence will.
+
+#### 21.19.3 What the record now carries [verified offline]
+
+`[RouteSnap] ShadowObst=1` (default 1). On a **final** M2 or M3 (after the `nr` and `stale` rules, so not on M5), while the clone is still held, `P4ObCapture` on the worker:
+
+1. builds a box around every node of both answers, plus 1 m;
+2. walks map M of the clone planner (`clone world +0x95C`) and the live one, the live map under **one** `+0x918` try (no wait; on a miss `liveState` = `busy` and `p4ObstBusy` counts it);
+3. keeps every cache-class footprint whose valid polygon points reach the box: id `+0x14/+0x18`, vtable, `+0x34` word, FME `+0x10`, level count, invalid-level mask, an FNV hash of every valid level's points, and the xz point bounds. At most 48 per side; `cloneMore` / `liveMore` count the rest (-1 no map, -2 fault in the walk). Entries are deduplicated per footprint;
+4. records `liveW`, the recorded writes since the live plan began (> 0: the live set may be newer than what the live plan saw), and the capture time `us`.
+
+The record stays v3; `"obst"` is an optional key after `"copy"` (~10 KB at most). `shadow-compare-report.ts` prints, under each listed mismatch, the obstacle count per side and every footprint that only one side has or whose points differ, with its xz bounds and invalid levels. Cost: nothing on M0/M1/M4/M5. On an M2/M3 it is one map walk per side on the worker plus a short live `+0x918` hold while the live map is walked (the sim waits at most that long, and only on such a record). Counters v69: `p4Obst`, `p4ObstBusy` (offsets assume v68 unused; they move after v68's fields when v68 merges first).
+
+#### 21.19.4 Checks [offline]
+
+- selftest 3 of 3 ok. `TestP4Obst` on replay-fake.h's world: after a cut, clone and live sets agree (48 footprints in the whole-world box; the fake world reuses ids, so they match by id and hash). One live polygon point moved in place, with no record, shows as that footprint's hash differing. The capture builds the box (nodes 10..12, so 9..13), reads the live set under the fake lock (36 per side) and writes one `"obst"` block. The next record has none. v69 layout asserts. `TestP4` runs with `ShadowObst` off: its fake clone worlds have no planner at `+0x95C`. A first build without that switch faulted reading `+0x95C` of such a world, so the planner read is now inside the walk's `__try` as well. One extra debug-build run hit `TestPcThreaded`'s "M1-M3 = 0" assert once (capture off there; the only shared change is the `wPlan` read). It did not repeat in 4 runs. This is a timing flake of that threaded test [inferred], noted for lane B.
+- `steerro-test` ok (K8 unchanged).
+- `shadow-compare-report.ts --self-check` (only-clone / only-live / differs lines, the busy line, and the block under an M2 in the report); `node --check tools/probe/agent.js`; `check-docs-code`.
+
+#### 21.19.5 Run
+
+No dedicated run. Any `snap-p4` BP run with this build makes the next in-room M2 name its obstacle. Read it with `shadow-compare-report.ts <shadow.jsonl>`. If a footprint differs with `liveW` 0, the open row of §21.19.1 is real: the fix is a polygon refresh record, and the audit hash gets the points. If none differs, the cause is outside the footprints (I-94-393).
+
+**Effort (hours, Claude):** coverage scan ~0.75, capture + record ~0.75, report ~0.25, tests and docs ~0.75: **~2.5 h**. Left: one `snap-p4` BP run (~13 min) that hits an in-room M2.
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).

@@ -26,6 +26,12 @@
 //                  "o58": ["0x5A1F00000001"],                             path options +0x58 id list (docs/93 §4.4)
 //                  "nodes": [[x, y, z, seg, flags, type], ...] } ] }      48-byte node xyz, +0x20, +0x2C; O2 node +0x1C (-1 unknown)
 //   Ids are hex strings (u64). Route cost = sum of path len (route +0xA4 is that sum).
+//   "obst" (optional, ts3native 0.35.4, docs/94 §21.19; only on a final M2/M3, [RouteSnap] ShadowObst=1): the footprints
+//   whose polygon points reach the box round both answers (+1 m), from the clone and from the live map read after the shadow:
+//     { "box": [x0, z0, x1, z1], "liveState": "ok" | "busy" | "noworld", "liveW": n (recorded writes since the live plan
+//       began: > 0 = the live set may be newer than what the live plan saw), "us": n, "cloneMore" / "liveMore": entries past
+//       48 (-1 no map, -2 fault), "clone": [Ob], "live": [Ob] }
+//     Ob = ["0xID", "0xVT", f34, fmeFlags, levels, invalidLevelMask, "0xHASH", x0, z0, x1, z1]   hash of every valid level's points
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -36,8 +42,34 @@ type Answer = { mType: number; status: number; startIdx: number; goalIdx: number
 export type Rec = {
   v: number; plan: number; ic: string; world: string; search: 'G' | 'R'; epoch?: number; ver?: number;
   start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; sub?: string; stale?: boolean; nr?: number; m2?: number;
-  gameUs: number; jobUs: number; game: Answer; copy: Answer | null;
+  gameUs: number; jobUs: number; game: Answer; copy: Answer | null; obst?: Obst;
 };
+type Ob = [string, string, number, number, number, number, string, number, number, number, number];
+export type Obst = { box: number[]; liveState: string; liveW: number; us: number; cloneMore: number; liveMore: number; clone: Ob[]; live: Ob[] };
+
+// the obstacle diff of an M2/M3 record (docs/94 §21.19): footprints only one side has, and footprints whose points differ
+export function obstDiff(o: Obst, max = 8): string[] {
+  const key = (b: Ob) => `${b[0]}/${b[1]}`;
+  const fmt = (b: Ob) => `${b[0]} vt ${b[1]} xz [${b.slice(7).map(v => +(+v).toFixed(3)).join(',')}]` +
+    `${b[5] ? ` invalid levels 0x${b[5].toString(16)}` : ''}`;
+  const live = new Map(o.live.map(b => [key(b), b])), clone = new Map(o.clone.map(b => [key(b), b]));
+  const lines = [`obstacles in box [${o.box.join(',')}]: clone ${o.clone.length}${o.cloneMore ? ` (more ${o.cloneMore})` : ''}, ` +
+    `live ${o.liveState === 'ok' ? o.live.length : o.liveState}${o.liveMore ? ` (more ${o.liveMore})` : ''}, ` +
+    `writes since the live plan ${o.liveW}${o.liveW ? ' (live set may be newer)' : ''}`];
+  if (o.liveState !== 'ok') return lines;
+  const diff: string[] = [];
+  let same = 0;
+  for (const [k, c] of clone) {
+    const l = live.get(k);
+    if (!l) diff.push(`only clone: ${fmt(c)}`);
+    else if (l[6] !== c[6] || l[5] !== c[5]) diff.push(`differs: ${fmt(c)} (clone) vs ${fmt(l)} (live)`);
+    else same++;
+  }
+  for (const [k, l] of live) if (!clone.has(k)) diff.push(`only live: ${fmt(l)}`);
+  lines.push(`  ${same} equal, ${diff.length} differ${diff.length > max ? ` (first ${max})` : ''}`);
+  for (const d of diff.slice(0, max)) lines.push(`  ${d}`);
+  return lines;
+}
 export type Cls = 'M0' | 'M1' | 'M2' | 'M3' | 'M4' | 'M5';
 // M1 sub-kinds (docs/94 §13.1): 'goal' = the job's RNG goal draw picked another member of the tie set; 'path' = an equal-cost
 // alternative route (same result, start, goal, subpaths, end point and route cost within float rounding; other node count or
@@ -188,6 +220,7 @@ export function report(recs: Rec[], first = 10, minCompares = 10000) {
   for (const { r, cls, why } of bad.slice(0, first)) {
     out(`  ${cls} plan ${r.plan} ${r.ic} ${r.world} epoch ${r.epoch ?? '?'} ver ${r.ver ?? '?'} start ${r.start ?? '?'} goal ${r.goal ?? '?'}`);
     for (const w of why) out(`    ${w}`);
+    if (r.obst) for (const w of obstDiff(r.obst)) out(`    ${w}`);
   }
   return { lines, verdicts };
 }
@@ -297,6 +330,16 @@ function selfCheck() {
   assert.match(txt, /G4 PASS/);
   assert.match(txt, /IP \(G\).*M1 = goal-tie 0 \+ path-tie 0 \+ real 1.*\n  G4 FAIL: 2 compares < 10; M3 = 1; M1 \(not a tie\) = 1/);
   assert.match(txt, /M3 plan 8 Replan IP[^\n]*\n    mType\/status game 1\/2 copy 16\/8\n  M1 plan 7[^\n]*\n    path 0 node 1: y -100 vs 0/);
+  // obstacle sets (ts3native 0.35.4): the diff names footprints one side lacks and footprints whose points differ
+  const ob = (id: string, h: string, x = 1): Ob => [id, '0x00FEBBC0', 3, 0, 1, 0, h, x, 2, x + 0.4, 2.4];
+  const obst: Obst = { box: [0, 1, 5, 6], liveState: 'ok', liveW: 0, us: 40, cloneMore: 0, liveMore: 0,
+    clone: [ob('0x1', '0xA'), ob('0x2', '0xB'), ob('0x3', '0xC')], live: [ob('0x1', '0xA'), ob('0x2', '0xD', 1.5), ob('0x4', '0xE')] };
+  const od = obstDiff(obst).join('\n');
+  assert.match(od, /clone 3, live 3, writes since the live plan 0\n  1 equal, 3 differ/);
+  assert.match(od, /differs: 0x2 vt 0x00FEBBC0 xz \[1,2,1.4,2.4\] \(clone\) vs 0x2 vt 0x00FEBBC0 xz \[1.5,2,1.9,2.4\] \(live\)/);
+  assert.match(od, /only clone: 0x3 /); assert.match(od, /only live: 0x4 /);
+  assert.deepEqual(obstDiff({ ...obst, liveState: 'busy', liveW: 2 }), ['obstacles in box [0,1,5,6]: clone 3, live busy, writes since the live plan 2 (live set may be newer)']);
+  assert.match(report([rec({ copy: ans({ goalIdx: 1 }), obst })], 5, 1).lines.join('\n'), /M2 plan 1[^\n]*\n    goal[^\n]*\n    obstacles in box/);
   console.log('shadow-compare-report self-check ok');
 }
 
