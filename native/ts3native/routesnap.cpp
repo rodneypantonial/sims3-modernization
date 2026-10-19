@@ -512,6 +512,7 @@ static void InstallLotRemoveGuard(const wchar_t* ini) {
     void* t = InstallDetour("LotRouting_RemoveObjectFootprints (lot-0 guard)", 0x00635700, kPro, sizeof(kPro), (void*)LrGuardHook);
     if (t) g_lrOrig = (LrRemoveFn)t;
 }
+static volatile LONG g_snWorldStopLog;
 // slot = the return-address slot at the hooked instruction (a function entry or a call)
 static void __cdecl SnEnter(int i, DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
@@ -519,7 +520,15 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
     if (t_rpReplay) return;  // the replay consumer replaying on its clone (replay.cpp RpDrain)
     if (t_snapRun) {  // P4 clone run (docs/94 §12.4.3): no counting; a writer leaf makes its lot worker-dirty, an event trips
         if (i == SN_WEV) P4Abort(P4_AB_EVENT);
-        else if (s.leaf != SL_SRC && i != SN_FPEN) {
+        // I-94-231 (docs/94 §21.13.1): the world-level writers edit containers the working copy holds as byte copies: P's
+        // hanging-footprint index P+0xEC (live nodes), G's highCostFootprints tree G+0x7D0 (live nodes, EA-freed by 0x670510),
+        // and our RpAlloc'd grid, blockedNodeMap and group hash (EA-freed on erase or rehash). None is in the clone run's
+        // closure except the unpin of pending portal removes, which the acquire refuses (H20c): stop the run (D4) if one comes
+        else if (s.leaf == SL_REMOVELOT || s.leaf == SL_APPLYLOT || s.leaf == SL_GRIDADD || s.leaf == SL_GRIDREMOVE ||
+                 s.leaf == SL_HIGHCOST || s.leaf == SL_MARKREMOVE || s.leaf == SL_GBUILD) {
+            if (InterlockedIncrement(&g_snWorldStopLog) <= 8) Log("P4: %s in a clone run (byte-copied world containers): run stopped", s.name);
+            P4Lazy();
+        } else if (s.leaf != SL_SRC && i != SN_FPEN) {
             unsigned __int64 key = 0;
             const bool known = s.leaf != SL_GBUILD && s.leaf != SL_BLEND && SnLot(s, slot, &key);
             P4WorkerDirty(known, key);
