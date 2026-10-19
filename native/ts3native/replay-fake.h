@@ -436,6 +436,21 @@ static void RfRem(u8* q, const u8* fp, bool signal) {
     if (signal && !g_rfHooked) SnEnter(1, s);
     g_rpRem(q, NULL, s[1], s[2]);
 }
+// every footprint with an FME on q removed from q (through W2): a Q the game drops (replaced, lot removed) leaves no map
+// node behind [inferred from BP 0.32.1: a clone that kept such nodes had 6 entries more than live at every SYNC]
+static void RfRemAll(u8* q) {
+    for (int guard = 0;; guard++) {
+        assert(guard < 100000);  // a node RfRem cannot remove
+        const u8* fp = NULL;
+        u8* m = g_rf.m;
+        const DWORD nb = *(DWORD*)(m + 8);
+        for (DWORD i = 0; nb > 1 && i < nb && !fp; i++)
+            for (const u8* nd = (const u8*)(uintptr_t)(*(DWORD**)(m + 4))[i]; nd && !fp; nd = RpP(nd + 0x10))
+                if (RpP(nd + 8) && RpP(RpP(nd + 8) + 0xC) == q) fp = RpP(RpP(nd + 8) + 8);
+        if (!fp) return;
+        RfRem(q, fp, true);
+    }
+}
 static void RfStep() {
     const int lot = (int)RfRnd(g_rf.nLots);
     u8* q = RfQOf(lot, RfRnd(4));
@@ -459,7 +474,7 @@ static void RfStep() {
             u8** qv = *(u8***)(g + 0x74);
             const u64 key = *(DWORD*)g;
             u8* old = qv[0];
-            for (int i = 0; i < g_rf.nFps; i++) RfRem(old, g_rf.fps[i], true);  // the old tree's entries go with it (through W2)
+            RfRemAll(old);  // the old tree's entries go with it (through W2)
             qv[0] = NULL;
             s = RfSlot();  // RfRem reused the slot buffer
             s[1] = *(DWORD*)g, s[2] = 0, s[3] = 0, s[4] = 1;
@@ -480,7 +495,7 @@ static void RfStep() {
                 u8* gone = g_rf.lots[lot];
                 u8** qv = *(u8***)(gone + 0x10 + 0x74);
                 for (u8** qp = qv; qp < *(u8***)(gone + 0x10 + 0x78); qp++)
-                    for (int i = 0; i < g_rf.nFps; i++) RfRem(*qp, g_rf.fps[i], true);
+                    RfRemAll(*qp);
                 g_rf.lots[lot] = g_rf.lots[--g_rf.nLots];
             } else if (g_rf.nLots < 16) g_rf.lots[g_rf.nLots++] = RfLot(g_rf.nextKey++);
             RfRelink();

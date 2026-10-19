@@ -6520,6 +6520,43 @@ static void TestSnapReplay() {
         g_rpAuditLots = 0;
         RfTeardown();
         assert(g_rpBytes == 0 && k.rpFps == 0);
+        // (i) 0.32.4 (BP on 0.32.1: 5 lot mismatches, resync "no clone partner" on child FMEs): a parent in two lots' Qs,
+        // removed from one, its child replaced by a new object with another key (as 0x807400 does), inserted again; the
+        // other lot's FMEs keep the old block alive, and the replayed insert must use the new child list
+        {
+            RfSetup(20);
+            const HANDLE savedLogI = g_log;
+            g_log = GetStdHandle(STD_OUTPUT_HANDLE);
+            RfCut();
+            const LONG mis2 = k.rpMis, dv2 = k.rpDiverge, ep2 = k.rpEpochs;
+            u8* par = g_rf.fps[0];
+            u8* qa = RfQOf(0, 0);
+            u8* qb = RfQOf(1, 0);
+            RfIns(qa, par, 0, true), RfIns(qb, par, 0, true);
+            RfCut();
+            RfRem(qa, par, true);
+            u8* ln = *(u8**)(par + 0x24);
+            u8* nch = RfFootprint(~*(DWORD*)(par + 0x14) ^ 0x10);
+            *(DWORD*)(nch + 0x18) = ~*(DWORD*)(par + 0x18);
+            *(u8**)(ln + 8) = nch;
+            RfIns(qa, par, 0, true);
+            RfCut();
+            RfCut();  // audits every lot after the insert
+            if (k.rpMis != mis2 || k.rpDiverge != dv2 || k.rpEpochs != ep2)
+                printf("changed child list: %ld mismatches, %ld divergences, %ld rebuilds\n", k.rpMis - mis2, k.rpDiverge - dv2, k.rpEpochs - ep2);
+            assert(k.rpMis == mis2 && k.rpDiverge == dv2 && k.rpEpochs == ep2);
+            for (int i = 0; i < 300; i++) {
+                RfStep();
+                if (RfRnd(5) == 0) RfCut();
+                if (k.rpMis != mis2) printf("changed child list, step %d op %lu lot %d: mismatch\n", i, g_rfOp, g_rfOpLot);
+                assert(k.rpMis == mis2);
+            }
+            g_log = savedLogI;
+            RfCut();
+            assert(k.rpMis == mis2 && k.rpDiverge == dv2 && k.rpEpochs == ep2);
+            RfTeardown();
+            assert(g_rpBytes == 0 && k.rpFps == 0);
+        }
         // (h) 0.32.1: the stand-ins behind a P1 stub, as the patched entries are in the game, so the consumer's own applies on
         // clone Qs reach the recorder too; the replay counters must equal those of the same steps without the stub
         LONG cnt[2][14];
