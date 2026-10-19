@@ -395,6 +395,8 @@ struct RpClone {
     RpLot* lots; int nLots, capLots;
     RpTab fps;   // live footprint -> clone footprint block (top level; a block holds its children)
     RpTab kids;  // live child footprint -> its clone inside the parent's block (children are inserted by their parent)
+    RpTab old;   // replaced blocks some FMEs still hold (a dropped child's): freed by the GC at no reference, or with the clone
+    RpTab oldLive;  // the live footprints those blocks copy (a fresh copy of one of them unifies the FMEs)
     u64 ex[64]; int nEx;  // lots left out at the build (a footprint the copy refuses, e.g. an unknown class): rpExclLots
     PlSeen seen;          // the game's pool objects at the build (pools.cpp): a change drops this clone at the drain
 };
@@ -773,9 +775,11 @@ static void RpFreeClone(RpClone* c) {  // caller holds +0x918 (the clone's write
     for (int i = 0; i < c->nLots; i++) RpLotFree(&c->lots[i]);
     g_rpMassFree = true;  // every block goes: no unpin into a parent freed before its child
     for (DWORD i = 0; i < c->fps.cap; i++) if (c->fps.k[i] > 1) RpFpFree((u8*)(uintptr_t)c->fps.v[i]);
+    for (DWORD i = 0; i < c->old.cap; i++) if (c->old.k[i] > 1) RpFpFree((u8*)(uintptr_t)c->old.k[i]);
     g_rpMassFree = false;
     RpTabFree(c->fps);
     RpTabFree(c->kids);
+    RpTabFree(c->old), RpTabFree(c->oldLive);
     RpFree(c->lots), RpFree(c->lotBk), RpFree(c->dummyQ), RpFree(c->m), RpFree(c->p), RpFree(c);
 }
 static void RpCtxDone(RpCtx& x) { RpTabFree(x.qMap); RpTabFree(x.fmeMap); RpTabFree(x.fps); RpTabFree(x.kids); RpTabFree(x.exQ); RpTabFree(x.bad); }
@@ -1615,42 +1619,104 @@ static RpLot* RpFindLot(RpClone* c, u64 key) {
     return NULL;
 }
 // the clone footprint for a live one: the one FMEs still hold, else the record's copy (registered)
-static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
-    DWORD* v = RpTabFind(c->fps, (DWORD)(uintptr_t)live);
-    u8* old = v ? (u8*)(uintptr_t)*v : NULL;
-    if (old && RpFpRefs(old) > 0) { RpFpFree(fresh); return old; }
-    if (!fresh) return NULL;
-    if (old) { RpKids(c->kids, old, false); RpFpFree(old); }
-    if (!RpTabPut(c->fps, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)fresh)) { RpFpFree(fresh); return NULL; }
-    RpKids(c->kids, fresh, true);
-    return fresh;
+static bool RpSameKids(const u8* a, const u8* b);
+static void RpRepin(RpClone* c, u8* old, u8* fresh);
+static void RpRevOld(RpTab& rev, const u8* blk, const u8* live);
+// live -> its copy, for blk and its children (list node +12 names the live child)
+static void RpWant(RpTab& want, u8* blk, DWORD live) {
+    RpTabPut(want, live, (DWORD)(uintptr_t)blk);
+    if (!RpHasList(blk)) return;
+    for (u8* l = *(u8**)(blk + 0x24); l != blk + 0x24; l = *(u8**)l) RpWant(want, *(u8**)(l + 8), *(DWORD*)(l + 12));
 }
-// old -> fresh for every clone FME (the fresh copy is the live footprint at the cut: counters the clone missed while a
-// lot was stale are right again); children by list position
-static void RpFpPairs(RpTab& t, u8* a, u8* b) {
-    RpTabPut(t, (DWORD)(uintptr_t)a, (DWORD)(uintptr_t)b);
-    if (!RpHasList(a) || !RpHasList(b)) return;
-    u8* la = *(u8**)(a + 0x24);
-    u8* lb = *(u8**)(b + 0x24);
-    for (; la != a + 0x24 && lb != b + 0x24; la = *(u8**)la, lb = *(u8**)lb) RpFpPairs(t, *(u8**)(la + 8), *(u8**)(lb + 8));
-    if (la != a + 0x24 || lb != b + 0x24) RP_NEED_EPOCH();  // a different child list: rebuild
+// replaced blocks (c->old) and the live footprints they copy (c->oldLive); freed once no FME holds them
+static void RpOldLiveAdd(RpTab& t, const u8* blk, DWORD live) {
+    RpTabPut(t, live, 1);
+    if (!RpHasList(blk)) return;
+    for (const u8* l = RpP(blk + 0x24); l != blk + 0x24; l = RpP(l)) RpOldLiveAdd(t, RpP(l + 8), RpD(l + 12));
 }
-static void RpFpSwap(RpClone* c, u8* old, u8* fresh) {
-    RpTab t = {};
-    RpFpPairs(t, old, fresh);
+static void RpOldGc(RpClone* c) {
+    if (!c->old.used) return;
+    bool freed = false;
+    for (DWORD i = 0; i < c->old.cap; i++)
+        if (c->old.k[i] > 1 && RpFpRefs((u8*)(uintptr_t)c->old.k[i]) <= 0) {
+            RpFpFree((u8*)(uintptr_t)c->old.k[i]);
+            c->old.k[i] = 1;
+            freed = true;
+            ts3native_counters.rpGcFreed++;
+        }
+    if (!freed) return;
+    RpTabFree(c->oldLive);
+    for (DWORD i = 0; i < c->old.cap; i++)
+        if (c->old.k[i] > 1) RpOldLiveAdd(c->oldLive, (const u8*)(uintptr_t)c->old.k[i], (DWORD)(uintptr_t)((const RpFpHdr*)(uintptr_t)(c->old.k[i] - 16))->live);
+}
+// old leaves the tables (its own-block children move to fresh) and waits in c->old until no FME holds it
+static void RpRetire(RpClone* c, u8* old, u8* fresh) {
+    RpRepin(c, old, fresh);
+    RpKids(c->kids, old, false);
+    RpTabPut(c->old, (DWORD)(uintptr_t)old, 1);
+    RpOldLiveAdd(c->oldLive, old, (DWORD)(uintptr_t)((const RpFpHdr*)(old - 16))->live);
+}
+// every clone FME on another copy of a live footprint in want moves to want's copy: one clone object per live footprint,
+// as the game has one (0.32.4; 0.32.1 kept the old block for FMEs of other lots, so a later insert with a changed child list,
+// or a child seen again on its own, gave the clone two copies whose insert counters then differed)
+static void RpUnify(RpClone* c, const RpTab& want) {
+    RpTab rev = {};
+    for (DWORD i = 0; i < c->fps.cap; i++) if (c->fps.k[i] > 1) RpTabPut(rev, c->fps.v[i], c->fps.k[i]);
+    for (DWORD i = 0; i < c->kids.cap; i++) if (c->kids.k[i] > 1) RpTabPut(rev, c->kids.v[i], c->kids.k[i]);
+    for (DWORD i = 0; i < c->old.cap; i++)
+        if (c->old.k[i] > 1) RpRevOld(rev, (const u8*)(uintptr_t)c->old.k[i], ((const RpFpHdr*)(uintptr_t)(c->old.k[i] - 16))->live);
     u8* m = c->m;
     DWORD* bk = (DWORD*)RpP(m + 4);
     const DWORD nb = RpD(m + 8);
     for (DWORD i = 0; nb > 1 && i < nb; i++)
         for (u8* nd = (u8*)(uintptr_t)bk[i]; nd; nd = RpP(nd + 0x10)) {
             u8* f = RpP(nd + 8);
-            DWORD* v = f ? RpTabFind(t, RpD(f + 8)) : NULL;
-            if (!v) continue;
-            u8* to = (u8*)(uintptr_t)*v;
-            (*(LONG*)(RpP(f + 8) + 8))--, (*(LONG*)(to + 8))++;
-            *(u8**)(f + 8) = to;
+            u8* x = f ? RpP(f + 8) : NULL;
+            const DWORD* lv = x ? RpTabFind(rev, (DWORD)(uintptr_t)x) : NULL;
+            const DWORD* to = lv ? RpTabFind(want, *lv) : NULL;
+            if (!to || (u8*)(uintptr_t)*to == x) continue;
+            (*(LONG*)(x + 8))--, (*(LONG*)((u8*)(uintptr_t)*to + 8))++;
+            *(u8**)(f + 8) = (u8*)(uintptr_t)*to;
         }
-    RpTabFree(t);
+    RpTabFree(rev);
+}
+static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
+    DWORD* v = RpTabFind(c->fps, (DWORD)(uintptr_t)live);
+    u8* old = v ? (u8*)(uintptr_t)*v : NULL;
+    // other FMEs still hold the old copy: reuse it, unless the live children changed since (0.32.4: BP lot audits found the
+    // replayed insert putting the old children in, and the map resync found their FMEs without a live partner)
+    if (old && RpFpRefs(old) > 0 && (!fresh || RpSameKids(old, fresh))) { RpFpFree(fresh); return old; }
+    if (!fresh) return NULL;
+    bool unify = old && RpFpRefs(old) > 0;
+    if (old) RpRetire(c, old, fresh);
+    if (!RpTabPut(c->fps, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)fresh)) { RpFpFree(fresh); return NULL; }
+    RpKids(c->kids, fresh, true);
+    RpTab want = {};
+    RpWant(want, fresh, (DWORD)(uintptr_t)live);
+    for (DWORD i = 0; !unify && c->oldLive.used && i < want.cap; i++) unify = want.k[i] > 1 && RpTabFind(c->oldLive, want.k[i]);
+    if (unify) RpUnify(c, want);
+    RpTabFree(want);
+    RpOldGc(c);
+    return fresh;
+}
+// same live children in the same order, at every depth
+static bool RpSameKids(const u8* a, const u8* b) {
+    if (RpHasList(a) != RpHasList(b)) return false;
+    if (!RpHasList(a)) return true;
+    const u8* la = RpP(a + 0x24);
+    const u8* lb = RpP(b + 0x24);
+    for (; la != a + 0x24 && lb != b + 0x24; la = RpP(la), lb = RpP(lb))
+        if (RpD(la + 12) != RpD(lb + 12) || !RpSameKids(RpP(la + 8), RpP(lb + 8))) return false;
+    return la == a + 0x24 && lb == b + 0x24;
+}
+// own-block children (RpFpCopyChild) whose parent is old: re-pointed to fresh, the pin moved with them
+static void RpRepin(RpClone* c, u8* old, u8* fresh) {
+    for (DWORD i = 0; i < c->fps.cap; i++) {
+        u8* ch = c->fps.k[i] > 1 ? (u8*)(uintptr_t)c->fps.v[i] : NULL;
+        if (!ch || ((RpFpHdr*)(ch - 16))->pad != 1 || *(u8**)(ch + 0xC) != old) continue;
+        (*(LONG*)(old + 8))--, (*(LONG*)(fresh + 8))++;
+        *(u8**)(ch + 0xC) = fresh;
+    }
 }
 static void RpGc(RpClone* c) {
     for (DWORD i = 0; i < c->fps.cap; i++)
@@ -1660,9 +1726,16 @@ static void RpGc(RpClone* c) {
             c->fps.k[i] = 1;
             ts3native_counters.rpGcFreed++;
         }
+    RpOldGc(c);
 }
 // re-chain the clone's map in the live order of the batch (bucket count, chains, policy); false = a node had no partner
 struct RpOrd { DWORD t[5]; u8* node; int next; bool used; };
+// a replaced block and its children in the clone -> live table (their FMEs still name the live objects)
+static void RpRevOld(RpTab& rev, const u8* blk, const u8* live) {
+    RpTabPut(rev, (DWORD)(uintptr_t)blk, (DWORD)(uintptr_t)live);
+    if (!RpHasList(blk)) return;
+    for (const u8* l = RpP(blk + 0x24); l != blk + 0x24; l = RpP(l)) RpRevOld(rev, RpP(l + 8), RpP(l + 12));
+}
 static LONG g_rpResyncLog;  // first 8 resync failures logged (0.32.1)
 static bool RpMapResync(RpClone* c, const RpBatch* b) {
     u8* m = c->m;
@@ -1676,6 +1749,7 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
     RpTab rev = {}, lq = {}, heads = {};
     for (DWORD i = 0; i < c->fps.cap; i++) if (c->fps.k[i] > 1) RpTabPut(rev, c->fps.v[i], c->fps.k[i]);
     for (DWORD i = 0; i < c->kids.cap; i++) if (c->kids.k[i] > 1) RpTabPut(rev, c->kids.v[i], c->kids.k[i]);
+    for (DWORD i = 0; i < c->old.cap; i++) if (c->old.k[i] > 1) RpRevOld(rev, (const u8*)(uintptr_t)c->old.k[i], ((const RpFpHdr*)(uintptr_t)(c->old.k[i] - 16))->live);
     for (int i = 0; i < c->nLots; i++) for (int j = 0; j < c->lots[i].nQ; j++) if (c->lots[i].q[j]) RpTabPut(lq, (DWORD)(uintptr_t)c->lots[i].q[j], c->lots[i].liveQ[j]);
     RpOrd* o = (RpOrd*)RpAlloc((cnt + 1) * sizeof(RpOrd));
     bool ok = o != NULL;
@@ -1748,29 +1822,14 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
     return ok;
 }
 static void RpApplyBatch(RpClone* c, RpBatch* b) {
-    // an old Q of a rebased lot that the lot no longer holds (replaced) may still be the Q of live FMEs: their map nodes stay,
-    // their FMEs move to the dummy Q, as the clone build keeps FMEs on a Q no lot holds (0.32.1; before, the drop lost them and
-    // the map resync after the batch failed on the count, then the clone was rebuilt)
-    RpTab qs = {}, gone = {};
+    // every clone node on the rebased lots' old Qs goes; the batch brings the lots' nodes at the cut. 0.32.1 kept nodes on a
+    // replaced Q (dummy Q): on BP the game had dropped them, so the clone held 6 more entries than live at each SYNC (0.32.4)
+    RpTab qs = {};
     for (int i = 0; i < b->n; i++)
         if (RpLot* old = RpFindLot(c, b->lots[i].key))
-            for (int j = 0; j < old->nQ; j++) {
-                if (!old->q[j]) continue;
-                // a removed lot's Qs count as gone too: the removes the game made before the cut were applied as records, so
-                // what is still on them is still in the live map
-                bool kept = false;
-                for (int k = 0; !b->lots[i].removed && !kept && k < b->lots[i].lot.nQ; k++) kept = b->lots[i].lot.liveQ[k] == old->liveQ[j];
-                RpTabPut(kept ? qs : gone, (DWORD)(uintptr_t)old->q[j], 1);
-            }
+            for (int j = 0; j < old->nQ; j++) if (old->q[j]) RpTabPut(qs, (DWORD)(uintptr_t)old->q[j], 1);
     RpMapDrop(c, qs);
-    if (gone.used && c->dummyQ) {
-        const DWORD nb = RpD(c->m + 8);
-        const DWORD* bk = (const DWORD*)RpP(c->m + 4);
-        for (DWORD i = 0; nb > 1 && i < nb; i++)
-            for (const u8* nd = (const u8*)(uintptr_t)bk[i]; nd; nd = RpP(nd + 0x10))
-                if (u8* f = RpP(nd + 8)) if (RpTabFind(gone, RpD(f + 0xC))) *(u8**)(f + 0xC) = c->dummyQ;
-    }
-    RpTabFree(qs), RpTabFree(gone);
+    RpTabFree(qs);
     for (int i = 0; i < b->n; i++) {
         if (RpLot* old = RpFindLot(c, b->lots[i].key)) {
             RpTableUnlink(c, old);
@@ -1815,21 +1874,21 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
         *(u8**)(ch + 0xC) = (u8*)(uintptr_t)*nv;
     }
     // footprints: the batch's copies (live at the cut) replace the clone's; FMEs of other lots move over to them
+    RpTab want = {};
     for (DWORD i = 0; i < b->fps.cap; i++) {
         if (b->fps.k[i] <= 1) continue;
         const DWORD live = b->fps.k[i];
         u8* fresh = (u8*)(uintptr_t)b->fps.v[i];
         b->fps.k[i] = 1;
         DWORD* v = RpTabFind(c->fps, live);
-        u8* old = v ? (u8*)(uintptr_t)*v : NULL;
-        if (old) {
-            if (RpFpRefs(old) > 0) RpFpSwap(c, old, fresh);
-            RpKids(c->kids, old, false);
-            if (RpFpRefs(old) <= 0) RpFpFree(old); else ts3native_counters.rpOrphanFme++;  // shortcut: held by an orphan FME, kept
-        }
+        if (u8* old = v ? (u8*)(uintptr_t)*v : NULL) RpRetire(c, old, fresh);
         if (!RpTabPut(c->fps, live, (DWORD)(uintptr_t)fresh)) { RP_NEED_EPOCH(); continue; }
         RpKids(c->kids, fresh, true);
+        RpWant(want, fresh, live);
     }
+    if (want.used) RpUnify(c, want);  // FMEs of other lots move to the batch's copies (children matched by their live object)
+    RpTabFree(want);
+    RpOldGc(c);
     if (!RpMapResync(c, b)) { RP_NEED_EPOCH(); ts3native_counters.rpDiverge++; }  // the SYNC after it then reports it too
 }
 static void RpAudit(RpClone* c, const RpAuditRec* a) {

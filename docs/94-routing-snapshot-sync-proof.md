@@ -1742,6 +1742,60 @@ Shortcut: later records on such an orphaned live Q are still skipped as "Q not i
 
 **Effort (hours, Claude with Rodney):** ~1.5 h (log reading, the stub loop, offline reproduction of the resync failure, fixes, tests, docs). Left: one 10-min run.
 
+### 16.13 P3-B on 0.32.1: lot mismatches, child FMEs without a partner (0.32.4)
+
+> **Changes 2026-10-19:** new subsection. Live run of `bp-snap-p3b` on 0.32.1 (log of 2026-10-19 10:27), the causes, the 0.32.4 fixes and offline tests. Ledger: docs/51 §112 (I-94-240 to I-94-244). 0.32.4 was not run in game; counters unchanged (v54).
+
+**Live result (BP, 10 min)** [verified, report + log]:
+- **Fixed by 0.32.1:** "Q not in the clone" 0 (was 34k), 244 rebase batches (was 1,543), sim cost 14.9 ms/s (was 39.8).
+- **New:** 5 lot mismatches in 906 lot audits; the clone has fewer tree entries than live (for example 15,956 against 16,032).
+- **Still:** 198 builds and 200 divergences.
+  - 189 rebuilds come from the map resync after a batch, with equal counts but a live node with no clone partner. Every logged one is a child FME: `+0x10` = `0x600` (the child-insert flag), key = ~ the parent's key, footprint = the child.
+  - The SYNC divergences show the clone holding 6 entries more than live.
+- **Records:** 23,331 records applied to a stale lot.
+
+**Cause 1, one live footprint, two clone copies [verified offline; whether BP hit it is inferred].**
+- **When it happens:** an insert record brings a fresh copy of the footprint. When FMEs in other lots still held the old copy, `RpFpUse` kept the old one and dropped the record's copy, even when the parent's child list had changed since.
+- **Effect on the audit:** the replayed insert then put the old children into the Q, not the live ones. That is the audit difference.
+- **Effect on the resync:** the live child FMEs had no clone partner. That is the resync failure.
+- **Batches had the same flaw:** they paired old and fresh children by list position and asked for a rebuild when the lists differed.
+- **Offline reproduction, selftest (i):** a parent is in two lots, is removed from one, gets a new child object with another key, and is inserted again. Once the swap was in, a child copied both inside an old block and again on its own still left two copies whose insert counters drifted apart.
+
+**Cause 2, the 0.32.1 orphaned-Q keep was wrong [verified from the log].**
+- **What 0.32.1 did:** it kept map nodes on Qs a rebased lot no longer holds (§16.12).
+- **What BP shows:** the SYNC lines (clone 126,828 against live 126,822, the same +6 every time) show the game had removed those nodes.
+- **Why selftest (c) failed instead:** the fake world's lot removal and Q replacement removed only its own footprint list, not every FME on the dropped Q.
+
+**Fix (0.32.4)** [offline]:
+
+| Part | Change |
+|---|---|
+| Rebase apply | back to dropping every clone node on the rebased lot's old Qs |
+| One copy per live footprint | when a fresh copy replaces an old one, in an insert whose old copy has a different child list, or in a batch, the old block is retired (`c->old`, with the live footprints it copies in `c->oldLive`). Every clone FME on any copy of a live footprint that the fresh block holds, top level or child (matched by the live child, list node `+12`), moves to the fresh copy (`RpUnify`, one map walk per batch or per such insert). The same happens when a fresh copy names a footprint that a retired block still copies. A retired block is freed when no FME holds it, or with the clone. The resync's clone-to-live table includes retired blocks. |
+| Insert with the same children | unchanged: the old copy is reused (no map walk) |
+| Fake world | dropping a Q (replaced level Q, removed lot) removes every FME on it through W2 (`RfRemAll`) |
+
+**"Applied to a stale lot" (23,331)** [code reading]:
+- **What it is:** these records were applied as usual. The counter only marks records that reached a lot between its STALE record and its rebase batch.
+- **Why they are correct:** the batch then replaces the lot with its state at the cut, which already contains them.
+- **Why the number is high:** it scales with STALE events times the records per cut interval. I made no change; with fewer rebuilds it should fall.
+
+**Checks [offline]:**
+- **selftest (i):** changed child list, then 300 random steps: 0 mismatches, 0 divergences, 0 rebuilds, memory back to 0.
+- **selftest (c):** 0 divergences and 0 rebuilds with the fake world's Q drop fixed.
+- **selftest (h):** hooked-stub counters equal; 0 divergences.
+- **steerro-test K1 seeds 1-2 and 2-3 x 3000:** 17,399 / 16,605 lot audits, clone equal to live at every cut, no K3/K6 WARNING.
+- **Other checks:** `hook-sites.ts --check` (446, 0 not in docs/68), `snap-audit-report.ts --self-check`, `selftest ok`.
+
+**Expected on the next run [inferred]:**
+- 0 lot mismatches.
+- No resync failures on child FMEs.
+- The SYNC count matches.
+- About one build per load.
+- Batches cost one extra map walk each (already the case for the resync).
+
+**Effort (hours, Claude with Rodney):** ~2 h. Left: one 10-min run.
+
 ### 18.7 Door replay key and capture checks (2026-10-18)
 
 > **Changes 2026-10-18:** new subsection of §18 (P4 part A; §18.1 to §18.6 come with the P4 part A commit `4879cba`). Static only: capstone over `game-copy/bin/TS3W.exe` (Steam 1.67) and a read of `p4.cpp` at `4879cba`. No game run, no code change. Answers §18.5 risk 1 (I-94-103) and checks I-94-100 to I-94-102. Ledger: docs/51 §78 (I-94-140 to I-94-147).
