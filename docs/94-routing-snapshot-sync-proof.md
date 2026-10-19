@@ -1992,6 +1992,8 @@ Built 2026-10-19, offline only; not run in the game. Code: `native/ts3native/sna
 
 ### 21.12 Who else can hit the `0x63576A` walk: the guard on every build (0.31.5)
 
+> **Decision 2026-10-19 (Rodney):** keep `[LotRemoveGuard] Enabled=1` on by default as insurance against the game's own `0x63576A` walk, in the release build and in every test build from 0.31.5 on.
+
 > **Changes 2026-10-19:** new subsection. Static only (capstone 5 on `game-copy/bin/TS3W.exe`, Steam 1.67; direct-call closures, no vtable or register-indirect calls), our source, offline tests; the game was not run. Ledger: docs/51 §105 (I-94-207 to I-94-211). Crash row: docs/67 §6.
 
 The 0.31.4 guard (§21.11) lives in the `[RouteSnap]` stub, so builds without `[RouteSnap]` had none. This subsection asks whether those builds can reach the crash.
