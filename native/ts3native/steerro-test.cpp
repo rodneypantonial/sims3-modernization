@@ -1296,7 +1296,7 @@ static void K6Cut() {
     c.v = SpVerRef(g_spCur), c.epoch = g_spEpoch, c.active = PcActiveLot(), c.grid = NULL, c.keys = NULL;
     c.ver = ++g_rpPub, c.ok = 1;
     // the replay side PcAcquire expects: the consumer at the position, the clone (no lots: the world search reads none)
-    g_rpOn = 1, g_rpHave = true, g_rpThreaded = true, g_rpNeedEpoch = 0, g_rpTail = g_rpHead = c.ver;
+    g_rpOn = 1, g_rpHave = true, g_rpThreaded = true, g_rpNeedEpoch = 0, g_rpBad = 0, g_rpTail = g_rpHead = c.ver;
     if (!g_k6Clone.p) g_k6Clone.p = (u8*)A(0x110);
     g_rpClone = &g_k6Clone;
     K6Guard(true);

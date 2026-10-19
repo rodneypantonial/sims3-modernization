@@ -552,7 +552,7 @@ static void RfSetup(DWORD seed, bool game = false) {
     g_spAcq = RfAcq, g_spRel = (SpRelFn)RfRel;
     g_spLot = &kSpLotReplay;
     g_spOn = 1;
-    g_rpOn = 1, g_rpThreaded = false, g_rpAuditEvery = 1, g_rpAuditLots = 0, g_rpLogMis = 4, g_rpHave = false, g_rpNeedEpoch = 0;
+    g_rpOn = 1, g_rpThreaded = false, g_rpAuditEvery = 1, g_rpAuditLots = 0, g_rpLogMis = 4, g_rpHave = false, g_rpNeedEpoch = 0, g_rpBad = 0;
     if (!g_rpRing) g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     g_rpHead = g_rpTail = g_rpPub = 0;
 }

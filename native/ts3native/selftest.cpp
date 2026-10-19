@@ -7395,6 +7395,24 @@ static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
     r = PcRunJob(0, list, s, g, opts);  // lot 0 forced into this cut's batch: the map resyncs, the clone answers again
     assert(g_rpRepinScans == repin0);  // 0.34.1: a batch never walks every clone footprint per replaced one (the long holds)
     assert(strstr(r, "\"refused\":null") && k.snM[0] == m0 + 1 && !g_rpStale && k.rpEpochs == ep && k.rpDiverge == dv + 1);
+    {  // 0.35.3 (docs/94 §21.18): a consumer miss before a queued EPOCH marks the clone bad and asks no rebuild; P4 refuses it
+        const DWORD at0 = g_rpEpochAt;  // g_rpTail is left alone (a consumer thread may read it)
+        const LONG old0 = k.rpOldAsk, bad0 = k.p4AcqBad, ref0 = k.snPcRefused[2];
+        t_rpReplay++;
+        g_rpEpochAt = g_rpTail + 5;  // an EPOCH at tail + 4: the record being applied is older
+        RP_NEED_EPOCH();
+        assert(!g_rpNeedEpoch && g_rpBad && k.rpOldAsk == old0 + 1);
+        g_rpEpochAt = g_rpTail;  // the record is after the last EPOCH: the newest clone missed it, rebuild as before
+        RP_NEED_EPOCH();
+        assert(g_rpNeedEpoch && k.rpOldAsk == old0 + 1);
+        t_rpReplay--;
+        g_rpEpochAt = at0, g_rpNeedEpoch = 0;
+        r = PcRunJob(0, list, s, g, opts);  // the rebuild ask is gone (a later cut built it), the clone is still bad
+        assert(strstr(r, "\"sub\":\"noclone\"") && k.p4AcqBad == bad0 + 1 && k.snPcRefused[2] == ref0 + 1);
+        g_rpBad = 0;
+        r = PcRunJob(0, list, s, g, opts);
+        assert(strstr(r, "\"refused\":null"));
+    }
     k.snP4Mode = mode;
     printf("P4 0.33.1: two cut slots (older hold kept until its shadow ends, dropped shadows move it on, stale holds replaced); "
            "soft map resync (lot forced, clone stale, no rebuild, next cut compares M0)\n");
@@ -8181,12 +8199,13 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3139 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3141 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3139 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3141 * 4,
                   "counters v67 layout (docs/registry.md)");
-    assert(k.version == 67);
+    static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
+    assert(k.version == 68);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;

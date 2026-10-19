@@ -983,7 +983,21 @@ static int g_rpSoftRun;  // consumer
 static const int kRpSoftMax = 3;
 // what asked for the next clone rebuild (0.31.4, log only): the source line in replay.cpp, negative for p4clone.cpp
 static volatile LONG g_rpEpochWhy;
-#define RP_NEED_EPOCH() (g_rpEpochWhy = __LINE__, g_rpNeedEpoch = 1)
+// 0.35.3 (docs/94 §21.18): the clone the consumer applies to missed a record; P4 refuses acquires until an EPOCH replaces it
+// (consumer and P4 discard set it, the consumer's EPOCH clears it). Before, a later cut's rebuild cleared g_rpNeedEpoch and a
+// shadow of an older cut ran on the missed clone
+static volatile LONG g_rpBad;
+// a consumer miss on a clone that a newer EPOCH already replaces (the sim built it after these records) asks no rebuild: it
+// only marks that clone bad. Before, each such miss (consumer lag behind a rebuild) asked a second rebuild and the cuts until
+// the consumer applied the first EPOCH were refused "nover"/"noclone" (BP 0.34.4: rebuilds in pairs, bursts of up to 25)
+static void RpAskEpoch(LONG line) {
+    if (t_rpReplay) {
+        g_rpBad = 1;
+        if ((LONG)(g_rpEpochAt - 1 - g_rpTail) > 0) { InterlockedIncrement(&ts3native_counters.rpOldAsk); return; }
+    }
+    g_rpEpochWhy = line, g_rpNeedEpoch = 1;
+}
+#define RP_NEED_EPOCH() RpAskEpoch(__LINE__)
 #define RP_REBUILD(w) (g_rpEpochWhy = __LINE__, RpEpoch(w))
 static HANDLE g_rpEvent, g_rpThread;
 static bool g_rpThreaded = true;  // selftest drains on its own thread
@@ -2153,7 +2167,7 @@ static bool RpApply(const RpRec& r) {
         case RP_EPOCH:
             RpFreeClone(g_rpClone);
             g_rpClone = (RpClone*)r.p;
-            g_rpStale = 0, g_rpSoftRun = 0;
+            g_rpStale = 0, g_rpSoftRun = 0, g_rpBad = 0;
             k.rpLots = g_rpClone->nLots;
             k.rpReady |= 2;
             break;

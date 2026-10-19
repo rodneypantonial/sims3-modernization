@@ -808,7 +808,10 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
     int why = -1;
     if (g_rpTail != ver || c.ver != ver || !c.ok) why = P4_AB_EPOCH, k.snPcRefused[3]++, g_pcAcqWhy = PS_REPLACED;
     else if (c.epoch != g_spEpoch || PcActiveLot() != c.active) why = P4_AB_EPOCH, k.snPcRefused[5]++, g_pcAcqWhy = PS_MOVED;  // I-94-87
-    else if (!g_rpClone || g_rpNeedEpoch) why = P4_AB_MAT, k.snPcRefused[2]++, g_pcAcqWhy = PS_NOCLONE;
+    else if (!g_rpClone || g_rpNeedEpoch || g_rpBad) {  // g_rpBad alone: a rebuild cleared the ask, its EPOCH is after this cut
+        why = P4_AB_MAT, k.snPcRefused[2]++, g_pcAcqWhy = PS_NOCLONE;
+        if (g_rpClone && !g_rpNeedEpoch) k.p4AcqBad++;
+    }
     else if (g_rpStale) why = P4_AB_MAT, k.snPcRefused[7]++, g_pcAcqWhy = PS_STALE;  // a lot the consumer forced is not rebased yet
     else
         for (int i = 0; i < g_rpClone->nLots; i++)  // H20c on the clone itself (what the run reads)
@@ -900,7 +903,7 @@ static void PcRelease(const P4Clone* cl, LONG flags, const unsigned __int64* dir
         InterlockedExchange(&g_rpRingLock, 0);
         k.snPcDirtyLots += nDirty < 0 ? 1 : nDirty;
     }
-    if (flags & P4REL_DISCARD) { g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1; PcAstarDrop(w); PcWpDrop(w); k.snPcDiscard++; }  // the clone (and W') may hold half-done writes
+    if (flags & P4REL_DISCARD) { g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1, g_rpBad = 1; PcAstarDrop(w); PcWpDrop(w); k.snPcDiscard++; }  // the clone (and W') may hold half-done writes
     else if (flags & P4REL_WRAP) { PcAstarDrop(w); w.fresh = 1; }  // stamps wrapped: a new A* object, fresh stamps
     w.held = false;
     ReleaseSRWLockExclusive(&g_rpUse);

@@ -1895,3 +1895,14 @@ Same columns as §3. Sources: the `snap-p4` BP shadow files of 2026-10-19 (0.31.
 | I-94-384 | 94 §21.17.4 | The P3-B cut cost rise (BP 30.7, IP 22.1 ms/s on 0.34.3) is 2-5x more clone rebuilds from map resync failures (BP 9 to 49, IP 4 to 21), each 165-277 ms in a sim cut, with the same miss (child `0xFEBF90`, "clone copy: none"); the per-rebuild path is unchanged | `rpHard[4]` on the next `snap-p3b` pair | `bp-snap-p3b`, `ip-snap-p3b` | one `rpHard` branch dominates | - | verified (logs: counts); cause inferred |
 | I-94-385 | 94 §21.17.4 | 0.34.3's batch child re-pointing pass gives the same parents as the per-footprint `RpRepin` it replaced (keyed by the parent's live object, which also covers retired copies) | source read; selftest forced-lot batch | selftest | lot audits 0 mismatches (live: 0 in 818 / 936) | - | verified (our source) |
 | I-94-386 | 94 §21.17.1 | `[OptsInit] Enabled=2` leaves the game's own plans as they are (zeroing only under `t_snapRun`) | K8 Enabled=2 pass: 0 plans differ, zeroings counted only on the copy side | steerro-test | as stated | - | verified (offline) |
+
+## 127. Additions 2026-10-19 (docs/94 §21.18: the refusals 0.35.2 left, lane B; 0.35.3)
+
+Same columns as §3. Sources: `snap-p4` BP 0744 and IP 0757 on 0.34.4 (shadow files and logs), our source (`replay.cpp`, `p4clone.cpp`). Nothing of 0.35.3 was run in game. Ids start at 395 (387-394 left to the parallel lanes).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-395 | 94 §21.18.2 | Most BP `nover`/`noclone` refusals are cuts while a second rebuild ask is put off: consumer misses on a clone a queued EPOCH already replaces | `snap-p4` BP on 0.35.3: `rpOldAsk` > 0, `nover`/`noclone` near 0, `rpEpochs` down vs 0.34.4 | `snap-p4.json` | as stated | - | open (inferred; source path verified, rebuild pairs in the 0.34.4 log) |
+| I-94-396 | 94 §21.18.2 | A clone built by a cut after a consumer miss holds every record before its EPOCH, so a miss on the older clone needs no rebuild | source read (`RpEpochBody` builds from live under `+0x918` at the cut; records before it are older writes); live: no new M1-M3 and audits clean after skipped asks | selftest; `snap-p4.json` | 0 audit mismatches, M1-M3 unchanged | - | verified (source), live open |
+| I-94-397 | 94 §21.18.3 | Before 0.35.3 a shadow could run on a clone that missed a record: a later cut's rebuild cleared `g_rpNeedEpoch` while the consumer still held the old clone at the shadow's cut | source read; selftest acquire on a bad clone with no ask | selftest | refused `noclone`, `p4AcqBad` counts it live | - | verified (source, offline) |
+| I-94-398 | 94 §21.18.1 | `mat`/`stale` stays a true refusal (the clone differs from live on forced lots until their rebase cut); `mat`/`lock` is covered by 0.35.2's 900 ms deadline | source read | - | `mat`/`lock` 0 on 0.35.2+ | - | verified (source) |
