@@ -17,6 +17,12 @@
 // shortcut: the thunks stay installed for the whole session (they serve the live globals while no clone run is armed); the
 // §12.2.3 uninstall at world close is not built, add it when an unload or a Mode switch at run time is wanted.
 
+// P5 ([RouteSnap] Mode=2, p5.cpp; docs/94 §19, §22): the job's Route_PlanLocked takes the clone run's answer
+static void P5OnStart(struct AsyncJob* j);
+static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts, int* out1,
+                 int* out2, DWORD guidLo, DWORD guidHi);
+static void ApplyP5(const wchar_t* ini);
+
 // --- the clone provider interface (P3-B) ---
 struct P4Clone { void* world; DWORD ver; DWORD epoch; LONG fresh; };  // fresh: every node stamp was reset to 0 (materialised)
 enum { P4REL_WRAP = 1, P4REL_DISCARD = 2 };
@@ -186,6 +192,7 @@ struct P4Door { DWORD a[9]; DWORD eax; LONG used; };
 struct P4Job {
     LONG armed, seen;  // armed at START and claimed by the worker; seen = the live Route_PlanLocked was captured
     int kind, abort;   // abort: first P4_AB_* that voids the compare, -1 = none
+    int mode, nAsk;    // AsyncJob::p4 (1 shadow, 2 P5 take, 3 P5 take + verify); P5 door asks of this job's clone run
     DWORD seq, ver, epoch;
     unsigned short x87;
     unsigned int mxcsr;
@@ -304,15 +311,17 @@ static void P4NrEnter() {
 }
 
 static const LONG kP4ArmWaitUs = 250000;
-// worker: select the copy for this thread, then wait for in-flight non-routing writers (D2). false: one stayed past the limit
-static bool P4Arm(SnapCtx* ctx) {
+// worker: select the copy for this thread, then wait for in-flight non-routing writers (D2). false: one stayed past the limit.
+// waitNr false (P5, a clone run inside the job): every D2 writer waits for the running job after its D2 entry (RtWaitJob, or
+// the gate's +0x918 wait the worker holds), so one in flight cannot write before the job ends and waiting would only stall
+static bool P4Arm(SnapCtx* ctx, bool waitNr = true) {
     t_snapRun = 1;
     g_snapCtx = ctx;
     InterlockedExchange(&g_snapRunTid, (LONG)GetCurrentThreadId());
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     bool ok = true;
-    while (InterlockedCompareExchange(&g_snNrIn, 0, 0)) {
+    while (waitNr && InterlockedCompareExchange(&g_snNrIn, 0, 0)) {
         if (UsSince(t0) > kP4ArmWaitUs) { ok = false; break; }
         Sleep(0);
     }
@@ -371,6 +380,27 @@ static void P4DoorKey(const DWORD* args, DWORD* key) {
 static int __cdecl P4DoorEnter(DWORD* slot) {
     Ts3nCounters& k = ts3native_counters;
     P4Job& c = g_p4Job;
+    if (t_snapRun && c.mode >= 2) {
+        // P5 (docs/94 §19.1 (b), §22.2): the game's own chain answers. The ask runs outside the clone run (selection off, pools
+        // back to the game's), so its managed call is proxied to the sim thread as in any A10 job (ForCaller) and a plan
+        // nested in that call plans on the live world; the clone run re-arms after it
+        SnapCtx* ctx = (SnapCtx*)g_snapCtx;
+        const LONG read = t_p4Read;
+        if (g_p4PoolsLeaveJob) g_p4PoolsLeaveJob();
+        P4Disarm();
+        t_p4Read = 0;
+        LARGE_INTEGER t0;
+        QueryPerformanceCounter(&t0);
+        const DWORD r = ((P4DoorFn)g_p4DoorJmp)(slot[1], slot[2], slot[3], slot[4], slot[5], slot[6], slot[7], slot[8], slot[9]);
+        InterlockedExchangeAdd(&k.m2DoorWaitUs, UsSince(t0));
+        InterlockedIncrement(&k.m2DoorAsk);
+        c.nAsk++;
+        P4Arm(ctx, false);
+        if (g_p4PoolsEnterJob) g_p4PoolsEnterJob();
+        t_p4Read = read;
+        g_p4DoorAns = r;
+        return 1;
+    }
     if (t_snapRun) {
         DWORD key[9];
         P4DoorKey(slot + 1, key);
@@ -578,6 +608,7 @@ static u8 P4LivePlan(void* world, void* edx, int* outList, int* starts, int* goa
     c.epoch = (DWORD)g_spEpoch;
     P4NrSnap(c.nr0);
     if (!P4CaptureArgs(c, outList, starts, goals, agent, doPlan, opts, guidLo, guidHi) && c.abort < 0) c.abort = P4_AB_CAPTURE;
+    if (c.mode >= 2) return P5Plan(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     t_p4DoorRec = 1;
@@ -593,6 +624,7 @@ static void P4OnStart(AsyncJob* j) {
     j->p4 = 0;
     j->p4Ver = 0;
     if (!(ts3native_counters.snP4Ready & 1)) return;
+    if (ts3native_counters.snP4Mode == 2) { P5OnStart(j); return; }
     if (++g_p4StartN % (DWORD)g_p4Every) return;
     j->p4 = 1;
     j->p4Ver = P4CloneCut();
@@ -607,6 +639,8 @@ static void P4LiveBegin(AsyncJob* j) {
     c.armed = 1;
     c.seen = 0;
     c.kind = j->kind;
+    c.mode = j->p4;
+    c.nAsk = 0;
     c.abort = -1;
     c.seq = j->seq;
     c.ver = j->p4Ver;
@@ -716,17 +750,22 @@ static int P4EaHeapUnlock() {
     return n;
 }
 
-// one clone run; sets g_p4Copy or an abort reason. Returns P4REL_* flags for the provider.
-static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
+// a private out-list head laid out like route+0xE0 (I-94-67): empty, with the live head's allocator words
+static void P4Head(int* head, const P4Job& c) {
+    head[0] = head[1] = (int)(uintptr_t)head;
+    head[2] = (int)c.outTail[0];
+    head[3] = (int)c.outTail[1];
+}
+// one clone run into `head` (P4Head); sets g_p4Copy or an abort reason. Returns P4REL_* flags for the provider. keep: a
+// clean run leaves its paths in `head` for the caller (P5 takes or frees them); else they are released here
+static LONG P4RunClone(P4Job& c, const P4Clone& cl, int* head, bool keep) {
     Ts3nCounters& k = ts3native_counters;
     P4WorkerInit();
     if (cl.fresh) { g_p4Work.stamp = 0; g_p4Work.wrap = 0; }
     SnapCtx ctx = {cl.world, &g_p4Work, &g_p4Worker};
-    int head[4] = {0, 0, (int)c.outTail[0], (int)c.outTail[1]};  // a private list head laid out like route+0xE0 (I-94-67)
-    head[0] = head[1] = (int)(uintptr_t)head;
     P4Run r = {cl.world, head, &c, -1, -1, 0, 0, 0};
     t_p4Read = P4R_ON;
-    if (!P4Arm(&ctx)) {
+    if (!P4Arm(&ctx, c.mode < 2)) {
         P4Disarm();
         t_p4Read = 0;
         if (c.abort < 0) c.abort = P4_AB_NRBUSY;
@@ -772,7 +811,7 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl) {
         return P4REL_DISCARD;
     }
     if (!P4CaptureAnswerRaw(head, r.ok, r.out1, r.out2, &g_p4Copy) && c.abort < 0) c.abort = P4_AB_CAPTURE;
-    if (!P4FreeList(head)) Log("P4: private path list of plan %lu not released (fault while releasing)", c.seq);
+    if (!keep && !P4FreeList(head)) Log("P4: private path list of plan %lu not released (fault while releasing)", c.seq);
     LONG unused = 0;
     for (int i = 0; i < c.nDoors; i++) unused += !c.doors[i].used;
     if (unused && c.abort < 0) InterlockedExchangeAdd(&k.snDoorUnused, unused);
@@ -841,7 +880,7 @@ static int P4Classify(const P4Ans& g, const P4Ans& c, LONG nr, int tieN) {
     return cls && nr ? 5 : cls;  // D5: a mismatch with a non-routing write in the window is time skew (M5)
 }
 
-// --- the §13 record (v 2: adds `nr`) ---
+// --- the §13 record (v 2: adds `nr`; v 3 (0.33.0): adds `m2`, 1 = a P5 verify job, whose copy answer Mode=2 would take) ---
 static size_t g_p4Len;
 static void P4Put(const char* fmt, ...) {
     if (g_p4Len >= kP4BufCap - 64) return;
@@ -893,7 +932,7 @@ static void P4PutAns(const P4Ans& a) {
 }
 static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     g_p4Len = 0;
-    P4Put("{\"v\":2,\"plan\":%lu,\"ic\":\"%s\",\"world\":\"%s\",\"search\":\"G\",\"epoch\":%lu,\"ver\":%lu,\"start\":", c.seq,
+    P4Put("{\"v\":3,\"plan\":%lu,\"ic\":\"%s\",\"world\":\"%s\",\"search\":\"G\",\"epoch\":%lu,\"ver\":%lu,\"start\":", c.seq,
           kP4Ic[c.kind & 3], g_p4WorldTag, c.epoch, c.ver);
     P4PutPoint(c.starts, 0);
     P4Put(",\"goal\":");
@@ -902,7 +941,7 @@ static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     for (int i = 0, n = P4TieN(c.starts, c.goals); i < n; i++) P4Put(i ? ",%d" : "%d", i);
     P4Put("],\"refused\":");
     if (refused) P4Put("\"%s\"", refused); else P4Put("null");
-    P4Put(",\"stale\":false,\"nr\":%ld,\"gameUs\":%ld,\"jobUs\":%ld,\"game\":", nr, c.gameUs, c.jobUs);
+    P4Put(",\"stale\":false,\"nr\":%ld,\"m2\":%d,\"gameUs\":%ld,\"jobUs\":%ld,\"game\":", nr, c.mode >= 2, c.gameUs, c.jobUs);
     P4PutAns(g_p4Live);
     P4Put(",\"copy\":");
     if (refused) P4Put("null"); else P4PutAns(g_p4Copy);
@@ -949,7 +988,9 @@ static void P4Shadow() {
     }
     LONG rel = 0;
     if (have) {
-        rel = P4RunClone(c, cl);
+        int head[4];
+        P4Head(head, c);
+        rel = P4RunClone(c, cl, head, false);
         if (c.abort >= 0) why = c.abort;
     }
     LONG nr1[kP4Fam];
@@ -977,11 +1018,13 @@ static bool P4PortalRefs() {
     return true;
 }
 
-// [RouteSnap] Enabled=1 Mode=1 (after ApplySnapImages; the async route, the gate with Sites=1 Enforce=1 and P1's sites first)
+// [RouteSnap] Enabled=1 Mode=1, or Mode=2 for P5 (after ApplySnapImages; the async route, the gate with Sites=1 Enforce=1 and
+// P1's sites first)
 static bool ApplyP4(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
-    if (!GetPrivateProfileIntW(L"RouteSnap", L"Enabled", 0, ini) || GetPrivateProfileIntW(L"RouteSnap", L"Mode", 0, ini) != 1) {
-        Log("route snapshot P4 off (needs [RouteSnap] Enabled=1 Mode=1)");
+    const int mode = GetPrivateProfileIntW(L"RouteSnap", L"Mode", 0, ini);
+    if (!GetPrivateProfileIntW(L"RouteSnap", L"Enabled", 0, ini) || (mode != 1 && mode != 2)) {
+        Log("route snapshot P4 off (needs [RouteSnap] Enabled=1 Mode=1, or Mode=2 for P5)");
         return false;
     }
     if (!g_spOn || !k.asyncReady || !k.rgEnforce || k.rtReady != RT_ALL || !g_planOrig) {
@@ -1025,11 +1068,13 @@ static bool ApplyP4(const wchar_t* ini) {
     wcscat_s(path, L"-shadow.jsonl");
     g_p4Jsonl = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (g_p4Jsonl == INVALID_HANDLE_VALUE) Log("FAIL route snapshot P4: cannot open %ls (err %lu); records are counted only", path, GetLastError());
-    k.snP4Mode = 1;
+    k.snP4Mode = mode;
     k.snP4Ready = ready | (g_p4Clone ? 16 : 0);
     g_p4On = 1;
-    Log("OK   route snapshot P4 (Mode=1 shadow): T1-T4 %s, door stub %s, ShadowEvery=%ld Kinds=0x%lX world %s, clone provider %s",
-        ready & 2 ? "(T1 in the route gate trampoline)" : "(T1 own)", ready & 4 ? "behind [ProbeValues]" : "own call site", g_p4Every,
-        g_p4Kinds, g_p4WorldTag, g_p4Clone ? "registered" : "none (every shadow refused \"clone\")");
+    Log("OK   route snapshot P4 (Mode=%d %s): T1-T4 %s, door stub %s, ShadowEvery=%ld Kinds=0x%lX world %s, clone provider %s", mode,
+        mode == 2 ? "P5 take" : "shadow", ready & 2 ? "(T1 in the route gate trampoline)" : "(T1 own)",
+        ready & 4 ? "behind [ProbeValues]" : "own call site", g_p4Every, g_p4Kinds, g_p4WorldTag,
+        g_p4Clone ? "registered" : "none (every shadow refused \"clone\")");
+    if (mode == 2) ApplyP5(ini);
     return true;
 }

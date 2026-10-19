@@ -2308,3 +2308,89 @@ The copy's G: `G+0x30` and `G+0x4C` hold 0x20-byte nodes (value at `+0x10`) in a
 > **Changes 2026-10-19:** new subsection. Crash H (docs/67 §10, ledger docs/51 §114): `bp-snap-p4` on 0.32.4 faulted in EA's free at plan 5 and then hung. Fixes in `replay.cpp` (`RpRoomListsCopy`) and `p4.cpp` (`P4EaHeapUnlock`), steerro-test K7; ts3native **0.32.7**, counters v57. Not run.
 
 The §21.13.1 sweep counted the clone's lot records as private (class a). Two lists of a room record are not, because the clone run writes them: `RoomGraph_FirstUse 0x63D2F0` builds any room whose built byte is 0 (never built, or reset by `0x630F70`), and the cut (`PcPrepare`) builds only each lot's outside room. The build empties `+0x24` (u16 portal indices) and pushes into it (`0x5D1D60`), frees each `+0x34` element's buffer (`0x61EE20`; `+0x34` is a vector of 16-byte vectors of 8-byte entries, I-94-133 refuted), resizes `+0x34` (`0x622A30`) and pushes into its elements (`0x6202E0`) [verified disassembly]. With the 0.29.0 flat copies the grow EA-freed our `RpAlloc` block (crash H) and the clear EA-freed the live room's inner buffers. Since 0.32.7 both levels are the clone's own EA blocks (class a again), freed with EA's free in `RpLotFree`. `LotGraph_Build` on a clone lot stays a D4 stop (gate site 3); the room portal vectors `+4` / `+0x14` stay `RpAlloc` copies, written only there (I-94-251). Also from crash H: a fault inside EA's alloc or free leaves its heap lock held after `P4Guarded`'s unwind; `P4EaHeapUnlock` releases it.
+
+## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
+
+> **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).
+
+### 22.1 What is built [verified offline]
+
+Switch `[RouteSnap] Enabled=1 Mode=2` (default `Mode=0`; everything `Mode=1` needs, §18.1, §21). For an async `ReplanFromPosition` job (A10 kind 3; `[RouteSnap] Kinds` bit 8, `[RouteAsync] Kinds` bit 4) the game takes the clone run's answer instead of running its own plan. Every other plan runs as A10 does today; `Mode=2` runs no shadow.
+
+| Part | What it does | Counters (v61) |
+|---|---|---|
+| Arm (sim, START) | `P5OnStart` from `P4OnStart`: only kind 3, only while `m2Take` (runtime switch, `--ab routesnap`) and `Mode=2` is on; M2-1 site check first; the L2 read once per world; every `VerifyEvery`-th armed job is a verify job; the provider cuts the version as in P4 | `m2Armed`, `m2SiteAt` |
+| Take (worker, the job's `Route_PlanLocked`) | `P4LivePlan` captures the private arguments as in P4, then `P5Plan`: refusal checks, acquire, the clone run into a private list (`P4RunClone` with `keep`), the checks after the run, then the clone run's list **nodes are moved** into the route's out list `route+0xE0` (empty at entry, allocator words untouched) and `out1`/`out2`/the return value are the clone run's. These are the nodes `P4CaptureAnswerRaw` read for the §13 `copy` answer, so the taken answer is byte for byte what the shadow compare compares (selftest compares the §13 answer JSON of both) | `m2Plans`, `m2Taken`, `m2JobUs` |
+| Door asks (§19.1 (b)) | in a `Mode=2` clone run the stub at `0x64F4D3` calls the game's `0x791C00` (9 dwords, answer in eax). The ask runs **disarmed** (§22.2): pools handed back, thread selection off, then re-armed. Its managed call goes to the sim thread through `HostCallHook`/`ForCaller` exactly as in any A10 job | `m2DoorAsk`, `m2DoorHist[5]`, `m2DoorWaitUs` |
+| Verify | 1 job in `VerifyEvery` (default 10) runs the clone, then the game's own plan; the **game's answer is kept**; `P4Classify` classes the pair and one §13 record (v3, `"m2":1`) is written to `ts3native-shadow.jsonl`, so `shadow-compare-report.ts` applies the G4 classes to exactly what `Mode=2` would have taken. A verify M2/M3 is logged (`P5 verify: plan n Mk`, first 20) and counted | `m2Verify`, `m2VerM[6]`, `m2VerBad` |
+| Fallbacks | §22.3: the game's own plan (`PlanLockedBody`) for that request, so no request is left without a route | `m2Fb[16]`, `m2FbList`, `m2FbNr` |
+| Mod guard (§19.2) | M2-1: the first 5 code bytes of every site the clone run passes that we own (P4's five sites, the door call, `Route_PlanLocked`, the RFP collect detour `0x765550`, the deferral stops `0x666C50`/`0x666E30`, every installed `[RouteGate]`, `rtsites` and `[RouteSnap]` P1 site, the D5 writer stubs; up to 160, the count is `m2Sites`) are snapshotted after the last install in DllMain and compared at every armed START: a change means a hook installed after us (S3SS and S3PP install after DllMain, docs/68 §5) and turns `Mode=2` off for the session with `RouteSnap: Mode=2 off: site 0x... owned by unknown hook`. M2-2: 3 clone-run tripwires (managed call or world event outside an ask) turn it off. M2-3: MonoPatcher's L2 bytes (`0xD7E560`, vanilla `51`; `0xE5CA90`, `0xE59218`, `0xE5637D`, `0xE648DC`, docs/107 §2.2) compared once per world, one `ModGuard:` line per finding, no fallback | `m2Off`, `m2Sites`, `m2Trips`, `m2Guard` |
+| Staleness measure | taken and verified runs whose cut had replay records after it (the world changed between START and the job) | `m2Stale`, `m2StaleRecs` |
+
+### 22.2 Door asks: disarmed, not exempt (deviation from §19.1 item 2)
+
+§19.1 planned a thread-local "door ask" flag that exempts the event `0x3B` and the managed call from the tripwires while the clone run stays armed. Built instead: the ask leaves the clone run for its duration (`P4Disarm`, `g_p4PoolsLeaveJob`), then re-arms (`P4Arm` without the D2 wait, `g_p4PoolsEnterJob`). Reasons [verified in our source]:
+
+- A plan nested in the managed handler (`RunPlan` on the owner with `g_inInvoke`) is sent back to the worker, which serves it inside `Proxy`. Armed, that nested plan would read the working copy through T4 and trip the live-lock check on its own `+0x918` acquire; disarmed, it plans on the live world under the job's lock, as in A10.
+- The private pools are keyed by the job thread (`g_plJobTid`): a nested live plan would pop private nodes into live structures (the E8 deferred flush) while armed.
+- The tripwires stay armed for everything outside an ask, so M2-2 keeps its meaning without an exemption list.
+
+The D2 handshake needs no pump: while an ask is open nothing is live (`SnLive()` false), so a D2 writer on the sim goes on to its job wait (`RtWaitJob` serves invokes) instead of spinning. The re-arm does not wait for writers in flight (I-94-284).
+
+### 22.3 Fallbacks
+
+Every row answers the request with the game's own plan, on the worker, under the job's `+0x918`, as A10 does today.
+
+| Condition | Where | Reason (`m2Fb`) |
+|---|---|---|
+| no clone provider, no version, provider refusal (older cut, moved epoch or active lot, timeout, copy failed) | acquire | `clone`, `nover`, `epoch`, `mat` |
+| argument capture failed, or the route's out list not empty at entry (the nodes go into an empty list only) | entry | `capture` (+ `m2FbList`) |
+| `rtClosing` / `rtBusy` at entry, or the P3 epoch / `rtClosing` / `rtBusy` changed during the run (**stale cut**) | entry, after the run | `epoch` |
+| cold statics | entry | `cold` |
+| lazy stop (D4, world-level writer leaf) | clone run | `lazy` (copy discarded) |
+| tripwire: managed call, world event, live `+0x918` acquire | clone run | `managed`, `event`, `livelock` (3 managed/event = M2-2: `Mode=2` off) |
+| fault in the clone run | `__try` | `fault`: P4 and `Mode=2` off for the session (crash-cause rule) |
+| a non-routing family the plan read changed in the window (`nr` ≠ 0, the M5 skew of §17.4 D5) | after the run | `m2FbNr` |
+| M2-1 site changed | START | not armed: `Mode=2` off, the job runs as A10 |
+
+Not a per-request fallback: a verify M2/M3 (the game's answer is already the one kept; logged and counted, judged by G5).
+
+### 22.4 Not built, and why
+
+1. **The live `+0x918` stays held through the clone run.** A10's `ServeAsync` holds it for the whole job; `P5Plan` runs inside it. So P5 as built removes the game's search from the job, not the job's lock. Dropping the lock around the clone run (§12.5's "no live `+0x918` held") is a separate step, **P5b**, blocked by A10's job-live invariant (I-94-287): `g_async.state == A_RUNNING` means "the worker holds the lock" to every closure. Keeping `A_RUNNING` while the lock is released lets the sim own `+0x918` inside a job, which `RtWaitJob` reads as "the worker is outside its job body" and lets destroys through while the worker's IC frame is suspended; setting `A_IDLE` instead lets every destroy, save and gate run with no wait at all under that frame. P5b needs: what the IC frame holds across `Route_PlanLocked` (start points, goal records, the Sim), docs/88 design G (§17.4 D6: park a reference instead of waiting), and a reacquire that cannot deadlock against a sim holder waiting for the job. Estimate in §22.8.
+2. **L1** (the 10 EA image GUIDs) is not built: log only under (b) (§19.2) and it needs a managed class lookup; it comes with docs/104's guard for option (a).
+3. **Staleness by lot.** The clone answers the world as of the START cut; routing writes between START and the job are not refused, only counted (`m2Stale`, I-94-285). A10 has the same kind of skew (START to collect); a sync plan at the IC call would have seen the START state.
+4. **E1 and E2 of docs/93 §5** run only in the game's own plan: pending routing updates are applied at the cut (§21.1), later ones by the next sim plan; the one-byte E2 write lands on W' (§21.13) [inferred harmless, reader not traced].
+5. **Kinds:** only bit 8 is taken; bits 1, 2, 4 are logged and ignored (P6 widens).
+6. `profile-world.ts` gets the `routesnap` counter switch (`m2Take`, +0x2F74) the release queue's A/B jobs need (§20.4).
+
+### 22.5 What only a live run can prove
+
+- The moved list is owned and freed by the route like its own (route reset, replan, destroy): no fault, no leak (I-94-280).
+- Paths built in a clone run hold no pointer into the working copy or our private argument buffers after release (I-94-281; §17.5 and K5 cover the routing fields).
+- Door asks: the game's chain answers from the clone run as it does from A10's live search (Sims stop at locked doors, households pass, `LockedDoorsDuringPlan` filled), and the ask wait (`m2DoorWaitUs / m2JobUs`) against §19.1's rule for building (a) (I-94-288).
+- Verify records: M2 = M3 = 0 and real M1 = 0 over enough jobs per world; goal ties as live F-7.
+- No `RouteSnap: Mode=2 off` line on a vanilla install (M2-1 snapshot stable, no false site change).
+- Coverage: `m2Taken / m2Armed`. The cut is refused while another async job runs (§21.1), so with jobs queued back to back many armed jobs fall back `nover` [inferred]; the run says how many.
+
+### 22.6 Checks [offline]
+
+- `build.cmd` selftest `TestP5`: v61 layout; a taken answer (no game plan, one door ask through the game's chain while disarmed, pools left and re-entered twice, the route's list holds the clone run's nodes and the §13 answer JSON of the list equals `g_p4Copy`'s, head allocator words untouched); verify jobs (game's answer kept, record v3 `"m2":1`, an M2 counted and Mode=2 kept on); fallbacks no provider, list not empty, `rtBusy`, stale cut (epoch moved during the run, private list released), `nr` 4, lazy stop, cold statics, three managed tripwires (then off, jobs plain A10), the `m2Take` switch, an M2-1 site change (off, address recorded), M2-3 bytes (log only, bits 0 and 2), a fault (P4 and Mode=2 off, the EA heap lock released, the request answered by the game). `TestP4` unchanged except the record version.
+- `steerro-test` seeds 1 and 2 x 3000: ok; new line "P5: the 5 MonoPatcher L2 sites hold the vanilla bytes" on the Steam 1.67 image.
+- `snap-audit-report.ts --self-check` (P5 lines and the P5 first-run verdict), `shadow-compare-report.ts --self-check` (v3 line, P5 verify line), `node --check tools/probe/agent.js`, `node tools/hook-sites.ts --check` (0 missing; docs/68 row for P5), `node tools/check-docs-code.ts`, `node tools/harness/queue.ts tools/harness/queues/snap-p5.json --dry-run` (2 jobs parse; the asi is not parked yet).
+
+### 22.7 Run and the G5 plan
+
+1. Park the build as `game-copy/ts3native.asi.snap0330`, then **one clean night**: `node tools/harness/queue.ts tools/harness/queues/snap-p5.json` (`bp-snap-p5`, `ip-snap-p5`, 10 min each, `Mode=2 Kinds=8 VerifyEvery=10`, `RouteAsync.Kinds=4`). It is not part of any running chain. After each job: `snap-audit-report.ts <row.nativeDump> --log <row.nativeLog>` (P5 first run PASS: Mode=2 on at the end, answers taken, verify M2/M3 0, no fault) and `shadow-compare-report.ts <row.shadowLog>` (P5 verify line). First-run pass also: no crash, no watchdog line, `rpMis` 0, stuck Sims logged only.
+2. **G5** (§5, docs/116 §4) after that: in-load A/B with `--ab routesnap` (switch `m2Take`, ABBA slices, seed 12345, BP and IP, clean night, machine load line ok): it/s with take on ≥ off − 2%, sim keyed waits on ≤ off per site (`wait-ab.ts`), 0 new sim-thread waits, 0 audit mismatches, verify M2/M3 0. Expected [inferred]: about neutral, because the job still holds `+0x918` (§22.4 item 1); the timing gain is P5b's. The door rule of §19.1 (I-94-112) is read from the same runs.
+3. Then P6 (§20) or P5b, whichever G5 points to.
+
+### 22.8 Effort (hours, Claude with Rodney)
+
+| Work | Hours |
+|---|---|
+| This build (p5.cpp, P4 hooks for take / keep / disarmed asks, counters v61, reports, switch, queue, selftest, steerro line, docs) | ~3 |
+| `snap-p5` clean night + reading the two reports | ~0.5 + 1 clean night |
+| Fix rounds after the first run | ~1-3 |
+| G5 in-load A/B (BP, IP) + reading | ~0.5 + 1 clean night |
+| P5b: release `+0x918` around the clone run (IC frame audit, design G of docs/88, a reacquire that cannot deadlock, selftests) | ~4-7 [inferred] + 1 clean night |

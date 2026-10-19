@@ -66,6 +66,38 @@ export function replayReport(before: Counters, after: Counters, minutes: number,
   return { gates, verdict: v };
 }
 
+// P5 (docs/94 §22, counters v61): [RouteSnap] Mode=2 takes the clone run's answer for ReplanFromPosition jobs
+export const AB = ['clone', 'nover', 'epoch', 'cold', 'unsupported', 'capture', 'nrbusy', 'mat', 'door-miss', 'door-over', 'managed',
+  'event', 'livelock', 'lazy', 'fault', 'other'];
+const M2_OFF = ['', 'site owned by an unknown hook (M2-1)', '3 clone-run tripwires (M2-2)', 'P4 fault'];
+const ASKS = ['0', '1-2', '3-5', '6-10', '11+'];
+export function p5Report(before: Counters, after: Counters, out: (s: string) => void) {
+  const d = (k: string) => (after[k] ?? 0) - (before[k] ?? 0);
+  const a = (k: string) => after[k] ?? 0;
+  const ready = a('m2Ready'), off = a('m2Off'), plans = d('m2Plans'), taken = d('m2Taken');
+  out(`\nP5 (Mode=2): m2Ready ${ready} (on ${ready & 1 ? 'y' : 'n'}, M2-1 sites ${a('m2Sites')}, L2 read ${ready & 4 ? 'y' : 'n'}), take switch ` +
+    `${a('m2Take')}; ${off ? `OFF: ${M2_OFF[off] ?? off}${a('m2SiteAt') ? ` at 0x${(a('m2SiteAt') >>> 0).toString(16)}` : ''}` : 'still on'}`);
+  const fb = AB.map((n, i) => [n, d(`m2Fb_${i}`)] as const).filter(([, c]) => c);
+  out(`  armed ${d('m2Armed')}, reached the plan ${plans}, taken ${taken} (${plans ? (100 * taken / plans).toFixed(1) : '0.0'}%); the game's plan: ` +
+    `${fb.map(([n, c]) => `${n} ${c}`).join(', ') || 'none'}; of capture: list not empty ${d('m2FbList')}; nr skew ${d('m2FbNr')}`);
+  out(`  verify ${d('m2Verify')}: ${[0, 1, 2, 3, 4, 5].map(i => `M${i} ${d(`m2VerM_${i}`)}`).join(', ')}; would-be-wrong (M2/M3) ${d('m2VerBad')} ` +
+    `(G4 classes: shadow-compare-report.ts on the "m2":1 records)`);
+  const wait = d('m2DoorWaitUs'), job = d('m2JobUs');
+  out(`  door asks ${d('m2DoorAsk')}; clone runs by asks ${ASKS.map((n, i) => `${n}: ${d(`m2DoorHist_${i}`)}`).join(', ')}; ask wait ` +
+    `${(wait / 1000).toFixed(1)} ms of ${(job / 1000).toFixed(1)} ms clone run time (${job ? (wait / job).toFixed(2) : '0.00'}; > 0.50 = build the ` +
+    `evaluator (a), docs/94 §19.1)`);
+  out(`  cuts with replay records after them ${d('m2Stale')} (${d('m2StaleRecs')} records); tripwires ${d('m2Trips')}; ModGuard L2 bits ${a('m2Guard')}`);
+  const gates: Gate[] = [];
+  gates.push({ name: 'Mode=2 on at the end', value: off ? M2_OFF[off] ?? String(off) : 'on', verdict: !off && ready & 1 ? 'PASS' : 'FAIL' });
+  gates.push({ name: 'answers taken', value: `${taken} of ${plans}`, verdict: taken ? 'PASS' : 'OPEN' });
+  gates.push({ name: 'verify M2 / M3', value: `${d('m2VerBad')} in ${d('m2Verify')} verify jobs`, verdict: d('m2VerBad') ? 'FAIL' : d('m2Verify') ? 'PASS' : 'OPEN' });
+  gates.push({ name: 'faults / tripwires', value: `${d('snShadowFault')} / ${d('m2Trips')}`, verdict: d('snShadowFault') ? 'FAIL' : d('m2Trips') ? 'OPEN' : 'PASS' });
+  const v = gates.some(g => g.verdict === 'FAIL') ? 'FAIL' : gates.some(g => g.verdict === 'OPEN') ? 'OPEN' : 'PASS';
+  out(`P5 first run (this world): ${v}`);
+  for (const g of gates) out(`  ${g.verdict.padEnd(4)} ${g.name}: ${g.value}`);
+  return { gates, verdict: v };
+}
+
 export function mismatchLines(log: string) {
   const by: Record<string, string[]> = {};
   for (const l of log.split(/\r?\n/)) {
@@ -135,7 +167,8 @@ export function report(before: Counters, after: Counters, minutes: number, log =
   out(`\nG3 (this world): ${g3}`);
   for (const g of gates) out(`  ${g.verdict.padEnd(4)} ${g.name}: ${g.value}`);
   const p3b = (after.version ?? 0) >= 49 && (a('rpReady') & 1 || a('rpCapOff')) ? replayReport(before, after, minutes, log, out) : undefined;
-  return { lines, gates, g3, p3b };
+  const p5 = (after.version ?? 0) >= 61 && (a('m2Ready') || a('m2Off')) ? p5Report(before, after, out) : undefined;
+  return { lines, gates, g3, p3b, p5 };
 }
 
 function selfCheck() {
@@ -192,6 +225,21 @@ function selfCheck() {
   assert.match(report({ p4VarTrip: 1 }, { ...ok, version: 56, p4VarTrip: 3 }, 10).lines.join('\n'),
     /H20 tripwire: AddPortalLocationVariation on a clone-held portal in a clone run 2 \(expected 0/);
   assert.doesNotMatch(report({}, { ...ok, version: 55 }, 10).lines.join('\n'), /H20 tripwire/);
+  // v61 P5: no lines without Mode=2; a clean run passes; a verify M2, a fault or Mode=2 turned off fail
+  assert.equal(report({}, { ...ok, version: 61 }, 10).p5, undefined);
+  const p5: Counters = { ...ok, version: 61, m2Ready: 7, m2Take: 1, m2Sites: 90, m2Armed: 1000, m2Plans: 990, m2Taken: 800, m2Fb_0: 40, m2Fb_2: 50,
+    m2FbNr: 10, m2Verify: 90, m2VerM_0: 88, m2VerM_1: 2, m2DoorAsk: 3000, m2DoorHist_2: 600, m2DoorWaitUs: 4e6, m2JobUs: 1e7 };
+  r = report({}, p5, 10);
+  assert.equal(r.p5!.verdict, 'PASS');
+  const t5 = r.lines.join('\n');
+  assert.match(t5, /taken 800 \(80\.8%\); the game's plan: clone 40, epoch 50; of capture: list not empty 0; nr skew 10/);
+  assert.match(t5, /ask wait 4000\.0 ms of 10000\.0 ms clone run time \(0\.40;/);
+  assert.equal(report({}, { ...p5, m2VerBad: 1, m2VerM_2: 1 }, 10).p5!.verdict, 'FAIL');
+  assert.equal(report({}, { ...p5, snShadowFault: 1 }, 10).p5!.verdict, 'FAIL');
+  r = report({}, { ...p5, m2Ready: 6, m2Off: 1, m2SiteAt: 0x82c6e0 }, 10);
+  assert.equal(r.p5!.verdict, 'FAIL');
+  assert.match(r.lines.join('\n'), /OFF: site owned by an unknown hook \(M2-1\) at 0x82c6e0/);
+  assert.equal(report({}, { ...p5, m2Taken: 0 }, 10).p5!.verdict, 'OPEN');
   console.log('snap-audit-report self-check ok');
 }
 

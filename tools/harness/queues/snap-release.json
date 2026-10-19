@@ -12,7 +12,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -23,7 +23,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 60,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "sv-snap-matrix",
@@ -38,7 +38,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-SV-Spring",
@@ -49,7 +49,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 60,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "ip-snap-matrix",
@@ -64,7 +64,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-IP-Spring",
@@ -75,7 +75,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 60,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-travel-france",
@@ -90,7 +90,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -107,7 +107,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 45,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-travel-china",
@@ -122,7 +122,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -139,7 +139,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 45,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-travel-egypt",
@@ -154,7 +154,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -171,7 +171,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 45,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-travel-university",
@@ -186,7 +186,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -203,7 +203,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 45,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-travel-future",
@@ -218,7 +218,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -235,7 +235,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 45,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-travel-future-direct",
@@ -250,7 +250,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -268,7 +268,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 45,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-soak",
@@ -283,7 +283,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -297,7 +297,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 70,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-rt-s2b-sweep",
@@ -312,7 +312,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -327,7 +327,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "ip-snap-rt-s2b-sweep",
@@ -342,7 +342,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-IP-Spring",
@@ -357,7 +357,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-steer-crowd",
@@ -372,7 +372,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -387,7 +387,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 20,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-door-lock",
@@ -402,7 +402,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -417,7 +417,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 20,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "ip-snap-houseboat",
@@ -432,7 +432,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-IP-Spring",
@@ -447,7 +447,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 20,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-mod-gohere",
@@ -467,7 +467,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Snap-GoHere-BP",
@@ -482,7 +482,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-mod-monopatcher",
@@ -502,7 +502,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -517,7 +517,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-mod-s3pp",
@@ -537,7 +537,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -551,7 +551,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "bp-snap-ab",
@@ -566,7 +566,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
@@ -582,7 +582,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30,
-    "minCounters": 49
+    "minCounters": 61
   },
   {
     "id": "ip-snap-ab",
@@ -597,7 +597,7 @@
       "Discourage.Enabled": 1,
       "RouteSnap.Enabled": 1,
       "RouteSnap.Mode": 2,
-      "RouteSnap.Kinds": 7
+      "RouteSnap.Kinds": 15
     },
     "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-IP-Spring",
@@ -613,6 +613,6 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 30,
-    "minCounters": 49
+    "minCounters": 61
   }
 ]

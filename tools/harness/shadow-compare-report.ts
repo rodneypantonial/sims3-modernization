@@ -14,6 +14,8 @@
 //                                                    changed in the window and the plan read (1 physics, 2 terrain swap,
 //                                                    4 destroy, 8 lot index, 16 world events 0x0D-0x10, 32 blend, 64 lock
 //                                                    keys); a mismatch (M1-M3) with nr != 0 is time skew = M5
+//     "m2": 0,                                       v3 (docs/94 §22, ts3native 0.33.0): 1 = a P5 [RouteSnap] Mode=2 verify job:
+//                                                    the clone ran first, its answer is what Mode=2 takes, the game's was kept
 //     "gameUs": 812, "jobUs": 640,                   game plan time on the sim thread, our worker job time
 //     "game": Answer, "copy": Answer }               copy is null when refused
 //   Answer = { "mType": 1, "status": 2, "startIdx": 0, "goalIdx": 3,
@@ -30,7 +32,7 @@ type Path = { type: string; obj: string; len: number; o58?: string[]; nodes: Nod
 type Answer = { mType: number; status: number; startIdx: number; goalIdx: number; paths: Path[] };
 export type Rec = {
   v: number; plan: number; ic: string; world: string; search: 'G' | 'R'; epoch?: number; ver?: number;
-  start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; stale?: boolean; nr?: number;
+  start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; stale?: boolean; nr?: number; m2?: number;
   gameUs: number; jobUs: number; game: Answer; copy: Answer | null;
 };
 export type Cls = 'M0' | 'M1' | 'M2' | 'M3' | 'M4' | 'M5';
@@ -154,6 +156,14 @@ export function report(recs: Rec[], first = 10, minCompares = 10000) {
       `${ms(v.gameUs)} (p50 ${v.p.job50}/${v.p.game50} us, p95 ${v.p.job95}/${v.p.game95} us)`);
     out(`  G4 ${v.verdict}${v.reasons.length ? ': ' + v.reasons.join('; ') : ''}`);
   }
+  // v3 m2 (docs/94 §22): P5 verify jobs; their copy answer is what Mode=2 takes on the jobs it does not verify
+  const m2 = recs.filter(r => r.m2);
+  if (m2.length) {
+    const n: Record<Cls, number> = { M0: 0, M1: 0, M2: 0, M3: 0, M4: 0, M5: 0 };
+    for (const r of m2) n[classify(r).cls]++;
+    out(`P5 verify records (m2): ${m2.length}; ${(Object.keys(n) as Cls[]).map(c => `${c} ${n[c]}`).join(', ')}; ` +
+      `M2 + M3 = ${n.M2 + n.M3} answers Mode=2 would have taken wrong (G5 needs 0)`);
+  }
   out('\nPer IC (all worlds): M0 / M1 / M2 / M3 / M4 / M5');
   const byIc = new Map<string, Record<Cls, number>>();
   const bad: { r: Rec; cls: Cls; why: string[] }[] = [];
@@ -233,6 +243,13 @@ function selfCheck() {
   const natY = nat.slice(0, nat.lastIndexOf('[11,-100')) + '[11,0' + nat.slice(nat.lastIndexOf('[11,-100') + 8);
   assert.equal(cls(JSON.parse(natY)), 'M1');
   assert.equal(cls(JSON.parse(natY.replace('"nr":0', '"nr":4'))), 'M5');
+  // v3 (ts3native 0.33.0, P5 verify job, p5.cpp P5Plan -> P4Record): "m2":1, the same classes; the report adds the P5 line
+  const nat3 = nat.replace('{"v":2,', '{"v":3,').replace('"ic":"Replan"', '"ic":"ReplanFromPosition"').replace('"nr":0,', '"nr":0,"m2":1,');
+  assert.equal(cls(JSON.parse(nat3)), 'M0');
+  const v3Y = natY.replace('{"v":2,', '{"v":3,').replace('"nr":0,', '"nr":0,"m2":1,');
+  assert.match(report([JSON.parse(nat3), JSON.parse(v3Y), rec()], 5, 1).lines.join('\n'),
+    /P5 verify records \(m2\): 2; M0 1, M1 1, M2 0, M3 0, M4 0, M5 0; M2 \+ M3 = 0/);
+  assert.doesNotMatch(report([rec()], 5, 1).lines.join('\n'), /P5 verify/);
 
   // gate: 10 compares needed (scaled down), M3 / M2 under G / M4 >= 5% / slow jobs fail; M2 under R and non-tie M1 under G are OPEN
   const many = (n: number, o: Partial<Rec> = {}) => Array.from({ length: n }, (_, i) => rec({ plan: i, ...o }));
@@ -289,7 +306,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       for (const f of files) for (const [i, l] of readFileSync(f, 'utf8').split(/\r?\n/).entries()) {
         if (!l.trim()) continue;
         const r = JSON.parse(l);
-        if (r.v !== 1 && r.v !== 2) throw new Error(`${f}:${i + 1}: record v${r.v}, this report reads v1-v2 (docs/94 §13)`);
+        if (r.v !== 1 && r.v !== 2 && r.v !== 3) throw new Error(`${f}:${i + 1}: record v${r.v}, this report reads v1-v3 (docs/94 §13)`);
         recs.push(r);
       }
       const { lines, verdicts } = report(recs, first);
