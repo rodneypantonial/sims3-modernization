@@ -31,17 +31,27 @@ static u8* PlPickPush(int i, void* node) {
 static DWORD g_rfSeed = 1;
 static DWORD RfRnd(DWORD n) { g_rfSeed = g_rfSeed * 1103515245 + 12345; return ((g_rfSeed >> 8) & 0xFFFFFF) % (n ? n : 1); }
 static LONG g_rfLive;  // allocations alive
+static const DWORD kRfMagic = 0x4B465246;  // "FRFK" at a[-2]: RfAlloc's block (RpAlloc keeps its size there)
 static DWORD g_rfPad = 1;  // 0: no pad and no draw, so the step stream does not depend on how often the clone allocates
 static void* __cdecl RfAlloc(DWORD n) {
     u8* raw = (u8*)malloc(n + 16 + 256 + 16);
     const DWORD pad = g_rfPad ? RfRnd(16) * 16 : 0;  // random addresses: the clone's objects never mirror the live ones' spacing
     u8* a = (u8*)(((uintptr_t)raw + 16 + pad + 15) & ~(uintptr_t)15);
     ((void**)a)[-1] = raw;
+    ((DWORD*)a)[-2] = kRfMagic;
     memset(a, 0xCD, n);
     g_rfLive++;
     return a;
 }
-static void __cdecl RfFreeP(void* a) { if (a) { free(((void**)a)[-1]); g_rfLive--; } }
+// stands in for EA's free too: a block that is not ours (an RpAlloc block, crash H) is counted and left alone
+static LONG g_rfBadFree;
+static void __cdecl RfFreeP(void* a) {
+    if (!a) return;
+    if (((DWORD*)a)[-2] != kRfMagic) { if (!g_rfBadFree++) printf("RfFreeP: %p is not a fake EA block (not freed), from %p\n", a, _ReturnAddress()); return; }
+    ((DWORD*)a)[-2] = 0;
+    free(((void**)a)[-1]);
+    g_rfLive--;
+}
 
 // --- vtables (fastcall stand-ins for the thiscall slots replay.cpp and the stand-ins call) ---
 static DWORD g_rfFmeVt[1], g_rfLeafVt[1], g_rfInnerVt[1], g_rfQVt[3], g_rfFpVt[5][0x80];  // 3 classes, the child class, one class no table knows
