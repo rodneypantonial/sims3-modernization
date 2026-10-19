@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.35.4"
+#define TS3NATIVE_VERSION "0.35.5"
 
 typedef unsigned char u8;
 
@@ -1167,8 +1167,15 @@ struct Ts3nCounters {
     // v69 (0.35.4, docs/94 §21.19)
     LONG p4Obst;                     // +0x3114, M2/M3 shadow records that carry the obstacle sets (clone and live footprints)
     LONG p4ObstBusy;                 // +0x3118, of those, live set not read: the one +0x918 try failed
+    // v70 (0.35.5, docs/94 §21.20): replay soft resync by miss kind, rebase reasons
+    LONG rpSoftReal;                 // +0x311C, resync misses on a lot this very batch rebased (kRpSoftMax tries, then rebuild)
+    LONG rpSoftFresh;                // +0x3120, misses on a lot no pending soft force covers: forced (kRpSoftFreshMax batches)
+    LONG rpSoftInFlight;             // +0x3124, misses on a lot already forced whose batch was cut before the force: not counted
+    LONG rpRebaseWhy[4];             // +0x3128, lots rebased: 0 forced by a write (W3 / W4, refused copy), 1 soft resync force,
+                                     // 2 lot signature changed, 3 lot new or gone
+    LONG rpRebaseQSame;              // +0x3138, of [2]: the lot's Q list was unchanged (a lot shell refresh would have done)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {69,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {70,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

@@ -7413,9 +7413,50 @@ static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
         r = PcRunJob(0, list, s, g, opts);
         assert(strstr(r, "\"refused\":null"));
     }
+    // (c) 0.35.5 (docs/94 §21.20): two batches cut before the consumer's force lands, then 5 fresh misses in a row (0.35.2
+    // rebuilt on the 4th failed batch): the second batch's miss is in flight (not forced again), no rebuild, the clone matches
+    // once the forced lots are in a batch
+    auto swap = [&](int lot) {  // an unrecorded footprint swap on one of the lot's FMEs (as (b))
+        u8* fm = NULL;
+        for (DWORD i = 0; !fm && i < *(DWORD*)(m + 8); i++)
+            for (u8* nd = (u8*)(uintptr_t)(*(DWORD**)(m + 4))[i]; nd && !fm; nd = RpP(nd + 0x10)) {
+                u8* fme = RpP(nd + 8);
+                const u8* fp = fme ? RpP(fme + 8) : NULL;
+                if (!fp || RpIsChild(fp)) continue;
+                for (u8** qp = *(u8***)(g_rf.lots[lot] + 0x10 + 0x74); qp < *(u8***)(g_rf.lots[lot] + 0x10 + 0x78); qp++)
+                    if (*qp == RpP(fme + 0xC)) fm = fme;
+            }
+        assert(fm);
+        u8* o = RpP(fm + 8);
+        u8* n = RfFootprint(*(DWORD*)(o + 0x14));
+        *(DWORD*)(n + 0x18) = *(DWORD*)(o + 0x18), *(DWORD*)(n + 0x34) = *(DWORD*)(o + 0x34);
+        (*(LONG*)(o + 8))--, (*(LONG*)(n + 8))++;
+        *(u8**)(fm + 8) = n;
+    };
+    const LONG fl0 = k.rpSoftInFlight, fr0 = k.rpSoftFresh, h0 = k.rpHard[1], why1 = k.rpRebaseWhy[1];
+    swap(0);
+    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x20;
+    RpCut(g_rf.world);
+    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x20;
+    RpCut(g_rf.world);  // cut before the consumer saw the first batch's miss
+    RpDrain(false);
+    assert(k.rpSoftFresh == fr0 + 1 && k.rpSoftInFlight == fl0 + 1 && g_rpStale && !g_rpNeedEpoch && g_rpNForce == 1);
+    RfCut();  // lot 0 forced into this batch
+    assert(!g_rpStale && k.rpEpochs == ep && k.rpRebaseWhy[1] == why1 + 1 && !g_rpNSoftPend);
+    swap(0);
+    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x20;
+    RfCut();
+    for (int i = 1; i <= 4; i++) {  // each batch rebases the lot forced before and misses the other one
+        swap(i & 1);
+        RfCut();
+        assert(g_rpStale && !g_rpNeedEpoch && g_rpSoftFresh == i + 1);
+    }
+    RfCut();
+    assert(!g_rpStale && !g_rpSoftFresh && k.rpEpochs == ep && k.rpHard[1] == h0 && k.rpSoftFresh == fr0 + 6);
     k.snP4Mode = mode;
     printf("P4 0.33.1: two cut slots (older hold kept until its shadow ends, dropped shadows move it on, stale holds replaced); "
-           "soft map resync (lot forced, clone stale, no rebuild, next cut compares M0)\n");
+           "soft map resync (lot forced, clone stale, no rebuild, next cut compares M0); 0.35.5: a miss in flight not forced "
+           "again, 5 fresh misses in a row without a rebuild\n");
 }
 
 // 0.33.2 (docs/94 §21.15): the threaded shape of the 0.33.1 hang. Real locks: +0x918 is a CRITICAL_SECTION (g_spAcq /
@@ -8267,15 +8308,17 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3143 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3151 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3143 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3151 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
                   "counters v69 layout after v68 (docs/registry.md)");
-    assert(k.version == 69);
+    static_assert(offsetof(Ts3nCounters, rpSoftReal) == 0x311C && offsetof(Ts3nCounters, rpRebaseWhy) == 0x3128 &&
+                  offsetof(Ts3nCounters, rpRebaseQSame) == 0x3138, "counters v70 layout (docs/registry.md)");
+    assert(k.version == 70);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;

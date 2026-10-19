@@ -2672,6 +2672,37 @@ The record stays v3; `"obst"` is an optional key after `"copy"` (~10 KB at most)
 No dedicated run. Any `snap-p4` BP run with this build makes the next in-room M2 name its obstacle. Read it with `shadow-compare-report.ts <shadow.jsonl>`. If a footprint differs with `liveW` 0, the open row of §21.19.1 is real: the fix is a polygon refresh record, and the audit hash gets the points. If none differs, the cause is outside the footprints (I-94-393).
 
 **Effort (hours, Claude):** coverage scan ~0.75, capture + record ~0.75, report ~0.25, tests and docs ~0.75: **~2.5 h**. Left: one `snap-p4` BP run (~13 min) that hits an in-room M2.
+### 21.20 P3-B soft resync: count repairs, not batches (0.35.5, counters v70)
+
+> **Changes 2026-10-19:** new subsection (lane A; lanes B and C take §21.18 and §21.19). Sources: `bp-snap-p3b` and `ip-snap-p3b` on 0.35.2 (`probe-out/queue/snap-p3b-2026-10-19-*-snap-p3b-native.json`, BP log `...-bp-snap-p3b-0916-ts3native.log`, timing noisy, counts valid), our source (`replay.cpp`), the Steam 1.67 exe. Code: `replay.cpp`, `ts3native.cpp`, `selftest.cpp` (+ layout asserts in `hitchattr-test.h`, `p5b-test.h`, `p5c-test.h`), `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`. Ledger docs/51 §129 (I-94-400 to I-94-404). Offline only; not run.
+
+**What 0.35.2's `rpHard` showed [measured].** Every resync rebuild came from one branch: soft tries used up (BP 76, plus 4 "counts differ"; IP 21 and 0). BP rebased 1,272 lots in 365 batches (12.6 ms/s on the sim, max 92.5 ms) and built the clone 62 times; 0 mismatches in 37,908 image and 932 lot audits (IP: 656 lots, 9.6 ms/s, 0 in 32,370 / 818). The logged misses are all child footprints (`0xFEBF90`, "clone copy: none") on one Q (`0x984206B0`, lot `0xF590003595C3CD20`) at two keys (`...9183393F`, `...91833A3F`), the node's footprint changing between two child objects while the entry counts stay equal. Both soft lines logged say "try 1": a forced rebase did repair the map in between.
+
+**Why the tries ran out [inferred from our source and the counts].** `kRpSoftMax` (3) counted failed batches. A force only reaches the batch of the cut after the consumer applied the failing batch. Batches cut before that (the consumer is behind: lag up to 756 records, 26 s of `+0x918` waits in 10 min) miss the same lot again, and each of them used a try. A new unrecorded change on a lot rebased since also used one, although the force before it had worked. Three in a row meant a whole rebuild (~170 ms in a sim cut).
+
+**Why 0.34.3 raised the rate [inferred, not measured].** 0.34.3's consumer waits for `+0x918` holding nothing and lets cuts in between its holds (§21.16.1), so more batches are cut while a failing one waits to be applied: more misses in flight, the same miss kind (I-94-384). The batch child re-pointing pass does not change the map (I-94-385).
+
+**Where the miss comes from [partly verified].** Static check of the exe: the live map's insert `0x628220` is called only from ApplyInsert `0x665C50` (P1's W1), the Q-less hanging-footprint add `0x63787E`, the Q stream load `0x6671A6`, and two functions that fill a local map copy. ApplyInsert's child recursion (return `0x665F87`) enumerates the children through footprint slot `+0x58` (`0x8075F0` for every parent class), which walks the `+0x24` list only. No other code swaps an FME's footprint with the `+0x90`/`+0x94` reference pair [verified disassembly, direct calls only]. Which write puts a child that the clone never copied on a known Q stays open (I-94-401).
+
+**Fix (0.35.5, no switch: the soft path is the existing one).** Each lot of a resync miss is classed:
+
+| Kind | Meaning | Action | Counted against |
+|---|---|---|---|
+| real | the lot is in this very batch (just copied from live; should not happen) | forced again | `kRpSoftMax` (3 batches), then the rebuild as before |
+| in flight | its soft force is still pending (`g_rpSoftPend`: forced, no applied batch carried it yet) | not forced again | `kRpSoftFreshMax` (32 failed batches in a row) |
+| fresh | anything else | forced, put in `g_rpSoftPend` | `kRpSoftFreshMax` |
+
+A batch's lots leave `g_rpSoftPend` when it is applied; an applied EPOCH clears it. The clone stays stale (P4 refuses "mat"/"stale") until a whole-map resync matches, as before. Nothing on the sim changes except the rebase reason counters at the cut. Expected: the 76 / 21 rebuilds become one rebase of the missed lot each (BP average ~6 ms per lot: 7.54 s over 1,272 lots) [inferred].
+
+**Rebased lots in a window without build/buy.** 0.35.2 cannot split the 1,272: 190 STALE marks (W3 tree rebuilds, W4 lot graph builds) and at least 228 soft forces explain about a third; the rest are signature changes or new lots. New counters split them, and `rpRebaseQSame` counts signature changes with an unchanged Q list: those lots would only need their shell (lot graph, rooms, portal vectors) refreshed, not their trees and footprints. That shell-only rebase is not built; the next P3-B pair sizes it (I-94-404).
+
+**Counters v70** (offsets written as if v68 / v69 were unused; they move after lanes B and C when those merge first): `rpSoftReal` (+0x310C), `rpSoftFresh` (+0x3110), `rpSoftInFlight` (+0x3114), `rpRebaseWhy[4]` (+0x3118; 0 forced by a write, 1 soft resync force, 2 signature, 3 new or gone), `rpRebaseQSame` (+0x3128). `snap-audit-report.ts` prints them on a "soft resync misses" line.
+
+**Checks [offline].** selftest 3 of 3 ok: `TestPcTwoSlots` (c) cuts two batches before the consumer sees the first one's miss (1 fresh, 1 in flight, one force, no rebuild, the next batch matches), then 5 failed batches in a row with fresh misses (0.35.2 rebuilt at the 4th): no rebuild, `rpHard[1]` unchanged, the clone matches again. steerro-test ok. `check-docs-code`, `snap-audit-report.ts --self-check`, `node --check tools/probe/agent.js` ok.
+
+**Run.** Parked as `game-copy/ts3native.asi.laneA`. `snap-p3b` BP and IP. Pass: `rpHard[1]` near 0 and far fewer clone builds than 0.35.2's (BP 62); `rpSoftInFlight` > 0 (I-94-400); 0 image and lot audit mismatches; sim cost and cut cost below 0.35.2's. Read `rpRebaseWhy` and `rpRebaseQSame` for the shell-only rebase.
+
+**Effort (hours, Claude):** log and counter reads ~0.5, exe check of the insert paths ~0.75, fix and counters ~0.5, test ~0.25, docs ~0.5: **~2.5 h**. Left: `snap-p3b` BP + IP (~13 min each).
 
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 

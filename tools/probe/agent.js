@@ -1078,6 +1078,9 @@ rpc.exports = {
       if (c.readS32() >= 68) f.push('rpOldAsk', 'p4AcqBad');
       // v69 (0.35.4, docs/94 §21.19): M2/M3 records with obstacle sets, live set not read (lock busy)
       if (c.readS32() >= 69) f.push('p4Obst', 'p4ObstBusy');
+      // v70 (0.35.5, docs/94 §21.20): replay soft resync by miss kind, rebase reasons
+      // rpRebaseWhy_<0 forced by a write, 1 soft resync force, 2 signature, 3 new or gone>
+      if (c.readS32() >= 70) f.push('rpSoftReal', 'rpSoftFresh', 'rpSoftInFlight', ...n('rpRebaseWhy', 4), 'rpRebaseQSame');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

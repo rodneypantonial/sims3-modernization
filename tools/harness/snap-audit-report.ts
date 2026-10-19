@@ -53,6 +53,11 @@ export function replayReport(before: Counters, after: Counters, minutes: number,
   // v68 (0.35.3, docs/94 §21.18): misses on a clone a queued EPOCH already replaces (no second rebuild), acquires refused on it
   if (a('version') >= 68)
     out(`  rebuild asks skipped (newer EPOCH queued) ${d('rpOldAsk')}; P4 acquires refused on a bad clone ${d('p4AcqBad')}`);
+  // v70 (0.35.5, docs/94 §21.20): soft resync misses by kind, why lots were rebased
+  if (a('version') >= 70)
+    out(`  soft resync misses: on a lot the batch rebased ${d('rpSoftReal')}, fresh ${d('rpSoftFresh')}, forced already (in flight) ` +
+      `${d('rpSoftInFlight')}; rebased lots by reason: forced by a write ${d('rpRebaseWhy_0')}, soft resync ${d('rpRebaseWhy_1')}, ` +
+      `signature ${d('rpRebaseWhy_2')} (Q list unchanged ${d('rpRebaseQSame')}), new or gone ${d('rpRebaseWhy_3')}`);
   for (const l of replayLines(log).slice(0, 8)) out(`      ${l}`);
   const gates: Gate[] = [];
   gates.push({ name: 'clone', value: ready & 2 ? `built ${d('rpEpochs')}x` : a('rpCapOff') ? 'switched off at ReplayCapMB' : 'none',
