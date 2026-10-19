@@ -225,7 +225,7 @@ static bool RpOpTry(LONG* prev) {
     *prev = InterlockedExchange(&g_rpOpTid, me);
     return true;
 }
-static LONG RpOpEnter() {  // the tests and the paths that may wait (no +0x918 held against a run)
+static inline LONG RpOpEnter() {  // the tests (inline: the DLL no longer calls it, 0.35.13)
     LONG prev;
     while (!RpOpTry(&prev)) Sleep(0);
     return prev;

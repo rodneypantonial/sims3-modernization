@@ -6307,9 +6307,29 @@ static void TestSnapReplay() {
         }
         RfCut();
         assert(k.rpMis == mis0 && g_rpTail == g_rpPub && k.rpDiverge == dv0 && k.rpEpochs == ep0);  // no rebuild needed either
+        g_rpDiffN = 0;
+        const LONG only0 = g_rpDiffOnly[0], forced0 = g_rpAuditForced;
         RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
         RfCut();
-        assert(k.rpMis > mis0);
+        assert(k.rpMis > mis0 && g_rpAuditForced > forced0);
+        // 0.35.13: the mismatched lot is named (the next hold lists the live-only entry) and rebased at the next cut: equal again
+        const LONG mis1 = k.rpMis;
+        RfCut();
+        RfCut();
+        if (k.rpMis != mis1 || g_rpDiffOnly[0] <= only0) printf("replay seed %lu: after the forced rebase mis +%ld, live-only %ld\n", seed, k.rpMis - mis1, g_rpDiffOnly[0] - only0);
+        assert(k.rpMis == mis1 && g_rpDiffOnly[0] > only0);
+        if (seed == 1) {  // 0.35.13: an EPOCH's old clone goes to the grave, freed by later holds (none while a P4 hold is armed)
+            RP_NEED_EPOCH();
+            RpCut(g_rf.world);
+            g_rpHoldAt = g_rpHead, g_rpHoldUntil = GetTickCount64() + 60000;
+            RpDrain(false);
+            const bool busy = RpGraveBusy();
+            g_rpHoldAt = 0;
+            RpDrain(false);
+            assert(busy && !RpGraveBusy() && !g_rpGrave.lots);
+            RfCut();
+            assert(k.rpMis == mis1);
+        }
         RfTeardown();
         assert(g_rpBytes == 0 && k.rpFps == 0);
     }
