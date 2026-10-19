@@ -22,7 +22,7 @@
       "RouteSnap.ShadowEvery": 1,
       "RouteSnap.Kinds": 15,
       "RouteSnap.ShadowWorld": "BP",
-      "OptsInit.Enabled": 2
+      "OptsInit.Enabled": 1
     },
     "run": { "profile": { "minutes": 10, "seed": 12345 } },
     "gameArgs": ["-disablestoryprogression"],
@@ -51,7 +51,7 @@
       "RouteSnap.ShadowEvery": 1,
       "RouteSnap.Kinds": 15,
       "RouteSnap.ShadowWorld": "IP",
-      "OptsInit.Enabled": 2
+      "OptsInit.Enabled": 1
     },
     "run": { "profile": { "minutes": 10, "seed": 12345 } },
     "gameArgs": ["-disablestoryprogression"],
