@@ -55,3 +55,9 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | ip-snap2-houseboat | 15:44 (23:44) | 7 | PASS | PASS: profile 5 min, seed 12345 (rng-compare.ts) | 0 | 2248.4/1839.5/1484.9 -> 2158.5/1856.6/1468.9 | asyncStarted +3205, asyncRefused +21, asyncCollected +3202, asyncDropped +2, asyncUs +34691505, asyncMaxUs +499733, asyncPumpUs +21345913, asyncPumpWaits +2738, asyncRefusedM1Pending +21, asyncBackoffs +1, asyncQueueMax +6 | DRAFT (docs/109 §6 groups A, D): houseboat lot created and deleted twice at a port gangway (repro ip-houseboat-create) for the lot-table miss, LotGraph_dtor and the lot index rebuild 0xC66700 |
+
+## 2026-10-18T20:25 UTC, build 675507f, jobs ip-snap-probe2
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| ip-snap-probe2 | 20:25 (04:25) | 11.7 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2131.2/1849.7/1532.9 -> 2161.4/1881.9/1532.9 | asyncStarted +5855, asyncRefused +30, asyncCollected +5842, asyncDropped +11, asyncUs +68594051, asyncMaxUs +492357, asyncPumpUs +49079065, asyncPumpWaits +4420, asyncRefusedM1Pending +28, asyncQueueFull +2, asyncQueueMax +6 | IP copy of bp-snap-probe2 (G2 gap 3, docs/109 §8: pass 2 had only the houseboat job in IP). DRAFT, not run (docs/109 §5): [ProbeSnap] pass 2, site table native/ts3native/vcallsites2.h (pass 1 + 70 extra roots, 1534 sites); same settings as snap-probe.json bp-snap-probe; asi built by the docs |

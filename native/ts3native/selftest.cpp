@@ -6642,8 +6642,9 @@ static_assert(offsetof(Ts3nCounters, snNrBitPortal) == 0x2AD4 && offsetof(Ts3nCo
                   offsetof(Ts3nCounters, snPcPortalPend) == 0x2ADC,
               "v54 layout (P4 portal references H20)");
 static_assert(offsetof(Ts3nCounters, spTileFill) == 0x2AE4 && offsetof(Ts3nCounters, spTileFillUs) == 0x2AEC &&
-                  offsetof(Ts3nCounters, spTileOut) == 0x2AF4 && sizeof(Ts3nCounters) == 0x2AF8,
+                  offsetof(Ts3nCounters, spTileOut) == 0x2AF4,
               "v55 layout (lazy Gtiles)");
+static_assert(offsetof(Ts3nCounters, p4VarTrip) == 0x2AF8 && sizeof(Ts3nCounters) == 0x2AFC, "v56 layout (H20 tripwire)");
 
 static DWORD g_t4Live = 0x1111, g_t2Live = 0x0041FFFF, g_clipLive[8] = {1, 2, 3, 0xA11C, 5, 6, 7, 0xA11D};
 static u8* g_p4Code;  // dummy sites: T1 +0, T2 +16, T2' +32, T3 +48, T4 +64 (each followed by ret)
@@ -7144,7 +7145,10 @@ static void TestP4() {
         gp[0] = g0x, gp[2] = g0z;
     }
     // D4 (H20c): a lazy LotGraph_Build (gate site 3) or LotTable_Insert (PV_LAZY0) in a clone run stops it before the call:
-    // "lazy", the clone discarded, P4 stays on (not a fault)
+    // "lazy", the clone discarded, P4 stays on (not a fault). The crash logger skips the stop (no slot, no line; 0.31.3)
+    void* const xcpt = AddVectoredExceptionHandler(1, XcptLog);
+    assert(xcpt);
+    const LONG xcptN = g_xcptN;
     for (int v = 9; v <= 10; v++) {
         const LONG lazy = k.snCloneLazy, faults = k.snShadowFault, m4l = k.snM[4];
         g_p4PastLazy = 0;
@@ -7152,6 +7156,8 @@ static void TestP4() {
         assert(strstr(rec, "\"refused\":\"lazy\"") && k.snCloneLazy == lazy + 1 && k.snM[4] == m4l + 1 && !g_p4PastLazy);
         assert(k.snShadowFault == faults && g_p4On && (k.snP4Ready & 1) && g_pvRel == (P4REL_DISCARD | 0x100) && !t_snapRun && !SnLive());
     }
+    assert(g_xcptN == xcptN);
+    RemoveVectoredExceptionHandler(xcpt);
     // door miss: refused, NoListeners answered, no managed call
     rec = P4RunJob(4, list, s, g, opts);
     assert(strstr(rec, "\"refused\":\"door-miss\"") && strstr(rec, "\"copy\":null"));

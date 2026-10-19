@@ -519,10 +519,12 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
     SnUaNote(leaf, slot);
 }
 
+static void P4VarTrip(DWORD handle);  // p4.cpp
 static void __cdecl SnIcEnter(int i, DWORD* slot) {
     if (t_snapRun) return;  // P4 clone run: pass through
     Ts3nCounters& k = ts3native_counters;
     InterlockedIncrement(&k.snIc[i]);
+    if (i == 5 && SnLive()) P4VarTrip(slot[3]);  // AddPortalLocationVariation, arg 3 = portal handle: H20 tripwire, count only
     const DWORD tid = GetCurrentThreadId();
     const bool sim = RgIsSim(tid);
     SnThread& t = t_sn;

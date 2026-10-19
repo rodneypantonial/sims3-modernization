@@ -98,6 +98,10 @@ export function report(before: Counters, after: Counters, minutes: number, log =
       `${per(d('spTileFill_0'), d('spTileFillUs_0'))}), for the audit ${d('spTileFill_1')} (${(d('spTileFillUs_1') / 1000 / secs).toFixed(3)} ms/s, ` +
       `${per(d('spTileFill_1'), d('spTileFillUs_1'))}); not carried now ${a('spTileOut')}`);
   }
+  // v56 H20 tripwire (docs/94 §21.8.1 risk 1): a variation grow of a portal the clone holds, during a clone run
+  if ((after.version ?? 0) >= 56)
+    out(`H20 tripwire: AddPortalLocationVariation on a clone-held portal in a clone run ${d('p4VarTrip')} ` +
+      `(expected 0; non-zero = put D2 on that IC slot)`);
   out(`Images: ${a('spImgLive')} live in ${a('spVersionsLive')} version(s), ${(a('spKB') / 1024).toFixed(1)} MB now, max ${(a('spKBMax') / 1024).toFixed(1)} MB; ` +
     `${a('spLots')} lots, ${a('spTiles')} tiles; faults ${d('spFaults')}, dirty-set overflows ${d('spDirtyOver')}, key map full ${d('spKeyMapFull')}`);
   out(`\nPer input: rebuilt / audited / mismatches`);
@@ -180,6 +184,10 @@ function selfCheck() {
   assert.match(r.lines.join('\n'), /Cut cost 1\.000 ms\/s .*audit cost 6\.000 ms\/s/);
   assert.match(r.lines.join('\n'), /Lazy tiles: built for a reader 300 \(0\.050 ms\/s, in the cut cost, 100 us\/tile\), for the audit 900 \(1\.000 ms\/s, 667 us\/tile\); not carried now 4/);
   assert.doesNotMatch(report({}, ok, 10).lines.join('\n'), /Lazy tiles/);
+  // v56 H20 tripwire line: the window count, absent before v56
+  assert.match(report({ p4VarTrip: 1 }, { ...ok, version: 56, p4VarTrip: 3 }, 10).lines.join('\n'),
+    /H20 tripwire: AddPortalLocationVariation on a clone-held portal in a clone run 2 \(expected 0/);
+  assert.doesNotMatch(report({}, { ...ok, version: 55 }, 10).lines.join('\n'), /H20 tripwire/);
   console.log('snap-audit-report self-check ok');
 }
 

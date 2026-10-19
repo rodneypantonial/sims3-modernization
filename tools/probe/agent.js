@@ -1037,6 +1037,8 @@ rpc.exports = {
       if (c.readS32() >= 54) f.push('snNrBitPortal', 'rpPortalRefs', ...n('snPcPortalPend', 2));
       // lazy Gtiles (+0x2AE4..0x2AF7; docs/94 §21.9): tiles built after the cut left them out, [0] reader [1] audit
       if (c.readS32() >= 55) f.push(...n('spTileFill', 2), ...n('spTileFillUs', 2), 'spTileOut');
+      // H20 tripwire (+0x2AF8; docs/94 §21.8.1): AddPortalLocationVariation on a clone-held portal in a clone run (expected 0)
+      if (c.readS32() >= 56) f.push('p4VarTrip');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
