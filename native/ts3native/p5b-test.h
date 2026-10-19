@@ -27,6 +27,7 @@ static volatile LONG g_p5bLive;            // a live routing word the sim's stee
 static int* volatile g_p5bPoly;            // a cache the steering rebuilds (old one freed)
 static LONGLONG g_p5bBodyUs;
 static u8 g_p5bR;
+static volatile LONG g_p5bTailW;           // P5c test: g_spWrites at the IC's tail (the live world the answer must match)
 static int g_p5bO2;
 
 static LONG __fastcall P5bAcq(void* lock, void*, const DWORD* d) {  // Lock_Acquire 0x4E16F0: the count, or -2
@@ -119,6 +120,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
         P4LiveEnd(&j);
         // the IC's tail, under the job's hold again: the frame's object alive (a freed page faults here), no steering hold open
         if (fo[0] != 0x0B1EC7 || g_p5bLive != 0 || !P5bMine() || g_p5bWin) InterlockedIncrement(&g_p5bBad);
+        g_p5bTailW = g_spWrites;
         g_p5bBodyUs += UsSince(t0);
         InterlockedExchange(&g_p5bBody, 0);
         LockReleaseHook(lock, NULL);
@@ -128,15 +130,17 @@ static DWORD WINAPI P5bWorker(LPVOID) {
     }
 }
 
+static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int* list);  // p5c-test.h
+
 static void TestP5b() {
     Ts3nCounters& k = ts3native_counters;
     static_assert(offsetof(Ts3nCounters, p5bReady) == 0x3028 && offsetof(Ts3nCounters, p5bRelease) == 0x302C &&
                   offsetof(Ts3nCounters, p5bRefused) == 0x3034 && offsetof(Ts3nCounters, p5bWinUs) == 0x3044 &&
                   offsetof(Ts3nCounters, p5bSimAcq) == 0x3058 && offsetof(Ts3nCounters, p5bRecMax) == 0x3064 &&
                   offsetof(Ts3nCounters, p5bGates) == 0x3068 && offsetof(Ts3nCounters, p5bGateAcq) == 0x306C &&
-                  offsetof(Ts3nCounters, p5bGateMiss) == 0x3074 && sizeof(Ts3nCounters) >= 3102 * 4,
-                  "counters v62 + v63 layout (docs/registry.md)");
-    assert(k.version >= 63);
+                  offsetof(Ts3nCounters, p5bGateMiss) == 0x3074 && sizeof(Ts3nCounters) == 3131 * 4,
+                  "counters v62 + v63 + v65 + v66 layout (docs/registry.md)");
+    assert(k.version == 66);
     // the fake world and its lock (the game's lock object: CRITICAL_SECTION at +0, its own count at +0x20)
     g_p5bW = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     void* lock = g_p5bW + 0x918;
@@ -432,6 +436,7 @@ static void TestP5b() {
            perJob(0, 0, C_N), sum1, adm1, 100.0 * adm1 / sum1, sum2, adm2, 100.0 * (adm1 - adm2) / adm1, k.p5bSimAcq - simAcq0,
            k.p5bGateAcq[0] - g12a0, k.p5bGateAcq[1] - g0a0, k.p5bGateMiss - miss0, triesHeldOut, destroysLent, taken, livelocks);
 
+    TestP5cIn(lock, hitKey, missKey, list);  // P5c (FreeLock=1) in the same fake world
     k.p5bRelease = 0;
     g_p5bOn = 0;
     DeleteCriticalSection((CRITICAL_SECTION*)lock);

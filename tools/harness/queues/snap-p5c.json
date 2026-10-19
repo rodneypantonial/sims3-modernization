@@ -1,0 +1,80 @@
+[
+  {
+    "id": "bp-snap-p5c",
+    "note": "docs/94 §22.11 P5c (0.35.0, counters v65): snap-p5b.json's setup plus [RouteSnap] ReleaseGates=1 FreeLock=1: while a taken job's clone run runs, every plain sim +0x918 acquire (writers too) gets the lent lock, destroys park one reference and run, an answer with a routing write after the cut is refused (the game's plan answers). Run only after snap-p5b.json passed. Clean night only. Copy the 0.35.0 build to the asi name below first. After: node tools/harness/snap-audit-report.ts <row.nativeDump> --log <row.nativeLog> (P5, P5b and P5c lines: windows > 0, plain acquires granted > 0, destroys parked = released, T-G1 0, hand-overs 0, no 'FreeLock off') and node tools/harness/shadow-compare-report.ts <row.shadowLog> (P5 verify line). Also pass: no crash (any fault in 0x939xxx, 0x935xxx or 0x64xxxx stops the queue: crash-cause rule), no hang, no 'P5b: worker waited', 'P5c:' or 'lock ... busy' line, 0 stuck Sims (log only), rpMis 0, no 'RouteSnap: Mode=2 off' line",
+    "asi": "game-copy/ts3native.asi.snap0351",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 65,
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteAsync.Kinds": 4,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Mode": 2,
+      "RouteSnap.AuditEvery": 4,
+      "RouteSnap.Lots": "replay",
+      "RouteSnap.ReplayAuditEvery": 4,
+      "RouteSnap.Prebuild": 1,
+      "RouteSnap.Kinds": 8,
+      "RouteSnap.VerifyEvery": 10,
+      "RouteSnap.ReleaseLock": 1,
+      "RouteSnap.ShadowWorld": "BP",
+      "RouteSnap.ReleaseGates": 1,
+      "RouteSnap.FreeLock": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-snap-p5c",
+    "note": "the same on Isla Paradiso (more door asks per plan: more retakes, smaller lent share); ShadowWorld IP",
+    "asi": "game-copy/ts3native.asi.snap0351",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 65,
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteAsync.Kinds": 4,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Mode": 2,
+      "RouteSnap.AuditEvery": 4,
+      "RouteSnap.Lots": "replay",
+      "RouteSnap.ReplayAuditEvery": 4,
+      "RouteSnap.Prebuild": 1,
+      "RouteSnap.Kinds": 8,
+      "RouteSnap.VerifyEvery": 10,
+      "RouteSnap.ReleaseLock": 1,
+      "RouteSnap.ShadowWorld": "IP",
+      "RouteSnap.ReleaseGates": 1,
+      "RouteSnap.FreeLock": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  }
+]

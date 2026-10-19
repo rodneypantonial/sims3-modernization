@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.34.4"
+#define TS3NATIVE_VERSION "0.35.1"
 
 typedef unsigned char u8;
 
@@ -1129,12 +1129,31 @@ struct Ts3nCounters {
                                      //   also take the lent lock, 0 = steering only (0.34.0)
     LONG p5bGateAcq[2];              // +0x306C, outermost gate acquires granted while lent: 0 gate 12, 1 gate-0 hit
     LONG p5bGateMiss;                // +0x3074, gate-0 entries that got the lent lock on a miss: given back, waited as before
-    // v66 (0.34.10): [HitchAttr] sim waits for the route job by class (hitchattr.cpp HA_*; docs/96 §9). v64 and v65 are
-    // reserved by parallel branches: these fields move after theirs when they merge first (agent.js reads in version order)
-    LONG haReady;                    // +0x3078, 1 = [HitchAttr] Enabled
-    LONG haWaits[4];                 // +0x307C, waits: 0 +0x918, 1 other lock during a job, 2 job wait, 3 plan waited for the job
-    LONG haUs[4];                    // +0x308C, their time (us)
-    LONG haMaxUs;                    // +0x309C, longest single wait
+    // v65 (0.35.0; v64 was held for 0.34.3, which added no field): P5c, [RouteSnap] FreeLock=1 (p5c.cpp; docs/94 §22.11).
+    // Offsets without v58 (+v58's size when it merges first).
+    LONG p5cReady;                   // +0x3078, 1 = installed (FreeLock=1 with ReleaseLock=1)
+    volatile LONG p5cFree;           // +0x307C, switch (`--ab routesnapfree`): 1 = a taken window admits every plain sim acquire,
+                                     //   parks destroys and refuses stale answers; 0 = P5b admission only
+    LONG p5cJobs;                    // +0x3080, jobs whose window opened with P5c admission
+    LONG p5cAcq;                     // +0x3084, outermost plain sim acquires granted while lent (writers etc.; not steering or gates)
+    LONG p5cStale[2];                // +0x3088, answers refused (the game's plan answered): a routing write after the cut, 0 all
+                                     //   before the window, 1 at least one inside it
+    LONG p5cParked;                  // +0x3090, destroys in a window that parked one reference and ran without waiting
+    LONG p5cKeptWait[4];             // +0x3094, destroys in a window that waited as before: 0 D-X record, 1 graveyard full,
+                                     //   2 off the sim or in a job callback, 3 object not found
+    LONG p5cFlushed;                 // +0x30A4, parked references released
+    LONG p5cFlushRefused;            // +0x30A8, flush points that found a job running (left for the next point)
+    LONG p5cPendMax;                 // +0x30AC, most references parked at once (cap 512)
+    LONG p5cAgeMaxUs;                // +0x30B0, longest park-to-release time (us)
+    LONG p5cCountLow;                // +0x30B4, T-G1: a parked object's count below 1 at the flush (left unreleased; must be 0)
+    LONG p5cPlanHere;                // +0x30B8, sync plans under the lent lock: planned on the sim without the job wait
+    LONG p5cHandOver;                // +0x30BC, tripwire: a wait for the job or its clone run holding the lent lock (handed back)
+    LONG p5cOff;                     // +0x30C0, 1 = FreeLock off for the session (after a hand-over)
+    // v66 (0.34.10, merged after P5c v65 in 0.35.1): [HitchAttr] sim waits for the route job by class (hitchattr.cpp HA_*; docs/96 §9)
+    LONG haReady;                    // +0x30C4, 1 = [HitchAttr] Enabled
+    LONG haWaits[4];                 // +0x30C8, waits: 0 +0x918, 1 other lock during a job, 2 job wait, 3 plan waited for the job
+    LONG haUs[4];                    // +0x30D8, their time (us)
+    LONG haMaxUs;                    // +0x30E8, longest single wait
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {66,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1489,6 +1508,14 @@ static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
     return ((IcPointFn)g_arOrig[kind])(out, handle, pt[0], pt[1], pt[2]);
 }
 static void WaitAsyncDone();
+// P5c (p5c.cpp, [RouteSnap] FreeLock=1, docs/94 §22.11): the sim may own the job's +0x918 inside a window; it never waits for
+// the job holding it (P5cHandBegin / P5cHandEnd around a wait, P5cPlanHere in RunPlan, P5cNrEnter at the D2 entries)
+static bool P5cLent(DWORD tid);
+static bool P5cPlanHere();
+static LONG P5cHandBegin();
+static void P5cHandEnd(LONG n);
+static void P5cNrEnter();
+static void P5cFlush();
 static void P4LiveBegin(AsyncJob* j);  // p4.cpp: the worker captures this job's Route_PlanLocked
 static void P4LiveEnd(AsyncJob* j);    // copies what the shadow needs before J_DONE
 static void P4Shadow();                // after J_DONE: the clone run, compare, record
@@ -1773,6 +1800,7 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
     // worker, which waits in InvokeHook. Any other plan waits here for the job, running its managed calls, then goes on.
     if (g_async.state == A_RUNNING && me == g_async.owner) {
         if (g_inInvoke) viaWorker = true;
+        else if (P5cPlanHere()) viaWorker = false;  // P5c: this thread owns the lent lock; the job searches its clone
         else {
             LARGE_INTEGER w0;
             QueryPerformanceCounter(&w0);
@@ -1944,6 +1972,7 @@ static DWORD g_collect;  // handle whose READY said "done": the owner's next IC_
 
 // Owner side: runs the running job's managed calls until no job runs (2 s watchdog: log and keep waiting, as RunPlan does).
 static void WaitAsyncDone() {
+    const LONG hand = P5cHandBegin();  // P5c: never wait for the job holding the lock it lent out
     for (DWORD s = 0; g_async.state == A_RUNNING;) {
         HANDLE h[2] = {g_asyncDone, g_invReady};
         const DWORD w = WaitForMultipleObjects(2, h, FALSE, 2000);
@@ -1954,12 +1983,14 @@ static void WaitAsyncDone() {
             Log("route async: thread %lu waited %lu s for the job of route %08lX, still waiting", GetCurrentThreadId(), s, g_async.handle);
         }
     }
+    P5cHandEnd(hand);
 }
 
 // Owner side: the same for one job (queued jobs ahead of it run first)
 static void WaitJobDone(AsyncJob* j) {
     // H2: a queued or claimed job may be held by this thread's locomotion window; it must start for this wait to end
     if (j->state == J_QUEUED || j->state == J_RUNNING) G0wDrop(G0W_JOBWAIT, _ReturnAddress());
+    const LONG hand = P5cHandBegin();  // P5c, as WaitAsyncDone (a queued job waits for the running one too)
     for (DWORD s = 0; j->state == J_QUEUED || j->state == J_RUNNING;) {
         HANDLE h[2] = {g_asyncDone, g_invReady};
         const DWORD w = WaitForMultipleObjects(2, h, FALSE, 2000);
@@ -1970,6 +2001,7 @@ static void WaitJobDone(AsyncJob* j) {
             Log("route async: thread %lu waited %lu s for the job of route %08lX, still waiting", GetCurrentThreadId(), s, j->handle);
         }
     }
+    P5cHandEnd(hand);
 }
 
 static AsyncJob* JobFor(DWORD handle) {
@@ -2211,6 +2243,7 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
         }
         if (ts3native_counters.asyncMode != 1) DropAllJobs();
         DiscPoll();  // a script-IC point, as Route.Plan's START (docs/84 §2.4)
+        P5cFlush();  // P5c: parked destroy references, when no job runs (docs/88 §5.1 flush points)
         const bool ptOk = idx == 1 || g_arPtSet == 7;  // kinds 2-3: all three components since the last START
         g_arPtSet = 0;
         if (!idx || !ptOk) { g_collect = 0; return idx ? AsyncRefuse(handle, RFB_NOSTART, idx, false) : 0; }
@@ -2222,6 +2255,7 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
     if (optHi & kNoYieldHi) return !CanYield();
     if (ts3native_counters.asyncMode != 1) DropAllJobs();  // switched off mid-job: READY then says "done", Route.Plan plans inline
     DiscPoll();  // a script-IC point: deferred discourage footprints may be applied here (docs/84 §2.4)
+    P5cFlush();
     if (!(u8)options2) return AsyncStart(handle);
     AsyncJob* j = GetCurrentThreadId() == g_async.owner ? JobFor(handle) : NULL;
     if (optHi & kAsyncCancelHi) {  // the caller gives up (finally, Sim reset): its job must not outlive it
@@ -2440,6 +2474,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "p4clone.cpp"
 #include "p5.cpp"
 #include "p5b.cpp"
+#include "p5c.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 #include "optsinit.cpp"

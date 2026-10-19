@@ -1,9 +1,9 @@
 // TestHitchAttr ([HitchAttr], hitchattr.cpp, docs/96 §9). Included by selftest.cpp.
 static void TestHitchAttr() {
     Ts3nCounters& k = ts3native_counters;
-    static_assert(offsetof(Ts3nCounters, haReady) == 0x3078 && offsetof(Ts3nCounters, haWaits) == 0x307C &&
-                  offsetof(Ts3nCounters, haUs) == 0x308C && offsetof(Ts3nCounters, haMaxUs) == 0x309C &&
-                  sizeof(Ts3nCounters) == 3112 * 4, "counters v66 layout without v64/v65 (docs/registry.md)");
+    static_assert(offsetof(Ts3nCounters, haReady) == 0x30C4 && offsetof(Ts3nCounters, haWaits) == 0x30C8 &&
+                  offsetof(Ts3nCounters, haUs) == 0x30D8 && offsetof(Ts3nCounters, haMaxUs) == 0x30E8 &&
+                  sizeof(Ts3nCounters) == 3131 * 4, "counters v66 layout after v65 (docs/registry.md)");
     static_assert(offsetof(HaFrame, us) == 0x08 && offsetof(HaFrame, n) == 0x18 && offsetof(HaFrame, maxKey) == 0x20 &&
                   sizeof(HaFrame) == 0x24, "ts3native_hitchattr layout (stutter-profile.js HA_*)");
     assert(k.version == 66 && ts3native_hitchattr.version == 1);
