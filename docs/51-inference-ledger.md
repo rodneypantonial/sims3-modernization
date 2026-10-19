@@ -1968,3 +1968,13 @@ Same columns as §3. Sources: our source (`p5.cpp`, `p5b.cpp`, `p5c.cpp`, `p4clo
 | I-94-450 | 94 §22.13 | A lock-key apply that keeps failing refused every P4/P5 acquire for the rest of the session once soft resync stopped the rebuilds; 8 failures in a row now ask one rebuild | selftest (d) on 0.35.8 and 0.35.9 | P4 part B selftest | 0.35.8: no rebuild, every job falls back; 0.35.9: rebuild, then taken | - | verified offline (the old code fails (d)); how often the live game hits it unknown |
 | I-94-451 | 94 §22.13 | `Mode=2` refuses a bad clone and the game's plan answers; no shared cut reaches `Mode=2`; P5/P5b/P5c hold no state that only a clone epoch resets | selftest (a)-(c); source | P4 part B selftest | as stated | - | verified offline |
 | I-94-452 | 94 §22.13 | Stale `g_rpSoftPend` entries (lots left out of the clone) stop re-forcing that lot until an epoch; bounded by the 32-batch fresh-count rebuild | `rpSoftInFlight` vs `rpSoftFresh` on a long run | `snap-p3b` | in-flight counts without later rebases of that lot | - | inferred (source only) |
+## 134. Additions 2026-10-19 (docs/94 §22.12: the `TestP5cIn` flake; 0.35.7)
+
+Same columns as §3. Sources: our source (`p5b-test.h`, `p5c-test.h`, `rtsites.cpp`, `ts3native.cpp`) and offline selftest loops. Nothing was run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-420 | 94 §22.12.1 | The `TestP5cIn` bad-at-7 (and bad-at-6) failure is a test race: the fake worker published `A_RUNNING` without ServeAsync's `g_rgOffSimOpen` check, and the test skipped `RtEnter`'s hold | loop selftest before and after the fix | selftest loops | master fails about 1-2% with bad 7, fixed test 0 | 0 P5c failures in 160 fixed runs | verified (source + offline) |
+| I-94-421 | 94 §22.12.1 | The 0.35.4 line-316 failure (hand-over sub-conditions) is a tripwire that never fired in jobs 380-388, not a second or late hand-over and not a count below 1 | the printed values on the next hit | selftest loops | `hand at -1` or `389`, hand-overs +0/+1, count low +0 | any other value is a product bug | open (not reproduced in about 400 runs) |
+| I-94-422 | 94 §22.12.2 | A ServeAsync back-off without `SetEvent(g_asyncDone)` could leave the owner in `WaitAsyncDone` until its 2 s timeout | `watchdogs` together with `asyncBackoffs` in a game log | none | before 0.35.7: a watchdog line right after a back-off | fixed in 0.35.7 | inferred (source) |
+| I-94-423 | 94 §22.12.3 | The P4 threaded M1 at selftest.cpp:7599 (about 8% of runs) is its own flake, unrelated to P5c | P4 lane | selftest loops | M1 = 1, M2/M3 0 | P4 owner | open |

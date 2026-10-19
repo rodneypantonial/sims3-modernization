@@ -3199,3 +3199,24 @@ Lanes A (0.35.5, soft resync instead of rebuilds), B (0.35.3, a replaced clone m
 #### 22.13.3 Run
 
 No new run of its own: the first `snap-p5*` night on 0.35.9 (`game-copy/ts3native.asi.laneH`) carries it. Pass: no session-long `mat`/`copy` run in `m2Fb`, and a clone build log "asked by p4clone.cpp" only after a run of key refusals.
+### 22.12 The `TestP5cIn` flake: a test race, not P5c (0.35.7, no counter change)
+
+`TestP5cIn` failed in about 1 run in 20. Two asserts were reported: line 315 (bad flags) on 0.35.2, and line 316 (count low, one hand-over, hand-over job, no P5c job after it) on 0.35.4.
+
+#### 22.12.1 What fails, and why [verified in our source, reproduced offline]
+
+- **Reproduced:** `P5c FAIL: bad 1 (at 7:1)`: a save in the test finished while a job body ran. This happened in 1 of 14 serial runs on master 0.35.5 and in 2 of 100 runs (4 parallel lanes) of master's test with the P4 assert at selftest.cpp:7599 disabled.
+- **Cause (test):** the test's worker (`P5bWorker`, p5b-test.h) published `A_RUNNING` with no check of `g_rgOffSimOpen`, and the test's save and destroy left out the `g_rgOffSimOpen` hold that `RtEnter` takes. In the game, `RT_SAVE` (#6: `rtBusy` + `g_rgOffSimOpen`, then `RtWaitJob`) and `RT_DESTROY` (`g_rgOffSimOpen`, then the wait) publish the hold first. ServeAsync starts a job only after its Dekker check (`A_RUNNING`, then `g_rgOffSimOpen` read again, back off if set). So the game never starts a job between a save's "no job runs" check and the save's end. The test could: the worker held `+0x918` but had not yet published `A_RUNNING`, so `RtWaitJob` returned at once and the job body then ran during the "save". A destroy outside the window had the same gap (`P5cBadAt(6)`, or a frame object freed before the job's tail).
+- **Line 316 (hand-over):** not reproduced in about 400 runs: 160 runs of the fixed test with 0 P5c failures, plus the master runs above. The test now prints the four values (`count low +N, hand-overs +N, hand at i, P5c jobs after it`) before the assert, so the next hit names the failing sub-condition. Reading the code (§22.11.3) found no path to a second hand-over, a P5c window after `p5cOff`, or a parked count below 1 [inferred]. The likely gap is a tripwire that never fires in jobs 380-388, which fails `handAt < kN - 1`. That is a test-timing outcome and would show as `hand at -1` or `389` [inferred, unconfirmed].
+
+#### 22.12.2 Fix
+
+- Test: `P5bWorker` now runs ServeAsync's start loop (waits while `g_rgOffSimOpen`, takes `+0x918`, publishes `A_RUNNING`, reads the hold again, backs off). `TestP5cIn`'s save and destroy hold `g_rgOffSimOpen` around the wait and the flush, as `RtEnter` does. What the test proves is unchanged: saves and destroys outside the window still never finish inside a job body.
+- Product (ts3native.cpp ServeAsync): a back-off now also calls `SetEvent(g_asyncDone)`. An owner that saw the brief `A_RUNNING` and entered `WaitAsyncDone` used to sleep until its 2 s timeout (one `watchdogs` count and a sim hitch up to 2 s). Every waiter loops on the state, so the extra signal is harmless [verified in our source; the stall itself was not seen in game].
+
+#### 22.12.3 Other selftest flakes seen in these loops (not P5c, not fixed here)
+
+- selftest.cpp:7599, P4 threaded: `snM[1]` (M1) = 1 in about 8% of runs, serial and parallel. This is the P4 lane's area (another agent owns p4.cpp). It blocks a run of 50 clean selftests in a row until fixed.
+- selftest.cpp:1099 (save fallback counts) and 2184 (`LsOpenLog`): only with 4 lanes in parallel, likely files that two lanes share [inferred].
+- Master with the 7599 assert disabled hung twice (CPU-bound, more than 25 min) in about 60 runs under 4-lane load. A rerun with a hang watchdog did not reproduce it, so where it hangs is unknown.
+- The final 50-run loop on 0.35.7 was stopped by the host because memory was low, before it reported.

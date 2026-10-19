@@ -202,6 +202,9 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
                 if (!parked) {
                     P5cNrEnter();
                     InterlockedDecrement(&g_snNrIn);  // the frame's leave (RG_REL_NR)
+                }
+                InterlockedIncrement(&g_rgOffSimOpen);  // RT_DESTROY: no job starts during the destroy (RG_REL_OFFSIM)
+                if (!parked) {
                     static LONG us;
                     RtWaitJob(&us, 0x02000000 | RT_DESTROY);
                     if (g_p5bBody) P5cBadAt(6);
@@ -210,15 +213,18 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
                 destroyed = true;
                 got = g_p5bBody != 0;  // finished inside the job
                 P5cFlush();            // RtEnter's end: refused while the job runs
+                InterlockedDecrement(&g_rgOffSimOpen);
             } else if (act == 30) {    // a save: D2, then the job wait (closure #6)
                 c = C_SAVE;
                 P5cNrEnter();
                 InterlockedDecrement(&g_snNrIn);
+                InterlockedIncrement(&g_rgOffSimOpen);  // #6: queued jobs held until the call returns (RG_REL_OFFSIM)
                 static LONG us;
                 RtWaitJob(&us, 0x02000000 | RT_SAVE);
                 got = g_p5bBody != 0;
                 if (got) P5cBadAt(7);
                 P5cFlush();
+                InterlockedDecrement(&g_rgOffSimOpen);
             } else {
                 LONG r;
                 if (act < 10) {
@@ -313,6 +319,9 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
         printf("), worker bad %ld, win %ld, job %ld, in %ld, grave %ld, offSim %ld\n", g_p5bBad, g_p5bWin, g_p5cJob, g_p5bIn, g_p5cGyN, g_rgOffSimOpen);
     }
     assert(g_p5cBad == 0 && g_p5bBad == 0 && !g_p5bWin && !g_p5cJob && g_p5bIn == 0 && g_p5cGyN == 0 && g_rgOffSimOpen == 0);
+    if (k.p5cCountLow != low0 || k.p5cHandOver != hand0 + 1 || handAt < kHand || handAt >= kN - 1 || jobsAfterHand != 0)
+        printf("P5c FAIL: count low +%ld, hand-overs +%ld, hand at %d, P5c jobs after it %ld\n", k.p5cCountLow - low0,
+               k.p5cHandOver - hand0, handAt, jobsAfterHand);
     assert(k.p5cCountLow == low0 && k.p5cHandOver == hand0 + 1 && handAt >= kHand && handAt < kN - 1 && jobsAfterHand == 0);
     // held and P5b: no writer, kept gate, miss, save or destroy inside a job; P5c: writers, sync plans and destroys inside too
     for (int p = 0; p < 3; p++) assert(inJ[p][C_GX] == 0 && inJ[p][C_G0M] == 0 && inJ[p][C_SAVE] == 0);
