@@ -1661,10 +1661,16 @@ static void RpGc(RpClone* c) {
 }
 // re-chain the clone's map in the live order of the batch (bucket count, chains, policy); false = a node had no partner
 struct RpOrd { DWORD t[5]; u8* node; int next; bool used; };
+static LONG g_rpResyncLog;  // first 8 resync failures logged (0.32.1)
 static bool RpMapResync(RpClone* c, const RpBatch* b) {
     u8* m = c->m;
     const DWORD nb = RpD(m + 8), cnt = RpD(m + 0xC);
-    if (cnt != b->nOrder || b->mapN <= 1) return cnt == b->nOrder && cnt == 0;
+    const bool same = cnt == b->nOrder;  // else matched dry, to name the first node without a partner (0.32.1)
+    if (b->mapN <= 1 || (!same && g_rpResyncLog >= 8)) {
+        if (!(same && cnt == 0) && InterlockedIncrement(&g_rpResyncLog) <= 8)
+            Log("snap replay: map resync failed: clone %lu entries, live %lu at the cut (buckets %lu)", cnt, b->nOrder, b->mapN);
+        return same && cnt == 0;
+    }
     RpTab rev = {}, lq = {}, heads = {};
     for (DWORD i = 0; i < c->fps.cap; i++) if (c->fps.k[i] > 1) RpTabPut(rev, c->fps.v[i], c->fps.k[i]);
     for (DWORD i = 0; i < c->kids.cap; i++) if (c->kids.k[i] > 1) RpTabPut(rev, c->kids.v[i], c->kids.k[i]);
@@ -1689,11 +1695,10 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
             n++;
         }
     ok = ok && n == cnt;
-    DWORD* nbk = ok ? (DWORD*)g_rpMapAlloc(m + 0x1C, NULL, b->mapN * 4 + 4, 0x400000) : NULL;
-    if (ok && !nbk) ok = false;
+    DWORD* nbk = ok && same ? (DWORD*)g_rpMapAlloc(m + 0x1C, NULL, b->mapN * 4 + 4, 0x400000) : NULL;
+    if (ok && same && !nbk) ok = false;
     if (ok) {
-        memset(nbk, 0, b->mapN * 4);
-        nbk[b->mapN] = 0xFFFFFFFF;
+        if (nbk) memset(nbk, 0, b->mapN * 4), nbk[b->mapN] = 0xFFFFFFFF;
         DWORD tailBucket = 0xFFFFFFFF;
         u8* tail = NULL;
         for (DWORD i = 0; ok && i < b->nOrder; i++) {
@@ -1702,19 +1707,35 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
             const DWORD* hd = RpTabFind(heads, h);
             int k = hd ? (int)*hd : -1;
             while (k >= 0 && (o[k].used || memcmp(o[k].t, t, 20))) k = o[k].next;
-            if (k < 0) { ok = false; break; }
+            if (k < 0) {
+                ok = false;
+                if (InterlockedIncrement(&g_rpResyncLog) <= 8)
+                    Log("snap replay: map resync failed (clone %lu entries): live node %lu of %lu has no clone partner (key 0x%08lX%08lX, Q 0x%08lX, +0x10 0x%08lX, footprint 0x%08lX)",
+                        cnt, i, b->nOrder, t[1], t[0], t[2], t[3], t[4]);
+                break;
+            }
             o[k].used = true;
+            if (!same) continue;
             u8* nd = o[k].node;
             const DWORD bi = t[0] % b->mapN;
             *(DWORD*)(nd + 0x10) = 0;
             if (bi == tailBucket) *(DWORD*)(tail + 0x10) = (DWORD)(uintptr_t)nd; else nbk[bi] = (DWORD)(uintptr_t)nd;
             tailBucket = bi, tail = nd;
         }
-        if (ok) {
+        if (ok && !same) {  // every live node matched: the clone has extra ones
+            ok = false;
+            for (DWORD j = 0; j < n; j++)
+                if (!o[j].used) {
+                    if (InterlockedIncrement(&g_rpResyncLog) <= 8)
+                        Log("snap replay: map resync failed: clone %lu entries, live %lu; clone node without a live partner (key 0x%08lX%08lX, Q 0x%08lX, +0x10 0x%08lX, footprint 0x%08lX)",
+                            cnt, b->nOrder, o[j].t[1], o[j].t[0], o[j].t[2], o[j].t[3], o[j].t[4]);
+                    break;
+                }
+        } else if (ok) {
             if (nb > 1) g_rpMapFree(m + 0x1C, NULL, bk, nb * 4 + 4);
             *(DWORD**)(m + 4) = nbk, *(DWORD*)(m + 8) = b->mapN;
             memcpy(m + 0x10, b->policy, 12);
-        } else {  // put the old chains back: they were not touched except +0x10 of nodes already moved, so rebuild them from o
+        } else if (same) {  // put the old chains back: they were not touched except +0x10 of nodes already moved, so rebuild them from o
             memset(bk, 0, nb * 4);
             for (DWORD i = n; i-- > 0;) { u8* nd = o[i].node; const DWORD bi = RpD(nd) % nb; *(DWORD*)(nd + 0x10) = bk[bi]; bk[bi] = (DWORD)(uintptr_t)nd; }
             g_rpMapFree(m + 0x1C, NULL, nbk, b->mapN * 4 + 4);
@@ -1725,12 +1746,29 @@ static bool RpMapResync(RpClone* c, const RpBatch* b) {
     return ok;
 }
 static void RpApplyBatch(RpClone* c, RpBatch* b) {
-    RpTab qs = {};
+    // an old Q of a rebased lot that the lot no longer holds (replaced) may still be the Q of live FMEs: their map nodes stay,
+    // their FMEs move to the dummy Q, as the clone build keeps FMEs on a Q no lot holds (0.32.1; before, the drop lost them and
+    // the map resync after the batch failed on the count, then the clone was rebuilt)
+    RpTab qs = {}, gone = {};
     for (int i = 0; i < b->n; i++)
         if (RpLot* old = RpFindLot(c, b->lots[i].key))
-            for (int j = 0; j < old->nQ; j++) if (old->q[j]) RpTabPut(qs, (DWORD)(uintptr_t)old->q[j], 1);
+            for (int j = 0; j < old->nQ; j++) {
+                if (!old->q[j]) continue;
+                // a removed lot's Qs count as gone too: the removes the game made before the cut were applied as records, so
+                // what is still on them is still in the live map
+                bool kept = false;
+                for (int k = 0; !b->lots[i].removed && !kept && k < b->lots[i].lot.nQ; k++) kept = b->lots[i].lot.liveQ[k] == old->liveQ[j];
+                RpTabPut(kept ? qs : gone, (DWORD)(uintptr_t)old->q[j], 1);
+            }
     RpMapDrop(c, qs);
-    RpTabFree(qs);
+    if (gone.used && c->dummyQ) {
+        const DWORD nb = RpD(c->m + 8);
+        const DWORD* bk = (const DWORD*)RpP(c->m + 4);
+        for (DWORD i = 0; nb > 1 && i < nb; i++)
+            for (const u8* nd = (const u8*)(uintptr_t)bk[i]; nd; nd = RpP(nd + 0x10))
+                if (u8* f = RpP(nd + 8)) if (RpTabFind(gone, RpD(f + 0xC))) *(u8**)(f + 0xC) = c->dummyQ;
+    }
+    RpTabFree(qs), RpTabFree(gone);
     for (int i = 0; i < b->n; i++) {
         if (RpLot* old = RpFindLot(c, b->lots[i].key)) {
             RpTableUnlink(c, old);
@@ -1938,7 +1976,11 @@ static DWORD RpLimit() {
 static void RpDrainBody(bool lock);
 static void RpDrain(bool lock) {  // exclusive with a P4 clone run (g_rpUse)
     AcquireSRWLockExclusive(&g_rpUse);
+    // the replay's own ApplyInsert / ApplyRemove on clone Qs enter P1's W1/W2 stubs too: not records (0.32.1; before, each
+    // applied record came back as one on an unknown Q: BP 34,086 skips, a refresh batch at nearly every cut, resync failures)
+    t_rpReplay++;
     RpDrainBody(lock);
+    t_rpReplay--;
     ReleaseSRWLockExclusive(&g_rpUse);
 }
 static void RpDrainBody(bool lock) {

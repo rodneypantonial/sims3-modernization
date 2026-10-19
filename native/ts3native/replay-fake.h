@@ -407,16 +407,33 @@ static u8* RfQOf(int lot, int i) { u8** qv = *(u8***)(g_rf.lots[lot] + 0x10 + 0x
 // --- writer steps: the signal the real site gives (P1's SnEnter), then the change ---
 static DWORD g_rfStk[64];
 static DWORD* RfSlot() { memset(g_rfStk, 0, sizeof(g_rfStk)); return &g_rfStk[16]; }
+// hooked mode (0.32.1): the stand-ins run behind a P1 stub as the patched game entries do, so every caller signals, the
+// replay consumer too (the live 0.31.6 run fed its own applies back as records); RfIns / RfRem then do not signal themselves
+static bool g_rfHooked;
+static char __fastcall RfHookIns(u8* q, void*, u8* fp, DWORD flag) {
+    DWORD stk[32] = {};
+    DWORD* s = &stk[16];
+    s[-2] = (DWORD)(uintptr_t)q, s[1] = (DWORD)(uintptr_t)fp, s[2] = flag, s[0] = 0x00665CEF;
+    SnEnter(0, s);
+    return RfApplyInsert(q, NULL, fp, flag);
+}
+static char __fastcall RfHookRem(u8* q, void*, DWORD lo, DWORD hi) {
+    DWORD stk[32] = {};
+    DWORD* s = &stk[16];
+    s[-2] = (DWORD)(uintptr_t)q, s[1] = lo, s[2] = hi;
+    SnEnter(1, s);
+    return RfApplyRemove(q, NULL, lo, hi);
+}
 static void RfIns(u8* q, u8* fp, DWORD flag, bool signal) {
     DWORD* s = RfSlot();
     s[-2] = (DWORD)(uintptr_t)q, s[1] = (DWORD)(uintptr_t)fp, s[2] = flag, s[0] = 0x00665CEF;
-    if (signal) SnEnter(0, s);
+    if (signal && !g_rfHooked) SnEnter(0, s);
     g_rpIns(q, NULL, fp, flag);
 }
 static void RfRem(u8* q, const u8* fp, bool signal) {
     DWORD* s = RfSlot();
     s[-2] = (DWORD)(uintptr_t)q, s[1] = *(DWORD*)(fp + 0x14), s[2] = *(DWORD*)(fp + 0x18);
-    if (signal) SnEnter(1, s);
+    if (signal && !g_rfHooked) SnEnter(1, s);
     g_rpRem(q, NULL, s[1], s[2]);
 }
 static void RfStep() {
@@ -481,7 +498,7 @@ static void RfSetup(DWORD seed, bool game = false) {
     RfVtInit();
     g_rfGame = game;
     if (!game) {  // stand-ins; with game = true the game's functions run (steerro-test redirects their pool sites, pools.cpp)
-        g_rpIns = RfApplyInsert, g_rpRem = RfApplyRemove;
+        g_rpIns = g_rfHooked ? RfHookIns : RfApplyInsert, g_rpRem = g_rfHooked ? RfHookRem : RfApplyRemove;
         g_rpMapAlloc = RfMapAlloc, g_rpMapFree = RfMapFree, g_rpMapNodeFree = RfMapNodeFree;
         g_rpFmePool = RfFmePool, g_rpNew = RfNew, g_rpNewFlags = &g_rfZero, g_rpDel = RfFreeP;
         g_rpCls = g_rfCls, g_rpNCls = 4;

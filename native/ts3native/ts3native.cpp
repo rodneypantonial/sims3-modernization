@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.32.0"
+#define TS3NATIVE_VERSION "0.32.1"
 
 typedef unsigned char u8;
 
@@ -1175,6 +1175,7 @@ static __declspec(thread) LONG t_slHold;
 static volatile LONG g_snapRunTid;
 static void* volatile g_snapCtx;
 static __declspec(thread) LONG t_snapRun;
+static __declspec(thread) LONG t_rpReplay;  // replay.cpp consumer applying records (its game calls are not writer records)
 static volatile LONG g_snNrIn;
 static volatile LONG g_p4On;  // P4 installed: D2 handshakes, D3 physics lock, D5 counts
 static volatile LONG g_nrN[8];  // D5 writer families counted in our stubs: [0] physics, [2] destroys, [3] lot index rebuilds, [7] display level
