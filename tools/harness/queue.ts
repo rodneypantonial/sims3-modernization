@@ -266,6 +266,23 @@ export function silentFail(code: number | null, out: string, timedOut: boolean):
   return [`FAIL: exit ${code} with no verdict line (${timedOut ? 'job timeout' : 'child stopped from outside or died before its summary'}); last output: ${last}`];
 }
 
+// a job's child that died from outside (2026-10-19: Claude Code's low-memory reaper killed profile-world.ts twice; the job said
+// "FAIL in 2.6 min" with no reason and the game stayed open): name it, close the game now, before Bin is restored
+export async function childLost(name: string, r: { code: number | null; signal?: string | null; out: string }, close: () => Promise<void>, logFn: (s: string) => void): Promise<string> {
+  if (r.code === 0 && !r.signal) return '';
+  if (!r.signal && verdicts(r.out).length) return ''; // the child wrote its own FAIL/PASS
+  const why = `child ${name} exited (${r.signal ? `signal ${r.signal}` : `code ${r.code}`}) without a result`;
+  logFn(`${why}; closing the game`);
+  await close();
+  return why;
+}
+// copy into Bin; EBUSY means the game still holds the file: close it, retry once, else log and go on
+export async function copyRetry(copy: () => void, what: string, close: () => Promise<void>, logFn: (s: string) => void): Promise<boolean> {
+  try { copy(); return true; } catch (e) { logFn(`${what}: ${String(e).split('\n')[0]}; closing the game, retrying`); }
+  await close();
+  try { copy(); return true; } catch (e) { logFn(`${what} failed again: ${String(e).split('\n')[0]}; continuing`); return false; }
+}
+
 // first line of ai-usage.ts: "5h 45% (reset 12:00 PHT) | 7d 62% (...) | read 3 min ago"
 export function parseUsage(line: string): { h5: number | null; d7: number | null } {
   const n = (re: RegExp) => { const m = line.match(re); return m ? Number(m[1]) : null; };
@@ -391,6 +408,26 @@ if (values['self-check']) {
   // profile-world.ts failed repro step: the reason reaches the job verdict (2026-10-19 bp-ab-wildflowertask)
   const reproFail = '12:00:00 repro wildflower-drain step wildflower_drain: {"id":29,"error":"Wildflower drain members not found","ok":false}\n12:00:00 FAIL: repro step wildflower_drain failed: Wildflower drain members not found\n12:00:01 cleanup wildflower_drain: ok\n';
   assert.deepEqual(silentFail(1, reproFail, false), ['FAIL: repro step wildflower_drain failed: Wildflower drain members not found']);
+
+  // child killed from outside (signal, or non-zero with no verdict line): reason logged, game closed; own FAIL line: left alone
+  {
+    let closes = 0; const logged: string[] = [];
+    const close = async () => { closes++; }, lg = (s: string) => logged.push(s);
+    assert.equal(await childLost('profile-world', { code: null, signal: 'SIGTERM', out: '12:00:00 profiler attached\n' }, close, lg), 'child profile-world exited (signal SIGTERM) without a result');
+    assert.equal(await childLost('profile-world', { code: 1, signal: null, out: '' }, close, lg), 'child profile-world exited (code 1) without a result');
+    assert.equal(closes, 2);
+    assert.match(logged[0], /^child profile-world exited \(signal SIGTERM\) without a result; closing the game$/);
+    assert.equal(await childLost('profile-world', { code: 1, signal: null, out: reproFail }, close, lg), '');
+    assert.equal(await childLost('profile-world', { code: 0, signal: null, out: '' }, close, lg), '');
+    assert.equal(closes, 2);
+    // restore EBUSY: close, retry; still busy: log and go on
+    let tries = 0;
+    const busyOnce = () => { if (tries++ === 0) throw Object.assign(new Error("EBUSY: resource busy or locked, copyfile 'a' -> 'ts3native.asi'"), { code: 'EBUSY' }); };
+    assert.equal(await copyRetry(busyOnce, 'restore ts3native.asi', close, lg), true);
+    assert.equal(closes, 3);
+    assert.equal(await copyRetry(() => { throw new Error('EBUSY'); }, 'restore ts3native.asi', close, lg), false);
+    assert.match(logged.at(-1)!, /failed again: Error: EBUSY; continuing$/);
+  }
 
   assert.deepEqual(parseUsage('5h 45% (reset 12:00 PHT) | 7d 81% (reset 09:00 PHT) | read 3 min ago'), { h5: 45, d7: 81 });
   assert.deepEqual(parseUsage('5h - | 7d 12% | read 1 min ago'), { h5: null, d7: 12 });
@@ -572,7 +609,7 @@ const killTree = (pid?: number) => { if (pid) try { execFileSync('taskkill', ['/
 // set while a job's game runs: '' when the game and the probe server are up, else why not; stall = the guard's verdict
 let jobGuard: (() => string) | null = null, stall = '';
 // child process with output to the console and the job log; killed (whole tree) at the deadline
-function run(cmd: string, args: string[], logFile: string, deadline: number, onLine?: (l: string) => void): Promise<{ code: number | null; out: string; timedOut: boolean }> {
+function run(cmd: string, args: string[], logFile: string, deadline: number, onLine?: (l: string) => void): Promise<{ code: number | null; signal: string | null; out: string; timedOut: boolean }> {
   return new Promise(res => {
     const p = spawn(cmd, args, { cwd: ROOT }), f = createWriteStream(logFile, { flags: 'a' });
     let out = '', timedOut = false, part = '';
@@ -592,7 +629,7 @@ function run(cmd: string, args: string[], logFile: string, deadline: number, onL
       if (misses >= 2) { stall ||= `${why} for ~${2 * GUARD_MS / 1000} s (fail-fast guard)`; on(Buffer.from(`FAIL: ${stall}; child stopped\n`)); killTree(p.pid); }
     }, GUARD_MS);
     p.on('error', e => on(Buffer.from(`spawn failed: ${e}\n`)));
-    p.on('close', code => { clearTimeout(t); if (g) clearInterval(g); f.end(); res({ code, out, timedOut }); });
+    p.on('close', (code, signal) => { clearTimeout(t); if (g) clearInterval(g); f.end(); res({ code, signal, out, timedOut }); });
   });
 }
 const node = (args: string[], logFile: string, deadline: number, onLine?: (l: string) => void) => run(process.execPath, args, logFile, deadline, onLine);
@@ -602,6 +639,7 @@ async function closeGame(probePid?: number) {
   killTree(probePid);
   if (gameRunning()) try { execFileSync('taskkill', ['/F', '/IM', 'TS3W.exe'], { stdio: 'ignore' }); } catch { /* gone */ }
   for (let i = 0; i < 60 && gameRunning(); i++) await sleep(1000);
+  if (gameRunning()) log('closeGame: TS3W.exe still running after 60 s');
 }
 const triage = () => {
   try { return execFileSync(process.execPath, [H('crash-ledger.ts'), 'triage']).toString().trim().split(/\n\s*\n/).at(-1) ?? ''; }
@@ -746,6 +784,8 @@ for (const [n, j] of jobs.entries()) {
     } else if (args) {
       const r = await node(args, logFile, deadline);
       Object.assign(row, { exitCode: r.code, verdict: silentFail(r.code, r.out, r.timedOut), timedOut: r.timedOut });
+      const lost = r.timedOut || stall ? '' : await childLost(basename(args[0], '.ts'), r, () => closeGame(probe?.pid), s => log(`${j.id}: ${s}`));
+      if (lost) row.error = lost;
       if (j.run.profile) row.verdict = [`${r.code === 0 ? 'PASS' : 'FAIL'}: profile ${j.run.profile.minutes} min, ${j.run.profile.seed !== undefined ? `seed ${j.run.profile.seed}` : 'unseeded'} (rng-compare.ts)`, ...(r.code === 0 ? [] : silentFail(r.code, r.out, r.timedOut))]; // keeps the child's FAIL reason, e.g. a failed repro step
     } else if (j.run.soak) {
       await agent('autopilot', { enabled: true, speed: j.run.soak.speed ?? 'ultra', dialogs: true });
@@ -839,11 +879,12 @@ for (const [n, j] of jobs.entries()) {
 }
 
 // put back the tested build and the ini found at the start (game is closed after every job)
-try {
-  copyFileSync(existsSync(TESTED_ASI) ? TESTED_ASI : join(BEFORE, 'ts3native.asi'), join(BIN, 'ts3native.asi'));
-  if (existsSync(join(BEFORE, 'ts3native.ini'))) copyFileSync(join(BEFORE, 'ts3native.ini'), join(BIN, 'ts3native.ini'));
-  log(`restored: Bin/ts3native.asi = ${existsSync(TESTED_ASI) ? 'tested build' : 'copy from the start'}, ini from the start`);
-} catch (e) { log(`restore failed: ${e} (copies in ${BEFORE})`); exitCode = 1; }
+{
+  const asiOk = await copyRetry(() => copyFileSync(existsSync(TESTED_ASI) ? TESTED_ASI : join(BEFORE, 'ts3native.asi'), join(BIN, 'ts3native.asi')), 'restore Bin/ts3native.asi', () => closeGame(), log);
+  const iniOk = !existsSync(join(BEFORE, 'ts3native.ini')) || await copyRetry(() => copyFileSync(join(BEFORE, 'ts3native.ini'), join(BIN, 'ts3native.ini')), 'restore Bin/ts3native.ini', () => closeGame(), log);
+  if (asiOk && iniOk) log(`restored: Bin/ts3native.asi = ${existsSync(TESTED_ASI) ? 'tested build' : 'copy from the start'}, ini from the start`);
+  else { log(`restore failed (copies in ${BEFORE})`); exitCode = 1; }
+}
 if (stopWhy) appendFileSync(md, `\nStopped: ${stopWhy}.\n`);
 log(`results: ${jsonl}, ${md}`);
 process.exit(exitCode);
