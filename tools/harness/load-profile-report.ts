@@ -49,8 +49,8 @@ function jobs(files: string[]): { id: string; dump: string }[] {
       const last = new Map<string, string>();  // a rerun of a job replaces the earlier row
       for (const l of readFileSync(f, 'utf8').split(/\r?\n/).filter(Boolean)) {
         const r = JSON.parse(l);
-        if (r.nativeDump) last.set(r.id, r.nativeDump);
-        else if (r.id) console.log(`== ${r.id}: no native dump (${r.error ?? r.verdict ?? 'no row data'})`);
+        if (r.nativeDump) last.set((r.id ?? r.job), r.nativeDump);
+        else if ((r.id ?? r.job)) console.log(`== ${(r.id ?? r.job)}: no native dump (${r.error ?? r.verdict ?? 'no row data'})`);
       }
       for (const [id, dump] of last) out.push({ id, dump });
     } else out.push({ id: f, dump: f });

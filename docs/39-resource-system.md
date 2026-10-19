@@ -238,3 +238,18 @@ Prologues and call edges: capstone and a raw branch scan on the Steam 1.67 exe (
 **How to decide:** a disk cache next to the save could save at most the routing total of the window (and the lazy lot graph builds of row 1, which happen in play, not in the load). Below ~10% of the harness load it is not worth a save-format change; the G build alone (~0.5-0.7 s) is already known. A first-run vs second-run gap much larger than the routing total means the load is I/O bound, and resource work (§8 R1/R3) is the lever instead.
 
 Effort: build and docs ~2 h (done); the queue ~40 min of game time (Rodney); reading the report ~15 min.
+
+### 10.1 Results 2026-10-19 (`load-profile.json`, `[LoadProf]` build, 2 fresh loads per world)
+
+| Job | Harness load | Window (LoadWorld to event 7) | Routing in window | Share of harness load | Water grid build | Lazy routing, first minute |
+|---|---|---|---|---|---|---|
+| bp-load-1 | 26 s | 17.5 s | 1,086 ms | 4.2% | 1,070 ms | 129 ms |
+| bp-load-2 | 25 s | 16.8 s | 1,081 ms | 4.3% | 1,066 ms | 86 ms |
+| ip-load-1 | 24 s | 15.8 s | 1,109 ms | 4.6% | 921 ms | 26 ms |
+| ip-load-2 | 24 s | 16.7 s | 1,134 ms | 4.7% | 945 ms | 27 ms |
+| sv-load-1 | 24 s | 15.8 s | 989 ms | 4.1% | 972 ms | 16 ms |
+| sv-load-2 | 25 s | 17.2 s | 990 ms | 4.0% | 971 ms | 110 ms |
+
+**Verdict [measured]:** routing is 4.0-4.7% of the load, under the 10% rule, so a disk cache of routing data is not worth it. Nearly all of it (85-99%) is one call: `WaterGrid_BuildFromWorld` (G / water grid, from `0x835390`), 0.92-1.07 s on the sim thread per load. Everything else is small: lot quadtrees ~11-14 ms, R load ~4 ms, footprints 3 ms (IP 170 ms, max 23 ms per call). The rest of the load is LoadWorld itself (~11.6 s) and script-side work.
+
+**If load time matters later:** the one routing target is the water grid build (~1 s per load). Options: cache only the water grid per world (static unless terrain or water changes), or build it on another core while the rest of the load runs. Neither is planned.
