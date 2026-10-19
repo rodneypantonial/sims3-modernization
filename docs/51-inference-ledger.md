@@ -1938,3 +1938,12 @@ Same columns as §3. Sources: `snap-p4` BP and IP on 0.35.2 (shadow files, BP `-
 | I-94-411 | 94 §21.21 | A shared cut gives a valid compare in most cases: the running job's IC seldom makes a recorded routing write before the next job's live plan | share of stale records among shared cuts on 0.35.6 | `snap-p4` BP + IP | `p4Borrow` large, M5 small next to it | - | open |
 | I-94-412 | 94 §21.21 | Before 0.35.6, a worker that started a queued job between the cut's `+0x918` release and `P4OnStart`'s read of `g_spWrites` could write without marking the record stale | source order in `PcCutFn` / `P4OnStart` | - | - | - | verified (source); frequency unknown |
 | I-94-413 | 94 §21.21 | A clone run leaves the clone as the cut made it unless it releases dirty lots or discards, so a second shadow on the same version reads the cut's state | selftest (a2); `p4BorrowDirty` against M2/M3 on 0.35.6 | `snap-p4` BP | 0 M1-M3 among shared cuts | - | inferred (same assumption as runs on consecutive versions) |
+
+## 131. Additions 2026-10-19 (docs/94 §21.22: `mat`/`copy` from the 64th lock-key table in a clone's life; 0.35.7)
+
+Same columns as §3. Sources: IP `snap-p4` on 0.35.5 (shadow file, native dump), our source (`p4clone.cpp`), selftest.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-430 | 94 §21.22 | The IP 0.35.5 run of `mat`/`copy` from record 1104 on is the 64-table cap on `PcWork.keysAll`, never reset because soft resync keeps one clone all session | selftest: 70 lock-key tables in one clone life on 0.35.6 | P4 part B selftest | run 63 refused `mat`/`copy` | - | verified (selftest on 0.35.6 failed at run 63; passes on 0.35.7) |
+| I-94-431 | 94 §21.22 | After a full `PcKeysApply` on the clone's `fps` and `kids`, no clone footprint points into an older lock-key table, so releasing them is safe | source: `PcKeysApply` fails on any origin the table lacks; footprint copies from live hold live sets | `snap-p4` IP on 0.35.7 | no faults, 0 M1-M3, no `mat`/`copy` run | - | verified (source); live run open |

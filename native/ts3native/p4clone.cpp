@@ -884,10 +884,16 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
                     w.nKeys = 0, w.clone = g_rpClone;
                 }
                 if (c.keys && (!w.nKeys || w.keysAll[w.nKeys - 1] != c.keys)) {
-                    if (w.nKeys == 64) ok = false;  // shortcut: 64 lock-key tables in one clone's life: refused until the next epoch
+                    if (w.nKeys == 64) ok = false;  // shortcut: 64 failed applies in a row in one clone's life: refused until the next epoch
                     else { InterlockedIncrement(&c.keys->refs); w.keysAll[w.nKeys++] = c.keys; }
                 }
                 ok = ok && PcKeysApply(c.keys, g_rpClone->fps) && PcKeysApply(c.keys, g_rpClone->kids);
+                // 0.35.7 (I-94-430): a full apply re-pointed every clone footprint set into c.keys (an origin it lacks fails
+                // the apply), so the older tables are unreferenced; a partial apply keeps them all (mixed pointers)
+                if (ok && c.keys && w.nKeys > 1 && w.keysAll[w.nKeys - 1] == c.keys) {
+                    for (int i = 0; i < w.nKeys - 1; i++) PcKeysRel(w.keysAll[i]);
+                    w.keysAll[0] = c.keys, w.nKeys = 1;
+                }
             }
         } __except (EXCEPTION_EXECUTE_HANDLER) { ok = false; k.snPcFaults++; }
         InterlockedExchangeAdd(&k.snPcMatUs, UsSince(t0));

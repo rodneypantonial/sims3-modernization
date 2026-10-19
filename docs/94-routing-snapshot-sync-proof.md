@@ -2748,6 +2748,31 @@ Park as `game-copy/ts3native.asi.laneD`. `snap-p4.json` BP and IP. Pass: `nover`
 
 **Effort (hours, Claude):** data and source read ~0.5, fix ~0.5, tests ~0.5, docs ~0.5: **~2 h**. Left: one `snap-p4` BP + IP pair (~13 min each).
 
+### 21.22 `mat`/`copy` from the 64th lock-key table in a clone's life (0.35.7, no counter)
+
+> **Changes 2026-10-19:** new subsection (lane F). Sources: IP `snap-p4` on 0.35.5 (`snap-p4-2026-10-19-ip-snap-p4-1018-shadow.jsonl`, native dump), our source (`p4clone.cpp` `PcAcquire`), selftest.
+
+#### 21.22.1 What happened [measured; cause verified offline]
+
+IP on 0.35.5: from record 1104 to the end every shadow was refused `mat`/`copy` (1,317 of 2,582 records; 0 M0 after it). The native dump shows 0 clone rebuilds (epochs 0): since 0.35.5 (§21.20) a soft resync repairs the clone instead of rebuilding it, so one clone lives the whole session.
+
+`PcAcquire` kept every lock-key table (`PcKeys`, a new one per cut after a lock-key IC or an epoch) in `PcWork.keysAll` for the clone's whole life, because clone footprints could still point into an older table's private sets. At 64 tables it refused (`if (w.nKeys == 64) ok = false;`, a shortcut "until the next epoch"). With no epochs that never reset. The selftest below reproduced it on 0.35.6: run 63 of 70 refused `"refused":"mat","sub":"copy"`.
+
+#### 21.22.2 The fix [verified offline]
+
+`PcKeysApply` re-points every non-child footprint set in the clone's `fps` and `kids` tables into the newest table, and fails if the table lacks a set's origin (so a footprint is never left on the live set or an unknown one). After a full apply of both tables no clone footprint points into an older table, so `PcAcquire` now releases all older tables and keeps only `c.keys`. A partial (failed) apply keeps them all, as before, because pointers are mixed; the next full apply releases them. The 64 cap now only trips after 64 failed applies in a row in one clone's life. Shadows still read exactly the cut's lock-key state: the apply itself is unchanged.
+
+#### 21.22.3 Checks [offline]
+
+- selftest 3 of 3 ok. New in P4 part B: 70 lock-key tables in one clone's life (no epoch, recorded writes between): every run M0, the clone unchanged, `PcWork.nKeys == 1` at the end. Before the fix the same test failed at run 63 with `mat`/`copy`.
+- `steerro-test` ok on the Steam 1.67 image.
+
+#### 21.22.4 Run
+
+Park as `game-copy/ts3native.asi.laneF`. `snap-p4` IP (and BP). Pass: no run of `mat`/`copy` to the end of the session, still 0 M1-M3.
+
+**Effort (hours, Claude):** cause ~0.3, fix and test ~0.3, docs ~0.2: **~1 h**. Left: one `snap-p4` IP run (~13 min).
+
 ## 22. P5 status: answers taken, `Mode=2` (0.33.0, counters v61)
 
 > **Changes 2026-10-19:** new section. Build only; the game was not run and no asi is parked in `game-copy/`. Code: `native/ts3native/p5.cpp` (new), `p4.cpp`, `ts3native.cpp`, `snap.cpp`, `selftest.cpp` (`TestP5`), `steerro-test.cpp`, `ts3native.ini`, `tools/probe/agent.js`, `tools/harness/snap-audit-report.ts`, `shadow-compare-report.ts` (record v3), `profile-world.ts` (switch `routesnap`), `queues/snap-p5.json` (new), `queues/snap-release.json` (`Kinds` 15, `minCounters` 61). Design inputs: §12.5, §12.6, §13, §17.4, §19, §20, §21. Ledger: docs/51 §117 (I-94-280 to I-94-288; ids start at 280 to stay clear of rows a parallel §116 may add).
