@@ -1970,3 +1970,73 @@ Built 2026-10-19, offline only; not run in the game. Code: `native/ts3native/sna
 **Not done.** The guard needs `[RouteSnap]` on: the game's own window (a) is not covered in other bundles. Not checked whether (b) happens; `lrPendBusy` will show it.
 
 **Effort (hours, Claude with Rodney):** logs, map rebuild and disassembly ~1.5, fixes and tests ~1, docs ~0.5: ~3 h. One 10-min game run per world.
+
+### 21.12 Who else can hit the `0x63576A` walk: the guard on every build (0.31.5)
+
+> **Changes 2026-10-19:** new subsection. Static only (capstone 5 on `game-copy/bin/TS3W.exe`, Steam 1.67; direct-call closures, no vtable or register-indirect calls), our source, offline tests; the game was not run. Ledger: docs/51 §105 (I-94-207 to I-94-211). Crash row: docs/67 §6.
+
+The 0.31.4 guard (§21.11) lives in the `[RouteSnap]` stub, so builds without `[RouteSnap]` had none. This subsection asks whether those builds can reach the crash.
+
+**When a remove stays pending [verified disassembly].**
+
+- `LotQuadTree_Remove 0x666E30` and `LotQuadTree_Insert 0x666C50` queue into `P+0x3C` / `P+0x30` only while `Q+0x48 > 0`. Otherwise they flush (`0x666A40`) and apply at once.
+- `Q+0x48` is raised by the six query wrappers (`0x6672E0` … `0x667560`; `+1` before the walk, `-1` after, plain `add`) and by the lot pin. `LotRouting_PinLotQuadTrees 0x631BF0` → `0x62FB90` → `0x666F70` pins every level of the lot. `LotRouting_UnpinLotQuadTrees 0x63C5B0` → `0x662CF0` unpins. `LotPlan_Inner 0x63F6E0` holds the pin for the whole lot plan. `0x627100` pins and unpins every Q in a row, which flushes all of them.
+- **Ending an iteration flushes nothing.** A pending remove stays until the next pin, query, insert or remove on that Q while it is not iterated. The lot-0 walk in `0x635700` touches the Q only through `Q_FindFootprint 0x6649C0`, and that call does not flush. So a remove left pending from an earlier iteration is still there when a later lot-0 remove of the same id runs.
+- **An insert cancels the remove.** A deferred insert erases the id's pending remove (`0x666D2C..0x666D55`, found by id). A deferred remove cancels the id's pending inserts on that Q. A remove followed by a re-insert of the same id therefore leaves no pending remove.
+
+**Stock game [inferred: not shown reachable].**
+
+- Inside the plan pin, the direct-call closure of `LotPlan_Inner` (8 hops) reaches only two removers:
+  - the portal refresh `0x632460`: remove, re-flag, re-insert (docs/81);
+  - `LotGraph_Build 0x63CB90`: a lot-specific `0x635700` at `0x63D02D`, then a re-insert of the new footprint at `0x63D133`.
+- Both re-insert the id, which cancels the remove. Excluding those two and the unpin, the closure reaches no `0x637900`, `UpdateLotWalls 0x830940` or `0x635700` [verified direct calls].
+- The unpin path `0x63C5B0` → `0x63AF30` → `0x639A80` → `0x637900` runs only after the lot counter `P+0xC8` is back to 0.
+- **Not covered:** query visitors and other indirect calls; and the case where `LotGraph_Build` skips its re-insert (lot id 0, or `QuadTreeBuild 0x62F8A0` returning NULL at `0x63D102` / `0x63D12E`).
+- So the double-step is a latent game bug (verified mechanism). No stock sequence was found that sets it up.
+
+**Shipped build [verified ini; exposure inferred as stock].** `ts3native.ini` ships with `[RouteAsync]`, `[RouteGate]`, `[Discourage]` and `[RouteSnap]` all off, and `install-fixes.ts` does not override them. Plans therefore run on the sim thread as in the stock game, so the exposure is the stock one.
+
+**Design D [inferred: does not create the state].**
+
+- Before applying, `DiscDrain` and `DiscOnDestroy` wait for the running job (`WaitAsyncDone`). They block new job starts (`g_rgOffSimOpen`), hold `+0x918` and run at managed IC points, never inside a native quadtree query [verified source].
+- With no job, nothing pins a lot. The drained adds and removes therefore apply directly and queue nothing (`Q+0x48 == 0` unless the counter was corrupted, see below).
+- D reorders calls but never leaves a deferral in `P+0x3C`.
+- D's own lot-0 calls would still fault on such a state if something else made it: the dead-id sweep (`DiscDeadSweep` → `0x635700`) and `0x834860` → `0x635700`. Those are the frames of the 0.31.2 crash.
+
+**RouteAsync + RouteGate [inferred: possible only through a corrupted counter].**
+
+- The worker pins the job's lot for the whole job. Its own removes are re-inserted as in the stock game. With `Enforce=1`, sim-side footprint writers wait for the job on `+0x918`.
+- The remaining risk is a lost update on the plain `Q+0x48` (docs/83 §4). Any sim-side query of a Q that runs without `+0x918` while a job runs can leave the counter stuck above 0. After that, every remove on that Q is queued and never flushed.
+- No such ungated query is known. The counter `lrPendBusy` shows it if it happens, and the guard cannot fix that case: it never flushes an iterated Q.
+
+**What set up the 0.31.2 crash [open].** None of the paths above was shown to leave a remove pending. The P4 clone-run deferral (I-94-204) is still the only concrete candidate, and 0.31.4 stops it (`pcDeferStop`).
+
+**Decision: (b), guard every build.**
+
+- The precondition is the game's own (a deferral not yet flushed when a later lot-0 walk runs), so the fix goes into the always-on path.
+- The guard is cheap. It reads the pending-remove map's size and returns when it is 0. On a hit it calls the game's own flush, which the game's `0x666E30` would run on that same Q a few instructions later if it got that far.
+
+| Part | Change | Counter |
+|---|---|---|
+| `[LotRemoveGuard] Enabled=1` (default 1; `routesnap.cpp` `InstallLotRemoveGuard`, `LrGuardHook`) | entry detour on `0x635700` (7 bytes `83 EC 34 8B 44 24 38`); before a lot-0 call it runs `SnLotRemovePending`, then the original. Installed after `[RouteSnap]` and skipped when that stub is in (it already runs the guard). Covers the D frames (`DiscDeadSweep`, `0x834860`), the async worker and the stock callers | `lrPendFlush`, `lrPendBusy` (v57, unchanged) |
+
+**Checks [offline].**
+
+- `build.cmd`: `selftest ok`.
+- `steerro-test` seeds 1 and 2 x 3000: `steerro-test ok`, no `K3 WARNING`.
+- New case G2/D on the G2 state (X's last FME with its remove pending on Q1):
+  1. a D Remove of the dead object X is deferred during a job;
+  2. at `DiscPoll` the dead-id sweep calls `0x635700` (lot 0) through `LrGuardHook`;
+  3. the hook flushes Q1, and the game's walk returns, where without the guard G2 reads `0x7` at `0x63576A`;
+  4. the lock is balanced.
+- `node tools/hook-sites.ts --check` (new docs/68 row); `node tools/check-docs-code.ts`.
+
+**Not done.**
+
+- No test of the full `0x834860` path with a footprint component; G2/D uses the sweep's own lot-0 call.
+- A stuck `Q+0x48` (lost update) is still only counted.
+- Indirect callers inside query visitors were not followed.
+
+**Run:** any bundle on 0.31.5. The log line `OK   detour LotRouting_RemoveObjectFootprints (lot-0 guard)` should appear, or `inside the [RouteSnap] stub` when `[RouteSnap]` is on. `lrPendFlush` > 0 outside `[RouteSnap]` would show that the state also arises without P4. `lrPendBusy` should stay 0.
+
+**Effort (hours, Claude):** static reads ~1, fix and test ~0.5, docs ~0.5: ~2 h. No game run needed for the fix itself.

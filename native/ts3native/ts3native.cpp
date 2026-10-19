@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.31.4"
+#define TS3NATIVE_VERSION "0.31.5"
 
 typedef unsigned char u8;
 
@@ -1044,6 +1044,7 @@ struct Ts3nCounters {
     // v57 (0.31.4, bp-snap-p4 crash at 0x63576A; docs/94 §21.11)
     LONG lrPendFlush;                // +0x2AFC, lot-0 LotRouting_RemoveObjectFootprints 0x635700: Qs with a pending remove of the
                                      //   id flushed first (0x666A40), so the game's walk cannot skip past its range end
+                                     //   ([RouteSnap] stub, or since 0.31.5 the [LotRemoveGuard] detour on every build)
     LONG lrPendBusy;                 // +0x2B00, such a Q left unflushed because it is being iterated (+0x48 > 0): the crash
                                      //   precondition stays (expected 0)
     LONG pcDeferStop;                // +0x2B04, a quadtree insert / remove deferral (0x666C50 / 0x666E30 with Q+0x48 > 0) in a
@@ -2389,6 +2390,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyIdCache(ini) || keepLog;
         keepLog = ApplyProbeValues(ini) || keepLog;  // after every behaviour section: it counts inside their stubs or skips
         keepLog = ApplyRouteSnap(ini) || keepLog;  // after [ProbeValues]: counts inside its, [SteerRO]'s and [RouteGate]'s stubs
+        InstallLotRemoveGuard(ini);                 // after [RouteSnap]: its stub at 0x635700 runs the same guard
         keepLog = ApplySnapImages(ini) || keepLog;  // P3 images on P1's sites
         keepLog = ApplyP4(ini) || keepLog;          // P4 part A: thunks, door stub, shadow (after [ProbeValues] and P3)
         PcRegister();                               // P4 part B: the replay clone as P4's clone provider
