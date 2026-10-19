@@ -757,6 +757,7 @@ static bool SpCut(const u8* world, bool read = false) {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    const LONG rpAudit0 = k.rpAuditUs;  // the replay's audit hashing (ReplayAuditEvery) runs inside the cut: audit cost, not cut cost
     SpDirty d;
     SpLockD();
     memcpy(&d, &g_spD, sizeof(d));
@@ -784,7 +785,7 @@ static bool SpCut(const u8* world, bool read = false) {
     g_spCur = v;
     SpVerRel(old);
     k.spCuts++;
-    const LONG us = UsSince(t0);
+    const LONG us = UsSince(t0) - (k.rpAuditUs - rpAudit0);  // 0.35.12 (docs/94 §22.15): BP 0.35.9 had 10.1 of its 23.4 ms/s there
     InterlockedExchangeAdd(&k.spCutUs, us);
     Max(&k.spCutMaxUs, us);
     if (g_spAuditEvery && k.spCuts % (LONG)g_spAuditEvery == 0) SpAudit(v, world);

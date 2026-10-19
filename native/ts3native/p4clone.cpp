@@ -435,8 +435,8 @@ static DWORD PcCutFn() {
     c.pend = 0;
     SpVerRel(c.v);
     c.v = NULL, c.ok = 0, c.ver = 0, c.pend = 0;
-    g_pcCutWhy = !cut || !g_spCur ? PS_P3 : pend ? PS_PORTAL : !g_rpHave || g_rpNeedEpoch || !g_rpPub ? PS_NOCLONE : PS_COPY;
-    if (cut && !pend && g_spCur && g_rpHave && !g_rpNeedEpoch && g_rpPub) {
+    g_pcCutWhy = !cut || !g_spCur ? PS_P3 : pend ? PS_PORTAL : !g_rpHave || g_rpNeedEpoch || !g_rpPub || g_rpCutDeferred ? PS_NOCLONE : PS_COPY;
+    if (cut && !pend && g_spCur && g_rpHave && !g_rpNeedEpoch && g_rpPub && !g_rpCutDeferred) {  // deferred: nothing published (0.35.12)
         c.ok = PcSnap(c, world, P);
         c.active = PcActiveLot();
         c.epoch = g_spEpoch;
