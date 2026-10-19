@@ -196,6 +196,8 @@ static void RpCopyRefused(int code, const u8* f, DWORD a = 0, DWORD b = 0) {
     g_rpCopyWhy = w;
 }
 static u64 RpQKey(DWORD q) {  // a live Q's lot id (+0x18 / +0x1C); 0 when unreadable
+    // a freed Q (crash G log: 8 first-chance AVs on the consumer) is checked first, so it uses no first-chance log slot
+    if (q && !Readable((const u8*)(uintptr_t)q + 0x18, 8)) return 0;
     __try { return q ? ((u64)RpD((const u8*)(uintptr_t)q + 0x1C) << 32) | RpD((const u8*)(uintptr_t)q + 0x18) : 0; }
     __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
