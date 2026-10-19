@@ -82,7 +82,7 @@ static bool RtWaitJob(volatile LONG* us, DWORD key) {
     else while (g_async.state == A_RUNNING) Sleep(1);
     const LONG waited = UsSince(t0);
     InterlockedExchangeAdd(us, waited);
-    if (tid == g_async.owner) WaitNote(key, waited);
+    if (tid == g_async.owner) WaitNote(key, waited), HaNote(key, waited, HA_JOB);
     return true;
 }
 

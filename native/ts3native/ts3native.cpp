@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.34.3"
+#define TS3NATIVE_VERSION "0.34.4"
 
 typedef unsigned char u8;
 
@@ -1129,8 +1129,14 @@ struct Ts3nCounters {
                                      //   also take the lent lock, 0 = steering only (0.34.0)
     LONG p5bGateAcq[2];              // +0x306C, outermost gate acquires granted while lent: 0 gate 12, 1 gate-0 hit
     LONG p5bGateMiss;                // +0x3074, gate-0 entries that got the lent lock on a miss: given back, waited as before
+    // v66 (0.34.10): [HitchAttr] sim waits for the route job by class (hitchattr.cpp HA_*; docs/96 §9). v64 and v65 are
+    // reserved by parallel branches: these fields move after theirs when they merge first (agent.js reads in version order)
+    LONG haReady;                    // +0x3078, 1 = [HitchAttr] Enabled
+    LONG haWaits[4];                 // +0x307C, waits: 0 +0x918, 1 other lock during a job, 2 job wait, 3 plan waited for the job
+    LONG haUs[4];                    // +0x308C, their time (us)
+    LONG haMaxUs;                    // +0x309C, longest single wait
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {63,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {66,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1458,6 +1464,8 @@ static void* volatile g_rgLock;
 static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
 static __declspec(thread) DWORD t_waitKey;   // routegate.cpp: set around a gate's +0x918 wait (probe P0)
 // P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
+enum { HA_LOCK, HA_OTHERLOCK, HA_JOB, HA_PLANWAIT, HA_N };
+static void HaNote(DWORD key, LONG us, int cls);  // hitchattr.cpp ([HitchAttr], per-frame sim waits)
 static void WaitNote(DWORD key, LONG us) {
     Ts3nCounters& k = ts3native_counters;
     int i = 0;
@@ -1769,7 +1777,9 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
             LARGE_INTEGER w0;
             QueryPerformanceCounter(&w0);
             WaitAsyncDone();
-            WaitNote(0x05000000, UsSince(w0));
+            const LONG w = UsSince(w0);
+            WaitNote(0x05000000, w);
+            HaNote(0x05000000, w, HA_PLANWAIT);
         }
     }
     if (t_g10cOpen && !g_inInvoke) viaWorker = false;  // G10-C: no job can run now, and a worker in ServeAsync waits for us
@@ -2310,6 +2320,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     const LONG waited = UsSince(t0);
     InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, waited);
     WaitNote(key, waited);
+    HaNote(key, waited, hold ? HA_LOCK : HA_OTHERLOCK);
     return r;
 }
 
@@ -2432,6 +2443,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 #include "optsinit.cpp"
+#include "hitchattr.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2521,6 +2533,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyLoadProf(ini) || keepLog;  // measurement: skips every site another section already hooked
         keepLog = ApplyPlanRepeat(ini) || keepLog;  // after [RouteSnap] (its world version) and the plan detour
         keepLog = ApplyOptsInit(ini) || keepLog;    // I-94-322: the planner options' hub references start at 0 (default off)
+        keepLog = ApplyHitchAttr(ini) || keepLog;   // docs/96 §9: per-frame sim waits for the route job (observe only)
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
     }

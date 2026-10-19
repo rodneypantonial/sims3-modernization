@@ -1064,6 +1064,8 @@ rpc.exports = {
       // P5b read-only gate leaves (+0x3068..0x3077, v63, 0.34.2; docs/94 §22.10): p5bGateAcq_<0 gate 12, 1 gate-0 hit>;
       // p5bGates is the `--ab routesnapgate` switch
       if (c.readS32() >= 63) f.push('p5bGates', ...n('p5bGateAcq', 2), 'p5bGateMiss');
+      // v66 (0.34.10 [HitchAttr]); v64 / v65 belong to parallel branches: their lists go above this one when they merge
+      if (c.readS32() >= 66) f.push('haReady', ...n('haWaits', 4), ...n('haUs', 4), 'haMaxUs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
