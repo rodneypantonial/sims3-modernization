@@ -1064,6 +1064,11 @@ rpc.exports = {
       // P5b read-only gate leaves (+0x3068..0x3077, v63, 0.34.2; docs/94 §22.10): p5bGateAcq_<0 gate 12, 1 gate-0 hit>;
       // p5bGates is the `--ab routesnapgate` switch
       if (c.readS32() >= 63) f.push('p5bGates', ...n('p5bGateAcq', 2), 'p5bGateMiss');
+      // [RouteSnap] FreeLock=1, P5c (+0x3078..0x30C3, v65, 0.35.0; v64 unused; docs/94 §22.11, p5c.cpp): p5cStale_<0 writes only
+      // before the window, 1 inside>, p5cKeptWait_<0 D-X record, 1 full, 2 off the sim / callback, 3 not found>; p5cFree is
+      // the `--ab routesnapfree` switch
+      if (c.readS32() >= 65) f.push('p5cReady', 'p5cFree', 'p5cJobs', 'p5cAcq', ...n('p5cStale', 2), 'p5cParked', ...n('p5cKeptWait', 4),
+        'p5cFlushed', 'p5cFlushRefused', 'p5cPendMax', 'p5cAgeMaxUs', 'p5cCountLow', 'p5cPlanHere', 'p5cHandOver', 'p5cOff');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

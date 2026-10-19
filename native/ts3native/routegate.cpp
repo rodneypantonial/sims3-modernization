@@ -257,7 +257,7 @@ static void __cdecl RgEnter(int site, DWORD* slot) {
     // P4 D2 (§17.4): the two coarse rebuild gates wait for a running clone run and keep the next one out until they return;
     // a reader-marked frame, so the outermost-gate test below is unchanged
     if (g_p4On && site >= 13 && !RgIsWorker(GetCurrentThreadId())) {
-        P4NrEnter();
+        P5cNrEnter();  // P4NrEnter; P5c: never with the lent lock held
         if (!RgPush(t, slot, 1, RG_REL_NR)) InterlockedDecrement(&g_snNrIn);
     }
     if (site == 10 && t_p10) t_p10 |= P10_REACHED;  // P10: this IC reached the goal step (Route_PlanCommon with G10-C)

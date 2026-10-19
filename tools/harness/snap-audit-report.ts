@@ -97,8 +97,18 @@ export function p5Report(before: Counters, after: Counters, out: (s: string) => 
   // v63 (0.34.2, docs/94 §22.10): read-only gate leaves admitted too
   if (p5b && a('version') >= 63) out(`  P5b gates: switch ${a('p5bGates')}, granted while lent: gate 12 ${d('p5bGateAcq_0')}, ` +
     `gate-0 hits ${d('p5bGateAcq_1')}; gate-0 misses given back ${d('p5bGateMiss')}`);
+  // v65 (0.35.0, docs/94 §22.11): P5c, every plain sim acquire admitted, destroys parked, stale answers refused
+  const p5c = a('version') >= 65 && a('p5cReady') & 1;
+  if (p5c) out(`  P5c: switch ${a('p5cFree')}, windows ${d('p5cJobs')}, plain acquires granted ${d('p5cAcq')}; refused stale ` +
+    `${d('p5cStale_0') + d('p5cStale_1')} (writes only before the window ${d('p5cStale_0')}, inside ${d('p5cStale_1')}); destroys ` +
+    `parked ${d('p5cParked')} (kept waits: D-X ${d('p5cKeptWait_0')}, full ${d('p5cKeptWait_1')}, off sim ${d('p5cKeptWait_2')}, ` +
+    `not found ${d('p5cKeptWait_3')}), released ${d('p5cFlushed')} (refused in a job ${d('p5cFlushRefused')}, most parked ` +
+    `${a('p5cPendMax')}, oldest ${(a('p5cAgeMaxUs') / 1000).toFixed(1)} ms); sync plans on the sim ${d('p5cPlanHere')}; ` +
+    `hand-overs ${d('p5cHandOver')}${a('p5cOff') ? ' (FreeLock off)' : ''}`);
   const gates: Gate[] = [];
   if (p5b) gates.push({ name: 'P5b retake watchdog', value: `${d('p5bWatchdog')}`, verdict: d('p5bWatchdog') ? 'FAIL' : 'PASS' });
+  if (p5c) gates.push({ name: 'P5c T-G1 / hand-over', value: `${d('p5cCountLow')} / ${d('p5cHandOver')}`,
+    verdict: d('p5cCountLow') ? 'FAIL' : d('p5cHandOver') ? 'OPEN' : 'PASS' });
   gates.push({ name: 'Mode=2 on at the end', value: off ? M2_OFF[off] ?? String(off) : 'on', verdict: !off && ready & 1 ? 'PASS' : 'FAIL' });
   gates.push({ name: 'answers taken', value: `${taken} of ${plans}`, verdict: taken ? 'PASS' : 'OPEN' });
   gates.push({ name: 'verify M2 / M3', value: `${d('m2VerBad')} in ${d('m2Verify')} verify jobs`, verdict: d('m2VerBad') ? 'FAIL' : d('m2Verify') ? 'PASS' : 'OPEN' });

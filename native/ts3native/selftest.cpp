@@ -8140,8 +8140,8 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3102 * 4, "counters v61 layout + v62 + v63 (docs/registry.md)");
-    assert(k.version == 63);
+                  sizeof(Ts3nCounters) == 3121 * 4, "counters v61 layout + v62 + v63 + v65 (docs/registry.md)");
+    assert(k.version == 65);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -8313,6 +8313,7 @@ static void TestP5() {
 }
 
 #include "p5b-test.h"  // TestP5b (P5b, docs/94 §22.9)
+#include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
 
 int main() {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
