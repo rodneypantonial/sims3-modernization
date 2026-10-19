@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.35.3"
+#define TS3NATIVE_VERSION "0.35.4"
 
 typedef unsigned char u8;
 
@@ -1164,8 +1164,11 @@ struct Ts3nCounters {
     // v68 (0.35.3, docs/94 §21.18): replay consumer misses on a clone a newer EPOCH already replaces (no rebuild asked)
     LONG rpOldAsk;                   // +0x310C, consumer rebuild asks skipped: a newer EPOCH is in the ring (the clone only marked bad)
     LONG p4AcqBad;                   // +0x3110, P4 acquires refused "noclone" on a clone marked bad with no rebuild ask pending
+    // v69 (0.35.4, docs/94 §21.19)
+    LONG p4Obst;                     // +0x3114, M2/M3 shadow records that carry the obstacle sets (clone and live footprints)
+    LONG p4ObstBusy;                 // +0x3118, of those, live set not read: the one +0x918 try failed
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {68,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {69,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

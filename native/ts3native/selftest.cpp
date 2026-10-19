@@ -7705,6 +7705,74 @@ static void TestPcGridPoly() {
     printf("P4 0.33.1: grid records' polygon sets deep-copied (live freed after the cut: copy intact); a broken set refuses the copy\n");
 }
 
+// 0.35.4 (docs/94 §21.19): the obstacle sets of an M2/M3 record. replay-fake.h's world and its clone after a cut hold the
+// same footprints (same id, class, point hash); a polygon point moved in place on a live footprint (a write no replay record
+// carries) shows as that footprint's hash differing; the record line carries "obst" once
+static const P4Ob* TObFind(const P4ObSet& s, const P4Ob& o) {
+    for (int i = 0; i < s.n; i++) if (s.o[i].id == o.id && s.o[i].vt == o.vt) return &s.o[i];
+    return NULL;
+}
+static void TestP4Obst() {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG bytes0 = g_rpBytes;  // TestP4's provider may still hold blocks of its own
+    RfSetup(21);
+    RfCut();
+    assert(g_rpClone && g_rpClone->p);
+    static u8 cloneWorld[0xA00];  // a routing world stand-in: the clone planner at +0x95C
+    *(u8**)(cloneWorld + 0x95C) = g_rpClone->p;
+    g_p4ObBox[0] = g_p4ObBox[1] = -1.0f, g_p4ObBox[2] = g_p4ObBox[3] = 65.0f;
+    P4ObWalk(g_rf.world, g_p4ObL);
+    P4ObWalk(cloneWorld, g_p4ObC);
+    assert(g_p4ObL.n > 0 && g_p4ObL.more >= 0 && g_p4ObC.more >= 0);
+    int same = 0;
+    for (int i = 0; i < g_p4ObC.n; i++) {
+        const P4Ob* l = TObFind(g_p4ObL, g_p4ObC.o[i]);
+        if (!l) continue;
+        for (int j = 0; j < g_p4ObL.n && l->h != g_p4ObC.o[i].h; j++)  // the fake world reuses ids: the same id and hash
+            if (g_p4ObL.o[j].id == g_p4ObC.o[i].id && g_p4ObL.o[j].h == g_p4ObC.o[i].h) l = &g_p4ObL.o[j];
+        assert(l->h == g_p4ObC.o[i].h && l->inv == 0 && !memcmp(l->b, g_p4ObC.o[i].b, sizeof(l->b)));
+        same++;
+    }
+    assert(same > 0 && (g_p4ObL.more || g_p4ObC.more || (same == g_p4ObL.n && same == g_p4ObC.n)));
+    // in-place move of one live point (no W1/W2): only the hash / bounds of that footprint change
+    const P4Ob target = g_p4ObL.o[0];
+    u8* fp = NULL;
+    for (int i = 0; i < g_rf.nFps && !fp; i++)
+        if (g_rf.fps[i] && *(DWORD*)(g_rf.fps[i] + 0x14) == (DWORD)target.id && *(DWORD*)g_rf.fps[i] == target.vt) fp = g_rf.fps[i];
+    assert(fp);
+    float* v = *(float**)(*(u8**)(*(u8**)(fp + 0x38)));  // level 0, polygon 0, point 0
+    v[0] += 0.25f;
+    P4ObWalk(g_rf.world, g_p4ObL);
+    const P4Ob* moved = TObFind(g_p4ObL, target);
+    const P4Ob* old = TObFind(g_p4ObC, target);
+    assert(moved && old && moved->h != old->h);
+    v[0] -= 0.25f;
+    // the capture and the record: one obstacle block after "copy", live read under the (fake) lock
+    static P4Job job;
+    memset(&job, 0, sizeof(job));
+    g_p4Live.valid = g_p4Copy.valid = true;
+    g_p4Live.nPaths = g_p4Copy.nPaths = 0;
+    g_p4Live.nNodes = g_p4Copy.nNodes = 2;
+    g_p4Live.n[0].x = g_p4Live.n[0].z = 10.0f, g_p4Live.n[1].x = g_p4Live.n[1].z = 12.0f;
+    g_p4Copy.n[0] = g_p4Live.n[0], g_p4Copy.n[1] = g_p4Live.n[1];
+    const LONG ob0 = k.p4Obst;
+    P4ObCapture(job, cloneWorld);
+    assert(k.p4Obst == ob0 + 1 && g_p4ObLive == 1 && g_p4ObOn && g_p4ObBox[0] == 9.0f && g_p4ObBox[3] == 13.0f);
+    if (!g_p4Buf) g_p4Buf = (char*)VirtualAlloc(NULL, kP4BufCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    P4Record(job, NULL, 0);
+    g_p4Buf[g_p4Len] = 0;
+    assert(!g_p4ObOn && strstr(g_p4Buf, ",\"obst\":{\"box\":[9,9,13,13],\"liveState\":\"ok\"") && strstr(g_p4Buf, "\"live\":[[\"0x"));
+    P4Record(job, NULL, 0);  // the next record has none
+    g_p4Buf[g_p4Len] = 0;
+    assert(!strstr(g_p4Buf, "\"obst\""));
+    g_p4Live.valid = g_p4Copy.valid = false;
+    g_p4Live.nNodes = g_p4Copy.nNodes = 0;
+    printf("P4 obstacle sets: live %d (+%d), clone %d (+%d), %d equal, in-place move found\n", g_p4ObL.n, g_p4ObL.more, g_p4ObC.n,
+           g_p4ObC.more, same);
+    RfTeardown();
+    assert(g_rpBytes == bytes0);
+}
+
 static void TestP4() {
     Ts3nCounters& k = ts3native_counters;
     // T1-T4 on dummies: bytes checked first (all or nothing), then each thunk by thread state
@@ -8199,13 +8267,15 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3141 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3143 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3141 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3143 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
-    assert(k.version == 68);
+    static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
+                  "counters v69 layout after v68 (docs/registry.md)");
+    assert(k.version == 69);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -8447,8 +8517,10 @@ int main() {
     TestJobQueue();
     TestLotSinCos();
     TestIdCache();
+    g_p4ObsOn = false;  // TestP4's fake worlds have no planner at +0x95C and its +0x918 is not the fake lock; TestP4Obst covers it
     TestP4();
     TestP4DeferStop();
+    TestP4Obst();
     TestP5();
     TestP5b();
     TestHitchAttr();

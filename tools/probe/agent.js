@@ -1076,6 +1076,8 @@ rpc.exports = {
       if (c.readS32() >= 67) f.push('p4QCut', 'p4QCutMiss', 'p4WaitExt', 'oiClone', ...n('rpHard', 4));
       // v68 (0.35.3, docs/94 §21.18): consumer rebuild asks skipped (newer EPOCH queued), acquires refused on a bad clone
       if (c.readS32() >= 68) f.push('rpOldAsk', 'p4AcqBad');
+      // v69 (0.35.4, docs/94 §21.19): M2/M3 records with obstacle sets, live set not read (lock busy)
+      if (c.readS32() >= 69) f.push('p4Obst', 'p4ObstBusy');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
