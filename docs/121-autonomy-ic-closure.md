@@ -131,6 +131,8 @@ This is the meta-search share; docs/59 §2.5 gives 30-100 KB for a local search 
 
 75 of the 120 `[ScoringFunction]` methods resolve in the call-graph index by the decompiled path (the other 45 are nested types the name rule missed; not chased). Their union adds only **3 ICs** beyond the 37: `Slots_CanAttachToSlotImpl` (docs/62 UNSAFE), `Slots_GetContainedObjectImpl` (PROXY) and `World_StaysAfterEvictImpl` (PROXY), plus two static writes (`ScoringFunctionsForBabiesAndToddlers.sMaxHunger`, a lazy cache; `DesignModeSwap.DesignModeSwapComplete`) [verified: tool output]. Which scoring function each of the five meta definitions names is in its tuning, not in code; the meta definitions score by venue (`MetaInteractionScoredByVenue`), so they may name none (I-121-10). A scoring function that reaches the UNSAFE slot IC must stay on the sim thread.
 
+**Tuning read (2026-10-20, I-121-10 verified for the shipped tuning):** a scan of all 267 installed `.package` files (base game, EP1-11, SP1-9 and their delta packages) finds interaction tuning (ITUN, type `0x03B33DDF`) only in `Game/Bin/Gameplay/GameplayData.package`: 4,128 resources, 224 of which name a scoring function (107 distinct names, `CleaningScoringFunction` 48 times), so the reader sees names where they exist. The five definitions have 7 ITUN rows (`VisitLot`, `VisitCommunityLot` and `GoToCommunityLot` on `Lot`; `GoToGarden` on `GardeningMetaObject`; `AutonomouslyGoForMealInRestaurant` on `Restaurant`; `CarOwnable` twins of `VisitLot` and `VisitCommunityLot` on `IOwnableVehicle`), each with one tradeoff whose `ScoringFunction` name is empty. So no `[ScoringFunction]` body is in the meta closure, and the §8.1 extra ICs (including `Slots_CanAttachToSlotImpl`) are not reached by these five. A mod tuning package could set a name; the worker must check that the definition's tuning has no scoring function and abort otherwise (one compare) [inferred: field not located].
+
 ## 5. Effort to an off-thread meta-scoring pilot
 
 Units per CLAUDE.md (wall-clock for Claude with agents). "Pilot" = the worker scores the five meta definitions in shadow (M6: results compared, not used).
@@ -177,7 +179,7 @@ Union of all 120 (cut list as §1): 28 reach a non-Mono IC; 31 distinct ICs. Bey
 | `World_StaysAfterEvictImpl` `0x785C30` | `BedSleep.BedSleepScoringFunction` | a | per-row flag; no store to depth 4 besides out-parameters |
 | `Slots_CanAttachToSlotImpl` `0x76E430` | `EatHereScoringFunction` | **b** | docs/62 UNSAFE (fires `World_FireEvent`, writes globals): abort to the sim thread |
 
-Static writes: the same two as §4.4 (`sMaxHunger`, 22 baby/toddler functions; `DesignModeSwapComplete`, `BedSleep` only) plus `RandomGen.gRandomGen` (5 functions, the lazy fill of §4.1). `Random_NextDoubleImpl` is reached by 5 scoring functions (urinal, pet follow, pet lay-down, ...). All of this matters only if the meta definitions' tuning names a scoring function (I-121-10, still open).
+Static writes: the same two as §4.4 (`sMaxHunger`, 22 baby/toddler functions; `DesignModeSwapComplete`, `BedSleep` only) plus `RandomGen.gRandomGen` (5 functions, the lazy fill of §4.1). `Random_NextDoubleImpl` is reached by 5 scoring functions (urinal, pet follow, pet lay-down, ...). All of this matters only if the meta definitions' tuning names a scoring function (I-121-10: the shipped tuning names none, §4.4).
 
 ### 8.2 The six other `IMetaObject.HowMuchItWantsSimToCome` implementors
 
@@ -220,7 +222,7 @@ Nothing else: no global written directly, and the remaining parameter stores go 
 ### 8.6 What changes for the pilot
 
 - Meta closure with all seven implementors: **38 PROXY + 1 SAFE**. Without the sim thread: **35 of 38** (28 snapshot or cache, 6 stub, 1 never bound), 36 if `Query_GetObjects` resolves (I-121-7). Still class b: the RNG and slot positions (side branches, abort).
-- If tuning names a scoring function (I-121-10): +3 class a, +1 class b (`CanAttachToSlot`, eating only).
+- If tuning names a scoring function (I-121-10): +3 class a, +1 class b (`CanAttachToSlot`, eating only). The shipped tuning names none (§4.4), so this applies only to mod tuning: abort when one is set.
 - Every object and geometry IC must be answered from the snapshot, never called live (§8.4); the lot grid live-read fallback needs lock `0x10786C8` (§8.3).
 - Effort (§5): +2 IC shims and one managed shim (`NumSimsDoingGardening`), about +0.5-1 h on the shim layer; shortest path stays **~19-35 h**.
 
