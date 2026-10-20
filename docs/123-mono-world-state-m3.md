@@ -150,6 +150,109 @@ What changes in docs/118: M3 becomes "world image + reference per cut" instead o
 
 ## 6. Ledger and next step
 
-Open claims: docs/51 §154, I-123-1 to I-123-12.
+Open claims: docs/51 §154, I-123-1 to I-123-12; M3.0 claims docs/51 §155, I-123-13 to I-123-22.
 
-**Next (when Mono is unparked):** M3.0 static checks, then M3.1-M3.2 to G3-1. M3 needs no part of M5; the reference driver is the docs/122 driver's first slice, so M3.1 and the pilot's S-steps share code.
+**Next (when Mono is unparked):** M3.0 is done (§7, G3-0 passed); next M3.1-M3.2 to G3-1. M3 needs no part of M5; the reference driver is the docs/122 driver's first slice, so M3.1 and the pilot's S-steps share code.
+
+## 7. M3.0 results (2026-10-20, static)
+
+Static only: capstone over the Steam 1.67 `TS3W.exe` copy (`game-copy/bin`, PE sections, import table, every function of `game-copy/analysis/functions.csv`), the docs/68 address table, `docs/data/autonomy-proxy-ics.csv` (41 IC bodies with an address: the docs/121/122 union) and the sizes of docs/66. No game run, no capture; no region-level memory map exists in `probe-out` (only `memory.csv` totals), so sizes are docs/66's owner rows. Analysis scripts stayed in the session scratchpad (one-off).
+
+**Static closure used below** [verified tool output]: direct `call`/out-of-function `jmp` from the 41 IC bodies, depth 12, Mono range `0xE20000`-`0xEC0000` treated as one block: **1,278 functions**, **660 indirect call sites not followed**. The 78 binder bodies of docs/122 §12.1 are not walked again (verified there: no engine state, corlib ICs only).
+
+### 7.1 Region owners and the rule per class
+
+PE layout [verified]: `.text` `0x401000` (`0xB93971`), `.rdata` `0xF95000` (`0x1B0389`, holds the IAT `0xF95000`-`0xF95AC0` and the TLS directory `0x11415DC`), `.data` `0x1146000` (`0xEE384`, ~0.93 MB incl. `.bss`), `.tls` `0x1235000` (9 bytes), `.rsrc` `0x1236000`.
+
+| # | Class | Owner (docs/66 sizes, BP live start / after) | Rule | Why |
+|---|---|---|---|---|
+| R1 | TS3W `.text` | exe, 11.6 MB | **rebuild: hybrid** (§7.4) | clean bytes plus the dumped in-place patches; detours into mod modules reverted |
+| R2 | TS3W `.data`/`.bss`, `.tls` | exe, ~0.93 MB | **restore**, then fix: 7 TLS index globals (§7.2), mod-module pointer slots (§7.4) | Mono globals, icall hash, binder map, GC globals, EA singletons |
+| R3 | TS3W `.rdata`, `.rsrc` | exe | **rebuild from clean** (child resolves imports, M1.1) | read-only; S3SS IAT wait slots and our `[MonoThread]` vtable slot `0x108B6B0` live here and must *not* come back |
+| R4 | other `MEM_IMAGE` | system DLLs, MSVCR80/MSVCP80, `d3dx9_31`, DXVK `d3d9` 7.5, NVIDIA ~111, `EAWebkit` 3.7, ASIs (S3SS 1.6, S3PP 0.6, ts3native 0.2, MonoPatcher 0.1), `wininet` proxy 2.9; ~412 MB | **skip**; the child loads its own copies of TS3W's imports, no ASI | pointers into them are reverted (code) or fail loud (data) |
+| R5 | `MEM_MAPPED` | DXVK `MemoryFilePool` <= 100 MB, the exe's mapping at `0xEA4E9F`, NLS/fonts; 145-219 MB | **skip** | texture system copies and files; no allow-listed IC reads them [inferred: none of the 41 bodies reaches `MapViewOfFile`, 1 site in the exe] |
+| R6 | Boehm GC heap | Mono, 352-360 MB | **restore** (required) | the managed world |
+| R7 | EA GeneralAllocator cores (dlmalloc; S3PP cores 4 MB reserve / 1 MB commit) | ResourceCache contents ~359, Mono eglib structures, package indexes ~18.5, catalog ~8, STBL tables, CAS part cache, engine objects; size inside the ~940-1,135 MB unattributed rest | **restore** (required) | native IC answers and Mono's own structures; the allocator's code is TS3W `.text`, its state is in these cores and `.data`, so the child keeps allocating in the game's allocator |
+| R8 | S3SS mimalloc arenas (every MSVCR80 `malloc` user) | 64 MiB per arena, 128 MiB from the 9th | **restore as data**; CRT `free`/`realloc`/`_aligned_free` of a restored block becomes a no-op / copy (§7.3 W2) | S3SS's mimalloc code is not in the child: a clean MSVCR80 `free` on a mimalloc block corrupts the child's CRT heap |
+| R9 | ntdll process heap and other `HeapCreate` heaps | system, small | **restore as data**, never freed into (W2; the exe has 1 `HeapAlloc` site) | the child's own process heap is created by its loader after the restore, elsewhere |
+| R10 | sim-thread stack | committed part only (~0.1-1 MB) | **restore** (required) | GC roots and frames at the cut; the reference request lives in rooted statics, not on this stack |
+| R11 | other thread stacks | ~140 x 1 MB reserve, mostly reserved-only | **restore committed pages** (cheap), reserve only the rest | M4 needs the stacks of GC-registered threads (I-120-1); not needed by scoring runs |
+| R12 | TEB, PEB, `KUSER_SHARED_DATA`, ApiSet, activation-context data | system | **skip**; record only the sim TEB's TLS slot values and stack bounds in the header | the child owns its own; a collision is logged (I-123-2) |
+| R13 | DXVK / NVIDIA driver private memory | part of the unattributed rest | **restore** (cost only), trim later | no owner tag per region today; not reached by allow-listed bodies [inferred] |
+| R14 | reserved-only ranges | Boehm reserve, mimalloc arena tails, EA core tails, stack reserves; 264-326 MB | **re-reserve** (`MEM_RESERVE`, no bytes) | allocators that grow in place (Boehm 32 MB steps, mimalloc, EA 4 MB cores) expect their reservation |
+| R15 | kernel objects whose handle values sit in restored memory | events, mutexes, semaphores, files, thread handles (Boehm thread table, EA thread objects), EA `Lock` in mutex mode | **rebuild lazily / fail loud** through IAT wrappers (§7.3 W3) | a dead handle value can alias a live child handle with the same number |
+| R16 | GPU state | D3D9/Vulkan device, textures, VRAM | **not restorable** | no allow-listed body reaches D3D [inferred]; fail loud |
+
+Restore total: private ~1.84-2.04 GB minus stack and arena reserves (I-123-1 unchanged).
+
+### 7.2 TLS
+
+All `TlsAlloc` call sites in the exe [verified: 7 sites, 6 direct + 1 through a register]; every `TlsGetValue`/`TlsSetValue` site (31 / 19) uses one of these keys [verified]:
+
+| Index global | Allocated in | Owner | Sim-thread value at a cut |
+|---|---|---|---|
+| `[0x114C908]` | `0x4E1200`, `0x4E1270` (same global, first caller wins) | EA job system: current-thread handle (docs/101 #7) | pointer to the sim thread's EA thread object (restored heap) |
+| `[0x11F4160]` | `mono_interp_init` `0xE5A680` | interpreter `ThreadContext` | NULL outside a runtime invoke (`0xE5A600` clears it, docs/57 §4) [inferred at the `0xD81840` return] |
+| `[0x11959DC]` | `0xE75BF0` | Mono current domain | root domain |
+| `[0x1220F38]` | `mono_loader_init` `0xE84880` | loader error | NULL |
+| `[0x11F43E0]`, `[0x11F43C4]` | `0xE99CB0` (two calls through `esi`) | marshal: P/Invoke last error and type-info marker (docs/120 §3) | as captured |
+| `[0x1195B7C]` | `0xEBB180` | current `MonoThread` | NULL (docs/120) |
+
+Static TLS: none in use. `.tls` is 9 zero bytes, the TLS directory's index variable `[0x1220AD0]` has no code reference and the callback array at `0xF97EC4` is empty [verified]. Mod TLS (ts3native `__declspec(thread)`, `[MonoThread]` P4 slots, `[Alloc]` caches, S3SS, S3PP, MSVCR80's own) is not reached once their detours are reverted (§7.4).
+
+**Rule [design, replaces the bitmap claim of §2.5 step 3]:** the child resumes, its loader takes whatever indices it needs, then the launcher thread calls `TlsAlloc` 7 times, writes the 7 new indices over the restored globals above and `TlsSetValue`s the sim thread's captured slot values (read at capture from TEB `TlsSlots[i]`, or `TlsExpansionSlots` for `i >= 64`). No index has to match the game's (I-123-14).
+
+### 7.3 Locks
+
+**EA `Lock` [verified: disassembly `0x4E16F0`, `0x4E17B0`, init `0x4E17E0`].** `Lock_Acquire` is `thiscall(lock, const int* timeout)`, `ret 4`; the object holds a `CRITICAL_SECTION` (or, when byte `+0x24` is 0, a mutex handle) at `+0`, a recursion count at `+0x20` and the mode byte at `+0x24`. CS mode: `EnterCriticalSection` (infinite timeout) or a `TryEnterCriticalSection` + `Sleep(1)` loop up to the timeout (`-2` on timeout); mutex mode: `WaitForSingleObject` / `ReleaseMutex`. **798 call sites in 705 functions; 1,160 `Lock_Release` sites**; 20 global lock objects are passed as `mov ecx, imm` (101 sites), the rest are members.
+
+Lock list for the code the driver reaches:
+
+| Lock | Kind | Reached from the 41 IC bodies (min depth) | Source |
+|---|---|---|---|
+| EA allocator lock, `CRITICAL_SECTION*` at allocator `+0x4E4` (NULL = unlocked heap) | CS | `0x4E5920` Free (5), `0x4E6A20` Memalign (7), `0x4E69D0` Malloc (11), `0x4E4F90` (7), `0x4E5E40` (12) | [verified static] |
+| EA `Lock` `0x11EB5B0` (free list `0x11EB5A0`, `0xAE00A0`) | EA Lock | yes | [verified static; docs/121] |
+| EA `Lock` `0x11D3C98` (`GameUtils_IsWorldInstalled` lazy fills) | EA Lock | yes | [verified static; docs/62] |
+| routing steering `+0x918` | EA Lock | `0x82F470` (10), `0x831710` (11) | [verified static; docs/81] |
+| member `Lock` at `0x731F60` (`ecx = ebx`) | EA Lock | 5 | [verified static; owner not named] |
+| member `Lock` at object `+0xA0` | EA Lock | `0xB971F0`, `0xB96380` (x2), `0xB99150` (11) | [verified static] |
+| member `Lock` at `0xC68680` | EA Lock | 12 | [verified static] |
+| member `CRITICAL_SECTION` at object `+0xF0` | CS | `0xAB52F0`, `0xAB5290` (11-12) | [verified static] |
+| Mono: `0x11F43A8` loader lock (63 callers of `0xE85020`), `0x11F4130` runtime-method lookup, `0x11F4174` transform, `0x11F41F8` assembly, `0x11F4290` domain, `0x11F4380` image hash, `0x11F43E4` marshal, `0x11F4520`, `0x11F4574`, `0x11F45A0`, `0x11F4698`, `0x11F476C`, `0x11F4788`, `0x11F47B0` (threads.c); dormant `0x11F44EC`, `0x1220FE0`, `0x11F42D4`, `0x11F4314` | CS | interpreter (whole Mono range) | [verified, docs/56 and docs/120 census; globals initialised in `0xE5A680`, `0xE643A0`, `0xE66BC0`, `0xE75BF0`, `0xE82DD0`, `0xE84880`, `0xE99CB0`, `0xEA4DF0`] |
+| Boehm `GC_write_cs` `0x1222580` (stop world, log), `GC_allocate_ml` `0x1234320` (never entered) | CS | collections only (off in scoring runs) | [verified, docs/57] |
+| EA global CS `0x11CE588` (init `0x5C3A00`) | CS | not in the closure | [verified init site] |
+| Managed monitors (`Monitor.Enter`/`Exit` binder bodies) | binder | 2 of the 78 bodies | single-threaded child: no wait possible [inferred] |
+
+Exe-wide counts [verified import census]: `InitializeCriticalSection` 76 sites (13 with a global address, the rest heap members), `InitializeCriticalSectionAndSpinCount` 2, `EnterCriticalSection` 424, `TryEnterCriticalSection` 19, `CreateMutexA/W` 5, `CreateEventA/W` 9, `CreateSemaphoreA` 1.
+
+**Completeness.** The 660 unresolved indirect sites and member locks reached only through them can add locks the table misses. So the reset is **not list-based [design]**; three IAT wrappers in the child do it for any lock at first touch, which also covers locks of EA code a static list cannot name:
+
+- **W1 critical sections:** TS3W's `EnterCriticalSection`, `TryEnterCriticalSection` and `LeaveCriticalSection` imports point to a wrapper. On first touch of a CS: `OwningThread` = captured sim-thread id -> rewrite to the child thread id (a lock the sim thread really held at the cut, recursion kept); another captured thread id -> log `lock 0x... owned by game thread N at the cut` and reset (`LockCount = -1`, `RecursionCount = 0`, `OwningThread = 0`); always `LockSemaphore = NULL` (the game's event handle is dead). Then call the real function. EA `Lock` recursion `+0x20` is reset with the CS when the owner was another thread.
+- **W2 CRT frees:** TS3W's MSVCR80 `free`, `realloc`, `_aligned_free` (53 + 2 + call sites through registers) check the pointer against the restored region table: inside -> `free` is a no-op, `realloc` = fresh `malloc` + copy of `min(new size, bytes to region end)`; outside -> the real CRT.
+- **W3 handles:** `WaitForSingleObject(Ex)`, `WaitForMultipleObjects`, `SetEvent`, `ResetEvent`, `ReleaseMutex`, `ReleaseSemaphore`, `CloseHandle`, `ReadFile`/`WriteFile` on a handle the child did not create -> log the caller and fail loud (watchdog abort). EA `Lock` mutex mode lands here.
+
+Expected at a `0xD81840` cut [inferred, I-123-17]: the sim thread holds none of the listed locks; other threads may hold the EA allocator lock (render, streaming and audio threads allocate), so W1 must exist before the first allocation in the child.
+
+### 7.4 Patched code on the allow-list path: clean vs dumped `.text`
+
+Intersection of docs/68's installed patch addresses (449: S3SS 22, S3PP 21, MonoPatcher 7, ours 416 incl. call targets) with the closure, plus every site in the Mono range [verified tool output]:
+
+| Owner | Sites in the closure (min depth) | Kind | In the child |
+|---|---|---|---|
+| S3PP | `0x59C5B0` LocalizedStringCache (2) | detour into S3PP | revert; vanilla lookup gives the same string [inferred] |
+| S3PP | `0x59AF50`.. StblBucketLayoutTuning (~50 sites, 3) | imm | **keep dumped**: the STBL tables in R7 have S3PP's bucket layout; vanilla immediates would misread them [inferred from docs/17] |
+| S3PP | `0xEA3820` `mono_object_isinst` cache; `0xEBBDE0`/`0xEBBF00`/`0xEBBFE0`/`0xEBC060` EHash probe | detour | revert (a cache; the probe passes through when the profiler is not armed) |
+| S3PP | `0x4E49E5`.. AllocatorArenaTuning (EA core growth, not in the closure); `0xE4D9F0` `GC_add_roots` (read, Mono range) | imm / read | keep dumped. LSC's `GC_add_roots` ranges point into `Sims3Performance.asi`: drop root ranges outside restored regions before any collection (M4) |
+| MonoPatcher | `0xE5CA90` `GenerateCode` | detour | revert; methods first transformed in the child get vanilla IL; MonoPatcher-patched methods are skipped by the docs/122 §12.4 per-method mod guard |
+| MonoPatcher | `0xE59218`, `0xE5637D`, `0xE648DC` | imm | keep dumped |
+| ts3native | `0x4E16F0`/`0x4E17B0` Lock_Acquire/Release (`[RouteAsync]`, `[RouteGate]`, `[Verify]`), `[Alloc]` `0x4E69D0`/`0x4E6A20`/`0x4E5920` (off by default), `[IcLockCheck]` `0xE85020`/`0xE85030`, `[HeightCache]` `0xC2A570` (9), P5b gates `0x76F15D` (1), `0x62F782` (2), `0x62FB74` (10), `0x7460F0` (1), `World_FireEvent` `0x78F2B0`, `[Verify]` count detours | detour / call into ts3native | revert; vanilla bodies are the single-threaded originals the read-only designs copy (uncontended `+0x918` in the child) |
+| ts3native | `[GC]` imm `0xE4E168`, `0xE4A1D8`.. | imm | keep dumped (growth step only) |
+| S3SS | none in `.text` of the closure; `MSVCR80` mimalloc and IAT wait slots are outside the exe's `.text` | CRT / IAT | W2; the clean `.rdata` IAT drops the wait slots |
+
+**Decision [design]: hybrid `.text`.** Start from the dumped `.text`; diff it against the clean copy; every differing range that holds a `jmp`/`call rel32` (or a `push`+`ret`) whose target lies outside TS3W's image is a detour into a module the child does not map: restore that range from the clean bytes. Every other difference (immediates, NOPs, in-image retargets) stays dumped. The same rule runs over `.data`: a dword whose dumped value points into a captured module's image range and whose clean value differs is reverted and logged; known cases are `[MonoThread]` GC push hook `0x11949CC` and `[RouteWorker]` `runtime_invoke` `0x1195B60` [verified docs/68]. This needs no per-owner list, so late patches (S3PP's worker-thread installs, MonoPatcher's on-demand ForceJIT) are covered by construction. A wholly clean `.text` would break STBL lookups; a wholly dumped one jumps into unmapped modules.
+
+### 7.5 Gate G3-0 verdict
+
+**Pass (static).** Every region class has a rule (§7.1, 16 classes). TLS is complete (7 dynamic keys, static TLS unused, verified over every call site). The lock list is complete for direct calls (§7.3) but not for the 660 indirect sites, so the design replaces "reset list" with the W1-W3 first-touch wrappers, which need no list; the watchdog of §2.5 step 4 still names any lock or handle they miss. The code-patch decision is the hybrid `.text` of §7.4.
+
+Changes to the M3 steps: M3.1 writes into the header the sim TEB slot values for the 7 keys, every thread id and the module ranges; M3.2 adds W1-W3, the hybrid `.text`/`.data` revert pass and the TLS rewrite (+1-2 h, M3.2 now 6-10 h; total ~14-24 h). No blocker for M3.1-M3.2. Open: I-123-13 to I-123-22 (docs/51 §155).
