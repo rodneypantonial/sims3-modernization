@@ -54,3 +54,19 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
+| bp-autshadow-count | 18:50 (02:50) | 6.8 | PASS | PASS: profile 5 min, seed 12345 (rng-compare.ts)<br>mono ledger INCOMPLETE: per-item numbers below the table | 0 | 2180.1/1869.4/1516.9 -> 2247.4/1890.3/1485.3 | - | noise: high (other apps 12.9% of game CPUs); others on game CPUs 12.9%; clock avg/min 4191/4130 MHz; 4/6 [AutShadow] G-A3 count, Mode 0 = cut and count only, no worker, 5 min BP (settings as tools/harness/queues/autshadow-first.json). fixesOn autshadow switches the driver on for this job only. With simler90's core mod installed, G-M1 must accept it: ts3fixes.applied shows 'AutShadow: game assembli |
+
+### bp-autshadow-count: mono ledger probe (docs/51)
+
+    mono ledger: on 0x0 (ledger OFF, ticks NO, scope NO, frames no, task no); 0 meta scopes over 5 min, 0 ms inside (wall), full/unmatched 0, records dropped 0
+    I-121-5 RNG: in meta scoring 0 (0.0/min, -/scope), elsewhere 0; caller chains 0, outside the two expected paths 0 (0 calls)
+    I-121-7 Query_GetObjects: in meta scoring 0 (0.0/min, -/scope), elsewhere 0; 0 classes: -
+    I-121-12 Query_GetObjectsInRange: in meta scoring 0 (0.0/min, -/scope), elsewhere 0; 0 classes: -; not Sim: 0
+    I-121-9 Slots_GetPositionOfSlotImpl (slot helper 0x76F0A0): in meta scoring 0 (0.0/min, -/scope), elsewhere 0; 0 distinct objects, 0 caller chains
+    I-120-4 [0x11DC18C] at each Simulate: 0 ticks, 0 non-zero -> no data
+    I-119-44 Sleep(0) resume ticks 0:0 1:0 2:0 3+:0; Sleep(1) 0:0 1:0 2:0 3+:0 -> no data (probe task did not run)
+
+## 2026-10-20T18:57 UTC, build 5f1eb28, jobs ip-autshadow-count
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
