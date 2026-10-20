@@ -16,6 +16,12 @@ Static only (capstone 5 over a copy of the Steam exe, no Ghidra project needed).
    global function pointers (every immediate stored to the global anywhere plus its initial data), vtable slots of a
    receiver whose vtable store is seen in the frame or in a known getter, prior facts from
    docs/data/routing-indirect-sites.csv, then the slot-signature fallback (<= 6 distinct targets = partial).
+   v2 (docs/131 §9): caller-side receiver typing (docs/102 step 5). The scan tracks esp (ret N of callees from a
+   pre-pass), stack arguments, the state of ecx and the pushed arguments at every call, eax at every ret, objects on
+   the stack, field loads and typed field stores. A receiver `this`, argument n, callee return, constructed object
+   (`thisof`), global or field is typed by evaluating those states in the callers / callee / storers (memoised,
+   recursion-safe); "resolved" needs every source typed, else "partial". Vtable slots that point at code missing from
+   functions.csv (e.g. the script host vtable 0x108B690) are indexed as extra functions. --no-typing turns it off.
 3. Roots: (a) EA internal calls of docs/121 (v0) and docs/126 (tier-2 class-a rows), (b) every EA function the Mono
    range calls directly, (c) Mono runtime entry points of the worker path. BFS to --depth hops; hop depth+1 is the
    frontier.
@@ -137,17 +143,73 @@ SUB = {"al": "eax", "ah": "eax", "ax": "eax", "bl": "ebx", "bh": "ebx", "bx": "e
        "cx": "ecx", "dl": "edx", "dh": "edx", "dx": "edx", "si": "esi", "di": "edi", "bp": "ebp"}
 
 
-def scan_function(md, pe, entry, end, entries_set):
-    """one linear pass; returns a dict of facts (see module doc)"""
+TYPABLE = {"obj", "objp", "this", "arg", "ld", "imm", "ret", "thisof", "fld", "fld2"}
+
+
+def fdepth(s):
+    return 1 + fdepth(s[1]) if s and s[0] == "fld2" else 0
+
+
+def quick_facts(md0, pe, entry, end):
+    """pre-pass (no operand detail): stack bytes the function pops (`ret N`, None = no ret seen) and whether it is a
+    stack probe (_chkstk/_alloca_probe: moves esp by eax)"""
+    retn, probe = None, False
+    for ins in md0.disasm(pe.read(entry, end - entry), entry):
+        if ins.mnemonic == "ret" and retn is None:
+            retn = int(ins.op_str, 16) if ins.op_str else 0
+        elif (ins.mnemonic == "mov" and ins.op_str in ("esp, ecx", "esp, eax")) or (
+                ins.mnemonic == "xchg" and "esp" in ins.op_str and "eax" in ins.op_str):
+            probe = True
+    return retn, probe
+
+
+def scan_function(md, pe, entry, end, entries_set, retn=None, probes=frozenset()):
+    """one linear pass over [entry, end) (end exclusive); returns a dict of facts (see module doc).
+    Register states: ("this",) ecx at entry, ("arg", n) stack argument n, ("imm", v), ("ld", G) value of global G,
+    ("obj", V) object whose vtable store V was seen, ("objp", V) object a known getter returns, ("ret", T) eax after a
+    direct call to T, ("thisof", T) the object passed as `this` to T (typed by the vtable T leaves in it), ("vtof", s)
+    the vtable of s, ("slotv", s, off), ("fld", G, off), ("lea", s, off)."""
+    retn = retn or {}
     code = pe.read(entry, end - entry)
     st = {"ecx": ("this",)}
     f = {"calls": [], "ind": [], "gr": set(), "gw": set(), "ga": set(), "pr": set(), "pw": set(), "locks": [],
-         "apis": set(), "fs": set(), "vtstores": [], "fnstores": [], "objstores": [], "atomicw": set(), "ninsn": 0}
+         "apis": set(), "fs": set(), "vtstores": [], "fnstores": [], "objstores": [], "atomicw": set(), "ninsn": 0,
+         "cargs": [], "iargs": {}, "rets": set(), "fnrefs": set(), "fstores": [], "ffn": []}
     last_push = None
+    delta, ebp_base = 0, None   # esp relative to entry ([esp] = return address at entry); None = lost
+    pushes, pending = [], 0     # pushes since the last call; bytes assumed popped by an indirect/unknown callee
+    slots = {}                  # stack offset -> vtable stored there (objects on the stack)
+    labels, dead = {}, False    # esp delta at forward branch targets; previous instruction was ret/jmp
+
+    def sref(base, disp):
+        if base == "esp" and delta is not None:
+            return delta + disp
+        if base == "ebp" and ebp_base is not None:
+            return ebp_base + disp
+        return None
+
+    def argst(off):
+        return ("arg", (off - 4) // 4) if off is not None and off >= 4 and off % 4 == 0 else None
+
     for ins in md.disasm(code, entry):
         f["ninsn"] += 1
         mn = ins.mnemonic
         ops = ins.operands
+        was_pending, pending = pending, 0
+        lab = labels.get(ins.address)
+        if dead:  # after ret/jmp the linear successor is a branch target: take the state of its first forward branch
+            delta = lab[0] if lab else None
+            if lab:
+                st = dict(lab[1])
+            pushes = []
+        elif delta is None and lab:
+            delta = lab[0]
+        dead = mn in ("ret", "jmp")
+        if mn.startswith("j") and ops and ops[0].type == X.X86_OP_IMM and (ops[0].imm & 0xFFFFFFFF) > ins.address:
+            labels.setdefault(ops[0].imm & 0xFFFFFFFF, (delta, dict(st)))
+        for op in ops:
+            if op.type == X.X86_OP_IMM and mn not in ("call", "jmp") and (op.imm & 0xFFFFFFFF) in entries_set:
+                f["fnrefs"].add(op.imm & 0xFFFFFFFF)
         # ---- memory operands: data accesses
         for op in ops:
             if op.type != X.X86_OP_MEM:
@@ -162,7 +224,7 @@ def scan_function(md, pe, entry, end, entries_set):
             if mn == "lea":
                 acc = 0
             if base is None and pe.is_data(disp):
-                if mn == "lea" or (mn in ("push",) and False):
+                if mn == "lea":
                     f["ga"].add(disp)
                 if acc & capstone.CS_AC_READ:
                     f["gr"].add(disp)
@@ -198,30 +260,47 @@ def scan_function(md, pe, entry, end, entries_set):
                     tgt = ("r", base, m.disp)
                 if v in entries_set:
                     f["fnstores"].append((tgt, v))
-                elif pe.is_data(v) and m.disp == 0 and not pe.is_writable(v):
-                    f["vtstores"].append((tgt, v))
-                    if base in GP:
+                    if base in st and st[base][0] in TYPABLE and m.index == 0:
+                        f["ffn"].append((m.disp & 0xFFFFFFFF, st[base], v))  # function pointer into a typed owner
+                elif pe.is_data(v) and not pe.is_writable(v) and pe.is_code(pe.dword(v) or 0):
+                    f["vtstores"].append((tgt, v))   # any displacement: secondary bases and stack objects too
+                    so = sref(base, m.disp) if m.index == 0 else None
+                    if so is not None:
+                        slots[so] = v
+                    elif m.disp == 0 and base in GP:
                         st[base] = ("obj", v) if st.get(base, ("?",))[0] != "imm" else st[base]
+            elif ops[1].type == X.X86_OP_REG and base in st and m.index == 0 and m.disp and st[base][0] in TYPABLE:
+                s = st.get(ins.reg_name(ops[1].reg))
+                if s and s[0] in TYPABLE and fdepth(s) < 2:
+                    f["fstores"].append((m.disp & 0xFFFFFFFF, st[base], s))  # typed value into a field of a typed owner
             elif ops[1].type == X.X86_OP_REG and base is None and m.index == 0:
                 r = ins.reg_name(ops[1].reg)
                 s = st.get(r)
-                if s and s[0] == "obj":
-                    f["objstores"].append((m.disp & 0xFFFFFFFF, s[1]))
+                if s and s[0] in TYPABLE:
+                    f["objstores"].append((m.disp & 0xFFFFFFFF, s))
                 if s and s[0] == "imm" and s[1] in entries_set:
                     f["fnstores"].append((("g", m.disp & 0xFFFFFFFF), s[1]))
         # ---- calls and jumps
         if mn in ("call", "jmp"):
             op = ops[0] if ops else None
+            args = tuple(reversed(pushes[-6:])) if mn == "call" else ()
+            ecx0, eax0 = st.get("ecx"), st.get("eax")
+            tgt_direct = None
             if op is not None and op.type == X.X86_OP_IMM:
                 t = op.imm & 0xFFFFFFFF
                 if mn == "call" or not (entry <= t < end):
+                    tgt_direct = t
                     f["calls"].append((ins.address, t))
+                    f["cargs"].append((t, ecx0, args))
+                    if mn == "jmp":
+                        f["rets"].add(("ret", t))
                     if t == LOCK_ACQUIRE:
                         f["locks"].append(lock_id(st.get("ecx")))
                     if t in GETTERS:
                         st = {k: v for k, v in st.items() if k not in ("eax", "ecx", "edx")}
                         st["eax"] = ("objp", GETTERS[t])
-                        last_push = None
+                        delta = None if delta is None or retn.get(t) is None else delta + retn[t]
+                        pushes, last_push = [], None
                         continue
             elif op is not None:
                 kind, val = None, None
@@ -260,20 +339,79 @@ def scan_function(md, pe, entry, end, entries_set):
                     else:
                         kind, val = "reg", s
                 f["ind"].append((ins.address, mn, kind, val))
+                f["iargs"][ins.address] = (ecx0, args)
             if mn == "call":
                 st = {k: v for k, v in st.items() if k not in ("eax", "ecx", "edx")}
+                if tgt_direct is not None:
+                    st["eax"] = ("ret", tgt_direct)
+                    if ecx0 is not None and ecx0[0] in ("ret", "?"):
+                        for k in ("ebx", "esi", "edi", "ebp"):
+                            if st.get(k) == ecx0:
+                                st[k] = ("thisof", tgt_direct, ecx0)
+                # esp after the call: callee pops ret N; unknown callees are assumed callee-pop (stdcall/thiscall)
+                # and corrected by an `add esp, N` right after (cdecl)
+                if delta is not None:
+                    if tgt_direct in probes:  # _chkstk: esp -= eax
+                        delta = delta - eax0[1] if eax0 and eax0[0] == "imm" else None
+                    elif tgt_direct is not None and retn.get(tgt_direct) is not None:
+                        delta += retn[tgt_direct]
+                    else:
+                        pending = 4 * len(pushes)
+                        delta += pending
+                pushes = []
             last_push = None
+            continue
+        if mn == "ret":
+            f["rets"].add(st.get("eax") or ("?",))
+            continue
+        # ---- esp / ebp bookkeeping
+        if len(ops) == 2 and ops[0].type == X.X86_OP_REG and ins.reg_name(ops[0].reg) == "esp":
+            src = ops[1]
+            if mn in ("add", "sub") and src.type == X.X86_OP_IMM and delta is not None:
+                n = src.imm if mn == "add" else -src.imm
+                delta += n - (was_pending if mn == "add" and n == was_pending else 0)
+            elif mn == "mov" and src.type == X.X86_OP_REG and ins.reg_name(src.reg) == "ebp":
+                delta = ebp_base
+            elif mn == "lea" and src.type == X.X86_OP_MEM and ins.reg_name(src.mem.base) == "ebp" and ebp_base is not None:
+                delta = ebp_base + src.mem.disp
+            else:
+                delta = None
+            continue
+        if mn == "leave":
+            delta = None if ebp_base is None else ebp_base + 4
+            continue
+        if mn == "mov" and len(ops) == 2 and ops[0].type == X.X86_OP_REG and ins.reg_name(ops[0].reg) == "ebp" \
+                and ops[1].type == X.X86_OP_REG and ins.reg_name(ops[1].reg) == "esp":
+            ebp_base = delta
+            st.pop("ebp", None)
             continue
         # ---- register tracking
         if mn == "push":
-            last_push = ops[0] if ops else None
-            if last_push is not None and last_push.type == X.X86_OP_REG:
-                last_push = ("reg", st.get(ins.reg_name(last_push.reg)))
-            elif last_push is not None and last_push.type == X.X86_OP_IMM:
-                last_push = ("imm", last_push.imm & 0xFFFFFFFF)
+            o = ops[0] if ops else None
+            s = None
+            if o is not None and o.type == X.X86_OP_REG:
+                s = st.get(ins.reg_name(o.reg))
+                last_push = ("reg", s)
+            elif o is not None and o.type == X.X86_OP_IMM:
+                s = ("imm", o.imm & 0xFFFFFFFF)
+                last_push = s
             else:
                 last_push = None
+                if o is not None and o.type == X.X86_OP_MEM and o.mem.index == 0 and o.mem.segment == 0:
+                    b = ins.reg_name(o.mem.base) if o.mem.base else None
+                    if b is None:
+                        s = ("ld", o.mem.disp & 0xFFFFFFFF)
+                    else:
+                        s = argst(sref(b, o.mem.disp))
+            pushes.append(s)
+            if delta is not None:
+                delta -= 4
             continue
+        if mn == "pop":
+            if delta is not None:
+                delta += 4
+            if pushes:
+                pushes.pop()
         if len(ops) >= 1 and ops[0].type == X.X86_OP_REG and mn not in ("cmp", "test", "bt"):
             r = ins.reg_name(ops[0].reg)
             r = SUB.get(r, r)
@@ -288,19 +426,26 @@ def scan_function(md, pe, entry, end, entries_set):
                     m = s.mem
                     base = ins.reg_name(m.base) if m.base else None
                     d = m.disp & 0xFFFFFFFF
+                    so = sref(base, m.disp) if m.index == 0 and base in ("esp", "ebp") else None
                     if mn == "lea":
                         if base is None and m.index == 0:
                             new = ("imm", d)
+                        elif so is not None:
+                            new = ("obj", slots[so]) if so in slots else None
                         elif base in st and m.index == 0:
                             bs = st[base]
                             new = ("lea", bs, d)
                     elif base is None and m.index == 0:
                         new = ("iat", d) if d in pe.imports else ("ld", d)
+                    elif so is not None:
+                        new = argst(so)
                     elif base in GP and m.index == 0:
                         bs = st.get(base, ("?",))
                         if bs[0] == "imm":
                             new = ("ld", (bs[1] + d) & 0xFFFFFFFF)
-                        elif d == 0 and bs[0] in ("obj", "objp", "ld", "this", "fld", "?"):
+                        elif d != 0 and bs[0] in TYPABLE and bs[0] not in ("ld", "fld") and fdepth(bs) < 2:
+                            new = ("fld2", bs, d)
+                        elif d == 0 and bs[0] in TYPABLE | {"?"}:
                             new = ("vtof", bs)
                         elif bs[0] == "vtof":
                             new = ("slotv", bs, d)
@@ -355,19 +500,55 @@ def cs_id(lp, st):
 
 def build_index(pe, fpath):
     rows = list(csv.DictReader(open(fpath, encoding="utf-8")))
-    funcs = sorted((int(r["entry"], 16), int(r["end"], 16)) for r in rows)
+    # functions.csv `end` is the inclusive last byte (docs/102 §1): scan [entry, end + 1)
+    funcs = sorted((int(r["entry"], 16), int(r["end"], 16) + 1) for r in rows)
     entries = [e for e, _ in funcs]
     eset = set(entries)
+    md0 = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    retn, probes = {}, set()
+    for e, en in funcs:
+        if pe.is_code(e) and en > e:
+            r, p = quick_facts(md0, pe, e, en)
+            if r is not None:
+                retn[e] = r
+            if p:
+                probes.add(e)
+    print("  pre-pass: %d functions with ret, %d stack probes" % (len(retn), len(probes)), file=sys.stderr, flush=True)
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     md.detail = True
-    idx = {}
-    for i, (e, en) in enumerate(funcs):
-        if not pe.is_code(e) or en <= e:
-            continue
-        idx[e] = scan_function(md, pe, e, en, eset)
-        idx[e]["end"] = en
-        if i % 5000 == 0:
-            print("  index %d/%d" % (i, len(funcs)), file=sys.stderr, flush=True)
+    for rnd in (1, 2):
+        idx = {}
+        for i, (e, en) in enumerate(funcs):
+            if not pe.is_code(e) or en <= e:
+                continue
+            idx[e] = scan_function(md, pe, e, en, eset, retn, probes)
+            idx[e]["end"] = en
+            if i % 10000 == 0:
+                print("  index round %d %d/%d" % (rnd, i, len(funcs)), file=sys.stderr, flush=True)
+        if rnd == 2:
+            break
+        # vtable slots that point at code with no functions.csv entry (docs/131 §7 index gap, e.g. the script host
+        # vtable 0x108B690): add them as functions ending at the next known entry, then index again
+        extra = set()
+        for v in {v for f in idx.values() for _, v in f["vtstores"]} | set(GETTERS.values()):
+            a = v
+            while len(extra) < 100000 and a < v + 0x800:
+                d = pe.dword(a)
+                if not d or not pe.is_code(d):
+                    break
+                if d not in eset:
+                    extra.add(d)
+                a += 4
+        allents = sorted(eset | extra)
+        for x in extra:
+            nx = allents[bisect.bisect_right(allents, x)] if bisect.bisect_right(allents, x) < len(allents) else x + 0x100
+            funcs.append((x, min(nx, x + 0x4000)))
+            r, p = quick_facts(md0, pe, x, min(nx, x + 0x4000))
+            if r is not None:
+                retn[x] = r
+        funcs.sort()
+        eset |= extra
+        print("  %d vtable-slot functions not in functions.csv added" % len(extra), file=sys.stderr, flush=True)
     return idx
 
 
@@ -378,7 +559,12 @@ class Resolver:
         self.entries = sorted(idx)
         eset = set(idx)
         self.gfn = collections.defaultdict(set)   # global -> function pointers stored there
-        self.objvt = collections.defaultdict(set)  # global object or pointer -> vtables
+        self.objvt = collections.defaultdict(set)  # global object -> vtables stored into it
+        self.gstores = collections.defaultdict(list)  # global pointer -> (function, register state stored there)
+        self.callers = collections.defaultdict(list)  # function -> (caller, ecx state, pushed argument states)
+        self.taken = set()  # functions whose address appears as an operand (callbacks, stored pointers)
+        self._memo, self._stack = {}, set()
+        self.no_typing = False  # --no-typing: only receivers typed in the frame (docs/131 v1 behaviour)
         vtrefs = set()
         for e, f in idx.items():
             for (tgt, v) in f["fnstores"]:
@@ -389,10 +575,20 @@ class Resolver:
                 if tgt[0] == "g":
                     self.objvt[tgt[1]].add(v)
             for (g, v) in f["objstores"]:
-                self.objvt[("p", g)].add(v)
+                self.gstores[g].append((e, v))
+            for (t, ecx, args) in f["cargs"]:
+                self.callers[t].append((e, ecx, args))
+            self.taken |= f["fnrefs"]
         # vtables: referenced rdata arrays of function entries
         self.vt = {}
         vts = sorted(v for v in vtrefs | set(GETTERS.values()) if pe.dword(v) in eset)
+        self.fstores = collections.defaultdict(list)  # field offset -> (function, owner state, value state)
+        self.ffn = collections.defaultdict(list)      # field offset -> (function, owner state, function pointer)
+        for e, f in idx.items():
+            for (d, ow, v) in f.get("fstores", ()):
+                self.fstores[d].append((e, ow, v))
+            for (d, ow, v) in f.get("ffn", ()):
+                self.ffn[d].append((e, ow, v))
         for i, v in enumerate(vts):
             cap = vts[i + 1] if i + 1 < len(vts) else v + 0x1000
             slots = []
@@ -406,6 +602,14 @@ class Resolver:
             if slots:
                 self.vt[v] = slots
         self.vt_items = list(self.vt.items())
+        self.memb = collections.defaultdict(set)  # function -> vtables holding it in some slot
+        for v, sl in self.vt_items:
+            for x in sl:
+                if x != PURECALL:
+                    self.memb[x].add(v)
+        self.taken |= set(self.memb)
+        for t in self.gfn.values():
+            self.taken |= t
 
     def gfn_targets(self, g):
         t = set(self.gfn.get(g, ()))
@@ -418,17 +622,78 @@ class Resolver:
         s = self.vt.get(vt)
         return s[off // 4] if s and off % 4 == 0 and off // 4 < len(s) else None
 
-    def receiver_vts(self, s):
-        """vtables a receiver state can carry"""
-        if s[0] in ("obj", "objp"):
-            return {s[1]}
-        if s[0] == "imm":
-            return set(self.objvt.get(s[1], ()))
-        if s[0] == "ld":
-            return set(self.objvt.get(("p", s[1]), ()))
-        return set()
+    # ---- caller-side receiver typing (docs/102 step 5): -> (vtables, complete)
+    def types(self, fn, s, depth=0):
+        """vtables the object in state s (inside function fn) can carry; complete = every source was typed"""
+        if s is None or s[0] not in TYPABLE or (self.no_typing and s[0] not in ("obj", "objp", "imm", "ld")):
+            return set(), False
+        k = s[0]
+        if k in ("obj", "objp"):
+            return {s[1]}, True
+        if k == "imm":
+            v = set(self.objvt.get(s[1], ()))
+            return v, bool(v)
+        key = s if k in ("ld", "ret") else (fn, s)
+        if key in self._memo:
+            return self._memo[key]
+        if key in self._stack:
+            return set(), True  # recursion contributes nothing new
+        if depth > 12:
+            return set(), False
+        self._stack.add(key)
+        try:
+            out, ok = set(), True
+            if k == "ld":  # every typed register store into the global
+                src = self.gstores.get(s[1], [])
+                ok = bool(src)
+                for (c, v) in src:
+                    t, c_ok = self.types(c, v, depth + 1)
+                    out |= t
+                    ok = ok and c_ok
+            elif k == "ret":  # every eax state at a ret of the callee (constructors return this)
+                rets = self.idx.get(s[1], {}).get("rets", ())
+                ok = bool(rets)
+                for v in rets:
+                    t, c_ok = self.types(s[1], v, depth + 1)
+                    out |= t
+                    ok = ok and c_ok
+            elif k in ("fld", "fld2"):  # field of a typed owner: typed values stored at that offset into a matching owner
+                owner = ("ld", s[1]) if k == "fld" else s[1]
+                own, _ = self.types(fn, owner, depth + 1)
+                for (c, ow, v) in self.fstores.get(s[2], ()) if own else ():
+                    if self.types(c, ow, depth + 1)[0] & own:
+                        out |= self.types(c, v, depth + 1)[0]
+                ok = False  # stores we cannot see (copies, containers) may put other classes there
+            elif k == "thisof":  # the vtable the callee leaves in its this (last store wins in a ctor)
+                for v in self.idx.get(s[1], {}).get("rets", ()):
+                    if v[0] == "obj":
+                        out.add(v[1])
+                ok = bool(out)
+                if not out and len(s) > 2:  # not a constructor: the object keeps the type it had before the call
+                    out, ok = self.types(fn, s[2], depth + 1)
+            elif k == "this":
+                out |= self.memb.get(fn, set())  # virtual callers: the receiver's vtable holds fn
+                cs = self.callers.get(fn, [])
+                ok = bool(cs) or fn in self.memb
+                for (c, ecx, _) in cs:
+                    t, c_ok = self.types(c, ecx, depth + 1)
+                    out |= t
+                    ok = ok and c_ok
+            elif k == "arg":
+                cs = self.callers.get(fn, [])
+                ok = bool(cs) and fn not in self.taken  # an address-taken function has callers we cannot see
+                for (c, _, args) in cs:
+                    v = args[s[1]] if s[1] < len(args) else None
+                    t, c_ok = self.types(c, v, depth + 1)
+                    out |= t
+                    ok = ok and c_ok
+            r = (out, ok and bool(out))
+        finally:
+            self._stack.discard(key)
+        self._memo[key] = r
+        return r
 
-    def resolve(self, site, mn, kind, val, sig):
+    def resolve(self, fn, site, mn, kind, val, sig):
         """-> (status, basis, targets, api)"""
         if site in self.prior:
             st, tg = self.prior[site]
@@ -445,19 +710,32 @@ class Resolver:
         if kind == "slot":
             st, off = val
             if st[0] == "vtof":
-                vts = self.receiver_vts(st[1])
-                t = {self.slot(v, off) for v in vts} - {None}
+                vts, complete = self.types(fn, st[1])
+                t = {self.slot(v, off) for v in vts} - {None, PURECALL}
                 if t:
-                    return "resolved", "receiver vtable", t, None
+                    how = "obj" if st[1][0] in ("obj", "objp", "imm") else "caller"
+                    if complete:
+                        return "resolved", "receiver typed (%s)" % how, t, None
+                    return "partial", "receiver typed, some sources untyped (%s)" % how, t, None
                 return self.sigfall(off, sig)
             if st[0] in ("imm",):  # call [A+off]: table entry in data
                 a = (st[1] + off) & 0xFFFFFFFF
                 t = self.gfn_targets(a)
                 return ("resolved" if t else "unresolved", "table 0x%X" % a, t, None)
-            if st[0] in ("ld", "this", "fld", "obj", "objp"):
-                return "unresolved", "fn ptr field", set(), None
+            if st[0] in TYPABLE:
+                return self.fnfield(fn, st, off)
             return "unresolved", "unknown receiver", set(), None
+        if kind == "reg" and val[0] in ("fld", "fld2"):
+            return self.fnfield(fn, ("ld", val[1]) if val[0] == "fld" else val[1], val[2])
         return "unresolved", "register", set(), None
+
+    def fnfield(self, fn, owner, off):
+        """call through a function pointer field: pointers stored at that offset into an owner of a matching class"""
+        own, _ = self.types(fn, owner)
+        t = {v for (c, ow, v) in self.ffn.get(off, ()) if own and self.types(c, ow)[0] & own}
+        if t:
+            return "partial", "fn ptr field typed", t, None
+        return "unresolved", "fn ptr field", set(), None
 
     def sigfall(self, off, sig):
         offs = sig or {off}
@@ -513,7 +791,7 @@ def ic_roots(repo):
             continue
         for x in r["new_ics"].replace(";", " ").split():
             nm, _, cl = x.rpartition(":")
-            if cl in ("a", "c"):
+            if cl.startswith("a") or cl == "c":  # a, a-row/a-cut (docs/126 §4.1 snapshot rows), c
                 t2.add(nm)
     missing = []
     for nm in sorted(t2):
@@ -573,7 +851,7 @@ def closure(idx, res, roots, depth, names):
                         sig[repr(val[0])].add(val[1])
                 sites[fn] = []
                 for (a, mn, kind, val) in f["ind"]:
-                    s = res.resolve(a, mn, kind, val, sig.get(repr(val[0])) if kind == "slot" else None)
+                    s = res.resolve(fn, a, mn, kind, val, sig.get(repr(val[0])) if kind == "slot" else None)
                     sites[fn].append((a, mn, kind) + s)
             for (_, _, _, status, _, tg, _) in sites[fn]:
                 outs.extend(tg)
@@ -623,11 +901,12 @@ def main():
     ap.add_argument("--races", default=os.path.join(REPO, "docs", "data", "mono-glue-races.csv"))
     ap.add_argument("--summary", default=None)
     ap.add_argument("--self-check", action="store_true")
+    ap.add_argument("--no-typing", action="store_true", help="no caller-side receiver typing (compare with docs/131 v1)")
     a = ap.parse_args()
     if a.self_check:
         return self_check()
     pe = PE(a.exe)
-    cache = os.path.join(a.cache, "mono-glue-index.pkl") if a.cache else None
+    cache = os.path.join(a.cache, "mono-glue-index-v2.pkl") if a.cache else None
     if cache and os.path.exists(cache):
         idx = pickle.load(open(cache, "rb"))
     else:
@@ -636,6 +915,7 @@ def main():
             pickle.dump(idx, open(cache, "wb"))
     names = load_names(a.symbols)
     res = Resolver(pe, idx, load_prior(os.path.join(REPO, "docs", "data", "routing-indirect-sites.csv")))
+    res.no_typing = a.no_typing
     ra, missing = ic_roots(REPO)
     groups = {
         "a": {k: v for k, v in ra.items() if k in idx},
@@ -890,6 +1170,8 @@ def self_check():
         def is_data(self, a): return 0x2000 <= a < 0x9000
 
         def is_writable(self, a): return 0x3000 <= a < 0x9000
+
+        def is_code(self, a): return 0x1000 <= a < 0x2000
     # mov eax,[0x3000]; mov [eax+8],1; push 0x3010; call [0x2000]; mov ecx,[0x3004]; mov edx,[ecx]; call [edx+0xC]; ret
     code = bytes.fromhex("a100300000" "c7400801000000" "6810300000" "ff1500200000" "8b0d04300000" "8b11" "ff520c" "c3")
 
@@ -900,6 +1182,43 @@ def self_check():
     assert (0x3000, 8) in f["pw"], f
     assert "cs:0x3010" in f["locks"], f
     assert any(k == "slot" and v[0] == ("vtof", ("ld", 0x3004)) and v[1] == 0xC for _, _, k, v in f["ind"]), f["ind"]
+
+    # caller-side receiver typing: F news an object, runs ctor C (vtable 0x2800 = [0x1500, 0x1600]) on it, passes it
+    # as stack argument 0 to G2 (`ret 4`) and as `this` to G; both dispatch on it without seeing the vtable store
+    def rel(at, t): return struct.pack("<i", t - (at + 5)).hex()
+    fns = {
+        0x1100: "89c8" "c70000280000" "c3",                     # C: mov eax,ecx; mov [eax],0x2800; ret
+        0x1300: "31c0" "c3",                                    # new: xor eax,eax; ret
+        0x1400: "8b01" "ff5004" "c3",                           # G: mov eax,[ecx]; call [eax+4]; ret
+        0x1500: "c3", 0x1600: "c3",
+        0x1700: "8b4c2404" "8b01" "ff10" "c20400",              # G2: mov ecx,[esp+4]; mov eax,[ecx]; call [eax]; ret 4
+    }
+    # F: push 0x10; call new; add esp,4; mov esi,eax; mov ecx,esi; call C; push esi; call G2; mov ecx,esi; call G; ret
+    F = "6a10" + "e8" + rel(0x1202, 0x1300) + "83c404" + "89c6" + "89f1" + "e8" + rel(0x120E, 0x1100) \
+        + "56" + "e8" + rel(0x1214, 0x1700) + "89f1" + "e8" + rel(0x121B, 0x1400) + "c3"
+    fns[0x1200] = F
+    mem = {a: bytes.fromhex(h) for a, h in fns.items()}
+
+    class P3(FakePE):
+        def read(self, a, n):
+            for b, c in mem.items():
+                if b <= a < b + len(c):
+                    return c[a - b:a - b + n]
+            return b""
+
+        def dword(self, a): return {0x2800: 0x1500, 0x2804: 0x1600}.get(a)
+    pe3 = P3()
+    eset = set(mem)
+    md0 = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    retn = {e: quick_facts(md0, pe3, e, e + len(c))[0] for e, c in mem.items()}
+    assert retn[0x1700] == 4, retn
+    idx = {e: scan_function(md, pe3, e, e + len(c), eset, retn) for e, c in mem.items()}
+    assert any(t == 0x1700 and a and a[0][:2] == ("thisof", 0x1100) for t, _, a in idx[0x1200]["cargs"]), idx[0x1200]["cargs"]
+    res = Resolver(pe3, idx, {})
+    for g, want in ((0x1400, {0x1600}), (0x1700, {0x1500})):
+        (a1, mn1, k1, v1), = idx[g]["ind"]
+        r = res.resolve(g, a1, mn1, k1, v1, None)
+        assert r[0] == "resolved" and r[2] == want, (hex(g), r)
     print("mono-glue-closure self-check ok")
 
 

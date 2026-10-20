@@ -6,13 +6,15 @@ Tool: `tools/mono-glue-closure.py` (capstone 5 over `game-copy/bin/TS3W.exe`, St
 
 ## Summary
 
-- **Reached: 1,766 functions** within 5 hops of 139 roots: (a) 68 EA internal-call bodies (docs/121 v0 + docs/126 tier-2 class-a rows) = 973 functions, (b) 50 EA functions the Mono range calls directly = 468, (c) 21 Mono runtime entry points of the worker path = 747 [verified: tool output].
+**Updated 2026-10-20 (v2, §9):** the tool now types virtual-call receivers from the caller side (docs/102 step 5), reads the last instruction of every function (inclusive `end`) and indexes 5,921 vtable-slot functions that `functions.csv` lacks. v2 numbers: **1,874 functions** from 142 roots, **1,546 indirect sites, 450 unresolved = 29.1 %** (v1 40.9 %), **group a 36.1 %** (v1 62.3 %; 25.1 % without the 104 `+0`/`+4` lifetime calls), b 23.6 %, c 11.6 %; hop-6 frontier 241; **race set 348, open 85** (v1 280 / 52; the 34 new open rows are lazy static first-fills and load-time singletons, §9.3). Two v1 claims are corrected: IC bodies **do** reach managed code (§9.2), and **three** tier-2 ICs, not one, reach the steering `+0x918` write path (§9.4). The bullets below are v1 unless marked.
+
+- **Reached (v1): 1,766 functions** within 5 hops of 139 roots: (a) 68 EA internal-call bodies (docs/121 v0 + docs/126 tier-2 class-a rows) = 973 functions, (b) 50 EA functions the Mono range calls directly = 468, (c) 21 Mono runtime entry points of the worker path = 747 [verified: tool output].
 - **Indirect calls: 1,464 sites**, 826 resolved (667 imports, 99 switch tables, 41 global function pointers, 39 from docs/102's site table, 5 by receiver vtable; §3), 39 partly (slot signature, at most 6 targets), **599 unresolved = 40.9 %** of all sites, **75 % of the non-import sites**. By group: a **62.3 %** unresolved, b 27.2 %, c 12.4 %. **Hop-6 frontier: 248 functions** (a 184, b 83, c 68). 45 of the 139 roots have no unresolved site within 5 hops (33 of b, 11 of a, 1 of c).
 - **No UI, window, D3D device or COM call** is reached from any root through direct or resolved edges [verified for those edges]. Thread affinity in the closure is TLS only: Mono's own keys (domain, loader error, marshal, thread-static), the class-init owner thread id in `mono_runtime_class_init` `0xEA3370`, and EA's per-thread handle record `0x4E1270` (lazy TLS, reached from Boehm heap growth) [verified].
-- **No EA root calls back into managed code within 5 hops** (no `ScriptHost_InvokeDelegate` `0xD75FA0`, `mono_runtime_invoke` or `0xE59FD0` from a or b roots). The only managed re-entries are Mono-internal (`mono_runtime_invoke` from `0xEB6020`, `0xE76C60`, `0xEAE270`, `0xE71450`, `0xE76A20`: class init and exception construction) [verified: call sites].
+- ~~**No EA root calls back into managed code within 5 hops**~~ **Refuted in v2 (§9.2):** v1 could not resolve the script host vtable `0x108B690` (its slots point at code missing from `functions.csv`). With it, `IC_Slots_CanAttachToSlotImpl` (docs/121 class b, never on the worker) reaches `World_FireEvent` -> `ScriptHost_InvokeDelegate` `0xD75FA0` / `0xD7D2F0` at hop 5, and the host slots `+0x50`/`+0x88`-`+0x90`/`+0xC0`/`+0xC4` of 16 IC bodies reach Mono class init (`mono_array_new` -> `mono_class_vtable` -> `.cctor` via `0xE71450`, warm-up only) [verified: resolved slots, call sites]. The Mono-internal re-entries of v1 (`0xEB6020`, `0xE76C60`, `0xEAE270`, `0xE71450`, `0xE76A20`) stand.
 - **The eglib heap is locked.** `g_malloc`/`g_free` (`0xD70A10`/`0xD70A60`) call `GeneralAllocator_Malloc`/`_Free` (`0x4E69D0`/`0x4E5920`), which take the `CRITICAL_SECTION` at allocator `+0x4E4` when it is non-null, and the allocator's first init `0x4E5710` always creates it (`InitializeCriticalSectionAndSpinCount`, spin 10) [verified bytes]. That the script heap `[0x11D4BC8]` (set once by host init `0xD77600`) went through that init is [inferred] (I-131-2). The frame arena (`0xD71900`/`0xD71A20`/`0xD71B70`) has no lock of its own, as docs/120 §9.1 says; P3 covers it.
 - **Race set: 280 globals**, 152 written by the worker, 128 read by the worker and written by sim-side code, with no lock common to every access [verified: tool, function-level lock model]. **228 are already covered by the M5 design** (98 Boehm globals under P3, 123 Mono runtime globals under docs/120 §3.3 rules, 5 frame arena under P3 + ArenaFix, 2 P4 frame globals). **52 stay open**: 10 reached from b or c (run in any IC mode), 42 only from IC bodies (a). Read in the bytes, the open 52 fall into four kinds (§5): load-time singletons read by the worker (safe while the worker never spans a world load), lazy first-fill caches (pre-warm), Boehm-only EA hooks (P3 already), and **one real shared write, the temp string refcount `[0x11CB920]`** (docs/121 I-121-6), which a b root reaches too.
-- **New hazard [verified, direct calls]:** tier-2 IC `World_GetTerrainSurfaceTypeImpl` `0x7862A0` reaches `RoutingWorld_EnsureTerrainFootprints` `0x8341D0`, which, when a lot level's bit at `+0x168` is clear, calls `RoutingWorld_UpdateTerrainFootprints` `0x831710` under the steering lock `+0x918` and writes routing footprints. So I-126-1 ("the 26 tier-2 ICs write nothing on the call") is **refuted for this IC**; the docs/126 rule "copy, never call live" already keeps it off the worker, but it must never become pass-through.
+- **New hazard [verified, direct calls]** (v2: also `World_GetFloorSurfaceTypeImpl` and `World_GetInformationAboutRoomImpl`, §9.4): tier-2 IC `World_GetTerrainSurfaceTypeImpl` `0x7862A0` reaches `RoutingWorld_EnsureTerrainFootprints` `0x8341D0`, which, when a lot level's bit at `+0x168` is clear, calls `RoutingWorld_UpdateTerrainFootprints` `0x831710` under the steering lock `+0x918` and writes routing footprints. So I-126-1 ("the 26 tier-2 ICs write nothing on the call") is **refuted for this IC**; the docs/126 rule "copy, never call live" already keeps it off the worker, but it must never become pass-through.
 - **Verdict:** b and c roots are clear except the items M5 already handles plus the image-open path (warm-up only) and the four lazy fills (pre-warm). **IC bodies cannot be cleared for pass-through statically** (62 % unresolved indirect, writes on read in three ICs, EA locks from seven): the docs/122 snapshot/memo design is required, not optional. No blocker for M5 as designed.
 
 ## 1. Roots
@@ -118,7 +120,7 @@ The other open rows, grouped:
 | Item | Change |
 |---|---|
 | docs/122 §3.2 (worker answers) | unchanged; strengthened: IC bodies must stay snapshot/memo, never pass-through, until a typed closure clears them (62 % unresolved) |
-| docs/126 I-126-1 | refuted for `World_GetTerrainSurfaceTypeImpl` (write path under `+0x918`); the other 25 still unread at depth 2 |
+| docs/126 I-126-1 | refuted for `World_GetTerrainSurfaceTypeImpl` (write path under `+0x918`); v2 §9.4: also `GetFloorSurfaceType` and `GetInformationAboutRoom`, plus the room-object writes of the latter |
 | docs/122 pre-warm list | add the four lazy fills of §5 only if their ICs ever go pass-through (they do not in v0/tier 2) |
 | docs/120 §3.3 rules | add: no image open on the worker (temp string refcount via `0xD6FCB0`) |
 | M5 P3 | covers the frame arena and Boehm's EA hooks as designed; nothing new to detour |
@@ -126,25 +128,105 @@ The other open rows, grouped:
 ## 7. Limits
 
 - **Function-level lock model:** a lock call anywhere in a function covers all its accesses; an access before the `Enter` or after the `Leave` is counted as covered. The race set can miss races in such functions (false negatives) [inferred].
-- **Linear register tracker:** no control flow; a value set on one branch is used on the other. Receiver typing from callers (docs/102 step 5) and argument chains (step 4) are not done, hence 75 % of non-import sites unresolved.
+- **Linear register tracker:** no control flow; a value set on one branch is used on the other. Receiver typing from callers (docs/102 step 5) and argument chains (step 4) are not done, hence 75 % of non-import sites unresolved. (v2, §9: state is restored at forward branch targets after a `ret`/`jmp`, and receivers are typed from callers; esp after an indirect call assumes callee-pop unless an `add esp, N` follows, so an argument index can be wrong in rare cdecl frames [inferred].)
 - **Index gaps:** only code inside `functions.csv` ranges is indexed. Example: the store of the script heap pointer at `0xD77607` lies in a vtable-only function Ghidra never made, so `[0x11D4BC8]` shows no code writer [verified by byte search]. Globals written only from such code are dropped from the race set as load-time data.
 - **Sim side = whole exe:** every function that touches a global counts as sim-thread code, including load-time and debug paths; that inflates "worker reads, sim writes" rows, which is why §5 reads the writers by hand.
 - **5 hops:** 248 frontier functions are not analysed; deeper writes (like the `+0x918` path at hop 5) can sit one hop further.
 
 ## 8. Next (wall-clock, Claude with agents)
 
-1. Caller-side receiver typing (docs/102 step 5) in the tool, then rerun: ~2-4 h; target < 30 % unresolved in group a.
-2. Depth-2 read of the 25 other tier-2 IC bodies for write-on-read (I-126-1 rest): ~1-2 h.
+1. ~~Caller-side receiver typing (docs/102 step 5) in the tool, then rerun~~ done in v2 (§9): group a 62.3 % -> 36.1 % (25.1 % without lifetime calls). Further: data flow through containers (lists, hash maps of game objects), ~3-5 h, or the live target probe of docs/102 §6 on the a closure.
+2. ~~Depth-2 read of the 25 other tier-2 IC bodies for write-on-read~~ done (§9.4).
 3. Mode R / G-A gates in game stay the real check (docs/122 §7); nothing here needs a game run first.
+
+## 9. v2: caller-side receiver typing (2026-10-20)
+
+Static only, same exe and `functions.csv`. Tool changes in `tools/mono-glue-closure.py` (`--self-check` has a new case: a constructed object typed through `new` + constructor, passed as `this` and as a stack argument, both dispatches resolved):
+
+1. **Read bug:** `functions.csv` `end` is the inclusive last byte (docs/102 §1); v1 dropped every function's last instruction (often a tail `jmp`). Fixed.
+2. **Index gap:** vtable slots that point at code with no `functions.csv` entry are added as functions (5,921, ending at the next known entry). This includes the script host vtable `0x108B690` (119 slots, 63 missing; `+0x134` = `ScriptHost_InvokeDelegate`), which v1 could not resolve at all. Vtables are now every read-only array of code pointers stored anywhere (any displacement, stack objects too): 1,643 bases.
+3. **Caller-side typing (docs/102 step 5):** esp tracking with `ret N` of each callee from a pre-pass (callee-pop assumed for unknown callees, corrected by an `add esp, N` right after), stack arguments, register state at forward branch targets, ecx and the pushed arguments at every direct call, eax at every `ret`, objects on the stack, `this` passed to a constructor (`thisof`: the vtable the constructor leaves, else the type it had), field loads of typed objects and typed field stores. A receiver is typed by evaluating those states in the callers (for `this` and arguments), the callee (returns), the storers (globals, fields), plus every vtable holding the function (virtual `this`). All sources typed = resolved; some = partial; fields are always partial (stores we cannot see). `--no-typing` keeps 1 and 2 only.
+
+### 9.1 Coverage, v1 -> v2
+
+| Run | Functions | Sites | Unresolved (all) | a | b | c | Frontier |
+|---|---|---|---|---|---|---|---|
+| v1 (docs/131 §3) | 1,766 | 1,464 | 599 (40.9 %) | 474 / 761 (62.3 %) | 90 / 331 (27.2 %) | 77 / 621 (12.4 %) | 248 |
+| v2 `--no-typing` (fixes 1-2) | 1,812 | 1,464 | 510 (34.8 %) | 404 / 867 (46.6 %) | 90 / 390 (23.1 %) | 73 / 642 (11.4 %) | 222 |
+| **v2** | **1,874** | **1,546** | **450 (29.1 %)** | **341 / 945 (36.1 %)** | 93 / 394 (23.6 %) | 75 / 645 (11.6 %) | **241** |
+
+v2 by basis: import 801, slot signature over 6 targets 265, switch 110, register 93, **receiver typed by callers 62 resolved + 21 partial**, global function pointer 52, function-pointer field 51, receiver typed in the frame 39, docs/102 prior 39, unknown receiver 13. The slot-signature "partial" class of v1 (39) is gone: with 1,643 vtables no signature fits 6 or fewer. Roots with no unresolved site: a 14 of 69, b 33 of 52, c 1 of 21. The a target of < 30 % is met only without lifetime calls: the 341 split into 104 `+0`/`+4` slot calls (Release/deleting destructor, docs/102 §3.3), 138 other slots, 85 `call reg`, 13 global pointers, 1 field. The rest are receivers passed in by callers that are untyped themselves (316 caller states: objects from containers, game objects, field-of-field loads); only data flow across containers or a live probe closes them.
+
+### 9.2 Managed callbacks (corrects §4.4)
+
+| From | Path (hops) | Runs on the worker? |
+|---|---|---|
+| `IC_Slots_CanAttachToSlotImpl` (v0 class b) | `0xB44D30` -> `0xCCDD80` -> `0x78F7C0` -> `World_FireEvent` -> slot `+0x134` `ScriptHost_InvokeDelegate` / `+0x138` `0xD7D2F0` (5) | no: class b aborts on the worker (docs/122 §3.3) |
+| 16 IC bodies (text, persona, lot and world names, door rooms, the four `Query_*`, ponds, floor tiles, floor surface, world file name) through host slots `+0x50` (`0xD7BD40`), `+0x88`/`+0x8C`/`+0x90` (`0xD710A0`/`0xD710D0`/`0xD71100`), `+0xC0` (`0xD798F0`), `+0xC4` (`0xD74C00`) | `mono_array_new` / `mono_object_isinst` -> `mono_class_vtable` / `mono_class_init` -> `.cctor` (`0xE71450`, `0xEB6020`, `0xEAE270`) (4-5) | only on a class's first use: docs/120 §3.3 warm-up rule, already required |
+
+`0xD7BD40` (host `+0x50`) is a native-to-managed value converter (type switch on the native value's kind) with **function-local static class caches** (`0x11EE54C`-`0x11EE584`, guard bits `0x11EE588` set by a plain `or`, filled through `ScriptHost_FindClass` under the Mono loader lock) [verified bytes]. A first use per value kind on two threads at once would race the guard; after warm-up they are read-only.
+
+### 9.3 Race set, v1 -> v2
+
+348 rows (v1 280): +70, -2. Mitigated: Boehm/P3 130 (+32), Mono rules 127 (+4), frame arena 5, P4 2. **Open 85** (v1 52): 11 from b/c (v1 10), 74 a only. The 34 new open rows, read in the bytes [verified]:
+
+| Rows | What | Reading |
+|---|---|---|
+| 16 | `0x11EE54C`-`0x11EE588` | host `+0x50` static class caches (§9.2): lazy first fill |
+| 10 | `0x11D7508`-`0x11D7518`, `0x11DA048`-`0x11DA058` | function-local static empty strings (`0x7935B0`, `0x8A79B0`: guard bit, then fill): lazy first fill |
+| 2 | `0x123437C`, `0x1234380` | CRT `atexit` table (`0xF7E8FC`), written only when such a static is first built |
+| 1 | `0x11C7E54` | the shared empty-string byte; `0x4F4F40` stores 0 over 0 (same-value write) |
+| 1 | `0x11D4BC8` | script heap pointer, now seen because its writer `0xD77607` is indexed (fix 2): host init only (as I-131-2) |
+| 4 | `0x11CF490`, `0x11D4BC0`, `0x11D9128`, `0x11ECF08` | singleton getters (`PhysicsWorld_Get`, `ScriptMessageServer_Get`, `RoutingWorld_GetImpl`, `IC_World_GetObjectTombRoomIdImpl`): load-time [inferred per row] |
+
+So v2 adds no new kind of race: the open set is still load-time singletons, lazy first fills (pre-warm), Boehm-only hooks and the one real shared write `[0x11CB920]` (§5). The pre-warm list grows by the host converter caches and the two static strings, which any sim-thread IC call fills long before a worker exists [inferred, I-131-6].
+
+### 9.4 Tier-2 bodies: write on read (I-126-1 rest)
+
+Depth-6 closure of the 26 docs/126 §4.1 bodies over direct and resolved edges, with markers for the routing and lot writers of docs/102 §2.1, every lock and every global store, plus a store scan of each body and its callees to depth 2 [verified unless marked]:
+
+| Path | ICs (docs/126 §4.1 #) | Write | Lock / wait |
+|---|---|---|---|
+| `World_SurfaceTypeAtPoint 0xAB9580` -> `RoutingWorld_SurfaceAtPoint 0x834B80` -> `RoutingWorld_EnsureTerrainFootprints 0x8341D0` -> `RoutingWorld_UpdateTerrainFootprints 0x831710` (hop 5) | #2 `GetTerrainSurfaceType` and #4 `GetFloorSurfaceType` (through `0xC6C0C0`), **#18 `GetInformationAboutRoom`** (through `0xB01B50`) | routing footprints (`PathPlanner_AddFootprint`, `Footprint_SetLevelPolygons`), then the level bit: `or [entry+0x168]` at `0x831B61` | `Lock_Acquire(world+0x918)` at `0x831748`; only when the lot-table entry's bit for the level (`+0x168`, relative to `+0x40`) is clear (`0x834216`) |
+| room object embedded iterator `0xC33810` / `0xC328B0` on the room `0xB487D0` returns | #18 (and v0 `World_IsPositionOutsideImpl`, through `0xB4DA60`) | cursor fields of the shared room object (`+0x3C`, `+0x3E`, `+0x54`-`+0x60`) **on every call**; when the dirty byte `+0x34` is set, a rebuild `0xC33550` (frees and refills the room's region lists) then clears it | none of its own; heap CS |
+| `LotTable_GetIfPresent 0x62FB60` -> `LotTable_GetOrInsert` only after a `Contains` hit | #2, #4, #18 (hop 5), #19 (hop 2) | none (lookup) | gate sites 13 and 0 (docs/86), as docs/126 said |
+| lot-grid rebuild `0xC68680`, terrain byte `+0x116` | as docs/126 §4.1 | as docs/126 | lot index `+0x228` |
+| host `+0x50` static caches, static strings, `0x4F3CC0` string handle, `0xC88D80` option byte | #4, #26 (host); #4 (`0x11CB920`); #6, #7 (`0x11ECEEC`/`ED`) | first fill only | Mono loader lock on the first `ScriptHost_FindClass` |
+| room read lock `0xB96380` (`+0xA0`), puddle owner CS `+0x9A8`, dimmer refcount | #18, #20; #6, #7; #25 | as docs/126 | as docs/126 |
+
+No other body reaches a routing, lot-graph, terrain-chunk or imposter writer within 6 hops, and the other 20 bodies write only out-parameters, the hidden result and locals at depth 2. When the `+0x918` path runs, `0x6236D0` resets the bit word at `0x624070` (lot routing graph build [inferred]), so the bit is clear from a lot's (re)build until the first terrain or floor surface query per level.
+
+### 9.5 Hop-6 frontier (241 functions)
+
+| Class | EA | Mono | Glue | Reading |
+|---|---|---|---|---|
+| no lock, no global store, no thread API (plain or leaf) | 152 | 70 | 3 | nothing to add |
+| global writers | 3 | 10 | | EA: `0x4F4300` (`[0x11CB920]`, the known real shared write), `0x7CE7A0` (static float, first fill), `0xB469C0` (**static scratch vector `0x1183748`-`0x1183778`, written on every call**); Mono/Boehm: P3 and docs/120 §3.3 already |
+| lock takers | 1 | 1 | | allocator CS (`0x4E4440`); `mono_release_type_locks` |
+| thread affinity | | 1 | | `GC_new_thread` (Boehm thread registration, docs/120) |
+| managed | | | 1 | `0xD74100` -> `mono_runtime_invoke`, only behind `ScriptHost_InvokeDelegate` |
+
+Every hop-6 EA hazard (`0xB469C0`, `0x7CE7A0`, `0xD74100`) is reached only from `IC_Slots_CanAttachToSlotImpl` (class b, sim thread). **Hop 6 changes no verdict.**
+
+### 9.6 What v2 changes
+
+| Item | Change |
+|---|---|
+| docs/126 §4.1, `autonomy-tier2.csv` | #2, #4, #18 are class `a-cut`: fill at the cut only when the level bit is set (§9.4); #18 also writes its room object on every call |
+| cut budget (docs/122: p95 <= 0.3 ms, <= 2 ms/s) | a fill on a clear bit runs a terrain footprint update and can wait for a routing job holding `+0x918` (docs/81: whole plans, 55-66 ms/s of plan time); one such wait breaks the p95 [inferred] |
+| docs/122 pre-warm list | add host `+0x50` static caches, the two static strings (only if their ICs go pass-through) |
+| §4.4 managed callbacks | corrected (§9.2) |
+| IC pass-through | still forbidden: 36 % unresolved in a, writes on read in at least five tier-2 ICs (#2, #4, #18, #25 and the first fills) |
 
 ## Ledger
 
-docs/51 §177: I-131-1 .. I-131-5.
+docs/51 §177: I-131-1 .. I-131-5; §180: I-131-6 .. I-131-12 (v2).
 
 ## Reproduce
 
 ```sh
 python tools/mono-glue-closure.py --self-check
-python tools/mono-glue-closure.py --cache <scratch dir>          # index ~10 min first time, then ~2 min
+python tools/mono-glue-closure.py --cache <scratch dir>          # index ~4 min first time (two passes, cache mono-glue-index-v2.pkl), then ~2 min
+python tools/mono-glue-closure.py --cache <scratch dir> --no-typing --csv <tmp> --races <tmp>   # §9.1 middle row
 # writes docs/data/mono-glue-closure.csv and docs/data/mono-glue-races.csv; --summary FILE for the coverage lines
 ```

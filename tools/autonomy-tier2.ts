@@ -104,9 +104,13 @@ const TIER2_ROW = new Set(['World_GetTerrainHeightImpl', 'World_GetTerrainSurfac
   'World_FindPondRepresentativePositions', 'World_GetLotLocationAtFloorImpl', 'World_GetRoomIdImpl', 'World_GetInformationAboutRoomImpl',
   'World_LotIsEntranceFromTargetPointImpl', 'World_LotGetDisplayLevelInfoImpl', 'World_GetWorldToHouseboatDisplayPositionImpl', 'Objects_GetForward',
   'Objects_GetBoundingBox', 'Objects_IsValid', 'World_LightGetDimmerImpl', 'World_GetWorldFileName']);
+// docs/126 §4.1 + docs/131 §9 [verified: direct calls to 0x831710 at hop 5]: rows whose fill runs the lazy terrain
+// footprint update under the steering lock +0x918 when the lot level bit +0x168 is clear: fill at the cut only when the bit is set.
+const TIER2_CUT = new Set(['World_GetTerrainSurfaceTypeImpl', 'World_GetFloorSurfaceTypeImpl', 'World_GetInformationAboutRoomImpl']);
 export function icClass(name: string): string {
   const meth = name.slice(name.indexOf('::'));
   if (snap.has(meth)) return snap.get(meth)!;
+  if (TIER2_CUT.has(meth.slice(2))) return 'a-cut';
   if (TIER2_ROW.has(meth.slice(2))) return 'a-row';
   if (/::Random_/.test(name)) return 'b';
   // Hand overrides [inferred from docs/62 reads + docs/121 §2.7]: placement tests and road search walk footprints, the
