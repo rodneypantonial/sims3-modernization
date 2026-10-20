@@ -201,7 +201,7 @@ Facts for B [verified unless marked]: TS3W.exe has relocations stripped (charact
 
 ## 5. Next step
 
-**M1.1 done 2026-10-20: GO** (§8). Pre-M1.2 investigation done the same day (§9): no blocker; the revised M1.2-M1.6 plan is §9.7. Then the M3 world-state decision.
+**M1.1 done 2026-10-20: GO** (§8). Pre-M1.2 investigation done the same day (§9): no blocker; the revised M1.2-M1.6 plan is §9.7. M1.2 and M1.3 done the same day (§10); next M1.4. Then the M3 world-state decision.
 
 Original plan: build M1.1 first as the go/no-go: a host that loads TS3W.exe at `0x400000`, starts the heap, and gets `mono_interp_init` to return a domain with corlib loaded through the `0xD6FCB0` detour. If that works in the first ~3 h, continue M1.2-M1.4; if CRT or heap start-up pulls in too much, switch to option C. In parallel, M3 needs a design decision on how the managed world gets into the host (§4.3 risk 1).
 
@@ -316,3 +316,47 @@ Rodney asked for the full picture of what M1.1 did not exercise before M1.2 star
 | **Total** | | **~8-14 h**, 0 game runs; M2 (§4.2) follows unchanged; the M3 world-state decision stays the main unknown |
 
 No blocker was found: every area either already works in the bare host (other assemblies, class init, a GC cycle, the binder's clean miss) or fails in a named, managed way (unregistered IC, missing service object, yield outside a task).
+
+## 10. M1.2-M1.3 result (2026-10-20)
+
+Host: `native/monohost` mode `m13` (`monohost.exe <exe copy> <assemblies> m13 <hostdata> [lenient]`); `<hostdata>` comes from `node tools/managed-callgraph.ts hostdata --out game-copy/monohost/hostdata.txt` (return type of every managed extern, and every type with a `.cctor` in the seven game assemblies, by TypeDef row). Runs: two strict, one lenient, plus one default and one `probe` run as regression checks. All exit 0, ~2 s each, single thread. The game and Steam were not started. Claim ids I-119-25 to I-119-32 are in docs/51.
+
+### 10.1 M1.2: assemblies and service objects
+
+| Step | Result | Tag |
+|---|---|---|
+| Image cache | The `0xD6FCB0` detour now returns the image it already served for the same file name, as `0xD79C60` does in the game (no addref there either). Later reference loads by GAC path (`lib\mono\gac\System\1.0.5000.0__b77a5c561934e089\System.dll`, same for System.Xml: 10 requests in a run) get the loaded image; the first word of the image (`ref_count` in the stock layout) stays 1. 10 distinct images for 10 files | verified (log) |
+| All 10 assemblies | mscorlib (init), ScriptCore (M1.1 step), SimIFace (reference), then System.Xml, System, Sims3Metadata, UI, Sims3GameplaySystems, Sims3GameplayObjects, Sims3StoreObjects: status 0 each; one type per game assembly resolves by TypeDef token through `mono_class_get_full` `0xE6F840` | verified (log) |
+| Service objects | 36 classes built with `mono_object_new` + `.ctor()`: the 35 ScriptCore classes that call `AppDomain.SetData` in their constructor (UTFConnector twins left out: no exe class names, unnamed ICs) and `Sims3.SimIFace.Automation`. Strict stubs: **32 construct without any IC call**; 4 call one IC each: `ThumbnailManager` (`ThumbnailManager_SetCallbacks`), `DownloadContent` (`DownloadContent_SetSimSavedCallbackImpl`), `UserToolUtils` (`UserToolUtils_SetBuildBuyGenericCallbackImpl`), `LoadSaveManager` (`Simulator_AddObjectImpl`). With typed zeros (lenient) all 36 construct | verified (log) |
+| Engine state for services | None of the 36 needs engine state to be built: three ICs hand native code a managed callback (a no-op in the host), and `Simulator_AddObjectImpl` is the reentry IC the host shim must record (§2.3). They go into the M2 allow-list as no-ops. `Sims3.UI.LocalizedStringService` and `Sims3.Gameplay.Gameflow` also call `SetData` but are built by managed code, not by Init; the four `.cctor` registrars (`EventQueueInitializer`, `StopWatch`, `RouteManager`, `Swarm`) run in the sweep | verified (log); "built by managed code" inferred from the caller list |
+| Wrappers after services | `Sims3.SimIFace.Simulator.Sleep(1)` throws `System.Exception: Attempting to yield in a non-yielding context` (managed gate, not a null service); `GetUsedBytes()` reaches its stub by name (`NotImplementedException: monohost stub: ScriptCore.Simulator::Simulator_GetUsedBytesImpl`) | verified (log) |
+
+Not done: the optional `0xE3E570` binder probe (§9.7) and a check that every one of the 41 `GetData` keys finds its object.
+
+### 10.2 M1.3: typed fail-loud stubs
+
+| Item | Result | Tag |
+|---|---|---|
+| Registration | 1,775 exe name strings, one `push index; jmp entry` thunk each (P3 code). Return kind from hostdata: void 632, 32-bit int/ref/bool/enum 923, 64-bit 73, float 59, double 1, struct 82, no managed extern 5 (the dead registrations of §9.1, which throw if ever reached). The 164 unnamed externs stay unregistered, as in the game | verified (log) |
+| Fail loud | First call per IC is logged by name; then the stub raises `NotImplementedException("monohost stub: <name>")` with `mono_get_exception_not_implemented` `0xE77360` and `mono_raise_exception` `0xEA18F0` (whose `ex_handler` `[0x1195B64]` is set by `0xEA18D0` in `mono_interp_init`). The exception arrives in managed code at the call; no native fault. Addresses from the `exception.c` string order and the call pattern `call 0xE770E0; push eax; call 0xEA18F0` | verified (log, bytes) |
+| Typed defaults | Allow-list (strict too): `Simulator_GetCurrentTaskImpl` -> 0 (no task), `Simulator_GetTickCountImpl` -> host tick. `lenient` gives every non-struct stub a typed zero. Checked: `Random_NextDoubleImpl` returns a boxed `0.0` from `fldz` (x87 path), `GetTickCount` with tick `0x1000004D2` returns both halves (edx:eax path). Struct returns (82: `ResourceKey` 42, `Vector3` 14, ...) always throw: their return convention in the mint trampoline was not checked | verified; struct convention open |
+
+### 10.3 `.cctor` sweep
+
+Every type with a `.cctor` in SimIFace, ScriptCore, Sims3Metadata, UI and the three gameplay assemblies (9,840; 14 open generic definitions skipped) is initialised in hostdata order through `RuntimeHelpers.RunClassConstructor`, so `mono_runtime_class_init` runs inside an IC (a throwing `.cctor` comes back as a managed `TypeInitializationException`; an initialised class is not run again). The type handle is `klass + 0x98` (`MonoClass.byval_arg`: found by its self pointer, type byte `0x12` for a class, `0x11` for `Vector3`). The sweep takes ~1.7 s. Per-type rows that are not plain `ok` in either mode: `docs/data/mono-host-cctor-sweep.csv` (55 rows: strict and lenient result, stubs reached, inner exception).
+
+| Mode | ok | ok, reached a stub | exception | fault | types reaching a stub |
+|---|---|---|---|---|---|
+| strict | 9,771 | 1 | 54 | 0 | 45 |
+| lenient | 9,772 | 19 | 35 | 0 | 47 |
+
+[verified: two strict runs with the same counts; one lenient run]
+
+- **45 strict hits match the static count of §3.1 (45 `.cctor`s reach an EA IC within 6 calls).** Stubs reached: `LocalizedStringService_GetLocalizedStringByString` 27, `NameGuidMapService_GetGuidByName` 7, `Random_NextDoubleImpl` 4, `StopWatch_CreateStopwatch` 3, `Simulator_LoadXmlAsDocument` 2, `Animation_SetPMAAnimationFinishedCallback` 1, `UIManager_SetUICallbacksImpl` 1. The other 9 strict exceptions are knock-ons (a `.cctor` that uses an already failed type).
+- **Autonomy types:** `Sims3.Gameplay.Autonomy.Autonomy` and `Motives` fail strict through `StopWatch_CreateStopwatch` (profiling stopwatch); `AutonomyTuning` pulls in `Sims3.UI.UIManager`'s `.cctor` (`UIManager_SetUICallbacksImpl`, `InitUIHierarchyImpl`, `InitUserToolHelperImpl`, `LoadUIImageImpl`, `Simulator_LoadXmlAsDocument`, `Simulator_AddObjectImpl`, `StopWatch_*`, `Command_RegisterCommandImpl`). With typed zeros all three initialise, so the scoring path needs no-op UI and stopwatch stubs first.
+- **Lenient leftovers (35):** 31 `NullReferenceException`s, all localized-name `.cctor`s (interaction definitions, `Food`, `TravelUtil`, `StocksManager`, casino tables, ...): the string stub returns `null` and the caller dereferences it; 4 are the same failures one level up. A string-table stub (static-data, §2.2) fixes them; a non-null placeholder string would do for tests that do not compare names.
+- Attribution is first-touch: a `.cctor` that another one already ran is credited to the first (for example `UIManager` under `AutonomyTuning`). Order is TypeDef order per assembly.
+
+### 10.4 Blockers and next step
+
+No blocker. Open for M2: hand-written stubs for the sweep and service set (UI and callback-registration no-ops, stopwatch handles, `GetGuidByName`, `LoadXmlAsDocument`, a string table or placeholder, seeded `Random`), and the struct-return convention for the 82 struct ICs (only needed once one is allow-listed). **Next: M1.4** (§9.7): host tick = collect + `mono_gc_invoke_finalizers` `0xE697F0`, a GC stress test with a managed graph held by GC handles, and `GC_gc_no` to prove collections ran.

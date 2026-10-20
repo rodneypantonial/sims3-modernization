@@ -2,8 +2,11 @@
 // Loads a COPY of the Steam 1.67 TS3W.exe at 0x400000 as an image (LoadLibraryExW, no WinMain, no CRT init of the exe),
 // redirects eglib's allocator thunks to our CRT, serves assemblies from a folder through a detour of EA's image loader
 // 0xD6FCB0, calls mono_interp_init("MonoEngine"), checks corlib, loads ScriptCore and invokes one pure static method.
-// Usage: monohost.exe <path to TS3W.exe copy> <folder with mscorlib.dll, ScriptCore.dll, ...> [probe]
+// Usage: monohost.exe <path to TS3W.exe copy> <folder with mscorlib.dll, ScriptCore.dll, ...> [probe | m13 <hostdata> [lenient]]
 // "probe" adds the pre-M1.2 checks P1-P5 of docs/119 §9 (other assemblies, IC stubs, service object + Sleep, one GC).
+// "m13" runs M1.2 + M1.3 (docs/119 §10): all 10 assemblies, typed fail-loud IC stubs, the SetData service objects and a
+// .cctor sweep (CSV next to the exe); <hostdata> = `node tools/managed-callgraph.ts hostdata` output; "lenient" makes
+// every non-struct stub return a typed zero instead of throwing.
 // Never point it at the installed game: the exe is only mapped, but keep EA files out of git (copy under game-copy/).
 #include <windows.h>
 #include <stdio.h>
@@ -15,10 +18,11 @@ static const DWORD IMG_LO = 0x00400000, IMG_HI = 0x0125A000;  // SizeOfImage 0xE
 static const DWORD EXE_STAMP = 0x52DEC247;                     // TimeDateStamp of Steam 1.67 TS3W.exe
 static FILE* g_log;
 static char g_asmDir[MAX_PATH];
-static bool g_probe;                // argv[3] == "probe": the pre-M1.2 checks of docs/119 §9
 static char g_served[16][64];       // assembly files the image detour has served (references load them on demand)
 static void* g_servedImg[16];
-static int g_nServed;
+static int g_nServed, g_cacheHits;
+static int g_mode;                  // 0 = M1.1, 1 = probe (docs/119 §9), 2 = m13 (M1.2 + M1.3, docs/119 §10)
+static char g_hostdata[MAX_PATH];   // m13: tools/managed-callgraph.ts hostdata output
 
 static void Log(const char* fmt, ...) {
     va_list a;
@@ -110,6 +114,13 @@ typedef void* (__cdecl* OpenFromData)(void* data, DWORD len, int needCopy, int* 
 static void* __cdecl LoadImageByName(const char* path) {
     const char* base = path;
     for (const char* q = path; *q; q++) if (*q == '\\' || *q == '/') base = q + 1;
+    // name -> image cache, like the game's image map check in 0xD79C60: GAC-path reference loads reuse the loaded image
+    for (int j = 0; j < g_nServed; j++)
+        if (!_stricmp(g_served[j], base)) {  // no addref, like 0xD79C60; first word = MonoImage.ref_count (stock 1.2.3 layout)
+            g_cacheHits++;
+            Log("image request '%s' -> cached %s image %p (first word %d)\n", path, base, g_servedImg[j], *(int*)g_servedImg[j]);
+            return g_servedImg[j];
+        }
     char full[MAX_PATH * 2];
     _snprintf_s(full, sizeof(full), _TRUNCATE, "%s\\%s", g_asmDir, base);
     FILE* f = NULL;
@@ -196,26 +207,66 @@ typedef void* (__cdecl* RuntimeInvoke)(void* method, void* obj, void** params, v
 typedef void(__cdecl* AddInternalCall)(const char* name, const void* fn);
 typedef void* (__cdecl* ObjectNew)(void* domain, void* klass);
 
-// ---- probe (docs/119 §9): other assemblies, unregistered vs stubbed ICs, service objects and yields, one GC ----
+// ---- IC stubs (docs/119 §9.1, §10): one per exe name string, fail loud by default ----
+typedef void* (__cdecl* ExcNotImpl)(const char* msg);  // mono_get_exception_not_implemented 0xE77360 (exception.c order)
+typedef void(__cdecl* RaiseExc)(void* exc);            // mono_raise_exception 0xEA18F0 -> ex_handler [0x1195B64] (interp longjmp)
 static const char* g_icNames[2048];
+static char g_icKind[2048];       // return kind from hostdata: v void, i 32-bit, l 64-bit, f float, d double, s struct, 0 unknown
+static char g_icAllow[2048];      // allow-list: 1 = typed zero, 2 = host tick
+static int g_icCalls[2048];
 static int g_icCount, g_icHits;
-static void __cdecl IcStubLog(int idx) {
-    if (++g_icHits <= 40) Log("  IC-STUB called: %s\n", g_icNames[idx]);
+static bool g_lenient;            // sweep mode: every non-struct stub returns a typed zero instead of throwing
+static long long g_tick, g_ret64; // host tick for Simulator_GetTickCountImpl; 64-bit return slot for the entry
+static int g_step[16], g_nStep;   // stubs hit during the current step (attribution for services and the .cctor sweep)
+static const char* g_rets[4096]; static char g_retKinds[4096]; static int g_nRets;  // hostdata "R" lines
+
+static int __cdecl IcStub(int idx) {
+    g_icHits++;
+    if (g_icCalls[idx]++ == 0) Log("  IC-STUB first call: %s [%c]\n", g_icNames[idx], g_icKind[idx] ? g_icKind[idx] : '?');
+    bool dup = false;
+    for (int i = 0; i < g_nStep; i++) dup |= g_step[i] == idx;
+    if (!dup && g_nStep < 16) g_step[g_nStep++] = idx;
+    char k = g_icKind[idx];
+    if (g_icAllow[idx] == 2) { g_ret64 = g_tick; return 3; }
+    if (g_icAllow[idx] == 1 || (g_lenient && k && k != 's')) return k == 'f' || k == 'd' ? 2 : 1;
+    char msg[256];
+    _snprintf_s(msg, sizeof(msg), _TRUNCATE, "monohost stub: %s", g_icNames[idx]);
+    ((RaiseExc)0xEA18F0)(((ExcNotImpl)0xE77360)(msg));  // longjmps back into the interpreter; does not return
+    return 1;
 }
-// thunk: push idx; jmp IcStubEntry. Entry: [esp] = idx, [esp+4] = return into the mint trampoline (cdecl, caller cleans)
+// thunk: push idx; jmp IcStubEntry. Entry: [esp] = idx, [esp+4] = return into the mint trampoline (cdecl, caller cleans).
+// IcStub's answer: 1 = zero in edx:eax, 2 = 0.0 on the x87 stack (float/double ICs), 3 = g_ret64 in edx:eax.
 static __declspec(naked) void IcStubEntry() {
     __asm {
-        call IcStubLog
+        call IcStub
         add esp, 4
+        cmp eax, 2
+        jne notfp
+        fldz
+        xor eax, eax
+        xor edx, edx
+        ret
+    notfp:
+        cmp eax, 3
+        jne zero
+        mov eax, dword ptr [g_ret64]
+        mov edx, dword ptr [g_ret64 + 4]
+        ret
+    zero:
         xor eax, eax
         xor edx, edx
         ret
     }
 }
 
+static char KindOf(const char* name) {
+    for (int i = 0; i < g_nRets; i++) if (!strcmp(g_rets[i], name)) return g_retKinds[i];
+    return 0;
+}
+
 // Every "ScriptCore.<Class>::<Method>" string in the mapped exe's .rdata/.data is an IC name the providers register in
-// the game (docs/62); register a logging stub that returns 0 for each. shortcut: returns 0 for every signature
-// (float/double returns read an empty x87 stack); M1.3 replaces it with fail-loud stubs and hand-written ones.
+// the game (docs/62); register a stub for each, typed by the managed return type (hostdata). The 164 game externs
+// without an exe name stay unregistered, as in the game (EntryPointNotFoundException at the call).
 static int RegisterStubs() {
     static const char pre[] = "ScriptCore.";
     u8* lo = (u8*)(uintptr_t)0x00F95000; u8* hi = (u8*)(uintptr_t)0x01234000;  // .rdata + .data
@@ -233,6 +284,9 @@ static int RegisterStubs() {
         t[0] = 0x68; *(int*)(t + 1) = g_icCount;                                      // push idx
         t[5] = 0xE9; *(DWORD*)(t + 6) = (DWORD)(uintptr_t)IcStubEntry - (DWORD)(uintptr_t)(t + 10);  // jmp
         g_icNames[g_icCount] = s;
+        g_icKind[g_icCount] = KindOf(s);
+        if (strstr(s, "::Simulator_GetCurrentTaskImpl")) g_icAllow[g_icCount] = 1;  // no running task
+        if (strstr(s, "::Simulator_GetTickCountImpl")) g_icAllow[g_icCount] = 2;
         ((AddInternalCall)0xE82550)(s, t);
         g_icCount++;
         p += n;
@@ -243,21 +297,16 @@ static int RegisterStubs() {
 static void* Cls(void* img, const char* ns, const char* name) { return img ? ((ClassFromName)0xE6FA90)(img, ns, name) : NULL; }
 static void* Meth(void* k, const char* name, int n) { return k ? ((MethodFromNameFlags)0xE70330)(k, name, n, 0) : NULL; }
 
-// Invoke and name the exception class (MonoObject: vtable at +0, MonoVTable: klass at +0).
+static void Describe(void* exc, char* type, char* msg, void** inner);
+// Invoke and name the exception (type and message through managed calls).
 static void* Call(const char* what, void* m, void* obj, void** args) {
     if (!m) { Log("%s: method not found\n", what); return NULL; }
     void* exc = NULL;
     void* r = ((RuntimeInvoke)0xEA1090)(m, obj, args, &exc);
-    const char* en = "none";
-    if (exc) {
-        void* corlib = *(void**)(uintptr_t)0x1220E40;
-        static const char* names[] = {"EntryPointNotFoundException", "MissingMethodException", "NotSupportedException", "NullReferenceException",
-                                      "TypeInitializationException", "InvalidCastException", "Exception", "ArgumentException"};
-        void* k = **(void***)exc;
-        en = "other";
-        for (const char* n : names) if (Cls(corlib, "System", n) == k) { en = n; break; }
-    }
-    Log("%s -> ret %p, exception %p (%s)\n", what, r, exc, en);
+    char t[128] = "none", msg[256] = "";
+    void* in = NULL;
+    if (exc) Describe(exc, t, msg, &in);
+    Log("%s -> ret %p, exception %p (%s%s%s)\n", what, r, exc, t, exc ? ": " : "", msg);
     return exc ? NULL : (r ? r : (void*)1);
 }
 
@@ -331,6 +380,190 @@ static int Probe(void* domain, void* scImg) {
     return 0;
 }
 
+// ---- M1.2 + M1.3 (docs/119 §10): all assemblies, service objects, typed fail-loud stubs, .cctor sweep ----
+typedef void* (__cdecl* ClassGetFull)(void* image, DWORD token, void* ctx);  // mono_class_get_full 0xE6F840 (tail of 0xE6FA90)
+static void* g_services[64];  // host .data, so Boehm keeps them (docs/120); the AppDomain holds them too
+static const char* g_cAsm[12000]; static int g_cRow[12000]; static const char* g_cName[12000]; static int g_nC;
+
+static void* SafeInvoke(void* m, void* obj, void** args, void** exc, DWORD* code) {
+    __try { return ((RuntimeInvoke)0xEA1090)(m, obj, args, exc); }
+    __except (*code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) { return NULL; }
+}
+
+// MonoString in this build: vtable +0, length +4, UTF-16 +8 (no sync word, §8 step 6)
+static void Narrow(void* s, char* out, int n) {
+    out[0] = 0;
+    if (!s) return;
+    int len = *(int*)((u8*)s + 4), i = 0;
+    const wchar_t* w = (const wchar_t*)((u8*)s + 8);
+    for (; i < len && i < n - 1; i++) out[i] = w[i] < 0x80 && w[i] >= 0x20 ? (char)w[i] : ' ';
+    out[i] = 0;
+}
+static void* Inv0(void* m, void* obj) {
+    void* exc = NULL; DWORD code = 0;
+    void* r = m ? SafeInvoke(m, obj, NULL, &exc, &code) : NULL;
+    return exc || code ? NULL : r;
+}
+// "<type>" and "<message>" of a managed exception (GetType().FullName, Exception.Message, InnerException)
+static void Describe(void* exc, char* type, char* msg, void** inner) {
+    void* corlib = *(void**)(uintptr_t)0x1220E40;
+    void* objClass = *(void**)(uintptr_t)(0x1220E40 + 4);
+    static void *getType, *fullName, *getMsg, *getInner;
+    if (!getType) {
+        getType = Meth(objClass, "GetType", 0);
+        fullName = Meth(Cls(corlib, "System", "MonoType"), "get_FullName", 0);
+        void* ex = Cls(corlib, "System", "Exception");
+        getMsg = Meth(ex, "get_Message", 0);
+        getInner = Meth(ex, "get_InnerException", 0);
+    }
+    Narrow(Inv0(fullName, Inv0(getType, exc)), type, 120);
+    Narrow(Inv0(getMsg, exc), msg, 200);
+    for (char* c = msg; *c; c++) if (*c == ',' || *c == '"') *c = ' ';
+    *inner = Inv0(getInner, exc);
+}
+
+static bool LoadHostdata() {
+    FILE* f = NULL;
+    if (fopen_s(&f, g_hostdata, "rb") || !f) { Log("cannot open hostdata %s\n", g_hostdata); return false; }
+    char line[512];
+    while (fgets(line, sizeof(line), f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        char a[8], b[256], c[384];
+        if (line[0] == 'R' && sscanf_s(line, "R %7s %255s %383s", a, 8, b, 256, c, 384) == 3 && g_nRets < 4096) { g_retKinds[g_nRets] = a[0]; g_rets[g_nRets++] = _strdup(c); }
+        int row;
+        if (line[0] == 'C' && sscanf_s(line, "C %255s %d %383s", b, 256, &row, c, 384) == 3 && g_nC < 12000) { g_cAsm[g_nC] = _strdup(b); g_cRow[g_nC] = row; g_cName[g_nC++] = _strdup(c); }
+    }
+    fclose(f);
+    Log("hostdata: %d extern return types, %d .cctor types\n", g_nRets, g_nC);
+    return g_nRets && g_nC;
+}
+
+static int M13(void* domain) {
+    void* corlib = *(void**)(uintptr_t)0x1220E40;
+    if (!LoadHostdata()) return 100;
+    int n = RegisterStubs(), kinds[128] = {}, unknown = 0;
+    for (int i = 0; i < n; i++) { kinds[(u8)g_icKind[i]]++; if (!g_icKind[i]) { unknown++; Log("  stub without a managed extern: %s\n", g_icNames[i]); } }
+    Log("M1.3 stubs: %d registered (void %d, int/ref %d, int64 %d, float %d, double %d, struct %d, unknown %d); mode %s\n", n, kinds['v'], kinds['i'], kinds['l'], kinds['f'],
+        kinds['d'], kinds['s'], unknown, g_lenient ? "lenient (non-struct stubs return typed zeros)" : "strict (fail loud)");
+
+    // M1.2 a: the 10 assemblies; references already served on demand are not opened again (image cache)
+    static const char* files[] = {"mscorlib.dll", "ScriptCore.dll", "SimIFace.dll", "System.Xml.dll", "System.dll", "Sims3Metadata.dll", "UI.dll",
+                                  "Sims3GameplaySystems.dll", "Sims3GameplayObjects.dll", "Sims3StoreObjects.dll"};
+    for (const char* fn : files) {
+        if (Served(fn)) { Log("M1.2 %s: already loaded\n", fn); continue; }
+        int st = -1;
+        void* img = LoadImageByName(fn);
+        void* a = img ? ((AsmLoadFromFull)0xE68290)(img, fn, &st, 0) : NULL;
+        Log("M1.2 %s: image %p assembly %p status %d\n", fn, img, a, st);
+        if (!a) return 101;
+    }
+    int firstC[10] = {};
+    for (int i = g_nC - 1; i >= 0; i--) for (int j = 0; j < 10; j++) if (!_stricmp(g_cAsm[i], files[j])) firstC[j] = i + 1;
+    for (int j = 0; j < 10; j++) {
+        void* k = firstC[j] ? ((ClassGetFull)0xE6F840)(Served(files[j]), 0x02000000 | g_cRow[firstC[j] - 1], NULL) : NULL;
+        if (firstC[j]) Log("M1.2 %s: token 0x%08X -> class %p (%s)\n", files[j], 0x02000000 | g_cRow[firstC[j] - 1], k, g_cName[firstC[j] - 1]);
+    }
+    Log("M1.2 images: %d distinct served, %d cache hits (GAC-path and repeat requests)\n", g_nServed, g_cacheHits);
+
+    // M1.3 a: stub behaviour on one double IC: strict -> NotImplementedException with the name; lenient -> 0.0 from x87
+    void* scImg = Served("ScriptCore.dll");
+    void* nd = Meth(Cls(scImg, "ScriptCore", "Random"), "Random_NextDoubleImpl", 0);
+    bool keep = g_lenient;
+    for (int pass = 0; pass < 2; pass++) {
+        g_lenient = pass == 1;
+        void* exc = NULL; DWORD code = 0;
+        void* r = SafeInvoke(nd, NULL, NULL, &exc, &code);
+        char t[128] = "", m[256] = ""; void* in = NULL;
+        if (exc) Describe(exc, t, m, &in);
+        Log("M1.3 Random_NextDoubleImpl %s: ret %p, exception %s '%s', fault 0x%lX\n", pass ? "lenient" : "strict", r, t, m, code);
+        if (r) Log("  boxed double %g\n", *(double*)((u8*)r + 4));
+    }
+    g_lenient = keep;
+
+    // M1.2 b: the ScriptCore service objects that register themselves with AppDomain.SetData in their .ctor (§9.4).
+    // UTFConnector* twins skipped (no exe class names, unnamed ICs); .cctor-registered ones (EventQueueInitializer, StopWatch,
+    // RouteManager, Swarm) run in the sweep.
+    static const char* svc[] = {"Simulator", "Queries", "SocialFeatures", "EATrace", "Animation", "World", "UIManager", "CacheManager", "ProfilerUtils",
+                                "DeviceConfig", "CommandSystem", "NameGuidMapService", "LookAtMgr", "Slots", "CTProductModularObject",
+                                "LocalizedStringService", "CASUtils", "ThumbnailManager", "GameUtils", "DownloadContent", "Audio", "Reflection",
+                                "EAText", "UserToolUtils", "Random", "LoadSaveManager", "SACS", "Objects", "DebugDraw", "CameraController",
+                                "WeatherControl", "VideoRecorder", "DataFactory", "AutomationUtils", "OnlineFeatures", "Sims3.SimIFace.Automation"};
+    int ok = 0, i = 0;
+    for (const char* s : svc) {
+        bool sif = !strncmp(s, "Sims3.", 6);
+        void* k = sif ? Cls(Served("SimIFace.dll"), "Sims3.SimIFace", "Automation") : Cls(scImg, "ScriptCore", s);
+        void* obj = k ? ((ObjectNew)0xEA36F0)(domain, k) : NULL;
+        g_services[i++] = obj;
+        g_nStep = 0;
+        void* exc = NULL; DWORD code = 0;
+        void* ctor = Meth(k, ".ctor", 0);
+        if (ctor) SafeInvoke(ctor, obj, NULL, &exc, &code);
+        char t[128] = "", m[256] = "", ics[512] = ""; void* in = NULL;
+        if (exc) Describe(exc, t, m, &in);
+        for (int j = 0; j < g_nStep; j++) { strcat_s(ics, " "); strcat_s(ics, g_icNames[g_step[j]] + 11); }
+        bool good = obj && ctor && !exc && !code;
+        ok += good;
+        Log("M1.2 service %-24s %s%s%s%s\n", s, good ? "ok" : !ctor ? "NO .ctor()" : "FAILED ", t, exc ? ": " : "", m);
+        if (g_nStep) Log("    stubs:%s\n", ics);
+    }
+    Log("M1.2 services: %d of %d constructed without an exception\n", ok, i);
+
+    // M1.2 c: SimIFace wrappers now reach the stubs instead of a null service
+    void* sif = Cls(Served("SimIFace.dll"), "Sims3.SimIFace", "Simulator");
+    g_tick = 0x100000000LL + 1234;  // int64 allow-list stub: both halves must arrive
+    void* r = Call("M1.3 ScriptCore.Simulator::Simulator_GetTickCountImpl (tick stub = 0x1_000004D2)", Meth(Cls(scImg, "ScriptCore", "Simulator"), "Simulator_GetTickCountImpl", 0), NULL, NULL);
+    if (r && r != (void*)1) Log("  boxed long 0x%llX\n", *(long long*)((u8*)r + 4));
+    unsigned ticks = 1;
+    void* a1[1] = {&ticks};
+    Call("M1.2 Sims3.SimIFace.Simulator.Sleep(1) outside a task", Meth(sif, "Sleep", 1), NULL, a1);
+    Call("M1.2 Sims3.SimIFace.Simulator.GetUsedBytes()", Meth(sif, "GetUsedBytes", 0), NULL, NULL);
+
+    // M1.3 b: .cctor sweep through RuntimeHelpers.RunClassConstructor (runs mono_runtime_class_init inside an IC, so a
+    // throwing .cctor comes back as a managed TypeInitializationException, and a class already initialised is not re-run)
+    void* rcc = Meth(Cls(corlib, "System.Runtime.CompilerServices", "RuntimeHelpers"), "RunClassConstructor", 1);
+    void* probeK = Cls(scImg, "ScriptCore", "Simulator");
+    int off = 0;
+    for (int o = 4; o < 0x200 && !off; o += 4) if (*(void**)((u8*)probeK + o) == probeK && ((u8*)probeK)[o + 6] == 0x12) off = o;
+    void* vk = Cls(Served("SimIFace.dll"), "Sims3.SimIFace", "Vector3");
+    Log("M1.3 MonoClass.byval_arg at +0x%X (class type byte 0x%02X, Vector3 0x%02X, Vector3 self %d)\n", off, off ? ((u8*)probeK)[off + 6] : 0,
+        vk && off ? ((u8*)vk)[off + 6] : 0, vk && off ? *(void**)((u8*)vk + off) == vk : 0);
+    if (!rcc || !off) return 102;
+    char csvPath[MAX_PATH];
+    GetModuleFileNameA(NULL, csvPath, MAX_PATH);
+    strcat_s(csvPath, g_lenient ? ".sweep-lenient.csv" : ".sweep-strict.csv");
+    FILE* csv = NULL;
+    fopen_s(&csv, csvPath, "w");
+    if (!csv) return 103;
+    fprintf(csv, "type,assembly,result,exception,inner,inner_message,ics\n");
+    int nOk = 0, nExc = 0, nFault = 0, nGeneric = 0, nIc = 0, hitsBefore = g_icHits;
+    DWORD t0 = GetTickCount();
+    for (int c = 0; c < g_nC; c++) {
+        if (strchr(g_cName[c], '`')) { nGeneric++; continue; }  // open generic definitions: no class init
+        void* k = ((ClassGetFull)0xE6F840)(Served(g_cAsm[c]), 0x02000000 | g_cRow[c], NULL);
+        if (!k) { fprintf(csv, "%s,%s,noclass,,,,\n", g_cName[c], g_cAsm[c]); continue; }
+        void* handle = (u8*)k + off;
+        void* args[1] = {&handle};
+        g_nStep = 0;
+        void* exc = NULL; DWORD code = 0;
+        SafeInvoke(rcc, NULL, args, &exc, &code);
+        char t[128] = "", m[256] = "", it[128] = "", im[256] = "", ics[1024] = ""; void* in = NULL;
+        if (exc) { Describe(exc, t, m, &in); if (in) { void* in2; Describe(in, it, im, &in2); } }
+        for (int j = 0; j < g_nStep; j++) { if (j) strcat_s(ics, ";"); strcat_s(ics, g_icNames[g_step[j]]); }
+        const char* res = code ? "fault" : exc ? "exception" : g_nStep ? "ok-stubs" : "ok";
+        nOk += !code && !exc; nExc += exc != NULL; nFault += code != 0; nIc += g_nStep > 0;
+        if (code) Log("M1.3 sweep FAULT 0x%08lX in %s\n", code, g_cName[c]);
+        fprintf(csv, "%s,%s,%s,%s,%s,%s,%s\n", g_cName[c], g_cAsm[c], res, t, it, exc ? (in ? im : m) : "", ics);
+        if (nFault > 20) { Log("M1.3 sweep: too many faults, stopped at %d\n", c); break; }
+    }
+    fclose(csv);
+    Log("M1.3 sweep (%s): %d types, %d generic skipped, ok %d, exception %d, fault %d, reached a stub %d, stub calls %d, %lu ms -> %s\n",
+        g_lenient ? "lenient" : "strict", g_nC, nGeneric, nOk, nExc, nFault, nIc, g_icHits - hitsBefore, GetTickCount() - t0, csvPath);
+    int distinct = 0;
+    for (int j = 0; j < g_icCount; j++) distinct += g_icCalls[j] > 0;
+    Log("IC stubs called: %d distinct, %d calls in total\n", distinct, g_icHits);
+    return 0;
+}
+
 static int Run(const wchar_t* exe) {
     // MSVCR80/MSVCP80 are side-by-side assemblies: activate the exe's own manifest (resource 1) for the import resolution
     ACTCTXW ac = {sizeof(ac)};
@@ -391,14 +624,18 @@ static int Run(const wchar_t* exe) {
         if (!ret || exc || o[1] != (DWORD)t[2]) { Log("STEP 6 FAIL: expected %u\n", (unsigned)t[2]); return 60; }
     }
     Log("STEP 6 OK: managed static method ran in the offline host with the expected results\n");
-    return g_probe ? Probe(domain, img) : 0;
+    return g_mode == 1 ? Probe(domain, img) : g_mode == 2 ? M13(domain) : 0;
 }
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { printf("usage: monohost <TS3W.exe copy> <assembly folder>\n"); return 1; }
     if (!GetEnvironmentVariableA("MONOHOST_CHILD", NULL, 0)) return RunChild();
     WideCharToMultiByte(CP_ACP, 0, argv[2], -1, g_asmDir, MAX_PATH, NULL, NULL);
-    g_probe = argc > 3 && !wcscmp(argv[3], L"probe");
+    g_mode = argc > 3 && !wcscmp(argv[3], L"probe") ? 1 : argc > 4 && !wcscmp(argv[3], L"m13") ? 2 : 0;
+    if (g_mode == 2) {
+        WideCharToMultiByte(CP_ACP, 0, argv[4], -1, g_hostdata, MAX_PATH, NULL, NULL);
+        g_lenient = argc > 5 && !wcscmp(argv[5], L"lenient");
+    }
     char logPath[MAX_PATH];
     GetModuleFileNameA(NULL, logPath, MAX_PATH);
     strcat_s(logPath, ".log");
