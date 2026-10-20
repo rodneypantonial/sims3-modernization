@@ -327,3 +327,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-20 | 20:03 | 5h 1%, 7d 63% | G | sv-rel-rare-winter-pond | |
 | 2026-10-20 | 20:11 | 5h 3%, 7d 63% | G | sv-rel-rare-death-walk | |
 | 2026-10-20 | 20:21 | 5h 5%, 7d 64% | G | sv-rel-rare-big-crowd | |
+| 2026-10-20 | 20:31 | 5h 7%, 7d 64% | G | uni-rel-rare-world-walk | |

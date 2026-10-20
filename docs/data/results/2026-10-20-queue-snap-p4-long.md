@@ -73,3 +73,8 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | ip-snap-p4-03524 | 08:47 (16:47) | 21.8 | PASS | PASS: profile 20 min, seed 12345 (rng-compare.ts) | 0 | 2235/2000.3/1429.3 -> 2414.5/2196.8/1258.5 | asyncStarted +8735, asyncRefused +154, asyncCollected +8703, asyncDropped +14, asyncUs +136192318, asyncMaxUs +361474, asyncPumpUs +105967333, asyncPumpWaits +9320, asyncRefusedM1Pending +39, asyncSkipped +18, asyncBackoffs +168, asyncQueueMax +7 | noise: high (other apps 22.8% of game CPUs); others on game CPUs 22.8%; clock avg/min 4169/4048 MHz; 0.35.24 IP with ReplaySigMs=250 LotsUnlocked=1 LazyKeep=1: the P6 gate for P5 taking Route.Plan answers needs 0 M2/M3 on IP too (2 runs for 10k). G4 sign-off: snap-p4 with a 20 min profile so one run per world reaches >= 10k compares (BP ~570/min, IP ~250/min: IP may need 2 runs). the same on Isla  |
+
+## 2026-10-20T12:31 UTC, build 6fd9cfc, jobs ip-snap-p4-0362-1, ip-snap-p4-0362-2
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|

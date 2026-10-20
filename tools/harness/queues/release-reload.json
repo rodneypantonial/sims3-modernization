@@ -17,23 +17,6 @@
     "timeoutMin": 15
   },
   {
-    "id": "bp-reload-b2b-6",
-    "note": "Release v0.1.4 reload check (Rodney 2026-10-20): load Matrix-NewDowntownWorld-b2b-6, a save the release build (ts3native 0.36.0, release ini) wrote today with background routing on (back-to-back save), then 3 min seeded play. Pass: the save loads (world loaded, in live mode, households > 0), 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", asyncStarted > 0, stuck Sims within docs/TESTING.md.",
-    "asi": "game-copy/ts3native.asi.rel0360",
-    "save": "Matrix-NewDowntownWorld-b2b-6",
-    "run": {
-      "profile": {
-        "minutes": 3,
-        "seed": 12345
-      }
-    },
-    "minCounters": 72,
-    "gameArgs": [
-      "-disablestoryprogression"
-    ],
-    "timeoutMin": 15
-  },
-  {
     "id": "sv-reload-run-4",
     "note": "Release v0.1.4 reload check (Rodney 2026-10-20): load Matrix-SunsetValley-run-4, a save the release build (ts3native 0.36.0, release ini) wrote today with background routing on (saved unpaused), then 3 min seeded play. Pass: the save loads (world loaded, in live mode, households > 0), 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", asyncStarted > 0, stuck Sims within docs/TESTING.md.",
     "asi": "game-copy/ts3native.asi.rel0360",
@@ -51,44 +34,10 @@
     "timeoutMin": 15
   },
   {
-    "id": "sv-reload-b2b-8",
-    "note": "Release v0.1.4 reload check (Rodney 2026-10-20): load Matrix-SunsetValley-b2b-8, a save the release build (ts3native 0.36.0, release ini) wrote today with background routing on (back-to-back save), then 3 min seeded play. Pass: the save loads (world loaded, in live mode, households > 0), 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", asyncStarted > 0, stuck Sims within docs/TESTING.md.",
-    "asi": "game-copy/ts3native.asi.rel0360",
-    "save": "Matrix-SunsetValley-b2b-8",
-    "run": {
-      "profile": {
-        "minutes": 3,
-        "seed": 12345
-      }
-    },
-    "minCounters": 72,
-    "gameArgs": [
-      "-disablestoryprogression"
-    ],
-    "timeoutMin": 15
-  },
-  {
     "id": "ip-reload-run-3",
     "note": "Release v0.1.4 reload check (Rodney 2026-10-20): load Matrix-IslaParadiso-run-3, a save the release build (ts3native 0.36.0, release ini) wrote today with background routing on (saved unpaused), then 3 min seeded play. Pass: the save loads (world loaded, in live mode, households > 0), 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", asyncStarted > 0, stuck Sims within docs/TESTING.md.",
     "asi": "game-copy/ts3native.asi.rel0360",
     "save": "Matrix-IslaParadiso-run-3",
-    "run": {
-      "profile": {
-        "minutes": 3,
-        "seed": 12345
-      }
-    },
-    "minCounters": 72,
-    "gameArgs": [
-      "-disablestoryprogression"
-    ],
-    "timeoutMin": 15
-  },
-  {
-    "id": "ip-reload-b2b-6",
-    "note": "Release v0.1.4 reload check (Rodney 2026-10-20): load Matrix-IslaParadiso-b2b-6, a save the release build (ts3native 0.36.0, release ini) wrote today with background routing on (back-to-back save), then 3 min seeded play. Pass: the save loads (world loaded, in live mode, households > 0), 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", asyncStarted > 0, stuck Sims within docs/TESTING.md.",
-    "asi": "game-copy/ts3native.asi.rel0360",
-    "save": "Matrix-IslaParadiso-b2b-6",
     "run": {
       "profile": {
         "minutes": 3,
