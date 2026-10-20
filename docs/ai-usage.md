@@ -377,3 +377,12 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-21 | 04:49 | 5h 0%, 7d 71% | G | bp-snap-p5c-ab | |
 | 2026-10-21 | 04:56 | 5h 0%, 7d 71% | G | ip-snap-p5c-ab | |
 | 2026-10-21 | 05:11 | 5h 0%, 7d 72% | G | bp-worldimage | |
+| 2026-10-21 | 05:13 | 5h 0%, 7d 72% | G | ip-worldimage | |
+| 2026-10-21 | 05:19 | 5h 1%, 7d 72% | G | ip-mt-arena-rate | |
+| 2026-10-21 | 05:42 | 5h 1%, 7d 72% | G | bp-frz-play | |
+| 2026-10-21 | 05:49 | 5h 1%, 7d 72% | G | bp-frz-rare-route-bits | |
+| 2026-10-21 | 05:55 | 5h 1%, 7d 72% | G | bp-frz-rare-big-crowd | |
+| 2026-10-21 | 06:13 | 5h 1%, 7d 72% | G | bp-frz-rare-thunderstorm | |
+| 2026-10-21 | 06:20 | 5h 1%, 7d 72% | G | ip-frz-rare-ip-water | |
+| 2026-10-21 | 06:22 | 5h 1%, 7d 72% | G | sv-frz-rare-big-crowd | |
+| 2026-10-21 | 06:31 | 5h 1%, 7d 72% | G | sv-frz-rare-route-bits | |
