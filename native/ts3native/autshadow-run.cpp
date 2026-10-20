@@ -56,6 +56,10 @@ static bool g_asInRef;                  // sim: inside the reference run
 static volatile LONG g_asRngPendS = -1; // sim: unit whose stream the next reference draw starts
 static DWORD g_asRngSeedS;
 static void* g_asRngOrig;
+// docs/125 addendum §4.1: a hooked call (LocalizeString, IsAllowedInRoom) inside the reference draws from a scratch stream,
+// so its one-sided draws never shift the unit's stream; the host MT state is put back when the outermost bracket closes
+static int g_asRngPause;
+static u8 g_asRngPaused[AS_RNG_LEN];
 
 // even, so the init's `seed |= 1` keeps distinct values apart and never makes -1 (RDTSC)
 static DWORD AsRngSeed(DWORD cut, LONG unit) {
@@ -84,7 +88,8 @@ static int AsRngWorker(DWORD idx, AsRet* r) {
 // the guard's sim-thread target for the RNG IC while the reference runs: start the pending unit's stream, then the game's draw
 static double __cdecl AsRngSimDraw() {
     const LONG u = g_asRngPendS;
-    if (u >= 0) {
+    if (g_asRngPause) ts3native_autshadow.rngPauseDraws++;  // scratch stream: the pending unit waits for its first real draw
+    else if (u >= 0) {
         g_asRngPendS = -1;
         u8* host = *g_asHostPtr;
         if (host) g_asMtInit(host + AS_RNG_OFF, NULL, AsRngSeed(g_asRngSeedS, u));
@@ -161,6 +166,7 @@ static void AsReference() {
     LONG us = 0;
     if (!AsInvoke(g_asMRef, &us)) k.refExc++;
     if (g_asInRef) g_asOrig[ri] = g_asRngOrig, g_asInRef = false, g_asRngPendS = -1;
+    g_asRngPause = 0;  // an exception inside a bracket: the whole MT state is restored just below
     if (rng && memcmp(saved, rng, AS_RNG_LEN)) { k.rngDraws++; memcpy(rng, saved, AS_RNG_LEN); }
     k.refRuns++, k.refUs += us;
     AsMax(k.refMaxUs, us);
@@ -244,7 +250,7 @@ static void __cdecl AsSimEnter() {
 
 // ---- AutShadowNative internal calls (ts3fixes, docs/122 §3.5; registered at the first Simulate tick) ----
 static int AsLgConfig(int key);
-static int __cdecl AsIcVersion() { return 3; }  // 3: RngUnit (docs/125)
+static int __cdecl AsIcVersion() { return 4; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture
 static int __cdecl AsIcConfig(int key) {
     switch (key) {
         case 0: return g_asMode;
@@ -282,6 +288,19 @@ static void __cdecl AsIcRngUnit(int unit) {
     if (unit < 0) return;
     if (AsIcIsWorker()) g_asRngUnitW = unit, g_asRngLiveW = false;
     else if (g_asInRef) g_asRngPendS = unit;
+}
+// on != 0 opens, 0 closes a scratch-stream bracket; only inside the reference run (sim thread), elsewhere nothing
+static void __cdecl AsIcRngPause(int on) {
+    u8* host = g_asHostPtr ? *g_asHostPtr : NULL;
+    if (!g_asInRef || !host || AsIcIsWorker()) return;
+    if (on) {
+        if (g_asRngPause++) return;
+        memcpy(g_asRngPaused, host + AS_RNG_OFF, AS_RNG_LEN);
+        g_asMtInit(host + AS_RNG_OFF, NULL, AsRngSeed(g_asRngSeedS, 0x7FFFFFFF));  // no unit id ((o << 16) | k) is this large
+        ts3native_autshadow.rngPause++;
+    } else if (g_asRngPause > 0 && !--g_asRngPause) {
+        memcpy(host + AS_RNG_OFF, g_asRngPaused, AS_RNG_LEN);
+    }
 }
 static void __cdecl AsIcSetMethods(void* finish, void* reference, void* work) {
     if (AsIcIsWorker() || g_asRun != AS_RUN_IDLE) return;
@@ -330,6 +349,7 @@ static void AsRegisterIcs() {
         {"Ts3Fixes.AutShadowNative::SetRefs", (const void*)AsIcSetRefs},
         {"Ts3Fixes.AutShadowNative::Log", (const void*)AsIcLog},
         {"Ts3Fixes.AutShadowNative::RngUnit", (const void*)AsIcRngUnit},
+        {"Ts3Fixes.AutShadowNative::RngPause", (const void*)AsIcRngPause},
     };
     if (!g_asAddIc) return;
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);

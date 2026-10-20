@@ -289,9 +289,12 @@ static void* __cdecl AfT5Invoke(void* method, void*, void**, void** exc) {
             ((float*(__cdecl*)(float*, DWORD, DWORD))AfSlot(AF_POS))(pos, 5, 5);
             if (g_afRandMt && (uintptr_t)method == 2) {  // units 3 then 1; unit 1 draws once more (a tooltip-only draw)
                 AsIcRngUnit(3);
+                AsIcRngPause(1), AfT5Draw(), AsIcRngPause(0);  // addendum §4.1: a hooked call's draw before the unit's first
                 g_t5R[0] = AfT5Draw(), g_t5R[1] = AfT5Draw();
                 AsIcRngUnit(1);
-                g_t5R[2] = AfT5Draw(), g_t5R[3] = AfT5Draw();
+                g_t5R[2] = AfT5Draw();
+                AsIcRngPause(1), AsIcRngPause(1), AfT5Draw(), AsIcRngPause(0), AfT5Draw(), AsIcRngPause(0);  // nested, mid-unit
+                g_t5R[3] = AfT5Draw();
             } else if (g_afRandMt) {  // worker: a draw outside any unit aborts; then units in the other order
                 AsIcResetAbort();
                 AfT5Draw();
@@ -331,7 +334,7 @@ static void TestAutShadowRun() {
     assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeave && g_mtJobHook == AsJobHook && g_asMode == 0);
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
-    assert(g_t5Ics == 15 && k.icRegistered == 15 && AsIcVersion() == 3 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    assert(g_t5Ics == 16 && k.icRegistered == 16 && AsIcVersion() == 4 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
     assert(!AsIcBegin());
     AsIcSetMethods((void*)1, (void*)2, (void*)3);
     const DWORD emptyStr[4] = {0x51, 0, 0, 0};
@@ -343,7 +346,7 @@ static void TestAutShadowRun() {
     g_mtInvoke = AfT5Invoke;
     AfT5Request(40);
     AsSimLeave();
-    assert(g_t5Ics == 15 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
+    assert(g_t5Ics == 16 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
     assert(k.cutReq == 1 && k.refRuns == 0 && k.noWorker == 1 && g_t5Finish == 1 && g_t5Last == AS_LAST_NOWORKER && g_asRun == AS_RUN_IDLE);
 
     // Mode 1 on the M5 worker
@@ -363,6 +366,19 @@ static void TestAutShadowRun() {
     assert(g_t5WorkRuns == 1 && g_t5WorkStale == 1 && !memcmp(g_t5RefPos, g_t5WorkPos, 12) && g_asHeld == -1);
     // docs/125: per-unit draws equal in the reference and on the worker, in any unit order, with an extra draw in one unit
     assert(g_t5WNoUnit == 1 && !memcmp(g_t5R, g_t5W, sizeof(g_t5W)) && g_t5R[0] != g_t5R[1] && g_t5R[0] != g_t5R[2]);
+    assert(k.rngPause == 2 && k.rngPauseDraws == 3 && g_asRngPause == 0);
+    AsIcRngPause(1);  // outside the reference: nothing
+    assert(k.rngPause == 2 && g_asRngPause == 0);
+    {  // v4 abort reasons from the managed hooks: H11 rain, null posture list; past the end = other
+        const LONG other = k.abort[AS_AB_OTHER];
+        AsManagedAbort(AS_AB_RAIN);
+        assert(AsAborted() == AS_AB_RAIN && k.abort2[0] == 1);
+        AsResetAbort();
+        AsManagedAbort(AS_AB_POSTURE);
+        AsManagedAbort(AS_AB_N);
+        assert(AsAborted() == AS_AB_POSTURE && k.abort2[1] == 1 && k.abort[AS_AB_OTHER] == other + 1);
+        AsResetAbort();
+    }
     {
         AsRet rr = {0, 0, 0};
         g_asHeld = g_asPub, g_asRngUnitW = 0, g_asRngLiveW = false, g_afDet = 1;  // `Deterministic` on: 0.5, no MT use
@@ -467,7 +483,7 @@ static const u8* __cdecl AfLgCtx() { return (const u8*)g_lgCtxNow; }
 static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
-           offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && sizeof(Ts3nAutShadow) == 0x760);  // registry v3
+           offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && sizeof(Ts3nAutShadow) == 0x770);  // registry v3, v4
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
