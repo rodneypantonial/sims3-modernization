@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3165 int32 (v73; no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3186 int32 (v75; no v52, v58 or v74 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1192,8 +1192,31 @@ struct Ts3nCounters {
     LONG fbCapped;                   // +0x3168, sync plans that cap ended (an ordinary no-path failure)
     LONG fbStacks;                   // +0x316C, fallback log lines followed by a script stack line (LogFallbackStack)
     LONG fbActiveTrip;               // +0x3170, tripwire: a foreign job's route was being followed at its collect (expected 0)
+    // v75 (docs/89 §10, without v74): design U, UpdateSimFootprint 0x833560 deferred into design D's queue
+    // ([Discourage] DeferFootprint=1, discourage.cpp)
+    LONG usfReady;                   // +0x3174, 1 = detour in place
+    volatile LONG usfMode;           // +0x3178, runtime switch (--ab deferfootprint): 1 = defer while a job runs
+    LONG usfCalls;                   // +0x317C, sim-thread calls
+    LONG usfInJob;                   // +0x3180, of those, while a job ran
+    LONG usfPass;                    // +0x3184, passed through: nested under +0x918, job callback, drain, another world, closing
+    LONG usfEarlyOut;                // +0x3188, deferral path: the early out 0x82A720 said no (nothing done, as the original)
+    LONG usfDeferred;                // +0x318C, records queued
+    LONG usfOrderDefer;              // +0x3190, of those, queued only because the object had queued records (no job or mode 0)
+    LONG usfDup;                     // +0x3194, calls equal to the object's newest queued record: dropped
+    LONG usfParkedPass;              // +0x3198, parked object (lock-key map), nothing queued: the original (waits)
+    LONG usfFullDrain;               // +0x319C, queue full, no Add queued: drained (waits), then the original
+    LONG usfFullPass;                // +0x31A0, queue full with an Add queued: the original (waits; may run out of order)
+    LONG usfApplied;                 // +0x31A4, records applied by the original (force 1) at a drain or a destroy
+    LONG usfCollapsed;               // +0x31A8, skipped at a drain: the object's next record is a U record (supersedes)
+    LONG usfDestroyApplied;          // +0x31AC, of usfApplied, by the D-X destroy gate
+    LONG usfGoneEnable0;             // +0x31B0, object gone at apply, disable record
+    LONG usfSwept;                   // +0x31B4, of those, dead-id sweeps (T-U3: = usfGoneEnable0 with DeadSweep=1)
+    LONG usfGoneEnable1;             // +0x31B8, object gone at apply, enable record: dropped
+    LONG usfIdMismatch;              // +0x31BC, the id names another object at apply: dropped
+    LONG usfAgeMaxMs;                // +0x31C0, oldest U record at its drain (T-U2: < 300)
+    LONG usfApplyInJob;              // +0x31C4, tripwire T-U1: an apply while a job ran (expected 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {73,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {75,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1295,6 +1318,9 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.asyncReady && (c.fbMode || c.fbForeign || c.fbCapUs))  // docs/134
         Log("route fallback: mode %ld foreign %ld started %ld pending applied %ld busy %ld deep %ld capped %ld stacks %ld activeTrip %ld",
             c.fbMode, c.fbForeign, c.fbForeignStarted, c.fbPendApplied, c.fbPendBusy, c.fbDeepQueued, c.fbCapped, c.fbStacks, c.fbActiveTrip);
+    if (c.usfReady)  // docs/89 design U
+        Log("footprint defer: mode %ld calls %ld inJob %ld deferred %ld applied %ld collapsed %ld dup %ld ageMax %ld ms applyInJob %ld",
+            c.usfMode, c.usfCalls, c.usfInJob, c.usfDeferred, c.usfApplied, c.usfCollapsed, c.usfDup, c.usfAgeMaxMs, c.usfApplyInJob);
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
