@@ -6,7 +6,8 @@
 // thread. Every 30 ticks it looks for a file named "request" in OutDir (the harness or a probe writes it); on one, it
 // deletes the file and asks the worldimage helper (native/worldimage) for a capture: the helper suspends every game
 // thread, writes OutDir\wi-<UTC time>-<n>\ (header.txt, mem.bin), and resumes. No reference driver yet (M3.3 / docs/122
-// pilot): image.ref says so. Each capture stalls the game a few seconds: capture jobs only, never timing runs.
+// pilot): image.ref says so. user.txt also gets the G3-1 managed statics (kWiStatics in wimage.h: SimClock ticks, lot count,
+// meta object count, autonomy level), read here before the capture. Each capture stalls the game a few seconds: capture jobs only, never timing runs.
 // Images hold the whole private memory of the game, personal data included: OutDir belongs under game-copy/.
 #include "../worldimage/wimage.h"
 
@@ -29,15 +30,30 @@ static void __cdecl WiCut() {
     g_wiDone++;
     SYSTEMTIME st;
     GetSystemTime(&st);
-    char dir[MAX_PATH + 64], user[512], err[256];
+    char dir[MAX_PATH + 64], user[2048], err[256];
     sprintf_s(dir, "%s\\wi-%04d%02d%02d-%02d%02d%02d-%d", g_wiDir, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, g_wiDone);
     const DWORD host = Readable((void*)(uintptr_t)0x011EE514, 4) ? *(DWORD*)(uintptr_t)0x011EE514 : 0;
     // MT index after the 624 state words at host+0xC30 (docs/27 §1.1) [inferred offset, I-123-23]
     const DWORD mt = host && Readable((void*)(uintptr_t)(host + 0x15F0), 4) ? *(DWORD*)(uintptr_t)(host + 0x15F0) : 0xFFFFFFFF;
-    sprintf_s(user, "build ts3native-" TS3NATIVE_VERSION "\ncut simulate-return\ntick %lu\nhost %08lX\nmtindex %lu\n", g_wiTicks, host, mt);
+    int n = sprintf_s(user, "build ts3native-" TS3NATIVE_VERSION "\ncut simulate-return\ntick %lu\nhost %08lX\nmtindex %lu\n", g_wiTicks, host, mt);
+    // G3-1 check values (docs/123 §8.6): managed statics read here, on the sim thread, before the helper suspends anything
+    unsigned long long sum = 0;
+    int got = 0;
+    for (int i = 0; i < kWiNStatics && n > 0; i++) {
+        const WiStatic& ws = kWiStatics[i];
+        void* k = WiFindClass(ws.ns, ws.cls);
+        unsigned long long v = 0;
+        const bool ok = WiReadStatic(k, ws, &v);
+        got += ok;
+        if (ok && i < 3) sum += v;  // SimClock.CurrentTicks = sSimTickCnt + sStartTime.Ticks + sTicksAdvanced (the first 3 entries)
+        n += sprintf_s(user + n, sizeof(user) - n, ok ? "g31.%s %llX\ng31k.%s %08lX\n" : "g31.%s none\ng31k.%s %08lX\n", ws.key, v, ws.key,
+                       (DWORD)(uintptr_t)k);
+    }
+    if (n > 0 && got == kWiNStatics) sprintf_s(user + n, sizeof(user) - n, "g31.currentticks %llX\n", sum);
     const DWORD t0 = GetTickCount();
     const int rc = WiRequestCapture(g_wiHelper, dir, 0x400000, kWiTs3wTls, 7, kWiTs3wLocks, 16, user, WiRefNone, NULL, err, sizeof(err));
-    Log("world image %d: %s -> %s%s (%lu ms stall on the sim thread, tick %lu)", g_wiDone, dir, rc ? "FAILED " : "ok", err, GetTickCount() - t0, g_wiTicks);
+    Log("world image %d: %s -> %s%s (%lu ms stall on the sim thread, tick %lu; G3-1 statics %d of %d read, CurrentTicks %llu)", g_wiDone, dir,
+        rc ? "FAILED " : "ok", err, GetTickCount() - t0, g_wiTicks, got, kWiNStatics, sum);
 }
 
 static void WiAfter();

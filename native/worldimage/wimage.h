@@ -149,6 +149,61 @@ static inline DWORD WiUserHex(const char* dir, const char* key) {
     return WiUser(dir, key, v, sizeof(v)) ? strtoul(v, NULL, 16) : 0;
 }
 
+// ---- G3-1 managed statics (docs/123 §4.2, §8.6): ts3native reads them on the sim thread at the cut into user.txt as
+// `g31.<key> <hex>` and `g31k.<key> <MonoClass* hex>`; monohost image reads them again in the restored child.
+// Mono 1.2.3 in TS3W Steam 1.67 [verified: disassembly of 0xE6F720, 0xEA1350, 0xEA2AD0, 0xE9DD40]: MonoClassField stride
+// 0x1C, type +0 (attrs byte +4, 0x10 = static), offset +8, name +0xC; class->runtime_info +0xB8 = {u16 max_domain id;
+// MonoVTable* per domain id from +4}, domain id = MonoDomain +0x58; static data = vtable +0xC; objects have no sync word,
+// so instance offsets count the 4-byte vtable pointer. Pure reads: no vtable creation, no class init, no allocation.
+struct WiStatic { const char* key; const char* ns; const char* cls; const char* field; const char* inner; int size; };
+static const WiStatic kWiStatics[] = {
+    {"simtickcnt", "Sims3.Gameplay.Utilities", "SimClock", "sSimTickCnt", NULL, 8},
+    {"starttime", "Sims3.Gameplay.Utilities", "SimClock", "sStartTime", NULL, 8},  // DateAndTime { long Ticks }
+    {"ticksadv", "Sims3.Gameplay.Utilities", "SimClock", "sTicksAdvanced", NULL, 8},
+    {"lots", "Sims3.Gameplay.Core", "LotManager", "sLots", "used_slots", 4},                // Dictionary<ulong, Lot>.Count (game corlib)
+    {"metaobjects", "Sims3.Gameplay.Autonomy", "Autonomy", "sPublicMetaObjects", "_size", 4},  // List<IMetaObject>.Count
+    {"autlevel", "Sims3.Gameplay.Autonomy", "AutonomyRestrictions", "sLevel", NULL, 4},
+};
+static const int kWiNStatics = sizeof(kWiStatics) / sizeof(kWiStatics[0]);
+typedef void* (__cdecl* WiFieldFromName)(void* klass, const char* name);         // mono_class_get_field_from_name 0xE6F720
+typedef void* (__cdecl* WiDomainGet)();                                          // mono_domain_get 0xE75260 (TLS)
+typedef void* (__fastcall* WiFindClassFn)(void* host, void* edx, const char* ns, const char* name);  // ScriptHost_FindClass 0xD79CA0
+static const DWORD kWiHostPtr = 0x011EE514;                                      // MonoScriptHost*
+
+// EA's class lookup (cache map at host+0xB0C, then the loaded images); NULL on a miss or a fault
+static inline void* WiFindClass(const char* ns, const char* name) {
+    __try {
+        void* host = *(void**)(uintptr_t)kWiHostPtr;
+        return host ? ((WiFindClassFn)0xD79CA0)(host, NULL, ns, name) : NULL;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return NULL; }
+}
+// value of one static (or of one int/long field of the object it holds); false when a step is missing or faults
+static inline bool WiReadStatic(void* klass, const WiStatic& s, unsigned long long* out) {
+    *out = 0;
+    __try {
+        unsigned char* f = klass ? (unsigned char*)((WiFieldFromName)0xE6F720)(klass, s.field) : NULL;
+        unsigned char* dom = (unsigned char*)((WiDomainGet)0xE75260)();
+        if (!f || !dom || !(*(unsigned char*)(*(DWORD*)f + 4) & 0x10) || *(int*)(f + 8) < 0) return false;  // not static, or thread-static
+        const unsigned char* ri = *(unsigned char**)((unsigned char*)klass + 0xB8);
+        const DWORD id = *(DWORD*)(dom + 0x58);
+        if (!ri || id > *(const unsigned short*)ri) return false;
+        const unsigned char* vt = *(unsigned char* const*)(ri + 4 + id * 4);
+        unsigned char* p = vt ? *(unsigned char* const*)(vt + 0xC) : NULL;
+        if (!p) return false;
+        p += *(int*)(f + 8);
+        if (s.inner) {
+            unsigned char* obj = *(unsigned char**)p;
+            if (!obj) return false;
+            void* k = **(void***)obj;  // obj->vtable->klass
+            unsigned char* g = (unsigned char*)((WiFieldFromName)0xE6F720)(k, s.inner);
+            if (!g || *(int*)(g + 8) <= 0) return false;
+            p = obj + *(int*)(g + 8);
+        }
+        memcpy(out, p, s.size);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
 // ---- capture request, run on the thread whose state is the cut (the sim thread in the game) ----
 // The helper suspends every thread of this process (this one too, while it waits), writes the image, resumes only this
 // thread and signals `dumped`; this thread runs ref(ctx, dir) while the others stay suspended, then signals `refdone`.
