@@ -3,7 +3,8 @@
 //   node tools/managed-callgraph.ts build [--asm game-copy/assemblies] [--out game-copy/analysis/callgraph]
 //   node tools/managed-callgraph.ts query <root>... [--depth 12] [--delegates] [--index <out>/index.json] [--ic docs/data/ic-safety.csv]
 //   node tools/managed-callgraph.ts def <DefinitionType> [--depth 12] ...   (roots: the type's Test overloads + nearest CalculateScore)
-//   query/def: --cut <prefix,prefix> skips calls into hand-verified guarded methods; --delegates follows delegate creation
+//   query/def: --cut <prefix,prefix> skips calls into hand-verified guarded methods; --delegates follows delegate creation;
+//              --ics lists every native binding reached (verdict, binding, depth)
 //   node tools/managed-callgraph.ts callers <method> [--index ...]
 //   node tools/managed-callgraph.ts --self-check [--asm ...]
 // A root or method is a method id ("Ns.Type+Nested::Name(params)") or a prefix of one ("Ns.Type::Name" = all overloads).
@@ -499,9 +500,12 @@ function defRoots(ix: Index, type: string): number[] {
   return roots;
 }
 function printClosure(ix: Index, roots: number[], label: string): string {
-  const r = closure(ix, roots, DEPTH, icVerdicts(), process.argv.includes('--delegates'), CUT);
+  const ics = icVerdicts();
+  const r = closure(ix, roots, DEPTH, ics, process.argv.includes('--delegates'), CUT);
   const lines = [`${label}: worst ${r.worst}; closure ${r.size} methods (depth ${DEPTH}); roots ${roots.map((i) => ix.methods[i].k).join(' | ')}`];
   for (const h of r.tags) lines.push(`  ${h.tag} x${r.counts.get(h.tag)}: ${h.detail}\n    path: ${h.path.map((i) => ix.methods[i].k.replace(/\(.*$/s, '')).join(' > ')}${h.edge ? ` > [${h.edge}]` : ''}`);
+  // --ics: every native binding in the closure with its docs/62 verdict and depth (closure step of docs/118).
+  if (process.argv.includes('--ics')) for (const [n, d] of [...r.reached].filter(([n]) => ix.methods[n].ic)) lines.push(`  IC\t${icTag(ix, ix.methods[n], ics)}\t${ix.methods[n].ic}\tdepth ${d}`);
   return lines.join('\n');
 }
 
