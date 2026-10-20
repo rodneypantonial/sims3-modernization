@@ -540,6 +540,13 @@ static void SpMarkPolygon(const DWORD* slot) {
 // (0.33.2, docs/94 §21.15): P4 compares the count at the cut with the count when the job's live plan starts; a difference
 // means the live plan saw writes the clone at the cut does not have ("stale": a mismatch then is M5, not M1-M3)
 static volatile LONG g_spWrites;
+// 0.35.21 (docs/94 §22.24.4): noise-resistant cost. Live runs share the PC, so wall-clock us include preemption; the timed
+// sections also sum their thread CPU cycles (QueryThreadCycleTime on the measuring thread), logged next to the wall ms/s as
+// cycle-ms/s at a fixed nominal clock so both compare with earlier ms/s. Log lines only, no counters
+static const double kCycHz = 2.3e9;  // i7-11800H base clock; the cycle count ticks at the invariant TSC rate [inferred], so this is run time
+static inline LONG64 CycNow() { ULONG64 c = 0; QueryThreadCycleTime(GetCurrentThread(), &c); return (LONG64)c; }
+static double CycMsPerS(LONG64 cyc, double secs) { return secs > 0 ? cyc / (kCycHz / 1000.0) / secs : 0.0; }
+static volatile LONG64 g_cyCut, g_cyCopy, g_cyRebase, g_cyApply, g_cyRpAudit;  // sim cut, copies (any thread), rebases, consumer holds, replay audit
 // from SnEnter (routesnap.cpp), every thread, before P1's own counting returns
 static void SpNote(int i, const DWORD* slot) {
     if (!g_spOn) return;
@@ -583,7 +590,9 @@ static void SpDoorInvalidateAll();
 // from SnIcEnter: portal and lock-status ICs (E9-E11, E24, portal handle destroy) re-image every lot; build/buy exit and
 // the door lock event invalidate the door mirror
 static volatile LONG g_spKeysDirty = 1;  // a lock-key IC ran (slots 0-3) or a new epoch: P4 re-copies the lock-key sets at its next cut
+static volatile LONG g_spIcN;  // routing ICs seen (any): the replay's quiet-cut test (0.35.21)
 static void SpIcNote(int i) {
+    InterlockedIncrement(&g_spIcN);
     if (i <= 3) g_spKeysDirty = 1;
     if (!g_spOn) return;
     if (i >= 4 && i <= 16) { SpLockD(); g_spD.flags |= SPD_LOTS; SpUnlockD(); }  // what that costs is the strategy's choice
@@ -832,6 +841,7 @@ static bool SpCut(const u8* world, bool read = false) {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    const LONG64 cy0 = CycNow(), cyA0 = g_cyRpAudit;
     const LONG rpAudit0 = k.rpAuditUs;  // the replay's audit hashing (ReplayAuditEvery) runs inside the cut: audit cost, not cut cost
     SpDirty d;
     SpLockD();
@@ -868,10 +878,14 @@ static bool SpCut(const u8* world, bool read = false) {
     InterlockedExchangeAdd(&k.spCutUs, us);
     Max(&k.spCutMaxUs, us);
     g_spSplitCutUs += us, g_spSplitCuts++;
-    static LONG s_rpAudit0;
+    g_cyCut += CycNow() - cy0 - (g_cyRpAudit - cyA0);
+    static LONG s_rpAudit0, s_simUs0;
+    static LONG64 s_cy0[3];  // cut, copies, rebases at the window start
     const ULONGLONG now = GetTickCount64();
-    if (!g_spSplitT0) g_spSplitT0 = now, s_rpAudit0 = k.rpAuditUs;
-    else if (now - g_spSplitT0 >= kSpSplitMs) {
+    if (!g_spSplitT0) {
+        g_spSplitT0 = now, s_rpAudit0 = k.rpAuditUs, s_simUs0 = k.rpCopyUs + k.rpRebaseUs;
+        s_cy0[0] = g_cyCut, s_cy0[1] = g_cyCopy, s_cy0[2] = g_cyRebase;
+    } else if (now - g_spSplitT0 >= kSpSplitMs) {
         const double s = (now - g_spSplitT0) / 1000.0;
         const SpSplit* q = g_spSplit;
         const LONGLONG rpa = k.rpAuditUs - s_rpAudit0;  // inside the strategy's begin, not in the cut cost
@@ -882,8 +896,15 @@ static bool SpCut(const u8* world, bool read = false) {
             q[SP_BLEND].n, q[SP_BLEND].us / 1000.0 / s, q[SP_GHC].n, q[SP_GHC].us / 1000.0 / s, g_spLot->name,
             (q[SP_LOTS].us - rpa) / 1000.0 / s,
             (g_spSplitCutUs - q[SP_R].us - q[SP_BNM].us - q[SP_GRID].us - q[SP_GCORE].us - q[SP_BLEND].us - q[SP_GHC].us - (q[SP_LOTS].us - rpa)) / 1000.0 / s);
+        // 0.35.21: the stage-1 sum (cut + sim) in wall ms/s and in thread CPU cycles (noise-resistant; same sections)
+        const LONG simUs = k.rpCopyUs + k.rpRebaseUs - s_simUs0;
+        const double cyCut = CycMsPerS(g_cyCut - s_cy0[0], s), cySim = CycMsPerS(g_cyCopy - s_cy0[1] + g_cyRebase - s_cy0[2], s);
+        Log("snap cut cost (%.0f s): wall cut %.2f + sim (copies + rebases) %.2f = %.2f ms/s; thread CPU (QueryThreadCycleTime / 2.3 GHz "
+            "nominal) cut %.2f + sim %.2f = %.2f cyc-ms/s", s, g_spSplitCutUs / 1000.0 / s, simUs / 1000.0 / s,
+            (g_spSplitCutUs + simUs) / 1000.0 / s, cyCut, cySim, cyCut + cySim);
         memset(g_spSplit, 0, sizeof(g_spSplit));
-        g_spSplitCutUs = 0, g_spSplitCuts = 0, g_spSplitT0 = now, s_rpAudit0 = k.rpAuditUs;
+        g_spSplitCutUs = 0, g_spSplitCuts = 0, g_spSplitT0 = now, s_rpAudit0 = k.rpAuditUs, s_simUs0 = k.rpCopyUs + k.rpRebaseUs;
+        s_cy0[0] = g_cyCut, s_cy0[1] = g_cyCopy, s_cy0[2] = g_cyRebase;
     }
     if (g_spAuditEvery && k.spCuts % (LONG)g_spAuditEvery == 0) SpAudit(v, world);
     if (g_spBytes > g_spCapBytes) {  // memory cap (docs/94 §3.3): off for the rest of the session

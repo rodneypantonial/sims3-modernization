@@ -333,6 +333,7 @@ static u8* RpFpCopy(u8* live) {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    const LONG64 cy0 = CycNow();
     u8* fp = NULL;
     RpCopyRefused(RW_FAULT, live);  // replaced by RpFpMeasure's reason, or kept when the copy faults
     __try {
@@ -349,6 +350,7 @@ static u8* RpFpCopy(u8* live) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { fp = NULL; }  // shortcut: a fault inside the copy leaks that block (counted as a refused copy)
     if (!fp) InterlockedIncrement(&k.rpCopyFail); else InterlockedIncrement(&k.rpFps);
     InterlockedExchangeAdd(&k.rpCopyUs, UsSince(t0));
+    InterlockedExchangeAdd64(&g_cyCopy, CycNow() - cy0);
     return fp;
 }
 // A child footprint (0xFEBF90) that its parent's list does not hold gets a block of its own, +0xC = the parent's copy, which
@@ -1684,8 +1686,39 @@ static void RpPrebuild(const u8* world) {
 // with the clone copy's (RpRemDiff). shortcut: kRpRemLiveMax FMEs per remove (a lot box + floor + child is 9), the rest unchecked
 typedef float* (__fastcall* RpBoundsFn)(void* fp, void* edx, float* out, DWORD level, float z);
 static const int kRpRemLiveMax = 16;
-struct RpRemLiveE { DWORD cls, lo, hi, lvl; float b[4]; };
+// 0.35.21 (docs/94 §22.24.5): the inputs of the level-box answer 0x80EF80 (classes 0xFEB848 / 0xFEBD10 / ..., and the child
+// 0x806C50 through its parent with z = the child's +0x10) [verified disassembly]: the level entry's box +0x10..+0x1C, the
+// widening (+0x34 bit 0x2000000: an empty child list widens by +0x30 (0x8072F0), else by z). IP 0.35.18: 256 REM differences,
+// child copies widened by 0.2-2.0 more than live, 0xFEB848 copies off by ~0.001: inputs that change in live without a record
+// (W6 transforms and the child's +0x10 are not records). The consumer copies them into the clone copy before the remove
+struct RpRemPatch { float box[4]; float w30, z; DWORD f34; u8 has, empty, child, pad; };
+static DWORD g_rpLevelBox = 0x0080EF80;  // the selftest points it at its stand-in
+struct RpRemLiveE { DWORD cls, lo, hi, lvl; float b[4]; RpRemPatch p; };
 struct RpRemLive { int n; RpRemLiveE e[kRpRemLiveMax]; };
+// the footprint that answers through 0x80EF80 (fp, or a child's parent), NULL = another answer (left as before)
+static const u8* RpBoxFp(const u8* fp) {
+    const u8* a = RpIsChild(fp) ? RpP(fp + 0xC) : fp;
+    return a && RpD(RpP(a) + 0x2C) == g_rpLevelBox ? a : NULL;
+}
+static void RpRemPatchTake(RpRemPatch& p, const u8* fp, DWORD lvl) {  // after the live +0x2C: the level entry is valid
+    memset(&p, 0, sizeof(p));
+    const u8* a = RpBoxFp(fp);
+    if (!a || lvl >= RpLevels(a) || !RpP(a + 0x38)) return;
+    memcpy(p.box, RpP(a + 0x38) + lvl * 0x24 + 0x10, 16);
+    p.w30 = *(const float*)(a + 0x30), p.f34 = RpD(a + 0x34), p.empty = RpP(a + 0x24) == a + 0x24;
+    p.child = a != fp, p.z = p.child ? *(const float*)(fp + 0x10) : 0.f;
+    p.has = 1;
+}
+// the copy takes the live inputs (same shape: class, level count, child list empty or not); false = not patchable
+static bool RpRemPatchIn(const RpRemPatch& p, u8* fp, DWORD lvl) {
+    u8* a = p.has ? (u8*)RpBoxFp(fp) : NULL;
+    if (!a || (a != fp) != (p.child != 0) || lvl >= RpLevels(a) || !RpP(a + 0x38) || (RpP(a + 0x24) == a + 0x24) != (p.empty != 0)) return false;
+    memcpy(RpP(a + 0x38) + lvl * 0x24 + 0x10, p.box, 16);
+    *(float*)(a + 0x30) = p.w30;
+    *(DWORD*)(a + 0x34) = (RpD(a + 0x34) & ~0x2000000u) | (p.f34 & 0x2000000u);
+    if (p.child) *(float*)(fp + 0x10) = p.z;
+    return true;
+}
 static RpRemLive* RpRemLiveTake(u8* q, DWORD lo, DWORD hi) {
     RpRemLive t;
     t.n = 0;
@@ -1705,6 +1738,7 @@ static RpRemLive* RpRemLiveTake(u8* q, DWORD lo, DWORD hi) {
                 const float* r = ((RpBoundsFn)(uintptr_t)RpD(RpP(fp) + 0x2C))(fp, NULL, e.b, f[0x10], 0.0f);
                 if (r != e.b) { if (!r) continue; memcpy(e.b, r, sizeof(e.b)); }
                 e.cls = RpD(fp), e.lo = RpD(fp + 0x14), e.hi = RpD(fp + 0x18), e.lvl = f[0x10];
+                RpRemPatchTake(e.p, fp, e.lvl);
                 t.n++;
             }
         }
@@ -1813,12 +1847,26 @@ static volatile bool g_rpCutDeferred;  // the last cut was deferred (sim; PcCutF
 static LONG g_rpCutDeferN;
 // 0.35.20 (docs/94 §22.23): the cut's own split, logged every 5 min (the "lots (replay)" share of the snap cut split). Each
 // step's time runs from the previous mark; log only, no counters (sim thread)
-enum { RC_PRE, RC_LIVE, RC_NOQ, RC_SIG, RC_EPOCH, RC_REBASE, RC_DEFER, RC_EXN, RC_SYNC, RC_AUDIT, RC_N };
+enum { RC_PRE, RC_LIVE, RC_NOQ, RC_SIG, RC_EPOCH, RC_REBASE, RC_DEFER, RC_EXN, RC_SYNC, RC_AUDIT, RC_QUIET, RC_N };
 static const char* const kRcName[RC_N] = {"pre", "live lots", "records/noq", "signatures", "epoch builds", "rebases", "deferred",
-                                          "ex nodes", "sync", "audit"};
+                                          "ex nodes", "sync", "audit", "quiet reused"};
 static LONGLONG g_rcTicks[RC_N], g_rcT;
-static LONG g_rcN[RC_N], g_rcCuts, g_rcQuiet, g_rcLots;
+static LONG g_rcN[RC_N], g_rcCuts, g_rcQuiet, g_rcLots, g_rcLateScans, g_rcLateLots;
+static LONG64 g_rcCy, g_rcCyReb;  // thread CPU cycles of the replay cut and of its rebases in this window (0.35.21)
 static ULONGLONG g_rcAt;
+
+// 0.35.21 (docs/94 §22.24.3, I-94-485): quiet-cut reuse, [RouteSnap] ReplayQuietMs (0 = off, the default). A cut with no ring
+// record, no recorded routing write (g_spWrites) and no routing IC (g_spIcN) since the last full cut, no force / shell /
+// unknown / Q-less / bad-Q note pending and no audit due skips the live lot walk and the signature scan: the clone at the
+// previous position is the live state as far as every hook knows. The signature scan is the only catch for node changes no
+// hook sees (BP 0303: 58 signature rebases in ~12 min), so a full cut still runs once ReplayQuietMs passed since the last one;
+// a change no hook saw waits at most that long. The split line counts the full scans after reuses and the lots they rebased
+// by signature (the exposure)
+static DWORD g_rpQuietMs;
+static LONG g_rpQW, g_rpQIc, g_rpQSkipped;
+static bool g_rpQOk;  // the last cut was a full one that published SYNC (not deferred, no rebuild)
+static ULONGLONG g_rpQFullAt;
+static DWORD g_rpQLots, g_rpQExN;  // that cut's live lot count (minus left-out lots) and left-out map entries
 static void RcMark(int step, bool count = true) {
     LARGE_INTEGER t;
     QueryPerformanceCounter(&t);
@@ -1832,7 +1880,7 @@ static void RcLog() {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     const double ms = (double)(now - g_rcAt);
-    char line[640];
+    char line[1024];
     int at = _snprintf_s(line, sizeof(line), _TRUNCATE, "snap replay cut split, last %.0f s, %ld cuts (%ld quiet: no record since the last cut), %.1f lots/cut:",
                          ms / 1000, g_rcCuts, g_rcQuiet, g_rcCuts ? (double)g_rcLots / g_rcCuts : 0.0);
     for (int i = 0; i < RC_N && at > 0; i++) {
@@ -1840,9 +1888,13 @@ static void RcLog() {
                                   g_rcTicks[i] * 1000.0 / f.QuadPart / ms * 1000.0);
         at = w < 0 ? -1 : at + w;
     }
+    if (at > 0)
+        _snprintf_s(line + at, sizeof(line) - at, _TRUNCATE, "; thread CPU (2.3 GHz nominal) replay cut %.2f, rebases %.2f cyc-ms/s; "
+                    "ReplayQuietMs %lu: full scans after a reuse %ld, lots they rebased by signature %ld", CycMsPerS(g_rcCy, ms / 1000),
+                    CycMsPerS(g_rcCyReb, ms / 1000), g_rpQuietMs, g_rcLateScans, g_rcLateLots);
     Log("%s", line);
     memset(g_rcTicks, 0, sizeof(g_rcTicks)), memset(g_rcN, 0, sizeof(g_rcN));
-    g_rcCuts = g_rcQuiet = g_rcLots = 0;
+    g_rcCuts = g_rcQuiet = g_rcLots = g_rcLateScans = g_rcLateLots = 0, g_rcCy = g_rcCyReb = 0;
     g_rcAt = now;
 }
 static void RpCutBody(const u8* world);
@@ -1857,12 +1909,31 @@ static void RpCut(const u8* world) {
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     g_rcT = t0.QuadPart;
+    const LONG64 cy0 = CycNow();
     g_rcCuts++, g_rcQuiet += g_rpHead == g_rpPub;
     __try { RpCutBody(world); } __finally { if (!nested && g_rpOpTid == me) RpOpLeave(0); }  // a fault unwinding through here must not keep the set
+    g_rcCy += CycNow() - cy0;
     RcLog();
+}
+static bool RpQuietCut(const u8* world, bool qok, LONG w, LONG ic) {
+    if (!g_rpQuietMs || !qok || w != g_rpQW || ic != g_rpQIc || g_rpHead != g_rpPub) return false;
+    if (GetTickCount64() - g_rpQFullAt >= g_rpQuietMs) return false;
+    if (g_rpAuditEvery && (ts3native_counters.spCuts + 1) % (LONG)g_rpAuditEvery == 0) return false;  // an audit hashes live lots
+    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+    const bool q = !g_rpNForce && !g_rpForceAll && !g_rpNShellF && !g_rpNUnk && !g_rpUnkAll && !g_rpNNoQ && !g_rpNoQAll && !g_rpNBadQ;
+    InterlockedExchange(&g_rpRingLock, 0);
+    if (!q) return false;
+    const u8* M = RpP(RpP(world + 0x95C) + 0x24);
+    RpSyncRec* sy = (RpSyncRec*)RpAlloc(sizeof(RpSyncRec));  // a SYNC per cut as before: each P4 cut keeps its own position
+    if (sy) { sy->mapN = RpD(M + 8), sy->mapCount = RpD(M + 0xC) - g_rpQExN, sy->lots = g_rpQLots; RpPush(RP_SYNC, 0, 0, 0, sy); }
+    g_rpQOk = true, g_rpQSkipped++;
+    RcMark(RC_QUIET);
+    return true;
 }
 static void RpCutBody(const u8* world) {
     Ts3nCounters& k = ts3native_counters;
+    const bool qok = g_rpQOk;
+    g_rpQOk = false;  // set again only by a full cut that published its SYNC, or a reuse
     if (g_rpBytes > g_rpCapBytes) {
         g_rpOn = 0;
         k.rpCapOff = 1;
@@ -1889,6 +1960,9 @@ static void RpCutBody(const u8* world) {
 // a rebuild in the cut: the time so far goes to `step`, the build to RC_EPOCH
 #define RC_REBUILD(step) { RcMark(step); RP_REBUILD(world); RcMark(RC_EPOCH); goto publish; }
     {
+        const LONG qw = g_spWrites, qic = g_spIcN;  // +0x918 held: no recorded write lands during this cut
+        if (RpQuietCut(world, qok, qw, qic)) goto publish;
+        g_rpQW = qw, g_rpQIc = qic;
         RcMark(RC_PRE);
         const u8* P = RpP(world + 0x95C);
         const int n = RpLiveLots(P, g_rpLive, kRpMaxLots);
@@ -2010,10 +2084,13 @@ static void RpCutBody(const u8* world) {
         if (need) {
             LARGE_INTEGER t0;
             QueryPerformanceCounter(&t0);
+            const LONG64 cy0 = CycNow();
             RpMirrorSet(g_rpLive, n);  // first: the batch's map order names Qs of the lots as they are now
             // op: private pools, taken above; the push too (a full ring frees the batch here)
             RpBatch* b = RpRebase(world, set, ns, gone, ng, unk, nUnk, exLive, shl, nsh);
             const LONG us = UsSince(t0);
+            const LONG64 cy = CycNow() - cy0;
+            g_cyRebase += cy, g_rcCyReb += cy;
             k.rpRebaseUs += us;
             Max(&k.rpRebaseMaxUs, us);
             RpRebaseSplit(ns + ng, nsh, ns || ng || nUnk, us);
@@ -2042,10 +2119,13 @@ static void RpCutBody(const u8* world) {
         RpTabFree(exLive);
         RpSyncRec* sy = (RpSyncRec*)RpAlloc(sizeof(RpSyncRec));
         if (sy) { sy->mapN = RpD(M + 8), sy->mapCount = RpD(M + 0xC) - exNodes, sy->lots = (DWORD)(n - nExLive); RpPush(RP_SYNC, 0, 0, 0, sy); }
+        g_rpQOk = true, g_rpQFullAt = GetTickCount64(), g_rpQLots = (DWORD)(n - nExLive), g_rpQExN = exNodes;
+        if (g_rpQSkipped) g_rcLateScans++, g_rcLateLots += k.rpRebaseWhy[2] - why0[2], g_rpQSkipped = 0;
         RcMark(RC_SYNC);
         if (g_rpAuditEvery && (k.spCuts + 1) % (LONG)g_rpAuditEvery == 0 && n > 0) {
             LARGE_INTEGER t0;
             QueryPerformanceCounter(&t0);
+            const LONG64 cy0 = CycNow();
             RpAuditRec* a = (RpAuditRec*)RpAlloc(sizeof(RpAuditRec));
             if (a && (a->keys = (u64*)RpAlloc(n * 8)) && (a->hash = (u64*)RpAlloc(n * 8)) && (a->ents = (DWORD*)RpAlloc(n * 4))) {
                 a->n = 0, a->nAll = n - nExLive;
@@ -2064,6 +2144,7 @@ static void RpCutBody(const u8* world) {
                 RpPush(RP_AUDIT, 0, 0, 0, a);
             } else RpAuditFree(a);
             const LONG us = UsSince(t0);
+            g_cyRpAudit += CycNow() - cy0;
             k.rpAuditUs += us;
             Max(&k.rpAuditMaxUs, us);
             RcMark(RC_AUDIT);
@@ -2092,6 +2173,32 @@ static RpLot* RpFindQ(RpClone* c, DWORD liveQ, u8** q) {
 static RpLot* RpFindLot(RpClone* c, u64 key) {
     for (int i = 0; i < c->nLots; i++) if (c->lots[i].key == key) return &c->lots[i];
     return NULL;
+}
+// 0.35.21 (docs/94 §22.24.2): the lots of a clone footprint, for a W6b (Footprint_EnsureAllPolygons, ecx = the footprint) in a
+// clone run, which made every release rebase all lots (BP 0303: 2 force-all batches, ~180 ms each). The clone map's nodes with
+// the footprint's key whose FME holds it name its Qs (lot id Q+0x18/+0x1C). Worker, g_rpUse held (the clone is stable).
+// 0 = not found (a live footprint, or an FME without a Q): the caller keeps the all-lot rebase
+static int RpCloneFpLots(const u8* fp, u64* out, int cap) {
+    const RpClone* c = g_rpClone;
+    int n = 0;
+    __try {
+        u64 key;
+        if (!c || !c->m || !fp || !RpFpKey(fp, &key)) return 0;
+        const DWORD nb = RpD(c->m + 8);
+        const DWORD* bk = (const DWORD*)RpP(c->m + 4);
+        if (nb <= 1 || !bk) return 0;
+        for (const u8* nd = (const u8*)(uintptr_t)bk[(DWORD)key % nb]; nd; nd = RpP(nd + 0x10)) {
+            const u8* f = RpP(nd + 8);
+            if (RpD(nd) != (DWORD)key || RpD(nd + 4) != (DWORD)(key >> 32) || !f || RpP(f + 8) != fp) continue;
+            const u8* q = RpP(f + 0xC);
+            if (!q) return 0;
+            const u64 lot = ((u64)RpD(q + 0x1C) << 32) | RpD(q + 0x18);
+            int i = 0;
+            while (i < n && out[i] != lot) i++;
+            if (i == n) { if (n == cap) return 0; out[n++] = lot; }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+    return n;
 }
 // the clone footprint for a live one: the one FMEs still hold, else the record's copy (registered)
 static void RpRepin(RpClone* c, u8* old, u8* fresh);
@@ -2553,16 +2660,34 @@ static LONG g_rpRemFlat;  // replayed removes that kept leaves (selftest)
 // 0.35.18 (I-94-478): a non-flat copy answer that differs from the live one the REM record carries may miss the Q's rect
 // where live's reached it (the IP lot 0x08F300536B484DF0 Q 1 shape with no "keeps leaves" line): the lot is forced as well
 static LONG g_rpRemDiff;  // replayed removes whose copy bounds differ from live's (selftest)
-static bool RpRemDiff(const RpRemLive* lv, const u8* fp, const u8* f, const float* r, const u8* q) {
+static LONG g_rpRemPatched;  // of those, copies patched to live's answer (no rebase; 0.35.21)
+static LONG g_rpRemPatchLog;
+static bool RpRemDiff(const RpRemLive* lv, u8* fp, const u8* f, const float* r, const u8* q) {
     for (int i = 0; lv && i < lv->n; i++) {
         const RpRemLiveE& e = lv->e[i];
         if (e.cls != RpD(fp) || e.lo != RpD(fp + 0x14) || e.hi != RpD(fp + 0x18) || e.lvl != f[0x10]) continue;
         if (!memcmp(e.b, r, sizeof(e.b))) return false;
+        float c0[4];
+        memcpy(c0, r, sizeof(c0));
+        if (RpRemPatchIn(e.p, fp, e.lvl)) {  // 0.35.21: the live inputs into the copy, asked again
+            float b[4] = {};
+            const float* r2 = ((RpBoundsFn)(uintptr_t)RpD(RpP(fp) + 0x2C))(fp, NULL, b, f[0x10], 0.0f);
+            if (r2 && !memcmp(e.b, r2, sizeof(e.b))) {
+                const LONG n = InterlockedIncrement(&g_rpRemPatched);
+                if (n <= 8 || !(n & (n - 1)))
+                    Log("snap replay: replayed remove on Q 0x%08lX: footprint 0x%08lX%08lX class 0x%08lX level %lu: copy bounds %.3f %.3f "
+                        "%.3f %.3f patched to live %.3f %.3f %.3f %.3f (%s inputs; %ld so far)", (DWORD)(uintptr_t)q, e.hi, e.lo, e.cls,
+                        e.lvl, c0[0], c0[1], c0[2], c0[3], e.b[0], e.b[1], e.b[2], e.b[3], e.p.child ? "child z + parent box" : "box", n);
+                return false;
+            }
+        } else if (e.p.has && InterlockedIncrement(&g_rpRemPatchLog) <= 8)
+            Log("snap replay: copy bounds not patchable (child list %s in live, other shape in the copy): footprint 0x%08lX%08lX class 0x%08lX",
+                e.p.empty ? "empty" : "not empty", e.hi, e.lo, e.cls);
         const LONG n = InterlockedIncrement(&g_rpRemDiff);
         if (n <= 8 || !(n & (n - 1)))  // first 8, then at powers of two (a high rate stays visible)
             Log("snap replay: replayed remove on Q 0x%08lX: footprint 0x%08lX%08lX class 0x%08lX level %lu, FME +0x10 0x%08lX: "
                 "copy bounds %.3f %.3f %.3f %.3f, live %.3f %.3f %.3f %.3f (%ld so far)", (DWORD)(uintptr_t)q, e.hi, e.lo, e.cls,
-                e.lvl, RpD(f + 0x10), r[0], r[1], r[2], r[3], e.b[0], e.b[1], e.b[2], e.b[3], n);
+                e.lvl, RpD(f + 0x10), c0[0], c0[1], c0[2], c0[3], e.b[0], e.b[1], e.b[2], e.b[3], n);
         return true;
     }
     return false;
@@ -2834,7 +2959,9 @@ static void RpTypeTime(DWORD type, LONG us) {
     g_rpTypeUs[type] += us, g_rpTypeN[type]++;
     if (us > g_rpTypeMax[type]) g_rpTypeMax[type] = us;
     const ULONGLONG now = GetTickCount64();
-    if (!g_rpTypeAt) g_rpTypeAt = now;
+    static LONG s_apUs0;
+    static LONG64 s_apCy0;
+    if (!g_rpTypeAt) g_rpTypeAt = now, s_apUs0 = ts3native_counters.rpApplyUs, s_apCy0 = g_cyApply;
     if (now - g_rpTypeAt < 300000) return;
     static const char* const kName[RP_NTYPES + 1] = {"noq", "ins", "rem", "stale", "lots", "epoch", "audit", "sync", "grave"};
     char buf[640];
@@ -2842,7 +2969,10 @@ static void RpTypeTime(DWORD type, LONG us) {
     for (int i = 0; i <= RP_NTYPES && o < 560; i++)
         if (g_rpTypeN[i]) o += sprintf_s(buf + o, sizeof(buf) - o, " %s %lld ms (%ld, max %ld us);", kName[i], g_rpTypeUs[i] / 1000, g_rpTypeN[i], g_rpTypeMax[i]);
     buf[o] = 0;
-    Log("snap replay: consumer time under the routing lock by record, last %lu s:%s", (DWORD)((now - g_rpTypeAt) / 1000), buf);
+    const double s = (now - g_rpTypeAt) / 1000.0;  // 0.35.21: the holds (closed before this record's) in wall ms/s and thread CPU
+    Log("snap replay: consumer time under the routing lock by record, last %lu s:%s holds: wall %.2f ms/s, thread CPU (2.3 GHz nominal) "
+        "%.2f cyc-ms/s", (DWORD)s, buf, (ts3native_counters.rpApplyUs - s_apUs0) / 1000.0 / s, CycMsPerS(g_cyApply - s_apCy0, s));
+    s_apUs0 = ts3native_counters.rpApplyUs, s_apCy0 = g_cyApply;
     memset(g_rpTypeUs, 0, sizeof(g_rpTypeUs)), memset(g_rpTypeN, 0, sizeof(g_rpTypeN)), memset(g_rpTypeMax, 0, sizeof(g_rpTypeMax));
     g_rpTypeAt = now;
 }
@@ -2899,6 +3029,7 @@ static bool RpDrainBody(bool lock) {
         }
         k.rpLockWaitUs += UsSince(tw);
         QueryPerformanceCounter(&t0);
+        const LONG64 cy0 = CycNow();
         const RpRec* audit = NULL;
         __try {
             if (g_rpClone && world && PlMoved(g_rpClone->seen, RpP(world + 0x95C))) {  // the game's pools were recreated (§16.6)
@@ -2940,6 +3071,7 @@ static bool RpDrainBody(bool lock) {
             k.rpReady &= ~2;
         }
         const LONG us = UsSince(t0);
+        g_cyApply += CycNow() - cy0;  // consumer thread only
         k.rpApplyUs += us;
         Max(&k.rpApplyMaxUs, us);
         RpOpLeave(op);
@@ -2997,6 +3129,7 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpCapBytes = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ReplayCapMB", 128, ini), 16, 512) << 20;
     g_rpLogMis = g_spLogMis;
     g_rpPrebuild = GetPrivateProfileIntW(L"RouteSnap", L"Prebuild", 0, ini) != 0;
+    g_rpQuietMs = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ReplayQuietMs", 0, ini), 0, 2000);
     g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!g_rpRing || !g_rpEvent) { Log("SKIP route snapshot replay: no ring"); return false; }
@@ -3008,7 +3141,7 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_spLot = &kSpLotReplay;
     g_rpOn = 1;
     k.rpReady = 1 | 4;
-    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d",
-        kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0);
+    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu",
+        kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs);
     return true;
 }

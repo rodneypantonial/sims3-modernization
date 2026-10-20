@@ -930,10 +930,44 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
     return why;
 }
 
+// 0.35.21 (docs/94 §22.24.1, I-94-484): after a lazy stop (P4LazyKeep) the unwind skipped the unpins and iteration ends of the
+// frames above the stop, so clone Qs can keep +0x48 > 0; the consumer's next apply on such a Q would defer into the LIVE
+// pending maps (the clone P's +0x30 / +0x3C are live, see PcDeferStop). Cleared here (g_rpUse held: nobody else touches
+// the clone) and their lots go to the dirty list with the run's own (rebased at the next cut). Returns the dirty count, -1 = all
+static volatile LONG g_pcLazyKeep, g_pcLazyPins;  // log only (no counter change)
+static int PcLazyPins(unsigned __int64* lots, int n, int cap) {
+    RpClone* c = g_rpClone;
+    for (int i = 0; c && i < c->nLots; i++) {
+        bool hit = c->lots[i].node && PcPortalPending(RpGraph(c->lots[i].node));
+        for (int j = 0; j < c->lots[i].nQ; j++) {
+            u8* q = c->lots[i].q[j];
+            if (q && *(LONG*)(q + 0x48)) *(LONG*)(q + 0x48) = 0, hit = true, InterlockedIncrement(&g_pcLazyPins);
+        }
+        if (!hit || n < 0) continue;
+        int j = 0;
+        while (j < n && lots[j] != c->lots[i].key) j++;
+        if (j == n) { if (n < cap) lots[n++] = c->lots[i].key; else n = -1; }
+    }
+    return n;
+}
 static void PcRelease(const P4Clone* cl, LONG flags, const unsigned __int64* dirty, int nDirty) {
     Ts3nCounters& k = ts3native_counters;
     PcWork& w = g_pcWork;
     if (!w.held) return;
+    unsigned __int64 lazy[64];
+    if (flags & P4REL_LAZY) {
+        const int n0 = nDirty < 0 ? -1 : nDirty < 64 ? nDirty : -1;
+        if (n0 > 0) memcpy(lazy, dirty, n0 * sizeof(lazy[0]));
+        nDirty = PcLazyPins(lazy, n0, 64), dirty = lazy;
+        if (!nDirty) nDirty = -1;  // shortcut: a keep-stop always names its lot; none = something unexpected, rebase all
+        const LONG n = InterlockedIncrement(&g_pcLazyKeep);
+        LONG p = 1;
+        while (p < n && p < 100000000) p *= 10;
+        if (p == n) Log("P4: lazy stop released without a clone rebuild: %d lot(s) rebased at the next cut (%s), %ld so far, %ld pins cleared",
+                        nDirty < 0 ? -1 : nDirty, nDirty < 0 ? "all" : "dirty list", n, g_pcLazyPins);
+        flags |= P4REL_WRAP;  // the A* object and W' are dropped below (the stopped search left them mid-plan)
+        PcWpDrop(w);
+    }
     // lots the clone run wrote: rebased from live at the next cut (their clone copy is no longer the live one)
     if (nDirty || (flags & P4REL_DISCARD)) {
         while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
@@ -972,7 +1006,12 @@ static void PcDeferStop(const void* q) {
     if (!t_snapRun || !q || *(const LONG*)((const u8*)q + 0x48) <= 0) return;
     if (InterlockedIncrement(&ts3native_counters.pcDeferStop) <= 8)
         Log("P4: quadtree deferral on clone Q %p in a clone run (would write the live pending maps): run stopped", q);
-    P4Lazy();
+    // 0.35.21 (docs/94 §22.24.1): the stop is at the wrapper's entry; its 8 callers write before it only hooked leaves (W3,
+    // W6f, the lot-0 remove), new footprint objects or this Q's lot [verified disassembly], and the unwind leaves this Q's
+    // iteration count +0x48 (PcRelease clears it). So this Q's lot is rebased instead of a clone rebuild
+    const u8* b = (const u8*)q;
+    P4WorkerDirty(true, ((unsigned __int64)*(const DWORD*)(b + 0x1C) << 32) | *(const DWORD*)(b + 0x18));
+    P4LazyKeep();
 }
 static DWORD __fastcall PcQInsHook(void* q, void* edx, void* fp) { PcDeferStop(q); return g_pcQIns(q, edx, fp); }
 static DWORD __fastcall PcQRemHook(void* q, void* edx, DWORD lo, DWORD hi) { PcDeferStop(q); return g_pcQRem(q, edx, lo, hi); }

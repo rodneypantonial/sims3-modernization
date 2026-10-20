@@ -7319,8 +7319,13 @@ static void TestP4DeferStop() {
     assert(DsTry(true, q) == 0 && DsTry(false, q) == 0 && g_dsCalls == 2);  // live (no clone run): passes, even iterated
     t_snapRun = 1;
     g_p4Job.abort = -1;
+    *(DWORD*)(q + 0x18) = 0x1234, *(DWORD*)(q + 0x1C) = 5;
+    g_p4Job.nDirty = 0, g_p4LazyKeep = 0;
     assert(DsTry(true, q) == kP4LazyCode && DsTry(false, q) == kP4LazyCode && g_dsCalls == 2);  // stopped before the original
     assert(k.pcDeferStop == stop0 + 2 && k.snCloneLazy == lazy0 + 2 && g_p4Job.abort == P4_AB_LAZY);
+    // 0.35.21: a keep-stop (P4REL_LAZY at the release), the Q's lot in the run's dirty list once
+    assert(g_p4LazyKeep == 1 && g_p4Job.nDirty == 1 && g_p4Job.dirty[0] == 0x500001234ull);
+    g_p4Job.nDirty = 0, g_p4LazyKeep = 0;
     *(LONG*)(q + 0x48) = 0;  // not iterated: the game writes only the clone Q (flush + apply), passes
     assert(DsTry(true, q) == 0 && DsTry(false, q) == 0 && g_dsCalls == 4 && k.pcDeferStop == stop0 + 2);
     t_snapRun = 0;
@@ -8168,6 +8173,110 @@ static void TestP4Obst() {
     assert(g_rpBytes == bytes0);
 }
 
+// 0.35.21 (docs/94 §22.24, I-94-484): on PcSetup's world (provider registered, every cut audits every lot)
+// (a) the clone-run stop sites: ApplyLotUpdate names its lot and keeps the clone (P4LazyKeep), another world-level writer
+//     stops as before (rebuild); W6b names the clone footprint's lot (no all-lot rebase); W3 names its lot argument
+// (b) a keep release after unhooked clone writes on lot A (built byte, a transform: what 0x630F10 / 0x82B810 write) and a
+//     quadtree pin the unwind left on a lot-B Q: no rebuild, the pin cleared, A and B rebased at the next cut, every lot
+//     audit equal, the same clone acquired again
+// (c) contrast: the same clone write with A missing from the dirty list: the audit finds the lot (the dirty list heals it)
+static const u8* PcCloneFme(const RpLot* l) {  // a clone FME on one of the lot's clone Qs
+    const u8* m = g_rpClone->m;
+    for (DWORD i = 0; i < RpD(m + 8); i++)
+        for (const u8* nd = (const u8*)(uintptr_t)((const DWORD*)RpP(m + 4))[i]; nd; nd = RpP(nd + 0x10)) {
+            const u8* f = RpP(nd + 8);
+            for (int j = 0; f && j < l->nQ; j++) if (l->q[j] && RpP(f + 0xC) == l->q[j] && !RpIsChild(RpP(f + 8))) return f;
+        }
+    return NULL;
+}
+static void TestPcLazyKeep() {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG mode = k.snP4Mode;
+    k.snP4Mode = 1;
+    for (PcCut& h : g_pcCuts) h.pend = 0;
+    g_rpHoldAt = 0;
+    RfCut();
+    RpClone* const cl0 = g_rpClone;
+    assert(cl0 && cl0->nLots >= 3 && !g_rpNeedEpoch && !g_rpBad);
+    RpLot* A = &cl0->lots[0];
+    RpLot* B = &cl0->lots[1];
+    // (a)
+    DWORD stk[64] = {};
+    DWORD* slot = &stk[20];
+    static u8 lotObj[0x50];
+    *(u64*)(lotObj + 0x48) = A->key;
+    slot[1] = (DWORD)(uintptr_t)lotObj;
+    t_snapRun = 1;
+    g_p4Job.abort = -1, g_p4Job.nDirty = 0, g_p4LazyKeep = 0;
+    bool stopped = false;
+    __try { SnEnter(18, slot); } __except (GetExceptionCode() == kP4LazyCode ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) { stopped = true; }
+    assert(stopped && g_p4LazyKeep == 1 && g_p4Job.nDirty == 1 && g_p4Job.dirty[0] == A->key);
+    g_p4Job.nDirty = 0, g_p4LazyKeep = 0, stopped = false;
+    slot[1] = (DWORD)A->key, slot[2] = (DWORD)(A->key >> 32);
+    __try { SnEnter(21, slot); } __except (GetExceptionCode() == kP4LazyCode ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) { stopped = true; }
+    assert(stopped && !g_p4LazyKeep);  // grid remove: not audited, the release still rebuilds
+    g_p4Job.nDirty = 0;
+    const u8* fme = PcCloneFme(B);
+    assert(fme);
+    slot[-2] = RpD(fme + 8);
+    SnEnter(SN_W6B, slot);  // W6b on a clone footprint: its lot, not "every lot"
+    {
+        bool hasB = false;  // the footprint may sit in other lots' Qs too: each named
+        for (int i = 0; i < g_p4Job.nDirty; i++) hasB |= g_p4Job.dirty[i] == B->key;
+        if (!hasB) printf("W6b lots: nDirty %d\n", g_p4Job.nDirty);
+        assert(g_p4Job.nDirty >= 1 && hasB);
+    }
+    slot[-2] = (DWORD)(uintptr_t)lotObj;  // not a clone footprint: every lot, as before
+    SnEnter(SN_W6B, slot);
+    assert(g_p4Job.nDirty == -1);
+    g_p4Job.nDirty = 0;
+    slot[1] = (DWORD)B->key, slot[2] = (DWORD)(B->key >> 32), slot[3] = 0, slot[4] = 1;
+    SnEnter(2, slot);  // W3: its lot argument
+    assert(g_p4Job.nDirty == 1 && g_p4Job.dirty[0] == B->key);
+    t_snapRun = 0;
+    g_p4Job.abort = -1, g_p4Job.nDirty = 0;
+    // (b)
+    const LONG ep0 = k.rpEpochs, mis0 = k.rpMis, au0 = k.rpAudits, disc0 = k.snPcDiscard;
+    AsyncJob a = {};
+    a.kind = 1;
+    P4OnStart(&a);
+    P4Clone ca = {};
+    assert(a.p4Ver && PcAcquire(a.p4Ver, &ca) < 0 && g_rpClone == cl0);
+    u8* ga = RpGraph(A->node);
+    ga[0x8C] ^= 1, ((float*)(ga + 0xA0))[3] += 1.0f;  // unhooked clone writes on lot A before the stop
+    int bq = 0;
+    while (bq < B->nQ && !B->q[bq]) bq++;
+    assert(bq < B->nQ);
+    *(LONG*)(B->q[bq] + 0x48) = 2;  // a pin the unwind left on a lot-B Q
+    const u64 dirtyA = A->key;
+    g_rpNForce = 0, g_rpForceAll = 0;
+    PcRelease(&ca, P4REL_LAZY, &dirtyA, 1);
+    assert(!g_rpNeedEpoch && !g_rpBad && k.snPcDiscard == disc0 && *(LONG*)(B->q[bq] + 0x48) == 0 && !g_rpForceAll);
+    assert(g_rpNForce == 2 && ((g_rpForce[0] == A->key && g_rpForce[1] == B->key) || (g_rpForce[0] == B->key && g_rpForce[1] == A->key)));
+    const LONG rb0 = k.rpRebaseWhy[0];
+    RfCut();
+    assert(k.rpRebaseWhy[0] == rb0 + 2 && k.rpEpochs == ep0 && k.rpMis == mis0 && k.rpAudits > au0 && g_rpClone == cl0);
+    RfCut();
+    P4OnStart(&a);
+    assert(a.p4Ver && PcAcquire(a.p4Ver, &ca) < 0);  // the clone answers again (no rebuild)
+    PcRelease(&ca, 0, NULL, 0);
+    // (c)
+    P4OnStart(&a);
+    assert(a.p4Ver && PcAcquire(a.p4Ver, &ca) < 0);
+    A = &g_rpClone->lots[0];
+    RpGraph(A->node)[0x8C] ^= 1;
+    const u64 other = g_rpClone->lots[2].key;
+    PcRelease(&ca, P4REL_LAZY, &other, 1);
+    RfCut();
+    assert(k.rpMis > mis0);  // the audit sees a clone write the dirty list missed
+    RfCut();  // the mismatch rebuilds the clone
+    RfCut();
+    k.snP4Mode = mode;
+    printf("P4 0.35.21 lazy keep: ApplyLotUpdate / deferral stops name their lot and keep the clone, W6b and W3 name theirs; a keep "
+           "release rebased the dirty lot and a pinned one (pin cleared), no rebuild, audits equal (%ld); a write outside the list is "
+           "found by the audit\n", k.rpAudits - au0);
+}
+
 static void TestP4() {
     Ts3nCounters& k = ts3native_counters;
     // T1-T4 on dummies: bytes checked first (all or nothing), then each thunk by thread state
@@ -8578,6 +8687,7 @@ static void TestP4() {
         g_rpHoldAt = 0;
         TestPcTwoSlots(list, s, g, opts);
         TestPcThreaded(list, s, g, opts);
+        TestPcLazyKeep();
         RfTeardown();
         g_p4Variant = 0;
         g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
@@ -9115,6 +9225,145 @@ static void TestReplaySigMix() {
            "20 hook-less node changes rebased at the next cut, audits equal\n", diff, same);
 }
 
+// 0.35.21 (docs/94 §22.24.3, I-94-485): ReplayQuietMs. Cuts with nothing recorded reuse the clone position (a SYNC each, no
+// signature scan); a recorded write or a routing IC makes the next cut full; a hook-less node change waits for the next full
+// scan (ReplayQuietMs after the last one), which rebases it and counts it as a late catch; audits stay equal
+static void TestReplayQuiet() {
+    Ts3nCounters& k = ts3native_counters;
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    RfSetup(9);
+    RfCut();
+    g_rpAuditEvery = 0;
+    g_rpQuietMs = 250;
+    RfCut();  // the first full cut with reuse on
+    const LONG q0 = g_rcN[RC_QUIET], ep0 = k.rpEpochs, mis0 = k.rpMis;
+    for (int i = 0; i < 5; i++) {
+        const DWORD pub = g_rpPub;
+        RfCut();
+        assert(g_rpPub != pub);  // a SYNC per cut: each P4 cut keeps its own position
+    }
+    assert(g_rcN[RC_QUIET] == q0 + 5);
+    RfIns(RfQOf(0, 0), g_rf.fps[3], 0, true);  // a recorded write: full
+    RfCut();
+    assert(g_rcN[RC_QUIET] == q0 + 5);
+    RfCut();
+    assert(g_rcN[RC_QUIET] == q0 + 6);
+    SpIcNote(5);  // a routing IC (a portal change no leaf records): full
+    RfCut();
+    assert(g_rcN[RC_QUIET] == q0 + 6);
+    const LONG w2 = k.rpRebaseWhy[2], ls = g_rcLateScans, ll = g_rcLateLots;
+    ((float*)(g_rf.lots[1] + 0x10 + 0xA0))[2] += 1.0f;  // hook-less: waits for the full scan
+    RfCut();
+    assert(g_rcN[RC_QUIET] == q0 + 7 && k.rpRebaseWhy[2] == w2);
+    g_rpQFullAt -= 1000;  // ReplayQuietMs passed
+    RfCut();
+    assert(g_rcN[RC_QUIET] == q0 + 7 && k.rpRebaseWhy[2] == w2 + 1 && g_rcLateScans == ls + 1 && g_rcLateLots == ll + 1);
+    g_rpAuditEvery = 1;  // an audit cut is always full
+    RfCut();
+    assert(g_rcN[RC_QUIET] == q0 + 7 && k.rpMis == mis0 && k.rpEpochs == ep0 && k.rpAudits > 0);
+    g_rpQuietMs = 0;
+    RfTeardown();
+    g_rtSimTidSlot = savedSim;
+    printf("replay quiet cuts (ReplayQuietMs): 7 reused with a SYNC each, a recorded write and a routing IC force a full cut, a hook-less "
+           "change rebased at the next full scan (counted late), audits equal\n");
+}
+
+// 0.35.21 (docs/94 §22.24.5): REM bounds patch. Stand-ins with the logic of the level-box answer 0x80EF80 (box of the level
+// entry, widened by +0x30 when +0x34 bit 0x2000000 and the child list is empty, else by z) and the child's 0x806C50 (its parent's
+// answer with z = the child's +0x10). The IP shapes: a child copy whose +0x10 is stale (copy widened by 2.0 more than live), a
+// box drift of 0.001 (an unrecorded transform), and a copy parent whose child list is empty while live's is not (not patchable)
+static float* __fastcall StLevelBox(u8* fp, void*, float* out, DWORD lvl, float z) {
+    const float* e = (const float*)(*(u8**)(fp + 0x38) + lvl * 0x24 + 0x10);
+    const float w = (*(DWORD*)(fp + 0x34) & 0x2000000) ? (*(u8**)(fp + 0x24) == fp + 0x24 ? *(float*)(fp + 0x30) : z) : 0.f;
+    out[0] = e[0] - w, out[1] = e[1] - w, out[2] = e[2] + w, out[3] = e[3] + w;
+    return out;
+}
+static float* __fastcall StChildBox(u8* fp, void*, float* out, DWORD lvl, float) {
+    u8* par = *(u8**)(fp + 0xC);
+    return ((RpBoundsFn)(uintptr_t)RpD(RpP(par) + 0x2C))(par, NULL, out, lvl, *(float*)(fp + 0x10));
+}
+static void TestRemPatch() {
+    static DWORD parVt[0x48 / 4], kidVt[0x48 / 4];
+    parVt[0] = kidVt[0] = (DWORD)(uintptr_t)RfLevels1;
+    parVt[0x2C / 4] = (DWORD)(uintptr_t)StLevelBox, kidVt[0x2C / 4] = (DWORD)(uintptr_t)StChildBox;
+    RpCls cls[2] = {{(DWORD)(uintptr_t)parVt, 0x44, 1, 0}, {(DWORD)(uintptr_t)kidVt, 0x28, 0, 1}};
+    const RpCls* savedCls = g_rpCls;
+    const int savedN = g_rpNCls;
+    const DWORD savedBox = g_rpLevelBox;
+    g_rpCls = cls, g_rpNCls = 2, g_rpLevelBox = (DWORD)(uintptr_t)StLevelBox;
+    struct Fp { u8 b[0x50]; u8 lvl[0x24]; u8 node[16]; };
+    static Fp lp, cp, lk, ck;  // live parent / copy parent / live child / copy child
+    auto mk = [](Fp& p, Fp& k, bool listed, float z, float x0) {
+        memset(&p, 0, sizeof(p)), memset(&k, 0, sizeof(k));
+        *(DWORD*)p.b = (DWORD)(uintptr_t)parVt, *(DWORD*)k.b = (DWORD)(uintptr_t)kidVt;
+        *(u8**)(p.b + 0x38) = p.lvl, p.lvl[0x20] = 1;
+        float* bx = (float*)(p.lvl + 0x10);
+        bx[0] = x0, bx[1] = 4.f, bx[2] = 25.f, bx[3] = 35.f;
+        *(float*)(p.b + 0x30) = 2.f, *(DWORD*)(p.b + 0x34) = 0x2000000;
+        *(u8**)(k.b + 0xC) = p.b, *(float*)(k.b + 0x10) = z, *(DWORD*)(k.b + 0x14) = 0x78;
+        *(DWORD*)(p.b + 0x14) = 0x99;
+        if (listed) {  // list head {next, prev}; node {next, prev, footprint}
+            *(u8**)p.node = p.b + 0x24, *(u8**)(p.node + 4) = p.b + 0x24, *(u8**)(p.node + 8) = k.b;
+            *(u8**)(p.b + 0x24) = *(u8**)(p.b + 0x28) = p.node;
+        } else *(u8**)(p.b + 0x24) = *(u8**)(p.b + 0x28) = p.b + 0x24;
+    };
+    u8 fme[0x14] = {};
+    *(DWORD*)(fme + 0x10) = 0x200;
+    const LONG pt0 = g_rpRemPatched, d0 = g_rpRemDiff;
+    auto run = [&](u8* liveFp, u8* copyFp) {  // the REM record from live, then the replay's compare on the copy
+        RpRemLive lv = {};
+        RpRemLiveE& e = lv.e[lv.n++];
+        float* r = ((RpBoundsFn)(uintptr_t)RpD(RpP(liveFp) + 0x2C))(liveFp, NULL, e.b, 0, 0.f);
+        memcpy(e.b, r, 16);
+        e.cls = RpD(liveFp), e.lo = RpD(liveFp + 0x14), e.hi = RpD(liveFp + 0x18), e.lvl = 0;
+        RpRemPatchTake(e.p, liveFp, 0);
+        float b[4];
+        const float* rc = ((RpBoundsFn)(uintptr_t)RpD(RpP(copyFp) + 0x2C))(copyFp, NULL, b, 0, 0.f);
+        const bool differ = memcmp(e.b, rc, 16) != 0;
+        const bool force = differ && RpRemDiff(&lv, copyFp, fme, rc, NULL);
+        return differ ? (force ? 2 : 1) : 0;
+    };
+    mk(lp, lk, true, 0.f, 2.1f), mk(cp, ck, true, 2.f, 2.1f);  // (1) the child's +0x10: copy 2.0, live 0.0
+    assert(run(lk.b, ck.b) == 1 && *(float*)(ck.b + 0x10) == 0.f && g_rpRemPatched == pt0 + 1 && g_rpRemDiff == d0);
+    mk(lp, lk, true, 0.f, 5.634f), mk(cp, ck, true, 0.f, 5.633f);  // (2) a box drift on the parent itself (as 0xFEB848)
+    assert(run(lp.b, cp.b) == 1 && ((float*)(cp.lvl + 0x10))[0] == 5.634f && g_rpRemPatched == pt0 + 2);
+    mk(lp, lk, true, 0.f, 2.1f), mk(cp, ck, false, 0.f, 2.1f);  // (3) copy parent's list empty, live's not: forced
+    assert(run(lk.b, ck.b) == 2 && g_rpRemPatched == pt0 + 2 && g_rpRemDiff == d0 + 1);
+    mk(lp, lk, true, 0.f, 2.1f), mk(cp, ck, true, 0.f, 2.1f);  // (4) equal: nothing to do
+    assert(run(lk.b, ck.b) == 0);
+    g_rpCls = savedCls, g_rpNCls = savedN, g_rpLevelBox = savedBox;
+    puts("replay REM bounds patch (0.35.21): a stale child +0x10 and a drifted level box are patched to live's answer (no rebase); "
+         "a copy parent with another child-list state is still forced");
+}
+
+// 0.35.21 (docs/94 §22.24.4): thread CPU cycles -> cycle-ms/s at the nominal 2.3 GHz; the read itself is cheap enough per
+// section, and a busy section counts cycles at a plausible rate (a preempted thread counts fewer, never more)
+static void TestCycles() {
+    assert(fabs(CycMsPerS(2300000, 1.0) - 1.0) < 1e-9);                 // 2.3 M cycles in 1 s = 1 cyc-ms/s
+    assert(fabs(CycMsPerS((LONG64)(2.3e9 * 0.005 * 300), 300.0) - 5.0) < 1e-6);  // the stage-1 budget over a 5-min window
+    assert(CycMsPerS(12345, 0.0) == 0.0 && CycMsPerS(0, 10.0) == 0.0);
+    LARGE_INTEGER f, t0, t1;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t0);
+    const LONG64 c0 = CycNow();
+    for (int i = 0; i < 100000; i++) (void)CycNow();
+    const LONG64 c1 = CycNow();
+    QueryPerformanceCounter(&t1);
+    const double readNs = (t1.QuadPart - t0.QuadPart) * 1e9 / f.QuadPart / 100000;
+    volatile DWORD x = 1;
+    QueryPerformanceCounter(&t0);
+    const LONG64 b0 = CycNow();
+    do { for (int i = 0; i < 100000; i++) x = x * 1664525u + 1013904223u; QueryPerformanceCounter(&t1); } while ((t1.QuadPart - t0.QuadPart) * 1000 < f.QuadPart * 20);
+    const LONG64 b1 = CycNow();
+    const double secs = (t1.QuadPart - t0.QuadPart) / (double)f.QuadPart, hz = (b1 - b0) / secs;
+    assert(c1 > c0 && b1 > b0 && hz > 1e8 && hz < 1e10);
+    printf("thread cycles: read %.0f ns each, a 20 ms busy loop counted %.2f GHz (cycle-ms/s use 2.3 GHz nominal: %.1f vs %.1f wall ms)\n",
+           readNs, hz / 1e9, CycMsPerS(b1 - b0, 1.0), secs * 1000);
+}
+
 int main() {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
@@ -9181,6 +9430,9 @@ int main() {
     TestRouteSnapP1b();
     TestSnapReplay();
     TestReplaySigMix();
+    TestReplayQuiet();
+    TestRemPatch();
+    TestCycles();
     TestReplayLongRun();
     TestPools();
     TestJobQueue();
