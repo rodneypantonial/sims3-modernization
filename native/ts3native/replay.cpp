@@ -2364,7 +2364,10 @@ static bool RpRemFlat(RpClone* c, const u8* q, DWORD lo, DWORD hi) {
         for (const u8* nd = (const u8*)(uintptr_t)bk[klo % nb]; nd; nd = RpP(nd + 0x10)) {
             if (RpD(nd) != klo || RpD(nd + 4) != khi) continue;
             const u8* f = RpP(nd + 8);
-            u8* fp = f && RpP(f + 0xC) == q ? RpP(f + 8) : NULL;
+            // 0.35.16 (docs/94 §22.18, I-94-474): only an FME that holds leaves can keep them. W1 sets FME +0x10 bit 0x200
+            // only when its leaf insert 0x6653A0 succeeded (0x665E7B), which needs the same non-flat bounds [verified
+            // disassembly]; 0.35.14 also tested FMEs inserted flat (no leaves on either side): BP forced 15k lot rebases
+            u8* fp = f && RpP(f + 0xC) == q && (RpD(f + 0x10) & 0x200) ? RpP(f + 8) : NULL;
             if (!fp) continue;
             float b[4] = {};
             const float* r = ((RpBoundsFn)(uintptr_t)RpD(RpP(fp) + 0x2C))(fp, NULL, b, f[0x10], 0.0f);

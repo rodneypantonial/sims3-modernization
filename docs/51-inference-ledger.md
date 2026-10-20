@@ -2031,3 +2031,11 @@ Same columns as §3. Sources: `snap-p4-long` BP + IP and `snap-p3b` IP on 0.35.1
 | id | doc § | claim | how to test | repro | expected if true | rule | verdict |
 |---|---|---|---|---|---|---|---|
 | I-94-474 | 94 §22.18.1, §22.18.3 | The P3 world-image share of the cut (~9.8 ms/s BP, ~10.3 IP, plus reader tiles 1.9 / 1.7) was mostly FNV hashing of every new image and the bnm `qsort`; without them the images cost ~1-3 ms/s per world | "snap cut split" lines on 0.35.15 | `snap-p4-long`, `snap-p3b` | R + bnm + grid + reader tiles <= 3 ms/s per world; reader tiles ~13 us/tile | bnm still > 2 ms/s = the live walk of a large blockedNodeMap dominates (next: an incremental bnm from the grid add/remove marks) | inferred |
+
+## 140. Additions 2026-10-20 (docs/94 §22.19: `snap-p4-long` BP on 0.35.14, false "keeps leaves" trigger; 0.35.16)
+
+Same columns as §3. Sources: `snap-p4-long` BP on 0.35.14, the Steam 1.67 exe (`0x665E19..0x665E7B`), our source, selftest. Nothing of 0.35.16 was run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-475 | 94 §22.19.2 | 0.35.14's 15k forced rebases came from the flat-bounds remove check firing on FMEs inserted flat (no `0x200`, no leaves on either side); W1 sets `0x200` only after a successful leaf insert | `snap-p4-long` BP on 0.35.16: rebased lots, `rpRebaseWhy[0]`, consumer LOTS time | `bp-snap-p4-long` | back near 0.35.13 (572 lots) | still high = another force source (P4 release counters stayed low) | cause verified (disassembly, counters, selftest); live result pending |

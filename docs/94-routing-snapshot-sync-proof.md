@@ -3414,3 +3414,23 @@ From the 0.35.13 counts x the benchmark: reader tiles -1.5 ms/s BP (-1.3 IP), R 
 Rerun `snap-p3b` IP and `snap-p4-long` BP + IP on 0.35.15 (or the merge with lane B's 0.35.16). Pass: G3 0 image mismatches; the "snap cut split" lines put R + bnm + grid + reader tiles at <= 3 ms/s per world; "same" counts show how often bnm/R marks changed nothing.
 
 **Effort (hours, Claude):** logs and counters ~0.5, code and benchmark ~1, docs ~0.3: **~2 h**. Left: the runs.
+
+### 22.19 `snap-p4-long` BP on 0.35.14: 15k forced rebases from a false "keeps leaves" trigger (0.35.16, no counter change)
+
+Sources: `snap-p4-long` BP on 0.35.14 (2026-10-20, chain stopped after BP), the Steam 1.67 exe, our source, selftest. 0.35.15 is a parallel lane (P3 image tiles).
+
+#### 22.19.1 What the run showed [measured]
+
+Correct (10,083 compares, 0 M1-M3, 0 lot mismatches), but 15,294 rebased lots (0.35.13: 572), `rpRebaseWhy[0]` (forced) 15,232, sim cost 150 ms/s, cut cost 153.7 ms/s, consumer 709 ms/s under `+0x918` (LOTS records 81-95 s per 5 min, ~1,700 batches; INS fell to 9.5-10.7 s from 17.7 s), M4 10.76% (`nover/noclone` 1,082). The P4 release was not the source: `snWorkerDirty` 6, `snPcDirtyLots` 1, one "clone run write with no lot" (W6b). The 8 "keeps leaves" lines are only the log cap: all class `0xFEB848`, FME `+0x10` 1 or 2 (levels 1-2, **no `0x200`**), copy bounds 0,0,0,0.
+
+#### 22.19.2 Cause [verified disassembly and source]
+
+W1 `0x665C50` asks the same `+0x2C` bounds before inserting leaves: max x > min x and max z > min z (`0x665E19..0x665E31`), else no leaf insert; and it sets FME `+0x10` bit `0x200` only when the leaf insert `0x6653A0` succeeded (`0x665E7B`). An FME inserted with flat bounds has no leaves on either side, and removing it flat is correct. 0.35.14's check (§22.17.1) tested every FME of the id on the Q, so each remove of such an FME (objects with empty upper levels are common) forced its lot: thousands of forced rebases, each a LOTS batch, the consumer behind, and the rebases waiting for the batch in flight or the pool owner (`noclone`). The IP case that motivated the check had `0x200` on all 9 entries.
+
+**Fix (0.35.16, I-94-475).** Only FMEs with `0x200` (they hold leaves) are tested. Selftest: the fake insert sets `0x200` as W1 does; 50 insert / remove pairs of a flat-inserted footprint force nothing and rebase no lot (0.35.14's code forces each), the flat remove of a footprint with leaves still forces its lot. `steerro-test` ok.
+
+#### 22.19.3 Run
+
+`snap-p4-long` BP + IP and `snap-p3b` IP on 0.35.16. Pass: rebased lots and rebase / cut cost back at or below 0.35.13 (572 lots BP), consumer LOTS time near 0.35.13's 1.6-2.4 s per 5 min, INS time below 0.35.13's, "keeps leaves" lines (if any) show FME `+0x10` with `0x200`, 0 M1-M3.
+
+**Effort (hours, Claude):** logs and counters ~0.25, disassembly ~0.1, fix and test ~0.25, docs ~0.15: **~0.75 h**.

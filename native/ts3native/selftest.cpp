@@ -6372,6 +6372,24 @@ static void TestSnapReplay() {
             assert(*(DWORD*)(fp + 0x14) == 0 || g_rpRemFlat > flat0);
             RfCut();
             assert(k.rpMis == mis0 && k.rpFaults == 0);
+            // 0.35.16: an FME inserted flat (no 0x200: no leaves on either side) is not a trigger. 0.35.14 forced its lot at
+            // every such remove (BP 15k rebased lots): 50 insert / remove pairs now rebase nothing
+            u8* q2 = RfQOf(0, 1);
+            u8* fp2 = g_rf.fps[2];
+            const LONG flat1 = g_rpRemFlat, reb0 = k.rpRebaseLots;
+            for (int j = 0; j < 50; j++) {
+                RfRem(q2, fp2, true);
+                RfCut();  // replayed before the bounds turn flat (the replay asks +0x2C when it applies)
+                g_rfFlatId = *(DWORD*)(fp2 + 0x14);
+                RfIns(q2, fp2, 0, true);
+                RfCut();
+                RfRem(q2, fp2, true);
+                g_rfFlatId = 0;
+                RfCut();
+            }
+            if (g_rpRemFlat != flat1 || k.rpRebaseLots != reb0)
+                printf("replay seed %lu: flat-inserted removes forced %ld, rebased lots +%ld\n", seed, g_rpRemFlat - flat1, k.rpRebaseLots - reb0);
+            assert(g_rpRemFlat == flat1 && k.rpRebaseLots == reb0 && k.rpMis == mis0);
         }
         g_rpDiffN = 0;
         const LONG only0 = g_rpDiffOnly[0], forced0 = g_rpAuditForced;
