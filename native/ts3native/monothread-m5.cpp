@@ -51,8 +51,10 @@ struct Ts3nMtProbe {
     LONG n2mWorker;          // +0x78, entries on the worker (private records)
     LONG n2mMaxDepth;        // +0x7C, deepest private record nesting
     LONG n2mOverflow;        // +0x80, tripwire: nesting past the private records (that call took the game's shared chain)
+    // v3: stale shadow entries (docs/120 §10, I-120-8)
+    LONG lockStale;          // +0x84, locked hook frames left without their exit (longjmp/unwind), dropped and their lock entry released
 };
-extern "C" __declspec(dllexport) Ts3nMtProbe ts3native_mtprobe = {2};
+extern "C" __declspec(dllexport) Ts3nMtProbe ts3native_mtprobe = {3};
 
 static const DWORD MT_COLLECT_A = 0x00E4A050, MT_COLLECT_B = 0x00E4A0B0;
 
@@ -88,6 +90,7 @@ static const u8 kMtMallocHeap[4] = {0x83, 0xEC, 0x20, 0x53};                    
 static CRITICAL_SECTION g_mtLock;
 static bool g_mtLockInit;
 static DWORD g_mtRet[64];   // callers' return addresses, guarded by g_mtLock (only its owner is inside a locked hook)
+static DWORD* g_mtSlot[64]; // each entry's return-slot address (caller's ESP at entry): frames nest, so outer slots are higher
 static LONG g_mtDepth;
 static void* g_mtTramp[17];
 void MtLockExitThunk();
@@ -120,9 +123,19 @@ static void MtLockTake() {
     if (us > m.lockMaxWaitUs) m.lockMaxWaitUs = us;
 }
 
+// A locked hook frame left by longjmp (GC_oom_fn -> 0xE53740, docs/120 §10) or any unwind never reaches the thunk: its
+// entry stays, and so does one recursion of g_mtLock. The owner drops such entries at its next hooked enter or exit.
+static void MtDropTop() {
+    g_mtDepth--;
+    ts3native_mtprobe.lockStale++;
+    LeaveCriticalSection(&g_mtLock);
+}
+
 // C side of a locked hook entry: no Log, no allocation (it can run inside GC and interpreter code).
 static void __cdecl MtLockEnter(DWORD site, DWORD* retSlot) {
     MtLockTake();
+    // any entry left is ours (we hold the lock); one at or below the new slot is a frame already unwound
+    while (g_mtDepth > 0 && g_mtSlot[g_mtDepth - 1] <= retSlot) MtDropTop();
     Ts3nMtProbe& m = ts3native_mtprobe;
     m.lockedCalls++;
     if (g_mtWorkerTid && GetCurrentThreadId() == g_mtWorkerTid) {
@@ -130,12 +143,16 @@ static void __cdecl MtLockEnter(DWORD site, DWORD* retSlot) {
         if (site == MT_COLLECT_A || site == MT_COLLECT_B) m.workerCollects++;
     }
     if (g_mtDepth >= 64) { m.lockOverflow++; LeaveCriticalSection(&g_mtLock); return; }
+    g_mtSlot[g_mtDepth] = retSlot;
     g_mtRet[g_mtDepth++] = *retSlot;
     if (g_mtDepth > m.lockMaxDepth) m.lockMaxDepth = g_mtDepth;
     *retSlot = (DWORD)(uintptr_t)MtLockExitThunk;
 }
 
-static DWORD __cdecl MtLockLeave() {
+// esp = the thunk's entry ESP (returning slot + 4 + any `ret N`): entries with a slot below it are the returning frame
+// (the lowest such) and, above it, frames unwound past it
+static DWORD __cdecl MtLockLeave(DWORD* esp) {
+    while (g_mtDepth > 1 && g_mtSlot[g_mtDepth - 2] < esp) MtDropTop();
     const DWORD r = g_mtRet[--g_mtDepth];
     LeaveCriticalSection(&g_mtLock);
     return r;
@@ -147,7 +164,10 @@ __declspec(naked) void MtLockExitThunk() {
         push 0
         pushad
         pushfd
+        lea eax, [esp + 40]
+        push eax
         call MtLockLeave
+        add esp, 4
         mov [esp + 36], eax
         popfd
         popad

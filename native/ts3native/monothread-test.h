@@ -1,6 +1,8 @@
 // TestMonoThreadM5 (monothread-m5.cpp: P3 gated GC lock, P4 frame TLS blocks, worker entry; docs/30 §14). Included by
 // selftest.cpp after TestMonoThread, whose fake GC thread table (g_mtFakeTab, MtFakeNewThread) it reuses.
 
+#include <setjmp.h>
+
 // fake free list, popped and pushed with a gap so two unlocked threads would race
 struct MtNode { MtNode* next; volatile LONG owner; };
 static MtNode g_mtNodes[64];
@@ -35,6 +37,31 @@ static void* __stdcall MtFakeGrow(int n) {
         if (last) g_mtHFree((MtNode*)last);
     }
     return (void*)((uintptr_t)last | 1);
+}
+// I-120-8 fakes: a hooked entry left by longjmp while locked (as GC_oom_fn -> 0xE53740), and a hooked outer entry that
+// catches it inside its own frame and then returns normally
+typedef void(__cdecl* MtJumpFn)(jmp_buf*);
+typedef int(__cdecl* MtOuterFn)(int);
+static MtJumpFn g_mtHJump;
+static MtOuterFn g_mtHOuter;
+static void __cdecl MtFakeJump(jmp_buf* jb) { longjmp(*jb, 1); }
+#pragma warning(push)
+#pragma warning(disable : 4611)  // setjmp with C++: no objects with destructors here
+static int __cdecl MtFakeOuter(int v) {
+    jmp_buf jb;
+    if (!setjmp(jb)) g_mtHJump(&jb);
+    return v + 1;
+}
+static int MtJumpOut() {
+    jmp_buf jb;
+    if (!setjmp(jb)) g_mtHJump(&jb);
+    return 1;
+}
+#pragma warning(pop)
+static DWORD WINAPI MtOtherLocked(void*) {
+    void* n = g_mtHAlloc(8);
+    if (n) g_mtHFree((MtNode*)n);
+    return n ? 0 : 1;
 }
 static volatile LONG g_mtDup, g_mtNull;
 static void MtHammer(int iters) {
@@ -156,25 +183,30 @@ static void MtWaitFor(volatile LONG* v, LONG want) {
 static void TestMonoThreadM5() {
     Ts3nMtProbe& m = ts3native_mtprobe;
     static_assert(offsetof(Ts3nMtProbe, locking) == 0x0C && offsetof(Ts3nMtProbe, p4Ready) == 0x30 &&
-                  offsetof(Ts3nMtProbe, seq) == 0x64 && offsetof(Ts3nMtProbe, arenaRelNonEmpty) == 0x6C && sizeof(Ts3nMtProbe) == 0x84,
-                  "ts3native_mtprobe v2 layout (docs/registry.md)");
-    assert(m.version == 2 && m.locking == 0);
+                  offsetof(Ts3nMtProbe, seq) == 0x64 && offsetof(Ts3nMtProbe, arenaRelNonEmpty) == 0x6C && offsetof(Ts3nMtProbe, lockStale) == 0x84 &&
+                  sizeof(Ts3nMtProbe) == 0x88,
+                  "ts3native_mtprobe v3 layout (docs/registry.md)");
+    assert(m.version == 3 && m.locking == 0);
     MtLockInit();
     const DWORD me = GetCurrentThreadId();
 
     // --- P3: three fake GC entries (cdecl alloc, cdecl free, stdcall nested grow) behind generated stubs ---
     u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    MtSite sites[3] = {{(DWORD)(uintptr_t)MtMakeFake(code, (const void*)MtFakeAlloc), 5, {0x90, 0x90, 0x90, 0x90, 0x90}},
+    MtSite sites[5] = {{(DWORD)(uintptr_t)MtMakeFake(code, (const void*)MtFakeAlloc), 5, {0x90, 0x90, 0x90, 0x90, 0x90}},
                        {(DWORD)(uintptr_t)MtMakeFake(code + 16, (const void*)MtFakeFree), 5, {0x90, 0x90, 0x90, 0x90, 0x90}},
-                       {(DWORD)(uintptr_t)MtMakeFake(code + 32, (const void*)MtFakeGrow), 5, {0x90, 0x90, 0x90, 0x90, 0x90}}};
+                       {(DWORD)(uintptr_t)MtMakeFake(code + 32, (const void*)MtFakeGrow), 5, {0x90, 0x90, 0x90, 0x90, 0x90}},
+                       {(DWORD)(uintptr_t)MtMakeFake(code + 48, (const void*)MtFakeJump), 5, {0x90, 0x90, 0x90, 0x90, 0x90}},
+                       {(DWORD)(uintptr_t)MtMakeFake(code + 64, (const void*)MtFakeOuter), 5, {0x90, 0x90, 0x90, 0x90, 0x90}}};
     MtSite bad = sites[0];
     bad.bytes[2] = 0xCC;
     MtSite two[2] = {sites[0], bad};
     assert(MtInstallLockSites(two, 2) == 0 && code[0] == 0x90);  // one prologue differs: nothing written
-    assert(MtInstallLockSites(sites, 3) == 3 && code[0] == 0xE9 && code[16] == 0xE9 && code[32] == 0xE9);
+    assert(MtInstallLockSites(sites, 5) == 5 && code[0] == 0xE9 && code[16] == 0xE9 && code[32] == 0xE9);
     g_mtHAlloc = (MtAllocFn)(uintptr_t)sites[0].addr;
     g_mtHFree = (MtFreeFn)(uintptr_t)sites[1].addr;
     g_mtHGrow = (MtGrowFn)(uintptr_t)sites[2].addr;
+    g_mtHJump = (MtJumpFn)(uintptr_t)sites[3].addr;
+    g_mtHOuter = (MtOuterFn)(uintptr_t)sites[4].addr;
     MtResetList();
     // gate 0: the stub runs the original, no lock taken
     void* p = g_mtHAlloc(8);
@@ -225,6 +257,23 @@ static void TestMonoThreadM5() {
     g_mtFinFakeLim = 0;
     assert(MtInvokeFinalizersC() == 1 && g_mtFinFakeQ == 0 && g_mtFinFakeAcc == 48 && m.finRuns == 3);
     assert(MtInvokeFinalizersC() == 0 && m.finRuns == 3);
+
+    // --- I-120-8 (docs/120 §10): a locked hook frame left by longjmp; the next hooked enter/exit drops it ---
+    {
+        assert(MtJumpOut() == 1 && g_mtDepth == 1 && g_mtLock.RecursionCount == 1 && m.lockStale == 0);  // leaked as before the fix
+        void* q = g_mtHAlloc(8);  // enter path: the stale entry is dropped, this call returns to us
+        assert(q == &g_mtNodes[0] && g_mtDepth == 0 && m.lockStale == 1 && g_mtLock.RecursionCount == 0 && !g_mtLock.OwningThread);
+        g_mtHFree((MtNode*)q);
+        HANDLE ot = CreateThread(NULL, 0, MtOtherLocked, NULL, 0, NULL);  // the lock is free for another thread
+        assert(WaitForSingleObject(ot, 5000) == WAIT_OBJECT_0);
+        DWORD orc = 9;
+        GetExitCodeThread(ot, &orc);
+        CloseHandle(ot);
+        assert(orc == 0);
+        // exit path: the inner frame jumps back into the outer hooked frame, which returns through the thunk
+        assert(g_mtHOuter(41) == 42 && g_mtDepth == 0 && m.lockStale == 2 && g_mtLock.RecursionCount == 0 && MtListLen() == 64);
+        printf("mono thread M5: I-120-8 longjmp out of a locked hook: stale entries dropped on enter and exit (%ld), lock free\n", m.lockStale);
+    }
     m.locking = 0;
 
     // --- P4: the three blocks, copied with their game bytes and patched, run on fake frames ---
