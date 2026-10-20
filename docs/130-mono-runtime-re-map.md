@@ -15,7 +15,8 @@ Tags in the tables: **verified** = read in the disassembly, a decompile, a host 
 - **Where interpreter time goes** [measured, existing samples]: interpreter self is 25.5% of sim-thread samples. Within it, call/return machinery (callvirt 19.5%, call-common frame push 7.8%, call 6.6%, frame return 5.3%, ret 1.7%, newobj 1.9%) is **~43%**, dispatch 6.3%, field and argument moves most of the rest. Superinstructions take 3.2%. The hottest instruction (`0xE54AEC`, 7.7% of interpreter self) sits right after `callvirt` loads the receiver's vtable: the cost is a **memory stall on the receiver object, not the method lookup**. Lazy compile (`0xE643B0`) never appears in play samples: transform is a load-time cost only.
 - **GC, loader and threading:** unchanged from docs/57, docs/58, docs/120 with three corrections folded in: the static image sections are **not** roots (`GC_no_dls` is set unconditionally at `0xE69598`, docs/119 I-119-37, now verified statically for the game too); `0xD790A0` (EA interface-offset layout) always runs **inside** the loader lock (I-118-4 closed); EA's `GeneralAllocator` (eglib `g_malloc`) takes its own critical section, so Mono's `g_malloc` is thread-safe when that lock is configured (the lock is always configured: §9.4, G-B7 closed).
 - **Second static pass (§9, ledger §179):** all 22 EA superinstructions do exactly what their base sequences do (no mismatch). The static-field helper `0xD89CD0` is **not** a 1.8% cost: that share came from stale return addresses in the stack scan; on the live chain it is ~0.04-0.07% of sim-thread samples, so a per-field cache (designed in §9.2) is not worth building. Only 3 `[ThreadStatic]` fields exist in the script assemblies (all in `System.AppDomain`) and no allow-listed closure reaches them (G-B4 closed, no fix needed).
-- **Counts** (§6, verified / inferred / unknown): interpreter 63 rows (49 / 7 / 7); GC 25 (19 / 5 / 1); loader, metadata and caches 20 (15 / 4 / 1); threading 14 (13 / 1 / 0); EA modifications 20 (15 / 5 / 0).
+- **Third static pass (§10, ledger §184):** the four dormant critical sections are `monitor_mutex`, `mono_delegate_section`, `allocator_section` and `finalizer_mutex`, never entered (G-B5 closed). `mono_defaults+0x80` is `transparent_proxy_class` and this build **never initialises it** (with nine other remoting/thread fields), so every proxy check compares with NULL and is dead (D21). `ThreadContext` is upstream mint's (`+0x0C` env frame, `+0x14` search-for-handler, `+0x15` write-only managed-code flag); frame record `+0x14`-`+0x24` is `newobj` state. The yield save/resume is fully mapped and costs ~0.04% on the live chain (G-I9 closed). A call-consistency filter over the whole stack scan replaces every "first 12 frames" share in §1.9: IC call path 7.7% -> 1.7%, native bodies 4.7% -> 0.7%, MTEH path ~6 ms/s instead of 20-30 (G-I7 drops below G-I10).
+- **Counts** (§6, verified / inferred / unknown): interpreter 63 rows (54 / 5 / 4); GC 25 (19 / 5 / 1); loader, metadata and caches 20 (15 / 5 / 0); threading 14 (13 / 1 / 0); EA modifications 21 (16 / 5 / 0).
 - **Top gaps** (§7): (a) which **managed methods** carry the call overhead. The frame to method chain is now known statically (`MonoInvocation+4` = `RuntimeMethod*`, `+8` = `MonoMethod*`), so a managed sampler is one probe build. Then: getter inlining or new superinstructions for the top call sites and the `[IcLockCheck]` run (built, never run). (b) For M5: P4 `FrameTls` fails in game because `TlsAlloc` returns indexes >= 64 (fix with TEB expansion slots); then the `arenaRelNonEmpty` rate in game and F1 `0xD8A8E0` private records live.
 
 ## 1. Mint interpreter
@@ -55,10 +56,10 @@ Tags in the tables: **verified** = read in the disassembly, a decompile, a host 
 | Structure | Layout | Tag |
 |---|---|---|
 | Frame record array | `ebp-0x4C74`, record stride `0x130`, index = `state+0x140` (depth), limit `0x3F` (`0xE56290`) | verified |
-| Frame record (`0x130`) | `+0x00` -> `MonoInvocation` (one `alloca(0x28)` per slot, reused, `0xE56311`), `+0x04` saved ip, `+0x08` saved sp, `+0x0C` saved `[ebp-0xC]`, `+0x10` saved `[ebp-0x14]`, `+0x14` flag copied from `[ebp-0x28]` at push, non-zero sends the return to `0xE561B0` (`0xE5447C`; which call kinds set it unknown), `+0x28`..`+0x127` finally-target stack (64 entries), `+0x128` its depth, `+0x12C` pending clause | verified (fields); `+0x18`-`+0x24` unknown |
+| Frame record (`0x130`) | `+0x00` -> `MonoInvocation` (one `alloca(0x28)` per slot, reused, `0xE56311`), `+0x04` saved ip, `+0x08` saved sp, `+0x0C` saved `[ebp-0xC]`, `+0x10` saved `[ebp-0x14]`, `+0x14` **newobj-return flag** (copied from `[ebp-0x28]` at push: 0 from `calli`/`call`/`callvirt` `0xE5487E`/`0xE549DF`/`0xE54B44`, 1 from `newobj` `0xE56280`, the only four entries into the push; non-zero sends the return to `0xE561B0`, which pushes the constructed value), `+0x18` class under construction (`newobj` `0xE56174`), `+0x20`/`+0x24` 8-byte result slot of that `newobj` (object reference, or the zeroed value-type buffer passed as `this`; `0xE561AB`, `0xE5624D`, `0xE56217`); `+0x18`-`+0x24` live in the record of the frame that runs `newobj`, the flag in the callee's record. `+0x28`..`+0x127` finally-target stack (64 entries), `+0x128` its depth, `+0x12C` pending clause | verified (§10.4) |
 | `MonoInvocation` (`0x28`) | `+0x00` parent, `+0x04` `RuntimeMethod*`, `+0x08` return-value slot, `+0x0C` `this`, `+0x10` arena base (args, locals, eval stack), `+0x14` stack args, `+0x18` eval stack base, `+0x1C` saved ip (throw site), `+0x20` pending exception, `+0x24` current clause | verified (`0xE56330`-`0xE56409`, `0xE59449`, `0xE540AB`) |
 | Task state (`0x150`) | `+0x00` method, `+0x04` object, `+0x08` args, `+0x0C` unhandled exception out, `+0x10` exception slot (non-zero = caller catches), `+0x20` boxed return value, `+0x30` outer `MonoInvocation` template (10 dwords copied at entry), `+0x13C` arena chain, `+0x140` depth / resume point (-1 = fresh), `+0x144` max depth, `+0x148` yieldable, `+0x149` yield return, `+0x14A` first run, `+0x14B` stack-allocated | verified (docs/18, docs/57, docs/119 §9.5, this note) |
-| `ThreadContext` (`0x18`) | `+0x08` current frame, `+0x0C` exception, `+0x10` `jmp_buf*`, `+0x14` byte flag tested on unwind (`0xE592EC`), `+0x15` byte cleared around transform (`0xE56380`/`0xE56395`) | verified offsets; roles of `+0x14`/`+0x15` inferred |
+| `ThreadContext` (`0x18`) | upstream mint layout: `+0x00` domain (`mono_domain_get` at `0xE5A3E9`), `+0x08` current frame, `+0x0C` **env frame** (the outer `MonoInvocation` template `state+0x30`; a native raise stores the exception at `env_frame+0x20`, not at `ctx+0xC`), `+0x10` `jmp_buf*`, `+0x14` **search-for-handler** (set to 1 by the native raise `0xE53740` before `longjmp`; on the exception path `0xE592EC`/`0xE59302` it is cleared and the handler search `0xE540AB` runs, else the finally pass `0xE54198`), `+0x15` **managed-code** flag (1 while `0xE53EB0` runs, 0 around transform `0xE56380`/`0xE56395`, around `mono_object_new` in `newobj` `0xE56237`/`0xE56250`, and after exit; written only, no reader in the binary's interpreter code) | verified (§10.3) |
 | `RuntimeMethod` (`0x48`) | `+0x00` mint code start, `+0x08` `MonoMethod*`, `+0x10` native thunk (`tramp.c`), `+0x14` data items, `+0x18` clause array (`0x18` bytes each), `+0x24`/`+0x28`/`+0x2C` EA native body (init, body, one-shot; binder `0xD9A7B0`), `+0x38` arena bytes per frame, `+0x3E` / `+0x34` / `+0x36` sizes of three consecutive areas in it (the eval stack starts at base + `+0x3E`; `[ebp-0xC]` and `[ebp-0x14]` point after the next two), `+0x3C` bytes cleared when `+0x44 & 0x800`, `+0x40` param count, `+0x41` clause count, `+0x44` flags (`0x100` no transform, `0x200` has this, `0x800` init locals) | verified offsets (this note, docs/104, docs/119 §9.4); area roles inferred |
 | Arena | chunks of `0x7FC` from pool `[0x11EE508]`; chunk `+0` top, `+4` end, `+8` previous; inline bump `0xE563B2`, inline pop `0xE54437`/`0xE59800`, slow paths `0xD71900`/`0xD71A20`/`0xD71B70` | verified (docs/120 §9.1) |
 | Frame to method (sampler) | `MonoInvocation+4` -> `RuntimeMethod`, `+8` -> `MonoMethod`. Closes docs/04's open `/rmname` item: `frame[1]` is the runtime method, not a `MonoMethod+0x10` match | verified (code); live use unknown (G-I1) |
@@ -67,7 +68,7 @@ Tags in the tables: **verified** = read in the disassembly, a decompile, a host 
 
 | Path | Finding | Tag |
 |---|---|---|
-| `call` `0xEA` / `con.call` | `0xE5493E`: callee `RuntimeMethod` from data item, pops args (`+0x40`), `this` when `+0x44 & 0x200`, transparent-proxy check against `mono_defaults+0x80` (`0x1220EC0`), then the common path | verified; `+0x80` = transparent proxy inferred |
+| `call` `0xEA` / `con.call` | `0xE5493E`: callee `RuntimeMethod` from data item, pops args (`+0x40`), `this` when `+0x44 & 0x200`, transparent-proxy check against `mono_defaults+0x80` (`0x1220EC0` = `transparent_proxy_class`, which this build **never initialises**: the check compares with NULL and is never taken), then the common path | verified (§10.2) |
 | `callvirt` `0xEC` | `0xE549EB`: data item pair `[class, RuntimeMethod]` = **monomorphic inline cache**; hit when `obj->vtable->klass == cached` (`0xE54AF9`), miss -> `0xE51FC0` (virtual lookup incl. proxy) and overwrite the pair (`0xE54B1D`); value-type receiver test `klass+0x14 & 8` | verified |
 | Common push `0xE56287` | save caller into the record, depth++, `alloca` `MonoInvocation` on first use of the slot, transform on first call (`0xE643B0`, exception -> `+0x20`), arena bump or `0xD71900`, init locals (`+0x44 & 0x800`) | verified |
 | EA native bodies | `RuntimeMethod+0x24 != 0` -> `0xE5925F` -> `0xE525C0` (calls the bound body); 1,085 bodies (docs/122 §12.1) | verified |
@@ -86,17 +87,17 @@ Tags in the tables: **verified** = read in the disassembly, a decompile, a host 
 | Pass 2 | `0xE54198`: per frame, finally/fault targets onto the record's 64-entry stack (assert `finallyIPdepth < FINALLYSTACKSIZE`), `leave` `0xE59315` and `endfinally` `0xE57E9E` drain it | verified |
 | Debugger hook | `[0x11F4154]` non-zero skips the search | verified (flag); writer unknown, init-time |
 | Unhandled | no handler and `state+0x10 == 0` -> `0xE597D2`: exception -> `state+0xC`, every frame's arena released, exit A | verified |
-| Native raise | `0xE53740` (from `mono_raise_exception` `0xEA18F0`): TLS context -> exception at `ctx+0xC`, `longjmp(ctx+0x10)`; target `setjmp3` in `0xE59FD0` (`0xE5A3CE`), second `longjmp` `0xE5A52C` | verified (docs/120 §3.1) |
+| Native raise | `0xE53740` (from `mono_raise_exception` `0xEA18F0`): TLS context -> exception at `env_frame+0x20` (`ctx+0xC` is the env frame, §10.3), `ctx+0x14 = 1`, `longjmp(ctx+0x10)`; no `jmp_buf` or an `ExecutionEngineException` prints "Nothing can catch this exception: " instead; target `setjmp3` in `0xE59FD0` (`0xE5A3CE`), second `longjmp` `0xE5A52C` | verified (docs/120 §3.1) |
 | Arena after an exception | a task that ends by exception leaves frames on its chain; EA frees the state twice (`0xE52DD0` twice) -> pool duplicate | verified (docs/120 §9.1) |
 
 ### 1.6 Tasks and yields
 
 | Item | Finding | Tag |
 |---|---|---|
-| May-yield test | `0xE53550(state, frames)`: `+0x148` set and no `.ctor`/`.cctor` frame up to the resume depth | verified (docs/119) |
+| May-yield test | `0xE53550(state, frames)`: `+0x148` set, and for every record up to the current depth: finally stack empty (`+0x128 == 0`) and method name not `.ctor`/`.cctor`. These are exactly the record states the save does not keep (§10.5) | verified (docs/119; finally rule §10.5) |
 | Yield | `sim_sleep` -> `0xD70820(ticks)` -> `[0x11EE514]` vtable `+0x20` = `0xD77B20` (sleep map `host+0x1728`) -> `0xD70F60` sets `+0x149` on the running state | verified (docs/119 §9.5) |
-| Frame save | `0xE53620(state, records, method)` on the return path when `+0x149` is set: copies the live records into `GC_malloc_uncollectable(0x2C)` cells (`0xD714B0`) | verified (calls); cell layout unknown |
-| Resume | `state+0x140 != -1` -> `0xE53F18` rebuilds the record array from the saved cells | verified (branch); details unknown |
+| Frame save | `0xE53620(state, records, method)` on the return path when `+0x149` is set: one `GC_malloc_uncollectable(0x2C)` cell (`0xD714B0`) + `memset` per depth `0..state+0x140`, pointer stored at `state+0x3C + 4*depth`; `method` arg -> `state+0x14C`. Cell: `+0x00` `RuntimeMethod*`, `+0x04` `MonoMethod*`, `+0x08` ip as opcode-word index, `+0x0C` eval-stack depth in 8-byte slots, `+0x10`/`+0x14` the two area pointers (`[ebp-0xC]`/`[ebp-0x14]`) as offsets from the eval base, `+0x18`/`+0x1C` return-value slot and stack args as offsets into the parent's arena (0 at depth 0), `+0x20` arena base pointer (the arena stays allocated on the state's chain, it is not copied), `+0x24` `RuntimeMethod+0x38` arena size, `+0x28` `this`. Not saved: record `+0x14`-`+0x24` (newobj) and the finally stack | verified (§10.5) |
+| Resume | `state+0x140 != -1` -> `0xE53F18`: per depth `alloca` a `MonoInvocation`, rebuild parent, args, return slot, arena base (cell `+0x20`, then cleared), eval base (`+0x3E`), ip, sp and the two area pointers from the cell; record `+0x14`, `+0x128`, `+0x12C` and `MonoInvocation+0x24` set to 0; the top frame gets the pending exception from `state+0xC`; then `0xE535E0` frees every cell (`GC_free` via `0xD71810`). Cost per yield = depth x (alloc + memset + free) | verified (§10.5) |
 | Assert `pState->yieldReturn` | yield inside a native-to-managed call aborts (`interp.c:3595`, docs/18) | verified |
 
 ### 1.7 Per-thread and shared interpreter state
@@ -147,6 +148,25 @@ Inside `callvirt`, 1,518 of 3,794 samples sit at `0xE54AEC`, the instruction aft
 
 **Correction (§9.2, I-179-5):** these inclusive shares are upper bounds. The stack scan reports stale return addresses left in dead stack slots, so a helper "in the first 12 frames" is often not on the live call chain. For `0xD89CD0`, 1,341 of its 1,371 samples have the return address after its last call (`0xD89D35`) at frame depth 1-11 with an interpreter leaf, which that tiny leaf copy cannot produce; only 26 samples (0.035%) are consistent with a live chain. Frames 0-1 only give 0.50% for `0xE52630`, 0.30% for `0xE525C0`, 0.39% for `0xD8A8E0`, 0.25% for `0xDA5970`, 0.07% for `0xD89CD0` and 0.07% for `0xE53620` (lower bounds for helpers with deep callees, close to exact for leaf-ish ones) [measured, existing samples].
 
+**Live-chain shares (§10.6, I-184-9):** every §1.9 inclusive share recomputed with a call-consistency filter over the whole scanned stack (frame 0 = PC; a later entry counts only if the instruction before it is a call into the current function, or an indirect call while the current function is address-taken). 206 sim-thread files (worker files excluded), 75,742 samples; % of all samples:
+
+| Helper | First 12 frames (old rule) | Frames 0-1 | Live chain | Change |
+|---|---|---|---|---|
+| native IC call `0xE52630` (incl. IC bodies) | 7.74% | 0.47% | **1.71%** | ~4.5x lower |
+| EA native bodies `0xE525C0` | 4.73% | 0.28% | **0.72%** | ~6.5x lower |
+| `0xD8A8E0` native -> managed | 1.38% | 0.37% | **0.43%** | ~3x lower |
+| static-field helper `0xD89CD0` | 1.76% | 0.07% | **0.04%** | as §9.2 |
+| yield frame save `0xE53620` | 1.30% | 0.07% | **0.04%** | ~30x lower (G-I9) |
+| IC transition `0xDA5970` | 1.15% | 0.24% | **0.99%** | real |
+| IC lock callback path `0xDA7FB0` | 1.15% | - | **0.72%** | mostly real |
+| loader lock `0xE85020` + unlock `0xE85030` | 0.18% + 1.39% | - | **0.14% + 0.73%** | ~9 ms/s, not 14 |
+| type-object path `0xEBBDE0` (incl. `0xEA8720`) / `0xEA8A00` | 0.81% / 1.09% | - | **0.62% / 0.36%** | MTEH ceiling ~6 ms/s (G-I7) |
+| `callvirt` miss `0xE51FC0` | 1.27% | - | **0.50%** | self 0.47% |
+| transform `0xE643B0` | 0.00% | 0.00% | 0.00% | - |
+| interpreter `0xE53EB0` / task run `0xE59FD0` | 34.3% / 30.8% | 27.2% / 26.8% | 26.6% / 24.4% | - |
+
+The live chain is still an upper bound where an indirect call is accepted without knowing its target (IC bodies, native bodies), and a lower bound where the scan missed a real frame.
+
 ## 2. GC (Boehm 7.x, EA build)
 
 | Item | Finding | Tag |
@@ -194,12 +214,12 @@ Inside `callvirt`, 1,518 of 3,794 samples sit at `0xE54AEC`, the instruction aft
 | Marshal wrappers | `marshal_mutex` `0x11F43E4` | verified (docs/58) |
 | Reflection hash | `[0x11F46F0]`, created after unlock | verified (docs/58) |
 | Type-equal / type-object path | `0xEA8A00` -> `0xEBBDE0` -> `0xEA8720` (S3PP MTEH caches it) | verified chain; `0xEA8A00` = `mono_type_get_object` inferred (I-118-7) |
-| `mono_defaults` | `0x1220E40`; accessor order matches 1.2.3 | inferred (I-118-5) |
+| `mono_defaults` | `0x1220E40`; filled by `mono_init_internal`-shaped code `0xE75D4C`-`0xE7686A` with one absolute store per field after a `(namespace, name)` class lookup: `+0x00` corlib .. `+0x74` `Exception`, `+0x8C` `AppDomain` .. `+0xC8` `Monitor`, then `+0xD8`.. (generic `IList`, `__ComObject`, `SafeHandle`, ...) in 1.2.3 order. **Never written:** `+0x58`, `+0x5C`, `+0x78`, `+0x7C`, `+0x80`, `+0x84`, `+0x88`, `+0xCC`, `+0xD0`, `+0xD4` (by 1.2.3 position: async result, wait handle, thread-abort exception, `Thread`, `TransparentProxy`, `RealProxy`, `MonoMethodMessage` and three remoting/security classes); no store and no address taken, so they stay NULL (zero-filled tail of `.data`, past its raw data); every one of the 26 reads of `+0x80` is a compare or a load for one | verified (§10.2; closes I-118-5); names of the unwritten fields inferred by position |
 | `MonoClass` fields used | `+0x14` init bits, `+0x46`/`+0x48`/`+0x4C` interface layout, `+0x94` methods, `+0x98` `byval_arg`, `+0xB8` runtime info, `+0xBC` vtable slots | verified (docs/58, docs/104, I-119-32) |
 | `mono_class_get_full` | `0xE6F840` | verified (I-119-31) |
 | `mono_class_is_assignable_from` | `0xE6FD00` (calls `mono_class_init` and `Class_GetInterfaceOffset` `0xD70870`; 49% from `isinst` `0xEA3820`) | inferred name (calls verified) |
 | Static-field helper | `0xD89CD0` (EA, `get value(field, out)`; siblings `0xD89BF0` set value, `0xD89C60` get address): per call `mono_domain_get` (one `TlsGetValue`), `mono_class_vtable` fast path (`class+0xB8` runtime info indexed by `domain+0x58`, no lock), init bit `vtable+0x18 & 2` (else `0xEA3370`), special-static lookup in `domain+0x88` (`g_hash_table_lookup` `0xE45F00`: two indirect calls and a `div`), address `vtable+0xC` data + `field+8` offset, then the typed copy `0xE521A0`. 166 call sites in 90 EA native bodies, 160 distinct fields, each from a global the per-class binder fills once (for example `0xD9D2B0` via `0xD89EB0`). Live cost ~0.04-0.07%, not 1.8% (§1.9 correction); cache designed, not worth building (§9.2) | verified code; special-static hash non-NULL in game inferred (G-I4 closed) |
-| Dormant sections | `0x11F44EC`, `0x1220FE0`, `0x11F42D4`, `0x11F4314`: initialised, never entered | verified; roles unknown (G-B5) |
+| Dormant sections | `0x11F44EC`, `0x1220FE0`, `0x11F42D4`, `0x11F4314`: each is referenced only by its `InitializeCriticalSection` (and, for the two GC ones, `DeleteCriticalSection` in the cleanup); no other code or data reference, so they are initialised and never entered. Roles by init site and 1.2.3 order: `0x11F44EC` `monitor_mutex` (`0xE9F810`, called at the top of `0xE66240`; its cleanup sibling `0xE9F820` frees the never-filled `monitor_allocated` list `[0x11F4504]`; `Monitor` is stubbed, D19); `0x1220FE0` `mono_delegate_section` (`0xE66310`, right after `domain->setup` and before `mono_context_init` `0xEA07D0`); `0x11F42D4` `allocator_section` and `0x11F4314` `finalizer_mutex` (`mono_gc_init` `0xE78DA0`: `handle_section` `0x11F42F0`, these two, then two `GC_add_roots`; cleanup `0xE78DE0`). The stock users (fixed-allocator, finalizer thread and domain-finalize list, delegate-to-function-pointer table) are not in this build or never run | verified (never entered, §10.1); names inferred from 1.2.3 (G-B5 closed) |
 | Transform at run time | 0 play samples in `0xE643B0`: warm after load | verified (measured, §1.9) |
 
 ## 4. Threading primitives
@@ -247,6 +267,7 @@ D1-D12 are docs/118 §4.3; D13-D20 are added here.
 | D18 | `MonoObject` without sync word | verified (I-119-10) |
 | D19 | `Monitor` and `Thread_internal` stubbed | verified |
 | D20 | filter clauses abort (`g_assert_not_reached`) | verified code; whether upstream mint also lacked them inferred |
+| D21 | **remoting and thread classes left out of `mono_defaults`**: 10 fields never written (`TransparentProxy`, `RealProxy`, `MonoMethodMessage`, `Thread`, thread-abort exception, ...), so every proxy test in the interpreter and runtime (26 reads of `+0x80`) compares with NULL and the proxy branches are dead (§10.2) | verified |
 
 ## 6. Counts by component
 
@@ -254,13 +275,13 @@ Counted from the Tag columns of §1-§5 (a row with a verified part and an infer
 
 | Component | Rows | Verified | Inferred | Unknown |
 |---|---|---|---|---|
-| Interpreter (§1.1-§1.8) | 63 | 49 | 7 | 7 |
+| Interpreter (§1.1-§1.8) | 63 | 54 | 5 | 4 |
 | GC (§2) | 25 | 19 | 5 | 1 |
-| Loader, metadata, class init, caches (§3) | 20 | 15 | 4 | 1 |
+| Loader, metadata, class init, caches (§3) | 20 | 15 | 5 | 0 |
 | Threading (§4) | 14 | 13 | 1 | 0 |
-| EA modifications (§5) | 20 | 15 | 5 | 0 |
+| EA modifications (§5) | 21 | 16 | 5 | 0 |
 
-Before this note the interpreter rows of §1.2-§1.5 (dispatch, opcode table, superinstructions, frame records, exception search) were unknown or only named in docs/29 §1.2; the rows there without a doc reference rest on this note's reads. The §9 pass moved four rows: second-level jump tables (unknown -> verified), static-field helper (unknown -> inferred, one runtime fact left), `Interlocked` (unknown -> verified), `GeneralAllocator` lock (inferred -> verified).
+Before this note the interpreter rows of §1.2-§1.5 (dispatch, opcode table, superinstructions, frame records, exception search) were unknown or only named in docs/29 §1.2; the rows there without a doc reference rest on this note's reads. The §9 pass moved four rows: second-level jump tables (unknown -> verified), static-field helper (unknown -> inferred, one runtime fact left), `Interlocked` (unknown -> verified), `GeneralAllocator` lock (inferred -> verified). The §10 pass moved six more and added one: frame record, frame save and resume (unknown -> verified), `ThreadContext` and the `call` proxy check (inferred -> verified), dormant sections (unknown -> inferred: never entered verified, names from 1.2.3), and D21 (new, verified).
 
 ## 7. Gap register
 
@@ -272,14 +293,14 @@ Hours are wall-clock for Claude with agents (CLAUDE.md). A static step is ~20-60
 |---|---|---|---|---|---|---|
 | G-I1 | 1 | Which managed methods and call sites carry the ~43% call/return share (callee histogram, top callers per callee) | picks the targets for getter inlining, new superinstructions or option-b native replacements; today we know the opcode, not the method | live probe: sampler reads `[0x11F4170]` -> record array -> `MonoInvocation+4` -> `RuntimeMethod+8` -> `MonoMethod` per sample (chain verified here); name with `0xE72010` offline | 1-2 h | 1 (BP, 10 min) |
 | G-I2 | 2 | Gain of a transform-time inliner for trivial callees (`ldthis+ldfld+ret` getters, constant returns) | call overhead is ~43% of interpreter self (~110 ms/s of ~25% sim-thread share [inferred]); each inlined call skips push, arena and return | monohost test: transform the G-I1 top methods in the host, count inlinable call sites, then an emulated A/B of one method | 3-6 h after G-I1 | 1 A/B night |
-| G-I3 | 3 | Which IC is behind the loader-lock callback `[0x11EE6CC]`, and contention vs call rate | ~14 ms/s of `0xE85020`/`0xE85030` time (docs/29 §5.1) | live probe: `[IcLockCheck]` is built (counters v15); one BP job | 0.5 h | 1 |
+| G-I3 | 3 | Which IC is behind the loader-lock callback `[0x11EE6CC]`, and contention vs call rate | docs/29 §5.1 said ~14 ms/s of `0xE85020`/`0xE85030` time; live chain ~0.9% (~9 ms/s: lock 0.14%, unlock 0.73%; callback path `0xDA7FB0` 0.72%, overlapping, §10.6); smaller than thought, rank unchanged | live probe: `[IcLockCheck]` is built (counters v15); one BP job | 0.5 h | 1 |
 | G-I4 | - | Whether `0xD89CD0` (static-field address, hash lookup + vtable + class-init check per call) can be cached per field | was 1.8% inclusive; live chain only ~0.04-0.07% (stale return addresses, §1.9 correction) | **closed 2026-10-20 (§9.2): cacheable per field (rules + emu test plan written), gain ceiling < 1 ms/s, do not build** | - | 0 |
-| G-I5 | 5 | Receiver-load stall in `callvirt` (`0xE54AEC`, 7.7% of interpreter self): which objects are cold | if a few hot types dominate, prefetching or a managed-side change (cache the field) helps; not fixable in the dispatch | needs G-I1 (call site -> receiver type); then static | 1 h after G-I1 | 0 |
-| G-I6 | 6 | Pair frequencies of base opcodes in hot methods (candidates for new superinstructions) | the 22 EA superops take only 3.2%; new ones need new handlers and a jump-table extension (`cmp 0x1C0` at `0xE544DB`) | monohost: dump mint code of the G-I1 methods (dumper `0xE5A7C0` or own walker with the oplen table) and count n-grams weighted by samples | 2-3 h after G-I1 | 0 |
-| G-I7 | 7 | MTEH (S3PP) effect on `0xEA8720`/`0xEBBDE0` without the route-worker confound | ~20-30 ms/s if confirmed (docs/29 §5) | live A/B, S3PP ini on/off | 0.3 h | 2 (one load each) |
+| G-I5 | 4 | Receiver-load stall in `callvirt` (`0xE54AEC`, 7.7% of interpreter self): which objects are cold | if a few hot types dominate, prefetching or a managed-side change (cache the field) helps; not fixable in the dispatch | needs G-I1 (call site -> receiver type); then static | 1 h after G-I1 | 0 |
+| G-I6 | 5 | Pair frequencies of base opcodes in hot methods (candidates for new superinstructions) | the 22 EA superops take only 3.2%; new ones need new handlers and a jump-table extension (`cmp 0x1C0` at `0xE544DB`) | monohost: dump mint code of the G-I1 methods (dumper `0xE5A7C0` or own walker with the oplen table) and count n-grams weighted by samples | 2-3 h after G-I1 | 0 |
+| G-I7 | 7 | MTEH (S3PP) effect on `0xEA8720`/`0xEBBDE0` without the route-worker confound | docs/29 §5 put it at ~20-30 ms/s; on the live chain the whole type-object path is 0.62% inclusive (`0xEBBDE0`, incl. `0xEA8720`; `0xEA8A00` 0.36%), so the ceiling is **~6 ms/s** on these samples (§10.6); moved below G-I10 | live A/B, S3PP ini on/off | 0.3 h | 2 (one load each) |
 | G-I8 | - | Roles of the second-level jump tables `0xE59F84`, `0xE59FB0` | completes the handler map; low value | **closed 2026-10-20: `ldelem.*` / `stelem.*` element-type switches (§1.2, §9.4)** | - | 0 |
-| G-I9 | 9 | Yield frame save `0xE53620` and resume `0xE53F18`: cell layout and cost per yield | 1.4% inclusive is an upper bound (frames 0-1: 0.07%, §1.9 correction); a cheaper save (reuse cells) is a contained change; recheck the share before investing | static RE ~1 h; monohost test of a task yielding in a loop | 2 h | 0 |
-| G-I10 | 10 | Dispatch rewrite (threaded code) gain | dispatch is 6.3% of interpreter self (~1.6% of all samples): ~16 ms/s ceiling [inferred] | not before G-I1/G-I2; emu harness can time a handler loop | 4-8 h | 1 A/B |
+| G-I9 | - | Yield frame save `0xE53620` and resume `0xE53F18`: cell layout and cost per yield | was 1.4% inclusive; live chain 0.04% (save incl. cell alloc), resume block 0.38% self including ordinary entries | **closed 2026-10-20 (§10.5): cell layout and resume read; cost ~0.4 ms/s, reusing cells is not worth building** | - | 0 |
+| G-I10 | 6 | Dispatch rewrite (threaded code) gain | dispatch is 6.3% of interpreter self (~1.6% of all samples): ~16 ms/s ceiling [inferred] | not before G-I1/G-I2; emu harness can time a handler loop | 4-8 h | 1 A/B |
 
 ### 7.2 (b) Managed code on a second thread (M5/M6)
 
@@ -289,14 +310,14 @@ Hours are wall-clock for Claude with agents (CLAUDE.md). A static step is ~20-60
 | G-B2 | 2 | How often game tasks end with frames on their arena chain (`arenaRelNonEmpty`, I-120-22) | decides whether `ArenaFix` must also ship single-threaded (pool duplicates are latent corruption) | live: counter exists (`ts3native_mtprobe` v2); any BP job with `[MonoThread] GcLock=1` | 0 h build | 1 |
 | G-B3 | 3 | F1 (`N2mPrivate=1`, worker-private call records at `0xD8A8E0`) in game | 59 of 78 binder bodies in the closure reach `0xD8A8E0` (docs/122 §12.1) | live Verify job with the worker idle, then Mode 1 | 0 h build | 1-2 |
 | G-B4 | - | `[ThreadStatic]` fields in allow-listed code (`0xEBAB30` faults on the NULL thread object) | a worker hit is a crash, not an abort | **closed 2026-10-20 (§9.3): 3 fields, all `System.AppDomain`; 0 reached by allow-list v0 or any docs/126 tier-2 group, even without cuts, with delegates, at depth 40; no fix needed** | - | 0 |
-| G-B5 | 5 | Roles of the dormant sections `0x11F44EC`, `0x1220FE0`, `0x11F42D4`, `0x11F4314` | code that a stock build would guard and this build does not | static: users of the matching 1.2.3 code (by assert strings near the init sites) | 0.5-1 h | 0 |
+| G-B5 | - | Roles of the dormant sections `0x11F44EC`, `0x1220FE0`, `0x11F42D4`, `0x11F4314` | code that a stock build would guard and this build does not | **closed 2026-10-20 (§10.1): `monitor_mutex`, `mono_delegate_section`, `allocator_section`, `finalizer_mutex` by init site; none is entered anywhere in this build; their stock users are monitor records (stubbed `Monitor`), the delegate-to-function-pointer table, the fixed GC allocator and the finalizer thread, none on an allow-listed path [inferred from 1.2.3]** | - | 0 |
 | G-B6 | - | Host code `0xD83E22`-`0xD848D6` that calls the arena functions (no Ghidra function) | a sim-thread arena user the P3 lock must cover; confirm none can run during a worker job | **closed 2026-10-20 (§9.4): the bodies of ICs `TaskControl_GetTaskContext` `0xD83DD0` and `TaskControl_SetTaskContext` `0xD84360`; reached only from task save/restore and `GetObjectStackTrace`, never from an allow-listed closure; sim thread only** | - | 0 |
 | G-B7 | - | Lock pointer `+0x4E4` of the Mono `GeneralAllocator` `[0x11D4BC8]` is set | if NULL, eglib `g_malloc` from a worker races the sim thread (transform, hash growth) | **closed 2026-10-20 (§4 row, §9.4): always set by `Init`; never cleared before shutdown** | - | 0 |
-| G-B8 | 8 | How the game roots collectable task states (I-119-41) and what EA does after a task ends by exception with `[0x11F4170]` dead (I-119-43) | matters once P4 makes these per thread | static RE of `ScriptHost_RunTask` `0xD7F000` and the task list | 1 h | 0 |
-| G-B9 | 9 | Residual indirect allocator path from the route planner and other native workers (docs/29 §4.4) | a foreign allocation corrupts free lists with or without M5 | live: `gcForeignAllocs` design (docs/29 §4.5), slow-path detour | 1 h | 1 |
-| G-B10 | 10 | Warm-up completeness for `mscorlib` lazy statics guarded by no-op `lock` | first use on two threads at once races | monohost Verify: run the worker closure cold and count slow-path entries (`0xEA1E30`, `0xEA3370` past the fast exit, `0xE51400`) | 1-2 h | 0 |
+| G-B8 | 4 | How the game roots collectable task states (I-119-41) and what EA does after a task ends by exception with `[0x11F4170]` dead (I-119-43) | matters once P4 makes these per thread | static RE of `ScriptHost_RunTask` `0xD7F000` and the task list | 1 h | 0 |
+| G-B9 | 5 | Residual indirect allocator path from the route planner and other native workers (docs/29 §4.4) | a foreign allocation corrupts free lists with or without M5 | live: `gcForeignAllocs` design (docs/29 §4.5), slow-path detour | 1 h | 1 |
+| G-B10 | 6 | Warm-up completeness for `mscorlib` lazy statics guarded by no-op `lock` | first use on two threads at once races | monohost Verify: run the worker closure cold and count slow-path entries (`0xEA1E30`, `0xEA3370` past the fast exit, `0xE51400`) | 1-2 h | 0 |
 
-Other open items, lower value: transparent-proxy identity of `mono_defaults+0x80` (static, 0.3 h); `ThreadContext+0x14/+0x15` roles (static, 0.3 h); frame record `+0x18`-`+0x24` (static, 0.3 h); filter clauses in mods (scan mod DLLs for clause kind 1 when a user reports an abort at `interp.c` line `0x1C13`).
+Other open items, lower value: transparent-proxy identity, `ThreadContext+0x14/+0x15` and frame record `+0x18`-`+0x24` are closed (§10.2-§10.4); `MonoClass+0x98` vs `+0xA0` as `byval_arg` (§10.2 note; static, 0.3 h); filter clauses in mods (scan mod DLLs for clause kind 1 when a user reports an abort at `interp.c` line `0x1C13`).
 
 ## 8. Static closes made for this note
 
@@ -389,6 +410,55 @@ No row differs, so `docs/data/mint-opcodes.csv` needs no change: its `superop_se
 - **G-B7:** §4 row.
 - **`Interlocked` 64-bit:** §4 row. For M5: a worker and the sim thread mixing `Interlocked.Add(int)` with `Interlocked.Increment(int)` on one field would not be atomic; no allow-listed closure uses `Interlocked` on shared fields today [not checked; add to the docs/122 write-set scan if one appears].
 
+## 10. Third static pass (2026-10-20, ledger docs/51 §184)
+
+Static only: capstone over `game-copy/bin/TS3W.exe` with the Ghidra bounds, import names from the PE import table, and the existing `probe-out/profile/*simstack*.jsonl` samples. No build, no game run.
+
+### 10.1 Dormant critical sections (G-B5, I-184-1)
+
+All four are referenced only by their `InitializeCriticalSection` (the two GC ones also by `DeleteCriticalSection` in `0xE78DE0`); a byte scan of the whole file finds no other occurrence of the four addresses [verified]. Init sites and roles:
+
+| Section | Init site | Role (1.2.3 name) | Why nothing enters it |
+|---|---|---|---|
+| `0x11F44EC` | `0xE9F810`, third call of `0xE66240` (after `GC_init` `0xE4E4C0` and `mono_gc_base_init` `0xE69570`) | `monitor_mutex` (monitor.c); the next global `[0x11F4504]` is the record list that the uncalled cleanup `0xE9F820` frees | `Monitor` icalls are stubs (D19), so no monitor record is ever allocated [verified stubs; name inferred] |
+| `0x1220FE0` | `0xE66310`, after `AppDomainSetup`/`AppDomain` objects are created and stored, before `mono_context_init` `0xEA07D0` | `mono_delegate_section` (appdomain.c) | its stock users (delegate to function-pointer marshalling) are absent or use another lock [inferred] |
+| `0x11F42D4` | `mono_gc_init` `0xE78DA0` (called at `0xE6639D`), between `handle_section` `0x11F42F0` and `0x11F4314`, followed by two `GC_add_roots` | `allocator_section` (gc.c) | no fixed-allocator user in the build [inferred] |
+| `0x11F4314` | same | `finalizer_mutex` (gc.c) | no finalizer thread; finalizers run on demand on the sim thread (§2) [verified no thread; name inferred] |
+
+`0xE66240` is therefore `mono_runtime_init`-shaped: `GC_init`, `mono_gc_base_init`, monitor init, assembly hooks (`0xE67380`-`0xE67140`), `mono_thread_init` `0xEBB180`, `AppDomain` setup, delegate section, context init, the preallocated `OutOfMemory`/`NullReference`/`StackOverflow` exceptions (`domain+0x2C/+0x30/+0x34`), `mono_gc_init`; it is called from `mono_interp_init` `0xE5A680` (`0xE5A7A6`) [verified calls; names inferred].
+
+### 10.2 `mono_defaults` and the transparent-proxy check (I-184-2, I-184-3)
+
+`mono_defaults` is filled at `0xE75D4C`-`0xE7686A` by one absolute store per field after a `(namespace, name)` lookup, so every written field is named by its strings [verified]. Ten fields get no store anywhere in the binary and their addresses are never taken: `+0x58`, `+0x5C`, `+0x78`, `+0x7C`, `+0x80`, `+0x84`, `+0x88`, `+0xCC`, `+0xD0`, `+0xD4` [verified]. Their neighbours fix the positions: `+0x74` `Exception` and `+0x8C` `AppDomain` are written, and 1.2.3 puts thread-abort exception, `Thread`, `TransparentProxy`, `RealProxy`, `MonoMethodMessage` between them, so `+0x80` is `transparent_proxy_class` [inferred by position, matches the docs/130 §1.4 guess]. An icall body at `0xE7A870` (function-table entry `0x10B5C54`) has the 1.2.3 `Object.GetType` shape: if `obj->vtable->klass == [+0x80]` it reads `obj+8` -> `+8` (transparent proxy `remote_class` -> `proxy_class`), else it uses the object's class; that is the TransparentProxy layout [verified shape].
+
+Consequence [verified]: `[0x1220EC0]` is NULL for the whole run, the 26 reads compare an object's class with NULL, and every proxy branch is dead: in the interpreter `calli` `0xE54848`, `call` `0xE549BE` and the remote-field opcodes `ldrmfld`, `ldrmfld.vt`, `vtldrmfld`, `strmfld`, `strmfld.vt` (`0xE567F9`-`0xE56CCB`); outside it the `callvirt` miss lookup `0xE52096`, the `isinst` proxy path `0xEA3220` (2 reads) and 16 other runtime sites (7 of them in code Ghidra has no function for, such as `0xE7A870`). A new fast path (G-I2, G-I6) may drop the check. Note: the same body passes `klass+0xA0` where 1.2.3 passes `&klass->byval_arg`; §3 lists `+0x98` as `byval_arg`. Both `MonoType`s carry the same class pointer, so earlier reads stay valid, but which offset is `byval_arg` is open (small).
+
+### 10.3 `ThreadContext` (I-184-4)
+
+The layout is upstream mint's [verified]: `interp_mono_invoke_with_state` `0xE59FD0` fills `+0x00` (`mono_domain_get`), `+0x08` current frame, `+0x0C` env frame (`state+0x30`, the outer `MonoInvocation` template), `+0x10` `jmp_buf` (`ebp-0x60`), sets `+0x15 = 1` before `0xE53EB0` and 0 after, and restores `+0x08..+0x10` after a `longjmp`. The native raise `0xE53740` writes the exception into `env_frame+0x20`, sets `+0x14 = 1` and `longjmp`s; when the frame that took the exception returns with it pending (`0xE592E3`), `+0x14` set means "search for a handler" (cleared, then `0xE540AB`), clear means "only run finally blocks" (`0xE54198`). `+0x15` is written only (no read in `0xE53EB0`, `0xE59FD0`, `0xE52B60`/`0xE52B90`, `0xE53740`, `0xE53910`), so it is a vestigial "in managed code" flag that new handlers need not maintain [verified no read in these; inferred for the rest of the binary]. `+0x04` is not written by these paths.
+
+### 10.4 Frame record `+0x14`-`+0x24` (I-184-5)
+
+The four entries into the common push `0xE56287` are `calli` (`0xE54885`), `call`/`con.call` (`0xE549E6`) and the `callvirt` family (`0xE54B4B`), each after storing 0 into `[ebp-0x28]`, and `newobj`, which falls through after storing 1 (`0xE56280`) [verified]. The push copies that value to the callee record's `+0x14`. `newobj` itself writes its own record's `+0x18` (class) and `+0x20`/`+0x24` (the new object, or a zeroed 8-byte value-type buffer passed as `this`), and a non-zero `+0x14` on return sends control to `0xE561B0`, which pushes `+0x20` (and `+0x24` for value types and strings) onto the caller's eval stack [verified]. No other code in `0xE53EB0`, the save or the resume touches `+0x18`-`+0x24`.
+
+### 10.5 Yield save and resume (G-I9, I-184-6, I-184-7)
+
+Cell layout and resume: §1.6 rows [verified]. Two links that explain the may-yield rules: the save does not keep record `+0x14`-`+0x24` (an open `newobj`) or the finally stack, and the resume zeroes them, so the may-yield test `0xE53550` refuses a yield while any frame is a `.ctor`/`.cctor` or has a finally block running (`+0x128 != 0`) [verified checks; the reason is inferred]. Cost: per yield, depth x (`GC_malloc_uncollectable(0x2C)` + `memset` + later `GC_free`); live-chain share of the save 0.04% (~0.4 ms/s), cell alloc `0xD714B0` 0.00%, so G-I9 is closed without a build.
+
+### 10.6 Live-chain re-check of the §1.9 inclusive shares (I-184-8, I-184-9)
+
+The sampler (`tools/probe/agent.js`) scans the thread's stack for any word that points into a loaded module, so the frame list mixes live return addresses with stale ones and with pointers to data. Filter used here, per sample, over all scanned entries:
+
+1. Frame 0 is the PC and starts the chain; its function is the "current" one (Ghidra bounds, end inclusive).
+2. A later TS3W `.text` entry `R` joins the chain only if the instruction ending at `R` is a `call` and either: a direct call whose target (through one `jmp` thunk) is the current function's start; or `call [IAT]` while the current frame is in a system DLL; or an indirect call through a register or memory while the current function is address-taken (its start appears as a dword anywhere in the image or as an immediate; 9,651 of 40,263 functions). Otherwise `R` is skipped as stale.
+3. System-DLL entries are kept only while the chain is still inside system code.
+
+Result: the §1.9 table under "Live-chain shares". Calibration: the filter gives 0.04% for `0xD89CD0`, matching §9.2's hand check (0.035%). Shares that change a priority: G-I9 (1.30% -> 0.04%, closed), G-I7 (docs/29's 20-30 ms/s -> ~6 ms/s live, now below G-I10), G-I3 (14 -> ~9 ms/s, rank kept). The IC path (`0xE52630` 1.71% live incl. IC bodies) and the EA native bodies (0.72%) are much smaller than their first-12 shares, which caps any "cheaper IC transition" idea at ~17 ms/s total including the IC work itself; no gap row depended on the old values.
+
+### 10.7 Second-level jump tables (re-check)
+
+The interpreter body `0xE53EB0`-`0xE5987E` has exactly three table jumps: the dispatch `0xE544E7` (`0xE59880`) and the two element switches `0xE57400` (`0xE59F84`) and `0xE57506` (`0xE59FB0`) already closed as G-I8 (§9.4) [verified]. No other second-level table exists in the interpreter.
+
 ## Reproduce
 
 - PE reader plus capstone 5 (`pip install capstone`), Ghidra bounds from `game-copy/analysis/functions.csv`. Jump table: 449 dwords at `0xE59880`; names: `char*` at `0x11949E0 + 4*op`; superop entry `k`: 72 bytes at `0x108FCD8 + 72*k` (`u32` hash, `u16` count, `u16[count]` opcodes), opcode `0x1AA + k`.
@@ -397,3 +467,6 @@ No row differs, so `docs/data/mint-opcodes.csv` needs no change: its `superop_se
 - §9.1: disassemble each superop handler from its start to the next handler start and the handlers of its base opcodes; operand offset of base instruction `i` = sum of the lengths before it (`0x1195088`, `ldc.i4` = 3 words).
 - §9.2 live-chain check: per sample, the first of the first 12 frames inside `0xD89CD0`-`0xD89D3B`; count it only if it is frame 0, or frame 1 with frame 0 inside the callee that its return address belongs to (`0xD89CD8` -> `0xE75260`/system DLL, `0xD89CE8` -> `0xEA2AD0`/`0xEA1E30`, `0xD89CF9` -> `0xEA3370`, `0xD89D0D` -> `0xE45F00`/`0xE459F0`, `0xD89D1A` -> `0xEBAB30`, `0xD89D35` -> `0xE521A0`). Field globals: the register pushed as the first argument, loaded from an absolute address in the preceding 10 instructions.
 - §9.3: `CustomAttribute` rows (table `0x0C`) whose parent is a `Field` and whose constructor's type is `ThreadStaticAttribute`/`ContextStaticAttribute`; accessors from the index's static read/write lists (`sr`/`sw`); roots as in `tools/autonomy-tier2.ts` (pilot roots and each candidate group), BFS over the index edges with and without the pilot `CUT` list and `dlg` edges, depth 12 and 40. Done with a scratch copy of the two tools, not committed.
+- §10.1/§10.2: every code operand and every byte offset of the file equal to the section or field address (absolute stores, `push`/`mov`/`lea` of the address, data-table dwords); `mono_defaults` field names from the two string pushes before each store in `0xE75D00`-`0xE76880`.
+- §10.3/§10.4: all `[reg+0x14]`/`[reg+0x15]` byte accesses in the functions that load the TLS context (`[0x11F4160]` users) plus `0xE53740`/`0xE53910`; all writes of `[ebp-0x28]` and every jump into `0xE56287`; uses of `[ebp-0x2C]` + `0x18`..`0x24`.
+- §10.6: the three-rule filter of §10.6 over every `probe-out/profile/*simstack*.jsonl` line except `*worker*` files, window = all scanned entries; a helper counts once per sample if any chain entry lies in its Ghidra bounds (end inclusive). Address-taken set: dwords equal to a function start at all four byte alignments of the file, plus `push`/`mov`/`lea` immediates. Scratch script, not committed; the file set grows while game runs write new samples (206 sim-thread files, 75,742 samples at the time of this pass).
