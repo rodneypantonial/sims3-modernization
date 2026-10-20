@@ -6307,6 +6307,20 @@ static void TestSnapReplay() {
         }
         RfCut();
         assert(k.rpMis == mis0 && g_rpTail == g_rpPub && k.rpDiverge == dv0 && k.rpEpochs == ep0);  // no rebuild needed either
+        {  // 0.35.14: a replayed remove whose clone copy answers flat bounds (the game keeps the leaves) forces its lot
+            u8* q = RfQOf(0, 0);
+            u8* fp = g_rf.fps[1];
+            RfIns(q, fp, 0, true);
+            RfCut();
+            const LONG flat0 = g_rpRemFlat;
+            g_rfFlatId = *(DWORD*)(fp + 0x14);
+            RfRem(q, fp, true);
+            RfCut();
+            g_rfFlatId = 0;
+            assert(*(DWORD*)(fp + 0x14) == 0 || g_rpRemFlat > flat0);
+            RfCut();
+            assert(k.rpMis == mis0 && k.rpFaults == 0);
+        }
         g_rpDiffN = 0;
         const LONG only0 = g_rpDiffOnly[0], forced0 = g_rpAuditForced;
         RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record

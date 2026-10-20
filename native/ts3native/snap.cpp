@@ -714,6 +714,21 @@ static bool SpSame(int in, const SpImg* img, SpImg* live, const void* base) {
         const DWORD n = img->size < live->size ? img->size : live->size;
         while (off < n && img->data[off] == live->data[off]) off++;
         SpLogMis(in, img, live, off, base);
+        if (in == SP_GRID) {
+            // 0.35.14 (docs/94 §22.17, I-94-472): IP 0.35.13 kept one stale row through 8 audits (versions 272-300): name the
+            // rows at the first difference, and rebuild the whole grid at the next cut so a missed mark heals there
+            const DWORD row = off / sizeof(SpRow) * sizeof(SpRow);
+            if (g_spLogged <= (LONG)g_spLogMis) {
+                const SpRow* a = row + sizeof(SpRow) <= img->size ? (const SpRow*)(img->data + row) : NULL;
+                const SpRow* b = row + sizeof(SpRow) <= live->size ? (const SpRow*)(live->data + row) : NULL;
+                Log("snap audit grid rows at +0x%lX: image lot 0x%08lX%08lX cell %lu key 0x%08lX%08lX, live lot 0x%08lX%08lX cell %lu key 0x%08lX%08lX",
+                    row, a ? a->lotHi : 0, a ? a->lotLo : 0, a ? a->cell : 0, a ? a->keyHi : 0, a ? a->keyLo : 0, b ? b->lotHi : 0,
+                    b ? b->lotLo : 0, b ? b->cell : 0, b ? b->keyHi : 0, b ? b->keyLo : 0);
+            }
+            SpLockD();
+            g_spD.flags |= SPD_GRID;
+            SpUnlockD();
+        }
     }
     if (!eq) k.spMis[in]++;
     SpImgRel(live);

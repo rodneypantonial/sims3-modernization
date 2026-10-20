@@ -97,6 +97,12 @@ static DWORD __fastcall RfEnsure(const u8* fp, void*) {  // as 0x80E610: every l
 }
 static RpCls g_rfCls[4];  // [3]: the child class (0x28 bytes, no list, +0xC parent)
 static DWORD __fastcall RfNoop(const u8*, void*) { return 0; }
+static volatile DWORD g_rfFlatId;  // as the bounds slot +0x2C: a unit box, or flat bounds for this id (selftest, 0.35.14)
+static float* __fastcall RfBounds(const u8* fp, void*, float* out, DWORD, float) {
+    const bool flat = g_rfFlatId && *(const DWORD*)(fp + 0x14) == g_rfFlatId;
+    out[0] = 0.f, out[1] = 0.f, out[2] = flat ? 0.f : 1.f, out[3] = 1.f;
+    return out;
+}
 
 static void RfVtInit() {
     g_rfFmeVt[0] = (DWORD)(uintptr_t)RfFmeDtor;
@@ -111,6 +117,7 @@ static void RfVtInit() {
     g_rfFpVt[3][0] = (DWORD)(uintptr_t)RfLevels1, g_rfFpVt[3][0x70 / 4] = (DWORD)(uintptr_t)RfNoop;  // child class
     g_rfFpVt[3][0x7C / 4] = 0x006262B0;
     g_rfCls[3] = {(DWORD)(uintptr_t)g_rfFpVt[3], 0x28, 0, 1};
+    for (int c = 0; c < 4; c++) g_rfFpVt[c][0x2C / 4] = (DWORD)(uintptr_t)RfBounds;
     memcpy(g_rfFpVt[4], g_rfFpVt[0], sizeof(g_rfFpVt[0]));  // a class the copy does not know
 }
 
