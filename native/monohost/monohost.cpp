@@ -754,6 +754,7 @@ static void HostTickGc() {
 }
 
 static void* g_testK;  // MonoHostTest.HostTest
+static void* g_asK;    // MonoHostTest.AsDriver (G-A2)
 // static test method -> boxed result, (void*)1 for void, NULL on a managed exception or fault (logged)
 static void* T(const char* name, int n, void** args) {
     void* m = Meth(g_testK, name, n);
@@ -775,6 +776,7 @@ static int M14() {
     void* img = LoadImageByName("MonoHostTest.dll");
     void* a = img ? ((AsmLoadFromFull)0xE68290)(img, "MonoHostTest.dll", &st, 0) : NULL;
     g_testK = Cls(img, "MonoHostTest", "HostTest");
+    g_asK = Cls(img, "MonoHostTest", "AsDriver");
     if (!Check("M1.4-testasm", a && g_testK, "MonoHostTest.dll assembly %p status %d, class %p", a, st, g_testK)) return 140;
     DWORD gc0 = *GC_GC_NO;
     int n = 2000, s1 = 3, s2 = 4, churn = 2000, fin = 50, ticks = 300, badGraph = 0;
@@ -1006,6 +1008,15 @@ static bool Write(void* addr, const void* bytes, size_t n) {
     return true;
 }
 #include "../ts3native/monothread.cpp"
+// [AutShadow] (docs/122 §13-§14) on top of M5: routesnap's pieces it touches, as no-ops (no routing in the host)
+typedef char(__cdecl* SnObjRegFn)(DWORD id, void* fn, LONG priority);
+static SnObjRegFn g_snObjReg;
+static bool SnObjListed(DWORD, void*) { return true; }
+static const int SN_IC_N = 1, SN_WEV = 0;
+static void (*const kSnIcShims[SN_IC_N])() = {NULL};
+static void* g_snJmp[1];
+static void* InstallDetour(const char*, DWORD, const u8*, size_t, void*) { return NULL; }
+#include "../ts3native/autshadow.cpp"
 #pragma warning(pop)
 }  // namespace mt
 
@@ -1106,6 +1117,137 @@ static int MainMinLoop() {
     void* an[1] = {&n};
     int bad = I32(T("MinLoop", 1, an));
     return bad != 0;
+}
+
+// ---- G-A2 (docs/122 §6.1 T3, §14.4): [AutShadow] part 2 on the M5 worker with both interpreters running ----
+// Host fakes with the game's IC layouts (docs/122 §13.2) sit in a provider table in this image; ts3native's guard
+// install puts its thunks in the table and the host registers the thunks under MonoHostTest.AsIc names. The main
+// thread plays the sim thread: MtTick = top of Simulate (window close), MtSimLeave = its return (cut, reference with
+// the RNG restored, worker submit, finish). AsDriver (HostTest.cs) is the synthetic ScoreMeta.
+static void* g_hostLotArr;   // the lot's object array (HostTest keeps it alive too)
+static DWORD g_hostKeyMask;  // the world name key, masked: no root but the snapshot's rooted column
+static void __cdecl HostSetLotObjects(void* a) { g_hostLotArr = a; }
+static void __cdecl HostSetNameKey(void* s) { g_hostKeyMask = (DWORD)(uintptr_t)s ^ 0x5A5A5A5A; }
+static float* __cdecl HAsPos(float* ret, DWORD lo, DWORD) { ret[0] = (float)(lo % 13) * 1.5f, ret[1] = 0.25f, ret[2] = (float)(lo % 5); return ret; }
+static unsigned long long __cdecl HAsLotLoc(float x, float y, float z, DWORD* out, DWORD room) {
+    out[0] = (DWORD)(int)(x * 2), out[1] = (DWORD)(int)z, out[2] = ((DWORD)(int)(y * 4) & 0xFF) | ((room + 3) << 16);
+    return 0x700000000ull + 1 + (DWORD)(int)x % 3;
+}
+static void* __cdecl HAsOnLot(void*, DWORD lotLo, DWORD, DWORD) { return lotLo ? g_hostLotArr : NULL; }
+static float __cdecl HAsSunrise() { return 6.5f; }
+static void* __cdecl HAsNameKey() { return (void*)(uintptr_t)(g_hostKeyMask ^ 0x5A5A5A5A); }
+static void* __cdecl HAsMoney(DWORD, DWORD) { return mt::g_asEmptyStr; }  // the tooltip stub's answer, so scores can match
+static double __cdecl HAsRand() { return 0.25; }
+static void* g_asHostTab[] = {
+    (void*)HAsPos, (void*)"ScriptCore.Objects::Objects_GetPosition",
+    (void*)HAsLotLoc, (void*)"ScriptCore.World::World_GetLotLocationImpl",
+    (void*)HAsOnLot, (void*)"ScriptCore.Queries::Query_GetObjectsOnLot",
+    (void*)HAsSunrise, (void*)"ScriptCore.World::World_GetSunriseTime",
+    (void*)HAsNameKey, (void*)"ScriptCore.World::World_GetWorldNameKey",
+    (void*)HAsMoney, (void*)"ScriptCore.EAText::EAText_GetMoneyString",
+    (void*)HAsRand, (void*)"ScriptCore.Random::Random_NextDoubleImpl",
+    NULL, NULL};
+static const char* const kAsHostNames[] = {"Objects_GetPosition", "World_GetLotLocationImpl", "Query_GetObjectsOnLot", "World_GetSunriseTime",
+                                           "World_GetWorldNameKey", "EAText_GetMoneyString", "Random_NextDoubleImpl"};
+static void* TA(const char* name, int n, void** args) {
+    void* s = g_testK;
+    g_testK = g_asK;
+    void* r = T(name, n, args);
+    g_testK = s;
+    return r;
+}
+static int AsGet(int what) { void* a[1] = {&what}; return I32(TA("Get", 1, a)); }
+
+static int AsG2() {
+    mt::Ts3nAutShadow& k = mt::ts3native_autshadow;
+    mt::Ts3nMtProbe& p = mt::ts3native_mtprobe;
+    const u8* base = (const u8*)GetModuleHandleW(NULL);
+    const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+    const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    DWORD textLo = 0, textHi = 0;
+    for (int i = 0; i < nt->FileHeader.NumberOfSections && !textLo; i++)
+        if (sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) textLo = (DWORD)(uintptr_t)base + sec[i].VirtualAddress, textHi = textLo + sec[i].Misc.VirtualSize;
+    const DWORD imgLo = (DWORD)(uintptr_t)base, imgHi = imgLo + nt->OptionalHeader.SizeOfImage;
+    const int nIc = (int)(sizeof(kAsHostNames) / sizeof(kAsHostNames[0]));
+    const bool guards = mt::AsAlloc() && mt::AsInstallGuards((DWORD*)g_asHostTab, (DWORD*)g_asHostTab + nIc * 2 + 2, imgLo, imgHi, textLo, textHi, true) == nIc;
+    for (int i = 0; i < nIc; i++) {
+        char name[96];
+        sprintf_s(name, "MonoHostTest.AsIc::%s", kAsHostNames[i]);
+        ((AddInternalCall)0xE82550)(_strdup(name), g_asHostTab[i * 2]);  // the thunk the install wrote into the table
+    }
+    ((AddInternalCall)0xE82550)("MonoHostTest.AsIc::HostSetLotObjects", (const void*)HostSetLotObjects);
+    ((AddInternalCall)0xE82550)("MonoHostTest.AsIc::HostSetNameKey", (const void*)HostSetNameKey);
+    mt::g_asAudit = 5;
+    mt::AsInstallRun(NULL, true);
+    mt::g_asMode = 1;  // R: reference on this thread, then the worker
+    mt::MtTick();      // first Simulate entry: the AutShadowNative ICs register
+    const int ver = I32(TA("Setup", 0, NULL));
+    if (!Check("AS-install", guards && k.descIcs == nIc && k.icRegistered == 14 && ver == 2 && p.workerState == 2,
+               "guards %d (%ld descriptor ICs), AutShadowNative ICs %ld, Setup -> Version %d, worker state %ld", guards, k.descIcs,
+               k.icRegistered, ver, p.workerState))
+        return 160;
+
+    // warm-up requests: learned keys (position-keyed lot location, per-lot lists) come in from the worker's misses
+    static int warm = 4, rounds = 200;
+    int requests = 0, waits = 0, mainPasses = 0, overruns = 0;
+    DWORD t0 = GetTickCount(), gc0 = *GC_GC_NO;
+    const LONG push0 = mt::ts3native_counters.mtStacksPushed;
+    for (int r = 0; r < warm + rounds; r++) {
+        if (r == warm) {  // measured part starts here
+            TA("ResetCounts", 0, NULL);
+            t0 = GetTickCount(), gc0 = *GC_GC_NO;
+        }
+        int id = r + 1;
+        void* a[1] = {&id};
+        if (I32(TA("Request", 1, a)) != 1) { Log("AS request %d refused (run %ld)\n", id, mt::g_asRun); break; }
+        requests++;
+        mt::MtSimLeave();  // cut, reference, submit
+        // the window: this thread allocates, collects and runs its own pass-through passes until the job is out
+        for (int s = 0; s < 60000 && mt::g_mtBusy; s++) {
+            MainChurnGc();
+            if (r >= warm) { TA("MainPass", 0, NULL); mainPasses++; }
+            waits++;
+        }
+        overruns += mt::g_mtBusy != 0;
+        mt::MtTick();      // next Simulate entry: window closes
+        mt::MtSimLeave();  // finish (compare)
+    }
+    const DWORD ms = GetTickCount() - t0;
+    const int a0 = AsGet(0), a1 = AsGet(1), a2 = AsGet(2), a3 = AsGet(3), a4 = AsGet(4), a5 = AsGet(5), runs = AsGet(6), rng = AsGet(8),
+              other = AsGet(9), mainBad = AsGet(10), abandoned = AsGet(12), errLen = AsGet(13);
+    void* es = TA("GetError", 0, NULL);
+    char err[200] = "";
+    if (es && es != (void*)1) Narrow(es, err, 200);
+    const LONG gcs = (LONG)(*GC_GC_NO - gc0), pushed = mt::ts3native_counters.mtStacksPushed - push0;
+    Log("AS G-A2: %d requests (%d measured) in %lu ms: runs %d, A0 %d A1 %d A2 %d A3 %d A4 %d (rng %d, other %d) A5 %d, abandoned %d; main passes %d "
+        "(wrong %d); collections %ld, P2 pushes %ld; cuts %ld (max %ld us), refs %ld (RNG restored %ld), worker runs %ld (max %ld us, exc %ld), "
+        "overrun %ld, worker hits %ld misses %ld, learned %ld, audits %ld (S1 %ld), aborts %ld; %s\n", requests, rounds, ms, runs, a0, a1, a2,
+        a3, a4, rng, other, a5, abandoned, mainPasses, mainBad, gcs, pushed, k.cutReq, k.cutMaxUs, k.refRuns, k.rngDraws, k.workRuns,
+        k.workMaxUs, k.workExc, k.overrun, k.workerHits, k.workerMisses, k.learned, k.auditN, k.auditMis[0], k.abortTotal, err);
+    const int perRun = 50, rngPerRun = 8;  // objects 0, 7, ..., 49
+    Check("AS-G-A2", requests == warm + rounds && runs == rounds && a0 == rounds * (perRun - rngPerRun) && a1 + a2 + a3 == 0 &&
+                         rng == rounds * rngPerRun && other == 0 && a5 == 0 && abandoned == 0 && errLen == 0 && mainBad == 0 &&
+                         mainPasses >= rounds && gcs >= rounds && k.workExc == 0 && k.auditMis[0] == 0 && overruns == 0,
+          "%d shadow searches x %d objects with the main thread interpreting, allocating and collecting: A0 %d of %d, A1-A3 %d, rng aborts %d, "
+          "other aborts %d, A5 %d; %d main passes wrong %d; %ld collections", rounds, perRun, a0, rounds * (perRun - rngPerRun), a1 + a2 + a3, rng,
+          other, a5, mainPasses, mainBad, gcs);
+    (void)waits;
+
+    // overrun: the next Simulate entry comes while the worker is still inside -> stop flag, A5, and the worker leaves
+    int id = 9999;
+    void* a[1] = {&id};
+    const LONG over0 = k.overrun;
+    const int a5b = AsGet(5);
+    bool posted = I32(TA("Request", 1, a)) == 1;
+    mt::MtSimLeave();
+    mt::MtTick();  // at once: the worker has hardly started
+    for (int s = 0; s < 5000 && mt::g_mtBusy; s++) Sleep(1);
+    mt::MtSimLeave();
+    const bool stopped = k.overrun > over0 ? AsGet(5) == a5b + 1 && AsGet(11) == 1 : AsGet(11) == 0;  // a fast worker may finish first
+    Check("AS-overrun", posted && !mt::g_mtBusy && mt::g_asRun == 0 && stopped && AsGet(13) == 0,
+          "request posted %d, overrun %ld, last status %d, worker idle %d", posted, k.overrun - over0, AsGet(11), !mt::g_mtBusy);
+    mt::g_mtOnEnter = NULL, mt::g_mtOnLeave = NULL, mt::g_mtJobHook = NULL, mt::g_asWorkerTid = 0;
+    return 0;
 }
 
 static int M5() {
@@ -1245,6 +1387,14 @@ static int M5() {
     Check("M5-concurrent-alloc", jr == 0 && wr == rounds && gcs >= 100 && gcs - wcoll >= 100 && pushed >= gcs,
           "graph only on the worker's frame intact after %d rounds with main allocating (result %d); %ld collections, %ld run by the main thread "
           "with the worker's stack pushed by P2 (%ld pushes)", rounds, wr, gcs, gcs - wcoll, pushed);
+
+    // G-A2: [AutShadow] part 2 (cut, reference, worker scoring from the snapshot, compare) on this worker
+    char asEnv[4] = "";
+    GetEnvironmentVariableA("MONOHOST_AUTSHADOW", asEnv, sizeof(asEnv));
+    if (asEnv[0] != '0') {
+        const int rc = AsG2();
+        if (rc) return rc;
+    }
 
     void* ah[3] = {&h, &gn, &gs};
     int hb = I32(T("CheckGraph", 3, ah));

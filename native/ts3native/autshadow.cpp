@@ -1,8 +1,7 @@
 // [AutShadow] part 1 (docs/122 §2, §3, §12.5 F2; gate G-A1, docs/122 §13): IC guard thunks, the snapshot builder and its
-// change tracking, and the F2 abort at String.ParseFormatSpecifier. Offline part only: nothing here runs managed code,
-// starts a worker or calls AsCut in the game. Part 2 adds the cut at [MonoThread]'s Simulate slot, the worker dispatch
-// (needs M5 F1 at 0xD8A8E0), ts3fixes AutShadow.ScoreMeta, the Mode R/W compare, the rooted column for managed answers
-// (g_asRefsRooted) and the managed-array allocator (g_asNewArray).
+// change tracking, and the F2 abort at String.ParseFormatSpecifier. Part 2 (autshadow-run.cpp, docs/122 §14): the cut
+// at [MonoThread]'s Simulate slot, the reference run and worker dispatch, the AutShadowNative ICs for ts3fixes
+// AutShadow, the rooted column for managed answers (AsTab::refs) and the managed-array allocator (AsNewArrayGc).
 // Included by ts3native.cpp after routesnap.cpp: routesnap's World_FireEvent detour and its two build/buy IC slots call
 // AsWorldEvent / AsEpochBump (one more consumer, routing behaviour unchanged), and our object-event nodes go in through
 // routesnap's g_snObjReg at world event 7, like routesnap's own.
@@ -55,8 +54,37 @@ struct Ts3nAutShadow {
     LONG full;            // +0x74, inserts refused (entry table or payload pool full)
     LONG abortTotal;      // +0x78
     LONG abort[20];       // +0x7C, by reason AS_AB_*
+    // v2: part 2 (docs/122 §14): request, cut, reference, worker, window
+    LONG mode;            // +0xCC, Mode in force (-1 = no cut: [MonoThread] Simulate slot stub missing)
+    LONG req;             // +0xD0, requests posted
+    LONG busy;            // +0xD4, Begin refused (request pending or run in flight)
+    LONG cutReq;          // +0xD8, cuts made for a request
+    LONG refRuns;         // +0xDC, reference runs (sim thread, RNG saved and restored)
+    LONG refUs;           // +0xE0, their time (sum, us)
+    LONG refMaxUs;        // +0xE4
+    LONG refExc;          // +0xE8, reference runs that returned a managed exception
+    LONG rngDraws;        // +0xEC, reference runs that moved the script RNG (restored after)
+    LONG workRuns;        // +0xF0, worker runs submitted
+    LONG workUs;          // +0xF4, worker time (sum, us)
+    LONG workMaxUs;       // +0xF8
+    LONG workExc;         // +0xFC, worker runs that returned a managed exception
+    LONG workRefused;     // +0x100, submit refused or the worker skipped the job (EA memory tracking)
+    LONG noWorker;        // +0x104, requests with no worker run (Mode 0, or the M5 worker not idle)
+    LONG windowUs;        // +0x108, quiescent windows (cut end to the next Simulate entry; sum, us)
+    LONG windowMaxUs;     // +0x10C
+    LONG overrun;         // +0x110, worker still inside at the next Simulate entry (stop set, A5)
+    LONG epochDrops;      // +0x114, runs dropped by an epoch bump (A5)
+    LONG finishRuns;      // +0x118, finish invocations (sim thread)
+    LONG finishExc;       // +0x11C
+    LONG stale;           // +0x120, entries published stale at the last cut (Sims the request cannot reach)
+    LONG rooted;          // +0x124, bit 0 ref column + pools rooted (GC_add_roots), 1 array allocator, 2 empty string, 3 F2 exception
+    LONG icRegistered;    // +0x128, AutShadowNative ICs registered (mono_add_internal_call)
+    LONG logLines;        // +0x12C, lines written to autshadow.jsonl
+    LONG waitTicks;       // +0x130, Simulate ticks spent waiting for a stopped worker to leave its job
+    LONG unguarded;       // +0x134, reserved: worker reached an IC with no thunk (not wired yet, stays 0)
+    LONG workerClassInit; // +0x138, reserved: class init on the worker (not wired yet, stays 0)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {1};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {2};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT };
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -173,7 +201,7 @@ void AsResetAbort() { InterlockedExchange(&g_asAbortReason, -1); }
 
 // ---- answer tables ----
 static const int AS_CAP = 1024, AS_IDX = 2048, AS_POOL = 8192, AS_KEY = 8;
-enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4 };
+enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4, AE_STALE = 8 };
 struct AsEnt {
     WORD ic; u8 nKey; u8 flags;
     DWORD key[AS_KEY];
@@ -190,14 +218,17 @@ struct AsTab {
     LONG n, poolN;
     AsEnt e[AS_CAP];
     WORD idx[AS_IDX];  // entry + 1, 0 = empty
-    DWORD pool[AS_POOL];
+    DWORD refs[AS_CAP];  // rooted column (part 2): entry i's managed answer (AK_REF), so the GC keeps it while listed
+    DWORD pool[AS_POOL];  // array answers; rooted with refs (one GC_add_roots range): object-array elements stay alive
     u8 used[AS_CAP];
 };
 struct AsSet { AsU64 k[4096]; LONG n; };  // open addressing, 0 = empty (object id 0 is not an object)
 struct AsMem {
     AsTab m, v[2];           // master (sim thread), published versions (worker)
-    DWORD poolTmp[AS_POOL];
+    DWORD poolTmp[AS_POOL];  // rooted too (holds fresh array payloads during a cut)
+    DWORD keep[4];           // rooted: empty string, F2 exception
     AsSet dirty, always, work;
+    AsSet sims, learnSims;   // part 2: Sims the request cannot reach (stale unless refreshed), Sims a worker read promoted
 };
 static AsMem* g_as;  // ~0.6 MB, allocated only with [AutShadow] Enabled=1
 static bool AsAlloc() { return g_as || (g_as = (AsMem*)VirtualAlloc(NULL, sizeof(AsMem), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) != NULL; }
@@ -310,12 +341,13 @@ static void AsRefresh(int idx, AsEnt& e, DWORD* pool, LONG* poolN) {
     AsCallRaw(g_asOrig[idx], a, n, &r, d.kind == AK_FP);
     e.r[0] = r.lo, e.r[1] = r.hi, e.f = r.f;
     AsMaskRet(d, e.r);
+    if (d.kind == AK_REF && &e >= g_as->m.e && &e < g_as->m.e + AS_CAP) g_as->m.refs[&e - g_as->m.e] = e.r[0];  // rooted at once
     e.flags &= ~(AE_FRESH | AE_NOPAY);
     e.gen = g_asListGen;
     e.pay = e.payN = 0;
-    if (d.kind == AK_ARRAY && r.lo) {  // MonoArray {vtable, sync, bounds, max_length, data} (Mono 1.x [inferred])
+    if (d.kind == AK_ARRAY && r.lo) {  // MonoArray {vtable, sync, max_length, bounds, data at +16} [verified in monohost, docs/122 §14.4]
         const DWORD* arr = (const DWORD*)(uintptr_t)r.lo;
-        const LONG len = (LONG)arr[3];
+        const LONG len = (LONG)arr[2];
         if (len < 0 || *poolN + 2 + len > AS_POOL) { e.flags |= AE_NOPAY; ts3native_autshadow.full++; return; }
         e.pay = *poolN, e.payN = 2 + len;
         pool[*poolN] = arr[0], pool[*poolN + 1] = (DWORD)len;
@@ -445,6 +477,12 @@ static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
     }
     const AsEnt& e = t.e[i];
     t.used[i] = 1;
+    if (e.flags & AE_STALE) {  // Sim the request could not reach: not refreshed at this cut (docs/122 §2.3 simstale)
+        const DWORD owner[2] = {(DWORD)e.owner, (DWORD)(e.owner >> 32)};
+        AsLearn(idx | 0x80000000u, owner, 2);
+        AsAbort(AS_AB_SIMSTALE, idx);
+        return fp;
+    }
     if ((d->kind == AK_REF || d->kind == AK_ARRAY) && !g_asRefsRooted) { AsAbort(AS_AB_REF, idx); return fp; }
     const DWORD* a = args + (d->kind == AK_STRUCT);
     for (int j = 0; j < d->nOut; j++) memcpy((void*)(uintptr_t)a[d->outIdx[j]], e.out + AsOutOff(*d, j), d->outSz[j]);
@@ -479,6 +517,7 @@ static int AsSimMemo(DWORD idx, DWORD* args, AsRet* r) {
         AsEnt& e = g_as->m.e[i];
         e.r[0] = r->lo, e.r[1] = r->hi, e.f = r->f;
         AsMaskRet(d, e.r);
+        if (d.kind == AK_REF) g_as->m.refs[i] = e.r[0];  // rooted column (memo strings live until the next cut's rebuild)
         e.flags &= ~AE_FRESH;
         const DWORD* a = args + (d.kind == AK_STRUCT);
         for (int j = 0; j < d.nOut; j++) memcpy(e.out + AsOutOff(d, j), (const void*)(uintptr_t)a[d.outIdx[j]], d.outSz[j]);
@@ -591,9 +630,14 @@ static void AsEnsureParent(AsU64 id) {
     if (g_asIcParent >= 0 && AsFind(g_as->m, g_asIcParent, key, 2) < 0) AsInsert(g_asIcParent, key, 2, 0);
 }
 
-// Part 2 API (external linkage: unreferenced in the game build until part 2 calls them)
-void AsAddRow(AsU64 id, bool sim) {  // the request's rows (actor, Sims, meta objects, doors)
+// The request's rows (actor, Sims, meta objects, doors). kind 0 = object (refreshed when dirty), 1 = Sim the request can
+// reach (refreshed at every cut), 2 = other Sim: listed, refreshed only when dirty, else published stale (simstale).
+void AsAddRowKind(AsU64 id, int kind);
+void AsAddRow(AsU64 id, bool sim) { AsAddRowKind(id, sim ? 1 : 0); }
+void AsAddRowKind(AsU64 id, int kind) {
     if (!g_as) return;
+    const bool sim = kind == 1;
+    if (kind == 2) AsSetAdd(g_as->sims, id);
     const DWORD key[3] = {(DWORD)id, (DWORD)(id >> 32), 0};
     for (int i = 0; i < g_asIcN; i++) {
         const AsDesc* d = g_asDescOf[i];
@@ -619,7 +663,9 @@ LONG AsCut() {
     // learned keys from the worker's misses
     for (LONG t = g_asRingTail; t != g_asRingHead; t++) {
         const AsLearnRec& r = g_asRing[t & 63];
-        if (AsFind(m, (int)r.idx, r.key, r.n) < 0 && AsInsert((int)r.idx, r.key, r.n, AE_LEARNED) >= 0) {
+        if (r.idx & 0x80000000u) {  // a worker read of a stale Sim row: refresh that Sim from now on
+            AsSetAdd(g_as->learnSims, r.key[0] | (AsU64)r.key[1] << 32);
+        } else if (AsFind(m, (int)r.idx, r.key, r.n) < 0 && AsInsert((int)r.idx, r.key, r.n, AE_LEARNED) >= 0) {
             k.learned++;
             const AsDesc& d = *g_asDescOf[r.idx];
             if (d.owner == AO_OBJ) AsEnsureParent(m.e[m.n - 1].owner);
@@ -633,7 +679,7 @@ LONG AsCut() {
     if (epoch != g_asEpochSeen) {
         k.epochs++;
         int w = 0;  // lot names may change with lot events: forget them
-        for (int i = 0; i < m.n; i++) if (!g_asDescOf[m.e[i].ic]->lotClear) m.e[w++] = m.e[i];
+        for (int i = 0; i < m.n; i++) if (!g_asDescOf[m.e[i].ic]->lotClear) m.refs[w] = m.refs[i], m.e[w++] = m.e[i];
         if (w != m.n) { m.n = w; AsReindex(m); }
     }
     g_asEpochSeen = epoch;
@@ -647,6 +693,7 @@ LONG AsCut() {
     memset(&g_as->dirty, 0, sizeof(AsSet));
     InterlockedExchange(&g_asDirtyLock, 0);
     for (int i = 0; i < 4096; i++) if (g_as->always.k[i]) AsSetAdd(g_as->work, g_as->always.k[i]);
+    for (int i = 0; i < 4096; i++) if (g_as->learnSims.k[i]) AsSetAdd(g_as->work, g_as->learnSims.k[i]);
     for (int pass = 0, added = 1; added && pass < 64; pass++) {  // children and grandchildren via our parent entries (docs/79)
         added = 0;
         for (int i = 0; i < m.n; i++) {
@@ -676,8 +723,20 @@ LONG AsCut() {
     int w = 0;
     for (int i = 0; i < m.n; i++) {
         if ((m.e[i].flags & AE_LEARNED) && g_asCut - m.e[i].lastUsed > 100) { k.learnDropped++; continue; }
-        m.e[w++] = m.e[i];
+        m.refs[w] = m.refs[i], m.e[w++] = m.e[i];
     }
+    // the rooted column matches the entries again; Sim rows not refreshed this cut are published stale (docs/122 §2.3)
+    LONG stale = 0;
+    for (int i = 0; i < w; i++) {
+        AsEnt& e = m.e[i];
+        const AsDesc& d = *g_asDescOf[e.ic];
+        m.refs[i] = d.kind == AK_REF ? e.r[0] : 0;
+        const bool st = d.owner == AO_OBJ && !full && AsSetHas(g_as->sims, e.owner) && !AsSetHas(g_as->work, e.owner);
+        e.flags = (u8)(st ? e.flags | AE_STALE : e.flags & ~AE_STALE);
+        stale += st;
+    }
+    memset(m.refs + w, 0, (AS_CAP - w) * 4);
+    k.stale = stale;
     if (w != m.n) {  // payload offsets stay valid: the pool is not compacted again until the next cut
         m.n = w;
         AsReindex(m);
@@ -708,6 +767,7 @@ LONG AsCut() {
     t.n = m.n, t.poolN = m.poolN;
     memcpy(t.e, m.e, m.n * sizeof(AsEnt));
     memcpy(t.idx, m.idx, sizeof(t.idx));
+    memcpy(t.refs, m.refs, sizeof(t.refs));
     memcpy(t.pool, m.pool, m.poolN * 4);
     memset(t.used, 0, sizeof(t.used));
     InterlockedExchange(&g_asPub, v);
@@ -722,6 +782,8 @@ LONG AsCut() {
     if (us > k.cutMaxUs) k.cutMaxUs = us;
     return us;
 }
+
+#include "autshadow-run.cpp"  // part 2: request, cut, reference, worker, window, AutShadowNative ICs (docs/122 §14)
 
 // ---- install ----
 static bool AsIsName(const char* s, DWORD hi) {
@@ -801,11 +863,14 @@ static bool ApplyAutShadow(const wchar_t* ini) {
     }
     AsInstallFmt(AS_FMT_AT);
     g_asTracked = false;  // until routesnap's detour delivers world event 7
+    AsInstallRun(ini, (ts3native_counters.mtReady & 2) != 0);  // part 2 rides [MonoThread]'s Simulate slot stub
     const Ts3nAutShadow& k = ts3native_autshadow;
-    Log("%s autonomy shadow (part 1): Guard=%ls, %ld IC slots guarded (%ld in front of routesnap's stubs, %ld left), %ld of %d "
-        "descriptor ICs, F2 %s, change tracking %s; no worker yet (docs/122 §13)",
-        k.guardSlots && g_asFmtTramp && g_snJmp[SN_WEV] ? "OK  " : "PART", guard, k.guardSlots, k.guardChained, k.guardSkipped,
-        k.descIcs, AS_NDESC, g_asFmtTramp ? "on" : "SKIPPED", g_snJmp[SN_WEV] ? "from routesnap's World_FireEvent detour" :
-        "OFF ([RouteSnap] Count=0: every cut rebuilds in full)");
+    Log("%s autonomy shadow: Guard=%ls, %ld IC slots guarded (%ld in front of routesnap's stubs, %ld left), %ld of %d "
+        "descriptor ICs, F2 %s, change tracking %s; Mode=%d (%s), Sample=%d, WarmIn=%d (docs/122 §13-§14)",
+        k.guardSlots && g_asFmtTramp && g_snJmp[SN_WEV] && g_asMode >= 0 ? "OK  " : "PART", guard, k.guardSlots, k.guardChained,
+        k.guardSkipped, k.descIcs, AS_NDESC, g_asFmtTramp ? "on" : "SKIPPED", g_snJmp[SN_WEV] ? "from routesnap's World_FireEvent detour" :
+        "OFF ([RouteSnap] Count=0: every cut rebuilds in full)", g_asMode,
+        g_asMode < 0 ? "no cut: needs [MonoThread] Enabled=1" : g_asMode == 0 ? "count only" : g_asMode == 1 ? "R: reference + worker" : "W: worker",
+        g_asSample, g_asWarmIn);
     return true;
 }
