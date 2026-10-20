@@ -9,8 +9,8 @@ Tags: **[verified, docs/N]** = verified there, not re-read here; **[inferred]** 
 ## Summary
 
 - **Hand-off point [design]:** the meta phase of a manager search. At entry of `Autonomy.ScoreInteractionsForMetaAutonomy` (docs/59 B13), the existing ts3fixes B13 hook (docs/122 §14.5) posts the request and yields once (`Sleep(0)`, the same kind of yield B13 already makes at its Y2 sites). The cut runs at the return of `MonoScriptHost_Simulate` `0xD81840` of that tick [verified, docs/122 §14.1], the worker scores in the native tail, and the result is marked ready at the top of the next Simulate. When the manager task resumes in tick t+1, the hook runs the **game's own B13** (`Orig`). A new hook on **B14 `ScoreInteractionsForMetaObject`** consumes the result per meta object: for an object with a valid worker result it sends only the selected ads through the game's own C1 `CalculateScoreAndAddToCandidates`, so they are tested and scored **live** and enter `BestScores` exactly as in vanilla. Every other object runs the game's B14 unchanged.
-- **Selected ads = the worker's top N (default 20) passing pairs** across the whole meta list, plus the best pair of any `AlwaysChooseBest` definition, plus a margin check that pulls in the next band when the live scores come out lower than the worker predicted. `BestScores` keeps the top 10 (docs/59 D1), so every candidate D2 draws from has been tested and scored on live state. Staleness can only drop a pair the worker rejected or ranked low on a one-tick-old view; the next search sees it again.
-- **Staleness:** result level (age > 1 tick, world epoch, actor destroyed, lot or LOD change, head interaction, interrupted search, tuning generation, save/travel/build) means the whole result is dropped and the game's B13 runs as today. Object level (object events `6`, `0x0B`/`0x0C`, `0x18`, `0x21`, `0x12` for the object; per-lot generation from object events `4`/`6` and world event `0x11`; lot events `0x0D`-`0x10`, `0x46`) means that object runs the game's B14. Pair level is covered by the live re-test of every selected pair.
+- **Selected ads = the worker's top N (default 20) passing pairs** across the whole meta list (none of the 12 definitions has `AlwaysChooseBest` in the shipped tuning, §13.3; a pair whose runtime tuning has it sends its object to the game's B14), plus a margin check that pulls in the next band when the live scores come out lower than the worker predicted. `BestScores` keeps the top 10 (docs/59 D1), so every candidate D2 draws from has been tested and scored on live state. Staleness can only drop a pair the worker rejected or ranked low on a one-tick-old view; the next search sees it again.
+- **Staleness:** result level (age > 1 tick, checked again at every B14 call because B13 can yield between objects, §13.1; world epoch, actor destroyed, lot or LOD change, head interaction, interrupted search, an actor field compare instead of an event listener, §13.4; tuning generation, save/travel/build) means the whole result is dropped and the game's B13 runs as today. Object level (object events `6`, `0x0B`/`0x0C`, `0x18`, `0x21`, `0x12` for the object; per-lot generation from object events `4`/`6` and world event `0x11`; lot events `0x0D`-`0x10`, `0x46`) means that object runs the game's B14. Pair level is covered by the live re-test of every selected pair.
 - **RNG:** the decision draws (D2 choice, D4 interrupt chance) stay on the sim thread. Pet actors abort on the worker (`rng`) and score live, in B13 order. What changes are the tooltip draws in `Localization.FillInTokens` for pairs whose `Test` failed on the worker: vanilla makes them and throws the text away, go-live skips them. Picks stay **equal in distribution**, not path-equal; seeded runs (docs/27 `seed_rng`) repeat only within one go-live setting.
 - **Mods:** everything docs/122 §4.1 and §14.5 guard (assembly MVIDs, per-method L3 integrity, exact runtime types) plus the consumer path itself (B13, B14, C1, C2, D1, D2) added to the L3 list. Side searches from mods (NRaas StoryProgression and others) never reach the hand-off and invalidate an in-flight result, as vanilla aborts a parked search.
 - **Gates:** G7 dry apply (predicted top 10 vs the game's own search on the same tick), G8 behaviour in distribution (seeded on/off), G9 cost and stability (clean-night ABBA plus two clean runs per world).
@@ -66,6 +66,8 @@ Why the consumer is B14 and not a new B13 [design]: the game's B13 keeps every r
 | Case | What the hook does |
 |---|---|
 | Result not ready, dropped (§3.1) or search id mismatch | game's B14 (whole search falls back) |
+| B14 called in a later tick than cut + 1 (B13 yielded at a Y2 site between objects, §13.1) | game's B14 for this and every later object of the search; the margin check still runs |
+| A selected or unselected ad's runtime tuning has `AlwaysChooseBest` (mod tuning; none in the shipped tuning, §13.3) | game's B14 |
 | Object not in the request (list changed) | game's B14 |
 | Object invalidated since the cut (§3.2) | game's B14 |
 | Object `skip` or aborted on the worker (A4 reason: `rng`, `row`, `pos`, `memo`, `query`, `sf`, `privacy`, `roomcache`, `simstale`, `exc` ...) | game's B14 |
@@ -78,7 +80,7 @@ C1 does the check-table dedupe (C1a), C2 (live `Test` + score) and `BestScores.A
 
 1. Collect worker pairs with code 0 (pass) from valid objects, sort by worker score.
 2. Select the top `TopN` (default 20, twice the `BestScores` capacity of 10 [verified, docs/59 D1]).
-3. For each allow-listed definition whose tuning has `AlwaysChooseBest` (kept one per definition in a side list, docs/59 D1): also select its best pair. Whether any of the 12 has it: I-124-4 (static step S4); if none, this rule is dead code and stays as a guard.
+3. ~~For each allow-listed definition whose tuning has `AlwaysChooseBest`: also select its best pair.~~ Dropped after S4 [verified, §13.3]: none of the 12 has it in the shipped tuning, so the per-definition best-pair rule is replaced by the guard row of §2.4 (an object with such an ad runs the game's B14, which keeps `BestScores`' remembered-best handling exactly as vanilla).
 4. **Margin check** (after the game's B13 returns, still in the hook): let `s10` = the 10th live score in `BestScores` (or the lowest if fewer than 10) and `w` = the best worker score among unselected pairs. If `w × (1 + Margin) ≥ s10` (default `Margin` = 0.05 [design; G7 sets it]), send the next `TopN` band through C1 (same identity checks), up to `Bands` (default 3); after that, the game's B14 for every remaining valid object. Counted (`alBand2`, `alBand3`, `alBandFull`).
 
 The pairs that never reach C1 are exactly those the worker judged failed or ranked below the selected bands. Their live verdict is not computed; that is the saving and the only source of difference from vanilla (§5).
@@ -95,7 +97,7 @@ The pairs that never reach C1 are exactly those the worker judged failed or rank
 | Another search type ran for the actor (`mAutonomySearchWasInterrupted`, side entry points incl. mod story progression) | same check; `SearchInterrupted` as vanilla (nothing pushed) | [verified, docs/59 §1.2 E] |
 | Actor `LotCurrent` differs from the request, or the LOD flag flipped | request fields vs live | [design, docs/59 §3.5] |
 | Actor got a head interaction and the search is not an override | B4 bail rule | [verified, docs/59 B4] |
-| Actor generation moved: age/species, occult form, outfit category, buff added or removed, career or school change, death, travel | ts3fixes `EventTracker` listener on a fixed id list, bumps a per-actor counter; ids from static step S4 | [inferred, I-124-8] |
+| Actor fields differ from the request: `SimDescription` age and species, `LotHome`, `Household`, `IsSelectable`, `IsNPC`, `AssignedRole`, `Occupation` (reference), `CareerLocation`, the bot trait `CapacityToLoveChip` (the two date definitions only) | the request stores the values at B13 entry; the resume compares them (about ten reads, no listener). Replaces the planned `EventTracker` actor-generation listener: most of the actor state the 12 tests read has no event (§13.4) | [verified fields, §13.4; design] |
 | Tuning generation moved (Retuner-style edits) | hook on the tuning loader and setters (docs/59 §3.5) | [design] |
 | Save, load, travel, CAS, Edit Town, build/buy started | game state hook; the worker is paused for these | [design, docs/59 §3.8] |
 | Overrun, worker exception for the whole run, submit refusal | `LastRun` 1/4/5 | [verified as built, docs/122 §14.1] |
@@ -167,7 +169,7 @@ The fallback is always the game's own code on the sim thread: the game's B13 (re
 ### 7.2 Counters (reserve in `docs/registry.md` at build time, not here)
 
 - ts3native `ts3native_autshadow` v3: `alReady`, `alNotReady` (by `LastRun`), `alVerify`, `alVerifyMis`, `alObjStaleQ`.
-- ts3fixes: `alEligible`, `alPosted`, `alApplied`, `alDrop[12]` (age, epoch, destroyed, interrupted, lot, lod, head, actorgen, tuning, gamestate, overrun, other), `alObjLive` by reason (stale, notinreq, abort, skip, mixed), `alPairsWorker`, `alPairsC1` (selected), `alBand2`, `alBand3`, `alBandFull`, `alApplyUs`, `alLatencyTicks` (histogram: request to push), pick histogram per definition type (live vs `Dry` reference), `alTop10Same`, `alTop1Same` (Dry only).
+- ts3fixes: `alEligible`, `alPosted`, `alApplied`, `alDrop[12]` (age, epoch, destroyed, interrupted, lot, lod, head, actor, tuning, gamestate, overrun, other), `alObjLive` by reason (stale, notinreq, abort, skip, mixed, late, acb), `alPairsWorker`, `alPairsC1` (selected), `alBand2`, `alBand3`, `alBandFull`, `alApplyUs`, `alLatencyTicks` (histogram: request to push), pick histogram per definition type (live vs `Dry` reference), `alTop10Same`, `alTop1Same` (Dry only).
 - Log: `autshadow.jsonl` gets `live-drop` (first 20 per reason per load) and `dry-diff` records (pair, worker score, live score, invalidation events since the cut).
 
 ## 8. Gates
@@ -226,9 +228,9 @@ The M5 fixed cost dominates; it amortises only if another worker load shares it 
 
 | Step | Work | Estimate |
 |---|---|---|
-| S4 static checks | B14 call sites and signature (I-124-2), `HowMuchItWantsSimToCome` call site (I-124-3), `AlwaysChooseBest` in the 12 definitions' tuning (I-124-4), actor-generation event ids (I-124-8), L3 list for the consumer path | 1-2 h |
+| S4 static checks | B14 call sites and signature (I-124-2), `HowMuchItWantsSimToCome` call site (I-124-3), `AlwaysChooseBest` in the 12 definitions' tuning (I-124-4), actor state read by the tests (I-124-8): **done 2026-10-20, §13**; L3 list for the consumer path: open | 1-2 h (done ~1 h) |
 | ts3native | `Mode=3`: result ready at window close, `ObjStale` IC, `VerifyEvery`, `Dry` flag passed through, counters v3, selftest cases (ready/not ready, stale object, verify mismatch off) | 2-3 h |
-| ts3fixes | B13 prefix yield + resume checks, selection and bands, B14 hook, actor generation listener, tuning generation, Dry compare, counters, pick histogram, `autlive` switch | 3-5 h |
+| ts3fixes | B13 prefix yield + resume checks, selection and bands, B14 hook (with the per-call tick check), actor field compare, tuning generation, Dry compare, counters, pick histogram, `autlive` switch | 3-5 h |
 | Offline | selection/margin/identity logic selftest (`tools/selftest/autshadow`), monohost: result-ready timing with a synthetic driver | 1-2 h |
 | Game rounds | G7-G9 build and fix rounds | 3-6 h |
 | **Total** | on top of the docs/122 pilot (~17-29 h + M5) | **~10-18 h** |
@@ -247,4 +249,45 @@ The M5 fixed cost dominates; it amortises only if another worker load shares it 
 
 ## 12. Ledger
 
-Open claims: docs/51 §166 (I-124-1 to I-124-9).
+Open claims: docs/51 §166 (I-124-1 to I-124-9). S4 results (I-124-2, -3, -4 verified; I-124-8 refuted as worded, design changed) and the new rows I-124-10 and I-124-11: docs/51 §169.
+
+## 13. Static step S4 results (2026-10-20)
+
+Sources: `tools/managed-callgraph.ts callers` over the call-graph index of the Steam 1.67 script assemblies (`game-copy/analysis/callgraph`, built by `managed-callgraph.ts build` from `tools/extract-assemblies.ts` output), the decompiled class library in `game-copy/decompiled` (read locally, not quoted), and the interaction tuning (ITUN, type `0x03B33DDF`) of `Game/Bin/Gameplay/GameplayData.package` read in place from the Steam install (4,128 rows; docs/121 §8.4 found no ITUN in any other installed package). No build, no game run.
+
+### 13.1 B14 call sites (I-124-2) [verified]
+
+- `Autonomy.ScoreInteractionsForMetaObject` (private, non-virtual, instance) has exactly one caller in the index: B13 `ScoreInteractionsForMetaAutonomy`. No delegate creation (`ldftn`) of it. B13 itself has one caller, `ScoreInteractionsOnObjects` (the manager search).
+- B13 calls B14 from 4 sites: the loop over a copy of the public meta objects plus `mLotsKnownAbout` (skips objects with `HasBeenDestroyed`; only when `CanRunFullMetaAutonomy`), then, only when `CanRunLocalAutonomy`, the actor's `LotCurrent`, `LotHome` (if different from `LotCurrent`) and `CareerLocation`. The request (docs/122 §14.1) must list the last three too, or they simply run the game's B14 (the "not in the request" row).
+- A lot can reach B14 twice in one search (in `mLotsKnownAbout` and as `LotCurrent`/`LotHome`). Vanilla's second pass is a no-op through the C1 check table (`InteractionCheckTable.TryAdd` per pair). The consumer behaves the same: selected pairs are already in the table, unselected ones are skipped again. No extra rule.
+- C1 `CalculateScoreAndAddToCandidates` is also called directly by B13 for the three go-home pairs (`GoHome`/`GoToVirtualHomeMeta`, `StayHome`, `GoOutToYard`) and by B16 (`ConsiderBringingToddlersInside`, `ConsiderBringingPetsInside`, between the public loop and the lot sites). These never pass through B14, so they stay live, as §2.2 assumed.
+- **Design change:** B13 can yield between objects (every 5th object, when its update stopwatch is past its limit, `YieldIfPossible`). The rest of the loop then runs one or more ticks later, older than the one-tick view §3.1 allows. The §2.4 table now has a per-call tick check: from the first B14 call after a yield, every remaining object runs the game's B14. Counted under `alObjLive` (new reason `late`).
+
+### 13.2 `HowMuchItWantsSimToCome` (I-124-3) [verified]
+
+- Implementors: `Lot` (plus its private per-venue-type overload, called only from its own public one), `RabbitHole`, `HomeMetaObject`, `WorkMetaObject`, `GardeningMetaObject`, `WorldPondHelper`, `BakeSaleTable`. No direct call to any implementation; the only call site is the interface call `IMetaObject.HowMuchItWantsSimToCome` in `MetaInteractionScoredByVenue.CalculateScore`.
+- That `CalculateScore` is reached only through `IOverridesCalculateScore.CalculateScore`, whose only caller is `InteractionObjectPair.TestAndCalculateScore` (C2), after the definition's `Test` returned `Pass`, and only when the search is not in its local phase. B13 itself (including `GetDesiredNumSimsForMetaObject` and `CalculateNumSimsAtHomeOrGoingHome`) never calls it.
+- So an unselected pair skips the call entirely (the §8.3 saving holds), and a pair that fails `Test` never made it in vanilla either.
+
+### 13.3 `AlwaysChooseBest` (I-124-4) [verified for the shipped tuning]
+
+- The flag is `InteractionTuning.AlwaysChooseBest`, set only by the tuning parser from the `alwaysChooseBest` attribute of a tradeoff's `ScoringFunction` element. No other store to the field in any script assembly. It is read only in `BestScores.Add` (true = remembered-best list instead of the priority queue).
+- Tuning lookup (`AutonomyTuning.GetTuning`) tries the target type, then its base types up to `GameObject`, then the definition's generic base; every one of the 12 allow-listed definitions (and the excluded `VisitCommunityLotWith`) has exactly one ITUN row, on `Lot`, `GardeningMetaObject`, `Restaurant`, `CityHall`, `Hospital`, `RabbitHole` (Stadium), `ShoppingRabbitHole` or `ShowVenue`, and all 13 say `alwaysChooseBest="False"`.
+- 61 of the 4,128 rows say `True`; all are object interactions of the local phase (toilets, cleaning, trash, hay, sand play, booby traps and similar), none a meta definition.
+- **Design change:** §2.5 step 3 is dropped. A mod tuning package can still set the flag, so the consumer checks the pair's runtime tuning and sends that object to the game's B14 (§2.4 guard row). One field read per selected object.
+
+### 13.4 Actor state the tests read (I-124-8) [refuted as worded; design changed]
+
+The 12 definitions' `Test` paths (the `InteractionDefinition.Test` wrapper, `CheckAvailability` with the shipped tuning values, `CheckAvailabilityOnLot`, `CommonTests`, the meta `SpecialCaseTests`, the definitions' own tests and `SharedVisitTests`/`SharedVisitVenueTests`/`Lot.CommonVisitTest`) read this actor state:
+
+| Group | Actor state read | Event? |
+|---|---|---|
+| tuning, all 12 | age and species flags; lot rules: owned residential lot, daycare situation, `IsAllowedInRoom`, `IsStray`, greeted on lot, `Household`, `LotCurrent`, outside / public room; tomb room; `IsSelectable` for `DisallowPlayerSim`; `WorkMotive` | age: yes; the rest mostly no |
+| tuning, 2 date definitions | required trait `CapacityToLoveChip` (bots) | no general one |
+| tuning, not used by the 12 | motive, mood, skill and career thresholds, buff and occult restrictions, `funExit` (all `None`/`Ignore`/`False` in the 12 rows) | - |
+| definition tests | `IsSelectable` + the player's autonomy level option; `LotCurrent`, `LotHome`, `IsNPC`, teen or below, `AssignedRole`, `IsNeighborOfPlayerWhoIsLastOneAtHome`, `IsGreetedOnLot`, `LastAutonomousVisitDate`, `Occupation.HasJobAtLot`, `Household` (vacation lot ownership), celebrity lot access; plus the clock: venue hours, `IsTooLateToVisit`, restaurant `IsOpen` | few; the clock has none |
+| meta score (C2, live for every selected pair) | `LotCurrent`, `LotHome`, vampire + night, celebrity flag and level, `IsRich`, traits, `PreferredVenues`, relationships to Sims on the lot | ranking only |
+
+So a "short list of `EventTracker` ids" cannot cover what flips a `Test` in one tick: greeted state, room permissions, lot rent, the player's autonomy level and above all the clock (venue opening and closing, too late to visit) change without any actor event, and the buff/occult/outfit events the design listed are read by none of the 12. **Design change [design]:** no event listener. The request stores the cheap identity fields (§3.1 row: age and species, `LotHome`, `Household`, `IsSelectable`, `IsNPC`, `AssignedRole`, `Occupation`, `CareerLocation`, the chip trait for the two date definitions) and the resume compares them; any difference drops the whole result. Everything else is the accepted one-tick staleness of §3.3: a pair the worker rejected that now passes is missed for this one search (the next search sees it); a pair the worker passed that now fails is re-tested live and drops out as in vanilla. The clock flips are the expected main cause; `aut-live-venue-hour` and the G7 diff records (cause `clock`) size them (I-124-10).
+
+Effect on effort: the ts3fixes row loses the listener and gains the compare and the per-call tick check; the total stays ~10-18 h.
