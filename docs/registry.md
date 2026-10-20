@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[106]`; `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[122]`; `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -55,9 +55,10 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 93-98 | `ScriptHotSpots.cs`, `wildflowerprobe` / `wildflowertask` | built 2026-10-18 (docs/110 §7.2): wildflower fires, tries, placed, failed, max ms, save aborts (agent `wildflower_fires` .. `wildflower_saveaborts`) |
 | 99-101 | `ScriptHotSpots.cs`, `invcache` (+ `invcacheverify`) | reserved (docs/115): event 59 dispatches served from the cached handler list, list rebuilds (new handler reference), verify mismatches |
 | 102-105 | `DoorMirror.cs`, `doormirror` | built 2026-10-18 (docs/105 §10.5): `CommonDoor.ImportContent` postfixes run, lot invalidations, lot door tables built, builds refused (agent `doormirror_imports` .. `doormirror_refused`) |
-| **106+** | next free | reserve here |
+| 106-121 | `AutShadow.cs`, `autshadow` (+ `autshadowverify`) | built 2026-10-20 (docs/122 §14, offline only): 106-111 Mode R classes A0-A5, 112-115 Mode W report (pairs both scored, equal score, Test agree, top-1 agree), 116 skipped pairs (not allow-listed or mod guard), 117 warm-in reference runs, 118 requests posted, 119 Begin busy, 120 mod-guard skips, 121 managed exceptions in the driver; A4 by reason in AppDomain data `ts3fixes.autshadow.reasons` (`int[20]`, native reason order) |
+| **122+** | next free | reserve here |
 
-Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[106]`) and `PatchHandlers.cs` (`?? new int[106]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
+Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
 ## ts3native counters (`ts3native_counters` export, `Ts3nCounters` in `native/ts3native/ts3native.cpp`)
 
@@ -160,4 +161,5 @@ Separate append-only struct of `LONG` for the autonomy shadow pilot (docs/122 §
 | Version | ts3native | Offsets | Fields |
 |---|---|---|---|
 | v1 | `[AutShadow]` part 1 branch (version set at merge) | 0x00-0xC8 | `version`, `ready` (bit 0 guards written, 1 F2 detour, 2 change tracking from routesnap's `World_FireEvent` detour, 3 object-event nodes), `guardSlots`, `guardChained` (slots that held routesnap's stub), `guardSkipped`, `descIcs`, `guardSim` (+0x18, copied at each cut), `guardWorker`, `workerHits`, `workerMisses`, `cuts` (+0x28), `cutUs`, `cutMaxUs`, `entries`, `refreshed`, `learned`, `learnDropped`, `epochs` (+0x44), `objEvents`, `dirtyOverflow`, `listGen`, `memoRecords`, `auditN` (+0x58), `auditMis[4]` (S1-S4), `auditSkipped` (+0x6C), `snapBytes`, `full`, `abortTotal` (+0x78), `abort[20]` (+0x7C) |
-| **v2** | next | 0xCC- | reserve here (part 2: `asReq`, `asBusy`, `asWorkUs`, `asWindowUs`, `asOverrun`, `asUnguarded`, `asWorkerClassInit`) |
+| v2 | `[AutShadow]` part 2 branch (version set at merge) | 0xCC-0x138 | `mode` (+0xCC, -1 = no cut: `[MonoThread]` slot stub missing), `req`, `busy`, `cutReq`, `refRuns` (+0xDC), `refUs`, `refMaxUs`, `refExc`, `rngDraws` (+0xEC, reference runs that moved the script RNG; restored), `workRuns`, `workUs`, `workMaxUs`, `workExc` (+0xFC), `workRefused`, `noWorker`, `windowUs` (+0x108), `windowMaxUs`, `overrun`, `epochDrops` (+0x114), `finishRuns`, `finishExc`, `stale` (+0x120, entries published stale at the last cut), `rooted` (bit 0 ref column + pools rooted, 1 array allocator, 2 empty string, 3 F2 exception), `icRegistered` (+0x128), `logLines`, `waitTicks`, `unguarded` (+0x134, reserved, not wired), `workerClassInit` (+0x138, reserved, not wired) |
+| **v3** | next | 0x13C- | reserve here |

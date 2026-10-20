@@ -39,6 +39,11 @@ static __declspec(align(16)) CONTEXT g_mtCtx;  // only used with the world stopp
 static void* g_mtSimOrig;
 static volatile LONG g_mtTicked;
 static DWORD g_mtSimTid;
+// [AutShadow] part 2 (docs/122 §14) rides this slot stub (one owner, docs/122 §12.4): top of Simulate and its return
+static void(__cdecl* g_mtOnEnter)();
+static void(__cdecl* g_mtOnLeave)();
+static DWORD g_mtSimRet;     // the caller's return address while a hooked Simulate runs (sim thread only)
+static DWORD g_mtSimRetThunk;
 
 // GC root hook. Runs inside the mark with other threads suspended (one may hold the CRT heap or a game lock):
 // no allocation, no Log, no lock, no CRT call.
@@ -113,6 +118,11 @@ static void MtFirstTick();
 static void __cdecl MtTick() {
     if (!g_mtTicked) MtFirstTick();
     MtM5Tick();
+    if (g_mtOnEnter) g_mtOnEnter();
+}
+// return of MonoScriptHost_Simulate 0xD81840 (sim thread; monohost calls it directly as its tick end)
+static void __cdecl MtSimLeave() {
+    if (g_mtOnLeave) g_mtOnLeave();
 }
 
 static void MtFirstTick() {
@@ -133,6 +143,21 @@ static void MtFirstTick() {
     MtM5FirstTick();
 }
 
+// The original returns here when g_mtOnLeave is set: run MtSimLeave, then back to the caller (EAX/EDX/flags kept;
+// `ret N` of the original already dropped its arguments).
+static __declspec(naked) void MtSimReturn() {
+    __asm {
+        push dword ptr [g_mtSimRet]
+        mov dword ptr [g_mtSimRet], 0
+        pushad
+        pushfd
+        call MtSimLeave
+        popfd
+        popad
+        ret
+    }
+}
+
 static __declspec(naked) void MtSimulateStub() {
     __asm {
         pushad
@@ -140,6 +165,13 @@ static __declspec(naked) void MtSimulateStub() {
         call MtTick
         popfd
         popad
+        cmp dword ptr [g_mtOnLeave], 0
+        je plain
+        cmp dword ptr [g_mtSimRet], 0
+        jne plain  // nested Simulate: only the outer call gets the return hook
+        pop dword ptr [g_mtSimRet]
+        push dword ptr [g_mtSimRetThunk]
+    plain:
         jmp dword ptr [g_mtSimOrig]
     }
 }
@@ -174,6 +206,7 @@ static bool ApplyMonoThread(const wchar_t* ini) {
     }
     g_mtOrigPush = (MtVoidFn)(uintptr_t)*hook;
     g_mtSimOrig = (void*)(uintptr_t)*slot;
+    g_mtSimRetThunk = (DWORD)(uintptr_t)MtSimReturn;
     const DWORD push = (DWORD)(uintptr_t)MtPushOtherRoots, stub = (DWORD)(uintptr_t)MtSimulateStub;
     if (!Write(hook, &push, 4)) { Log("FAIL mono thread: write [0x%08X] (err %lu)", MT_PUSH_HOOK, GetLastError()); return false; }
     k.mtReady = 1;

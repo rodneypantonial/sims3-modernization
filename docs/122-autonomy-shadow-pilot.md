@@ -16,6 +16,7 @@ Naming: the Mono plan already uses M0-M6 for steps, so the shadow match classes 
 - **Effort:** ~17-29 h for this pilot on top of M5 (docs/120 §6: 9-14 h), so **~26-43 h** from today, **7-10 game jobs and 2-3 clean nights** (§9). docs/121 §5 said 19-35 h; the extra is Mode R and the incremental-vs-full audit, which buy a bug-level signal before any cost run.
 - **G-A0 static checks done (2026-10-20, §12):** 78 binder bodies are in the closure (no engine reads; 59 enter the interpreter through `0xD8A8E0`'s global call-record list, one writes `[0x11F2D84]`): new worker path F1 and abort F2. Three more managed W sites (online-dating records, punishment manager, reflection desire function): hooks H4-H6. 7 of the 8 extra definitions in, `VisitWithDefinition` out. No hook owner conflict; mod guard per method, not per session. +4-5 h.
 - **Part 1 built offline (2026-10-20, §13), G-A1 passed:** guard thunks on every provider-table slot, a generic snapshot (answers from the game's own IC bodies, A/B versions, learned keys, audit), change tracking as one more consumer of routesnap's event layer, F2 at `0xDA9790`; selftest T1/T2/T4 pass. Part 2 (cut, worker, ts3fixes driver, compare) waits for M5 F1.
+- **Part 2 built offline (2026-10-20, §14), G-A2 passed in monohost:** cut and window on `[MonoThread]`'s slot stub, sim-thread reference with the RNG restored, worker dispatch through `MtSubmit`, `AutShadowNative` ICs, rooted answer column and array allocator (part 1's MonoArray length offset was wrong: fixed), `simstale`; ts3fixes driver, H4-H6, worker hooks, per-method mod guard, Mode R/W compare. Host: 200 requests x 50 objects, 8,400 of 8,400 A0 with the main thread interpreting, allocating and collecting. Next: Mode 0 and Mode R in game (`autshadow-first.json`).
 - **Biggest risks:** EA native method bodies (the binder's 1,085, docs/119 §9.4) inside the closure bypass IC shims; hidden managed writes from the driver's closure into shared objects; the quiescent-window premise; the cost of guarding every IC and of the M5 lock (§10).
 
 ## 1. Scope and flow
@@ -269,7 +270,7 @@ Go-live (worker results used) stays a separate decision after G-A6 with docs/59 
 
 ## 11. Ledger
 
-Open claims: docs/51 §146 (I-122-1 to I-122-11); G-A0 results: docs/51 §150 (I-122-12 to I-122-19); part 1 build: docs/51 §156 (I-122-20 to I-122-28).
+Open claims: docs/51 §146 (I-122-1 to I-122-11); G-A0 results: docs/51 §150 (I-122-12 to I-122-19); part 1 build: docs/51 §156 (I-122-20 to I-122-28); part 2 build: docs/51 §158 (I-122-29 to I-122-37).
 
 ## 12. G-A0 results (2026-10-20, static)
 
@@ -406,3 +407,68 @@ Only the pass-through layer: guard thunks in every provider-table slot, the F2 d
 - Check every snapshot body's not-found path for a raise (I-122-26) and the remaining argument layouts (I-122-20) before G-A3.
 - ts3fixes: `AutShadow.ScoreMeta`, hooks H4-H6, Mode R/W compare, counters, switches; per-method mod guard (G).
 - Counter reader in `tools/probe/agent.js`; `asUnguarded` / `asWorkerClassInit` (export v2).
+
+## 14. Part 2 build (2026-10-20, offline, gate G-A2)
+
+Built offline only: no game run. **G-A2 passed in `native/monohost`** (§14.4): the worker scores a synthetic request from the snapshot through the guard thunks while the host's main thread (the sim thread's stand-in) interprets, allocates and collects, and the sim-thread reference of the same cut matches bit for bit. Files: `native/ts3native/autshadow-run.cpp` (new, included by `autshadow.cpp`), small changes in `autshadow.cpp`, `monothread.cpp` (two hook pointers and the return hook in the Simulate slot stub), `monothread-m5.cpp` (a job hook around the worker's invoke), `ts3native.ini`; ts3fixes `mods/ts3fixes/src/AutShadow.cs` and `AutShadowCore.cs` (new), `Fixes.cs`, `Instantiator.cs`, ts3agent `PatchHandlers.cs`, `tools/setup/build-fixes.ts`, `tools/selftest/autshadow/`; host test in `native/monohost`. Counters: `ts3native_autshadow` v2, ts3fixes slots 106-121 (docs/registry.md). Ledger: docs/51 §158 (I-122-29 to I-122-37). `[AutShadow] Enabled=0` stays the default; the ts3fixes tuning `kAutShadow` is false.
+
+### 14.1 Native flow as built
+
+| Step | Where | As built |
+|---|---|---|
+| Cut point | `[MonoThread]`'s Simulate slot stub (one slot owner, §12.4) | `MtSimulateStub` swaps the caller's return address for `MtSimReturn` (outer call only) when `g_mtOnLeave` is set; `MtTick` calls `g_mtOnEnter` after the M5 tick. No second slot swap, no inline patch in `0xD81840`. Needs `[MonoThread] Enabled=1` (any Mode); without it `mode` = -1 and `Begin()` refuses |
+| Request | ts3fixes B13 hook -> `Begin()`, `AddRow(id, kind)`, `Post(id)` | `Begin` refuses while a request is pending or a run is in flight (`busy`) and clears the per-request reachable set. Kinds: 0 object, 1 reachable Sim (refreshed every cut), 2 other Sim (listed; refreshed only when dirty, else **published stale**: a worker read aborts `simstale` and promotes that Sim to refreshed-every-cut for the rest of the session) |
+| Cut | return of Simulate with a request posted | the first cut roots the column (§14.3); `AsCut`; Mode 0 or no methods: finish at once (`LastRun` 3) |
+| Reference | same point, sim thread | `0xE5A600` on the `reference` method, with host `+0xC30 .. +0x15F8` (MT state, 0x9C8 bytes [end inferred]) saved before and restored after; `rngDraws` counts runs that moved it |
+| Worker | M5 worker, `MtSubmit(work)` | only when the worker is idle; `g_asWorkerTid` = the M5 worker; the job hook holds the published version (stop flag left as the sim set it) and times the run; a submit refusal or an EA memory tracking skip finishes with `LastRun` 4, a managed exception with 5 |
+| Window close | top of the next Simulate | an epoch bump since the cut sets stop (`epochDrops`, `LastRun` 2); a worker still inside gets stop (`overrun`, `LastRun` 1). No wait |
+| Finish | a later return of Simulate, once the job left the worker | `finish` on the sim thread (compare, counters), then idle |
+
+Managed calls are static methods with no arguments, resolved by ts3fixes (`MethodHandle.Value`) and handed over with `SetMethods`; request and result arrays stay in rooted ts3fixes statics (§4.2).
+
+### 14.2 `AutShadowNative` internal calls
+
+Registered with `mono_add_internal_call` `0xE82550` at the first Simulate entry (before any ts3fixes call inside Simulate; ts3fixes probes `Version()` lazily and treats `MissingMethodException` as "no ts3native"): `Version` (2), `Config(key)` (0 Mode, 1 Sample, 2 WarmIn, 3 DumpOnMismatch, 4 worker idle), `IsWorker`, `Abort(reason)`, `Aborted`, `ResetAbort`, `Stopped`, `Begin`, `AddRow(ulong, int)`, `Post(int)`, `LastRun`, `SetMethods(IntPtr x3)`, `SetRefs(string empty, Exception fmt)`, `Log(string)` (one line to `autshadow.jsonl` next to the ini, cap 100k). `Aborted`, `ResetAbort` and `Stopped` read as clear on any thread but the worker, so the sim-thread reference and the managed hooks never see the worker's run state.
+
+### 14.3 Rooted answers and arrays (§13.4 open items closed)
+
+- **Rooted column:** each table (master, A, B) has a `refs[1024]` column next to its array pool; one `GC_add_roots` range per table plus one for the cut's scratch pool and the two kept objects (`SetRefs`: empty string, F2 exception), added once at the first cut. A managed answer (`AK_REF`) goes into the column as soon as the body returns it (inside the cut, before the next body call can collect), memo answers when recorded; compaction moves the column with the entries and publication copies it. `g_asRefsRooted` turns on with it, so string and `ITask` answers no longer abort `ref`.
+- **Arrays:** `AsNewArrayGc` = `GC_malloc` (P3-locked while the worker runs) of 16 + 4n bytes with the vtable and length set. **The MonoArray length is at `+8`, data at `+16`** (`+12` is the bounds pointer, NULL for vectors) [verified in monohost: a host `object[12]` reads `vtable, 0, 0xC, 0, element 0`]. Part 1 read the length at `+12` (its selftest fakes used the same wrong layout, so G-A1 could not see it): every array answer had length 0 until this fix.
+
+### 14.4 G-A2 in `native/monohost` (T3)
+
+The host links `autshadow.cpp` unchanged inside its `mt` namespace (routesnap's pieces as no-ops). Seven host fake bodies with the game's IC layouts (`Objects_GetPosition`, `World_GetLotLocationImpl`, `Query_GetObjectsOnLot`, `World_GetSunriseTime`, `World_GetWorldNameKey`, `EAText_GetMoneyString`, `Random_NextDoubleImpl`) sit in a provider table in the host image; `AsInstallGuards` writes its thunks there and the host registers the thunks under `MonoHostTest.AsIc` names. `AsDriver` (`HostTest.cs`) is the synthetic `ScoreMeta`: 50 meta objects, each scored from a row answer, a position-keyed lot location with its out struct, a per-lot object array (12 managed objects), the sunrise constant, a reference answer (a string whose only host copy is masked), the tooltip stub and, for every 7th object, an RNG draw. Per request the main thread posts, calls the cut (reference + submit), runs its own pass-through scoring passes, a 1,500-node churn and a forced collection until the job is out, then the next Simulate entry and the finish.
+
+| Check | Result | Tag |
+|---|---|---|
+| `AS-install` | 7 guard thunks, 14 `AutShadowNative` ICs, `Setup` -> `Version` 2, worker idle | verified (run x5) |
+| `AS-G-A2` | 4 warm-up requests (53 learned keys), then **200 requests x 50 objects: A0 8,400 of 8,400**, A1-A3 0, A4 1,600 = exactly the `rng` aborts (8 per request), other aborts 0, A5 0; 200 main-thread passes with 0 wrong answers; 200 collections run by the main thread while the worker was inside (P2 pushes >= collections); audit every 5th cut: 0 mismatches; cut max 46-57 us; worker exceptions 0; ~0.8-0.9 s | verified (run x4 after the array fix) |
+| `AS-overrun` | the next Simulate entry right after the submit: stop set, the worker leaves at its next check, finish sees `LastRun` 1, A5 counted | verified (run x4) |
+| before the array fix | A0 0, A2 8,400 (every score off by the list part: length-0 arrays) | verified (run x2) |
+
+Full host selftest 36/36 (M1.x, M2, M5 and the three AS checks), exit 0. Selftest `TestAutShadowRun` (T5, `autshadow-test.h`, on TestMonoThreadM5's fake worker): Mode 0 finish without reference; Mode 1 reference + worker with equal answers, RNG restored, a stale Sim read aborts `simstale` and is refreshed from the next cut on; overrun; epoch drop; EA tracking refusal; no idle worker; IC registration; `GC_add_roots` ranges; JSONL log; array header. Passes.
+
+**Not proven offline:** that the rooted column is what keeps a managed answer alive. A negative control (rooting off, answers still handed out) also passed: the world-name key string stayed reachable through other conservative references in the host, so this test cannot tell (I-122-32).
+
+### 14.5 ts3fixes (`AutShadow.cs`, as built)
+
+| Part | As built |
+|---|---|
+| Request | `Autonomy.ScoreInteractionsForMetaAutonomy` hook (B13; the hook returns `int` for the private enum return type [inferred to work in the interpreter, I-122-34]); sampled 1 in `Config(1)` with switch `autshadow`; request = actor, commodity kind, search type, flags, hour, gardening count and the meta object list in B13's order; `AddRow` 1 for actor and reachable Sims, 0 for meta objects, 2 for the other Sims |
+| Driver | `ScoreMeta`: our own B14/C1/C2 loop for the 7 implementors (exact type; `RabbitHole` subclasses from the two MVID-checked EA assemblies, since `RabbitHole` is abstract) and the 12 allow-listed definitions; per (meta object, ad) score and code, per object meta score; per-object `try/catch`, `Aborted()` after each object, `Stopped()` at each boundary |
+| Worker hooks | `Sim.IsAllowedInRoom`, `Sim.get_NumSimsDoingGardening`, the four `Localization.LocalizeString` overloads, H4 `OnlineDatingManager.DidSimsMeetOnline`, H5 `MetaAutonomyTuning.GetSimCountForVenueWithCustomDesireFunction`, H6 `Punishment.GetPunishmentManagerFromSim`; sim-thread cost one static read; the B13 hook goes in only if every worker hook did |
+| Mod guard (§12.4, G) | assembly MVIDs against `autonomy-allow.csv` (mismatch -> off for the session); per method L3 (`MonoMethod+0x08` == the declaring class) over the driver's callees, self-checked on our own patched method (fail -> off for the load); L2 bytes logged only; a hit marks that definition or implementor `skip` |
+| Compare | Mode 1: A0-A5 per (meta object, ad) from `LastRun` and the two result arrays, a JSONL record per A1-A3 (cap 200 per load); Modes 1 and 2: L report from a `CalculateScore` wrapper that records the game's own C1 scores for the sampled request while its B13 runs |
+| Warm-up | at the first sampled B13 of a load: `Version` probe, finish/reference/work once on the sim thread, `SetRefs`, `SetMethods`; Mode 2 references only the first `WarmIn` requests |
+
+The ts3fixes half compiles clean against the game assemblies and its logic selftest (`node tools/selftest/autshadow/run.ts`: ULP and class rules, L report, MVID format) passes; none of it has run in the game. `tools/setup/build-fixes.ts` needs `game-copy/assemblies` under the checkout it runs from (build from the main checkout).
+
+### 14.6 Open items
+
+- **In game first (G-A3, then G-A4):** queue `tools/harness/queues/autshadow-first.json` (Mode 0 BP/IP, then Mode R BP/IP; drafts, asi name a placeholder). The harness has no key to turn a ts3fixes switch on for a whole job and `kAutShadow` defaults to false: build the package with `kAutShadow True` for these jobs or add the key (noted in each job).
+- `DumpOnMismatch` is only passed to ts3fixes; the native snapshot dump of §5.1 is not built.
+- `unguarded` and `workerClassInit` are reserved v2 fields, not wired (need an icall-resolution hook and a class-init hook).
+- Still open from §13.4: every snapshot body's not-found path for a raise (I-122-26) and the remaining argument layouts (I-122-20); the host test covers the 7 layouts it uses.
+- Once a run started, the M5 worker is the shadow worker for the session: a later non-AutShadow job on it would also get snapshot answers. No such job exists.
+- ts3fixes items only the game can show (I-122-34 to I-122-37): the `int` stand-in return of the B13 hook, `FieldInfo.GetValue` on the worker for private fields (a corlib IC), boxing in H4 under the P3 lock, the L3 layout assumption, static constructors of implementors and definitions run by the reference first.
+- Counter reader for `ts3native_autshadow` v2 in `tools/probe/agent.js`: not added (harness files out of scope here).

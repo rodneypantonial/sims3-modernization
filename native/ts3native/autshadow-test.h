@@ -31,7 +31,7 @@ static DWORD* __cdecl AfOnLot(DWORD type, DWORD lotLo, DWORD, DWORD flags) {
     DWORD* a = g_afArena + g_afArenaAt;
     DWORD n = 0;
     for (int i = 1; i <= 64; i++) if (g_afo[i].lot == lotLo && (!flags || i % 2 == 0)) a[4 + n++] = i;
-    a[0] = 0xA0000 + type, a[1] = 0, a[2] = 0, a[3] = n;
+    a[0] = 0xA0000 + type, a[1] = 0, a[2] = n, a[3] = 0;
     g_afArenaAt += 4 + n;
     return a;
 }
@@ -74,7 +74,7 @@ static DWORD g_afNewAt;
 static void* __cdecl AfNewArray(DWORD vtable, DWORD n) {  // stands for part 2's allocator
     if (g_afNewAt + 4 + n > (1 << 14)) g_afNewAt = 0;
     DWORD* a = g_afNewArena + g_afNewAt;
-    a[0] = vtable, a[3] = n;
+    a[0] = vtable, a[2] = n;
     g_afNewAt += 4 + n;
     return a;
 }
@@ -150,7 +150,7 @@ static DWORD WINAPI AfWorker(void*) {
     assert(loc[0] == 25 && loc[1] == 7 && loc[2] == 2);
     const DWORD* arr = ((DWORD*(__cdecl*)(DWORD, DWORD, DWORD, DWORD))AfSlot(AF_ONLOT))(3, 1, 0, 0);
     const DWORD* fresh = AfOnLot(3, 1, 0, 0);
-    assert(arr && arr[0] == fresh[0] && arr[3] == fresh[3] && !memcmp(arr + 4, fresh + 4, fresh[3] * 4));
+    assert(arr && arr[0] == fresh[0] && arr[2] == fresh[2] && !memcmp(arr + 4, fresh + 4, fresh[2] * 4));
     assert(arr >= g_afNewArena && arr < g_afNewArena + (1 << 14));  // the worker's own array, not the sim's
     assert(((DWORD(__cdecl*)(DWORD, DWORD, DWORD, DWORD))AfSlot(AF_COUNT))(3, 1, 0, 0) == AfCount(3, 1, 0, 0));
     assert(AsAborted() == -1);
@@ -189,9 +189,167 @@ static DWORD WINAPI AfWorker(void*) {
     return 0;
 }
 
+// ---- T5 (part 2, docs/122 §14): request -> cut -> reference (RNG restored) -> worker -> finish on the M5 worker of
+// TestMonoThreadM5 (its fakes: GC thread table, domain, tracking flag), plus overrun/stop, epoch drop, Mode 0, simstale,
+// the rooted ranges, the IC registration and the JSONL log. Methods are fake ids handled by AfT5Invoke.
+static float g_t5RefPos[3], g_t5WorkPos[3];
+static volatile LONG g_t5Block, g_t5WorkRuns, g_t5WorkStale, g_t5Finish, g_t5Last = -9, g_t5SawStop;
+static int g_t5Ics, g_t5Roots;
+static u8 g_t5Host[0x1800];
+static u8* g_t5HostPtr = g_t5Host;
+static void __cdecl AfT5AddIc(const char* name, const void*) { g_t5Ics += !strncmp(name, "Ts3Fixes.AutShadowNative::", 26); }
+static void __cdecl AfT5AddRoots(void* lo, void* hi) { g_t5Roots++; assert((u8*)hi - (u8*)lo >= (int)sizeof(DWORD) * AS_POOL); }
+static void* __cdecl AfT5Malloc(size_t n) { return calloc(1, n); }
+static void* __cdecl AfT5Invoke(void* method, void*, void**, void** exc) {
+    *exc = NULL;
+    float* pos = (uintptr_t)method == 2 ? g_t5RefPos : g_t5WorkPos;
+    switch ((uintptr_t)method) {
+        case 1: g_t5Last = AsIcLastRun(); InterlockedIncrement(&g_t5Finish); break;
+        case 2: g_t5Host[0xC30 + 7] ^= 0x5A;  // the reference draws: the native side restores the MT state
+        // fall through
+        case 3:
+            if ((uintptr_t)method == 3) {
+                assert(AsIcIsWorker());
+                for (int i = 0; i < 4000 && g_t5Block && !AsIcStopped(); i++) Sleep(1);
+                if (AsIcStopped()) { InterlockedIncrement(&g_t5SawStop); break; }
+            } else {
+                assert(!AsIcIsWorker());
+            }
+            ((float*(__cdecl*)(float*, DWORD, DWORD))AfSlot(AF_POS))(pos, 5, 5);
+            if ((uintptr_t)method == 3) {
+                AsIcResetAbort();
+                float p7[3];
+                ((float*(__cdecl*)(float*, DWORD, DWORD))AfSlot(AF_POS))(p7, 7, 5);  // listed as an unreachable Sim
+                if (AsIcAborted() == AS_AB_SIMSTALE) InterlockedIncrement(&g_t5WorkStale);
+                AsIcResetAbort();
+                InterlockedIncrement(&g_t5WorkRuns);
+            }
+            break;
+    }
+    return NULL;
+}
+static void AfT5Request(int id) {
+    assert(AsIcBegin());
+    AsIcAddRow(5, 5, 1);
+    AsIcAddRow(7, 5, 2);
+    AsIcPost(id);
+    assert(!AsIcBegin());  // a request is pending: busy
+}
+static void TestAutShadowRun() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    Ts3nMtProbe& m = ts3native_mtprobe;
+    g_asAddIc = AfT5AddIc, g_asAddRoots = AfT5AddRoots, g_asGcMalloc = AfT5Malloc, g_asHostPtr = &g_t5HostPtr;
+    AsInstallRun(NULL, true);
+    assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeave && g_mtJobHook == AsJobHook && g_asMode == 0);
+    // ICs register at the first Simulate entry; Begin refuses until the methods are set
+    AsSimEnter();
+    assert(g_t5Ics == 14 && k.icRegistered == 14 && AsIcVersion() == 2 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    assert(!AsIcBegin());
+    AsIcSetMethods((void*)1, (void*)2, (void*)3);
+    const DWORD emptyStr[4] = {0x51, 0, 0, 0};
+    AsIcSetRefs((void*)emptyStr, (void*)0xE0E0);
+    assert(g_as->keep[0] == (DWORD)(uintptr_t)emptyStr && (k.rooted & 0xC) == 0xC);
+    for (int i = 0; i < 0xC30 + AS_RNG_LEN; i++) g_t5Host[i] = (u8)(i * 7);
+
+    // Mode 0: cut and finish at once, no reference, no worker
+    g_mtInvoke = AfT5Invoke;
+    AfT5Request(40);
+    AsSimLeave();
+    assert(g_t5Ics == 14 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
+    assert(k.cutReq == 1 && k.refRuns == 0 && k.noWorker == 1 && g_t5Finish == 1 && g_t5Last == AS_LAST_NOWORKER && g_asRun == AS_RUN_IDLE);
+
+    // Mode 1 on the M5 worker
+    m.p3Ready = 7, m.p4Ready = 0xF;
+    ts3native_counters.mtMode = 1;
+    MtM5Tick();
+    MtWaitFor(&m.workerState, 2);
+    g_asMode = 1;
+    assert(AsIcConfig(4) == 1);
+    AfT5Request(41);
+    const u8 rng7 = g_t5Host[0xC30 + 7];
+    AsSimLeave();  // cut, reference (sim thread), worker submitted
+    assert(k.refRuns == 1 && k.rngDraws == 1 && g_t5Host[0xC30 + 7] == rng7 && k.workRuns == 1 && g_asRun == AS_RUN_WINDOW);
+    MtWaitFor(&g_mtBusy, 0);
+    assert(g_t5WorkRuns == 1 && g_t5WorkStale == 1 && !memcmp(g_t5RefPos, g_t5WorkPos, 12) && g_asHeld == -1);
+    AsSimEnter();  // window closes, the job had ended: no overrun
+    assert(k.overrun == 0 && g_asRun == AS_RUN_WAIT && k.windowUs >= 0);
+    AsSimLeave();  // finish
+    assert(g_t5Finish == 2 && g_t5Last == AS_LAST_OK && g_asRun == AS_RUN_IDLE && g_asReqId == 0);
+    // the stale Sim the worker read is refreshed from the next cut on: a second run reads it
+    AfT5Request(42);
+    AsSimLeave();
+    MtWaitFor(&g_mtBusy, 0);
+    assert(g_t5WorkRuns == 2 && g_t5WorkStale == 1);
+    AsSimEnter();
+    AsSimLeave();
+    assert(g_t5Finish == 3 && g_t5Last == AS_LAST_OK);
+
+    // overrun: the worker is still inside at the next Simulate entry -> stop, A5 status
+    g_t5Block = 1;
+    AfT5Request(43);
+    AsSimLeave();
+    AsSimEnter();
+    assert(k.overrun == 1 && g_asStop == 1);
+    MtWaitFor(&g_mtBusy, 0);
+    assert(g_t5SawStop == 1);
+    AsSimLeave();
+    assert(g_t5Finish == 4 && g_t5Last == AS_LAST_STOPPED);
+    // epoch between cut and the next Simulate entry: dropped (A5), stop set
+    AfT5Request(44);
+    AsSimLeave();
+    AsEpochBump();
+    AsSimEnter();
+    assert(k.epochDrops == 1 && g_asStop == 1);
+    MtWaitFor(&g_mtBusy, 0);
+    AsSimLeave();
+    assert(g_t5Finish == 5 && g_t5Last == AS_LAST_EPOCH);
+    g_t5Block = 0;
+    // the worker refuses the job while EA memory tracking is on
+    g_mtFakeTrack = 1;
+    AfT5Request(45);
+    AsSimLeave();
+    MtWaitFor(&g_mtBusy, 0);
+    AsSimEnter();
+    AsSimLeave();
+    assert(g_t5Finish == 6 && g_t5Last == AS_LAST_REFUSED && k.workRefused == 1);
+    g_mtFakeTrack = 0;
+    ts3native_counters.mtMode = 0;
+    MtM5Tick();
+    assert(!g_mtWorker && m.workerStopFails == 0);
+    // no idle worker in Mode 1: reference only, then finish
+    AfT5Request(46);
+    AsSimLeave();
+    assert(g_t5Finish == 7 && g_t5Last == AS_LAST_NOWORKER && k.refRuns == 6 && k.rngDraws == 6);
+
+    // AutShadowNative.Log -> autshadow.jsonl
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    swprintf_s(g_asJsonlPath, L"%sts3native-selftest-autshadow.jsonl", tmp);
+    DeleteFileW(g_asJsonlPath);
+    AsFakeStr line = AfStr(L"{\"a\":1}");
+    AsIcLog((const DWORD*)&line);
+    AsIcLog((const DWORD*)&line);
+    CloseHandle(g_asJsonl);
+    g_asJsonl = INVALID_HANDLE_VALUE;
+    char buf[64] = "";
+    FILE* f = NULL;
+    assert(!_wfopen_s(&f, g_asJsonlPath, L"rb") && f);
+    const size_t got = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    DeleteFileW(g_asJsonlPath);
+    assert(got == 16 && !strcmp(buf, "{\"a\":1}\n{\"a\":1}\n") && k.logLines == 2);
+    // the GC_malloc array allocator: MonoArray header (vtable, max_length), zeroed elements
+    DWORD* arr = (DWORD*)AsNewArrayGc(0xA0001, 3);
+    assert(arr && arr[0] == 0xA0001 && arr[2] == 3 && arr[4] == 0 && arr[6] == 0);
+    free(arr);
+    g_mtOnEnter = NULL, g_mtOnLeave = NULL, g_mtJobHook = NULL, g_asMode = -1, g_asWorkerTid = 0;
+    printf("autshadow run: %ld requests, %ld cuts for them, %ld reference runs (%ld RNG restores), %ld worker runs, %ld overrun, %ld epoch drop\n",
+           k.req, k.cutReq, k.refRuns, k.rngDraws, k.workRuns, k.overrun, k.epochDrops);
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
-    assert(offsetof(Ts3nAutShadow, abort) == 0x7C && sizeof(Ts3nAutShadow) == 0xCC);  // docs/registry.md v1
+    assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && sizeof(Ts3nAutShadow) == 0x13C);  // registry v1, v2
     assert(AsKindOfName("ScriptCore.World::World_GetSunriseTime") == 'f' && AsKindOfName("ScriptCore.Random::Random_NextDoubleImpl") == 'd' &&
            AsKindOfName("ScriptCore.Objects::Objects_GetPosition") == 's' && AsKindOfName("ScriptCore.Fake::Fake_UnlistedImpl") == 0);
     for (int i = 1; i < (int)(sizeof(kAsKindNames) / sizeof(kAsKindNames[0])); i++) assert(strcmp(kAsKindNames[i - 1], kAsKindNames[i]) < 0);
@@ -332,4 +490,5 @@ static void TestAutShadow() {
     assert(k.learnDropped > dropped);
     printf("autshadow: %ld IC slots, %ld cuts (max %ld us), %ld entries, %ld audits, %ld aborts\n", k.guardSlots, k.cuts,
            k.cutMaxUs, k.entries, k.auditN, k.abortTotal);
+    TestAutShadowRun();
 }

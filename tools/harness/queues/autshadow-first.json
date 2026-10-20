@@ -1,0 +1,88 @@
+[
+  {
+    "id": "bp-autshadow-count",
+    "note": "DRAFT, not run. [AutShadow] part 2 (docs/122 §14), gate G-A3, Mode 0 = cut and count only, no worker. Correctness/smoke only, timing noisy (5 min profile, no perf verdict). PRECONDITIONS: (1) asi built from the part-2 merge, copied to game-copy/ts3native.asi.autshadow2 (placeholder name; minCounters is a floor: raise it to the merged Ts3nCounters version); (2) ts3fixes from the same merge with switch autshadow ON: the tuning default kAutShadow is False and the harness has no switch-on key yet, so build the package with kAutShadow True for this queue (tools/setup/build-fixes.ts tuning) or add the switch through the agent before unpausing. Pass = 0 crashes, 0 watchdog lines; -native.json ts3native_autshadow v2: mode 0, icRegistered 14, req > 0 and cutReq == req, noWorker == cutReq, refRuns 0, auditMis[0] 0 over >= 5,000 audits per world across the count jobs (Audit=50 -> needs >= 250k cuts; with fewer, report the audit count), cutMaxUs and cutUs/cutReq (p95 target 0.3 ms), guardSim/s for the guard cost (<= 1 ms/s); ts3fixes counters 118 (requests) > 0, 119 (busy) small, 120 (mod-guard skips) 0 on the reference install; ts3native.log 'autonomy shadow: ... Mode=0 (count only)' line and no 'autshadow abort' lines (no worker exists).",
+    "asi": "game-copy/ts3native.asi.autshadow2",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "MonoThread.Enabled": 1,
+      "MonoThread.Mode": 0,
+      "AutShadow.Enabled": 1,
+      "AutShadow.Mode": 0,
+      "AutShadow.Sample": 4,
+      "AutShadow.Audit": 50
+    },
+    "run": { "profile": { "minutes": 5, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 25
+  },
+  {
+    "id": "ip-autshadow-count",
+    "note": "DRAFT, not run. Same as bp-autshadow-count on Isla Paradiso (more lots and Sims: the largest snapshot). Same preconditions and pass rule.",
+    "asi": "game-copy/ts3native.asi.autshadow2",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "MonoThread.Enabled": 1,
+      "MonoThread.Mode": 0,
+      "AutShadow.Enabled": 1,
+      "AutShadow.Mode": 0,
+      "AutShadow.Sample": 4,
+      "AutShadow.Audit": 50
+    },
+    "run": { "profile": { "minutes": 5, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 25
+  },
+  {
+    "id": "bp-autshadow-r",
+    "note": "DRAFT, not run; run only after both count jobs passed (crash rule: stop the queue on any crash and triage it against this change first). [AutShadow] Mode 1 = R, gate G-A4: the sim thread re-scores each sampled request at the cut (script RNG saved and restored), the M5 worker scores the same request from the snapshot, ts3fixes compares bit for bit. Needs the M5 worker: [MonoThread] Mode=1 GcLock=1 FrameTls=1 (ArenaFix and N2mPrivate default 1). Correctness only, timing noisy. Same preconditions as bp-autshadow-count. Pass = 0 crashes, no freeze; ts3fixes counters 108 (A2) == 0 and 109 (A3) == 0, 107 (A1) 0 or each record in autshadow.jsonl explained; 110 (A4) < 20% of compared pairs with ts3fixes.autshadow.reasons sized; 111 (A5) and ts3native overrun/epochDrops counted, not failures; ts3native_autshadow v2: workRuns > 0, workExc 0, refExc 0, finishExc 0, waitTicks small, unguarded 0 (reserved, not wired yet); ts3native_mtprobe: workerExceptions 0, n2mOverflow 0, lockOverflow 0, workerCtxSet 0. G-A4 needs >= 2,000 compared searches per world over the R runs: at Sample=4 one 10-min job may not reach it, so this job reports the count; repeat or raise the length when the first run is clean.",
+    "asi": "game-copy/ts3native.asi.autshadow2",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "MonoThread.Enabled": 1,
+      "MonoThread.Mode": 1,
+      "MonoThread.GcLock": 1,
+      "MonoThread.FrameTls": 1,
+      "AutShadow.Enabled": 1,
+      "AutShadow.Mode": 1,
+      "AutShadow.Sample": 4,
+      "AutShadow.Audit": 50,
+      "AutShadow.DumpOnMismatch": 1
+    },
+    "run": { "profile": { "minutes": 10, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-autshadow-r",
+    "note": "DRAFT, not run. Same as bp-autshadow-r on Isla Paradiso; run after bp-autshadow-r passed. Same preconditions and pass rule.",
+    "asi": "game-copy/ts3native.asi.autshadow2",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "MonoThread.Enabled": 1,
+      "MonoThread.Mode": 1,
+      "MonoThread.GcLock": 1,
+      "MonoThread.FrameTls": 1,
+      "AutShadow.Enabled": 1,
+      "AutShadow.Mode": 1,
+      "AutShadow.Sample": 4,
+      "AutShadow.Audit": 50,
+      "AutShadow.DumpOnMismatch": 1
+    },
+    "run": { "profile": { "minutes": 10, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 30
+  }
+]

@@ -479,6 +479,8 @@ static MtJob g_mtJob;
 static HANDLE g_mtWorker, g_mtJobEv;
 static volatile LONG g_mtStopReq, g_mtBusy;
 static void* g_mtDomain;
+// worker, around each job: phase 0 before the invoke, 1 after, 2 after with a managed exception ([AutShadow] part 2)
+static void(__cdecl* g_mtJobHook)(int phase, void* method);
 
 static bool MtRegisterCurrentThread();  // monothread.cpp (P1)
 static void MtUnregisterCurrentThread() {
@@ -505,10 +507,12 @@ static DWORD WINAPI MtWorkerMain(void*) {
         if (*g_mtTrackMode) { m.workerTrackSkips++; InterlockedExchange(&g_mtBusy, 0); continue; }
         m.workerState = 3;
         LARGE_INTEGER t0, t1;
+        if (g_mtJobHook) g_mtJobHook(0, g_mtJob.method);
         QueryPerformanceCounter(&t0);
         void* exc = NULL;
         void* r = g_mtInvoke(g_mtJob.method, g_mtJob.obj, g_mtJob.params, &exc);
         QueryPerformanceCounter(&t1);
+        if (g_mtJobHook) g_mtJobHook(exc ? 2 : 1, g_mtJob.method);
         const LONG us = (LONG)((t1.QuadPart - t0.QuadPart) * g_mtUsPerTick);
         m.workerJobs++, m.workerRunUs += us;
         if (us > m.workerMaxRunUs) m.workerMaxRunUs = us;
