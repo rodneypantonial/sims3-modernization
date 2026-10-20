@@ -17,7 +17,7 @@
 // Counters (separate export so the routing lane's Ts3nCounters versions stay untouched; docs/registry.md "ts3native_mtprobe").
 struct Ts3nMtProbe {
     LONG version;            // +0x00, 1
-    LONG p3Ready;            // +0x04, bit 0 lock detours, 1 0xE4B3F0 replaced, 2 0xE4EC40 ret, 3 GC_add_roots left out (LockAddRoots=0)
+    LONG p3Ready;            // +0x04, bit 0 lock detours, 1 0xE4B3F0 replaced, 2 0xE4EC40 ret, 3 GC_add_roots left out (LockAddRoots=0), 4 arena fix
     LONG p3Sites;            // +0x08, sites written (19 with everything)
     volatile LONG locking;   // +0x0C, the gate: 1 = hooks take the lock (set by the sim thread at a tick boundary)
     LONG lockedCalls;        // +0x10, hook entries that took the lock (any thread)
@@ -43,8 +43,16 @@ struct Ts3nMtProbe {
     LONG workerCtxSet;       // +0x60, tripwire: interpreter context TLS was not NULL on the worker at start
     volatile LONG seq;       // +0x64, finished jobs (the sim thread polls it)
     volatile LONG result;    // +0x68, last job's return value (MonoObject*, read only as a number)
+    // v2: EA frame arena pool fix (ArenaFix=1 with GcLock=1, docs/120 §9)
+    LONG arenaRelNonEmpty;   // +0x6C, 0xD71B70 release-all calls that found a non-empty chain (+0x13C now cleared after them)
+    LONG arenaDropped;       // +0x70, pool nodes dropped: duplicate chunks at install, or a pooled chunk found in use (top != base)
+    // v2: F1, worker-private call records for ScriptHost_NativeToManaged 0xD8A8E0 (N2mPrivate=1, docs/120 §9.4)
+    LONG n2mReady;           // +0x74, 1 = detour at 0xD8A8E0 installed
+    LONG n2mWorker;          // +0x78, entries on the worker (private records)
+    LONG n2mMaxDepth;        // +0x7C, deepest private record nesting
+    LONG n2mOverflow;        // +0x80, tripwire: nesting past the private records (that call took the game's shared chain)
 };
-extern "C" __declspec(dllexport) Ts3nMtProbe ts3native_mtprobe = {1};
+extern "C" __declspec(dllexport) Ts3nMtProbe ts3native_mtprobe = {2};
 
 static const DWORD MT_COLLECT_A = 0x00E4A050, MT_COLLECT_B = 0x00E4A0B0;
 
@@ -250,6 +258,72 @@ static bool MtJmpTo(DWORD at, const void* to, size_t len) {
     return Write((void*)(uintptr_t)at, jmp, len);
 }
 
+// --- EA frame arena pool fix (docs/120 §9) ---
+// The interpreter's frame memory comes from per-state chunk chains (state+0x13C) fed by one pool of free 0x7FC-byte
+// chunks [0x11EE508] (circular list, node +0 prev, +4 next, +8 chunk; chunk +0 top, +8 previous chunk, data at +0xC).
+// Release-all 0xD71B70 returns every chunk of a chain to the pool but leaves +0x13C pointing at it [verified bytes], and a
+// finished task state is freed twice (0xE59FD0 -> 0xE52DD0, then ScriptHost_RunTask 0xD7F166 -> 0xE53E80 -> 0xE52DD0)
+// [verified callers]. A task that ends with frames still on its chain (a managed exception leaving it) so puts its
+// chunks into the pool twice, and two live states later get the same chunk: their frames overwrite each other, and a
+// frame exit finds the chain already emptied by the other state (fault at 0xE5444D) [verified in monohost].
+// Fix: clear +0x13C after release-all, drop duplicate chunks from the pool once at install, and before each grow drop
+// pooled chunks that are in use (a pooled chunk has top == data start; every release path resets it [verified bytes]).
+static DWORD** g_mtArenaPool = (DWORD**)(uintptr_t)0x011EE508;  // the selftest points it at a fake pool
+static void* g_mtGrowOrig;
+static void* g_mtRelAllOrig;
+static bool g_mtArenaFix = true;
+
+static void MtUnlinkNode(DWORD* n) {
+    ((DWORD*)(uintptr_t)n[0])[1] = n[1];
+    ((DWORD*)(uintptr_t)n[1])[0] = n[0];
+    ts3native_mtprobe.arenaDropped++;
+}
+static bool MtChunkFree(const DWORD* n) {
+    const DWORD c = n[2];
+    return !c || *(const DWORD*)(uintptr_t)c == c + 0xC;
+}
+// before 0xD71900 (under the P3 lock when the gate is on): the head is what a grow would take
+static void __cdecl MtArenaHeal() {
+    DWORD* s = *g_mtArenaPool;
+    if (!s) return;
+    for (DWORD* n = (DWORD*)(uintptr_t)s[1]; n != s && !MtChunkFree(n); n = (DWORD*)(uintptr_t)s[1]) MtUnlinkNode(n);
+}
+static __declspec(naked) void MtArenaGrow() {
+    __asm {
+        pushad
+        call MtArenaHeal
+        popad
+        jmp dword ptr [g_mtGrowOrig]
+    }
+}
+static __declspec(naked) void MtArenaReleaseAll() {  // cdecl (state); EAX kept
+    __asm {
+        mov ecx, dword ptr [esp + 4]
+        cmp dword ptr [ecx + 0x13C], 0
+        je skip
+        lock inc dword ptr [ts3native_mtprobe + 0x6C]
+    skip:
+        push ecx
+        call dword ptr [g_mtRelAllOrig]
+        add esp, 4
+        mov ecx, dword ptr [esp + 4]
+        mov dword ptr [ecx + 0x13C], 0
+        ret
+    }
+}
+// sim thread at a tick boundary (no state is inside an arena call): each chunk stays in the pool once
+static void MtArenaDedupe() {
+    DWORD* s = *g_mtArenaPool;
+    if (!s) return;
+    int n = 0;
+    for (DWORD* a = (DWORD*)(uintptr_t)s[1]; a != s && n < 100000; a = (DWORD*)(uintptr_t)a[1], n++)
+        for (DWORD* b = (DWORD*)(uintptr_t)a[1]; b != s;) {
+            DWORD* next = (DWORD*)(uintptr_t)b[1];
+            if (b[2] == a[2]) MtUnlinkNode(b);
+            b = next;
+        }
+}
+
 // P3 install: lock detours, finalizer replacement, 0xE4EC40 ret. addRoots=false leaves GC_add_roots out (S3PP's
 // LocalizedStringCache finds it by its first bytes, docs/68 conflict 4).
 static void MtInstallP3(bool addRoots) {
@@ -265,11 +339,18 @@ static void MtInstallP3(bool addRoots) {
     m.p3Sites = done;
     if (done != n) { Log("FAIL mono thread P3: %d of %d detours (gate stays 0)", done, n); return; }
     m.p3Ready = 1 | (addRoots ? 0 : 8);
+    if (g_mtArenaFix) {  // the stubs jump through these slots on both gate paths: the fix runs with or without the lock
+        MtArenaDedupe();
+        g_mtGrowOrig = g_mtTramp[13], g_mtTramp[13] = (void*)MtArenaGrow;
+        g_mtRelAllOrig = g_mtTramp[15], g_mtTramp[15] = (void*)MtArenaReleaseAll;
+        m.p3Ready |= 16;
+    }
     if (MtJmpTo(MT_FIN_INVOKE, (const void*)MtInvokeFinalizers, 5)) m.p3Ready |= 2, m.p3Sites++;
     const u8 ret = 0xC3;
     if (Write((void*)(uintptr_t)MT_MALLOC_HEAP, &ret, 1)) m.p3Ready |= 4, m.p3Sites++;
-    Log("OK   mono thread P3: %d lock detours%s, 0xE4B3F0 %s, 0xE4EC40 %s (gate 0 until a worker runs)", done,
-        addRoots ? "" : " (GC_add_roots left out)", (m.p3Ready & 2) ? "replaced" : "NOT replaced", (m.p3Ready & 4) ? "ret" : "NOT patched");
+    Log("OK   mono thread P3: %d lock detours%s, 0xE4B3F0 %s, 0xE4EC40 %s, arena fix %s (%ld pool duplicates dropped; gate 0 until a worker runs)",
+        done, addRoots ? "" : " (GC_add_roots left out)", (m.p3Ready & 2) ? "replaced" : "NOT replaced", (m.p3Ready & 4) ? "ret" : "NOT patched",
+        (m.p3Ready & 16) ? "on" : "off", m.arenaDropped);
 }
 
 // --- P4: interpreter frame globals to TLS ---
@@ -483,12 +564,97 @@ bool MtSubmit(void* method, void* obj, void** params) {  // external: no game ca
     return true;
 }
 
+// --- F1: ScriptHost_NativeToManaged 0xD8A8E0 on the worker (docs/122 §12.5, docs/120 §8 F1, §9.4) ---
+// The game's entry takes the call record at the cursor [0x11EE5A4] of one shared chain (0xD8A830) and steps the cursor
+// back on exit (0xD8A9A5) [verified bytes]; two threads interleaved (A in, B in, A out, A in) put two interpreters on one
+// record. The detour sends only the worker to the same body on a worker-private record stack; the sim thread keeps the
+// game's code. Signature [verified bytes]: (RuntimeMethod* rm, MonoObject* this, stackval* args, stackval* ret,
+// MonoObject** exc, ThreadContext* ctx), cdecl, no return value.
+typedef void(__cdecl* MtExecFn)(void* rec, void* ctx);
+typedef void*(__cdecl* MtSigFn)(void* method);
+typedef void*(__cdecl* MtUncollFn)(size_t n);
+static MtExecFn g_mtExec = (MtExecFn)(uintptr_t)0x00E53EB0;          // ves_exec_method_with_context
+static MtSigFn g_mtSig = (MtSigFn)(uintptr_t)0x00E85040;             // mono_method_signature
+static MtUncollFn g_mtUncoll = (MtUncollFn)(uintptr_t)0x00E4BF90;    // GC_malloc_uncollectable (P3-locked): records stay roots
+static const DWORD MT_N2M = 0x00D8A8E0;
+static const u8 kMtN2m[5] = {0x8B, 0x44, 0x24, 0x18, 0x53};  // mov eax,[esp+0x18]; push ebx
+static DWORD g_mtN2mCont = MT_N2M + 5;
+static u8* g_mtN2mRec[32];  // 0x150 record + its 0x28 frame buffer at +0x30, as the game's nodes
+static LONG g_mtN2mDepth;   // the worker's nesting (only the worker uses these)
+static bool g_mtN2mPrivate = true;
+
+// returns false when the private stack is full or a record cannot be made (the caller then takes the game's path)
+static bool __cdecl MtN2mWorker(void* rm, void* self, void* args, void* ret, void** exc, u8* ctx) {
+    Ts3nMtProbe& m = ts3native_mtprobe;
+    const LONG d = g_mtN2mDepth;
+    if (d >= 32) { m.n2mOverflow++; return false; }
+    if (!g_mtN2mRec[d]) {
+        u8* r = (u8*)g_mtUncoll(0x150);
+        u8* b = (u8*)g_mtUncoll(0x28);
+        if (!r || !b) { m.n2mOverflow++; return false; }
+        *(void**)(r + 0x30) = b;
+        g_mtN2mRec[d] = r;
+    }
+    u8* r = g_mtN2mRec[d];
+    u8* b = *(u8**)(r + 0x30);
+    g_mtN2mDepth = d + 1;
+    if (d + 1 > m.n2mMaxDepth) m.n2mMaxDepth = d + 1;
+    m.n2mWorker++;
+    // same fill as 0xD8A830 + 0xD8A8F2-0xD8A94C
+    void* method = *(void**)((u8*)rm + 8);
+    *(void**)(r + 0x10) = exc, *(void**)(r + 0x14) = ctx;
+    *(void**)(r + 0x2C) = args, *(void**)(r + 0x38) = ret;
+    *(void**)(r + 0x00) = method;
+    *(void**)(r + 0x24) = g_mtSig(method);
+    void* cur = *(void**)(ctx + 8);
+    *(void**)(r + 0x34) = cur;
+    *(void**)(b + 0x00) = cur, *(void**)(b + 0x0C) = self, *(void**)(b + 0x14) = args, *(void**)(b + 0x08) = ret, *(void**)(b + 0x04) = rm;
+    *(LONG*)(r + 0x140) = -1;
+    g_mtExec(r, ctx);
+    void* e = *(void**)(r + 0x0C);
+    if (e && exc) *exc = e;
+    // clear as 0xD8A96B-0xD8A9B2: buffer, record, then the record's buffer link again
+    memset(b, 0, 0x28);
+    memset(r, 0, 0x150);
+    *(void**)(r + 0x30) = b;
+    g_mtN2mDepth = d;
+    return true;
+}
+static __declspec(naked) void MtN2mEntry() {
+    __asm {
+        mov eax, fs:[0x24]  // TEB ClientId.UniqueThread
+        cmp eax, dword ptr [g_mtWorkerTid]
+        jne game
+        push dword ptr [esp + 0x18]
+        push dword ptr [esp + 0x18]
+        push dword ptr [esp + 0x18]
+        push dword ptr [esp + 0x18]
+        push dword ptr [esp + 0x18]
+        push dword ptr [esp + 0x18]
+        call MtN2mWorker
+        add esp, 0x18
+        test al, al
+        jz game
+        ret
+    game:
+        mov eax, dword ptr [esp + 0x18]
+        push ebx
+        jmp dword ptr [g_mtN2mCont]
+    }
+}
+static void MtInstallN2m() {
+    if (!Matches((void*)(uintptr_t)MT_N2M, kMtN2m, sizeof(kMtN2m))) { Log("SKIP mono thread F1: 0xD8A8E0 differs, nothing written"); return; }
+    if (MtJmpTo(MT_N2M, (const void*)MtN2mEntry, 5)) ts3native_mtprobe.n2mReady = 1;
+    Log("%s mono thread F1: 0xD8A8E0 -> worker-private call records", ts3native_mtprobe.n2mReady ? "OK  " : "FAIL");
+}
+
 static bool g_mtWantP3, g_mtWantP4, g_mtAddRoots;
 
 // first Simulate tick (sim thread, after P1): install what the ini asked for
 static void MtM5FirstTick() {
     if (g_mtWantP3) MtInstallP3(g_mtAddRoots);
     if (g_mtWantP4) MtInstallP4();
+    if (g_mtWantP3 && g_mtN2mPrivate) MtInstallN2m();
 }
 
 // every Simulate tick (sim thread): start / stop the worker on the mtMode switch

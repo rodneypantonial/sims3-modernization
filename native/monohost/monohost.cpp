@@ -10,7 +10,7 @@
 // "selftest <hostdata>" (docs/119 §11) runs M1.1-M1.3 strict plus M1.4 (GC tick, handles, finalizers) and M1.5 (task
 // driver with yields) against out\MonoHostTest.dll (HostTest.cs) and prints PASS/FAIL lines; exit code = failed checks.
 // It also runs the M2 stubs (docs/119 §12; "m13 <hostdata> m2" for the sweep alone) and the M5 proof (docs/120 §8: the
-// unchanged ts3native [MonoThread] code with a worker); "selftest <hostdata> m5concurrent" adds the two-thread jobs that fail today.
+// unchanged ts3native [MonoThread] code with a worker; both threads interpreting at once, docs/120 §9).
 // Never point it at the installed game: the exe is only mapped, but keep EA files out of git (copy under game-copy/).
 #include <windows.h>
 #include <stdio.h>
@@ -1009,11 +1009,10 @@ static bool Write(void* addr, const void* bytes, size_t n) {
 #pragma warning(pop)
 }  // namespace mt
 
-// ---- 0xD8A8E0 (ScriptHost_NativeToManaged) entry counter: which thread enters it, for the F1 question (docs/122 §12.5).
-// Counts only; both threads run the game's code. In this host nothing reaches it (EA's binder bodies are not registered).
+// ---- 0xD8A8E0 (ScriptHost_NativeToManaged) entry counter: which thread enters it, for F1 (docs/122 §12.5, docs/120 §9.4).
+// Installed after M5's first tick, in front of whatever is at 0xD8A8E0 then (the game's bytes, or ts3native's F1 detour).
 static volatile LONG g_n2mMain, g_n2mWorker;
-static DWORD g_n2mCont = 0xD8A8E5;
-static const u8 kN2m[5] = {0x8B, 0x44, 0x24, 0x18, 0x53};  // mov eax,[esp+0x18]; push ebx
+static void* g_n2mNext;
 static void __cdecl N2mCount() {
     const bool w = mt::g_mtWorkerTid && GetCurrentThreadId() == mt::g_mtWorkerTid;
     InterlockedIncrement(w ? &g_n2mWorker : &g_n2mMain);
@@ -1025,14 +1024,50 @@ static __declspec(naked) void N2mHook() {
         call N2mCount
         popfd
         popad
-        mov eax, dword ptr [esp + 0x18]
-        push ebx
-        jmp dword ptr [g_n2mCont]
+        jmp dword ptr [g_n2mNext]
     }
+}
+static bool InstallN2mCounter() {
+    static const u8 orig[5] = {0x8B, 0x44, 0x24, 0x18, 0x53};  // mov eax,[esp+0x18]; push ebx
+    u8* f = (u8*)(uintptr_t)0xD8A8E0;
+    u8* t = (u8*)VirtualAlloc(NULL, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (f[0] == 0xE9) {  // F1 detour: continue at its target
+        g_n2mNext = f + 5 + *(LONG*)(f + 1);
+    } else if (!memcmp(f, orig, 5)) {
+        memcpy(t, orig, 5);
+        t[5] = 0xE9, *(LONG*)(t + 6) = (LONG)((f + 5) - (t + 10));
+        g_n2mNext = t;
+    } else {
+        return false;
+    }
+    return Jmp(0xD8A8E0, (const void*)N2mHook);
 }
 
 static volatile DWORD* const N2M_CURSOR = (DWORD*)(uintptr_t)0x11EE5A4;
-static bool g_m5conc;  // selftest m5concurrent: also run jobs A and B, both threads interpreting at once (fail as of 2026-10-20, docs/120 §7)
+// F1 test path: an internal call of our test class that enters the interpreter through 0xD8A8E0, the way EA's binder
+// bodies (0xE3E570 family, docs/122 §12.1) do: MinLoop(n) on a call record, with this thread's ThreadContext.
+typedef void(__cdecl* N2mFn)(void* rm, void* self, void* args, void* ret, void** exc, void* ctx);
+typedef void*(__cdecl* RuntimeMethodFn)(void* method);
+static void* g_n2mRm;  // RuntimeMethod of HostTest.MinLoop(int)
+static int __cdecl HostN2mMinLoop(int n) {
+    unsigned long long args[1] = {(unsigned)n}, ret[1] = {0};  // mint stackvals (8 bytes)
+    void* exc = NULL;
+    void* ctx = TlsGetValue(*(DWORD*)(uintptr_t)0x11F4160);
+    ((N2mFn)(uintptr_t)0xD8A8E0)(g_n2mRm, NULL, args, ret, &exc, ctx);
+    return exc ? -1000000 : (int)ret[0];
+}
+
+// chunks that sit twice in EA's frame arena pool [0x11EE508] (docs/120 §9): node +4 next, +8 chunk
+static int PoolDups() {
+    const DWORD* s = *(const DWORD**)(uintptr_t)0x11EE508;
+    int n = 0, dup = 0;
+    static DWORD seen[4096];
+    for (const DWORD* x = s ? (const DWORD*)(uintptr_t)s[1] : NULL; x && x != s && n < 4096; x = (const DWORD*)(uintptr_t)x[1]) {
+        for (int j = 0; j < n; j++) dup += seen[j] == x[2];
+        seen[n++] = x[2];
+    }
+    return dup;
+}
 
 // one worker job; the main thread runs `mainWork` (allocation + a forced collection each pass) until the job ends
 static int WorkerJob(const char* name, void** args, int (*mainWork)(), int* passes, DWORD* ms) {
@@ -1061,6 +1096,11 @@ static int MainChurnGc() {
     HostTickGc();
     return 0;
 }
+static int MainN2mLoop() {
+    static int n = 5000;
+    void* an[1] = {&n};
+    return I32(T("MainN2m", 1, an)) != 0;
+}
 static int MainMinLoop() {
     static int n = 5000;
     void* an[1] = {&n};
@@ -1078,11 +1118,23 @@ static int M5() {
     WritePrivateProfileStringW(L"MonoThread", L"Mode", L"1", ini);
     WritePrivateProfileStringW(L"MonoThread", L"GcLock", L"1", ini);
     WritePrivateProfileStringW(L"MonoThread", L"FrameTls", L"1", ini);
+    // negative control: MONOHOST_ARENAFIX=0 runs without the frame arena pool fix (the concurrent jobs then fail, docs/120 §9)
+    char fixEnv[4] = "";
+    GetEnvironmentVariableA("MONOHOST_ARENAFIX", fixEnv, sizeof(fixEnv));
+    WritePrivateProfileStringW(L"MonoThread", L"ArenaFix", fixEnv[0] == '0' ? L"0" : L"1", ini);
+    // MONOHOST_F1=0 runs the F1 job without the worker-private call records (the hazard, docs/120 §9.4)
+    char f1Env[4] = "";
+    GetEnvironmentVariableA("MONOHOST_F1", f1Env, sizeof(f1Env));
+    const bool f1Private = f1Env[0] != '0';
+    WritePrivateProfileStringW(L"MonoThread", L"N2mPrivate", f1Private ? L"1" : L"0", ini);
     mt::g_mainTid = GetCurrentThreadId();
     const bool applied = mt::ApplyMonoThread(ini);
-    const bool n2m = mt::Matches((void*)(uintptr_t)0xD8A8E0, kN2m, 5) && Jmp(0xD8A8E0, (const void*)N2mHook);
+    // F1: our IC enters through 0xD8A8E0; its call-record cursor starts at the chain's sentinel (0xD9A520 sets it in the game)
+    ((AddInternalCall)0xE82550)("MonoHostTest.HostTest::N2mMinLoop", (const void*)HostN2mMinLoop);
+    if (!*N2M_CURSOR) *N2M_CURSOR = 0x11944C8;
+    g_n2mRm = ((RuntimeMethodFn)(uintptr_t)0xE51F20)(Meth(g_testK, "MinLoop", 1));
     // warm-up on the main ("sim") thread: every method and IC signature the worker uses runs here first (docs/30 §5)
-    static int warm = 3, rounds = 3000, minN = 400000, gn = 1000, gs = 9;
+    static int warm = 3, rounds = 3000, minN = 400000, gn = 1000, gs = 9, concRounds = 5;
     void* aw[1] = {&warm};
     T("WorkerGraph", 1, aw);
     T("WorkerMin", 1, aw);
@@ -1090,13 +1142,32 @@ static int M5() {
     T("GetLastWorker", 0, NULL);
     void* ag[2] = {&gn, &gs};
     int h = I32(T("BuildGraph", 2, ag));  // M1.4-style handle graph, checked after both jobs
+    const int dups0 = PoolDups();  // M1.5's SleepInCctor task left one (docs/120 §9): the arena fix drops it at install
     mt::MtTick();  // first Simulate tick: P1 registers this thread, P3 + P4 install, Mode=1 starts the worker
     for (int i = 0; i < 500 && mt::ts3native_mtprobe.workerState == 1; i++) Sleep(10);
     mt::Ts3nMtProbe& p = mt::ts3native_mtprobe;
+    const bool n2m = InstallN2mCounter() && p.n2mReady == (f1Private ? 1 : 0);
+    // the 0xD8A8E0 path nests two states (the caller's and the call record's): warm it up only after the arena fix
+    // dropped the duplicate chunk, which two nested states would otherwise share
+    T("MainN2m", 1, aw);
+    T("WorkerN2m", 1, aw);
     Check("M5-install", applied && n2m && p.p3Sites == 19 && p.p4Ready == 0xF && p.workerState == 2 && mt::ts3native_counters.mtSimRegistered >= 0,
           "ApplyMonoThread %d, n2m hook %d, P3 sites %ld, P4 0x%lX, worker state %ld, main registered %ld", applied, n2m, p.p3Sites, p.p4Ready,
           p.workerState, mt::ts3native_counters.mtSimRegistered);
     if (p.workerState != 2) return 150;
+    Check("M5-arena-dedupe", (p.p3Ready & 16) && dups0 > 0 && p.arenaDropped >= dups0 && PoolDups() == 0,
+          "frame arena pool: %d duplicate chunks before install (M1.5's exception task), %ld nodes dropped, %d duplicates after", dups0, p.arenaDropped, PoolDups());
+
+    // a task that ends with a managed exception (yield refused in a .cctor) frees its state twice; the fix clears the
+    // chain after the first release-all, so its chunk goes into the pool once
+    HostTask& x = g_tasks[2];
+    x.id = 0x0000ABCD00000033ULL;
+    x.state = ((TaskNew)0xE52D70)(Meth(g_testK, "SleepInCctor2", 0), NULL, NULL, &x.exc);
+    const LONG rel0 = p.arenaRelNonEmpty;
+    const bool xEnded = RunTask(x);
+    Check("M5-arena-release", xEnded && x.exc && p.arenaRelNonEmpty > rel0 && PoolDups() == 0,
+          "exception task: ended %d, exception %p, release-all of a non-empty chain %ld, pool duplicates after %d", xEnded, x.exc,
+          p.arenaRelNonEmpty - rel0, PoolDups());
 
     // job 0: the same job with the main thread idle (only the worker allocates and collects)
     static int rounds0 = 1000;
@@ -1111,36 +1182,69 @@ static int M5() {
           "worker alone (main idle): %d of %d rounds clean, %ld collections run by the worker (main stack pushed by P2 %ld times)", w0, rounds0,
           p.workerCollects, mt::ts3native_counters.mtStacksPushed);
 
-    if (g_m5conc) {
-    // job A: both threads interpret at once with no allocation (MinLoop: float compares; docs/122 §12 names Math.Min as a
-    // 0xD8A8E0 user in the game, where EA's binder bodies are registered; the counter shows whether it is reached here)
+    // job A: both threads interpret at once with no allocation in the loop (MinLoop: float compares; docs/122 §12 names
+    // Math.Min as a 0xD8A8E0 user in the game, where EA's binder bodies are registered; the counter shows whether it is
+    // reached here). Before the arena fix this faulted at 0xE5444D or ended the worker's job in microseconds (docs/120 §9).
     DWORD cur0 = *N2M_CURSOR;
     g_n2mMain = g_n2mWorker = 0;
     void* am[1] = {&minN};
-    int mainBad = WorkerJob("WorkerMin", am, MainMinLoop, &passes, &ms);
-    int workerBad = I32(T("GetLastWorker", 0, NULL));
-    LogWorkerError("WorkerMin");
-    DWORD cur1 = *N2M_CURSOR;
-    Log("M5 job MinLoop(%d): worker bad %d, main passes %d with errors %d, %lu ms; 0xD8A8E0 entries main %ld worker %ld; cursor [0x11EE5A4] %08lX -> %08lX\n",
-        minN, workerBad, passes, mainBad, ms, g_n2mMain, g_n2mWorker, cur0, cur1);
-    Check("M5-concurrent-noalloc", workerBad == 0 && mainBad == 0 && passes >= 10, "both threads interpreting, no allocation: wrong results worker %d main %d "
-          "over %d main passes; 0xD8A8E0 entries %ld/%ld (main/worker)", workerBad, mainBad, passes, g_n2mMain, g_n2mWorker);
-
-    // job B: a 400-node graph only on the worker's stack while the main thread allocates and collects.
-    // Jobs A and B fail as of 2026-10-20 (corrupt locals, fault at 0xE5444D or a hang; docs/120 §7): not in the default run.
-        DWORD gc0 = *GC_GC_NO;
-        LONG push0 = mt::ts3native_counters.mtStacksPushed, coll0 = p.workerCollects, calls0 = p.lockedCalls, wcalls0 = p.lockedWorker;
-        void* ar[1] = {&rounds};
-        int jr = WorkerJob("WorkerGraph", ar, MainChurnGc, &passes, &ms);
-        int wr = I32(T("GetLastWorker", 0, NULL));
-        LogWorkerError("WorkerGraph");
-        DWORD gcs = *GC_GC_NO - gc0;
-        Log("M5 job WorkerGraph(%d) with main allocating: result %d, %lu ms, main passes %d, collections %lu (worker-started %ld), stacks pushed by P2 %ld, "
-            "locked calls %ld (worker %ld), lock waits %ld (max %ld us), max depth %ld, overflow %ld\n", rounds, wr, ms, passes, gcs, p.workerCollects - coll0,
-            mt::ts3native_counters.mtStacksPushed - push0, p.lockedCalls - calls0, p.lockedWorker - wcalls0, p.lockWaits, p.lockMaxWaitUs, p.lockMaxDepth, p.lockOverflow);
-        Check("M5-concurrent-alloc", jr == 0 && wr == rounds && gcs >= 100, "graph only on the worker's frame intact after %d rounds with main allocating "
-              "(result %d, %lu collections)", rounds, wr, gcs);
+    int workerBad = 0, mainBad = 0, totalPasses = 0;
+    LONG minRunUs = LONG_MAX;
+    for (int r = 0; r < concRounds; r++) {
+        const LONG run0 = p.workerRunUs;
+        mainBad += WorkerJob("WorkerMin", am, MainMinLoop, &passes, &ms);
+        const int wb = I32(T("GetLastWorker", 0, NULL));
+        workerBad += wb != 0;
+        totalPasses += passes;
+        if (p.workerRunUs - run0 < minRunUs) minRunUs = p.workerRunUs - run0;
+        LogWorkerError("WorkerMin");
     }
+    DWORD cur1 = *N2M_CURSOR;
+    Log("M5 job MinLoop(%d) x %d: worker bad rounds %d, shortest worker run %ld us, main passes %d with errors %d; 0xD8A8E0 entries main %ld worker %ld; "
+        "cursor [0x11EE5A4] %08lX -> %08lX\n", minN, concRounds, workerBad, minRunUs, totalPasses, mainBad, g_n2mMain, g_n2mWorker, cur0, cur1);
+    Check("M5-concurrent-noalloc", workerBad == 0 && mainBad == 0 && totalPasses >= 10 * concRounds && minRunUs >= 5000,
+          "both threads interpreting, no allocation: %d rounds, wrong results worker %d main %d over %d main passes, shortest worker run %ld us; "
+          "0xD8A8E0 entries %ld/%ld (main/worker)", concRounds, workerBad, mainBad, totalPasses, minRunUs, g_n2mMain, g_n2mWorker);
+
+    // job F1: both threads enter the interpreter through 0xD8A8E0 at once (worker: WorkerN2m -> IC -> 0xD8A8E0 -> MinLoop;
+    // main: MainN2m the same way). Without N2mPrivate the cursor hands one thread the other's live record (docs/120 §9.4).
+    {
+        static int n2mN = 400000;
+        void* an[1] = {&n2mN};
+        g_n2mMain = g_n2mWorker = 0;
+        const LONG pw0 = p.n2mWorker;
+        const DWORD c0 = *N2M_CURSOR;  // balanced entries and exits leave the cursor where it was
+        int wBad = 0, mBad = 0, mPasses = 0;
+        for (int r = 0; r < concRounds; r++) {
+            mBad += WorkerJob("WorkerN2m", an, MainN2mLoop, &passes, &ms);
+            wBad += I32(T("GetLastWorker", 0, NULL)) != 0;
+            mPasses += passes;
+            LogWorkerError("WorkerN2m");
+        }
+        Log("M5 job N2m MinLoop(%d) x %d: worker bad rounds %d, main passes %d with errors %d; 0xD8A8E0 entries main %ld worker %ld (private %ld, "
+            "max depth %ld, overflow %ld); cursor [0x11EE5A4] %08lX -> %08lX\n", n2mN, concRounds, wBad, mPasses, mBad, g_n2mMain, g_n2mWorker,
+            p.n2mWorker - pw0, p.n2mMaxDepth, p.n2mOverflow, c0, *N2M_CURSOR);
+        Check("M5-n2m-private", wBad == 0 && mBad == 0 && mPasses >= 10 * concRounds && g_n2mWorker >= concRounds && g_n2mMain >= mPasses &&
+              p.n2mWorker - pw0 == g_n2mWorker && !p.n2mOverflow && *N2M_CURSOR == c0,
+              "both threads through 0xD8A8E0: %d rounds, wrong results worker %d main %d over %d main passes; worker entries %ld on private records %ld",
+              concRounds, wBad, mBad, mPasses, g_n2mWorker, p.n2mWorker - pw0);
+    }
+
+    // job B: a 400-node graph only on the worker's stack while the main thread allocates and collects. A collection the
+    // main thread runs suspends the worker and P2 pushes the worker's registers and stack (I-120-15).
+    DWORD gc0 = *GC_GC_NO;
+    LONG push0 = mt::ts3native_counters.mtStacksPushed, coll0 = p.workerCollects, calls0 = p.lockedCalls, wcalls0 = p.lockedWorker;
+    void* ar[1] = {&rounds};
+    int jr = WorkerJob("WorkerGraph", ar, MainChurnGc, &passes, &ms);
+    int wr = I32(T("GetLastWorker", 0, NULL));
+    LogWorkerError("WorkerGraph");
+    const LONG gcs = (LONG)(*GC_GC_NO - gc0), wcoll = p.workerCollects - coll0, pushed = mt::ts3native_counters.mtStacksPushed - push0;
+    Log("M5 job WorkerGraph(%d) with main allocating: result %d, %lu ms, main passes %d, collections %ld (worker-started %ld), stacks pushed by P2 %ld, "
+        "locked calls %ld (worker %ld), lock waits %ld (max %ld us), max depth %ld, overflow %ld\n", rounds, wr, ms, passes, gcs, wcoll, pushed,
+        p.lockedCalls - calls0, p.lockedWorker - wcalls0, p.lockWaits, p.lockMaxWaitUs, p.lockMaxDepth, p.lockOverflow);
+    Check("M5-concurrent-alloc", jr == 0 && wr == rounds && gcs >= 100 && gcs - wcoll >= 100 && pushed >= gcs,
+          "graph only on the worker's frame intact after %d rounds with main allocating (result %d); %ld collections, %ld run by the main thread "
+          "with the worker's stack pushed by P2 (%ld pushes)", rounds, wr, gcs, gcs - wcoll, pushed);
 
     void* ah[3] = {&h, &gn, &gs};
     int hb = I32(T("CheckGraph", 3, ah));
@@ -1148,9 +1252,9 @@ static int M5() {
     T("Free", 1, af);
     mt::ts3native_counters.mtMode = 0;
     mt::MtTick();  // Mode 0: the worker unregisters and exits, then the gate goes off
-    Check("M5-stop", hb == 0 && p.workerState == 4 && !p.locking && !p.workerStopFails && !p.workerExceptions && !p.workerCtxSet,
-          "handle graph errors %d; worker state %ld, gate %ld, stop fails %ld, worker exceptions %ld, jobs %ld", hb, p.workerState, p.locking,
-          p.workerStopFails, p.workerExceptions, p.workerJobs);
+    Check("M5-stop", hb == 0 && p.workerState == 4 && !p.locking && !p.workerStopFails && !p.workerExceptions && !p.workerCtxSet && !PoolDups(),
+          "handle graph errors %d; worker state %ld, gate %ld, stop fails %ld, worker exceptions %ld, jobs %ld, pool duplicates %d, arena nodes dropped %ld",
+          hb, p.workerState, p.locking, p.workerStopFails, p.workerExceptions, p.workerJobs, PoolDups(), p.arenaDropped);
     return 0;
 }
 
@@ -1243,7 +1347,6 @@ int wmain(int argc, wchar_t** argv) {
         WideCharToMultiByte(CP_ACP, 0, argv[4], -1, g_hostdata, MAX_PATH, NULL, NULL);
         g_lenient = argc > 5 && !wcscmp(argv[5], L"lenient");
         g_m2 = argc > 5 && !wcscmp(argv[5], L"m2");  // m13 with the M2 hand-written stubs (selftest always uses them)
-        g_m5conc = argc > 5 && !wcscmp(argv[5], L"m5concurrent");
     }
     char logPath[MAX_PATH];
     GetModuleFileNameA(NULL, logPath, MAX_PATH);

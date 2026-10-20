@@ -67,6 +67,28 @@ static u8* MtMakeFake(u8* mem, const void* fn) {
 }
 
 // finalizer queue fakes
+// F1 fakes: exec checks the record fill and nests once (a native -> managed -> native -> managed chain on the worker)
+static u8* g_mtFakeRecs[2];
+static int g_mtFakeExecs;
+static void* __cdecl MtFakeSig(void* m) { return (u8*)m + 1; }
+static void* __cdecl MtFakeUncoll(size_t n) { return calloc(1, n); }
+static void __cdecl MtFakeExec(void* rec, void* ctx) {
+    u8* r = (u8*)rec;
+    const int depth = g_mtFakeExecs++;
+    g_mtFakeRecs[depth] = r;
+    u8* b = *(u8**)(r + 0x30);
+    assert(*(void**)(r + 0x14) == ctx && *(LONG*)(r + 0x140) == -1 && *(DWORD*)(r + 0) == 0x5000 && *(DWORD*)(r + 0x24) == 0x5001);
+    assert(*(DWORD*)(r + 0x2C) == 0x7000 && *(DWORD*)(r + 0x38) == 0x7100 && *(DWORD*)(b + 0x14) == 0x7000 && *(DWORD*)(b + 8) == 0x7100 &&
+           *(DWORD*)(b + 0) == 0xC0C0 && *(DWORD*)(r + 0x34) == 0xC0C0);
+    if (depth == 0) {
+        void* exc = NULL;
+        DWORD rm[3] = {0, 0, 0x5000};
+        assert(MtN2mWorker(rm, NULL, (void*)0x7000, (void*)0x7100, &exc, (u8*)ctx));
+        *(DWORD*)(r + 0x0C) = 0xE0E0;  // exception out of the outer call
+    }
+}
+static LONG g_mtFakeRelAllCalls;
+static void __cdecl MtFakeRelAll(void*) { g_mtFakeRelAllCalls++; }  // stands in for 0xD71B70: leaves +0x13C as it was
 static DWORD g_mtFinFakeQ, g_mtFinFakeFreed, g_mtFinFakeAcc;
 static volatile LONG g_mtFinFakeLim;
 static DWORD g_mtFinSeen[8];
@@ -134,8 +156,9 @@ static void MtWaitFor(volatile LONG* v, LONG want) {
 static void TestMonoThreadM5() {
     Ts3nMtProbe& m = ts3native_mtprobe;
     static_assert(offsetof(Ts3nMtProbe, locking) == 0x0C && offsetof(Ts3nMtProbe, p4Ready) == 0x30 &&
-                  offsetof(Ts3nMtProbe, seq) == 0x64 && sizeof(Ts3nMtProbe) == 0x6C, "ts3native_mtprobe v1 layout (docs/registry.md)");
-    assert(m.version == 1 && m.locking == 0);
+                  offsetof(Ts3nMtProbe, seq) == 0x64 && offsetof(Ts3nMtProbe, arenaRelNonEmpty) == 0x6C && sizeof(Ts3nMtProbe) == 0x84,
+                  "ts3native_mtprobe v2 layout (docs/registry.md)");
+    assert(m.version == 2 && m.locking == 0);
     MtLockInit();
     const DWORD me = GetCurrentThreadId();
 
@@ -306,6 +329,63 @@ static void TestMonoThreadM5() {
     MtM5Tick();
     assert(!g_mtWorker && m.locking == 0 && m.workerStopFails == 0);
     printf("mono thread M5: worker 2 jobs, %ld us max, %ld locked calls on the worker\n", m.workerMaxRunUs, m.lockedWorker);
+
+    // arena pool fix (docs/120 §9) on a fake pool: sentinel + nodes (+0 prev, +4 next, +8 chunk), chunk +0 top
+    {
+        static DWORD sent[2], nodes[5][3], ch[4][8], st[0x150 / 4];
+        DWORD** poolSave = g_mtArenaPool;
+        DWORD* pool = sent;
+        g_mtArenaPool = &pool;
+        const int order[5] = {0, 1, 0, 2, 1};  // chunks A B A C B: two duplicates
+        DWORD* prev = sent;
+        for (int i = 0; i < 5; i++) {
+            nodes[i][0] = (DWORD)(uintptr_t)prev, nodes[i][2] = (DWORD)(uintptr_t)ch[order[i]];
+            prev[1] = (DWORD)(uintptr_t)nodes[i], prev = nodes[i];
+        }
+        prev[1] = (DWORD)(uintptr_t)sent, sent[0] = (DWORD)(uintptr_t)prev;
+        for (int i = 0; i < 4; i++) ch[i][0] = (DWORD)(uintptr_t)ch[i] + 0xC;  // pooled: top == data start
+        const LONG drop0 = m.arenaDropped;
+        MtArenaDedupe();
+        assert(m.arenaDropped - drop0 == 2 && sent[1] == (DWORD)(uintptr_t)nodes[0] && nodes[0][1] == (DWORD)(uintptr_t)nodes[1] &&
+               nodes[1][1] == (DWORD)(uintptr_t)nodes[3] && nodes[3][1] == (DWORD)(uintptr_t)sent && sent[0] == (DWORD)(uintptr_t)nodes[3]);
+        ch[0][0] += 0x40, ch[1][0] += 0x40;  // A and B in use by a live state: a grow must not get them
+        MtArenaHeal();
+        assert(m.arenaDropped - drop0 == 4 && sent[1] == (DWORD)(uintptr_t)nodes[3] && nodes[3][0] == (DWORD)(uintptr_t)sent);
+        MtArenaHeal();  // head free: nothing dropped
+        assert(m.arenaDropped - drop0 == 4);
+        // release-all wrapper: runs the original, then clears +0x13C; counts non-empty chains
+        g_mtRelAllOrig = (void*)MtFakeRelAll;
+        st[0x13C / 4] = (DWORD)(uintptr_t)ch[2];
+        ((void(__cdecl*)(void*))MtArenaReleaseAll)(st);
+        assert(st[0x13C / 4] == 0 && g_mtFakeRelAllCalls == 1 && m.arenaRelNonEmpty == 1);
+        ((void(__cdecl*)(void*))MtArenaReleaseAll)(st);  // second free of the same state: empty chain now
+        assert(st[0x13C / 4] == 0 && g_mtFakeRelAllCalls == 2 && m.arenaRelNonEmpty == 1);
+        g_mtArenaPool = poolSave, g_mtRelAllOrig = NULL;
+        printf("mono thread arena fix: 2 duplicates dropped at install, 2 in-use chunks skipped, release-all clears +0x13C\n");
+    }
+    // F1 private call records (docs/120 §9.4) with fakes for 0xE53EB0 / 0xE85040 / GC_malloc_uncollectable
+    {
+        MtExecFn e0 = g_mtExec;
+        MtSigFn s0 = g_mtSig;
+        MtUncollFn u0 = g_mtUncoll;
+        g_mtExec = MtFakeExec, g_mtSig = MtFakeSig, g_mtUncoll = MtFakeUncoll;
+        DWORD ctx[4] = {0, 0, 0xC0C0, 0}, rm1[3] = {0, 0, 0x5000};
+        void* exc = NULL;
+        assert(MtN2mWorker(rm1, NULL, (void*)0x7000, (void*)0x7100, &exc, (u8*)ctx));
+        assert(g_mtFakeExecs == 2 && g_mtFakeRecs[0] != g_mtFakeRecs[1] && exc == (void*)(uintptr_t)0xE0E0 && g_mtN2mDepth == 0 &&
+               m.n2mWorker == 2 && m.n2mMaxDepth == 2 && !m.n2mOverflow);
+        for (int i = 0; i < 2; i++) {  // cleared after the call, buffer link kept
+            const u8* r = g_mtFakeRecs[i];
+            assert(*(DWORD*)(r + 0x14) == 0 && *(LONG*)(r + 0x140) == 0 && *(u8* const*)(r + 0x30) != NULL);
+        }
+        g_mtN2mDepth = 32;
+        assert(!MtN2mWorker(rm1, NULL, NULL, NULL, &exc, (u8*)ctx) && m.n2mOverflow == 1);  // full: the caller takes the game's path
+        g_mtN2mDepth = 0;
+        for (int i = 0; i < 32; i++)
+            if (g_mtN2mRec[i]) free(*(void**)(g_mtN2mRec[i] + 0x30)), free(g_mtN2mRec[i]), g_mtN2mRec[i] = NULL;
+        g_mtExec = e0, g_mtSig = s0, g_mtUncoll = u0;
+        printf("mono thread F1: worker-private call records, nested 2 deep, cleared after each call, overflow refused\n");
+    }
 
     k.mtMode = modeSave;
     TlsFree(g_mtDomIdx), TlsFree(g_mtCtxIdx);

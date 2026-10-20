@@ -1,6 +1,7 @@
 // Managed side of the monohost selftest (docs/119 §11): our own test code, compiled against the game's mscorlib and
 // SimIFace by build.cmd (no EA code here). C# 2 only: Mono 1.2.3's interpreter, no generics or lambdas needed.
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Sims3.SimIFace;
 
@@ -115,6 +116,7 @@ namespace MonoHostTest
 
         // a yield from a .cctor frame is refused by the interpreter (0xE53550): the task gets NotSupportedException
         public static int SleepInCctor() { return CctorSleeper.X; }
+        public static int SleepInCctor2() { return CctorSleeper2.X; }  // M5: the same exception task after the arena fix is in
 
         // ---- M5: jobs for the second managed thread (pure managed work, no internal calls of the game) ----
         public static int LastWorker;  // a static is a root: the host reads the worker's result from here, not from the boxed return
@@ -154,6 +156,17 @@ namespace MonoHostTest
             }
             return bad;
         }
+        // F1 (docs/120 §9.4): host internal call that runs MinLoop(n) through ScriptHost_NativeToManaged 0xD8A8E0
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        public static extern int N2mMinLoop(int n);
+        public static int MainN2m(int n) { return N2mMinLoop(n); }
+        public static int WorkerN2m(int n)
+        {
+            LastError = "";
+            try { LastWorker = N2mMinLoop(n); }
+            catch (Exception e) { LastError = e.GetType().FullName + ": " + e.Message + " @ " + e.StackTrace; LastWorker = -1000000; }
+            return LastWorker;
+        }
         public static int WorkerMin(int n)
         {
             LastError = "";
@@ -167,5 +180,11 @@ namespace MonoHostTest
     {
         public static int X;
         static CctorSleeper() { Simulator.Sleep(1); X = 5; }
+    }
+
+    public class CctorSleeper2
+    {
+        public static int X;
+        static CctorSleeper2() { Simulator.Sleep(1); X = 6; }
     }
 }

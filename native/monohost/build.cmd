@@ -2,7 +2,7 @@
 rem Builds out\monohost.exe (32-bit, static CRT). Its own image sits at 0x30000000 so TS3W.exe can map at 0x400000 (docs/119 §8).
 rem Run: out\monohost.exe <repo>\game-copy\monohost\TS3W.exe <repo>\game-copy\assemblies
 rem M1.2/M1.3: node tools/managed-callgraph.ts hostdata, then add: m13 <repo>\game-copy\monohost\hostdata.txt [lenient]
-rem Selftest M1.1-M1.5, M2, M5 (exit code = failed checks): add selftest <repo>\game-copy\monohost\hostdata.txt [m5concurrent]
+rem Selftest M1.1-M1.5, M2, M5 (exit code = failed checks): add selftest <repo>\game-copy\monohost\hostdata.txt
 rem (copy the exe alone into its folder so the game folder's ddraw.dll and .asi files are not loaded; log: out\monohost.exe.log)
 setlocal
 for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"

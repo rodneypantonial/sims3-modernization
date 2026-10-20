@@ -150,4 +150,5 @@ Separate append-only struct of `LONG` for the second Mono thread (M5 build, docs
 | Version | ts3native | Offsets | Fields |
 |---|---|---|---|
 | v1 | M5 branch (version set at merge) | 0x00-0x68 | `version`, `p3Ready` (bit 0 lock detours, 1 `0xE4B3F0` replaced, 2 `0xE4EC40` ret, 3 `GC_add_roots` left out), `p3Sites`, `locking` (gate, +0x0C), `lockedCalls`, `lockedWorker`, `lockWaits`, `lockWaitUs`, `lockMaxWaitUs`, `lockMaxDepth`, `lockOverflow` (tripwire), `finRuns`, `p4Ready` (+0x30; bits entry, exit A, exit B, `0xE534E0`), `p4Slots` (frame \| array << 8), `workerState` (+0x38), `workerTid`, `workerStarts`, `workerJobs`, `workerRunUs`, `workerMaxRunUs`, `workerExceptions`, `workerTrackSkips`, `workerStopFails`, `workerCollects`, `workerCtxSet` (tripwire), `seq` (+0x64), `result` |
-| **v2** | next | 0x6C- | reserve here (the MtProbe job and Verify fields of docs/30 §7: `mtMismatches`, stress list) |
+| v2 | M5 G-A2 branch (version set at merge) | 0x6C-0x80 | `arenaRelNonEmpty`, `arenaDropped` (arena pool fix, `ArenaFix=1`), `n2mReady`, `n2mWorker`, `n2mMaxDepth`, `n2mOverflow` (tripwire) (F1 private call records, `N2mPrivate=1`; docs/120 §9) |
+| **v3** | next | 0x84- | reserve here (the MtProbe job and Verify fields of docs/30 §7: `mtMismatches`, stress list) |
