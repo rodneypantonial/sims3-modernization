@@ -2630,6 +2630,15 @@ Same columns as §3. Sources: `tools/mono-glue-closure.py` v2 (capstone over the
 | I-131-11 | 131 §9.5 | Hop 6 adds no hazard to a root the worker may run: its EA global writers, lock and managed entry are reached only from `IC_Slots_CanAttachToSlotImpl`, the allocator CS, or Boehm/Mono code under P3 and docs/120 §3.3 | frontier classes by tool (done) | - | as stated | a new hazard = widen the closure | verified (static, function-level) |
 | I-131-12 | 131 §9.1 | Sites resolved by caller-side typing ("receiver typed (caller)", 62) reach only their listed targets at run time | docs/102 §6 live target probe over the a closure | - | 0 live targets outside the set | misses = demote the basis to partial | inferred |
 
+## 181. Additions 2026-10-20 (docs/120 §10.4: P3 stale shadow entry fix, offline build)
+
+Same columns as §3. Source: `native/ts3native/monothread-m5.cpp` (`MtLockEnter`, `MtLockLeave`, `MtLockExitThunk`), `TestMonoThreadM5` in `monothread-test.h`, ts3native 0.36.6 (branch build 0.36.4). No game run. I-120-25 (§173) keeps its row; the row here records the selftest result.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-120-27 | 120 §10.4 | With each shadow entry's return-slot address stored, dropping entries at or below the new slot on a hooked enter, and below the returning frame on a hooked exit, cleans up a locked hook frame left by `longjmp`: the next locked call returns correctly, the lock recursion is right and another thread can take the lock | selftest: fake hooked entry `longjmp`s to its caller, then a normal locked call; hooked outer frame catches an inner `longjmp` and returns | `selftest.exe` | depth 0, recursion 0, `lockStale` 1 then 2, second thread gets the lock | I-120-25 holds in the selftest | verified (selftest) |
+| I-120-28 | 120 §10.4 | After a real OOM `longjmp` (`0xE53740`) the thread makes another hooked GC/arena call soon, so the other thread's wait on the leaked lock is short | live: forced OOM with `GcLock=1` and a worker, read `lockStale` and `lockMaxWaitUs` | an OOM case in the M5 probe | `lockStale` >= 1, no hang, no wrong return | long wait = build the `GC_oom_fn` wrapper (§10.3) | inferred |
+
 ## 182. Additions 2026-10-20 (docs/128 §5.1 mod guards built, docs/125 addendum fixes, H11; offline)
 
 Same columns as §3. Sources: ts3fixes `AutShadow.cs` / `AutShadowCore.cs` as built, `tools/autshadow-guard-lists.ts`, ts3native selftest, `native/monohost` selftest (GM4-sweep, G-A2), `tools/selftest/autshadow`; no game run.
@@ -2642,6 +2651,16 @@ Same columns as §3. Sources: ts3fixes `AutShadow.cs` / `AutShadowCore.cs` as bu
 | I-182-4 | 125-add §4.1 | Reference-only draws inside a hooked call no longer shift a unit's stream | ts3native T5 + monohost G-A2 with bracketed reference draws | selftests | unit draws equal, A0 10000/10000 | A2 in Mode R on pet actors | **verified offline** (fake MT in T5; real MT and Mono in monohost, 1,632 brackets); in game: `rngPauseDraws` > 0 sizes how often it mattered |
 | I-182-5 | 125-add §4.3 | After the request pre-warm the worker never meets an unfilled posture list | Mode R/W jobs: abort reason `posture` (21) | first in-game job | 0 | > 0 = a posture outside the actor's chain (another Sim's) reaches `Interactions` | open |
 | I-182-6 | 127 §4, H11 | With the worker abort on the rain branch, no v0 pair writes `InteractionInstance.sNextId` on the worker | rainy Seasons save, Mode R: abort `rain` counts and no other A2/A3 | rain save job | `rain` aborts only with rain/hail | A2/A3 on outdoor pairs in rain = another write on that branch | open (built, condition order selftested) |
+
+## 183. Additions 2026-10-20 (docs/120 §10.5: `GC_oom_fn` wrapper, offline build)
+
+Same columns as §3. Source: `native/ts3native/monothread-m5.cpp` (`MtOomWrap`, `MtWrapOom`, `MtInstallP3`), `TestMonoThreadM5` in `monothread-test.h`, ts3native 0.36.6 (branch build 0.36.5), capstone on the Steam 1.67 `TS3W.exe` game copy. No game run. I-120-28 (§181) keeps its row: the wrapper removes the wait it describes on the OOM path; the live OOM case still checks it.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-120-29 | 120 §10.5 | `GC_oom_fn` `[0x11949BC]` is `void* __cdecl (size_t)` with one writer (`0xE695A2`, value `0xE78610`) and three callers (`0xE4BDAD` `GC_generic_malloc`, `0xE4AB81` register disappearing link, `0xE4AD66` in `0xE4AC60`), each pushing the size, popping it and treating NULL as failure; no Boehm lock is held at any of them (allocation lock compiled out), only P3's | byte search for the slot address in every section + capstone of the four functions | `docs/120 §10.5` table | 4 references, cdecl one arg, no lock call around the call | a fifth reference or a held Boehm lock = the wrapper must not release blindly | verified (static) |
+| I-120-30 | 120 §10.5 | Releasing the OOM thread's P3 entries in the wrapper and calling `0xE78610` frees the lock for the other thread before the OOM thread makes any further call; on the `longjmp` path nothing is left stale, on the return path the entries are taken back and the hooked frames return right | selftest: hooked outer -> hooked inner -> `call [fake slot]`, fake handler lets a second thread take the lock, then `longjmp`s or returns NULL | `selftest.exe` | other thread gets the lock inside the handler; `lockOomReleased` 2 then 4, `lockStale` unchanged, depth 0, recursion 0, NULL returned through both thunks | holds in the selftest; live needs a forced OOM with a worker | verified (selftest) |
+| I-120-31 | 120 §10.5 | Every locked P3 hook frame on the OOM thread lies below the interpreter's `setjmp3` frame, so the OOM `longjmp` skips all of them and releasing all entries is right | §10.1 closures: no hooked entry reaches the interpreter | static, docs/120 §10.1 | no path hooked entry -> interpreter | a hooked frame above the `setjmp` = its thunk would pop an empty stack | verified (static, §10.1) |
 
 ## 184. Additions 2026-10-20 (docs/130 §10: third static pass, Mono runtime gaps and live-chain shares)
 
