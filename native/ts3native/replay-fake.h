@@ -342,7 +342,8 @@ static char __fastcall RfApplyInsert(u8* q, void*, u8* fp, DWORD flag) {
         *(LONG*)(f + 4) = 1;
         *(u8**)(f + 8) = fp, (*(LONG*)(fp + 8))++;
         *(u8**)(f + 0xC) = q;
-        *(DWORD*)(f + 0x10) = l | (flag ? 0x400 : 0);
+        // as W1 0x665E7B: bit 0x200 = leaves inserted (flat bounds insert none in the game; the stand-in keeps its leaf)
+        *(DWORD*)(f + 0x10) = l | (flag ? 0x400 : 0) | (g_rfFlatId && *(DWORD*)(fp + 0x14) == g_rfFlatId ? 0 : 0x200);
         if (!RpIsChild(fp)) *(DWORD*)(fp + 0x34) += 1u << 26;  // the 0x28-byte child class has no +0x34
         RfMapIns(m, lo, hi, f);
         u8 e[12];
