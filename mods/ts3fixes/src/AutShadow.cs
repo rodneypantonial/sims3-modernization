@@ -201,6 +201,7 @@ namespace Ts3Fixes
                 if (!GuardSweep()) return false;
                 // Warm-up: nothing is pending, so each returns at once; it transforms them on the sim thread first.
                 AutFinish(); AutReference(); AutWork();
+                AutRoomHook.Warm(); AutDatingHook.Warm();
                 sSample = Math.Max(1, AutShadowNative.Config(1));
                 sWarmInMax = AutShadowNative.Config(2);
                 AutShadowNative.SetRefs(sEmpty, sFmtException);
@@ -587,15 +588,18 @@ namespace Ts3Fixes
                 Sim s = (Sim)(object)this;
                 Lot cur = s.LotCurrent;
                 if (cur == null) { AutShadowNative.Abort(10); return false; }
-                if (lotId != cur.LotId && !Cached(s, cur.LotId, 0)) return false;
-                return Cached(s, lotId, roomId == -1 ? 0 : roomId);
+                if (lotId != cur.LotId && !Cached(s, cur.LotId, 0, false)) return false;
+                return Cached(s, lotId, roomId == -1 ? 0 : roomId, false);
             }
             public bool AllowedOrig(ulong lotId, int roomId) { return false; } // receives Sim.IsAllowedInRoom(ulong, int)'s original header
 
-            static bool Cached(Sim s, ulong lotId, int roomId)
+            // I-122-37: mint transforms a method on its first call; warm Cached on the sim thread (lot 0 -> early return, no abort).
+            internal static void Warm() { Cached(null, 0, 0, true); }
+
+            static bool Cached(Sim s, ulong lotId, int roomId, bool warm)
             {
                 Lot lot = LotManager.GetLot(lotId);
-                if (lot == null) { AutShadowNative.Abort(10); return false; }
+                if (lot == null) { if (!warm) AutShadowNative.Abort(10); return false; }
                 ICollection cb = fRoomCallbacks.GetValue(lot) as ICollection;
                 if (cb != null && cb.Count > 0) { AutShadowNative.Abort(9); return false; }
                 Dictionary<ulong, Pair<int, Dictionary<int, bool>>> rooms = fAllowedRooms.GetValue(s) as Dictionary<ulong, Pair<int, Dictionary<int, bool>>>;
@@ -639,6 +643,15 @@ namespace Ts3Fixes
                 return recs != null && (Accepted(recs, a, b) || Accepted(recs, b, a));
             }
             public static bool MetOrig(ulong a, ulong b) { return false; } // receives OnlineDatingManager.DidSimsMeetOnline's original header
+
+            // I-122-37: the game never calls IDictionary.Contains/indexer on this dictionary type; run them once on the sim thread.
+            internal static void Warm()
+            {
+                IDictionary d = Activator.CreateInstance(fDatingRecords.FieldType) as IDictionary;
+                if (d == null) return;
+                d.Add(1UL, null);
+                Accepted(d, 1UL, 2UL);
+            }
 
             static bool Accepted(IDictionary recs, ulong owner, ulong other)
             {
