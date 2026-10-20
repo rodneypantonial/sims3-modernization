@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.35.20"
+#define TS3NATIVE_VERSION "0.35.21"
 
 typedef unsigned char u8;
 
@@ -1325,6 +1325,8 @@ static inline bool SnLive() { return g_snapRunTid != 0; }
 static void P4Abort(int why);                                // p4.cpp
 static void P4WorkerDirty(bool known, unsigned __int64 key);
 static void P4Lazy();
+static void P4LazyKeep();
+static int RpCloneFpLots(const u8* fp, unsigned __int64* out, int cap);  // replay.cpp (W6b in a clone run, 0.35.21)
 static void P4NrEnter();                                     // D2: returns with g_snNrIn held and no clone run live
 enum { P4_AB_CLONE, P4_AB_NOVER, P4_AB_EPOCH, P4_AB_COLD, P4_AB_UNSUP, P4_AB_CAPTURE, P4_AB_NRBUSY, P4_AB_MAT, P4_AB_DOORMISS,
        P4_AB_DOOROVER, P4_AB_MANAGED, P4_AB_EVENT, P4_AB_LIVELOCK, P4_AB_LAZY, P4_AB_FAULT, P4_AB_OTHER, P4_AB_N };

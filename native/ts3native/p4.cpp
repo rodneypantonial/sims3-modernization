@@ -25,7 +25,7 @@ static void ApplyP5(const wchar_t* ini);
 
 // --- the clone provider interface (P3-B) ---
 struct P4Clone { void* world; DWORD ver; DWORD epoch; LONG fresh; };  // fresh: every node stamp was reset to 0 (materialised)
-enum { P4REL_WRAP = 1, P4REL_DISCARD = 2 };
+enum { P4REL_WRAP = 1, P4REL_DISCARD = 2, P4REL_LAZY = 4 };  // LAZY (0.35.21): a lazy stop whose writes are all in the dirty list
 struct P4CloneProvider {
     DWORD (*cut)();                            // sim thread, async START: version of the cut (0 = none); §12.4.1 step 1
     int (*acquire)(DWORD ver, P4Clone* out);   // worker, before a clone run: -1 = ok, else a P4_AB_* reason (epoch, mat, ...)
@@ -256,9 +256,17 @@ static void P4Abort(int why) {
 // stops before the call: this exception unwinds to P4Guarded, which ends the run as "lazy" and discards the clone. Only from
 // a clone run (callers test t_snapRun).
 static const DWORD kP4LazyCode = 0xE0503401;
+static LONG g_p4LazyKeep;  // worker: the stop was P4LazyKeep (one clone run at a time)
 static void P4Lazy() {
     P4Abort(P4_AB_LAZY);
     RaiseException(kP4LazyCode, 0, 0, NULL);
+}
+// 0.35.21 (docs/94 §22.24, I-94-484): a stop whose call path is audited: every clone write before it is in the run's dirty list
+// (the caller marked the stopped writer's lot first), so the release rebases those lots instead of rebuilding the clone. The
+// state the unwind leaves in other clone lots (quadtree pins +0x48) is found and forced by PcRelease
+static void P4LazyKeep() {
+    g_p4LazyKeep = 1;
+    P4Lazy();
 }
 
 // H20 tripwire (docs/94 §21.8.1 risk 1, 0.31.3): IC_RouteManager_AddPortalLocationVariation 0x74D3F0 grows the portal's
@@ -807,6 +815,7 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl, int* head, bool keep) {
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     if (g_p4PoolsEnterJob) g_p4PoolsEnterJob();  // per-job A*, goal and cell pools (docs/94 §16.6 P4 note): hook for pools.cpp
+    g_p4LazyKeep = 0;
     const bool done = P4Guarded(&r);
     const int eaHeld = done ? 0 : P4EaHeapUnlock();
     if (g_p4PoolsLeaveJob) g_p4PoolsLeaveJob();
@@ -822,7 +831,7 @@ static LONG P4RunClone(P4Job& c, const P4Clone& cl, int* head, bool keep) {
         RgDrop(t_rg, (const DWORD*)_AddressOfReturnAddress());
         if (!P4FreeList(head)) Log("P4: private path list of plan %lu not released after a lazy stop", c.seq);
         c.abort = P4_AB_LAZY;
-        return P4REL_DISCARD;
+        return g_p4LazyKeep ? P4REL_LAZY : P4REL_DISCARD;
     }
     if (!done) {
         // crash-cause rule: our code is at fault until proven otherwise. P4 off for the session; the copy is thrown away.
