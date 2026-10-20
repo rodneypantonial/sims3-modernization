@@ -44,7 +44,9 @@ static const char* const kSpName[SP_IN] = {"R", "Gcore", "Gtiles", "bnm", "grid"
 // failed clone builds; the IP tile storm 32 cells were meant for came from the key map that never erased (fixed in 0.28.0)
 static const int kSpTile = 64, kSpTileMax = 64;
 
-struct SpImg { volatile LONG refs; DWORD size, hash; DWORD pad; u64 key; u8 data[8]; };
+// 0.35.15 (docs/94 §22.18): no content hash any more. The byte-serial FNV-1a over every new image was most of a tile build
+// (40 KB, 51 us/tile live) and the whole cost of hashing R (~1 MB) at each R rebuild; the audit compares with memcmp
+struct SpImg { volatile LONG refs; DWORD size; DWORD pad[2]; u64 key; u8 data[8]; };
 struct SpVer {
     volatile LONG refs;
     LONG id, epoch;
@@ -75,7 +77,6 @@ static const u8* const* g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;   
 static const u8* SpWorld() { return *g_spWorldSlot; }
 
 // --- images ---
-static DWORD SpHash(const u8* p, DWORD n) { DWORD h = 2166136261u; for (DWORD i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; } return h; }
 
 static SpImg* SpImgNew(const void* p, DWORD n, u64 key) {
     if (!g_spHeap) g_spHeap = HeapCreate(0, 0, 0);
@@ -85,7 +86,6 @@ static SpImg* SpImgNew(const void* p, DWORD n, u64 key) {
     m->size = n;
     m->key = key;
     memcpy(m->data, p, n);
-    m->hash = SpHash(m->data, n);
     Ts3nCounters& k = ts3native_counters;
     const LONG b = InterlockedExchangeAdd(&g_spBytes, (LONG)(sizeof(SpImg) + n)) + (LONG)(sizeof(SpImg) + n);
     k.spKB = b >> 10;
@@ -94,6 +94,7 @@ static SpImg* SpImgNew(const void* p, DWORD n, u64 key) {
     return m;
 }
 static SpImg* SpImgRef(SpImg* m) { if (m) InterlockedIncrement(&m->refs); return m; }
+static bool SpImgEq(const SpImg* a, const SpImg* b) { return a && b && a->size == b->size && !memcmp(a->data, b->data, a->size); }
 static void SpImgRel(SpImg* m) {
     if (!m || InterlockedDecrement(&m->refs)) return;
     ts3native_counters.spKB = (InterlockedExchangeAdd(&g_spBytes, -(LONG)(sizeof(SpImg) + m->size)) - (LONG)(sizeof(SpImg) + m->size)) >> 10;
@@ -219,6 +220,25 @@ static int __cdecl SpCmpU64(const void* a, const void* b) {
     return x < y ? -1 : x > y;
 }
 
+// LSD radix sort of n u64 (8-bit digits, a digit all keys share is skipped: bnm keys use 5 of 8); same order as qsort
+// SpCmpU64 at O(n) instead of a comparator call per compare (0.35.15)
+static SpBuf g_spB3, g_spB4;
+static void SpSortU64(u64* a, DWORD n) {
+    if (n < 2) return;
+    g_spB3.n = 0;
+    if (!SpPut(g_spB3, a, n * 8)) { qsort(a, n, 8, SpCmpU64); return; }  // no scratch: the old way
+    u64 *src = a, *dst = (u64*)g_spB3.p;
+    for (int sh = 0; sh < 64; sh += 8) {
+        DWORD cnt[256] = {0};
+        for (DWORD i = 0; i < n; i++) cnt[(src[i] >> sh) & 0xFF]++;
+        if (cnt[(src[0] >> sh) & 0xFF] == n) continue;
+        for (DWORD i = 0, s = 0; i < 256; i++) { const DWORD c = cnt[i]; cnt[i] = s; s += c; }
+        for (DWORD i = 0; i < n; i++) dst[cnt[(src[i] >> sh) & 0xFF]++] = src[i];
+        u64* t = src; src = dst; dst = t;
+    }
+    if (src != a) memcpy(a, src, n * 8);
+}
+
 static SpImg* SpBuildBnm(const u8* g) {
     SpBuf& b = g_spB;
     b.n = 0;
@@ -232,7 +252,7 @@ static SpImg* SpBuildBnm(const u8* g) {
                     if (!SpPut(b, &e, 8) || b.n > (16u << 20)) return SpFault();
                 }
     } __except (EXCEPTION_EXECUTE_HANDLER) { return SpFault(); }
-    qsort(b.p, b.n / 8, 8, SpCmpU64);
+    SpSortU64((u64*)b.p, b.n / 8);
     return SpImgNew(b.p, b.n, 0);
 }
 
@@ -272,14 +292,30 @@ static bool SpGridLive(const u8* p, SpBuf& out, const u64* keys, int nKeys) {
     return true;
 }
 // incremental: rows of `old` for lots not in keys + live rows of the lots in keys (keys NULL = all live)
+// 0.35.15: the kept rows of `old` are already in order, so only the dirty lots' live rows are sorted and the two merged
+// (the whole image was sorted at every grid cut before)
 static SpImg* SpBuildGrid(const u8* p, const SpImg* old, const u64* keys, int nKeys) {
     SpBuf& b = g_spB;
     b.n = 0;
-    if (keys && old)
-        for (DWORD o = 0; o + sizeof(SpRow) <= old->size; o += sizeof(SpRow))
-            if (!SpRowIn(*(const SpRow*)(old->data + o), keys, nKeys) && !SpPut(b, old->data + o, sizeof(SpRow))) return SpFault();
-    if (!SpGridLive(p, b, keys && old ? keys : NULL, nKeys)) return SpFault();
-    qsort(b.p, b.n / sizeof(SpRow), sizeof(SpRow), SpCmpRow);
+    if (!keys || !old) {
+        if (!SpGridLive(p, b, NULL, 0)) return SpFault();
+        qsort(b.p, b.n / sizeof(SpRow), sizeof(SpRow), SpCmpRow);
+        return SpImgNew(b.p, b.n, 0);
+    }
+    SpBuf& f = g_spB4;
+    f.n = 0;
+    if (!SpGridLive(p, f, keys, nKeys)) return SpFault();
+    const DWORD nf = f.n / sizeof(SpRow);
+    qsort(f.p, nf, sizeof(SpRow), SpCmpRow);
+    const SpRow* fr = (const SpRow*)f.p;
+    DWORD j = 0;
+    for (DWORD o = 0; o + sizeof(SpRow) <= old->size; o += sizeof(SpRow)) {
+        const SpRow& r = *(const SpRow*)(old->data + o);
+        if (SpRowIn(r, keys, nKeys)) continue;
+        for (; j < nf && SpCmpRow(&fr[j], &r) < 0; j++) if (!SpPut(b, &fr[j], sizeof(SpRow))) return SpFault();
+        if (!SpPut(b, &r, sizeof(SpRow))) return SpFault();
+    }
+    if (j < nf && !SpPut(b, &fr[j], (nf - j) * sizeof(SpRow))) return SpFault();
     return SpImgNew(b.p, b.n, 0);
 }
 
@@ -616,6 +652,15 @@ static const SpLotStrategy kSpLotCopyRef = {"copy-ref (tests)", SpRefNote, SpRef
 // Lazy tiles (0.31.0, docs/94 §21.9): a dirty tile is rebuilt only when `fill` (a reader: an armed P4 cut) asks; else the
 // version does not carry it (NULL) and the next cut with a reader, or the audit, builds it (SpTilesFill). A tile a version
 // carries equals live at its cut: shared only when the old version carried it and no mark hit it since.
+// cut time split by input (0.35.15, docs/94 §22.18; log only, no counters): sim thread only. n = builds, same = builds equal
+// to the old image (shared), us = build time; SP_GHC = tiles built for a reader at the cut, SP_LOTS = the strategy's begin
+// (Lots=replay: RpCut, its rebases and copies). Logged every kSpSplitMs by SpCut, then reset
+struct SpSplit { LONG n, same; LONGLONG us; };
+static SpSplit g_spSplit[SP_IN];
+static LONGLONG g_spSplitCutUs;
+static LONG g_spSplitCuts;
+static ULONGLONG g_spSplitT0;
+static const DWORD kSpSplitMs = 300000;
 static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d, bool fill) {
     Ts3nCounters& k = ts3native_counters;
     const bool full = !old || (d.flags & SPD_EPOCH);
@@ -625,12 +670,24 @@ static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d
     SpVer* v = SpVerNew();
     if (!v) return NULL;
     if (full) old = NULL;
-    // world images
+    // world images. 0.35.15: a rebuilt image equal to the old one is dropped and the old one shared, so P4's readers that
+    // build only from the image (PcR, PcBnm, keyed on the image pointer) skip their rebuild too. Not the grid: P4's grid copy
+    // (PcGridCopy) reads live record bytes and polygons the image leaves out, and keys its recopy on a new grid image
     SpImg* const* ow = old ? old->w : NULL;
+    LARGE_INTEGER t0;
+    auto put = [&](int in, SpImg* fresh) {
+        SpImg* o = ow ? ow[in] : NULL;
+        const bool eq = fresh && SpImgEq(fresh, o);
+        g_spSplit[in].same += eq;  // grid: counted (how often a grid mark changed nothing), never shared
+        if (eq && in != SP_GRID) { SpImgRel(fresh); v->w[in] = SpImgRef(o); }
+        else v->w[in] = SpKeep(fresh, o);
+        k.spCopies[in]++;
+        g_spSplit[in].n++, g_spSplit[in].us += UsSince(t0);
+    };
     auto take = [&](int in, bool dirty, SpImg* (*build)(const u8*), const u8* arg) {
         if (!dirty && ow) { v->w[in] = SpImgRef(ow[in]); return; }
-        v->w[in] = SpKeep(build(arg), ow ? ow[in] : NULL);
-        k.spCopies[in]++;
+        QueryPerformanceCounter(&t0);
+        put(in, build(arg));
     };
     take(SP_R, (d.flags & SPD_R) != 0, SpBuildR, world);
     take(SP_GCORE, (d.flags & SPD_G) != 0, SpBuildGCore, g);
@@ -640,13 +697,12 @@ static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d
        // 0x74B500 -> 0x82A590 (P3 runs: 580/483 mismatches at +0x2), and the G-build path copies world+0x968/+0x970 at 0x829FE8
         SpImg* t = SpBuildTune(world);
         SpImg* o = ow ? ow[SP_TUNE] : NULL;
-        if (t && o && t->size == o->size && t->hash == o->hash && !memcmp(t->data, o->data, t->size)) { SpImgRel(t); v->w[SP_TUNE] = SpImgRef(o); }
+        if (SpImgEq(t, o)) { SpImgRel(t); v->w[SP_TUNE] = SpImgRef(o); }
         else { v->w[SP_TUNE] = SpKeep(t, o); k.spCopies[SP_TUNE]++; }
     }
     if (!old || (d.flags & SPD_GRID) || d.nGrid) {
-        v->w[SP_GRID] = SpKeep(p ? SpBuildGrid(p, old ? old->w[SP_GRID] : NULL, old && !(d.flags & SPD_GRID) ? d.grid : NULL, d.nGrid)
-                                 : NULL, old ? old->w[SP_GRID] : NULL);
-        k.spCopies[SP_GRID]++;
+        QueryPerformanceCounter(&t0);
+        put(SP_GRID, p ? SpBuildGrid(p, old ? old->w[SP_GRID] : NULL, old && !(d.flags & SPD_GRID) ? d.grid : NULL, d.nGrid) : NULL);
     } else v->w[SP_GRID] = SpImgRef(old->w[SP_GRID]);
     // tiles
     DWORD w = 0, h = 0, np, nh;
@@ -666,7 +722,11 @@ static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d
                 k.spCopies[SP_GHC]++;
             }
     }
-    if (g_spLot->begin) g_spLot->begin(v, old, world, d, NULL, 0);  // per-lot images: the strategy
+    if (g_spLot->begin) {  // per-lot images: the strategy
+        QueryPerformanceCounter(&t0);
+        g_spLot->begin(v, old, world, d, NULL, 0);
+        g_spSplit[SP_LOTS].n++, g_spSplit[SP_LOTS].us += UsSince(t0);
+    }
     k.spLots = v->nLots;
     k.spTiles = v->tw * v->th;
     k.spTileOut = 0;
@@ -708,7 +768,7 @@ static void SpLogMis(int in, const SpImg* img, const SpImg* live, DWORD off, con
 static bool SpSame(int in, const SpImg* img, SpImg* live, const void* base) {
     Ts3nCounters& k = ts3native_counters;
     k.spAudits[in]++;
-    bool eq = img && live && img->size == live->size && img->hash == live->hash && !memcmp(img->data, live->data, img->size);
+    bool eq = SpImgEq(img, live);
     if (!eq && img && live) {
         DWORD off = 0;
         const DWORD n = img->size < live->size ? img->size : live->size;
@@ -785,7 +845,11 @@ static bool SpCut(const u8* world, bool read = false) {
     if (p && p[0x10E]) k.spPendingAtCut++;
     SpVer* v = SpBuildVersion(world, g_spCur, d, false);
     if (!v) return false;
-    if (read) SpTilesFill(v, world, 0);
+    if (read) {
+        const LONG f0 = k.spTileFill[0], u0 = k.spTileFillUs[0];
+        SpTilesFill(v, world, 0);
+        g_spSplit[SP_GHC].n += k.spTileFill[0] - f0, g_spSplit[SP_GHC].us += k.spTileFillUs[0] - u0;
+    }
     if (!g_spCur || (d.flags & SPD_EPOCH)) k.spFullBuilds++;
     const int nl = p ? SpLotTable(p, g_spB2) : 0;  // some lot's level-0 quadtree has a deferred flush queued (E17)
     __try {
@@ -803,6 +867,24 @@ static bool SpCut(const u8* world, bool read = false) {
     const LONG us = UsSince(t0) - (k.rpAuditUs - rpAudit0);  // 0.35.12 (docs/94 §22.15): BP 0.35.9 had 10.1 of its 23.4 ms/s there
     InterlockedExchangeAdd(&k.spCutUs, us);
     Max(&k.spCutMaxUs, us);
+    g_spSplitCutUs += us, g_spSplitCuts++;
+    static LONG s_rpAudit0;
+    const ULONGLONG now = GetTickCount64();
+    if (!g_spSplitT0) g_spSplitT0 = now, s_rpAudit0 = k.rpAuditUs;
+    else if (now - g_spSplitT0 >= kSpSplitMs) {
+        const double s = (now - g_spSplitT0) / 1000.0;
+        const SpSplit* q = g_spSplit;
+        const LONGLONG rpa = k.rpAuditUs - s_rpAudit0;  // inside the strategy's begin, not in the cut cost
+        Log("snap cut split (%.0f s, %ld cuts, %.2f ms/s): R %ld (%ld same) %.2f, bnm %ld (%ld same) %.2f, grid %ld (%ld same) %.2f, "
+            "Gcore %ld %.2f, blend %ld %.2f, reader tiles %ld %.2f, lots (%s) %.2f, rest %.2f ms/s",
+            s, g_spSplitCuts, g_spSplitCutUs / 1000.0 / s, q[SP_R].n, q[SP_R].same, q[SP_R].us / 1000.0 / s, q[SP_BNM].n, q[SP_BNM].same,
+            q[SP_BNM].us / 1000.0 / s, q[SP_GRID].n, q[SP_GRID].same, q[SP_GRID].us / 1000.0 / s, q[SP_GCORE].n, q[SP_GCORE].us / 1000.0 / s,
+            q[SP_BLEND].n, q[SP_BLEND].us / 1000.0 / s, q[SP_GHC].n, q[SP_GHC].us / 1000.0 / s, g_spLot->name,
+            (q[SP_LOTS].us - rpa) / 1000.0 / s,
+            (g_spSplitCutUs - q[SP_R].us - q[SP_BNM].us - q[SP_GRID].us - q[SP_GCORE].us - q[SP_BLEND].us - q[SP_GHC].us - (q[SP_LOTS].us - rpa)) / 1000.0 / s);
+        memset(g_spSplit, 0, sizeof(g_spSplit));
+        g_spSplitCutUs = 0, g_spSplitCuts = 0, g_spSplitT0 = now, s_rpAudit0 = k.rpAuditUs;
+    }
     if (g_spAuditEvery && k.spCuts % (LONG)g_spAuditEvery == 0) SpAudit(v, world);
     if (g_spBytes > g_spCapBytes) {  // memory cap (docs/94 §3.3): off for the rest of the session
         g_spOn = 0;

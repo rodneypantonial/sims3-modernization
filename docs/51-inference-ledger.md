@@ -2023,3 +2023,11 @@ Same columns as §3. Sources: `snap-p4-long` BP + IP and `snap-p3b` IP on 0.35.1
 | I-94-471 | 94 §22.17.4 | Many P4-release all-lot rebases come from W1 / W2 / W4 in clone runs that had no lot | `snap-p4-long` on 0.35.14: rebased lots per release, "clone run write with no lot" lines | `snap-p4-long` | rebased lots and rebase ms/s down | no drop = W6 / leaves dominate (named by the lines) | verified (source); share inferred |
 | I-94-472 | 94 §22.17.2 | The IP grid mismatches (one stale row through 8 audits) are a grid row removal under P4 shadows that no mark covered | the new grid row lines on the next IP P4 run | `ip-snap-p4-long` | the row names a lot / footprint and the next version is equal | - | inferred |
 | I-94-473 | 94 §22.17.3 | INS consumer time (59-138 ms/s) was `RpUnify`'s whole-map walk; the map buckets by footprint id lo, so two buckets cover one insert | 5-minute by-record lines on 0.35.14 | `snap-p4-long` | INS ms per 5 min far below 17-41 s | unchanged = the copy refresh / `RpOldGc` scan | key and bucket verified (disassembly); gain inferred |
+
+## 139. Additions 2026-10-20 (docs/94 §22.18: P3 image cost in the cut; 0.35.15)
+
+Same columns as §3. Sources: `snap-p4-long` BP + IP and `snap-p3b` IP on 0.35.13 (counter deltas), the selftest micro-benchmark `TestSnapCost`, our source. Nothing of 0.35.15 was run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-474 | 94 §22.18.1, §22.18.3 | The P3 world-image share of the cut (~9.8 ms/s BP, ~10.3 IP, plus reader tiles 1.9 / 1.7) was mostly FNV hashing of every new image and the bnm `qsort`; without them the images cost ~1-3 ms/s per world | "snap cut split" lines on 0.35.15 | `snap-p4-long`, `snap-p3b` | R + bnm + grid + reader tiles <= 3 ms/s per world; reader tiles ~13 us/tile | bnm still > 2 ms/s = the live walk of a large blockedNodeMap dominates (next: an incremental bnm from the grid add/remove marks) | inferred |

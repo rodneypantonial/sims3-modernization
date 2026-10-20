@@ -5,6 +5,9 @@
 // shortcut: the writers here are stand-ins with the game's data layout, except the rasteriser in steerro-test; running the
 // game's footprint writers (0x8321F0 and below) needs a full object world and is left to the live audit (P3 queue).
 
+// FNV-1a: an image's bytes did not change while it lived (snap.cpp hashed every image until 0.35.15; now tests only)
+static DWORD SpHash(const u8* p, DWORD n) { DWORD h = 2166136261u; for (DWORD i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; } return h; }
+
 struct SfWorld {
     u8* world; u8* wm; u8* p; u8* W; u8* blendMap; u8* layer;
     DWORD gw, gh;              // G cells
@@ -429,7 +432,7 @@ static void SnapK5(DWORD seed) {
     SpVer* held = SpVerRef(g_spCur);
     const u64 gone = held->lots[0]->key;
     SpImg* goneImg = held->lots[0];
-    const DWORD h0 = goneImg->hash;
+    const DWORD h0 = SpHash(goneImg->data, goneImg->size);
     for (int i = 0; i < g_sf.nLots; i++)
         if (*(DWORD*)g_sf.nodes[i] == (DWORD)gone) { DWORD* s = SfSlot(); s[1] = (DWORD)gone; SfSignal(17, s); g_sf.nodes[i] = g_sf.nodes[--g_sf.nLots]; break; }
     SfRelink();
