@@ -3716,3 +3716,43 @@ From 0458 window 2 (no force-all: cut 3.82 + sim 0.50 = 4.32 cyc-ms/s) and 0444 
 **Run:** `snap-p4-long` BP (+ IP) on the 0.35.23 asi with `LazyKeep=1`. Correctness: 0 M1/M3, lot audits 0, "W6b on a live footprint" lines instead of "write with no lot ... W6b", no 82-lot batch. Cost: the "snap cut cost" cyc-ms/s lines (pass < 5 with margin), bnm in the cut split. Then one BP with `ReplaySigMs=250` (exposure line "lots rebased late by signature", M2 unchanged) and one with `LotsUnlocked=1` (consumer max hold < 20 ms, no fault, "lots outside the lock" in the by-record line).
 
 **Effort (hours, Claude):** logs and shadow analysis ~0.6, source reading and disassembly ~0.6, code ~0.8, tests and runs ~0.5, docs ~0.4: **~2.9 h**. Left: three BP runs (~15 min each), one IP.
+
+### 22.27 The recurring BP door M2: door dump (`[RouteSnap] DoorDump`, default 0) and the lot `+0x8F` suspect (no counter change)
+
+Inputs: the 0444 shadow record of plan 66 (§22.26.0), capstone reads of the Steam 1.67 exe, our source. Offline; not run.
+
+#### 22.27.0 What a door answer reads [verified disassembly]
+
+`Portal_LockState 0x64F2C0` (portal in ecx, search context arg 1): the per-search answer cache `0x64F1E0` first; then L0 from the portal's cost `+0x2C` (`>= [0xFED008]` = locked), the router's AGS mask (`0x624180` / `0x55DA60` on `[ctx+0x40]`) against the portal's `+0x78/+0x7C` and every variation (`+0x5C` vector, 0x38-byte entries, mask `+0x30/+0x34`), and the route's forbidden list (`0x8292D0` -> `0x8294E0` -> `0x81C9B0` on the owner id `+8/+0xC`). Then the owner object (`0x938B50` / `0x939560`), its lot (`0x935770`), and that lot's graph through `LotTable_GetIfPresent 0x62FB60` on the search's lot table `[ctx+0x44]`. **Only if that lot graph's byte `+0x8F` is set** does it call `World_FirePortalLockedQuery 0x791C00` at `0x64F4D3` (our P4 door stub); an answer of 0 or > 3 clears `+0x8F` (`0x64F4EE`) and keeps L0. `RouteManager_SetPortalLockStatus 0x74B490` is the other writer (`mov [eax+0x8F], cl`).
+
+#### 22.27.1 Why the clone can skip the ask [verified source; the case inferred]
+
+The clone's lot graphs are byte copies of the live node made at the lot's last rebase (`RpLotShell`, `memcpy` of the 0x194-byte node). What forces a rebase is the lot signature `RpSig` (built byte `+0x8C`, `+0x40`, transforms, portal and Q vectors): **`+0x8F` is not in it**, and the P3 lot image leaves it out on purpose (snap.cpp header: "the planner-cleared lock byte"). So a clone lot keeps the `+0x8F` of its last rebase: a later `SetPortalLockStatus(lot, true)` (in `nr` bit 8 only if it falls inside the plan's window) or a live 0-answer clear is not seen.
+
+With clone `+0x8F` = 0 and live = 1 on lot `0x6C110033...`: the live search asks script about door `...7D22F4D0`, gets Locked and pays 1.82 more through `...2D9533C0`; the clone run never asks (no `door-miss`; the recorded answer stays unused), keeps L0 = unlocked and walks the door. That fits the recurring pair (same costs every run, `stale` false, `nr` 0, OptsInit on). The other direction (clone 1, live 0) makes the clone ask a key the live run did not record: a `door-miss` refusal, never an M2. Why the copy would hold 0 on that lot is not known (candidates: its first copy taken before the lot's first `PortalPathPlan` handler set the byte at load and no rebase since; or a 0 answer replayed in a clone run, which clears the shared clone copy) [inferred].
+
+#### 22.27.2 The dump (`native/ts3native/p4door.h`, included by p4.cpp)
+
+`[RouteSnap] DoorDump=1` (default 0), `DoorDumpMax` (default 32 dumps), `DoorBox=x0,z0,x1,z1` (optional: also any compared plan whose goal x/z lies in the box, matched or not; for this goal `1260,1757,1262,1759`). Log-only, no counter. Taken in `P4ShadowRun` on an M2/M3 (or a box goal) while the clone is still held; a `"doors"` block after `"copy"` / `"obst"`:
+
+- `ids`: the path owner ids the two answers do not share (all of them when they share every one; at most 8). Plan 66: `...2D9533C0`, `...7D22F4D0`;
+- `asks`: the job's live door asks (lot, portal owner, rooms, initialLocked, answer, `used` by the clone run, at most 96), `asksN`, `unused`;
+- `f8fDiff`: every lot whose `+0x8F` in the clone differs from live **at the plan** (all lots read right after the live `Route_PlanLocked`, still under the job's `+0x918`; DoorDump only) or live now, as `[lot, clone, plan, now]`, with `f8fDiffN`;
+- `clone` / `live`: each lot holding a portal of `ids`, with `+0x8F`, `+0x8C` and the portal (pointer, cost `+0x2C`, rooms `+0x48/+0x4A`, AGS mask, variation count). The clone holds live portal objects (H20b), so a different pointer = a replaced portal. Live read under one `+0x918` try, as the obstacle sets;
+- `mirror`: ts3fixes' door mirror record of each id (lock type, owner, household, one-way, rooms), when it has one.
+
+One log line per dump ("P4 door dump plan N ... lots with +0x8F clone != live: K") and up to 4 "lot ... +0x8F clone c, live at the plan p, live now n" lines.
+
+**Reading the next run:** `f8fDiff` names lot `0x6C110033...` as `[lot, 0, 1, 1]` and the `...7D22F4D0` ask has answer 1 and `used` 0 = I-94-499 confirmed: build the fix below. `f8fDiff` empty and the portal records equal on both sides = the per-Sim inputs (AGS mask, forbidden list) are next.
+
+#### 22.27.3 Proposed fix (not built: replay.cpp belongs to the next round)
+
+`RpSig` mixes `g[0x8F]` next to `g[0x8C]` (one line). A `+0x8F` change then shows as a signature difference at the next scan and that lot is rebased (the shell copy carries the byte). Cost: `+0x8F` changes only at handler add/remove and 0 answers, so a few rebases per load [inferred]. With `ReplaySigMs` > 0 a change waits up to N ms, like any other signature change. Not chosen: copying live `+0x8F` into clone nodes at the cut (writes a node that older versions share while a clone run may read it).
+
+#### 22.27.4 Checks [offline]
+
+`build.cmd`: selftest ok. New `TestP4DoorDump`: fake live and clone lot tables (two lots, one portal each, clone lot B `+0x8F` = 0): ids = the two unshared doors, the unused live ask, `f8fDiff` = `[lotB, 0, 1, 1]`, portal records on both sides, the mirror record, the `DoorDumpMax` cap, box mode (a matched plan in the box is dumped, one outside is not), off = never, a broken bucket pointer = `cloneState` "fault" with no crash.
+
+**Run:** the next `snap-p4-long` BP with `[RouteSnap] DoorDump=1 DoorBox=1260,1757,1262,1759` (the M2 does not come every run; the box also dumps the matched requests at that goal).
+
+**Effort (hours, Claude):** record and disassembly reading ~0.5, code ~0.5, test and build ~0.3, docs ~0.2: **~1.5 h**. Left: one BP run (~15 min), then the one-line fix and one BP to confirm.

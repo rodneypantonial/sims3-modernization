@@ -202,6 +202,8 @@ static const DWORD kP4OptSz = 0x80;  // the route options object (docs/94 §18.7
 static const int kP4Fam = 9;  // D5 writer families: physics, terrain swap, destroy, lot index rebuild, events 0x0D-0x10, blend, lock keys, display level, portal ICs
 struct P4Ans { bool valid; u8 ok; int out1, out2, nPaths, nNodes; P4Path p[kP4Paths]; P4Node n[kP4Nodes]; };
 struct P4Door { DWORD a[9]; DWORD eax; LONG used; };
+struct P4DdF { unsigned __int64 key; u8 f8f, f8c; };  // [RouteSnap] DoorDump (p4door.h): one lot's +0x8F / +0x8C
+static const int kP4DdLots = 256;
 struct P4Job {
     LONG armed, seen;  // armed at START and claimed by the worker; seen = the live Route_PlanLocked was captured
     int kind, abort;   // abort: first P4_AB_* that voids the compare, -1 = none
@@ -222,7 +224,10 @@ struct P4Job {
     int nDoors;
     unsigned __int64 dirty[kP4Dirty];
     int nDirty;  // -1 = every lot
+    P4DdF dd[kP4DdLots];  // DoorDump: every lot's +0x8F right after the live plan (p4door.h)
+    int ddN;
 };
+static void P4DdPlan(P4Job& c, const void* world);
 static P4Job g_p4Job;
 static P4Ans g_p4Live, g_p4Copy;
 static __declspec(thread) LONG t_p4DoorRec;  // the worker is inside the live Route_PlanLocked: record door answers
@@ -644,6 +649,7 @@ static u8 P4LivePlan(void* world, void* edx, int* outList, int* starts, int* goa
     const u8 r = PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     t_p4DoorRec = 0;
     c.gameUs = UsSince(t0);
+    P4DdPlan(c, world);  // DoorDump only: still under the job's +0x918
     if (!P4CaptureAnswerRaw(outList, r, out1 ? *out1 : -1, out2 ? *out2 : -1, &g_p4Live) && c.abort < 0) c.abort = P4_AB_CAPTURE;
     return r;
 }
@@ -683,7 +689,7 @@ static void P4LiveBegin(AsyncJob* j) {
     c.ver = j->p4Ver;
     c.x87 = j->x87;
     c.mxcsr = j->mxcsr;
-    c.nDoors = c.nDirty = 0;
+    c.nDoors = c.nDirty = c.ddN = 0;
     c.gameUs = c.jobUs = c.cloneRead = 0;
     g_p4Live.valid = g_p4Copy.valid = false;
     t_p4Cap = 1;
@@ -1092,6 +1098,8 @@ static void P4PutOb() {
     P4Put("}");
 }
 
+#include "p4door.h"
+
 static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     g_p4Len = 0;
     P4Put("{\"v\":3,\"plan\":%lu,\"ic\":\"%s\",\"world\":\"%s\",\"search\":\"G\",\"epoch\":%lu,\"ver\":%lu,\"start\":", c.seq,
@@ -1112,6 +1120,8 @@ static void P4Record(const P4Job& c, const char* refused, LONG nr) {
     if (refused) P4Put("null"); else P4PutAns(g_p4Copy);
     if (g_p4ObOn) P4PutOb();
     g_p4ObOn = false;
+    if (g_p4DdRec) P4PutDd(c);
+    g_p4DdRec = false;
     P4Put("}\n");
     Ts3nCounters& k = ts3native_counters;
     DWORD w = 0;
@@ -1260,6 +1270,7 @@ static bool P4ShadowRun() {
     InterlockedIncrement(&k.snM[cls]);
     InterlockedIncrement(&k.snShadow);
     if (have && (cls == 2 || cls == 3) && g_p4ObsOn) P4ObCapture(c, cl.world);  // before the clone goes back
+    if (have && cls < 4) P4DdCapture(c, cl.world, cls);
     P4Record(c, why >= 0 ? kP4Ab[why] : NULL, nr);
     if (have) P4CloneRelease(&cl, rel, c.dirty, c.nDirty);
     if (rel & P4REL_WRAP) g_p4Work.wrap = 0;
@@ -1293,6 +1304,7 @@ static bool ApplyP4(const wchar_t* ini) {
     g_p4Every = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ShadowEvery", 1, ini), 1, 1000);
     g_p4Kinds = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"Kinds", 15, ini), 0, 15);
     g_p4ObsOn = GetPrivateProfileIntW(L"RouteSnap", L"ShadowObst", 1, ini) != 0;
+    ApplyP4Dd(ini);
     wchar_t tag[16];
     GetPrivateProfileStringW(L"RouteSnap", L"ShadowWorld", L"?", tag, 16, ini);
     for (int i = 0; i < 15; i++) {
