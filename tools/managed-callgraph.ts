@@ -814,4 +814,21 @@ else if (cmd === 'build') {
     for (const o of os) console.log(`  ${o.id} [${o.asm.name}]`);
   }
 } else if (cmd === 'dispatch') runDispatch();
-else if (cmd !== 'lib') console.log('usage: build | query <method>... | def <type>... | callers <method> | overrides <method>... | dispatch [--csv out] | --self-check');
+else if (cmd === 'hostdata') {
+  // native/monohost input (docs/119 §10): "R <kind> <ret> <ic>" per extern (kind: v void, i 32-bit int/ref, l 64-bit int,
+  // f float, d double, s struct) and "C <asm> <typedef row> <type>" per type with a .cctor in the game assemblies.
+  loadAll(ASM_DIR);
+  const PK: Record<string, string> = { void: 'v', long: 'l', ulong: 'l', float: 'f', double: 'd' };
+  const kind = (ret: string): string => {
+    if (PK[ret]) return PK[ret];
+    const t = typeByFull.get(ret); const b = t && baseOf(t)?.full;
+    if (b === 'System.Enum') return kind(fieldSigType(t!.asm, t!.fields.find((f) => f.name === 'value__')!.sigBlob));
+    return b === 'System.ValueType' ? 's' : 'i';
+  };
+  const out: string[] = [];
+  for (const m of methods) if (m.impl & IC_FLAG || m.flags & PINVOKE) out.push(`R ${kind(m.ret)} ${m.ret} ${m.type.full}::${m.name}`);
+  for (const a of asms) if (!['mscorlib', 'System', 'System.Xml'].includes(a.name))
+    for (const t of a.types) if (t.methods.some((m) => m.name === '.cctor')) out.push(`C ${a.name}.dll ${t.row} ${t.full}`);
+  writeFileSync(arg('--out', 'game-copy/monohost/hostdata.txt'), out.join('\n') + '\n');
+  console.log(`${out.filter((l) => l[0] === 'R').length} externs, ${out.filter((l) => l[0] === 'C').length} .cctor types`);
+} else if (cmd !== 'lib') console.log('usage: build | query <method>... | def <type>... | callers <method> | overrides <method>... | dispatch [--csv out] | hostdata [--out f] | --self-check');
