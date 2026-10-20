@@ -201,7 +201,9 @@ Facts for B [verified unless marked]: TS3W.exe has relocations stripped (charact
 
 ## 5. Next step
 
-Build M1.1 first as the go/no-go: a host that loads TS3W.exe at `0x400000`, starts the heap, and gets `mono_interp_init` to return a domain with corlib loaded through the `0xD6FCB0` detour. If that works in the first ~3 h, continue M1.2-M1.4; if CRT or heap start-up pulls in too much, switch to option C. In parallel, M3 needs a design decision on how the managed world gets into the host (§4.3 risk 1).
+**M1.1 done 2026-10-20: GO** (§8). Next: M1.2-M1.3 (load the other 8 assemblies, default IC stubs that fail loudly, a `.cctor`-heavy type), then the M3 world-state decision.
+
+Original plan: build M1.1 first as the go/no-go: a host that loads TS3W.exe at `0x400000`, starts the heap, and gets `mono_interp_init` to return a domain with corlib loaded through the `0xD6FCB0` detour. If that works in the first ~3 h, continue M1.2-M1.4; if CRT or heap start-up pulls in too much, switch to option C. In parallel, M3 needs a design decision on how the managed world gets into the host (§4.3 risk 1).
 
 ## 6. Tools and files
 
@@ -215,3 +217,20 @@ Build M1.1 first as the go/no-go: a host that loads TS3W.exe at `0x400000`, star
 - `0xD6FCB0`'s key derivation (which hash, which group) was not decoded; the host does not need it (it maps names to files).
 - Closure counts depend on the docs/78 index (no argument or branch tracking, unresolved virtual calls followed to the declared body only).
 - The offline class is a rule, not a hand check (§2.2).
+
+## 8. M1.1 result (2026-10-20): GO
+
+Host: `native/monohost/monohost.cpp` (build `native/monohost/build.cmd`, MSVC x86, static CRT, own image at `0x30000000` fixed). Run: `native\monohost\out\monohost.exe <repo>\game-copy\monohost\TS3W.exe <repo>\game-copy\assemblies`; log next to the exe (`monohost.exe.log`). The exe copy sits alone in `game-copy/monohost/` so the game folder's `ddraw.dll` and `.asi` files are not pulled in. Like `steerro-test`, the host restarts itself suspended with `0x400000`-`0x125A000` reserved, then frees the reservation right before loading. It refuses any exe whose `TimeDateStamp` (`0x52DEC247`) or `SizeOfImage` differs from Steam 1.67. Two clean runs, ~70 ms each, exit 0. The game and Steam were not started.
+
+| Step | Result | Tag |
+|---|---|---|
+| 1. Map TS3W.exe | `LoadLibraryExW` (exe manifest activated for the side-by-side `MSVCR80`/`MSVCP80`) maps it at `0x400000` as `MEM_IMAGE` and does not run the entry point. **It does not snap the imports or set up static TLS** for an EXE: IAT slot `0xF95140` (`GetModuleFileNameW`) still held the hint/name RVA `0xD42D7E`, and the first run faulted when `mono_interp_init` called through it. The host now resolves the imports itself (24 DLLs, 664 functions, by name) and gives the 8-byte `.tls` block index 1 in a new TLS array for the host thread (no TLS callbacks exist) | verified (log, fault) |
+| 2. Heap | No EA heap init. `jmp` patches send eglib `g_malloc` `0xD70A10`, `g_malloc0` `0xD70A30` (EA's takes `(n, size)`), `g_free` `0xD70A60`, `g_strdup` `0xD70A80`, `g_realloc` `0xD71860` and the `GeneralAllocator` methods alloc `0x4E69D0`, free `0x4E5920`, realloc `0x4E6A70` (thiscall) to the host CRT. One EA alloc came with flags `0x400000` (size 12); ignored, no fault. Correction: `g_free` calls `0x4E5920`, not `0x4E51B0` (§1.4 and the summary use the older name) | verified (disassembly, log) |
+| 3. Image loader | `0xD6FCB0` (cdecl, path -> `MonoImage*`) detoured to a basename -> file lookup in `game-copy/assemblies`, then `mono_image_open_from_data` `0xE84860` (copy = 1); `0xD6FC40` (machine.config path) points at a missing file. Requests seen: `MonoEngine` (the domain name, tried as an assembly, miss is harmless), `<host dir>\lib\mono\1.0\mscorlib.dll` (served), the GAC policy file `policy.1.0.mscorlib.dll` (miss), and while ScriptCore loads `.\Sims3Common`, `.\Sims3Common.dll`, `.\UTFConnector.dll` (misses, harmless) and `<cwd>\SimIFace.dll` (served) | verified (log) |
+| 4. Runtime | `mono_interp_init("MonoEngine")` returns a domain; `mono_defaults.corlib` `[0x1220E40]` and `object_class` `[0x1220E44]` are set. `GC_enable_incremental` was not called (the game calls it first, §1.2 step 2) | verified (log) |
+| 5. ScriptCore | `mono_assembly_load_from_full` `0xE68290` on the served image; `mono_class_from_name` `0xE6FA90` finds `ScriptCore.Route`; `mono_class_get_method_from_name_flags` `0xE70330` finds the private static `GetNumPointsForZeroToDiameterApprox(float, float)` (pure arithmetic, no calls, no `.cctor`) | verified (log) |
+| 6. Invoke | `mono_runtime_invoke` `0xEA1090`: `(100, 1)` -> 7920 and `(1, 0)` -> 1, the values the C# body gives, no exception. The boxed value sits at `+4`: this build's `MonoObject` has no synchronisation word | verified (log) |
+
+What this settles: option B works without EA's heap, CRT initialisers, `WinMain`, the resource manager or `MonoScriptHost_Init`; the EA glue that `mono_interp_init` and a simple invoke reach is covered by the eight allocator patches and two detours. Not yet exercised: class registration `0xD790A0` on a game type with EA bindings, the IC binder `0xD9A7B0`, trampolines `0xD9AAF0`/`0xD9AB80`, yields, any IC, the other seven game assemblies, a GC cycle (nothing allocated enough to trigger one), and incremental GC.
+
+Limits: one thread; the host-built TLS array only covers that thread; the `0x400000` flag on EA allocs is ignored (no alignment > 8 seen); the exe hash check is the PE timestamp and size, not a content hash.
