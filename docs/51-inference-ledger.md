@@ -2039,3 +2039,16 @@ Same columns as §3. Sources: `snap-p4-long` BP on 0.35.14, the Steam 1.67 exe (
 | id | doc § | claim | how to test | repro | expected if true | rule | verdict |
 |---|---|---|---|---|---|---|---|
 | I-94-475 | 94 §22.19.2 | 0.35.14's 15k forced rebases came from the flat-bounds remove check firing on FMEs inserted flat (no `0x200`, no leaves on either side); W1 sets `0x200` only after a successful leaf insert | `snap-p4-long` BP on 0.35.16: rebased lots, `rpRebaseWhy[0]`, consumer LOTS time | `bp-snap-p4-long` | back near 0.35.13 (572 lots) | still high = another force source (P4 release counters stayed low) | cause verified (disassembly, counters, selftest); live result pending |
+
+## 141. Additions 2026-10-20 (docs/120: second Mono thread, GC and runtime static check)
+
+Same columns as §3. Sources: the Steam 1.67 exe (Ghidra copy `ghidra-m120`, PE tables), decompiled `mscorlib`. Nothing was run.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-120-1 | 120 §2.2, 29 §4.3 | Which thread is in Boehm's table today (the `GC_init` thread): main or sim | `[MonoThread] Enabled=1 Mode=0`, one load: first-tick table log, `mtSimTid`, `mtSimRegistered` (counters v18) | any load | `mtSimRegistered` = 1 means main is registered and the sim thread was not | - |  |
+| I-120-2 | 120 §2.2 | `GC_add_current_malloc_heap 0xE4EC40` runs CRT `malloc`/`free` inside a root push with the world stopped in some cycles | emu (docs/63): run a stopped mark and log calls to `0xE4EC40` with `[0x11F4120]`; or live count by `[0x11F4120]` value | verify-sweep | calls with the world stopped > 0 | - |  |
+| I-120-3 | 120 §2.2 | Patching `0xE4EC40` to `ret` changes no root registration (only `MEM_IMAGE` regions pass the filter, a malloc heap never is one) | static: re-read `0xE4A8E0` filter order; live: log the registered root ranges (`0x122FB14`, `[0x11F3084]`) with and without the patch in one load | - | identical root ranges | - |  |
+| I-120-4 | 120 §2.2 | The memory tracking mode `[0x11DC18C]` is 0 in normal play, so heap growth never takes the EA tracker lock | vf read of `[0x11DC18C]` at each Simulate tick | verify-sweep | always 0 | - |  |
+| I-120-5 | 120 §1.1 | `GC_no_win32_dlls [0x11F40E4]` is 0 on Windows 11, so roots come from `GC_register_dynamic_libraries 0xE4A8E0` (every writable image section of every module) | read `[0x11F40E4]` once after load | any load | 0 | - |  |
+| I-120-6 | 120 §3.3 | No game or mod script relies on `lock`/`Monitor.Wait` for correctness (they are no-ops in this build) | static: grep the script DLLs' IL for `Monitor::Enter`/`Wait` callers (`tools/managed-callgraph.ts`) and read the top users | - | users only guard data touched on the sim thread | - |  |

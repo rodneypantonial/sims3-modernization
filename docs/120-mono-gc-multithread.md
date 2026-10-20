@@ -1,0 +1,139 @@
+# 120. Second Mono thread (M5): what the GC and runtime need, verified statically
+
+Static check of what a second OS thread running managed code (Mono plan M5, docs/118; offline host M1, docs/119) needs from the Boehm GC and the embedded Mono 1.2.3 runtime. It takes the design assumptions of docs/30 (`[MonoThread]` P1-P4 and the worker entry, §5) and the maps in docs/29, docs/56, docs/57 and docs/58, re-checks the ones the design depends on, and adds what they missed. Ghidra headless on a copy project (`game-copy/ghidra-m120`, copied from `ghidra-monob`, symbols already imported), scratch scripts (import census, string scan, instruction dumps, reference lists), plus a PE parse of `game-copy/bin/TS3W.exe` for the TLS directory and the internal-call tables. Steam `TS3W.exe` 1.67, image base `0x400000`. The game was not run. No decompiled code is kept here.
+
+Tags: **[verified]** = read in the disassembly, the reference manager, the PE file or the decompiled class library for this note; **[verified, docs/N]** = verified there and not re-read; **[community-reported]** = stock Boehm 7.x / Mono 1.2 behaviour, not checked in this exe; **[inferred]** = reasoning, with the check that would settle it.
+
+## Summary
+
+- **Collector:** Boehm GC 7.x (7.1 by the code shape, docs/57), Win32 build with the thread table and stop-the-world kept, `LOCK()` compiled out, incremental mode on `GetWriteWatch`, no parallel marker, finalizers on demand. No version string is in the exe; the env-var set in `GC_init` (`GC_PAUSE_TIME_TARGET`, `GC_ENABLE_INCREMENTAL`, `GC_LARGE_ALLOC_WARN_INTERVAL`, no `GC_NPROCS`/`GC_MARKERS`) fits 7.0/7.1 without `PARALLEL_MARK` [verified strings, version inferred].
+- **Roots (verified, three sources only):** (1) static data = every committed, writable (`PAGE_READWRITE` or `PAGE_EXECUTE_READWRITE`) **`MEM_IMAGE`** region of every loaded module, re-registered at the start of each root push (`GC_register_dynamic_libraries` `0xE4A8E0` from `GC_push_roots` `0xE4D91E`); (2) the collector's own seven registers (`0xE4BA10`) and its own stack (`0xD71820` through the hook `[0x11949CC]`); (3) the finalizer and disappearing-link tables, the free-list mark bits and the explicit roots of `GC_add_roots`. **`MEM_PRIVATE` memory is never a root**, so another thread's stack is not scanned by accident: docs/29's "GC scans one stack" holds. A thread table exists (`GC_new_thread` `0xE51070`) but has one caller, `GC_thr_init`; no `GC_register_my_thread`, `DllMain` attach or `mono_thread_attach` [verified].
+- **Stop-the-world is real** (`SuspendThread`/`ResumeThread` on every registered thread except the caller, under `GC_write_cs` `0x1222580`), and the duplicated thread handle has full access (`DUPLICATE_SAME_ACCESS`), so P2's `GetThreadContext` on it works [verified]. **The allocation lock is a no-op** (`GC_allocate_ml` `0x1234320` initialised, never entered) [verified, docs/57].
+- **Interpreter per-thread state:** the two frame globals `[0x11F4170]`/`[0x11F416C]` are still the only interpreter globals (5 references each, the docs/30 P4 table) [re-verified]. Everything else is already per thread: six Mono TLS keys, the managed exception path (`setjmp3` in `0xE5A3CE`, `longjmp` from `0xE537B2` and `0xE5A52C` through the thread's `ThreadContext` in TLS `[0x11F4160]`), and no `__declspec(thread)` data in use (`.tls` holds 8 zero bytes; its index variable `[0x1220AD0]` has no code reference) [verified].
+- **Two new findings that change the design:**
+  1. **`GC_add_current_malloc_heap` `0xE4EC40` calls CRT `malloc`/`free` from inside the root push**, once per GC number, and the root push runs with the world stopped (docs/30 §12.6). With a second registered thread suspended while it holds the CRT heap lock, the collector deadlocks. Its only caller is `GC_is_heap_base` `0xE4EDA0`, whose answer cannot change the outcome here (only `MEM_IMAGE` regions pass the filter, and a malloc heap is never an image) [verified filter order; dead-filter claim inferred]. **Fix: patch `0xE4EC40` to `ret`** (one byte, P3 install).
+  2. **`Monitor` is a no-op in this build** [verified]: the `System.Threading.Monitor` internal calls point at three EA stubs (`ret`, `mov eax,1; ret`, `xor eax,eax; ret`), and EA's `mscorlib` `Monitor.Enter`/`Exit` only check for null. So C# `lock` gives **no** exclusion on any thread, and `Thread.Start`'s `Thread_internal` is a `return 0` stub. Managed code cannot synchronise the worker with the sim thread; the hand-off must be native (docs/30 §7 already is) or `Interlocked.*`, which is real.
+- **Open point resolved (docs/57):** the EA memory tracker `0x9336F0` that heap growth may call takes an EA lock (`Lock_Acquire` `0x4E16F0`). It is called only when the tracking mode `[0x11DC18C]` (set by the script IC `GameUtils.SetMemoryTrackingMode` `0xEC1520`) is non-zero, so the rule is: worker off unless the mode is 0.
+- **docs/30 verdicts:** P1 holds; P2 holds; P3 needs change (17 lock detours confirmed, plus the `0xE4B3F0` replacement, **plus the `0xE4EC40` patch**: 19 sites); P4 holds; worker entry §5 holds with two new rules (no managed locking, tracking mode 0). **No blocker found.** Still open and needed before a live run: which thread is in Boehm's table today (docs/29 §4.3; one load with the built v18 counters answers it).
+- **Go/no-go:** **go** for the first offline proof (docs/119 host, then docs/30 Mode=1/2 in an emulated or offline harness) and for building P3/P4. About 9-14 h of agent build and selftest, then 1 load for the registration check and 3 clean-night runs for Mode 0/1/2 (§6).
+
+## 1. The collector and how it finds roots
+
+### 1.1 Build and configuration [verified unless tagged]
+
+| Item | Finding |
+|---|---|
+| Family | Boehm GC, Win32 (`os_dep.c`/`win32_threads.c` code and strings: `"Weird VirtualQuery result"`, `"Failed to find stack base in GC_new_thread"`, `"too many threads"`, `"GC_stop_world() called before GC_thr_init()"`) |
+| Version | 7.x; no version string. `GC_init` reads `GC_PRINT_STATS`, `GC_DUMP_REGULARLY`, `GC_FIND_LEAK`, `GC_ALL_INTERIOR_POINTERS`, `GC_DONT_GC`, `GC_PRINT_BACK_HEIGHT`, `GC_NO_BLACKLIST_WARNING`, `GC_PAUSE_TIME_TARGET`, `GC_LARGE_ALLOC_WARN_INTERVAL`, `GC_INITIAL_HEAP_SIZE`, `GC_MAXIMUM_HEAP_SIZE`, `GC_ENABLE_INCREMENTAL` (strings `0x108DCB4`-`0x108DEFC`). 7.1 [inferred from this set and the code shape, as docs/57] |
+| Threads | `GC_WIN32_THREADS`-style explicit table (256 x 0x14 at `0x1221000`), not `GC_DLL`/`DllMain` registration; only `GC_thr_init` `0xE513D0` registers, and it registers the `GC_init` thread [verified, docs/29 §3.1, re-read: `GC_new_thread` has one caller] |
+| Parallel mark / thread-local alloc | absent: no marker threads (the exe's `CreateThread`/`_beginthreadex` callers are EA and CRT code outside the Boehm block), no per-thread free lists [verified import census] |
+| Allocation lock | compiled out; `GC_allocate_ml` never entered [verified, docs/57 §2] |
+| Incremental | `GetWriteWatch` dirty bits (`GC_gww_dirty_init` `0xE4EFB0` is the one `GetWriteWatch` caller); no write barrier [verified here and docs/57 §6] |
+| Finalizers | on demand: `GC_finalize_on_demand` = 1, notifier NULL; run only from `mono_gc_invoke_finalizers` `0xE697F0` on the sim thread [verified, docs/30 §12.3] |
+| `GC_no_win32_dlls` `[0x11F40E4]` | set only by `GC_check_win32` `0xE4EB70` (two `or` sites); read by `GC_init`, `GC_enable_incremental` and the two root-registration functions below. 0 on NT [inferred from Boehm: it is set for Win32s/Win9x], so the dynamic-library path runs (to confirm live: I-120-5) |
+
+### 1.2 Root sources [verified]
+
+`GC_push_roots` `0xE4D910` (docs/57 §4) does, in order:
+
+1. **`GC_register_dynamic_libraries` `0xE4A8E0`** (call at `0xE4D91E`). When `[0x11F40E4]` is 0 it walks the address space from `[0x1222548]` to `[0x122254C]` with `VirtualQuery` and registers a region when `State == MEM_COMMIT` (`0x1000`), `Protect` is `PAGE_EXECUTE_READWRITE` (`0x40`) or `PAGE_READWRITE` (`0x4`), `GC_is_heap_base` `0xE4EDA0` says no, and **`Type == MEM_IMAGE` (`0x1000000`, compare at `0xE4A956`)**. Registration goes through `GC_cond_add_roots` `0xE4A870`, which cuts out registered thread stacks (`GC_get_next_stack` `0xE51360`) before `GC_add_roots_inner` `0xE4D5F0`. The other branch, `GC_register_root_section` `0xE4EE10` (only when `[0x11F40E4]` is set, from `GC_init` via `0xE4EEE0`), registers the exe image's writable sections and accepts `PAGE_WRITECOPY` variants too. Either way the static roots are **writable image sections only**: the exe's `.data`/`.tls`, every DLL's data, and every ASI's data (ts3native included).
+2. Free-list mark bits, finalizer and disappearing-link tables (`0xE4A9A0`), explicit roots (`GC_add_roots`: Mono domain, `mono_gc_init`, the interpreter runtime-method hash; docs/57 §3.3). Host roots: `GC_malloc_uncollectable` blocks (call records, arena list nodes; docs/57 §1) are roots by kind.
+3. The collector's registers: `0xE4BA10` pushes EAX, EBX, ECX, EDX, EBP, ESI, EDI with `GC_push_one` `0xE4D520` (only caller `GC_push_roots`).
+4. The tail jump through `[0x11949CC]` -> `0xE4EF90` -> `0xE51350` -> `0xD71820`: the collector's own stack only (docs/30 §13).
+
+Consequences for M5:
+
+- **No accidental scan of another stack** [verified]: thread stacks are `MEM_PRIVATE`, so step 1 never adds them. Without P2, a worker's stack and registers are invisible to a sim-thread collection, as docs/29 said.
+- **Where a hand-off may keep managed references** [inferred from the filter]: in a managed static (docs/30 §7 does this), in a ts3native global (`.data` is `MEM_IMAGE` and writable, so it is a root once the dynamic-library pass runs), on a registered thread's stack (P2), or in a `GC_malloc_uncollectable` block. **Not** in `malloc`/`new`/`VirtualAlloc` memory or a TLS slot (TLS is not a root, docs/57 §4).
+- Root registration happens again at each root push, including stopped marks, which is where finding 1 of the summary comes from (§2.2).
+
+## 2. Stop-the-world, suspension and what the collector calls while threads are stopped
+
+### 2.1 Suspension [verified]
+
+- `GC_stop_world` `0xE511A0` (only caller `GC_stopped_mark` `0xE49980`): `EnterCriticalSection(GC_write_cs)`, then for every in-use entry whose thread id differs from `GetCurrentThreadId()`: `GetExitCodeThread` (dead thread: free the entry) or `SuspendThread` (`[0xF95154]`, only caller `0xE511E1`) and `+0x10 = 1`. `GC_start_world` `0xE51290` resumes with `ResumeThread` (`[0xF95150]`, `0xE512AF`). Both imports have no other caller in the exe.
+- `GC_new_thread` duplicates `GetCurrentThread()` with `DuplicateHandle(..., access 0, inherit 0, DUPLICATE_SAME_ACCESS)` (`push 2` at `0xE510F3`, call `0xE51111`), so the table handle carries the thread's full access, `THREAD_GET_CONTEXT` and `THREAD_SUSPEND_RESUME` included. P2's `GetThreadContext` on it is legal. The exe does not import `GetThreadContext`; ts3native imports it (built in step 1).
+- So docs/29's "assumes single-threaded" is wrong for suspension and right for everything else: the collector stops registered threads but scans only its own stack and takes no allocation lock.
+
+### 2.2 Calls made while the world is stopped [verified sites; deadlock reading inferred]
+
+A stopped mark runs root pushes (docs/30 §12.6) and may grow the mark stack. While it runs, every other registered thread is suspended wherever it was. Any lock the collector takes that a suspended thread may hold is a deadlock. Calls found on these paths:
+
+| Call | Site | Lock | When | M5 action |
+|---|---|---|---|---|
+| CRT `malloc(8)`, `malloc(10000..500000)` loop, `free` | `GC_add_current_malloc_heap` `0xE4EC40` (`0xE4EC47`, `0xE4ECB1`, `0xE4ECE9`, `0xE4ED1D`, `0xE4ED4F`), from `GC_is_heap_base` `0xE4EDA0` (`0xE4EDAD`, only caller), from `0xE4A8E0`/`0xE4EE10` | `MSVCR80` heap lock (or the allocator S3SS/mimalloc substitutes) | the first root push of each GC number (`[0x11949C8] != GC_gc_no`) | **patch `0xE4EC40` to `ret`** (§4 P3) |
+| `GC_win32_get_mem` `0xD70900` -> EA tracker `0x9336F0` (`Lock_Acquire` `0x4E16F0` at `0x93376F`, `Lock_Release` at `0x933A47`) | `0xD70928`-`0xD7097D`, only when `[0x11DC18C] != 0` and `0x931080` agrees | EA tracker lock, also taken by `IndexBuffer_CreateD3D` `0x616C40` (render) | heap growth, including mark-stack growth `0xE4C950` from `GC_mark_some` (`0xE4D3A3`, `0xE4D3FF`) | **rule: the worker runs only while `[0x11DC18C] == 0`.** Its only writer is `IC_GameUtils_SetMemoryTrackingMode` `0xEC152E` (a debug IC) [verified] |
+| `VirtualAlloc`, `VirtualQuery`, `GetWriteWatch`/`ResetWriteWatch` | heap growth, root registration, dirty bits | none in user mode [community-reported] | each cycle | none |
+| Warn proc `[0x11949C0]` (set by Mono init via `GC_set_warn_proc` `0xE4DFC0`) | `GC_finalize` `0xE4B021` ("Finalization cycle"), `GC_collect_or_expand` (out of memory), large-block warnings | Mono logging, may allocate through the EA arena `0x4E69D0` [inferred] | rare error paths | accept; count in Verify |
+| `GC_write_cs` | `GC_stop_world`, `GC_write` `0xE4DD50` | Boehm's own | log output with `GC_PRINT_STATS` only | none |
+
+`0xE4EC40` is the one that matters: it runs every collection, and the CRT heap lock is the lock a suspended game thread is most likely to hold. Why `ret` is safe: `GC_is_heap_base` exists to keep malloc heaps out of the root set, but EA's dynamic-library filter only accepts `MEM_IMAGE` regions, and `GC_register_root_section` only walks the exe image, so a "yes, malloc heap" answer can never change which region is registered [inferred from the filter order at `0xE4A926`-`0xE4A95E`; check: I-120-3]. The list it maintains, `[0x11F40E8]`, is used by `0xE4EC10`, `0xE4EC40` and `0xE4EDA0` (raw byte scan of `.text` for the address; one more match at `0xA241AB` is outside the GC block and was not decoded).
+
+Today's game has the same hazard if the main thread is the registered `GC_init` thread (docs/29 §4.3): every sim-thread stopped mark would then suspend the main thread and may `malloc` while it holds the heap lock. That this does not visibly freeze the game hints that only one thread is registered today, or that the timing is rare [inferred; I-120-1 settles which thread is registered].
+
+## 3. Interpreter and runtime state for a second thread
+
+### 3.1 Per-thread already [verified]
+
+| State | Mechanism | Evidence |
+|---|---|---|
+| Interpreter `ThreadContext` | TLS `[0x11F4160]` (`mono_interp_init` `0xE5A6A3`) | get/set sites in docs/56 §1; `0xE5A600` keeps it on the stack and clears the slot on exit (docs/57 §4) |
+| Managed exceptions | the throw path `0xE53740` reads the context from TLS `[0x11F4160]` (`0xE53748`), stores the exception through `ctx+0xC` and `longjmp`s to the buffer at `ctx+0x10` (`0xE537B2`); `interp_mono_invoke_with_state` sets that buffer with `setjmp3` (`0xE5A3CE`) and has its own `longjmp` at `0xE5A52C` | so an exception on the worker unwinds the worker's own stack only; `longjmp` has no other Mono caller |
+| Current domain, loader error, marshal type-info marker, P/Invoke last error, current `MonoThread` (always NULL) | TLS keys `[0x11959DC]`, `[0x1220F38]`, `[0x11F43C4]`, `[0x11F43E0]`, `[0x1195B7C]` | `TlsAlloc` callers `0xE5A680`, `0xE75BF0`, `0xE84880`, `0xE99CB0` (two keys), `0xEBB180`: six keys, matches docs/56 §1 |
+| SEH | `fs:[0]` frames in the mark code | per thread by definition (docs/56) |
+| Static TLS (`__declspec(thread)`) | `.tls` section 8 bytes, all zero; TLS directory index variable `[0x1220AD0]` has no reference in code | unused, nothing to move [verified PE + references] |
+
+### 3.2 Global, must become per thread [verified]
+
+Only P4's two globals. References re-read: `[0x11F4170]` at `0xE53EBD` (read), `0xE53ED7`, `0xE597BA`, `0xE5986C` (writes), `0xE534EA` (read in `0xE534E0`); `[0x11F416C]` at `0xE53EC2` (read), `0xE53EDD`, `0xE597BF`, `0xE59866` (writes), `0xE534E0` (read). Same nine sites as the docs/30 §4 table, nothing new. docs/56's other per-call globals (`host+0xBC8/+0xBD0/+0xBD4`, the call-record list `[0x11EE5A4]`, the IC nesting counter `[0x11F2D84]`) are host state that a worker avoids by entering only through `0xE5A600` and calling no EA internal call (docs/30 §5, docs/56 §2); they are rules, not patches.
+
+### 3.3 Shared runtime state a worker would race
+
+| Area | State in this build | M5 treatment |
+|---|---|---|
+| Class, method, name, generic, array caches; vtables; class init; transform; interned strings (`ldstr_section` `0x11F45A0`; `String.Intern`/`IsInterned` icalls `0xEB93B0`/`0xEB93C0`) | locked (loader lock `0x11F43A8`, per-domain lock, `0x11F4574`, `0x11F4174`) [verified, docs/58] | warm-up on the sim thread (docs/30 §5 step 6); the worker then reads published pointers |
+| GCHandle table `0x11959E0`; thunk hash `0x11F4128`; reflection hash `0x11F46F0` | no lock [verified, docs/58] | rules: no GCHandle/weak refs, warm every internal call once, no reflection |
+| Native-call trampolines (no JIT) | `tramp_create_thunk` `0xE51400` fills `[0x11F4128]` on the first call of a signature and caches it at `RuntimeMethod+0x10` [verified, docs/58] | warm-up |
+| **`Monitor` (C# `lock`, `Monitor.Wait/Pulse`)** | **no-op.** Internal-call table: `Monitor_exit`, `Monitor_pulse`, `Monitor_pulse_all` -> `0xC0FD60` (`ret`); `Monitor_test_owner`, `Monitor_wait` -> `0x619EF0` (`mov eax,1; ret`); `Monitor_test_synchronised`, `Monitor_try_enter` -> `0x5BFB90` (`xor eax,eax; ret`). EA's `mscorlib` `Monitor.Enter`/`Exit` bodies are a null check only [verified: PE tables, anchored on `SuppressFinalize` -> `0xE786F0` (docs/57) and cross-checked on `Interlocked.Increment(int&)` -> `0xE66E10`, an `InterlockedIncrement` caller; decompiled `mscorlib` `System.Threading/Monitor.cs`] | **new rule:** no managed synchronisation between threads. Everything the worker shares is handed over natively (docs/30 §7 already does) or with `Interlocked.*` |
+| `Interlocked.*` | real: `CompareExchange` `0xEBA2B0` (calls `InterlockedCompareExchange`), `Exchange` `0xEBA1F0`, `Increment(int&)` `0xE66E10`, `Decrement(int&)` `0xF4F560` (`InterlockedDecrement`), 64-bit variants `0xEBA340`/`0xEBA190`/`0xEBA1C0` [verified table; bodies of the 64-bit ones not read] | allowed on the worker |
+| Managed threads | `Thread_internal` (thread start) -> `0x5BFB90` (`return 0`); `CurrentThread_internal` -> `0xEB9F40` (`TlsGetValue([0x1195B7C])`, NULL) [verified] | managed code cannot start a thread; the worker is a native thread (docs/30 §5) |
+| `mscorlib` lazy statics guarded by `lock` (comparers, encodings, culture data) | the `lock` does nothing (row above), so a first use on two threads at once races [inferred from the Monitor finding] | warm-up must touch every `mscorlib` type the worker uses (`EqualityComparer<T>.Default`, `Dictionary`, `List`, string concat) on the sim thread first |
+| `mono_stats` counters | unlocked `add` [verified, docs/56] | accept (lost counts only) |
+
+## 4. docs/30 design elements: verdicts and site list
+
+| Element | Verdict | Why |
+|---|---|---|
+| **P1** register the worker (and the sim thread if missing) with `GC_new_thread` `0xE51070` under the GC lock | **holds** | one caller today, no lock inside, table entry layout and the `[0x11F4120]` wait as docs/30 §1; the duplicated handle has full access (§2.1). Open: which thread is registered today (I-120-1) |
+| **P2** replace `[0x11949CC]` with a push of every suspended thread's registers and stack | **holds** | roots are image data + collector stack only, no `MEM_PRIVATE` (§1.2); the hook is the last step of every root push, including stopped marks; built in ts3native 0.10.4 (docs/30 §13) |
+| **P3** gated, re-entrant GC lock | **needs change (one site)** | the 17 detours of docs/57 §7 stand (no new allocation or free-list writer found: the four entries, `GC_free`, the arena trio, the collection entries, finalizer/link registration, `GC_add_roots`); **add the `0xE4EC40` `ret` patch** (§2.2), applied at install with the first 4 bytes checked (`83 EC 20 53`, `sub esp,0x20` / `push ebx`) [verified bytes] |
+| **P4** frame globals to TLS | **holds** | same nine sites, no other reference (§3.2) |
+| **§5** worker entry through `0xE5A600` with domain TLS, no thread attach | **holds, two rules added** | exceptions unwind per thread (§3.1); add "no managed locking" (§3.3) and "worker only while `[0x11DC18C] == 0`" (§2.2) |
+| Finalizers on the sim thread, `0xE4B3F0` replaced | **holds** | unchanged (docs/30 §12.3, docs/57 §5) |
+
+**Site count for P3:** 17 lock detours (`0xE4BE30`, `0xE4BDC0`, `0xE4BF90`, `0xE50DE0`, `0xE4BCE0`, `0xE4A050`, `0xE4A0B0`, `0xE4E450`, `0xE4AAC0`, `0xE4ABE0`, `0xE4AE30`, `0xE4A3F0`, `0xE4BEB0`, `0xD71900`, `0xD71A20`, `0xD71B70`, `0xE4D9F0`) + the `0xE4B3F0` replacement + the `0xE4EC40` patch = **19 sites**. Optional as before: `GC_disable`/`GC_enable` `0xE4DFE0`/`0xE4DFD0`, `GC_make_descriptor` `0xE50F90` (docs/56; or warm-up), a lock around Mono's GC handle functions (docs/58). docs/57's "17 detours" stays correct for the lock; the total patch list grows by one.
+
+## 5. Risks
+
+1. **An unlisted lock taken while the world is stopped** (§2.2 lists what was found by direct calls; indirect calls from the mark code, such as the mark procs `0x12225E8`, were not followed). Mitigation: Mode=2 stress with Verify, a watchdog in ts3native that logs if a stopped world lasts more than ~1 s, crash triage per docs/30 §9.
+2. **mscorlib first-use races** with a no-op `lock` (§3.3). Mitigation: warm-up list per worker method, Verify counters on the loader lock and vtable creation (docs/58 §4) by thread.
+3. **The registered-thread set today** (I-120-1). If the main thread is in the table, P1 adds the sim thread and every stopped mark then suspends two threads, and the `0xE4EC40` patch also removes a hazard that exists today.
+4. **Incremental steps with two mutators**: dirty bits are process-wide (write watch), and every cycle ends in a stopped mark that rescans all roots (docs/30 §12.6); not tested with two threads in this game [community-reported for stock Boehm].
+5. **Value**: the first proof moves no game work off the sim thread; it proves the mechanism (docs/30 §10.6).
+
+## 6. Effort and go/no-go
+
+| Step | Work | Effort |
+|---|---|---|
+| a | P3: 17 detours, `0xE4B3F0` replacement, `0xE4EC40` patch, lock flag in `MtTick`, worker registration/unregister, counters, selftest (two threads on fake free lists and arena) | 3-5 h |
+| b | P4: three block stubs and the `0xE534E0` replacement, selftest on copied bytes | 2-3 h |
+| c | Worker entry (§5), `MtProbe` in ts3fixes with warm-up, `mtprobe` switch, Verify, rules check (`[0x11DC18C]`, Monitor-free probe code), registry row | 3-4 h |
+| d | Offline proof in the docs/119 host or the emulator harness (docs/63): run `MtProbe` on two threads with a forced collection while the other thread is inside the interpreter | 1-2 h |
+| | **Agent build total** | **~9-14 h** |
+| live | One load with `[MonoThread] Enabled=1 Mode=0` (registration check, I-120-1); then clean nights: Mode=0 cost A/B, Mode=1 Verify, Mode=2 Verify on BP/SV/IP | 1 load + 3 clean-night runs |
+
+**Go** for a), b), c) and the offline proof d): every static question docs/30 left has an answer, and none is a blocker. **Before any live Mode=1 run:** I-120-1 (one load) and the `0xE4EC40` patch in the build. The Mono plan is parked until routing is done (memory: Mono parked), so this is the ready-to-build state, not a request to start.
+
+## 7. Ledger
+
+Open claims are in docs/51 §141 (I-120-1 to I-120-6).
