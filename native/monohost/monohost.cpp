@@ -2,7 +2,8 @@
 // Loads a COPY of the Steam 1.67 TS3W.exe at 0x400000 as an image (LoadLibraryExW, no WinMain, no CRT init of the exe),
 // redirects eglib's allocator thunks to our CRT, serves assemblies from a folder through a detour of EA's image loader
 // 0xD6FCB0, calls mono_interp_init("MonoEngine"), checks corlib, loads ScriptCore and invokes one pure static method.
-// Usage: monohost.exe <path to TS3W.exe copy> <folder with mscorlib.dll, ScriptCore.dll, ...>
+// Usage: monohost.exe <path to TS3W.exe copy> <folder with mscorlib.dll, ScriptCore.dll, ...> [probe]
+// "probe" adds the pre-M1.2 checks P1-P5 of docs/119 §9 (other assemblies, IC stubs, service object + Sleep, one GC).
 // Never point it at the installed game: the exe is only mapped, but keep EA files out of git (copy under game-copy/).
 #include <windows.h>
 #include <stdio.h>
@@ -14,6 +15,10 @@ static const DWORD IMG_LO = 0x00400000, IMG_HI = 0x0125A000;  // SizeOfImage 0xE
 static const DWORD EXE_STAMP = 0x52DEC247;                     // TimeDateStamp of Steam 1.67 TS3W.exe
 static FILE* g_log;
 static char g_asmDir[MAX_PATH];
+static bool g_probe;                // argv[3] == "probe": the pre-M1.2 checks of docs/119 §9
+static char g_served[16][64];       // assembly files the image detour has served (references load them on demand)
+static void* g_servedImg[16];
+static int g_nServed;
 
 static void Log(const char* fmt, ...) {
     va_list a;
@@ -119,6 +124,7 @@ static void* __cdecl LoadImageByName(const char* path) {
     void* img = got == (size_t)len ? ((OpenFromData)0xE84860)(data, (DWORD)len, 1, &status) : NULL;
     free(data);  // need_copy = 1: Mono keeps its own copy
     Log("image request '%s' -> %s (%ld bytes) image %p status %d\n", path, base, len, img, status);
+    if (img && g_nServed < 16) { g_servedImg[g_nServed] = img; strcpy_s(g_served[g_nServed++], base); }
     return img;
 }
 
@@ -187,6 +193,143 @@ typedef void* (__cdecl* AsmLoadFromFull)(void* image, const char* fname, int* st
 typedef void* (__cdecl* ClassFromName)(void* image, const char* ns, const char* name);
 typedef void* (__cdecl* MethodFromNameFlags)(void* klass, const char* name, int params, int flags);
 typedef void* (__cdecl* RuntimeInvoke)(void* method, void* obj, void** params, void** exc);
+typedef void(__cdecl* AddInternalCall)(const char* name, const void* fn);
+typedef void* (__cdecl* ObjectNew)(void* domain, void* klass);
+
+// ---- probe (docs/119 §9): other assemblies, unregistered vs stubbed ICs, service objects and yields, one GC ----
+static const char* g_icNames[2048];
+static int g_icCount, g_icHits;
+static void __cdecl IcStubLog(int idx) {
+    if (++g_icHits <= 40) Log("  IC-STUB called: %s\n", g_icNames[idx]);
+}
+// thunk: push idx; jmp IcStubEntry. Entry: [esp] = idx, [esp+4] = return into the mint trampoline (cdecl, caller cleans)
+static __declspec(naked) void IcStubEntry() {
+    __asm {
+        call IcStubLog
+        add esp, 4
+        xor eax, eax
+        xor edx, edx
+        ret
+    }
+}
+
+// Every "ScriptCore.<Class>::<Method>" string in the mapped exe's .rdata/.data is an IC name the providers register in
+// the game (docs/62); register a logging stub that returns 0 for each. shortcut: returns 0 for every signature
+// (float/double returns read an empty x87 stack); M1.3 replaces it with fail-loud stubs and hand-written ones.
+static int RegisterStubs() {
+    static const char pre[] = "ScriptCore.";
+    u8* lo = (u8*)(uintptr_t)0x00F95000; u8* hi = (u8*)(uintptr_t)0x01234000;  // .rdata + .data
+    u8* code = (u8*)VirtualAlloc(NULL, 2048 * 10, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    for (u8* p = lo; p < hi - 16 && g_icCount < 2048; p++) {
+        if (memcmp(p, pre, 11) || (p > lo && p[-1] >= 0x20 && p[-1] < 0x7F)) continue;  // must start a string
+        const char* s = (const char*)p;
+        const char* sep = strstr(s, "::");
+        size_t n = strnlen(s, 200);
+        if (!sep || sep > s + n || n >= 200) continue;
+        bool ok = true;
+        for (size_t i = 0; i < n && ok; i++) ok = isalnum(p[i]) || p[i] == '.' || p[i] == '_' || p[i] == ':';
+        if (!ok) continue;
+        u8* t = code + g_icCount * 10;
+        t[0] = 0x68; *(int*)(t + 1) = g_icCount;                                      // push idx
+        t[5] = 0xE9; *(DWORD*)(t + 6) = (DWORD)(uintptr_t)IcStubEntry - (DWORD)(uintptr_t)(t + 10);  // jmp
+        g_icNames[g_icCount] = s;
+        ((AddInternalCall)0xE82550)(s, t);
+        g_icCount++;
+        p += n;
+    }
+    return g_icCount;
+}
+
+static void* Cls(void* img, const char* ns, const char* name) { return img ? ((ClassFromName)0xE6FA90)(img, ns, name) : NULL; }
+static void* Meth(void* k, const char* name, int n) { return k ? ((MethodFromNameFlags)0xE70330)(k, name, n, 0) : NULL; }
+
+// Invoke and name the exception class (MonoObject: vtable at +0, MonoVTable: klass at +0).
+static void* Call(const char* what, void* m, void* obj, void** args) {
+    if (!m) { Log("%s: method not found\n", what); return NULL; }
+    void* exc = NULL;
+    void* r = ((RuntimeInvoke)0xEA1090)(m, obj, args, &exc);
+    const char* en = "none";
+    if (exc) {
+        void* corlib = *(void**)(uintptr_t)0x1220E40;
+        static const char* names[] = {"EntryPointNotFoundException", "MissingMethodException", "NotSupportedException", "NullReferenceException",
+                                      "TypeInitializationException", "InvalidCastException", "Exception", "ArgumentException"};
+        void* k = **(void***)exc;
+        en = "other";
+        for (const char* n : names) if (Cls(corlib, "System", n) == k) { en = n; break; }
+    }
+    Log("%s -> ret %p, exception %p (%s)\n", what, r, exc, en);
+    return exc ? NULL : (r ? r : (void*)1);
+}
+
+static void* g_rootObj;  // in the host image's .data: MEM_IMAGE + writable, so Boehm scans it (docs/120 §1.2)
+
+static void* Served(const char* name) {
+    for (int j = 0; j < g_nServed; j++) if (!_stricmp(g_served[j], name)) return g_servedImg[j];
+    return NULL;
+}
+
+static int Probe(void* domain, void* scImg) {
+    void* corlib = *(void**)(uintptr_t)0x1220E40;
+    // P1: the other assemblies, dependency order; references already loaded on demand through the detour are skipped
+    static const char* order[] = {"SimIFace.dll", "System.Xml.dll", "System.dll", "Sims3Metadata.dll", "UI.dll", "Sims3GameplaySystems.dll",
+                                  "Sims3GameplayObjects.dll", "Sims3StoreObjects.dll"};
+    void* imgs[8] = {};
+    for (int i = 0; i < 8; i++) {
+        bool served = false;
+        for (int j = 0; j < g_nServed; j++) served |= !_stricmp(g_served[j], order[i]);
+        if (served) { Log("P1 %s: already loaded through a reference\n", order[i]); continue; }
+        int st = -1;
+        DWORD t0 = GetTickCount();
+        imgs[i] = LoadImageByName(order[i]);
+        void* a = imgs[i] ? ((AsmLoadFromFull)0xE68290)(imgs[i], order[i], &st, 0) : NULL;
+        Log("P1 %s: assembly %p status %d (%lu ms)\n", order[i], a, st, GetTickCount() - t0);
+        if (!a) return 70;
+    }
+    void* sys = imgs[5] ? imgs[5] : Served("Sims3GameplaySystems.dll");
+    void* autonomy = Cls(sys, "Sims3.Gameplay.Autonomy", "Autonomy");
+    Log("P1 class Sims3.Gameplay.Autonomy.Autonomy %p\n", autonomy);
+
+    // P2: an EA IC with no registration (ScriptCore.Random has no .cctor): expect a managed exception, not a fault
+    void* rnd = Cls(scImg, "ScriptCore", "Random");
+    Call("P2 unregistered ScriptCore.Random::Random_NextDoubleImpl", Meth(rnd, "Random_NextDoubleImpl", 0), NULL, NULL);
+
+    // P3: logging stubs for every IC name in the exe, then one stubbed IC (runs ScriptCore.Simulator's .cctor first)
+    Log("P3 registered %d IC stubs from the exe's name strings\n", RegisterStubs());
+    Call("P3 stubbed ScriptCore.Simulator::Simulator_GetTickCountImpl", Meth(Cls(scImg, "ScriptCore", "Simulator"), "Simulator_GetTickCountImpl", 0), NULL, NULL);
+
+    // P4: yields. Sims3.SimIFace.Simulator.Sleep without the ScriptCore service objects, then with ScriptCore.Simulator built
+    void* sifImg = Served("SimIFace.dll");
+    void* sif = Cls(sifImg, "Sims3.SimIFace", "Simulator");
+    unsigned ticks = 1;
+    void* a2[1] = {&ticks};
+    void* scSim = Cls(scImg, "ScriptCore", "Simulator");
+    void* obj = scSim ? ((ObjectNew)0xEA36F0)(domain, scSim) : NULL;
+    Call("P4 new ScriptCore.Simulator()", Meth(scSim, ".ctor", 0), obj, NULL);
+    Call("P4 Sims3.SimIFace.Simulator.Sleep(1) outside a task", Meth(sif, "Sleep", 1), NULL, a2);
+
+    // P5: one full collection. Object A is referenced only from host .data, object B only from CRT heap (hidden)
+    void* objClass = *(void**)(uintptr_t)(0x1220E40 + 4);
+    g_rootObj = ((ObjectNew)0xEA36F0)(domain, objClass);
+    DWORD* heapCell = (DWORD*)malloc(4);
+    *heapCell = (DWORD)(uintptr_t)((ObjectNew)0xEA36F0)(domain, objClass) ^ 0x5A5A5A5A;
+    DWORD vtA = *(DWORD*)g_rootObj, vtB = *(DWORD*)(uintptr_t)(*heapCell ^ 0x5A5A5A5A);
+    void* gc = Cls(corlib, "System", "GC");
+    bool f = false;
+    void* a3[1] = {&f};
+    void* m0 = Call("P5 GC.GetTotalMemory(false) before", Meth(gc, "GetTotalMemory", 1), NULL, a3);
+    if (m0 && m0 != (void*)1) Log("  heap in use %lld bytes\n", *(long long*)((u8*)m0 + 4));
+    for (int i = 0; i < 20000; i++) ((ObjectNew)0xEA36F0)(domain, objClass);  // garbage
+    DWORD t0 = GetTickCount();
+    Call("P5 GC.Collect()", Meth(gc, "Collect", 0), NULL, NULL);
+    Log("  collect took %lu ms\n", GetTickCount() - t0);
+    void* m1 = Call("P5 GC.GetTotalMemory(false) after", Meth(gc, "GetTotalMemory", 1), NULL, a3);
+    if (m1 && m1 != (void*)1) Log("  heap in use %lld bytes\n", *(long long*)((u8*)m1 + 4));
+    DWORD* b = (DWORD*)(uintptr_t)(*heapCell ^ 0x5A5A5A5A);
+    Log("P5 object A (host .data root) first word %08lX -> %08lX; object B (CRT heap only) %08lX -> %08lX\n", vtA, *(DWORD*)g_rootObj, vtB, *b);
+    Log("P5 %s; %s\n", *(DWORD*)g_rootObj == vtA ? "A kept" : "A LOST", *b == vtB ? "B still intact (not reclaimed or not reused)" : "B reclaimed");
+    Log("IC stub calls: %d\n", g_icHits);
+    return 0;
+}
 
 static int Run(const wchar_t* exe) {
     // MSVCR80/MSVCP80 are side-by-side assemblies: activate the exe's own manifest (resource 1) for the import resolution
@@ -248,13 +391,14 @@ static int Run(const wchar_t* exe) {
         if (!ret || exc || o[1] != (DWORD)t[2]) { Log("STEP 6 FAIL: expected %u\n", (unsigned)t[2]); return 60; }
     }
     Log("STEP 6 OK: managed static method ran in the offline host with the expected results\n");
-    return 0;
+    return g_probe ? Probe(domain, img) : 0;
 }
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { printf("usage: monohost <TS3W.exe copy> <assembly folder>\n"); return 1; }
     if (!GetEnvironmentVariableA("MONOHOST_CHILD", NULL, 0)) return RunChild();
     WideCharToMultiByte(CP_ACP, 0, argv[2], -1, g_asmDir, MAX_PATH, NULL, NULL);
+    g_probe = argc > 3 && !wcscmp(argv[3], L"probe");
     char logPath[MAX_PATH];
     GetModuleFileNameA(NULL, logPath, MAX_PATH);
     strcat_s(logPath, ".log");
