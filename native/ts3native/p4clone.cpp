@@ -514,10 +514,15 @@ static bool PcAstar(PcWork& w) {
     w.fresh = 1;
     return true;
 }
+// 0.35.22 (docs/94 §22.25): the clone's Qs keep +0x28 = the dropped object until the next acquire re-points them; that test
+// knew only the live P's object and the current one, so after a drop that kept the clone (P4REL_LAZY, and WRAP since 0.29)
+// every Q kept the freed object: BP 0.35.21 0419 faulted in its node hash (0x664396) and corrupted the EA heap (0x4E5EC6)
+static const u8* g_pcAstarDead;
 static void PcAstarDrop(PcWork& w) {
     u8* a = w.astar;
     w.astar = NULL;
     if (!a) return;
+    g_pcAstarDead = a;
     // its nodes are private pool nodes: pushed as P4 job work (else each is a plForeign push leaked to the sink, crash G log)
     if (g_p4PoolsEnterJob) g_p4PoolsEnterJob();
     __try { *(LONG*)(a + 4) = 1; ((RpDtorFn)(uintptr_t)RpD(RpP(a)))(a, NULL, 1); }  // deleting dtor 0x61EB20: nodes back to the pools
@@ -874,9 +879,12 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
                     for (int i = 0; i < g_rpClone->nLots; i++)
                         for (int j = 0; j < g_rpClone->lots[i].nQ; j++) {
                             u8* q = g_rpClone->lots[i].q[j];
-                            if (q && (RpD(q + 0x28) == liveA || RpD(q + 0x28) == (DWORD)(uintptr_t)w.astar)) *(u8**)(q + 0x28) = w.astar;
-                            else if (q && RpD(q + 0x28)) k.snPcOddQ++;
+                            const DWORD qa = q ? RpD(q + 0x28) : 0;
+                            if (q && (qa == liveA || qa == (DWORD)(uintptr_t)w.astar || (qa && qa == (DWORD)(uintptr_t)g_pcAstarDead)))
+                                *(u8**)(q + 0x28) = w.astar;
+                            else if (qa) k.snPcOddQ++;
                         }
+                    g_pcAstarDead = NULL;  // every clone Q points at w.astar now
                 }
                 *(u8**)(w.world + 0x95C) = cp;
                 ok = ok && PcR(w, c.v->w[SP_R]) && PcHighCost(w, c, c.v) && PcBnm(w, c, c.v->w[SP_BNM]);
@@ -982,7 +990,10 @@ static void PcRelease(const P4Clone* cl, LONG flags, const unsigned __int64* dir
     }
     if (nDirty || (flags & P4REL_DISCARD)) {  // a second shadow on this cut (shared, 0.35.6) would read those lots
         AcquireSRWLockExclusive(&g_pcCutLock);
-        for (int i = 0; i < kPcSlots; i++) if (g_pcCuts[i].ver == cl->ver) g_pcCuts[i].dirtied = 1;
+        // 0.35.22: after a lazy stop every pending cut (a parked or second-slot shadow's, made before this release) is refused
+        // too: the stopped lots are half-written until the next cut's rebase, and cuts made meanwhile are deferred (refused).
+        // BP 0.35.21 0419: a run at log line 230 read such a clone while every cut since the release deferred
+        for (int i = 0; i < kPcSlots; i++) if (g_pcCuts[i].ver == cl->ver || (flags & P4REL_LAZY)) g_pcCuts[i].dirtied = 1;
         ReleaseSRWLockExclusive(&g_pcCutLock);
     }
     if (flags & P4REL_DISCARD) { g_rpEpochWhy = -__LINE__, g_rpNeedEpoch = 1, g_rpBad = 1; PcAstarDrop(w); PcWpDrop(w); k.snPcDiscard++; }  // the clone (and W') may hold half-done writes

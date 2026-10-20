@@ -265,7 +265,7 @@ static void P4Lazy() {
 // (the caller marked the stopped writer's lot first), so the release rebases those lots instead of rebuilding the clone. The
 // state the unwind leaves in other clone lots (quadtree pins +0x48) is found and forced by PcRelease
 static void P4LazyKeep() {
-    g_p4LazyKeep = 1;
+    g_p4LazyKeep = g_rpLazyKeep;  // [RouteSnap] LazyKeep (0.35.22: off by default after the 0.35.21 crash, until a run proves it)
     P4Lazy();
 }
 

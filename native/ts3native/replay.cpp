@@ -1863,6 +1863,7 @@ static ULONGLONG g_rcAt;
 // a change no hook saw waits at most that long. The split line counts the full scans after reuses and the lots they rebased
 // by signature (the exposure)
 static DWORD g_rpQuietMs;
+static LONG g_rpLazyKeep;  // [RouteSnap] LazyKeep (p4.cpp P4LazyKeep; docs/94 §22.24.1, §22.25), 0 = every lazy stop rebuilds
 static LONG g_rpQW, g_rpQIc, g_rpQSkipped;
 static bool g_rpQOk;  // the last cut was a full one that published SYNC (not deferred, no rebuild)
 static ULONGLONG g_rpQFullAt;
@@ -3130,6 +3131,7 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpLogMis = g_spLogMis;
     g_rpPrebuild = GetPrivateProfileIntW(L"RouteSnap", L"Prebuild", 0, ini) != 0;
     g_rpQuietMs = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ReplayQuietMs", 0, ini), 0, 2000);
+    g_rpLazyKeep = GetPrivateProfileIntW(L"RouteSnap", L"LazyKeep", 0, ini) != 0;
     g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!g_rpRing || !g_rpEvent) { Log("SKIP route snapshot replay: no ring"); return false; }
@@ -3141,7 +3143,7 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_spLot = &kSpLotReplay;
     g_rpOn = 1;
     k.rpReady = 1 | 4;
-    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu",
-        kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs);
+    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld",
+        kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs, g_rpLazyKeep);
     return true;
 }
