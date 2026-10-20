@@ -1234,9 +1234,14 @@ static int Run(const wchar_t* exe) {
     return g_mode == 1 ? Probe(domain, img) : g_mode == 2 ? M13(domain) : g_mode == 3 ? SelfTest(domain) : 0;
 }
 
+#include "monohost-image.cpp"  // M3.1 imagecap / M3.2 image (docs/123 §8)
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { printf("usage: monohost <TS3W.exe copy> <assembly folder>\n"); return 1; }
-    if (!GetEnvironmentVariableA("MONOHOST_CHILD", NULL, 0)) return RunChild();
+    char imgDir[MAX_PATH] = "", helper[MAX_PATH] = "";
+    const int image = argc > 4 && !wcscmp(argv[3], L"image") ? 2 : argc > 4 && !wcscmp(argv[3], L"imagecap") ? 1 : 0;
+    if (image) WideCharToMultiByte(CP_ACP, 0, argv[4], -1, imgDir, MAX_PATH, NULL, NULL);
+    if (!GetEnvironmentVariableA("MONOHOST_CHILD", NULL, 0)) return image == 2 ? ImageParent(imgDir) : RunChild();
     WideCharToMultiByte(CP_ACP, 0, argv[2], -1, g_asmDir, MAX_PATH, NULL, NULL);
     g_mode = argc > 3 && !wcscmp(argv[3], L"probe") ? 1 : argc > 4 && !wcscmp(argv[3], L"m13") ? 2 : argc > 4 && !wcscmp(argv[3], L"selftest") ? 3 : 0;
     if (g_mode >= 2) {
@@ -1251,7 +1256,12 @@ int wmain(int argc, wchar_t** argv) {
     fopen_s(&g_log, logPath, "w");
     AddVectoredExceptionHandler(1, Veh);
     SetUnhandledExceptionFilter(Unhandled);
-    int rc = Run(argv[1]);
+    int rc = image == 2 ? ImageChild(argv[1], imgDir) : Run(argv[1]);
+    if (!rc && image == 1) {  // helper: argument 5, else native\worldimage\out\worldimage.exe next to this tree
+        if (argc > 5) WideCharToMultiByte(CP_ACP, 0, argv[5], -1, helper, MAX_PATH, NULL, NULL);
+        else { GetModuleFileNameA(NULL, helper, MAX_PATH); strcpy_s(strrchr(helper, '\\') + 1, 64, "..\\..\\worldimage\\out\\worldimage.exe"); }
+        rc = ImageCapture(imgDir, helper);
+    }
     Log("exit %d\n", rc);
     if (g_log) fclose(g_log);
     TerminateProcess(GetCurrentProcess(), rc);  // no teardown of the mapped game

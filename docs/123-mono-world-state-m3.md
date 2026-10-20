@@ -152,7 +152,7 @@ What changes in docs/118: M3 becomes "world image + reference per cut" instead o
 
 Open claims: docs/51 §154, I-123-1 to I-123-12; M3.0 claims docs/51 §155, I-123-13 to I-123-22.
 
-**Next (when Mono is unparked):** M3.0 is done (§7, G3-0 passed); next M3.1-M3.2 to G3-1. M3 needs no part of M5; the reference driver is the docs/122 driver's first slice, so M3.1 and the pilot's S-steps share code.
+**Next (when Mono is unparked):** M3.0 is done (§7, G3-0 passed); M3.1 and M3.2 are built and proven offline on a synthetic image (§8); next the first real capture (§8.5), then G3-1 on it, then M3.3. M3 needs no part of M5; the reference driver is the docs/122 driver's first slice, so M3.1 and the pilot's S-steps share code.
 
 ## 7. M3.0 results (2026-10-20, static)
 
@@ -256,3 +256,55 @@ Intersection of docs/68's installed patch addresses (449: S3SS 22, S3PP 21, Mono
 **Pass (static).** Every region class has a rule (§7.1, 16 classes). TLS is complete (7 dynamic keys, static TLS unused, verified over every call site). The lock list is complete for direct calls (§7.3) but not for the 660 indirect sites, so the design replaces "reset list" with the W1-W3 first-touch wrappers, which need no list; the watchdog of §2.5 step 4 still names any lock or handle they miss. The code-patch decision is the hybrid `.text` of §7.4.
 
 Changes to the M3 steps: M3.1 writes into the header the sim TEB slot values for the 7 keys, every thread id and the module ranges; M3.2 adds W1-W3, the hybrid `.text`/`.data` revert pass and the TLS rewrite (+1-2 h, M3.2 now 6-10 h; total ~14-24 h). No blocker for M3.1-M3.2. Open: I-123-13 to I-123-22 (docs/51 §155).
+
+## 8. M3.1 capture and M3.2 restore: build and synthetic proof (2026-10-20, offline)
+
+Built offline; no game or Steam run. The proof uses a **synthetic image**: `monohost` captures its own process after the M1.1 init (Mono up on the mapped Steam 1.67 TS3W.exe, ScriptCore loaded, one managed call made) and restores that image into a fresh child. This runs the restore path on TS3W's own Mono without the game.
+
+### 8.1 What was built
+
+| Part | Files | What it does |
+|---|---|---|
+| Format + request | `native/worldimage/wimage.h` | Image = folder: `header.txt` (text records: target, threads with context/TEB/stack bounds, TLS keys with index, allocated bit and sim-thread value, lock owners, modules with base/size/stamp, region table with class and file offset, stats, final `loose`), `mem.bin` (stored bytes, 64-bit offsets), `user.txt` (requester's values), `image.ref` (reference). Parser `WiLoad`/`WiRead`/`WiUser`; `WiRequestCapture` runs on the sim thread: writes `user.txt`, starts the helper, waits for "dumped", runs the reference callback, signals "refdone". Region classes `exe`, `priv`, `noread`, `reserve`, `system` map §7.1 R1-R14 [design] |
+| Helper (M3.1) | `native/worldimage/worldimage.cpp`, `build.cmd` | `worldimage capture`: suspends every thread of the target (thread snapshot repeated until no new thread), records contexts, TEBs, stack bounds, the 7 TLS keys (PEB bitmaps `+0x44`/`+0x154`, TEB `+0xE10`/`+0xF94`), owners of the 16 lock globals (I-123-17), modules, every private region (TEB/PEB allocations classed `system`, not stored) and the TS3W image regions; resumes only the sim thread for the reference; **2 s watchdog** resumes the others and marks the image `loose`. Shortcut: raw `mem.bin`, no zstd yet (add when real images need the disk) |
+| ts3native (M3.1) | `native/ts3native/worldimage.cpp`; 2 lines in `ts3native.cpp`; `[WorldImage]` in `ts3native.ini` | `Enabled=0` by default. Cut = return of `0xD81840`: the Simulate vtable slot `0x108B6B0` (chained after `[MonoThread]`, which installs first because it insists on the clean slot value) points to a stub that swaps the caller's return address for its own, so the cut code runs right after Simulate returns, whatever its argument count. Every 30 ticks it looks for `<OutDir>\request` (harness/probe trigger), deletes it and captures into `<OutDir>\wi-<UTC>-<n>`; `MaxCaptures=5`; `user.txt` = build, tick, host pointer, MT index `[host+0x15F0]` (I-123-23); `image.ref` = "ref none" until M3.3. No counters (log lines) |
+| Restore (M3.2) | `native/monohost/monohost-image.cpp` (included by `monohost.cpp`; small edit in `wmain`) | `monohost <exe> <asm> image <dir>`: the parent creates the child suspended, reserves the exe range, lists what the child holds at creation, reserves each captured allocation at its address and writes its committed regions (protection restored); the **sim stack moves** to a free range when it collides (data only: a copy serves as a root range); other collisions are skipped and listed in `<dir>\restore.txt`. The child maps the clean TS3W.exe (M1.1 code), runs the **section pass** (writable sections dumped + pointer revert, executable sections hybrid, `.rdata`/`.rsrc` clean), installs **W1-W3** in 27 TS3W import slots (W1 also wraps `InitializeCriticalSection*` and `DeleteCriticalSection`; W3 records handles from TS3W's `Create*` calls), **rewrites the TLS keys** (`TlsAlloc` + the sim thread's value), sets `GC_dont_gc` `[0x11F30A8]` +1 and hooks `[0x11949CC]` to push the restored sim stack after the collector's own. Synthetic images only: re-applies monohost's allocator redirects with restore-aware `free`/`realloc` (a game image keeps EA's allocator and its restored cores). A 60 s child watchdog logs EIP, exe return addresses and stack words pointing into `.data` or restored memory (lock candidates), exit 94. `monohost <exe> <asm> imagecap <dir> [helper]` makes the synthetic image |
+
+Module rule of both passes [design, refines §7.4]: a captured module is **present** when the child has a module with the same file name at the same base and the same `SizeOfImage` (system DLLs are, so pointers into them stay). A `.text` diff run holding `call`/`jmp rel32` or `push imm32; ret` to a target outside TS3W and outside every present module is reverted to clean bytes; a `.data` dword that differs from clean and points into a non-present module is reverted. One false-positive class was found and filtered: `CRITICAL_SECTION.SpinCount` `0x020007D0` (dynamic-spin flag + 2000) fell inside `d3dx9_31.dll`, which the child loads at another base (all 19 reverts of the first run); filter: high word `0x0200` with a CS `LockCount` in `(-0x10000, 0]` 16 bytes before [verified: synthetic run log].
+
+### 8.2 Fake-process selftest (helper)
+
+`native\worldimage\build.cmd` builds the helper and runs `worldimage selftest`: two test processes request their own capture (1 MB pattern region, 4 MB reserve, a guard page, two TLS keys, a CS held by a spinning worker). **16/16 PASS** [verified, 3 runs]: header parses; pattern bytes equal; reserve without bytes; guard page `noread`; TLS keys allocated with sim value `0x1234ABCD` and 0 for the worker-only key; CS owner = worker id; exe regions present; TEB/PEB allocations `system`, none stored; strict capture: worker counter still during the reference (`loose 0`); blocking reference: watchdog fired at ~2.02 s, worker resumed, reference finished (`loose 1`).
+
+### 8.3 Synthetic proof (monohost)
+
+Capture side: M1.1 init, `ScriptCore.Route.GetNumPointsForZeroToDiameterApprox(100, 1)` = 7920 (boxed result kept as a heap object to check later); a second thread **holds the Mono loader lock `0x11F43A8`** at the cut, a lock owned by a thread that does not exist in the child. Capture: 5 threads, 95 regions, 57 MB stored, 0 unreadable pages, stall 140-190 ms, `loose 0`.
+
+Restore side: 4 fresh capture + restore pairs and one restore of an image from an older monohost build, all `IMAGE OK: 9 passed, 0 failed`, exit 0 [verified: logs]:
+
+| Check | Result |
+|---|---|
+| Regions | 23-25 allocations restored (43 MB) in 16-31 ms; the sim stack (allocation `0xB0000`, 1 MB) collided with the child's initial stack and was moved; 3-5 small collisions skipped (`0x70000` reserve, `0x1C0000`, `0x1280000`-`0x1420000`), all ranges the child holds at creation; the managed world did not need them (I-123-24) |
+| `M3-text` | 10 differing runs = monohost's own 10 allocator/loader `jmp`s: kept when the image came from the same build (present module), all 10 reverted when it came from an older build (`SizeOfImage` differs) and then re-applied: both branches ran; `.data`: 0 reverts after the SpinCount filter |
+| `M3-tls` | 6 of 7 keys rewritten (`[0x114C908]` never allocated in monohost: no EA job system) |
+| `M3-stack` | 256 bytes at the captured ESP equal in the moved copy; `[0x11949CC]` = the restore push hook |
+| `M3-statics` (G3-1 style) | `mono_defaults.corlib`, `GC_gc_no`, `GC_heapsize` equal to capture |
+| `M3-domain` | current domain through the rewritten TLS key = the captured root domain |
+| `M3-heap-object` | the boxed 7920 from the capture side intact on the restored Boehm heap (vtable equal) |
+| `M3-lookup`, `M3-W1` | class `ScriptCore.Route` and the method found again through Mono's restored loader, equal pointers. First try **hung** in the loader lock: W1's "restored" test covered private memory only, not TS3W `.data` where the Mono locks live; fixed (W1 covers the exe range); log `W1: lock 011F43A8 owned by game thread N at the cut: reset (caller 00E8502B)` |
+| `M3-invoke` | the same managed call on the restored heap = 7920 = `image.ref` (the reference the capture side ran with the other threads suspended) |
+| W2 / W3 | 0 hits (nothing on this path frees a restored block or touches a captured handle) |
+
+Not covered: Boehm collections on the restored heap (off; M4), EA's GeneralAllocator state and the MSVCR80 W2 path (monohost redirects them to its CRT), any IC body (M3.3), images over 2 GB, and S3SS/S3PP/ts3native detours (the synthetic `.text` holds only monohost's).
+
+### 8.4 Ledger
+
+docs/51 §156: I-123-23 to I-123-27.
+
+### 8.5 What the first real capture job needs
+
+1. **Deploy:** `worldimage.exe` next to `ts3native.asi` (or `Helper=`), `[WorldImage] Enabled=1`, `OutDir=<repo>\game-copy\worldimage`; a ts3native build with this section (version set at merge). ~2 GB free disk per capture (raw).
+2. **Trigger:** a harness step that writes `<OutDir>\request` once the world is loaded and meta searches fire (`aut-meta-burst` repro); a `bp-worldimage` job (5 min, capture job, not a timing run). Not built here (harness files are outside this lane).
+3. **Read from the first image** before any restore: stall and size (I-123-1, I-123-11), lock owners at the cut (I-123-17), TLS values (I-123-14), TEB/PEB `system` classing on the game, which modules are non-present in the child (ASIs, DXVK).
+4. **G3-1 on it:** `monohost image` with game checks instead of the synthetic Route checks: `SimClock` ticks and `LotManager` lot count need managed static reads in the child plus the matching values in ts3native's `user.txt` (not written yet); MT index from `user.txt` (I-123-23). The child then runs EA's restored allocator for the first time (I-123-25).
+5. Collisions with the child's at-creation ranges: harmless in the synthetic run; one on a Boehm section or an EA core fails G3-1 and needs the launcher to move its own at-creation ranges (I-123-24).
