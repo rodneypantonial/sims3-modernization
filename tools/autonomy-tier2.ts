@@ -5,11 +5,11 @@
 // Usage: node tools/autonomy-tier2.ts --asm <repo>/game-copy/assemblies [--index game-copy/analysis/callgraph/index.json] > docs/data/autonomy-tier2.csv
 //        (summary to stderr). Static only: reads the call-graph index, the assemblies' metadata and docs/data CSVs.
 import { readFileSync } from 'node:fs';
-import { defRoots, ownTags, icVerdicts, subtypes } from './managed-callgraph.ts';
+import { defRoots, ownTags, icVerdicts, subtypes, virtualTargets, familyTargets, onChain, receiverTypes, type Recv } from './managed-callgraph.ts';
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 type Rec = { k: string; a: number; ic?: string; c: number[]; fw: number[] };
-const ix: { asms: { name: string }[]; kinds: string[]; methods: Rec[]; fields: string[] } =
+export const ix: { asms: { name: string }[]; kinds: string[]; methods: Rec[]; fields: string[] } =
   JSON.parse(readFileSync(arg('--index', 'game-copy/analysis/callgraph/index.json'), 'utf8'));
 const DEPTH = 12;
 const parseCsv = (s: string) => s.trim().split(/\r?\n/).map((l) => {
@@ -24,7 +24,7 @@ const parseCsv = (s: string) => s.trim().split(/\r?\n/).map((l) => {
 const csv = (f: string) => { const r = parseCsv(readFileSync(f, 'utf8')); return r.slice(1).map((x) => Object.fromEntries(r[0].map((h, i) => [h, x[i] ?? '']))); };
 
 // docs/121 §1 cuts plus the pilot's managed worker hooks: the worker answers there, so their subtrees are not the definition's.
-const CUT = ['Sims3.Gameplay.Seasons.SeasonsManager::LazyAllocateManager(', 'Sims3.Gameplay.Socializing.Relationship::Get(',
+export const CUT = ['Sims3.Gameplay.Seasons.SeasonsManager::LazyAllocateManager(', 'Sims3.Gameplay.Socializing.Relationship::Get(',
   'Sims3.Gameplay.Actors.Sim::IsAllowedInRoom(', 'Sims3.Gameplay.Actors.Sim::get_NumSimsDoingGardening(',
   'Sims3.Gameplay.Utilities.Localization::LocalizeString(', 'Sims3.Gameplay.Utilities.OnlineDatingManager::DidSimsMeetOnline(',
   'Sims3.Gameplay.Autonomy.MetaAutonomyTuning::GetSimCountForVenueWithCustomDesireFunction(',
@@ -36,40 +36,68 @@ if (!process.argv.includes('--no-tier2-hooks')) CUT.push('Sims3.Gameplay.UI.Live
   'Sims3.Gameplay.UI.LiveDragHelperModel::get_TopDraggedObject(', 'Sims3.Gameplay.Autonomy.Autonomy::UpdateCacheIfNeeded(',
   'Sims3.Gameplay.Autonomy.InteractionObjectPair::AddTuning(', 'Sims3.Gameplay.Autonomy.Autonomy::get_IsSufficientlyOnScreenForHighLODSimulation(');
 // Lazy fills of a fixed value (docs/126 §3 pre-warm list, read in the decompiled source): one sim-thread call per load, then reads.
-const PREWARM = /::(sRoommateManager|sMaxHunger|mCachedCuriousDewRecipe|cjk\w+|utf8EncodingWithoutMarkers|cache)$/;
+export const PREWARM = /::(sRoommateManager|sMaxHunger|mCachedCuriousDewRecipe|cjk\w+|utf8EncodingWithoutMarkers|cache)$/;
 const ics = icVerdicts();
 const icRow = new Map(csv('docs/data/ic-safety.csv').map((r) => [r.ic, r]));
-const snap = new Map(csv('docs/data/autonomy-proxy-ics.csv').map((r) => [r.ic.slice(r.ic.indexOf('::')), r.class]));
-const starts = (pat: string) => ix.methods.flatMap((m, i) => (m.k === pat || m.k.startsWith(pat + '(') || m.k.startsWith(pat + '`') ? [i] : []));
+export const snap = new Map(csv('docs/data/autonomy-proxy-ics.csv').map((r) => [r.ic.slice(r.ic.indexOf('::')), r.class]));
+export const starts = (pat: string) => ix.methods.flatMap((m, i) => (m.k === pat || m.k.startsWith(pat + '(') || m.k.startsWith(pat + '`') ? [i] : []));
 
-type Clo = { size: number; ics: Map<string, number>; tags: Map<string, string>; own: Set<string>; path: (key: string) => string };
-function closure(roots: number[], ownType?: string): Clo {
+export type Clo = { size: number; ics: Map<string, number>; tags: Map<string, string>; own: Set<string>; path: (key: string) => string; mod: Set<string> };
+// ovHops (docs/127): virt/iface calls in methods fewer than ovHops calls from a root also enter every game override (CHA);
+// mod overrides (managed-callgraph --mods) are collected in mod, not followed. Path steps into an override are marked "=>".
+// ovHops (docs/127): virt/iface calls in visits fewer than ovHops calls from a root also enter overrides. Without a receiver
+// callback: every game override (CHA). With one (typed run), each visit carries the class family of its `this`: roots get
+// self (defaults to ownType); per call the callee's family is the hand-reviewed receiver (callback: caller, declared, caller's
+// family, IL receiver -> family), else the receiver's static type from the IL (managed-callgraph receiverTypes; the caller's own family for
+// ldarg.0), else the caller's family for a call between two methods on its base chain [inferred]; a virtual call with a
+// family enters only that family's overrides (familyTargets), one without every override.
+export function closure(roots: number[], ownType?: string, ovHops = 0, self = ownType, receiver?: (caller: number, decl: number, fam: string | undefined, rt: Recv | undefined) => string | undefined): Clo {
   const dist = new Map<number, number>(); const icsHit = new Map<string, number>(); const tags = new Map<string, string>(); const own = new Set<string>();
-  const parent = new Map<number, number>(); const at = new Map<string, number>();
-  let q = [...new Set(roots)]; q.forEach((r) => dist.set(r, 0));
+  const parent = new Map<number, number>(); const at = new Map<string, number>(); const ovEdge = new Set<number>(); const mod = new Set<string>();
+  const seen = new Set<string>(); const fam0 = ovHops && receiver ? self : undefined;
+  let q: [number, string | undefined][] = [...new Set(roots)].map((r) => [r, fam0]); q.forEach(([r]) => { dist.set(r, 0); seen.add(`${r}|${fam0}`); });
   for (let d = 0; q.length && d <= DEPTH; d++) {
-    const next: number[] = [];
-    for (const n of q) {
+    const next: [number, string | undefined][] = [];
+    for (const [n, fam] of q) {
       const m = ix.methods[n];
       if (m.ic && ix.asms[m.a]?.name !== 'mscorlib' && !icsHit.has(m.ic)) { icsHit.set(m.ic, d); at.set(m.ic, n); }
       for (const [tag, det] of ownTags(ix as never, n, ics)) if (/^(YIELD|EVENT|STATIC_WRITE|STATIC_COLL)$/.test(tag)) { const key = `${tag} ${det}`; if (!tags.has(key)) { tags.set(key, m.k.replace(/\(.*$/s, '')); at.set(key, n); } }
       if (ownType) for (const f of m.fw ?? []) if (ix.fields[f].startsWith(ownType + '::') && !own.has(ix.fields[f])) { own.add(ix.fields[f]); at.set(ix.fields[f], n); }
       for (let k = 0; k < m.c.length; k += 2) {
-        const t = m.c[k];
-        if (ix.kinds[m.c[k + 1]] === 'dlg' || CUT.some((c) => ix.methods[t].k.startsWith(c))) continue;
-        if (d < DEPTH && !dist.has(t)) { dist.set(t, d + 1); parent.set(t, n); next.push(t); }
+        const t = m.c[k], kind = ix.kinds[m.c[k + 1]];
+        if (kind === 'dlg') continue;
+        // Family of the callee's `this`: hand-reviewed site, else the receiver's static type from the IL (the caller's own
+        // family when the receiver is ldarg.0), else the caller's family for a call between methods on its chain.
+        let tf: string | undefined;
+        if (ovHops && receiver) {
+          const rt = receiverTypes(n).get(t);
+          const onThis = fam !== undefined && onChain(fam, n) && onChain(fam, t);
+          tf = receiver(n, t, fam, rt) ?? (rt?.isThis && onThis ? fam : rt?.type ?? (onThis ? fam : undefined));
+        }
+        const ts: number[] = [t];
+        if (d < ovHops && (kind === 'virt' || kind === 'iface')) {
+          const ft = tf ? familyTargets(t, tf) : undefined;
+          const v = ft ? { ea: ft, mod: [] } : virtualTargets(t); ts.push(...v.ea); v.mod.forEach((x) => mod.add(x));
+        }
+        for (const u of ts) {
+          if (CUT.some((c) => ix.methods[u].k.startsWith(c)) || d >= DEPTH) continue;
+          const key = `${u}|${tf}`;
+          if (seen.has(key)) continue;
+          seen.add(key); next.push([u, tf]);
+          if (!dist.has(u)) { dist.set(u, d + 1); parent.set(u, n); if (u !== t) ovEdge.add(u); }
+        }
       }
     }
     q = next;
   }
   const short = (i: number) => ix.methods[i].k.replace(/\(.*$/s, '').replace(/^.*[.+]([^.+]+::)/, '$1');
-  const path = (key: string) => { let n = at.get(key); const p: string[] = []; while (n !== undefined) { p.unshift(short(n)); n = parent.get(n); } return p.join(' > '); };
-  return { size: dist.size, ics: icsHit, tags, own, path };
+  const path = (key: string) => { let n = at.get(key); let p = ''; while (n !== undefined) { const pn = parent.get(n); p = (pn === undefined ? '' : ovEdge.has(n) ? ' => ' : ' > ') + short(n) + p; n = pn; } return p; };
+  return { size: dist.size, ics: icsHit, tags, own, path, mod };
 }
 
 // docs/121 classes for an IC outside the snapshot set, from its docs/62 row [inferred: scan verdicts, not hand-read].
 const WRITE_VERB = /::[A-Za-z]+_(Set|Add|Remove|Start|Stop|Save|Create|Destroy|Load|Play|Attach|Detach|Fire|Post|Push|Apply|Show|Hide|Enable|Disable|Reset|Clear|Update|Request|Trigger|Spawn|Release|Begin|End|Register|DeRegister)/;
-function icClass(name: string): string {
+export function icClass(name: string): string {
   const meth = name.slice(name.indexOf('::'));
   if (snap.has(meth)) return snap.get(meth)!;
   if (/::Random_/.test(name)) return 'b';
@@ -91,9 +119,9 @@ function icClass(name: string): string {
 }
 
 // Pilot union: allow-list v0, the 7 implementors, the meta base path. Its managed writes were triaged in docs/122 §12.2.
-const allow = csv('docs/data/autonomy-allow.csv');
-const inV0 = new Set(allow.filter((r) => r.verdict === 'in').map((r) => r.definition_type));
-const IMPL = ['Sims3.Gameplay.Core.Lot', 'Sims3.Gameplay.Abstracts.RabbitHole', 'Sims3.Gameplay.Autonomy.HomeMetaObject', 'Sims3.Gameplay.Autonomy.WorkMetaObject',
+export const allow = csv('docs/data/autonomy-allow.csv');
+export const inV0 = new Set(allow.filter((r) => r.verdict === 'in').map((r) => r.definition_type));
+export const IMPL = ['Sims3.Gameplay.Core.Lot', 'Sims3.Gameplay.Abstracts.RabbitHole', 'Sims3.Gameplay.Autonomy.HomeMetaObject', 'Sims3.Gameplay.Autonomy.WorkMetaObject',
   'Sims3.Gameplay.Autonomy.GardeningMetaObject', 'Sims3.Gameplay.Pools.WorldPondHelper', 'Sims3.Gameplay.Objects.Miscellaneous.BakeSaleTable'];
 const BASE: Record<string, string> = {
   'Autonomy.CheckAvailability': 'Sims3.Gameplay.Autonomy.Autonomy::CheckAvailability',
@@ -113,14 +141,14 @@ const BASE: Record<string, string> = {
 };
 const PILOT_BASE = ['Autonomy.CheckAvailability', 'InteractionDefinitionUtilities.CommonTests', 'C2 self', 'MetaInteractionDefinitionUtilities.SpecialCaseTests', 'GameObject.get_Parent'];
 const pilotRoots = [...[...inV0].flatMap((t) => defRoots(ix as never, t)), ...IMPL.flatMap((t) => starts(`${t}::HowMuchItWantsSimToCome`)), ...PILOT_BASE.flatMap((b) => starts(BASE[b]))];
-const pilot = closure(pilotRoots);
+export const pilot = closure(pilotRoots);
 const pilotIcs = [...pilot.ics.keys()].filter((n) => !snap.has(n.slice(n.indexOf('::'))));
 if (pilotIcs.length) console.error(`pilot union ICs outside the snapshot set (expected none): ${pilotIcs.join(' ')}`);
 
 // Candidates.
 const entries = csv('docs/data/autonomy-entry-list.csv');
-type Cand = { group: string; rank: string; samples: string; share: string; ctx: string; name: string; asm: string; roots: number[]; own?: string };
-const cands: Cand[] = [];
+export type Cand = { group: string; rank: string; samples: string; share: string; ctx: string; name: string; asm: string; roots: number[]; own?: string };
+export const cands: Cand[] = [];
 const defCand = (group: string, e: Record<string, string> | undefined, t: string, asm = '') => {
   let roots: number[] = []; try { roots = defRoots(ix as never, t); } catch { /* not a type in the index */ }
   cands.push({ group, rank: e?.rank ?? '', samples: e?.samples ?? '', share: e?.share_of_scoring ?? '', ctx: e?.context ?? '', name: t, asm, roots, own: t });
@@ -147,24 +175,31 @@ for (const t of (subtypes('Sims3.Gameplay.Interactions.InteractionDefinition`3')
   if (!cands.some((c) => c.name === t.full)) defCand('row5-candidate', { ...row5, samples: '', share_of_scoring: '' }, t.full, t.asm);
 }
 
-// Classify.
+// Classify one closure by the docs/126 §1 rules.
+export function classify(c: Cand, r: Clo) {
+  const newIcs = [...r.ics].filter(([n]) => !snap.has(n.slice(n.indexOf('::')))).map(([n, d]) => [n, icClass(n), d] as const);
+  const abortB = [...r.ics.keys()].filter((n) => snap.get(n.slice(n.indexOf('::'))) === 'b').map((n) => n.replace(/^.*::/, ''));
+  const blockers: string[] = []; const keys: string[] = []; const warm: string[] = [];
+  for (const [n, cl, d] of newIcs) if (/^(b|w|d)$/.test(cl)) { blockers.push(`ic-${cl} ${n.replace(/^.*::/, '')}@${d}`); keys.push(n); }
+  for (const [key, where] of r.tags) if (!pilot.tags.has(key) && PREWARM.test(key) && /^STATIC/.test(key)) warm.push(key.replace(/^\w+ .*\.([^.]+::)/, '$1'));
+    else if (!pilot.tags.has(key)) { keys.push(key); blockers.push(`${key.replace(/^(\w+) .*::/, '$1 ')} (${where.replace(/^.*\./, '')})`); }
+  for (const f of r.own) { keys.push(f); blockers.push(`OWN_FIELD_WRITE ${f.replace(/^.*::/, '')}`); }
+  const hooked = c.roots.every((i) => CUT.some((x) => ix.methods[i].k.startsWith(x)));
+  const verdict = hooked ? 'hooked' : blockers.length ? 'blocked' : newIcs.some(([, cl]) => cl === 'a' || cl === 'a-stub') ? 'new-rows' : 'ready';
+  const reason = hooked ? 'root is a worker hook site (docs/126 §3): the worker answers there' : blockers[0] ?? (verdict === 'new-rows' ? `new IC ${newIcs.find(([, cl]) => cl === 'a' || cl === 'a-stub')![0].replace(/^.*::/, '')}` : 'no IC or managed write outside the pilot');
+  return { newIcs, abortB, blockers, keys, warm, verdict, reason };
+}
+
+if (/autonomy-tier2\.ts$/.test(process.argv[1] ?? '')) {
 const out = ['group,entry_rank,definition_type,assembly,row_samples,row_share,context,closure_methods,ea_ics,new_ics,abort_branch_ics,blockers,prewarm,verdict,first_reason,first_blocker_path'];
 const esc = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 const tally: Record<string, Record<string, number>> = {}; const newIcCount = new Map<string, number>(); const swCount = new Map<string, number>();
 for (const c of cands) {
   if (!c.roots.length) { out.push([c.group, c.rank, c.name, c.asm, c.samples, c.share, c.ctx, '0', '0', '', '', '', '', 'unknown', 'no roots in the index', ''].map(esc).join(',')); continue; }
   const r = closure(c.roots, c.own);
-  const newIcs = [...r.ics].filter(([n]) => !snap.has(n.slice(n.indexOf('::')))).map(([n, d]) => [n, icClass(n), d] as const);
-  const abortB = [...r.ics.keys()].filter((n) => snap.get(n.slice(n.indexOf('::'))) === 'b').map((n) => n.replace(/^.*::/, ''));
-  const blockers: string[] = []; const keys: string[] = []; const warm: string[] = [];
-  for (const [n, cl, d] of newIcs) if (/^(b|w|d)$/.test(cl)) { blockers.push(`ic-${cl} ${n.replace(/^.*::/, '')}@${d}`); keys.push(n); }
-  for (const [key, where] of r.tags) if (!pilot.tags.has(key) && PREWARM.test(key) && /^STATIC/.test(key)) warm.push(key.replace(/^\w+ .*\.([^.]+::)/, '$1'));
-    else if (!pilot.tags.has(key)) { keys.push(key); blockers.push(`${key.replace(/^(\w+) .*::/, '$1 ')} (${where.replace(/^.*\./, '')})`); if (/^STATIC/.test(key)) swCount.set(key, (swCount.get(key) ?? 0) + 1); }
-  for (const f of r.own) { keys.push(f); blockers.push(`OWN_FIELD_WRITE ${f.replace(/^.*::/, '')}`); }
+  const { newIcs, abortB, blockers, keys, warm, verdict, reason } = classify(c, r);
+  for (const k of r.tags.keys()) if (/^STATIC/.test(k) && !pilot.tags.has(k) && !PREWARM.test(k)) swCount.set(k, (swCount.get(k) ?? 0) + 1);
   for (const [n, cl] of newIcs) newIcCount.set(`${n}\t${cl}`, (newIcCount.get(`${n}\t${cl}`) ?? 0) + 1);
-  const hooked = c.roots.every((i) => CUT.some((x) => ix.methods[i].k.startsWith(x)));
-  const verdict = hooked ? 'hooked' : blockers.length ? 'blocked' : newIcs.some(([, cl]) => cl === 'a' || cl === 'a-stub') ? 'new-rows' : 'ready';
-  const reason = hooked ? 'root is a worker hook site (docs/126 §3): the worker answers there' : blockers[0] ?? (verdict === 'new-rows' ? `new IC ${newIcs.find(([, cl]) => cl === 'a' || cl === 'a-stub')![0].replace(/^.*::/, '')}` : 'no IC or managed write outside the pilot');
   (tally[c.group] ??= {})[verdict] = (tally[c.group][verdict] ?? 0) + 1;
   out.push([c.group, c.rank, c.name, c.asm, c.samples, c.share, c.ctx, String(r.size), String(r.ics.size), newIcs.map(([n, cl]) => `${n.replace(/^.*::/, '')}:${cl}`).join(';'), [...new Set(abortB)].join(';'), blockers.slice(0, 6).join(';') + (blockers.length > 6 ? `;+${blockers.length - 6}` : ''), [...new Set(warm)].join(';'), verdict, reason, keys.length ? r.path(keys[0]) : ''].map(esc).join(','));
 }
@@ -173,3 +208,4 @@ console.error(`candidates ${cands.length}: ${JSON.stringify(tally)}`);
 console.error('new ICs (defs reaching each, docs/121 class):'); for (const [k, v] of [...newIcCount].sort((a, b) => b[1] - a[1])) console.error(`  ${v}\t${k}`);
 console.error('new managed sites (top 40):'); for (const [k, v] of [...swCount].sort((a, b) => b[1] - a[1]).slice(0, 40)) console.error(`  ${v}\t${k}`);
 console.log(out.join('\n'));
+}

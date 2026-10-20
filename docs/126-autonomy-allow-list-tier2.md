@@ -44,6 +44,8 @@ Of 1,033 scoring samples (docs/75 §2). "Attributed" = samples in a row whose ty
 
 **Limit:** unresolved virtual calls (object-specific overrides) are not followed, so a closure can miss ICs. On the worker this costs an abort, not a wrong answer: the docs/122 guard thunk aborts `ic:<name>` on every IC not on the list. Mode R (docs/122 §4.3) counts them.
 
+**Superseded by docs/127 (overrides followed, 2026-10-20):** with overrides up to 5 hops the verdicts of this note change for 177 of the 251 candidates (all candidates: ready 172 -> 18, new rows 61 -> 129, blocked 16 -> 102). The abort argument above does not hold for managed writes: a static write in an override body runs silently on the worker. All 37 meta-rest definitions are blocked by the rain/hail instance create (`InteractionInstance.sNextId`); with worker hook H11 (docs/127 §4) 28 are ready, 8 need new rows, 1 is blocked. In the local phase `World_IsOnRoofImpl` and `Query_GetGlobalObjects` become the most common new rows, and 31 `Test`s that build an actor route are blocked (route `Set*` ICs, I-127-2). Per candidate: `docs/data/autonomy-virtual-closure.csv`.
+
 ## 2. Results by group
 
 | Group | Ready | New rows | Blocked | Hooked |
