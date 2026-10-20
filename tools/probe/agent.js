@@ -1215,7 +1215,13 @@ rpc.exports = {
     }
     const mb = x => Math.round(x / 1048576 * 10) / 10;
     reservedBlocks.sort((x, y) => y.size - x.size);
+    // Boehm GC_heapsize [0x12225A0] and GC_large_free_bytes [0x12225B4] (mono_gc_get_used_size 0xE69670 = their difference;
+    // verified disassembly, docs/66 §6) and GC_gc_no [0x11F2F90] (collections so far, docs/119): the [GC] InitialHeapMB
+    // right-size reads gcHeapMB growth and the gcCount difference before/after a job
+    let gc = {};
+    try { gc = { gcHeapMB: mb(ptr('0x12225A0').readU32()), gcFreeMB: mb(ptr('0x12225B4').readU32()), gcCount: ptr('0x11F2F90').readU32() }; } catch (e) { /* not TS3W 1.67 */ }
     return {
+      ...gc,
       commitMB: mb(totals.commit), reserveOnlyMB: mb(totals.reserve), freeMB: mb(totals.free),
       largestFreeMB: mb(largestFree.size), largestFreeBase: largestFree.base,
       imageMB: mb(byType.image), mappedMB: mb(byType.mapped), privateMB: mb(byType.private),
