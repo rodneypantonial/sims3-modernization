@@ -134,6 +134,10 @@ Only P4's two globals. References re-read: `[0x11F4170]` at `0xE53EBD` (read), `
 
 **Go** for a), b), c) and the offline proof d): every static question docs/30 left has an answer, and none is a blocker. **Before any live Mode=1 run:** I-120-1 (one load) and the `0xE4EC40` patch in the build. The Mono plan is parked until routing is done (memory: Mono parked), so this is the ready-to-build state, not a request to start.
 
+### 6.1 M5 build (2026-10-20)
+
+Steps a), b) and the worker part of c) are built behind `[MonoThread] GcLock=1`, `FrameTls=1`, `Mode=1` (all off by default): the 19 P3 sites, P4, and an idle registered worker; selftest and byte checks pass; no game run, no monohost run yet. Details, tests and risks: docs/30 §14; ledger docs/51 §146 (I-120-7 to I-120-12).
+
 ## 7. Ledger
 
 Open claims are in docs/51 §141 (I-120-1 to I-120-6).

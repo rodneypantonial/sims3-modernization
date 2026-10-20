@@ -8817,6 +8817,7 @@ static void TestP5() {
            "/ fault (off) all planned by the game; runtime switch; M2-1 site change off; M2-3 L2 log only ok\n");
 }
 
+#include "monothread-test.h"  // TestMonoThreadM5 (P3, P4, worker; docs/30 §14)
 #include "p5b-test.h"  // TestP5b (P5b, docs/94 §22.9)
 #include "hitchattr-test.h"  // TestHitchAttr ([HitchAttr], docs/96 §9)
 #include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
@@ -8978,6 +8979,7 @@ int main() {
     TestIcLock();
     TestRouteGate();
     TestMonoThread();
+    TestMonoThreadM5();
     TestLotStream();
     TestVerify();
     TestRouteSites();
