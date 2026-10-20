@@ -115,6 +115,52 @@ namespace MonoHostTest
 
         // a yield from a .cctor frame is refused by the interpreter (0xE53550): the task gets NotSupportedException
         public static int SleepInCctor() { return CctorSleeper.X; }
+
+        // ---- M5: jobs for the second managed thread (pure managed work, no internal calls of the game) ----
+        public static int LastWorker;  // a static is a root: the host reads the worker's result from here, not from the boxed return
+        public static int GetLastWorker() { return LastWorker; }
+        public static string LastError = "";  // the worker entry drops managed exceptions; the jobs record theirs here
+        public static string GetLastError() { return LastError; }
+
+        // A graph referenced only from this frame, i.e. the worker's stack, while both threads allocate and collect.
+        public static int WorkerGraph(int rounds)
+        {
+            LastError = "";
+            try { return WorkerGraphBody(rounds); }
+            catch (Exception e) { LastError = e.GetType().FullName + ": " + e.Message + " @ " + e.StackTrace; LastWorker = -1000000; return LastWorker; }
+        }
+        static int WorkerGraphBody(int rounds)
+        {
+            Node mine = Build(400, 13);
+            int bad = 0;
+            for (int r = 0; r < rounds; r++)
+            {
+                Churn(300);
+                if (Sum(mine, 400, 13) != 0) bad++;
+                if ((r & 63) == 63) GC.Collect();  // the worker collects too: the main thread's stack then comes from P2
+            }
+            LastWorker = bad == 0 ? rounds : -bad;
+            return LastWorker;
+        }
+
+        // Math.Min(float) asks Single.IsNaN through the interpreter's native-to-managed entry 0xD8A8E0 (docs/122 §12)
+        public static int MinLoop(int n)
+        {
+            int bad = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float a = i, b = n - i;
+                if (Math.Min(a, b) != (a < b ? a : b)) bad++;
+            }
+            return bad;
+        }
+        public static int WorkerMin(int n)
+        {
+            LastError = "";
+            try { LastWorker = MinLoop(n); }
+            catch (Exception e) { LastError = e.GetType().FullName + ": " + e.Message + " @ " + e.StackTrace; LastWorker = -1000000; }
+            return LastWorker;
+        }
     }
 
     public class CctorSleeper

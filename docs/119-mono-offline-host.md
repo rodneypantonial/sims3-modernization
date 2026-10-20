@@ -416,3 +416,33 @@ Not exercised: two tasks interleaved, `Simulator.Wake`, `AddObject` task creatio
 ### 11.4 Next
 
 M2 (§4.2) as planned, starting with the hand-written stubs from §10.4 (stopwatch handles, `GetGuidByName`, `LoadXmlAsDocument`, placeholder strings, UI and callback no-ops) so that `Autonomy`, `Motives` and `AutonomyTuning` initialise strict; not started in this step. The task driver is ready for M2's interaction tests; M3 must decide how game tasks are created (`AddObject` path, `0xD7FC60` virtual `Simulate` lookup) and record `Random` (§9.6 row 9).
+
+## 12. M2 hand-written stubs (2026-10-20)
+
+Host: `native/monohost`, used by `selftest` (from the services step on) and by `m13 <hostdata> m2`. Each stub is keyed by the IC name after `::` (the `UTFConnector*` twins match too) and answers only while M2 is on; every other IC still fails loud. Runs: selftest three times (28/28 each, exit 0, with the M5 checks of docs/120 §8), plus one `m5concurrent` run. The game and Steam were not started. Claim ids I-119-45 to I-119-48 are in docs/51 §152.
+
+| Stub | Answer | Tag |
+|---|---|---|
+| UI and callback registrations: `Animation_SetPMAAnimationFinishedCallback`, `UIManager_SetUICallbacksImpl`, `InitUIHierarchyImpl`, `InitUserToolHelperImpl`, `GetMainWindowImpl`, `LoadUIImageImpl`, `Simulator_AddObjectImpl`, `Command_RegisterCommandImpl`, `ThumbnailManager_SetCallbacks`, `DownloadContent_SetSimSavedCallbackImpl`, `UserToolUtils_SetBuildBuyGenericCallbackImpl`, `GameUtils_GetCommandLineSwitch` | typed zero (no-op, `false`, handle 0) | verified (run) |
+| `StopWatch_CreateStopwatch` | 1, 2, 3, ... (distinct non-zero handles); the other 10 `StopWatch_*` ICs return typed zeros | verified (run) |
+| `NameGuidMapService_GetGuidByName` | FNV-1a 64 of the name's UTF-16 code units (the string argument is found by its vtable's class = `System.String`) | verified (run); not the game's GUIDs |
+| `LocalizedStringService_GetLocalizedStringByString(Key)` | the key string itself (non-null placeholder) | verified (run) |
+| `Simulator_LoadXmlAsDocument` | `null`. An empty `XmlDocument` made `Sims3.UI.BlueprintController` and `BuyController` throw `NullReferenceException` (they test for `null`, then read `DocumentElement`); with `null` they initialise. No tuning XML is extracted yet | verified (run) |
+| `Random_NextDoubleImpl` | seeded 64-bit LCG (fixed seed), top 53 bits in [0, 1), returned on the x87 stack | verified (run); not the game's stream (docs/27) |
+
+With M2, all 36 service objects construct (32 strict without it).
+
+**`.cctor` sweep, strict + M2 stubs** (9,840 types, 14 open generics skipped; three runs, same counts):
+
+| Mode | ok | exception | fault | types reaching a stub |
+|---|---|---|---|---|
+| strict (§10.3) | 9,771 (+1 ok-stubs) | 54 | 0 | 45 |
+| lenient (§10.3) | 9,772 (+19 ok-stubs) | 35 | 0 | 47 |
+| **strict + M2** | **9,822** | **4** | 0 | 47 |
+
+- **`Sims3.Gameplay.Autonomy.Autonomy`, `Motives` and `AutonomyTuning` initialise** (check `M2-autonomy-cctors`: `RunClassConstructor` again after the sweep returns without an exception). `AutonomyTuning` needed `UIManager_GetMainWindowImpl` as well (reached only once `UIManager`'s `.cctor` gets past `SetUICallbacksImpl`).
+- **The 4 left** all throw `NullReferenceException` inside their own `.cctor`: `Sims3.Gameplay.Actors.Sim+GiveGift`, `Sim+AskForHand`, `Sims3.Gameplay.Academics.AskAboutDegree` (no IC reached) and `EnquireAboutGrade` (after the string stub). None is on the autonomy path. Cause not traced; most likely a service the game builds in managed start-up code, such as `Sims3.UI.LocalizedStringService` (§10.1: built by managed code, not by Init), still null in the host [inferred].
+- Stub answers in one selftest: zero 28, stopwatch 6, GUID 18, string 240, `LoadXmlAsDocument` 3, random 8.
+- Per-type rows: `out\monohost.exe.sweep-m2.csv` (not committed; regenerate with the selftest).
+
+Selftest checks added: `M2-autonomy-cctors`, `M2-sweep` (0 faults, <= 20 exceptions); `M1.2-services` now wants 36 with M2. Not done: real tuning XML (extract the XML resources from the packages and serve them by name), real GUIDs (record from a game session, M3), the game's RNG stream.
