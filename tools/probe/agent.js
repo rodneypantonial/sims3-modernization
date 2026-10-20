@@ -1131,7 +1131,29 @@ rpc.exports = {
         'lockMaxDepth', 'lockOverflow', 'finRuns', 'p4Ready', 'p4Slots', 'workerState', 'workerTid', 'workerStarts', 'workerJobs',
         'workerRunUs', 'workerMaxRunUs', 'workerExceptions', 'workerTrackSkips', 'workerStopFails', 'workerCollects', 'workerCtxSet',
         'seq', 'result']; // v1: 27 LONG, +0x00..+0x68
+      if (mp.readS32() >= 2) mf.push('arenaRelNonEmpty', 'arenaDropped', 'n2mReady', 'n2mWorker', 'n2mMaxDepth', 'n2mOverflow'); // v2: +0x6C..+0x80 (docs/120 §9)
       r.mtprobe = Object.fromEntries(mf.map((n, i) => [n, mp.add(i * 4).readS32()]));
+    }
+    // autonomy shadow pilot (docs/122 §13-§14): export ts3native_autshadow (docs/registry.md), null when the asi has none
+    const ap = m.findExportByName('ts3native_autshadow');
+    if (ap !== null) {
+      const af = ['version', 'ready', 'guardSlots', 'guardChained', 'guardSkipped', 'descIcs', 'guardSim', 'guardWorker', 'workerHits',
+        'workerMisses', 'cuts', 'cutUs', 'cutMaxUs', 'entries', 'refreshed', 'learned', 'learnDropped', 'epochs', 'objEvents',
+        'dirtyOverflow', 'listGen', 'memoRecords', 'auditN']; // v1: +0x00..+0x58, then auditMis[4] +0x5C, auditSkipped, snapBytes, full, abortTotal, abort[20] +0x7C
+      const v = ap.readS32(), rd = i => ap.add(i * 4).readS32();
+      const a = Object.fromEntries(af.map((n, i) => [n, rd(i)]));
+      a.auditMis = [0, 1, 2, 3].map(i => rd(23 + i));
+      Object.assign(a, { auditSkipped: rd(27), snapBytes: rd(28), full: rd(29), abortTotal: rd(30) });
+      const reasons = ['row', 'pos', 'memo', 'rng', 'slotpos', 'attach', 'query', 'ic', 'sf', 'privacy', 'roomcache', 'simstale', 'exc',
+        'stop', 'fmt', 'desirefn', 'punish', 'ref', 'list', 'other']; // registry order (AS_AB_*)
+      a.abort = Object.fromEntries(reasons.map((n, i) => [n, rd(31 + i)]));
+      if (v >= 2) {
+        const f2 = ['mode', 'req', 'busy', 'cutReq', 'refRuns', 'refUs', 'refMaxUs', 'refExc', 'rngDraws', 'workRuns', 'workUs', 'workMaxUs',
+          'workExc', 'workRefused', 'noWorker', 'windowUs', 'windowMaxUs', 'overrun', 'epochDrops', 'finishRuns', 'finishExc', 'stale',
+          'rooted', 'icRegistered', 'logLines', 'waitTicks', 'unguarded', 'workerClassInit']; // v2: +0xCC..+0x138
+        f2.forEach((n, i) => { a[n] = rd(51 + i); });
+      }
+      r.autshadow = a;
     }
     return r;
   },
