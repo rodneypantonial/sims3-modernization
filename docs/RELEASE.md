@@ -21,6 +21,7 @@ Rebuild check: a rebuild from the release commit must give the same ini hash; th
 3. **CHANGELOG `## v0.1.4` filled**: test table with case count, cases and results from the result page; date in the heading; measured-gain references checked (119 -> 50 ms/s and +10-12% iterations/s come from PLAN.md "Async routing (H6) state" and the 2026-10-16/17 `h6-m1` result pages).
 4. **docs/PLAYERS.md** names every enabled section and every ts3fixes True tunable (CI fails otherwise).
 5. **Gains wording OK** for players (no claim beyond what the runs show).
+6. **Shortcuts on in the attached package** (test queues may switch them off at runtime; the release never ships them off): `grep -aoE '<k(GoHome|BuildingTrip|LotTrip|VirtualHome)Shortcut value="[A-Za-z]+"' build/ts3fixes.package` shows all four `True`, and the package hash matches the table above.
 
 ## Publishing (after the OKs; never from the private repo)
 
