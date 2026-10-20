@@ -7,11 +7,14 @@
 // "m13" runs M1.2 + M1.3 (docs/119 §10): all 10 assemblies, typed fail-loud IC stubs, the SetData service objects and a
 // .cctor sweep (CSV next to the exe); <hostdata> = `node tools/managed-callgraph.ts hostdata` output; "lenient" makes
 // every non-struct stub return a typed zero instead of throwing.
+// "selftest <hostdata>" (docs/119 §11) runs M1.1-M1.3 strict plus M1.4 (GC tick, handles, finalizers) and M1.5 (task
+// driver with yields) against out\MonoHostTest.dll (HostTest.cs) and prints PASS/FAIL lines; exit code = failed checks.
 // Never point it at the installed game: the exe is only mapped, but keep EA files out of git (copy under game-copy/).
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 
 typedef unsigned char u8;
 static const DWORD IMG_LO = 0x00400000, IMG_HI = 0x0125A000;  // SizeOfImage 0xE5A000 (Steam 1.67)
@@ -21,8 +24,10 @@ static char g_asmDir[MAX_PATH];
 static char g_served[16][64];       // assembly files the image detour has served (references load them on demand)
 static void* g_servedImg[16];
 static int g_nServed, g_cacheHits;
-static int g_mode;                  // 0 = M1.1, 1 = probe (docs/119 §9), 2 = m13 (M1.2 + M1.3, docs/119 §10)
-static char g_hostdata[MAX_PATH];   // m13: tools/managed-callgraph.ts hostdata output
+static int g_mode;                  // 0 = M1.1, 1 = probe (docs/119 §9), 2 = m13 (M1.2 + M1.3, docs/119 §10), 3 = selftest (§11)
+static char g_hostdata[MAX_PATH];   // m13/selftest: tools/managed-callgraph.ts hostdata output
+static int g_pass, g_fail;          // selftest check counts
+static unsigned char g_fakeHost[0x1800];  // M1.5 stand-in for the MonoScriptHost at [0x11EE514] (docs/119 §11.2)
 
 static void Log(const char* fmt, ...) {
     va_list a;
@@ -31,6 +36,18 @@ static void Log(const char* fmt, ...) {
     va_end(a);
     if (g_log) { va_start(a, fmt); vfprintf(g_log, fmt, a); va_end(a); fflush(g_log); }
     fflush(stdout);
+}
+
+// selftest line: "PASS <id> <what>" or "FAIL <id> <what>"; the exit code counts the FAILs
+static bool Check(const char* id, bool ok, const char* fmt, ...) {
+    char buf[512];
+    va_list a;
+    va_start(a, fmt);
+    _vsnprintf_s(buf, sizeof(buf), _TRUNCATE, fmt, a);
+    va_end(a);
+    Log("%s %s %s\n", ok ? "PASS" : "FAIL", id, buf);
+    (ok ? g_pass : g_fail)++;
+    return ok;
 }
 
 // Windows maps small regions at the lowest free addresses during process start, often at 0x400000, so the parent starts
@@ -124,7 +141,12 @@ static void* __cdecl LoadImageByName(const char* path) {
     char full[MAX_PATH * 2];
     _snprintf_s(full, sizeof(full), _TRUNCATE, "%s\\%s", g_asmDir, base);
     FILE* f = NULL;
-    if (fopen_s(&f, full, "rb") || !f) { Log("image request '%s' -> no file %s\n", path, full); return NULL; }
+    if ((fopen_s(&f, full, "rb") || !f) && !_stricmp(base, "MonoHostTest.dll")) {  // our test assembly sits next to the host exe
+        GetModuleFileNameA(NULL, full, MAX_PATH);
+        strcpy_s(strrchr(full, '\\') + 1, MAX_PATH, base);
+        fopen_s(&f, full, "rb");
+    }
+    if (!f) { Log("image request '%s' -> no file %s\n", path, full); return NULL; }
     fseek(f, 0, SEEK_END);
     long len = ftell(f);
     fseek(f, 0, SEEK_SET);
@@ -228,6 +250,7 @@ static int __cdecl IcStub(int idx) {
     if (!dup && g_nStep < 16) g_step[g_nStep++] = idx;
     char k = g_icKind[idx];
     if (g_icAllow[idx] == 2) { g_ret64 = g_tick; return 3; }
+    if (g_icAllow[idx] == 3) { g_ret64 = *(long long*)(g_fakeHost + 0xBD0); return 3; }  // running task id, 0 outside a task
     if (g_icAllow[idx] == 1 || (g_lenient && k && k != 's')) return k == 'f' || k == 'd' ? 2 : 1;
     char msg[256];
     _snprintf_s(msg, sizeof(msg), _TRUNCATE, "monohost stub: %s", g_icNames[idx]);
@@ -285,7 +308,7 @@ static int RegisterStubs() {
         t[5] = 0xE9; *(DWORD*)(t + 6) = (DWORD)(uintptr_t)IcStubEntry - (DWORD)(uintptr_t)(t + 10);  // jmp
         g_icNames[g_icCount] = s;
         g_icKind[g_icCount] = KindOf(s);
-        if (strstr(s, "::Simulator_GetCurrentTaskImpl")) g_icAllow[g_icCount] = 1;  // no running task
+        if (strstr(s, "::Simulator_GetCurrentTaskImpl")) g_icAllow[g_icCount] = 3;  // M1.5 task driver's running task (0 = none)
         if (strstr(s, "::Simulator_GetTickCountImpl")) g_icAllow[g_icCount] = 2;
         ((AddInternalCall)0xE82550)(s, t);
         g_icCount++;
@@ -445,6 +468,7 @@ static int M13(void* domain) {
     for (int i = 0; i < n; i++) { kinds[(u8)g_icKind[i]]++; if (!g_icKind[i]) { unknown++; Log("  stub without a managed extern: %s\n", g_icNames[i]); } }
     Log("M1.3 stubs: %d registered (void %d, int/ref %d, int64 %d, float %d, double %d, struct %d, unknown %d); mode %s\n", n, kinds['v'], kinds['i'], kinds['l'], kinds['f'],
         kinds['d'], kinds['s'], unknown, g_lenient ? "lenient (non-struct stubs return typed zeros)" : "strict (fail loud)");
+    Check("M1.3-stubs", n >= 1770 && unknown <= 5, "%d IC stubs registered, %d without a managed extern", n, unknown);
 
     // M1.2 a: the 10 assemblies; references already served on demand are not opened again (image cache)
     static const char* files[] = {"mscorlib.dll", "ScriptCore.dll", "SimIFace.dll", "System.Xml.dll", "System.dll", "Sims3Metadata.dll", "UI.dll",
@@ -464,6 +488,7 @@ static int M13(void* domain) {
         if (firstC[j]) Log("M1.2 %s: token 0x%08X -> class %p (%s)\n", files[j], 0x02000000 | g_cRow[firstC[j] - 1], k, g_cName[firstC[j] - 1]);
     }
     Log("M1.2 images: %d distinct served, %d cache hits (GAC-path and repeat requests)\n", g_nServed, g_cacheHits);
+    Check("M1.2-assemblies", g_nServed >= 10, "%d distinct images served for 10 assemblies", g_nServed);
 
     // M1.3 a: stub behaviour on one double IC: strict -> NotImplementedException with the name; lenient -> 0.0 from x87
     void* scImg = Served("ScriptCore.dll");
@@ -477,6 +502,8 @@ static int M13(void* domain) {
         if (exc) Describe(exc, t, m, &in);
         Log("M1.3 Random_NextDoubleImpl %s: ret %p, exception %s '%s', fault 0x%lX\n", pass ? "lenient" : "strict", r, t, m, code);
         if (r) Log("  boxed double %g\n", *(double*)((u8*)r + 4));
+        if (pass) Check("M1.3-fp-zero", r && !exc && !code && *(double*)((u8*)r + 4) == 0.0, "lenient double IC returns 0.0 from x87");
+        else Check("M1.3-fail-loud", exc && !code && !strcmp(t, "System.NotImplementedException"), "strict IC stub raises %s", t);
     }
     g_lenient = keep;
 
@@ -507,15 +534,17 @@ static int M13(void* domain) {
         if (g_nStep) Log("    stubs:%s\n", ics);
     }
     Log("M1.2 services: %d of %d constructed without an exception\n", ok, i);
+    Check("M1.2-services", ok >= (g_lenient ? 36 : 32), "%d of %d service objects constructed", ok, i);
 
     // M1.2 c: SimIFace wrappers now reach the stubs instead of a null service
     void* sif = Cls(Served("SimIFace.dll"), "Sims3.SimIFace", "Simulator");
     g_tick = 0x100000000LL + 1234;  // int64 allow-list stub: both halves must arrive
     void* r = Call("M1.3 ScriptCore.Simulator::Simulator_GetTickCountImpl (tick stub = 0x1_000004D2)", Meth(Cls(scImg, "ScriptCore", "Simulator"), "Simulator_GetTickCountImpl", 0), NULL, NULL);
     if (r && r != (void*)1) Log("  boxed long 0x%llX\n", *(long long*)((u8*)r + 4));
+    Check("M1.3-int64", r && r != (void*)1 && *(long long*)((u8*)r + 4) == g_tick, "64-bit IC return carries both halves");
     unsigned ticks = 1;
     void* a1[1] = {&ticks};
-    Call("M1.2 Sims3.SimIFace.Simulator.Sleep(1) outside a task", Meth(sif, "Sleep", 1), NULL, a1);
+    Check("M1.2-sleep-gate", !Call("M1.2 Sims3.SimIFace.Simulator.Sleep(1) outside a task", Meth(sif, "Sleep", 1), NULL, a1), "Sleep outside a task throws");
     Call("M1.2 Sims3.SimIFace.Simulator.GetUsedBytes()", Meth(sif, "GetUsedBytes", 0), NULL, NULL);
 
     // M1.3 b: .cctor sweep through RuntimeHelpers.RunClassConstructor (runs mono_runtime_class_init inside an IC, so a
@@ -561,7 +590,250 @@ static int M13(void* domain) {
     int distinct = 0;
     for (int j = 0; j < g_icCount; j++) distinct += g_icCalls[j] > 0;
     Log("IC stubs called: %d distinct, %d calls in total\n", distinct, g_icHits);
+    Check("M1.2-image-cache", g_cacheHits > 0 && g_nServed == 10, "%d GAC-path/repeat image requests answered from the cache, still %d images", g_cacheHits, g_nServed);
+    Check("M1.3-sweep", nFault == 0 && nOk >= 9700, "%d .cctor types ok, %d exceptions, %d faults", nOk, nExc, nFault);
     return 0;
+}
+
+// ---- M1.4 (docs/119 §11.1): host tick = full collection + finalizer drain; GC handles, finalizers, bounded heap ----
+typedef void(__cdecl* GcCollect)(int generation);  // mono_gc_collect 0xE69650 -> GC_gcollect 0xE4A0B0
+typedef int(__cdecl* GcInvokeFinalizers)();        // mono_gc_invoke_finalizers 0xE697F0 -> GC_invoke_finalizers 0xE4B3F0
+typedef long long(__cdecl* GcUsedSize)();          // mono_gc_get_used_size 0xE69670 (heap size - free bytes)
+static volatile DWORD* const GC_GC_NO = (DWORD*)(uintptr_t)0x11F2F90;     // GC_gc_no (mono_gc_collection_count 0xE69660)
+static volatile DWORD* const GC_HEAPSIZE = (DWORD*)(uintptr_t)0x12225A0;  // GC_heapsize (GC_get_heap_size 0xE4DD30)
+static int g_finRun;
+static void HostTickGc() {
+    ((GcCollect)0xE69650)(0);
+    g_finRun += ((GcInvokeFinalizers)0xE697F0)();
+}
+
+static void* g_testK;  // MonoHostTest.HostTest
+// static test method -> boxed result, (void*)1 for void, NULL on a managed exception or fault (logged)
+static void* T(const char* name, int n, void** args) {
+    void* m = Meth(g_testK, name, n);
+    if (!m) { Log("test method %s/%d not found\n", name, n); return NULL; }
+    void* exc = NULL; DWORD code = 0;
+    void* r = SafeInvoke(m, NULL, args, &exc, &code);
+    if (exc || code) {
+        char t[128] = "", msg[256] = ""; void* in = NULL;
+        if (exc) Describe(exc, t, msg, &in);
+        Log("%s: exception %s '%s', fault 0x%lX\n", name, t, msg, code);
+        return NULL;
+    }
+    return r ? r : (void*)1;
+}
+static int I32(void* boxed) { return boxed && boxed != (void*)1 ? *(int*)((u8*)boxed + 4) : INT_MIN; }
+
+static int M14() {
+    int st = -1;
+    void* img = LoadImageByName("MonoHostTest.dll");
+    void* a = img ? ((AsmLoadFromFull)0xE68290)(img, "MonoHostTest.dll", &st, 0) : NULL;
+    g_testK = Cls(img, "MonoHostTest", "HostTest");
+    if (!Check("M1.4-testasm", a && g_testK, "MonoHostTest.dll assembly %p status %d, class %p", a, st, g_testK)) return 140;
+    DWORD gc0 = *GC_GC_NO;
+    int n = 2000, s1 = 3, s2 = 4, churn = 2000, fin = 50, ticks = 300, badGraph = 0;
+    void* ab[2] = {&n, &s1};
+    int h = I32(T("BuildGraph", 2, ab));  // the graph's only root is this handle (an int, so no conservative pointer)
+    void* aw[2] = {&n, &s2};
+    int w = I32(T("BuildWeak", 2, aw));
+    void* ac[1] = {&churn};
+    void* af[1] = {&fin};
+    void* ag[3] = {&h, &n, &s1};
+    DWORD heap50 = 0, heapMax = 0;
+    long long used50 = 0, usedMax = 0;
+    DWORD t0 = GetTickCount();
+    for (int t = 1; t <= ticks; t++) {
+        g_tick++;
+        T("Churn", 1, ac);           // ~2000 * (node + 8-slot array + 16-char string) of garbage per tick
+        T("MakeFinalizable", 1, af);
+        HostTickGc();
+        long long used = ((GcUsedSize)0xE69670)();
+        if (t == 50) { heap50 = *GC_HEAPSIZE; used50 = used; }
+        if (t > 50) { heapMax = max(heapMax, *GC_HEAPSIZE); usedMax = max(usedMax, used); }
+        if (t % 50 == 0) {
+            int bad = I32(T("CheckGraph", 3, ag));
+            badGraph += bad != 0;
+            Log("M1.4 tick %d: GC_gc_no %lu, heap %lu KB, used %lld KB, graph errors %d, finalizers run %d\n", t, *GC_GC_NO, *GC_HEAPSIZE >> 10, used >> 10, bad, g_finRun);
+        }
+    }
+    Log("M1.4 %d ticks in %lu ms\n", ticks, GetTickCount() - t0);
+    DWORD gcN = *GC_GC_NO - gc0;
+    int managed = I32(T("Collections", 0, NULL));
+    Check("M1.4-collections", gcN >= (DWORD)ticks, "%lu collections in %d host ticks (GC_gc_no [0x11F2F90])", gcN, ticks);
+    Check("M1.4-gc-no", managed == (int)*GC_GC_NO, "GC.CollectionCount(0) %d == GC_gc_no %lu", managed, *GC_GC_NO);
+    Check("M1.4-handle-graph", h != INT_MIN && badGraph == 0, "2000-node graph held only by a GC handle intact at %d checks", ticks / 50);
+    void* ai[1] = {&w};
+    void* alive = T("IsAlive", 1, ai);
+    Check("M1.4-weak", alive && alive != (void*)1 && !*((u8*)alive + 4), "graph held only by a weak handle was collected");
+    int finalized = I32(T("FinalizedCount", 0, NULL));
+    Check("M1.4-finalizers", finalized >= fin * ticks * 9 / 10 && g_finRun >= finalized, "%d of %d finalizable objects finalized, %d finalizers run by the host",
+          finalized, fin * ticks, g_finRun);
+    Check("M1.4-heap-bounded", heapMax <= heap50 + heap50 / 4 && usedMax <= used50 + used50 / 4 + (1 << 20),
+          "heap %lu KB at tick 50, max %lu KB after; used %lld KB at tick 50, max %lld KB after", heap50 >> 10, heapMax >> 10, used50 >> 10, usedMax >> 10);
+    void* ah[1] = {&h};
+    T("Free", 1, ah);
+    T("Free", 1, ai);
+    return 0;
+}
+
+// ---- M1.5 (docs/119 §11.2): task driver. Fake MonoScriptHost at [0x11EE514], task states 0xE52D70, resume 0xE59FD0 ----
+typedef void* (__cdecl* TaskNew)(void* method, void* obj, void** args, void** exc);  // 0xE52D70: GC_malloc(0x150) state
+typedef void(__cdecl* TaskRun)(void* state);                                        // 0xE59FD0: run or resume to yield/end
+typedef int(__cdecl* TaskYielded)(void* state);                                     // 0xE52B40: state+0x149
+typedef void(__cdecl* TaskFree)(void* state);                                       // 0xE53E80
+struct HostTask { unsigned long long id; void* state; void* exc; void* result; long long wake; int runs; DWORD fault; bool done; };
+static HostTask g_tasks[4];  // host .data: the GC_malloc'ed states and their frames stay reachable (docs/120 roots)
+static void* g_fakeVtbl[64];
+static void* g_fakeVtbl2[128];
+static unsigned g_sleeps[64];
+static int g_nSleep;
+
+// Boehm's root sets after GC_register_dynamic_libraries (GC_static_roots 0x122FB14, 12-byte entries; count [0x11F3084]).
+// Measured: the host exe's .data is not among them, so a pointer kept only there does not keep a GC block alive.
+static bool InRootSets(const void* p) {
+    int n = *(int*)(uintptr_t)0x11F3084;
+    DWORD* r = (DWORD*)(uintptr_t)0x122FB14;
+    bool in = false;
+    for (int i = 0; i < n; i++, r += 3) {
+        in |= (DWORD)(uintptr_t)p >= r[0] && (DWORD)(uintptr_t)p < r[1];
+        Log("  GC root set %d: 0x%08lX-0x%08lX\n", i, r[0], r[1]);
+    }
+    return in;
+}
+// the host's own roots: pushed from Boehm's GC_push_other_roots hook [0x11949CC] (0xE4EF90 -> 0xD71820 pushes the
+// collecting thread's stack) with GC_push_all_stack 0xE4CEE0, the push 0xD71820 uses
+typedef void(__cdecl* PushRange)(void* lo, void* hi);
+static void(__cdecl* g_pushOtherOrig)();
+static void __cdecl PushHostRoots() {
+    g_pushOtherOrig();
+    ((PushRange)0xE4CEE0)(g_tasks, g_tasks + 4);
+}
+
+static void __cdecl FakeTrap(int slot) {  // every vtable slot outside the contract: fail loud
+    Log("FAIL fake host %s vtable slot +0x%X called (outside the M1.5 contract)\n", slot >= 1000 ? "host+8" : "main", (slot % 1000) * 4);
+    TerminateProcess(GetCurrentProcess(), 90);
+}
+// main vtable +0x20 (thiscall, ticks; ret 4), what the yield opcode reaches through 0xD70820. The game's 0xD77B20 files
+// (task id host+0xBD0, ticks) in its sleep map, then marks the yield through the host+8 vtable +0x11C (0xD70F60).
+static bool __fastcall FakeSleep(u8* host, void*, unsigned ticks) {
+    unsigned long long id = *(unsigned long long*)(host + 0xBD0);
+    for (HostTask& t : g_tasks)
+        if (t.state && t.id == id) t.wake = g_tick + (ticks ? ticks : 1);  // a task runs at most once per host tick
+    if (g_nSleep < 64) g_sleeps[g_nSleep++] = ticks;
+    ((void(__fastcall*)(void*, void*))0xD70F60)(host + 8, NULL);  // EA mark-yield: state+0x149 = 1 on *[host+0xBC8]
+    return false;
+}
+static void InstallFakeHost() {
+    u8* code = (u8*)VirtualAlloc(NULL, 192 * 10, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    for (int i = 0; i < 192; i++) {
+        u8* t = code + i * 10;
+        t[0] = 0x68; *(int*)(t + 1) = i < 64 ? i : 1000 + i - 64;                                      // push slot
+        t[5] = 0xE8; *(DWORD*)(t + 6) = (DWORD)(uintptr_t)FakeTrap - (DWORD)(uintptr_t)(t + 10);  // call FakeTrap
+        (i < 64 ? g_fakeVtbl[i] : g_fakeVtbl2[i - 64]) = t;
+    }
+    g_fakeVtbl[0x20 / 4] = (void*)FakeSleep;
+    g_fakeVtbl2[0x11C / 4] = (void*)(uintptr_t)0xD70F60;
+    *(void**)g_fakeHost = g_fakeVtbl;
+    *(void**)(g_fakeHost + 8) = g_fakeVtbl2;
+    *(void**)(uintptr_t)0x11EE514 = g_fakeHost;
+}
+// one run or resume, like ScriptHost_RunTask 0xD7F000; true when the task ended (returned, threw or faulted)
+static bool RunTask(HostTask& t) {
+    void* cur = *(void**)(uintptr_t)0x11F4170;  // innermost interpreter state; the outermost run must restore it
+    *(void***)(g_fakeHost + 0xBC8) = &t.state;
+    *(unsigned long long*)(g_fakeHost + 0xBD0) = t.id;
+    DWORD code = 0;
+    __try { ((TaskRun)0xE59FD0)(t.state); }
+    __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {}
+    *(void**)(g_fakeHost + 0xBC8) = NULL;
+    *(unsigned long long*)(g_fakeHost + 0xBD0) = 0;
+    t.runs++;
+    if (*(void**)(uintptr_t)0x11F4170 != cur) {  // seen when a managed exception leaves the task: the interpreter longjmps past its restore
+        Log("  task %llX: interpreter state %p left current, restored to %p\n", t.id, *(void**)(uintptr_t)0x11F4170, cur);
+        *(void**)(uintptr_t)0x11F4170 = cur;
+    }
+    if (code) { Log("  task %llX: FAULT 0x%08lX\n", t.id, code); t.fault = code; t.done = true; return true; }
+    if (((TaskYielded)0xE52B40)(t.state)) return false;
+    t.result = *(void**)((u8*)t.state + 0x20);  // boxed return value, as runtime_invoke 0xE5A600 reads it
+    t.done = true;
+    ((TaskFree)0xE53E80)(t.state);
+    t.state = NULL;
+    return true;
+}
+
+static int M15() {
+    InstallFakeHost();
+    bool inRoots = InRootSets(g_tasks);
+    Log("M1.5 host .data (g_tasks %p) inside a Boehm root set: %d\n", g_tasks, inRoots);
+    g_pushOtherOrig = *(void(__cdecl**)())(uintptr_t)0x11949CC;
+    *(void**)(uintptr_t)0x11949CC = (void*)PushHostRoots;  // without it the task state was collected before the 2nd resume
+    void* sleepLoop = Meth(g_testK, "SleepLoop", 1);
+    // (a) runtime_invoke'd code cannot yield: its state has +0x148 clear, so the Sleep intrinsic throws
+    int one = 1;
+    void* a1[1] = {&one};
+    void* exc = NULL; DWORD code = 0;
+    SafeInvoke(sleepLoop, NULL, a1, &exc, &code);
+    char t[128] = "", msg[256] = ""; void* in = NULL;
+    if (exc) Describe(exc, t, msg, &in);
+    Check("M1.5-invoke-no-yield", exc && !code && !strcmp(t, "System.NotSupportedException"), "Sleep under runtime_invoke throws %s '%s'", t, msg);
+    int base = I32(T("GetSteps", 0, NULL));
+
+    // (b) SleepLoop(5) as a task: sleeps 1..5 ticks, checks a local graph after each resume, host GC every tick
+    static int five = 5;
+    static void* targs[1] = {&five};
+    HostTask& k = g_tasks[0];
+    k.id = 0x0000ABCD00000011ULL;
+    k.state = ((TaskNew)0xE52D70)(sleepLoop, NULL, targs, &k.exc);
+    k.wake = g_tick;
+    long long t0 = g_tick;
+    int runAt[16], stepsAt[16], nRuns = 0;
+    for (int i = 0; i < 40 && !k.done; i++, g_tick++) {
+        if (k.wake <= g_tick) {
+            RunTask(k);
+            if (nRuns < 16) { runAt[nRuns] = (int)(g_tick - t0); stepsAt[nRuns++] = I32(T("GetSteps", 0, NULL)) - base; }
+        }
+        HostTickGc();  // collections between resumes: the yielded frames must survive them
+    }
+    char runs[256] = "";
+    for (int i = 0; i < nRuns; i++) _snprintf_s(runs + strlen(runs), sizeof(runs) - strlen(runs), _TRUNCATE, " %d:%d", runAt[i], stepsAt[i]);
+    Log("M1.5 SleepLoop(5) task runs (tick offset:steps):%s; sleeps", runs);
+    for (int i = 0; i < g_nSleep; i++) Log(" %u", g_sleeps[i]);
+    Log("; result %p exc %p fault 0x%lX\n", k.result, k.exc, k.fault);
+    static const int wantAt[6] = {0, 1, 3, 6, 10, 15}, wantSteps[6] = {1, 2, 3, 4, 5, 1005};
+    bool sched = nRuns == 6 && g_nSleep == 5;
+    for (int i = 0; i < 6 && sched; i++) sched = runAt[i] == wantAt[i] && stepsAt[i] == wantSteps[i] && (i == 5 || g_sleeps[i] == (unsigned)i + 1);
+    Check("M1.5-yield-resume", sched && k.done && !k.exc && !k.fault, "5 yields, resumed at ticks 1, 3, 6, 10, 15 with loop state intact");
+    Check("M1.5-result", I32(k.result) == base + 1005, "task return value %d (want %d, locals and a 50-node graph checked after every resume)", I32(k.result), base + 1005);
+    bool ids = true;
+    for (int i = 0; i < 5; i++) {
+        int ii = i;
+        void* ai[1] = {&ii};
+        void* r = T("GetSeenTask", 1, ai);
+        ids &= r && r != (void*)1 && *(unsigned long long*)((u8*)r + 4) == k.id;
+    }
+    Check("M1.5-current-task", ids, "Simulator.CurrentTask inside the task = driver's id 0x%llX (64-bit)", k.id);
+    Check("M1.5-host-fields", !*(void**)(g_fakeHost + 0xBC8) && !*(unsigned long long*)(g_fakeHost + 0xBD0), "running-task fields cleared between runs");
+
+    // (c) a yield inside a .cctor frame is refused (0xE53550): the task ends with an exception instead of sleeping
+    HostTask& c = g_tasks[1];
+    c.id = 0x0000ABCD00000022ULL;
+    c.state = ((TaskNew)0xE52D70)(Meth(g_testK, "SleepInCctor", 0), NULL, NULL, &c.exc);
+    int sleepsBefore = g_nSleep;
+    bool ended = RunTask(c);
+    t[0] = msg[0] = 0;
+    char it[128] = "", im[256] = "";
+    if (c.exc) { Describe(c.exc, t, msg, &in); if (in) { void* in2; Describe(in, it, im, &in2); } }
+    Log("M1.5 SleepInCctor task: ended %d, exception %s (inner %s '%s')\n", ended, t, it, im);
+    Check("M1.5-cctor-no-yield", ended && c.exc && g_nSleep == sleepsBefore && !strcmp(it, "System.NotSupportedException"), "yield in a .cctor frame throws %s / %s", t, it);
+    return 0;
+}
+
+static int SelfTest(void* domain) {
+    int rc = M13(domain);
+    if (!rc) rc = M14();
+    if (!rc) rc = M15();
+    Log("SELFTEST %s: %d passed, %d failed%s\n", g_fail || rc ? "FAILED" : "OK", g_pass, g_fail, rc ? " (stopped early)" : "");
+    return rc ? rc : g_fail;
 }
 
 static int Run(const wchar_t* exe) {
@@ -609,6 +881,13 @@ static int Run(const wchar_t* exe) {
     Log("class ScriptCore.Route %p, method GetNumPointsForZeroToDiameterApprox %p\n", klass, method);
     if (!method) { Log("STEP 5 FAIL: method lookup\n"); return 51; }
     Log("STEP 5 OK: ScriptCore loaded, static method resolved\n");
+    if (g_mode == 3) {
+        // as EA's assembly load 0xD7C5A0 does once SimIFace is in: the transform (0xE5DD1C) then turns calls to
+        // Sims3.SimIFace.Simulator::Sleep into the yield opcode 0x1A6 and CheckYieldingContext into 0x1A7/0x1A8
+        void* simK = Cls(Served("SimIFace.dll"), "Sims3.SimIFace", "Simulator");
+        *(void**)(uintptr_t)0x1220F34 = simK;
+        Log("yield intrinsics: [0x1220F34] = Sims3.SimIFace.Simulator %p\n", simK);
+    }
     // (diameter, spacing) -> uint: (100, 1) = 7920 (10000 / 1.262586), (1, 0) = 1; checks that the body really ran
     static const float cases[2][3] = {{100.0f, 1.0f, 7920.0f}, {1.0f, 0.0f, 1.0f}};
     for (auto& t : cases) {
@@ -624,15 +903,16 @@ static int Run(const wchar_t* exe) {
         if (!ret || exc || o[1] != (DWORD)t[2]) { Log("STEP 6 FAIL: expected %u\n", (unsigned)t[2]); return 60; }
     }
     Log("STEP 6 OK: managed static method ran in the offline host with the expected results\n");
-    return g_mode == 1 ? Probe(domain, img) : g_mode == 2 ? M13(domain) : 0;
+    if (g_mode == 3) Check("M1.1-invoke", true, "exe mapped, imports, allocator, Mono init, ScriptCore, Route method (100, 1) -> 7920");
+    return g_mode == 1 ? Probe(domain, img) : g_mode == 2 ? M13(domain) : g_mode == 3 ? SelfTest(domain) : 0;
 }
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { printf("usage: monohost <TS3W.exe copy> <assembly folder>\n"); return 1; }
     if (!GetEnvironmentVariableA("MONOHOST_CHILD", NULL, 0)) return RunChild();
     WideCharToMultiByte(CP_ACP, 0, argv[2], -1, g_asmDir, MAX_PATH, NULL, NULL);
-    g_mode = argc > 3 && !wcscmp(argv[3], L"probe") ? 1 : argc > 4 && !wcscmp(argv[3], L"m13") ? 2 : 0;
-    if (g_mode == 2) {
+    g_mode = argc > 3 && !wcscmp(argv[3], L"probe") ? 1 : argc > 4 && !wcscmp(argv[3], L"m13") ? 2 : argc > 4 && !wcscmp(argv[3], L"selftest") ? 3 : 0;
+    if (g_mode >= 2) {
         WideCharToMultiByte(CP_ACP, 0, argv[4], -1, g_hostdata, MAX_PATH, NULL, NULL);
         g_lenient = argc > 5 && !wcscmp(argv[5], L"lenient");
     }
