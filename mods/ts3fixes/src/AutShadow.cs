@@ -41,6 +41,8 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void SetMethods(IntPtr finish, IntPtr reference, IntPtr work);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void SetRefs(string empty, Exception fmtException);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string jsonLine);
+        // version 3 (docs/125): a new RNG unit; the worker and the sim-thread reference draw the unit's own stream
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void RngUnit(int unit);
     }
 
     // [AutShadow] pilot part 2, managed half (docs/122 §1.2, §3.5, §4, §5, §12.5). Shadow only: the worker's scores are
@@ -229,7 +231,7 @@ namespace Ts3Fixes
             int v;
             try { v = AutShadowNative.Version(); }
             catch (Exception) { AppliedLog().Add("AutShadow: no ts3native internal calls this load (off)"); return false; }
-            if (v != 2) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 2 (off)"); return false; }
+            if (v != 3) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 3 (off)"); return false; }
             try
             {
                 if (!GuardSweep()) return false;
@@ -531,9 +533,10 @@ namespace Ts3Fixes
                 if (q.ObjImpl[o] < 0) continue;
                 try
                 {
+                    AutShadowNative.RngUnit(o << 16);  // docs/125: one RNG stream per meta score and per pair
                     r.Meta[o] = q.Obj[o].HowMuchItWantsSimToCome(q.Actor, q.Hours);
                     for (int i = s; i < e; i++)
-                        if (q.Def[i] >= 0) r.Code[i] = ScorePair(q, q.Pair[i], out r.Score[i]);
+                        if (q.Def[i] >= 0) { AutShadowNative.RngUnit((o << 16) | (i - s + 1)); r.Code[i] = ScorePair(q, q.Pair[i], out r.Score[i]); }
                 }
                 catch (Exception)
                 {

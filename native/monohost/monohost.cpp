@@ -1137,7 +1137,11 @@ static void* __cdecl HAsOnLot(void*, DWORD lotLo, DWORD, DWORD) { return lotLo ?
 static float __cdecl HAsSunrise() { return 6.5f; }
 static void* __cdecl HAsNameKey() { return (void*)(uintptr_t)(g_hostKeyMask ^ 0x5A5A5A5A); }
 static void* __cdecl HAsMoney(DWORD, DWORD) { return mt::g_asEmptyStr; }  // the tooltip stub's answer, so scores can match
-static double __cdecl HAsRand() { return 0.25; }
+// stands for MonoScriptHost: its script MT at +0xC30, initialised and drawn by the game's own code (0x4FA990 / 0x4FAA70,
+// docs/125 §2), so the per-unit streams of the reference and the worker run the real generator
+static u8 g_hostRngHost[0x1800];
+static u8* g_hostRngHostPtr = g_hostRngHost;
+static double __cdecl HAsRand() { return ((double(__fastcall*)(void*, void*))0x4FAA70)(g_hostRngHost + 0xC30, NULL); }
 static void* g_asHostTab[] = {
     (void*)HAsPos, (void*)"ScriptCore.Objects::Objects_GetPosition",
     (void*)HAsLotLoc, (void*)"ScriptCore.World::World_GetLotLocationImpl",
@@ -1178,11 +1182,13 @@ static int AsG2() {
     ((AddInternalCall)0xE82550)("MonoHostTest.AsIc::HostSetLotObjects", (const void*)HostSetLotObjects);
     ((AddInternalCall)0xE82550)("MonoHostTest.AsIc::HostSetNameKey", (const void*)HostSetNameKey);
     mt::g_asAudit = 5;
+    ((void(__fastcall*)(void*, void*, DWORD))0x4FA990)(g_hostRngHost + 0xC30, NULL, 12345);
+    mt::g_asHostPtr = &g_hostRngHostPtr;
     mt::AsInstallRun(NULL, true);
     mt::g_asMode = 1;  // R: reference on this thread, then the worker
     mt::MtTick();      // first Simulate entry: the AutShadowNative ICs register
     const int ver = I32(TA("Setup", 0, NULL));
-    if (!Check("AS-install", guards && k.descIcs == nIc && k.icRegistered == 14 && ver == 2 && p.workerState == 2,
+    if (!Check("AS-install", guards && k.descIcs == nIc && k.icRegistered == 15 && ver == 3 && p.workerState == 2,
                "guards %d (%ld descriptor ICs), AutShadowNative ICs %ld, Setup -> Version %d, worker state %ld", guards, k.descIcs,
                k.icRegistered, ver, p.workerState))
         return 160;
@@ -1224,7 +1230,7 @@ static int AsG2() {
         "overrun %ld, worker hits %ld misses %ld, learned %ld, audits %ld (S1 %ld), aborts %ld; %s\n", requests, rounds, ms, runs, a0, a1, a2,
         a3, a4, rng, other, a5, abandoned, mainPasses, mainBad, gcs, pushed, k.cutReq, k.cutMaxUs, k.refRuns, k.rngDraws, k.workRuns,
         k.workMaxUs, k.workExc, k.overrun, k.workerHits, k.workerMisses, k.learned, k.auditN, k.auditMis[0], k.abortTotal, err);
-    const int perRun = 50, rngPerRun = 8;  // objects 0, 7, ..., 49
+    const int perRun = 50, rngPerRun = 0;  // objects 0, 7, ..., 49 draw inside their RngUnit: no rng aborts (docs/125)
     Check("AS-G-A2", requests == warm + rounds && runs == rounds && a0 == rounds * (perRun - rngPerRun) && a1 + a2 + a3 == 0 &&
                          rng == rounds * rngPerRun && other == 0 && a5 == 0 && abandoned == 0 && errLen == 0 && mainBad == 0 &&
                          mainPasses >= rounds && gcs >= rounds && k.workExc == 0 && k.auditMis[0] == 0 && overruns == 0,
