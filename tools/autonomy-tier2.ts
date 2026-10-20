@@ -69,9 +69,17 @@ function closure(roots: number[], ownType?: string): Clo {
 
 // docs/121 classes for an IC outside the snapshot set, from its docs/62 row [inferred: scan verdicts, not hand-read].
 const WRITE_VERB = /::[A-Za-z]+_(Set|Add|Remove|Start|Stop|Save|Create|Destroy|Load|Play|Attach|Detach|Fire|Post|Push|Apply|Show|Hide|Enable|Disable|Reset|Clear|Update|Request|Trigger|Spawn|Release|Begin|End|Register|DeRegister)/;
+// docs/126 §4.1 [verified: native bodies read to depth 4, I-126-1]: answered from a snapshot row filled at the cut.
+const TIER2_ROW = new Set(['World_GetTerrainHeightImpl', 'World_GetTerrainSurfaceTypeImpl', 'World_GetTerrainTypeImpl', 'World_GetFloorSurfaceTypeImpl',
+  'World_HasFloorFeaturesImpl', 'World_HasFloorFeaturesWorldPosImpl', 'World_GetTilesWithFloorFeaturesImpl', 'World_IsCameraRoutableImpl', 'World_IsOnPlatformImpl',
+  'World_IsInPoolImpl', 'World_HasPoolImpl', 'World_GetPoolObjectIdForPoolBelowPositionImpl', 'World_GetPondAtPoint', 'World_GetPondInfo',
+  'World_FindPondRepresentativePositions', 'World_GetLotLocationAtFloorImpl', 'World_GetRoomIdImpl', 'World_GetInformationAboutRoomImpl',
+  'World_LotIsEntranceFromTargetPointImpl', 'World_LotGetDisplayLevelInfoImpl', 'World_GetWorldToHouseboatDisplayPositionImpl', 'Objects_GetForward',
+  'Objects_GetBoundingBox', 'Objects_IsValid', 'World_LightGetDimmerImpl', 'World_GetWorldFileName']);
 function icClass(name: string): string {
   const meth = name.slice(name.indexOf('::'));
   if (snap.has(meth)) return snap.get(meth)!;
+  if (TIER2_ROW.has(meth.slice(2))) return 'a-row';
   if (/::Random_/.test(name)) return 'b';
   // Hand overrides [inferred from docs/62 reads + docs/121 §2.7]: placement tests and road search walk footprints, the
   // quadtree and the routing planners (unbounded domain); the slot matrix uses the slot helper of GetPositionOfSlot;
@@ -163,8 +171,8 @@ for (const c of cands) {
   for (const f of r.own) { keys.push(f); blockers.push(`OWN_FIELD_WRITE ${f.replace(/^.*::/, '')}`); }
   for (const [n, cl] of newIcs) newIcCount.set(`${n}\t${cl}`, (newIcCount.get(`${n}\t${cl}`) ?? 0) + 1);
   const hooked = c.roots.every((i) => CUT.some((x) => ix.methods[i].k.startsWith(x)));
-  const verdict = hooked ? 'hooked' : blockers.length ? 'blocked' : newIcs.some(([, cl]) => cl === 'a' || cl === 'a-stub') ? 'new-rows' : 'ready';
-  const reason = hooked ? 'root is a worker hook site (docs/126 §3): the worker answers there' : blockers[0] ?? (verdict === 'new-rows' ? `new IC ${newIcs.find(([, cl]) => cl === 'a' || cl === 'a-stub')![0].replace(/^.*::/, '')}` : 'no IC or managed write outside the pilot');
+  const verdict = hooked ? 'hooked' : blockers.length ? 'blocked' : newIcs.some(([, cl]) => /^a/.test(cl)) ? 'new-rows' : 'ready';
+  const reason = hooked ? 'root is a worker hook site (docs/126 §3): the worker answers there' : blockers[0] ?? (verdict === 'new-rows' ? `new IC ${newIcs.find(([, cl]) => /^a/.test(cl))![0].replace(/^.*::/, '')}` : 'no IC or managed write outside the pilot');
   (tally[c.group] ??= {})[verdict] = (tally[c.group][verdict] ?? 0) + 1;
   out.push([c.group, c.rank, c.name, c.asm, c.samples, c.share, c.ctx, String(r.size), String(r.ics.size), newIcs.map(([n, cl]) => `${n.replace(/^.*::/, '')}:${cl}`).join(';'), [...new Set(abortB)].join(';'), blockers.slice(0, 6).join(';') + (blockers.length > 6 ? `;+${blockers.length - 6}` : ''), [...new Set(warm)].join(';'), verdict, reason, keys.length ? r.path(keys[0]) : ''].map(esc).join(','));
 }
