@@ -3378,3 +3378,39 @@ Selftest ok, including a new case: a replayed remove whose copy answers flat bou
 `snap-p4-long` BP + IP and `snap-p3b` IP on 0.35.14. Pass: no lot mismatch without a preceding "keeps leaves" or "forced" line; grid mismatches, if any, followed by the row lines and not repeated in the next version; INS time per 5 min well under 0.35.13's 17-41 s; fewer all-lot rebases, and the "clone run write with no lot" lines name the rest.
 
 **Effort (hours, Claude):** logs ~0.5, disassembly ~1, fixes and tests ~1, docs ~0.5: **~3 h**. Left: the runs (~40 min per BP + IP pair, ~20 min `snap-p3b`).
+
+### 22.18 P3 image cost in the cut (0.35.15, no counter change)
+
+Sources: `snap-p4-long` BP + IP on 0.35.13 (2026-10-20) and `snap-p3b` IP on 0.35.13, counter deltas from their `native.json`; our source; the selftest micro-benchmark below. Lane A of the stage-1 cost goal (cut + sim <= 5 ms/s per world): the image side only. The replay side (rebases, footprint copies, `RP_LOTS`) is separate work.
+
+#### 22.18.1 Where the image time went [split inferred from counters, per-op cost measured offline]
+
+BP 0.35.13: `spCutUs` 10.52 s in 600 s (17.5 ms/s, 12,206 cuts, 11,543 of them P4 cuts with a reader). Out of it: rebases 2.92 s, footprint copies 0.55 s, reader tile builds 1.16 s (22,649 tiles, 51 us/tile). That leaves 5.9 s (9.8 ms/s) for the world images: R rebuilt 484 times, bnm and grid 10,541 times each (86% of cuts), tune at every cut. IP: 14.37 s (23.9 ms/s, 8,234 cuts), rebases 6.5 s, copies 0.66 s, reader tiles 1.01 s; ~6.2 s (10.3 ms/s) for R (695), bnm and grid (7,867 each). `snap-p3b` IP gives the same per-build figure: ~0.5 ms per bnm + grid rebuild.
+
+Gtiles were already lazy (0.31.0): outside a reader cut a dirty tile is not built. With P4 on, nearly every cut has a reader, so lazy tiles barely help there.
+
+Selftest micro-benchmark (`TestSnapCost`, this machine, 0.35.15 build): FNV-1a over a 40 KB tile 38.6 us vs memcpy 0.8 us; over a 1 MB R 1,013 us vs memcpy 84 us; bnm 4,096 entries `qsort` 441 us vs radix 92 us; grid 800 rows full `qsort` 21 us vs sort-the-fresh-rows-and-merge 10 us. So the byte-serial FNV hash taken on every new image was ~75% of a live tile build (38.6 of 51 us), ~1 ms of each R rebuild and ~40 us of each grid image (IP grid image 44-46 KB, from the 0.35.13 grid mismatch lines). The bnm `qsort` with a comparator call per compare is the rest of the ~0.5 ms per bnm + grid rebuild, assuming a few thousand blocked nodes [inferred: the live entry count is not logged; the split line below measures it].
+
+#### 22.18.2 What changed (snap.cpp)
+
+1. **No image hash.** `SpImg` keeps no content hash; `SpImgNew` copies only. The audit and the tune compare use size + `memcmp` (`SpImgEq`). The hash was only a fast reject before the same `memcmp`. The fake-world test that checks an image stayed unchanged while held hashes it in the test (`SpHash` moved to `snap-fake.h`).
+2. **bnm radix sort.** `SpSortU64`: LSD radix, 8-bit digits, a digit that every key shares is skipped (bnm keys use 5 of 8). The order is the same as `qsort` + `SpCmpU64` (selftest compares on random sets, n = 0 to 40,000).
+3. **Grid merge.** An incremental grid build keeps the old image's rows of clean lots, which are already in order, and sorts only the dirty lots' live rows, then merges. A full build still sorts everything. The live grid walk is unchanged (it reads every record to pick the dirty lots' rows; no lot index exists).
+4. **Share equal images.** A rebuilt R or bnm image equal to the old one is dropped and the old one shared, so P4's `PcR` / `PcBnm` (keyed on the image pointer, worker side) skip their rebuild. Not the grid: P4's `PcGridCopy` copies live record bytes and polygon sets the image leaves out, and keys its recopy on a new grid image, so a grid image is never shared after a mark. Equal grid rebuilds are only counted.
+5. **Split log** (no counters): every 5 min, `snap cut split (... s, N cuts, X ms/s): R n (same) ms/s, bnm .., grid .., Gcore .., blend .., reader tiles n ms/s, lots (<strategy>) ms/s, rest ms/s`. "lots" is the strategy's begin (Lots=replay: `RpCut`, its rebases and copies) without the replay audit hashing; "rest" is lot-table walks, tune and version bookkeeping.
+
+Not done here: building dirty tiles on the worker under a shared hold, or skipping tiles no reader touches. Both change P4's reader (`p4clone.cpp`: `SpTilesAll` at the cut, `PcHighCost` reads every tile), and after change 1 the reader tile builds are ~13 us/tile [inferred] (~0.5 ms/s BP). Patching images per write from the hooks is not needed for the world images at these sizes.
+
+#### 22.18.3 Expected [inferred, I-94-474]
+
+From the 0.35.13 counts x the benchmark: reader tiles -1.5 ms/s BP (-1.3 IP), R -0.8 (-1.2), grid hash and sort -0.95 (-0.7), bnm sort and hash -4 to -7 ms/s per world if the blocked-node count is in the thousands. Images then ~1-3 ms/s per world, down from ~11.7 (BP, reader tiles included). The audit cost (test only) drops too: an audit hashed ~10 MB (Gcore, blend, R, 72 tiles). The cut's remaining cost is the replay side (rebases, copies).
+
+#### 22.18.4 Checks [offline]
+
+`build.cmd`: selftest ok (K1 203 cuts, 0 mismatches, incremental == full at each cut, so the grid merge equals a full sort; `TestSnapCost` sort equality and the benchmark). `steerro-test` on the game image ok: SNAP K1 97 cuts audit 0 mismatches, unsignalled writes found; LAZY 400 cuts 0 mismatches; K6 348 plans equal with copy == live at 26 reader cuts. No new hook site, no counter change.
+
+#### 22.18.5 Run
+
+Rerun `snap-p3b` IP and `snap-p4-long` BP + IP on 0.35.15 (or the merge with lane B's 0.35.16). Pass: G3 0 image mismatches; the "snap cut split" lines put R + bnm + grid + reader tiles at <= 3 ms/s per world; "same" counts show how often bnm/R marks changed nothing.
+
+**Effort (hours, Claude):** logs and counters ~0.5, code and benchmark ~1, docs ~0.3: **~2 h**. Left: the runs.

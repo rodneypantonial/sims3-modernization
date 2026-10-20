@@ -5990,6 +5990,58 @@ static void TestRouteSnap() {
 }
 
 // [RouteSnap] Enabled=1 (snap.cpp, docs/94 P3): K1/K2/K5 on the fake world (C rasteriser), the tile rule, the door channel
+// 0.35.15 (docs/94 §22.18): the cut's image build cost. SpSortU64 == qsort order; grid merge == full sort is K1's
+// "incremental == full rebuild" (SnapK1). Micro-benchmark of the parts the cut dropped or replaced, at live sizes: a 40 KB
+// tile and a 1 MB R hashed (FNV-1a, gone) vs copied, bnm sort qsort vs radix, grid 800 rows full qsort vs merge
+static double BenchUs(LARGE_INTEGER a, LARGE_INTEGER b) { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return (b.QuadPart - a.QuadPart) * 1e6 / f.QuadPart; }
+static void TestSnapCost() {
+    DWORD seed = 7;
+    auto rnd = [&]() { seed = seed * 1103515245 + 12345; return seed >> 8; };
+    static u64 a[40000], b[40000];
+    const DWORD ns[] = {0, 1, 2, 3, 100, 4096, 40000};
+    for (DWORD n : ns) {
+        for (DWORD i = 0; i < n; i++) a[i] = b[i] = ((u64)(rnd() % 3000 * 7919) << 32) | (rnd() & 0xFF);
+        qsort(b, n, 8, SpCmpU64);
+        SpSortU64(a, n);
+        assert(!n || !memcmp(a, b, n * 8));
+    }
+    LARGE_INTEGER t0, t1;
+    static u8 src[1 << 20], dst[1 << 20];
+    for (DWORD i = 0; i < sizeof(src); i++) src[i] = (u8)rnd();
+    volatile DWORD sink = 0;
+    double hTile, cTile, hR, cR, qs, rs, gq, gm;
+    QueryPerformanceCounter(&t0); for (int r = 0; r < 100; r++) sink += SpHash(src + r * 64, 40960); QueryPerformanceCounter(&t1); hTile = BenchUs(t0, t1) / 100;
+    QueryPerformanceCounter(&t0); for (int r = 0; r < 100; r++) { memcpy(dst, src + r * 64, 40960); sink += dst[r]; } QueryPerformanceCounter(&t1); cTile = BenchUs(t0, t1) / 100;
+    QueryPerformanceCounter(&t0); for (int r = 0; r < 10; r++) sink += SpHash(src, sizeof(src)); QueryPerformanceCounter(&t1); hR = BenchUs(t0, t1) / 10;
+    QueryPerformanceCounter(&t0); for (int r = 0; r < 10; r++) { memcpy(dst, src, sizeof(src)); sink += dst[r]; } QueryPerformanceCounter(&t1); cR = BenchUs(t0, t1) / 10;
+    const DWORD nb = 4096;
+    for (DWORD i = 0; i < nb; i++) a[i] = ((u64)(rnd() % 100000) << 32) | (rnd() & 0xFF);
+    QueryPerformanceCounter(&t0); for (int r = 0; r < 20; r++) { memcpy(b, a, nb * 8); qsort(b, nb, 8, SpCmpU64); } QueryPerformanceCounter(&t1); qs = BenchUs(t0, t1) / 20;
+    QueryPerformanceCounter(&t0); for (int r = 0; r < 20; r++) { memcpy(b, a, nb * 8); SpSortU64(b, nb); } QueryPerformanceCounter(&t1); rs = BenchUs(t0, t1) / 20;
+    // grid: 800 rows over 40 lots (IP image 45 KB = 820 rows), 4 dirty lots re-read per cut; the merge path through SpBuildGrid
+    // needs a live grid, so the two sorts are timed on the rows directly
+    const DWORD nr = 800;
+    static SpRow rows[nr], work[nr];
+    for (DWORD i = 0; i < nr; i++) { memset(&rows[i], 0, sizeof(SpRow)); rows[i].lotLo = rnd() % 40; rows[i].cell = rnd() % 64; rows[i].keyLo = rnd(); }
+    qsort(rows, nr, sizeof(SpRow), SpCmpRow);
+    QueryPerformanceCounter(&t0); for (int r = 0; r < 20; r++) { memcpy(work, rows, sizeof(rows)); qsort(work, nr, sizeof(SpRow), SpCmpRow); } QueryPerformanceCounter(&t1); gq = BenchUs(t0, t1) / 20;
+    QueryPerformanceCounter(&t0);
+    for (int r = 0; r < 20; r++) {  // as SpBuildGrid: the ~10% fresh rows sorted, then merged with the kept rows
+        DWORD nf = 0, nk = 0;
+        static SpRow fresh[nr], kept[nr];
+        for (DWORD i = 0; i < nr; i++) (rows[i].lotLo < 4 ? fresh[nf++] : kept[nk++]) = rows[i];
+        qsort(fresh, nf, sizeof(SpRow), SpCmpRow);
+        DWORD j = 0, o = 0;
+        for (DWORD i = 0; i < nk; i++) { for (; j < nf && SpCmpRow(&fresh[j], &kept[i]) < 0; j++) work[o++] = fresh[j]; work[o++] = kept[i]; }
+        while (j < nf) work[o++] = fresh[j++];
+        assert(o == nr && !memcmp(work, rows, sizeof(rows)));
+    }
+    QueryPerformanceCounter(&t1);
+    gm = BenchUs(t0, t1) / 20;
+    printf("snap cut cost: tile 40 KB hash %.1f us (copy %.1f), R 1 MB hash %.0f us (copy %.0f), bnm 4096 sort qsort %.0f us radix %.0f, "
+           "grid 800 rows sort %.0f us merge %.0f (%lu)\n", hTile, cTile, hR, cR, qs, rs, gq, gm, (DWORD)sink & 1);
+}
+
 static void TestSnapImages() {
     Ts3nCounters& k = ts3native_counters;
     static DWORD simTid;
@@ -8899,6 +8951,7 @@ int main() {
     TestPlanRepeat();
     TestRouteSnap();
     TestSnapImages();
+    TestSnapCost();
     TestRouteSnapP1b();
     TestSnapReplay();
     TestReplayLongRun();
