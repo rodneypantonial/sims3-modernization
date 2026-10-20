@@ -9585,6 +9585,59 @@ static void RfAuditAll() {  // every lot hashed at the next cut
     RfCut();
     g_rpAuditEvery = e, g_rpAuditLots = l;
 }
+// 0.35.25 (docs/94 §22.29): [RouteSnap] InsFreeInPlace. The same random replay (inserts, removes, replaced footprints, W3 / W4,
+// lot adds / removes) with the switch off and on: every-lot audits equal both ways, the clone ends with the same footprint
+// count, and with it on the old copies nothing holds are freed in place (no whole-clone repin scan). Plus a BP-size bench of
+// the scan an INS no longer pays (~74k clone footprints, as BP's clone map)
+static void TestInsFreeInPlace() {
+    Ts3nCounters& k = ts3native_counters;
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    LONG freed[2], retired[2], scans[2], fps[2];
+    for (int on = 0; on < 2; on++) {
+        g_rpInsFreeInPlace = on;
+        RfSetup(31);
+        RfCut();
+        const LONG mis0 = k.rpMis, dv0 = k.rpDiverge, fr0 = g_rpInsFreed, rt0 = g_rpInsRetired, rs0 = g_rpRepinScans;
+        for (int i = 1; i <= 8000; i++) {
+            RfStep();
+            if (i % 5 == 0) RfCut();
+            if (i % 400 == 0) RfAuditAll(), RfCut();
+        }
+        RfAuditAll();
+        RfCut();
+        freed[on] = g_rpInsFreed - fr0, retired[on] = g_rpInsRetired - rt0, scans[on] = g_rpRepinScans - rs0, fps[on] = k.rpFps;
+        assert(k.rpMis == mis0 && k.rpDiverge == dv0 && k.rpFaults == 0);
+        RfTeardown();
+        assert(g_rpBytes == 0 && k.rpFps == 0);
+    }
+    g_rpInsFreeInPlace = 0;
+    assert(freed[0] == 0 && freed[1] > 0 && scans[1] < scans[0] && freed[1] + retired[1] == retired[0] && fps[0] == fps[1]);
+    // the scan: RpRepin over a clone footprint table of BP size (top-level copies, none a child of the retired block)
+    const DWORD n = 74000;
+    u8* buf = (u8*)VirtualAlloc(NULL, n * 64, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    assert(buf);
+    RpClone c = {};
+    for (DWORD i = 0; i < n; i++) {
+        RpFpHdr* h = (RpFpHdr*)(buf + (size_t)((i * 40503u) % n) * 64);  // scattered, as heap blocks are
+        h->pad = 0;
+        assert(RpTabPut(c.fps, 0x10000000 + i * 16, (DWORD)(uintptr_t)((u8*)h + 16)));
+    }
+    u8 old[64] = {}, fresh[64] = {};
+    LARGE_INTEGER f, t0, t1;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t0);
+    for (int r = 0; r < 50; r++) RpRepin(&c, old + 16, fresh + 16);
+    QueryPerformanceCounter(&t1);
+    const double us = (t1.QuadPart - t0.QuadPart) * 1e6 / f.QuadPart / 50;
+    RpTabFree(c.fps);
+    VirtualFree(buf, 0, MEM_RELEASE);
+    printf("InsFreeInPlace: off retired %ld (repin scans %ld), on freed in place %ld + retired %ld (repin scans %ld); audits equal; "
+           "one repin scan over %lu clone footprints %.0f us\n", retired[0], scans[0], freed[1], retired[1], scans[1], n, us);
+    g_rtSimTidSlot = savedSim;
+}
 static void TestReplay03523() {
     Ts3nCounters& k = ts3native_counters;
     static DWORD simTid;
@@ -9838,6 +9891,7 @@ int main() {
     TestReplaySigMix();
     TestReplayQuiet();
     TestReplay03523();
+    TestInsFreeInPlace();
     TestRemPatch();
     TestCycles();
     TestReplayLongRun();

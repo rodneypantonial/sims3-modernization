@@ -2374,6 +2374,8 @@ static void RpFpRefreshIn(u8* o, u8* f) {
     if (!list) return;
     for (u8 *lo = *(u8**)(o + 0x24), *lf = *(u8**)(f + 0x24); lo != o + 0x24; lo = *(u8**)lo, lf = *(u8**)lf) RpFpRefreshIn(*(u8**)(lo + 8), *(u8**)(lf + 8));
 }
+static LONG g_rpInsFreeInPlace;              // [RouteSnap] InsFreeInPlace (0.35.25, default 0)
+static volatile LONG g_rpInsFreed, g_rpInsRetired;  // consumer / tests: old copies freed in place vs retired (log)
 static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
     DWORD* v = RpTabFind(c->fps, (DWORD)(uintptr_t)live);
     u8* old = v ? (u8*)(uintptr_t)*v : NULL;
@@ -2386,7 +2388,17 @@ static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
     }
     if (!fresh) return NULL;
     bool unify = old && RpFpRefs(old) > 0;
-    if (old) RpRetire(c, old, fresh);
+    // 0.35.25 (docs/94 §22.29, I-94-501): [RouteSnap] InsFreeInPlace=1 frees an old copy that nothing holds (no FME, no child
+    // pin: a moved footprint's REM then INS) here, as RpOldGc below would. Retiring it ran RpRepin (every clone footprint's
+    // header) and, through its own oldLive entry, RpUnify's table walks, for nothing: ~1.1-1.6 ms per INS under +0x918
+    if (old && !unify && g_rpInsFreeInPlace) {
+        RpKids(c->kids, old, false);
+        RpFpFree(old);
+        ts3native_counters.rpGcFreed++;
+        g_rpInsFreed++;
+        old = NULL;
+    }
+    if (old) RpRetire(c, old, fresh), g_rpInsRetired++;
     if (!RpTabPut(c->fps, (DWORD)(uintptr_t)live, (DWORD)(uintptr_t)fresh)) { RpFpFree(fresh); return NULL; }
     RpKids(c->kids, fresh, true);
     RpTab want = {};
@@ -3021,6 +3033,10 @@ static void RpTypeTime(DWORD type, LONG us) {
     Log("snap replay: consumer time under the routing lock by record, last %lu s:%s holds: wall %.2f ms/s, thread CPU (2.3 GHz nominal) "
         "%.2f cyc-ms/s", (DWORD)s, buf, (ts3native_counters.rpApplyUs - s_apUs0) / 1000.0 / s, CycMsPerS(g_cyApply - s_apCy0, s));
     s_apUs0 = ts3native_counters.rpApplyUs, s_apCy0 = g_cyApply;
+    static LONG s_fr0, s_rt0, s_rs0;  // 0.35.25: which INS / NOQ footprint path the time went to
+    Log("snap replay: old footprint copies at an insert, last %lu s: freed in place %ld, retired %ld (whole-clone repin scans %ld); "
+        "InsFreeInPlace=%ld", (DWORD)s, g_rpInsFreed - s_fr0, g_rpInsRetired - s_rt0, g_rpRepinScans - s_rs0, g_rpInsFreeInPlace);
+    s_fr0 = g_rpInsFreed, s_rt0 = g_rpInsRetired, s_rs0 = g_rpRepinScans;
     memset(g_rpTypeUs, 0, sizeof(g_rpTypeUs)), memset(g_rpTypeN, 0, sizeof(g_rpTypeN)), memset(g_rpTypeMax, 0, sizeof(g_rpTypeMax));
     g_rpTypeAt = now;
 }
@@ -3229,6 +3245,7 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpSigMs = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ReplaySigMs", 0, ini), 0, 2000);
     g_rpLotsUnlocked = GetPrivateProfileIntW(L"RouteSnap", L"LotsUnlocked", 0, ini) != 0;
     g_rpLazyKeep = GetPrivateProfileIntW(L"RouteSnap", L"LazyKeep", 0, ini) != 0;
+    g_rpInsFreeInPlace = GetPrivateProfileIntW(L"RouteSnap", L"InsFreeInPlace", 0, ini) != 0;
     g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!g_rpRing || !g_rpEvent) { Log("SKIP route snapshot replay: no ring"); return false; }
@@ -3240,7 +3257,8 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_spLot = &kSpLotReplay;
     g_rpOn = 1;
     k.rpReady = 1 | 4;
-    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld, ReplaySigMs=%lu, LotsUnlocked=%ld",
-        kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs, g_rpLazyKeep, g_rpSigMs, g_rpLotsUnlocked);
+    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld, ReplaySigMs=%lu, LotsUnlocked=%ld, InsFreeInPlace=%ld",
+        kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs, g_rpLazyKeep, g_rpSigMs, g_rpLotsUnlocked,
+        g_rpInsFreeInPlace);
     return true;
 }
