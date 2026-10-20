@@ -91,3 +91,47 @@ Read per job: `sync plan` lines (count, max and sum of ms, reasons, `capped`), t
 ## 6. Effort
 
 Built in ~3 h (agent, offline). Game runs: the A/B queue (14 jobs). If it passes: a second clean run before turning `FallbackAsync` on by default (crash rule: 2 clean runs); `SyncCapMs` needs a separate decision (it changes route results).
+
+## 7. The 3 AM stuck check in our own task (`stuckcheckasync`, added 2026-10-21)
+
+**Offline build only:** no game run. Ledger rows: docs/51 §199.
+
+### 7.1 Data
+
+freeze-fix-ab 2026-10-20 (`probe-out/queue/freeze-fix-ab-2026-10-20-*-ts3native.log`, 3 jobs had run): the biggest sync plan of the ON arm of BP play was **483 ms, reason `NoStart`**, script stack `... Route.PlanToPoint < LotManager.RunStuckCheckHelper.RunOrig` (the game's `RunStuckCheck` body behind our `stuckcheckbusy` hook). In the OFF arm the same site logged 286, 54 and 50 ms plans with reason **`Foreign`** [verified, logs: each `script stack` line follows its `sync plan` line].
+
+### 7.2 Calling context [verified, decompiled + call graph]
+
+- `RunStuckCheckHelper.Init` (called for every actor by the 3 AM venue cleanup alarm `LotManager.CleanUpLotsAndInventories`, `kVenueCleanupTime = 3`, and by the debug interaction) arms one `AlarmManager.Global` alarm per Sim, 20-60 sim-minutes later, `AlarmType.NeverPersisted`, not `YieldRequired`.
+- `AlarmManager.Global` is the world lot's alarm manager (`sWorldAlarmManager`); its only managed caller is `Lot.Simulate` (`managed-callgraph.ts callers`), the lot's task loop. A plain alarm callback runs inline in `AlarmManager.Simulate` (`YieldRequired` alarms get their own `AlarmOneShot` task instead).
+- So the check runs **inside the world lot's task**: `CheckYieldingContext` holds, the follower is not the current task, and ts3fixes sends the foreign START. That is why OFF logged `Foreign`. With `FallbackAsync=1` the plan goes to the worker and **the world lot task sleeps inside the alarm** (up to 10 plans per Sim, each a few ticks): every later world alarm and the world lot's own updates (door privacy, detail priority, reactions) wait for it [inferred from the code; EA only yields inside alarms that ask for it].
+- The 483 ms `NoStart` line does not fit that context: the same call site sent the foreign START in OFF, and ON started 99.9% of foreign STARTs (`route fallback: ... foreign 5920 started 5913`). `NoStart` there means ts3fixes did not send any START (`ForeignEligible` false: not live, travelling, world shutting down, `YieldingDisabled`) or `AsyncStart` returned before a reason (`asyncMode != 1` or not ready). Which one is open (I-199-3); the log line has no game-state field.
+
+### 7.3 The switch
+
+`stuckcheckasync` (tuning `kStuckCheckAsync`, default off; `mods/ts3fixes/src/FewerPlans.cs`):
+
+- The hooked `RunStuckCheck` (alarm context) first applies `stuckcheckbusy` as before, then, when the switch is on and the game is live (not travelling, not shutting down), queues `(helper, Sim)` and returns. The alarm ends at once.
+- One `OneShotFunctionTask` drains the queue (`SliceQueue`, FIFO = alarm order): for each entry it calls the game's own body (`RunOrig` on the same helper object, so the same stored position, attempt count, reset after attempt 3 or re-arm), then `Simulator.Sleep(0)` before the next: **one Sim per tick**. The plans inside come from our task, not the Sim's: foreign START, so `FallbackAsync=1` runs them on the worker and only our task sleeps. With `FallbackAsync=0` they stay synchronous, but one Sim per tick instead of every alarm due that tick.
+- Skipped (counted as dropped): the Sim was destroyed, the world is shutting down or travelling, or the body threw (the alarm's caller swallows exceptions too). A task killed by a world unload leaves entries behind; the next queue start drops them.
+- What can change: the check runs one or more ticks after its alarm instead of in it. The body reads `sim.LotCurrent`, `Household.ActiveHouseholdLot`, `sim.Position == mLocation` and the rabbit-hole posture at run time; a Sim that starts moving in those ticks is skipped where the alarm would have planned it (the reverse cannot happen). Re-armed alarms and resets happen correspondingly later; `RandomUtil` draws keep their order among stuck checks but interleave differently with other draws. Same 3 AM window, same decisions up to that delay [inferred; the A/B compares resets].
+- Counters (`patches`): [127] `stuckcheckasync_queued`, [128] `_run`, [129] `_dropped`, [130] `_maxdepth`, [131] `_maxwait_simsec`.
+- Selftest `node tools/selftest/slicequeue/run.ts`: FIFO, depth and wait gauges, a clock that went back, `Clear`, random model (`slicequeue selftest ok`). The task and hook are game code and only testable in game.
+
+### 7.4 The other managed callers in the logs
+
+From the same three logs (stack depth 8, so the frames end at the `Route` helper) and `managed-callgraph.ts callers` [verified for counts; context from names, inferred]:
+
+| Caller (logged) | Reasons logged | Callers in the script DLLs | Calling context | Move into a task? |
+|---|---|---|---|---|
+| `Route.PlanToSlot` | `M1Pending` (57-97 ms, OFF and ON), `Skipped` (56 ms) | 162 sites: interaction `Run` bodies (jigs, social jigs, bar brawl, sprinklers, wardrobes...), `RoutingComponent` / `SimRoutingComponent`, `RabbitHole`, `PoolPortalObject` | Sim's own interaction task or another Sim's (foreign): a START was sent, the reason proves it | **No gain.** They already run in a yielding task; the refusal is the world state (`M1Pending`: pending lot updates and the `+0x918` try was busy, `fbPendBusy`) or a skipped job. A retry START a tick later (caller sleeps, then asks again) would fit them; not built (needs a reason channel back to ts3fixes). |
+| `Route.PlanToPointRadialRange` | `M1Pending` (71-90 ms) | 184 sites: `Lot`, `SimQueue`, `RoutingComponent`, `Boat`, interaction `Run` bodies | same | **No gain**, same as above. |
+| `ViewObjects.RouteToObject` / `CreateRouteToObject` | `Los` (53-59 ms) | 10 + 4 sites: view, photograph, critique art, horoscope, ant farm, interior designer | interaction tasks | **No.** Line-of-sight routes stay on the sim thread by design (§1.4, I-105-3); only `SyncCapMs` applies. |
+| `LiteDriver.Simulate` | `Foreign` (OFF, 52-79 ms) | car driver task | foreign task | Already handled by `FallbackAsync=1` (no such line in ON). |
+| `Ts3Agent.Handlers.SimRouteTo` | `Foreign` | our test agent | agent call | Test harness only. |
+
+None of the logged callers is task-less, so nothing besides the stuck check has a context problem to fix; the remaining sync plans are refusals (`M1Pending`, `Los`). Behavioural risk of a retry design for `M1Pending`: the caller's plan result arrives a tick or two later (same class as every async plan since 0.5.0).
+
+### 7.5 Test (not run)
+
+Repro `stuck-check-3am` (`tools/harness/repros.json`): `test_env {hour: 4}` jumps the clock across 3:00 (`SimClock.AddOneHour`; due alarms then fire, [inferred]), so the game's own cleanup alarm arms the stuck checks; waits 240 s for them, then reads `patches`. No agent action forces a check directly; one would construct `RunStuckCheckHelper` through reflection with `loc = sim.Position` and call `Execute` (not built: the clock jump runs the real path). Queue `tools/harness/queues/stuckcheck-async.json`: `bp-sca-off` / `bp-sca-on`, both `FallbackAsync=1`, `LogFallbackStack=16` (deep enough to show the alarm or our task below the route funnel), ON with `profile.fixesOn: stuckcheckasync`; asi 0.36.7 (`game-copy/ts3native.asi.0368`), ts3fixes and ts3agent (switch list, counters) built from this commit. Pass: no crash, `fbActiveTrip` 0, watchdogs 0, `stuckcheckasync_run` > 0. Read: stuck-check sync-plan lines (fewer, shorter in ON; stacks end in `StuckCheckDrain`), `_maxwait_simsec` (a few sim-minutes at most), Sims reset by the check vs OFF. Effort: built in ~1.5 h (agent, offline); the queue is 2 jobs (~25 min of game time).

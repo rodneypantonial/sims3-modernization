@@ -39,6 +39,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSpatialCache value="False" />
     <kRoutableCache value="False" />
     <kStuckCheckBusy value="False" />
+    <kStuckCheckAsync value="False" />
     <kFastRefTable value="True" />
     <kCachedReflection value="False" />
     <kMotiveBarImageCache value="True" />

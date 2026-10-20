@@ -7901,5 +7901,37 @@
       }
     ],
     "expect": "no crash in FutureWorld; a crash at 0x6A81D6 (or 0x6A7CF0 / 0x6A7FF0 / 0x6A80E0 / 0x6A86F0 / 0x6A88B0) = repeat; compare with the portal trip"
+  },
+  {
+    "id": "stuck-check-3am",
+    "bug": "the game's 3 AM stuck check (LotManager.RunStuckCheckHelper) plans up to 10 routes per Sim that has not moved, inside a world-alarm callback: sync plans up to 483 ms in play (freeze-fix-ab 2026-10-20, script stack Route.PlanToPoint < RunStuckCheckHelper.RunOrig), or with [RouteAsync] FallbackAsync=1 the world lot task sleeping inside the alarm",
+    "fix": "ts3fixes stuckcheckasync (FewerPlans.cs, docs/134 §7): the check runs in our own task, one Sim per tick, its plans foreign-task async plans",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. No agent action forces the check; this jumps the clock across 3:00 so the game's own venue cleanup alarm (LotManager.CleanUpLotsAndInventories, kVenueCleanupTime 3) fires and arms one RunStuckCheckHelper alarm per actor, 20-60 sim-minutes later [verified, decompiled]. test_env hour uses SimClock.AddOneHour; that due alarms then fire at once is [inferred] (rare-fullmoon-werewolf note). A save already between 3:00 and 4:00 does not cross 3:00: pick another hour. Only Sims that have not moved by their alarm get plans (most are asleep in bed: stuckcheckbusy would skip those, keep it off here).",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock 4:xx, the 3 AM cleanup alarm has fired"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 240,
+        "note": "wait for the 20-60 sim-minute stuck-check alarms"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "stuckcheckasync_queued / _run / _dropped / _maxdepth / _maxwait_simsec (0 with the switch off)"
+      }
+    ],
+    "expect": "no crash; ts3native.log sync plan lines whose script stack has RunStuckCheckHelper.RunOrig: with the switch off the stack ends in the alarm (Lot.Simulate), with it on in Ts3Fixes.Fixes.StuckCheckDrain and none over LogFallbackMs unless refused (reason other than Foreign/NoStart); stuckcheckasync_run > 0, _dropped small"
   }
 ]
