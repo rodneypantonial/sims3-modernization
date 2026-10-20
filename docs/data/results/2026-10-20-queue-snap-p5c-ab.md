@@ -14,3 +14,8 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-snap-p5c-ab | 08:25 (16:25) | 11.8 | PASS | PASS: profile 10 min, seed 12345 (rng-compare.ts) | 0 | 2227.6/2018.5/1412.1 -> 2355.1/2278.6/1158.1 | asyncStarted +14931, asyncRefused +264, asyncCollected +14857, asyncDropped +2, asyncUs +91163468, asyncMaxUs +241706, asyncPumpUs +55998774, asyncPumpWaits +12687, asyncRefusedM1Pending +54, asyncSkipped +72, asyncBackoffs +22, asyncQueueFull +7, asyncQueueMax +6 | noise: high (other apps 16.9% of game CPUs); others on game CPUs 16.9%; clock avg/min 4214/4139 MHz; 0.35.25 (docs/94 §22.29): same settings as snap-p5c.json (InsFreeInPlace=1 LotsUnlocked=1 ReplaySigMs=250 LazyKeep=1) on game-copy/ts3native.asi.snapp5-03525; run only after snap-p5c.json passed on 0.35.25. docs/94 §22.22 G5 A/B (CLEAN NIGHT ONLY, 0.35.19, counters v72): snap-p5c.json's settings, - |
+
+## 2026-10-20T20:44 UTC, build 46767ab, jobs bp-snap-p5c-ab, ip-snap-p5c-ab
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
