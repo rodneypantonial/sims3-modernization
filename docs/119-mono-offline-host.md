@@ -1,0 +1,217 @@
+# 119. Mono offline host: startup map, IC surface and feasibility (M1)
+
+Step M1 of the Mono offload plan (docs/118: M0 = embedding-API glue map, M1 = this note, docs/120 = GC multi-thread verification). Question: what would a standalone host process, with no TS3W.exe game running, need in order to load the game's script assemblies in the same embedded Mono 1.2.3 runtime and run sim code paths, first the autonomy scoring entries of docs/75, for tests and record/replay?
+
+Static analysis only: Ghidra headless on a copy project (`game-copy/ghidra-mono-host`, copied from `game-copy/ghidra`), Steam `TS3W.exe` 1.67, image base `0x400000`; `tools/mono-host-ics.ts` (new) over the `managed-callgraph.ts` index; a read-only listing of the installed `Game` folder. The game was not run. Claim ids I-119-* are in docs/51 §141.
+
+Tags: **[verified]** = read in the disassembly or decompiler output, an xref or string scan, or tool output, for this note; **[inferred]** = Mono 1.2.3 source knowledge or reasoning, not confirmed instruction by instruction.
+
+## Summary
+
+- **Startup is one host method, `MonoScriptHost_Init` `0xD7E560`** (vtable `vt_MonoScriptHost` `0x108B690`, slot 4) [verified: only a data reference at `0x108B6A0`; it calls `mono_interp_init` at `0xD7E60C`]. docs/29 §4 said `0xD7E540`, vtable `0x108B818`, slot 0; that is a scalar deleting destructor. Corrected in docs/29.
+- **Every assembly, mscorlib included, comes from S3SA package resources, never from files.** Mono's `mono_image_open_full` `0xE84140` has one EA change: on an image-cache miss it calls EA's `0xD6FCB0` instead of opening the file. `0xD6FCB0` turns the path into a resource key and opens the S3SA resource through the resource manager and `mono_image_open_from_data` `0xE84860` (copy = 1) [verified calls; key derivation inferred]. The Steam install has no `lib\mono`, no `etc\mono` and no `mscorlib.dll` file [verified listing]. No EA assembly hook is installed (stock preload, search, postload and load hooks only) and the bundled-assembly table is never written [verified].
+- **Mono's allocator is EA's heap.** eglib `g_malloc` `0xD70A10` (102 call sites), `g_malloc0` `0xD70A30` (163) and `g_free` `0xD70A60` (656) call EA memory manager `0x4E69D0` / `0x4E51B0` [verified]. A host that maps TS3W.exe must start EA's heap first, or redirect these three functions.
+- **IC surface:** 1,758 EA bindings (docs/62) + 2 registered by `0xD7E560` itself + 4 by `mono_interp_init` + the stock Mono tables for mscorlib (329 runtime ICs referenced by mscorlib, System and System.Xml, docs/78). Offline class of the 1,758 EA bindings, by name rule plus the docs/62 verdict: **reads-world 653, static-data 403, writes-world 332, engine-only 265, managed-reentry 69, pure 36** (§2.2).
+- **The autonomy closure is small.** From the 12 docs/75 top-20 rows that resolve to methods (21 roots; their `share_of_scoring` values add to 0.81, with overlap, since base-path rows sit under definition rows), depth 12 reaches 2,743 methods and 108 IC bindings: 43 pure (all Mono runtime), 27 reads-world, 20 static-data, 12 engine-only, 5 managed-reentry, 1 writes-world. Depth 20: 5,985 methods, 309 bindings. Per-IC table: `docs/data/mono-host-ics.csv` [verified: tool output].
+- **Static constructors are mostly safe.** 45 of 9,840 game-assembly `.cctor`s reach an EA IC within 6 calls; almost all through `Localization.LocalizeString` (static-data), and only `Sims3.UI.UIManager` reaches engine init (`UIManager_InitUIHierarchyImpl`, `SetUICallbacks`) [verified: tool output, static closure].
+- **Verdict: feasible as "TS3W.exe as a library"** (map the exe into a 32-bit host at its own base `0x400000` and call its Mono by address), not as a rebuilt stock Mono. Effort: **M1 host ~6-12 h**, **M2 stubs for the autonomy set ~4-8 h** (§4); 0 game runs. The big risk is not the runtime but the managed world: an offline host has no Sims, lots or objects until M3 can build or restore them.
+
+## 1. Startup sequence in TS3W.exe
+
+### 1.1 Host object
+
+| Step | Address | What | Tag |
+|---|---|---|---|
+| Factory | `0x76B610` -> `0xD7F2B0` | creates the script host; `0xD7F2B0` calls the ctor | verified xrefs |
+| Ctor | `MonoScriptHost_ctor` `0xD7E010` | 0x17C8-byte host (docs/18, `[0x11EE514]`); allocates the image map (`Scripting/MonoScriptHost/Images`), method cache, enum cache, task maps, object maps (string names) | verified strings |
+| Services | `0xD77710` (no direct callers: table or vtable entry) | first `0xD75970` (builds `SignedAssemblyKeyHashSet`, 10 keys, plus `LoadImage` strings), then creates `TaskControlHost` `0xD839F0`, `SerializerHost` `0xD831C0`, `ReflectionHost` `0xD82B70` | verified calls and strings; role of the key set inferred (allowed assembly keys) |
+| Init | `MonoScriptHost_Init` `0xD7E560` | §1.2 | verified |
+
+### 1.2 `MonoScriptHost_Init` `0xD7E560`, in order
+
+Pointer convention: Init's `this` is host `+8` (it passes `this-8` to callbacks), so offsets below are from the host start.
+
+1. Debug variables: `Scripting` group and three commands (`Dump Mono task list`, `Enable task profiling`, `Scan for new scripts`) through DebugVarMan `0x5A00A0` [verified strings]. Not needed offline.
+2. `GC_enable_incremental` `0xE4E450` [verified call; docs/13].
+3. **`mono_interp_init("MonoEngine")` `0xE5A680`**, result = root domain at host `+0xACC`; Init returns 0 if it is NULL [verified]. Inside:
+   1. `g_set_prgname` `0xE46FF0`.
+   2. **Directories** `0xE66B00`: exe path from `GetModuleFileNameW`, two `dirname`s (`Game\Bin` -> `Game`), assembly root `<Game>\lib` (`[0x11F421C]`) and config dir `<Game>\lib\..\etc` via `mono_set_config_dir` `0xE9FE90`, which prefers `getenv("MONO_CFG_DIR")` [verified strings `\`, `lib`, `..`, `etc` and the getenv]. Neither directory exists in the Steam install [verified].
+   3. Trace flags, TLS slot `[0x11F4160]` (`TlsAlloc`), the RuntimeMethod section `0x11F4130` and hash `[0x11F4164]`, interpreter callbacks into `object.c` / `marshal.c` (`0xEA09F0`, `0xEA1470`, `0xEA09D0`, `0xEA09B0`, `0xEA18D0`, `0xE84FD0`, `0xE64B80`) [verified calls; roles per docs/29, docs/58].
+   4. **`mono_init_internal`** `0xE76910` -> `0xE75BF0` (`domain.c`): runtime version (the "runtime version supported by this application is unavailable" fallback path exists), **corlib** through `mono_assembly_load_corlib` `0xE68E10` ("mscorlib.dll" in the assemblies path, then `<root>\mono\<version>\mscorlib.dll`), then `mono_defaults` class lookups with asserts [verified strings and calls]. The file path is never read from disk: see §1.3.
+   5. `mono_icall_init` `0xE823F0`, then 4 interpreter ICs (`StackFrame::get_frame_info`, `StackTrace::get_trace`, `Mono.Runtime::mono_runtime_install_handlers`, `Delegate::CreateDelegate_internal`) and the JIT icall `mono_thread_interruption_checkpoint` [verified strings].
+   6. **`mono_runtime_init`** `0xE66240`: GC base init `0xE4E4C0` (docs/29: `GC_init`, registers the calling thread), stock assembly hooks: preload `0xE65A70` (normal and refonly, `0xE67380` / `0xE673D0`), search `0xE65AE0` (`0xE671D0` / `0xE67230`), postload search `0xE651E0` (`0xE67290` / `0xE672F0`), load `0xE65350` (`0xE67140`); `AppDomainSetup` / `AppDomain` objects, the cctor tables `0xEA07D0`, preallocated OutOfMemory / NullReference / StackOverflow exceptions, GCHandle roots `0xE78DA0` [verified]. Each hook installer has exactly one caller, `0xE66240`: EA adds no hook [verified xrefs].
+4. `[0x1234360]` set; a 0x1A0-byte block at host `+0xB84` [verified; role open].
+5. **ICs:** `ScriptCore.Simulator::MonoScriptHost_GetEnumSimpleName` and `...Hash` directly, then for each **service provider** in the list at host `+0x1608` (the services of §1.1 and the subsystem hosts), provider vfunc `+0x10` returns a zero-terminated `{function, name}` table that goes to `mono_add_internal_call` `0xE82550` [verified loop]. `0xE82550` has 7 call sites: 3 here, 4 in `mono_interp_init` [verified].
+6. **Assemblies** `0xD7DD10`: the resource manager (`0x4AFD20`, vfunc `+0x20`) lists keys of type **`0x073FAA07` (S3SA)**; two passes over the keys with a per-key check (vfunc `+0x44`, then `+0x0C`) decide the order [verified; meaning of the checks inferred: override or mod keys]. Each key goes to `0xD7C5A0`: look up the host image map (`+0xAD0`), else `0xD78760` opens the resource and calls `mono_image_open_from_data` `0xE84860`; if the image has no assembly yet, `mono_assembly_load_from_full` `0xE68290`. When the image named `SimIFace` loads, `Sims3.SimIFace.Simulator` is cached in `[0x1220F34]` [verified `_stricmp` and lookup]. Then `0xD79AF0` builds an `Assembly[]` and invokes the method at host `+0x1628` (`Simulator.SignalAssembliesLoaded`) if bound; on the first Init it is bound only after this step, so that call is for `Scan for new scripts` reloads [verified order; effect inferred].
+7. **Managed method handles** via `0xD7C660` (namespace, class, method; cached in the host method map): `ITask` `get_ExecuteType`, `set_ObjectId`, `Simulate`, `Stop`; `Simulator.SignalAssembliesLoaded`; `LoadSaveManager` `BindLoadedObject`, `DisposeLoadedObject`, `LoadObjectStack`, `SaveObject`, `SaveObjectStack`; `Simulator` `RefObj`, `DerefObj`; `ScriptProxy` `get_Target`, `Load`, `PostLoad`, `CreateLogic`; `IDisposable.Dispose` (host `+0x1618..+0x1658`) [verified strings]. Class `ScriptCore.ScriptProxy` is required: Init fails without it [verified].
+8. **Static fields the native side touches directly:** the address of `ScriptCore.Simulator.sSimTickCnt` and of `Sims3.Gameplay.Utilities.SimClock.sSimTickCnt` (class vtable static data + field offset) go to host `+0xC28` / `+0xC2C` [verified address arithmetic]; native code writes the tick there each sim step [inferred from the name; writer not traced].
+9. For each provider: vfunc `+0x0C` may name a ScriptCore class, which `0xD7DB80` instantiates (`mono_object_new` `0xEA36F0` plus its `.ctor()` through `mono_runtime_invoke` `0xEA1090`): managed service objects are constructed during Init [verified calls]; then provider vfunc `+0x04` [verified call; role open].
+10. A conditional subscription (`0x7D99D0` vs `0x7D99F0`, `0x599160` vfunc `+0x14` with `0x80000004`) [verified; role open].
+
+### 1.3 Where images come from
+
+| Path | Behaviour | Tag |
+|---|---|---|
+| `mono_assembly_open_full` `0xE68590` | stock: bundled-assembly check (`[0x1220FD4]`, `0xE67560`), then `mono_image_open_full` | verified |
+| bundled assemblies `[0x1220FD4]` | 3 reads (`0xE67560`, `0xE68590`), **no writer**: always empty | verified xrefs |
+| `mono_image_open_full` `0xE84140` | image hash by canonical name under `0x11F4380`; on a miss calls **EA `0xD6FCB0`** (also from `0xE84280`, the refonly twin) | verified |
+| EA `0xD6FCB0` | splits the path (`0x4F42B0`, `0x4ED980`), hashes the file name (`0x7CFE40` -> `0x4AEB90`), then `0xD79C60` on the global host: image map lookup, else `0xD78760` (resource manager open, `mono_image_open_from_data` `0xE84860`) | verified calls; key = name hash, inferred |
+| `machine.config` | Mono's config code calls EA `0xD6FC40` (one caller, `0xE77FDB`), which builds the path with EA's path service | verified |
+| S3SA resources | only in `Game\Bin` packages; exactly the 10 assemblies in `game-copy/assemblies` (mscorlib, System, System.Xml, SimIFace, ScriptCore, Sims3Metadata, UI, Sims3GameplaySystems, Sims3GameplayObjects, Sims3StoreObjects) | docs/17, docs/104 |
+| Domain | one root domain `"MonoEngine"`; no second domain created by EA code | verified for Init; other creators not searched |
+
+So the only image-loading glue an offline host must replace is `0xD6FCB0` (name -> bytes); everything above it is stock Mono.
+
+### 1.4 What the host must provide (M1 checklist)
+
+| Need | Game | Offline host |
+|---|---|---|
+| Runtime code | statically linked in TS3W.exe (`0xE45000`-`0xEC0000` range, docs/29) | map TS3W.exe (§3.2) |
+| CRT and EA heap | process start-up | run the exe's CRT init pieces and EA heap init, or redirect `0xD70A10` / `0xD70A30` / `0xD70A60` (plus any other EA glue docs/118 lists) to the host's heap |
+| Image open | `0xD6FCB0` -> S3SA | detour `0xD6FCB0` to a name -> file map over `game-copy/assemblies` (`tools/extract-assemblies.ts`) |
+| `machine.config` path | `0xD6FC40` | stub (empty or a host path) |
+| Runtime init | `mono_interp_init` `0xE5A680` | call it directly |
+| ICs | providers | `mono_add_internal_call` `0xE82550` with M2 stubs for all 1,760 names (default: fail loudly) |
+| Assemblies | `0xD7DD10` | `mono_image_open_from_data` + `mono_assembly_load_from_full` per file, or `mono_assembly_load` by name through the detour |
+| Host statics | `sSimTickCnt` pointers, service objects | write the tick ourselves; construct only the services the tested code calls |
+| Invoke | ITask / `mono_runtime_invoke` `0xEA1090` | `mono_runtime_invoke` on the test entry |
+
+## 2. Internal-call surface
+
+### 2.1 Registered ICs
+
+| Source | Count | Tag |
+|---|---|---|
+| EA binding table (providers) | 1,758 (1,729 + 29 SACS, docs/62) | docs/62 |
+| `MonoScriptHost_Init` direct | 2 (`GetEnumSimpleName`, `GetEnumSimpleHash`) | verified |
+| `mono_interp_init` | 4 + 1 JIT icall | verified |
+| Mono static tables (`0x10B4C68`, `0x10B4D28`, docs/58) | stock 1.2.3 corlib icalls; 329 referenced by the game's mscorlib, System, System.Xml (docs/78) | docs/78 |
+
+Some EA natives are declared twice in managed code (`ScriptCore.UTFConnectorSimulator`, `ScriptCore.UTFConnectorUIManager`, `Sims3.UI.LocalizedStringService` next to the `ScriptCore` types), so binding counts in the CSV can list one native twice; the CSV matches them to the `ScriptCore` row by method name [verified: tool join].
+
+### 2.2 Offline classes (whole EA table)
+
+Classes, for a host with no game running:
+
+| Class | Meaning | Host action |
+|---|---|---|
+| `pure` | Mono runtime IC, or EA SAFE with no sim state | runtime has it; EA ones reimplement trivially |
+| `static-data` | install or session data: localized strings, `EAText` number/money/time formatting, world name and type, product and pack queries, CAS outfit data, `DeviceConfig` reads, XML resources | record once per session (or read the packages) |
+| `reads-world` | reads sim or world state (objects, lots, rooms, routing, queries, RNG, time) | replay from a recording (M3) |
+| `writes-world` | changes sim or engine state (verb `Set/Add/Remove/Start/Stop/Create/Destroy/Load/...`, or a queued void command) | stub that records the call; fail if a test expects an effect |
+| `engine-only` | UI, camera, audio, visual effects, thumbnails, video, debug draw; `DeviceConfig` writes | no-op or fixed value |
+| `managed-reentry` | docs/62 UNSAFE: yields, running task id, synchronous managed callbacks (`World_FireEvent`, object registration) | the host's own scheduler shim |
+
+Counts over the 1,758 EA bindings (`node tools/mono-host-ics.ts --all`) [verified: tool output; class by rule, not by hand]:
+
+| Subsystem (IC class) | ICs | Offline classes |
+|---|---|---|
+| World | 372 | reads 208, writes 132, reentry 27, pure 3, engine 2 |
+| CASUtils | 205 | static 195, reentry 7, engine 3 |
+| SocialFeatures | 205 | reads 185, pure 12, writes 8 |
+| UIManager | 110 | engine 110 |
+| Route | 96 | writes 48, reads 47, reentry 1 |
+| GameUtils | 86 | static 79, reentry 7 |
+| UserToolUtils | 66 | static 62, reentry 4 |
+| RouteManager | 62 | writes 44, reads 15, reentry 2, pure 1 |
+| DownloadContent | 61 | reads 49, writes 7, pure 3, reentry 1, engine 1 |
+| CameraController | 44 | engine 44 |
+| OnlineFeatures | 39 | static 38, reentry 1 |
+| ThumbnailManager | 39 | engine 39 |
+| LookAtTask | 32 | writes 18, reads 14 |
+| SACS | 29 | reads 17, writes 10, reentry 2 |
+| Simulator | 29 | writes 12, reads 10, reentry 5, pure 1, static 1 |
+| StreamHost | 27 | reads 23, writes 3, pure 1 |
+| Audio | 25 | engine 25 |
+| Animation | 22 | writes 17, reads 5 |
+| DeviceConfig | 22 | static 16, engine 3, others 3 |
+| Objects | 21 | reads 12, writes 6, reentry 3 |
+| VisualEffect | 20 | engine 20 |
+| 23 smaller classes | 146 | mixed |
+| **Total** | **1,758** | reads 653, static 403, writes 332, engine 265, reentry 69, pure 36 |
+
+The rule reads docs/62's verdict for `engine-only` (MAIN) and `managed-reentry` (UNSAFE), and the method name for the rest, because docs/62's `writes` column also lists EA allocator and string-buffer globals (for example `EAText_GetMoneyString` "writes" `0x11CB920`), which are not world state [verified rows]. Hand-checking each autonomy-set IC is M2's first step.
+
+### 2.3 The autonomy closure
+
+Roots (`tools/mono-host-ics.ts`, from `docs/data/autonomy-entry-list.csv` ranks 1-20): base paths `Autonomy.CheckAvailability`, `InteractionDefinitionUtilities.CommonTests` / `SpecialCaseTests`, `Autonomy.CalculateScoreForObjectInteraction`, `GameObject.get_Parent`, `Autonomy.CalculateScoreAndAddToCandidates` (C2 self); definitions `MetaInteractionScoredByVenue`3` (plus `Lot` / `RabbitHole.HowMuchItWantsSimToCome`), `VisitCommunityLot`, `VisitLot`, `GoToGarden`, `Sim+CallPet` (own `Test` and `CalculateScore`). Rows 5 (316 unresolved candidates) and the 7 definitions with neither own `Test` nor `CalculateScore` add no roots; the tool does not walk base classes for them (shortcut, see the script). Edges as `managed-callgraph.ts closure` (call, resolved callvirt, declared virtual body, small interface sets, newobj; no delegates).
+
+| Depth | Methods | IC bindings | pure | static-data | reads-world | engine-only | managed-reentry | writes-world |
+|---|---|---|---|---|---|---|---|---|
+| 12 | 2,743 | 108 | 43 | 20 | 27 | 12 | 5 | 1 |
+| 20 | 5,985 | 309 | 65 | 72 | 57 | 68 | 10 | 37 |
+
+[verified: tool output; `min_depth` per row in the CSV]. Depth-12 highlights:
+
+- **reads-world (27):** object transform (`Objects_GetPosition`, `GetForward`, `GetTransform`), slots (`Slots_GetParentIdImpl`, `GetPositionOfSlotImpl`), queries (`Query_GetObjects`, `GetObjectsOnLot`, `CountObjectsOnLot`), world (`World_GetLotLocationImpl`, `GetRoomIdAtPosImpl`, `IsPositionOutsideImpl`, `HasAnyRoofOrFloorAbovePosImpl`, `GetDoorRoomsImpl`, `ObjectGetHiddenFlags`, lot names, sunrise/sunset, moon phase, sea level, `IsObjectOnScreenImpl`), `Simulator_GetTaskImpl`, `Simulator_GetTickCountImpl`, `Random_NextDoubleImpl` (docs/27 seed). This is the M3 recording list.
+- **managed-reentry (5):** `Simulator_AddObjectImpl` (depth 6), `Simulator_GetCurrentTaskImpl`, `World_CanSeeObjectImpl` (docs/62: UNSAFE) and the two `UTFConnectorSimulator` twins. The host's shim answers "no current task" and records `AddObject`.
+- **writes-world (1):** `WeatherControl_SetSettings` (depth 8). Deeper (13-20) the writes are `LookAt_*`, `SACS_Set*`, `Simulator_DestroyObjectImpl`, footprint and object-manager edits: paths that do things, not scoring, that a scoring test should never reach; a stub that fails loudly shows when one does.
+- **YIELD:** `Simulator_SleepImpl` first appears at depth 15 (docs/78 §4 found the same path through `Relationship` construction).
+
+## 3. Managed code that touches native state at startup
+
+### 3.1 Static constructors
+
+`node tools/mono-host-ics.ts --summary --cctors`: of 9,840 `.cctor`s in the game assemblies (mscorlib, System, System.Xml excluded), **45** reach an EA IC within 6 calls [verified: tool output]. By class (a cctor counts once per class): reads-world 34, static-data 33, writes-world 4, engine-only 2, managed-reentry 1.
+
+- **Localized strings** (most of the 45): interaction `.cctor`s that build a localized name (`Food`, `Sim+SpriteSocials`, `TravelUtil`, `StocksManager`, casino tables, ...) reach `LocalizedStringService_GetLocalizedStringByString`; through the localization helper the closure also reaches `World_GetWorldNameKey` and `OnlineFeaturesHost_GetPersonaName` (name substitution tokens). A string table stub (or recorded strings) covers them.
+- **UI:** `Sims3.UI.UIManager` reaches `UIManager_InitUIHierarchyImpl` and `SetUICallbacksImpl` (writes and managed callbacks). A host that never touches `UIManager` never runs it; if a scoring path touches it, the stub must be a no-op that returns success.
+- `BlueprintController`, `BuyController`: `Simulator_LoadXmlAsDocument` (static-data). `HouseboatUtils`: `NameGuidMapService_GetGuidByName`, product queries. `ElectroDanceSphere+Spin`: `Random_NextDoubleImpl`.
+
+A `.cctor` runs on first use of its type on whichever thread gets there first (docs/58), so the host runs into these only for types the tested code touches; an unexpected one shows as a call to a fail-loudly stub.
+
+### 3.2 Native-side startup state a bare host lacks
+
+- **Host statics:** `sSimTickCnt` pointers (§1.2 step 8) and the service objects of step 9 (`TaskControlHost`, `SerializerHost`, `ReflectionHost` and the subsystem hosts). Managed code reaches services through ICs, so a host that stubs the ICs does not need the native services [inferred].
+- **Per-class script bindings** `0xD9xxxx`-`0xE3xxxx` (docs/29 §4.2): they resolve managed class, method and field handles into native globals when the host binds script classes. They are native callers into managed code, not ICs; an offline host that only calls managed code does not need them [inferred].
+- **The managed world itself:** Sims, lots, objects, `SimClock`, `Autonomy` managers are built by the game's world and save load (`LoadSaveManager.LoadObjectStack` etc., bound in step 7). Nothing in the runtime start-up creates them. This is M3's problem and the main risk (§4.3).
+
+## 4. Feasibility verdict and effort
+
+### 4.1 Options
+
+| Option | What | Verdict |
+|---|---|---|
+| A. Rebuild stock Mono 1.2.3 | build the 2007 source, load the game's assemblies | **no**: EA changed this runtime (interpreter yield support, thunk table, image-open glue, dormant sections, docs/29, docs/58); the game's mscorlib must match the runtime's icall tables; the result would not be "the same runtime" for record/replay [inferred] |
+| B. TS3W.exe as a library | a 32-bit host built at a different base (for example `/BASE:0x30000000 /DYNAMICBASE:NO`) loads TS3W.exe at `0x400000`, never runs `WinMain`, and calls Mono by address | **yes, first choice** |
+| C. Headless TS3W | boot the real game with an ASI that stops after `MonoScriptHost_Init` and runs tests in-process | fallback if B's start-up fights back; needs the game boot (~1-2 min) per run, not a game session |
+
+Facts for B [verified unless marked]: TS3W.exe has relocations stripped (characteristics `0x123`, no `.reloc`), so it must sit at `0x400000`; sections `.text`, `.rdata`, `.data`, `.tls` (9 bytes), `.rsrc`, no SteamStub section; Large Address Aware set. `LoadLibraryExW` of the exe from a host whose own image is elsewhere should map it at its preferred base as `MEM_IMAGE` with imports resolved and no entry point call [inferred: standard loader behaviour for an EXE loaded as a DLL; first M1 test]. `MEM_IMAGE` matters for Boehm: its Win32 root scan walks image sections; a hand-mapped private copy would need explicit `GC_add_roots` for `.data` (docs/120 should confirm) [inferred].
+
+### 4.2 Effort (CLAUDE.md units: wall-clock for Claude with agents)
+
+| Step | Work | Estimate |
+|---|---|---|
+| M1.1 | host exe (C, MSVC x86), load TS3W.exe at `0x400000`, static TLS slot, the exe's CRT init pieces or redirects, EA heap init or `g_malloc`/`g_free` redirect | 2-5 h |
+| M1.2 | detours: `0xD6FCB0` (name -> bytes from `game-copy/assemblies`), `0xD6FC40` (config path); call `mono_interp_init("MonoEngine")`; load the 10 assemblies | 1.5-3 h |
+| M1.3 | register 1,760 default stubs (generated from `ic-safety.csv`, fail loudly with the name), invoke a pure managed method, then a `.cctor`-heavy type | 1.5-3 h |
+| M1.4 | selftest in `tools/selftest` style; doc update | 1 h |
+| **M1 total** | | **~6-12 h**, 0 game runs |
+| M2 | hand-check the depth-12 autonomy ICs (65 EA bindings: 20 static-data, 27 reads-world, 12 engine-only, 5 reentry, 1 write), write stubs and recording hooks (record side runs in ts3native, so its ABI must match M3) | **~4-8 h**, plus 1 short game run to record a first static-data set |
+| M2 deeper | depth 20 (247 EA bindings) | ~+6-10 h, only if M3/M4 need it |
+
+### 4.3 Risks
+
+1. **World state (largest):** scoring needs live managed objects. Options for M3: run the game's own load path in the host (needs most ICs as real implementations: not offline any more), restore a managed heap image (Boehm heap + statics: hard, address-bound), or build minimal managed objects from a recording with uninitialised-object construction. Unknown cost; decide in M3 before building more than M1.
+2. **Start-up dependencies of TS3W.exe code:** EA heap, CRT state (`_initterm` tables run arbitrary game constructors), `.tls` users; may pull in more EA systems than expected. Mitigation: redirect the allocator and run no CRT initialisers except the ones Mono needs; option C as fallback.
+3. **GC roots and threads** in a mapped exe (docs/120): the host thread must be the one that calls `GC_init` (`mono_interp_init` does) and stay the only managed thread.
+4. **Classification error:** the name rule may put a write in reads-world or the other way round; the fail-loudly default turns that into a visible stop, not a wrong answer.
+5. **Unresolved virtual calls** (9-35% per assembly, docs/78 §3): closures understate the IC set; the per-run stub log is the real list.
+6. **Version drift:** none for game data (Steam 1.67 only, memory "Steam only"); the host must refuse any other exe hash.
+
+## 5. Next step
+
+Build M1.1 first as the go/no-go: a host that loads TS3W.exe at `0x400000`, starts the heap, and gets `mono_interp_init` to return a domain with corlib loaded through the `0xD6FCB0` detour. If that works in the first ~3 h, continue M1.2-M1.4; if CRT or heap start-up pulls in too much, switch to option C. In parallel, M3 needs a design decision on how the managed world gets into the host (§4.3 risk 1).
+
+## 6. Tools and files
+
+- `tools/mono-host-ics.ts`: closure from the docs/75 rows, join with `ic-safety.csv`, offline class; `--all` (whole table by subsystem), `--cctors` (static constructors), `--depth`, `--top`. Needs the git-ignored `game-copy/analysis/callgraph/index.json` (`node tools/managed-callgraph.ts build`).
+- `docs/data/mono-host-ics.csv`: one row per IC binding reached at depth 20 (`min_depth` <= 12 is the core set): name, address, class, depth, docs/62 verdict and confidence, reason.
+- Regenerate: `node tools/mono-host-ics.ts --depth 20 --index <repo>/game-copy/analysis/callgraph/index.json > docs/data/mono-host-ics.csv`.
+
+## 7. Limits
+
+- Static only; the call order inside `0xD7DD10` and the provider vtable roles are read from one function each, not traced at run time.
+- `0xD6FCB0`'s key derivation (which hash, which group) was not decoded; the host does not need it (it maps names to files).
+- Closure counts depend on the docs/78 index (no argument or branch tracking, unresolved virtual calls followed to the declared body only).
+- The offline class is a rule, not a hand check (§2.2).

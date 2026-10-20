@@ -2039,3 +2039,18 @@ Same columns as §3. Sources: `snap-p4-long` BP on 0.35.14, the Steam 1.67 exe (
 | id | doc § | claim | how to test | repro | expected if true | rule | verdict |
 |---|---|---|---|---|---|---|---|
 | I-94-475 | 94 §22.19.2 | 0.35.14's 15k forced rebases came from the flat-bounds remove check firing on FMEs inserted flat (no `0x200`, no leaves on either side); W1 sets `0x200` only after a successful leaf insert | `snap-p4-long` BP on 0.35.16: rebased lots, `rpRebaseWhy[0]`, consumer LOTS time | `bp-snap-p4-long` | back near 0.35.13 (572 lots) | still high = another force source (P4 release counters stayed low) | cause verified (disassembly, counters, selftest); live result pending |
+
+## 141. Additions 2026-10-20 (docs/119: Mono offline host, M1)
+
+Same columns as §3. Sources: Ghidra headless on a copy project, `tools/mono-host-ics.ts`, a read-only listing of the installed `Game` folder. Nothing was run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-119-1 | 119 §1.2 | `mono_interp_init` is called from `MonoScriptHost_Init` `0xD7E560` (vtable `0x108B690` slot 4), not from `0xD7E540` (docs/29 §4 corrected) | read `0xD7E560`, xrefs of `0xE5A680` | static | one caller, `0xD7E60C` inside `0xD7E560` | another caller = docs/29 row | **verified** (static) |
+| I-119-2 | 119 §1.3 | Every assembly, mscorlib included, is opened through EA `0xD6FCB0` on a `mono_image_open_full` miss and served from S3SA resources; no assembly file is read from disk | count `0xD6FCB0` entries and `CreateFileW` on `*.dll` under `Game\lib` at boot (Frida or ts3native log, sim not needed) | boot to main menu | 10 hits (one per S3SA assembly), no file open of a Mono path | a file open = host must ship files | static: **verified** call chain; live: open |
+| I-119-3 | 119 §1.2 | EA installs no assembly preload, search or load hook, and the bundled-assembly table `[0x1220FD4]` is never written | xrefs of the hook installers and `0x1220FD4` | static | one caller each (`0xE66240`); no writer | a second installer = host must replicate it | **verified** (static) |
+| I-119-4 | 119 §1.4 | eglib `g_malloc`/`g_malloc0`/`g_free` (`0xD70A10`/`0xD70A30`/`0xD70A60`) go to EA's heap (`0x4E69D0`/`0x4E51B0`) | read the three bodies | static | each calls the EA heap | another path = docs/118 row | **verified** (static) |
+| I-119-5 | 119 §4.1 | `LoadLibraryExW` of TS3W.exe from a host based elsewhere maps it at `0x400000` as `MEM_IMAGE` with imports resolved, without running its entry point | M1.1 host | host start | `GetModuleHandle` base `0x400000`, `VirtualQuery` type `MEM_IMAGE`, import table filled | fails = manual mapper or option C | inferred; test in M1.1 |
+| I-119-6 | 119 §2.3 | The docs/75 top-20 roots (12 rows resolve) reach 108 IC bindings at depth 12 (65 EA) and 309 at depth 20 | `node tools/mono-host-ics.ts --summary` | offline | the same counts on the same index | a new index = rerun | **verified** (tool output; static closure limits) |
+| I-119-7 | 119 §3.1 | 45 of 9,840 game `.cctor`s reach an EA IC within 6 calls; only `Sims3.UI.UIManager` reaches engine init | `node tools/mono-host-ics.ts --summary --cctors` | offline | same list | host stub log shows another `.cctor` IC = add it | **verified** (tool output; static closure limits) |
+| I-119-8 | 119 §1.2 | Native code writes the sim tick into `ScriptCore.Simulator.sSimTickCnt` / `SimClock.sSimTickCnt` through host `+0xC28` / `+0xC2C` | xrefs of reads of host `+0xC28` / `+0xC2C` | static | a store per sim step | read only = host need not set it | inferred (address taken, writer not traced) |
