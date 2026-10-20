@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.6"
+#define TS3NATIVE_VERSION "0.36.7"
 
 typedef unsigned char u8;
 
@@ -2513,6 +2513,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "optsinit.cpp"
 #include "hitchattr.cpp"
 #include "worldimage.cpp"
+#include "crashreport.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2543,6 +2544,7 @@ static void Run(HMODULE self) {
     if (dot) *dot = 0;
     swprintf_s(ini, L"%s.ini", path);
     swprintf_s(log, L"%s.log", path);
+    CrPreLog(ini, log);  // [CrashReport]: the previous session's last lines, before the log is truncated
     g_log = CreateFileW(log, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 
     SYSTEMTIME st;
@@ -2556,6 +2558,7 @@ static void Run(HMODULE self) {
         Log("SKIP all: host is not TS3W.exe at 0x400000");
     } else {
         InstallXcptLog(ini);
+        InstallCrashReport(ini, log);
         ApplyGc(ini);
         bool cache = ApplyRouteCache(ini);
         bool worker = ApplyRouteWorker(ini);
@@ -2619,6 +2622,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
         DisableThreadLibraryCalls(inst);
         // Patch now: the ASI loader runs before the exe's entry point, so before GC_init (lazy, first GC use).
         Run(inst);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        CrCleanExit();
     }
     return TRUE;
 }

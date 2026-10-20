@@ -60,6 +60,17 @@ You need two downloads from the release page: **`ts3fixes.package`** and **`ts3n
 
 Close the game and delete what you added: `ts3fixes.package` from `Mods\Packages\`, and `ts3native.asi` and `ts3native.ini` from `Game\Bin` (plus `wininet.dll` if you added it only for this). Your saves are not changed by the install or the removal.
 
+### If the game crashes: sending a crash report
+
+This is **opt-in** and still being tested, so it is off in the release. Nothing is ever sent without you saying yes.
+
+1. **Switch it on:** in `Game\Bin\ts3native.ini`, under `[CrashReport]`, set `Enabled=1`.
+2. **Play as usual.** When the game crashes, the plugin writes a text file to `Documents\Electronic Arts\The Sims 3\ts3native-crashes\` (`crash-<date>-<time>-<n>.txt`). If the game just vanished without a report, the next start writes a `...-hard.txt` file instead. The file has the plugin version, which switches were on, where in the game's code it crashed, your package file names, the last lines of `ts3native.log`, and your CPU, RAM and Windows version. Your user name, your machine name and folder paths with your name in them are replaced by placeholders such as `<user>`. Open it in Notepad to see for yourself.
+3. **Send it (optional):** install [Node.js](https://nodejs.org/) 22.18 or newer, download [`tools/report-crash.ts`](https://github.com/rodneypantonial/sims3-modernization/blob/HEAD/tools/report-crash.ts) (or the whole repository), and run `node report-crash.ts` in a terminal. It shows each new report and **exactly** what would be sent, and asks first. If you have the [GitHub CLI](https://cli.github.com/) logged in (`gh auth login`), it adds your report to an existing issue for the same crash or opens a new one, as you. Otherwise it opens a prefilled GitHub page in your browser; check it and press **Submit new issue** (you need a free GitHub account). Answer `s` to never be asked about a report again.
+4. **Without the tool:** open a [crash report issue](https://github.com/rodneypantonial/sims3-modernization/issues/new?template=crash.yml), copy the `signature id:` line into the first box and paste the whole file into the report box.
+
+To switch it off again, set `Enabled=0`. The folder `ts3native-crashes` can be deleted at any time.
+
 ### Other mods
 
 If you use NRaas Overwatch and notice a half-second freeze about once per game day, turn off City Hall > NRaas > Overwatch > Settings > Clean up Inventory. That nightly job looks up the name of every inventory item; with it off, broken or orphaned inventory items are no longer removed. The setting is saved per save game.
