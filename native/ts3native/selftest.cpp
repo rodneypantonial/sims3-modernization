@@ -7320,12 +7320,12 @@ static void TestP4DeferStop() {
     t_snapRun = 1;
     g_p4Job.abort = -1;
     *(DWORD*)(q + 0x18) = 0x1234, *(DWORD*)(q + 0x1C) = 5;
-    g_p4Job.nDirty = 0, g_p4LazyKeep = 0;
+    g_p4Job.nDirty = 0, g_p4LazyKeep = 0, g_rpLazyKeep = 1;
     assert(DsTry(true, q) == kP4LazyCode && DsTry(false, q) == kP4LazyCode && g_dsCalls == 2);  // stopped before the original
     assert(k.pcDeferStop == stop0 + 2 && k.snCloneLazy == lazy0 + 2 && g_p4Job.abort == P4_AB_LAZY);
     // 0.35.21: a keep-stop (P4REL_LAZY at the release), the Q's lot in the run's dirty list once
     assert(g_p4LazyKeep == 1 && g_p4Job.nDirty == 1 && g_p4Job.dirty[0] == 0x500001234ull);
-    g_p4Job.nDirty = 0, g_p4LazyKeep = 0;
+    g_p4Job.nDirty = 0, g_p4LazyKeep = 0, g_rpLazyKeep = 0;
     *(LONG*)(q + 0x48) = 0;  // not iterated: the game writes only the clone Q (flush + apply), passes
     assert(DsTry(true, q) == 0 && DsTry(false, q) == 0 && g_dsCalls == 4 && k.pcDeferStop == stop0 + 2);
     t_snapRun = 0;
@@ -8193,6 +8193,7 @@ static void TestPcLazyKeep() {
     Ts3nCounters& k = ts3native_counters;
     const LONG mode = k.snP4Mode;
     k.snP4Mode = 1;
+    g_rpLazyKeep = 1;  // [RouteSnap] LazyKeep=1 (default off since 0.35.22)
     for (PcCut& h : g_pcCuts) h.pend = 0;
     g_rpHoldAt = 0;
     RfCut();
@@ -8212,6 +8213,10 @@ static void TestPcLazyKeep() {
     __try { SnEnter(18, slot); } __except (GetExceptionCode() == kP4LazyCode ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) { stopped = true; }
     assert(stopped && g_p4LazyKeep == 1 && g_p4Job.nDirty == 1 && g_p4Job.dirty[0] == A->key);
     g_p4Job.nDirty = 0, g_p4LazyKeep = 0, stopped = false;
+    g_rpLazyKeep = 0;  // LazyKeep=0 (the default since 0.35.22): the same stop discards as before 0.35.21
+    __try { SnEnter(18, slot); } __except (GetExceptionCode() == kP4LazyCode ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) { stopped = true; }
+    assert(stopped && !g_p4LazyKeep);
+    g_rpLazyKeep = 1, g_p4Job.nDirty = 0, stopped = false;
     slot[1] = (DWORD)A->key, slot[2] = (DWORD)(A->key >> 32);
     __try { SnEnter(21, slot); } __except (GetExceptionCode() == kP4LazyCode ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) { stopped = true; }
     assert(stopped && !g_p4LazyKeep);  // grid remove: not audited, the release still rebuilds
@@ -8260,6 +8265,48 @@ static void TestPcLazyKeep() {
     P4OnStart(&a);
     assert(a.p4Ver && PcAcquire(a.p4Ver, &ca) < 0);  // the clone answers again (no rebuild)
     PcRelease(&ca, 0, NULL, 0);
+    // (d) 0.35.22 (docs/94 §22.25): the BP 0.35.21 0419 crash shapes. With an A* object (a stand-in with the game's deleting
+    // destructor slot), a keep release drops it; the next acquire must re-point every clone Q's +0x28 from the freed object to
+    // the new one (0.35.21 left them on the freed one: the fault at 0x664396, then the EA heap). A cut made before a keep release
+    // (a parked or second-slot shadow's) is refused "stale" (0.35.21 let it read the half-written lot)
+    {
+        struct AsFake {
+            static void* __fastcall Ctor(void* self, void*) { static DWORD vt[4] = {(DWORD)(uintptr_t)&Dtor}; *(DWORD**)self = vt; return self; }
+            static void __fastcall Dtor(u8* self, void*, DWORD) { memset(self, 0xDD, 64); RfFreeP(self); }
+        };
+        const PcCtorFn savedCtor = g_pcAstarCtor;
+        g_pcAstarCtor = AsFake::Ctor;
+        const LONG odd0 = k.snPcOddQ, bd0 = k.p4BorrowDirty;
+        auto qsOn = [](const u8* as) {
+            int n = 0;
+            for (int i = 0; i < g_rpClone->nLots; i++)
+                for (int j = 0; j < g_rpClone->lots[i].nQ; j++)
+                    if (const u8* q = g_rpClone->lots[i].q[j]) { assert(RpP(q + 0x28) == as); n++; }
+            return n;
+        };
+        P4OnStart(&a);
+        assert(a.p4Ver && PcAcquire(a.p4Ver, &ca) < 0 && g_pcWork.astar);
+        const u8* a1 = g_pcWork.astar;
+        assert(qsOn(a1) > 0);
+        AsyncJob b2 = {};
+        b2.kind = 1;
+        P4OnStart(&b2);  // a second pending cut, made before the keep release below (as a parked shadow's)
+        const unsigned __int64 lotA = g_rpClone->lots[0].key;
+        PcRelease(&ca, P4REL_LAZY, &lotA, 1);
+        assert(!g_pcWork.astar && g_pcAstarDead == a1);
+        P4Clone cb2 = {};
+        assert(b2.p4Ver && PcAcquire(b2.p4Ver, &cb2) == P4_AB_MAT && g_pcAcqWhy == PS_STALE && k.p4BorrowDirty == bd0 + 1);
+        void* blocker = RfAlloc(0x9C90);  // the next A* object gets another address
+        RfCut();
+        P4OnStart(&a);
+        assert(a.p4Ver && PcAcquire(a.p4Ver, &ca) < 0 && g_pcWork.astar && g_pcWork.astar != a1);
+        assert(qsOn(g_pcWork.astar) > 0 && k.snPcOddQ == odd0 && !g_pcAstarDead);
+        PcRelease(&ca, 0, NULL, 0);
+        RfFreeP(blocker);
+        PcAstarDrop(g_pcWork);  // later tests run without an A* object
+        g_pcAstarDead = NULL;
+        g_pcAstarCtor = savedCtor;
+    }
     // (c)
     P4OnStart(&a);
     assert(a.p4Ver && PcAcquire(a.p4Ver, &ca) < 0);
@@ -8272,6 +8319,7 @@ static void TestPcLazyKeep() {
     RfCut();  // the mismatch rebuilds the clone
     RfCut();
     k.snP4Mode = mode;
+    g_rpLazyKeep = 0;
     printf("P4 0.35.21 lazy keep: ApplyLotUpdate / deferral stops name their lot and keep the clone, W6b and W3 name theirs; a keep "
            "release rebased the dirty lot and a pinned one (pin cleared), no rebuild, audits equal (%ld); a write outside the list is "
            "found by the audit\n", k.rpAudits - au0);
