@@ -86,7 +86,7 @@ struct Ts3nAutShadow {
 };
 extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {2};
 
-enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT };
+enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
 enum { AS_AB_ROW, AS_AB_POS, AS_AB_MEMO, AS_AB_RNG, AS_AB_SLOTPOS, AS_AB_ATTACH, AS_AB_QUERY, AS_AB_IC, AS_AB_SF,
        AS_AB_PRIVACY, AS_AB_ROOMCACHE, AS_AB_SIMSTALE, AS_AB_EXC, AS_AB_STOP, AS_AB_FMT, AS_AB_DESIREFN, AS_AB_PUNISH,
@@ -145,10 +145,12 @@ static const AsDesc kAsDesc[] = {
     AS_D("ScriptCore.LocalizedStringService::LocalizedStringService_GetLocalizedStringByString", AO_STUB, AK_REF, 1, 4, 0, AS_AB_REF),
     AS_D("Sims3.UI.LocalizedStringService::LocalizedStringService_GetLocalizedStringByString", AO_STUB, AK_REF, 1, 4, 0, AS_AB_REF),
     AS_D("ScriptCore.OnlineFeatures::OnlineFeaturesHost_GetPersonaName", AO_STUB, AK_REF, 0, 4, 0, AS_AB_REF),
-    AS_D("ScriptCore.Random::Random_NextDoubleImpl", AO_ABORT, AK_FP, 0, 8, 0, AS_AB_RNG),
-    AS_D("ScriptCore.Slots::Slots_GetPositionOfSlotImpl", AO_ABORT, AK_STRUCT, 5, 12, 0, AS_AB_SLOTPOS),
+    // docs/125: the RNG draws from per-unit streams; slot positions (handle, slot hash, age/gender/species, exit) and
+    // Query_GetObjects(Type) are learned keys re-asked at every cut through the game's body (AO_CUT: no event needed)
+    AS_D("ScriptCore.Random::Random_NextDoubleImpl", AO_RNG, AK_FP, 0, 8, 0, AS_AB_RNG),
+    AS_D("ScriptCore.Slots::Slots_GetPositionOfSlotImpl", AO_CUT, AK_STRUCT, 5, 12, 0, AS_AB_SLOTPOS),
     AS_D("ScriptCore.Slots::Slots_CanAttachToSlotImpl", AO_ABORT, AK_INT, 7, 4, 0, AS_AB_ATTACH),
-    AS_D("ScriptCore.Queries::Query_GetObjects", AO_ABORT, AK_ARRAY, 1, 4, 0, AS_AB_QUERY),
+    AS_D("ScriptCore.Queries::Query_GetObjects", AO_CUT, AK_ARRAY, 1, 4, 0, AS_AB_QUERY),
 };
 static const int AS_NDESC = sizeof(kAsDesc) / sizeof(kAsDesc[0]);
 
@@ -201,6 +203,7 @@ void AsResetAbort() { InterlockedExchange(&g_asAbortReason, -1); }
 
 // ---- answer tables ----
 static const int AS_CAP = 1024, AS_IDX = 2048, AS_POOL = 8192, AS_KEY = 8;
+static const LONG AS_QUERY_MAX = 256;  // Query_GetObjects answers kept up to this length (docs/125 §4)
 enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4, AE_STALE = 8 };
 struct AsEnt {
     WORD ic; u8 nKey; u8 flags;
@@ -348,6 +351,7 @@ static void AsRefresh(int idx, AsEnt& e, DWORD* pool, LONG* poolN) {
     if (d.kind == AK_ARRAY && r.lo) {  // MonoArray {vtable, sync, max_length, bounds, data at +16} [verified in monohost, docs/122 §14.4]
         const DWORD* arr = (const DWORD*)(uintptr_t)r.lo;
         const LONG len = (LONG)arr[2];
+        if (d.reason == AS_AB_QUERY && len > AS_QUERY_MAX) { e.flags |= AE_NOPAY; return; }  // world-wide type: abort query
         if (len < 0 || *poolN + 2 + len > AS_POOL) { e.flags |= AE_NOPAY; ts3native_autshadow.full++; return; }
         e.pay = *poolN, e.payN = 2 + len;
         pool[*poolN] = arr[0], pool[*poolN + 1] = (DWORD)len;
@@ -448,6 +452,8 @@ static void AsLearn(DWORD idx, const DWORD* key, int n) {
 void AsWorkerBegin() { InterlockedExchange(&g_asHeld, g_asPub); InterlockedExchange(&g_asStop, 0); }
 void AsWorkerEnd() { InterlockedExchange(&g_asHeld, -1); }
 
+static int AsRngWorker(DWORD idx, AsRet* r);  // autshadow-run.cpp (docs/125 §2)
+
 // returns 1 when the answer is on the x87 stack (r->f)
 static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
     Ts3nAutShadow& k = ts3native_autshadow;
@@ -459,6 +465,7 @@ static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
     if (g_asStop) { AsAbort(AS_AB_STOP, idx); return fp; }
     if (!d) { AsAbort(AS_AB_IC, idx); return fp; }
     if (d->owner == AO_ABORT) { AsAbort(d->reason, idx); return fp; }
+    if (d->owner == AO_RNG) return AsRngWorker(idx, r);
     if (d->owner == AO_STUB) {
         if (!g_asEmptyStr) AsAbort(AS_AB_REF, idx); else r->lo = (DWORD)(uintptr_t)g_asEmptyStr;
         return 0;
@@ -625,6 +632,7 @@ static bool AsSame(const AsDesc& d, const AsEnt& a, const DWORD* poolA, const As
 
 // add an object's parent entry when a learned key names an object we have no parent for (the dirty propagation needs it)
 static int g_asIcParent = -1;  // guard index of Slots_GetParentIdImpl
+static int g_asIcRng = -1;     // guard index of Random_NextDoubleImpl (the reference's draws, docs/125 §2)
 static void AsEnsureParent(AsU64 id) {
     const DWORD key[2] = {(DWORD)id, (DWORD)(id >> 32)};
     if (g_asIcParent >= 0 && AsFind(g_as->m, g_asIcParent, key, 2) < 0) AsInsert(g_asIcParent, key, 2, 0);
@@ -829,6 +837,7 @@ static int AsInstallGuards(DWORD* lo, DWORD* hi, DWORD imgLo, DWORD imgHi, DWORD
         if (chained) k.guardChained++;
         if (d) k.descIcs++;
         if (d == &kAsDesc[0]) g_asIcParent = idx;
+        if (d && d->owner == AO_RNG) g_asIcRng = idx;
     }
     if (k.guardSlots) k.ready |= 1;
     return k.guardSlots;

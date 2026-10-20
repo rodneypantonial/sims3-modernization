@@ -41,7 +41,37 @@ static AsU64 __cdecl AfLotLoc(float x, float, float z, DWORD* out, DWORD room) {
 }
 struct AsFakeStr { DWORD vt, sync; LONG len; wchar_t c[16]; };
 static char __cdecl AfOption(const AsFakeStr* s, DWORD* out) { *out = (DWORD)s->len * 3 + s->c[0]; return (char)(s->len & 1); }
-static double __cdecl AfRand() { return 0.25; }
+// fake MT (stands for 0x4FA990 / 0x4FAA70: same this-relative thiscall contract, a simpler generator)
+static void __fastcall AfMtInit(void* mt, void*, DWORD seed) {
+    DWORD* w = (DWORD*)mt;
+    w[0] = seed | 1, w[0x270] = (DWORD)(uintptr_t)mt, w[0x271] = 0x270;
+}
+static double __fastcall AfMtNext(void* mt, void*) {
+    DWORD* w = (DWORD*)mt;
+    w[0] = w[0] * 1664525u + 1013904223u;
+    return (w[0] >> 8) / 16777216.0;
+}
+static u8 g_afDet;
+static int g_afRandMt;  // T5: the fake body draws from the host MT as the game's does
+static double __cdecl AfRand() { return g_afRandMt ? AfMtNext(*g_asHostPtr + 0xC30, NULL) : 0.25; }
+// docs/125: slot position (handle, slot hash, age/gender/species, exit) and Query_GetObjects(Type), no change events
+static float g_afSlotBias;
+static float* __cdecl AfSlotPos(float* ret, DWORD lo, DWORD hi, DWORD slot, DWORD ags, DWORD exitSlot) {
+    AfWorld(AfFind(lo, hi), ret);
+    ret[1] += (float)(slot & 15) + (float)ags * 0.5f + g_afSlotBias + (exitSlot ? 100.0f : 0.0f);
+    return ret;
+}
+static DWORD* __cdecl AfQuery(DWORD type) {  // type 9: a world-wide type, 300 objects (over the keep cap)
+    const DWORD n = type == 9 ? 300 : 0;
+    if (g_afArenaAt + 4 + 64 + n > (1 << 16)) g_afArenaAt = 0;
+    DWORD* a = g_afArena + g_afArenaAt;
+    DWORD m = 0;
+    if (n) for (; m < n; m++) a[4 + m] = 0x900 + m;
+    else for (int i = 1; i <= 64; i++) if (g_afo[i].hidden == (type & 1)) a[4 + m++] = i;
+    a[0] = 0xB0000 + type, a[1] = 0, a[2] = m, a[3] = 0;
+    g_afArenaAt += 4 + m;
+    return a;
+}
 static float __cdecl AfTerrain(float x, float) { return x + 0.5f; }  // unlisted 'f'
 static float* __cdecl AfCamPos(float* ret) { ret[0] = ret[1] = ret[2] = 9; return ret; }  // unlisted 's'
 static DWORD __cdecl AfUnlisted(DWORD a) { return a + 1; }  // unlisted int
@@ -64,9 +94,13 @@ static void* g_asFakeTab[] = {
     (void*)AfUnlisted, (void*)"ScriptCore.Fake::Fake_UnlistedImpl",
     (void*)AfMoney, (void*)"ScriptCore.EAText::EAText_GetMoneyString",
     (void*)0x12345678, (void*)"ScriptCore.Fake::Fake_NotCode",  // fn outside .text: not a table entry
+    (void*)AfSlotPos, (void*)"ScriptCore.Slots::Slots_GetPositionOfSlotImpl",
+    (void*)AfQuery, (void*)"ScriptCore.Queries::Query_GetObjects",
     NULL, NULL};
 enum { AF_POS, AF_PARENT, AF_HIDDEN, AF_TOMB, AF_SUNRISE, AF_SEA, AF_COUNT, AF_ONLOT, AF_LOTLOC, AF_OPTION, AF_RAND,
-       AF_TERRAIN, AF_CAMPOS, AF_UNLISTED, AF_MONEY };
+       AF_TERRAIN, AF_CAMPOS, AF_UNLISTED, AF_MONEY, AF_NOTCODE, AF_SLOTPOS, AF_QUERY };
+typedef float*(__cdecl* AfSlotPosFn)(float*, DWORD, DWORD, DWORD, DWORD, DWORD);
+typedef DWORD*(__cdecl* AfQueryFn)(DWORD);
 static void* AfSlot(int i) { return g_asFakeTab[i * 2]; }
 
 static DWORD g_afNewArena[1 << 14];
@@ -175,6 +209,14 @@ static DWORD WINAPI AfWorker(void*) {
     AsResetAbort();
     // a-stub: the shared empty string
     assert(((void*(__cdecl*)(DWORD, DWORD))AfSlot(AF_MONEY))(1, 0) == g_asEmptyStr);
+    // docs/125: slot position and Query_GetObjects are learned keys: the first call misses (struct untouched, null array)
+    float sp[3] = {3, 3, 3};
+    assert(((AfSlotPosFn)AfSlot(AF_SLOTPOS))(sp, 3, 5, 2, 1, 0) == sp && sp[0] == 3 && AsAborted() == AS_AB_SLOTPOS);
+    AsResetAbort();
+    assert(!((AfQueryFn)AfSlot(AF_QUERY))(1) && AsAborted() == AS_AB_QUERY);
+    AsResetAbort();
+    assert(!((AfQueryFn)AfSlot(AF_QUERY))(9) && AsAborted() == AS_AB_QUERY);
+    AsResetAbort();
     // T4: F2 at the fake ParseFormatSpecifier: abort fmt, exception out, body not run
     void* exc = NULL;
     ((void(__cdecl*)(DWORD, void**))g_afFmtFn)(0, &exc);
@@ -189,6 +231,22 @@ static DWORD WINAPI AfWorker(void*) {
     return 0;
 }
 
+// docs/125: learned slot and query keys answer as the body does at the cut; a world-wide type over the cap aborts
+static DWORD WINAPI AfWorker2(void*) {
+    g_asWorkerTid = GetCurrentThreadId();
+    AsWorkerBegin();
+    float sp[3] = {0, 0, 0}, want[3];
+    assert(((AfSlotPosFn)AfSlot(AF_SLOTPOS))(sp, 3, 5, 2, 1, 0) == sp && !memcmp(sp, AfSlotPos(want, 3, 5, 2, 1, 0), 12));
+    const DWORD* q = ((AfQueryFn)AfSlot(AF_QUERY))(1);
+    const DWORD* f = AfQuery(1);
+    assert(q && q != f && q[0] == f[0] && q[2] == f[2] && f[2] > 0 && !memcmp(q + 4, f + 4, f[2] * 4));
+    assert(AsAborted() == -1);
+    assert(!((AfQueryFn)AfSlot(AF_QUERY))(9) && AsAborted() == AS_AB_QUERY);
+    AsResetAbort();
+    AsWorkerEnd();
+    return 0;
+}
+
 // ---- T5 (part 2, docs/122 §14): request -> cut -> reference (RNG restored) -> worker -> finish on the M5 worker of
 // TestMonoThreadM5 (its fakes: GC thread table, domain, tracking flag), plus overrun/stop, epoch drop, Mode 0, simstale,
 // the rooted ranges, the IC registration and the JSONL log. Methods are fake ids handled by AfT5Invoke.
@@ -197,6 +255,9 @@ static volatile LONG g_t5Block, g_t5WorkRuns, g_t5WorkStale, g_t5Finish, g_t5Las
 static int g_t5Ics, g_t5Roots;
 static u8 g_t5Host[0x1800];
 static u8* g_t5HostPtr = g_t5Host;
+static double g_t5R[4], g_t5W[3];  // docs/125: draws per unit in the reference and on the worker
+static volatile LONG g_t5WNoUnit;
+static double AfT5Draw() { return ((double(__cdecl*)())AfSlot(AF_RAND))(); }
 static void __cdecl AfT5AddIc(const char* name, const void*) { g_t5Ics += !strncmp(name, "Ts3Fixes.AutShadowNative::", 26); }
 static void __cdecl AfT5AddRoots(void* lo, void* hi) { g_t5Roots++; assert((u8*)hi - (u8*)lo >= (int)sizeof(DWORD) * AS_POOL); }
 static void* __cdecl AfT5Malloc(size_t n) { return calloc(1, n); }
@@ -216,6 +277,22 @@ static void* __cdecl AfT5Invoke(void* method, void*, void**, void** exc) {
                 assert(!AsIcIsWorker());
             }
             ((float*(__cdecl*)(float*, DWORD, DWORD))AfSlot(AF_POS))(pos, 5, 5);
+            if (g_afRandMt && (uintptr_t)method == 2) {  // units 3 then 1; unit 1 draws once more (a tooltip-only draw)
+                AsIcRngUnit(3);
+                g_t5R[0] = AfT5Draw(), g_t5R[1] = AfT5Draw();
+                AsIcRngUnit(1);
+                g_t5R[2] = AfT5Draw(), g_t5R[3] = AfT5Draw();
+            } else if (g_afRandMt) {  // worker: a draw outside any unit aborts; then units in the other order
+                AsIcResetAbort();
+                AfT5Draw();
+                if (AsIcAborted() == AS_AB_RNG) InterlockedIncrement(&g_t5WNoUnit);
+                AsIcResetAbort();
+                AsIcRngUnit(1);
+                g_t5W[2] = AfT5Draw();
+                AsIcRngUnit(3);
+                g_t5W[0] = AfT5Draw(), g_t5W[1] = AfT5Draw();
+                assert(AsIcAborted() == -1);
+            }
             if ((uintptr_t)method == 3) {
                 AsIcResetAbort();
                 float p7[3];
@@ -239,11 +316,12 @@ static void TestAutShadowRun() {
     Ts3nAutShadow& k = ts3native_autshadow;
     Ts3nMtProbe& m = ts3native_mtprobe;
     g_asAddIc = AfT5AddIc, g_asAddRoots = AfT5AddRoots, g_asGcMalloc = AfT5Malloc, g_asHostPtr = &g_t5HostPtr;
+    g_asMtInit = AfMtInit, g_asMtNext = AfMtNext, g_asDetFlag = &g_afDet;
     AsInstallRun(NULL, true);
     assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeave && g_mtJobHook == AsJobHook && g_asMode == 0);
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
-    assert(g_t5Ics == 14 && k.icRegistered == 14 && AsIcVersion() == 2 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    assert(g_t5Ics == 15 && k.icRegistered == 15 && AsIcVersion() == 3 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
     assert(!AsIcBegin());
     AsIcSetMethods((void*)1, (void*)2, (void*)3);
     const DWORD emptyStr[4] = {0x51, 0, 0, 0};
@@ -255,7 +333,7 @@ static void TestAutShadowRun() {
     g_mtInvoke = AfT5Invoke;
     AfT5Request(40);
     AsSimLeave();
-    assert(g_t5Ics == 14 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
+    assert(g_t5Ics == 15 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
     assert(k.cutReq == 1 && k.refRuns == 0 && k.noWorker == 1 && g_t5Finish == 1 && g_t5Last == AS_LAST_NOWORKER && g_asRun == AS_RUN_IDLE);
 
     // Mode 1 on the M5 worker
@@ -265,12 +343,22 @@ static void TestAutShadowRun() {
     MtWaitFor(&m.workerState, 2);
     g_asMode = 1;
     assert(AsIcConfig(4) == 1);
+    g_afRandMt = 1;
     AfT5Request(41);
     const u8 rng7 = g_t5Host[0xC30 + 7];
     AsSimLeave();  // cut, reference (sim thread), worker submitted
     assert(k.refRuns == 1 && k.rngDraws == 1 && g_t5Host[0xC30 + 7] == rng7 && k.workRuns == 1 && g_asRun == AS_RUN_WINDOW);
+    assert(g_asOrig[AF_RAND] == (void*)AfRand && !g_asInRef && g_asRngSeedV[g_asPub]);
     MtWaitFor(&g_mtBusy, 0);
     assert(g_t5WorkRuns == 1 && g_t5WorkStale == 1 && !memcmp(g_t5RefPos, g_t5WorkPos, 12) && g_asHeld == -1);
+    // docs/125: per-unit draws equal in the reference and on the worker, in any unit order, with an extra draw in one unit
+    assert(g_t5WNoUnit == 1 && !memcmp(g_t5R, g_t5W, sizeof(g_t5W)) && g_t5R[0] != g_t5R[1] && g_t5R[0] != g_t5R[2]);
+    {
+        AsRet rr = {0, 0, 0};
+        g_asHeld = g_asPub, g_asRngUnitW = 0, g_asRngLiveW = false, g_afDet = 1;  // `Deterministic` on: 0.5, no MT use
+        assert(AsRngWorker(AF_RAND, &rr) == 1 && rr.f == 0.5 && !g_asRngLiveW);
+        g_asHeld = -1, g_afDet = 0;
+    }
     AsSimEnter();  // window closes, the job had ended: no overrun
     assert(k.overrun == 0 && g_asRun == AS_RUN_WAIT && k.windowUs >= 0);
     AsSimLeave();  // finish
@@ -342,7 +430,7 @@ static void TestAutShadowRun() {
     DWORD* arr = (DWORD*)AsNewArrayGc(0xA0001, 3);
     assert(arr && arr[0] == 0xA0001 && arr[2] == 3 && arr[4] == 0 && arr[6] == 0);
     free(arr);
-    g_mtOnEnter = NULL, g_mtOnLeave = NULL, g_mtJobHook = NULL, g_asMode = -1, g_asWorkerTid = 0;
+    g_mtOnEnter = NULL, g_mtOnLeave = NULL, g_mtJobHook = NULL, g_asMode = -1, g_asWorkerTid = 0, g_afRandMt = 0;
     printf("autshadow run: %ld requests, %ld cuts for them, %ld reference runs (%ld RNG restores), %ld worker runs, %ld overrun, %ld epoch drop\n",
            k.req, k.cutReq, k.refRuns, k.rngDraws, k.workRuns, k.overrun, k.epochDrops);
 }
@@ -363,8 +451,8 @@ static void TestAutShadow() {
         if (sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) textLo = (DWORD)(uintptr_t)base + sec[i].VirtualAddress, textHi = textLo + sec[i].Misc.VirtualSize;
     const DWORD imgLo = (DWORD)(uintptr_t)base, imgHi = imgLo + nt->OptionalHeader.SizeOfImage;
     const int nTab = (int)(sizeof(g_asFakeTab) / sizeof(g_asFakeTab[0]));
-    assert(AsInstallGuards((DWORD*)g_asFakeTab, (DWORD*)g_asFakeTab + nTab, imgLo, imgHi, textLo, textHi, true) == 15);
-    assert(k.descIcs == 12 && g_asIcParent == 1 && (k.ready & 1) && g_asFakeTab[30] == (void*)0x12345678);
+    assert(AsInstallGuards((DWORD*)g_asFakeTab, (DWORD*)g_asFakeTab + nTab, imgLo, imgHi, textLo, textHi, true) == 17);
+    assert(k.descIcs == 14 && g_asIcParent == 1 && g_asIcRng == AF_RAND && (k.ready & 1) && g_asFakeTab[30] == (void*)0x12345678);
     assert(g_asOrig[AF_POS] == (void*)AfPos && g_asKind[AF_SUNRISE] == 'f' && g_asKind[AF_CAMPOS] == 's');
     g_afFmtFn = (u8*)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     memcpy(g_afFmtFn, g_afFmt, 16);
@@ -419,9 +507,21 @@ static void TestAutShadow() {
     // the worker's misses come back as learned keys at the next cut, then answer
     const LONG learned0 = k.learned;
     AsCut();
-    assert(k.learned == learned0 + 2);  // row 5:40 (Objects_GetPosition) and list (3, lot 2, flags 1)
+    assert(k.learned == learned0 + 5);  // row 5:40 (Objects_GetPosition), list (3, lot 2, flags 1), slot, query 1 and 9
     const DWORD rk[2] = {40, 5};
     assert(AsFind(g_as->v[g_asPub], AF_POS, rk, 2) >= 0 && AsFind(g_as->v[g_asPub], AF_PARENT, rk, 2) >= 0);  // + its parent entry
+    // docs/125: the slot and query keys answer from this cut on and follow changes that fire no event (AO_CUT)
+    for (int round = 0; round < 2; round++) {
+        th = CreateThread(NULL, 0, AfWorker2, NULL, 0, NULL);
+        assert(th && WaitForSingleObject(th, 10000) == WAIT_OBJECT_0);
+        CloseHandle(th);
+        g_asWorkerTid = 0;
+        g_afSlotBias += 2.0f;  // no event
+        g_afo[2].hidden ^= 1;
+        AsObjEvDirty(&g_afo[2], NULL);
+        AsCut();
+        assert(k.auditMis[0] == 0);
+    }
 
     // T2: incremental snapshot vs full rebuild on random event sequences (invariant S-A), seeds 1-4 x 3,000 steps
     for (DWORD seed = 1; seed <= 4; seed++) {
