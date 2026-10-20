@@ -3931,6 +3931,228 @@ static void TestDiscourageDX() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- design G standalone ([Discourage] DestroyPark, counters v77; p5c.cpp P5cPark / P5cFlush outside a P5c window; docs/88
+// §10): fake objects with the game's layout where the park reads it (count +4). The fake release frees (poisons the canary,
+// logs the order) when the count reaches 0, as 0x7460F0's deleting destructor would; GDestroy is DestroyById's net effect
+// (hash erase, count -1). The run against the game's own DestroyById / FindById / release with a job thread is steerro-test
+// section DG. ---
+static const int kGObjs = 8;
+static u8 g_gObj[kGObjs][0x20];
+static bool g_gInHash[kGObjs];
+static char g_gFreeLog[640];
+static int g_gFreeN, g_gRelCalls;
+static DWORD g_gFreeTid;
+static int GIdx(const void* o) { for (int i = 0; i < kGObjs; i++) if (o == g_gObj[i]) return i; return -1; }
+static LONG& GCount(int i) { return *(LONG*)(g_gObj[i] + 4); }
+static DWORD& GCanary(int i) { return *(DWORD*)(g_gObj[i] + 0x18); }
+static void* __cdecl GSvc() { return g_gObj; }
+static u8 __fastcall GFindRef(void* svc, void*, DWORD lo, DWORD hi, void** out) {  // 0x9395A0's convention
+    assert(svc == (void*)g_gObj && hi == 0);
+    const int i = (int)lo - 0x100;
+    if (i < 0 || i >= kGObjs || !g_gInHash[i]) return 0;
+    InterlockedIncrement(&GCount(i));
+    *out = g_gObj[i];
+    return 1;
+}
+static void GDrop(int i) {
+    assert(GCount(i) > 0);
+    if (InterlockedDecrement(&GCount(i)) == 0) {
+        GCanary(i) = 0xDDDDDDDD;
+        g_gFreeLog[g_gFreeN++] = (char)('A' + i);
+        g_gFreeTid = GetCurrentThreadId();
+    }
+}
+static void __fastcall GRelease(void** pp, void*) { g_gRelCalls++; GDrop(GIdx(*pp)); }
+static void GDestroy(int i) { assert(g_gInHash[i]); g_gInHash[i] = false; GDrop(i); }
+static void GNew(int i) { GCount(i) = 1; *(DWORD*)(g_gObj[i] + 8) = 0x100 + i; GCanary(i) = 0xC0FFEE00 + i; g_gInHash[i] = true; }
+static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
+
+static void TestDestroyPark() {
+    static_assert(offsetof(Ts3nCounters, dpReady) == 0x3174 && offsetof(Ts3nCounters, dpMode) == 0x3178 &&
+                  offsetof(Ts3nCounters, dpParked) == 0x317C && offsetof(Ts3nCounters, dpKeptWait) == 0x3180 &&
+                  sizeof(Ts3nCounters) == 3169 * 4, "v77 layout (this branch; behind v74-v76 at the merge)");
+    Ts3nCounters& k = ts3native_counters;
+    k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
+    k.vfRtDestroyWaitUs = 0;
+    const DWORD me = GetCurrentThreadId();
+    static DWORD simTid;
+    simTid = me;
+    const DWORD* const savedSim = g_rtSimTidSlot;
+    g_rtSimTidSlot = &simTid;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    const SvcFn savedSvc = g_objSvc;
+    const FindRefFn savedFind = g_findRef;
+    const ReleaseFn savedRel = g_objRelease;
+    const DWORD savedWorker = g_workerTid;
+    g_objSvc = GSvc, g_findRef = GFindRef, g_objRelease = GRelease;
+    k.rtReady = RT_ALL;
+    k.rgEnforce = 1;
+    k.rgOwnerTid = 0;
+    k.rtClosing = 0;
+    g_workerTid = me + 7;
+    g_async.owner = me;
+    g_rgLock = NULL;
+    g_discCount = 0;
+    g_p5cJob = 0, g_p5bWin = 0;  // no P5c window: the standalone path only
+    assert(g_p5cGyN == 0);
+    for (int i = 0; i < kGObjs; i++) GNew(i);
+    DWORD stack[24] = {};
+    auto reset = [&] { t_rg.n = 0; t_rg.readers = 0; g_rgOffSimOpen = 0; };
+    // RT_DESTROY through the stub's view: slot[1] / slot[2] = the id; the destroy itself (GDestroy) runs after the stub
+    auto destroy = [&](DWORD id) {
+        stack[20] = 0x777;
+        stack[21] = id;
+        stack[22] = 0;
+        RtEnter(7, &stack[20]);
+        assert(RgLeave() == 0x777 && g_rgOffSimOpen == 0);
+    };
+    const LONG parked0 = k.p5cParked, flushed0 = k.p5cFlushed, refused0 = k.p5cFlushRefused, low0 = k.p5cCountLow;
+
+    // 0. not installed / switch off: no park, today's path (a destroy with no job, so the stub does not wait)
+    g_async.state = A_RUNNING;
+    assert(!P5cPark(0x100, 0) && k.dpKeptWait == 0);  // dpReady 0: the probe's switch alone does not arm it
+    k.dpMode = 1;
+    assert(!P5cPark(0x100, 0));
+    k.dpReady = 1, k.dpMode = 0;
+    assert(!P5cPark(0x100, 0) && g_p5cGyN == 0);
+    k.dpMode = 1;
+
+    // 1. destroy during a job: a job uses A (raw pointer, FindById) and B (its own reference) across their destroys
+    u8* const jobA = g_gObj[0];
+    u8* const jobB = g_gObj[1];
+    InterlockedIncrement(&GCount(1));  // the job's lock inc on B (the 0x643010 pattern)
+    destroy(0x100);
+    GDestroy(0);
+    destroy(0x101);
+    GDestroy(1);
+    assert(g_async.state == A_RUNNING && k.vfRtDestroyWaitUs == 0 && k.dpParked == 2 && g_p5cGyN == 2);
+    assert(k.p5cParked == parked0 + 2 && k.p5cFlushRefused == refused0 + 2);  // the stub's own flush refused in the job
+    assert(GCount(0) == 1 && GCount(1) == 2 && g_gFreeN == 0);
+    assert(*(DWORD*)(jobA + 0x18) == 0xC0FFEE00 && *(DWORD*)(jobB + 0x18) == 0xC0FFEE01);  // H-b: no read of a freed block
+    GDrop(1);  // the job's release of B is not the last one (H-c: no destructor on the worker)
+    assert(GCount(1) == 1 && g_gFreeN == 0);
+    // release points refuse while the job runs: the START / READY poll
+    P5cFlush();
+    assert(g_p5cGyN == 2 && g_gFreeN == 0 && g_rgOffSimOpen == 0);
+    // the job ends; a flush from another (non-worker, non-owner) thread is refused: the free belongs to the sim
+    g_async.state = A_IDLE;
+    HANDLE th = CreateThread(NULL, 0, GFlushOther, NULL, 0, NULL);
+    WaitForSingleObject(th, INFINITE);
+    CloseHandle(th);
+    assert(g_p5cGyN == 2 && g_gFreeN == 0);
+    g_inInvoke = 1;  // nor inside a job callback
+    P5cFlush();
+    assert(g_p5cGyN == 2 && g_gFreeN == 0);
+    g_inInvoke = 0;
+    // the next poll on the owner frees both, in park order, on this thread
+    P5cFlush();
+    assert(g_p5cGyN == 0 && k.p5cFlushed == flushed0 + 2 && g_gFreeN == 2 && memcmp(g_gFreeLog, "AB", 2) == 0);
+    assert(g_gFreeTid == me && GCount(0) == 0 && GCount(1) == 0 && GCanary(0) == 0xDDDDDDDD && g_rgOffSimOpen == 0);
+
+    // 2. release order over three objects; a no-job destroy entry flushes them first (the stub's end), then runs as today
+    for (int i = 0; i < kGObjs; i++) GNew(i);
+    g_gFreeN = 0;
+    g_async.state = A_RUNNING;
+    destroy(0x104); GDestroy(4);
+    destroy(0x102); GDestroy(2);
+    destroy(0x103); GDestroy(3);
+    assert(k.dpParked == 5 && k.p5cPendMax >= 3 && g_gFreeN == 0 && k.vfRtDestroyWaitUs == 0);
+    g_async.state = A_IDLE;
+    const int rel0 = g_gRelCalls;
+    destroy(0x105);
+    assert(g_p5cGyN == 0 && g_gRelCalls - rel0 == 3 && memcmp(g_gFreeLog, "ECD", 3) == 0 && k.dpParked == 5);
+    GDestroy(5);
+    assert(g_gFreeN == 4 && g_gFreeLog[3] == 'F');
+
+    // 3. kept-wait rules (P5cPark false: RT_DESTROY then waits for the job as today)
+    g_async.state = A_RUNNING;
+    const LONG kw0[4] = {k.p5cKeptWait[0], k.p5cKeptWait[1], k.p5cKeptWait[2], k.p5cKeptWait[3]};
+    k.rtClosing = 1;
+    assert(!P5cPark(0x106, 0) && k.dpKeptWait == 0);  // closing: not admitted at all
+    k.rtClosing = 0;
+    g_async.state = A_IDLE;
+    assert(!P5cPark(0x106, 0));  // no job
+    g_async.state = A_RUNNING;
+    g_async.owner = me + 1;
+    assert(!P5cPark(0x106, 0) && k.p5cKeptWait[2] == kw0[2] + 1);  // not the owner (sim) thread
+    g_async.owner = me;
+    g_inInvoke = 1;
+    assert(!P5cPark(0x106, 0) && k.p5cKeptWait[2] == kw0[2] + 2);  // inside a job callback
+    g_inInvoke = 0;
+    g_disc[g_discHead].idLo = 0x106;  // D-X (and design U): a queued record for the id keeps the wait
+    g_disc[g_discHead].idHi = 0;
+    g_disc[g_discHead].lock = g_rgLock;
+    g_disc[g_discHead].pts = NULL;
+    g_discCount = 1;
+    assert(!P5cPark(0x106, 0) && k.p5cKeptWait[0] == kw0[0] + 1);
+    g_disc[g_discHead].lock = (void*)(uintptr_t)0x918;  // a record of another world does not
+    assert(P5cPark(0x106, 0) && g_p5cGyN == 1 && GCount(6) == 2);
+    g_discCount = 0;
+    assert(!P5cPark(0x1FF, 0) && k.p5cKeptWait[3] == kw0[3] + 1);  // not in the hash: waits as today
+    assert(k.dpKeptWait == 4 && k.dpParked == 6);
+
+    // 4. many parks: the graveyard fills to its cap (one object parked 511 more times), then a destroy keeps the wait
+    for (int n = 1; n < kP5cGrave; n++) assert(P5cPark(0x107, 0));
+    assert(g_p5cGyN == kP5cGrave && GCount(7) == kP5cGrave &&k.p5cPendMax == kP5cGrave);
+    assert(!P5cPark(0x107, 0) && k.p5cKeptWait[1] == kw0[1] + 1);
+    g_async.state = A_IDLE;
+    const int rel1 = g_gRelCalls;
+    P5cFlush();
+    assert(g_p5cGyN == 0 && GCount(6) == 1 && GCount(7) == 1 && g_gRelCalls - rel1 == kP5cGrave && g_gFreeN == 4);
+
+    // 5. T-G1: a parked object whose count is already 0 is counted and not released again
+    g_async.state = A_RUNNING;
+    assert(P5cPark(0x106, 0));
+    GDestroy(6);
+    GCount(6) = 0;  // someone dropped our reference: a refcount bug
+    g_async.state = A_IDLE;
+    const int rel2 = g_gRelCalls;
+    P5cFlush();
+    assert(k.p5cCountLow == low0 + 1 && g_gRelCalls == rel2 && g_p5cGyN == 0);
+    GCount(6) = 1, GCanary(6) = 0xC0FFEE06, g_gInHash[6] = true;
+
+    // 6. save: RT_SAVE waits for the job (none now) and releases what was parked
+    g_async.state = A_RUNNING;
+    assert(P5cPark(0x106, 0));
+    GDestroy(6);
+    g_async.state = A_IDLE;
+    assert(kRtSites[11].kind == RT_SAVE);
+    stack[20] = 0x778;
+    RtEnter(11, &stack[20]);
+    assert(g_p5cGyN == 0 && GCount(6) == 0 && g_gFreeLog[g_gFreeN - 1] == 'G');
+    assert(RgLeave() == 0x778 && g_rgOffSimOpen == 0 && k.rtBusy == 0);
+
+    // 7. world close: a teardown entry during a job keeps the graveyard; travel / quit (RT_CLOSING) waits for the job, then
+    //    releases; closing refuses new parks
+    GNew(6);
+    g_async.state = A_RUNNING;
+    assert(P5cPark(0x107, 0));
+    GDestroy(7);
+    assert(kRtSites[15].kind == RT_TEARDOWN && kRtSites[18].kind == RT_CLOSING);
+    RtEnter(15, &stack[20]);
+    assert(g_p5cGyN == 1 && GCount(7) == 1);
+    reset();
+    g_async.state = A_IDLE;
+    RtEnter(18, &stack[20]);
+    assert(g_p5cGyN == 0 && GCount(7) == 0 && g_gFreeLog[g_gFreeN - 1] == 'H' && k.rtClosing == 1);
+    g_async.state = A_RUNNING;  // a job that outlived the drain (not possible: START is refused while closing)
+    assert(!P5cPark(0x106, 0));
+    k.rtClosing = 0;
+    reset();
+    assert(k.p5cCountLow == low0 + 1);
+
+    g_async.state = A_IDLE;
+    k.dpMode = 0, k.dpReady = 0;
+    k.rtReady = 0;
+    k.rgEnforce = 0;
+    g_async.owner = 0;
+    g_workerTid = savedWorker;
+    g_objSvc = savedSvc, g_findRef = savedFind, g_objRelease = savedRel;
+    g_rtSimTidSlot = savedSim;
+    printf("destroy park (design G standalone): job across deletion, owner-only flush, release order, kept-wait rules, 512 "
+           "parks, T-G1, save and world close ok\n");
+}
+
 // --- design S2 (0.13.0, docs/84 §3.6): QL frames on the worker, W4, tripwires and the clone's give-up paths on fakes.
 // The clone against the game's own code: steerro-test.exe (needs the exe). ---
 static int g_srLocoCalls;
@@ -9291,10 +9513,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3165 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3169 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3165 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3169 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -9304,7 +9526,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 73);
+    assert(k.version == 77);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -10121,6 +10343,7 @@ int main() {
     TestG11CloseBy();
     TestDiscourage();
     TestDiscourageDX();
+    TestDestroyPark();
     TestSteerRO();
     TestSteerTrip();
     TestLotFd();

@@ -1337,6 +1337,9 @@ rpc.exports = {
       // v73 (0.36.7, docs/134): sync fallback freezes; fbMode is the `--ab fallbackasync` switch, fbCapUs = SyncCapMs in us
       if (c.readS32() >= 73) f.push('fbMode', 'fbForeign', 'fbForeignStarted', 'fbPendApplied', 'fbPendBusy', 'fbDeepQueued',
         'fbCapUs', 'fbCapped', 'fbStacks', 'fbActiveTrip');
+      // v77 (docs/88 §10): design G standalone, [Discourage] DestroyPark; dpMode is the `--ab destroypark` switch. Goes behind
+      // the v74-v76 lines at the merge (their fields come first in the struct)
+      if (c.readS32() >= 77) f.push('dpReady', 'dpMode', 'dpParked', 'dpKeptWait');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
