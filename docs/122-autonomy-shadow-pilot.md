@@ -468,7 +468,7 @@ The ts3fixes half compiles clean against the game assemblies and its logic selft
 - **In game first (G-A3, then G-A4):** queue `tools/harness/queues/autshadow-first.json`, ready to run: §14.7.
 - `DumpOnMismatch` is only passed to ts3fixes; the native snapshot dump of §5.1 is not built.
 - `unguarded` and `workerClassInit` are reserved v2 fields, not wired (need an icall-resolution hook and a class-init hook).
-- Still open from §13.4: every snapshot body's not-found path for a raise (I-122-26) and the remaining argument layouts (I-122-20); the host test covers the 7 layouts it uses.
+- ~~Still open from §13.4: every snapshot body's not-found path for a raise (I-122-26) and the remaining argument layouts (I-122-20)~~: closed statically in §14.8.
 - Once a run started, the M5 worker is the shadow worker for the session: a later non-AutShadow job on it would also get snapshot answers. No such job exists.
 - ts3fixes items only the game can show (I-122-34 to I-122-37): the `int` stand-in return of the B13 hook, `FieldInfo.GetValue` on the worker for private fields (a corlib IC), boxing in H4 under the P3 lock, the L3 layout assumption, static constructors of implementors and definitions run by the reference first.
 - Counter reader for `ts3native_autshadow` v2 in `tools/probe/agent.js`: added (§14.7).
@@ -482,3 +482,56 @@ No game run yet; this is the run recipe.
 - **Order:** `node tools/harness/queue.ts tools/harness/queues/autshadow-first.json --only bp-autshadow-count,ip-autshadow-count`, read both against the pass rule in each job note; only then `--only bp-autshadow-r`, then `ip-autshadow-r`. Stop on any crash (crash rule).
 - **Readings:** `-native.json` carries `autshadow` (all v1/v2 fields, `abort` by reason name) and `mtprobe` (v2 adds `arenaRelNonEmpty`, `arenaDropped`, `n2m*`); the ts3fixes side (`autshadow_a0`..`a5`, L report, requests, busy, guard skips, exceptions, `autshadow_reasons`) is in the agent's `patches` answer. Records: `autshadow.jsonl` next to `ts3native.ini`.
 - **Not covered:** the snapshot dump of `DumpOnMismatch` (§14.6); `unguarded` / `workerClassInit` read 0 by construction.
+
+### 14.8 Static pre-run checks (2026-10-20, I-122-20, I-122-26, I-122-34..37)
+
+Static only (capstone over `game-copy/bin/TS3W.exe`, `functions.csv` boundaries, `methods.csv` signatures, the decompiled script DLLs); no build, no game run. The cut (`AsCut` / `AsRefresh`, and the audit) calls a body natively only for the owners `obj`, `world`, `list` and `cut`: the 25 rows 0-24 of `kAsDesc`. Memo answers are recorded on the sim thread's own managed calls, stubs and aborts never call the body.
+
+**Method (I-122-26).** For each body: the direct-call closure (E8 calls and jumps that leave the function) to depth 14, then the host-interface slots the bodies reach through `0x7692B0` resolved from the PE (`0x108B690` `+0x50` = `0xD7BD40`, `+0x84` = `0xD71070`, `+0x8C` = `0xD710D0`, `+0x9C`/`+0xA4` = `0xD711C0`, `+0xBC` = `0xD70B50`, `+0xC0` = `0xD798F0`, `+0xC4` = `0xD74C00`, `+0x17C` = `0xD7CFD0`; `0x108B818` `+0x18` = `0xD74240`) and their closures to depth 8. Markers: `mono_raise_exception 0xEA18F0`, the `mono_get_exception_*` block `0xE77000`-`0xE775FF`, and the imports `RaiseException`, `_CxxThrowException`, `longjmp`, `abort`, `exit`. Controls: `0xD9B130` (calls `mono_get_exception_null_reference`) and `0xE527D0` (calls `mono_raise_exception`) are both flagged [verified].
+
+**Result.** No body reaches a raise on any path except the managed allocator: `mono_array_new 0xEA30F0` -> `mono_array_new_specific 0xEA2770`, which raises an overflow exception (`0xE77080`) for a negative length and out-of-memory (`0xE78610` -> `0xEA18F0`) on a size overflow or a failed allocation [verified in the disassembly]. Only 3 bodies allocate that way (slot names, door rooms, world name key), and their lengths are native container counts, never an argument. `abort` / `exit` are reachable only through Mono and GC assertions (`mono_class_from_mono_type 0xE70D50`, GC fatal paths), which end the process in managed code too. Not followed: component-vtable calls (e.g. `0x798281`, component `+0xC`) and the refcount release (`push 1; call [vtable]` when a handle's count reaches 0, the same as on the game's own calls).
+
+| # | IC | Body | Stack dwords (verified) | Return | Not-found / bad input | Raise reachable |
+|---|---|---|---|---|---|---|
+| 0 | `Slots_GetParentIdImpl` | `0x76F780` | id 0-1 | u64 `edx:eax` | hash miss -> 0 | no |
+| 1 | `Objects_GetPosition` | `0x744DB0` | result ptr 0, id 1-2 | Vector3 | zero vector | no |
+| 2 | `World_ObjectGetHiddenFlags` | `0x78D400` | id 0-1 | uint | 0 | no |
+| 3 | `ScriptProxy_GetResourceKeyImpl` | `0x7872E0` | result ptr 0, id 1-2 (host `+0xBC` -> `0x7697A0`) | 16 B | key zeroed first | no |
+| 4 | `World_GetObjectTombRoomIdImpl` | `0x78AC00` | id 0-1 | short | `or ax, 0xFFFF` (-1) | no |
+| 5 | `World_StaysAfterEvictImpl` | `0x785C30` | id 0-1 | bool | 0 | no |
+| 6 | `CASUtils_GetOutfitInGameObjectImpl` | `0x5A9430` | result ptr 0, id 1-2 | 16 B | zeroed | no |
+| 7 | `Simulator_GetTaskImpl` | `0x76CA60` | id 0-1, bool 2 (host vtable `+0x18` = `0xD74240`, `ret 0xC`) | ITask | 3 hash misses -> null | no |
+| 8 | `Slots_GetContainedObjectImpl` | `0x76F820` | id 0-1, slot 2 | u64 | 0 | no |
+| 9 | `Slots_GetContainmentSlotNamesImpl` | `0x76F990` | id 0-1 | uint[] | null | allocator only (host `+0x84`) |
+| 10 | `World_GetRoomIdAtPosImpl` | `0x78ADF0` | Vector3 0-2, level 3 | short | no WorldManager -> lot 0 into `0x786F40` | no |
+| 11 | `World_IsPositionOutsideImpl` | `0x7850B0` | Vector3 0-2 (by address) | bool | `0xB046C0`'s own default | no |
+| 12 | `World_HasAnyRoofOrFloorAbovePosImpl` | `0x786E50` | Vector3 0-2 | bool | no WorldManager / no lot -> 0 | no |
+| 13 | `World_GetLotLocationImpl` | `0x784F90` | Vector3 0-2, out 3, room definition 4 | ulong | no lot -> 0; out still filled from the position (int +0, int +4, sbyte +8, short +0xA = 12 B) | no |
+| 14 | `World_GetDoorRoomsImpl` | `0x7981F0` | id 0-1, room definition 2 | int[] | no object / portal -> null | allocator only (host `+0x8C`) |
+| 15 | `Query_CountObjectsOnLot` | `0x749BC0` | Type 0, lot 1-2, flags 3 | uint | unknown lot (`0x7499B0`) -> 0 | no (host `+0xC4`) |
+| 16 | `Query_GetObjectsOnLot` | `0x749D30` | as 15 | Array | unknown lot -> null | no (host `+0xC0`) |
+| 17 | `Query_GetObjectsInRange` | `0x7496E0` | Type 0, Vector3 1-3, radius 4 | Array | none (spatial query) | no (host `+0xC0`) |
+| 18 | `GameUtils_GetWorldName` | `0xEC1030` | none (tail jump `0x5A2110`) | int | no WorldManager -> -1 | no |
+| 19 | `GameUtils_GetWorldType` | `0xEC1050` | none (tail jump `0x5A22A0`) | int | -1 | no |
+| 20 | `World_GetWorldNameKey` | `0x795320` | none | string | no WorldManager / host / name -> null | allocator only (host `+0x50`) |
+| 21 | `World_GetSeaLevelImpl` | `0x786240` | none (tail jump `0xC61670`) | float | `fldz` | no |
+| 22 | `World_GetSunriseTime` | `0x784E50` | none | float | constant `[0xFB2F68]` | no |
+| 23 | `World_GetSunsetTime` | `0x784E70` | none | float | constant `[0xFB2F68]` | no |
+| 24 | `World_GetMoonPhaseImpl` | `0x78AA70` | none (tail jump `0xC10CF0`) | int | `or ax, 0xFFFF` | no |
+
+**What the builder can pass.** Stale ids after a destroy: every object row (0-9, 14) looks the id up in the object hash (`0x939560`) before anything else and returns the default above on a miss, so a destroyed object's row reads as "gone", like the game's own call after the destroy. Learned keys: the worker's own arguments, so the same values the sim-thread reference passes on the same cut. The `Type` dword of rows 15-17 is a `MonoReflectionType*` kept in the key; Mono caches those per domain and the GC does not move them, so a key never points at a freed type [inferred]. A null `Type` would fault in the host slot (not a raise); managed callers always pass `typeof(T)`.
+
+**Guards.** None needed in native code for I-122-26. The one raise left, out of memory in the 3 allocating bodies during a cut, would unwind with no managed frame and end the process; the game's own call would fail the same way, so it is accepted. Optional and cheap if wanted later: do not learn a rows 15-17 key whose dword 0 is 0.
+
+**I-122-20.** All 25 layouts match `kAsDesc` (nArg after the hidden pointer, `sz`, `at`, out index and size); `World_GetLotLocationImpl` returns a `ulong` lot id with the 12-byte out at dword 3. The 17 memo, stub and abort rows match their `methods.csv` signatures' dword counts (ulong / long / double 2, bool 1, refs 1); they are not disassembled because the cut never calls them. Note `Simulator_GetTaskImpl` also has a `ScriptCore.UTFConnectorSimulator` binding with the same signature; it is not a descriptor name, so the snapshot never answers it [whether the closure reaches it: not checked].
+
+**Managed side (static parts of I-122-34 .. I-122-37).**
+
+| Id | Static result |
+|---|---|
+| I-122-34 | `Autonomy.YieldResult` is `private enum { Continue, SearchInterrupted, ActorDestroyed }` with no base type, so int32. `SwapMethod` swaps the method header (IL, locals), not the signature: B13's callers still see the enum and the hook's `ret` leaves an I4, the same stack value. Consistent; the game run still decides |
+| I-122-35 | The 4 worker `FieldInfo.GetValue` reads (`Lot.mRoomRestrictionCheckCallbacks`, `Sim.mAllowedRooms`, `OnlineDatingManager.mActiveRecords`, `OnlineDatingRecord.mAcceptedDates`) are instance fields of reference type: no boxing of the value and no static-field class init in the IC. The IC itself is resolved on the sim thread first (the request's `sNumSimsDoingGardening` read). H4 boxes its `ulong` key twice per `Accepted` (`IDictionary.Contains` and the indexer): P3-locked allocations, as for the G-A2 arrays; the dictionary's key type is `ulong`, so no `ArgumentException` |
+| I-122-36 | `MonoType.data` at +0 confirmed (`0xE70D50` reads the type byte at +6 and the class at +0). `MonoMethod.klass` at +8 is Mono 1.2.3's layout (flags, iflags, token, klass) [inferred]; the built self-check is the guard |
+| I-122-37 | **Finding:** the warm-in reference does not run the worker-only hook branches: on the sim thread every hook takes its `Orig` path. Code first executed on the worker is H4's `IDictionary.Contains(object)` and `this[object]` on `Dictionary<ulong, OnlineDatingRecord>` (the game uses `ContainsKey` and the typed indexer instead), plus our helpers `Accepted` and `Cached`; `Cached`'s dictionary calls (`TryGetValue`, `GetObjectCacheVersion<IPortalConnectionObject>`) are the game's own `IsAllowedInRoom` calls and are already warm. So the interpreter transforms those methods on the worker (docs/120 §3.3 risk). Fix (ts3fixes, small): at the warm-up, call `Accepted(recs, 0, 0)` (when online dating is active) and `Cached` once on the sim thread. Not built here |
+
+I-122-31 (the return hook in `[MonoThread]`'s slot stub) was not re-checked: native, and the first count job tests it directly.
