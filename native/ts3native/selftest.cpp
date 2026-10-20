@@ -9031,6 +9031,90 @@ static void TestP5PreLock() {
     printf("P5 pre-lock (0.35.19): a Mode=2 job waits for the replay consumer at its cut and idle before it takes +0x918; bounded; no wait otherwise\n");
 }
 
+// 0.35.20 (docs/94 §22.23): the cut's lot signatures use RpSigMix instead of RpMix. The 0.35.19 signature (copied here) and
+// the new one must agree on "changed" for every mutation; then a hook-less node change still rebases its lot in the cut
+static u64 RsOldSig(const u8* node) {
+    u64 h = RpMix(0xCBF29CE484222325ull, (DWORD)(uintptr_t)node);
+    const u8* g = node + 0x10;
+    h = RpMix(RpMix(h, g[0x8C]), RpD(g + 0x40));
+    for (DWORD o = 0xA0; o < 0x120; o += 4) h = RpMix(h, RpD(g + o));
+    for (DWORD v = 0x44; v <= 0x74; v += 0x10) {
+        const u8* b = RpP(g + v);
+        const u8* e = RpP(g + v + 4);
+        h = RpMix(h, (DWORD)(e - b));
+        if (v == 0x44 || v == 0x74) for (const u8* p = b; p && p < e && p < b + 4 * 4096; p += 4) h = RpMix(h, RpD(p));
+    }
+    return h;
+}
+static u64 RsOldQSig(const u8* node) {
+    u64 h = 0xCBF29CE484222325ull;
+    const u8* b = RpP(node + 0x10 + 0x74);
+    const u8* e = RpP(node + 0x10 + 0x78);
+    for (const u8* p = b; p && p < e && p < b + 64; p += 4) h = RpMix(h, RpD(p));
+    return h;
+}
+static void TestReplaySigMix() {
+    Ts3nCounters& k = ts3native_counters;
+    static __declspec(align(16)) u8 node[0x200];
+    static DWORD vec[4][64];
+    DWORD seed = 12345;
+    auto rnd = [&](DWORD n) { seed = seed * 1103515245 + 12345; return ((seed >> 8) & 0xFFFFFF) % n; };
+    int same = 0, diff = 0;
+    for (int step = 0; step < 20000; step++) {
+        if (step % 50 == 0) {  // a fresh node
+            for (int i = 0; i < 0x200 / 4; i++) ((DWORD*)node)[i] = rnd(0x1000000) * 256 + rnd(256);
+            for (int v = 0; v < 4; v++) {
+                for (int i = 0; i < 64; i++) vec[v][i] = rnd(0x1000000);
+                const DWORD len = v == 3 ? 1 + rnd(16) : rnd(40);
+                *(DWORD*)(node + 0x10 + 0x44 + v * 0x10) = (DWORD)(uintptr_t)vec[v];
+                *(DWORD*)(node + 0x10 + 0x48 + v * 0x10) = (DWORD)(uintptr_t)(vec[v] + len);
+            }
+        }
+        const u64 o0 = RsOldSig(node), n0 = RpSig(node), oq0 = RsOldQSig(node), nq0 = RpQSig(node);
+        const int kind = (int)rnd(7);
+        const int nm = 1 + (int)rnd(3);
+        for (int m = 0; m < nm; m++) {
+            const DWORD bit = 1u << rnd(32);
+            switch (kind) {
+                case 0: *(DWORD*)(node + 0x10 + 0xA0 + rnd(32) * 4) ^= bit; break;  // transforms
+                case 1: node[0x10 + 0x8C] ^= (u8)(1 + rnd(255)); *(DWORD*)(node + 0x10 + 0x40) += rnd(2); break;  // built, level
+                case 2: vec[0][rnd(64)] ^= bit; break;  // portals (maybe past the end: no change)
+                case 3: vec[3][rnd(16)] ^= bit; break;  // Q pointers (maybe past the end)
+                case 4: vec[1][rnd(64)] ^= bit; break;  // +0x54 contents: not in the signature
+                case 5: *(DWORD*)(node + 0x10 + 0x30 + rnd(4) * 4) ^= bit; break;  // outside the signature
+                default: *(DWORD*)(node + 0x10 + 0x48) -= *(DWORD*)(node + 0x10 + 0x48) > *(DWORD*)(node + 0x10 + 0x44) ? 4 : 0; break;  // shorter
+            }
+        }
+        const bool oc = RsOldSig(node) != o0, nc = RpSig(node) != n0, oqc = RsOldQSig(node) != oq0, nqc = RpQSig(node) != nq0;
+        if (oc != nc || oqc != nqc) printf("sig mix step %d kind %d: old %d new %d, q old %d new %d\n", step, kind, oc, nc, oqc, nqc);
+        assert(oc == nc && oqc == nqc);
+        (oc ? diff : same)++;
+    }
+    assert(same > 2000 && diff > 2000);
+    // end to end: a node change no hook saw (transform, portal) rebases that lot at the next cut; the audit (every cut, all lots) stays equal
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    RfSetup(7);
+    RfCut();
+    const LONG mis0 = k.rpMis, ep0 = k.rpEpochs;
+    for (int i = 0; i < 20; i++) {
+        const LONG w2 = k.rpRebaseWhy[2];
+        u8* g = g_rf.lots[i % g_rf.nLots] + 0x10;
+        if (i & 1) ((float*)(g + 0xA0))[i % 32] += 1.0f;
+        else (*(DWORD**)(g + 0x44))[0] ^= 0x10;
+        RfCut();
+        assert(k.rpRebaseWhy[2] == w2 + 1 && k.rpMis == mis0 && k.rpEpochs == ep0);
+        RfCut();  // nothing new: no rebase
+        assert(k.rpRebaseWhy[2] == w2 + 1 && k.rpMis == mis0);
+    }
+    RfTeardown();
+    g_rtSimTidSlot = savedSim;
+    printf("replay signature mix (0.35.20): 20000 random node mutations, old and new signature agree on every change (%d changed, %d not); "
+           "20 hook-less node changes rebased at the next cut, audits equal\n", diff, same);
+}
+
 int main() {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
@@ -9096,6 +9180,7 @@ int main() {
     TestSnapCost();
     TestRouteSnapP1b();
     TestSnapReplay();
+    TestReplaySigMix();
     TestReplayLongRun();
     TestPools();
     TestJobQueue();

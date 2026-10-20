@@ -2225,3 +2225,13 @@ Same columns as §3. Source: `TS3W.exe` bytes, Ghidra read-only on `game-copy/gh
 | I-122-17 | 122 §12.2 | `MetaAutonomyManager.sVenueToPlayerSimAtVenueMap` is non-null only inside one hourly sim-thread loop, so a worker never adds to it | source: the only assignments are one `new` and one `null` in a `try/finally` | static | as stated | - | verified (source) |
 | I-122-18 | 122 §12.1 | The binder table `0xE3E570` stores FNV-1 hashes (lowercased, basis `0x811C9DC5`, prime `0x1000193`, multiply then xor, `0x7CFC50`) of `<ret> <Class>:<Method>(<args>)` in Mono reflection names; `managed-callgraph.ts bindkeys` reproduces all 1,085 | join of the pushed hashes with `bindkeys` | static | 1,085 of 1,085, one method each | - | verified (tool output) |
 | I-122-19 | 122 §12.4 | Turning `[AutShadow]` off whenever a run-time patcher is loaded would disable it on the reference install (`MonoPatcher.asi`); docs/104 per-method checks over the closure are enough to keep patched methods off the worker | docs/68 §1 install list; Mode 0 with MonoPatcher loaded: guard hits 0 for vanilla closure methods | `bp-autshadow-count` | 0 integrity hits on an install without script mods that patch these methods | hits = `skip` those definitions | install fact verified (docs/68); sufficiency inferred |
+
+## 151. Additions 2026-10-20 (docs/94 §22.23: replay cut split, signature mix; 0.35.20)
+
+Same columns as §3. Sources: `snap-p4-long-2026-10-20-bp-snap-p4-long-0303` log and `native.json` (0.35.17, clean), a bench of `RpSig` on synthetic lots, selftest.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-483 | 94 §22.23.2 | The ~0.6-0.7 ms per cut left in "lots (replay)" after builds and rebases is mostly the per-lot signature scan; 0.35.20 cuts it 3-5x | `snap-p4-long` BP on 0.35.20: the "snap replay cut split" line | any 10-min BP load | "signatures" was the largest steady step and is now <= ~60 us per cut; "lots (replay)" falls by >= 1 ms/s vs 0303 | - |  |
+| I-94-484 | 94 §22.23.4 | A P4 lazy stop at `SnEnter` leaves no clone write outside the lots its writer leaves marked dirty, so a dirty release could replace the whole rebuild (15 builds, 2.76 s per BP run) | static: the callers of `RoutingWorld_ApplyLotUpdate` and of the deferral sites up to the stop; then a selftest of a stop mid-run with audits | static + selftest | no unhooked clone write between the run's start and the stop | - |  |
+| I-94-485 | 94 §22.23.4 | A large share of cuts have no replay record since the previous cut (reuse candidates) | the "quiet" count in the 0.35.20 split line | any load | quiet share > 30% | - |  |
