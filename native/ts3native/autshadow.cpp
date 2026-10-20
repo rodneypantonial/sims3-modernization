@@ -83,8 +83,23 @@ struct Ts3nAutShadow {
     LONG waitTicks;       // +0x130, Simulate ticks spent waiting for a stopped worker to leave its job
     LONG unguarded;       // +0x134, reserved: worker reached an IC with no thunk (not wired yet, stays 0)
     LONG workerClassInit; // +0x138, reserved: class init on the worker (not wired yet, stays 0)
+    // v3: mono ledger probe (autledger.cpp, [AutShadow] Ledger=1; docs/51 I-121-5/7/9/12, I-120-4, I-119-44)
+    LONG lgOn;            // +0x13C, bit 0 Ledger=1, 1 a Simulate tick counted, 2 a scope opened, 3 a frame chain read, 4 a task id read
+    LONG lgTicks;         // +0x140, MonoScriptHost_Simulate entries counted
+    LONG lgTrackTicks;    // +0x144, of those, ticks that found EA memory tracking [0x11DC18C] != 0
+    LONG lgTrackLast;     // +0x148, last non-zero [0x11DC18C] (0 = never)
+    LONG lgScopes;        // +0x14C, meta scopes opened (game B13 calls through ts3fixes' MetaHook)
+    LONG lgScopeUs;       // +0x150, wall time inside scopes (sum, us; includes ticks a yielded B13 slept)
+    LONG lgScopeFull;     // +0x154, opens refused (8 tasks already in scope) or leaves with no open scope
+    LONG lgIn[4];         // +0x158, in-scope calls: 0 Random_NextDoubleImpl, 1 Slots_GetPositionOfSlotImpl, 2 Query_GetObjects, 3 Query_GetObjectsInRange
+    LONG lgOut[4];        // +0x168, the same outside every scope (any thread)
+    LONG lgSlotIds;       // +0x178, distinct object ids of in-scope slot position calls (saturates at 64)
+    LONG lgSleep[8];      // +0x17C, Sleep probe: Sleep(0) resumes 0/1/2/3+ ticks later, then the same for Sleep(1)
+    LONG lgDropped;       // +0x19C, in-scope calls whose class or caller record did not fit
+    LONG lgCls[16][3];    // +0x1A0, in-scope query classes: {watch 2|3, MonoClass*, calls}
+    LONG lgCall[32][10];  // +0x260, in-scope callers: {watch, calls, MonoMethod* of interpreter frames 0..7, innermost first}
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {2};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {3};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT };
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -784,6 +799,7 @@ LONG AsCut() {
 }
 
 #include "autshadow-run.cpp"  // part 2: request, cut, reference, worker, window, AutShadowNative ICs (docs/122 §14)
+#include "autledger.cpp"      // mono ledger probe on the guard thunks ([AutShadow] Ledger=1, docs/51)
 
 // ---- install ----
 static bool AsIsName(const char* s, DWORD hi) {
@@ -816,7 +832,9 @@ static int AsInstallGuards(DWORD* lo, DWORD* hi, DWORD imgLo, DWORD imgHi, DWORD
         if ((!all && !d) || g_asIcN >= AS_MAXIC) { k.guardSkipped++; continue; }
         const int idx = g_asIcN;
         u8* t = g_asThunks + idx * 10;
-        const void* entry = d && d->owner == AO_MEMO ? (void*)AsCallEntry : (void*)AsGuardEntry;
+        const int lw = AsLgWatchOf(s);  // Ledger=1: the four watched ICs count on the way through (autledger.cpp)
+        g_asLgWatch[idx] = (char)(lw + 1);
+        const void* entry = lw >= 0 ? (void*)AsLedgerEntry : d && d->owner == AO_MEMO ? (void*)AsCallEntry : (void*)AsGuardEntry;
         t[0] = 0x68, memcpy(t + 1, &idx, 4);
         t[5] = 0xE9;
         const LONG rel = (LONG)((DWORD)(uintptr_t)entry - ((DWORD)(uintptr_t)t + 10));
@@ -847,6 +865,7 @@ static bool ApplyAutShadow(const wchar_t* ini) {
     wchar_t guard[16];
     GetPrivateProfileStringW(L"AutShadow", L"Guard", L"all", guard, 16, ini);
     g_asAudit = GetPrivateProfileIntW(L"AutShadow", L"Audit", 50, ini);
+    if (GetPrivateProfileIntW(L"AutShadow", L"Ledger", 0, ini)) g_asLedger = true, ts3native_autshadow.lgOn |= 1;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
     const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
     const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
@@ -866,11 +885,11 @@ static bool ApplyAutShadow(const wchar_t* ini) {
     AsInstallRun(ini, (ts3native_counters.mtReady & 2) != 0);  // part 2 rides [MonoThread]'s Simulate slot stub
     const Ts3nAutShadow& k = ts3native_autshadow;
     Log("%s autonomy shadow: Guard=%ls, %ld IC slots guarded (%ld in front of routesnap's stubs, %ld left), %ld of %d "
-        "descriptor ICs, F2 %s, change tracking %s; Mode=%d (%s), Sample=%d, WarmIn=%d (docs/122 §13-§14)",
+        "descriptor ICs, F2 %s, change tracking %s; Mode=%d (%s), Sample=%d, WarmIn=%d, Ledger=%d (docs/122 §13-§14, docs/51 ledger probe)",
         k.guardSlots && g_asFmtTramp && g_snJmp[SN_WEV] && g_asMode >= 0 ? "OK  " : "PART", guard, k.guardSlots, k.guardChained,
         k.guardSkipped, k.descIcs, AS_NDESC, g_asFmtTramp ? "on" : "SKIPPED", g_snJmp[SN_WEV] ? "from routesnap's World_FireEvent detour" :
         "OFF ([RouteSnap] Count=0: every cut rebuilds in full)", g_asMode,
         g_asMode < 0 ? "no cut: needs [MonoThread] Enabled=1" : g_asMode == 0 ? "count only" : g_asMode == 1 ? "R: reference + worker" : "W: worker",
-        g_asSample, g_asWarmIn);
+        g_asSample, g_asWarmIn, g_asLedger ? 1 : 0);
     return true;
 }

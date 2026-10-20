@@ -141,6 +141,7 @@ namespace Ts3Fixes
                 case "doormirror": return Instantiator.kDoorMirror;
                 case "autshadow": return Instantiator.kAutShadow;
                 case "autshadowverify": return false; // verify switch: test runs only
+                case "autledger": return false; // ledger probe switch (docs/51 mono ledger): test runs only
                 case "spotspread": return true;
                 default: return true;
             }

@@ -224,6 +224,20 @@ Nothing else: no global written directly, and the remaining parameter stores go 
 - Every object and geometry IC must be answered from the snapshot, never called live (§8.4); the lot grid live-read fallback needs lock `0x10786C8` (§8.3).
 - Effort (§5): +2 IC shims and one managed shim (`NumSimsDoingGardening`), about +0.5-1 h on the shim layer; shortest path stays **~19-35 h**.
 
+## 9. Live probe for the open items: `mono-ledger-probe.json` (built 2026-10-20, not run yet)
+
+One 10-minute Bridgeport load closes I-121-5, I-121-7, I-121-9 and I-121-12 (with docs/120 I-120-4 and docs/119 I-119-44) without a second managed thread. It reuses the `[AutShadow]` guard thunks (docs/122 §3.1) and the ts3fixes B13 hook; nothing new is hooked in the game.
+
+| Piece | What it does |
+|---|---|
+| `[AutShadow] Ledger=1` (`native/ts3native/autledger.cpp`, default 0) | the guard thunks of `Random_NextDoubleImpl`, `Slots_GetPositionOfSlotImpl`, `Query_GetObjects` and `Query_GetObjectsInRange` count each call, then pass through to the game's body unchanged |
+| Scope | ts3fixes' `MetaHook` around the game's `Autonomy.ScoreInteractionsForMetaAutonomy` (B13) calls `AutShadowNative.Config(5)` / `Config(6)` (switch `autledger`, default off). B13 may yield, so a scope belongs to the running script task (id at `MonoScriptHost +0xBD0`, docs/119 §11.2); calls from other tasks during a yielded B13 count as outside |
+| I-121-5 | `lgIn[0]` / `lgOut[0]`: RNG draws inside and outside meta scoring, plus up to 32 in-scope caller chains (8 interpreter frames each, the frame walk of `tools/probe/agent.js` `interpFrames`, named by the agent). The report flags chains that pass neither `Relationship.GetBFFOrSimWithHighestLikingForPet` nor `Localization.FillInTokens` |
+| I-121-7, I-121-12 | `lgCls`: the Mono class of the `System.Type` argument of each in-scope query call (MonoReflectionType `+8` -> MonoType, first word = MonoClass [inferred Mono 1.x layout]), with call counts |
+| I-121-9 | `lgIn[1]` per minute and per scope (the IC's body calls the slot helper `0x76F0A0`, §2.7), distinct object ids (`lgSlotIds`, up to 64) and the caller chains, which name the scoring classes that ask |
+
+Reader: `node tools/harness/mono-ledger-report.ts <queue>-<date>-bp-mono-ledger-native.json`; `queue.ts` prints the same lines under the result table. Limits: the scope is the whole B13 (meta `Test`, `CalculateScore` and the implementors' `HowMuchItWantsSimToCome`), not each `CalculateScore` frame; Bridgeport may have no bake sale table, so I-121-12 can come back with no in-scope calls (then rerun on a save with one). Counters: `ts3native_autshadow` v3 (docs/registry.md).
+
 ## Reproduce
 
 ```sh

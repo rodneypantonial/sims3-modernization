@@ -69,6 +69,8 @@ A stopped mark runs root pushes (docs/30 §12.6) and may grow the mark stack. Wh
 
 `0xE4EC40` is the one that matters: it runs every collection, and the CRT heap lock is the lock a suspended game thread is most likely to hold. Why `ret` is safe: `GC_is_heap_base` exists to keep malloc heaps out of the root set, but EA's dynamic-library filter only accepts `MEM_IMAGE` regions, and `GC_register_root_section` only walks the exe image, so a "yes, malloc heap" answer can never change which region is registered [inferred from the filter order at `0xE4A926`-`0xE4A95E`; check: I-120-3]. The list it maintains, `[0x11F40E8]`, is used by `0xE4EC10`, `0xE4EC40` and `0xE4EDA0` (raw byte scan of `.text` for the address; one more match at `0xA241AB` is outside the GC block and was not decoded).
 
+Live check of the `[0x11DC18C]` rule (I-120-4): queue `mono-ledger-probe.json` reads the word at every `MonoScriptHost_Simulate` entry (`[AutShadow] Ledger=1`, autledger.cpp; counters `lgTicks`, `lgTrackTicks`, `lgTrackLast` in `ts3native_autshadow` v3) and `mono-ledger-report.ts` gives the verdict; built 2026-10-20, not run yet.
+
 Today's game has the same hazard if the main thread is the registered `GC_init` thread (docs/29 §4.3): every sim-thread stopped mark would then suspend the main thread and may `malloc` while it holds the heap lock. That this does not visibly freeze the game hints that only one thread is registered today, or that the timing is rare [inferred; I-120-1 settles which thread is registered].
 
 ## 3. Interpreter and runtime state for a second thread

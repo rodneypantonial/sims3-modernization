@@ -1153,6 +1153,21 @@ rpc.exports = {
           'rooted', 'icRegistered', 'logLines', 'waitTicks', 'unguarded', 'workerClassInit']; // v2: +0xCC..+0x138
         f2.forEach((n, i) => { a[n] = rd(51 + i); });
       }
+      if (v >= 3) { // v3: mono ledger probe ([AutShadow] Ledger=1, autledger.cpp, docs/51): +0x13C..+0x75C, pointers named here
+        const four = at => [0, 1, 2, 3].map(i => rd(at + i)), ics = ['rng', 'slotpos', 'getobjects', 'inrange'];
+        const name = (fn, p) => { if (!p) return null; try { return fn(ptr(p >>> 0)); } catch (e) { return null; } };
+        const lg = { on: rd(79), ticks: rd(80), trackTicks: rd(81), trackLast: rd(82), scopes: rd(83), scopeUs: rd(84), scopeFull: rd(85),
+          in: four(86), out: four(90), slotIds: rd(94), sleep0: four(95), sleep1: four(99), dropped: rd(103), classes: [], callers: [] };
+        for (let i = 0; i < 16 && rd(104 + i * 3 + 2); i++) {
+          const k = rd(104 + i * 3 + 1);
+          lg.classes.push({ ic: ics[rd(104 + i * 3)], klass: '0x' + (k >>> 0).toString(16), class: name(className, k), calls: rd(104 + i * 3 + 2) });
+        }
+        for (let i = 0; i < 32 && rd(152 + i * 10 + 1); i++) {
+          const m = Array.from({ length: 8 }, (_, j) => rd(152 + i * 10 + 2 + j)).filter(x => x);
+          lg.callers.push({ ic: ics[rd(152 + i * 10)], calls: rd(152 + i * 10 + 1), frames: m.map(x => name(monoMethodName, x) ?? '0x' + (x >>> 0).toString(16)) });
+        }
+        a.ledger = lg;
+      }
       r.autshadow = a;
     }
     return r;

@@ -180,9 +180,43 @@ namespace Ts3Fixes
             }
         }
 
+        // ---- mono ledger probe (docs/51 I-121-5/7/9/12, I-119-44; ts3native [AutShadow] Ledger=1, autledger.cpp) ----
+        // Switch "autledger" (no tuning, default off; test jobs turn it on with profile.fixesOn). Each game B13 is one meta
+        // scope: Config(5) before the game's method, Config(6) after it; ts3native counts the watched ICs by task inside it.
+        // Once per load, one task marks the native tick count around 64 Simulator.Sleep(0) and 64 Sleep(1) calls.
+        static int sLedger; // per load: 0 not probed, 1 on, -1 off
+
+        static bool LedgerOpen()
+        {
+            if (sLedger < 0 || !ShortcutOn("autledger")) return false;
+            try
+            {
+                if (sLedger == 0)
+                {
+                    sLedger = AutShadowNative.Config(7) == 1 ? 1 : -1;
+                    if (sLedger < 0) { AppliedLog().Add("AutLedger: ts3native Ledger=0 this load (off)"); return false; }
+                    Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(SleepProbe));
+                }
+                return AutShadowNative.Config(5) == 1;
+            }
+            catch (Exception) { sLedger = -1; AppliedLog().Add("AutLedger: no ts3native internal calls this load (off)"); return false; }
+        }
+
+        static void LedgerClose()
+        {
+            try { AutShadowNative.Config(6); } catch (Exception) { }
+        }
+
+        static void SleepProbe()
+        {
+            for (int i = 0; i <= 64; i++) { AutShadowNative.Config(9); if (i < 64) Simulator.Sleep(0); }
+            for (int i = 0; i <= 64; i++) { AutShadowNative.Config(10); if (i < 64) Simulator.Sleep(1); }
+        }
+
         // World load finished (Instantiator): per-load state; ts3native is probed again at the next sampled search.
         internal static void AutShadowWorldLoad()
         {
+            sLedger = 0;
             sProbe = 0; sPosted = false; sInWork = false; sGameAut = null; sWarmIn = 0; sLogged = 0; sWorkReady = sGameDone = false;
         }
 
@@ -555,11 +589,13 @@ namespace Ts3Fixes
                     try { TryRequest(a, c); } catch (Exception) { PatchCounters()[121]++; }
                     mine = sGameAut == a && sPosted;
                 }
-                if (!mine) return MetaOrig(c);
+                bool scope = LedgerOpen();
+                if (!mine && !scope) return MetaOrig(c);
                 try { return MetaOrig(c); }
                 finally
                 {
-                    if (sGameAut == a) { sGameAut = null; sGameDone = true; TryLReport(); }
+                    if (scope) LedgerClose();
+                    if (mine && sGameAut == a) { sGameAut = null; sGameDone = true; TryLReport(); }
                 }
             }
             public int MetaOrig(CommodityKind c) { return 0; } // receives Autonomy.ScoreInteractionsForMetaAutonomy's original header
