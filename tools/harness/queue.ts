@@ -63,7 +63,7 @@
 // (copies of what was in Bin at the start: probe-out/queue/bin-before/). Windows-only by nature (TS3W.exe, taskkill).
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, normalize, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -95,7 +95,7 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 type Job = { id: string; note?: string; asi: string; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; run: { repro?: string; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
-    profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; noEnv?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; minCounters?: number; timeoutMin?: number; pin?: false | PinOpts };
+    profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; noEnv?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; minCounters?: number; timeoutMin?: number; pin?: false | PinOpts };
 
 export function parseQueue(json: unknown): Job[] {
   const jobs = Array.isArray(json) ? json : (json as any)?.jobs;
@@ -113,8 +113,19 @@ export function parseQueue(json: unknown): Job[] {
     for (const k of Object.keys(j.s3ssToml ?? {})) if (!/^\w+(\.\w+)+$/.test(k)) throw new Error(`${at}: s3ssToml key "${k}" must be table.key (e.g. patches.LotStreamingOptimizations.enabled)`);
     if (j.gameArgs && !(Array.isArray(j.gameArgs) && j.gameArgs.every((x: unknown) => typeof x === 'string' && x.startsWith('-')))) throw new Error(`${at}: gameArgs must be a list of -switches`);
     for (const k of ['install', 'uninstall']) if (j.fixes?.[k] && !Array.isArray(j.fixes[k])) throw new Error(`${at}: fixes.${k} must be a list of ids`);
-    const kinds = Object.keys(j.run ?? {}).filter(k => ['repro', 'matrix', 'soak', 'menuMemory', 'profile', 'routelock', 'age'].includes(k));
-    if (kinds.length !== 1 || Object.keys(j.run).length !== 1) throw new Error(`${at}: run needs exactly one of repro, matrix, soak, menuMemory, profile, routelock, age`);
+    const kinds = Object.keys(j.run ?? {}).filter(k => ['repro', 'matrix', 'soak', 'menuMemory', 'profile', 'routelock', 'worldimage', 'age'].includes(k));
+    if (kinds.length !== 1 || Object.keys(j.run).length !== 1) throw new Error(`${at}: run needs exactly one of repro, matrix, soak, menuMemory, profile, routelock, worldimage, age`);
+    if (j.run.worldimage) {
+      const w = j.run.worldimage;
+      if (!(Number.isInteger(w.captures) && w.captures > 0)) throw new Error(`${at}: run.worldimage.captures must be a positive integer`);
+      for (const k of ['settleS', 'gapS']) if (w[k] !== undefined && !(Number(w[k]) >= 0)) throw new Error(`${at}: run.worldimage.${k} must be >= 0 seconds`);
+      if (w.speed && !['normal', 'fast', 'ultra'].includes(w.speed)) throw new Error(`${at}: run.worldimage.speed must be normal, fast or ultra`);
+      if (!j.save || j.save === 'menu') throw new Error(`${at}: worldimage needs a save to load`);
+      if (Number(j.ini?.['WorldImage.Enabled']) !== 1) throw new Error(`${at}: worldimage needs ini WorldImage.Enabled=1`);
+      // images hold the game's whole memory, personal data included: only under the repo's ignored game-copy/ folder
+      if (j.ini['WorldImage.OutDir'] !== undefined && !underGameCopy(String(j.ini['WorldImage.OutDir']))) throw new Error(`${at}: WorldImage.OutDir must be under game-copy/ (images hold personal data)`);
+      if (Number(j.ini['WorldImage.MaxCaptures'] ?? 5) < w.captures) throw new Error(`${at}: WorldImage.MaxCaptures is below run.worldimage.captures`);
+    }
     if (j.run.age) {
       const a = j.run.age;
       if (!(Number.isInteger(a.days) && a.days > 0)) throw new Error(`${at}: run.age.days must be a positive integer`);
@@ -156,6 +167,29 @@ export function parseQueue(json: unknown): Job[] {
     try { pinConfig(j.pin); } catch (e) { throw new Error(`${at}: pin: ${(e as Error).message}`); }
   }
   return jobs;
+}
+
+// ---- worldimage (docs/123 §8.6): capture job pieces
+const GAME_COPY = join(ROOT, 'game-copy');
+export const underGameCopy = (p: string) => normalize(resolve(ROOT, p)).toLowerCase().startsWith(normalize(GAME_COPY).toLowerCase() + '\\');
+// a worldimage job's ini: OutDir (game-copy\worldimage) and Helper (the repo's helper build, run in place, so nothing extra
+// goes into Bin) filled in when the job leaves them out; other jobs unchanged
+export const jobIni = (j: Job): Record<string, string | number | boolean> | undefined => !j.run.worldimage ? j.ini
+  : { 'WorldImage.OutDir': join(GAME_COPY, 'worldimage'), 'WorldImage.Helper': join(ROOT, 'native', 'worldimage', 'out', 'worldimage.exe'), ...j.ini,
+    ...(j.ini?.['WorldImage.OutDir'] ? { 'WorldImage.OutDir': resolve(ROOT, String(j.ini['WorldImage.OutDir'])) } : {}) };
+// header.txt (native/worldimage/wimage.h): done once the last record `loose` is there
+export function wiHeader(text: string) {
+  const h = { done: false, loose: null as number | null, regions: 0, storedMB: 0, unreadablePages: 0, dumpMs: 0, threads: 0, modules: 0, tlsAllocated: 0, lockOwners: [] as string[] };
+  for (const l of text.split(/\r?\n/)) {
+    const [k, ...a] = l.trim().split(/\s+/);
+    if (k === 'stats') Object.assign(h, { regions: Number(a[0]), storedMB: Math.round(Number(a[1]) / 1048576), unreadablePages: Number(a[2]), dumpMs: Number(a[3]) });
+    else if (k === 'loose') Object.assign(h, { done: true, loose: Number(a[0]) });
+    else if (k === 'thread') h.threads++;
+    else if (k === 'module') h.modules++;
+    else if (k === 'tls' && a[2] === '1') h.tlsAllocated++;
+    else if (k === 'lock' && a[3] && a[3] !== '0') h.lockOwners.push(`${a[0]}:${a[3]}`); // lock global : owner tid at the cut (I-123-17)
+  }
+  return h;
 }
 
 // content variants: fixes.json sets moved out of Mods (offload-phase0.ts: nocc-* = neither set, cc-* = no Store repacks)
@@ -454,6 +488,22 @@ if (values['self-check']) {
   assert.equal(parseQueue([{ id: 'r', asi: 'tested', save: 'Baseline-IP', run: { routelock: { minutes: 10, speed: 'fast' } } }])[0].run.routelock!.minutes, 10);
   assert.throws(() => parseQueue([{ id: 'r', asi: 'tested', save: 'S', run: { routelock: { minutes: 0 } } }]), /routelock.minutes/);
   assert.throws(() => parseQueue([{ id: 'r', asi: 'tested', save: 'S', run: { routelock: { minutes: 1, speed: 'x3' } } }]), /routelock.speed/);
+  { // worldimage: parsing, ini defaults, header summary
+    const wj = (ini: object, run: object = { captures: 2 }) => parseQueue([{ id: 'w', asi: 'tested', save: 'Baseline-BP', ini, run: { worldimage: run } }])[0];
+    const wi = jobIni(wj({ 'WorldImage.Enabled': 1, 'WorldImage.MaxCaptures': 2 }))!;
+    assert.equal(wi['WorldImage.OutDir'], join(ROOT, 'game-copy', 'worldimage'));
+    assert.match(String(wi['WorldImage.Helper']), /worldimage[\\/]out[\\/]worldimage\.exe$/);
+    assert.equal(jobIni(wj({ 'WorldImage.Enabled': 1, 'WorldImage.OutDir': 'game-copy/wi2' }))!['WorldImage.OutDir'], join(ROOT, 'game-copy', 'wi2'));
+    assert.throws(() => wj({ 'WorldImage.Enabled': 1, 'WorldImage.OutDir': 'probe-out/wi' }), /under game-copy/);
+    assert.throws(() => wj({ 'WorldImage.Enabled': 1, 'WorldImage.OutDir': 'C:\\temp\\wi' }), /under game-copy/);
+    assert.throws(() => wj({}), /WorldImage.Enabled=1/);
+    assert.throws(() => wj({ 'WorldImage.Enabled': 1, 'WorldImage.MaxCaptures': 1 }), /MaxCaptures/);
+    assert.throws(() => wj({ 'WorldImage.Enabled': 1 }, { captures: 0 }), /captures/);
+    assert.equal(jobIni({ id: 'x', asi: 'tested', run: { soak: { minutes: 1 } } }), undefined);
+    const hd = wiHeader('worldimage 1\nthread 10 7ffd0000 a00000 9f0000 1 2 3 4 5 6 7 8 9 a\ntls 114c908 2 1 0\ntls 11f4160 5 0 0\nlock 11f43a8 ffffffff 0 0\nlock 11f4130 fffffffe 1 4242\nmodule 400000 e5a000 52dec247 TS3W.exe\nstats 900 2147483648 3 2500\n');
+    assert.deepEqual([hd.done, hd.regions, hd.storedMB, hd.dumpMs, hd.threads, hd.modules, hd.tlsAllocated, hd.lockOwners], [false, 900, 2048, 2500, 1, 1, 1, ['11f4130:4242']]);
+    assert.deepEqual([wiHeader('stats 1 0 0 5\nloose 1\n').done, wiHeader('loose 1\n').loose], [true, 1]);
+  }
   assert.equal(g11Gate('Baseline-IP', 31.2), 'G11 go (IP needs >= 30 ms/s)');
   assert.equal(g11Gate('Baseline-IP.sims3', 29), 'G11 stop (IP needs >= 30 ms/s)');
   assert.equal(g11Gate('Baseline-BP', 15), 'G11 go (BP needs >= 15 ms/s)');
@@ -601,7 +651,9 @@ if (values['dry-run']) {
     }
     console.log(`  1 node tools/harness/cycle.ts --restart`);
     console.log(`  2 asi ${j.asi === 'tested' ? 'tested build' : j.asi}${existsSync(a) ? '' : '  ** MISSING: the job refuses before touching the game **'}${staleAsi(j) ? `  ** STALE: ${staleAsi(j)}; the job refuses **` : ''} -> Bin/ts3native.asi`);
-    console.log(`  3 Bin/ts3native.ini = repo ini${Object.keys(j.ini ?? {}).length ? ` + ${Object.entries(j.ini!).map(([k, v]) => `${k}=${v}`).join(', ')}` : ' (unchanged)'}`);
+    const ji = jobIni(j);
+    console.log(`  3 Bin/ts3native.ini = repo ini${Object.keys(ji ?? {}).length ? ` + ${Object.entries(ji!).map(([k, v]) => `${k}=${v}`).join(', ')}` : ' (unchanged)'}`);
+    if (j.run.worldimage && !existsSync(String(ji!['WorldImage.Helper']))) console.log(`  3 ** helper MISSING: build native\\worldimage\\build.cmd; the job refuses before touching the game **`);
     if (j.defaultIni) console.log(`  3 Bin/Default.ini + ${Object.entries(j.defaultIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (put back after the job)`);
     if (j.s3ppIni) console.log(`  3 Bin/Sims3Performance.ini + ${Object.entries(j.s3ppIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (put back after the job)`);
     if (j.s3ssToml) console.log(`  3 S3SS/S3SS.toml + ${Object.entries(j.s3ssToml).map(([k, v]) => `${k}=${v}`).join(', ')}${existsSync(S3SS_TOML) ? '' : '  ** MISSING **'}   (put back after the job)`);
@@ -612,7 +664,8 @@ if (values['dry-run']) {
     console.log(`  6 ${s === 'menu' ? 'wait for the main menu (agent ping)' : `node tools/harness/cycle.ts --save ${saveFile(s)}`}`);
     if (j.run.age) { const c = ageClash(j); console.log(`  7 saves ${ageName(j)}-dayN every ${j.run.age.checkpoint} sim days, final ${ageName(j)}; per checkpoint size/types/save ms/memory -> ${queueName}-<date>-${j.id}-age.csv${c.length ? `  ** REFUSED: would overwrite ${c.join(', ')} **` : ''}`); }
     console.log(`  7 ${r ? `node ${r.map(x => x.replace(ROOT + '\\', '').replace(/\\/g, '/')).join(' ')}` : j.run.soak ? `soak ${j.run.soak.minutes} min at ${j.run.soak.speed ?? 'ultra'} (autopilot + watchdog.ts)`
-      : j.run.routelock ? `routelock ${j.run.routelock.minutes} min at ${j.run.routelock.speed ?? 'ultra'}: autopilot, /routelock?start=1, watchdog.ts, /routelock?stop=1 -> row.routelock` : `menu memory after ${j.run.menuMemory?.waitS ?? 60} s${j.run.menuMemory?.draws ? `, ${j.run.menuMemory.draws} RandomGen draws` : ''}`}`);
+      : j.run.routelock ? `routelock ${j.run.routelock.minutes} min at ${j.run.routelock.speed ?? 'ultra'}: autopilot, /routelock?start=1, watchdog.ts, /routelock?stop=1 -> row.routelock`
+      : j.run.worldimage ? `worldimage: require 'OK   world image' in ts3native.log; autopilot ${j.run.worldimage.speed ?? 'normal'}, settle ${j.run.worldimage.settleS ?? 60} s; ${j.run.worldimage.captures} x (write <OutDir>\\request, wait for the new wi-* folder's header.txt 'loose' line: progress check every 30 s, 2 misses = FAIL; gap ${j.run.worldimage.gapS ?? 30} s) -> row.worldimage (stall ms, MB, loose, lock owners, G3-1 statics read)` : `menu memory after ${j.run.menuMemory?.waitS ?? 60} s${j.run.menuMemory?.draws ? `, ${j.run.menuMemory.draws} RandomGen draws` : ''}`}`);
     if (j.minCounters !== undefined) console.log(`  7 refuse unless /native after the load reports counters >= v${j.minCounters}; full /native -> ${queueName}-<date>-${j.id}-native.json${j.ini?.['Verify.Enabled'] ? ' ([Verify] maxima zeroed after that read: live window)' : ''}`);
     console.log(`  8 /memory + /native (${['version', ...Object.keys(j.ini ?? {}).map(k => k.split('.')[0]).filter((v, i, x) => x.indexOf(v) === i)].join(', ')}) before/after; close game; ai-usage.ts G ${j.id}`);
   }
@@ -666,6 +719,63 @@ const triage = () => {
   catch (e) { return `crash-ledger triage failed: ${String(e).split('\n')[0]}`; }
 };
 
+// worldimage run (docs/123 §8.6): settle with the autopilot on, then per capture write <OutDir>\request and wait for the new
+// wi-* folder to finish (header.txt gets its last record `loose`). ts3native looks for the request every 30 sim ticks; the
+// helper stalls the game a few seconds and writes ~2 GB per image. Fail fast (docs/TESTING.md): every 30 s the game must be up
+// and the capture must have moved (request taken, folder made, mem.bin or header.txt grown); two misses in a row end it.
+async function guardedSleep(ms: number) {
+  let misses = 0;
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    await sleep(Math.min(GUARD_MS, end - Date.now()));
+    const why = jobGuard?.() ?? '';
+    misses = why ? misses + 1 : 0;
+    if (misses >= 2) throw new Error(`${why} for ~${2 * GUARD_MS / 1000} s (fail-fast guard)`);
+  }
+}
+async function worldImageRun(j: Job, deadline: number) {
+  const w = j.run.worldimage!, dir = String(jobIni(j)!['WorldImage.OutDir']), req = join(dir, 'request');
+  const size = (p: string) => (existsSync(p) ? statSync(p).size : -1);
+  const wiDirs = () => (existsSync(dir) ? readdirSync(dir).filter(n => n.startsWith('wi-')) : []);
+  const nlog = () => (existsSync(LOG) ? readFileSync(LOG, 'latin1') : '');
+  const on = nlog().match(/^.*(OK|SKIP|FAIL) +world image.*$|^.*world image disabled.*$/m)?.[0];
+  if (!on || !/OK +world image/.test(on)) return [{ ok: false, why: `[WorldImage] not active: ${on?.trim() ?? 'no world image line in ts3native.log (asi without the section?)'}` }];
+  await agent('autopilot', { enabled: true, speed: w.speed ?? 'normal', dialogs: true }); // meta searches fire while Sims run
+  await guardedSleep((w.settleS ?? 60) * 1000);
+  const out: any[] = [];
+  for (let i = 0; i < w.captures; i++) {
+    if (i) await guardedSleep((w.gapS ?? 30) * 1000);
+    const before = new Set(wiDirs());
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(req, `${j.id} ${i + 1} ${new Date().toISOString()}\n`);
+    let misses = 0, last = '', found = '', why = '', checked = Date.now();
+    for (;;) {
+      await sleep(5000);
+      found ||= wiDirs().find(d => !before.has(d)) ?? '';
+      const h = found ? join(dir, found) : '';
+      const hdr = h && existsSync(join(h, 'header.txt')) ? wiHeader(readFileSync(join(h, 'header.txt'), 'utf8')) : null;
+      if (hdr?.done) {
+        const user = existsSync(join(h, 'user.txt')) ? readFileSync(join(h, 'user.txt'), 'utf8') : '';
+        const g = [...user.matchAll(/^g31\.(\w+) (\S+)$/gm)].filter(m => m[1] !== 'currentticks');
+        const line = nlog().split(/\r?\n/).find(l => l.includes(found)) ?? '';
+        out.push({ ok: true, dir: found, stallMs: Number(line.match(/(\d+) ms stall/)?.[1] ?? NaN) || null, g31: `${g.filter(m => m[2] !== 'none').length}/${g.length}`, ...hdr });
+        log(`${j.id}: capture ${i + 1}: ${found}: ${hdr.storedMB} MB, dump ${hdr.dumpMs} ms, loose ${hdr.loose}`);
+        break;
+      }
+      if (Date.now() > deadline) why = 'job deadline during the capture';
+      else if (Date.now() - checked >= GUARD_MS) {
+        checked = Date.now();
+        const key = [existsSync(req), found, size(join(h, 'mem.bin')), size(join(h, 'header.txt'))].join('|'), dead = jobGuard?.() ?? '';
+        misses = dead || key === last ? misses + 1 : 0;
+        last = key;
+        if (misses >= 2) why = `${dead || (existsSync(req) ? 'request not taken (ts3native sees it only while the sim ticks)' : 'capture made no progress')} for ~${2 * GUARD_MS / 1000} s (fail-fast guard)`;
+      }
+      if (why) break;
+    }
+    if (why) { rmSync(req, { force: true }); out.push({ ok: false, dir: found || null, why: `capture ${i + 1}: ${why}` }); log(`${j.id}: capture ${i + 1}: ${why}`); break; }
+  }
+  return out;
+}
+
 const date = new Date().toISOString().slice(0, 10);
 mkdirSync(OUT, { recursive: true });
 mkdirSync(join(ROOT, 'docs', 'data', 'results'), { recursive: true });
@@ -714,6 +824,7 @@ for (const [n, j] of jobs.entries()) {
   let probe: ReturnType<typeof spawn> | undefined, applied = { install: [] as string[], uninstall: [] as string[] }, launched = false, defaultIniOrig: string | null = null, s3ppIniOrig: string | null = null, s3ssTomlOrig: string | null = null, stashed = false;
   try {
     if (!existsSync(asiPath(j))) throw new Error(`asi missing: ${j.asi} (refused before touching the game)`);
+    if (j.run.worldimage && !existsSync(String(jobIni(j)!['WorldImage.Helper']))) throw new Error(`worldimage helper missing: ${jobIni(j)!['WorldImage.Helper']} (build: native\\worldimage\\build.cmd; refused before touching the game)`);
     if (staleAsi(j)) console.log(`${stamp()} queue: WARN ${staleAsi(j)} (the tested build is pinned on purpose; rebuild out/ to move it)`);
     if (!values['dry-run']) await ensureSteam();
     if (CONTENT[row.content].length) {
@@ -730,7 +841,7 @@ for (const [n, j] of jobs.entries()) {
     const r0 = await node([H('cycle.ts'), '--restart'], logFile, deadline);
     if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}`);
     copyFileSync(asiPath(j), join(BIN, 'ts3native.asi'));
-    writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(repoIni, j.ini));
+    writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(repoIni, jobIni(j)));
     if (j.defaultIni) { defaultIniOrig = readFileSync(DEFAULT_INI, 'utf8'); writeFileSync(DEFAULT_INI, mergeIni(defaultIniOrig, j.defaultIni)); }
     if (j.s3ppIni) {
       if (!existsSync(S3PP_INI)) throw new Error('s3ppIni: Bin/Sims3Performance.ini missing (s3pp not installed)');
@@ -838,6 +949,12 @@ for (const [n, j] of jobs.entries()) {
         : !g ? `FAIL: /routelock report without g11: ${JSON.stringify(rep)?.slice(0, 200)}`
         : `${lost ? `FAIL: ring lost ${lost} of ${rep.ring.events + lost} events, numbers incomplete:` : 'PASS:'} routelock ${j.run.routelock.minutes} min: movable ${g.movableMsPerSec} ms/s of ${g.planMsPerSec} plan ms/s (${g.plans} plans), ` +
           `free ${g.freeShare}, unlocked gate entries ${g.unlockedGatePerSec}/s, hooks ${rep.acquireHooksPerSec}+${rep.gateHooksPerSec}/s; ${g11Gate(s, g.movableMsPerSec)}`];
+    } else if (j.run.worldimage) {
+      row.worldimage = await worldImageRun(j, deadline);
+      const ok = row.worldimage.filter((c: any) => c.ok).length;
+      row.exitCode = ok === j.run.worldimage.captures ? 0 : 1;
+      row.verdict = [`${row.exitCode ? 'FAIL' : 'PASS'}: worldimage ${ok}/${j.run.worldimage.captures} captures` + row.worldimage.map((c: any) =>
+        c.ok ? `; ${c.dir}: stall ${c.stallMs ?? '?'} ms (dump ${c.dumpMs} ms), ${c.storedMB} MB, loose ${c.loose}, G3-1 statics ${c.g31}, lock owners ${c.lockOwners.join(' ') || 'none'}` : `; ${c.why}`).join('')];
     } else {
       row.exitCode = row.memory.before ? 0 : 1;
       row.verdict = [row.memory.before ? `menu memory after ${j.run.menuMemory?.waitS ?? 60} s${row.rngDraws ? ` (draws ${row.rngDraws.map((d: unknown) => typeof d === 'number' ? d.toFixed(6) : '?').join(' ')})` : ''}` : 'FAIL: /memory did not answer'];

@@ -471,6 +471,51 @@ static DWORD WINAPI ChildWatchdog(void*) {
     return 0;
 }
 
+// G3-1 on a game image (docs/123 §4.2, §8.6): the managed statics ts3native read on the sim thread at the cut (user.txt
+// g31.*) read again in the child through the restored loader and domain, the MT index at [host+0x15F0] (I-123-23), one
+// managed call (SimClock.get_CurrentTicks) on the restored interpreter, and EA's class lookup on the restored host. Pure
+// reads first; the call and the host lookup last, so a fault or hang there (60 s watchdog) still leaves the earlier lines.
+static int GameStaticsG31(const char* dir) {
+    char v[64], key[64];
+    if (!WiUser(dir, "g31.simtickcnt", v, sizeof(v))) {
+        Log("image: no G3-1 values in user.txt (ts3native without docs/123 §8.6): restore checks only\n");
+        return g_fail;
+    }
+    for (int i = 0; i < kWiNStatics; i++) {
+        const WiStatic& s = kWiStatics[i];
+        sprintf_s(key, "g31.%s", s.key);
+        const bool had = WiUser(dir, key, v, sizeof(v)) && strcmp(v, "none");
+        const unsigned long long want = had ? _strtoui64(v, NULL, 16) : 0;
+        sprintf_s(key, "g31k.%s", s.key);
+        void* k = (void*)(uintptr_t)WiUserHex(dir, key);
+        unsigned long long got = 0;
+        const bool ok = WiReadStatic(k, s, &got);
+        sprintf_s(key, "G3-1-%s", s.key);
+        Check(key, had && ok && got == want, "%s.%s%s%s = %llu in the child (%s), %llu at the cut (%s), class %p", s.cls, s.field, s.inner ? "." : "",
+              s.inner ? s.inner : "", got, ok ? "read" : "not read", want, had ? "read" : "not read", k);
+    }
+    const DWORD host = *(DWORD*)(uintptr_t)kWiHostPtr;
+    DWORD mt = 0xFFFFFFFF;
+    __try { if (host) mt = *(DWORD*)(uintptr_t)(host + 0x15F0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    const DWORD mtCut = WiUser(dir, "mtindex", v, sizeof(v)) ? strtoul(v, NULL, 10) : 0xFFFFFFFE;
+    Check("G3-1-mtindex", mt == mtCut, "MT index [host %08lX +0x15F0] = %lu in the child, %lu at the cut", host, mt, mtCut);
+    void* sc = (void*)(uintptr_t)WiUserHex(dir, "g31k.simtickcnt");
+    void* m = Meth(sc, "get_CurrentTicks", 0);
+    void* exc = NULL;
+    DWORD code = 0;
+    void* r = m ? SafeInvoke(m, NULL, NULL, &exc, &code) : NULL;
+    const unsigned long long ticks = r && !exc ? *(unsigned long long*)((u8*)r + 4) : 0;  // boxed long: no sync word
+    const bool hadSum = WiUser(dir, "g31.currentticks", v, sizeof(v));
+    const unsigned long long want = hadSum ? _strtoui64(v, NULL, 16) : 0;
+    Check("G3-1-invoke", hadSum && r && !exc && ticks == want, "SimClock.CurrentTicks on the restored interpreter = %llu, cut %llu (method %p, exception %p, fault %08lX)",
+          ticks, want, m, exc, code);
+    void* fc = WiFindClass(kWiStatics[0].ns, kWiStatics[0].cls);
+    Check("G3-1-findclass", fc && fc == sc, "ScriptHost_FindClass(%s.%s) through the restored host = %p, cut %p", kWiStatics[0].ns, kWiStatics[0].cls, fc, sc);
+    Log("image: W2 %d frees / %d reallocs of restored blocks absorbed, W3 %d handle checks, %d handles created\n", g_w2Frees, g_w2Reallocs, g_w3Checked, g_nhandles);
+    Log("IMAGE %s: %d passed, %d failed (G3-1 game image)\n", g_fail ? "FAILED" : "OK", g_pass, g_fail);
+    return g_fail;
+}
+
 static int ImageChild(const wchar_t* exe, const char* dir) {
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_mainThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
     CloseHandle(CreateThread(NULL, 0, ChildWatchdog, NULL, 0, NULL));
@@ -545,7 +590,7 @@ static int ImageChild(const wchar_t* exe, const char* dir) {
     Check("M3-stack", stackOk && *(void**)(uintptr_t)MH_PUSH_HOOK == (void*)WiPushRoots, "sim stack %08lX-%08lX restored%s, pushed from GC hook [0x%08lX]", g_wiStackLo,
           g_wiStackHi, g_simDelta ? " (moved copy)" : "", MH_PUSH_HOOK);
     fclose(mem);
-    if (!synthetic) { Log("image: not a synthetic image (no user.txt method): restore checks only\n"); return g_fail; }
+    if (!synthetic) return GameStaticsG31(dir);
     Check("M3-statics", *(DWORD*)(uintptr_t)MH_CORLIB == WiUserHex(dir, "corlib") && *(DWORD*)(uintptr_t)MH_GC_NO == WiUserHex(dir, "gcno") &&
                             *(DWORD*)(uintptr_t)MH_HEAPSIZE == WiUserHex(dir, "heapsize"),
           "mono_defaults.corlib %08lX, GC_gc_no %lu, GC_heapsize %lu equal to capture", *(DWORD*)(uintptr_t)MH_CORLIB, *(DWORD*)(uintptr_t)MH_GC_NO,
