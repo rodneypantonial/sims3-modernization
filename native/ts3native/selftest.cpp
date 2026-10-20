@@ -8981,6 +8981,56 @@ static void TestPcMode2(int* list, int* s, int* g, u8* opts) {
            "refusals, then one rebuild, then taken\n", kPcKeyFailMax);
 }
 
+// 0.35.19 (docs/94 §22.22): a Mode=2 job waits for the replay consumer before it takes +0x918 (the consumer applies only under
+// it), until the consumer is at the job's cut and idle, bounded by kPcWaitMs; Mode=1, no cut or a passed cut: no wait
+static DWORD WINAPI TestP5PreLockConsumer(void*) {
+    Sleep(2);
+    g_rpPhase = 1;  // applying, then caught up and running RpGc (still holding g_rpUse)
+    g_rpTail = 105;
+    Sleep(3);
+    g_rpPhase = 0;
+    return 0;
+}
+static void TestP5PreLock() {
+    const DWORD tail = g_rpTail, head = g_rpHead;
+    const bool thr = g_rpThreaded;
+    const P4CloneProvider* const pv = g_p4Clone;
+    const LONG ph = g_rpPhase;
+    const HANDLE ev = g_rpEvent;
+    g_rpEvent = NULL;  // no consumer thread here: SetEvent must not reach a recycled handle (0.33.3)
+    g_rpThreaded = true, g_p4Clone = &kPcProvider;
+    g_rpTail = 100, g_rpHead = 110, g_rpPhase = 0;
+    AsyncJob j = {};
+    j.p4 = 2, j.p4Ver = 105;
+    LARGE_INTEGER t0;
+    for (int n = 0; n < 5; n++) {  // (a) the consumer reaches the cut and goes idle: the job starts then, not at the bound
+        g_rpTail = 100;
+        HANDLE th = CreateThread(NULL, 0, TestP5PreLockConsumer, NULL, 0, NULL);
+        assert(th);
+        QueryPerformanceCounter(&t0);
+        P5PreLock(&j);
+        const LONG us = UsSince(t0);
+        // under heavy parallel load the fake consumer may miss the bound itself: then the bound ended the wait
+        assert((g_rpTail == 105 && !g_rpPhase) || us >= (LONG)kPcWaitMs * 1000 - 16000);
+        WaitForSingleObject(th, INFINITE);
+        CloseHandle(th);
+    }
+    g_rpTail = 100;  // (b) never reached: the bound
+    QueryPerformanceCounter(&t0);
+    P5PreLock(&j);
+    LONG us = UsSince(t0);
+    assert(us >= (LONG)kPcWaitMs * 1000 - 16000 && g_rpTail == 100);
+    QueryPerformanceCounter(&t0);  // (c) no wait: Mode=1 (shadow after J_DONE), no cut, a passed cut, no consumer thread
+    j.p4 = 1, P5PreLock(&j);
+    j.p4 = 3, j.p4Ver = 0, P5PreLock(&j);
+    j.p4Ver = 99, P5PreLock(&j);
+    j.p4Ver = 105, g_rpThreaded = false, P5PreLock(&j);
+    us = UsSince(t0);
+    assert(us < (LONG)kPcWaitMs * 1000 / 2);
+    g_rpTail = tail, g_rpHead = head, g_rpThreaded = thr, g_p4Clone = pv, g_rpPhase = ph, g_rpEvent = ev;
+    printf("P5 pre-lock (0.35.19): a Mode=2 job waits for the replay consumer at its cut and idle before it takes +0x918; bounded; no wait otherwise\n");
+}
+
 int main() {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
@@ -9057,6 +9107,7 @@ int main() {
     TestP4Obst();
     TestP5();
     TestP5b();
+    TestP5PreLock();
     TestHitchAttr();
     puts("selftest ok");
     return 0;

@@ -127,6 +127,20 @@ static void P5OnStart(AsyncJob* j) {
     InterlockedIncrement(&k.snShadowArmed);
 }
 
+// worker, ServeAsync before it takes the job's +0x918 (0.35.19, docs/94 §22.22): the replay consumer applies the records up
+// to the job's cut only under +0x918 (RpDrainBody), so once the job holds it PcAcquire can only wait out kPcWaitMs with the
+// lock the sim waits for held, then refuse (mat/timeout) and plan with the game. Wait for the consumer here instead, holding
+// nothing, bounded the same way; idle too (caught up, it runs RpGc holding g_rpUse, which the acquire needs)
+static void P5PreLock(const AsyncJob* j) {
+    if (j->p4 < 2 || !j->p4Ver || !g_rpThreaded || g_p4Clone != &kPcProvider) return;
+    const DWORD ver = j->p4Ver;
+    const ULONGLONG until = GetTickCount64() + kPcWaitMs;
+    while ((g_rpTail != ver || g_rpPhase) && (DWORD)(ver - g_rpTail) <= (DWORD)(g_rpHead - g_rpTail) && GetTickCount64() <= until) {
+        SetEvent(g_rpEvent);
+        Sleep(0);
+    }
+}
+
 // the clone run's nodes into the route's out list (empty: P5Plan checks it at entry). Same EASTL list, same allocator words
 // (P4Head copied the live head's), so the route owns and frees them as its own [layout verified, docs/94 §18.7 I-94-102]
 static void P5Move(int* head, int* outList) {

@@ -2190,3 +2190,11 @@ Same columns as §3. Built and selftested offline (`TestMonoThreadM5`), bytes ch
 | I-120-10 | 30 §4, §14.1 | P4's relocated blocks keep the interpreter correct: same script behaviour and the same call-stack text from `0xD71CC0`; cost < ~0.5% | `FrameTls=1` load with a script exception repro; A/B FrameTls 0 vs 1 | script-error repro + profile | identical stack text, no crash in `0xE53EB0`, `p4Ready` = 0xF | - |  |
 | I-120-11 | 30 §5, §14.1 | The worker registers with Boehm and its stack is pushed at every stopped mark | `Mode=1` load: v18 `mtThreads`, `mtStacksPushed`, `mtCtxFails`; `workerState` | any load | `workerState` = 2, `mtThreads` +1, `mtStacksPushed` > 0, `mtCtxFails` = 0, `workerCtxSet` = 0 | - |  |
 | I-120-12 | 30 §8, §14.1 | With an idle worker the lock is uncontended: `lockWaits` ~ 0, and `lockedCalls`/s gives the allocation rate docs/30 §8 asked for | `Mode=1` 10-min load | profile | `lockWaits` < 0.1% of `lockedCalls` | - |  |
+
+## 149. Additions 2026-10-20 (docs/94 §22.22: P5 / P5b / P5c audit against 0.35.12-0.35.18, pre-lock; 0.35.19)
+
+Same columns as §3. Sources: our source (`p4clone.cpp` `PcAcquire`, `replay.cpp` `RpDrainBody`, `pools.cpp`, `p5*.cpp`, ServeAsync), selftest. Nothing of P5 has run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-482 | 94 §22.22.1 | Before 0.35.19 a Mode=2 job whose cut's batch the consumer had not applied when ServeAsync took `+0x918` refused `mat/timeout` after holding the lock 50 ms; `P5PreLock` makes those refusals rare | `snap-p5-shadow` / `snap-p5` on 0.35.19: `m2Fb` `mat` share, `snPcRefused` timeout, P5b `waiter` refusals | `bp-snap-p5-shadow`, `ip-snap-p5-shadow` | `mat` <= 5% of `m2Plans`, P5b `waiter` refusals near 0 | high `mat` with the pre-lock = the consumer itself is slower than 50 ms per batch (look at the consumer's LOTS hold lines) | mechanism verified (source); frequency inferred |

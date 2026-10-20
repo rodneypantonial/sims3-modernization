@@ -3515,3 +3515,56 @@ Selftest `TestSnapReplay` (4 seeds): the stand-in remove now skips an FME's leav
 `snap-p4-long` IP (and BP for cost) on the 0.35.18 asi. Pass: on the mismatch lot a difference line before or instead of the audit mismatch, and no repeat; BP / IP difference lines rare (a high count with rebase cost up = bounds jitter: then compare against the widened rect instead of exact floats).
 
 **Effort (hours, Claude):** logs ~0.3, disassembly ~0.4, code and tests ~0.8, docs ~0.3: **~1.8 h**. Left: one IP run (~20 min).
+
+### 22.22 P5 / P5b / P5c before the first live jobs: audit against 0.35.12-0.35.18, pre-lock, live checklist (0.35.19, no counter change)
+
+P5 (§22), P5b (§22.9-§22.10) and P5c (§22.11) were last audited on 0.35.9 (§22.13). `p4.cpp`, `p5*.cpp` and `rtsites.cpp` did not change since; the replay layer, the pool set and the cut did (0.35.12-0.35.18). Nothing of P5 has run in game yet.
+
+#### 22.22.1 Audit [verified source unless marked]
+
+| change | what P5 / P5b / P5c relies on | verdict |
+|---|---|---|
+| 0.35.12 one `RP_LOTS` batch in flight (`g_rpCutDeferred`) | a Mode=2 START cut | a deferred cut returns 0; `P5OnStart` still arms the job, `P5Plan` falls back `nover` (the game's plan). Correct; more `nover` while the consumer lags |
+| 0.35.12 pool set owner `g_plSet` | `PoolsEnterJob` now waits for `g_plSet` (around the clone run and after each door ask) | the other holders are the sim's cut (only at a START with no job: `PcCutFn` refuses Mode=2 while `AsyncBusy`, `SpStart` skips) and the consumer (holds `g_rpUse`, which the clone run holds). A door ask gives `g_plSet` back; its sim callbacks cannot cut. The sim with the lent lock (P5b/P5c window) never takes it. No deadlock |
+| 0.35.12 consumer: GC every 16th hold or when caught up | the acquire's `TryAcquire(g_rpUse)` | `RpGc` runs holding `g_rpUse` exactly when the consumer reaches the job's cut: the acquire waits for it (covered by the pre-lock below) |
+| 0.35.13 clone grave, sliced frees | the clone the run reads | frees run only in consumer holds (`g_rpUse`), never while a P4 hold is armed. OK |
+| 0.35.13 forced rebase on an audit mismatch (`g_rpStale`) | acquire | refused `mat` (`PS_STALE`), the game plans. OK |
+| 0.35.14 two-bucket unify; clone-run lot attribution | `P4CloneRelease(c.dirty)` | `P5Plan` passes the same dirty set as Mode=1; W1 / W2 / W4 in a Mode=2 clone run name their lot. A door ask runs disarmed, so a live write it makes counts in `g_spWrites` (P5c: answer refused as stale; conservative). OK |
+| 0.35.16 flat-bounds check; 0.35.18 live bounds in REM records (§22.21) | none (consumer side) | OK |
+| 0.35.17 shell refresh | lot shells the clone run reads | shells are replaced in consumer holds, old shells go to the grave; the acquire's portal-pending check walks the new shells. No P5-specific dependency; correctness is `snap-p4-long`'s (BP passes on 0.35.17) |
+| 0.35.12 ServeAsync back-off wakes `WaitAsyncDone` | `P5cHandEnd` | wakes sooner. OK |
+| `P5cOnStart` reads `g_spWrites` after the cut released `+0x918` (the 0.35.6 Mode=1 race) | P5c stale check | Mode=2 cuts only with no job queued or running, so no worker write lands in between. Left as is |
+
+**Broken assumption, fixed (I-94-482):** Mode=2 acquires the clone inside the job's `+0x918` hold (`P5Plan` -> `PcAcquire`), and `PcAcquire` waits up to `kPcWaitMs` (50 ms) for the consumer to reach the job's cut (`g_rpTail == ver`). The consumer applies records only under `+0x918` (`RpDrainBody`: a try, then a blocking wait with `g_rpUse` released). So a consumer that is not at the cut when ServeAsync takes the lock can never get there: the acquire spins 50 ms holding the lock the sim waits for, refuses `mat` (`PS_TIMEOUT`) and the game plans anyway. Since 0.35.12-0.35.17 nearly every START cut publishes a batch the consumer must apply after the cut (one batch in flight; W4 shells), in a race with ServeAsync's acquire. A consumer blocked inside `Lock_Acquire` is also counted by `P5bOpen` (`g_p5bIn`) and refuses the window (`p5bRefused[2]`) [inferred frequency]. Fix: `P5PreLock` (`p5.cpp`), called by ServeAsync before it takes `+0x918`: for a Mode=2 job with a cut and the consumer thread, wait holding nothing until the consumer is at the cut and idle (`g_rpPhase` 0: its `RpGc` holds `g_rpUse`), the cut is passed, or `kPcWaitMs` ran out. The worker holds no lock there, so the sim waits for it only where it waits for the job anyway (a queued-job wait), and then at most 50 ms instead of 50 ms plus the game's plan under the lock. Expected [inferred]: Mode=2 `mat/timeout` near 0, no 50 ms acquire holds.
+
+Not changed: P5's verify sample consumes a slot on a job whose cut was refused (it records `nover`, no compare); a stale `g_rpSoftPend` (I-94-452) stays open.
+
+#### 22.22.2 Checks [offline]
+
+`build.cmd`: selftest ok with `TestP5PreLock` (a fake consumer reaches the cut and idles: the job starts then; never reached: the 50 ms bound; Mode=1, no cut, a passed cut or no consumer thread: no wait). Selftest 50x (4 lanes, 240 s timeout, runs 33-35 s) on the rebased build (master 0.35.18 + this change): 50 / 50 ok, no flake, no hang; 50 / 50 also on the 0.35.17 base before the rebase. `steerro-test` not run (worker-side change only, no game image path touched).
+
+#### 22.22.3 Queue files (all on `game-copy/ts3native.asi.snapp5` = 0.35.19, `minCounters` 72, env-on + `[OptsInit] Enabled=1` + `[HitchAttr] Enabled=1`, BP + IP, 10 min, seeded)
+
+| queue | settings | what it proves |
+|---|---|---|
+| `snap-p5-shadow.json` | Mode=2, `VerifyEvery=1`, trip shortcuts off | every armed job runs the P5 path (clone run, door asks proxied, then the game's plan) and keeps the game's answer: Mode=2 code live with nothing taken |
+| `snap-p5.json` | Mode=2, `VerifyEvery=10`, trip shortcuts off | answers taken; 1 in 10 verified |
+| `snap-p5b.json` | + `ReleaseLock=1 ReleaseGates=1` | the lent lock for steering and read-only gate leaves |
+| `snap-p5c.json` | + `FreeLock=1`, no fixes off (hitch-attr env) | every plain sim acquire in the window, parked destroys, stale refusals |
+| `snap-p5c-ab.json` | `snap-p5c` + `--ab routesnap`, 2-min ABBA slices | G5: P5c on vs Mode=2 as A10, one load; clean night only |
+
+#### 22.22.4 Live checklist
+
+Order: `snap-p5-shadow` -> `snap-p5` -> `snap-p5b` -> `snap-p5c` (daytime correctness runs are fine; no timing claims from them) -> `snap-p5c-ab` (clean night). Each step only after the previous passed on both worlds. One run per world per step; rerun a step after any code change.
+
+Stop the queue (crash-cause rule, AGENTS.md) on: a crash or hang (fault in `0x939xxx`, `0x935xxx`, `0x64xxxx` or our module: capture, disassemble, cause before fix), a `RouteSnap: Mode=2 off` line, `P4 FAULT in a clone run`, `P5b: worker waited`, `P5c: thread ... handed back` or `lock ... busy` lines.
+
+Gates (every step): no crash / hang / watchdog; `snap-audit-report.ts` P5 gates all PASS: Mode=2 on at the end, verify M2 / M3 = 0, faults 0 (`snShadowFault`), tripwires 0 (`m2Trips`; nonzero = OPEN, triage); `rpMis` 0, replay lot mismatches 0; fallback `mat` <= 5% of `m2Plans` (0.35.19 pre-lock; above that, read `snPcRefused` and the acquire reason); 0 stuck Sims (log only). Per step: shadow: verify jobs = armed jobs, `m2Taken` 0; p5: answers taken > 0; p5b: windows > 0, refused owner 0 and waiter low (the pre-lock), retake watchdog 0, steering and gate grants > 0; p5c: P5c windows > 0, plain grants > 0, parked = released, T-G1 / hand-over 0 / 0; ab: the ship rule (Rodney): ~20 ms/s less sim wait for the job (on vs off) or a measurable drop in >= 50 ms hitches.
+
+What to read:
+- `node tools/harness/snap-audit-report.ts <row.nativeDump> --log <row.nativeLog>`: the P5 block (plans, armed, taken, fallbacks by reason `nover` / `mat` / `epoch` / `lazy` / ..., nr skew, verify M classes, door asks per plan, `m2Stale` records), the P5b and P5c lines (windows, refusals by reason, grants, retake time, parked / flushed, `p5cStale` before vs inside the window), the gates; the replay and P3 gates as in `snap-p4-long`.
+- `node tools/harness/shadow-compare-report.ts <row.shadowLog>`: the P5 verify line (`"m2":1` records): M0 share, any M2 / M3 with its plan.
+- `node tools/harness/hitch-attr-report.ts <row tag>`: sim waits for the job in ms/s (`rtLock` by key, `rtJob`, `rtPlanWait`), >= 50 / 100 ms hitches and those the waits explain; compare with 0.34.10 env-on BP 68 / IP 73 ms/s (§9 of docs/96).
+- `node tools/harness/wait-ab.ts <row tag>` (A/B only): the waits per side.
+
+**Effort (hours, Claude):** audit ~1.2, code and test ~0.4, selftest runs and queues ~0.4, docs ~0.3: **~2.3 h**. Left: the runs (~25-30 min per BP + IP pair, five pairs; the A/B on a clean night).

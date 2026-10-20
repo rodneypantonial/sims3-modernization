@@ -1,10 +1,10 @@
 [
   {
     "id": "bp-snap-p5c",
-    "note": "docs/94 §22.11 P5c (0.35.0, counters v65): snap-p5b.json's setup plus [RouteSnap] ReleaseGates=1 FreeLock=1: while a taken job's clone run runs, every plain sim +0x918 acquire (writers too) gets the lent lock, destroys park one reference and run, an answer with a routing write after the cut is refused (the game's plan answers). Run only after snap-p5b.json passed. Clean night only. Copy the 0.35.0 build to the asi name below first. After: node tools/harness/snap-audit-report.ts <row.nativeDump> --log <row.nativeLog> (P5, P5b and P5c lines: windows > 0, plain acquires granted > 0, destroys parked = released, T-G1 0, hand-overs 0, no 'FreeLock off') and node tools/harness/shadow-compare-report.ts <row.shadowLog> (P5 verify line). Also pass: no crash (any fault in 0x939xxx, 0x935xxx or 0x64xxxx stops the queue: crash-cause rule), no hang, no 'P5b: worker waited', 'P5c:' or 'lock ... busy' line, 0 stuck Sims (log only), rpMis 0, no 'RouteSnap: Mode=2 off' line",
-    "asi": "game-copy/ts3native.asi.snap0351",
+    "note": "docs/94 §22.11 / §22.22 P5c step 4 (0.35.19, counters v72): snap-p5b.json plus [RouteSnap] FreeLock=1: during a taken job's clone search every plain sim +0x918 acquire (writers too) gets the lent lock, destroys park one reference and run, an answer with a recorded routing write after the cut is refused (the game's plan answers). Run only after snap-p5b.json passed. Same env as hitch-attr.json (no fixes off) so the ms/s compare with its BP 68 / IP 73. Park the 0.35.19 build as game-copy/ts3native.asi.snapp5 first (all snap-p5* queues use it). HitchAttr on (observe only). After: node tools/harness/snap-audit-report.ts <row.nativeDump> --log <row.nativeLog> (P5 block and its gates), node tools/harness/shadow-compare-report.ts <row.shadowLog> (P5 verify line) and node tools/harness/hitch-attr-report.ts <row tag> (sim waits for the job, ms/s; BP 68 / IP 73 on 0.34.10 env-on). Pass = snap-p5b's pass plus the P5c line: windows > 0, plain acquires granted > 0, destroys parked = released, 'P5c T-G1 / hand-over' 0 / 0, no 'FreeLock off' or 'P5c:' line. Read p5cStale (refused stale, before vs inside the window) for cut- vs window-based staleness",
+    "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
-    "minCounters": 65,
+    "minCounters": 72,
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -22,8 +22,10 @@
       "RouteSnap.Prebuild": 1,
       "RouteSnap.Kinds": 8,
       "RouteSnap.VerifyEvery": 10,
-      "RouteSnap.ReleaseLock": 1,
       "RouteSnap.ShadowWorld": "BP",
+      "OptsInit.Enabled": 1,
+      "HitchAttr.Enabled": 1,
+      "RouteSnap.ReleaseLock": 1,
       "RouteSnap.ReleaseGates": 1,
       "RouteSnap.FreeLock": 1
     },
@@ -40,10 +42,10 @@
   },
   {
     "id": "ip-snap-p5c",
-    "note": "the same on Isla Paradiso (more door asks per plan: more retakes, smaller lent share); ShadowWorld IP",
-    "asi": "game-copy/ts3native.asi.snap0351",
+    "note": "the same on Isla Paradiso (houseboats, water, EP portals, more door asks per plan: docs/108 8.78 vs 4.30, so more retakes and a smaller lent share); ShadowWorld IP",
+    "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-IP-Spring",
-    "minCounters": 65,
+    "minCounters": 72,
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -61,8 +63,10 @@
       "RouteSnap.Prebuild": 1,
       "RouteSnap.Kinds": 8,
       "RouteSnap.VerifyEvery": 10,
-      "RouteSnap.ReleaseLock": 1,
       "RouteSnap.ShadowWorld": "IP",
+      "OptsInit.Enabled": 1,
+      "HitchAttr.Enabled": 1,
+      "RouteSnap.ReleaseLock": 1,
       "RouteSnap.ReleaseGates": 1,
       "RouteSnap.FreeLock": 1
     },
