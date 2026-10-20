@@ -558,6 +558,12 @@ export function overridesOf(m: Method): Method[] {
   walk(m.type);
   return out;
 }
+// Index-position form of overridesOf (docs/125 addendum: rng-unit-paths.ts); the index must come from the same --asm.
+export function overrideIds(gi: number): number[] {
+  if (!asms.length) loadAll(ASM_DIR);
+  const m = methods[gi];
+  return m ? overridesOf(m).map((o) => o.gi) : [];
+}
 const derivedTypes = (t: TypeDef): TypeDef[] => { if (!kids) hierarchy(); return [t, ...(kids!.get(t) ?? []).flatMap(derivedTypes)]; };
 export function subtypes(type: string): { full: string; asm: string; abstract: boolean }[] | null {
   if (!asms.length) loadAll(ASM_DIR);
