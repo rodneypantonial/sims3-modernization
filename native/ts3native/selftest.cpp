@@ -9260,7 +9260,7 @@ static void TestP5() {
 // (c) a START while a job runs, with another cut pending: no shared cut in Mode=2 (lane D is Mode=1 only)
 // (d) a clone footprint whose lock-key origin no table has: kPcKeyFailMax refusals, then one rebuild, then taken again
 // (0.35.8 refused it for the rest of the session)
-static u8 PcRunM2(DWORD seq, int* list, int* s, int* g, u8* opts) {
+static u8 PcRunM2(DWORD seq, int* list, int* s, int* g, u8* opts, bool writeAfterCut = false) {
     void* const lock = g_rf.world + 0x918;
     static const DWORD kInf = 0xFFFFFFFF;
     AsyncJob j = {};
@@ -9270,6 +9270,7 @@ static u8 PcRunM2(DWORD seq, int* list, int* s, int* g, u8* opts) {
     j.mxcsr = _mm_getcsr();
     P4OnStart(&j);
     assert(j.p4 == 2 && j.p4Ver);
+    if (writeAfterCut) InterlockedIncrement(&g_spWrites);  // a recorded routing write between the START cut and the job
     P5bAcq(lock, NULL, &kInf);  // ServeAsync's hold for the job
     g_async.state = A_RUNNING;
     P4LiveBegin(&j);
@@ -9316,10 +9317,10 @@ static void TestPcMode2(int* list, int* s, int* g, u8* opts) {
     }
     assert(g_rpClone == cl0 && g_pcWork.nKeys == 1 && k.m2Taken == taken0 + 70 && k.p5bWins == wins0 + 70 && k.p5cJobs == jobs0 + 70);
     // (b)
-    LONG mat = k.m2Fb[P4_AB_MAT], wins = k.p5bWins, taken = k.m2Taken;
+    LONG mat = k.m2Fb[P4_AB_MAT], wins = k.p5bWins, taken = k.m2Taken, early = g_p5EarlyLend;
     g_rpBad = 1;
-    PcRunM2(seq++, list, s, g, opts);
-    assert(k.m2Fb[P4_AB_MAT] == mat + 1 && k.m2Taken == taken && k.p5bWins == wins);
+    PcRunM2(seq++, list, s, g, opts);  // 0.35.26: a window opened for the copy is closed again before the game's plan
+    assert(k.m2Fb[P4_AB_MAT] == mat + 1 && k.m2Taken == taken && k.p5bWins == wins + (g_p5EarlyLend - early));
     g_rpBad = 0;
     PcRunM2(seq++, list, s, g, opts);
     assert(k.m2Taken == taken + 1);
@@ -9357,6 +9358,22 @@ static void TestPcMode2(int* list, int* s, int* g, u8* opts) {
     *(u8**)(fp + 0x20) = set0;  // the old clone is freed with its own pointer
     PcRunM2(seq++, list, s, g, opts);  // the START cut rebuilds; the new clone's footprints hold live sets
     assert(g_rpClone != cl1 && !g_rpNeedEpoch && k.m2Taken == taken + 1 && g_pcWork.nKeys == 1 && !g_pcWork.keyFails);
+    // (e) 0.35.26 (docs/94 §22.30): with the A* object and W' made by the jobs above, the copy runs inside the lent window (one
+    // window per job, taken); a routing write after the START cut skips the acquire and the run, drops the cut's hold, and the
+    // game's plan answers with no window
+    {
+        PcRunM2(seq++, list, s, g, opts);  // the same R image as the last acquire from here on
+        early = g_p5EarlyLend, taken = k.m2Taken, wins = k.p5bWins;
+        PcRunM2(seq++, list, s, g, opts);
+        assert(g_p5EarlyLend == early + 1 && k.m2Taken == taken + 1 && k.p5bWins == wins + 1);
+        const LONG st0 = k.p5cStale[0], acq0 = k.snPcAcquired, ep0 = k.m2Fb[P4_AB_EPOCH], es0 = g_p5EarlyStale, dr0 = g_p5Drops;
+        wins = k.p5bWins, taken = k.m2Taken;
+        PcRunM2(seq++, list, s, g, opts, true);
+        assert(k.p5cStale[0] == st0 + 1 && k.snPcAcquired == acq0 && k.m2Fb[P4_AB_EPOCH] == ep0 + 1 && k.m2Taken == taken &&
+               k.p5bWins == wins && g_p5EarlyStale == es0 + 1 && g_p5Drops == dr0 + 1 && !g_rpHoldAt);
+        PcRunM2(seq++, list, s, g, opts);  // the next job takes its answer again
+        assert(k.m2Taken == taken + 1);
+    }
     g_p5On = 0, k.m2Take = 0, g_p5bOn = 0, k.p5bRelease = 0, g_p5cOn = 0, k.p5cFree = 0;
     g_p5Verify = verify, g_p5NSites = nSites, g_p5GuardLock = guardLock;
     k.snP4Mode = mode, g_p4Kinds = kinds;
@@ -9365,7 +9382,8 @@ static void TestPcMode2(int* list, int* s, int* g, u8* opts) {
     memcpy(lock, w918, sizeof(w918));
     printf("P5 / P5b / P5c on the replay clone, one clone life (0.35.9): 70 taken jobs with a new lock-key table each (window lent "
            "each time, one table kept); bad clone refused (game plan); no shared cut in Mode=2; a key origin no table has: %d "
-           "refusals, then one rebuild, then taken\n", kPcKeyFailMax);
+           "refusals, then one rebuild, then taken; 0.35.26: copy inside the lent window, a stale job skips acquire and run, its "
+           "cut hold dropped\n", kPcKeyFailMax);
 }
 
 // 0.35.19 (docs/94 §22.22): a Mode=2 job waits for the replay consumer before it takes +0x918 (the consumer applies only under

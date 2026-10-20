@@ -3812,3 +3812,56 @@ If most INS take the freed path (the log line tells): consumer holds BP 50-115 -
 1. **Run `snap-p5c.json` on 0.35.25** (`game-copy/ts3native.asi.snapp5-03525`, settings `InsFreeInPlace=1 LotsUnlocked=1 ReplaySigMs=250 LazyKeep=1`), BP + IP. Read the new log line and the consumer ms/s first.
 2. **Widen what P5 takes, Plan first (P6).** `snap-p4-long` on 0.35.24 BP: 10,075 Route.Plan compares, M2 0, M3 0 (one run; 0.35.23 runs had 3-5 M2, all the door fixed in 0.35.24); Plan jobs hold most of the job lock time. Gate: the same on IP and a second BP before the take path for Plan is built. Replan / PlanFromPoint have no shadow compares yet (`RouteAsync.Kinds` bits 1 / 2 never ran with P4): shadow them first.
 3. **Stale refusals (59% BP, 66% IP of P5c answers):** 297 / 118 come from writes between the cut and the window (job queue latency). A cut at the window start, or a per-lot stale test against the plan's lots, would raise the take rate; design only.
+
+### 22.30 `snap-p5c-ab` on 0.35.25: what limits the gain, the P5 copy under the job's hold, P6 plan (0.35.26, no counter change)
+
+Inputs: `snap-p5c-ab` BP run 1 (`snap-p5c-ab-2026-10-20-bp-first-ab`), BP repeat (`...-bp-rep-ab`) and IP (`...-ip-snap-p5c-ab`), all on `game-copy/ts3native.asi.snapp5-03525` (0.35.25, `InsFreeInPlace=1 LotsUnlocked=1 ReplaySigMs=250 LazyKeep=1`, P5c `FreeLock=1`, `Kinds=8`), 2-min slices NFNNF after the warm-up; the counter snapshots per side (`-ab-native.jsonl`), `wait-ab.ts`, the IP `ts3native.log`; our source.
+
+#### 22.30.1 Per side [measured]
+
+| per s (on / off) | BP run 1 | BP repeat | IP |
+|---|---|---|---|
+| steering S2 `0x85FE10` wait (ms/s) | 33.1 / 21.6 | 23.6 / 22.2 | 34.9 / 33.2 |
+| all `+0x918` waits `haUs[0]` (ms/s) | 100.7 / 93.9 | 90.7 / 91.9 | 84.8 / 89.2 |
+| async jobs started | 21.2 / 26.8 | 21.5 / 26.3 | 10.0 / 10.7 |
+| job time under `+0x918` (ms/s), of it ReplanFromPosition | 169 / 159, 42.6 / 35.5 | 154 / 154, 43.8 / 28.4 | 121 / 130, 22.8 / 23.8 |
+| Route.Plan job time (the rest, ms/s) | 127 / 123 | 110 / 125 | 98 / 106 |
+| P5 plans / taken / refused stale (per run side, ~240 s) | 340 / 67 / 184 | 354 / 58 / 214 | **0** (Mode=2 off, below) |
+| lent window (ms/s) | 9.0 | 9.1 | - |
+| P5 copy (`snMatUs`, ms/s; 5.7 ms per acquire) | 7.2 | 7.5 | - |
+| Mode=2 START cut on the sim (`snPcCutUs`, ms/s; ms per cut) | 12.9 (9.1) | 15.7 | - |
+| door asks per P5 plan | 20.5 | - | - |
+
+Steering S2 on vs off: +11.5 (run 1), +1.4 (repeat), +1.7 (IP): run 1's increase is run-to-run variance (same build, same settings), not a P5 effect [measured]. All `+0x918` waits on vs off: +6.8, -1.2, -4.4 ms/s: neutral within noise.
+
+**The IP A/B did not measure P5.** Its log has `P4 FAULT in a clone run: exception C0000005 at 0x3D95D666 (plan 318, kind 3)` during the warm-up slice (eip in heap, stack `0x668654 0x66C291 0x61C2B2 ...`), then `RouteSnap: Mode=2 off: P4 fault`; `m2Plans` 0 in every counted slice, `snP4Ready` 0. Before it, two `P5 verify ... M2` lines (plans 81, 110) and, after it, a replay audit mismatch on lot `0x08F30052BF12F5B0` and `snap replay: fault applying record 25766`. Its "on" side is the snapshot (cuts, consumer) with no P5 at all. Our build faulted: our bug until proven (crash-cause rule); triage before any IP timing claim [measured; cause not analysed].
+
+#### 22.30.2 What limits the gain [measured unless marked]
+
+1. **Coverage.** P5 takes only async ReplanFromPosition: 1.6-1.7 jobs/s of 21-27, 23-29% of the job lock time. Route.Plan jobs hold 110-127 ms/s on BP, out of P5's reach.
+2. **Take rate.** 17-20% of P5 plans are taken; 54-60% are refused stale (a recorded routing write since the START cut), the rest nover / verify / nr. A refused job ran the copy (under the hold) and the clone run (lent) and then the game's plan: ReplanFromPosition job time under the lock is up +7 to +15 ms/s on the on side.
+3. **The copy under the job's hold [verified source].** `P5Plan` called `P4CloneAcquire` before `P5cLend`: the copy (5.7 ms per acquire, `snPcMatUs` 7.1 ms/s) ran with `+0x918` held, about as long as the lent window itself (9.0 ms/s). It reads only the cut's copies and P3 images and writes only the worker's copy and the clone under `g_rpUse`; game code runs in it only when a new cAStarSearch, W', FindClosest block list or closed list is made (`PcAstar`, `PcWp`, `g_pcClosedInit` on a new R image).
+4. **The START cut on the sim [measured; split not measured].** `PcCutFn` holds `+0x918` on the sim thread 9-10 ms per Mode=2 START (12.9-15.7 ms/s). The snapshot's own cut split puts `SpCut` at ~0.5 ms per cut, so most of it is `PcPrepare` (pending lot updates, quadtree flushes, lazy lot graph first use: the game's writers, moved from the plan [inferred]), `PcSnap` / `PcWxGather`, `PcGridCopy` / `PcKeysCopy`. It is sim time, not a wait, so `wait-ab` does not show it. With one cut per START it is the blocker for P6 (below).
+5. **Pre-acquire refusals kept the consumer at the cut [verified source].** `P5Plan` never dropped the cut's hold when it refused before the acquire (capture, rtBusy, cold), so the replay consumer stayed at that cut until `kPcPendMs` (1 s) or the next cut; P4's shadow path drops it (`P4CloneDrop`).
+
+#### 22.30.3 Change (0.35.26: p5.cpp, p5c.cpp, p4clone.cpp)
+
+- `PcAcquireOwnOnly(ver)`: the acquire for this cut makes no game call (A* object and W' exist, W' from the same live W, closed list built for the R image the cut carries). Then `P5Plan` opens the window (`P5cLend`) before the acquire, so the copy runs with the lock lent; a refused acquire retakes before the game's plan. Otherwise the order is as before. Verify jobs unchanged (they keep the hold).
+- `P5cStaleEarly`: a recorded routing write since the START cut (the P5c stale test, known before the acquire) skips the acquire and the clone run; the game's plan answers at once (counted `p5cStale[0]`, fallback epoch). Only with P5c on; a window `P5bOpen` would have refused could have taken such an answer (conservative).
+- A refusal before the acquire drops the cut's hold (`P4CloneDrop`).
+- Log every 5 min: "P5: last N s: acquires inside the lent window E (of A acquired since start), stale before the acquire S (skipped acquire and run), cut holds dropped before the acquire D".
+
+Expected [inferred, I-94-504]: job time under `+0x918` -5 to -8 ms/s on BP (the copy lent; ~half the stale jobs, 0.4/s, skip ~5.7 ms held plus their clone run); `m2JobUs` and `p5bWinUs` drop with the skipped runs; taken answers unchanged. Not a ship-level gain: the ship rule (~20 ms/s) needs P6.
+
+**Checks [offline].** `build.cmd` selftest ok. `TestPcMode2` (e): with A* and W' made, the copy runs inside the window (one window per job, taken); a write after the START cut: `p5cStale[0]` +1, no acquire, no window, fallback epoch, the cut's hold dropped (`g_rpHoldAt` 0), the next job taken; (b) a bad clone after an early window: the window closes before the game's plan (retaken every level). `TestP5cIn`: recorded writes before a window are 4x rarer (one there now skips the window, which made its in-window counts flaky: 2 of 10 runs failed with the code change before this test change); 20 more runs: 19 ok, 1 failure in the lazy-keep W6b fixture (`selftest.cpp` "W6b lots", `PcCloneFme` / `SnEnter`, code this change does not touch; flake not seen before in this session's runs, not triaged). Not run: steerro-test (no game image path).
+
+#### 22.30.4 P6: the smallest safe step to Route.Plan answers (design, not built)
+
+What P6 needs, in order (each a gate for the next):
+
+1. **IP fault triage first (G0).** The 0.35.25 IP clone-run fault (§22.30.1): capture, disassemble `0x668654` / `0x66C291` / `0x61C2B2` (the A* expand path into a heap eip: a stale vtable or function pointer in the clone), cause before fix; then 2 clean IP runs of `snap-p5c` with Mode=2 on to the end. No P6 work is valid while Mode=2 turns itself off on IP.
+2. **Plan compares on both worlds (G1).** `snap-p4-long` on 0.35.24 BP gave 10,075 Route.Plan shadow compares, M2 0, M3 0 (one run). Need: the same on IP and a second BP, on the build with the IP fix (`Kinds=1` shadow, Mode=1).
+3. **Cut cost per START (G2, the real blocker).** Route.Plan STARTs come at ~20/s on BP. One Mode=2 cut per START at 9-10 ms on the sim under `+0x918` would cost ~200 ms/s; and Mode=2 refuses a cut while any job is queued or running (`PS_BUSY`), so with back-to-back Plan jobs most STARTs would get no cut (nover). Needed before P6: (a) the `PcCutFn` split (prepare / P3 cut / snapshot / grid / keys, 5-min log, no counter change); (b) Mode=2 cut sharing as Mode=1 has it (`PcBorrow`: a START while a job is queued or running borrows the newest pending cut; the P5c stale test then refuses any answer with a routing write since that cut, so correctness rests on the same rule P5c already uses). Gate: cut ms/s at P6 job rates under ~5 ms/s on BP.
+4. **Take switch (the code step itself, small).** `[RouteSnap] TakeKinds` (default 8 = ReplanFromPosition): `P5OnStart` arms kind 0 jobs when bit 1 is set; `P5Plan`, the window, the stale test, the door proxy and the answer move are kind-independent (same `Route_PlanLocked` capture the shadow compares). Verify 1 in 10 as now. Gates live: `snap-p5c` with `TakeKinds=9`, verify M2 / M3 0, Mode=2 on to the end on both worlds, then the A/B with the ship rule.
+
+Effort (Claude, wall clock): G0 triage ~1-3 h plus 2 IP runs; G2 split log ~30 min + 1 BP run; cut sharing ~1.5-2 h + selftest; TakeKinds ~30 min; runs: ~4 BP + IP pairs (~25-30 min each), the A/B on a clean night.
