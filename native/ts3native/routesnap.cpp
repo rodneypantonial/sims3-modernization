@@ -548,7 +548,19 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
             else if (!known && s.leaf == SL_W3) lo = slot[1], hi = slot[2], known = (lo | hi) != 0;  // lot id, args 1-2 (0.35.21)
             else if (!known && i == SN_W6B) {  // 0.35.21 (docs/94 §22.24.2): ecx = a clone footprint, its lots from the clone map
                 unsigned __int64 lots[8];
-                const int nl = RpCloneFpLots((const u8*)(uintptr_t)slot[-2], lots, 8);
+                const u8* fp = (const u8*)(uintptr_t)slot[-2];
+                const int nl = RpCloneFpLots(fp, lots, 8);
+                if (nl < 0) {  // 0.35.23: a live footprint's polygon cache, no clone memory: nothing to rebase
+                    static volatile LONG s_liveW6b;
+                    const LONG n = InterlockedIncrement(&s_liveW6b);
+                    if (n <= 8 || (n & (n - 1)) == 0) {
+                        DWORD vt = 0;
+                        PvRead(fp, &vt);
+                        Log("P4: W6b on a live footprint in a clone run (footprint 0x%08lX class 0x%08lX): no clone lot written, %ld so far",
+                            (DWORD)(uintptr_t)fp, vt, n);
+                    }
+                    return;
+                }
                 for (int j = 0; j + 1 < nl; j++) P4WorkerDirty(true, lots[j]);
                 if (nl > 0) known = true, key = lots[nl - 1];
             }

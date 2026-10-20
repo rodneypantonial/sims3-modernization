@@ -3649,3 +3649,70 @@ Second hole, same release [verified log + source]: the runs at lines 230 and 236
 **Run:** `snap-p4-long` BP with `LazyKeep=1` (and the 0.35.21 checks of §22.24); pass = no fault, no "odd Q" growth, "lazy stop released without a clone rebuild" lines followed by clean audits. Then two clean runs before calling it fixed (crash-cause rule).
 
 **Effort (hours, Claude):** log + disassembly ~0.5, fix + test ~0.6, docs ~0.2: **~1.3 h**.
+
+### 22.26 `snap-p4-long` BP on 0.35.22: the BP M2, consumer holds, `noclone`, the rest of the cut (0.35.23, no counter change)
+
+Inputs: `snap-p4-long` BP 0444 and 0458 on 0.35.22 (2026-10-20, `LazyKeep=1`, silent window but agent builds on the PC: costs from the cyc-ms/s lines), their shadow jsonl (`shadow-compare-report.ts`) and logs, the Steam 1.67 exe (capstone), our source. Both runs: no fault after 10+ lazy-keep releases each (0444: 10, 0458: 10+), so the 0.35.22 fix has its two clean runs (I-94-492).
+
+| run | compares | M2 | M4 | `nover/noclone` | cut + sim, cyc-ms/s (window 1 / 2) | longest consumer hold |
+|---|---|---|---|---|---|---|
+| BP 0444 | 10,621 | 1 | 5.32% | 450 | 5.27 / 5.96 | 181 ms (an 82-lot batch) |
+| BP 0458 | 10,067 | 0 | 4.76% | 363 | 6.37 / 4.32 | 157 ms (an 82-lot batch) |
+
+#### 22.26.0 The 0444 M2 is the recurring door, not the lazy keep [measured]
+
+Plan 66 (start 1242.12, 72.62, 1754.48, goal 1261.20, 68.38, 1758.27, cost game 43.02 / copy 41.61) has the door pair of every earlier BP M2 with this goal (§21.15-§21.17, §22.16.2): from subpath 10 the game goes through door `0x285900362D9533C0`, the copy through `0x6C1100337D22F4D0`. It is shadow record 53 (ring position 732); the first lazy refusal is record 64 (position 926) and the first "lazy stop released" line comes after it, so no keep release came before it. The same request later in the run (plan 6511) matched. So it is I-94-464 (state the live search sees on lot `0x6C110033...` that the copy does not), unchanged, with `[OptsInit] Enabled=1`; not fixed this round (needs the door-answer dump of §22.16.2).
+
+#### 22.26.1 Consumer holds: rebase batches outside the lock (`[RouteSnap] LotsUnlocked`, default 0)
+
+**Where the holds come from [measured].** By record type (5-min lines): INS 9.8-19.3 s per 5 min but at most 5.5-10.7 ms per record (holds already end after 1 ms of records); LOTS 86 + 49 / 86 + 64 batches with max 45.8 / 181 / 157 / 54.7 ms. Every hold over ~11 ms was one RP_LOTS record: a batch with map work (whole-map resync, ~126k nodes: 45-55 ms) or the force-all batch (82 lots, 74k footprints: 157-181 ms, §22.26.2).
+
+**What a batch apply touches [verified source].** `RpApplyBatch` and its callees (`RpApplyShells`, `RpMapDrop` / `RpMapAdd` on the clone map with its private node pool at `M+0x1C` (pools.cpp), `RpRetire`, `RpUnify`, `RpOldGc`, `RpMapResync`, `RpGraveLot` (a queue)) write only clone memory, the private pool set and EA heap blocks (map buckets through the map's EA sub-allocator, `0x4E3F70` frees), and read live addresses only as table keys (the one live read, the vtable in the resync's failure log, is under `__try`). The clone is guarded by `g_rpUse`, not by `+0x918`: `RpAudit` and `RpGc` (which also frees EA blocks) already run outside the lock. Not moved: the batch free (`RpBatchFree`: FME destructors and portal releases of untaken shells), the grave and INS / REM (the game's quadtree code on clone Qs).
+
+**Change (replay.cpp).** With `LotsUnlocked=1` the consumer applies an RP_LOTS record holding `g_rpUse` and the pool set (`RpOpTry`; busy = retry as for a hold) but not `+0x918` (phase bit `0x10000`); the batch's leftovers are freed at the start of the next locked hold (`RpLotsFreePend`, also on switch-off). A hold stops before an RP_LOTS record. While the consumer holds the pool set, a sim cut that needs map work defers (as while a P4 run holds it) instead of the sim waiting on `+0x918`. The by-record line gains "lots outside the lock". Default 0 (new switch rule).
+
+**Expected [inferred]:** longest hold = the longest INS / NOQ / grave step, ~5-11 ms (0444 / 0458 maxima), under the 20 ms target; LOTS time leaves the hold sum (0.3-0.4 s per 5 min). Not built: slicing one INS (the 10.7 ms one) or the whole-map resync itself.
+
+#### 22.26.2 W6b on a live footprint: no all-lot rebase [verified source; which footprint inferred]
+
+Both runs logged exactly one "clone run write with no lot ... W6b" and right after it an 82-lot batch (0444: 181 ms hold, 0458: 157 ms; the cut's rebase share 1.0 / 0.95 ms/s in that window, plus deferred cuts while it was in flight). `RpCloneFpLots` returns 0 for any footprint the clone map does not hold under that pointer, and the caller then rebases every lot. A clone copy always carries `RP_BIAS` (`0x20000000`) in its refcount `+8` (`RpFpCopyInto`, `RpFpCopyChild`; children too); a live footprint's count is small. A W6b (`Footprint_EnsureAllPolygons`, ecx = the footprint) on a live footprint writes only that live footprint's polygon cache, so no clone lot changed. Since `PcGridCopy` copies grid records and polygons but no footprints, the live footprint most likely comes from a live object the request names (the Sim's own or a goal object) [inferred; the new log line names it].
+
+**Change.** `RpCloneFpLots` returns -1 for a footprint whose `+8` is below `RP_BIAS / 2`: SnEnter logs "W6b on a live footprint in a clone run ... no clone lot written" (first 8, then at powers of two) and marks nothing. A clone copy the map does not hold under that pointer (an older copy) is named by its key (every FME with that key, second pass) instead of all lots. Left as is: the worker writing a live footprint's cache during a clone run while the sim may read it (pre-existing, not changed here).
+
+**Expected [inferred]:** no 82-lot batch (the 157-181 ms holds), the window's rebase cost -0.6 to -0.9 ms/s, and most of the `noclone` burst after it.
+
+#### 22.26.3 `noclone`: shells-only rebases no longer wait
+
+`nover/noclone` is the cut-level refusal: `!g_rpHave || g_rpNeedEpoch || !g_rpPub || g_rpCutDeferred`. Where the 450 (0444) / 363 (0458) sit [measured]: 52 / 34 at load (first builds), the rest in bursts (0444: 327 in shadow records 9000-10000, ring positions ~70k-107k, interleaved with "lazy" refusals and the W6b force-all; 0458: bursts of 50-132). Deferred cuts (logged as "deferred" in the split line): 136 + 37 / 129 + 77. A deferral came from any rebase need, even shells only: one map batch in flight (`g_rpLotsAt`) or a P4 run holding the pool set.
+
+**Change (replay.cpp `RpCutBody`).** A cut whose rebase is shells only (W4 / signature lots with the Q list unchanged: `RpLotShell(qs = false)`, no Q, tree or map node; no map order) is published even with a map batch in flight or the pool set busy, and does not take the pool set; the in-flight rule follows map batches only (`g_rpLotsAt` set only for them). Shells made 149 + 84 / 81 + 67 of the batches per 5 min.
+
+**Expected [inferred]:** `noclone` falls to the load share plus map-work deferrals (lazy-keep forced lots, W3 builds): M4 ~2.5-4% (from 4.8-5.3%). Not built: letting a cut with a deferred map rebase through for plans that do not touch that lot (needs the plan's lot set before the run).
+
+#### 22.26.4 Signature scan at most every N ms (`[RouteSnap] ReplaySigMs`, default 0)
+
+The split lines: signatures 1.04-1.19 ms/s (~60-66 us per cut at ~16-18 cuts/s, 82 lots), the largest steady replay step; rebases 0.34-1.01 (with the force-all), epoch 0-0.67. `ReplayQuietMs` (§22.24.3) helps only on quiet cuts: 22-24% of cuts had no record (0444: 1291 / 5400, 1089 / 4795; 0458: 1079 / 4890, 1051 / 4684), so 250 ms would save ~0.25 ms/s [inferred from those counts].
+
+**Change.** `ReplaySigMs` = N: the per-lot signature compare runs at most every N ms; forces, shells, new and gone lots stay per cut. A rebase on a cut without a scan sets the mirror (`RpMirrorSet` keep mode) with the old signatures of every lot it did not rebase, so a node change no hook saw stays a difference until the next scan. A deferred cut that scanned clears the timer (the next cut scans again). The split line's second half moved to its own line "snap replay cut split (2)" (Log cuts at ~510 characters: the 0.35.21 tail never reached the log), with "ReplaySigMs N: signature scans S, lots rebased late by signature L" (the exposure).
+
+**Expected [inferred]:** N = 250 at ~17 cuts/s: ~4 scans/s instead of ~17, signatures ~1.1 -> ~0.25 ms/s. Exposure: BP 0303 had 58 signature rebases in ~12 min; each such change is read by P4 / P5 runs up to 250 ms later.
+
+#### 22.26.5 bnm: an unchanged map is shared without the sort
+
+`bnm` cost 1.0-1.14 ms/s at ~14-15 builds/s, 64-67% of them equal to the old image ("same" 3,097 / 4,621, 2,678 / 4,110, 2,755 / 4,229, 2,592 / 4,026). Every grid add / remove (`0x636BF0` / `0x62D9F0`) sets the bnm mark, but only footprints of shape kind 4 whose owner is not a Sim (flag test against `[0x11E90FC]`) with an all-ones mask reach the writer `0x66FB40` (`0x63716C`), and the remove side the matching records reach `0x66F6D0` (docs/100 §6) [verified disassembly `0x6370BA..0x63716C`]. Replicating that test at the mark needs the object lookup (`0x938B50` / `0x939560`) on the sim's entry hook: not done.
+
+**Change (snap.cpp `SpBnmCut`).** The cut keeps the last walk in hash order next to the image it gave (`g_spBnmFor`); a marked build walks the hash again and, when the walk is byte-equal and the old image is that image, shares it without the sort, the image copy and the compare. Equal walk means equal pairs; a re-chained but equal map is rebuilt and still shared by `put` (content compare). The audit keeps its own fresh build. Bench (selftest, this machine): an unchanged build 173 -> 40 us (4,096 entries), 750 -> 147 us (16,384).
+
+**Expected [inferred]:** bnm 1.0-1.1 -> ~0.45-0.55 ms/s (the walk stays on every marked cut; changed builds pay one more copy of the walk).
+
+#### 22.26.6 Expected cost [inferred]
+
+From 0458 window 2 (no force-all: cut 3.82 + sim 0.50 = 4.32 cyc-ms/s) and 0444 window 1 (5.27): W6b fix -0.6 to -0.9 in windows with a W6b; bnm -0.5; defaults otherwise unchanged. With `ReplaySigMs=250` another -0.8. So BP cut + sim ~3.7-4.4 cyc-ms/s on the defaults (every window, not only the quiet one), ~3.0-3.6 with `ReplaySigMs=250`: stage 1 (< 5) with margin. Consumer: longest hold ~11 ms with `LotsUnlocked=1` (~55 ms without, now that the force-all is gone).
+
+#### 22.26.7 Checks [offline]
+
+`build.cmd`: selftest ok. New: `TestBnmShare` (a mark with no bnm change shares the image, a count change and an erase rebuild it equal to a fresh build, a re-chained equal map is shared by content and its walk kept, a cleared kept walk rebuilds; the audit equal; bench above). `TestReplay03523`: (a) with the consumer not draining, a W4 shell batch goes out behind a map batch in flight and while another owner holds the pool set, a W3 (full) rebase still waits; audits of every lot equal; (b) `ReplaySigMs=250`: a hook-less transform change plus a W4 shell rebase in the same unscanned cut, no signature rebase until the timer passes, then one, counted late; negative control: the same change followed by 0.35.22's plain mirror set is never found by the scan, only by the audit; (c) `LotsUnlocked=1`: 400 random steps with W3 / W4 rebases, 73 batches applied outside the lock, leftovers freed in the next hold, every-lot audits equal, no fault, no rebuild. `TestPcLazyKeep`: a W6b on a live footprint marks nothing; negative control: a clone-biased object the map cannot name still rebases every lot; an older clone copy is named by its key. `TestReplayLongRun` (b) now counts map batches in the ring (at most 1). `steerro-test` ok on the game image (K6, K8, world-level stops). `hook-sites.ts --check` ok (no new site).
+
+**Run:** `snap-p4-long` BP (+ IP) on the 0.35.23 asi with `LazyKeep=1`. Correctness: 0 M1/M3, lot audits 0, "W6b on a live footprint" lines instead of "write with no lot ... W6b", no 82-lot batch. Cost: the "snap cut cost" cyc-ms/s lines (pass < 5 with margin), bnm in the cut split. Then one BP with `ReplaySigMs=250` (exposure line "lots rebased late by signature", M2 unchanged) and one with `LotsUnlocked=1` (consumer max hold < 20 ms, no fault, "lots outside the lock" in the by-record line).
+
+**Effort (hours, Claude):** logs and shadow analysis ~0.6, source reading and disassembly ~0.6, code ~0.8, tests and runs ~0.5, docs ~0.4: **~2.9 h**. Left: three BP runs (~15 min each), one IP.

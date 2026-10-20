@@ -1080,7 +1080,7 @@ static const DWORD kRpRing = 1 << 16;
 static RpRec* g_rpRing;
 static volatile LONG g_rpRingLock;
 static volatile DWORD g_rpEpochAt;  // ring position after the last EPOCH (sim)
-static DWORD g_rpLotsAt;             // ring position after the last LOTS since that EPOCH (sim; g_rpLotsPend: there is one)
+static DWORD g_rpLotsAt;             // ring position after the last LOTS with map work since that EPOCH (sim; g_rpLotsPend: there is one)
 static bool g_rpLotsPend;
 static LONG g_rpLotsWait;            // cuts whose rebase waited for that batch (logged)
 static volatile DWORD g_rpHead, g_rpTail, g_rpPub;  // head: next position written; tail: next read; pub: published
@@ -1345,11 +1345,27 @@ static void RpExQs(const RpLiveLot* live, int n, RpTab& out) {
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
 }
-static void RpMirrorSet(const RpLiveLot* live, int n) {
+// keep (0.35.23, ReplaySigMs): a cut that did not scan signatures; every lot not in keepA / keepB (the lots this batch
+// rebases) keeps its old signatures, so a node change no hook saw is still a difference at the next scan
+static void RpMirrorSet(const RpLiveLot* live, int n, const RpLiveLot* keepA = NULL, int nA = 0, const RpLiveLot* keepB = NULL, int nB = 0,
+                        bool keep = false) {
+    static RpMirror old[kRpMaxLots];
+    const int nOld = keep ? g_rpNMir : 0;
+    if (nOld) memcpy(old, g_rpMir, nOld * sizeof(RpMirror));
     g_rpNMir = 0;
     RpTabFree(g_rpKnownQ);
     for (int i = 0; i < n && g_rpNMir < kRpMaxLots; i++) {
-        g_rpMir[g_rpNMir++] = {live[i].key, RpSig(live[i].node), RpQSig(live[i].node)};
+        const RpMirror* o = NULL;
+        if (nOld) {
+            bool reb = false;
+            for (int j = 0; j < nA && !reb; j++) reb = keepA[j].key == live[i].key;
+            for (int j = 0; j < nB && !reb; j++) reb = keepB[j].key == live[i].key;
+            if (!reb) {
+                if (i < nOld && old[i].key == live[i].key) o = &old[i];
+                for (int j = 0; !o && j < nOld; j++) if (old[j].key == live[i].key) o = &old[j];
+            }
+        }
+        g_rpMir[g_rpNMir++] = o ? *o : RpMirror{live[i].key, RpSig(live[i].node), RpQSig(live[i].node)};
         if (RpIsEx(live[i].key)) continue;
         __try {
             const u8* g = live[i].node + 0x10;
@@ -1863,6 +1879,10 @@ static ULONGLONG g_rcAt;
 // a change no hook saw waits at most that long. The split line counts the full scans after reuses and the lots they rebased
 // by signature (the exposure)
 static DWORD g_rpQuietMs;
+static DWORD g_rpSigMs;           // [RouteSnap] ReplaySigMs (0.35.23, docs/94 §22.26.4), 0 = a signature scan every cut
+static ULONGLONG g_rpSigAt;       // the last scan (sim)
+static bool g_rpSigSkipped;       // a cut skipped the scan since then
+static LONG g_rcSigScans, g_rcSigLate;  // this window: scans; lots a scan after skipped cuts rebased by signature (exposure)
 static LONG g_rpLazyKeep;  // [RouteSnap] LazyKeep (p4.cpp P4LazyKeep; docs/94 §22.24.1, §22.25), 0 = every lazy stop rebuilds
 static LONG g_rpQW, g_rpQIc, g_rpQSkipped;
 static bool g_rpQOk;  // the last cut was a full one that published SYNC (not deferred, no rebuild)
@@ -1881,7 +1901,7 @@ static void RcLog() {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     const double ms = (double)(now - g_rcAt);
-    char line[1024];
+    char line[1536];
     int at = _snprintf_s(line, sizeof(line), _TRUNCATE, "snap replay cut split, last %.0f s, %ld cuts (%ld quiet: no record since the last cut), %.1f lots/cut:",
                          ms / 1000, g_rcCuts, g_rcQuiet, g_rcCuts ? (double)g_rcLots / g_rcCuts : 0.0);
     for (int i = 0; i < RC_N && at > 0; i++) {
@@ -1889,13 +1909,13 @@ static void RcLog() {
                                   g_rcTicks[i] * 1000.0 / f.QuadPart / ms * 1000.0);
         at = w < 0 ? -1 : at + w;
     }
-    if (at > 0)
-        _snprintf_s(line + at, sizeof(line) - at, _TRUNCATE, "; thread CPU (2.3 GHz nominal) replay cut %.2f, rebases %.2f cyc-ms/s; "
-                    "ReplayQuietMs %lu: full scans after a reuse %ld, lots they rebased by signature %ld", CycMsPerS(g_rcCy, ms / 1000),
-                    CycMsPerS(g_rcCyReb, ms / 1000), g_rpQuietMs, g_rcLateScans, g_rcLateLots);
-    Log("%s", line);
+    Log("%s", line);  // 0.35.23: the rest on its own line (Log cuts at ~510 characters: the 0.35.21 tail never reached the log)
+    Log("snap replay cut split (2): thread CPU (2.3 GHz nominal) replay cut %.2f, rebases %.2f cyc-ms/s; ReplayQuietMs %lu: full "
+        "scans after a reuse %ld, lots they rebased by signature %ld; ReplaySigMs %lu: signature scans %ld, lots rebased late by "
+        "signature %ld", CycMsPerS(g_rcCy, ms / 1000), CycMsPerS(g_rcCyReb, ms / 1000), g_rpQuietMs, g_rcLateScans, g_rcLateLots,
+        g_rpSigMs, g_rcSigScans, g_rcSigLate);
     memset(g_rcTicks, 0, sizeof(g_rcTicks)), memset(g_rcN, 0, sizeof(g_rcN));
-    g_rcCuts = g_rcQuiet = g_rcLots = g_rcLateScans = g_rcLateLots = 0, g_rcCy = g_rcCyReb = 0;
+    g_rcCuts = g_rcQuiet = g_rcLots = g_rcLateScans = g_rcLateLots = g_rcSigScans = g_rcSigLate = 0, g_rcCy = g_rcCyReb = 0;
     g_rcAt = now;
 }
 static void RpCutBody(const u8* world);
@@ -2015,6 +2035,15 @@ static void RpCutBody(const u8* world) {
         // 0.35.20 (docs/94 §22.23): the mirror is the live table in its last order; while that order holds (the usual cut) each
         // lot finds its mirror by index and no lot is gone (both were linear searches per lot)
         bool inPlace = n == g_rpNMir;
+        // 0.35.23 (docs/94 §22.26.4): [RouteSnap] ReplaySigMs (0 = every cut, the default): the signature scan, the one catch
+        // for node changes no hook sees, at most every N ms; forces, shells, new and gone lots stay per cut. The mirror keeps
+        // the unscanned lots' old signatures (RpMirrorSet below), so a change found late is still found
+        const ULONGLONG sigT = GetTickCount64();
+        const bool sigNow = !g_rpSigMs || sigT - g_rpSigAt >= g_rpSigMs;
+        const bool sigLate = sigNow && g_rpSigSkipped;  // the first scan after skipped cuts: its signature lots count as late
+        if (sigNow) g_rpSigAt = sigT, g_rcSigScans++, g_rpSigSkipped = false;
+        else g_rpSigSkipped = true;
+        int nSigLots = 0;
         for (int i = 0; i < n; i++) {
             const bool at = i < g_rpNMir && g_rpMir[i].key == g_rpLive[i].key;
             inPlace &= at;
@@ -2029,8 +2058,8 @@ static void RpCutBody(const u8* world) {
             } else if (!m) f = true, why = 3;
             else {
                 for (int j = 0; !f && j < nShellF; j++) f = shellF[j] == g_rpLive[i].key;
-                const bool sig = !f && m->sig != RpSig(g_rpLive[i].node);
-                if (sig) f = true, why = 2;
+                const bool sig = !f && sigNow && m->sig != RpSig(g_rpLive[i].node);
+                if (sig) f = true, why = 2, nSigLots++;
                 const bool qsame = f && m->qsig == RpQSig(g_rpLive[i].node);  // only a rebase reads it (0.35.20)
                 if (sig && qsame) k.rpRebaseQSame++;
                 sh = qsame;
@@ -2050,10 +2079,14 @@ static void RpCutBody(const u8* world) {
         // this cut's lots wait (forces and unknown keys put back, signature changes found again) and go in one later batch;
         // the cut publishes the records but no SYNC / AUDIT, and P4 refuses it (g_rpCutDeferred). Only with the consumer
         // thread: without it (tests) the callers drain when they choose
-        const bool need = ns || ng || nUnk || nsh;
-        const bool inFlight = need && g_rpThreaded && g_rpLotsPend && (LONG)(g_rpLotsAt - g_rpTail) > 0;
+        // 0.35.23 (docs/94 §22.26.3): a shells-only rebase (W4 / signature lots, Q list unchanged) neither waits for the batch
+        // in flight nor needs the pool set: it carries no map order (the consumer does no map work for it) and RpLotShell(qs
+        // = false) copies no Q or tree (RpAlloc and EA blocks only). BP 0444: 173 deferred cuts, each a P4 "noclone"
+        const bool mapNeed = ns || ng || nUnk;
+        const bool need = mapNeed || nsh;
+        const bool inFlight = mapNeed && g_rpThreaded && g_rpLotsPend && (LONG)(g_rpLotsAt - g_rpTail) > 0;
         LONG op = 0;
-        const bool poolsBusy = need && !inFlight && !RpOpTry(&op);  // a P4 run owns the private pools: the rebase waits too
+        const bool poolsBusy = mapNeed && !inFlight && !RpOpTry(&op);  // a P4 run owns the private pools: the rebase waits too
         if (inFlight || poolsBusy) {
             while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
             if (all) g_rpForceAll = 1;
@@ -2072,6 +2105,7 @@ static void RpCutBody(const u8* world) {
             memcpy(k.rpRebaseWhy, why0, sizeof(why0));
             k.rpRebaseQSame = qsame0;
             RpTabFree(exLive);
+            if (sigNow) g_rpSigAt = 0, g_rpSigSkipped = sigLate;  // the signature changes found here are found again by the next cut's scan
             g_rpCutDeferred = true;
             if (poolsBusy) {
                 if (++g_rpCutDeferN <= 8 || (g_rpCutDeferN & 1023) == 0)
@@ -2086,7 +2120,7 @@ static void RpCutBody(const u8* world) {
             LARGE_INTEGER t0;
             QueryPerformanceCounter(&t0);
             const LONG64 cy0 = CycNow();
-            RpMirrorSet(g_rpLive, n);  // first: the batch's map order names Qs of the lots as they are now
+            RpMirrorSet(g_rpLive, n, set, ns, shl, nsh, !sigNow);  // first: the batch's map order names Qs of the lots as they are now
             // op: private pools, taken above; the push too (a full ring frees the batch here)
             RpBatch* b = RpRebase(world, set, ns, gone, ng, unk, nUnk, exLive, shl, nsh);
             const LONG us = UsSince(t0);
@@ -2099,10 +2133,14 @@ static void RpCutBody(const u8* world) {
                 for (int i = 0; i < n; i++) b->lotKeys[i] = g_rpLive[i].key;
                 b->nLotKeys = n;
             }
-            if (b) RpPush(RP_LOTS, 0, 0, 0, b), g_rpLotsAt = g_rpHead, g_rpLotsPend = true;
-            RpOpLeave(op);
+            if (b) {  // the in-flight rule follows map batches only (0.35.23): a shells batch never makes a later map batch wait
+                RpPush(RP_LOTS, 0, 0, 0, b);
+                if (mapNeed) g_rpLotsAt = g_rpHead, g_rpLotsPend = true;
+            }
+            if (mapNeed) RpOpLeave(op);  // taken only for map work (a shells-only cut never took the set)
             if (!b) { RpTabFree(exLive); RC_REBUILD(RC_REBASE) }
             k.rpRebaseLots += ns + ng + nsh;
+            if (sigLate) g_rcSigLate += nSigLots;
             RcMark(RC_REBASE);
         }
         const u8* M = RpP(P + 0x24);
@@ -2178,26 +2216,32 @@ static RpLot* RpFindLot(RpClone* c, u64 key) {
 // 0.35.21 (docs/94 §22.24.2): the lots of a clone footprint, for a W6b (Footprint_EnsureAllPolygons, ecx = the footprint) in a
 // clone run, which made every release rebase all lots (BP 0303: 2 force-all batches, ~180 ms each). The clone map's nodes with
 // the footprint's key whose FME holds it name its Qs (lot id Q+0x18/+0x1C). Worker, g_rpUse held (the clone is stable).
-// 0 = not found (a live footprint, or an FME without a Q): the caller keeps the all-lot rebase
+// 0 = not found (an FME without a Q, too many lots): the caller keeps the all-lot rebase.
+// 0.35.23 (docs/94 §22.26.2): -1 = fp is a live footprint (refcount +8 far below RP_BIAS: every clone copy, children
+// included, starts at RP_BIAS, RpFpCopyInto / RpFpCopyChild), so the write changed no clone memory and no lot needs a
+// rebase (BP 0444: the one W6b "no lot" made an 82-lot batch, a 181 ms consumer hold and most of the 450 noclone refusals).
+// A clone copy the map does not hold under that pointer (an older copy) names the lots of every FME with its key
 static int RpCloneFpLots(const u8* fp, u64* out, int cap) {
     const RpClone* c = g_rpClone;
     int n = 0;
     __try {
         u64 key;
+        if (fp && RpD(fp + 8) < (DWORD)(RP_BIAS / 2)) return -1;
         if (!c || !c->m || !fp || !RpFpKey(fp, &key)) return 0;
         const DWORD nb = RpD(c->m + 8);
         const DWORD* bk = (const DWORD*)RpP(c->m + 4);
         if (nb <= 1 || !bk) return 0;
-        for (const u8* nd = (const u8*)(uintptr_t)bk[(DWORD)key % nb]; nd; nd = RpP(nd + 0x10)) {
-            const u8* f = RpP(nd + 8);
-            if (RpD(nd) != (DWORD)key || RpD(nd + 4) != (DWORD)(key >> 32) || !f || RpP(f + 8) != fp) continue;
-            const u8* q = RpP(f + 0xC);
-            if (!q) return 0;
-            const u64 lot = ((u64)RpD(q + 0x1C) << 32) | RpD(q + 0x18);
-            int i = 0;
-            while (i < n && out[i] != lot) i++;
-            if (i == n) { if (n == cap) return 0; out[n++] = lot; }
-        }
+        for (int pass = 0; pass < 2 && !n; pass++)  // pass 1: same key, any copy
+            for (const u8* nd = (const u8*)(uintptr_t)bk[(DWORD)key % nb]; nd; nd = RpP(nd + 0x10)) {
+                const u8* f = RpP(nd + 8);
+                if (RpD(nd) != (DWORD)key || RpD(nd + 4) != (DWORD)(key >> 32) || !f || (!pass && RpP(f + 8) != fp)) continue;
+                const u8* q = RpP(f + 0xC);
+                if (!q) return 0;
+                const u64 lot = ((u64)RpD(q + 0x1C) << 32) | RpD(q + 0x18);
+                int i = 0;
+                while (i < n && out[i] != lot) i++;
+                if (i == n) { if (n == cap) return 0; out[n++] = lot; }
+            }
     } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
     return n;
 }
@@ -2952,11 +2996,11 @@ static DWORD RpLimit() {
 static bool RpDrainBody(bool lock);
 // 0.35.13 (docs/94 §22.16): the consumer's time under +0x918 by record type (and the grave), logged every 5 min: which work
 // fills the 206 ms/s of 0.35.12 (only single records over 100 ms were logged)
-static LONGLONG g_rpTypeUs[RP_NTYPES + 1];
-static LONG g_rpTypeN[RP_NTYPES + 1], g_rpTypeMax[RP_NTYPES + 1];
+static LONGLONG g_rpTypeUs[RP_NTYPES + 2];  // + the grave, + RP_LOTS applied outside the lock (0.35.23)
+static LONG g_rpTypeN[RP_NTYPES + 2], g_rpTypeMax[RP_NTYPES + 2];
 static ULONGLONG g_rpTypeAt;
 static void RpTypeTime(DWORD type, LONG us) {
-    if (type > RP_NTYPES) return;
+    if (type > RP_NTYPES + 1) return;
     g_rpTypeUs[type] += us, g_rpTypeN[type]++;
     if (us > g_rpTypeMax[type]) g_rpTypeMax[type] = us;
     const ULONGLONG now = GetTickCount64();
@@ -2964,10 +3008,10 @@ static void RpTypeTime(DWORD type, LONG us) {
     static LONG64 s_apCy0;
     if (!g_rpTypeAt) g_rpTypeAt = now, s_apUs0 = ts3native_counters.rpApplyUs, s_apCy0 = g_cyApply;
     if (now - g_rpTypeAt < 300000) return;
-    static const char* const kName[RP_NTYPES + 1] = {"noq", "ins", "rem", "stale", "lots", "epoch", "audit", "sync", "grave"};
+    static const char* const kName[RP_NTYPES + 2] = {"noq", "ins", "rem", "stale", "lots", "epoch", "audit", "sync", "grave", "lots outside the lock"};
     char buf[640];
     int o = 0;
-    for (int i = 0; i <= RP_NTYPES && o < 560; i++)
+    for (int i = 0; i <= RP_NTYPES + 1 && o < 560; i++)
         if (g_rpTypeN[i]) o += sprintf_s(buf + o, sizeof(buf) - o, " %s %lld ms (%ld, max %ld us);", kName[i], g_rpTypeUs[i] / 1000, g_rpTypeN[i], g_rpTypeMax[i]);
     buf[o] = 0;
     const double s = (now - g_rpTypeAt) / 1000.0;  // 0.35.21: the holds (closed before this record's) in wall ms/s and thread CPU
@@ -3000,11 +3044,56 @@ static void RpDrain(bool lock) {  // exclusive with a P4 clone run (g_rpUse)
 // fell behind (0.33.3: "mat"/"timeout", and parked shadows never reached their cut). 0.34.1 (docs/94 §21.16): lets go of
 // g_rpUse, waits for +0x918 holding nothing of ours, then tries g_rpUse; a clone run that took it meanwhile is waited out
 // with +0x918 released again
+// 0.35.23 (docs/94 §22.26.1): [RouteSnap] LotsUnlocked (0 = off, the default). A rebase batch (RP_LOTS) touches only the
+// clone (lots, map M with its private node pool at M+0x1C, footprint tables), the private pool set and EA heap blocks
+// [verified source: RpApplyBatch and its callees read live addresses only as table keys]; the clone is guarded by g_rpUse,
+// not by +0x918 (RpAudit and RpGc already run outside the lock). So with LotsUnlocked=1 it is applied holding g_rpUse and the
+// pool set but not +0x918: a whole-map resync (BP 0444: 45 ms, a force-all 181 ms) no longer stalls the sim. The batch's
+// leftovers (untaken shells: portal releases, FME destructors) are freed at the start of the next locked hold, as before
+static LONG g_rpLotsUnlocked;
+static RpBatch* g_rpLotsFreePend;  // consumer only: an unlocked batch waiting for its free under +0x918
+static LONG g_rpLotsUnlockedN, g_rpLotsUnlockedMaxUs;  // selftest / log
+static bool RpLotsUnlocked() {  // false = the pool set is busy (the caller retries); the ring tail is an RP_LOTS record
+    Ts3nCounters& k = ts3native_counters;
+    LONG op;
+    if (!RpOpTry(&op)) return false;
+    const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
+    RpBatch* b = (RpBatch*)r.p;
+    g_rpPhase = 2 | RP_LOTS << 8 | 0x10000;  // bit 16: outside +0x918
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    __try {
+        if (g_rpClone) RpApplyBatch(g_rpClone, b), k.rpLots = g_rpClone->nLots;
+        k.rpApplied[RP_LOTS]++;
+        g_rpLotsFreePend = b;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        k.rpFaults++;
+        RP_NEED_EPOCH();
+        Log("snap replay: fault applying record %lu (unlocked batch): clone dropped, rebuilt at the next cut", g_rpTail);
+        g_rpClone = NULL;  // shortcut: as the locked path, the batch and the clone are dropped, not freed
+        k.rpReady &= ~2;
+    }
+    const LONG us = UsSince(t0);
+    g_rpLotsUnlockedN++;
+    if (us > g_rpLotsUnlockedMaxUs) g_rpLotsUnlockedMaxUs = us;
+    RpTypeTime(RP_NTYPES + 1, us);
+    g_rpTail++;
+    RpOpLeave(op);
+    g_rpPhase = 1;
+    return true;
+}
+static void RpLotsFreePend() {  // inside a hold (+0x918 and the pool set held)
+    if (RpBatch* b = g_rpLotsFreePend) g_rpLotsFreePend = NULL, RpBatchFree(b, true);
+}
 static bool RpDrainBody(bool lock) {
     Ts3nCounters& k = ts3native_counters;
     static const DWORD kTry = 0, kInf = 0xFFFFFFFF;
     // the grave is freed in holds of its own too, except while a P4 hold is armed (its clone run waits for g_rpUse)
-    while (g_rpTail != RpLimit() || (RpGraveBusy() && !g_rpHoldAt)) {
+    while (g_rpTail != RpLimit() || (RpGraveBusy() && !g_rpHoldAt) || g_rpLotsFreePend) {
+        if (g_rpLotsUnlocked && !g_rpLotsFreePend && g_rpTail != RpLimit() && g_rpRing[g_rpTail & (kRpRing - 1)].type == RP_LOTS) {
+            if (!RpLotsUnlocked()) return true;  // the pool set is busy: retry without our locks
+            continue;
+        }
         const u8* world = *g_spWorldSlot;
         LARGE_INTEGER tw, t0;
         QueryPerformanceCounter(&tw);
@@ -3039,6 +3128,7 @@ static bool RpDrainBody(bool lock) {
                 g_rpClone = NULL;        // (the sim's next cut sees the change itself and builds that EPOCH)
                 k.rpReady &= ~2;
             }
+            RpLotsFreePend();
             if (g_rpDiffQ >= 0 && g_rpClone) RpAuditDiff(g_rpClone);
             if (RpGraveBusy()) {
                 LARGE_INTEGER tg;
@@ -3048,6 +3138,7 @@ static bool RpDrainBody(bool lock) {
             }
             while (g_rpTail != RpLimit()) {
                 const RpRec& r = g_rpRing[g_rpTail & (kRpRing - 1)];
+                if (g_rpLotsUnlocked && r.type == RP_LOTS) break;  // applied outside the lock by the next round (0.35.23)
                 g_rpPhase = 2 | (r.type & 0xFF) << 8;
                 LARGE_INTEGER ta;
                 QueryPerformanceCounter(&ta);
@@ -3094,6 +3185,7 @@ static bool RpDrainBody(bool lock) {
         LONG op;
         if (!lock || (world && g_spAcq((void*)(world + 0x918), NULL, &kTry) > 0)) {
             if (!RpOpTry(&op)) { if (lock) g_spRel((void*)(world + 0x918), NULL); return true; }
+            RpLotsFreePend();
             RpGraveStep(-1);
             RpFreeClone(g_rpClone);
             RpOpLeave(op);
@@ -3131,6 +3223,8 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpLogMis = g_spLogMis;
     g_rpPrebuild = GetPrivateProfileIntW(L"RouteSnap", L"Prebuild", 0, ini) != 0;
     g_rpQuietMs = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ReplayQuietMs", 0, ini), 0, 2000);
+    g_rpSigMs = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"ReplaySigMs", 0, ini), 0, 2000);
+    g_rpLotsUnlocked = GetPrivateProfileIntW(L"RouteSnap", L"LotsUnlocked", 0, ini) != 0;
     g_rpLazyKeep = GetPrivateProfileIntW(L"RouteSnap", L"LazyKeep", 0, ini) != 0;
     g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
@@ -3143,7 +3237,7 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_spLot = &kSpLotReplay;
     g_rpOn = 1;
     k.rpReady = 1 | 4;
-    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld",
-        kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs, g_rpLazyKeep);
+    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld, ReplaySigMs=%lu, LotsUnlocked=%ld",
+        kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs, g_rpLazyKeep, g_rpSigMs, g_rpLotsUnlocked);
     return true;
 }
