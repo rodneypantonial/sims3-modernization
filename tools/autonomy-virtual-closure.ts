@@ -11,8 +11,9 @@
 // hierarchy: their overrides are counted per definition (cha run), not followed.
 // Usage: node tools/autonomy-virtual-closure.ts --asm <repo>/game-copy/assemblies [--index ...] [--mods <dir>] [--hops 5] [--what-if <cuts>] > docs/data/autonomy-virtual-closure.csv
 //        (summary to stderr). Static only.
-import { ix, closure, classify, cands, inV0, IMPL, starts, icClass, pilot, CUT, snap, type Cand } from './autonomy-tier2.ts';
-import { defRoots, instanceTypeOf, isA, type Recv } from './managed-callgraph.ts';
+import { writeFileSync } from 'node:fs';
+import { ix, closure, classify, cands, inV0, IMPL, starts, icClass, pilot, CUT, snap, type Cand, type Edges } from './autonomy-tier2.ts';
+import { defRoots, instanceTypeOf, isA, virtualTargets, type Recv } from './managed-callgraph.ts';
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const HOPS = Number(arg('--hops', '5'));
@@ -52,6 +53,8 @@ const v0: Cand[] = [
   ...[...inV0].map((t) => ({ group: 'v0', rank: '', samples: '', share: '', ctx: '', name: t, asm: '', roots: defRoots(ix as never, t), own: t })),
   ...IMPL.map((t) => ({ group: 'v0-implementor', rank: '', samples: '', share: '', ctx: '', name: `${t}::HowMuchItWantsSimToCome`, asm: '', roots: starts(`${t}::HowMuchItWantsSimToCome`) })),
 ];
+// --edges FILE (docs/133): also write the typed run's callvirt edges and closure methods as JSON for tools/virtual-resolution-report.ts.
+const EDGES = arg('--edges', ''); const edges: Edges = new Map(); const members = new Map<number, Set<string>>();
 const esc = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 const out = ['group,definition_type,target_type,instance_type,closure_methods,typed_closure_methods,cha_closure_methods,new_ics,new_ic_classes,new_sim_thread_or_blocking_ics,new_yield_event,new_static_writes,mod_overrides,verdict,typed_verdict,cha_verdict,verdict_changed,first_new_reason,first_new_path'];
 const icDefs = new Map<string, Set<string>>(); const tally = new Map<string, number>(); const modDecl = new Map<string, number>();
@@ -65,7 +68,8 @@ for (const c of [...v0, ...cands]) {
     if (!hit) return undefined;
     return hit[3] === 'def' ? c.own : hit[3] === 'target' ? tgt : hit[3] === 'actor' ? act : hit[3] === 'instance' ? inst : fam && isA(fam, 'Sims3.Gameplay.Actors.Sim') ? 'Sims3.Gameplay.Actors.SimRoutingComponent' : undefined;
   };
-  const b = closure(c.roots, c.own), h = closure(c.roots, c.own, HOPS), v = closure(c.roots, c.own, HOPS, self, recv);
+  const b = closure(c.roots, c.own), h = closure(c.roots, c.own, HOPS), v = closure(c.roots, c.own, HOPS, self, recv, EDGES ? edges : undefined);
+  if (EDGES) for (const i of v.ids) (members.get(i) ?? members.set(i, new Set()).get(i)!).add(c.group);
   const cb = classify(c, b), ch = classify(c, h), cv = classify(c, v);
   // Class from docs/126 icClass; '*' = already in the pilot snapshot set (autonomy-proxy-ics.csv), so not new for the verdict.
   const newIcs = [...v.ics].filter(([n]) => !b.ics.has(n)).map(([n, d]) => [n, icClass(n) + (snap.has(n.slice(n.indexOf('::'))) ? '*' : ''), d] as const);
@@ -90,3 +94,15 @@ console.error('ICs reached only through overrides, typed run (definitions reachi
 for (const [k, s] of [...icDefs].sort((a, b) => b[1].size - a[1].size)) console.error(`  ${s.size}\t${k}`);
 console.error(`mod overrides seen (cha run): ${modDecl.size}`); for (const [k, n] of [...modDecl].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.error(`  ${n}\t${k}`);
 console.log(out.join('\n'));
+if (EDGES) {
+  const k = (i: number) => ix.methods[i].k;
+  writeFileSync(EDGES, JSON.stringify({
+    version: 1, hops: HOPS,
+    methods: [...members].map(([i, g]) => ({ k: k(i), groups: [...g].sort() })),
+    edges: [...edges].map(([key, e]) => {
+      const [n, t] = key.split('|').map(Number);
+      return { caller: k(n), decl: k(t), kind: e.kind, d: e.d, typed: [...e.ts].map(k), cha: virtualTargets(t).ea.map(k) };
+    }),
+  }));
+  console.error(`edges: ${edges.size} callvirt edges, ${members.size} closure methods -> ${EDGES}`);
+}
