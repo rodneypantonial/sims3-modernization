@@ -101,6 +101,8 @@ The b and w ICs reached most often: object create/add/destroy (`Simulator_Create
 
 **H11, rain/hail shelter branch** (new worker hook, design only): in `CalculateScoreForObjectInteraction` the shelter test runs only with Seasons on, weather rain or hail, an autonomy search and an outdoor target [verified]. On the worker, answer the branch without creating an instance: abort the pair to the sim thread when the three conditions hold (weather is constant within a search), or later serve `IsShelteredFromPrecipitation` from a per-target snapshot bit. Abort is enough for the pilot: it costs only rainy outdoor pairs. Effort: ~30-60 min (one ts3fixes hook + abort reason `rain`, counter slot per docs/registry.md) plus a Mode R check in a rain save.
 
+**H11 built 2026-10-20 (offline, ts3native 0.36.5, docs/122 §14.10):** abort variant, in ts3fixes `AutShadow.ScorePair` on the worker before the score (`AutShadowCore.RainShelter`, conditions in the game's order, `IsOutside` read last); new abort reason `rain` (20, counters `ts3native_autshadow` v4 `abort2[0]`). The per-target shelter-bit variant stays a later option. Not run in a rain save yet.
+
 **New rows:** `Query_GetGlobalObjects` (all v0 definitions, 2 implementors, most tier-2 closures; per-type global list, ~0.5-1 h after I-127-3) and `World_IsOnRoofImpl` (152 closures; one bit per row, ~0.25 h).
 
 **Route creation in `Test`** (31 local definitions): a Sim's `CreateRoute` builds a native route and sets options on it. Writes go to an object the closure itself creates, so the w class may be too strict [inferred, I-127-2]; until checked these stay on the sim thread.
