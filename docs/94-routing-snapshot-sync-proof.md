@@ -3768,3 +3768,47 @@ Built from §22.27.3 (I-94-499 / I-94-500). `RpSig` (replay.cpp) now mixes `g[0x
 **Checks [offline]:** selftest ok: `TestReplaySigMix` adds 6 lone `+0x8F` flips: the 0.35.23 signature (`RsOldSig`) is unchanged on each (the stale shape: no rebase, the clone keeps the old byte); with 0.35.24 the next cut rebases that lot once, the clone lot's `+0x8F` equals the live byte, audits equal, and a second cut rebases nothing. steerro-test ok on the game image.
 
 **Run:** the next `snap-p4-long` BP with `[RouteSnap] DoorDump=1 DoorBox=1260,1757,1262,1759`: expected no M2 at goal 1261.20 / 1758.27 and an empty `f8fDiff` in any door dump.
+
+### 22.29 Why `snap-p5c` waited more than no snapshot at all, and the INS retire scan (0.35.25, no counter change)
+
+Inputs: `snap-p5c` BP 0657 and IP 0709 (0.35.19, `FreeLock=1`, 2026-10-20, noise "medium": ~8% other apps on the game CPUs, so ms/s differences under ~5 are not resolved), their profiles (`hitches.jsonl`, `seconds.csv`), logs and `native.json`; baselines `hitch-attr` BP (0.34.10, 2026-10-19) and IP (2026-10-20), env-on, no snapshot; the consumer lines of the later `snap-p4-long` runs on 0.35.22-0.35.24; our source.
+
+#### 22.29.1 Breakdown [measured]
+
+| | BP base | BP P5c | IP base | IP P5c |
+|---|---|---|---|---|
+| sim waits on `+0x918`, all frames (ms/s) | 68.0 | 87.5 | 73.1 | 98.8 |
+| of it in frames >= 50 ms / below | 50.4 / 17.6 | 57.3 / 30.2 | 51.1 / 22.0 | 76.8 / 22.0 |
+| waits/s, ms per wait | 16.6, 4.09 | 22.9, 3.82 | 9.1 | 11.3 |
+| replay consumer under `+0x918` (snap-audit-report) | - | 66.6 (INS ~97%) | - | 64.8 (INS ~87%, LOTS ~6 ms/s) |
+| P5 plans / taken / refused stale | - | 830 / 144 / 491 | - | 568 / 106 / 322 |
+
+`+0x918` wait (ms/s, frames >= 50 ms) by the frame's longest-wait key, base -> P5c. BP: steering obstacle query `0x85FE10` 12.7 -> 10.2, gate 0 `0x62EF7A` 7.2 -> 7.2, gate 12 Contains `0x62F782` 5.3 -> 5.9, UpdateSimFootprint `0x833593` 5.6 -> 5.2, steering avoidance `0x846D21` 4.8 -> 4.5, ObjectFootprintFromTool `0x8334CC` 2.6 -> 3.9, gate 10 goal step `0x760BFF` 2.3 -> 3.7, gate 12 GetIfPresent `0x62FB74` 1.4 -> 4.3. IP: `0x85FE10` 20.7 -> 27.8, `0x62FB74` 2.4 -> 8.1, `0x833593` 3.4 -> 6.0, `0x8334CC` 3.9 -> 5.2, `0x62EF7A` 3.2 -> 5.5, `0x846D21` 2.3 -> 3.4. No single key carries the increase: it spreads over every sim-side acquirer, as an extra holder of the lock would. BP's paired minutes are higher in 10 of 10 (mean +21.6 ms/s).
+
+The key only names where the sim waited, not who held the lock. `HaNote` counts a wait whenever a job is queued or running and the sim's try fails (ts3native.cpp `LockAcquireAsync`), whoever holds `+0x918`: the job worker or the replay consumer [verified source]. Consumer holds while no job is busy go uncounted, so the measured share is a lower bound.
+
+#### 22.29.2 Verdicts
+
+- **(a) The replay consumer holds `+0x918`: verified, the main cause, but not the record type assumed.** 66.6 (BP) / 64.8 (IP) ms/s of consumer time under the lock, against none in the baselines. By record (5-min lines): INS 9.9-28.0 s per 5 min (BP), 13.5-19.6 (IP); LOTS 0.15-0.28 (BP), 1.7 (IP). 0.35.23's `LotsUnlocked=1` moves only LOTS: `snap-p4-long` on 0.35.23 / 0.35.24 still holds 49-115 ms/s (INS 14-34 s per 5 min; 0615 with `LotsUnlocked=1`: 50 / 105 ms/s). It fixed the longest hold (49 -> ~6.6 ms), not the sum. Share of the excess: most of BP +19.5 and IP +25.7 ms/s [inferred: the excess is spread over all keys, waits/s up 38% at the same ms per wait, the consumer is the only new holder; P5 jobs lend rather than add].
+- **(b) P5c covers only async ReplanFromPosition: verified.** `RouteSnap.Kinds=8`; BP 830 P5 plans in ~10.5 min (~1.3/s of ~16.7 routes/s), 144 answers taken, 491 refused stale (59%; 297 by writes before the window, 194 inside). P5 job time 5.5 s, lent 4.2 s (76%) = ~7 ms/s of lock the sim may share. The other ~60 ms/s of job-held lock (Route.Plan jobs, the sync plans' gates, destroys, UpdateSimFootprint) is out of P5c's reach. Share of the 87.5: P5c can remove at most ~7-9 ms/s on BP in this form.
+- **(c) P5c's own acquire / flush / park adds waits: refuted as a cause.** Retake 23 ms in the run (BP and IP), door-ask retakes inside that; parked destroys do not wait (that is the point of parking): `p5cFlushRefused` (BP 235, IP 433) counts flush tries made while a job runs, `p5cAgeMaxUs` 99 ms (IP 457 ms) is how long a parked reference waited, not the sim. Sim acquires the P5b / P5c windows granted instead of waiting: BP 17,026 steering + 13,863 gate-0 hits + 297 gate 12 + 1,160 plain; IP 24,027 steering + 1,783 plain. Net effect of (c) ~0 to slightly negative [inferred from the counters].
+
+#### 22.29.3 What an INS costs, and why [verified source; per-path share inferred]
+
+INS records cost 1.1-1.6 ms each under `+0x918` on BP in every run since 0.35.14 (the 0.35.14 bucket fix took 1.5-3.2 down to that). The game's `ApplyInsert 0x665C50` on a clone Q is a tree insert (microseconds). The rest is `RpFpUse`: a footprint whose old clone copy nothing holds any more (a moved object: its REM came first and dropped the last FME) goes to `RpRetire`, which runs `RpRepin` (walks every clone footprint and reads each block's header), puts the old copy into `c->old` / `oldLive`, so the unify check then finds the footprint's own live key in `oldLive` and runs `RpUnify` (walks `fps`, `kids` and `old`), and `RpOldGc` then frees the old copy and rebuilds `oldLive`. All of it for a copy no FME and no child pin refers to: `RpRepin` can only move pins (`old+8` counts them, so `RpFpRefs(old) <= 0` means none), and `RpUnify` moves FMEs off copies no FME holds. Measured offline: one `RpRepin` over 74,000 scattered clone footprints (BP's clone size) 270-430 us; the three `RpUnify` table walks and the `oldLive` rebuild come on top.
+
+#### 22.29.4 Change (replay.cpp, `[RouteSnap] InsFreeInPlace`, default 0)
+
+With `InsFreeInPlace=1`, `RpFpUse` frees an old copy with `RpFpRefs(old) <= 0` at once (`RpKids` out, `RpFpFree`, as `RpOldGc` would a moment later) and treats the insert as a first copy: no repin, no `oldLive` entry, no unify unless another retired copy of that footprint is still held. A copy still held (refs > 0, shape changed) is retired as before. New 5-min log line: "old footprint copies at an insert, last N s: freed in place F, retired R (whole-clone repin scans S)". Off = 0.35.24 behaviour.
+
+**Checks [offline].** selftest ok (3 more runs ok). `TestInsFreeInPlace`: the same 8,000-step random replay (inserts, removes, replaced footprints, W3 / W4, lot adds and removes, cuts every 5 steps, every-lot audits every 400) off and on: audits equal both ways, same clone footprint count at the end, off retires 30 (30 repin scans), on frees the same 30 in place (0 scans); bench above. Not run: steerro-test (no game image path changed).
+
+#### 22.29.5 Expected [inferred, I-94-501]
+
+If most INS take the freed path (the log line tells): consumer holds BP 50-115 -> ~5-15 ms/s, IP similar plus LOTS (~6 ms/s, gone with `LotsUnlocked=1`). Sim waits on `+0x918` with P5c on: back to about the no-snapshot level (BP ~68, IP ~73) or below by P5c's lent share (~5-9 ms/s): BP ~60-70, IP ~65-75. If retired dominates instead, nothing changes and the INS time is elsewhere (`RpFpRefreshIn`, the game insert).
+
+#### 22.29.6 Next steps
+
+1. **Run `snap-p5c.json` on 0.35.25** (`game-copy/ts3native.asi.snapp5-03525`, settings `InsFreeInPlace=1 LotsUnlocked=1 ReplaySigMs=250 LazyKeep=1`), BP + IP. Read the new log line and the consumer ms/s first.
+2. **Widen what P5 takes, Plan first (P6).** `snap-p4-long` on 0.35.24 BP: 10,075 Route.Plan compares, M2 0, M3 0 (one run; 0.35.23 runs had 3-5 M2, all the door fixed in 0.35.24); Plan jobs hold most of the job lock time. Gate: the same on IP and a second BP before the take path for Plan is built. Replan / PlanFromPoint have no shadow compares yet (`RouteAsync.Kinds` bits 1 / 2 never ran with P4): shadow them first.
+3. **Stale refusals (59% BP, 66% IP of P5c answers):** 297 / 118 come from writes between the cut and the window (job queue latency). A cut at the window start, or a per-lot stale test against the plan's lots, would raise the take rate; design only.
