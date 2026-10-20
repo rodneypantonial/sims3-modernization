@@ -107,7 +107,7 @@ Two more armed stubs, same mechanism and arming as S2 0.18.0 (`TwGo<i>`, `g_twGo
 
 Queue jobs (not added here): `bp-avro-shadow` (S2 Mode 1 as in `bp-wr-steerro`, AvoidRO `Mode=0 Shadow=1`, BP 10 min; daytime is fine: correctness only), then `bp-avro-ab` on a clean night: in-load A/B with `--ab avoidro` 2-min slices and S2 on in both halves, read with `node tools/harness/wait-ab.ts` (keys `0x846D21`, `0x85B50C`, and where the wait goes next) and `hitch-attr-report.ts`; IP after BP.
 
-## 6. Counters (reserve ts3native **v73**, docs/registry.md)
+## 6. Counters (reserve ts3native **v74**, docs/registry.md; v73 went to the docs/134 freeze fix)
 
 | Field | Meaning |
 |---|---|

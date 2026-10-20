@@ -26,11 +26,11 @@ static __declspec(thread) bool t_p5cRan;  // worker: this job's window opened wi
 static __declspec(thread) LONG t_p5cW1;   // worker: g_spWrites when it opened
 static volatile LONG g_p5cLog;
 
-// the START cut's recorded-write count, by job sequence number (sim at START, worker at the retake; 16 > kJobs)
+// the START cut's recorded-write count, by job sequence number (sim at START, worker at the retake; 64 > kJobs)
 struct P5cCut { volatile LONG seq, w; };
-static P5cCut g_p5cCut[16];
+static P5cCut g_p5cCut[64];
 static void P5cOnStart(const AsyncJob* j) {  // P5OnStart, right after the cut (this thread wrote nothing since)
-    P5cCut& e = g_p5cCut[j->seq & 15];
+    P5cCut& e = g_p5cCut[j->seq & 63];
     e.w = g_spWrites;
     InterlockedExchange(&e.seq, (LONG)j->seq);
 }
@@ -54,7 +54,7 @@ static void P5cTake() {
 static bool P5cStale(DWORD seq) {
     if (!t_p5cRan) return false;
     t_p5cRan = false;
-    const P5cCut& e = g_p5cCut[seq & 15];
+    const P5cCut& e = g_p5cCut[seq & 63];
     const LONG now = g_spWrites;
     const bool known = e.seq == (LONG)seq;
     if (known && now == e.w) return false;
@@ -68,7 +68,7 @@ static bool P5cStale(DWORD seq) {
 static bool P5cStaleEarly(DWORD seq, bool verify) {
     Ts3nCounters& k = ts3native_counters;
     if (!g_p5cOn || !k.p5cFree || k.p5cOff || verify) return false;
-    const P5cCut& e = g_p5cCut[seq & 15];
+    const P5cCut& e = g_p5cCut[seq & 63];
     if (e.seq != (LONG)seq || g_spWrites == e.w) return false;
     InterlockedIncrement(&k.p5cStale[0]);
     return true;

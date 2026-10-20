@@ -1334,6 +1334,9 @@ rpc.exports = {
       if (c.readS32() >= 71) f.push('p4Borrow', 'p4BorrowMiss', 'p4BorrowDirty');
       // v72 (0.35.8, docs/94 §21.23): replay child table entries kept for a reused live child address
       if (c.readS32() >= 72) f.push('rpKidsKept');
+      // v73 (0.36.7, docs/134): sync fallback freezes; fbMode is the `--ab fallbackasync` switch, fbCapUs = SyncCapMs in us
+      if (c.readS32() >= 73) f.push('fbMode', 'fbForeign', 'fbForeignStarted', 'fbPendApplied', 'fbPendBusy', 'fbDeepQueued',
+        'fbCapUs', 'fbCapped', 'fbStacks', 'fbActiveTrip');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
