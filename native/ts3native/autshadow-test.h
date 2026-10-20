@@ -357,9 +357,119 @@ static void TestAutShadowRun() {
            k.req, k.cutReq, k.refRuns, k.rngDraws, k.workRuns, k.overrun, k.epochDrops);
 }
 
+// Ledger probe (autledger.cpp, docs/51 mono ledger): the four watched ICs on their own fake table, scope by task id,
+// class and frame records, the Simulate tick read, the Sleep probe marks; every answer passes through unchanged.
+static double __cdecl AfLgRand() { return 0.5; }
+static float* __cdecl AfLgSlot(float* ret, DWORD, DWORD, DWORD, DWORD, DWORD) { ret[0] = 1, ret[1] = 2, ret[2] = 3; return ret; }
+static DWORD __cdecl AfLgObjs(DWORD type) { return type + 1; }
+static DWORD __cdecl AfLgRange(DWORD type, float, float, float, float r) { return type + (DWORD)r; }
+static void* g_lgFakeTab[] = {
+    (void*)AfLgRand, (void*)"ScriptCore.Random::Random_NextDoubleImpl",
+    (void*)AfLgSlot, (void*)"ScriptCore.Slots::Slots_GetPositionOfSlotImpl",
+    (void*)AfLgObjs, (void*)"ScriptCore.Queries::Query_GetObjects",
+    (void*)AfLgRange, (void*)"ScriptCore.Queries::Query_GetObjectsInRange",
+    NULL, NULL};
+static DWORD g_lgInfo0[3] = {0, 0, 0x111}, g_lgInfo1[3] = {0, 0, 0x222};
+static DWORD g_lgFrame1[2] = {0, (DWORD)(uintptr_t)g_lgInfo1};
+static DWORD g_lgFrame0[2] = {(DWORD)(uintptr_t)g_lgFrame1, (DWORD)(uintptr_t)g_lgInfo0};
+static DWORD g_lgCtxOk[3] = {0, 0, (DWORD)(uintptr_t)g_lgFrame0}, g_lgCtxBad[3] = {0, 0, 0x10};
+static const DWORD* g_lgCtxNow = g_lgCtxOk;
+static const u8* __cdecl AfLgCtx() { return (const u8*)g_lgCtxNow; }
+
+static void TestAutLedger() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
+           offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && sizeof(Ts3nAutShadow) == 0x760);  // registry v3
+    assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
+    g_asLedger = true;
+    const u8* base = (const u8*)GetModuleHandleW(NULL);
+    const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+    const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    DWORD textLo = 0, textHi = 0;
+    for (int i = 0; i < nt->FileHeader.NumberOfSections && !textLo; i++)
+        if (sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) textLo = (DWORD)(uintptr_t)base + sec[i].VirtualAddress, textHi = textLo + sec[i].Misc.VirtualSize;
+    const DWORD imgLo = (DWORD)(uintptr_t)base, imgHi = imgLo + nt->OptionalHeader.SizeOfImage;
+    const int n0 = g_asIcN, nTab = (int)(sizeof(g_lgFakeTab) / sizeof(g_lgFakeTab[0]));
+    AsInstallGuards((DWORD*)g_lgFakeTab, (DWORD*)g_lgFakeTab + nTab, imgLo, imgHi, textLo, textHi, false);
+    assert(g_asIcN == n0 + 4);
+    for (int i = 0; i < 4; i++) {
+        const u8* t = g_asThunks + (n0 + i) * 10;
+        assert(g_asLgWatch[n0 + i] == i + 1 && g_lgFakeTab[i * 2] == (void*)t);
+        assert((DWORD)(uintptr_t)t + 10 + *(const LONG*)(t + 6) == (DWORD)(uintptr_t)AsLedgerEntry);
+    }
+    double(__cdecl* rnd)() = (double(__cdecl*)())g_lgFakeTab[0];
+    float*(__cdecl* slot)(float*, DWORD, DWORD, DWORD, DWORD, DWORD) = (float*(__cdecl*)(float*, DWORD, DWORD, DWORD, DWORD, DWORD))g_lgFakeTab[2];
+    DWORD(__cdecl* objs)(DWORD) = (DWORD(__cdecl*)(DWORD))g_lgFakeTab[4];
+    DWORD(__cdecl* range)(DWORD, float, float, float, float) = (DWORD(__cdecl*)(DWORD, float, float, float, float))g_lgFakeTab[6];
+    const u8*(__cdecl* ctx0)() = g_lgCtx;
+    g_lgCtx = AfLgCtx;
+    AsU64& task = *(AsU64*)(g_t5Host + 0xBD0);
+    task = 7;
+    const int top = AsFpTop();
+    // outside every scope: counted, answered by the body
+    assert(rnd() == 0.5 && k.lgOut[0] == 1 && k.lgIn[0] == 0 && AsFpTop() == top);
+    assert(AsIcConfig(7) == 1 && AsIcConfig(5) == 1 && k.lgScopes == 1 && (k.lgOn & 4));
+    assert(rnd() == 0.5 && k.lgIn[0] == 1 && k.lgCall[0][0] == 0 && k.lgCall[0][1] == 1 && k.lgCall[0][2] == 0x111 &&
+           k.lgCall[0][3] == 0x222 && k.lgCall[0][4] == 0 && (k.lgOn & 8) && (k.lgOn & 16));
+    float out[3] = {0, 0, 0};
+    assert(slot(out, 9, 5, 1, 2, 0) == out && out[0] == 1 && out[2] == 3);
+    slot(out, 10, 5, 1, 2, 0);
+    slot(out, 9, 5, 1, 2, 0);
+    assert(k.lgIn[1] == 3 && k.lgSlotIds == 2);
+    static DWORD klass[16];
+    static DWORD type[2] = {(DWORD)(uintptr_t)klass, 0x12};
+    static DWORD refl[3] = {0x51, 0, (DWORD)(uintptr_t)type};
+    const DWORD r = (DWORD)(uintptr_t)refl;
+    assert(objs(r) == r + 1 && objs(r) == r + 1 && range(r, 1, 2, 3, 4) == r + 4);
+    assert(k.lgCls[0][0] == 2 && (DWORD)k.lgCls[0][1] == (DWORD)(uintptr_t)klass && k.lgCls[0][2] == 2);
+    assert(k.lgCls[1][0] == 3 && k.lgCls[1][2] == 1 && k.lgIn[2] == 2 && k.lgIn[3] == 1);
+    assert(k.lgCall[1][0] == 1 && k.lgCall[1][1] == 3 && k.lgCall[2][0] == 2 && k.lgCall[3][0] == 3);
+    // another task runs while B13 sleeps: outside
+    task = 8;
+    rnd();
+    assert(k.lgOut[0] == 2 && k.lgIn[0] == 1);
+    // nested open and close on the scope's task
+    task = 7;
+    assert(AsIcConfig(5) == 1 && k.lgScopes == 1);
+    AsIcConfig(6);
+    rnd();
+    assert(k.lgIn[0] == 2 && k.lgCall[0][1] == 2);
+    // a bad frame chain drops the record, never the call
+    g_lgCtxNow = g_lgCtxBad;
+    assert(rnd() == 0.5 && k.lgIn[0] == 3 && k.lgDropped == 1);
+    g_lgCtxNow = g_lgCtxOk;
+    AsIcConfig(6);
+    rnd();
+    assert(k.lgOut[0] == 3 && k.lgScopeUs >= 0 && k.lgScopeFull == 0);
+    AsIcConfig(6);
+    assert(k.lgScopeFull == 1);
+    // Simulate ticks: the EA memory tracking word
+    volatile LONG track = 0;
+    volatile LONG* track0 = g_lgTrack;
+    g_lgTrack = &track;
+    AsSimEnter();
+    track = 3;
+    AsLgTick();
+    track = 0;
+    AsLgTick();
+    assert(k.lgTicks == 3 && k.lgTrackTicks == 1 && k.lgTrackLast == 3 && (k.lgOn & 2) && AsIcConfig(8) == 3);
+    // Sleep probe: ticks between two marks of a series
+    assert(AsIcConfig(9) == -1);
+    AsLgTick();
+    assert(AsIcConfig(9) == 1 && AsIcConfig(9) == 0);
+    assert(AsIcConfig(10) == -1);
+    AsLgTick(), AsLgTick(), AsLgTick(), AsLgTick();
+    assert(AsIcConfig(10) == 4);
+    assert(k.lgSleep[0] == 1 && k.lgSleep[1] == 1 && k.lgSleep[2] == 0 && k.lgSleep[7] == 1);
+    g_lgTrack = track0, g_lgCtx = ctx0, g_asLedger = false;
+    task = 0;
+    printf("autshadow ledger: in %ld/%ld/%ld/%ld, out %ld, dropped %ld, ticks %ld, sleep(0) %ld/%ld, sleep(1) 3+ %ld\n", k.lgIn[0],
+           k.lgIn[1], k.lgIn[2], k.lgIn[3], k.lgOut[0], k.lgDropped, k.lgTicks, k.lgSleep[0], k.lgSleep[1], k.lgSleep[7]);
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
-    assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && sizeof(Ts3nAutShadow) == 0x13C);  // registry v1, v2
+    assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);  // registry v1, v2 (v3: TestAutLedger)
     assert(AsKindOfName("ScriptCore.World::World_GetSunriseTime") == 'f' && AsKindOfName("ScriptCore.Random::Random_NextDoubleImpl") == 'd' &&
            AsKindOfName("ScriptCore.Objects::Objects_GetPosition") == 's' && AsKindOfName("ScriptCore.Fake::Fake_UnlistedImpl") == 0);
     for (int i = 1; i < (int)(sizeof(kAsKindNames) / sizeof(kAsKindNames[0])); i++) assert(strcmp(kAsKindNames[i - 1], kAsKindNames[i]) < 0);
@@ -504,4 +614,5 @@ static void TestAutShadow() {
     printf("autshadow: %ld IC slots, %ld cuts (max %ld us), %ld entries, %ld audits, %ld aborts\n", k.guardSlots, k.cuts,
            k.cutMaxUs, k.entries, k.auditN, k.abortTotal);
     TestAutShadowRun();
+    TestAutLedger();
 }

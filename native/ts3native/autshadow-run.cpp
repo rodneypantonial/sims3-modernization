@@ -154,9 +154,11 @@ static void __cdecl AsSimLeave() {
 
 // top of MonoScriptHost_Simulate (sim thread): the window closes; a worker still inside is told to stop (no wait)
 static void AsRegisterIcs();
+static void AsLgTick();
 static void __cdecl AsSimEnter() {
     Ts3nAutShadow& k = ts3native_autshadow;
     if (!k.icRegistered) AsRegisterIcs();
+    AsLgTick();
     if (g_asRun != AS_RUN_IDLE && g_asRunEpoch != g_asEpoch && g_asLast == AS_LAST_OK) {
         InterlockedExchange(&g_asStop, 1);
         k.epochDrops++;
@@ -176,6 +178,7 @@ static void __cdecl AsSimEnter() {
 }
 
 // ---- AutShadowNative internal calls (ts3fixes, docs/122 §3.5; registered at the first Simulate tick) ----
+static int AsLgConfig(int key);
 static int __cdecl AsIcVersion() { return 2; }
 static int __cdecl AsIcConfig(int key) {
     switch (key) {
@@ -184,7 +187,7 @@ static int __cdecl AsIcConfig(int key) {
         case 2: return g_asWarmIn;
         case 3: return g_asDump;
         case 4: return AsWorkerIdle() ? 1 : 0;
-        default: return 0;
+        default: return AsLgConfig(key);  // 5-10: ledger probe (autledger.cpp)
     }
 }
 static int __cdecl AsIcIsWorker() { return g_asWorkerTid && GetCurrentThreadId() == g_asWorkerTid; }
