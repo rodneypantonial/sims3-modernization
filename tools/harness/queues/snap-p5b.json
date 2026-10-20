@@ -1,10 +1,10 @@
 [
   {
     "id": "bp-snap-p5b",
-    "note": "docs/94 §22.9 P5b (0.34.0, counters v62): snap-p5.json's P5 setup plus [RouteSnap] ReleaseLock=1: while a taken job's clone run runs, the job's +0x918 is lent to the sim's steering calls; taken back before the answer, each door ask and any tripwire. Run only after snap-p5.json passed (P5 correctness first). Clean night only. Copy the 0.34.0 build to the asi name below first. After: node tools/harness/snap-audit-report.ts <row.nativeDump> --log <row.nativeLog> (P5 lines plus the P5b line: windows > 0, refused owner 0, watchdog 0, steering acquires granted > 0) and node tools/harness/shadow-compare-report.ts <row.shadowLog> (P5 verify line). Also pass: no crash, no hang, no 'P5b: worker waited' or 'lock ... busy' line, 0 stuck Sims (log only), rpMis 0, no 'RouteSnap: Mode=2 off' line",
-    "asi": "game-copy/ts3native.asi.snap0340",
+    "note": "docs/94 §22.9-§22.10 / §22.22 P5b step 3 (0.35.19, counters v72): snap-p5.json plus [RouteSnap] ReleaseLock=1 ReleaseGates=1: while a taken job's clone run runs, +0x918 is lent to the sim's steering and its read-only gate leaves (gate-12 F-B/F-C/F-G, gate-0 hits); taken back before the answer, each door ask and any tripwire. Run only after snap-p5.json passed. Park the 0.35.19 build as game-copy/ts3native.asi.snapp5 first (all snap-p5* queues use it). HitchAttr on (observe only). After: node tools/harness/snap-audit-report.ts <row.nativeDump> --log <row.nativeLog> (P5 block and its gates), node tools/harness/shadow-compare-report.ts <row.shadowLog> (P5 verify line) and node tools/harness/hitch-attr-report.ts <row tag> (sim waits for the job, ms/s; BP 68 / IP 73 on 0.34.10 env-on). Pass = snap-p5's pass plus the P5b line: windows > 0, refused owner 0, 'P5b retake watchdog' 0, steering and gate acquires granted > 0; no 'P5b: worker waited' or 'lock ... busy' line",
+    "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-BP-Spring",
-    "minCounters": 62,
+    "minCounters": 72,
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -22,19 +22,29 @@
       "RouteSnap.Prebuild": 1,
       "RouteSnap.Kinds": 8,
       "RouteSnap.VerifyEvery": 10,
+      "RouteSnap.ShadowWorld": "BP",
+      "OptsInit.Enabled": 1,
+      "HitchAttr.Enabled": 1,
       "RouteSnap.ReleaseLock": 1,
-      "RouteSnap.ShadowWorld": "BP"
+      "RouteSnap.ReleaseGates": 1
     },
-    "run": { "profile": { "minutes": 10, "seed": 12345 } },
-    "gameArgs": ["-disablestoryprogression"],
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
     "timeoutMin": 30
   },
   {
     "id": "ip-snap-p5b",
-    "note": "the same on Isla Paradiso (more door asks per plan, docs/108 8.78 vs 4.30: more retakes per clone run, smaller lent share); ShadowWorld IP",
-    "asi": "game-copy/ts3native.asi.snap0340",
+    "note": "the same on Isla Paradiso (houseboats, water, EP portals, more door asks per plan: docs/108 8.78 vs 4.30, so more retakes and a smaller lent share); ShadowWorld IP",
+    "asi": "game-copy/ts3native.asi.snapp5",
     "save": "Baseline-IP-Spring",
-    "minCounters": 62,
+    "minCounters": 72,
     "ini": {
       "RouteAsync.Enabled": 1,
       "RouteAsync.Mode": 1,
@@ -52,11 +62,21 @@
       "RouteSnap.Prebuild": 1,
       "RouteSnap.Kinds": 8,
       "RouteSnap.VerifyEvery": 10,
+      "RouteSnap.ShadowWorld": "IP",
+      "OptsInit.Enabled": 1,
+      "HitchAttr.Enabled": 1,
       "RouteSnap.ReleaseLock": 1,
-      "RouteSnap.ShadowWorld": "IP"
+      "RouteSnap.ReleaseGates": 1
     },
-    "run": { "profile": { "minutes": 10, "seed": 12345 } },
-    "gameArgs": ["-disablestoryprogression"],
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
     "timeoutMin": 30
   }
 ]

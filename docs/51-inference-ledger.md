@@ -2177,3 +2177,11 @@ Same columns as §3. Sources: `snap-p4-long` IP 1856 (0.35.12), 0210 and 0235 (0
 | I-94-480 | 94 §22.21.1 | The IP lot mismatch starts after a whole clone rebuild that follows a P4 "ApplyLotUpdate in a clone run ... run stopped" discard: 1856 (log 322-334) and 0210 (309-313); the remove that misses runs in the few records after that build | the 0.35.18 difference line's position relative to the "clone built ... p4clone.cpp:954" line | `ip-snap-p4-long` | the difference line follows such a rebuild | the line comes long after any rebuild = unrelated | measured order in 2 runs; link inferred |
 | I-94-481 | 94 §22.21.2 | Leaf entries the clone keeps after a non-reaching remove point at FMEs the map erase just released (the game's leaf may hold no FME reference), so a P4 shadow on that lot could read freed FMEs until the forced rebase | disassembly of the leaf erase `0x6657E0` / `0x668820` and the FME release in `0x666750` | - | no reference taken by a leaf entry | the leaf holds one = only stale entries, no freed memory | open (the selftest stand-in pins them) |
 
+
+## 148. Additions 2026-10-20 (docs/94 §22.22: P5 / P5b / P5c audit against 0.35.12-0.35.18, pre-lock; 0.35.19)
+
+Same columns as §3. Sources: our source (`p4clone.cpp` `PcAcquire`, `replay.cpp` `RpDrainBody`, `pools.cpp`, `p5*.cpp`, ServeAsync), selftest. Nothing of P5 has run in game.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-482 | 94 §22.22.1 | Before 0.35.19 a Mode=2 job whose cut's batch the consumer had not applied when ServeAsync took `+0x918` refused `mat/timeout` after holding the lock 50 ms; `P5PreLock` makes those refusals rare | `snap-p5-shadow` / `snap-p5` on 0.35.19: `m2Fb` `mat` share, `snPcRefused` timeout, P5b `waiter` refusals | `bp-snap-p5-shadow`, `ip-snap-p5-shadow` | `mat` <= 5% of `m2Plans`, P5b `waiter` refusals near 0 | high `mat` with the pre-lock = the consumer itself is slower than 50 ms per batch (look at the consumer's LOTS hold lines) | mechanism verified (source); frequency inferred |

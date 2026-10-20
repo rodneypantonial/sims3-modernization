@@ -1,0 +1,88 @@
+[
+  {
+    "id": "bp-snap-p5c-ab",
+    "note": "docs/94 §22.22 G5 A/B (CLEAN NIGHT ONLY, 0.35.19, counters v72): snap-p5c.json's settings, --ab routesnap (m2Take: on = P5c takes clone answers with the lock lent, off = Mode=2 plans as A10, no window) in one load, 2-min slices ABBA after a warm-up. Run only after snap-p5c.json passed on both worlds. Park the 0.35.19 build as game-copy/ts3native.asi.snapp5 first (all snap-p5* queues use it). HitchAttr on (observe only). After: node tools/harness/wait-ab.ts <row tag> (sim waits on the job per side), node tools/harness/hitch-attr-report.ts <row tag> (whole run), snap-audit-report.ts as snap-p5c. Ship rule (Rodney): a stable P5c ships at ~20 ms/s less sim wait (on vs off) or a measurable drop in >= 50 ms hitches; plus snap-p5c's pass",
+    "asi": "game-copy/ts3native.asi.snapp5",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteAsync.Kinds": 4,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Mode": 2,
+      "RouteSnap.AuditEvery": 4,
+      "RouteSnap.Lots": "replay",
+      "RouteSnap.ReplayAuditEvery": 4,
+      "RouteSnap.Prebuild": 1,
+      "RouteSnap.Kinds": 8,
+      "RouteSnap.VerifyEvery": 10,
+      "RouteSnap.ShadowWorld": "BP",
+      "OptsInit.Enabled": 1,
+      "HitchAttr.Enabled": 1,
+      "RouteSnap.ReleaseLock": 1,
+      "RouteSnap.ReleaseGates": 1,
+      "RouteSnap.FreeLock": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345,
+        "ab": "routesnap",
+        "slice": 2
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  },
+  {
+    "id": "ip-snap-p5c-ab",
+    "note": "the same on Isla Paradiso (houseboats, water, EP portals, more door asks per plan: docs/108 8.78 vs 4.30, so more retakes and a smaller lent share); ShadowWorld IP",
+    "asi": "game-copy/ts3native.asi.snapp5",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteAsync.Mode": 1,
+      "RouteAsync.Kinds": 4,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "Discourage.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Mode": 2,
+      "RouteSnap.AuditEvery": 4,
+      "RouteSnap.Lots": "replay",
+      "RouteSnap.ReplayAuditEvery": 4,
+      "RouteSnap.Prebuild": 1,
+      "RouteSnap.Kinds": 8,
+      "RouteSnap.VerifyEvery": 10,
+      "RouteSnap.ShadowWorld": "IP",
+      "OptsInit.Enabled": 1,
+      "HitchAttr.Enabled": 1,
+      "RouteSnap.ReleaseLock": 1,
+      "RouteSnap.ReleaseGates": 1,
+      "RouteSnap.FreeLock": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345,
+        "ab": "routesnap",
+        "slice": 2
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 30
+  }
+]

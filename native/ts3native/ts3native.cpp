@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.35.18"
+#define TS3NATIVE_VERSION "0.35.19"
 
 typedef unsigned char u8;
 
@@ -1547,6 +1547,7 @@ static void P4LiveEnd(AsyncJob* j);    // copies what the shadow needs before J_
 static void P4Shadow();                // after J_DONE: the clone run, compare, record
 static void P4ShadowIdle();            // nothing queued: a parked shadow (p4.cpp, 0.34.1)
 static void P4OnStart(AsyncJob* j);    // sim, START: sampling and the clone cut
+static void P5PreLock(const AsyncJob* j);  // p5.cpp: worker, before a Mode=2 job takes +0x918
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline);
 static LONG __fastcall LockReleaseHook(void* lock, void* edx);  // routegate.cpp
 static int g_inInvoke;  // > 0 while the caller/owner thread runs a managed call for the worker (ServeInvoke)
@@ -1749,6 +1750,7 @@ static void ServeAsync() {
         }
         // start only when no guarded routing call is open elsewhere (g_rgOffSimOpen); else back off and retry. The S2 tripwire
         // stubs are armed before A_RUNNING is published and stay armed through back-offs until after A_IDLE below
+        P5PreLock(j);  // P5: the replay consumer at this job's cut before the job holds +0x918 (0.35.19)
         TwArm(true);
         G0wHold h = {};  // H2: the sim's locomotion window holds the start too (locowin.cpp)
         for (;;) {
