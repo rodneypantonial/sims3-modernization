@@ -2340,6 +2340,44 @@ static void TestSimLoop() {
     printf("sim loop: loop-back hook ok (3 iterations, %d callbacks)\n", g_slpCalls);
 }
 
+// post-pump hook (simloop.cpp SimPumpAdd): the slot chains to what it held; callbacks only after a return to the pump site
+static int g_sppFakeRuns, g_sppCalls;
+static DWORD __fastcall SppFakeRun(void* jm, void*, void* rec, DWORD deadline, DWORD nonblock) {
+    assert(jm == (void*)0x1234 && rec == (void*)0x77 && deadline == 0 && nonblock == 1);
+    g_sppFakeRuns++;
+    return 0x55;
+}
+static void __cdecl SppFake() { g_sppCalls++; }
+static void TestSimPump() {
+    u8* p = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(p);
+    static DWORD slot;
+    u8* q = p;
+    *q++ = 0xB8, *(DWORD*)q = (DWORD)(uintptr_t)&slot, q += 4;  // mov eax, &slot
+    *q++ = 0x6A, *q++ = 0x01, *q++ = 0x6A, *q++ = 0x00, *q++ = 0x6A, *q++ = 0x77;  // push 1; push 0; push rec
+    *q++ = 0xB9, *(DWORD*)q = 0x1234, q += 4;  // mov ecx, jm
+    *q++ = 0xFF, *q++ = 0x10;  // call [eax] (thiscall, ret 0xC), as 0xD81FDA
+    u8* back = q;
+    *q++ = 0xC3;
+    typedef DWORD(__cdecl* SiteFn)();
+    const SiteFn site = (SiteFn)(void*)p;
+    // refused: the slot holds something that is neither RunJobs nor code of ours; nothing written
+    slot = 0x00001000;  // no module there
+    assert(!SimPumpAdd(SppFake, "selftest", &slot, 0x0059A430) && g_sppState == -1 && slot == 0x00001000);
+    g_sppState = 0;
+    // a stub of ours in the slot (stands for [JobQueue]'s): chained; callbacks after the pump site's return only
+    slot = (DWORD)(uintptr_t)SppFakeRun;
+    g_sppRet = (DWORD)(uintptr_t)back;
+    assert(SimPumpAdd(SppFake, "selftest", &slot, 0x0059A430) && g_sppState == 1 && slot == (DWORD)(uintptr_t)SppHook);
+    assert(site() == 0x55 && g_sppFakeRuns == 1 && g_sppCalls == 1);
+    assert(((SppRunFn)(uintptr_t)slot)((void*)0x1234, NULL, (void*)0x77, 0, 1) == 0x55 && g_sppFakeRuns == 2 && g_sppCalls == 1);  // other caller
+    assert(SimPumpAdd(SppFake, "selftest 2") && g_sppN == 2 && slot == (DWORD)(uintptr_t)SppHook);  // second owner: no second patch
+    assert(site() == 0x55 && g_sppFakeRuns == 3 && g_sppCalls == 3);
+    VirtualFree(p, 0, MEM_RELEASE);
+    g_sppN = 0, g_sppState = 0, g_sppRet = SPP_RET, g_sppNext = NULL;
+    printf("sim pump: post-pump hook ok (%d pump calls, %d callbacks)\n", g_sppFakeRuns, g_sppCalls);
+}
+
 // --- lot streaming measurement: each hook on a fake of the game function it wraps (docs/28 §5.5) ---
 static void LsSpin(double ms) { const LONGLONG t0 = LsNow(); while ((LsNow() - t0) * g_lsUsPerTick < ms * 1000) {} }
 static int g_lsFakeExecs, g_lsPumpNest;
@@ -10113,6 +10151,7 @@ int main() {
     TestRouteGate();
     TestMonoThread();
     TestSimLoop();
+    TestSimPump();
     TestMonoThreadM5();
     TestLotStream();
     TestVerify();
