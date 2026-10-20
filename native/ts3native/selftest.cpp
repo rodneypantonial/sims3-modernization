@@ -6343,7 +6343,7 @@ static void TestSnapReplay() {
         RfSetup(seed);
         RfCut();  // first cut: the clone
         assert(k.rpEpochs >= 1 && g_rpClone && g_rpClone->nLots == g_rf.nLots && k.rpEpochFails == 0);
-        const LONG mis0 = k.rpMis, dv0 = k.rpDiverge, ep0 = k.rpEpochs;
+        const LONG mis0 = k.rpMis, dv0 = k.rpDiverge, ep0 = k.rpEpochs, rd0 = g_rpRemDiff;
         for (int i = 0; i < 600; i++) {
             RfStep();
             steps++;
@@ -6416,12 +6416,56 @@ static void TestSnapReplay() {
             if (g_rpRemFlat != flat1 || k.rpRebaseLots != reb0)
                 printf("replay seed %lu: flat-inserted removes forced %ld, rebased lots +%ld\n", seed, g_rpRemFlat - flat1, k.rpRebaseLots - reb0);
             assert(g_rpRemFlat == flat1 && k.rpRebaseLots == reb0 && k.rpMis == mis0);
+            assert(g_rpRemDiff == rd0);  // equal live and copy bounds over every remove so far: no force from the 0.35.18 check
+        }
+        {  // 0.35.18 (I-94-478): the IP lot 0x08F300536B484DF0 Q 1 shape. The clone copy of a 3-level footprint answers bounds
+           // outside the Q's rect while live's reach it: the stand-in remove (as 0x666010) keeps the copy's 3 leaf entries,
+           // the map erase agrees. The REM record's live bounds differ from the copy's: logged, the lot forced, equal again
+            u8* q = RfQOf(0, 0);
+            u8* fp = NULL;
+            for (int j = 3; j < g_rf.nFps && !fp; j++)
+                if (*(DWORD*)g_rf.fps[j] == g_rfCls[2].vt) fp = g_rf.fps[j];
+            assert(fp);
+            RfRem(q, fp, true);
+            RfCut();
+            RfIns(q, fp, 0, true);
+            RfCut();
+            const DWORD* cp = RpTabFind(g_rpClone->fps, (DWORD)(uintptr_t)fp);
+            assert(cp);
+            u8* cq = NULL;
+            assert(RpFindQ(g_rpClone, (DWORD)(uintptr_t)q, &cq) && cq);
+            DWORD e0 = 0, c0 = 0;
+            RpTreeHash(0, RpP(q + 0x24), 0, &e0), RpTreeHash(0, RpP(cq + 0x24), 0, &c0);
+            assert(e0 == c0);
+            const LONG d0 = g_rpRemDiff, reb0 = k.rpRebaseLots;
+            g_rfFarFp = (const u8*)(uintptr_t)*cp;
+            RfRem(q, fp, true);
+            RfCut();  // the remove replayed: the clone keeps the copy's entries until the forced rebase
+            g_rfFarFp = NULL;
+            DWORD e1 = 0, c1 = 0;
+            RpFindQ(g_rpClone, (DWORD)(uintptr_t)q, &cq);
+            RpTreeHash(0, RpP(q + 0x24), 0, &e1), RpTreeHash(0, RpP(cq + 0x24), 0, &c1);
+            if (c1 != e1 + 3 || g_rpRemDiff != d0 + 1) printf("replay seed %lu: far copy: live %lu clone %lu entries, diffs +%ld\n", seed, e1, c1, g_rpRemDiff - d0);
+            assert(c1 == e1 + 3 && g_rpRemDiff == d0 + 1);  // 3 levels: 3 clone-only entries; the first difference forces the lot
+            RfCut();  // a lot audit in this window may still see the 3 entries (counted once); the force lands here
+            RfCut();
+            const LONG misW = k.rpMis;
+            RfCut();
+            RfCut();
+            DWORD e2 = 0, c2 = 0;
+            RpFindQ(g_rpClone, (DWORD)(uintptr_t)q, &cq);
+            RpTreeHash(0, RpP(q + 0x24), 0, &e2), RpTreeHash(0, RpP(cq + 0x24), 0, &c2);
+            if (c2 != e2 || k.rpRebaseLots <= reb0 || k.rpMis != misW || misW > mis0 + 1 || k.rpFaults)
+                printf("replay seed %lu: after the forced rebase live %lu clone %lu entries, rebased +%ld, mis +%ld (+%ld after), faults %ld\n",
+                       seed, e2, c2, k.rpRebaseLots - reb0, misW - mis0, k.rpMis - misW, k.rpFaults);
+            assert(c2 == e2 && k.rpRebaseLots > reb0 && k.rpMis == misW && misW <= mis0 + 1 && k.rpFaults == 0);
         }
         g_rpDiffN = 0;
         const LONG only0 = g_rpDiffOnly[0], forced0 = g_rpAuditForced;
+        const LONG misN = k.rpMis;  // the 0.35.18 block may have counted one window mismatch
         RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
         RfCut();
-        assert(k.rpMis > mis0 && g_rpAuditForced > forced0);
+        assert(k.rpMis > misN && g_rpAuditForced > forced0);
         // 0.35.13: the mismatched lot is named (the next hold lists the live-only entry) and rebased at the next cut: equal again
         const LONG mis1 = k.rpMis;
         RfCut();

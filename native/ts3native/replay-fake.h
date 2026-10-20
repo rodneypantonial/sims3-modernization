@@ -98,10 +98,18 @@ static DWORD __fastcall RfEnsure(const u8* fp, void*) {  // as 0x80E610: every l
 static RpCls g_rfCls[4];  // [3]: the child class (0x28 bytes, no list, +0xC parent)
 static DWORD __fastcall RfNoop(const u8*, void*) { return 0; }
 static volatile DWORD g_rfFlatId;  // as the bounds slot +0x2C: a unit box, or flat bounds for this id (selftest, 0.35.14)
+static const u8* volatile g_rfFarFp;  // this one footprint object answers bounds outside the unit rect (selftest, 0.35.18)
 static float* __fastcall RfBounds(const u8* fp, void*, float* out, DWORD, float) {
     const bool flat = g_rfFlatId && *(const DWORD*)(fp + 0x14) == g_rfFlatId;
-    out[0] = 0.f, out[1] = 0.f, out[2] = flat ? 0.f : 1.f, out[3] = 1.f;
+    const float o = fp == g_rfFarFp ? 5.f : 0.f;
+    out[0] = o, out[1] = o, out[2] = o + (flat ? 0.f : 1.f), out[3] = o + 1.f;
     return out;
+}
+// as 0x666010's rect test (0x6660CF..0x6660FC): bounds that miss the Q's rect (the unit rect here) remove no leaf entry
+static bool RfReaches(const u8* f) {
+    const u8* fp = RpP(f + 8);
+    float b[4];
+    return !fp || ((RpBoundsFn)(uintptr_t)RpD(RpP(fp) + 0x2C))((void*)fp, NULL, b, f[0x10], 0.f)[0] < 1.5f;
 }
 
 static void RfVtInit() {
@@ -369,7 +377,8 @@ static char __fastcall RfApplyRemove(u8* q, void*, DWORD lo0, DWORD hi0) {
             u8* x = (u8*)(uintptr_t)*at;
             u8* f = RpP(x + 8);
             if (RpD(x) == lo && RpD(x + 4) == hi && RpD(f + 0xC) == (DWORD)(uintptr_t)q) {
-                RfTreeDrop((u8**)(q + 0x24), f);
+                if (RfReaches(f)) RfTreeDrop((u8**)(q + 0x24), f);
+                else (*(LONG*)(f + 4))++;  // shortcut: the kept entries pin their FME (leaked; only the 0.35.18 test reaches it)
                 if (!RpIsChild(RpP(f + 8))) *(DWORD*)(RpP(f + 8) + 0x34) -= 1u << 26;
                 *at = *(DWORD*)(x + 0x10);
                 RfMapNodeFree(m, NULL, x);
