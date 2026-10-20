@@ -364,3 +364,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-21 | 02:31 | 5h 2%, 7d 71% | G | bp-mt-idle-worker | |
 | 2026-10-21 | 02:48 | 5h 2%, 7d 71% | G | bp-mono-ledger | |
 | 2026-10-21 | 02:50 | 5h 3%, 7d 71% | G | bp-autshadow-count | |
+| 2026-10-21 | 02:58 | 5h 3%, 7d 71% | G | ip-autshadow-count | |
