@@ -465,10 +465,20 @@ The ts3fixes half compiles clean against the game assemblies and its logic selft
 
 ### 14.6 Open items
 
-- **In game first (G-A3, then G-A4):** queue `tools/harness/queues/autshadow-first.json` (Mode 0 BP/IP, then Mode R BP/IP; drafts, asi name a placeholder). The harness has no key to turn a ts3fixes switch on for a whole job and `kAutShadow` defaults to false: build the package with `kAutShadow True` for these jobs or add the key (noted in each job).
+- **In game first (G-A3, then G-A4):** queue `tools/harness/queues/autshadow-first.json`, ready to run: §14.7.
 - `DumpOnMismatch` is only passed to ts3fixes; the native snapshot dump of §5.1 is not built.
 - `unguarded` and `workerClassInit` are reserved v2 fields, not wired (need an icall-resolution hook and a class-init hook).
 - Still open from §13.4: every snapshot body's not-found path for a raise (I-122-26) and the remaining argument layouts (I-122-20); the host test covers the 7 layouts it uses.
 - Once a run started, the M5 worker is the shadow worker for the session: a later non-AutShadow job on it would also get snapshot answers. No such job exists.
 - ts3fixes items only the game can show (I-122-34 to I-122-37): the `int` stand-in return of the B13 hook, `FieldInfo.GetValue` on the worker for private fields (a corlib IC), boxing in H4 under the P3 lock, the L3 layout assumption, static constructors of implementors and definitions run by the reference first.
-- Counter reader for `ts3native_autshadow` v2 in `tools/probe/agent.js`: not added (harness files out of scope here).
+- Counter reader for `ts3native_autshadow` v2 in `tools/probe/agent.js`: added (§14.7).
+
+### 14.7 How to run the first in-game jobs (2026-10-20)
+
+No game run yet; this is the run recipe.
+
+- **Switch:** the ts3fixes tuning `kAutShadow` stays `False`, so one ts3fixes build serves every job. A pilot job turns the driver on with `"run": {"profile": {"fixesOn": "autshadow"}}`: `profile-world.ts --fixes-on autshadow` sends the agent's `patches {"autshadow": true}` while paused before the window, reads it back (`fixes on: autshadow (verified)` in the job log) and restores the previous value at the end. The B13 hook reads the switch per call (`ShortcutOn("autshadow")`), so searches before the switch are just not sampled. The ts3agent `patches` command now lists `autshadow` and `autshadowverify` (unset = off, like the tuning). Jobs without `fixesOn` are unchanged: the switch stays unset, `ShortcutOn` returns `kAutShadow` (false), and the hook runs the game's method with no `AutShadowNative` probe (verified by reading `MetaHook`: `Ready()` is reached only through `TryRequest`, behind the switch).
+- **asi:** master 0.35.22 (counters v72, `ts3native_autshadow` v2, `ts3native_mtprobe` v2), parked as `game-copy/ts3native.asi.autshadow2`. ts3fixes and ts3agent are rebuilt from the checkout by `cycle.ts` as for every job.
+- **Order:** `node tools/harness/queue.ts tools/harness/queues/autshadow-first.json --only bp-autshadow-count,ip-autshadow-count`, read both against the pass rule in each job note; only then `--only bp-autshadow-r`, then `ip-autshadow-r`. Stop on any crash (crash rule).
+- **Readings:** `-native.json` carries `autshadow` (all v1/v2 fields, `abort` by reason name) and `mtprobe` (v2 adds `arenaRelNonEmpty`, `arenaDropped`, `n2m*`); the ts3fixes side (`autshadow_a0`..`a5`, L report, requests, busy, guard skips, exceptions, `autshadow_reasons`) is in the agent's `patches` answer. Records: `autshadow.jsonl` next to `ts3native.ini`.
+- **Not covered:** the snapshot dump of `DumpOnMismatch` (§14.6); `unguarded` / `workerClassInit` read 0 by construction.

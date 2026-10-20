@@ -156,7 +156,7 @@ Separate append-only struct of `LONG` for the second Mono thread (M5 build, docs
 
 ## ts3native `ts3native_autshadow` export (`Ts3nAutShadow` in `native/ts3native/autshadow.cpp`)
 
-Separate append-only struct of `LONG` for the autonomy shadow pilot (docs/122 §13, `[AutShadow]`), like `ts3native_mtprobe`. `version` (offset 0) as above. No reader in `tools/probe/agent.js` yet (add one with the first in-game run, G-A3). Abort reasons `abort[20]` in this order: `row`, `pos`, `memo`, `rng`, `slotpos`, `attach`, `query`, `ic`, `sf`, `privacy`, `roomcache`, `simstale`, `exc`, `stop`, `fmt`, `desirefn`, `punish`, `ref`, `list`, `other` (docs/122 §5.3's 16 plus F2/H5/H6's three and `ref`, `list`; `other` keeps anything else).
+Separate append-only struct of `LONG` for the autonomy shadow pilot (docs/122 §13, `[AutShadow]`), like `ts3native_mtprobe`. `version` (offset 0) as above. Read by `tools/probe/agent.js` `nativeCounters` into `/native` as `autshadow: {...}` (v1 names, `auditMis` as an array, `abort` as `{reason: n}`, v2 names when `version` >= 2); a new version appends its names there. Abort reasons `abort[20]` in this order: `row`, `pos`, `memo`, `rng`, `slotpos`, `attach`, `query`, `ic`, `sf`, `privacy`, `roomcache`, `simstale`, `exc`, `stop`, `fmt`, `desirefn`, `punish`, `ref`, `list`, `other` (docs/122 §5.3's 16 plus F2/H5/H6's three and `ref`, `list`; `other` keeps anything else).
 
 | Version | ts3native | Offsets | Fields |
 |---|---|---|---|
