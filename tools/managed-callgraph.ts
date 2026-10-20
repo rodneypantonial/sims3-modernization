@@ -6,6 +6,7 @@
 //   query/def: --cut <prefix,prefix> skips calls into hand-verified guarded methods; --delegates follows delegate creation;
 //              --ics lists every native binding reached (verdict, binding, depth)
 //   node tools/managed-callgraph.ts callers <method> [--index ...]
+//   node tools/managed-callgraph.ts subtypes <Type>... [--asm ...]   (every derived class, abstract flagged)
 //   node tools/managed-callgraph.ts --self-check [--asm ...]
 // A root or method is a method id ("Ns.Type+Nested::Name(params)") or a prefix of one ("Ns.Type::Name" = all overloads).
 // Reads ECMA-335 metadata tables and IL bodies directly (no decompiler, no npm deps). Method ids carry the full
@@ -425,7 +426,7 @@ function parseCsv(text: string): string[][] {
   if (cur || row.length) { row.push(cur); rows.push(row); }
   return rows;
 }
-function icVerdicts(): Map<string, string> {
+export function icVerdicts(): Map<string, string> {
   const rows = parseCsv(readFileSync(IC_CSV, 'utf8'));
   const h = rows[0]; const ci = h.indexOf('ic'), vi = h.indexOf('verdict');
   const m = new Map(rows.slice(1).filter((r) => r[ci]).map((r) => [r[ci], r[vi]]));
@@ -439,7 +440,7 @@ function icTag(ix: Index, r: Rec, ics: Map<string, string>): string {
   return ics.get(r.ic!) ?? (ix.asms[r.a].name === 'mscorlib' ? 'MONO_IC' : ics.get('*::' + r.ic!.split('::')[1]) ?? 'IC?');
 }
 // Own tags of one method (not its callees): [tag, detail][].
-function ownTags(ix: Index, i: number, ics: Map<string, string>): [string, string][] {
+export function ownTags(ix: Index, i: number, ics: Map<string, string>): [string, string][] {
   const r = ix.methods[i]; const out: [string, string][] = [];
   if (r.ic) { out.push([icTag(ix, r, ics), r.ic]); if (YIELD_IC.test(r.ic)) out.push(['YIELD', r.ic]); }
   if (YIELD_M.test(r.k)) out.push(['YIELD', r.k]);
@@ -558,6 +559,11 @@ export function overridesOf(m: Method): Method[] {
   return out;
 }
 const derivedTypes = (t: TypeDef): TypeDef[] => { if (!kids) hierarchy(); return [t, ...(kids!.get(t) ?? []).flatMap(derivedTypes)]; };
+export function subtypes(type: string): { full: string; asm: string; abstract: boolean }[] | null {
+  if (!asms.length) loadAll(ASM_DIR);
+  const t = typeByFull.get(type);
+  return t ? derivedTypes(t).map((x) => ({ full: x.full, asm: x.asm.name, abstract: (x.flags & 0x80) !== 0 })) : null;
+}
 
 // Root groups for the routing study. Specs: method id prefix; type:<T> (its methods); derived:<T> (T and subclasses);
 // name:<Method>/<param prefix> (any method of that name); callers:<method prefix> (methods calling it).
@@ -813,6 +819,13 @@ else if (cmd === 'build') {
     console.log(`${m.id} [${m.asm.name}] ${os.length} overrides`);
     for (const o of os) console.log(`  ${o.id} [${o.asm.name}]`);
   }
+} else if (cmd === 'subtypes') {
+  // docs/126: every class deriving from a type (itself included), one line each: full name, assembly, abstract flag.
+  for (const a of positional()) {
+    const ts = subtypes(a);
+    if (!ts) { console.log(`${a}: no type`); continue; }
+    for (const x of ts) console.log(`${x.full}\t${x.asm}\t${x.abstract ? 'abstract' : ''}`);
+  }
 } else if (cmd === 'dispatch') runDispatch();
 else if (cmd === 'hostdata') {
   // native/monohost input (docs/119 §10): "R <kind> <ret> <ic>" per extern (kind: v void, i 32-bit int/ref, l 64-bit int,
@@ -851,4 +864,4 @@ else if (cmd === 'hostdata') {
     const key = `${rname(m.ret)} ${m.type.full}:${m.name}(${split(m.params).map(rname).join(',')})`;
     console.log(`${fnv(key)}\t${m.id}\t${key}`);
   }
-} else if (cmd !== 'lib') console.log('usage: build | query <method>... | def <type>... | callers <method> | overrides <method>... | dispatch [--csv out] | hostdata [--out f] | bindkeys | --self-check');
+} else if (cmd !== 'lib') console.log('usage: build | query <method>... | def <type>... | callers <method> | overrides <method>... | subtypes <type>... | dispatch [--csv out] | hostdata [--out f] | bindkeys | --self-check');
