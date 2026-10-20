@@ -9,6 +9,8 @@
 // every non-struct stub return a typed zero instead of throwing.
 // "selftest <hostdata>" (docs/119 §11) runs M1.1-M1.3 strict plus M1.4 (GC tick, handles, finalizers) and M1.5 (task
 // driver with yields) against out\MonoHostTest.dll (HostTest.cs) and prints PASS/FAIL lines; exit code = failed checks.
+// It also runs the M2 stubs (docs/119 §12; "m13 <hostdata> m2" for the sweep alone) and the M5 proof (docs/120 §8: the
+// unchanged ts3native [MonoThread] code with a worker); "selftest <hostdata> m5concurrent" adds the two-thread jobs that fail today.
 // Never point it at the installed game: the exe is only mapped, but keep EA files out of git (copy under game-copy/).
 #include <windows.h>
 #include <stdio.h>
@@ -79,7 +81,11 @@ static LONG CALLBACK Veh(EXCEPTION_POINTERS* e) {
     static int seen;
     if (++seen > 20) return EXCEPTION_CONTINUE_SEARCH;
     CONTEXT* c = e->ContextRecord;
-    Log("EXCEPTION 0x%08lX at EIP 0x%08lX", code, c->Eip);
+    HMODULE mod = NULL;
+    char modName[MAX_PATH] = "?";
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(uintptr_t)c->Eip, &mod)) GetModuleFileNameA(mod, modName, MAX_PATH);
+    Log("EXCEPTION 0x%08lX at EIP 0x%08lX (%s +0x%lX) thread %lu", code, c->Eip, strrchr(modName, '\\') ? strrchr(modName, '\\') + 1 : modName,
+        c->Eip - (DWORD)(uintptr_t)mod, GetCurrentThreadId());
     if (code == EXCEPTION_ACCESS_VIOLATION) Log(" (%s 0x%08lX)", e->ExceptionRecord->ExceptionInformation[0] ? "write" : "read", (DWORD)e->ExceptionRecord->ExceptionInformation[1]);
     Log("\n  eax=%08lX ebx=%08lX ecx=%08lX edx=%08lX esi=%08lX edi=%08lX ebp=%08lX esp=%08lX\n  exe return addresses on stack:", c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
     DWORD* sp = (DWORD*)(uintptr_t)c->Esp;
@@ -174,6 +180,38 @@ static bool CheckImage(HMODULE h) {
     return true;
 }
 
+// The exe's static TLS block for the calling thread: a copy of its template at index EXE_TLS_INDEX in a new array that
+// keeps the slots the loader gave the host and the system DLLs (a 2-entry array broke their TLS: faults in dbghelp,
+// gdi32full and ntdll when the M5 worker exited). Slots past the loader's vector get whatever follows it (no DLL uses
+// them). The loader's own vector goes back at thread detach, so the loader frees what it allocated.
+static const DWORD EXE_TLS_INDEX = 63;
+static IMAGE_TLS_DIRECTORY32* g_exeTls;
+static void SetExeTls() {
+    IMAGE_TLS_DIRECTORY32* td = g_exeTls;
+    DWORD raw = td->EndAddressOfRawData - td->StartAddressOfRawData, size = raw + td->SizeOfZeroFill;
+    u8* block = (u8*)calloc(1, size + 16);
+    memcpy(block, (void*)(uintptr_t)td->StartAddressOfRawData, raw);
+    void** oldArr = (void**)(uintptr_t)__readfsdword(0x2C);
+    void** arr = (void**)calloc(EXE_TLS_INDEX + 2, sizeof(void*));
+    for (DWORD i = 0; oldArr && i < EXE_TLS_INDEX; i++) ReadProcessMemory(GetCurrentProcess(), oldArr + i, arr + i, 4, NULL);
+    arr[EXE_TLS_INDEX] = block;
+    arr[EXE_TLS_INDEX + 1] = oldArr;  // the loader's vector, restored at detach
+    __writefsdword(0x2C, (DWORD)(uintptr_t)arr);
+}
+// threads started after the exe is mapped (the M5 worker) get the exe's TLS block too
+static void NTAPI HostTlsCb(PVOID, DWORD reason, PVOID) {
+    if (reason == DLL_THREAD_ATTACH && g_exeTls) SetExeTls();
+    if (reason == DLL_THREAD_DETACH && g_exeTls) {
+        void** arr = (void**)(uintptr_t)__readfsdword(0x2C);
+        if (arr && arr[EXE_TLS_INDEX + 1]) __writefsdword(0x2C, (DWORD)(uintptr_t)arr[EXE_TLS_INDEX + 1]);
+    }
+}
+#pragma comment(linker, "/INCLUDE:__tls_used")
+#pragma comment(linker, "/INCLUDE:_g_hostTlsCb")
+#pragma const_seg(".CRT$XLB")
+extern "C" const PIMAGE_TLS_CALLBACK g_hostTlsCb = HostTlsCb;
+#pragma const_seg()
+
 // The Windows loader maps an EXE loaded with LoadLibraryExW but does not snap its imports or set up its static TLS
 // (verified 2026-10-20: IAT slot 0xF95140 still held the hint/name RVA). Do both here, for the calling thread only.
 static bool ResolveImports(HMODULE h) {
@@ -201,22 +239,15 @@ static bool ResolveImports(HMODULE h) {
     IMAGE_DATA_DIRECTORY& t = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_TLS];
     if (t.Size) {
         IMAGE_TLS_DIRECTORY32* td = (IMAGE_TLS_DIRECTORY32*)(b + t.VirtualAddress);
-        DWORD raw = td->EndAddressOfRawData - td->StartAddressOfRawData, size = raw + td->SizeOfZeroFill;
-        u8* block = (u8*)calloc(1, size + 16);
-        memcpy(block, (void*)(uintptr_t)td->StartAddressOfRawData, raw);
-        // shortcut: the host's own static TLS is index 0; the exe gets index 1 in a new 2-entry array for this thread only
-        void** oldArr = (void**)(uintptr_t)__readfsdword(0x2C);
-        void** arr = (void**)calloc(2, sizeof(void*));
-        arr[0] = oldArr ? oldArr[0] : NULL;
-        arr[1] = block;
-        __writefsdword(0x2C, (DWORD)(uintptr_t)arr);
         DWORD old;
         VirtualProtect((void*)(uintptr_t)td->AddressOfIndex, 4, PAGE_READWRITE, &old);
-        *(DWORD*)(uintptr_t)td->AddressOfIndex = 1;
+        *(DWORD*)(uintptr_t)td->AddressOfIndex = EXE_TLS_INDEX;
+        g_exeTls = td;
+        SetExeTls();
         DWORD* cb = (DWORD*)(uintptr_t)td->AddressOfCallBacks;
         int ncb = 0;
         while (cb && cb[ncb]) ncb++;
-        Log("static TLS: %lu bytes at index 1, %d TLS callbacks (not run)\n", size, ncb);
+        Log("static TLS: %lu bytes at index 63, %d TLS callbacks (not run)\n", td->EndAddressOfRawData - td->StartAddressOfRawData + td->SizeOfZeroFill, ncb);
     }
     return true;
 }
@@ -239,10 +270,84 @@ static int g_icCalls[2048];
 static int g_icCount, g_icHits;
 static bool g_lenient;            // sweep mode: every non-struct stub returns a typed zero instead of throwing
 static long long g_tick, g_ret64; // host tick for Simulator_GetTickCountImpl; 64-bit return slot for the entry
+static double g_retDbl;           // double return slot (answer 4: fld)
 static int g_step[16], g_nStep;   // stubs hit during the current step (attribution for services and the .cctor sweep)
 static const char* g_rets[4096]; static char g_retKinds[4096]; static int g_nRets;  // hostdata "R" lines
 
-static int __cdecl IcStub(int idx) {
+// ---- M2 hand-written stubs (docs/119 §12), active with g_m2: answers by IC name, keyed after "::" ----
+enum { M2_ZERO = 1, M2_STOPWATCH, M2_GUID, M2_STRING, M2_XMLDOC, M2_RANDOM };
+static const struct { const char* name; char code; } kM2[] = {
+    {"Animation_SetPMAAnimationFinishedCallback", M2_ZERO}, {"UIManager_SetUICallbacksImpl", M2_ZERO},
+    {"UIManager_InitUIHierarchyImpl", M2_ZERO}, {"UIManager_GetMainWindowImpl", M2_ZERO},{"UIManager_InitUserToolHelperImpl", M2_ZERO}, {"UIManager_LoadUIImageImpl", M2_ZERO},
+    {"Simulator_AddObjectImpl", M2_ZERO}, {"Command_RegisterCommandImpl", M2_ZERO}, {"GameUtils_GetCommandLineSwitch", M2_ZERO},
+    {"ThumbnailManager_SetCallbacks", M2_ZERO}, {"DownloadContent_SetSimSavedCallbackImpl", M2_ZERO},
+    {"UserToolUtils_SetBuildBuyGenericCallbackImpl", M2_ZERO},
+    {"StopWatch_CreateStopwatch", M2_STOPWATCH}, {"StopWatch_DestroyStopwatch", M2_ZERO}, {"StopWatch_StartStopwatch", M2_ZERO},
+    {"StopWatch_StopStopwatch", M2_ZERO}, {"StopWatch_ResetStopwatch", M2_ZERO}, {"StopWatch_RestartStopwatch", M2_ZERO},
+    {"StopWatch_GetElapsedTimeStopwatch", M2_ZERO}, {"StopWatch_GetElapsedTimeFloatStopwatch", M2_ZERO},
+    {"StopWatch_SetElapsedTimeStopwatch", M2_ZERO}, {"StopWatch_SetElapsedTimeFloatStopwatch", M2_ZERO}, {"StopWatch_IsRunningStopwatch", M2_ZERO},
+    {"NameGuidMapService_GetGuidByName", M2_GUID}, {"LocalizedStringService_GetLocalizedStringByString", M2_STRING},
+    {"LocalizedStringService_GetLocalizedStringByStringKey", M2_STRING}, {"Simulator_LoadXmlAsDocument", M2_XMLDOC},
+    {"Random_NextDoubleImpl", M2_RANDOM},
+};
+static char g_icM2[2048];
+static bool g_m2;
+static int g_m2Calls[8];
+static unsigned g_stopwatches;
+static unsigned long long g_rng = 0x5EED5EED12345678ULL;  // fixed seed: runs repeat
+static void* g_stringK;  // System.String
+static void Narrow(void* s, char* out, int n);
+
+// first of the IC's stack arguments that is a MonoString (vtable +0 -> klass); instance ICs have `this` first
+static void* StringArg(const DWORD* a) {
+    for (int i = 0; i < 4; i++) {  // ReadProcessMemory: probing raises no first-chance faults (the VEH logs only 20)
+        DWORD vt = 0, k = 0;
+        if (a[i] > 0x10000 && g_stringK && ReadProcessMemory(GetCurrentProcess(), (void*)(uintptr_t)a[i], &vt, 4, NULL) &&
+            ReadProcessMemory(GetCurrentProcess(), (void*)(uintptr_t)vt, &k, 4, NULL) && (void*)(uintptr_t)k == g_stringK)
+            return (void*)(uintptr_t)a[i];
+    }
+    return NULL;
+}
+// M2 answer for one call: 1 = zero, 3 = g_ret64, 4 = g_retDbl; 0 = no M2 answer (fall through to fail loud)
+static int M2Answer(int code, const DWORD* a) {
+    g_m2Calls[code]++;
+    switch (code) {
+    case M2_ZERO: return 1;
+    case M2_STOPWATCH: g_ret64 = ++g_stopwatches; return 3;  // distinct non-zero handles; the other StopWatch ICs ignore them
+    case M2_GUID: {  // FNV-1a 64 of the name's UTF-16 code units: stable, distinct, non-zero
+        void* s = StringArg(a);
+        if (!s) return 0;
+        unsigned long long h = 0xCBF29CE484222325ULL;
+        int len = *(int*)((u8*)s + 4);
+        const wchar_t* w = (const wchar_t*)((u8*)s + 8);
+        for (int i = 0; i < len; i++) h = (h ^ w[i]) * 0x100000001B3ULL;
+        g_ret64 = h ? h : 1;
+        return 3;
+    }
+    case M2_STRING: {  // placeholder: the key string itself (non-null; tests must not compare localized names)
+        void* s = StringArg(a);
+        g_ret64 = (DWORD)(uintptr_t)s;
+        return s ? 3 : 0;
+    }
+    case M2_XMLDOC: {
+        // null = the "resource missing" answer the callers test for; an empty XmlDocument made BlueprintController and
+        // BuyController dereference DocumentElement (measured). shortcut: no extracted tuning XML; load it here once M3 needs real tuning
+        char name[128] = "";
+        Narrow(StringArg(a), name, 120);
+        Log("  M2 LoadXmlAsDocument('%s') -> null\n", name);
+        g_ret64 = 0;
+        return 3;
+    }
+    case M2_RANDOM:  // seeded 64-bit LCG, top 53 bits -> [0, 1)
+        g_rng = g_rng * 6364136223846793005ULL + 1442695040888963407ULL;
+        g_retDbl = (double)(g_rng >> 11) * (1.0 / 9007199254740992.0);
+        return 4;
+    }
+    return 0;
+}
+
+// a0..a3: the IC's own stack arguments (cdecl, after the thunk's index and the trampoline's return address)
+static int __cdecl IcStub(int idx, DWORD, DWORD a0, DWORD a1, DWORD a2, DWORD a3) {
     g_icHits++;
     if (g_icCalls[idx]++ == 0) Log("  IC-STUB first call: %s [%c]\n", g_icNames[idx], g_icKind[idx] ? g_icKind[idx] : '?');
     bool dup = false;
@@ -251,6 +356,12 @@ static int __cdecl IcStub(int idx) {
     char k = g_icKind[idx];
     if (g_icAllow[idx] == 2) { g_ret64 = g_tick; return 3; }
     if (g_icAllow[idx] == 3) { g_ret64 = *(long long*)(g_fakeHost + 0xBD0); return 3; }  // running task id, 0 outside a task
+    if (g_m2 && g_icM2[idx]) {
+        const DWORD a[4] = {a0, a1, a2, a3};
+        int r = M2Answer(g_icM2[idx], a);
+        if (r == 1) return k == 'f' || k == 'd' ? 2 : 1;
+        if (r) return r;
+    }
     if (g_icAllow[idx] == 1 || (g_lenient && k && k != 's')) return k == 'f' || k == 'd' ? 2 : 1;
     char msg[256];
     _snprintf_s(msg, sizeof(msg), _TRUNCATE, "monohost stub: %s", g_icNames[idx]);
@@ -258,11 +369,18 @@ static int __cdecl IcStub(int idx) {
     return 1;
 }
 // thunk: push idx; jmp IcStubEntry. Entry: [esp] = idx, [esp+4] = return into the mint trampoline (cdecl, caller cleans).
-// IcStub's answer: 1 = zero in edx:eax, 2 = 0.0 on the x87 stack (float/double ICs), 3 = g_ret64 in edx:eax.
+// IcStub's answer: 1 = zero in edx:eax, 2 = 0.0 on the x87 stack (float/double ICs), 3 = g_ret64 in edx:eax, 4 = g_retDbl on x87.
 static __declspec(naked) void IcStubEntry() {
     __asm {
         call IcStub
         add esp, 4
+        cmp eax, 4
+        jne notdbl
+        fld qword ptr [g_retDbl]
+        xor eax, eax
+        xor edx, edx
+        ret
+    notdbl:
         cmp eax, 2
         jne notfp
         fldz
@@ -310,6 +428,7 @@ static int RegisterStubs() {
         g_icKind[g_icCount] = KindOf(s);
         if (strstr(s, "::Simulator_GetCurrentTaskImpl")) g_icAllow[g_icCount] = 3;  // M1.5 task driver's running task (0 = none)
         if (strstr(s, "::Simulator_GetTickCountImpl")) g_icAllow[g_icCount] = 2;
+        for (auto& m : kM2) if (!strcmp(sep + 2, m.name)) g_icM2[g_icCount] = m.code;
         ((AddInternalCall)0xE82550)(s, t);
         g_icCount++;
         p += n;
@@ -506,6 +625,13 @@ static int M13(void* domain) {
         else Check("M1.3-fail-loud", exc && !code && !strcmp(t, "System.NotImplementedException"), "strict IC stub raises %s", t);
     }
     g_lenient = keep;
+    if (g_mode == 3 || g_m2) {  // M2 stubs from here on (docs/119 §12): services and the sweep
+        g_m2 = true;
+        g_stringK = Cls(corlib, "System", "String");
+        int n2 = 0;
+        for (int j = 0; j < g_icCount; j++) n2 += g_icM2[j] != 0;
+        Log("M2 hand-written stubs on: %d IC registrations\n", n2);
+    }
 
     // M1.2 b: the ScriptCore service objects that register themselves with AppDomain.SetData in their .ctor (§9.4).
     // UTFConnector* twins skipped (no exe class names, unnamed ICs); .cctor-registered ones (EventQueueInitializer, StopWatch,
@@ -534,7 +660,7 @@ static int M13(void* domain) {
         if (g_nStep) Log("    stubs:%s\n", ics);
     }
     Log("M1.2 services: %d of %d constructed without an exception\n", ok, i);
-    Check("M1.2-services", ok >= (g_lenient ? 36 : 32), "%d of %d service objects constructed", ok, i);
+    Check("M1.2-services", ok >= (g_lenient || g_m2 ? 36 : 32), "%d of %d service objects constructed", ok, i);
 
     // M1.2 c: SimIFace wrappers now reach the stubs instead of a null service
     void* sif = Cls(Served("SimIFace.dll"), "Sims3.SimIFace", "Simulator");
@@ -559,7 +685,7 @@ static int M13(void* domain) {
     if (!rcc || !off) return 102;
     char csvPath[MAX_PATH];
     GetModuleFileNameA(NULL, csvPath, MAX_PATH);
-    strcat_s(csvPath, g_lenient ? ".sweep-lenient.csv" : ".sweep-strict.csv");
+    strcat_s(csvPath, g_lenient ? ".sweep-lenient.csv" : g_m2 ? ".sweep-m2.csv" : ".sweep-strict.csv");
     FILE* csv = NULL;
     fopen_s(&csv, csvPath, "w");
     if (!csv) return 103;
@@ -586,12 +712,32 @@ static int M13(void* domain) {
     }
     fclose(csv);
     Log("M1.3 sweep (%s): %d types, %d generic skipped, ok %d, exception %d, fault %d, reached a stub %d, stub calls %d, %lu ms -> %s\n",
-        g_lenient ? "lenient" : "strict", g_nC, nGeneric, nOk, nExc, nFault, nIc, g_icHits - hitsBefore, GetTickCount() - t0, csvPath);
+        g_lenient ? "lenient" : g_m2 ? "strict + M2 stubs" : "strict", g_nC, nGeneric, nOk, nExc, nFault, nIc, g_icHits - hitsBefore, GetTickCount() - t0, csvPath);
     int distinct = 0;
     for (int j = 0; j < g_icCount; j++) distinct += g_icCalls[j] > 0;
     Log("IC stubs called: %d distinct, %d calls in total\n", distinct, g_icHits);
     Check("M1.2-image-cache", g_cacheHits > 0 && g_nServed == 10, "%d GAC-path/repeat image requests answered from the cache, still %d images", g_cacheHits, g_nServed);
     Check("M1.3-sweep", nFault == 0 && nOk >= 9700, "%d .cctor types ok, %d exceptions, %d faults", nOk, nExc, nFault);
+    if (g_m2) {
+        // M2 goal: the autonomy entry types initialise with strict stubs plus the hand-written ones (re-run = already done or rethrow)
+        Log("M2 stub answers: zero %d, stopwatch %d, guid %d, string %d, xmldoc %d, random %d\n", g_m2Calls[M2_ZERO], g_m2Calls[M2_STOPWATCH],
+            g_m2Calls[M2_GUID], g_m2Calls[M2_STRING], g_m2Calls[M2_XMLDOC], g_m2Calls[M2_RANDOM]);
+        static const char* aut[] = {"Autonomy", "Motives", "AutonomyTuning"};
+        int good = 0;
+        for (const char* an : aut) {
+            void* k = Cls(Served("Sims3GameplaySystems.dll"), "Sims3.Gameplay.Autonomy", an);
+            void* handle = k ? (u8*)k + off : NULL;
+            void* args[1] = {&handle};
+            void* exc = NULL; DWORD code = 0;
+            if (k) SafeInvoke(rcc, NULL, args, &exc, &code);
+            char t[128] = "", m[256] = ""; void* in = NULL;
+            if (exc) Describe(exc, t, m, &in);
+            Log("M2 Sims3.Gameplay.Autonomy.%s: %s%s%s\n", an,k && !exc && !code ? "initialised" : "FAILED ", t, m);
+            good += k && !exc && !code;
+        }
+        Check("M2-autonomy-cctors", good == 3, "%d of 3 (Autonomy, Motives, AutonomyTuning) initialise with strict + M2 stubs", good);
+        Check("M2-sweep", nFault == 0 && nExc <= 20, "strict + M2 sweep: %d ok, %d exceptions, %d faults", nOk, nExc, nFault);
+    }
     return 0;
 }
 
@@ -828,10 +974,191 @@ static int M15() {
     return 0;
 }
 
+// ---- M5 offline proof (docs/120 §7): the real [MonoThread] M5 code (P1 + P2, P3 GC lock, P4 frame TLS, worker entry) ----
+// Linked unchanged from native/ts3native: monothread.cpp includes monothread-m5.cpp. The namespace gives it the four
+// ts3native helpers and the counter fields it uses; nothing in ts3native is modified.
+namespace mt {
+#pragma warning(push)
+#pragma warning(disable : 4505)  // ts3native helpers the M5 code does not call here
+static DWORD g_mainTid;
+struct Ts3nCounters { LONG mtMode, mtReady, mtSimTid, mtSimRegistered, mtThreads, mtPushCalls, mtCtxFails, mtStacksPushed; };
+static Ts3nCounters ts3native_counters;
+static void Log(const char* fmt, ...) {
+    char buf[512];
+    va_list a;
+    va_start(a, fmt);
+    _vsnprintf_s(buf, sizeof(buf), _TRUNCATE, fmt, a);
+    va_end(a);
+    ::Log("  [mt] %s\n", buf);
+}
+static bool Readable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!VirtualQuery(p, &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (const u8*)p + n <= (const u8*)mbi.BaseAddress + mbi.RegionSize;
+}
+static bool Matches(const void* addr, const u8* expect, size_t n) { return Readable(addr, n) && memcmp(addr, expect, n) == 0; }
+static bool Write(void* addr, const void* bytes, size_t n) {
+    DWORD old;
+    if (!VirtualProtect(addr, n, PAGE_EXECUTE_READWRITE, &old)) return false;
+    memcpy(addr, bytes, n);
+    VirtualProtect(addr, n, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), addr, n);
+    return true;
+}
+#include "../ts3native/monothread.cpp"
+#pragma warning(pop)
+}  // namespace mt
+
+// ---- 0xD8A8E0 (ScriptHost_NativeToManaged) entry counter: which thread enters it, for the F1 question (docs/122 §12.5).
+// Counts only; both threads run the game's code. In this host nothing reaches it (EA's binder bodies are not registered).
+static volatile LONG g_n2mMain, g_n2mWorker;
+static DWORD g_n2mCont = 0xD8A8E5;
+static const u8 kN2m[5] = {0x8B, 0x44, 0x24, 0x18, 0x53};  // mov eax,[esp+0x18]; push ebx
+static void __cdecl N2mCount() {
+    const bool w = mt::g_mtWorkerTid && GetCurrentThreadId() == mt::g_mtWorkerTid;
+    InterlockedIncrement(w ? &g_n2mWorker : &g_n2mMain);
+}
+static __declspec(naked) void N2mHook() {
+    __asm {
+        pushad
+        pushfd
+        call N2mCount
+        popfd
+        popad
+        mov eax, dword ptr [esp + 0x18]
+        push ebx
+        jmp dword ptr [g_n2mCont]
+    }
+}
+
+static volatile DWORD* const N2M_CURSOR = (DWORD*)(uintptr_t)0x11EE5A4;
+static bool g_m5conc;  // selftest m5concurrent: also run jobs A and B, both threads interpreting at once (fail as of 2026-10-20, docs/120 §7)
+
+// one worker job; the main thread runs `mainWork` (allocation + a forced collection each pass) until the job ends
+static int WorkerJob(const char* name, void** args, int (*mainWork)(), int* passes, DWORD* ms) {
+    void* m = Meth(g_testK, name, 1);
+    LONG s0 = mt::ts3native_mtprobe.seq;
+    DWORD t0 = GetTickCount();
+    if (!m || !mt::MtSubmit(m, NULL, args)) { Log("M5 %s: submit refused (state %ld)\n", name, mt::ts3native_mtprobe.workerState); return -1; }
+    int bad = 0;
+    *passes = 0;
+    while (mt::ts3native_mtprobe.seq == s0 && GetTickCount() - t0 < 60000) { bad += mainWork(); (*passes)++; }
+    *ms = GetTickCount() - t0;
+    if (mt::ts3native_mtprobe.seq == s0) { Log("M5 %s: no result after 60 s (worker state %ld)\n", name, mt::ts3native_mtprobe.workerState); return -2; }
+    return bad;
+}
+static void LogWorkerError(const char* job) {
+    void* e = T("GetLastError", 0, NULL);
+    char buf[200] = "";
+    if (e && e != (void*)1) Narrow(e, buf, 200);
+    if (buf[0]) Log("M5 %s: worker exception %s\n", job, buf);
+}
+static int MainIdle() { Sleep(1); return 0; }
+static int MainChurnGc() {
+    static int churn = 1500;
+    void* ac[1] = {&churn};
+    T("Churn", 1, ac);
+    HostTickGc();
+    return 0;
+}
+static int MainMinLoop() {
+    static int n = 5000;
+    void* an[1] = {&n};
+    int bad = I32(T("MinLoop", 1, an));
+    return bad != 0;
+}
+
+static int M5() {
+    // M1.5 hooked [0x11949CC]; hand it back so ApplyMonoThread finds the game's push and chains it
+    *(void**)(uintptr_t)0x11949CC = (void*)g_pushOtherOrig;
+    wchar_t ini[MAX_PATH];
+    GetModuleFileNameW(NULL, ini, MAX_PATH);
+    wcscat_s(ini, L".m5.ini");
+    WritePrivateProfileStringW(L"MonoThread", L"Enabled", L"1", ini);
+    WritePrivateProfileStringW(L"MonoThread", L"Mode", L"1", ini);
+    WritePrivateProfileStringW(L"MonoThread", L"GcLock", L"1", ini);
+    WritePrivateProfileStringW(L"MonoThread", L"FrameTls", L"1", ini);
+    mt::g_mainTid = GetCurrentThreadId();
+    const bool applied = mt::ApplyMonoThread(ini);
+    const bool n2m = mt::Matches((void*)(uintptr_t)0xD8A8E0, kN2m, 5) && Jmp(0xD8A8E0, (const void*)N2mHook);
+    // warm-up on the main ("sim") thread: every method and IC signature the worker uses runs here first (docs/30 §5)
+    static int warm = 3, rounds = 3000, minN = 400000, gn = 1000, gs = 9;
+    void* aw[1] = {&warm};
+    T("WorkerGraph", 1, aw);
+    T("WorkerMin", 1, aw);
+    T("MinLoop", 1, aw);
+    T("GetLastWorker", 0, NULL);
+    void* ag[2] = {&gn, &gs};
+    int h = I32(T("BuildGraph", 2, ag));  // M1.4-style handle graph, checked after both jobs
+    mt::MtTick();  // first Simulate tick: P1 registers this thread, P3 + P4 install, Mode=1 starts the worker
+    for (int i = 0; i < 500 && mt::ts3native_mtprobe.workerState == 1; i++) Sleep(10);
+    mt::Ts3nMtProbe& p = mt::ts3native_mtprobe;
+    Check("M5-install", applied && n2m && p.p3Sites == 19 && p.p4Ready == 0xF && p.workerState == 2 && mt::ts3native_counters.mtSimRegistered >= 0,
+          "ApplyMonoThread %d, n2m hook %d, P3 sites %ld, P4 0x%lX, worker state %ld, main registered %ld", applied, n2m, p.p3Sites, p.p4Ready,
+          p.workerState, mt::ts3native_counters.mtSimRegistered);
+    if (p.workerState != 2) return 150;
+
+    // job 0: the same job with the main thread idle (only the worker allocates and collects)
+    static int rounds0 = 1000;
+    void* ar0[1] = {&rounds0};
+    int passes = 0;
+    DWORD ms = 0, gcA = *GC_GC_NO;
+    int j0 = WorkerJob("WorkerGraph", ar0, MainIdle, &passes, &ms);
+    int w0 = I32(T("GetLastWorker", 0, NULL));
+    LogWorkerError("WorkerGraph alone");
+    Log("M5 job WorkerGraph(%d) with the main thread idle: result %d, %lu ms, collections %lu\n", rounds0, w0, ms, *GC_GC_NO - gcA);
+    Check("M5-worker-alone", j0 == 0 && w0 == rounds0 && p.workerCollects > 0 && mt::ts3native_counters.mtStacksPushed > 0 && !p.lockOverflow,
+          "worker alone (main idle): %d of %d rounds clean, %ld collections run by the worker (main stack pushed by P2 %ld times)", w0, rounds0,
+          p.workerCollects, mt::ts3native_counters.mtStacksPushed);
+
+    if (g_m5conc) {
+    // job A: both threads interpret at once with no allocation (MinLoop: float compares; docs/122 §12 names Math.Min as a
+    // 0xD8A8E0 user in the game, where EA's binder bodies are registered; the counter shows whether it is reached here)
+    DWORD cur0 = *N2M_CURSOR;
+    g_n2mMain = g_n2mWorker = 0;
+    void* am[1] = {&minN};
+    int mainBad = WorkerJob("WorkerMin", am, MainMinLoop, &passes, &ms);
+    int workerBad = I32(T("GetLastWorker", 0, NULL));
+    LogWorkerError("WorkerMin");
+    DWORD cur1 = *N2M_CURSOR;
+    Log("M5 job MinLoop(%d): worker bad %d, main passes %d with errors %d, %lu ms; 0xD8A8E0 entries main %ld worker %ld; cursor [0x11EE5A4] %08lX -> %08lX\n",
+        minN, workerBad, passes, mainBad, ms, g_n2mMain, g_n2mWorker, cur0, cur1);
+    Check("M5-concurrent-noalloc", workerBad == 0 && mainBad == 0 && passes >= 10, "both threads interpreting, no allocation: wrong results worker %d main %d "
+          "over %d main passes; 0xD8A8E0 entries %ld/%ld (main/worker)", workerBad, mainBad, passes, g_n2mMain, g_n2mWorker);
+
+    // job B: a 400-node graph only on the worker's stack while the main thread allocates and collects.
+    // Jobs A and B fail as of 2026-10-20 (corrupt locals, fault at 0xE5444D or a hang; docs/120 §7): not in the default run.
+        DWORD gc0 = *GC_GC_NO;
+        LONG push0 = mt::ts3native_counters.mtStacksPushed, coll0 = p.workerCollects, calls0 = p.lockedCalls, wcalls0 = p.lockedWorker;
+        void* ar[1] = {&rounds};
+        int jr = WorkerJob("WorkerGraph", ar, MainChurnGc, &passes, &ms);
+        int wr = I32(T("GetLastWorker", 0, NULL));
+        LogWorkerError("WorkerGraph");
+        DWORD gcs = *GC_GC_NO - gc0;
+        Log("M5 job WorkerGraph(%d) with main allocating: result %d, %lu ms, main passes %d, collections %lu (worker-started %ld), stacks pushed by P2 %ld, "
+            "locked calls %ld (worker %ld), lock waits %ld (max %ld us), max depth %ld, overflow %ld\n", rounds, wr, ms, passes, gcs, p.workerCollects - coll0,
+            mt::ts3native_counters.mtStacksPushed - push0, p.lockedCalls - calls0, p.lockedWorker - wcalls0, p.lockWaits, p.lockMaxWaitUs, p.lockMaxDepth, p.lockOverflow);
+        Check("M5-concurrent-alloc", jr == 0 && wr == rounds && gcs >= 100, "graph only on the worker's frame intact after %d rounds with main allocating "
+              "(result %d, %lu collections)", rounds, wr, gcs);
+    }
+
+    void* ah[3] = {&h, &gn, &gs};
+    int hb = I32(T("CheckGraph", 3, ah));
+    void* af[1] = {&h};
+    T("Free", 1, af);
+    mt::ts3native_counters.mtMode = 0;
+    mt::MtTick();  // Mode 0: the worker unregisters and exits, then the gate goes off
+    Check("M5-stop", hb == 0 && p.workerState == 4 && !p.locking && !p.workerStopFails && !p.workerExceptions && !p.workerCtxSet,
+          "handle graph errors %d; worker state %ld, gate %ld, stop fails %ld, worker exceptions %ld, jobs %ld", hb, p.workerState, p.locking,
+          p.workerStopFails, p.workerExceptions, p.workerJobs);
+    return 0;
+}
+
 static int SelfTest(void* domain) {
     int rc = M13(domain);
     if (!rc) rc = M14();
     if (!rc) rc = M15();
+    if (!rc) rc = M5();
     Log("SELFTEST %s: %d passed, %d failed%s\n", g_fail || rc ? "FAILED" : "OK", g_pass, g_fail, rc ? " (stopped early)" : "");
     return rc ? rc : g_fail;
 }
@@ -915,6 +1242,8 @@ int wmain(int argc, wchar_t** argv) {
     if (g_mode >= 2) {
         WideCharToMultiByte(CP_ACP, 0, argv[4], -1, g_hostdata, MAX_PATH, NULL, NULL);
         g_lenient = argc > 5 && !wcscmp(argv[5], L"lenient");
+        g_m2 = argc > 5 && !wcscmp(argv[5], L"m2");  // m13 with the M2 hand-written stubs (selftest always uses them)
+        g_m5conc = argc > 5 && !wcscmp(argv[5], L"m5concurrent");
     }
     char logPath[MAX_PATH];
     GetModuleFileNameA(NULL, logPath, MAX_PATH);
