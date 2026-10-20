@@ -16,7 +16,7 @@ Tags: **[verified]** = read in the disassembly, the PE file or the decompiled cl
 
 The one docs/62 SAFE IC in the closure, `DeviceConfig_GetProcessorLevel` `0x741130`, is safe as is [verified]: it reads a string field of the config object and converts it, with no write.
 
-**Verdict:** **33 of the 36** PROXY ICs can be answered without the sim thread (26 snapshot or cache, 6 stub, 1 never bound), **34** if the live part shows `Query_GetObjects` only asks for a few types. The two that cannot (the RNG and slot positions) both sit on side branches (pets, a scuba/baby branch of `CommonTests`) and can abort the worker search to the sim thread. Snapshot: **~2-5 KB per session or load** plus **~25-90 KB per meta search** (§3) [inferred]. Effort to an off-thread meta-scoring pilot: **~19-34 h** agent build on the shortest path (M5 in game, shim layer and snapshot, shadow), **~35-65 h** following the full docs/118 M1-M6 order, plus 4-9 game jobs and 2-4 clean nights (§5). Mono stays parked behind routing (memory "Mono parked"); this is the ready plan, not a start.
+**Verdict:** **33 of the 36** PROXY ICs can be answered without the sim thread (26 snapshot or cache, 6 stub, 1 never bound), **34** if the live part shows `Query_GetObjects` only asks for a few types. The two that cannot (the RNG and slot positions) both sit on side branches (pets, a scuba/baby branch of `CommonTests`) and can abort the worker search to the sim thread. Snapshot: **~2-5 KB per session or load** plus **~25-90 KB per meta search** (§3) [inferred]. Effort to an off-thread meta-scoring pilot: **~19-34 h** agent build on the shortest path (M5 in game, shim layer and snapshot, shadow), **~35-65 h** following the full docs/118 M1-M6 order, plus 4-9 game jobs and 2-4 clean nights (§5). Mono stays parked behind routing (memory "Mono parked"); this is the ready plan, not a start. **Update §8:** all 120 scoring functions resolve (+5 ICs, 1 of them class b); the six other meta implementors add 2 class-a ICs and one managed shim, so the meta closure is 38 PROXY of which **35** need no sim thread; lot-grid readers take no lock, so a pre-warm alone is not enough for live reads; the depth-4 scan found three more write-on-read sites (handle refcount destroy, terrain reentrancy byte, door lazy cache), all covered by the snapshot.
 
 ## 1. Method
 
@@ -157,7 +157,72 @@ The full order buys an offline GC stress gate (G4) before any second thread in g
 
 ## 7. Ledger
 
-Open claims: docs/51 §144 (I-121-1 to I-121-10).
+Open claims: docs/51 §144 (I-121-1 to I-121-15; I-121-11 to I-121-15 from §8).
+
+## 8. Open static items closed (2026-10-20)
+
+Static only, same sources as §1 plus three new read-only Ghidra scripts on the `ghidra-ac121` copy project: `StoreScan.java` (per-root BFS, non-stack stores, LOCK ops, `Lock_Acquire` calls), `DecompStores.java` (stores left in the decompiler's p-code, with the pointer's origin: parameter, global, call return), `OffsetWrites.java` (every write to one field offset). New CSV root tags: **SF** = the 120 scoring functions, **BST** = `BakeSaleTable.HowMuchItWantsSimToCome`.
+
+### 8.1 The 45 unresolved scoring functions
+
+All 120 `[ScoringFunction]` methods resolve [verified: tool output]. The 45 misses of §4.4 were nested types (`Sims3.Gameplay.Actors.Sim+PetFollow::PetFollowScoringFunction`, `ScoringFunctionsForBabiesAndToddlers::*` in nested classes, ...): the index has them under `Outer+Inner`; the earlier name rule built `Outer.Inner`. No tool change was needed; §8 Reproduce builds the ids from the decompiled source's class nesting.
+
+Union of all 120 (cut list as §1): 28 reach a non-Mono IC; 31 distinct ICs. Beyond the meta closure of §2 they add **5**:
+
+| IC | Reached from | Class | Answer |
+|---|---|---|---|
+| `Slots_GetContainedObjectImpl` `0x76F820` | `SitHereForEating.EatHereScoringFunction`, `HarvestPlant+EatFromHarvestPlantPet` (and BST, §8.2) | a | per-row slot contents for the few classes that ask; the body takes and drops a handle refcount (§8.4) |
+| `Slots_GetContainmentSlotNamesImpl` `0x76F990` | `HarvestPlant+EatFromHarvestPlantPet` | a | session cache by resource key (slot names are fixed per model) [inferred] |
+| `CASUtils_GetOutfitInGameObjectImpl` `0x5A9430` | `Sim+GoInside.GoInsideToFixSimTemperature` | a | per-Sim row: current outfit key (16 B) |
+| `World_StaysAfterEvictImpl` `0x785C30` | `BedSleep.BedSleepScoringFunction` | a | per-row flag; no store to depth 4 besides out-parameters |
+| `Slots_CanAttachToSlotImpl` `0x76E430` | `EatHereScoringFunction` | **b** | docs/62 UNSAFE (fires `World_FireEvent`, writes globals): abort to the sim thread |
+
+Static writes: the same two as §4.4 (`sMaxHunger`, 22 baby/toddler functions; `DesignModeSwapComplete`, `BedSleep` only) plus `RandomGen.gRandomGen` (5 functions, the lazy fill of §4.1). `Random_NextDoubleImpl` is reached by 5 scoring functions (urinal, pet follow, pet lay-down, ...). All of this matters only if the meta definitions' tuning names a scoring function (I-121-10, still open).
+
+### 8.2 The six other `IMetaObject.HowMuchItWantsSimToCome` implementors
+
+| Implementor | Closure | ICs | Blocker |
+|---|---|---|---|
+| `HomeMetaObject`, `WorkMetaObject` | 1 method: returns 0 [verified] | none | none: allow-list as is |
+| `WorldPondHelper` | count of its own skater id list, tuning, base meta score | `GameUtils_GetWorldType`, `DeviceConfig_GetProcessorLevel` (both already rows) | none beyond §2 |
+| `RabbitHole` | unique reference count, tuning, base meta score | world name/type, `DeviceConfig_GetOption`, product ICs, `GetResourceKey`, `GetTaskImpl`, `GetParentId`, moon phase (all already rows) | none beyond §2 |
+| `GardeningMetaObject` | as `RabbitHole` plus `Sim.NumSimsDoingGardening` | as above | **managed static write**: the getter writes `sLastTimeSimsGardeningWasUpdated` on every call (through `SimClock.ElapsedTimeInMinutes(ref)`, then restores it) and recounts `sNumSimsDoingGardening` over `LotManager.Actors` when more than 30 sim minutes passed [verified]. Worker shim: return the cached count without writing; the sim thread refreshes it (I-121-15) |
+| `BakeSaleTable` | lot Sims not in the household, stock check, desired count, Sims in radius | adds **`Query_GetObjectsInRange`** `0x7496E0` (asked for `Sim` within `kMetaAutonomyDesiredRadius` of the table) and **`Slots_GetContainedObjectImpl`** (stock check) | both class a: Sim rows with positions answer the range query; slot contents per row (I-121-12) |
+
+So all seven implementors can be allow-listed: two need nothing, three need only §2's rows, `GardeningMetaObject` needs one managed shim, `BakeSaleTable` two more row-backed IC answers.
+
+### 8.3 Lot-at-position grid: readers and the lock
+
+- **Readers do not take the lock** [verified]. `0xC688A0` checks the dirty byte `WM+0x1CC`, calls the rebuild `0xC68680` if set, then reads the cell size `+0x1D0`, origin `+0xB4`/`+0xB8` and the cell hash `+0x1D8`/`+0x1DC` with no lock. The rebuild has 13 more callers, all in the world-manager code block `0xC68960`-`0xC6C290` [inferred: same check-then-read shape, not each read].
+- **Lock `0x10786C8` has two users** [verified: xrefs]: the rebuild itself (taken around the whole rebuild; the dirty byte is cleared last, still under the lock) and `WorldManager_Shutdown` `0xC6B780` (fence when the world shuts down off the main thread). So the lock serializes rebuilds against each other and against shutdown, not against readers.
+- **Setters of the dirty byte** [verified: `OffsetWrites.java`; of the program's 81 writes to some `+0x1CC`, five are in world-manager code: four set it, the rebuild clears it]: `0xC5FEC0` (`MarkLotIndexDirty`: lot load, houseboat create, lot remove), `0xC65700`, `0xC65830` (`DetachLot`) and `0xC671E0` (`Init`); only the rebuild clears it. Matches docs/60 and docs/109.
+- **Can a worker read after a sim-thread pre-call clears the flag?** Yes, until a setter runs. The main thread rebuilds every frame when the flag is set (`WorldManager_ScoreAndStreamLots`, docs/60), so a lot load or detach during the window followed by a main-thread rebuild resets the cell vectors and the hash while the worker reads them: a torn or stale read. Vanilla already has this race (the routing job reads the grid from its worker the same way, docs/60). Two safe options: (1) the snapshot answers of §2.2 (unchanged recommendation); (2) for a live read, the worker holds `0x10786C8` around the lookup and aborts if the flag is set: every rebuild takes that lock, so none can run while the worker holds it, and the cost is at most one frame's rebuild wait for the main thread (I-121-13).
+
+### 8.4 Depth-4 native closure of the snapshot ICs
+
+Scanned: the 27 class-a/b IC bodies of §2, the 6 new ones, the host targets of §1, to depth 4 (1,031 function visits; the 11 decompiler failures are imports without a body: `GetTickCount`, `memmove`, `memset`, `floor`, `acos`). Every store the decompiler keeps was traced to its pointer's origin; stores into out-parameters, caller locals and fresh allocations were dropped. What is left [verified unless marked]:
+
+| Write | Where | Reached from | Effect for a worker |
+|---|---|---|---|
+| Handle refcount: `LOCK` inc, `LOCK` dec, and on zero set to 1 and call the deleting destructor | IC bodies of `Slots_GetParentIdImpl`, `World_GetDoorRoomsImpl`, `World_GetObjectTombRoomIdImpl`, `CASUtils_GetOutfitInGameObjectImpl`, `Slots_GetContainedObjectImpl`, `Slots_GetContainmentSlotNamesImpl` (and `0x7460F0`) | 6 ICs | atomic, but if another thread drops the last reference first, the destructor runs on the worker: copy, never call (confirms I-121-1's refcount guess) |
+| Reentrancy byte `+0x116` set 1, then 0, on the lot terrain object | `0xA8DF80` (terrain height), only on the out-of-lot-bounds path | `GetLotLocation`, `IsPositionOutside`, `HasAnyRoofOrFloorAbovePos`, `GetObjectTombRoomId`, `GetRoomIdAtPos` at depth 3-4 | a concurrent caller sees the byte set and gets height 0; the routing job already shares this (it calls the same function from `Route_SearchAStar`) |
+| Lazy cache: float `+0x28`, clears bit `0x10` of `+0x2C` | `0xC89500` on a portal record | `World_GetDoorRoomsImpl` | write-on-read; the per-door snapshot of §2.2 avoids it |
+| Lot-grid rebuild | `0xC68680` (§8.3) | the 5 geometry ICs | as §8.3 |
+| Blocking read lock `0x106FB00` | `0xB96380` (room region lookup) | `World_IsPositionOutsideImpl`, `HasAnyRoofOrFloorAbovePos` | not a write; a live worker call could wait on it |
+| Allocator and string-buffer state | `0x4E51B0`, `0x4E5920`, `0x4E69D0`, ... (the memory manager, docs/119 I-119-11) | most ICs | thread-safe allocator; not shared sim state |
+
+Nothing else: no global written directly, and the remaining parameter stores go to buffers the caller owns (iterator `0xC33810` into the caller's buffer, out-structs, local vectors) [inferred: caller ownership read for the IC-level calls, not for every depth-3/4 site; indirect calls not followed]. Verdict: every snapshot-class IC stays class **a**, and the "copy, never call live" rule now has three verified reasons (refcount destroy, terrain flag, door cache) besides the grid (I-121-14).
+
+### 8.5 `tools/mono-host-ics.ts` base-class walk
+
+`mono-host-ics.ts` now takes Test and CalculateScore up the base chain (`defRoots` of `managed-callgraph.ts`, now exported; the CLI runs only when that file is the entry point), maps four more base paths (`MetaInteractionDefinitionUtilities.SpecialCaseTests`, `Autonomy.UpdateCacheIfNeeded`, `LiveDragHelperModel.get_CachedTopDraggedObject`, `Autonomy.CheckAvailabilityTooltip`) and resolves "scoring function T.M" rows. Top-20 rows with roots: **12 -> 17** (21 -> 27 roots); still out: two `[unresolved]` rows and `base path: .ctor`. Closure 2,743 -> 2,924 methods; ICs **108 -> 129**: engine-only 12 -> 26 (14 `UIManager` window/event ICs, reached through `LiveDragHelperModel`), reads-world 27 -> 29, writes-world 1 -> 2 (`World_GetWorldPositionImpl`), managed-reentry 5 -> 6 (`Slots_CanAttachToSlotImpl`), static-data 20 -> 21, pure 43 -> 45 [verified: tool output]. `docs/data/mono-host-ics.csv` (docs/119's table) was not regenerated here.
+
+### 8.6 What changes for the pilot
+
+- Meta closure with all seven implementors: **38 PROXY + 1 SAFE**. Without the sim thread: **35 of 38** (28 snapshot or cache, 6 stub, 1 never bound), 36 if `Query_GetObjects` resolves (I-121-7). Still class b: the RNG and slot positions (side branches, abort).
+- If tuning names a scoring function (I-121-10): +3 class a, +1 class b (`CanAttachToSlot`, eating only).
+- Every object and geometry IC must be answered from the snapshot, never called live (§8.4); the lot grid live-read fallback needs lock `0x10786C8` (§8.3).
+- Effort (§5): +2 IC shims and one managed shim (`NumSimsDoingGardening`), about +0.5-1 h on the shim layer; shortest path stays **~19-35 h**.
 
 ## Reproduce
 
@@ -169,4 +234,11 @@ node tools/managed-callgraph.ts overrides Sims3.Gameplay.Interfaces.IMetaObject:
 # native bodies (copy project, read-only)
 analyzeHeadless <repo>/game-copy/ghidra-ac121 TS3 -process TS3W.exe -noanalysis -readOnly -scriptPath tools/ghidra -postScript DecompileTo.java <out>/ics-d2.c 2 0x741230 0x7419B0 ... 0x741130
 analyzeHeadless ... -postScript DecompileTo.java <out>/host-d1.c 1 0xD74240 0xD70B50 0xD71000 0xD798F0 0x7499B0 0x76F0A0 0xB499D0 0xC688A0
+# §8.1: the 120 scoring functions as roots (ids "Ns.Outer+Inner::Method" from the decompiled class nesting), then query ... --ics
+# §8.2: overrides of IMetaObject::HowMuchItWantsSimToCome, then query <the six implementors> --cut "<as above>" --ics
+# §8.3/§8.4 (copy project, read-only)
+analyzeHeadless ... -postScript XrefsTo.java <out>/xr.txt 0xC688A0 0xC68680 0x10786C8 -postScript OffsetWrites.java <out>/ow.txt 0x1CC
+analyzeHeadless ... -postScript StoreScan.java <out>/ss.tsv 4 <the 33 IC bodies and host targets> -postScript DecompStores.java <out>/ds.tsv 4 <same> '!0xC68680' '!0x4E16F0'
+# §8.5
+node tools/mono-host-ics.ts --summary --index <repo>/game-copy/analysis/callgraph/index.json --asm <repo>/game-copy/assemblies
 ```
