@@ -3335,3 +3335,46 @@ The logged long records were `RP_EPOCH` (115-130 ms: freeing the old clone, `RpF
 BP M2 plan 43 is expected to remain.
 
 **Effort (hours, Claude):** logs and reports ~0.5, source trace ~1, disassembly ~0.25, fixes and tests ~1.25, docs ~0.5: **~3.5 h**. Left: the runs (~40 min per BP + IP pair).
+
+### 22.17 `snap-p4-long` on 0.35.13: the lot mismatch named, a stale grid row, consumer INS time, P4-release rebases (0.35.14, no counter change)
+
+Sources: `snap-p4-long` BP + IP on 0.35.13 (2026-10-20 00:01-00:38 UTC, quiet machine), `snap-p3b` IP on 0.35.13 (PASS: 0 lot and 0 image mismatches, so items 1-2 show only with P4 shadows on), the Steam 1.67 exe (capstone), our source. BP 10,177 compares, M4 4.00%, 0 lot mismatches; IP 5,501 compares, M4 5.73%, 0 M1-M3.
+
+#### 22.17.1 IP lot mismatch: a replayed remove that keeps leaves [mechanism verified, trigger inferred]
+
+The 0.35.13 "audit diff" named the 9 clone-only Q 1 entries of lot `0x08F300536B484DF0`: 3 footprints x 3 entries, classes `0xFEBF90` (child), `0xFEBD10` (lot floor) and `0xFEAE08` (box, id = the lot id), all FME `+0x10` `0x200` (level 0), entry `+4` / `+8` `0xFFFFFFFF`. The forced rebase fixed it at the next cut (one "forced" line, no repeat) [measured].
+
+`LotQuadTree_ApplyRemove 0x666750` (W2) erases every map node of the id and of `~id` (the children; the child class `+0x7C` is `0x6262B0` = ~parent's id) on its Q, but calls the leaf remove `0x666010` only when the footprint's bounds for the FME's level (vtable `+0x2C`, level = FME `+0x10` byte) are not flat (`ucomiss` / `lahf` / `test ah,44h` / `jnp` at `0x666858..0x666873` and `0x666972..0x66698D`: min x == max x or min z == max z skips it); `0x666010` itself returns without removing when those bounds do not reach the Q's rect (`0x6660CF..0x6660FC`) [verified disassembly]. The map node is erased either way. So the clone keeps leaves the live Q lost, with equal map totals, exactly when the clone's copy answers bounds the live footprint did not: the shape of this mismatch. No other path reaches the leaf erase: `0x666010` (callers `0x66687F`, `0x666999`, its own `0x66620B`), `0x6657E0` and `0x668820` (only from `0x666010`) [verified xrefs]; the deferral wrappers `0x666C50` / `0x666E30` only queue or cancel and end in W1 / W2 through the flush `0x666A40` [verified]. Which write leaves the clone copies of those three lot footprints with other bounds than live is not found (copies are refreshed only by INS records; W6 polygon changes are not records) [inferred].
+
+**Fix (0.35.14, I-94-470).** Before a replayed REM, the consumer asks the clone copy's `+0x2C` for each FME of the id / `~id` on that Q (the game asks it next anyway); a flat answer forces that lot to rebase at the next cut and logs the copy's bounds ("replayed remove ... keeps leaves", first 8). The lot is repaired one cut after the remove instead of at the next sampled audit. The non-reaching case (`0x6660FC`) is not checked; if mismatches recur without that line, it is the one.
+
+#### 22.17.2 IP G3 grid mismatches: one stale row [cause inferred]
+
+The 8 mismatches are all the whole-grid image (key 0) in versions 272-300: the image has one 56-byte row (`SpRow`) more than live; the first difference is in the row's lot id (+0x855 = row 38, byte 5). `snap.cpp` did not change between 0.35.12 and 0.35.13 (`git diff 9a28257 ec7faab`: replay.cpp, pools.cpp, selftest, version only) [verified], and `snap-p3b` IP on 0.35.13 had 0 image mismatches, so a row removal under P4 shadows went unmarked (a grid remove whose lot argument is not the row's lot, or a removal on a path P1 does not mark) [inferred]. The image kept the row until something marked the whole grid.
+
+**Fix (0.35.14, I-94-472).** A grid audit mismatch marks the whole grid for the next cut (heals at the next version) and logs the image and live rows at the first difference (lot, cell, key), so the next run names the footprint and then its writer.
+
+#### 22.17.3 Consumer time: INS records walked the whole clone map [verified source; gain inferred]
+
+The 5-minute by-record lines (I-94-467) settle the consumer time: INS 17.7-41.4 s per 300 s (59-138 ms/s, ~1.5-3.2 ms per record, max 19 ms), LOTS 1.6-6.9 s, REM 0.2 s, grave 0.2-0.75 s [measured, BP + IP]. An INS whose footprint had an older clone copy ran `RpUnify`, which walked every map node (~122k) under `+0x918`. The map is keyed by footprint vtable `+0x7C`: `+0x14/+0x18` for all 10 parent classes (`0x806FE0`) and ~parent's id for the child class (`0x6262B0`) [verified on the 11 vtables], bucket = key lo % bucket count (`0x6643E0`) [verified]. **Fix (I-94-473):** an INS unify walks only the two buckets of the copy's id and `~id`; batch unifies keep the whole walk. Expected: INS time down to the copy / refresh cost (not measured offline).
+
+#### 22.17.4 P4-release rebases: writes with no lot [verified source]
+
+A clone run's writer leaf with no lot made `P4WorkerDirty(false)` set `nDirty = -1`, so the release forced every lot to rebase (`g_rpForceAll`; BP 572 / IP 1,134 rebased lots, 4.9 / 10.8 ms/s). W1 / W2 (`kSn` lot field 0) and W4 had no lot although it is at hand. **Fix (I-94-471):** in a clone run W1 / W2 take the lot id from Q `+0x18/+0x1C`, W4 from the lot graph `+0/+4` (as `RpPreBody`); every remaining kind logs "clone run write with no lot" at counts 1, 10, 100, ... per site, so the next run lists what still forces all-lot rebases (W6 polygon caches, footprint leaves and `FPCORE` are the candidates).
+
+#### 22.17.5 Not done this round
+
+- BP M2 goal 1261.20/1758.27 (last door `0x285900362D9533C0` vs `0x6C1100337D22F4D0`): no change; a door-answer dump needs the P5 door channel and was too large for this round.
+- Hold length: the full-batch `RP_LOTS` (36-119 lots, 119-161 ms) still applies in one hold; split or delta format open. INS was the larger share of lock time (§22.17.3).
+- P3 image tile builds in the cut. Footprint copies (BP 0.91, IP 1.11 ms/s, ~34 INS/s, ~25-30 us each): `RpFpCopy` copies the block, its children, the level array and every polygon and vertex array, after forcing `EnsureAllPolygons` on live; a copy limited to what the search reads is possible but not designed.
+- IP M4 5.73%: not touched.
+
+#### 22.17.6 Checks [offline]
+
+Selftest ok, including a new case: a replayed remove whose copy answers flat bounds is counted and its lot forced, audits stay equal. `steerro-test` ok on the Steam 1.67 image.
+
+#### 22.17.7 Run
+
+`snap-p4-long` BP + IP and `snap-p3b` IP on 0.35.14. Pass: no lot mismatch without a preceding "keeps leaves" or "forced" line; grid mismatches, if any, followed by the row lines and not repeated in the next version; INS time per 5 min well under 0.35.13's 17-41 s; fewer all-lot rebases, and the "clone run write with no lot" lines name the rest.
+
+**Effort (hours, Claude):** logs ~0.5, disassembly ~1, fixes and tests ~1, docs ~0.5: **~3 h**. Left: the runs (~40 min per BP + IP pair, ~20 min `snap-p3b`).

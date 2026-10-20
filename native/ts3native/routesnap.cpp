@@ -530,7 +530,22 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
             P4Lazy();
         } else if (s.leaf != SL_SRC && i != SN_FPEN) {
             unsigned __int64 key = 0;
-            const bool known = s.leaf != SL_GBUILD && s.leaf != SL_BLEND && SnLot(s, slot, &key);
+            bool known = s.leaf != SL_GBUILD && s.leaf != SL_BLEND && SnLot(s, slot, &key);
+            // 0.35.14 (docs/94 §22.17, I-94-471): W1 / W2 (ecx = Q, lot id at Q+0x18/+0x1C) and W4 (arg 1 = the lot graph,
+            // lot id at +0/+4, replay.cpp RpPreBody) name their lot; before, every one made the release rebase all lots
+            DWORD lo = 0, hi = 0;
+            if (!known && (s.leaf == SL_W1 || s.leaf == SL_W2))
+                known = PvRead((const u8*)(uintptr_t)slot[-2] + 0x18, &lo) && PvRead((const u8*)(uintptr_t)slot[-2] + 0x1C, &hi);
+            else if (!known && s.leaf == SL_W4)
+                known = PvRead((const u8*)(uintptr_t)slot[1], &lo) && PvRead((const u8*)(uintptr_t)slot[1] + 4, &hi);
+            if (lo | hi) key = ((unsigned __int64)hi << 32) | lo;
+            if (!known) {  // the write kinds that still force an all-lot rebase: logged at 1, 10, 100, ... per site
+                static volatile LONG s_unk[SN_N];
+                const LONG n = InterlockedIncrement(&s_unk[i]);
+                LONG p = 1;
+                while (p < n && p < 100000000) p *= 10;
+                if (p == n) Log("P4: clone run write with no lot (all lots rebased at release): %s, %ld so far", s.name, n);
+            }
             P4WorkerDirty(known, key);
         }
         return;

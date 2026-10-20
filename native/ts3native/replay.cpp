@@ -1978,7 +1978,20 @@ static void RpRevOldIf(RpTab& rev, const RpTab& want, const u8* blk, const u8* l
     if (!RpHasList(blk)) return;
     for (const u8* l = RpP(blk + 0x24); l != blk + 0x24; l = RpP(l)) RpRevOldIf(rev, want, RpP(l + 8), RpP(l + 12));
 }
-static void RpUnify(RpClone* c, const RpTab& want) {
+// 0.35.14 (docs/94 §22.17, I-94-473): fresh != NULL (one insert's copy) walks only the two map buckets its FMEs can be in:
+// the map is keyed by footprint vtable +0x7C, which is +0x14/+0x18 for all 10 parent classes and ~parent's for the child
+// class 0xFEBF90 (0x6262B0) [verified on the Steam 1.67 vtables], bucket = key lo % bucket count (0x6643E0) [verified]. Each
+// such call walked the whole map (~122k nodes) under +0x918: IP 0.35.13 spent 18-41 s per 5 min on INS records, ~2-3 ms each
+static void RpUnifyNode(u8* nd, const RpTab& rev, const RpTab& want) {
+    u8* f = RpP(nd + 8);
+    u8* x = f ? RpP(f + 8) : NULL;
+    const DWORD* lv = x ? RpTabFind(rev, (DWORD)(uintptr_t)x) : NULL;
+    const DWORD* to = lv ? RpTabFind(want, *lv) : NULL;
+    if (!to || (u8*)(uintptr_t)*to == x) return;
+    (*(LONG*)(x + 8))--, (*(LONG*)((u8*)(uintptr_t)*to + 8))++;
+    *(u8**)(f + 8) = (u8*)(uintptr_t)*to;
+}
+static void RpUnify(RpClone* c, const RpTab& want, const u8* fresh = NULL) {
     RpTab rev = {};
     for (DWORD i = 0; i < c->fps.cap; i++) if (c->fps.k[i] > 1 && RpTabFind(want, c->fps.k[i])) RpTabPut(rev, c->fps.v[i], c->fps.k[i]);
     for (DWORD i = 0; i < c->kids.cap; i++) if (c->kids.k[i] > 1 && RpTabFind(want, c->kids.k[i])) RpTabPut(rev, c->kids.v[i], c->kids.k[i]);
@@ -1988,16 +2001,15 @@ static void RpUnify(RpClone* c, const RpTab& want) {
     u8* m = c->m;
     DWORD* bk = (DWORD*)RpP(m + 4);
     const DWORD nb = RpD(m + 8);
-    for (DWORD i = 0; nb > 1 && i < nb; i++)
-        for (u8* nd = (u8*)(uintptr_t)bk[i]; nd; nd = RpP(nd + 0x10)) {
-            u8* f = RpP(nd + 8);
-            u8* x = f ? RpP(f + 8) : NULL;
-            const DWORD* lv = x ? RpTabFind(rev, (DWORD)(uintptr_t)x) : NULL;
-            const DWORD* to = lv ? RpTabFind(want, *lv) : NULL;
-            if (!to || (u8*)(uintptr_t)*to == x) continue;
-            (*(LONG*)(x + 8))--, (*(LONG*)((u8*)(uintptr_t)*to + 8))++;
-            *(u8**)(f + 8) = (u8*)(uintptr_t)*to;
-        }
+    const RpCls* fc = fresh ? RpClass(RpD(fresh)) : NULL;
+    const u8* kf = fc && fc->child ? RpP(fresh + 0xC) : fresh;  // the child class keys by ~parent's id
+    if (fc && kf && nb > 1) {
+        const DWORD lo = RpD(kf + 0x14), b0 = lo % nb, b1 = ~lo % nb;
+        for (u8* nd = (u8*)(uintptr_t)bk[b0]; nd; nd = RpP(nd + 0x10)) RpUnifyNode(nd, rev, want);
+        if (b1 != b0) for (u8* nd = (u8*)(uintptr_t)bk[b1]; nd; nd = RpP(nd + 0x10)) RpUnifyNode(nd, rev, want);
+    } else
+        for (DWORD i = 0; nb > 1 && i < nb; i++)
+            for (u8* nd = (u8*)(uintptr_t)bk[i]; nd; nd = RpP(nd + 0x10)) RpUnifyNode(nd, rev, want);
     RpTabFree(rev);
 }
 // old takes fresh's state in place (same class, same live children, same level counts): every field but its reference
@@ -2059,7 +2071,7 @@ static u8* RpFpUse(RpClone* c, u8* live, u8* fresh) {
     RpTab want = {};
     RpWant(want, fresh, (DWORD)(uintptr_t)live);
     for (DWORD i = 0; !unify && c->oldLive.used && i < want.cap; i++) unify = want.k[i] > 1 && RpTabFind(c->oldLive, want.k[i]);
-    if (unify) RpUnify(c, want);
+    if (unify) RpUnify(c, want, fresh);
     RpTabFree(want);
     RpOldGc(c);
     return fresh;
@@ -2333,6 +2345,49 @@ static void RpAuditForce(u64 key) {
     if (InterlockedIncrement(&g_rpAuditForced) <= 16)
         Log("snap replay audit: lot 0x%08lX%08lX forced to rebase at the next cut (%ld so far)", (DWORD)(key >> 32), (DWORD)key, g_rpAuditForced);
 }
+// 0.35.14 (docs/94 §22.17, I-94-470): LotQuadTree_ApplyRemove 0x666750 erases every map node of the id (and of ~id, the
+// children) on its Q, but removes an FME's leaf entries (0x666010) only when the footprint's bounds for the FME's level
+// (vtable +0x2C, level = FME +0x10 byte) are not flat: min x == max x or min z == max z skips the leaves and keeps the erase
+// [verified disassembly 0x66683C..0x66687F, 0x666956..0x666999]. So when the clone's copy answers flat bounds where the live
+// footprint did not, the clone keeps leaf entries the live Q lost while the maps agree: the IP lot 0x08F300536B484DF0 Q 1
+// shape (9 entries, 3 footprints, map totals equal). The game's own +0x2C is asked once more here (the replayed remove asks
+// it next anyway); a flat answer forces the lot to rebase at the next cut and is logged with the copy's bounds.
+typedef float* (__fastcall* RpBoundsFn)(void* fp, void* edx, float* out, DWORD level, float z);
+static LONG g_rpRemFlat;  // replayed removes that kept leaves (selftest)
+static bool RpRemFlat(RpClone* c, const u8* q, DWORD lo, DWORD hi) {
+    const u8* m = c->m;
+    const DWORD nb = m ? RpD(m + 8) : 0;
+    const DWORD* bk = nb ? (const DWORD*)RpP(m + 4) : NULL;
+    if (!bk) return false;
+    for (int pass = 0; pass < 2; pass++) {
+        const DWORD klo = pass ? ~lo : lo, khi = pass ? ~hi : hi;
+        for (const u8* nd = (const u8*)(uintptr_t)bk[klo % nb]; nd; nd = RpP(nd + 0x10)) {
+            if (RpD(nd) != klo || RpD(nd + 4) != khi) continue;
+            const u8* f = RpP(nd + 8);
+            u8* fp = f && RpP(f + 0xC) == q ? RpP(f + 8) : NULL;
+            if (!fp) continue;
+            float b[4] = {};
+            const float* r = ((RpBoundsFn)(uintptr_t)RpD(RpP(fp) + 0x2C))(fp, NULL, b, f[0x10], 0.0f);
+            if (r && r[0] != r[2] && r[1] != r[3]) continue;
+            if (InterlockedIncrement(&g_rpRemFlat) <= 8)
+                Log("snap replay: replayed remove of id 0x%08lX%08lX keeps leaves on Q 0x%08lX: footprint class 0x%08lX level %u, "
+                    "FME +0x10 0x%08lX, copy bounds %.3f %.3f %.3f %.3f (flat)", khi, klo, (DWORD)(uintptr_t)q, RpD(fp), f[0x10],
+                    RpD(f + 0x10), r ? r[0] : 0.f, r ? r[1] : 0.f, r ? r[2] : 0.f, r ? r[3] : 0.f);
+            return true;
+        }
+    }
+    return false;
+}
+static void RpRemForce(u64 key, const u8* q, DWORD lo, DWORD hi) {
+    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+    int j = 0;
+    while (j < g_rpNForce && g_rpForce[j] != key) j++;
+    if (j == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = key; else g_rpForceAll = 1; }
+    InterlockedExchange(&g_rpRingLock, 0);
+    if (g_rpRemFlat <= 8)
+        Log("snap replay: lot 0x%08lX%08lX forced to rebase at the next cut (remove of 0x%08lX%08lX on Q 0x%08lX kept leaves)",
+            (DWORD)(key >> 32), (DWORD)key, hi, lo, (DWORD)(uintptr_t)q);
+}
 struct RpDiffEnt { DWORD lo, hi, fl, w4, w8, cls; };
 static void RpTreeList(const u8* n, int depth, RpDiffEnt* v, DWORD cap, DWORD* nv) {  // RpTreeHash's walk
     if (!n || depth > 40) return;
@@ -2513,7 +2568,10 @@ static bool RpApply(const RpRec& r) {
                     return true;
                 }
                 g_rpIns(q, NULL, fp, r.c);
-            } else g_rpRem(q, NULL, r.b, r.c);
+            } else {
+                if (RpRemFlat(c, q, r.b, r.c)) RpRemForce(l->key, q, r.b, r.c);
+                g_rpRem(q, NULL, r.b, r.c);
+            }
             break;
         }
         case RP_STALE:
