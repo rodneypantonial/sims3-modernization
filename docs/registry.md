@@ -151,3 +151,12 @@ Separate append-only struct of `LONG` for the second Mono thread (M5 build, docs
 |---|---|---|---|
 | v1 | M5 branch (version set at merge) | 0x00-0x68 | `version`, `p3Ready` (bit 0 lock detours, 1 `0xE4B3F0` replaced, 2 `0xE4EC40` ret, 3 `GC_add_roots` left out), `p3Sites`, `locking` (gate, +0x0C), `lockedCalls`, `lockedWorker`, `lockWaits`, `lockWaitUs`, `lockMaxWaitUs`, `lockMaxDepth`, `lockOverflow` (tripwire), `finRuns`, `p4Ready` (+0x30; bits entry, exit A, exit B, `0xE534E0`), `p4Slots` (frame \| array << 8), `workerState` (+0x38), `workerTid`, `workerStarts`, `workerJobs`, `workerRunUs`, `workerMaxRunUs`, `workerExceptions`, `workerTrackSkips`, `workerStopFails`, `workerCollects`, `workerCtxSet` (tripwire), `seq` (+0x64), `result` |
 | **v2** | next | 0x6C- | reserve here (the MtProbe job and Verify fields of docs/30 §7: `mtMismatches`, stress list) |
+
+## ts3native `ts3native_autshadow` export (`Ts3nAutShadow` in `native/ts3native/autshadow.cpp`)
+
+Separate append-only struct of `LONG` for the autonomy shadow pilot (docs/122 §13, `[AutShadow]`), like `ts3native_mtprobe`. `version` (offset 0) as above. No reader in `tools/probe/agent.js` yet (add one with the first in-game run, G-A3). Abort reasons `abort[20]` in this order: `row`, `pos`, `memo`, `rng`, `slotpos`, `attach`, `query`, `ic`, `sf`, `privacy`, `roomcache`, `simstale`, `exc`, `stop`, `fmt`, `desirefn`, `punish`, `ref`, `list`, `other` (docs/122 §5.3's 16 plus F2/H5/H6's three and `ref`, `list`; `other` keeps anything else).
+
+| Version | ts3native | Offsets | Fields |
+|---|---|---|---|
+| v1 | `[AutShadow]` part 1 branch (version set at merge) | 0x00-0xC8 | `version`, `ready` (bit 0 guards written, 1 F2 detour, 2 change tracking from routesnap's `World_FireEvent` detour, 3 object-event nodes), `guardSlots`, `guardChained` (slots that held routesnap's stub), `guardSkipped`, `descIcs`, `guardSim` (+0x18, copied at each cut), `guardWorker`, `workerHits`, `workerMisses`, `cuts` (+0x28), `cutUs`, `cutMaxUs`, `entries`, `refreshed`, `learned`, `learnDropped`, `epochs` (+0x44), `objEvents`, `dirtyOverflow`, `listGen`, `memoRecords`, `auditN` (+0x58), `auditMis[4]` (S1-S4), `auditSkipped` (+0x6C), `snapBytes`, `full`, `abortTotal` (+0x78), `abort[20]` (+0x7C) |
+| **v2** | next | 0xCC- | reserve here (part 2: `asReq`, `asBusy`, `asWorkUs`, `asWindowUs`, `asOverrun`, `asUnguarded`, `asWorkerClassInit`) |
