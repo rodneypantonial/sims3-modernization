@@ -199,5 +199,46 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 45
+  },
+  {
+    "id": "ip-snap-p4-03524",
+    "note": "0.35.24 IP with ReplaySigMs=250 LotsUnlocked=1 LazyKeep=1: the P6 gate for P5 taking Route.Plan answers needs 0 M2/M3 on IP too (2 runs for 10k). G4 sign-off: snap-p4 with a 20 min profile so one run per world reaches >= 10k compares (BP ~570/min, IP ~250/min: IP may need 2 runs). the same on Isla Paradiso (houseboats, water, EP portals, more footprint churn); ShadowWorld IP. trip shortcuts off so every trip is routed (more and longer plans for P4 coverage).",
+    "asi": "game-copy/ts3native.asi.snap03524",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1,
+      "Discourage.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Mode": 1,
+      "RouteSnap.AuditEvery": 4,
+      "RouteSnap.Lots": "replay",
+      "RouteSnap.ReplayAuditEvery": 4,
+      "RouteSnap.Prebuild": 1,
+      "RouteSnap.ShadowEvery": 1,
+      "RouteSnap.Kinds": 15,
+      "RouteSnap.ShadowWorld": "IP",
+      "OptsInit.Enabled": 1,
+      "RouteSnap.LazyKeep": 1,
+      "RouteSnap.ReplaySigMs": 250,
+      "RouteSnap.LotsUnlocked": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 20,
+        "seed": 12345,
+        "untilCompares": 10000,
+        "fixesOff": "gohome,rabbithole,visit,visitlot,gotolot,gotocommunity,virtualhome"
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 45
   }
 ]
