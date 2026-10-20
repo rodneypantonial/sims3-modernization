@@ -125,7 +125,7 @@ Order: allow-list v1 first (meta only, no new code paths: +2.8% of scoring), the
 - **I-126-3:** H10 serves a flag up to 60 ticks old; Mode R must show whether any local or meta test answer changes with it.
 - **I-126-4:** H7's copy taken at the cut answers `Root_TargetOnHandTool` the same as the per-search cache.
 - Not split: the other unresolved local buckets (31 samples, 3.0%) and the `.ctor` base frame (9 samples); each row is under 0.6%.
-- Ledger: docs/51 §166.
+- Ledger: docs/51 §167.
 
 ## Reproduce
 
