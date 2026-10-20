@@ -8265,6 +8265,123 @@ static void TestP4Obst() {
     assert(g_rpBytes == bytes0);
 }
 
+// docs/94 §22.27 (I-94-499): [RouteSnap] DoorDump. Two lots, one portal each, live and clone lot tables; the clone's lot B
+// has +0x8F = 0 while live has 1 (the stale-byte case): the dump names lot B in f8fDiff, both doors in ids, the live ask the
+// clone did not use, the portal records on both sides and the door mirror; capped; box mode dumps a matched plan
+static LONG __fastcall TDdAcq(void*, void*, const DWORD*) { return 1; }
+static LONG __fastcall TDdRel(void*, void*) { return 0; }
+static void TestP4DoorDump() {
+    static u8 worlds[2][0xA00], Ps[2][0x100], nodes[2][2][0x194], pts[2][0x80];
+    static DWORD bks[2][3], vecs[2][2][1];
+    const unsigned __int64 lotA = 0x285900360000AAAAull, lotB = 0x6C11003300BBBB00ull;
+    const unsigned __int64 doorA = 0x285900362D9533C0ull, doorB = 0x6C1100337D22F4D0ull;
+    memset(worlds, 0, sizeof(worlds)), memset(Ps, 0, sizeof(Ps)), memset(nodes, 0, sizeof(nodes)), memset(pts, 0, sizeof(pts));
+    for (int p = 0; p < 2; p++) {
+        const unsigned __int64 own = p ? doorB : doorA;
+        *(DWORD*)(pts[p] + 8) = (DWORD)own, *(DWORD*)(pts[p] + 0xC) = (DWORD)(own >> 32);
+        *(float*)(pts[p] + 0x2C) = 1.5f + p;
+        *(WORD*)(pts[p] + 0x48) = (WORD)(3 + p), *(WORD*)(pts[p] + 0x4A) = (WORD)(7 + p);
+        *(DWORD*)(pts[p] + 0x78) = 0x0F00u + p, *(DWORD*)(pts[p] + 0x7C) = 0;
+    }
+    for (int w = 0; w < 2; w++) {  // 0 live, 1 clone
+        *(u8**)(worlds[w] + 0x95C) = Ps[w];
+        for (int l = 0; l < 2; l++) {
+            u8* nd = nodes[w][l];
+            const unsigned __int64 key = l ? lotB : lotA;
+            *(DWORD*)nd = (DWORD)key, *(DWORD*)(nd + 4) = (DWORD)(key >> 32);
+            u8* g = nd + 0x10;
+            g[0x8C] = 1, g[0x8F] = (u8)(w == 1 && l == 1 ? 0 : 1);
+            vecs[w][l][0] = (DWORD)(uintptr_t)pts[l];
+            *(DWORD**)(g + 0x44) = vecs[w][l], *(DWORD**)(g + 0x48) = vecs[w][l] + 1;
+            bks[w][l] = (DWORD)(uintptr_t)nd;
+        }
+        bks[w][2] = 0;
+        *(DWORD**)(Ps[w] + 0x4C) = bks[w], *(DWORD*)(Ps[w] + 0x50) = 2;
+    }
+    const u8* const* slot0 = g_spWorldSlot;
+    const LockAcquireFn acq0 = g_spAcq;
+    const SpRelFn rel0 = g_spRel;
+    static const u8* liveSlot;
+    liveSlot = worlds[0];
+    g_spWorldSlot = &liveSlot, g_spAcq = TDdAcq, g_spRel = (SpRelFn)TDdRel;
+    // door mirror: one record for door B
+    const int dn0 = g_spDoorN;
+    static SpDoor mir;
+    memset(&mir, 0, sizeof(mir));
+    mir.obj = doorB, mir.kind = 2, mir.lock = 4, mir.owner = 0x1234;
+    SpDoorLot* ml = SpDoorLotFor(lotB, true);
+    assert(ml);
+    ml->d = &mir, ml->n = 1, ml->valid = 1, ml->epoch = g_spEpoch;
+    // the job: goal at (10, 20), one live ask for door B (answer 1 = locked) the clone did not replay
+    static P4Job job;
+    memset(&job, 0, sizeof(job));
+    static float goal[16];
+    goal[0] = 10.0f, goal[1] = 0.0f, goal[2] = 20.0f;
+    job.goals[0] = (DWORD)(uintptr_t)goal, job.goals[1] = (DWORD)(uintptr_t)(goal + 16);
+    job.seq = 66;
+    P4Door& d = job.doors[job.nDoors++];
+    d.a[0] = (DWORD)(lotB & 0xFFFFFFFF), d.a[1] = (DWORD)(lotB >> 32), d.a[4] = (DWORD)(doorB & 0xFFFFFFFF), d.a[5] = (DWORD)(doorB >> 32);
+    d.a[6] = 3, d.a[7] = 7;
+    d.eax = 1, d.used = 0;
+    g_p4DdOn = true, g_p4DdBoxOn = false, g_p4DdLeft = 1;
+    P4DdPlan(job, worlds[0]);
+    assert(job.ddN == 2 && job.dd[1].key == lotB && job.dd[1].f8f == 1);
+    g_p4Live.valid = g_p4Copy.valid = true;
+    g_p4Live.nNodes = g_p4Copy.nNodes = 0, g_p4Live.out2 = 0;
+    g_p4Live.nPaths = g_p4Copy.nPaths = 2;
+    memset(g_p4Live.p, 0, 2 * sizeof(P4Path)), memset(g_p4Copy.p, 0, 2 * sizeof(P4Path));
+    g_p4Live.p[0].obj = g_p4Copy.p[0].obj = 0x6C1100337D2360D0ull;  // shared door: not in ids
+    g_p4Live.p[1].obj = doorA, g_p4Copy.p[1].obj = doorB;
+    P4DdCapture(job, worlds[1], 2);
+    assert(g_p4DdRec && g_p4DdNIds == 2 && g_p4DdIds[0] == doorA && g_p4DdIds[1] == doorB);
+    assert(g_p4DdC.state == 1 && g_p4DdL.state == 1 && g_p4DdC.nAll == 2 && g_p4DdL.nAll == 2 && g_p4DdC.nRec == 2 && g_p4DdL.nRec == 2);
+    P4DdDiff df[kDdDiff];
+    assert(P4DdDiffs(job, df) == 1 && df[0].key == lotB && df[0].clone == 0 && df[0].plan == 1 && df[0].now == 1);
+    if (!g_p4Buf) g_p4Buf = (char*)VirtualAlloc(NULL, kP4BufCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    P4Record(job, NULL, 0);
+    g_p4Buf[g_p4Len] = 0;
+    assert(!g_p4DdRec && strstr(g_p4Buf, ",\"doors\":{\"why\":\"m2\",\"cloneState\":\"ok\",\"liveState\":\"ok\",\"ids\":[\"0x285900362D9533C0\",\"0x6C1100337D22F4D0\"]"));
+    assert(strstr(g_p4Buf, "\"asksN\":1,\"unused\":1,\"asks\":[[\"0x6C11003300BBBB00\",\"0x6C1100337D22F4D0\",3,7,0,1,0]]"));
+    assert(strstr(g_p4Buf, "\"f8fDiffN\":1,\"f8fDiff\":[[\"0x6C11003300BBBB00\",0,1,1]]"));
+    assert(strstr(g_p4Buf, "{\"lot\":\"0x6C11003300BBBB00\",\"f8f\":0,\"f8c\":1,\"portals\":[[\"0x6C1100337D22F4D0\",\"0x"));
+    assert(strstr(g_p4Buf, "\"live\":[{\"lot\":\"0x285900360000AAAA\",\"f8f\":1"));
+    assert(strstr(g_p4Buf, ",2.5,4,8,\"0x0000000000000F01\",0]"));
+    assert(strstr(g_p4Buf, "\"mirror\":[[\"0x6C1100337D22F4D0\",\"0x6C11003300BBBB00\",1,1,2,4,\"0x0000000000001234\""));
+    const char* line = strstr(g_p4Buf, "\"doors\"");
+    printf("P4 door dump record: %.200s...\n", line);
+    // capped: DoorDumpMax=1 is spent, the next M2 has no block
+    P4DdCapture(job, worlds[1], 2);
+    assert(!g_p4DdRec);
+    P4Record(job, NULL, 0);
+    g_p4Buf[g_p4Len] = 0;
+    assert(!strstr(g_p4Buf, "\"doors\""));
+    // box mode: a matched plan (class 0) whose goal is in the box is dumped, one outside is not; off = never
+    g_p4DdLeft = 5, g_p4DdBoxOn = true;
+    g_p4DdBox[0] = 9.0f, g_p4DdBox[1] = 19.0f, g_p4DdBox[2] = 11.0f, g_p4DdBox[3] = 21.0f;
+    g_p4Copy.p[1].obj = doorA;
+    P4DdCapture(job, worlds[1], 0);
+    assert(g_p4DdRec && !strcmp(g_p4DdWhy, "box") && g_p4DdNIds == 2);  // nothing differs: every path owner
+    g_p4DdRec = false;
+    goal[0] = 30.0f;
+    P4DdCapture(job, worlds[1], 0);
+    assert(!g_p4DdRec);
+    g_p4DdOn = false;
+    P4DdCapture(job, worlds[1], 2);
+    assert(!g_p4DdRec);
+    // a fault in the walk (a broken bucket pointer) is a "fault" state, never a crash
+    g_p4DdOn = true;
+    *(DWORD*)(Ps[1] + 0x4C) = 0x10;
+    P4DdCapture(job, worlds[1], 2);
+    assert(g_p4DdRec && g_p4DdC.state == -1);
+    g_p4DdRec = false, g_p4DdOn = false, g_p4DdBoxOn = false;
+    g_p4Live.valid = g_p4Copy.valid = false;
+    g_p4Live.nPaths = g_p4Copy.nPaths = 0;
+    ml->d = NULL, ml->n = 0, ml->valid = 0;
+    g_spDoorN = dn0;
+    g_spWorldSlot = slot0, g_spAcq = acq0, g_spRel = rel0;
+    printf("P4 door dump: stale clone +0x8F named, ids, unused ask, portals, mirror, cap, box mode, fault state\n");
+}
+
 // 0.35.21 (docs/94 §22.24, I-94-484): on PcSetup's world (provider registered, every cut audits every lot)
 // (a) the clone-run stop sites: ApplyLotUpdate names its lot and keeps the clone (P4LazyKeep), another world-level writer
 //     stops as before (rebuild); W6b names the clone footprint's lot (no all-lot rebase); W3 names its lot argument
@@ -9716,6 +9833,7 @@ int main() {
     TestP4();
     TestP4DeferStop();
     TestP4Obst();
+    TestP4DoorDump();
     TestP5();
     TestP5b();
     TestP5PreLock();
