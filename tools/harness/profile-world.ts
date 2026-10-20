@@ -31,7 +31,8 @@
 // y vs terrain) from the window start, into <tag>-f4b.json (f4b-report.ts) and <tag>-f4b.log; the stack samplers are skipped
 // (its terrain call runs on the sim thread).
 // --vres: callvirt inline-cache snapshots through the probe agent's /vcache every 60 s, union in <tag>-vres.json (docs/133,
-// tools/virtual-resolution-report.ts); the stack samplers are skipped (a snapshot holds the agent's script thread for seconds).
+// tools/virtual-resolution-report.ts); the stack samplers are skipped. --vres-dry N: the same with N methods per snapshot.
+// --no-samplers: skip the stack samplers without any other probe (docs/133 §5: the int3-only bisect job matches bp-vres).
 // --no-prof: no stutter profiler session (no <tag>-<secs>-* files). queue.ts sets it for [ProbeSnap] jobs: a second Frida
 // agent injecting while the int3 sampler storms the sim thread with breakpoints crashed the game in that agent's exception
 // path (docs/67 §7, bp-rare-winter-pond 2026-10-19).
@@ -51,8 +52,9 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, travel: { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, travel: { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
+if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
 if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const OUT = join(ROOT, 'probe-out', 'profile');
@@ -201,23 +203,44 @@ const watchDone = side(values.watchstalk, 'watch-stalk.js', 'watchstalk', values
 const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
 const f4bDone = side(values.f4b, 'f4b-reads.js', 'f4b');
 // --vres (docs/133): a callvirt inline-cache snapshot through the probe agent every 60 s from the window start, then a last one
-// that writes the union to <tag>-vres.json; nothing is hooked, so the cost is the agent's reads on its own thread
-const vresDone = values.vres ? (async () => {
+// that writes the union to <tag>-vres.json; nothing is hooked. --vres-dry N: the same, but each snapshot walks only N methods
+// (no call / target following; docs/133 §5 bisect). A snapshot is many short /vcache calls (one tick-aligned slice of <= 20 ms
+// each, 50 ms apart), so the agent's script thread is never held for long: bp-vres (2026-10-20) held it with one synchronous
+// call past game-alive's 60 s heartbeat limit, and the harness killed a running game.
+const vresDry = Number(values['vres-dry'] ?? 0), vresOn = values.vres || values['vres-dry'] !== undefined;
+const vresSnapshot = async (q: string) => {
+  let fails = 0, slowest = 0, r: any;
+  for (const t = Date.now(); !stopped;) {
+    const s0 = Date.now();
+    try { r = await get(`vcache?snap=1&budget=45&slice=20&wait=100${vresDry ? `&dry=${vresDry}` : ''}${q}`, 10000); fails = 0; }
+    catch (e: any) { if (++fails >= 2) throw new Error(`two slices in a row failed: ${e.message}`); continue; }
+    slowest = Math.max(slowest, Date.now() - s0);
+    if (r.done) return Object.assign(r, { slowest });
+    if (Date.now() - t > 60000) throw new Error(`not done after 60 s (agent budget is 45 s): ${r.methods} methods, ${r.queued} queued`);
+    await sleep(50);
+  }
+  return Object.assign(r ?? {}, { slowest });
+};
+const vresLine = (r: any) => `${r.ms} ms wall, ${r.workMs} ms work in ${r.slices} slices (${r.tickAligned} tick-aligned, slowest call ${r.slowest} ms), ${r.images} images, ${r.methods} methods walked, ${r.decoded} decoded, ${r.filled} filled caches, ${r.sites} sites, +${r.newPairs} pairs${r.partial ? ' (budget hit: partial)' : ''}${r.dry ? ` (dry ${r.dry})` : ''}`;
+const vresDone = vresOn ? (async () => {
   let fails = 0;
   for (let s = 60; s < secs - 20 && !stopped; s += 60) {
     await sleep(Math.max(0, at(s) - Date.now()));
     try {
-      const r = await get('vcache?snap=1&budget=30', 90000);
+      const r = await vresSnapshot('');
       fails = 0;
-      console.log(`${stamp()} [vres] snapshot ${r.snap}: ${r.ms} ms, ${r.images} images, ${r.decoded} methods decoded, ${r.filled} filled caches, ${r.sites} sites, +${r.newPairs} pairs${r.partial ? ' (budget hit: partial)' : ''}; ${Math.ceil((secs - s) / 60)} min left`);
+      console.log(`${stamp()} [vres] snapshot ${r.snap}: ${vresLine(r)}; ${Math.ceil((secs - s) / 60)} min left`);
     } catch (e: any) {
       console.log(`${stamp()} [vres] snapshot failed: ${e.message}`);
       if (++fails >= 2) { console.log(`${stamp()} FAIL: [vres] two snapshots in a row failed (fail-fast guard)`); break; }
     }
   }
   const out = `${pre}-vres.json`.replace(/\\/g, '/');
-  try { const r = await get(`vcache?snap=1&budget=30&out=${encodeURIComponent(out)}`, 120000); console.log(`${stamp()} [vres] last snapshot ${r.snap} (${r.ms} ms), wrote ${r.wrote}`); }
-  catch (e: any) { console.log(`${stamp()} FAIL: [vres] last snapshot / dump: ${e.message}`); }
+  try {
+    const r = await vresSnapshot('');
+    const w = await get(`vcache?out=${encodeURIComponent(out)}`, 30000);
+    console.log(`${stamp()} [vres] last snapshot ${r.snap}: ${vresLine(r)}; wrote ${w.wrote}`);
+  } catch (e: any) { console.log(`${stamp()} FAIL: [vres] last snapshot / dump: ${e.message}`); }
 })() : Promise.resolve();
 const abNames = values.ab ? values.ab.split(',') : [];
 const slices: { from: number; on: boolean }[] = [];
@@ -299,7 +322,7 @@ const run = (args: string[], file: string) => new Promise(r => {
   p.stdout.pipe(createWriteStream(file)); p.on('exit', r);
 });
 // none with --taskstall: two samplers suspending the sim thread deadlocked the probe agent (bp-detour, 2026-10-13)
-const window = abNames.length || values.taskstall || values.repro || values.inroom || values.watchstalk || values.livereads2 || values.f4b || values.vres ? 0 : Math.min(180, Math.floor(secs / 2) - 60); // 3 min each in a 10 min run; none in --ab mode
+const window = abNames.length || values.taskstall || values.repro || values.inroom || values.watchstalk || values.livereads2 || values.f4b || vresOn || values['no-samplers'] ? 0 : Math.min(180, Math.floor(secs / 2) - 60); // 3 min each in a 10 min run; none in --ab mode
 const mainSample = async (t: number) => {
   try {
     const r = await get(`threadstack?which=${values.mainstack}&frames=24`, 5000);
