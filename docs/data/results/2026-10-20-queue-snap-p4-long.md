@@ -14,3 +14,8 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
 | job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
 |---|---|---|---|---|---|---|---|---|
 | bp-snap-p4-long | 01:02 (09:02) | 21.7 | PASS | PASS: profile 20 min, seed 12345 (rng-compare.ts) | 0 | 2240.1/2029.8/1397.4 -> 2460.6/2359/1027.5 | asyncStarted +13682, asyncRefused +248, asyncCollected +13356, asyncDropped +5, asyncUs +84186741, asyncMaxUs +199882, asyncPumpUs +362664113, asyncPumpWaits +19392, asyncRefusedM1Pending +137, asyncSkipped +321, asyncBackoffs +6014, asyncQueueFull +11, asyncQueueMax +7 | G4 sign-off: snap-p4 with a 20 min profile so one run per world reaches >= 10k compares (BP ~570/min, IP ~250/min: IP may need 2 runs). docs/94 §21 P4 part B, shadow only (0.29.0, counters v51). DO NOT RUN before the private pools build (docs/94 §16.6, pools.cpp by a separate agent) is merged and this asi rebuilt with it: without it the replay consumer and the clone run share the game's unlocked p |
+
+## 2026-10-20T01:55 UTC, build 36a32f5, jobs bp-snap-p4-long, ip-snap-p4-long
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
