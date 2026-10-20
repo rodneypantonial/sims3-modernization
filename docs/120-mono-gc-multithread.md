@@ -162,3 +162,59 @@ Open claims are in docs/51 §141 (I-120-1 to I-120-6).
 3. **F1 (docs/122 §12.5): confirmed statically, not reproducible in this host.** Bytes of `0xD8A830`/`0xD8A8E0`: `[0x11EE5A4]` is a cursor into one chain of preallocated call records (node: `+0` next, `+4` prev, `+8` record `0x150`, `+0xC` buffer `0x28`; sentinel `0x11944C8`, tail `[0x11944CC]`, nodes from the pool at `0x11944D0`). Entry takes the record at the cursor and moves it forward; exit moves it back one (`0xD8A9A5`). Interleaved on two threads (A in, B in, A out, A in) the cursor hands B's live record to A: **two interpreters on one record** = crash, as docs/122 said (I-120-17, mechanism verified from bytes; live proof needs EA's binder table in the host). **F1 design (unchanged in intent, now concrete):** a detour at `0xD8A8E0` (5 bytes `8B 44 24 18 53`, no relative operand) that sends only the worker to a host copy of the two functions on a worker-private chain (own sentinel and cursor, nodes from the CRT, the two record buffers from `GC_malloc_uncollectable` so they stay roots and go through the P3 lock), same record fill, `0xE85040`, `0xE53EB0`, clear and step back; the sim thread keeps the game's code. A host prototype of this path was written and removed again because nothing in the host calls `0xD8A8E0`; it belongs in ts3native with `[Verify]`'s shared stub (docs/122 §12.4) and a two-thread selftest on a fake chain.
 
 **Next (G-A2):** find the shared state behind the `0xE5444D` fault: run job A with a watch on the worker's state `+0x13C` and on `[0x11EE508]`, and with P3's arena trio counters per thread; then repeat jobs A and B (`selftest ... m5concurrent`) until both pass three times. Then register EA's binder table in the host (or call `0xD8A8E0` with a recorded argument set) for a live F1 proof.
+
+
+## 9. The `0xE5444D` cause, the arena pool fix and F1 live (2026-10-20, G-A2)
+
+Host runs only (`native/monohost` selftest on the `game-copy/monohost` exe copy), capstone reads of the exe bytes, no game, no Steam. Ledger docs/51 §157 (I-120-15 verified, I-120-16 closed, I-120-17 live, I-120-1 answered live, new I-120-18 to I-120-22).
+
+### 9.1 Cause: one chunk in two states, from a double release in EA's frame arena
+
+The interpreter's frame memory (locals, arguments, eval stack of each frame) is bump-allocated from a chain of 0x7FC-byte chunks per interpreter state (state `+0x13C` = current chunk; chunk `+0` top, `+4` end, `+8` previous chunk, data from `+0xC`). Chunks come from one process-wide pool `[0x11EE508]` (circular list of nodes: `+0` prev, `+4` next, `+8` chunk) and go back to it when a frame exit pops a chunk to its data start (`0xD71A20`) or when a state is freed (`0xD71B70`, release all) [verified bytes]. The inline bump (`0xE563B2`-`0xE563D1`) and the inline pop (`0xE54437`-`0xE54451`, `0xE59800`-`0xE59811`) touch only the state's own chunk; the pool is only touched by `0xD71900`/`0xD71A20`/`0xD71B70` (P3-locked) and the shutdown path `0xD80AF3` [verified, operand scan of the whole `.text`].
+
+- **Bug [verified bytes]:** `0xD71B70` pushes every chunk of the chain back to the pool but never clears `+0x13C`. A finished task state is freed twice by EA's own flow: the interpreter frees it when the task ends (`0xE59FD0` -> `0xE52DD0`, sites `0xE5A4FD`/`0xE5A53E`/`0xE5A589`/`0xE5A5A4`) and `ScriptHost_RunTask` frees it again (`0xD7F166` -> `0xE53E80` -> `0xE52DD0`) [verified callers]. Normally the chain is already empty by then (every frame popped), so the second call does nothing. A task that ends with a managed exception leaves frames on the chain; the first free pools the chunk, the second pools it again.
+- **Seen in the host [verified, arena call trace]:** M1.5's `SleepInCctor` task (yield refused in a `.cctor`, `TypeInitializationException` out of the task) took chunk C, then two release-all calls on the same state both found C on the chain: the pool held C twice from then on (pool walk: 65 nodes, 1 duplicate, after M1.5; 0 before). In job A the main thread's invocation took C and the worker's took the next node, C again; both bumped frames into the same chunk. The worker's frame exit then found its chain emptied by the other state's pop (fault at `0xE5444D`, `+0x13C` = 0), or its locals were overwritten (the "job ends in 8-19 us with result 0" runs). Job B's corrupt sums and exceptions in docs/120 §8 are the same shared chunk.
+- **Not a missing TLS move [verified]:** operand census of the interpreter core `0xE52000`-`0xE5A700`: the only written absolute globals are the TLS key `[0x11F4160]` (init), `[0x11F4164]` (init/shutdown), the runtime-method hash `[0x11F4168]` (created under `0x11F4130`) and P4's `[0x11F4170]`/`[0x11F416C]`; reads are init-time flags (`[0x11F4148]`, `[0x11F414C]`, `[0x11F4154]`) and `mono_defaults` class pointers (`0x1220E68`-`0x1220EE4`). No other `0x11F4170`/`0x11F416C` reference exists in the exe. This matches docs/56 §2; the arena pool is the only shared mutable state the frame path uses, and P3 already locks its three functions. docs/56's other shared items stay as they were (thunk hash `[0x11F4128]` covered by the warm-up rule, `0xE50F90` typed descriptors, call-record cursor = F1).
+- **In the game [inferred]:** the same double release happens whenever a script task ends with an exception while frames are on its chain. With one thread the duplicate bites only when two states are live at once (a native-to-managed call nested inside a script call takes the second copy); with the M5 worker two live states are the normal case. How often game tasks end that way is unmeasured (I-120-22).
+
+### 9.2 Fix (`[MonoThread] ArenaFix=1`, default 1, active only with `GcLock=1`)
+
+In `monothread-m5.cpp`, chained into P3's trampoline slots, so it runs on both gate paths (with or without the lock):
+
+| Part | Where | What |
+|---|---|---|
+| clear after release-all | `0xD71B70` slot | run the original, then `state+0x13C = 0`; counts calls that found a non-empty chain (`arenaRelNonEmpty`) |
+| dedupe at install | P3 install (sim thread, tick boundary) | walk the pool once, unlink later nodes whose chunk is already listed |
+| heal before grow | `0xD71900` slot | while the pool head's chunk is in use (top != data start; every release path resets top [verified bytes]), unlink that node; counts `arenaDropped` |
+
+The heal covers a duplicate created before install whose other copy is live in a suspended task. Counters: `ts3native_mtprobe` v2 (`arenaRelNonEmpty` +0x6C, `arenaDropped` +0x70, docs/registry.md). Selftest `TestMonoThreadM5`: fake pool A B A C B -> dedupe drops 2; A and B in use -> heal drops both; release-all wrapper clears `+0x13C` and a second free is harmless.
+
+### 9.3 Host results (monohost selftest, 33 checks, default run)
+
+| Check | Result | Tag |
+|---|---|---|
+| `M5-arena-dedupe` | 1 duplicate before install (M1.5's task), 1 node dropped, 0 after | verified (run x10) |
+| `M5-arena-release` | a second exception task after install (`SleepInCctor2`): release-all of a non-empty chain 1, 0 duplicates after | verified (run x10) |
+| `M5-concurrent-noalloc` (job A) | 5 rounds of `MinLoop(400000)` on the worker while the main thread loops `MinLoop(5000)`: 0 wrong results either side, ~410-460 main passes, shortest worker run 55-72 ms (was 8-19 us or a fault) | verified (run x10) |
+| `M5-concurrent-alloc` (job B, I-120-15) | 400-node graph only on the worker's frame intact over 3,000 rounds while the main thread allocates and collects: ~800 collections, ~755 of them run by the main thread, P2 stacks pushed = collections (each main-run collection pushes the worker's suspended stack) | verified (run x10) |
+| `M5-n2m-private` (F1, §9.4) | 5 rounds through `0xD8A8E0` on both threads: 0 wrong results, ~430 main entries on the game's chain, 5 worker entries on private records, cursor balanced | verified (run x4) |
+| `M5-stop` | worker stops, 0 pool duplicates, 12 jobs | verified (run x10) |
+| negative control `MONOHOST_ARENAFIX=0` | dedupe/release FAIL; job A: worker runs of 8 us (1 run) or the `0xE5444D` fault (1 run) | verified (run x2) |
+
+Runs: 6 before the F1 job was added (32/32) and 4 of the final build (33/33), exit 0, ~10 s each; 3 more F1 runs passed every check except a wrong cursor expectation in the test itself (fixed: the idle cursor is the first free node, not the sentinel). `selftest <hostdata> m5concurrent` is no longer needed: the concurrent jobs are in the default run.
+
+### 9.4 F1 live: the hazard and the private records (`[MonoThread] N2mPrivate=1`, default 1, with `GcLock=1`)
+
+**Host setup:** a host internal call `MonoHostTest.HostTest::N2mMinLoop` enters the interpreter the way EA's binder bodies do: `0xD8A8E0(RuntimeMethod of MinLoop, this, stackval args, stackval ret, &exc, this thread's ThreadContext)` (signature read from the bytes: args at `+4`..`+0x18`, cdecl, no return value [verified]). The cursor `[0x11EE5A4]` starts at the sentinel `0x11944C8` as `0xD9A520` sets it in the game (sentinel and node allocator `0x11944D0` are initialised in the image's data [verified bytes]).
+
+- **Hazard [verified, run x4]:** with `MONOHOST_F1=0` (game code on both threads) the first round faults (`0xE53F4D`, `0xE584B1`, `0xD8A95B`, `0xE54406`) and the main thread's calls return corrupt exceptions (`System.AppDomainSetup` thrown). Both threads ran on records handed out by one cursor.
+- **Fix [verified, run x7]:** a 5-byte detour at `0xD8A8E0` (`8B 44 24 18 53`, no relative operand) compares the thread id with the worker's (`fs:[0x24]`); the worker runs the same body on a private stack of records (32 levels, 0x150 record + 0x28 buffer from `GC_malloc_uncollectable`, so they are roots and their allocation goes through the P3 lock): same fill, `0xE85040`, `0xE53EB0`, exception out, buffer and record cleared, buffer link restored. A full private stack or a failed allocation returns to the game's path and counts `n2mOverflow` (tripwire). The sim thread runs the game's code unchanged. Counters `n2mReady`, `n2mWorker`, `n2mMaxDepth`, `n2mOverflow` (v2, +0x74..+0x80). Selftest: fake exec nests 2 deep (distinct records, field fill, exception out, cleared after), overflow refused.
+- **Install order:** `[Verify]`'s `nativeToManaged` stub owns `0xD8A8E0` when it is on; F1 installs at the first Simulate tick and finds changed bytes, so it skips with a log line. Running both needs F1 to chain into `[Verify]`'s stub (docs/122 §12.4) — not built.
+
+### 9.5 Verdicts and next
+
+1. **I-120-16 closed:** the shared state behind `0xE5444D` is EA's frame arena pool, poisoned by a double release; with `ArenaFix=1` two threads interpret at once with and without allocation, 10 of 10 runs clean.
+2. **I-120-15 verified:** collections run by the main thread while the worker is inside managed code push the worker's stack, and a graph held only there survives ~755 of them per run.
+3. **I-120-1 answered live** (job `bp-mt-p1`, ts3native 0.35.20, `[MonoThread] Enabled=1 Mode=0`): first-tick log "sim thread 32704 already registered (main 18852)", counters `mtReady` 7, `mtSimTid` 32704, `mtThreads` 1, `mtSimRegistered` 0. Boehm's table holds the **sim thread** (`GC_init` ran there), not the main thread, and it is the only registered thread: P1 has nothing to add for the sim thread, and P2/stop-the-world see exactly the sim thread plus the worker in Mode=1 [verified live]. This matches the host setup, where the host's main thread plays the sim thread and is table index 0.
+4. **I-120-17 live:** the F1 hazard crashes in the host; `N2mPrivate=1` fixes it for the worker.
+5. **Next (M5 -> M6):** the ts3fixes `MtProbe` job + Verify mode in game; F1 chained with `[Verify]`; measure how often game tasks end with a non-empty chain (`arenaRelNonEmpty` per hour, I-120-22) — if often, `ArenaFix` is worth having without the worker too (a separate single-thread switch).

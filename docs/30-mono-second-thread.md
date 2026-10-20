@@ -299,6 +299,8 @@ Install time: P3 and P4 go in at the first `MonoScriptHost_Simulate` tick, after
 - **Conflicts:** `node tools/hook-sites.ts --check`: 476 addresses, 0 missing from docs/68 (rows updated: P3/P4 built, worker calls, conflict 4 note).
 - **Not done:** a run inside `native/monohost` (two threads in the real interpreter with a forced collection, docs/120 §6 d). The host is being extended for M1.2-M1.3 by another lane; a harness there needs the real `GC_new_thread`/stop-the-world on a mapped image and is the next offline step.
 
+**Update 2026-10-20 (docs/120 §9):** two more keys, both default 1 and active only with `GcLock=1`: `ArenaFix` (EA frame arena pool: clear `+0x13C` after release-all `0xD71B70`, dedupe the pool at install, drop in-use chunks before a grow `0xD71900`; the cause of the `0xE5444D` fault) and `N2mPrivate` (F1: worker-private call records at `0xD8A8E0`). Counters `ts3native_mtprobe` v2. monohost now runs both threads interpreting at once in the default selftest (33/33).
+
 ### 14.3 Risks (in-game checks in docs/51 §148)
 
 1. **Return-address swap:** a `longjmp` or SEH unwind out of a locked GC function would leave the lock held and the shadow stack off by one. The 17 entries call no managed code except the `GC_apply_to_each_object` callback (S3MM) and the arena functions' GC calls [inferred]; `lockOverflow`/`lockMaxDepth` show a leak (I-120-8).
