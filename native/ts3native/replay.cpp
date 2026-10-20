@@ -1258,18 +1258,28 @@ static u64 RpLotHash(const u8* node, DWORD* ents, DWORD* perQ = NULL) {  // perQ
     } __except (EXCEPTION_EXECUTE_HANDLER) { h = 0; }
     return h;
 }
+// signature mix (0.35.20, docs/94 §22.23): two 32-bit lanes, one multiply each per DWORD. RpMix's byte-wise 64-bit FNV cost
+// ~13 ns per DWORD on x86 (4 64-bit multiplies): 82 BP lots x ~70 DWORDs = 72-325 us per cut by portal count (bench), the
+// largest steady share of the cut. Each lane step is a bijection of the lane for a fixed input, so a change of one input
+// DWORD always changes both lanes; only the sim's mirror compares these values (no stored or cross-thread hash)
+static inline u64 RpSigMix(u64 h, DWORD v) {
+    DWORD a = (DWORD)h, b = (DWORD)(h >> 32);
+    a = (a ^ v) * 0x01000193u;
+    b = _rotl(b + v * 0x85EBCA6Bu, 13) * 5u + 0xE6546B64u;
+    return ((u64)b << 32) | a;
+}
 // lot signature (sim mirror): what forces a rebase. Node, built byte, level base, Q pointers, transforms, portals, lists.
 static u64 RpSig(const u8* node) {
-    u64 h = RpMix(0xCBF29CE484222325ull, (DWORD)(uintptr_t)node);
+    u64 h = RpSigMix(0xCBF29CE484222325ull, (DWORD)(uintptr_t)node);
     __try {
         const u8* g = node + 0x10;
-        h = RpMix(RpMix(h, g[0x8C]), RpD(g + 0x40));
-        for (DWORD o = 0xA0; o < 0x120; o += 4) h = RpMix(h, RpD(g + o));
+        h = RpSigMix(RpSigMix(h, g[0x8C]), RpD(g + 0x40));
+        for (DWORD o = 0xA0; o < 0x120; o += 4) h = RpSigMix(h, RpD(g + o));
         for (DWORD v = 0x44; v <= 0x74; v += 0x10) {
             const u8* b = RpP(g + v);
             const u8* e = RpP(g + v + 4);
-            h = RpMix(h, (DWORD)(e - b));
-            if (v == 0x44 || v == 0x74) for (const u8* p = b; p && p < e && p < b + 4 * 4096; p += 4) h = RpMix(h, RpD(p));
+            h = RpSigMix(h, (DWORD)(e - b));
+            if (v == 0x44 || v == 0x74) for (const u8* p = b; p && p < e && p < b + 4 * 4096; p += 4) h = RpSigMix(h, RpD(p));
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) { h = 0; }
     return h;
@@ -1280,7 +1290,7 @@ static u64 RpQSig(const u8* node) {  // 0.35.5: the Q vector +0x74 alone (what a
     __try {
         const u8* b = RpP(node + 0x10 + 0x74);
         const u8* e = RpP(node + 0x10 + 0x78);
-        for (const u8* p = b; p && p < e && p < b + 64; p += 4) h = RpMix(h, RpD(p));
+        for (const u8* p = b; p && p < e && p < b + 64; p += 4) h = RpSigMix(h, RpD(p));
     } __except (EXCEPTION_EXECUTE_HANDLER) { h = 0; }
     return h;
 }
@@ -1801,6 +1811,40 @@ static void RpRebaseSplit(int full, int shells, bool mapWork, LONG us) {
 // forces and records wait for the next cut
 static volatile bool g_rpCutDeferred;  // the last cut was deferred (sim; PcCutFn reads it right after)
 static LONG g_rpCutDeferN;
+// 0.35.20 (docs/94 §22.23): the cut's own split, logged every 5 min (the "lots (replay)" share of the snap cut split). Each
+// step's time runs from the previous mark; log only, no counters (sim thread)
+enum { RC_PRE, RC_LIVE, RC_NOQ, RC_SIG, RC_EPOCH, RC_REBASE, RC_DEFER, RC_EXN, RC_SYNC, RC_AUDIT, RC_N };
+static const char* const kRcName[RC_N] = {"pre", "live lots", "records/noq", "signatures", "epoch builds", "rebases", "deferred",
+                                          "ex nodes", "sync", "audit"};
+static LONGLONG g_rcTicks[RC_N], g_rcT;
+static LONG g_rcN[RC_N], g_rcCuts, g_rcQuiet, g_rcLots;
+static ULONGLONG g_rcAt;
+static void RcMark(int step, bool count = true) {
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    g_rcTicks[step] += t.QuadPart - g_rcT, g_rcN[step] += count;
+    g_rcT = t.QuadPart;
+}
+static void RcLog() {
+    const ULONGLONG now = GetTickCount64();
+    if (!g_rcAt) g_rcAt = now;
+    if (now - g_rcAt < 300000) return;
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    const double ms = (double)(now - g_rcAt);
+    char line[640];
+    int at = _snprintf_s(line, sizeof(line), _TRUNCATE, "snap replay cut split, last %.0f s, %ld cuts (%ld quiet: no record since the last cut), %.1f lots/cut:",
+                         ms / 1000, g_rcCuts, g_rcQuiet, g_rcCuts ? (double)g_rcLots / g_rcCuts : 0.0);
+    for (int i = 0; i < RC_N && at > 0; i++) {
+        const int w = _snprintf_s(line + at, sizeof(line) - at, _TRUNCATE, "%s %s %ld %.2f ms/s", i ? "," : "", kRcName[i], g_rcN[i],
+                                  g_rcTicks[i] * 1000.0 / f.QuadPart / ms * 1000.0);
+        at = w < 0 ? -1 : at + w;
+    }
+    Log("%s", line);
+    memset(g_rcTicks, 0, sizeof(g_rcTicks)), memset(g_rcN, 0, sizeof(g_rcN));
+    g_rcCuts = g_rcQuiet = g_rcLots = 0;
+    g_rcAt = now;
+}
 static void RpCutBody(const u8* world);
 // 0.35.13 (docs/94 §22.16, I-94-465): the set is taken only where pool work happens (RpEpoch tries it, the rebase tries it);
 // a cut with nothing to rebase (most cuts) publishes its records, SYNC and AUDIT while a P4 run owns the set, so P4's cut is
@@ -1810,7 +1854,12 @@ static void RpCut(const u8* world) {
     if (!g_rpOn) return;
     const LONG me = (LONG)GetCurrentThreadId();
     const bool nested = g_rpOpTid == me;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    g_rcT = t0.QuadPart;
+    g_rcCuts++, g_rcQuiet += g_rpHead == g_rpPub;
     __try { RpCutBody(world); } __finally { if (!nested && g_rpOpTid == me) RpOpLeave(0); }  // a fault unwinding through here must not keep the set
+    RcLog();
 }
 static void RpCutBody(const u8* world) {
     Ts3nCounters& k = ts3native_counters;
@@ -1830,11 +1879,22 @@ static void RpCutBody(const u8* world) {
     // a rebuild waits while the last EPOCH is not applied yet: each clone is ~40 MB on BP, and 0.32.4 had up to three
     // alive (126 MB of 128) when the consumer lagged behind rebuilds (0.32.8)
     if (g_rpNeedEpoch && g_rpHave && world == g_rpWorld && (LONG)(g_rpEpochAt - g_rpTail) > 0) goto publish;
-    if (!g_rpHave || g_rpNeedEpoch || world != g_rpWorld) { if (!g_rpNeedEpoch) g_rpEpochWhy = __LINE__; RpEpoch(world); goto publish; }
+    if (!g_rpHave || g_rpNeedEpoch || world != g_rpWorld) {
+        if (!g_rpNeedEpoch) g_rpEpochWhy = __LINE__;
+        RcMark(RC_PRE);
+        RpEpoch(world);
+        RcMark(RC_EPOCH);
+        goto publish;
+    }
+// a rebuild in the cut: the time so far goes to `step`, the build to RC_EPOCH
+#define RC_REBUILD(step) { RcMark(step); RP_REBUILD(world); RcMark(RC_EPOCH); goto publish; }
     {
+        RcMark(RC_PRE);
         const u8* P = RpP(world + 0x95C);
         const int n = RpLiveLots(P, g_rpLive, kRpMaxLots);
+        RcMark(RC_LIVE);
         if (n < 0) { RP_NEED_EPOCH(); return; }
+        g_rcLots += n;
         u64 force[64];
         static u64 unk[256];
         int nForce, nUnk;
@@ -1854,8 +1914,8 @@ static void RpCutBody(const u8* world) {
         memcpy(badQ, g_rpBadQ, nBad * 4);
         g_rpNForce = 0, g_rpForceAll = 0, g_rpNShellF = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNBadQ = 0;
         InterlockedExchange(&g_rpRingLock, 0);
-        if (unkAll) { RP_REBUILD(world); goto publish; }  // too many keys touched on unknown Qs: rebuild
-        if (!RpNoQCut(P)) { RP_REBUILD(world); goto publish; }  // Q-less nodes first: a batch below re-chains the map to live order
+        if (unkAll) RC_REBUILD(RC_NOQ)  // too many keys touched on unknown Qs: rebuild
+        if (!RpNoQCut(P)) RC_REBUILD(RC_NOQ)  // Q-less nodes first: a batch below re-chains the map to live order
         // an insert the copy refused on a lot the clone holds: rebuild now (that lot is left out), before this cut's SYNC/audit
         bool badIn = false;
         for (int i = 0; i < n && nBad && !badIn; i++) {
@@ -1866,7 +1926,8 @@ static void RpCutBody(const u8* world) {
                     for (int b = 0; b < nBad; b++) badIn |= RpD(qp) == badQ[b];
             } __except (EXCEPTION_EXECUTE_HANDLER) { badIn = true; }
         }
-        if (badIn) { RP_REBUILD(world); goto publish; }
+        if (badIn) RC_REBUILD(RC_NOQ)
+        RcMark(RC_NOQ);
         static RpLiveLot set[kRpMaxLots], shl[kRpMaxLots];
         static u64 gone[kRpMaxLots];
         int ns = 0, ng = 0, nsh = 0;
@@ -1876,9 +1937,14 @@ static void RpCutBody(const u8* world) {
         LONG why0[sizeof(k.rpRebaseWhy) / sizeof(LONG)];
         memcpy(why0, k.rpRebaseWhy, sizeof(why0));
         const LONG qsame0 = k.rpRebaseQSame;
+        // 0.35.20 (docs/94 §22.23): the mirror is the live table in its last order; while that order holds (the usual cut) each
+        // lot finds its mirror by index and no lot is gone (both were linear searches per lot)
+        bool inPlace = n == g_rpNMir;
         for (int i = 0; i < n; i++) {
+            const bool at = i < g_rpNMir && g_rpMir[i].key == g_rpLive[i].key;
+            inPlace &= at;
             if (g_rpNEx && RpIsEx(g_rpLive[i].key)) { nExLive++; continue; }
-            const RpMirror* m = RpMirrorFind(g_rpLive[i].key);
+            const RpMirror* m = at ? &g_rpMir[i] : RpMirrorFind(g_rpLive[i].key);
             bool f = all;
             for (int j = 0; !f && j < nForce; j++) f = force[j] == g_rpLive[i].key;
             int why = 0;  // rpRebaseWhy (0.35.5): forced (by a write or a soft resync), signature, new
@@ -1887,22 +1953,22 @@ static void RpCutBody(const u8* world) {
                 for (int j = 0; j < nSoftP; j++) if (softP[j] == g_rpLive[i].key) why = 1;
             } else if (!m) f = true, why = 3;
             else {
-                const bool qsame = m->qsig == RpQSig(g_rpLive[i].node);
                 for (int j = 0; !f && j < nShellF; j++) f = shellF[j] == g_rpLive[i].key;
-                if (!f && m->sig != RpSig(g_rpLive[i].node)) {
-                    f = true, why = 2;
-                    if (qsame) k.rpRebaseQSame++;
-                }
-                sh = f && qsame;
+                const bool sig = !f && m->sig != RpSig(g_rpLive[i].node);
+                if (sig) f = true, why = 2;
+                const bool qsame = f && m->qsig == RpQSig(g_rpLive[i].node);  // only a rebase reads it (0.35.20)
+                if (sig && qsame) k.rpRebaseQSame++;
+                sh = qsame;
             }
             if (f && sh) shl[nsh++] = g_rpLive[i], k.rpRebaseWhy[why]++;
             else if (f) set[ns++] = g_rpLive[i], k.rpRebaseWhy[why]++;
         }
-        for (int i = 0; i < g_rpNMir; i++) {
+        for (int i = 0; i < g_rpNMir && !inPlace; i++) {
             int j = 0;
             while (j < n && g_rpLive[j].key != g_rpMir[i].key) j++;
             if (j == n) gone[ng++] = g_rpMir[i].key, k.rpRebaseWhy[3]++;
         }
+        RcMark(RC_SIG);
         // 0.35.12 (docs/94 §22.15, I-94-459): one LOTS batch in flight. Each batch carries the whole live map order (BP: 126k
         // nodes, 2.5 MB) and costs the consumer a whole-map resync under +0x918; with the consumer behind (BP 0.35.9: lag 7131
         // records, 179 batches) the queued batches held the replay memory to ReplayCapMB. While the last batch is not applied
@@ -1938,6 +2004,7 @@ static void RpCutBody(const u8* world) {
             } else if (++g_rpLotsWait <= 8 || (g_rpLotsWait & 1023) == 0)
                 Log("snap replay: rebase of %d lot(s) waits for the batch in flight (%ld cuts so far; consumer lag %lu records)", ns + ng + nsh,
                     g_rpLotsWait, g_rpHead - g_rpTail);
+            RcMark(RC_DEFER);
             goto publish;
         }
         if (need) {
@@ -1956,8 +2023,9 @@ static void RpCutBody(const u8* world) {
             }
             if (b) RpPush(RP_LOTS, 0, 0, 0, b), g_rpLotsAt = g_rpHead, g_rpLotsPend = true;
             RpOpLeave(op);
-            if (!b) { RpTabFree(exLive); RP_REBUILD(world); goto publish; }
+            if (!b) { RpTabFree(exLive); RC_REBUILD(RC_REBASE) }
             k.rpRebaseLots += ns + ng + nsh;
+            RcMark(RC_REBASE);
         }
         const u8* M = RpP(P + 0x24);
         DWORD exNodes = 0;  // map entries of the left-out lots (the clone does not hold them)
@@ -1970,9 +2038,11 @@ static void RpCutBody(const u8* world) {
                         if (RpP(nd + 8) && RpTabFind(exLive, RpD(RpP(nd + 8) + 0xC))) exNodes++;
             } __except (EXCEPTION_EXECUTE_HANDLER) { RP_NEED_EPOCH(); }
         }
+        RcMark(RC_EXN, exLive.used != 0);
         RpTabFree(exLive);
         RpSyncRec* sy = (RpSyncRec*)RpAlloc(sizeof(RpSyncRec));
         if (sy) { sy->mapN = RpD(M + 8), sy->mapCount = RpD(M + 0xC) - exNodes, sy->lots = (DWORD)(n - nExLive); RpPush(RP_SYNC, 0, 0, 0, sy); }
+        RcMark(RC_SYNC);
         if (g_rpAuditEvery && (k.spCuts + 1) % (LONG)g_rpAuditEvery == 0 && n > 0) {
             LARGE_INTEGER t0;
             QueryPerformanceCounter(&t0);
@@ -1996,9 +2066,12 @@ static void RpCutBody(const u8* world) {
             const LONG us = UsSince(t0);
             k.rpAuditUs += us;
             Max(&k.rpAuditMaxUs, us);
+            RcMark(RC_AUDIT);
         }
     }
+#undef RC_REBUILD
 publish:
+    RcMark(RC_SYNC, false);  // the publish itself
     {
         const DWORD depth = g_rpHead - g_rpTail;
         Max(&k.rpRingMax, (LONG)depth);

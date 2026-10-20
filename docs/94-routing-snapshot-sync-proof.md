@@ -3568,3 +3568,36 @@ What to read:
 - `node tools/harness/wait-ab.ts <row tag>` (A/B only): the waits per side.
 
 **Effort (hours, Claude):** audit ~1.2, code and test ~0.4, selftest runs and queues ~0.4, docs ~0.3: **~2.3 h**. Left: the runs (~25-30 min per BP + IP pair, five pairs; the A/B on a clean night).
+
+### 22.23 Where the replay's cut cost goes, and the signature scan (0.35.20, no counter change)
+
+Rodney: "little progress on cut cost". Stage 1 (PLAN.md "Snapshot cost goal") is cut + sim <= 5 ms/s per world. 0.35.17 BP `snap-p4-long-0303` (the last clean run; later runs share the workstation, timing unreliable): sim cost 1.8 ms/s, cut 9.2-9.3 ms/s, of which "lots (replay)" 6.7-6.8 ms/s, while the rebase log shows only 0.1-1.3 ms/s.
+
+**22.23.1 Breakdown from the 0303 log and counters [verified from the log; per-step split inferred until the 0.35.20 line runs].** Whole run (`native.json` after - before, 12,335 cuts): `spCutUs` 7.96 s, of it `rpEpochUs` 2.76 s (35%, 15 clone builds of 150-219 ms) and `rpRebaseUs` 0.51 s (6%). The 15 builds equal `snPcDiscard` 15: every one in steady play was asked by `p4clone.cpp` `PcRelease` on `P4REL_DISCARD` (log "asked by p4clone.cpp:954"), i.e. a P4 clone run stopped lazily (8 logged "RoutingWorld_ApplyLotUpdate in a clone run", 2 "quadtree deferral on clone Q") and the whole clone was thrown away. Per 5-min window: window 1 lots 6.69 = builds ~3.8 (7, incl. 2 at load) + shells 0.12 + rest ~2.7 ms/s; window 2 lots 6.82 = builds 1.97 (3) + rebases 1.22 (2 force-all batches after a W6b "write with no lot") + shells 0.07 + rest ~3.6 ms/s. The rest, ~0.6-0.7 ms per cut at ~17 cuts/s, is the per-cut scan.
+
+**22.23.2 Per-cut steps of `RpCutBody` (replay.cpp), cost and what they need.**
+
+| step | cost per cut (BP, 82 lots) | must run per cut? |
+|---|---|---|
+| cap / epoch checks, `PlMoved` | < 1 us [inferred] | yes (cheap) |
+| `RpLiveLots` (lot table walk) | few us [inferred] | yes: the live table is the input of everything below |
+| ring-lock copy of forces / shells / unknown / bad Qs, `RpNoQCut` | ~1 us + one bucket walk per noted Q-less key (~1 record/cut) [inferred] | event-driven already (writer notes) |
+| bad-Q scan of every lot's Q list | only when `nBad` > 0 | event-driven already |
+| `RpExQs` + exNodes whole-map walk (lead b) | 0: `rpExclLots` 0 on BP and IP, `exLive` empty, the walk never runs [verified, counters] | left as is; cache it if a run ever leaves lots out |
+| signatures: `RpSig` + `RpQSig` per lot (lead a) | **72-325 us** by portal count (bench, this machine, RpMix byte-wise 64-bit FNV ~13 ns per DWORD) [verified bench; the share of the live residual is I-94-483] | yes: it is the only catch for node changes no hook sees (BP 0303: 58 rebases `why` = signature, all Q-same) |
+| `RpMirrorFind` + "gone" search (linear per lot) | ~5-10 us [inferred] | no: the mirror keeps the live order |
+| deferred-cut bookkeeping | ~1 us | only on a wait |
+| rebase (`RpMirrorSet` + `RpRebase` + lot keys) | 0.07-1.22 ms/s in the log | event-driven (forces, signatures) |
+| epoch build (`RpEpoch`) | 150-219 ms each, 15 per run | only on discard / divergence: the largest single item (22.23.4) |
+| SYNC record, publish | ~1-2 us | yes (consumer check) |
+| AUDIT hashing (`ReplayAuditEvery` 4, 2 lots) | 1.23 ms per audit cut | excluded from the cut cost via `rpAuditUs` [verified snap.cpp `SpCut`]; it is still sim time: 7.2 s in the BP run (lead d). Audit-only; production runs should set `ReplayAuditEvery=0` |
+
+**22.23.3 Changes (0.35.20).** (1) `RpSig` / `RpQSig` use `RpSigMix`: two 32-bit lanes, one multiply each per DWORD. Each lane step is a bijection of the lane for a fixed input, so one changed input DWORD always changes the signature; only the sim's mirror compares these values. Bench (82 lots, 16 / 64 / 256 portals; 119 lots, 64): old 72 / 111 / 306 / 167 us warm (91 / 131 / 325 / 200 cold), new 17 / 27 / 61 / 35 warm (34 / 42 / 84 / 60 cold). (2) `RpQSig` only for a lot that rebases (it was computed for every lot every cut; same classification). (3) The mirror is found by index while the live order equals the mirror's (the usual cut); the "gone" search runs only when it does not. (4) A 5-min log line splits the cut: `snap replay cut split, last N s, C cuts (Q quiet: no record since the last cut), L lots/cut: pre, live lots, records/noq, signatures, epoch builds, rebases, deferred, ex nodes, sync, audit` (count and ms/s each; log only, no counters). Selftest `TestReplaySigMix`: 20,000 random node mutations (transforms, built byte, level, portals, Q pointers, vector lengths, plus fields outside the signature): the 0.35.19 signature and the new one agree on "changed" every time (10,917 changed, 9,083 not); 20 hook-less node changes (transform or portal) rebase their lot at the next cut with every-cut audits of all lots equal; the existing random replay runs (lot adds / removes: the not-in-place path) pass unchanged.
+
+**Expected:** BP -1 to -4 ms/s of the ~3.6 ms/s per-cut rest (the portal count per lot is unknown; the new line gives it), so BP cut ~9.3 -> ~6-8 ms/s. That alone does not reach stage 1.
+
+**22.23.4 What remains for stage 1 (not changed here).** (a) P4 discard rebuilds: BP 2.76 s per run (~3.7 ms/s of the ~12-min run, inferred from ~17 cuts/s; about 35% of all cut time). A lazy stop is raised at `SnEnter` before the world-level writer runs, and every clone write before it went through a writer leaf that marks its lot worker-dirty, so a lazy stop may be releasable like a normal dirty release (force those lots) instead of a whole rebuild; the open question is whether the game function that called the stopped writer left half-done writes in clone memory outside those leaves (I-94-484). Or refuse such runs at acquire. P4 lane. (b) Force-all rebases after a W6b "write with no lot" cost a whole-clone rebase (~180 ms each, BP window 2: 1.22 ms/s): a W6b with its lot named would be a shell or one-lot rebase. (c) Cut sharing: 66% of cuts carry no grid / bnm change (split "same" counts); whether the replay part also had no record is now counted ("quiet"); a quiet cut still needs the signature scan for unhooked node changes unless its version is reused whole (PcBorrow), I-94-485.
+
+**Run:** `snap-p4-long` BP on the 0.35.20 asi (pass: cut + sim <= 5 ms/s; read the new split line for the signatures share and the quiet share). Timing only on a clean machine.
+
+**Effort (hours, Claude):** log and counter analysis ~0.6, bench ~0.3, code and test ~0.5, docs ~0.3: **~1.7 h**. Left: one BP run (~15 min) on a clean machine.
