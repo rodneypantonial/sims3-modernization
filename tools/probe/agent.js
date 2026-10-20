@@ -1124,6 +1124,15 @@ rpc.exports = {
       c.add(f.indexOf('waterJpsMode') * 4).writeS32(waterJps);
       r.waterJpsMode = c.add(f.indexOf('waterJpsMode') * 4).readS32();
     }
+    // second Mono thread (M5 build, docs/30 §14): separate export ts3native_mtprobe (docs/registry.md), null when the asi has none
+    const mp = m.findExportByName('ts3native_mtprobe');
+    if (mp !== null) {
+      const mf = ['version', 'p3Ready', 'p3Sites', 'locking', 'lockedCalls', 'lockedWorker', 'lockWaits', 'lockWaitUs', 'lockMaxWaitUs',
+        'lockMaxDepth', 'lockOverflow', 'finRuns', 'p4Ready', 'p4Slots', 'workerState', 'workerTid', 'workerStarts', 'workerJobs',
+        'workerRunUs', 'workerMaxRunUs', 'workerExceptions', 'workerTrackSkips', 'workerStopFails', 'workerCollects', 'workerCtxSet',
+        'seq', 'result']; // v1: 27 LONG, +0x00..+0x68
+      r.mtprobe = Object.fromEntries(mf.map((n, i) => [n, mp.add(i * 4).readS32()]));
+    }
     return r;
   },
 
