@@ -485,7 +485,7 @@ function lookup(ix: Index, pat: string): number[] {
   return out;
 }
 // Roots for an interaction definition: own Test overloads (else nearest base's) + nearest CalculateScore up the base chain.
-function defRoots(ix: Index, type: string): number[] {
+export function defRoots(ix: Index, type: string): number[] {
   if (!asms.length) loadAll(ASM_DIR);
   const t = typeByFull.get(type);
   if (!t) throw new Error(`no type ${type}`);
@@ -781,8 +781,9 @@ function positional(): string[] {
   for (let i = 0; i < a.length; i++) { if (VALUE_FLAGS.has(a[i])) i++; else if (!a[i].startsWith('--')) out.push(a[i]); }
   return out;
 }
-const cmd = process.argv[2];
-if (cmd === '--self-check' || process.argv.includes('--self-check')) selfCheck();
+// Imported as a library (mono-host-ics.ts): no CLI.
+const cmd = /managed-callgraph\.ts$/.test(process.argv[1] ?? '') ? process.argv[2] : 'lib';
+if (cmd === '--self-check' || (cmd !== 'lib' && process.argv.includes('--self-check'))) selfCheck();
 else if (cmd === 'build') {
   const t0 = Date.now(); const ix = build();
   mkdirSync(OUT, { recursive: true });
@@ -813,4 +814,4 @@ else if (cmd === 'build') {
     for (const o of os) console.log(`  ${o.id} [${o.asm.name}]`);
   }
 } else if (cmd === 'dispatch') runDispatch();
-else console.log('usage: build | query <method>... | def <type>... | callers <method> | overrides <method>... | dispatch [--csv out] | --self-check');
+else if (cmd !== 'lib') console.log('usage: build | query <method>... | def <type>... | callers <method> | overrides <method>... | dispatch [--csv out] | --self-check');

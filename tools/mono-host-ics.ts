@@ -4,6 +4,7 @@
 //        node tools/mono-host-ics.ts --summary ...   (counts to stderr only)
 // Input: index.json from `node tools/managed-callgraph.ts build` (git-ignored), docs/data/autonomy-entry-list.csv, docs/data/ic-safety.csv.
 import { readFileSync } from 'node:fs';
+import { defRoots } from './managed-callgraph.ts';
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const INDEX = arg('--index', 'game-copy/analysis/callgraph/index.json');
@@ -32,7 +33,13 @@ const BASE: Record<string, string[]> = {
   'Autonomy.CalculateScoreForObjectInteraction': ['Sims3.Gameplay.Autonomy.Autonomy::CalculateScoreForObjectInteraction'],
   'GameObject.get_Parent': ['Sims3.Gameplay.Abstracts.GameObject::get_Parent'],
   'C2 self': ['Sims3.Gameplay.Autonomy.Autonomy::CalculateScoreAndAddToCandidates'],
+  'MetaInteractionDefinitionUtilities.SpecialCaseTests': ['Sims3.Gameplay.Interactions.MetaInteractionDefinitionUtilities::SpecialCaseTests'],
+  'Autonomy.UpdateCacheIfNeeded': ['Sims3.Gameplay.Autonomy.Autonomy::UpdateCacheIfNeeded'],
+  'LiveDragHelperModel.get_CachedTopDraggedObject': ['Sims3.Gameplay.UI.LiveDragHelperModel::get_CachedTopDraggedObject'],
+  'Autonomy.CheckAvailabilityTooltip': ['Sims3.Gameplay.Autonomy.Autonomy::CheckAvailabilityTooltip'],
 };
+// "scoring function Type.Method" rows: the type's namespace is not in the row, so match on "Type::Method(".
+const SCORING = (s: string) => { const m = s.match(/^scoring function (\w+)\.(\w+)$/); return m ? ix.methods.flatMap((x, i) => (x.k.includes(`.${m[1]}::${m[2]}(`) ? [i] : [])) : []; };
 const starts = (pat: string) => ix.methods.flatMap((m, i) => (m.k === pat || m.k.startsWith(pat + '(') || m.k.startsWith(pat + '`') ? [i] : []));
 const rows = parseCsv(readFileSync('docs/data/autonomy-entry-list.csv', 'utf8'));
 const h = rows[0]; const col = (n: string) => h.indexOf(n);
@@ -40,12 +47,14 @@ const roots: number[] = []; const used: string[] = [];
 for (const r of rows.slice(1, TOP + 1)) {
   const def = r[col('definition_type')];
   const base = def.match(/^base path: (.*)$/);
-  let pats: string[] = [];
+  let pats: string[] = []; let defs: number[] = [];
   if (base) pats = BASE[base[1]] ?? [];
+  else if (def.startsWith('scoring function ')) defs = SCORING(def);
   else if (!/unresolved/.test(def)) {
     const t = def.replace(/ \(target .*\)$/, '');
     const callees = r[col('top_callees')].split(';').map((x) => x.trim().replace(/ \d+$/, '')).filter(Boolean);
-    pats = [`${t}::Test`, `${t}::CalculateScore`];
+    // Test and CalculateScore up the base chain (docs/121 §8.5): many definitions inherit both.
+    try { defs = defRoots(ix as never, t); } catch { pats = [`${t}::Test`, `${t}::CalculateScore`]; }
     // Family rows: the hot callees (e.g. Lot.HowMuchItWantsSimToCome) are roots too; resolve by type suffix.
     for (const c of callees) {
       const [ty, me] = [c.slice(0, c.lastIndexOf('.')), c.slice(c.lastIndexOf('.') + 1)];
@@ -53,7 +62,7 @@ for (const r of rows.slice(1, TOP + 1)) {
       if (hit) pats.push(hit.k.replace(/\(.*$/s, ''));
     }
   }
-  const found = [...new Set(pats.flatMap(starts))];
+  const found = [...new Set([...defs, ...pats.flatMap(starts)])];
   if (found.length) { roots.push(...found); used.push(`${r[col('rank')]}:${def.slice(0, 60)}=${found.length}`); }
 }
 
