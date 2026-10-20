@@ -239,8 +239,7 @@ static void SpSortU64(u64* a, DWORD n) {
     if (src != a) memcpy(a, src, n * 8);
 }
 
-static SpImg* SpBuildBnm(const u8* g) {
-    SpBuf& b = g_spB;
+static bool SpWalkBnm(const u8* g, SpBuf& b) {  // the (cell, count) pairs in hash order; false = a fault or over the cap
     b.n = 0;
     __try {
         const DWORD* bk = (const DWORD*)(uintptr_t)SpD(g + 0x360);
@@ -249,11 +248,36 @@ static SpImg* SpBuildBnm(const u8* g) {
             for (DWORD i = 0; i < n; i++)
                 for (const u8* nd = (const u8*)(uintptr_t)bk[i]; nd; nd = (const u8*)(uintptr_t)SpD(nd + 8)) {
                     const u64 e = ((u64)SpD(nd) << 32) | (nd[4]);
-                    if (!SpPut(b, &e, 8) || b.n > (16u << 20)) return SpFault();
+                    if (!SpPut(b, &e, 8) || b.n > (16u << 20)) return false;
                 }
-    } __except (EXCEPTION_EXECUTE_HANDLER) { return SpFault(); }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return true;
+}
+static SpImg* SpBuildBnm(const u8* g) {
+    SpBuf& b = g_spB;
+    if (!SpWalkBnm(g, b)) return SpFault();
     SpSortU64((u64*)b.p, b.n / 8);
     return SpImgNew(b.p, b.n, 0);
+}
+// 0.35.23 (docs/94 §22.26.5): the cut's bnm. A grid add / remove mark (0x636BF0 / 0x62D9F0) sets SPD_BNM, but only
+// non-Sim, all-agent, shape-4 footprints reach the bnm writers 0x66FB40 / 0x66F6D0 (docs/100 §6), so most marked builds were
+// equal to the old image (BP 0444: 3,097 of 4,621 "same", 1.0-1.1 ms/s). The walk in hash order is kept with the image it
+// gave (g_spBnmFor); an equal walk (same bytes, same order) has the same sorted pairs, so the old image is shared without the
+// sort, the image copy and the compare. *same = shared (returns NULL)
+static SpBuf g_spBnmRaw;
+static const SpImg* g_spBnmFor;
+static SpImg* SpBnmCut(const u8* g, const SpImg* old, bool* same) {
+    SpBuf& b = g_spB;
+    *same = false;
+    if (!SpWalkBnm(g, b)) { g_spBnmFor = NULL; return SpFault(); }
+    if (old && old == g_spBnmFor && b.n == g_spBnmRaw.n && !memcmp(b.p, g_spBnmRaw.p, b.n)) return *same = true, (SpImg*)NULL;
+    g_spBnmRaw.n = 0;
+    const bool kept = SpPut(g_spBnmRaw, b.p, b.n) || !b.n;
+    g_spBnmFor = NULL;  // set by the caller to the image this walk gave
+    SpSortU64((u64*)b.p, b.n / 8);
+    SpImg* img = SpImgNew(b.p, b.n, 0);
+    if (!kept) g_spBnmRaw.n = 0xFFFFFFFF;  // no walk kept: never equal
+    return img;
 }
 
 // grid rows: lot id first so a lot's rows are adjacent
@@ -700,7 +724,20 @@ static SpVer* SpBuildVersion(const u8* world, const SpVer* old, const SpDirty& d
     };
     take(SP_R, (d.flags & SPD_R) != 0, SpBuildR, world);
     take(SP_GCORE, (d.flags & SPD_G) != 0, SpBuildGCore, g);
-    take(SP_BNM, (d.flags & SPD_BNM) != 0, SpBuildBnm, g);
+    if (!(d.flags & SPD_BNM) && ow) v->w[SP_BNM] = SpImgRef(ow[SP_BNM]);
+    else {  // 0.35.23: an equal walk shares the old image without the sort (SpBnmCut)
+        QueryPerformanceCounter(&t0);
+        SpImg* o = ow ? ow[SP_BNM] : NULL;
+        bool same;
+        SpImg* fresh = SpBnmCut(g, o, &same);
+        if (same) {
+            v->w[SP_BNM] = SpImgRef(o);
+            g_spSplit[SP_BNM].same++, k.spCopies[SP_BNM]++, g_spSplit[SP_BNM].n++, g_spSplit[SP_BNM].us += UsSince(t0);
+        } else {
+            put(SP_BNM, fresh);
+            if (fresh) g_spBnmFor = v->w[SP_BNM];  // fresh, or o when equal: either way the sorted walk
+        }
+    }
     take(SP_BLEND, (d.flags & SPD_BLEND) != 0, SpBuildBlend, wm);
     {  // tune: re-read at every cut (72 bytes). W+0x8C has a play-time writer, IC_RouteManager_SetMinimumDistanceForCarTravel
        // 0x74B500 -> 0x82A590 (P3 runs: 580/483 mismatches at +0x2), and the G-build path copies world+0x968/+0x970 at 0x829FE8

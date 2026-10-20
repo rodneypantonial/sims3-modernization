@@ -6042,6 +6042,95 @@ static void TestSnapCost() {
            "grid 800 rows sort %.0f us merge %.0f (%lu)\n", hTile, cTile, hR, cR, qs, rs, gq, gm, (DWORD)sink & 1);
 }
 
+// 0.35.23 (docs/94 §22.26.5): a bnm mark with an unchanged blockedNodeMap shares the old image (no sort); any count change,
+// insert or erase builds a new one equal to a fresh SpBuildBnm; a re-chained but equal map rebuilds and still shares by
+// content. Bench: walk + compare vs walk + sort + image at 4,096 and 16,384 entries
+static void TestBnmShare() {
+    SfSetup(21);
+    g_spLot = &kSpLotNone;
+    u8* g = g_sf.world + 0x8C;
+    DWORD* bk = *(DWORD**)(g + 0x360);
+    u8* nodes[40];
+    for (int i = 0; i < 40; i++) {  // 40 cells, counts 1-3, chained in 5 buckets
+        u8* nd = nodes[i] = (u8*)SfA(0x10);
+        *(DWORD*)nd = 1000 + i * 37, nd[4] = (u8)(1 + i % 3);
+        const DWORD b = *(DWORD*)nd % 5;
+        *(DWORD*)(nd + 8) = bk[b], bk[b] = (DWORD)(uintptr_t)nd;
+    }
+    auto mark = [] { SpLockD(); g_spD.flags |= SPD_BNM; SpUnlockD(); };
+    auto fresh = [&] { SpImg* f = SpBuildBnm(g); const bool eq = SpImgEq(f, g_spCur->w[SP_BNM]); SpImgRel(f); return eq; };
+    assert(SpCut(g_sf.world) && fresh());
+    const SpImg* i0 = g_spCur->w[SP_BNM];
+    const LONG same0 = g_spSplit[SP_BNM].same;
+    mark();  // a grid mark that reached no bnm writer
+    assert(SpCut(g_sf.world) && g_spCur->w[SP_BNM] == i0 && g_spSplit[SP_BNM].same == same0 + 1 && fresh());
+    nodes[7][4]++;  // +1 on an existing cell (0x66FB40)
+    mark();
+    assert(SpCut(g_sf.world) && g_spCur->w[SP_BNM] != i0 && fresh());
+    const SpImg* i1 = g_spCur->w[SP_BNM];
+    mark();
+    assert(SpCut(g_sf.world) && g_spCur->w[SP_BNM] == i1);
+    {  // erase (0x66F6D0 at 0): unlink nodes[11] from its chain
+        DWORD* at = &bk[*(DWORD*)nodes[11] % 5];
+        while (*at != (DWORD)(uintptr_t)nodes[11]) at = (DWORD*)(*at + 8);
+        *at = *(DWORD*)(nodes[11] + 8);
+    }
+    mark();
+    assert(SpCut(g_sf.world) && g_spCur->w[SP_BNM] != i1 && fresh());
+    const SpImg* i2 = g_spCur->w[SP_BNM];
+    {  // same pairs, another chain order (a rehash): rebuilt, equal content, the old image shared by put()
+        const DWORD b = *(DWORD*)nodes[0] % 5;
+        u8* h = (u8*)(uintptr_t)bk[b];
+        u8* n2 = (u8*)(uintptr_t)*(DWORD*)(h + 8);
+        assert(n2);
+        *(DWORD*)(h + 8) = *(DWORD*)(n2 + 8), *(DWORD*)(n2 + 8) = (DWORD)(uintptr_t)h, bk[b] = (DWORD)(uintptr_t)n2;
+    }
+    const LONG same1 = g_spSplit[SP_BNM].same;
+    mark();
+    assert(SpCut(g_sf.world) && g_spCur->w[SP_BNM] == i2 && g_spSplit[SP_BNM].same == same1 + 1 && fresh());
+    mark();  // and the new order is the kept walk now
+    assert(SpCut(g_sf.world) && g_spCur->w[SP_BNM] == i2 && fresh());
+    // negative control: the share needs the kept walk to be the old image's; with it cleared every mark rebuilds
+    g_spBnmFor = NULL;
+    nodes[3][4]++;
+    mark();
+    assert(SpCut(g_sf.world) && g_spCur->w[SP_BNM] != i2 && fresh());
+    SpAudit(g_spCur, g_sf.world);
+    SfTeardown();
+    // bench (this machine): the same-case cost before (walk + sort + image + compare) and now (walk + compare)
+    static u8 pool[16384][16];
+    static DWORD bb[4096];
+    static const DWORD kBn[] = {4096, 16384};
+    for (DWORD n : kBn) {
+        u8 gg[0x400] = {};
+        memset(bb, 0, sizeof(bb));
+        for (DWORD i = 0; i < n; i++) {
+            u8* nd = pool[i];
+            *(DWORD*)nd = i * 2654435761u >> 8, nd[4] = (u8)(1 + i % 5);
+            const DWORD b = *(DWORD*)nd % 4096;
+            *(DWORD*)(nd + 8) = bb[b], bb[b] = (DWORD)(uintptr_t)nd;
+        }
+        *(DWORD**)(gg + 0x360) = bb, *(DWORD*)(gg + 0x364) = 4096;
+        LARGE_INTEGER t0, t1;
+        SpImg* ref = SpBuildBnm(gg);
+        QueryPerformanceCounter(&t0);
+        for (int r = 0; r < 50; r++) { SpImg* f = SpBuildBnm(gg); assert(SpImgEq(f, ref)); SpImgRel(f); }
+        QueryPerformanceCounter(&t1);
+        const double before = BenchUs(t0, t1) / 50;
+        g_spBnmFor = NULL;
+        bool same;
+        SpImg* f0 = SpBnmCut(gg, NULL, &same);
+        g_spBnmFor = f0;
+        QueryPerformanceCounter(&t0);
+        for (int r = 0; r < 50; r++) { assert(!SpBnmCut(gg, f0, &same) && same); }
+        QueryPerformanceCounter(&t1);
+        const double now = BenchUs(t0, t1) / 50;
+        printf("bnm share: %lu entries, unchanged build %.1f us before, %.1f us now\n", n, before, now);
+        SpImgRel(f0), SpImgRel(ref);
+        g_spBnmFor = NULL;
+    }
+}
+
 static void TestSnapImages() {
     Ts3nCounters& k = ts3native_counters;
     static DWORD simTid;
@@ -6990,9 +7079,12 @@ static void TestSnapReplay() {
 // entries under key churn (before, erased slots counted as used and every grow doubled: the fake's fps table went 1024 ->
 // 4096 in 50k steps with ~45 live blocks). (b) With the consumer behind (threaded mode, nobody draining) at most one LOTS
 // batch is in the ring: later cuts' rebases wait and go in one batch; after the drain the clone audits equal.
-static int RpRingCount(DWORD type) {
+static int RpRingCount(DWORD type, bool mapOnly = false) {  // mapOnly: RP_LOTS batches with map work (an order)
     int n = 0;
-    for (DWORD i = g_rpTail; i != g_rpHead; i++) n += g_rpRing[i & (kRpRing - 1)].type == type;
+    for (DWORD i = g_rpTail; i != g_rpHead; i++) {
+        const RpRec& r = g_rpRing[i & (kRpRing - 1)];
+        n += r.type == type && (!mapOnly || ((const RpBatch*)r.p)->order);
+    }
     return n;
 }
 static void TestReplayLongRun() {
@@ -7036,7 +7128,7 @@ static void TestReplayLongRun() {
         if (i % 5) continue;
         RpCut(g_rf.world);
         waits += g_rpCutDeferred;
-        lotsMax = max(lotsMax, RpRingCount(RP_LOTS));
+        lotsMax = max(lotsMax, RpRingCount(RP_LOTS, true));  // 0.35.23: one batch with map work in flight (shells may queue)
         if (i % 1000 == 0) RpDrain(false);  // the consumer catches up now and then
     }
     g_rpThreaded = false;
@@ -8231,10 +8323,28 @@ static void TestPcLazyKeep() {
         if (!hasB) printf("W6b lots: nDirty %d\n", g_p4Job.nDirty);
         assert(g_p4Job.nDirty >= 1 && hasB);
     }
-    slot[-2] = (DWORD)(uintptr_t)lotObj;  // not a clone footprint: every lot, as before
+    // 0.35.23 (docs/94 §22.26.2): a live footprint (refcount far below RP_BIAS) wrote no clone memory: no lot, no all-lot rebase
+    g_p4Job.nDirty = 0;
+    slot[-2] = (DWORD)(uintptr_t)lotObj;
+    SnEnter(SN_W6B, slot);
+    assert(g_p4Job.nDirty == 0);
+    *(LONG*)(lotObj + 8) = RP_BIAS;  // negative control: a clone-biased object the map cannot name still rebases every lot
     SnEnter(SN_W6B, slot);
     assert(g_p4Job.nDirty == -1);
+    *(LONG*)(lotObj + 8) = 0;
     g_p4Job.nDirty = 0;
+    {  // an older clone copy of B's footprint (not the one the map's FMEs hold): named by its key
+        const u8* cur = (const u8*)(uintptr_t)RpD(fme + 8);
+        static __declspec(align(16)) u8 older[0x200];
+        assert(RpClass(RpD(cur)) && RpClass(RpD(cur))->size <= sizeof(older));
+        memcpy(older, cur, RpClass(RpD(cur))->size);  // +8 keeps RP_BIAS: a clone copy
+        slot[-2] = (DWORD)(uintptr_t)older;
+        SnEnter(SN_W6B, slot);
+        bool hasB = false;
+        for (int i = 0; i < g_p4Job.nDirty; i++) hasB |= g_p4Job.dirty[i] == B->key;
+        assert(g_p4Job.nDirty >= 1 && hasB);
+        g_p4Job.nDirty = 0;
+    }
     slot[1] = (DWORD)B->key, slot[2] = (DWORD)(B->key >> 32), slot[3] = 0, slot[4] = 1;
     SnEnter(2, slot);  // W3: its lot argument
     assert(g_p4Job.nDirty == 1 && g_p4Job.dirty[0] == B->key);
@@ -9320,6 +9430,118 @@ static void TestReplayQuiet() {
            "change rebased at the next full scan (counted late), audits equal\n");
 }
 
+// 0.35.23 (docs/94 §22.26): (a) a shells-only rebase is published while a map batch is in flight or a P4 run owns the pool
+// set (a full one still waits); (b) ReplaySigMs: a hook-less change waits for the next scan, a rebase on a skipped-scan cut
+// keeps the other lots' old signatures (negative control: a plain mirror set loses the change, only the audit finds it);
+// (c) LotsUnlocked: batches applied outside the lock, their leftovers freed in the next hold; audits equal throughout
+static void RfW3(int lot) {  // a new Q on the lot (W3 build): a full rebase with map work
+    u8* g = g_rf.lots[lot] + 0x10;
+    u8** qv = *(u8***)(g + 0x74);
+    RfRemAll(qv[0]);
+    DWORD* s = RfSlot();
+    s[1] = *(DWORD*)g, s[2] = 0, s[3] = 0, s[4] = 1;
+    qv[0] = NULL;
+    SnEnter(2, s);
+    qv[0] = RfQ(*(DWORD*)g);
+    RfIns(qv[0], g_rf.fps[0], 0, true);
+}
+static void RfAuditAll() {  // every lot hashed at the next cut
+    const DWORD e = g_rpAuditEvery, l = g_rpAuditLots;
+    g_rpAuditEvery = 1, g_rpAuditLots = 0;
+    RfCut();
+    g_rpAuditEvery = e, g_rpAuditLots = l;
+}
+static void TestReplay03523() {
+    Ts3nCounters& k = ts3native_counters;
+    static DWORD simTid;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    simTid = GetCurrentThreadId();
+    g_rtSimTidSlot = &simTid;
+    RfSetup(23);
+    RfCut();
+    const LONG mis0 = k.rpMis, ep0 = k.rpEpochs, dv0 = k.rpDiverge;
+    // (a) in flight: the consumer does not drain between these cuts
+    g_rpThreaded = true;
+    const HANDLE ev = g_rpEvent;
+    g_rpEvent = NULL;
+    RfW3(0);
+    RpCut(g_rf.world);
+    assert(!g_rpCutDeferred && RpRingCount(RP_LOTS) == 1);
+    RfW4(1);
+    RpCut(g_rf.world);
+    assert(!g_rpCutDeferred && RpRingCount(RP_LOTS) == 2);  // the shells went out behind the batch in flight
+    RfW3(2);
+    RpCut(g_rf.world);
+    assert(g_rpCutDeferred && RpRingCount(RP_LOTS) == 2);  // a full one still waits (one map batch in flight)
+    RpDrain(false);
+    RpCut(g_rf.world);
+    assert(!g_rpCutDeferred && RpRingCount(RP_LOTS) == 1);
+    RpDrain(false);
+    // pools owned by a "P4 run" (this thread holds g_plSet as another owner would)
+    AcquireSRWLockExclusive(&g_plSet);
+    RfW4(3);
+    RpCut(g_rf.world);
+    assert(!g_rpCutDeferred && RpRingCount(RP_LOTS) == 1);
+    RfW3(4);
+    RpCut(g_rf.world);
+    assert(g_rpCutDeferred);
+    ReleaseSRWLockExclusive(&g_plSet);
+    g_rpThreaded = false;
+    g_rpEvent = ev;
+    RfCut();
+    RfAuditAll();
+    assert(k.rpMis == mis0 && k.rpEpochs == ep0 && k.rpDiverge == dv0);
+    // (b) ReplaySigMs (no audit cuts in between: an audit would find the change and force the lot itself)
+    const DWORD ae = g_rpAuditEvery;
+    g_rpAuditEvery = 0;
+    g_rpSigMs = 250;
+    RfCut();
+    const LONG w2 = k.rpRebaseWhy[2], late0 = g_rcSigLate;
+    g_rpSigAt = GetTickCount64();  // a scan just ran
+    ((float*)(g_rf.lots[1] + 0x10 + 0xA0))[3] += 1.0f;  // hook-less
+    RfW4(2);  // a shell rebase in the same, unscanned cut: the mirror keeps lot 1's old signature
+    RfCut();
+    assert(k.rpRebaseWhy[2] == w2);
+    RfCut();
+    assert(k.rpRebaseWhy[2] == w2);
+    g_rpSigAt -= 1000;  // ReplaySigMs passed
+    RfCut();
+    assert(k.rpRebaseWhy[2] == w2 + 1 && g_rcSigLate == late0 + 1);
+    RfAuditAll();
+    assert(k.rpMis == mis0);
+    // negative control: the same change, then a mirror set without keep (0.35.22's call) on an unscanned cut: lost
+    g_rpSigAt = GetTickCount64();
+    ((float*)(g_rf.lots[1] + 0x10 + 0xA0))[3] += 1.0f;
+    RpMirrorSet(g_rpLive, g_rpNMir);
+    g_rpSigAt -= 1000;
+    RfCut();
+    assert(k.rpRebaseWhy[2] == w2 + 1);  // the scan found nothing
+    RfAuditAll();
+    assert(k.rpMis > mis0);  // only the audit sees it (and forces the lot)
+    RfCut();
+    RfAuditAll();
+    const LONG mis1 = k.rpMis;
+    g_rpSigMs = 0;
+    g_rpAuditEvery = ae;
+    // (c) LotsUnlocked: random steps with W3 / W4 rebases, applied outside the lock
+    g_rpLotsUnlocked = 1;
+    const LONG un0 = g_rpLotsUnlockedN;
+    for (int i = 1; i <= 400; i++) {
+        RfStep();
+        if (i % 40 == 0) RfW3(i / 40 % g_rf.nLots);
+        if (i % 7 == 0) RfW4(i % g_rf.nLots);
+        if (i % 5 == 0) { RfCut(); assert(!g_rpLotsFreePend); }
+    }
+    RfAuditAll();
+    assert(g_rpLotsUnlockedN > un0 + 10 && k.rpMis == mis1 && k.rpFaults == 0 && k.rpEpochs == ep0);
+    g_rpLotsUnlocked = 0;
+    RfTeardown();
+    g_rtSimTidSlot = savedSim;
+    printf("replay 0.35.23: shells published past a batch in flight and busy pools (full rebases wait); ReplaySigMs keeps unscanned "
+           "signatures (a hook-less change rebased late, %ld late; a plain mirror set loses it: control); %ld batches applied "
+           "outside the lock, audits equal\n", g_rcSigLate - late0, g_rpLotsUnlockedN - un0);
+}
+
 // 0.35.21 (docs/94 §22.24.5): REM bounds patch. Stand-ins with the logic of the level-box answer 0x80EF80 (box of the level
 // entry, widened by +0x30 when +0x34 bit 0x2000000 and the child list is empty, else by z) and the child's 0x806C50 (its parent's
 // answer with z = the child's +0x10). The IP shapes: a child copy whose +0x10 is stale (copy widened by 2.0 more than live), a
@@ -9476,10 +9698,12 @@ int main() {
     TestRouteSnap();
     TestSnapImages();
     TestSnapCost();
+    TestBnmShare();
     TestRouteSnapP1b();
     TestSnapReplay();
     TestReplaySigMix();
     TestReplayQuiet();
+    TestReplay03523();
     TestRemPatch();
     TestCycles();
     TestReplayLongRun();
