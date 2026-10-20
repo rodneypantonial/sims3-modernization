@@ -9481,6 +9481,7 @@ static void TestP5() {
 #include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
 #include "autshadow-test.h"  // TestAutShadow ([AutShadow] part 1, docs/122 §13: T1, T2, T4)
 #include "threadstack-test.h"  // TestThreadStack ([ThreadStack], docs/66 §6)
+#include "crashreport-test.h"  // TestCrashReport ([CrashReport], docs/135)
 
 // 0.35.9 (docs/94 §22.13, I-94-450..452): P5 (Mode=2) with ReleaseLock=1 and FreeLock=1 on the replay clone provider, in one
 // clone's life (no epoch, as with soft resync since 0.35.5); the test thread is the worker, world+0x918 the game's lock:
@@ -10158,6 +10159,7 @@ int main() {
     TestHitchAttr();
     TestAutShadow();
     TestThreadStack();
+    TestCrashReport();
     puts("selftest ok");
     return 0;
 }
