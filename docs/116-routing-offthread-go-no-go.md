@@ -12,7 +12,7 @@ Tags as in AGENTS.md: **[verified]** = disassembly, decompile, emulator/offline 
 
 ## 0. Verdict in short
 
-**Snapshot cost goal (Rodney, 2026-10-20):** stage 1 = cut cost + sim cost (copies + rebases) <= 5 ms/s combined per world, a first target well inside the measured gain: `hitch-attr` BP (0.34.10, env-on, 2026-10-19) puts sim waits on `+0x918` at 68.0 ms/s (all route-job waits 80.0 ms/s) and 607 of 1,594 hitches >= 50 ms would drop below 50 ms without them; IP pending. Hit stage 1 first; only then, if time allows, aim for the original G3/P3-B budgets (cut <= 2, sim <= 1 ms/s). The report scripts still print FAIL against 2/1. Replay holds on `+0x918` are tracked separately (hitch risk). 0.35.13: BP 17.5 + 5.8, IP 23.9 + 11.9 ms/s.
+**Snapshot cost goal (Rodney, 2026-10-20):** stage 1 = cut cost + sim cost (copies + rebases) <= 5 ms/s combined per world, a first target well inside the measured gain: `hitch-attr` BP (0.34.10, env-on, 2026-10-19) puts sim waits on `+0x918` at 68.0 ms/s (all route-job waits 80.0 ms/s) and 607 of 1,594 hitches >= 50 ms would drop below 50 ms without them; IP (2026-10-20) 73.1 ms/s on `+0x918` (78.5 all), 354 of 1,106 >= 50 ms hitches; top key both worlds: steering obstacle query `0x85FE10`. Hit stage 1 first; only then, if time allows, aim for the original G3/P3-B budgets (cut <= 2, sim <= 1 ms/s). The report scripts still print FAIL against 2/1. Replay holds on `+0x918` are tracked separately (hitch risk). 0.35.13: BP 17.5 + 5.8, IP 23.9 + 11.9 ms/s.
 
 | Question | Answer | Confidence |
 |---|---|---|
