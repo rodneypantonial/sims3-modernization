@@ -14,6 +14,7 @@ Naming: the Mono plan already uses M0-M6 for steps, so the shadow match classes 
 - **Shims:** every EA IC slot gets a guard thunk (sim thread: tail jump to the game body; worker: the shim or abort). 28 snapshot/memo shims, 6 tooltip stubs (one rooted empty string), aborts for the RNG, slot positions, `Slots_CanAttachToSlotImpl` and `Query_GetObjects` (until I-121-7), abort for every IC not on the list. Three managed worker shims in ts3fixes: `Sim.IsAllowedInRoom` (hit = read, miss = abort, never store), `Sim.NumSimsDoingGardening` (read-only), `Localization.LocalizeString` (empty string, no RNG draw).
 - **Gates:** G-A0 static checks, G-A1 offline shim selftest, G-A2 offline two-thread run in `native/monohost`, G-A3 in-game count and audit (Mode 0), G-A4 Mode R bit-equal, G-A5 Mode W stability, G-A6 cost A/B and the measured break-even (§7).
 - **Effort:** ~17-29 h for this pilot on top of M5 (docs/120 §6: 9-14 h), so **~26-43 h** from today, **7-10 game jobs and 2-3 clean nights** (§9). docs/121 §5 said 19-35 h; the extra is Mode R and the incremental-vs-full audit, which buy a bug-level signal before any cost run.
+- **G-A0 static checks done (2026-10-20, §12):** 78 binder bodies are in the closure (no engine reads; 59 enter the interpreter through `0xD8A8E0`'s global call-record list, one writes `[0x11F2D84]`): new worker path F1 and abort F2. Three more managed W sites (online-dating records, punishment manager, reflection desire function): hooks H4-H6. 7 of the 8 extra definitions in, `VisitWithDefinition` out. No hook owner conflict; mod guard per method, not per session. +4-5 h.
 - **Biggest risks:** EA native method bodies (the binder's 1,085, docs/119 §9.4) inside the closure bypass IC shims; hidden managed writes from the driver's closure into shared objects; the quiescent-window premise; the cost of guarding every IC and of the M5 lock (§10).
 
 ## 1. Scope and flow
@@ -148,7 +149,7 @@ The worker never draws: `Random_NextDoubleImpl` aborts (docs/121 §4.1 option a)
 1. Implementor: exact runtime type in the 7 (`Lot`, `RabbitHole`, `HomeMetaObject`, `WorkMetaObject`, `GardeningMetaObject`, `WorldPondHelper`, `BakeSaleTable`) and its assembly MVID equal to the allow-list file; else the object is `skip` (not compared).
 2. Definition of each meta ad: exact runtime type and MVID in `autonomy-allow.csv`; else `skip` for that ad.
 3. Scoring function (if tuning names one): method + MVID in the allow-list; else abort `sf`.
-4. Session guard (docs/104 mod guard, docs/59 §3.6): game assembly MVIDs differ from the file, or a known run-time patcher assembly is loaded -> `[AutShadow]` off for the session, reason logged.
+4. Session guard (docs/104 mod guard, docs/59 §3.6): game assembly MVIDs differ from the file -> `[AutShadow]` off for the session, reason logged. A loaded run-time patcher (`MonoPatcher.asi` is on the reference install) does **not** switch it off: per-method docs/104 checks over the closure mark the affected definitions `skip` (G-A0 §12.4).
 
 ### 4.2 Hand-over
 
@@ -267,4 +268,103 @@ Go-live (worker results used) stays a separate decision after G-A6 with docs/59 
 
 ## 11. Ledger
 
-Open claims: docs/51 §146 (I-122-1 to I-122-11).
+Open claims: docs/51 §146 (I-122-1 to I-122-11); G-A0 results: docs/51 §147 (I-122-12 to I-122-19).
+
+## 12. G-A0 results (2026-10-20, static)
+
+Static only: no ts3native build, no game run. Sources: `TS3W.exe` copy (`game-copy/bin`) read as bytes, Ghidra headless read-only on `game-copy/ghidra-ac121` (`DecompileTo.java`, `XrefsTo.java`), the managed index (`game-copy/analysis/callgraph`), the decompiled script assemblies (read only), `tools/hook-sites.ts`, docs/68. Closure as docs/118 §5 and docs/121 §8: depth 12, the two hand-checked guards cut, roots = the 13 definitions' `Test` and nearest `CalculateScore`, the 7 implementors' `HowMuchItWantsSimToCome`, C2 `InteractionObjectPair.TestAndCalculateScore`, `Autonomy.CheckAvailability`, `InteractionDefinitionUtilities.CommonTests`, `MetaInteractionDefinitionUtilities.SpecialCaseTests`. Union: **1,294 methods, 70 ICs** (39 EA + 31 Mono runtime).
+
+| Step | Verdict | One line |
+|---|---|---|
+| S0 binder bodies | **fail as designed, fixable** | 78 of the 1,085 bodies are in the closure; none reads engine state, but 59 can enter the interpreter through `0xD8A8E0` (process-global call-record list) and one writes the IC nesting counter `[0x11F2D84]` |
+| S1 managed writes | **fail as designed, fixable** | C2 writes no pair field (I-122-2 holds); 3 W sites beyond §3.5 need worker hooks, the rest are hooked, idempotent lazy fills or fresh objects |
+| S2 the 8 other definitions | **pass for 7, 1 out** | all 8 add no IC outside §3.2; `VisitCommunityLotWith+VisitWithDefinition` is out (W site: punishment manager + event listener) |
+| S3 hook owners | **pass, with owner notes** | no S3SS/S3PP/MonoPatcher byte overlap with any pilot site; the cut must ride `[MonoThread]`'s slot, the `0xD8A8E0` fix shares `[Verify]`'s detour; the "patcher loaded = off" rule would turn the pilot off on the reference install |
+
+Gate G-A0 as written ("hits no EA native body or each is listed with its reads; no instance write into a non-driver object except the three hooked sites; every IC has a §3.2 row; no slot owner conflict"): **not passed yet**. Every IC has a row and there is no owner conflict; the binder bodies are listed with their reads, and the writes have named fixes (§12.5). G-A0 passes once §12.5 is in the design, which this section does; the build items are new, not open questions.
+
+### 12.1 S0: binder bodies
+
+**Mapping [verified].** `0xE3E570` makes 1,085 calls `0xD9A860(hash, a, body, init)`; the binder `0xD9A7B0` builds the key with `0xD9A530` (`<ret> <Class>:<Method>(<args>)`, Mono reflection type names, `&` for by-ref) and hashes it with `0x7CFC50`: FNV-1 over the lowercased bytes (basis `0x811C9DC5`, prime `0x1000193`, multiply then xor). The table stores the hash, not the string. New `node tools/managed-callgraph.ts bindkeys` prints the key and hash of every managed method; joined with the 1,085 pushed hashes it matches **1,085 of 1,085**, each to exactly one method. Bodies by namespace: `System` 360, `Mono.Xml2` 162, `System.Xml` 153, `ScriptCore` 126, `Sims3.Gameplay.Utilities` 94, `System.Reflection` 78, `System.Text` 70, `Sims3.Collections` 19, `System.Threading` 13, other 10.
+
+**In the closure: 78 bodies** (22 `SimClock`/`DateAndTime`, 51 `String`/`StringBuilder`/`Math`/`Array`, `Type.GetTypeFromHandle`, `Type.IsSubclassOf`, `MethodBase.Invoke`, `Monitor.Enter`/`Exit`) [verified: tool output]. What they read and write (all 78 bodies and their init callbacks decompiled, one call level down) [verified unless marked]:
+
+| State | Who | Effect on a worker | Guard possible? |
+|---|---|---|---|
+| Engine state (any non-Mono global, singleton or IC) | none of the 78 | - | not needed |
+| EA ICs | none: the init callbacks resolve only corlib ICs (`InternalAllocateStr`, `InternalStrcpy`, `InternalJoin`, `InternalSplit`, `get_Chars`, `Array.ClearInternal`/`GetLength`/`GetLowerBound`, `Math.Floor`/`Round2`, `Type.internal_from_handle`/`type_is_subtype_of`, `get_OffsetToStringData`), by method through `mono_lookup_internal_call` | the EA IC set of §3.2 is unchanged | - |
+| Binding caches (per-method class, field and method handles in `0x11EE5xx-0x11F18xx`) | the init callbacks, once, at first bind | first bind on the worker would write them | covered by the warm-in rule (Mode R runs the same bodies first; I-122-10) |
+| Managed statics and objects (`SimClock`'s current-time statics through the static-field helpers `0xD89CD0`/`0xD89C60`; string and builder buffers) | `SimClock`/`DateAndTime` bodies; string bodies on their own new objects | reads of sim-written statics: constant in the window (I-122-9) | not needed |
+| **Call-record list `[0x11EE5A4]`** (docs/56 §2: native-to-managed call records, push in `0xD8A830`, pop at the end of `0xD8A8E0`; no other run-time user, 8 references) | **59 of 78** bodies call `0xD8A8E0` when a callee has no native body (for example `Math.Min(float)` asks `Single.IsNaN` through the interpreter on every call; exception construction in the others) | two threads push and pop one global list: a torn list on the sim thread = crash, not a stale read | **no IC guard**: needs a worker path at `0xD8A8E0` (§12.5 F1) |
+| **IC nesting counter `[0x11F2D84]`** | read by 17 of the 78 bodies (picks the `setjmp` path around their corlib IC call); **written** (non-atomic `++`/`--`) only by `String.ParseFormatSpecifier` `0xDA9790`, reached through `String.Format` on exception-message paths (shortest: `Array.Copy` argument errors) [path: inferred, shortest only] | a lost update skews the sim thread's counter for the rest of the session (I-56-1) | abort the worker at `0xDA9790` (§12.5 F2); reads are harmless when the sim is outside managed code |
+| Reflection invoke | `MethodBase.Invoke` body: reached only from `MetaAutonomyTuning.GetSimCountForVenueWithCustomDesireFunction` | calls a tuning-named method the closure cannot see (§12.2) | managed abort hook (§12.5 H5) |
+| `Monitor.Enter`/`Exit` | bodies are a null check and nothing else: the managed lock is a no-op in this build (docs/120 §3.3) | none | - |
+
+So I-122-1's premise ("no binder body in the closure") is false, but its consequence holds: every **engine** read on the worker still goes through an IC guard thunk. The two real hazards are Mono-host globals, both already named in docs/56 §2, where the M5 worker rule says "no entry through `0xD8A8E0`". That rule cannot hold for any managed worker code: `Math.Min`, `String.Concat` and `StringBuilder` reach it. It becomes an M5 build item (docs/120), not a pilot-only one (I-122-12).
+
+### 12.2 S1: managed writes in the closure
+
+Field writes of every closure method (index `fw`/`sw` columns, 176 instance fields, 11 statics), triaged by owner and by source reading:
+
+| Class | Sites | Verdict |
+|---|---|---|
+| Pair object (C2) | none: no `InteractionObjectPair` field is written anywhere in the closure; C2 only fills a local `InteractionInstanceParameters` struct [verified: index] | **I-122-2 holds**: the driver may reuse the game's pair objects (the design default of its own pairs stays cheaper to reason about; either works) |
+| Already hooked (§3.5) | `Sim.mAllowedRooms` + its queue/dictionary (`RecalculateAllowedRooms`), `Sim.sNumSimsDoingGardening`/`sLastTimeSimsGardeningWasUpdated`, the `LocalizeString` subtree: `FillInTokens` RNG and switch-map statics, `Opportunity+RequiredItem.mNumItemsCollected` (`LocalizeOpportunityToken`), `Lot.mName`, `NodeSubject.mMiniSimDescriptionCache`, `Responder` model getters | covered |
+| **New W sites** | **(1)** `OnlineDatingManager.GetRecordForSim` creates and adds a record per Sim; reached from `VisitLot+Definition` via `Lot.CommonVisitTest` > `CelebrityManager.CanSocialize` > `DidSimsMeetOnline`. **(2)** `Punishment.GetPunishmentManagerFromSim` creates the manager, sets `Sim.Punishment` and calls `EventTracker.AddListener` (static `sSimMissedWorkListener`); reached only from `VisitCommunityLotWith+VisitWithDefinition` via `GoHereWith.GetValidFollowers` > `IsSimGrounded`. **(3)** `MetaAutonomyTuning.DesiredSimFunction.Invoke`: a `MethodInfo` that `MetaAutonomyManager` builds from the tuning row's `Time` column ("Type:Method"), reached from `Lot`, `RabbitHole` and `BakeSaleTable` through `DesiredNumSims` > `UncappedDesiredSimsCount` | **I-122-3 is false**: hooks H4-H6 (§12.5) |
+| Guarded by the sim | `MetaAutonomyManager.sVenueToPlayerSimAtVenueMap.Add` in `IsSomeActiveHouseholdSimAtTheVenue`: the map is non-null only inside one hourly sim-thread loop (set and nulled in one `try/finally`) [verified source], so a worker always takes the no-cache branch | no hook |
+| Idempotent lazy fills (same value whoever writes first) | `GameObject.mProduct`/`mbProductInited`/`mIntPrice` (`SimDescription.IsRich` > `get_Cost`), `CelebrityManager.mOwner`, `Lot`'s two cached anonymous delegates, `RandomGen.gRandomGen`, `GameUtils.WorldNameToType`, mscorlib `CultureInfo.numInfo`/`dateTimeInfo`/`constructed`, `NumberFormatInfo.isReadOnly`, `DateTimeFormatInfo` invariant patterns and `theInvariantDateTimeFormatInfo` | Mode R's reference fills them first; in Mode W only `WarmIn` does, so a first fill can still land on the worker (a write of the same value plus an allocation under P3). Accepted for shadow; listed for go-live |
+| Fresh objects | closure display classes, every `List`/`Dictionary`/`Queue` the closure builds locally (`Lot.GetSims`, `FindAllLotsOfType`, `GetContainedObjectList`, `BakeSaleTable.CurrentlyStocked`'s copy, `GetHighestRelationshipSimForPet`), `StringBuilder`, enumerators, `NumberFormatter` stores | none |
+
+### 12.3 S2: the 8 other definitions
+
+| Definition | Closure | ICs (incl. Mono) | New IC vs core | W sites | Verdict |
+|---|---|---|---|---|---|
+| `VisitCommunityLot+DateDefinition` | 445 | 29 | none | hooked ones only | **in** |
+| `VisitLotWithDate+Definition` | 445 | 29 | none | hooked ones only | **in** |
+| `CityHall+AutonomouslyGoToCityHall`, `Hospital+AutonomouslyVisitHospital`, `Stadium+AutonomouslyAttendGame`, `ShowVenue+AutonomouslyAttendShow` | 464 each | 30 | none | hooked ones only | **in** |
+| `ShoppingRabbitHole+AutonomouslyShopInRabbitHole` | 466 | 30 | none | hooked ones only | **in** |
+| `VisitCommunityLotWith+VisitWithDefinition` | 968 | 60 | none | **punishment manager create + `EventTracker.AddListener`** | **out** for v0; in after H6 |
+
+I-122-4 (no new IC) holds for all 8 [verified: tool output]. Allow-list v0 = 12 definitions + 7 implementors: `docs/data/autonomy-allow.csv` (type, assembly MVID from the index, closure size, verdict, reason). Every one of the 39 EA ICs of the union has a §3.2 row (the 38 PROXY + 1 SAFE of docs/121 §8.6 plus the `Sims3.UI` twin of `GetLocalizedStringByString`); the four scoring-function-only ICs (`StaysAfterEvict`, `GetOutfitInGameObject`, `GetContainmentSlotNames`, `CanAttachToSlot`) are not reached without a tuning-named scoring function (I-121-10).
+
+### 12.4 S3: hook owners
+
+`node tools/hook-sites.ts --check` exits 0 on this tree. Checked by address against docs/68 §1 (S3SS 1.6.3, S3PP, MonoPatcher 0.3.0) and §2-§3 (ours, built and planned), window ±0x40 for the 39 EA IC bodies and the 78 binder bodies:
+
+| Pilot site | Third-party | Ours | Decision |
+|---|---|---|---|
+| Guard thunks (provider-table entries, before `MonoScriptHost_Init`) | MonoPatcher detours `InitializeScriptHost 0xD7E560` and registers its own ICs with `mono_add_internal_call 0xE82550` after the original runs: its ICs are not in the provider tables, so `Guard=all` leaves them unguarded | routesnap owns 39 table slots; none is one of the 39 closure ICs | as §3.1: guard routesnap's slots from inside its stub. MonoPatcher's own ICs are reachable only from a patched method, which the mod guard catches (below) |
+| `World_FireEvent 0x78F2B0` | none | routesnap entry detour; `[LoadProf]` rewrites the call site `0x769993` (not the entry) | one more consumer inside routesnap's detour, no second hook |
+| Object event nodes (`ObjectEvents_Register 0x936BC0`, lists `0x11DC2A8`) | none | routesnap registers nodes (data, no code bytes) | add our own node (list insert); no owner issue |
+| Cut at the return of `0xD81840` | S3SS inline patches inside (`0xD819AA`, `0xD81A1D`, `0xD81A37`, `0xD81FDE`); S3PP seams only in callees | `[MonoThread]` owns the vtable slot `0x108B6B0`; `[LocoWindow]` design owns `0xD81C5C` inside | **ride `[MonoThread]`'s slot stub** (post-call), never a second slot swap or an inline patch (docs/68 #2, #9) |
+| `0xD8A8E0` (new, §12.5 F1) | none | `[Verify]` count detour `nativeToManaged` | shared stub, one owner |
+| `0xDA9790` (new, §12.5 F2) | none | none | entry bytes to check at build time |
+| IC bodies reached through the stubs (`LocalizedStringService_GetLocalizedStringByString` `0x7437E0` -> S3PP `LocalizedStringCache` at `0x59C5B0`) | S3PP detours a callee, not the IC body | none | composes: the sim-thread path tail-jumps into the body (S3PP still runs); the worker returns the stub and never reaches it |
+| Managed hooks (`IsAllowedInRoom`, gardening getter, `LocalizeString`, H4-H6) | none native; NRaas or other script mods may replace these methods with MonoPatcher-style swaps | AM-1 shares `IsAllowedInRoom` (docs/97 §7) | the docs/104 integrity layers (L2 bytes, L3 `klass` check), not a session switch |
+
+**Mod guard change:** §4.1 step 4 ("a known run-time patcher assembly is loaded -> off for the session") would turn `[AutShadow]` off on the reference install, which loads `MonoPatcher.asi` (docs/68 §1). Replace it with docs/104's per-method checks over the 1,294 closure methods (L3 `klass == declaring class`) plus the `ForceJIT` and `GenerateCode` byte checks (L2); a hit marks the affected definitions `skip`, not the session.
+
+### 12.5 Design changes
+
+| # | Change | Where | Effort |
+|---|---|---|---|
+| F1 | **Worker path at `0xD8A8E0`:** on the worker thread the detour runs the same native-to-managed call with a worker-private call-record list (or the same state layout on the worker's stack), never touching `[0x11EE5A4]`; the sim thread passes through unchanged. Selftest: two threads each run 10^5 nested calls through it with the list checked after each. Shared stub with `[Verify]`. Also an M5 item: docs/56's "no entry through `0xD8A8E0`" rule is replaced by this path | ts3native `monothread` (M5) | 1-2 h |
+| F2 | **Worker abort at `String.ParseFormatSpecifier` `0xDA9790`** (the only `[0x11F2D84]` writer in the closure): entry check, worker -> abort `fmt` and return through the body's normal error exit; plus the live I-122-1 check (snapshot of `[0x11F2D84]` around worker runs) stays | ts3native `autshadow` | 0.5 h |
+| H4 | `OnlineDatingManager.DidSimsMeetOnline` on the worker: read the records without creating any (missing record = no accepted dates, the answer a fresh record gives [inferred, I-122-15]) | ts3fixes | 0.5 h |
+| H5 | `MetaAutonomyTuning.GetSimCountForVenueWithCustomDesireFunction` on the worker: abort `desirefn` (reflection target unknown to the closure); Mode 0 logs which venue tunings set it | ts3fixes | 0.5 h |
+| H6 | (for `VisitWithDefinition` later) `Punishment.GetPunishmentManagerFromSim` on the worker: existing manager -> read; none -> abort `punish` | ts3fixes | 0.5 h |
+| G | Mod guard per method (§12.4) instead of a session switch | ts3fixes + ts3native | 1 h |
+| C | `asAbort` gains `fmt`, `desirefn`, `punish` (3 of the 16 slots; `other` keeps the rest) | counters | - |
+
+Effort: **+4-5 h** on the pilot (~21-34 h; ~30-48 h with M5), no extra game job. The rest of the design stands: Mode R still runs the same native bodies on both threads, so equal-by-construction (A0) is unaffected.
+
+### 12.6 Reproduce
+
+```sh
+node tools/managed-callgraph.ts bindkeys --asm <repo>/game-copy/assemblies > keys.tsv        # hash, method id, key per method
+# 1,085 registrations: in the exe copy, each `call 0xD9A860` inside 0xE3E570 is preceded by push hash; push a; push body; push init (push 0 = 6A 00)
+# join keys.tsv column 1 with the pushed hashes; then closures as docs/121 Reproduce (roots above) and intersect
+analyzeHeadless <repo>/game-copy/ghidra-ac121 TS3 -process TS3W.exe -noanalysis -readOnly -scriptPath tools/ghidra -postScript DecompileTo.java <out>/bodies.c 1 <the 78 bodies and their inits>
+analyzeHeadless ... -postScript XrefsTo.java <out>/xr.txt 0x11EE5A4 0x11944C8 0x11944CC 0x11F2D84 0xD8A8E0 0xD8A830
+node tools/hook-sites.ts --check
+```
