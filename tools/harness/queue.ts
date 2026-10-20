@@ -70,6 +70,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, normalize, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CSV_HEADER, csvLine, summarize, type AgeRow } from './age-report.ts';
+import { ledgerReport } from './mono-ledger-report.ts';
 import { saveStats } from './save-stats.ts';
 import { GUARD_MS } from './game-alive.ts';
 import { saveForeground } from './focus-game.ts';
@@ -840,6 +841,7 @@ const sha = (p: string) => (existsSync(p) ? createHash('sha256').update(readFile
 const memLine = (m: any) => (m ? `${m.commitMB}/${m.privateMB}/${m.largestFreeMB}` : '?');
 
 let prevCrashed = !!earlier.at(-1)?.crashed, stopWhy = '', exitCode = 0;
+const ledgerBlocks: string[] = [];  // mono ledger probe (docs/51, mono-ledger-report.ts): printed under the result table at the end
 for (const [n, j] of jobs.entries()) {
   const t0 = new Date().toISOString(), deadline = Date.now() + (j.timeoutMin ?? 60) * 60000;
   const logFile = join(OUT, `${queueName}-${date}-${j.id}.log`);
@@ -1022,6 +1024,12 @@ for (const [n, j] of jobs.entries()) {
     row.memory.after = afterRun?.mem ?? await get('memory');
     const c1 = afterRun?.native ?? await get('native');
     if (j.minCounters !== undefined) { row.nativeDump = join(OUT, `${queueName}-${date}-${j.id}-native.json`); writeFileSync(row.nativeDump, JSON.stringify({ before: c0, after: c1, maxReset: resetMax && Number(c0?.vfMaxReset) > 0 }, null, 1)); }
+    if (c1?.autshadow?.ledger) {  // [AutShadow] Ledger=1: one line per docs/51 item
+      const lr = ledgerReport(c0, c1, j.run?.profile?.minutes ?? 10);
+      row.ledger = lr.lines;
+      row.verdict.push(`mono ledger ${lr.ok ? 'ok' : 'INCOMPLETE'}: per-item numbers below the table`);
+      ledgerBlocks.push(`\n### ${j.id}: mono ledger probe (docs/51)\n\n${lr.lines.map(l => '    ' + l).join('\n')}\n`);
+    }
     row.counters ={ before: pickCounters(c0, sections), after: pickCounters(c1, sections) };
     row.counters.delta = delta(row.counters.before, row.counters.after);
   } catch (e) { row.error = String((e as Error).message ?? e); log(`${j.id}: ${row.error}`); }
@@ -1096,6 +1104,7 @@ for (const [n, j] of jobs.entries()) {
   if (asiOk && iniOk) log(`restored: Bin/ts3native.asi = ${existsSync(TESTED_ASI) ? 'tested build' : 'copy from the start'}, ini from the start`);
   else { log(`restore failed (copies in ${BEFORE})`); exitCode = 1; }
 }
+for (const b of ledgerBlocks) appendFileSync(md, b);
 if (stopWhy) appendFileSync(md, `\nStopped: ${stopWhy}.\n`);
 log(`results: ${jsonl}, ${md}`);
 process.exit(exitCode);

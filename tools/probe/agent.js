@@ -1132,6 +1132,8 @@ rpc.exports = {
         'workerRunUs', 'workerMaxRunUs', 'workerExceptions', 'workerTrackSkips', 'workerStopFails', 'workerCollects', 'workerCtxSet',
         'seq', 'result']; // v1: 27 LONG, +0x00..+0x68
       if (mp.readS32() >= 2) mf.push('arenaRelNonEmpty', 'arenaDropped', 'n2mReady', 'n2mWorker', 'n2mMaxDepth', 'n2mOverflow'); // v2: +0x6C..+0x80 (docs/120 §9)
+      if (mp.readS32() >= 3) mf.push('lockStale'); // v3: +0x84 (docs/120 §10, I-120-8)
+      if (mp.readS32() >= 4) mf.push('lockOomReleased'); // v4: +0x88 (docs/120 §10.5, GC_oom_fn wrapper)
       r.mtprobe = Object.fromEntries(mf.map((n, i) => [n, mp.add(i * 4).readS32()]));
     }
     // autonomy shadow pilot (docs/122 §13-§14): export ts3native_autshadow (docs/registry.md), null when the asi has none
@@ -1152,6 +1154,25 @@ rpc.exports = {
           'workExc', 'workRefused', 'noWorker', 'windowUs', 'windowMaxUs', 'overrun', 'epochDrops', 'finishRuns', 'finishExc', 'stale',
           'rooted', 'icRegistered', 'logLines', 'waitTicks', 'unguarded', 'workerClassInit']; // v2: +0xCC..+0x138
         f2.forEach((n, i) => { a[n] = rd(51 + i); });
+      }
+      if (v >= 3) { // v3: mono ledger probe ([AutShadow] Ledger=1, autledger.cpp, docs/51): +0x13C..+0x75C, pointers named here
+        const four = at => [0, 1, 2, 3].map(i => rd(at + i)), ics = ['rng', 'slotpos', 'getobjects', 'inrange'];
+        const name = (fn, p) => { if (!p) return null; try { return fn(ptr(p >>> 0)); } catch (e) { return null; } };
+        const lg = { on: rd(79), ticks: rd(80), trackTicks: rd(81), trackLast: rd(82), scopes: rd(83), scopeUs: rd(84), scopeFull: rd(85),
+          in: four(86), out: four(90), slotIds: rd(94), sleep0: four(95), sleep1: four(99), dropped: rd(103), classes: [], callers: [] };
+        for (let i = 0; i < 16 && rd(104 + i * 3 + 2); i++) {
+          const k = rd(104 + i * 3 + 1);
+          lg.classes.push({ ic: ics[rd(104 + i * 3)], klass: '0x' + (k >>> 0).toString(16), class: name(className, k), calls: rd(104 + i * 3 + 2) });
+        }
+        for (let i = 0; i < 32 && rd(152 + i * 10 + 1); i++) {
+          const m = Array.from({ length: 8 }, (_, j) => rd(152 + i * 10 + 2 + j)).filter(x => x);
+          lg.callers.push({ ic: ics[rd(152 + i * 10)], calls: rd(152 + i * 10 + 1), frames: m.map(x => name(monoMethodName, x) ?? '0x' + (x >>> 0).toString(16)) });
+        }
+        a.ledger = lg;
+      }
+      if (v >= 4) { // v4: +0x760 abort2[2] (reasons 20 rain, 21 posture, into a.abort), +0x768 rngPause, +0x76C rngPauseDraws
+        Object.assign(a.abort, { rain: rd(472), posture: rd(473) });
+        Object.assign(a, { rngPause: rd(474), rngPauseDraws: rd(475) });
       }
       r.autshadow = a;
     }
