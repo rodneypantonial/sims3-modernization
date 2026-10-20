@@ -323,7 +323,7 @@ Night of 2026-10-20/21 (`wait-reducers-ab.json`, 7/7 PASS, 0 crashes, noisy mach
 | `[FpRebuildLock]`, `fprebuildlock` | C-A (docs/84 §4.4) | rebuild inside a job | built, Mode 0 observe only | none: the same wait, earlier | not queued |
 | `[Discourage]` DestroyApply / DeadSweep, `discdestroy` / `discsweep` | D-X (docs/84 §7.2) | destroy, discourage | on in every base (defaults 1) | already in the baseline | not queued |
 | docs/88 design G (destroy parks one reference) | standalone v52 branch never merged; only inside P5c's `FreeLock` window | `0x2000003` destroy | P5 lane | - | not queued (P5 lane) |
-| docs/89 design U (defer UpdateSimFootprint into D's queue) | design only | `0x833593` | not built | ~7-9 ms/s cap | needs a build (~hours) |
+| `[Discourage] DeferFootprint`, `deferfootprint` | docs/89 design U: `0x833560` deferred into D's queue while a job runs (docs/89 §10) | `0x833593` | built 2026-10-21, offline only (counters v75, selftest ok); queued `defer-footprint-ab.json` (BP off-first, BP on-first, IP), not run | key ~7-9 -> ~0-1 ms/s; keyed total -3..-5 ms/s BP | needs the A/B |
 | `[IcLockCheck]` | counts the Mono loader lock | - | measurement only | none | not queued |
 
 Avoidance `0x846D21` has no reducer built. The biggest open lever is S2's unknown slot types (31% / 91% fallbacks in S2 and the gate-0 fix): teaching S2 the common ones raises both rows above.
