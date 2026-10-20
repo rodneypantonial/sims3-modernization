@@ -1,8 +1,18 @@
 // Usage: node tools/selftest/autshadow/run.ts  (compiles this with mods/ts3fixes/src/AutShadowCore.cs)
-// Offline self-check of AutShadowCore.cs: ULP distance, the Mode R pair classes A0-A4 and the Mode W L report, on fixed
-// cases. Exit code 1 on failure.
+// Offline self-check of AutShadowCore.cs: ULP distance, the Mode R pair classes A0-A4, the Mode W L report and the
+// exact-signature L3 lookup, on fixed cases. Exit code 1 on failure.
 using System;
+using System.Reflection;
 using Ts3Fixes;
+
+class Overloads
+{
+    public virtual float Score(int a) { return a; }
+    public float Score(string a) { return 0f; }
+    float Score(int a, ref float b) { return b; }
+}
+
+class Derived : Overloads { public override float Score(int a) { return 1f; } }
 
 static class AutShadowTest
 {
@@ -52,6 +62,18 @@ static class AutShadowTest
         byte[] b = new byte[16];
         for (int i = 0; i < 16; i++) b[i] = Convert.ToByte(raw.Substring(2 * i, 2), 16);
         Check(AutShadowCore.GuidNFromRaw(raw) == new Guid(b).ToString("N"), "MVID raw bytes to Guid N format");
+
+        // docs/124 §13.5: L3 callees resolve by exact signature; a same-name overload is never the one returned.
+        Type o = typeof(Overloads);
+        MethodInfo one = AutShadowCore.FindExact(o, "Score", new Type[] { typeof(int) });
+        Check(one != null && one.GetParameters()[0].ParameterType == typeof(int), "exact overload found");
+        MethodInfo two = AutShadowCore.FindExact(o, "Score", new Type[] { typeof(string) });
+        Check(two != null && two != one, "each overload resolves to itself");
+        Check(AutShadowCore.FindExact(o, "Score", new Type[] { typeof(double) }) == null, "same name, other parameters: not accepted");
+        Check(AutShadowCore.FindExact(o, "Score", Type.EmptyTypes) == null, "same name, no parameters: not accepted");
+        MethodInfo pr = AutShadowCore.FindExact(o, "Score", new Type[] { typeof(int), typeof(float).MakeByRefType() });
+        Check(pr != null && pr != one && !pr.IsPublic, "private ref overload resolved separately");
+        Check(AutShadowCore.FindExact(typeof(Derived), "Score", new Type[] { typeof(int) }).DeclaringType == typeof(Derived), "override wins over base");
 
         Console.WriteLine(sFails == 0 ? "autshadow selftest: PASS" : "autshadow selftest: " + sFails + " FAIL");
         return sFails == 0 ? 0 : 1;

@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Ts3Fixes
@@ -34,6 +35,23 @@ namespace Ts3Fixes
             char[] n = new char[32];
             for (int i = 0; i < 16; i++) { n[2 * i] = raw[2 * order[i]]; n[2 * i + 1] = raw[2 * order[i] + 1]; }
             return new string(n);
+        }
+
+        // docs/124 §13.5: an L3 callee is one exact method (name + parameter types, as t.GetMethods sees it: declared or
+        // inherited), never every overload with that name. Null when t has no such method.
+        public static MethodInfo FindExact(Type t, string name, Type[] p)
+        {
+            const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            foreach (MethodInfo m in t.GetMethods(all))
+            {
+                if (m.Name != name) continue;
+                ParameterInfo[] q = m.GetParameters();
+                if (q.Length != p.Length) continue;
+                int i = 0;
+                while (i < q.Length && q[i].ParameterType == p[i]) i++;
+                if (i == q.Length) return m;
+            }
+            return null;
         }
 
         static long Ordered(int i){ return i >= 0 ? i : (long)int.MinValue - i; }

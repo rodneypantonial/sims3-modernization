@@ -262,16 +262,40 @@ namespace Ts3Fixes
             return mk == Marshal.ReadIntPtr(d.TypeHandle.Value);
         }
 
-        static bool AllL3Ok(Type t, string[] names)
+        // names[i] with parameter types sigs[i], resolved exactly (docs/124 §13.5): another overload with the same name is
+        // not covered, so our own hook on Autonomy.CalculateScore(InteractionObjectPair) never vouches for its sibling.
+        // A signature t does not have counts as a guard hit (a wrong list must not pass silently).
+        static bool AllL3Ok(Type t, string[] names, Type[][] sigs)
         {
-            const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-            foreach (MethodInfo m in t.GetMethods(all))
-                if (Array.IndexOf(names, m.Name) >= 0 && !L3Ok(m)) { AppliedLog().Add("AutShadow: mod guard: " + m.DeclaringType.FullName + "." + m.Name + " replaced"); return false; }
+            for (int i = 0; i < names.Length; i++)
+            {
+                MethodInfo m = AutShadowCore.FindExact(t, names[i], sigs[i]);
+                if (m == null) { AppliedLog().Add("AutShadow: mod guard: " + t.FullName + "." + names[i] + " signature not found"); return false; }
+                if (!L3Ok(m)) { AppliedLog().Add("AutShadow: mod guard: " + m.DeclaringType.FullName + "." + m.Name + " replaced"); return false; }
+            }
             return true;
         }
 
-        static readonly string[] kDefCallees = { "Test", "MetaAdSatisfiesCommodity", "CalculateScore" };
+        static readonly Type kTipRef = typeof(GreyedOutTooltipCallback).MakeByRefType();
+        // Definition callees: Test(actor, target, bool, ref tip) with the target of kDefTarget (kDefNames order), the
+        // Test(ref parameters, ref tip) wrapper, MetaAdSatisfiesCommodity and CalculateScore (MetaInteractionDefinition`3's
+        // or an override).
+        static readonly string[] kDefCallees = { "Test", "Test", "MetaAdSatisfiesCommodity", "CalculateScore" };
+        static readonly Type[] kDefTarget = { typeof(Lot), typeof(Lot), typeof(GardeningMetaObject), typeof(Lot), typeof(Lot), typeof(Lot),
+            typeof(ShoppingRabbitHole), typeof(ShowVenue), typeof(Sims3.Gameplay.Objects.RabbitHoles.Restaurant),
+            typeof(Sims3.Gameplay.Objects.RabbitHoles.CityHall), typeof(Sims3.Gameplay.Objects.RabbitHoles.Hospital), typeof(RabbitHole) };
+        static Type[][] DefSigs(int k)
+        {
+            return new Type[][] { new Type[] { typeof(Sim), kDefTarget[k], typeof(bool), kTipRef },
+                new Type[] { typeof(InteractionInstanceParameters).MakeByRefType(), kTipRef },
+                new Type[] { typeof(Lot), typeof(CommodityKind) }, new Type[] { typeof(InteractionObjectPair), typeof(AutonomyT) } };
+        }
         static readonly string[] kImplCallees = { "HowMuchItWantsSimToCome", "get_MetaAds" };
+        static readonly Type[][] kImplSigs = { new Type[] { typeof(Sim), typeof(float) }, Type.EmptyTypes };
+        // Lot's public HowMuchItWantsSimToCome calls its private per-venue-type overload (docs/124 §13.2).
+        static readonly string[] kLotCallees = { "HowMuchItWantsSimToCome", "HowMuchItWantsSimToCome", "get_MetaAds" };
+        static readonly Type[][] kLotSigs = { new Type[] { typeof(Sim), typeof(float) },
+            new Type[] { typeof(MetaAutonomyVenueType), typeof(Sim), typeof(float) }, Type.EmptyTypes };
 
         // Per load and whenever MonoPatcher's ForceJIT bytes change: definitions and implementors whose direct callees were
         // swapped are skipped; the shared C2 callees hit = every definition skipped. L2 bytes are logged only (docs/68 M2-3).
@@ -288,9 +312,11 @@ namespace Ts3Fixes
             if (Marshal.ReadInt32(new IntPtr(0xE5CA90)) != 0x246C8D55 || Marshal.ReadInt32(new IntPtr(0xE5CA94)) != 0x08EC8198)
                 AppliedLog().Add("AutShadow: L2: GenerateCode 0xE5CA90 hooked (ReplaceIL possible; log only)");
             if (sForceJitBytes != 0x4C742675) AppliedLog().Add("AutShadow: L2: ForceJIT bytes changed (log only)");
-            sSharedGuardHit = !AllL3Ok(typeof(InteractionObjectPair), new string[] { "get_Tradeoff", "get_InteractionDefinition", "get_Target", "TestAndCalculateScore" })
-                || !AllL3Ok(typeof(Tradeoff), new string[] { "SatisfiesCommodity" })
-                || !AllL3Ok(typeof(AutonomyT), new string[] { "CalculateScoreForObjectInteraction" });
+            sSharedGuardHit = !AllL3Ok(typeof(InteractionObjectPair), new string[] { "get_Tradeoff", "get_InteractionDefinition", "get_Target", "TestAndCalculateScore" },
+                    new Type[][] { Type.EmptyTypes, Type.EmptyTypes, Type.EmptyTypes, new Type[] { typeof(AutonomyT), typeof(AutonomySearchType), typeof(InteractionFlags) } })
+                || !AllL3Ok(typeof(Tradeoff), new string[] { "SatisfiesCommodity" }, new Type[][] { new Type[] { typeof(CommodityKind) } })
+                || !AllL3Ok(typeof(AutonomyT), new string[] { "CalculateScoreForObjectInteraction", "CalculateScoreForObjectInteraction" },
+                    new Type[][] { new Type[] { typeof(InteractionObjectPair) }, new Type[] { typeof(InteractionObjectPair), typeof(ScoreDebugInfo).MakeByRefType() } });
             Assembly[] asm = { typeof(Lot).Assembly, typeof(BakeSaleTable).Assembly };
             sDefIndex.Clear();
             for (int k = 0; k < kDefNames.Length; k++)
@@ -298,7 +324,7 @@ namespace Ts3Fixes
                 Type t = asm[kDefAsm[k]].GetType(kDefNames[k]);
                 if (t == null) { AppliedLog().Add("AutShadow: allow-list type missing: " + kDefNames[k]); continue; }
                 sDefIndex[t] = k;
-                sDefGuardHit[k] = sSharedGuardHit || !AllL3Ok(t, kDefCallees);
+                sDefGuardHit[k] = sSharedGuardHit || !AllL3Ok(t, kDefCallees, DefSigs(k));
             }
             sImplVerdict.Clear();
             return true;
@@ -320,7 +346,7 @@ namespace Ts3Fixes
             v = Array.IndexOf(kImpl, t);
             if (v < 0 && t.IsSubclassOf(typeof(RabbitHole)) && (t.Assembly == typeof(Lot).Assembly || t.Assembly == typeof(BakeSaleTable).Assembly))
                 v = kImplRabbitHole;
-            if (v >= 0 && !AllL3Ok(t, kImplCallees)) v = -2;
+            if (v >= 0 && !(t == typeof(Lot) ? AllL3Ok(t, kLotCallees, kLotSigs) : AllL3Ok(t, kImplCallees, kImplSigs))) v = -2;
             sImplVerdict[t] = v;
             return v;
         }
