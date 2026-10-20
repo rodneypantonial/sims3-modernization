@@ -3865,3 +3865,45 @@ What P6 needs, in order (each a gate for the next):
 4. **Take switch (the code step itself, small).** `[RouteSnap] TakeKinds` (default 8 = ReplanFromPosition): `P5OnStart` arms kind 0 jobs when bit 1 is set; `P5Plan`, the window, the stale test, the door proxy and the answer move are kind-independent (same `Route_PlanLocked` capture the shadow compares). Verify 1 in 10 as now. Gates live: `snap-p5c` with `TakeKinds=9`, verify M2 / M3 0, Mode=2 on to the end on both worlds, then the A/B with the ship rule.
 
 Effort (Claude, wall clock): G0 triage ~1-3 h plus 2 IP runs; G2 split log ~30 min + 1 BP run; cut sharing ~1.5-2 h + selftest; TakeKinds ~30 min; runs: ~4 BP + IP pairs (~25-30 min each), the A/B on a clean night.
+
+### 22.31 G0: the IP clone-run faults on 0.35.24 / 0.35.25: clone leaf entries that outlive their FME (0.36.2, no counter change)
+
+Inputs: `snap-p4-long-2026-10-20-ip-snap-p4-03524-0847` (0.35.24, Mode=1, `LazyKeep=1 LotsUnlocked=1 ReplaySigMs=250`) and `snap-p5c-ab-2026-10-20-ip-snap-p5c-ab-0813` (0.35.25, Mode=2, `InsFreeInPlace=1` as well) `ts3native.log`; capstone reads of the Steam 1.67 exe; our source.
+
+#### 22.31.1 The two faults [verified: log context + disassembly]
+
+| run | fault | stack top | what the game did |
+|---|---|---|---|
+| 0.35.24 IP, plan 422, kind 0 | eip `0x3DFBE76D`; `esi` 3DA63CE8, `ecx` 99EC26A0, `edx` 7A4C5BE0 | `0x667F0F` in `0x667DB0` (from `0x66B0DD`) | `0x667F04..0x667F0D`: leaf entry `[ebx]` = FME (`esi`), `ecx` = FME `+8` (the footprint), `edx` = its vtable, `call [edx+0x60]` |
+| 0.35.25 IP, plan 318, kind 3 | eip `0x3D95D666`; `esi` 41E706D4, `ecx` 9A7B5018, `edx` 9A7B5338 | `0x668654` in `0x6685B0` (from `0x66C291`) | `0x668636..0x668652`: same walk, `call [edx+0x84]` |
+
+Both walk a quadtree leaf's 12-byte entries {FME, mask} and call through the entry's FME `+8` footprint. The "vtable" word is a heap address (in the second, 0x320 bytes after the object itself), so the footprint object is freed memory: a clone footprint copy (our `RpAlloc` heap) whose block was released and reused.
+
+#### 22.31.2 Why a clone leaf can name a freed FME [verified disassembly; I-94-481 closed]
+
+- Leaf entries hold no FME reference: the leaf insert `0x6653A0` (called from ApplyInsert at `0x665E72`) takes none; ApplyInsert's `+4` increments are its own temporary hold (`0x665D84`).
+- ApplyRemove `0x666750` per map node of the id / ~id on the Q: asks the footprint's `+0x2C` for the FME's level, skips the leaf erase when the answer is flat (`0x66683C..0x666873`), else `0x666010` erases the FME's entries only in nodes whose rect the answer reaches (`0x6660CF..0x6660FC`, then recursion); then `0x628F00` unlinks the map node and the FME's `+4` drops to 0: deleting destructor (`0x6668A4..0x6668BE`), which releases the footprint (`+8`).
+- So any replayed remove whose copy answers other bounds than the clone's insert used leaves entries pointing at a freed FME; the copy itself goes when its references reach 0 (`RpGc` / `RpOldGc`, or at once with `InsFreeInPlace`). The next walk of that Q, in a P4 clone run (`0x667DB0`, `0x6685B0`) or a later replayed insert / remove, reads the freed FME and copy.
+
+#### 22.31.3 Which removes did it [verified log order; share inferred]
+
+Both logs show the 0.35.21 REM patch firing on child footprints (class `0xFEBF90`, id `0x0000078000000000`) before the fault: "replayed remove on Q ...: copy bounds 0.100 4.405 25.902 35.148 patched to live 2.100 6.405 23.902 33.148" (128 by 0.35.24's fault, lines 200-209 on 0.35.25 ahead of the fault at 252). The copy is 2.0 to 4.5 wider than live on every side. Since 0.35.21 the patch writes live's inputs into the copy and the remove then erases only inside live's rect, but the clone inserted that child with the copy's wider rect: the cells between the two rects keep their entries, the map erase frees the FME, and no lot is forced (patched = "equal"). 0.35.24's audit then found exactly that shape: lot `0x08F3005353628460` Q 1, "only in the clone" child `0xFEBF90` entries, 1,348 and then 5,155 more than live, the rebase "waits, a P4 run owns the private pools", and plan 422 faulted in that window. The flat and unpatchable cases (forced since 0.35.14 / 0.35.18) leave the same dangling entries until their rebase, which P4 runs can precede.
+
+Not the cause: `LazyKeep` (no "lazy stop released" line in either log), `LotsUnlocked` (LOTS batches, not REM), `InsFreeInPlace` (only on 0.35.25; it frees a copy no FME references sooner, the dangling entries hold none either way), the A* object of §22.25 (re-pointed since 0.35.22; this fault is in the leaf walk, not the node hash), houseboats / water (no water code on either stack).
+
+#### 22.31.4 Fix (0.36.2: replay.cpp `RpRemFlat`, `RpRemCovered`)
+
+`RpRemFlat` now collects every copy whose answer is flat or differs from the REM record's live answer (patched or not; up to 16 copies per remove, deduplicated) instead of stopping at the first. The consumer then runs the game's ApplyRemove with those copies' vtables swapped for a private copy of their class table (`RpCoverVtFor`, 0x200 bytes, one per class) whose `+0x2C` answers -1e9..1e9: `0x666010` visits every node and erases every entry of those FMEs, as the map erase drops every node of the id. The tables go back in a `__finally`. Forcing is unchanged (flat and unpatched differences still rebase the lot; patched ones do not). A remove past 16 copies forces its lot as before. Log: "snap replay: removes erased with a cover rect ...: N so far" at 1, 10, 100, ... Cost: one walk of that Q's tree per such remove (0.35.24 IP: 128 patched removes logged before its fault, a few minutes in).
+
+Residual [inferred]: a remove where the copy answers live's bounds but the clone's insert used others (a copy refreshed in place between the two) is not detected and can still keep entries; the audit names it ("only in the clone") and forces the lot. Watch for "only in the clone" lines with no preceding difference line.
+
+#### 22.31.5 Checks [offline]
+
+- selftest `TestSnapReplay` (4 seeds), the 0.35.18 far-copy block now runs twice: pass 0 = negative control (`g_rpRemCoverOff`): the remove keeps the copy's 3 entries and all 3 are orphans (FME held by no map node, `RfOrphans`; the game frees them, the stand-in pins them); pass 1: 0 clone-only entries, 0 orphans, one difference logged and the lot still forced, equal after the rebase, no window mismatch. The flat block passes with the cover. `TestRemPatch` uses the 0/1/2 answer. selftest ok.
+- steerro-test (game image): `RkCoverRemove` inserts game footprints with the game's ApplyInsert, makes their `+0x2C` answer a rect outside every Q (the drifted-copy shape), and removes them through `RpRemCovered` with the game's ApplyRemove: 8 footprints, no entry and no orphan left, the table put back; REPLAY K1 clone == live at every cut (the random steps took the cover path too). steerro-test ok.
+
+#### 22.31.6 Run
+
+`snap-p4-long.json` jobs `ip-snap-p4-0362-1` and `-2` (asi `game-copy/ts3native.asi.snap0362`, the 0.35.24 IP settings). Pass (both runs, crash rule): no "P4 FAULT", no "fault applying record", cover lines present, "only in the clone" child-entry mismatches gone or rare. Then G1 (§22.30.4).
+
+**Effort (hours, Claude):** logs + disassembly ~0.8, fix + tests ~0.8, docs ~0.3: **~1.9 h**. Left: 2 IP runs (~25 min each).

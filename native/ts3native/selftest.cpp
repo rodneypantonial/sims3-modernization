@@ -6507,9 +6507,15 @@ static void TestSnapReplay() {
             assert(g_rpRemFlat == flat1 && k.rpRebaseLots == reb0 && k.rpMis == mis0);
             assert(g_rpRemDiff == rd0);  // equal live and copy bounds over every remove so far: no force from the 0.35.18 check
         }
-        {  // 0.35.18 (I-94-478): the IP lot 0x08F300536B484DF0 Q 1 shape. The clone copy of a 3-level footprint answers bounds
-           // outside the Q's rect while live's reach it: the stand-in remove (as 0x666010) keeps the copy's 3 leaf entries,
-           // the map erase agrees. The REM record's live bounds differ from the copy's: logged, the lot forced, equal again
+        // 0.35.18 (I-94-478): the IP lot 0x08F300536B484DF0 Q 1 shape. The clone copy of a 3-level footprint answers bounds
+        // outside the Q's rect while live's reach it: the stand-in remove (as 0x666010) keeps the copy's 3 leaf entries,
+        // the map erase agrees. The REM record's live bounds differ from the copy's: logged, the lot forced, equal again.
+        // 0.36.2 (I-94-508, the IP 0.35.24 / 0.35.25 clone-run faults): those kept entries name FMEs no map node holds (the
+        // game frees them; the stand-in pins them). Pass 0 = negative control (cover off): 3 orphans; pass 1: the remove runs
+        // with the cover answer and leaves none
+        for (int pass = 0; pass < 2; pass++) {
+            g_rpRemCoverOff = pass == 0;
+            const LONG misP = k.rpMis;
             u8* q = RfQOf(0, 0);
             u8* fp = NULL;
             for (int j = 3; j < g_rf.nFps && !fp; j++)
@@ -6525,17 +6531,20 @@ static void TestSnapReplay() {
             assert(RpFindQ(g_rpClone, (DWORD)(uintptr_t)q, &cq) && cq);
             DWORD e0 = 0, c0 = 0;
             RpTreeHash(0, RpP(q + 0x24), 0, &e0), RpTreeHash(0, RpP(cq + 0x24), 0, &c0);
-            assert(e0 == c0);
-            const LONG d0 = g_rpRemDiff, reb0 = k.rpRebaseLots;
+            assert(e0 == c0 && RfOrphans(g_rpClone->m, cq) == 0);
+            const LONG d0 = g_rpRemDiff, reb0 = k.rpRebaseLots, cov0 = g_rpRemCover;
             g_rfFarFp = (const u8*)(uintptr_t)*cp;
             RfRem(q, fp, true);
-            RfCut();  // the remove replayed: the clone keeps the copy's entries until the forced rebase
+            RfCut();  // the remove replayed (cover off: the clone keeps the copy's entries until the forced rebase)
             g_rfFarFp = NULL;
             DWORD e1 = 0, c1 = 0;
             RpFindQ(g_rpClone, (DWORD)(uintptr_t)q, &cq);
             RpTreeHash(0, RpP(q + 0x24), 0, &e1), RpTreeHash(0, RpP(cq + 0x24), 0, &c1);
-            if (c1 != e1 + 3 || g_rpRemDiff != d0 + 1) printf("replay seed %lu: far copy: live %lu clone %lu entries, diffs +%ld\n", seed, e1, c1, g_rpRemDiff - d0);
-            assert(c1 == e1 + 3 && g_rpRemDiff == d0 + 1);  // 3 levels: 3 clone-only entries; the first difference forces the lot
+            const int orph = RfOrphans(g_rpClone->m, cq), want = pass ? 0 : 3;
+            if (c1 != e1 + want || orph != want || g_rpRemDiff != d0 + 1 || g_rpRemCover != cov0 + pass)
+                printf("replay seed %lu pass %d: far copy: live %lu clone %lu entries, orphans %d, diffs +%ld, covered +%ld\n", seed, pass, e1, c1,
+                       orph, g_rpRemDiff - d0, g_rpRemCover - cov0);
+            assert(c1 == e1 + want && orph == want && g_rpRemDiff == d0 + 1 && g_rpRemCover == cov0 + pass);  // one difference forces the lot
             RfCut();  // a lot audit in this window may still see the 3 entries (counted once); the force lands here
             RfCut();
             const LONG misW = k.rpMis;
@@ -6544,14 +6553,16 @@ static void TestSnapReplay() {
             DWORD e2 = 0, c2 = 0;
             RpFindQ(g_rpClone, (DWORD)(uintptr_t)q, &cq);
             RpTreeHash(0, RpP(q + 0x24), 0, &e2), RpTreeHash(0, RpP(cq + 0x24), 0, &c2);
-            if (c2 != e2 || k.rpRebaseLots <= reb0 || k.rpMis != misW || misW > mis0 + 1 || k.rpFaults)
-                printf("replay seed %lu: after the forced rebase live %lu clone %lu entries, rebased +%ld, mis +%ld (+%ld after), faults %ld\n",
-                       seed, e2, c2, k.rpRebaseLots - reb0, misW - mis0, k.rpMis - misW, k.rpFaults);
-            assert(c2 == e2 && k.rpRebaseLots > reb0 && k.rpMis == misW && misW <= mis0 + 1 && k.rpFaults == 0);
+            const int orph2 = RfOrphans(g_rpClone->m, cq);
+            if (c2 != e2 || k.rpRebaseLots <= reb0 || k.rpMis != misW || misW > misP + 1 || k.rpFaults || orph2)
+                printf("replay seed %lu pass %d: after the forced rebase live %lu clone %lu entries, orphans %d, rebased +%ld, mis +%ld (+%ld after), faults %ld\n",
+                       seed, pass, e2, c2, orph2, k.rpRebaseLots - reb0, misW - misP, k.rpMis - misW, k.rpFaults);
+            assert(c2 == e2 && k.rpRebaseLots > reb0 && k.rpMis == misW && misW <= misP + (pass ? 0 : 1) && k.rpFaults == 0 && !orph2);
         }
+        g_rpRemCoverOff = false;
         g_rpDiffN = 0;
         const LONG only0 = g_rpDiffOnly[0], forced0 = g_rpAuditForced;
-        const LONG misN = k.rpMis;  // the 0.35.18 block may have counted one window mismatch
+        const LONG misN = k.rpMis;  // the 0.35.18 block may have counted one window mismatch (its negative-control pass)
         RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
         RfCut();
         assert(k.rpMis > misN && g_rpAuditForced > forced0);
@@ -9799,7 +9810,7 @@ static void TestRemPatch() {
         float b[4];
         const float* rc = ((RpBoundsFn)(uintptr_t)RpD(RpP(copyFp) + 0x2C))(copyFp, NULL, b, 0, 0.f);
         const bool differ = memcmp(e.b, rc, 16) != 0;
-        const bool force = differ && RpRemDiff(&lv, copyFp, fme, rc, NULL);
+        const bool force = differ && RpRemDiff(&lv, copyFp, fme, rc, NULL) == 2;
         return differ ? (force ? 2 : 1) : 0;
     };
     mk(lp, lk, true, 0.f, 2.1f), mk(cp, ck, true, 2.f, 2.1f);  // (1) the child's +0x10: copy 2.0, live 0.0

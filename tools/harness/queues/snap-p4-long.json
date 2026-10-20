@@ -240,5 +240,87 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 45
+  },
+  {
+    "id": "ip-snap-p4-0362-1",
+    "note": "0.36.2 IP clone-run fault fix (docs/94 §22.31, I-94-508): a replayed remove whose copy bounds are flat or not live's (patched since 0.35.21) erases its leaves with a cover rect, so no clone leaf entry outlives its FME. Run 1 of 2 (crash rule: 2 clean runs). Same settings as ip-snap-p4-03524 (LazyKeep=1 LotsUnlocked=1 ReplaySigMs=250). Pass = no \"P4 FAULT\", no \"fault applying record\", \"removes erased with a cover rect\" lines present, audit MISMATCH lines with \"only in the clone\" child (0xFEBF90) entries gone or rare, rpMis near 0, M2 / M3 0 in shadow-compare-report.ts. 0.35.24 IP with ReplaySigMs=250 LotsUnlocked=1 LazyKeep=1: the P6 gate for P5 taking Route.Plan answers needs 0 M2/M3 on IP too (2 runs for 10k). G4 sign-off: snap-p4 with a 20 min profile so one run per world reaches >= 10k compares (BP ~570/min, IP ~250/min: IP may need 2 runs). the same on Isla Paradiso (houseboats, water, EP portals, more footprint churn); ShadowWorld IP. trip shortcuts off so every trip is routed (more and longer plans for P4 coverage).",
+    "asi": "game-copy/ts3native.asi.snap0362",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1,
+      "Discourage.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Mode": 1,
+      "RouteSnap.AuditEvery": 4,
+      "RouteSnap.Lots": "replay",
+      "RouteSnap.ReplayAuditEvery": 4,
+      "RouteSnap.Prebuild": 1,
+      "RouteSnap.ShadowEvery": 1,
+      "RouteSnap.Kinds": 15,
+      "RouteSnap.ShadowWorld": "IP",
+      "OptsInit.Enabled": 1,
+      "RouteSnap.LazyKeep": 1,
+      "RouteSnap.ReplaySigMs": 250,
+      "RouteSnap.LotsUnlocked": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 20,
+        "seed": 12345,
+        "untilCompares": 10000,
+        "fixesOff": "gohome,rabbithole,visit,visitlot,gotolot,gotocommunity,virtualhome"
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 45
+  },
+  {
+    "id": "ip-snap-p4-0362-2",
+    "note": "0.36.2 IP clone-run fault fix (docs/94 §22.31, I-94-508): a replayed remove whose copy bounds are flat or not live's (patched since 0.35.21) erases its leaves with a cover rect, so no clone leaf entry outlives its FME. Run 2 of 2 (crash rule: 2 clean runs). Same settings as ip-snap-p4-03524 (LazyKeep=1 LotsUnlocked=1 ReplaySigMs=250). Pass = no \"P4 FAULT\", no \"fault applying record\", \"removes erased with a cover rect\" lines present, audit MISMATCH lines with \"only in the clone\" child (0xFEBF90) entries gone or rare, rpMis near 0, M2 / M3 0 in shadow-compare-report.ts. 0.35.24 IP with ReplaySigMs=250 LotsUnlocked=1 LazyKeep=1: the P6 gate for P5 taking Route.Plan answers needs 0 M2/M3 on IP too (2 runs for 10k). G4 sign-off: snap-p4 with a 20 min profile so one run per world reaches >= 10k compares (BP ~570/min, IP ~250/min: IP may need 2 runs). the same on Isla Paradiso (houseboats, water, EP portals, more footprint churn); ShadowWorld IP. trip shortcuts off so every trip is routed (more and longer plans for P4 coverage).",
+    "asi": "game-copy/ts3native.asi.snap0362",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "RouteAsync.Enabled": 1,
+      "RouteGate.Enabled": 1,
+      "RouteGate.Sites": 1,
+      "RouteGate.Enforce": 1,
+      "RouteAsync.Mode": 1,
+      "Discourage.Enabled": 1,
+      "RouteSnap.Count": 1,
+      "RouteSnap.Enabled": 1,
+      "RouteSnap.Mode": 1,
+      "RouteSnap.AuditEvery": 4,
+      "RouteSnap.Lots": "replay",
+      "RouteSnap.ReplayAuditEvery": 4,
+      "RouteSnap.Prebuild": 1,
+      "RouteSnap.ShadowEvery": 1,
+      "RouteSnap.Kinds": 15,
+      "RouteSnap.ShadowWorld": "IP",
+      "OptsInit.Enabled": 1,
+      "RouteSnap.LazyKeep": 1,
+      "RouteSnap.ReplaySigMs": 250,
+      "RouteSnap.LotsUnlocked": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 20,
+        "seed": 12345,
+        "untilCompares": 10000,
+        "fixesOff": "gohome,rabbithole,visit,visitlot,gotolot,gotocommunity,virtualhome"
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 45
   }
 ]
