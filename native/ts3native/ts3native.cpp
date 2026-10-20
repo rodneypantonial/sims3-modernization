@@ -2478,6 +2478,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "footprint.cpp"
 #include "heightcache.cpp"
 #include "gcthreads.cpp"
+#include "threadstack.cpp"
 #include "iclock.cpp"
 #include "routegate.cpp"
 #include "rtsites.cpp"
@@ -2584,6 +2585,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyFootprintIndex(ini) || keepLog;
         keepLog = ApplyHeightCache(ini) || keepLog;
         keepLog = ApplyGcThreadCheck(ini) || keepLog;
+        keepLog = ApplyThreadStack(ini) || keepLog;  // docs/66 §6: exe IAT CreateThread/_beginthreadex (default off)
         keepLog = ApplyIcLockCheck(ini) || keepLog;
         keepLog = ApplyMonoThread(ini) || keepLog;
         keepLog = ApplyWorldImage(ini) || keepLog;  // after [MonoThread]: chains its Simulate slot hook
