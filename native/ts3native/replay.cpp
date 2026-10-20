@@ -1194,7 +1194,7 @@ static void RpPayloadFree(const RpRec& r) {
         case RP_LOTS: RpBatchFree((RpBatch*)r.p, true); break;  // dropped before the clone took it (the sim's cut, +0x918 held)
         case RP_EPOCH: RpFreeClone((RpClone*)r.p); break;
         case RP_AUDIT: RpAuditFree((RpAuditRec*)r.p); break;
-        case RP_SYNC: RpFree(r.p); break;
+        case RP_SYNC: case RP_REM: RpFree(r.p); break;
         default: break;
     }
 }
@@ -1668,6 +1668,42 @@ static void RpPrebuild(const u8* world) {
     Log("snap replay: prebuilt %d lot graphs (%d already built, %d failed, %d lots in the table) in %ld ms; process private +%ld KB",
         built, already, failed, n, us / 1000, kb);
 }
+// 0.35.18 (docs/94 §22.21, I-94-478): the leaf remove 0x666010 skips an FME's leaves when the footprint's bounds (vtable
+// +0x2C) miss the Q's rect (0x6660CF..0x6660FC) [verified disassembly]. The REM record carries the live answers of the
+// removed id's / ~id's 0x200 FMEs on that Q, asked here just before the game asks them itself; the replay compares them
+// with the clone copy's (RpRemDiff). shortcut: kRpRemLiveMax FMEs per remove (a lot box + floor + child is 9), the rest unchecked
+typedef float* (__fastcall* RpBoundsFn)(void* fp, void* edx, float* out, DWORD level, float z);
+static const int kRpRemLiveMax = 16;
+struct RpRemLiveE { DWORD cls, lo, hi, lvl; float b[4]; };
+struct RpRemLive { int n; RpRemLiveE e[kRpRemLiveMax]; };
+static RpRemLive* RpRemLiveTake(u8* q, DWORD lo, DWORD hi) {
+    RpRemLive t;
+    t.n = 0;
+    __try {
+        const u8* m = RpP(RpP(q + 0x20) + 0x24);
+        const DWORD nb = m ? RpD(m + 8) : 0;
+        const DWORD* bk = nb > 1 ? (const DWORD*)RpP(m + 4) : NULL;  // 1 bucket = the empty map's shared one
+        for (int pass = 0; bk && pass < 2; pass++) {
+            const DWORD klo = pass ? ~lo : lo, khi = pass ? ~hi : hi;
+            for (const u8* nd = (const u8*)(uintptr_t)bk[klo % nb]; nd && t.n < kRpRemLiveMax; nd = RpP(nd + 0x10)) {
+                if (RpD(nd) != klo || RpD(nd + 4) != khi) continue;
+                const u8* f = RpP(nd + 8);
+                u8* fp = f && RpP(f + 0xC) == q && (RpD(f + 0x10) & 0x200) ? RpP(f + 8) : NULL;
+                if (!fp) continue;
+                RpRemLiveE& e = t.e[t.n];
+                memset(e.b, 0, sizeof(e.b));
+                const float* r = ((RpBoundsFn)(uintptr_t)RpD(RpP(fp) + 0x2C))(fp, NULL, e.b, f[0x10], 0.0f);
+                if (r != e.b) { if (!r) continue; memcpy(e.b, r, sizeof(e.b)); }
+                e.cls = RpD(fp), e.lo = RpD(fp + 0x14), e.hi = RpD(fp + 0x18), e.lvl = f[0x10];
+                t.n++;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return NULL; }  // no live answers: the replay checks only flat copies
+    if (!t.n) return NULL;
+    RpRemLive* p = (RpRemLive*)RpAlloc(sizeof(RpRemLive));
+    if (p) memcpy(p, &t, sizeof(t));
+    return p;
+}
 static void RpPreBody(int site, const DWORD* slot);
 static void RpPre(int site, const DWORD* slot) {
     if (!g_rpOn) return;
@@ -1714,7 +1750,7 @@ static void RpPreBody(int site, const DWORD* slot) {
                 }
                 RpPush(RP_INS, slot[-2], slot[1], slot[2], cp);
             }
-            else RpPush(RP_REM, slot[-2], slot[1], slot[2], NULL);
+            else RpPush(RP_REM, slot[-2], slot[1], slot[2], RpRemLiveTake((u8*)(uintptr_t)slot[-2], slot[1], slot[2]));
             break;
         }
         case SL_GRIDADD: case SL_LOTREMOVEFP: {  // Q-less map nodes may change for this key (lot 0 only)
@@ -2440,9 +2476,25 @@ static void RpAuditForce(u64 key) {
 // footprint did not, the clone keeps leaf entries the live Q lost while the maps agree: the IP lot 0x08F300536B484DF0 Q 1
 // shape (9 entries, 3 footprints, map totals equal). The game's own +0x2C is asked once more here (the replayed remove asks
 // it next anyway); a flat answer forces the lot to rebase at the next cut and is logged with the copy's bounds.
-typedef float* (__fastcall* RpBoundsFn)(void* fp, void* edx, float* out, DWORD level, float z);
 static LONG g_rpRemFlat;  // replayed removes that kept leaves (selftest)
-static bool RpRemFlat(RpClone* c, const u8* q, DWORD lo, DWORD hi) {
+// 0.35.18 (I-94-478): a non-flat copy answer that differs from the live one the REM record carries may miss the Q's rect
+// where live's reached it (the IP lot 0x08F300536B484DF0 Q 1 shape with no "keeps leaves" line): the lot is forced as well
+static LONG g_rpRemDiff;  // replayed removes whose copy bounds differ from live's (selftest)
+static bool RpRemDiff(const RpRemLive* lv, const u8* fp, const u8* f, const float* r, const u8* q) {
+    for (int i = 0; lv && i < lv->n; i++) {
+        const RpRemLiveE& e = lv->e[i];
+        if (e.cls != RpD(fp) || e.lo != RpD(fp + 0x14) || e.hi != RpD(fp + 0x18) || e.lvl != f[0x10]) continue;
+        if (!memcmp(e.b, r, sizeof(e.b))) return false;
+        const LONG n = InterlockedIncrement(&g_rpRemDiff);
+        if (n <= 8 || !(n & (n - 1)))  // first 8, then at powers of two (a high rate stays visible)
+            Log("snap replay: replayed remove on Q 0x%08lX: footprint 0x%08lX%08lX class 0x%08lX level %lu, FME +0x10 0x%08lX: "
+                "copy bounds %.3f %.3f %.3f %.3f, live %.3f %.3f %.3f %.3f (%ld so far)", (DWORD)(uintptr_t)q, e.hi, e.lo, e.cls,
+                e.lvl, RpD(f + 0x10), r[0], r[1], r[2], r[3], e.b[0], e.b[1], e.b[2], e.b[3], n);
+        return true;
+    }
+    return false;
+}
+static bool RpRemFlat(RpClone* c, const u8* q, DWORD lo, DWORD hi, const RpRemLive* lv) {
     const u8* m = c->m;
     const DWORD nb = m ? RpD(m + 8) : 0;
     const DWORD* bk = nb ? (const DWORD*)RpP(m + 4) : NULL;
@@ -2459,7 +2511,10 @@ static bool RpRemFlat(RpClone* c, const u8* q, DWORD lo, DWORD hi) {
             if (!fp) continue;
             float b[4] = {};
             const float* r = ((RpBoundsFn)(uintptr_t)RpD(RpP(fp) + 0x2C))(fp, NULL, b, f[0x10], 0.0f);
-            if (r && r[0] != r[2] && r[1] != r[3]) continue;
+            if (r && r[0] != r[2] && r[1] != r[3]) {
+                if (RpRemDiff(lv, fp, f, r, q)) return true;
+                continue;
+            }
             if (InterlockedIncrement(&g_rpRemFlat) <= 8)
                 Log("snap replay: replayed remove of id 0x%08lX%08lX keeps leaves on Q 0x%08lX: footprint class 0x%08lX level %u, "
                     "FME +0x10 0x%08lX, copy bounds %.3f %.3f %.3f %.3f (flat)", khi, klo, (DWORD)(uintptr_t)q, RpD(fp), f[0x10],
@@ -2475,8 +2530,8 @@ static void RpRemForce(u64 key, const u8* q, DWORD lo, DWORD hi) {
     while (j < g_rpNForce && g_rpForce[j] != key) j++;
     if (j == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = key; else g_rpForceAll = 1; }
     InterlockedExchange(&g_rpRingLock, 0);
-    if (g_rpRemFlat <= 8)
-        Log("snap replay: lot 0x%08lX%08lX forced to rebase at the next cut (remove of 0x%08lX%08lX on Q 0x%08lX kept leaves)",
+    if (g_rpRemFlat + g_rpRemDiff <= 16)
+        Log("snap replay: lot 0x%08lX%08lX forced to rebase at the next cut (remove of 0x%08lX%08lX on Q 0x%08lX kept leaves or copy bounds not live's)",
             (DWORD)(key >> 32), (DWORD)key, hi, lo, (DWORD)(uintptr_t)q);
 }
 struct RpDiffEnt { DWORD lo, hi, fl, w4, w8, cls; };
@@ -2642,7 +2697,7 @@ static bool RpApply(const RpRec& r) {
                     Log("snap replay: %s on a Q the clone does not have: Q 0x%08lX, lot 0x%08lX%08lX (clone has that lot: %s)",
                         r.type == RP_INS ? "insert" : "remove", r.a, (DWORD)(key >> 32), (DWORD)key, RpFindLot(c, key) ? "yes" : "no");
                 }
-                if (r.type == RP_INS) RpFpFree((u8*)r.p);
+                if (r.type == RP_INS) RpFpFree((u8*)r.p); else RpFree(r.p);
                 return true;
             }
             if (l->stale) k.rpSkip[RPS_STALE]++;  // applied anyway: its footprints are shared with other lots (the rebase replaces the lot)
@@ -2660,8 +2715,9 @@ static bool RpApply(const RpRec& r) {
                 }
                 g_rpIns(q, NULL, fp, r.c);
             } else {
-                if (RpRemFlat(c, q, r.b, r.c)) RpRemForce(l->key, q, r.b, r.c);
+                if (RpRemFlat(c, q, r.b, r.c, (const RpRemLive*)r.p)) RpRemForce(l->key, q, r.b, r.c);
                 g_rpRem(q, NULL, r.b, r.c);
+                RpFree(r.p);
             }
             break;
         }

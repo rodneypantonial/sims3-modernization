@@ -3483,3 +3483,35 @@ Lost: a shells-only batch no longer resyncs the map, so an unrecorded footprint 
 `snap-p4-long` BP + IP on `game-copy/ts3native.asi.snap03517`. Pass: the 5-min rebase lines show most lots as shells; rebase cost BP < 0.5, IP < 1 ms/s; cut + sim <= 5 ms/s per world; no repeated "shell ... not taken"; 0 M1-M3, 0 lot audit mismatches; consumer LOTS time and longest hold down.
 
 **Effort (hours, Claude):** logs and counters ~0.5, disassembly ~0.3, code and tests ~1.2, docs ~0.3: **~2.3 h**. Left: the runs (~40 min per BP + IP pair).
+
+### 22.21 IP lot mismatch `0x08F300536B484DF0` Q 1: live bounds in REM records (0.35.18, no counter change)
+
+#### 22.21.1 When it starts [measured, logs]
+
+The mismatch (9 clone-only Q 1 entries, I-94-463) first shows right after a whole clone rebuild that follows a P4 discard "RoutingWorld_ApplyLotUpdate in a clone run (byte-copied world containers): run stopped": IP 1856 on 0.35.12 (stop line 322, build 323 "asked by p4clone.cpp:954", mismatch 334) and IP 0210 on 0.35.16 (stop 309, build 311, mismatch 313; the build had 122,883 map nodes, the audit 122,929, so few records lie between). Other such rebuilds (0210: 6 more; 0235: 5) show no mismatch, and IP 0235 had none. A fresh build copies the live trees under `+0x918`, so the 9 entries come from records replayed after it: a remove that erased the map nodes on both sides but the leaves only on live (I-94-480, link inferred). The worker's "unlocked entry Q reset (clear path)" `0x61E420` near those lines is a destructor (vtable `0xFEA5C0` / `0x107396C`, frees its two arrays), not a quadtree writer [verified disassembly].
+
+#### 22.21.2 What the bounds come from [verified disassembly; difference source inferred]
+
+`0x666010` takes its rect from `0x662F00` (cell `+0x18` / `+0x1A` masked `0xFFF`, level `+0x1C`, cell size `+0x14`, origin floats through the pointer at `+4`), widens it by the constant at `0xFED9D0` and returns without a leaf erase when the FME's `+0x2C` answer misses it (`0x6660CF..0x6660FC`). The three classes answer:
+
+| class | `+0x2C` | answer |
+|---|---|---|
+| `0xFEAE08` (box, id = the lot) | `0x620E90` | the floats at `+0x38..+0x44`, copied flat |
+| `0xFEBD10` (lot floor) | `0x80EF80` | the level cache entry `+0x10..+0x1C` (`+0x38` + level x `0x24`); an invalid level (`+0x20` = 0) is rebuilt first by `0x80E5B0`; with `+0x34` bit `0x2000000` and `0x807310` true, widened by the vtable `+0x40` value |
+| `0xFEBF90` (child) | `0x806C50` | its parent's (`+0xC`) `+0x2C` with the child's level float `+0x10` |
+
+So every answer is stored state of the box and the floor (the child follows its parent's copy). A clone copy changes only through INS records (refresh in place or a fresh block) and LOTS rebases; a live change of the box floats or a floor level rebuild that no W1 follows (W6 polygon work is not a record) leaves the copy with other bounds, as does a child in its own block that pins an older parent copy (`RpFpCopyChild`, `hdr.pad` 1) [inferred]. Which one it is here is what the new log line names. The kept leaf entries may point at FMEs the map erase released (I-94-481, open).
+
+#### 22.21.3 Fix (replay.cpp, I-94-479)
+
+The W2 pre-hook asks the live footprint's `+0x2C` for each `0x200` FME of the id and `~id` on that Q (the game asks the same next, same thread, same lock) and puts up to 16 answers (class, footprint id, level, 4 floats) in the REM record (`RpRemLiveTake`; walks the two map buckets only). At replay, `RpRemFlat` compares each non-flat copy answer with the live one of the same class / id / level (`RpRemDiff`): a difference logs both rects ("replayed remove on Q ... copy bounds ... live ...", first 8, then at powers of two with the count) and forces the lot to rebase at the next cut, as the flat case does. Payloads are freed after the apply, on a skipped record and on a ring drop. Replaying the remove with the live bounds instead was not done: it would need the game's leaf walk with our rect, and the rebase repairs every shape.
+
+#### 22.21.4 Checks [offline]
+
+Selftest `TestSnapReplay` (4 seeds): the stand-in remove now skips an FME's leaves when its bounds miss the unit rect, as `0x666010` does. A 3-level footprint whose clone copy answers bounds outside it while live's reach it leaves exactly 3 clone-only entries with equal maps (the I-94-463 shape, one footprint); one difference is logged, the lot is rebased and the Q is equal again two cuts later (at most one audit mismatch inside that window, none after). Over the 600 random steps, the W4 cases and the 50 flat insert / remove pairs no difference fires (no false forces). Selftest and `steerro-test` (the game's own ApplyInsert / ApplyRemove, K8) pass.
+
+#### 22.21.5 Run
+
+`snap-p4-long` IP (and BP for cost) on the 0.35.18 asi. Pass: on the mismatch lot a difference line before or instead of the audit mismatch, and no repeat; BP / IP difference lines rare (a high count with rebase cost up = bounds jitter: then compare against the widened rect instead of exact floats).
+
+**Effort (hours, Claude):** logs ~0.3, disassembly ~0.4, code and tests ~0.8, docs ~0.3: **~1.8 h**. Left: one IP run (~20 min).

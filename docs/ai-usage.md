@@ -273,3 +273,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-20 | 09:52 | 5h 5%, 7d 50% | G | ip-snap-p3b | |
 | 2026-10-20 | 10:09 | 5h 7%, 7d 51% | G | bp-snap-p4-long | |
 | 2026-10-20 | 10:31 | 5h 8%, 7d 51% | G | ip-snap-p4-long | |
+| 2026-10-20 | 10:56 | 5h 11%, 7d 52% | G | ip-snap-p4-long | |
+| 2026-10-20 | 11:18 | 5h 14%, 7d 53% | G | bp-snap-p4-long | |
