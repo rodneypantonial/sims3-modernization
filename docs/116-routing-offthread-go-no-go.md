@@ -306,6 +306,26 @@ Hours from docs/94 §5, §11.4, §12.9 and §14, reconciled: §11 removed the P4
 
 Cheap stop points in order: G1' (P1b built, one daytime run), G3 (after the private pools, the cheaper copy step and a rerun), K1 for design B (passed offline, rerun with randomised addresses on the private pools), G4 (after ~12-18 h of P4).
 
+### 4.1 Built but off: sim-wait reducers outside P5 (2026-10-20)
+
+Same-build A/Bs on 0.35.24/25 put the full copy + P5/P5b/P5c path at about neutral (-5..+1 ms/s). Sim waits on `+0x918` by key are ~70-90 ms/s on BP: steering `0x85FE10` ~22-35, gate 12 `0x62F782` ~14-18, gate 0 `0x62EF7A` ~9-14, destroy ~9, UpdateSimFootprint `0x833593` ~7-9, avoidance `0x846D21` ~5-9, gate 10 `0x760BFF` ~4-6. These reducers are in master and off by default; none has had a live A/B on the snapshot builds. `tools/harness/queues/wait-reducers-ab.json` runs each in one load (BP, 10 min, `--ab` 2-min slices, HitchAttr on) on `game-copy/ts3native.asi.snap03524` with snap-p5c-ab's settings (`InsFreeInPlace` left out: not in 0.35.24). Read each with `node tools/harness/wait-ab.ts <tag>` (keyed waits on vs off) and `hitch-attr-report.ts`. No code fix was needed for them to install on current master: no overlapping hook sites (`hook-sites.ts --check`), counter offsets in `profile-world.ts` match `selftest.cpp`'s asserts [verified statically]. Whether they work with P5c's lent lock is not known until the run [unverified].
+
+| Reducer (ini, `--ab`) | Design | Target key | State | Expected [inferred] | Queue job |
+|---|---|---|---|---|---|
+| `[SteerRO]`, `steerro` | S2 read-only `0x85FD10` (docs/84 §3.6) | `0x85FE10` steering | shadow ran (`bp-s2cov-shadow`: 196,666 compares, 0 mismatches, 31% unknown-slot fallbacks); `bp-s2arm-ab` never ran | <= ~69% of the key, ~15-24 ms/s | `bp-wr-steerro` |
+| `[ObstructedRO]`, `obstructedro` | gate-0 fix, `0x751480` from the clone (docs/86 §10) | `0x62EF7A` gate 0 | shadow ran (`bp-g0ro-shadow`: 0 mismatches, 91% shape fallbacks); A/B never ran | cap ~11.8 ms/s, ~1 ms/s until S2 learns the slot types | `bp-wr-obstructedro`, with S2 `bp-wr-steer-obst` |
+| `[LotFrontDoorRO]`, `lotfdro` | L1 front door `0x631800` (docs/84 §4.6) | `0x631814` gate 12 F-C | shadow ran (`bp-l1-shadow`: 0 mismatches, 0 fallbacks); `bp-l1-on` failed before load (Steam) | the F-C share of gate 12 | `bp-wr-lotfdro` |
+| `[RouteAsync] Kinds=3`, `asyncreplan` | A10 async Replan / PlanFromPoint (docs/87 §5) | `0x760BFF` gate 10 | `ip-ar-ab` (Kinds=7): correct, no stutter gain, the time came back as waits (+49 ms/s); `bp-ar-ab` failed at load | key ~0; net unknown | `bp-wr-asyncreplan` (P5's kind 4 left out) |
+| `[LocoWindow]`, `locowin` | H2 no job start in `Locomotion_Update` (docs/86 §5) | `0x62EF7A` gate 0 | shadow ran (`bp-g0w-shadow`): 3 gate-0 waits inside the pass | ~0, a no-harm check | `bp-wr-locowin` |
+| `[SlotEnabledRO]`, `slotenabledro` | SH QL-shared hold over `0x76F0A0` (docs/90) | `0x62F782` gate 12 | `bp-slotro-ab` (0.22.2) **regressed** -17% it/s, `ip-slotro-ab` neutral | cap ~12.7 ms/s; rerun only to see if P5c changes the QL contention | `bp-wr-slotenabledro` (last) |
+| `[FpRebuildLock]`, `fprebuildlock` | C-A (docs/84 §4.4) | rebuild inside a job | built, Mode 0 observe only | none: the same wait, earlier | not queued |
+| `[Discourage]` DestroyApply / DeadSweep, `discdestroy` / `discsweep` | D-X (docs/84 §7.2) | destroy, discourage | on in every base (defaults 1) | already in the baseline | not queued |
+| docs/88 design G (destroy parks one reference) | standalone v52 branch never merged; only inside P5c's `FreeLock` window | `0x2000003` destroy | P5 lane | - | not queued (P5 lane) |
+| docs/89 design U (defer UpdateSimFootprint into D's queue) | design only | `0x833593` | not built | ~7-9 ms/s cap | needs a build (~hours) |
+| `[IcLockCheck]` | counts the Mono loader lock | - | measurement only | none | not queued |
+
+Avoidance `0x846D21` has no reducer built. The biggest open lever is S2's unknown slot types (31% / 91% fallbacks in S2 and the gate-0 fix): teaching S2 the common ones raises both rows above.
+
 ## 5. Risks, ranked
 
 | # | Risk | Effect if it hits | Mitigation / check | Rows |

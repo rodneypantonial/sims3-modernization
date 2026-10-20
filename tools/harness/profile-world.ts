@@ -200,6 +200,8 @@ const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
 const f4bDone = side(values.f4b, 'f4b-reads.js', 'f4b');
 const abNames = values.ab ? values.ab.split(',') : [];
 const slices: { from: number; on: boolean }[] = [];
+// a rerun with the same tag must not append to the last run's snapshots (wait-ab read run 1 twice, 2026-10-20)
+if (abNames.length) writeFileSync(`${pre}-ab-native.jsonl`, '');
 const toggler = (async () => {
   if (!abNames.length) return;
   for (let i = 0; i * Number(values.slice) * 60 < secs; i++) {
