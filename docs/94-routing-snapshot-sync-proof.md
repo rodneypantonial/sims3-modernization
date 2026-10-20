@@ -3434,3 +3434,52 @@ W1 `0x665C50` asks the same `+0x2C` bounds before inserting leaves: max x > min 
 `snap-p4-long` BP + IP and `snap-p3b` IP on 0.35.16. Pass: rebased lots and rebase / cut cost back at or below 0.35.13 (572 lots BP), consumer LOTS time near 0.35.13's 1.6-2.4 s per 5 min, INS time below 0.35.13's, "keeps leaves" lines (if any) show FME `+0x10` with `0x200`, 0 M1-M3.
 
 **Effort (hours, Claude):** logs and counters ~0.25, disassembly ~0.1, fix and test ~0.25, docs ~0.15: **~0.75 h**.
+
+### 22.20 `snap-p4-long` on 0.35.16: what forces the rebases, shell refresh for lot graph builds (0.35.17, no counter change)
+
+Sources: `snap-p4-long` BP (0155) and IP (0210, 0235) on 0.35.16 (2026-10-20), their `native.json` counter deltas and logs, the Steam 1.67 exe (capstone), our source, selftest, `steerro-test`. Stage-1 goal: cut + sim cost <= 5 ms/s per world.
+
+#### 22.20.1 Which writes force the rebases [measured]
+
+| run | rebased lots | forced by a write | signature (Q list unchanged) | W4 calls on the sim (`snLeaf[3][0]`) | of them from P4's `PcPrepare` first use (`snPcFirstUse`) | STALE records | rebase time per batch |
+|---|---|---|---|---|---|---|---|
+| BP 0155 | 446 | 389 | 57 (57) | 441 | 399 | 441 | 3.34 s / 297 batches = 11.2 ms |
+| IP 0210 | 638 | 573 | 65 (65) | 643 | 563 | 643 | 6.11 s / 523 = 11.7 ms |
+| IP 0235 | 580 | 526 | 54 (54) | 567 | 493 | 569 | 6.24 s / 503 = 12.4 ms |
+
+STALE records equal the W4 count (BP, IP 0210) or W4 + 2 W3 builds (IP 0235), so the "forced by a write" lots are `LotGraph_Build 0x63CB90` (W4), ~89% of them run by `PcPrepare` at a P4 START on a lot whose built byte `+0x8C` a footprint change cleared (`0x630F70`, I-94-250); every lot was prebuilt at load (BP 36 + 46 already built, IP 16 + 103). The P4 release, audits and soft resyncs forced nothing. Every signature rebase had the Q list unchanged (`rpRebaseQSame` = signature count).
+
+Each rebase recopied the whole lot (Q shells, trees, every FME and footprint of the lot), walked the whole live map (~123-127k nodes) to find its nodes and sent the whole map order; the consumer re-chained its map to that order under `+0x918` (LOTS 2.2-7.5 s per 5 min, holds up to 122 ms).
+
+#### 22.20.2 What a lot graph build changes [verified disassembly]
+
+`LotGraph_Build` returns at once when `+0x8C` is set; otherwise it resizes the room vector `+0x90` (`0x6234D0`), rebuilds rooms and portals (`0x636330`; sets `+0x8E` and `P+0x10E`), removes object footprints through `LotRouting_RemoveObjectFootprints 0x635700`, gets each footprint's Q with `QuadTreeBuild 0x62F8A0` (W3, get-or-create) and queues its insert with `0x666C50` (flushed through W1), updates the footprint grid `0x636BF0` and room membership `0x635440`, and ends in `LotRouting_FinishBuild 0x63CAF0`. Quadtree changes reach the trees only through W1 / W2 (§22.17.1), which are recorded and replayed (records on a stale lot are applied anyway, `rpSkip[RPS_STALE]`); a new Q is a W3 build. So with the lot's Q list unchanged, the clone needs only the lot node, its portal vectors, rooms and hashes.
+
+#### 22.20.3 Fix (replay.cpp, I-94-476)
+
+- W4 notes its lot in a shell list (W3 builds stay full forces). At the cut, a lot from the shell list or one whose signature moved gets a **shell refresh** when the mirror's Q list hash still matches live; any other force, a new lot or a changed Q list is a full rebase as before.
+- `RpLotShell(..., qs = false)` copies node, portals, rooms and hashes, no Qs. A batch of shells only walks no map and carries no map order and no footprint copies.
+- Consumer `RpApplyShells`: the clone's Qs of that lot (same live Q pointers) move into the new shell's Q vector, the old shell goes to the grave without its trees, the lot keeps its slot. A lot whose Qs differ is not taken, logged ("shell of lot ... not taken") and forced to a full rebase. Map drop, footprint re-pointing and the map resync are skipped when the batch has no map work.
+- Log every 5 min (no counter): `snap replay rebases, last N s: with map work n batches, n lots, x ms/s; shells only n batches, n lots, x ms/s`. `rpRebaseLots` / `rpRebaseWhy` count shells too.
+
+Lost: a shells-only batch no longer resyncs the map, so an unrecorded footprint swap is found by the sampled audits and the SYNC count instead of the next batch (live: 0 divergences and 0 soft misses in all three runs). Risk [inferred]: footprint state that a W4 changes in place without a record was refreshed by the old full rebase; the lot audits and P4 shadow compares watch for it.
+
+#### 22.20.4 Expected [inferred, I-94-477]
+
+~90% of rebases become shells (well under 1 ms each instead of ~11-12 ms per batch). Rebases BP 5.6 -> < 0.5 ms/s, IP 10.2-10.4 -> < 1; cut BP 9.1 -> ~3.5, IP 8-14 -> ~3.5; cut + sim ~4.5 ms/s per world. Consumer LOTS time and the longest holds (122 / 94 ms) fall with the full batches; INS stays the largest share (13-21 s per 5 min). Fewer "rebase waits" deferrals should lower `nover/noclone` (IP 0235 M4 5.64%: noclone 157, mat/timeout 106).
+
+#### 22.20.5 Not done this round
+
+- `RP_LOTS` split across bounded holds: not built. With W4 and signature lots as shells, full batches are left for W3 builds, audit and keeps-leaves forces, P4 dirty lots and new or gone lots (BP ~0, IP ~2-3 per run); measure the holds first.
+- IP lot mismatch `0x08F300536B484DF0` Q 1 (0210, I-94-463): the same 9 clone-only entries (classes `0xFEBF90`, `0xFEBD10`, `0xFEAE08`, all `0x200`) with **no** "keeps leaves" line before it, so the flat-copy case is out. Left: the non-reaching case of `0x666010` (copy bounds outside the cursor rect from `0x662F00`, `0x6660CF..0x6660FC`), i.e. a clone copy whose bounds differ from live at the remove (I-94-478). The three footprints are the ones `LotGraph_Build` queues for the lot itself. IP 0235 had no lot mismatch (3,774 audits). Not fixed; next step: carry the live bounds of the removed id's `0x200` FMEs in the REM record and compare with the copy.
+- bnm incremental: not done (BP 1.0-1.1, IP 0.4 ms/s).
+
+#### 22.20.6 Checks [offline]
+
+`build.cmd`: selftest ok, with a new case in `TestSnapReplay`: 40 cuts of W4 builds (one or two lots per cut) give 60+ shell refreshes, no batch walks the map, every lot audit equal, no shell refused; a W4 plus a W3 build of the same lot is one full batch. `RfStep` gained a W4 step (RNG streams moved). Two P4 tests used a portal list change to make a batch resync the map; they now force the lot (a full batch), since that change alone is a shell. `steerro-test` ok on the game image (same audit / divergence control lines as 0.35.16: 26 vs 27).
+
+#### 22.20.7 Run
+
+`snap-p4-long` BP + IP on `game-copy/ts3native.asi.snap03517`. Pass: the 5-min rebase lines show most lots as shells; rebase cost BP < 0.5, IP < 1 ms/s; cut + sim <= 5 ms/s per world; no repeated "shell ... not taken"; 0 M1-M3, 0 lot audit mismatches; consumer LOTS time and longest hold down.
+
+**Effort (hours, Claude):** logs and counters ~0.5, disassembly ~0.3, code and tests ~1.2, docs ~0.3: **~2.3 h**. Left: the runs (~40 min per BP + IP pair).

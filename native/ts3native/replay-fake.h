@@ -484,10 +484,24 @@ static void RfRemAll(u8* q) {
         RfRem(q, fp, true);
     }
 }
+// LotGraph_Build 0x63CB90 (W4, arg 1 = the lot graph) on a lot a footprint change unbuilt (0x630F70 clears +0x8C): node
+// bytes change (portal list here; rooms in the game), its footprint adds go through W1. 0.35.17: a shell refresh at the cut
+static void RfW4(int lot) {
+    u8* g = g_rf.lots[lot] + 0x10;
+    g[0x8C] = 0;
+    DWORD* s = RfSlot();
+    s[1] = (DWORD)(uintptr_t)g;
+    SnEnter(12, s);
+    DWORD* pv = *(DWORD**)(g + 0x44);
+    if (g_rfMakePortal) { const DWORD t = pv[0]; pv[0] = pv[2], pv[2] = t; }  // real portals: reordered, counts unchanged
+    else pv[2] ^= 0x20;
+    g[0x8C] = 1;
+    for (int i = 0; i < 2; i++) RfIns(RfQOf(lot, RfRnd(4)), g_rf.fps[RfRnd(g_rf.nFps)], 0, true);
+}
 static void RfStep() {
     const int lot = (int)RfRnd(g_rf.nLots);
     u8* q = RfQOf(lot, RfRnd(4));
-    switch (g_rfOp = RfRnd(14), g_rfOpLot = lot, g_rfOp) {
+    switch (g_rfOp = RfRnd(15), g_rfOpLot = lot, g_rfOp) {
         case 0: case 1: case 2: case 3: case 4: RfIns(q, g_rf.fps[RfRnd(g_rf.nFps)], RfRnd(5) == 0, true); break;
         case 5: case 6: case 7: case 8: RfRem(q, g_rf.fps[RfRnd(g_rf.nFps)], true); break;
         case 9: {  // a footprint object replaced: a new footprint with the same id (address reuse is the allocator's)
@@ -534,6 +548,7 @@ static void RfStep() {
             RfRelink();
             break;
         }
+        case 13: RfW4(lot); break;
         default: {  // lazy state no audit reads: a polygon cache invalidated (W6, not recorded)
             u8* fp = g_rf.fps[RfRnd(g_rf.nFps)];
             if (!g_rfGame) (*(u8**)(fp + 0x38))[0x20] = 0;  // game classes would rebuild from live world objects there
