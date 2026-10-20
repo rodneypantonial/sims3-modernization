@@ -269,7 +269,7 @@ Go-live (worker results used) stays a separate decision after G-A6 with docs/59 
 
 ## 11. Ledger
 
-Open claims: docs/51 §146 (I-122-1 to I-122-11); G-A0 results: docs/51 §150 (I-122-12 to I-122-19); part 1 build: docs/51 §152 (I-122-20 to I-122-28).
+Open claims: docs/51 §146 (I-122-1 to I-122-11); G-A0 results: docs/51 §150 (I-122-12 to I-122-19); part 1 build: docs/51 §156 (I-122-20 to I-122-28).
 
 ## 12. G-A0 results (2026-10-20, static)
 
