@@ -819,6 +819,8 @@ static const u8* __cdecl FbFakeCtx() { return g_fbCtx; }
 static void TestFallback() {
     static_assert(offsetof(Ts3nCounters, fbMode) == 0x314C && offsetof(Ts3nCounters, fbCapUs) == 0x3164 &&
                   offsetof(Ts3nCounters, fbActiveTrip) == 0x3170, "counters v73 layout (docs/registry.md)");
+    static_assert(offsetof(Ts3nCounters, fbRetryMode) == 0x3174 && offsetof(Ts3nCounters, fbRetryTicksMax) == 0x3184,
+                  "counters v76 layout (docs/registry.md; v74 / v75 merge before it)");
     Ts3nCounters& k = ts3native_counters;
     const DWORD me = GetCurrentThreadId();
     u8 out[0x48];
@@ -873,6 +875,47 @@ static void TestFallback() {
     p[0x10E] = 1;  // +0x918 busy: one try, nothing applied, refused as before
     g_fbAcq = FbBusyAcquire;
     assert(!Start(kH1) && k.fbPendBusy == 1 && k.fbPendApplied == 1 && p[0x10E] == 1 && g_rfbWhy == RFB_M1 + 3);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me);
+    p[0x10E] = 0;
+
+    // 2b. M1Retry (docs/134 §2.6): the busy try parks the START (answered yes, no job); each READY tries once more
+    k.fbRetryMode = 1;
+    p[0x10E] = 1;
+    const LONG started0 = k.asyncStarted;
+    assert(Start(kH1) && k.fbRetryParked == 1 && k.fbPendBusy == 2 && JobFor(kH1) && JobFor(kH1)->state == J_PEND);
+    assert(!AsyncBusy() && k.asyncStarted == started0);  // a parked START is no job: no lock pump, worker idle
+    assert(!Ready(kH1) && JobFor(kH1)->state == J_PEND && JobFor(kH1)->pend == 1 && k.fbPendBusy == 3 && p[0x10E] == 1);
+    // D's deferred footprint records still queued (here: a drain in progress): the tick waits even with the lock free
+    g_fbAcq = FakeLockAcquire;
+    g_discCount = 1;
+    g_discDraining = true;
+    assert(!Ready(kH1) && JobFor(kH1)->state == J_PEND && k.fbPendApplied == 1 && p[0x10E] == 1);
+    g_discCount = 0;
+    g_discDraining = false;
+    // lock free, D empty: applied once under +0x918 on this thread, then queued; READY later, the worker's result collected
+    g_fbApplyOk = 0;
+    assert(!Ready(kH1) && k.fbPendApplied == 2 && g_fbApplyOk && p[0x10E] == 0 && k.fbRetryQueued == 1);
+    assert(k.asyncStarted == started0 + 1 && k.fbRetryTicksMax == 3);
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid);
+    Cancel(kH1);
+    assert(k.fbPendApplied == 2);  // never applied twice
+    // the tick cap: READY gives up, the plan runs here with reason M1Pending, nothing applied
+    p[0x10E] = 1;
+    g_fbAcq = FbBusyAcquire;
+    assert(Start(kH1) && JobFor(kH1)->state == J_PEND);
+    JobFor(kH1)->pend = kFbRetryTicks - 1;
+    assert(Ready(kH1) && !JobFor(kH1) && k.fbRetryGaveUp == 1 && g_rfbHandle == kH1 && g_rfbWhy == RFB_M1 + 3);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && k.fbPendApplied == 2);
+    // the C# poll cap (Plan without READY saying done): the parked slot is freed, planned here
+    assert(Start(kH1) && JobFor(kH1)->state == J_PEND);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && !JobFor(kH1) && k.fbRetryGaveUp == 2);
+    // CANCEL while parked frees the slot; M1Retry off: refused at START as before
+    assert(Start(kH1) && JobFor(kH1)->state == J_PEND);
+    Cancel(kH1);
+    assert(!JobFor(kH1) && k.fbRetryParked == 4);
+    k.fbRetryMode = 0;
+    assert(!Start(kH1) && g_rfbWhy == RFB_M1 + 3 && !JobFor(kH1) && k.fbRetryParked == 4);
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me);
     p[0x10E] = 0;
 
@@ -942,7 +985,7 @@ static void TestFallback() {
     g_routeIsActive = savedActive;
     g_rfbHandle = 0;
     memset(&k.rfbLogMs, 0, sizeof(LONG) * 8);
-    memset((void*)&k.fbMode, 0, sizeof(LONG) * 10);
+    memset((void*)&k.fbMode, 0, sizeof(LONG) * 15);  // v73 + v76
 }
 
 static void TestRouteAsync() {
@@ -9291,10 +9334,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3165 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3170 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3165 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3170 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -9304,7 +9347,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 73);
+    assert(k.version == 76);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;

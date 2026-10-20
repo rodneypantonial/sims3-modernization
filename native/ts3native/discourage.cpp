@@ -142,6 +142,8 @@ static void DiscDrain(bool force) {
     g_discDraining = false;
 }
 
+static bool DiscPending() { return g_discCount != 0; }  // records still deferred (docs/134 §2.6 order check)
+
 // A drain point that is not a D1/D2 call: apply when no job runs, or when the oldest record is too old.
 static void DiscPoll() {
     if (!g_discCount) return;

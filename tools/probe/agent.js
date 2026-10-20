@@ -1337,6 +1337,8 @@ rpc.exports = {
       // v73 (0.36.7, docs/134): sync fallback freezes; fbMode is the `--ab fallbackasync` switch, fbCapUs = SyncCapMs in us
       if (c.readS32() >= 73) f.push('fbMode', 'fbForeign', 'fbForeignStarted', 'fbPendApplied', 'fbPendBusy', 'fbDeepQueued',
         'fbCapUs', 'fbCapped', 'fbStacks', 'fbActiveTrip');
+      // v76 (docs/134 §2.6; v74 / v75 are other branches' and come first when merged): M1Retry, fbRetryMode = `--ab m1retry`
+      if (c.readS32() >= 76) f.push('fbRetryMode', 'fbRetryParked', 'fbRetryQueued', 'fbRetryGaveUp', 'fbRetryTicksMax');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
