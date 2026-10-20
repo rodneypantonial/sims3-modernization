@@ -451,6 +451,8 @@ static void SnObjRegister() {
     if (k.snObjNodes) k.snReady |= 8;
 }
 
+static void AsWorldEvent(DWORD id);  // autshadow.cpp ([AutShadow] change tracking, a consumer only)
+static void AsEpochBump();
 static void SpNote(int i, const DWORD* slot);  // snap.cpp (P3 dirty marks)
 static void SpIcNote(int i);
 static void SpStart();
@@ -572,6 +574,7 @@ static void __cdecl SnEnter(int i, DWORD* slot) {
         const DWORD id = slot[2];
         InterlockedIncrement(&k.snWev[id < 95 ? id : 95]);
         if (cls != 0) { InterlockedIncrement(&k.snWevOffSim); return; }
+        AsWorldEvent(id);
         if (id == 7) { SnSeqNote(&k.snSeqEv7, "world event 7", s.at, tid); SnObjRegister(); }
         SnPush(t, slot, SRC_WEV, id < 255 ? id : 255);
         return;
@@ -631,6 +634,7 @@ static void __cdecl SnIcEnter(int i, DWORD* slot) {
     // inline writers record the new value from the slot shim (design B): lock keys 0-3, portal cost/flags/lock/ocean 12-15
     if (i <= 3 || (i >= 12 && i <= 15)) SnRecord(i <= 3 ? RK_LOCKKEY : RK_PORTAL, sim && SnInRebase(t));
     if (!sim) { InterlockedIncrement(&k.snIcOffSim); return; }
+    if (i == 22 || i == 23) AsEpochBump();  // [AutShadow]: build/buy boundary (OnExitBuildBuy, LotClusterTrees), docs/122 §2.1
     if (t.objDepth) { k.snObjOpenAtIc++; t.objDepth = 0; }  // a chain that stopped before our tail node
     SpIcNote(i);
     if (i >= SN_IC_START) {

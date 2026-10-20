@@ -15,6 +15,7 @@ Naming: the Mono plan already uses M0-M6 for steps, so the shadow match classes 
 - **Gates:** G-A0 static checks, G-A1 offline shim selftest, G-A2 offline two-thread run in `native/monohost`, G-A3 in-game count and audit (Mode 0), G-A4 Mode R bit-equal, G-A5 Mode W stability, G-A6 cost A/B and the measured break-even (§7).
 - **Effort:** ~17-29 h for this pilot on top of M5 (docs/120 §6: 9-14 h), so **~26-43 h** from today, **7-10 game jobs and 2-3 clean nights** (§9). docs/121 §5 said 19-35 h; the extra is Mode R and the incremental-vs-full audit, which buy a bug-level signal before any cost run.
 - **G-A0 static checks done (2026-10-20, §12):** 78 binder bodies are in the closure (no engine reads; 59 enter the interpreter through `0xD8A8E0`'s global call-record list, one writes `[0x11F2D84]`): new worker path F1 and abort F2. Three more managed W sites (online-dating records, punishment manager, reflection desire function): hooks H4-H6. 7 of the 8 extra definitions in, `VisitWithDefinition` out. No hook owner conflict; mod guard per method, not per session. +4-5 h.
+- **Part 1 built offline (2026-10-20, §13), G-A1 passed:** guard thunks on every provider-table slot, a generic snapshot (answers from the game's own IC bodies, A/B versions, learned keys, audit), change tracking as one more consumer of routesnap's event layer, F2 at `0xDA9790`; selftest T1/T2/T4 pass. Part 2 (cut, worker, ts3fixes driver, compare) waits for M5 F1.
 - **Biggest risks:** EA native method bodies (the binder's 1,085, docs/119 §9.4) inside the closure bypass IC shims; hidden managed writes from the driver's closure into shared objects; the quiescent-window premise; the cost of guarding every IC and of the M5 lock (§10).
 
 ## 1. Scope and flow
@@ -268,7 +269,7 @@ Go-live (worker results used) stays a separate decision after G-A6 with docs/59 
 
 ## 11. Ledger
 
-Open claims: docs/51 §146 (I-122-1 to I-122-11); G-A0 results: docs/51 §150 (I-122-12 to I-122-19).
+Open claims: docs/51 §146 (I-122-1 to I-122-11); G-A0 results: docs/51 §150 (I-122-12 to I-122-19); part 1 build: docs/51 §152 (I-122-20 to I-122-28).
 
 ## 12. G-A0 results (2026-10-20, static)
 
@@ -368,3 +369,40 @@ analyzeHeadless <repo>/game-copy/ghidra-ac121 TS3 -process TS3W.exe -noanalysis 
 analyzeHeadless ... -postScript XrefsTo.java <out>/xr.txt 0x11EE5A4 0x11944C8 0x11944CC 0x11F2D84 0xD8A8E0 0xD8A830
 node tools/hook-sites.ts --check
 ```
+
+## 13. Part 1 build (2026-10-20, offline, gate G-A1)
+
+Built offline only: no game run. Gate **G-A1 passed** on the selftest (T1, T2, T4 below); T3 (two threads with real Mono) stays G-A2 and needs M5. Files: `native/ts3native/autshadow.cpp` (module), `autshadow-kinds.h` (return kinds, generated), `autshadow-test.h` (selftest). Shared files: one include and one `ApplyAutShadow` call in `ts3native.cpp` (after every other install, so routesnap's slot stubs are already in the tables), two consumer lines in `routesnap.cpp`, the selftest include and call, `[AutShadow] Enabled=0 Guard=all Audit=50` in `ts3native.ini`, a docs/68 row. Counters: export `ts3native_autshadow` v1 (docs/registry.md). Ledger: docs/51 §156 (I-122-20 to I-122-28).
+
+### 13.1 What part 1 does in the game with `Enabled=1`
+
+Only the pass-through layer: guard thunks in every provider-table slot, the F2 detour, change tracking (routesnap's `World_FireEvent` detour feeds `AsWorldEvent`; our own object-event nodes for `4`, `6`, `0x0B`, `0x0C`, `0x0E`, `0x12`, `0x18`, `0x21`). No worker exists, so every thunk tail-jumps to what the slot held, and nothing calls `AsCut`. Memo ICs (§2.2 session memo) take the slow entry on the sim thread and record their answers. Cost to measure at G-A3: one `fs:[0x24]` compare, a counter add and a `push; ret` per IC call.
+
+### 13.2 Design as built (deviations from §2-§3 marked)
+
+| Part | As built |
+|---|---|
+| Guards (§3.1) | Scan of the exe's initialised data sections for `{fn, name}` pairs (`fn` in `.text` or one of routesnap's 39 slot shims, name `ScriptCore.*::*` / `Sims3.*::*`), one `push index; jmp` thunk each; `Guard=closure` = only the 43 descriptor names. **Deviation:** routesnap's slots are guarded by putting our thunk in front of routesnap's stub (the slot then holds our thunk, routesnap's stub stays its target), not from inside routesnap's stub: routesnap's code and routing path stay unchanged. Neutral values from `autshadow-kinds.h` (60 float, 1 double, 82 struct names, from `managed-callgraph.ts hostdata`): `fldz` for float/double, the hidden result pointer in `eax` for structs, else 0 in `edx:eax` |
+| Answers (§2.2, §3.2) | **Deviation (one generic table instead of typed rows):** an entry is (IC, input argument dwords) -> the body's answer (`edx:eax` masked to the managed width, x87 value, struct bytes, out parameters, array contents), filled by calling the IC body found in the slot at install. Owner kinds: object (object rows: position, parent, hidden flags, resource key, tomb room, stays-after-evict, outfit, task, contained object, slot names), list (per-lot queries keyed (type, lot, flags) with the list generation), cut (sunrise, sunset, moon, objects in range), world (geometry, lot location with its 12-byte out, door rooms, world name/type/key, sea level: epoch only), memo (session memo, recorded on the sim thread's own calls; strings keyed by content hash), stub (6 tooltip ICs: the shared empty string), abort (RNG, slot position, attach, `Query_GetObjects`). Per-lot lists are the body's own answer per key, not a lot-vector walk with a worker-side class filter: no read of `lot+0x14` or of the class hierarchy |
+| Change tracking (§2.1) | Epoch: world events 2, 3, 5, 7, 9, `0x0A`, `0x0D`-`0x10`, `0x46` and routesnap's `OnExitBuildBuy` / `LotClusterTrees` slots -> full refresh (lot-name memos dropped). Dirty objects from our event nodes; children and grandchildren through our own parent entries (up to 64 levels); Sims via `AsAddRow(id, sim)` always refreshed. List generation from object events 4/6 and world event `0x11`. shortcut: one generation for all lots (any add/remove refreshes every list entry); a per-lot generation needs the object's lot at the event. Without `[RouteSnap] Count=1` every cut is a full refresh |
+| Versions (§2.1) | Master on the sim thread, two published copies; `AsWorkerBegin` holds the published one, the cut writes the other (an overrun run keeps its copy across cuts). Learned keys from worker misses arrive through a 64-slot ring and drop after 100 cuts without a hit. One heap block, `VirtualAlloc`'d only when enabled: 1,024 entries x 3 tables + pools + dirty sets ~0.6 MB (over §2.3's 256 KB estimate because entries are generic; trim if address space matters) |
+| Audit (§2.4) | `Audit=N`: every Nth cut re-calls the body for every non-memo entry and compares; mismatches count as S1 (the S2-S4 split needs the event history: part 2). Managed references (`string`, `ITask`) are skipped (`auditSkipped`): identity, not content |
+| Aborts (§3.3, §12.5 C) | First reason wins, neutral value returned, no exception from native code; reasons as docs/registry.md (`fmt`, `desirefn`, `punish` added, plus `ref` = managed answer not rooted yet, and `list`). `AsManagedAbort(reason)` is the native side of the future `AutShadowNative::Abort` IC for H4-H6 |
+| F2 (§12.5) | Detour at `0xDA9790` (`55 8B EC 83 E4 F8`): any thread but the worker passes through; the worker aborts `fmt`, stores an exception in arg 2 (the body's own error contract, I-122-22) and returns without touching `[0x11F2D84]`. The exception is part 2's preallocated one, else `mono_get_exception_null_reference 0xE770E0` on the worker (an allocation: needs the M5 P3 lock) |
+
+### 13.3 Offline tests (selftest `TestAutShadow`)
+
+| Test | What | Result |
+|---|---|---|
+| T1 guard thunks | fake provider table in the selftest image (15 entries: 12 descriptor ICs incl. struct, ulong, short, bool + out, float, double, array, memo, stub; unlisted float, struct and int; one non-code entry skipped); calls through the slots on the main thread (pass-through, memo recorded) and on a second thread marked worker (snapshot answers per return kind, worker-allocated array, misses, unlisted ICs) | pass; x87 stack depth unchanged over 20 FP rounds |
+| T2 snapshot | 64 objects with parents on 4 lots; seeds 1-4 x 3,000 random steps (moves, visibility, reparenting, lot moves via events 4/6 and world event `0x11`, per-cut constants, world epochs, learned row and list keys); a cut every 7 steps with `Audit=1`, the published copy checked against fresh body calls every 10th cut; a clean cut refreshes only the Sim row; a change without its event is caught by the audit; learned keys come back as entries; a held version survives two cuts; unused learned keys drop after 100 cuts | invariant S-A: 0 mismatches over 1,820 audited cuts (max cut 0.12-0.77 ms over two runs with the full audit on, 166 entries) |
+| T4 abort and stop | first reason wins (`ic` before `rng`), `fmt` through a detoured fake `0xDA9790` (the sim thread runs the body, the worker gets the exception), stop from the sim aborts the next guard call, `AsWorkerEnd` releases the version | pass |
+
+### 13.4 Open for part 2
+
+- Cut at the return of `0xD81840` on `[MonoThread]`'s slot stub, request and worker dispatch, window and stop flags, `IsWorker` / `Abort` ICs (`mono_add_internal_call`); needs M5 F1 at `0xD8A8E0` first.
+- Rooted column for managed answers (`g_asRefsRooted`, `g_asEmptyStr`, F2's `g_asFmtExc`) and the array allocator (`g_asNewArray`: `mono_array_new_specific` under the P3 lock); until then reference and array answers abort `ref`.
+- Request rows: `AsAddRow` for actor, Sims (always refreshed), meta objects, doors. The `simstale` rule of §2.3 (refresh only reachable Sims) is not built: every Sim row is refreshed at each cut.
+- Check every snapshot body's not-found path for a raise (I-122-26) and the remaining argument layouts (I-122-20) before G-A3.
+- ts3fixes: `AutShadow.ScoreMeta`, hooks H4-H6, Mode R/W compare, counters, switches; per-method mod guard (G).
+- Counter reader in `tools/probe/agent.js`; `asUnguarded` / `asWorkerClassInit` (export v2).
