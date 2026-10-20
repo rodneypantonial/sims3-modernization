@@ -295,6 +295,24 @@ static void TestRouteBudget() {
     };
     assert(CallPlan(NULL, NULL, list, NULL, NULL, 0, 1, opts, NULL, NULL, 0, 0) == 1 && c.budgetCapped == 3 && c.budgetMaxUsOk >= 30000);
     g_maxUs = 0;
+    // docs/134 SyncCapMs: this thread's sync fallback cap ends an endless search with the global budget off, notes the hit
+    ts3native_counters.budgetMode = 0;
+    g_planOrig = [](void*, void*, int*, int*, int*, DWORD, DWORD, u8*, int*, int*, DWORD, DWORD) -> u8 {
+        g_cost(0, 0, 0, 0, 0, 0, 0, 0);
+        for (;;) {
+            if (g_cost(0, 0, 0, 0, 1, 0, 0, 0) >= 1e8f) return 0;
+            g_cost(0, 0, 0, 0, 0, 0, 0, 0);
+            Sleep(1);
+        }
+    };
+    t_fbCapUs = 5000;
+    t_fbCapHit = 0;
+    assert(CallPlan(NULL, NULL, list, NULL, NULL, 0, 1, opts, NULL, NULL, 0, 0) == 0 && c.budgetCapped == 4 && t_fbCapHit == 1 && !t_budget.on);
+    t_fbCapUs = t_fbCapHit = 0;
+    ts3native_counters.budgetMode = 1;
+    g_costCalls = 0;
+    g_planOrig = FakeSearch;  // no cap on this thread and the global one has no limits: untouched, not counted as capped
+    assert(CallPlan(NULL, NULL, list, NULL, NULL, 0, 1, opts, NULL, NULL, 0, 0) == 1 && c.budgetCapped == 4);
 
     // per-thread state: a capped plan on another thread in the middle of ours neither ends nor feeds our budget
     g_maxNodes = 300;
@@ -778,6 +796,155 @@ static void TestA10() {
     memset(&k.arReady, 0, sizeof(LONG) * 32);
 }
 
+// --- docs/134: sync fallback freezes ([RouteAsync] FallbackAsync, SyncCapMs, LogFallbackStack); runs inside TestRouteAsync ---
+static volatile DWORD g_fbActiveH;  // the route the fake Route_IsActive calls "being followed"
+static u8 __cdecl FbFakeActive(DWORD h) { return h == g_fbActiveH; }
+static volatile LONG g_fbApplyOk, g_fbSeenCap;
+static void __fastcall FbFakeApply(void* world, void*) {
+    const CRITICAL_SECTION* lock = (const CRITICAL_SECTION*)((u8*)world + 0x918);
+    g_fbApplyOk = lock->OwningThread == (HANDLE)(uintptr_t)GetCurrentThreadId();  // applied under +0x918, on this thread
+    (*(u8**)((u8*)world + 0x95C))[0x10E] = 0;
+}
+static LONG __fastcall FbBusyAcquire(void*, void*, const DWORD* deadline) { assert(*deadline == 0); return -2; }
+static u8* __cdecl FbCapIc(u8* out, DWORD handle) {  // stands in for a sim plan whose world A* hit the cap
+    g_fbSeenCap = t_fbCapUs;
+    if (t_fbCapUs) t_fbCapHit = 1;
+    return FakeIc(out, handle);
+}
+static u8 Foreign(DWORD h) { return GetOptionHook(h, 0, kAsyncOptHi | kArHi, 1); }  // ts3fixes 0.36.7 foreign START
+static u8 g_fbCtx[12], g_fbInfo[3][12], g_fbMeth[2][0x20], g_fbCls[2][0x40];
+static DWORD g_fbFrame[3][2];
+static const u8* __cdecl FbFakeCtx() { return g_fbCtx; }
+
+static void TestFallback() {
+    static_assert(offsetof(Ts3nCounters, fbMode) == 0x314C && offsetof(Ts3nCounters, fbCapUs) == 0x3164 &&
+                  offsetof(Ts3nCounters, fbActiveTrip) == 0x3170, "counters v73 layout (docs/registry.md)");
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD me = GetCurrentThreadId();
+    u8 out[0x48];
+    const RouteIsActiveFn savedActive = g_routeIsActive;
+    g_routeIsActive = FbFakeActive;
+    g_fbActiveH = kH2;
+    g_rfbLines = g_rfbDropped = 0;
+    k.rfbLogMs = 1;
+
+    // 1. foreign START, fbMode 0: refused as "Foreign", the plan stays sync and is counted under that reason
+    g_icSleepMs = 60;
+    assert(!Foreign(kH1) && k.fbForeign == 1 && g_rfbHandle == kH1 && g_rfbWhy == RFB_FOREIGN && !JobFor(kH1));
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && (k.rfbMax & 0xFF) == RFB_FOREIGN && k.rfbN[2] == 1);
+    // fbMode 1: on the worker while the caller's task sleeps; READY, then the plan takes the worker's result
+    k.fbMode = 1;
+    g_icSleepMs = 20;
+    assert(Foreign(kH1) && k.fbForeignStarted == 1 && JobFor(kH1) && JobFor(kH1)->fb == 1);
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid && k.fbActiveTrip == 0);
+    Cancel(kH1);
+    // a route being followed stays on the sim thread (Active), as for A10
+    assert(!Foreign(kH2) && g_rfbWhy == RFB_ACTIVE && !JobFor(kH2) && k.fbForeignStarted == 1);
+    assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == me);
+    // inside a native->managed call: NoYield, as for the Sim's own task
+    FakeTask(kNested, 7);
+    assert(!Foreign(kH1) && g_rfbWhy == RFB_NOYIELD);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me);
+    FakeTask(kRoot, 7);
+    // tripwire: the route started being followed during the job (logged once, counted)
+    assert(Foreign(kH1));
+    WaitReady(kH1);
+    g_fbActiveH = kH1;
+    assert(IcPlanHook(out, kH1) == out && k.fbActiveTrip == 1);
+    Cancel(kH1);
+    g_fbActiveH = kH2;
+
+    // 2. M1Pending: fbMode 0 refuses; fbMode 1 applies the pending lot updates under one +0x918 try, then starts
+    u8* world = (u8*)g_rgLock - 0x918;
+    u8* p = *(u8**)(world + 0x95C);
+    p[0x10E] = 1;
+    k.fbMode = 0;
+    assert(!Start(kH1) && g_rfbWhy == RFB_M1 + 3 && k.fbPendApplied == 0 && p[0x10E] == 1);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me);
+    k.fbMode = 1;
+    g_fbAcq = FakeLockAcquire;
+    g_fbRel = FakeLockRelease;
+    g_fbApply = FbFakeApply;
+    assert(Start(kH1) && k.fbPendApplied == 1 && g_fbApplyOk && p[0x10E] == 0);
+    WaitReady(kH1);  // the worker took +0x918 for the job, so the START released it
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid);
+    Cancel(kH1);
+    p[0x10E] = 1;  // +0x918 busy: one try, nothing applied, refused as before
+    g_fbAcq = FbBusyAcquire;
+    assert(!Start(kH1) && k.fbPendBusy == 1 && k.fbPendApplied == 1 && p[0x10E] == 1 && g_rfbWhy == RFB_M1 + 3);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me);
+    p[0x10E] = 0;
+
+    // 3. QueueFull: 8 fresh uncollected results fill fbMode 0's slots; fbMode 1 queues past them
+    k.fbMode = 0;
+    g_icSleepMs = 0;
+    for (DWORD i = 0; i < 8; i++) assert(Start(0x25000200 + i));
+    for (DWORD i = 0; i < 8; i++) WaitReady(0x25000200 + i);
+    assert(!Start(kH1) && g_rfbWhy == RFB_QFULL);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me);
+    k.fbMode = 1;
+    assert(Start(kH1) && k.fbDeepQueued == 1 && JobFor(kH1) - g_jobs >= kJobsBase);
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid);
+    Cancel(kH1);
+    for (DWORD i = 0; i < 8; i++) Cancel(0x25000200 + i);
+    assert(!AsyncBusy());
+
+    // 4. SyncCapMs: a sim-thread sync plan runs with this thread's cap set (cleared after), a capped one is counted
+    k.fbCapUs = 150000;
+    g_icPlanOrig = FbCapIc;
+    g_fbSeenCap = -1;
+    assert(IcPlanHook(out, kH2) == out && g_fbSeenCap == 150000 && k.fbCapped == 1 && t_fbCapUs == 0 && t_fbCapHit == 0);
+    g_fbSeenCap = -1;
+    assert(Start(kH1));  // an async plan: the worker's call has no cap
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 0 && k.fbCapped == 1);
+    Cancel(kH1);
+    k.fbCapUs = 0;
+    assert(IcPlanHook(out, kH2) == out && g_fbSeenCap == 0 && k.fbCapped == 1);  // off: no cap
+    g_icPlanOrig = FakeIc;
+
+    // 5. LogFallbackStack: interpreter frames named innermost first; a bad MonoMethod reads as "?"
+    const char* names[] = {"Route", "ScriptCore", "Plan", "Sim+GroupChatB", "Sims3.Gameplay.Actors", "RouteToGroupTalk"};
+    for (int i = 0; i < 2; i++) {
+        *(const char**)(g_fbCls[i] + 0x34) = names[i * 3];
+        *(const char**)(g_fbCls[i] + 0x38) = names[i * 3 + 1];
+        *(u8**)(g_fbMeth[i] + 8) = g_fbCls[i];
+        *(const char**)(g_fbMeth[i] + 0x18) = names[i * 3 + 2];
+        *(u8**)(g_fbInfo[i] + 8) = g_fbMeth[i];
+    }
+    *(DWORD*)(g_fbInfo[2] + 8) = 0x10;  // unreadable
+    for (int i = 0; i < 3; i++) {
+        g_fbFrame[i][0] = i < 2 ? (DWORD)(uintptr_t)g_fbFrame[i + 1] : 0;
+        g_fbFrame[i][1] = (DWORD)(uintptr_t)g_fbInfo[i];
+    }
+    *(DWORD**)(g_fbCtx + 8) = g_fbFrame[0];
+    const u8* (__cdecl* savedCtx)() = g_lgCtx;
+    g_lgCtx = FbFakeCtx;
+    char st[200];
+    assert(FbStackText(st, sizeof(st), 8) == 3 &&
+           strcmp(st, "ScriptCore.Route.Plan < Sims3.Gameplay.Actors.Sim+GroupChatB.RouteToGroupTalk < ?") == 0);
+    assert(FbStackText(st, sizeof(st), 1) == 1 && strcmp(st, "ScriptCore.Route.Plan") == 0);
+    g_fbStackFrames = 8;
+    g_rfbLines = 0;
+    RfbNote(RFB_NOSTART, 300, "nojob", kH1, NULL);
+    assert(k.fbStacks == 1);
+    g_fbStackFrames = 0;
+    RfbNote(RFB_NOSTART, 300, "nojob", kH1, NULL);
+    assert(k.fbStacks == 1);
+    g_lgCtx = savedCtx;
+
+    k.fbMode = 0;
+    g_fbAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
+    g_fbRel = (FbRelFn)(uintptr_t)0x004E17B0;
+    g_fbApply = (FbApplyFn)(uintptr_t)0x0082C420;
+    g_routeIsActive = savedActive;
+    g_rfbHandle = 0;
+    memset(&k.rfbLogMs, 0, sizeof(LONG) * 8);
+    memset((void*)&k.fbMode, 0, sizeof(LONG) * 10);
+}
+
 static void TestRouteAsync() {
     const DWORD me = GetCurrentThreadId();
     const Ts3nCounters& c = ts3native_counters;
@@ -977,6 +1144,7 @@ static void TestRouteAsync() {
     assert(w.rfbN[1] == 30 && w.rfbMs[1] == 9000 && (w.rfbMax >> 8) == 300 && (w.rfbMax & 0xFF) == RFB_QFULL);
     assert(g_rfbLines == (DWORD)kRfbLinesPerMin && g_rfbDropped == 30 - (kRfbLinesPerMin - 2));  // rate limit: 20 lines/min
     memset(&w.rfbLogMs, 0, sizeof(LONG) * 8);
+    TestFallback();    // docs/134 on the same setup
     TestA10();         // A10 on the same setup
     TestLocoWindow();  // H2 on the same async setup (real worker, M1 world, gate enforced)
     ts3native_counters.rgEnforce = 0;
@@ -9073,10 +9241,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3155 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3165 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3155 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3165 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -9086,7 +9254,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 72);
+    assert(k.version == 73);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;

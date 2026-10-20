@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.6"
+#define TS3NATIVE_VERSION "0.36.7"
 
 typedef unsigned char u8;
 
@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3082 int32 (v61; no v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3165 int32 (v73; no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1180,8 +1180,20 @@ struct Ts3nCounters {
     LONG p4BorrowDirty;              // +0x3144, shadow acquires refused "mat"/"stale": a shadow on the same cut wrote clone lots
     // v72 (0.35.8, docs/94 §21.23): replay child table entries kept because a reused live child address belongs to another copy
     LONG rpKidsKept;                 // +0x3148, retire / GC of a block skipped a child entry another copy holds (I-94-440)
+    // v73 (0.36.7, docs/134): sync fallback freezes, [RouteAsync] FallbackAsync / SyncCapMs / LogFallbackStack
+    volatile LONG fbMode;            // +0x314C, runtime switch (--ab fallbackasync): 1 = foreign-task STARTs go async, M1Pending
+                                     //          applies the pending lot updates first, the job queue is 32 deep instead of 8
+    LONG fbForeign;                  // +0x3150, Route.Plan STARTs from a task that is not the route's Sim (ts3fixes 0.36.7+)
+    LONG fbForeignStarted;           // +0x3154, of those, started on the worker (fbMode 1)
+    LONG fbPendApplied;              // +0x3158, M1Pending STARTs: pending lot updates applied on the sim thread, START went on
+    LONG fbPendBusy;                 // +0x315C, M1Pending STARTs whose one +0x918 try failed (refused M1Pending as before)
+    LONG fbDeepQueued;               // +0x3160, STARTs that took a job slot past the first 8 (fbMode 1; QueueFull before)
+    LONG fbCapUs;                    // +0x3164, [RouteAsync] SyncCapMs in us (0 = off): search cap of a sim-thread sync plan
+    LONG fbCapped;                   // +0x3168, sync plans that cap ended (an ordinary no-path failure)
+    LONG fbStacks;                   // +0x316C, fallback log lines followed by a script stack line (LogFallbackStack)
+    LONG fbActiveTrip;               // +0x3170, tripwire: a foreign job's route was being followed at its collect (expected 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {72,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {73,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1280,6 +1292,9 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.asyncReady)
         Log("route async: mode %ld started %ld refused %ld collected %ld dropped %ld job %ld ms max %ld us pump %ld ms (%ld waits)", c.asyncMode,
             c.asyncStarted, c.asyncRefused, c.asyncCollected, c.asyncDropped, c.asyncUs / 1000, c.asyncMaxUs, c.asyncPumpUs / 1000, c.asyncPumpWaits);
+    if (c.asyncReady && (c.fbMode || c.fbForeign || c.fbCapUs))  // docs/134
+        Log("route fallback: mode %ld foreign %ld started %ld pending applied %ld busy %ld deep %ld capped %ld stacks %ld activeTrip %ld",
+            c.fbMode, c.fbForeign, c.fbForeignStarted, c.fbPendApplied, c.fbPendBusy, c.fbDeepQueued, c.fbCapped, c.fbStacks, c.fbActiveTrip);
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
@@ -1344,11 +1359,13 @@ static inline void QlSharedTrip(int slWhy) {
 // once per generated node right before it is allocated and pushed. Over budget, every edge cost returns the wall:
 // nothing new is pushed, the open list drains (goal check on pop still runs), and the search leaves through its own
 // "open list empty" exit 0x676BF7 (returns 0, no leak), i.e. an ordinary no-path failure.
-struct Budget { LONG on; LONG nodes; LARGE_INTEGER t0; LONG capped; };
+struct Budget { LONG on; LONG nodes; LARGE_INTEGER t0; LONG capped; LONG maxUs; LONG maxNodes; };
 // Per thread: a plan on another thread (another world's lock, or the route worker) never sees or overwrites this one.
 // Implicit TLS in a LoadLibrary'd DLL (the ASI loader) works on Vista+, existing threads included.
 static __declspec(thread) Budget t_budget;
 static LONG g_maxNodes, g_maxUs, g_onlyFlagged;
+// docs/134 SyncCapMs: SyncIc sets the cap of the sim-thread sync fallback plan it runs; CallPlan notes a hit
+static __declspec(thread) LONG t_fbCapUs, t_fbCapHit;
 static const float kWall = 1e9f;  // >= the planner's 1e8 blocked-edge constant at 0x00FEF678
 
 static int __cdecl BudgetStep(DWORD costArg5) {
@@ -1358,7 +1375,7 @@ static int __cdecl BudgetStep(DWORD costArg5) {
     if (costArg5 != 0) return 0;
     // clock starts at the first node, after Route_PlanLocked took the routing lock: lock wait is not search time
     if (b.nodes++ == 0) QueryPerformanceCounter(&b.t0);
-    if ((g_maxNodes && b.nodes > g_maxNodes) || (g_maxUs && (b.nodes & 15) == 0 && UsSince(b.t0) > g_maxUs)) {
+    if ((b.maxNodes && b.nodes > b.maxNodes) || (b.maxUs && (b.nodes & 15) == 0 && UsSince(b.t0) > b.maxUs)) {
         b.capped = 1;
         InterlockedIncrement(&ts3native_counters.budgetCapped);
         InterlockedExchangeAdd(&ts3native_counters.budgetCapNodes, b.nodes);
@@ -1423,18 +1440,22 @@ static bool PatchCostSites(const DWORD* sites, const DWORD* fns) {
 static u8 CallPlan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
                    int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
     // DebugPathPlan (RouteOption hi word bit 0x1) as the "budget this route" flag for a future C# caller (docs/11 Q3)
-    if (ts3native_counters.budgetMode != 1 || !ts3native_counters.budgetReady ||
-        (g_onlyFlagged && !(((const DWORD*)(opts + 0x2C))[0] & 1)))
+    const bool ready = ts3native_counters.budgetReady != 0;
+    const bool global = ready && ts3native_counters.budgetMode == 1 && !(g_onlyFlagged && !(((const DWORD*)(opts + 0x2C))[0] & 1));
+    const LONG cap = ready ? t_fbCapUs : 0;  // docs/134: a sim-thread sync fallback plan, also with budgetMode 0
+    if (!global && !cap)
         return g_planOrig(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     // A plan nested on this thread (from a managed call inside the search) gets its own budget; the outer one resumes after.
     const Budget outer = t_budget;
-    const Budget fresh = {1, 0, {}, 0};
+    const LONG gUs = global ? g_maxUs : 0;
+    const Budget fresh = {1, 0, {}, 0, cap && (!gUs || cap < gUs) ? cap : gUs, global ? g_maxNodes : 0};
     t_budget = fresh;
     LARGE_INTEGER t0;  // whole request, lock wait included: for the counters only
     QueryPerformanceCounter(&t0);
     u8 r = g_planOrig(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     LONG us = UsSince(t0), nodes = t_budget.nodes;
     if (t_budget.capped) InterlockedExchangeAdd(&ts3native_counters.budgetCapUs, us);
+    if (t_budget.capped && cap) t_fbCapHit = 1;
     t_budget = outer;
     InterlockedIncrement(&ts3native_counters.budgetCalls);
     Max(&ts3native_counters.budgetMaxNodes, nodes);
@@ -1482,8 +1503,10 @@ struct AsyncJob {
     DWORD p4Ver;       // P4: the clone version cut at START (0 = none)
     int p4Why;         // P4: PS_* why the cut was refused (p4.cpp, 0.33.1)
     LONG p4W;          // P4: snap.cpp's g_spWrites right after the cut (0.33.2)
+    LONG fb;           // docs/134: 1 = a foreign-task START (fbMode 1), the caller's task is not the route's Sim
 };
-static const int kJobs = 8;
+// docs/134: 32 slots; with [RouteAsync] FallbackAsync off only the first kJobsBase are handed out (QueueFull as before)
+static const int kJobs = 32, kJobsBase = 8;
 static const DWORD kDoneKeepMs = 5000;  // a Sim collects within a tick or two; older results lost their caller (reset)
 static AsyncSlot g_async;
 static AsyncJob g_jobs[kJobs];
@@ -2066,10 +2089,12 @@ static void DropAllJobs() {
 // route; its IC_Route_Plan right after takes it. Codes 1-7 = group 0 (refused), 8-11 = group 1 (queue), else group 2.
 // A10 (0.22.0) adds Shadow (Mode 0 refusal), KindMismatch (the job was another IC's) and Active (route being followed).
 enum { RFB_NOSTART, RFB_NOYIELD, RFB_M1, RFB_RUNNING = RFB_M1 + 6, RFB_QFULL, RFB_INVOKE, RFB_UNSTARTED, RFB_SKIPPED, RFB_UNCOLLECTED,
-       RFB_SHADOW, RFB_KIND, RFB_ACTIVE, RFB_LOS };
+       RFB_SHADOW, RFB_KIND, RFB_ACTIVE, RFB_LOS, RFB_FOREIGN };
+// docs/134: NoStart = no START came for the route (the ts3fixes hook found no yielding task, or asyncroute is off);
+// Foreign (0.36.7) = a START from a yielding task that is not the route's Sim, refused while fbMode is 0
 static const char* const kRfbName[] = {"NoStart", "NoYield", "M1NoLock", "M1Busy", "M1Closing", "M1Pending", "M1DirtyIndex",
                                        "M1FrameOpen", "Running", "QueueFull", "InvokeHook", "Unstarted", "Skipped", "Uncollected",
-                                       "Shadow", "KindMismatch", "Active", "Los"};
+                                       "Shadow", "KindMismatch", "Active", "Los", "Foreign"};
 
 // docs/94 §17.9 (I-105-3, 0.29.0): a route with ForcePhysicsBasedRaycast (RouteOption bit 0x2000000, route+0x158+0x28: the
 // test RoutingOptions_Test 0x81C880 makes at 0x75AB9C before World_CanSeeObject 0x75AC22) raises the lot display level
@@ -2095,6 +2120,50 @@ static u8 RfbRefuse(DWORD handle, int why) {
     g_rfbWhy = why;
     return 0;
 }
+// docs/134 [RouteAsync] LogFallbackStack=N: after each fallback log line, the sim thread's script (interpreter) frames,
+// innermost first, so a live run names the managed caller (the native caller is the same Mono IC wrapper for all of them).
+// Walk = autledger.cpp AsLgFrames (TEB TLS slot [0x11F4160] -> context, +8 frame, frame[0] parent, frame[1] info, info +8
+// MonoMethod*); names as tools/probe/agent.js: MonoMethod klass +8, name +0x18; MonoClass name +0x34, namespace +0x38.
+// Every read under SEH; called on the sim thread while it is still inside the route IC, so the frames are the caller's.
+static int AsLgFrames(DWORD* m, int n);  // autledger.cpp
+static LONG g_fbStackFrames;             // LogFallbackStack (0 = off, max 16)
+static int FbName(char* d, int room, DWORD method) {
+    int n = 0;
+    __try {
+        const u8* meth = (const u8*)(uintptr_t)method;
+        const u8* klass = meth ? *(const u8* const*)(meth + 8) : NULL;
+        const char* parts[3] = {klass ? *(const char* const*)(klass + 0x38) : NULL, klass ? *(const char* const*)(klass + 0x34) : NULL,
+                                meth ? *(const char* const*)(meth + 0x18) : NULL};
+        for (int p = 0; p < 3; p++) {
+            if (!parts[p] || !parts[p][0]) continue;
+            if (n && n < room - 1) d[n++] = '.';
+            for (int i = 0; i < 80 && parts[p][i] >= 0x20 && parts[p][i] < 0x7F && n < room - 1; i++) d[n++] = parts[p][i];
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if (!n && room > 1) d[n++] = '?';
+    d[n] = 0;
+    return n;
+}
+// frames read (<= 0: none); d = "A.B.M < C.D.N < ..." innermost first
+static int FbStackText(char* d, int room, int frames) {
+    DWORD m[16] = {0};
+    const int got = AsLgFrames(m, frames < 16 ? frames : 16);
+    int n = 0;
+    d[0] = 0;
+    for (int i = 0; i < got && n < room - 8; i++) {
+        if (i) { memcpy(d + n, " < ", 4); n += 3; }
+        n += FbName(d + n, room - n, m[i]);
+    }
+    return got;
+}
+static void RfbStackLine(DWORD handle) {
+    if (!g_fbStackFrames) return;
+    char st[440];  // Log lines are 512 bytes
+    if (FbStackText(st, sizeof(st), g_fbStackFrames) <= 0) { Log("route async: script stack of route %08lX: unreadable", handle); return; }
+    InterlockedIncrement(&ts3native_counters.fbStacks);
+    Log("route async: script stack of route %08lX (innermost first): %s", handle, st);
+}
+
 // kind 0 adds to the v35 counters; A10 kinds only log (v35 stays Route.Plan's)
 static void RfbNote(int why, LONG ms, const char* entry, DWORD handle, const void* ret, int kind = 0) {
     Ts3nCounters& k = ts3native_counters;
@@ -2110,25 +2179,34 @@ static void RfbNote(int why, LONG ms, const char* entry, DWORD handle, const voi
     if (now - g_rfbMinute >= 60000) { g_rfbMinute = now; g_rfbLines = 0; }
     if (g_rfbLines >= (DWORD)kRfbLinesPerMin) { g_rfbDropped++; return; }
     g_rfbLines++;
-    Log("route async: sync plan %ld ms, IC %s, reason %s, entry %s, route %08lX, caller %p (%lu lines rate-limited before)", ms,
-        kArIcName[kind], kRfbName[why], entry, handle, ret, g_rfbDropped);
+    Log("route async: sync plan %ld ms, IC %s, reason %s, entry %s, route %08lX, caller %p (%lu lines rate-limited before)%s", ms,
+        kArIcName[kind], kRfbName[why], entry, handle, ret, g_rfbDropped, t_fbCapHit ? ", capped (SyncCapMs)" : "");
     g_rfbDropped = 0;
+    RfbStackLine(handle);
 }
-// the route IC on this thread. Plan: timed only in Mode 1 with LogFallbackMs set (two QPC reads per sync plan); A10 kinds:
-// always timed (arSyncUs), logged like Plan's
+// the route IC on this thread. Plan: timed only in Mode 1 with LogFallbackMs or SyncCapMs set (two QPC reads per sync plan);
+// A10 kinds: always timed (arSyncUs), logged like Plan's. docs/134 SyncCapMs: the world A* of this sim-thread plan ends at
+// the cap through the [RouteBudget] stubs (an ordinary no-path failure), whatever the reason it is not async
 static u8* SyncIc(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret) {
     Ts3nCounters& k = ts3native_counters;
-    if (!kind && (!k.rfbLogMs || k.asyncMode != 1)) return g_icPlanOrig(out, handle);
+    const LONG cap = k.asyncMode == 1 ? k.fbCapUs : 0;
+    if (!kind && !cap && (!k.rfbLogMs || k.asyncMode != 1)) return g_icPlanOrig(out, handle);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    const LONG outerCap = t_fbCapUs;  // shortcut: a sync plan nested in another keeps one cap flag; nesting is rare (docs/134 §4)
+    t_fbCapUs = cap;
+    t_fbCapHit = 0;
     u8* r = CallIc(kind, out, handle, pt);
+    t_fbCapUs = outerCap;
+    if (t_fbCapHit) InterlockedIncrement(&k.fbCapped);
     const LONG us = UsSince(t0), ms = us / 1000;
     if (kind) {
         InterlockedExchangeAdd(&k.arSyncUs[kind - 1], us);
         InterlockedIncrement(&k.arSyncN[kind - 1]);
-        if (!k.rfbLogMs || k.asyncMode != 1) return r;
     }
-    if (ms >= kRfbCountMs) RfbNote(why, ms, entry, handle, ret, kind);
+    // the v35 counts and lines stay as before: Mode 1 with LogFallbackMs set (RfbNote's line reads t_fbCapHit)
+    if (k.rfbLogMs && k.asyncMode == 1 && ms >= kRfbCountMs) RfbNote(why, ms, entry, handle, ret, kind);
+    t_fbCapHit = 0;
     return r;
 }
 
@@ -2138,6 +2216,12 @@ static void ArTrip(LONG* n, const char* what, int kind, int jobKind, DWORD handl
         Log("route async: %s: IC %s met job kind %s, route %08lX, caller %p (logged once)", what, kArIcName[kind],
             jobKind >= 0 ? kArIcName[jobKind] : "none", handle, ret);
 }
+
+// A10: is the route being followed (Route_IsActive 0x74CFC0 reads route+0x60, set when following starts, cleared by
+// Route_StopFollowingRoute 0x753230 [verified writers])? Locomotion reads such a route every tick, so it is never replanned
+// on the worker [inferred race, never tested]. cdecl(handle), bool in AL; selftest swaps it. docs/134: foreign STARTs too.
+typedef u8(__cdecl* RouteIsActiveFn)(DWORD handle);
+static RouteIsActiveFn g_routeIsActive = (RouteIsActiveFn)(uintptr_t)0x0074CFC0;
 
 // The collect side of every async route IC (IcPlanHook, a10.cpp hooks): hands the stored result over when READY armed it
 // for this route and the job is this IC's (kind, start point), else plans here. Sim thread only.
@@ -2168,6 +2252,8 @@ static u8* IcCollect(int kind, u8* out, DWORD handle, const float* pt, const voi
     }
     WaitJobDone(j);  // normally already done (READY said so)
     const bool done = j->state == J_DONE;
+    // docs/134 tripwire: the Sim whose route a foreign task planned started following it during the job (expected never)
+    if (j->fb && done && g_routeIsActive(handle)) ArTrip(&k.fbActiveTrip, "foreign job's route being followed at collect", kind, j->kind, handle, ret);
     if (done && collect) {
         memcpy(out, j->result, sizeof(j->result));
         InterlockedIncrement(&k.asyncCollected);
@@ -2189,11 +2275,6 @@ static __declspec(noinline) u8* __cdecl IcPlanHook(u8* out, DWORD handle) {
     return IcCollect(0, out, handle, NULL, ret);
 }
 
-// A10: is the route being followed (Route_IsActive 0x74CFC0 reads route+0x60, set when following starts, cleared by
-// Route_StopFollowingRoute 0x753230 [verified writers])? Locomotion reads such a route every tick, so it is never replanned
-// on the worker [inferred race, never tested]. cdecl(handle), bool in AL; selftest swaps it.
-typedef u8(__cdecl* RouteIsActiveFn)(DWORD handle);
-static RouteIsActiveFn g_routeIsActive = (RouteIsActiveFn)(uintptr_t)0x0074CFC0;
 
 static u8 AsyncRefuse(DWORD handle, int why, int kind, bool total = true) {
     if (total) InterlockedIncrement(&ts3native_counters.asyncRefused);
@@ -2201,8 +2282,28 @@ static u8 AsyncRefuse(DWORD handle, int why, int kind, bool total = true) {
     return RfbRefuse(handle, why);
 }
 
-// kind 0 = Route.Plan's START; kinds 1-3 (A10) also need their collect detour and a route nobody follows; pt = kinds 2-3
-static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL) {
+// docs/134 M1Pending (fbMode 1): Route_PlanLocked 0x82C6E0 takes +0x918 (Lock_Acquire call at 0x82C733) and then calls
+// RoutingWorld_ApplyPendingUpdates 0x82C420 (thiscall world, no stack args, plain `ret` at 0x82C48E) [verified bytes]. A sync
+// plan would do that first anyway; here the sim thread does only that, under one try of +0x918 (no wait, through the game's
+// Lock_Acquire / Lock_Release and so our detours), and the job then finds a quiet world. Selftest swaps the three pointers.
+typedef void(__fastcall* FbApplyFn)(void* world, void* edx);
+typedef LONG(__fastcall* FbRelFn)(void* lock, void* edx);
+static FbApplyFn g_fbApply = (FbApplyFn)(uintptr_t)0x0082C420;
+static LockAcquireFn g_fbAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
+static FbRelFn g_fbRel = (FbRelFn)(uintptr_t)0x004E17B0;
+static bool FbApplyPending() {
+    void* lock = g_rgLock;
+    static const DWORD kTry = 0;
+    if (!lock || g_fbAcq(lock, NULL, &kTry) <= 0) { InterlockedIncrement(&ts3native_counters.fbPendBusy); return false; }
+    g_fbApply((u8*)lock - 0x918, NULL);
+    g_fbRel(lock, NULL);
+    InterlockedIncrement(&ts3native_counters.fbPendApplied);
+    return true;
+}
+
+// kind 0 = Route.Plan's START; kinds 1-3 (A10) also need their collect detour and a route nobody follows; pt = kinds 2-3.
+// foreign (docs/134, fbMode 1): a kind-0 START from a yielding task that is not the route's Sim; also needs a route nobody follows
+static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool foreign = false) {
     g_collect = 0;
     g_rfbHandle = 0;
     Ts3nCounters& k = ts3native_counters;
@@ -2214,9 +2315,10 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL) {
     // H6 M1 (docs/60 §2.4): only a quiet world, and only with the gate enforced (rtsites.cpp); the job's lock comes from there
     void* lock = NULL;
     int m1 = 0;
-    if (!RtM1Allows(&lock, &m1)) return AsyncRefuse(handle, RFB_M1 + m1, kind);
-    if (kind && g_routeIsActive(handle)) {
-        InterlockedIncrement(&k.arActive[kind - 1]);
+    if (!RtM1Allows(&lock, &m1) && !(m1 == 3 && k.fbMode == 1 && FbApplyPending() && RtM1Allows(&lock, &m1)))
+        return AsyncRefuse(handle, RFB_M1 + m1, kind);
+    if ((kind || foreign) && g_routeIsActive(handle)) {
+        if (kind) InterlockedIncrement(&k.arActive[kind - 1]);
         return AsyncRefuse(handle, RFB_ACTIVE, kind);
     }
     AsyncJob* j = JobFor(handle);
@@ -2227,8 +2329,9 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL) {
         return RfbRefuse(handle, RFB_SHADOW);
     }
     if (j) DropJob(j);  // the same route again: the older request lost its caller
-    for (int i = 0; i < kJobs && !j; i++) if (g_jobs[i].state == J_FREE) j = &g_jobs[i];
-    for (int i = 0; i < kJobs && !j; i++)  // full: reclaim a finished result its Sim never collected (reset)
+    const int slots = k.fbMode == 1 ? kJobs : kJobsBase;  // docs/134: a deeper queue instead of a QueueFull sync plan
+    for (int i = 0; i < slots && !j; i++) if (g_jobs[i].state == J_FREE) j = &g_jobs[i];
+    for (int i = 0; i < slots && !j; i++)  // full: reclaim a finished result its Sim never collected (reset)
         if ((g_jobs[i].state == J_DONE || g_jobs[i].state == J_SKIPPED) && GetTickCount() - g_jobs[i].doneTick >= kDoneKeepMs) {
             if (g_jobs[i].state == J_DONE) NoteDrop(&g_jobs[i]);
             j = &g_jobs[i];
@@ -2245,6 +2348,9 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL) {
     j->mxcsr = _mm_getcsr();
     j->lock = lock;
     j->kind = kind;
+    j->fb = foreign;
+    if (j - g_jobs >= kJobsBase) InterlockedIncrement(&k.fbDeepQueued);
+    if (foreign) InterlockedIncrement(&k.fbForeignStarted);
     if (pt) memcpy(j->pt, pt, sizeof(j->pt));
     P4OnStart(j);
     InterlockedExchange(&j->state, J_QUEUED);
@@ -2277,6 +2383,13 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
         P5cFlush();  // P5c: parked destroy references, when no job runs (docs/88 §5.1 flush points)
         const bool ptOk = idx == 1 || g_arPtSet == 7;  // kinds 2-3: all three components since the last START
         g_arPtSet = 0;
+        // docs/134 foreign START (ts3fixes 0.36.7+, kind 0 on this channel; older builds answered 0 here): Route.Plan from a
+        // yielding task that is not the route's Sim. fbMode 0: refused as "Foreign" (the log then splits NoStart)
+        if (!idx) {
+            InterlockedIncrement(&ts3native_counters.fbForeign);
+            if (ts3native_counters.fbMode != 1) { g_collect = 0; return RfbRefuse(handle, RFB_FOREIGN); }
+            return AsyncStart(handle, 0, NULL, true);
+        }
         if (!idx || !ptOk) { g_collect = 0; return idx ? AsyncRefuse(handle, RFB_NOSTART, idx, false) : 0; }
         float pt[3];
         memcpy(pt, g_arPt, sizeof(pt));
@@ -2399,6 +2512,13 @@ static int ReadRouteAsync(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"RouteAsync", L"Enabled", 0, ini)) { Log("route async disabled (Enabled=0)"); return -1; }
     ts3native_counters.rfbLogMs = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"LogFallbackMs", 200, ini), 0, 600000);
     Log("route async: sync fallback log %ld ms (LogFallbackMs, 0 = off)", ts3native_counters.rfbLogMs);
+    // docs/134: sync fallback freezes
+    ts3native_counters.fbMode = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"FallbackAsync", 0, ini), 0, 1);
+    const int capMs = GetPrivateProfileIntW(L"RouteAsync", L"SyncCapMs", 0, ini);
+    ts3native_counters.fbCapUs = capMs > 0 ? Clamp(capMs, 50, 60000) * 1000 : 0;
+    g_fbStackFrames = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"LogFallbackStack", 0, ini), 0, 16);
+    Log("route async: FallbackAsync=%ld SyncCapMs=%ld LogFallbackStack=%ld", ts3native_counters.fbMode, ts3native_counters.fbCapUs / 1000,
+        g_fbStackFrames);
     return Clamp(GetPrivateProfileIntW(L"RouteAsync", L"Mode", 1, ini), 0, 1);
 }
 
@@ -2563,7 +2683,10 @@ static void Run(HMODULE self) {
         if (asyncMode >= 0 && !worker && !(worker = StartWorker())) Log("FAIL route async: worker thread start (err %lu)", GetLastError());
         const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
         // [PlanRepeat] (planrepeat.cpp) counts inside this detour
-        keepLog = InstallPlanDetour(cache, worker, ApplyRouteBudget(ini), gate || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
+        // docs/134 SyncCapMs needs the cost-function stubs even with [RouteBudget] off (budgetMode then stays 0: no global cap)
+        const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && ts3native_counters.fbCapUs > 0);
+        keepLog = InstallPlanDetour(cache, worker, budget, gate || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
+        if (ts3native_counters.fbCapUs && !ts3native_counters.budgetReady) Log("FAIL route async: SyncCapMs needs the cost-function stubs, no cap");
         if (asyncMode >= 0 && worker && keepLog && InstallAsync(asyncMode)) InstallA10(ini);
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
         InstallDiscourage(ini);
