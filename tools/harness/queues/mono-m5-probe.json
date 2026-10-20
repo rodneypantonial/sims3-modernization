@@ -1,0 +1,48 @@
+[
+  {
+    "id": "bp-mt-p1",
+    "note": "Mono M5 probe (docs/30 §14, docs/120). Correctness/smoke only, timing noisy: 5 min profile, no A/B, no perf verdict. Answers I-120-1 (which thread is registered with Boehm today): [MonoThread] Enabled=1 Mode=0 (P1/P2 only, no GcLock, no FrameTls, no worker). Read the v18 counters in -native.json (mtSimTid, mtThreads, mtSimRegistered) and the first-Simulate-tick thread table line in ts3native.log. Pass = no crash, mtReady set, thread table logged. asi snap03520 = master 0.35.20, which includes the M5 merge a346607 (monothread.cpp includes monothread-m5.cpp).",
+    "asi": "game-copy/ts3native.asi.snap03520",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "MonoThread.Enabled": 1,
+      "MonoThread.Mode": 0
+    },
+    "run": { "profile": { "minutes": 5, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 25
+  },
+  {
+    "id": "bp-mt-gates-off",
+    "note": "Correctness/smoke only, timing noisy. Patches installed, gates off: [MonoThread] Enabled=1 GcLock=1 FrameTls=1 Mode=0 (P3 19 sites + P4 frame TLS, no worker, so the lock gate stays 0). Pass = no crash; -native.json mtprobe: version 1, p3Ready bits 0-2 set (bit 3 only with LockAddRoots=0), p3Sites 19, p4Ready 15, locking 0, lockedCalls 0, lockOverflow 0, workerState 0, workerCtxSet 0; finRuns > 0 (the 0xE4B3F0 replacement runs finalizers).",
+    "asi": "game-copy/ts3native.asi.snap03520",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "MonoThread.Enabled": 1,
+      "MonoThread.GcLock": 1,
+      "MonoThread.FrameTls": 1,
+      "MonoThread.Mode": 0
+    },
+    "run": { "profile": { "minutes": 5, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 25
+  },
+  {
+    "id": "bp-mt-idle-worker",
+    "note": "Correctness/smoke only, timing noisy. Same as bp-mt-gates-off with Mode=1: one idle worker registered with GC_new_thread under the lock, no jobs, gate on while it runs. This job submits NO managed jobs to the worker (no MtSubmit caller exists in this build, no switch sent): docs/120 §8 host proof faults at 0xE5444D with two threads interpreting at once; an idle worker is fine. Pass = no crash, no freeze; mtprobe: workerState 2 (idle) at the end, workerStarts 1, workerTid != 0, workerJobs 0, workerCtxSet 0, lockOverflow 0, workerStopFails 0, locking 1, lockedCalls > 0 (the sim thread now takes the lock), lockWaits/lockMaxWaitUs small; v18 mtThreads one more than in bp-mt-p1. Unregister path: only on a mtMode -> 0 switch (not sent by this queue) or exit; check ts3native.log for the worker start line.",
+    "asi": "game-copy/ts3native.asi.snap03520",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 72,
+    "ini": {
+      "MonoThread.Enabled": 1,
+      "MonoThread.GcLock": 1,
+      "MonoThread.FrameTls": 1,
+      "MonoThread.Mode": 1
+    },
+    "run": { "profile": { "minutes": 5, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 25
+  }
+]

@@ -145,7 +145,7 @@ Adding a version: append fields at the end of `Ts3nCounters` under a `// vN: ...
 
 ## ts3native `ts3native_mtprobe` export (`Ts3nMtProbe` in `native/ts3native/monothread-m5.cpp`)
 
-Separate append-only struct of `LONG` for the second Mono thread (M5 build, docs/30 §14), so the routing lanes' `Ts3nCounters` versions stay untouched. `version` (offset 0) as above. No reader in `tools/probe/agent.js` yet (add one with the first in-game run).
+Separate append-only struct of `LONG` for the second Mono thread (M5 build, docs/30 §14), so the routing lanes' `Ts3nCounters` versions stay untouched. `version` (offset 0) as above. Read by `tools/probe/agent.js` `nativeCounters` into `/native` as `mtprobe: {...}` (so a queue job's `-native.json` carries it); a new version appends its names to that list.
 
 | Version | ts3native | Offsets | Fields |
 |---|---|---|---|
