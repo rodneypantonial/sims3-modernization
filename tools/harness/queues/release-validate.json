@@ -54,11 +54,14 @@
     },
     {
       "id": "bp-rel-matrix",
-      "note": "Release v0.1.4 validation (ts3native 0.36.0, release ini defaults: [RouteAsync], [RouteGate] Sites+Enforce, [Discourage] on, every other experiment off; no job ini overrides). Pass (every job): 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", stuck Sims within docs/TESTING.md (no more than the same world without our mods), asyncStarted > 0. Full save matrix (all cases + reload, as async-release.json bp-async-matrix). Pass: every case PASS (save-change test matrix rule); CHANGELOG lists case count, cases and results.",
+      "note": "Release v0.1.4 validation (ts3native 0.36.0, release ini defaults: [RouteAsync], [RouteGate] Sites+Enforce, [Discourage] on, every other experiment off; no job ini overrides). Pass (every job): 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", stuck Sims within docs/TESTING.md (no more than the same world without our mods), asyncStarted > 0. Full save matrix in release mode (saveMatrix.fixes shipped: save fixes as the release ini/ts3fixes defaults set them, not switched; fix-on vs fix-off cases compare [RouteAsync] + [Discourage] on vs off, [RouteGate] has no runtime switch), all cases + reload. Pass: every case PASS (save-change test matrix rule); CHANGELOG lists case count, cases and results.",
       "asi": "game-copy/ts3native.asi.rel0360",
       "save": "Baseline-BP-Spring",
       "run": {
         "matrix": []
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
       },
       "minCounters": 72,
       "gameArgs": [
@@ -68,11 +71,14 @@
     },
     {
       "id": "sv-rel-matrix",
-      "note": "Release v0.1.4 validation (ts3native 0.36.0, release ini defaults: [RouteAsync], [RouteGate] Sites+Enforce, [Discourage] on, every other experiment off; no job ini overrides). Pass (every job): 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", stuck Sims within docs/TESTING.md (no more than the same world without our mods), asyncStarted > 0. Full save matrix (all cases + reload, as async-release.json sv-async-matrix). Pass: every case PASS (save-change test matrix rule); CHANGELOG lists case count, cases and results.",
+      "note": "Release v0.1.4 validation (ts3native 0.36.0, release ini defaults: [RouteAsync], [RouteGate] Sites+Enforce, [Discourage] on, every other experiment off; no job ini overrides). Pass (every job): 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", stuck Sims within docs/TESTING.md (no more than the same world without our mods), asyncStarted > 0. Full save matrix in release mode (saveMatrix.fixes shipped: save fixes as the release ini/ts3fixes defaults set them, not switched; fix-on vs fix-off cases compare [RouteAsync] + [Discourage] on vs off, [RouteGate] has no runtime switch), all cases + reload. Pass: every case PASS (save-change test matrix rule); CHANGELOG lists case count, cases and results.",
       "asi": "game-copy/ts3native.asi.rel0360",
       "save": "Baseline-SV-Spring",
       "run": {
         "matrix": []
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
       },
       "minCounters": 72,
       "gameArgs": [
@@ -82,11 +88,14 @@
     },
     {
       "id": "ip-rel-matrix",
-      "note": "Release v0.1.4 validation (ts3native 0.36.0, release ini defaults: [RouteAsync], [RouteGate] Sites+Enforce, [Discourage] on, every other experiment off; no job ini overrides). Pass (every job): 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", stuck Sims within docs/TESTING.md (no more than the same world without our mods), asyncStarted > 0. Full save matrix (all cases + reload, as async-release.json ip-async-matrix). Pass: every case PASS (save-change test matrix rule); CHANGELOG lists case count, cases and results.",
+      "note": "Release v0.1.4 validation (ts3native 0.36.0, release ini defaults: [RouteAsync], [RouteGate] Sites+Enforce, [Discourage] on, every other experiment off; no job ini overrides). Pass (every job): 0 crashes, 0 watchdog lines, ts3native.log first line \"ts3native 0.36.0\", stuck Sims within docs/TESTING.md (no more than the same world without our mods), asyncStarted > 0. Full save matrix in release mode (saveMatrix.fixes shipped: save fixes as the release ini/ts3fixes defaults set them, not switched; fix-on vs fix-off cases compare [RouteAsync] + [Discourage] on vs off, [RouteGate] has no runtime switch), all cases + reload. Pass: every case PASS (save-change test matrix rule); CHANGELOG lists case count, cases and results.",
       "asi": "game-copy/ts3native.asi.rel0360",
       "save": "Baseline-IP-Spring",
       "run": {
         "matrix": []
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
       },
       "minCounters": 72,
       "gameArgs": [
