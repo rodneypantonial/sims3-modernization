@@ -1270,12 +1270,15 @@ static inline u64 RpSigMix(u64 h, DWORD v) {
     b = _rotl(b + v * 0x85EBCA6Bu, 13) * 5u + 0xE6546B64u;
     return ((u64)b << 32) | a;
 }
-// lot signature (sim mirror): what forces a rebase. Node, built byte, level base, Q pointers, transforms, portals, lists.
+// lot signature (sim mirror): what forces a rebase. Node, built byte, door-ask byte, level base, Q pointers, transforms,
+// portals, lists. 0.35.24 (docs/94 §22.28, I-94-499): +0x8F (Portal_LockState 0x64F2C0 asks the script only while it is set;
+// SetPortalLockStatus 0x74B490 sets it, a 0 / > 3 answer clears it at 0x64F4EE) is in the signature, so a flip alone
+// refreshes the lot's shell (RpLotShell copies the whole node) instead of leaving the clone on the old byte
 static u64 RpSig(const u8* node) {
     u64 h = RpSigMix(0xCBF29CE484222325ull, (DWORD)(uintptr_t)node);
     __try {
         const u8* g = node + 0x10;
-        h = RpSigMix(RpSigMix(h, g[0x8C]), RpD(g + 0x40));
+        h = RpSigMix(RpSigMix(h, g[0x8C] | (DWORD)g[0x8F] << 8), RpD(g + 0x40));
         for (DWORD o = 0xA0; o < 0x120; o += 4) h = RpSigMix(h, RpD(g + o));
         for (DWORD v = 0x44; v <= 0x74; v += 0x10) {
             const u8* b = RpP(g + v);

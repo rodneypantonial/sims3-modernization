@@ -9496,10 +9496,26 @@ static void TestReplaySigMix() {
         RfCut();  // nothing new: no rebase
         assert(k.rpRebaseWhy[2] == w2 + 1 && k.rpMis == mis0);
     }
+    // 0.35.24 (docs/94 §22.28, I-94-499): a door-ask byte +0x8F flip with no other node change. The 0.35.23 signature (RsOldSig)
+    // misses it, so the clone kept the old byte (recurring BP M2); now the next cut refreshes the lot and the clone holds the new byte
+    for (int i = 0; i < 6; i++) {
+        u8* live = g_rf.lots[i % g_rf.nLots];
+        const u64 key = ((u64)*(DWORD*)(live + 4) << 32) | *(DWORD*)live;
+        const u8 was = live[0x10 + 0x8F];
+        assert(RpFindLot(g_rpClone, key) && RpFindLot(g_rpClone, key)->node[0x10 + 0x8F] == was);
+        const u64 o = RsOldSig(live);
+        live[0x10 + 0x8F] ^= 1;
+        assert(RsOldSig(live) == o);  // the 0.35.23 shape: no signature change, no rebase
+        const LONG w2 = k.rpRebaseWhy[2];
+        RfCut();
+        assert(k.rpRebaseWhy[2] == w2 + 1 && k.rpMis == mis0 && RpFindLot(g_rpClone, key)->node[0x10 + 0x8F] == (u8)(was ^ 1));
+        RfCut();
+        assert(k.rpRebaseWhy[2] == w2 + 1);
+    }
     RfTeardown();
     g_rtSimTidSlot = savedSim;
     printf("replay signature mix (0.35.20): 20000 random node mutations, old and new signature agree on every change (%d changed, %d not); "
-           "20 hook-less node changes rebased at the next cut, audits equal\n", diff, same);
+           "20 hook-less node changes rebased at the next cut, audits equal; 6 lone +0x8F flips refresh the clone byte (0.35.24)\n", diff, same);
 }
 
 // 0.35.21 (docs/94 §22.24.3, I-94-485): ReplayQuietMs. Cuts with nothing recorded reuse the clone position (a SYNC each, no

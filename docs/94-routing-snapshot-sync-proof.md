@@ -3756,3 +3756,15 @@ One log line per dump ("P4 door dump plan N ... lots with +0x8F clone != live: K
 **Run:** the next `snap-p4-long` BP with `[RouteSnap] DoorDump=1 DoorBox=1260,1757,1262,1759` (the M2 does not come every run; the box also dumps the matched requests at that goal).
 
 **Effort (hours, Claude):** record and disassembly reading ~0.5, code ~0.5, test and build ~0.3, docs ~0.2: **~1.5 h**. Left: one BP run (~15 min), then the one-line fix and one BP to confirm.
+
+### 22.28 Lot `+0x8F` in the replay signature (0.35.24, no counter change)
+
+Built from §22.27.3 (I-94-499 / I-94-500). `RpSig` (replay.cpp) now mixes `g[0x8C] | g[0x8F] << 8` in the slot that held `g[0x8C]` alone. A `+0x8F` flip with no other node change is a signature difference at the next scan; the Q list is unchanged, so the lot goes out as a shell refresh (`rpRebaseWhy[2]`). `RpLotShell` copies the whole node (`memcpy` of `kRpNodeSz`), so the clone lot then holds the live byte [verified source + selftest].
+
+**Event-driven mark: not built.** `RouteManager_SetPortalLockStatus 0x74B490` is already an IC slot swap in routesnap.cpp (E11), but it carries a portal, not a lot key, and snap.cpp already re-images every lot from it; the clearing write `0x64F4EE` sits inside `Portal_LockState` (a mid-function patch on the planner path). With `ReplaySigMs` = 0 (the default) every cut scans signatures anyway; with `ReplaySigMs` > 0 the flip waits up to N ms like any other hook-less change. Add the mark only if a BP run shows an M2 inside that window.
+
+**Cost [inferred]:** `+0x8F` changes at handler add/remove, `SetPortalLockStatus` and 0 / > 3 answers, so a few extra shell refreshes per load; the scan itself is unchanged (one more byte in a DWORD already mixed). Watch `rpRebaseWhy[2]` in the next BP against 0.35.23.
+
+**Checks [offline]:** selftest ok: `TestReplaySigMix` adds 6 lone `+0x8F` flips: the 0.35.23 signature (`RsOldSig`) is unchanged on each (the stale shape: no rebase, the clone keeps the old byte); with 0.35.24 the next cut rebases that lot once, the clone lot's `+0x8F` equals the live byte, audits equal, and a second cut rebases nothing. steerro-test ok on the game image.
+
+**Run:** the next `snap-p4-long` BP with `[RouteSnap] DoorDump=1 DoorBox=1260,1757,1262,1759`: expected no M2 at goal 1261.20 / 1758.27 and an empty `f8fDiff` in any door dump.

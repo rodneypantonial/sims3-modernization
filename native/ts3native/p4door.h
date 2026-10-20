@@ -10,6 +10,7 @@
 // The clone's lot graphs are byte copies made at the lot's last rebase (RpLotShell), and the replay signature (RpSig) and
 // the P3 audit both leave +0x8F out, so a clone lot can carry an old +0x8F: with clone 0 / live 1 the clone never asks, keeps
 // the native answer (unlocked) and walks a door the live Sim was refused (an M2, never a door-miss) [inferred; this dump].
+// 0.35.24 (docs/94 §22.28): RpSig now includes +0x8F, so a flip refreshes the lot shell at the next signature scan.
 //
 // Per dumped record ("doors" after "copy"/"obst"):
 //   ids     the path owner ids the two answers do not share (all of them when they share every one; at most 8)
