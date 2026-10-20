@@ -13,6 +13,7 @@ Tags as in AGENTS.md: **[verified]** = disassembly, decompile, emulator/offline 
 ## 0. Verdict in short
 
 **Snapshot cost goal (Rodney, 2026-10-20):** stage 1 = cut cost + sim cost (copies + rebases) <= 5 ms/s combined per world, about where the snapshot breaks even against its expected gain (steering-lock cap ~6-7 ms/s, docs/81; to be confirmed by `hitch-attr.json`). Hit stage 1 first; only then, if time allows, aim for the original G3/P3-B budgets (cut <= 2, sim <= 1 ms/s). The report scripts still print FAIL against 2/1. Replay holds on `+0x918` are tracked separately (hitch risk). 0.35.13: BP 17.5 + 5.8, IP 23.9 + 11.9 ms/s.
+
 | Question | Answer | Confidence |
 |---|---|---|
 | Q1. Do we know every input and output of the route search? | **Yes.** Fourteen input families, the output contract and every global the search writes are mapped, statically and live. The live write set (U1) is answered for BP and IP sim-thread plans: only the A\* stamp and the shared empty hash bucket `0x114C900` (zero over zero, no redirect); U3 never ran. Pass 16 gives every node a real height (docs/99 §12.8), so the "y = -100" assumption is gone and two more non-routing reads (N13 foundation, N14 water) are listed. Still open: U1 on the route worker (the first worker run hit a stale build, §3), proof that no change escapes the change signals (P1b attribution, G3 rerun) and 85 new indirect pairs to classify. | **About 97%** understanding |
