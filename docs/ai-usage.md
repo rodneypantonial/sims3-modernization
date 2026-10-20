@@ -365,3 +365,14 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-21 | 02:48 | 5h 2%, 7d 71% | G | bp-mono-ledger | |
 | 2026-10-21 | 02:50 | 5h 3%, 7d 71% | G | bp-autshadow-count | |
 | 2026-10-21 | 02:58 | 5h 3%, 7d 71% | G | ip-autshadow-count | |
+| 2026-10-21 | 03:12 | 5h 3%, 7d 71% | G | bp-autshadow-r | |
+| 2026-10-21 | 03:18 | 5h 3%, 7d 71% | G | bp-vres | |
+| 2026-10-21 | 03:21 | 5h 3%, 7d 71% | G | bp-wr-steerro | |
+| 2026-10-21 | 03:38 | 5h 3%, 7d 71% | G | bp-wr-obstructedro | |
+| 2026-10-21 | 03:48 | 5h 3%, 7d 71% | G | bp-wr-steer-obst | |
+| 2026-10-21 | 04:00 | 5h -, 7d 71% | G | bp-wr-lotfdro | |
+| 2026-10-21 | 04:19 | 5h 0%, 7d 71% | G | bp-wr-asyncreplan | |
+| 2026-10-21 | 04:20 | 5h 0%, 7d 71% | G | bp-wr-locowin | |
+| 2026-10-21 | 04:40 | 5h 0%, 7d 71% | G | bp-wr-slotenabledro | |
+| 2026-10-21 | 04:49 | 5h 0%, 7d 71% | G | bp-snap-p5c-ab | |
+| 2026-10-21 | 04:56 | 5h 0%, 7d 71% | G | ip-snap-p5c-ab | |
