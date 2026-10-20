@@ -26,7 +26,7 @@
 //      object's footprints).
 //   Tripwire T-D5: discDropRemove = discDeadSweep while discSweepMode is on.
 //
-// Design U (docs/89 §5.1, §10; counters v75, [Discourage] DeferFootprint=1, default 0; runtime switch usfMode, --ab
+// Design U (docs/89 §5.1, §10; counters v74, [Discourage] DeferFootprint=1, default 0; runtime switch usfMode, --ab
 // deferfootprint): RoutingWorld_UpdateSimFootprint 0x833560 thiscall(world; obj, enable, force, arg), ret 0x10, void, is a
 // remove-all plus optional re-insert of the object's routing footprints under +0x918 (key 0x833593), managed-free. On the
 // sim thread while a job runs, the call's lock-free early out 0x82A720 runs now and the rest becomes a record in D's FIFO
@@ -193,6 +193,8 @@ static void DiscDrain(bool force) {
     InterlockedDecrement(&g_rgOffSimOpen);
     g_discDraining = false;
 }
+
+static bool DiscPending() { return g_discCount != 0; }  // records still deferred (docs/134 §2.6 order check)
 
 // A drain point that is not a D1/D2 call: apply when no job runs, or when the oldest record is too old.
 static void DiscPoll() {

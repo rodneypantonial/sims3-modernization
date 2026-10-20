@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.10"
+#define TS3NATIVE_VERSION "0.36.11"
 
 typedef unsigned char u8;
 
@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3186 int32 (v75; no v52, v58 or v74 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3191 int32 (v75; no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1192,7 +1192,7 @@ struct Ts3nCounters {
     LONG fbCapped;                   // +0x3168, sync plans that cap ended (an ordinary no-path failure)
     LONG fbStacks;                   // +0x316C, fallback log lines followed by a script stack line (LogFallbackStack)
     LONG fbActiveTrip;               // +0x3170, tripwire: a foreign job's route was being followed at its collect (expected 0)
-    // v75 (docs/89 §10, without v74): design U, UpdateSimFootprint 0x833560 deferred into design D's queue
+    // v74 (docs/89 §10): design U, UpdateSimFootprint 0x833560 deferred into design D's queue
     // ([Discourage] DeferFootprint=1, discourage.cpp)
     LONG usfReady;                   // +0x3174, 1 = detour in place
     volatile LONG usfMode;           // +0x3178, runtime switch (--ab deferfootprint): 1 = defer while a job runs
@@ -1215,6 +1215,13 @@ struct Ts3nCounters {
     LONG usfIdMismatch;              // +0x31BC, the id names another object at apply: dropped
     LONG usfAgeMaxMs;                // +0x31C0, oldest U record at its drain (T-U2: < 300)
     LONG usfApplyInJob;              // +0x31C4, tripwire T-U1: an apply while a job ran (expected 0)
+    // v75 (docs/134 §2.6): M1Retry
+    volatile LONG fbRetryMode;       // +0x31C8, runtime switch (--ab m1retry): 1 = an M1Pending START whose +0x918 try failed
+                                     //          is parked; the task's READY polls retry once per tick (needs fbMode 1)
+    LONG fbRetryParked;              // +0x31CC, STARTs parked (answered yes, no job queued yet)
+    LONG fbRetryQueued;              // +0x31D0, parked STARTs queued on a later READY (pending updates applied or gone)
+    LONG fbRetryGaveUp;              // +0x31D4, parked STARTs that planned synchronously (tick cap, other refusal, poll cap)
+    LONG fbRetryTicksMax;            // +0x31D8, most READY ticks one parked START waited
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {75,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1321,6 +1328,9 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.usfReady)  // docs/89 design U
         Log("footprint defer: mode %ld calls %ld inJob %ld deferred %ld applied %ld collapsed %ld dup %ld ageMax %ld ms applyInJob %ld",
             c.usfMode, c.usfCalls, c.usfInJob, c.usfDeferred, c.usfApplied, c.usfCollapsed, c.usfDup, c.usfAgeMaxMs, c.usfApplyInJob);
+    if (c.asyncReady && (c.fbRetryMode || c.fbRetryParked))  // docs/134 §2.6
+        Log("route fallback retry: mode %ld parked %ld queued %ld gave up %ld max ticks %ld", c.fbRetryMode, c.fbRetryParked,
+            c.fbRetryQueued, c.fbRetryGaveUp, c.fbRetryTicksMax);
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
@@ -1514,7 +1524,8 @@ struct AsyncSlot {
     DWORD owner;   // the thread that starts jobs (the Mono sim thread); only it can run the jobs' managed calls
     void* lock;    // routing lock world+0x918 the worker holds for the whole running job (H6 S3b)
 };
-enum { J_FREE, J_QUEUED, J_RUNNING, J_DONE, J_SKIPPED };
+// J_PEND (docs/134 §2.6, M1Retry): a parked START, sim thread only; the worker never sees it
+enum { J_FREE, J_QUEUED, J_RUNNING, J_DONE, J_SKIPPED, J_PEND };
 struct AsyncJob {
     volatile LONG state;  // FREE -> QUEUED (sim) -> RUNNING (worker claims) -> DONE / SKIPPED (worker) -> FREE (sim)
     DWORD handle, seq, doneTick;
@@ -1530,6 +1541,7 @@ struct AsyncJob {
     int p4Why;         // P4: PS_* why the cut was refused (p4.cpp, 0.33.1)
     LONG p4W;          // P4: snap.cpp's g_spWrites right after the cut (0.33.2)
     LONG fb;           // docs/134: 1 = a foreign-task START (fbMode 1), the caller's task is not the route's Sim
+    LONG pend;         // docs/134 §2.6: READY ticks this J_PEND slot has waited
 };
 // docs/134: 32 slots; with [RouteAsync] FallbackAsync off only the first kJobsBase are handed out (QueueFull as before)
 static const int kJobs = 32, kJobsBase = 8;
@@ -2098,6 +2110,7 @@ static void NoteDrop(const AsyncJob* j) {
 
 // Owner side: a queued job is taken back; a running one is waited for (its managed calls served); the result is thrown away.
 static void DropJob(AsyncJob* j) {
+    if (InterlockedCompareExchange(&j->state, J_FREE, J_PEND) == J_PEND) return;  // parked, never queued: nothing to drop
     if (InterlockedCompareExchange(&j->state, J_FREE, J_QUEUED) == J_QUEUED) { NoteDrop(j); return; }
     WaitJobDone(j);
     if (j->state == J_DONE) NoteDrop(j);
@@ -2271,6 +2284,11 @@ static u8* IcCollect(int kind, u8* out, DWORD handle, const float* pt, const voi
         DropJob(j);
         return SyncIc(kind, out, handle, pt, RFB_KIND, "mismatch", ret);
     }
+    // docs/134 §2.6: still parked (the C# poll cap, or a Plan without READY): plan here, as M1Pending did before M1Retry
+    if (InterlockedCompareExchange(&j->state, J_FREE, J_PEND) == J_PEND) {
+        InterlockedIncrement(&k.fbRetryGaveUp);
+        return SyncIc(kind, out, handle, pt, RFB_M1 + 3, "pending", ret);
+    }
     // never started: take it back and plan it here
     if (InterlockedCompareExchange(&j->state, J_FREE, J_QUEUED) == J_QUEUED) {
         NoteDrop(j);
@@ -2327,6 +2345,7 @@ static bool FbApplyPending() {
     return true;
 }
 
+static bool JobQueue(AsyncJob* j, DWORD handle, int kind, const float* pt, bool foreign, void* lock);
 // kind 0 = Route.Plan's START; kinds 1-3 (A10) also need their collect detour and a route nobody follows; pt = kinds 2-3.
 // foreign (docs/134, fbMode 1): a kind-0 START from a yielding task that is not the route's Sim; also needs a route nobody follows
 static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool foreign = false) {
@@ -2341,8 +2360,14 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
     // H6 M1 (docs/60 §2.4): only a quiet world, and only with the gate enforced (rtsites.cpp); the job's lock comes from there
     void* lock = NULL;
     int m1 = 0;
-    if (!RtM1Allows(&lock, &m1) && !(m1 == 3 && k.fbMode == 1 && FbApplyPending() && RtM1Allows(&lock, &m1)))
-        return AsyncRefuse(handle, RFB_M1 + m1, kind);
+    bool park = false;  // docs/134 §2.6 M1Retry: the one +0x918 try met a running job; READY tries again each tick
+    if (!RtM1Allows(&lock, &m1)) {
+        if (m1 != 3 || k.fbMode != 1) return AsyncRefuse(handle, RFB_M1 + m1, kind);
+        if (FbApplyPending()) {
+            if (!RtM1Allows(&lock, &m1)) return AsyncRefuse(handle, RFB_M1 + m1, kind);
+        } else if (k.fbRetryMode == 1) park = true;
+        else return AsyncRefuse(handle, RFB_M1 + 3, kind);
+    }
     if ((kind || foreign) && g_routeIsActive(handle)) {
         if (kind) InterlockedIncrement(&k.arActive[kind - 1]);
         return AsyncRefuse(handle, RFB_ACTIVE, kind);
@@ -2358,15 +2383,34 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
     const int slots = k.fbMode == 1 ? kJobs : kJobsBase;  // docs/134: a deeper queue instead of a QueueFull sync plan
     for (int i = 0; i < slots && !j; i++) if (g_jobs[i].state == J_FREE) j = &g_jobs[i];
     for (int i = 0; i < slots && !j; i++)  // full: reclaim a finished result its Sim never collected (reset)
-        if ((g_jobs[i].state == J_DONE || g_jobs[i].state == J_SKIPPED) && GetTickCount() - g_jobs[i].doneTick >= kDoneKeepMs) {
+        if ((g_jobs[i].state == J_DONE || g_jobs[i].state == J_SKIPPED || g_jobs[i].state == J_PEND) &&
+            GetTickCount() - g_jobs[i].doneTick >= kDoneKeepMs) {  // a J_PEND this old lost its polling task
             if (g_jobs[i].state == J_DONE) NoteDrop(&g_jobs[i]);
             j = &g_jobs[i];
         }
     if (!j) { InterlockedIncrement(&k.asyncQueueFull); return AsyncRefuse(handle, RFB_QFULL, kind); }
+    if (park) {  // the slot is this route's; READY (FbRetry) queues it once the pending updates are applied
+        g_async.owner = GetCurrentThreadId();
+        j->handle = handle;
+        j->kind = kind;
+        j->fb = foreign;
+        j->pend = 0;
+        j->doneTick = GetTickCount();
+        if (pt) memcpy(j->pt, pt, sizeof(j->pt));
+        InterlockedIncrement(&k.fbRetryParked);
+        InterlockedExchange(&j->state, J_PEND);
+        return 1;
+    }
+    return JobQueue(j, handle, kind, pt, foreign, lock) ? 1 : AsyncRefuse(handle, RFB_INVOKE, kind, false);
+}
+
+// fills slot j and hands it to the worker (sim thread); false = the invoke hook is missing (the slot is left as it was)
+static bool JobQueue(AsyncJob* j, DWORD handle, int kind, const float* pt, bool foreign, void* lock) {
+    Ts3nCounters& k = ts3native_counters;
     EnterCriticalSection(&g_workerCs);
     const bool invokeOk = EnsureInvokeHook();  // the jobs' managed calls must come back to this thread
     LeaveCriticalSection(&g_workerCs);
-    if (!invokeOk) return AsyncRefuse(handle, RFB_INVOKE, kind, false);
+    if (!invokeOk) return false;
     g_async.owner = GetCurrentThreadId();
     j->handle = handle;
     j->seq = ++g_jobSeq;
@@ -2386,7 +2430,42 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
     InterlockedIncrement(&k.asyncStarted);
     if (kind) InterlockedIncrement(&k.arStarted[kind - 1]);
     SetEvent(g_asyncReady);
-    return 1;
+    return true;
+}
+
+// docs/134 §2.6 M1Retry: one READY tick of a parked START (sim thread, the polling task's READY; DiscPoll ran just before).
+// true = READY answers "not yet" (queued now, or wait another tick); false = given up, slot freed, the reason recorded for the
+// plan that follows (synchronous, as M1Pending before M1Retry). The pending lot updates are applied only by FbApplyPending
+// under a successful +0x918 try and only while the world's pending flag is set; a failed try applies nothing. D's deferred
+// footprint records go first: with records still queued (a job ran at DiscPoll) the tick waits, so they never land after
+// the pending updates, as in the sync plan (START's DiscPoll, then Route_PlanLocked's apply).
+static const LONG kFbRetryTicks = 30;
+static bool DiscPending();  // discourage.cpp
+static bool FbRetry(AsyncJob* j) {
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD h = j->handle;
+    void* lock = NULL;
+    int m1 = 0, why = -1;
+    Max(&k.fbRetryTicksMax, ++j->pend);
+    j->doneTick = GetTickCount();
+    if (k.fbMode != 1 || k.fbRetryMode != 1) why = RFB_M1 + 3;  // switched off while parked
+    else if (AsyncLosRoute(h)) why = RFB_LOS;
+    else if (!RtM1Allows(&lock, &m1)) {
+        if (m1 != 3) why = RFB_M1 + m1;
+        else if (DiscPending() || !FbApplyPending()) {
+            if (j->pend < kFbRetryTicks) return true;
+            why = RFB_M1 + 3;
+        } else if (!RtM1Allows(&lock, &m1)) why = RFB_M1 + m1;
+    }
+    if (why < 0 && (j->kind || j->fb) && g_routeIsActive(h)) why = RFB_ACTIVE;
+    if (why < 0 && JobQueue(j, h, j->kind, NULL, j->fb != 0, lock)) {
+        InterlockedIncrement(&k.fbRetryQueued);
+        return true;
+    }
+    InterlockedIncrement(&k.fbRetryGaveUp);
+    InterlockedExchange(&j->state, J_FREE);
+    RfbRefuse(h, why < 0 ? RFB_INVOKE : why);
+    return false;
 }
 
 // A10 handshake (ts3fixes RouteBackoff.cs), GetOption2 with bits 58 + 59 (no RouteOption2 names up there; the game answers
@@ -2432,6 +2511,10 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
         g_collect = 0;
         if (j) DropJob(j);
         return 1;
+    }
+    if (j && j->state == J_PEND) {  // docs/134 §2.6: parked START, one more try this tick
+        if (FbRetry(j)) return 0;
+        j = NULL;  // given up: READY says done, the plan runs synchronously with the recorded reason
     }
     if (j && (j->state == J_QUEUED || j->state == J_RUNNING)) {
         if (WaitForSingleObject(g_invReady, 0) == WAIT_OBJECT_0) ServeInvoke();  // keep the running job moving
@@ -2543,8 +2626,9 @@ static int ReadRouteAsync(const wchar_t* ini) {
     const int capMs = GetPrivateProfileIntW(L"RouteAsync", L"SyncCapMs", 0, ini);
     ts3native_counters.fbCapUs = capMs > 0 ? Clamp(capMs, 50, 60000) * 1000 : 0;
     g_fbStackFrames = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"LogFallbackStack", 0, ini), 0, 16);
-    Log("route async: FallbackAsync=%ld SyncCapMs=%ld LogFallbackStack=%ld", ts3native_counters.fbMode, ts3native_counters.fbCapUs / 1000,
-        g_fbStackFrames);
+    ts3native_counters.fbRetryMode = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"M1Retry", 0, ini), 0, 1);
+    Log("route async: FallbackAsync=%ld SyncCapMs=%ld LogFallbackStack=%ld M1Retry=%ld", ts3native_counters.fbMode,
+        ts3native_counters.fbCapUs / 1000, g_fbStackFrames, ts3native_counters.fbRetryMode);
     return Clamp(GetPrivateProfileIntW(L"RouteAsync", L"Mode", 1, ini), 0, 1);
 }
 

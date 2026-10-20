@@ -2,7 +2,7 @@
 
 Written 2026-10-18. Static only; the game was not run (PLAN "Routing off-thread" item 5, docs/84 §7 item 4). Tools: Ghidra headless decompiles on a private copy of the docs/86 project (`game-copy/ghidra-usf`, copied from `ghidra-g0`, read-only runs), capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67): a direct-call graph over `game-copy/analysis/functions.csv`, a raw `E8`/`E9` scan of all of `.text` for the callers (the function list misses the small object-event handlers, see §2), forward closures (5 hops from `0x833560`, 8 hops from the job roots `IC_Route_Plan 0x765160`, `Route_PlanLocked 0x82C6E0`, `RoutingJob_Execute 0x81B2A0`), a displacement scan for the world fields the function writes, and the absolute-pointer index for event registrations. Live numbers are re-read from existing runs in `probe-out/queue` (`*-native.json`, after minus before; 10 min = 600 s) and the sim-thread stack samples in `probe-out/profile/*-simstack.jsonl`. `native/` was read, not changed. Script side: `game-copy/decompiled` (grep). Scratch scripts stay in the session scratchpad.
 
-**Built 2026-10-21 (offline, no game run): §10** (`[Discourage] DeferFootprint`, counters v75, queue `defer-footprint-ab.json`).
+**Built 2026-10-21 (offline, no game run): §10** (`[Discourage] DeferFootprint`, counters v74, queue `defer-footprint-ab.json`).
 
 Tags as in AGENTS.md: **[verified]** = read in the disassembly, decompile, source or a run file (address or file given); **[inferred]** = reasoning, to confirm with the §7 probe or the A/B job.
 
@@ -149,7 +149,7 @@ Rows `I-89-1` .. `I-89-8` in docs/51 §21; the build's rows `I-197-1` .. `I-197-
 
 ## 10. Design U as built (2026-10-21, offline; no game run)
 
-Built in `native/ts3native/discourage.cpp` on the 0.36.9 base (version set at merge), counters **v75** (docs/registry.md), selftest `TestFootprintDefer`. Ini `[Discourage] DeferFootprint=1` (default 0; the §5.1 name `[FootprintDefer]` was not used), installed only after design D's two detours; runtime switch `usfMode` (+0x3178, `--ab deferfootprint`).
+Built in `native/ts3native/discourage.cpp` on the 0.36.9 base (version set at merge), counters **v74** (docs/registry.md; renumbered from v75 at the 0.36.11 merge), selftest `TestFootprintDefer`. Ini `[Discourage] DeferFootprint=1` (default 0; the §5.1 name `[FootprintDefer]` was not used), installed only after design D's two detours; runtime switch `usfMode` (+0x3178, `--ab deferfootprint`).
 
 ### 10.1 What it does
 
