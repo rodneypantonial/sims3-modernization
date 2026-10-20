@@ -332,3 +332,9 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-20 | 20:47 | 5h 11%, 7d 65% | G | bp-rel-rare-owned-vehicles | |
 | 2026-10-20 | 20:51 | 5h 12%, 7d 66% | G | bp-rel-rare-stroller | |
 | 2026-10-20 | 20:58 | 5h 14%, 7d 66% | G | bp-rel-rare-horse-ride | |
+| 2026-10-20 | 21:08 | 5h 18%, 7d 67% | G | bp-rel-rare-zombies | |
+| 2026-10-20 | 21:16 | 5h 19%, 7d 68% | G | bp-rel-rare-flight-broom | |
+| 2026-10-20 | 21:23 | 5h 6%, 7d 64% | G | sv-rel-rare-horse-ride | |
+| 2026-10-20 | 21:30 | 5h 23%, 7d 69% | G | bp-reload-run-2 | |
+| 2026-10-20 | 21:32 | 5h 23%, 7d 69% | G | sv-reload-run-4 | |
+| 2026-10-20 | 21:37 | 5h 24%, 7d 69% | G | ip-reload-run-3 | |
