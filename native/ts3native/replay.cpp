@@ -688,7 +688,9 @@ static void RpTreeRel(u8* q) {
     if (r && --r[7] == 0) { r[7] = 1; ((RpDtorFn)(uintptr_t)RpD(RpP(r)))(r, NULL, 1); }
 }
 // lot node copy with Q shells (trees filled after the map, so FMEs found in the map get their map reference first)
-static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l) {
+// qs = false (a shell refresh, 0.35.17): no Q copies; l->q stays empty and the node's Q vector keeps the live Qs until the
+// consumer puts the clone's own Qs of that lot in it (RpApplyBatch)
+static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l, bool qs = true) {
     x.lot = ((u64)RpD(live + 4) << 32) | RpD(live);
     u8* node = (u8*)RpAlloc(kRpNodeSz);
     if (!node) { RpFailW(x, RW_ALLOC, x.lot, 4); return NULL; }
@@ -726,7 +728,7 @@ static u8* RpLotShell(RpCtx& x, const u8* live, RpLot* l) {
         const u8* lq = qv[i];
         l->liveQ[i] = (DWORD)(uintptr_t)lq;
         l->q[i] = NULL;
-        if (!lq) continue;
+        if (!lq || !qs) continue;
         u8* q = (u8*)RpAlloc(kRpQSz);
         if (!q) { RpFailW(x, RW_ALLOC, x.lot, 6); continue; }
         memcpy(q, lq, kRpQSz);
@@ -1140,7 +1142,9 @@ static void RpPush(DWORD type, DWORD a, DWORD b, DWORD c, void* p) {
 }
 
 // --- payloads ---
-struct RpBatchLot { u64 key; bool removed; RpLot lot; };
+// shell (0.35.17, docs/94 §22.20): only the lot node, portals, rooms and hashes were copied; the consumer keeps the clone's
+// Qs, trees and map nodes of that lot (the records kept them in step) and swaps the shell in
+struct RpBatchLot { u64 key; bool removed, shell; RpLot lot; };
 struct RpBatch {
     int n; RpBatchLot* lots;
     DWORD* map; int nMap;  // (lo, hi, FME) triples in the live chain order
@@ -1290,7 +1294,13 @@ static bool g_rpHave;                // an epoch clone was pushed
 static u64 g_rpForce[64];            // W3 / W4 lots: rebase at the next cut (any thread, under the ring lock)
 static int g_rpNForce;
 static LONG g_rpForceAll;
-static DWORD g_rpBadQ[16];           // Qs that got an insert whose footprint copy was refused (under the ring lock)
+// 0.35.17 (docs/94 §22.20, I-94-476): W4 lots (LotGraph_Build). The build rewrites the lot node, rooms and portals; its
+// quadtree changes go through W1 / W2 (0x635700 removes, 0x666C50 queues inserts) and are replayed, and a new Q is a W3
+// build (a full force). So the cut refreshes only the shell while the lot's Q list is unchanged (BP 0.35.16: 389 of 446
+// rebased lots were W4 forces from PcPrepare's first use, IP 573 of 638). Same lock and overflow rule as g_rpForce
+static u64 g_rpShellF[64];
+static int g_rpNShellF;
+static DWORD g_rpBadQ[16];          // Qs that got an insert whose footprint copy was refused (under the ring lock)
 static int g_rpNBadQ;
 static DWORD g_rpAuditEvery = 4, g_rpLogMis = 32;
 // lots hashed per audit cut, rotating (0 = all). 0.30.1 hashed all 82 BP lots on the sim at every 4th cut: ~97 ms each, 38 ms/s
@@ -1452,7 +1462,7 @@ static void RpEpochBody(const u8* world) {
     const int n = RpLiveLots(RpP(world + 0x95C), g_rpLive, kRpMaxLots);
     RpMirrorSet(g_rpLive, n < 0 ? 0 : n);
     while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
-    g_rpNForce = 0, g_rpForceAll = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNNoQ = 0, g_rpNoQAll = 0;
+    g_rpNForce = 0, g_rpForceAll = 0, g_rpNShellF = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNNoQ = 0, g_rpNoQAll = 0;
     InterlockedExchange(&g_rpRingLock, 0);
     RpPush(RP_EPOCH, 0, 0, 0, c);
     g_rpEpochAt = g_rpHead;
@@ -1513,23 +1523,32 @@ static bool RpNoQCut(const u8* P) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return true;
 }
+// shells (0.35.17, docs/94 §22.20, I-94-476): lots whose Q list is unchanged and that only a lot graph build (W4) or a node
+// change (signature) touched get a shell refresh; a batch of shells only walks no map and carries no map order
 static RpBatch* RpRebase(const u8* world, const RpLiveLot* set, int n, const u64* gone, int nGone, const u64* unk, int nUnk,
-                         const RpTab& exQ) {
+                         const RpTab& exQ, const RpLiveLot* shells = NULL, int nShell = 0) {
     RpBatch* b = (RpBatch*)RpAlloc(sizeof(RpBatch));
     if (!b) return NULL;
-    b->lots = (RpBatchLot*)RpAlloc((n + nGone) * sizeof(RpBatchLot) + 4);
+    b->lots = (RpBatchLot*)RpAlloc((n + nGone + nShell) * sizeof(RpBatchLot) + 4);
     if (!b->lots) { RpFree(b); return NULL; }
     RpCtx x;
     memset(&x, 0, sizeof(x));
     x.cp = g_rpSimP;
     x.dummyQ = NULL;  // FMEs of other lots are not copied (the map walk below takes only these lots' Qs)
+    const bool mapWork = n || nGone || nUnk;
     __try {
-        for (int i = 0; i < nGone; i++) { b->lots[b->n].key = gone[i]; b->lots[b->n].removed = true; b->n++; }
+        for (int i = 0; i < nGone; i++) { b->lots[b->n].key = gone[i]; b->lots[b->n].removed = true; b->lots[b->n].shell = false; b->n++; }
         for (int i = 0; i < n && !x.fail; i++) {
             RpBatchLot& bl = b->lots[b->n++];
-            bl.key = set[i].key, bl.removed = false;
+            bl.key = set[i].key, bl.removed = false, bl.shell = false;
             if (!RpLotShell(x, set[i].node, &bl.lot)) x.fail = true;
         }
+        for (int i = 0; i < nShell && !x.fail; i++) {
+            RpBatchLot& bl = b->lots[b->n++];
+            bl.key = shells[i].key, bl.removed = false, bl.shell = true;
+            if (!RpLotShell(x, shells[i].node, &bl.lot, false)) x.fail = true;
+        }
+        if (mapWork) {
         const u8* M = RpP(RpP(world + 0x95C) + 0x24);
         const DWORD mb = RpD(M + 8);
         const DWORD* lb = (const DWORD*)RpP(M + 4);
@@ -1577,12 +1596,13 @@ static RpBatch* RpRebase(const u8* world, const RpLiveLot* set, int n, const u64
             }
         }
         RpFree(mine);  // shortcut: a fault above leaks it (counted in rpFaults; the batch is dropped and the clone rebuilt)
-        for (int i = 0; i < b->n && !x.fail; i++) if (!b->lots[i].removed) RpLotFill(x, &b->lots[i].lot);
+        for (int i = 0; i < b->n && !x.fail; i++) if (!b->lots[i].removed && !b->lots[i].shell) RpLotFill(x, &b->lots[i].lot);
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) { x.fail = true; ts3native_counters.rpFaults++; }
     b->fps = x.fps, b->kids = x.kids;
     x.fps.k = x.fps.v = NULL, x.kids.k = x.kids.v = NULL;
     RpCtxDone(x);
-    if (!x.fail) {
+    if (!x.fail && mapWork) {  // a shells-only batch leaves the map as it is: no order, no resync (RpApplyBatch)
         __try {
             const u8* M = RpP(RpP(world + 0x95C) + 0x24);
             const DWORD mb = RpD(M + 8), cnt = RpD(M + 0xC);
@@ -1706,16 +1726,37 @@ static void RpPreBody(int site, const DWORD* slot) {
         case SL_W3: case SL_W4: {  // a tree rebuilt or a lot graph built: rebase at the next cut, skip its records till then
             if (s.leaf == SL_W3 && !RpW3Builds(slot)) break;  // a get of an existing Q (0.30.2)
             const u64 key = s.leaf == SL_W3 ? ((u64)slot[2] << 32) | slot[1] : ((u64)RpD((const u8*)(uintptr_t)slot[1] + 4) << 32) | RpD((const u8*)(uintptr_t)slot[1]);
+            u64* list = s.leaf == SL_W3 ? g_rpForce : g_rpShellF;  // W4: a shell refresh unless the cut finds more (0.35.17)
+            int& nl = s.leaf == SL_W3 ? g_rpNForce : g_rpNShellF;
             while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
             int i = 0;
-            while (i < g_rpNForce && g_rpForce[i] != key) i++;
-            if (i == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = key; else g_rpForceAll = 1; }
+            while (i < nl && list[i] != key) i++;
+            if (i == nl) { if (nl < 64) list[nl++] = key; else g_rpForceAll = 1; }
             InterlockedExchange(&g_rpRingLock, 0);
             RpPush(RP_STALE, (DWORD)key, (DWORD)(key >> 32), 0, NULL);
             break;
         }
         default: break;
     }
+}
+
+// rebase split by kind (sim; no counters, docs/94 §22.20): batches with map work (full lots, gone lots, unknown keys) and
+// shells-only batches, logged every 5 min; the totals stay in rpRebaseLots / rpRebaseUs
+static LONG g_rpSplit[2][3];  // [full, shells only][batches, lots, us]; full batches count their shells as lots too
+static LONG g_rpShellLots, g_rpMapBatches;  // all shell refreshes, all batches with map work (selftest)
+static ULONGLONG g_rpSplitAt;
+static void RpRebaseSplit(int full, int shells, bool mapWork, LONG us) {
+    LONG* s = g_rpSplit[mapWork ? 0 : 1];
+    s[0]++, s[1] += full + shells, s[2] += us;
+    g_rpShellLots += shells, g_rpMapBatches += mapWork;
+    const ULONGLONG now = GetTickCount64();
+    if (!g_rpSplitAt) g_rpSplitAt = now;
+    if (now - g_rpSplitAt < 300000) return;
+    Log("snap replay rebases, last %llu s: with map work %ld batches, %ld lots, %.2f ms/s; shells only %ld batches, %ld lots, "
+        "%.2f ms/s", (now - g_rpSplitAt) / 1000, g_rpSplit[0][0], g_rpSplit[0][1], g_rpSplit[0][2] / (double)(now - g_rpSplitAt),
+        g_rpSplit[1][0], g_rpSplit[1][1], g_rpSplit[1][2] / (double)(now - g_rpSplitAt));
+    memset(g_rpSplit, 0, sizeof(g_rpSplit));
+    g_rpSplitAt = now;
 }
 
 // --- cut (sim, +0x918 held; from SpBuildVersion through the strategy's begin) ---
@@ -1765,6 +1806,9 @@ static void RpCutBody(const u8* world) {
         while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
         nForce = g_rpNForce, all = g_rpForceAll != 0, nUnk = g_rpNUnk, unkAll = g_rpUnkAll != 0;
         memcpy(force, g_rpForce, nForce * 8);
+        u64 shellF[64];
+        const int nShellF = g_rpNShellF;
+        memcpy(shellF, g_rpShellF, nShellF * 8);
         u64 softP[64];  // the soft resync's share of the forces (counted only)
         const int nSoftP = g_rpNSoftPend;
         memcpy(softP, g_rpSoftPend, nSoftP * 8);
@@ -1772,7 +1816,7 @@ static void RpCutBody(const u8* world) {
         DWORD badQ[16];
         const int nBad = g_rpNBadQ;
         memcpy(badQ, g_rpBadQ, nBad * 4);
-        g_rpNForce = 0, g_rpForceAll = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNBadQ = 0;
+        g_rpNForce = 0, g_rpForceAll = 0, g_rpNShellF = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNBadQ = 0;
         InterlockedExchange(&g_rpRingLock, 0);
         if (unkAll) { RP_REBUILD(world); goto publish; }  // too many keys touched on unknown Qs: rebuild
         if (!RpNoQCut(P)) { RP_REBUILD(world); goto publish; }  // Q-less nodes first: a batch below re-chains the map to live order
@@ -1787,9 +1831,9 @@ static void RpCutBody(const u8* world) {
             } __except (EXCEPTION_EXECUTE_HANDLER) { badIn = true; }
         }
         if (badIn) { RP_REBUILD(world); goto publish; }
-        static RpLiveLot set[kRpMaxLots];
+        static RpLiveLot set[kRpMaxLots], shl[kRpMaxLots];
         static u64 gone[kRpMaxLots];
-        int ns = 0, ng = 0;
+        int ns = 0, ng = 0, nsh = 0;
         RpTab exLive = {};  // live Qs of the left-out lots (they stay out until the next epoch build)
         RpExQs(g_rpLive, n, exLive);
         int nExLive = 0;
@@ -1802,14 +1846,21 @@ static void RpCutBody(const u8* world) {
             bool f = all;
             for (int j = 0; !f && j < nForce; j++) f = force[j] == g_rpLive[i].key;
             int why = 0;  // rpRebaseWhy (0.35.5): forced (by a write or a soft resync), signature, new
+            bool sh = false;  // 0.35.17: a shell refresh (W4 or a node change, the Q list as the clone holds it)
             if (f) {
                 for (int j = 0; j < nSoftP; j++) if (softP[j] == g_rpLive[i].key) why = 1;
             } else if (!m) f = true, why = 3;
-            else if (m->sig != RpSig(g_rpLive[i].node)) {
-                f = true, why = 2;
-                if (m->qsig == RpQSig(g_rpLive[i].node)) k.rpRebaseQSame++;
+            else {
+                const bool qsame = m->qsig == RpQSig(g_rpLive[i].node);
+                for (int j = 0; !f && j < nShellF; j++) f = shellF[j] == g_rpLive[i].key;
+                if (!f && m->sig != RpSig(g_rpLive[i].node)) {
+                    f = true, why = 2;
+                    if (qsame) k.rpRebaseQSame++;
+                }
+                sh = f && qsame;
             }
-            if (f) set[ns++] = g_rpLive[i], k.rpRebaseWhy[why]++;
+            if (f && sh) shl[nsh++] = g_rpLive[i], k.rpRebaseWhy[why]++;
+            else if (f) set[ns++] = g_rpLive[i], k.rpRebaseWhy[why]++;
         }
         for (int i = 0; i < g_rpNMir; i++) {
             int j = 0;
@@ -1822,7 +1873,7 @@ static void RpCutBody(const u8* world) {
         // this cut's lots wait (forces and unknown keys put back, signature changes found again) and go in one later batch;
         // the cut publishes the records but no SYNC / AUDIT, and P4 refuses it (g_rpCutDeferred). Only with the consumer
         // thread: without it (tests) the callers drain when they choose
-        const bool need = ns || ng || nUnk;
+        const bool need = ns || ng || nUnk || nsh;
         const bool inFlight = need && g_rpThreaded && g_rpLotsPend && (LONG)(g_rpLotsAt - g_rpTail) > 0;
         LONG op = 0;
         const bool poolsBusy = need && !inFlight && !RpOpTry(&op);  // a P4 run owns the private pools: the rebase waits too
@@ -1834,6 +1885,11 @@ static void RpCutBody(const u8* world) {
                 while (i < g_rpNForce && g_rpForce[i] != force[j]) i++;
                 if (i == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = force[j]; else g_rpForceAll = 1; }
             }
+            for (int j = 0; j < nShellF; j++) {
+                int i = 0;
+                while (i < g_rpNShellF && g_rpShellF[i] != shellF[j]) i++;
+                if (i == g_rpNShellF) { if (g_rpNShellF < 64) g_rpShellF[g_rpNShellF++] = shellF[j]; else g_rpForceAll = 1; }
+            }
             for (int j = 0; j < nUnk; j++) RpUnkAdd(unk[j]);
             InterlockedExchange(&g_rpRingLock, 0);
             memcpy(k.rpRebaseWhy, why0, sizeof(why0));
@@ -1842,9 +1898,9 @@ static void RpCutBody(const u8* world) {
             g_rpCutDeferred = true;
             if (poolsBusy) {
                 if (++g_rpCutDeferN <= 8 || (g_rpCutDeferN & 1023) == 0)
-                    Log("snap replay: rebase of %d lot(s) waits, a P4 run owns the private pools (%ld cuts so far)", ns + ng, g_rpCutDeferN);
+                    Log("snap replay: rebase of %d lot(s) waits, a P4 run owns the private pools (%ld cuts so far)", ns + ng + nsh, g_rpCutDeferN);
             } else if (++g_rpLotsWait <= 8 || (g_rpLotsWait & 1023) == 0)
-                Log("snap replay: rebase of %d lot(s) waits for the batch in flight (%ld cuts so far; consumer lag %lu records)", ns + ng,
+                Log("snap replay: rebase of %d lot(s) waits for the batch in flight (%ld cuts so far; consumer lag %lu records)", ns + ng + nsh,
                     g_rpLotsWait, g_rpHead - g_rpTail);
             goto publish;
         }
@@ -1853,10 +1909,11 @@ static void RpCutBody(const u8* world) {
             QueryPerformanceCounter(&t0);
             RpMirrorSet(g_rpLive, n);  // first: the batch's map order names Qs of the lots as they are now
             // op: private pools, taken above; the push too (a full ring frees the batch here)
-            RpBatch* b = RpRebase(world, set, ns, gone, ng, unk, nUnk, exLive);
+            RpBatch* b = RpRebase(world, set, ns, gone, ng, unk, nUnk, exLive, shl, nsh);
             const LONG us = UsSince(t0);
             k.rpRebaseUs += us;
             Max(&k.rpRebaseMaxUs, us);
+            RpRebaseSplit(ns + ng, nsh, ns || ng || nUnk, us);
             if (b && (b->lotKeys = (u64*)RpAlloc(n * 8 + 8)) != NULL) {
                 for (int i = 0; i < n; i++) b->lotKeys[i] = g_rpLive[i].key;
                 b->nLotKeys = n;
@@ -1864,7 +1921,7 @@ static void RpCutBody(const u8* world) {
             if (b) RpPush(RP_LOTS, 0, 0, 0, b), g_rpLotsAt = g_rpHead, g_rpLotsPend = true;
             RpOpLeave(op);
             if (!b) { RpTabFree(exLive); RP_REBUILD(world); goto publish; }
-            k.rpRebaseLots += ns + ng;
+            k.rpRebaseLots += ns + ng + nsh;
         }
         const u8* M = RpP(P + 0x24);
         DWORD exNodes = 0;  // map entries of the left-out lots (the clone does not hold them)
@@ -2214,24 +2271,54 @@ static bool RpMapResync(RpClone* c, const RpBatch* b, u64* soft = NULL, int* nSo
     RpTabFree(rev), RpTabFree(lq), RpTabFree(heads);
     return ok;
 }
+static LONG g_rpShellMiss;  // shells the clone could not take (its lot's Qs differ): forced to a full rebase
+static void RpApplyShells(RpClone* c, RpBatch* b) {
+    for (int i = 0; i < b->n; i++) {
+        RpBatchLot& bl = b->lots[i];
+        if (!bl.shell) continue;
+        RpLot* old = RpFindLot(c, bl.key);
+        bool same = old && old->nQ == bl.lot.nQ;
+        for (int j = 0; same && j < old->nQ; j++) same = old->liveQ[j] == bl.lot.liveQ[j] && (!old->liveQ[j] || old->q[j]);
+        if (!same) {  // a full rebase at the next cut instead; the shell is freed with the batch
+            while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+            int j = 0;
+            while (j < g_rpNForce && g_rpForce[j] != bl.key) j++;
+            if (j == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = bl.key; else g_rpForceAll = 1; }
+            InterlockedExchange(&g_rpRingLock, 0);
+            if (InterlockedIncrement(&g_rpShellMiss) <= 8)
+                Log("snap replay: shell of lot 0x%08lX%08lX not taken (clone lot %s, %d Qs vs %d): full rebase at the next cut",
+                    (DWORD)(bl.key >> 32), (DWORD)bl.key, old ? "differs" : "missing", old ? old->nQ : -1, bl.lot.nQ);
+            continue;
+        }
+        u8** qv = *(u8***)(RpGraph(bl.lot.node) + 0x74);  // the shell's own copy of the Q vector (live Qs until now)
+        for (int j = 0; j < old->nQ; j++) bl.lot.q[j] = old->q[j], qv[j] = old->q[j];
+        old->nQ = 0;  // its Qs and trees stay in the clone: the grave frees only the old shell
+        RpTableUnlink(c, old);
+        RpGraveLot(old);
+        *old = bl.lot;
+        RpTableLink(c, old);
+        bl.removed = true;  // taken
+    }
+}
 static void RpApplyBatch(RpClone* c, RpBatch* b) {
+    RpApplyShells(c, b);
     // every clone node on the rebased lots' old Qs goes; the batch brings the lots' nodes at the cut. 0.32.1 kept nodes on a
     // replaced Q (dummy Q): on BP the game had dropped them, so the clone held 6 more entries than live at each SYNC (0.32.4)
     RpTab qs = {};
     for (int i = 0; i < b->n; i++)
-        if (RpLot* old = RpFindLot(c, b->lots[i].key))
+        if (RpLot* old = b->lots[i].shell ? NULL : RpFindLot(c, b->lots[i].key))
             for (int j = 0; j < old->nQ; j++) if (old->q[j]) RpTabPut(qs, (DWORD)(uintptr_t)old->q[j], 1);
-    RpMapDrop(c, qs);
+    if (qs.used) RpMapDrop(c, qs);
     RpTabFree(qs);
     for (int i = 0; i < b->n; i++) {
-        if (RpLot* old = RpFindLot(c, b->lots[i].key)) {
+        if (RpLot* old = b->lots[i].shell ? NULL : RpFindLot(c, b->lots[i].key)) {
             RpTableUnlink(c, old);
             RpGraveLot(old);  // freed in slices by the next holds (0.35.13)
             *old = c->lots[--c->nLots];
         }
     }
     for (int i = 0; i < b->n; i++) {
-        if (b->lots[i].removed) continue;
+        if (b->lots[i].removed || b->lots[i].shell) continue;  // a shell not taken is freed with the batch
         RpLot* l = RpLotAdd(c);
         if (!l) { RP_NEED_EPOCH(); continue; }
         *l = b->lots[i].lot;
@@ -2258,7 +2345,7 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
     b->nMap = 0;
     // children in a block of their own (RpFpCopyChild) whose parent the batch replaces: re-pointed to the fresh parent and the
     // pin moved with them, so the old parent can go below
-    for (DWORD i = 0; i < c->fps.cap; i++) {
+    for (DWORD i = 0; b->fps.used && i < c->fps.cap; i++) {  // (no copies in the batch: nothing to re-point)
         u8* ch = c->fps.k[i] > 1 ? (u8*)(uintptr_t)c->fps.v[i] : NULL;
         u8* par = ch && ((RpFpHdr*)(ch - 16))->pad == 1 ? *(u8**)(ch + 0xC) : NULL;
         const DWORD* nv = par ? RpTabFind(b->fps, (DWORD)(uintptr_t)((RpFpHdr*)(par - 16))->live) : NULL;
@@ -2291,7 +2378,8 @@ static void RpApplyBatch(RpClone* c, RpBatch* b) {
         for (int j = 0; j < g_rpNSoftPend; j++)
             if (g_rpSoftPend[j] == b->lots[i].key) { g_rpSoftPend[j--] = g_rpSoftPend[--g_rpNSoftPend]; }
     InterlockedExchange(&g_rpRingLock, 0);
-    if (!RpMapResync(c, b, soft, &nSoft)) {  // the SYNC after it then reports a count difference too
+    if (!b->order) {  // a shells-only batch (0.35.17): the map was not touched, nothing to re-chain or compare
+    } else if (!RpMapResync(c, b, soft, &nSoft)) {  // the SYNC after it then reports a count difference too
         k.rpDiverge++;
         int real = 0, fresh = 0, flight = 0;
         for (int i = 0; i < nSoft; i++) {

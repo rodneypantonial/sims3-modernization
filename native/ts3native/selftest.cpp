@@ -6359,6 +6359,32 @@ static void TestSnapReplay() {
         }
         RfCut();
         assert(k.rpMis == mis0 && g_rpTail == g_rpPub && k.rpDiverge == dv0 && k.rpEpochs == ep0);  // no rebuild needed either
+        {  // 0.35.17: a lot graph build (W4) is a shell refresh: no batch walks the map, every lot audit stays equal
+            const LONG sh0 = g_rpShellLots, mb0 = g_rpMapBatches, reb0 = k.rpRebaseLots, miss0 = g_rpShellMiss;
+            for (int j = 0; j < 40; j++) {
+                RfW4(j % g_rf.nLots);
+                if (j & 1) RfW4((j + 1) % g_rf.nLots);  // two lots in one cut
+                RfCut();
+            }
+            if (g_rpMapBatches != mb0 || k.rpMis != mis0 || g_rpShellMiss != miss0)
+                printf("replay seed %lu: W4 shells %ld, map batches +%ld, mismatches +%ld, shells not taken +%ld\n", seed,
+                       g_rpShellLots - sh0, g_rpMapBatches - mb0, k.rpMis - mis0, g_rpShellMiss - miss0);
+            assert(g_rpShellLots >= sh0 + 60 && g_rpMapBatches == mb0 && k.rpRebaseLots >= reb0 + 60 && k.rpMis == mis0 &&
+                   g_rpShellMiss == miss0 && k.rpDiverge == dv0 && k.rpEpochs == ep0);
+            // a W4 whose lot also got a new Q (W3 build) is a full rebase: the map is walked
+            RfW4(0);
+            u8* g = g_rf.lots[0] + 0x10;
+            u8** qv = *(u8***)(g + 0x74);
+            RfRemAll(qv[0]);
+            DWORD* s = RfSlot();
+            s[1] = *(DWORD*)g, s[2] = 0, s[3] = 0, s[4] = 1;
+            qv[0] = NULL;
+            SnEnter(2, s);
+            qv[0] = RfQ(*(DWORD*)g);
+            RfIns(qv[0], g_rf.fps[0], 0, true);
+            RfCut();
+            assert(g_rpMapBatches == mb0 + 1 && k.rpMis == mis0 && k.rpDiverge == dv0);
+        }
         {  // 0.35.14: a replayed remove whose clone copy answers flat bounds (the game keeps the leaves) forces its lot
             u8* q = RfQOf(0, 0);
             u8* fp = g_rf.fps[1];
@@ -7650,7 +7676,9 @@ static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
     *(DWORD*)(nf + 0x18) = *(DWORD*)(old + 0x18), *(DWORD*)(nf + 0x34) = *(DWORD*)(old + 0x34);
     (*(LONG*)(old + 8))--, (*(LONG*)(nf + 8))++;
     *(u8**)(f + 8) = nf;  // no record, no lot signature change: the clone keeps the old footprint's copy on this node
-    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x10;  // lot 1's portal list (an IC): its signature moves, a batch rebases it
+    // lot 1 forced (as a W3 build): a full batch rebases it and resyncs the map. 0.35.17: a portal list change alone (a
+    // signature move, Q list unchanged) is a shell refresh, which neither walks nor resyncs the map
+    g_rpForce[g_rpNForce++] = *(DWORD*)g_rf.lots[1];
     const char* r = PcRunJob(0, list, s, g, opts);
     assert(strstr(r, "\"refused\":\"mat\"") && strstr(r, "\"sub\":\"stale\"") && k.snPcRefused[7] == st + 1);
     assert(k.rpDiverge == dv + 1 && k.rpEpochs == ep && g_rpStale && !g_rpNeedEpoch);
@@ -7698,16 +7726,16 @@ static void TestPcTwoSlots(int* list, int* s, int* g, u8* opts) {
     };
     const LONG fl0 = k.rpSoftInFlight, fr0 = k.rpSoftFresh, h0 = k.rpHard[1], why1 = k.rpRebaseWhy[1];
     swap(0);
-    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x20;
+    g_rpForce[g_rpNForce++] = *(DWORD*)g_rf.lots[1];  // a full batch (0.35.17: a portal list change alone is a shell refresh, no resync)
     RpCut(g_rf.world);
-    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x20;
+    g_rpForce[g_rpNForce++] = *(DWORD*)g_rf.lots[1];
     RpCut(g_rf.world);  // cut before the consumer saw the first batch's miss
     RpDrain(false);
     assert(k.rpSoftFresh == fr0 + 1 && k.rpSoftInFlight == fl0 + 1 && g_rpStale && !g_rpNeedEpoch && g_rpNForce == 1);
     RfCut();  // lot 0 forced into this batch
     assert(!g_rpStale && k.rpEpochs == ep && k.rpRebaseWhy[1] == why1 + 1 && !g_rpNSoftPend);
     swap(0);
-    (*(DWORD**)(g_rf.lots[1] + 0x10 + 0x44))[0] ^= 0x20;
+    g_rpForce[g_rpNForce++] = *(DWORD*)g_rf.lots[1];
     RfCut();
     for (int i = 1; i <= 4; i++) {  // each batch rebases the lot forced before and misses the other one
         swap(i & 1);
