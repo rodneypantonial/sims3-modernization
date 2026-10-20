@@ -1007,6 +1007,7 @@ static bool Write(void* addr, const void* bytes, size_t n) {
     FlushInstructionCache(GetCurrentProcess(), addr, n);
     return true;
 }
+#include "../ts3native/simloop.cpp"  // the per-iteration hook ApplyMonoThread adds (the host never runs Simulate)
 #include "../ts3native/monothread.cpp"
 // [AutShadow] (docs/122 §13-§14) on top of M5: routesnap's pieces it touches, as no-ops (no routing in the host)
 typedef char(__cdecl* SnObjRegFn)(DWORD id, void* fn, LONG priority);

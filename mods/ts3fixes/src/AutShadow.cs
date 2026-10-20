@@ -186,19 +186,27 @@ namespace Ts3Fixes
                     throw new MissingMemberException("private member not found");
             }
             catch (Exception e) { AppliedLog().Add("AutShadow: off: " + e.Message); sSessionOff = true; return; }
-            // Worker shims first: the request hook goes in only when every worker hook did.
-            bool ok = Patch(typeof(Sim), "IsAllowedInRoom", new Type[] { typeof(ulong), typeof(int) }, typeof(AutRoomHook), "AllowedHook", "AllowedOrig")
-                & Patch(typeof(Sim), "get_NumSimsDoingGardening", null, typeof(AutGardenHook), "GardenHook", "GardenOrig")
-                & Patch(typeof(Localization), "LocalizeString", new Type[] { typeof(ulong) }, typeof(AutLocHook), "KeyHook", "KeyOrig")
-                & Patch(typeof(Localization), "LocalizeString", new Type[] { typeof(string), typeof(object[]) }, typeof(AutLocHook), "StrHook", "StrOrig")
-                & Patch(typeof(Localization), "LocalizeString", new Type[] { typeof(bool), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemHook", "FemOrig")
-                & Patch(typeof(Localization), "LocalizeString", new Type[] { typeof(bool[]), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemsHook", "FemsOrig")
-                & Patch(typeof(OnlineDatingManager), "DidSimsMeetOnline", new Type[] { typeof(ulong), typeof(ulong) }, typeof(AutDatingHook), "MetHook", "MetOrig")
-                & Patch(typeof(MetaAutonomyTuning), "GetSimCountForVenueWithCustomDesireFunction", null, typeof(AutDesireHook), "DesireHook", "DesireOrig")
-                & Patch(typeof(Punishment), "GetPunishmentManagerFromSim", new Type[] { typeof(Sim) }, typeof(AutPunishHook), "PunishHook", "PunishOrig")
-                & Patch(typeof(Sims3.Gameplay.ActorSystems.Posture), "get_Interactions", null, typeof(AutPostureHook), "ListHook", "ListOrig");
-            sCalcPatched = Patch(typeof(AutonomyT), "CalculateScore", new Type[] { typeof(InteractionObjectPair) }, typeof(AutScoreHook), "ScoreHook", "ScoreOrig");
-            sHooksOk = ok && sCalcPatched && Patch(typeof(AutonomyT), "ScoreInteractionsForMetaAutonomy", null, typeof(AutMetaHook), "MetaHook", "MetaOrig");
+            // Worker shims: Modes 1/2 need every one (TryRequest refuses them otherwise); Mode 0 (count only) runs no managed
+            // code off the sim thread and needs none. docs/51 §188: one failed shim used to keep MetaHook out as well, which
+            // silenced the requests and the ledger scope with no line saying which patch failed.
+            List<string> failed = new List<string>();
+            bool ok = Hook(failed, typeof(Sim), "IsAllowedInRoom", new Type[] { typeof(ulong), typeof(int) }, typeof(AutRoomHook), "AllowedHook", "AllowedOrig")
+                & Hook(failed, typeof(Sim), "get_NumSimsDoingGardening", null, typeof(AutGardenHook), "GardenHook", "GardenOrig")
+                & Hook(failed, typeof(Localization), "LocalizeString", new Type[] { typeof(ulong) }, typeof(AutLocHook), "KeyHook", "KeyOrig")
+                & Hook(failed, typeof(Localization), "LocalizeString", new Type[] { typeof(string), typeof(object[]) }, typeof(AutLocHook), "StrHook", "StrOrig")
+                & Hook(failed, typeof(Localization), "LocalizeString", new Type[] { typeof(bool), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemHook", "FemOrig")
+                & Hook(failed, typeof(Localization), "LocalizeString", new Type[] { typeof(bool[]), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemsHook", "FemsOrig")
+                & Hook(failed, typeof(OnlineDatingManager), "DidSimsMeetOnline", new Type[] { typeof(ulong), typeof(ulong) }, typeof(AutDatingHook), "MetHook", "MetOrig")
+                & Hook(failed, typeof(MetaAutonomyTuning), "GetSimCountForVenueWithCustomDesireFunction", null, typeof(AutDesireHook), "DesireHook", "DesireOrig")
+                & Hook(failed, typeof(Punishment), "GetPunishmentManagerFromSim", new Type[] { typeof(Sim) }, typeof(AutPunishHook), "PunishHook", "PunishOrig")
+                & Hook(failed, typeof(Sims3.Gameplay.ActorSystems.Posture), "get_Interactions", null, typeof(AutPostureHook), "ListHook", "ListOrig");
+            sCalcPatched = Hook(failed, typeof(AutonomyT), "CalculateScore", new Type[] { typeof(InteractionObjectPair) }, typeof(AutScoreHook), "ScoreHook", "ScoreOrig");
+            sHooksOk = ok && sCalcPatched;
+            // B13: requests (any mode) and the ledger scope (autledger) both enter here; it passes through while both are off
+            if (!Hook(failed, typeof(AutonomyT), "ScoreInteractionsForMetaAutonomy", null, typeof(AutMetaHook), "MetaHook", "MetaOrig"))
+                AppliedLog().Add("AutShadow: B13 hook (Autonomy.ScoreInteractionsForMetaAutonomy) not patched: no requests, no ledger scopes");
+            if (failed.Count > 0)
+                AppliedLog().Add("AutShadow: not patched: " + string.Join(", ", failed.ToArray()) + (sHooksOk ? "" : "; Modes 1/2 off, Mode 0 (count only) still runs"));
             AppDomain.CurrentDomain.SetData("ts3fixes.autshadow.reasons", sReasons);
             MvidCheck();
         }
@@ -223,6 +231,16 @@ namespace Ts3Fixes
             bool scOk = false;
             foreach (string raw in kScriptCoreMvids) scOk |= sc == AutShadowCore.GuidNFromRaw(raw);
             if (!scOk) AppliedLog().Add("AutShadow: ScriptCore MVID " + sc + " unknown: per-method L3 only (G-M4 sweep)");
+        }
+
+        // Fixes.Patch, plus the exact overload in `failed` when it is refused (its own line names only Type.Method)
+        static bool Hook(List<string> failed, Type target, string method, Type[] args, Type hook, string replacement, string stub)
+        {
+            if (Patch(target, method, args, hook, replacement, stub)) return true;
+            string sig = "";
+            if (args != null) foreach (Type a in args) sig += (sig.Length > 0 ? "," : "") + a.Name;
+            failed.Add(target.Name + "." + method + "(" + (args == null ? "" : sig) + ")");
+            return false;
         }
 
         static string Mvid(Assembly a) { return a.ManifestModule.ModuleVersionId.ToString("N"); }
@@ -474,7 +492,7 @@ namespace Ts3Fixes
         {
             if (++sCalls % sSample != 0 || sPosted || sGameAut != null || !Ready()) return;
             int mode = AutShadowNative.Config(0);
-            if (mode < 0) return;
+            if (mode < 0 || (mode > 0 && !sHooksOk)) return;  // Modes 1/2 run managed code on the worker: every shim must be in
             sSample = Math.Max(1, AutShadowNative.Config(1));
             // G-M4: again after a MonoPatcher ForceJIT byte change or a ts3agent patch_* swap (it sets the flag)
             bool resweep = AppDomain.CurrentDomain.GetData("ts3fixes.autshadow.resweep") != null;

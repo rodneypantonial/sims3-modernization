@@ -2122,6 +2122,56 @@ static void TestMonoThread() {
     memset(&k.mtReady, 0, 8 * sizeof(LONG));
 }
 
+// --- Simulate loop-back hook (simloop.cpp, docs/51 §188): a copy of the game's loop tail driving a 3-iteration loop ---
+static int g_slpCalls;
+static DWORD g_slpEsiSeen;
+static u8 g_slpHost[0xC20];
+static void __cdecl SlpFake() {
+    g_slpCalls++;
+    g_slpEsiSeen = *(DWORD*)(g_slpHost + 0xC10);  // remaining count at the callback
+}
+static void TestSimLoop() {
+    u8* p = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(p);
+    u8* q = p;
+    *q++ = 0x56;                                                          // push esi
+    *q++ = 0xBE, *(DWORD*)q = (DWORD)(uintptr_t)g_slpHost, q += 4;         // mov esi, host
+    u8* site = q;
+    memcpy(q, kSlpSite, sizeof(kSlpSite)), q += sizeof(kSlpSite);            // mov ecx,[esi+0xC08]; cmp ecx,1; je
+    u8* rel = q;
+    q += 4;
+    *q++ = 0x5E, *q++ = 0x33, *q++ = 0xC0, *q++ = 0xC3;                   // pop esi; xor eax,eax; ret
+    u8* head = p + 0x40;                                                  // loop head: dec [esi+0xC10]; jnz +10; mov [esi+0xC08],0; jmp site
+    *(LONG*)rel = (LONG)(head - (rel + 4));
+    q = head;
+    *q++ = 0xFF, *q++ = 0x8E, *(DWORD*)q = 0xC10, q += 4;
+    *q++ = 0x75, *q++ = 0x0A;
+    *q++ = 0xC7, *q++ = 0x86, *(DWORD*)q = 0xC08, q += 4, *(DWORD*)q = 0, q += 4;
+    *q++ = 0xE9, *(LONG*)q = (LONG)(site - (q + 4)), q += 4;
+    typedef int(__cdecl* RunFn)();
+    const RunFn run = (RunFn)(void*)p;
+    const DWORD target = (DWORD)(uintptr_t)head;
+    *(DWORD*)(g_slpHost + 0xC08) = 1, *(DWORD*)(g_slpHost + 0xC10) = 3;
+    assert(run() == 0 && g_slpCalls == 0);  // unhooked: the loop runs 3 times, no callback
+    // refused: a changed byte, or a je that goes elsewhere; nothing written
+    const LONG rel0 = *(LONG*)rel;
+    site[7] = 0xFA;
+    assert(!SlpInstall(site, target) && *(LONG*)rel == rel0);
+    site[7] = 0xF9;
+    assert(!SlpInstall(site, target + 1) && *(LONG*)rel == rel0);
+    // hooked: one callback per loop-back (3), none on the exit path; esi, the flags and the loop still work
+    assert(SimLoopAdd(SlpFake, "selftest", site, target) && g_slpState == 1 && g_slpN == 1 && g_slpBack == target);
+    assert((DWORD)(uintptr_t)(rel + 4) + (DWORD)*(LONG*)rel == (DWORD)(uintptr_t)SlpThunk);
+    *(DWORD*)(g_slpHost + 0xC08) = 1, *(DWORD*)(g_slpHost + 0xC10) = 3;
+    assert(run() == 0 && g_slpCalls == 1 + 1 + 1 && g_slpEsiSeen == 1);
+    assert(SimLoopAdd(SlpFake, "selftest 2") && g_slpN == 2);  // second owner: no second patch
+    *(DWORD*)(g_slpHost + 0xC08) = 1, *(DWORD*)(g_slpHost + 0xC10) = 2;
+    assert(run() == 0 && g_slpCalls == 3 + 2 * 2);
+    VirtualFree(p, 0, MEM_RELEASE);
+    g_slpN = 0, g_slpState = 0, g_slpBack = 0;
+    printf("sim loop: loop-back hook ok (3 iterations, %d callbacks)\n", g_slpCalls);
+}
+
 // --- lot streaming measurement: each hook on a fake of the game function it wraps (docs/28 §5.5) ---
 static void LsSpin(double ms) { const LONGLONG t0 = LsNow(); while ((LsNow() - t0) * g_lsUsPerTick < ms * 1000) {} }
 static int g_lsFakeExecs, g_lsPumpNest;
@@ -9893,6 +9943,7 @@ int main() {
     TestIcLock();
     TestRouteGate();
     TestMonoThread();
+    TestSimLoop();
     TestMonoThreadM5();
     TestLotStream();
     TestVerify();

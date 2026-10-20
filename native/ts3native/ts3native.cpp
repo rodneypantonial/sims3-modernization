@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.6"
+#define TS3NATIVE_VERSION "0.36.7"
 
 typedef unsigned char u8;
 
@@ -367,7 +367,7 @@ struct Ts3nCounters {
     LONG cacheHitMB;              // uncompressed input of the hits, MB
     LONG cacheHashMs;             // time hashing inputs, milliseconds
     // v18: second managed thread step 1 (docs/30 P1/P2, monothread.cpp)
-    LONG mtReady;                 // bit 0: GC root hook [0x11949CC] replaced (P2), bit 1: Simulate slot hooked, bit 2: first tick ran (P1)
+    LONG mtReady;                 // bit 0: GC root hook [0x11949CC] replaced (P2), bit 1: Simulate slot hooked, bit 2: first tick ran (P1), bit 3: per-iteration tick (simloop.cpp)
     volatile LONG mtMode;         // runtime switch (+0x2A8); step 1 has only 0 = patches, no worker
     LONG mtSimTid;                // sim thread id (first Simulate tick)
     LONG mtThreads;               // GC thread table entries in use at the first tick (after registration)
@@ -2490,6 +2490,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "locowin.cpp"
 #include "p10.cpp"
 #include "a10.cpp"
+#include "simloop.cpp"
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -2588,7 +2589,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyThreadStack(ini) || keepLog;  // docs/66 §6: exe IAT CreateThread/_beginthreadex (default off)
         keepLog = ApplyIcLockCheck(ini) || keepLog;
         keepLog = ApplyMonoThread(ini) || keepLog;
-        keepLog = ApplyWorldImage(ini) || keepLog;  // after [MonoThread]: chains its Simulate slot hook
+        keepLog = ApplyWorldImage(ini) || keepLog;  // after [MonoThread]: second callback on the Simulate loop-back hook
         keepLog = ApplyLotStream(ini) || keepLog;
         keepLog = ApplyJobQueue(ini) || keepLog;
         ApplyD3dMultithreaded(ini);
