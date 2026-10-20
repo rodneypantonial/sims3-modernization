@@ -57,3 +57,48 @@ static bool SimLoopAdd(SlpFn fn, const char* who, u8* site = (u8*)(uintptr_t)SLP
     Log("OK   sim loop: %s runs at the end of every Simulate iteration", who);
     return true;
 }
+
+// After the sim thread's remote-call pump (docs/51 I-188-3, docs/122 §14.11). The pump is `call [edx+0x24]` at 0xD81FDA,
+// JobManager vtable slot 0xFD97C8 (RunJobs 0x59A430, thiscall (record, deadline, nonblock), ret 0xC; docs/36, jobqueue.cpp);
+// it returns to 0xD81FDC, and the next call (0xD81FDE) is the frame limiter (EA IdleSimulationCycle 0x7694B0, a timing
+// read and a sleep [verified: disassembly of its head]; S3SS Precise retargets that call's rel32). So a callback after
+// that one return runs once per frame on the sim thread, after the frame's script, animation, locomotion and remote-call
+// work, right before the limiter sleeps: the frame's real idle time. This writes the data slot (0xFD97C8 is outside .text,
+// no code bytes, nothing in the S3SS window 0xD81FC3-0xD81FE0) and chains to what it held: RunJobs, or [JobQueue]'s stub.
+// Other callers of the slot (main pump, waits) and the sim pump of a non-looping Simulate pass through untouched.
+// Only when main != sim: the pump call is skipped when the host has no sim job record (host+0xAC0 == 0, 0xD81FCB).
+static const DWORD SPP_SLOT = 0x00FD97C8, SPP_RUNJOBS = 0x0059A430, SPP_RET = 0x00D81FDC;
+typedef DWORD(__fastcall* SppRunFn)(void* jm, void* edx, void* rec, DWORD deadline, DWORD nonblock);
+static SppRunFn g_sppNext;
+static DWORD g_sppRet = SPP_RET;  // selftest: its own call site
+static SlpFn g_sppFns[4];
+static volatile LONG g_sppN;
+static LONG g_sppState;  // 0 not tried, 1 installed, -1 refused
+
+static DWORD __fastcall SppHook(void* jm, void* edx, void* rec, DWORD deadline, DWORD nonblock) {
+    const DWORD ret = (DWORD)(uintptr_t)_ReturnAddress();
+    const DWORD r = g_sppNext(jm, edx, rec, deadline, nonblock);
+    if (ret == g_sppRet)
+        for (LONG i = 0; i < g_sppN; i++) g_sppFns[i]();
+    return r;
+}
+
+// A post-pump callback (sim thread). The first call patches the slot; false = not hooked (the log says why).
+static bool SimPumpAdd(SlpFn fn, const char* who, DWORD* slot = (DWORD*)(uintptr_t)SPP_SLOT, DWORD runJobs = SPP_RUNJOBS) {
+    if (!g_sppState) {
+        const DWORD cur = Readable(slot, 4) ? *slot : 0;
+        HMODULE own = NULL, at = NULL;
+        const DWORD fl = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+        const bool ours = cur && GetModuleHandleExW(fl, (LPCWSTR)SppHook, &own) && GetModuleHandleExW(fl, (LPCWSTR)(uintptr_t)cur, &at) && at == own;
+        const DWORD hook = (DWORD)(uintptr_t)SppHook;
+        g_sppNext = (SppRunFn)(uintptr_t)cur;
+        g_sppState = (cur == runJobs || ours) && cur != hook && Write(slot, &hook, 4) ? 1 : -1;
+        if (g_sppState > 0) Log("OK   sim pump: slot 0x%08X -> SppHook, then 0x%08X (callbacks after the pump returns to 0x%08X)", (DWORD)(uintptr_t)slot, cur, g_sppRet);
+        else Log("SKIP sim pump: slot 0x%08X holds 0x%08X (not RunJobs 0x%08X or our stub), nothing written", (DWORD)(uintptr_t)slot, cur, runJobs);
+    }
+    if (g_sppState < 0 || g_sppN >= 4) { Log("SKIP sim pump: %s not added", who); return false; }
+    g_sppFns[g_sppN] = fn;
+    InterlockedIncrement(&g_sppN);
+    Log("OK   sim pump: %s runs after every sim pump, before the frame limiter", who);
+    return true;
+}

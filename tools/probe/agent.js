@@ -1426,6 +1426,10 @@ rpc.exports = {
         Object.assign(a.abort, { rain: rd(472), posture: rd(473) });
         Object.assign(a, { rngPause: rd(474), rngPauseDraws: rd(475) });
       }
+      if (v >= 5) { // v5: +0x770 abortRoute (reason 22, H12), +0x774 cutSite (1 loop-back, 2 after the sim pump), +0x778 overrunIdle
+        a.abort.route = rd(476);
+        Object.assign(a, { cutSite: rd(477), overrunIdle: rd(478) });
+      }
       r.autshadow = a;
     }
     return r;
