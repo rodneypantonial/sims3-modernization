@@ -360,3 +360,59 @@ Every type with a `.cctor` in SimIFace, ScriptCore, Sims3Metadata, UI and the th
 ### 10.4 Blockers and next step
 
 No blocker. Open for M2: hand-written stubs for the sweep and service set (UI and callback-registration no-ops, stopwatch handles, `GetGuidByName`, `LoadXmlAsDocument`, a string table or placeholder, seeded `Random`), and the struct-return convention for the 82 struct ICs (only needed once one is allow-listed). **Next: M1.4** (§9.7): host tick = collect + `mono_gc_invoke_finalizers` `0xE697F0`, a GC stress test with a managed graph held by GC handles, and `GC_gc_no` to prove collections ran.
+
+## 11. M1.4-M1.6 result (2026-10-20)
+
+Host: `native/monohost` mode `selftest` (`monohost.exe <exe copy> <assemblies> selftest <hostdata>`), plus our own managed test assembly `native/monohost/HostTest.cs`, which `build.cmd` compiles to `out\MonoHostTest.dll` with the .NET Framework 4 `csc` against the game's `mscorlib.dll` and `SimIFace.dll` copies (metadata version `v2.0.50727`, the same as the game's assemblies; nothing EA in the source). The host serves it from its own folder through the image detour. Runs: selftest three times (23 of 23 checks pass each time, exit 0, ~2.5 s), plus `default`, `probe` and `m13` strict once each as regression checks (all exit 0; strict sweep counts unchanged). The game and Steam were not started. Claim ids I-119-33 to I-119-44 are in docs/51.
+
+### 11.1 M1.4: GC in the host
+
+| Item | Result | Tag |
+|---|---|---|
+| Host tick | `mono_gc_collect(0)` `0xE69650` (jumps to `GC_gcollect` `0xE4A0B0`), then `mono_gc_invoke_finalizers` `0xE697F0` (`GC_should_invoke_finalizers` `0xE4B3E0`, then `GC_invoke_finalizers` `0xE4B3F0`; returns the count). Stop function of `GC_gcollect` is `0x5BFB90` (`xor eax, eax; ret`, the never-stop function shared with EA's warn proc by identical-code folding) | verified (bytes, run) |
+| `GC_gc_no` | `[0x11F2F90]`: `mono_gc_collection_count` `0xE69660` is `mov eax, [0x11F2F90]; ret`; `add [0x11F2F90], eax` (eax = 1) at `0xE49EE5` in the collector. 300 host ticks raised it by exactly 300, and managed `GC.CollectionCount(0)` returns the same value (301 with P5-style earlier collections) | verified (bytes, run) |
+| Heap globals | `GC_heapsize` `[0x12225A0]` (`GC_get_heap_size` `0xE4DD30`); `mono_gc_get_used_size` `0xE69670` = heap size minus free bytes (int64) | verified (bytes) |
+| Stress test | A 2,000-node graph (child arrays, strings, a next chain) whose only root is a normal `GCHandle` (the host keeps the handle as an int) stays intact across 300 collections, checked every 50 ticks; a second graph held only by a weak handle is gone after the first collections; each tick allocates ~2,000 garbage nodes + arrays + strings and 50 objects with a finalizer | verified (run) |
+| Finalizers | 15,000 finalizers run by the host's drain; 14,997 of 15,000 test objects finalized (the last tick's few stay queued or conservatively reachable) | verified (run) |
+| Bounded heap | `GC_heapsize` 40,960 KB at tick 50 and at every later tick; used 3,736-3,740 KB at tick 50 and its max after. ~2 ms per tick for allocate + full collection + drain | verified (run) |
+
+**Root correction (important for M5 and `[MonoThread]`):** `mono_gc_base_init` sets `[0x11949A8]` = 1 at `0xE69598` (stock Mono's `GC_no_dls = TRUE`), and `GC_push_roots` `0xE4D910` calls `GC_register_dynamic_libraries` `0xE4A8E0` only when `[0x11949A8]` is 0 (test at `0xE4D915`). So **writable image sections are not roots**: in the host, the root-set table `0x122FB14` (count `[0x11F3084]`) held three 5-byte ranges (`0x11F42B0`, `0x1195A14`, `0x1195A2C`: Mono's own registered variables) after collections, and a task state kept only in the host exe's `.data` was collected before its second resume (§11.2). docs/120 §1.1 and I-120-5 say the opposite and are wrong for this build; probe P5's "A kept" (§9.3) came from a stale stack slot. Roots are: the explicit root sets, uncollectable blocks, the finalizer and disappearing-link tables, the collector's registers and its own stack (`[0x11949CC]` hook), and whatever a host pushes from that hook. The game runs the same `mono_gc_base_init`; whether EA's own init adds root sets was not checked [inferred: same flag in the game]. Rule for hosts and hand-offs: keep managed references in GC handles, managed statics or uncollectable memory, or push them from the root hook; never rely on a native global.
+
+### 11.2 M1.5: task driver and the yield contract
+
+How a yield works in this build (all from bytes, then confirmed by the driver):
+
+1. **Sleep is an interpreter intrinsic, but only after EA's assembly load has run.** When SimIFace loads, `0xD7C5A0` stores the class `Sims3.SimIFace.Simulator` in `[0x1220F34]` (`mono_class_from_name` on `"Sims3.SimIFace"`, `"Simulator"`, at `0xD7C635`). The transform (`0xE5DD1C`) then turns a call to a method of that class named `Sleep` into opcode `0x1A6` and `CheckYieldingContext` into `0x1A7` (no args, throws) or `0x1A8` (bool arg, pushes the answer). The managed bodies of those two never run in the game. In a host that loads assemblies through `mono_assembly_load_from_full` directly, `[0x1220F34]` stays 0, `Sleep` runs its IL, and `CheckYieldingContext` asks the `GetCurrentTask` IC (§9.5 row 1). The selftest sets `[0x1220F34]` right after ScriptCore and SimIFace load, before any `Simulator` method is transformed.
+2. **May this state yield?** `0xE53550(state, frame)`: the state's `+0x148` flag (set by `0xE52D70`, clear for `runtime_invoke`'s stack state) and no `.ctor`/`.cctor` frame up to the resume depth. If not, opcode `0x1A6` throws `NotSupportedException("Attempting to yield in a non-yielding context!")` (`0xE773E0`); `0x1A7` does the same unless `[0x11F414C]` (yielding disabled) is set.
+3. **Yield:** opcode `0x1A6` pops the tick count and calls `0xD70820(ticks)`: ticks clamped to `0xFFFFFC17`, then `[0x11EE514]` main vtable `+0x20` (thiscall, `ret 4`). The game's body `0xD77B20` files `(task id host+0xBD0, ticks)` in the sleep map at `host+0x1728` (nothing for 0 ticks) and calls the `host+8` vtable `+0x11C` = `0xD70F60`, which sets `+0x149` on `*[host+0xBC8]` (the running task's root state) when `host+0xBC8` and the id at `host+0xBD0` are non-zero. Back in the opcode, `+0x149` of the current state must be set (assert), then IP and stack go into the state (`0xE53620`) and the interpreter returns.
+4. **Run and resume:** `0xE52D70(method, obj, args, exc_slot)` = `GC_malloc(0x150)` (normal, collectable), `[0]` method, `[1]` object, `[2]` args, `[4]` = `exc_slot`, `+0x140`/`+0x144` = -1, `+0x148` yieldable, `+0x14A` first run. `0xE59FD0(state)` runs or resumes; after it returns, `0xE52B40(state)` (`+0x149`) set = sleeping, clear = ended: the boxed return value is at `+0x20` (as `runtime_invoke` `0xE5A600` reads it) and a managed exception is in `*exc_slot`. `0xE53E80(state)` releases it (`0xE52DD0`, then clear + `GC_free` when `+0x148` is set).
+
+**Host contract (what `monohost` does, mirroring `ScriptHost_RunTask` `0xD7F000`):**
+
+| Piece | Host side |
+|---|---|
+| Fake host | 0x1800-byte block at `[0x11EE514]`; main vtable `+0x20` = `FakeSleep`, `host+8` vtable `+0x11C` = EA's `0xD70F60`; every other slot of both vtables (64 + 128) is a trap that logs the slot and ends the run (exit 90): nothing else was reached |
+| `FakeSleep(ticks)` | records wake tick = host tick + max(ticks, 1) for the task whose id is in `host+0xBD0`, then calls `0xD70F60` with `ecx = host+8`; returns `false` like `0xD77B20`. A task runs at most once per host tick, so `Sleep(0)` means the next tick [inferred for the game] |
+| Per run | `host+0xBC8` = address of the slot that holds the task's state pointer, `host+0xBD0` (8 bytes) = task id; `0xE59FD0(state)`; clear both fields; then `0xE52B40` as above |
+| GC | task states live in host memory, which is not a root (§11.1): the host pushes its task table from the `[0x11949CC]` hook (`GC_push_all_stack` `0xE4CEE0` on the table, after the original hook). Without it the state was freed and reused before the 2nd resume (fault in the return-value boxing `0xE52C78`, state `+0x24` = 0); with it, collections every tick change nothing |
+| `GetCurrentTask` stub | returns the 64-bit id in `host+0xBD0` (0 outside a task) |
+| After an exception | the interpreter leaves the dead state in `[0x11F4170]` (current state; the `longjmp` skips the restore); the driver puts back the value it saw before the run |
+
+**Driver results (selftest, three runs):**
+
+| Check | Result |
+|---|---|
+| `SleepLoop(1)` through `runtime_invoke` | `NotSupportedException` "Attempting to yield in a non-yielding context!" (the intrinsic, not the managed `System.Exception` of §9.5) |
+| `SleepLoop(5)` as a task, host GC every tick | runs at tick offsets 0, 1, 3, 6, 10, 15 (sleeps 1, 2, 3, 4, 5); step counter 1, 2, 3, 4, 5, 1005 after the runs; return value 1006 boxed at `+0x20`; a 50-node local graph and the loop variables checked after every resume; no exception, no fault |
+| `Simulator.CurrentTask` in the task | `0xABCD00000011` each time (both halves) |
+| Yield inside a `.cctor` frame (as a task) | refused: the task ends after one run with `TypeInitializationException` (inner `NotSupportedException`), no sleep recorded |
+
+Not exercised: two tasks interleaved, `Simulator.Wake`, `AddObject` task creation, the first-run `0xD7DB80` path of `0xD7F000` (record byte `+0xD`), yielding-disabled `[0x11F414C]`, and the game's sleep map (`host+0x1728`, `+0x1748`).
+
+### 11.3 M1.6: selftest
+
+`out\monohost.exe <repo>\game-copy\monohost\TS3W.exe <repo>\game-copy\assemblies selftest <repo>\game-copy\monohost\hostdata.txt` (build first with `native\monohost\build.cmd [<assembly folder>]`). Prints one `PASS <id> ...` or `FAIL <id> ...` line per check and a closing `SELFTEST OK|FAILED: n passed, m failed`; exit code = failed checks (0 = all pass), or a step code (40-60, 100-103, 140) when a step stops early, 90 when a fake host slot outside the contract is called, 3 on an unhandled fault, 4 on the 120 s timeout. Log: `out\monohost.exe.log`; the strict sweep CSV is rewritten next to it. Checks: `M1.1-invoke`; `M1.2-assemblies`, `-services` (>= 32 of 36 strict), `-sleep-gate`, `-image-cache`; `M1.3-stubs` (>= 1,770), `-fail-loud`, `-fp-zero`, `-int64`, `-sweep` (0 faults, >= 9,700 ok); `M1.4-testasm`, `-collections`, `-gc-no`, `-handle-graph`, `-weak`, `-finalizers`, `-heap-bounded` (no growth over 25 % after tick 50); `M1.5-invoke-no-yield`, `-yield-resume`, `-result`, `-current-task`, `-host-fields`, `-cctor-no-yield`. Not in `tools/selftest` (that is the TypeScript tool suite); this one needs the game copy and MSVC, so it is a manual regression step for monohost changes.
+
+### 11.4 Next
+
+M2 (§4.2) as planned, starting with the hand-written stubs from §10.4 (stopwatch handles, `GetGuidByName`, `LoadXmlAsDocument`, placeholder strings, UI and callback no-ops) so that `Autonomy`, `Motives` and `AutonomyTuning` initialise strict; not started in this step. The task driver is ready for M2's interaction tests; M3 must decide how game tasks are created (`AddObject` path, `0xD7FC60` virtual `Simulate` lookup) and record `Random` (§9.6 row 9).
