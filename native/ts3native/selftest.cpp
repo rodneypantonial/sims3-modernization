@@ -4236,6 +4236,8 @@ static void TestFootprintDefer() {
     g_asyncDone = savedDone;
     g_invReady = savedInv;
     DeleteCriticalSection(&g_rgFakeCs);
+}
+
 // --- design G standalone ([Discourage] DestroyPark, counters v76; p5c.cpp P5cPark / P5cFlush outside a P5c window; docs/88
 // §10): fake objects with the game's layout where the park reads it (count +4). The fake release frees (poisons the canary,
 // logs the order) when the count reaches 0, as 0x7460F0's deleting destructor would; GDestroy is DestroyById's net effect
