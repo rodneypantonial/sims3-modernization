@@ -440,7 +440,7 @@ static void TestUnseenThrottle2() {
     assert(g_ut2Runs == r0 + 1 && fabsf(g_ut2Dt - (0.04f + debt)) < 1e-6f && g_ut2Cls == 1 && rs.debt == 0);
     // counted as a visible snap-back with its owed time; the watch saw the flip and the update in that same pass
     assert(k.utSnap[3] == snap0 + 1 && k.utSnapMaxMs[3] >= (LONG)(debt * 1000.0f) - 1);
-    assert(UtMsg(8, 1) && UtMsg(8, 2) && UtMsg(8, 7) && UtMsg(9, (DWORD)(debt * 1000.0f) - 1) && !UtMsg(9, 1000) && !UtMsg(10, 1));
+    assert(UtMsg(8, 1) && UtMsg(8, 2) && UtMsg(8, 7) && UtMsg(9, (DWORD)(debt * 1000.0f) - 1) && !UtMsg(9, 1000) && !UtMsg(10, 1) && !UtMsg(16, 1) && !UtMsg(17, 1));
     assert(UtMsg(11, 0) && !UtMsg(8, 0));  // disarmed
     for (int i = 0; i < 6; i++) {  // visible: every pass, plain dt
         r0 = g_ut2Runs;
@@ -450,6 +450,13 @@ static void TestUnseenThrottle2() {
     sim.pos[0] = 300;
     UnAgentThunk(agent, NULL, 0.04f);  // first pass after the hold runs
     assert(g_ut2Dt == 0.04f);
+    // the camera leaves the Sim after its flip: its later skips count as "unseen again", never as visible skips
+    assert(UtMsg(6, wlo) && UtMsg(7, whi));
+    sim.pos[0] = 3;
+    UnAgentThunk(agent, NULL, 0.04f);
+    sim.pos[0] = 300;
+    for (int i = 0; i < 8; i++) UnAgentThunk(agent, NULL, 0.04f);
+    assert(UtMsg(8, 1) && !UtMsg(10, 1) && UtMsg(16, 1) && UtMsg(17, 1) && UtMsg(11, 0));
     // 3. snap-back rows: each makes an owing Sim's pass run with its debt (prep: owes, and the next pass is not its turn)
     auto prep = [&]() {
         for (int i = 0; i < 16 && (rs.debt == 0 || ((DWORD)k.unPasses + 1) % 4 == 0); i++) UnAgentThunk(agent, NULL, 0.04f);
@@ -545,6 +552,10 @@ static void TestUnseenThrottle2() {
     t_unKind = 0, t_unRider = true;  // a rider
     { const LONG n = k.utAvWhy[UTW_LINKED]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_LINKED] == n + 1); }
     t_unRider = false;
+    UtAvHook(beh, NULL, 0.04f);
+    *(LONG*)(agent + 8 + 0xC) = 1, agent[8 + 0x20] = 1;  // a group link (0x85D980 calls into the first linked agent)
+    { const LONG n = k.utAvWhy[UTW_LINKED]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_LINKED] == n + 1); }
+    *(LONG*)(agent + 8 + 0xC) = 0, agent[8 + 0x20] = 0;
     UtAvHook(beh, NULL, 0.04f);
     *(u8**)(beh + 0xC) = agent + 8;
     t_unAgent = NULL, t_unCls = 0;

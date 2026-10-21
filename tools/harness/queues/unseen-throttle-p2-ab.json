@@ -60,7 +60,7 @@
   },
   {
     "id": "bp-ut2-snapback",
-    "note": "[UnseenThrottle] in-game snap-back check (docs/143 §8.9; Rodney: proof that Sims return to full-rate routing when seen). Every part on for the whole run (List, Avoid, Footprint, Rate; modes 1, no --ab), repro unseen-snapback: 6 unseen walking Sims mid-route, the agent moves the in-game camera onto each (never the game window) and records the flip pass, whether the update ran that same pass, owed time, position jump, avoidance / footprint after. BP 8 min. Correctness, daytime OK. Build as the other jobs (0.36.15 on game-copy/ts3native.asi.0315, this branch ts3fixes + agent). Pass: no crash or freeze, 0 watchdog lines, repro step unseen_snapback {result} state done with >= 5 Sims all pass:true (ran_same_pass, skips_after false, jump_m <= jump_bound_m), native utSnap_3 > 0, utSnapMaxMs_3 <= 500, utSnap_1 / utSnap_2 counted, no stuck Sims.",
+    "note": "[UnseenThrottle] in-game snap-back check (docs/143 §8.9; Rodney: proof that Sims return to full-rate routing when seen). Every part on for the whole run (List, Avoid, Footprint, Rate; modes 1, no --ab), repro unseen-snapback: 6 unseen walking Sims mid-route, the agent moves the in-game camera onto each (never the game window) and records the flip pass, whether the update ran that same pass, owed time, position jump, avoidance / footprint after. BP 12 min. Correctness, daytime OK. Build as the other jobs (0.36.15 on game-copy/ts3native.asi.0315, this branch ts3fixes + agent). Pass: the repro step unseen_snapback {result, require} succeeds (the harness fails the job otherwise: state done, failed 0, >= 6 Sims pass; Sims the camera never made visible or lost again are retried / counted \"not tested\", never pass), no crash or freeze, 0 watchdog lines, no stuck Sims. 2026-10-21 first run: queue PASS but 3 of 6 Sims had skips after the flip, all while classed unseen again (the camera stopped following at the flip), and 1 never flipped; the check now keeps the camera on the Sim and splits visible from unseen-again skips (docs/143 §8.9).",
     "asi": "game-copy/ts3native.asi.0315",
     "save": "Baseline-BP-Spring",
     "minCounters": 80,
@@ -79,7 +79,7 @@
     },
     "run": {
       "profile": {
-        "minutes": 8,
+        "minutes": 12,
         "seed": 12345,
         "repro": "unseen-snapback"
       }
@@ -87,7 +87,7 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "timeoutMin": 25
+    "timeoutMin": 35
   },
   {
     "id": "ip-ut2-boats",

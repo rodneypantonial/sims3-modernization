@@ -120,17 +120,22 @@ namespace Ts3Agent
             return r;
         }
 
-        // unseen_snapback {count?: 5..12} | {result: true}: in-game check that ts3native [UnseenThrottle] (docs/143 §8.9) puts
-        // a Sim back on full-rate locomotion the pass it becomes visible. A game task picks `count` walking Sims that are
-        // unseen by the throttle's rule (not household, routing, off screen, outside the camera reach and 80 m from every
-        // household Sim), then one at a time: arms ts3native's snap-back watch on it (viewer channel codes 6/7), moves the
-        // in-game camera onto it (CameraController only; the game window is never moved or focused), samples its position
-        // every tick until ts3native reports the class flip, reads the watch record (ran that pass, owed time, avoidance /
-        // footprint calls after the flip, skips after the flip) and the position jump over the flip tick, then puts the
-        // camera back and waits until the next Sim is unseen again. {result:true} returns the records; pass per Sim:
-        // flipped, ran the same pass, 0 skips after, jump <= its normal per-tick step + 4 m/s x owed time + 0.25 m.
+        // unseen_snapback {count?: 5..12} | {result: true, require?: true}: in-game check that ts3native [UnseenThrottle]
+        // (docs/143 §8.9) puts a Sim back on full-rate locomotion the pass it becomes visible. A game task picks walking Sims
+        // that are unseen by the throttle's rule (not household, routing, off screen, outside the camera reach and 100 m
+        // from every household Sim), then one at a time: arms ts3native's snap-back watch (viewer channel codes 6/7), moves
+        // the in-game camera onto the Sim and keeps it on the Sim every tick (CameraController only; the game window is
+        // never moved or focused) until ts3native reports the class flip and for 10 ticks after it, then reads the record.
+        // Verdict per Sim: "fail" = it did not run the flip pass, a part skipped it while it was classed visible (code 10),
+        // or the position jump over the flip tick passed its normal per-tick step + 4 m/s x owed time + 0.25 m; "pass" =
+        // none of that and it stayed classed visible for the whole window; "not tested" = no flip within 2 x 120 ticks
+        // (second try with the camera closer) or classed unseen again inside the window (the camera lost it: 2026-10-21
+        // bp-ut2-snapback, where those skips were read as failures). The task keeps picking Sims until `count` passed or
+        // 3 x count were tried. {result:true, require:true} throws (the repro step and the queue job fail) unless the run is
+        // done, no Sim failed and at least `count` passed.
         static List<object> sSnapRows;
         static string sSnapState = "idle";
+        static int sSnapWant, sSnapPassed, sSnapFailed, sSnapNotTested;
         static readonly ScriptCore.Route sSnapProbe = new ScriptCore.Route();
         const ulong kSnapBits = 0x8200000000000000UL;
         static bool SnapMsg(int code, uint value) { return sSnapProbe.GetOption2((Route.RouteOption2)(kSnapBits | (ulong)(uint)code << 48 | value)); }
@@ -152,12 +157,28 @@ namespace Ts3Agent
         {
             RequireLive();
             Dictionary<string, object> r = Util.Obj();
-            if (a.Has("result")) { r["state"] = sSnapState; r["sims"] = sSnapRows ?? new List<object>(); return r; }
+            if (a.Has("result"))
+            {
+                r["state"] = sSnapState;
+                r["want"] = sSnapWant;
+                r["passed"] = sSnapPassed;
+                r["failed"] = sSnapFailed;
+                r["not_tested"] = sSnapNotTested;
+                r["sims"] = sSnapRows ?? new List<object>();
+                bool ok = sSnapState.StartsWith("done") && sSnapFailed == 0 && sSnapWant > 0 && sSnapPassed >= sSnapWant;
+                r["check_ok"] = ok;
+                if (a.Bool("require", false) && !ok)
+                    throw new McpException("unseen_snapback check failed: state " + sSnapState + ", passed " + sSnapPassed + " of " + sSnapWant +
+                        ", failed " + sSnapFailed + ", not tested " + sSnapNotTested);
+                return r;
+            }
             int n = a.Has("count") ? (int)a.Long("count") : 6;
             if (n < 5 || n > 12) throw new McpException("count must be 5..12");
             if (sSnapState == "running") throw new McpException("already running");
             sSnapRows = new List<object>();
             sSnapState = "running";
+            sSnapWant = n;
+            sSnapPassed = sSnapFailed = sSnapNotTested = 0;
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
             {
                 Vector3 homePos = CameraController.GetPosition(), homeTgt = CameraController.GetTarget();
@@ -165,19 +186,25 @@ namespace Ts3Agent
                 {
                     List<ulong> done = new List<ulong>();
                     int waited = 0;
-                    while (done.Count < n && waited < 6000)  // ~6000 ticks at most for the whole check
+                    while (sSnapPassed < n && done.Count < 3 * n && waited < 12000)
                     {
                         Sim pick = null;
                         foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                             if (!done.Contains(s.ObjectId.Value) && SnapUnseen(s, homePos, homeTgt)) { pick = s; break; }
                         if (pick == null) { Simulator.Sleep(10); waited += 10; continue; }
                         done.Add(pick.ObjectId.Value);
-                        sSnapRows.Add(SnapOne(pick, homePos, homeTgt));
+                        Dictionary<string, object> row = SnapOne(pick);
+                        object v;
+                        string verdict = row.TryGetValue("verdict", out v) ? (string)v : "not tested";
+                        if (verdict == "pass") sSnapPassed++;
+                        else if (verdict == "fail") sSnapFailed++;
+                        else sSnapNotTested++;
+                        sSnapRows.Add(row);
                         CameraController.SetPositionAndTarget(homePos, homeTgt);
                         Simulator.Sleep(30);  // back out of view before the next pick
                         waited += 30;
                     }
-                    sSnapState = done.Count < n ? "done (fewer unseen walkers than asked)" : "done";
+                    sSnapState = sSnapPassed < n ? "done (fewer passes than asked)" : "done";
                 }
                 catch (Exception e) { sSnapState = "failed: " + e.Message; }
                 finally { SnapMsg(11, 0); CameraController.SetPositionAndTarget(homePos, homeTgt); }
@@ -187,56 +214,86 @@ namespace Ts3Agent
             return r;
         }
 
-        static Dictionary<string, object> SnapOne(Sim s, Vector3 homePos, Vector3 homeTgt)
+        // largest t <= max with "value >= t" for a watch query code (binary search over the one-bit channel)
+        static int SnapAtLeast(int code, int max)
+        {
+            int v = 0;
+            for (int bit = 1 << 10; bit > 0; bit >>= 1) if (v + bit <= max && SnapMsg(code, (uint)(v + bit))) v += bit;
+            return v;
+        }
+
+        static Dictionary<string, object> SnapOne(Sim s)
         {
             Dictionary<string, object> o = Util.Obj();
             o["id"] = Util.Id(s.ObjectId);
             o["name"] = s.FullName;
             ulong id = s.ObjectId.Value;
-            if (!SnapMsg(6, (uint)id) || !SnapMsg(7, (uint)(id >> 32))) { o["error"] = "ts3native snap-back watch not answering ([UnseenThrottle] off?)"; return o; }
+            if (!SnapMsg(6, (uint)id) || !SnapMsg(7, (uint)(id >> 32)))
+            {
+                o["error"] = "ts3native snap-back watch not answering ([UnseenThrottle] off?)";
+                o["verdict"] = "fail";
+                return o;
+            }
             Simulator.Sleep(4);  // a few unseen passes first, so the throttle holds some owed time
             Vector3 before = s.Position;
-            Vector3 p0 = s.Position;
-            CameraController.SetPositionAndTarget(p0 + new Vector3(-8f, 10f, -8f), p0);
-            int tick = 0, flipTick = -1;
-            float jump = -1f;
+            int tick = 0, flipTick = -1, tries = 1;
+            float jump = -1f, camAtFlip = -1f, camMax = 0f;
             List<float> steps = new List<float>();
-            Vector3 prev = s.Position;
-            while (tick < 120)
+            Vector3 prev = s.Position, offset = new Vector3(-8f, 10f, -8f);
+            CameraController.SetPositionAndTarget(prev + offset, prev);
+            while (true)
             {
                 Simulator.Sleep(0);
                 tick++;
-                if (s.HasBeenDestroyed) { o["error"] = "Sim destroyed"; return o; }
+                if (s.HasBeenDestroyed) { o["error"] = "Sim destroyed"; o["verdict"] = "not tested"; SnapMsg(11, 0); return o; }
                 Vector3 now = s.Position;
-                float step = (now - prev).Length();
-                if (flipTick < 0 && SnapMsg(8, 1)) { flipTick = tick; jump = step; }
-                else if (flipTick >= 0) steps.Add(step);
+                float step = (now - prev).Length(), cam = (CameraController.GetTarget() - now).Length();
+                if (flipTick < 0 && SnapMsg(8, 1)) { flipTick = tick; jump = step; camAtFlip = cam; }
+                else if (flipTick >= 0) { steps.Add(step); camMax = Math.Max(camMax, cam); }
                 prev = now;
                 if (flipTick >= 0 && tick - flipTick >= 10) break;
-                if (flipTick < 0) CameraController.SetPositionAndTarget(now + new Vector3(-8f, 10f, -8f), now);  // follow it
+                if (flipTick < 0 && tick >= 120)
+                {
+                    if (tries == 2) break;
+                    tries = 2;  // second try with the camera closer
+                    tick = 0;
+                    offset = new Vector3(-3f, 4f, -3f);
+                }
+                CameraController.SetPositionAndTarget(now + offset, now);  // stays on the Sim through the whole window
             }
-            int owedMs = 0;
-            for (int bit = 512; bit > 0; bit >>= 1) if (SnapMsg(9, (uint)(owedMs + bit))) owedMs += bit;  // largest t with owed >= t
+            int owedMs = flipTick >= 0 ? SnapAtLeast(9, 1000) : 0;
             steps.Sort();
             float median = steps.Count > 0 ? steps[steps.Count / 2] : 0f;
             float bound = median + 4f * owedMs / 1000f + 0.25f;
-            bool ran = SnapMsg(8, 2), skips = SnapMsg(10, 1);
+            bool ran = SnapMsg(8, 2);
+            int skipsVis = SnapAtLeast(10, 1000), skipsUnseen = SnapAtLeast(16, 1000), unseenAfter = SnapAtLeast(17, 1000);
             o["flipped"] = flipTick >= 0;
             o["flip_tick"] = flipTick;
+            o["tries"] = tries;
             o["ran_same_pass"] = ran;
             o["owed_ms"] = owedMs;
             o["avoid_called"] = SnapMsg(8, 3);
             o["avoid_ran"] = SnapMsg(8, 4);
             o["footprint_called"] = SnapMsg(8, 5);
             o["footprint_ran"] = SnapMsg(8, 6);
-            o["skips_after"] = skips;
+            o["skips_visible"] = skipsVis;
+            o["skips_unseen_again"] = skipsUnseen;
+            o["unseen_updates_after_flip"] = unseenAfter;
+            o["camera_target_dist_at_flip_m"] = Math.Round(camAtFlip, 2);
+            o["camera_target_dist_max_m"] = Math.Round(camMax, 2);
             o["before"] = Pos(before);
             o["after"] = Pos(s.Position);
             o["jump_m"] = Math.Round(jump, 3);
             o["step_median_m"] = Math.Round(median, 3);
             o["jump_bound_m"] = Math.Round(bound, 3);
             o["still_routing"] = s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting;
-            o["pass"] = flipTick >= 0 && ran && !skips && jump <= bound;
+            string verdict;
+            if (flipTick < 0) verdict = "not tested";  // no flip: the camera never made it visible (or it stopped walking)
+            else if (!ran || skipsVis > 0 || jump > bound) verdict = "fail";
+            else if (unseenAfter > 0) verdict = "not tested";  // classed unseen again inside the window: the camera lost it
+            else verdict = "pass";
+            o["verdict"] = verdict;
+            o["pass"] = verdict == "pass";
             SnapMsg(11, 0);
             return o;
         }
