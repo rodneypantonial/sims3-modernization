@@ -30,3 +30,11 @@ In order. MTS comes **after** the GitHub release is published; the MTS files are
 18. Reads the preview end to end.
 19. **Clicks the final Submit.** Claude does not submit.
 20. Afterwards: add the MTS link to README "Just want to play" and docs/PLAYERS.md, and note it in docs/RELEASE.md (publish date, MTS URL, zip sha256). Moderation can ask for changes ("Changes Required" message): answer from RULES.md.
+
+## Decisions (Rodney, 2026-10-21)
+
+- Category: Sims 3 > Game Mods > Miscellaneous.
+- Packs field: None; the listing notes it was tested only with all packs installed.
+- ASI loader: link only, not bundled.
+- Screenshots: Rodney takes one in-game shot (no ReShade) on Friday; it goes first, before the four info images.
+- GitHub link and the "tested together with" list stay as drafted.

@@ -408,3 +408,14 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-21 | 10:29 | 5h 11%, 7d 83% | G | bp-ffx2-big-crowd-off | |
 | 2026-10-21 | 10:41 | 5h 12%, 7d 83% | G | bp-ut-play | |
 | 2026-10-21 | 10:54 | 5h 12%, 7d 83% | G | bp-ut-play-onfirst | |
+| 2026-10-21 | 11:04 | 5h 12%, 7d 83% | G | bp-ut-crowd | |
+| 2026-10-21 | 11:14 | 5h 12%, 7d 83% | G | bp-ut-crowd-onfirst | |
+| 2026-10-21 | 11:25 | 5h 12%, 7d 83% | G | bp-ut-stuck-off | |
+| 2026-10-21 | 11:38 | 5h 13%, 7d 83% | G | bp-ut-stuck-on | |
+| 2026-10-21 | 11:49 | 5h 13%, 7d 83% | G | bp-easpread-lots-repro | |
+| 2026-10-21 | 12:01 | 5h 13%, 7d 83% | G | bp-easpread-pets-repro | |
+| 2026-10-21 | 12:09 | 5h 15%, 7d 84% | G | bp-easpread-decay-repro | |
+| 2026-10-21 | 12:22 | 5h 17%, 7d 84% | G | bp-ab-easpread | |
+| 2026-10-21 | 12:29 | 5h 19%, 7d 85% | G | bp-errortrap-spread-repro | |
+| 2026-10-21 | 12:35 | 5h 20%, 7d 85% | G | bp-errortrap-spread-yield | |
+| 2026-10-21 | 12:41 | 5h 21%, 7d 85% | G | bp-errortrap-load-off | |
