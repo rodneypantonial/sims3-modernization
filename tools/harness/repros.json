@@ -8661,5 +8661,31 @@
       "minutes": 1
     },
     "expect": "etspread_upstream -1, etspread_passes 0 (unless the load-up check ran with the switch on), etspread_theirs 1, errortrapspread_log 'upstream spreading found (faked), ours off'. With the patched ErrorTrap installed (no fake switch): applied log 'errortrapspread: upstream spreading found (v1), ours off', etspread_upstream 1, no CheckInventories patch line"
+  },
+  {
+    "id": "night-maintenance-clock",
+    "bug": "The nightly maintenance alarms (EA midnight relationship decay, EA 3 AM venue cleanup LotManager.CleanUpLotsAndInventories with its stuck-check arming, NRaas Overwatch's nightly cleanups in the same 3 AM frame) fire at a sim time that depends on the save's clock, so an in-load A/B of their spreads (docs/145, docs/147) cannot say which slices see them",
+    "fix": "timing anchor for the spreads A/B (easpreadlots, easpreadpets, easpreaddecay, overwatchspread; clean-night-0.2.0.json): the switches come from the queue job's --ab; this only fixes the clock",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. Jumps the clock to 22:00 at the window start (test_env hour = SimClock.AddOneHour, alarms in between fire at once, in the warm-up slice). At the measured ~9.5-11 sim-minutes per real second (seeded BP-Spring profiles, rng.json simMinutes) midnight and 3 AM then fall in the warm-up and about every 2.3-2.6 real minutes after it: midnight ~164 / 316 / 467 s, 3 AM ~183 / 335 / 486 s into the window [inferred from the rate; it moves with it/s], so each counted slice of a 10-min --ab run with 2-min slices sees about one of each, and the off-first and on-first jobs of a pair put the same fire on opposite sides. Read per fire (easpread_log 'game's' / 'ours' lines, owspread alarm lines), not per slice.",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 22
+        },
+        "waitS": 5,
+        "note": "clock 22:xx"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "hour 22 in the reply"
+      }
+    ],
+    "expect": "reply hour 22; then in the run: easpread_log venue cleanup, decay and pet lines once per sim-day each, overwatchspread alarm lines at 3 AM; the sim clock (rng.json simMinutes) covers >= 3 sim-days in 10 min"
   }
 ]
