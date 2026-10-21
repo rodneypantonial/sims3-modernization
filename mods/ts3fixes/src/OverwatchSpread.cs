@@ -24,10 +24,10 @@ namespace Ts3Fixes
     // and log "upstream spreading found". No Overwatch, or an OnTimer we do not recognise: logged, nothing patched.
     // Test switches: overwatchspreadverify (count what is left to repair before and after either path, one log line),
     // overwatchspreadfakeupstream (behave as if the marker were present). Trigger: OverwatchSpreadNow (repros.json).
-    // Counters: [127] alarms taken over, [128] cleanup types scheduled, [129] Overwatch types run at their slot,
-    // [130] our inventory passes finished, [131] inventories checked, [132] repairs made, [133] ticks used,
-    // [134] longest tick of the pass in us, [135] repairs still pending after the last verified pass, [136] upstream
-    // marker version (-1 = faked), [137] alarms left to Overwatch's own path.
+    // Counters: [156] alarms taken over, [157] cleanup types scheduled, [158] Overwatch types run at their slot,
+    // [159] our inventory passes finished, [160] inventories checked, [161] repairs made, [162] ticks used,
+    // [163] longest tick of the pass in us, [164] repairs still pending after the last verified pass, [165] upstream
+    // marker version (-1 = faked), [166] alarms left to Overwatch's own path.
     public static partial class Fixes
     {
         static bool sOwSpreadTried, sOwSpreadReady, sOwUpstream;
@@ -74,7 +74,7 @@ namespace Ts3Fixes
             if (!sOwUpstream || sOwType == null) return;
             int v = 0;
             try { v = (int)sOwType.GetField(OverwatchSpreadCore.MarkerField).GetValue(null); } catch (Exception) { }
-            PatchCounters()[136] = v;
+            PatchCounters()[165] = v;
             OwLog("upstream spreading found (v" + v + "), ours off");
         }
 
@@ -109,7 +109,7 @@ namespace Ts3Fixes
                     return;
                 }
                 sOwPerform.Invoke(option, null);
-                if (ours) PatchCounters()[129]++;
+                if (ours) PatchCounters()[158]++;
             }
             catch (Exception e) { OwLog(OwName(option) + " failed: " + (e.InnerException ?? e).Message); }
         }
@@ -124,11 +124,11 @@ namespace Ts3Fixes
         {
             IList options = OwOptions();
             int[] c = PatchCounters();
-            c[127]++;
+            c[156]++;
             for (int i = 0; i < options.Count; i++)
             {
                 object option = options[i];
-                c[128]++;
+                c[157]++;
                 if (i == 0) { OwStartTask(option, true); continue; }
                 AlarmManager.Global.AddAlarm(OverwatchSpreadCore.SlotMinutes(i, gapMinutes), TimeUnit.Minutes,
                     delegate { OwStartTask(option, true); }, "Ts3Fixes.OverwatchSpread", AlarmType.NeverPersisted, null);
@@ -244,22 +244,22 @@ namespace Ts3Fixes
                 if (owner != null && owner.HasBeenDestroyed) continue; // gone while we slept
                 OwCheckInventory(inv, true, n);
                 slice++;
-                c[131]++;
+                c[160]++;
             }
             long last = sOwWatch.GetElapsedTime();
             if (last > maxUs) maxUs = last;
             int repairs = n[0] + n[1] + n[2] + n[3] + n[4] + n[5];
-            c[130]++;
-            c[132] += repairs;
-            c[133] += ticks;
-            if (maxUs > c[134]) c[134] = (int)maxUs;
+            c[159]++;
+            c[161] += repairs;
+            c[162] += ticks;
+            if (maxUs > c[163]) c[163] = (int)maxUs;
             string line = "inventory pass: " + all.Count + " inventories, " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0")
                 + " ms; stacks " + n[0] + ", no object " + n[1] + ", no item component " + n[2] + ", destroyed " + n[3]
                 + ", reparented " + n[4] + ", jam jars " + n[5] + ", unreadable inventories " + n[6];
             if (verify)
             {
                 int after = OwPending();
-                c[135] = after;
+                c[164] = after;
                 line += "; verify: pending before " + before + ", after " + after;
             }
             OwLog(line);
@@ -268,13 +268,13 @@ namespace Ts3Fixes
         // Overwatch's own alarm path, counted; with overwatchspreadverify the inventory repairs left before and after it.
         static void OwTheirs()
         {
-            PatchCounters()[137]++;
+            PatchCounters()[166]++;
             bool verify = sOwSpreadReady && ShortcutOn("overwatchspreadverify");
             int before = verify ? OwPending() : 0;
             OverwatchSpreadHook.TimerOrig();
             if (!verify) return;
             int after = OwPending();
-            PatchCounters()[135] = after;
+            PatchCounters()[164] = after;
             OwLog("Overwatch's own pass: verify: pending before " + before + ", after " + after);
         }
 
@@ -315,7 +315,7 @@ namespace Ts3Fixes
                 }
                 else if (mode == OverwatchSpreadCore.Mode.Upstream)
                 {
-                    PatchCounters()[136] = -1;
+                    PatchCounters()[165] = -1;
                     OwLog("upstream spreading found (faked), ours off");
                 }
                 OwTheirs();

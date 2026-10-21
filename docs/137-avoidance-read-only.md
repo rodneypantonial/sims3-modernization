@@ -1,6 +1,6 @@
 # 137. Avoidance steering read-only (`[AvoidRO]`, key `0x846D21`)
 
-Design only, 2026-10-21: static work on `game-copy/bin/TS3W.exe` (Steam 1.67), no build, no game run. Sources: Ghidra headless (`DecompileTo`, `CallerTree`, `StoreScan` on a project copy), capstone 5 over the exe, the docs/82 vtable table, `native/ts3native/steerro.cpp` (S2). Tags as in AGENTS.md; ledger rows in docs/51 §192.
+Design 2026-10-21, **built offline the same day (§11; counters v77 (built as v74, moved at the 0.36.12 merge), ts3native 0.36.12; no game run yet)**. Design pass: static work on `game-copy/bin/TS3W.exe` (Steam 1.67), no build, no game run. Sources: Ghidra headless (`DecompileTo`, `CallerTree`, `StoreScan` on a project copy), capstone 5 over the exe, the docs/82 vtable table, `native/ts3native/steerro.cpp` (S2). Tags as in AGENTS.md; ledger rows in docs/51 §192.
 
 ## 1. Why now
 
@@ -107,7 +107,7 @@ Two more armed stubs, same mechanism and arming as S2 0.18.0 (`TwGo<i>`, `g_twGo
 
 Queue jobs (not added here): `bp-avro-shadow` (S2 Mode 1 as in `bp-wr-steerro`, AvoidRO `Mode=0 Shadow=1`, BP 10 min; daytime is fine: correctness only), then `bp-avro-ab` on a clean night: in-load A/B with `--ab avoidro` 2-min slices and S2 on in both halves, read with `node tools/harness/wait-ab.ts` (keys `0x846D21`, `0x85B50C`, and where the wait goes next) and `hitch-attr-report.ts`; IP after BP.
 
-## 6. Counters (reserve ts3native **v74**, docs/registry.md; v73 went to the docs/134 freeze fix)
+## 6. Counters (reserve ts3native **v77**, docs/registry.md; v73 went to the docs/134 freeze fix, v74-v76 to design U, M1Retry and design G at the 0.36.11 merge)
 
 | Field | Meaning |
 |---|---|
@@ -154,3 +154,40 @@ Queue jobs (not added here): `bp-avro-shadow` (S2 Mode 1 as in `bp-wr-steerro`, 
 ## 10. Effort
 
 Wall-clock for Claude with agents: **~5-8 h** build and offline proof (`avoidro.cpp` reusing steerro internals plus the `SrQuery` flag parameter ~2-3 h; selftest ~1 h; steerro-test J/K/L and the emu cases ~1.5-2.5 h; docs/68, registry, agent.js, profile-world offsets ~0.5 h), then **2 game runs**: one daytime shadow (`bp-avro-shadow`, ~15 min job) and one clean-night in-load A/B (`bp-avro-ab`, ~15 min job; IP after).
+
+## 11. As built (2026-10-21, `native/ts3native/avoidro.cpp`, counters v77; v74 on its branch)
+
+Offline only: no game run, no queue run. ts3native version is set at merge. Ledger rows: docs/51 §196.
+
+**What is built** (default off, `[AvoidRO] Enabled=0`):
+
+| Piece | As designed (§4)? | Notes |
+|---|---|---|
+| A-entry detour `0x846B70`, A-site rel32 at `0x846D1C` -> `AvSite`, B-entry detour `0x85B470` | yes | install order T-AV, A-site, A, B; every byte checked first (both prologues, `0x85FF30`, `0x81D090`, the `E8` and its target) |
+| Clone A: phase 1 unlocked, phase 2 under QL shared (try only) with S2's protocol | yes | `AvLocked` = OrLocked's protocol plus the T-AV active/epoch pair; the query is `SrQuery(..., mode1 = true)` |
+| Consumer A | yes, plus | an answer with id 0 is treated as a miss (the original stops its footprint loop and then runs the Sim scan, the same path) [verified `0x846F1D`]; the cache is checked only when slot `+0xB8` is `0x80E8A0` (the `0xBFB320` class stores floats at `+0x38`, I-94-203) |
+| Miss = the game's body with the site skipped | yes | `t_avMiss` 1 (counted in `avSiteSkip`) or 2 (shadow, not counted); cleared after the body in every case |
+| Clone B | **corrected** | B calls `0x62EF30` (GetOrInsert) whenever the query found a lot and its wm has a lot at the raw point: a miss there inserts (§2 said "never uses it": true for the result, not for the side effect) [verified `0x85B536..0x85B579`]. So B needs `SrEntry(contains = false)` to hit, else the game's call (`avFbLotMiss`) |
+| Phase 1 dirty check | **added** | `0x8468C0` (goal level) runs its own `World_LotLookup` on `[0x11ECBC4]` [verified `0x8468FB`], so the dirty-index check comes before it |
+| No routing world | not in §4 | the original goes straight to its Sim scan without a lock: the hook calls the game's code and counts nothing |
+| T-AV | **changed** | two C wrappers (count, call the trampoline, leave) instead of `TwGo` counting stubs: no `RgPush` frame and no new routegate release kind. `0x81D090` thiscall(src) `ret 4`, `0x85FF30` cdecl(3 args), no register input but `ecx` [verified]. Counted off the sim thread while armed, a job runs, or a clone is open; a clone drops on an active one or a moved epoch |
+| Shadow A | **changed** | instead of walking the locomotion list (§5), a clone miss runs the game's body once more with the site skipped (`t_avMiss = 2`) and compares with the first call: exact, on the game's own Sim scan, which stores nothing outside its stack [verified store scan, §2 step 6] |
+| Shadow query level | yes | `0x82EDB0` mode 1 radius 0 into our vector vs the clone's set (A and B); set equal / other order / differ |
+| Counters | v77 (built as v74 at +0x3174, moved after v76 at the 0.36.12 merge: avReady +0x31EC .. avSimWriteInRo +0x325C) | `avFb[8]` pin moved = a tripwire drop with `steerPinMoved` moved; `avFb[9]` job end = disarmed at or during the clone |
+
+**Offline gates (all pass)**
+
+| Gate | Where | Result |
+|---|---|---|
+| G-AV1 bytes | steerro-test AV | prologues of `0x846B70`, `0x85B470`, `0x85FF30`, `0x81D090`; the `E8` at `0x846D1C` to `0x82EDB0`; 12 call edges of A (incl. `0x8468C0`, `0x829470`, `0x953690`, `0x85AAA0`, `0x81C970`, `0x81C930`, `0x62EF30`, `0xAAC090`) and 4 of B; QueryPoint's mode byte -> visitor bytes `0x667493..0x6674A3` |
+| G-AV2 mode-1 point walk | steerro-test AV | the game's `0x82EDB0` with mode 1 vs `SrQuery(mode1)`: 1600 of 1600 equal per seed (radius 0 in 1/4, 0.2-6 otherwise; 567-622 footprints, 30-46 walks holding a child footprint), 0 fallbacks |
+| G-AV3 RouteFollow_A | steerro-test AV | the game's `0x846B70` (its own query, consumer, `0x62EF30`, `0x80E8A0`, Sim scan on an empty agent list; `0x8468C0` and `0x829470` faked) vs `AvRunA`: 1600 of 1600 equal per seed (131-155 footprint ids, 26-44 of them via no goal lot, 0-3 from a child; the rest none -> Sim scan); paths with and without options lists, ignore lists, agent NULL / posture words |
+| G-AV4 RouteFollow_B | steerro-test AV | the game's `0x85B470` vs `AvRunB`: 1538-1541 of 1600 equal (50-59 answer 1), the rest `SR_FB_LOTMISS` (lot 2 not in the table: the game inserts) |
+| G-AV5 hooks on the image | steerro-test AV | A-site + both detours: per case the hooked call during a job equals the trampoline call without one (30-44 hits, 356-370 misses with `avSiteSkip == avTakenMiss`, 384-386 B answers per 400); shadow 800 runs, 0 mismatches of any kind; QL held by a "worker": 50 of 50 calls fall back to the game's code with the same answer |
+| G-AV6 dispatch and counters | selftest `TestAvoidRO` | every gate (off, not owner, no job, job callback, `+0x918` owner, gate frame, broken, QL busy, disarmed = job end, no world), consumer rules (type `0x14`, ignore list, both option lists, NULL options, agent NULL / 8 -> `0x100`, no goal lot = first survivor, 1 and 3 levels, invalid cache at level 0 / 2, cache changed during the test, unknown `+0xB8`), B types `0xC`/`0xD`/`0x17`, B lot miss, A-site flag 0 / 1 / 2, a body that never reaches the site, T-AV counted only off the sim thread while armed (epoch and active), shadow equal / skewed id / game hit vs clone miss / Sim-scan answer / query order / query set; v74 layout asserts |
+| Seeds | steerro-test | 400 cases seeds 1, 2, 8 and 3000 cases seeds 1-4 pass (`steerro-test ok`). At 400 cases seeds 3-7 stop at the same assertion in this build as in the main checkout's binary (K8's reach line for 3 and 4, section A's id-count threshold for 5, a K8 `assert(false)` for 6 and 7), all outside AV, whose gates pass on 3, 4, 6, 7 before that; children draw from their own generator and the AV section restores `g_seed`, so every older section sees the worlds it saw before |
+| Repo checks | | `build.cmd` (`/W4 /WX`, selftest ok); `node tools/hook-sites.ts --check` lists every new address in docs/68 (the 6 missing are older); `node tools/check-docs-code.ts` ok; `node tools/harness/queue.ts --self-check` ok; `--dry-run` of `queues/avoidro.json` parses |
+
+Not done from §7: the emulator spec `tools/emu/specs/ro_point_visitor.py` (G-AV2 compares the game's own query on the mapped image instead, which is the stronger check).
+
+**Queue** `tools/harness/queues/avoidro.json` (not run): `bp-avoidro-shadow` (S2 Mode 1 Shadow 1, AvoidRO Mode 0 Shadow 1, BP 10 min; correctness, daytime is fine; also the live check of S2's child-footprint whitelist, docs/84 §3.6), then `bp-wr-steer-avoid` (S2 on in both halves, `--ab avoidro`, off-first) and `bp-wr-steer-avoid-onfirst` (same, `abFirst: "on"`: slices on,off,off,on), per docs/136 §5. `profile-world.ts` got `--ab-first on|off` and `queue.ts` `profile.abFirst` for that. The asi path `game-copy/ts3native.asi.avoidro` is to be parked at merge.

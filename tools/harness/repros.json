@@ -5030,6 +5030,127 @@
     "expect": "With S2 on (Mode 1, Shadow 1): steerCalls and steerTaken > 0, both shadow mismatch counters 0, no crash, no stuck Sim. steerTaken 0 with steerCalls > 0 = no job held the lock during the walks or every check fell back (read steerFb*): inconclusive, rerun. Off slices of --ab: steerTaken stays 0"
   },
   {
+    "id": "avoid-crowd",
+    "bug": "none (feature check): [AvoidRO] (docs/137) answers the avoidance obstruction check RouteFollow_A 0x846B70 (key 0x846D21) and RouteFollow_B 0x85B470 from a read-only clone while route jobs run; needs Sims ending their walks near each other and near objects (the check runs only near a path end)",
+    "fix": "ts3native (version set at merge, counters v74) [AvoidRO] Enabled=1 Mode=1 (Shadow=1: with no job running, the game's call then the clone, compared); needs [RouteGate] Enforce=1, [RouteAsync] and the S2 writer set; run with [SteerRO] Enabled=1 Mode=1 so the wait reaches 0x846D21; A/B in one load with --ab avoidro (or --ab avoidshadow)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (offline only, 2026-10-21): never run. Same crowd as steer-crowd (10 spawned Sims, 6 townies and the active Sim sent to Hogan's Deep-Fried Diner at ultra speed): arrivals at a crowded lot run the avoidance check near their path ends while other Sims' route jobs run. Counters are deltas over watch.minutes (av* from counters v74)",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "background route plans (jobs running while the crowd steers)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Johnny Jones",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Paul Hogue",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Lilly-Bo Chique",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Marie Desmarais",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wayne Bumble",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 312.4,
+          "z": 1496.7
+        },
+        "waitS": 90,
+        "note": "active Sim joins the crowd at the diner; arrivals steer round each other"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "native",
+      "minutes": 3,
+      "checks": [
+        {
+          "name": "avShadowMismatch",
+          "equals": 0
+        },
+        {
+          "name": "avShadowMismatchB",
+          "equals": 0
+        },
+        {
+          "name": "avShadowQueryMismatch",
+          "equals": 0
+        },
+        {
+          "name": "avSimWriteInRo",
+          "equals": 0
+        },
+        {
+          "name": "avSiteSkip",
+          "equalsName": "avTakenMiss"
+        }
+      ]
+    },
+    "expect": "With S2 and AvoidRO on (Mode 1, Shadow 1): avTakenHit + avTakenMiss > 0 (answers during jobs), avSiteSkip = avTakenMiss, avShadowRuns > 0 with avShadowMismatch, avShadowMismatchB and avShadowQueryMismatch 0, avSimWriteInRo 0, no crash, no stuck Sim. avTaken* 0 with avShadowRuns > 0 = no job ran during the arrivals: inconclusive, rerun. Off slices of --ab avoidro: avTakenHit and avTakenMiss stay 0"
+  },
+  {
     "id": "lot-front-door-burst",
     "bug": "none (feature check): design L1 read-only lot front door (docs/84 §4) answers the front-door lookup (LotRouting_FrontDoorPortal 0x631800, Lot.GetFrontDoor) without the +0x918 wait while a route job runs; needs many Sims sent to one lot's front door at once",
     "fix": "ts3native 0.14.0 [LotFrontDoorRO] Enabled=1 Mode=1 (Shadow=1: with no job running, the game's call then the clone, compared); needs [RouteGate] Enforce=1 and [RouteAsync]; A/B in one load with --ab lotfdro (or --ab lotfdshadow)",
@@ -7457,7 +7578,7 @@
     "bug": "none (probe coverage): docs/117 §2.13, a stroller walk with a toddler (stroller path type, follower routing)",
     "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-19): never run. make_sim adds a random toddler to the household of the lot the active Sim stands on (the active home at save load; household cap 8). The stroller is the first catalog product named *stroller* (Generations), owner lot home, in the Sim's inventory or placed. stroll queues Stroller.GoOnStrollSocial with that stroller (the public variant, no Sim picker): a walk to a lot 0..360 m away for about 2 Sim hours. A baby instead of a toddler lies on the floor when made (Pregnancy has the mother hold it), so toddler",
+    "note": "UNVERIFIED (static only, 2026-10-19): never run. make_sim adds a random toddler to the household of the lot the active Sim stands on (the active home at save load; household cap 8). The stroller is the Generations strollerSimple (EP4 product key; strollerDeluxe, then catalog products named *stroller*, as fallbacks; the old StrollerCheap name is the script class and never resolved: 2026-10-18 and 2026-10-20 runs failed own_vehicle), owner lot home, in the Sim's inventory or placed. stroll queues Stroller.GoOnStrollSocial with that stroller (the public variant, no Sim picker): a walk to a lot 0..360 m away for about 2 Sim hours. A baby instead of a toddler lies on the floor when made (Pregnancy has the mother hold it), so toddler",
     "steps": [
       {
         "cmd": "make_sim",
@@ -7901,6 +8022,238 @@
       }
     ],
     "expect": "no crash in FutureWorld; a crash at 0x6A81D6 (or 0x6A7CF0 / 0x6A7FF0 / 0x6A80E0 / 0x6A86F0 / 0x6A88B0) = repeat; compare with the portal trip"
+  },
+  {
+    "id": "stuck-check-3am",
+    "bug": "the game's 3 AM stuck check (LotManager.RunStuckCheckHelper) plans up to 10 routes per Sim that has not moved, inside a world-alarm callback: sync plans up to 483 ms in play (freeze-fix-ab 2026-10-20, script stack Route.PlanToPoint < RunStuckCheckHelper.RunOrig), or with [RouteAsync] FallbackAsync=1 the world lot task sleeping inside the alarm",
+    "fix": "ts3fixes stuckcheckasync (FewerPlans.cs, docs/134 §8): the check runs in our own task, one Sim per tick, its plans foreign-task async plans",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. No agent action forces the check; this jumps the clock across 3:00 so the game's own venue cleanup alarm (LotManager.CleanUpLotsAndInventories, kVenueCleanupTime 3) fires and arms one RunStuckCheckHelper alarm per actor, 20-60 sim-minutes later [verified, decompiled]. test_env hour uses SimClock.AddOneHour; that due alarms then fire at once is [inferred] (rare-fullmoon-werewolf note). A save already between 3:00 and 4:00 does not cross 3:00: pick another hour. Only Sims that have not moved by their alarm get plans (most are asleep in bed: stuckcheckbusy would skip those, keep it off here).",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock 4:xx, the 3 AM cleanup alarm has fired"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 240,
+        "note": "wait for the 20-60 sim-minute stuck-check alarms"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "stuckcheckasync_queued / _run / _dropped / _maxdepth / _maxwait_simsec (0 with the switch off)"
+      }
+    ],
+    "expect": "no crash; ts3native.log sync plan lines whose script stack has RunStuckCheckHelper.RunOrig: with the switch off the stack ends in the alarm (Lot.Simulate), with it on in Ts3Fixes.Fixes.StuckCheckDrain and none over LogFallbackMs unless refused (reason other than Foreign/NoStart); stuckcheckasync_run > 0, _dropped small"
+  },
+  {
+    "id": "replan-buildbuy-crowd",
+    "bug": "docs/141 §4 #2 and #4: the door/elevator route action (PortalRouteThroughAction.ForceReplan) replans synchronously inside callbacks, and build/buy exit replans every Sim in one loop",
+    "fix": "ts3fixes replandefer (door/elevator replans through the Sim's own ReplanRouteInterruptAction) and replanspread (OnBuildBuyExit / OnRoutingDataChanged replayed 4 routing Sims a tick); docs/141 §6",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. 20 spawned Sims plus the household walk onto the home lot (through its doors), three build/buy enter/exit cycles while they route, then a far-lot wave and one more cycle. The switches come from the queue job (profile.fixesOn / fixesOff). Read the patches step: replandefer_deferred / _kept_sync, replanspread_held / _replayed / _exceptions (exceptions must be 0); ts3native sync plan lines with reason and script stack (LogFallbackStack=16) right after each exit",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 6,
+        "note": "wave 1: everyone onto the active home lot, through its doors"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 8,
+        "note": "build mode 1 while the crowd routes (enter pauses the sim)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "exit 1: ExitBuildBuyMode -> OnBuildBuyExit for every Sim (replanspread holds these back, 4 routing Sims a tick); Sims in a doorway replan (replandefer)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 6
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 8,
+        "note": "build mode 2 while the crowd routes (enter pauses the sim)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "exit 2: ExitBuildBuyMode -> OnBuildBuyExit for every Sim (replanspread holds these back, 4 routing Sims a tick); Sims in a doorway replan (replandefer)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 6
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 8,
+        "note": "build mode 3 while the crowd routes (enter pauses the sim)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "exit 3: ExitBuildBuyMode -> OnBuildBuyExit for every Sim (replanspread holds these back, 4 routing Sims a tick); Sims in a doorway replan (replandefer)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 6,
+        "note": "one far lot: long routes being followed at the exit"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 8,
+        "note": "build mode 4 while the crowd routes (enter pauses the sim)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "exit 4: ExitBuildBuyMode -> OnBuildBuyExit for every Sim (replanspread holds these back, 4 routing Sims a tick); Sims in a doorway replan (replandefer)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "replandefer_* / replanspread_* counters"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ],
+    "expect": "off arm: replanspread_held 0, replandefer_deferred 0. On arm: replanspread_held > 0 at every exit, replanspread_replayed = held minus destroyed, replanspread_exceptions 0, replandefer_deferred > 0 when a Sim was in a doorway at an exit; Sims stop and reroute as in the off arm (no stuck Sims, no new route failures); fewer and shorter IC Replan sync lines (QueueFull, Active) after each exit"
+  },
+  {
+    "id": "candidate-loops",
+    "bug": "docs/141 §4 #1/#3/#5: route plans in candidate loops on the sim thread: a reset's safe-spot search near the front door (IsPointInLotSafelyRoutable per placement cell, 345/456 ms stalls), LotManager.GetFarthestLot with routing (a world plan per record lot), Lot.GetRoutableIndoorPositions (a plan per fire position until each room has one)",
+    "fix": "ts3fixes CandidateLoops.cs (docs/141 §7): safespotcap (EA's own IsPointSafelyRoutable limit 5 per call), farthestsorted (farthest lot planned first, same answer, cap 3, sim-day cache), indoorcap (a room given up after 4 failed plans); all default off",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. No game event is waited for: the probe Ts3Fixes.Fixes.CandidateLoopProbe runs the three loops once for the selected Sim (front door of its home lot, farthest lot from where it stands with routing, indoor positions of its home lot), synchronously in the agent call, and returns ms and results per loop. Switch-neutral: compare a run with the switches off against one with them on (repro.ts run candidate-loops --set safespotcap=true,..., or queue candidate-loop-ab.json via profile.fixesOn).",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CandidateLoopProbe"
+        },
+        "waitS": 2,
+        "note": "frontdoor ok/ms, farthest lot id/ms, indoor count/ms; the farthest lot id must match between the off and on runs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CandidateLoopProbe"
+        },
+        "waitS": 2,
+        "note": "again: with farthestsorted on, farthest answered from the sim-day cache (farthest_cache 1)"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "safespotcap_calls / _limited, farthest_calls / _plans / _cache / _capped, indoorcap_calls / _plans / _rooms_given_up"
+      }
+    ],
+    "expect": "no crash; same farthest lot id off and on; frontdoor true in both (on: the game's own mailbox fallback when safespotcap_limited > 0); indoor count on <= off (fewer only when indoorcap_rooms_given_up > 0); on: farthest_plans <= the unroutable lots farther than the answer + 1, farthest_cache 1; off: every candidate-loop counter 0"
   },
   {
     "id": "bp-overwatch-spread-inventory",
