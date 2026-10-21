@@ -1,0 +1,476 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.ActorSystems;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.PetSystems;
+using Sims3.Gameplay.Skills;
+using Sims3.Gameplay.Socializing;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+
+namespace Ts3Fixes
+{
+    // EA's own one-tick maintenance alarms, spread over many ticks with the same results (docs/147). Each switch is off by
+    // default and swaps one alarm callback; off = the game's own method runs unchanged.
+    //   easpreadlots (kEaSpreadLots): the 3 AM venue cleanup LotManager.CleanUpLotsAndInventories; the same per-lot and per-Sim
+    //     steps in our task, a few lots or 2 ms per tick. It fires in the same tick as NRaas Overwatch's nightly alarm.
+    //   easpreadpets (kEaSpreadPets): the pet pool alarm PetPoolManager.AlarmCallBack runs unchanged, but inside our task. EA's
+    //     pet builder already sleeps between its CAS steps when it may (GeneticsPet.SleepIfPossible); an alarm may not, so
+    //     today the whole build lands in one tick.
+    //   easpreaddecay (kEaSpreadDecay): the midnight relationship decay (SocialComponent.RelationshipDecay -> DecayAll); the same
+    //     per-pair step, a slice of Sims per tick, one step per pair per day (DailyPass), drops at the end as in DecayAll.
+    // Verify switches easpreadlotsverify / easpreaddecayverify log a census before and after either path. Trigger: EaSpreadNow.
+    // Counters [177-196] (registry): lots 177-183, pets 184-188, decay 189-196.
+    public static partial class Fixes
+    {
+        static MethodInfo sStuckInit;                       // LotManager.RunStuckCheckHelper.Init(Sim), internal
+        static FieldInfo sGenieRel, sZeroSince, sRomance;   // Relationship.mIsGenieWishRelationship / mWhenStartedBeingZero / RomanceVisibilityState
+        static MethodInfo sDecayAway, sDecayVisibility;     // Relationship.CanRelationshipDecayAway(), RomanceVisibilityState.DecayVisibility()
+        static MethodInfo sCreatePet;                       // PetPoolManager.CreatePetByType(PetPoolType), for the build-only trigger
+        static ObjectGuid sLotTask = ObjectGuid.InvalidObjectGuid, sPetTask = ObjectGuid.InvalidObjectGuid, sDecayTask = ObjectGuid.InvalidObjectGuid;
+        static StopWatch sEaWatch;
+
+        static void ApplyEaSpread()
+        {
+            const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public, inst = BindingFlags.Instance | BindingFlags.NonPublic;
+            Type helper = typeof(LotManager).GetNestedType("RunStuckCheckHelper", BindingFlags.NonPublic);
+            sStuckInit = helper == null ? null : helper.GetMethod("Init", st, null, new Type[] { typeof(Sim) }, null);
+            if (sStuckInit == null) AppliedLog().Add("easpreadlots: RunStuckCheckHelper.Init not found, off");
+            else Patch(typeof(LotManager), "CleanUpLotsAndInventories", Type.EmptyTypes, typeof(LotCleanupHook), "CleanHook", "CleanOrig");
+
+            Patch(typeof(PetPoolManager), "AlarmCallBack", Type.EmptyTypes, typeof(PetPoolHook), "AlarmHook", "AlarmOrig");
+            sCreatePet = typeof(PetPoolManager).GetMethod("CreatePetByType", st, null, new Type[] { typeof(PetPoolType) }, null);
+
+            sGenieRel = typeof(Relationship).GetField("mIsGenieWishRelationship", inst);
+            sZeroSince = typeof(Relationship).GetField("mWhenStartedBeingZero", inst);
+            sRomance = typeof(Relationship).GetField("RomanceVisibilityState", inst);
+            sDecayAway = typeof(Relationship).GetMethod("CanRelationshipDecayAway", inst, null, Type.EmptyTypes, null);
+            sDecayVisibility = typeof(RomanceVisibilityState).GetMethod("DecayVisibility", inst, null, Type.EmptyTypes, null);
+            if (sGenieRel == null || sZeroSince == null || sZeroSince.FieldType != typeof(DateAndTime) || sRomance == null || sDecayAway == null || sDecayVisibility == null)
+                AppliedLog().Add("easpreaddecay: Relationship members differ from the Steam build, off");
+            else Patch(typeof(SocialComponent), "RelationshipDecay", Type.EmptyTypes, typeof(DecayHook), "RunHook", "RunOrig");
+        }
+
+        static void EaLog(string line)
+        {
+            List<object> log = AppDomain.CurrentDomain.GetData("ts3fixes.easpread") as List<object>;
+            if (log == null) { log = new List<object>(); AppDomain.CurrentDomain.SetData("ts3fixes.easpread", log); }
+            if (log.Count >= 200) log.RemoveAt(0);
+            log.Add("simmin " + SimClock.ElapsedTime(TimeUnit.Minutes).ToString("0") + " " + line);
+        }
+
+        static bool TaskAlive(ObjectGuid task) { return task.IsValid && Simulator.GetTask(task) != null; }
+
+        static bool WorldGone() { return GameStates.IsWorldShuttingDown || !GameStates.IsInWorld(); }
+
+        static StopWatch EaWatch()
+        {
+            if (sEaWatch == null) sEaWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds);
+            return sEaWatch;
+        }
+
+        // Runs the pass a slice per tick. False when the world went away meanwhile (the rest is dropped).
+        static bool RunSliced<T>(SlicedPass<T> pass, Action<T> work, int maxItems, ref int ticks, ref long maxUs)
+        {
+            StopWatch w = EaWatch();
+            while (true)
+            {
+                w.Restart();
+                pass.RunSlice(work, maxItems, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); });
+                long us = w.GetElapsedTime();
+                if (us > maxUs) maxUs = us;
+                if (pass.Done) return true;
+                Simulator.Sleep(0);
+                ticks++;
+                if (WorldGone()) return false;
+            }
+        }
+
+        // ---- 3 AM venue cleanup -------------------------------------------------------------------------------------------
+
+        // What EA's cleanup does with a lot: 0 clean up (with repairs off the world lot) and empty the household fridge,
+        // 1 clean up only (virtual residential slots), 2 change season only. Same tests, same order as the game.
+        static int LotKind(Lot lot, Sim active)
+        {
+            if ((!lot.CanSimTreatAsHome(active) && !lot.IsControllable) || lot.IsBaseCampLotType) return 0;
+            return lot.HasVirtualResidentialSlots ? 1 : 2;
+        }
+
+        // n: [0..2] lots per kind, [3] velvet ropes reset, [4] NPCs seeded, [5] stuck checks armed, [6] steps that threw.
+        static void LotStep(Lot lot, Sim active, int[] n)
+        {
+            if (lot.HasBeenDestroyed) return;
+            try
+            {
+                int kind = LotKind(lot, active);
+                n[kind]++;
+                if (kind == 2) lot.MagicallyChangeSeason();
+                else
+                {
+                    lot.MagicallyCleanUp(!lot.IsWorldLot);
+                    Household h = lot.Household;
+                    if (kind == 0 && h != null && h.SharedFridgeInventory != null && h.SharedFridgeInventory.Inventory != null)
+                        h.SharedFridgeInventory.Inventory.DestroyItems(false);
+                }
+                if (!Bartending.IsBarVenue(lot))
+                    foreach (IVelvetRopes ropes in lot.GetObjects<IVelvetRopes>()) { ropes.NightlyCleanUp(); n[3]++; }
+            }
+            catch (Exception) { n[6]++; }
+        }
+
+        static void ActorStep(Sim actor, int[] n)
+        {
+            if (actor.HasBeenDestroyed) return;
+            try
+            {
+                if (!actor.IsSelectable)
+                {
+                    actor.SeedNpcInventoryIfNeeded();
+                    actor.GrantVampireFruitToNpcVampires();
+                    n[4]++;
+                }
+                sStuckInit.Invoke(null, new object[] { actor });
+                n[5]++;
+            }
+            catch (Exception) { n[6]++; }
+        }
+
+        static List<Lot> AllLots()
+        {
+            List<Lot> lots = new List<Lot>();
+            foreach (Lot lot in LotManager.AllLots) lots.Add(lot);
+            return lots;
+        }
+
+        // Verify census: objects the cleanup would still clean (not in use) on the lots it cleans.
+        static int LotsToClean()
+        {
+            Sim active = Sim.ActiveActor;
+            int n = 0;
+            foreach (Lot lot in AllLots())
+            {
+                if (lot.HasBeenDestroyed || LotKind(lot, active) == 2) continue;
+                foreach (GameObject o in lot.FindAllObjectsToClean()) if (!o.InUse) n++;
+            }
+            return n;
+        }
+
+        static string LotCounts(int[] n)
+        {
+            return "cleaned " + n[0] + ", virtual-slot lots " + n[1] + ", season only " + n[2] + ", velvet ropes " + n[3]
+                + ", NPCs seeded " + n[4] + ", stuck checks armed " + n[5] + ", failed steps " + n[6];
+        }
+
+        static void LotCleanupTask(Sim active, int before)
+        {
+            int[] c = PatchCounters(), n = new int[7];
+            int ticks = 1;
+            long maxUs = 0;
+            SlicedPass<Lot> lots = new SlicedPass<Lot>(AllLots());
+            bool whole = RunSliced(lots, delegate(Lot lot) { LotStep(lot, active, n); }, EaSpreadCore.kMaxLots, ref ticks, ref maxUs);
+            if (whole)
+            {
+                Simulator.Sleep(0);
+                ticks++;
+                whole = !WorldGone();
+            }
+            if (whole)
+            {
+                SlicedPass<Sim> actors = new SlicedPass<Sim>(new List<Sim>(LotManager.Actors));
+                whole = RunSliced(actors, delegate(Sim s) { ActorStep(s, n); }, EaSpreadCore.kMaxActors, ref ticks, ref maxUs);
+            }
+            if (!whole) { c[183]++; EaLog("venue cleanup stopped: world gone"); return; }
+            MetaAutonomyManager.DecideTodaysHotSpotsAndDeadZones();
+            c[177]++;
+            c[178] += lots.Count;
+            c[179] += n[5];
+            c[180] += ticks;
+            if (maxUs > c[181]) c[181] = (int)maxUs;
+            string line = "venue cleanup (ours): " + LotCounts(n) + "; " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms";
+            if (before >= 0) { c[182] = LotsToClean(); line += "; verify: to clean before " + before + ", after " + c[182]; }
+            EaLog(line);
+        }
+
+        public static class LotCleanupHook
+        {
+            public static void CleanHook()
+            {
+                bool verify = ShortcutOn("easpreadlotsverify");
+                if (ShortcutOn("easpreadlots") && !TaskAlive(sLotTask))
+                {
+                    Sim active = Sim.ActiveActor; // EA reads it once, when the alarm fires
+                    int before = verify ? LotsToClean() : -1;
+                    sLotTask = Simulator.AddObject(new OneShotFunctionTask(delegate { LotCleanupTask(active, before); }));
+                    return;
+                }
+                if (!verify) { CleanOrig(); return; }
+                int[] n = new int[7];
+                Sim a = Sim.ActiveActor;
+                foreach (Lot lot in AllLots()) n[LotKind(lot, a)]++;
+                int b = LotsToClean();
+                CleanOrig();
+                PatchCounters()[182] = LotsToClean();
+                EaLog("venue cleanup (game's): lots per kind: cleaned " + n[0] + ", virtual-slot lots " + n[1] + ", season only " + n[2]
+                    + ", Sims " + LotManager.Actors.Count + "; verify: to clean before " + b + ", after " + PatchCounters()[182]);
+            }
+            public static void CleanOrig() { } // receives LotManager.CleanUpLotsAndInventories' original header
+        }
+
+        // ---- pet pool alarm -----------------------------------------------------------------------------------------------
+
+        static int PetsInPools()
+        {
+            int n = 0;
+            foreach (PetPoolType t in Enum.GetValues(typeof(PetPoolType)))
+            {
+                PetPool pool;
+                if (PetPoolManager.TryGetPetPool(t, out pool, true) && pool != null) n += pool.GetPoolSize();
+            }
+            return n;
+        }
+
+        // Runs body in our task (EA's own sleeps between the CAS steps then yield), counted. A second alarm while the
+        // first build still runs takes the game's own path.
+        static void PetTask(Job body, string what)
+        {
+            int[] c = PatchCounters();
+            c[184]++;
+            sPetTask = Simulator.AddObject(new OneShotFunctionTask(delegate
+            {
+                int before = PetsInPools();
+                long t0 = Simulator.TicksElapsed();
+                try { body(); }
+                catch (Exception e) { EaLog(what + " (ours) failed: " + e.Message); }
+                int ticks = (int)(Simulator.TicksElapsed() - t0) + 1, made = PetsInPools() - before;
+                c[185] += Math.Max(0, made);
+                c[186] += ticks;
+                if (ticks > c[187]) c[187] = ticks;
+                EaLog(what + " (ours): pets in pools " + before + " -> " + (before + made) + ", " + ticks + " ticks");
+            }));
+        }
+
+        public static class PetPoolHook
+        {
+            public static void AlarmHook()
+            {
+                if (ShortcutOn("easpreadpets"))
+                {
+                    if (!TaskAlive(sPetTask)) { PetTask(AlarmOrig, "pet pool alarm"); return; }
+                    PatchCounters()[188]++;
+                }
+                int before = PetsInPools();
+                AlarmOrig();
+                EaLog("pet pool alarm (game's): pets in pools " + before + " -> " + PetsInPools());
+            }
+            public static void AlarmOrig() { } // receives PetPoolManager.AlarmCallBack's original header
+        }
+
+        // Build-only trigger for full pools: one stray cat through the pool's own creator, then thrown away.
+        static void BuildTestPet()
+        {
+            SimDescription pet = sCreatePet == null ? null : sCreatePet.Invoke(null, new object[] { PetPoolType.StrayCat }) as SimDescription;
+            EaLog("test pet built: " + (pet != null));
+            if (pet != null) pet.Dispose();
+        }
+
+        // ---- midnight relationship decay ----------------------------------------------------------------------------------
+
+        static readonly DailyPass<SimDescription> sDecay = new DailyPass<SimDescription>();
+        static readonly List<Relationship> sDecayDrops = new List<Relationship>();
+        static int[] sDecayDay = new int[3];  // this pass: pairs stepped, pairs dropped, Sims that threw
+        static int sDecayBefore = -1;
+
+        static bool SuperFriendly(SimDescription sim)
+        {
+            Charisma skill = sim.SkillManager.GetSkill<Charisma>(SkillNames.Charisma);
+            return skill != null && skill.IsSuperFriendly();
+        }
+
+        // The game's per-pair decay for every pair this Sim owns (lower id), as in Relationship.DecayAll; drops are kept for
+        // the end of the pass. Time checks use the alarm time "at", so a later slice decides as the alarm tick would have;
+        // the relationships themselves are read when the Sim's turn comes.
+        static void DecayKey(SimDescription key, DateAndTime at)
+        {
+            Dictionary<SimDescription, Relationship> pairs;
+            if (!Relationship.sAllRelationships.TryGetValue(key, out pairs)) return; // gone since the alarm
+            try
+            {
+                bool decayFriends = !SuperFriendly(key);
+                if (key.TraitManager.HasElement(TraitNames.LongDistanceFriend)) return;
+                foreach (SimDescription other in new List<SimDescription>(pairs.Keys))
+                {
+                    if (!EaSpreadCore.OwnsPair(key.SimDescriptionId, other.SimDescriptionId)) continue;
+                    Relationship r;
+                    if (!pairs.TryGetValue(other, out r)) continue;
+                    DecayPair(r, other, decayFriends, at);
+                }
+            }
+            catch (Exception) { sDecayDay[2]++; }
+        }
+
+        static void DecayPair(Relationship r, SimDescription other, bool decayFriends, DateAndTime at)
+        {
+            if (r.SimDescriptionA.Household == r.SimDescriptionB.Household || r.SimDescriptionA.Genealogy.IsBloodRelated(r.SimDescriptionB.Genealogy))
+                Relationship.LearnInfoAboutEachOther(r);
+            if ((bool)sGenieRel.GetValue(r) || other.TraitManager.HasElement(TraitNames.LongDistanceFriend) || other.IsEnrolledInBoardingSchool()) return;
+            object romance = sRomance.GetValue(r);
+            if (romance != null) sDecayVisibility.Invoke(romance, null);
+            if (SimClock.ElapsedTime(TimeUnit.Hours, r.LTR.WhenStateStarted, at) < SocialComponent.MinHoursToHoldRelationshipState) return;
+            LTRData ltr = LTRData.Get(r.LTR.CurrentLTR);
+            if (ltr.IsFriendly && (!decayFriends || SuperFriendly(other))) return;
+            STCData stc = STCData.Get(r.STC.CurrentSTC);
+            float scale = 1f;
+            bool npcA = r.SimDescriptionA.CreatedSim == null || r.SimDescriptionA.CreatedSim.IsNPC;
+            bool npcB = r.SimDescriptionB.CreatedSim == null || r.SimDescriptionB.CreatedSim.IsNPC;
+            if (npcA && npcB) scale = SocialComponent.NPCRelationshipDecayMultiplier;
+            sDecayDay[0]++;
+            if (r.LTR.Liking > 0f)
+            {
+                float was = r.LTR.Liking;
+                r.LTR.UpdateLiking((stc.LTRDecayFromAbove + ltr.LTRDecayFromAbove) * scale);
+                if (r.LTR.Liking < 0f) r.LTR.SetLiking(0f);
+                sZeroSince.SetValue(r, new DateAndTime(0L));
+                float friend = LTRData.Get(Sims3.UI.Controller.LongTermRelationshipTypes.Friend).Liking;
+                if (!r.IsPetRel && r.LTR.Liking < friend && was >= friend)
+                    r.LTR.AddInteractionBit(LongTermRelationship.InteractionBits.DistantFriends);
+            }
+            else if (r.LTR.Liking < 0f)
+            {
+                r.LTR.UpdateLiking((stc.LTRDecayFromBelow + ltr.LTRDecayFromBelow) * scale);
+                if (r.LTR.Liking > 0f) r.LTR.SetLiking(0f);
+                sZeroSince.SetValue(r, new DateAndTime(0L));
+            }
+            r.STC.DecayCurrentCommodityValue(SocialComponent.kSTCDecayRateMultiplier);
+            if (!(Math.Abs(r.LTR.Liking) < 1E-05f) || !(bool)sDecayAway.Invoke(r, null)) return;
+            DateAndTime zeroSince = (DateAndTime)sZeroSince.GetValue(r);
+            if (zeroSince.Ticks == 0) { sZeroSince.SetValue(r, at); return; }
+            if (SimClock.ElapsedTime(TimeUnit.Days, zeroSince, at) >= SocialComponent.NumDaysAfterWhichZeroRelationshipIsDropped) sDecayDrops.Add(r);
+        }
+
+        // End of a pass: the drops DecayAll makes after its loop, then counters and the log line.
+        static void DecayEnd()
+        {
+            int[] c = PatchCounters();
+            foreach (Relationship r in sDecayDrops)
+            {
+                Dictionary<SimDescription, Relationship> pairs;
+                if (Relationship.sAllRelationships.TryGetValue(r.SimDescriptionA, out pairs)) pairs.Remove(r.SimDescriptionB);
+                if (Relationship.sAllRelationships.TryGetValue(r.SimDescriptionB, out pairs)) pairs.Remove(r.SimDescriptionA);
+            }
+            sDecayDay[1] = sDecayDrops.Count;
+            sDecayDrops.Clear();
+            c[189]++;
+            c[191] += sDecayDay[0];
+            c[192] += sDecayDay[1];
+            c[196] += sDecayDay[2];
+            string line = "relationship decay (ours): pairs stepped " + sDecayDay[0] + ", dropped " + sDecayDay[1] + ", Sims that threw " + sDecayDay[2];
+            if (sDecayBefore >= 0) line += "; verify: " + DecayCensus("before", sDecayBefore);
+            EaLog(line);
+            sDecayDay = new int[3];
+        }
+
+        // Verify census: relationships stored (each pair counted under both Sims, as the game stores them).
+        static int Relationships()
+        {
+            int n = 0;
+            foreach (Dictionary<SimDescription, Relationship> pairs in Relationship.sAllRelationships.Values) n += pairs.Count;
+            return n;
+        }
+
+        static string DecayCensus(string label, int before)
+        {
+            int nonZero = 0, above = 0;
+            double sum = 0;
+            foreach (KeyValuePair<SimDescription, Dictionary<SimDescription, Relationship>> kv in Relationship.sAllRelationships)
+                foreach (KeyValuePair<SimDescription, Relationship> p in kv.Value)
+                {
+                    if (!EaSpreadCore.OwnsPair(kv.Key.SimDescriptionId, p.Key.SimDescriptionId)) continue;
+                    float l = p.Value.LTR.Liking;
+                    if (Math.Abs(l) >= 1E-05f) nonZero++;
+                    if (l > 0f) above++;
+                    sum += Math.Abs(l);
+                }
+            return "relationships " + label + " " + before + ", after " + Relationships() + "; pairs with liking " + nonZero + " (" + above
+                + " above 0), sum |liking| " + sum.ToString("0.0");
+        }
+
+        static void DecayTask()
+        {
+            int[] c = PatchCounters();
+            int ticks = 1;
+            long maxUs = 0;
+            StopWatch w = EaWatch();
+            while (true)
+            {
+                w.Restart();
+                bool done = sDecay.Slice(EaSpreadCore.kMaxDecayKeys, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); });
+                long us = w.GetElapsedTime();
+                if (us > maxUs) maxUs = us;
+                if (done) break;
+                Simulator.Sleep(0);
+                ticks++;
+                if (WorldGone()) { sDecay.Abandon(); EaLog("relationship decay stopped: world gone"); return; }
+            }
+            c[193] += ticks;
+            if (maxUs > c[194]) c[194] = (int)maxUs;
+            EaLog("relationship decay (ours): " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms");
+        }
+
+        public static class DecayHook
+        {
+            public static void RunHook()
+            {
+                bool verify = ShortcutOn("easpreaddecayverify");
+                if (!ShortcutOn("easpreaddecay"))
+                {
+                    if (sDecay.Running && TaskAlive(sDecayTask)) { sDecay.Finish(); PatchCounters()[195]++; } // switched off mid-pass
+                    int before = verify ? Relationships() : -1;
+                    RunOrig();
+                    if (verify) EaLog("relationship decay (game's): verify: " + DecayCensus("before", before));
+                    return;
+                }
+                int[] c = PatchCounters();
+                if (!TaskAlive(sDecayTask)) { sDecay.Abandon(); sDecayDrops.Clear(); sDecayDay = new int[3]; } // left over from an unloaded world
+                DateAndTime at = SimClock.CurrentTime();
+                if (sDecay.Begin(new List<SimDescription>(Relationship.sAllRelationships.Keys), delegate(SimDescription key) { DecayKey(key, at); }, DecayEnd)) c[195]++;
+                sDecayBefore = verify ? Relationships() : -1;
+                c[190] += Relationship.sAllRelationships.Count;
+                if (!TaskAlive(sDecayTask)) sDecayTask = Simulator.AddObject(new OneShotFunctionTask(DecayTask));
+            }
+            public static void RunOrig() { } // receives SocialComponent.RelationshipDecay's original header
+        }
+
+        // ---- trigger --------------------------------------------------------------------------------------------------------
+
+        // Agent trigger (repros.json bp-easpread-*): runs one job now, from a one-minute alarm like the game's own, through
+        // the path the switches pick. "lots", "pets" (the real pool alarm; nothing when every pool is full), "petbuild" (one
+        // stray cat built and thrown away, same path rule as "pets"), "decay".
+        public static string EaSpreadNow(string job)
+        {
+            AlarmTimerCallback run;
+            switch (job)
+            {
+                case "lots": run = LotCleanupHook.CleanHook; break;
+                case "pets": run = PetPoolHook.AlarmHook; break;
+                case "decay": run = DecayHook.RunHook; break;
+                case "petbuild":
+                    run = delegate
+                    {
+                        if (ShortcutOn("easpreadpets")) PetTask(BuildTestPet, "test pet");
+                        else { long t0 = Simulator.TicksElapsed(); BuildTestPet(); EaLog("test pet (game's path): " + (Simulator.TicksElapsed() - t0 + 1) + " ticks"); }
+                    };
+                    break;
+                default: return "unknown job " + job + " (lots, pets, petbuild, decay)";
+            }
+            AlarmManager.Global.AddAlarm(1f, TimeUnit.Minutes, run, "Ts3Fixes.EaSpreadNow", AlarmType.NeverPersisted, null);
+            return job + " in 1 sim-minute";
+        }
+    }
+}
