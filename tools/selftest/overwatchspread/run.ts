@@ -11,5 +11,5 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'overwatchspread-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
-  join(import.meta.dirname, 'OverwatchSpreadTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'OverwatchSpreadCore.cs')], { stdio: 'inherit' });
+  join(import.meta.dirname, 'OverwatchSpreadTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'OverwatchSpreadCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'EaSpreadCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });

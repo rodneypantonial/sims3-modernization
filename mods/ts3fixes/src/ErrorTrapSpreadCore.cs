@@ -10,11 +10,14 @@ namespace Ts3Fixes
         // (docs/data/upstream/nraas-errortrap-spread-scan.patch). Present = their spreading wins, ours stays off.
         public const string MarkerField = "SpreadScanVersion";
 
-        public const int kSliceUs = 2000;  // inventory pass: sleep one tick after this much work
+        public const int kSliceUs = 2000;          // inventory pass: sleep one tick after this much work...
+        public const int kMaxItemsPerSlice = 128;  // ...or once the inventories checked this tick hold this many items
 
         // Only looks for the field: reading it would run ErrorTrap's static constructor before the game does.
         public static bool HasMarker(Type errorTrap) { return OverwatchSpreadCore.HasMarker(errorTrap, MarkerField); }
 
-        public static bool SliceFull(long elapsedUs) { return elapsedUs >= kSliceUs; }
+        // The budget counts inventory items, not inventories. ErrorTrap's own check runs one inventory whole, so an inventory
+        // bigger than the budget is still one tick (upstream work, docs/146 §2.1).
+        public static bool SliceFull(int items, long elapsedUs) { return items >= kMaxItemsPerSlice || elapsedUs >= kSliceUs; }
     }
 }

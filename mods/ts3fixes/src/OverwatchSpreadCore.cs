@@ -12,8 +12,7 @@ namespace Ts3Fixes
         public const string MarkerField = "StaggeredCleanupVersion";
 
         public const int kGapMinutes = 10;   // sim-minutes between two cleanup types (same default as the upstream patch)
-        public const int kSliceUs = 2000;    // inventory pass: sleep one tick after this much work...
-        public const int kMaxPerSlice = 25;  // ...or after this many inventories, whichever comes first
+        public const int kMaxItemsPerSlice = 128; // inventory pass: a tick ends after this many inventory items or EaSpreadCore.kSliceUs
 
         public enum Mode { Theirs, Ours, Upstream }
 
@@ -36,6 +35,5 @@ namespace Ts3Fixes
 
         public static float SlotMinutes(int index, int gapMinutes) { return index * (float)gapMinutes; }
 
-        public static bool SliceFull(int inventories, long elapsedUs) { return inventories >= kMaxPerSlice || elapsedUs >= kSliceUs; }
     }
 }

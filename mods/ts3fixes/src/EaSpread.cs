@@ -7,6 +7,11 @@ using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Careers;
+using Sims3.Gameplay.Controllers;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.ObjectComponents;
+using Sims3.Gameplay.Objects;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.PetSystems;
@@ -33,6 +38,8 @@ namespace Ts3Fixes
         static MethodInfo sStuckInit;                       // LotManager.RunStuckCheckHelper.Init(Sim), internal
         static FieldInfo sGenieRel, sZeroSince, sRomance;   // Relationship.mIsGenieWishRelationship / mWhenStartedBeingZero / RomanceVisibilityState
         static MethodInfo sDecayAway, sDecayVisibility;     // Relationship.CanRelationshipDecayAway(), RomanceVisibilityState.DecayVisibility()
+        static MethodInfo sChangeSeason;                    // Lot.ChangeSeason(), the season timer callback (private)
+        static FieldInfo sSeasonTimer;                      // Lot.mGoHomeForSeasonChangeTimer (private)
         static MethodInfo sCreatePet;                       // PetPoolManager.CreatePetByType(PetPoolType), for the build-only trigger
         static FieldInfo sPoolAlarm;                        // PetPoolManager.sPoolAlarm, the pool's one alarm handle
         static ObjectGuid sLotTask = ObjectGuid.InvalidObjectGuid, sPetTask = ObjectGuid.InvalidObjectGuid, sDecayTask = ObjectGuid.InvalidObjectGuid;
@@ -43,7 +50,10 @@ namespace Ts3Fixes
             const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public, inst = BindingFlags.Instance | BindingFlags.NonPublic;
             Type helper = typeof(LotManager).GetNestedType("RunStuckCheckHelper", BindingFlags.NonPublic);
             sStuckInit = helper == null ? null : helper.GetMethod("Init", st, null, new Type[] { typeof(Sim) }, null);
-            if (sStuckInit == null) AppliedLog().Add("easpreadlots: RunStuckCheckHelper.Init not found, off");
+            sChangeSeason = typeof(Lot).GetMethod("ChangeSeason", inst, null, Type.EmptyTypes, null);
+            sSeasonTimer = typeof(Lot).GetField("mGoHomeForSeasonChangeTimer", inst);
+            if (sStuckInit == null || sChangeSeason == null || sSeasonTimer == null || sSeasonTimer.FieldType != typeof(AlarmHandle))
+                AppliedLog().Add("easpreadlots: RunStuckCheckHelper.Init or the lot season timer not found, off");
             else Patch(typeof(LotManager), "CleanUpLotsAndInventories", Type.EmptyTypes, typeof(LotCleanupHook), "CleanHook", "CleanOrig");
 
             Patch(typeof(PetPoolManager), "AlarmCallBack", Type.EmptyTypes, typeof(PetPoolHook), "AlarmHook", "AlarmOrig");
@@ -96,6 +106,28 @@ namespace Ts3Fixes
             }
         }
 
+        // Runs every owner's units (built at its turn) a slice per tick: kMaxLotUnits units or kSliceUs, resuming mid-owner.
+        // False when the world went away meanwhile. n[6] counts units that threw.
+        static bool RunUnits<K>(List<K> owners, PartnersOf<K, Job> unitsOf, int maxUnits, int[] n, ref int ticks, ref long maxUs, ref int mostUnits)
+        {
+            DailyPairPass<K, Job> pass = new DailyPairPass<K, Job>();
+            pass.Begin(owners, unitsOf, delegate(K owner, Job unit) { try { unit(); } catch (Exception) { n[6]++; } return true; }, delegate { });
+            StopWatch w = EaWatch();
+            while (true)
+            {
+                w.Restart();
+                int units;
+                bool done = pass.Slice(maxUnits, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); }, out units);
+                long us = w.GetElapsedTime();
+                if (us > maxUs) maxUs = us;
+                if (units > mostUnits) mostUnits = units;
+                if (done) return true;
+                Simulator.Sleep(0);
+                ticks++;
+                if (WorldGone()) { pass.Abandon(); return false; }
+            }
+        }
+
         // ---- 3 AM venue cleanup -------------------------------------------------------------------------------------------
 
         // What EA's cleanup does with a lot: 0 clean up (with repairs off the world lot) and empty the household fridge,
@@ -107,25 +139,133 @@ namespace Ts3Fixes
         }
 
         // n: [0..2] lots per kind, [3] velvet ropes reset, [4] NPCs seeded, [5] stuck checks armed, [6] steps that threw.
-        static void LotStep(Lot lot, Sim active, int[] n)
+        // A lot's work as units, built at its turn: the game's per-lot step with Lot.MagicallyCleanUp opened up into
+        // per-object units (AddCleanUpUnits), so a lot with many objects continues in the next tick.
+        static List<Job> LotUnits(Lot lot, Sim active, int[] n)
         {
-            if (lot.HasBeenDestroyed) return;
-            try
+            List<Job> u = new List<Job>();
+            if (lot.HasBeenDestroyed) return u;
+            int kind = LotKind(lot, active);
+            n[kind]++;
+            if (kind == 2) u.Add(delegate { lot.MagicallyChangeSeason(); });
+            else
             {
-                int kind = LotKind(lot, active);
-                n[kind]++;
-                if (kind == 2) lot.MagicallyChangeSeason();
-                else
-                {
-                    lot.MagicallyCleanUp(!lot.IsWorldLot);
-                    Household h = lot.Household;
-                    if (kind == 0 && h != null && h.SharedFridgeInventory != null && h.SharedFridgeInventory.Inventory != null)
-                        h.SharedFridgeInventory.Inventory.DestroyItems(false);
-                }
+                AddCleanUpUnits(u, lot, !lot.IsWorldLot);
+                if (kind == 0)
+                    u.Add(delegate
+                    {
+                        Household h = lot.Household;
+                        if (h != null && h.SharedFridgeInventory != null && h.SharedFridgeInventory.Inventory != null) h.SharedFridgeInventory.Inventory.DestroyItems(false);
+                    });
+            }
+            u.Add(delegate
+            {
                 if (!Bartending.IsBarVenue(lot))
                     foreach (IVelvetRopes ropes in lot.GetObjects<IVelvetRopes>()) { ropes.NightlyCleanUp(); n[3]++; }
+            });
+            return u;
+        }
+
+        // Lot.MagicallyCleanUp(repair) as units, the same steps in the same order: the objects to clean are found (one unit
+        // per lot object, as the game's predicate query) and then cleaned one by one (an object destroyed meanwhile is
+        // skipped); puddles and burnt tiles; unconscious cat prey; repairs (one unit per object); the season kick. A lot
+        // with active jobs is left alone, as the game does. The object list is read at the lot's turn, where the game reads it.
+        static void AddCleanUpUnits(List<Job> u, Lot lot, bool repair)
+        {
+            GameObject[] objects = lot.GetObjects<GameObject>();
+            bool skip = false, home = false, junkyard = false, repairHome = false;
+            u.Add(delegate
+            {
+                Household.CleanupHighlightedDiveLotDictionary();
+                skip = Occupation.DoesLotHaveAnyActiveJobs(lot);
+                home = lot.CanSimTreatAsHome(Sim.ActiveActor);
+            });
+            EaSpreadCore.AddFindThenAct<GameObject>(u, objects,
+                delegate(GameObject o) { return !skip && Lot.DoesObjectNeedCleaning(o); },
+                delegate(GameObject o) { if (!skip) CleanObject(o); },
+                delegate(GameObject o) { return !o.HasBeenDestroyed; });
+            u.Add(delegate
+            {
+                if (skip) return;
+                lot.FireManager.RestoreObjects();
+                Lot current = lot.LotCurrent;
+                foreach (LotLocation l in World.GetPuddles(current.LotId, LotLocation.Invalid))
+                    if ((!home || lot.LotLocationIsPublicResidential(l)) && (lot.TombRoomManager == null || !lot.TombRoomManager.IsObjectInATombRoom(l)))
+                        PuddleManager.RemovePuddle(current.LotId, l);
+                foreach (LotLocation l in World.GetBurntTiles(current.LotId, LotLocation.Invalid))
+                    if ((!home || lot.LotLocationIsPublicResidential(l)) && (lot.TombRoomManager == null || !lot.TombRoomManager.IsObjectInATombRoom(l)))
+                        World.SetBurnt(lot.LotId, l, false);
+                foreach (ICatPrey prey in Sims3.Gameplay.Queries.GetObjects<ICatPrey>(current))
+                    if (prey.IsUnconscious) prey.Destroy();
+            });
+            if (repair)
+            {
+                u.Add(delegate { junkyard = lot.IsJunkyardLot; repairHome = lot.CanSimTreatAsHome(Sim.ActiveActor); });
+                foreach (GameObject o in objects)
+                {
+                    GameObject obj = o;
+                    u.Add(delegate { if (!skip && !obj.HasBeenDestroyed) RepairObject(obj, junkyard, repairHome); });
+                }
             }
-            catch (Exception) { n[6]++; }
+            u.Add(delegate { if (!skip) SeasonKick(lot); });
+        }
+
+        // The game's per-object body of the magic clean-up.
+        static void CleanObject(GameObject item)
+        {
+            if (item.InUse) return;
+            if (item.IsCleanable) item.Cleanable.ForceClean();
+            ISnackBowl bowl = item as ISnackBowl;
+            if (bowl != null) bowl.Refill();
+            IThrowAwayable trash = item as IThrowAwayable;
+            if (trash != null) trash.ThrowAwayImmediately();
+            Book book = item as Book;
+            if (book != null)
+            {
+                if (book.MyShelf != null) { if (!book.InInventory) book.MyShelf.Inventory.TryToAdd(book); }
+                else
+                {
+                    Lot owner = book.GetOwnerLot();
+                    if (owner != null && owner.LotId == Sim.ActiveActor.LotHome.LotId) Sim.ActiveActor.Household.SharedFamilyInventory.Inventory.TryToAdd(book);
+                    else book.FadeOut(false, true);
+                }
+            }
+            if (item is IDestroyOnMagicalCleanup) item.FadeOut(false, true);
+        }
+
+        // The game's per-object body of Lot.RepairAllObjects.
+        static void RepairObject(GameObject o, bool junkyard, bool home)
+        {
+            if (o.InUse || !o.InWorld || (junkyard && o.IsOutside) || (home && !o.IsInPublicResidentialRoom && !o.IsInHiddenResidentialRoom)) return;
+            if (o.Charred)
+            {
+                o.Charred = false;
+                if (o is Windows) RepairableComponent.CreateReplaceObject(o);
+            }
+            RepairableComponent r = o.Repairable;
+            if (r != null && r.Broken) r.ForceRepaired(null);
+        }
+
+        // The end of the magic clean-up: a lot whose seasonal marker needs a kick changes season by the lot's own timer
+        // (an hour for a community lot with Sims on it, sent home first; else a minute). Private timer field and callback.
+        static void SeasonKick(Lot lot)
+        {
+            SeasonalLotMarker[] markers = lot.GetObjects<SeasonalLotMarker>();
+            if (markers.Length <= 0 || !markers[0].IsKickNeeded()) return;
+            if (lot.IsCommunityLot && lot.GetAllActors().Count > 0)
+            {
+                foreach (Sim sim in lot.GetAllActors()) Sim.MakeSimGoHome(sim, true, new InteractionPriority(InteractionPriorityLevel.High));
+                SeasonTimer(lot, 1f, TimeUnit.Hours, "timer to give sims chance to leave lot for season change");
+            }
+            else SeasonTimer(lot, 1f, TimeUnit.Minutes, "timer just to make it yieldable");
+        }
+
+        static void SeasonTimer(Lot lot, float time, TimeUnit unit, string name)
+        {
+            AlarmTimerCallback change = (AlarmTimerCallback)Delegate.CreateDelegate(typeof(AlarmTimerCallback), lot, sChangeSeason);
+            AlarmHandle h = lot.AlarmManager.AddAlarm(time, unit, change, name, AlarmType.DeleteOnReset, lot);
+            sSeasonTimer.SetValue(lot, h);
+            lot.AlarmManager.AlarmWillYield(h);
         }
 
         static void ActorStep(Sim actor, int[] n)
@@ -176,8 +316,9 @@ namespace Ts3Fixes
             int[] c = PatchCounters(), n = new int[7];
             int ticks = 1;
             long maxUs = 0;
-            SlicedPass<Lot> lots = new SlicedPass<Lot>(AllLots());
-            bool whole = RunSliced(lots, delegate(Lot lot) { LotStep(lot, active, n); }, EaSpreadCore.kMaxLots, ref ticks, ref maxUs);
+            List<Lot> lotList = AllLots();
+            int maxUnits = 0;
+            bool whole = RunUnits(lotList, delegate(Lot lot) { return LotUnits(lot, active, n); }, EaSpreadCore.kMaxLotUnits, n, ref ticks, ref maxUs, ref maxUnits);
             if (whole)
             {
                 Simulator.Sleep(0);
@@ -192,11 +333,12 @@ namespace Ts3Fixes
             if (!whole) { c[183]++; EaLog("venue cleanup stopped: world gone"); return; }
             MetaAutonomyManager.DecideTodaysHotSpotsAndDeadZones();
             c[177]++;
-            c[178] += lots.Count;
+            c[178] += lotList.Count;
+            if (maxUnits > c[209]) c[209] = maxUnits;
             c[179] += n[5];
             c[180] += ticks;
             if (maxUs > c[181]) c[181] = (int)maxUs;
-            string line = "venue cleanup (ours): " + LotCounts(n) + "; " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms";
+            string line = "venue cleanup (ours): " + LotCounts(n) + "; " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms, most units in a tick " + maxUnits;
             if (before >= 0) { c[182] = LotsToClean(); line += "; verify: to clean before " + before + ", after " + c[182]; }
             EaLog(line);
         }
@@ -297,10 +439,10 @@ namespace Ts3Fixes
 
         // ---- midnight relationship decay ----------------------------------------------------------------------------------
 
-        static readonly DailyPass<SimDescription> sDecay = new DailyPass<SimDescription>();
+        static readonly DailyPairPass<SimDescription, SimDescription> sDecay = new DailyPairPass<SimDescription, SimDescription>();
         static readonly List<Relationship> sDecayDrops = new List<Relationship>();
-        static int[] sDecayDay = new int[3];  // this pass: pairs stepped, pairs dropped, Sims that threw
-        static int sDecayBefore = -1;
+        static int[] sDecayDay = new int[3];  // this pass: pairs stepped, pairs dropped, steps that threw
+        static int sDecayBefore = -1, sDecayDue = -1;  // verify: relationships stored and drops due when the pass began
 
         static bool SuperFriendly(SimDescription sim)
         {
@@ -308,38 +450,81 @@ namespace Ts3Fixes
             return skill != null && skill.IsSuperFriendly();
         }
 
-        // The game's per-pair decay for every pair this Sim owns (lower id), as in Relationship.DecayAll; drops are kept for
-        // the end of the pass. Time checks use the alarm time "at", so a later slice decides as the alarm tick would have;
-        // the relationships themselves are read when the Sim's turn comes.
-        static void DecayKey(SimDescription key, DateAndTime at)
+        static bool sDecayFriends; // the current Sim is not a super-friendly charisma master (read at its turn, as DecayAll)
+
+        // The current Sim's partners at its turn, as DecayAll reads them; none for a Sim gone since the alarm or a
+        // long-distance friend (DecayAll skips those whole).
+        static List<SimDescription> DecayPartners(SimDescription key)
         {
             Dictionary<SimDescription, Relationship> pairs;
-            if (!Relationship.sAllRelationships.TryGetValue(key, out pairs)) return; // gone since the alarm
             try
             {
-                bool decayFriends = !SuperFriendly(key);
-                if (key.TraitManager.HasElement(TraitNames.LongDistanceFriend)) return;
-                foreach (SimDescription other in new List<SimDescription>(pairs.Keys))
-                {
-                    if (!EaSpreadCore.OwnsPair(key.SimDescriptionId, other.SimDescriptionId)) continue;
-                    Relationship r;
-                    if (!pairs.TryGetValue(other, out r)) continue;
-                    DecayPair(r, other, decayFriends, at);
-                }
+                if (!Relationship.sAllRelationships.TryGetValue(key, out pairs) || key.TraitManager.HasElement(TraitNames.LongDistanceFriend)) return null;
+                sDecayFriends = !SuperFriendly(key);
+                return new List<SimDescription>(pairs.Keys);
             }
+            catch (Exception) { sDecayDay[2]++; return null; }
+        }
+
+        // The game's per-pair decay for one pair this Sim owns (lower id), as in Relationship.DecayAll; drops are kept for
+        // the end of the pass. Time checks use the alarm time "at", so a later slice decides as the alarm tick would have.
+        // A partner removed or a Sim destroyed since the list was read is skipped.
+        static bool DecayStep(SimDescription key, SimDescription other, DateAndTime at)
+        {
+            Dictionary<SimDescription, Relationship> pairs;
+            Relationship r;
+            if (!EaSpreadCore.OwnsPair(key.SimDescriptionId, other.SimDescriptionId)
+                || !Relationship.sAllRelationships.TryGetValue(key, out pairs) || !pairs.TryGetValue(other, out r)) return false;
+            try { DecayPair(r, other, sDecayFriends, at); }
             catch (Exception) { sDecayDay[2]++; }
+            return true;
+        }
+
+        // DecayAll's skips before any liking change: genie-wish pairs, long-distance friends, boarding-school students.
+        static bool DecayExcluded(Relationship r, SimDescription other)
+        {
+            return (bool)sGenieRel.GetValue(r) || other.TraitManager.HasElement(TraitNames.LongDistanceFriend) || other.IsEnrolledInBoardingSchool();
+        }
+
+        // ...and after the romance visibility step: a state younger than the hold time, friends of a super-friendly Sim.
+        static bool DecayHeld(Relationship r, SimDescription other, bool decayFriends, DateAndTime at)
+        {
+            if (SimClock.ElapsedTime(TimeUnit.Hours, r.LTR.WhenStateStarted, at) < SocialComponent.MinHoursToHoldRelationshipState) return true;
+            return LTRData.Get(r.LTR.CurrentLTR).IsFriendly && (!decayFriends || SuperFriendly(other));
+        }
+
+        // A pair already at 0 liking stays at 0 in the step, so whether DecayAll drops it is known before the pass.
+        static bool DropDue(Relationship r, DateAndTime at)
+        {
+            if (!(Math.Abs(r.LTR.Liking) < 1E-05f) || !(bool)sDecayAway.Invoke(r, null)) return false;
+            DateAndTime zeroSince = (DateAndTime)sZeroSince.GetValue(r);
+            return zeroSince.Ticks != 0 && SimClock.ElapsedTime(TimeUnit.Days, zeroSince, at) >= SocialComponent.NumDaysAfterWhichZeroRelationshipIsDropped;
+        }
+
+        // Verify: the relationships DecayAll's rules drop in a pass starting now (both paths log it, so they compare in one run).
+        static int DropsDue(DateAndTime at)
+        {
+            int n = 0;
+            foreach (KeyValuePair<SimDescription, Dictionary<SimDescription, Relationship>> kv in Relationship.sAllRelationships)
+            {
+                if (kv.Key.TraitManager.HasElement(TraitNames.LongDistanceFriend)) continue;
+                bool decayFriends = !SuperFriendly(kv.Key);
+                foreach (KeyValuePair<SimDescription, Relationship> p in kv.Value)
+                    if (EaSpreadCore.OwnsPair(kv.Key.SimDescriptionId, p.Key.SimDescriptionId) && !DecayExcluded(p.Value, p.Key)
+                        && !DecayHeld(p.Value, p.Key, decayFriends, at) && DropDue(p.Value, at)) n++;
+            }
+            return n;
         }
 
         static void DecayPair(Relationship r, SimDescription other, bool decayFriends, DateAndTime at)
         {
             if (r.SimDescriptionA.Household == r.SimDescriptionB.Household || r.SimDescriptionA.Genealogy.IsBloodRelated(r.SimDescriptionB.Genealogy))
                 Relationship.LearnInfoAboutEachOther(r);
-            if ((bool)sGenieRel.GetValue(r) || other.TraitManager.HasElement(TraitNames.LongDistanceFriend) || other.IsEnrolledInBoardingSchool()) return;
+            if (DecayExcluded(r, other)) return;
             object romance = sRomance.GetValue(r);
             if (romance != null) sDecayVisibility.Invoke(romance, null);
-            if (SimClock.ElapsedTime(TimeUnit.Hours, r.LTR.WhenStateStarted, at) < SocialComponent.MinHoursToHoldRelationshipState) return;
+            if (DecayHeld(r, other, decayFriends, at)) return;
             LTRData ltr = LTRData.Get(r.LTR.CurrentLTR);
-            if (ltr.IsFriendly && (!decayFriends || SuperFriendly(other))) return;
             STCData stc = STCData.Get(r.STC.CurrentSTC);
             float scale = 1f;
             bool npcA = r.SimDescriptionA.CreatedSim == null || r.SimDescriptionA.CreatedSim.IsNPC;
@@ -385,8 +570,8 @@ namespace Ts3Fixes
             c[191] += sDecayDay[0];
             c[192] += sDecayDay[1];
             c[196] += sDecayDay[2];
-            string line = "relationship decay (ours): pairs stepped " + sDecayDay[0] + ", dropped " + sDecayDay[1] + ", Sims that threw " + sDecayDay[2];
-            if (sDecayBefore >= 0) line += "; verify: " + DecayCensus("before", sDecayBefore);
+            string line = "relationship decay (ours): pairs stepped " + sDecayDay[0] + ", dropped " + sDecayDay[1] + ", steps that threw " + sDecayDay[2];
+            if (sDecayBefore >= 0) line += "; verify: drops due at start " + sDecayDue + "; " + DecayCensus("before", sDecayBefore);
             EaLog(line);
             sDecayDay = new int[3];
         }
@@ -419,15 +604,17 @@ namespace Ts3Fixes
         static void DecayTask()
         {
             int[] c = PatchCounters();
-            int ticks = 1;
+            int ticks = 1, maxPairs = 0;
             long maxUs = 0;
             StopWatch w = EaWatch();
             while (true)
             {
                 w.Restart();
-                bool done = sDecay.Slice(EaSpreadCore.kMaxDecayKeys, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); });
+                int stepped;
+                bool done = sDecay.Slice(EaSpreadCore.kMaxDecayPairs, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); }, out stepped);
                 long us = w.GetElapsedTime();
                 if (us > maxUs) maxUs = us;
+                if (stepped > maxPairs) maxPairs = stepped;
                 if (done) break;
                 Simulator.Sleep(0);
                 ticks++;
@@ -435,7 +622,8 @@ namespace Ts3Fixes
             }
             c[193] += ticks;
             if (maxUs > c[194]) c[194] = (int)maxUs;
-            EaLog("relationship decay (ours): " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms");
+            if (maxPairs > c[208]) c[208] = maxPairs;
+            EaLog("relationship decay (ours): " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms, most pairs in a tick " + maxPairs);
         }
 
         public static class DecayHook
@@ -446,16 +634,18 @@ namespace Ts3Fixes
                 if (!ShortcutOn("easpreaddecay"))
                 {
                     if (sDecay.Running && TaskAlive(sDecayTask)) { sDecay.Finish(); PatchCounters()[195]++; } // switched off mid-pass
-                    int before = verify ? Relationships() : -1;
+                    int before = verify ? Relationships() : -1, due = verify ? DropsDue(SimClock.CurrentTime()) : -1;
                     RunOrig();
-                    if (verify) EaLog("relationship decay (game's): verify: " + DecayCensus("before", before));
+                    if (verify) EaLog("relationship decay (game's): verify: drops due at start " + due + "; " + DecayCensus("before", before));
                     return;
                 }
                 int[] c = PatchCounters();
                 if (!TaskAlive(sDecayTask)) { sDecay.Abandon(); sDecayDrops.Clear(); sDecayDay = new int[3]; } // left over from an unloaded world
                 DateAndTime at = SimClock.CurrentTime();
-                if (sDecay.Begin(new List<SimDescription>(Relationship.sAllRelationships.Keys), delegate(SimDescription key) { DecayKey(key, at); }, DecayEnd)) c[195]++;
+                if (sDecay.Begin(new List<SimDescription>(Relationship.sAllRelationships.Keys), DecayPartners,
+                    delegate(SimDescription key, SimDescription other) { return DecayStep(key, other, at); }, DecayEnd)) c[195]++;
                 sDecayBefore = verify ? Relationships() : -1;
+                sDecayDue = verify ? DropsDue(at) : -1;
                 c[190] += Relationship.sAllRelationships.Count;
                 if (!TaskAlive(sDecayTask)) sDecayTask = Simulator.AddObject(new OneShotFunctionTask(DecayTask));
             }
