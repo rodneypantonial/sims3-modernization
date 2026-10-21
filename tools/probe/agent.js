@@ -1355,6 +1355,16 @@ rpc.exports = {
       if (c.readS32() >= 78) f.push('eoMode', 'eoReady', 'eoReqs', 'eoAs', 'eoAsFail', 'eoAsMs', 'eoAsMaxUs', 'eoProv', 'eoProvMs',
         ...n('eoProvWhy', 3), 'eoWrong', 'eoReachMax', 'eoLabelBuilds', 'eoLabelUs', 'eoSlow', 'eoSlowMs', 'eoSlowAsMs',
         'eoSlowProvMs', 'eoSlowSaved');
+      // v79 ([UnseenProbe], docs/143, unseen.cpp): class 0 visible, 1 unseen, 2 outside an agent update / unknown; kind 0 Sim,
+      // 1 other. unAgents_<class>_<kind>, unAcq_<class>_<0 steering, 1 avoidance, 2 other>, unWaitN_<class>_<0 steering,
+      // 1 avoidance, 2 footprint, 3 other>, unPlan_<0 other route, 1 car-only>_<class>. Report: tools/harness/unseen-report.ts
+      if (c.readS32() >= 79) f.push('unReady', 'unPasses', 'unCamFail', 'unSkipped', 'unFlips', ...n('unAgents', 4, 2),
+        ...n('unAgentUs', 4, 2), ...n('unAgentMaxUs', 2), ...n('unAcq', 9, 3), ...n('unWaitN', 12, 4), ...n('unWaitUs', 12, 4),
+        ...n('unFp', 3), ...n('unFpUs', 3), ...n('unPlan', 6, 3), ...n('unPlanUs', 6, 3), 'unReachX10', ...n('unEaOff', 2),
+        // v79 [UnseenThrottle] (docs/143 §6): utMode is the `--ab unseenthrottle` switch; utWhy_<i> = why a call ran (unseen.cpp
+        // UTW_*: off, no agent, visible, EA byte, state, linked, viewer, no viewers, after, turn, near goal, portal, path)
+        'utMode', 'utReady', 'utEvery', 'utCalls', 'utRun', 'utSkipped', ...n('utWhy', 13), 'utPathUs', 'utViewerPushes', 'utViewers',
+        'utViewerBad');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

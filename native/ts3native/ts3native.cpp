@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.12"
+#define TS3NATIVE_VERSION "0.36.13"
 
 typedef unsigned char u8;
 
@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3245 int32 (v78; v77 AvoidRO before v78, no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3337 int32 (v79; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1269,8 +1269,45 @@ struct Ts3nCounters {
     LONG eoSlowAsMs;                 // +0x32A8, world A* time inside them
     LONG eoSlowProvMs;               // +0x32AC, provable A* time inside them
     LONG eoSlowSaved;                // +0x32B0, slow requests the proofs alone would bring under LogMs
+    // v79 (docs/143, unseen.cpp, [UnseenProbe]; built as v78 at +0x3174 on its branch, moved after v78
+    // early-out at the 0.36.13 merge): sim-thread locomotion work by agent class. Classes: 0 visible, 1 unseen,
+    // 2 outside an agent update / not classified. Kinds: 0 Sim, 1 other (cars, boats).
+    LONG unReady;                    // +0x32B4, bit 0 agent call site, 1 footprint (own detour or via design U's stub), 2 plan split, 3 keyed +0x918 ([RouteGate])
+    LONG unPasses;                   // +0x32B8, locomotion passes seen (camera read once per pass)
+    LONG unCamFail;                  // +0x32BC, camera reads that failed (that pass's agents count as visible)
+    LONG unSkipped;                  // +0x32C0, agent updates not classified (no owner / transform, fault): not split
+    LONG unFlips;                    // +0x32C4, an agent's class changed since its last update
+    LONG unAgents[2][2];             // +0x32C8, agent updates [class 0-1][kind]
+    LONG unAgentUs[2][2];            // +0x32D8, their time (Locomotion_UpdateAgent 0x957210, whole call)
+    LONG unAgentMaxUs[2];            // +0x32E8, longest single update by class
+    LONG unAcq[3][3];                // +0x32F0, first +0x918 acquires on the sim [class 0-2][steering 0x85FE10, avoidance 0x846D21, other]
+    LONG unWaitN[3][4];              // +0x3314, keyed sim waits for the route job [class][steering, avoidance, footprint 0x833593, other]
+    LONG unWaitUs[3][4];             // +0x3344
+    LONG unFp[3];                    // +0x3374, UpdateSimFootprint 0x833560 calls on the sim [class 0-2]
+    LONG unFpUs[3];                  // +0x3380
+    LONG unPlan[2][3];               // +0x338C, IC_Route_Plan calls [0 other route, 1 car-only route][follower class 0-2]
+    LONG unPlanUs[2][3];             // +0x33A4, their sim-thread time
+    LONG unReachX10;                 // +0x33BC, the last camera reach in decimetres
+    LONG unEaOff[2];                 // +0x33C0, agent updates [class 0-1] after which EA's own on-screen byte agent+0xC8 was 0
+                                     //          (OffScreenSimBrain / SimpleBody for walking Sims, docs/143 §2.2)
+    // v79 continued (docs/143 §6, [UnseenThrottle] phase 1, unseen.cpp): steering obstacle list 0x85FFE0 at 0x9573B7 every
+    // Nth tick for unseen walking Sims; a skipped call leaves the caller's vector empty (the game's "no obstacles")
+    volatile LONG utMode;            // +0x33C8, runtime switch (--ab unseenthrottle): 1 = skip, 0 = every call runs
+    LONG utReady;                    // +0x33CC, bit 0 call site 0x9573B7 patched, 1 viewer channel heard (ts3fixes push)
+    LONG utEvery;                    // +0x33D0, N (Every)
+    LONG utCalls;                    // +0x33D4, obstacle-list calls seen
+    LONG utRun;                      // +0x33D8, of those, run (= utCalls - utSkipped)
+    LONG utSkipped;                  // +0x33DC, skipped: vector left empty
+    LONG utWhy[13];                  // +0x33E0, why a call ran: mode off, no agent context, visible, EA on-screen byte,
+                                     //          state not 1, linked agent, near a viewer, no fresh viewer table, first tick
+                                     //          after a hold / new agent, stagger turn, near goal, portal (sub-path end or
+                                     //          start), path fault / no path
+    LONG utPathUs;                   // +0x3414, time in the path tests (only on would-skip ticks)
+    LONG utViewerPushes;             // +0x3418, viewer tables accepted (END with a matching count)
+    LONG utViewers;                  // +0x341C, viewers in the current table
+    LONG utViewerBad;                // +0x3420, viewer messages refused (out of sequence, count mismatch, table full)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {78,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {79,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1632,8 +1669,13 @@ static __declspec(thread) DWORD t_waitKey;   // routegate.cpp: set around a gate
 // P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
 enum { HA_LOCK, HA_OTHERLOCK, HA_JOB, HA_PLANWAIT, HA_N };
 static void HaNote(DWORD key, LONG us, int cls);  // hitchattr.cpp ([HitchAttr], per-frame sim waits)
+// [UnseenProbe] (unseen.cpp, docs/143): keyed waits and +0x918 acquires split by the agent class of the sim thread
+static bool g_unOn;
+static void UnWait(DWORD key, LONG us);
+static void UnAcq(DWORD key);
 static void WaitNote(DWORD key, LONG us) {
     Ts3nCounters& k = ts3native_counters;
+    if (g_unOn) UnWait(key, us);
     int i = 0;
     while (i < 32 && k.blockKey[i] && k.blockKey[i] != (LONG)key) i++;
     if (i == 32) { InterlockedIncrement(&k.blockOther); return; }
@@ -2370,10 +2412,12 @@ static u8* IcCollect(int kind, u8* out, DWORD handle, const float* pt, const voi
     return done && collect ? out : SyncIc(kind, out, handle, pt, done ? RFB_UNCOLLECTED : RFB_SKIPPED, "job", ret);
 }
 
+static u8* UnPlan(u8* out, DWORD handle, const void* ret);  // unseen.cpp
 // noinline: P10 swaps this frame's own return slot (selftest calls it directly)
 static __declspec(noinline) u8* __cdecl IcPlanHook(u8* out, DWORD handle) {
     const void* ret = _ReturnAddress();
     if (g_p10On) P10Enter(0, (DWORD*)_AddressOfReturnAddress());  // P10: tags this IC until it returns (swaps the return slot)
+    if (g_unOn) return UnPlan(out, handle, ret);                  // [UnseenProbe]: the same call, timed and classified
     return IcCollect(0, out, handle, NULL, ret);
 }
 
@@ -2533,8 +2577,10 @@ static const DWORD kArHi = 0x08000000, kArPtHi = 0x10000000, kArKindHi = 0x03000
 static DWORD g_arPt[3], g_arPtSet;  // sim thread only
 
 static u8 SpDoorMsg(DWORD lo, DWORD hi);  // snap.cpp: door mirror channel (RouteOption bits 63 + 58)
+static u8 UtViewerMsg(DWORD lo, DWORD hi);  // unseen.cpp: active-household viewer channel (RouteOption bits 63 + 57)
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
     if ((u8)options2 && (optHi & 0xFF000000) == 0x84000000) return SpDoorMsg(optLo, optHi);
+    if ((u8)options2 && (optHi & 0xFF000000) == 0x82000000) return UtViewerMsg(optLo, optHi);
     if ((u8)options2 && (optHi & ~(kArKindHi | kArPtHi)) == (kAsyncOptHi | kArHi)) {
         const int idx = (int)(optHi >> 24) & 3;
         if (optHi & kArPtHi) {
@@ -2607,8 +2653,9 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
         InterlockedIncrement(&ts3native_counters.rgBorrows);
         return 2;
     }
-    const LONG r = LockAcquireAsync(lock, edx, deadline,
-                                    t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : (DWORD)(uintptr_t)_ReturnAddress());
+    const DWORD key = t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : (DWORD)(uintptr_t)_ReturnAddress();
+    const LONG r = LockAcquireAsync(lock, edx, deadline, key);
+    if (g_unOn && lock == g_rgLock && r == 1) UnAcq(key);
     if (lock == g_rgLock && r > 0) {
         if (r == 1) {
             InterlockedIncrement(&ts3native_counters.rgAcquires);
@@ -2802,6 +2849,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "planrepeat.cpp"
 #include "optsinit.cpp"
 #include "hitchattr.cpp"
+#include "unseen.cpp"
 #include "worldimage.cpp"
 #include "crashreport.cpp"
 #include "earlyout.cpp"
@@ -2905,6 +2953,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyPlanRepeat(ini) || keepLog;  // after [RouteSnap] (its world version) and the plan detour
         keepLog = ApplyOptsInit(ini) || keepLog;    // I-94-322: the planner options' hub references start at 0 (default off)
         keepLog = ApplyHitchAttr(ini) || keepLog;   // docs/96 §9: per-frame sim waits for the route job (observe only)
+        keepLog = ApplyUnseenProbe(ini) || keepLog;  // docs/143: locomotion work split visible / unseen (observe only)
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
         keepLog = ApplyAutShadow(ini) || keepLog;  // docs/122 part 1: guard thunks after every other table owner (routesnap)
