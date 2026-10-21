@@ -136,7 +136,7 @@ static bool g_utRateOn, g_utFpOn;  // [UnseenThrottle] phase 2 parts installed (
 // skipsVis = a part skipped while the Sim was classed visible (impossible by the rules: the bug the check looks for);
 // skipsUnseen = skips after the Sim was classed unseen again (the camera no longer shows it); unseenAfter = its updates
 // classed unseen after the flip (2026-10-21 bp-ut2-snapback: 3 of 6 Sims had skips after the flip, all while unseen again)
-static struct { DWORD lo, hi; bool armed, flipped, ran, avCalled, avRan, fpCalled, fpRan; LONG pass, skipsVis, skipsUnseen, unseenAfter; float owed; } g_utWatch;
+static struct { DWORD lo, hi; bool armed, flipped, ran, avCalled, avRan, fpCalled, fpRan; LONG pass, skipsVis, skipsUnseen, unseenAfter; float owed, curDebt; } g_utWatch;  // curDebt: Rate debt at its last update (code 18)
 static void UtWatchSkip(bool visible) { if (visible) g_utWatch.skipsVis++; else g_utWatch.skipsUnseen++; }
 static __declspec(thread) bool t_utWatchRun;  // the watched agent's update after its flip is running
 static bool UtWatched(const void* obj) {
@@ -173,6 +173,7 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     *slot = (void*)((uintptr_t)agent | (uintptr_t)c);  // agents are at least 4-byte aligned
     bool watchFlip = false;  // this call is the watched agent's first update after it turned visible
     if (g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4))) {
+        g_utWatch.curDebt = UtRateOwed((const u8*)agent);  // lets the check prefer a Sim the Rate part is holding
         if (!g_utWatch.flipped && c == 0 && prevCls == 1) {
             g_utWatch.flipped = watchFlip = true, g_utWatch.pass = k.unPasses, g_utWatch.owed = UtRateOwed((const u8*)agent);
         } else if (g_utWatch.flipped && c == 1) {
@@ -338,7 +339,7 @@ static u8 UtViewerMsg(DWORD lo, DWORD hi) {
         g_utHeld.at = GetTickCount() ? GetTickCount() : 1;
         return 1;
     }
-    if ((code >= 6 && code <= 11) || code == 16 || code == 17) {
+    if ((code >= 6 && code <= 11) || (code >= 16 && code <= 18)) {
         if (code == 6) { memset(&g_utWatch, 0, sizeof(g_utWatch)); g_utWatch.lo = lo; return 1; }
         if (code == 7) { g_utWatch.hi = lo, g_utWatch.armed = true; return 1; }
         if (code == 11) { g_utWatch.armed = false; return 1; }
@@ -346,6 +347,7 @@ static u8 UtViewerMsg(DWORD lo, DWORD hi) {
         if (code == 10) return g_utWatch.skipsVis >= (LONG)lo ? 1 : 0;
         if (code == 16) return g_utWatch.skipsUnseen >= (LONG)lo ? 1 : 0;
         if (code == 17) return g_utWatch.unseenAfter >= (LONG)lo ? 1 : 0;
+        if (code == 18) return g_utWatch.curDebt * 1000.0f >= (float)lo ? 1 : 0;
         const bool b[8] = {g_utWatch.armed, g_utWatch.flipped, g_utWatch.ran, g_utWatch.avCalled, g_utWatch.avRan,
                            g_utWatch.fpCalled, g_utWatch.fpRan, g_utWatch.owed > 0};
         return lo < 8 && b[lo] ? 1 : 0;
