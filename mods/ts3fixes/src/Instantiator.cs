@@ -55,6 +55,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kUnseenBroadcastThrottle = false; // opt-in until measured: unseen reaction broadcasters pulse one time in kUnseenBroadcastEvery each, instead of the shared 1 in 4 (docs/144)
         [Tunable] public static int kUnseenThrottleEvery = 4;      // N for the two Sim throttles above
         [Tunable] public static int kUnseenBroadcastEvery = 16;    // N for the broadcaster throttle (kBroadcasterThrottle is already 1 in 4)
+        [Tunable] public static bool kEaSpreadLots = false;        // opt-in until measured: EA's 3 AM venue cleanup does a few lots per sim tick in its own task, same steps (EaSpread.cs, docs/147)
+        [Tunable] public static bool kEaSpreadPets = false;        // opt-in until measured: the pet pool alarm builds its pet in a task, so EA's own sleeps between CAS steps take effect (docs/147)
+        [Tunable] public static bool kEaSpreadDecay = false;       // opt-in until measured: midnight relationship decay, a slice of Sims per sim tick, one step per pair per day (docs/147)
 
         public const string Version = "0.1.0";
 
