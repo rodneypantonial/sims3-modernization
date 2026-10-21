@@ -37,8 +37,8 @@ static void TestUnseen() {
                   offsetof(Ts3nCounters, unEaOff) == 0x33C0 &&
                   offsetof(Ts3nCounters, utMode) == 0x33C8 && offsetof(Ts3nCounters, utWhy) == 0x33E0 &&
                   offsetof(Ts3nCounters, utPathUs) == 0x3414 && offsetof(Ts3nCounters, utViewerBad) == 0x3420 &&
-                  sizeof(Ts3nCounters) == 3337 * 4, "counters v79 layout after v78 (docs/registry.md)");
-    assert(k.version == 79);
+                  sizeof(Ts3nCounters) == 3344 * 4, "counters v79 layout after v78 (docs/registry.md)");
+    assert(k.version == 80);
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     // swap every game pointer for a fake
     const UnAgentFn agentSave = g_unAgentOrig;

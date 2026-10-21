@@ -3062,3 +3062,17 @@ Same columns as §3. Sources: capstone over `game-copy/bin/TS3W.exe` (`0x8469F0.
 |---|---|---|---|---|---|---|---|
 | I-211-1 | 143 §6.6 | `0x8469F0` takes the path as a by-value intrusive reference (count at `+4`) and releases it before it returns (`0x846A7E` / `0x846AB2`); callers add the reference first (`ObstacleAvoidance` `0x847532`) | disassembly | - | - | callers of `0x8469F0` add one reference | **verified** (static) |
 | I-211-2 | 143 §6.6 | The 0.36.13 freeze in `bp-ut-play` / `-onfirst` (sim thread spinning 9 s after unpause, no exception) came from `UtPathWhy` calling `0x8469F0` without that reference: the agent's path was freed while still in use | rerun `unseen-throttle-ab.json` on 0.36.14 | bp-ut-play | no freeze, `utWhy_10`/`_11`/`utSkipped` > 0 over 10 min | a freeze on 0.36.14 = another cause; capture with `[CrashReport]` + a dump | verified live 2026-10-21: 0.36.14 rc-first bp-ut-play + bp-ut-play-onfirst PASS (2 clean runs, throttle on, no freeze; 0.36.13 froze 9 s after unpause in both) |
+
+## 212. Additions 2026-10-21 (docs/134 §10: worst hitch with FallbackAsync on = uncapped foreign jobs; FbJobCapMs built offline, ts3native 0.36.17)
+
+Same columns as §3. Sources: `probe-out/profile/clean-night-0.2.0-2026-10-21-*` (hitches, seconds, ab.json, ab-native.jsonl), `probe-out/queue/{clean-night-0.2.0,freeze-data,freeze-fix-ab,freeze-fix-ab2}-*-ts3native.log`, ts3native 0.36.14 code (`hitchattr.cpp`, `rtsites.cpp`, `ServeAsync`, `SyncIc`, `CallPlanBudget`). No game run. (If another branch also added §212, renumber this one at merge.)
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-212-1 | 134 §10.1 | `rtJob` with key `0x02000003` is the sim thread inside `RtWaitJob` for `ObjectService_DestroyById` (RT_DESTROY), waiting for the running worker job while serving its managed calls; not an inline plan, not the M1 apply | code | - | - | - | **verified** (code) |
+| I-212-2 | 134 §10.2 | The SV 1,027 ms frame (slice 2, on) and the 541 ms frame (slice 1, on) are each one wait for one worker job of ~1,017 / ~522 ms (`asyncMaxUs` jumps in those slices; wait = job length minus 3-7 ms) | per-slice counters | - | - | - | **verified** (data) |
+| I-212-3 | 134 §10.3 | Worker jobs never carry SyncCapMs (`t_fbCapUs` is set only by `SyncIc` on the sim thread); `budgetCapped` 0 in all runs | code + logs | - | - | - | **verified** |
+| I-212-4 | 134 §10.3 | Jobs > 400 ms occur only with `FallbackAsync=1` (13 off runs <= 374 ms; on runs 509-4,638 ms) | logs | - | - | - | **verified** (logs, 24 runs) |
+| I-212-5 | 134 §10.3 | The long jobs are foreign STARTs (fb = 1), e.g. world-scale `PlanToLotEx`, `DriveAwayInNpcCar`, stuck-check plans | 0.36.17 `long job` lines and `fbjcMaxUs` vs `ownJobMaxUs` | `fbjobcap-ab.json` | long lines say `foreign`; `ownJobMaxUs` <= ~400 ms | an `own` long job = another cause | **inferred** |
+| I-212-6 | 134 §10.2 | BP's worst-iteration rise (371 -> 500 ms) is script (`taskObjects`), not routing | fields | - | - | - | **verified** (data) |
+| I-212-7 | 134 §10.4 | `FbJobCapMs=300` keeps every foreign job near the cap plus non-A* time and the SV worst route-wait hitch <= the off side's | `fbjobcap-ab.json` (clean night) | sv-fjc-play-* | `fbjcMaxUs` <= ~400 ms with the cap on, worst route-wait hitch <= ~350 ms, no route-fail / stuck rise | non-A* time (lot/portal search, callbacks) is not capped: a long capped job = needs another bound | **inferred** |
