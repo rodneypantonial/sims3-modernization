@@ -104,6 +104,51 @@ The ts3fixes side reads only the marker, so it works with any later version numb
 >
 > 🤖 Assisted with AI together with @rodneypantonial
 
+### 5.1 v2: spread by work, behaviour proof (2026-10-21, static + offline, not pushed)
+
+`docs/data/upstream/nraas-overwatch-staggered-cleanup-v2.patch`: 2 new commits on the PR head `351665d` (`git am` clean, tree equal to the authored branch; `NRaasOverwatch` compiles, Roslyn C# 7.3 against their `Sims3/Compiler` DLLs). Rodney's rules: spread by work items, same cleanups, same corrections, same order.
+
+1. `Inventory cleanup: sleep by time used, also inside large inventories`: `CheckInventories(log, debugLog, checkDestroyed, sleepAfter)` now takes milliseconds per frame (Overwatch passes 10; v1 counted 25 inventories, so one inventory with hundreds of items, each reading its catalog name, still ran in one frame) and sleeps before each inventory and before each item. Without a timer (0: the menu action, every other NRaas mod) the code path is the old one.
+2. `Nightly alarm: run the spaced cleanups one after another`: v1 gave every cleanup an alarm at `i × spacing`; v2 chains them.
+
+**Per changed loop: what a sleep can change and how v2 matches the one-frame run** [verified in their source and the game's `Inventory`/`ScriptCore` code unless marked]:
+
+| Loop | Can change while we sleep | v2 handling | Why the result equals the unpatched run |
+|---|---|---|---|
+| World objects (`Queries.GetObjects`) | objects created, destroyed, their inventory removed | the array is a snapshot (new objects not visited); after a sleep a destroyed object is skipped; `Inventory` read at its turn | a destroyed object's inventory is emptied by its dispose (`Inventory.Dispose` -> `DestroyItems` -> `mItems.Clear`), so checking it would change nothing; new objects did not exist at the alarm |
+| Households | added, removed, moved | list copied (v1 already); each shared inventory read at its turn | a household gone with its shared inventory needs no repair; its shared inventory objects are also visited by the first loop [inferred: they are game objects] |
+| Stacks of one inventory (`mItems`) | the game adds, removes (an emptied stack is deleted by `RemoveInternal`), replaces stacks | pairs copied at the inventory's turn; a stack is skipped when its key no longer maps to the same stack object (checked at its start and after each sleep) | a stack gone with its items needs no repair; stacks added later were not there |
+| Items of a stack (`ListSorted`) | items taken out or added | items copied; after a sleep each one is found again by reference, skipped when gone; removal at its current index | same rule per item on the item's current state; items added later are not in the copy |
+| Empty-stack removal | the game refilled the stack | kept when it maps to a non-empty stack now | the unpatched removal happened before the refill |
+| Own change: a corrupt jam jar's destroy empties its stack | - | throws the same way the dictionary loop does without a timer: that inventory's check stops with the exception logged | unpatched: the enumerator is invalidated, same stop, same log path [verified offline, 117 cases] |
+| World shutting down / task reset | - | the run stops; `ResetException` is rethrown (v1's catch swallowed it while sleeping) | the unpatched run never sleeps |
+
+One known difference, by design: an item the game adds to an inventory before that inventory's turn (while earlier ones are checked) is checked tonight instead of the next night: the same rule, one night earlier, and only broken items change [inferred; offline E below].
+
+**Nightly alarm chain (commit 2), behaviour review of v1 and fixes:**
+
+- Order: v1's alarms could overlap (Cleanup Inventory now sleeps, the next option fired at +10 min regardless) and v1 slot 0 waited for a 0-minute alarm. v2: the first cleanup runs in the alarm task itself; each next one starts `Set Alarm Spacing` sim-minutes after the previous one **finished**, in the same `DerivativeSearch` order.
+- Notices: v1 showed them one by one. v2 collects them while each cleanup runs and shows one message at the end, as before. A menu action between two cleanups notifies at once, as outside the alarm today.
+- Exceptions: v1 kept the other alarms running after one threw. v2: an exception stops the night's remaining cleanups and still shows the notices, as before.
+- Existing saves: the new field gets 10, not 0 [verified: `ScriptCore.PersistedClass` builds a loaded object with its parameterless constructor, which runs the field initialisers, then reads only the fields in the save's schema]. §4's open point is closed: old saves get the spacing too; 0 still gives the old run.
+- Safety: spacing capped at 720 / option count minutes (whole chain within 12 h); a chain still pending when the next night's alarm fires runs its rest first, in order; a world load clears the chain state (a stale `AlarmTask` handle disposed in a new world could remove an unrelated alarm).
+- Left as is, by nature of spreading: each option reads its on/off setting at its own time (a toggle within the ~3.5 sim-hours applies tonight); alarms are never persisted, so after save + quit mid-chain the remaining cleanups run the next night; stereos and TVs go off later in the night.
+
+**Offline proof** (`node tools/selftest/nraas-upstream/run.ts <NRaas clone> <ref>`: extracts the real `CheckInventories`/`CheckInventory` from master and from the ref into `build/selftest`, compiles them with our stubs of the game types, nothing of NRaas stored here): 400 random worlds with every corruption kind (null objects, no item component in household and other inventories, destroyed items, missing parents, corrupt names, corrupt jam jars incl. the stack-emptying one, null and empty stacks): master, v2 without timer, v2 sleeping before **every** item (111,929 sleeps) and v2 with a timer that never fires give the same log lines in the same order, the same exceptions and the same final state. Then 400 worlds where a fake game changes things at every sleep (62,981 changes: items taken out, items and stacks added, owners destroyed, stacks replaced, households dropped): no exception escapes or is logged, all 9,573 removed items were broken when removed (1,126 of them added before their inventory's turn), every original item left in a live inventory is clean. PASS on both PR branches; a planted bug (no jam-jar stop, removed items not skipped) fails it.
+
+**Local test packages and queue** (not run): `node tools/setup/build-nraas-upstream.ts <NRaas clone> [owRef] [etRef] [baseRef]` builds both assemblies at master and at the patched refs with the same pipeline and repacks each into a copy of the installed package (only the S3SA swapped; the Set Alarm Spacing strings and ErrorTrapTuning7.xml are not repacked: the menu shows the key, the tunable default applies) under `build/nraas-upstream/{base,v2}/`. Install note: test-only fixes `nraas-upstream-base` / `nraas-upstream-v2` (`node tools/setup/install-fixes.ts install --only nraas-upstream-v2`, backs up the installed packages; `uninstall --only ...` restores them). Queue `tools/harness/queues/nraas-upstream-verify.json` (2 fresh loads, repro `bp-nraas-upstream-verify`): same corrections required, plus the markers seen and no >= 250 ms row from the inventory check on the v2 side.
+
+**PR comment draft (#45):**
+
+> Follow-up after more review, two commits on top:
+>
+> - Cleanup Inventory now sleeps by time used (10 ms per frame), between items as well as between inventories, so one big inventory no longer stalls a frame either (every item reads its catalog name). With sleeping on, the helper copies stacks and items first and checks after each sleep what the game may have changed: removed or replaced stacks and items are skipped, an empty stack refilled meanwhile is kept, destroyed objects are skipped, and the corrupt-jam-jar case stops that inventory exactly as before. Without sleeping (menu action, other mods) it is the old code path. `ResetException` is passed on now.
+> - The spaced nightly cleanups run one after another again: each starts Set Alarm Spacing minutes after the previous one finished, in the same order, notices collected into one message at the end, and an exception stops the rest as before. Spacing is capped to keep the night's run within 12 hours. Existing saves get the default spacing (the game builds the settings object with its constructor before reading the saved fields).
+>
+> Checked offline by running master's and the patched `CheckInventories` side by side on 400 generated towns (same log lines, same order, same final state, also when sleeping before every item), and with the game changing inventories at every sleep. In-game A/B still to come.
+>
+> 🤖 Assisted with AI together with @rodneypantonial
+
 ## 6. Other one-tick maintenance work
 
 From the same 211 runs: per callback, the game-only >= 300 ms iterations with at least one managed sample under that callback (`AlarmTimerCallback`/`Function.Invoke`/`FunctionTask` roots; 870 of 4,067 iterations have managed samples) and their wall time [measured; a sample under a callback in a long frame is strong evidence, not proof]. Effort = wall-clock for Claude with agents.
