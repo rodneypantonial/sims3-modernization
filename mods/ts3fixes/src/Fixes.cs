@@ -99,13 +99,14 @@ namespace Ts3Fixes
         // calls / plans / cache answers / unplanned after the cap, indoor-position calls / plans / rooms given up, [146-155] unseen script throttle
         // (UnseenThrottle.cs, docs/144): environment calls classified / unseen / skipped, motive updates classified / unseen /
         // skipped, broadcaster per-object rule unseen pulses run / skipped, unseen motive updates leaving a need <= -95, gate restarts,
-        // [156-166] NRaas Overwatch nightly cleanups spread (OverwatchSpread.cs, docs/145).
+        // [156-166] NRaas Overwatch nightly cleanups spread (OverwatchSpread.cs, docs/145), [167-196] other branches (docs/registry.md),
+        // [197-200] unseen traffic cars: LiteDriver spot asks / unseen car + spot / turned down (stays parked) / seen (UnseenThrottle.cs, docs/143 §8.3).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[167]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[207]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -167,6 +168,7 @@ namespace Ts3Fixes
                 case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
                 case "unseenbroadcast": return Instantiator.kUnseenBroadcastThrottle;
                 case "unseenprobe": return false; // probe switch: test runs only
+                case "unseencars": return Instantiator.kUnseenCarThrottle;
                 case "spotspread": return true;
                 default: return true;
             }

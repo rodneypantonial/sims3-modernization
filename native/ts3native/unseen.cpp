@@ -1,5 +1,6 @@
-// [UnseenProbe] (docs/143, counters v79; v78 on its first branch): splits the sim thread's per-agent locomotion work, its +0x918 acquires and waits,
-// footprint updates and route plans by "visible" vs "unseen" agent. Observe only: nothing is skipped or reordered.
+// [UnseenProbe] (docs/143, counters v79; v78 on its first branch) and [UnseenThrottle] (phase 1 v79, phase 2 v80): splits the sim thread's per-agent locomotion work,
+// its +0x918 acquires and waits, footprint updates and route plans by "visible" vs "unseen" agent (the probe observes
+// only), and the throttle's parts at the end of this file skip or defer that work for unseen Sims.
 // Included by ts3native.cpp after hitchattr.cpp.
 //
 // Sites [verified disassembly, Steam 1.67]:
@@ -100,6 +101,10 @@ static int UnObjClass(void* obj, int* kind, float* posOut = NULL) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
 
+static bool g_utRateOn, g_utFpOn;  // [UnseenThrottle] phase 2 parts installed (Rate=1, Footprint=1)
+static bool UtRateStep(u8* agent, int c, int kind, const float* pos, float dt, float* step, float* pre);
+static void UtFpFlush(bool pass);
+
 static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     Ts3nCounters& k = ts3native_counters;
     if (t_unCls) { g_unAgentOrig(agent, edx, dt); return; }  // nested (never seen): the outer update owns the attribution
@@ -113,6 +118,7 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     if ((head && agent == head - 0x40) || !g_unCam.at.QuadPart || (now.QuadPart - g_unCam.at.QuadPart) * 4 > g_qpf.QuadPart) {
         InterlockedIncrement(&k.unPasses);
         UnRefreshCamera();
+        if (g_utFpOn) UtFpFlush(true);  // footprint updates held back for unseen Sims that got no later call (phase 2)
     }
     int kind = 1, c = -1;
     float pos[3] = {};
@@ -121,12 +127,17 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     void** slot = &g_unLast[((uintptr_t)agent >> 4) & 511];
     if (((uintptr_t)*slot & ~(uintptr_t)1) == (uintptr_t)agent && (int)((uintptr_t)*slot & 1) != c) InterlockedIncrement(&k.unFlips);
     *slot = (void*)((uintptr_t)agent | (uintptr_t)c);  // agents are at least 4-byte aligned
+    // [UnseenThrottle] Rate=1 (phase 2): an unseen walking Sim's whole update every Every-th pass with the summed step;
+    // a visible one (or any snap-back reason) runs this pass with whatever it still owes
+    float pre = 0;  // owed time run first, as its own step, when dt + debt would pass behaviour B's 0.5 s clamp
+    if (g_utRateOn && !UtRateStep((u8*)agent, c, kind, pos, dt, &dt, &pre)) return;
     t_unCls = 1 + c;
     t_unAgent = (u8*)agent;
     memcpy(t_unPos, pos, 12);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     __try {
+        if (pre > 0) g_unAgentOrig(agent, edx, pre);
         g_unAgentOrig(agent, edx, dt);
     } __finally {
         t_unCls = 0;
@@ -226,6 +237,8 @@ static UtListFn g_utOrig = (UtListFn)(uintptr_t)UT_LIST;
 static UtRemainFn g_utRemain = (UtRemainFn)(uintptr_t)0x008469F0;
 enum { UTW_OFF, UTW_NOAGENT, UTW_VISIBLE, UTW_EAON, UTW_STATE, UTW_LINKED, UTW_VIEWER, UTW_NOVIEW, UTW_AFTER, UTW_TURN,
        UTW_NEAR, UTW_PORTAL, UTW_PATH, UTW_N };
+// phase 2 only (utAvWhy / utRateWhy have UTW_N2 rows): not a Sim, short agent timer, new path, step cap, hash slot taken
+enum { UTW_KIND = UTW_N, UTW_TIMER, UTW_NEWPATH, UTW_CAP, UTW_SLOT, UTW_N2 };
 static bool g_utOn;
 static bool g_utNeedViewers = true;
 static float g_utNearM = 15.0f, g_utPortalM = 3.0f;  // 15 m = [0xF9A62C], the avoidance near-goal default
@@ -278,18 +291,25 @@ static int UtViewerWhy(const float* p) {
     return -1;
 }
 
-// near the goal, or a portal ahead / just crossed; a fault or no path = run (UTW_PATH); -1 = may skip
-static int UtPathWhy(u8* agent, void* path) {
+// within nearM of the goal, or a portal ahead / just crossed within portalM (portalM < 0: no portal test); a fault or no
+// path = run (UTW_PATH); -1 = may skip
+static int UtPathWhy(u8* agent, void* path, float nearM, float portalM) {
     if (!path) return UTW_PATH;
     __try {
         u8* part = agent + 8;
         const unsigned __int64 cur = ((UtCurFn)(*(void***)part)[0x10 / 4])(part, NULL);
         const DWORD lo = (DWORD)cur, hi = (DWORD)(cur >> 32);
+        // 0x8469F0 takes the path as a counted handle by value and releases it (0x846A86 / 0x846ABA, deleting it at 0);
+        // ObstacleAvoidance adds the reference first (0x847532). 0.36.13 did not: every path test dropped one reference,
+        // the path was freed under its agent and the game froze seconds after --ab unseenthrottle went on (bp-ut-play
+        // and -onfirst, 2026-10-21) [verified disassembly]
+        InterlockedIncrement((volatile LONG*)((u8*)path + 4));
         const float rest = g_utRemain(path, lo, hi);
-        if (!(rest > g_utNearM)) return UTW_NEAR;  // NaN runs too
+        if (!(rest > nearM)) return UTW_NEAR;  // NaN runs too
+        if (portalM < 0) return -1;
         void** vt = *(void***)path;
         const float len = ((UtLenFn)vt[0x12C / 4])(path, NULL), prog = ((UtProgFn)vt[0xA4 / 4])(path, NULL, lo, hi);
-        if (!(len - prog > g_utPortalM) || !(prog > g_utPortalM)) return UTW_PORTAL;
+        if (!(len - prog > portalM) || !(prog > portalM)) return UTW_PORTAL;
         return -1;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return UTW_PATH; }
 }
@@ -321,7 +341,7 @@ static int UtWhy(u8* part, void* path) {
     if (why < 0) {
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
-        why = held = UtPathWhy(agent, path);
+        why = held = UtPathWhy(agent, path, g_utNearM, g_utPortalM);
         k.utPathUs += UsSince(t0);
     }
     *slot = (void*)((uintptr_t)agent | (held >= 0 ? 1 : 0));
@@ -338,8 +358,289 @@ static void __cdecl UtListThunk(void* part, void* path, void* vec, DWORD a3, DWO
     g_utOrig(part, path, vec, a3, a4);
 }
 
+// ---- [UnseenThrottle] phase 2 (docs/143 §8, counters v80): avoidance, footprint updates, whole-update rate ----
+// The tail every phase-2 rule shares after its hold tests: the first call after a held reason (*heldBit, true for an
+// agent not seen before), the stagger turn (the phase-1 turn, so every part of one agent runs on the same pass and a
+// removed +0x918 wait is not just handed from one taker to the next), then the path tests. -1 = may skip.
+static int UtTail(int held, bool* heldBit, DWORD id, u8* agent, void* path, float nearM, float portalM) {
+    Ts3nCounters& k = ts3native_counters;
+    int why = held;
+    if (why < 0 && *heldBit) why = UTW_AFTER;
+    if (why < 0 && ((DWORD)k.unPasses + id) % (DWORD)k.utEvery == 0) why = UTW_TURN;
+    if (why < 0) {
+        LARGE_INTEGER t0;
+        QueryPerformanceCounter(&t0);
+        why = held = UtPathWhy(agent, path, nearM, portalM);
+        k.utPathUs += UsSince(t0);
+    }
+    *heldBit = held >= 0;
+    return why;
+}
+
+// (1) Avoidance. The behaviour slot +0xC of vtable 0x1026E04 (`.rdata` 0x1026E10) holds ObstacleAvoidance 0x847390,
+// thiscall(behaviour; float dt), `ret 4` [verified: vtable words and the epilogue at 0x847708]; it is the behaviour update
+// both Sim brains (SimBrain, OffScreenSimBrain) and the paddleboat brain run every tick (docs/143 §2.3). Its effects are
+// writes only: the agent part's avoidance record (0x85D760 x2, 0x85D980 with the agent radius), then, when the route rest
+// 0x8469F0 is under max(15 m [0xF9A62C], 2 x radius [0xF98A58]), the goal footprint gather and RouteFollow_A 0x846B70
+// (the +0x918 taker with key 0x846D21) and on a hit the agent's vtable +0x64 "goal obstructed" notice [verified
+// disassembly 0x847390..0x847708]. Nothing reads a result: a skipped tick leaves the last run's record and posts no notice,
+// so a goal obstruction is noticed up to Every-1 ticks later (docs/143 §4 (c)) [inferred: no reader needs a per-tick
+// refresh of the record]. The behaviour's agent part is [behaviour+0xC] (the same `mov ecx,[esi+0xC]` feeds 0xC93970).
+typedef void(__fastcall* UtAvFn)(void* beh, void* edx, float dt);
+static const DWORD UT_AV_SLOT = 0x01026E10, UT_AV = 0x00847390;
+static UtAvFn g_utAvOrig = (UtAvFn)(uintptr_t)UT_AV;
+static float g_utAvNearM = 3.0f;
+static void* g_utAvPrev[512];  // as g_utPrev: agent pointer, bit 0 = a run reason held at its last call
+
+static int UtAvWhy(u8* beh) {
+    Ts3nCounters& k = ts3native_counters;
+    if (k.utAvMode != 1) return UTW_OFF;
+    u8* agent = t_unAgent;
+    if (!agent || !t_unCls) return UTW_NOAGENT;  // outside a classified agent update
+    int held = -1;
+    DWORD id = 0;
+    void* path = NULL;
+    __try {
+        if (*(u8* const*)(beh + 0xC) != agent + 8) return UTW_LINKED;  // not the updating agent's own behaviour
+        if (t_unCls != 2) held = UTW_VISIBLE;
+        else if (agent[0xC8]) held = UTW_EAON;
+        else if (*(const DWORD*)(agent + 0x94) != 1) held = UTW_STATE;  // paddleboats run every tick
+        const u8* owner = *(u8* const*)(agent + 4);
+        if (owner) id = *(const DWORD*)(owner + 8);
+        path = *(void* const*)(agent + 0x10);  // part+8 = the route the agent follows (0xC93970 returns [ecx+8])
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return UTW_NOAGENT; }
+    if (held < 0) held = UtViewerWhy(t_unPos);
+    void** slot = &g_utAvPrev[((uintptr_t)agent >> 4) & 511];
+    bool hb = ((uintptr_t)*slot & ~(uintptr_t)1) != (uintptr_t)agent || ((uintptr_t)*slot & 1);
+    const int why = UtTail(held, &hb, id, agent, path, g_utAvNearM, -1);
+    *slot = (void*)((uintptr_t)agent | (hb ? 1 : 0));
+    return why;
+}
+
+static void __fastcall UtAvHook(u8* beh, void* edx, float dt) {
+    Ts3nCounters& k = ts3native_counters;
+    k.utAvCalls++;  // sim thread (the locomotion pass); a call elsewhere has no agent context and runs
+    const int why = UtAvWhy(beh);
+    if (why < 0) { k.utAvSkipped++; return; }
+    k.utAvWhy[why]++;
+    g_utAvOrig(beh, edx, dt);
+}
+
+// (4) Whole agent update every Every-th pass for an unseen walking Sim, with the summed step. Behaviour B (OffScreenSimBrain's
+// path follower 0x847830, the brain every unseen Sim has: EA's byte is 0 for 100% of unseen updates, docs/143 §5) clamps
+// its dt to [1/30 s [0x10434C4], 0.5 s [0xF9A5AC]] at entry [verified 0x847852..0x847896], so a step up to 0.5 s is one
+// EA already takes after a hitch. Each skipped pass adds max(dt, 1/30) to the agent's debt (what behaviour B would have
+// used that pass), the run passes dt' = max(dt, 1/30) + debt (exact when no pass was skipped: then dt itself), a pass
+// whose next skip could pass 0.5 s runs (UTW_CAP), and when a dt spike would still take dt' over 0.5 s the debt runs as
+// its own update first (two updates that pass, each within the clamp). The agent timer at +0xE0/+0xE4 (vtable +0x68 once per period,
+// 0x9572A5..0x9572F3) sums the same dt; an agent with a period under 1 s runs every pass (UTW_TIMER). Snap-back as
+// phase 1 plus: not a Sim (cars, boats), a group link (part +0xC > 0 and byte part +0x20, the test 0x83A280 and
+// ObstacleAvoidance make before looking for a linked agent [inferred meaning]), a new path (debt carried into it), and
+// RateNearM / PortalM on the path. A skipped pass does not call the game at all: no on-screen byte refresh, no behaviours,
+// no timer; the visible test runs every pass (ours), so a Sim that comes into view runs that same pass with its debt.
+static const float UT_MIN_STEP = 1.0f / 30.0f, UT_MAX_STEP = 0.5f;
+static float g_utRateNearM = 3.0f;
+struct UtRateSlot { u8* agent; void* path; float debt; LONG pass; bool held; };
+static UtRateSlot g_utRate[512];
+
+static int UtRateWhy(u8* agent, int c, int kind, const float* pos, UtRateSlot& s, float dt) {
+    Ts3nCounters& k = ts3native_counters;
+    if (k.utRateMode != 1) return UTW_OFF;
+    int held = c != 1 ? UTW_VISIBLE : kind != 0 ? UTW_KIND : -1;
+    DWORD id = 0;
+    void* path = NULL;
+    __try {
+        if (held < 0) {
+            const u8* part = agent + 8;
+            const float period = *(const float*)(agent + 0xE0);
+            if (agent[0xC8]) held = UTW_EAON;
+            else if (*(const DWORD*)(agent + 0x94) != 1) held = UTW_STATE;
+            else if (*(const LONG*)(part + 0xC) > 0 && part[0x20]) held = UTW_LINKED;
+            else if (period > 0 && *(const float*)(agent + 0xC0) == 0 && period < 2 * UT_MAX_STEP) held = UTW_TIMER;
+        }
+        const u8* owner = *(u8* const*)(agent + 4);
+        if (owner) id = *(const DWORD*)(owner + 8);
+        path = *(void* const*)(agent + 0x10);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return UTW_NOAGENT; }
+    if (held < 0) held = UtViewerWhy(pos);
+    if (held < 0 && !path) held = UTW_PATH;  // the game returns at once without a path; nothing to save
+    if (path != s.path) {  // a new route: start it now (the debt goes into its first step)
+        s.path = path;
+        if (held < 0) return UTW_NEWPATH;
+    }
+    // one more skipped pass could take the run's step over behaviour B's 0.5 s clamp: run now
+    if (held < 0 && !s.held && s.debt + 2 * (dt > UT_MIN_STEP ? dt : UT_MIN_STEP) > UT_MAX_STEP) return UTW_CAP;
+    return UtTail(held, &s.held, id, agent, path, g_utRateNearM, g_utPortalM);
+}
+
+// true = run now with *step; false = skipped (the pass's step joins the agent's debt)
+static bool UtRateStep(u8* agent, int c, int kind, const float* pos, float dt, float* step, float* pre) {
+    Ts3nCounters& k = ts3native_counters;
+    k.utRateCalls++;  // sim thread only
+    *step = dt;
+    const LONG pass = k.unPasses;
+    UtRateSlot& s = g_utRate[((uintptr_t)agent >> 4) & 511];
+    if (s.agent != agent) {
+        // another live agent owes time in this slot: this one is not throttled (the owner keeps its debt)
+        if (s.agent && s.debt > 0 && pass - s.pass <= 1) { k.utRateWhy[UTW_SLOT]++; return true; }
+        if (s.agent && s.debt > 0) k.utRateDropped++;
+        s.agent = agent, s.path = NULL, s.debt = 0, s.held = true;
+    } else if (s.debt > 0 && pass - s.pass > 1) {  // not called last pass (disabled or out of the list meanwhile)
+        k.utRateDropped++;
+        s.debt = 0;
+    }
+    s.pass = pass;
+    const float d = dt > UT_MIN_STEP ? dt : UT_MIN_STEP;
+    const int why = UtRateWhy(agent, c, kind, pos, s, dt);
+    if (why < 0) {
+        s.debt += d;
+        k.utRateSkipped++;
+        return false;
+    }
+    k.utRateWhy[why]++;
+    if (s.debt > 0) {
+        if (d + s.debt <= UT_MAX_STEP) *step = d + s.debt;
+        else *pre = s.debt;  // a dt spike after skips: the owed time as its own update first, then this pass's dt
+        Max(&k.utRateDebtMaxUs, (LONG)((*pre > 0 ? *pre : *step) * 1e6f));
+        s.debt = 0;
+        k.utRateCatchUp++;
+    }
+    return true;
+}
+
+// (2) Footprint updates. UpdateSimFootprint 0x833560 is remove-all plus an optional re-insert of the object's routing
+// footprints from its current component state (docs/89 §1, §10.2; design U's collapse rule relies on the same [verified
+// 0x833560..0x833675]), so of several calls with the same (enable, arg) only the last one's effect is left. For an
+// unseen Sim (probe class, not near a viewer) an enable call within FpMs of the object's last applied update is held
+// back as one pending update per object (later equal calls fold into it); it is applied when its FpMs are up, at the
+// next footprint call or pass start with no route job running (or 2 x FpMs late regardless), directly into the layer
+// below (the game's body, or the probe behind us) with the object looked up again by id (gone or reused = dropped).
+// Any other call for that object (visible, disable, other arguments, parked in the lock-key map, nested under +0x918 as
+// design U's drains are, other thread) drops the pending one first and runs at once: the later call decides the state.
+// Readers in between see the object's footprint at its last applied position (at most FpMs old, unseen Sims only).
+enum { UTF_OFF, UTF_PASS, UTF_NOCLASS, UTF_VISIBLE, UTF_KIND, UTF_VIEWER, UTF_NOVIEW, UTF_PARKED, UTF_CHANGE, UTF_DUE, UTF_FULL,
+       UTF_N };
+static UnUsfFn g_utFpNext;  // the layer below this hook (game body / probe); never NULL while g_utFpOn
+static DWORD g_utFpMs = 500;
+static __declspec(thread) bool t_utFpIn;  // our own flush call is running
+struct UtFpPend { DWORD idLo, idHi, due, en, arg, force; void* obj; void* world; };
+enum { UT_FP_MAX = 64 };
+static UtFpPend g_utFpPend[UT_FP_MAX];
+static int g_utFpN;
+static struct { DWORD idLo, idHi, t; } g_utFpLast[256];  // last applied update per object (hash slot)
+
+static DWORD* UtFpLastSlot(DWORD idLo, DWORD idHi, bool claim) {
+    auto& e = g_utFpLast[(idLo ^ (idLo >> 8) ^ idHi) & 255];
+    if (e.idLo != idLo || e.idHi != idHi) {
+        if (!claim) return NULL;
+        e.idLo = idLo, e.idHi = idHi, e.t = 0;
+    }
+    return &e.t;
+}
+static int UtFpFind(DWORD idLo, DWORD idHi) {
+    for (int i = 0; i < g_utFpN; i++)
+        if (g_utFpPend[i].idLo == idLo && g_utFpPend[i].idHi == idHi) return i;
+    return -1;
+}
+static void UtFpDrop(int i) { g_utFpPend[i] = g_utFpPend[--g_utFpN]; }
+
+// apply pending updates whose time is up; pass = called at a locomotion pass start
+static void UtFpFlush(bool pass) {
+    Ts3nCounters& k = ts3native_counters;
+    if (!g_utFpN || t_utFpIn || GetCurrentThreadId() != g_unSimTid) return;
+    const DWORD now = GetTickCount();
+    const bool job = g_async.state == A_RUNNING;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    for (int i = 0; i < g_utFpN;) {
+        const int late = (int)(now - g_utFpPend[i].due);
+        if (late < 0 || (job && late < 2 * (int)g_utFpMs)) { i++; continue; }
+        const UtFpPend p = g_utFpPend[i];
+        UtFpDrop(i);  // before the call: a nested footprint call sees no pending entry for it
+        void* svc = g_rgLock == (u8*)p.world + 0x918 ? g_objSvc() : NULL;  // the same world (travel drops the rest)
+        void* obj = NULL;
+        if (!svc || !g_findRef(svc, NULL, p.idLo, p.idHi, &obj)) obj = NULL;
+        if (obj && obj == p.obj) {
+            t_utFpIn = true;
+            g_utFpNext(p.world, NULL, obj, p.en, p.force, p.arg);
+            t_utFpIn = false;
+            k.utFpFlushed++;
+            if (DWORD* t = UtFpLastSlot(p.idLo, p.idHi, true)) *t = now ? now : 1;
+        } else {
+            k.utFpGone++;
+        }
+        if (obj) g_objRelease(&obj, NULL);
+    }
+    (void)pass;
+    k.utFpFlushUs += UsSince(t0);
+}
+
+static void __fastcall UtFpHook(void* world, void* edx, void* obj, DWORD enable, DWORD force, DWORD arg) {
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD me = GetCurrentThreadId();
+    int why = -1;
+    if (k.utFpMode != 1) why = UTF_OFF;
+    else if (!obj || me != g_unSimTid || t_utFpIn || t_snapRun || g_inInvoke || g_discDraining || k.rgOwnerTid == (LONG)me ||
+             !g_rgLock || (u8*)world + 0x918 != g_rgLock)
+        why = UTF_PASS;
+    if (why >= 0) {
+        if (obj && me == g_unSimTid && g_utFpN) {  // this later call decides the object's state: forget a held-back one
+            const int i = UtFpFind(*(const DWORD*)((u8*)obj + 8), *(const DWORD*)((u8*)obj + 0xC));
+            if (i >= 0) { UtFpDrop(i); k.utFpCoalesced++; }
+        }
+        k.utFpWhy[why]++;
+        g_utFpNext(world, edx, obj, enable, force, arg);
+        return;
+    }
+    k.utFpCalls++;
+    UtFpFlush(false);
+    const DWORD idLo = *(const DWORD*)((u8*)obj + 8), idHi = *(const DWORD*)((u8*)obj + 0xC), en = enable & 0xFF;
+    const DWORD now = GetTickCount();
+    int kind = 1;
+    float pos[3];
+    const int c = UnObjClass(obj, &kind, pos);
+    why = c < 0 ? UTF_NOCLASS : c != 1 ? UTF_VISIBLE : kind != 0 ? UTF_KIND : -1;
+    if (why < 0) {
+        const int v = UtViewerWhy(pos);
+        why = v == UTW_VIEWER ? UTF_VIEWER : v == UTW_NOVIEW ? UTF_NOVIEW : -1;
+    }
+    if (why < 0 && DiscKeyMapHas((u8*)world, idLo, idHi)) why = UTF_PARKED;  // its branch stores the enable byte (design U)
+    if (why < 0 && !en) why = UTF_CHANGE;  // disables always run (destroy does not remove routing footprints)
+    const int i = UtFpFind(idLo, idHi);
+    if (why < 0 && i >= 0) {
+        UtFpPend& p = g_utFpPend[i];
+        if (p.en == en && p.arg == arg && p.obj == obj) {  // the same update again: fold into the pending one
+            p.force |= force & 0xFF;
+            k.utFpSkipped++;
+            k.utFpCoalesced++;
+            return;
+        }
+        why = UTF_CHANGE;
+    }
+    if (why < 0) {
+        const DWORD* t = UtFpLastSlot(idLo, idHi, false);
+        if (!t || !*t || now - *t >= g_utFpMs) why = UTF_DUE;
+        else if (g_utFpN == UT_FP_MAX) why = UTF_FULL;
+        else {
+            UtFpPend& p = g_utFpPend[g_utFpN++];
+            p.idLo = idLo, p.idHi = idHi, p.due = *t + g_utFpMs, p.en = en, p.arg = arg, p.force = force & 0xFF;
+            p.obj = obj, p.world = world;
+            Max(&k.utFpPendMax, g_utFpN);
+            k.utFpSkipped++;
+            return;
+        }
+    }
+    if (i >= 0) { UtFpDrop(i); k.utFpCoalesced++; }  // superseded by this call
+    k.utFpWhy[why]++;
+    g_utFpNext(world, edx, obj, enable, force, arg);
+    if (DWORD* t = UtFpLastSlot(idLo, idHi, true)) *t = now ? now : 1;
+}
+
 // [UnseenThrottle] Enabled=1 (needs the probe's agent call site for the class and the agent): Every, NearM, PortalM,
-// NeedViewers; utMode starts at 1, --ab unseenthrottle switches it
+// NeedViewers; List=1 phase 1 (utMode, --ab unseenthrottle); phase 2: Avoid=1 (utAvMode, --ab unseenavoid, AvoidNearM),
+// Footprint=1 (utFpMode, --ab unseenfootprint, FpMs), Rate=1 (utRateMode, --ab unseenrate, RateNearM). Each mode starts
+// at 1 when its part is installed. Footprint goes in before the probe's footprint split (ApplyUnseenProbe), so the probe
+// sits below it and counts the bodies that run.
 static void ApplyUnseenThrottle(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     const int every = GetPrivateProfileIntW(L"UnseenThrottle", L"Every", 4, ini);
@@ -347,14 +648,60 @@ static void ApplyUnseenThrottle(const wchar_t* ini) {
     g_utNearM = (float)GetPrivateProfileIntW(L"UnseenThrottle", L"NearM", 15, ini);
     g_utPortalM = (float)GetPrivateProfileIntW(L"UnseenThrottle", L"PortalM", 3, ini);
     g_utNeedViewers = GetPrivateProfileIntW(L"UnseenThrottle", L"NeedViewers", 1, ini) != 0;
-    const CallSite site = {UT_LIST_CALL, UT_LIST, (void*)UtListThunk};
-    if (!PatchCalls("unseen throttle obstacle list", &site, 1)) return;
-    k.utReady |= 1;
-    k.utMode = 1;
-    g_utOn = true;
-    Log("OK   unseen throttle: obstacle list every %ld ticks for unseen walking Sims (near goal %.0f m, portal %.0f m, viewers %s%s)",
-        k.utEvery, g_utNearM, g_utPortalM, g_utNeedViewers ? "required" : "optional",
-        g_getOptOrig ? "" : "; no viewer channel without [RouteAsync]");
+    if (GetPrivateProfileIntW(L"UnseenThrottle", L"List", 1, ini)) {
+        const CallSite site = {UT_LIST_CALL, UT_LIST, (void*)UtListThunk};
+        if (PatchCalls("unseen throttle obstacle list", &site, 1)) {
+            k.utReady |= 1;
+            k.utMode = 1;
+            g_utOn = true;
+            Log("OK   unseen throttle: obstacle list every %ld ticks for unseen walking Sims (near goal %.0f m, portal %.0f m, viewers %s%s)",
+                k.utEvery, g_utNearM, g_utPortalM, g_utNeedViewers ? "required" : "optional",
+                g_getOptOrig ? "" : "; no viewer channel without [RouteAsync]");
+        }
+    }
+    if (GetPrivateProfileIntW(L"UnseenThrottle", L"Avoid", 0, ini)) {
+        g_utAvNearM = (float)GetPrivateProfileIntW(L"UnseenThrottle", L"AvoidNearM", 3, ini);
+        DWORD* slot = (DWORD*)(uintptr_t)UT_AV_SLOT;
+        const DWORD hook = (DWORD)(uintptr_t)UtAvHook;
+        if (!Readable(slot, 4) || *slot != UT_AV)
+            Log("SKIP unseen throttle avoidance: vtable slot 0x%08X holds 0x%08X, not ObstacleAvoidance 0x%08X", UT_AV_SLOT,
+                Readable(slot, 4) ? *slot : 0, UT_AV);
+        else if (Write(slot, &hook, 4)) {
+            k.ut2Ready |= 1, k.utAvMode = 1, g_utOn = true;
+            Log("OK   unseen throttle avoidance: behaviour slot 0x%08X every %ld ticks for unseen walking Sims (goal %.0f m)",
+                UT_AV_SLOT, k.utEvery, g_utAvNearM);
+        }
+    }
+    if (GetPrivateProfileIntW(L"UnseenThrottle", L"Footprint", 0, ini)) {
+        const int ms = GetPrivateProfileIntW(L"UnseenThrottle", L"FpMs", 500, ini);
+        g_utFpMs = ms < 50 ? 50 : ms > 2000 ? 2000 : (DWORD)ms;
+        if (k.usfReady && g_usfOrig) {  // design U owns 0x833560: sit below its stub (its drains reach us under +0x918: pass)
+            g_utFpNext = g_usfOrig;
+            g_usfOrig = UtFpHook;
+            k.ut2Ready |= 2 | 4;
+        } else if ((g_utFpNext = (UnUsfFn)InstallDetour("UpdateSimFootprint (unseen throttle)", UN_USF, kUnUsfPrologue,
+                                                        sizeof(kUnUsfPrologue), (void*)UtFpHook)) != NULL) {
+            k.ut2Ready |= 2;
+        }
+        if (g_utFpNext) {
+            k.utFpMode = 1, g_utFpOn = g_utOn = true;
+            Log("OK   unseen throttle footprint: unseen Sims' footprint updates at most every %lu ms%s", g_utFpMs,
+                k.usfReady ? ", behind design U" : "");
+        }
+    }
+    if (GetPrivateProfileIntW(L"UnseenThrottle", L"Rate", 0, ini)) {
+        g_utRateNearM = (float)GetPrivateProfileIntW(L"UnseenThrottle", L"RateNearM", 3, ini);
+        // behaviour B's dt clamp, which the summed step relies on
+        const float* lo = (const float*)(uintptr_t)0x010434C4;
+        const float* hi = (const float*)(uintptr_t)0x00F9A5AC;
+        if (!Readable(lo, 4) || !Readable(hi, 4) || *lo != UT_MIN_STEP || *hi != UT_MAX_STEP) {
+            Log("SKIP unseen throttle rate: behaviour B's step clamp is not [1/30, 0.5] at 0x010434C4 / 0x00F9A5AC");
+        } else {
+            k.ut2Ready |= 8, k.utRateMode = 1, g_utRateOn = g_utOn = true;
+            Log("OK   unseen throttle rate: unseen walking Sims' agent update every %ld ticks, summed step <= %.1f s (goal %.0f m, portal %.0f m)",
+                k.utEvery, UT_MAX_STEP, g_utRateNearM, g_utPortalM);
+        }
+    }
 }
 
 // [UnseenProbe] Enabled=1 or [UnseenThrottle] Enabled=1: the agent call site is checked first (refused and logged when it
@@ -368,11 +715,14 @@ static bool ApplyUnseenProbe(const wchar_t* ini) {
     const CallSite site = {UN_AGENT_CALL, UN_AGENT, (void*)UnAgentThunk};
     if (!PatchCalls("unseen probe agent update", &site, 1)) return true;  // logged; the throttle needs this site
     LONG ready = 1;
+    if (thr) ApplyUnseenThrottle(ini);  // first: its footprint layer goes above the probe's
     if (probe) {
         if (GetPrivateProfileIntW(L"UnseenProbe", L"Footprint", 1, ini)) {
-            if (k.usfReady && g_usfOrig) {  // design U owns 0x833560: count behind its stub (one stub per address)
-                g_unUsfOrig = g_usfOrig;
-                g_usfOrig = UnUsfHook;
+            // one stub per address: below the throttle's footprint layer, else below design U's stub, else our own detour
+            UnUsfFn* bottom = g_utFpOn ? &g_utFpNext : k.usfReady && g_usfOrig ? &g_usfOrig : NULL;
+            if (bottom) {
+                g_unUsfOrig = *bottom;
+                *bottom = UnUsfHook;
                 ready |= 2;
             } else if ((g_unUsfOrig = (UnUsfFn)InstallDetour("UpdateSimFootprint (unseen probe)", UN_USF, kUnUsfPrologue,
                                                              sizeof(kUnUsfPrologue), (void*)UnUsfHook)) != NULL)
@@ -387,6 +737,5 @@ static bool ApplyUnseenProbe(const wchar_t* ini) {
         Log("OK   unseen probe: agent updates split visible / unseen, ready 0x%lX (footprint %s, plans %s, keyed lock %s)", ready,
             ready & 2 ? (k.usfReady ? "on, behind design U" : "on") : "off", ready & 4 ? "on" : "off ([RouteAsync] not installed)",
             ready & 8 ? "on" : "off");
-    if (thr) ApplyUnseenThrottle(ini);
     return true;
 }

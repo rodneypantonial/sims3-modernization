@@ -1365,6 +1365,12 @@ rpc.exports = {
         // UTW_*: off, no agent, visible, EA byte, state, linked, viewer, no viewers, after, turn, near goal, portal, path)
         'utMode', 'utReady', 'utEvery', 'utCalls', 'utRun', 'utSkipped', ...n('utWhy', 13), 'utPathUs', 'utViewerPushes', 'utViewers',
         'utViewerBad');
+      // v80 [UnseenThrottle] phase 2 (docs/143 §8): switches unseenavoid / unseenfootprint / unseenrate; utAvWhy_<i> and
+      // utRateWhy_<i> = UTW_* (as utWhy, then 13 not a Sim, 14 short timer, 15 new path, 16 step cap, 17 slot taken);
+      // utFpWhy_<i> = UTF_* (off, pass, no class, visible, not a Sim, viewer, no viewers, parked, change, due, full)
+      if (c.readS32() >= 80) f.push('utAvMode', 'utFpMode', 'utRateMode', 'ut2Ready', 'utAvCalls', 'utAvSkipped', ...n('utAvWhy', 18),
+        'utFpCalls', 'utFpSkipped', 'utFpCoalesced', 'utFpFlushed', 'utFpGone', ...n('utFpWhy', 12), 'utFpFlushUs', 'utFpPendMax',
+        'utRateCalls', 'utRateSkipped', ...n('utRateWhy', 18), 'utRateCatchUp', 'utRateDebtMaxUs', 'utRateDropped');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

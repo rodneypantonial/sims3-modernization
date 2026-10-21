@@ -20,6 +20,48 @@ namespace Ts3Agent
             Dispatcher.Register("crowd_go", CrowdGo);
             Dispatcher.Register("kill_sim", KillSim);
             Dispatcher.Register("zombies", Zombies);
+            Dispatcher.Register("spawn_traffic", SpawnTraffic);
+        }
+
+        // spawn_traffic {count: 1..20}: driverless traffic cars made the way TrafficManager makes them (CarTaxiLightweight,
+        // EP3, a street parking spot of a random commercial lot, placed on a road out of view within 100 m of it, driving
+        // around for 2 sim-hours); each one's LiteDriver task then picks lots and drives (the ts3fixes unseencars repro,
+        // docs/143 §8.5). Returns how many were placed.
+        static object SpawnTraffic(Args a)
+        {
+            RequireLive();
+            int n = (int)a.Long("count");
+            if (n < 1 || n > 20) throw new McpException("count must be 1..20");
+            List<Lot> lots = new List<Lot>();
+            foreach (Lot l in LotManager.AllLots)
+                if (l.LotType == LotType.Commercial && l.StreetParking != null) lots.Add(l);
+            if (lots.Count == 0) throw new McpException("no commercial lot with street parking");
+            int placed = 0, noSpot = 0, noRoad = 0;
+            for (int i = 0; i < n; i++)
+            {
+                Lot lot = RandomUtil.GetRandomObjectFromList(lots);
+                Sims3.Gameplay.Objects.Vehicles.CarNpcWithNoDriver car =
+                    Sims3.Gameplay.GlobalFunctions.CreateObjectOutOfWorld("CarTaxiLightweight", ProductVersion.EP3) as Sims3.Gameplay.Objects.Vehicles.CarNpcWithNoDriver;
+                if (car == null) throw new McpException("CarTaxiLightweight not created (Late Night content missing?)");
+                Matrix44 mat = default(Matrix44);
+                if (!lot.StreetParking.GetParkingSpotForCar(car, ref mat)) { car.Destroy(); noSpot++; continue; }
+                Vector3[] pos;
+                Quaternion[] orient;
+                if (World.FindPlaceOnRoadOffScreen(car.Proxy, mat.pos.V3, FindPlaceOnRoadOption.Road, 100f, out pos, out orient))
+                {
+                    car.GeneratingClassName = "ts3agent";
+                    car.PlaceAt(pos[0], mat.at.V3, null);
+                    car.DriveAroundFor(2f, Sims3.Gameplay.Utilities.TimeUnit.Hours);
+                    placed++;
+                }
+                else { car.Destroy(); noRoad++; }
+                lot.StreetParking.FreeParkingSpotForCar(car);
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["placed"] = placed;
+            r["no_spot"] = noSpot;
+            r["no_road"] = noRoad;
+            return r;
         }
 
         // Point for {to}: "pond" = representative point of the world pond nearest the Sim; "ocean" = 10 m into the sea

@@ -8395,5 +8395,95 @@
       "minutes": 1
     },
     "expect": "owspread_upstream -1, owspread_alarms 0, owspread_inv_passes 0, owspread_theirs 1, overwatchspread_log 'upstream spreading found (faked), ours off'. With the patched Overwatch installed (no fake switch): applied log 'overwatchspread: upstream spreading found (v1), ours off', owspread_upstream 1, no OnTimer patch line"
+  },
+  {
+    "id": "unseen-crowd-far",
+    "bug": "none (fix check): docs/143 §8 [UnseenThrottle] phase 2 (Rate / Avoid / Footprint) must not strand unseen walkers or make them miss their goal",
+    "fix": "ts3native [UnseenThrottle] Rate=1, Avoid=1, Footprint=1 (unseen walking Sims: whole update every 4th pass with the summed step, avoidance every 4th pass beyond 3 m of the goal, footprint refresh at most every 500 ms)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. 20 spawned Sims walk from their homes to the farthest community lot and back while the camera stays on the active lot, so the walk is unseen; the household stays home. Read utRateSkipped / utAvSkipped / utFpSkipped > 0 and the profile stuck list.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 150,
+        "note": "out: every spawned Sim to the farthest community lot (unseen walk)"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 150,
+        "note": "back: every spawned Sim onto the active home lot (arrives into view)"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; crowd_go sends 20 Sims each way; every Sim reaches the far lot and then the home lot (profile stuck list empty); skip counters of the installed parts > 0"
+  },
+  {
+    "id": "unseen-traffic",
+    "bug": "none (fix check): docs/143 §8.5 ts3fixes unseencars must not strand cars or Sims (the docs/04 traffic teleport did)",
+    "fix": "ts3fixes unseencars (kUnseenCarThrottle): an unseen LiteDriver car bound for an unseen spot stays parked 3 rounds in 4",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. spawn_traffic places driverless cars on roads out of view, as TrafficManager does; their LiteDriver tasks then pick spots every kCarWaitingTimeRange sim-minutes (ultra speed for more rounds).",
+    "steps": [
+      {
+        "cmd": "spawn_traffic",
+        "args": {
+          "count": 20
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 240
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; spawn_traffic placed > 0; patches unseen_car_asks > 0 and, with unseencars on, unseen_car_parked > 0; no stuck Sims"
   }
 ]

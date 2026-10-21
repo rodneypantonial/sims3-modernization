@@ -1,4 +1,4 @@
-// [UnseenProbe] / [UnseenThrottle] report (docs/143, counters v79; the probe was v78 on its first branch): sim-thread locomotion work per second, visible vs unseen agents.
+// [UnseenProbe] / [UnseenThrottle] report (docs/143, counters v79, phase 2 v80; the probe was v78 on its first branch): sim-thread locomotion work per second, visible vs unseen agents.
 //   node tools/harness/unseen-report.ts probe-out/queue/<queue>-<date>-<job>-native.json [...] [--seconds 600]
 //   node tools/harness/unseen-report.ts --self-check
 // Reads the queue's native counter dump ({before, after}) and uses after - before over --seconds (the profile length).
@@ -10,6 +10,9 @@ const CLS = ['visible', 'unseen', 'outside'];
 // utWhy_<i> order (unseen.cpp UTW_*): why an obstacle-list call ran
 const UT_WHY = ['off', 'no agent', 'visible', 'EA byte', 'state', 'linked', 'viewer', 'no viewers', 'after', 'turn', 'near goal',
   'portal', 'path'];
+// phase 2 (v80): utAvWhy_<i> / utRateWhy_<i> = UT_WHY then these; utFpWhy_<i> = UT_FP_WHY
+const UT_WHY2 = [...UT_WHY, 'not a Sim', 'timer', 'new path', 'step cap', 'slot'];
+const UT_FP_WHY = ['off', 'pass', 'no class', 'visible', 'not a Sim', 'viewer', 'no viewers', 'parked', 'change', 'due', 'full'];
 const ms = (us: number, s: number) => (us / 1000 / s).toFixed(2);
 
 export function report(b: Counters, a: Counters, seconds: number) {
@@ -46,6 +49,26 @@ export function report(b: Counters, a: Counters, seconds: number) {
       `path tests ${ms(d('utPathUs'), seconds)} ms/s, viewer tables ${d('utViewerPushes')} (last ${a.utViewers ?? 0}, bad ${d('utViewerBad')})`);
     lines.push(`  ran because: ${UT_WHY.map((w, i) => [w, d(`utWhy_${i}`)] as const).filter(([, n]) => n).map(([w, n]) => `${w} ${n}`).join(', ') || 'none'}`);
   }
+  const why = (names: string[], key: string) =>
+    names.map((w, i) => [w, d(`${key}_${i}`)] as const).filter(([, n]) => n).map(([w, n]) => `${w} ${n}`).join(', ') || 'none';
+  const pct = (n: number, of: number) => (of ? ((100 * n) / of).toFixed(1) : '0');
+  const r2 = a.ut2Ready ?? 0;
+  if (r2 & 1) {
+    const calls = d('utAvCalls'), skipped = d('utAvSkipped');
+    lines.push(`avoidance: mode ${a.utAvMode ?? 0}, calls ${calls} (${(calls / seconds).toFixed(1)}/s), skipped ${skipped} (${pct(skipped, calls)}%); ran because: ${why(UT_WHY2, 'utAvWhy')}`);
+  }
+  if (r2 & 2) {
+    const calls = d('utFpCalls'), skipped = d('utFpSkipped');
+    lines.push(`footprint: mode ${a.utFpMode ?? 0}${r2 & 4 ? ' (below design U)' : ''}, calls ${calls}, held back ${skipped} (${pct(skipped, calls)}%), ` +
+      `folded ${d('utFpCoalesced')}, flushed ${d('utFpFlushed')}, gone ${d('utFpGone')}, flush ${ms(d('utFpFlushUs'), seconds)} ms/s, ` +
+      `most pending ${a.utFpPendMax ?? 0}; ran because: ${why(UT_FP_WHY, 'utFpWhy')}`);
+  }
+  if (r2 & 8) {
+    const calls = d('utRateCalls'), skipped = d('utRateSkipped');
+    lines.push(`rate: mode ${a.utRateMode ?? 0}, updates looked at ${calls}, skipped ${skipped} (${pct(skipped, calls)}%), ` +
+      `catch-up runs ${d('utRateCatchUp')}, largest step ${((a.utRateDebtMaxUs ?? 0) / 1000).toFixed(0)} ms, debts dropped ${d('utRateDropped')}; ` +
+      `ran because: ${why(UT_WHY2, 'utRateWhy')}`);
+  }
   return { ok, lines };
 }
 
@@ -59,11 +82,17 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
       unAgentUs_1_0: 1_200_000, unAcq_1_1: 6000, unWaitN_1_1: 300, unWaitUs_1_1: 3_000_000, unFp_1: 50, unFpUs_1: 60000,
       unPlan_1_1: 12, unPlanUs_1_1: 600_000, unReachX10: 800, unEaOff_1: 60000,
       utReady: 3, utEvery: 4, utMode: 1, utCalls: 1000, utSkipped: 600, utWhy_2: 300, utWhy_9: 100, utPathUs: 60000, utViewerPushes: 50, utViewers: 3,
+      ut2Ready: 15, utAvMode: 1, utAvCalls: 800, utAvSkipped: 600, utAvWhy_9: 200, utFpMode: 1, utFpCalls: 100, utFpSkipped: 75,
+      utFpCoalesced: 40, utFpFlushed: 30, utFpWhy_9: 25, utRateMode: 1, utRateCalls: 1000, utRateSkipped: 700, utRateWhy_9: 250,
+      utRateWhy_16: 50, utRateCatchUp: 290, utRateDebtMaxUs: 170000,
     };
     const r = report(b, a, 600).lines.join('\n');
     const want = ['unseen share of agent updates: 80.0%', 'per pass: 5.0 visible, 20.0 unseen', 'Sim 90000 2.00 ms/s',
       'avoidance 10.0', 'avoidance 300 / 5.00', 'unseen 50 / 0.10', 'car-only (n / ms/s): visible 0 / 0.00, unseen 12 / 1.00',
-      'byte 0 in 0% of visible, 50% of unseen', 'skipped 600 (60.0%), path tests 0.10 ms/s', 'ran because: visible 300, turn 100'];
+      'byte 0 in 0% of visible, 50% of unseen', 'skipped 600 (60.0%), path tests 0.10 ms/s', 'ran because: visible 300, turn 100',
+      'avoidance: mode 1, calls 800 (1.3/s), skipped 600 (75.0%); ran because: turn 200',
+      'footprint: mode 1 (below design U), calls 100, held back 75 (75.0%), folded 40, flushed 30', 'ran because: due 25',
+      'rate: mode 1, updates looked at 1000, skipped 700 (70.0%), catch-up runs 290, largest step 170 ms', 'turn 250, step cap 50'];
     const miss = want.filter(w => !r.includes(w));
     if (miss.length || !report(b, a, 600).ok) throw new Error(`unseen-report self-check failed (${miss.join('; ')})\n${r}`);
     if (report(b, { ...a, unReady: 0 }, 600).ok) throw new Error('unseen-report self-check: probe off must fail');
