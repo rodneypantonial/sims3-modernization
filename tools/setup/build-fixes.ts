@@ -64,6 +64,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenBroadcastThrottle value="False" />
     <kUnseenThrottleEvery value="4" />
     <kUnseenBroadcastEvery value="16" />
+    <kOverwatchSpread value="False" />
   </Current_Tuning>
 </base>
 `;
