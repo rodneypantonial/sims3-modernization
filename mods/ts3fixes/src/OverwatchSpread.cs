@@ -18,7 +18,7 @@ namespace Ts3Fixes
     //     own order; every type except the inventory cleanup runs Overwatch's own code there (same work, later time);
     //   - the inventory cleanup is ours, written from what Overwatch's does (docs/145 §2.2), not from its source: same
     //     inventories, same repairs, no catalog-name lookups (Overwatch looks up a name per world object for its log),
-    //     at most kMaxPerSlice inventories or kSliceUs per tick. It runs only when the player's Overwatch setting has
+    //     at most kMaxItemsPerSlice inventory items or 2 ms per tick (a big inventory continues in the next tick). It runs only when the player's Overwatch setting has
     //     the inventory cleanup on; the setting itself is never written.
     // Overwatch builds that spread the cleanups themselves carry OverwatchSpreadCore.MarkerField: then we patch nothing
     // and log "upstream spreading found". No Overwatch, or an OnTimer we do not recognise: logged, nothing patched.
@@ -35,7 +35,6 @@ namespace Ts3Fixes
         static MethodInfo sOwTimer, sOwFind, sOwPerform;  // Overwatch.OnTimer(), DerivativeSearch.Find<IAlarmOption>(), IAlarmOption.PerformAlarm()
         static PropertyInfo sOwSettings;
         static FieldInfo sOwInvSetting;         // PersistedSettings.mCleanupInventory, read only
-        static StopWatch sOwWatch;
 
         internal static void ApplyOverwatchSpread(bool lastTry)
         {
@@ -163,41 +162,77 @@ namespace Ts3Fixes
                     ListSorted<InventoryItem> items = kv.Value == null ? null : kv.Value.List;
                     if (items == null) { emptyStacks.Add(kv.Key); continue; }
                     int left = items.Count;
-                    for (int i = items.Count - 1; i >= 0; i--)
-                    {
-                        IGameObject obj = items[i].Object;
-                        int kind = -1;
-                        if (obj == null) kind = 1;
-                        else if (obj.ItemComp == null) { if (!(inv.Owner is IHouseholdInventory)) kind = 2; }
-                        else if (obj.HasBeenDestroyed) kind = 3;
-                        else
-                        {
-                            if (obj.ItemComp.InventoryParent == null)
-                            {
-                                n[4]++;
-                                if (fix) obj.ItemComp.InventoryParent = inv.Owner.Inventory;
-                            }
-                            if (OwBrokenJamJar(obj))
-                            {
-                                n[5]++;
-                                left--;
-                                if (fix)
-                                {
-                                    try { obj.Dispose(); obj.Destroy(); items.RemoveAt(i); } catch (Exception) { }
-                                }
-                            }
-                        }
-                        if (kind < 0) continue;
-                        n[kind]++;
-                        left--;
-                        if (fix) items.RemoveAt(i);
-                    }
+                    for (int i = items.Count - 1; i >= 0; i--) if (OwCheckItem(inv, items, i, fix, n)) left--;
                     if ((fix ? items.Count : left) == 0) emptyStacks.Add(kv.Key);
                 }
                 n[0] += emptyStacks.Count;
                 if (fix) foreach (uint key in emptyStacks) inv.InventoryItems.Remove(key);
             }
             catch (Exception) { n[6]++; } // as Overwatch: a broken inventory is left as it is
+        }
+
+        // One item of a stack at index i, as Overwatch checks it; true when it is (fix false: would be) taken out of the stack.
+        static bool OwCheckItem(Inventory inv, ListSorted<InventoryItem> items, int i, bool fix, int[] n)
+        {
+            IGameObject obj = items[i].Object;
+            int kind = -1;
+            if (obj == null) kind = 1;
+            else if (obj.ItemComp == null) { if (!(inv.Owner is IHouseholdInventory)) kind = 2; }
+            else if (obj.HasBeenDestroyed) kind = 3;
+            else
+            {
+                if (obj.ItemComp.InventoryParent == null)
+                {
+                    n[4]++;
+                    if (fix) obj.ItemComp.InventoryParent = inv.Owner.Inventory;
+                }
+                if (OwBrokenJamJar(obj))
+                {
+                    n[5]++;
+                    if (fix)
+                    {
+                        try { obj.Dispose(); obj.Destroy(); items.RemoveAt(i); } catch (Exception) { }
+                    }
+                    return true;
+                }
+            }
+            if (kind < 0) return false;
+            n[kind]++;
+            if (fix) items.RemoveAt(i);
+            return true;
+        }
+
+        // One inventory as units, built at its turn: one per item (Overwatch's order, each found again in its stack), then
+        // the stack clean-up for the stacks seen at the turn (missing or left empty). An exception leaves the rest of that
+        // inventory as it is, as Overwatch does; an owner destroyed while we slept ends it.
+        static List<Job> OwInventoryUnits(Inventory inv, int[] n)
+        {
+            List<Job> u = new List<Job>();
+            IGameObject owner = inv.Owner;
+            if (owner != null && owner.HasBeenDestroyed) return u;
+            bool failed = false;
+            Gate stop = delegate { IGameObject o = inv.Owner; return failed || (o != null && o.HasBeenDestroyed); };
+            List<uint> keys = new List<uint>(inv.InventoryItems.Keys);
+            foreach (uint key in keys)
+            {
+                InventoryStack stack = inv.InventoryItems[key];
+                ListSorted<InventoryItem> items = stack == null ? null : stack.List;
+                if (items == null) continue; // removed by the last unit
+                EaSpreadCore.AddItemUnits<InventoryItem>(u, delegate { return items.Count; }, delegate(int i) { return items[i]; },
+                    delegate(int i) { try { OwCheckItem(inv, items, i, true, n); } catch (Exception) { failed = true; n[6]++; } }, stop);
+            }
+            u.Add(delegate
+            {
+                if (stop()) return;
+                foreach (uint key in keys)
+                {
+                    InventoryStack stack;
+                    if (!inv.InventoryItems.TryGetValue(key, out stack)) continue;
+                    if (stack == null || stack.List == null || stack.List.Count == 0) { inv.InventoryItems.Remove(key); n[0]++; }
+                }
+                PatchCounters()[160]++;
+            });
+            return u;
         }
 
         // A jam jar whose catalog name cannot be read is the one corrupt object Overwatch's cleanup deletes; only jam jars
@@ -222,39 +257,24 @@ namespace Ts3Fixes
         {
             int[] c = PatchCounters();
             int before = verify ? OwPending() : -1;
-            if (sOwWatch == null) sOwWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds);
             int[] n = new int[7];
-            int slice = 0, ticks = 1;
+            int ticks = 1, mostItems = 0;
             long maxUs = 0;
             List<Inventory> all = OwInventories();
-            sOwWatch.Restart();
-            foreach (Inventory inv in all)
+            // the budget counts items, not inventories: one inventory with hundreds of items continues in the next tick
+            if (!RunUnits(all, delegate(Inventory inv) { return OwInventoryUnits(inv, n); }, OverwatchSpreadCore.kMaxItemsPerSlice, n, ref ticks, ref maxUs, ref mostItems))
             {
-                long us = sOwWatch.GetElapsedTime();
-                if (OverwatchSpreadCore.SliceFull(slice, us))
-                {
-                    if (us > maxUs) maxUs = us;
-                    Simulator.Sleep(0);
-                    if (GameStates.IsWorldShuttingDown || !GameStates.IsInWorld()) { OwLog("inventory pass stopped: world gone"); return; }
-                    ticks++;
-                    slice = 0;
-                    sOwWatch.Restart();
-                }
-                IGameObject owner = inv.Owner;
-                if (owner != null && owner.HasBeenDestroyed) continue; // gone while we slept
-                OwCheckInventory(inv, true, n);
-                slice++;
-                c[160]++;
+                OwLog("inventory pass stopped: world gone");
+                return;
             }
-            long last = sOwWatch.GetElapsedTime();
-            if (last > maxUs) maxUs = last;
+            if (mostItems > c[210]) c[210] = mostItems;
             int repairs = n[0] + n[1] + n[2] + n[3] + n[4] + n[5];
             c[159]++;
             c[161] += repairs;
             c[162] += ticks;
             if (maxUs > c[163]) c[163] = (int)maxUs;
             string line = "inventory pass: " + all.Count + " inventories, " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0")
-                + " ms; stacks " + n[0] + ", no object " + n[1] + ", no item component " + n[2] + ", destroyed " + n[3]
+                + " ms, most items in a tick " + mostItems + "; stacks " + n[0] + ", no object " + n[1] + ", no item component " + n[2] + ", destroyed " + n[3]
                 + ", reparented " + n[4] + ", jam jars " + n[5] + ", unreadable inventories " + n[6];
             if (verify)
             {

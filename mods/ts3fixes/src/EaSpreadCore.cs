@@ -6,6 +6,10 @@ namespace Ts3Fixes
     // The game's mscorlib (.NET 2.0) has no Func or plain Action.
     public delegate long ElapsedUs();
     public delegate void Job();
+    public delegate bool Gate();
+    public delegate int ListCount();
+    public delegate T ListItem<T>(int index);
+    public delegate void ItemCheck(int index);
 
     // Game-independent parts of EaSpread.cs (docs/147), kept apart for the offline self-check (tools/selftest/easpread).
     public static class EaSpreadCore
@@ -32,6 +36,31 @@ namespace Ts3Fixes
                 int k = i;
                 into.Add(delegate { if (found[k] && stillThere(items[k])) act(items[k]); });
             }
+        }
+
+        // Units for a loop over a list's items from the last to the first (NRaas' inventory check order): each unit finds
+        // its item again (at its old index first, else by a search; the list may have changed while we slept) and checks
+        // it there; an item gone, or all of them once stop() says so, is skipped.
+        public static void AddItemUnits<T>(List<Job> into, ListCount count, ListItem<T> itemAt, ItemCheck check, Gate stop) where T : class
+        {
+            for (int i = count() - 1; i >= 0; i--)
+            {
+                int old = i;
+                T item = itemAt(i);
+                into.Add(delegate
+                {
+                    if (stop()) return;
+                    int at = FindAgain(count(), itemAt, item, old);
+                    if (at >= 0) check(at);
+                });
+            }
+        }
+
+        public static int FindAgain<T>(int count, ListItem<T> itemAt, T item, int old) where T : class
+        {
+            if (old < count && (object)itemAt(old) == (object)item) return old;
+            for (int i = count - 1; i >= 0; i--) if ((object)itemAt(i) == (object)item) return i;
+            return -1;
         }
 
         public static bool SliceFull(int items, long elapsedUs, int maxItems, long maxUs) { return items >= maxItems || elapsedUs >= maxUs; }

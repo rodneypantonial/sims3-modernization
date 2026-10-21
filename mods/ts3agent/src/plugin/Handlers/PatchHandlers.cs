@@ -132,7 +132,7 @@ namespace Ts3Agent
             AppDomain d = AppDomain.CurrentDomain;
             Dictionary<string, object> r = Util.Obj();
             r["applied"] = d.GetData("ts3fixes.applied");
-            int[] c = d.GetData("ts3fixes.counters") as int[] ?? new int[210];
+            int[] c = d.GetData("ts3fixes.counters") as int[] ?? new int[211];
             Dictionary<string, bool> sw = d.GetData("ts3fixes.switches") as Dictionary<string, bool>;
             if (sw == null) { sw = new Dictionary<string, bool>(); d.SetData("ts3fixes.switches", sw); }
             string[] names = { "gohome", "rabbithole", "visit", "visitlot", "gotolot", "gotocommunity", "broadcast", "virtualhome", "failreplan", "watchdog", "watchdogidle", "backoff", "stations", "spotspread", "savecleanup", "overwatchstuck", "portaladaptorleak", "casgrid", "casmemo", "spatialcache", "routablecache", "stuckcheckbusy", "stuckcheckasync", "safespotcap", "farthestsorted", "indoorcap", "fastreftable", "cachedreflection", "motivebar", "buffgrid", "namecache", "detailprio", "detailprioverify", "hoursmemo", "hoursmemoverify", "caneearly", "tooltipthrottle", "safespotreuse", "safespotreuseverify", "wildflowerprobe", "wildflowertask", "doormirror", "autshadow", "autshadowverify", "autledger", "replandefer", "replanspread", "unseenenv", "unseenmotives", "unseenbroadcast", "unseenprobe", "overwatchspread", "overwatchspreadverify", "overwatchspreadfakeupstream", "errortrapspread", "errortrapspreadverify", "errortrapspreadfakeupstream", "easpreadlots", "easpreadlotsverify", "easpreadpets", "easpreaddecay", "easpreaddecayverify" };
@@ -197,6 +197,7 @@ namespace Ts3Agent
                 r["easpread_pets_moved"] = c[184]; r["easpread_pets_added"] = c[185]; r["easpread_pets_ticks"] = c[186]; r["easpread_pets_max_ticks"] = c[187]; r["easpread_pets_busy"] = c[188];
                 r["easpread_decay_passes"] = c[189]; r["easpread_decay_sims"] = c[190]; r["easpread_decay_pairs"] = c[191]; r["easpread_decay_dropped"] = c[192]; r["easpread_decay_ticks"] = c[193]; r["easpread_decay_max_tick_us"] = c[194]; r["easpread_decay_finished_early"] = c[195]; r["easpread_decay_threw"] = c[196];
             } // EA maintenance alarms spread (EaSpread.cs, docs/147): venue cleanup, pet pool alarm, relationship decay
+            if (c.Length > 210) r["owspread_max_items_tick"] = c[210]; // NRaas Overwatch inventory items checked in the busiest tick of our pass (the budget unit)
             if (c.Length > 209) r["easpread_lots_max_units_tick"] = c[209]; // venue-cleanup units in the busiest tick (objects tested, cleaned or repaired, per-lot steps)
             if (c.Length > 208) r["easpread_decay_max_pairs_tick"] = c[208]; // relationships stepped in the busiest decay tick (the budget's unit)
             if (c.Length > 207) r["easpread_pets_extra_dropped"] = c[207]; // pet pool alarm fires from a second alarm chain, dropped (docs/147 §3.1)
