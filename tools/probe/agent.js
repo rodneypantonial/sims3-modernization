@@ -1337,6 +1337,11 @@ rpc.exports = {
       // v73 (0.36.7, docs/134): sync fallback freezes; fbMode is the `--ab fallbackasync` switch, fbCapUs = SyncCapMs in us
       if (c.readS32() >= 73) f.push('fbMode', 'fbForeign', 'fbForeignStarted', 'fbPendApplied', 'fbPendBusy', 'fbDeepQueued',
         'fbCapUs', 'fbCapped', 'fbStacks', 'fbActiveTrip');
+      // v74 (docs/137): [AvoidRO]; avMode / avShadow are the `--ab avoidro` / `--ab avoidshadow` switches
+      if (c.readS32() >= 74) f.push('avReady', 'avMode', 'avShadow', 'avTakenHit', 'avTakenMiss', 'avTakenB', 'avSiteSkip',
+        ...['State', 'Try', 'Dirty', 'LotMiss', 'Deferred', 'Cache', 'Shape', 'Trip', 'Pin', 'JobEnd'].map(n => `avFb${n}`), 'avUs',
+        'avMaxUs', 'avTripAv', 'avTwSite81D090', 'avTwSite85FF30', 'avShadowRuns', 'avShadowMismatch', 'avShadowMismatchB',
+        'avShadowQueryMismatch', 'avShadowOrder', 'avShadowSimScan', 'avSimWriteInRo');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

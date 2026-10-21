@@ -322,11 +322,12 @@ Night of 2026-10-20/21 (`wait-reducers-ab.json`, 7/7 PASS, 0 crashes, noisy mach
 | `[SlotEnabledRO]`, `slotenabledro` | SH QL-shared hold over `0x76F0A0` (docs/90) | `0x62F782` gate 12 | `bp-wr-slotenabledro` (docs/136 §3.1): key 12.5 -> 0.0, ~60% reappears at `0x83156D` (`RoutingWorld_RouteToObjectCheck 0x831530` `+0x918` take, inferred) +7.3; keyed -14.3; it/s on slices 42.8/42.8 vs off 36.1/34.0, so the 0.22.2 -17% regression is not reproduced | cap ~12.7 ms/s; net ~5 ms/s on its keys | **ship in v0.1.5** (on); IP in the release benchmark; next lever read-only `0x831530` |
 | `[FpRebuildLock]`, `fprebuildlock` | C-A (docs/84 §4.4) | rebuild inside a job | built, Mode 0 observe only | none: the same wait, earlier | not queued |
 | `[Discourage]` DestroyApply / DeadSweep, `discdestroy` / `discsweep` | D-X (docs/84 §7.2) | destroy, discourage | on in every base (defaults 1) | already in the baseline | not queued |
+| `[AvoidRO]`, `avoidro` | read-only `RouteFollow_A 0x846B70` / `_B 0x85B470` on S2's clone; a footprint miss runs the game's body with its query call skipped (docs/137) | `0x846D21` avoidance, `0x85B50C` | **built 2026-10-21 offline** (docs/137 §11, counters v74): G-AV1-6 pass (the game's A / B / mode-1 query vs the clone equal on every compared case), not run; queue `avoidro.json` (shadow, then off-first and on-first `--ab avoidro` with S2 on in both halves) | key down ~8-12 ms/s with S2 on; part moves to `0x833593` and gates 0 / 12 / 10 | pending: `bp-avoidro-shadow`, then the A/B pair |
 | docs/88 design G (destroy parks one reference) | standalone v52 branch never merged; only inside P5c's `FreeLock` window | `0x2000003` destroy | P5 lane | - | not queued (P5 lane) |
 | docs/89 design U (defer UpdateSimFootprint into D's queue) | design only | `0x833593` | not built | ~7-9 ms/s cap | needs a build (~hours) |
 | `[IcLockCheck]` | counts the Mono loader lock | - | measurement only | none | not queued |
 
-Avoidance `0x846D21` has no reducer built. The biggest open lever is S2's unknown slot types (31% / 91% fallbacks in S2 and the gate-0 fix): teaching S2 the common ones raises both rows above.
+Avoidance `0x846D21` has a reducer since 2026-10-21 (`[AvoidRO]`, row above, offline only). S2's unknown slot types (31% / 91% fallbacks in S2 and the gate-0 fix): all of S2's were `SRS_SLOT`, and the only live footprint class the whitelist refused is the child footprint `0xFEBF90`; S2 now accepts it when its parent passes (docs/84 §3.6, 2026-10-21) [inferred to cover the 31%, I-196-1]. Expected: S2, `[ObstructedRO]` and `[AvoidRO]` all answer ~99% instead of ~69% / ~9%; the S2 and gate-0 rows above were measured before it, so their A/Bs are worth a rerun with it.
 
 ## 5. Risks, ranked
 

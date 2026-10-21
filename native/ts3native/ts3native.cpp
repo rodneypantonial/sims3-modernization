@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3165 int32 (v73; no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3194 int32 (v74; no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1192,8 +1192,29 @@ struct Ts3nCounters {
     LONG fbCapped;                   // +0x3168, sync plans that cap ended (an ordinary no-path failure)
     LONG fbStacks;                   // +0x316C, fallback log lines followed by a script stack line (LogFallbackStack)
     LONG fbActiveTrip;               // +0x3170, tripwire: a foreign job's route was being followed at its collect (expected 0)
+    // v74 (docs/137): [AvoidRO], read-only RouteFollow_A 0x846B70 / RouteFollow_B 0x85B470 while a job runs (avoidro.cpp)
+    LONG avReady;                    // +0x3174, bit 0 A-entry, 1 A-site (call 0x846D1C), 2 B-entry, 3 T-AV stubs
+    volatile LONG avMode;            // +0x3178, runtime switch (--ab avoidro): 1 = while a job runs, answer from the clone
+    volatile LONG avShadow;          // +0x317C, runtime switch (--ab avoidshadow): no job, the game's call then the clone
+    LONG avTakenHit;                 // +0x3180, A answers used: a footprint id (the game's body did not run)
+    LONG avTakenMiss;                // +0x3184, A answers used: no footprint, the game's body ran with the site skipped
+    LONG avTakenB;                   // +0x3188, B answers used
+    LONG avSiteSkip;                 // +0x318C, A-site returns of 0 (must equal avTakenMiss)
+    LONG avFb[10];                   // +0x3190, fallbacks: state, QL busy, dirty lot index, lot miss, deferred flag, polygon
+                                     //          cache, shape/slot, tripwire, pin moved, job end
+    LONG avUs;                       // +0x31B8, clone time of the answers used (us)
+    LONG avMaxUs;                    // +0x31BC
+    LONG avTripAv;                   // +0x31C0, T-AV: followed-path option writers entered off the sim thread while armed
+    LONG avTwSite[2];                // +0x31C4, by site 0x81D090 RoutingOptions_Assign, 0x85FF30 EditPathForRoute
+    LONG avShadowRuns;               // +0x31CC, shadow compares (A and B)
+    LONG avShadowMismatch;           // +0x31D0, A: the game's id differs from the clone's (Sim scan included)
+    LONG avShadowMismatchB;          // +0x31D4, B: 0/1 differs
+    LONG avShadowQueryMismatch;      // +0x31D8, 0x82EDB0 (mode 1) footprint set differs from the clone's query
+    LONG avShadowOrder;              // +0x31DC, same footprints in another order
+    LONG avShadowSimScan;            // +0x31E0, A shadow cases where the clone found no footprint and the Sim scan answered
+    LONG avSimWriteInRo;             // +0x31E4, sim-thread W1-W6 / tripwire writer entries during an AvoidRO clone (= 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {73,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {74,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1295,6 +1316,12 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.asyncReady && (c.fbMode || c.fbForeign || c.fbCapUs))  // docs/134
         Log("route fallback: mode %ld foreign %ld started %ld pending applied %ld busy %ld deep %ld capped %ld stacks %ld activeTrip %ld",
             c.fbMode, c.fbForeign, c.fbForeignStarted, c.fbPendApplied, c.fbPendBusy, c.fbDeepQueued, c.fbCapped, c.fbStacks, c.fbActiveTrip);
+    if (c.avReady)  // docs/137
+        Log("avoid RO: mode %ld shadow %ld hit %ld miss %ld (site %ld) B %ld fallbacks %ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld T-AV %ld "
+            "shadow %ld (mismatch %ld B %ld query %ld order %ld simscan %ld) writeInRo %ld", c.avMode, c.avShadow, c.avTakenHit,
+            c.avTakenMiss, c.avSiteSkip, c.avTakenB, c.avFb[0], c.avFb[1], c.avFb[2], c.avFb[3], c.avFb[4], c.avFb[5], c.avFb[6],
+            c.avFb[7], c.avFb[8], c.avFb[9], c.avTripAv, c.avShadowRuns, c.avShadowMismatch, c.avShadowMismatchB,
+            c.avShadowQueryMismatch, c.avShadowOrder, c.avShadowSimScan, c.avSimWriteInRo);
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
@@ -2606,6 +2633,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "steerro.cpp"
 #include "lotfd.cpp"
 #include "obstructro.cpp"
+#include "avoidro.cpp"
 #include "slotro.cpp"
 #include "locowin.cpp"
 #include "p10.cpp"
@@ -2697,6 +2725,7 @@ static void Run(HMODULE self) {
         InstallSteerRO(ini);
         InstallLotFd(ini);
         InstallObstructedRO(ini);
+        InstallAvoidRO(ini);
         InstallSlotRo(ini);
         InstallLocoWindow(ini);
         InstallP10(ini);
