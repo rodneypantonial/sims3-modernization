@@ -66,14 +66,47 @@ static class EaSpreadTest
             foreach (ulong other in new List<ulong>(d.Keys))
             {
                 if (!EaSpreadCore.OwnsPair(key, other)) continue;
-                Pair p = d[other];
-                p.Steps++;
-                if (p.Liking > 0) p.Liking--;
-                else if (p.Liking < 0) p.Liking++;
-                if (p.Liking != 0) { p.ZeroSince = -1; continue; }
-                if (p.ZeroSince < 0) p.ZeroSince = day;
-                else if (day - p.ZeroSince >= 1) Drops.Add(p);
+                Step(d[other], day);
             }
+        }
+        // The game's side of DailyPairPass (EaSpread DecayPartners / DecayStep): partners read at the Sim's turn; a pair
+        // removed or a Sim gone since then is skipped.
+        public List<ulong> Partners(ulong key)
+        {
+            Dictionary<ulong, Pair> d;
+            return All.TryGetValue(key, out d) ? new List<ulong>(d.Keys) : null;
+        }
+        public bool StepPair(ulong key, ulong other, int day)
+        {
+            Dictionary<ulong, Pair> d;
+            Pair p;
+            if (!EaSpreadCore.OwnsPair(key, other) || !All.TryGetValue(key, out d) || !d.TryGetValue(other, out p)) return false;
+            Step(p, day);
+            return true;
+        }
+        public void Remove(ulong a, ulong b) { All[a].Remove(b); All[b].Remove(a); }
+        public void RemoveSim(ulong a)
+        {
+            foreach (ulong b in new List<ulong>(All[a].Keys)) All[b].Remove(a);
+            All.Remove(a);
+        }
+        // drops a pass starting on this day makes: pairs already at 0, noted >= 1 day ago (the verify count)
+        public int DropsDue(int day)
+        {
+            int n = 0;
+            foreach (KeyValuePair<ulong, Dictionary<ulong, Pair>> kv in All)
+                foreach (KeyValuePair<ulong, Pair> p in kv.Value)
+                    if (EaSpreadCore.OwnsPair(kv.Key, p.Key) && p.Value.Liking == 0 && p.Value.ZeroSince >= 0 && day - p.Value.ZeroSince >= 1) n++;
+            return n;
+        }
+        void Step(Pair p, int day)
+        {
+            p.Steps++;
+            if (p.Liking > 0) p.Liking--;
+            else if (p.Liking < 0) p.Liking++;
+            if (p.Liking != 0) { p.ZeroSince = -1; return; }
+            if (p.ZeroSince < 0) p.ZeroSince = day;
+            else if (day - p.ZeroSince >= 1) Drops.Add(p);
         }
         public void EndPass()
         {
@@ -118,15 +151,25 @@ static class EaSpreadTest
         {
             World reference = MakeWorld(seed), sliced = MakeWorld(seed);
             Random r = new Random(seed * 31);
-            DailyPass<ulong> pass = new DailyPass<ulong>();
+            DailyPairPass<ulong, ulong> pass = new DailyPairPass<ulong, ulong>();
             int forced = 0;
             for (int day = 0; day < 12; day++)
             {
-                reference.DecayAllAtOnce(day);
+                int refDue = reference.DropsDue(day), refDrops = 0;
+                foreach (ulong key in new List<ulong>(reference.All.Keys)) reference.StepKey(key, day);
+                refDrops = reference.Drops.Count;
+                reference.EndPass();
+                Check(refDue == refDrops, "seed " + seed + " day " + day + ": drops due at start (" + refDue + ") = drops made (" + refDrops + ")");
                 int passDay = day; // the alarm time, as EaSpread captures it
-                if (pass.Begin(new List<ulong>(sliced.All.Keys), delegate(ulong key) { sliced.StepKey(key, passDay); }, sliced.EndPass)) forced++;
-                int slices = r.Next(0, 4);
-                for (int s = 0; s < slices && !pass.Slice(r.Next(1, 6), 2000, delegate { return 0; }); s++) { }
+                if (pass.Begin(new List<ulong>(sliced.All.Keys), sliced.Partners, delegate(ulong k, ulong o) { return sliced.StepPair(k, o, passDay); }, sliced.EndPass)) forced++;
+                int slices = r.Next(0, 40), stepped;
+                for (int s = 0; s < slices; s++)
+                {
+                    int max = r.Next(1, 9);
+                    bool done = pass.Slice(max, 2000, delegate { return 0; }, out stepped);
+                    Check(stepped <= max, "slice steps at most its budget of pairs");
+                    if (done) break;
+                }
                 if (!pass.Running) Check(reference.State() == sliced.State(), "seed " + seed + " day " + day + ": sliced pass equals the reference");
             }
             pass.Finish();
@@ -134,21 +177,51 @@ static class EaSpreadTest
         }
     }
 
-    // A Sim removed mid-pass (deleted household) is skipped; no other pair is stepped twice or missed.
-    static void RemovedKeyMidPass()
+    static int OwnedSteps(World w)
     {
-        World w = MakeWorld(7);
+        int n = 0;
+        foreach (KeyValuePair<ulong, Dictionary<ulong, Pair>> kv in w.All)
+            foreach (KeyValuePair<ulong, Pair> p in kv.Value) if (kv.Key < p.Key) n += p.Value.Steps;
+        return n;
+    }
+
+    // A Sim with 300 relationships is split over ticks (a slice resumes at its next partner); while it is mid-list, it gains
+    // and loses relationships and another Sim is destroyed. Pairs present throughout get exactly one step; removed ones at
+    // most one; ones added after its list was read none (DecayAll reads each Sim's list at its turn too); no pair two.
+    static void GiantSimChangesMidPass()
+    {
+        World w = new World();
+        for (ulong b = 2; b < 302; b++) w.Add(1, b, 3);          // Sim 1 owns 300 pairs
+        for (ulong b = 1001; b < 1011; b++) w.Add(1000, b, 3);   // Sim 1000, destroyed mid-pass
         List<ulong> keys = new List<ulong>(w.All.Keys);
-        DailyPass<ulong> pass = new DailyPass<ulong>();
-        pass.Begin(keys, delegate(ulong key) { w.StepKey(key, 0); }, w.EndPass);
-        pass.Slice(3, 2000, delegate { return 0; });
-        ulong gone = keys[keys.Count - 1];
-        foreach (ulong other in new List<ulong>(w.All[gone].Keys)) w.All[other].Remove(gone);
-        w.All.Remove(gone);
-        pass.Finish();
-        foreach (Dictionary<ulong, Pair> d in w.All.Values)
-            foreach (Pair p in d.Values) Check(p.Steps == 1, "every remaining pair stepped once");
+        keys.Remove(1); keys.Insert(0, 1);                       // Sim 1 first
+        DailyPairPass<ulong, ulong> pass = new DailyPairPass<ulong, ulong>();
+        pass.Begin(keys, w.Partners, delegate(ulong k, ulong o) { return w.StepPair(k, o, 0); }, w.EndPass);
+        int stepped, slices = 0;
+        Check(!pass.Slice(16, 2000, delegate { return 0; }, out stepped) && stepped == 16, "first slice stops after 16 pairs of the giant Sim");
+        slices++;
+        Pair removed = w.All[1][300];
+        w.Remove(1, 300);                                        // not reached yet: never stepped
+        Pair removedDone = w.All[1][2];
+        w.Remove(1, 2);                                          // already stepped: stays at one
+        w.Add(1, 5000, 3);                                       // added after Sim 1's list was read
+        Pair late = w.All[1][5000];
+        w.RemoveSim(1000);
+        while (!pass.Slice(16, 2000, delegate { return 0; }, out stepped)) { Check(stepped == 16, "full slices step exactly 16 pairs"); slices++; }
+        Check(slices >= 300 / 16, "the giant Sim took >= 18 slices (" + slices + ")");
+        Check(removed.Steps == 0 && removedDone.Steps == 1 && late.Steps == 0, "removed later: 0, removed after its step: 1, added after the read: 0");
+        foreach (KeyValuePair<ulong, Dictionary<ulong, Pair>> kv in w.All)
+            foreach (KeyValuePair<ulong, Pair> p in kv.Value)
+                if (kv.Key < p.Key && p.Value != late) Check(p.Value.Steps == 1, "pair " + kv.Key + "-" + p.Key + " stepped once");
         Check(!pass.Running, "pass over");
+
+        // the time cap ends a slice after one pair even when the pair budget is large
+        World t = new World();
+        for (ulong b = 2; b < 50; b++) t.Add(1, b, 3);
+        DailyPairPass<ulong, ulong> timed = new DailyPairPass<ulong, ulong>();
+        timed.Begin(new List<ulong>(t.All.Keys), t.Partners, delegate(ulong k, ulong o) { return t.StepPair(k, o, 0); }, t.EndPass);
+        timed.Slice(1000, 2000, delegate { return 5000; }, out stepped);
+        Check(OwnedSteps(t) <= 1, "over the time cap after the first entry");
     }
 
     // Model of EA's pet pool alarm (one stored handle; the callback clears it, builds, re-arms only when it is clear) with
@@ -212,14 +285,54 @@ static class EaSpreadTest
         Check(!EaSpreadCore.ExtraPoolFire(0f) && EaSpreadCore.ExtraPoolFire(0.5f), "extra fire only while the stored alarm is due later");
     }
 
+    sealed class Obj { public int Id; public bool Dirty, Gone, Cleaned; public int Acts; }
+
+    // Venue cleanup units: a lot with 1,000 objects (every third dirty) and two small lots, sliced at 64 units, with objects
+    // destroyed while the big lot is mid-split. Found set = the one-shot predicate's; each found object still there is
+    // cleaned once, in list order; destroyed ones are not touched; no slice runs more than its budget.
+    static void GiantLotUnits()
+    {
+        List<List<Obj>> lots = new List<List<Obj>>();
+        int[] sizes = { 1000, 5, 0 };
+        for (int l = 0; l < sizes.Length; l++)
+        {
+            List<Obj> objs = new List<Obj>();
+            for (int i = 0; i < sizes[l]; i++) { Obj o = new Obj(); o.Id = l * 10000 + i; o.Dirty = i % 3 == 0; objs.Add(o); }
+            lots.Add(objs);
+        }
+        List<int> order = new List<int>();
+        DailyPairPass<List<Obj>, Job> pass = new DailyPairPass<List<Obj>, Job>();
+        pass.Begin(lots, delegate(List<Obj> lot)
+        {
+            List<Job> u = new List<Job>();
+            EaSpreadCore.AddFindThenAct<Obj>(u, lot, delegate(Obj o) { return o.Dirty; },
+                delegate(Obj o) { o.Acts++; o.Cleaned = true; order.Add(o.Id); }, delegate(Obj o) { return !o.Gone; });
+            return u;
+        }, delegate(List<Obj> lot, Job unit) { unit(); return true; }, delegate { });
+        int slices = 0, units;
+        bool done = false;
+        while (!done)
+        {
+            done = pass.Slice(EaSpreadCore.kMaxLotUnits, 2000, delegate { return 0; }, out units);
+            Check(units <= EaSpreadCore.kMaxLotUnits, "slice within the unit budget");
+            if (++slices == 20) foreach (Obj o in lots[0]) if (o.Id % 7 == 0 && o.Acts == 0) o.Gone = true; // destroyed mid-split (find phase done, act phase partway)
+        }
+        Check(slices >= 2000 / EaSpreadCore.kMaxLotUnits, "the big lot took >= 31 slices (" + slices + ")");
+        foreach (List<Obj> lot in lots)
+            foreach (Obj o in lot)
+                Check(o.Acts == (o.Dirty && !o.Gone ? 1 : 0), "object " + o.Id + " cleaned " + o.Acts + " times");
+        for (int i = 1; i < order.Count; i++) Check(order[i] > order[i - 1], "cleaned in list order");
+    }
+
     static int Main()
     {
+        GiantLotUnits();
         PetAlarmStaysOneChain();
         SlicedPassCoversEachItemOnce(new Random(1));
         DailyDecayMatchesReference();
-        RemovedKeyMidPass();
+        GiantSimChangesMidPass();
         Check(EaSpreadCore.OwnsPair(1, 2) && !EaSpreadCore.OwnsPair(2, 1) && !EaSpreadCore.OwnsPair(3, 3), "pair owner = lower id");
-        Check(EaSpreadCore.SliceFull(EaSpreadCore.kMaxLots, 0, EaSpreadCore.kMaxLots, EaSpreadCore.kSliceUs) && EaSpreadCore.SliceFull(1, EaSpreadCore.kSliceUs, 99, EaSpreadCore.kSliceUs)
+        Check(EaSpreadCore.SliceFull(EaSpreadCore.kMaxLotUnits, 0, EaSpreadCore.kMaxLotUnits, EaSpreadCore.kSliceUs) && EaSpreadCore.SliceFull(1, EaSpreadCore.kSliceUs, 99, EaSpreadCore.kSliceUs)
             && !EaSpreadCore.SliceFull(1, 0, 2, EaSpreadCore.kSliceUs), "slice full by count or time");
         Console.WriteLine(sFails == 0 ? "easpread selftest: PASS" : "easpread selftest: " + sFails + " FAIL");
         return sFails == 0 ? 0 : 1;

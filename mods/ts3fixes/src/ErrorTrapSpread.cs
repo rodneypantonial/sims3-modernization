@@ -118,6 +118,17 @@ namespace Ts3Fixes
             PatchCounters()[168]++;
         }
 
+        // Items in an inventory (all stacks); the slice budget's unit. The largest one checked is counted: ErrorTrap's own
+        // check runs an inventory whole, so a giant one is still one tick.
+        static int EtItems(Inventory inv)
+        {
+            int n = 0;
+            if (inv == null) return 0;
+            foreach (InventoryStack s in inv.InventoryItems.Values) if (s != null && s.List != null) n += s.List.Count;
+            if (n > PatchCounters()[211]) PatchCounters()[211] = n;
+            return Math.Max(1, n);
+        }
+
         // Our inventory check, sliced over sim ticks; runs in ErrorTrap's own load-up task.
         static void EtPass(object log, object debugLog, bool checkDestroyed)
         {
@@ -126,15 +137,17 @@ namespace Ts3Fixes
             if (sEtWatch == null) sEtWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds);
             GameObject[] objects = Sims3.Gameplay.Queries.GetObjects<GameObject>();
             List<Household> houses = new List<Household>(Household.sHouseholdList);
-            int ticks = 1, checkedBefore = c[168], noInv = 0, gone = 0;
+            int ticks = 1, checkedBefore = c[168], noInv = 0, gone = 0, sliceItems = 0, mostItems = 0;
             long maxUs = 0;
             sEtWatch.Restart();
             for (int i = 0; i < objects.Length + houses.Count; i++)
             {
                 long us = sEtWatch.GetElapsedTime();
-                if (ErrorTrapSpreadCore.SliceFull(us))
+                if (ErrorTrapSpreadCore.SliceFull(sliceItems, us))
                 {
                     if (us > maxUs) maxUs = us;
+                    if (sliceItems > mostItems) mostItems = sliceItems;
+                    sliceItems = 0;
                     EtSleep();
                     if (GameStates.IsWorldShuttingDown || !GameStates.IsInWorld()) { EtLog("inventory pass stopped: world gone"); return; }
                     ticks++;
@@ -146,15 +159,20 @@ namespace Ts3Fixes
                     if (o.HasBeenDestroyed) { gone++; continue; } // gone while we slept
                     Inventory inv = o.Inventory;
                     if (inv == null) { noInv++; continue; }       // their check returns at once; the name only fed its log
+                    sliceItems += EtItems(inv);
                     EtCheckOne(log, debugLog, (string)sEtGetName.Invoke(null, new object[] { o }), inv, checkDestroyed);
                     continue;
                 }
                 Household h = houses[i - objects.Length];
+                if (h.SharedFamilyInventory != null) sliceItems += EtItems(h.SharedFamilyInventory.Inventory);
+                if (h.SharedFridgeInventory != null) sliceItems += EtItems(h.SharedFridgeInventory.Inventory);
                 if (h.SharedFamilyInventory != null) EtCheckOne(log, debugLog, h.Name + " Family", h.SharedFamilyInventory.Inventory, checkDestroyed);
                 if (h.SharedFridgeInventory != null) EtCheckOne(log, debugLog, h.Name + " Fridge", h.SharedFridgeInventory.Inventory, checkDestroyed);
             }
             long last = sEtWatch.GetElapsedTime();
             if (last > maxUs) maxUs = last;
+            if (sliceItems > mostItems) mostItems = sliceItems;
+            if (mostItems > c[212]) c[212] = mostItems;
             EtSleep(); // the dereference controllers start in a fresh tick
             c[167]++;
             c[169] += ticks;
@@ -162,7 +180,7 @@ namespace Ts3Fixes
             c[172] += gone;
             if (maxUs > c[170]) c[170] = (int)maxUs;
             EtLog("inventory pass: " + objects.Length + " objects, " + (c[168] - checkedBefore) + " inventories checked, "
-                + noInv + " name lookups skipped, " + gone + " destroyed meanwhile, " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms");
+                + noInv + " name lookups skipped, " + gone + " destroyed meanwhile, " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms, most items in a tick " + mostItems + ", largest inventory " + PatchCounters()[211] + " items");
         }
 
         // One check now, through the switches (the load-up hook) or forced: "ours" or "theirs".
