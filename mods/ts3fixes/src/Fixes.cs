@@ -65,6 +65,7 @@ namespace Ts3Fixes
             ApplyAutShadow();
             ApplyReplanDefer();
             ApplyUnseenThrottle();
+            ApplyEaSpread();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -102,12 +103,16 @@ namespace Ts3Fixes
         // skipped, broadcaster per-object rule unseen pulses run / skipped, unseen motive updates leaving a need <= -95, gate restarts,
         // [156-166] NRaas Overwatch nightly cleanups spread (OverwatchSpread.cs, docs/145),
         // [167-176] NRaas ErrorTrap load-up inventory check spread (ErrorTrapSpread.cs, docs/146).
+        // [177-196] EA maintenance alarms spread (EaSpread.cs, docs/147): venue cleanup passes / lots / Sims stepped / ticks /
+        // longest tick us / verify objects left to clean / passes stopped, pet pool alarms moved to our task / pets added / ticks /
+        // most ticks for one alarm / alarms left to the game (busy), decay passes / Sims queued / pairs stepped / pairs dropped /
+        // ticks / longest tick us / passes finished early / Sims that threw.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[177]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[197]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -171,6 +176,10 @@ namespace Ts3Fixes
                 case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
                 case "unseenbroadcast": return Instantiator.kUnseenBroadcastThrottle;
                 case "unseenprobe": return false; // probe switch: test runs only
+                case "easpreadlots": return Instantiator.kEaSpreadLots;
+                case "easpreadpets": return Instantiator.kEaSpreadPets;
+                case "easpreaddecay": return Instantiator.kEaSpreadDecay;
+                case "easpreadlotsverify": case "easpreaddecayverify": return false; // verify switches: test runs only
                 case "spotspread": return true;
                 default: return true;
             }

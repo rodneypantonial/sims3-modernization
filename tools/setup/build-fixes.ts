@@ -66,6 +66,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenBroadcastEvery value="16" />
     <kOverwatchSpread value="False" />
     <kErrorTrapSpread value="False" />
+    <kEaSpreadLots value="False" />
+    <kEaSpreadPets value="False" />
+    <kEaSpreadDecay value="False" />
   </Current_Tuning>
 </base>
 `;

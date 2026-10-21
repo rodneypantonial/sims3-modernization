@@ -8397,6 +8397,185 @@
     "expect": "owspread_upstream -1, owspread_alarms 0, owspread_inv_passes 0, owspread_theirs 1, overwatchspread_log 'upstream spreading found (faked), ours off'. With the patched Overwatch installed (no fake switch): applied log 'overwatchspread: upstream spreading found (v1), ours off', owspread_upstream 1, no OnTimer patch line"
   },
   {
+    "id": "bp-easpread-lots",
+    "bug": "EA's 3 AM venue cleanup LotManager.CleanUpLotsAndInventories cleans every lot (Lot.MagicallyCleanUp) and arms every Sim's stuck check in one alarm tick, in the same tick as NRaas Overwatch's nightly alarm: 10 TaskObjects bursts 306-587 ms over 213 runs (docs/145 §6, docs/147 §2)",
+    "fix": "ts3fixes EaSpread.cs (switch easpreadlots, tuning kEaSpreadLots, default off): the same per-lot and per-Sim steps in our task, <= 4 lots / 16 Sims or 2 ms per tick; easpreadlotsverify counts objects still to clean before and after either path",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false,
+          "easpreadlotsverify": true
+        },
+        "note": "applied log must list LotManager.CleanUpLotsAndInventories: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 90,
+        "note": "the game's own pass first (fires 1 sim-minute later, inside an alarm like the real one): easpread_log 'venue cleanup (game's)' with lots per kind and 'to clean before N, after M'; under /taskstall it is one stall"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 90,
+        "note": "ours: 'venue cleanup (ours)' with the same lots per kind, ticks > 1, longest < ~5 ms; 'to clean before' ~ the game's 'after' (little left), 'after' <= the game's 'after'"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "easpread_log has both lines; easpread_lots_passes 1"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "easpread_lots_passes",
+      "min": 1,
+      "minutes": 3
+    },
+    "expect": "Both lines list the same lot kinds (cleaned / virtual-slot / season only) and the same Sim count; ours: easpread_lots_ticks > 1, easpread_lots_max_tick_us < ~5000, easpread_lots_stopped 0, verify after equal to the game's after (objects that stay dirty are on lots with active jobs or in use, on both paths). Swap the halves on a fresh load (ours first): ours 'before' N -> after M, the game's then 'before' ~M. Same counts both orders = same result"
+  },
+  {
+    "id": "bp-easpread-pets",
+    "bug": "EA's pet pool alarm (PetPoolManager.AlarmCallBack) builds one random pet through CAS part searches in one alarm tick; EA's builder has sleep points (GeneticsPet.SleepIfPossible) that do nothing inside an alarm: 16 iterations >= 300 ms with it on a sample (docs/145 §6, docs/147 §3)",
+    "fix": "ts3fixes EaSpread.cs (switch easpreadpets, tuning kEaSpreadPets, default off): the alarm's own code runs unchanged inside our task, so EA's own sleeps split the build over several ticks; a second alarm while one build runs takes the game's path",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "note": "applied log must list PetPoolManager.AlarmCallBack: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 90,
+        "note": "the game's path: one stray cat built inside an alarm and thrown away; easpread_log 'test pet (game's path): 1 ticks'"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 90,
+        "note": "ours: 'test pet (ours): ... N ticks' with N > 1 (EA's sleep points took effect)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "pets"
+          ]
+        },
+        "waitS": 120,
+        "note": "the real pool alarm, ours: 'pet pool alarm (ours): pets in pools A -> B' (A = B when every pool is full: nothing to build, the alarm only re-arms)"
+      },
+      {
+        "cmd": "patches",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "easpread_pets_moved",
+      "min": 2,
+      "minutes": 4
+    },
+    "expect": "game's path 1 tick, ours > 1 tick (easpread_pets_max_ticks > 1) with no 'failed' line; the real alarm adds 1 pet when a pool is open and the pool alarm keeps firing afterwards (a later 'pet pool alarm' line within ~30 sim-minutes). Under /taskstall: no stall >= 250 ms from PetPoolManager on our side"
+  },
+  {
+    "id": "bp-easpread-decay",
+    "bug": "EA's midnight relationship decay (SocialComponent.RelationshipDecay -> Relationship.DecayAll) steps every relationship pair in one alarm tick; it grows with the save's age (docs/145 §6, docs/147 §4)",
+    "fix": "ts3fixes EaSpread.cs (switch easpreaddecay, tuning kEaSpreadDecay, default off): the same per-pair step in our task, <= 64 Sims or 2 ms per tick, time checks at the alarm time, one step per pair per day (DailyPass), drops at the end of the pass; easpreaddecayverify logs a census before/after either path",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false,
+          "easpreaddecayverify": true
+        },
+        "note": "applied log must list SocialComponent.RelationshipDecay: ok (else \"Relationship members differ\")"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 90,
+        "note": "the game's DecayAll (one extra decay day): 'relationship decay (game's): verify: relationships before N, after M; pairs with liking ...'"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 120,
+        "note": "ours: 'relationship decay (ours): pairs stepped P, dropped D, Sims that threw 0; verify: ...' and a ticks line"
+      },
+      {
+        "cmd": "patches",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "easpread_decay_passes",
+      "min": 1,
+      "minutes": 4
+    },
+    "expect": "ours: easpread_decay_ticks > 1, easpread_decay_max_tick_us < ~5000, easpread_decay_threw 0, easpread_decay_finished_early 0; both verify lines: relationships after <= before (drops only), the second day's sum |liking| change about the first's (same per-pair step; the two days differ only by the first day's decay). Exact per-pair equality is the selftest's job (tools/selftest/easpread), not this run's"
+  },
+  {
     "id": "bp-errortrap-spread-inventory",
     "bug": "NRaas ErrorTrap's load-up checks run in one FunctionTask tick one sim-minute after every load: a 0.5-0.9 s frame, about three quarters in its inventory check, which looks up a localized name for every world object for its log text (docs/146 §2)",
     "fix": "ts3fixes ErrorTrapSpread.cs (switch errortrapspread, tuning kErrorTrapSpread, default off): ErrorTrap's own per-inventory check for objects with an inventory and the household inventories, no name lookups for the rest, <= 2 ms per tick, a tick break before and after; errortrapspreadverify counts the corrections either path logs",
