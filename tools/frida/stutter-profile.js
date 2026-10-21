@@ -140,6 +140,7 @@ function hitchAttrFrame() {
   if (v[5] / 1000 > iter.rtMaxMs) { iter.rtMaxMs = v[5] / 1000; iter.rtMaxKey = '0x' + (v[6] >>> 0).toString(16).padStart(8, '0'); }
 }
 let simThread = null;
+let sleepSt = null; // CModule state of the sleep hooks (install)
 let iter = blankIter();
 let iterStart = 0;
 let sec = blankSecond();
@@ -162,6 +163,10 @@ function round(x) { return Math.round(x * 100) / 100; }
 
 function endIteration(t) {
   hitchAttrFrame();
+  if (sleepSt !== null) { // sim thread: the only writer of the sleep totals runs this
+    iter.idle = Number(sleepSt.readS64()) / ticksPerMs; iter.sleeps = sleepSt.add(24).readU32();
+    sleepSt.writeS64(0); sleepSt.add(24).writeU32(0);
+  }
   if (iterStart === 0) { iterStart = t; secStart = t; iter = blankIter(); return; }
   const wall = t - iterStart;
   sec.iters++;
@@ -231,7 +236,7 @@ function install() {
   // One GC_try_to_collect call per Simulate iteration: use its entry as the iteration boundary.
   Interceptor.attach(addr('gcTryToCollect'), {
     onEnter() {
-      if (simThread === null) simThread = Process.getCurrentThreadId();
+      if (simThread === null) { simThread = Process.getCurrentThreadId(); sleepSt.add(16).writeU32(simThread); }
       if (Process.getCurrentThreadId() !== simThread) return;
       endIteration(now());
       inTryToCollect = true;
@@ -246,16 +251,28 @@ function install() {
 
   // Sim pacing: the game paces the sim thread with SleepEx(20, TRUE) through one shared wrapper (docs/03 §98); S3SS Precise
   // replaces the IdleSimulationCycle call at 0xD81FDE with NtDelayExecution + a QPC busy-wait (the busy-wait counts as busy).
-  // Time inside the outermost sleep call on the sim thread = idle. Depth guard: Sleep -> SleepEx -> NtDelayExecution nest.
-  let sleepDepth = 0, sleepT0 = 0;
-  const sleepApis = [[k32, 'Sleep'], [k32, 'SleepEx'], [Process.getModuleByName('ntdll.dll'), 'NtDelayExecution']];
-  for (const [m, name] of sleepApis) {
+  // Time inside the outermost sleep call on the sim thread = idle. Native CModule callbacks, not JS: every TS3W thread sleeps
+  // (route worker, audio, streaming), and JS callbacks would send all of them through the Frida JS lock (docs/probe agent.js
+  // routelock note). C compares the thread id with the sim id and keeps depth (Sleep -> SleepEx -> NtDelayExecution nest),
+  // start and totals in `sleepSt`; only the sim thread writes it and endIteration (sim thread) reads and zeroes it.
+  sleepSt = Memory.alloc(32); // u64 idleTicks @0, u64 t0 @8, u32 simTid @16, u32 depth @20, u32 sleeps @24
+  const sleepCm = new CModule(`
+#include <gum/guminterceptor.h>
+extern int QueryPerformanceCounter(gint64 *v);
+extern unsigned char st[];
+#define ST64(o) (*(gint64 *)(st + (o)))
+#define ST32(o) (*(guint32 *)(st + (o)))
+void sleep_enter(GumInvocationContext *ic) {
+  if (gum_invocation_context_get_thread_id(ic) != ST32(16)) return;
+  if (ST32(20)++ == 0) { gint64 t; QueryPerformanceCounter(&t); ST64(8) = t; }
+}
+void sleep_leave(GumInvocationContext *ic) {
+  if (gum_invocation_context_get_thread_id(ic) != ST32(16) || ST32(20) == 0) return;
+  if (--ST32(20) == 0) { gint64 t; QueryPerformanceCounter(&t); ST64(0) += t - ST64(8); ST32(24)++; }
+}`, { st: sleepSt, QueryPerformanceCounter: k32.getExportByName('QueryPerformanceCounter') });
+  for (const [m, name] of [[k32, 'Sleep'], [k32, 'SleepEx'], [Process.getModuleByName('ntdll.dll'), 'NtDelayExecution']]) {
     const a = m.findExportByName(name);
-    if (a === null) continue;
-    Interceptor.attach(a, {
-      onEnter() { this.sim = simThread !== null && Process.getCurrentThreadId() === simThread; if (this.sim && sleepDepth++ === 0) sleepT0 = now(); },
-      onLeave() { if (this.sim && --sleepDepth === 0) { iter.idle += now() - sleepT0; iter.sleeps++; } },
-    });
+    if (a !== null) Interceptor.attach(a, { onEnter: sleepCm.sleep_enter, onLeave: sleepCm.sleep_leave });
   }
 
   timed('gcStoppedMark', function (ms, retval) {
