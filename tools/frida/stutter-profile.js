@@ -63,7 +63,7 @@ function blankIter() {
            steps: 0, route: 0, routeSearch: 0, routes: 0, routeFails: 0, byEntry: {},
            taskObjects: 0, oneShot: 0, threaded: 0, animSacs: 0, animPose: 0, locomotion: 0, publish: 0,
            // ts3native [HitchAttr] (docs/96 §9): sim waits for the route job, ms by class, count, longest and its key
-           rtLock: 0, rtOtherLock: 0, rtJob: 0, rtPlanWait: 0, rtWaits: 0, rtMaxMs: 0, rtMaxKey: '' };
+           rtLock: 0, rtOtherLock: 0, rtJob: 0, rtPlanWait: 0, rtWaits: 0, rtMaxMs: 0, rtMaxKey: '', idle: 0, sleeps: 0 };
 }
 function blankSecond() {
   return { iters: 0, maxIterMs: 0, hitches: 0, script: 0, gcMark: 0, gcMarks: 0, gcAborted: 0, gcForced: 0,
@@ -79,7 +79,10 @@ function blankSecond() {
            // -1 = P-clock off or no iteration this second; NaN/Infinity = docs/85 H6)
            simPaused: 0, stepAcc: -1,
            // ts3native [HitchAttr] (docs/96 §9), ms per second; 0 when the plugin or the section is off
-           rtLock: 0, rtOtherLock: 0, rtJob: 0, rtPlanWait: 0, rtWaits: 0 }; // new columns go last: readers use the header
+           rtLock: 0, rtOtherLock: 0, rtJob: 0, rtPlanWait: 0, rtWaits: 0,
+           // sim-thread busy/idle (see sleep hooks): simWall = sum of iteration wall times (the maxIterMs span, boundary to
+           // boundary, sleeps included), simIdle = ms inside Sleep/SleepEx/NtDelayExecution, simBusy = simWall - simIdle
+           simWall: 0, simBusy: 0, simIdle: 0, simSleeps: 0 }; // new columns go last: readers use the header
 }
 
 // P-clock: Simulate's step branch reads its paused copy through `mov ecx, edi; call 0x8A6D10` at 0xD81B38
@@ -163,6 +166,7 @@ function endIteration(t) {
   const wall = t - iterStart;
   sec.iters++;
   sec.maxIterMs = Math.max(sec.maxIterMs, wall);
+  sec.simWall += wall; sec.simIdle += iter.idle; sec.simBusy += wall - iter.idle; sec.simSleeps += iter.sleeps;
   for (const k of ['script', 'gcMark', 'gcMarks', 'gcAborted', 'gcForced', 'gcForcedMs', 'fin', 'finRun',
                    'route', 'routeSearch', 'routes', 'routeFails', 'taskObjects', 'oneShot', 'threaded', ...EXTRA_STAGES,
                    'rtLock', 'rtOtherLock', 'rtJob', 'rtPlanWait', 'rtWaits']) sec[k] += iter[k];
@@ -239,6 +243,20 @@ function install() {
     },
     onLeave() { inTryToCollect = false; },
   });
+
+  // Sim pacing: the game paces the sim thread with SleepEx(20, TRUE) through one shared wrapper (docs/03 §98); S3SS Precise
+  // replaces the IdleSimulationCycle call at 0xD81FDE with NtDelayExecution + a QPC busy-wait (the busy-wait counts as busy).
+  // Time inside the outermost sleep call on the sim thread = idle. Depth guard: Sleep -> SleepEx -> NtDelayExecution nest.
+  let sleepDepth = 0, sleepT0 = 0;
+  const sleepApis = [[k32, 'Sleep'], [k32, 'SleepEx'], [Process.getModuleByName('ntdll.dll'), 'NtDelayExecution']];
+  for (const [m, name] of sleepApis) {
+    const a = m.findExportByName(name);
+    if (a === null) continue;
+    Interceptor.attach(a, {
+      onEnter() { this.sim = simThread !== null && Process.getCurrentThreadId() === simThread; if (this.sim && sleepDepth++ === 0) sleepT0 = now(); },
+      onLeave() { if (this.sim && --sleepDepth === 0) { iter.idle += now() - sleepT0; iter.sleeps++; } },
+    });
+  }
 
   timed('gcStoppedMark', function (ms, retval) {
     if (Process.getCurrentThreadId() !== simThread) return;
