@@ -2884,6 +2884,22 @@ Same columns as §3. Sources: ts3native code of this branch (counters v75 after 
 | I-200-7 | 134 §7 | The only logged Los caller is `ViewObjects.RouteToObject` | `script stack` lines of `reason Los` | freeze-fix-ab bp play | as stated | other callers = recount | **verified** (2 logs; small sample) |
 | I-200-8 | 134 §7 | Planning Los routes async only when no raise is predicted (target level <= display level) is not safe without a worker-side guard | static: player floor changes during a job make the worker raise | - | - | - | inferred (design) |
 
+## 201. Additions 2026-10-21 (docs/141: route planner callers by execution context, static)
+
+Same columns as §3. Sources: the docs/78 call-graph index of the Steam script DLLs, `tools/route-plan-callers.ts` (`docs/data/route-plan-callers.csv`), ts3fixes `RouteBackoff.cs`, the freeze-data and freeze-fix-ab play logs of 2026-10-20 (`probe-out/queue/*-ts3native.log`). No game run.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-201-1 | 141 §1 | 648 methods call the planner directly through 47 funnels; `ScriptCore.Route.Plan` has no direct caller (all go through `Sims3.SimIFace.Route`) | index edges | - | - | per build of the index | **verified** (static) |
+| I-201-2 | 141 Summary | `LogFallbackStack=8` shows only 2 game frames: 6 are `Route_Plan` x2, `PlanOrig`, `PlanAsync`, `PlanBackoff`, `Plan` | freeze-fix-ab play off/on stack lines | - | 17 lines, all with the 6 frames | - | **verified** (logs) |
+| I-201-3 | 141 §3.2 | Plain alarm callbacks run inline in `AlarmManager.Simulate` from `Lot.Simulate` in a yieldable task | `RunStuckCheck` plan reason `Foreign` (needs `CheckYieldingContext(false)`) | freeze-fix-ab bp play off | `Foreign` lines | `NoStart` on that path = reached inside a native->managed call | **verified** (3 log lines + code); one `NoStart` 483 ms in ON open |
+| I-201-4 | 141 §5 | With `FallbackAsync=1` an inline alarm that plans sleeps and delays the rest of that lot's due alarms | alarm fire times around a foreign plan in the ON arm (3 AM stuck checks) | freeze-fix-ab ON | delays of the plan's length | large delays = move such alarms to `InvokeYieldingAlarm` or a one-shot task | inferred |
+| I-201-5 | 141 §4 #1 | Sim reset paths reach `IsPointInLotSafelyRoutable` through `AttemptToPutInSafeLocation`/`AttemptToFindSafeLocation` from reset, event, UI, dispose and load entries | `LogFallbackStack=16` lines during resets | bp-idle-unroutable, NRaas reset | stack shows the chain, plan `NoStart` | - | edges **verified**, runtime path inferred |
+| I-201-6 | 141 §4 #2 | `FootprintReplanCallback`, `PartReplanCallback`, `HandleEventNeedReplan` and portal events replan a followed route synchronously (`Route.Replan`) | count `IC Replan` sync lines and their stacks in a crowd run | sv big crowd | `IC Replan` sync lines with these frames | none = drop #2 | inferred (edges verified, no Replan lines in the logs) |
+| I-201-7 | 141 §4 #3 | `LotManager.GetFarthestLot` plans one world `PlanToLot` per candidate lot | read its IL loop; one call timed live | travel return, alien visit | plans = lots tried | one plan only = drop to "leave" | inferred (edges `CreateRoute` + `PlanToLot` verified) |
+| I-201-8 | 141 §4 #4 | `ExitBuildBuyMode` and `ForceReplanOfAllSimRoutes` replan every routing Sim synchronously | sync plan lines right after a build/buy exit | a build/buy exit repro | N `IC Replan` lines in one tick | - | inferred (edges verified) |
+| I-201-9 | 141 §2 | The context classes of interaction `Run` (a), `SocialCallback` (a, called by name from the social `Run`), events (c) and hubs (x) are as stated | stack lines per class in freeze-fix-ab with 16 frames | freeze-fix-ab | reasons match the class (a own START, b `Foreign`, c `NoStart`) | mismatches = fix the rule in route-plan-callers.ts | inferred |
+
 ## 202. Additions 2026-10-21 (docs/88 §10: design G standalone `[Discourage] DestroyPark`, offline build, no game run)
 
 Same columns as §3. Offline results of the standalone build (counters v77 on its branch, v76 in 0.36.11, P5c's graveyard in `p5c.cpp`) and the claims its A/B (`queues/destroy-park-ab.json`) relies on. The unmerged 0.30.0 rows of the old branch (`14a25ef`, "§75" there) are not in this file; I-88-20 is restated here. Ids start at I-88-20.
