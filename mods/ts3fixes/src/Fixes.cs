@@ -106,13 +106,13 @@ namespace Ts3Fixes
         // [177-196] EA maintenance alarms spread (EaSpread.cs, docs/147): venue cleanup passes / lots / Sims stepped / ticks /
         // longest tick us / verify objects left to clean / passes stopped, pet pool alarms moved to our task / pets added / ticks /
         // most ticks for one alarm / alarms left to the game (busy), decay passes / Sims queued / pairs stepped / pairs dropped /
-        // ticks / longest tick us / passes finished early / Sims that threw.
+        // ticks / longest tick us / passes finished early / Sims that threw, [197-206] reserved (unseencars, unseen phase 2 branch), [207] extra pet pool alarm fires dropped (second chain).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[197]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[208]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
