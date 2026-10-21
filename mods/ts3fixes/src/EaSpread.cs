@@ -297,10 +297,10 @@ namespace Ts3Fixes
 
         // ---- midnight relationship decay ----------------------------------------------------------------------------------
 
-        static readonly DailyPass<SimDescription> sDecay = new DailyPass<SimDescription>();
+        static readonly DailyPairPass<SimDescription, SimDescription> sDecay = new DailyPairPass<SimDescription, SimDescription>();
         static readonly List<Relationship> sDecayDrops = new List<Relationship>();
-        static int[] sDecayDay = new int[3];  // this pass: pairs stepped, pairs dropped, Sims that threw
-        static int sDecayBefore = -1;
+        static int[] sDecayDay = new int[3];  // this pass: pairs stepped, pairs dropped, steps that threw
+        static int sDecayBefore = -1, sDecayDue = -1;  // verify: relationships stored and drops due when the pass began
 
         static bool SuperFriendly(SimDescription sim)
         {
@@ -308,38 +308,81 @@ namespace Ts3Fixes
             return skill != null && skill.IsSuperFriendly();
         }
 
-        // The game's per-pair decay for every pair this Sim owns (lower id), as in Relationship.DecayAll; drops are kept for
-        // the end of the pass. Time checks use the alarm time "at", so a later slice decides as the alarm tick would have;
-        // the relationships themselves are read when the Sim's turn comes.
-        static void DecayKey(SimDescription key, DateAndTime at)
+        static bool sDecayFriends; // the current Sim is not a super-friendly charisma master (read at its turn, as DecayAll)
+
+        // The current Sim's partners at its turn, as DecayAll reads them; none for a Sim gone since the alarm or a
+        // long-distance friend (DecayAll skips those whole).
+        static List<SimDescription> DecayPartners(SimDescription key)
         {
             Dictionary<SimDescription, Relationship> pairs;
-            if (!Relationship.sAllRelationships.TryGetValue(key, out pairs)) return; // gone since the alarm
             try
             {
-                bool decayFriends = !SuperFriendly(key);
-                if (key.TraitManager.HasElement(TraitNames.LongDistanceFriend)) return;
-                foreach (SimDescription other in new List<SimDescription>(pairs.Keys))
-                {
-                    if (!EaSpreadCore.OwnsPair(key.SimDescriptionId, other.SimDescriptionId)) continue;
-                    Relationship r;
-                    if (!pairs.TryGetValue(other, out r)) continue;
-                    DecayPair(r, other, decayFriends, at);
-                }
+                if (!Relationship.sAllRelationships.TryGetValue(key, out pairs) || key.TraitManager.HasElement(TraitNames.LongDistanceFriend)) return null;
+                sDecayFriends = !SuperFriendly(key);
+                return new List<SimDescription>(pairs.Keys);
             }
+            catch (Exception) { sDecayDay[2]++; return null; }
+        }
+
+        // The game's per-pair decay for one pair this Sim owns (lower id), as in Relationship.DecayAll; drops are kept for
+        // the end of the pass. Time checks use the alarm time "at", so a later slice decides as the alarm tick would have.
+        // A partner removed or a Sim destroyed since the list was read is skipped.
+        static bool DecayStep(SimDescription key, SimDescription other, DateAndTime at)
+        {
+            Dictionary<SimDescription, Relationship> pairs;
+            Relationship r;
+            if (!EaSpreadCore.OwnsPair(key.SimDescriptionId, other.SimDescriptionId)
+                || !Relationship.sAllRelationships.TryGetValue(key, out pairs) || !pairs.TryGetValue(other, out r)) return false;
+            try { DecayPair(r, other, sDecayFriends, at); }
             catch (Exception) { sDecayDay[2]++; }
+            return true;
+        }
+
+        // DecayAll's skips before any liking change: genie-wish pairs, long-distance friends, boarding-school students.
+        static bool DecayExcluded(Relationship r, SimDescription other)
+        {
+            return (bool)sGenieRel.GetValue(r) || other.TraitManager.HasElement(TraitNames.LongDistanceFriend) || other.IsEnrolledInBoardingSchool();
+        }
+
+        // ...and after the romance visibility step: a state younger than the hold time, friends of a super-friendly Sim.
+        static bool DecayHeld(Relationship r, SimDescription other, bool decayFriends, DateAndTime at)
+        {
+            if (SimClock.ElapsedTime(TimeUnit.Hours, r.LTR.WhenStateStarted, at) < SocialComponent.MinHoursToHoldRelationshipState) return true;
+            return LTRData.Get(r.LTR.CurrentLTR).IsFriendly && (!decayFriends || SuperFriendly(other));
+        }
+
+        // A pair already at 0 liking stays at 0 in the step, so whether DecayAll drops it is known before the pass.
+        static bool DropDue(Relationship r, DateAndTime at)
+        {
+            if (!(Math.Abs(r.LTR.Liking) < 1E-05f) || !(bool)sDecayAway.Invoke(r, null)) return false;
+            DateAndTime zeroSince = (DateAndTime)sZeroSince.GetValue(r);
+            return zeroSince.Ticks != 0 && SimClock.ElapsedTime(TimeUnit.Days, zeroSince, at) >= SocialComponent.NumDaysAfterWhichZeroRelationshipIsDropped;
+        }
+
+        // Verify: the relationships DecayAll's rules drop in a pass starting now (both paths log it, so they compare in one run).
+        static int DropsDue(DateAndTime at)
+        {
+            int n = 0;
+            foreach (KeyValuePair<SimDescription, Dictionary<SimDescription, Relationship>> kv in Relationship.sAllRelationships)
+            {
+                if (kv.Key.TraitManager.HasElement(TraitNames.LongDistanceFriend)) continue;
+                bool decayFriends = !SuperFriendly(kv.Key);
+                foreach (KeyValuePair<SimDescription, Relationship> p in kv.Value)
+                    if (EaSpreadCore.OwnsPair(kv.Key.SimDescriptionId, p.Key.SimDescriptionId) && !DecayExcluded(p.Value, p.Key)
+                        && !DecayHeld(p.Value, p.Key, decayFriends, at) && DropDue(p.Value, at)) n++;
+            }
+            return n;
         }
 
         static void DecayPair(Relationship r, SimDescription other, bool decayFriends, DateAndTime at)
         {
             if (r.SimDescriptionA.Household == r.SimDescriptionB.Household || r.SimDescriptionA.Genealogy.IsBloodRelated(r.SimDescriptionB.Genealogy))
                 Relationship.LearnInfoAboutEachOther(r);
-            if ((bool)sGenieRel.GetValue(r) || other.TraitManager.HasElement(TraitNames.LongDistanceFriend) || other.IsEnrolledInBoardingSchool()) return;
+            if (DecayExcluded(r, other)) return;
             object romance = sRomance.GetValue(r);
             if (romance != null) sDecayVisibility.Invoke(romance, null);
-            if (SimClock.ElapsedTime(TimeUnit.Hours, r.LTR.WhenStateStarted, at) < SocialComponent.MinHoursToHoldRelationshipState) return;
+            if (DecayHeld(r, other, decayFriends, at)) return;
             LTRData ltr = LTRData.Get(r.LTR.CurrentLTR);
-            if (ltr.IsFriendly && (!decayFriends || SuperFriendly(other))) return;
             STCData stc = STCData.Get(r.STC.CurrentSTC);
             float scale = 1f;
             bool npcA = r.SimDescriptionA.CreatedSim == null || r.SimDescriptionA.CreatedSim.IsNPC;
@@ -385,8 +428,8 @@ namespace Ts3Fixes
             c[191] += sDecayDay[0];
             c[192] += sDecayDay[1];
             c[196] += sDecayDay[2];
-            string line = "relationship decay (ours): pairs stepped " + sDecayDay[0] + ", dropped " + sDecayDay[1] + ", Sims that threw " + sDecayDay[2];
-            if (sDecayBefore >= 0) line += "; verify: " + DecayCensus("before", sDecayBefore);
+            string line = "relationship decay (ours): pairs stepped " + sDecayDay[0] + ", dropped " + sDecayDay[1] + ", steps that threw " + sDecayDay[2];
+            if (sDecayBefore >= 0) line += "; verify: drops due at start " + sDecayDue + "; " + DecayCensus("before", sDecayBefore);
             EaLog(line);
             sDecayDay = new int[3];
         }
@@ -419,15 +462,17 @@ namespace Ts3Fixes
         static void DecayTask()
         {
             int[] c = PatchCounters();
-            int ticks = 1;
+            int ticks = 1, maxPairs = 0;
             long maxUs = 0;
             StopWatch w = EaWatch();
             while (true)
             {
                 w.Restart();
-                bool done = sDecay.Slice(EaSpreadCore.kMaxDecayKeys, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); });
+                int stepped;
+                bool done = sDecay.Slice(EaSpreadCore.kMaxDecayPairs, EaSpreadCore.kSliceUs, delegate { return w.GetElapsedTime(); }, out stepped);
                 long us = w.GetElapsedTime();
                 if (us > maxUs) maxUs = us;
+                if (stepped > maxPairs) maxPairs = stepped;
                 if (done) break;
                 Simulator.Sleep(0);
                 ticks++;
@@ -435,7 +480,8 @@ namespace Ts3Fixes
             }
             c[193] += ticks;
             if (maxUs > c[194]) c[194] = (int)maxUs;
-            EaLog("relationship decay (ours): " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms");
+            if (maxPairs > c[208]) c[208] = maxPairs;
+            EaLog("relationship decay (ours): " + ticks + " ticks, longest " + (maxUs / 1000.0).ToString("0.0") + " ms, most pairs in a tick " + maxPairs);
         }
 
         public static class DecayHook
@@ -446,16 +492,18 @@ namespace Ts3Fixes
                 if (!ShortcutOn("easpreaddecay"))
                 {
                     if (sDecay.Running && TaskAlive(sDecayTask)) { sDecay.Finish(); PatchCounters()[195]++; } // switched off mid-pass
-                    int before = verify ? Relationships() : -1;
+                    int before = verify ? Relationships() : -1, due = verify ? DropsDue(SimClock.CurrentTime()) : -1;
                     RunOrig();
-                    if (verify) EaLog("relationship decay (game's): verify: " + DecayCensus("before", before));
+                    if (verify) EaLog("relationship decay (game's): verify: drops due at start " + due + "; " + DecayCensus("before", before));
                     return;
                 }
                 int[] c = PatchCounters();
                 if (!TaskAlive(sDecayTask)) { sDecay.Abandon(); sDecayDrops.Clear(); sDecayDay = new int[3]; } // left over from an unloaded world
                 DateAndTime at = SimClock.CurrentTime();
-                if (sDecay.Begin(new List<SimDescription>(Relationship.sAllRelationships.Keys), delegate(SimDescription key) { DecayKey(key, at); }, DecayEnd)) c[195]++;
+                if (sDecay.Begin(new List<SimDescription>(Relationship.sAllRelationships.Keys), DecayPartners,
+                    delegate(SimDescription key, SimDescription other) { return DecayStep(key, other, at); }, DecayEnd)) c[195]++;
                 sDecayBefore = verify ? Relationships() : -1;
+                sDecayDue = verify ? DropsDue(at) : -1;
                 c[190] += Relationship.sAllRelationships.Count;
                 if (!TaskAlive(sDecayTask)) sDecayTask = Simulator.AddObject(new OneShotFunctionTask(DecayTask));
             }

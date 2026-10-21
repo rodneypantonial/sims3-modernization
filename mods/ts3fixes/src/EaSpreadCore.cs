@@ -13,7 +13,7 @@ namespace Ts3Fixes
         public const int kSliceUs = 2000;    // a slice ends after this much work...
         public const int kMaxLots = 4;       // ...or after this many lots,
         public const int kMaxActors = 16;    // Sims (nightly NPC inventory seeding + stuck-check alarms),
-        public const int kMaxDecayKeys = 64; // or Sims whose relationships decay, whichever comes first
+        public const int kMaxDecayPairs = 96; // or relationships stepped, whichever comes first
 
         public static bool SliceFull(int items, long elapsedUs, int maxItems, long maxUs) { return items >= maxItems || elapsedUs >= maxUs; }
 
@@ -23,6 +23,83 @@ namespace Ts3Fixes
 
         // EA's Relationship.DecayAll handles each pair once, under the Sim with the lower id.
         public static bool OwnsPair(ulong keyId, ulong otherId) { return keyId < otherId; }
+    }
+
+    public delegate List<P> PartnersOf<K, P>(K key);       // a Sim's relationship partners, read when its turn comes (null = none)
+    public delegate bool PairStep<K, P>(K key, P partner); // true when the pair was stepped (counts toward the slice budget)
+
+    // The daily relationship decay a relationship at a time: the Sims in alarm order, each Sim's partners read when its turn
+    // comes, as DecayAll reads them. A slice ends after maxPairs stepped pairs or maxUs and the next one resumes at the next
+    // partner of the same Sim. A pass still running at the next alarm is finished first (one step per pair per day).
+    public sealed class DailyPairPass<K, P>
+    {
+        List<K> mKeys;
+        int mNextKey, mPos;
+        K mKey;
+        List<P> mPartners;
+        PartnersOf<K, P> mPartnersOf;
+        PairStep<K, P> mStep;
+        Job mEnd;
+
+        public bool Running { get { return mKeys != null; } }
+
+        // True when the previous day's pass had to be finished first.
+        public bool Begin(IEnumerable<K> keys, PartnersOf<K, P> partnersOf, PairStep<K, P> step, Job end)
+        {
+            bool finishedOld = Running;
+            Finish();
+            mKeys = new List<K>(keys);
+            mNextKey = 0;
+            mPartners = null;
+            mPos = 0;
+            mPartnersOf = partnersOf;
+            mStep = step;
+            mEnd = end;
+            return finishedOld;
+        }
+
+        // One relationship entry; false when the pass has none left.
+        bool Next(ref int stepped)
+        {
+            while (mPartners == null || mPos >= mPartners.Count)
+            {
+                if (mNextKey >= mKeys.Count) return false;
+                mKey = mKeys[mNextKey++];
+                mPartners = mPartnersOf(mKey) ?? new List<P>();
+                mPos = 0;
+            }
+            if (mStep(mKey, mPartners[mPos++])) stepped++;
+            return true;
+        }
+
+        // One slice (at least one entry); true when the pass is over (its end step has run).
+        public bool Slice(int maxPairs, long maxUs, ElapsedUs elapsedUs, out int stepped)
+        {
+            stepped = 0;
+            if (mKeys == null) return true;
+            while (Next(ref stepped))
+                if (stepped >= maxPairs || elapsedUs() >= maxUs) return false;
+            End();
+            return true;
+        }
+
+        public void Finish()
+        {
+            if (mKeys == null) return;
+            int stepped = 0;
+            while (Next(ref stepped)) { }
+            End();
+        }
+
+        void End()
+        {
+            mKeys = null;
+            mPartners = null;
+            mEnd();
+        }
+
+        // The world the pass belongs to is gone: drop it without running the rest.
+        public void Abandon() { mKeys = null; mPartners = null; }
     }
 
     // A one-shot pass over a snapshot of items, a slice at a time. Each item is handed out exactly once, in order; a slice
