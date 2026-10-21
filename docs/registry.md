@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[127]`; `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[141]`; `int[127]` before the candidate-loop caps (127-131 reserved by stuckcheckasync on its branch), `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -57,7 +57,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 102-105 | `DoorMirror.cs`, `doormirror` | built 2026-10-18 (docs/105 §10.5): `CommonDoor.ImportContent` postfixes run, lot invalidations, lot door tables built, builds refused (agent `doormirror_imports` .. `doormirror_refused`) |
 | 106-121 | `AutShadow.cs`, `autshadow` (+ `autshadowverify`) | built 2026-10-20 (docs/122 §14, offline only): 106-111 Mode R classes A0-A5, 112-115 Mode W report (pairs both scored, equal score, Test agree, top-1 agree), 116 skipped pairs (not allow-listed or mod guard), 117 warm-in reference runs, 118 requests posted, 119 Begin busy, 120 mod-guard skips, 121 managed exceptions in the driver; A4 by reason in AppDomain data `ts3fixes.autshadow.reasons` (`int[20]`, native reason order) |
 | 122-126 | `AutShadow.cs`, `autshadow` | built 2026-10-20 (docs/128 §5.1 mod guards, offline only): 122 scoring-function skips (G-M2, pair code `sf`), 123 closure methods L3-checked by the last G-M4 sweep, 124 that sweep's time (us), 125 foreign swaps it found, 126 mod types overriding a closure virtual (G-M5); agent `autshadow_sf_skips`, `autshadow_gm4_methods`, `autshadow_gm4_us`, `autshadow_gm4_foreign`, `autshadow_gm5_types` |
-| **127+** | next free | reserve here |
+| 127-131 | reserved: `FewerPlans.cs`, `stuckcheckasync` (built on branch worktree-agent-a46b00aa9291b7b36, docs/134 §7/§8, not in master yet) | 3 AM stuck checks queued / run / dropped / most waiting / longest wait |
+| 132-140 | `CandidateLoops.cs`, `safespotcap` / `farthestsorted` / `indoorcap` | built 2026-10-21 (docs/141 §6, offline only): 132 front-door searches capped, 133 searches that reached the limit, 134 farthest-lot calls with routing, 135 their plans, 136 answers from the sim-day cache, 137 answers returned unplanned after the cap, 138 indoor-position calls, 139 their plans, 140 rooms given up (agent `safespotcap_calls` .. `indoorcap_rooms_given_up`) |
+| **141+** | next free | reserve here |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
