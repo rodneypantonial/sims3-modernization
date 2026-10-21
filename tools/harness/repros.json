@@ -8892,5 +8892,82 @@
       }
     ],
     "expect": "no crash; both unseen_water_check results stranded 0 (no Sim in water deeper than 0.5 m outside a vehicle, not routing and not swimming / boating); at arrival every Sim on land or still in its vehicle; no stuck Sims; native hold counters: utRateWhy_13 (not a Sim: vehicles incl. AnimatedBoat) > 0, utRateWhy_5 / utFpWhy_11 (riders) counted, utSkipped / utRateSkipped > 0 (the throttle was active)"
+  },
+  {
+    "id": "unseen-horses",
+    "bug": "none (fix check, Rodney: ridden horses at full rate): docs/143 §8.10",
+    "fix": "ts3fixes UnseenViewers.cs pushes ridden horses, their riders and both sides of Mount / Dismount / BeingDismounted to ts3native (viewer channel codes 12-15); every [UnseenThrottle] part holds them like a parented rider",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run; needs Pets. 4 spawned Sims, 2 of them mount new horses (unseen_horse_ride), then all ride / walk to the farthest community lot and back while the camera stays on the active lot.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 4
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "unseen_horse_ride",
+        "args": {
+          "count": 2
+        },
+        "waitS": 60,
+        "note": "Mount queued for 2 riders"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 150,
+        "note": "riders ride their horses away (unseen)"
+      },
+      {
+        "cmd": "unseen_water_check",
+        "args": {},
+        "note": "riders show parent = the horse; stranded 0"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 150,
+        "note": "back to the active lot"
+      },
+      {
+        "cmd": "unseen_water_check",
+        "args": {},
+        "note": "at arrival"
+      },
+      {
+        "cmd": "unseen_horse_ride",
+        "args": {
+          "remove": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; unseen_horse_ride pairs mount_queued true; unseen_water_check stranded 0 both times, riders parented to their horse while riding; no stuck Sims; native utRateWhy_5 / utWhy_5 / utFpWhy_11 (rider rows, horses included) counted while the horses ride unseen"
   }
 ]

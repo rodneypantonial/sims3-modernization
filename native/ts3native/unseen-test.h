@@ -477,6 +477,16 @@ static void TestUnseenThrottle2() {
     // an AnimatedBoat agent is state 1 like a walking Sim but not a Sim: every pass too (car above has state 1 as well)
     static int vehicleParent;
     prep(), sim.parent = &vehicleParent, expectRun(UTW_LINKED), sim.parent = NULL;  // a rider (parented): every pass
+    {  // a ridden / (dis)mounting horse pushed by ts3fixes (codes 12-15): every pass like a rider; an empty table lets it skip again
+        DWORD hlo, hhi;
+        memcpy(&hlo, &sim.pos[2], 4), memcpy(&hhi, &sim.pos[3], 4);
+        prep();
+        assert(UtMsg(12, 0) && UtMsg(13, hlo) && UtMsg(14, hhi) && UtMsg(15, 1) && g_utHeld.n == 1);
+        assert(!UtMsg(13, 0) && UtMsg(12, 0) && !UtMsg(15, 3));  // out of order / count mismatch refused, table kept
+        expectRun(UTW_LINKED);
+        assert(UtMsg(12, 0) && UtMsg(15, 0) && g_utHeld.n == 0);
+        g_utHeld.at = 0;
+    }
     // a debt left over a pass without a call is dropped (the agent left the list meanwhile)
     prep();
     k.unPasses += 3;  // UtRateStep directly: no new pass from the thunk

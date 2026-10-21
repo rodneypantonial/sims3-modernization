@@ -57,6 +57,22 @@ static __declspec(thread) float t_unPos[3];  // its owner's position (valid whil
 // into a vehicle or onto a horse, or carried): such updates are never throttled. Valid while t_unAgent is set.
 static __declspec(thread) int t_unKind;
 static __declspec(thread) bool t_unRider;
+// Ridden horses, their riders and horses being mounted / dismounted, pushed by ts3fixes (UnseenViewers.cs) on the viewer
+// channel (codes 12 BEGIN, 13 id low, 14 id high = append, 15 END with the count); held like a parented rider in every
+// part. Older than 2 s = empty. Sim thread only.
+enum { UT_HMAX = 32 };
+static struct { DWORD lo[UT_HMAX], hi[UT_HMAX]; int n; DWORD at; } g_utHeld, g_utHeldIn;
+static bool g_utHeldOpen;
+static DWORD g_utHeldLo;
+static bool UtHeldObj(const void* obj) {
+    if (!g_utHeld.n || GetTickCount() - g_utHeld.at > 2000) return false;
+    __try {
+        const DWORD lo = *(const DWORD*)((const u8*)obj + 8), hi = *(const DWORD*)((const u8*)obj + 0xC);
+        for (int i = 0; i < g_utHeld.n; i++)
+            if (g_utHeld.lo[i] == lo && g_utHeld.hi[i] == hi) return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return false;
+}
 static DWORD g_unSimTid;                // the thread that runs Locomotion_Update (learned at the first agent)
 static struct { float pos[3], tgt[3], reach; bool ok; LARGE_INTEGER at; } g_unCam;  // sim thread only
 static void* g_unLast[512];  // last class per agent (hash slot): agent pointer, class in bit 0
@@ -156,6 +172,7 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     // [UnseenThrottle] Rate=1 (phase 2): an unseen walking Sim's whole update every Every-th pass with the summed step;
     // a visible one (or any snap-back reason) runs this pass with whatever it still owes
     float pre = 0;  // owed time run first, as its own step, when dt + debt would pass behaviour B's 0.5 s clamp
+    if (!rider && kind == 0) rider = UtHeldObj(*(void* const*)((const u8*)agent + 4));  // ridden / (dis)mounting horse or rider
     t_unKind = kind, t_unRider = rider;
     if (g_utRateOn && !UtRateStep((u8*)agent, c, kind, pos, dt, &dt, &pre)) {
         if (g_utWatch.flipped && g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4))) g_utWatch.skips++;
@@ -296,6 +313,21 @@ static u8 UtViewerMsg(DWORD lo, DWORD hi) {
     // snap-back watch (unseen_snapback): 6 arm with the object id's low half (record cleared), 7 its high half (armed);
     // 8 bit `lo` of the record (0 armed, 1 flipped, 2 ran that same pass, 3 avoidance called, 4 avoidance ran,
     // 5 footprint called, 6 footprint ran, 7 owed time > 0); 9 owed ms >= lo; 10 skips after the flip >= lo; 11 disarm
+    if (code >= 12 && code <= 15) {  // held objects (horses): see g_utHeld
+        if (code == 12) { g_utHeldOpen = true, g_utHeldIn.n = 0; return 1; }
+        if (!g_utHeldOpen) { k.utViewerBad++; return 0; }
+        if (code == 13) { g_utHeldLo = lo; return 1; }
+        if (code == 14) {
+            if (g_utHeldIn.n == UT_HMAX) { g_utHeldOpen = false, k.utViewerBad++; return 0; }
+            g_utHeldIn.lo[g_utHeldIn.n] = g_utHeldLo, g_utHeldIn.hi[g_utHeldIn.n++] = lo;
+            return 1;
+        }
+        g_utHeldOpen = false;
+        if ((DWORD)g_utHeldIn.n != lo) { k.utViewerBad++; return 0; }
+        g_utHeld = g_utHeldIn;
+        g_utHeld.at = GetTickCount() ? GetTickCount() : 1;
+        return 1;
+    }
     if (code >= 6 && code <= 11) {
         if (code == 6) { memset(&g_utWatch, 0, sizeof(g_utWatch)); g_utWatch.lo = lo; return 1; }
         if (code == 7) { g_utWatch.hi = lo, g_utWatch.armed = true; return 1; }
@@ -684,6 +716,7 @@ static void __fastcall UtFpHook(void* world, void* edx, void* obj, DWORD enable,
     float pos[3];
     bool rider = false;
     const int c = UnObjClass(obj, &kind, pos, &rider);
+    if (!rider && kind == 0) rider = UtHeldObj(obj);
     why = c < 0 ? UTF_NOCLASS : c != 1 ? UTF_VISIBLE : kind != 0 ? UTF_KIND : rider ? UTF_RIDER : -1;
     if (why < 0) {
         const int v = UtViewerWhy(pos);

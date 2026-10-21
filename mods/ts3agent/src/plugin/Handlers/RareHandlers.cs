@@ -23,6 +23,57 @@ namespace Ts3Agent
             Dispatcher.Register("spawn_traffic", SpawnTraffic);
             Dispatcher.Register("unseen_snapback", UnseenSnapback);
             Dispatcher.Register("unseen_water_check", UnseenWaterCheck);
+            Dispatcher.Register("unseen_horse_ride", UnseenHorseRide);
+        }
+
+        // unseen_horse_ride {count?: 1..4} | {remove: true}: the horse case of repro unseen-boats (docs/143 §8.10, needs
+        // Pets): makes `count` adult horses (GeneticsPet.MakeRandomPet) next to the first spawn_sims Sims and queues each
+        // of those Sims a Mount on its horse; a later crowd_go then rides them away (the rider routes, the horse carries).
+        // The horses are kept apart from the spawn_sims list (crowd_go must not send them on their own); {remove:true}
+        // destroys them. Returns the pairs.
+        static readonly List<ulong> sHorses = new List<ulong>();
+        static object UnseenHorseRide(Args a)
+        {
+            RequireLive();
+            Dictionary<string, object> r = Util.Obj();
+            if (a.Has("remove"))
+            {
+                int n0 = 0;
+                foreach (ulong id in sHorses)
+                {
+                    SimDescription sd = SimDescription.Find(id);
+                    if (sd == null) continue;
+                    if (sd.Household != null) sd.Household.Remove(sd);
+                    sd.Dispose(true, false, true);
+                    n0++;
+                }
+                sHorses.Clear();
+                r["removed"] = n0;
+                return r;
+            }
+            int n = a.Has("count") ? (int)a.Long("count") : 2;
+            if (n < 1 || n > 4) throw new McpException("count must be 1..4");
+            List<Sim> riders = SpawnedInWorld();
+            if (riders.Count == 0) throw new McpException("spawn_sims first (the riders)");
+            List<object> pairs = new List<object>();
+            for (int i = 0; i < n && i < riders.Count; i++)
+            {
+                Sim rider = riders[i];
+                SimDescription hd = Sims3.Gameplay.CAS.GeneticsPet.MakeRandomPet(Sims3.SimIFace.CAS.CASAgeGenderFlags.Adult, Sims3.SimIFace.CAS.CASAgeGenderFlags.Female, Sims3.SimIFace.CAS.CASAgeGenderFlags.Horse);
+                if (hd == null) throw new McpException("no horse made (Pets not installed?)");
+                if (rider.Household != null) rider.Household.Add(hd);
+                Sim horse = hd.Instantiate(rider.Position + new Vector3(2f, 0f, 2f));
+                if (horse == null) throw new McpException("horse not placed");
+                sHorses.Add(hd.SimDescriptionId);
+                InteractionInstance mount = Sim.Mount.Singleton.CreateInstance(horse, rider, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+                Dictionary<string, object> o = Util.Obj();
+                o["rider"] = rider.FullName;
+                o["horse"] = Util.Id(horse.ObjectId);
+                o["mount_queued"] = rider.InteractionQueue.Add(mount);
+                pairs.Add(o);
+            }
+            r["pairs"] = pairs;
+            return r;
         }
 
         // unseen_water_check {}: for every spawn_sims Sim (repro unseen-boats, docs/143 §8.10), where it is relative to the
