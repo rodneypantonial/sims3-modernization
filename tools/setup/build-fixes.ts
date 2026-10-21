@@ -67,6 +67,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenCarThrottle value="False" />
     <kUnseenCarEvery value="4" />
     <kOverwatchSpread value="False" />
+    <kErrorTrapSpread value="False" />
+    <kEaSpreadLots value="False" />
+    <kEaSpreadPets value="False" />
+    <kEaSpreadDecay value="False" />
   </Current_Tuning>
 </base>
 `;

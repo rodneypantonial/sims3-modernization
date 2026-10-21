@@ -25,10 +25,12 @@ namespace Ts3Fixes
         }
 
         // Only looks for the field: reading its value would run Overwatch's static constructor before the game does.
-        public static bool HasMarker(Type overwatch)
+        public static bool HasMarker(Type overwatch) { return HasMarker(overwatch, MarkerField); }
+
+        public static bool HasMarker(Type owner, string field)
         {
-            if (overwatch == null) return false;
-            FieldInfo f = overwatch.GetField(MarkerField, BindingFlags.Public | BindingFlags.Static);
+            if (owner == null) return false;
+            FieldInfo f = owner.GetField(field, BindingFlags.Public | BindingFlags.Static);
             return f != null && f.FieldType == typeof(int);
         }
 

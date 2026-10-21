@@ -224,7 +224,7 @@ static u8* UnPlan(u8* out, DWORD handle, const void* ret) {
 // vtable +0x60 (obstacle notice); an empty one is the game's "no obstacles" path. A skipped call returns at once, so the
 // vector stays empty and nothing is written. The call only happens for state agent+0x94 1 (walking Sim) or 4 (paddleboat).
 // Path tests [inferred from ObstacleAvoidance 0x847390, which runs them every tick for the same agent]: remaining
-// distance 0x8469F0 cdecl(path, cur.lo, cur.hi) with cur = agent part vtable +0x10 (edx:eax); its first sub-path term is
+// distance 0x8469F0 cdecl(path ref by value: the callee releases it, cur.lo, cur.hi) with cur = agent part vtable +0x10 (edx:eax); its first sub-path term is
 // path vtable +0x12C (length, st0) minus +0xA4(cur.lo, cur.hi) (progress, st0). Sub-paths end at portals (doors, stairs)
 // [inferred], so a short rest or a short progress in the current sub-path = a portal ahead or just crossed.
 typedef void(__cdecl* UtListFn)(void* part, void* path, void* vec, DWORD a3, DWORD a4);
@@ -299,10 +299,9 @@ static int UtPathWhy(u8* agent, void* path, float nearM, float portalM) {
         u8* part = agent + 8;
         const unsigned __int64 cur = ((UtCurFn)(*(void***)part)[0x10 / 4])(part, NULL);
         const DWORD lo = (DWORD)cur, hi = (DWORD)(cur >> 32);
-        // 0x8469F0 takes the path as a counted handle by value and releases it (0x846A86 / 0x846ABA, deleting it at 0);
-        // ObstacleAvoidance adds the reference first (0x847532). 0.36.13 did not: every path test dropped one reference,
-        // the path was freed under its agent and the game froze seconds after --ab unseenthrottle went on (bp-ut-play
-        // and -onfirst, 2026-10-21) [verified disassembly]
+        // 0x8469F0 takes the path as a by-value intrusive ref (count at +4) and releases it (0x846A7E / 0x846AB2), so add
+        // one first as ObstacleAvoidance does at 0x847532 [verified]; without it every call freed a ref and the path went
+        // away under the agent (0.36.13 bp-ut-play hang, docs/143 §6.6). A fault inside leaks the ref (safe side).
         InterlockedIncrement((volatile LONG*)((u8*)path + 4));
         const float rest = g_utRemain(path, lo, hi);
         if (!(rest > nearM)) return UTW_NEAR;  // NaN runs too

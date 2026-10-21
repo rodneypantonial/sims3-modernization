@@ -161,12 +161,9 @@ static bool g_utFFault;
 static int g_utFListCalls;
 static unsigned __int64 __fastcall UtFakeCur(void*, void*) { return 0x0000000500000007ull; }
 static float __cdecl UtFakeRemain(void* path, DWORD lo, DWORD hi) {
-    // as 0x8469F0: the path is a counted handle passed by value, released by the callee (the caller must add it first)
-    LONG* rc = (LONG*)((u8*)path + 4);
-    assert(*rc > 0);
-    (*rc)--;
     if (g_utFFault) return *(volatile float*)(uintptr_t)8;  // access violation: the caught path fault
     assert(path && lo == 7 && hi == 5);
+    InterlockedDecrement((volatile LONG*)((u8*)path + 4));  // the game's 0x8469F0 releases its by-value path ref
     return g_utFRest;
 }
 static float __fastcall UtFakeLen(void*, void*) { return g_utFLen; }
@@ -196,7 +193,7 @@ static void TestUnseenThrottle() {
     static void* pathVt[0x130 / 4];
     static void* partVt[8];
     pathVt[0x12C / 4] = (void*)UtFakeLen, pathVt[0xA4 / 4] = (void*)UtFakeProg, partVt[0x10 / 4] = (void*)UtFakeCur;
-    static void* path[2] = {pathVt, 0};
+    static void* path[2] = {pathVt, (void*)1};  // +4 = intrusive refcount, one ref held by the caller
     static u8 agent[0x110], agent2[0x110], owner[0x10], owner2[0x10];
     *(void***)(agent + 8) = partVt, *(void***)(agent2 + 8) = partVt;
     *(u8**)(agent + 4) = owner, *(u8**)(agent2 + 4) = owner2;
@@ -212,6 +209,7 @@ static void TestUnseenThrottle() {
         const int before = g_utFListCalls;
         UtListThunk(part, path, vec, 0, 0);
         t_unAgent = NULL, t_unCls = 0;
+        assert(path[1] == (void*)1);  // path refcount unchanged (0.36.13 dropped one per path test: the bp-ut-play hang)
         const bool ran = g_utFListCalls != before;
         assert(ran ? vec[0] == 0x100 : vec[0] == 0 && vec[1] == 0 && vec[2] == 0 && vec[3] == 0x1004310);  // skipped = empty
         return ran ? 1 : 0;
@@ -260,7 +258,16 @@ static void TestUnseenThrottle() {
     g_utFRest = NAN, expect(UTW_NEAR), g_utFRest = 100, settle();      // NaN never skips
     g_utFProg = 2, expect(UTW_PORTAL), g_utFProg = 20, settle();       // a portal just crossed
     g_utFProg = 48, expect(UTW_PORTAL), g_utFProg = 20, settle();      // a portal ahead (50 - 48 <= 3 m)
-    g_utFFault = true, expect(UTW_PATH), g_utFFault = false, settle();  // a fault in the path tests runs the call
+    {  // a fault in the path tests runs the call; the ref added before the faulting call is leaked, never released twice
+        g_utFFault = true;
+        t_unAgent = agent, t_unCls = 2;
+        DWORD vec[4] = {};
+        const LONG n = k.utWhy[UTW_PATH];
+        UtListThunk(agent + 8, path, vec, 0, 0);
+        t_unAgent = NULL, t_unCls = 0;
+        assert(k.utWhy[UTW_PATH] == n + 1 && path[1] == (void*)2);
+        path[1] = (void*)1, g_utFFault = false, settle();
+    }
     {
         t_unAgent = agent, t_unCls = 2;
         DWORD vec[4] = {};
@@ -287,7 +294,7 @@ static void TestUnseenThrottle() {
     { const LONG n = k.utWhy[UTW_OFF]; assert(call(agent, 2, agent + 8) == 1 && k.utWhy[UTW_OFF] == n + 1); }
     k.utMode = 1;
     assert(k.utCalls - b.utCalls == k.utRun - b.utRun + k.utSkipped - b.utSkipped);
-    assert(path[1] == 0);  // every path test added the reference 0x8469F0 releases (0.36.13 froze the game without it)
+    assert(path[1] == (void*)1);  // path references balanced after every phase-1 row
 
     g_utOrig = origSave, g_utRemain = remSave;
     k.utMode = modeSave, k.utEvery = everySave, k.unPasses = passSave;
@@ -372,7 +379,7 @@ static void TestUnseenThrottle2() {
     static void* pathVt[0x130 / 4];
     static void* partVt[8];
     pathVt[0x12C / 4] = (void*)UtFakeLen, pathVt[0xA4 / 4] = (void*)UtFakeProg, partVt[0x10 / 4] = (void*)UtFakeCur;
-    static void* path[2] = {pathVt, 0}, *path2[2] = {pathVt, 0};
+    static void* path[2] = {pathVt, (void*)1}, *path2[2] = {pathVt, (void*)1};  // +4 = refcount, the caller's ref
     __declspec(align(16)) static UnFakeObj sim = {{300, 0, 0, 1}, true}, car = {{300, 0, 0, 1}, false};
     static u8 agent[0x110], sys[0x50];
     *(void***)(agent + 8) = partVt, *(void**)(agent + 0x10) = path;  // part vtable; part+8 = the route
@@ -593,7 +600,7 @@ static void TestUnseenThrottle2() {
         g_rgLock = world + 0x918;
     }
 
-    assert(path[1] == 0 && path2[1] == 0);  // path references balanced
+    assert(path[1] == (void*)1 && path2[1] == (void*)1);  // path references balanced
     g_unAgentOrig = agentSave, g_unComp = compSave, g_unPos = posSave, g_unFrustum = frSave, g_unInFrustum = inSave;
     g_unCamPos = cpSave, g_unCamTgt = ctSave, g_unBitTransform = btSave, g_unBitSim = bsSave, g_unLocoSys = sysSave;
     g_utRemain = remSave, g_utAvOrig = avSave, g_objSvc = svcSave, g_findRef = findSave, g_objRelease = relSave;
