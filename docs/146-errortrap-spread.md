@@ -71,6 +71,35 @@ With only this patch the inventory check itself still runs in one go (~three qua
 >
 > 🤖 Assisted with AI together with @rodneypantonial
 
+### 5.1 v2: spread by work, behaviour proof (2026-10-21, static + offline, not pushed)
+
+`docs/data/upstream/nraas-errortrap-spread-scan-v2.patch`: 1 new commit on the PR head `e4343e6` (`git am` clean, tree equal to the authored branch; `NRaasErrorTrap` compiles, Roslyn C# 7.3 against their DLLs). `Load-up checks: spread the inventory check over frames too`:
+
+- The inventory check (about three quarters of the stall, §2) used to run in one go even with v1. It now calls the shared helper's time-based overload with `kScanSleepInterval` (sleeps before each inventory and each item) and skips the name lookup for objects without an inventory. `NRaas/Helpers/Inventories.cs` is **byte-identical** to the one in PR #45 v2 (docs/145 §5.1): test merges of both v2 branches onto master, in both orders, are clean and give the same tree.
+- A world quit during the new early sleeps: v1 would have gone on checking a quitting world and then reset `DereferenceManager.Logger.OnWorldQuit` before the dereference pass. v2 checks ErrorTrap's own `Loading` flag (set by its `OnWorldQuit`, cleared at load finish [verified]) before the inventory check and before each controller's first pass and skips to the end, as a quit during the dereference pass already does (that path also runs `ProcessToBeDeleted`, `ObjectLookup.Clear`, `RecordErrors`).
+- Between controller items the sleep now comes before the world-quit check, so a quit during it stops before the next item (v1 processed one more item first).
+
+**Per changed loop** (beyond docs/145 §5.1's table for the shared inventory check, which applies unchanged):
+
+| Loop | Can change while we sleep | v2 handling | Why the result equals the unpatched run |
+|---|---|---|---|
+| Steps 1 -> 2 -> 3 (checks, inventory check, controllers' first pass) | world quit; objects destroyed | quit: skip to the end (above); destroyed objects: the inventory check as in docs/145; the controllers already skip objects disposed after load (`ObjectLookup.WasPostDisposed`) | the reference lists are only filled while loading; the scan already sleeps inside step 5 with the same rules |
+| Controller items (`DereferenceController.Perform`, used by `PreProcess` and `Perform`) | world quit | sleep, then the quit check | same items in the same order; `performed` is local to the pass |
+
+Unchanged on purpose, reported upstream as a separate finding: `DereferenceManager.Logger.OnWorldQuit` stays true after a world quit until the reset just before the dereference pass, so on the second world loaded in one session each controller's `PreProcess` returns after the first item of each list [verified by reading; effect inferred]. v1 and v2 keep that behaviour exactly.
+
+Offline proof: the shared helper check of docs/145 §5.1 (`tools/selftest/nraas-upstream/run.ts`) passes on this branch too. The ErrorTrap-only changes (quit flag, sleep order) are reviewed, not simulated. Local test package and queue: docs/145 §5.1 (`nraas-upstream-base` / `nraas-upstream-v2`, queue `nraas-upstream-verify`: same ErrorTrap correction count after the load-up scan, `errortrapspreadverify` residual 0 on both loads).
+
+**PR comment draft (#46):**
+
+> One more commit: the inventory check now sleeps too. It uses the shared helper's time-based overload from #45 with `kScanSleepInterval`, so it sleeps between objects and between items of large inventories (it was ~three quarters of the stall). `NRaas/Helpers/Inventories.cs` is the same file as in #45, so the two merge cleanly in either order. With sleeps before the dereference pass, a world quit during them now skips to the end like a quit during the dereference pass, and between controller items the sleep comes before the quit check.
+>
+> Unrelated to this PR, noticed while reading: `DereferenceManager.Logger.OnWorldQuit` is set on world quit and only reset right before the dereference pass, so on the second world loaded in a session it is still true during `PreProcess`, which then stops after the first item of each list. I left that as it is.
+>
+> Checked offline: master's and the patched `CheckInventories` run side by side on 400 generated towns give the same log lines, order and final state, also when sleeping before every item and when the game changes inventories meanwhile. In-game before/after still to come.
+>
+> 🤖 Assisted with AI together with @rodneypantonial
+
 ## 6. Open risks
 
 - Not run in game. First run: the repro under `/taskstall` before the load A/B (memory rule: correctness first).

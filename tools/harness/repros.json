@@ -8687,5 +8687,78 @@
       }
     ],
     "expect": "reply hour 22; then in the run: easpread_log venue cleanup, decay and pet lines once per sim-day each, overwatchspread alarm lines at 3 AM; the sim clock (rng.json simMinutes) covers >= 3 sim-days in 10 min"
+  },
+  {
+    "id": "bp-nraas-upstream-verify",
+    "bug": "The NRaas upstream patches (PR #45 Overwatch, PR #46 ErrorTrap, v2: time-sliced inventory check, chained nightly cleanups) must give the same cleanup results as the unpatched build (docs/145 §5, docs/146 §5)",
+    "fix": "test only: run once with fix nraas-upstream-base and once with nraas-upstream-v2 (queue nraas-upstream-verify); ts3fixes switches overwatchspread/errortrapspread stay off, so Overwatch's and ErrorTrap's own code runs; the verify switches only count",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. ErrorTrap's load-up scan runs 1 sim-minute after the load, before these steps",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchspreadverify": true,
+          "errortrapspreadverify": true
+        },
+        "waitS": 30,
+        "note": "v2 load: applied log 'overwatchspread: upstream spreading found (v1), ours off' and the same for errortrapspread (markers seen); base load: both hooks applied but off"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "NRaas.ErrorTrap.CorrectionLogger.sLogger.mCount"
+        },
+        "waitS": 1,
+        "note": "corrections ErrorTrap's load-up scan logged and not yet written out [inferred: the logger keeps them until it writes its log]; base and v2 must match"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "theirs"
+          ]
+        },
+        "waitS": 10,
+        "note": "ErrorTrap's own one-frame check after its load-up scan: 'verify: ErrorTrap's own check logged 0 corrections' on both loads (the load-up scan, spread or not, left nothing)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OverwatchSpreadNow",
+          "args": [
+            "CleanupInventory",
+            0
+          ]
+        },
+        "waitS": 15,
+        "note": "Overwatch's own nightly inventory cleanup (base: one frame; v2: 10 ms slices): overwatchspread_log 'pending before N, after 0', same N on both loads"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OverwatchSpreadNow",
+          "args": [
+            "all",
+            10
+          ]
+        },
+        "waitS": 60,
+        "note": "Overwatch's own OnTimer (base: all 22 cleanups in one frame; v2: one after another, 10 sim-minutes apart, ~22 s at the BP rate): one notice at the end on both, owspread_theirs +1"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "overwatchspread_log and errortrapspread_log with every verify line"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "owspread_theirs",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "both loads: etspread verify 0 after the load-up scan, overwatchspread verify 'after 0' with the same 'before' count, the same CorrectionLogger count, owspread_inv_passes 0 and etspread_passes 0 (ours never ran); v2 only: owspread_upstream 1, etspread_upstream 1, no /taskstall row >= 250 ms with Inventories.GetName/CheckInventories (load-up or CleanupInventory) and no row from OnTimer's 22 cleanups in one frame"
   }
 ]
