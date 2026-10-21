@@ -1,5 +1,5 @@
 // TestUnseen ([UnseenProbe], unseen.cpp, docs/143). Included by selftest.cpp. Fakes for every game call; no game code runs.
-struct UnFakeObj { float pos[4]; bool sim; };
+struct UnFakeObj { float pos[4]; bool sim; u8 pad[0x30 - 20]; void* parent; };  // as a transform: +0x30 = parent
 static const DWORD kUnBitT = 1, kUnBitS = 0x80;
 static int t_unSeenCls, t_unCalls;
 static void* __fastcall UnFakeComp(void* obj, void*, DWORD bit) {
@@ -474,6 +474,9 @@ static void TestUnseenThrottle2() {
     prep(), g_utFProg = 1, expectRun(UTW_PORTAL), g_utFProg = 20;
     prep(), *(void**)(agent + 0x10) = path2, expectRun(UTW_NEWPATH);
     prep(), *(void**)(agent + 4) = &car, expectRun(UTW_KIND), *(void**)(agent + 4) = &sim;  // cars: every pass
+    // an AnimatedBoat agent is state 1 like a walking Sim but not a Sim: every pass too (car above has state 1 as well)
+    static int vehicleParent;
+    prep(), sim.parent = &vehicleParent, expectRun(UTW_LINKED), sim.parent = NULL;  // a rider (parented): every pass
     // a debt left over a pass without a call is dropped (the agent left the list meanwhile)
     prep();
     k.unPasses += 3;  // UtRateStep directly: no new pass from the thunk
@@ -526,6 +529,13 @@ static void TestUnseenThrottle2() {
     UtAvHook(beh, NULL, 0.04f);
     *(u8**)(beh + 0xC) = agent;  // a linked agent's behaviour
     { const LONG n = k.utAvWhy[UTW_LINKED]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_LINKED] == n + 1); }
+    *(u8**)(beh + 0xC) = agent + 8;
+    t_unKind = 1;  // an AnimatedBoat's avoidance (state 1, not a Sim)
+    { const LONG n = k.utAvWhy[UTW_KIND]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_KIND] == n + 1); }
+    t_unKind = 0, t_unRider = true;  // a rider
+    { const LONG n = k.utAvWhy[UTW_LINKED]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_LINKED] == n + 1); }
+    t_unRider = false;
+    UtAvHook(beh, NULL, 0.04f);
     *(u8**)(beh + 0xC) = agent + 8;
     t_unAgent = NULL, t_unCls = 0;
     { const LONG n = k.utAvWhy[UTW_NOAGENT]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_NOAGENT] == n + 1); }
@@ -596,6 +606,10 @@ static void TestUnseenThrottle2() {
     body.sim = false;
     { const LONG n = k.utFpWhy[UTF_KIND]; UtFpHook(world, NULL, &o1, 1, 0, 9); assert(k.utFpWhy[UTF_KIND] == n + 1); }
     body.sim = true;
+    static int seat;
+    body.parent = &seat;  // in a vehicle / on a horse: every call
+    { const LONG n = k.utFpWhy[UTF_RIDER]; UtFpHook(world, NULL, &o1, 1, 0, 9); assert(k.utFpWhy[UTF_RIDER] == n + 1); }
+    body.parent = NULL;
     g_utView.at = GetTickCount() - 5000;
     { const LONG n = k.utFpWhy[UTF_NOVIEW]; UtFpHook(world, NULL, &o1, 1, 0, 9); assert(k.utFpWhy[UTF_NOVIEW] == n + 1); }
     UtPush(far1, 1, 1);

@@ -22,6 +22,51 @@ namespace Ts3Agent
             Dispatcher.Register("zombies", Zombies);
             Dispatcher.Register("spawn_traffic", SpawnTraffic);
             Dispatcher.Register("unseen_snapback", UnseenSnapback);
+            Dispatcher.Register("unseen_water_check", UnseenWaterCheck);
+        }
+
+        // unseen_water_check {}: for every spawn_sims Sim (repro unseen-boats, docs/143 §8.10), where it is relative to the
+        // sea: terrain under it below sea level (water), parent (the vehicle or horse it sits in), routing, interaction, lot.
+        // "stranded" = in water deeper than 0.5 m, in no vehicle, not routing and not in a swim / boat interaction (the
+        // dropped-off-a-boat case). Read only.
+        static object UnseenWaterCheck(Args a)
+        {
+            RequireLive();
+            float sea = World.GetSeaLevel();
+            List<object> rows = new List<object>();
+            int stranded = 0, inWater = 0, inVehicle = 0;
+            foreach (Sim s in SpawnedInWorld())
+            {
+                Dictionary<string, object> o = Util.Obj();
+                Vector3 p = s.Position;
+                float depth = sea - World.GetTerrainHeight(p.x, p.z);
+                bool water = depth > 0.5f;
+                object parent = s.Parent;
+                bool routing = s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting;
+                string inter = s.CurrentInteraction != null ? s.CurrentInteraction.GetType().Name : null;
+                bool swimOrBoat = inter != null && (inter.IndexOf("Swim", StringComparison.OrdinalIgnoreCase) >= 0 || inter.IndexOf("Boat", StringComparison.OrdinalIgnoreCase) >= 0
+                    || inter.IndexOf("Taxi", StringComparison.OrdinalIgnoreCase) >= 0 || inter.IndexOf("Ocean", StringComparison.OrdinalIgnoreCase) >= 0);
+                bool bad = water && parent == null && !routing && !swimOrBoat;
+                o["name"] = s.FullName;
+                o["x"] = Math.Round(p.x, 1); o["z"] = Math.Round(p.z, 1);
+                o["water_depth_m"] = Math.Round(depth, 2);
+                o["parent"] = parent != null ? parent.GetType().Name : null;
+                o["routing"] = routing;
+                o["interaction"] = inter;
+                o["lot"] = s.LotCurrent != null ? s.LotCurrent.Name : null;
+                o["stranded"] = bad;
+                if (water) inWater++;
+                if (parent != null) inVehicle++;
+                if (bad) stranded++;
+                rows.Add(o);
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["sims"] = rows;
+            r["in_water"] = inWater;
+            r["in_vehicle"] = inVehicle;
+            r["stranded"] = stranded;
+            r["sea_level"] = Math.Round(sea, 2);
+            return r;
         }
 
         // unseen_snapback {count?: 5..12} | {result: true}: in-game check that ts3native [UnseenThrottle] (docs/143 §8.9) puts

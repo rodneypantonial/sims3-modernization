@@ -1367,7 +1367,7 @@ rpc.exports = {
         'utViewerBad');
       // v80 [UnseenThrottle] phase 2 (docs/143 §8): switches unseenavoid / unseenfootprint / unseenrate; utAvWhy_<i> and
       // utRateWhy_<i> = UTW_* (as utWhy, then 13 not a Sim, 14 short timer, 15 new path, 16 step cap, 17 slot taken);
-      // utFpWhy_<i> = UTF_* (off, pass, no class, visible, not a Sim, viewer, no viewers, parked, change, due, full)
+      // utFpWhy_<i> = UTF_* (off, pass, no class, visible, not a Sim, viewer, no viewers, parked, change, due, full, rider)
       if (c.readS32() >= 80) f.push('utAvMode', 'utFpMode', 'utRateMode', 'ut2Ready', 'utAvCalls', 'utAvSkipped', ...n('utAvWhy', 18),
         'utFpCalls', 'utFpSkipped', 'utFpCoalesced', 'utFpFlushed', 'utFpGone', ...n('utFpWhy', 12), 'utFpFlushUs', 'utFpPendMax',
         'utRateCalls', 'utRateSkipped', ...n('utRateWhy', 18), 'utRateCatchUp', 'utRateDebtMaxUs', 'utRateDropped',

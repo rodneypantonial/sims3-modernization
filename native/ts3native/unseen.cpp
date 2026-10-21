@@ -52,6 +52,11 @@ static const u8* const* g_unRmSlot = (const u8* const*)(uintptr_t)0x011D40C4;
 static __declspec(thread) int t_unCls;  // 1 + class while this thread runs an agent update or a footprint update, else 0
 static __declspec(thread) u8* t_unAgent;    // the agent whose update this thread runs ([UnseenThrottle]), else NULL
 static __declspec(thread) float t_unPos[3];  // its owner's position (valid while t_unAgent is set)
+// [UnseenThrottle] vehicle / rider holds (docs/143 §8.10): the owner is not a Sim (a vehicle agent: Car, Bicycle,
+// Paddleboat, Rail, or an AnimatedBoat, which has state 1 like a walking Sim), or the owner is parented (a Sim slotted
+// into a vehicle or onto a horse, or carried): such updates are never throttled. Valid while t_unAgent is set.
+static __declspec(thread) int t_unKind;
+static __declspec(thread) bool t_unRider;
 static DWORD g_unSimTid;                // the thread that runs Locomotion_Update (learned at the first agent)
 static struct { float pos[3], tgt[3], reach; bool ok; LARGE_INTEGER at; } g_unCam;  // sim thread only
 static void* g_unLast[512];  // last class per agent (hash slot): agent pointer, class in bit 0
@@ -86,11 +91,14 @@ static void UnRefreshCamera() {
 }
 
 // class of an object (0 visible, 1 unseen) and its kind (0 Sim, 1 other); -1 = no transform or a fault
-static int UnObjClass(void* obj, int* kind, float* posOut = NULL) {
+static int UnObjClass(void* obj, int* kind, float* posOut = NULL, bool* parented = NULL) {
     __declspec(align(16)) float pos[4], sphere[4];
     __try {
         void* tc = obj ? g_unComp(obj, NULL, *g_unBitTransform) : NULL;
         if (!tc) return -1;
+        // transform +0x30 = its parent: 0x958EE0 composes the world transform through it when set [verified], so the
+        // position below is the world one also for a rider; a set parent = slotted into a vehicle / onto a horse / carried
+        if (parented) *parented = *(void* const*)((const u8*)tc + 0x30) != NULL;
         const float* p = g_unPos(tc, NULL, pos);
         if (posOut) memcpy(posOut, p, 12);
         sphere[0] = p[0], sphere[1] = p[1] + 1.0f, sphere[2] = p[2], sphere[3] = 1.0f;  // shortcut: fixed 1 m sphere, not model bounds
@@ -132,7 +140,8 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     }
     int kind = 1, c = -1;
     float pos[3] = {};
-    __try { c = UnObjClass(*(void* const*)((const u8*)agent + 4), &kind, pos); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    bool rider = false;
+    __try { c = UnObjClass(*(void* const*)((const u8*)agent + 4), &kind, pos, &rider); } __except (EXCEPTION_EXECUTE_HANDLER) {}
     if (c < 0) { InterlockedIncrement(&k.unSkipped); g_unAgentOrig(agent, edx, dt); return; }
     void** slot = &g_unLast[((uintptr_t)agent >> 4) & 511];
     const int prevCls = ((uintptr_t)*slot & ~(uintptr_t)1) == (uintptr_t)agent ? (int)((uintptr_t)*slot & 1) : -1;
@@ -147,6 +156,7 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     // [UnseenThrottle] Rate=1 (phase 2): an unseen walking Sim's whole update every Every-th pass with the summed step;
     // a visible one (or any snap-back reason) runs this pass with whatever it still owes
     float pre = 0;  // owed time run first, as its own step, when dt + debt would pass behaviour B's 0.5 s clamp
+    t_unKind = kind, t_unRider = rider;
     if (g_utRateOn && !UtRateStep((u8*)agent, c, kind, pos, dt, &dt, &pre)) {
         if (g_utWatch.flipped && g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4))) g_utWatch.skips++;
         return;
@@ -165,6 +175,7 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
         t_unCls = 0;
         t_unAgent = NULL;
         t_utWatchRun = false;
+        t_unKind = 0, t_unRider = false;
         const LONG us = UsSince(t0);
         InterlockedIncrement(&k.unAgents[c][kind]);
         InterlockedExchangeAdd(&k.unAgentUs[c][kind], us);
@@ -381,8 +392,8 @@ static int UtWhy(u8* part, void* path) {
     __try {
         if (t_unCls != 2) held = UTW_VISIBLE;
         else if (agent[0xC8]) held = UTW_EAON;
-        else if (*(const DWORD*)(agent + 0x94) != 1) held = UTW_STATE;
-        else if (part != agent + 8) held = UTW_LINKED;
+        else if (*(const DWORD*)(agent + 0x94) != 1 || t_unKind != 0) held = UTW_STATE;  // vehicles incl. AnimatedBoat (state 1)
+        else if (part != agent + 8 || t_unRider) held = UTW_LINKED;  // linked agent, or a parented rider
         const u8* owner = *(u8* const*)(agent + 4);
         if (owner) id = *(const DWORD*)(owner + 8);
     } __except (EXCEPTION_EXECUTE_HANDLER) { return UTW_NOAGENT; }
@@ -464,6 +475,8 @@ static int UtAvWhy(u8* beh) {
         if (t_unCls != 2) held = UTW_VISIBLE;
         else if (agent[0xC8]) held = UTW_EAON;
         else if (*(const DWORD*)(agent + 0x94) != 1) held = UTW_STATE;  // paddleboats run every tick
+        else if (t_unKind != 0) held = UTW_KIND;    // an AnimatedBoat (state 1, not a Sim)
+        else if (t_unRider) held = UTW_LINKED;     // a parented rider
         const u8* owner = *(u8* const*)(agent + 4);
         if (owner) id = *(const DWORD*)(owner + 8);
         path = *(void* const*)(agent + 0x10);  // part+8 = the route the agent follows (0xC93970 returns [ecx+8])
@@ -520,7 +533,7 @@ static int UtRateWhy(u8* agent, int c, int kind, const float* pos, UtRateSlot& s
             const float period = *(const float*)(agent + 0xE0);
             if (agent[0xC8]) held = UTW_EAON;
             else if (*(const DWORD*)(agent + 0x94) != 1) held = UTW_STATE;
-            else if (*(const LONG*)(part + 0xC) > 0 && part[0x20]) held = UTW_LINKED;
+            else if ((*(const LONG*)(part + 0xC) > 0 && part[0x20]) || t_unRider) held = UTW_LINKED;  // group link or a parented rider
             else if (period > 0 && *(const float*)(agent + 0xC0) == 0 && period < 2 * UT_MAX_STEP) held = UTW_TIMER;
         }
         const u8* owner = *(u8* const*)(agent + 4);
@@ -590,7 +603,7 @@ static float UtRateOwed(const u8* agent) {
 // design U's drains are, other thread) drops the pending one first and runs at once: the later call decides the state.
 // Readers in between see the object's footprint at its last applied position (at most FpMs old, unseen Sims only).
 enum { UTF_OFF, UTF_PASS, UTF_NOCLASS, UTF_VISIBLE, UTF_KIND, UTF_VIEWER, UTF_NOVIEW, UTF_PARKED, UTF_CHANGE, UTF_DUE, UTF_FULL,
-       UTF_N };
+       UTF_RIDER, UTF_N };  // UTF_RIDER: the object is parented (in a vehicle, on a horse, carried); the array's spare row 11
 static UnUsfFn g_utFpNext;  // the layer below this hook (game body / probe); never NULL while g_utFpOn
 static DWORD g_utFpMs = 500;
 static __declspec(thread) bool t_utFpIn;  // our own flush call is running
@@ -669,8 +682,9 @@ static void __fastcall UtFpHook(void* world, void* edx, void* obj, DWORD enable,
     const DWORD now = GetTickCount();
     int kind = 1;
     float pos[3];
-    const int c = UnObjClass(obj, &kind, pos);
-    why = c < 0 ? UTF_NOCLASS : c != 1 ? UTF_VISIBLE : kind != 0 ? UTF_KIND : -1;
+    bool rider = false;
+    const int c = UnObjClass(obj, &kind, pos, &rider);
+    why = c < 0 ? UTF_NOCLASS : c != 1 ? UTF_VISIBLE : kind != 0 ? UTF_KIND : rider ? UTF_RIDER : -1;
     if (why < 0) {
         const int v = UtViewerWhy(pos);
         why = v == UTW_VIEWER ? UTF_VIEWER : v == UTW_NOVIEW ? UTF_NOVIEW : -1;

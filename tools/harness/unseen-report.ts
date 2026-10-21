@@ -12,7 +12,7 @@ const UT_WHY = ['off', 'no agent', 'visible', 'EA byte', 'state', 'linked', 'vie
   'portal', 'path'];
 // phase 2 (v80): utAvWhy_<i> / utRateWhy_<i> = UT_WHY then these; utFpWhy_<i> = UT_FP_WHY
 const UT_WHY2 = [...UT_WHY, 'not a Sim', 'timer', 'new path', 'step cap', 'slot'];
-const UT_FP_WHY = ['off', 'pass', 'no class', 'visible', 'not a Sim', 'viewer', 'no viewers', 'parked', 'change', 'due', 'full'];
+const UT_FP_WHY = ['off', 'pass', 'no class', 'visible', 'not a Sim', 'viewer', 'no viewers', 'parked', 'change', 'due', 'full', 'rider'];
 const ms = (us: number, s: number) => (us / 1000 / s).toFixed(2);
 
 export function report(b: Counters, a: Counters, seconds: number) {
