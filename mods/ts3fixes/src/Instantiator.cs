@@ -42,6 +42,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kWildflowerTask = false;      // opt-in until measured: spring wildflower placement runs one try per sim tick in its own task instead of all tries inside the alarm (docs/110 W1)
         [Tunable] public static bool kDoorMirror = false;          // opt-in: per-lot managed door records, pushed to the ts3native door mirror at each plan (DoorMirror.cs, docs/105 §10.5)
         [Tunable] public static bool kAutShadow = false;          // test only: [AutShadow] pilot, meta autonomy scored again in shadow on ts3native's worker and compared (AutShadow.cs, docs/122)
+        [Tunable] public static bool kReplanDefer = false;         // opt-in: door/elevator route replans go to the Sim's own route loop instead of the callback (ReplanDefer.cs, docs/141 §6)
+        [Tunable] public static bool kReplanSpread = false;        // opt-in: build/buy exit and replan-all spread over sim ticks, 4 routing Sims a tick (ReplanDefer.cs, docs/141 §6)
         [Tunable] public static bool kHoursMemo = false;           // opt-in until measured: a lot's opening hours are worked out once per sim tick (ScriptHotSpots.cs, docs/74)
 
         public const string Version = "0.1.0";

@@ -60,6 +60,7 @@ namespace Ts3Fixes
             ApplyScriptHotSpots();
             ApplyDoorMirror();
             ApplyAutShadow();
+            ApplyReplanDefer();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -87,13 +88,14 @@ namespace Ts3Fixes
         // builds refused (doormirror; DoorMirror.cs, docs/105 §10.5), [106-121] [AutShadow] pilot (AutShadow.cs, docs/122): A0..A5,
         // L pairs / equal / Test agree / top-1 agree, skips, warm-in reference runs, requests posted, Begin busy, mod-guard
         // skips, managed exceptions in the driver, [122-126] [AutShadow] mod guards (docs/128 §5): sf skips, G-M4 methods /
-        // us / foreign swaps, G-M5 overriding mod types.
+        // us / foreign swaps, G-M5 overriding mod types, [127-131] replan defer / spread (ReplanDefer.cs, docs/141 §6): interrupts
+        // inserted, eligible calls kept sync, calls held back, calls replayed, replay exceptions.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[127]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[132]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -141,6 +143,8 @@ namespace Ts3Fixes
                 case "wildflowertask": return Instantiator.kWildflowerTask;
                 case "doormirror": return Instantiator.kDoorMirror;
                 case "autshadow": return Instantiator.kAutShadow;
+                case "replandefer": return Instantiator.kReplanDefer;
+                case "replanspread": return Instantiator.kReplanSpread;
                 case "autshadowverify": return false; // verify switch: test runs only
                 case "autledger": return false; // ledger probe switch (docs/51 mono ledger): test runs only
                 case "spotspread": return true;

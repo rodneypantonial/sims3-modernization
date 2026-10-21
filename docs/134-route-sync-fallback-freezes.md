@@ -88,6 +88,15 @@ After each `sync plan` log line (same rate limit, 20 lines/min), one more line: 
 
 Read per job: `sync plan` lines (count, max and sum of ms, reasons, `capped`), the script stack lines (which managed callers are `Foreign` vs `NoStart`), the `route fallback:` counter line, `fbActiveTrip` (must be 0), watchdogs (0), crashes (0). Decision rules: ON keeps the max sync plan <= ~1.1 s in every job and cuts the sum; the cap's share is the `capped` lines (if the multi-second plans are mostly `NoStart` + `capped`, the cap is what fixes them and the stack lines say which callers to look at next); `Foreign` lines in OFF that disappear in ON measure part (a).
 
+## 5a. Replan-family callers that stay sync (docs/141 §6, 2026-10-21)
+
+`FallbackAsync` only moves `Plan` calls; `Replan`/`ReplanFromPoint` from a foreign or task-less context and every route being followed (`Active`) stay sync. Reading the IL (docs/141 §6.1): for a Sim, `FollowRouteAction.ForceReplan` already hands the replan to the Sim's own route loop (`ReplanRouteInterruptAction`, own task, after the follow stopped, so A10 can take it); the sync ones left are the door/elevator action `PortalRouteThroughAction.ForceReplan` (a `ReplanFromPoint` of the followed route inside the callback: `Active`, sync), strollers, and vehicle/boat followers. Two ts3fixes switches, default off (`ReplanDefer.cs`):
+
+- `replandefer`: the door/elevator replan of a followed route goes through the game's own interrupt action instead (the Sim stops and reroutes a tick later, from its own task). Routes not followed yet (elevator approach inside `DoPortal`) keep the sync replan: the caller follows the replanned route right after.
+- `replanspread`: `OnBuildBuyExit` / `OnRoutingDataChanged` (build/buy exit, edit town, play flow: every Sim in one loop) are replayed 4 routing Sims per tick, so the interrupt replans do not all START in one tick (`QueueFull` beyond the 8-deep queue).
+
+A/B queue `tools/harness/queues/replan-defer-ab.json` (repro `replan-buildbuy-crowd`, `LogFallbackStack=16`, `FallbackAsync=0`, `SyncCapMs=0`), not run. Read: `IC Replan` sync lines right after each exit (reasons `QueueFull`, `Active`), the `replandefer_*` / `replanspread_*` counters.
+
 ## 6. Effort
 
 Built in ~3 h (agent, offline). Game runs: the A/B queue (14 jobs). If it passes: a second clean run before turning `FallbackAsync` on by default (crash rule: 2 clean runs); `SyncCapMs` needs a separate decision (it changes route results).
