@@ -1,5 +1,5 @@
 // TestUnseen ([UnseenProbe], unseen.cpp, docs/143). Included by selftest.cpp. Fakes for every game call; no game code runs.
-struct UnFakeObj { float pos[4]; bool sim; };
+struct UnFakeObj { float pos[4]; bool sim; u8 pad[0x30 - 20]; void* parent; };  // as a transform: +0x30 = parent
 static const DWORD kUnBitT = 1, kUnBitS = 0x80;
 static int t_unSeenCls, t_unCalls;
 static void* __fastcall UnFakeComp(void* obj, void*, DWORD bit) {
@@ -37,8 +37,8 @@ static void TestUnseen() {
                   offsetof(Ts3nCounters, unEaOff) == 0x33C0 &&
                   offsetof(Ts3nCounters, utMode) == 0x33C8 && offsetof(Ts3nCounters, utWhy) == 0x33E0 &&
                   offsetof(Ts3nCounters, utPathUs) == 0x3414 && offsetof(Ts3nCounters, utViewerBad) == 0x3420 &&
-                  sizeof(Ts3nCounters) == 3344 * 4, "counters v79 layout after v78 (docs/registry.md)");
-    assert(k.version == 80);
+                  sizeof(Ts3nCounters) == 3418 * 4, "counters v79 layout after v78 (docs/registry.md)");
+    assert(k.version == 81);
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     // swap every game pointer for a fake
     const UnAgentFn agentSave = g_unAgentOrig;
@@ -294,6 +294,7 @@ static void TestUnseenThrottle() {
     { const LONG n = k.utWhy[UTW_OFF]; assert(call(agent, 2, agent + 8) == 1 && k.utWhy[UTW_OFF] == n + 1); }
     k.utMode = 1;
     assert(k.utCalls - b.utCalls == k.utRun - b.utRun + k.utSkipped - b.utSkipped);
+    assert(path[1] == (void*)1);  // path references balanced after every phase-1 row
 
     g_utOrig = origSave, g_utRemain = remSave;
     k.utMode = modeSave, k.utEvery = everySave, k.unPasses = passSave;
@@ -302,4 +303,354 @@ static void TestUnseenThrottle() {
     memset(g_utPrev, 0, sizeof(g_utPrev));
     printf("UnseenThrottle: viewer channel, stagger (each agent 1 call in 4, spread by id), snap-back rules (visible, EA byte, "
            "state, linked, viewer, stale table, near goal, portal, path fault, first tick after), skipped call = empty vector: ok\n");
+}
+
+// ---- TestUnseenThrottle2 ([UnseenThrottle] phase 2, docs/143 §8): rate stepping math and the visible switch, avoidance,
+// footprint hold-back ----
+static int g_ut2Runs;
+static float g_ut2Dt, g_ut2Sum, g_ut2Max;
+static int g_ut2Cls;
+static void __fastcall Ut2FakeAgent(void*, void*, float dt) {
+    g_ut2Runs++, g_ut2Dt = dt, g_ut2Cls = t_unCls;
+    g_ut2Sum += dt > UT_MIN_STEP ? dt : UT_MIN_STEP;  // the time behaviour B moves the Sim by (its own clamp)
+    if (dt > g_ut2Max) g_ut2Max = dt;
+}
+static int g_ut2Av;
+static void __fastcall Ut2FakeAv(void*, void*, float) { g_ut2Av++; }
+struct Ut2FpObj { DWORD vt, pad, idLo, idHi; UnFakeObj* body; };
+static void* __fastcall Ut2FpComp(void* obj, void*, DWORD bit) {
+    UnFakeObj* b = ((Ut2FpObj*)obj)->body;
+    return bit == kUnBitT ? (void*)b : bit == kUnBitS && b->sim ? (void*)b : NULL;
+}
+static int g_ut2Fp;
+static void* g_ut2FpObj;
+static DWORD g_ut2FpEn, g_ut2FpForce, g_ut2FpArg;
+static void __fastcall Ut2FakeFp(void*, void*, void* obj, DWORD en, DWORD force, DWORD arg) {
+    g_ut2Fp++, g_ut2FpObj = obj, g_ut2FpEn = en, g_ut2FpForce = force, g_ut2FpArg = arg;
+}
+static int g_ut2Svc;
+static Ut2FpObj* g_ut2Live;
+static void* __cdecl Ut2FakeSvc() { return &g_ut2Svc; }
+static u8 __fastcall Ut2FakeFind(void*, void*, DWORD lo, DWORD hi, void** out) {
+    if (!g_ut2Live || lo != g_ut2Live->idLo || hi != g_ut2Live->idHi) return 0;
+    *out = g_ut2Live;
+    return 1;
+}
+static void __fastcall Ut2FakeRelease(void** pp, void*) { *pp = NULL; }
+
+static void TestUnseenThrottle2() {
+    Ts3nCounters& k = ts3native_counters;
+    static_assert(offsetof(Ts3nCounters, utAvMode) == 0x3424 && offsetof(Ts3nCounters, utFpMode) == 0x3428 &&
+                  offsetof(Ts3nCounters, utRateMode) == 0x342C && offsetof(Ts3nCounters, ut2Ready) == 0x3430 &&
+                  offsetof(Ts3nCounters, utAvWhy) == 0x343C && offsetof(Ts3nCounters, utFpCalls) == 0x3484 &&
+                  offsetof(Ts3nCounters, utFpWhy) == 0x3498 && offsetof(Ts3nCounters, utFpFlushUs) == 0x34C8 &&
+                  offsetof(Ts3nCounters, utRateCalls) == 0x34D0 && offsetof(Ts3nCounters, utRateWhy) == 0x34D8 &&
+                  offsetof(Ts3nCounters, utRateCatchUp) == 0x3520 && offsetof(Ts3nCounters, utRateDropped) == 0x3528 &&
+                  offsetof(Ts3nCounters, utSnap) == 0x352C && offsetof(Ts3nCounters, utSnapMaxMs) == 0x353C &&
+                  sizeof(Ts3nCounters) == 3418 * 4 && UTW_N2 <= 18 && UTF_N <= 12, "counters v80 layout after v79 (docs/registry.md)");
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    // fakes as TestUnseen and TestUnseenThrottle
+    const UnAgentFn agentSave = g_unAgentOrig;
+    const UnCompFn compSave = g_unComp;
+    const UnPosFn posSave = g_unPos;
+    const UnFrustumFn frSave = g_unFrustum;
+    const UnInFrustumFn inSave = g_unInFrustum;
+    const UnCamFn cpSave = g_unCamPos, ctSave = g_unCamTgt;
+    const DWORD *btSave = g_unBitTransform, *bsSave = g_unBitSim;
+    u8* const* sysSave = g_unLocoSys;
+    const UtRemainFn remSave = g_utRemain;
+    const UtAvFn avSave = g_utAvOrig;
+    const SvcFn svcSave = g_objSvc;
+    const FindRefFn findSave = g_findRef;
+    const ReleaseFn relSave = g_objRelease;
+    void* const lockSave = g_rgLock;
+    const DWORD tidSave = g_unSimTid;
+    const LONG everySave = k.utEvery, passSave = k.unPasses, ownerSave = k.rgOwnerTid;
+    const bool onSave = g_utOn, needSave = g_utNeedViewers, rateSave = g_utRateOn, fpSave = g_utFpOn;
+    g_unAgentOrig = Ut2FakeAgent, g_unComp = UnFakeComp, g_unPos = UnFakePos, g_unFrustum = UnFakeFrustum, g_unInFrustum = UnFakeIn;
+    g_unCamPos = UnFakeCamPos, g_unCamTgt = UnFakeCamTgt, g_unBitTransform = &kUnBitT, g_unBitSim = &kUnBitS;
+    g_utRemain = UtFakeRemain, g_utAvOrig = Ut2FakeAv;
+    g_utFRest = 100, g_utFLen = 50, g_utFProg = 20, g_utFFault = false;
+    g_unFakeCam[0][0] = 0, g_unFakeCam[0][1] = 30, g_unFakeCam[0][2] = 0;
+    memset(g_unFakeCam[1], 0, 12);
+    UnRefreshCamera();
+    k.utEvery = 4, g_utNeedViewers = true, g_utOn = true;
+    const float far1[1][3] = {{1000, 0, 1000}};
+    UtPush(far1, 1, 1);  // a fresh household table, far away
+    static void* pathVt[0x130 / 4];
+    static void* partVt[8];
+    pathVt[0x12C / 4] = (void*)UtFakeLen, pathVt[0xA4 / 4] = (void*)UtFakeProg, partVt[0x10 / 4] = (void*)UtFakeCur;
+    static void* path[2] = {pathVt, (void*)1}, *path2[2] = {pathVt, (void*)1};  // +4 = refcount, the caller's ref
+    __declspec(align(16)) static UnFakeObj sim = {{300, 0, 0, 1}, true}, car = {{300, 0, 0, 1}, false};
+    static u8 agent[0x110], sys[0x50];
+    *(void***)(agent + 8) = partVt, *(void**)(agent + 0x10) = path;  // part vtable; part+8 = the route
+    *(void**)(agent + 4) = &sim, *(DWORD*)(agent + 0x94) = 1;  // owner id = [owner+8] = sim.pos[2] bits = 0
+    *(u8**)(sys + 0x40) = agent + 0x40;  // the agent is the list head: every call is a new pass
+    static u8* sysPtr = sys;
+    g_unLocoSys = &sysPtr;
+    memset(g_utRate, 0, sizeof(g_utRate));
+    static Ts3nCounters b;
+    memcpy(&b, &k, sizeof(k));
+
+    // 1. rate: one run in 4 passes once settled; every pass's step is accounted for (sum passed + debt == sum of
+    //    max(dt, 1/30)), no step over 0.5 s, the run lands on the phase-1 turn ((pass + owner id) % 4 == 0)
+    k.utRateMode = 1, g_utRateOn = true;
+    UtRateSlot& rs = g_utRate[((uintptr_t)agent >> 4) & 511];
+    auto runFor = [&](int passes, float dt, float* owed) {  // returns runs; *owed += what behaviour B would have used
+        const int r0 = g_ut2Runs;
+        for (int i = 0; i < passes; i++) {
+            UnAgentThunk(agent, NULL, dt);
+            *owed += dt > UT_MIN_STEP ? dt : UT_MIN_STEP;
+        }
+        return g_ut2Runs - r0;
+    };
+    float owed = 0;
+    g_ut2Sum = 0;
+    runFor(2, 0.04f, &owed);  // new path, then the first call after it
+    const int runs = runFor(16, 0.04f, &owed);
+    assert(runs == 4 && k.utRateSkipped - b.utRateSkipped == 12);
+    assert(fabsf(g_ut2Sum + rs.debt - owed) < 1e-4f);  // no time lost or added
+    assert(((DWORD)k.unPasses) % 4 != 0 || rs.debt == 0);  // owner id 0: the run is on passes where pass % 4 == 0
+    // dt under behaviour B's 1/30 clamp: the debt counts 1/30 per pass, as B would have moved
+    g_ut2Sum = 0, owed = rs.debt;
+    runFor(12, 0.02f, &owed);
+    assert(fabsf(g_ut2Sum + rs.debt - owed) < 1e-4f);
+    // big and jumping passes: no update gets more than 0.5 s (the cap runs first, a spike runs the debt on its own), and
+    // the time still adds up
+    g_ut2Sum = 0, g_ut2Max = 0, owed = rs.debt;
+    for (int i = 0; i < 400; i++) runFor(1, 0.01f + 0.2875f * (float)((i * 7919) % 100) / 100.0f, &owed);
+    assert(g_ut2Max <= UT_MAX_STEP + 1e-6f && fabsf(g_ut2Sum + rs.debt - owed) < 1e-3f);
+    assert(k.utRateWhy[UTW_CAP] > b.utRateWhy[UTW_CAP]);
+
+    // 2. the visible switch: a skipped (owing) Sim that comes into view runs that same pass with dt + its debt, classed visible
+    g_ut2Sum = 0, owed = 0;
+    while (true) {  // run until it owes something
+        UnAgentThunk(agent, NULL, 0.04f);
+        if (rs.debt > 0) break;
+    }
+    const float debt = rs.debt;
+    // snap-back watch on this Sim (unseen_snapback's channel): owner id = [owner+8], [owner+0xC]
+    DWORD wlo, whi;
+    memcpy(&wlo, &sim.pos[2], 4), memcpy(&whi, &sim.pos[3], 4);
+    assert(UtMsg(6, wlo) && UtMsg(7, whi) && UtMsg(8, 0) && !UtMsg(8, 1));
+    const LONG snap0 = k.utSnap[3];
+    sim.pos[0] = 3;  // on screen
+    int r0 = g_ut2Runs;
+    UnAgentThunk(agent, NULL, 0.04f);
+    assert(g_ut2Runs == r0 + 1 && fabsf(g_ut2Dt - (0.04f + debt)) < 1e-6f && g_ut2Cls == 1 && rs.debt == 0);
+    // counted as a visible snap-back with its owed time; the watch saw the flip and the update in that same pass
+    assert(k.utSnap[3] == snap0 + 1 && k.utSnapMaxMs[3] >= (LONG)(debt * 1000.0f) - 1);
+    assert(UtMsg(8, 1) && UtMsg(8, 2) && UtMsg(8, 7) && UtMsg(9, (DWORD)(debt * 1000.0f) - 1) && !UtMsg(9, 1000) && !UtMsg(10, 1));
+    assert(UtMsg(11, 0) && !UtMsg(8, 0));  // disarmed
+    for (int i = 0; i < 6; i++) {  // visible: every pass, plain dt
+        r0 = g_ut2Runs;
+        UnAgentThunk(agent, NULL, 0.04f);
+        assert(g_ut2Runs == r0 + 1 && g_ut2Dt == 0.04f);
+    }
+    sim.pos[0] = 300;
+    UnAgentThunk(agent, NULL, 0.04f);  // first pass after the hold runs
+    assert(g_ut2Dt == 0.04f);
+    // 3. snap-back rows: each makes an owing Sim's pass run with its debt (prep: owes, and the next pass is not its turn)
+    auto prep = [&]() {
+        for (int i = 0; i < 16 && (rs.debt == 0 || ((DWORD)k.unPasses + 1) % 4 == 0); i++) UnAgentThunk(agent, NULL, 0.04f);
+        assert(rs.debt > 0 && ((DWORD)k.unPasses + 1) % 4 != 0);
+    };
+    auto expectRun = [&](int why) {
+        const LONG n = k.utRateWhy[why];
+        const float owe = rs.debt;
+        r0 = g_ut2Runs;
+        UnAgentThunk(agent, NULL, 0.04f);
+        assert(g_ut2Runs == r0 + 1 && k.utRateWhy[why] == n + 1 && rs.debt == 0 && fabsf(g_ut2Dt - (0.04f + owe)) < 1e-6f);
+    };
+    prep(), agent[0xC8] = 1, expectRun(UTW_EAON), agent[0xC8] = 0;
+    prep(), *(DWORD*)(agent + 0x94) = 4, expectRun(UTW_STATE), *(DWORD*)(agent + 0x94) = 1;
+    prep(), *(LONG*)(agent + 8 + 0xC) = 1, agent[8 + 0x20] = 1, expectRun(UTW_LINKED);
+    *(LONG*)(agent + 8 + 0xC) = 0, agent[8 + 0x20] = 0;
+    prep(), *(float*)(agent + 0xE0) = 0.5f, expectRun(UTW_TIMER);
+    *(float*)(agent + 0xE0) = 5.0f;  // a long period: no reason (it fires at most once per step anyway)
+    prep();
+    *(float*)(agent + 0xE0) = 0;
+    prep(), g_utFRest = 2, expectRun(UTW_NEAR), g_utFRest = 100;
+    prep(), g_utFProg = 1, expectRun(UTW_PORTAL), g_utFProg = 20;
+    prep(), *(void**)(agent + 0x10) = path2, expectRun(UTW_NEWPATH);
+    prep(), *(void**)(agent + 4) = &car, expectRun(UTW_KIND), *(void**)(agent + 4) = &sim;  // cars: every pass
+    // an AnimatedBoat agent is state 1 like a walking Sim but not a Sim: every pass too (car above has state 1 as well)
+    static int vehicleParent;
+    prep(), sim.parent = &vehicleParent, expectRun(UTW_LINKED), sim.parent = NULL;  // a rider (parented): every pass
+    {  // a ridden / (dis)mounting horse pushed by ts3fixes (codes 12-15): every pass like a rider; an empty table lets it skip again
+        DWORD hlo, hhi;
+        memcpy(&hlo, &sim.pos[2], 4), memcpy(&hhi, &sim.pos[3], 4);
+        prep();
+        assert(UtMsg(12, 0) && UtMsg(13, hlo) && UtMsg(14, hhi) && UtMsg(15, 1) && g_utHeld.n == 1);
+        assert(!UtMsg(13, 0) && UtMsg(12, 0) && !UtMsg(15, 3));  // out of order / count mismatch refused, table kept
+        expectRun(UTW_LINKED);
+        assert(UtMsg(12, 0) && UtMsg(15, 0) && g_utHeld.n == 0);
+        g_utHeld.at = 0;
+    }
+    // a debt left over a pass without a call is dropped (the agent left the list meanwhile)
+    prep();
+    k.unPasses += 3;  // UtRateStep directly: no new pass from the thunk
+    {
+        float st, pre = 0;
+        const LONG n = k.utRateDropped;
+        UtRateStep(agent, 1, 0, sim.pos, 0.04f, &st, &pre);
+        assert(k.utRateDropped == n + 1 && pre == 0);
+    }
+    // mode off: every pass; the first carries what is still owed, then plain dt
+    k.utRateMode = 0;
+    UnAgentThunk(agent, NULL, 0.04f);
+    assert(rs.debt == 0);
+    for (int i = 0; i < 4; i++) { r0 = g_ut2Runs; UnAgentThunk(agent, NULL, 0.04f); assert(g_ut2Runs == r0 + 1 && g_ut2Dt == 0.04f); }
+    k.utRateMode = 1;
+    assert(k.utRateCalls - b.utRateCalls >= k.utRateSkipped - b.utRateSkipped);
+    g_utRateOn = false;
+
+    // 4. avoidance: inside an unseen agent update, one run in 4 on the phase-1 turn; visible, not its own behaviour, near
+    //    the goal (3 m) run; 10 m from the goal (phase 1 would run under 15 m) skips
+    static u8 beh[0x10];
+    *(u8**)(beh + 0xC) = agent + 8;
+    memset(g_utAvPrev, 0, sizeof(g_utAvPrev));
+    k.utAvMode = 1;
+    t_unAgent = agent, t_unCls = 2;
+    memset(t_unPos, 0, sizeof(t_unPos));
+    UtAvHook(beh, NULL, 0.04f);  // not seen before: runs
+    int mask = 0, av0 = g_ut2Av;
+    for (int pass = 1; pass <= 8; pass++) {
+        k.unPasses = pass;
+        const int a0 = g_ut2Av;
+        UtAvHook(beh, NULL, 0.04f);
+        mask |= (g_ut2Av != a0) << pass;
+    }
+    assert(mask == ((1 << 4) | (1 << 8)) && g_ut2Av - av0 == 2);  // owner id 0: passes 4 and 8
+    k.unPasses = 1;
+    g_utFRest = 10;
+    { const int a0 = g_ut2Av; UtAvHook(beh, NULL, 0.04f); assert(g_ut2Av == a0); }  // 10 m from the goal: skipped
+    t_unCls = 1;  // comes into view after that skip: runs, counted as a snap-back
+    { const LONG n = k.utSnap[1]; UtAvHook(beh, NULL, 0.04f); assert(k.utSnap[1] == n + 1); }
+    t_unCls = 2;
+    UtAvHook(beh, NULL, 0.04f);  // the run after the hold
+    g_utFRest = 2;
+    { const LONG n = k.utAvWhy[UTW_NEAR]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_NEAR] == n + 1); }
+    g_utFRest = 100;
+    UtAvHook(beh, NULL, 0.04f);  // the run after the hold
+    t_unCls = 1;
+    { const LONG n = k.utAvWhy[UTW_VISIBLE]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_VISIBLE] == n + 1); }
+    t_unCls = 2;
+    UtAvHook(beh, NULL, 0.04f);
+    *(u8**)(beh + 0xC) = agent;  // a linked agent's behaviour
+    { const LONG n = k.utAvWhy[UTW_LINKED]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_LINKED] == n + 1); }
+    *(u8**)(beh + 0xC) = agent + 8;
+    t_unKind = 1;  // an AnimatedBoat's avoidance (state 1, not a Sim)
+    { const LONG n = k.utAvWhy[UTW_KIND]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_KIND] == n + 1); }
+    t_unKind = 0, t_unRider = true;  // a rider
+    { const LONG n = k.utAvWhy[UTW_LINKED]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_LINKED] == n + 1); }
+    t_unRider = false;
+    UtAvHook(beh, NULL, 0.04f);
+    *(u8**)(beh + 0xC) = agent + 8;
+    t_unAgent = NULL, t_unCls = 0;
+    { const LONG n = k.utAvWhy[UTW_NOAGENT]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_NOAGENT] == n + 1); }
+    k.utAvMode = 0;
+    { const int a0 = g_ut2Av; UtAvHook(beh, NULL, 0.04f); assert(g_ut2Av == a0 + 1); }
+    assert(k.utAvCalls - b.utAvCalls == (LONG)(g_ut2Av - av0 + 1) + k.utAvSkipped - b.utAvSkipped);
+
+    // 5. footprint: an unseen Sim's enable calls within FpMs fold into one pending update, applied once when due with the
+    //    last call's arguments (force or-ed); any other call drops it and runs; gone objects are dropped at their due time
+    static u8 world[0x1000];
+    g_rgLock = world + 0x918;
+    g_unSimTid = GetCurrentThreadId();
+    g_objSvc = Ut2FakeSvc, g_findRef = Ut2FakeFind, g_objRelease = Ut2FakeRelease;
+    g_utFpNext = Ut2FakeFp, g_utFpOn = true, g_utFpMs = 500, g_utFpN = 0;
+    memset(g_utFpLast, 0, sizeof(g_utFpLast));
+    k.utFpMode = 1, k.rgOwnerTid = 0;
+    __declspec(align(16)) static UnFakeObj body = {{300, 0, 0, 1}, true};
+    static Ut2FpObj o1 = {0, 0, 0x55, 7, &body};
+    g_unComp = Ut2FpComp;
+    g_ut2Live = &o1;
+    int f0 = g_ut2Fp;
+    UtFpHook(world, NULL, &o1, 1, 0, 0);  // first: due (nothing applied yet)
+    assert(g_ut2Fp == f0 + 1 && k.utFpWhy[UTF_DUE] == b.utFpWhy[UTF_DUE] + 1);
+    UtFpHook(world, NULL, &o1, 1, 0, 0);  // within 500 ms: held back
+    UtFpHook(world, NULL, &o1, 0x101, 1, 0);  // the same update (enable byte 1), forced: folds in
+    assert(g_ut2Fp == f0 + 1 && g_utFpN == 1 && g_utFpPend[0].force == 1 && k.utFpSkipped - b.utFpSkipped == 2);
+    UtFpFlush(true);  // not due yet
+    assert(g_ut2Fp == f0 + 1 && g_utFpN == 1);
+    g_utFpPend[0].due = GetTickCount() - 1;
+    UtFpFlush(true);
+    assert(g_ut2Fp == f0 + 2 && g_ut2FpObj == &o1 && g_ut2FpEn == 1 && g_ut2FpForce == 1 && g_utFpN == 0 &&
+           k.utFpFlushed == b.utFpFlushed + 1);
+    // a disable while one is pending: the pending one is dropped, the disable runs now
+    UtFpHook(world, NULL, &o1, 1, 0, 0);
+    assert(g_utFpN == 1);
+    UtFpHook(world, NULL, &o1, 0, 0, 0);
+    assert(g_utFpN == 0 && g_ut2Fp == f0 + 3 && g_ut2FpEn == 0 && k.utFpWhy[UTF_CHANGE] == b.utFpWhy[UTF_CHANGE] + 1);
+    // other arguments: the same
+    UtFpHook(world, NULL, &o1, 1, 0, 0), UtFpHook(world, NULL, &o1, 1, 0, 0);  // the disable ran 0 ms ago: held, folded
+    assert(g_utFpN == 1);
+    UtFpHook(world, NULL, &o1, 1, 0, 9);
+    assert(g_utFpN == 0 && g_ut2FpArg == 9);
+    // the object comes into view: runs, the pending one dropped
+    UtFpHook(world, NULL, &o1, 1, 0, 9);
+    assert(g_utFpN == 1);
+    body.pos[0] = 3;
+    UtFpHook(world, NULL, &o1, 1, 0, 9);
+    assert(g_utFpN == 0 && k.utFpWhy[UTF_VISIBLE] == b.utFpWhy[UTF_VISIBLE] + 1 && k.utSnap[2] == b.utSnap[2] + 1);  // a visible snap-back
+    body.pos[0] = 300;
+    // nested under +0x918 (as design U's drain): passes through and drops the pending one
+    UtFpHook(world, NULL, &o1, 1, 0, 9);
+    assert(g_utFpN == 1);
+    k.rgOwnerTid = (LONG)GetCurrentThreadId();
+    f0 = g_ut2Fp;
+    UtFpHook(world, NULL, &o1, 1, 0, 9);
+    assert(g_utFpN == 0 && g_ut2Fp == f0 + 1 && k.utFpWhy[UTF_PASS] == b.utFpWhy[UTF_PASS] + 1);
+    k.rgOwnerTid = 0;
+    // gone at its due time: dropped, never applied
+    UtFpHook(world, NULL, &o1, 1, 0, 9);
+    assert(g_utFpN == 1);
+    g_ut2Live = NULL;
+    g_utFpPend[0].due = GetTickCount() - 1;
+    f0 = g_ut2Fp;
+    UtFpFlush(true);
+    assert(g_utFpN == 0 && g_ut2Fp == f0 && k.utFpGone == b.utFpGone + 1);
+    g_ut2Live = &o1;
+    // a car, a stale household table, mode off: run
+    body.sim = false;
+    { const LONG n = k.utFpWhy[UTF_KIND]; UtFpHook(world, NULL, &o1, 1, 0, 9); assert(k.utFpWhy[UTF_KIND] == n + 1); }
+    body.sim = true;
+    static int seat;
+    body.parent = &seat;  // in a vehicle / on a horse: every call
+    { const LONG n = k.utFpWhy[UTF_RIDER]; UtFpHook(world, NULL, &o1, 1, 0, 9); assert(k.utFpWhy[UTF_RIDER] == n + 1); }
+    body.parent = NULL;
+    g_utView.at = GetTickCount() - 5000;
+    { const LONG n = k.utFpWhy[UTF_NOVIEW]; UtFpHook(world, NULL, &o1, 1, 0, 9); assert(k.utFpWhy[UTF_NOVIEW] == n + 1); }
+    UtPush(far1, 1, 1);
+    k.utFpMode = 0;
+    { const LONG n = k.utFpWhy[UTF_OFF]; UtFpHook(world, NULL, &o1, 1, 0, 9); assert(k.utFpWhy[UTF_OFF] == n + 1); }
+    k.utFpMode = 1;
+    // another world's record (travel): dropped at its due time
+    UtFpHook(world, NULL, &o1, 1, 0, 9);
+    UtFpHook(world, NULL, &o1, 1, 0, 9);
+    if (g_utFpN) {
+        g_rgLock = world + 0x100;
+        g_utFpPend[0].due = GetTickCount() - 1;
+        const LONG n = k.utFpGone;
+        UtFpFlush(true);
+        assert(g_utFpN == 0 && k.utFpGone == n + 1);
+        g_rgLock = world + 0x918;
+    }
+
+    assert(path[1] == (void*)1 && path2[1] == (void*)1);  // path references balanced
+    g_unAgentOrig = agentSave, g_unComp = compSave, g_unPos = posSave, g_unFrustum = frSave, g_unInFrustum = inSave;
+    g_unCamPos = cpSave, g_unCamTgt = ctSave, g_unBitTransform = btSave, g_unBitSim = bsSave, g_unLocoSys = sysSave;
+    g_utRemain = remSave, g_utAvOrig = avSave, g_objSvc = svcSave, g_findRef = findSave, g_objRelease = relSave;
+    g_rgLock = lockSave, g_unSimTid = tidSave;
+    k.utEvery = everySave, k.unPasses = passSave, k.rgOwnerTid = ownerSave;
+    k.utAvMode = k.utFpMode = k.utRateMode = 0;
+    g_utOn = onSave, g_utNeedViewers = needSave, g_utRateOn = rateSave, g_utFpOn = fpSave, g_utFpNext = NULL, g_utFpN = 0;
+    g_utView.at = 0, g_utView.n = 0, g_utInOpen = false;
+    g_unCam.ok = false, g_unCam.at.QuadPart = 0;
+    memset(g_utRate, 0, sizeof(g_utRate)), memset(g_utAvPrev, 0, sizeof(g_utAvPrev)), memset(g_unLast, 0, sizeof(g_unLast));
+    memset(g_utFpLast, 0, sizeof(g_utFpLast));
+    printf("UnseenThrottle phase 2: rate (1 run in 4, summed step = sum of max(dt, 1/30), cap 0.5 s, visible switch runs the "
+           "same pass with its debt, snap-back rows, dropped debt), avoidance (turn, 3 m goal, visible, linked), footprint "
+           "(hold-back, fold, flush when due, disable / other args / visible / nested drop it, gone, other world): ok\n");
 }

@@ -1,6 +1,6 @@
 # 143. Unseen agents: per-tick locomotion work, existing LOD, probe and throttle sketch
 
-Written 2026-10-21. Rodney's idea: spread routing and locomotion work over several ticks for Sims (and traffic cars) the player cannot see. Static study on `game-copy/bin/TS3W.exe` (Steam 1.67: capstone 5 over the exe, a direct-call walk, string and vtable reads) and the decompiled script library; an offline-built probe (`[UnseenProbe]`, ts3native counters v79 since the 0.36.13 merge, v78 on its first branch, selftest only); a queue that is written but **not run**; a throttle design sketch, and since 0.36.13 its phase 1 built offline (§6.5). No game run. Tags as in AGENTS.md; ledger rows in docs/51 §206.
+Written 2026-10-21. Rodney's idea: spread routing and locomotion work over several ticks for Sims (and traffic cars) the player cannot see. Static study on `game-copy/bin/TS3W.exe` (Steam 1.67: capstone 5 over the exe, a direct-call walk, string and vtable reads) and the decompiled script library; an offline-built probe (`[UnseenProbe]`, ts3native counters v79 since the 0.36.13 merge, v78 on its first branch, selftest only); a queue that is written but **not run**; a throttle design sketch, since 0.36.13 its phase 1 built offline (§6.5), since 0.36.14 the phase-1 freeze fix (§6.6), and since 0.36.15 phase 2 (§8). No game run. Tags as in AGENTS.md; ledger rows in docs/51 §206, §207, §211, §212.
 
 ## Summary
 
@@ -11,6 +11,8 @@ Written 2026-10-21. Rodney's idea: spread routing and locomotion work over sever
 - **Queue `tools/harness/queues/unseen-split.json`** (not run): BP play 10 min, BP `rare-big-crowd` 8 min, IP play 10 min, release ini + `UnseenProbe.Enabled=1`. Correctness/data job, daytime OK.
 - **Throttle point [design]:** the steering obstacle list call at `0x9573B7` is a clean place: the result vector is zeroed before the call and an empty result means "no notice this tick", so skipping the call for an unseen walking Sim on N-1 of N ticks is a call-site patch with no game state written. Avoidance needs a wrapper on its behaviour slot (phase 2, its return use not yet read). Expected gain is bounded by how much of the two keys' waits the probe puts in the unseen class, and by how much of a removed wait just moves to the next acquirer in the same pass (S2 moved ~75% of its steering gain to avoidance, docs/137 §1): **~1-21 ms/s** over the plausible range (§6.3), real number only after the queue.
 - **Phase 1 built (0.36.13, §6.5, offline, not run):** `[UnseenThrottle]` (default off, `--ab unseenthrottle`) skips the obstacle-list call for unseen walking Sims on 3 ticks of 4, staggered by owner id, with every §4 snap-back rule; household positions come from ts3fixes (`UnseenViewers.cs`) over a new GetOption2 channel. Selftest `TestUnseenThrottle` ok. Queue `tools/harness/queues/unseen-throttle-ab.json` (not run).
+- **Measured 2026-10-21 (`unseen-first`, BP 10 min, 0.36.13 probe):** unseen agents are 94.4% of agent updates; per second unseen Sim updates 56.6 ms, other agents 11.4, `+0x918` waits steering 12.6 / avoidance 5.1 / footprint 7.1, footprint bodies 10.4, other plans 10.1, car-only plans 15.3; visible ~10 ms/s in all. The same queue's phase-1 A/B jobs **froze the game ~10 s after the switch** (both): the path test released a path reference it never took (§6.6, fixed in 0.36.14).
+- **Phase 2 built (0.36.15, §8, offline, not run), each part off by default with its own switch:** `Avoid=1` (`--ab unseenavoid`): ObstacleAvoidance every 4th pass for unseen Sims beyond 3 m of the goal; `Footprint=1` (`--ab unseenfootprint`): an unseen Sim's footprint refreshed at most every 500 ms, equal calls folded; `Rate=1` (`--ab unseenrate`): the whole agent update every 4th pass with the summed step (behaviour B's own 1/30..0.5 s clamp); ts3fixes `unseencars`: an unseen traffic car bound for an unseen spot stays parked 3 rounds in 4 (the game's own "no free spot" branch, nothing moved). Expected (BP, not additive, §8.7): rate ~15-35 ms/s, footprint ~4-12, cars ~3-10, avoidance ~2-6. Counters v80, ts3fixes 197-200, selftest `TestUnseenThrottle2` ok, queue `tools/harness/queues/unseen-throttle-p2-ab.json` (19 jobs, not run).
 
 ## 1. Method
 
@@ -169,7 +171,7 @@ G-U0 the queue above (data). G-U1 build phase 1 (~1-2 h, selftest with a fake ag
 
 **Selftest** `TestUnseenThrottle`: viewer channel (refused while not installed, count mismatch and out-of-order refused, good table live), no fresh table = run, stagger (two agents with ids 1 and 2 run at passes 3, 7 and 2, 6 of 1-8: one call in four each, at different passes), every snap-back row above with its "first tick after" rerun, NaN distance runs, `NeedViewers=0`, mode off; a skipped call leaves the vector exactly as zeroed, a run call reaches the original with the same arguments.
 
-**Not built:** phase 2 (avoidance slot, I-143-6); per-agent `NearM` (the game's own threshold is `max(1.5, 2 x radius)` with a per-agent record, 15 m without: 15 m everywhere is the conservative side).
+**Not built:** phase 2 (built in 0.36.15, §8); per-agent `NearM` (the game's own threshold is `max(1.5, 2 x radius)` with a per-agent record, 15 m without: 15 m everywhere is the conservative side).
 
 **Queue** `tools/harness/queues/unseen-throttle-ab.json` (not run; ts3fixes from the same commit): `bp-ut-play` / `-onfirst` (10 min, `--ab unseenthrottle`), `bp-ut-crowd` / `-onfirst` (`rare-big-crowd`, 8 min), `bp-ut-stuck-off` / `bp-ut-stuck-on` (15 min, throttle off / on for the whole run, stuck Sims compared). Pass as §6.4 G-U2.
 
@@ -183,7 +185,118 @@ G-U0 the queue above (data). G-U1 build phase 1 (~1-2 h, selftest with a fake ag
 
 ## 7. Open items
 
-- What `OffScreenSimBrain`'s behaviour B and `SimpleBody` do per tick, and whether `SimpleBody` already integrates big steps (I-143-3).
-- The avoidance slot's result use in `0x839F70` (I-143-6).
-- The agent timer `+0xE0` / vtable `+0x68` (I-143-4).
+- What `OffScreenSimBrain`'s behaviour B and `SimpleBody` do per tick (I-143-3); B's dt clamp is read (§8.4), its path integration is not.
+- The avoidance slot's result use: closed, nothing reads one (§8.2, I-212-2).
+- The agent timer `+0xE0` / vtable `+0x68` (I-143-4): the rate part runs every pass for periods under 1 s (§8.4).
 - Household positions from ts3fixes: built (§6.5); selectable Sims outside the active household (none in normal play) are not covered.
+- Cars' own agent updates (11.4 ms/s unseen "other"): not throttled; `CarBrain`'s behaviour A dt handling not read (§8.7).
+
+## 8. Phase 2 (ts3native 0.36.15, counters v80; ts3fixes `unseencars`; offline, not run)
+
+Rodney, 2026-10-21: unseen Sims are clearly the big cut; build the solution. All parts reuse phase 1's classifier (probe class, EA's byte, household positions from ts3fixes, `UtViewerWhy`), stagger (`(pass + owner id) % Every == 0`, so every part of one Sim runs on the same pass and a removed `+0x918` wait is not handed from one taker to the next) and "first call after a hold" rule. Each part is installed by its own ini key under `[UnseenThrottle]` (`Enabled=1` plus `List`, `Avoid`, `Footprint`, `Rate`), has its own runtime switch, and its mode starts at 1 when installed.
+
+### 8.1 Phase-1 fix
+
+The 0.36.13 freeze and its fix (the path reference `0x8469F0` releases) are §6.6, ts3native 0.36.14, ledger §211; phase 2 builds on that build. Per the crash rule it counts as fixed after two clean runs of the `bp-ut2-list` pair (or master\'s phase-1 A/B on `.0314`).
+
+### 8.2 Avoidance (`Avoid=1`, `utAvMode` +0x3424, `--ab unseenavoid`)
+
+**Site.** `.rdata` slot `0x1026E10` (behaviour vtable `0x1026E04` + 0xC) holds `ObstacleAvoidance 0x847390`, thiscall(behaviour; float dt), `ret 4` [verified]; refused unless it holds that pointer. A pointer swap, no code bytes; `[AvoidRO]` and S2 sit below it.
+
+**What a skipped tick leaves [verified effects, harmlessness inferred, I-212-2/3].** Nothing reads a result. The routine writes the agent part's avoidance record (`0x85D760` twice, `0x85D980` with the agent radius), then, when the route rest is under `max(15 m, 2 x radius)`, gathers the goal footprints and calls `RouteFollow_A` (the `+0x918` key `0x846D21`) and on a hit posts the agent's `+0x64` "goal obstructed" notice. Skipped: the record stays as last written and the notice comes up to Every-1 ticks (~0.1 s) later.
+
+**Rule** (`UtAvWhy`): runs for mode 0, no agent context, a behaviour that is not the updating agent's own (`[behaviour+0xC] != agent+8`), visible, EA's byte, state not 1 (paddleboats), near a viewer / no fresh household table, the first call after any of these, the stagger turn, and **within `AvoidNearM` (3 m) of the goal**. Unlike phase 1 the 3-15 m band is throttled: that is where the waits are (the query runs only inside 15 m).
+
+### 8.3 Footprint updates (`Footprint=1`, `utFpMode` +0x3428, `--ab unseenfootprint`)
+
+**Site.** `UpdateSimFootprint 0x833560`. One stub per address: below design U's stub when `[Discourage] DeferFootprint=1` (U's drains reach us under `+0x918` and pass through), else our own detour; the probe's footprint split then sits below the throttle, so it still counts the bodies that run.
+
+**Rule** (`UtFpHook`). The body is remove-all plus optional re-insert from the object's current components (docs/89 §10.2, the same fact design U's collapse uses), so of equal calls only the last one's effect stays (I-212-7). For an unseen Sim (probe class, not near a viewer, not parked in the lock-key map), an **enable** call within `FpMs` (500 ms) of the object's last applied update becomes one pending update per object; later equal calls fold into it (force or-ed). It is applied when due, at the next footprint call or locomotion pass start **with no route job running** (or 2 x FpMs late regardless), straight into the layer below, with the object found again by id (gone, reused or another world = dropped, `utFpGone`). Any other call for that object (disable, other arguments, visible, parked, nested under `+0x918`, another thread) drops the pending one and runs at once: the later call decides the state. At most 64 pending; full = run.
+
+**Effect.** Other routes see an unseen Sim's footprint at its last applied place, at most ~0.5 s (~1 m of walking) old; nothing changes near the camera or the household.
+
+### 8.4 Whole-update rate (`Rate=1`, `utRateMode` +0x342C, `--ab unseenrate`)
+
+**Site.** The probe's `0x83CF52` thunk: a skipped pass returns without calling `Locomotion_UpdateAgent`.
+
+**Stepping [clamp verified, I-212-4].** Every unseen Sim has `OffScreenSimBrain` (EA's byte 0 in 100% of unseen updates, §5), whose path behaviour B (`0x847830`) clamps its dt to [1/30 s `[0x10434C4]`, 0.5 s `[0xF9A5AC]`] at entry; install refuses if those constants differ. A skipped pass adds `max(dt, 1/30)` to the agent's debt (what B would have used); the run passes `max(dt, 1/30) + debt` (exactly `dt` when nothing was skipped). A pass whose next skip could take the sum over 0.5 s runs (`UTW_CAP`); if a dt spike still would, the debt runs as its own update first (two updates that pass, each inside the clamp). Selftest: over random dt sequences no update gets more than 0.5 s and passed + owed = sum of `max(dt, 1/30)` (no time lost or added).
+
+**Snap-back** (`UtRateWhy`; each makes this pass run with its debt): mode 0, visible (our test runs every pass, so a Sim that comes into view runs **that same pass** with what it owes; selftest), not a Sim (cars, boats), EA's byte, state not 1, a group link (`[part+0xC] > 0` and byte `[part+0x20]`, I-212-5), an agent timer with a period under 1 s (`+0xE0`, `+0xC0` 0), near a viewer / no fresh table, no path, a **new path** (the debt goes into its first step), the first pass after a hold, the stagger turn, within `RateNearM` (3 m) of the goal or `PortalM` (3 m) of a sub-path end or start. Hash slot taken by another owing agent = this one runs unthrottled; a debt older than one pass (agent left the list) is dropped (`utRateDropped`).
+
+**What it skips.** On 3 passes of 4: EA's on-screen test, both behaviours (avoidance and B), the body, the timer, the steering obstacle list. Arrival and door events come up to 3 ticks late at most only outside the 3 m bands; inside them the Sim runs every pass.
+
+### 8.5 Traffic cars (ts3fixes `unseencars`, tuning `kUnseenCarThrottle` false, `kUnseenCarEvery` 4)
+
+`CarNpcWithNoDriver.LiteDriver` loops: random commercial lot, `StreetParking.GetParkingSpotForCar`; a spot over 10 m away gets a car-only plan and a drive; then the spot is freed and the task sleeps `kCarWaitingTimeRange` sim-minutes. With no free spot the game itself skips the drive. `ParkingSpotHook` (on `GetParkingSpotForCar`, only when the current script task is `LiteDriver` and the car a `CarNpcWithNoDriver`) asks the game first; when both the car and the spot are out of view and out of the household's reach, it hands the spot back and answers "none" on 3 rounds of 4 per car (`EveryN`, staggered by car id). The car stays parked for one more wait; no route, no teleport (the docs/04 traffic shortcut that stranded Sims placed cars instead of driving them). TrafficManager's spawn query and the NPC, food-truck, ice-cream and fire-engine routes are untouched. Counters 197 asks, 198 unseen car + spot, 199 turned down, 200 seen; agent `unseen_car_*`.
+
+### 8.6 Switches, counters, checks, queue
+
+| Part | ini (`[UnseenThrottle]`) | Switch | Counters (v80) |
+|---|---|---|---|
+| phase 1 obstacle list | `List=1` (default 1 with `Enabled=1`) | `unseenthrottle` (`utMode` +0x33C8) | `ut*` (v79) |
+| avoidance | `Avoid=1`, `AvoidNearM=3` | `unseenavoid` (+0x3424) | `utAvCalls`, `utAvSkipped`, `utAvWhy[18]` |
+| footprint | `Footprint=1`, `FpMs=500` | `unseenfootprint` (+0x3428) | `utFpCalls`, `utFpSkipped`, `utFpCoalesced`, `utFpFlushed`, `utFpGone`, `utFpWhy[12]`, `utFpFlushUs`, `utFpPendMax` |
+| rate | `Rate=1`, `RateNearM=3` | `unseenrate` (+0x342C) | `utRateCalls`, `utRateSkipped`, `utRateWhy[18]`, `utRateCatchUp`, `utRateDebtMaxUs`, `utRateDropped` |
+| cars | ts3fixes tuning | `unseencars` (patches) | ts3fixes 197-200 |
+
+`ut2Ready` (+0x3430): bit 0 avoidance slot, 1 footprint layer, 2 below design U, 3 rate. `utWhy` rows 13-17 (rate and avoidance only): not a Sim, short timer, new path, step cap, slot taken. `unseen-report.ts` prints one line per installed part.
+
+Checks: `build.cmd` (ts3native 0.36.15) `selftest ok` with `TestUnseenThrottle2` (rate stagger, time conservation under and over the 1/30 clamp, 0.5 s cap and spike split, visible switch same pass, every snap-back row, dropped debt; avoidance turn, 3 m, visible, linked, no agent; footprint hold-back, fold, flush when due, disable / other argument / visible / nested drop it, gone, other world) and the phase-1 test with a releasing `0x8469F0` fake; `node tools/selftest/unseen/run.ts` PASS; `node tools/harness/unseen-report.ts --self-check` ok; `build-fixes.ts`, `build-agent.ts` build; `hook-sites.ts --check`: no new gap (docs/68 row).
+
+**Queue** `tools/harness/queues/unseen-throttle-p2-ab.json` (19 jobs, not run; asi `game-copy/ts3native.asi.0315` = this branch's `out/ts3native.asi`, ts3fixes and agent from the same commit): `bp-ut2-{list,avoid,footprint,rate,cars}` and `-onfirst` (BP 10 min, one part installed, `--ab` that part; the cars pair with repro `unseen-traffic`: new agent command `spawn_traffic` places 20 driverless cars out of view as TrafficManager does), `bp-ut2-crowd` / `-onfirst` (`rare-big-crowd`, 8 min, all parts, `--ab` all five), `ip-ut2-all` / `-onfirst` (Isla Paradiso 10 min, all parts), `bp-ut2-stuck-off` / `-on` (15 min with repro `unseen-crowd-far`: 20 spawned Sims walk unseen to the farthest lot and back; nothing vs everything, `fixesOn: unseencars`). Run the `list` pair first: it is the 0.36.13 freeze's fix check. Timing only on a clean night.
+
+### 8.7 Expected effect (BP, from the measured unseen costs; not additive)
+
+| Part | Measured unseen cost | Expected cut | Why the range |
+|---|---|---|---|
+| rate | Sim updates 56.6 ms/s (incl. steering 12.6 + avoidance 5.1 waits inside them) | ~15-35 ms/s | skipped share after snap-backs ~0.5-0.7 of unseen Sim updates; probe overhead in the base; a removed wait partly moves to the next taker (m = 0.25-1, §6.3) |
+| footprint | bodies 10.4 + key `0x833593` waits 7.1 | ~4-12 ms/s | the share of an unseen Sim's calls that come within 500 ms of its last one (not measured: `utFpSkipped / utFpCalls` answers it) |
+| cars | car-only plans 15.3 | ~3-10 ms/s | LiteDriver's share of car-only plans and the unseen-to-unseen share (I-212-8) |
+| avoidance | avoidance waits 5.1 + its CPU inside the updates | ~2-6 ms/s | waits only inside 15 m of a goal; 3-15 m band throttled |
+| phase 1 list | steering waits 12.6 | ~3-9 ms/s | §6.3 with u ~ 0.85 |
+
+Rate contains most of phase 1 and avoidance (a skipped update runs neither), so with every part on the expected total is **~25-45 ms/s** of the ~127 ms/s unseen share, plus the separate cars and footprint terms where they do not overlap. Not covered: unseen cars' own agent updates (11.4 ms/s; `CarBrain`'s step handling not read) and the other plans (10.1 ms/s; the existing trip shortcuts and docs/141 work).
+
+### 8.8 Risks
+
+- **Rate, behavioural:** bigger steps for unseen Sims outside the 3 m bands; behaviour B's path integration with a 0.13-0.17 s step is inferred to follow the polyline like EA's own hitch steps (I-212-4). Late door events outside `PortalM`, late goal notices outside `RateNearM`. The stuck pair and the crowd job guard it. `agent+0xE0` timers with periods >= 1 s fire up to one step late.
+- **Rate, the group-link test** is an inference (I-212-5); a missed link makes a carried or following agent step every 4th pass while its partner steps every pass (both unseen).
+- **Footprint:** unseen Sims' footprints up to 0.5 s stale for other route plans (`BlockedByPeople`); a destroyed object with a pending enable leaves its footprint at the last applied place (as an object destroyed without a disable does today).
+- **Cars:** fewer ambient cars drive between unseen spots; a drive from an unseen spot to an unseen spot can still cross the camera's view (those drives now happen 4 times less often).
+- **Avoidance:** a goal obstruction inside 3-15 m noticed up to 3 ticks later (I-212-3).
+- **Phase 1** stays unproven in game until the `list` pair passes twice (I-211-1).
+
+### 8.9 In-game snap-back check (`unseen_snapback`, counters `utSnap` / `utSnapMaxMs`)
+
+Rodney asked for proof that a Sim returns to full-rate routing the moment it is seen.
+
+- **Counters (v80, +0x352C / +0x353C):** per part (0 list, 1 avoidance, 2 footprint, 3 rate) the snap-backs caused by becoming visible (a call that runs because the agent is visible after that part's previous call for it was skipped) and the largest owed time at one, in ms (rate: the owed step; list / avoidance: time since that part last ran; footprint: time since the last applied update). `unseen-report.ts` prints them.
+- **Watch (viewer channel, codes 6-11):** the agent arms one object id; ts3native records that Sim's first update after its class flips unseen to visible: flipped, ran that same pass, owed time, whether avoidance and footprint were called and ran after the flip, and any skip after it.
+- **Agent command `unseen_snapback {count}`** (5-12, a game task): picks walking Sims unseen by the throttle's rule (with a 20 m margin), and for each arms the watch, moves the in-game camera onto it (CameraController only, never the game window), samples its position every tick until the flip, reads the record, then moves the camera back and waits until the next pick is out of view. `{result: true}` returns per Sim: flip tick, `ran_same_pass`, `owed_ms`, `avoid_called` / `avoid_ran`, `footprint_called` / `footprint_ran`, `skips_after`, positions before and after, `jump_m` over the flip tick, its normal per-tick step, `jump_bound_m` = step + 4 m/s x owed + 0.25 m, `pass`.
+- **Repro `unseen-snapback`** (10 spawned Sims sent to the farthest lot so unseen walkers exist, then the check for 6 Sims) and queue job **`bp-ut2-snapback`** (first after the `list` pair; all parts on, 8 min). Pass: at least 5 Sims, each `pass` true (flipped, ran the same pass, no skip after, jump within the bound), `utSnap_3` > 0 with `utSnapMaxMs_3` <= 500, no stuck Sims.
+- Selftest: the visible switch counts one rate snap-back with its owed ms and the watch reports flipped / ran / owed; an avoidance skip followed by a visible call and a footprint pending dropped by a visible call each count one.
+
+### 8.10 Vehicles, boats, riders and swimming (Rodney: can a throttled Sim end up in the ocean off a vehicle?)
+
+**Who follows the route during a ride [verified script].** `GetInVehicleRouteAction` puts the Sim into the vehicle (`PutInDriver` / `PutInPassenger`) and inserts a `VehicleFollowSubPathRouteAction` whose routing object is the **vehicle** (cars, bicycles, the hover train leg); `GetInBoatRouteAction` sets the route's follower to the **boat** (`mOriginalRoute.Follower = boat.Proxy`) and `BoatFollowSubPathRouteAction` hands it back to the Sim at the end. So during a ride the moving steering agent is the vehicle's, and the Sim is parented to it.
+
+**Agent state by steering type [verified disassembly 0x954E60..0x954F86]:** the agent's state `+0x94` comes from the owner's steering-type string: `Sim`, `GameSim`, `AnimatedBoat` -> 1; `Car` -> 2; `Bicycle` -> 3; `Paddleboat` -> 4; `Rail` -> 5 (0x953D70 restores it from a save). An **AnimatedBoat** (speedboats, sailboats, water scooters, the water taxi, houseboats are boat objects [inferred: which IP objects use the AnimatedBoat type was not read from their resources]) therefore has **state 1 like a walking Sim**, but its owner has no Sim component (kind 1).
+
+**World position of a rider [verified 0x958EE0]:** the transform component's `+0x30` is its parent; the position read composes the parent's transform, so the classifier sees a rider where it really is, and `+0x30 != 0` marks a parented object (in a vehicle, on a horse, carried).
+
+**Before 0.36.15's vehicle holds:** rate already ran every non-Sim agent every pass (`UTW_KIND`), but phase 1 (obstacle list) and avoidance tested only state 1, so an unseen **AnimatedBoat** could have its obstacle list and avoidance skipped on 3 passes of 4 (no state written; obstacles noticed later; the passengers stay parented, so no one could be dropped). Now, with no new v80 field (the reason arrays are full; another branch's v81 sits right after v80):
+
+| Part | Vehicle (owner not a Sim) | Rider (owner parented) | Counted in |
+|---|---|---|---|
+| rate | runs every pass | runs every pass | `utRateWhy_13` (not a Sim) / `utRateWhy_5` (linked) |
+| avoidance | runs every pass | runs every pass | `utAvWhy_13` / `utAvWhy_5` |
+| obstacle list (phase 1) | runs every pass | runs every pass | `utWhy_4` (state row) / `utWhy_5` (linked row) |
+| footprint | runs (`UTF_KIND`) | runs, new `UTF_RIDER` | `utFpWhy_4` / `utFpWhy_11` (the array's spare row) |
+
+**Verdict per case:**
+- Car, bicycle, paddleboat, rail / hover train, AnimatedBoat (water taxi, speedboat, sailboat, houseboat): the vehicle's agent is never throttled by any part [verified: state / kind tests, selftest]; the Sim inside is parented and moves with it [verified].
+- Sim inside a vehicle or on a horse (parented): never throttled [verified: transform `+0x30`, selftest].
+- **Ridden horse (Rodney: full rate):** the horse is a Sim (kind 0, state 1, not parented), so natively it looks like a walker; its rider is parented and moves with it [verified]. ts3fixes `UnseenViewers.cs` now pushes, with the household positions every 5 ticks, the object ids of every horse in `BeingRiddenPosture` and its `Rider`, and both sides of a running `Sim.Mount` / `Sim.Dismount` / `Sim.BeingDismounted` (viewer channel codes 12 BEGIN, 13 id low, 14 id high, 15 END with the count; at most 32; older than 2 s = empty). ts3native holds those like a parented rider in every part (rows: rate / avoidance / list 5 linked, footprint 11 rider). Live check: repro `unseen-horses` (agent `unseen_horse_ride` makes horses and queues the Mounts), job `bp-ut2-horses`.
+- **Swimming** (ocean / pond): the swimmer is a walking Sim (state 1) and can be throttled; the swim legs are sub-paths, so getting into and out of the water are sub-path ends (`PortalM`, every pass) [inferred from the route actions `StartRoutingOnPondRouteAction`, `GoFromPondOrOceanWalkToStandingRouteAction`]; mid-water steps are summed like on land. No vehicle to fall off.
+
+**Live check:** repro `unseen-boats` (Isla Paradiso: 10 spawned Sims cross water to the farthest lot, swim 10 m into the sea, return; camera on the active lot) with the new read-only agent command `unseen_water_check` (per spawned Sim: water depth under it, parent, routing, interaction, `stranded` = deeper than 0.5 m, no vehicle, not routing, not swimming or boating). Queue jobs `ip-ut2-boats` right after `bp-ut2-snapback`, then `bp-ut2-horses` (repro `unseen-horses`, Pets); pass: `stranded` 0 at both checks, no stuck Sims, the hold counters above counted. Ledger §212 rows I-212-10..13.

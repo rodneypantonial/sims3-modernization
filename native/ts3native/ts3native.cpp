@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.17"
+#define TS3NATIVE_VERSION "0.36.16"
 
 typedef unsigned char u8;
 
@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3344 int32 (v80; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 foreign job cap after v79, no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3418 int32 (v81; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1306,17 +1306,45 @@ struct Ts3nCounters {
     LONG utViewerPushes;             // +0x3418, viewer tables accepted (END with a matching count)
     LONG utViewers;                  // +0x341C, viewers in the current table
     LONG utViewerBad;                // +0x3420, viewer messages refused (out of sequence, count mismatch, table full)
-    // v80 on this branch (docs/134 §10, 0.36.17; registry reserves v82: moves after 0.36.15's v80 and 0.36.16's v81 at
-    // merge): [RouteAsync] FbJobCapMs, a world A* cap for foreign (FallbackAsync) jobs on the worker
-    volatile LONG fbjcMode;          // +0x3424, runtime switch (--ab fbjobcap): 1 = foreign jobs run under fbjcCapUs
-    LONG fbjcCapUs;                  // +0x3428, [RouteAsync] FbJobCapMs in us (0 = off)
-    LONG fbjcCapped;                 // +0x342C, foreign jobs the cap ended (an ordinary no-path failure)
-    LONG fbjcMaxUs;                  // +0x3430, longest foreign job (fb = 1), worker time of the IC call
-    LONG ownJobMaxUs;                // +0x3434, longest other job (own-task START, A10 kinds)
-    LONG fbjcLong;                   // +0x3438, foreign jobs >= 200 ms (each logged, rate-limited)
-    LONG ownJobLong;                 // +0x343C, other jobs >= 200 ms (each logged, rate-limited)
+    // v80 (docs/143 §8, [UnseenThrottle] phase 2, unseen.cpp): avoidance behaviour, footprint updates and whole agent
+    // updates of unseen walking Sims every Every-th pass; each part its own runtime switch (1 = throttle, 0 = every call runs)
+    volatile LONG utAvMode;          // +0x3424, --ab unseenavoid (ObstacleAvoidance slot 0x1026E10)
+    volatile LONG utFpMode;          // +0x3428, --ab unseenfootprint (UpdateSimFootprint 0x833560)
+    volatile LONG utRateMode;        // +0x342C, --ab unseenrate (Locomotion_UpdateAgent call 0x83CF52)
+    LONG ut2Ready;                   // +0x3430, bit 0 avoidance slot, 1 footprint layer, 2 it sits below design U, 3 rate
+    LONG utAvCalls;                  // +0x3434, avoidance behaviour updates seen
+    LONG utAvSkipped;                // +0x3438, skipped (the record stays as the last run left it, no notice)
+    LONG utAvWhy[18];                // +0x343C, why one ran: utWhy's 13 reasons, then not a Sim, short timer, new path,
+                                     //          step cap, hash slot taken (the last five: rate only)
+    LONG utFpCalls;                  // +0x3484, footprint calls the rule looked at (sim thread, mode on, not nested)
+    LONG utFpSkipped;                // +0x3488, held back (a new pending update or folded into one)
+    LONG utFpCoalesced;              // +0x348C, pending updates folded into or superseded by a later call
+    LONG utFpFlushed;                // +0x3490, pending updates applied when due
+    LONG utFpGone;                   // +0x3494, pending updates dropped at their due time (object gone, id reused, other world)
+    LONG utFpWhy[12];                // +0x3498, why a call ran: off, pass-through (other thread, nested, own flush, no
+                                     //          gate lock), not classified, visible, not a Sim, viewer, no viewer table,
+                                     //          parked, disable / other arguments, due (FpMs since the last), table full
+    LONG utFpFlushUs;                // +0x34C8, time in the flushes
+    LONG utFpPendMax;                // +0x34CC, most pending updates at once (64 max)
+    LONG utRateCalls;                // +0x34D0, agent updates the rate rule looked at
+    LONG utRateSkipped;              // +0x34D4, skipped: the pass's step went into the agent's debt
+    LONG utRateWhy[18];              // +0x34D8, why one ran (as utAvWhy)
+    LONG utRateCatchUp;              // +0x3520, runs that carried debt (summed step)
+    LONG utRateDebtMaxUs;            // +0x3524, largest summed step passed, us of game dt
+    LONG utRateDropped;              // +0x3528, debts dropped (agent not called the pass before, slot taken by another)
+    LONG utSnap[4];                  // +0x352C, snap-backs to full rate because the agent became visible after a skipped
+                                     //          call of that part [0 list, 1 avoidance, 2 footprint, 3 rate]
+    LONG utSnapMaxMs[4];             // +0x353C, the largest owed time at such a snap-back, ms (rate: the owed step)
+    // v81 (docs/134 §10, 0.36.16): [RouteAsync] FbJobCapMs, a world A* cap for foreign (FallbackAsync) jobs on the worker
+    volatile LONG fbjcMode;          // +0x354C, runtime switch (--ab fbjobcap): 1 = foreign jobs run under fbjcCapUs
+    LONG fbjcCapUs;                  // +0x3550, [RouteAsync] FbJobCapMs in us (0 = off)
+    LONG fbjcCapped;                 // +0x3554, foreign jobs the cap ended (an ordinary no-path failure)
+    LONG fbjcMaxUs;                  // +0x3558, longest foreign job (fb = 1), worker time of the IC call
+    LONG ownJobMaxUs;                // +0x355C, longest other job (own-task START, A10 kinds)
+    LONG fbjcLong;                   // +0x3560, foreign jobs >= 200 ms (each logged, rate-limited)
+    LONG ownJobLong;                 // +0x3564, other jobs >= 200 ms (each logged, rate-limited)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {80,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {81,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
