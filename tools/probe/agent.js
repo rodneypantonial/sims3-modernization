@@ -1337,6 +1337,11 @@ rpc.exports = {
       // v73 (0.36.7, docs/134): sync fallback freezes; fbMode is the `--ab fallbackasync` switch, fbCapUs = SyncCapMs in us
       if (c.readS32() >= 73) f.push('fbMode', 'fbForeign', 'fbForeignStarted', 'fbPendApplied', 'fbPendBusy', 'fbDeepQueued',
         'fbCapUs', 'fbCapped', 'fbStacks', 'fbActiveTrip');
+      // v78 (docs/142, [RouteEarlyOut] probe; after v74-v77 when they merge): eoMode is the `--ab earlyout` switch;
+      // eoProvWhy_<0 car components, 1 game colours, 2 same-request memo>; eoWrong must stay 0
+      if (c.readS32() >= 78) f.push('eoMode', 'eoReady', 'eoReqs', 'eoAs', 'eoAsFail', 'eoAsMs', 'eoAsMaxUs', 'eoProv', 'eoProvMs',
+        ...n('eoProvWhy', 3), 'eoWrong', 'eoReachMax', 'eoLabelBuilds', 'eoLabelUs', 'eoSlow', 'eoSlowMs', 'eoSlowAsMs',
+        'eoSlowProvMs', 'eoSlowSaved');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

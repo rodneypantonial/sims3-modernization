@@ -1192,8 +1192,28 @@ struct Ts3nCounters {
     LONG fbCapped;                   // +0x3168, sync plans that cap ended (an ordinary no-path failure)
     LONG fbStacks;                   // +0x316C, fallback log lines followed by a script stack line (LogFallbackStack)
     LONG fbActiveTrip;               // +0x3170, tripwire: a foreign job's route was being followed at its collect (expected 0)
+    // v78 (docs/142, [RouteEarlyOut] probe; after v74-v77's fields when they merge): no-path pre-check at the world A*
+    volatile LONG eoMode;            // +0x3174, runtime switch (--ab earlyout): 1 = evaluate the proofs and count, 0 = pass-through
+    LONG eoReady;                    // +0x3178, A* detour installed
+    LONG eoReqs;                     // +0x317C, Route_PlanLocked requests seen with eoMode 1
+    LONG eoAs;                       // +0x3180, outer world A* calls (the circle rerun counts inside its outer call)
+    LONG eoAsFail;                   // +0x3184, of those, no path
+    LONG eoAsMs;                     // +0x3188, time in them
+    LONG eoAsMaxUs;                  // +0x318C, longest one
+    LONG eoProv;                     // +0x3190, calls a proof said would fail (they still ran: Mode 1 changes nothing)
+    LONG eoProvMs;                   // +0x3194, their time = what an acting early-out would save
+    LONG eoProvWhy[3];               // +0x3198, by proof: car components, game colours, same-request memo
+    LONG eoWrong;                    // +0x31A4, proven calls that found a path (the correctness argument broke; expected 0)
+    LONG eoReachMax;                 // +0x31A8, largest closed set of a failed search (nodes reachable from the start)
+    LONG eoLabelBuilds;              // +0x31AC, car component builds (one per R)
+    LONG eoLabelUs;                  // +0x31B0, their time
+    LONG eoSlow;                     // +0x31B4, requests >= LogMs
+    LONG eoSlowMs;                   // +0x31B8, their time
+    LONG eoSlowAsMs;                 // +0x31BC, world A* time inside them
+    LONG eoSlowProvMs;               // +0x31C0, provable A* time inside them
+    LONG eoSlowSaved;                // +0x31C4, slow requests the proofs alone would bring under LogMs
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {73,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {78,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1276,6 +1296,7 @@ typedef int(__fastcall* PathStatusFn)(void* path, void* edx);  // path vtable +0
 static volatile LONG64 g_nextLog;
 
 static void PrLog();  // planrepeat.cpp
+static void EoLogCounters();  // earlyout.cpp
 
 static void MaybeLogCounters(ULONGLONG now) {
     LONG64 next = g_nextLog;
@@ -1295,6 +1316,7 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.asyncReady && (c.fbMode || c.fbForeign || c.fbCapUs))  // docs/134
         Log("route fallback: mode %ld foreign %ld started %ld pending applied %ld busy %ld deep %ld capped %ld stacks %ld activeTrip %ld",
             c.fbMode, c.fbForeign, c.fbForeignStarted, c.fbPendApplied, c.fbPendBusy, c.fbDeepQueued, c.fbCapped, c.fbStacks, c.fbActiveTrip);
+    if (c.eoReady) EoLogCounters();
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
@@ -1437,8 +1459,11 @@ static bool PatchCostSites(const DWORD* sites, const DWORD* fns) {
 }
 
 // Runs the original Route_PlanLocked under a budget on this thread (the caller's or the worker's).
+// CallPlan (earlyout.cpp) wraps it in the [RouteEarlyOut] request scope.
 static u8 CallPlan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
-                   int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
+                   int* out1, int* out2, DWORD guidLo, DWORD guidHi);
+static u8 CallPlanBudget(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
+                         int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
     // DebugPathPlan (RouteOption hi word bit 0x1) as the "budget this route" flag for a future C# caller (docs/11 Q3)
     const bool ready = ts3native_counters.budgetReady != 0;
     const bool global = ready && ts3native_counters.budgetMode == 1 && !(g_onlyFlagged && !(((const DWORD*)(opts + 0x2C))[0] & 1));
@@ -2635,6 +2660,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "hitchattr.cpp"
 #include "worldimage.cpp"
 #include "crashreport.cpp"
+#include "earlyout.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2689,7 +2715,9 @@ static void Run(HMODULE self) {
         // [PlanRepeat] (planrepeat.cpp) counts inside this detour
         // docs/134 SyncCapMs needs the cost-function stubs even with [RouteBudget] off (budgetMode then stays 0: no global cap)
         const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && ts3native_counters.fbCapUs > 0);
-        keepLog = InstallPlanDetour(cache, worker, budget, gate || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
+        const bool earlyOut = ReadEarlyOut(ini);  // docs/142: its request scope lives in this detour
+        keepLog = InstallPlanDetour(cache, worker, budget, gate || earlyOut || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
+        if (earlyOut) InstallEarlyOut(keepLog);
         if (ts3native_counters.fbCapUs && !ts3native_counters.budgetReady) Log("FAIL route async: SyncCapMs needs the cost-function stubs, no cap");
         if (asyncMode >= 0 && worker && keepLog && InstallAsync(asyncMode)) InstallA10(ini);
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
