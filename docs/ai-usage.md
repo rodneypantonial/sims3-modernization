@@ -400,3 +400,6 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-21 | 08:59 | 5h 31%, 7d 80% | G | sv-ffx-rare-big-crowd-on | |
 | 2026-10-21 | 09:08 | 5h 1%, 7d 80% | G | bp-unseen-play | |
 | 2026-10-21 | 09:27 | 5h 2%, 7d 80% | G | bp-ffx2-play-off | |
+| 2026-10-21 | 09:35 | 5h 3%, 7d 80% | G | bp-unseen-big-crowd | |
+| 2026-10-21 | 09:47 | 5h 4%, 7d 81% | G | ip-unseen-play | |
+| 2026-10-21 | 09:49 | 5h 5%, 7d 81% | G | bp-ut-play | |
