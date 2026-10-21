@@ -7933,5 +7933,173 @@
       }
     ],
     "expect": "no crash; ts3native.log sync plan lines whose script stack has RunStuckCheckHelper.RunOrig: with the switch off the stack ends in the alarm (Lot.Simulate), with it on in Ts3Fixes.Fixes.StuckCheckDrain and none over LogFallbackMs unless refused (reason other than Foreign/NoStart); stuckcheckasync_run > 0, _dropped small"
+  },
+  {
+    "id": "replan-buildbuy-crowd",
+    "bug": "docs/141 §4 #2 and #4: the door/elevator route action (PortalRouteThroughAction.ForceReplan) replans synchronously inside callbacks, and build/buy exit replans every Sim in one loop",
+    "fix": "ts3fixes replandefer (door/elevator replans through the Sim's own ReplanRouteInterruptAction) and replanspread (OnBuildBuyExit / OnRoutingDataChanged replayed 4 routing Sims a tick); docs/141 §6",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. 20 spawned Sims plus the household walk onto the home lot (through its doors), three build/buy enter/exit cycles while they route, then a far-lot wave and one more cycle. The switches come from the queue job (profile.fixesOn / fixesOff). Read the patches step: replandefer_deferred / _kept_sync, replanspread_held / _replayed / _exceptions (exceptions must be 0); ts3native sync plan lines with reason and script stack (LogFallbackStack=16) right after each exit",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 6,
+        "note": "wave 1: everyone onto the active home lot, through its doors"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 8,
+        "note": "build mode 1 while the crowd routes (enter pauses the sim)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "exit 1: ExitBuildBuyMode -> OnBuildBuyExit for every Sim (replanspread holds these back, 4 routing Sims a tick); Sims in a doorway replan (replandefer)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 6
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 8,
+        "note": "build mode 2 while the crowd routes (enter pauses the sim)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "exit 2: ExitBuildBuyMode -> OnBuildBuyExit for every Sim (replanspread holds these back, 4 routing Sims a tick); Sims in a doorway replan (replandefer)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 6
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 8,
+        "note": "build mode 3 while the crowd routes (enter pauses the sim)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "exit 3: ExitBuildBuyMode -> OnBuildBuyExit for every Sim (replanspread holds these back, 4 routing Sims a tick); Sims in a doorway replan (replandefer)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 6,
+        "note": "one far lot: long routes being followed at the exit"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 8,
+        "note": "build mode 4 while the crowd routes (enter pauses the sim)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "exit 4: ExitBuildBuyMode -> OnBuildBuyExit for every Sim (replanspread holds these back, 4 routing Sims a tick); Sims in a doorway replan (replandefer)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "replandefer_* / replanspread_* counters"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ],
+    "expect": "off arm: replanspread_held 0, replandefer_deferred 0. On arm: replanspread_held > 0 at every exit, replanspread_replayed = held minus destroyed, replanspread_exceptions 0, replandefer_deferred > 0 when a Sim was in a doorway at an exit; Sims stop and reroute as in the off arm (no stuck Sims, no new route failures); fewer and shorter IC Replan sync lines (QueueFull, Active) after each exit"
   }
 ]
