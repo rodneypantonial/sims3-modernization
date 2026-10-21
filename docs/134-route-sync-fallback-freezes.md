@@ -124,6 +124,7 @@ A/B queue `tools/harness/queues/replan-defer-ab.json` (repro `replan-buildbuy-cr
 ## 6. Effort
 
 Built in ~3 h (agent, offline). Game runs: the A/B queue (14 jobs). If it passes: a second clean run before turning `FallbackAsync` on by default (crash rule: 2 clean runs); `SyncCapMs` needs a separate decision (it changes route results).
+**SyncCapMs decision (2026-10-21, Claude, delegated by Rodney): `SyncCapMs=1000` in the v0.2.0 release ini, together with `FallbackAsync=1`.** Data: freeze-fix-ab (7 pairs, `SyncCapMs=1000` on the ON arm) never hit the cap (`fbCapped` 0 in every job); with FallbackAsync on, the longest remaining sim-thread sync plan was 483 ms (BP play, NoStart), every other job <= 196 ms, so 1000 ms is ~2x the longest legitimate plan seen and leaves normal routes unchanged. Without the fix the worst freezes were 2,099-7,361 ms (route-bits, SV crowd): the cap bounds those rare cases to ~1 s, at the price of that one plan failing (the Sim retries or routes elsewhere, like any failed route). Lower values (250-500) would start failing real plans in crowds and big lots for little gain, since FallbackAsync already removed the frequent long ones. Check in release validation: `fbCapped` per job and route-fail counts vs v0.1.4.
 
 M1Retry follow-up (§2.6): built in ~1 h (agent, offline). Game runs: queue 2 (4 jobs).
 
