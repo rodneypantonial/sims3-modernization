@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.11"
+#define TS3NATIVE_VERSION "0.36.12"
 
 typedef unsigned char u8;
 
@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3195 int32 (v76; no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3216 int32 (v78; v77 reserved with no fields, no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1228,8 +1228,28 @@ struct Ts3nCounters {
     volatile LONG dpMode;            // +0x31E0, runtime switch (--ab destroypark): 1 = a destroy during any async job parks
     LONG dpParked;                   // +0x31E4, parks outside a P5c window (also in p5cParked, the graveyard total)
     LONG dpKeptWait;                 // +0x31E8, destroys outside a P5c window that waited as before (also in p5cKeptWait[4])
+    // v78 (docs/142, [RouteEarlyOut] probe; after v76's fields; v77 reserved, no fields): no-path pre-check at the world A*
+    volatile LONG eoMode;            // +0x31EC, runtime switch (--ab earlyout): 1 = evaluate the proofs and count, 0 = pass-through
+    LONG eoReady;                    // +0x31F0, A* detour installed
+    LONG eoReqs;                     // +0x31F4, Route_PlanLocked requests seen with eoMode 1
+    LONG eoAs;                       // +0x31F8, outer world A* calls (the circle rerun counts inside its outer call)
+    LONG eoAsFail;                   // +0x31FC, of those, no path
+    LONG eoAsMs;                     // +0x3200, time in them
+    LONG eoAsMaxUs;                  // +0x3204, longest one
+    LONG eoProv;                     // +0x3208, calls a proof said would fail (they still ran: Mode 1 changes nothing)
+    LONG eoProvMs;                   // +0x320C, their time = what an acting early-out would save
+    LONG eoProvWhy[3];               // +0x3210, by proof: car components, game colours, same-request memo
+    LONG eoWrong;                    // +0x321C, proven calls that found a path (the correctness argument broke; expected 0)
+    LONG eoReachMax;                 // +0x3220, largest closed set of a failed search (nodes reachable from the start)
+    LONG eoLabelBuilds;              // +0x3224, car component builds (one per R)
+    LONG eoLabelUs;                  // +0x3228, their time
+    LONG eoSlow;                     // +0x322C, requests >= LogMs
+    LONG eoSlowMs;                   // +0x3230, their time
+    LONG eoSlowAsMs;                 // +0x3234, world A* time inside them
+    LONG eoSlowProvMs;               // +0x3238, provable A* time inside them
+    LONG eoSlowSaved;                // +0x323C, slow requests the proofs alone would bring under LogMs
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {76,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {78,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1312,6 +1332,7 @@ typedef int(__fastcall* PathStatusFn)(void* path, void* edx);  // path vtable +0
 static volatile LONG64 g_nextLog;
 
 static void PrLog();  // planrepeat.cpp
+static void EoLogCounters();  // earlyout.cpp
 
 static void MaybeLogCounters(ULONGLONG now) {
     LONG64 next = g_nextLog;
@@ -1337,6 +1358,7 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.asyncReady && (c.fbRetryMode || c.fbRetryParked))  // docs/134 §2.6
         Log("route fallback retry: mode %ld parked %ld queued %ld gave up %ld max ticks %ld", c.fbRetryMode, c.fbRetryParked,
             c.fbRetryQueued, c.fbRetryGaveUp, c.fbRetryTicksMax);
+    if (c.eoReady) EoLogCounters();
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
@@ -1479,8 +1501,11 @@ static bool PatchCostSites(const DWORD* sites, const DWORD* fns) {
 }
 
 // Runs the original Route_PlanLocked under a budget on this thread (the caller's or the worker's).
+// CallPlan (earlyout.cpp) wraps it in the [RouteEarlyOut] request scope.
 static u8 CallPlan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
-                   int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
+                   int* out1, int* out2, DWORD guidLo, DWORD guidHi);
+static u8 CallPlanBudget(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
+                         int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
     // DebugPathPlan (RouteOption hi word bit 0x1) as the "budget this route" flag for a future C# caller (docs/11 Q3)
     const bool ready = ts3native_counters.budgetReady != 0;
     const bool global = ready && ts3native_counters.budgetMode == 1 && !(g_onlyFlagged && !(((const DWORD*)(opts + 0x2C))[0] & 1));
@@ -2751,6 +2776,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "hitchattr.cpp"
 #include "worldimage.cpp"
 #include "crashreport.cpp"
+#include "earlyout.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -2805,7 +2831,9 @@ static void Run(HMODULE self) {
         // [PlanRepeat] (planrepeat.cpp) counts inside this detour
         // docs/134 SyncCapMs needs the cost-function stubs even with [RouteBudget] off (budgetMode then stays 0: no global cap)
         const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && ts3native_counters.fbCapUs > 0);
-        keepLog = InstallPlanDetour(cache, worker, budget, gate || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
+        const bool earlyOut = ReadEarlyOut(ini);  // docs/142: its request scope lives in this detour
+        keepLog = InstallPlanDetour(cache, worker, budget, gate || earlyOut || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
+        if (earlyOut) InstallEarlyOut(keepLog);
         if (ts3native_counters.fbCapUs && !ts3native_counters.budgetReady) Log("FAIL route async: SyncCapMs needs the cost-function stubs, no cap");
         if (asyncMode >= 0 && worker && keepLog && InstallAsync(asyncMode)) InstallA10(ini);
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));

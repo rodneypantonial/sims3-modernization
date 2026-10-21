@@ -104,6 +104,7 @@ Every ts3native patch is applied from `DllMain` on the main thread, before the e
 | `[RouteWorker]` | `0xD75FA0` | detour | host delegate call |
 | `[RouteWorker]` | `0x01195B60` | slot (late, CAS) | Mono `runtime_invoke` pointer (expects `0xE5A600`), set at the first worker plan |
 | `[RouteBudget]` | `0x676340`, `0x67634A`, `0x676354`, `0x67635E`, `0x676368` | imm | `mov [esp+0x60], fn`: cost functions `0x674E40`, `0x673850`, `0x674250`, `0x675800`, `0x6734E0` (read) replaced by stubs |
+| `[RouteEarlyOut]` (docs/142, counters v78, off) | `0x676260` (8 bytes `83 EC 3C 53 8B 5C 24 58`), plus the `0x82C6E0` detour above | detour (pass-through, observe only) | `WorldAStar_Search`; installed before `[ProbeValues]`, which then logs SKIP for its `0x676260` entry (rule: first owner wins, the other one skips) |
 | `[RouteAsync]` | `0x4E16F0` | detour | `Lock_Acquire` |
 | `[RouteAsync]` | `0x765160` | detour | `IC_Route_Plan` (docs/06: really `Route_Plan`) |
 | `[RouteAsync]` (also `[RouteCache]` alone) | `0x74D040` | detour | `Route_GetOption` |
