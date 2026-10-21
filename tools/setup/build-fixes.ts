@@ -64,6 +64,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenBroadcastThrottle value="False" />
     <kUnseenThrottleEvery value="4" />
     <kUnseenBroadcastEvery value="16" />
+    <kUnseenCarThrottle value="False" />
+    <kUnseenCarEvery value="4" />
     <kOverwatchSpread value="False" />
     <kErrorTrapSpread value="False" />
     <kEaSpreadLots value="False" />

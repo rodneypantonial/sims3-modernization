@@ -3,6 +3,7 @@ using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Objects.Vehicles;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
@@ -25,7 +26,7 @@ namespace Ts3Fixes
     // [155] gate tables restarted (full). [152-153] belong to the broadcaster rule in BroadcasterPulseHook (Fixes.cs).
     public static partial class Fixes
     {
-        static readonly EveryN sEnvGate = new EveryN(), sBroadcastGate = new EveryN();
+        static readonly EveryN sEnvGate = new EveryN(), sBroadcastGate = new EveryN(), sCarGate = new EveryN();
         static FieldInfo sSimUpdateSim, sAutonomyLastTime;
         const float kMotiveCapMin = 30f; // well under Motive.kMaxUpdateHoursBeforeAutoSatisfy (60 sim-minutes)
 
@@ -38,6 +39,7 @@ namespace Ts3Fixes
             else AppliedLog().Add("SimUpdate.CalculateSimEnvironmentScore: no mSim field");
             if (sAutonomyLastTime != null) Patch(typeof(Autonomy), "Update", typeof(AutonomyUpdateHook), "UpdateHook", "UpdateOrig");
             else AppliedLog().Add("Autonomy.Update: no mLastTime field");
+            Patch(typeof(StreetParking), "GetParkingSpotForCar", typeof(ParkingSpotHook), "SpotHook", "SpotOrig");
         }
 
         static int UnseenEvery() { return Math.Max(1, Instantiator.kUnseenThrottleEvery); }
@@ -50,7 +52,7 @@ namespace Ts3Fixes
             return !World.IsObjectOnScreen(s);
         }
 
-        static void NoteGateClears(int[] c) { c[155] = sEnvGate.Clears + sBroadcastGate.Clears; }
+        static void NoteGateClears(int[] c) { c[155] = sEnvGate.Clears + sBroadcastGate.Clears + sCarGate.Clears; }
 
         // SimUpdate has no parameterless constructor, so the hook is a plain class (as BroadcasterPulseHook).
         public class EnvScoreHook
@@ -75,6 +77,49 @@ namespace Ts3Fixes
                 ScoreOrig();
             }
             public void ScoreOrig() { } // receives SimUpdate.CalculateSimEnvironmentScore's original header
+        }
+
+        // unseencars (docs/143 §8.3): ambient traffic. CarNpcWithNoDriver.LiteDriver (one script task per driverless traffic
+        // car) loops: pick a random commercial lot, ask its StreetParking for a spot, and when the spot is over 10 m away
+        // plan a car-only route (CarRoutingComponent.CreateRoute, the 15 ms/s of unseen car-only plans docs/143 measured)
+        // and drive it; then free the spot and sleep kCarWaitingTimeRange sim-minutes. When no spot is free the game's own
+        // loop skips the drive and sleeps. For a car out of view going to a spot out of view this hook gives that answer
+        // on (n-1) of n rounds per car (staggered by car): the car stays parked where it is for one more wait, no route
+        // is planned, nothing is moved or teleported. (The dropped traffic shortcut of docs/04 placed cars at the spot
+        // instead of driving them; this one never moves a car.) Only LiteDriver's own call (the current script task),
+        // never TrafficManager's spawn query or the NPC/food/ice-cream/fire trucks. A car or spot in view always drives.
+        // Counters: [197] LiteDriver spot asks, [198] spots granted for an unseen car to an unseen spot, [199] of those
+        // turned down (car stays parked), [200] asks seen (car or spot in view, or within reach of the household).
+        public class ParkingSpotHook
+        {
+            public bool SpotHook(Car car, ref Matrix44 mat)
+            {
+                if (!(car is CarNpcWithNoDriver) || !ShortcutOn("unseencars") || !InLiteDriver()) return SpotOrig(car, ref mat);
+                int[] c = PatchCounters();
+                c[197]++;
+                if (!SpotOrig(car, ref mat)) return false;
+                int key = UnseenMath.Key(car.ObjectId.Value);
+                if (!FarFromViewers(car.Position) || World.IsObjectOnScreen(car) || !FarFromViewers(mat.pos.V3))
+                {
+                    sCarGate.Seen(key);
+                    c[200]++;
+                    return true;
+                }
+                c[198]++;
+                bool run = sCarGate.Unseen(key, Math.Max(1, Instantiator.kUnseenCarEvery));
+                if (run) return true;
+                c[199]++;
+                ((StreetParking)(object)this).FreeParkingSpotForCar(car); // as if none was free: the reservation goes back
+                return false;
+            }
+            public bool SpotOrig(Car car, ref Matrix44 mat) { return false; } // receives StreetParking.GetParkingSpotForCar's original header
+
+            static bool InLiteDriver()
+            {
+                IScriptProxy p = Simulator.GetProxy(Simulator.CurrentTask);
+                object t = p != null ? p.Target : null;
+                return t != null && t.GetType().Name == "LiteDriver";
+            }
         }
 
         // Autonomy has no parameterless constructor either.

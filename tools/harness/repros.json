@@ -8687,5 +8687,287 @@
       }
     ],
     "expect": "reply hour 22; then in the run: easpread_log venue cleanup, decay and pet lines once per sim-day each, overwatchspread alarm lines at 3 AM; the sim clock (rng.json simMinutes) covers >= 3 sim-days in 10 min"
+  },
+  {
+    "id": "unseen-crowd-far",
+    "bug": "none (fix check): docs/143 §8 [UnseenThrottle] phase 2 (Rate / Avoid / Footprint) must not strand unseen walkers or make them miss their goal",
+    "fix": "ts3native [UnseenThrottle] Rate=1, Avoid=1, Footprint=1 (unseen walking Sims: whole update every 4th pass with the summed step, avoidance every 4th pass beyond 3 m of the goal, footprint refresh at most every 500 ms)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. 20 spawned Sims walk from their homes to the farthest community lot and back while the camera stays on the active lot, so the walk is unseen; the household stays home. Read utRateSkipped / utAvSkipped / utFpSkipped > 0 and the profile stuck list.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 150,
+        "note": "out: every spawned Sim to the farthest community lot (unseen walk)"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 150,
+        "note": "back: every spawned Sim onto the active home lot (arrives into view)"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; crowd_go sends 20 Sims each way; every Sim reaches the far lot and then the home lot (profile stuck list empty); skip counters of the installed parts > 0"
+  },
+  {
+    "id": "unseen-traffic",
+    "bug": "none (fix check): docs/143 §8.5 ts3fixes unseencars must not strand cars or Sims (the docs/04 traffic teleport did)",
+    "fix": "ts3fixes unseencars (kUnseenCarThrottle): an unseen LiteDriver car bound for an unseen spot stays parked 3 rounds in 4",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. spawn_traffic places driverless cars on roads out of view, as TrafficManager does; their LiteDriver tasks then pick spots every kCarWaitingTimeRange sim-minutes (ultra speed for more rounds).",
+    "steps": [
+      {
+        "cmd": "spawn_traffic",
+        "args": {
+          "count": 20
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 240
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; spawn_traffic placed > 0; patches unseen_car_asks > 0 and, with unseencars on, unseen_car_parked > 0; no stuck Sims"
+  },
+  {
+    "id": "unseen-snapback",
+    "bug": "none (fix check, Rodney: proof that Sims return to full-rate routing when seen): docs/143 §8.9",
+    "fix": "ts3native [UnseenThrottle] phase 2 snap-back rule (a Sim that becomes visible runs that same pass with its owed time; avoidance, footprint and the obstacle list at full rate after) and the v80 utSnap / utSnapMaxMs counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. Needs [UnseenThrottle] Enabled=1 with List, Avoid, Footprint, Rate on, [RouteAsync] (the viewer channel) and this branch ts3fixes + agent. 10 spawned Sims walk to the farthest lot so unseen walkers exist; the agent task moves only the in-game camera (CameraController), never the game window.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 20,
+        "note": "gives the check unseen Sims mid-route"
+      },
+      {
+        "cmd": "unseen_snapback",
+        "args": {
+          "count": 6
+        },
+        "waitS": 150,
+        "note": "one Sim at a time: watch armed, camera onto it, flip recorded, camera back"
+      },
+      {
+        "cmd": "unseen_snapback",
+        "args": {
+          "result": true
+        },
+        "note": "the per-Sim records"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ],
+    "expect": "state done; at least 5 Sims, each pass true: flipped, ran_same_pass true, skips_after false, jump_m <= jump_bound_m (its per-tick step + 4 m/s x owed_ms + 0.25 m, owed_ms <= ~500), avoid_called/avoid_ran true where the Sim was still walking; native utSnap_3 > 0 and utSnapMaxMs_3 <= 500; no stuck Sims"
+  },
+  {
+    "id": "unseen-boats",
+    "bug": "none (fix check, Rodney: can the unseen throttle leave a Sim in the ocean off a boat?): docs/143 §8.10",
+    "fix": "ts3native [UnseenThrottle] vehicle / rider holds: agents whose owner is not a Sim (Car, Bicycle, Paddleboat, Rail, AnimatedBoat) and parented Sims (in a vehicle, on a horse, carried) run every pass in every part (rate, avoidance, obstacle list, footprint)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. Isla Paradiso: 10 spawned Sims sent to the farthest community lot (across water when it is on another island: boat, water taxi or swimming, by the Sim), then 10 m into the sea (swimming), then back to the active lot; the camera stays on the active lot so every leg is unseen. Needs [UnseenThrottle] Enabled=1 with List, Avoid, Footprint, Rate on.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 180,
+        "note": "leg 1: across water where the far lot is on another island"
+      },
+      {
+        "cmd": "unseen_water_check",
+        "args": {},
+        "note": "after leg 1"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "ocean"
+        },
+        "waitS": 120,
+        "note": "leg 2: swim 10 m into the sea"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 180,
+        "note": "leg 3: back to the active lot (out of the sea, across water)"
+      },
+      {
+        "cmd": "unseen_water_check",
+        "args": {},
+        "note": "at arrival"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; both unseen_water_check results stranded 0 (no Sim in water deeper than 0.5 m outside a vehicle, not routing and not swimming / boating); at arrival every Sim on land or still in its vehicle; no stuck Sims; native hold counters: utRateWhy_13 (not a Sim: vehicles incl. AnimatedBoat) > 0, utRateWhy_5 / utFpWhy_11 (riders) counted, utSkipped / utRateSkipped > 0 (the throttle was active)"
+  },
+  {
+    "id": "unseen-horses",
+    "bug": "none (fix check, Rodney: ridden horses at full rate): docs/143 §8.10",
+    "fix": "ts3fixes UnseenViewers.cs pushes ridden horses, their riders and both sides of Mount / Dismount / BeingDismounted to ts3native (viewer channel codes 12-15); every [UnseenThrottle] part holds them like a parented rider",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run; needs Pets. 4 spawned Sims, 2 of them mount new horses (unseen_horse_ride), then all ride / walk to the farthest community lot and back while the camera stays on the active lot.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 4
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "unseen_horse_ride",
+        "args": {
+          "count": 2
+        },
+        "waitS": 60,
+        "note": "Mount queued for 2 riders"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 150,
+        "note": "riders ride their horses away (unseen)"
+      },
+      {
+        "cmd": "unseen_water_check",
+        "args": {},
+        "note": "riders show parent = the horse; stranded 0"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 150,
+        "note": "back to the active lot"
+      },
+      {
+        "cmd": "unseen_water_check",
+        "args": {},
+        "note": "at arrival"
+      },
+      {
+        "cmd": "unseen_horse_ride",
+        "args": {
+          "remove": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; unseen_horse_ride pairs mount_queued true; unseen_water_check stranded 0 both times, riders parented to their horse while riding; no stuck Sims; native utRateWhy_5 / utWhy_5 / utFpWhy_11 (rider rows, horses included) counted while the horses ride unseen"
   }
 ]

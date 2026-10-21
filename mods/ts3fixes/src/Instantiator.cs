@@ -59,6 +59,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kEaSpreadLots = false;        // opt-in until measured: EA's 3 AM venue cleanup does a few lots per sim tick in its own task, same steps (EaSpread.cs, docs/147)
         [Tunable] public static bool kEaSpreadPets = false;        // opt-in until measured: the pet pool alarm builds its pet in a task, so EA's own sleeps between CAS steps take effect (docs/147)
         [Tunable] public static bool kEaSpreadDecay = false;       // opt-in until measured: midnight relationship decay, a slice of Sims per sim tick, one step per pair per day (docs/147)
+        [Tunable] public static bool kUnseenCarThrottle = false;   // opt-in until measured: an unseen traffic car (LiteDriver) bound for an unseen spot stays parked on kUnseenCarEvery-1 of kUnseenCarEvery rounds instead of planning a drive (UnseenThrottle.cs, docs/143 §8.3)
+        [Tunable] public static int kUnseenCarEvery = 4;           // N for the traffic car rule
 
         public const string Version = "0.1.0";
 

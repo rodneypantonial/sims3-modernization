@@ -58,7 +58,30 @@ namespace Ts3Fixes
                     n++;
                 }
             ViewerSend(5, n);
+            PushHeld();
             return true;
+        }
+
+        // Ridden horses and their riders, and both sides of a Mount / Dismount / BeingDismounted, held at full rate by
+        // ts3native's throttle (docs/143 §8.10): codes 12 BEGIN, 13 id low, 14 id high (appends), 15 END with the count.
+        const int kHeldMax = 32;  // ts3native's table size
+        static readonly System.Collections.Generic.List<ulong> sHeld = new System.Collections.Generic.List<ulong>();
+        static void HoldSim(Sim s) { if (s != null && sHeld.Count < kHeldMax && !sHeld.Contains(s.ObjectId.Value)) sHeld.Add(s.ObjectId.Value); }
+        static void PushHeld()
+        {
+            sHeld.Clear();
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (s == null || s.HasBeenDestroyed) continue;
+                Sims3.Gameplay.ActorSystems.BeingRiddenPosture ridden = s.Posture as Sims3.Gameplay.ActorSystems.BeingRiddenPosture;
+                if (ridden != null) { HoldSim(s); HoldSim(ridden.Rider); }
+                Sims3.Gameplay.Interactions.InteractionInstance i = s.CurrentInteraction;
+                if (i is Sim.Mount || i is Sim.Dismount || i is Sim.BeingDismounted) { HoldSim(s); HoldSim(i.Target as Sim); }
+            }
+            if (!ViewerSend(12, 0)) return;
+            foreach (ulong id in sHeld)
+                if (!ViewerSend(13, (uint)id) || !ViewerSend(14, (uint)(id >> 32))) return;  // refused: the old table goes stale
+            ViewerSend(15, (uint)sHeld.Count);
         }
     }
 }
