@@ -8101,5 +8101,37 @@
       }
     ],
     "expect": "off arm: replanspread_held 0, replandefer_deferred 0. On arm: replanspread_held > 0 at every exit, replanspread_replayed = held minus destroyed, replanspread_exceptions 0, replandefer_deferred > 0 when a Sim was in a doorway at an exit; Sims stop and reroute as in the off arm (no stuck Sims, no new route failures); fewer and shorter IC Replan sync lines (QueueFull, Active) after each exit"
+  },
+  {
+    "id": "candidate-loops",
+    "bug": "docs/141 §4 #1/#3/#5: route plans in candidate loops on the sim thread: a reset's safe-spot search near the front door (IsPointInLotSafelyRoutable per placement cell, 345/456 ms stalls), LotManager.GetFarthestLot with routing (a world plan per record lot), Lot.GetRoutableIndoorPositions (a plan per fire position until each room has one)",
+    "fix": "ts3fixes CandidateLoops.cs (docs/141 §7): safespotcap (EA's own IsPointSafelyRoutable limit 5 per call), farthestsorted (farthest lot planned first, same answer, cap 3, sim-day cache), indoorcap (a room given up after 4 failed plans); all default off",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. No game event is waited for: the probe Ts3Fixes.Fixes.CandidateLoopProbe runs the three loops once for the selected Sim (front door of its home lot, farthest lot from where it stands with routing, indoor positions of its home lot), synchronously in the agent call, and returns ms and results per loop. Switch-neutral: compare a run with the switches off against one with them on (repro.ts run candidate-loops --set safespotcap=true,..., or queue candidate-loop-ab.json via profile.fixesOn).",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CandidateLoopProbe"
+        },
+        "waitS": 2,
+        "note": "frontdoor ok/ms, farthest lot id/ms, indoor count/ms; the farthest lot id must match between the off and on runs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CandidateLoopProbe"
+        },
+        "waitS": 2,
+        "note": "again: with farthestsorted on, farthest answered from the sim-day cache (farthest_cache 1)"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "safespotcap_calls / _limited, farthest_calls / _plans / _cache / _capped, indoorcap_calls / _plans / _rooms_given_up"
+      }
+    ],
+    "expect": "no crash; same farthest lot id off and on; frontdoor true in both (on: the game's own mailbox fallback when safespotcap_limited > 0); indoor count on <= off (fewer only when indoorcap_rooms_given_up > 0); on: farthest_plans <= the unroutable lots farther than the answer + 1, farthest_cache 1; off: every candidate-loop counter 0"
   }
 ]

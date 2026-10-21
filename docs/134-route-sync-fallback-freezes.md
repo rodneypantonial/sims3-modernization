@@ -108,12 +108,11 @@ After each `sync plan` log line (same rate limit, 20 lines/min), one more line: 
 
 Read per job: `sync plan` lines (count, max and sum of ms, reasons, `capped`), the script stack lines (which managed callers are `Foreign` vs `NoStart`), the `route fallback:` counter line, `fbActiveTrip` (must be 0), watchdogs (0), crashes (0). Decision rules: ON keeps the max sync plan <= ~1.1 s in every job and cuts the sum; the cap's share is the `capped` lines (if the multi-second plans are mostly `NoStart` + `capped`, the cap is what fixes them and the stack lines say which callers to look at next); `Foreign` lines in OFF that disappear in ON measure part (a).
 
-<<<<<<< HEAD
 ## 5a. A/B queue 2 (M1Retry, not run)
 
 `tools/harness/queues/freeze-fix-ab2.json`: BP play (12 min) off then on, BP big crowd (8 min) on then off (swapped start), seed 12345. Both arms `FallbackAsync=1`, `SyncCapMs=0`, `LogFallbackMs=20`, `LogFallbackStack=8`; only `M1Retry` differs. asi: build this branch, copy `native/ts3native/out/ts3native.asi` to `game-copy/ts3native.asi.m1retry` (`minCounters 76`; `TS3NATIVE_VERSION` unchanged). ts3fixes unchanged. Read: `M1Pending` sync lines off vs on (on should drop the busy ones; give-ups show as `M1Pending` lines and in `fbRetryGaveUp`), the `route fallback retry:` line, `fbActiveTrip` 0, watchdogs 0, crashes 0. 4 jobs, ~1 h of game time.
-=======
-## 5a. Replan-family callers that stay sync (docs/141 §6, 2026-10-21)
+
+## 5b. Replan-family callers that stay sync (docs/141 §6, 2026-10-21)
 
 `FallbackAsync` only moves `Plan` calls; `Replan`/`ReplanFromPoint` from a foreign or task-less context and every route being followed (`Active`) stay sync. Reading the IL (docs/141 §6.1): for a Sim, `FollowRouteAction.ForceReplan` already hands the replan to the Sim's own route loop (`ReplanRouteInterruptAction`, own task, after the follow stopped, so A10 can take it); the sync ones left are the door/elevator action `PortalRouteThroughAction.ForceReplan` (a `ReplanFromPoint` of the followed route inside the callback: `Active`, sync), strollers, and vehicle/boat followers. Two ts3fixes switches, default off (`ReplanDefer.cs`):
 
@@ -121,7 +120,6 @@ Read per job: `sync plan` lines (count, max and sum of ms, reasons, `capped`), t
 - `replanspread`: `OnBuildBuyExit` / `OnRoutingDataChanged` (build/buy exit, edit town, play flow: every Sim in one loop) are replayed 4 routing Sims per tick, so the interrupt replans do not all START in one tick (`QueueFull` beyond the 8-deep queue).
 
 A/B queue `tools/harness/queues/replan-defer-ab.json` (repro `replan-buildbuy-crowd`, `LogFallbackStack=16`, `FallbackAsync=0`, `SyncCapMs=0`), not run. Read: `IC Replan` sync lines right after each exit (reasons `QueueFull`, `Active`), the `replandefer_*` / `replanspread_*` counters.
->>>>>>> worktree-agent-a3fab223348a93611
 
 ## 6. Effort
 
@@ -186,3 +184,16 @@ None of the logged callers is task-less, so nothing besides the stuck check has 
 ### 8.5 Test (not run)
 
 Repro `stuck-check-3am` (`tools/harness/repros.json`): `test_env {hour: 4}` jumps the clock across 3:00 (`SimClock.AddOneHour`; due alarms then fire, [inferred]), so the game's own cleanup alarm arms the stuck checks; waits 240 s for them, then reads `patches`. No agent action forces a check directly; one would construct `RunStuckCheckHelper` through reflection with `loc = sim.Position` and call `Execute` (not built: the clock jump runs the real path). Queue `tools/harness/queues/stuckcheck-async.json`: `bp-sca-off` / `bp-sca-on`, both `FallbackAsync=1`, `LogFallbackStack=16` (deep enough to show the alarm or our task below the route funnel), ON with `profile.fixesOn: stuckcheckasync`; asi 0.36.7 (`game-copy/ts3native.asi.0368`), ts3fixes and ts3agent (switch list, counters) built from this commit. Pass: no crash, `fbActiveTrip` 0, watchdogs 0, `stuckcheckasync_run` > 0. Read: stuck-check sync-plan lines (fewer, shorter in ON; stacks end in `StuckCheckDrain`), `_maxwait_simsec` (a few sim-minutes at most), Sims reset by the check vs OFF. Effort: built in ~1.5 h (agent, offline); the queue is 2 jobs (~25 min of game time).
+
+## 9. Candidate-loop callers (docs/141 §7, built 2026-10-21, offline, not run)
+
+The planner callers from docs/141 §4 that plan many times per call, fixed at the caller in ts3fixes `CandidateLoops.cs` (switches default off, counters 137-145, ledger docs/51 §205). They cut the number of plans; none changes the context a plan runs in.
+
+| docs/141 # | caller | context of the plans | `FallbackAsync=1` alone | switch | change |
+|---|---|---|---|---|---|
+| 1 | `Sim.FindRoutablePointInsideNearFrontDoor` (resets, send-home) | c mostly (reset, event, UI, dispose, load), some a/b | no help for c (sync, only `SyncCapMs`) | `safespotcap` | at most 6 routability plans per front-door search (EA's own `IsPointSafelyRoutable` limit 5); same spot when the first safe cell is among the first 6 |
+| 3 | `LotManager.GetFarthestLot(lot, actor, true)` | a/b: only `AlienSituation.SendAlienHome` and `TravelUtil` early departure plan | already async (own or foreign task) | `farthestsorted` | farthest first, same lot, plans = 1 + unroutable lots beyond the answer, cap 3, sim-day cache |
+| 5 | `Lot.GetRoutableIndoorPositions` | a (fire job setup) / b (`NpcParty.BringNpcGuests` one-shot) | already async (own or foreign task) | `indoorcap` | a room given up after 4 failed plans |
+
+- **Why no task move for #3 and #5:** their routing callers already run in yielding tasks (docs/141 §7.2, §6.3); the c chains docs/141 listed for them are the no-route overload (#3) and a class-hierarchy artefact (#5). For #1 a task move is not possible: every caller needs the spot back in the same call (reset puts the Sim there next).
+- **What the A/B reads** (`tools/harness/queues/candidate-loop-ab.json`, BP and SV x off / on / on+`routablecache`, 10 min, seed 12345, repro `candidate-loops`, ts3native 0.36.7, `FallbackAsync=1`, `SyncCapMs=0`, `LogFallbackStack=16`): the probe lines (the farthest lot id must be equal across arms), counters `safespotcap_*`, `farthest_*`, `indoorcap_*`, `routablecache_*`, sync plan lines whose stack shows one of the four methods (count, max ms), stuck Sims vs OFF. 6 jobs, ~1.5-2 h of game time; noisy-machine rule applies (correctness unless run clean).

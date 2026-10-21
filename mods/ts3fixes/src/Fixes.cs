@@ -53,6 +53,7 @@ namespace Ts3Fixes
             ApplyCasGrid();
             ApplySpatialCache();
             ApplyFewerPlans();
+            ApplyCandidateLoops();
             ApplyRefTable();
             ApplyCachedReflection();
             ApplyUiCaches();
@@ -91,13 +92,15 @@ namespace Ts3Fixes
         // us / foreign swaps, G-M5 overriding mod types, [127-131] 3 AM stuck checks in our task (stuckcheckasync; FewerPlans.cs,
         // docs/134 §8): queued / run / dropped / most waiting / longest wait in sim-seconds,
         // [132-136] replan defer / spread (ReplanDefer.cs, docs/141 §6): interrupts inserted, eligible calls kept sync, calls
-        // held back, calls replayed, replay exceptions.
+        // held back, calls replayed, replay exceptions,
+        // [137-145] candidate-loop caps (CandidateLoops.cs, docs/141 §7): safe-spot calls capped / limit reached, farthest-lot
+        // calls / plans / cache answers / unplanned after the cap, indoor-position calls / plans / rooms given up.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[137]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[146]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -130,6 +133,9 @@ namespace Ts3Fixes
                 case "routablecache": return Instantiator.kRoutableCache;
                 case "stuckcheckbusy": return Instantiator.kStuckCheckBusy;
                 case "stuckcheckasync": return Instantiator.kStuckCheckAsync;
+                case "safespotcap": return Instantiator.kSafeSpotCap;
+                case "farthestsorted": return Instantiator.kFarthestLotSorted;
+                case "indoorcap": return Instantiator.kIndoorPositionCap;
                 case "fastreftable": return Instantiator.kFastRefTable;
                 case "cachedreflection": return Instantiator.kCachedReflection;
                 case "motivebar": return Instantiator.kMotiveBarImageCache;

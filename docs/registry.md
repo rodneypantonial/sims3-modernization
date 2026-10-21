@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[137]`; `int[132]` before the replan defer, `int[127]` before stuckcheckasync, `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[146]`; `int[137]` before the candidate-loop caps, `int[132]` before the replan defer, `int[127]` before stuckcheckasync, `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -59,7 +59,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 122-126 | `AutShadow.cs`, `autshadow` | built 2026-10-20 (docs/128 §5.1 mod guards, offline only): 122 scoring-function skips (G-M2, pair code `sf`), 123 closure methods L3-checked by the last G-M4 sweep, 124 that sweep's time (us), 125 foreign swaps it found, 126 mod types overriding a closure virtual (G-M5); agent `autshadow_sf_skips`, `autshadow_gm4_methods`, `autshadow_gm4_us`, `autshadow_gm4_foreign`, `autshadow_gm5_types` |
 | 127-131 | `FewerPlans.cs`, `stuckcheckasync` | built 2026-10-21 (docs/134 §8, offline only): 3 AM stuck checks queued to our task, run there, dropped (Sim gone, world left, exception), most waiting at once, longest wait in sim-seconds (agent `stuckcheckasync_queued` .. `stuckcheckasync_maxwait_simsec`) |
 | 132-136 | `ReplanDefer.cs`, `replandefer` / `replanspread` | built 2026-10-21 (docs/141 §6, offline only; built as 127-131 on its branch, moved after stuckcheckasync at the 0.36.12 merge): 132 door/elevator replans sent to the Sim's interrupt action, 133 eligible calls kept sync, 134 replan calls held back, 135 replayed, 136 exceptions in a replay; agent `replandefer_deferred`, `replandefer_kept_sync`, `replanspread_held`, `replanspread_replayed`, `replanspread_exceptions` |
-| **137+** | next free | reserve here |
+| 137-145 | `CandidateLoops.cs`, `safespotcap` / `farthestsorted` / `indoorcap` | built 2026-10-21 (docs/141 §6, offline only; built as 132-140 on its branch, moved after replandefer at the 0.36.12 merge): 137 front-door searches capped, 138 searches that reached the limit, 139 farthest-lot calls with routing, 140 their plans, 141 answers from the sim-day cache, 142 answers returned unplanned after the cap, 143 indoor-position calls, 144 their plans, 145 rooms given up (agent `safespotcap_calls` .. `indoorcap_rooms_given_up`) |
+| **146+** | next free | reserve here |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

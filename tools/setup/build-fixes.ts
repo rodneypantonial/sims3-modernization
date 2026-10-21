@@ -40,6 +40,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRoutableCache value="False" />
     <kStuckCheckBusy value="False" />
     <kStuckCheckAsync value="False" />
+    <kSafeSpotCap value="False" />
+    <kFarthestLotSorted value="False" />
+    <kIndoorPositionCap value="False" />
     <kFastRefTable value="True" />
     <kCachedReflection value="False" />
     <kMotiveBarImageCache value="True" />
