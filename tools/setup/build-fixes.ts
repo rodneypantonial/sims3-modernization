@@ -59,6 +59,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAutShadow value="False" />
     <kReplanDefer value="False" />
     <kReplanSpread value="False" />
+    <kUnseenEnvThrottle value="False" />
+    <kUnseenMotiveThrottle value="False" />
+    <kUnseenBroadcastThrottle value="False" />
+    <kUnseenThrottleEvery value="4" />
+    <kUnseenBroadcastEvery value="16" />
   </Current_Tuning>
 </base>
 `;

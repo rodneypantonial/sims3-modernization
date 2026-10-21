@@ -62,6 +62,7 @@ namespace Ts3Fixes
             ApplyDoorMirror();
             ApplyAutShadow();
             ApplyReplanDefer();
+            ApplyUnseenThrottle();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -94,13 +95,15 @@ namespace Ts3Fixes
         // [132-136] replan defer / spread (ReplanDefer.cs, docs/141 §6): interrupts inserted, eligible calls kept sync, calls
         // held back, calls replayed, replay exceptions,
         // [137-145] candidate-loop caps (CandidateLoops.cs, docs/141 §7): safe-spot calls capped / limit reached, farthest-lot
-        // calls / plans / cache answers / unplanned after the cap, indoor-position calls / plans / rooms given up.
+        // calls / plans / cache answers / unplanned after the cap, indoor-position calls / plans / rooms given up, [146-155] unseen script throttle
+        // (UnseenThrottle.cs, docs/144): environment calls classified / unseen / skipped, motive updates classified / unseen /
+        // skipped, broadcaster per-object rule unseen pulses run / skipped, unseen motive updates leaving a need <= -95, gate restarts.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[146]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[156]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -156,6 +159,10 @@ namespace Ts3Fixes
                 case "replanspread": return Instantiator.kReplanSpread;
                 case "autshadowverify": return false; // verify switch: test runs only
                 case "autledger": return false; // ledger probe switch (docs/51 mono ledger): test runs only
+                case "unseenenv": return Instantiator.kUnseenEnvThrottle;
+                case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
+                case "unseenbroadcast": return Instantiator.kUnseenBroadcastThrottle;
+                case "unseenprobe": return false; // probe switch: test runs only
                 case "spotspread": return true;
                 default: return true;
             }
@@ -586,6 +593,22 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 c[22]++;
                 Sims3.Gameplay.Interfaces.IGameObject o = b.BroadcastingObject;
+                // docs/144: per-broadcaster one pulse in kUnseenBroadcastEvery, staggered by the broadcaster, instead of the
+                // shared 1-in-4 counter below (which can starve the same broadcasters when their pulses line up with it)
+                if (o != null && ShortcutOn("unseenbroadcast"))
+                {
+                    int key = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(b);
+                    if (FarFromViewers(o.Position))
+                    {
+                        bool run = sBroadcastGate.Unseen(key, Math.Max(1, Instantiator.kUnseenBroadcastEvery));
+                        NoteGateClears(c);
+                        if (!run) { c[23]++; c[153]++; return; }
+                        c[152]++;
+                    }
+                    else sBroadcastGate.Seen(key);
+                    PulseOrig(pulseRadius, fullSimulation);
+                    return;
+                }
                 if (ShortcutOn("broadcast") && o != null && (++sCalls & 3) != 0 && FarFromViewers(o.Position))
                 {
                     c[23]++;
