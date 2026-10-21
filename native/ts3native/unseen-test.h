@@ -441,6 +441,7 @@ static void TestUnseenThrottle2() {
     // counted as a visible snap-back with its owed time; the watch saw the flip and the update in that same pass
     assert(k.utSnap[3] == snap0 + 1 && k.utSnapMaxMs[3] >= (LONG)(debt * 1000.0f) - 1);
     assert(UtMsg(8, 1) && UtMsg(8, 2) && UtMsg(8, 7) && UtMsg(9, (DWORD)(debt * 1000.0f) - 1) && !UtMsg(9, 1000) && !UtMsg(10, 1) && !UtMsg(16, 1) && !UtMsg(17, 1));
+    assert(UtMsg(18, (DWORD)(debt * 1000.0f) - 1) && !UtMsg(18, 1000));  // the debt it owed at its last update
     assert(UtMsg(11, 0) && !UtMsg(8, 0));  // disarmed
     for (int i = 0; i < 6; i++) {  // visible: every pass, plain dt
         r0 = g_ut2Runs;
