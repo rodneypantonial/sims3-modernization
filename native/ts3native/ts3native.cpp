@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.15"
+#define TS3NATIVE_VERSION "0.36.16"
 
 typedef unsigned char u8;
 
@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3411 int32 (v80; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3418 int32 (v81; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1335,8 +1335,16 @@ struct Ts3nCounters {
     LONG utSnap[4];                  // +0x352C, snap-backs to full rate because the agent became visible after a skipped
                                      //          call of that part [0 list, 1 avoidance, 2 footprint, 3 rate]
     LONG utSnapMaxMs[4];             // +0x353C, the largest owed time at such a snap-back, ms (rate: the owed step)
+    // v81 (docs/134 §10, 0.36.16): [RouteAsync] FbJobCapMs, a world A* cap for foreign (FallbackAsync) jobs on the worker
+    volatile LONG fbjcMode;          // +0x354C, runtime switch (--ab fbjobcap): 1 = foreign jobs run under fbjcCapUs
+    LONG fbjcCapUs;                  // +0x3550, [RouteAsync] FbJobCapMs in us (0 = off)
+    LONG fbjcCapped;                 // +0x3554, foreign jobs the cap ended (an ordinary no-path failure)
+    LONG fbjcMaxUs;                  // +0x3558, longest foreign job (fb = 1), worker time of the IC call
+    LONG ownJobMaxUs;                // +0x355C, longest other job (own-task START, A10 kinds)
+    LONG fbjcLong;                   // +0x3560, foreign jobs >= 200 ms (each logged, rate-limited)
+    LONG ownJobLong;                 // +0x3564, other jobs >= 200 ms (each logged, rate-limited)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {80,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {81,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1445,6 +1453,9 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.asyncReady && (c.fbRetryMode || c.fbRetryParked))  // docs/134 §2.6
         Log("route fallback retry: mode %ld parked %ld queued %ld gave up %ld max ticks %ld", c.fbRetryMode, c.fbRetryParked,
             c.fbRetryQueued, c.fbRetryGaveUp, c.fbRetryTicksMax);
+    if (c.asyncReady && c.asyncStarted)  // docs/134 §10
+        Log("route jobs: longest foreign %ld us own %ld us, >= 200 ms foreign %ld own %ld; job cap mode %ld %ld ms capped %ld",
+            c.fbjcMaxUs, c.ownJobMaxUs, c.fbjcLong, c.ownJobLong, c.fbjcMode, c.fbjcCapUs / 1000, c.fbjcCapped);
     if (c.avReady)  // docs/137
         Log("avoid RO: mode %ld shadow %ld hit %ld miss %ld (site %ld) B %ld fallbacks %ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld T-AV %ld "
             "shadow %ld (mismatch %ld B %ld query %ld order %ld simscan %ld) writeInRo %ld", c.avMode, c.avShadow, c.avTakenHit,
@@ -1914,6 +1925,18 @@ static void G0wStarted(const G0wHold& h) {
     if (g_g0wIn) InterlockedIncrement(&k.g0wJobStartInPass);
 }
 
+// docs/134 §10: a job >= 200 ms (the sim thread waits for its rest at its next +0x918 acquire): counted, and logged
+// (worker only, 20 lines a minute) so a run names the long jobs: foreign or own START, IC kind, capped or not
+static void JobLongNote(const AsyncJob* j, LONG us, bool capped) {
+    static DWORD minute, lines;
+    InterlockedIncrement(j->fb ? &ts3native_counters.fbjcLong : &ts3native_counters.ownJobLong);
+    const DWORD now = GetTickCount();
+    if (now - minute >= 60000) minute = now, lines = 0;
+    if (lines++ >= 20) return;
+    Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s", us / 1000, j->fb ? "foreign" : "own", j->kind,
+        j->handle, capped ? ", capped (FbJobCapMs)" : "");
+}
+
 // Worker side: runs every queued job, oldest first. Each job: the whole original route IC of its kind (IC_Route_Plan, or
 // with A10 Replan / PlanFromPoint / ReplanFromPosition: start points, Route_PlanCommon, Route_PlanLocked, result mapping)
 // with the starter's FPU state, under +0x918 for the whole job (H6 S3b;
@@ -1966,7 +1989,14 @@ static void ServeAsync() {
         QueryPerformanceCounter(&t0);
         g_p4Phase = 1;
         P4LiveBegin(j);
+        // docs/134 §10 FbJobCapMs: the sim thread waits out a long job at its next +0x918 acquire (steering, destroy), so a
+        // foreign job gets a world A* cap like a sync plan's SyncCapMs (nested plans the job's managed calls send back too)
+        t_fbCapUs = j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : 0;
+        t_fbCapHit = 0;
         CallIc(j->kind, j->result, j->handle, j->pt);
+        t_fbCapUs = 0;
+        const bool capped = t_fbCapHit != 0;
+        t_fbCapHit = 0;
         const LONG us = UsSince(t0);
         j->us = us;
         P4LiveEnd(j);
@@ -1977,6 +2007,9 @@ static void ServeAsync() {
         TwArm(false);
         InterlockedExchangeAdd(&k.asyncUs, us);
         Max(&k.asyncMaxUs, us);
+        if (capped) InterlockedIncrement(&k.fbjcCapped);
+        Max(j->fb ? &k.fbjcMaxUs : &k.ownJobMaxUs, us);
+        if (us >= 200000) JobLongNote(j, us, capped);
         j->doneTick = GetTickCount();
         InterlockedExchange(&j->state, J_DONE);
         SetEvent(g_asyncDone);
@@ -2761,8 +2794,11 @@ static int ReadRouteAsync(const wchar_t* ini) {
     ts3native_counters.fbCapUs = capMs > 0 ? Clamp(capMs, 50, 60000) * 1000 : 0;
     g_fbStackFrames = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"LogFallbackStack", 0, ini), 0, 16);
     ts3native_counters.fbRetryMode = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"M1Retry", 0, ini), 0, 1);
-    Log("route async: FallbackAsync=%ld SyncCapMs=%ld LogFallbackStack=%ld M1Retry=%ld", ts3native_counters.fbMode,
-        ts3native_counters.fbCapUs / 1000, g_fbStackFrames, ts3native_counters.fbRetryMode);
+    const int jobCapMs = GetPrivateProfileIntW(L"RouteAsync", L"FbJobCapMs", 0, ini);  // docs/134 §10
+    ts3native_counters.fbjcCapUs = jobCapMs > 0 ? Clamp(jobCapMs, 50, 60000) * 1000 : 0;
+    ts3native_counters.fbjcMode = ts3native_counters.fbjcCapUs ? 1 : 0;
+    Log("route async: FallbackAsync=%ld SyncCapMs=%ld LogFallbackStack=%ld M1Retry=%ld FbJobCapMs=%ld", ts3native_counters.fbMode,
+        ts3native_counters.fbCapUs / 1000, g_fbStackFrames, ts3native_counters.fbRetryMode, ts3native_counters.fbjcCapUs / 1000);
     return Clamp(GetPrivateProfileIntW(L"RouteAsync", L"Mode", 1, ini), 0, 1);
 }
 
@@ -2935,11 +2971,12 @@ static void Run(HMODULE self) {
         const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
         // [PlanRepeat] (planrepeat.cpp) counts inside this detour
         // docs/134 SyncCapMs needs the cost-function stubs even with [RouteBudget] off (budgetMode then stays 0: no global cap)
-        const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && ts3native_counters.fbCapUs > 0);
+        const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && (ts3native_counters.fbCapUs > 0 || ts3native_counters.fbjcCapUs > 0));
         const bool earlyOut = ReadEarlyOut(ini);  // docs/142: its request scope lives in this detour
         keepLog = InstallPlanDetour(cache, worker, budget, gate || earlyOut || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
         if (earlyOut) InstallEarlyOut(keepLog);
-        if (ts3native_counters.fbCapUs && !ts3native_counters.budgetReady) Log("FAIL route async: SyncCapMs needs the cost-function stubs, no cap");
+        if ((ts3native_counters.fbCapUs || ts3native_counters.fbjcCapUs) && !ts3native_counters.budgetReady)
+            Log("FAIL route async: SyncCapMs / FbJobCapMs need the cost-function stubs, no cap");
         if (asyncMode >= 0 && worker && keepLog && InstallAsync(asyncMode)) InstallA10(ini);
         InstallRtSites(ini, gate && InstallRouteGate(g_planOrig != NULL));
         InstallDiscourage(ini);

@@ -821,6 +821,8 @@ static void TestFallback() {
                   offsetof(Ts3nCounters, fbActiveTrip) == 0x3170, "counters v73 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, fbRetryMode) == 0x31C8 && offsetof(Ts3nCounters, fbRetryTicksMax) == 0x31D8,
                   "counters v75 layout after v74 (docs/registry.md)");
+    static_assert(offsetof(Ts3nCounters, fbjcMode) == 0x354C && offsetof(Ts3nCounters, ownJobLong) == 0x3564,
+                  "counters v81 layout after v80 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const DWORD me = GetCurrentThreadId();
     u8 out[0x48];
@@ -944,6 +946,28 @@ static void TestFallback() {
     WaitReady(kH1);
     assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 0 && k.fbCapped == 1);
     Cancel(kH1);
+    // 4b. FbJobCapMs (docs/134 §10): a foreign job runs under the job cap on the worker, an own job does not; switch off = none
+    k.fbjcCapUs = 200000;
+    k.fbjcMode = 1;
+    k.fbjcMaxUs = k.ownJobMaxUs = k.fbjcLong = k.ownJobLong = 0;  // earlier cases ran long own jobs
+    g_fbSeenCap = -1;
+    assert(Start(kH1));
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 0 && k.fbjcCapped == 0);
+    Cancel(kH1);
+    g_icSleepMs = 210;  // also a long job: counted and logged
+    assert(Foreign(kH1) && JobFor(kH1)->fb == 1);
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 200000 && k.fbjcCapped == 1 && k.fbCapped == 1);
+    assert(k.fbjcLong == 1 && k.ownJobLong == 0 && k.fbjcMaxUs >= 200000 && k.ownJobMaxUs < 200000);
+    Cancel(kH1);
+    g_icSleepMs = 0;
+    k.fbjcMode = 0;
+    g_fbSeenCap = -1;
+    assert(Foreign(kH1));
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 0 && k.fbjcCapped == 1);
+    Cancel(kH1);
     k.fbCapUs = 0;
     assert(IcPlanHook(out, kH2) == out && g_fbSeenCap == 0 && k.fbCapped == 1);  // off: no cap
     g_icPlanOrig = FakeIc;
@@ -987,6 +1011,7 @@ static void TestFallback() {
     memset(&k.rfbLogMs, 0, sizeof(LONG) * 8);
     memset((void*)&k.fbMode, 0, sizeof(LONG) * 10);  // v73
     memset((void*)&k.fbRetryMode, 0, sizeof(LONG) * 5);  // v75
+    memset((void*)&k.fbjcMode, 0, sizeof(LONG) * 7);  // v80 (docs/134 §10)
 }
 
 static void TestRouteAsync() {
@@ -4032,7 +4057,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 3411 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 3418 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4277,7 +4302,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 3411 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3418 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -6144,7 +6169,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3411 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3418 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -10326,10 +10351,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3411 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3418 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3411 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3418 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -10339,7 +10364,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 80);
+    assert(k.version == 81);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;

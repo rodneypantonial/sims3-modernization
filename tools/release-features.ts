@@ -27,6 +27,7 @@ type Feature = { ini?: Record<string, [on: string, off: string]>; tuning?: strin
 export const FEATURES: Record<string, Feature> = {
   fallbackasync: { ini: { 'RouteAsync.FallbackAsync': ['1', '0'], 'RouteAsync.SyncCapMs': ['1000', '0'] }, doc: 'docs/134 (SyncCapMs=1000 decided 2026-10-21, ships with FallbackAsync)' },
   m1retry: { ini: { 'RouteAsync.M1Retry': ['1', '0'] }, needs: ['fallbackasync'], doc: 'docs/134 §2.6' },
+  fbjobcap: { ini: { 'RouteAsync.FbJobCapMs': ['300', '0'] }, needs: ['fallbackasync'], doc: 'docs/134 §10 (ts3native 0.36.16)' },
   slotenabledro: { ini: { 'SlotEnabledRO.Enabled': ['1', '0'], 'SlotEnabledRO.Mode': ['1', '1'], 'SlotEnabledRO.Shadow': ['0', '0'] }, doc: 'docs/90, docs/136 (decided ship)' },
   deferfootprint: { ini: { 'Discourage.DeferFootprint': ['1', '0'] }, doc: 'docs/89 design U' },
   destroypark: { ini: { 'Discourage.DestroyPark': ['1', '0'] }, doc: 'docs/88 §10 design G' },
@@ -127,7 +128,7 @@ function ciAllowed(): string[] {
 
 function selfCheck(): void {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
-  const ini = '[RouteAsync]\n; FallbackAsync=9 comment\nEnabled=1\nFallbackAsync=0\nM1Retry=0\nSyncCapMs=0\n[SlotEnabledRO]\nEnabled=0\nMode=1\nShadow=0\n' +
+  const ini = '[RouteAsync]\n; FallbackAsync=9 comment\nEnabled=1\nFallbackAsync=0\nM1Retry=0\nSyncCapMs=0\nFbJobCapMs=0\n[SlotEnabledRO]\nEnabled=0\nMode=1\nShadow=0\n' +
     '[Discourage]\nDeferFootprint=0\nDestroyPark=0\n[AvoidRO]\nEnabled=0\nMode=1\nShadow=0\n[UnseenThrottle]\nEnabled=0\n';
   const tun = Object.values(FEATURES).flatMap(f => f.tuning ?? []).map(t => `<${t} value="False" />`).join('\n') + '\n<kGoHomeShortcut value="True" />';
   const log: string[] = [];

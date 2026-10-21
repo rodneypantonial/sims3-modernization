@@ -37,8 +37,8 @@ static void TestUnseen() {
                   offsetof(Ts3nCounters, unEaOff) == 0x33C0 &&
                   offsetof(Ts3nCounters, utMode) == 0x33C8 && offsetof(Ts3nCounters, utWhy) == 0x33E0 &&
                   offsetof(Ts3nCounters, utPathUs) == 0x3414 && offsetof(Ts3nCounters, utViewerBad) == 0x3420 &&
-                  sizeof(Ts3nCounters) == 3411 * 4, "counters v79 layout after v78 (docs/registry.md)");
-    assert(k.version == 80);
+                  sizeof(Ts3nCounters) == 3418 * 4, "counters v79 layout after v78 (docs/registry.md)");
+    assert(k.version == 81);
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     // swap every game pointer for a fake
     const UnAgentFn agentSave = g_unAgentOrig;
@@ -347,7 +347,7 @@ static void TestUnseenThrottle2() {
                   offsetof(Ts3nCounters, utRateCalls) == 0x34D0 && offsetof(Ts3nCounters, utRateWhy) == 0x34D8 &&
                   offsetof(Ts3nCounters, utRateCatchUp) == 0x3520 && offsetof(Ts3nCounters, utRateDropped) == 0x3528 &&
                   offsetof(Ts3nCounters, utSnap) == 0x352C && offsetof(Ts3nCounters, utSnapMaxMs) == 0x353C &&
-                  sizeof(Ts3nCounters) == 3411 * 4 && UTW_N2 <= 18 && UTF_N <= 12, "counters v80 layout after v79 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3418 * 4 && UTW_N2 <= 18 && UTF_N <= 12, "counters v80 layout after v79 (docs/registry.md)");
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     // fakes as TestUnseen and TestUnseenThrottle
     const UnAgentFn agentSave = g_unAgentOrig;
@@ -440,7 +440,7 @@ static void TestUnseenThrottle2() {
     assert(g_ut2Runs == r0 + 1 && fabsf(g_ut2Dt - (0.04f + debt)) < 1e-6f && g_ut2Cls == 1 && rs.debt == 0);
     // counted as a visible snap-back with its owed time; the watch saw the flip and the update in that same pass
     assert(k.utSnap[3] == snap0 + 1 && k.utSnapMaxMs[3] >= (LONG)(debt * 1000.0f) - 1);
-    assert(UtMsg(8, 1) && UtMsg(8, 2) && UtMsg(8, 7) && UtMsg(9, (DWORD)(debt * 1000.0f) - 1) && !UtMsg(9, 1000) && !UtMsg(10, 1));
+    assert(UtMsg(8, 1) && UtMsg(8, 2) && UtMsg(8, 7) && UtMsg(9, (DWORD)(debt * 1000.0f) - 1) && !UtMsg(9, 1000) && !UtMsg(10, 1) && !UtMsg(16, 1) && !UtMsg(17, 1));
     assert(UtMsg(11, 0) && !UtMsg(8, 0));  // disarmed
     for (int i = 0; i < 6; i++) {  // visible: every pass, plain dt
         r0 = g_ut2Runs;
@@ -450,6 +450,13 @@ static void TestUnseenThrottle2() {
     sim.pos[0] = 300;
     UnAgentThunk(agent, NULL, 0.04f);  // first pass after the hold runs
     assert(g_ut2Dt == 0.04f);
+    // the camera leaves the Sim after its flip: its later skips count as "unseen again", never as visible skips
+    assert(UtMsg(6, wlo) && UtMsg(7, whi));
+    sim.pos[0] = 3;
+    UnAgentThunk(agent, NULL, 0.04f);
+    sim.pos[0] = 300;
+    for (int i = 0; i < 8; i++) UnAgentThunk(agent, NULL, 0.04f);
+    assert(UtMsg(8, 1) && !UtMsg(10, 1) && UtMsg(16, 1) && UtMsg(17, 1) && UtMsg(11, 0));
     // 3. snap-back rows: each makes an owing Sim's pass run with its debt (prep: owes, and the next pass is not its turn)
     auto prep = [&]() {
         for (int i = 0; i < 16 && (rs.debt == 0 || ((DWORD)k.unPasses + 1) % 4 == 0); i++) UnAgentThunk(agent, NULL, 0.04f);
@@ -545,6 +552,10 @@ static void TestUnseenThrottle2() {
     t_unKind = 0, t_unRider = true;  // a rider
     { const LONG n = k.utAvWhy[UTW_LINKED]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_LINKED] == n + 1); }
     t_unRider = false;
+    UtAvHook(beh, NULL, 0.04f);
+    *(LONG*)(agent + 8 + 0xC) = 1, agent[8 + 0x20] = 1;  // a group link (0x85D980 calls into the first linked agent)
+    { const LONG n = k.utAvWhy[UTW_LINKED]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_LINKED] == n + 1); }
+    *(LONG*)(agent + 8 + 0xC) = 0, agent[8 + 0x20] = 0;
     UtAvHook(beh, NULL, 0.04f);
     *(u8**)(beh + 0xC) = agent + 8;
     t_unAgent = NULL, t_unCls = 0;

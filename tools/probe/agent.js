@@ -1373,6 +1373,8 @@ rpc.exports = {
         'utRateCalls', 'utRateSkipped', ...n('utRateWhy', 18), 'utRateCatchUp', 'utRateDebtMaxUs', 'utRateDropped',
         // utSnap_<part> / utSnapMaxMs_<part>: visible snap-backs after a skip, part 0 list, 1 avoidance, 2 footprint, 3 rate
         ...n('utSnap', 4), ...n('utSnapMaxMs', 4));
+      // v81 (0.36.16, docs/134 §10): fbjcMode is the `--ab fbjobcap` switch
+      if (c.readS32() >= 81) f.push('fbjcMode', 'fbjcCapUs', 'fbjcCapped', 'fbjcMaxUs', 'ownJobMaxUs', 'fbjcLong', 'ownJobLong');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
