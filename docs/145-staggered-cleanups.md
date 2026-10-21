@@ -84,7 +84,7 @@ Open on their side [inferred]: whether an existing save's `PersistedSettings` ge
 
 The ts3fixes side reads only the marker, so it works with any later version number. Our local game test of the patched Overwatch needs a repacked `NRaas_Overwatch.package` (S3SA swap plus the string table); not built here (~1 h), the queue tests the ts3fixes path.
 
-## 5. PR description draft (for Rodney to post; not sent)
+## 5. PR description (posted 2026-10-21 as https://github.com/Chain-Reaction/NRaas/pull/45, three commits; in-game A/B numbers to add as a PR comment)
 
 > **Overwatch: spread the nightly cleanups over time**
 >

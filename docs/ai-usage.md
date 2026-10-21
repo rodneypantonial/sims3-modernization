@@ -390,3 +390,13 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-21 | 07:30 | 5h 13%, 7d 75% | G | bp-ffx-play-on | |
 | 2026-10-21 | 07:39 | 5h 15%, 7d 75% | G | bp-ffx-rare-route-bits-off | |
 | 2026-10-21 | 07:46 | 5h 17%, 7d 76% | G | bp-ffx-rare-route-bits-on | |
+| 2026-10-21 | 07:57 | 5h 21%, 7d 77% | G | bp-ffx-rare-big-crowd-off | |
+| 2026-10-21 | 08:08 | 5h 25%, 7d 78% | G | bp-ffx-rare-big-crowd-on | |
+| 2026-10-21 | 08:15 | 5h 27%, 7d 79% | G | bp-ffx-rare-thunderstorm-off | |
+| 2026-10-21 | 08:22 | 5h 28%, 7d 79% | G | bp-ffx-rare-thunderstorm-on | |
+| 2026-10-21 | 08:31 | 5h 29%, 7d 79% | G | ip-ffx-rare-ip-water-off | |
+| 2026-10-21 | 08:34 | 5h 29%, 7d 79% | G | ip-ffx-rare-ip-water-on | |
+| 2026-10-21 | 08:46 | 5h 30%, 7d 79% | G | sv-ffx-rare-big-crowd-off | |
+| 2026-10-21 | 08:59 | 5h 31%, 7d 80% | G | sv-ffx-rare-big-crowd-on | |
+| 2026-10-21 | 09:08 | 5h 1%, 7d 80% | G | bp-unseen-play | |
+| 2026-10-21 | 09:27 | 5h 2%, 7d 80% | G | bp-ffx2-play-off | |
