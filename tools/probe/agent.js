@@ -1337,6 +1337,34 @@ rpc.exports = {
       // v73 (0.36.7, docs/134): sync fallback freezes; fbMode is the `--ab fallbackasync` switch, fbCapUs = SyncCapMs in us
       if (c.readS32() >= 73) f.push('fbMode', 'fbForeign', 'fbForeignStarted', 'fbPendApplied', 'fbPendBusy', 'fbDeepQueued',
         'fbCapUs', 'fbCapped', 'fbStacks', 'fbActiveTrip');
+      // v74 (docs/89 §10): design U; usfMode is the `--ab deferfootprint` switch
+      if (c.readS32() >= 74) f.push('usfReady', 'usfMode', 'usfCalls', 'usfInJob', 'usfPass', 'usfEarlyOut', 'usfDeferred',
+        'usfOrderDefer', 'usfDup', 'usfParkedPass', 'usfFullDrain', 'usfFullPass', 'usfApplied', 'usfCollapsed', 'usfDestroyApplied',
+        'usfGoneEnable0', 'usfSwept', 'usfGoneEnable1', 'usfIdMismatch', 'usfAgeMaxMs', 'usfApplyInJob');
+      // v75 (docs/134 §2.6): M1Retry, fbRetryMode = `--ab m1retry`
+      if (c.readS32() >= 75) f.push('fbRetryMode', 'fbRetryParked', 'fbRetryQueued', 'fbRetryGaveUp', 'fbRetryTicksMax');
+      // v76 (docs/88 §10): design G standalone, [Discourage] DestroyPark; dpMode is the `--ab destroypark` switch
+      if (c.readS32() >= 76) f.push('dpReady', 'dpMode', 'dpParked', 'dpKeptWait');
+      // v77 (docs/137): [AvoidRO] (v74 on its branch, moved at the 0.36.12 merge); avMode / avShadow are the `--ab avoidro` / `--ab avoidshadow` switches
+      if (c.readS32() >= 77) f.push('avReady', 'avMode', 'avShadow', 'avTakenHit', 'avTakenMiss', 'avTakenB', 'avSiteSkip',
+        ...['State', 'Try', 'Dirty', 'LotMiss', 'Deferred', 'Cache', 'Shape', 'Trip', 'Pin', 'JobEnd'].map(n => `avFb${n}`), 'avUs',
+        'avMaxUs', 'avTripAv', 'avTwSite81D090', 'avTwSite85FF30', 'avShadowRuns', 'avShadowMismatch', 'avShadowMismatchB',
+        'avShadowQueryMismatch', 'avShadowOrder', 'avShadowSimScan', 'avSimWriteInRo');
+      // v78 (docs/142, [RouteEarlyOut] probe; after v77): eoMode is the `--ab earlyout` switch;
+      // eoProvWhy_<0 car components, 1 game colours, 2 same-request memo>; eoWrong must stay 0
+      if (c.readS32() >= 78) f.push('eoMode', 'eoReady', 'eoReqs', 'eoAs', 'eoAsFail', 'eoAsMs', 'eoAsMaxUs', 'eoProv', 'eoProvMs',
+        ...n('eoProvWhy', 3), 'eoWrong', 'eoReachMax', 'eoLabelBuilds', 'eoLabelUs', 'eoSlow', 'eoSlowMs', 'eoSlowAsMs',
+        'eoSlowProvMs', 'eoSlowSaved');
+      // v79 ([UnseenProbe], docs/143, unseen.cpp): class 0 visible, 1 unseen, 2 outside an agent update / unknown; kind 0 Sim,
+      // 1 other. unAgents_<class>_<kind>, unAcq_<class>_<0 steering, 1 avoidance, 2 other>, unWaitN_<class>_<0 steering,
+      // 1 avoidance, 2 footprint, 3 other>, unPlan_<0 other route, 1 car-only>_<class>. Report: tools/harness/unseen-report.ts
+      if (c.readS32() >= 79) f.push('unReady', 'unPasses', 'unCamFail', 'unSkipped', 'unFlips', ...n('unAgents', 4, 2),
+        ...n('unAgentUs', 4, 2), ...n('unAgentMaxUs', 2), ...n('unAcq', 9, 3), ...n('unWaitN', 12, 4), ...n('unWaitUs', 12, 4),
+        ...n('unFp', 3), ...n('unFpUs', 3), ...n('unPlan', 6, 3), ...n('unPlanUs', 6, 3), 'unReachX10', ...n('unEaOff', 2),
+        // v79 [UnseenThrottle] (docs/143 §6): utMode is the `--ab unseenthrottle` switch; utWhy_<i> = why a call ran (unseen.cpp
+        // UTW_*: off, no agent, visible, EA byte, state, linked, viewer, no viewers, after, turn, near goal, portal, path)
+        'utMode', 'utReady', 'utEvery', 'utCalls', 'utRun', 'utSkipped', ...n('utWhy', 13), 'utPathUs', 'utViewerPushes', 'utViewers',
+        'utViewerBad');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
@@ -1425,6 +1453,10 @@ rpc.exports = {
       if (v >= 4) { // v4: +0x760 abort2[2] (reasons 20 rain, 21 posture, into a.abort), +0x768 rngPause, +0x76C rngPauseDraws
         Object.assign(a.abort, { rain: rd(472), posture: rd(473) });
         Object.assign(a, { rngPause: rd(474), rngPauseDraws: rd(475) });
+      }
+      if (v >= 5) { // v5: +0x770 abortRoute (reason 22, H12), +0x774 cutSite (1 loop-back, 2 after the sim pump), +0x778 overrunIdle
+        a.abort.route = rd(476);
+        Object.assign(a, { cutSite: rd(477), overrunIdle: rd(478) });
       }
       r.autshadow = a;
     }

@@ -9,6 +9,7 @@ Written 2026-10-21. **Offline build only:** no game run, no queue started. ts3na
 - **Fix, behind `[RouteAsync] FallbackAsync=1` (default 0, runtime switch `fbMode`, `--ab fallbackasync`):** (a) foreign-task plans run on the worker while the calling task sleeps; (b) `M1Pending` applies the pending lot updates on the sim thread under one `+0x918` try and then starts the job; (c) the job queue is 32 deep instead of 8. Separate key **`SyncCapMs`** (default 0) caps the world A* of every sim-thread sync plan, whatever its reason, through the existing `[RouteBudget]` stubs (an ordinary no-path failure). Separate key **`LogFallbackStack=N`** (default 0) logs the script stack of every logged fallback plan.
 - **Non-task callers stay synchronous** (§3): they cannot yield, a blocking wait on another thread does not unfreeze anything (the sim thread is blocked either way), and a deferred answer would break the `Plan()` contract. For them only the cap and the log apply.
 - Selftest `TestFallback` + a CallPlan cap case in `TestBudget`: pass (`selftest ok`). A/B queue `tools/harness/queues/freeze-fix-ab.json` (14 jobs, the 7 freeze-data jobs off vs on, seed 12345), not run.
+- **Follow-up 2026-10-21 (§2.6, §7):** the first A/B (BP play, `FallbackAsync` on) left 4 of 6 sync plans as `M1Pending` (57-90 ms each): the single `+0x918` try failed 34 times against 24 applies (`route fallback: ... pending applied 24 busy 34`). New key **`[RouteAsync] M1Retry=1`** (default 0, counters v75, runtime switch `fbRetryMode`, `--ab m1retry`) parks such a START and retries once per READY tick (max 30), so the Sim's task sleeps instead of the sim thread planning. **Los** stays synchronous (verdict §7): about 1-3% of STARTs, one logged plan >= 20 ms per run (53-130 ms); design only. Queue `tools/harness/queues/freeze-fix-ab2.json` (4 jobs), not run.
 
 ## 1. When each reason fires (from the code)
 
@@ -38,7 +39,7 @@ Big crowds (many Sims socialising and grouping) and the forced car/UFO/subway pl
 
 ### 1.4 Los
 
-`AsyncLosRoute`: the route has `ForcePhysicsBasedRaycast` (option bit `0x2000000`); its plan raises the lot display level from inside the search and would race the sim's level writers on the worker (docs/94 §17.9, I-105-3). Stays synchronous by design; only `SyncCapMs` touches it.
+`AsyncLosRoute`: the route has `ForcePhysicsBasedRaycast` (option bit `0x2000000`); its plan raises the lot display level from inside the search and would race the sim's level writers on the worker (docs/94 §17.9, I-105-3). Stays synchronous by design; only `SyncCapMs` touches it. Rate and options: §7.
 
 ## 2. The fix
 
@@ -64,6 +65,24 @@ With `fbMode 1`, a START refused for world state 3 calls `FbApplyPending`: one t
 
 After each `sync plan` log line (same rate limit, 20 lines/min), one more line: `route async: script stack of route X (innermost first): Ns.Class.Method < ...`, up to N (max 16) interpreter frames of the sim thread. The walk is autledger.cpp's `AsLgFrames` (TEB TLS slot `[0x11F4160]` -> context `+8` frame, `frame[0]` parent, `frame[1]` info, info `+8` `MonoMethod*`; verified 2026-10-12 in docs/04 F6a); names as `tools/probe/agent.js` (`MonoMethod` klass `+8`, name `+0x18`; `MonoClass` name `+0x34`, namespace `+0x38`). It runs while the sim thread is still inside the route IC, so the frames are the plan's caller. Every read is under SEH; an unreadable method prints `?`. Cost: only on logged plans (>= `LogFallbackMs`).
 
+### 2.6 M1Retry (follow-up, `[RouteAsync] M1Retry=1`, needs `FallbackAsync=1`)
+
+**Data** [verified, `probe-out/queue/freeze-fix-ab-2026-10-20-bp-ffx-play-on-2318-ts3native.log`]: with `FallbackAsync=1` the BP play job kept 6 sync plans >= 20 ms: 4 `M1Pending` (57-90 ms, sum 269), 1 `Los` (59), 1 `NoStart` (483). The counter line says `pending applied 24 busy 34`: the one try of §2.2 failed more often than it worked, because the worker holds `+0x918` for each job and the queue is busy in play. Every `M1Pending` script stack starts with `RouteBackoffHook.PlanAsync` (own-task START), so the callers are tasks that may yield [verified, same log, `LogFallbackStack=8`].
+
+**What it does** (`AsyncStart`, `FbRetry`, `JobQueue` in `ts3native.cpp`):
+- At START, a world-state-3 refusal whose `FbApplyPending` try failed (lock busy) is **parked** instead of refused when `fbMode 1` and `fbRetryMode 1`: START answers yes, the route takes a job slot in the new state `J_PEND` (sim thread only; the worker, `AsyncBusy`, the lock pump, P4 and P4clone only look at `J_QUEUED`/`J_RUNNING`, so a parked slot is no job); `fbRetryParked` counts it. Every other refusal (`NoYield`, `Los`, other M1 reasons, `Active`, `Running`, `Shadow`, `QueueFull`) is checked before or at the same point and stays as it was.
+- The task then sleeps in `AsyncWait` exactly as for a started plan (ts3fixes unchanged). Each READY of a parked route calls `FbRetry` once, after READY's own `DiscPoll`: switched off meanwhile or `Los` -> give up; `RtM1Allows` passes (someone else applied the updates) -> queue; state 3 with D records still queued, or a busy try -> wait another tick (up to `kFbRetryTicks = 30`, then give up); try succeeded -> `RtM1Allows` again -> queue; `Active` (kinds 1-3, foreign) -> give up. Queue = the old START tail, now `JobQueue` (invoke hook, slot fields, `P4OnStart` cut, `J_QUEUED`); READY answers "not yet" and the next ticks behave as for any job (`fbRetryQueued`).
+- Give up: slot freed, the reason recorded with `RfbRefuse`, READY answers "done" with nothing armed, the task's `Plan()` runs synchronously and is logged with that reason (`M1Pending` for the tick cap); `fbRetryGaveUp`. A `Plan()` while still parked (C# poll cap, 1000 polls) frees the slot and plans with reason `M1Pending`, entry `pending`. CANCEL frees a parked slot (`DropJob`). A parked slot whose task vanished without CANCEL is reclaimed after `kDoneKeepMs` like an uncollected result (`doneTick` is refreshed on every retry).
+- **Non-task callers:** never START (ts3fixes sends START only from a yielding task; `CanYield` is checked before M1), so they keep today's synchronous plan.
+
+**Pending lot updates applied exactly once and in order** [verified in code and selftest; live order inferred]:
+1. Only two places apply them: `FbApplyPending` (sim thread, after a successful `+0x918` try, only while `RtWorldState` says 3, i.e. the pending flag `[[world+0x95C]+0x10E]` is set) and the game's own `Route_PlanLocked`. A failed try (deadline 0, `-2`) applies nothing. The apply consumes the flag (`RoutingWorld_ApplyPendingUpdates`, docs/60 §1.4 #5); the next check sees state 0, so the same set is never applied twice (selftest: `fbPendApplied` stays at 2 through the collect and the give-up cases).
+2. Whoever comes first applies: another sim-thread sync plan between the ticks (`Route_PlanLocked`), or `FbRetry`. In the first case `FbRetry` finds state 0 and queues without applying.
+3. **Order with design D's queue** (deferred discourage footprints, `discourage.cpp`; design U's deferred `UpdateSimFootprint` uses the same queue): in a sync plan, START's `DiscPoll` drains D first, then `Route_PlanLocked` applies the pending updates. `FbRetry` keeps that order: it runs after READY's `DiscPoll` and **waits a tick while D still holds records** (`DiscPending()`), which closes the gap where `DiscPoll` skipped the drain because a job was running and the job ended before the try. So D's records never land after the pending updates. The original `FbApplyPending` at START (§2.2) has no such check; there the gap is a few instructions wide (job ends between `DiscPoll` and the try) [inferred, not observed]; left as is.
+4. The job's own `+0x918` comes later (worker); if the flag is set again in between, the worker skips the job (`RtQuietWorld`, `J_SKIPPED`, then a sync plan with reason `Skipped`), as for every job.
+
+**Cost:** the parked Sim waits up to 30 more ticks (in practice the running job's length) instead of the sim thread freezing 57-90 ms. Each failed retry counts in `fbPendBusy` and `asyncRefusedM1[3]` again (they count tries, not STARTs); `fbRetryParked`/`fbRetryQueued`/`fbRetryGaveUp`/`fbRetryTicksMax` count STARTs. Not done: holding the worker back (`g_rgOffSimOpen`) so the next try is sure to win; it would idle the worker for a tick per parked START; only if the A/B shows many give-ups.
+
 ## 3. Safety for callers that are not the route's Sim
 
 - **Foreign task callers** (a task that may yield, not the follower's): the yield happens inside `Route.Plan`, a point where EA code already yields routinely (the same plan on the own-task path since 0.5.0; every `DoRoute` after it). What changes for the caller is the same as for own-task async plans since 0.5.0: other tasks run during the plan (a few ticks), so a caller that checked a condition before `Plan()` and relies on it after may see it changed. That risk class was accepted for own-task plans after their A/Bs [community/own test history, docs/18]; foreign plans widen the set of callers, not the kind of risk [inferred].
@@ -77,6 +96,7 @@ After each `sync plan` log line (same rate limit, 20 lines/min), one more line: 
 |---|---|
 | `TestFallback` 1 | foreign START, `fbMode 0`: refused `Foreign`, sync plan counted under it (`rfbN[2]`, `rfbMax`); `fbMode 1`: started (`fb = 1`), READY, the plan takes the worker's result; route being followed: `Active`, sync; nested native->managed call: `NoYield`; tripwire when the route becomes active before the collect |
 | `TestFallback` 2 | `M1Pending`: `fbMode 0` refuses, nothing applied; `fbMode 1` applies on this thread while holding `+0x918` (fake world, real `CRITICAL_SECTION`), releases it (the worker then takes it for the job), job collected; busy lock: one try with deadline 0, nothing applied, refused as before |
+| `TestFallback` 2b | `M1Retry`: busy try parks (`J_PEND`, START yes, no job, `AsyncBusy` false); READY with the lock busy = wait; D records queued = wait with the lock free; then applied once under `+0x918` on this thread, queued, the worker's result collected; tick cap gives up (reason `M1Pending`, sync, nothing applied); Plan while parked = sync, slot freed; CANCEL frees; `M1Retry=0` refuses at START as before |
 | `TestFallback` 3 | 8 fresh uncollected results: `fbMode 0` QueueFull; `fbMode 1` starts in slot >= 8 (`fbDeepQueued`), collected |
 | `TestFallback` 4 | `SyncCapMs`: the sim sync plan runs with the cap set and cleared after, a capped one counts `fbCapped`; a worker plan has no cap; cap 0 = none |
 | `TestFallback` 5 | stack text from a fake interpreter context: `ScriptCore.Route.Plan < Sims3.Gameplay.Actors.Sim+GroupChatB.RouteToGroupTalk < ?` (bad `MonoMethod` = `?`), frame limit, `RfbNote` writes the stack line only with `LogFallbackStack` set |
@@ -88,6 +108,92 @@ After each `sync plan` log line (same rate limit, 20 lines/min), one more line: 
 
 Read per job: `sync plan` lines (count, max and sum of ms, reasons, `capped`), the script stack lines (which managed callers are `Foreign` vs `NoStart`), the `route fallback:` counter line, `fbActiveTrip` (must be 0), watchdogs (0), crashes (0). Decision rules: ON keeps the max sync plan <= ~1.1 s in every job and cuts the sum; the cap's share is the `capped` lines (if the multi-second plans are mostly `NoStart` + `capped`, the cap is what fixes them and the stack lines say which callers to look at next); `Foreign` lines in OFF that disappear in ON measure part (a).
 
+## 5a. A/B queue 2 (M1Retry, not run)
+
+`tools/harness/queues/freeze-fix-ab2.json`: BP play (12 min) off then on, BP big crowd (8 min) on then off (swapped start), seed 12345. Both arms `FallbackAsync=1`, `SyncCapMs=0`, `LogFallbackMs=20`, `LogFallbackStack=8`; only `M1Retry` differs. asi: build this branch, copy `native/ts3native/out/ts3native.asi` to `game-copy/ts3native.asi.m1retry` (`minCounters 76`; `TS3NATIVE_VERSION` unchanged). ts3fixes unchanged. Read: `M1Pending` sync lines off vs on (on should drop the busy ones; give-ups show as `M1Pending` lines and in `fbRetryGaveUp`), the `route fallback retry:` line, `fbActiveTrip` 0, watchdogs 0, crashes 0. 4 jobs, ~1 h of game time.
+
+## 5b. Replan-family callers that stay sync (docs/141 §6, 2026-10-21)
+
+`FallbackAsync` only moves `Plan` calls; `Replan`/`ReplanFromPoint` from a foreign or task-less context and every route being followed (`Active`) stay sync. Reading the IL (docs/141 §6.1): for a Sim, `FollowRouteAction.ForceReplan` already hands the replan to the Sim's own route loop (`ReplanRouteInterruptAction`, own task, after the follow stopped, so A10 can take it); the sync ones left are the door/elevator action `PortalRouteThroughAction.ForceReplan` (a `ReplanFromPoint` of the followed route inside the callback: `Active`, sync), strollers, and vehicle/boat followers. Two ts3fixes switches, default off (`ReplanDefer.cs`):
+
+- `replandefer`: the door/elevator replan of a followed route goes through the game's own interrupt action instead (the Sim stops and reroutes a tick later, from its own task). Routes not followed yet (elevator approach inside `DoPortal`) keep the sync replan: the caller follows the replanned route right after.
+- `replanspread`: `OnBuildBuyExit` / `OnRoutingDataChanged` (build/buy exit, edit town, play flow: every Sim in one loop) are replayed 4 routing Sims per tick, so the interrupt replans do not all START in one tick (`QueueFull` beyond the 8-deep queue).
+
+A/B queue `tools/harness/queues/replan-defer-ab.json` (repro `replan-buildbuy-crowd`, `LogFallbackStack=16`, `FallbackAsync=0`, `SyncCapMs=0`), not run. Read: `IC Replan` sync lines right after each exit (reasons `QueueFull`, `Active`), the `replandefer_*` / `replanspread_*` counters.
+
 ## 6. Effort
 
 Built in ~3 h (agent, offline). Game runs: the A/B queue (14 jobs). If it passes: a second clean run before turning `FallbackAsync` on by default (crash rule: 2 clean runs); `SyncCapMs` needs a separate decision (it changes route results).
+
+M1Retry follow-up (§2.6): built in ~1 h (agent, offline). Game runs: queue 2 (4 jobs).
+
+## 7. Los routes (ForcePhysicsBasedRaycast): study, design only
+
+**Why I-105-3 keeps them on the sim thread** [verified, docs/105 §1 and §9, docs/94 §17.9]: goal building of a radial-range destination calls `World_CanSeeObject 0x789DD0` for each candidate goal when the route option `ForcePhysicsBasedRaycast` (`0x2000000`) is set. When the target is above the lot's display level it **raises** the display level (`lot+0x39C`, plain store) and rewrites bit `0x10000` of every level group word (`PhysShape_SetLevelEnableBit 0x681F20`, non-atomic `or`/`and`) before the rays, and **restores** both after, with a camera call on the restore. Floor buttons, picks, camera, scene updates and script ICs read those without `+0x918`. On the worker that is a lost-update race (a player floor change inside the job window is overwritten by the worker's quiet restore), not a crash. The value probe of 2026-10-18 saw 400 such worker calls before the refusal existed.
+
+**How often** [verified, `probe-out/queue/freeze-data-2026-10-20-*` and `freeze-fix-ab-2026-10-20-*` logs and `-native.json`]: `arLosRefused` 228 of 16,800 STARTs in BP play (12 min), 163 / 10,253 BP big crowd, 150 / 4,357 SV big crowd, 30-81 in the 6-min repros: about 1-3% of STARTs. Only **one** Los plan per run reaches the 20 ms log line (53, 54, 59, 130 ms); the rest are short. The logged script stacks are `ViewObjects.RouteToObject < ViewObjects.CreateRouteToObject < RouteBackoffHook.Plan` (a view-object interaction: route to a spot that can see the object), own task. So Los is a small freeze source: about one 50-130 ms plan per 10 minutes of play.
+
+| Option | What | Verdict |
+|---|---|---|
+| A. Refuse only when a raise will happen | START reads the destination's target (`+0x50/+0x54`), its lot and level, and the lot's `+0x39C`; plan async when target level <= display level (the test is read-only then) | **Not safe alone**: the player can lower the floor during the job, then the worker raises after all; needs B's guard. Since lots start at level 0 (docs/107 §5.2), most upper-floor targets raise anyway. |
+| B. Thread-local display level on the worker | Detour `Lot_SetDisplayLevel 0xAC0570` on the worker inside `World_CanSeeObject` (record `{lot, level}` per thread, write nothing; no camera call) and the ray leaf visitor `0x680F80` (with an override, compute the level bit of the shape's group from the lot's level table instead of reading word `+0x2C`) | Correct (no shared write). Needs the group-to-level map per lot (deque `lot+0x378`, docs/105 §9.1 emulator spec) and a detour on a hot physics path. ~6-10 h build + selftests, 2 live jobs. |
+| C. Snapshot the visibility answers | Sim thread builds the goals before START, the worker searches with them | Splits `Route_PlanCommon` (goal generation and search are one IC call); A10-scale change. Not worth it at this rate. |
+| D. Keep sync, cap | Today; `SyncCapMs` bounds them | **Chosen.** |
+
+**Verdict:** Los stays synchronous (I-105-3 unchanged, nothing trivially safe). The raycast part can only leave the sim thread with option B; at ~1 logged plan of <= 130 ms per 10 min it does not pay before the multi-second `NoStart`/`Foreign` plans and `M1Pending` are gone. Revisit when the freeze logs show Los as the largest remaining reason.
+## 8. The 3 AM stuck check in our own task (`stuckcheckasync`, added 2026-10-21)
+
+**Offline build only:** no game run. Ledger rows: docs/51 §199.
+
+### 8.1 Data
+
+freeze-fix-ab 2026-10-20 (`probe-out/queue/freeze-fix-ab-2026-10-20-*-ts3native.log`, 3 jobs had run): the biggest sync plan of the ON arm of BP play was **483 ms, reason `NoStart`**, script stack `... Route.PlanToPoint < LotManager.RunStuckCheckHelper.RunOrig` (the game's `RunStuckCheck` body behind our `stuckcheckbusy` hook). In the OFF arm the same site logged 286, 54 and 50 ms plans with reason **`Foreign`** [verified, logs: each `script stack` line follows its `sync plan` line].
+
+### 8.2 Calling context [verified, decompiled + call graph]
+
+- `RunStuckCheckHelper.Init` (called for every actor by the 3 AM venue cleanup alarm `LotManager.CleanUpLotsAndInventories`, `kVenueCleanupTime = 3`, and by the debug interaction) arms one `AlarmManager.Global` alarm per Sim, 20-60 sim-minutes later, `AlarmType.NeverPersisted`, not `YieldRequired`.
+- `AlarmManager.Global` is the world lot's alarm manager (`sWorldAlarmManager`); its only managed caller is `Lot.Simulate` (`managed-callgraph.ts callers`), the lot's task loop. A plain alarm callback runs inline in `AlarmManager.Simulate` (`YieldRequired` alarms get their own `AlarmOneShot` task instead).
+- So the check runs **inside the world lot's task**: `CheckYieldingContext` holds, the follower is not the current task, and ts3fixes sends the foreign START. That is why OFF logged `Foreign`. With `FallbackAsync=1` the plan goes to the worker and **the world lot task sleeps inside the alarm** (up to 10 plans per Sim, each a few ticks): every later world alarm and the world lot's own updates (door privacy, detail priority, reactions) wait for it [inferred from the code; EA only yields inside alarms that ask for it].
+- The 483 ms `NoStart` line does not fit that context: the same call site sent the foreign START in OFF, and ON started 99.9% of foreign STARTs (`route fallback: ... foreign 5920 started 5913`). `NoStart` there means ts3fixes did not send any START (`ForeignEligible` false: not live, travelling, world shutting down, `YieldingDisabled`) or `AsyncStart` returned before a reason (`asyncMode != 1` or not ready). Which one is open (I-199-3); the log line has no game-state field.
+
+### 8.3 The switch
+
+`stuckcheckasync` (tuning `kStuckCheckAsync`, default off; `mods/ts3fixes/src/FewerPlans.cs`):
+
+- The hooked `RunStuckCheck` (alarm context) first applies `stuckcheckbusy` as before, then, when the switch is on and the game is live (not travelling, not shutting down), queues `(helper, Sim)` and returns. The alarm ends at once.
+- One `OneShotFunctionTask` drains the queue (`SliceQueue`, FIFO = alarm order): for each entry it calls the game's own body (`RunOrig` on the same helper object, so the same stored position, attempt count, reset after attempt 3 or re-arm), then `Simulator.Sleep(0)` before the next: **one Sim per tick**. The plans inside come from our task, not the Sim's: foreign START, so `FallbackAsync=1` runs them on the worker and only our task sleeps. With `FallbackAsync=0` they stay synchronous, but one Sim per tick instead of every alarm due that tick.
+- Skipped (counted as dropped): the Sim was destroyed, the world is shutting down or travelling, or the body threw (the alarm's caller swallows exceptions too). A task killed by a world unload leaves entries behind; the next queue start drops them.
+- What can change: the check runs one or more ticks after its alarm instead of in it. The body reads `sim.LotCurrent`, `Household.ActiveHouseholdLot`, `sim.Position == mLocation` and the rabbit-hole posture at run time; a Sim that starts moving in those ticks is skipped where the alarm would have planned it (the reverse cannot happen). Re-armed alarms and resets happen correspondingly later; `RandomUtil` draws keep their order among stuck checks but interleave differently with other draws. Same 3 AM window, same decisions up to that delay [inferred; the A/B compares resets].
+- Counters (`patches`): [127] `stuckcheckasync_queued`, [128] `_run`, [129] `_dropped`, [130] `_maxdepth`, [131] `_maxwait_simsec`.
+- Selftest `node tools/selftest/slicequeue/run.ts`: FIFO, depth and wait gauges, a clock that went back, `Clear`, random model (`slicequeue selftest ok`). The task and hook are game code and only testable in game.
+
+### 8.4 The other managed callers in the logs
+
+From the same three logs (stack depth 8, so the frames end at the `Route` helper) and `managed-callgraph.ts callers` [verified for counts; context from names, inferred]:
+
+| Caller (logged) | Reasons logged | Callers in the script DLLs | Calling context | Move into a task? |
+|---|---|---|---|---|
+| `Route.PlanToSlot` | `M1Pending` (57-97 ms, OFF and ON), `Skipped` (56 ms) | 162 sites: interaction `Run` bodies (jigs, social jigs, bar brawl, sprinklers, wardrobes...), `RoutingComponent` / `SimRoutingComponent`, `RabbitHole`, `PoolPortalObject` | Sim's own interaction task or another Sim's (foreign): a START was sent, the reason proves it | **No gain.** They already run in a yielding task; the refusal is the world state (`M1Pending`: pending lot updates and the `+0x918` try was busy, `fbPendBusy`) or a skipped job. A retry START a tick later (caller sleeps, then asks again) would fit them; not built (needs a reason channel back to ts3fixes). |
+| `Route.PlanToPointRadialRange` | `M1Pending` (71-90 ms) | 184 sites: `Lot`, `SimQueue`, `RoutingComponent`, `Boat`, interaction `Run` bodies | same | **No gain**, same as above. |
+| `ViewObjects.RouteToObject` / `CreateRouteToObject` | `Los` (53-59 ms) | 10 + 4 sites: view, photograph, critique art, horoscope, ant farm, interior designer | interaction tasks | **No.** Line-of-sight routes stay on the sim thread by design (§1.4, I-105-3); only `SyncCapMs` applies. |
+| `LiteDriver.Simulate` | `Foreign` (OFF, 52-79 ms) | car driver task | foreign task | Already handled by `FallbackAsync=1` (no such line in ON). |
+| `Ts3Agent.Handlers.SimRouteTo` | `Foreign` | our test agent | agent call | Test harness only. |
+
+None of the logged callers is task-less, so nothing besides the stuck check has a context problem to fix; the remaining sync plans are refusals (`M1Pending`, `Los`). Behavioural risk of a retry design for `M1Pending`: the caller's plan result arrives a tick or two later (same class as every async plan since 0.5.0).
+
+### 8.5 Test (not run)
+
+Repro `stuck-check-3am` (`tools/harness/repros.json`): `test_env {hour: 4}` jumps the clock across 3:00 (`SimClock.AddOneHour`; due alarms then fire, [inferred]), so the game's own cleanup alarm arms the stuck checks; waits 240 s for them, then reads `patches`. No agent action forces a check directly; one would construct `RunStuckCheckHelper` through reflection with `loc = sim.Position` and call `Execute` (not built: the clock jump runs the real path). Queue `tools/harness/queues/stuckcheck-async.json`: `bp-sca-off` / `bp-sca-on`, both `FallbackAsync=1`, `LogFallbackStack=16` (deep enough to show the alarm or our task below the route funnel), ON with `profile.fixesOn: stuckcheckasync`; asi 0.36.7 (`game-copy/ts3native.asi.0368`), ts3fixes and ts3agent (switch list, counters) built from this commit. Pass: no crash, `fbActiveTrip` 0, watchdogs 0, `stuckcheckasync_run` > 0. Read: stuck-check sync-plan lines (fewer, shorter in ON; stacks end in `StuckCheckDrain`), `_maxwait_simsec` (a few sim-minutes at most), Sims reset by the check vs OFF. Effort: built in ~1.5 h (agent, offline); the queue is 2 jobs (~25 min of game time).
+
+## 9. Candidate-loop callers (docs/141 §7, built 2026-10-21, offline, not run)
+
+The planner callers from docs/141 §4 that plan many times per call, fixed at the caller in ts3fixes `CandidateLoops.cs` (switches default off, counters 137-145, ledger docs/51 §205). They cut the number of plans; none changes the context a plan runs in.
+
+| docs/141 # | caller | context of the plans | `FallbackAsync=1` alone | switch | change |
+|---|---|---|---|---|---|
+| 1 | `Sim.FindRoutablePointInsideNearFrontDoor` (resets, send-home) | c mostly (reset, event, UI, dispose, load), some a/b | no help for c (sync, only `SyncCapMs`) | `safespotcap` | at most 6 routability plans per front-door search (EA's own `IsPointSafelyRoutable` limit 5); same spot when the first safe cell is among the first 6 |
+| 3 | `LotManager.GetFarthestLot(lot, actor, true)` | a/b: only `AlienSituation.SendAlienHome` and `TravelUtil` early departure plan | already async (own or foreign task) | `farthestsorted` | farthest first, same lot, plans = 1 + unroutable lots beyond the answer, cap 3, sim-day cache |
+| 5 | `Lot.GetRoutableIndoorPositions` | a (fire job setup) / b (`NpcParty.BringNpcGuests` one-shot) | already async (own or foreign task) | `indoorcap` | a room given up after 4 failed plans |
+
+- **Why no task move for #3 and #5:** their routing callers already run in yielding tasks (docs/141 §7.2, §6.3); the c chains docs/141 listed for them are the no-route overload (#3) and a class-hierarchy artefact (#5). For #1 a task move is not possible: every caller needs the spot back in the same call (reset puts the Sim there next).
+- **What the A/B reads** (`tools/harness/queues/candidate-loop-ab.json`, BP and SV x off / on / on+`routablecache`, 10 min, seed 12345, repro `candidate-loops`, ts3native 0.36.7, `FallbackAsync=1`, `SyncCapMs=0`, `LogFallbackStack=16`): the probe lines (the farthest lot id must be equal across arms), counters `safespotcap_*`, `farthest_*`, `indoorcap_*`, `routablecache_*`, sync plan lines whose stack shows one of the four methods (count, max ms), stuck Sims vs OFF. 6 jobs, ~1.5-2 h of game time; noisy-machine rule applies (correctness unless run clean).
