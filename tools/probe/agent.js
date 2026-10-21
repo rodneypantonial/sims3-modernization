@@ -1337,6 +1337,13 @@ rpc.exports = {
       // v73 (0.36.7, docs/134): sync fallback freezes; fbMode is the `--ab fallbackasync` switch, fbCapUs = SyncCapMs in us
       if (c.readS32() >= 73) f.push('fbMode', 'fbForeign', 'fbForeignStarted', 'fbPendApplied', 'fbPendBusy', 'fbDeepQueued',
         'fbCapUs', 'fbCapped', 'fbStacks', 'fbActiveTrip');
+      // v74-v77 are other branches' (no fields here yet); their pushes go before this line when they merge.
+      // v78 ([UnseenProbe], docs/143, unseen.cpp): class 0 visible, 1 unseen, 2 outside an agent update / unknown; kind 0 Sim,
+      // 1 other. unAgents_<class>_<kind>, unAcq_<class>_<0 steering, 1 avoidance, 2 other>, unWaitN_<class>_<0 steering,
+      // 1 avoidance, 2 footprint, 3 other>, unPlan_<0 other route, 1 car-only>_<class>. Report: tools/harness/unseen-report.ts
+      if (c.readS32() >= 78) f.push('unReady', 'unPasses', 'unCamFail', 'unSkipped', 'unFlips', ...n('unAgents', 4, 2),
+        ...n('unAgentUs', 4, 2), ...n('unAgentMaxUs', 2), ...n('unAcq', 9, 3), ...n('unWaitN', 12, 4), ...n('unWaitUs', 12, 4),
+        ...n('unFp', 3), ...n('unFpUs', 3), ...n('unPlan', 6, 3), ...n('unPlanUs', 6, 3), 'unReachX10', ...n('unEaOff', 2));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

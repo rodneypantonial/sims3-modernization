@@ -1,0 +1,35 @@
+[
+  {
+    "id": "bp-unseen-play",
+    "note": "docs/143 step 2: how much sim-thread locomotion work belongs to agents the player cannot see. Release ini defaults ([RouteAsync], [RouteGate] Sites+Enforce, [Discourage]) plus [UnseenProbe] Enabled=1 (counters v78, observe only, nothing skipped). Correctness/data job, daytime OK (timing read for shares, not absolute ms/s). Build: native\\ts3native\\build.cmd <repo>\\game-copy\\unseen-build from the docs/143 branch, then copy its ts3native.asi to game-copy\\ts3native.asi.unseen. BP Spring, seeded, 10 min. After: node tools/harness/unseen-report.ts <native.json>. Pass: no crash, 0 watchdog lines, unReady 15 (agent site, footprint, plans, keyed lock), unseen-report ok (classified updates > 0, camera fails <= 10% of passes), log line 'OK   unseen probe'.",
+    "asi": "game-copy/ts3native.asi.unseen",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 78,
+    "ini": { "UnseenProbe.Enabled": 1 },
+    "run": { "profile": { "minutes": 10, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 30
+  },
+  {
+    "id": "bp-unseen-big-crowd",
+    "note": "docs/143: the same with the rare-big-crowd repro (many walking Sims at once, BP): the steering / avoidance share by class when crowds form. Pass as bp-unseen-play.",
+    "asi": "game-copy/ts3native.asi.unseen",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 78,
+    "ini": { "UnseenProbe.Enabled": 1 },
+    "run": { "profile": { "minutes": 8, "seed": 12345, "repro": "rare-big-crowd" } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 23
+  },
+  {
+    "id": "ip-unseen-play",
+    "note": "docs/143: the same on Isla Paradiso (boats, water, long walks), 10 min seeded. Pass as bp-unseen-play.",
+    "asi": "game-copy/ts3native.asi.unseen",
+    "save": "Baseline-IP-Spring",
+    "minCounters": 78,
+    "ini": { "UnseenProbe.Enabled": 1 },
+    "run": { "profile": { "minutes": 10, "seed": 12345 } },
+    "gameArgs": ["-disablestoryprogression"],
+    "timeoutMin": 30
+  }
+]
