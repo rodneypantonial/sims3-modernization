@@ -58,7 +58,7 @@ Not built, on purpose: walk-level sleeps inside `DereferenceManager.Perform` (no
 
 With only this patch the inventory check itself still runs in one go (~three quarters of today's stall); PR #45's first commit removes its name lookups. Both PRs together leave no measured one-tick step [inferred].
 
-## 5. PR description (draft, not posted)
+## 5. PR description (posted 2026-10-21 as https://github.com/Chain-Reaction/NRaas/pull/46, two commits; in-game before/after to add as a PR comment)
 
 > **ErrorTrap: spread the load-up checks over several frames**
 >
