@@ -116,3 +116,28 @@ Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). R
     I-121-9 Slots_GetPositionOfSlotImpl (slot helper 0x76F0A0): in meta scoring 0 (0.0/min, -/scope), elsewhere 0; 0 distinct objects, 0 caller chains
     I-120-4 [0x11DC18C] at each Simulate: 0 ticks, 0 non-zero -> no data
     I-119-44 Sleep(0) resume ticks 0:0 1:0 2:0 3+:0; Sleep(1) 0:0 1:0 2:0 3+:0 -> no data (probe task did not run)
+
+## 2026-10-21T17:11 UTC, build e1729d1, jobs ip-slotro-offfirst
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+
+## 2026-10-21T17:29 UTC, build e1729d1, jobs ip-slotro-offfirst, ip-slotro-onfirst, sv-slotro-offfirst, sv-slotro-onfirst, bp-slotro-offfirst, bp-slotro-onfirst, bp-ut-play-offfirst, bp-ut-play-onfirst, ip-ut-play-offfirst, ip-ut-play-onfirst, bp-ut-crowd-offfirst, bp-ut-crowd-onfirst, bp-unseen-play-offfirst, bp-unseen-play-onfirst, sv-unseen-play-offfirst, sv-unseen-play-onfirst, ip-unseen-play-offfirst, ip-unseen-play-onfirst, bp-unseen-crowd-offfirst, bp-unseen-crowd-onfirst, bp-spreads-offfirst, bp-spreads-onfirst, sv-spreads-offfirst, sv-spreads-onfirst, bp-et-load-off, bp-et-load-on, bp-et-load-on-2, bp-et-load-off-2
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+
+## 2026-10-21T17:56 UTC, build e1729d1, jobs ip-slotro-offfirst, ip-slotro-onfirst, sv-slotro-offfirst, sv-slotro-onfirst, bp-slotro-offfirst, bp-slotro-onfirst, bp-ut-play-offfirst, bp-ut-play-onfirst, ip-ut-play-offfirst, ip-ut-play-onfirst, bp-ut-crowd-offfirst, bp-ut-crowd-onfirst, bp-unseen-play-offfirst, bp-unseen-play-onfirst, sv-unseen-play-offfirst, sv-unseen-play-onfirst, ip-unseen-play-offfirst, ip-unseen-play-onfirst, bp-unseen-crowd-offfirst, bp-unseen-crowd-onfirst, bp-spreads-offfirst, bp-spreads-onfirst, sv-spreads-offfirst, sv-spreads-onfirst, bp-et-load-off, bp-et-load-on, bp-et-load-on-2, bp-et-load-off-2
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+
+## 2026-10-21T18:21 UTC, build e1729d1, jobs ip-slotro-offfirst, ip-slotro-onfirst, sv-slotro-offfirst, sv-slotro-onfirst, bp-slotro-offfirst, bp-slotro-onfirst, bp-ut-play-offfirst, bp-ut-play-onfirst, ip-ut-play-offfirst, ip-ut-play-onfirst, bp-ut-crowd-offfirst, bp-ut-crowd-onfirst, bp-unseen-play-offfirst, bp-unseen-play-onfirst, sv-unseen-play-offfirst, sv-unseen-play-onfirst, ip-unseen-play-offfirst, ip-unseen-play-onfirst, bp-unseen-crowd-offfirst, bp-unseen-crowd-onfirst, bp-spreads-offfirst, bp-spreads-onfirst, sv-spreads-offfirst, sv-spreads-onfirst, bp-et-load-off, bp-et-load-on, bp-et-load-on-2, bp-et-load-off-2
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+
+## 2026-10-21T19:03 UTC, build e1729d1, jobs ip-slotro-offfirst, ip-slotro-onfirst, sv-slotro-offfirst, sv-slotro-onfirst, bp-slotro-offfirst, bp-slotro-onfirst, bp-ut-play-offfirst, bp-ut-play-onfirst, ip-ut-play-offfirst, ip-ut-play-onfirst, bp-ut-crowd-offfirst, bp-ut-crowd-onfirst, bp-unseen-play-offfirst, bp-unseen-play-onfirst, sv-unseen-play-offfirst, sv-unseen-play-onfirst, ip-unseen-play-offfirst, ip-unseen-play-onfirst, bp-unseen-crowd-offfirst, bp-unseen-crowd-onfirst, bp-spreads-offfirst, bp-spreads-onfirst, sv-spreads-offfirst, sv-spreads-onfirst, bp-et-load-off, bp-et-load-on, bp-et-load-on-2, bp-et-load-off-2
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|

@@ -373,3 +373,21 @@ The measured "footprint alone" and "rate alone" A/Bs showed no route change, whi
 H2 vs H4 then come from the per-part pairs: the cars pair (route time with `unseencars` alone) and the footprint pair (already measured: no change).
 
 **Checks:** `TestUnseenDiag` (split by class, last part wins with its age, the 8-pass window, deferred notices count list / avoidance / rate but not footprint, other-thread calls pass through uncounted) and the phase-1 test's notice count (`utListNotices`, `utDefer_0`); `unseen-report.ts` prints the lines (`--self-check`). Queue `tools/harness/queues/unseen-diag-ab.json` (not run): `ip-ut2-diag` (IP) and `bp-ut2-diag-crowd` (`rare-big-crowd`), 6 min, 1.2-min slices, every part `--ab` (warm-up + off,on,on,off; off,on,off,on is not supported by profile-world.ts), asi `game-copy/ts3native.asi.0316diag`. No fix is built until the cause is shown. Ledger §215.
+
+### 8.15 Why the throttle gains ~0: results (2026-10-22, clean night, ts3native 0.36.15 / 0.36.18)
+
+All numbers are measured, as pair means of an off-first and an on-first job (on minus off), so the slow middle slices of every run cancel. Single-order jobs (off, on, on, off) are not usable here: the middle slices are slow with nothing switching (BP crowd single-order deltas -33% and +39% for the same switch).
+
+| Test (queue) | it/s | locomotion ms/s | summed `+0x918` wait ms/s | Replan + ReplanFromPosition ms/s |
+|---|---|---|---|---|
+| List only, BP (`clean-night-unseen-p2` list pair) | +2.5 it/s (~+5%) | -2.6 | +0.5 | route -8.8 |
+| List + Footprint + Rate vs all off, IP run 1 / run 2 / BP crowd (`unseen-noavoid-ab` + twins) | -1.3% / +0.8% / +2.9% | -2.1 / -11.0 / +5.8 | +7.1 / -9.0 / +12.9 | +18.3 / +4.5 / -0.8 |
+| Avoid alone, other parts on in both halves, IP / BP crowd (`unseen-avoid-iso` + twins) | -10.8% / -10.6% | +10.7 / +14.1 | +10.3 / +13.5 | -17.9 / +7.7 |
+
+Findings:
+1. **The wait the design expected to remove is conserved.** Per part, the sim thread's summed keyed `+0x918` wait stays the same (list 77.7 vs 77.2 ms/s: steering -2.6, other keys up by the same amount; §8.14). The route worker's job time (`asyncUs` ~115 ms/s) bounds it; a skipped acquirer hands the wait to the next acquirer in the same tick (m ~ 0 in §6.3). The §8.7 estimate of ~25-45 ms/s assumed these waits were removable.
+2. **The CPU left to save is small.** EA already runs off-screen Sims on `OffScreenSimBrain` + `SimpleBody`; the parts save at most a few ms/s of locomotion, within the per-run noise.
+3. **The avoidance skip costs more than it saves** (both orders negative in IP): more locomotion work and more lock waits. Mechanism (inferred): late avoidance lets unseen Sims run into each other, so their steering and replans work harder.
+4. The release default is already the safe set: `release-features unseenthrottle` turns on `Enabled=1` with `List=1`, `Avoid=0`, `Footprint=0`, `Rate=0`.
+
+What would cut the wait is a shorter or lent `+0x918` hold (P5b `ReleaseLock`, P5c `FreeLock`, design H2 docs/86, S2), not fewer acquirers. The `unseen-traffic` cars pair is not usable (it/s jumps from ~50 to ~300 after the first slice in both orders).
