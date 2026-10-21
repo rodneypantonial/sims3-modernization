@@ -2,7 +2,7 @@
   {
     "id": "ip-slotro-offfirst",
     "note": "SlotEnabledRO A/B for v0.2.0 (docs/136: ship if it holds on IP/SV), release ini base (RouteSnap/P5c off), IP 10 min, 2-min slices, off-first to cancel the slot-1 bias. Pass: no crash, 0 watchdog lines; read key 0x62F782 and 0x83156D per side with wait-ab.ts, plus it/s and hitches.",
-    "asi": "game-copy/ts3native.asi.0311",
+    "asi": "game-copy/ts3native.asi.0312",
     "save": "Baseline-IP-Spring",
     "minCounters": 76,
     "ini": {
@@ -34,7 +34,7 @@
   {
     "id": "ip-slotro-onfirst",
     "note": "SlotEnabledRO A/B for v0.2.0 (docs/136: ship if it holds on IP/SV), release ini base (RouteSnap/P5c off), IP 10 min, 2-min slices, on-first to cancel the slot-1 bias. Pass: no crash, 0 watchdog lines; read key 0x62F782 and 0x83156D per side with wait-ab.ts, plus it/s and hitches.",
-    "asi": "game-copy/ts3native.asi.0311",
+    "asi": "game-copy/ts3native.asi.0312",
     "save": "Baseline-IP-Spring",
     "minCounters": 76,
     "ini": {
@@ -67,7 +67,7 @@
   {
     "id": "sv-slotro-offfirst",
     "note": "SlotEnabledRO A/B for v0.2.0 (docs/136: ship if it holds on IP/SV), release ini base (RouteSnap/P5c off), SV 10 min, 2-min slices, off-first to cancel the slot-1 bias. Pass: no crash, 0 watchdog lines; read key 0x62F782 and 0x83156D per side with wait-ab.ts, plus it/s and hitches.",
-    "asi": "game-copy/ts3native.asi.0311",
+    "asi": "game-copy/ts3native.asi.0312",
     "save": "Baseline-SV-Spring",
     "minCounters": 76,
     "ini": {
@@ -99,7 +99,7 @@
   {
     "id": "sv-slotro-onfirst",
     "note": "SlotEnabledRO A/B for v0.2.0 (docs/136: ship if it holds on IP/SV), release ini base (RouteSnap/P5c off), SV 10 min, 2-min slices, on-first to cancel the slot-1 bias. Pass: no crash, 0 watchdog lines; read key 0x62F782 and 0x83156D per side with wait-ab.ts, plus it/s and hitches.",
-    "asi": "game-copy/ts3native.asi.0311",
+    "asi": "game-copy/ts3native.asi.0312",
     "save": "Baseline-SV-Spring",
     "minCounters": 76,
     "ini": {
@@ -132,7 +132,7 @@
   {
     "id": "bp-slotro-offfirst",
     "note": "SlotEnabledRO A/B for v0.2.0 (docs/136: ship if it holds on IP/SV), release ini base (RouteSnap/P5c off), BP 10 min, 2-min slices, off-first to cancel the slot-1 bias. Pass: no crash, 0 watchdog lines; read key 0x62F782 and 0x83156D per side with wait-ab.ts, plus it/s and hitches.",
-    "asi": "game-copy/ts3native.asi.0311",
+    "asi": "game-copy/ts3native.asi.0312",
     "save": "Baseline-BP-Spring",
     "minCounters": 76,
     "ini": {
@@ -164,7 +164,7 @@
   {
     "id": "bp-slotro-onfirst",
     "note": "SlotEnabledRO A/B for v0.2.0 (docs/136: ship if it holds on IP/SV), release ini base (RouteSnap/P5c off), BP 10 min, 2-min slices, on-first to cancel the slot-1 bias. Pass: no crash, 0 watchdog lines; read key 0x62F782 and 0x83156D per side with wait-ab.ts, plus it/s and hitches.",
-    "asi": "game-copy/ts3native.asi.0311",
+    "asi": "game-copy/ts3native.asi.0312",
     "save": "Baseline-BP-Spring",
     "minCounters": 76,
     "ini": {
