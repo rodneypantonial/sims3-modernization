@@ -121,7 +121,7 @@ Queue jobs (not added here): `bp-rtoro-shadow` (S2 Mode 1, SlotEnabledRO on, Rou
 
 ## 7. Counters
 
-Next free ts3native counters version at the time of writing: **v75** (v74 is reserved by docs/137); after the 0.36.11 merge: **v77** (v74 design U, v75 M1Retry, v76 reserved by docs/137). Not reserved here; reserve in docs/registry.md when the build starts.
+Next free ts3native counters version at the time of writing: **v75** (v74 is reserved by docs/137); after the 0.36.11 merge: **v78** (v74 design U, v75 M1Retry, v76 design G, v77 reserved by docs/137). Not reserved here; reserve in docs/registry.md when the build starts.
 
 | Field | Meaning |
 |---|---|

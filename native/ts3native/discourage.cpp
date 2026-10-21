@@ -366,6 +366,12 @@ static void InstallFootprintDefer(const wchar_t* ini) {
 
 static void InstallDiscourage(const wchar_t* ini) {
     if (!ts3native_counters.rgEnforce) return;  // the deferral is only needed (and only safe to reason about) with the gate on
+    // design G standalone (docs/88 §10, p5c.cpp P5cPark): independent of D's detours and of P5c / RouteSnap
+    if (GetPrivateProfileIntW(L"Discourage", L"DestroyPark", 0, ini)) {
+        ts3native_counters.dpMode = 1;
+        ts3native_counters.dpReady = 1;
+        Log("OK   destroy park (design G): a destroy during an async route job parks one reference and runs without the wait");
+    }
     // default off until the 0.12.4 alignment fix has run in game (0.12.2 crashed on an 8-byte aligned points copy)
     if (!GetPrivateProfileIntW(L"Discourage", L"Enabled", 0, ini)) { Log("discourage deferral off (Enabled=0)"); return; }
     g_discAddOrig = (DiscAddFn)InstallDetour("RoutingWorld_AddDiscourageFootprint", DISC_ADD, kDiscAddPro, sizeof(kDiscAddPro), (void*)DiscAddHook);

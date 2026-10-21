@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3191 int32 (v75; no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3195 int32 (v76; no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1222,8 +1222,14 @@ struct Ts3nCounters {
     LONG fbRetryQueued;              // +0x31D0, parked STARTs queued on a later READY (pending updates applied or gone)
     LONG fbRetryGaveUp;              // +0x31D4, parked STARTs that planned synchronously (tick cap, other refusal, poll cap)
     LONG fbRetryTicksMax;            // +0x31D8, most READY ticks one parked START waited
+    // v76 (docs/88 §10): design G standalone, [Discourage] DestroyPark=1 (p5c.cpp P5cPark / P5cFlush; the graveyard and its
+    // p5c* counters shared)
+    LONG dpReady;                    // +0x31DC, 1 = installed ([RouteGate] Enforce=1 and [Discourage] DestroyPark=1)
+    volatile LONG dpMode;            // +0x31E0, runtime switch (--ab destroypark): 1 = a destroy during any async job parks
+    LONG dpParked;                   // +0x31E4, parks outside a P5c window (also in p5cParked, the graveyard total)
+    LONG dpKeptWait;                 // +0x31E8, destroys outside a P5c window that waited as before (also in p5cKeptWait[4])
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {75,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {76,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

@@ -19,6 +19,8 @@
 //   F2. arm / disarm races (0.18.0): disarmed site not counted; writer gone before the arm; writer entering after the arm
 //      but before A_RUNNING; the job ending (and the next arming) inside the clone with a writer in the disarmed site.
 //   G. fix D-X; H. design H2 (see the sections);
+//   DG. design G standalone ([Discourage] DestroyPark): the game's DestroyById / FindById / release on a fake object service,
+//      a job thread holding raw pointers across the destroys (park on: no freed read, no job-thread destructor; off: both);
 //   J. [ObstructedRO] (0.22.1): the game's IC_Route_IsPointObstructedBySim 0x751480 vs OrRun (fakes for its phase-1 callees
 //      0x74B2C0, 0xADD860, 0xB015B0, 0x74A8F0 and the route's vtable pair), then its detour: job, shadow, QL busy.
 //   SNAP. route snapshot P3 (snap.cpp, docs/94 §4.4): K1, K2, K5 on the fake world of snap-fake.h, high-cost stamps and
@@ -3106,6 +3108,143 @@ int main(int argc, char** argv) {
         printf("G2: 0x635700 lot 0 with a pending remove on the id's last FME: the game's walk faults reading 0x%08lX at 0x0063576A "
                "(the bp-snap-p4 crash); after SnLotRemovePending's flush it returns; an iterated Q is counted (%ld) and not flushed\n",
                crashAddr, k.lrPendBusy);
+    }
+    // DG. design G standalone ([Discourage] DestroyPark, p5c.cpp P5cPark / P5cFlush outside a P5c window; docs/88 §6, §10):
+    //     the game's own ObjectService_DestroyById 0x939420, FindById 0x939560, FindByIdAddRef 0x9395A0 (through P5cPark) and
+    //     release 0x7460F0 on a fake object service (0x409 buckets at +0x10, end value [+0x1034], count [+0x1038]). A job
+    //     thread looks objects up by id (raw pointers; some also take a reference, the 0x643010 pattern), the main (owner)
+    //     thread destroys some of them, then the job reads them and drops its references. Park on: no read of a destroyed-and-
+    //     freed block, no destructor on the job thread, each destroyed object freed exactly once at the flush. Park off without
+    //     the wait (option P): the negative control must see both hazards. (Revived from the unmerged 0.30.0 branch 14a25ef.)
+    {
+        typedef u8(__fastcall* DestroyFn)(void* svc, void*, DWORD lo, DWORD hi);   // ret 8
+        typedef u8*(__fastcall* FindFn)(void* svc, void*, DWORD lo, DWORD hi);     // ret 8, NULL on a miss
+        static const DestroyFn destroyById = (DestroyFn)(uintptr_t)0x00939420;
+        static const FindFn findById = (FindFn)(uintptr_t)0x00939560;
+        assert(Matches((const void*)(uintptr_t)0x00939420, kRtSites[7].pro, kRtSites[7].len) && kRtSites[7].kind == RT_DESTROY);
+        assert(*(const DWORD*)(uintptr_t)(0x011DC2A8 + 5 * 4) == 0 && *(const DWORD*)(uintptr_t)(0x011DC2A8 + 6 * 4) == 0);  // no event 5/6 handlers
+        static const int kN = 32;
+        struct DgJob {
+            u8* svc; DWORD ids[kN]; int n; bool ref[kN]; HANDLE go, looked, go2, done; DWORD mainTid;
+            volatile LONG poisoned, jobDtors, frees, stop;
+        };
+        static DgJob J;
+        struct DgFk {
+            static void __fastcall Dtor(u8* obj, void*, DWORD flag) {  // vtable slot 0, deleting destructor (ret 4)
+                assert(flag == 1);
+                *(DWORD*)(obj + 0x18) = 0xDDDDDDDD;  // poisoned, not freed: the negative control keeps running
+                InterlockedIncrement(&J.frees);
+                if (GetCurrentThreadId() != J.mainTid) InterlockedIncrement(&J.jobDtors);
+            }
+            static void* __cdecl Svc() { return J.svc; }
+            static DWORD WINAPI Job(void*) {
+                u8* p[kN];
+                for (;;) {
+                    WaitForSingleObject(J.go, INFINITE);
+                    if (J.stop) return 0;
+                    for (int i = 0; i < J.n; i++) {
+                        p[i] = findById(J.svc, NULL, J.ids[i], 0);
+                        assert(p[i]);
+                        if (J.ref[i]) InterlockedIncrement((LONG*)(p[i] + 4));
+                    }
+                    SetEvent(J.looked);
+                    WaitForSingleObject(J.go2, INFINITE);
+                    for (int i = 0; i < J.n; i++) {
+                        if (*(volatile DWORD*)(p[i] + 0x18) == 0xDDDDDDDD) InterlockedIncrement(&J.poisoned);
+                        if (J.ref[i]) g_objRelease((void**)&p[i], NULL);
+                    }
+                    SetEvent(J.done);
+                }
+            }
+        };
+        static DWORD vt[1] = {(DWORD)(uintptr_t)DgFk::Dtor};
+        static u8 objs[kN][0x40];
+        J.svc = (u8*)A(0x1200);
+        *(DWORD*)(J.svc + 0x1034) = kSentinel;  // the bucket walk of the erase stops on it (non-zero)
+        J.mainTid = GetCurrentThreadId();
+        J.go = CreateEventW(NULL, FALSE, FALSE, NULL);
+        J.looked = CreateEventW(NULL, FALSE, FALSE, NULL);
+        J.go2 = CreateEventW(NULL, FALSE, FALSE, NULL);
+        J.done = CreateEventW(NULL, FALSE, FALSE, NULL);
+        HANDLE dgTh = CreateThread(NULL, 0, DgFk::Job, NULL, 0, NULL);
+        const SvcFn svcSave = g_objSvc;
+        g_objSvc = DgFk::Svc;
+        g_async.owner = J.mainTid;
+        g_discCount = 0;
+        g_p5cJob = 0, g_p5bWin = 0;  // standalone: no P5c window
+        k.rtClosing = 0;
+        k.dpReady = 1;
+        long keptTotal = 0, offPoisoned = 0, offJobDtors = 0;
+        const LONG low0 = k.p5cCountLow;
+        const int runs = cases + cases / 4;
+        for (int c = 0; c < runs; c++) {
+            const bool on = c < cases;  // the last quarter: park off, no wait (negative control)
+            J.n = 4 + (int)Rnd(kN - 3);
+            bool kill[kN];
+            int kills = 0;
+            for (int i = 0; i < J.n; i++) {
+                u8* o = objs[i];
+                memset(o, 0, 0x40);
+                *(DWORD**)o = vt;
+                *(LONG*)(o + 4) = 1;  // the hash's reference
+                J.ids[i] = (Rnd(0x10000) << 8) | (DWORD)i;  // unique per case (low byte), random bucket
+                *(DWORD*)(o + 8) = J.ids[i];
+                *(DWORD*)(o + 0x18) = 0x5AFE0000 | i;
+                DWORD* bucket = (DWORD*)(J.svc + 0x10 + (J.ids[i] % 0x409) * 4);
+                *(DWORD*)(o + 0x10) = *bucket;
+                *bucket = (DWORD)(uintptr_t)o;
+                ++*(DWORD*)(J.svc + 0x1038);
+                J.ref[i] = Rnd(2) != 0;
+                kill[i] = Rnd(2) != 0;
+                kills += kill[i] ? 1 : 0;
+            }
+            J.poisoned = J.jobDtors = J.frees = 0;
+            k.dpMode = on ? 1 : 0;
+            g_async.state = A_RUNNING;
+            SetEvent(J.go);
+            WaitForSingleObject(J.looked, INFINITE);
+            const LONG parked0 = k.dpParked;
+            for (int i = 0; i < J.n; i++) {
+                if (!kill[i]) continue;
+                assert(P5cPark(J.ids[i], 0) == on);
+                assert(destroyById(J.svc, NULL, J.ids[i], 0) == 1);
+                assert(findById(J.svc, NULL, J.ids[i], 0) == NULL);
+            }
+            if (on) assert(J.frees == 0 && k.dpParked - parked0 == kills && g_p5cGyN == kills);
+            P5cFlush();  // a flush point while the job runs: refused
+            if (on) assert(J.frees == 0 && g_p5cGyN == kills);
+            SetEvent(J.go2);
+            WaitForSingleObject(J.done, INFINITE);
+            if (on) assert(J.frees == 0);  // still parked: no flush since the job
+            g_async.state = A_IDLE;
+            P5cFlush();
+            assert(g_p5cGyN == 0 && *(DWORD*)(J.svc + 0x1038) == (DWORD)(J.n - kills));
+            if (on) {
+                assert(J.poisoned == 0 && J.jobDtors == 0 && J.frees == kills);
+                keptTotal += kills;
+            } else {
+                offPoisoned += J.poisoned;
+                offJobDtors += J.jobDtors;
+            }
+            for (int i = 0; i < J.n; i++) {
+                if (kill[i]) { assert(*(DWORD*)(objs[i] + 0x18) == 0xDDDDDDDD); continue; }  // freed
+                assert(*(LONG*)(objs[i] + 4) == 1 && *(DWORD*)(objs[i] + 0x18) == (0x5AFE0000 | (DWORD)i));
+                assert(destroyById(J.svc, NULL, J.ids[i], 0) == 1);  // no job: survivors go as today
+            }
+            assert(*(DWORD*)(J.svc + 0x1038) == 0 && J.frees == J.n);
+            for (int b = 0; b < 0x409; b++) assert(((DWORD*)(J.svc + 0x10))[b] == 0);
+        }
+        assert(offPoisoned > 0 && offJobDtors > 0 && k.p5cCountLow == low0);
+        J.stop = 1;
+        SetEvent(J.go);
+        WaitForSingleObject(dgTh, INFINITE);
+        CloseHandle(dgTh);
+        g_objSvc = svcSave;
+        g_async.owner = 0;
+        k.dpMode = 0, k.dpReady = 0;
+        printf("DG: design G standalone on the game's DestroyById / FindById / FindByIdAddRef / release: %d cases, %ld objects "
+               "parked and freed once at the flush, 0 freed reads, 0 job-thread destructors; negative control (no wait, no park, "
+               "%d cases): %ld freed reads, %ld job-thread destructors\n", cases, keptTotal, cases / 4, offPoisoned, offJobDtors);
     }
     // K. design SH (slotro.cpp, docs/90): the gate-skip decision and the interlocked portal count pair on the game's own code.
     // SH runs the game's own 0x76F0A0 body under a QL-shared hold; the hold changes no computation, it only lets RgEnter skip

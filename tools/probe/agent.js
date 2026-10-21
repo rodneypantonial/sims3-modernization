@@ -1343,6 +1343,8 @@ rpc.exports = {
         'usfGoneEnable0', 'usfSwept', 'usfGoneEnable1', 'usfIdMismatch', 'usfAgeMaxMs', 'usfApplyInJob');
       // v75 (docs/134 §2.6): M1Retry, fbRetryMode = `--ab m1retry`
       if (c.readS32() >= 75) f.push('fbRetryMode', 'fbRetryParked', 'fbRetryQueued', 'fbRetryGaveUp', 'fbRetryTicksMax');
+      // v76 (docs/88 §10): design G standalone, [Discourage] DestroyPark; dpMode is the `--ab destroypark` switch
+      if (c.readS32() >= 76) f.push('dpReady', 'dpMode', 'dpParked', 'dpKeptWait');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
