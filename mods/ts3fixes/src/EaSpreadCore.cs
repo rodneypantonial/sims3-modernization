@@ -11,9 +11,28 @@ namespace Ts3Fixes
     public static class EaSpreadCore
     {
         public const int kSliceUs = 2000;    // a slice ends after this much work...
-        public const int kMaxLots = 4;       // ...or after this many lots,
-        public const int kMaxActors = 16;    // Sims (nightly NPC inventory seeding + stuck-check alarms),
+        public const int kMaxActors = 16;    // ...or after this many Sims (nightly NPC inventory seeding + stuck-check alarms),
         public const int kMaxDecayPairs = 96; // or relationships stepped, whichever comes first
+
+        public const int kMaxLotUnits = 64;  // venue cleanup: objects tested or acted on (plus a few per-lot steps) per tick
+
+        // Units for the game's two-step "find every object that needs it, then act on each" loop over a list read at the
+        // owner's turn: one unit per object to test, then one per object to act on (only the found ones act, in list
+        // order), so one big lot continues mid-list in the next tick. An object gone by its act unit is skipped.
+        public static void AddFindThenAct<T>(List<Job> into, IList<T> items, Predicate<T> find, Action<T> act, Predicate<T> stillThere)
+        {
+            bool[] found = new bool[items.Count];
+            for (int i = 0; i < items.Count; i++)
+            {
+                int k = i;
+                into.Add(delegate { found[k] = find(items[k]); });
+            }
+            for (int i = 0; i < items.Count; i++)
+            {
+                int k = i;
+                into.Add(delegate { if (found[k] && stillThere(items[k])) act(items[k]); });
+            }
+        }
 
         public static bool SliceFull(int items, long elapsedUs, int maxItems, long maxUs) { return items >= maxItems || elapsedUs >= maxUs; }
 

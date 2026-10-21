@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[209]`; `int[208]` before the decay pairs-per-tick counter, `int[207]` before the pet pool chain guard, `int[177]` before the EA maintenance spreading, `int[167]` before the ErrorTrap load-up spreading, `int[156]` before the Overwatch cleanup spreading, `int[146]` before the docs/144 unseen throttle, `int[137]` before the candidate-loop caps, `int[132]` before the replan defer, `int[127]` before stuckcheckasync, `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[210]`; `int[209]` before the venue-cleanup units counter, `int[208]` before the decay pairs-per-tick counter, `int[207]` before the pet pool chain guard, `int[177]` before the EA maintenance spreading, `int[167]` before the ErrorTrap load-up spreading, `int[156]` before the Overwatch cleanup spreading, `int[146]` before the docs/144 unseen throttle, `int[137]` before the candidate-loop caps, `int[132]` before the replan defer, `int[127]` before stuckcheckasync, `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -67,7 +67,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 197-206 | reserved by the unseen phase 2 branch (`unseencars` 197-200, its array `int[207]`) | not on master yet |
 | 207 | `EaSpread.cs`, pet pool guard | added 2026-10-21 (docs/147 §3.1): pet pool alarm fires from a second alarm chain, dropped (agent `easpread_pets_extra_dropped`) |
 | 208 | `EaSpread.cs`, decay | added 2026-10-21 (docs/147 §4.1): most relationships stepped in one decay tick, the budget unit (agent `easpread_decay_max_pairs_tick`) |
-| **209+** | next free | reserve here |
+| 209 | `EaSpread.cs`, lots | added 2026-10-21 (docs/147 §2.1): most venue-cleanup units (objects tested, cleaned or repaired, per-lot steps) in one tick (agent `easpread_lots_max_units_tick`) |
+| 210-219 | reserved for this branch's slicing counters (overwatchspread, errortrapspread) | 220-222 belong to `foreignreplan` |
+| **223+** | next free | reserve here |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

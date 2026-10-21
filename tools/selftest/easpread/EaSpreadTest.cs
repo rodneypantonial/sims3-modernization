@@ -285,14 +285,54 @@ static class EaSpreadTest
         Check(!EaSpreadCore.ExtraPoolFire(0f) && EaSpreadCore.ExtraPoolFire(0.5f), "extra fire only while the stored alarm is due later");
     }
 
+    sealed class Obj { public int Id; public bool Dirty, Gone, Cleaned; public int Acts; }
+
+    // Venue cleanup units: a lot with 1,000 objects (every third dirty) and two small lots, sliced at 64 units, with objects
+    // destroyed while the big lot is mid-split. Found set = the one-shot predicate's; each found object still there is
+    // cleaned once, in list order; destroyed ones are not touched; no slice runs more than its budget.
+    static void GiantLotUnits()
+    {
+        List<List<Obj>> lots = new List<List<Obj>>();
+        int[] sizes = { 1000, 5, 0 };
+        for (int l = 0; l < sizes.Length; l++)
+        {
+            List<Obj> objs = new List<Obj>();
+            for (int i = 0; i < sizes[l]; i++) { Obj o = new Obj(); o.Id = l * 10000 + i; o.Dirty = i % 3 == 0; objs.Add(o); }
+            lots.Add(objs);
+        }
+        List<int> order = new List<int>();
+        DailyPairPass<List<Obj>, Job> pass = new DailyPairPass<List<Obj>, Job>();
+        pass.Begin(lots, delegate(List<Obj> lot)
+        {
+            List<Job> u = new List<Job>();
+            EaSpreadCore.AddFindThenAct<Obj>(u, lot, delegate(Obj o) { return o.Dirty; },
+                delegate(Obj o) { o.Acts++; o.Cleaned = true; order.Add(o.Id); }, delegate(Obj o) { return !o.Gone; });
+            return u;
+        }, delegate(List<Obj> lot, Job unit) { unit(); return true; }, delegate { });
+        int slices = 0, units;
+        bool done = false;
+        while (!done)
+        {
+            done = pass.Slice(EaSpreadCore.kMaxLotUnits, 2000, delegate { return 0; }, out units);
+            Check(units <= EaSpreadCore.kMaxLotUnits, "slice within the unit budget");
+            if (++slices == 20) foreach (Obj o in lots[0]) if (o.Id % 7 == 0 && o.Acts == 0) o.Gone = true; // destroyed mid-split (find phase done, act phase partway)
+        }
+        Check(slices >= 2000 / EaSpreadCore.kMaxLotUnits, "the big lot took >= 31 slices (" + slices + ")");
+        foreach (List<Obj> lot in lots)
+            foreach (Obj o in lot)
+                Check(o.Acts == (o.Dirty && !o.Gone ? 1 : 0), "object " + o.Id + " cleaned " + o.Acts + " times");
+        for (int i = 1; i < order.Count; i++) Check(order[i] > order[i - 1], "cleaned in list order");
+    }
+
     static int Main()
     {
+        GiantLotUnits();
         PetAlarmStaysOneChain();
         SlicedPassCoversEachItemOnce(new Random(1));
         DailyDecayMatchesReference();
         GiantSimChangesMidPass();
         Check(EaSpreadCore.OwnsPair(1, 2) && !EaSpreadCore.OwnsPair(2, 1) && !EaSpreadCore.OwnsPair(3, 3), "pair owner = lower id");
-        Check(EaSpreadCore.SliceFull(EaSpreadCore.kMaxLots, 0, EaSpreadCore.kMaxLots, EaSpreadCore.kSliceUs) && EaSpreadCore.SliceFull(1, EaSpreadCore.kSliceUs, 99, EaSpreadCore.kSliceUs)
+        Check(EaSpreadCore.SliceFull(EaSpreadCore.kMaxLotUnits, 0, EaSpreadCore.kMaxLotUnits, EaSpreadCore.kSliceUs) && EaSpreadCore.SliceFull(1, EaSpreadCore.kSliceUs, 99, EaSpreadCore.kSliceUs)
             && !EaSpreadCore.SliceFull(1, 0, 2, EaSpreadCore.kSliceUs), "slice full by count or time");
         Console.WriteLine(sFails == 0 ? "easpread selftest: PASS" : "easpread selftest: " + sFails + " FAIL");
         return sFails == 0 ? 0 : 1;
