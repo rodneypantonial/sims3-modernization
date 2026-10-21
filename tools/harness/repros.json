@@ -8574,5 +8574,92 @@
       "minutes": 4
     },
     "expect": "ours: easpread_decay_ticks > 1, easpread_decay_max_tick_us < ~5000, easpread_decay_threw 0, easpread_decay_finished_early 0; both verify lines: relationships after <= before (drops only), the second day's sum |liking| change about the first's (same per-pair step; the two days differ only by the first day's decay). Exact per-pair equality is the selftest's job (tools/selftest/easpread), not this run's"
+  },
+  {
+    "id": "bp-errortrap-spread-inventory",
+    "bug": "NRaas ErrorTrap's load-up checks run in one FunctionTask tick one sim-minute after every load: a 0.5-0.9 s frame, about three quarters in its inventory check, which looks up a localized name for every world object for its log text (docs/146 §2)",
+    "fix": "ts3fixes ErrorTrapSpread.cs (switch errortrapspread, tuning kErrorTrapSpread, default off): ErrorTrap's own per-inventory check for objects with an inventory and the household inventories, no name lookups for the rest, <= 2 ms per tick, a tick break before and after; errortrapspreadverify counts the corrections either path logs",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true,
+          "errortrapspreadverify": true
+        },
+        "note": "applied log must list Inventories.CheckInventories: ok (else ErrorTrap missing or changed: see the errortrapspread line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "ours"
+          ]
+        },
+        "waitS": 10,
+        "note": "ours first: 'inventory pass: N objects, M inventories checked, K name lookups skipped, T ticks, longest x ms' and 'verify: our pass logged C corrections'"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "theirs"
+          ]
+        },
+        "waitS": 5,
+        "note": "ErrorTrap's own one-tick check right after ours; under profile-world --taskstall 250 its stall row shows Inventories.GetName"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "errortrapspread_log has both verify lines"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "etspread_passes",
+      "min": 1,
+      "minutes": 1
+    },
+    "expect": "ours: etspread_passes 1 (2 when the load-up check ran ours too), etspread_ticks > 1, etspread_max_tick_us < ~5000, etspread_names_skipped > 0, etspread_failed 0; ErrorTrap's own check after it: 'verify: ErrorTrap's own check logged 0 corrections' (ours left nothing it would correct). Run once more with the two calls swapped on a fresh load: theirs first, then ours logs 0. Same counts both orders = same result"
+  },
+  {
+    "id": "bp-errortrap-spread-upstream-yield",
+    "bug": "Our spreading must stand down when an ErrorTrap build spreads the load-up scan itself (upstream patch, docs/146 §4)",
+    "fix": "ts3fixes ErrorTrapSpread.cs: marker NRaas.ErrorTrap.SpreadScanVersion present = nothing patched; errortrapspreadfakeupstream simulates it on the installed build",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true,
+          "errortrapspreadfakeupstream": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 10,
+        "note": "returns 'Upstream'; ErrorTrap's own check runs"
+      },
+      {
+        "cmd": "patches",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "etspread_theirs",
+      "min": 1,
+      "minutes": 1
+    },
+    "expect": "etspread_upstream -1, etspread_passes 0 (unless the load-up check ran with the switch on), etspread_theirs 1, errortrapspread_log 'upstream spreading found (faked), ours off'. With the patched ErrorTrap installed (no fake switch): applied log 'errortrapspread: upstream spreading found (v1), ours off', etspread_upstream 1, no CheckInventories patch line"
   }
 ]

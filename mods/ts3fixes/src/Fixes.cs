@@ -50,6 +50,7 @@ namespace Ts3Fixes
             ApplyRouteBackoff();
             ApplyOverwatchStuck(false);
             ApplyOverwatchSpread(false);
+            ApplyErrorTrapSpread(false);
             ApplyPortalAdaptorLeak();
             ApplyCasGrid();
             ApplySpatialCache();
@@ -101,6 +102,7 @@ namespace Ts3Fixes
         // (UnseenThrottle.cs, docs/144): environment calls classified / unseen / skipped, motive updates classified / unseen /
         // skipped, broadcaster per-object rule unseen pulses run / skipped, unseen motive updates leaving a need <= -95, gate restarts,
         // [156-166] NRaas Overwatch nightly cleanups spread (OverwatchSpread.cs, docs/145),
+        // [167-176] NRaas ErrorTrap load-up inventory check spread (ErrorTrapSpread.cs, docs/146).
         // [177-196] EA maintenance alarms spread (EaSpread.cs, docs/147): venue cleanup passes / lots / Sims stepped / ticks /
         // longest tick us / verify objects left to clean / passes stopped, pet pool alarms moved to our task / pets added / ticks /
         // most ticks for one alarm / alarms left to the game (busy), decay passes / Sims queued / pairs stepped / pairs dropped /
@@ -167,6 +169,8 @@ namespace Ts3Fixes
                 case "autshadowverify": return false; // verify switch: test runs only
                 case "overwatchspread": return Instantiator.kOverwatchSpread;
                 case "overwatchspreadverify": case "overwatchspreadfakeupstream": return false; // test runs only
+                case "errortrapspread": return Instantiator.kErrorTrapSpread;
+                case "errortrapspreadverify": case "errortrapspreadfakeupstream": return false; // test runs only
                 case "autledger": return false; // ledger probe switch (docs/51 mono ledger): test runs only
                 case "unseenenv": return Instantiator.kUnseenEnvThrottle;
                 case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
