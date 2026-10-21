@@ -55,6 +55,10 @@ static __declspec(thread) float t_unPos[3];  // its owner's position (valid whil
 // [UnseenThrottle] vehicle / rider holds (docs/143 §8.10): the owner is not a Sim (a vehicle agent: Car, Bicycle,
 // Paddleboat, Rail, or an AnimatedBoat, which has state 1 like a walking Sim), or the owner is parented (a Sim slotted
 // into a vehicle or onto a horse, or carried): such updates are never throttled. Valid while t_unAgent is set.
+// A group link on the agent part (count +0xC > 0 and byte +0x20): the test 0x83A280, ObstacleAvoidance (0x84744E) and
+// 0x85D980 (0x85F183) make before calling into the first linked agent (0x839CA0(part, 0)); the rate part held it from the
+// start, avoidance and the obstacle list hold it since 0.36.15's crash fix (docs/143 §8.11). Caller has a __try.
+static bool UtGroupLinked(const u8* agent) { return *(const LONG*)(agent + 8 + 0xC) > 0 && agent[8 + 0x20] != 0; }
 static __declspec(thread) int t_unKind;
 static __declspec(thread) bool t_unRider;
 // Ridden horses, their riders and horses being mounted / dismounted, pushed by ts3fixes (UnseenViewers.cs) on the viewer
@@ -129,7 +133,11 @@ static bool g_utRateOn, g_utFpOn;  // [UnseenThrottle] phase 2 parts installed (
 // Snap-back watch (docs/143 §8.9, agent command unseen_snapback): one object id armed over the viewer channel (codes 6/7);
 // the first agent update after its class flips unseen -> visible is recorded: same pass ran, owed rate time, and whether
 // the avoidance / footprint calls after the flip ran (any skip after the flip counts). Sim thread only.
-static struct { DWORD lo, hi; bool armed, flipped, ran, avCalled, avRan, fpCalled, fpRan; LONG pass, skips; float owed; } g_utWatch;
+// skipsVis = a part skipped while the Sim was classed visible (impossible by the rules: the bug the check looks for);
+// skipsUnseen = skips after the Sim was classed unseen again (the camera no longer shows it); unseenAfter = its updates
+// classed unseen after the flip (2026-10-21 bp-ut2-snapback: 3 of 6 Sims had skips after the flip, all while unseen again)
+static struct { DWORD lo, hi; bool armed, flipped, ran, avCalled, avRan, fpCalled, fpRan; LONG pass, skipsVis, skipsUnseen, unseenAfter; float owed; } g_utWatch;
+static void UtWatchSkip(bool visible) { if (visible) g_utWatch.skipsVis++; else g_utWatch.skipsUnseen++; }
 static __declspec(thread) bool t_utWatchRun;  // the watched agent's update after its flip is running
 static bool UtWatched(const void* obj) {
     __try { return obj && *(const DWORD*)((const u8*)obj + 8) == g_utWatch.lo && *(const DWORD*)((const u8*)obj + 0xC) == g_utWatch.hi; }
@@ -167,6 +175,8 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     if (g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4))) {
         if (!g_utWatch.flipped && c == 0 && prevCls == 1) {
             g_utWatch.flipped = watchFlip = true, g_utWatch.pass = k.unPasses, g_utWatch.owed = UtRateOwed((const u8*)agent);
+        } else if (g_utWatch.flipped && c == 1) {
+            g_utWatch.unseenAfter++;
         }
     }
     // [UnseenThrottle] Rate=1 (phase 2): an unseen walking Sim's whole update every Every-th pass with the summed step;
@@ -175,7 +185,7 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     if (!rider && kind == 0) rider = UtHeldObj(*(void* const*)((const u8*)agent + 4));  // ridden / (dis)mounting horse or rider
     t_unKind = kind, t_unRider = rider;
     if (g_utRateOn && !UtRateStep((u8*)agent, c, kind, pos, dt, &dt, &pre)) {
-        if (g_utWatch.flipped && g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4))) g_utWatch.skips++;
+        if (g_utWatch.flipped && g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4))) UtWatchSkip(c == 0);
         return;
     }
     if (watchFlip) g_utWatch.ran = true;
@@ -328,12 +338,14 @@ static u8 UtViewerMsg(DWORD lo, DWORD hi) {
         g_utHeld.at = GetTickCount() ? GetTickCount() : 1;
         return 1;
     }
-    if (code >= 6 && code <= 11) {
+    if ((code >= 6 && code <= 11) || code == 16 || code == 17) {
         if (code == 6) { memset(&g_utWatch, 0, sizeof(g_utWatch)); g_utWatch.lo = lo; return 1; }
         if (code == 7) { g_utWatch.hi = lo, g_utWatch.armed = true; return 1; }
         if (code == 11) { g_utWatch.armed = false; return 1; }
         if (code == 9) return g_utWatch.owed * 1000.0f >= (float)lo ? 1 : 0;
-        if (code == 10) return g_utWatch.skips >= (LONG)lo ? 1 : 0;
+        if (code == 10) return g_utWatch.skipsVis >= (LONG)lo ? 1 : 0;
+        if (code == 16) return g_utWatch.skipsUnseen >= (LONG)lo ? 1 : 0;
+        if (code == 17) return g_utWatch.unseenAfter >= (LONG)lo ? 1 : 0;
         const bool b[8] = {g_utWatch.armed, g_utWatch.flipped, g_utWatch.ran, g_utWatch.avCalled, g_utWatch.avRan,
                            g_utWatch.fpCalled, g_utWatch.fpRan, g_utWatch.owed > 0};
         return lo < 8 && b[lo] ? 1 : 0;
@@ -425,7 +437,7 @@ static int UtWhy(u8* part, void* path) {
         if (t_unCls != 2) held = UTW_VISIBLE;
         else if (agent[0xC8]) held = UTW_EAON;
         else if (*(const DWORD*)(agent + 0x94) != 1 || t_unKind != 0) held = UTW_STATE;  // vehicles incl. AnimatedBoat (state 1)
-        else if (part != agent + 8 || t_unRider) held = UTW_LINKED;  // linked agent, or a parented rider
+        else if (part != agent + 8 || t_unRider || UtGroupLinked(agent)) held = UTW_LINKED;  // linked agent, parented rider, group link
         const u8* owner = *(u8* const*)(agent + 4);
         if (owner) id = *(const DWORD*)(owner + 8);
     } __except (EXCEPTION_EXECUTE_HANDLER) { return UTW_NOAGENT; }
@@ -452,7 +464,7 @@ static void __cdecl UtListThunk(void* part, void* path, void* vec, DWORD a3, DWO
     if (k.utMode == 1) UtSnapTrack(0, t_unAgent, why);
     if (why < 0) {
         k.utSkipped++;
-        if (t_utWatchRun) g_utWatch.skips++;
+        if (t_utWatchRun) UtWatchSkip(t_unCls == 1);
         return;  // the caller's vector stays empty: "no obstacles"
     }
     k.utWhy[why]++;
@@ -508,7 +520,7 @@ static int UtAvWhy(u8* beh) {
         else if (agent[0xC8]) held = UTW_EAON;
         else if (*(const DWORD*)(agent + 0x94) != 1) held = UTW_STATE;  // paddleboats run every tick
         else if (t_unKind != 0) held = UTW_KIND;    // an AnimatedBoat (state 1, not a Sim)
-        else if (t_unRider) held = UTW_LINKED;     // a parented rider
+        else if (t_unRider || UtGroupLinked(agent)) held = UTW_LINKED;  // a parented rider or a group link (docs/143 §8.11)
         const u8* owner = *(u8* const*)(agent + 4);
         if (owner) id = *(const DWORD*)(owner + 8);
         path = *(void* const*)(agent + 0x10);  // part+8 = the route the agent follows (0xC93970 returns [ecx+8])
@@ -528,7 +540,7 @@ static void __fastcall UtAvHook(u8* beh, void* edx, float dt) {
     if (k.utAvMode == 1) UtSnapTrack(1, t_unAgent, why);
     if (t_utWatchRun) {
         g_utWatch.avCalled = true;
-        if (why < 0) g_utWatch.skips++;
+        if (why < 0) UtWatchSkip(t_unCls == 1);
         else g_utWatch.avRan = true;
     }
     if (why < 0) { k.utAvSkipped++; return; }
@@ -728,7 +740,7 @@ static void __fastcall UtFpHook(void* world, void* edx, void* obj, DWORD enable,
     if (why < 0 && i >= 0) {
         UtFpPend& p = g_utFpPend[i];
         if (p.en == en && p.arg == arg && p.obj == obj) {  // the same update again: fold into the pending one
-            if (g_utWatch.flipped && g_utWatch.armed && UtWatched(obj)) g_utWatch.fpCalled = true, g_utWatch.skips++;
+            if (g_utWatch.flipped && g_utWatch.armed && UtWatched(obj)) g_utWatch.fpCalled = true, UtWatchSkip(c == 0);
             p.force |= force & 0xFF;
             k.utFpSkipped++;
             k.utFpCoalesced++;
@@ -746,7 +758,7 @@ static void __fastcall UtFpHook(void* world, void* edx, void* obj, DWORD enable,
             p.obj = obj, p.world = world;
             Max(&k.utFpPendMax, g_utFpN);
             k.utFpSkipped++;
-            if (g_utWatch.flipped && g_utWatch.armed && UtWatched(obj)) g_utWatch.fpCalled = true, g_utWatch.skips++;
+            if (g_utWatch.flipped && g_utWatch.armed && UtWatched(obj)) g_utWatch.fpCalled = true, UtWatchSkip(c == 0);
             return;
         }
     }

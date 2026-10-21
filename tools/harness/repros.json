@@ -8805,15 +8805,25 @@
         "args": {
           "count": 6
         },
-        "waitS": 150,
-        "note": "one Sim at a time: watch armed, camera onto it, flip recorded, camera back"
+        "waitS": 360,
+        "note": "one Sim at a time: watch armed, camera onto it and kept on it, flip recorded, camera back; keeps picking until 6 passed or 18 tried"
       },
       {
         "cmd": "unseen_snapback",
         "args": {
           "result": true
         },
-        "note": "the per-Sim records"
+        "waitS": 120,
+        "optional": true,
+        "note": "records so far (the run may still be going)"
+      },
+      {
+        "cmd": "unseen_snapback",
+        "args": {
+          "result": true,
+          "require": true
+        },
+        "note": "FAILS the step (and the job) unless done, 0 failed and >= 6 passed"
       },
       {
         "cmd": "remove_sims",
@@ -8821,7 +8831,7 @@
         "waitS": 20
       }
     ],
-    "expect": "state done; at least 5 Sims, each pass true: flipped, ran_same_pass true, skips_after false, jump_m <= jump_bound_m (its per-tick step + 4 m/s x owed_ms + 0.25 m, owed_ms <= ~500), avoid_called/avoid_ran true where the Sim was still walking; native utSnap_3 > 0 and utSnapMaxMs_3 <= 500; no stuck Sims"
+    "expect": "no crash; the require step answers ok: state done, failed 0, passed >= 6 (verdict per Sim: pass = flipped, ran that same pass, 0 visible skips, jump within its bound, classed visible for the whole window; not tested = no flip after two camera tries or the camera lost it (unseen_updates_after_flip > 0); fail = anything else); native utSnap_3 counted when Rate held time; no stuck Sims"
   },
   {
     "id": "unseen-boats",
