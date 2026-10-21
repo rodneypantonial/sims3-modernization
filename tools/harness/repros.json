@@ -7457,7 +7457,7 @@
     "bug": "none (probe coverage): docs/117 §2.13, a stroller walk with a toddler (stroller path type, follower routing)",
     "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-19): never run. make_sim adds a random toddler to the household of the lot the active Sim stands on (the active home at save load; household cap 8). The stroller is the first catalog product named *stroller* (Generations), owner lot home, in the Sim's inventory or placed. stroll queues Stroller.GoOnStrollSocial with that stroller (the public variant, no Sim picker): a walk to a lot 0..360 m away for about 2 Sim hours. A baby instead of a toddler lies on the floor when made (Pregnancy has the mother hold it), so toddler",
+    "note": "UNVERIFIED (static only, 2026-10-19): never run. make_sim adds a random toddler to the household of the lot the active Sim stands on (the active home at save load; household cap 8). The stroller is the Generations strollerSimple (EP4 product key; strollerDeluxe, then catalog products named *stroller*, as fallbacks; the old StrollerCheap name is the script class and never resolved: 2026-10-18 and 2026-10-20 runs failed own_vehicle), owner lot home, in the Sim's inventory or placed. stroll queues Stroller.GoOnStrollSocial with that stroller (the public variant, no Sim picker): a walk to a lot 0..360 m away for about 2 Sim hours. A baby instead of a toddler lies on the floor when made (Pregnancy has the mother hold it), so toddler",
     "steps": [
       {
         "cmd": "make_sim",
