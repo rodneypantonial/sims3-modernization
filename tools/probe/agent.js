@@ -1345,7 +1345,12 @@ rpc.exports = {
       if (c.readS32() >= 75) f.push('fbRetryMode', 'fbRetryParked', 'fbRetryQueued', 'fbRetryGaveUp', 'fbRetryTicksMax');
       // v76 (docs/88 §10): design G standalone, [Discourage] DestroyPark; dpMode is the `--ab destroypark` switch
       if (c.readS32() >= 76) f.push('dpReady', 'dpMode', 'dpParked', 'dpKeptWait');
-      // v78 (docs/142, [RouteEarlyOut] probe; after v76; v77 has no fields): eoMode is the `--ab earlyout` switch;
+      // v77 (docs/137): [AvoidRO] (v74 on its branch, moved at the 0.36.12 merge); avMode / avShadow are the `--ab avoidro` / `--ab avoidshadow` switches
+      if (c.readS32() >= 77) f.push('avReady', 'avMode', 'avShadow', 'avTakenHit', 'avTakenMiss', 'avTakenB', 'avSiteSkip',
+        ...['State', 'Try', 'Dirty', 'LotMiss', 'Deferred', 'Cache', 'Shape', 'Trip', 'Pin', 'JobEnd'].map(n => `avFb${n}`), 'avUs',
+        'avMaxUs', 'avTripAv', 'avTwSite81D090', 'avTwSite85FF30', 'avShadowRuns', 'avShadowMismatch', 'avShadowMismatchB',
+        'avShadowQueryMismatch', 'avShadowOrder', 'avShadowSimScan', 'avSimWriteInRo');
+      // v78 (docs/142, [RouteEarlyOut] probe; after v77): eoMode is the `--ab earlyout` switch;
       // eoProvWhy_<0 car components, 1 game colours, 2 same-request memo>; eoWrong must stay 0
       if (c.readS32() >= 78) f.push('eoMode', 'eoReady', 'eoReqs', 'eoAs', 'eoAsFail', 'eoAsMs', 'eoAsMaxUs', 'eoProv', 'eoProvMs',
         ...n('eoProvWhy', 3), 'eoWrong', 'eoReachMax', 'eoLabelBuilds', 'eoLabelUs', 'eoSlow', 'eoSlowMs', 'eoSlowAsMs',

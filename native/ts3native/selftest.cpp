@@ -6071,6 +6071,512 @@ static void TestObstructedRO() {
     simTid = 0;
 }
 
+// --- [AvoidRO] (avoidro.cpp, docs/137): read-only RouteFollow_A / _B, the A-site, T-AV, shadow; S2's child footprint class ---
+namespace av {
+static u8 world[0xA00], wm[0x200], wmw[0x200], p[0x200], lot[0x60], lotB[0x60];
+static __declspec(align(16)) u8 node[0x200];
+static DWORD bk[2];
+static u8* wmSlot;
+static bool noLotE, noQlot;
+static int queryCalls, queryWhy, levelCalls, postureCalls, gameCalls, siteQueries, cacheSkewLevel = -1;
+static const u8* fps[8];
+static int nfps;
+static u64 gameAnswer, simScanAnswer;
+static bool bodySkipsSite;
+static float ptU, ptV;
+static DWORD optSeen;
+static u8* cacheSkew;
+static u8 bAnswer;
+static u8* __fastcall Look(void* m, void*, float, float) {
+    if (m == wm) return noLotE ? NULL : lot;
+    return noQlot ? NULL : lot;
+}
+static LONG __cdecl Level(const float* g) { assert(((uintptr_t)g & 15) == 0); levelCalls++; return 0; }
+static DWORD __fastcall Posture(const u8* a, void*) { postureCalls++; return *(const DWORD*)(a + 0x54) | *(const DWORD*)(a + 0x4C); }
+static u8 __fastcall Opt38(const u8* o, void*, DWORD lo, DWORD) { return lo == *(const DWORD*)(o + 0x38); }
+static u8 __fastcall Opt58(const u8* o, void*, DWORD lo, DWORD) { return lo == *(const DWORD*)(o + 0x58); }
+static u8* __fastcall PathOpts(u8* path, void*) { return *(u8**)(path + 4); }
+static int Query(SrCtx* c, const u8*, DWORD lo, DWORD, const SrPt& pt, const u8* rec) {
+    queryCalls++;
+    optSeen = *(const DWORD*)rec;
+    assert(lo == 0x30 && rec[0x24] == 1 && pt.v[0] == 3.0f && pt.v[2] == 5.0f && pt.one == 1.0f && t_qlShared == 1);
+    c->n = nfps;
+    for (int i = 0; i < nfps; i++) c->objs[i] = fps[i];
+    return queryWhy;
+}
+// footprints: outer slot 0 = levels (+0x50), slot +0xB8 = hit byte +0x60 + level; sub (obj + 4) +4 id (+0x14), +8 type (+0x35)
+static DWORD __fastcall Levels(const u8* o, void*) { return o[0x50]; }
+static u8 __fastcall Pt(const u8* o, void*, DWORD level, const float* v) {
+    assert(((uintptr_t)v & 15) == 0 && v[1] == 0.0f && v[3] == v[0]);
+    ptU = v[0], ptV = v[2];
+    if (cacheSkew && (int)level == cacheSkewLevel) cacheSkew[level * 0x24] ^= 1;
+    return o[0x60 + level];
+}
+static u64 __fastcall SubId(const u8* s, void*) { return *(const DWORD*)(s + 0x10); }
+static int __fastcall SubType(const u8* s, void*) { return (signed char)s[0x31]; }
+static u8 __fastcall FkQuery(u8*, void*, const void*, float, void* vec, DWORD mode, DWORD) {  // 0x82EDB0 for the site / shadow
+    siteQueries++;
+    assert(mode == 1);
+    DWORD* v = (DWORD*)vec;
+    DWORD* b = (DWORD*)malloc(4 * (nfps ? nfps : 1));
+    for (int i = 0; i < nfps; i++) b[i] = (DWORD)(uintptr_t)(fps[i] + 4);
+    v[0] = (DWORD)(uintptr_t)b, v[1] = (DWORD)(uintptr_t)(b + nfps);
+    return 1;
+}
+static void __fastcall FkVecRel(void*, void*, void*, void*) {}
+static void __cdecl FkFree(void* q) { free(q); }
+// the game's RouteFollow_A: the footprint part through the site (AvSite), then "the Sim scan"
+static u64 __cdecl GameA(u8*, u8*, const float*, const void*, DWORD) {
+    gameCalls++;
+    if (bodySkipsSite) return simScanAnswer;  // no routing world: the body never reaches 0x846D1C
+    DWORD vec[4] = {};
+    const u8 r = AvSite(world, NULL, NULL, 0.0f, vec, 1, 0);
+    if (vec[0]) free((void*)(uintptr_t)vec[0]);
+    return r && gameAnswer ? gameAnswer : simScanAnswer;
+}
+static u8 __cdecl GameB(u8*, u8*, u8*, const float*, DWORD) { gameCalls++; return bAnswer; }
+static u64 __fastcall TwTramp0(u8*, void*, const void*) { assert(g_avTwActive == 1); return 0x1234; }
+static u64 __cdecl TwTramp1(DWORD, DWORD, DWORD) { return 0; }
+}  // namespace av
+
+static void TestAvoidRO() {
+    static_assert(offsetof(Ts3nCounters, avReady) == 0x31EC && offsetof(Ts3nCounters, avMode) == 0x31F0 &&
+                      offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
+                      offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
+                      offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3245 * 4,
+                  "counters v74 layout (docs/registry.md)");
+    using namespace av;
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.avReady, 0, 29 * 4);
+    const DWORD me = GetCurrentThreadId();
+    static DWORD simTid;
+    simTid = me;
+    const DWORD* savedSim = g_rtSimTidSlot;
+    g_rtSimTidSlot = &simTid;
+    const DWORD savedWorker = g_workerTid;
+    g_workerTid = me + 7;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+
+    // S2's child footprint class 0xFEBF90 (0.37): vtables as DWORD tables (compared, never called)
+    {
+        static DWORD pvt[0x40], psv[4], cvt[0x40], csv[4];
+        pvt[0] = 0x00619EF0, pvt[2] = 0x00807090, pvt[3] = 0x00624450, pvt[0x28 / 4] = 0x00620D60, pvt[0x60 / 4] = 0x009C1B00;
+        pvt[0x7C / 4] = 0x00806FE0, pvt[0x84 / 4] = 0x00620CC0, pvt[0xB8 / 4] = 0x0080E8A0, pvt[0xC0 / 4] = 0x007EAEA0;
+        pvt[0xE8 / 4] = 0x0080E690;
+        psv[1] = 0x00620E60, psv[2] = 0x00624ED0;
+        cvt[0] = 0x00626210, cvt[2] = 0x00806BF0, cvt[3] = 0x00626220, cvt[0x28 / 4] = 0x00620D60, cvt[0x60 / 4] = 0x00806F00;
+        cvt[0x84 / 4] = 0x006262D0, cvt[0xB8 / 4] = 0x00BFB320, cvt[0xC0 / 4] = 0x00620D60;
+        csv[1] = 0x006262E0, csv[2] = 0x00626300;
+        static u8 parent[0x40], child[0x28];
+        *(DWORD**)parent = pvt, *(DWORD**)(parent + 4) = psv;
+        *(DWORD**)child = cvt, *(DWORD**)(child + 4) = csv, *(u8**)(child + 0xC) = parent;
+        assert(SrSlotsOk(parent) && SrSlotsOk(child) && AvSlotsOk(parent) && AvSlotsOk(child));
+        *(u8**)(child + 0xC) = NULL;
+        assert(!SrSlotsOk(child) && !AvSlotsOk(child));  // the game would fault forwarding to it
+        *(u8**)(child + 0xC) = child;
+        assert(!SrSlotsOk(child));  // a child's parent must be one of the parent classes
+        *(u8**)(child + 0xC) = parent;
+        csv[1] = 0x00620E60;
+        assert(!SrSlotsOk(child));
+        csv[1] = 0x006262E0;
+        cvt[0xB8 / 4] = 0x0080E8A0;
+        assert(!SrSlotsOk(child));  // the child's +0xB8 is 0xBFB320 (every footprint the clone sees passed SrSlotsOk)
+        cvt[0xB8 / 4] = 0x00BFB320;
+        pvt[0] = 0x00401000;
+        assert(!AvSlotsOk(parent) && !AvSlotsOk(child));  // slot 0 (levels) unknown, also through the child
+        pvt[0] = 0x0083F5F0;
+        pvt[0xB8 / 4] = 0x00401000;
+        assert(!AvSlotsOk(parent) && AvSlotsOk(child));
+        pvt[0xB8 / 4] = 0x00BFB320;
+        assert(AvSlotsOk(parent));
+    }
+
+    // world, managers, planner with one lot (key 0x30); rows: u = x + 10, v = z
+    wmSlot = wm;
+    world[0x974] = 1;
+    *(u8**)(world + 0x95C) = p;
+    *(u8**)(world + 0x964) = wmw;
+    *(DWORD*)(lot + 0x48) = 0x30;
+    *(DWORD*)(lotB + 0x48) = 0x31;  // not in the table
+    *(DWORD*)node = 0x30;
+    *(DWORD*)(node + 0x10) = 0x30;
+    float* rows = (float*)(node + 0x10 + 0xA0);
+    rows[0] = rows[5] = rows[10] = rows[15] = 1.0f;
+    rows[12] = 10.0f;
+    bk[0] = (DWORD)(uintptr_t)node;
+    bk[1] = 0x5E117E1;
+    *(DWORD**)(p + 0x4C) = bk;
+    *(DWORD*)(p + 0x50) = 1;
+    static float one = 1.0f;
+    const SrWorldFn savedWorld = g_srWorldGet;
+    const SrLotLookupFn savedLook = g_srLotLookup;
+    const SrLotFindFn savedFind = g_srLotFind;
+    const SrIdListFn savedIdList = g_srIdList;
+    const SrQueryFn savedQuery = g_srQuery;
+    const SrVecRelFn savedRel = g_srVecRel;
+    const SrFreeFn savedFree = g_srFree;
+    const SrConvFn savedConv = g_srConv;
+    u8* const* savedWm = g_srWmSlot;
+    const float* savedOne = g_srOne;
+    g_srWorldGet = []() -> u8* { return world; };
+    g_srLotLookup = Look;
+    g_srLotFind = [](const void* tbl, void*, DWORD* o, const DWORD* key) {
+        const DWORD* b = *(const DWORD* const*)((const u8*)tbl + 4);
+        o[0] = key[0] == *(const DWORD*)(uintptr_t)b[0] ? b[0] : b[1];
+    };
+    g_srIdList = [](DWORD lo, DWORD, const void* l, DWORD n) -> u8 {
+        for (DWORD i = 0; i < n; i++) if (((const DWORD*)l)[i * 2] == lo) return 1;
+        return 0;
+    };
+    g_srQuery = FkQuery;
+    g_srVecRel = FkVecRel;
+    g_srFree = FkFree;
+    g_srConv = [](const void* src, void* out) { memcpy(out, src, 16); };
+    g_srWmSlot = &wmSlot;
+    g_srOne = &one;
+    g_avLevel = Level;
+    g_avPosture = Posture;
+    g_avOpt38 = Opt38;
+    g_avOpt58 = Opt58;
+    g_avQuery = Query;
+    g_srCheckSlots = false;
+    // footprints
+    static void* fvt[0x40];
+    static void* svt[4];
+    fvt[0] = (void*)Levels;
+    fvt[0xB8 / 4] = (void*)Pt;
+    svt[1] = (void*)SubId;
+    svt[2] = (void*)SubType;
+    static u8 fp[6][0x80], cache[6][0x24 * 3];
+    const DWORD ids[6] = {0x700, 0x701, 0x702, 0x703, 0x704, 0x705};
+    for (int i = 0; i < 6; i++) {
+        *(void***)fp[i] = fvt;
+        *(void***)(fp[i] + 4) = svt;
+        *(DWORD*)(fp[i] + 0x14) = ids[i];
+        fp[i][0x35] = 3;
+        fp[i][0x50] = 1;
+        *(u8**)(fp[i] + 0x38) = cache[i];
+        cache[i][0x20] = cache[i][0x24 + 0x20] = cache[i][0x48 + 0x20] = 1;
+        fps[i] = fp[i];
+    }
+    nfps = 6;
+    fp[0][0x35] = 0x14;  // a Sim footprint: skipped
+    // 0x701 in the caller's ignore list, 0x702 in options +0x38, 0x703 in options +0x58; 0x704 one level, no hit; 0x705
+    // three levels, the hit at level 2
+    fp[5][0x50] = 3;
+    fp[5][0x62] = 1;
+    static u8 opts[0x80], path[8];
+    static void* pvtbl[4];
+    pvtbl[3] = (void*)PathOpts;
+    *(void***)path = pvtbl;
+    *(u8**)(path + 4) = opts;
+    *(DWORD*)(opts + 0x38) = 0x702;
+    *(DWORD*)(opts + 0x58) = 0x703;
+    static DWORD ign[2] = {0x701, 0};
+    static u8 agentBase[0x80];
+    u8* agent = agentBase + 8;
+    *(DWORD*)(agentBase + 0x54) = 0x40, *(DWORD*)(agentBase + 0x4C) = 0x2;
+    static __declspec(align(16)) float goal[4] = {3.0f, 1.0f, 5.0f, 3.0f};
+    static AvIn in;
+    u64 id;
+    bool none;
+    auto runA = [&](bool job, u8* pth = path, u8* ag = NULL) {
+        const int why = AvRunA(pth, ag ? ag : agentBase + 8, goal, ign, 1, job, &id, &in, &none);
+        assert(t_qlShared == 0 && !t_inRo && g_srInClone == 0);
+        return why;
+    };
+    assert(runA(false) == SR_OK && id == 0x705 && !none && ptU == 13.0f && ptV == 5.0f && optSeen == 0x42 && postureCalls == 1);
+    assert(runA(true) == SR_FB_STATE && t_avJobEnd);  // a job answer needs the tripwire stubs armed
+    TwArm(true);
+    assert(runA(true) == SR_OK && id == 0x705);
+    fp[5][0x62] = 0;
+    assert(runA(true) == SR_OK && id == 0);  // no footprint covers the goal: the Sim scan answers
+    fp[5][0x62] = 1;
+    // no options object: 0x702 / 0x703 are not filtered (0x702 misses, 0x703 hits); agent NULL or 8: option word 0x100
+    fp[3][0x60] = 1;
+    assert(runA(true, NULL) == SR_OK && id == 0x703);
+    {
+        const int pc = postureCalls;
+        assert(AvRunA(NULL, NULL, goal, ign, 1, true, &id, &in, &none) == SR_OK && id == 0x703 && optSeen == 0x100 && postureCalls == pc);
+        assert(AvRunA(path, (u8*)(uintptr_t)8, goal, ign, 1, true, &id, &in, &none) == SR_OK && optSeen == 0x100 && postureCalls == pc);
+    }
+    fp[3][0x60] = 0;
+    // no lot at the goal (consumer's lookup): the first survivor, no polygon test; no query lot: 0 and no lock, no query
+    noLotE = true;
+    assert(runA(true) == SR_OK && id == 0x704);
+    noLotE = false;
+    noQlot = true;
+    {
+        const int q = queryCalls;
+        assert(runA(true) == SR_OK && id == 0 && queryCalls == q);
+    }
+    noQlot = false;
+    // no routing world: none (the original takes no lock); dirty indexes; no planner; lot not in the table
+    g_srWorldGet = []() -> u8* { return NULL; };
+    assert(runA(true) == SR_OK && none);
+    g_srWorldGet = []() -> u8* { return world; };
+    wm[0x1CC] = 1;
+    assert(runA(true) == SR_FB_DIRTY);
+    wm[0x1CC] = 0;
+    wmw[0x1CC] = 1;
+    assert(runA(true) == SR_FB_DIRTY);
+    wmw[0x1CC] = 0;
+    world[0x974] = 0;
+    assert(runA(true) == SR_FB_SHAPE);
+    world[0x974] = 1;
+    // the consumer's lot (key 0x31) is not in the table: GetOrInsert would insert
+    g_srLotLookup = [](void* m, void*, float, float) -> u8* { return m == wm ? lotB : lot; };
+    assert(runA(true) == SR_FB_LOTMISS);
+    g_srLotLookup = Look;
+    // polygon cache: invalid at level 0 of 0x704, at level 2 of 0x705; changed during the test
+    cache[4][0x20] = 0;
+    assert(runA(true) == SR_FB_CACHE);
+    cache[4][0x20] = 1;
+    cache[5][0x48 + 0x20] = 0;
+    assert(runA(true) == SR_FB_CACHE);
+    cache[5][0x48 + 0x20] = 1;
+    cacheSkew = cache[5];
+    cacheSkewLevel = 1;
+    assert(runA(true) == SR_FB_CACHE);
+    cacheSkew = NULL;
+    cache[5][0x24] = 0;
+    // query doubts pass through; unknown +0xB8 with the whitelist on; tripwires; lost writer frame; QL held on this thread
+    queryWhy = SR_FB_DEFERRED;
+    assert(runA(true) == SR_FB_DEFERRED);
+    queryWhy = SR_OK;
+    g_srCheckSlots = true;
+    assert(runA(true) == SR_FB_SHAPE && t_srShape == SRS_SLOT);
+    g_srCheckSlots = false;
+    g_twActive = 1;
+    assert(runA(true) == SR_FB_TRIP && !t_avPin);
+    g_twActive = 0;
+    g_avTwActive = 1;
+    assert(runA(true) == SR_FB_TRIP);
+    g_avTwActive = 0;
+    g_steerBroken = 1;
+    assert(runA(true) == SR_FB_STATE);
+    g_steerBroken = 0;
+    t_qlDepth = 1;
+    assert(runA(true) == SR_FB_STATE);
+    t_qlDepth = 0;
+    assert(runA(true) == SR_OK && id == 0x705);
+
+    // B: types 0xC / 0xD / 0x17 answer 1; the wm lot must be a table hit (GetOrInsert); no query lot: 0, no query
+    {
+        static __declspec(align(16)) float raw[4] = {3.0f, 0.0f, 5.0f, 0.0f};
+        u8 res;
+        assert(AvRunB(wm, world, p, raw, 0x77, true, &res, &in) == SR_OK && res == 0 && optSeen == 0x77);
+        fp[2][0x35] = 0xD;
+        assert(AvRunB(wm, world, p, raw, 0x77, true, &res, &in) == SR_OK && res == 1);
+        fp[2][0x35] = 0x17;
+        assert(AvRunB(wm, world, p, raw, 0x77, true, &res, &in) == SR_OK && res == 1);
+        fp[2][0x35] = 0xC;
+        assert(AvRunB(wm, world, p, raw, 0x77, true, &res, &in) == SR_OK && res == 1);
+        g_srLotLookup = [](void* m, void*, float, float) -> u8* { return m == wm ? lotB : lot; };
+        assert(AvRunB(wm, world, p, raw, 0x77, true, &res, &in) == SR_FB_LOTMISS);
+        g_srLotLookup = Look;
+        noLotE = true;
+        assert(AvRunB(wm, world, NULL, raw, 0x77, true, &res, &in) == SR_OK && res == 1);  // no wm lot: no transform, no planner needed
+        noLotE = false;
+        assert(AvRunB(wm, world, NULL, raw, 0x77, true, &res, &in) == SR_FB_SHAPE);
+        noQlot = true;
+        const int q = queryCalls;
+        assert(AvRunB(wm, world, p, raw, 0x77, true, &res, &in) == SR_OK && res == 0 && queryCalls == q);
+        noQlot = false;
+        assert(AvRunB(wm, NULL, p, raw, 0x77, true, &res, &in) == SR_FB_SHAPE);
+        fp[2][0x35] = 3;
+    }
+
+    // the A-site: flag clear = the game's query; 1 = 0 once (counted), 2 = 0 once (shadow, not counted)
+    {
+        DWORD vec[4] = {};
+        const int sq = siteQueries;
+        assert(AvSite(world, NULL, NULL, 0.0f, vec, 1, 0) == 1 && siteQueries == sq + 1);
+        free((void*)(uintptr_t)vec[0]);
+        t_avMiss = 1;
+        assert(AvSite(world, NULL, NULL, 0.0f, vec, 1, 0) == 0 && t_avMiss == 0 && k.avSiteSkip == 1 && siteQueries == sq + 1);
+        t_avMiss = 2;
+        assert(AvSite(world, NULL, NULL, 0.0f, vec, 1, 0) == 0 && t_avMiss == 0 && k.avSiteSkip == 1);
+        k.avSiteSkip = 0;
+    }
+
+    // the hook: switches off, not the owner, a job (hit: the body does not run; miss: the body runs with the site skipped),
+    // each state fall-back, QL busy, a body that never reaches the site, shadow
+    const AvAFn savedA = g_avAOrig;
+    const AvBFn savedB = g_avBOrig;
+    g_avAOrig = GameA;
+    g_avBOrig = GameB;
+    gameAnswer = 0x705;
+    simScanAnswer = 0x900;
+    g_async.owner = me;
+    g_async.state = A_RUNNING;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 1);  // switches off: the game's call
+    k.avMode = 1;
+    g_async.owner = me + 1;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 2 && k.avTakenHit == 0);
+    g_async.owner = me;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 2 && k.avTakenHit == 1);
+    fp[5][0x62] = 0;
+    {
+        const int sq = siteQueries;
+        assert(AvAHook(path, agent, goal, ign, 1) == 0x900 && gameCalls == 3 && k.avTakenMiss == 1 && k.avSiteSkip == 1 &&
+               siteQueries == sq && t_avMiss == 0);
+    }
+    fp[5][0x62] = 1;
+    g_inInvoke = 1;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 4 && k.avFb[AV_FB_STATE] == 1);
+    g_inInvoke = 0;
+    k.rgOwnerTid = (LONG)me;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 5 && k.avFb[AV_FB_STATE] == 2);
+    k.rgOwnerTid = 0;
+    t_rg.n = 1;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 6 && k.avFb[AV_FB_STATE] == 3);
+    t_rg.n = 0;
+    cache[4][0x20] = 0;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 7 && k.avFb[AV_FB_CACHE] == 1);
+    cache[4][0x20] = 1;
+    TwArm(false);  // disarmed (job end) while the job state still says running
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 8 && k.avFb[AV_FB_JOBEND] == 1);
+    TwArm(true);
+    // no routing world: the game's call, nothing counted
+    g_srWorldGet = []() -> u8* { return NULL; };
+    bodySkipsSite = true;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x900 && gameCalls == 9 && t_avMiss == 0);
+    // a miss whose body never reaches the site: the flag is cleared by A-entry
+    g_srWorldGet = []() -> u8* { return world; };
+    fp[5][0x62] = 0;
+    assert(AvAHook(path, agent, goal, ign, 1) == 0x900 && gameCalls == 10 && t_avMiss == 0 && k.avTakenMiss == 2 && k.avSiteSkip == 1);
+    bodySkipsSite = false;
+    fp[5][0x62] = 1;
+    // QL held exclusive by a worker writer: the try fails, the game's call
+    {
+        HANDLE held = CreateEventW(NULL, TRUE, FALSE, NULL), go = CreateEventW(NULL, TRUE, FALSE, NULL);
+        struct Hold { HANDLE held, go; } h = {held, go};
+        HANDLE th = CreateThread(NULL, 0, [](void* a) -> DWORD {
+            Hold* hh = (Hold*)a;
+            AcquireSRWLockExclusive(&g_ql);
+            SetEvent(hh->held);
+            WaitForSingleObject(hh->go, 5000);
+            ReleaseSRWLockExclusive(&g_ql);
+            return 0;
+        }, &h, 0, NULL);
+        WaitForSingleObject(held, 5000);
+        assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == 11 && k.avFb[AV_FB_TRY] == 1);
+        static __declspec(align(16)) float raw[4] = {3.0f, 0.0f, 5.0f, 0.0f};
+        bAnswer = 1;
+        assert(AvBHook(wm, world, p, raw, 0x77) == 1 && gameCalls == 12 && k.avFb[AV_FB_TRY] == 2);
+        SetEvent(go);
+        WaitForSingleObject(th, 5000);
+        CloseHandle(th);
+        CloseHandle(held);
+        CloseHandle(go);
+        // B through the hook: the clone's answer (0: no 0xC / 0xD / 0x17 footprint), the game's body not run
+        assert(AvBHook(wm, world, p, raw, 0x77) == 0 && gameCalls == 12 && k.avTakenB == 1);
+        // T-AV: a writer off the sim thread while armed is counted and drops a clone that overlaps it
+        simTid = me + 1;  // this thread plays the worker
+        g_avTwTramp[0] = (void*)TwTramp0;
+        g_avTwTramp[1] = (void*)TwTramp1;
+        const LONG ep = g_avTwEpoch;
+        assert(AvTwAssign(NULL, NULL, NULL) == 0x1234 && k.avTripAv == 1 && k.avTwSite[0] == 1 && g_avTwEpoch == ep + 1 && g_avTwActive == 0);
+        AvTwEdit(1, 2, 3);
+        assert(k.avTripAv == 2 && k.avTwSite[1] == 1 && g_avTwEpoch == ep + 2);
+        TwArm(false);
+        g_async.state = A_IDLE;
+        AvTwEdit(1, 2, 3);  // no job, not armed, no clone: not counted
+        assert(k.avTripAv == 2 && g_avTwEpoch == ep + 2);
+        simTid = me;
+        AvTwEdit(1, 2, 3);  // the sim's own call: never counted
+        assert(k.avTripAv == 2);
+        g_avTwTramp[0] = g_avTwTramp[1] = NULL;
+        // shadow (no job, starts held off): equal; the game's footprint differs; the clone finds none and the Sim scan answers
+        assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && k.avShadowRuns == 0);  // Mode 1 alone, no job: the game's call
+        k.avShadow = 1;
+        const int g0 = gameCalls;
+        assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && gameCalls == g0 + 1 && k.avShadowRuns == 1 && k.avShadowMismatch == 0 &&
+               k.avShadowQueryMismatch == 0 && k.avShadowOrder == 0 && g_rgOffSimOpen == 0);
+        gameAnswer = 0x704;
+        assert(AvAHook(path, agent, goal, ign, 1) == 0x704 && k.avShadowRuns == 2 && k.avShadowMismatch == 1);
+        gameAnswer = 0x705;
+        fp[5][0x62] = 0;
+        gameAnswer = 0;  // the game found no footprint either: its Sim scan answers 0x900 both times
+        assert(AvAHook(path, agent, goal, ign, 1) == 0x900 && k.avShadowRuns == 3 && k.avShadowMismatch == 1 && k.avShadowSimScan == 1 &&
+               k.avSiteSkip == 1);  // the shadow's second body does not count as a skip
+        gameAnswer = 0x705;  // the game hit 0x705, the clone none: a mismatch
+        assert(AvAHook(path, agent, goal, ign, 1) == 0x705 && k.avShadowMismatch == 2);
+        fp[5][0x62] = 1;
+        // query level: the game's set in another order, then a different set
+        const u8* swap = fps[1];
+        fps[1] = fps[2], fps[2] = swap;
+        int savedN = nfps;
+        g_avQuery = [](SrCtx* c, const u8*, DWORD, DWORD, const SrPt&, const u8*) -> int {  // the clone keeps the old order
+            static const u8* order[6];
+            order[0] = fps[0], order[1] = fps[2], order[2] = fps[1], order[3] = fps[3], order[4] = fps[4], order[5] = fps[5];
+            c->n = nfps;
+            for (int i = 0; i < nfps; i++) c->objs[i] = order[i];
+            return SR_OK;
+        };
+        AvAHook(path, agent, goal, ign, 1);
+        assert(k.avShadowOrder == 1 && k.avShadowQueryMismatch == 0);
+        fps[2] = fps[1], fps[1] = swap;
+        g_avQuery = Query;
+        nfps = 5;  // the game's 0x82EDB0 sees 5, the clone (Query) too: equal; then make the clone see 6
+        AvAHook(path, agent, goal, ign, 1);
+        assert(k.avShadowQueryMismatch == 0);
+        g_avQuery = [](SrCtx* c, const u8*, DWORD, DWORD, const SrPt&, const u8*) -> int {
+            c->n = 6;
+            for (int i = 0; i < 6; i++) c->objs[i] = fps[i];
+            return SR_OK;
+        };
+        AvAHook(path, agent, goal, ign, 1);
+        assert(k.avShadowQueryMismatch == 1);
+        g_avQuery = Query;
+        nfps = savedN;
+        // B shadow: equal, then the game's answer differs
+        bAnswer = 0;
+        const LONG r0 = k.avShadowRuns;
+        assert(AvBHook(wm, world, p, raw, 0x77) == 0 && k.avShadowRuns == r0 + 1 && k.avShadowMismatchB == 0);
+        bAnswer = 1;
+        assert(AvBHook(wm, world, p, raw, 0x77) == 1 && k.avShadowMismatchB == 1);
+        // a shadow clone that gives up is counted, not compared
+        cache[4][0x20] = 0;
+        const LONG m0 = k.avShadowMismatch;
+        AvAHook(path, agent, goal, ign, 1);
+        assert(k.avShadowMismatch == m0 && k.avFb[AV_FB_CACHE] == 2);
+        cache[4][0x20] = 1;
+    }
+    assert(g_rgOffSimOpen == 0 && k.avSimWriteInRo == 0);
+    printf("avoid RO: clone A/B, A-site skips %ld, hits %ld misses %ld B %ld, fallbacks state %ld try %ld cache %ld jobend %ld, T-AV %ld, "
+           "shadow %ld runs (mismatch %ld / B %ld / query %ld / order %ld, sim scan %ld); child footprint whitelist\n",
+           k.avSiteSkip, k.avTakenHit, k.avTakenMiss, k.avTakenB, k.avFb[AV_FB_STATE], k.avFb[AV_FB_TRY], k.avFb[AV_FB_CACHE],
+           k.avFb[AV_FB_JOBEND], k.avTripAv, k.avShadowRuns, k.avShadowMismatch, k.avShadowMismatchB, k.avShadowQueryMismatch,
+           k.avShadowOrder, k.avShadowSimScan);
+
+    g_avAOrig = savedA;
+    g_avBOrig = savedB;
+    g_srWorldGet = savedWorld;
+    g_srLotLookup = savedLook;
+    g_srLotFind = savedFind;
+    g_srIdList = savedIdList;
+    g_srQuery = savedQuery;
+    g_srVecRel = savedRel;
+    g_srFree = savedFree;
+    g_srConv = savedConv;
+    g_srWmSlot = savedWm;
+    g_srOne = savedOne;
+    g_srCheckSlots = true;
+    g_avQuery = AvQueryGame;
+    g_avLevel = (AvLevelFn)(uintptr_t)0x008468C0;
+    g_avPosture = (AvPostureFn)(uintptr_t)0x00953690;
+    g_avOpt38 = (AvOptIdFn)(uintptr_t)0x0081C970;
+    g_avOpt58 = (AvOptIdFn)(uintptr_t)0x0081C930;
+    g_workerTid = savedWorker;
+    g_async.owner = 0;
+    g_async.state = A_IDLE;
+    g_rtSimTidSlot = savedSim;
+    memset(&k.avReady, 0, 29 * 4);
+}
+
 // --- [ProbeSnap] indirect call target sampler (vcall.cpp): decode, target, live int3 round trip on our own code ---
 static volatile LONG g_vcT;
 static void __cdecl VcT1() { g_vcT += 1; }
@@ -9820,10 +10326,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3216 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3245 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3216 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3245 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -10658,6 +11164,7 @@ int main() {
     TestSteerTrip();
     TestLotFd();
     TestObstructedRO();
+    TestAvoidRO();
     TestSlotRo();
     TestP10();
     TestProbeSnap();

@@ -5030,6 +5030,127 @@
     "expect": "With S2 on (Mode 1, Shadow 1): steerCalls and steerTaken > 0, both shadow mismatch counters 0, no crash, no stuck Sim. steerTaken 0 with steerCalls > 0 = no job held the lock during the walks or every check fell back (read steerFb*): inconclusive, rerun. Off slices of --ab: steerTaken stays 0"
   },
   {
+    "id": "avoid-crowd",
+    "bug": "none (feature check): [AvoidRO] (docs/137) answers the avoidance obstruction check RouteFollow_A 0x846B70 (key 0x846D21) and RouteFollow_B 0x85B470 from a read-only clone while route jobs run; needs Sims ending their walks near each other and near objects (the check runs only near a path end)",
+    "fix": "ts3native (version set at merge, counters v74) [AvoidRO] Enabled=1 Mode=1 (Shadow=1: with no job running, the game's call then the clone, compared); needs [RouteGate] Enforce=1, [RouteAsync] and the S2 writer set; run with [SteerRO] Enabled=1 Mode=1 so the wait reaches 0x846D21; A/B in one load with --ab avoidro (or --ab avoidshadow)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (offline only, 2026-10-21): never run. Same crowd as steer-crowd (10 spawned Sims, 6 townies and the active Sim sent to Hogan's Deep-Fried Diner at ultra speed): arrivals at a crowded lot run the avoidance check near their path ends while other Sims' route jobs run. Counters are deltas over watch.minutes (av* from counters v74)",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30,
+        "note": "background route plans (jobs running while the crowd steers)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Johnny Jones",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Paul Hogue",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Lilly-Bo Chique",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Marie Desmarais",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wayne Bumble",
+          "lot": "Hogan's Deep-Fried Diner"
+        },
+        "optional": true
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "x": 312.4,
+          "z": 1496.7
+        },
+        "waitS": 90,
+        "note": "active Sim joins the crowd at the diner; arrivals steer round each other"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "native",
+      "minutes": 3,
+      "checks": [
+        {
+          "name": "avShadowMismatch",
+          "equals": 0
+        },
+        {
+          "name": "avShadowMismatchB",
+          "equals": 0
+        },
+        {
+          "name": "avShadowQueryMismatch",
+          "equals": 0
+        },
+        {
+          "name": "avSimWriteInRo",
+          "equals": 0
+        },
+        {
+          "name": "avSiteSkip",
+          "equalsName": "avTakenMiss"
+        }
+      ]
+    },
+    "expect": "With S2 and AvoidRO on (Mode 1, Shadow 1): avTakenHit + avTakenMiss > 0 (answers during jobs), avSiteSkip = avTakenMiss, avShadowRuns > 0 with avShadowMismatch, avShadowMismatchB and avShadowQueryMismatch 0, avSimWriteInRo 0, no crash, no stuck Sim. avTaken* 0 with avShadowRuns > 0 = no job ran during the arrivals: inconclusive, rerun. Off slices of --ab avoidro: avTakenHit and avTakenMiss stay 0"
+  },
+  {
     "id": "lot-front-door-burst",
     "bug": "none (feature check): design L1 read-only lot front door (docs/84 §4) answers the front-door lookup (LotRouting_FrontDoorPortal 0x631800, Lot.GetFrontDoor) without the +0x918 wait while a route job runs; needs many Sims sent to one lot's front door at once",
     "fix": "ts3native 0.14.0 [LotFrontDoorRO] Enabled=1 Mode=1 (Shadow=1: with no job running, the game's call then the clone, compared); needs [RouteGate] Enforce=1 and [RouteAsync]; A/B in one load with --ab lotfdro (or --ab lotfdshadow)",

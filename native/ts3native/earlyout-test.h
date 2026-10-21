@@ -101,8 +101,8 @@ static DWORD EoCall(DWORD s, DWORD g, DWORD m, u8* o) {
 static DWORD EoRef(DWORD chunk, DWORD wp) { return chunk | wp << 16; }
 
 static void TestEarlyOut() {
-    static_assert(offsetof(Ts3nCounters, eoMode) == 0x31EC && offsetof(Ts3nCounters, eoProvWhy) == 0x3210 &&
-                  offsetof(Ts3nCounters, eoSlowSaved) == 0x323C, "counters v78 layout (docs/registry.md)");
+    static_assert(offsetof(Ts3nCounters, eoMode) == 0x3260 && offsetof(Ts3nCounters, eoProvWhy) == 0x3284 &&
+                  offsetof(Ts3nCounters, eoSlowSaved) == 0x32B0, "counters v78 layout (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);
     InitializeCriticalSection(&g_eoCs);

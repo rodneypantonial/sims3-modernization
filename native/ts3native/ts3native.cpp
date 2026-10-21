@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3216 int32 (v78; v77 reserved with no fields, no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3245 int32 (v78; v77 AvoidRO before v78, no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1228,26 +1228,47 @@ struct Ts3nCounters {
     volatile LONG dpMode;            // +0x31E0, runtime switch (--ab destroypark): 1 = a destroy during any async job parks
     LONG dpParked;                   // +0x31E4, parks outside a P5c window (also in p5cParked, the graveyard total)
     LONG dpKeptWait;                 // +0x31E8, destroys outside a P5c window that waited as before (also in p5cKeptWait[4])
-    // v78 (docs/142, [RouteEarlyOut] probe; after v76's fields; v77 reserved, no fields): no-path pre-check at the world A*
-    volatile LONG eoMode;            // +0x31EC, runtime switch (--ab earlyout): 1 = evaluate the proofs and count, 0 = pass-through
-    LONG eoReady;                    // +0x31F0, A* detour installed
-    LONG eoReqs;                     // +0x31F4, Route_PlanLocked requests seen with eoMode 1
-    LONG eoAs;                       // +0x31F8, outer world A* calls (the circle rerun counts inside its outer call)
-    LONG eoAsFail;                   // +0x31FC, of those, no path
-    LONG eoAsMs;                     // +0x3200, time in them
-    LONG eoAsMaxUs;                  // +0x3204, longest one
-    LONG eoProv;                     // +0x3208, calls a proof said would fail (they still ran: Mode 1 changes nothing)
-    LONG eoProvMs;                   // +0x320C, their time = what an acting early-out would save
-    LONG eoProvWhy[3];               // +0x3210, by proof: car components, game colours, same-request memo
-    LONG eoWrong;                    // +0x321C, proven calls that found a path (the correctness argument broke; expected 0)
-    LONG eoReachMax;                 // +0x3220, largest closed set of a failed search (nodes reachable from the start)
-    LONG eoLabelBuilds;              // +0x3224, car component builds (one per R)
-    LONG eoLabelUs;                  // +0x3228, their time
-    LONG eoSlow;                     // +0x322C, requests >= LogMs
-    LONG eoSlowMs;                   // +0x3230, their time
-    LONG eoSlowAsMs;                 // +0x3234, world A* time inside them
-    LONG eoSlowProvMs;               // +0x3238, provable A* time inside them
-    LONG eoSlowSaved;                // +0x323C, slow requests the proofs alone would bring under LogMs
+    // v77 (docs/137): [AvoidRO] (built as v74 at +0x3174 on its branch, moved after v76 at the 0.36.12 merge), read-only RouteFollow_A 0x846B70 / RouteFollow_B 0x85B470 while a job runs (avoidro.cpp)
+    LONG avReady;                    // +0x31EC, bit 0 A-entry, 1 A-site (call 0x846D1C), 2 B-entry, 3 T-AV stubs
+    volatile LONG avMode;            // +0x31F0, runtime switch (--ab avoidro): 1 = while a job runs, answer from the clone
+    volatile LONG avShadow;          // +0x31F4, runtime switch (--ab avoidshadow): no job, the game's call then the clone
+    LONG avTakenHit;                 // +0x31F8, A answers used: a footprint id (the game's body did not run)
+    LONG avTakenMiss;                // +0x31FC, A answers used: no footprint, the game's body ran with the site skipped
+    LONG avTakenB;                   // +0x3200, B answers used
+    LONG avSiteSkip;                 // +0x3204, A-site returns of 0 (must equal avTakenMiss)
+    LONG avFb[10];                   // +0x3208, fallbacks: state, QL busy, dirty lot index, lot miss, deferred flag, polygon
+                                     //          cache, shape/slot, tripwire, pin moved, job end
+    LONG avUs;                       // +0x3230, clone time of the answers used (us)
+    LONG avMaxUs;                    // +0x3234
+    LONG avTripAv;                   // +0x3238, T-AV: followed-path option writers entered off the sim thread while armed
+    LONG avTwSite[2];                // +0x323C, by site 0x81D090 RoutingOptions_Assign, 0x85FF30 EditPathForRoute
+    LONG avShadowRuns;               // +0x3244, shadow compares (A and B)
+    LONG avShadowMismatch;           // +0x3248, A: the game's id differs from the clone's (Sim scan included)
+    LONG avShadowMismatchB;          // +0x324C, B: 0/1 differs
+    LONG avShadowQueryMismatch;      // +0x3250, 0x82EDB0 (mode 1) footprint set differs from the clone's query
+    LONG avShadowOrder;              // +0x3254, same footprints in another order
+    LONG avShadowSimScan;            // +0x3258, A shadow cases where the clone found no footprint and the Sim scan answered
+    LONG avSimWriteInRo;             // +0x325C, sim-thread W1-W6 / tripwire writer entries during an AvoidRO clone (= 0)
+    // v78 (docs/142, [RouteEarlyOut] probe; after v77's fields): no-path pre-check at the world A*
+    volatile LONG eoMode;            // +0x3260, runtime switch (--ab earlyout): 1 = evaluate the proofs and count, 0 = pass-through
+    LONG eoReady;                    // +0x3264, A* detour installed
+    LONG eoReqs;                     // +0x3268, Route_PlanLocked requests seen with eoMode 1
+    LONG eoAs;                       // +0x326C, outer world A* calls (the circle rerun counts inside its outer call)
+    LONG eoAsFail;                   // +0x3270, of those, no path
+    LONG eoAsMs;                     // +0x3274, time in them
+    LONG eoAsMaxUs;                  // +0x3278, longest one
+    LONG eoProv;                     // +0x327C, calls a proof said would fail (they still ran: Mode 1 changes nothing)
+    LONG eoProvMs;                   // +0x3280, their time = what an acting early-out would save
+    LONG eoProvWhy[3];               // +0x3284, by proof: car components, game colours, same-request memo
+    LONG eoWrong;                    // +0x3290, proven calls that found a path (the correctness argument broke; expected 0)
+    LONG eoReachMax;                 // +0x3294, largest closed set of a failed search (nodes reachable from the start)
+    LONG eoLabelBuilds;              // +0x3298, car component builds (one per R)
+    LONG eoLabelUs;                  // +0x329C, their time
+    LONG eoSlow;                     // +0x32A0, requests >= LogMs
+    LONG eoSlowMs;                   // +0x32A4, their time
+    LONG eoSlowAsMs;                 // +0x32A8, world A* time inside them
+    LONG eoSlowProvMs;               // +0x32AC, provable A* time inside them
+    LONG eoSlowSaved;                // +0x32B0, slow requests the proofs alone would bring under LogMs
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {78,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1358,6 +1379,12 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.asyncReady && (c.fbRetryMode || c.fbRetryParked))  // docs/134 §2.6
         Log("route fallback retry: mode %ld parked %ld queued %ld gave up %ld max ticks %ld", c.fbRetryMode, c.fbRetryParked,
             c.fbRetryQueued, c.fbRetryGaveUp, c.fbRetryTicksMax);
+    if (c.avReady)  // docs/137
+        Log("avoid RO: mode %ld shadow %ld hit %ld miss %ld (site %ld) B %ld fallbacks %ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld T-AV %ld "
+            "shadow %ld (mismatch %ld B %ld query %ld order %ld simscan %ld) writeInRo %ld", c.avMode, c.avShadow, c.avTakenHit,
+            c.avTakenMiss, c.avSiteSkip, c.avTakenB, c.avFb[0], c.avFb[1], c.avFb[2], c.avFb[3], c.avFb[4], c.avFb[5], c.avFb[6],
+            c.avFb[7], c.avFb[8], c.avFb[9], c.avTripAv, c.avShadowRuns, c.avShadowMismatch, c.avShadowMismatchB,
+            c.avShadowQueryMismatch, c.avShadowOrder, c.avShadowSimScan, c.avSimWriteInRo);
     if (c.eoReady) EoLogCounters();
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
@@ -2747,6 +2774,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "steerro.cpp"
 #include "lotfd.cpp"
 #include "obstructro.cpp"
+#include "avoidro.cpp"
 #include "slotro.cpp"
 #include "locowin.cpp"
 #include "p10.cpp"
@@ -2841,6 +2869,7 @@ static void Run(HMODULE self) {
         InstallSteerRO(ini);
         InstallLotFd(ini);
         InstallObstructedRO(ini);
+        InstallAvoidRO(ini);
         InstallSlotRo(ini);
         InstallLocoWindow(ini);
         InstallP10(ini);
