@@ -7901,5 +7901,146 @@
       }
     ],
     "expect": "no crash in FutureWorld; a crash at 0x6A81D6 (or 0x6A7CF0 / 0x6A7FF0 / 0x6A80E0 / 0x6A86F0 / 0x6A88B0) = repeat; compare with the portal trip"
+  },
+  {
+    "id": "bp-overwatch-spread-inventory",
+    "bug": "NRaas Overwatch's nightly inventory cleanup looks up a localized catalog name for every world object in one FunctionTask tick: ~500 ms TaskObjects burst once per sim-day, 23% of >= 300 ms hitch time (docs/96 §4.1, docs/145)",
+    "fix": "ts3fixes OverwatchSpread.cs (switch overwatchspread, tuning kOverwatchSpread, default off): our inventory pass from Overwatch's observable behaviour, no name lookups, <= 25 inventories or 2 ms per tick; overwatchspreadverify counts the repairs still pending before and after either path",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchspread": true,
+          "overwatchspreadverify": true
+        },
+        "note": "applied log must list Overwatch.OnTimer: ok (else Overwatch missing or not V123: see the overwatchspread line)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OverwatchSpreadNow",
+          "args": [
+            "CleanupInventory",
+            0
+          ]
+        },
+        "waitS": 10,
+        "note": "ours first: its line gives the repairs per kind and 'pending before N, after 0' with N = its repairs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchspread": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OverwatchSpreadNow",
+          "args": [
+            "CleanupInventory",
+            0
+          ]
+        },
+        "waitS": 5,
+        "note": "Overwatch's own pass now (switch off: their option runs); run under profile-world --taskstall 250 to see its one-tick stall"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "overwatchspread_log has both lines"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "owspread_inv_passes",
+      "min": 1,
+      "minutes": 1
+    },
+    "expect": "ours: owspread_inv_passes 1, owspread_ticks > 1, owspread_max_tick_us < ~5000, verify 'after 0'; Overwatch's own pass after it: 'pending before 0, after 0' (ours left nothing it would repair). Run once more with the two halves swapped (switch off first) on a fresh load: theirs 'after 0', ours 'pending before 0'. Same counts both orders = same result"
+  },
+  {
+    "id": "bp-overwatch-spread-all",
+    "bug": "NRaas Overwatch runs every nightly cleanup option in one tick at the alarm hour (docs/96 §4.1, docs/145)",
+    "fix": "ts3fixes OverwatchSpread.cs (switch overwatchspread): each cleanup type in its own one-shot task, 10 sim-minutes apart (1 here), Overwatch's own code except the inventory cleanup",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchspread": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OverwatchSpreadNow",
+          "args": [
+            "all",
+            1
+          ]
+        },
+        "waitS": 60,
+        "note": "22 types, one sim-minute apart: all done within ~22 sim-minutes"
+      },
+      {
+        "cmd": "patches",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "owspread_types_run",
+      "min": 10,
+      "minutes": 2
+    },
+    "expect": "owspread_alarms 1, owspread_types_scheduled = Overwatch's option count (22 in V123: 21 alarm options + the console alarm commands), owspread_types_run = that minus 1 (the inventory type is ours, owspread_inv_passes 1 when the player setting is on); no 'failed' line in overwatchspread_log; /taskstall (if on) shows no stall over 100 ms from NRaas"
+  },
+  {
+    "id": "bp-overwatch-spread-upstream-yield",
+    "bug": "Our spreading must stand down when an Overwatch build spreads the cleanups itself (upstream patch, docs/145 §4)",
+    "fix": "ts3fixes OverwatchSpread.cs: marker NRaas.Overwatch.StaggeredCleanupVersion present = nothing patched; overwatchspreadfakeupstream simulates it on the installed V123",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchspread": true,
+          "overwatchspreadfakeupstream": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OverwatchSpreadNow",
+          "args": [
+            "all",
+            1
+          ]
+        },
+        "waitS": 10,
+        "note": "returns 'Upstream'; Overwatch's own OnTimer runs"
+      },
+      {
+        "cmd": "patches",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "owspread_theirs",
+      "min": 1,
+      "minutes": 1
+    },
+    "expect": "owspread_upstream -1, owspread_alarms 0, owspread_inv_passes 0, owspread_theirs 1, overwatchspread_log 'upstream spreading found (faked), ours off'. With the patched Overwatch installed (no fake switch): applied log 'overwatchspread: upstream spreading found (v1), ours off', owspread_upstream 1, no OnTimer patch line"
   }
 ]

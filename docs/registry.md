@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[127]`; `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[138]`; `int[127]` before the Overwatch cleanup spreading, `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -57,7 +57,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 102-105 | `DoorMirror.cs`, `doormirror` | built 2026-10-18 (docs/105 §10.5): `CommonDoor.ImportContent` postfixes run, lot invalidations, lot door tables built, builds refused (agent `doormirror_imports` .. `doormirror_refused`) |
 | 106-121 | `AutShadow.cs`, `autshadow` (+ `autshadowverify`) | built 2026-10-20 (docs/122 §14, offline only): 106-111 Mode R classes A0-A5, 112-115 Mode W report (pairs both scored, equal score, Test agree, top-1 agree), 116 skipped pairs (not allow-listed or mod guard), 117 warm-in reference runs, 118 requests posted, 119 Begin busy, 120 mod-guard skips, 121 managed exceptions in the driver; A4 by reason in AppDomain data `ts3fixes.autshadow.reasons` (`int[20]`, native reason order) |
 | 122-126 | `AutShadow.cs`, `autshadow` | built 2026-10-20 (docs/128 §5.1 mod guards, offline only): 122 scoring-function skips (G-M2, pair code `sf`), 123 closure methods L3-checked by the last G-M4 sweep, 124 that sweep's time (us), 125 foreign swaps it found, 126 mod types overriding a closure virtual (G-M5); agent `autshadow_sf_skips`, `autshadow_gm4_methods`, `autshadow_gm4_us`, `autshadow_gm4_foreign`, `autshadow_gm5_types` |
-| **127+** | next free | reserve here |
+| 127-137 | `OverwatchSpread.cs`, `overwatchspread` (+ `overwatchspreadverify`, `overwatchspreadfakeupstream`) | built 2026-10-21 (docs/145 §3, offline only): 127 nightly alarms taken over, 128 cleanup types scheduled, 129 Overwatch types run at their slot, 130 our inventory passes finished, 131 inventories checked, 132 repairs made, 133 ticks used, 134 longest tick of a pass (µs), 135 repairs still pending after the last verified pass, 136 upstream marker version (-1 faked), 137 alarms left to Overwatch's own path (agent `owspread_alarms` .. `owspread_theirs`) |
+| **138+** | next free | reserve here |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

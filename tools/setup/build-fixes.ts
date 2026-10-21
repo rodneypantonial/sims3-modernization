@@ -53,6 +53,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTooltipThrottle value="False" />
     <kDoorMirror value="False" />
     <kAutShadow value="False" />
+    <kOverwatchSpread value="False" />
   </Current_Tuning>
 </base>
 `;
