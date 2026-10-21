@@ -27,7 +27,7 @@ namespace Ts3Fixes
     //   easpreaddecay (kEaSpreadDecay): the midnight relationship decay (SocialComponent.RelationshipDecay -> DecayAll); the same
     //     per-pair step, a slice of Sims per tick, one step per pair per day (DailyPass), drops at the end as in DecayAll.
     // Verify switches easpreadlotsverify / easpreaddecayverify log a census before and after either path. Trigger: EaSpreadNow.
-    // Counters [177-197] (registry): lots 177-183, pets 184-188 + 197 (extra alarm chains dropped), decay 189-196.
+    // Counters [177-196] and [207] (registry): lots 177-183, pets 184-188 + 207 (extra alarm chains dropped), decay 189-196.
     public static partial class Fixes
     {
         static MethodInfo sStuckInit;                       // LotManager.RunStuckCheckHelper.Init(Sim), internal
@@ -266,7 +266,7 @@ namespace Ts3Fixes
                 float left = StoredPoolAlarmMinutesLeft();
                 if (EaSpreadCore.ExtraPoolFire(left))
                 {
-                    PatchCounters()[197]++;
+                    PatchCounters()[207]++;
                     EaLog("pet pool alarm: extra fire while the pool's alarm is due in " + left.ToString("0.0") + " sim-minutes, dropped (second chain ends)");
                     return;
                 }
