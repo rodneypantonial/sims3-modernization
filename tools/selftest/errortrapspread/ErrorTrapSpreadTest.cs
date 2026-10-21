@@ -37,9 +37,22 @@ static class ErrorTrapSpreadTest
         Check(OverwatchSpreadCore.Decide(false, true, false, false) == theirs, "switch off -> theirs");
         Check(OverwatchSpreadCore.Decide(true, false, false, false) == theirs, "hook missing -> theirs");
 
-        Check(!ErrorTrapSpreadCore.SliceFull(0), "empty slice");
-        Check(!ErrorTrapSpreadCore.SliceFull(ErrorTrapSpreadCore.kSliceUs - 1), "slice under budget");
-        Check(ErrorTrapSpreadCore.SliceFull(ErrorTrapSpreadCore.kSliceUs), "slice full by time");
+        Check(!ErrorTrapSpreadCore.SliceFull(0, 0), "empty slice");
+        Check(!ErrorTrapSpreadCore.SliceFull(ErrorTrapSpreadCore.kMaxItemsPerSlice - 1, ErrorTrapSpreadCore.kSliceUs - 1), "slice under both budgets");
+        Check(ErrorTrapSpreadCore.SliceFull(0, ErrorTrapSpreadCore.kSliceUs), "slice full by time");
+        Check(ErrorTrapSpreadCore.SliceFull(ErrorTrapSpreadCore.kMaxItemsPerSlice, 0), "slice full by items");
+        // the pass loop: inventories of these sizes, the budget checked before each; only an inventory bigger than the
+        // budget on its own (ErrorTrap's check runs it whole) may put a tick over it
+        int[] sizes = { 3, 900, 40, 40, 40, 40, 1, 1, 200, 5 };
+        int inTick = 0, ticks = 1;
+        foreach (int size in sizes)
+        {
+            if (ErrorTrapSpreadCore.SliceFull(inTick, 0)) { ticks++; inTick = 0; }
+            Check(inTick == 0 || inTick + size <= ErrorTrapSpreadCore.kMaxItemsPerSlice + size, "budget checked before each inventory");
+            inTick += size;
+            Check(inTick < ErrorTrapSpreadCore.kMaxItemsPerSlice + size, "a tick goes over the budget only by its last inventory");
+        }
+        Check(ticks >= 4, "the 900-item and 200-item inventories each end a tick (" + ticks + " ticks)");
 
         Console.WriteLine(sFails == 0 ? "errortrapspread selftest: PASS" : "errortrapspread selftest: " + sFails + " FAIL");
         return sFails == 0 ? 0 : 1;

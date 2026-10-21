@@ -9,7 +9,7 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
-## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[211]`; `int[210]` before the Overwatch items counter, `int[209]` before the venue-cleanup units counter, `int[208]` before the decay pairs-per-tick counter, `int[207]` before the pet pool chain guard, `int[177]` before the EA maintenance spreading, `int[167]` before the ErrorTrap load-up spreading, `int[156]` before the Overwatch cleanup spreading, `int[146]` before the docs/144 unseen throttle, `int[137]` before the candidate-loop caps, `int[132]` before the replan defer, `int[127]` before stuckcheckasync, `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
+## ts3fixes counters (`AppDomain` data `ts3fixes.counters`, `int[213]`; `int[211]` before the ErrorTrap item counters, `int[210]` before the Overwatch items counter, `int[209]` before the venue-cleanup units counter, `int[208]` before the decay pairs-per-tick counter, `int[207]` before the pet pool chain guard, `int[177]` before the EA maintenance spreading, `int[167]` before the ErrorTrap load-up spreading, `int[156]` before the Overwatch cleanup spreading, `int[146]` before the docs/144 unseen throttle, `int[137]` before the candidate-loop caps, `int[132]` before the replan defer, `int[127]` before stuckcheckasync, `int[122]` before the [AutShadow] mod guards, `int[106]` before [AutShadow], `int[99]` before the door mirror, `int[80]` before the docs/74 hot-spot fixes)
 
 Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src/Fixes.cs` (an older note in PLAN.md "Resume here" puts the async route counters at 52-54; they are 56-58). The test agent reads them in `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` (`patches` command).
 
@@ -69,7 +69,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 208 | `EaSpread.cs`, decay | added 2026-10-21 (docs/147 §4.1): most relationships stepped in one decay tick, the budget unit (agent `easpread_decay_max_pairs_tick`) |
 | 209 | `EaSpread.cs`, lots | added 2026-10-21 (docs/147 §2.1): most venue-cleanup units (objects tested, cleaned or repaired, per-lot steps) in one tick (agent `easpread_lots_max_units_tick`) |
 | 210 | `OverwatchSpread.cs` | added 2026-10-21 (docs/145 §3.1): most Overwatch inventory items checked in one tick of our pass (agent `owspread_max_items_tick`) |
-| 211-219 | reserved for this branch's slicing counters (errortrapspread) | 220-222 belong to `foreignreplan` |
+| 211-212 | `ErrorTrapSpread.cs` | added 2026-10-21 (docs/146 §3.1): 211 largest inventory checked whole by ErrorTrap's own check (items), 212 most inventory items checked in one tick (agent `etspread_largest_inventory_items`, `etspread_max_items_tick`) |
+| 213-219 | reserved for this branch | 220-222 belong to `foreignreplan` |
 | **223+** | next free | reserve here |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
