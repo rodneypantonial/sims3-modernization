@@ -201,7 +201,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3403 int32 (v80; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, no v52 or v58 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3411 int32 (v80; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, no v52 or v58 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1332,6 +1332,9 @@ struct Ts3nCounters {
     LONG utRateCatchUp;              // +0x3520, runs that carried debt (summed step)
     LONG utRateDebtMaxUs;            // +0x3524, largest summed step passed, us of game dt
     LONG utRateDropped;              // +0x3528, debts dropped (agent not called the pass before, slot taken by another)
+    LONG utSnap[4];                  // +0x352C, snap-backs to full rate because the agent became visible after a skipped
+                                     //          call of that part [0 list, 1 avoidance, 2 footprint, 3 rate]
+    LONG utSnapMaxMs[4];             // +0x353C, the largest owed time at such a snap-back, ms (rate: the owed step)
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {80,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

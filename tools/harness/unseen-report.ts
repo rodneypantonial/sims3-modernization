@@ -63,6 +63,10 @@ export function report(b: Counters, a: Counters, seconds: number) {
       `folded ${d('utFpCoalesced')}, flushed ${d('utFpFlushed')}, gone ${d('utFpGone')}, flush ${ms(d('utFpFlushUs'), seconds)} ms/s, ` +
       `most pending ${a.utFpPendMax ?? 0}; ran because: ${why(UT_FP_WHY, 'utFpWhy')}`);
   }
+  if (r2 || (a.utReady ?? 0) & 1) {
+    const parts = ['list', 'avoidance', 'footprint', 'rate'];
+    lines.push(`snap-backs (became visible after a skip, n / largest owed ms): ${parts.map((p, i) => `${p} ${d(`utSnap_${i}`)} / ${a[`utSnapMaxMs_${i}`] ?? 0}`).join(', ')}`);
+  }
   if (r2 & 8) {
     const calls = d('utRateCalls'), skipped = d('utRateSkipped');
     lines.push(`rate: mode ${a.utRateMode ?? 0}, updates looked at ${calls}, skipped ${skipped} (${pct(skipped, calls)}%), ` +
@@ -84,7 +88,7 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
       utReady: 3, utEvery: 4, utMode: 1, utCalls: 1000, utSkipped: 600, utWhy_2: 300, utWhy_9: 100, utPathUs: 60000, utViewerPushes: 50, utViewers: 3,
       ut2Ready: 15, utAvMode: 1, utAvCalls: 800, utAvSkipped: 600, utAvWhy_9: 200, utFpMode: 1, utFpCalls: 100, utFpSkipped: 75,
       utFpCoalesced: 40, utFpFlushed: 30, utFpWhy_9: 25, utRateMode: 1, utRateCalls: 1000, utRateSkipped: 700, utRateWhy_9: 250,
-      utRateWhy_16: 50, utRateCatchUp: 290, utRateDebtMaxUs: 170000,
+      utRateWhy_16: 50, utRateCatchUp: 290, utRateDebtMaxUs: 170000, utSnap_3: 12, utSnapMaxMs_3: 125,
     };
     const r = report(b, a, 600).lines.join('\n');
     const want = ['unseen share of agent updates: 80.0%', 'per pass: 5.0 visible, 20.0 unseen', 'Sim 90000 2.00 ms/s',
@@ -92,7 +96,7 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
       'byte 0 in 0% of visible, 50% of unseen', 'skipped 600 (60.0%), path tests 0.10 ms/s', 'ran because: visible 300, turn 100',
       'avoidance: mode 1, calls 800 (1.3/s), skipped 600 (75.0%); ran because: turn 200',
       'footprint: mode 1 (below design U), calls 100, held back 75 (75.0%), folded 40, flushed 30', 'ran because: due 25',
-      'rate: mode 1, updates looked at 1000, skipped 700 (70.0%), catch-up runs 290, largest step 170 ms', 'turn 250, step cap 50'];
+      'rate: mode 1, updates looked at 1000, skipped 700 (70.0%), catch-up runs 290, largest step 170 ms', 'turn 250, step cap 50', 'rate 12 / 125'];
     const miss = want.filter(w => !r.includes(w));
     if (miss.length || !report(b, a, 600).ok) throw new Error(`unseen-report self-check failed (${miss.join('; ')})\n${r}`);
     if (report(b, { ...a, unReady: 0 }, 600).ok) throw new Error('unseen-report self-check: probe off must fail');

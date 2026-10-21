@@ -37,7 +37,7 @@ static void TestUnseen() {
                   offsetof(Ts3nCounters, unEaOff) == 0x33C0 &&
                   offsetof(Ts3nCounters, utMode) == 0x33C8 && offsetof(Ts3nCounters, utWhy) == 0x33E0 &&
                   offsetof(Ts3nCounters, utPathUs) == 0x3414 && offsetof(Ts3nCounters, utViewerBad) == 0x3420 &&
-                  sizeof(Ts3nCounters) == 3403 * 4, "counters v79 layout after v78 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3411 * 4, "counters v79 layout after v78 (docs/registry.md)");
     assert(k.version == 80);
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     // swap every game pointer for a fake
@@ -346,7 +346,8 @@ static void TestUnseenThrottle2() {
                   offsetof(Ts3nCounters, utFpWhy) == 0x3498 && offsetof(Ts3nCounters, utFpFlushUs) == 0x34C8 &&
                   offsetof(Ts3nCounters, utRateCalls) == 0x34D0 && offsetof(Ts3nCounters, utRateWhy) == 0x34D8 &&
                   offsetof(Ts3nCounters, utRateCatchUp) == 0x3520 && offsetof(Ts3nCounters, utRateDropped) == 0x3528 &&
-                  sizeof(Ts3nCounters) == 3403 * 4 && UTW_N2 <= 18 && UTF_N <= 12, "counters v80 layout after v79 (docs/registry.md)");
+                  offsetof(Ts3nCounters, utSnap) == 0x352C && offsetof(Ts3nCounters, utSnapMaxMs) == 0x353C &&
+                  sizeof(Ts3nCounters) == 3411 * 4 && UTW_N2 <= 18 && UTF_N <= 12, "counters v80 layout after v79 (docs/registry.md)");
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     // fakes as TestUnseen and TestUnseenThrottle
     const UnAgentFn agentSave = g_unAgentOrig;
@@ -428,10 +429,19 @@ static void TestUnseenThrottle2() {
         if (rs.debt > 0) break;
     }
     const float debt = rs.debt;
+    // snap-back watch on this Sim (unseen_snapback's channel): owner id = [owner+8], [owner+0xC]
+    DWORD wlo, whi;
+    memcpy(&wlo, &sim.pos[2], 4), memcpy(&whi, &sim.pos[3], 4);
+    assert(UtMsg(6, wlo) && UtMsg(7, whi) && UtMsg(8, 0) && !UtMsg(8, 1));
+    const LONG snap0 = k.utSnap[3];
     sim.pos[0] = 3;  // on screen
     int r0 = g_ut2Runs;
     UnAgentThunk(agent, NULL, 0.04f);
     assert(g_ut2Runs == r0 + 1 && fabsf(g_ut2Dt - (0.04f + debt)) < 1e-6f && g_ut2Cls == 1 && rs.debt == 0);
+    // counted as a visible snap-back with its owed time; the watch saw the flip and the update in that same pass
+    assert(k.utSnap[3] == snap0 + 1 && k.utSnapMaxMs[3] >= (LONG)(debt * 1000.0f) - 1);
+    assert(UtMsg(8, 1) && UtMsg(8, 2) && UtMsg(8, 7) && UtMsg(9, (DWORD)(debt * 1000.0f) - 1) && !UtMsg(9, 1000) && !UtMsg(10, 1));
+    assert(UtMsg(11, 0) && !UtMsg(8, 0));  // disarmed
     for (int i = 0; i < 6; i++) {  // visible: every pass, plain dt
         r0 = g_ut2Runs;
         UnAgentThunk(agent, NULL, 0.04f);
@@ -502,6 +512,10 @@ static void TestUnseenThrottle2() {
     k.unPasses = 1;
     g_utFRest = 10;
     { const int a0 = g_ut2Av; UtAvHook(beh, NULL, 0.04f); assert(g_ut2Av == a0); }  // 10 m from the goal: skipped
+    t_unCls = 1;  // comes into view after that skip: runs, counted as a snap-back
+    { const LONG n = k.utSnap[1]; UtAvHook(beh, NULL, 0.04f); assert(k.utSnap[1] == n + 1); }
+    t_unCls = 2;
+    UtAvHook(beh, NULL, 0.04f);  // the run after the hold
     g_utFRest = 2;
     { const LONG n = k.utAvWhy[UTW_NEAR]; UtAvHook(beh, NULL, 0.04f); assert(k.utAvWhy[UTW_NEAR] == n + 1); }
     g_utFRest = 100;
@@ -559,7 +573,7 @@ static void TestUnseenThrottle2() {
     assert(g_utFpN == 1);
     body.pos[0] = 3;
     UtFpHook(world, NULL, &o1, 1, 0, 9);
-    assert(g_utFpN == 0 && k.utFpWhy[UTF_VISIBLE] == b.utFpWhy[UTF_VISIBLE] + 1);
+    assert(g_utFpN == 0 && k.utFpWhy[UTF_VISIBLE] == b.utFpWhy[UTF_VISIBLE] + 1 && k.utSnap[2] == b.utSnap[2] + 1);  // a visible snap-back
     body.pos[0] = 300;
     // nested under +0x918 (as design U's drain): passes through and drops the pending one
     UtFpHook(world, NULL, &o1, 1, 0, 9);

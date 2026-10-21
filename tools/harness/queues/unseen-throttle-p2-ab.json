@@ -59,6 +59,37 @@
     "timeoutMin": 30
   },
   {
+    "id": "bp-ut2-snapback",
+    "note": "[UnseenThrottle] in-game snap-back check (docs/143 §8.9; Rodney: proof that Sims return to full-rate routing when seen). Every part on for the whole run (List, Avoid, Footprint, Rate; modes 1, no --ab), repro unseen-snapback: 6 unseen walking Sims mid-route, the agent moves the in-game camera onto each (never the game window) and records the flip pass, whether the update ran that same pass, owed time, position jump, avoidance / footprint after. BP 8 min. Correctness, daytime OK. Build as the other jobs (0.36.15 on game-copy/ts3native.asi.0315, this branch ts3fixes + agent). Pass: no crash or freeze, 0 watchdog lines, repro step unseen_snapback {result} state done with >= 5 Sims all pass:true (ran_same_pass, skips_after false, jump_m <= jump_bound_m), native utSnap_3 > 0, utSnapMaxMs_3 <= 500, utSnap_1 / utSnap_2 counted, no stuck Sims.",
+    "asi": "game-copy/ts3native.asi.0315",
+    "save": "Baseline-BP-Spring",
+    "minCounters": 80,
+    "ini": {
+      "UnseenProbe.Enabled": 1,
+      "UnseenThrottle.Enabled": 1,
+      "UnseenThrottle.Every": 4,
+      "HitchAttr.Enabled": 1,
+      "UnseenThrottle.List": 1,
+      "UnseenThrottle.Avoid": 1,
+      "UnseenThrottle.Footprint": 1,
+      "UnseenThrottle.Rate": 1,
+      "UnseenThrottle.AvoidNearM": 3,
+      "UnseenThrottle.FpMs": 500,
+      "UnseenThrottle.RateNearM": 3
+    },
+    "run": {
+      "profile": {
+        "minutes": 8,
+        "seed": 12345,
+        "repro": "unseen-snapback"
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 25
+  },
+  {
     "id": "bp-ut2-avoid",
     "note": "[UnseenThrottle] phase 2 A/B (docs/143 §8.6), part avoid alone (the other parts not installed), --ab unseenavoid, off-first (warm-up on, then off,on,on,off; pair with -onfirst), BP Spring 10 min, 2-min slices, seed 12345. Build: ts3native 0.36.15 from this branch (copy native/ts3native/out/ts3native.asi to game-copy/ts3native.asi.0315) and build/ts3fixes.package + build/ts3agent.package from the same commit installed (ts3fixes pushes the household positions and owns unseencars; an older ts3fixes leaves utWhy_7 / utAvWhy_7 / utRateWhy_7 \"no viewers\" taking every call: stop and install). Release ini defaults plus [UnseenProbe] Enabled=1 (classes, keyed waits), HitchAttr. Timing: clean night only (daytime = correctness read). Pass for every job: no crash or freeze (0.36.13 phase 1 froze the game ~10 s after the switch: the path reference bug fixed in 0.36.14, docs/143 §6.6; a freeze here = stop, triage against unseen.cpp UtPathWhy / the part under test), 0 watchdog lines, node tools/harness/unseen-report.ts <native.json> ok and its throttle lines present, stuck Sims not above the off halves (docs/TESTING.md). Read: avoidance: utAvSkipped > 0 only in on slices; wait-ab.ts: key 0x846D21 (avoidance) lower on than off, steering 0x85FE10 not higher (the wait must not just move); unseen agent ms/s (unAgentUs_1_0) lower.",
     "asi": "game-copy/ts3native.asi.0315",

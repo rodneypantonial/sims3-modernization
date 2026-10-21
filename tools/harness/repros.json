@@ -8751,5 +8751,50 @@
       }
     ],
     "expect": "no crash; spawn_traffic placed > 0; patches unseen_car_asks > 0 and, with unseencars on, unseen_car_parked > 0; no stuck Sims"
+  },
+  {
+    "id": "unseen-snapback",
+    "bug": "none (fix check, Rodney: proof that Sims return to full-rate routing when seen): docs/143 §8.9",
+    "fix": "ts3native [UnseenThrottle] phase 2 snap-back rule (a Sim that becomes visible runs that same pass with its owed time; avoidance, footprint and the obstacle list at full rate after) and the v80 utSnap / utSnapMaxMs counters",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-21): never run. Needs [UnseenThrottle] Enabled=1 with List, Avoid, Footprint, Rate on, [RouteAsync] (the viewer channel) and this branch ts3fixes + agent. 10 spawned Sims walk to the farthest lot so unseen walkers exist; the agent task moves only the in-game camera (CameraController), never the game window.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 20,
+        "note": "gives the check unseen Sims mid-route"
+      },
+      {
+        "cmd": "unseen_snapback",
+        "args": {
+          "count": 6
+        },
+        "waitS": 150,
+        "note": "one Sim at a time: watch armed, camera onto it, flip recorded, camera back"
+      },
+      {
+        "cmd": "unseen_snapback",
+        "args": {
+          "result": true
+        },
+        "note": "the per-Sim records"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ],
+    "expect": "state done; at least 5 Sims, each pass true: flipped, ran_same_pass true, skips_after false, jump_m <= jump_bound_m (its per-tick step + 4 m/s x owed_ms + 0.25 m, owed_ms <= ~500), avoid_called/avoid_ran true where the Sim was still walking; native utSnap_3 > 0 and utSnapMaxMs_3 <= 500; no stuck Sims"
   }
 ]

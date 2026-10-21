@@ -21,6 +21,128 @@ namespace Ts3Agent
             Dispatcher.Register("kill_sim", KillSim);
             Dispatcher.Register("zombies", Zombies);
             Dispatcher.Register("spawn_traffic", SpawnTraffic);
+            Dispatcher.Register("unseen_snapback", UnseenSnapback);
+        }
+
+        // unseen_snapback {count?: 5..12} | {result: true}: in-game check that ts3native [UnseenThrottle] (docs/143 §8.9) puts
+        // a Sim back on full-rate locomotion the pass it becomes visible. A game task picks `count` walking Sims that are
+        // unseen by the throttle's rule (not household, routing, off screen, outside the camera reach and 80 m from every
+        // household Sim), then one at a time: arms ts3native's snap-back watch on it (viewer channel codes 6/7), moves the
+        // in-game camera onto it (CameraController only; the game window is never moved or focused), samples its position
+        // every tick until ts3native reports the class flip, reads the watch record (ran that pass, owed time, avoidance /
+        // footprint calls after the flip, skips after the flip) and the position jump over the flip tick, then puts the
+        // camera back and waits until the next Sim is unseen again. {result:true} returns the records; pass per Sim:
+        // flipped, ran the same pass, 0 skips after, jump <= its normal per-tick step + 4 m/s x owed time + 0.25 m.
+        static List<object> sSnapRows;
+        static string sSnapState = "idle";
+        static readonly ScriptCore.Route sSnapProbe = new ScriptCore.Route();
+        const ulong kSnapBits = 0x8200000000000000UL;
+        static bool SnapMsg(int code, uint value) { return sSnapProbe.GetOption2((Route.RouteOption2)(kSnapBits | (ulong)(uint)code << 48 | value)); }
+
+        static bool SnapUnseen(Sim s, Vector3 camPos, Vector3 camTgt)
+        {
+            if (s == null || s.HasBeenDestroyed || s.IsSelectable || s.Household == Household.ActiveHousehold) return false;
+            if (s.SimRoutingComponent == null || !s.SimRoutingComponent.IsRouting) return false;
+            float reach = Math.Max(80f, 2f * Math.Abs(camPos.y - camTgt.y)) + 20f;  // 20 m margin over the native rule
+            Vector3 p = s.Position;
+            if ((p - camPos).Length() < reach || (p - camTgt).Length() < reach || World.IsObjectOnScreen(s)) return false;
+            if (Household.ActiveHousehold != null)
+                foreach (Sim h in Household.ActiveHousehold.AllActors)
+                    if (h != null && (h.Position - p).Length() < 100f) return false;
+            return true;
+        }
+
+        static object UnseenSnapback(Args a)
+        {
+            RequireLive();
+            Dictionary<string, object> r = Util.Obj();
+            if (a.Has("result")) { r["state"] = sSnapState; r["sims"] = sSnapRows ?? new List<object>(); return r; }
+            int n = a.Has("count") ? (int)a.Long("count") : 6;
+            if (n < 5 || n > 12) throw new McpException("count must be 5..12");
+            if (sSnapState == "running") throw new McpException("already running");
+            sSnapRows = new List<object>();
+            sSnapState = "running";
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
+            {
+                Vector3 homePos = CameraController.GetPosition(), homeTgt = CameraController.GetTarget();
+                try
+                {
+                    List<ulong> done = new List<ulong>();
+                    int waited = 0;
+                    while (done.Count < n && waited < 6000)  // ~6000 ticks at most for the whole check
+                    {
+                        Sim pick = null;
+                        foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                            if (!done.Contains(s.ObjectId.Value) && SnapUnseen(s, homePos, homeTgt)) { pick = s; break; }
+                        if (pick == null) { Simulator.Sleep(10); waited += 10; continue; }
+                        done.Add(pick.ObjectId.Value);
+                        sSnapRows.Add(SnapOne(pick, homePos, homeTgt));
+                        CameraController.SetPositionAndTarget(homePos, homeTgt);
+                        Simulator.Sleep(30);  // back out of view before the next pick
+                        waited += 30;
+                    }
+                    sSnapState = done.Count < n ? "done (fewer unseen walkers than asked)" : "done";
+                }
+                catch (Exception e) { sSnapState = "failed: " + e.Message; }
+                finally { SnapMsg(11, 0); CameraController.SetPositionAndTarget(homePos, homeTgt); }
+            }));
+            r["state"] = sSnapState;
+            r["count"] = n;
+            return r;
+        }
+
+        static Dictionary<string, object> SnapOne(Sim s, Vector3 homePos, Vector3 homeTgt)
+        {
+            Dictionary<string, object> o = Util.Obj();
+            o["id"] = Util.Id(s.ObjectId);
+            o["name"] = s.FullName;
+            ulong id = s.ObjectId.Value;
+            if (!SnapMsg(6, (uint)id) || !SnapMsg(7, (uint)(id >> 32))) { o["error"] = "ts3native snap-back watch not answering ([UnseenThrottle] off?)"; return o; }
+            Simulator.Sleep(4);  // a few unseen passes first, so the throttle holds some owed time
+            Vector3 before = s.Position;
+            Vector3 p0 = s.Position;
+            CameraController.SetPositionAndTarget(p0 + new Vector3(-8f, 10f, -8f), p0);
+            int tick = 0, flipTick = -1;
+            float jump = -1f;
+            List<float> steps = new List<float>();
+            Vector3 prev = s.Position;
+            while (tick < 120)
+            {
+                Simulator.Sleep(0);
+                tick++;
+                if (s.HasBeenDestroyed) { o["error"] = "Sim destroyed"; return o; }
+                Vector3 now = s.Position;
+                float step = (now - prev).Length();
+                if (flipTick < 0 && SnapMsg(8, 1)) { flipTick = tick; jump = step; }
+                else if (flipTick >= 0) steps.Add(step);
+                prev = now;
+                if (flipTick >= 0 && tick - flipTick >= 10) break;
+                if (flipTick < 0) CameraController.SetPositionAndTarget(now + new Vector3(-8f, 10f, -8f), now);  // follow it
+            }
+            int owedMs = 0;
+            for (int bit = 512; bit > 0; bit >>= 1) if (SnapMsg(9, (uint)(owedMs + bit))) owedMs += bit;  // largest t with owed >= t
+            steps.Sort();
+            float median = steps.Count > 0 ? steps[steps.Count / 2] : 0f;
+            float bound = median + 4f * owedMs / 1000f + 0.25f;
+            bool ran = SnapMsg(8, 2), skips = SnapMsg(10, 1);
+            o["flipped"] = flipTick >= 0;
+            o["flip_tick"] = flipTick;
+            o["ran_same_pass"] = ran;
+            o["owed_ms"] = owedMs;
+            o["avoid_called"] = SnapMsg(8, 3);
+            o["avoid_ran"] = SnapMsg(8, 4);
+            o["footprint_called"] = SnapMsg(8, 5);
+            o["footprint_ran"] = SnapMsg(8, 6);
+            o["skips_after"] = skips;
+            o["before"] = Pos(before);
+            o["after"] = Pos(s.Position);
+            o["jump_m"] = Math.Round(jump, 3);
+            o["step_median_m"] = Math.Round(median, 3);
+            o["jump_bound_m"] = Math.Round(bound, 3);
+            o["still_routing"] = s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting;
+            o["pass"] = flipTick >= 0 && ran && !skips && jump <= bound;
+            SnapMsg(11, 0);
+            return o;
         }
 
         // spawn_traffic {count: 1..20}: driverless traffic cars made the way TrafficManager makes them (CarTaxiLightweight,

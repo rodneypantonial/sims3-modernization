@@ -102,6 +102,16 @@ static int UnObjClass(void* obj, int* kind, float* posOut = NULL) {
 }
 
 static bool g_utRateOn, g_utFpOn;  // [UnseenThrottle] phase 2 parts installed (Rate=1, Footprint=1)
+// Snap-back watch (docs/143 §8.9, agent command unseen_snapback): one object id armed over the viewer channel (codes 6/7);
+// the first agent update after its class flips unseen -> visible is recorded: same pass ran, owed rate time, and whether
+// the avoidance / footprint calls after the flip ran (any skip after the flip counts). Sim thread only.
+static struct { DWORD lo, hi; bool armed, flipped, ran, avCalled, avRan, fpCalled, fpRan; LONG pass, skips; float owed; } g_utWatch;
+static __declspec(thread) bool t_utWatchRun;  // the watched agent's update after its flip is running
+static bool UtWatched(const void* obj) {
+    __try { return obj && *(const DWORD*)((const u8*)obj + 8) == g_utWatch.lo && *(const DWORD*)((const u8*)obj + 0xC) == g_utWatch.hi; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static float UtRateOwed(const u8* agent);
 static bool UtRateStep(u8* agent, int c, int kind, const float* pos, float dt, float* step, float* pre);
 static void UtFpFlush(bool pass);
 
@@ -125,12 +135,24 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     __try { c = UnObjClass(*(void* const*)((const u8*)agent + 4), &kind, pos); } __except (EXCEPTION_EXECUTE_HANDLER) {}
     if (c < 0) { InterlockedIncrement(&k.unSkipped); g_unAgentOrig(agent, edx, dt); return; }
     void** slot = &g_unLast[((uintptr_t)agent >> 4) & 511];
-    if (((uintptr_t)*slot & ~(uintptr_t)1) == (uintptr_t)agent && (int)((uintptr_t)*slot & 1) != c) InterlockedIncrement(&k.unFlips);
+    const int prevCls = ((uintptr_t)*slot & ~(uintptr_t)1) == (uintptr_t)agent ? (int)((uintptr_t)*slot & 1) : -1;
+    if (prevCls >= 0 && prevCls != c) InterlockedIncrement(&k.unFlips);
     *slot = (void*)((uintptr_t)agent | (uintptr_t)c);  // agents are at least 4-byte aligned
+    bool watchFlip = false;  // this call is the watched agent's first update after it turned visible
+    if (g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4))) {
+        if (!g_utWatch.flipped && c == 0 && prevCls == 1) {
+            g_utWatch.flipped = watchFlip = true, g_utWatch.pass = k.unPasses, g_utWatch.owed = UtRateOwed((const u8*)agent);
+        }
+    }
     // [UnseenThrottle] Rate=1 (phase 2): an unseen walking Sim's whole update every Every-th pass with the summed step;
     // a visible one (or any snap-back reason) runs this pass with whatever it still owes
     float pre = 0;  // owed time run first, as its own step, when dt + debt would pass behaviour B's 0.5 s clamp
-    if (g_utRateOn && !UtRateStep((u8*)agent, c, kind, pos, dt, &dt, &pre)) return;
+    if (g_utRateOn && !UtRateStep((u8*)agent, c, kind, pos, dt, &dt, &pre)) {
+        if (g_utWatch.flipped && g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4))) g_utWatch.skips++;
+        return;
+    }
+    if (watchFlip) g_utWatch.ran = true;
+    t_utWatchRun = g_utWatch.flipped && g_utWatch.armed && UtWatched(*(void* const*)((const u8*)agent + 4));
     t_unCls = 1 + c;
     t_unAgent = (u8*)agent;
     memcpy(t_unPos, pos, 12);
@@ -142,6 +164,7 @@ static void __fastcall UnAgentThunk(void* agent, void* edx, float dt) {
     } __finally {
         t_unCls = 0;
         t_unAgent = NULL;
+        t_utWatchRun = false;
         const LONG us = UsSince(t0);
         InterlockedIncrement(&k.unAgents[c][kind]);
         InterlockedExchangeAdd(&k.unAgentUs[c][kind], us);
@@ -259,6 +282,19 @@ static u8 UtViewerMsg(DWORD lo, DWORD hi) {
     if (!g_utOn) return 0;
     const DWORD code = (hi >> 16) & 0xFF;
     if (code == 1) { g_utInOpen = true, g_utIn.n = 0, g_utInHave = 0; return 1; }
+    // snap-back watch (unseen_snapback): 6 arm with the object id's low half (record cleared), 7 its high half (armed);
+    // 8 bit `lo` of the record (0 armed, 1 flipped, 2 ran that same pass, 3 avoidance called, 4 avoidance ran,
+    // 5 footprint called, 6 footprint ran, 7 owed time > 0); 9 owed ms >= lo; 10 skips after the flip >= lo; 11 disarm
+    if (code >= 6 && code <= 11) {
+        if (code == 6) { memset(&g_utWatch, 0, sizeof(g_utWatch)); g_utWatch.lo = lo; return 1; }
+        if (code == 7) { g_utWatch.hi = lo, g_utWatch.armed = true; return 1; }
+        if (code == 11) { g_utWatch.armed = false; return 1; }
+        if (code == 9) return g_utWatch.owed * 1000.0f >= (float)lo ? 1 : 0;
+        if (code == 10) return g_utWatch.skips >= (LONG)lo ? 1 : 0;
+        const bool b[8] = {g_utWatch.armed, g_utWatch.flipped, g_utWatch.ran, g_utWatch.avCalled, g_utWatch.avRan,
+                           g_utWatch.fpCalled, g_utWatch.fpRan, g_utWatch.owed > 0};
+        return lo < 8 && b[lo] ? 1 : 0;
+    }
     if (!g_utInOpen || code < 2 || code > 5) { k.utViewerBad++; return 0; }
     if (code <= 4) {
         memcpy(&g_utInCur[code - 2], &lo, 4);
@@ -289,6 +325,25 @@ static int UtViewerWhy(const float* p) {
         if (d2 < UT_VIEWER_M * UT_VIEWER_M) return UTW_VIEWER;
     }
     return -1;
+}
+
+// Snap-backs to full rate caused by becoming visible (v80 utSnap / utSnapMaxMs, parts 0 list, 1 avoidance, 2 footprint,
+// 3 rate): a call that runs because the agent is visible after its previous call of that part was skipped; owed = the
+// time since that part last ran for it (rate: the owed step).
+static void UtSnapNote(int part, DWORD owedMs) {
+    Ts3nCounters& k = ts3native_counters;
+    k.utSnap[part]++;
+    Max(&k.utSnapMaxMs[part], (LONG)owedMs);
+}
+static struct { u8* agent; DWORD lastRun; bool skipped; } g_utSnapT[2][512];  // list, avoidance (hash slot by agent)
+static void UtSnapTrack(int part, u8* agent, int why) {
+    if (!agent) return;
+    auto& e = g_utSnapT[part][((uintptr_t)agent >> 4) & 511];
+    const DWORD now = GetTickCount();
+    if (e.agent == agent && e.skipped && why == UTW_VISIBLE) UtSnapNote(part, now - e.lastRun);
+    if (e.agent != agent) e.agent = agent, e.lastRun = now, e.skipped = false;
+    if (why < 0) e.skipped = true;
+    else e.skipped = false, e.lastRun = now;
 }
 
 // within nearM of the goal, or a portal ahead / just crossed within portalM (portalM < 0: no portal test); a fault or no
@@ -351,7 +406,12 @@ static void __cdecl UtListThunk(void* part, void* path, void* vec, DWORD a3, DWO
     Ts3nCounters& k = ts3native_counters;
     k.utCalls++;  // sim thread only
     const int why = UtWhy((u8*)part, path);
-    if (why < 0) { k.utSkipped++; return; }  // the caller's vector stays empty: "no obstacles"
+    if (k.utMode == 1) UtSnapTrack(0, t_unAgent, why);
+    if (why < 0) {
+        k.utSkipped++;
+        if (t_utWatchRun) g_utWatch.skips++;
+        return;  // the caller's vector stays empty: "no obstacles"
+    }
     k.utWhy[why]++;
     k.utRun++;
     g_utOrig(part, path, vec, a3, a4);
@@ -420,6 +480,12 @@ static void __fastcall UtAvHook(u8* beh, void* edx, float dt) {
     Ts3nCounters& k = ts3native_counters;
     k.utAvCalls++;  // sim thread (the locomotion pass); a call elsewhere has no agent context and runs
     const int why = UtAvWhy(beh);
+    if (k.utAvMode == 1) UtSnapTrack(1, t_unAgent, why);
+    if (t_utWatchRun) {
+        g_utWatch.avCalled = true;
+        if (why < 0) g_utWatch.skips++;
+        else g_utWatch.avRan = true;
+    }
     if (why < 0) { k.utAvSkipped++; return; }
     k.utAvWhy[why]++;
     g_utAvOrig(beh, edx, dt);
@@ -497,6 +563,7 @@ static bool UtRateStep(u8* agent, int c, int kind, const float* pos, float dt, f
         return false;
     }
     k.utRateWhy[why]++;
+    if (why == UTW_VISIBLE && s.debt > 0) UtSnapNote(3, (DWORD)(s.debt * 1000.0f + 0.5f));
     if (s.debt > 0) {
         if (d + s.debt <= UT_MAX_STEP) *step = d + s.debt;
         else *pre = s.debt;  // a dt spike after skips: the owed time as its own update first, then this pass's dt
@@ -505,6 +572,11 @@ static bool UtRateStep(u8* agent, int c, int kind, const float* pos, float dt, f
         k.utRateCatchUp++;
     }
     return true;
+}
+
+static float UtRateOwed(const u8* agent) {
+    const UtRateSlot& s = g_utRate[((uintptr_t)agent >> 4) & 511];
+    return s.agent == agent ? s.debt : 0;
 }
 
 // (2) Footprint updates. UpdateSimFootprint 0x833560 is remove-all plus an optional re-insert of the object's routing
@@ -609,6 +681,7 @@ static void __fastcall UtFpHook(void* world, void* edx, void* obj, DWORD enable,
     if (why < 0 && i >= 0) {
         UtFpPend& p = g_utFpPend[i];
         if (p.en == en && p.arg == arg && p.obj == obj) {  // the same update again: fold into the pending one
+            if (g_utWatch.flipped && g_utWatch.armed && UtWatched(obj)) g_utWatch.fpCalled = true, g_utWatch.skips++;
             p.force |= force & 0xFF;
             k.utFpSkipped++;
             k.utFpCoalesced++;
@@ -626,10 +699,13 @@ static void __fastcall UtFpHook(void* world, void* edx, void* obj, DWORD enable,
             p.obj = obj, p.world = world;
             Max(&k.utFpPendMax, g_utFpN);
             k.utFpSkipped++;
+            if (g_utWatch.flipped && g_utWatch.armed && UtWatched(obj)) g_utWatch.fpCalled = true, g_utWatch.skips++;
             return;
         }
     }
+    if (why == UTF_VISIBLE && i >= 0) UtSnapNote(2, now - (g_utFpPend[i].due - g_utFpMs));
     if (i >= 0) { UtFpDrop(i); k.utFpCoalesced++; }  // superseded by this call
+    if (g_utWatch.flipped && g_utWatch.armed && UtWatched(obj)) g_utWatch.fpCalled = g_utWatch.fpRan = true;
     k.utFpWhy[why]++;
     g_utFpNext(world, edx, obj, enable, force, arg);
     if (DWORD* t = UtFpLastSlot(idLo, idHi, true)) *t = now ? now : 1;
