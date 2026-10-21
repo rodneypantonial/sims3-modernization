@@ -1110,12 +1110,13 @@ for (const [n, j] of jobs.entries()) {
   earlier.push(row);
   const next = jobs[n + 1];
   if (stopWhy) { log(`STOP: ${stopWhy}${next ? `; resume: node tools/harness/queue.ts ${file} --from ${next.id}` : ''}`); exitCode = 1; break; }
-  // AI budget (best effort): pause at >= 80% in either window
+  // AI budget (best effort): pause at >= 80% in either window, or at the percent in probe-out/queue/ai-pause-pct (a day's raised line)
   try {
+    const pausePct = (() => { try { return Number(readFileSync(join(ROOT, 'probe-out', 'queue', 'ai-pause-pct'), 'utf8').trim()) || 80; } catch { return 80; } })();
     const first = execFileSync(process.execPath, [join(ROOT, 'tools', 'ai-usage.ts'), 'G', j.id], { cwd: ROOT }).toString().split(/\r?\n/)[0];
     const u = parseUsage(first);
     log(`ai usage: ${first}`);
-    if (next && Math.max(u.h5 ?? 0, u.d7 ?? 0) >= 80) {
+    if (next && Math.max(u.h5 ?? 0, u.d7 ?? 0) >= pausePct) {
       log(`PAUSE: AI usage ${first}; resume: node tools/harness/queue.ts ${file} --from ${next.id}`);
       appendFileSync(md, `\nPaused after ${j.id} (AI usage ${first}); resume with \`--from ${next.id}\`.\n`);
       break;
