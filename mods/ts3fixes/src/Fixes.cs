@@ -50,6 +50,7 @@ namespace Ts3Fixes
             ApplyRouteBackoff();
             ApplyOverwatchStuck(false);
             ApplyOverwatchSpread(false);
+            ApplyErrorTrapSpread(false);
             ApplyPortalAdaptorLeak();
             ApplyCasGrid();
             ApplySpatialCache();
@@ -99,13 +100,14 @@ namespace Ts3Fixes
         // calls / plans / cache answers / unplanned after the cap, indoor-position calls / plans / rooms given up, [146-155] unseen script throttle
         // (UnseenThrottle.cs, docs/144): environment calls classified / unseen / skipped, motive updates classified / unseen /
         // skipped, broadcaster per-object rule unseen pulses run / skipped, unseen motive updates leaving a need <= -95, gate restarts,
-        // [156-166] NRaas Overwatch nightly cleanups spread (OverwatchSpread.cs, docs/145).
+        // [156-166] NRaas Overwatch nightly cleanups spread (OverwatchSpread.cs, docs/145),
+        // [167-176] NRaas ErrorTrap load-up inventory check spread (ErrorTrapSpread.cs, docs/146).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[167]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[177]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -162,6 +164,8 @@ namespace Ts3Fixes
                 case "autshadowverify": return false; // verify switch: test runs only
                 case "overwatchspread": return Instantiator.kOverwatchSpread;
                 case "overwatchspreadverify": case "overwatchspreadfakeupstream": return false; // test runs only
+                case "errortrapspread": return Instantiator.kErrorTrapSpread;
+                case "errortrapspreadverify": case "errortrapspreadfakeupstream": return false; // test runs only
                 case "autledger": return false; // ledger probe switch (docs/51 mono ledger): test runs only
                 case "unseenenv": return Instantiator.kUnseenEnvThrottle;
                 case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
