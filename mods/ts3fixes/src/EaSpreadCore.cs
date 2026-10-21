@@ -17,6 +17,10 @@ namespace Ts3Fixes
 
         public static bool SliceFull(int items, long elapsedUs, int maxItems, long maxUs) { return items >= maxItems || elapsedUs >= maxUs; }
 
+        // The pet pool keeps one alarm handle. EA's callback clears it without removing a pending alarm, so a fire while the
+        // stored alarm is still due later comes from a second chain; running it would keep both chains alive (docs/147 §3.1).
+        public static bool ExtraPoolFire(float storedAlarmMinutesLeft) { return storedAlarmMinutesLeft > 0f; }
+
         // EA's Relationship.DecayAll handles each pair once, under the Sim with the lower id.
         public static bool OwnsPair(ulong keyId, ulong otherId) { return keyId < otherId; }
     }

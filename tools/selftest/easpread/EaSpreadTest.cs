@@ -151,8 +151,70 @@ static class EaSpreadTest
         Check(!pass.Running, "pass over");
     }
 
+    // Model of EA's pet pool alarm (one stored handle; the callback clears it, builds, re-arms only when it is clear) with
+    // our hook (sync or in a task that starts a tick later and sleeps while building), a mid-period trigger, other code
+    // arming the alarm while a build sleeps, and switch flips. Returns the alarm chains alive at the end.
+    sealed class PoolModel
+    {
+        public Dictionary<int, int> Alarms = new Dictionary<int, int>(); // handle -> due minute
+        public int Stored, NextId = 1, Dropped;
+        public List<int[]> Builds = new List<int[]>(); // { clear minute, end minute }
+        public bool Guard;
+
+        public void StartAlarm(int now) { if (Stored == 0) { Stored = NextId++; Alarms[Stored] = now + 30; } }
+        float LeftOfStored(int now) { int due; return Alarms.TryGetValue(Stored, out due) && due > now ? due - now : 0f; }
+        public void Hook(int now, bool ours, int buildMinutes)
+        {
+            if (Guard && EaSpreadCore.ExtraPoolFire(LeftOfStored(now))) { Dropped++; return; }
+            if (!ours) { Stored = 0; StartAlarm(now); return; }
+            Builds.Add(new int[] { now + 1, now + 1 + buildMinutes }); // our task: callback body a tick later
+        }
+        public void Minute(int now)
+        {
+            foreach (int[] b in Builds) if (b[0] == now) Stored = 0;
+            foreach (int[] b in Builds) if (b[1] == now) StartAlarm(now);
+            Builds.RemoveAll(delegate(int[] b) { return b[1] <= now; });
+        }
+    }
+
+    static int PoolChains(int seed, bool guardAndTriggerFix)
+    {
+        Random r = new Random(seed);
+        PoolModel m = new PoolModel();
+        m.Guard = guardAndTriggerFix;
+        m.StartAlarm(0);
+        bool ours = r.Next(2) == 0;
+        for (int now = 0; now < 3000; now++)
+        {
+            m.Minute(now);
+            foreach (KeyValuePair<int, int> a in new List<KeyValuePair<int, int>>(m.Alarms))
+                if (a.Value == now) { m.Alarms.Remove(a.Key); m.Hook(now, ours, r.Next(0, 4)); }
+            if (r.Next(200) == 0) ours = !ours;                         // switch flip
+            if (r.Next(150) == 0) m.StartAlarm(now);                    // other code (e.g. a pet leaving a pool) arms the alarm
+            if (r.Next(400) == 0)                                       // EaSpreadNow("pets")
+            {
+                if (guardAndTriggerFix) m.Alarms.Remove(m.Stored);
+                m.Hook(now, ours, r.Next(0, 4));
+            }
+        }
+        return m.Alarms.Count + m.Builds.Count;
+    }
+
+    static void PetAlarmStaysOneChain()
+    {
+        int buggy = 0;
+        for (int seed = 1; seed <= 300; seed++)
+        {
+            Check(PoolChains(seed, true) == 1, "seed " + seed + ": one pet pool alarm chain with the guard and the trigger fix");
+            if (PoolChains(seed, false) > 1) buggy++;
+        }
+        Check(buggy > 0, "the model reproduces the duplicate chain without the fix (" + buggy + " of 300 seeds)");
+        Check(!EaSpreadCore.ExtraPoolFire(0f) && EaSpreadCore.ExtraPoolFire(0.5f), "extra fire only while the stored alarm is due later");
+    }
+
     static int Main()
     {
+        PetAlarmStaysOneChain();
         SlicedPassCoversEachItemOnce(new Random(1));
         DailyDecayMatchesReference();
         RemovedKeyMidPass();

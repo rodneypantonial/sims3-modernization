@@ -42,6 +42,16 @@ docs/145 §6's per-job seconds (21.9 s, 26.4 s, 53.3 s) are mostly a few shared 
 
 **Verify:** each path logs the pets in all pools before and after; ours logs the ticks used. Repro `bp-easpread-pets`: `petbuild` (one stray cat through the pool's own creator, then disposed; works with full pools) on the game's path (1 tick) and ours (> 1 tick), then the real alarm.
 
+### 3.1 Duplicate alarm chain (found live 2026-10-21, fixed)
+
+**Seen:** in `rc-first-2026-10-21-bp-easpread-pets-repro`, `pet pool alarm (ours)` fired once per ~30 sim-minutes until simmin 21983, then twice per period, 2-3 sim-minutes apart (21983/21986, 22014/22016, ...) [measured]. The doubling starts at the repro's third step, `EaSpreadNow("pets")` (04:00:57 UTC; ~9.5 sim-minutes per second at that point puts its fire at ~21980) [measured from the step log and the simmin stamps].
+
+**Cause** [verified by reading `PetPoolManager` and our trigger]: the pool keeps one alarm handle (`sPoolAlarm`). The callback clears the handle (without removing an alarm still pending under it), builds, and re-arms only when the handle is clear. Our trigger called the callback out of schedule while the real alarm was pending: the handle was cleared, the callback armed a new alarm, and the old one still fired 2-3 minutes later and re-armed in turn, so two chains ran from then on. Not the hook, the task, or a switch change: the game's own path does the same when its callback is called out of schedule.
+
+**Fix:** (1) the `pets` trigger removes the pending pool alarm before it runs the callback, so it takes that alarm's place; (2) a guard in the hook on both paths: a fire while the stored alarm is still due later (`AlarmManager.GetTimeLeft` > 0; at a genuine fire it is 0, and 0 while a build runs because the handle is clear) comes from a second chain and is dropped, which ends that chain (counter [197] `easpread_pets_extra_dropped`, log line `extra fire ... dropped`). Selftest: a model of the pool alarm (stored handle, clear, build in a task a tick later with sleeps, other code arming during a build, switch flips, mid-period triggers) keeps exactly one chain over 3,000 sim-minutes for 300 seeds with the fix, and reproduces the double chain without it.
+
+**Lots and decay:** both are daily repeating alarms (`AddAlarmDay`) whose callbacks arm nothing of their own, so an out-of-schedule trigger runs one extra pass and adds no chain [verified]; the lot pass arms one extra one-shot stuck check per Sim (EA's helper, not repeating).
+
 ## 4. Relationship decay (`easpreaddecay`, built)
 
 **What runs** [verified]: at 0:00 `DecayAll` walks every Sim in the relationship table (skipping long-distance friends) and, for each pair it owns (the Sim with the lower id), teaches household members and blood relatives about each other, skips genie-wish pairs, long-distance friends and boarding-school students, decays the romance visibility, skips pairs whose relationship state is younger than `MinHoursToHoldRelationshipState`, skips friendly pairs when either Sim is a super-friendly charisma master, moves liking toward 0 by the short- plus long-term decay (times `NPCRelationshipDecayMultiplier` when both are NPCs, distant-friend bit when it falls below Friend), decays the short-term context, and notes when a stranger/acquaintance pair reached 0 liking; pairs at 0 for `NumDaysAfterWhichZeroRelationshipIsDropped` are removed from both sides after the loop.
@@ -67,7 +77,7 @@ docs/145 §6's per-job seconds (21.9 s, 26.4 s, 53.3 s) are mostly a few shared 
 ## 6. Build, counters, triggers, queue
 
 - **Files:** `mods/ts3fixes/src/EaSpread.cs` (hooks, passes, trigger), `EaSpreadCore.cs` (game-independent `SlicedPass`, `DailyPass`, slice budget, pair owner), wiring in `Fixes.cs` (`ApplyEaSpread`, switches, `int[197]`) and `Instantiator.cs` (`kEaSpreadLots`, `kEaSpreadPets`, `kEaSpreadDecay`, all off), tuning XML in `tools/setup/build-fixes.ts`, agent `patches` keys in `PatchHandlers.cs`, README rows.
-- **Counters** (registry, slots 177-196; 167-176 belong to a parallel branch): lots 177 passes, 178 lots, 179 Sims, 180 ticks, 181 longest tick µs, 182 left to clean after the last verified pass, 183 stopped; pets 184 alarms in our task, 185 pets added, 186 ticks, 187 most ticks for one alarm, 188 busy (game's path); decay 189 passes, 190 Sims queued, 191 pairs stepped, 192 dropped, 193 ticks, 194 longest tick µs, 195 finished early, 196 Sims that threw. Log: AppDomain `ts3fixes.easpread` (agent `easpread_log`), one line per pass and path.
+- **Counters** (registry, slots 177-196; 167-176 belong to a parallel branch): lots 177 passes, 178 lots, 179 Sims, 180 ticks, 181 longest tick µs, 182 left to clean after the last verified pass, 183 stopped; pets 184 alarms in our task, 185 pets added, 186 ticks, 187 most ticks for one alarm, 188 busy (game's path); decay 189 passes, 190 Sims queued, 191 pairs stepped, 192 dropped, 193 ticks, 194 longest tick µs, 195 finished early, 196 Sims that threw; 197 pet pool alarm fires from a second chain, dropped (§3.1). Log: AppDomain `ts3fixes.easpread` (agent `easpread_log`), one line per pass and path.
 - **Trigger:** `Ts3Fixes.Fixes.EaSpreadNow(job)` through the agent's `reflect_call`, job `lots`, `pets`, `petbuild`, `decay`: a one-minute alarm (the real context) runs the hook, which picks the path by the switches.
 - **Repros** (`tools/harness/repros.json`): `bp-easpread-lots`, `bp-easpread-pets`, `bp-easpread-decay` (game's path, then ours, in one load).
 - **Queue** `tools/harness/queues/ea-spread-ab.json` (not run): the three repros under `/taskstall 250` (5 min each), then seeded BP 10-minute in-load A/B `--ab easpreadlots,easpreadpets,easpreaddecay`, 2-minute slices. Pass rules in each job's note.
@@ -82,4 +92,4 @@ docs/145 §6's per-job seconds (21.9 s, 26.4 s, 53.3 s) are mostly a few shared 
 
 ## 8. Ledger
 
-docs/51 §209: I-147-1 .. I-147-6.
+docs/51 §209: I-147-1 .. I-147-7.
