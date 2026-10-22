@@ -125,3 +125,35 @@ Reserve the next free counter version in `docs/registry.md` first (v84 is the ne
 Hook sites must pass `tools/hook-sites.ts --check` (S3SS/S3PP).
 
 **Job** (`tools/harness/queues/route-hold-split.json`, not written): BP route-bits 5 min + BP play 5 min, day machine OK (ratios and shares, not absolute timing), release config, then once with A10 RFP on. Pass: phases + host + outside sum to 90-110% of `asyncUs`; no crash; report the §2 table per kind from the worker, the long-job phase split, and the replan repeat rate. That closes I-218-5 and decides chunk 1 vs 3 first.
+
+## 9. Chunk 3 check: can the post pass `0x64E380` leave the `+0x918` hold? (2026-10-22, static, no build)
+
+Question (§4 chunk 3): does the 19-pass node post pass read only the job's own path plus data the sim cannot change under us, so the worker could release `+0x918` before it (`[RouteAsync] PostOutside=1`), or lend the lock to the sim's read-only takers during it (P5b-style)?
+
+Method: `tools/route-job-callees.py --root 0x64E380 --depth 5` (300 functions; direct calls plus indirect sites resolved from docs/102/106), then the same BFS per pass (depth 4) with the call chain to every routing-state function. Pass list, order and gates from docs/99 §10.3; gate G (byte `0x115824C`) is 1 in the file (docs/98), so passes 1-15 run in play [inferred: no writer of G checked].
+
+### 9.1 Read/write set per pass
+
+| Pass | Reaches `+0x918`-guarded routing state | Chain (all direct calls) | Kind |
+|---|---|---|---|
+| 1 `0x644FD0` | lot table, lot quadtree, footprint owners | `0x644B00 -> 0x643E60 -> LotTable_GetCellGraph 0x62FB10 -> LotTable_GetOrInsert 0x62EAB0`; `0x643E60 -> LotQuadTree_QuerySegment 0x667400 -> LotQuadTree_FlushDeferred 0x666A40`; `0x643E60 -> 0x643010 -> ObjectService_FindById 0x939560` | **write** (lot-table insert on miss, docs/80; deferred quadtree apply, docs/101 H6) |
+| 3 `0x64DD40` | lot table, lot quadtree | `0x644630 -> 0x644080 -> 0x643E60 ->` as pass 1 | write (same leaves) |
+| 6 `0x645310` | lot table, lot quadtree, footprints | `LotTable_GetCellGraph -> GetOrInsert -> LotTable_Insert 0x62E680` (+ `Rehash`); `0x6672E0 -> FlushDeferred -> LotQuadTree_ApplyInsert 0x665C50` / `ApplyRemove 0x666750` | **write** |
+| 10 `0x64B430` (boat, option `0x8000`) | steering obstacle query, lot table | `0x6435B0 -> RouteObstructionAtPoint 0x655880 -> RoutingWorld_ObstacleQuery 0x82EDB0` (pin and refcount writes, docs/137/140); `0x655880 -> LotXformA_XY 0x62EF30 -> GetOrInsert` | write |
+| 2, 4, 7, 13, 19 | none (path nodes, allocator) | - | job-private |
+| 5, 8, 9, 11, 12, 14-18 | none; world manager, terrain, water, lot and partition leaves only (docs/94 N1, N2, N4, N5, N9, N13, N14; `Lock_Acquire` there is `WM+0x228` in `WorldManager_RebuildLotIndex 0xC68680`) | `0x64C7C0 -> 0x64C580`, `World_GetHeightAt 0xC6A250 -> WorldCellGrid_Raycast 0xC2A570`, `Lot_WorldToLocal2D 0xAB8540`, `PartitionManager_RoomAtPoint 0xB499D0` | read of non-`+0x918` world data |
+
+[verified: call chains, direct `call` sites in the BFS; the write effect of each leaf is verified in docs/80 (lot table), docs/101 H6 (deferred flush/apply, pin counter) and docs/140 (obstacle query writes)] [inferred: these leaves really execute on common paths; the BFS shows reachability, not frequency]
+
+### 9.2 Verdict
+
+- **`PostOutside=1` (release before the post pass) is not safe and was not built.** Passes 1, 3 and 6 (always on with G) reach lot-table inserts and the deferred quadtree apply, pass 10 reaches the steering obstacle query. With `+0x918` free these would race the sim's own footprint, lot-table and quadtree writers (docs/81, docs/89), the same races the hold exists for.
+- **A P5b-style lend during the post pass is not safe either.** P5b lends because its clone run touches no live routing state (docs/94 §22.9). A live post pass writes the same lot table and quadtree the lent sim readers walk (`LotTable_Contains`, steering `0x82EDB0`, gate leaves), so lending turns a wait into a write-read race. Not built.
+- **Already outside today:** with `[RouteSnap] Mode=2` + `ReleaseLock`/`FreeLock` (P5/P5b/P5c, 0.36.23), the whole plan, post pass included, runs on the clone with `+0x918` lent or free. Chunk 3's gain is reached for those jobs through P5, not through a post-pass switch.
+- **Narrowest candidate (design only, not built): release only around the tail passes 16-19** (pass 16 heights = 9.5 of the post pass's 23.1 points in §3, so ~40% of chunk 3, ~-4..-8 ms/s hold [inferred]). Their reads are job-private plus world-manager data that the hold does not guard anyway. Before building, three open items must be closed:
+  1. the `+0x918` hold count at pass 16 entry on the worker (recursive holds: one release may not free it; P5/H2 counters and owner fields read it);
+  2. what `PathPlanner_PlanHierarchical 0x65E0D0` and `PathPlan_WithRetries 0x661B50` do after `0x64E380` returns (lot-graph or footprint pointers fetched before the release and used after it would be stale; the retry re-runs the world A\* under the reacquired lock);
+  3. lock order on the reacquire (the worker's `WM+0x228` hold is only around `0xC688A0` and `0x82C420`, docs/60 #5, so not across pass 16 [inferred]; `[TerrainGrave]` already covers rays in flight on any thread).
+  Effort once these are closed: ~2-4 h build + selftest, then the steerro seeds and a day verify job; counters would take v89 (v87/v88 pending from parallel agents).
+
+Ledger: §NEW-C (I-150-9-1 to I-150-9-4).
