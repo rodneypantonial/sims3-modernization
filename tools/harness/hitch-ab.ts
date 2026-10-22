@@ -22,7 +22,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keyName } from './hitch-attr-report.ts';
-import { baseWins, exclAdd, exclTable, exclusion, firingWins, queueEvents, reproSteps, runContext, STEP_POST_MS, type ExclRow, type RunCtx } from './worst-hitches.ts';
+import { baseWins, cause, exclAdd, exclTable, exclusion, firingWins, queueEvents, reproSteps, runContext, STEP_POST_MS, type ExclRow, type RunCtx } from './worst-hitches.ts';
 import { load as loadFreeze, reproCauses, reproFires } from './freeze-report.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
@@ -291,11 +291,42 @@ export function scenarioReport(args: string[]) {
   capped.forEach((c, i) => { if (c.length) L.push('', `**${runs[i].tag}: ${c.length} steps hit their maxS cap** (effect may run into the next firing; check those windows): ${c.join(', ')}`); });
   if (on.length && off.length) L.push('', CI_HEAD, ...ciPairRows(ok.length > 1 ? `${ok.length} runs pooled` : runs[sc.indexOf(ok[0])].tag, on, off));
   // causes of the slow iterations inside the firings (or per-step windows), with this file's windows so the counts line up
+  const mw: MwRun[] = [];
   for (const r of runs) {
     let fr; try { fr = loadFreeze(r.tag); } catch (e) { L.push('', `${r.tag}: repro causes skipped (${(e as Error).message})`); continue; }
-    L.push('', reproCauses({ ...fr, rows: r.rows, hitches: r.hitches, ctx: r.ctx }, reproFires(r.ctx.wins, r.steps, r.rows)));
+    const fires = reproFires(r.ctx.wins, r.steps, r.rows);
+    L.push('', reproCauses({ ...fr, rows: r.rows, hitches: r.hitches, ctx: r.ctx }, fires));
+    if (!r.invalid) mw.push({ hitches: r.hitches, frames: fr.frames, fires, t0: r.rows[0]?.t ?? 0 });
   }
+  const m = movedWaits(mw); if (m) L.push('', m);
   return L.join('\n');
+}
+
+// moved waits: a fix that only moves a +0x918 wait to the next lock taker shows that taker as GREW in the on arm
+type MwRun = { hitches: H[]; frames?: { q: number; ms: number; svc?: { name: string }[] }[]; fires: { a: number; b: number; arm: string }[]; t0: number };
+export function movedWaits(runs: MwRun[]): string {
+  const mins = { off: 0, on: 0 }, by = new Map<string, Record<'off' | 'on', { n100: number; n300: number; ms: number }>>();
+  for (const r of runs) {
+    for (const f of r.fires) if (f.arm === 'off' || f.arm === 'on') mins[f.arm] += (f.b - f.a) / 60_000;
+    // shortcut: of reproCauses' exclusions only the 0-step save/load one applies here; reuse exclusion() if counts drift from its table
+    for (const h of r.hitches) {
+      const s0 = h.t - h.wallMs, arm = r.fires.find(f => f.a <= s0 && s0 < f.b)?.arm;
+      if (h.wallMs < 100 || (h.steps === 0 && h.wallMs >= 1000) || (arm !== 'off' && arm !== 'on')) continue;
+      const c = cause(h as any, (h.t - r.t0) / 1000, null), svc = r.frames?.filter(f => f.q >= s0 && f.q <= h.t + 100).sort((x, y) => y.ms - x.ms)[0]?.svc?.[0]?.name;
+      const k = h.rtMaxKey ? `wait ${keyName(h.rtMaxKey)}` : `${c.cls} / ${c.topTask || svc || '-'}`;
+      const e = (by.get(k) ?? by.set(k, { off: { n100: 0, n300: 0, ms: 0 }, on: { n100: 0, n300: 0, ms: 0 } }).get(k)!)[arm];
+      e.n100++; if (h.wallMs >= 300) e.n300++; e.ms += h.wallMs;
+    }
+  }
+  if (!mins.off || !mins.on) return '';
+  const rows = [...by].map(([k, v]) => {
+    const off = v.off.ms * 10 / mins.off, on = v.on.ms * 10 / mins.on, offN = v.off.n100 * mins.on / mins.off; // off events scaled to the on arm's minutes
+    const flag = !v.on.n100 ? 'GONE' : v.on.n100 - offN >= 2 || on >= 1.5 * off ? 'GREW' : '';
+    return { k, flag, d: on - off, line: `| ${k} | ${v.off.n100} | ${v.off.n300} | ${f0(off)} | ${v.on.n100} | ${v.on.n300} | ${f0(on)} | ${on >= off ? '+' : ''}${f0(on - off)} | ${flag} |` };
+  }).sort((a, b) => +(b.flag === 'GREW') - +(a.flag === 'GREW') || b.d - a.d);
+  return [`### Moved waits: off vs on arm, iterations >= 100 ms inside the firings by cause key (wait key, else class / task or frame service), all runs pooled (${f1(mins.off)} off / ${f1(mins.on)} on firing-minutes)`, '',
+    '| Cause key | off >= 100 | off >= 300 | off ms per 10 min | on >= 100 | on >= 300 | on ms per 10 min | delta | flag |', `|${'---|'.repeat(9)}`,
+    ...rows.map(r => r.line), '', `next targets: ${rows.filter(r => r.flag === 'GREW').map(r => r.k).join(', ') || 'none'}`].join('\n');
 }
 
 // ---- causes: which work leads each >= 300 ms iteration
@@ -462,6 +493,15 @@ function selfCheck() {
   // capped adaptive steps, as repro-loop.ts runStep logs them
   assert.deepEqual(cappedSteps('12:00:01 firing #3 done after 23.0 s (cap) [fire off #3]\n12:00:02 firing #4 done after 5.1 s (signal) [fire on #4]\n12:00:03 step build_mode done after 10.0 s (cap)'),
     ['fire off #3 (23.0 s)', '? (10.0 s)'], 'cappedSteps');
+  // moved waits: off has steering waits, on has gate-12 waits instead; one equal script task in both arms gets no flag
+  const mt = (t: number, wallMs: number, rtMaxKey?: string) => rtMaxKey ? { t, wallMs, rtLock: wallMs - 20, threaded: wallMs - 10, rtMaxKey } : { t, wallMs, taskObjects: wallMs - 10, tasks: [{ stage: 'taskObjects', name: 'A.Run', ms: wallMs - 20 }] };
+  const mwOut = movedWaits([{ t0: 0, fires: [{ a: 60_000, b: 120_000, arm: 'off' }, { a: 120_000, b: 180_000, arm: 'on' }],
+    hitches: [mt(70_000, 150, '0x0085fe10'), mt(80_000, 350, '0x0085fe10'), mt(90_000, 400, '0x0085fe10'), mt(100_000, 200), mt(110_000, 90, '0x0085fe10'),
+      mt(130_000, 120, '0x0062f782'), mt(140_000, 320, '0x0062f782'), mt(150_000, 310, '0x0062f782'), mt(160_000, 200)] }]).split('\n');
+  assert.match(mwOut[4], /^\| wait gate 12 LotTable_Contains \| 0 \| 0 \| 0 \| 3 \| 2 \| 7500 \| \+7500 \| GREW \|$/);
+  assert.match(mwOut.find(l => l.includes('steering obstacle query'))!, /\| 3 \| 2 \| 9000 \| 0 \| 0 \| 0 \| -9000 \| GONE \|$/);
+  assert.match(mwOut.find(l => l.includes('A.Run'))!, /\| 1 \| 0 \| 2000 \| 1 \| 0 \| 2000 \| \+0 \|  \|$/);
+  assert.equal(mwOut.at(-1), 'next targets: wait gate 12 LotTable_Contains');
   console.log('hitch-ab self-check ok');
 }
 
