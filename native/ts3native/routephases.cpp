@@ -25,6 +25,8 @@
 enum { RJP_PLAN, RJP_CELL, RJP_POST, RJP_INSERT, RJP_WORLD, RJP_LOTLEG, RJP_PORTAL, RJP_CAND, RJP_LOTGRAPH, RJP_PENDING, RJP_WATER,
        RJP_ALLOC, RJP_LOCK, RJP_HOST, RJP_OTHER, RJP_N };
 static_assert(RJP_N == 15, "rjpN/rjpUs/rjpMaxUs are [15] (counters v87)");
+static void CmCell(LONGLONG incl);  // cellmemo.cpp ([CellMemoProbe], docs/150 §12): a closed cell A* frame
+static void CmJob(bool begin);      // cellmemo.cpp: job start / end
 
 struct RjpSite { DWORD at; u8 len; u8 pro[10]; u8 phase; const char* name; };
 enum { RJS_PLAN, RJS_CELL, RJS_POST, RJS_INSERT, RJS_WORLD, RJS_LOTLEG, RJS_PORTAL, RJS_CAND, RJS_LOTSEARCH, RJS_LOTGRAPH, RJS_PENDING,
@@ -67,6 +69,7 @@ static void RjpClose(RjpThread& t, const RjpFrame& f, LONGLONG now) {
     InterlockedExchangeAdd(&k.rjpUs[t.kind][f.phase], self);
     Max(&k.rjpMaxUs[f.phase], self);
     if (t.n) t.f[t.n - 1].child += incl; else t.child += incl;
+    if (f.phase == RJP_CELL) CmCell(incl);
 }
 
 // frames whose return slot is at or below `slot` were left without returning (unwound): dropped, their time stays in the parent
@@ -138,6 +141,7 @@ static void RjpJobBegin(int kind) {
     t.n = 0;
     t.kind = kind;
     t.child = 0;
+    CmJob(true);
     InterlockedExchange((volatile LONG*)&g_rjpTid, (LONG)GetCurrentThreadId());
 }
 static void RjpJobEnd(LONG us) {
@@ -147,6 +151,7 @@ static void RjpJobEnd(LONG us) {
     RjpThread& t = t_rjp;
     const LONGLONG now = RjpNow();
     while (t.n) { const RjpFrame f = t.f[--t.n]; RjpClose(t, f, now); }  // shortcut: a frame still open at the end (none expected)
+    CmJob(false);
     LONG other = us - RjpUs(t.child);
     if (other < 0) other = 0;  // the job clock started a few QPC reads before ours
     InterlockedIncrement(&k.rjpJobs[t.kind]);
