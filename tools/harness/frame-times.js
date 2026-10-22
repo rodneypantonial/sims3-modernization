@@ -24,6 +24,12 @@
 // stages (clock tick, mode apply, loading-cap spin, 0xC0FD60 and every unhooked stage). consumes / tryFail / notReady =
 // FrameDb_ConsumeAndInterpolate calls, of them skipped before reading a pair (TryEnterCriticalSection(+0x48) failed or
 // +0xF8 set) and skipped with no ready frame (sim late); drains / msgs = FrameDb_DrainEvents calls and render messages run.
+// Per-service split of svcMs (docs/167 §7): two probes inside ServiceList_Update 0x59ED20 (the whole function's bytes are
+// checked first): 0x59ED3D (esi = list node about to be called through vtable +0x1C) starts a timer, 0x59ED59 (the return
+// of `call eax`, also the jump target of a skipped node: told apart by esi) stops it. Only the outermost list walk inside the
+// svc stage on the main thread counts (a nested walk is inside its outer service). Per frame the three services with the most
+// time: svc1,svc1Ms,svc2,svc2Ms,svc3,svc3Ms (name from SERVICES by vtable, else vt_<hex>; empty when fewer ran; `na` when the
+// probes are not installed). Unknown vtables are still timed.
 'use strict';
 
 const FRAME = [0xec9f00, '83 ec 20 56 e8 b7 43 74']; // sub esp,20h; push esi; call 0x60E2C0 (graphics device)
@@ -47,9 +53,24 @@ const STAGES = [
   ['drain', 0x5937b0, '51 53 55 8b 2d 2c 51 f9', 0],              // FrameDb_DrainEvents, returns the message count (eax at 0x5938FA)
 ];
 const NS = 11; // timed stages (0..10); 11, 12 only count
+// ServiceList_Update 0x59ED20 (docs/36 §2.3; list object [0x11CE3F4], node +8 service, +0x14 flags bit 0, +0x1A enabled):
+// all 68 bytes checked, then probes at the call setup and at the call's return (docs/167 §7)
+const SVC_WALK = { list: 0x11ce3f4, check: [[0x59ed20, '57 8b f9 8b 47 0c 85 c0 74 36 56 8b 37 3b f7 74 2e 80 7e 1a 00 74 22 f6 46 14 01 74 1c 8b 4e 08 ' +
+  'd9 44 24 10 8b 11 8b 42 1c 83 ec 08 d9 5c 24 04 d9 44 24 14 d9 1c 24 ff d0 8b 36 3b f7 75 d2 5e 5f c2 08 00']], start: 0x59ed3d, end: 0x59ed59 };
+// main-slot services (vtable +0x1C not the stub 0x861C50), Steam 1.67 [verified vtables and slots; names from the heap/config
+// strings at the creator, inferred]: vtable -> name (update functions in docs/167 §7)
+const SERVICES = {
+  0xfcbccc: 'MessageServer', 0xfcbd34: 'Canvas', 0xfd9690: 'Input', 0xfd9810: 'JobManager', 0xfe514c: 'CAS/SimService',
+  0xfe6b08: 'CAS/TextureCompositor', 0xfe6f08: 'NPMessageServer', 0xff0070: 'AnimatedTextureManager', 0xff7d84: 'RenderSystem',
+  0xffc420: 'SwarmSystem', 0xffcf8c: 'UTFWin', 0xffdf58: 'ResourceChangeMonitor', 0xffeb10: 'ResourceSystem', 0x1007bec: 'ScriptThread',
+  0x1015df4: 'ShaderSystem', 0x101c158: 'UI/IME', 0x1029060: 'Audio', 0x102cce0: 'OnlineInformation', 0x10450dc: 'Camera',
+  0x1051c78: 'VideoManager', 0x105dee4: 'OnlineEventListener', 0x106be6c: 'ObjectDesigner', 0x107a358: 'World/Service', 0x1088f2c: 'UI/ThumbnailManager',
+};
+const MAXSV = 64;
 const TOP = ['load', 'idle', 'svc', 'capture', 'begin', 'draw', 'present', 'post', 'end']; // not nested in another stage
-const STAGE_COLS = 'loadMs,idleMs,svcMs,consumeMs,captureMs,rcbMs,beginMs,drawMs,presentMs,postMs,endMs,otherMs,consumes,tryFail,notReady,drains,msgs';
-const REC = 72; // sizeof(Rec)
+const STAGE_COLS = 'loadMs,idleMs,svcMs,consumeMs,captureMs,rcbMs,beginMs,drawMs,presentMs,postMs,endMs,otherMs,consumes,tryFail,notReady,drains,msgs,' +
+  'svc1,svc1Ms,svc2,svc2Ms,svc3,svc3Ms';
+const REC = 96; // sizeof(Rec)
 
 const k32 = Process.getModuleByName('kernel32.dll');
 const QPC = k32.getExportByName('QueryPerformanceCounter');
@@ -71,8 +92,9 @@ const C = `
 #include <gum/guminterceptor.h>
 #define N ${N}
 #define NS ${NS}
+#define MAXSV ${MAXSV}
 enum { S_LOAD, S_IDLE, S_SVC, S_CONS, S_CAP, S_RCB, S_BEGIN, S_DRAW, S_PRES, S_POST, S_END, X_READPAIR, X_DRAIN };
-typedef struct { gint64 start, end; guint32 st[NS]; guint32 msgs, cnt, pad; } Rec; /* 72 bytes */
+typedef struct { gint64 start, end; guint32 st[NS]; guint32 msgs, cnt, tv[3], tt[3], pad; } Rec; /* 96 bytes; tv/tt = top-3 service vtables, ticks */
 /* main thread only after main_tid is set; JS reads the first 4 words and writes ret[] */
 typedef struct {
   guint32 head, main_tid, other_thread, no_present;
@@ -81,6 +103,12 @@ typedef struct {
   guint32 snap[NS], snap_msgs, snap_cnt;
   guint32 rp, dr, cons_rp, cons_dr;
   gint64 frame_t, pres_in, pres_out;
+  /* services (docs/167 §7): in_svc = inside the svc stage; walk stack (node, vtable, start) for nested list walks */
+  guint32 in_svc, sdepth, nsv, pad2;
+  guint32 snode[4], svt[4];
+  gint64 sstart[4];
+  guint32 sv_vt[MAXSV], sv_acc[MAXSV];
+  guint32 top_vt[3], top_t[3];
 } G;
 extern int __attribute__((stdcall)) QueryPerformanceCounter (gint64 * t);
 /* in JS-allocated memory: CModule's own data is not writable on Windows (dummy run, 2026-10-13) */
@@ -101,6 +129,15 @@ void onEnter (GumInvocationContext * ic) {
   QueryPerformanceCounter (s);
   for (i = 0; i < NS; i++) { g.snap[i] = g.acc[i]; g.acc[i] = 0; }
   g.snap_msgs = g.msgs; g.snap_cnt = g.cnt; g.msgs = 0; g.cnt = 0;
+  for (i = 0; i < 3; i++) { g.top_vt[i] = 0; g.top_t[i] = 0; }
+  for (i = 0; i < (int) g.nsv; i++) {
+    guint32 t = g.sv_acc[i], v = g.sv_vt[i];
+    int k;
+    g.sv_acc[i] = 0;
+    if (t == 0 || t <= g.top_t[2]) continue;
+    for (k = 2; k > 0 && t > g.top_t[k - 1]; k--) { g.top_t[k] = g.top_t[k - 1]; g.top_vt[k] = g.top_vt[k - 1]; }
+    g.top_t[k] = t; g.top_vt[k] = v;
+  }
   g.frame_t = *s; g.pres_in = 0; g.pres_out = 0;
 }
 
@@ -117,6 +154,7 @@ void onLeave (GumInvocationContext * ic) {
   for (i = 0; i < NS; i++) recs[h].st[i] = g.snap[i];
   recs[h].msgs = g.snap_msgs;
   recs[h].cnt = g.snap_cnt;
+  for (i = 0; i < 3; i++) { recs[h].tv[i] = g.top_vt[i]; recs[h].tt[i] = g.top_t[i]; }
   g.head++; /* x86 keeps store order: the record is written before head moves */
   /* this call's draw / Present / after-Present parts belong to the next frame interval */
   if (g.pres_out > *s && g.pres_in >= *s) {
@@ -136,6 +174,7 @@ void stage_enter (GumInvocationContext * ic) {
   if (i == X_DRAIN) { *s = 1; return; }
   QueryPerformanceCounter (s);
   if (i == S_PRES) g.pres_in = *s;
+  else if (i == S_SVC) { g.in_svc = 1; g.sdepth = 0; }
   else if (i == S_CONS) { g.cons_rp = g.rp; g.cons_dr = g.dr; }
 }
 
@@ -147,6 +186,7 @@ void stage_leave (GumInvocationContext * ic) {
   if (i == X_DRAIN) { g.dr++; bump (24); g.msgs += GPOINTER_TO_UINT (gum_invocation_context_get_return_value (ic)); return; }
   QueryPerformanceCounter (&end);
   if (i == S_PRES) { g.pres_out = end; return; }
+  if (i == S_SVC) g.in_svc = 0;
   g.acc[i] += (guint32) (end - (*s > g.frame_t ? *s : g.frame_t));
   if (i == S_CONS) {
     bump (0);
@@ -154,12 +194,42 @@ void stage_leave (GumInvocationContext * ic) {
     else if (g.dr == g.cons_dr) bump (16);  /* pair read, no drain: newest frame not ready */
   }
 }
+
+/* probe at the list walk's call setup: esi = node, [esi+8] = the service the game calls next through its vtable +0x1C */
+void svc_start (GumInvocationContext * ic) {
+  guint32 d, node;
+  if (!g.in_svc || gum_invocation_context_get_thread_id (ic) != g.main_tid) return;
+  d = g.sdepth++;
+  if (d >= 4) return;
+  node = ic->cpu_context->esi;
+  g.snode[d] = node;
+  g.svt[d] = **(guint32 **) (node + 8);
+  QueryPerformanceCounter ((gint64 *) &g.sstart[d]);
+}
+
+/* probe at the call's return, also reached by a skipped node (jump, no call): only the node on top of the stack ends */
+void svc_end (GumInvocationContext * ic) {
+  guint32 d, i, vt;
+  gint64 end, s;
+  if (g.sdepth == 0 || gum_invocation_context_get_thread_id (ic) != g.main_tid) return;
+  d = g.sdepth - 1;
+  if (d < 4 && g.snode[d] != ic->cpu_context->esi) return;
+  g.sdepth = d;
+  if (d != 0) return; /* nested walk: its time is inside the outer service */
+  QueryPerformanceCounter (&end);
+  vt = g.svt[0]; s = g.sstart[0];
+  for (i = 0; i < g.nsv && g.sv_vt[i] != vt; i++) ;
+  if (i == g.nsv) { if (i == MAXSV) return; g.sv_vt[i] = vt; g.nsv = i + 1; }
+  g.sv_acc[i] += (guint32) (end - (s > g.frame_t ? s : g.frame_t));
+}
 `;
 
-const gmem = Memory.alloc(512), recs = Memory.alloc(N * REC); // zeroed
+const gmem = Memory.alloc(2048), recs = Memory.alloc(N * REC); // zeroed
 const ST = i => gmem.add(4 * i).readU32();
 let cm = null, file = null, listener = null, timer = null, read = 0, frames = 0, lost = 0, last = 0, fg = 1, lastFg = 0;
 const stageListeners = [], hooked = new Set();
+let svcNames = SERVICES;
+const svcName = vt => svcNames[vt] ?? `vt_${vt.toString(16)}`;
 const r2 = x => Math.round(x * 100) / 100;
 const hexAt = (p, n) => Array.from(new Uint8Array(p.readByteArray(n))).map(b => b.toString(16).padStart(2, '0')).join(' ');
 
@@ -171,9 +241,14 @@ function stageCols(rec, frameMs) {
   const top = TOP.reduce((s, name) => { const x = v[STAGES.findIndex(st => st[0] === name)]; return Number.isNaN(x) ? s : s + x; }, 0);
   const cnt = rec.add(64).readU32();
   const cons = hooked.has('consume');
+  const svc = [0, 1, 2].map(k => {
+    if (!hooked.has('services')) return 'na,na';
+    const vt = rec.add(68 + 4 * k).readU32();
+    return vt ? `${svcName(vt)},${r2(rec.add(80 + 4 * k).readU32() / ticksPerMs)}` : ',';
+  });
   return [...v.map(x => Number.isNaN(x) ? 'na' : r2(x)), r2(Math.max(0, frameMs - top)),
     cons ? cnt & 0xff : 'na', cons && hooked.has('readpair') ? (cnt >>> 8) & 0xff : 'na', cons && hooked.has('readpair') && hooked.has('drain') ? (cnt >>> 16) & 0xff : 'na',
-    hooked.has('drain') ? cnt >>> 24 : 'na', hooked.has('drain') ? rec.add(60).readU32() : 'na'].join(',');
+    hooked.has('drain') ? cnt >>> 24 : 'na', hooked.has('drain') ? rec.add(60).readU32() : 'na', ...svc].join(',');
 }
 
 function drain() {
@@ -213,6 +288,25 @@ function install(out, addrs) {
     stageListeners.push(Interceptor.attach(sp, { onEnter: cm.stage_enter, onLeave: cm.stage_leave }, ptr(i)));
     hooked.add(name);
   });
+  // per-service split: needs the svc stage (in_svc) and the unchanged list walk; the dummy passes its own walk
+  const walk = addrs ? addrs.walk : SVC_WALK;
+  if (walk && hooked.has('svc')) {
+    const bad = walk.check.filter(([a, b]) => hexAt(ptr(a), b.split(' ').length) !== b);
+    if (bad.length) refused.push(`services @ ${bad.map(([a]) => ptr(a)).join(', ')}: ServiceList_Update bytes changed (${hexAt(ptr(bad[0][0]), 8)} ...)`);
+    else {
+      if (walk.names) svcNames = { ...SERVICES, ...walk.names };
+      stageListeners.push(Interceptor.attach(ptr(walk.start), cm.svc_start), Interceptor.attach(ptr(walk.end), cm.svc_end));
+      hooked.add('services');
+      try { // the list as it is now (order = call order); read only
+        const L = ptr(walk.list).readPointer(), on = [], off = [];
+        for (let n = L.readPointer(), k = 0; !n.equals(L) && k < 200; n = n.readPointer(), k++) {
+          const vt = n.add(8).readPointer().readU32();
+          ((n.add(0x14).readU32() & 1) && n.add(0x1a).readU8() ? on : off).push(svcName(vt));
+        }
+        console.log(`[frames] services (+0x1C, call order): ${on.join(' ')}; not called: ${off.length}`);
+      } catch (e) { console.log(`[frames] service list not readable: ${e.message}`); }
+    }
+  }
   listener = Interceptor.attach(p, cm);
   timer = setInterval(drain, 250);
   console.log(`[frames] hooked ${p} (CModule) -> ${out}; window ${fg ? 'focused' : 'NOT focused'}; stages ${[...hooked].join(' ')}`);
