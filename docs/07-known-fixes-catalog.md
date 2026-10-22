@@ -28,7 +28,7 @@ D = in the default set, O = optional, X = excluded (not needed or not allowed). 
 | `overwatch-no-stuckcheck` | Overwatch Stuck Check off for new saves (tuning XML, §2.2) | ours (`tools/setup/build-overwatch-tuning.ts`) | n/a | generated | Mods\Packages | O |
 | `simler90-core` | simler90's Gameplay Core Mod (Steam file) | simler90 | UPDATE242 (2026-09-20) | MTS | Mods\Packages | D |
 | `catalogue-lag-fix` | Catalogue Lag and Memory Leak Fix | Sonja92yu | unknown | Nexus 242 | Mods\Packages | D |
-| `houseboat-fix` | House Boat Fix | FoulPlay | v1.0.0.1a-testing (2026-09-02) | GH | Mods\Packages | D |
+| `houseboat-fix` | House Boat Fix | FoulPlay | v1.0.0.1a-testing (2026-09-02) | GH | Mods\Packages | O (simler90-core has the same fix, docs/153; since 2026-10-22) |
 | `routing-sloped-terrain` | Interaction on sloped terrain enabler | (MTS 529671) | unknown | MTS | Mods\Packages | D |
 | `routing-sims-less-space` | Sims need less Space | (MTS 683612) | unknown | MTS | Mods\Packages | D |
 | `routing-pets-less-space` | Pets need less Space | (MTS 683307) | unknown | MTS | Mods\Packages | D |
