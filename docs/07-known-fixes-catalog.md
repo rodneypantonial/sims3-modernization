@@ -170,6 +170,8 @@ D = in the default set, O = optional, X = excluded (not needed or not allowed). 
 ### 2.4 Routing and stuck-Sim fixes
 All from the Steam guide's "Step 8 - Routing Fixes (Essential)" [community]; all `.package` → Mods\Packages; versions not recorded on the guide.
 
+Decoded against EA and checked against our fixes in docs/153 (2026-10-22, static): no conflict with ts3fixes, ts3native or `[AutShadow]`; `houseboat-fix` is redundant with `simler90-core` UPDATE242, which has the same gangway change [verified] (drop when using ours); `routing-toddler` replaces the whole Sim class tuning file; the OhRudi packs halve jig footprint polygons (net route cost unmeasured, day jobs in `tools/harness/queues/routing-mods-compat.json`).
+
 | ID | Fix | URL | Pack | Default |
 |---|---|---|---|---|
 | `routing-sloped-terrain` | Lets Sims interact on gently sloped terrain instead of failing the route | https://modthesims.info/d/529671/interaction-on-sloped-terrain-enabler.html | Base | D |
