@@ -68,3 +68,27 @@ Queue: four Bridgeport jobs, same save and seed, camera untouched, ABBA: `bp-pro
 - Clean night: `natural-play.json` (1 h 50 min), `scenario-hitches.json` (~1 h 20 min), `profiler-cost.json` (~50 min). Game runs: 13 jobs.
 - Ledger §263: I-168-1 (overdispersion), I-168-2 (`stages:false` output complete), I-168-3 (Edit Town via `reflect_call_async`), I-168-4 (profiler across the world switch), I-168-5 (lean vs full cost).
 - `freeze-report.ts` still owns FPS and frame stats; `hitch-ab.ts` adds counts, CIs and scenario cost only.
+
+## 6. Addendum: repro loops that stop at a fixed event count (Rodney 2026-10-22)
+
+Repro runs and repro A/Bs end once enough data exists, not after a fixed 10 min. Built and self-checked; **no game run yet**.
+
+**Rule (fixed count, no optional stopping):** the stop count N is written in the repro before the run and the run stops when the count of events reaches it, never when a difference looks significant. Checking a p-value or interval after every firing and stopping on the first "significant" look inflates false positives; stopping on a pre-set count does not, because the count does not depend on the on/off difference. Pick N from §1: at least `MIN_EVENTS = 10` events per arm, more for a small effect (`hitch-ab.ts --power`).
+
+**Repro format** (`tools/harness/repro-loop.ts`): beside or instead of `steps`, a repros.json entry may carry
+`loop: { steps: [...], arms: ["off","on","on","off"], until: {perArm: N} | {events: N}, maxMinutes? }`.
+
+- `profile-world.ts --repro` runs the plain `steps` first, then the loop body once per arm, the `arms` list over and over (one pass = one ABBA cycle).
+- In loop step args the string `"$on"` becomes `true` on an on firing and `false` on an off one. Each loop step's note becomes `<note or cmd> <arm> #<firing>` (`arm off #1`, `fire off #1`), the same form as the hand-written `bp-overwatch-ab-loop`.
+- Events: a step with `count: {counter: name}` adds the rise of that ts3fixes counter (agent `patches`, read just before the step and after its `waitS`; a missing counter fails the run); `count: {result: field}` adds that numeric field of the step's answer; with no counted step, each firing is 1 event.
+- The rule is checked only at the end of a whole arms cycle, so the arms stay balanced. `perArm` needs both arms to reach N; `events` counts both together.
+- `maxMinutes` (default and upper bound: `--minutes`) caps the loop. At the cap the window also ends, with `loop cap reached: ... rule not met`. `--minutes` / queue `profile.minutes` is then only the cap.
+- Not combinable with `--ab`, `--until-compares` or the side probes (inroom, watchstalk, livereads2, f4b, vres); `queue.ts` refuses such jobs at start and `--dry-run` prints the stop rule and the cap.
+
+**Early end** (shared with `--until-compares`): `stopWindow()` sets `stopped` (upkeep, clock guard, native-log stamping, main-thread sampler and the frames wait all end), writes `<tag>-stop.json` (`secs` = real window length, `capSecs`, the line, loop result) and `<tag>-stop.flag`. The stutter profiler gets that path as `-P stopFile`; it polls it once a second on the agent's JS thread (only when set), then removes every hook, writes the last seconds row and closes its files (the same `closeAll()` as `dispose()` on a normal unload) and prints `[ts3prof] stopped early`; the harness then closes the repl (at most 15 s later). The frames session stays loaded until the game closes, as at a normal end. Before this, `--until-compares` killed the repl without the dispose work.
+
+**Readers:** the profiler files keep the cap in their name (`<tag>-<cap secs>-*`); `worst-hitches.ts runContext` takes `<tag>-stop.json` `secs` as the run length, so an early end is not `profiler cut short`. Repro step log lines now carry the note (`repro <id> step reflect_call [fire off #3]: ...`), and runContext labels such windows `reflect_call off` / `reflect_call on`, so `hitch-ab.ts --scenario <tag>` lists each arm apart (for `bp-overwatch-ab-loop` too). `queue.ts` puts the line in `row.stop` and the verdict: `PASS: profile stopped at 20 events after 15.3 min (off 10, on 10; 20 firings, 5 cycles; rule 10 events per arm), cap 22 min, seed 12345`.
+
+**Example:** repro `bp-overwatch-ab-loop2` (the original `bp-overwatch-ab-loop` is left as written: other agents work on repros.json) with queue `tools/harness/queues/overwatch-loop2.json`: `set_speed normal`, then `patches {overwatchspread: "$on"}` + `reflect_call OverwatchSpreadNow` (45 s), ABBA until 10 firings per arm (5 cycles, ~15.3 min), loop cap 20 min, profile cap 22 min.
+
+**Checks [verified]:** `node tools/harness/repro-loop.ts` (fixtures with a fake agent and clock: 12 firings for perArm 6 with the hand-written notes and `$on` values, rule only at cycle ends, counter and result counts, cap with 0 events, window end mid-cycle, missing counter fails, validation); `worst-hitches.ts --self-check` (`stepLabel`); `queue.ts --self-check` (example parses, `STOP_LINE`); `queue.ts overwatch-loop2.json --dry-run`; `python tools/probe/stutter-tasks-test.py` on the ping.exe dummy (stop file: `stopped early` within 3 s, hitch file stops growing, dummy alive and looping). Not checked: the early end in the game (ledger I-168-6, I-168-7).

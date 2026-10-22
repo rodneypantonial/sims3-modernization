@@ -13067,5 +13067,26 @@
       { "cmd": "patches", "args": {}, "note": "stuckcheckasync_* / stuckchecknear_* / failrepeat_* counters" }
     ],
     "expect": "no crash; every stuck_check_fire armed > 0; failed plans >= 1 s with RunStuckCheckHelper in the 16-frame stack (sync fallback lines or route phases lines with world A* / water share), more and longer in off arms; on arms: capped (SyncCapMs) lines, fbjcCapped > 0"
+  },
+  {
+    "id": "bp-overwatch-ab-loop2",
+    "bug": "NRaas Overwatch nightly alarm: one ~280-360 ms TaskObjects tick per sim night (freeze-measure 2026-10-22, OverwatchSpreadHook.OnTimer)",
+    "fix": "ts3fixes overwatchspread (default off). Loop form of bp-overwatch-ab-loop (docs/168 §6): the body (arm, fire) runs ABBA until 10 firings per arm (fixed before the run), then the profile window ends; maxMinutes caps it",
+    "save": "Baseline-BP",
+    "steps": [
+      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "patches", "args": { "overwatchspread": "$on" }, "waitS": 1, "note": "arm" },
+        { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 10 },
+      "maxMinutes": 20
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": { "overwatchspread": false } }
+    ]
   }
 ]

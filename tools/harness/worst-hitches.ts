@@ -120,6 +120,10 @@ export function exclusion(x: { a: number; b: number; wallMs?: number; steps?: nu
 const hms = (day: string, s: string, after: number) => { let t = Date.parse(`${day}T${s}Z`); if (t < after - 3600_000) t += 86400_000; return t; };
 // the run's time windows and verdict from its files. off = epoch - QPC when known exactly (frames.csv); else the coarse
 // queue-log start + LAG_MS (+-1.5 s, windows padded by that)
+export const stepLabel = (text: string) => {
+  const m = /^repro \S+ step (\w+)(?: \[[^\]]*\b(on|off) #\d+\])?/.exec(text);
+  return m ? `${m[1]}${m[2] ? ` ${m[2]}` : ''}` : null;
+};
 export function runContext(tag: string, rows: { t: number }[], secs: number, off = NaN): RunCtx {
   const wins = baseWins(rows), qf = join(QUEUE, `${tag}.log`), log = existsSync(qf) ? readFileSync(qf, 'utf8') : '';
   const q = log ? queueEvents(log, tag, secs) : { start: null, events: [] as Ev[] };
@@ -134,7 +138,8 @@ export function runContext(tag: string, rows: { t: number }[], secs: number, off
   for (const e of q.events) {
     const m = /^repro \S+ step (\w+)/.exec(e.text), other = /save_game|saving|test_env guard/.test(e.text);
     if (m && m[1] === 'wait') continue;
-    if (m || other) { add(m ? Math.max(prev, e.at - 15_000) : e.at - 3000, e.at + 1000 + STEP_POST_MS, 'repro-triggered', m ? m[1] : e.text.slice(0, 30)); if (m) prev = e.at + 1000; }
+    // A/B repros: the arm from the step note ("[fire off #3]") joins the label, so --scenario lists each arm apart
+    if (m || other) { add(m ? Math.max(prev, e.at - 15_000) : e.at - 3000, e.at + 1000 + STEP_POST_MS, 'repro-triggered', m ? stepLabel(e.text)! : e.text.slice(0, 30)); if (m) prev = e.at + 1000; }
   }
   // samplers (both suspend the sim thread, 5 Hz: every iteration >= 200 ms in the window overlaps a suspension)
   const sj = jsonl(join(PROFILE, `${tag}-samplers.jsonl`));
@@ -153,7 +158,9 @@ export function runContext(tag: string, rows: { t: number }[], secs: number, off
   }
   const native = (existsSync(QUEUE) ? readdirSync(QUEUE) : []).filter(f => f.startsWith(`${tag}-`) && /^\d{4}-ts3native\.log$/.test(f.slice(tag.length + 1))).map(f => readFileSync(join(QUEUE, f), 'utf8')).join('\n');
   const foreground = /ForegroundRender\s*[=:]\s*1\b/.test(native) || q.events.some(e => /ForegroundRender\s*[=:]\s*1\b/.test(e.text));
-  return { wins, foreground, invalid: runInvalid(join(PROFILE, `${tag}-machine.jsonl`), rows.length, secs, q), offSrc };
+  // a window ended early by its stop rule (profile-world.ts <tag>-stop.json): that length, not the cap in the file name
+  const sf = join(PROFILE, `${tag}-stop.json`), ran = existsSync(sf) ? Number(JSON.parse(readFileSync(sf, 'utf8')).secs) || secs : secs;
+  return { wins, foreground, invalid: runInvalid(join(PROFILE, `${tag}-machine.jsonl`), rows.length, ran, q), offSrc };
 }
 
 // whole run invalid: profiler cut short, noisy machine (machine-load.ts: other >= 10% of the machine or clock drop = not
@@ -381,6 +388,9 @@ function selfCheck() {
   assert(Math.abs(f.off - off) <= 100 && f.score >= 3, `fineOffset ${f.off - off} ${f.score}`);
   const b = bootOffsets([{ coarse: 5000 }, { coarse: 7000, fine: { off: 6100, score: 30 } }, { coarse: 900_000 }]);
   assert(b[0].off === 6100 && b[1].off === 6100 && b[2].off === 900_000 && b[2].src === 'start+lag', `bootOffsets ${JSON.stringify(b)}`);
+  // repro window labels: the arm from a loop / hand-written ABBA note; plain steps keep the bare command
+  assert(stepLabel('repro bp-x step reflect_call [fire off #3]: {"ok":true}') === 'reflect_call off' && stepLabel('repro bp-x step patches [arm on #12]: {}') === 'patches on'
+    && stepLabel('repro bp-x step save_game [a scratch save name: never the loaded Baseline save]: {}') === 'save_game' && stepLabel('repro bp-x step cas_open: {}') === 'cas_open', 'stepLabel');
   // exclusion: one fixture per reason. Rows every 1 s from QPC 1000 for 600 s; harness windows as runContext builds them
   const rows = Array.from({ length: 600 }, (_, i) => ({ t: 1000 + i * 1000 }));
   const wins: Win[] = [...baseWins(rows), { a: 200_000, b: 215_000, why: 'repro-triggered', what: 'sim_route_to' },
