@@ -26,7 +26,7 @@ const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
 const SKIP_MS = 60_000, HITCH_MS = 300;
 // +0x918 wait keys taken from Locomotion_UpdateAgent (steering / avoidance, docs/81-84, 137): their waits sit in `locomotion`
-const STEER = new Set(['0x0085fe10', '0x00846d21', '0x0085b50c', '0x0082f0b0', '0x0080e5b0']);
+export const STEER = new Set(['0x0085fe10', '0x00846d21', '0x0085b50c', '0x0082f0b0', '0x0080e5b0']);
 // every timed stage and the Mono runtime/interpreter (docs/20): a simstack sample with none of these is "other"
 const TIMED_FN = /FUN_00(d80bc0|d7fc60|d74800|d7f8b0|571ad0|571b90|83ced0|593590|e4a050|e697f0|82c6e0)\+/i;
 const inMono = (frame: string) => { const a = parseInt(frame, 16); return a >= 0xD70000 && a < 0xEF0000; };

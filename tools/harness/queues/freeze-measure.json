@@ -1,0 +1,164 @@
+{
+  "note": "Visible Sim freezes (sim publish gaps) and camera stutter (presented frame times) per world, docs/162, with the sim-budget.json all-on candidate set on asi.0325 + [HitchAttr] + LogFallbackMs 20 / stack 16 (sync plan reasons). BP twice: pan and no pan, so the pan effect on the sim is known. ~12 min per job, ~48 min. Report: tools/harness/freeze-report.ts. Timing: clean night only.",
+  "jobs": [
+    {
+      "id": "bp-freeze-pan",
+      "note": "Visible freezes + camera stutter (docs/162), Bridgeport, same all-on set and asi as sim-budget.json; slow scripted camera pan (--camera-pan: 8 lots, 120 s per pass); frames.csv (frame-times.js, default on), freezes.jsonl and nativelog.jsonl. 10 min seeded profile with both samplers. Read: node tools/harness/freeze-report.ts <tag> (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps: FrameDb_PublishFrame' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, 'camera pan:' line without FAILED. Timing only on a clean night (noisy-machine rule).",
+      "asi": "game-copy/ts3native.asi.0325",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 90,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "cameraPan": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    },
+    {
+      "id": "bp-freeze-still",
+      "note": "Visible freezes + camera stutter (docs/162), Bridgeport, same all-on set and asi as sim-budget.json; camera untouched (control for the pan job: the camera changes which Sims are seen); frames.csv (frame-times.js, default on), freezes.jsonl and nativelog.jsonl. 10 min seeded profile with both samplers. Read: node tools/harness/freeze-report.ts <tag> (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps: FrameDb_PublishFrame' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty. Timing only on a clean night (noisy-machine rule).",
+      "asi": "game-copy/ts3native.asi.0325",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 90,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    },
+    {
+      "id": "ip-freeze-pan",
+      "note": "Visible freezes + camera stutter (docs/162), Isla Paradiso, same all-on set and asi as sim-budget.json; slow scripted camera pan (--camera-pan: 8 lots, 120 s per pass); frames.csv (frame-times.js, default on), freezes.jsonl and nativelog.jsonl. 10 min seeded profile with both samplers. Read: node tools/harness/freeze-report.ts <tag> (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps: FrameDb_PublishFrame' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, 'camera pan:' line without FAILED. Timing only on a clean night (noisy-machine rule).",
+      "asi": "game-copy/ts3native.asi.0325",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 90,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "cameraPan": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    },
+    {
+      "id": "sv-freeze-pan",
+      "note": "Visible freezes + camera stutter (docs/162), Sunset Valley, same all-on set and asi as sim-budget.json; slow scripted camera pan (--camera-pan: 8 lots, 120 s per pass); frames.csv (frame-times.js, default on), freezes.jsonl and nativelog.jsonl. 10 min seeded profile with both samplers. Read: node tools/harness/freeze-report.ts <tag> (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps: FrameDb_PublishFrame' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, 'camera pan:' line without FAILED. Timing only on a clean night (noisy-machine rule).",
+      "asi": "game-copy/ts3native.asi.0325",
+      "save": "Baseline-SV-Spring",
+      "minCounters": 90,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "cameraPan": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    }
+  ]
+}
