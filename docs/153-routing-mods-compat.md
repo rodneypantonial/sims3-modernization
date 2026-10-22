@@ -80,7 +80,26 @@ No conflict between the mods and our fixes was found. The one real overlap is Ho
 
 Wall clock: 5 jobs x ~12 min = ~1 h, one day slot.
 
-## 6. Sources
+## 6. Day job results (2026-10-22, chain117, 5 of 5 PASS, ledger §NEW-S)
+
+Single 5 min loads, seed 12345, every job noise `high` (other apps 42% of game CPUs on the last): indicative only. From `probe-out/profile/routing-mods-compat-2026-10-22-*-300-seconds.csv`, `-300-hitches.jsonl`, `-stuck.json`, `-houseboats.json`. `routesrc` per-source counters and houseboat legs were not captured in the job rows, so S2/houseboat share is not compared.
+
+| Job | Plans (per s) | Fails (%) | Sim-thread route ms/s | Hitches (>= 300 ms) | Stuck Sims | Houseboats moved |
+|---|---|---|---|---|---|---|
+| `ip-mods-on` | 1,460 (5.0) | 192 (13.2%) | 101 | 825 (22) | 0 | 0/10 |
+| `ip-houseboatfix-off` | 1,309 (4.6) | 185 (14.1%) | 112 | 941 (35) | 0 | 0/10 |
+| `ip-oceanplay-off` | 1,324 (4.6) | 162 (12.2%) | 123 | 940 (45) | 0 | 0/10 |
+| `bp-mods-on` | 4,426 (15.2) | 161 (3.6%) | 61 | 1,483 (5) | 0 | - |
+| `bp-footprints-off` | 4,197 (14.4) | 133 (3.2%) | 52 | 1,612 (5) | 1 (library visit, not routing) | - |
+
+Verdict:
+- **No mod is clearly worse with ours.** Every mods-on arm has the same or fewer hitches and the same or lower route ms/s than its off arm in IP; BP differences are within ~15%, inside the noise of one load.
+- **House Boat Fix default-off (2026-10-22): no regression seen.** Without it: 0 stuck Sims, fail rate 14.1% vs 13.2%, plans and route time within noise, no boat moved in either arm. Decision stands (simler90 covers it). Not proven for the gangway path itself: no S2 counters.
+- **Ocean-play fix:** off arm has more route ms/s (123 vs 101) and hitches but fewer plans and fails: no support for "saves route work" beyond noise; keep, nothing to warn about.
+- **Footprint mods (less-space x2, sloped terrain):** off arm has 5% fewer plans, 0.4 points fewer fails, one stuck Sim (visiting a library, unrelated). No sign they add failed placements; no player warning needed. The screenshot check for Sims inside walls was not done.
+- Repeat a pair on a clean night if a decision depends on it (IP differences are within 20%).
+
+## 7. Sources
 - Packages: `<Documents>\Electronic Arts\The Sims 3\Mods\Packages` (read-only); EA originals: Steam install `GameData\Shared\Packages\FullBuild0/DeltaBuild*`, `SP*\...\DeltaBuild_p04`, `Game\Bin\Gameplay\GameplayData.package`.
 - Code: `game-copy/decompiled/Sims3GameplaySystems/Sims3.Gameplay.Actors/SimRoutingComponent.cs` L2380-2700, `Sims3.Gameplay.Routing/SimScriptAdaptor.cs` L20-47 and L195-212, `RouteInterruptAction.cs`; `SimIFace/Sims3.SimIFace/Route.cs` (route option values), `Slot.cs`, `PathType.cs`.
 - docs/07 §2.4 (installer ids, MTS pages), docs/128 (House Boat Fix compatible with `[AutShadow]`), docs/132, docs/151 (S2 houseboat fixup cost).
