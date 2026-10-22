@@ -150,7 +150,10 @@ export function runContext(tag: string, rows: { t: number }[], secs: number, off
 export function runInvalid(mf: string, nRows: number, secs: number, q: { start: number | null; events: Ev[] }): string | null {
   const why: string[] = [];
   if (nRows < 0.8 * secs) why.push(`profiler cut short (${nRows} of ${secs} s)`);
-  const m = summarize(mf), rows = jsonl(mf).filter((r: any) => typeof r.og === 'number');
+  // others on game CPUs over the measured window only: the load and first minute (already excluded) carry the save load and
+  // the Frida start-up, 16-20% for two samples, which alone flagged clean runs noisy (freeze-pan crashrep 2026-10-22)
+  const m = summarize(mf), all = jsonl(mf).filter((r: any) => typeof r.og === 'number');
+  const rows = q.start !== null && all.some((r: any) => r.t >= q.start! + 60000) ? all.filter((r: any) => r.t >= q.start! + 60000) : all;
   const og = rows.length ? rows.reduce((s: number, r: any) => s + r.og, 0) / rows.length : 0;
   if (!m.ok || og >= 10) why.push(`noisy machine (${m.ok ? `others ${og.toFixed(1)}% of game CPUs` : m.line.replace(/^.*NOT comparable: /, '').replace(/;.*$/, '')})`);
   if (q.start !== null && !q.events.some(e => /^done; game alive/.test(e.text))) why.push('crash or abort (no "done; game alive")');
