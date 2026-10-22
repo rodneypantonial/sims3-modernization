@@ -11,6 +11,15 @@
 // - The rule is checked only at the end of a whole arms cycle (arms stay balanced) and only against the fixed N written in
 //   the repro before the run: never against a p-value or interval (no optional stopping; docs/168 §6).
 // - maxMinutes (default: the profile's --minutes) caps the loop; reaching it ends the window too, with "rule not met".
+// - until.minFirings (docs/168 §7): the rule also needs >= that many firings of every arm in loop.arms, so a counted rule
+//   (instances per firing) cannot end an A/B at 2-4 firings per arm. A queue job overrides until / maxMinutes for its run with
+//   run.profile.loopRule {until?, maxMinutes?} (profile-world --loop-rule): A/B queues long, correctness queues on the repro's own.
+// Setup steps (docs/168 §7): a step with setup: true (default isSetup(): arm switches patches / native_set, strand_*,
+//   spawn_sims, set_speed, unless the note starts with "fire") prepares a firing; its cost is not the fix's. profile-world logs
+//   it as "repro <id> step <cmd> [note] (setup): ..." and runStep logs the end of its wait; hitch-ab.ts --scenario and
+//   freeze-report.ts --repro-causes move the step start .. wait end out of the arm into "<arm> setup" rows. Mark every loop
+//   step explicitly in repros.json when the default is wrong (build_mode on, crowd placement and returns: true; a churn step
+//   that is the workload: false).
 // Adaptive waits (docs/170 §3), per step, plain or loop: instead of a fixed waitS a step may carry
 //   waitUntil: <cond> | [<cond>, ...] (all must hold) | {on: ..., off: ...} (picked by the arm in the step note, "fire off #3")
 //   <cond> = {counter: name | [names], rises?: n, of?: name, slack?: n}  ts3fixes counters (agent `patches`, summed when a list)
@@ -30,14 +39,16 @@
 import assert from 'node:assert/strict';
 
 export type Arm = 'on' | 'off';
-export type Until = { perArm: number } | { events: number };
+export type Until = ({ perArm: number } | { events: number }) & { minFirings?: number };
 export type WaitCond = { counter: string | string[]; rises?: number; of?: string; slack?: number } | { quiet: number; iterMs?: number } | { taskDone: string };
 type Conds = WaitCond | WaitCond[];
 export type WaitUntil = Conds | { on: Conds; off: Conds };
 export type LoopStep = {
   cmd: string; args?: unknown; waitS?: number; note?: string; optional?: boolean; count?: { counter: string } | { result: string };
-  waitUntil?: WaitUntil; minS?: number; maxS?: number; between?: 'normal' | 'fast';
+  waitUntil?: WaitUntil; minS?: number; maxS?: number; between?: 'normal' | 'fast'; setup?: boolean;
 };
+export const isSetup = (s: { cmd: string; note?: string; setup?: boolean }) =>
+  s.setup ?? (/^(patches|native_set|strand_\w+|spawn_sims|set_speed)$/.test(s.cmd) && !/^fire\b/.test(s.note ?? ''));
 export type Loop = { steps: LoopStep[]; arms: Arm[]; until: Until; maxMinutes?: number };
 export type LoopResult = { why: 'rule' | 'cap' | 'window'; events: Record<Arm, number>; total: number; firings: number; cycles: number; ms: number; capped?: number };
 export const QUIET_ITER_MS = 100, POLL_MS = 1000, PING_GAP_MS = 50;
@@ -128,7 +139,7 @@ export async function runStep(s: LoopStep, io: StepIO, read: string[] = []): Pro
   if (s.between) await io.ag('set_speed', { speed: s.between });
   const after = names.length ? await patches() : {};
   const secs = (io.now() - t0) / 1000;
-  if (conds.length) {
+  if (conds.length || isSetup(s)) { // setup steps: the wait end bounds their window (worst-hitches.ts runContext)
     const n = /#(\d+)/.exec(s.note ?? '')?.[1];
     (io.log ?? (l => console.log(`${new Date().toISOString().slice(11, 19)} ${l}`)))(
       `${n ? `firing #${n}` : `step ${s.cmd}`} done after ${secs.toFixed(1)} s (${why === 'window' ? 'window end' : why})${s.note ? ` [${s.note}]` : ''}`);
@@ -141,8 +152,11 @@ export function checkLoop(l: any): Loop {
   if (!l || typeof l !== 'object') throw new Error('loop must be an object');
   if (!Array.isArray(l.steps) || !l.steps.length || l.steps.some((s: any) => typeof s?.cmd !== 'string')) throw new Error('loop.steps must be a non-empty list of {cmd, ...}');
   if (!Array.isArray(l.arms) || !l.arms.length || l.arms.some((a: any) => a !== 'on' && a !== 'off')) throw new Error('loop.arms must be a non-empty list of "on" / "off"');
-  const u = l.until ?? {}, keys = Object.keys(u);
-  if (keys.length !== 1 || !['perArm', 'events'].includes(keys[0]) || !posInt(u[keys[0]])) throw new Error('loop.until must be {perArm: N} or {events: N} with N a positive integer (fixed before the run)');
+  const u = l.until ?? {}, keys = Object.keys(u).filter(k => k !== 'minFirings');
+  if (keys.length !== 1 || !['perArm', 'events'].includes(keys[0]) || !posInt(u[keys[0]])) throw new Error('loop.until must be {perArm: N} or {events: N} with N a positive integer (fixed before the run), plus optional minFirings');
+  if (u.minFirings !== undefined && !posInt(u.minFirings)) throw new Error('loop.until.minFirings must be a positive integer');
+  if (l.steps.some((s: any) => s.setup !== undefined && typeof s.setup !== 'boolean')) throw new Error('loop step setup must be true or false');
+  if (l.steps.every((s: any) => isSetup(s))) throw new Error('loop.steps: every step is setup; mark the firing step setup: false');
   if ('perArm' in u && !(l.arms.includes('on') && l.arms.includes('off'))) throw new Error('loop.until.perArm needs both arms in loop.arms');
   if (l.maxMinutes !== undefined && !(Number(l.maxMinutes) > 0)) throw new Error('loop.maxMinutes must be > 0');
   for (const s of l.steps) {
@@ -157,8 +171,13 @@ export function checkLoop(l: any): Loop {
 export const subst = (v: unknown, arm: Arm): unknown =>
   v === '$on' ? arm === 'on' : Array.isArray(v) ? v.map(x => subst(x, arm)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subst(x, arm)])) : v;
 
-export const ruleMet = (u: Until, ev: Record<Arm, number>) => 'perArm' in u ? ev.on >= u.perArm && ev.off >= u.perArm : ev.on + ev.off >= u.events;
-export const ruleText = (u: Until) => 'perArm' in u ? `${u.perArm} events per arm` : `${u.events} events`;
+// fired: firings so far of each arm the loop uses (minFirings)
+export const ruleMet = (u: Until, ev: Record<Arm, number>, fired: Partial<Record<Arm, number>> = {}) =>
+  ('perArm' in u ? ev.on >= u.perArm && ev.off >= u.perArm : ev.on + ev.off >= u.events) && Object.values(fired).every(n => n! >= (u.minFirings ?? 0));
+export const ruleText = (u: Until) => `${'perArm' in u ? `${u.perArm} events per arm` : `${u.events} events`}${u.minFirings ? `, >= ${u.minFirings} firings per arm` : ''}`;
+// a queue job's run.profile.loopRule over the repro's own until / maxMinutes (validated as one loop)
+export const withRule = (l: any, rule?: { until?: Until; maxMinutes?: number }) =>
+  checkLoop(rule ? { ...l, ...(rule.until && { until: rule.until }), ...(rule.maxMinutes !== undefined && { maxMinutes: rule.maxMinutes }) } : l);
 // queue.ts reads this line into the result row (STOP_LINE)
 export const stopLine = (r: LoopResult, u: Until) => {
   const head = r.why === 'rule' ? `stopped at ${r.total} events after ${(r.ms / 60000).toFixed(1)} min`
@@ -172,14 +191,14 @@ export const STOP_LINE = /((?:stopped at \d+ events|loop (?:cap|window end) reac
 export type LoopIO = StepIO;
 
 export async function runLoop(loop: Loop, capMs: number, io: LoopIO): Promise<LoopResult> {
-  const t0 = io.now(), ev: Record<Arm, number> = { on: 0, off: 0 };
+  const t0 = io.now(), ev: Record<Arm, number> = { on: 0, off: 0 }, fired: Partial<Record<Arm, number>> = Object.fromEntries(loop.arms.map(a => [a, 0]));
   let firings = 0, cycles = 0, capped = 0;
   const done = (why: LoopResult['why']): LoopResult => ({ why, events: { ...ev }, total: ev.on + ev.off, firings, cycles, ms: io.now() - t0, ...(capped && { capped }) });
   const counted = loop.steps.some(s => s.count);
   for (;;) {
     for (const arm of loop.arms) {
       if (io.halted()) return done('window');
-      firings++;
+      firings++; fired[arm]!++;
       let n = 0;
       for (const s of loop.steps) {
         if (io.halted()) return done('window'); // a firing cut short still counts what it saw
@@ -193,7 +212,7 @@ export async function runLoop(loop: Loop, capMs: number, io: LoopIO): Promise<Lo
       ev[arm] += counted ? n : 1;
     }
     cycles++;
-    if (ruleMet(loop.until, ev)) return done('rule');
+    if (ruleMet(loop.until, ev, fired)) return done('rule');
     if (io.now() - t0 >= capMs) return done('cap');
   }
 }
@@ -204,7 +223,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     let t = 0, ctr = 0, on = false;
     const log: string[] = [];
     const io: LoopIO = {
-      now: () => t, sleep: async ms => { t += ms; }, halted: () => t >= haltAt,
+      now: () => t, sleep: async ms => { t += ms; }, halted: () => t >= haltAt, log: () => {},
       ag: async cmd => ({ ok: true, result: cmd === 'patches' ? { owspread_alarms: ctr } : {} }),
       step: async s => {
         log.push(`${s.cmd} ${s.note} ${JSON.stringify(s.args)}`);
@@ -252,6 +271,27 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.throws(() => checkLoop({ steps: [{ cmd: 'x', count: { counter: 1 } }], arms: ['off', 'on'], until: { events: 2 } }), /count/);
   assert.throws(() => checkLoop({ steps: steps(), arms: ['off', 'on'], until: { events: 2 }, maxMinutes: 0 }), /maxMinutes/);
   assert.deepEqual(subst({ a: '$on', b: ['$on', 'x'], c: 1 }, 'off'), { a: false, b: [false, 'x'], c: 1 });
+  // minFirings (docs/168 §7): on firings count 30 instances, off 10 -> perArm 20 alone stops after one cycle (2 firings per
+  // arm); minFirings 10 holds it to 5 cycles = 10 firings per arm
+  r = await runLoop(L({ perArm: 20 }, { counter: 'owspread_alarms' }), 60 * 60000, sim(on => on ? 30 : 10).io);
+  assert.deepEqual([r.why, r.cycles, r.firings], ['rule', 1, 4]);
+  r = await runLoop(L({ perArm: 20, minFirings: 10 }, { counter: 'owspread_alarms' }), 60 * 60000, sim(on => on ? 30 : 10).io);
+  assert.deepEqual([r.why, r.cycles, r.firings, r.events], ['rule', 5, 20, { on: 300, off: 100 }]);
+  assert.match(stopLine(r, { perArm: 20, minFirings: 10 }), /rule 20 events per arm, >= 10 firings per arm\)$/);
+  // single-arm loop: minFirings counts that arm only
+  r = await runLoop(checkLoop({ steps: steps(), arms: ['on'], until: { events: 1, minFirings: 3 } }), 60 * 60000, sim(() => 1).io);
+  assert.deepEqual([r.why, r.firings], ['rule', 3]);
+  assert.throws(() => checkLoop({ steps: steps(), arms: ['off', 'on'], until: { perArm: 2, minFirings: 0 } }), /minFirings/);
+  // loopRule override (queue run.profile.loopRule) keeps the body, replaces until / maxMinutes, validated
+  const wr = withRule(L({ perArm: 2 }), { until: { perArm: 2, minFirings: 10 }, maxMinutes: 18 });
+  assert.deepEqual([wr.until, wr.maxMinutes, wr.steps.length], [{ perArm: 2, minFirings: 10 }, 18, 2]);
+  assert.equal(withRule(L({ perArm: 2 })).until.perArm, 2);
+  assert.throws(() => withRule(L({ perArm: 2 }), { until: { perArm: 0 } as any }), /positive integer/);
+  // setup: default by command, explicit wins; a body of only setup steps measures nothing
+  assert.deepEqual([isSetup({ cmd: 'patches', note: 'arm' }), isSetup({ cmd: 'strand_many' }), isSetup({ cmd: 'native_set', note: 'fire: x' }), isSetup({ cmd: 'reflect_call' }),
+    isSetup({ cmd: 'build_mode', setup: true }), isSetup({ cmd: 'spawn_sims', setup: false })], [true, true, false, false, true, false]);
+  assert.throws(() => checkLoop({ steps: [{ cmd: 'patches' }], arms: ['off', 'on'], until: { perArm: 1 } }), /every step is setup/);
+  assert.throws(() => checkLoop({ steps: [{ cmd: 'fire', setup: 'yes' }], arms: ['off', 'on'], until: { perArm: 1 } }), /setup must be/);
 
   // ---- adaptive waits: a fake game whose counters are functions of the time since the step returned and whose slow
   // iterations hold a ping until they end (the mailbox answers once per sim tick)
@@ -336,7 +376,28 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   let adaptive = 0;
   for (const e of repros) {
     for (const s of e.steps ?? []) if (s.waitUntil) { checkStep(s); adaptive++; }
-    if (e.loop) { checkLoop(e.loop); adaptive += e.loop.steps.filter((s: any) => s.waitUntil).length; }
+    if (e.loop) {
+      checkLoop(e.loop); adaptive += e.loop.steps.filter((s: any) => s.waitUntil).length;
+      const unmarked = e.loop.steps.filter((s: any) => typeof s.setup !== 'boolean').map((s: any) => s.cmd);
+      assert.equal(unmarked.length, 0, `${e.id}: loop steps without setup: true/false: ${unmarked.join(', ')}`);
+    }
   }
-  console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid)`);
+  // A/B loop queues (docs/168 §7): freeze-measure.json's measurement settings, and a loopRule with minFirings on every loop job
+  const MEASURE: Record<string, number> = { 'Harness.ForegroundRender': 1, 'HitchAttr.Enabled': 1, 'HitchAttr.Holders': 1, 'RouteJobPhases.Enabled': 1, 'RouteJobPhases.SyncPlans': 1 };
+  let abJobs = 0;
+  for (const q of ['route-hitch-loops', 'script-hitch-loops', 'overwatch-loop2']) {
+    for (const j of JSON.parse(readFileSync(new URL(`./queues/${q}.json`, import.meta.url), 'utf8')).jobs) {
+      const p = j.run?.profile ?? {}, at = `${q} ${j.id}`;
+      for (const [k, v] of Object.entries(MEASURE)) assert.equal(j.ini?.[k], v, `${at}: ini ${k} must be ${v}`);
+      assert.ok(p.noSamplers === true && !p.noFrames && !p.noProf && j.asi === 'game-copy/ts3native.asi.0332', `${at}: noSamplers, frames + profiler on, asi 0332`);
+      const e = repros.find(x => x.id === p.repro);
+      if (e?.loop) {
+        const l = withRule(e.loop, p.loopRule);
+        assert.ok(l.until.minFirings! >= 10, `${at}: loopRule.until.minFirings >= 10 for an A/B verdict`);
+        assert.ok((l.maxMinutes ?? p.minutes) <= p.minutes && (j.timeoutMin ?? 60) >= p.minutes + 10, `${at}: loop cap within minutes, timeoutMin >= minutes + 10`);
+      }
+      abJobs++;
+    }
+  }
+  console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid; ${abJobs} A/B queue jobs carry the measurement settings)`);
 }

@@ -76,7 +76,7 @@ import { parseArgs } from 'node:util';
 import { checkRequire, numericFields, parseRequire } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
-import { checkLoop, runLoop, runStep, stopLine } from './repro-loop.ts';
+import { isSetup, runLoop, runStep, stopLine, withRule } from './repro-loop.ts';
 import { counterSwitches, nativeNames, nativeValues } from './native-switches.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
@@ -85,7 +85,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' }, 'loop-rule': { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 const profOpts = values['prof-opts'] ? JSON.parse(values['prof-opts']) : {}; // fail before the game is touched on bad JSON
 if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
@@ -101,7 +101,8 @@ const sinceLoad = values['since-load'] === undefined ? null : Number(values['sin
 if (sinceLoad !== null && !(Number.isInteger(sinceLoad) && sinceLoad >= 0)) throw new Error('--since-load must be an integer >= 0');
 const reproSteps: any[] = sinceLoad ? leadInCut(reproEntry.steps ?? []) : reproEntry.steps ?? [];
 if (!reproEntry.steps && !reproEntry.loop) throw new Error(`--repro ${values.repro}: no steps and no loop`);
-const reproLoop = reproEntry.loop ? checkLoop(reproEntry.loop) : null;
+// --loop-rule '{until?, maxMinutes?}' (queue.ts run.profile.loopRule, docs/168 §7): the A/B queue's stop rule over the repro's own
+const reproLoop = reproEntry.loop ? withRule(reproEntry.loop, values['loop-rule'] ? JSON.parse(values['loop-rule']) : undefined) : null;
 // one A/B mechanism per run; side probes (non-kept Frida sessions) would run on to the cap after an early end
 if (reproLoop && (values.ab || values['until-compares'] || values.inroom || values.watchstalk || values.livereads2 || values.f4b || values.vres || values['vres-dry'])) throw new Error(`--repro ${values.repro} has a loop: not with --ab, --until-compares or a side probe`);
 const mins = Number(values.minutes), secs = mins * 60, pre = join(OUT, `${values.tag}`);
@@ -405,7 +406,7 @@ const reproFail = async (why: string) => {
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
 const reproStep = async (s: any) => {
   const r = s.cmd === 'native_set' ? await nativeSet(s.args) : await ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : undefined);
-  console.log(`${stamp()} repro ${values.repro} step ${s.cmd}${s.note ? ` [${s.note}]` : ''}: ${JSON.stringify(r).slice(0, 200)}`);
+  console.log(`${stamp()} repro ${values.repro} step ${s.cmd}${s.note ? ` [${s.note}]` : ''}${isSetup(s) ? ' (setup)' : ''}: ${JSON.stringify(r).slice(0, 200)}`);
   appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), cmd: s.cmd, args: s.args, note: s.note, r }) + '\n'); // full result: the log line is cut
   // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
   // ended PASS after wildflower_drain failed); "optional": true steps may fail. The queue closes the game after the job.

@@ -221,7 +221,7 @@ export function reproCauses(r: Pick<Run, 'tag' | 'rows' | 'hitches' | 'frames' |
   const plans = planLines(log), excl = new Map<string, ExclRow>(), arms = new Map<string, R[]>();
   // longest first: each logged plan joins at most one iteration, the closest in duration within max(10 ms, 10%)
   for (const h of r.hitches.filter(x => x.wallMs >= minMs).sort((x, y) => y.wallMs - x.wallMs)) {
-    const fire = fires.find(f => f.a <= h.t && h.t < f.b); if (!fire) continue;
+    const s0 = h.t - h.wallMs, fire = fires.find(f => f.a <= s0 && s0 < f.b); if (!fire) continue; // by its start, as hitch-ab.ts scenarioRows
     const ex = exclusion({ a: h.t - h.wallMs, b: h.t, wallMs: h.wallMs, steps: h.steps }, keep);
     if (ex) { exclAdd(excl, ex.why === 'repro-triggered' ? 'save/load (0-step >= 1 s)' : ex.why, h.wallMs); continue; }
     const c = cause(h as any, (h.t - t0) / 1000, null), longest = Math.max(0, ...Object.values(h.byEntry ?? {}).map((v: any) => v.ms ?? 0));
@@ -367,6 +367,11 @@ function selfCheck() {
   const fw = [{ a: 70_000, b: 81_000, why: 'repro-triggered' as const, what: 'a' }, { a: 90_000, b: 101_000, why: 'repro-triggered' as const, what: 'b' }];
   assert.deepEqual(reproFires(fw, ['repro x step a [arm off #1]: {}', 'repro x step b [arm on #2]: {}'], rows), [{ a: 70_000, b: 90_000, arm: 'off' }, { a: 90_000, b: 182_000, arm: 'on' }]);
   assert.deepEqual(reproFires(fw, undefined, rows).map(f => f.arm), ['a', 'b']);
+  // setup steps (docs/168 §7): step a is setup until 75 s -> 'off setup' 70-75, its causes in their own rows; the 500 ms
+  // TaskObjects iteration at 75 s ends there and lands in 'off setup'
+  const sfw = [{ ...fw[0], setupEnd: 75_000 }, fw[1]];
+  assert.deepEqual(reproFires(sfw, ['repro x step a [arm off #1] (setup): {}', 'repro x step b [arm on #2]: {}'], rows), [{ a: 70_000, b: 75_000, arm: 'off setup' }, { a: 75_000, b: 90_000, arm: 'off' }, { a: 90_000, b: 182_000, arm: 'on' }]);
+  assert.match(reproCauses({ tag: 'fx', rows, hitches: [{ t: 74_000, wallMs: 500, steps: 3, taskObjects: 480 }], frames: [], ctx: rctx }, reproFires(sfw, ['repro x step a [arm off #1]: {}', 'repro x step b [arm on #2]: {}'], rows), rlog), /\| off setup \| TaskObjects burst \| 1 \| 500 \|/);
   console.log('freeze-report self-check ok');
 }
 

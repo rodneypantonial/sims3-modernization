@@ -20,6 +20,7 @@ import { alignRun, category, rootOf } from './stall-split.ts';
 import { split as budgetSplit, STEER } from './sim-budget-report.ts';
 import { keyName } from './hitch-attr-report.ts';
 import { summarize } from './machine-load.ts';
+import { isSetup } from './repro-loop.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
@@ -94,7 +95,8 @@ const isStep = (text: string) => /^repro .* step (?!set_speed|camera_pan|wait)/.
 // whole runs get RunCtx.invalid (left out of pair means and pools, named).
 export const EXCL = ['first minute', 'profiler edge', 'repro-triggered', 'sampler', 'probe call', 'render-paced'] as const;
 export type Excl = typeof EXCL[number];
-export type Win = { a: number; b: number; why: Excl; what: string }; // QPC ms (the profiler's clock)
+// QPC ms (the profiler's clock); setupEnd: a setup step's window (repro-loop.ts isSetup) runs a .. setupEnd (end of its wait)
+export type Win = { a: number; b: number; why: Excl; what: string; setupEnd?: number };
 export type RunCtx = { wins: Win[]; foreground: boolean; invalid: string | null; offSrc: string };
 export const SIM_MS = 50, EDGE_MS = 2000, STEP_POST_MS = 10_000;
 
@@ -143,12 +145,26 @@ export function runContext(tag: string, rows: { t: number }[], secs: number, off
   const day = q.start !== null ? new Date(q.start).toISOString().slice(0, 10) : '';
   // repro steps (from the end of the previous step, at most 15 s before the logged return: a sync plan runs inside the call),
   // saves, speed changes, camera_pan, test_env season/moon resets; each to 10 s after
-  let prev = q.start ?? 0;
+  let prev = q.start ?? 0, setupWin: Win | undefined;
+  const marked = q.events.some(e => SETUP_MARK.test(e.text)), nth = new Map<string, number>();
   for (const e of q.events) {
+    // a setup step's wait ends at its "done after" line (repro-loop.ts runStep); 1 s for the log's second resolution, no clock
+    // pad (a 1.5 s coarse pad ate the next firing step's call in 2026-10-22 bp-stuckcheck-loop)
+    // any step's wait end also starts the next step's window there: a firing's fire step keeps its wait (its effect) instead of
+    // the next firing's first step taking it over
+    if (/^(?:firing #\d+|step \w+) done after/.test(e.text)) {
+      if (setupWin) setupWin.setupEnd = Math.max(setupWin.setupEnd!, e.at + 1000 - off);
+      setupWin = undefined; prev = Math.max(prev, e.at + 1000); continue;
+    }
     const m = /^repro \S+ step (\w+)/.exec(e.text), other = /save_game|saving|test_env guard/.test(e.text);
     if (m && m[1] === 'wait') continue;
     // A/B repros: the arm from the step note ("[fire off #3]") joins the label, so --scenario lists each arm apart
-    if (m || other) { add(m ? Math.max(prev, e.at - 15_000) : e.at - 3000, e.at + 1000 + STEP_POST_MS, 'repro-triggered', m ? stepLabel(e.text)! : e.text.slice(0, 30)); if (m) prev = e.at + 1000; }
+    if (m || other) {
+      const n = wins.length;
+      add(m ? Math.max(prev, e.at - 15_000) : e.at - 3000, e.at + 1000 + STEP_POST_MS, 'repro-triggered', m ? stepLabel(e.text)! : e.text.slice(0, 30)); if (m) prev = e.at + 1000;
+      setupWin = m && stepSetup(e.text, marked, nth) && wins.length > n ? wins[n] : undefined;
+      if (setupWin) setupWin.setupEnd = e.at + 1000 - off; // no done line (older logs): the step's return
+    }
   }
   // samplers (both suspend the sim thread, 5 Hz: every iteration >= 200 ms in the window overlaps a suspension)
   const sj = jsonl(join(PROFILE, `${tag}-samplers.jsonl`));
@@ -176,12 +192,41 @@ export function runContext(tag: string, rows: { t: number }[], secs: number, off
 // of the repro-triggered windows, in runContext's order (one per window); with loop / ABBA arm notes ('[arm off #1]',
 // '[fire on #2]') a firing runs from its first step's window start to the next firing's start (or the run end): delayed
 // effects (stuck checks 1 sim-minute after the arming call) stay with their arm instead of the next step's window
+// Setup steps (docs/168 §7) leave their firing: step start .. end of its wait becomes a '<arm> setup' piece (same n), so the
+// arm counts only what the firing step and its effect cost; pieces are disjoint and in time order
 export function firingWins(wins: Win[], steps: string[] | undefined, end: number) {
   const f: { a: number; b: number; arm: string; n: number }[] = [];
   if (steps?.length !== wins.length) return f; // no offset (no windows) or a log that does not line up: old per-step windows
   wins.forEach((w, i) => { const m = /^repro \S+ step \w+ \[[^\]]*\b(on|off) #(\d+)\]/.exec(steps[i]); if (m && f.at(-1)?.n !== +m[2]) f.push({ a: w.a, b: end, arm: m[1], n: +m[2] }); });
   f.forEach((x, i) => { if (f[i + 1]) x.b = f[i + 1].a; });
-  return f;
+  const cuts = wins.filter(w => w.setupEnd !== undefined).map(w => [w.a, w.setupEnd!]).sort((p, q) => p[0] - q[0]);
+  return f.flatMap(x => {
+    const out: typeof f = [];
+    let t = x.a;
+    for (const [a0, b0] of cuts) {
+      const a = Math.max(a0, t), b = Math.min(b0, x.b);
+      if (b <= a) continue;
+      if (a > t) out.push({ ...x, a: t, b: a });
+      if (out.at(-1)?.arm === `${x.arm} setup` && out.at(-1)!.b === a) out.at(-1)!.b = b; else out.push({ ...x, a, b, arm: `${x.arm} setup` });
+      t = b;
+    }
+    if (t < x.b) out.push({ ...x, a: t });
+    return out;
+  });
+}
+// is this logged step a setup step: its ' (setup)' mark (profile-world.ts, docs/168 §7); in logs from before the mark, repros.json
+// (loop steps by position in their firing, plain steps by command + note) with repro-loop.ts isSetup
+export const SETUP_MARK = /^repro \S+ step \w+(?: \[[^\]]*\])? \(setup\):/;
+let reproDefs: any[] | undefined;
+export function stepSetup(text: string, marked: boolean, nth: Map<string, number>, defs?: any[]): boolean {
+  if (marked) return SETUP_MARK.test(text);
+  const m = /^repro (\S+) step (\w+)(?: \[([^\]]*)\])?/.exec(text); if (!m) return false;
+  defs ??= reproDefs ??= JSON.parse(readFileSync(join(import.meta.dirname, 'repros.json'), 'utf8'));
+  const e = defs!.find(r => r.id === m[1]), f = /^(.*) (on|off) #(\d+)$/.exec(m[3] ?? '');
+  if (!e) return false;
+  if (e.loop && f) { const i = nth.get(f[3]) ?? 0; nth.set(f[3], i + 1); const s = e.loop.steps[i]; return !!s && s.cmd === m[2] && isSetup(s); }
+  const s = (e.steps ?? []).find((x: any) => x.cmd === m[2] && (x.note ?? '') === (m[3] ?? ''));
+  return !!s && isSetup(s);
 }
 export const reproSteps = (tag: string, secs: number) => {
   const f = join(QUEUE, `${tag}.log`); if (!existsSync(f)) return undefined;
@@ -417,6 +462,13 @@ function selfCheck() {
   // repro window labels: the arm from a loop / hand-written ABBA note; plain steps keep the bare command
   assert(stepLabel('repro bp-x step reflect_call [fire off #3]: {"ok":true}') === 'reflect_call off' && stepLabel('repro bp-x step patches [arm on #12]: {}') === 'patches on'
     && stepLabel('repro bp-x step save_game [a scratch save name: never the loaded Baseline save]: {}') === 'save_game' && stepLabel('repro bp-x step cas_open: {}') === 'cas_open', 'stepLabel');
+  // setup steps (docs/168 §7): the log mark when the run has one; else repros.json, loop steps by position in their firing
+  const defs = [{ id: 'L', loop: { steps: [{ cmd: 'patches', note: 'arm' }, { cmd: 'strand_many', note: 'state' }, { cmd: 'build_mode', note: 'x', setup: true }, { cmd: 'build_mode', note: 'x' }] } },
+    { id: 'P', steps: [{ cmd: 'patches', note: 'arm off #1' }, { cmd: 'reflect_call', note: 'fire off #1' }] }];
+  const nth = new Map<string, number>(), ss = (t: string, marked = false) => stepSetup(t, marked, nth, defs);
+  assert([ss('repro L step patches [arm off #1]: {}'), ss('repro L step strand_many [state off #1]: {}'), ss('repro L step build_mode [x off #1]: {}'), ss('repro L step build_mode [x off #1]: {}'),
+    ss('repro L step patches [arm on #2]: {}'), ss('repro P step patches [arm off #1]: {}'), ss('repro P step reflect_call [fire off #1]: {}')].join() === 'true,true,true,false,true,true,false', 'stepSetup by repros.json');
+  assert(ss('repro L step patches [arm off #3] (setup): {}', true) && !ss('repro L step build_mode [x off #3]: {}', true) && SETUP_MARK.test('repro L step strand_many (setup): {}'), 'stepSetup by mark');
   // exclusion: one fixture per reason. Rows every 1 s from QPC 1000 for 600 s; harness windows as runContext builds them
   const rows = Array.from({ length: 600 }, (_, i) => ({ t: 1000 + i * 1000 }));
   const wins: Win[] = [...baseWins(rows), { a: 200_000, b: 215_000, why: 'repro-triggered', what: 'sim_route_to' },

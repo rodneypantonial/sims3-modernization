@@ -9669,9 +9669,9 @@
     "expect": "10 firings per arm; off arm: each firing one hitch line whose slowest script run is the world lot task (ScriptProxy>...WorldLot) >= 50 ms; on arm: the same firings with StuckCheckDrain runs and no such hitch. Read: hitch-ab.ts --scenario <tag> (reflect_call windows, in step order) and hitch-ab.ts --causes",
     "loop": {
       "steps": [
-        { "cmd": "patches", "args": {"stuckcheckbusy": false, "stuckcheckasync": "$on", "stuckchecknear": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "strand_many", "args": {"count": 12}, "waitS": 3, "note": "state: 12 townies on unroutable spots of 12 lots (re-created each firing: the previous round reset them)", "count": {"result": "stranded"} },
-        { "cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.StuckCheckNow", "args": [0, 3]}, "waitS": 20, "note": "fire", "waitUntil": {"on": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 3000}], "off": {"quiet": 3000}}, "minS": 4, "maxS": 20 }
+        { "cmd": "patches", "setup": true, "args": {"stuckcheckbusy": false, "stuckcheckasync": "$on", "stuckchecknear": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "strand_many", "setup": true, "args": {"count": 12}, "waitS": 3, "note": "state: 12 townies on unroutable spots of 12 lots (re-created each firing: the previous round reset them)", "count": {"result": "stranded"} },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "Ts3Fixes.Fixes.StuckCheckNow", "args": [0, 3]}, "waitS": 20, "note": "fire", "waitUntil": {"on": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 3000}], "off": {"quiet": 3000}}, "minS": 4, "maxS": 20 }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 120 },
@@ -13544,10 +13544,10 @@
     "expect": "no crash; every stuck_check_fire armed 20; ts3native: failed sim-thread plans (sypPlans failed) and \"IC PlanFromPoint, reason NoStart\" lines from the resets, script stacks with RunStuckCheckHelper / AttemptToFindSafeLocation; stuckcheckasync_run grows by ~20 a loop; on arms: stuckchecknear_checks and safespotcap_limited > 0",
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"plandeadline": "$on", "failmemo": "$on"}, "waitS": 1, "note": "arm (native)" },
-        { "cmd": "patches", "args": {"stuckchecknear": "$on", "failrepeat": "$on", "safespotcap": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand" },
-        { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28, "count": {"result": "armed"} }
+        { "cmd": "native_set", "setup": true, "args": {"plandeadline": "$on", "failmemo": "$on"}, "waitS": 1, "note": "arm (native)" },
+        { "cmd": "patches", "setup": true, "args": {"stuckchecknear": "$on", "failrepeat": "$on", "safespotcap": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "strand_crowd", "setup": true, "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand" },
+        { "cmd": "stuck_check_fire", "setup": false, "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28, "count": {"result": "armed"} }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 40 },
@@ -13572,15 +13572,15 @@
     "expect": "no crash; asyncQueueFull grows every loop (more in off arms); \"reason QueueFull\" and \"IC ReplanFromPosition, reason NoStart\" sync plan lines right after the starts and exits; no Sim stuck at the end",
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"fallbackasync": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start: 30+ Go Here plans in one tick" },
-        { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-        { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
-        { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-        { "cmd": "build_mode", "args": {"on": false}, "waitS": 10 },
-        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 }
+        { "cmd": "native_set", "setup": true, "args": {"fallbackasync": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 5, "note": "start: 30+ Go Here plans in one tick" },
+        { "cmd": "build_mode", "setup": true, "args": {"on": true}, "waitS": 4 },
+        { "cmd": "build_mode", "setup": false, "args": {"on": false}, "waitS": 10, "note": "exit: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
+        { "cmd": "set_speed", "setup": true, "args": {"speed": "ultra"}, "waitS": 1 },
+        { "cmd": "crowd_go", "setup": false, "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
+        { "cmd": "build_mode", "setup": true, "args": {"on": true}, "waitS": 4 },
+        { "cmd": "build_mode", "setup": false, "args": {"on": false}, "waitS": 10 },
+        { "cmd": "set_speed", "setup": true, "args": {"speed": "ultra"}, "waitS": 1 }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 2 },
@@ -13602,10 +13602,10 @@
     "expect": "no crash; crowd_unreachable sent 30+ each loop; eoAsFail grows by >= 30 per on loop; route early-out lines for the slow ones; sync plan lines with reason QueueFull for the plans past the job slots; Sims show the route-fail reaction and walk home",
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"earlyout": "$on", "plandeadline": "$on", "failmemo": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "patches", "args": {"failrepeat": "$on"}, "waitS": 1 },
-        { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18, "count": {"result": "sent"} },
-        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 }
+        { "cmd": "native_set", "setup": true, "args": {"earlyout": "$on", "plandeadline": "$on", "failmemo": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "patches", "setup": true, "args": {"failrepeat": "$on"}, "waitS": 1 },
+        { "cmd": "crowd_unreachable", "setup": false, "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18, "count": {"result": "sent"} },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 12 }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 50 },
@@ -13659,8 +13659,8 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "patches", "args": { "overwatchspread": false, "overwatchchain": "$on" }, "waitS": 1, "note": "arm" },
-        { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire", "waitUntil": {"on": [{"counter": "owchain_alarms"}, {"quiet": 2000}], "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 }
+        { "cmd": "patches", "setup": true, "args": { "overwatchspread": false, "overwatchchain": "$on" }, "waitS": 1, "note": "arm" },
+        { "cmd": "reflect_call", "setup": false, "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire", "waitUntil": {"on": [{"counter": "owchain_alarms"}, {"quiet": 2000}], "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 10 },
@@ -13685,28 +13685,28 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"tailunlock": "$on", "h2": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start: 30+ Go Here plans in one tick" },
-        { "cmd": "place_objects", "args": {"filter": "ea", "count": 5}, "waitS": 10, "note": "quadtree adds while jobs run" },
-        { "cmd": "remove_objects", "args": {}, "waitS": 5, "note": "destroys while jobs run" },
-        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["RouteAsGhost", "PassThroughWalls", "PassThroughObjects"]}, "waitS": 2, "note": "ghost through walls" },
-        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
-        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["EnablePlanningAsCar", "DisablePlanningAsPedestrian", "BeginAsCar", "EndAsCar"]}, "waitS": 2, "note": "car only (mode 2)" },
-        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
-        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["RouteAsSimLeadingHorse"]}, "waitS": 2, "note": "leading a horse" },
-        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
-        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["PlanUsingStroller", "BeginAsStroller", "EndAsStroller"]}, "waitS": 2, "note": "stroller" },
-        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
-        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["RouteAsFlier"]}, "waitS": 2, "note": "flier" },
-        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
-        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["UseMostDirectPath", "DisableAvoidance", "BlockedByPeople"]}, "waitS": 2, "note": "direct / no avoidance" },
-        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
-        { "cmd": "camera_pan", "args": {"lots": 4, "height": 25, "seconds": 10, "passes": 1}, "waitS": 12, "note": "lot streaming while jobs run" },
-        { "cmd": "camera_pan", "args": {"stop": true} },
-        { "cmd": "build_mode", "args": {"on": true}, "waitS": 4, "note": "gate 15" },
-        { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10, "note": "fire: gate 14 + replan of every routing Sim" },
-        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12, "note": "everyone home (fixed: next firing starts from home)" }
+        { "cmd": "native_set", "setup": true, "args": {"tailunlock": "$on", "h2": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 5, "note": "start: 30+ Go Here plans in one tick" },
+        { "cmd": "place_objects", "setup": false, "args": {"filter": "ea", "count": 5}, "waitS": 10, "note": "quadtree adds while jobs run" },
+        { "cmd": "remove_objects", "setup": false, "args": {}, "waitS": 5, "note": "destroys while jobs run" },
+        { "cmd": "sim_route_to", "setup": false, "args": {"to": "far", "options": ["RouteAsGhost", "PassThroughWalls", "PassThroughObjects"]}, "waitS": 2, "note": "ghost through walls" },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "setup": false, "args": {"to": "far", "options": ["EnablePlanningAsCar", "DisablePlanningAsPedestrian", "BeginAsCar", "EndAsCar"]}, "waitS": 2, "note": "car only (mode 2)" },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "setup": false, "args": {"to": "far", "options": ["RouteAsSimLeadingHorse"]}, "waitS": 2, "note": "leading a horse" },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "setup": false, "args": {"to": "far", "options": ["PlanUsingStroller", "BeginAsStroller", "EndAsStroller"]}, "waitS": 2, "note": "stroller" },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "setup": false, "args": {"to": "far", "options": ["RouteAsFlier"]}, "waitS": 2, "note": "flier" },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "setup": false, "args": {"to": "far", "options": ["UseMostDirectPath", "DisableAvoidance", "BlockedByPeople"]}, "waitS": 2, "note": "direct / no avoidance" },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "camera_pan", "setup": false, "args": {"lots": 4, "height": 25, "seconds": 10, "passes": 1}, "waitS": 12, "note": "lot streaming while jobs run" },
+        { "cmd": "camera_pan", "setup": true, "args": {"stop": true} },
+        { "cmd": "build_mode", "setup": false, "args": {"on": true}, "waitS": 4, "note": "gate 15" },
+        { "cmd": "build_mode", "setup": false, "args": {"on": false}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10, "note": "fire: gate 14 + replan of every routing Sim" },
+        { "cmd": "set_speed", "setup": true, "args": {"speed": "ultra"}, "waitS": 1 },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 12, "note": "everyone home (fixed: next firing starts from home)" }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 2 },
@@ -13728,12 +13728,12 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "cas_open", "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30, "note": "CAS model build: CAS part resources" },
-        { "cmd": "cas_category", "args": {"category": "hair"}, "waitS": 15, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 15 },
-        { "cmd": "cas_close", "timeoutS": 30, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
-        { "cmd": "buy_open", "waitS": 4, "note": "catalog thumbnails" },
-        { "cmd": "buy_close", "waitS": 4 },
-        { "cmd": "save_game", "args": {"name": "RC-SaveLoop"}, "waitS": 90, "waitUntil": {"quiet": 3000, "iterMs": 500}, "minS": 8, "maxS": 90, "note": "fire: real save, same scratch name (backup path from the second save)" }
+        { "cmd": "cas_open", "setup": true, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30, "note": "CAS model build: CAS part resources" },
+        { "cmd": "cas_category", "setup": true, "args": {"category": "hair"}, "waitS": 15, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 15 },
+        { "cmd": "cas_close", "setup": true, "timeoutS": 30, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
+        { "cmd": "buy_open", "setup": true, "waitS": 4, "note": "catalog thumbnails" },
+        { "cmd": "buy_close", "setup": true, "waitS": 4 },
+        { "cmd": "save_game", "setup": false, "args": {"name": "RC-SaveLoop"}, "waitS": 90, "waitUntil": {"quiet": 3000, "iterMs": 500}, "minS": 8, "maxS": 90, "note": "fire: real save, same scratch name (backup path from the second save)" }
       ],
       "arms": ["on"],
       "until": { "events": 4 },
@@ -13752,12 +13752,12 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "spawn_sims", "args": {"count": 8}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
-        { "cmd": "place_objects", "args": {"filter": "ea", "count": 30}, "waitS": 40, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 40, "count": {"result": "tracked"} },
-        { "cmd": "remove_objects", "args": {}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 20 },
-        { "cmd": "cas_open", "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
-        { "cmd": "cas_close", "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
-        { "cmd": "remove_sims", "args": {}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 30, "note": "fire: Sims and their objects released" }
+        { "cmd": "spawn_sims", "setup": false, "args": {"count": 8}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
+        { "cmd": "place_objects", "setup": false, "args": {"filter": "ea", "count": 30}, "waitS": 40, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 40, "count": {"result": "tracked"} },
+        { "cmd": "remove_objects", "setup": false, "args": {}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 20 },
+        { "cmd": "cas_open", "setup": false, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
+        { "cmd": "cas_close", "setup": false, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
+        { "cmd": "remove_sims", "setup": false, "args": {}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 30, "note": "fire: Sims and their objects released" }
       ],
       "arms": ["on"],
       "until": { "events": 90 },
@@ -13779,10 +13779,10 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"unseenthrottle": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "patches", "args": {"unseenenv": "$on", "unseenmotives": "$on", "unseenbroadcast": "$on"}, "waitS": 1 },
-        { "cmd": "crowd_go", "args": {"to": "far"}, "waitS": 45, "waitUntil": {"on": {"counter": ["unseen_env_skipped", "unseen_motive_skipped", "unseen_broadcast_skipped"], "rises": 10}, "off": {"quiet": 2000}}, "minS": 20, "maxS": 45, "note": "fire: unseen walk out" },
-        { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 30, "note": "back into view (fixed)" }
+        { "cmd": "native_set", "setup": true, "args": {"unseenthrottle": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "patches", "setup": true, "args": {"unseenenv": "$on", "unseenmotives": "$on", "unseenbroadcast": "$on"}, "waitS": 1 },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far"}, "waitS": 45, "waitUntil": {"on": {"counter": ["unseen_env_skipped", "unseen_motive_skipped", "unseen_broadcast_skipped"], "rises": 10}, "off": {"quiet": 2000}}, "minS": 20, "maxS": 45, "note": "fire: unseen walk out" },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home"}, "waitS": 30, "note": "back into view (fixed)" }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 2 },
@@ -13808,9 +13808,9 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "patches", "args": {"legreplanskip": "$on", "idlememo": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 90, "waitUntil": {"on": {"counter": ["legreplanskip_skipped", "idlememo_skipped"], "rises": 2}, "off": {"quiet": 4000}}, "minS": 30, "maxS": 90, "note": "fire: crowd across the water" },
-        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 40, "note": "back (fixed)" }
+        { "cmd": "patches", "setup": true, "args": {"legreplanskip": "$on", "idlememo": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 90, "waitUntil": {"on": {"counter": ["legreplanskip_skipped", "idlememo_skipped"], "rises": 2}, "off": {"quiet": 4000}}, "minS": 30, "maxS": 90, "note": "fire: crowd across the water" },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 40, "note": "back (fixed)" }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 2 },
@@ -13836,11 +13836,11 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"waterjps": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "sim_route_to", "args": {"to": "pond", "options": ["EnablePondPlanning"]}, "waitS": 2, "note": "pond plan" },
-        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1 },
-        { "cmd": "crowd_go", "args": {"to": "pond"}, "waitS": 60, "waitUntil": {"quiet": 4000}, "minS": 20, "maxS": 60, "note": "fire: 12 Sims cross the ice" },
-        { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 30, "note": "back across the snow (fixed)" }
+        { "cmd": "native_set", "setup": true, "args": {"waterjps": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "sim_route_to", "setup": false, "args": {"to": "pond", "options": ["EnablePondPlanning"]}, "waitS": 2, "note": "pond plan" },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "@route.Replan"}, "waitS": 1 },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "pond"}, "waitS": 60, "waitUntil": {"quiet": 4000}, "minS": 20, "maxS": 60, "note": "fire: 12 Sims cross the ice" },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home"}, "waitS": 30, "note": "back across the snow (fixed)" }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 2 },
@@ -13867,15 +13867,15 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"deferfootprint": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "pet_guard", "args": {"action": "start"}, "waitS": 30, "note": "pet routes to the object, discourage footprint added" },
-        { "cmd": "crowd_go", "args": {"to": "far"}, "waitS": 2, "note": "route jobs running for the cancel" },
-        { "cmd": "native_set", "args": {"discdestroy": 0}, "note": "destroy gate off: the deferred Remove outlives its slot" },
-        { "cmd": "pet_guard", "args": {"action": "cancel"}, "waitS": 3, "note": "fire: footprint remove deferred + slot destroy, dead-id sweep at the drain" },
-        { "cmd": "native_set", "args": {"discdestroy": 1}, "waitS": 1 },
-        { "cmd": "kill_sim", "args": {"pick": "routing"}, "waitS": 5, "note": "a routing Sim dies (lifecycle; not the dead-id sweep: a dead Sim is not destroyed)" },
-        { "cmd": "spawn_sims", "args": {"count": 1}, "waitS": 8 },
-        { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 10, "note": "crowd home for the next firing" }
+        { "cmd": "native_set", "setup": true, "args": {"deferfootprint": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "pet_guard", "setup": true, "args": {"action": "start"}, "waitS": 30, "note": "pet routes to the object, discourage footprint added" },
+        { "cmd": "crowd_go", "setup": true, "args": {"to": "far"}, "waitS": 2, "note": "route jobs running for the cancel" },
+        { "cmd": "native_set", "setup": true, "args": {"discdestroy": 0}, "note": "destroy gate off: the deferred Remove outlives its slot" },
+        { "cmd": "pet_guard", "setup": false, "args": {"action": "cancel"}, "waitS": 3, "note": "fire: footprint remove deferred + slot destroy, dead-id sweep at the drain" },
+        { "cmd": "native_set", "setup": true, "args": {"discdestroy": 1}, "waitS": 1 },
+        { "cmd": "kill_sim", "setup": false, "args": {"pick": "routing"}, "waitS": 5, "note": "a routing Sim dies (lifecycle; not the dead-id sweep: a dead Sim is not destroyed)" },
+        { "cmd": "spawn_sims", "setup": true, "args": {"count": 1}, "waitS": 8 },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home"}, "waitS": 10, "note": "crowd home for the next firing" }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 2 },
@@ -13898,14 +13898,14 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"destroypark": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "place_objects", "args": {"filter": "ea", "count": 20}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30, "count": {"result": "tracked"} },
-        { "cmd": "crowd_go", "args": {"to": "far"}, "waitS": 2, "note": "route jobs running for the destroys" },
-        { "cmd": "remove_objects", "args": {}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 20, "note": "fire: destroys while jobs run" },
-        { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-        { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-        { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 5 }
+        { "cmd": "native_set", "setup": true, "args": {"destroypark": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "place_objects", "setup": true, "args": {"filter": "ea", "count": 20}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30, "count": {"result": "tracked"} },
+        { "cmd": "crowd_go", "setup": true, "args": {"to": "far"}, "waitS": 2, "note": "route jobs running for the destroys" },
+        { "cmd": "remove_objects", "setup": false, "args": {}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 20, "note": "fire: destroys while jobs run" },
+        { "cmd": "build_mode", "setup": true, "args": {"on": true}, "waitS": 4 },
+        { "cmd": "build_mode", "setup": false, "args": {"on": false}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
+        { "cmd": "set_speed", "setup": true, "args": {"speed": "ultra"}, "waitS": 1 },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home"}, "waitS": 5 }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 30 },
@@ -13936,9 +13936,9 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "native_set", "args": {"slotenabledro": "$on", "avoidro": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "crowd_go", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 60, "waitUntil": {"quiet": 4000}, "minS": 20, "maxS": 60, "note": "fire: crowd arrives at the diner" },
-        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 30, "note": "home (fixed)" }
+        { "cmd": "native_set", "setup": true, "args": {"slotenabledro": "$on", "avoidro": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 60, "waitUntil": {"quiet": 4000}, "minS": 20, "maxS": 60, "note": "fire: crowd arrives at the diner" },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 30, "note": "home (fixed)" }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 2 },
@@ -13958,8 +13958,8 @@
     "steps": [],
     "loop": {
       "steps": [
-        { "cmd": "patches", "args": {"farthestsorted": "$on", "indoorcap": "$on", "safespotcap": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.CandidateLoopProbe"}, "waitS": 2, "note": "fire: frontdoor ok/ms, farthest lot id/ms, indoor count/ms" }
+        { "cmd": "patches", "setup": true, "args": {"farthestsorted": "$on", "indoorcap": "$on", "safespotcap": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "reflect_call", "setup": false, "args": {"path": "Ts3Fixes.Fixes.CandidateLoopProbe"}, "waitS": 2, "note": "fire: frontdoor ok/ms, farthest lot id/ms, indoor count/ms" }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 10 },
@@ -13984,15 +13984,15 @@
     ],
     "loop": {
       "steps": [
-        { "cmd": "patches", "args": {"replandefer": "$on", "replanspread": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 6, "note": "wave onto the home lot" },
-        { "cmd": "build_mode", "args": {"on": true}, "waitS": 8 },
-        { "cmd": "build_mode", "args": {"on": false}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20, "note": "fire: replan of every routing Sim" },
-        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
-        { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 6, "note": "far wave: long routes followed at the exit" },
-        { "cmd": "build_mode", "args": {"on": true}, "waitS": 8 },
-        { "cmd": "build_mode", "args": {"on": false}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
-        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+        { "cmd": "patches", "setup": true, "args": {"replandefer": "$on", "replanspread": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 6, "note": "wave onto the home lot" },
+        { "cmd": "build_mode", "setup": true, "args": {"on": true}, "waitS": 8 },
+        { "cmd": "build_mode", "setup": false, "args": {"on": false}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20, "note": "fire: replan of every routing Sim" },
+        { "cmd": "set_speed", "setup": true, "args": {"speed": "ultra"}, "waitS": 2 },
+        { "cmd": "crowd_go", "setup": true, "args": {"to": "far", "household": true}, "waitS": 6, "note": "far wave: long routes followed at the exit" },
+        { "cmd": "build_mode", "setup": true, "args": {"on": true}, "waitS": 8 },
+        { "cmd": "build_mode", "setup": false, "args": {"on": false}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
+        { "cmd": "set_speed", "setup": true, "args": {"speed": "ultra"}, "waitS": 2 }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 2 },
