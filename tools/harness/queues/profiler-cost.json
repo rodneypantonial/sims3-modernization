@@ -4,9 +4,9 @@
     {
       "id": "bp-profcost-off-1",
       "note": "Lean measurement: stutter-profile.js -P {\"stages\":false} (boundary, catch-up steps, publish gaps; no stage/GC/route/task hooks), [HitchAttr] off, RouteJobPhases off; frames.csv as in full. Pair partner of the matching -on job.",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 90,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -50,9 +50,9 @@
     {
       "id": "bp-profcost-on-1",
       "note": "Full measurement (freeze-measure.json bp-freeze-still as is): stage, GC, route and task hooks, [HitchAttr], RouteJobPhases + SyncPlans. Pair partner of the matching -off job (same save, seed 12345, camera untouched).",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 90,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -93,9 +93,9 @@
     {
       "id": "bp-profcost-on-2",
       "note": "Full measurement (freeze-measure.json bp-freeze-still as is): stage, GC, route and task hooks, [HitchAttr], RouteJobPhases + SyncPlans. Pair partner of the matching -off job (same save, seed 12345, camera untouched).",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 90,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -136,9 +136,9 @@
     {
       "id": "bp-profcost-off-2",
       "note": "Lean measurement: stutter-profile.js -P {\"stages\":false} (boundary, catch-up steps, publish gaps; no stage/GC/route/task hooks), [HitchAttr] off, RouteJobPhases off; frames.csv as in full. Pair partner of the matching -on job.",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 90,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,

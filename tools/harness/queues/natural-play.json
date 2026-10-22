@@ -4,9 +4,9 @@
     {
       "id": "bp-natural-30",
       "note": "Bridgeport, 30 min natural play (autopilot, camera untouched), no repro, measurement settings of freeze-measure.json (asi.0329 all-on set, [Harness] ForegroundRender=1, [HitchAttr], RouteJobPhases + SyncPlans, LogFallbackMs 20 / stack 16, profile.noSamplers, frames.csv kept loaded, per-task attribution on by default). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, run not INVALID in hitch-ab.ts. Read: hitch-ab.ts --pool bp <tag>.",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 90,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -47,9 +47,9 @@
     {
       "id": "ip-natural-30",
       "note": "Isla Paradiso, 30 min natural play (autopilot, camera untouched), no repro, measurement settings of freeze-measure.json (asi.0329 all-on set, [Harness] ForegroundRender=1, [HitchAttr], RouteJobPhases + SyncPlans, LogFallbackMs 20 / stack 16, profile.noSamplers, frames.csv kept loaded, per-task attribution on by default). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, run not INVALID in hitch-ab.ts. Read: hitch-ab.ts --pool ip <tag>.",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-IP-Spring",
-      "minCounters": 90,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -90,9 +90,9 @@
     {
       "id": "sv-natural-30",
       "note": "Sunset Valley, 30 min natural play (autopilot, camera untouched), no repro, measurement settings of freeze-measure.json (asi.0329 all-on set, [Harness] ForegroundRender=1, [HitchAttr], RouteJobPhases + SyncPlans, LogFallbackMs 20 / stack 16, profile.noSamplers, frames.csv kept loaded, per-task attribution on by default). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, run not INVALID in hitch-ab.ts. Read: hitch-ab.ts --pool sv <tag>.",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-SV-Spring",
-      "minCounters": 90,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,

@@ -4,9 +4,9 @@
     {
       "id": "bp-stuckcheck-loop",
       "note": "docs/169: hitch-stuckcheck-loop, 10 firings per arm in one load. Read: hitch-ab.ts --scenario <tag>; clean night only.",
-      "asi": "game-copy/ts3native.asi.0330",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 98,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -53,9 +53,9 @@
     {
       "id": "bp-easpread-lots-loop",
       "note": "docs/169: hitch-easpread-lots-loop, 10 firings per arm in one load. Read: hitch-ab.ts --scenario <tag>; clean night only.",
-      "asi": "game-copy/ts3native.asi.0330",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 98,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -102,9 +102,9 @@
     {
       "id": "bp-easpread-pets-loop",
       "note": "docs/169: hitch-easpread-pets-loop, 10 firings per arm in one load. Read: hitch-ab.ts --scenario <tag>; clean night only.",
-      "asi": "game-copy/ts3native.asi.0330",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 98,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -151,9 +151,9 @@
     {
       "id": "bp-easpread-decay-loop",
       "note": "docs/169: hitch-easpread-decay-loop, 10 firings per arm in one load. Read: hitch-ab.ts --scenario <tag>; clean night only.",
-      "asi": "game-copy/ts3native.asi.0330",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 98,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -200,9 +200,9 @@
     {
       "id": "bp-errortrap-loop",
       "note": "docs/169: hitch-errortrap-loop, 10 firings per arm in one load. Read: hitch-ab.ts --scenario <tag>; clean night only.",
-      "asi": "game-copy/ts3native.asi.0330",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 98,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,

@@ -4,9 +4,9 @@
     {
       "id": "bp-overwatch-ab-loop2",
       "note": "Overwatch nightly cleanup A/B in one load, repro bp-overwatch-ab-loop2 (loop: arm + fire, ABBA, until 10 firings per arm, loop cap 20 min; the window ends there). Row keeps \"stopped at N events after M min\". Read: node tools/harness/hitch-ab.ts --scenario <tag> (rows reflect_call off / reflect_call on). Measurement settings of freeze-measure.json.",
-      "asi": "game-copy/ts3native.asi.0331",
+      "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
-      "minCounters": 98,
+      "minCounters": 99,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
