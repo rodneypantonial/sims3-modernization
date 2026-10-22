@@ -4,7 +4,7 @@
 //   node tools/harness/fixes-require.ts    self-check
 import assert from 'node:assert/strict';
 
-export const RULE = /^([a-z0-9_]+)(>=|<=|==|>|<)(-?\d+)$/;
+export const RULE = /^([A-Za-z0-9_.]+)(>=|<=|==|>|<)(-?\d+)$/;
 
 export function parseRequire(s: string): { name: string; op: string; value: number }[] {
   return s.split(',').map(r => {
