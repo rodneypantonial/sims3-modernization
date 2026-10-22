@@ -2884,6 +2884,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
     return true;
 }
 
+#include "apex.cpp"
 #include "savewrite.cpp"
 #include "decompress.cpp"
 #include "alloc.cpp"
@@ -2976,6 +2977,7 @@ static void Run(HMODULE self) {
         Log("SKIP all: host is not TS3W.exe at 0x400000");
     } else {
         InstallXcptLog(ini);
+        ApexDetect(ini);  // docs/148 §7: before every install (stand-downs, crash report line)
         InstallCrashReport(ini, log);
         ApplyGc(ini);
         bool cache = ApplyRouteCache(ini);
@@ -3037,6 +3039,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
         keepLog = ApplyAutShadow(ini) || keepLog;  // docs/122 part 1: guard thunks after every other table owner (routesnap)
+        ApexStartLate();  // zzApexRadiance.asi loads after us (its lines reach the log only while it stays open)
     }
     Log("done");
     if (!keepLog && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }
