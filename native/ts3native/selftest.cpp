@@ -538,6 +538,131 @@ static void TestLocoWindow() {
     memset(&k.g0wReady, 0, sizeof(LONG) * 16);
 }
 
+// --- H2 threaded (docs/149): fake passes that take the real routing lock through LockAcquireHook, jobs queued inside and
+// between passes, real worker. Mode 1: no job starts inside a pass (except one running at entry), none lost or starved, no
+// deadlock; Mode 0 shows the check can fail (starts land inside) ---
+static volatile LONG g_tpIn, g_tpEntryHandle, g_tpViolations, g_tpStarts;
+static volatile LONG g_tpQueueInPass;
+static DWORD g_tpOut[4];  // handles started and not yet collected (0 = free)
+static DWORD g_tpNext;
+static u8* __cdecl TpIc(u8* out, DWORD handle) {  // worker: the job's start, then hold the lock a while (ServeAsync holds it)
+    InterlockedIncrement(&g_tpStarts);
+    if (g_tpIn && (LONG)handle != g_tpEntryHandle) InterlockedIncrement(&g_tpViolations);
+    return FakeIc(out, handle);
+}
+static int TpQueue() {  // owner thread only (START is the sim's)
+    for (int i = 0; i < 4; i++)
+        if (!g_tpOut[i]) {
+            const DWORD h = 0x26000000 + ++g_tpNext;
+            if (!Start(h)) return 0;
+            g_tpOut[i] = h;
+            return 1;
+        }
+    return 0;
+}
+static void TpCollect(bool wait) {
+    u8 out[0x48];
+    for (int i = 0; i < 4; i++)
+        if (g_tpOut[i] && (wait || Ready(g_tpOut[i]))) {
+            if (wait) WaitReady(g_tpOut[i]);
+            assert(IcPlanHook(out, g_tpOut[i]) == out && *(DWORD*)(out + 0x40) == g_workerTid && *(DWORD*)(out + 4) == g_tpOut[i]);
+            g_tpOut[i] = 0;
+        }
+}
+static void __fastcall TpPass(void*, void*, float) {
+    g_tpEntryHandle = g_async.state == A_RUNNING ? (LONG)g_async.handle : -1;  // after the thunk raised the window (Dekker)
+    InterlockedExchange(&g_tpIn, 1);
+    if (g_tpQueueInPass) TpQueue();
+    static const DWORD inf = 0xFFFFFFFF;
+    for (int i = 0; i < 3; i++) {  // three +0x918 takers per pass (steering, avoidance, footprint), a little work under it
+        assert(LockAcquireHook(g_rgLock, NULL, &inf) >= 1);
+        LARGE_INTEGER t0, t;
+        QueryPerformanceCounter(&t0);
+        do QueryPerformanceCounter(&t); while (t.QuadPart - t0.QuadPart < g_qpf.QuadPart / 5000);  // ~200 us
+        LONG* depth = (LONG*)((u8*)g_rgLock + 0x20);  // the game lock's recursion count (the fake lock keeps none): last release
+        *depth = 1;                                   // clears rgOwnerTid, else M1 refuses the sim's next START (why 5)
+        LockReleaseHook(g_rgLock, NULL);
+        *depth = 0;
+    }
+    InterlockedExchange(&g_tpIn, 0);
+}
+static LONG TpRun(LONG mode, int passes) {
+    Ts3nCounters& k = ts3native_counters;
+    k.g0wMode = mode;
+    g_tpViolations = 0;
+    const DWORD t0 = GetTickCount();
+    for (int p = 0; p < passes; p++) {
+        g_tpQueueInPass = p % 2 == 0;
+        CallThunk((void*)0x55, 1.0f);  // the game's convention (TpPassChecked feeds CallThunk's esp/argument check)
+        if (p % 3 == 0) TpQueue();     // between passes too
+        TpCollect(false);
+        Sleep(p % 4 == 0 ? 1 : 0);
+        assert(GetTickCount() - t0 < 20000);  // a deadlock ends the test here, not in a hang
+    }
+    TpCollect(true);
+    assert(GetTickCount() - t0 < 20000 && !AsyncBusy());
+    return g_tpViolations;
+}
+static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
+    g_lpSelf = self;
+    g_lpDt = dt;
+    TpPass(self, edx, dt);
+}
+static void TestH2Threaded() {
+    static_assert(offsetof(Ts3nCounters, h2Released) == 0x364C && offsetof(Ts3nCounters, h2PassLockN) == 0x3650 &&
+                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 3481 * 4, "v85 layout after v84 (docs/registry.md)");
+    Ts3nCounters& k = ts3native_counters;
+    const LONG wd0 = k.watchdogs;
+    QueryPerformanceFrequency(&g_qpf);
+    IcPlanFn icSaved = g_icPlanOrig;
+    g_icPlanOrig = TpIc;
+    g_g0wOrig = TpPassChecked;
+    k.g0wReady = 1;
+    memset(&k.h2Released, 0, sizeof(LONG) * 6);  // TestLocoWindow's held starts released at pass end
+    g_icSleepMs = 2;  // the job holds +0x918 ~2 ms (ServeAsync's whole-job hold)
+    // Mode 1: the window holds every start that is not already running at entry
+    LONG started = g_tpStarts;
+    assert(TpRun(1, 300) == 0);
+    // g0wJobStartInPass is exact (v84 inPass order): 0 here, as the independent TpIc check
+    assert(g_tpStarts - started > 50 && k.g0wJobStartInPass == 0 && k.g0wWatchdog == 0 && k.g0wDrop[0] == 0 && k.g0wDrop[1] == 0);
+    assert(k.h2Released == k.g0wJobsHeld && k.h2ReleaseMaxUs > 0 && k.h2ReleaseMaxUs < 100000);  // no held job lost, each soon after
+    assert(k.g0wJobsHeld > 0 && k.h2Released > 0 && k.h2Released <= k.g0wJobsHeld && k.g0wHoldUs > 0 && k.g0wHoldMaxUs < 250000);
+    assert(k.h2PassLockN[0] > 0 && k.h2PassLockUs[0] > 0);  // jobs running at entry: the pass waits out their hold
+    const LONG held = k.g0wJobsHeld, rel = k.h2Released, lockN = k.h2PassLockN[0] + k.h2PassLockN[1];
+    // Mode 0 (the off side of --ab h2): nothing held, starts land inside the pass, the same checker sees them
+    started = g_tpStarts;
+    assert(TpRun(0, 300) > 0);
+    assert(g_tpStarts - started > 50 && k.g0wJobStartInPass > 0 && k.g0wJobsHeld == held && k.h2Released == rel);
+    assert(k.h2PassLockN[0] + k.h2PassLockN[1] > lockN);  // counted in both modes
+    // a wait with no job at all inside the pass: another thread holds +0x918, nothing queued -> counted as "none running"
+    k.g0wMode = 1;
+    static volatile LONG s_held;
+    struct Holder {
+        static DWORD WINAPI Run(void*) {
+            EnterCriticalSection((CRITICAL_SECTION*)g_rgLock);
+            InterlockedExchange(&s_held, 1);
+            Sleep(40);
+            LeaveCriticalSection((CRITICAL_SECTION*)g_rgLock);
+            return 0;
+        }
+    };
+    HANDLE th = CreateThread(NULL, 0, Holder::Run, NULL, 0, NULL);
+    while (!s_held) Sleep(0);
+    const LONG none = k.h2PassLockN[1], noneUs = k.h2PassLockUs[1];
+    g_tpQueueInPass = 0;
+    CallThunk((void*)0x55, 1.0f);
+    WaitForSingleObject(th, INFINITE);
+    CloseHandle(th);
+    assert(k.h2PassLockN[1] == none + 1 && k.h2PassLockUs[1] - noneUs >= 20000);
+    // nothing left
+    assert(!AsyncBusy() && g_rgOffSimOpen == 0 && g_g0Win == 0 && g_g0wIn == 0 && t_g0wDepth == 0 && k.watchdogs == wd0);
+    g_icSleepMs = 0;
+    g_icPlanOrig = icSaved;
+    g_g0wOrig = (LocoUpdateFn)(uintptr_t)LOCO_UPDATE;
+    memset(&k.g0wReady, 0, sizeof(LONG) * 16);
+    memset(&k.h2Released, 0, sizeof(LONG) * 6);
+}
+
 // --- A10 (a10.cpp, docs/87 §5-§6): Replan-family jobs through the real worker, M1 world and gate (TestRouteAsync's setup) ---
 // fake originals: FakeIc's result plus the kind at +0x3C and the point at +0x10 (kinds 2-3)
 static u8* __cdecl ArFakeReplan(u8* out, DWORD h) { FakeIc(out, h); out[0x3C] = 1; return out; }
@@ -991,7 +1116,7 @@ static void TestFallback() {
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {
         static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
-                          sizeof(Ts3nCounters) == 3475 * 4, "counters v84 layout after v83 (docs/registry.md)");
+                          sizeof(Ts3nCounters) == 3481 * 4, "counters v84 layout after v83 (docs/registry.md)");
         const PlanLockedFn planSave = g_planOrig;
         const LONG readySave = k.budgetReady;
         g_planOrig = FbSlowSearch;
@@ -1293,6 +1418,7 @@ static void TestRouteAsync() {
     TestFallback();    // docs/134 on the same setup
     TestA10();         // A10 on the same setup
     TestLocoWindow();  // H2 on the same async setup (real worker, M1 world, gate enforced)
+    TestH2Threaded();  // docs/149: threaded passes on the real lock
     ts3native_counters.rgEnforce = 0;
     ts3native_counters.rgOwnerTid = 0;
     ts3native_counters.rgAcquires = 0;  // the worker took m1Lock as the learned lock
@@ -4160,7 +4286,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 3475 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 3481 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4405,7 +4531,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 3475 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3481 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -6295,7 +6421,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3475 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3481 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -10477,10 +10603,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3475 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3481 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3475 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3481 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -10490,7 +10616,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 84);
+    assert(k.version == 85);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
