@@ -41,7 +41,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "route-gate-crowd-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "noSamplers": true
@@ -50,7 +50,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "bp-rcr-save-write",
@@ -92,7 +92,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 6,
+          "minutes": 14,
           "repro": "save-write-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "noSamplers": true
@@ -101,7 +101,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "bp-rcr-alloc-churn",
@@ -143,7 +143,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "alloc-churn-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "noSamplers": true
@@ -152,7 +152,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "bp-rcr-unseen-crowd",
@@ -194,7 +194,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "unseen-crowd-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "fixesRequire": "unseen_env_skipped>=1,unseen_motive_skipped>=1,unseen_broadcast_skipped>=1,unseen_motive_critical<=0",
@@ -204,7 +204,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "ip-rcr-route-legs",
@@ -297,7 +297,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "winter-pond-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "noEnv": true,
@@ -307,7 +307,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "bp-rcr-pet-guard",
@@ -349,7 +349,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "pet-guard-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "noSamplers": true
@@ -358,7 +358,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "bp-rcr-object-churn",
@@ -400,7 +400,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "object-churn-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "noSamplers": true
@@ -409,7 +409,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "bp-rcr-diner-crowd",
@@ -451,7 +451,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "diner-crowd-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "noSamplers": true
@@ -460,7 +460,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "bp-rcr-candidate-loops",
@@ -501,7 +501,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "candidate-loops-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "fixesRequire": "farthest_calls>=1,indoorcap_calls>=1",
@@ -511,7 +511,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     },
     {
       "id": "bp-rcr-replan-buildbuy",
@@ -552,7 +552,7 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 14,
           "repro": "replan-buildbuy-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "fixesRequire": "replanspread_exceptions<=0,replanspread_held>=1",
@@ -562,7 +562,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 26
     }
   ]
 }
