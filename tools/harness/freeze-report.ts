@@ -25,7 +25,22 @@ export const FREEZE_MS = [100, 300, 500, 1000, 2000], FRAME_MS = [50, 100, 300];
 
 type R = Record<string, any>;
 export type Freeze = { t0: number; t1: number; gapMs: number; prevGapMs: number; n: number; iters: number };
-export type Frame = { epoch: number; q: number; ms: number; fg: number };
+// st: exclusive main-loop stage ms (frameStages); cons: consume counters; both absent before docs/167's frame-times.js
+export type Frame = { epoch: number; q: number; ms: number; fg: number; st?: Record<string, number>; cons?: { n: number; tryFail: number; notReady: number; drains: number; msgs: number } };
+
+// Main-loop stages of frames.csv (frame-times.js, docs/167). Exclusive: services and capture lose their nested consume and
+// render callback. An unhooked stage (`na`) is left out; its time sits in other.
+export const STAGES = ['load state', 'idle sleep', 'services', 'consume', 'video capture', 'render callback', 'begin frame', 'draw', 'present',
+  'after present (S3SS limiter, SleepEx)', 'end-frame job wait', 'other'];
+export function frameStages(x: R): Pick<Frame, 'st' | 'cons'> {
+  if (!('svcMs' in x)) return {};
+  const v = (k: string) => Number.isFinite(x[k]) ? x[k] as number : NaN, z = (k: string) => Number.isFinite(x[k]) ? x[k] as number : 0;
+  const raw = [v('loadMs'), v('idleMs'), v('svcMs') - z('consumeMs'), v('consumeMs'), v('captureMs') - z('rcbMs'), v('rcbMs'), v('beginMs'), v('drawMs'),
+    v('presentMs'), v('postMs'), v('endMs'), v('otherMs')];
+  const st: Record<string, number> = {}; raw.forEach((ms, i) => { if (Number.isFinite(ms)) st[STAGES[i]] = Math.max(0, ms); });
+  return { st, cons: Number.isFinite(x.consumes) ? { n: x.consumes, tryFail: z('tryFail'), notReady: z('notReady'), drains: z('drains'), msgs: z('msgs') } : undefined };
+}
+export const leadStage = (st: Record<string, number>) => Object.entries(st).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
 export type Run = { tag: string; secs: number; rows: R[]; hitches: R[]; freezes: Freeze[]; frames: Frame[]; nlog: { t: number; line: string }[]; managed: string[][]; ctx?: RunCtx };
 
 // nearest-rank percentile when only the values >= LOG_MS are known: null = below LOG_MS
@@ -89,6 +104,17 @@ export function analyze(r: Run, minMs = 300) {
     return { f, main, longestIterMs: main?.wallMs ?? 0, cls: c ? c.cls : `no iteration >= ${LOG_MS} ms (publish skipped)`, lead: c?.lead ?? '', wait: c?.wait ?? '', plans: c?.plans ?? '', tasks: c?.tasks ?? '', topTask: c?.topTask ?? '',
       plan, managed: [...cats].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '' };
   });
+  // slow presented frames by main-loop stage (docs/167): real frames only (the same exclusion as the frame stats above)
+  const staged = frames.filter(f => f.st), slow100 = staged.filter(f => f.ms >= 100);
+  const stages = staged.length ? {
+    n: staged.length, slowN: slow100.length,
+    rows: STAGES.map(s => ({ stage: s, lead: Object.fromEntries(FRAME_MS.map(m => [m, staged.filter(f => f.ms > m && leadStage(f.st!)[0] === s).length])),
+      ms100: slow100.reduce((t, f) => t + (f.st![s] ?? 0), 0), p50: nearest(staged.flatMap(f => s in f.st! ? [f.st![s]] : []), 0.5) }))
+      .filter(r => Number.isFinite(r.p50)),
+    ms100: slow100.reduce((t, f) => t + f.ms, 0),
+    tryFail: slow100.filter(f => f.cons?.tryFail).length, notReady: slow100.filter(f => f.cons?.notReady).length, noConsume: slow100.filter(f => f.cons && !f.cons.n).length,
+    worst: [...slow100].sort((a, b) => b.ms - a.ms).map(f => ({ f, lead: leadStage(f.st!), next: Object.entries(f.st!).sort((a, b) => b[1] - a[1]).slice(1, 3) })),
+  } : null;
   const big = detail.filter(d => d.f.gapMs >= minMs);
   const causes = new Map<string, typeof big>(); for (const d of big) causes.set(d.cls, [...(causes.get(d.cls) ?? []), d]);
   const over100 = detail.filter(d => d.f.gapMs >= 100);
@@ -96,7 +122,7 @@ export function analyze(r: Run, minMs = 300) {
     tag: r.tag, t0, mins, minMs, excl, frameExcl, invalid: ctx.invalid, foreground: ctx.foreground, freezes: per10(gaps, mins, FREEZE_MS), hasPub, pubs, iters,
     gap: { p99: hasPub ? tailPct(gaps, pubs, 0.99) : NaN, p999: hasPub ? tailPct(gaps, pubs, 0.999) : NaN, max: gaps.length ? Math.max(...gaps) : 0 },
     frames: { n: frames.length, fps: fms.length ? fms.length / (fms.reduce((a, b) => a + b, 0) / 1000) : 0, p99: nearest(fms, 0.99), p999: nearest(fms, 0.999), max: fms.length ? Math.max(...fms) : NaN,
-      over: per10(fms, mins, FRAME_MS, true), focused: frames.length ? frames.filter(f => f.fg).length / frames.length : 0 },
+      over: per10(fms, mins, FRAME_MS, true), focused: frames.length ? frames.filter(f => f.fg).length / frames.length : 0 }, stages,
     // gap vs iteration (docs/162 §2): how much longer the screen holds than the longest sim iteration inside
     vsIter: { n: over100.length, extraP50: nearest(over100.map(d => d.f.gapMs - d.longestIterMs), 0.5), extraP90: nearest(over100.map(d => d.f.gapMs - d.longestIterMs), 0.9),
       noLongIter: over100.filter(d => !d.main).length, multiIter: over100.filter(d => d.f.iters >= 2).length, prevGapP50: nearest(fz.map(f => f.prevGapMs), 0.5) },
@@ -126,6 +152,16 @@ export function report(a: ReturnType<typeof analyze>, topN = 10) {
   for (const c of a.causes) L.push(`| ${c.cls} | ${c.n} | ${Math.round(c.ms)} | ${Math.round(c.med)} | ${Math.round(c.max)} | ${c.lead} | ${c.wait} | ${c.reason} | ${c.task} | ${c.managed} |`);
   L.push('', `### Worst ${topN}`, '', '| s | gap ms | iterations | longest iteration ms | cause | lead | wait | plans (n/ms) | sync plan | slowest script runs (ms) | managed |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const d of a.worst.slice(0, topN)) L.push(`| ${Math.round((d.f.t1 - a.t0) / 1000)} | ${Math.round(d.f.gapMs)} | ${d.f.iters + 1} | ${Math.round(d.longestIterMs)} | ${d.cls} | ${d.lead} | ${d.wait} | ${d.plans} | ${d.plan ? `${d.plan.ms} ms ${d.plan.reason} ${d.plan.ic} ${d.plan.stack}` : ''} | ${d.tasks} | ${d.managed} |`);
+  L.push('', '### Slow frames by stage (main loop, docs/167)', '');
+  const S = a.stages;
+  if (!S) L.push(a.frames.n ? 'No stage columns in frames.csv (frame-times.js older than docs/167).' : 'No frames.csv.');
+  else {
+    L.push(`Real frames with stages: ${S.n}; frames >= 100 ms: ${S.slowN} (${Math.round(S.ms100)} ms); of these consume skipped (TryEnter failed or +0xF8) in ${S.tryFail}, no ready sim frame in ${S.notReady}, no consume call in ${S.noConsume}`, '');
+    L.push(`| Stage (exclusive) | ${FRAME_MS.map(m => `lead in frames > ${m} ms`).join(' | ')} | ms in frames >= 100 ms (share) | median per frame ms |`, `|---|${FRAME_MS.map(() => '---|').join('')}---|---|`);
+    for (const r of S.rows) L.push(`| ${r.stage} | ${FRAME_MS.map(m => r.lead[m]).join(' | ')} | ${Math.round(r.ms100)} (${S.ms100 ? Math.round(100 * r.ms100 / S.ms100) : 0}%) | ${r.p50.toFixed(2)} |`);
+    L.push('', `### Slow frames (>= 100 ms), worst ${topN}`, '', '| s | frame ms | lead stage | lead ms | next stages ms | consume n / tryFail / notReady / msgs | fg |', '|---|---|---|---|---|---|---|');
+    for (const w of S.worst.slice(0, topN)) L.push(`| ${Math.round((w.f.q - a.t0) / 1000)} | ${Math.round(w.f.ms)} | ${w.lead[0]} | ${Math.round(w.lead[1])} | ${w.next.map(([k, x]) => `${k} ${Math.round(x)}`).join('; ')} | ${w.f.cons ? `${w.f.cons.n} / ${w.f.cons.tryFail} / ${w.f.cons.notReady} / ${w.f.cons.msgs}` : '-'} | ${w.f.fg} |`);
+  }
   return L.join('\n');
 }
 
@@ -139,7 +175,7 @@ export function load(tag: string): Run {
   const f = readdirSync(PROFILE).find(n => n.startsWith(`${tag}-`) && /^\d+-freezes\.jsonl$/.test(n.slice(tag.length + 1)));
   if (!f) throw new Error(`no ${tag}-<secs>-freezes.jsonl in ${PROFILE} (profiler older than docs/162, or set TS3_REPO from a worktree)`);
   const base = join(PROFILE, f.replace(/-freezes\.jsonl$/, '')), secs = Number(/-(\d+)-freezes/.exec(f)![1]), rows = csv(`${base}-seconds.csv`);
-  const frames = csv(`${base}-frames.csv`).map(x => ({ epoch: x.epochMs, q: x.qpcMs, ms: x.frameMs, fg: x.fg })).filter(x => Number.isFinite(x.q) && Number.isFinite(x.ms));
+  const frames = csv(`${base}-frames.csv`).map(x => ({ epoch: x.epochMs, q: x.qpcMs, ms: x.frameMs, fg: x.fg, ...frameStages(x) })).filter(x => Number.isFinite(x.q) && Number.isFinite(x.ms));
   // the frame log stamps epoch and QPC in one call: the exact clock offset for the harness windows
   const ctx = runContext(tag, rows, secs, frames.length ? nearest(frames.map(x => x.epoch - x.q), 0.5) : NaN);
   return { tag, secs, rows, hitches: jsonl(`${base}-hitches.jsonl`), freezes: jsonl(`${base}-freezes.jsonl`), frames, ctx,
@@ -186,6 +222,25 @@ function selfCheck() {
   assert.equal(a.causes[0].task, 'ScriptProxy>Sims3.Gameplay.Actors.Sim (1)'); // task attribution (docs/166)
   const txt = report(a);
   assert.match(txt, /p99 < 50 \/ p99\.9 < 50 \/ max 450 ms/); assert.match(txt, /\| route search \| 1 \| 450 \|/); assert.match(txt, /\| ScriptProxy>Sims3\.Gameplay\.Actors\.Sim 395 \(yield A\.DoRoute\) \|/);
+  assert.equal(a.stages, null); assert.match(txt, /No stage columns in frames\.csv/);
+  // main-loop stages (docs/167): csv rows as frame-times.js writes them; `na` reads as NaN (unhooked: left out). A 500 ms frame
+  // in the first minute is excluded; the 350 ms frame is led by the end-frame wait, the 120 ms one by services (100 - its
+  // nested 10 ms consume) with TryEnter failed and endMs unhooked
+  const row = (o: R) => frameStages({ loadMs: 0, idleMs: 0, svcMs: 0, consumeMs: 0, captureMs: 0, rcbMs: 0, beginMs: 0, drawMs: 0, presentMs: 0, postMs: 0, endMs: 0, otherMs: 0,
+    consumes: 1, tryFail: 0, notReady: 0, drains: 1, msgs: 4, ...o });
+  assert.deepEqual(frameStages({ frameMs: 16 }), {}); assert.equal(Object.keys(row({ endMs: NaN }).st!).includes('end-frame job wait'), false);
+  const sf: Frame[] = [{ epoch: 1_030_000, q: 30_000, ms: 500, fg: 1, ...row({ endMs: 500 }) },
+    ...Array.from({ length: 6000 }, (_, i) => ({ epoch: 1_061_000 + i * 16, q: 61_000 + i * 16, ms: 16, fg: 1, ...row({ drawMs: 10, presentMs: 6 }) })),
+    { epoch: 1_160_000, q: 160_000, ms: 350, fg: 1, ...row({ svcMs: 20, consumeMs: 5, endMs: 300, presentMs: 5, otherMs: 25, msgs: 40 }) },
+    { epoch: 1_158_000, q: 158_000, ms: 120, fg: 1, ...row({ svcMs: 100, consumeMs: 10, otherMs: 10, endMs: NaN, tryFail: 1, drains: 0, msgs: 0 }) }];
+  const st = analyze({ ...run, frames: sf }, 300).stages!;
+  assert.equal(st.n, 6002); assert.equal(st.slowN, 2);
+  const lead = (s: string) => st.rows.find(r => r.stage === s)!.lead;
+  assert.deepEqual(lead('end-frame job wait'), { 50: 1, 100: 1, 300: 1 }); assert.deepEqual(lead('services'), { 50: 1, 100: 1, 300: 0 }); assert.deepEqual(lead('draw'), { 50: 0, 100: 0, 300: 0 });
+  assert.equal(st.rows.find(r => r.stage === 'services')!.ms100, 105); assert.equal(st.tryFail, 1);
+  assert.deepEqual(st.worst.map(w => [w.f.ms, w.lead[0]]), [[350, 'end-frame job wait'], [120, 'services']]);
+  const stx = report(analyze({ ...run, frames: sf }, 300));
+  assert.match(stx, /\| end-frame job wait \| 1 \| 1 \| 1 \| 300 \(64%\) \| 0\.00 \|/); assert.match(stx, /\| 157 \| 120 \| services \| 90 \| consume 10; other 10 \| 1 \/ 1 \/ 0 \/ 0 \| 1 \|/);
   console.log('freeze-report self-check ok');
 }
 

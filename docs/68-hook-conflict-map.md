@@ -198,7 +198,7 @@ Read-only literals in the same sources (no write): `0xF42400` is a size limit, n
 
 **ts3fixes** (managed): no `TS3W.exe` code writes. Its patch host swaps 40-byte `MonoMethod` headers in the heap (docs/04 F8, docs/17 §8.3) and talks to ts3native through `Route_GetOption` (`0x74D040`, owned by ts3native) [verified `RouteBackoff.cs`, docs/17]. The only shared surface with another plugin is MonoPatcher's `GenerateCode` hook, which also changes what a method compiles to (§4 row 12).
 
-**Probe** (test harness only, Frida, attaches at run time): `--taskstall` detours `0xD7FC60` and refuses when S3PP's profiler already owns it (PLAN.md "Harness gotchas") [verified note].
+**Probe** (test harness only, Frida, attaches at run time): `--taskstall` detours `0xD7FC60` and refuses when S3PP's profiler already owns it (PLAN.md "Harness gotchas") [verified note]. `tools/harness/frame-times.js` (docs/167) attaches to `0xEC9F00` and the main-loop stage entries `0xEC6C30`, `0x5887A0`, `0x588E00`, `0x693780`, `0x9DE140`, `0xECA030`, `0x6EBB70`, `0x611760`, `0x6E8810`, `0x593440`, `0x5937B0`; each stage is skipped and logged when its prologue differs (`0x693780` = `[Verify]` `fdbConsume`).
 
 ---
 
