@@ -391,10 +391,12 @@ const mainSample = async (t: number) => {
   } catch { /* sample lost */ }
 };
 // --repro with --mainstack: main-thread stacks only (they never suspend the sim thread), the whole window, so the repro steps are covered
-const mainOnly = !!(values.repro && values.mainstack && !abNames.length && !values.taskstall);
+// also with --no-samplers: main-thread stacks for the whole window (frame-cause runs; the main thread is suspended per sample, so
+// such a run gives causes, not frame rates)
+const mainOnly = !!((values.repro || values['no-samplers']) && values.mainstack && !abNames.length && !values.taskstall);
 if (values.mainstack) writeFileSync(`${pre}-mainstack.jsonl`, '');
 const mainOnlyRun = mainOnly ? (async () => {
-  console.log(`${stamp()} mainstack only (repro mode): ${secs - 15} s`);
+  console.log(`${stamp()} mainstack only (${values.repro ? 'repro' : 'no-samplers'} mode): ${secs - 15} s`);
   for (const end = at(secs - 15); Date.now() < end;) { const t = Date.now(); await mainSample(t); await sleep(Math.max(0, 200 - (Date.now() - t))); }
 })() : Promise.resolve();
 await waitUntil(at(60));
