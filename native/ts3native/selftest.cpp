@@ -610,7 +610,7 @@ static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
 }
 static void TestH2Threaded() {
     static_assert(offsetof(Ts3nCounters, h2Released) == 0x364C && offsetof(Ts3nCounters, h2PassLockN) == 0x3650 &&
-                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 3627 * 4, "v85 layout after v84 (docs/registry.md)");
+                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 3641 * 4, "v85 layout after v84 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     QueryPerformanceFrequency(&g_qpf);
@@ -1138,7 +1138,7 @@ static void TestFallback() {
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {
         static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
-                          sizeof(Ts3nCounters) == 3627 * 4, "counters v84 layout after v83 (docs/registry.md)");
+                          sizeof(Ts3nCounters) == 3641 * 4, "counters v84 layout after v83 (docs/registry.md)");
         const PlanLockedFn planSave = g_planOrig;
         const LONG readySave = k.budgetReady;
         g_planOrig = FbSlowSearch;
@@ -4322,7 +4322,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 3627 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 3641 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4528,6 +4528,253 @@ static void TestFootprintDefer() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- design U phase 2 (docs/89 §12, counters v94): ObjectFootprintFromTool 0x8334A0 / UpdateObjectLot 0x82D280 into D's queue,
+// flushed before the private-footprint ICs. log: FromTool 'F'/'G'/'H' (lower case = world +0x978 was 0 at the apply), lot
+// 'L'/'M'/'N', private remove 'X'/'Y'/'Z', private add 'U'/'V'/'W', U and D as above ---
+static u8* g_f2World;
+static void __fastcall FakeFt(void* world, void*, void* obj) {
+    assert(world == g_f2World);
+    g_xLog[g_xLogN++ & 63] = (char)((((u8*)world)[0x978] ? 'F' : 'f') + XIdx(obj));
+}
+static void __fastcall FakeUol(void*, void*, void* obj) { g_xLog[g_xLogN++ & 63] = (char)('L' + XIdx(obj)); }
+static u8 __fastcall FakePfRemove(void*, void*, void* obj, DWORD flag) {
+    assert(flag == 1);
+    g_xLog[g_xLogN++ & 63] = (char)('X' + XIdx(obj));
+    return 1;
+}
+static u8 __fastcall FakePfAdd(void*, void*, void* obj, void* pts, DWORD flag) {
+    assert(pts && flag == 0);
+    g_xLog[g_xLogN++ & 63] = (char)('U' + XIdx(obj));
+    return 1;
+}
+static DWORD WINAPI F2JobEnd(void*) {  // the running job ends a little later (a forced flush waits for it)
+    Sleep(30);
+    g_async.state = A_IDLE;
+    SetEvent(g_asyncDone);
+    return 0;
+}
+
+static void TestFootprintDefer2() {
+    static_assert(offsetof(Ts3nCounters, fp2Mode) == 0x38AC && offsetof(Ts3nCounters, fp2Deferred) == 0x38B4 &&
+                  offsetof(Ts3nCounters, fp2Forced) == 0x38D4 && offsetof(Ts3nCounters, fp2ApplyInJob) == 0x38E0 &&
+                  sizeof(Ts3nCounters) == 3641 * 4, "v94 layout after v89 (without v52, v58, v82, v88, v90-v93)");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
+    memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
+    memset(&k.usfReady, 0, offsetof(Ts3nCounters, usfApplyInJob) + 4 - offsetof(Ts3nCounters, usfReady));
+    memset(&k.fp2Mode, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, fp2Mode));
+    const DWORD me = GetCurrentThreadId();
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = RgTryAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    const HANDLE savedDone = g_asyncDone, savedInv = g_invReady;
+    g_asyncDone = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_invReady = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_discAddOrig = XAdd;
+    g_discRemoveOrig = XRemove;
+    g_usfOrig = FakeUsf;
+    g_usfShould = FakeUsfShould;
+    g_ftOrig = FakeFt;
+    g_uolOrig = FakeUol;
+    g_pfRemove = FakePfRemove;
+    g_pfAdd = FakePfAdd;
+    g_objSvc = FakeSvc;
+    g_findRef = XFindRef;
+    g_objRelease = FakeObjRelease;
+    g_lotRemove = XLotRemove;
+    g_keyFind = XKeyFind;
+    static u8 world[0xA00];
+    static u8 planner[0x200];
+    static DWORD buckets[2] = {0, 0x5E5E5E5E};
+    g_f2World = world;
+    world[0x974] = 1;
+    *(u8**)(world + 0x95C) = planner;
+    *(DWORD**)(world + 0x8BC) = buckets;
+    *(DWORD*)(world + 0x8C0) = 1;
+    *(DWORD*)(world + 0x8C4) = 0;
+    g_xKeyHit = false;
+    g_uShould = true;
+    g_rgLock = world + 0x918;
+    for (int i = 0; i < 3; i++) { *(DWORD*)(g_xObj[i] + 8) = 0xA + i; *(DWORD*)(g_xObj[i] + 0xC) = 0; g_xLive[i] = g_xObj[i]; }
+    u8* const A = g_xObj[0], * const B = g_xObj[1], * const C = g_xObj[2];
+    k.discMode = 1;
+    k.discDestroyMode = 1;
+    k.discSweepMode = 1;
+    k.usfMode = 1;
+    k.fp2Mode = 1;
+    g_async.owner = me;
+    g_xLogN = 0;
+    auto log = [](const char* s) { return g_xLogN == (int)strlen(s) && memcmp(g_xLog, s, g_xLogN) == 0; };
+    auto settled = [&]() {  // no lost update: every record queued was applied or dropped
+        return g_discCount == 0 && k.fp2Deferred[0] == k.fp2Applied[0] + k.fp2Dropped[0] &&
+               k.fp2Deferred[1] == k.fp2Applied[1] + k.fp2Dropped[1];
+    };
+
+    // 1. no job: both run at once
+    FtHook(world, NULL, A);
+    UolHook(world, NULL, B);
+    assert(log("fM") && g_discCount == 0 && k.fp2Deferred[0] == 0 && k.fp2Deferred[1] == 0);
+    // 2. a job runs: queued in one FIFO with U and D records, applied in order at the next drain; FromTool's early out runs
+    // at call time; the call-time +0x978 (the caller's bracket) is set for the apply and restored after
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    UsfHook(world, NULL, A, 0, 0, 7);
+    world[0x978] = 1;  // 0x9470B0's bracket around the call
+    FtHook(world, NULL, A);
+    world[0x978] = 0;
+    UolHook(world, NULL, B);
+    DiscRemoveHook(world, NULL, C);
+    g_uShould = false;
+    FtHook(world, NULL, C);  // the early out says no: no record (the original would not take the lock)
+    g_uShould = true;
+    assert(g_xLogN == 0 && g_discCount == 4 && k.fp2Deferred[0] == 1 && k.fp2Deferred[1] == 1);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(log("pFMc") && world[0x978] == 0 && settled() && k.fp2Applied[0] == 1 && k.fp2Applied[1] == 1 && k.rgOwnerTid == 0);
+    // 3. order per object: with A's record queued, A's later FromTool / lot / U calls queue even with no job and in mode 0;
+    // an object with nothing queued runs at once
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    UolHook(world, NULL, A);
+    g_async.state = A_IDLE;
+    k.fp2Mode = 0;
+    FtHook(world, NULL, A);
+    k.fp2Mode = 1;
+    UsfHook(world, NULL, A, 1, 0, 7);
+    UolHook(world, NULL, A);
+    FtHook(world, NULL, B);
+    assert(log("g") && g_discCount == 4);
+    DiscPoll();
+    assert(log("gLfPL") && settled());
+    // a U record right before a phase 2 record of the object is not collapsed into it (it is not a U record)
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    UsfHook(world, NULL, A, 1, 0, 7);
+    FtHook(world, NULL, A);
+    UsfHook(world, NULL, A, 0, 0, 7);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(log("Pfp") && settled());
+    // 4. duplicates: the same call right behind is dropped; another bracket byte, another kind or a record between is not
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    FtHook(world, NULL, A);
+    FtHook(world, NULL, A);  // dup
+    world[0x978] = 1;
+    FtHook(world, NULL, A);  // other bracket: kept
+    world[0x978] = 0;
+    UolHook(world, NULL, A);
+    UolHook(world, NULL, A);  // dup
+    UolHook(world, NULL, B);
+    UolHook(world, NULL, A);  // B between does not count: A's newest record is the same call
+    assert(k.fp2Dup == 3 && g_discCount == 4);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(log("fFLM") && settled());
+    // 5. pass-through: +0x918 owned, job callback, another world, the world's batch mode (FromTool only)
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    k.rgOwnerTid = (LONG)me;
+    FtHook(world, NULL, A);
+    k.rgOwnerTid = 0;
+    g_inInvoke = 1;
+    UolHook(world, NULL, A);
+    g_inInvoke = 0;
+    static u8 world2[0xA00];
+    world2[0x974] = 1;
+    g_f2World = world2;
+    FtHook(world2, NULL, A);
+    g_f2World = world;
+    world[0x97E] = 1, world[0x976] = 1;
+    FtHook(world, NULL, B);  // batch mode: the bracket byte decides the early outs inside, so today's call
+    UolHook(world, NULL, B);  // the lot update does not read it: queued
+    world[0x97E] = 0, world[0x976] = 0;
+    assert(log("fLfg") && k.fp2Pass == 4 && g_discCount == 1);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(log("fLfgM") && settled());
+    // 6. flush before a reader: a private-footprint IC call for an object with records drains the queue first, waiting for
+    // the running job; for an object with nothing queued, or with +0x918 owned, it only runs the call
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    FtHook(world, NULL, A);
+    UsfHook(world, NULL, B, 1, 0, 7);
+    assert(PfRemoveSite(world, NULL, C, 1) == 1 && log("Z") && g_discCount == 2 && k.fp2Forced == 0);
+    k.rgOwnerTid = (LONG)me;
+    assert(PfRemoveSite(world, NULL, A, 1) == 1 && log("ZX") && g_discCount == 2);
+    k.rgOwnerTid = 0;
+    const LONG forced0 = k.discForced;
+    CloseHandle(CreateThread(NULL, 0, F2JobEnd, NULL, 0, NULL));
+    assert(PfRemoveSite(world, NULL, A, 1) == 1);
+    assert(log("ZXfQX") && settled() && k.fp2Forced == 1 && k.discForced == forced0 + 1 && g_async.state == A_IDLE);
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    UolHook(world, NULL, B);
+    g_async.state = A_IDLE;
+    __declspec(align(16)) float pts[3][4] = {{1.5f}, {2}, {3}};
+    assert(PfAddSite(world, NULL, B, pts, 0) == 1 && log("MV") && settled() && k.fp2Forced == 2);
+    // 7. destroy while queued (D-X): the object's phase 2 records applied in order before it, others kept
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    FtHook(world, NULL, A);
+    UolHook(world, NULL, B);
+    UolHook(world, NULL, A);
+    g_async.state = A_IDLE;
+    DiscOnDestroy(0xA, 0, true);
+    assert(log("fL") && g_discCount == 1 && k.rgOwnerTid == 0);
+    DiscPoll();
+    assert(log("fLM") && settled());
+    // 8. gone or reused at apply: dropped and counted
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    FtHook(world, NULL, A);
+    UolHook(world, NULL, B);
+    g_xLive[0] = NULL, g_xLive[1] = A;
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(g_xLogN == 0 && k.fp2Dropped[0] == 1 && k.fp2Dropped[1] == 1 && settled());
+    for (int i = 0; i < 3; i++) g_xLive[i] = g_xObj[i];
+    // 9. queue full: drained (no Add queued) then the call, counted as forced; with an Add queued the call runs now
+    g_async.state = A_RUNNING;
+    for (int i = 0; i < kDiscCap; i++) (i & 1 ? UolHook : FtHook)(world, NULL, B);
+    assert(g_discCount == kDiscCap);
+    g_async.state = A_IDLE;
+    g_xLogN = 0;
+    const LONG forced1 = k.fp2Forced;
+    FtHook(world, NULL, B);
+    assert(g_xLogN == kDiscCap + 1 && g_discCount == 0 && k.fp2Forced == forced1 + 1 && settled());
+    g_async.state = A_RUNNING;
+    u8* vec[3] = {(u8*)pts, (u8*)pts + 48, (u8*)pts + 48};
+    DiscAddHook(world, NULL, A, vec, 0, 0, 0);
+    for (int i = 1; i < kDiscCap; i++) (i & 1 ? UolHook : FtHook)(world, NULL, B);
+    g_xLogN = 0;
+    FtHook(world, NULL, B);  // B's newest record is a lot update: not a duplicate
+    assert(log("g") && k.fp2FullPass == 1 && g_discCount == kDiscCap);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(g_xLogN == kDiscCap + 1 && settled());
+    // tripwires
+    assert(k.fp2ApplyInJob == 0 && k.fp2AgeMaxMs < 300 && k.usfApplyInJob == 0);
+
+    g_async.owner = 0;
+    g_async.state = A_IDLE;
+    g_rgLock = NULL;
+    k.discMode = 0;
+    k.usfMode = 0;
+    k.fp2Mode = 0;
+    k.rgOwnerTid = 0;
+    k.rgAcquires = 0;
+    g_lockOrig = savedLock;
+    g_pfRemove = (PfRemoveFn)(uintptr_t)PFR_FN;
+    g_pfAdd = (PfAddFn)(uintptr_t)PFA_FN;
+    CloseHandle(g_asyncDone);
+    CloseHandle(g_invReady);
+    g_asyncDone = savedDone;
+    g_invReady = savedInv;
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 // --- design G standalone ([Discourage] DestroyPark, counters v76; p5c.cpp P5cPark / P5cFlush outside a P5c window; docs/88
 // §10): fake objects with the game's layout where the park reads it (count +4). The fake release frees (poisons the canary,
 // logs the order) when the count reaches 0, as 0x7460F0's deleting destructor would; GDestroy is DestroyById's net effect
@@ -4567,7 +4814,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 3627 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3641 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -6457,7 +6704,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3627 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3641 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -10667,10 +10914,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3627 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3641 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3627 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3641 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -10680,7 +10927,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 89);
+    assert(k.version == 94);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -11515,6 +11762,7 @@ int main() {
     TestDiscourage();
     TestDiscourageDX();
     TestFootprintDefer();
+    TestFootprintDefer2();
     TestDestroyPark();
     TestSteerRO();
     TestSteerTrip();

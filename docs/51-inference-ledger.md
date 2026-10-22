@@ -3355,3 +3355,14 @@ Same columns as §3. Sources: capstone on `game-copy/bin/TS3W.exe` (Steam 1.67),
 | I-150-11-5 | 150 §11.1 | `World_GetHeightAt 0xC6A250` (with `FindById` under it) reads no `+0x918`-guarded state; the sim calls it without the lock | caller scan of `0xC6A250` | - | sim callers without `+0x918` | one guarded caller only = re-check | inferred (docs/94 N1-N2) |
 | I-150-11-6 | 150 §11.1 | Pass 16's only global writes are the function-static SSE constants at `0x11CF0B0`-`0x11CF110` (same values from any thread) | disassembly `0x64CB43`-`0x64CBFF` | - | - | - | **verified** |
 | I-150-11-7 | 150 §11.3 | Lending around passes 16-19 lowers the sim's keyed `+0x918` wait by ~2-6 ms/s in BP (lent share ~5-10% of the hold) | night pairs, pair mean | `bp-tailunlock-play-*`, `ip-tailunlock-play-*` | on < off in both orders | < 1 ms/s = keep off | inferred (not run) |
+
+## §NEW-J. Additions 2026-10-22 (docs/89 §12: design U phase 2, `[Discourage] DeferFootprint2`, counters v94; static + offline build, no run)
+
+| ID | Doc | Claim | How checked | Job | Pass | Fail action | Status |
+|---|---|---|---|---|---|---|---|
+| I-89-12-1 | 89 §12.1 | Key `0x8334CC` is `ObjectFootprintFromTool 0x8334A0`'s only `+0x918` acquire, `0x82D296` is `UpdateObjectLot 0x82D280`'s, `0x82A0F6` is `RemoveFootprintLocked 0x82A0C0`'s | disassembly (return addresses of `call 0x4E16F0`) | - | - | - | **verified** |
+| I-89-12-2 | 89 §12.1 | `0x8334A0` and `0x82D280` return nothing their callers read (`0x94713D`, `0xB585A1`, `0x9462C9`, `0x946F99`) | disassembly of all direct callers | - | - | - | **verified** (direct callers; no pointer to either found in the image) |
+| I-89-12-3 | 89 §12.1 | World `+0x978` matters on these paths only through `0x82A720` / `0x829A60` in the batch mode (`+0x97E` and `+0x976`); no `+0x978` writer within 8 direct hops | displacement scan + direct-call BFS | - | - | - | **verified** (direct); indirect sites not followed |
+| I-89-12-4 | 89 §12.2 | Two consecutive FromTool (or lot) applies of one object from the same state equal one | body reading | `bp-deferfp2-verify` | no footprint drift reported, stuck Sims not above baseline | drop the duplicate rule | inferred |
+| I-89-12-5 | 89 §12.3 | A deferred FromTool applied after `RemovePrivateFootprint` of the same object would re-insert footprints the game removed; the flush at `0x75465E` / `0x75DE1A` prevents it | `0x82A0C0` body (`0x635700` all footprints of the id, `0x947880(0)` frees `C+0x38`); selftest flush order | `bp-deferfp2-verify` | `fp2Forced` counted, no crash | - | inferred (reorder effect); flush **verified** offline |
+| I-89-12-6 | 89 §12.5 | With B0 + U2 the three footprint keys go ~0 and the summed keyed wait stays about equal (bundle model, docs/152 §1) | night pairs | `bp/ip-deferfp2-b0-*` | footprint keys ~0 on, sum within pair noise | a drop >= 20 ms/s = the model is wrong (docs/152 §4.3) | inferred (not run) |

@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3627 int32 (v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3641 int32 (v94 design U phase 2, built without v88 and v90-v93; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1413,8 +1413,21 @@ struct Ts3nCounters {
     LONG tuRetakeMaxUs;              // +0x389C, longest such wait
     LONG tuTrip[3];                  // +0x38A0, tripwires inside a window (retaken at once): 0 worker +0x918 acquire, 1 gate site,
                                      //   2 routing site (rtsites.cpp, not a lot-index or physics read)
+    // v94 (docs/89 §12, discourage.cpp; built at 0x38AC right after v89 without v88 and v90-v93, moves at their merges): design U
+    // phase 2, [Discourage] DeferFootprint2; [kind] 0 = ObjectFootprintFromTool 0x8334A0, 1 = UpdateObjectLot 0x82D280
+    LONG fp2Mode;                    // +0x38AC, switch (--ab deferfootprint2): 1 = defer while a job runs (order rule in any mode)
+    LONG fp2Ready;                   // +0x38B0, 1 = both detours and the two flush call sites installed
+    LONG fp2Deferred[2];             // +0x38B4, records queued
+    LONG fp2Applied[2];              // +0x38BC, records applied with the original (drains and D-X destroys)
+    LONG fp2Dropped[2];              // +0x38C4, records dropped at apply (object gone, id reused, another world)
+    LONG fp2Dup;                     // +0x38CC, calls dropped: the object's newest record is the same call
+    LONG fp2Pass;                    // +0x38D0, calls run now by rule (+0x918 owned, job callback, drain, world, closing, batch mode)
+    LONG fp2Forced;                  // +0x38D4, flushes forced by a reader of the object (private-footprint ICs) or a full queue
+    LONG fp2FullPass;                // +0x38D8, queue full with an Add queued: the call ran now, out of order (expected 0)
+    LONG fp2AgeMaxMs;                // +0x38DC, oldest record at its drain
+    LONG fp2ApplyInJob;              // +0x38E0, tripwire: an apply while a job runs (must stay 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {94,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1520,6 +1533,10 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.usfReady)  // docs/89 design U
         Log("footprint defer: mode %ld calls %ld inJob %ld deferred %ld applied %ld collapsed %ld dup %ld ageMax %ld ms applyInJob %ld",
             c.usfMode, c.usfCalls, c.usfInJob, c.usfDeferred, c.usfApplied, c.usfCollapsed, c.usfDup, c.usfAgeMaxMs, c.usfApplyInJob);
+    if (c.fp2Ready)  // docs/89 §12 design U phase 2
+        Log("footprint defer 2: mode %ld deferred %ld/%ld applied %ld/%ld dropped %ld/%ld dup %ld pass %ld forced %ld fullPass %ld ageMax %ld ms applyInJob %ld",
+            c.fp2Mode, c.fp2Deferred[0], c.fp2Deferred[1], c.fp2Applied[0], c.fp2Applied[1], c.fp2Dropped[0], c.fp2Dropped[1],
+            c.fp2Dup, c.fp2Pass, c.fp2Forced, c.fp2FullPass, c.fp2AgeMaxMs, c.fp2ApplyInJob);
     if (c.asyncReady && (c.fbRetryMode || c.fbRetryParked))  // docs/134 §2.6
         Log("route fallback retry: mode %ld parked %ld queued %ld gave up %ld max ticks %ld", c.fbRetryMode, c.fbRetryParked,
             c.fbRetryQueued, c.fbRetryGaveUp, c.fbRetryTicksMax);
