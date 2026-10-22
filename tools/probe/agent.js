@@ -1422,6 +1422,12 @@ rpc.exports = {
         'fp2Dup', 'fp2Pass', 'fp2Forced', 'fp2FullPass', 'fp2AgeMaxMs', 'fp2ApplyInJob');
       // v95 (docs/155 §8): gate-12 F-G (0x631F40) acquires held out by an open P5b / TailUnlock window (F-G no longer admitted)
       if (c.readS32() >= 95) f.push('p5bFgHeldOut');
+      // v93 (docs/140 §12): [RouteToObjRO]; rtoFb_<i> 0 state, 1 QL busy, 2 dirty, 3 lot miss, 4 deferred/pin, 5 cache, 6 shape,
+      // 7 tripwire, 8 physics tail, 9 option 0x100000, 10 SH off, 11 job end; rtoCode_<c> answered codes. Appended after v95 at
+      // +0x3FF0 (0325 merge), version field stays 95: the 0324 build has no such fields (rto* there is whatever follows the struct)
+      if (c.readS32() >= 95) f.push('rtoReady', 'rtoMode', 'rtoShadow', 'rtoCalls', 'rtoTaken', 'rtoNoRoute', 'rtoWaitAvoided',
+        'rtoSlot', ...n('rtoFb', 12), 'rtoUs', 'rtoMaxUs', ...n('rtoCode', 9), 'rtoShadowRuns', 'rtoShadowMismatch',
+        'rtoShadowQueryMismatch', 'rtoShadowOrder', 'rtoShadowFb', 'rtoSimWriteInRo', 'rtoNested');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

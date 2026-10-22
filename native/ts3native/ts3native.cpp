@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4092 int32 (v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95, no v93; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4130 int32 (v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1489,6 +1489,30 @@ struct Ts3nCounters {
     LONG fp2ApplyInJob;              // +0x3FE8, tripwire: an apply while a job runs (must stay 0)
     // v95 (docs/155 §8, p5b.cpp; 2026-10-22 integration merge): gate-12 F-G dropped from the lent-window admission set
     LONG p5bFgHeldOut;               // +0x3FEC, F-G (key 0x631F40) acquires held out by an open P5b / TailUnlock window (also in p5bHeldOut)
+    // v93 (docs/140 §12, rtoro.cpp; built at 0x38AC right after v89, appended after v95 to 0x3FF0 at the 0325 merge; version field stays 95):
+    // [RouteToObjRO], RoutingWorld_RouteToObjectCheck 0x831530 answered read-only while a route job holds +0x918
+    LONG rtoReady;                   // +0x3FF0, bit 0 R-acq 0x831568, 1 R-call 0x831633, 2 R-rel 0x8316FF, 3 SH ([SlotEnabledRO]) in place
+    volatile LONG rtoMode;           // +0x3FF4, switch (--ab routetoobjro): 1 = while a job runs, skip the lock and answer from the clone
+    volatile LONG rtoShadow;         // +0x3FF8, switch (--ab routetoobjroshadow): 1 = with no job, the clone then the game's 0x830340, compared
+    LONG rtoCalls;                   // +0x3FFC, R-acq skips (+0x918 not taken; a clone answers or the lock is taken late)
+    LONG rtoTaken;                   // +0x4000, clone answers (served read-only)
+    LONG rtoNoRoute;                 // +0x4004, skips whose call had no route part (no lock needed at all)
+    LONG rtoWaitAvoided;             // +0x4008, answers while another thread owned +0x918 (the original would have waited)
+    LONG rtoSlot;                    // +0x400C, phase S runs (the slot helper 0x76F0A0 through SH)
+    LONG rtoFb[12];                  // +0x4010, fallbacks (+0x918 taken late, the game's 0x830340): 0 state, 1 QL busy, 2 dirty lot
+                                     //   index, 3 lot not in table, 4 deferred quadtree / pin moved, 5 polygon cache, 6 shape or slot,
+                                     //   7 tripwire, 8 physics tail (BlockerCheck2d option 4 with no hit), 9 option 0x100000, 10 SH
+                                     //   off, 11 job end
+    LONG rtoUs;                      // +0x4040, clone time of the answers (sum, us)
+    LONG rtoMaxUs;                   // +0x4044
+    LONG rtoCode[9];                 // +0x4048, answered result codes 0..8
+    LONG rtoShadowRuns;              // +0x406C
+    LONG rtoShadowMismatch;          // +0x4070, code or id differ from the game's 0x830340 (must stay 0)
+    LONG rtoShadowQueryMismatch;     // +0x4074, step-2 obstacle query: footprint set differs from 0x82EDB0's (must stay 0)
+    LONG rtoShadowOrder;             // +0x4078, same set, other order
+    LONG rtoShadowFb;                // +0x407C, shadow runs where the clone gave up (reasons in rtoFb)
+    LONG rtoSimWriteInRo;            // +0x4080, sim-thread W1-W6 entry during a clone (must stay 0)
+    LONG rtoNested;                  // +0x4084, R-acq entries nested deeper than the state stack (taken as the game's path)
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {95,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1895,6 +1919,7 @@ static __declspec(thread) int t_g10cOpen;
 static void* volatile g_rgLock;
 static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
 static __declspec(thread) bool t_avSite;     // avoidro.cpp: AvSite calls 0x82EDB0 for the retargeted 0x846D1C (key 0x846D21)
+static __declspec(thread) DWORD t_rtoKey;    // rtoro.cpp: the late +0x918 take of a given-up clone, keyed 0x83156D as the original
 static __declspec(thread) DWORD t_waitKey;   // routegate.cpp: set around a gate's +0x918 wait (probe P0)
 // P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
 enum { HA_LOCK, HA_OTHERLOCK, HA_JOB, HA_PLANWAIT, HA_N };
@@ -2116,6 +2141,7 @@ static bool EnsureInvokeHook() {
 // the routing lock, result mapping) with the starter's FPU state. Its managed calls go to the owner thread (InvokeHook).
 static bool RtQuietWorld(const void* lock);  // rtsites.cpp: M1 world conditions that do not need the sim thread
 static void TwArm(bool on);  // steerro.cpp: S2 tripwire stubs armed for one job (0.18.0)
+static bool LendBackstop();  // tailunlock.cpp: CE-4, a TailUnlock / P5b window still open on the worker taken back
 // Worker side of [LocoWindow] (design H2): does the sim's window hold this job's start? The first hold notes the time; after
 // kG0wMaxHoldUs the worker lets go (watchdog: a sim wait for a held job that no G0wDrop covers would otherwise deadlock).
 struct G0wHold { bool held, expired; LARGE_INTEGER t0; };
@@ -2224,7 +2250,7 @@ static void ServeAsync() {
         TwArm(true);
         g_jobFb = j->fb;  // docs/134 §11: read with A_RUNNING by the sim thread's waits
         G0wHold h = {};  // H2: the sim's locomotion window holds the start too (locowin.cpp)
-        bool inPass = false;
+        bool inPass = false, late = false;
         for (;;) {
             while (g_rgOffSimOpen || G0wHolds(h)) Sleep(0);
             LockAcquireHook(j->lock, NULL, &kInfinite);
@@ -2232,11 +2258,26 @@ static void ServeAsync() {
             g_async.lock = j->lock;
             InterlockedExchange(&g_async.state, A_RUNNING);
             inPass = g_g0wIn != 0;  // before the window check (G0wStarted)
-            if (!g_rgOffSimOpen && !G0wHolds(h)) break;
+            // CE-1 (docs/154): travel / quit (RT_CLOSING) sets rtClosing, then reads A_RUNNING in RtWaitJob, with no
+            // g_rgOffSimOpen frame; so the world is read again after A_RUNNING (Dekker), or a drain that ran in the gap above
+            // (H2 hold, P5PreLock, the acquire) would let this job run beside the teardown. Saves keep their frame (above)
+            late = j->lock != g_rgLock || k.rtClosing;
+            if (late || (!g_rgOffSimOpen && !G0wHolds(h))) break;
             InterlockedExchange(&g_async.state, A_IDLE);
             LockReleaseHook(j->lock, NULL);
             SetEvent(g_asyncDone);  // an owner that saw A_RUNNING meanwhile waits in WaitAsyncDone: wake it now, not at its 2 s timeout
             InterlockedIncrement(&k.asyncBackoffs);
+        }
+        if (late) {  // backed out as the early refusal above: J_SKIPPED, the collect plans synchronously
+            InterlockedExchange(&g_async.state, A_IDLE);
+            LockReleaseHook(j->lock, NULL);
+            g_jobFb = 0;
+            TwArm(false);
+            InterlockedIncrement(&k.asyncSkipped);
+            j->doneTick = GetTickCount();
+            InterlockedExchange(&j->state, J_SKIPPED);
+            SetEvent(g_asyncDone);
+            continue;
         }
         G0wStarted(h, inPass);
         const unsigned short cw = GetX87();
@@ -2258,6 +2299,7 @@ static void ServeAsync() {
         t_fbCapHit = 0;
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         CallIc(j->kind, j->result, j->handle, j->pt);
+        LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below
         t_fbCapUs = 0;
         t_fbDeadline = 0;
         const bool capped = t_fbCapHit != 0;
@@ -2999,7 +3041,7 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
         InterlockedIncrement(&ts3native_counters.rgBorrows);
         return 2;
     }
-    const DWORD key = t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : (DWORD)(uintptr_t)_ReturnAddress();
+    const DWORD key = t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : t_rtoKey ? t_rtoKey : (DWORD)(uintptr_t)_ReturnAddress();
     const LONG r = LockAcquireAsync(lock, edx, deadline, key);
     if (g_unOn && lock == g_rgLock && r == 1) UnAcq(key);
     if (lock == g_rgLock && r > 0) {
@@ -3212,6 +3254,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "p5b.cpp"
 #include "p5c.cpp"
 #include "tailunlock.cpp"
+#include "rtoro.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 #include "replandedupe.cpp"
@@ -3295,6 +3338,7 @@ static void Run(HMODULE self) {
         InstallGate0Ro(ini);  // docs/152 §G1: after SteerRO and AvoidRO (reads their ready state for the log)
         InstallLocoWindow(ini);
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
+        InstallRouteToObjRO(ini);  // docs/140 §12: after [SteerRO] (QL, W1-W6) and [SlotEnabledRO] (SH)
         InstallP10(ini);
         InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         keepLog = ApplySaveWrite(ini) || keepLog;
