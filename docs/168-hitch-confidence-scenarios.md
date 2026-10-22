@@ -54,6 +54,8 @@ No ts3agent change was needed: every step uses an existing command.
 
 `node tools/harness/hitch-ab.ts --scenario scenario-hitches-<date>` lists, per run and step label, the iterations >= 100 / 300 / 1000 ms, max, total ms and the freezes >= 300 / 1000 ms inside the harness-triggered windows (step, from the end of the previous step or at most 15 s before its return, to 10 s after; `worst-hitches.ts runContext`), plus 0-step iterations >= 1 s (`save/load`), beside the same run's natural >= 300 ms rate. These are the windows the real-only tables exclude; here they are **the scenario's own cost**, labelled, never mixed into natural play. A window ending inside the load minute is the lead-in, not counted. Tried on `freeze-data-2026-10-20` [verified]: `crowd_go`, `go_here`, `test_env guard`, `set_speed` windows listed per run.
 
+Causes inside the scenario (2026-10-23): `--scenario` (and `freeze-report.ts <tag> --repro-causes`) also prints, per arm (loop firings) or per step window, a top-causes table and the worst 10 of the iterations >= 300 ms inside them, with `worst-hitches.ts cause()` columns (class, lead bucket, route-job wait key, lock holder, slowest script runs) plus a sync plan joined by duration from the ts3native log (`route phases` entry/reason and top phase, else `route async` reason) [inferred join] and the slowest frame's longest service. First minute, profiler edge, sampler, upkeep probe calls, 0-step save/load and invalid runs still leave them out; the repro's own step commands and repro-loop's quiet-wait `ping`s are agent calls too and do not exclude here.
+
 ## 4. Profiler cost control: `tools/harness/queues/profiler-cost.json`
 
 New switches:
