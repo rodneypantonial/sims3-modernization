@@ -107,3 +107,62 @@ The hot-cache benchmark puts the old overhead at only ~4 ns per pair. The game s
 - shortcut: the holder is read once at wait start, so a lock handed through several holders during one wait names the first. A lock held since before the switch was on has no site.
 
 Checks: full selftest, `steerro-test` default + `STEERRO_PHASES` + `STEERRO_SYNCPHASES` ok, `hook-sites.ts --check` 0 missing, `check-docs-code.ts` ok, `worst-hitches.ts --self-check` and `freeze-report.ts --self-check` ok. `asi.0330` = `asi.0329` + F1 + Holders, sha256 `49e006433331ebcdd913f8486e04a46d350dd50a5456500e9fe698bf013479ca`. Next: §5.3 rerun on a clean night with `asi.0330`; one run with `Holders=1` to name the holders behind the main/sim waits.
+
+## 8. Addendum 2026-10-22: why `[HitchAttr] Holders` logged holder site 0, fixed in 0.36.26 (`asi.0331`, not run)
+
+The first `Holders=1` run (`asi.0330`, `freeze-measure-2026-10-22-bp-freeze-pan`) logged four waits. Two of them had holder site 0:
+
+| wait | lock | waiter site | holder | holder site |
+|---|---|---|---|---|
+| main 38 ms | `0C8D0C28` | `0x4B0021` | thread 41184 | 0 |
+| sim 41 ms | `0C9ADF00` | `0x4A3883` | main | `0x729E2C` |
+| main 33 ms | `0C9ADF00` | `0x728DC3` | sim 24004 | 0 |
+| sim 30 ms | `0C9ADF00` | `0x728C4A` | main | `0x729E2C` |
+
+**The locks** [verified, call at key - 5 and the lock operand, as in I-155-4]:
+
+- `0C9ADF00` = AsyncLoader `[this+0x40]` (docs/39 §2 `g_AsyncLoaderLock`). It is taken at `0x728C30` (key `0x728C4A`), `0x728DB0` (key `0x728DC3`) and `AsyncLoader_RequestResource 0x729E10` (key `0x729E2C`). Key `0x4A3883` is the scoped-lock constructor `0x4A3870`: it stores the lock pointer and calls `Lock_Acquire`, so that key names no caller.
+- `0C8D0C28` = ResourceMan `[this+0x48]`, the `GetPackageSource 0x4AFFC0` lock. Key `0x4AFFD6` is the function's first acquire. Key `0x4B0021` is its re-acquire inside the probe loop: the function releases the lock around each probe and takes it back (docs/39 §1), so this lock changes hands often. The other thread took it at `0x8BA736` (key `0x8BA73B`, `[esi+0x48]`; the 22:05 run recorded that site).
+
+**Every acquire goes through `Lock_Acquire 0x4E16F0`** [verified]:
+
+- No inlined copy in the exe follows `EnterCriticalSection`/`TryEnterCriticalSection` with the `+0x20` count increment.
+- `Lock_Acquire` returns the new count `[lock+0x20]`: 1 for the outermost acquire, n > 1 for a recursive one, -2 for a timeout, -1 for a failed mutex wait.
+- `Lock_Release 0x4E17B0` decrements the count before `LeaveCriticalSection`.
+- Byte `+0x24` picks the kind. Nonzero means a `CRITICAL_SECTION` at `+0`. Zero means a mutex handle at `+0` waited with `WaitForSingleObject` (`0x4E175F`). A mutex lock has no `OwningThread`, so Holders never records it.
+- Our full path returns the original's value. P5b, TailUnlock and the H6 borrow (which returns 2) touch only `+0x918`, which Holders skips.
+- With Holders on, `LockAcquireHook` calls `HoAcquire` before the F1 test, so no acquire skips the table (question 4: no).
+
+**Causes of site 0:**
+
+- **A. The holder wrote its entry after its own record** [verified, code order + log order]. A sim or main acquire that itself waited first ran `HoNote`: QPC, the ring and the `Log` file write. Only after that did it write its table entry. On a lock that two threads pass back and forth, the other thread arrives during that log write. It reads `OwningThread` = the new holder, finds no entry, then waits the holder's whole hold. The log shows this order: "sim waited 30 ms ... held by main" then "main waited 33 ms ... held by sim from 0" on the same AsyncLoader lock.
+- **B. The waiter read the table once, at wait start** [verified in code; that it caused the live thread-41184 case is inferred]. At a hand-off the new holder has `OwningThread` set but has not yet written its entry; the window is the return through the hook. `GetPackageSource`'s release and re-acquire loop makes a hand-off coincide with the main thread's next acquire.
+- **C. Clear on release** [verified in code]. The holder's entry was cleared before the real release. A holder that releases and takes the lock again leaves no entry until its new write, and the waiter saw nothing.
+- **D. Direct-mapped collisions** [inferred, no live count]. Any other lock in the same slot, taken during the hold, overwrote the entry. Its release then cleared the slot.
+
+**Fix (ts3native 0.36.26, `hitchattr.cpp`, counters still v98):**
+
+- The entry is written right after the acquire returns. For a waiting sim or main acquire, that is before `HoNote` (A).
+- The waiter reads the holder's entry at wait start and again when its acquire returns, before writing its own. It prefers the second read: by then the holder has released, so its entry is complete (B).
+- Entries are never cleared. `HoRelease` is gone, and `LockReleaseHook` has no Holders test at all (C).
+- The table is 4-way set-associative: 256 sets of one 64-byte line. A lock reuses its own way; otherwise a per-set FIFO picks the victim. A held lock loses its entry only when 4 other locks of its set are taken during the hold (D).
+- With `Holders=0`, the cost is unchanged in the acquire hook (one global test) and one test lower in the release hook.
+
+**Shortcuts:**
+
+- A lock handed through several holders during one wait still names the first holder, with that holder's site only while its entry is still in the set.
+- In the instant before a holder writes, the start read can find that same thread's previous site for that lock. The end read replaces it once the holder has released.
+
+**Selftest (`lockfast-test.h` `TestLockHolders`):** one holder mode per cause, each with a real two-thread wait as main.
+
+- Mode 1 holds the lock through `g_lockOrig` and writes its entry 15 ms into main's wait (A/B). The record names the late site. 0.36.25 logged 0.
+- Mode 2 takes and releases through the hooks, then takes the lock again without a write (C). The record names the first site. 0.36.25 cleared it.
+- Mode 0 is the plain case. The waiter site equals the entry main wrote before its record.
+- Five fake locks in one set (D): four stay, a re-acquire keeps its way, and the fifth evicts the oldest.
+- The uncontended case shows that a recursive acquire does not rewrite the entry and that the entry stays after release.
+
+Checks: full selftest (twice), `steerro-test` seeds 1-2 x 3000 + `STEERRO_PHASES` + `STEERRO_SYNCPHASES`, `waterjps-test`, `decompress-test`, `hook-sites.ts --check` 0 missing, `check-docs-code.ts` ok. Bench with `Holders=1`: 24.1 ns per non-918 pair (hook 21.8, original 20.9).
+
+`asi.0331` = `asi.0330` + this fix, sha256 `380f90054a65f4a5de49dce0843aa4e24f8e170205f4c962dedfaca41498f152`.
+
+Next: one `Holders=1` run on `asi.0331`. Expect `hoNoSite` at 0 or near it, and every holder to name a site. Ledger §265.
