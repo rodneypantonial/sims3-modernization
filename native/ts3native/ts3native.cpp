@@ -1446,8 +1446,20 @@ struct Ts3nCounters {
     LONG rdWouldDiff[2];             // +0x3988, of those: another answer (must stay 0 for [0])
     LONG rdServed;                   // +0x3990, failed repeats answered from the cache (rdMode 1)
     LONG rdServedUs;                 // +0x3994, the cached plans' time (the time a served call would have planned, estimate)
+    // v91 (docs/152 §G1, gate0ro.cpp; built at 0x3998 right after v89 without v88 and v90, moves after v90 at its merge):
+    // [Gate0RO], gate-0 G-a hits under QL shared while a job runs
+    LONG g0Mode;                     // +0x3998, switch (--ab gate0ro): 1 = answer G-a hits without the +0x918 wait
+    LONG g0Shadow;                   // +0x399C, switch (--ab gate0shadow): 1 = predict and compare G-a hits with no job running
+    LONG g0Ready;                    // +0x39A0, 1 = installed (QL writer subset in place)
+    LONG g0Calls;                    // +0x39A4, G-a gate-0 entries (second frame 0x846E0E/0x85B57E/0x85F76D/0x85F7A9), job running
+    LONG g0Served;                   // +0x39A8, of those: run under QL shared, no wait
+    LONG g0Fb[4];                    // +0x39AC, waited as today: 0 S2 or AvoidRO off, 1 QL nested/busy/broken, 2 lot-table miss
+                                     //   or odd table, 3 not the owner thread or serving a job callback
+    LONG g0Checks;                   // +0x39BC, predicted entries compared with GetOrInsert's return (served + shadow)
+    LONG g0Mismatch;                 // +0x39C0, differences (an insert ran): must stay 0
+    LONG g0Other;                    // +0x39C4, gate-0 entries from other second frames (G-b, script ICs), job running, mode on
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {90,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {91,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -3141,6 +3153,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "obstructro.cpp"
 #include "avoidro.cpp"
 #include "slotro.cpp"
+#include "gate0ro.cpp"
 #include "locowin.cpp"
 #include "p10.cpp"
 #include "a10.cpp"
@@ -3244,6 +3257,7 @@ static void Run(HMODULE self) {
         InstallObstructedRO(ini);
         InstallAvoidRO(ini);
         InstallSlotRo(ini);
+        InstallGate0Ro(ini);  // docs/152 §G1: after SteerRO and AvoidRO (reads their ready state for the log)
         InstallLocoWindow(ini);
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallP10(ini);

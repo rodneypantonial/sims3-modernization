@@ -132,3 +132,34 @@ Why B1's figure: the residual takers are per event, not per tick. Gate 10 waits 
 - I-152-4: forced `DiscDrain` under a lent lock (§5).
 - I-152-5: the door-ask pump effect on `asyncUs` with the pass lock-free (§5).
 - Other lanes cover the job's own hold length (job hold breakdown, upstream job sources, RouteEarlyOut acting mode, P5 correctness). A shorter hold scales every residual in §4.2 down in proportion.
+
+## G1. Gate-0 G-a hits under QL shared: `[Gate0RO]` (built 2026-10-22, not run)
+
+`native/ts3native/gate0ro.cpp` (+ `RgEnter` / `RgLeave` in `routegate.cpp`), ts3native 0.36.23 (version not bumped), counters **v91** at `0x3998` (built right after v89; v88 and v90 are other branches', so v91 moves at its merge; docs/registry.md). `[Gate0RO] Enabled=0 Mode=1 Shadow=0`, runtime switches `g0Mode` (`--ab gate0ro`) and `g0Shadow` (`--ab gate0shadow`). Parked `game-copy/ts3native.asi.gate0ro`, sha256 `DEE0A1BC9E59C7DD6BB0225A753F9A8A69DE7E5C476ABFFD605E5ADEC536E84F`. Ledger §NEW-G (I-152-G1-1..8).
+
+### G1.1 What was checked in the disassembly
+
+| Check | Result | Tag |
+|---|---|---|
+| Gate-0 hit path | `LotTable_GetOrInsert 0x62EAB0` calls `LotTable_Find 0x627E00`, on a hit (`jne 0x62EB34`) returns `node + 0x10` in `eax`, `ret 4`; writes only its stack. A miss builds, inserts, may rehash | verified |
+| Wrapper frame | `0x62EF30` keeps `ebp` (`push ebp; mov ebp, esp`), so the gate stub reads its caller at `[slot[-6] + 4]` (P1b's rule), and uses `eax` as the entry right after the call (`[eax+0xA0]`, `[eax+0xB0]`) | verified |
+| G-a second frames and order | `0x846E0E`: `RouteFollow_A` per-footprint loop, after `0x82EDB0` at `0x846D1C` and a plain refcount `+1`; then footprint slot 0 and `+0xB8` unlocked. `0x85B57E`: `RouteFollow_B` after `0x82EDB0` at `0x85B507` and `World_LotLookup 0xC68990`; then its footprint loop (plain refcounts). `0x85F76D` / `0x85F7A9`: `RouteFollow_EditPath` after `0x82F0B0` at `0x85F6C6` and two `World_LotLookup` | verified |
+| G-b | every other second frame (`0x75167F`, `0x655ABE`, `0x82E696`/`0x82E6C7`, portal builders): keeps the gate | verified (docs/86 §2 table) |
+| What G1 changes for the callers | today's gate frame holds `+0x918` only for the `GetOrInsert` call (released in `RgLeave`), so the work after the transform already runs beside the next job; G1 removes only the wait for the call itself. The "guard for what the callers do next" of docs/86 option R was never longer than the call | verified (`routegate.cpp`) |
+| Who still reaches these frames with S2 + AvoidRO on | the clones answer the transform themselves (`SrEntry` + `SrXform`), so only the game's own path does: RO fallbacks, and calls where no job ran at the RO decision but one started in the gap after the game's own release | inferred (I-152-G1-5; `g0Calls` sizes it) |
+| Owner test (I-152-3 for G1) | `RgEnter` reaches G1 only for an outermost entry by a thread that does not own `+0x918` (`rgOwnerTid`); G1 also refuses a thread other than the jobs' owner and a callback served for the job (`g_inInvoke`, the borrow case) | verified source |
+
+### G1.2 Design as built
+
+In `RgEnter` (enforce path, after `g_rgOffSimOpen` is published), site 0 only: second frame G-a, a job running, `g0Mode` on, `steerMode` and `avMode` both on (and ready), not nested in another QL hold (`t_qlDepth`, `t_qlShared`, SH's `t_slHold`), `g_steerBroken` clear, `TryAcquireSRWLockShared(&g_ql)` succeeds, and `LtFind` (the P5b / SH hit check) finds the key: the frame keeps QL shared and skips the `+0x918` wait; `GetOrInsert` runs the game's own hit path. The leave (`RgLeaveThunk` now hands `eax` to `RgLeave`) compares the predicted entry with the returned one (`g0Checks`, `g0Mismatch`: a difference means an insert ran) and releases QL; a frame dropped by an unwind releases QL in `RgUndo`. Every other case (G-b, miss, active lot, odd table, pieces off, QL busy, not the owner, callback) waits as today and counts in `g0Fb[]` / `g0Other`. Shadow (no job): the same prediction under a short QL try, compared at the leave, behaviour unchanged. The QL writer subset W4/W5/W6g is installed (`InstallQlSubset`), so the worker's inserts and rehashes take QL exclusive.
+
+### G1.3 Offline proof and what is left
+
+| Check | Result |
+|---|---|
+| `build.cmd` (`/W4 /WX`) + selftest | pass; `TestGate0Ro`: off waits; each G-a frame served in < 5 ms while a worker thread holds the real `+0x918` CRITICAL_SECTION, QL shared kept to the leave (another thread cannot take it exclusive), count of `+0x918` untouched; eax mismatch counted; unwind and full frame stack release QL; G-b / miss / active lot / odd table / pieces off / QL busy (a W5 holder) / not owner each wait for the job (>= 8 ms) with the right counter; callback borrows as before; shadow compares only; threaded vs a writer that rehashes the fake table under QL exclusive and poisons the old bucket array: 3,593 served, 336 QL busy, 2,002 rehashes, 0 mismatches, no fault |
+| `steerro-test` seeds 1-3 x 3000 | ok (no change in the RO clones; the build passes the shared sections) |
+| `node tools/hook-sites.ts --check` | 552 addresses, the same 7 not in docs/68 as master (docs/68 row added; G1 adds no patch site) |
+| `node tools/check-docs-code.ts`, `queue.ts --self-check`, `--dry-run` | ok |
+
+Not covered offline: the game's own `0x62EAB0` under a live worker, the live G-a share, and the gain. Queue `tools/harness/queues/bundle-b0.json`: `bp-gate0ro-verify` (day, 5 min, B0 on, `--ab gate0ro`; pass `g0Mismatch` 0, `g0Served` > 0 on, `g0Fb_0` 0), then the night pairs `bp-g0b0-play-*`, `bp-g0b0-crowd-*`, `ip-g0b0-play-*` (B0 + `gate0ro` as one switch; compare with the B0 pairs). Expected [inferred]: small. In `bp-p1b` only 12 of 1,055 gate-0 waits had a G-a second frame (docs/86 §10); G1 matters only if B0 moves the wait onto these frames (§4.3 reading of B0). `g0Calls` vs `g0Other` in the verify job answers I-152-1 for the B0 setup.

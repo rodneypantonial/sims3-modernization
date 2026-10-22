@@ -10872,6 +10872,7 @@ static void TestP5() {
 #include "tailunlock-test.h"  // TestTailUnlock ([RouteAsync] TailUnlock, docs/150 §11)
 #include "cellmemo-test.h"  // TestCellMemoProbe ([CellMemoProbe], docs/150 §12)
 #include "replandedupe-test.h"  // TestReplanDedupe ([RouteAsync] ReplanDedupe, docs/150 §13)
+#include "gate0ro-test.h"     // TestGate0Ro ([Gate0RO], docs/152 §G1)
 
 // 0.35.9 (docs/94 §22.13, I-94-450..452): P5 (Mode=2) with ReleaseLock=1 and FreeLock=1 on the replay clone provider, in one
 // clone's life (no epoch, as with soft resync since 0.35.5); the test thread is the worker, world+0x918 the game's lock:
@@ -11569,6 +11570,7 @@ int main() {
     TestTailUnlock();
     TestCellMemoProbe();
     TestReplanDedupe();
+    TestGate0Ro();
     puts("selftest ok");
     return 0;
 }
