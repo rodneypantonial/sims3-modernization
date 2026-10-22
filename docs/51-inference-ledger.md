@@ -3855,3 +3855,13 @@ Same columns as §3. Sources: `probe-out/queue/chain138.log`, `probe-out/queue/f
 | I-172-5 | 172 §3 | No probe RPC was in flight when the sim stopped | calls.jsonl | - | last batch ends at 19:31:05.38, next starts at 19:31:32 | - | verified |
 | I-172-6 | 172 §4 | Most likely owner: the ts3native 0.36.24 route path on the sim thread (gate/lock detours, RouteAsync fallback, SyncCapMs, EarlyOut Act, SlotEnabledRO), triggered more often with legreplanskip off; second: a stall of the stutter profiler's sim-thread JS hooks; third: a managed loop | sim stack at heartbeat freeze (`/simstack`) or a minidump before `taskkill`; two exact reruns; then `--no-prof` | bp-natural-2 rerun | stack top in ts3native.asi / frida-agent / interpreter names the owner | 2 clean reruns = call it rare, keep the stack capture on | open (inferred) |
 | I-172-7 | 172 §4 | The frames stage and service probes on the main thread did not cause the hang | frames.csv for 19:31:10-19:32:11 | - | every stage timed, frames 16-19 ms, `drains` 1 per frame | - | inferred (main thread healthy: verified) |
+
+## 281. Additions 2026-10-23 (docs/172 §6: hang capture before the kill, harness only, self-check, no game run)
+
+Same columns as §3. Sources: `tools/harness/game-alive.ts` (`captureHang`, `decodeHolders`), `tools/harness/queue.ts` (`TS3_HANG_DIR`, `hangCaptureLine`), `tools/probe/agent.js` (`nativeExport` returns `address`; `interpFrames` suspends the sim thread and reads memory).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-172-8 | 172 §6 | `/managedstack` reads the sim thread's interpreter frames without a sim tick, so it works on a hung sim thread | the next hang capture: `managedstack.json` has methods while `simstack.json` shows the same top frame 5/5 | next heartbeat freeze | non-empty `methods` | empty or error on a real hang = the TLS slot or frame chain is not readable there; then rely on `simstack` + dump | inferred (agent.js: SuspendThread + memory reads only) |
+| I-172-9 | 172 §6 | The capture adds at most ~30 s before the kill, even with a dead or hung probe | self-check: a never-answering fake probe with a 400 ms cap returns in < 1.5 s; a refused probe stops after 2 sim samples | - | both asserts pass | - | verified (self-check, fake probe); live: open |
+| I-172-10 | 172 §6 | The probe stays usable on a hung sim thread (`/agentstatus` answered in bp-natural-2 for 60 s while the heartbeat was frozen), so `/simstack` and `/threadstack` will answer | the next hang capture's `simstack.json` | next heartbeat freeze | >= 1 sim stack | 0 stacks while `/agentstatus` answers = the sampler path is blocked (e.g. Frida JS lock): itself a cause-2 signal | open |

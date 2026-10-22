@@ -98,3 +98,43 @@ The only per-job difference is **legreplanskip off**, which brings back the game
 
    Turning the frames stage and service probes off is not the first test, because the main thread was healthy.
 4. Optional: add the module name to ts3native's first-chance exception lines (§2), so the next boot-time exception names its DLL.
+
+## 6. Hang capture before the kill (built 2026-10-23, self-check only, not run)
+
+§5 step 1 is now in the harness. When the game is hung but alive, `tools/harness/game-alive.ts` `captureHang` reads the probe **before** the FAIL line, so before the queue's `taskkill`. A hang means one of two things:
+- `watchGame`: heartbeat frozen for 60 s, with TS3W.exe running and the probe answering. This covers profile-world, repro, tests-be, stuck-scan, verify-shortcut and save-matrix.
+- `stallGuard`: "nothing moved" for 60 s, with the game and the probe up. This covers load, menu, save and travel waits.
+
+When the process is gone or the probe is refused, nothing is captured.
+
+What it writes to `TS3_HANG_DIR`, as `hang-HHMMSS-*`. `queue.ts` sets `TS3_HANG_DIR` per job to `probe-out/queue/<queue>-<date>-<job>-hang/`, which is git-ignored; outside the queue it is `probe-out/hang/`.
+
+| file | content |
+|---|---|
+| `simstack.json` | `/simstack?frames=32` five times, 1 s apart, symbolized frames (`TS3W.exe!Name+0x..` or `module+0x..`). It stops after two failures in a row (dead probe). |
+| `threadstack.json` | `/threadstack?which=all&frames=24` once: every non-sim game thread (route worker, job threads, main), one at a time |
+| `native.json` | `/native`, all counters |
+| `lockholders.json` | the `ts3native_lockholders` ring (decoded `HoRec`: waiter, lock, wait us, holder tid/role/site, waiter site), read through `/nativeexport` (which now returns the export address) plus one `/read`. Holders off: `enabled 0`. asi without Holders: no file, summary says `no export`. |
+| `managedstack.json` | `/managedstack?frames=64`. The probe reads the interpreter frame chain from memory with the sim thread suspended, so it needs no sim tick. It is skipped when a `/simstack` call timed out, because that sample may still hold the sim thread, and a second sampler on it deadlocked the probe on 2026-10-13. |
+| `.dmp` | Sysinternals `procdump -accepteula [-mp|-ma] TS3W.exe`. `TS3_HANG_DUMP=off|mini|mp|ma`, default `mini`: thread stacks and modules, a few MB. `mp`/`ma` can reach GBs. `TS3_PROCDUMP` = exe path. `TS3_HANG_DUMP_DIR` puts the dump elsewhere. It is skipped with a note when procdump is not installed (it is not in the repo or the probe), and it only runs when more than 2 s of the cap is left. |
+| `summary.txt` | the one-line summary |
+
+Limits:
+- Each call has its own timeout (3-8 s), raced in the harness too.
+- Everything sits under a 30 s total cap (`HANG_CAP_MS`), so a dead or hung probe delays the kill by at most ~30 s.
+
+Summary line, printed by the child just before `FAIL: game died ...`:
+
+`hang capture: 5 sim stacks, top frame ts3native.asi+0x11234 (5/5 same); 7 other thread stacks; native v99; holders on, 3 records; managed top ...; dump mini 4 MB; <dir>\hang-193110-*`
+
+`queue.ts` copies the last such line from the job log, up to the dump part, into `row.hangCapture` and the md row's note.
+
+Reading it against §4: `5/5 same` with a top frame in `ts3native.asi` means cause 1, and the holders ring plus the route worker's stack in `threadstack.json` name the other side of the lock. `frida-agent` on top means cause 2. Interpreter frames, plus a managed top that is the same across samples, mean cause 3.
+
+Self-check (`node tools/harness/game-alive.ts --self-check`, with fake probes) covers:
+- healthy fixtures, with all files and the summary;
+- a refused probe, which stops after 2 sim samples;
+- a probe that never answers, where the 400 ms cap holds and managed and dump are skipped;
+- the ring decode, including a record mid-write.
+
+The `queue.ts --self-check` covers `hangCaptureLine`. Ledger §281.
