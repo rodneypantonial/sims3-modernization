@@ -20,6 +20,11 @@
 // --repro ID: run the steps of that tools/harness/repros.json entry (agent commands, waitS after each) from the window start,
 // e.g. the lot streaming pan (lotstream-pan, docs/28 §5.5). The stack samplers are skipped (they suspend the sim thread);
 // with --mainstack too, only the main-thread stacks run, for the whole window (they never suspend the sim thread).
+// A repro with `loop` (repro-loop.ts, docs/168 §6) runs its steps, then the loop body per arm (ABBA) until its fixed-count stop
+// rule holds or loop.maxMinutes passes, and then ends the window early: `stopped at N events after M min` (queue.ts puts it in
+// the row) and <tag>-stop.json ({secs, ...}: the hitch reports take it as the run length). --minutes is the cap.
+// Early end (stop rule or --until-compares): the stutter profiler gets <tag>-stop.flag (its -P stopFile), unhooks and closes its
+// files exactly as on unload, then its repl is closed; the frames session stays loaded until the game closes, as at a normal end.
 // --mainstack main|all|TID: in the native sampler window also sample the main thread (or every non-sim game thread, or one id)
 // through /threadstack right after each sim sample, into <tag>-mainstack.jsonl (docs/20 §7); never suspends the sim thread.
 // --inroom: also run tools/frida/inroom-reads.js (docs/111: lot tree root-border dumps, SetBounds / QuadTreeBuild reads, in-room
@@ -58,12 +63,13 @@
 // Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,mainstack.jsonl,stuck.json,houseboats.json,
 // rng.json (seed reply, sim minutes at window start and end), activity.jsonl (every Sim's interaction per 30 s check; rng-compare.ts)}.
 import { spawn } from 'node:child_process';
-import { appendFileSync, closeSync, createWriteStream, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, createWriteStream, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { classify } from './shadow-compare-report.ts';
 import { parseArgs } from 'node:util';
 import { checkRequire, numericFields, parseRequire } from './fixes-require.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
+import { checkLoop, runLoop, stopLine } from './repro-loop.ts';
 import { reproSave } from './repro-save.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
@@ -79,8 +85,12 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 const OUT = join(ROOT, 'probe-out', 'profile');
 mkdirSync(OUT, { recursive: true });
 const reproEntry: any = values.repro ? (JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[]).find(r => r.id === values.repro) : { steps: [] };
-const reproSteps: any[] | undefined = reproEntry?.steps;
-if (!reproSteps) throw new Error(`--repro: no entry ${values.repro} in tools/harness/repros.json`);
+if (!reproEntry) throw new Error(`--repro: no entry ${values.repro} in tools/harness/repros.json`);
+const reproSteps: any[] = reproEntry.steps ?? [];
+if (!reproEntry.steps && !reproEntry.loop) throw new Error(`--repro ${values.repro}: no steps and no loop`);
+const reproLoop = reproEntry.loop ? checkLoop(reproEntry.loop) : null;
+// one A/B mechanism per run; side probes (non-kept Frida sessions) would run on to the cap after an early end
+if (reproLoop && (values.ab || values['until-compares'] || values.inroom || values.watchstalk || values.livereads2 || values.f4b || values.vres || values['vres-dry'])) throw new Error(`--repro ${values.repro} has a loop: not with --ab, --until-compares or a side probe`);
 const mins = Number(values.minutes), secs = mins * 60, pre = join(OUT, `${values.tag}`);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().slice(11, 19);
@@ -165,8 +175,22 @@ function untilCheck() {
   console.log(`${stamp()} compares ${compares} (target ${target}), ${Math.max(0, mins - el).toFixed(1)} min left`);
   if (compares < target) return;
   if (el < 5) { target = 2 * compares; console.log(`${stamp()} ${compares} compares before 5 min: target raised to ${target}`); return; }
-  console.log(`${stamp()} stopped at ${compares} compares after ${el.toFixed(1)} min (target ${untilN})`);
-  stopped = true; prof?.kill();
+  stopWindow(`stopped at ${compares} compares after ${el.toFixed(1)} min (target ${untilN})`);
+}
+// early end of the window, the same for every stop rule: loops and waits see `stopped`; the profiler runs its dispose work on
+// the stop flag (unhook, last second row, files closed), then its repl is closed (15 s at most for the flag to be seen)
+const stopFlag = `${pre}-stop.flag`;
+rmSync(stopFlag, { force: true }); rmSync(`${pre}-stop.json`, { force: true }); // a rerun with the same tag
+let profHalted = () => {};
+const profHaltSeen = new Promise<void>(r => { profHalted = r; });
+function stopWindow(line: string, extra: object = {}) {
+  if (stopped) return;
+  stopped = true;
+  console.log(`${stamp()} ${line}`);
+  writeFileSync(`${pre}-stop.json`, JSON.stringify({ secs: Math.round((Date.now() - t0) / 1000), capSecs: secs, line, ...extra }, null, 1));
+  if (!prof) return;
+  writeFileSync(stopFlag, '');
+  Promise.race([profHaltSeen, sleep(15000)]).then(() => prof.kill());
 }
 const waitUntil = async (t: number) => { while (!stopped && Date.now() < t) await sleep(Math.min(1000, t - Date.now())); };
 const rng: any = { seed: values.seed === undefined ? null : Number(values.seed), reply: null, simMinutes: {} };
@@ -203,8 +227,11 @@ const boats0 = (await ag('houseboats')).result ?? []; // empty outside Isla Para
 if (values.taskstall) console.log(`${stamp()} taskstall: ${JSON.stringify(await get(`taskstall?start=1&ms=${Number(values.taskstall)}`))}`);
 
 const prof = values.watchstalk || values['no-prof'] ? null : spawn('python', ['-m', 'frida_tools.repl', '-n', 'TS3W.exe', '-l', join(ROOT, 'tools', 'frida', 'stutter-profile.js'),
-  '-P', JSON.stringify({ ...profOpts, out: `${pre}-${secs}`.replace(/\\/g, '/'), hitchMs: 50 }), '-q', '-t', String(secs)], { stdio: ['ignore', 'pipe', 'pipe'] });
-if (prof) { const plog = createWriteStream(`${pre}-${secs}.log`); prof.stdout.pipe(plog); prof.stderr.pipe(plog); }
+  '-P', JSON.stringify({ ...profOpts, out: `${pre}-${secs}`.replace(/\\/g, '/'), hitchMs: 50, ...((reproLoop || untilN) && { stopFile: stopFlag.replace(/\\/g, '/') }) }), '-q', '-t', String(secs)], { stdio: ['ignore', 'pipe', 'pipe'] });
+if (prof) {
+  const plog = createWriteStream(`${pre}-${secs}.log`); prof.stdout.pipe(plog); prof.stderr.pipe(plog);
+  prof.stdout.on('data', (d: Buffer) => { if (String(d).includes('[ts3prof] stopped early')) profHalted(); });
+}
 const profDone = prof ? new Promise(r => prof.on('exit', r)) : Promise.resolve();
 // fail fast: the profiler stops itself after -t; one still running 90 s past that is hung, and the run would wait on it forever
 setTimeout(() => { if (prof && prof.exitCode === null && prof.signalCode === null) { console.log(`${stamp()} FAIL: stutter profiler still running 90 s past -t ${secs}; killed (fail-fast guard)`); prof.kill(); } }, (secs + 90) * 1000).unref();
@@ -224,7 +251,8 @@ const side = (on: boolean | undefined, file: string, name: string, extra = {}, k
     const fd = openSync(`${pre}-${name}.log`, 'a');
     const k = spawn('python', args, { stdio: ['ignore', fd, fd], detached: true, windowsHide: true });
     k.unref(); closeSync(fd);
-    setTimeout(r, (secs + 5) * 1000);
+    const end = Date.now() + (secs + 5) * 1000; // or at an early end: the session itself stays loaded either way
+    const iv = setInterval(() => { if (stopped || Date.now() >= end) { clearInterval(iv); r(undefined); } }, 1000);
     return;
   }
   const p = spawn('python', args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -334,20 +362,30 @@ const toggler = (async () => {
     console.log(`${stamp()} ${abNames.join(',')} ${on ? 'on' : 'off'}`);
   }
 })();
+const reproFail = async (why: string) => {
+  console.log(`${stamp()} FAIL: ${why}`);
+  for (const c of reproEntry.cleanup ?? []) { const cr = await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${cr.ok ? 'ok' : 'ERROR ' + cr.error}`); }
+  process.exit(1);
+};
+// the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
+const reproStep = async (s: any) => {
+  const r = await ag(s.cmd, s.args);
+  console.log(`${stamp()} repro ${values.repro} step ${s.cmd}${s.note ? ` [${s.note}]` : ''}: ${JSON.stringify(r).slice(0, 200)}`);
+  appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), cmd: s.cmd, args: s.args, note: s.note, r }) + '\n'); // full result: the log line is cut
+  // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
+  // ended PASS after wildflower_drain failed); "optional": true steps may fail. The queue closes the game after the job.
+  if (!r.ok && !s.optional) await reproFail(`repro step ${s.cmd} failed: ${String(r.error).split('\n')[0].slice(0, 300)}`);
+  return r;
+};
 const reproRun = (async () => {
-  for (const s of reproSteps) {
-    const r = await ag(s.cmd, s.args);
-    console.log(`${stamp()} repro ${values.repro} step ${s.cmd}: ${JSON.stringify(r).slice(0, 200)}`);
-    appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), cmd: s.cmd, args: s.args, r }) + '\n'); // full result: the log line is cut
-    // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
-    // ended PASS after wildflower_drain failed); "optional": true steps may fail. The queue closes the game after the job.
-    if (!r.ok && !s.optional) {
-      console.log(`${stamp()} FAIL: repro step ${s.cmd} failed: ${String(r.error).split('\n')[0].slice(0, 300)}`);
-      for (const c of reproEntry.cleanup ?? []) { const cr = await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${cr.ok ? 'ok' : 'ERROR ' + cr.error}`); }
-      process.exit(1);
-    }
-    if (s.waitS) await sleep(s.waitS * 1000);
-  }
+  for (const s of reproSteps) { await reproStep(s); if (s.waitS) await sleep(s.waitS * 1000); }
+  if (!reproLoop) return;
+  const capMs = Math.min(reproLoop.maxMinutes ?? mins, mins) * 60000 - (Date.now() - t0); // the loop cap counts from the window start
+  try {
+    const r = await runLoop(reproLoop, capMs, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs) });
+    if (r.why !== 'window') stopWindow(stopLine(r, reproLoop.until), { loop: r, until: reproLoop.until });
+    else console.log(`${stamp()} ${stopLine(r, reproLoop.until)}`);
+  } catch (e: any) { await reproFail(e.message); }
 })();
 // Stuck Sims, as watchdog.ts judges them: same spot and interaction for 6 checks (3 min), or routing without moving for 3.
 // Flagged Sims recently teleported by a shortcut are marked, so every shortcut gets checked for leaving Sims stuck.
@@ -405,7 +443,7 @@ const mainOnly = !!((values.repro || values['no-samplers']) && values.mainstack 
 if (values.mainstack) writeFileSync(`${pre}-mainstack.jsonl`, '');
 const mainOnlyRun = mainOnly ? (async () => {
   console.log(`${stamp()} mainstack only (${values.repro ? 'repro' : 'no-samplers'} mode): ${secs - 15} s`);
-  for (const end = at(secs - 15); Date.now() < end;) { const t = Date.now(); await mainSample(t); await sleep(Math.max(0, 200 - (Date.now() - t))); }
+  for (const end = at(secs - 15); !stopped && Date.now() < end;) { const t = Date.now(); await mainSample(t); await sleep(Math.max(0, 200 - (Date.now() - t))); }
 })() : Promise.resolve();
 await waitUntil(at(60));
 console.log(`${stamp()} managed sampler ${window} s`);

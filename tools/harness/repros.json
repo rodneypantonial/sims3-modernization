@@ -9647,5 +9647,26 @@
       "minutes": 1
     },
     "expect": "SwarmSystem leads >= 10 real frames > 50 ms; missing 0; no crash"
+  },
+  {
+    "id": "bp-overwatch-ab-loop2",
+    "bug": "NRaas Overwatch nightly alarm: one ~280-360 ms TaskObjects tick per sim night (freeze-measure 2026-10-22, OverwatchSpreadHook.OnTimer)",
+    "fix": "ts3fixes overwatchspread (default off). Loop form of bp-overwatch-ab-loop (docs/168 §6): the body (arm, fire) runs ABBA until 10 firings per arm (fixed before the run), then the profile window ends; maxMinutes caps it",
+    "save": "Baseline-BP",
+    "steps": [
+      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "patches", "args": { "overwatchspread": "$on" }, "waitS": 1, "note": "arm" },
+        { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 10 },
+      "maxMinutes": 20
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": { "overwatchspread": false } }
+    ]
   }
 ]

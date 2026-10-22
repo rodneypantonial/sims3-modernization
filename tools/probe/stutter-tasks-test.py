@@ -231,6 +231,25 @@ try:
         check(alive and moving, f'race {i}: dummy alive and the sim loop still running after an unload inside a task run (alive {alive}, moving {moving})')
         if not alive: break
     h.slow(10000000)
+
+    # 5. early end by stop file (profile-world.ts stop rule, docs/168 §6): repl -t 60, flag after 3 s, the profiler says it
+    # stopped, the harness kills the repl; dummy alive and looping, hitch file stops growing (hooks off, files closed)
+    stopf = tmp / 'stop.flag'
+    prm = params(tmp / 'early', stopFile=str(stopf).replace('\\', '/'))
+    rp = subprocess.Popen([sys.executable, '-m', 'frida_tools.repl', '-p', str(p.pid), '-l', str(js), '-P', json.dumps(prm), '-q', '-t', '60'],
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    time.sleep(3); stopf.write_text('')
+    t_stop, seen = time.time(), False
+    while time.time() - t_stop < 15 and not seen:
+        line = rp.stdout.readline()
+        seen = '[ts3prof] stopped early' in line
+    rp.kill(); rp.wait(10)
+    n1 = len(lines(tmp / 'early-hitches.jsonl')); time.sleep(2); n2 = len(lines(tmp / 'early-hitches.jsonl'))
+    check(seen, f'stop file: "stopped early" line within {time.time() - t_stop:.1f} s')
+    check(n1 > 5 and n1 == n2, f'stop file: hitch lines written ({n1}) and no more after the stop ({n2})')
+    try: c0 = h.count()[0]; time.sleep(1); moving = h.count()[0] > c0
+    except Exception: moving = False
+    check(p.poll() is None and moving, 'stop file: dummy alive and looping after the early end')
     # script log messages arrive late (python side): checked last
     check('task attribution off: taskRun' in log_text(), f"wrong bytes: the log names the refused hook {[l[:160] for l in log_text().splitlines() if 'attribution' in l][:3]}")
 finally:

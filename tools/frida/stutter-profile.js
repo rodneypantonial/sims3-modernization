@@ -622,6 +622,7 @@ function start(parameters) {
   // test-only (dummy harness): {name: [address, expected bytes]} replaces HOOKS / TASK_HOOKS entries; never set for the game
   for (const [k, [a, b]] of Object.entries(cfg.addrs || {})) HOOKS[k] = [Number(a), b];
   openOutputs();
+  watchStop();
   try {
     install();
   } catch (e) {
@@ -630,11 +631,29 @@ function start(parameters) {
 }
 setTimeout(() => start({}), 1000); // fallback when the host does not call init
 
+let closed = false;
+function closeAll() {
+  if (closed) return;
+  closed = true;
+  // C hooks first: a sim thread inside a task run then skips their onLeave (Gum drops a detached listener's leave callback)
+  if (tasks) { for (const l of tasks.listeners) l.detach(); Interceptor.flush(); }
+  if (csv) { flushSecond(now()); csv.close(); jsonl.close(); freezes.close(); }
+}
+// -P stopFile (profile-world.ts early end, docs/168 §6): once the file exists, every hook off, then the dispose work; the
+// harness closes the repl on the line below. One poll a second on the agent's JS thread, only when stopFile is set.
+function watchStop() {
+  if (!cfg.stopFile) return;
+  const iv = setInterval(() => {
+    try { File.readAllText(cfg.stopFile); } catch (e) { return; } // not there yet
+    clearInterval(iv);
+    if (tasks) { for (const l of tasks.listeners) l.detach(); tasks.listeners = []; } // C hooks first, as in closeAll
+    Interceptor.detachAll(); Interceptor.flush();
+    closeAll();
+    console.log('[ts3prof] stopped early (stop file): hooks off, files closed');
+  }, 1000);
+}
+
 rpc.exports = {
   init(stage, parameters) { start(parameters); },
-  dispose() {
-    // C hooks first: a sim thread inside a task run then skips their onLeave (Gum drops a detached listener's leave callback)
-    if (tasks) { for (const l of tasks.listeners) l.detach(); Interceptor.flush(); }
-    if (csv) { flushSecond(now()); csv.close(); jsonl.close(); freezes.close(); }
-  },
+  dispose() { closeAll(); },
 };
