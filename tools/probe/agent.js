@@ -1380,6 +1380,10 @@ rpc.exports = {
       // shortcut: assumes no v82 fields in the build (v82 branch unmerged); its merge inserts its push before this one
       if (c.readS32() >= 83) f.push('utDgReady', ...n('utDefer', 3), 'utListNotices', ...n('utRpN', 6, 3), ...n('utRpUs', 6, 3),
         ...n('utRpLong', 6, 3), ...n('utRpPart', 8, 4), ...n('utRpPartMs', 8, 4));
+      // v84 (0.36.20, docs/134 §11): foreign job split; fbjcJobHist_<i> / fbjcWaitHist_<i> buckets <100, <300, <500, <1000,
+      // <2000, >=2000 ms (foreign jobs; sim-thread waits behind one)
+      if (c.readS32() >= 84) f.push('fbjcCapAtMaxUs', 'fbjcCapLate', 'fbjcTailMaxUs', 'fbjcPlanMaxUs', 'fbjcHostMaxUs',
+        'fbjcSimWaitMaxUs', ...n('fbjcJobHist', 6), ...n('fbjcWaitHist', 6));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

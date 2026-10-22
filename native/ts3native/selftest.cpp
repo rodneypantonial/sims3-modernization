@@ -812,6 +812,26 @@ static u8* __cdecl FbCapIc(u8* out, DWORD handle) {  // stands in for a sim plan
     return FakeIc(out, handle);
 }
 static u8 Foreign(DWORD h) { return GetOptionHook(h, 0, kAsyncOptHi | kArHi, 1); }  // ts3fixes 0.36.7 foreign START
+// docs/134 §11: a foreign job shaped like the BP 2026-10-22 one (32 world A* nodes in 1,942 ms): work before the first node,
+// slow expansions that generate few nodes, work after the cap; the world A* cost calls go through the patched stubs (g_cost)
+static volatile LONG g_fbPreMs, g_fbStepMs, g_fbPostMs, g_fbNodes;
+static u8 __fastcall FbSlowSearch(void*, void*, int*, int*, int*, DWORD, DWORD, u8*, int*, int*, DWORD, DWORD) {
+    Sleep(g_fbPreMs);
+    g_cost(0, 0, 0, 0, 0, 0, 0, 0);
+    for (g_fbNodes = 0; g_fbNodes < 1000; g_fbNodes++) {
+        if (g_cost(0, 0, 0, 0, 1, 0, 0, 0) >= 1e8f) break;
+        g_cost(0, 0, 0, 0, 0, 0, 0, 0);
+        Sleep(g_fbStepMs);
+    }
+    Sleep(g_fbPostMs);
+    return 0;
+}
+static u8* __cdecl FbSlowIc(u8* out, DWORD handle) {
+    u8 opts[0x38] = {0};
+    int list[2];
+    CallPlan(NULL, NULL, list, NULL, NULL, 0, 1, opts, NULL, NULL, 0, 0);
+    return FakeIc(out, handle);
+}
 static u8 g_fbCtx[12], g_fbInfo[3][12], g_fbMeth[2][0x20], g_fbCls[2][0x40];
 static DWORD g_fbFrame[3][2];
 static const u8* __cdecl FbFakeCtx() { return g_fbCtx; }
@@ -968,6 +988,63 @@ static void TestFallback() {
     WaitReady(kH1);
     assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 0 && k.fbjcCapped == 1);
     Cancel(kH1);
+    // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
+    {
+        static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
+                          sizeof(Ts3nCounters) == 3475 * 4, "counters v84 layout after v83 (docs/registry.md)");
+        const PlanLockedFn planSave = g_planOrig;
+        const LONG readySave = k.budgetReady;
+        g_planOrig = FbSlowSearch;
+        k.budgetReady = 1;
+        g_icPlanOrig = FbSlowIc;
+        memset((void*)&k.fbjcCapAtMaxUs, 0, sizeof(LONG) * 18);
+        k.fbjcMode = 1;
+        k.fbjcCapped = 0;
+        // slow expansions (25 ms a node): the old clock read the time first at node 16 (>= 400 ms); now at most 2 nodes late
+        g_fbPreMs = 0, g_fbStepMs = 25, g_fbPostMs = 0;
+        assert(Foreign(kH1));
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 1 && g_fbNodes < 16);
+        assert(k.fbjcCapAtMaxUs >= 200000 && k.fbjcCapAtMaxUs < 300000 && k.fbjcCapLate == 0 && k.fbjcPlanMaxUs >= 200000);
+        Cancel(kH1);
+        // 300 ms before the first node (pending lot updates, lazy lot builds): the first cost call is already past the deadline,
+        // the search ends at its first edge; the cap fired late and says so
+        g_fbPreMs = 300, g_fbStepMs = 0;
+        assert(Foreign(kH1));
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 2 && g_fbNodes == 0);
+        assert(k.fbjcCapAtMaxUs >= 300000 && k.fbjcCapLate == 1);
+        Cancel(kH1);
+        // work after the cap (lot legs per candidate) is the tail the cap cannot stop: measured
+        g_fbPreMs = 0, g_fbStepMs = 25, g_fbPostMs = 150;
+        assert(Foreign(kH1));
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 3 && k.fbjcTailMaxUs >= 150000);
+        Cancel(kH1);
+        // an own job has no deadline: the whole search runs
+        g_fbPreMs = g_fbStepMs = g_fbPostMs = 0;
+        assert(Start(kH1));
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 3 && g_fbNodes == 1000);
+        Cancel(kH1);
+        // switch off: a foreign job is not capped but still split and counted
+        k.fbjcMode = 0;
+        assert(Foreign(kH1));
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 3 && g_fbNodes == 1000);
+        Cancel(kH1);
+        LONG jobs = 0;
+        for (int i = 0; i < 6; i++) jobs += k.fbjcJobHist[i];
+        assert(jobs == 4 && k.fbjcJobHist[0] >= 1 && k.fbjcJobHist[0] + k.fbjcJobHist[1] + k.fbjcJobHist[2] + k.fbjcJobHist[3] == 4);
+        // sim waits behind a foreign job: buckets and max; other waits are not counted
+        FbjcSimWait(50000, true), FbjcSimWait(2500000, true), FbjcSimWait(9000000, false);
+        assert(k.fbjcWaitHist[0] == 1 && k.fbjcWaitHist[5] == 1 && k.fbjcSimWaitMaxUs == 2500000);
+        g_planOrig = planSave;
+        k.budgetReady = readySave;
+        g_icPlanOrig = FbCapIc;
+        memset((void*)&k.fbjcCapAtMaxUs, 0, sizeof(LONG) * 18);
+        k.fbjcCapped = 0;
+    }
     k.fbCapUs = 0;
     assert(IcPlanHook(out, kH2) == out && g_fbSeenCap == 0 && k.fbCapped == 1);  // off: no cap
     g_icPlanOrig = FakeIc;
@@ -4057,7 +4134,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 3457 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 3475 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4302,7 +4379,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 3457 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3475 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -6192,7 +6269,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3457 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 3475 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -10374,10 +10451,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 3457 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 3475 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3457 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 3475 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -10387,7 +10464,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 83);
+    assert(k.version == 84);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;

@@ -80,11 +80,12 @@ static bool RtWaitJob(volatile LONG* us, DWORD key) {
     if (tid == g_async.owner && g_inInvoke) return false;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    const bool fb = g_jobFb != 0;  // docs/134 §11: the job waited for is a foreign one (A_RUNNING checked above)
     if (tid == g_async.owner) WaitAsyncDone();
     else while (g_async.state == A_RUNNING) Sleep(1);
     const LONG waited = UsSince(t0);
     InterlockedExchangeAdd(us, waited);
-    if (tid == g_async.owner) WaitNote(key, waited), HaNote(key, waited, HA_JOB);
+    if (tid == g_async.owner) WaitNote(key, waited), HaNote(key, waited, HA_JOB), FbjcSimWait(waited, fb);
     return true;
 }
 

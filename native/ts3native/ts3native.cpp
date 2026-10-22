@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.19"
+#define TS3NATIVE_VERSION "0.36.20"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3457 int32 (v83; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3475 int32 (v84; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1357,8 +1357,18 @@ struct Ts3nCounters {
     LONG utRpLong[2][3];             // +0x35AC, of those >= 100 ms
     LONG utRpPart[2][4];             // +0x35C4, class-0 calls by the part that skipped the follower last [IC][part]
     LONG utRpPartMs[2][4];           // +0x35E4, summed ms from that skip to the IC call
+    // v84 (docs/134 §11, 0.36.20): FbJobCapMs as a deadline from the job's start, checked every 16 cost calls; per-job split
+    // of foreign jobs (fb = 1) and the sim thread's waits behind them. Buckets: <100, <300, <500, <1000, <2000, >=2000 ms
+    LONG fbjcCapAtMaxUs;             // +0x3604, longest job start -> cap fire of a capped foreign job
+    LONG fbjcCapLate;                // +0x3608, capped foreign jobs whose cap fired more than 20 ms after FbJobCapMs
+    LONG fbjcTailMaxUs;              // +0x360C, longest cap fire -> job end of a capped foreign job (work the cap cannot stop)
+    LONG fbjcPlanMaxUs;              // +0x3610, longest summed Route_PlanLocked time in one foreign job
+    LONG fbjcHostMaxUs;              // +0x3614, longest summed managed-call wait (served by the sim thread) in one foreign job
+    LONG fbjcSimWaitMaxUs;           // +0x3618, longest sim-thread wait behind a foreign job (+0x918 pump, RtWaitJob)
+    LONG fbjcJobHist[6];             // +0x361C, foreign jobs by length
+    LONG fbjcWaitHist[6];            // +0x3634, sim-thread waits behind a foreign job by length
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {83,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {84,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1470,6 +1480,12 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.asyncReady && c.asyncStarted)  // docs/134 §10
         Log("route jobs: longest foreign %ld us own %ld us, >= 200 ms foreign %ld own %ld; job cap mode %ld %ld ms capped %ld",
             c.fbjcMaxUs, c.ownJobMaxUs, c.fbjcLong, c.ownJobLong, c.fbjcMode, c.fbjcCapUs / 1000, c.fbjcCapped);
+    if (c.asyncReady && c.fbForeignStarted)  // docs/134 §11: buckets <100, <300, <500, <1000, <2000, >=2000 ms
+        Log("route jobs split: capAt max %ld ms late %ld tail max %ld ms, plan max %ld ms host max %ld ms, sim wait max %ld ms; "
+            "foreign jobs %ld/%ld/%ld/%ld/%ld/%ld, sim waits behind them %ld/%ld/%ld/%ld/%ld/%ld", c.fbjcCapAtMaxUs / 1000, c.fbjcCapLate,
+            c.fbjcTailMaxUs / 1000, c.fbjcPlanMaxUs / 1000, c.fbjcHostMaxUs / 1000, c.fbjcSimWaitMaxUs / 1000, c.fbjcJobHist[0],
+            c.fbjcJobHist[1], c.fbjcJobHist[2], c.fbjcJobHist[3], c.fbjcJobHist[4], c.fbjcJobHist[5], c.fbjcWaitHist[0],
+            c.fbjcWaitHist[1], c.fbjcWaitHist[2], c.fbjcWaitHist[3], c.fbjcWaitHist[4], c.fbjcWaitHist[5]);
     if (c.avReady)  // docs/137
         Log("avoid RO: mode %ld shadow %ld hit %ld miss %ld (site %ld) B %ld fallbacks %ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld T-AV %ld "
             "shadow %ld (mismatch %ld B %ld query %ld order %ld simscan %ld) writeInRo %ld", c.avMode, c.avShadow, c.avTakenHit,
@@ -1541,27 +1557,49 @@ static inline void QlSharedTrip(int slWhy) {
 // once per generated node right before it is allocated and pushed. Over budget, every edge cost returns the wall:
 // nothing new is pushed, the open list drains (goal check on pop still runs), and the search leaves through its own
 // "open list empty" exit 0x676BF7 (returns 0, no leak), i.e. an ordinary no-path failure.
-struct Budget { LONG on; LONG nodes; LARGE_INTEGER t0; LONG capped; LONG maxUs; LONG maxNodes; };
+// dl (docs/134 §11): absolute QPC deadline of a capped foreign job, 0 = none; calls = cost calls of either kind since then
+struct Budget { LONG on; LONG nodes; LARGE_INTEGER t0; LONG capped; LONG maxUs; LONG maxNodes; LONGLONG dl; LONG calls; };
 // Per thread: a plan on another thread (another world's lock, or the route worker) never sees or overwrites this one.
 // Implicit TLS in a LoadLibrary'd DLL (the ASI loader) works on Vista+, existing threads included.
 static __declspec(thread) Budget t_budget;
 static LONG g_maxNodes, g_maxUs, g_onlyFlagged;
 // docs/134 SyncCapMs: SyncIc sets the cap of the sim-thread sync fallback plan it runs; CallPlan notes a hit
 static __declspec(thread) LONG t_fbCapUs, t_fbCapHit;
+// docs/134 §11 (worker, one foreign job): FbJobCapMs as a deadline from the job's start (the sim waits for the whole job, not
+// for its world A* nodes), when the cap fired, and the job's Route_PlanLocked / managed-call time. t_jobT0 0 = no foreign job
+static __declspec(thread) LONGLONG t_fbDeadline, t_jobT0, t_jobCapAt;
+static __declspec(thread) LONG t_jobPlanUs, t_jobHostUs;
 static const float kWall = 1e9f;  // >= the planner's 1e8 blocked-edge constant at 0x00FEF678
+
+static void BudgetCap(Budget& b) {
+    b.capped = 1;
+    InterlockedIncrement(&ts3native_counters.budgetCapped);
+    InterlockedExchangeAdd(&ts3native_counters.budgetCapNodes, b.nodes);
+    if (t_jobT0 && !t_jobCapAt) {
+        LARGE_INTEGER n;
+        QueryPerformanceCounter(&n);
+        t_jobCapAt = n.QuadPart;
+    }
+}
 
 static int __cdecl BudgetStep(DWORD costArg5) {
     Budget& b = t_budget;
     if (!b.on) return 0;
     if (b.capped) return costArg5 == 1;
+    // docs/134 §11: a job deadline is read on every 4th cost call of either kind, the first one included, so neither work
+    // before the first node nor slow expansions with few generated nodes (BP 2026-10-22: 32 nodes in 1,942 ms) delay it
+    if (b.dl && (b.calls++ & 3) == 0) {
+        LARGE_INTEGER n;
+        QueryPerformanceCounter(&n);
+        if (n.QuadPart >= b.dl) {
+            BudgetCap(b);
+            return costArg5 == 1;
+        }
+    }
     if (costArg5 != 0) return 0;
     // clock starts at the first node, after Route_PlanLocked took the routing lock: lock wait is not search time
     if (b.nodes++ == 0) QueryPerformanceCounter(&b.t0);
-    if ((b.maxNodes && b.nodes > b.maxNodes) || (b.maxUs && (b.nodes & 15) == 0 && UsSince(b.t0) > b.maxUs)) {
-        b.capped = 1;
-        InterlockedIncrement(&ts3native_counters.budgetCapped);
-        InterlockedExchangeAdd(&ts3native_counters.budgetCapNodes, b.nodes);
-    }
+    if ((b.maxNodes && b.nodes > b.maxNodes) || (b.maxUs && (b.nodes & 15) == 0 && UsSince(b.t0) > b.maxUs)) BudgetCap(b);
     return 0;
 }
 
@@ -1628,17 +1666,26 @@ static u8 CallPlanBudget(void* world, void* edx, int* outList, int* starts, int*
     const bool ready = ts3native_counters.budgetReady != 0;
     const bool global = ready && ts3native_counters.budgetMode == 1 && !(g_onlyFlagged && !(((const DWORD*)(opts + 0x2C))[0] & 1));
     const LONG cap = ready ? t_fbCapUs : 0;  // docs/134: a sim-thread sync fallback plan, also with budgetMode 0
-    if (!global && !cap)
-        return g_planOrig(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
+    const LONGLONG dl = ready ? t_fbDeadline : 0;  // docs/134 §11: a capped foreign job's deadline replaces its node clock
+    if (!global && !cap && !dl) {
+        if (!t_jobT0) return g_planOrig(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
+        LARGE_INTEGER p0;  // a foreign job with the cap off: only its Route_PlanLocked share is timed
+        QueryPerformanceCounter(&p0);
+        const u8 r0 = g_planOrig(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
+        t_jobPlanUs += UsSince(p0);
+        return r0;
+    }
     // A plan nested on this thread (from a managed call inside the search) gets its own budget; the outer one resumes after.
     const Budget outer = t_budget;
     const LONG gUs = global ? g_maxUs : 0;
-    const Budget fresh = {1, 0, {}, 0, cap && (!gUs || cap < gUs) ? cap : gUs, global ? g_maxNodes : 0};
+    const LONG nodeUs = cap && !dl && (!gUs || cap < gUs) ? cap : gUs;
+    const Budget fresh = {1, 0, {}, 0, nodeUs, global ? g_maxNodes : 0, dl, 0};
     t_budget = fresh;
     LARGE_INTEGER t0;  // whole request, lock wait included: for the counters only
     QueryPerformanceCounter(&t0);
     u8 r = g_planOrig(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     LONG us = UsSince(t0), nodes = t_budget.nodes;
+    if (t_jobT0) t_jobPlanUs += us;  // shortcut: a plan nested in this one counts twice; nesting is rare (docs/134 §4)
     if (t_budget.capped) InterlockedExchangeAdd(&ts3native_counters.budgetCapUs, us);
     if (t_budget.capped && cap) t_fbCapHit = 1;
     t_budget = outer;
@@ -1857,9 +1904,12 @@ static bool ForCaller() { return GetCurrentThreadId() == g_workerTid && (g_calle
 static void* Proxy(InvokeJob& v) {
     InvokeJob* prev = g_invJob;
     g_invJob = &v;
+    LARGE_INTEGER t0 = {};
+    if (t_jobT0) QueryPerformanceCounter(&t0);
     SetEvent(g_invReady);
     HANDLE h[2] = {g_invDone, g_jobReady};
     while (WaitForMultipleObjects(2, h, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) ServePlan();  // a plan from inside the call
+    if (t_jobT0) t_jobHostUs += UsSince(t0);  // docs/134 §11: the job waits for the sim thread to run its managed call
     g_invJob = prev;
     return v.result;
 }
@@ -1941,14 +1991,39 @@ static void G0wStarted(const G0wHold& h) {
 
 // docs/134 §10: a job >= 200 ms (the sim thread waits for its rest at its next +0x918 acquire): counted, and logged
 // (worker only, 20 lines a minute) so a run names the long jobs: foreign or own START, IC kind, capped or not
-static void JobLongNote(const AsyncJob* j, LONG us, bool capped) {
+// docs/134 §11: split of a foreign job (capAt/tail -1 = the cap did not fire): plan = Route_PlanLocked, host = waits for the sim
+// thread to run the job's managed calls, other = the rest of the IC (start points, goal step 0x75C2D0, result mapping)
+struct JobSplit { LONG capAtUs, tailUs, planUs, hostUs; };
+static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit* s = NULL) {
     static DWORD minute, lines;
     InterlockedIncrement(j->fb ? &ts3native_counters.fbjcLong : &ts3native_counters.ownJobLong);
     const DWORD now = GetTickCount();
     if (now - minute >= 60000) minute = now, lines = 0;
     if (lines++ >= 20) return;
-    Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s", us / 1000, j->fb ? "foreign" : "own", j->kind,
-        j->handle, capped ? ", capped (FbJobCapMs)" : "");
+    if (!s) {
+        Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s", us / 1000, j->fb ? "foreign" : "own", j->kind,
+            j->handle, capped ? ", capped (FbJobCapMs)" : "");
+        return;
+    }
+    Log("route async: long job %ld ms, foreign START, IC kind %d, route %08lX%s, capAt %ld ms tail %ld ms, plan %ld ms host %ld ms "
+        "other %ld ms", us / 1000, j->kind, j->handle, capped ? ", capped (FbJobCapMs)" : "", s->capAtUs < 0 ? -1 : s->capAtUs / 1000,
+        s->tailUs < 0 ? -1 : s->tailUs / 1000, s->planUs / 1000, s->hostUs / 1000, (us - s->planUs - s->hostUs) / 1000);
+}
+
+// docs/134 §11 buckets: <100, <300, <500, <1000, <2000, >=2000 ms
+static void FbjcHist(LONG* h, LONG us) {
+    static const LONG kEdgesMs[] = {100, 300, 500, 1000, 2000};
+    int i = 0;
+    while (i < 5 && us >= kEdgesMs[i] * 1000) i++;
+    InterlockedIncrement(&h[i]);
+}
+// running job is a foreign one (worker publishes it with A_RUNNING)
+static volatile LONG g_jobFb;
+// a sim-thread wait (LockAcquireAsync pump, RtWaitJob) that had a foreign job running at its start or end
+static void FbjcSimWait(LONG us, bool fb) {
+    if (!fb) return;
+    Max(&ts3native_counters.fbjcSimWaitMaxUs, us);
+    FbjcHist(ts3native_counters.fbjcWaitHist, us);
 }
 
 // Worker side: runs every queued job, oldest first. Each job: the whole original route IC of its kind (IC_Route_Plan, or
@@ -1981,6 +2056,7 @@ static void ServeAsync() {
         // stubs are armed before A_RUNNING is published and stay armed through back-offs until after A_IDLE below
         P5PreLock(j);  // P5: the replay consumer at this job's cut before the job holds +0x918 (0.35.19)
         TwArm(true);
+        g_jobFb = j->fb;  // docs/134 §11: read with A_RUNNING by the sim thread's waits
         G0wHold h = {};  // H2: the sim's locomotion window holds the start too (locowin.cpp)
         for (;;) {
             while (g_rgOffSimOpen || G0wHolds(h)) Sleep(0);
@@ -2004,26 +2080,49 @@ static void ServeAsync() {
         g_p4Phase = 1;
         P4LiveBegin(j);
         // docs/134 §10 FbJobCapMs: the sim thread waits out a long job at its next +0x918 acquire (steering, destroy), so a
-        // foreign job gets a world A* cap like a sync plan's SyncCapMs (nested plans the job's managed calls send back too)
+        // foreign job gets a world A* cap like a sync plan's SyncCapMs (nested plans the job's managed calls send back too).
+        // §11: the cap is a deadline from t0 (the job's start), not a clock from its first world A* node
         t_fbCapUs = j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : 0;
+        t_fbDeadline = t_fbCapUs ? t0.QuadPart + (LONGLONG)t_fbCapUs * g_qpf.QuadPart / 1000000 : 0;
+        t_jobT0 = j->fb ? t0.QuadPart : 0;
+        t_jobCapAt = 0;
+        t_jobPlanUs = t_jobHostUs = 0;
         t_fbCapHit = 0;
         CallIc(j->kind, j->result, j->handle, j->pt);
         t_fbCapUs = 0;
+        t_fbDeadline = 0;
         const bool capped = t_fbCapHit != 0;
         t_fbCapHit = 0;
         const LONG us = UsSince(t0);
+        JobSplit split = {-1, -1, t_jobPlanUs, t_jobHostUs};
+        if (t_jobCapAt) {
+            split.capAtUs = (LONG)((t_jobCapAt - t0.QuadPart) * 1000000 / g_qpf.QuadPart);
+            split.tailUs = us - split.capAtUs;
+        }
+        t_jobT0 = t_jobCapAt = 0;
         j->us = us;
         P4LiveEnd(j);
         SetX87(cw);
         _mm_setcsr(csr);
         LockReleaseHook(j->lock, NULL);
         InterlockedExchange(&g_async.state, A_IDLE);
+        g_jobFb = 0;
         TwArm(false);
         InterlockedExchangeAdd(&k.asyncUs, us);
         Max(&k.asyncMaxUs, us);
         if (capped) InterlockedIncrement(&k.fbjcCapped);
         Max(j->fb ? &k.fbjcMaxUs : &k.ownJobMaxUs, us);
-        if (us >= 200000) JobLongNote(j, us, capped);
+        if (j->fb) {  // docs/134 §11
+            FbjcHist(k.fbjcJobHist, us);
+            Max(&k.fbjcPlanMaxUs, split.planUs);
+            Max(&k.fbjcHostMaxUs, split.hostUs);
+            if (split.capAtUs >= 0) {
+                Max(&k.fbjcCapAtMaxUs, split.capAtUs);
+                Max(&k.fbjcTailMaxUs, split.tailUs);
+                if (k.fbjcCapUs && split.capAtUs > k.fbjcCapUs + 20000) InterlockedIncrement(&k.fbjcCapLate);
+            }
+        }
+        if (us >= 200000) JobLongNote(j, us, capped, j->fb ? &split : NULL);
         j->doneTick = GetTickCount();
         InterlockedExchange(&j->state, J_DONE);
         SetEvent(g_asyncDone);
@@ -2766,7 +2865,9 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     // waiting for the routing lock: the worker starts no further job until this thread has had it (g_rgOffSimOpen)
     const bool hold = lock == g_rgLock;
     if (hold) InterlockedIncrement(&g_rgOffSimOpen);
+    bool fb = false;  // docs/134 §11: a foreign job ran during this wait
     for (DWORD start = GetTickCount(), next = 2000;;) {
+        fb = fb || (g_async.state == A_RUNNING && g_jobFb);
         if (!AsyncBusy()) { r = P5bLock(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
         if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) ServeInvoke();
@@ -2789,6 +2890,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, waited);
     WaitNote(key, waited);
     HaNote(key, waited, hold ? HA_LOCK : HA_OTHERLOCK);
+    FbjcSimWait(waited, fb);
     return r;
 }
 
