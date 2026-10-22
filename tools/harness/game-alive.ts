@@ -42,7 +42,6 @@ export function watchGame(onDeath?: () => void) {
     } catch (e) { error = String((e as any)?.cause?.code ?? e); }
     const now = Date.now(), running = gameRunning(), why = deadReason({ running, now, lastBeatAt, error });
     if (!why) return;
-    dead = true;
     console.log(`${stamp()} FAIL: game died at ${stamp(running ? lastBeatAt : now)} (${why})`);
     console.log(`last crash report (crash-ledger triage):\n${lastTriage()}`);
     onDeath?.();
