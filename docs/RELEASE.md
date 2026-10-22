@@ -54,7 +54,17 @@ CI's stable list now also accepts `[SlotEnabledRO]`, `[AvoidRO]` and `[UnseenThr
 | `native/ts3native/out/ts3native.ini` | release defaults from `release-features.ts [ids]` | `[to fill]` |
 | `build/ts3fixes.package` | v0.1.4 defaults + [chosen ts3fixes features] (shortcuts kGoHome, kBuildingTrip, kLotTrip, kVirtualHome True) | `[to fill]` |
 
-Release `ts3native.ini` defaults: as v0.1.4 (`[GC]`, `[WaterJps]`, `[Decompress]`, `[SaveWrite]`, `[LotRemoveGuard]`, `[OptsInit]`, `[RouteAsync]` `Mode=1` `Kinds=0`, `[RouteGate]`, `[Discourage]`) plus [to fill from the decisions]. Validation: `release-validate.json` (46 jobs, ~8 h real; parts A ~5 h and B ~3 h with `--only`, see the queue note), results `docs/data/results/[date]-queue-release-validate.md`; pass rules as below plus `fbCapped` per job and route fails not above v0.1.4's.
+Release `ts3native.ini` defaults: as v0.1.4 (`[GC]`, `[WaterJps]`, `[Decompress]`, `[SaveWrite]`, `[LotRemoveGuard]`, `[OptsInit]`, `[RouteAsync]` `Mode=1` `Kinds=0`, `[RouteGate]`, `[Discourage]`) plus [to fill from the decisions]. Validation: the generated release check (below; replaces the fixed 46-job `release-validate.json`, which stays as the source of the old jobs and the fallback), results `docs/data/results/[date]-queue-release-check.md`; pass rules as below plus `fbCapped` per job and route fails not above v0.1.4's.
+
+### Release check: queue from what changed (docs/170 §4)
+
+After `release-features.ts <ids> --write`, the build and the asi copy:
+
+1. `node tools/release-check.ts v0.1.4` (dry run): prints the ship set, what changed since v0.1.4 (git diff, map `tools/harness/feature-repros.json`), the time per part, the features without a repro and the coverage table against release-validate.json. Before the write, `--features <ids>` shows the same for a candidate set.
+2. `node tools/release-check.ts v0.1.4 --write --install-repros`: writes `tools/harness/queues/release-check.json` and splices the derived `rc-*` loop repros into `repros.json` (one block at the end; only when nobody else edits it).
+3. `node tools/harness/queue.ts tools/harness/queues/release-check.json`. Parts: a smoke (BP/IP/SV 6 min), b BP save matrix + france trip, c forced repro per new/changed shipped feature with the fix on only (fixed event count), d bundle A/B on those loop repros (ABBA, 10 firings per arm; clean night), e the release-validate.json rare jobs of shipped features whose code changed (incl. SV/IP matrices and the other trips when save code changed), f 45 min BP soak.
+
+Estimate for the suggested v0.1.5 set (slotenabledro, unseenthrottle, stuckcheckasync, errortrapspread): 41 jobs, ~6.7 h, of which a-d + f ~2.9 h and e ~3.8 h (routegate.cpp and savewrite.cpp changed since v0.1.4, so the route and save rare jobs come back). A release with unchanged shipped code: a + b + f ~1.5 h plus c + d for its new features.
 
 ## Before publishing (Rodney OKs each)
 
