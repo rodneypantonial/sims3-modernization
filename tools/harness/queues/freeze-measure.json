@@ -4,9 +4,9 @@
     {
       "id": "bp-freeze-pan",
       "note": "Visible freezes + camera stutter (docs/162), Bridgeport, same all-on set and asi as sim-budget.json; slow scripted camera pan (--camera-pan: 8 lots, 120 s per pass); frames.csv (frame-times.js, default on), freezes.jsonl and nativelog.jsonl. 10 min seeded profile with both samplers. Read: node tools/harness/freeze-report.ts <tag> (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps: FrameDb_PublishFrame' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, 'camera pan:' line without FAILED. Timing only on a clean night (noisy-machine rule).",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0330",
       "save": "Baseline-BP-Spring",
-      "minCounters": 90,
+      "minCounters": 98,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -29,7 +29,8 @@
         "HitchAttr.Enabled": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "HitchAttr.Holders": 1
       },
       "run": {
         "profile": {
@@ -48,9 +49,9 @@
     {
       "id": "bp-freeze-still",
       "note": "Visible freezes + camera stutter (docs/162), Bridgeport, same all-on set and asi as sim-budget.json; camera untouched (control for the pan job: the camera changes which Sims are seen); frames.csv (frame-times.js, default on), freezes.jsonl and nativelog.jsonl. 10 min seeded profile with both samplers. Read: node tools/harness/freeze-report.ts <tag> (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps: FrameDb_PublishFrame' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty. Timing only on a clean night (noisy-machine rule).",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0330",
       "save": "Baseline-BP-Spring",
-      "minCounters": 90,
+      "minCounters": 98,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -73,7 +74,8 @@
         "HitchAttr.Enabled": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "HitchAttr.Holders": 1
       },
       "run": {
         "profile": {
@@ -91,9 +93,9 @@
     {
       "id": "ip-freeze-pan",
       "note": "Visible freezes + camera stutter (docs/162), Isla Paradiso, same all-on set and asi as sim-budget.json; slow scripted camera pan (--camera-pan: 8 lots, 120 s per pass); frames.csv (frame-times.js, default on), freezes.jsonl and nativelog.jsonl. 10 min seeded profile with both samplers. Read: node tools/harness/freeze-report.ts <tag> (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps: FrameDb_PublishFrame' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, 'camera pan:' line without FAILED. Timing only on a clean night (noisy-machine rule).",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0330",
       "save": "Baseline-IP-Spring",
-      "minCounters": 90,
+      "minCounters": 98,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -116,7 +118,8 @@
         "HitchAttr.Enabled": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "HitchAttr.Holders": 1
       },
       "run": {
         "profile": {
@@ -135,9 +138,9 @@
     {
       "id": "sv-freeze-pan",
       "note": "Visible freezes + camera stutter (docs/162), Sunset Valley, same all-on set and asi as sim-budget.json; slow scripted camera pan (--camera-pan: 8 lots, 120 s per pass); frames.csv (frame-times.js, default on), freezes.jsonl and nativelog.jsonl. 10 min seeded profile with both samplers. Read: node tools/harness/freeze-report.ts <tag> (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, '[ts3prof] publish gaps: FrameDb_PublishFrame' and '[frames] hooked' in the logs, freezes.jsonl and frames.csv not empty, 'camera pan:' line without FAILED. Timing only on a clean night (noisy-machine rule).",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0330",
       "save": "Baseline-SV-Spring",
-      "minCounters": 90,
+      "minCounters": 98,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -160,7 +163,8 @@
         "HitchAttr.Enabled": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "HitchAttr.Holders": 1
       },
       "run": {
         "profile": {
@@ -179,9 +183,9 @@
     {
       "id": "bp-freeze-pan-mainstack",
       "note": "Cause run for slow render frames: same as bp-freeze-pan plus main-thread stacks every 200 ms (main thread suspended per sample: read causes only, not FPS).",
-      "asi": "game-copy/ts3native.asi.0329",
+      "asi": "game-copy/ts3native.asi.0330",
       "save": "Baseline-BP-Spring",
-      "minCounters": 90,
+      "minCounters": 98,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -204,7 +208,8 @@
         "HitchAttr.Enabled": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "HitchAttr.Holders": 1
       },
       "run": {
         "profile": {
