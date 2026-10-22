@@ -11,13 +11,15 @@
 // Paradiso runs, many long plans) give the boot offset for every run of that boot (they agree within 2-40 ms across a day).
 // Managed samples are placed with stall-split.ts alignRun (uniform 5 Hz from ~57 s after the first row; per-run fit, inferred).
 // Set TS3_REPO=<main checkout> when running from a git worktree.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadFunctions, lookup, split } from './sample-split.ts';
 import { alignRun, category, rootOf } from './stall-split.ts';
 import { split as budgetSplit, STEER } from './sim-budget-report.ts';
 import { keyName } from './hitch-attr-report.ts';
+import { summarize } from './machine-load.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
@@ -76,6 +78,98 @@ export function queueEvents(log: string, tag: string, secs = 0): { start: number
 }
 const isStep = (text: string) => /^repro .* step (?!set_speed|camera_pan|wait)/.test(text) || /save_game|saving/.test(text);
 
+// ---- real vs excluded (docs/161 §6), shared by hitch-ab.ts, freeze-report.ts and this file: only hitches a player would see
+// in natural play count. Every slow iteration / publish gap gets exclusion() = null (real) or the first matching reason below;
+// whole runs get RunCtx.invalid (left out of pair means and pools, named).
+export const EXCL = ['first minute', 'profiler edge', 'repro-triggered', 'sampler', 'probe call', 'render-paced'] as const;
+export type Excl = typeof EXCL[number];
+export type Win = { a: number; b: number; why: Excl; what: string }; // QPC ms (the profiler's clock)
+export type RunCtx = { wins: Win[]; foreground: boolean; invalid: string | null; offSrc: string };
+export const SIM_MS = 50, EDGE_MS = 2000, STEP_POST_MS = 10_000;
+
+// first minute after the first seconds row (load) and the profiler's stop edge
+export function baseWins(rows: { t: number }[]): Win[] {
+  if (!rows.length) return [];
+  return [{ a: -Infinity, b: rows[Math.min(59, rows.length - 1)].t, why: 'first minute', what: 'load' },
+    { a: rows.at(-1)!.t - EDGE_MS, b: Infinity, why: 'profiler edge', what: 'profiler stop' }];
+}
+
+// x = one iteration [t - wallMs, t] (steps from hitches.jsonl) or one publish gap [t0, t1] with the longest sim iteration inside
+// and the iteration boundaries it spans; null = real
+export function exclusion(x: { a: number; b: number; wallMs?: number; steps?: number; gap?: { longestIterMs: number; iters: number } }, ctx: Pick<RunCtx, 'wins' | 'foreground'>): { why: Excl; what: string } | null {
+  for (const why of EXCL) { const w = ctx.wins.find(v => v.why === why && v.a < x.b && v.b > x.a); if (w) return w; }
+  // an unlogged save or load: no sim step and >= 1 s (classify's old 'harness step' rule)
+  if (x.steps === 0 && (x.wallMs ?? 0) >= 1000) return { why: 'repro-triggered', what: '0-step iteration >= 1 s (save/load)' };
+  // no sim iteration >= 50 ms inside: the screen waited on the render side (unfocused Sleep(10)/SleepEx(30), S3SS once-per-frame
+  // publish, docs/41); with [Harness] ForegroundRender=1 a gap over >= 2 publish-less iterations is still a sim-side cause
+  if (x.gap && x.gap.longestIterMs < SIM_MS && !(ctx.foreground && x.gap.iters >= 2)) return { why: 'render-paced', what: `no iteration >= ${SIM_MS} ms inside` };
+  return null;
+}
+
+const hms = (day: string, s: string, after: number) => { let t = Date.parse(`${day}T${s}Z`); if (t < after - 3600_000) t += 86400_000; return t; };
+// the run's time windows and verdict from its files. off = epoch - QPC when known exactly (frames.csv); else the coarse
+// queue-log start + LAG_MS (+-1.5 s, windows padded by that)
+export function runContext(tag: string, rows: { t: number }[], secs: number, off = NaN): RunCtx {
+  const wins = baseWins(rows), qf = join(QUEUE, `${tag}.log`), log = existsSync(qf) ? readFileSync(qf, 'utf8') : '';
+  const q = log ? queueEvents(log, tag, secs) : { start: null, events: [] as Ev[] };
+  const exact = Number.isFinite(off), pad = exact ? 200 : 1500;
+  if (!exact && q.start !== null && rows.length) off = q.start + LAG_MS - rows[0].t;
+  const offSrc = exact ? 'frames.csv' : Number.isFinite(off) ? 'queue start + lag' : 'none';
+  const add = (a: number, b: number, why: Excl, what: string) => { if (Number.isFinite(off)) wins.push({ a: a - off - pad, b: b - off + pad, why, what }); };
+  const day = q.start !== null ? new Date(q.start).toISOString().slice(0, 10) : '';
+  // repro steps (from the end of the previous step, at most 15 s before the logged return: a sync plan runs inside the call),
+  // saves, speed changes, camera_pan, test_env season/moon resets; each to 10 s after
+  let prev = q.start ?? 0;
+  for (const e of q.events) {
+    const m = /^repro \S+ step (\w+)/.exec(e.text), other = /save_game|saving|test_env guard/.test(e.text);
+    if (m && m[1] === 'wait') continue;
+    if (m || other) { add(m ? Math.max(prev, e.at - 15_000) : e.at - 3000, e.at + 1000 + STEP_POST_MS, 'repro-triggered', m ? m[1] : e.text.slice(0, 30)); if (m) prev = e.at + 1000; }
+  }
+  // samplers (both suspend the sim thread, 5 Hz: every iteration >= 200 ms in the window overlaps a suspension)
+  const sj = jsonl(join(PROFILE, `${tag}-samplers.jsonl`));
+  if (sj.length) for (const s of sj) add(s.t0, s.t1, 'sampler', s.name);
+  else for (const e of q.events) { const m = /^(managed|native) sampler (\d+) s$/.exec(e.text); if (m && +m[2] > 0) add(e.at, e.at + 1000 * (+m[2] + 1), 'sampler', m[1]); }
+  // agent calls: they run on the sim thread (keep_alive, sims_activity, autopilot, patches, time, test_env)
+  const calls = jsonl(join(PROFILE, `${tag}-calls.jsonl`));
+  if (calls.length) for (const c of calls) add(c.t0, c.t1, 'probe call', c.cmd);
+  else if (day) {
+    // older runs: one upkeep round per activity line (t = ms since profile-world's t0, logged after sims_activity); t0 from the
+    // upkeep.log stamps written at the end of the same round (1 s resolution: the tightest round bounds it)
+    const act = jsonl(join(PROFILE, `${tag}-activity.jsonl`)), uf = join(PROFILE, `${tag}-upkeep.log`);
+    const up = existsSync(uf) ? readFileSync(uf, 'utf8').split(/\r?\n/).flatMap(l => { const m = /^(\d\d:\d\d:\d\d) /.exec(l); return m ? [hms(day, m[1], q.start!)] : []; }) : [];
+    const t0 = act.length && up.length === act.length ? Math.min(...act.map((x, i) => up[i] + 1000 - x.t)) - 300 : q.start! + 1500;
+    for (const x of act) add(t0 + x.t - 2500, t0 + x.t + 1000, 'probe call', 'upkeep round');
+  }
+  const native = (existsSync(QUEUE) ? readdirSync(QUEUE) : []).filter(f => f.startsWith(`${tag}-`) && /^\d{4}-ts3native\.log$/.test(f.slice(tag.length + 1))).map(f => readFileSync(join(QUEUE, f), 'utf8')).join('\n');
+  const foreground = /ForegroundRender\s*[=:]\s*1\b/.test(native) || q.events.some(e => /ForegroundRender\s*[=:]\s*1\b/.test(e.text));
+  return { wins, foreground, invalid: runInvalid(join(PROFILE, `${tag}-machine.jsonl`), rows.length, secs, q), offSrc };
+}
+
+// whole run invalid: profiler cut short, noisy machine (machine-load.ts: other >= 10% of the machine or clock drop = not
+// comparable, or other apps >= 10% of the game CPUs), crash or abort (no 'done; game alive' after the profile window)
+export function runInvalid(mf: string, nRows: number, secs: number, q: { start: number | null; events: Ev[] }): string | null {
+  const why: string[] = [];
+  if (nRows < 0.8 * secs) why.push(`profiler cut short (${nRows} of ${secs} s)`);
+  const m = summarize(mf), rows = jsonl(mf).filter((r: any) => typeof r.og === 'number');
+  const og = rows.length ? rows.reduce((s: number, r: any) => s + r.og, 0) / rows.length : 0;
+  if (!m.ok || og >= 10) why.push(`noisy machine (${m.ok ? `others ${og.toFixed(1)}% of game CPUs` : m.line.replace(/^.*NOT comparable: /, '').replace(/;.*$/, '')})`);
+  if (q.start !== null && !q.events.some(e => /^done; game alive/.test(e.text))) why.push('crash or abort (no "done; game alive")');
+  return why.length ? why.join('; ') : null; // every reason named
+}
+
+// excluded points by reason: n, ms, >= 300 / >= 1000, max, and seconds of run time dropped with them
+export type ExclRow = { n: number; ms: number; n300: number; n1000: number; max: number; secs: number };
+export function exclAdd(t: Map<string, ExclRow>, why: string, ms: number, secs = 0) {
+  const r = t.get(why) ?? { n: 0, ms: 0, n300: 0, n1000: 0, max: 0, secs: 0 };
+  if (ms) { r.n++; r.ms += ms; r.n300 += +(ms >= 300); r.n1000 += +(ms >= 1000); r.max = Math.max(r.max, ms); }
+  r.secs += secs; t.set(why, r);
+}
+export function exclTable(t: Map<string, ExclRow>, unit = 'iterations') {
+  const L = [`Excluded (${unit} >= ${SIM_MS} ms; repro-triggered = game cost of the harness's own commands, not natural play)`, '', `| Reason | n | ms | >= 300 | >= 1000 | max ms | min dropped |`, '|---|---|---|---|---|---|---|'];
+  for (const why of [...EXCL, ...[...t.keys()].filter(k => !(EXCL as readonly string[]).includes(k))]) { const r = t.get(why); if (r) L.push(`| ${why} | ${r.n} | ${Math.round(r.ms)} | ${r.n300} | ${r.n1000} | ${Math.round(r.max)} | ${(r.secs / 60).toFixed(1)} |`); }
+  return L.join('\n');
+}
+
 // fine offset (epoch - QPC): samples inside route-heavy iterations should show a route frame, samples inside route-free ones not
 export function fineOffset(samples: { t: number; r: boolean }[], hitches: H[], coarse: number, span = 15_000, step = 10) {
   const iv = hitches.filter(h => h.wallMs >= 100).map(h => ({ a: h.t - h.wallMs, b: h.t, rf: (h.route ?? 0) / h.wallMs })).sort((x, y) => x.a - y.a);
@@ -118,10 +212,11 @@ function main(minMs: number, since: string, topN: number, jsonOut?: string) {
     return { tag, id: tag, secs, rows, hitches, q, sim, q0, coarse, fine, world: (/-(bp|ip|sv)-/.exec(tag) ?? [])[1] ?? '?', off: NaN, offSrc: '' };
   }).filter(r => r.rows.length > 30 && !isNaN(r.coarse));
   bootOffsets(runs).forEach((o, i) => { runs[i].off = o.off; runs[i].offSrc = o.src; });
+  const ctxs = new Map(runs.map(r => [r, runContext(r.tag, r.rows, r.secs, r.offSrc.startsWith('boot') ? r.off : NaN)]));
   // a tag reused for two lengths (verify-2026-10-16-*: 420 and 480 s) is shown as tag@secs; files stay keyed by the tag
   runs.forEach(r => { if (runs.filter(x => x.tag === r.tag).length > 1) r.id = `${r.tag}@${r.secs}`; });
 
-  type Rec = { tag: string; world: string; h: H; rel: number; at: number; cls: Cls; step: string | null; events: string[]; native: string[][]; managed: string[][]; acts: string[]; dSims: number };
+  type Rec = { tag: string; world: string; h: H; rel: number; at: number; cls: Cls; step: string | null; events: string[]; native: string[][]; managed: string[][]; acts: string[]; dSims: number; excl: string | null };
   const recs: Rec[] = [], baseNative: string[][] = [], baseManaged: string[][] = [];
   const actAll = new Map<string, number>(); let actN = 0;
   for (const r of runs) {
@@ -143,17 +238,21 @@ function main(minMs: number, since: string, topN: number, jsonOut?: string) {
       const ai = act.reduce((b: number, a: any, i: number) => a.t <= sinceStart ? i : b, -1);
       const acts = ai >= 0 ? act[ai].sims.map((x: any) => x[1]).filter(Boolean) : [];
       const dSims = ai >= 1 ? act[ai].sims.length - act[ai - 1].sims.length : 0;
-      recs.push({ tag: r.id, world: r.world, h, rel, at, cls: classify(h, rel, step), step, events: evs.map(e => e.text.slice(0, 60)), native, managed, acts, dSims });
+      const ctx = ctxs.get(r)!, ex = ctx.invalid ? 'run invalid' : exclusion({ a: h.t - h.wallMs, b: h.t, wallMs: h.wallMs, steps: h.steps }, ctx)?.why ?? null;
+      recs.push({ tag: r.id, world: r.world, h, rel, at, cls: classify(h, rel, step), step, events: evs.map(e => e.text.slice(0, 60)), native, managed, acts, dSims, excl: ex });
     }
   }
 
-  const all = recs.reduce((a, x) => a + x.h.wallMs, 0), game = recs.filter(x => x.cls !== 'harness step'), gameMs = game.reduce((a, x) => a + x.h.wallMs, 0);
+  // game-only = real (exclusion() null, run valid); the excluded ones are listed by reason
+  const all = recs.reduce((a, x) => a + x.h.wallMs, 0), game = recs.filter(x => !x.excl), gameMs = game.reduce((a, x) => a + x.h.wallMs, 0);
+  const ext = new Map<string, ExclRow>(); recs.forEach(x => x.excl && exclAdd(ext, x.excl, x.h.wallMs));
+  console.log(`${exclTable(ext, `iterations >= ${minMs} ms; every one counted`).replace(` >= ${SIM_MS} ms`, '')}\n\ninvalid runs: ${runs.filter(r => ctxs.get(r)!.invalid).map(r => `${r.id} (${ctxs.get(r)!.invalid})`).join(', ') || 'none'}\n`);
   console.log(`## Runs (${runs.length}, profiler files since ${since}; hitch >= ${minMs} ms)\n| Run | World | Iterations >= ${minMs} | ms | Offset source | simstack samples | fine score |\n|---|---|---|---|---|---|---|`);
   for (const r of runs) { const x = recs.filter(y => y.tag === r.id); console.log(`| ${r.id} | ${r.world} | ${x.length} | ${Math.round(x.reduce((a, y) => a + y.h.wallMs, 0))} | ${r.offSrc} | ${r.sim.length} | ${r.fine ? r.fine.score.toFixed(1) : '-'} |`); }
 
   const buckets = [[300, 500], [500, 1000], [1000, 2000], [2000, Infinity]];
-  console.log(`\n## Size buckets (all ${recs.length} iterations, ${Math.round(all)} ms; game-only excludes harness steps)\n| Wall ms | n | ms | n game-only | ms game-only |\n|---|---|---|---|---|`);
-  for (const [a, b] of buckets) { const s = recs.filter(x => x.h.wallMs >= a && x.h.wallMs < b), g = s.filter(x => x.cls !== 'harness step'); console.log(`| ${a}-${b === Infinity ? '' : b} | ${s.length} | ${Math.round(s.reduce((p, x) => p + x.h.wallMs, 0))} | ${g.length} | ${Math.round(g.reduce((p, x) => p + x.h.wallMs, 0))} |`); }
+  console.log(`\n## Size buckets (all ${recs.length} iterations, ${Math.round(all)} ms; game-only = real, excluded points out)\n| Wall ms | n | ms | n game-only | ms game-only |\n|---|---|---|---|---|`);
+  for (const [a, b] of buckets) { const s = recs.filter(x => x.h.wallMs >= a && x.h.wallMs < b), g = s.filter(x => !x.excl); console.log(`| ${a}-${b === Infinity ? '' : b} | ${s.length} | ${Math.round(s.reduce((p, x) => p + x.h.wallMs, 0))} | ${g.length} | ${Math.round(g.reduce((p, x) => p + x.h.wallMs, 0))} |`); }
   const STAGES = ['threaded', 'taskObjects', 'locomotion', 'animPose', 'animSacs', 'script', 'gcMark', 'fin', 'oneShot', 'publish'];
   const unacc = game.reduce((a, x) => a + x.h.wallMs - STAGES.reduce((s, k) => s + (x.h[k] ?? 0), 0), 0);
   console.log(`\n## Stage share of game-only >= ${minMs} ms time (${game.length} iterations, ${Math.round(gameMs)} ms)\n| Stage | Share |\n|---|---|`);
@@ -221,7 +320,7 @@ function main(minMs: number, since: string, topN: number, jsonOut?: string) {
     const end = (r.rows.at(-1)!.t + r.off - r.q.start!) / 1000, sec = abSec.get(p) ?? [0, 0], skip = (r.q0 + r.off - r.q.start!) / 1000 + 60;
     sl.forEach((s, i) => { if (!s.warmup) sec[s.on ? 0 : 1] += Math.max(0, Math.min(sl[i + 1]?.from ?? end, end) - Math.max(s.from, skip)); });
     abSec.set(p, sec);
-    for (const x of recs.filter(y => y.tag === r.id && y.cls !== 'harness step' && y.rel >= 60)) {
+    for (const x of recs.filter(y => y.tag === r.id && !y.excl)) {
       const s = (x.at - r.q.start!) / 1000, k = sl.findLastIndex(y => y.from <= s);
       if (k < 0 || sl[k].warmup) continue;
       const key = `${p} | ${x.cls}`, v = abRows.get(key) ?? [0, 0, 0, 0], o = sl[k].on ? 0 : 2; v[o]++; v[o + 1] += x.h.wallMs; abRows.set(key, v);
@@ -258,6 +357,28 @@ function selfCheck() {
   assert(Math.abs(f.off - off) <= 100 && f.score >= 3, `fineOffset ${f.off - off} ${f.score}`);
   const b = bootOffsets([{ coarse: 5000 }, { coarse: 7000, fine: { off: 6100, score: 30 } }, { coarse: 900_000 }]);
   assert(b[0].off === 6100 && b[1].off === 6100 && b[2].off === 900_000 && b[2].src === 'start+lag', `bootOffsets ${JSON.stringify(b)}`);
+  // exclusion: one fixture per reason. Rows every 1 s from QPC 1000 for 600 s; harness windows as runContext builds them
+  const rows = Array.from({ length: 600 }, (_, i) => ({ t: 1000 + i * 1000 }));
+  const wins: Win[] = [...baseWins(rows), { a: 200_000, b: 215_000, why: 'repro-triggered', what: 'sim_route_to' },
+    { a: 300_000, b: 481_000, why: 'sampler', what: 'native' }, { a: 100_000, b: 103_500, why: 'probe call', what: 'upkeep round' }];
+  const ctx = { wins, foreground: false }, it = (t: number, wallMs: number, steps = 3) => exclusion({ a: t - wallMs, b: t, wallMs, steps }, ctx)?.why ?? 'real';
+  assert(it(30_000, 400) === 'first minute' && it(599_500, 400) === 'profiler edge', 'first minute / edge');
+  assert(it(205_000, 2000) === 'repro-triggered' && it(350_000, 300) === 'sampler' && it(102_000, 400) === 'probe call', 'windows');
+  assert(it(150_000, 400) === 'real' && it(150_000, 1200, 0) === 'repro-triggered', 'real / 0-step save');
+  // repro-triggered wins over sampler when both overlap
+  assert(exclusion({ a: 299_900, b: 300_400 }, { wins: [...wins, { a: 300_200, b: 300_300, why: 'repro-triggered', what: 'x' }], foreground: false })?.why === 'repro-triggered', 'priority');
+  const gap = (longestIterMs: number, iters: number, fg = false) => exclusion({ a: 150_000, b: 150_200, gap: { longestIterMs, iters } }, { wins, foreground: fg })?.why ?? 'real';
+  assert(gap(10, 0) === 'render-paced' && gap(10, 3) === 'render-paced' && gap(180, 1) === 'real', 'render-paced unfocused');
+  assert(gap(10, 3, true) === 'real' && gap(10, 0, true) === 'render-paced', 'ForegroundRender keeps a sim-side gap');
+  // whole run invalid: cut short, noisy (others on the game CPUs, other CPU, clock drop), crash/abort, valid
+  const tmp = join(tmpdir(), `wh-selfcheck-${process.pid}.jsonl`), mrow = (o: object) => JSON.stringify({ t: 0, other: 2, ts3w: 13, top: [], perf: 180, og: 4, ...o });
+  const qok = { start: 0, events: [{ at: 1, text: 'done; game alive' }] }, inv = (lines: object[], n = 600, q: any = qok) => { writeFileSync(tmp, lines.map(mrow).join('\n') + '\n'); return runInvalid(tmp, n, 600, q); };
+  assert(inv([{}], 400)?.startsWith('profiler cut short') === true, 'cut');
+  assert(inv([{ og: 18.8 }])?.startsWith('noisy machine (others 18.8%') === true && inv([{ other: 12 }])?.startsWith('noisy machine') === true && inv([{}, { perf: 100 }])?.startsWith('noisy machine') === true, 'noisy');
+  assert(inv([{}], 600, { start: 0, events: [] })?.startsWith('crash') === true && inv([{}]) === null, 'crash / valid');
+  rmSync(tmp);
+  const et = new Map<string, ExclRow>(); exclAdd(et, 'sampler', 400, 180); exclAdd(et, 'sampler', 1200); exclAdd(et, 'render-paced', 60);
+  assert(/\| sampler \| 2 \| 1600 \| 2 \| 1 \| 1200 \| 3\.0 \|/.test(exclTable(et)) && exclTable(et).indexOf('sampler') < exclTable(et).indexOf('render-paced'), 'exclTable');
   console.log('self-check ok');
 }
 

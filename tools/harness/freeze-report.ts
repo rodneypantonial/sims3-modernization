@@ -5,27 +5,28 @@
 // -seconds.csv (stutter-profile.js, QPC ms), -frames.csv (frame-times.js, QPC + epoch ms), <tag>-nativelog.jsonl (sync-plan lines
 // of ts3native.log stamped with epoch ms), <tag>-managed.jsonl (C# stacks, minutes 1-4 only, placed by stall-split.ts alignRun).
 // Visible freeze = time between two FrameDb_PublishFrame calls (the renderer holds the newest frame until the next one). Camera
-// stutter = presented frame time on the main thread. The first 60 s after the first seconds row are left out (load work, as
-// hitch-attr-report.ts). Each freeze >= --min ms gets worst-hitches.ts cause() of its longest iteration (class, lead bucket,
+// stutter = presented frame time on the main thread. Real only (docs/161 §6, worst-hitches.ts exclusion): first minute, profiler
+// edge, repro steps, samplers, agent calls and render-paced gaps are excluded and listed by reason; a noisy/cut/crashed run is
+// marked INVALID. Each freeze >= --min ms gets worst-hitches.ts cause() of its longest iteration (class, lead bucket,
 // longest route-job wait), the sync plan logged in it (reason) and the managed category sampled in it.
 // Set TS3_REPO=<main checkout> when running from a git worktree.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cause } from './worst-hitches.ts';
+import { baseWins, cause, exclAdd, exclTable, exclusion, runContext, type ExclRow, type RunCtx } from './worst-hitches.ts';
 import { alignRun, category } from './stall-split.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile');
-const SKIP_MS = 60_000, LOG_MS = 50;
+const LOG_MS = 50;
 // thresholds shared with hitch-ab.ts (keep the same lists there)
 export const FREEZE_MS = [100, 300, 500, 1000, 2000], FRAME_MS = [50, 100, 300];
 
 type R = Record<string, any>;
 export type Freeze = { t0: number; t1: number; gapMs: number; prevGapMs: number; n: number; iters: number };
 export type Frame = { epoch: number; q: number; ms: number; fg: number };
-export type Run = { tag: string; secs: number; rows: R[]; hitches: R[]; freezes: Freeze[]; frames: Frame[]; nlog: { t: number; line: string }[]; managed: string[][] };
+export type Run = { tag: string; secs: number; rows: R[]; hitches: R[]; freezes: Freeze[]; frames: Frame[]; nlog: { t: number; line: string }[]; managed: string[][]; ctx?: RunCtx };
 
 // nearest-rank percentile when only the values >= LOG_MS are known: null = below LOG_MS
 export function tailPct(tail: number[], total: number, p: number): number | null {
@@ -47,12 +48,23 @@ export function syncPlans(nlog: Run['nlog']) {
   return out;
 }
 
+// Real vs excluded (worst-hitches.ts exclusion, docs/161 §6): seconds rows inside an excluded window (first minute, profiler
+// edge, repro step, sampler, probe call) leave the minutes, publishes and frames; a gap is excluded by its own window, its row's,
+// or as render-paced (no sim iteration >= 50 ms inside); counts, percentiles and causes are over real gaps only
 export function analyze(r: Run, minMs = 300) {
-  const t0 = r.rows[0]?.t ?? r.freezes[0]?.t0 ?? 0, from = t0 + SKIP_MS, to = r.rows.at(-1)?.t ?? Infinity;
-  const rows = r.rows.filter(x => x.t > from), mins = rows.length ? (to - from) / 60000 : 0;
-  const fz = r.freezes.filter(f => f.t1 > from && f.t1 <= to), gaps = fz.map(f => f.gapMs);
-  const hasPub = rows.some(x => 'publishes' in x), pubs = rows.reduce((s, x) => s + (x.publishes ?? 0), 0), iters = rows.reduce((s, x) => s + (x.iters ?? 0), 0);
-  const frames = r.frames.filter(f => f.q > from && f.q <= to), fms = frames.map(f => f.ms);
+  const ctx = r.ctx ?? { wins: baseWins(r.rows), foreground: false, invalid: null, offSrc: 'none' };
+  const t0 = r.rows[0]?.t ?? r.freezes[0]?.t0 ?? 0;
+  const rowWhy = r.rows.map((x, i) => exclusion({ a: i ? r.rows[i - 1].t : x.t - 1000, b: x.t }, ctx)?.why ?? null);
+  const excl = new Map<string, ExclRow>(); rowWhy.forEach(w => w && exclAdd(excl, w, 0, 1));
+  const rowOf = (t: number) => r.rows.findIndex(x => x.t >= t);
+  const rows = r.rows.filter((_, i) => !rowWhy[i]), mins = rows.length / 60;
+  const hasPub = rows.some(x => 'publishes' in x);
+  let pubs = rows.reduce((s, x) => s + (x.publishes ?? 0), 0);
+  const iters = rows.reduce((s, x) => s + (x.iters ?? 0), 0);
+  // frames in excluded windows leave the frame stats too: the sampler windows also slow the main thread (render jobs the
+  // suspended sim thread's pump runs, docs/41); counted apart by reason
+  const frameExcl = new Map<string, ExclRow>();
+  const frames = r.frames.filter(f => { const w = exclusion({ a: f.q - f.ms, b: f.q }, ctx)?.why; if (w) exclAdd(frameExcl, w, f.ms); return !w; }), fms = frames.map(f => f.ms);
   // epoch - QPC from the frame log (both stamped in the same call); without frames the sync-plan join is skipped
   const off = r.frames.length ? nearest(r.frames.map(f => f.epoch - f.q), 0.5) : NaN;
   const plans = syncPlans(r.nlog);
@@ -60,6 +72,14 @@ export function analyze(r: Run, minMs = 300) {
   const ma = r.managed.length && r.rows.length > 30 ? alignRun(r.tag, r.managed, r.rows, r.hitches, r.secs) : null;
   const itersOf = (f: Freeze) => f.n !== undefined && tl.size ? Array.from({ length: f.iters + 1 }, (_, k) => tl.get(f.n - f.iters + k)).filter(Boolean) as R[]
     : r.hitches.filter(h => h.t - h.wallMs < f.t1 && h.t > f.t0); // older hitches without n: by time
+  const fz = r.freezes.filter(f => {
+    const ri = rowOf(f.t1), longest = Math.max(0, ...itersOf(f).map(h => h.wallMs));
+    const why = exclusion({ a: f.t0, b: f.t1, gap: { longestIterMs: longest, iters: f.iters } }, ctx)?.why ?? (ri < 0 ? 'profiler edge' : rowWhy[ri]);
+    if (!why) return true;
+    exclAdd(excl, why, f.gapMs);
+    if (ri >= 0 && !rowWhy[ri]) pubs--; // an excluded gap in a kept row leaves the publish count too
+    return false;
+  }), gaps = fz.map(f => f.gapMs);
   const detail = fz.filter(f => f.gapMs >= LOG_MS).map(f => {
     const its = itersOf(f), main = its.sort((a, b) => b.wallMs - a.wallMs)[0];
     const c = main ? cause(main as any, (main.t - t0) / 1000, null) : null;
@@ -73,7 +93,7 @@ export function analyze(r: Run, minMs = 300) {
   const causes = new Map<string, typeof big>(); for (const d of big) causes.set(d.cls, [...(causes.get(d.cls) ?? []), d]);
   const over100 = detail.filter(d => d.f.gapMs >= 100);
   return {
-    tag: r.tag, t0, mins, minMs, freezes: per10(gaps, mins, FREEZE_MS), hasPub, pubs, iters,
+    tag: r.tag, t0, mins, minMs, excl, frameExcl, invalid: ctx.invalid, foreground: ctx.foreground, freezes: per10(gaps, mins, FREEZE_MS), hasPub, pubs, iters,
     gap: { p99: hasPub ? tailPct(gaps, pubs, 0.99) : NaN, p999: hasPub ? tailPct(gaps, pubs, 0.999) : NaN, max: gaps.length ? Math.max(...gaps) : 0 },
     frames: { n: frames.length, fps: fms.length ? fms.length / (fms.reduce((a, b) => a + b, 0) / 1000) : 0, p99: nearest(fms, 0.99), p999: nearest(fms, 0.999), max: fms.length ? Math.max(...fms) : NaN,
       over: per10(fms, mins, FRAME_MS, true), focused: frames.length ? frames.filter(f => f.fg).length / frames.length : 0 },
@@ -93,13 +113,15 @@ export function analyze(r: Run, minMs = 300) {
 const f0 = (x: number | null) => x === null ? `< ${LOG_MS}` : Number.isFinite(x) ? String(Math.round(x)) : '-';
 const f1 = (x: number) => x.toFixed(1);
 export function report(a: ReturnType<typeof analyze>, topN = 10) {
-  const L = [`## ${a.tag} (${f1(a.mins)} min after the first minute)`, ''];
+  const L = [`## ${a.tag} (${f1(a.mins)} real min)`, ''];
+  if (a.invalid) L.push(`**RUN INVALID: ${a.invalid}** (numbers below shown for reading only; left out of pair means)`, '');
   L.push(`Visible Sim freezes (publish gaps) per 10 min: ${FREEZE_MS.map(m => `>= ${m} ms ${f1(a.freezes[m])}`).join(', ')}`);
   L.push(`Publish gap p99 ${f0(a.gap.p99)} / p99.9 ${f0(a.gap.p999)} / max ${f0(a.gap.max)} ms` + (a.hasPub ? ` (${a.pubs} publishes, ${a.iters} iterations, ${(a.pubs / Math.max(1, a.iters)).toFixed(2)} per iteration)` : ' (no publishes column: profiler older than docs/162, percentiles unknown)'));
-  L.push(a.frames.n ? `Presented frames: ${a.frames.n} (${f1(a.frames.fps)} FPS, focused ${Math.round(100 * a.frames.focused)}%), p99 ${f0(a.frames.p99)} / p99.9 ${f0(a.frames.p999)} / max ${f0(a.frames.max)} ms; per 10 min ${FRAME_MS.map(m => `> ${m} ms ${f1(a.frames.over[m])}`).join(', ')}`
+  L.push(a.frames.n ? `Presented frames: ${a.frames.n} (${f1(a.frames.fps)} FPS, focused ${Math.round(100 * a.frames.focused)}%), p99 ${f0(a.frames.p99)} / p99.9 ${f0(a.frames.p999)} / max ${f0(a.frames.max)} ms; per 10 min ${FRAME_MS.map(m => `> ${m} ms ${f1(a.frames.over[m])}`).join(', ')}; excluded frames ${[...a.frameExcl].map(([k, x]) => `${k} ${x.n} (${x.n ? f1(x.n / (x.ms / 1000)) : '-'} FPS)`).join(', ') || 'none'}`
     : 'Presented frames: none (no frames.csv)');
   L.push(`Gap vs iteration (gaps >= 100 ms, ${a.vsIter.n}): gap - longest iteration inside p50 ${f0(a.vsIter.extraP50)} / p90 ${f0(a.vsIter.extraP90)} ms; no iteration >= ${LOG_MS} ms inside ${a.vsIter.noLongIter}; spanning >= 2 iteration boundaries ${a.vsIter.multiIter}; previous gap p50 ${f0(a.vsIter.prevGapP50)} ms (interpolation slack, docs/162 §2)`);
-  L.push(`Joins: ${a.syncJoin}; ${a.managedJoin}`, '');
+  L.push(`Joins: ${a.syncJoin}; ${a.managedJoin}; ForegroundRender ${a.foreground ? 'on' : 'off (gaps with no iteration >= 50 ms = render-paced)'}`, '');
+  L.push(exclTable(a.excl, 'publish gaps'), '');
   L.push(`### Top causes, freezes >= ${a.minMs} ms`, '', '| Cause (longest iteration) | n | ms | median | max | lead bucket | longest route-job wait | sync plan reason | managed |', '|---|---|---|---|---|---|---|---|---|');
   for (const c of a.causes) L.push(`| ${c.cls} | ${c.n} | ${Math.round(c.ms)} | ${Math.round(c.med)} | ${Math.round(c.max)} | ${c.lead} | ${c.wait} | ${c.reason} | ${c.managed} |`);
   L.push('', `### Worst ${topN}`, '', '| s | gap ms | iterations | longest iteration ms | cause | lead | wait | plans (n/ms) | sync plan | managed |', '|---|---|---|---|---|---|---|---|---|---|');
@@ -116,9 +138,11 @@ const csv = (f: string) => {
 export function load(tag: string): Run {
   const f = readdirSync(PROFILE).find(n => n.startsWith(`${tag}-`) && /^\d+-freezes\.jsonl$/.test(n.slice(tag.length + 1)));
   if (!f) throw new Error(`no ${tag}-<secs>-freezes.jsonl in ${PROFILE} (profiler older than docs/162, or set TS3_REPO from a worktree)`);
-  const base = join(PROFILE, f.replace(/-freezes\.jsonl$/, ''));
-  return { tag, secs: Number(/-(\d+)-freezes/.exec(f)![1]), rows: csv(`${base}-seconds.csv`), hitches: jsonl(`${base}-hitches.jsonl`), freezes: jsonl(`${base}-freezes.jsonl`),
-    frames: csv(`${base}-frames.csv`).map(x => ({ epoch: x.epochMs, q: x.qpcMs, ms: x.frameMs, fg: x.fg })).filter(x => Number.isFinite(x.q) && Number.isFinite(x.ms)),
+  const base = join(PROFILE, f.replace(/-freezes\.jsonl$/, '')), secs = Number(/-(\d+)-freezes/.exec(f)![1]), rows = csv(`${base}-seconds.csv`);
+  const frames = csv(`${base}-frames.csv`).map(x => ({ epoch: x.epochMs, q: x.qpcMs, ms: x.frameMs, fg: x.fg })).filter(x => Number.isFinite(x.q) && Number.isFinite(x.ms));
+  // the frame log stamps epoch and QPC in one call: the exact clock offset for the harness windows
+  const ctx = runContext(tag, rows, secs, frames.length ? nearest(frames.map(x => x.epoch - x.q), 0.5) : NaN);
+  return { tag, secs, rows, hitches: jsonl(`${base}-hitches.jsonl`), freezes: jsonl(`${base}-freezes.jsonl`), frames, ctx,
     nlog: jsonl(join(PROFILE, `${tag}-nativelog.jsonl`)), managed: jsonl(join(PROFILE, `${tag}-managed.jsonl`)) };
 }
 
@@ -128,9 +152,10 @@ function selfCheck() {
   const sp = syncPlans([{ t: 5, line: 'route async: sync plan 84 ms, IC Plan, reason Los, entry nojob, route 2579B9B2, caller 41782227 (0 lines rate-limited before)' },
     { t: 5, line: 'route async: script stack of route 2579B9B2 (innermost first): A.B < C.D < E.F < G.H' }]);
   assert.deepEqual(sp, [{ t: 5, ms: 84, ic: 'Plan', reason: 'Los', entry: 'nojob', stack: 'A.B < C.D < E.F' }]);
-  // 3 min run: rows every s from QPC 1000; epoch = QPC + 1e6. Freezes: one in the first minute (dropped), a 450 ms route freeze
-  // over iterations 200-201 with a sync plan logged 0.6 s later, a 120 ms gap with no long iteration (2 boundaries, 0 steps)
-  const rows = Array.from({ length: 181 }, (_, i) => ({ t: 1000 + i * 1000, iters: 40, publishes: 30 }));
+  // 3 min run: rows every s from QPC 1000; epoch = QPC + 1e6. Freezes: one in the first minute (excluded), a 450 ms route freeze
+  // over iterations 200-201 with a sync plan logged 0.6 s later, a 120 ms and a 60 ms gap with no long iteration (render-paced
+  // unless ForegroundRender and >= 2 boundaries). Rows 60-179 are real (2.0 min; the last 2 s are the profiler edge)
+  const rows = Array.from({ length: 182 }, (_, i) => ({ t: 1000 + i * 1000, iters: 40, publishes: 30 }));
   const run: Run = { tag: 'fx-bp', secs: 180, rows, managed: [],
     freezes: [{ t0: 10_000, t1: 10_900, gapMs: 900, prevGapMs: 30, n: 5, iters: 1 }, { t0: 100_000, t1: 100_450, gapMs: 450, prevGapMs: 33, n: 201, iters: 1 },
       { t0: 120_000, t1: 120_120, gapMs: 120, prevGapMs: 30, n: 300, iters: 2 }, { t0: 130_000, t1: 130_060, gapMs: 60, prevGapMs: 30, n: 400, iters: 0 }],
@@ -140,11 +165,20 @@ function selfCheck() {
     nlog: [{ t: 1_000_000 + 101_050, line: 'route async: sync plan 390 ms, IC Plan, reason NoStart, entry own, route 1, caller 2 (0 lines rate-limited before)' },
       { t: 1_000_000 + 101_050, line: 'route async: sync plan 900 ms, IC Plan, reason Los, entry own, route 1, caller 2 (0 lines rate-limited before)' }] };
   const a = analyze(run, 300);
-  assert.equal(Math.round(a.mins), 2);
-  assert.deepEqual(a.freezes, { 100: 10, 300: 5, 500: 0, 1000: 0, 2000: 0 }); // 2 and 1 freezes in 2 min
-  assert.equal(a.pubs, 30 * 120); assert.equal(a.gap.p99, null); assert.equal(a.gap.max, 450); // 3 logged of 3600: p99 below 50 ms
+  assert.equal(a.mins, 2);
+  assert.deepEqual(a.freezes, { 100: 5, 300: 5, 500: 0, 1000: 0, 2000: 0 }); // 1 real freeze in 2 min
+  assert.equal(a.pubs, 30 * 120 - 2); assert.equal(a.gap.p99, null); assert.equal(a.gap.max, 450); // 1 real logged of 3598: p99 below 50 ms
+  assert.deepEqual([...a.excl].map(([k, x]) => [k, x.n, x.ms, x.secs]), [['first minute', 1, 900, 60], ['profiler edge', 0, 0, 2], ['render-paced', 2, 180, 0]]);
   assert.equal(a.frames.max, 350); assert.equal(a.frames.over[300], 5); assert.equal(a.frames.over[50], 5);
-  assert.equal(a.vsIter.n, 2); assert.equal(a.vsIter.noLongIter, 1); assert.equal(a.vsIter.multiIter, 1);
+  assert.equal(a.vsIter.n, 1); assert.equal(a.vsIter.noLongIter, 0); assert.equal(a.vsIter.multiIter, 0);
+  // ForegroundRender=1: the 120 ms gap over 2 publish-less boundaries is sim-side and stays; a sampler window over 95-105 s
+  // drops 10 rows and the 450 ms freeze with them
+  const fg = analyze({ ...run, ctx: { wins: baseWins(rows), foreground: true, invalid: null, offSrc: 'x' } }, 300);
+  assert.deepEqual(fg.freezes, { 100: 10, 300: 5, 500: 0, 1000: 0, 2000: 0 }); assert.equal(fg.excl.get('render-paced')!.n, 1);
+  const sm = analyze({ ...run, ctx: { wins: [...baseWins(rows), { a: 95_000, b: 105_000, why: 'sampler', what: 'native' }], foreground: false, invalid: 'noisy machine (x)', offSrc: 'x' } }, 300);
+  assert.equal(sm.mins, 110 / 60); assert.deepEqual([sm.excl.get('sampler')!.n, sm.excl.get('sampler')!.secs], [1, 10]); assert.equal(sm.gap.max, 0);
+  assert.match(report(sm), /RUN INVALID: noisy machine/);
+  assert.equal(sm.frameExcl.get('sampler')!.n, 625); assert.match(report(sm), /excluded frames .*sampler 625 \(62\.5 FPS\)/); // 10 s of 16 ms frames
   assert.equal(a.causes.length, 1); assert.equal(a.causes[0].cls, 'route search'); assert.equal(a.causes[0].lead, 'route (1)');
   assert.equal(a.causes[0].reason, 'NoStart Plan (1)'); // the 900 ms line is longer than the gap: not this freeze's plan
   assert.match(a.causes[0].wait, /^gate 10 goal step/);
