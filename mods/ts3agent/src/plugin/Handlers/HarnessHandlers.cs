@@ -35,6 +35,7 @@ namespace Ts3Agent
             RegisterLabels();
             RegisterTravel();
             RegisterRouteFreeze();
+            RegisterStory();
             Dispatcher.Register("patch_test", PatchTest);
             Dispatcher.Register("method_handle", MethodHandle);
             Dispatcher.Register("patch_test_cold", PatchTestCold);
