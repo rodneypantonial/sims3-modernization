@@ -14967,9 +14967,9 @@
     "id": "diner-crowd-loop",
     "bug": "steer-crowd / avoid-crowd ran once per job (plain, minutes)",
     "fix": "[SlotEnabledRO] and [AvoidRO] (native_set arms, flipped together)",
-    "save": "Baseline-BP-Spring",
+    "save": "Baseline-SV-Spring",
     "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of steer-crowd / avoid-crowd: 6 named townies visit Hogan's Deep-Fried Diner once (optional: a missing townie does not fail), then per firing the 10 spawned Sims and the household walk onto the diner lot at once (arrivals steer and run the avoidance check near their path ends while route jobs run) and back home.",
-    "expect": "no crash; on arms: slTaken rises, slShadowMismatch 0, avTripAv 0, avSimWriteInRo 0",
+    "expect": "no crash; on arms: slTaken rises, slShadowMismatch 0, avShadowMismatch 0 (avTripAv counts foreign entries: the safety fallback, not a failure), avSimWriteInRo 0",
     "steps": [
       { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },
       { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },

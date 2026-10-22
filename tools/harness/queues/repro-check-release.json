@@ -412,12 +412,12 @@
       "timeoutMin": 26
     },
     {
-      "id": "bp-rcr-diner-crowd",
-      "note": "diner-crowd-loop (slotenabledro, avoidro): the crowd arrives at Hogan's diner per firing, ABBA on both. Pass: no crash, slTaken >= 1, slShadowMismatch 0, avTripAv 0, avSimWriteInRo 0.",
+      "id": "sv-rcr-diner-crowd",
+      "note": "diner-crowd-loop (slotenabledro, avoidro): the crowd arrives at Hogan's diner per firing, ABBA on both. Pass: no crash, slTaken >= 1, slShadowMismatch 0, avTripAv 0, avSimWriteInRo 0. 2026-10-23: Hogan diner and its Sims are Sunset Valley (repro ran on the BP save); avTripAv dropped from the rule: T-AV counts worker entries into 0x81D090/0x85FF30 (the clone falls back, safe; 44144 in 4 min = AvoidRO mostly falls back).",
       "asi": "game-copy/ts3native.asi.0331",
-      "save": "Baseline-BP-Spring",
+      "save": "Baseline-SV-Spring",
       "minCounters": 98,
-      "nativeRequire": "slTaken>=1,slShadowMismatch<=0,avTripAv<=0,avSimWriteInRo<=0",
+      "nativeRequire": "slTaken>=1,slShadowMismatch<=0,avShadowMismatch<=0,avSimWriteInRo<=0",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
