@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3499 int32 (v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3614 int32 (v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1390,8 +1390,19 @@ struct Ts3nCounters {
     LONG eoStale[2];                 // +0x369C, proofs not acted because the data moved: car labels vs the live BFS, memo wall print
     LONG eoActRefused;               // +0x36A4, proofs not acted for another reason (restricted entry, factors, budget capped, colour)
     LONG eoActTie;                   // +0x36A8, proofs not acted because two nodes share the smallest heuristic (push order unknown)
+    // v87 (0.36.23, docs/150 §7, routephases.cpp): [RouteJobPhases] per-phase self time of the route worker's jobs, observe only.
+    // Kind k: 0 own START (Plan), 1 own A10 (Replan / PlanFromPoint / ReplanFromPosition), 2 foreign (fallback) job; phase p: RJP_*
+    LONG rjpReady;                   // +0x36AC, 1 = switch on and at least one site timed
+    LONG rjpHooks;                   // +0x36B0, sites timed (entry stubs plus interposed trampolines)
+    LONG rjpSkipped;                 // +0x36B4, sites skipped (bytes differ, owner unknown)
+    LONG rjpDropped;                 // +0x36B8, frames dropped (unwound without returning, or the 48-deep stack full)
+    LONG rjpJobs[3];                 // +0x36BC, jobs by kind
+    LONG rjpJobUs[3];                // +0x36C8, their time (the same clock as asyncUs; shortcut: us, wraps after 35 min)
+    LONG rjpN[3][15];                // +0x36D4, phase entries by kind (nested entries of one phase count each)
+    LONG rjpUs[3][15];               // +0x3788, phase self time by kind (nested phases subtracted; RJP_OTHER = job time outside all)
+    LONG rjpMaxUs[15];               // +0x383C, longest single self time per phase
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {86,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {87,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1931,6 +1942,11 @@ static void ServeInvoke() {
     SetEvent(g_invDone);
 }
 
+// [RouteJobPhases] (routephases.cpp, docs/150 §7): job and host-wait frames on the worker
+static void RjpJobBegin(int kind);
+static void RjpJobEnd(LONG us);
+static bool RjpHostBegin(DWORD* frame);
+static void RjpHostEnd(DWORD* frame);
 // A managed call on the worker for a waiting caller (sync plan) or for the job's owner (async plan)?
 static bool ForCaller() { return GetCurrentThreadId() == g_workerTid && (g_callerTid || g_async.state == A_RUNNING); }
 
@@ -1940,10 +1956,12 @@ static void* Proxy(InvokeJob& v) {
     g_invJob = &v;
     LARGE_INTEGER t0 = {};
     if (t_jobT0) QueryPerformanceCounter(&t0);
+    const bool rjp = RjpHostBegin((DWORD*)&t0);  // [RouteJobPhases]: the wait is phase host, nested plans its children
     SetEvent(g_invReady);
     HANDLE h[2] = {g_invDone, g_jobReady};
     while (WaitForMultipleObjects(2, h, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) ServePlan();  // a plan from inside the call
     if (t_jobT0) t_jobHostUs += UsSince(t0);  // docs/134 §11: the job waits for the sim thread to run its managed call
+    if (rjp) RjpHostEnd((DWORD*)&t0);
     g_invJob = prev;
     return v.result;
 }
@@ -2134,12 +2152,14 @@ static void ServeAsync() {
         t_jobCapAt = 0;
         t_jobPlanUs = t_jobHostUs = 0;
         t_fbCapHit = 0;
+        RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         CallIc(j->kind, j->result, j->handle, j->pt);
         t_fbCapUs = 0;
         t_fbDeadline = 0;
         const bool capped = t_fbCapHit != 0;
         t_fbCapHit = 0;
         const LONG us = UsSince(t0);
+        RjpJobEnd(us);
         JobSplit split = {-1, -1, t_jobPlanUs, t_jobHostUs};
         if (t_jobCapAt) {
             split.capAtUs = (LONG)((t_jobCapAt - t0.QuadPart) * 1000000 / g_qpf.QuadPart);
@@ -3093,6 +3113,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "worldimage.cpp"
 #include "crashreport.cpp"
 #include "earlyout.cpp"
+#include "routephases.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -3197,6 +3218,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyOptsInit(ini) || keepLog;    // I-94-322: the planner options' hub references start at 0 (default off)
         keepLog = ApplyHitchAttr(ini) || keepLog;   // docs/96 §9: per-frame sim waits for the route job (observe only)
         keepLog = ApplyUnseenProbe(ini) || keepLog;  // docs/143: locomotion work split visible / unseen (observe only)
+        keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
         keepLog = ApplyAutShadow(ini) || keepLog;  // docs/122 part 1: guard thunks after every other table owner (routesnap)

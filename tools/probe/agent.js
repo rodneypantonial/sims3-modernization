@@ -1390,6 +1390,10 @@ rpc.exports = {
       // every proof, 2 act; eoActDiff and eoWrong must stay 0 (after v85)
       if (c.readS32() >= 86) f.push('eoAct', 'eoActed', ...n('eoActedWhy', 2), 'eoActUs', 'eoActMaxUs', 'eoActSavedMs', 'eoShadow',
         ...n('eoShadowUs', 2), ...n('eoShadowNodes', 2), 'eoActDiff', 'eoActOff', ...n('eoStale', 2), 'eoActRefused', 'eoActTie');
+      // v87 (0.36.23, docs/150 §7): [RouteJobPhases] rjpN/rjpUs_<kind>_<phase> (kind 0 own START, 1 A10, 2 foreign; phase order
+      // in tools/harness/route-phases-report.ts), self time in us (after v86)
+      if (c.readS32() >= 87) f.push('rjpReady', 'rjpHooks', 'rjpSkipped', 'rjpDropped', ...n('rjpJobs', 3), ...n('rjpJobUs', 3),
+        ...n('rjpN', 45, 15), ...n('rjpUs', 45, 15), ...n('rjpMaxUs', 15));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

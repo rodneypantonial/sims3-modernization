@@ -108,7 +108,7 @@ Chunks 1-3 combined: **hold -28..-53 ms/s, sim wait -19..-35 ms/s** (of ~70) [in
 | Wait = 0.67 x hold - 10.5 | measured correlation (293 slices); causal reading inferred |
 | Hold and wait cuts per chunk | inferred (share x hold x slope) |
 
-## 6. Counters for a short day verify job (spec only, not built)
+## 6. Counters for a short day verify job (spec; option B built in §7)
 
 Reserve the next free counter version in `docs/registry.md` first (v84 is the newest on master). Two options; A is cheaper to build and needs no game-function detours.
 
@@ -125,3 +125,14 @@ Reserve the next free counter version in `docs/registry.md` first (v84 is the ne
 Hook sites must pass `tools/hook-sites.ts --check` (S3SS/S3PP).
 
 **Job** (`tools/harness/queues/route-hold-split.json`, not written): BP route-bits 5 min + BP play 5 min, day machine OK (ratios and shares, not absolute timing), release config, then once with A10 RFP on. Pass: phases + host + outside sum to 90-110% of `asyncUs`; no crash; report the §2 table per kind from the worker, the long-job phase split, and the replan repeat rate. That closes I-218-5 and decides chunk 1 vs 3 first.
+
+## 7. Phase timers built (`[RouteJobPhases]`, 0.36.23, counters v87; offline, NOT run)
+
+Option B of §6, built in `native/ts3native/routephases.cpp` (switch `[RouteJobPhases] Enabled=1`, default 0, observe only; ledger §NEW-A).
+
+- **What is timed**: self time and entries per phase and job kind (0 own START, 1 own A10 kind, 2 foreign/fallback START): `plan` (`Route_PlanLocked` own code incl. RoutingJob bookkeeping), `cell A*` `0x61E500`, `post pass` `0x64E380`, `PathNodes_Insert` `0x629140`, `world A*` `0x676260`, `lot legs` `LotPlan 0x6410B0` (with `LotPlan_Inner` / `InRoomPlan` own code), `portal A*` `0x63E340`, `candidate loops` `0x65E0D0` + `LotSearch_Entry 0x640E00`, `LotGraph_Build 0x63CB90`, `pending applies 0x82C420`, `water 0x671930`, `allocator` (`EA_AllocTagged 0x4E3F90` + `EA_Free 0x4E3F70`), `Lock_Acquire 0x4E16F0` (worker-side lock calls, contended waits included), `host-call wait` (a frame in `Proxy`; plans the sim sends back are its children), `rest of job` (IC code outside every phase).
+- **How**: QPC at entry and exit, loadprof's return-slot swap with a 48-deep per-thread stack; a phase nested in another is subtracted from the outer one, so all phases sum to the job (`rjpJobUs` = `asyncUs` clock). Stubs compare the TEB thread id with the worker's id (set only around `CallIc` in `ServeAsync`) before anything else: other threads pay one compare. Entries another section owns (`Route_PlanLocked`, `Lock_Acquire`, world A\* with `[RouteEarlyOut]`, `LotGraph_Build` with `[RouteGate]`/`[LoadProf]`, pending with `rtsites`) are timed by putting our stub in that owner's trampoline pointer, after the owner's stub (docs/68 rule 3 order). Prologues from the Steam exe (capstone); branch-into scan not done (I-150-2).
+- **Not built from §6**: the `rtstack` sampler, `jbReplanRepeat`, the per-phase split in the `long job` line (read the report instead).
+- **Tests**: selftest `TestRouteJobPhases` (layout, worker-only stubs, owner interposition, nested self time counted once, unwound frames dropped), `tools/harness/route-phases-report.ts --self-check`, hook-sites `--check` (docs/68 row).
+- **Queue** `tools/harness/queues/route-phases.json` (day, 5 min, noisy OK, release defaults + the switch, `game-copy/ts3native.asi.phases`): `bp-route-phases-verify`, `ip-route-phases-verify`. Pass: rjpReady 1, phases within 10% of `asyncUs`, entries > 0 for every kind that ran. Report: `node tools/harness/route-phases-report.ts <native.json> --seconds 300` (ms/s and share per phase and kind).
+
