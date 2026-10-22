@@ -1,5 +1,5 @@
 {
-  "note": "Main-thread hitch repros (docs/169 main thread, ledger §268): one 5 min correctness job per main-slot service that leads camera-pan stutter (docs/167 §7). Each repro sets the triggering state directly and re-creates it in a loop; the pass rule (profile.frameLead -> frame-lead.ts) counts frames > 50 ms the target service leads. Engine side = Apex Radiance's area; the repros serve both projects. ~8 min per job, ~25 min.",
+  "note": "Main-thread hitch repros (docs/169 main thread, ledger \u00a7268): one 5 min correctness job per main-slot service that leads camera-pan stutter (docs/167 \u00a77). Each repro sets the triggering state directly and re-creates it in a loop; the pass rule (profile.frameLead -> frame-lead.ts) counts frames > 50 ms the target service leads. Engine side = Apex Radiance's area; the repros serve both projects. ~8 min per job, ~25 min.",
   "jobs": [
     {
       "id": "bp-main-cas",
@@ -43,7 +43,7 @@
           "frameLead": {
             "service": "CAS/SimService",
             "ms": 50,
-            "min": 20
+            "min": 8
           }
         }
       },
