@@ -91,3 +91,62 @@ Order: D1 is a small change on a built path (~30-60 min + selftest); D2/D3 follo
 - `game-copy/ts3native.asi.0328` (main checkout), sha256 `4F534E3784D41A5FAA80430DB9CD39E88EB812D8C366CCF50CB83565F2215900`, 708,608 bytes: master `73707448` (asi.0327 content: host-call split + DoorMemo, counters v96) + this change; combined build; version field 97; `TS3NATIVE_VERSION` 0.36.23.
 - Queue `tools/harness/queues/sync-phases.json` (not run): `sv-syncphases-big-crowd`, `bp-syncphases-route-bits`, 5 min each, release ini + `[RouteJobPhases] SyncPlans=1` + `[RouteAsync] LogFallbackStack=16`. Day OK (observe only, split read per plan). Pass: no crash, game alive, `OK   route phases SyncPlans` in the log, at least one split line (report exit 0).
 - Effort so far: ~3 h (build, tests, doc). Queue ~25 min real, 2 game runs.
+
+## 7. Addendum 2026-10-22: D1-D5 built (`[RouteAsync] PlanDeadlineMs`, `PlanDeadlineOwnMs`, `FailMemo`; ts3native 0.36.27, counters v99, `asi.0332`, NOT run)
+
+Built before `sync-phases.json` ran (Rodney 2026-10-22: target the player-visible multi-second freezes now). All off by default; `native/ts3native/plandeadline.cpp`, ledger §270.
+
+### 7.1 What is cut, and where [verified, code + disassembly]
+
+One wall deadline per sim-thread sync plan (a session), opened at the outermost of `SyncIc` (the route IC's sync path: goal step, nested plans, result mapping) and `CallPlanBudget` on the sim thread with no session open (Replan / PlanFromPoint / ReplanFromPosition with A10 off, any other non-IC sim plan; its goal step runs before `Route_PlanLocked`, outside). Past the deadline:
+
+| # | Phase | How | Same answer as |
+|---|---|---|---|
+| D1 | world A\* `0x676260`, any caller | the session sets `t_fbDeadline`; `CallPlanBudget` gives every `Route_PlanLocked` a `Budget` with it (the FbJobCapMs path, docs/134 §11): the clock is read on every 4th cost call (the first included), then every edge is the wall | the A\*'s own "open list empty" exit `0x676BF7` |
+| D2 | goal-lot entry loop `0x65F809`, open-ground loop `0x65FB99` / `0x65FDA5` | every later candidate's world A\* drains after its first pop (`b.capped` stays set for that `Route_PlanLocked`; a new one is capped at its first cost call). No call-site retarget needed | same |
+| D3 | cell A\* `0x61E500` | entry stub: the A\*'s empty-start-set exit (`0x61E53C` -> `0x61E62F`): `[this+0x24]` = 0, AL 0, `ret 0x18`, nothing else written | the game's own exit |
+| D4 | lot legs `0x6410B0` / `LotPlan_Inner` | through D3: `LotPlan_Inner` takes its own code-5 path, `LotPlan` its own per-room retry (each retry cut again) | the game's code 5 |
+| D4 | water `0x671930` | entry stub: its "not the same water body" exit (`0x671948` -> `0x671B98`): arg 9 out vector end = begin, AL 0, `ret 0x24` | the game's own exit |
+| D5 | the same failure repeated | `FailMemo`: ReplanDedupe's `RdRun` (docs/150 §13) on `SyncIc`'s Plan call: a repeat of a FAILED plan within 500 ms (same follower, goal, start within 10 cm, route state as that plan left it, no routing write since, not result 18, world quiet) gets that result without planning | the previous plan's result bytes |
+
+Not cut (no exact no-write exit, or not a search): portal A\* `0x63E340` (writes its context fields first), `LotPlan` itself (`PathPlanner_PlanHierarchical` hands its out indices to `0x650950` whatever the code, so a skip would pass unset indices), one cell A\* already running (bounded by the game's 64,000-node cap), `LotGraph_Build`, pending lot updates, post pass / `PathNodes_Insert` (success path), the IC goal step and script callbacks. Plans that end before their deadline are unchanged (stubs: one thread compare; cost stubs: a clock read every 4th call). With a deadline, `SyncCapMs`'s node clock is not used inside that plan (`CallPlanBudget`: `dl` wins).
+
+### 7.2 Hooks
+
+Entry detours on `0x61E500` (6 bytes) and `0x671930` (7 bytes), installed after `[RouteAsync] ReplanDedupe` and before `[RouteJobPhases]`, which then times both inside our trampoline pointers (`RjpOwner`); docs/68 row added, `hook-sites.ts --check` 0 unlisted. World A\* uses the `[RouteBudget]` cost stubs (patched for this even with `[RouteBudget]` off). FailMemo has no site (`CallIc` with `t_fmSync`, set only by `SyncIc`: a worker job's Plan never goes through it). `[RouteSnap]` change counters turn on with `FailMemo` (its world version).
+
+### 7.3 Caller classes (docs/141 §3) and what changes for them
+
+| Class (docs/141) | Path | Deadline | What a cut means for the caller |
+|---|---|---|---|
+| a: the routed Sim's own task (Go Here, interactions) | IC, reason NoYield / QueueFull / M1\* / Unstarted / Skipped / Uncollected / KindMismatch / Los | `PlanDeadlineOwnMs`, **0 = never** (default): counted in `pdOwnExempt` | none by default. With it set: the Sim's route fails (route-fail reaction, interaction retries or cancels) |
+| a, when ts3fixes `asyncroute` is off | IC, reason NoStart | `PlanDeadlineMs` | own-task plans then look like NoStart and are cut [inferred; the release has `asyncroute` on] |
+| b: another yielding task (alarms: `RunStuckCheckHelper` 3 AM, party / role / service placement, oneshot tasks) | IC, NoStart or Foreign (FallbackAsync=1 makes Foreign jobs async; FbJobCapMs caps those) | `PlanDeadlineMs` | the point counts as unreachable: the stuck check's 10 random points were failing (sea); placement picks another spot or gives up as on any failed plan |
+| c: reset -> safe location (`IsPointInLotSafelyRoutable` per cell) | IC PlanFromPoint, NoStart | `PlanDeadlineMs` | that cell counts as not routable; the search goes on to the next and ends at the game's own fallback (lot front / teleport) |
+| c: route-follow replan callbacks, replan-all after build/buy or edit town | IC Replan / ReplanFromPosition with A10 on (NoStart); `Route_PlanLocked` session with A10 off | `PlanDeadlineMs` | the replan fails: the follower stops and the script plans again on its next action (route-fail path) |
+| c: `GetFarthestLot`, career job positions (`GetRoutableIndoorPositions`), load-time replans, UI placement, dispose | IC NoStart (or non-IC) | `PlanDeadlineMs` | a lot / position whose plan was cut is skipped as unreachable; load-time replans fail and are redone on the Sim's next action |
+
+### 7.4 Stranding
+
+- Own-task plans are never cut unless `PlanDeadlineOwnMs` is set; a plan that ends before its deadline is untouched.
+- What can change: a plan that would have **succeeded** after more than `PlanDeadlineMs` now fails. `pdHitOk` counts cut plans that still succeeded (found before the cut); every other hit is a plan the cut ended. The loop A/Bs read stranded Sims and route-fail reactions per arm (docs/134 stranded-Sim checks); any stranded Sim in an on arm = raise the deadline (or keep cuts to failing tails only) before any default (ledger I-164-8).
+- FailMemo answers only a failure, only within 500 ms of the real plan, only when route state and world are unchanged (ReplanDedupe's verified rules, docs/150 §13.2); `FailMemo=2` observes first (`fmWouldSame` / `fmWouldDiff`, I-164-9).
+
+### 7.5 Switches and counters
+
+- Ini `[RouteAsync]`: `PlanDeadlineMs` (0 = not installed; 50-60000), `PlanDeadlineOwnMs` (0 = never cut own-task plans), `FailMemo` (0 off, 1 serve, 2 observe).
+- Runtime (`native_set` in repros, `--ab` names): `plandeadline` (`pdMode`, +0x4244), `failmemo` (`fmMode`, +0x4280); values `plandeadlineus` (+0x4248), `plandeadlineownus` (+0x424C). The ini value must be > 0 for the stubs to exist.
+- Counters v99 (docs/registry.md): `pdSessions[2]`, `pdHit`, `pdHitOk`, `pdHitUs`, `pdLateMaxUs`, `pdSkipCell`, `pdSkipWater`, `pdWorldCapped`, `pdOwnExempt`, `pdLines`; `fmCalls`, `fmNoKey`, `fmFails`, `fmRep`, `fmInval[4]`, `fmWould[2]`, `fmWouldSame[2]`, `fmWouldDiff[2]`, `fmServed`, `fmServedUs`. One log line per cut plan (20 per minute): `route deadline: sync plan N ms failed, M ms past its deadline, entry IC Plan/NoStart/nojob, route ...; world A* capped n, cell skipped n, water skipped n`.
+
+### 7.6 Tests [verified]
+
+- `selftest.exe` `TestPlanDeadline` (`plandeadline-test.h`): v99 layout; the stubs on dummy cell A\* / water functions with the game's prologue bytes: pass outside a session, before the deadline, with the switch off and on another thread; past it the game's exits (fields, AL, stack balanced); non-IC session on the sim thread only, nested once; world A\* capped through `CallPlanBudget` and the cost stub (a plan under its deadline unchanged); IC sessions by reason (NoStart / Foreign = `pdUs`, own task exempt); `SyncIc` path end to end; FailMemo observe / serve (no `+0x1F4` bump, ReplanDedupe rows untouched) / never on a non-`SyncIc` call / successes never served. Full `selftest ok`.
+- `steerro-test.exe` (the game's planner on the Steam exe): default, `STEERRO_PHASES=1`, `STEERRO_SYNCPHASES=1` ok; new `STEERRO_PLANDEADLINE=1`: K8 plans by query hash in a session already past its deadline (none / all / cell only / water only), live == copy for every plan; 400 cases: all-cut 15 plans 0 found (10 world A\* capped), cell only 16 (1 found), water only 14 (6 found, 0 water legs), 188 cell and 12 water skips; 1,200 cases: 32 / 0 found, 402 cell and 34 water skips.
+- `tools/hook-sites.ts --check` 0 unlisted; `tools/check-docs-code.ts` ok; `queue.ts repro-check-route.json --dry-run` ok.
+
+### 7.7 Build and queue
+
+- `game-copy/ts3native.asi.0332` (main checkout), sha256 `2F17629B93032D8E2FC31E0FC05E284176D6742ABBA1E7A380F7CE4DABF6CEF6`, 716,800 bytes: master `f8ef415f` (asi.0331 content, 0.36.26, v98) + this change; version field 99; `TS3NATIVE_VERSION` 0.36.27.
+- Repros (`tools/harness/repros.json`): `route-sv-seacheck-freeze`, `route-nopath-crowd-loop`, `route-stuckcheck-reset-loop` flip `plandeadline` + `failmemo` with their existing arms (ABBA, `native_set`); other steps unchanged. They need asi.0332 (an older asi has no v99 fields at those offsets).
+- `tools/harness/queues/repro-check-route.json`: the three jobs now run asi.0332 with `PlanDeadlineMs=1000`, `FailMemo=1`, `minCounters` 99, and also require `OK   route deadline` / `OK   fail memo` in the log. Correctness only (5 min each); timing A/B on a clean night.
+- Effort: ~3 h (build, tests, docs). Queue ~25 min real, 3 game runs.

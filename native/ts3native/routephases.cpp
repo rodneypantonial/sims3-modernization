@@ -273,6 +273,8 @@ static void** RjpOwner(int i) {
         case RJS_WORLD: return (void**)&g_eoAsOrig;
         case RJS_LOTGRAPH: return g_rgTramp[3] ? &g_rgTramp[3] : &g_lpJmp[LP_LOTGRAPH];
         case RJS_PENDING: return &g_rtTramp[RT_PENDING];
+        case RJS_CELL: return &g_pdOrig[0];  // docs/164 §7 [RouteAsync] PlanDeadlineMs entry stubs (plandeadline.cpp)
+        case RJS_WATER: return &g_pdOrig[1];
         default: return NULL;
     }
 }
