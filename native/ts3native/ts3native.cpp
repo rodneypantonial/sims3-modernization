@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3627 int32 (v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4006 int32 (v92 route allocator sites, built without v88, v90, v91; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1413,8 +1413,24 @@ struct Ts3nCounters {
     LONG tuRetakeMaxUs;              // +0x389C, longest such wait
     LONG tuTrip[3];                  // +0x38A0, tripwires inside a window (retaken at once): 0 worker +0x918 acquire, 1 gate site,
                                      //   2 routing site (rtsites.cpp, not a lot-index or physics read)
+    // v92 (docs/150 §14, routephases.cpp; built at 0x38AC right after v89 without v88/v90/v91, moves at their merges):
+    // allocator call sites on the route worker inside a job, recorded with [RouteJobPhases] on (observe only)
+    LONG raAllocN;                   // +0x38AC, EA_AllocTagged 0x4E3F90 calls timed on the worker inside a job
+    LONG raFreeN;                    // +0x38B0, EA_Free 0x4E3F70 calls timed there
+    LONG raFull;                     // +0x38B4, calls not recorded per site: the 64-row table was full
+    LONG raJobHist[8];               // +0x38B8, jobs by allocator calls (alloc + free) per job: 0, 1-15, 16-63, 64-255,
+                                     //   256-1023, 1024-4095, 4096-16383, >= 16384
+    LONG raSizeLog2[16];             // +0x38D8, allocs by size: bucket i = [2^(i+2), 2^(i+3)) bytes (0: < 8, 15: >= 128 KB)
+    LONG raInsCap[16];               // +0x3918, PathNodes_Insert 0x629140 grows (alloc at 0x6291DE) by new capacity log2 (64-byte nodes)
+    LONG raInsUs[16];                // +0x3958, self time of those allocs per bucket
+    LONG raSite[64];                 // +0x3998, row key 1: return address of the allocator call (the call site + 5)
+    LONG raParent[64];               // +0x3A98, row key 2: return address of the innermost open phase frame (the call into that
+                                     //   phase function; an owner-interposed phase shows the owner's leave thunk, 0 = none)
+    LONG raN[64];                    // +0x3B98, calls per row
+    LONG raUs[64];                   // +0x3C98, allocator self time per row (us)
+    LONG raBytes[64];                // +0x3D98, bytes requested per row (allocs only)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {92,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

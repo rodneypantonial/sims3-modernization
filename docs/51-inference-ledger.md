@@ -3355,3 +3355,16 @@ Same columns as §3. Sources: capstone on `game-copy/bin/TS3W.exe` (Steam 1.67),
 | I-150-11-5 | 150 §11.1 | `World_GetHeightAt 0xC6A250` (with `FindById` under it) reads no `+0x918`-guarded state; the sim calls it without the lock | caller scan of `0xC6A250` | - | sim callers without `+0x918` | one guarded caller only = re-check | inferred (docs/94 N1-N2) |
 | I-150-11-6 | 150 §11.1 | Pass 16's only global writes are the function-static SSE constants at `0x11CF0B0`-`0x11CF110` (same values from any thread) | disassembly `0x64CB43`-`0x64CBFF` | - | - | - | **verified** |
 | I-150-11-7 | 150 §11.3 | Lending around passes 16-19 lowers the sim's keyed `+0x918` wait by ~2-6 ms/s in BP (lent share ~5-10% of the hold) | night pairs, pair mean | `bp-tailunlock-play-*`, `ip-tailunlock-play-*` | on < off in both orders | < 1 ms/s = keep off | inferred (not run) |
+
+## NEW-H. Additions 2026-10-22 (docs/150 §14: route job allocator call sites; static + steerro K8 census + probe build, counters v92, no run)
+
+Same columns as §3. Sources: capstone on `game-copy/bin/TS3W.exe` (Steam 1.67), the `tools/mono-glue-closure.py` index (direct calls), `steerro-test` K8 with `STEERRO_ALLOCSITES=1` (seeds 1 and 2 x 3000), `native/ts3native/routephases.cpp` (v92), selftest `TestRouteJobPhases`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-150-14-1 | 150 §14.1 | `EA_AllocTagged 0x4E3F90` uses only size and argument 3 (to `0x4E69D0` on `[0x11CB864]`); tag, name and line are ignored, so equal-size blocks asked for with argument 3 = 0 are interchangeable | disassembly | - | - | - | **verified** |
+| I-150-14-2 | 150 §14.1 | `PathNodes_Insert 0x629140` doubles capacity (1 when empty); alloc `0x6291DE` = capacity x 64, old buffer freed `0x629254` with the old capacity still in `[ebx+8]` | disassembly; live `raInsCap` powers of two only | `bp-routealloc-probe` | only power-of-two buckets fill | another size = a second grow path | **verified** |
+| I-150-14-3 | 150 §14.1 | Pass 16 `0x64C7C0`'s list (head on its stack) gets 32-byte nodes only from `0x64CAD4` and `0x59B134`, and frees them all before return (`0x64D4F9`, `0x64D557`, clear `0x6263F0`, erase in `0x64C580`) | disassembly + direct-call index | - | - | - | **verified** (direct) |
+| I-150-14-4 | 150 §14.2 | Without water legs, the pass 16 list and the `PathNodes_Insert` grow are ~62% of the planner's allocator calls and ~84% of its bytes | K8 census (synthetic worlds) | steerro `STEERRO_ALLOCSITES=1` seed 2 | - | - | measured offline |
+| I-150-14-5 | 150 §14.4 | On the worker in play, the same two families hold >= 50% of allocator self time (the step 2 gate) | v92 site table | `bp-routealloc-probe`, `ip-routealloc-probe` | top 2 rows >= 50% | < 50% = redesign around the rows that lead | inferred (not run) |
+| I-150-14-6 | 150 §14.3 | v87 under-counted short frames (each frame truncated to whole us); v92 carries the remainder per phase | selftest sum check; live allocator ms/s v92 > v87 on the same job | `bp-routealloc-probe` vs `bp-route-phases-verify` | allocator share higher with v92 | - | **verified** (code) |

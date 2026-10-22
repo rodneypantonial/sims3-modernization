@@ -19,6 +19,10 @@
 // own code (RoutingJob_Execute, PathPlan_WithRetries bookkeeping, sub-path split).
 // shortcut: each timed call costs two QPC reads on the worker (allocator calls dominate); the job time grows by that, so read
 // shares, not absolute ms, and compare rjpJobUs with asyncUs. Upgrade to rdtsc if the overhead shows above ~5%.
+// v92 (docs/150 §14): allocator frames also go to a per-call-site table (row = allocator return address + the return address of
+// the innermost open phase frame), a size histogram, PathNodes_Insert's grow capacities and allocator calls per job.
+// Self time is carried per phase in ticks (t.rem) so frames shorter than 1 us are not truncated to 0 (v87 dropped up to ~1 us
+// per allocator call).
 // shortcut: prologues checked by bytes only (whole instructions, no relative operand, Steam 1.67, docs/150 §7); no branch-into
 // scan of the stolen bytes. Upgrade: steerro-test row check like loadprof's.
 
@@ -50,19 +54,56 @@ static const RjpSite kRjpSites[RJS_N] = {
 static void* g_rjpJmp[RJS_N];       // where each stub goes on: our trampoline, or the owner's trampoline we took the place of
 static volatile DWORD g_rjpTid;     // the worker's id while it runs a job, else 0 (stubs pass straight through)
 
-struct RjpFrame { DWORD* slot; DWORD ret; int phase; LONGLONG t0, child; };
-struct RjpThread { int n, kind; LONGLONG child; RjpFrame f[48]; };  // child = time of the job's outermost frames
+struct RjpFrame { DWORD* slot; DWORD ret, parent, arg; int phase, site; LONGLONG t0, child; };
+// child = time of the job's outermost frames; rem = sub-us ticks per phase not yet counted; rem100 = the same for v92's 100 ns rows
+struct RjpThread { int n, kind; LONG allocs; LONGLONG child, rem[RJP_N], rem100; RjpFrame f[48]; };
 static __declspec(thread) RjpThread t_rjp;
 
 static void __cdecl RjpLeaveThunk();
 static LONGLONG RjpNow() { LARGE_INTEGER q; QueryPerformanceCounter(&q); return q.QuadPart; }
 static LONG RjpUs(LONGLONG ticks) { return (LONG)(ticks * 1000000 / g_qpf.QuadPart); }
 
+static int RaLog2(DWORD v) { int i = 0; while (v > 1 && i < 31) v >>= 1, i++; return i; }
+
+// v92: one allocator frame into the site table (only the worker writes; the probe reads), the size and grow histograms
+static void RaRecord(RjpThread& t, const RjpFrame& f, LONGLONG selfTicks) {
+    Ts3nCounters& k = ts3native_counters;
+    const bool alloc = f.site == RJS_ALLOC;
+    t.allocs++;
+    InterlockedIncrement(alloc ? &k.raAllocN : &k.raFreeN);
+    const LONGLONG h = selfTicks * 10000000 + t.rem100;  // 100 ns units, remainder carried
+    const LONG hns = (LONG)(h / g_qpf.QuadPart);
+    t.rem100 = h % g_qpf.QuadPart;
+    if (alloc) {
+        const int b = RaLog2(f.arg) - 2;
+        InterlockedIncrement(&k.raSizeLog2[b < 0 ? 0 : b > 15 ? 15 : b]);
+        if (f.ret == 0x006291E3) {  // PathNodes_Insert's grow: size = new capacity x 64
+            const int c = RaLog2(f.arg >> 6);
+            InterlockedIncrement(&k.raInsCap[c > 15 ? 15 : c]);
+            InterlockedExchangeAdd(&k.raInsUs[c > 15 ? 15 : c], hns);
+        }
+    }
+    const DWORD hash = (f.ret * 0x9E3779B1u) ^ (f.parent * 0x85EBCA6Bu);
+    for (int i = 0; i < 64; i++) {
+        const int r = (hash + i) & 63;
+        if (!k.raN[r]) { k.raSite[r] = (LONG)f.ret; k.raParent[r] = (LONG)f.parent; }  // a fresh row: keys first, then the count
+        else if (k.raSite[r] != (LONG)f.ret || k.raParent[r] != (LONG)f.parent) continue;
+        InterlockedIncrement(&k.raN[r]);
+        InterlockedExchangeAdd(&k.raUs[r], hns);
+        if (alloc) InterlockedExchangeAdd(&k.raBytes[r], (LONG)f.arg);
+        return;
+    }
+    InterlockedIncrement(&k.raFull);
+}
+
 // adds one finished frame: its self time to its phase, its whole time to the frame below (or the job)
 static void RjpClose(RjpThread& t, const RjpFrame& f, LONGLONG now) {
     Ts3nCounters& k = ts3native_counters;
     const LONGLONG incl = now - f.t0;
-    const LONG self = RjpUs(incl - f.child);
+    const LONGLONG selfTicks = incl - f.child + t.rem[f.phase];
+    const LONG self = RjpUs(selfTicks);
+    t.rem[f.phase] = selfTicks - (LONGLONG)self * g_qpf.QuadPart / 1000000;
+    if (f.phase == RJP_ALLOC) RaRecord(t, f, incl - f.child);
     InterlockedIncrement(&k.rjpN[t.kind][f.phase]);
     InterlockedExchangeAdd(&k.rjpUs[t.kind][f.phase], self);
     Max(&k.rjpMaxUs[f.phase], self);
@@ -82,7 +123,10 @@ static bool RjpPush(int phase, DWORD* slot, bool swap) {
     RjpFrame& f = t.f[t.n++];
     f.slot = slot;
     f.ret = swap ? *slot : 0;
+    f.arg = swap ? slot[1] : 0;  // the first stack argument (EA_AllocTagged: size)
+    f.parent = t.n > 1 ? t.f[t.n - 2].ret : 0;
     f.phase = phase;
+    f.site = -1;
     f.child = 0;
     f.t0 = RjpNow();
     if (swap) *slot = (DWORD)(uintptr_t)RjpLeaveThunk;
@@ -103,7 +147,9 @@ static DWORD RjpPop(DWORD* at) {
     return f.ret;
 }
 
-static void __cdecl RjpEnter(int site, DWORD* slot) { RjpPush(kRjpSites[site].phase, slot, true); }
+static void __cdecl RjpEnter(int site, DWORD* slot) {
+    if (RjpPush(kRjpSites[site].phase, slot, true)) t_rjp.f[t_rjp.n - 1].site = site;
+}
 static DWORD __cdecl RjpLeave(DWORD* at) { return RjpPop(at); }
 
 static __declspec(naked) void __cdecl RjpLeaveThunk() {
@@ -138,6 +184,8 @@ static void RjpJobBegin(int kind) {
     t.n = 0;
     t.kind = kind;
     t.child = 0;
+    t.allocs = 0;
+    memset(t.rem, 0, sizeof(t.rem));
     InterlockedExchange((volatile LONG*)&g_rjpTid, (LONG)GetCurrentThreadId());
 }
 static void RjpJobEnd(LONG us) {
@@ -150,6 +198,10 @@ static void RjpJobEnd(LONG us) {
     LONG other = us - RjpUs(t.child);
     if (other < 0) other = 0;  // the job clock started a few QPC reads before ours
     InterlockedIncrement(&k.rjpJobs[t.kind]);
+    static const LONG kJobEdge[7] = {1, 16, 64, 256, 1024, 4096, 16384};
+    int b = 0;
+    while (b < 7 && t.allocs >= kJobEdge[b]) b++;
+    InterlockedIncrement(&k.raJobHist[b]);
     InterlockedExchangeAdd(&k.rjpJobUs[t.kind], us);
     InterlockedIncrement(&k.rjpN[t.kind][RJP_OTHER]);
     InterlockedExchangeAdd(&k.rjpUs[t.kind][RJP_OTHER], other);

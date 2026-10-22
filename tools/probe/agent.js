@@ -1398,6 +1398,10 @@ rpc.exports = {
       // tuTrip_<i> 0 +0x918 acquire, 1 gate, 2 routing site (must stay 0). Built after v87 without v88 (moves at v88's merge)
       if (c.readS32() >= 89) f.push('tuMode', 'tuReady', 'tuWins', ...n('tuRefused', 4), 'tuReleasedUs', 'tuRetakeUs',
         'tuRetakeMaxUs', ...n('tuTrip', 3));
+      // v92 (docs/150 §14): allocator call sites on the route worker ([RouteJobPhases] on); rows raSite_<i>/raParent_<i>/raN_<i>/
+      // raUs_<i> (100 ns units)/raBytes_<i>; report tools/harness/route-phases-report.ts. Built after v89 without v88, v90, v91
+      if (c.readS32() >= 92) f.push('raAllocN', 'raFreeN', 'raFull', ...n('raJobHist', 8), ...n('raSizeLog2', 16), ...n('raInsCap', 16),
+        ...n('raInsUs', 16), ...n('raSite', 64), ...n('raParent', 64), ...n('raN', 64), ...n('raUs', 64), ...n('raBytes', 64));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
