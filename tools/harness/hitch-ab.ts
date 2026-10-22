@@ -284,14 +284,18 @@ const reproSteps = (tag: string, secs: number) => {
   // the same events, in the same order, as runContext's repro-triggered windows
   return queueEvents(readFileSync(f, 'utf8'), tag, secs).events.map(e => e.text).filter(t => { const m = /^repro \S+ step (\w+)/.exec(t); return m ? m[1] !== 'wait' : /save_game|saving|test_env guard/.test(t); });
 };
+// adaptive waits (repro-loop.ts runStep, docs/170 §3): steps that hit their maxS cap; their effect may run into the next firing
+export const cappedSteps = (log: string) => [...log.matchAll(/^\d\d:\d\d:\d\d (?:firing #\d+|step \w+) done after ([\d.]+) s \(cap\)(?: \[([^\]]*)\])?/gm)].map(m => `${m[2] ?? '?'} (${m[1]} s)`);
 export function scenarioReport(args: string[]) {
   const runs = expandTags(args).map(t => { const r = loadRun(t); return { ...r, steps: reproSteps(t, r.secs) }; }), sc = runs.map(scenarioRows);
+  const capped = runs.map(r => { const f = join(QUEUE, `${r.tag}.log`); return existsSync(f) ? cappedSteps(queueEvents(readFileSync(f, 'utf8'), r.tag, r.secs).events.map(e => `00:00:00 ${e.text}`).join('\n')) : []; });
   const L = [`Scenario cost: harness-triggered windows (step + ${STEP_POST_MS / 1000} s after; steps with arm notes: per arm below), labelled by agent command; NOT natural play (docs/168 §3)`, '',
     '| Run | step (scenario) | windows | iterations >= 100 | >= 300 | >= 1000 | max ms | ms in windows >= 50 | freezes >= 300 | freezes >= 1000 | max gap ms | natural >= 300 per 10 min (same run) |',
     `|${'---|'.repeat(12)}`, ...sc.flatMap(s => s.rows)];
   const ok = sc.filter((s, i) => s.arms && !runs[i].invalid), on = ok.flatMap(s => s.arms!.on ? [s.arms!.on] : []), off = ok.flatMap(s => s.arms!.off ? [s.arms!.off] : []);
   if (sc.some(s => s.arms)) L.push('', 'Per arm: a firing = its first step\'s start to the next firing\'s start (or the run end)', '',
     '| Run | arm | firings | min | iterations >= 100 | >= 300 | >= 500 | >= 1000 | max ms | visible freezes >= 300 |', `|${'---|'.repeat(10)}`, ...sc.flatMap(s => s.armRows));
+  capped.forEach((c, i) => { if (c.length) L.push('', `**${runs[i].tag}: ${c.length} steps hit their maxS cap** (effect may run into the next firing; check those windows): ${c.join(', ')}`); });
   if (on.length && off.length) L.push('', CI_HEAD, ...ciPairRows(ok.length > 1 ? `${ok.length} runs pooled` : runs[sc.indexOf(ok[0])].tag, on, off));
   return L.join('\n');
 }
@@ -448,6 +452,9 @@ function selfCheck() {
     for (const x of [on, off]) assert.ok(x.counts.every((c, i) => i === 0 || c <= x.counts[i - 1]) && x.max >= x.p999.ms, 'real monotonic');
     console.log(`real ${real}: on ${on.iters} it, off ${off.iters} it of ${total}`);
   } else console.log('real folder not found (set TS3_REPO): fixture only');
+  // capped adaptive steps, as repro-loop.ts runStep logs them
+  assert.deepEqual(cappedSteps('12:00:01 firing #3 done after 23.0 s (cap) [fire off #3]\n12:00:02 firing #4 done after 5.1 s (signal) [fire on #4]\n12:00:03 step build_mode done after 10.0 s (cap)'),
+    ['fire off #3 (23.0 s)', '? (10.0 s)'], 'cappedSteps');
   console.log('hitch-ab self-check ok');
 }
 
