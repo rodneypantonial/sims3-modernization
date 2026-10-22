@@ -75,6 +75,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLegReplanSkip value="False" />
     <kBouncerSlotSkip value="False" />
     <kIdlePlanMemo value="False" />
+    <kStuckCheckNear value="False" />
+    <kFailRepeat value="False" />
   </Current_Tuning>
 </base>
 `;

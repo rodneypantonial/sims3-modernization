@@ -3568,6 +3568,28 @@ Same columns as §3. Sources: `probe-out/queue/route-phases-2026-10-22-{bp,ip}-r
 | I-159-7 | 159 §4.1 | A within-job memo of event 59 answers keyed by P4's door key gives the same plans as today's async asks; a skipped duplicate `LockedDoorsDuringPlan.Add` cannot change the route-fail door pick | (a) decompiled readers (two nearest-door scans, strict compare); (b) probe `hcDoorRepeatDiff` | `bp-hostcall-probe` | (a) duplicates harmless; (b) 0 answer changes on repeats | any diff = key misses an input | (a) **verified**; (b) open |
 | I-159-8 | 159 §3 | Lending `+0x918` during a host-call wait moves the sim's wait to its next acquire instead of removing it (the pump serves a pending call at once) | model only; would need a lend build | - | - | - | inferred (not worth testing) |
 | I-159-9 | 159 §4 | Serving a host delegate call right before `IdleSimulationCycle` (after EA's sim pump at `0xD81FDA`) is safe for managed code | H1 selftest + verify run, if H1 is built | - | no crash, no task-id assert (docs/18) | - | open (inferred: same point as the docs/122 cut; EA's remote calls run in the pump just before) |
+## 252. Additions 2026-10-22 (docs/163, sync fallback callers; log reading + offline ts3fixes build, not run)
+
+Same columns as §3. Sources: `probe-out/queue/*-ts3native.log` (sync plan + script stack lines), `probe-out/profile/<tag>-*-hitches.jsonl` and `-repro.jsonl`, `game-copy/decompiled` (`LotManager.RunStuckCheckHelper`, `Lot.GetRandomPosition`).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-251-1 | 160 §2 | The BP/SV route-bits multi-second sync plans are the test agent's own `sim_route_to` / `@route.Replan` steps, not play | 16-frame stacks on the route-bits jobs | `rare-route-bits` (`bp-nostart-verify-routebits`) | every >= 1 s line has `Ts3Agent.Handlers` in its stack | a game frame instead = a real caller, rank it | verified for 2 stacked lines (2,099 / 1,815 ms) + hitch stage `taskObjects`; inferred for the 8 unstacked |
+| I-251-2 | 160 §2-§3 | The SV big-crowd 7,361 / 7,350 / 1,015 / 1,786 ms `NoStart` plans come from a ThreadedObjects caller; the 3 AM stuck check (random lot points incl. sea) is one candidate | 16-frame stacks in an SV crowd run | `rare-big-crowd` (`sv-nostart-verify-crowd`) | the >= 1 s lines name their caller; stuck check if `RunStuckCheckHelper` | other caller = fix that one first | open (stage `threaded` verified; caller unknown) |
+| I-251-3 | 160 §3 | `stuckchecknear` gives the game's verdict (reset / re-arm / not stuck) for the same drawn points | selftest model + verify job vs bp-sca-off | `stuck-check-3am` | selftest equal in 100,000 cases; resets within seed drift | a verdict difference = bug | verified by construction + selftest; live open |
+| I-251-4 | 160 §4 | A Sim repeats the same failed plan (same goal cell, same spot) within 500 ms often enough to matter, and the 7 s SV pair is such a repeat | `failrepeat_answered` / `_skipped_ms` in the SV crowd jobs | `rare-big-crowd` | answered > 0, skipped ms of the order of the long plans | 0 answered = shape absent, switch stays off | inferred |
+
+## 253. Additions 2026-10-22 (docs/161: hitch baseline per world and hitch causes; existing captures 2026-10-20..22, no game run)
+
+Same columns as §3. Sources: `probe-out/profile/*-hitches.jsonl` / `-seconds.csv` / `-ab.json` of the release-like set in docs/161 §2, `probe-out/queue/*-ts3native.log`, `tools/harness/hitch-ab.ts`, `worst-hitches.ts --json`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-161-1 | 161 §3 | A route-led hitch iteration is the logged `sync plan` line of the closest length (within max(10 ms, 10%)) in the same run's ts3native log | add a QPC or tick stamp to the `sync plan` line and compare with the hitch's `t` | any run with `LogFallbackMs=20` and the profiler | same plan picked for >= 90% of route-led >= 300 ms iterations | lower = reason column only indicative | inferred (no shared clock) |
+| I-161-2 | 161 §3 | Fallback `NoStart`/`Foreign` `Route.Plan` plans lead 12 of the 15 >= 1 s iterations in release-like runs (SV crowd 5 of 5) | count again after the FallbackAsync + SyncCapMs pairs and on the final build | `fbfix-ab.json`, `clean-night` fb pairs, release-validate | ON arm: no >= 1 s iteration led by a NoStart/Foreign plan | any left = caller not covered (docs/163) | verified (data, 292 min) |
+| I-161-3 | 161 §3 | The 74 + 29 script-led >= 300 ms iterations without a managed sample are script batches (TaskObjects/ThreadedObjects stage time > every other share), cause frame unknown | managed sampler for the whole run, then `hitch-ab.ts --causes --wh` | `sim-budget.json` (docs/160) | most get a task root; ranking of roots | still unnamed = sampler alignment gap | open |
+| I-161-4 | 161 §3 | GC (`gcMark + fin`) leads no >= 300 ms iteration in release-like runs | same report on new release-like data | release-validate | 0 GC-led | any = recheck GC settings | verified (data) |
+| I-161-5 | 161 §2 | IP play has 4-5x the >= 300 ms hitch rate of BP/SV play (21.7 vs 4.7 / 5.7 per 10 min); led by sim-thread replans (`ReplanFromPosition`, `Replan`), script and locomotion | clean-night IP run with `LogFallbackMs` and both samplers | `sim-budget.json` ip job | same rate +-30% | noisy run = recheck | verified (rate); causes inferred (no reason logged) |
 
 ## 255. Additions 2026-10-22 (docs/159 §7: host-call split probe and `[RouteAsync] DoorMemo` built, `asi.0327`, counters v96; selftests + steerro-test, no game run)
 
