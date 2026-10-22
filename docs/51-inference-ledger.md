@@ -3668,3 +3668,14 @@ Same columns as §3. Sources: `probe-out/profile/freeze-measure-2026-10-22-bp-fr
 | I-165-3 | 165 §3 | The main thread never waits in a gate, pump, H2/TailUnlock/P5b window or on `+0x918`; its blocked `Lock_Acquire` time (1.5%, ~0.5 ms/frame; 2.7% with the allocator CS) is the game's own lock contention | `[MainLockProbe]` (§5.2): `mlRgAcq` ~0, waits keyed by caller in resource code | `bp-freeze-pan` | no `+0x918` waits on the main thread | any main-thread `+0x918` wait = a taker we missed | verified path (static); holder open |
 | I-165-4 | 165 §3 | Our main-thread cost is hook overhead, 4.9% of samples (~1.75 ms of a 36 ms frame), not a wait | F1 fast path, same job: ts3native PC share on the main thread | `bp-freeze-pan` before/after F1 | <= 1% after F1, frame p50 -1..-1.5 ms | unchanged share = sampling bias, not the hook | open (inferred, sampling) |
 | I-165-5 | 165 §3 | The hook adds ~25% per main-thread lock call because the main thread calls `Lock_Acquire`/`Release` at a very high rate in resource work | selftest micro-benchmark (§5.1) x acquire rate from `[MainLockProbe]` | - | product within ~2x of 1.75 ms/frame | far lower = PC samples biased toward our code | open (inferred) |
+
+## 262. Additions 2026-10-22 (docs/167: main-loop stage timers in `frame-times.js`; dummy test, no game run)
+
+Same columns as §3. Sources: Steam 1.67 `TS3W.exe` disassembly (MainLoop `0xECA960` call sites, prologues of the 11 stage functions), `tools/probe/frame-stages-test.py`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-167-1 | 167 §1 | MainLoop calls `0xEC6C30`, `0x5887A0`, `0x588E00`, `0x9DE140`, `0x6EBB70`, `0xEC9F00`, `0x6E8810` at `0xECA9B4`, `0xECA9E8`, `0xECAA50`, `0xECAAD7`, `0xECAAE9`, `0xECAAFC`, `0xECAB07`; `0x611760` is called at `0xEC9FB5` | disassembly | - | - | - | verified (static) |
+| I-167-2 | 167 §1 | In `0x693780` a failed `TryEnterCriticalSection(+0x48)` (or `+0xF8` set) returns before `FrameDb_GetReadPair 0x593440`; a not-ready newest slot returns after it without `FrameDb_DrainEvents`; the drain returns its message count in eax | disassembly (`0x6937B5`, `0x6937D9`, `0x5938FA`) | - | - | - | verified (static) |
+| I-167-3 | 167 §2-3 | The stage hooks add ~5 us per frame, never suspend a thread, refuse a changed prologue per stage, and unload safely with the main thread inside a hooked call | dummy test | `python tools/probe/frame-stages-test.py` | PASS, overhead < 50 us | - | verified (dummy) |
+| I-167-4 | 167 §5 | Slow presented frames in `bp-freeze-pan` are led by a stage other than `other` (the hooks cover the frame) | game run with the profiler, `freeze-report.ts <tag>` | `bp-freeze-pan` | `other` leads < 10% of frames > 100 ms | `other` leading = an unmapped main-loop cost (loading cap, unhooked stage): map it | open |
