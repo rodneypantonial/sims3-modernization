@@ -4,7 +4,7 @@
     {
       "id": "bp-spreads-verify",
       "note": "CORRECTNESS, daytime OK (noisy machine fine: counters, not timing), 5 min. All four spread switches on for the whole load; repro night-maintenance-clock sets 22:00, so at the measured 11-14 sim-minutes per real second (rng.json of the 2026-10-21 spreads jobs) midnight fires ~10 s and 3 AM ~25 s into the window and again every ~100-130 s: >= 2 nights in 5 min. Proves per counter: every pass ran to its end (passes >= 1, none stopped or finished early, decay threw 0), every tick of ours stayed under 8 ms incl. the world scan for inventories and the hot-spot pick (docs/145 §9, docs/147 §6; kSliceUs 2 ms + one unit, 8 ms leaves room for a noisy machine), Overwatch's 21 other types ran at their slots. Read too: owspread_max_type_us / owspread_slow_types and the overwatchspread_log '(Overwatch's own code) took' lines = the heavy part our spread does not slice (upstream work); easpread_log 'ours' lines. ts3native game-copy/ts3native.asi.0321 (0.36.21 combined build) with ts3fixes + ts3agent built from this branch (node tools/setup/build-fixes.ts; node tools/harness/build-agent.ts; tuning as master, every candidate off). Seed 12345, story progression off. Pass for every job: no crash, game alive, 0 watchdog lines, and the fixesRequire counter rules (PASS/FAIL: fixes counters line).",
-      "asi": "game-copy/ts3native.asi.0321",
+      "asi": "game-copy/ts3native.asi.0322",
       "save": "Baseline-BP-Spring",
       "minCounters": 79,
       "ini": {
@@ -28,7 +28,7 @@
     {
       "id": "sv-spreads-verify",
       "note": "CORRECTNESS, daytime OK (noisy machine fine: counters, not timing), 5 min. All four spread switches on for the whole load; repro night-maintenance-clock sets 22:00, so at the measured 11-14 sim-minutes per real second (rng.json of the 2026-10-21 spreads jobs) midnight fires ~10 s and 3 AM ~25 s into the window and again every ~100-130 s: >= 2 nights in 5 min. Proves per counter: every pass ran to its end (passes >= 1, none stopped or finished early, decay threw 0), every tick of ours stayed under 8 ms incl. the world scan for inventories and the hot-spot pick (docs/145 §9, docs/147 §6; kSliceUs 2 ms + one unit, 8 ms leaves room for a noisy machine), Overwatch's 21 other types ran at their slots. Read too: owspread_max_type_us / owspread_slow_types and the overwatchspread_log '(Overwatch's own code) took' lines = the heavy part our spread does not slice (upstream work); easpread_log 'ours' lines. ts3native game-copy/ts3native.asi.0321 (0.36.21 combined build) with ts3fixes + ts3agent built from this branch (node tools/setup/build-fixes.ts; node tools/harness/build-agent.ts; tuning as master, every candidate off). Seed 12345, story progression off. Pass for every job: no crash, game alive, 0 watchdog lines, and the fixesRequire counter rules (PASS/FAIL: fixes counters line).",
-      "asi": "game-copy/ts3native.asi.0321",
+      "asi": "game-copy/ts3native.asi.0322",
       "save": "Baseline-SV-Spring",
       "minCounters": 79,
       "ini": {
@@ -52,7 +52,7 @@
     {
       "id": "sv-unseen-verify",
       "note": "CORRECTNESS, daytime OK, 5 min, SV play (where the >= 300 ms frames rose). unseenenv + unseenmotives + unseenbroadcast on for the whole load. Proves: the throttle acts (env and motive skips > 0) and unseen motive catch-ups stay bounded per sim tick (unseen_catchup_max_tick <= 4 = UnseenMath.kCatchUpsPerTick, docs/144 §8; held ones in unseen_catchup_held) with no catch-up call over 20 ms (unseen_catchup_max_us). Read too: unseen_motive_critical, unseen_broadcast_skipped. ts3native game-copy/ts3native.asi.0321 (0.36.21 combined build) with ts3fixes + ts3agent built from this branch (node tools/setup/build-fixes.ts; node tools/harness/build-agent.ts; tuning as master, every candidate off). Seed 12345, story progression off. Pass for every job: no crash, game alive, 0 watchdog lines, and the fixesRequire counter rules (PASS/FAIL: fixes counters line).",
-      "asi": "game-copy/ts3native.asi.0321",
+      "asi": "game-copy/ts3native.asi.0322",
       "save": "Baseline-SV-Spring",
       "minCounters": 79,
       "ini": {

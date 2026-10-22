@@ -1386,6 +1386,10 @@ rpc.exports = {
         'fbjcSimWaitMaxUs', ...n('fbjcJobHist', 6), ...n('fbjcWaitHist', 6));
       // v85 (0.36.21, docs/149): design H2 in-pass +0x918 waits, _0 = a job running at the wait's start, _1 = none running
       if (c.readS32() >= 85) f.push('h2Released', ...n('h2PassLockN', 2), ...n('h2PassLockUs', 2), 'h2ReleaseMaxUs');
+      // v86 (0.36.22, docs/142 §9): [RouteEarlyOut] Mode 2; <kind> 0 car components, 1 same-request memo. eoAct 0 probe, 1 shadow
+      // every proof, 2 act; eoActDiff and eoWrong must stay 0 (after v85)
+      if (c.readS32() >= 86) f.push('eoAct', 'eoActed', ...n('eoActedWhy', 2), 'eoActUs', 'eoActMaxUs', 'eoActSavedMs', 'eoShadow',
+        ...n('eoShadowUs', 2), ...n('eoShadowNodes', 2), 'eoActDiff', 'eoActOff', ...n('eoStale', 2), 'eoActRefused', 'eoActTie');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

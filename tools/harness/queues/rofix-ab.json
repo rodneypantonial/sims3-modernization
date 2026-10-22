@@ -4,7 +4,7 @@
     {
       "id": "bp-avoidro-verify",
       "note": "Day job (5 min, noisy machine OK: counters and log lines only, no timing). ts3native 0.36.21 combined build incl. rofix (game-copy/ts3native.asi.0321, sha256 4233eec8...96575): wait keys 0x846D21/0x62F782/0x833593/0x83156D and the other A/B keys keep their probe-P0 slots from the start; AvoidRO pass-through keyed 0x846D21 again (was AvSite's own return, e.g. 0x6F28F468). Run from a checkout whose ts3native.ini is master (v0.1.4 release defaults); ts3fixes as master. 1-min slices (warm-up on, then off,on,on,off). Read: node tools/harness/wait-ab.ts rofix-ab-<date>-<id>. Pass for every verify job: no crash, game alive, 0 watchdog lines, the switch line in the log at every slice, wait-ab shows the feature key with time in the off half and \"untimed waits/min\" within 2x between halves (docs/51 §218). [AvoidRO] Mode=1 Shadow=1 (--ab avoidro toggles Mode; the shadow compares with no job in every slice). Pass: avShadowRuns > 500, avShadowMismatch = avShadowMismatchB = avShadowQueryMismatch = 0, avSiteSkip = avTakenMiss > 0 and avTakenB > 0 in on slices, avFb* < 5% of avTakenMiss, avTripAv counted but avFbTrip small, key 0x846D21 ~0 ms/s on vs > 0 off, no blockKey in 0x10000000+ (asi range). avTakenHit is NOT a pass rule: it counts footprint-id answers only, and goal points rarely lie in a footprint (2026-10-21 shadow: 43,186 runs, 0 mismatches, 294 Sim-scan answers; every answered call so far was a correct miss).",
-      "asi": "game-copy/ts3native.asi.0321",
+      "asi": "game-copy/ts3native.asi.0322",
       "save": "Baseline-BP-Spring",
       "minCounters": 79,
       "ini": {
@@ -29,7 +29,7 @@
     {
       "id": "bp-slotro-verify",
       "note": "Day job (5 min, noisy machine OK: counters and log lines only, no timing). ts3native 0.36.21 combined build incl. rofix (game-copy/ts3native.asi.0321, sha256 4233eec8...96575): wait keys 0x846D21/0x62F782/0x833593/0x83156D and the other A/B keys keep their probe-P0 slots from the start; AvoidRO pass-through keyed 0x846D21 again (was AvSite's own return, e.g. 0x6F28F468). Run from a checkout whose ts3native.ini is master (v0.1.4 release defaults); ts3fixes as master. 1-min slices (warm-up on, then off,on,on,off). Read: node tools/harness/wait-ab.ts rofix-ab-<date>-<id>. Pass for every verify job: no crash, game alive, 0 watchdog lines, the switch line in the log at every slice, wait-ab shows the feature key with time in the off half and \"untimed waits/min\" within 2x between halves (docs/51 §218). [SlotEnabledRO] Mode=1 Shadow=1 (--ab slotenabledro toggles Mode). Pass: slTaken > 0 and slPass12 > 0 in on slices, slShadowMismatch 0, slUs / slTaken < 50 us (the RO body), key 0x62F782 ~0 on vs > 0 off, 0x83156D up on (the wait moves to RouteToObjectCheck, docs/140), both keys timed in both halves.",
-      "asi": "game-copy/ts3native.asi.0321",
+      "asi": "game-copy/ts3native.asi.0322",
       "save": "Baseline-BP-Spring",
       "minCounters": 79,
       "ini": {
@@ -54,7 +54,7 @@
     {
       "id": "bp-deferfp-verify",
       "note": "Day job (5 min, noisy machine OK: counters and log lines only, no timing). ts3native 0.36.21 combined build incl. rofix (game-copy/ts3native.asi.0321, sha256 4233eec8...96575): wait keys 0x846D21/0x62F782/0x833593/0x83156D and the other A/B keys keep their probe-P0 slots from the start; AvoidRO pass-through keyed 0x846D21 again (was AvSite's own return, e.g. 0x6F28F468). Run from a checkout whose ts3native.ini is master (v0.1.4 release defaults); ts3fixes as master. 1-min slices (warm-up on, then off,on,on,off). Read: node tools/harness/wait-ab.ts rofix-ab-<date>-<id>. Pass for every verify job: no crash, game alive, 0 watchdog lines, the switch line in the log at every slice, wait-ab shows the feature key with time in the off half and \"untimed waits/min\" within 2x between halves (docs/51 §218). [Discourage] DeferFootprint=1 (--ab deferfootprint toggles usfMode). Pass: usfDeferred > 0 in on slices, usfApplied + usfCollapsed + usfDestroyApplied >= 90% of usfDeferred over the run, usfApplyInJob 0, usfAgeMaxMs < 300, usfSwept = usfGoneEnable0, the drain hold discDrainWaitUs < 1 ms per minute (2026-10-21/22: 92-127 us per 240 s on both sides), key 0x833593 ~0 on vs > 0 off, both timed.",
-      "asi": "game-copy/ts3native.asi.0321",
+      "asi": "game-copy/ts3native.asi.0322",
       "save": "Baseline-BP-Spring",
       "minCounters": 79,
       "ini": {

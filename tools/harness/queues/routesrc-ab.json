@@ -4,7 +4,7 @@
     {
       "id": "bp-routesrc-verify",
       "note": "CORRECTNESS, daytime and noisy machine OK (counters, not timing), 5 min. docs/151 §5 V-job and first live look at D1/D3/D5: routesrc on for the whole load (observe only), legreplanskip, bouncerskip, idlememo alternating in 1-min slices (--ab; their skip counters move only in ON slices). BP crowd (rare-big-crowd: 30 Sims, home lot, farthest community lot, home again). ts3native as clean-night-0.2.0 (0316b, release defaults); ts3fixes + ts3agent built from this branch (node tools/setup/build-fixes.ts; node tools/harness/build-agent.ts; tuning as master, every docs/151 switch off). Pass: no crash, game alive, 0 watchdog lines, fixesRequire (the classifier ran). Expected non-zero where docs/151 §2 saw the source in BP: S4 traffic, S8 lot visits, S3a watchdog; S7 bouncer only if a velvet-rope venue is open on the crowd's route (else 0, not a failure). Read: routesrc_buckets (per bucket plans/us/fails = V1, [48-53] repeats = V2, [54-62] leg-end action and remainder distance = V3, [63] houseboat legs inside a replan = V4), routesrc_legend_near, routesrc_houseboat_legs, routesrc_bouncer_at_slot, routesrc_idle_memo_hits, and per slice (ab-fixes.jsonl) legreplanskip_skipped / bouncerskip_skipped / idlememo_skipped / idlememo_capped in the ON slices only; watchdog resets (counters 46-49) and route fails per slice OFF vs ON (no stuck Sims above the OFF slices).",
-      "asi": "game-copy/ts3native.asi.0316b",
+      "asi": "game-copy/ts3native.asi.0322",
       "save": "Baseline-BP-Spring",
       "minCounters": 81,
       "ini": {
@@ -30,7 +30,7 @@
     {
       "id": "ip-routesrc-verify",
       "note": "CORRECTNESS, daytime and noisy machine OK, 5 min. As bp-routesrc-verify in IP play (no repro: the docs/151 §2 IP numbers are plain play with boats, water taxis and houseboats). Pass: no crash, game alive, 0 watchdog lines, fixesRequire. Expected non-zero: S1 leg-end replans (routesrc_buckets[1]) and S2 houseboat legs (routesrc_houseboat_legs); V3 (routesrc_buckets[54-62]) says which action asks for the leg-end replans and how many remainders start < 0.5 m (the D1 share, docs/51 I-151-3); legreplanskip_skipped > 0 in an ON slice if that share is real. Read: routesrc_buckets (per bucket plans/us/fails = V1, [48-53] repeats = V2, [54-62] leg-end action and remainder distance = V3, [63] houseboat legs inside a replan = V4), routesrc_legend_near, routesrc_houseboat_legs, routesrc_bouncer_at_slot, routesrc_idle_memo_hits, and per slice (ab-fixes.jsonl) legreplanskip_skipped / bouncerskip_skipped / idlememo_skipped / idlememo_capped in the ON slices only; watchdog resets (counters 46-49) and route fails per slice OFF vs ON (no stuck Sims above the OFF slices).",
-      "asi": "game-copy/ts3native.asi.0316b",
+      "asi": "game-copy/ts3native.asi.0322",
       "save": "Baseline-IP-Spring",
       "minCounters": 81,
       "ini": {
