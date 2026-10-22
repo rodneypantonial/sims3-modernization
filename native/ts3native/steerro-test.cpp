@@ -1570,6 +1570,95 @@ static void K6TieCases() {
         }
 }
 
+// --- K6E (docs/142 §9): [RouteEarlyOut] Mode 2 against the game's own world A* on the K6 world. Per random pair (modes and
+// flags as K6Sweep): the game's answer with no hook (result, *best, opts +0x64..+0xBB, closed bits), then the same call through
+// EoAsHook in act mode (no shadows) inside a request: an acted answer must be identical, a reachable goal never acted. Memo: the
+// hook's failed search answers a second goal with the same opts. Stale: an R flags byte flipped in place after the memo: the
+// memo is not used (eoStale) and the game answers. ---
+struct K6EAns { DWORD r, best, closedN; u8 ctx[0x58]; u8 closed[1024]; };
+static long g_k6eAct[2], g_k6eSame, g_k6eReach, g_k6eStale, g_k6eCarFail, g_k6eMemoTry;
+static void K6ERun(const K6Q& q, DWORD g, bool hook, K6EAns* a) {
+    __declspec(align(16)) DWORD o[64];  // the circle prepass 0x673600 stores the centre with movaps at opts+0x90
+    memcpy(o, q.opts, sizeof(o));
+    u8* Wp = g_sf.W;
+    o[0x22] = (DWORD)(uintptr_t)Wp;
+    g_k6Job = q.job;
+    DWORD s = q.s, best = 0;
+    u8* c = Wp + 0x18;
+    const u8 *R = *(u8**)(Wp + 0x10), *G = *(u8**)(Wp + 0x14);
+    a->r = hook ? EoAsHook(c, NULL, R, G, &s, &g, q.mode, (u8*)o, &best)
+                : (DWORD)(uintptr_t)kK6Search(c, NULL, R, G, &s, &g, q.mode, o, &best);  // shortcut: path vectors leak (test)
+    a->r = a->r != 0;
+    a->best = best;
+    memcpy(a->ctx, (u8*)o + 0x64, sizeof(a->ctx));
+    a->closedN = *(DWORD*)(c + 8);
+    assert(a->closedN <= sizeof(a->closed));
+    memcpy(a->closed, *(u8**)(c + 0x10), a->closedN);
+}
+static void K6ECheck(const char* what, const K6Q& q, DWORD g, const K6EAns& x, const K6EAns& y) {
+    if (x.r == y.r && x.best == y.best && x.closedN == y.closedN && !memcmp(x.ctx, y.ctx, sizeof(x.ctx)) && !memcmp(x.closed, y.closed, x.closedN)) {
+        g_k6eSame++;
+        return;
+    }
+    printf("K6E MISMATCH %s: %08lX -> %08lX mode %lu flags %lX: game %lu best %08lX, early-out %lu best %08lX, context %s, closed %s\n", what,
+           q.s, g, q.mode, q.opts[0], x.r, x.best, y.r, y.best, memcmp(x.ctx, y.ctx, sizeof(x.ctx)) ? "DIFFERS" : "same",
+           x.closedN == y.closedN && !memcmp(x.closed, y.closed, x.closedN) ? "same" : "DIFFER");
+    assert(false);
+}
+static void K6EarlyOut(int pairs) {
+    Ts3nCounters& k = ts3native_counters;
+    static K6EAns ref, act;
+    const u8* raw = *(u8**)(*(u8**)(g_sf.W + 0x10) + 0xC);
+    for (int p = 0; p < pairs; p++) {
+        const DWORD mode = 1 + Rnd(4);
+        DWORD flags = 0;
+        if (Rnd(5) == 0) flags |= 0x40;
+        if ((mode == 1 || mode == 4) && Rnd(3)) flags |= 0x80;
+        if ((flags & 0x80) && Rnd(2)) flags |= 0x100;
+        if (Rnd(5) == 0) flags |= 0x200;
+        int sa = (int)Rnd(g_k6N), ga = (int)Rnd(g_k6N);
+        for (int t = 0; mode == 2 && t < 50 && g_k6Wp[sa].type != 0x0D; t++) sa = (int)Rnd(g_k6N);
+        for (int t = 0; mode == 2 && t < 50 && g_k6Wp[ga].type != 0x0D; t++) ga = (int)Rnd(g_k6N);
+        K6Q q = K6Query(sa, ga, mode, flags);
+        q.job = Rnd(2) ? 0xC00 : 0;
+        K6ERun(q, q.g, false, &ref);
+        EoReq saved;
+        EoBegin(saved);
+        LONG a0 = k.eoActed;
+        K6ERun(q, q.g, true, &act);
+        K6ECheck("first", q, q.g, ref, act);
+        if (ref.r) { assert(k.eoActed == a0); g_k6eReach++; }
+        else if (k.eoActed != a0) g_k6eAct[0]++;
+        else if (mode == 2) g_k6eCarFail++;  // car-only failures the act path did not answer (start = goal, refused)
+        // memo: the hook's search failed and was unrestricted: a second goal with the same opts
+        if (!ref.r && mode != 2 && t_eo.memo) {
+            g_k6eMemoTry++;
+            const DWORD g2 = K6Ref(g_k6Wp[Rnd(g_k6N)]);
+            K6ERun(q, g2, false, &ref);
+            a0 = k.eoActed;
+            const LONG m0 = k.eoActedWhy[1];
+            K6ERun(q, g2, true, &act);
+            K6ECheck("memo", q, g2, ref, act);
+            if (ref.r) { assert(k.eoActed == a0); g_k6eReach++; }
+            if (k.eoActedWhy[1] != m0) {
+                g_k6eAct[1]++;
+                // stale epoch: a record's flags byte (blocked bit) flipped in place since the memo: the game answers
+                u8* f = (u8*)raw + g_k6Wp[Rnd(g_k6N)].rec + 1;
+                *f ^= 0x80;
+                const LONG s0 = k.eoStale[1];
+                K6ERun(q, g2, false, &ref);
+                a0 = k.eoActed;
+                K6ERun(q, g2, true, &act);
+                *f ^= 0x80;
+                K6ECheck("stale", q, g2, ref, act);
+                assert(k.eoActed == a0 && k.eoStale[1] == s0 + 1);
+                g_k6eStale++;
+            }
+        }
+        EoEnd(saved, 0);
+    }
+}
+
 // --- K8 (docs/94 §13.3): the route planner above the world search, PathPlan_WithRetries 0x661B50 -> PathPlanner_PlanHierarchical
 // 0x65E0D0 (lot lookups, start/goal heights, closest waypoints 0x65BB90, lot exits 0x654CC0, lot legs LotPlan 0x6410B0 ->
 // LotPlan_Inner 0x63F6E0 / LotSearch_Entry 0x640E00, the world A*, water legs, the node passes 0x64E380), called as
@@ -4223,11 +4312,18 @@ int main(int argc, char** argv) {
         static K6Q keep[64];
         static K6Ans keepAns[64], k6c, k6l;
         long k4Version = 0, k4Moved = 0;
+        // K6E: [RouteEarlyOut] Mode 2 on the game's A* (earlyout.cpp's hook, the game's cost functions and circle prepass)
+        InitializeCriticalSection(&g_eoCs);
+        QueryPerformanceFrequency(&g_qpf);
+        g_eoAsOrig = (EoAsFn)(uintptr_t)0x00676260;
+        ts3native_counters.eoMode = 1, ts3native_counters.eoAct = 2;
+        g_eoShadowFirst = 0, g_eoShadowEvery = 0, g_eoMemoMinUs = 0;
         for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
             K6Build(seed);
             K6Cut();
             K6Sweep(cases / 20 + 10, keep, keepAns, 0);
             K6TieCases();
+            K6EarlyOut(cases / 10 + 20);
             // writes between cuts (K4 on the world search): after each cut copy == live; after 25 uncut writes the copy still
             // answers for its version while live has moved
             for (int r = 0; r < 12; r++) {
@@ -4242,6 +4338,7 @@ int main(int argc, char** argv) {
                     K6Run(g_sf.W, keep[i], &k6l);
                     k4Moved += !K6Same(keepAns[i], k6l);
                 }
+                K6EarlyOut(cases / 60 + 6);  // after blocked-bit writes
             }
             // teardown: the copy released, W' freed through the game's clear functions, the working copy and the cut dropped
             PcRelease(&g_k6Cl, 0, NULL, 0);
@@ -4283,6 +4380,15 @@ int main(int argc, char** argv) {
                "= the copy's, own closed list and FindClosest blocks, group hash private and equal); %ld copy trees end at the copy's anchor "
                "(0x4E0B20); %ld copy runs with live W, R, G trees, group hash and blockedNodeMap on PAGE_NOACCESS pages: no access\n",
                g_k6Cuts, g_k6TreeEnds, g_k6Guarded);
+        printf("K6E (docs/142 §9): [RouteEarlyOut] Mode 2 vs the game's WorldAStar_Search: %ld answers identical (result, best, context "
+               "+0x64..+0xBB, closed bits); acted car %ld memo %ld (of %ld memo tries); %ld reachable goals never acted; %ld car-only "
+               "failures not acted; %ld stale memos (R flags byte flipped) answered by the game; eoWrong %ld, refused %ld, heuristic ties not acted %ld, stale car %ld\n",
+               g_k6eSame, g_k6eAct[0], g_k6eAct[1], g_k6eMemoTry, g_k6eReach, g_k6eCarFail, g_k6eStale, ts3native_counters.eoWrong,
+               ts3native_counters.eoActRefused, ts3native_counters.eoActTie, ts3native_counters.eoStale[0]);
+        assert(g_k6eAct[0] > 0 && g_k6eAct[1] > 0 && g_k6eStale > 0 && g_k6eReach > 0 && ts3native_counters.eoWrong == 0 &&
+               ts3native_counters.eoStale[0] == 0);
+        ts3native_counters.eoMode = 0, ts3native_counters.eoAct = 0;
+        g_eoAsOrig = NULL;
         printf("K6 crash G: %ld inserts into W'+0xC0 through the game's 0x657BC0, the shared empty bucket array 0x114C900 untouched; "
                "%ld W' drops on another thread with a filled cache, no fault\n", g_k6CacheIns, g_k6Drops);
         printf("K6 planner pieces (I-94-231): %ld lot-exit mask builds (0x64FEA0 on the copy world), %ld ObjectFootprints fills "

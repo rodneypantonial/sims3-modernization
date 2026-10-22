@@ -1384,6 +1384,11 @@ rpc.exports = {
       // <2000, >=2000 ms (foreign jobs; sim-thread waits behind one)
       if (c.readS32() >= 84) f.push('fbjcCapAtMaxUs', 'fbjcCapLate', 'fbjcTailMaxUs', 'fbjcPlanMaxUs', 'fbjcHostMaxUs',
         'fbjcSimWaitMaxUs', ...n('fbjcJobHist', 6), ...n('fbjcWaitHist', 6));
+      // v86 (0.36.22, docs/142 §9): [RouteEarlyOut] Mode 2; <kind> 0 car components, 1 same-request memo. eoAct 0 probe, 1 shadow
+      // every proof, 2 act; eoActDiff and eoWrong must stay 0. shortcut: assumes no v85 fields (H2 branch unmerged); its merge
+      // inserts its push before this one
+      if (c.readS32() >= 86) f.push('eoAct', 'eoActed', ...n('eoActedWhy', 2), 'eoActUs', 'eoActMaxUs', 'eoActSavedMs', 'eoShadow',
+        ...n('eoShadowUs', 2), ...n('eoShadowNodes', 2), 'eoActDiff', 'eoActOff', ...n('eoStale', 2), 'eoActRefused', 'eoActTie');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
