@@ -4,7 +4,7 @@
   {
    "id": "fbfix-verify",
    "note": "Day job, 5 min, noisy machine OK (mechanism only). BP rare-route-bits: fbjobcap-ab 2026-10-22 had a 1,948 ms foreign job here capped only after 1,942 ms (32 world A* nodes). Cap on for the whole run; [RouteEarlyOut] Mode=1 (observe only) adds the world A* share of each slow plan (LogMs 200). PASS (all from ts3native.log / native.json, no timing): (1) the asi is 0.36.21 with counters 85 ('route jobs split:' line present); (2) every 'long job' line marked 'capped (FbJobCapMs)' has capAt <= 320 ms, or capAt > 320 ms with fbjcCapLate counting it (late = work before the first cost call, read 'other'/'plan' and the early-out line); (3) fbjcCapAtMaxUs <= 320000 unless fbjcCapLate > 0; (4) no crash, fbActiveTrip 0. REPORT (the open question, not a pass rule): fbjcTailMaxUs and each long line's tail/plan/host/other = where a capped job spends time the cap cannot stop; fbjcSimWaitMaxUs and the fbjcWaitHist buckets (<100, <300, <500, <1000, <2000, >=2000 ms) = freeze length behind foreign jobs; fbjcJobHist = foreign job lengths; early-out lines 'plan N ms (worker ...): world A* M ms' = world A* share. Target for shipping: fbjcSimWaitMaxUs <= ~400 ms, fbjcWaitHist[3..5] = 0.",
-   "asi": "game-copy/ts3native.asi.0321",
+   "asi": "game-copy/ts3native.asi.0322",
    "save": "Baseline-BP-Spring",
    "minCounters": 84,
    "ini": { "RouteAsync.FallbackAsync": 1, "RouteAsync.M1Retry": 1, "RouteAsync.SyncCapMs": 1000, "RouteAsync.FbJobCapMs": 300,

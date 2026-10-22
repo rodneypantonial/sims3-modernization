@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.21"
+#define TS3NATIVE_VERSION "0.36.22"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3481 int32 (v85; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3499 int32 (v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1252,7 +1252,7 @@ struct Ts3nCounters {
     LONG avShadowSimScan;            // +0x3258, A shadow cases where the clone found no footprint and the Sim scan answered
     LONG avSimWriteInRo;             // +0x325C, sim-thread W1-W6 / tripwire writer entries during an AvoidRO clone (= 0)
     // v78 (docs/142, [RouteEarlyOut] probe; after v77's fields): no-path pre-check at the world A*
-    volatile LONG eoMode;            // +0x3260, runtime switch (--ab earlyout): 1 = evaluate the proofs and count, 0 = pass-through
+    volatile LONG eoMode;            // +0x3260, runtime switch (--ab earlyout): 1 = on at the ini level (eoAct), 0 = pass-through
     LONG eoReady;                    // +0x3264, A* detour installed
     LONG eoReqs;                     // +0x3268, Route_PlanLocked requests seen with eoMode 1
     LONG eoAs;                       // +0x326C, outer world A* calls (the circle rerun counts inside its outer call)
@@ -1374,8 +1374,24 @@ struct Ts3nCounters {
                                      //          no job running: none queued, or queued / held]
     LONG h2PassLockUs[2];            // +0x3658, their summed wait
     LONG h2ReleaseMaxUs;             // +0x3660, longest gap from a pass's end to the start of a job it held
+    // v86 (docs/142 §9, 0.36.22, [RouteEarlyOut] Mode=2): acting early-out. After v85 (H2) at +0x3664 (built at +0x364C
+    // on its branch, moved at the merge). Kinds: [0] car components, [1] same-request memo
+    LONG eoAct;                      // +0x3664, level from the ini: 0 probe (Mode 1), 1 shadow every proof (Mode 2 Act 0), 2 act
+    LONG eoActed;                    // +0x3668, world A* calls answered without the search (same result, best, context, bits)
+    LONG eoActedWhy[2];              // +0x366C, by proof
+    LONG eoActUs;                    // +0x3674, time in the act path (fill, prologue, heuristic pass) of acted and shadowed calls
+    LONG eoActMaxUs;                 // +0x3678, longest one
+    LONG eoActSavedMs;               // +0x367C, estimated search time saved: nodes x the shadowed game us per node - act us
+    LONG eoShadow;                   // +0x3680, proofs answered both ways and compared (the game's answer is returned)
+    LONG eoShadowUs[2];              // +0x3684, the game's time on shadowed proofs, by proof (shortcut: us, wraps after 35 min)
+    LONG eoShadowNodes[2];           // +0x368C, their reach (nodes in the closed set)
+    LONG eoActDiff;                  // +0x3694, shadowed answers that differed (result, best, context +0x64..+0xBB, closed bits)
+    LONG eoActOff;                   // +0x3698, 1 = acting latched off by a difference (proofs then run as in Mode 1)
+    LONG eoStale[2];                 // +0x369C, proofs not acted because the data moved: car labels vs the live BFS, memo wall print
+    LONG eoActRefused;               // +0x36A4, proofs not acted for another reason (restricted entry, factors, budget capped, colour)
+    LONG eoActTie;                   // +0x36A8, proofs not acted because two nodes share the smallest heuristic (push order unknown)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {85,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {86,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
