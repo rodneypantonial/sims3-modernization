@@ -9647,5 +9647,3240 @@
       "minutes": 1
     },
     "expect": "SwarmSystem leads >= 10 real frames > 50 ms; missing 0; no crash"
+  },
+  {
+    "id": "hitch-stuckcheck-loop",
+    "bug": "EA's 3 AM stuck check (LotManager.RunStuckCheckHelper): every actor that has not moved gets up to 10 route plans in its alarm tick; a Sim on an unroutable spot fails all 10, each failed plan flooding its reachable area (docs/134 §8, docs/163 §3)",
+    "fix": "ts3fixes stuckcheckasync (one Sim per tick in our task) + stuckchecknear (nearest point first); ABBA per firing, both switches together",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. docs/169 script causes. 20 firings ABBA (10 per arm), arm in each step's note, ~26 s apart at normal speed after a 75 s lead-in: ~595 s of a 10-min window. Every actor's stuck check armed due in 1 sim-minute, all in one alarm tick (StuckCheckNow spread 0), attempt 3 = the final round (all points fail -> the game's reset, no re-armed alarm left behind). Not the clock: test_env hour jumps by SimClock.AddOneHour in one agent call, so a jump to the next 2:57 fires every alarm skipped in those 24 h (midnight decay, pet pool, Overwatch, hourly alarms) in the same few ticks [inferred], and the real arming is 20-60 sim-minutes after 3:00. Overwatch's own nightly Stuck Check is not in this loop: OverwatchSpreadNow('StuckCheck', 0) fires it alone, bp-overwatch-ab-loop covers the whole alarm.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the loop starts after it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #2)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #4)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #5)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #6)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #7)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #8)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #9"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #9)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #9"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #10"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #10)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #10"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #11"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #11)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #11"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #12"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #12)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #12"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #13"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #13"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #14"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #14)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #14"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #15"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #15"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #16"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #16)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #16"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #17"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #17)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #17"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #18"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #18)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #18"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #19"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #19)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #19"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #20"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #20)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #20"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "10 firings per arm; off arm: each firing one hitch line whose slowest script run is the world lot task (ScriptProxy>...WorldLot) >= 50 ms; on arm: the same firings with StuckCheckDrain runs and no such hitch. Read: hitch-ab.ts --scenario <tag> (reflect_call windows, in step order) and hitch-ab.ts --causes"
+  },
+  {
+    "id": "hitch-stuckcheck-check",
+    "bug": "EA's 3 AM stuck check (LotManager.RunStuckCheckHelper): every actor that has not moved gets up to 10 route plans in its alarm tick; a Sim on an unroutable spot fails all 10, each failed plan flooding its reachable area (docs/134 §8, docs/163 §3)",
+    "fix": "ts3fixes stuckcheckasync (one Sim per tick in our task) + stuckchecknear (nearest point first); ABBA per firing, both switches together",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Correctness check of hitch-stuckcheck-loop for a 5-min job: 8 firings ABBA, no lead-in. Every actor's stuck check armed due in 1 sim-minute, all in one alarm tick (StuckCheckNow spread 0), attempt 3 = the final round (all points fail -> the game's reset, no re-armed alarm left behind). Not the clock: test_env hour jumps by SimClock.AddOneHour in one agent call, so a jump to the next 2:57 fires every alarm skipped in those 24 h (midnight decay, pet pool, Overwatch, hourly alarms) in the same few ticks [inferred], and the real arming is 20-60 sim-minutes after 3:00. Overwatch's own nightly Stuck Check is not in this loop: OverwatchSpreadNow('StuckCheck', 0) fires it alone, bp-overwatch-ab-loop covers the whole alarm.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #2)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #4)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #5)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #6)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": true,
+          "stuckchecknear": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #7)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckbusy": false,
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "strand_many",
+        "args": {
+          "count": 8
+        },
+        "waitS": 3,
+        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #8)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StuckCheckNow",
+          "args": [
+            0,
+            3
+          ]
+        },
+        "waitS": 20,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckasync": false,
+          "stuckchecknear": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "queue pass rules: counters (fixesRequire) show the 4 on firings ran ours; >= 2 hitch lines name the world lot task with a run >= 50 ms (hitchTasks; the 4 off firings)"
+  },
+  {
+    "id": "hitch-easpread-lots-loop",
+    "bug": "EA's 3 AM venue cleanup LotManager.CleanUpLotsAndInventories: every lot's magic clean-up, repairs and season step plus every Sim's stuck-check arming in one alarm tick, 306-587 ms (docs/147 §2)",
+    "fix": "ts3fixes easpreadlots (same per-lot and per-Sim units in our task, 64 units or 2 ms per tick); ABBA per firing",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. docs/169 script causes. 20 firings ABBA (10 per arm), arm in each step's note, ~26 s apart at normal speed after a 75 s lead-in: ~595 s of a 10-min window. EaSpreadNow('lots') = the real callback from a 1-sim-minute global alarm (the real alarm's context). Each firing arms every Sim's stuck check 20-60 sim-minutes later, as at 3 AM; the job keeps stuckcheckasync on so those run as StuckCheckDrain, not in the world lot task this loop's off arm is read by. State: the lot object walk (the cost driver: every lot object tested, repairs over every object) is the same every firing; dirt cleaned by the first firing is not re-made (objects to clean drop to ~0, easpreadlotsverify shows it), so later firings measure the walk [inferred: the walk dominates].",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the loop starts after it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #9"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #9"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #10"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #10"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #11"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #11"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #12"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #12"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #13"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #13"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #14"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #14"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #15"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #15"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #16"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #16"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #17"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #17"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #18"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #18"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #19"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #19"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #20"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #20"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "10 firings per arm; off arm: each firing one hitch line whose slowest script run is the world lot task (ScriptProxy>...WorldLot) >= 100 ms; on arm: the same firings with CleanHook|LotCleanupTask runs and no such hitch. Read: hitch-ab.ts --scenario <tag> (reflect_call windows, in step order) and hitch-ab.ts --causes"
+  },
+  {
+    "id": "hitch-easpread-lots-check",
+    "bug": "EA's 3 AM venue cleanup LotManager.CleanUpLotsAndInventories: every lot's magic clean-up, repairs and season step plus every Sim's stuck-check arming in one alarm tick, 306-587 ms (docs/147 §2)",
+    "fix": "ts3fixes easpreadlots (same per-lot and per-Sim units in our task, 64 units or 2 ms per tick); ABBA per firing",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Correctness check of hitch-easpread-lots-loop for a 5-min job: 8 firings ABBA, no lead-in. EaSpreadNow('lots') = the real callback from a 1-sim-minute global alarm (the real alarm's context). Each firing arms every Sim's stuck check 20-60 sim-minutes later, as at 3 AM; the job keeps stuckcheckasync on so those run as StuckCheckDrain, not in the world lot task this loop's off arm is read by. State: the lot object walk (the cost driver: every lot object tested, repairs over every object) is the same every firing; dirt cleaned by the first firing is not re-made (objects to clean drop to ~0, easpreadlotsverify shows it), so later firings measure the walk [inferred: the walk dominates].",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "lots"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadlots": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "queue pass rules: counters (fixesRequire) show the 4 on firings ran ours; >= 2 hitch lines name the world lot task with a run >= 100 ms (hitchTasks; the 4 off firings)"
+  },
+  {
+    "id": "hitch-easpread-pets-loop",
+    "bug": "EA's pet pool alarm PetPoolManager.AlarmCallBack builds one random pet (CASLogic.RandomizePet part search + outfits) in one alarm tick; 16 iterations >= 300 ms (docs/147 §3)",
+    "fix": "ts3fixes easpreadpets (the callback inside our task, so EA's own SleepIfPossible points split the outfit steps); ABBA per firing",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. docs/169 script causes. 20 firings ABBA (10 per arm), arm in each step's note, ~26 s apart at normal speed after a 75 s lead-in: ~595 s of a 10-min window. EaSpreadNow('petbuild'): one stray cat built through the pool's own creator in a 1-sim-minute global alarm (game's path) or our task (ours), then disposed; works with full pools, so every firing does the full build (state re-created: a fresh pet each time). The real pool alarm ('pets') does nothing while every pool is full.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the loop starts after it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #9"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #9"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #10"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #10"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #11"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #11"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #12"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #12"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #13"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #13"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #14"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #14"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #15"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #15"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #16"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #16"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #17"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #17"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #18"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #18"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #19"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #19"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #20"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #20"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "10 firings per arm; off arm: each firing one hitch line whose slowest script run is the world lot task (ScriptProxy>...WorldLot) >= 100 ms; on arm: the same firings with PetTask runs and no such hitch. Read: hitch-ab.ts --scenario <tag> (reflect_call windows, in step order) and hitch-ab.ts --causes"
+  },
+  {
+    "id": "hitch-easpread-pets-check",
+    "bug": "EA's pet pool alarm PetPoolManager.AlarmCallBack builds one random pet (CASLogic.RandomizePet part search + outfits) in one alarm tick; 16 iterations >= 300 ms (docs/147 §3)",
+    "fix": "ts3fixes easpreadpets (the callback inside our task, so EA's own SleepIfPossible points split the outfit steps); ABBA per firing",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Correctness check of hitch-easpread-pets-loop for a 5-min job: 8 firings ABBA, no lead-in. EaSpreadNow('petbuild'): one stray cat built through the pool's own creator in a 1-sim-minute global alarm (game's path) or our task (ours), then disposed; works with full pools, so every firing does the full build (state re-created: a fresh pet each time). The real pool alarm ('pets') does nothing while every pool is full.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "petbuild"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreadpets": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "queue pass rules: counters (fixesRequire) show the 4 on firings ran ours; >= 2 hitch lines name the world lot task with a run >= 100 ms (hitchTasks; the 4 off firings)"
+  },
+  {
+    "id": "hitch-easpread-decay-loop",
+    "bug": "EA's midnight relationship decay SocialComponent.RelationshipDecay -> Relationship.DecayAll steps every relationship pair in one alarm tick, 366-399 ms own frames (docs/147 §4)",
+    "fix": "ts3fixes easpreaddecay (same per-pair step, 64 Sims or 2 ms per tick, DailyPass); ABBA per firing",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. docs/169 script causes. 20 firings ABBA (10 per arm), arm in each step's note, ~26 s apart at normal speed after a 75 s lead-in: ~595 s of a 10-min window. EaSpreadNow('decay'): the real decay callback from a 1-sim-minute global alarm. Each firing is one extra decay day for every pair of the loaded save (never saved): the pair count stays (drops are rare), so the state is re-created by itself; easpread_decay_pairs per pass shows it.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the loop starts after it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #9"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #9"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #10"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #10"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #11"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #11"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #12"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #12"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #13"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #13"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #14"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #14"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #15"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #15"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #16"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #16"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #17"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #17"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #18"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #18"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #19"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #19"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #20"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #20"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "10 firings per arm; off arm: each firing one hitch line whose slowest script run is the world lot task (ScriptProxy>...WorldLot) >= 100 ms; on arm: the same firings with DecayTask runs and no such hitch. Read: hitch-ab.ts --scenario <tag> (reflect_call windows, in step order) and hitch-ab.ts --causes"
+  },
+  {
+    "id": "hitch-easpread-decay-check",
+    "bug": "EA's midnight relationship decay SocialComponent.RelationshipDecay -> Relationship.DecayAll steps every relationship pair in one alarm tick, 366-399 ms own frames (docs/147 §4)",
+    "fix": "ts3fixes easpreaddecay (same per-pair step, 64 Sims or 2 ms per tick, DailyPass); ABBA per firing",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Correctness check of hitch-easpread-decay-loop for a 5-min job: 8 firings ABBA, no lead-in. EaSpreadNow('decay'): the real decay callback from a 1-sim-minute global alarm. Each firing is one extra decay day for every pair of the loaded save (never saved): the pair count stays (drops are rare), so the state is re-created by itself; easpread_decay_pairs per pass shows it.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaSpreadNow",
+          "args": [
+            "decay"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "easpreaddecay": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "queue pass rules: counters (fixesRequire) show the 4 on firings ran ours; >= 2 hitch lines name the world lot task with a run >= 100 ms (hitchTasks; the 4 off firings)"
+  },
+  {
+    "id": "hitch-errortrap-loop",
+    "bug": "NRaas ErrorTrap's load-up scan: one 0.5-0.9 s FunctionTask tick a sim-minute after every load, ~3/4 in Inventories.CheckInventories (a localized name per world object) (docs/146 §2)",
+    "fix": "ts3fixes errortrapspread (ErrorTrap's own per-inventory check only for objects with an inventory, 128 items or 2 ms per tick); ABBA per firing",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. docs/169 script causes. 20 firings ABBA (10 per arm), arm in each step's note, ~26 s apart at normal speed after a 75 s lead-in: ~595 s of a 10-min window. ErrorTrapSpreadNow('hook') re-runs the load-up scan's inventory check (its 3/4) with ErrorTrap's own log methods in a fresh one-shot task, through the path the switch picks. The rest of the scan cannot be re-run in one load: the dereference controllers' reference lists are filled only by the game's load callbacks and cleared after the scan (docs/146 §3), and steps 1 (role/recovery/outfit/lot checks) had 0 of 16 stall samples. Both arms run in our trigger's task, so the hitch name is ErrorTrapSpreadNow on both; the off arm is the long one.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the loop starts after it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #9"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #9"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #10"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #10"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #11"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #11"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #12"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #12"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #13"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #13"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #14"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #14"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #15"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #15"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #16"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #16"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #17"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #17"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #18"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #18"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #19"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #19"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #20"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #20"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "10 firings per arm; off arm: each firing one hitch line whose slowest script run is ErrorTrapSpreadNow >= 100 ms; on arm: the same firings with our task and no such hitch. Read: hitch-ab.ts --scenario <tag> (reflect_call windows, in step order) and hitch-ab.ts --causes"
+  },
+  {
+    "id": "hitch-errortrap-check",
+    "bug": "NRaas ErrorTrap's load-up scan: one 0.5-0.9 s FunctionTask tick a sim-minute after every load, ~3/4 in Inventories.CheckInventories (a localized name per world object) (docs/146 §2)",
+    "fix": "ts3fixes errortrapspread (ErrorTrap's own per-inventory check only for objects with an inventory, 128 items or 2 ms per tick); ABBA per firing",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Correctness check of hitch-errortrap-loop for a 5-min job: 8 firings ABBA, no lead-in. ErrorTrapSpreadNow('hook') re-runs the load-up scan's inventory check (its 3/4) with ErrorTrap's own log methods in a fresh one-shot task, through the path the switch picks. The rest of the scan cannot be re-run in one load: the dereference controllers' reference lists are filled only by the game's load callbacks and cleared after the scan (docs/146 §3), and steps 1 (role/recovery/outfit/lot checks) had 0 of 16 stall samples. Both arms run in our trigger's task, so the hitch name is ErrorTrapSpreadNow on both; the off arm is the long one.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #2"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #3"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #4"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #6"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #6"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": true
+        },
+        "waitS": 1,
+        "note": "arm on #7"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire on #7"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "waitS": 1,
+        "note": "arm off #8"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ErrorTrapSpreadNow",
+          "args": [
+            "hook"
+          ]
+        },
+        "waitS": 23,
+        "note": "fire off #8"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "errortrapspread": false
+        },
+        "note": "switches back off; read the counters"
+      }
+    ],
+    "expect": "queue pass rules: counters (fixesRequire) show the 4 on firings ran ours; >= 2 hitch lines name ErrorTrapSpreadNow with a run >= 100 ms (hitchTasks; the 4 off firings)"
   }
 ]
