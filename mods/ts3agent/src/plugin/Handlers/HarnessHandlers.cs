@@ -31,6 +31,7 @@ namespace Ts3Agent
             RegisterRareVehicles();
             RegisterCas();
             RegisterContent();
+            RegisterMainThreadRepro();
             RegisterLabels();
             RegisterTravel();
             Dispatcher.Register("patch_test", PatchTest);
