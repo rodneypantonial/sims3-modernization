@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.27"
+#define TS3NATIVE_VERSION "0.36.28"
 
 typedef unsigned char u8;
 
@@ -1594,8 +1594,20 @@ struct Ts3nCounters {
     LONG fmWouldDiff[2];              // +0x42B8, of those, another answer (must stay 0 before fmMode 1 is trusted)
     LONG fmServed;                    // +0x42C0, failed repeats answered from the memo (fmMode 1)
     LONG fmServedUs;                  // +0x42C4, the served entries' own plan time (us): what the memo saved
+    // v100 (0.36.28, docs/176, a10.cpp): [RouteAsync] ForeignKinds, A10 jobs for Replan-family calls from a yielding task that
+    // is not the route's Sim (vehicle/boat followers, other tasks); arrays by kind - 1 (Replan, PlanFromPoint, ReplanFromPosition)
+    LONG afMode;                      // +0x42C8, switch (native_set / --ab a10foreign): 1 = start foreign kind STARTs, 0 = refuse "Foreign"
+    LONG afKinds;                     // +0x42CC, ForeignKinds bits whose collect detour is in place
+    LONG afSeen[3];                   // +0x42D0, foreign kind STARTs received (any mode; the NoStart share ts3fixes now names)
+    LONG afStarted[3];                // +0x42DC, of those, queued on the worker
+    LONG afActive[3];                 // +0x42E8, refused: route being followed (route+0x60)
+    LONG afNoYield[3];                // +0x42F4, refused: nested native->managed call (CanYield false)
+    LONG afCollected[3];              // +0x4300, worker results taken by the IC
+    LONG afJobUs[3];                  // +0x430C, their worker time (us): plan time moved off the sim thread
+    LONG afJobMaxUs;                  // +0x4318, the longest such job (us)
+    LONG afActiveTrip;                // +0x431C, tripwire: the route started being followed during the job (expected 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {99,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {100,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1985,7 +1997,8 @@ struct AsyncJob {
     int p4Why;         // P4: PS_* why the cut was refused (p4.cpp, 0.33.1)
     LONG p4W;          // P4: snap.cpp's g_spWrites right after the cut (0.33.2)
     LONG fb;           // docs/134: 1 = a foreign-task START (fbMode 1), the caller's task is not the route's Sim
-    LONG pend;         // docs/134 §2.6: READY ticks this J_PEND slot has waited
+    LONG af;           // docs/176: 1 = an A10 kind START from a foreign task ([RouteAsync] ForeignKinds); no FbJobCapMs cap
+    LONG pend;        // docs/134 §2.6: READY ticks this J_PEND slot has waited
 };
 // docs/134: 32 slots; with [RouteAsync] FallbackAsync off only the first kJobsBase are handed out (QueueFull as before)
 static const int kJobs = 32, kJobsBase = 8;
@@ -2316,7 +2329,7 @@ static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit*
     if (now - minute >= 60000) minute = now, lines = 0;
     if (lines++ >= 20) return;
     if (!s) {
-        Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s", us / 1000, j->fb ? "foreign" : "own", j->kind,
+        Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s", us / 1000, j->fb ? "foreign" : j->af ? "A10 foreign" : "own", j->kind,
             j->handle, capped ? ", capped (FbJobCapMs)" : "");
         return;
     }
@@ -2449,6 +2462,7 @@ static void ServeAsync() {
         Max(&k.asyncMaxUs, us);
         if (capped) InterlockedIncrement(&k.fbjcCapped);
         Max(j->fb ? &k.fbjcMaxUs : &k.ownJobMaxUs, us);
+        if (j->af) Max(&k.afJobMaxUs, us);
         if (j->fb) {  // docs/134 §11
             FbjcHist(k.fbjcJobHist, us);
             Max(&k.fbjcPlanMaxUs, split.planUs);
@@ -2922,12 +2936,17 @@ static u8* IcCollect(int kind, u8* out, DWORD handle, const float* pt, const voi
     const bool done = j->state == J_DONE;
     // docs/134 tripwire: the Sim whose route a foreign task planned started following it during the job (expected never)
     if (j->fb && done && g_routeIsActive(handle)) ArTrip(&k.fbActiveTrip, "foreign job's route being followed at collect", kind, j->kind, handle, ret);
+    if (j->af && done && g_routeIsActive(handle)) ArTrip(&k.afActiveTrip, "A10 foreign job's route being followed at collect", kind, j->kind, handle, ret);
     if (done && collect) {
         memcpy(out, j->result, sizeof(j->result));
         InterlockedIncrement(&k.asyncCollected);
         if (kind) {
             InterlockedIncrement(&k.arCollected[kind - 1]);
             InterlockedExchangeAdd(&k.arJobUs[kind - 1], j->us);
+            if (j->af) {
+                InterlockedIncrement(&k.afCollected[kind - 1]);
+                InterlockedExchangeAdd(&k.afJobUs[kind - 1], j->us);
+            }
         }
     } else if (done) {
         NoteDrop(j);  // a plan the C# hook did not arm: plan it now, as asked
@@ -2973,7 +2992,8 @@ static bool FbApplyPending() {
 
 static bool JobQueue(AsyncJob* j, DWORD handle, int kind, const float* pt, bool foreign, void* lock);
 // kind 0 = Route.Plan's START; kinds 1-3 (A10) also need their collect detour and a route nobody follows; pt = kinds 2-3.
-// foreign (docs/134, fbMode 1): a kind-0 START from a yielding task that is not the route's Sim; also needs a route nobody follows
+// foreign (docs/134, fbMode 1): a kind-0 START from a yielding task that is not the route's Sim; also needs a route nobody follows.
+// foreign with kind 1-3 (docs/176, afMode 1): the same for an A10 IC (job flag af, not fb: no FbJobCapMs cap, the result stays the IC's)
 static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool foreign = false) {
     g_collect = 0;
     g_rfbHandle = 0;
@@ -2982,7 +3002,10 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
     if (kind && !(k.arReady & (1 << (kind - 1)))) return AsyncRefuse(handle, RFB_NOSTART, kind, false);  // that IC not hooked
     if (AsyncLosRoute(handle)) { InterlockedIncrement(&k.arLosRefused); return AsyncRefuse(handle, RFB_LOS, kind); }
     // the caller could not sleep (nested native->managed call: its yield would abort the game)
-    if (!CanYield()) return AsyncRefuse(handle, RFB_NOYIELD, kind);
+    if (!CanYield()) {
+        if (foreign && kind) InterlockedIncrement(&k.afNoYield[kind - 1]);
+        return AsyncRefuse(handle, RFB_NOYIELD, kind);
+    }
     // H6 M1 (docs/60 §2.4): only a quiet world, and only with the gate enforced (rtsites.cpp); the job's lock comes from there
     void* lock = NULL;
     int m1 = 0;
@@ -2996,6 +3019,7 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
     }
     if ((kind || foreign) && g_routeIsActive(handle)) {
         if (kind) InterlockedIncrement(&k.arActive[kind - 1]);
+        if (kind && foreign) InterlockedIncrement(&k.afActive[kind - 1]);
         return AsyncRefuse(handle, RFB_ACTIVE, kind);
     }
     AsyncJob* j = JobFor(handle);
@@ -3019,7 +3043,8 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
         g_async.owner = GetCurrentThreadId();
         j->handle = handle;
         j->kind = kind;
-        j->fb = foreign;
+        j->fb = foreign && !kind;
+        j->af = foreign && kind;
         j->pend = 0;
         j->doneTick = GetTickCount();
         if (pt) memcpy(j->pt, pt, sizeof(j->pt));
@@ -3044,9 +3069,11 @@ static bool JobQueue(AsyncJob* j, DWORD handle, int kind, const float* pt, bool 
     j->mxcsr = _mm_getcsr();
     j->lock = lock;
     j->kind = kind;
-    j->fb = foreign;
+    j->fb = foreign && !kind;
+    j->af = foreign && kind;
     if (j - g_jobs >= kJobsBase) InterlockedIncrement(&k.fbDeepQueued);
-    if (foreign) InterlockedIncrement(&k.fbForeignStarted);
+    if (j->fb) InterlockedIncrement(&k.fbForeignStarted);
+    if (j->af) InterlockedIncrement(&k.afStarted[kind - 1]);
     if (pt) memcpy(j->pt, pt, sizeof(j->pt));
     P4OnStart(j);
     InterlockedExchange(&j->state, J_QUEUED);
@@ -3084,7 +3111,7 @@ static bool FbRetry(AsyncJob* j) {
         } else if (!RtM1Allows(&lock, &m1)) why = RFB_M1 + m1;
     }
     if (why < 0 && (j->kind || j->fb) && g_routeIsActive(h)) why = RFB_ACTIVE;
-    if (why < 0 && JobQueue(j, h, j->kind, NULL, j->fb != 0, lock)) {
+    if (why < 0 && JobQueue(j, h, j->kind, NULL, j->fb != 0 || j->af != 0, lock)) {
         InterlockedIncrement(&k.fbRetryQueued);
         return true;
     }
@@ -3098,14 +3125,20 @@ static bool FbRetry(AsyncJob* j) {
 // false, older ts3native builds pass them to the game): kind in bits 56-57. Bit 60 set = POINT: start point component
 // (bits 56-57: 0 x, 1 y, 2 z) as float bits in the low dword, sent before the START of kinds 2-3.
 static const DWORD kArHi = 0x08000000, kArPtHi = 0x10000000, kArKindHi = 0x03000000;
+// docs/176: bit 61 on a kind 1-3 START = foreign (the caller's task is not the route's Sim). Older builds fail the channel test
+// and pass the call to the game, which answers false (unnamed bit): the plan stays synchronous. Bit 61 alone with bit 58 is
+// the NoYield query (kNoYieldHi); the A10 channel also needs bit 59, so the two never meet.
+static const DWORD kArFgnHi = 0x20000000;
 static DWORD g_arPt[3], g_arPtSet;  // sim thread only
+static int g_arOwnKinds = 7;        // [RouteAsync] Kinds: kinds whose own-task STARTs may start (InstallA10; selftest keeps 7)
 
 static u8 SpDoorMsg(DWORD lo, DWORD hi);  // snap.cpp: door mirror channel (RouteOption bits 63 + 58)
 static u8 UtViewerMsg(DWORD lo, DWORD hi);  // unseen.cpp: active-household viewer channel (RouteOption bits 63 + 57)
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
     if ((u8)options2 && (optHi & 0xFF000000) == 0x84000000) return SpDoorMsg(optLo, optHi);
     if ((u8)options2 && (optHi & 0xFF000000) == 0x82000000) return UtViewerMsg(optLo, optHi);
-    if ((u8)options2 && (optHi & ~(kArKindHi | kArPtHi)) == (kAsyncOptHi | kArHi)) {
+    if ((u8)options2 && (optHi & ~(kArKindHi | kArPtHi | kArFgnHi)) == (kAsyncOptHi | kArHi) &&
+        !((optHi & kArFgnHi) && ((optHi & kArPtHi) || !(optHi & kArKindHi)))) {  // foreign bit: kind 1-3 STARTs only
         const int idx = (int)(optHi >> 24) & 3;
         if (optHi & kArPtHi) {
             if (idx < 3) { g_arPt[idx] = optLo; g_arPtSet |= 1u << idx; }
@@ -3124,9 +3157,22 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
             return AsyncStart(handle, 0, NULL, true);
         }
         if (!idx || !ptOk) { g_collect = 0; return idx ? AsyncRefuse(handle, RFB_NOSTART, idx, false) : 0; }
+        // docs/176: foreign kind STARTs need ForeignKinds (afKinds) and afMode 1, else "Foreign" (the sync line names it);
+        // own STARTs need the kind in Kinds (a kind hooked only for ForeignKinds keeps its own-task plans synchronous)
+        const bool fgn = (optHi & kArFgnHi) != 0;
+        if (fgn) {
+            InterlockedIncrement(&ts3native_counters.afSeen[idx - 1]);
+            if (ts3native_counters.afMode != 1 || !(ts3native_counters.afKinds >> (idx - 1) & 1)) {
+                g_collect = 0;
+                return RfbRefuse(handle, RFB_FOREIGN);
+            }
+        } else if (!(g_arOwnKinds >> (idx - 1) & 1)) {
+            g_collect = 0;
+            return AsyncRefuse(handle, RFB_NOSTART, idx, false);
+        }
         float pt[3];
         memcpy(pt, g_arPt, sizeof(pt));
-        return AsyncStart(handle, idx, idx >= 2 ? pt : NULL);
+        return AsyncStart(handle, idx, idx >= 2 ? pt : NULL, fgn);
     }
     if (optLo != 0 || (optHi & ~(kAsyncCancelHi | kNoYieldHi)) != kAsyncOptHi) return g_getOptOrig(handle, optLo, optHi, options2);
     if (optHi & kNoYieldHi) return !CanYield();
