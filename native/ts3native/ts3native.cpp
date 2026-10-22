@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3627 int32 (v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3647 int32 (v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1413,6 +1413,19 @@ struct Ts3nCounters {
     LONG tuRetakeMaxUs;              // +0x389C, longest such wait
     LONG tuTrip[3];                  // +0x38A0, tripwires inside a window (retaken at once): 0 worker +0x918 acquire, 1 gate site,
                                      //   2 routing site (rtsites.cpp, not a lot-index or physics read)
+    // v88 (docs/150 §12, cellmemo.cpp; appended after v89 because v89 already sits at 0x3878; version stays 89):
+    // [CellMemoProbe] would-hit in-room legs of design M (docs/150 §8.3) within one worker plan, observe only
+    LONG cmReady;                    // +0x38AC, 1 = Q reset + both wrapper entries hooked (needs [RouteJobPhases])
+    LONG cmSkipped;                  // +0x38B0, sites not hooked
+    LONG cmPlans;                    // +0x38B4, worker plans (Q reset to Q reset or job end) with at least one leg
+    LONG cmLegs[2];                  // +0x38B8, leg requests: 0 InRoomPlan 0x632E40, 1 InRoomPlanToPoint 0x632630
+    LONG cmRepeats[2];               // +0x38C0, legs whose M key was already seen in the same plan (would-hit)
+    LONG cmCellUs;                   // +0x38C8, cell A* 0x61E500 inclusive time of all legs (us, sum)
+    LONG cmHitCellUs;                // +0x38CC, the part in would-hit legs (us, sum; read as ms/s)
+    LONG cmHitCellN;                 // +0x38D0, cell A* calls in would-hit legs
+    LONG cmMaxRepeats;               // +0x38D4, most repeats in one plan
+    LONG cmHist[8];                  // +0x38D8, plans by repeats: 0, 1, 2-3, 4-7, 8-15, 16-31, 32-63, 64+
+    LONG cmFull;                     // +0x38F8, legs past the 256-key list of a plan (not learned)
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -3133,6 +3146,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "crashreport.cpp"
 #include "earlyout.cpp"
 #include "routephases.cpp"
+#include "cellmemo.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -3239,6 +3253,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyHitchAttr(ini) || keepLog;   // docs/96 §9: per-frame sim waits for the route job (observe only)
         keepLog = ApplyUnseenProbe(ini) || keepLog;  // docs/143: locomotion work split visible / unseen (observe only)
         keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
+        keepLog = ApplyCellMemoProbe(ini) || keepLog;   // docs/150 §12: after [RouteJobPhases] (its job window and cell A* frame)
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
         keepLog = ApplyAutShadow(ini) || keepLog;  // docs/122 part 1: guard thunks after every other table owner (routesnap)

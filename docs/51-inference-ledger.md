@@ -3355,3 +3355,14 @@ Same columns as §3. Sources: capstone on `game-copy/bin/TS3W.exe` (Steam 1.67),
 | I-150-11-5 | 150 §11.1 | `World_GetHeightAt 0xC6A250` (with `FindById` under it) reads no `+0x918`-guarded state; the sim calls it without the lock | caller scan of `0xC6A250` | - | sim callers without `+0x918` | one guarded caller only = re-check | inferred (docs/94 N1-N2) |
 | I-150-11-6 | 150 §11.1 | Pass 16's only global writes are the function-static SSE constants at `0x11CF0B0`-`0x11CF110` (same values from any thread) | disassembly `0x64CB43`-`0x64CBFF` | - | - | - | **verified** |
 | I-150-11-7 | 150 §11.3 | Lending around passes 16-19 lowers the sim's keyed `+0x918` wait by ~2-6 ms/s in BP (lent share ~5-10% of the hold) | night pairs, pair mean | `bp-tailunlock-play-*`, `ip-tailunlock-play-*` | on < off in both orders | < 1 ms/s = keep off | inferred (not run) |
+
+## §NEW-D. Additions 2026-10-22 (docs/150 §12: `[CellMemoProbe]`, would-hit in-room legs of design M; offline build, no run)
+
+Same columns as §3. Sources: capstone on `game-copy/bin/TS3W.exe` (Steam 1.67: wrapper prologues, `ret 0x2C` / `ret 0x1C`, goal vector read at `0x6332EE`), `native/ts3native/cellmemo.cpp`, selftest `TestCellMemoProbe`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-150-12-1 | 150 §12 | `InRoomPlan 0x632E40` arg 7 is a pointer to a `{begin, end}` pair of 28-byte goal records; `InRoomPlanToPoint 0x632630` takes 7 dword args (no-nudge last) | disassembly; live `cmLegs` > 0, no crash | `bp-cellmemo-verify` | legs counted, no fault in `CmEnter` | a fault in `CmEnter` = stop, re-read the args | **verified** (static); live open |
+| I-150-12-2 | 150 §8.3, §12 | Within one plan the candidate loops ask the same in-room leg more than once (§4 row 1) | `cmRepeats / cmLegs`, `cmHist_*` | `bp-cellmemo-verify`, `ip-cellmemo-verify` | repeats > 0, plans with repeats in the 2+ buckets | repeats ~0 = M has nothing to serve: drop it | inferred (not run) |
+| I-150-12-3 | 150 §8.4 | The would-hit cell A\* time is >= ~5 ms/s of hold (the build-M threshold) | `cmHitCellUs` / 1000 / 300 | both jobs | >= 5 in BP or IP | < 5 in both = do not build M | **open** |
+| I-150-12-4 | 150 §12 | `0x61E500` runs only inside the two wrappers on the worker, so the last wrapper entry owns each cell A\* frame | call index (docs/109); live `cmCellUs` close to `rjpUs` cell + nested phases of kind 0-2 | both jobs | `cmCellUs` >= the cell A\* self time of `[RouteJobPhases]` | far below = frames outside a leg: re-check callers | verified direct callers; live open |

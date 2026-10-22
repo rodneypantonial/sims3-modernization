@@ -1395,9 +1395,14 @@ rpc.exports = {
       if (c.readS32() >= 87) f.push('rjpReady', 'rjpHooks', 'rjpSkipped', 'rjpDropped', ...n('rjpJobs', 3), ...n('rjpJobUs', 3),
         ...n('rjpN', 45, 15), ...n('rjpUs', 45, 15), ...n('rjpMaxUs', 15));
       // v89 (docs/150 §11): [RouteAsync] TailUnlock; tuRefused_<i> 0 switch, 1 not a holding worker job, 2 waiter, 3 P5b open;
-      // tuTrip_<i> 0 +0x918 acquire, 1 gate, 2 routing site (must stay 0). Built after v87 without v88 (moves at v88's merge)
+      // tuTrip_<i> 0 +0x918 acquire, 1 gate, 2 routing site (must stay 0). v88 was appended after it instead (no move)
       if (c.readS32() >= 89) f.push('tuMode', 'tuReady', 'tuWins', ...n('tuRefused', 4), 'tuReleasedUs', 'tuRetakeUs',
         'tuRetakeMaxUs', ...n('tuTrip', 3));
+      // v88 (docs/150 §12): [CellMemoProbe] at +0x38AC after v89, version field stays 89; the 0.36.23 TailUnlock-only build has
+      // no such fields (cmReady/cm* there are whatever follows the struct: read cm* only from builds with the cellmemo asi)
+      // cmLegs_/cmRepeats_<i> 0 InRoomPlan, 1 InRoomPlanToPoint; cmHist_<i> plans by repeats 0, 1, 2-3, 4-7, ..., 64+
+      if (c.readS32() >= 89) f.push('cmReady', 'cmSkipped', 'cmPlans', ...n('cmLegs', 2), ...n('cmRepeats', 2), 'cmCellUs',
+        'cmHitCellUs', 'cmHitCellN', 'cmMaxRepeats', ...n('cmHist', 8), 'cmFull');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
