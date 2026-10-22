@@ -9,6 +9,9 @@
 // (on, not counted), then off,on,on,off repeating (ABBA; --ab-on-first: on,off,off,on); use minutes = slice x (1 + multiple of 4). Slice boundaries go to <tag>-ab.json and profile-compare.mjs splits the per-second rows into <tag>:on and <tag>:off.
 // The samplers are skipped in this mode (they would mix both sides); hitches, iterations, routes, GC and stuck Sims remain.
 // --fixes-off a,b,c: switch those ts3fixes patches (--ab names, e.g. gohome,rabbithole,visit) OFF for the whole run while paused, log `fixes off: ... (verified)` after reading them back; previous state restored at the end and on a crash.
+// --fixes-require 'name>=1,name<5000': ts3fixes counter rules (agent `patches` names, tools/harness/fixes-require.ts) checked at the end:
+//   `PASS: fixes counters ...` or `FAIL: fixes counters: ...` (exit 1). With --ab the patches counters are also snapshot at every
+//   switch into <tag>-ab-fixes.jsonl (the last line adds the spread / unseen logs).
 // --fixes-on a,b,c: the same, switched ON (e.g. autshadow: tuning kAutShadow is off, so pilot jobs turn it on here and every other job keeps it off).
 // --until-compares N: P4 shadow runs: every 30 s count the compares in Bin/ts3native-shadow.jsonl (classify() of shadow-compare-report.ts: not M4, not M5) and end the window early at >= N; N reached before 5 min -> target 2N; --minutes is the cap.
 // --seed N: seed_rng {seed: N} while paused, just before the unpause that starts the window (docs/27 §B); game RNG put back at the end.
@@ -46,13 +49,14 @@ import { appendFileSync, createWriteStream, mkdirSync, readFileSync, writeFileSy
 import { join, resolve } from 'node:path';
 import { classify } from './shadow-compare-report.ts';
 import { parseArgs } from 'node:util';
+import { checkRequire, numericFields, parseRequire } from './fixes-require.ts';
 import { reproSave } from './repro-save.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, travel: { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
 if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
@@ -98,6 +102,7 @@ const env = values['no-env'] ? null : await ag('test_env', {});
 if (env && !env.ok) throw new Error(`test_env failed: ${env.error}`); // an agent without test_env would silently test another season
 if (env) console.log(`${stamp()} test_env: ${JSON.stringify(env.result)}`);
 // --fixes-off / --fixes-on: patches switches (same agent command as --ab) off / on for the whole run; read back, restored in restoreFixes
+if (values['fixes-require']) parseRequire(values['fixes-require']); // a bad rule fails before the run
 const fixesOff = values['fixes-off'] ? values['fixes-off'].split(',') : [];
 const fixesOn = values['fixes-on'] ? values['fixes-on'].split(',') : [];
 if ([...fixesOff, ...fixesOn].some(n => !/^[a-z0-9]+$/.test(n))) throw new Error('--fixes-off / --fixes-on must be comma-separated switch names');
@@ -245,7 +250,7 @@ const vresDone = vresOn ? (async () => {
 const abNames = values.ab ? values.ab.split(',') : [];
 const slices: { from: number; on: boolean }[] = [];
 // a rerun with the same tag must not append to the last run's snapshots (wait-ab read run 1 twice, 2026-10-20)
-if (abNames.length) writeFileSync(`${pre}-ab-native.jsonl`, '');
+if (abNames.length) { writeFileSync(`${pre}-ab-native.jsonl`, ''); writeFileSync(`${pre}-ab-fixes.jsonl`, ''); }
 const toggler = (async () => {
   if (!abNames.length) return;
   for (let i = 0; i * Number(values.slice) * 60 < secs; i++) {
@@ -255,6 +260,8 @@ const toggler = (async () => {
     await sleep(Math.max(0, at(i * Number(values.slice) * 60) - Date.now()));
     // ts3native counters at every switch (end of the previous slice): wait-ab.ts splits the sim-thread waits per side
     await get('native').then(c => appendFileSync(`${pre}-ab-native.jsonl`, JSON.stringify({ i, s: (Date.now() - t0) / 1000, c }) + '\n')).catch(() => {});
+    // ts3fixes counters too (2026-10-22: the spreads pair had no proof the nightly passes ran inside counted slices)
+    await ag('patches').then(r => appendFileSync(`${pre}-ab-fixes.jsonl`, JSON.stringify({ i, s: (Date.now() - t0) / 1000, c: numericFields(r.result) }) + '\n')).catch(() => {});
     const nativeNames = ['routeworker', 'routebudget', 'routeasync', 'alloc', 'waterjps']; // ts3native's runtime switches, not C# patches
     // ts3native switches that live only as a Ts3nCounters field (no /native parameter): name -> byte offset
     const counterSwitches: Record<string, number> = { heightcache: 0x1B4, simskipshared: 0xBF4, allocdedupe: 0xC1C, lotsincos: 0xC28, idcache: 0xC3C, terraingrave: 0xD00, discourage: 0x1074, discdestroy: 0x135C, discsweep: 0x1360, steerro: 0x10A4, steershadow: 0x10A8, fprebuildlock: 0x1110, lotfdro: 0x1134, lotfdshadow: 0x1138, locowin: 0x13E8, asyncreplan: 0x14A8, obstructedro: 0x1528, obstructedshadow: 0x152C, slotenabledro: 0x1568, slotenabledshadow: 0x156C, routesnap: 0x2F74, routesnaprel: 0x302C, routesnapgate: 0x3068, routesnapfree: 0x307C, fallbackasync: 0x314C, deferfootprint: 0x3178, m1retry: 0x31C8, destroypark: 0x31E0, avoidro: 0x31F0, avoidshadow: 0x31F4, earlyout: 0x3260, unseenthrottle: 0x33C8, unseenavoid: 0x3424, unseenfootprint: 0x3428, unseenrate: 0x342C, fbjobcap: 0x354C };
@@ -367,6 +374,13 @@ if (rng.seed !== null) rng.restored = (await ag('seed_rng')).result?.restored ??
 writeFileSync(`${pre}-rng.json`, JSON.stringify(rng, null, 1));
 if (values.taskstall) { try { const r = await get('taskstall?stop=1&n=0'); console.log(`${stamp()} taskstall: ${JSON.stringify(r.counts ?? r)}`); } catch (e) { console.log(`${stamp()} taskstall stop failed: ${e.message}`); } }
 if (abNames.length) await get('native').then(c => appendFileSync(`${pre}-ab-native.jsonl`, JSON.stringify({ i: slices.length, s: (Date.now() - t0) / 1000, c }) + '\n')).catch(() => {});
+if (abNames.length) await ag('patches').then(r => appendFileSync(`${pre}-ab-fixes.jsonl`, JSON.stringify({ i: slices.length, s: (Date.now() - t0) / 1000, c: numericFields(r.result),
+  logs: Object.fromEntries(Object.entries(r.result ?? {}).filter(([k]) => /_log$/.test(k))) }) + '\n')).catch(() => {});
+if (values['fixes-require']) {
+  const fails = checkRequire(values['fixes-require'], (await ag('patches')).result);
+  console.log(`${stamp()} ${fails.length ? `FAIL: fixes counters: ${fails.join('; ')}` : `PASS: fixes counters ${values['fixes-require']}`}`);
+  if (fails.length) process.exitCode = 1;
+}
 if (abNames.length) { writeFileSync(`${pre}-ab.json`,JSON.stringify({ names: abNames, slices }, null, 1)); await ag('patches', Object.fromEntries(abNames.map(n => [n, true]))); }
 writeFileSync(`${pre}-stuck.json`, JSON.stringify(stuck, null, 1));
 if (stuck.length) await reproSave(ag, values.tag!, stuck);

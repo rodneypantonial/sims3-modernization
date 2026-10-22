@@ -132,7 +132,7 @@ namespace Ts3Agent
             AppDomain d = AppDomain.CurrentDomain;
             Dictionary<string, object> r = Util.Obj();
             r["applied"] = d.GetData("ts3fixes.applied");
-            int[] c = d.GetData("ts3fixes.counters") as int[] ?? new int[213];
+            int[] c = d.GetData("ts3fixes.counters") as int[] ?? new int[228];
             Dictionary<string, bool> sw = d.GetData("ts3fixes.switches") as Dictionary<string, bool>;
             if (sw == null) { sw = new Dictionary<string, bool>(); d.SetData("ts3fixes.switches", sw); }
             string[] names = { "gohome", "rabbithole", "visit", "visitlot", "gotolot", "gotocommunity", "broadcast", "virtualhome", "failreplan", "watchdog", "watchdogidle", "backoff", "stations", "spotspread", "savecleanup", "overwatchstuck", "portaladaptorleak", "casgrid", "casmemo", "spatialcache", "routablecache", "stuckcheckbusy", "stuckcheckasync", "safespotcap", "farthestsorted", "indoorcap", "fastreftable", "cachedreflection", "motivebar", "buffgrid", "namecache", "detailprio", "detailprioverify", "hoursmemo", "hoursmemoverify", "caneearly", "tooltipthrottle", "safespotreuse", "safespotreuseverify", "wildflowerprobe", "wildflowertask", "doormirror", "autshadow", "autshadowverify", "autledger", "replandefer", "replanspread", "unseenenv", "unseenmotives", "unseenbroadcast", "unseenprobe", "unseencars", "overwatchspread", "overwatchspreadverify", "overwatchspreadfakeupstream", "errortrapspread", "errortrapspreadverify", "errortrapspreadfakeupstream", "easpreadlots", "easpreadlotsverify", "easpreadpets", "easpreaddecay", "easpreaddecayverify" };
@@ -203,6 +203,7 @@ namespace Ts3Agent
             if (c.Length > 209) r["easpread_lots_max_units_tick"] = c[209]; // venue-cleanup units in the busiest tick (objects tested, cleaned or repaired, per-lot steps)
             if (c.Length > 208) r["easpread_decay_max_pairs_tick"] = c[208]; // relationships stepped in the busiest decay tick (the budget's unit)
             if (c.Length > 207) r["easpread_pets_extra_dropped"] = c[207]; // pet pool alarm fires from a second alarm chain, dropped (docs/147 §3.1)
+            if (c.Length > 227) { r["owspread_max_type_us"] = c[223]; r["owspread_slow_types"] = c[224]; r["unseen_catchup_max_tick"] = c[225]; r["unseen_catchup_held"] = c[226]; r["unseen_catchup_max_us"] = c[227]; } // Overwatch types run whole at their slot (OverwatchSpread.cs); unseen motive catch-ups per sim tick (UnseenThrottle.cs, docs/144 §8)
             r["easpread_log"] = d.GetData("ts3fixes.easpread"); // one line per pass and path (ours / game's), verify censuses
             r["autshadow_reasons"] = d.GetData("ts3fixes.autshadow.reasons"); // A4 aborts per native reason index (row, pos, memo, rng, ... other)
             r["wildflower_log"] = d.GetData("ts3fixes.wildflower"); // one line per fire with wildflowerprobe or wildflowertask on
