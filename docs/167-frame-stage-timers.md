@@ -59,3 +59,68 @@ Dummy loop with no sleeps, hooks on vs off: **~4.8 us per frame** for 13 hooked 
 
 - Game run: one `bp-freeze-pan` style job with the profiler on, then `freeze-report.ts <tag>` (ledger §262).
 - Frames from the window-message path (`0xECA2A0`) are recorded like any presented frame; their stage split covers only what ran since the previous frame start.
+
+## 7. Addendum: the services stage by service (2026-10-22, ledger §264)
+
+Measured first (`freeze-measure-2026-10-22-bp-freeze-pan`, `asi.0329`, BP, camera pan, ForegroundRender): of 643 real presented frames >= 100 ms, the services stage holds 85% of the time and leads all 18 frames > 300 ms; median 18.3 ms per frame. So the next split is inside `ServiceList_Update`.
+
+### 7.1 The list and its walk [verified, Steam 1.67 disassembly]
+
+- `0x588E00` loads the list object from `[0x11CE3F4]` and calls `ServiceList_Update 0x59ED20(realDt, gameDt)` (`ret 8`).
+- `0x59ED20` returns at once when `[list+0xC]` is 0. Otherwise it walks the circular node list from `[list]` back to the list object. A node is called when its enabled byte `+0x1A` is set and flag bit 0 at `+0x14` is set. The call is `ecx = [node+8]` (the service), then `call [[ecx]+0x1C]` with the two floats. The call setup is at `0x59ED3D`, the call at `0x59ED57`, and the return at `0x59ED59`. A skipped node jumps straight to `0x59ED59`. Inside the function only `0x59ED31`, `0x59ED59`, `0x59ED5F` and `0x59ED60` are jump targets.
+- Services are built by `Service_ctor 0x59ECC0` (60 call sites; base vtable `0xFDDE44`, stub `0x861C50` in `+0x1C`/`+0x20`). The table lists the 24 whose vtable `+0x1C` is not the stub, by scanning every ctor call site for the vtable stored into `[esi]`.
+- Vtables and slots are [verified]. Names come from the heap/config strings next to the creator call, or from earlier docs [inferred]. Run order is the list order at run time; the probe logs it at install (`[frames] services (+0x1C, call order): ...`). Whether a given service's flag bit 0 is set is only known at run time.
+
+| vtable | Name (column value) | `+0x1C` update | ctor | Known content |
+|---|---|---|---|---|
+| `0xFCBCCC` | MessageServer | `0x588890` | `0x5888B0` | `g_MessageServer` ProcessQueue (docs/61) |
+| `0xFCBD34` | Canvas | `0x588A00` | `0x588980` | `Canvas_PumpMessages` PeekMessage loop (docs/55) |
+| `0xFD9690` | Input | `0x598660` | `0x5987E0` | InputMan update (docs/55) |
+| `0xFD9810` | JobManager | `0x599A10` | `0x599970` | main job pump, timeslice `[JM+0xCC]` (docs/36) |
+| `0xFE514C` | CAS/SimService | `0x5F0E50` | `0x5F1450` | Sim builds and texture cache (docs/42) |
+| `0xFE6B08` | CAS/TextureCompositor | `0x608630` | `0x607BD0` | compositor queue (docs/42, docs/67) |
+| `0xFE6F08` | NPMessageServer | `0x60C5A0` | `0x60BFB0` | launcher pipe (docs/36) |
+| `0xFF0070` | AnimatedTextureManager | `0x687C80` | `0x687C10` | `Renderer/AnimatedTextureManager` [inferred] |
+| `0xFF7D84` | RenderSystem | `0x6E3620` | `0x6E3C60` | consume, scene update, condemned resources (docs/41) |
+| `0xFFC420` | SwarmSystem | `0x71E640` | `0x71D680` | effects (docs/44) |
+| `0xFFCF8C` | UTFWin | `0x723EE0` | `0x724310` | clipboard pump (docs/47) |
+| `0xFFDF58` | ResourceChangeMonitor | `0x733D20` | `0x7337F0` | also a sim slot (docs/36 §3.3) |
+| `0xFFEB10` | ResourceSystem | `0x7377F0` | `0x739120` | resource system service (docs/39) [inferred] |
+| `0x1007BEC` | ScriptThread | `0x76B330` | `0x76B1B0` | `Scripting/Service/Thread`; pause/clock handshake (docs/36, docs/41) |
+| `0x1015DF4` | ShaderSystem | `0x7A08C0` | `0x7A07A0` | docs/53 |
+| `0x101C158` | UI/IME | `0x7E6840` | `0x7E5110` | docs/43 |
+| `0x1029060` | Audio | `0x868FF0` | `0x868EE0` | audio manager (docs/35) |
+| `0x102CCE0` | OnlineInformation | `0x883080` | `0x883040` | `Misc/Network/OnlineInformation` [inferred] |
+| `0x10450DC` | Camera | `0x96DBD0` | `0x96B8A0` | camera manager (docs/107) |
+| `0x1051C78` | VideoManager | `0x9D96D0` | `0x9D86C0` | movie player |
+| `0x105DEE4` | OnlineEventListener | `0xA37E60` | `0xA3A270` | `Misc/Network/OnlineEventListener` [inferred] |
+| `0x106BE6C` | ObjectDesigner | `0xB3A960` | `0xB38A90` | thumbnail requests, CAS part data (docs/42) |
+| `0x107A358` | World/Service | `0xC7E3C0` | `0xC7E350` | `WorldManager::Update 0xC6D570`: lot scoring and streaming, SpeedTree wind (docs/28 §5, docs/34) |
+| `0x1088F2C` | UI/ThumbnailManager | `0xD61670` | `0xD57D30` | request queues, render to texture (docs/43, docs/46) |
+
+What should dominate in a BP camera pan [inferred, static]: **World/Service** first. Camera movement changes the lot scores, so lots stream in and out from `WorldManager_Update` on the main thread (docs/28 §5). Next come **RenderSystem** (scene update over newly visible objects, plus the consume), **CAS/SimService** and **CAS/TextureCompositor** (outfits and textures of newly streamed Sims; docs/71 found `0x7D80E0`, called from the CAS range, on 16.6% of BP camera_pan main stacks) and **ResourceSystem**. **JobManager** is capped by its timeslice (5 ms default), so it should not lead a 300 ms frame. A game run decides (I-167-6).
+
+### 7.2 Probe [verified, dummy]
+
+- `frame-times.js` checks all 68 bytes of `0x59ED20`. If any byte differs (Apex Radiance's developer-only Frame Profiler hooks this entry, docs/68 §1.5), the services split is logged as refused and its columns are `na`.
+- When the bytes match, it adds two CModule probes (`Interceptor.attach(address, cm.fn)`: onEnter only, no thread suspended):
+  - `0x59ED3D`: `mov ecx,[esi+8]` + `fld`, 7 bytes, no jump target inside. It pushes (node `esi`, service vtable `[[esi+8]]`, QPC).
+  - `0x59ED59`: `mov esi,[esi]` + `cmp` + `jnz`, 6 bytes, no jump target after its first byte. It pops only when `esi` is the node on top of the stack, so a skipped node (jump, no call) is ignored.
+- Only the outermost walk counts, and only inside the svc stage (`in_svc`) on the main thread. A nested walk (`0xB36D10` also calls `0x59ED20`) is inside its outer service. Time is clipped at the frame start like the stages.
+- Per vtable (up to 64), time is summed per frame interval. At the frame start the top 3 go into the record: columns `svc1,svc1Ms,svc2,svc2Ms,svc3,svc3Ms` after `msgs`. The name comes from the table above, else `vt_<hex>`. A cell is empty when fewer than 3 services ran.
+- `freeze-report.ts`:
+  - **Services by service**: per service, the real frames > 50 / 100 / 300 ms it leads, its ms in frames >= 100 ms (share of frame ms), how many of those frames have it in the top 3, and its median when in the top 3.
+  - An `other services` row holds services stage + consume minus the top 3.
+  - The worst slow frames list gets a `top services ms` column.
+  - The csv reader now keeps text cells.
+  - shortcut: only the top 3 per frame are stored. If a 4th service matters, widen the record.
+- Dummy (`tools/probe/frame-stages-test.py`, PASS 3 of 3) [verified]:
+  - Setup: a list walk with the same shape (A, R calling consume, disabled S, D walking a second list with E through the same code).
+  - Every frame lists R, D, A in that order, each within its sleep +0..+2 ms. S and the nested E are never listed. The top 3 sum to at most `svcMs`.
+  - Changed walk bytes give `na` and a log line. The probes are removed on unload (bytes restored).
+  - Unloading while the main thread sleeps 2 s inside service A leaves the dummy alive with both threads looping.
+- Found on the way [verified, dummy]: Frida writes the 5 hook bytes without suspending the thread. A loop with no sleeps that is attached or detached can execute a half-written `jmp` (access violation at a stub entry +1 / +4). The unchanged HEAD test crashed this way 1 time in 6. The bench now attaches and detaches while the loop sleeps. In game each hooked site runs a few times per frame, so the window there is a few ns per frame [inferred].
+
+### 7.3 Cost
+
+Dummy, loop with no sleeps: 4.8 -> **6.7 us per frame** for 9 extra probe calls (~0.2 us each) [verified, dummy]. In game about 24 services run per frame, which is about 48 probe calls plus the top-3 pass over up to 64 entries: **~10 us per frame** [inferred from the dummy rate]. At 30-60 FPS that is 0.03-0.06% of the main thread.
