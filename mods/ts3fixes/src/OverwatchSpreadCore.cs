@@ -16,13 +16,20 @@ namespace Ts3Fixes
         public const int kMaxScanPerSlice = 512;  // world scan for inventories: objects checked per tick (or EaSpreadCore.kSliceUs)
         public const int kSlowTypeUs = 50000;     // an Overwatch type run whole at its slot that takes this long gets a log line
 
-        public enum Mode { Theirs, Ours, Upstream }
+        public enum Mode { Theirs, Ours, Upstream, Chain }
 
         // Who runs tonight's cleanups. Ours only with the switch on, our hook in place and no spreading Overwatch build.
         public static Mode Decide(bool switchOn, bool hookReady, bool upstreamMarker, bool fakeUpstream)
         {
             if (upstreamMarker || fakeUpstream) return Mode.Upstream;
             return switchOn && hookReady ? Mode.Ours : Mode.Theirs;
+        }
+
+        // "overwatchchain" (docs/145 §10): Overwatch's types one tick apart in its own alarm task. Only where Overwatch's own
+        // path would run: the upstream marker and "overwatchspread" both win over it.
+        public static Mode WithChain(Mode decided, bool chainOn, bool hookReady)
+        {
+            return decided == Mode.Theirs && chainOn && hookReady ? Mode.Chain : decided;
         }
 
         // Only looks for the field: reading its value would run Overwatch's static constructor before the game does.
