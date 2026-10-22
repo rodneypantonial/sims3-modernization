@@ -9661,1010 +9661,25 @@
     "bug": "EA's 3 AM stuck check (LotManager.RunStuckCheckHelper): every actor that has not moved gets up to 10 route plans in its alarm tick; a Sim on an unroutable spot fails all 10, each failed plan flooding its reachable area (docs/134 §8, docs/163 §3)",
     "fix": "ts3fixes stuckcheckasync (one Sim per tick in our task) + stuckchecknear (nearest point first); ABBA per firing, both switches together",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. docs/169 script causes. 20 firings ABBA (10 per arm), arm in each step's note, ~26 s apart at normal speed after a 75 s lead-in: ~595 s of a 10-min window. Every actor's stuck check armed due in 1 sim-minute, all in one alarm tick (StuckCheckNow spread 0), attempt 3 = the final round (all points fail -> the game's reset, no re-armed alarm left behind). Not the clock: test_env hour jumps by SimClock.AddOneHour in one agent call, so a jump to the next 2:57 fires every alarm skipped in those 24 h (midnight decay, pet pool, Overwatch, hourly alarms) in the same few ticks [inferred], and the real arming is 20-60 sim-minutes after 3:00. Overwatch's own nightly Stuck Check is not in this loop: OverwatchSpreadNow('StuckCheck', 0) fires it alone, bp-overwatch-ab-loop covers the whole alarm.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. docs/169 script causes. 20 firings ABBA (10 per arm), arm in each step's note, ~26 s apart at normal speed after a 75 s lead-in: ~595 s of a 10-min window. Every actor's stuck check armed due in 1 sim-minute, all in one alarm tick (StuckCheckNow spread 0), attempt 3 = the final round (all points fail -> the game's reset, no re-armed alarm left behind). Not the clock: test_env hour jumps by SimClock.AddOneHour in one agent call, so a jump to the next 2:57 fires every alarm skipped in those 24 h (midnight decay, pet pool, Overwatch, hourly alarms) in the same few ticks [inferred], and the real arming is 20-60 sim-minutes after 3:00. Overwatch's own nightly Stuck Check is not in this loop: OverwatchSpreadNow('StuckCheck', 0) fires it alone, bp-overwatch-ab-loop covers the whole alarm. 2026-10-23 (docs/170 §6, instances per firing): loop form (was 20 hand-written firings); 12 stranded townies per firing (was 8; a world after a long session), count = Sims stranded (strand_many stranded), stop at 120 per arm = 10 firings per arm (unchanged firing count). [inferred] the off arm runs all its checks in one alarm tick, so a firing is one hitch there and more Sims per firing make that hitch bigger, not more hitches: the docs/168 confidence rule needs 10 firings per arm, so this timing A/B is not shortened.",
     "steps": [
-      {
-        "cmd": "time",
-        "waitS": 75,
-        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the loop starts after it"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #1"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #1)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #1",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #2"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #2)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #2",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #3"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #3)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #3",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #4"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #4)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #4",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #5"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #5)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #5",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #6"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #6)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #6",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #7"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #7)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #7",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #8"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #8)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #8",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #9"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #9)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #9",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #10"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #10)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #10",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #11"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #11)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #11",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #12"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #12)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #12",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #13"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #13)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #13",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #14"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #14)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #14",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #15"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #15)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #15",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #16"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #16)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #16",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #17"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #17)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #17",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #18"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #18)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #18",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": true,
-          "stuckchecknear": true
-        },
-        "waitS": 1,
-        "note": "arm on #19"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (on #19)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire on #19",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckbusy": false,
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "waitS": 1,
-        "note": "arm off #20"
-      },
-      {
-        "cmd": "strand_many",
-        "args": {
-          "count": 8
-        },
-        "waitS": 3,
-        "note": "state: 8 townies on unroutable spots of 8 lots (re-created each loop: the previous round reset them) (off #20)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StuckCheckNow",
-          "args": [
-            0,
-            3
-          ]
-        },
-        "waitS": 20,
-        "note": "fire off #20",
-        "waitUntil": {
-          "on": [
-            {
-              "counter": [
-                "stuckcheckasync_run",
-                "stuckcheckasync_dropped"
-              ],
-              "of": "stuckcheckasync_queued"
-            },
-            {
-              "quiet": 3000
-            }
-          ],
-          "off": {
-            "quiet": 3000
-          }
-        },
-        "minS": 4,
-        "maxS": 20
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stuckcheckasync": false,
-          "stuckchecknear": false
-        },
-        "note": "switches back off; read the counters"
-      }
+      { "cmd": "time", "waitS": 75, "note": "lead-in: the first 60 s of the window are the load minute (excluded); the loop starts after it" },
+      { "cmd": "set_speed", "args": {"speed": "normal"}, "waitS": 2 }
     ],
-    "expect": "10 firings per arm; off arm: each firing one hitch line whose slowest script run is the world lot task (ScriptProxy>...WorldLot) >= 50 ms; on arm: the same firings with StuckCheckDrain runs and no such hitch. Read: hitch-ab.ts --scenario <tag> (reflect_call windows, in step order) and hitch-ab.ts --causes"
+    "expect": "10 firings per arm; off arm: each firing one hitch line whose slowest script run is the world lot task (ScriptProxy>...WorldLot) >= 50 ms; on arm: the same firings with StuckCheckDrain runs and no such hitch. Read: hitch-ab.ts --scenario <tag> (reflect_call windows, in step order) and hitch-ab.ts --causes",
+    "loop": {
+      "steps": [
+        { "cmd": "patches", "args": {"stuckcheckbusy": false, "stuckcheckasync": "$on", "stuckchecknear": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "strand_many", "args": {"count": 12}, "waitS": 3, "note": "state: 12 townies on unroutable spots of 12 lots (re-created each firing: the previous round reset them)", "count": {"result": "stranded"} },
+        { "cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.StuckCheckNow", "args": [0, 3]}, "waitS": 20, "note": "fire", "waitUntil": {"on": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 3000}], "off": {"quiet": 3000}}, "minS": 4, "maxS": 20 }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 120 },
+      "maxMinutes": 14
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": {"stuckcheckasync": false, "stuckchecknear": false} }
+    ]
   },
   {
     "id": "hitch-stuckcheck-check",
@@ -14520,160 +13535,85 @@
     "bug": "docs/163 §3 + docs/141 §4 #1: the game's stuck check (LotManager.RunStuckCheckHelper: 10 plans to random lot points incl. sea, at attempt 3 SetObjectToReset) and the reset's safe-location search (AttemptToPutInSafeLocation -> IsPointInLotSafelyRoutable = PlanFromPoint per checked cell, sync NoStart on the sim thread)",
     "fix": "ts3fixes stuckchecknear + failrepeat (docs/163) and safespotcap (docs/141 §7) per loop, with native PlanDeadlineMs (plandeadline) + FailMemo (failmemo) (docs/164 §7); stuckcheckasync from the job (queue fixesOn); native [RouteAsync] FallbackAsync / SyncCapMs from the job ini",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. 20 spawned Sims are stood on unroutable spots of Hogan's diner lot (not the active lot: the game's check skips that one), then the game's own RunStuckCheckHelper alarm is armed for each with attempt 3 and a 1 sim-minute delay (stuck_check_fire): the game's alarm body plans its 10 random points per Sim (all fail from the enclosed spot), then resets each Sim (the game's safe-location search). Re-stranded every loop, 8 loops ABBA; arms flip stuckchecknear, failrepeat, safespotcap together.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. 20 spawned Sims are stood on unroutable spots of Hogan's diner lot (not the active lot: the game's check skips that one), then the game's own RunStuckCheckHelper alarm is armed for each with attempt 3 and a 1 sim-minute delay (stuck_check_fire): the game's alarm body plans its 10 random points per Sim (all fail from the enclosed spot), then resets each Sim (the game's safe-location search). Re-stranded every loop, 8 loops ABBA; arms flip stuckchecknear, failrepeat, safespotcap together. 2026-10-23 (docs/170 §6, instances per firing): loop form (was 8 hand-written firings); count = stuck checks armed (stuck_check_fire armed, 20 per firing), stop at 40 per arm = one ABBA cycle (4 firings). 20 stranded Sims per firing kept: more on one lot is not a real world.",
     "steps": [
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
-      { "cmd": "native_set", "args": {"plandeadline": 0, "failmemo": 0}, "waitS": 1, "note": "arm off #1 (native)" },
-      { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false}, "waitS": 1, "note": "arm off #1" },
-      { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand off #1" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #1: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
-      { "cmd": "native_set", "args": {"plandeadline": 1, "failmemo": 1}, "waitS": 1, "note": "arm on #2 (native)" },
-      { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true, "safespotcap": true}, "waitS": 1, "note": "arm on #2" },
-      { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand on #2" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #2: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
-      { "cmd": "native_set", "args": {"plandeadline": 1, "failmemo": 1}, "waitS": 1, "note": "arm on #3 (native)" },
-      { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true, "safespotcap": true}, "waitS": 1, "note": "arm on #3" },
-      { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand on #3" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #3: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
-      { "cmd": "native_set", "args": {"plandeadline": 0, "failmemo": 0}, "waitS": 1, "note": "arm off #4 (native)" },
-      { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false}, "waitS": 1, "note": "arm off #4" },
-      { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand off #4" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #4: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
-      { "cmd": "native_set", "args": {"plandeadline": 0, "failmemo": 0}, "waitS": 1, "note": "arm off #5 (native)" },
-      { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false}, "waitS": 1, "note": "arm off #5" },
-      { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand off #5" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #5: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
-      { "cmd": "native_set", "args": {"plandeadline": 1, "failmemo": 1}, "waitS": 1, "note": "arm on #6 (native)" },
-      { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true, "safespotcap": true}, "waitS": 1, "note": "arm on #6" },
-      { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand on #6" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #6: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
-      { "cmd": "native_set", "args": {"plandeadline": 1, "failmemo": 1}, "waitS": 1, "note": "arm on #7 (native)" },
-      { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true, "safespotcap": true}, "waitS": 1, "note": "arm on #7" },
-      { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand on #7" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #7: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
-      { "cmd": "native_set", "args": {"plandeadline": 0, "failmemo": 0}, "waitS": 1, "note": "arm off #8 (native)" },
-      { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false}, "waitS": 1, "note": "arm off #8" },
-      { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand off #8" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #8: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
-      { "cmd": "patches", "args": {}, "note": "stuckcheckasync_* / stuckchecknear_* / failrepeat_* / safespotcap_* counters" }
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
     ],
-    "expect": "no crash; every stuck_check_fire armed 20; ts3native: failed sim-thread plans (sypPlans failed) and \"IC PlanFromPoint, reason NoStart\" lines from the resets, script stacks with RunStuckCheckHelper / AttemptToFindSafeLocation; stuckcheckasync_run grows by ~20 a loop; on arms: stuckchecknear_checks and safespotcap_limited > 0"
+    "expect": "no crash; every stuck_check_fire armed 20; ts3native: failed sim-thread plans (sypPlans failed) and \"IC PlanFromPoint, reason NoStart\" lines from the resets, script stacks with RunStuckCheckHelper / AttemptToFindSafeLocation; stuckcheckasync_run grows by ~20 a loop; on arms: stuckchecknear_checks and safespotcap_limited > 0",
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"plandeadline": "$on", "failmemo": "$on"}, "waitS": 1, "note": "arm (native)" },
+        { "cmd": "patches", "args": {"stuckchecknear": "$on", "failrepeat": "$on", "safespotcap": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand" },
+        { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28, "count": {"result": "armed"} }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 40 },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false} }
+    ]
   },
   {
     "id": "route-queuefull-replan-loop",
     "bug": "docs/134 QueueFull / docs/141 §6.2 #4: 30+ Sims start routes in one tick (the game's Go Here, own task) and build/buy exit replans every routing Sim at once (ExitBuildBuyMode -> OnBuildBuyExit -> ForceRouteReplan; door actions replan sync, ReplanFromPosition NoStart): the 8 (FallbackAsync=0) or 32 job slots fill and the rest plan sync as QueueFull",
     "fix": "native [RouteAsync] FallbackAsync per loop (0: 8 slots, foreign plans sync; 1: 32 slots, foreign async); replanspread/replandefer stay as the job sets them",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. 30 spawned Sims plus the household; per loop: everyone Go Here to the far lot, build mode in/out while they route, everyone home (through the home lot doors), build mode in/out again. 6 loops ABBA on fallbackasync (native_set, profile-world only).",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. 30 spawned Sims plus the household; per loop: everyone Go Here to the far lot, build mode in/out while they route, everyone home (through the home lot doors), build mode in/out again. 6 loops ABBA on fallbackasync (native_set, profile-world only). 2026-10-23 (docs/170 §6, instances per firing): loop form (was 6 hand-written firings); 30+ Go Here starts per firing, one ABBA cycle (perArm 2 firings). Counted in firings: crowd_go has no numeric count.",
     "steps": [
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
-      { "cmd": "native_set", "args": {"fallbackasync": 0}, "waitS": 1, "note": "arm off #1" },
-      { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start off #1: 30+ Go Here plans in one tick" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #1: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "native_set", "args": {"fallbackasync": 1}, "waitS": 1, "note": "arm on #2" },
-      { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start on #2: 30+ Go Here plans in one tick" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #2: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "native_set", "args": {"fallbackasync": 1}, "waitS": 1, "note": "arm on #3" },
-      { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start on #3: 30+ Go Here plans in one tick" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #3: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "native_set", "args": {"fallbackasync": 0}, "waitS": 1, "note": "arm off #4" },
-      { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start off #4: 30+ Go Here plans in one tick" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #4: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "native_set", "args": {"fallbackasync": 0}, "waitS": 1, "note": "arm off #5" },
-      { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start off #5: 30+ Go Here plans in one tick" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #5: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "native_set", "args": {"fallbackasync": 1}, "waitS": 1, "note": "arm on #6" },
-      { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start on #6: 30+ Go Here plans in one tick" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #6: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
-      { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
-      { "cmd": "native_set", "args": {"fallbackasync": 1} },
-      { "cmd": "patches", "args": {}, "note": "replanspread_* / replandefer_* counters" }
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
     ],
-    "expect": "no crash; asyncQueueFull grows every loop (more in off arms); \"reason QueueFull\" and \"IC ReplanFromPosition, reason NoStart\" sync plan lines right after the starts and exits; no Sim stuck at the end"
+    "expect": "no crash; asyncQueueFull grows every loop (more in off arms); \"reason QueueFull\" and \"IC ReplanFromPosition, reason NoStart\" sync plan lines right after the starts and exits; no Sim stuck at the end",
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"fallbackasync": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start: 30+ Go Here plans in one tick" },
+        { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
+        { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
+        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
+        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
+        { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
+        { "cmd": "build_mode", "args": {"on": false}, "waitS": 10 },
+        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 2 },
+      "maxMinutes": 10
+    }
   },
   {
     "id": "route-nopath-crowd-loop",
     "bug": "docs/142: a failing no-path plan floods the start's whole reachable area before it fails; here from the game's own Go Here (30 Sims + household to one enclosed spot of Hogan's diner lot)",
     "fix": "native [RouteEarlyOut] (eoMode), PlanDeadlineMs (plandeadline) and FailMemo (failmemo) (docs/164 §7) and ts3fixes failrepeat per loop",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. The goal is a spot of Hogan's diner lot that fails the game's IsPointInLotSafelyRoutable (found once, a plan per sample in the agent's task, then reused). Per loop: everyone Go Here to it (every plan fails), then everyone home so the next loop starts from the open world. 7 loops ABBA; eoMode 0 also stops the eo* counters, so read failures per arm from the on arms and the sync plan lines.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. The goal is a spot of Hogan's diner lot that fails the game's IsPointInLotSafelyRoutable (found once, a plan per sample in the agent's task, then reused). Per loop: everyone Go Here to it (every plan fails), then everyone home so the next loop starts from the open world. 7 loops ABBA; eoMode 0 also stops the eo* counters, so read failures per arm from the on arms and the sync plan lines. 2026-10-23 (docs/170 §6, instances per firing): loop form (was 7 hand-written firings); count = no-path Go Here plans sent (crowd_unreachable sent, 30 spawned + household per firing), stop at 50 per arm = one ABBA cycle (4 firings).",
     "steps": [
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
-      { "cmd": "native_set", "args": {"earlyout": 0, "plandeadline": 0, "failmemo": 0}, "waitS": 1, "note": "arm off #1" },
-      { "cmd": "patches", "args": {"failrepeat": false}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #1: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
-      { "cmd": "native_set", "args": {"earlyout": 1, "plandeadline": 1, "failmemo": 1}, "waitS": 1, "note": "arm on #2" },
-      { "cmd": "patches", "args": {"failrepeat": true}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #2: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
-      { "cmd": "native_set", "args": {"earlyout": 1, "plandeadline": 1, "failmemo": 1}, "waitS": 1, "note": "arm on #3" },
-      { "cmd": "patches", "args": {"failrepeat": true}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #3: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
-      { "cmd": "native_set", "args": {"earlyout": 0, "plandeadline": 0, "failmemo": 0}, "waitS": 1, "note": "arm off #4" },
-      { "cmd": "patches", "args": {"failrepeat": false}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #4: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
-      { "cmd": "native_set", "args": {"earlyout": 0, "plandeadline": 0, "failmemo": 0}, "waitS": 1, "note": "arm off #5" },
-      { "cmd": "patches", "args": {"failrepeat": false}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #5: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
-      { "cmd": "native_set", "args": {"earlyout": 1, "plandeadline": 1, "failmemo": 1}, "waitS": 1, "note": "arm on #6" },
-      { "cmd": "patches", "args": {"failrepeat": true}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #6: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
-      { "cmd": "native_set", "args": {"earlyout": 1, "plandeadline": 1, "failmemo": 1}, "waitS": 1, "note": "arm on #7" },
-      { "cmd": "patches", "args": {"failrepeat": true}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #7: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
-      { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
-      { "cmd": "native_set", "args": {"earlyout": 1} },
-      { "cmd": "patches", "args": {}, "note": "failrepeat_* counters" }
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
     ],
-    "expect": "no crash; crowd_unreachable sent 30+ each loop; eoAsFail grows by >= 30 per on loop; route early-out lines for the slow ones; sync plan lines with reason QueueFull for the plans past the job slots; Sims show the route-fail reaction and walk home"
+    "expect": "no crash; crowd_unreachable sent 30+ each loop; eoAsFail grows by >= 30 per on loop; route early-out lines for the slow ones; sync plan lines with reason QueueFull for the plans past the job slots; Sims show the route-fail reaction and walk home",
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"earlyout": "$on", "plandeadline": "$on", "failmemo": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "patches", "args": {"failrepeat": "$on"}, "waitS": 1 },
+        { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18, "count": {"result": "sent"} },
+        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 50 },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": {"failrepeat": false} }
+    ]
   },
   {
     "id": "route-sv-seacheck-freeze",
@@ -14735,7 +13675,7 @@
     "bug": "RouteGate / TailUnlock / H2 / OptsInit had no forced repro: every route repro passes the gates, none forces every gate site per firing (docs/170 §4 needs-repro list)",
     "fix": "[RouteGate] (no runtime switch: on in both arms), [RouteAsync] TailUnlock and H2 (native_set arms), [OptsInit] (every plan's search options)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing 30+ Go Here plans start in one tick (async jobs), and while they run: 5 objects placed and destroyed (quadtree adds, ObjectService destroy gate), six route-mode plans + Replan of the active Sim (ghost through walls, car only, leading a horse, stroller, flier, direct/no avoidance: the old @route rare modes at plan level), a short camera pan (lot index rebuilds), build/buy enter (gate 15) and exit (gate 14 + replan of every routing Sim), then everyone home. World-neutral (far = farthest community lot).",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing 30+ Go Here plans start in one tick (async jobs), and while they run: 5 objects placed and destroyed (quadtree adds, ObjectService destroy gate), six route-mode plans + Replan of the active Sim (ghost through walls, car only, leading a horse, stroller, flier, direct/no avoidance: the old @route rare modes at plan level), a short camera pan (lot index rebuilds), build/buy enter (gate 15) and exit (gate 14 + replan of every routing Sim), then everyone home. World-neutral (far = farthest community lot). 2026-10-23 (docs/170 §6, instances per firing): each firing already starts 30+ Go Here plans (the 30 spawned Sims + household), so one ABBA cycle (2 firings per arm, 60+ plans per arm) is the stop rule: perArm 2 firings (was 4). Counted in firings: crowd_go answers a list, no numeric count for count: {result}.",
     "expect": "no crash, no tripwire line, asyncStarted >= 20, rgEntries >= 1; on arms tuWins and h2Released rise, tuTrip_0-2 stay 0",
     "steps": [
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
@@ -14769,7 +13709,7 @@
         { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12, "note": "everyone home (fixed: next firing starts from home)" }
       ],
       "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "until": { "perArm": 2 },
       "maxMinutes": 14
     },
     "cleanup": [
@@ -14781,7 +13721,7 @@
     "bug": "SaveWrite / Decompress had no forced repro (the save matrix runs once per world)",
     "fix": "[SaveWrite] (old-save backup copy on a worker from the second save on) and [Decompress] (every compressed resource read: CAS parts, buy catalog); no runtime switch: on only",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing CAS open/close and build/buy open/close (package resource reads through the RefPack decoder [inferred: CAS and catalog read compressed resources]) then a real save to the scratch name RC-SaveLoop (never the loaded Baseline save). The same name every firing, so from the second save on the old save exists and [SaveWrite] backs it up on its worker. The save end is the first 3 s with no sim iteration >= 500 ms after the save step (the sim thread is inside the native save until it returns). The load half of the save matrix is not here: each job load reads through [Decompress], and part b runs the matrix reload case.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing CAS open/close and build/buy open/close (package resource reads through the RefPack decoder [inferred: CAS and catalog read compressed resources]) then a real save to the scratch name RC-SaveLoop (never the loaded Baseline save). The same name every firing, so from the second save on the old save exists and [SaveWrite] backs it up on its worker. The save end is the first 3 s with no sim iteration >= 500 ms after the save step (the sim thread is inside the native save until it returns). The load half of the save matrix is not here: each job load reads through [Decompress], and part b runs the matrix reload case. 2026-10-23 (docs/170 §6, instances per firing): one save per firing (a save is one instance); 4 saves cover the backup path (from the second save) and the job requirement saveCount >= 3 (was 6).",
     "expect": "no crash, saveCount rises by the firings, decompressCalls > 0, decompressFails 0, decompressMismatches 0",
     "steps": [
       { "cmd": "set_speed", "args": {"speed": "normal"}, "waitS": 2 }
@@ -14796,7 +13736,7 @@
         { "cmd": "save_game", "args": {"name": "RC-SaveLoop"}, "waitS": 90, "waitUntil": {"quiet": 3000, "iterMs": 500}, "minS": 8, "maxS": 90, "note": "fire: real save, same scratch name (backup path from the second save)" }
       ],
       "arms": ["on"],
-      "until": { "events": 6 },
+      "until": { "events": 4 },
       "maxMinutes": 12
     }
   },
@@ -14805,22 +13745,22 @@
     "bug": "[GC] heap settings had no forced repro (every frame allocates; no loop drives allocation hard)",
     "fix": "[GC] InitialHeapMB / GrowthStepMB (no runtime switch: on only)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing Sim, object and CAS create/destroy churn through the GC and EA heaps (alloc-dupfree in loop form): 5 Sims spawned and removed, 20 EA objects placed and removed, CAS open/close. Ends on quiet (no sim iteration >= 100 ms for 3 s).",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing Sim, object and CAS create/destroy churn through the GC and EA heaps (alloc-dupfree in loop form): 5 Sims spawned and removed, 20 EA objects placed and removed, CAS open/close. Ends on quiet (no sim iteration >= 100 ms for 3 s). 2026-10-23 (docs/170 §6, instances per firing): 8 Sims and 30 EA objects per firing (a household of 8 and a big build session), count = objects placed (place_objects tracked), stop at 90 objects = 3 firings (was 6 firings of 5 Sims + 20 objects).",
     "expect": "no crash, gcForeignAllocs 0 (when the GC thread check is in the build), commit growth flat across firings (read the row's VAS before -> after)",
     "steps": [
       { "cmd": "set_speed", "args": {"speed": "normal"}, "waitS": 2 }
     ],
     "loop": {
       "steps": [
-        { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
-        { "cmd": "place_objects", "args": {"filter": "ea", "count": 20}, "waitS": 40, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 40 },
+        { "cmd": "spawn_sims", "args": {"count": 8}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
+        { "cmd": "place_objects", "args": {"filter": "ea", "count": 30}, "waitS": 40, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 40, "count": {"result": "tracked"} },
         { "cmd": "remove_objects", "args": {}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 20 },
         { "cmd": "cas_open", "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
         { "cmd": "cas_close", "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
         { "cmd": "remove_sims", "args": {}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 30, "note": "fire: Sims and their objects released" }
       ],
       "arms": ["on"],
-      "until": { "events": 6 },
+      "until": { "events": 90 },
       "maxMinutes": 15
     }
   },
@@ -14829,9 +13769,10 @@
     "bug": "unseen-crowd-far ran once per job (plain, minutes); the ts3fixes unseen script throttles had no forced repro (docs/144 queue is natural play)",
     "fix": "[UnseenThrottle] (native_set unseenthrottle) and ts3fixes unseenenv / unseenmotives / unseenbroadcast (patches), flipped together per arm",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of unseen-crowd-far: 20 spawned Sims walk from the home lot to the farthest community lot while the household and the camera stay home (unseen walkers for [UnseenThrottle]; Sims leaving the active lot keep high LOD for a while [inferred, docs/144 §2], so the script throttles see unseen high-LOD Sims), then walk back into view (snap-back). The out leg ends on the on arm once the three skip counters rose 10 in sum (min 20 s, so the walk is under way), on the off arm on 2 s quiet or 45 s; the home leg is fixed. Keep profile cameraPan off.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of unseen-crowd-far: 20 spawned Sims walk from the home lot to the farthest community lot while the household and the camera stay home (unseen walkers for [UnseenThrottle]; Sims leaving the active lot keep high LOD for a while [inferred, docs/144 §2], so the script throttles see unseen high-LOD Sims), then walk back into view (snap-back). The out leg ends on the on arm once the three skip counters rose 10 in sum (min 20 s, so the walk is under way), on the off arm on 2 s quiet or 45 s; the home leg is fixed. Keep profile cameraPan off. 2026-10-23 (docs/170 §6, instances per firing): 30 spawned walkers (was 20), one ABBA cycle (perArm 2 firings, was 4: 60 unseen walkers per arm). Counted in firings: the only per-walker counters rise on the on arm only (unseen_*_skipped) or need unseenprobe in the off arm, and crowd_go has no numeric count.",
     "expect": "no crash; on arms: utSkipped and unseen_*_skipped rise, unseen_motive_critical stays 0",
     "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
@@ -14844,7 +13785,7 @@
         { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 30, "note": "back into view (fixed)" }
       ],
       "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "until": { "perArm": 2 },
       "maxMinutes": 12
     },
     "cleanup": [
@@ -14857,9 +13798,10 @@
     "bug": "D1 legreplanskip and D5 idlememo had no forced repro (routesrc-ab measured them in natural play)",
     "fix": "ts3fixes legreplanskip (boat / vehicle leg-end replan skip) and idlememo (watchdog idle-check memo), patches arms",
     "save": "Baseline-IP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): IP: 20 spawned Sims plus the household Go Here to the farthest community lot and back; IP routes cross water by boat and water taxi, and every boat exit sets ReplanWhenFinished (docs/151 §2, the D1 case [inferred: which Sims take a boat is the planner's choice]); Sims that planned successfully and stand still are what D5 memoizes (watchdog pass every 10 sim-minutes, ~10 s at ultra). The out leg ends on the on arm when legreplanskip_skipped + idlememo_skipped rose (min 30 s), on the off arm on 4 s quiet or 90 s; the home leg is fixed.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): IP: 20 spawned Sims plus the household Go Here to the farthest community lot and back; IP routes cross water by boat and water taxi, and every boat exit sets ReplanWhenFinished (docs/151 §2, the D1 case [inferred: which Sims take a boat is the planner's choice]); Sims that planned successfully and stand still are what D5 memoizes (watchdog pass every 10 sim-minutes, ~10 s at ultra). The out leg ends on the on arm when legreplanskip_skipped + idlememo_skipped rose (min 30 s), on the off arm on 4 s quiet or 90 s; the home leg is fixed. 2026-10-23 (docs/170 §6, instances per firing): 30 spawned Sims + household cross the water per firing (was 20), one ABBA cycle (perArm 2 firings, was 4). legreplanskip_skipped / idlememo_skipped rise on the on arm only, so they cannot count both arms: firings.",
     "expect": "no crash; on arms: legreplanskip_skipped and idlememo_skipped rise; stuck Sims not above the off arms",
     "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
@@ -14871,7 +13813,7 @@
         { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 40, "note": "back (fixed)" }
       ],
       "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "until": { "perArm": 2 },
       "maxMinutes": 16
     },
     "cleanup": [
@@ -14884,12 +13826,12 @@
     "bug": "rare-winter-pond ran once per job (plain, minutes)",
     "fix": "[WaterJps] (native_set waterjps arms)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of rare-winter-pond (needs profile.noEnv): winter, frozen ponds (freeze level 100, -15 C), 6 spawned Sims cross the ice to the nearest pond and back per firing, plus a pond plan + Replan of the active Sim with EnablePondPlanning.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of rare-winter-pond (needs profile.noEnv): winter, frozen ponds (freeze level 100, -15 C), 6 spawned Sims cross the ice to the nearest pond and back per firing, plus a pond plan + Replan of the active Sim with EnablePondPlanning. 2026-10-23 (docs/170 §6, instances per firing): 12 Sims cross the ice per firing (was 6), one ABBA cycle (perArm 2 firings, was 4).",
     "expect": "no crash, waterJpsMismatches 0",
     "steps": [
       { "cmd": "test_env", "args": {"mode": "fixed", "season": "winter", "weather": "snow", "intensity": "Heavy", "weather_hours": 24, "temperature": -15, "snow_level": "Deep", "freeze_ponds": true, "moon_phase": 4}, "waitS": 5 },
       { "cmd": "test_env", "args": {"mode": "read"}, "waitS": 1, "note": "log: season, weather, temperature, snow level, pond state" },
-      { "cmd": "spawn_sims", "args": {"count": 6}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 12}, "waitS": 20 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
     ],
     "loop": {
@@ -14897,11 +13839,11 @@
         { "cmd": "native_set", "args": {"waterjps": "$on"}, "waitS": 1, "note": "arm" },
         { "cmd": "sim_route_to", "args": {"to": "pond", "options": ["EnablePondPlanning"]}, "waitS": 2, "note": "pond plan" },
         { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1 },
-        { "cmd": "crowd_go", "args": {"to": "pond"}, "waitS": 60, "waitUntil": {"quiet": 4000}, "minS": 20, "maxS": 60, "note": "fire: six Sims cross the ice" },
+        { "cmd": "crowd_go", "args": {"to": "pond"}, "waitS": 60, "waitUntil": {"quiet": 4000}, "minS": 20, "maxS": 60, "note": "fire: 12 Sims cross the ice" },
         { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 30, "note": "back across the snow (fixed)" }
       ],
       "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "until": { "perArm": 2 },
       "maxMinutes": 14
     },
     "cleanup": [
@@ -14910,25 +13852,33 @@
   },
   {
     "id": "pet-guard-loop",
-    "bug": "pet-guard-cancel ran once per job (plain, minutes); the [Discourage] dead sweep had no forced repro",
-    "fix": "[Discourage] footprints / destroy apply / dead sweep (on in both arms) and DeferFootprint (native_set arms)",
+    "bug": "pet-guard-cancel ran once per job (plain, minutes); the [Discourage] dead sweep had no forced repro (2026-10-23: 6 firings, discDeadSweep 0)",
+    "fix": "[Discourage] footprints / destroy apply / dead sweep and DeferFootprint (native_set arms); the destroy gate is off around each firing's cancel (both arms) so the dead sweep runs",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of pet-guard-cancel: per firing the pet guards an object (discourage footprint add while route jobs run), the guard is cancelled (footprint remove + slot destroy in one call), one routing spawned Sim is killed (Sim.Kill: dead-Sim sweep of its footprints) and one is spawned to keep the crowd at 5.",
-    "expect": "no crash, discApplied > 0, discDropped 0",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of pet-guard-cancel: per firing the pet guards an object (discourage footprint add while route jobs run), the guard is cancelled (footprint remove + slot destroy in one call), one routing spawned Sim is killed (Sim.Kill: dead-Sim sweep of its footprints) and one is spawned to keep the crowd at 5. 2026-10-23 (docs/170 §6, instances per firing): why 6 firings gave discDeadSweep 0: a dead-id sweep runs only for a Remove record that was deferred (an async route job running at the cancel) and whose object is gone when D drains it; with [Discourage] DestroyApply=1 the destroy gate applies the Remove at ObjectService_DestroyById while the slot still exists (discDestroyApplied), so the sweep never runs (discourage.cpp DiscOnDestroy / DiscApplyOne; ledger I-84-7-12: sweep counters \"with the destroy gate off\"), and kill_sim never destroys the Sim object. Now per firing 10 spawned Sims start Go Here plans 2 s before the cancel and discdestroy is 0 around the cancel (both arms), so each firing makes one dead-id sweep; a plain one-off guard/cancel first keeps the destroy gate covered. One guard per firing: pet_guard drives the household's first pet only (no count arg); perArm 2 firings (was 4).",
+    "expect": "no crash, discApplied > 0, discDeadSweep >= 1 per firing, discDestroyApplied >= 1 (the plain one-off), discIdMismatch 0",
     "steps": [
-      { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 20 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 5 }
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 5 },
+      { "cmd": "pet_guard", "args": {"action": "start"}, "waitS": 30, "note": "once: destroy gate check (DestroyApply on)" },
+      { "cmd": "crowd_go", "args": {"to": "far"}, "waitS": 2, "note": "route jobs running for the cancel" },
+      { "cmd": "pet_guard", "args": {"action": "cancel"}, "waitS": 5, "note": "once: Remove deferred, the destroy gate applies it (discDestroyApplied)" },
+      { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 10 }
     ],
     "loop": {
       "steps": [
         { "cmd": "native_set", "args": {"deferfootprint": "$on"}, "waitS": 1, "note": "arm" },
         { "cmd": "pet_guard", "args": {"action": "start"}, "waitS": 30, "note": "pet routes to the object, discourage footprint added" },
-        { "cmd": "pet_guard", "args": {"action": "cancel"}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 10, "note": "fire: footprint remove + destroy in one script call" },
-        { "cmd": "kill_sim", "args": {"pick": "routing"}, "waitS": 5, "note": "dead-Sim sweep" },
-        { "cmd": "spawn_sims", "args": {"count": 1}, "waitS": 8 }
+        { "cmd": "crowd_go", "args": {"to": "far"}, "waitS": 2, "note": "route jobs running for the cancel" },
+        { "cmd": "native_set", "args": {"discdestroy": 0}, "note": "destroy gate off: the deferred Remove outlives its slot" },
+        { "cmd": "pet_guard", "args": {"action": "cancel"}, "waitS": 3, "note": "fire: footprint remove deferred + slot destroy, dead-id sweep at the drain" },
+        { "cmd": "native_set", "args": {"discdestroy": 1}, "waitS": 1 },
+        { "cmd": "kill_sim", "args": {"pick": "routing"}, "waitS": 5, "note": "a routing Sim dies (lifecycle; not the dead-id sweep: a dead Sim is not destroyed)" },
+        { "cmd": "spawn_sims", "args": {"count": 1}, "waitS": 8 },
+        { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 10, "note": "crowd home for the next firing" }
       ],
       "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "until": { "perArm": 2 },
       "maxMinutes": 10
     },
     "cleanup": [
@@ -14940,23 +13890,25 @@
     "bug": "rt-s2b-sweep ran once per job (plain, minutes)",
     "fix": "[Discourage] DestroyPark (native_set destroypark arms)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of rt-s2b-sweep: 5 routing Sims at ultra; per firing 10 EA objects placed (quadtree adds) and destroyed while route jobs run (ObjectService_DestroyById: the park path), then build/buy enter/exit (gates 15/14).",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of rt-s2b-sweep: 5 routing Sims at ultra; per firing 10 EA objects placed (quadtree adds) and destroyed while route jobs run (ObjectService_DestroyById: the park path), then build/buy enter/exit (gates 15/14). 2026-10-23 (docs/170 §6, instances per firing): 20 EA objects per firing (was 10) destroyed 2 s after 10 spawned Sims (was 5) start Go Here plans, so the destroys meet running jobs; count = objects placed (place_objects tracked), stop at 30 per arm = one ABBA cycle (was perArm 4 firings).",
     "expect": "no crash; on arms: dpParked rises",
     "steps": [
-      { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 30 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 5 }
     ],
     "loop": {
       "steps": [
         { "cmd": "native_set", "args": {"destroypark": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "place_objects", "args": {"filter": "ea", "count": 10}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
+        { "cmd": "place_objects", "args": {"filter": "ea", "count": 20}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30, "count": {"result": "tracked"} },
+        { "cmd": "crowd_go", "args": {"to": "far"}, "waitS": 2, "note": "route jobs running for the destroys" },
         { "cmd": "remove_objects", "args": {}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 20, "note": "fire: destroys while jobs run" },
         { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
         { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
-        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 }
+        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
+        { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 5 }
       ],
       "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "until": { "perArm": 30 },
       "maxMinutes": 10
     },
     "cleanup": [
@@ -14968,9 +13920,10 @@
     "bug": "steer-crowd / avoid-crowd ran once per job (plain, minutes)",
     "fix": "[SlotEnabledRO] and [AvoidRO] (native_set arms, flipped together)",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of steer-crowd / avoid-crowd: 6 named townies visit Hogan's Deep-Fried Diner once (optional: a missing townie does not fail), then per firing the 10 spawned Sims and the household walk onto the diner lot at once (arrivals steer and run the avoidance check near their path ends while route jobs run) and back home.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of steer-crowd / avoid-crowd: 6 named townies visit Hogan's Deep-Fried Diner once (optional: a missing townie does not fail), then per firing the 10 spawned Sims and the household walk onto the diner lot at once (arrivals steer and run the avoidance check near their path ends while route jobs run) and back home. 2026-10-23 (docs/170 §6, instances per firing): on the SV save 15 spawned Sims + household arrive per firing (was 10; a busy diner), one ABBA cycle (perArm 2 firings, was 4). Counted in firings: crowd_go has no numeric count.",
     "expect": "no crash; on arms: slTaken rises, slShadowMismatch 0, avShadowMismatch 0 (avTripAv counts foreign entries: the safety fallback, not a failure), avSimWriteInRo 0",
     "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },
       { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },
       { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
@@ -14988,7 +13941,7 @@
         { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 30, "note": "home (fixed)" }
       ],
       "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "until": { "perArm": 2 },
       "maxMinutes": 12
     },
     "cleanup": [
@@ -15021,9 +13974,10 @@
     "bug": "replan-buildbuy-crowd ran once per job (plain, minutes)",
     "fix": "ts3fixes replandefer and replanspread (patches arms)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of replan-buildbuy-crowd: 20 spawned Sims plus the household; per firing a wave onto the home lot (through its doors) with a build/buy enter/exit while they route (OnBuildBuyExit replan of every Sim), then a far-lot wave with another enter/exit.",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of replan-buildbuy-crowd: 20 spawned Sims plus the household; per firing a wave onto the home lot (through its doors) with a build/buy enter/exit while they route (OnBuildBuyExit replan of every Sim), then a far-lot wave with another enter/exit. 2026-10-23 (docs/170 §6, instances per firing): 30 spawned Sims + household (was 20), two build/buy exits per firing replan every routing Sim; one ABBA cycle (perArm 2 firings, was 4). replanspread_held / replandefer_deferred rise on the on arm only: firings.",
     "expect": "no crash, replanspread_exceptions 0; on arms: replanspread_held or replandefer_deferred rise",
     "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
@@ -15041,7 +13995,7 @@
         { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
       ],
       "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "until": { "perArm": 2 },
       "maxMinutes": 10
     },
     "cleanup": [

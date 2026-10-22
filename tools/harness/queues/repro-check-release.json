@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "bp-rcr-route-gate-crowd",
-      "note": "route-gate-crowd-loop (routegate, tailunlock, h2, optsinit): 30+ async Go Here plans per firing with object add/destroy, 6 route-mode plans + Replan, a camera pan and a build/buy enter/exit under running jobs. Pass: no crash, asyncStarted >= 20, rgEntries >= 1, tuWins >= 1, h2Released >= 1, tuTrip 0. Firings in 5 min: ~4 (loop ends at the window: rule perArm 4 not met is expected here).",
+      "note": "route-gate-crowd-loop (routegate, tailunlock, h2, optsinit): 30+ async Go Here plans per firing with object add/destroy, 6 route-mode plans + Replan, a camera pan and a build/buy enter/exit under running jobs. Pass: no crash, asyncStarted >= 20, rgEntries >= 1, tuWins >= 1, h2Released >= 1, tuTrip 0. Rule: perArm 2 firings = one ABBA cycle (30+ plans per firing, docs/170 §6).",
       "asi": "game-copy/ts3native.asi.0331",
       "save": "Baseline-BP-Spring",
       "minCounters": 98,
@@ -311,11 +311,11 @@
     },
     {
       "id": "bp-rcr-pet-guard",
-      "note": "pet-guard-loop (discourage, deferfootprint): guard/cancel + kill one routing Sim per firing, ABBA on deferfootprint. Pass: no crash, discApplied >= 1, discDeadSweep >= 1 (the killed Sims), discIdMismatch 0.",
+      "note": "pet-guard-loop (discourage, deferfootprint): guard/cancel per firing under running route jobs with the destroy gate off around the cancel (dead-id sweep each firing), plus one plain guard/cancel with the gate on first; ABBA on deferfootprint, one cycle. Pass: no crash, discApplied >= 1, discDeadSweep >= 2, discIdMismatch 0; read discDestroyApplied (the plain one-off; timing-dependent, not required).",
       "asi": "game-copy/ts3native.asi.0331",
       "save": "Baseline-BP-Spring",
       "minCounters": 98,
-      "nativeRequire": "discApplied>=1,discDeadSweep>=1,discIdMismatch<=0",
+      "nativeRequire": "discApplied>=1,discDeadSweep>=2,discIdMismatch<=0",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,

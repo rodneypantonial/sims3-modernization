@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "bp-route-stuckcheck-reset-ab",
-      "note": "route-stuckcheck-reset-loop: the game's stuck-check alarm body and reset safe-location search on 20 stranded Sims, 8 loops ABBA (stuckchecknear, failrepeat, safespotcap). Pass: >= 20 stuck checks ran, >= 20 failed sim-thread plans.",
+      "note": "route-stuckcheck-reset-loop: the game's stuck-check alarm body and reset safe-location search on 20 stranded Sims, loop form, one ABBA cycle until 40 stuck checks armed per arm (4 firings; stuckchecknear, failrepeat, safespotcap). Pass: >= 20 stuck checks ran, >= 20 failed sim-thread plans.",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
       "minCounters": 99,
@@ -58,7 +58,7 @@
     },
     {
       "id": "bp-route-queuefull-replan-ab",
-      "note": "route-queuefull-replan-loop: 30+ Go Here starts in one tick and build/buy exit replan-all, 6 loops ABBA on native fallbackasync. Pass: >= 20 refused STARTs, QueueFull and NoStart sync plan lines. NoStart plans run async with FallbackAsync on (fbForeign), no sync NoStart line (2026-10-23).",
+      "note": "route-queuefull-replan-loop: 30+ Go Here starts in one tick and build/buy exit replan-all, loop form, one ABBA cycle (perArm 2 firings) on native fallbackasync. Pass: >= 20 refused STARTs, QueueFull and NoStart sync plan lines. NoStart plans run async with FallbackAsync on (fbForeign), no sync NoStart line (2026-10-23).",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
       "minCounters": 99,
@@ -108,7 +108,7 @@
     },
     {
       "id": "bp-route-nopath-crowd-ab",
-      "note": "route-nopath-crowd-loop: 30+ Go Here plans to one enclosed spot per loop, 7 loops ABBA (earlyout, failrepeat). Pass: >= 20 failed world A* searches (counted in the on arms only). Failed plans mostly end before world A* (2026-10-23: 94 failed sync plans, 8 A* fails): counted by sypPlans.1, not eoAsFail.",
+      "note": "route-nopath-crowd-loop: 30+ Go Here plans to one enclosed spot per loop, loop form, one ABBA cycle until 50 no-path plans sent per arm (4 firings; earlyout, failrepeat). Pass: >= 20 failed world A* searches (counted in the on arms only). Failed plans mostly end before world A* (2026-10-23: 94 failed sync plans, 8 A* fails): counted by sypPlans.1, not eoAsFail.",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
       "minCounters": 99,
