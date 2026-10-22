@@ -204,10 +204,22 @@ setTimeout(() => { if (prof && prof.exitCode === null && prof.signalCode === nul
 await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true }); // window start: unpause to x3
 const t0 = Date.now(), at = (s: number) => t0 + s * 1000;
 // --inroom / --watchstalk: own Frida session like the stutter profiler; the script writes <tag>-<name>.json itself and prints a line every 30 s
-const side = (on: boolean | undefined, file: string, name: string, extra = {}) => on ? new Promise(r => {
-  const p = spawn('python', ['-m', 'frida_tools.repl', '-n', 'TS3W.exe', '-l', join(ROOT, 'tools', 'frida', file),
+// keep: never unload the session while the game runs; the repl exits when the game closes. Used for frames (a CModule on the
+// main thread's per-frame hot path): the one end-of-profile crash (freeze-pan 2026-10-22, eip outside every module) hit
+// right when that session unloaded.
+const side = (on: boolean | undefined, file: string, name: string, extra = {}, keep = false) => on ? new Promise(r => {
+  const args = ['-m', 'frida_tools.repl', '-n', 'TS3W.exe', '-l', join(ROOT, 'tools', 'frida', file),
     // +5 s: unload apart from the stutter profiler's session (two agents unloading together, docs/99 §12.7 / I-99-62)
-    '-P', JSON.stringify({ out: pre.replace(/\\/g, '/'), minutes: mins, ...extra }), '-q', '-t', String(secs + 5)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    '-P', JSON.stringify({ out: pre.replace(/\\/g, '/'), minutes: mins, ...extra }), '-q', '-t', String(keep ? secs + 86400 : secs + 5)];
+  if (keep) {
+    // own log file as stdout/stderr (no pipe to this process, which exits before the game closes) and no exit wait
+    const fd = openSync(`${pre}-${name}.log`, 'a');
+    const k = spawn('python', args, { stdio: ['ignore', fd, fd], detached: true, windowsHide: true });
+    k.unref(); closeSync(fd);
+    setTimeout(r, (secs + 5) * 1000);
+    return;
+  }
+  const p = spawn('python', args, { stdio: ['ignore', 'pipe', 'pipe'] });
   const log = createWriteStream(`${pre}-${name}.log`);
   p.stdout.on('data', (d: Buffer) => { log.write(d); for (const l of String(d).split(/\r?\n/)) if (l.includes(`[${name}]`)) console.log(`${stamp()} ${l.trim()}`); });
   p.stderr.pipe(log);
@@ -220,7 +232,7 @@ const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
 const f4bDone = side(values.f4b, 'f4b-reads.js', 'f4b');
 // frame-times.js lives in tools/harness; side() loads from tools/frida
 const framesOn = !values['no-frames'] && !values['no-prof'] && !values.watchstalk;
-const framesDone = side(framesOn, join('..', 'harness', 'frame-times.js'), 'frames', { out: `${pre}-${secs}-frames.csv`.replace(/\\/g, '/') });
+const framesDone = side(framesOn, join('..', 'harness', 'frame-times.js'), 'frames', { out: `${pre}-${secs}-frames.csv`.replace(/\\/g, '/') }, true);
 // --camera-pan: the agent moves the camera from a sim-thread task (camera_pan), so the scripted pan stops while the sim is frozen;
 // a player's camera keeps moving then (docs/162 §4)
 if (values['camera-pan']) {

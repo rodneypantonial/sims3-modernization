@@ -101,6 +101,10 @@ function install(out) {
   listener = Interceptor.attach(p, cm);
   timer = setInterval(drain, 250);
   console.log(`[frames] hooked ${p} (CModule) -> ${out}; window ${fg ? 'focused' : 'NOT focused'}`);
+  // crash triage (freeze-pan 2026-10-22, eip 0x409205EA in no module): name where our code lives so a fault eip can be matched
+  const syms = Object.entries(cm).filter(([, v]) => v instanceof NativePointer).map(([k, v]) => `${k}=${v}`).join(' ');
+  const frida = Process.enumerateModules().filter(m => /frida/i.test(m.name)).map(m => `${m.name} ${m.base}+0x${m.size.toString(16)}`).join(', ');
+  console.log(`[frames] cmodule ${syms}; frida modules: ${frida || 'none listed'}`);
 }
 
 rpc.exports = {

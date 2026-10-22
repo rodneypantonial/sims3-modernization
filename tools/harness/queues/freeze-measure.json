@@ -1,5 +1,5 @@
 {
-  "note": "Visible Sim freezes (sim publish gaps) and camera stutter (presented frame times) per world, docs/162, with the sim-budget.json all-on candidate set on asi.0329 (0328 + [Harness] ForegroundRender=1, TEST ONLY: unfocused runs pace like focused, docs/162 §7) + [HitchAttr] + LogFallbackMs 20 / stack 16 (sync plan reasons). BP twice: pan and no pan, so the pan effect on the sim is known. ~12 min per job, ~48 min. Report: tools/harness/freeze-report.ts. Timing: clean night only.",
+  "note": "Visible Sim freezes (sim publish gaps) and camera stutter (presented frame times) per world, docs/162, with the sim-budget.json all-on candidate set on asi.0329 (0328 + [Harness] ForegroundRender=1, TEST ONLY: unfocused runs pace like focused, docs/162 §7) + [HitchAttr] + LogFallbackMs 20 / stack 16 (sync plan reasons). BP twice: pan and no pan, so the pan effect on the sim is known. ~12 min per job, ~48 min. Report: tools/harness/freeze-report.ts. Timing: clean night only. Measurement jobs run with profile.noSamplers (samplers pause the sim thread and slow rendering: docs/161 §6); frames session stays loaded until the game closes (end-of-profile unload crash 2026-10-22).",
   "jobs": [
     {
       "id": "bp-freeze-pan",
@@ -34,7 +34,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
-          "cameraPan": true
+          "cameraPan": true,
+          "noSamplers": true
         }
       },
       "gameArgs": [
@@ -74,7 +75,8 @@
         "profile": {
           "seed": 12345,
           "minutes": 10,
-          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "noSamplers": true
         }
       },
       "gameArgs": [
@@ -115,7 +117,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
-          "cameraPan": true
+          "cameraPan": true,
+          "noSamplers": true
         }
       },
       "gameArgs": [
@@ -156,7 +159,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
-          "cameraPan": true
+          "cameraPan": true,
+          "noSamplers": true
         }
       },
       "gameArgs": [
