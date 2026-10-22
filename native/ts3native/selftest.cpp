@@ -940,15 +940,37 @@ static u8 Foreign(DWORD h) { return GetOptionHook(h, 0, kAsyncOptHi | kArHi, 1);
 // docs/134 §11: a foreign job shaped like the BP 2026-10-22 one (32 world A* nodes in 1,942 ms): work before the first node,
 // slow expansions that generate few nodes, work after the cap; the world A* cost calls go through the patched stubs (g_cost)
 static volatile LONG g_fbPreMs, g_fbStepMs, g_fbPostMs, g_fbNodes;
+// every cost call stamped before and after (QPC), and the call that returned the wall: lets 4c bound how late the cap fired
+// by the measured gap between two deadline reads instead of by Sleep's wall time (timer resolution and machine load vary)
+static LONGLONG g_fbTs[2001][2], g_fbPreT, g_fbPostUs;
+static int g_fbCalls, g_fbWallAt;
+static float FbCost(DWORD isEdge) {
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a);
+    const float r = g_cost(0, 0, 0, 0, isEdge, 0, 0, 0);
+    QueryPerformanceCounter(&b);
+    if (g_fbCalls < 2001) g_fbTs[g_fbCalls][0] = a.QuadPart, g_fbTs[g_fbCalls][1] = b.QuadPart;
+    if (r >= 1e8f && g_fbWallAt < 0) g_fbWallAt = g_fbCalls;
+    g_fbCalls++;
+    return r;
+}
 static u8 __fastcall FbSlowSearch(void*, void*, int*, int*, int*, DWORD, DWORD, u8*, int*, int*, DWORD, DWORD) {
+    g_fbCalls = 0, g_fbWallAt = -1;
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    g_fbPreT = t.QuadPart;
     Sleep(g_fbPreMs);
-    g_cost(0, 0, 0, 0, 0, 0, 0, 0);
+    FbCost(0);
     for (g_fbNodes = 0; g_fbNodes < 1000; g_fbNodes++) {
-        if (g_cost(0, 0, 0, 0, 1, 0, 0, 0) >= 1e8f) break;
-        g_cost(0, 0, 0, 0, 0, 0, 0, 0);
+        if (FbCost(1) >= 1e8f) break;
+        FbCost(0);
         Sleep(g_fbStepMs);
     }
+    QueryPerformanceCounter(&t);
     Sleep(g_fbPostMs);
+    LARGE_INTEGER e;
+    QueryPerformanceCounter(&e);
+    g_fbPostUs = (e.QuadPart - t.QuadPart) * 1000000 / g_qpf.QuadPart;
     return 0;
 }
 static u8* __cdecl FbSlowIc(u8* out, DWORD handle) {
@@ -1130,21 +1152,35 @@ static void TestFallback() {
         assert(Foreign(kH1));
         WaitReady(kH1);
         assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 1 && g_fbNodes < 16);
-        assert(k.fbjcCapAtMaxUs >= 200000 && k.fbjcCapAtMaxUs < 300000 && k.fbjcCapLate == 0 && k.fbjcPlanMaxUs >= 200000);
+        // the cap fired at a deadline read (every 4th call: the wall comes at that call or the next) and no later than the gap
+        // since the read before it, which saw the clock short of the deadline; the late counter agrees with the measured time
+        {
+            const int at = g_fbWallAt & ~3;
+            assert(g_fbWallAt >= 4 && g_fbWallAt - at <= 1);
+            const LONGLONG gapUs = (g_fbTs[at][1] - g_fbTs[at - 4][0]) * 1000000 / g_qpf.QuadPart;
+            if (k.fbjcCapAtMaxUs - 200000 > gapUs + 1)
+                printf("4c: cap at %ld us, deadline reads %lld us apart (calls %d, %d)\n", k.fbjcCapAtMaxUs, gapUs, at - 4, at);
+            assert(k.fbjcCapAtMaxUs >= 200000 && k.fbjcCapAtMaxUs - 200000 <= gapUs + 1);
+            assert(k.fbjcCapLate == (k.fbjcCapAtMaxUs > 220000) &&
+                   k.fbjcPlanMaxUs + 1 >= (g_fbTs[at][0] - g_fbPreT) * 1000000 / g_qpf.QuadPart);  // the plan ran past the firing read
+        }
         Cancel(kH1);
         // 300 ms before the first node (pending lot updates, lazy lot builds): the first cost call is already past the deadline,
         // the search ends at its first edge; the cap fired late and says so
         g_fbPreMs = 300, g_fbStepMs = 0;
+        const LONG late1 = k.fbjcCapLate;  // the case above may have been late too (finer timer, load)
         assert(Foreign(kH1));
         WaitReady(kH1);
-        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 2 && g_fbNodes == 0);
-        assert(k.fbjcCapAtMaxUs >= 300000 && k.fbjcCapLate == 1);
+        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 2 && g_fbNodes == 0 && g_fbWallAt == 1);
+        // the cap fired at the first deadline read, after the work before it (measured: Sleep may wake a little early)
+        assert(k.fbjcCapAtMaxUs + 1 >= (g_fbTs[0][0] - g_fbPreT) * 1000000 / g_qpf.QuadPart && k.fbjcCapAtMaxUs > 220000 &&
+               k.fbjcCapLate == late1 + 1);
         Cancel(kH1);
         // work after the cap (lot legs per candidate) is the tail the cap cannot stop: measured
         g_fbPreMs = 0, g_fbStepMs = 25, g_fbPostMs = 150;
         assert(Foreign(kH1));
         WaitReady(kH1);
-        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 3 && k.fbjcTailMaxUs >= 150000);
+        assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 3 && k.fbjcTailMaxUs + 2 >= g_fbPostUs &&g_fbPostUs >= 100000);
         Cancel(kH1);
         // an own job has no deadline: the whole search runs
         g_fbPreMs = g_fbStepMs = g_fbPostMs = 0;
@@ -9978,8 +10014,12 @@ static void TestPcLazyKeep() {
     {
         bool hasB = false;  // the footprint may sit in other lots' Qs too: each named
         for (int i = 0; i < g_p4Job.nDirty; i++) hasB |= g_p4Job.dirty[i] == B->key;
-        if (!hasB) printf("W6b lots: nDirty %d\n", g_p4Job.nDirty);
-        assert(g_p4Job.nDirty >= 1 && hasB);
+        // the random writes of TestPcThreaded (thread timing picks the steps) can put this footprint into more than the 8 lots
+        // routesnap's W6b names: then the designed fallback, every lot rebased (nDirty -1)
+        u64 all[64];
+        const int nl = RpCloneFpLots((const u8*)(uintptr_t)slot[-2], all, 64);
+        if (!hasB) printf("W6b lots: nDirty %d, footprint in %d lots\n", g_p4Job.nDirty, nl);
+        assert(nl > 8 ? g_p4Job.nDirty == -1 : g_p4Job.nDirty >= 1 && hasB);
     }
     // 0.35.23 (docs/94 §22.26.2): a live footprint (refcount far below RP_BIAS) wrote no clone memory: no lot, no all-lot rebase
     g_p4Job.nDirty = 0;
@@ -10000,7 +10040,9 @@ static void TestPcLazyKeep() {
         SnEnter(SN_W6B, slot);
         bool hasB = false;
         for (int i = 0; i < g_p4Job.nDirty; i++) hasB |= g_p4Job.dirty[i] == B->key;
-        assert(g_p4Job.nDirty >= 1 && hasB);
+        u64 all[64];
+        const int nl = RpCloneFpLots(older, all, 64);  // over 8 lots: every lot rebased, as above
+        assert(nl > 8 ? g_p4Job.nDirty == -1 : g_p4Job.nDirty >= 1 && hasB);
         g_p4Job.nDirty = 0;
     }
     slot[1] = (DWORD)B->key, slot[2] = (DWORD)(B->key >> 32), slot[3] = 0, slot[4] = 1;
