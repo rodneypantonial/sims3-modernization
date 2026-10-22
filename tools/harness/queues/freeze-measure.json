@@ -27,7 +27,9 @@
         "RouteEarlyOut.Act": 1,
         "RouteEarlyOut.LogMs": 200,
         "HitchAttr.Enabled": 1,
-        "Harness.ForegroundRender": 1
+        "Harness.ForegroundRender": 1,
+        "RouteJobPhases.Enabled": 1,
+        "RouteJobPhases.SyncPlans": 1
       },
       "run": {
         "profile": {
@@ -69,7 +71,9 @@
         "RouteEarlyOut.Act": 1,
         "RouteEarlyOut.LogMs": 200,
         "HitchAttr.Enabled": 1,
-        "Harness.ForegroundRender": 1
+        "Harness.ForegroundRender": 1,
+        "RouteJobPhases.Enabled": 1,
+        "RouteJobPhases.SyncPlans": 1
       },
       "run": {
         "profile": {
@@ -110,7 +114,9 @@
         "RouteEarlyOut.Act": 1,
         "RouteEarlyOut.LogMs": 200,
         "HitchAttr.Enabled": 1,
-        "Harness.ForegroundRender": 1
+        "Harness.ForegroundRender": 1,
+        "RouteJobPhases.Enabled": 1,
+        "RouteJobPhases.SyncPlans": 1
       },
       "run": {
         "profile": {
@@ -152,7 +158,9 @@
         "RouteEarlyOut.Act": 1,
         "RouteEarlyOut.LogMs": 200,
         "HitchAttr.Enabled": 1,
-        "Harness.ForegroundRender": 1
+        "Harness.ForegroundRender": 1,
+        "RouteJobPhases.Enabled": 1,
+        "RouteJobPhases.SyncPlans": 1
       },
       "run": {
         "profile": {
