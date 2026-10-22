@@ -9197,6 +9197,14 @@
         "note": "lead-in: the first 60 s of the window are the load minute (excluded); the scenario starts after it"
       },
       {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "car"
+        },
+        "waitS": 3,
+        "note": "sim_visit_lot with vehicle needs an owned car (bp-scen-multi FAIL 2026-10-22: no vehicle)"
+      },
+      {
         "cmd": "sim_visit_lot",
         "args": {
           "lot": "far",
