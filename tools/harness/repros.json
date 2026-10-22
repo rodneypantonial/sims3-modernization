@@ -9467,29 +9467,29 @@
     "steps": [
       { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 2 },
       { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #1" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #1" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #1", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #2" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #2" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #2", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #3" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #3" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #3", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #4" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #4" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #4", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #5" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #5" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #5", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #6" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #6" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #6", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #7" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #7" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #7", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #8" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #8" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #8", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #9" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #9" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #9", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #10" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #10" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #10", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #11" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #11" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #11", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #12" },
-      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #12" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #12", "waitUntil": {"on": {"counter": "owspread_types_run", "of": "owspread_types_scheduled", "slack": 1}, "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 },
       { "cmd": "patches", "args": { "overwatchspread": false } }
     ]
   },
@@ -9695,7 +9695,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9725,7 +9744,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9755,7 +9793,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9785,7 +9842,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9815,7 +9891,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9845,7 +9940,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9875,7 +9989,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9905,7 +10038,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9935,7 +10087,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #9"
+        "note": "fire off #9",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9965,7 +10136,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #10"
+        "note": "fire on #10",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -9995,7 +10185,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #11"
+        "note": "fire on #11",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10025,7 +10234,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #12"
+        "note": "fire off #12",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10055,7 +10283,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #13"
+        "note": "fire off #13",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10085,7 +10332,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #14"
+        "note": "fire on #14",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10115,7 +10381,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #15"
+        "note": "fire on #15",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10145,7 +10430,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #16"
+        "note": "fire off #16",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10175,7 +10479,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #17"
+        "note": "fire off #17",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10205,7 +10528,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #18"
+        "note": "fire on #18",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10235,7 +10577,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #19"
+        "note": "fire on #19",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10265,7 +10626,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #20"
+        "note": "fire off #20",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10320,7 +10700,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10350,7 +10749,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10380,7 +10798,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10410,7 +10847,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10440,7 +10896,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10470,7 +10945,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10500,7 +10994,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10530,7 +11043,26 @@
           ]
         },
         "waitS": 20,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "on": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 3000
+            }
+          ],
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 20
       },
       {
         "cmd": "patches",
@@ -10579,7 +11111,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10598,7 +11143,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10617,7 +11175,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10636,7 +11207,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10655,7 +11239,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10674,7 +11271,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10693,7 +11303,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10712,7 +11335,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10731,7 +11367,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #9"
+        "note": "fire off #9",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10750,7 +11399,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #10"
+        "note": "fire on #10",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10769,7 +11431,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #11"
+        "note": "fire on #11",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10788,7 +11463,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #12"
+        "note": "fire off #12",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10807,7 +11495,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #13"
+        "note": "fire off #13",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10826,7 +11527,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #14"
+        "note": "fire on #14",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10845,7 +11559,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #15"
+        "note": "fire on #15",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10864,7 +11591,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #16"
+        "note": "fire off #16",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10883,7 +11623,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #17"
+        "note": "fire off #17",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10902,7 +11655,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #18"
+        "note": "fire on #18",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10921,7 +11687,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #19"
+        "note": "fire on #19",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10940,7 +11719,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #20"
+        "note": "fire off #20",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -10983,7 +11775,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11002,7 +11807,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11021,7 +11839,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11040,7 +11871,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11059,7 +11903,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11078,7 +11935,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11097,7 +11967,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11116,7 +11999,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_lots_passes",
+              "easpread_lots_stopped"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11164,7 +12060,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11183,7 +12084,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11202,7 +12108,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11221,7 +12132,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11240,7 +12156,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11259,7 +12180,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11278,7 +12204,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11297,7 +12228,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11316,7 +12252,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #9"
+        "note": "fire off #9",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11335,7 +12276,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #10"
+        "note": "fire on #10",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11354,7 +12300,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #11"
+        "note": "fire on #11",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11373,7 +12324,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #12"
+        "note": "fire off #12",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11392,7 +12348,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #13"
+        "note": "fire off #13",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11411,7 +12372,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #14"
+        "note": "fire on #14",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11430,7 +12396,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #15"
+        "note": "fire on #15",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11449,7 +12420,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #16"
+        "note": "fire off #16",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11468,7 +12444,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #17"
+        "note": "fire off #17",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11487,7 +12468,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #18"
+        "note": "fire on #18",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11506,7 +12492,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #19"
+        "note": "fire on #19",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11525,7 +12516,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #20"
+        "note": "fire off #20",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11568,7 +12564,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11587,7 +12588,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11606,7 +12612,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11625,7 +12636,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11644,7 +12660,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11663,7 +12684,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11682,7 +12708,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11701,7 +12732,12 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "quiet": 3000
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11749,7 +12785,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11768,7 +12817,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11787,7 +12849,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11806,7 +12881,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11825,7 +12913,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11844,7 +12945,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11863,7 +12977,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11882,7 +13009,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11901,7 +13041,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #9"
+        "note": "fire off #9",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11920,7 +13073,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #10"
+        "note": "fire on #10",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11939,7 +13105,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #11"
+        "note": "fire on #11",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11958,7 +13137,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #12"
+        "note": "fire off #12",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11977,7 +13169,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #13"
+        "note": "fire off #13",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -11996,7 +13201,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #14"
+        "note": "fire on #14",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12015,7 +13233,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #15"
+        "note": "fire on #15",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12034,7 +13265,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #16"
+        "note": "fire off #16",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12053,7 +13297,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #17"
+        "note": "fire off #17",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12072,7 +13329,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #18"
+        "note": "fire on #18",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12091,7 +13361,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #19"
+        "note": "fire on #19",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12110,7 +13393,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #20"
+        "note": "fire off #20",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12153,7 +13449,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12172,7 +13481,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12191,7 +13513,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12210,7 +13545,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12229,7 +13577,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12248,7 +13609,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12267,7 +13641,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12286,7 +13673,20 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "on": {
+            "counter": [
+              "easpread_decay_passes",
+              "easpread_decay_finished_early"
+            ]
+          },
+          "off": {
+            "quiet": 3000
+          }
+        },
+        "minS": 4,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12334,7 +13734,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12353,7 +13761,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12372,7 +13788,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12391,7 +13815,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12410,7 +13842,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12429,7 +13869,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12448,7 +13896,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12467,7 +13923,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12486,7 +13950,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #9"
+        "note": "fire off #9",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12505,7 +13977,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #10"
+        "note": "fire on #10",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12524,7 +14004,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #11"
+        "note": "fire on #11",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12543,7 +14031,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #12"
+        "note": "fire off #12",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12562,7 +14058,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #13"
+        "note": "fire off #13",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12581,7 +14085,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #14"
+        "note": "fire on #14",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12600,7 +14112,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #15"
+        "note": "fire on #15",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12619,7 +14139,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #16"
+        "note": "fire off #16",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12638,7 +14166,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #17"
+        "note": "fire off #17",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12657,7 +14193,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #18"
+        "note": "fire on #18",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12676,7 +14220,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #19"
+        "note": "fire on #19",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12695,7 +14247,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #20"
+        "note": "fire off #20",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12738,7 +14298,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #1"
+        "note": "fire off #1",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12757,7 +14325,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #2"
+        "note": "fire on #2",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12776,7 +14352,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #3"
+        "note": "fire on #3",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12795,7 +14379,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #4"
+        "note": "fire off #4",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12814,7 +14406,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #5"
+        "note": "fire off #5",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12833,7 +14433,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #6"
+        "note": "fire on #6",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12852,7 +14460,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire on #7"
+        "note": "fire on #7",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12871,7 +14487,15 @@
           ]
         },
         "waitS": 23,
-        "note": "fire off #8"
+        "note": "fire off #8",
+        "waitUntil": {
+          "counter": [
+            "etspread_passes",
+            "etspread_theirs"
+          ]
+        },
+        "minS": 2,
+        "maxS": 23
       },
       {
         "cmd": "patches",
@@ -12895,28 +14519,28 @@
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
       { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false}, "waitS": 1, "note": "arm off #1" },
       { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand off #1" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #1: 20 stuck checks x 10 plans, then 20 resets" },
+      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #1: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
       { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true, "safespotcap": true}, "waitS": 1, "note": "arm on #2" },
       { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand on #2" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #2: 20 stuck checks x 10 plans, then 20 resets" },
+      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #2: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
       { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true, "safespotcap": true}, "waitS": 1, "note": "arm on #3" },
       { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand on #3" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #3: 20 stuck checks x 10 plans, then 20 resets" },
+      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #3: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
       { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false}, "waitS": 1, "note": "arm off #4" },
       { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand off #4" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #4: 20 stuck checks x 10 plans, then 20 resets" },
+      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #4: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
       { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false}, "waitS": 1, "note": "arm off #5" },
       { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand off #5" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #5: 20 stuck checks x 10 plans, then 20 resets" },
+      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #5: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
       { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true, "safespotcap": true}, "waitS": 1, "note": "arm on #6" },
       { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand on #6" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #6: 20 stuck checks x 10 plans, then 20 resets" },
+      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #6: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
       { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true, "safespotcap": true}, "waitS": 1, "note": "arm on #7" },
       { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand on #7" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #7: 20 stuck checks x 10 plans, then 20 resets" },
+      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire on #7: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
       { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false, "safespotcap": false}, "waitS": 1, "note": "arm off #8" },
       { "cmd": "strand_crowd", "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand off #8" },
-      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #8: 20 stuck checks x 10 plans, then 20 resets" },
+      { "cmd": "stuck_check_fire", "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire off #8: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28 },
       { "cmd": "patches", "args": {}, "note": "stuckcheckasync_* / stuckchecknear_* / failrepeat_* / safespotcap_* counters" }
     ],
     "expect": "no crash; every stuck_check_fire armed 20; ts3native: failed sim-thread plans (sypPlans failed) and \"IC PlanFromPoint, reason NoStart\" lines from the resets, script stacks with RunStuckCheckHelper / AttemptToFindSafeLocation; stuckcheckasync_run grows by ~20 a loop; on arms: stuckchecknear_checks and safespotcap_limited > 0"
@@ -12935,7 +14559,7 @@
       { "cmd": "native_set", "args": {"fallbackasync": 0}, "waitS": 1, "note": "arm off #1" },
       { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start off #1: 30+ Go Here plans in one tick" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #1: replan of every routing Sim" },
+      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #1: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
@@ -12944,7 +14568,7 @@
       { "cmd": "native_set", "args": {"fallbackasync": 1}, "waitS": 1, "note": "arm on #2" },
       { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start on #2: 30+ Go Here plans in one tick" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #2: replan of every routing Sim" },
+      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #2: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
@@ -12953,7 +14577,7 @@
       { "cmd": "native_set", "args": {"fallbackasync": 1}, "waitS": 1, "note": "arm on #3" },
       { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start on #3: 30+ Go Here plans in one tick" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #3: replan of every routing Sim" },
+      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #3: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
@@ -12962,7 +14586,7 @@
       { "cmd": "native_set", "args": {"fallbackasync": 0}, "waitS": 1, "note": "arm off #4" },
       { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start off #4: 30+ Go Here plans in one tick" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #4: replan of every routing Sim" },
+      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #4: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
@@ -12971,7 +14595,7 @@
       { "cmd": "native_set", "args": {"fallbackasync": 0}, "waitS": 1, "note": "arm off #5" },
       { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start off #5: 30+ Go Here plans in one tick" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #5: replan of every routing Sim" },
+      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit off #5: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
@@ -12980,7 +14604,7 @@
       { "cmd": "native_set", "args": {"fallbackasync": 1}, "waitS": 1, "note": "arm on #6" },
       { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start on #6: 30+ Go Here plans in one tick" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
-      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #6: replan of every routing Sim" },
+      { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "note": "exit on #6: replan of every routing Sim", "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 5, "note": "everyone home, through the doors" },
       { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
@@ -13004,31 +14628,31 @@
       { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
       { "cmd": "native_set", "args": {"earlyout": 0}, "waitS": 1, "note": "arm off #1" },
       { "cmd": "patches", "args": {"failrepeat": false}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #1: 30+ no-path Go Here plans" },
+      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #1: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
       { "cmd": "native_set", "args": {"earlyout": 1}, "waitS": 1, "note": "arm on #2" },
       { "cmd": "patches", "args": {"failrepeat": true}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #2: 30+ no-path Go Here plans" },
+      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #2: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
       { "cmd": "native_set", "args": {"earlyout": 1}, "waitS": 1, "note": "arm on #3" },
       { "cmd": "patches", "args": {"failrepeat": true}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #3: 30+ no-path Go Here plans" },
+      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #3: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
       { "cmd": "native_set", "args": {"earlyout": 0}, "waitS": 1, "note": "arm off #4" },
       { "cmd": "patches", "args": {"failrepeat": false}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #4: 30+ no-path Go Here plans" },
+      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #4: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
       { "cmd": "native_set", "args": {"earlyout": 0}, "waitS": 1, "note": "arm off #5" },
       { "cmd": "patches", "args": {"failrepeat": false}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #5: 30+ no-path Go Here plans" },
+      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire off #5: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
       { "cmd": "native_set", "args": {"earlyout": 1}, "waitS": 1, "note": "arm on #6" },
       { "cmd": "patches", "args": {"failrepeat": true}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #6: 30+ no-path Go Here plans" },
+      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #6: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
       { "cmd": "native_set", "args": {"earlyout": 1}, "waitS": 1, "note": "arm on #7" },
       { "cmd": "patches", "args": {"failrepeat": true}, "waitS": 1 },
-      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #7: 30+ no-path Go Here plans" },
+      { "cmd": "crowd_unreachable", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 18, "note": "fire on #7: 30+ no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18 },
       { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12 },
       { "cmd": "native_set", "args": {"earlyout": 1} },
       { "cmd": "patches", "args": {}, "note": "failrepeat_* counters" }
@@ -13050,19 +14674,19 @@
       { "cmd": "native_set", "args": {"synccapus": 0, "fbjobcapus": 0}, "waitS": 1, "note": "arm off #1" },
       { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false}, "waitS": 1 },
       { "cmd": "crowd_sea_lot", "args": {}, "waitS": 40, "note": "walk there and stand" },
-      { "cmd": "stuck_check_fire", "args": {"lot": "sea", "attempt": 1, "delay_min": 1}, "waitS": 30, "note": "fire off #1: 10 plans per standing Sim, sea points fail" },
+      { "cmd": "stuck_check_fire", "args": {"lot": "sea", "attempt": 1, "delay_min": 1}, "waitS": 30, "note": "fire off #1: 10 plans per standing Sim, sea points fail", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 30 },
       { "cmd": "native_set", "args": {"synccapus": 1000000, "fbjobcapus": 300000}, "waitS": 1, "note": "arm on #2" },
       { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true}, "waitS": 1 },
       { "cmd": "crowd_sea_lot", "args": {}, "waitS": 40, "note": "walk there and stand" },
-      { "cmd": "stuck_check_fire", "args": {"lot": "sea", "attempt": 1, "delay_min": 1}, "waitS": 30, "note": "fire on #2: 10 plans per standing Sim, sea points fail" },
+      { "cmd": "stuck_check_fire", "args": {"lot": "sea", "attempt": 1, "delay_min": 1}, "waitS": 30, "note": "fire on #2: 10 plans per standing Sim, sea points fail", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 30 },
       { "cmd": "native_set", "args": {"synccapus": 1000000, "fbjobcapus": 300000}, "waitS": 1, "note": "arm on #3" },
       { "cmd": "patches", "args": {"stuckchecknear": true, "failrepeat": true}, "waitS": 1 },
       { "cmd": "crowd_sea_lot", "args": {}, "waitS": 40, "note": "walk there and stand" },
-      { "cmd": "stuck_check_fire", "args": {"lot": "sea", "attempt": 1, "delay_min": 1}, "waitS": 30, "note": "fire on #3: 10 plans per standing Sim, sea points fail" },
+      { "cmd": "stuck_check_fire", "args": {"lot": "sea", "attempt": 1, "delay_min": 1}, "waitS": 30, "note": "fire on #3: 10 plans per standing Sim, sea points fail", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 30 },
       { "cmd": "native_set", "args": {"synccapus": 0, "fbjobcapus": 0}, "waitS": 1, "note": "arm off #4" },
       { "cmd": "patches", "args": {"stuckchecknear": false, "failrepeat": false}, "waitS": 1 },
       { "cmd": "crowd_sea_lot", "args": {}, "waitS": 40, "note": "walk there and stand" },
-      { "cmd": "stuck_check_fire", "args": {"lot": "sea", "attempt": 1, "delay_min": 1}, "waitS": 30, "note": "fire off #4: 10 plans per standing Sim, sea points fail" },
+      { "cmd": "stuck_check_fire", "args": {"lot": "sea", "attempt": 1, "delay_min": 1}, "waitS": 30, "note": "fire off #4: 10 plans per standing Sim, sea points fail", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 30 },
       { "cmd": "native_set", "args": {"synccapus": 1000000, "fbjobcapus": 300000} },
       { "cmd": "patches", "args": {}, "note": "stuckcheckasync_* / stuckchecknear_* / failrepeat_* counters" }
     ],
@@ -13080,7 +14704,7 @@
     "loop": {
       "steps": [
         { "cmd": "patches", "args": { "overwatchspread": false, "overwatchchain": "$on" }, "waitS": 1, "note": "arm" },
-        { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire" }
+        { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire", "waitUntil": {"on": [{"counter": "owchain_alarms"}, {"quiet": 2000}], "off": [{"counter": "owspread_theirs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 }
       ],
       "arms": ["off", "on", "on", "off"],
       "until": { "perArm": 10 },

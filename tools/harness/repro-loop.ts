@@ -11,14 +11,130 @@
 // - The rule is checked only at the end of a whole arms cycle (arms stay balanced) and only against the fixed N written in
 //   the repro before the run: never against a p-value or interval (no optional stopping; docs/168 §6).
 // - maxMinutes (default: the profile's --minutes) caps the loop; reaching it ends the window too, with "rule not met".
-//   node tools/harness/repro-loop.ts     self-check (fixtures, fake agent and clock; no game)
+// Adaptive waits (docs/170 §3), per step, plain or loop: instead of a fixed waitS a step may carry
+//   waitUntil: <cond> | [<cond>, ...] (all must hold) | {on: ..., off: ...} (picked by the arm in the step note, "fire off #3")
+//   <cond> = {counter: name | [names], rises?: n, of?: name, slack?: n}  ts3fixes counters (agent `patches`, summed when a list)
+//            rose >= n (default 1) since just before the step; with `of`: also rose >= rise(of) - slack and rise(of) > 0
+//            (a sliced pass done: run caught up with queued)
+//          | {quiet: ms, iterMs?: 100}  no sim iteration >= iterMs for ms: back-to-back agent `ping`s (the mailbox answers once per
+//            sim tick, so a ping's round trip spans the iteration in progress); counted from the step's return, so set minS
+//            past any alarm delay (1 sim-minute ~ 1 s at normal [inferred])
+//          | {taskDone: name}  the stutter profiler's task records (io.taskDone; not wired in profile-world yet)
+//   minS (floor, default 0), maxS (cap, required). The step ends at the first poll with every cond met and minS passed
+//   ("signal"), or at maxS ("cap": the effect may run into the next firing; hitch-ab.ts --scenario lists capped firings).
+//   between: "normal" | "fast": the step's wait (fixed or adaptive) runs at ultra, then this speed is set back; only for steps
+//   whose effect does not depend on wall time (setup between firings), never a firing.
+//   Log line per adaptive step: "firing #n done after X s (signal|cap) [note]" (no arm note: "step <cmd> done after ...").
+//   runStep() is the step-level API: profile-world's plain steps can call it in place of `step(s); sleep(waitS)`.
+//   node tools/harness/repro-loop.ts     self-check (fixtures, fake agent and clock; no game; plus every waitUntil in repros.json)
 import assert from 'node:assert/strict';
 
 export type Arm = 'on' | 'off';
 export type Until = { perArm: number } | { events: number };
-export type LoopStep = { cmd: string; args?: unknown; waitS?: number; note?: string; optional?: boolean; count?: { counter: string } | { result: string } };
+export type WaitCond = { counter: string | string[]; rises?: number; of?: string; slack?: number } | { quiet: number; iterMs?: number } | { taskDone: string };
+type Conds = WaitCond | WaitCond[];
+export type WaitUntil = Conds | { on: Conds; off: Conds };
+export type LoopStep = {
+  cmd: string; args?: unknown; waitS?: number; note?: string; optional?: boolean; count?: { counter: string } | { result: string };
+  waitUntil?: WaitUntil; minS?: number; maxS?: number; between?: 'normal' | 'fast';
+};
 export type Loop = { steps: LoopStep[]; arms: Arm[]; until: Until; maxMinutes?: number };
-export type LoopResult = { why: 'rule' | 'cap' | 'window'; events: Record<Arm, number>; total: number; firings: number; cycles: number; ms: number };
+export type LoopResult = { why: 'rule' | 'cap' | 'window'; events: Record<Arm, number>; total: number; firings: number; cycles: number; ms: number; capped?: number };
+export const QUIET_ITER_MS = 100, POLL_MS = 1000, PING_GAP_MS = 50;
+
+const isArmed = (w: WaitUntil): w is { on: Conds; off: Conds } => !Array.isArray(w) && 'on' in w && 'off' in w;
+const condsOf = (w: WaitUntil | undefined, arm?: string): WaitCond[] => {
+  if (!w) return [];
+  if (isArmed(w)) { if (arm !== 'on' && arm !== 'off') throw new Error('waitUntil {on, off} needs an arm in the step note ("fire off #3")'); return [w[arm]].flat(); }
+  return [w].flat();
+};
+export function checkStep(s: any, inLoop = false): LoopStep {
+  const w = s?.waitUntil;
+  if (w === undefined) return s;
+  const where = `step ${s.cmd}${s.note ? ` [${s.note}]` : ''}`;
+  if (!(Number(s.maxS) > 0)) throw new Error(`${where}: waitUntil needs maxS > 0 (the cap)`);
+  if (s.minS !== undefined && !(Number(s.minS) >= 0 && s.minS <= s.maxS)) throw new Error(`${where}: minS must be 0..maxS`);
+  if (s.between !== undefined && s.between !== 'normal' && s.between !== 'fast') throw new Error(`${where}: between must be "normal" or "fast"`);
+  const all = isArmed(w) ? [w.on, w.off].flatMap(c => [c].flat()) : [w].flat();
+  if (!all.length) throw new Error(`${where}: waitUntil is empty`);
+  for (const c of all as any[]) {
+    const ok = c && typeof c === 'object' && (
+      'counter' in c ? [c.counter].flat().every((n: any) => typeof n === 'string' && n) && (c.rises === undefined || Number.isInteger(c.rises) && c.rises >= 0)
+        && (c.of === undefined || typeof c.of === 'string') && (c.slack === undefined || Number.isInteger(c.slack) && c.slack >= 0)
+      : 'quiet' in c ? Number(c.quiet) > 0 && (c.iterMs === undefined || Number(c.iterMs) > 0)
+      : 'taskDone' in c ? typeof c.taskDone === 'string' && !!c.taskDone : false);
+    if (!ok) throw new Error(`${where}: bad waitUntil cond ${JSON.stringify(c)} ({counter, rises?, of?, slack?} | {quiet, iterMs?} | {taskDone})`);
+  }
+  if (isArmed(w) && !inLoop && !/\b(on|off) #\d+/.test(s.note ?? '')) throw new Error(`${where}: waitUntil {on, off} needs an arm in the note`);
+  return s;
+}
+
+export type StepIO = {
+  ag: (cmd: string, args?: unknown) => Promise<any>;
+  step: (s: LoopStep) => Promise<any>;
+  sleep: (ms: number) => Promise<unknown>;
+  now: () => number;
+  halted: () => boolean;
+  log?: (line: string) => void;                                   // default: console.log with an HH:MM:SS UTC stamp
+  taskDone?: (name: string, sinceMs: number) => Promise<boolean>; // stutter profiler task records ({taskDone} conds)
+};
+export type StepDone = { r: any; secs: number; why: 'fixed' | 'signal' | 'cap' | 'window'; rises: Record<string, number> };
+
+// One step: counters read before it (`read` + the conds' own), the step, then its wait: fixed waitS, or waitUntil (see top)
+export async function runStep(s: LoopStep, io: StepIO, read: string[] = []): Promise<StepDone> {
+  const conds = condsOf(s.waitUntil, /\b(on|off) #\d+/.exec(s.note ?? '')?.[1]);
+  const names = [...new Set([...read, ...conds.flatMap(c => 'counter' in c ? [...[c.counter].flat(), ...(c.of ? [c.of] : [])] : [])])];
+  const patches = async (): Promise<Record<string, number>> => {
+    const res = (await io.ag('patches'))?.result ?? {};
+    return Object.fromEntries(names.map(n => {
+      if (typeof res[n] !== 'number') throw new Error(`ts3fixes counter ${n} missing from the patches answer`);
+      return [n, res[n]];
+    }));
+  };
+  const before = names.length ? await patches() : {};
+  const r = await io.step(s);
+  const t0 = io.now();
+  if (s.between) await io.ag('set_speed', { speed: 'ultra' });
+  let why: StepDone['why'] = 'fixed';
+  if (!conds.length) { if (s.waitS) await io.sleep(s.waitS * 1000); }
+  else {
+    const quiet = conds.filter((c): c is { quiet: number; iterMs?: number } => 'quiet' in c);
+    const iterMs = Math.min(...quiet.map(c => c.iterMs ?? QUIET_ITER_MS)), quietMs = Math.max(0, ...quiet.map(c => c.quiet));
+    const met = new Set<WaitCond>(); // counters and tasks only rise: once met, met
+    let slowAt = t0, polled = -Infinity;
+    for (;;) {
+      if (io.halted()) { why = 'window'; break; }
+      if (io.now() - t0 >= s.maxS! * 1000) { why = 'cap'; break; }
+      if (quiet.length) { const a = io.now(), p = await io.ag('ping'); if (!p?.ok || io.now() - a >= iterMs) slowAt = io.now(); }
+      if (io.now() - polled >= POLL_MS) {
+        polled = io.now();
+        const cur = names.length ? await patches() : {}, rise = (n: string) => cur[n] - before[n];
+        for (const c of conds) {
+          if (met.has(c)) continue;
+          if ('counter' in c) {
+            const up = [c.counter].flat().reduce((a, n) => a + rise(n), 0);
+            if (up >= (c.rises ?? 1) && (!c.of || rise(c.of) > 0 && up >= rise(c.of) - (c.slack ?? 0))) met.add(c);
+          } else if ('taskDone' in c) {
+            if (!io.taskDone) throw new Error(`waitUntil {taskDone: ${c.taskDone}} needs the profiler's task records (io.taskDone), not wired here`);
+            if (await io.taskDone(c.taskDone, t0)) met.add(c);
+          }
+        }
+      }
+      const el = io.now() - t0;
+      if (conds.every(c => 'quiet' in c || met.has(c)) && (!quiet.length || io.now() - slowAt >= quietMs) && el >= (s.minS ?? 0) * 1000) { why = 'signal'; break; }
+      await io.sleep(quiet.length ? PING_GAP_MS : POLL_MS);
+    }
+  }
+  if (s.between) await io.ag('set_speed', { speed: s.between });
+  const after = names.length ? await patches() : {};
+  const secs = (io.now() - t0) / 1000;
+  if (conds.length) {
+    const n = /#(\d+)/.exec(s.note ?? '')?.[1];
+    (io.log ?? (l => console.log(`${new Date().toISOString().slice(11, 19)} ${l}`)))(
+      `${n ? `firing #${n}` : `step ${s.cmd}`} done after ${secs.toFixed(1)} s (${why === 'window' ? 'window end' : why})${s.note ? ` [${s.note}]` : ''}`);
+  }
+  return { r, secs, why, rises: Object.fromEntries(names.map(n => [n, after[n] - before[n]])) };
+}
 
 const posInt = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
 export function checkLoop(l: any): Loop {
@@ -32,6 +148,7 @@ export function checkLoop(l: any): Loop {
   for (const s of l.steps) {
     const c = s.count;
     if (c !== undefined && !(c && Object.keys(c).length === 1 && (typeof c.counter === 'string' || typeof c.result === 'string'))) throw new Error(`loop step ${s.cmd}: count must be {counter: name} or {result: field}`);
+    checkStep(s, true);
   }
   return l as Loop;
 }
@@ -46,22 +163,18 @@ export const ruleText = (u: Until) => 'perArm' in u ? `${u.perArm} events per ar
 export const stopLine = (r: LoopResult, u: Until) => {
   const head = r.why === 'rule' ? `stopped at ${r.total} events after ${(r.ms / 60000).toFixed(1)} min`
     : `loop ${r.why === 'cap' ? 'cap' : 'window end'} reached: ${r.total} events after ${(r.ms / 60000).toFixed(1)} min, rule not met`;
-  return `${head} (off ${r.events.off}, on ${r.events.on}; ${r.firings} firings, ${r.cycles} cycles; rule ${ruleText(u)})`;
+  return `${head} (off ${r.events.off}, on ${r.events.on}; ${r.firings} firings, ${r.cycles} cycles; rule ${ruleText(u)}${r.capped ? `; ${r.capped} steps capped` : ''})`;
 };
 export const STOP_LINE = /((?:stopped at \d+ events|loop (?:cap|window end) reached: \d+ events) after [\d.]+ min[^\r\n]*)/;
 
-export type LoopIO = {
-  ag: (cmd: string, args?: unknown) => Promise<any>;   // agent call (patches reads)
-  step: (s: LoopStep) => Promise<any>;                 // profile-world's step runner: logs, fail-fast on a failed non-optional step
-  sleep: (ms: number) => Promise<unknown>;
-  now: () => number;
-  halted: () => boolean;                               // window over (cap, clock guard, another stop)
-};
+// ag: agent call (patches reads, pings); step: profile-world's step runner (logs, fail-fast on a failed non-optional step);
+// halted: window over (cap, clock guard, another stop)
+export type LoopIO = StepIO;
 
 export async function runLoop(loop: Loop, capMs: number, io: LoopIO): Promise<LoopResult> {
   const t0 = io.now(), ev: Record<Arm, number> = { on: 0, off: 0 };
-  let firings = 0, cycles = 0;
-  const done = (why: LoopResult['why']): LoopResult => ({ why, events: { ...ev }, total: ev.on + ev.off, firings, cycles, ms: io.now() - t0 });
+  let firings = 0, cycles = 0, capped = 0;
+  const done = (why: LoopResult['why']): LoopResult => ({ why, events: { ...ev }, total: ev.on + ev.off, firings, cycles, ms: io.now() - t0, ...(capped && { capped }) });
   const counted = loop.steps.some(s => s.count);
   for (;;) {
     for (const arm of loop.arms) {
@@ -71,16 +184,11 @@ export async function runLoop(loop: Loop, capMs: number, io: LoopIO): Promise<Lo
       for (const s of loop.steps) {
         if (io.halted()) return done('window'); // a firing cut short still counts what it saw
         const counter = s.count && 'counter' in s.count ? s.count.counter : null;
-        const read = async () => {
-          const v = (await io.ag('patches'))?.result?.[counter!];
-          if (typeof v !== 'number') throw new Error(`loop count: ts3fixes counter ${counter} missing from the patches answer`);
-          return v;
-        };
-        const before = counter ? await read() : 0;
-        const r = await io.step({ ...s, args: subst(s.args, arm), note: `${s.note ?? s.cmd} ${arm} #${firings}` });
-        if (s.waitS) await io.sleep(s.waitS * 1000);
-        if (counter) n += Math.max(0, (await read()) - before);
-        else if (s.count && 'result' in s.count) { const v = r?.result?.[s.count.result]; n += typeof v === 'number' ? v : 0; }
+        const d = await runStep({ ...s, args: subst(s.args, arm), note: `${s.note ?? s.cmd} ${arm} #${firings}` }, io, counter ? [counter] : [])
+          .catch(e => { throw new Error(`loop ${e.message}`); });
+        if (d.why === 'cap') capped++;
+        if (counter) n += Math.max(0, d.rises[counter]);
+        else if (s.count && 'result' in s.count) { const v = d.r?.result?.[s.count.result]; n += typeof v === 'number' ? v : 0; }
       }
       ev[arm] += counted ? n : 1;
     }
@@ -144,5 +252,91 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.throws(() => checkLoop({ steps: [{ cmd: 'x', count: { counter: 1 } }], arms: ['off', 'on'], until: { events: 2 } }), /count/);
   assert.throws(() => checkLoop({ steps: steps(), arms: ['off', 'on'], until: { events: 2 }, maxMinutes: 0 }), /maxMinutes/);
   assert.deepEqual(subst({ a: '$on', b: ['$on', 'x'], c: 1 }, 'off'), { a: false, b: [false, 'x'], c: 1 });
-  console.log('repro-loop selftest: PASS');
+
+  // ---- adaptive waits: a fake game whose counters are functions of the time since the step returned and whose slow
+  // iterations hold a ping until they end (the mailbox answers once per sim tick)
+  const game = (ctr: Record<string, (s: number) => number>, slow: [number, number][] = []) => {
+    let t = 0, t0 = 0;
+    const lines: string[] = [], calls: string[] = [];
+    const io: StepIO = {
+      now: () => t, sleep: async ms => { t += ms; }, halted: () => false, log: l => lines.push(l),
+      ag: async (cmd, args) => {
+        calls.push(cmd === 'set_speed' ? `set_speed ${(args as any).speed}` : cmd);
+        if (cmd === 'ping') { const s = slow.find(([a, b]) => t - t0 >= a * 1000 && t - t0 < b * 1000); t = s ? t0 + s[1] * 1000 : t + 20; return { ok: true }; }
+        return { ok: true, result: cmd === 'patches' ? Object.fromEntries(Object.entries(ctr).map(([k, f]) => [k, f((t - t0) / 1000)])) : {} };
+      },
+      step: async () => { t0 = t; return { ok: true, result: {} }; },
+    };
+    return { io, lines, calls };
+  };
+  const fire = (x: Partial<LoopStep>): LoopStep => checkStep({ cmd: 'reflect_call', note: 'fire off #3', waitS: 23, ...x });
+  // counter: the pass ends 7 s after the call; polled once a second -> done at 7 s, logged as a signal
+  let g = game({ easpread_lots_passes: s => s >= 7 ? 1 : 0 }), d = await runStep(fire({ waitUntil: { counter: 'easpread_lots_passes' }, minS: 3, maxS: 23 }), g.io);
+  assert.deepEqual([d.why, d.secs, d.rises], ['signal', 7, { easpread_lots_passes: 1 }]);
+  assert.deepEqual(g.lines, ['firing #3 done after 7.0 s (signal) [fire off #3]']);
+  // minS floor: done at 1 s, ends at 4 s
+  g = game({ c: s => s >= 1 ? 1 : 0 }); d = await runStep(fire({ waitUntil: { counter: 'c' }, minS: 4, maxS: 23 }), g.io);
+  assert.deepEqual([d.why, d.secs], ['signal', 4]);
+  // cap: never rises -> 23 s, flagged in the line
+  g = game({ c: () => 0 }); d = await runStep(fire({ waitUntil: { counter: 'c' }, maxS: 23 }), g.io);
+  assert.deepEqual([d.why, d.secs, g.lines[0]], ['cap', 23, 'firing #3 done after 23.0 s (cap) [fire off #3]']);
+  // of + slack (sliced pass catching up): 8 queued at 1 s, one run per second from 2 s -> run 8 at 9 s; slack 1 -> 8 s
+  const q = { queued: (s: number) => s >= 1 ? 8 : 0, run: (s: number) => Math.max(0, Math.min(8, Math.floor(s) - 1)) };
+  g = game(q); d = await runStep(fire({ waitUntil: { counter: 'run', of: 'queued' }, maxS: 30 }), g.io);
+  assert.deepEqual([d.why, d.secs], ['signal', 9]);
+  g = game(q); d = await runStep(fire({ waitUntil: { counter: 'run', of: 'queued', slack: 1 }, maxS: 30 }), g.io);
+  assert.equal(d.secs, 8);
+  // nothing queued yet (rise(of) = 0) is not "caught up"
+  g = game({ queued: () => 0, run: () => 0 }); d = await runStep(fire({ waitUntil: { counter: 'run', of: 'queued' }, maxS: 5 }), g.io);
+  assert.equal(d.why, 'cap');
+  // counter list summed: passes + theirs (either path ends the ErrorTrap check)
+  g = game({ etspread_passes: () => 0, etspread_theirs: s => s >= 2 ? 1 : 0 });
+  d = await runStep(fire({ waitUntil: { counter: ['etspread_passes', 'etspread_theirs'] }, maxS: 23 }), g.io);
+  assert.deepEqual([d.why, d.secs], ['signal', 2]);
+  // quiet: slow iterations 1.0-1.4 s and 2.0-2.5 s after the call -> 3 s quiet from 2.5 s; minS 4 does not bind
+  g = game({}, [[1, 1.4], [2, 2.5]]); d = await runStep(fire({ waitUntil: { quiet: 3000 }, minS: 4, maxS: 23 }), g.io);
+  assert.equal(d.why, 'signal'); assert.ok(d.secs >= 5.5 && d.secs < 5.6, `quiet ${d.secs}`);
+  assert.ok(!g.calls.includes('patches'), 'quiet alone reads no counters');
+  // a short iteration (80 ms) under iterMs is quiet; minS then binds
+  g = game({}, [[1, 1.08]]); d = await runStep(fire({ waitUntil: { quiet: 2000 }, minS: 4, maxS: 23 }), g.io);
+  assert.ok(d.secs >= 4 && d.secs < 4.1, `iterMs ${d.secs}`);
+  // all conds: counter at 2 s, but a slow iteration at 1.5-3 s holds it to 5 s
+  g = game({ c: s => s >= 2 ? 1 : 0 }, [[1.5, 3]]); d = await runStep(fire({ waitUntil: [{ counter: 'c' }, { quiet: 2000 }], maxS: 23 }), g.io);
+  assert.ok(d.secs >= 5 && d.secs < 5.1, `all ${d.secs}`);
+  // on/off picked by the note's arm
+  const armed = { on: { counter: 'ours' }, off: { quiet: 1000 } };
+  g = game({ ours: s => s >= 6 ? 1 : 0 }); d = await runStep(fire({ note: 'fire on #2', waitUntil: armed, maxS: 23 }), g.io);
+  assert.deepEqual([d.secs, g.lines[0]], [6, 'firing #2 done after 6.0 s (signal) [fire on #2]']);
+  g = game({ ours: () => 0 }); d = await runStep(fire({ waitUntil: armed, maxS: 23 }), g.io);
+  assert.ok(d.secs >= 1 && d.secs < 1.1 && !g.calls.includes('patches'));
+  await assert.rejects(runStep({ cmd: 'x', note: 'fire', waitUntil: armed, maxS: 5 }, game({}).io), /needs an arm/);
+  // between: the wait runs at ultra, then the given speed; fixed waits keep waitS
+  g = game({}); d = await runStep({ cmd: 'strand_many', waitS: 3, between: 'normal' }, g.io);
+  assert.deepEqual([d.why, d.secs, g.calls], ['fixed', 3, ['set_speed ultra', 'set_speed normal']]);
+  // taskDone: needs the profiler's records
+  await assert.rejects(runStep(fire({ waitUntil: { taskDone: 'Ts3Fixes.EaSpreadNow' }, maxS: 5 }), game({}).io), /io.taskDone/);
+  g = game({}); g.io.taskDone = async (_n, since) => g.io.now() - since >= 3000;
+  d = await runStep(fire({ waitUntil: { taskDone: 'Ts3Fixes.EaSpreadNow' }, maxS: 23 }), g.io);
+  assert.deepEqual([d.why, d.secs], ['signal', 3]);
+  // a loop with adaptive firings: capped steps in the stop line
+  g = game({ c: () => 0 });
+  r = await runLoop(checkLoop({ steps: [{ cmd: 'fire', waitUntil: { counter: 'c' }, maxS: 2 }], arms: ['off', 'on'], until: { events: 2 } }), 60000, g.io);
+  assert.deepEqual([r.why, r.capped, g.lines], ['rule', 2, ['firing #1 done after 2.0 s (cap) [fire off #1]', 'firing #2 done after 2.0 s (cap) [fire on #2]']]);
+  assert.ok(stopLine(r, { events: 2 }).endsWith('rule 2 events; 2 steps capped)'));
+  // validation
+  assert.throws(() => checkStep({ cmd: 'x', waitUntil: { quiet: 1000 } }), /maxS/);
+  assert.throws(() => checkStep({ cmd: 'x', waitUntil: { quiet: 1000 }, maxS: 5, minS: 6 }), /minS/);
+  assert.throws(() => checkStep({ cmd: 'x', waitUntil: { counters: 'a' }, maxS: 5 }), /bad waitUntil/);
+  assert.throws(() => checkStep({ cmd: 'x', waitUntil: [], maxS: 5 }), /empty/);
+  assert.throws(() => checkStep({ cmd: 'x', note: 'fire', waitUntil: armed, maxS: 5 }), /arm in the note/);
+  assert.throws(() => checkStep({ cmd: 'x', waitS: 1, waitUntil: { quiet: 1 }, maxS: 5, between: 'ultra' }), /between/);
+  // every waitUntil in repros.json is well formed (plain steps and loop bodies)
+  const { readFileSync } = await import('node:fs');
+  const repros = JSON.parse(readFileSync(new URL('./repros.json', import.meta.url), 'utf8')) as any[];
+  let adaptive = 0;
+  for (const e of repros) {
+    for (const s of e.steps ?? []) if (s.waitUntil) { checkStep(s); adaptive++; }
+    if (e.loop) { checkLoop(e.loop); adaptive += e.loop.steps.filter((s: any) => s.waitUntil).length; }
+  }
+  console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid)`);
 }
