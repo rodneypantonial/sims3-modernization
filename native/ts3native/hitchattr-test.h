@@ -6,7 +6,7 @@ static void TestHitchAttr() {
                   sizeof(Ts3nCounters) == 3647 * 4, "counters v66 layout after v65 (docs/registry.md)");
     static_assert(offsetof(HaFrame, us) == 0x08 && offsetof(HaFrame, n) == 0x18 && offsetof(HaFrame, maxKey) == 0x20 &&
                   sizeof(HaFrame) == 0x24, "ts3native_hitchattr layout (stutter-profile.js HA_*)");
-    assert(k.version == 89 && ts3native_hitchattr.version == 1);
+    assert(k.version == 90 && ts3native_hitchattr.version == 1);
     HaFrame& f = ts3native_hitchattr;
     const DWORD ownerSave = g_async.owner;
     const LONG enSave = f.enabled;

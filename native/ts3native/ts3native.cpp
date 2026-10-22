@@ -1426,8 +1426,28 @@ struct Ts3nCounters {
     LONG cmMaxRepeats;               // +0x38D4, most repeats in one plan
     LONG cmHist[8];                  // +0x38D8, plans by repeats: 0, 1, 2-3, 4-7, 8-15, 16-31, 32-63, 64+
     LONG cmFull;                     // +0x38F8, legs past the 256-key list of a plan (not learned)
+    // v90 (docs/150 §13, replandedupe.cpp; built at 0x38FC right after v89, moves after v88 at its merge): [RouteAsync]
+    // ReplanDedupe, repeated Replan / ReplanFromPosition calls ([0] Replan, [1] ReplanFromPosition) and the failed-repeat cut
+    LONG rdMode;                     // +0x38FC, switch (--ab replandedupe): 1 = serve a failed repeat within 500 ms, 0 = observe
+    LONG rdReady;                    // +0x3900, bit 0 Replan, 1 ReplanFromPosition covered, 2 world version seen, 3 own detour
+    LONG rdCalls[2];                 // +0x3904, IC calls (served ones included)
+    LONG rdUs[2];                    // +0x390C, their planned time (served ones excluded; shortcut: us, wraps after 35 min)
+    LONG rdNoKey;                    // +0x3914, calls without a key (no route, no follower, follower position failed, fault)
+    LONG rdFails[2];                 // +0x3918, planned calls whose result type is not 1 Succeeded
+    LONG rdRepN[3][3];               // +0x3920, repeats (same follower, IC, goal, start within 10 cm) by time since the previous
+                                     //   plan's end [<= 250, <= 500, <= 1000 ms, cumulative] x [failure with the same answer,
+                                     //   success with the same answer, another answer]
+    LONG rdRepUs[3][3];              // +0x3944, their planned time
+    LONG rdInval[4];                 // +0x3968, failed repeats within 500 ms not eligible: 0 route state changed, 1 footprint writes
+                                     //   with BlockedByPeople / BlockedByDynamicFootprints, 2 other routing writes, 3 other (no
+                                     //   world version, world changed or not quiet, result 18, P4)
+    LONG rdWould[2];                 // +0x3978, eligible repeats that were planned (rdMode 0) [nothing changed, footprints only]
+    LONG rdWouldSame[2];             // +0x3980, of those: the plan gave the cached answer (the live equivalence check)
+    LONG rdWouldDiff[2];             // +0x3988, of those: another answer (must stay 0 for [0])
+    LONG rdServed;                   // +0x3990, failed repeats answered from the cache (rdMode 1)
+    LONG rdServedUs;                 // +0x3994, the cached plans' time (the time a served call would have planned, estimate)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {90,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1862,10 +1882,17 @@ static IcPlanFn g_icPlanOrig;
 // IC_Route_ReplanFromPosition 0x765550 add the start point as three floats by value ([ebp+0x10..0x18]) [verified disassembly]
 typedef u8*(__cdecl* IcPointFn)(u8* out, DWORD handle, float x, float y, float z);
 static void* g_arOrig[4];  // [kind]: the trampolines of the three collect detours ([0] unused: g_icPlanOrig)
-static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
+static u8* CallIcRaw(int kind, u8* out, DWORD handle, const float* pt) {
     if (!kind) return g_icPlanOrig(out, handle);
     if (kind == 1) return ((IcPlanFn)g_arOrig[1])(out, handle);
     return ((IcPointFn)g_arOrig[kind])(out, handle, pt[0], pt[1], pt[2]);
+}
+// [RouteAsync] ReplanDedupe (replandedupe.cpp, docs/150 §13): Replan / ReplanFromPosition through its repeat check
+static volatile LONG g_rdOn;
+static u8* RdRun(int kind, u8* out, DWORD handle, const float* pt, u8* (*inner)(int, u8*, DWORD, const float*));
+static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
+    if (g_rdOn && (kind == 1 || kind == 3)) return RdRun(kind, out, handle, pt, CallIcRaw);
+    return CallIcRaw(kind, out, handle, pt);
 }
 static void WaitAsyncDone();
 // P5c (p5c.cpp, [RouteSnap] FreeLock=1, docs/94 §22.11): the sim may own the job's +0x918 inside a window; it never waits for
@@ -3139,6 +3166,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "tailunlock.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
+#include "replandedupe.cpp"
 #include "optsinit.cpp"
 #include "hitchattr.cpp"
 #include "unseen.cpp"
@@ -3219,6 +3247,7 @@ static void Run(HMODULE self) {
         InstallLocoWindow(ini);
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallP10(ini);
+        InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)

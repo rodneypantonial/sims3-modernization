@@ -1403,6 +1403,12 @@ rpc.exports = {
       // cmLegs_/cmRepeats_<i> 0 InRoomPlan, 1 InRoomPlanToPoint; cmHist_<i> plans by repeats 0, 1, 2-3, 4-7, ..., 64+
       if (c.readS32() >= 89) f.push('cmReady', 'cmSkipped', 'cmPlans', ...n('cmLegs', 2), ...n('cmRepeats', 2), 'cmCellUs',
         'cmHitCellUs', 'cmHitCellN', 'cmMaxRepeats', ...n('cmHist', 8), 'cmFull');
+      // v90 (docs/150 §13): [RouteAsync] ReplanDedupe; arrays [0] Replan, [1] ReplanFromPosition; rdRepN/rdRepUs_<w>_<c>: w band
+      // <=250/500/1000 ms, c 0 failure same answer, 1 success same answer, 2 other answer; rdInval_<i> 0 route state, 1 footprints
+      // (BlockedByPeople), 2 routing writes, 3 other; rdWould*_<i> 0 nothing changed, 1 footprints only. Built after v89 without v88
+      if (c.readS32() >= 90) f.push('rdMode', 'rdReady', ...n('rdCalls', 2), ...n('rdUs', 2), 'rdNoKey', ...n('rdFails', 2),
+        ...n('rdRepN', 9, 3), ...n('rdRepUs', 9, 3), ...n('rdInval', 4), ...n('rdWould', 2), ...n('rdWouldSame', 2), ...n('rdWouldDiff', 2),
+        'rdServed', 'rdServedUs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
