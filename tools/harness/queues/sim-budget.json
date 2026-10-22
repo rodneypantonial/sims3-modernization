@@ -1,0 +1,65 @@
+{
+  "note": "Sim-thread budget per world (docs/160): where each sim-thread ms/s goes, 10 min per world, release defaults, no A/B. ~12 min per job, ~36 min. Report: tools/harness/sim-budget-report.ts.",
+  "jobs": [
+    {
+      "id": "bp-sim-budget",
+      "note": "Sim-thread budget (docs/160), Bridgeport, release defaults on asi.0325 + [HitchAttr] (observe only, per-second and per-frame +0x918 / job waits). 10 min seeded profile with the stutter profiler and both stack samplers (managed minutes 1-4, native 5-8): no --ab, no repro. Read: node tools/harness/sim-budget-report.ts (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, report sum = 1000 ms/s, managed and simstack samples > 0, /native waits by key present. Timing only on a clean night (noisy-machine rule).",
+      "asi": "game-copy/ts3native.asi.0325",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 84,
+      "ini": {
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    },
+    {
+      "id": "ip-sim-budget",
+      "note": "Sim-thread budget (docs/160), Isla Paradiso, release defaults on asi.0325 + [HitchAttr] (observe only, per-second and per-frame +0x918 / job waits). 10 min seeded profile with the stutter profiler and both stack samplers (managed minutes 1-4, native 5-8): no --ab, no repro. Read: node tools/harness/sim-budget-report.ts (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, report sum = 1000 ms/s, managed and simstack samples > 0, /native waits by key present. Timing only on a clean night (noisy-machine rule).",
+      "asi": "game-copy/ts3native.asi.0325",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 84,
+      "ini": {
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    },
+    {
+      "id": "sv-sim-budget",
+      "note": "Sim-thread budget (docs/160), Sunset Valley, release defaults on asi.0325 + [HitchAttr] (observe only, per-second and per-frame +0x918 / job waits). 10 min seeded profile with the stutter profiler and both stack samplers (managed minutes 1-4, native 5-8): no --ab, no repro. Read: node tools/harness/sim-budget-report.ts (TS3_REPO=<main checkout> from a worktree). Pass: no crash, 0 watchdog lines, report sum = 1000 ms/s, managed and simstack samples > 0, /native waits by key present. Timing only on a clean night (noisy-machine rule).",
+      "asi": "game-copy/ts3native.asi.0325",
+      "save": "Baseline-SV-Spring",
+      "minCounters": 84,
+      "ini": {
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    }
+  ]
+}
