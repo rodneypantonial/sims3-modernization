@@ -2,7 +2,11 @@
 //   node tools/harness/hitch-ab.ts <tag or tag prefix> [...]           per arm: iterations, p99, p99.9, max, counts >= 100/300/500/1000/2000 ms
 //   node tools/harness/hitch-ab.ts --causes [--wh worst-hitches.json] [--arms off,all] <tag or prefix> [...]   cause ranking of >= 300 / >= 1000 ms
 //   node tools/harness/hitch-ab.ts --pool <label> [--wh worst-hitches.json] [--arms off,all] <tag or prefix> [...]   one row: those arms of every run pooled
+//   node tools/harness/hitch-ab.ts --scenario <tag or prefix> [...]   harness-triggered windows as the scenario's own cost, per step (docs/168 §3)
+//   node tools/harness/hitch-ab.ts --power [--reduction 0.3] [--arm-min 3.5]   runs needed to see a reduction, from the docs/161 baseline rates
 //   node tools/harness/hitch-ab.ts --self-check
+// Pairs and pools also print 95% confidence intervals (exact Poisson per arm, exact conditional on/off ratio, docs/168 §1) for
+// iterations >= 300/500/1000/2000 ms and visible freezes (<tag>-<secs>-freezes.jsonl, real publish gaps as in freeze-report.ts).
 // Inputs: probe-out/profile/<tag>-<secs>-hitches.jsonl (one line per Simulate iteration >= HITCH_MS) and -seconds.csv (iters per
 // second: the total count, so p99 is over every iteration, not only the slow ones), <tag>-ab.json (--ab slices), and for --causes
 // probe-out/queue/<tag>-HHMM-ts3native.log ('sync plan N ms, IC X, reason R' lines, no time stamp: matched to a hitch by duration)
@@ -16,7 +20,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keyName } from './hitch-attr-report.ts';
-import { baseWins, exclAdd, exclTable, exclusion, runContext, type ExclRow, type RunCtx } from './worst-hitches.ts';
+import { baseWins, exclAdd, exclTable, exclusion, runContext, STEP_POST_MS, type ExclRow, type RunCtx } from './worst-hitches.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
@@ -27,7 +31,8 @@ const SKIP_S = 60, SETTLE_S = 15;
 type H = Record<string, any> & { t: number; wallMs: number };
 type Row = Record<string, number>;
 type Slice = { from: number; on: boolean };
-export type Arm = { iters: number; secs: number; hitches: H[]; excl: Map<string, ExclRow> }; // hitches = real ones only
+export type Arm = { iters: number; secs: number; hitches: H[]; excl: Map<string, ExclRow>; freezes?: number[] }; // hitches, freezes = real ones only
+type Fz = { t0: number; t1: number; gapMs: number; iters: number };
 type Pct = { ms: number; bounded: boolean };
 
 // arm of each seconds row (row i ~ second i of the run); without slices every row is 'all' (the first minute goes out as an
@@ -45,7 +50,7 @@ export function rowArms(n: number, slices?: Slice[]): (string | null)[] {
 // a hitch belongs to the first row whose t (QPC ms, end of that second) is >= its own t. Real vs excluded (worst-hitches.ts
 // exclusion, docs/161 §6): a row inside an excluded window leaves the arm (its seconds counted by reason); a hitch is excluded
 // by its own window or its row's; an excluded hitch in a kept row also leaves the iteration count, so p99 is over real ones
-export function splitRun(rows: Row[], hitches: H[], slices?: Slice[], ctx: Pick<RunCtx, 'wins' | 'foreground'> = { wins: baseWins(rows), foreground: false }): Record<string, Arm> {
+export function splitRun(rows: Row[], hitches: H[], slices?: Slice[], ctx: Pick<RunCtx, 'wins' | 'foreground'> = { wins: baseWins(rows), foreground: false }, freezes: Fz[] = []): Record<string, Arm> {
   const arms = rowArms(rows.length, slices), out: Record<string, Arm> = {};
   const rowWhy = rows.map((r, i) => exclusion({ a: i ? rows[i - 1].t : r.t - 1000, b: r.t }, ctx)?.why ?? null);
   rows.forEach((r, i) => {
@@ -61,6 +66,13 @@ export function splitRun(rows: Row[], hitches: H[], slices?: Slice[], ctx: Pick<
     if (!why) { x.hitches.push(h); continue; }
     exclAdd(x.excl, why, h.wallMs);
     if (!rowWhy[i]) x.iters--;
+  }
+  // publish gaps (visible freezes) as freeze-report.ts: real unless exclusion() with the longest iteration inside, or its row, says not
+  if (freezes.length) for (const x of Object.values(out)) x.freezes = [];
+  for (const f of freezes) {
+    const j = rows.findIndex(r => r.t >= f.t1), a = j < 0 ? null : arms[j], x = a ? out[a] : undefined; if (!x || rowWhy[j]) continue;
+    const longest = Math.max(0, ...hitches.filter(h => h.t - h.wallMs < f.t1 && h.t > f.t0).map(h => h.wallMs));
+    if (!exclusion({ a: f.t0, b: f.t1, gap: { longestIterMs: longest, iters: f.iters } }, ctx)) x.freezes!.push(f.gapMs);
   }
   return out;
 }
@@ -85,8 +97,9 @@ export function loadRun(tag: string) {
   const rows = csvRows(readFileSync(join(PROFILE, hf.replace('-hitches.jsonl', '-seconds.csv')), 'utf8')), hitches: H[] = jsonl(join(PROFILE, hf));
   const abf = join(PROFILE, `${tag}-ab.json`), slices = existsSync(abf) ? JSON.parse(readFileSync(abf, 'utf8')).slices as Slice[] : undefined;
   const secs = Number(/-(\d+)-hitches/.exec(hf)![1]), ctx = runContext(tag, rows, secs);
+  const freezes: Fz[] = jsonl(join(PROFILE, hf.replace('-hitches.jsonl', '-freezes.jsonl'))); // none before docs/162: arms get no freezes
   // invalid: profiler cut short, noisy machine, crash (worst-hitches.ts runInvalid): shown, left out of pairs and pools
-  return { tag, secs, rows, hitches, slices, ctx, arms: splitRun(rows, hitches, slices, ctx), invalid: ctx.invalid };
+  return { tag, secs, rows, hitches, freezes, slices, ctx, arms: splitRun(rows, hitches, slices, ctx, freezes), invalid: ctx.invalid };
 }
 
 // tags given as full tags or prefixes of profile tags
@@ -97,9 +110,9 @@ export function expandTags(args: string[]) {
 
 const f0 = (x: number) => x.toFixed(0), f1 = (x: number) => x.toFixed(1);
 const pc = (p: Pct) => p.bounded ? `<${HITCH_MS}` : f0(p.ms);
-const HEAD = `| Run | Arm | iters | min | p99 ms | p99.9 ms | max ms | ${THRESH.map(t => `>=${t}`).join(' | ')} | per 10 min ${THRESH.join('/')} | excluded n (>= 300) |\n|${'---|'.repeat(9 + THRESH.length)}`;
+const HEAD = `| Run | Arm | iters | min | it/s | p99 ms | p99.9 ms | max ms | ${THRESH.map(t => `>=${t}`).join(' | ')} | per 10 min ${THRESH.join('/')} | excluded n (>= 300) |\n|${'---|'.repeat(10 + THRESH.length)}`;
 const exN = (a: Arm) => { let n = 0, n3 = 0; for (const r of a.excl.values()) { n += r.n; n3 += r.n300; } return `${n} (${n3})`; };
-const line = (name: string, arm: string, s: Stats, a: Arm) => `| ${name} | ${arm} | ${s.iters} | ${f1(s.mins)} | ${pc(s.p99)} | ${pc(s.p999)} | ${f0(s.max)} | ${s.counts.join(' | ')} | ${s.per10.map(f1).join('/')} | ${exN(a)} |`;
+const line = (name: string, arm: string, s: Stats, a: Arm) => `| ${name} | ${arm} | ${s.iters} | ${f1(s.mins)} | ${f1(s.mins ? s.iters / (s.mins * 60) : 0)} | ${pc(s.p99)} | ${pc(s.p999)} | ${f0(s.max)} | ${s.counts.join(' | ')} | ${s.per10.map(f1).join('/')} | ${exN(a)} |`;
 export const mergeExcl = (arms: Arm[]) => {
   const t = new Map<string, ExclRow>();
   for (const a of arms) for (const [k, r] of a.excl) { const x = t.get(k) ?? { n: 0, ms: 0, n300: 0, n1000: 0, max: 0, secs: 0 }; t.set(k, { n: x.n + r.n, ms: x.ms + r.ms, n300: x.n300 + r.n300, n1000: x.n1000 + r.n1000, max: Math.max(x.max, r.max), secs: x.secs + r.secs }); }
@@ -115,24 +128,105 @@ function meanStats(xs: Stats[]) {
 const mp = (p: Pct) => `${p.bounded ? '<=' : ''}${f0(p.ms)}`;
 const delta = (on: number, off: number) => `${on - off >= 0 ? '+' : ''}${f1(on - off)}${off ? ` (${on - off >= 0 ? '+' : ''}${f0(100 * (on - off) / off)}%)` : ''}`;
 
+// ---- confidence (docs/168 §1). Iterations >= T ms and freezes >= T ms are counted as Poisson events over real minutes: exact
+// (Garwood) interval per arm, exact conditional (Clopper-Pearson) interval for the on/off rate ratio, Wald interval for the
+// difference. [inferred] slow iterations cluster (one stall re-plans several Sims), so the true spread is wider: the both-orders
+// pair agreeing is the check. Verdict rule: fewer than MIN_EVENTS events in both arms together = 'not enough events'.
+export const MIN_EVENTS = 10, CI_THRESH = [300, 500, 1000, 2000];
+const Z95 = 1.959964, Z80 = 0.841621;
+// root of a decreasing f on [lo, hi]
+const root = (f: (x: number) => number, lo: number, hi: number) => { for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } return (lo + hi) / 2; };
+const sumExp = (ls: number[]) => { const m = Math.max(...ls); return Math.exp(m) * ls.reduce((s, x) => s + Math.exp(x - m), 0); };
+export function poisCdf(k: number, mu: number) {
+  if (k < 0) return 0; if (mu <= 0) return 1;
+  const ls = [-mu]; for (let i = 1; i <= k; i++) ls.push(ls[i - 1] + Math.log(mu / i));
+  return Math.min(1, sumExp(ls));
+}
+export function binomCdf(k: number, n: number, p: number) {
+  if (k < 0) return 0; if (k >= n) return 1;
+  const ls = [n * Math.log1p(-p)]; for (let i = 1; i <= k; i++) ls.push(ls[i - 1] + Math.log((n - i + 1) / i) + Math.log(p / (1 - p)));
+  return Math.min(1, sumExp(ls));
+}
+export function poisCI(k: number): [number, number] {
+  const hi = k + 10 * Math.sqrt(k) + 10;
+  return [k ? root(mu => poisCdf(k - 1, mu) - 0.975, 0, hi) : 0, root(mu => poisCdf(k, mu) - 0.025, 0, hi)];
+}
+export function cpCI(k: number, n: number): [number, number] {
+  if (!n) return [0, 1];
+  return [k ? root(p => binomCdf(k - 1, n, p) - 0.975, 0, 1) : 0, k < n ? root(p => binomCdf(k, n, p) - 0.025, 0, 1) : 1];
+}
+type Ev = { k: number; mins: number };
+// rates per `per` minutes (10 = docs/161's unit, 60 = per hour)
+export function rateCI(e: Ev, per = 10) { const [lo, hi] = poisCI(e.k), s = e.mins ? per / e.mins : NaN; return { est: e.k * s, lo: lo * s, hi: hi * s }; }
+export function rateCompare(on: Ev, off: Ev, per = 10) {
+  const n = on.k + off.k, r1 = on.k / on.mins, r0 = off.k / off.mins, se = Math.sqrt(on.k / on.mins ** 2 + off.k / off.mins ** 2);
+  const odds = (p: number) => p >= 1 ? Infinity : p / (1 - p) * off.mins / on.mins, [pl, ph] = cpCI(on.k, n);
+  const ratio = { est: r0 ? r1 / r0 : n ? Infinity : NaN, lo: odds(pl), hi: odds(ph) };
+  const verdict = n < MIN_EVENTS ? `not enough events (${n} < ${MIN_EVENTS})` : ratio.hi < 1 ? 'fewer with on' : ratio.lo > 1 ? 'more with on' : 'no clear difference';
+  return { n, diff: { est: (r1 - r0) * per, lo: (r1 - r0 - Z95 * se) * per, hi: (r1 - r0 + Z95 * se) * per }, ratio, verdict };
+}
+// runs to see a given reduction at two-sided 5% with 80% power (normal approximation on the log rate ratio; always well above
+// MIN_EVENTS expected events); armMin = real minutes per arm per run (a 10 min --ab run, slice 2: 2 slices x (2 min - 15 s) = 3.5)
+export function runsNeeded(per10: number, reduction: number, armMin: number) {
+  if (!(per10 > 0) || !(reduction > 0 && reduction < 1)) return null;
+  const l0 = per10 / 10, l1 = l0 * (1 - reduction);
+  const mins = (Z95 + Z80) ** 2 * (1 / l1 + 1 / l0) / Math.log(1 - reduction) ** 2;
+  return { minsPerArm: mins, runs: Math.ceil(mins / armMin) };
+}
+// docs/161 §2 real-only baseline, per 10 min at >= 100/300/500/1000/2000 ms (2026-10-22)
+export const BASELINE: [string, number[]][] = [['BP play', [182.2, 5.4, 0.4, 0.4, 0]], ['BP crowd/route-bits', [99.5, 2.8, 0, 0, 0]],
+  ['IP play', [529.9, 20.1, 2.8, 0.5, 0]], ['SV play', [86.6, 1.9, 0.9, 0, 0]], ['SV crowd/route-bits', [83.5, 9.0, 2.6, 2.6, 1.3]]];
+export function powerReport(reduction = 0.3, armMin = 3.5) {
+  const L = [`Runs needed to see a ${f0(100 * reduction)}% reduction (two-sided 5%, power 80%), ${armMin} real min per arm per run; a both-orders pair = 2 runs`,
+    '', `| World / set | ${THRESH.map(t => `>= ${t} ms: per 10 min -> runs`).join(' | ')} |`, `|${'---|'.repeat(1 + THRESH.length)}`];
+  for (const [name, r] of BASELINE) L.push(`| ${name} | ${r.map(x => { const n = runsNeeded(x, reduction, armMin); return n ? `${x} -> ${n.runs}` : `${x} -> no events`; }).join(' | ')} |`);
+  return L.join('\n');
+}
+const evOf = (arms: Arm[], src: 'hitches' | 'freezes', t: number): Ev => ({
+  k: arms.reduce((s, a) => s + (src === 'hitches' ? a.hitches.filter(h => h.wallMs >= t).length : (a.freezes ?? []).filter(g => g >= t).length), 0),
+  mins: arms.reduce((s, a) => s + a.secs / 60, 0) });
+const ci = (x: { est: number; lo: number; hi: number }) => `${f1(x.est)} [${f1(x.lo)}, ${f1(x.hi)}]`;
+const cr = (x: { est: number; lo: number; hi: number }) => `${x.est.toFixed(2)} [${x.lo.toFixed(2)}, ${Number.isFinite(x.hi) ? x.hi.toFixed(2) : 'inf'}]`;
+const srcs = (arms: Arm[]) => arms.every(a => a.freezes) ? ['hitches', 'freezes'] as const : ['hitches'] as const;
+export const CI_HEAD = `| Pair | events | >= ms | off: n, per 10 min [95% CI] | on: n, per 10 min [95% CI] | on - off per 10 min [95% CI] | on / off [95% CI] | verdict |\n|---|---|---|---|---|---|---|---|`;
+export function ciPairRows(title: string, on: Arm[], off: Arm[]) {
+  return srcs([...on, ...off]).flatMap(src => CI_THRESH.map(t => {
+    const a = evOf(on, src, t), b = evOf(off, src, t), c = rateCompare(a, b);
+    return `| ${title} | ${src === 'hitches' ? 'iterations' : 'freezes'} | ${t} | ${b.k}, ${ci(rateCI(b))} | ${a.k}, ${ci(rateCI(a))} | ${c.n ? ci(c.diff) : '-'} | ${c.n ? cr(c.ratio) : '-'} | ${c.verdict} |`;
+  }));
+}
+export function ciPoolRows(arms: Arm[]) {
+  return [`| events | >= ms | n | per hour [95% CI] | per 10 min [95% CI] |`, '|---|---|---|---|---|', ...srcs(arms).flatMap(src => CI_THRESH.map(t => {
+    const e = evOf(arms, src, t);
+    return `| ${src === 'hitches' ? 'iterations' : 'visible freezes'} | ${t} | ${e.k} | ${ci(rateCI(e, 60))} | ${ci(rateCI(e))} |`;
+  }))].join('\n');
+}
+
 export function hitchReport(args: string[]): string {
   const loaded = expandTags(args).map(loadRun), bad = loaded.filter(r => r.invalid).map(r => `${r.tag} (${r.invalid})`);
   const runs = new Map(loaded.filter(r => !r.invalid).map(r => [r.tag, r])), tags = [...runs.keys()];
   const out = [HEAD], shown: Arm[] = [];
   for (const r of loaded) for (const a of ['all', 'off', 'on']) if (r.arms[a]) { out.push(line(r.invalid ? `${r.tag} (INVALID)` : r.tag, a, armStats(r.arms[a]), r.arms[a])); if (!r.invalid) shown.push(r.arms[a]); }
-  const pairs: string[] = [];
-  const pair = (title: string, on: Stats[], off: Stats[]) => {
-    const a = meanStats(on), b = meanStats(off);
+  const pairs: string[] = [], cis: string[] = [], twoLoads: [string, Arm, Arm][] = [];
+  const pair = (title: string, onA: Arm[], offA: Arm[]) => {
+    const a = meanStats(onA.map(armStats)), b = meanStats(offA.map(armStats));
     pairs.push(`| ${title} | ${mp(b.p99)} / ${mp(a.p99)} | ${mp(b.p999)} / ${mp(a.p999)} | ${f0(b.max)} / ${f0(a.max)} (${delta(a.max, b.max)}) | ${THRESH.map((_, i) => `${f1(b.per10[i])} / ${f1(a.per10[i])} (${delta(a.per10[i], b.per10[i])})`).join(' | ')} |`);
+    cis.push(...ciPairRows(title, onA, offA)); // counts and minutes pooled over the pair's runs
   };
   for (const t of tags) {
     const m = /^(.*)-offfirst$/.exec(t), on1 = m && runs.get(`${m[1]}-onfirst`), off1 = runs.get(t)!;
     if (m && on1 && off1.arms.on && off1.arms.off && on1.arms.on && on1.arms.off)
-      pair(`${m[1]} (both orders, pair mean)`, [off1.arms.on, on1.arms.on].map(armStats), [off1.arms.off, on1.arms.off].map(armStats));
+      pair(`${m[1]} (both orders, pair mean)`, [off1.arms.on, on1.arms.on], [off1.arms.off, on1.arms.off]);
     const n = /^(.*)-off(-\d+)?$/.exec(t), onT = n && runs.get(`${n[1]}-on${n[2] ?? ''}`);
-    if (n && onT && off1.arms.all && onT.arms.all) pair(`${n[1]}${n[2] ?? ''} (two loads)`, [armStats(onT.arms.all)], [armStats(off1.arms.all)]);
+    if (n && onT && off1.arms.all && onT.arms.all) { pair(`${n[1]}${n[2] ?? ''} (two loads)`, [onT.arms.all], [off1.arms.all]); twoLoads.push([n[1], onT.arms.all, off1.arms.all]); }
   }
-  if (pairs.length) out.push('', `| Pair | p99 off / on | p99.9 off / on | max off / on | ${THRESH.map(t => `>=${t} per 10 min off / on`).join(' | ')} |\n|${'---|'.repeat(4 + THRESH.length)}`, ...pairs);
+  // two-load pairs of one base (-off-1/-on-1, -off-2/-on-2: both orders when the queue alternates them) also pooled
+  for (const base of new Set(twoLoads.map(x => x[0]))) {
+    const xs = twoLoads.filter(x => x[0] === base);
+    if (xs.length > 1) pair(`${base} (${xs.length} two-load pairs, pooled)`, xs.map(x => x[1]), xs.map(x => x[2]));
+  }
+  if (pairs.length) out.push('', `| Pair | p99 off / on | p99.9 off / on | max off / on | ${THRESH.map(t => `>=${t} per 10 min off / on`).join(' | ')} |\n|${'---|'.repeat(4 + THRESH.length)}`, ...pairs,
+    '', `Confidence (docs/168 §1: exact Poisson per arm, exact conditional on/off ratio, Wald difference; fewer than ${MIN_EVENTS} events in both arms = not enough events)`, '', CI_HEAD, ...cis);
   out.push('', exclTable(mergeExcl(shown)));
   if (bad.length) out.push('', `invalid runs (shown, left out of pairs and of the excluded table): ${bad.join(', ')}`);
   out.push('', `p99 / p99.9 over every iteration (seconds.csv iters); '<${HITCH_MS}' = that rank lies below the profiler's ${HITCH_MS} ms hitch threshold, so only bounded.`);
@@ -151,9 +245,29 @@ export function loadWh(whFile?: string) {
 // real-only: excluded points (exclusion()) and invalid runs out; returns the row, then its excluded table and the invalid runs
 export function poolReport(label: string, args: string[], armsWanted: string[]): string {
   const all = expandTags(args).map(loadRun), runs = all.filter(r => !r.invalid), pool: Arm = { iters: 0, secs: 0, hitches: [], excl: new Map() };
-  for (const r of runs) for (const a of armsWanted) { const x = r.arms[a]; if (x) { pool.iters += x.iters; pool.secs += x.secs; pool.hitches.push(...x.hitches); pool.excl = mergeExcl([pool, x]); } }
+  const used: Arm[] = [];
+  for (const r of runs) for (const a of armsWanted) { const x = r.arms[a]; if (x) { used.push(x); pool.iters += x.iters; pool.secs += x.secs; pool.hitches.push(...x.hitches); pool.excl = mergeExcl([pool, x]); } }
   const bad = all.filter(r => r.invalid).map(r => `${r.tag} (${r.invalid})`);
-  return `${line(`${label} (${runs.length} runs)`, armsWanted.join(','), armStats(pool), pool)}\n\n${exclTable(pool.excl)}\n\ninvalid runs left out (${bad.length}): ${bad.join(', ') || 'none'}`;
+  return `${line(`${label} (${runs.length} runs)`, armsWanted.join(','), armStats(pool), pool)}\n\n${used.length ? ciPoolRows(used) : ''}\n\n${exclTable(pool.excl)}\n\ninvalid runs left out (${bad.length}): ${bad.join(', ') || 'none'}`;
+}
+
+// ---- scenarios (docs/168 §3): what the real-only tables leave out on purpose. Iterations and publish gaps inside the run's
+// repro-triggered windows (each labelled by its step's agent command), plus 0-step iterations >= 1 s, are the scenario's own cost;
+// the load minute stays out (a step's window that ends inside it is the lead-in, not the scenario)
+type ScenRun = { tag: string; rows: Row[]; hitches: H[]; freezes: Fz[]; ctx: Pick<RunCtx, 'wins'>; arms: Record<string, Arm>; invalid: string | null };
+export function scenarioRows(r: ScenRun) {
+  const first = r.rows[Math.min(59, r.rows.length - 1)]?.t ?? 0, wins = r.ctx.wins.filter(w => w.why === 'repro-triggered');
+  const label = (a: number, b: number, wallMs = 0, steps?: number) => b <= first ? null : wins.find(w => w.a < b && w.b > a)?.what ?? (steps === 0 && wallMs >= 1000 ? 'save/load (0-step >= 1 s)' : null);
+  const by = new Map<string, { it: number[]; fz: number[] }>(), at = (k: string) => by.get(k) ?? by.set(k, { it: [], fz: [] }).get(k)!;
+  for (const h of r.hitches) { const k = label(h.t - h.wallMs, h.t, h.wallMs, h.steps); if (k) at(k).it.push(h.wallMs); }
+  for (const f of r.freezes) { const k = label(f.t0, f.t1); if (k) at(k).fz.push(f.gapMs); }
+  const nat = r.arms.all ? armStats(r.arms.all) : null, c = (xs: number[], t: number) => xs.filter(x => x >= t).length;
+  return [...by].map(([k, v]) => `| ${r.invalid ? `${r.tag} (INVALID)` : r.tag} | ${k} | ${wins.filter(w => w.what === k && w.b > first).length} | ${c(v.it, 100)} | ${c(v.it, 300)} | ${c(v.it, 1000)} | ${f0(Math.max(0, ...v.it))} | ${f0(v.it.reduce((s, x) => s + x, 0))} | ${c(v.fz, 300)} | ${c(v.fz, 1000)} | ${f0(Math.max(0, ...v.fz))} | ${nat ? f1(nat.per10[1]) : '-'} |`);
+}
+export function scenarioReport(args: string[]) {
+  return [`Scenario cost: harness-triggered windows (step + ${STEP_POST_MS / 1000} s after), labelled by agent command; NOT natural play (docs/168 §3)`, '',
+    '| Run | step (scenario) | windows | iterations >= 100 | >= 300 | >= 1000 | max ms | ms in windows >= 50 | freezes >= 300 | freezes >= 1000 | max gap ms | natural >= 300 per 10 min (same run) |',
+    `|${'---|'.repeat(12)}`, ...expandTags(args).map(loadRun).flatMap(scenarioRows)].join('\n');
 }
 
 // ---- causes: which work leads each >= 300 ms iteration
@@ -255,6 +369,34 @@ function selfCheck() {
   assert.equal(causeOf({ t: 0, wallMs: 600, gcMark: 500 }, null), 'GC');
   const pl = syncPlans('route async: sync plan 84 ms, IC Plan, reason Los, entry nojob\nroute async: sync plan 1313 ms, IC Plan, reason NoStart, entry nojob');
   assert.equal(matchPlan(pl, 1250)?.reason, 'NoStart'); assert.equal(matchPlan(pl, 1250), null); assert.equal(matchPlan(pl, 300), null);
+  // confidence: textbook exact intervals (Garwood k=0 -> [0, 3.689], k=10 -> [4.795, 18.39]; Clopper-Pearson 5/10 -> [0.187, 0.813])
+  const near = (x: number, y: number, tol = 0.002) => assert.ok(Math.abs(x - y) <= tol * Math.max(1, Math.abs(y)), `${x} vs ${y}`);
+  near(poisCI(0)[1], 3.689); near(poisCI(10)[0], 4.795); near(poisCI(10)[1], 18.39); near(poisCI(2000)[0], 1913.6); // large k: no overflow
+  near(cpCI(5, 10)[0], 0.187, 0.005); near(cpCI(5, 10)[1], 0.813, 0.005); assert.deepEqual(cpCI(0, 0), [0, 1]);
+  const rc = rateCI({ k: 10, mins: 100 }); near(rc.est, 1); near(rc.lo, 0.4795); near(rc.hi, 1.839);
+  // 2 vs 20 in 100 min each: ratio 0.1, upper well below 1; 3 vs 4: not enough events; 30 vs 33: no clear difference
+  const c1 = rateCompare({ k: 2, mins: 100 }, { k: 20, mins: 100 });
+  assert.equal(c1.verdict, 'fewer with on'); near(c1.ratio.est, 0.1); assert.ok(c1.ratio.hi < 0.45 && c1.ratio.lo > 0.005); near(c1.diff.est, -1.8);
+  assert.match(rateCompare({ k: 3, mins: 50 }, { k: 4, mins: 50 }).verdict, /^not enough events \(7 < 10\)/);
+  assert.equal(rateCompare({ k: 30, mins: 100 }, { k: 33, mins: 100 }).verdict, 'no clear difference');
+  assert.equal(rateCompare({ k: 40, mins: 100 }, { k: 10, mins: 100 }).verdict, 'more with on');
+  // power: BP play >= 300 ms (5.4 per 10 min) needs ~277 real min per arm for a 30% cut -> 80 runs of 3.5 min; IP (20.1) ~75 min
+  near(runsNeeded(5.4, 0.3, 3.5)!.minsPerArm, 277.5, 0.01); assert.equal(runsNeeded(5.4, 0.3, 3.5)!.runs, 80);
+  assert.equal(runsNeeded(20.1, 0.3, 3.5)!.runs, 22); assert.equal(runsNeeded(0, 0.3, 3.5), null);
+  // freezes: a 400 ms gap with a 350 ms iteration inside is real; a 200 ms gap with no iteration >= 50 ms is render-paced; one in the
+  // load minute is out
+  const fa = splitRun(rows, hs, undefined, undefined, [{ t0: 120_000, t1: 120_400, gapMs: 400, iters: 1 }, { t0: 130_000, t1: 130_200, gapMs: 200, iters: 0 }, { t0: 10_000, t1: 10_500, gapMs: 500, iters: 1 }]);
+  assert.deepEqual(fa.all.freezes, []); // no hitch in 120.0-120.4 s in hs: the 400 ms gap is render-paced too
+  const fb = splitRun(rows, [...hs, { t: 120_380, wallMs: 350 }], undefined, undefined, [{ t0: 120_000, t1: 120_400, gapMs: 400, iters: 1 }, { t0: 130_000, t1: 130_200, gapMs: 200, iters: 0 }]);
+  assert.deepEqual(fb.all.freezes, [400]); assert.equal(splitRun(rows, hs).all.freezes, undefined);
+  const pr = ciPoolRows([fb.all]); assert.match(pr, /\| visible freezes \| 300 \| 1 \|/); assert.match(pr, /\| iterations \| 1000 \| 1 \| 26\.1 \[0\.7, 145\.3\] \| 4\.3 \[/); // 1 in 138 s
+  assert.equal(ciPairRows('x', [fb.all], [fb.all]).length, 8);
+  // scenario: a build_mode window at 100-112 s takes the 2.5 s iteration and its freeze; a 0-step save; the load minute stays out
+  const sw = [...baseWins(rows), { a: 100_000, b: 112_000, why: 'repro-triggered' as const, what: 'build_mode' }, { a: 20_000, b: 30_000, why: 'repro-triggered' as const, what: 'time' }];
+  const sh = [...hs, { t: 105_000, wallMs: 2500, steps: 1 }, { t: 150_500, wallMs: 1200, steps: 0 }, { t: 25_000, wallMs: 900, steps: 1 }];
+  const sc = scenarioRows({ tag: 't', rows, hitches: sh, freezes: [{ t0: 102_400, t1: 105_100, gapMs: 2700, iters: 1 }], ctx: { wins: sw }, arms: splitRun(rows, sh, undefined, { wins: sw, foreground: false }), invalid: null });
+  // (plus the four 120 ms fixture hitches at 100.5-109.5 s)
+  assert.equal(sc.length, 2); assert.match(sc[0], /^\| t \| build_mode \| 1 \| 5 \| 1 \| 1 \| 2500 \| 2980 \| 1 \| 1 \| 2700 \|/); assert.match(sc[1], /save\/load \(0-step >= 1 s\) \| 0 \| 1 \| 1 \| 1 \| 1200 /);
   // one real result folder, when the data is here: arms add up and every recorded hitch is placed or in a dropped second
   const real = 'clean-night-0.2.0-2026-10-21-bp-fb-play-onfirst';
   if (existsSync(PROFILE) && expandTags([real]).length) {
@@ -271,6 +413,8 @@ function selfCheck() {
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), opt = (k: string) => { const i = args.indexOf(k); return i < 0 ? undefined : args.splice(i, 2)[1]; };
   if (args.includes('--self-check')) selfCheck();
+  else if (args.includes('--power')) console.log(powerReport(Number(opt('--reduction') ?? 0.3), Number(opt('--arm-min') ?? 3.5)));
+  else if (args.includes('--scenario')) { args.splice(args.indexOf('--scenario'), 1); console.log(scenarioReport(args)); }
   else if (args.includes('--causes')) {
     args.splice(args.indexOf('--causes'), 1);
     const wh = opt('--wh'), arms = (opt('--arms') ?? 'off,all').split(',');
