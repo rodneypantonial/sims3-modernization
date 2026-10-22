@@ -74,3 +74,36 @@ Leaf classification (first non-ntdll frame and the ntdll PC; ntdll offsets mappe
 ## 6. Sampler note
 
 `walk()` in `tools/probe/agent.js` follows EBP and accepts any word in a loaded module as "code", including `.rdata` (strings) and SEH handler pointers. Main-thread stacks through FPO code (our hooks, `Lock_Acquire`) lose the real caller after 2-4 frames. Reports that count "samples with a ts3native frame" overstate our share; use the leaf (PC) for cost and treat deeper frames as context. A `.text`-only filter for TS3W words would remove the string pointers.
+
+## 7. Addendum 2026-10-22: F1 built, and gap #2 (who holds the lock) as `[HitchAttr] Holders` (ts3native 0.36.25, `asi.0330`, not run)
+
+**F1** (`ts3native.cpp` `LockAcquireHook`, `routegate.cpp` `LockReleaseHook`):
+
+- `LockAcquireHook` is now a small `noinline` front: TEB thread id (`fs:[0x24]`), then `lock != g_rgLock && tid != g_async.owner && tid != g_rjpSyncTid && !(t_slHold | t_qlShared)` goes straight to `g_lockOrig`. Everything else runs the old body, now `LockAcquireFull(lock, edx, deadline, ret)`, with the hook's return address passed in, so the wait keys and `G11Touch` stay the same. The fast path skips `QlSharedTrip`, the TailUnlock/clone/borrow checks, the key's 4 TLS reads, `SypLockBegin` (`GetCurrentThreadId`), `LockAcquireAsync` (second `GetCurrentThreadId`, SEH prologue), `P5bLock` and the post-acquire `+0x918` checks. On the full path each of these either needs `+0x918`, the job owner, the sync-session thread or a QL/SlotEnabledRO hold, or ends in `g_lockOrig` unchanged, so the outcome is the same. `g_rjpSyncTid` moved from `routephases.cpp` to just before the hook because the fast path reads it. It was not in the sketch in §4, but without it `SypLockBegin` would push frames for the sync-session thread.
+- `LockReleaseHook`: `lock != g_rgLock && lock != g_async.lock` goes straight to `g_rgRelOrig`. Every later check needs one of those two locks, and the `t_snapRun` pass-through ends in the same call.
+- The watchdog's guarded `OwningThread` read moved into `LockOwnerTid` (`noinline`), so `LockAcquireAsync` has no SEH frame on the owner/`+0x918` paths either. The behaviour is unchanged.
+- Selftest `TestLockFastPath` (`lockfast-test.h`) checks the following. A non-918 lock taken by a non-owner calls the original once and touches no counter. A QL-shared hold still trips `ltQlHeldBlock`. `+0x918` still counts `rgAcquires`, sets `rgOwnerTid` and clears it. The owner takes the full path. The H6 borrow is still returned as 2 and released without the lock.
+
+**Micro-benchmark** (selftest, fake `Lock_Acquire` on a `CRITICAL_SECTION`, 10^6 pairs, best of 3; machine noisy, 3 runs each):
+
+| | hook ns/pair | original ns/pair | hook overhead |
+|---|---|---|---|
+| before F1 (master `31e01af3`) | 26.3-30.8 | 22.2-24.8 | +2.6..+8.2 (median +4.4) |
+| after F1 | 22.9-23.9 | 21.6-22.7 | +1.0..+1.6 |
+| after F1, `[HitchAttr] Holders=1` | 25.5-31.2 | same | +3..+9 |
+| 4 threads on one lock (both) | 121-184 | 112-179 | within noise (the CS contention dominates) |
+
+The hot-cache benchmark puts the old overhead at only ~4 ns per pair. The game sample share (4.9%, §3) implies far more per call: cold TLS/code lines on the main thread, and `RjpStub14` in that measurement run [inferred]. The player effect still has to come from the §5.3 rerun (clean night): ts3native PC share on the main thread <= 1%.
+
+**Gap #2: `[HitchAttr] Holders=1`** (`hitchattr.cpp`, default 0, `HoldersMinMs=20`, counters v98 `ho*` at +0x4214, export `ts3native_lockholders`):
+
+- When on, the hook calls `HoAcquire`. Every thread's outermost acquire (`r == 1`) writes `{lock, tid, return address}` into a 1024-entry direct-mapped side table. The outermost release (count at `+0x20` == 1) clears the thread's own entry before the release.
+- A sim or main thread acquire of a lock other than `+0x918` that another thread holds proceeds as follows. The holder thread comes from `CRITICAL_SECTION.OwningThread` at `+0` [inferred, as the watchdog reads it]. The holder's site comes from the table and must match both lock and tid, otherwise it is 0 (`hoNoSite`). The acquire is then timed with QPC. A wait >= MinMs writes a 32-byte record to the 64-entry ring and a ts3native.log line (the first 200, then every 100th).
+- Holder roles: sim (`0x11D8A8C`), main (`g_mainTid`), route worker, replay consumer, and other (EA job threads, loaders, audio: the tid is shown).
+- `+0x918` waits stay with `[HitchAttr]` keys. The acquire itself goes through the same `LockAcquirePlain`, so with Holders on the only change is the timing and the side table.
+- `stutter-profile.js` reads new ring records at each iteration boundary into the hitch line's `holders`: up to 5, longest first, with `who`, `ms`, `lock`, `by`, `tid`, `site`, `at`. `worst-hitches.ts cause().holder` turns the sim thread's longest wait (else the main thread's) into "sim waited N ms on lock L held by <role> <tid> from <site>" and prints it in the worst-iterations table.
+- Selftest `TestLockHolders` is a real two-thread case. A holder thread posing as the route worker takes the lock through the hook and keeps it 40 ms. The "main" thread waits 43-49 ms, and the record names the holder tid, role and site exactly. An uncontended pair sets and clears the entry with no record. A thread that is neither sim nor main writes no record.
+- Cost while on: ~3-4 ns per pair on every thread (table write and clear), plus 2 QPC reads per contended sim/main acquire. It is a probe for measurement runs, not a release setting.
+- shortcut: the holder is read once at wait start, so a lock handed through several holders during one wait names the first. A lock held since before the switch was on has no site.
+
+Checks: full selftest, `steerro-test` default + `STEERRO_PHASES` + `STEERRO_SYNCPHASES` ok, `hook-sites.ts --check` 0 missing, `check-docs-code.ts` ok, `worst-hitches.ts --self-check` and `freeze-report.ts --self-check` ok. `asi.0330` = `asi.0329` + F1 + Holders, sha256 `49e006433331ebcdd913f8486e04a46d350dd50a5456500e9fe698bf013479ca`. Next: §5.3 rerun on a clean night with `asi.0330`; one run with `Holders=1` to name the holders behind the main/sim waits.

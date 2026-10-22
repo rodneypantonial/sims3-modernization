@@ -1441,6 +1441,9 @@ rpc.exports = {
       if (c.readS32() >= 97) f.push('sypMode', ...n('sypPlans', 3), ...n('sypUs', 3), 'sypMaxUs', ...n('sypEntry', 2), 'sypBusy',
         'sypStale', ...n('sypPhaseUs', 15), 'sypLongN', ...n('sypLongPhaseUs', 15), ...n('sypLoopN', 4), ...n('sypLoopUs', 4),
         ...n('sypLongLoopN', 4), ...n('sypLongLoopUs', 4), 'sypLines', 'sypLinesDropped');
+      // v98 (docs/165 §8, hitchattr.cpp): [HitchAttr] Holders=1 at +0x4214; hoWaits/hoUs_<w> 0 sim, 1 main; hoByRole_<r> 0 sim,
+      // 1 main, 2 route worker, 3 replay consumer, 4 other thread (records: export ts3native_lockholders)
+      if (c.readS32() >= 98) f.push('hoReady', ...n('hoWaits', 2), ...n('hoUs', 2), 'hoMaxUs', ...n('hoByRole', 5), 'hoNoSite');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

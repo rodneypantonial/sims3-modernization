@@ -63,7 +63,7 @@ static const RjpSite kRjpSites[RJS_N] = {
 
 static void* g_rjpJmp[RJS_N];       // where each stub goes on: our trampoline, or the owner's trampoline we took the place of
 static volatile DWORD g_rjpTid;     // the worker's id while it runs a job, else 0 (stubs pass straight through)
-static volatile DWORD g_rjpSyncTid; // docs/164: the sim thread's id while a sync plan session is open, else 0
+// g_rjpSyncTid (docs/164): defined in ts3native.cpp before LockAcquireHook (its fast path reads it)
 static volatile LONG g_rjpAny[RJS_N];  // docs/164: 1 = every thread enters RjpEnter at this site (SyncPlans: Route_PlanLocked)
 
 struct RjpFrame { DWORD* slot; DWORD ret, parent, arg; int phase, site; LONGLONG t0, child; };
