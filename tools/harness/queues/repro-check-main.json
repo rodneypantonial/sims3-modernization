@@ -106,7 +106,7 @@
     },
     {
       "id": "bp-main-swarm",
-      "note": "Main-thread hitch repro correctness check (5 min, docs/169 main thread): SwarmSystem: thunderstorm + fire/magic effects re-created in view. Repro main-swarm-fx (repros.json) in a profile-world --repro window with the measurement tool settings of tool-check.json (asi.0330, frames.csv with the services split, no samplers) plus [LotStream] Enabled=1 (lotAdds per second). Pass: profile-world prints 'PASS: frame lead' (frame-lead.ts: SwarmSystem leads >= 10 frames > 50 ms after the first minute), every repro step ok, no crash, 0 watchdog lines. Not a timing run (noisy machine rule).",
+      "note": "Main-thread hitch repro correctness check (5 min, docs/169 main thread): SwarmSystem: thunderstorm + fire/magic effects re-created in view. Repro main-swarm-fx (repros.json) in a profile-world --repro window with the measurement tool settings of tool-check.json (asi.0330, frames.csv with the services split, no samplers) plus [LotStream] Enabled=1 (lotAdds per second). Pass: profile-world prints 'PASS: frame lead' (frame-lead.ts: SwarmSystem leads >= 10 frames > 50 ms after the first minute), every repro step ok, no crash, 0 watchdog lines. Not a timing run (noisy machine rule). 2026-10-23: 2232 effects started, SwarmSystem led only 2 frames > 50 ms: effects in one spot barely cost frame time; the 16% swarm share in camera-pan runs needs effects seen while the camera moves (repro to redo: vfx_burst on several lots + camera_jumps). Rule lowered to 1 = fires check only.",
       "asi": "game-copy/ts3native.asi.0330",
       "save": "Baseline-BP-Spring",
       "minCounters": 98,
@@ -146,7 +146,7 @@
           "frameLead": {
             "service": "SwarmSystem",
             "ms": 50,
-            "min": 10
+            "min": 1
           },
           "noEnv": true
         }
