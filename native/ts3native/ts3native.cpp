@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3627 int32 (v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3665 int32 (v93 route-to-object RO, built without v88 and v90-v92; v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1413,8 +1413,32 @@ struct Ts3nCounters {
     LONG tuRetakeMaxUs;              // +0x389C, longest such wait
     LONG tuTrip[3];                  // +0x38A0, tripwires inside a window (retaken at once): 0 worker +0x918 acquire, 1 gate site,
                                      //   2 routing site (rtsites.cpp, not a lot-index or physics read)
+    // v93 (docs/140 §12, rtoro.cpp; built at 0x38AC right after v89 without v88 and v90-v92, moves after them at its merge):
+    // [RouteToObjRO], RoutingWorld_RouteToObjectCheck 0x831530 answered read-only while a route job holds +0x918
+    LONG rtoReady;                   // +0x38AC, bit 0 R-acq 0x831568, 1 R-call 0x831633, 2 R-rel 0x8316FF, 3 SH ([SlotEnabledRO]) in place
+    volatile LONG rtoMode;           // +0x38B0, switch (--ab routetoobjro): 1 = while a job runs, skip the lock and answer from the clone
+    volatile LONG rtoShadow;         // +0x38B4, switch (--ab routetoobjroshadow): 1 = with no job, the clone then the game's 0x830340, compared
+    LONG rtoCalls;                   // +0x38B8, R-acq skips (+0x918 not taken; a clone answers or the lock is taken late)
+    LONG rtoTaken;                   // +0x38BC, clone answers (served read-only)
+    LONG rtoNoRoute;                 // +0x38C0, skips whose call had no route part (no lock needed at all)
+    LONG rtoWaitAvoided;             // +0x38C4, answers while another thread owned +0x918 (the original would have waited)
+    LONG rtoSlot;                    // +0x38C8, phase S runs (the slot helper 0x76F0A0 through SH)
+    LONG rtoFb[12];                  // +0x38CC, fallbacks (+0x918 taken late, the game's 0x830340): 0 state, 1 QL busy, 2 dirty lot
+                                     //   index, 3 lot not in table, 4 deferred quadtree / pin moved, 5 polygon cache, 6 shape or slot,
+                                     //   7 tripwire, 8 physics tail (BlockerCheck2d option 4 with no hit), 9 option 0x100000, 10 SH
+                                     //   off, 11 job end
+    LONG rtoUs;                      // +0x38FC, clone time of the answers (sum, us)
+    LONG rtoMaxUs;                   // +0x3900
+    LONG rtoCode[9];                 // +0x3904, answered result codes 0..8
+    LONG rtoShadowRuns;              // +0x3928
+    LONG rtoShadowMismatch;          // +0x392C, code or id differ from the game's 0x830340 (must stay 0)
+    LONG rtoShadowQueryMismatch;     // +0x3930, step-2 obstacle query: footprint set differs from 0x82EDB0's (must stay 0)
+    LONG rtoShadowOrder;             // +0x3934, same set, other order
+    LONG rtoShadowFb;                // +0x3938, shadow runs where the clone gave up (reasons in rtoFb)
+    LONG rtoSimWriteInRo;            // +0x393C, sim-thread W1-W6 entry during a clone (must stay 0)
+    LONG rtoNested;                  // +0x3940, R-acq entries nested deeper than the state stack (taken as the game's path)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {93,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1815,6 +1839,7 @@ static __declspec(thread) int t_g10cOpen;
 static void* volatile g_rgLock;
 static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
 static __declspec(thread) bool t_avSite;     // avoidro.cpp: AvSite calls 0x82EDB0 for the retargeted 0x846D1C (key 0x846D21)
+static __declspec(thread) DWORD t_rtoKey;    // rtoro.cpp: the late +0x918 take of a given-up clone, keyed 0x83156D as the original
 static __declspec(thread) DWORD t_waitKey;   // routegate.cpp: set around a gate's +0x918 wait (probe P0)
 // P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
 enum { HA_LOCK, HA_OTHERLOCK, HA_JOB, HA_PLANWAIT, HA_N };
@@ -2912,7 +2937,7 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
         InterlockedIncrement(&ts3native_counters.rgBorrows);
         return 2;
     }
-    const DWORD key = t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : (DWORD)(uintptr_t)_ReturnAddress();
+    const DWORD key = t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : t_rtoKey ? t_rtoKey : (DWORD)(uintptr_t)_ReturnAddress();
     const LONG r = LockAcquireAsync(lock, edx, deadline, key);
     if (g_unOn && lock == g_rgLock && r == 1) UnAcq(key);
     if (lock == g_rgLock && r > 0) {
@@ -3124,6 +3149,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "p5b.cpp"
 #include "p5c.cpp"
 #include "tailunlock.cpp"
+#include "rtoro.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 #include "optsinit.cpp"
@@ -3204,6 +3230,7 @@ static void Run(HMODULE self) {
         InstallSlotRo(ini);
         InstallLocoWindow(ini);
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
+        InstallRouteToObjRO(ini);  // docs/140 §12: after [SteerRO] (QL, W1-W6) and [SlotEnabledRO] (SH)
         InstallP10(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);

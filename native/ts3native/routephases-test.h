@@ -3,7 +3,7 @@
 static void TestRouteJobPhases() {
     static_assert(offsetof(Ts3nCounters, rjpReady) == 0x36AC && offsetof(Ts3nCounters, rjpJobs) == 0x36BC &&
                   offsetof(Ts3nCounters, rjpN) == 0x36D4 && offsetof(Ts3nCounters, rjpUs) == 0x3788 &&
-                  offsetof(Ts3nCounters, rjpMaxUs) == 0x383C && sizeof(Ts3nCounters) == 3627 * 4,
+                  offsetof(Ts3nCounters, rjpMaxUs) == 0x383C && sizeof(Ts3nCounters) == 3665 * 4,
                   "counters v87 layout after v86 (docs/registry.md)");
     static_assert(sizeof(kRjpStubs) / sizeof(kRjpStubs[0]) == RJS_N && sizeof(kRjpSites) / sizeof(kRjpSites[0]) == RJS_N, "a stub per site");
     Ts3nCounters& k = ts3native_counters;

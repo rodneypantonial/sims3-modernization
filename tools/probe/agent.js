@@ -1398,6 +1398,12 @@ rpc.exports = {
       // tuTrip_<i> 0 +0x918 acquire, 1 gate, 2 routing site (must stay 0). Built after v87 without v88 (moves at v88's merge)
       if (c.readS32() >= 89) f.push('tuMode', 'tuReady', 'tuWins', ...n('tuRefused', 4), 'tuReleasedUs', 'tuRetakeUs',
         'tuRetakeMaxUs', ...n('tuTrip', 3));
+      // v93 (docs/140 §12): [RouteToObjRO]; rtoFb_<i> 0 state, 1 QL busy, 2 dirty, 3 lot miss, 4 deferred/pin, 5 cache, 6 shape,
+      // 7 tripwire, 8 physics tail, 9 option 0x100000, 10 SH off, 11 job end; rtoCode_<c> answered codes. Built after v89
+      // without v88 and v90-v92 (moves at their merge)
+      if (c.readS32() >= 93) f.push('rtoReady', 'rtoMode', 'rtoShadow', 'rtoCalls', 'rtoTaken', 'rtoNoRoute', 'rtoWaitAvoided',
+        'rtoSlot', ...n('rtoFb', 12), 'rtoUs', 'rtoMaxUs', ...n('rtoCode', 9), 'rtoShadowRuns', 'rtoShadowMismatch',
+        'rtoShadowQueryMismatch', 'rtoShadowOrder', 'rtoShadowFb', 'rtoSimWriteInRo', 'rtoNested');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
