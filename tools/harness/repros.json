@@ -9458,5 +9458,39 @@
       "minutes": 1
     },
     "expect": "both saves succeed; hitches listed under save_game (and 0-step >= 1 s iterations as save/load)"
+  },
+  {
+    "id": "bp-overwatch-ab-loop",
+    "bug": "NRaas Overwatch nightly alarm: one ~280-360 ms TaskObjects tick per sim night (freeze-measure 2026-10-22: both real >= 300 ms freezes in BP, OverwatchSpreadHook.OnTimer)",
+    "fix": "ts3fixes overwatchspread (default off): each cleanup type in its own task; A/B in one load: 12 firings of the whole nightly cleanup, ABBA x3, 45 s apart at normal speed, arm per firing in the step note",
+    "save": "Baseline-BP",
+    "steps": [
+      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 2 },
+      { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #1" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #1" },
+      { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #2" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #2" },
+      { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #3" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #3" },
+      { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #4" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #4" },
+      { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #5" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #5" },
+      { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #6" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #6" },
+      { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #7" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #7" },
+      { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #8" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #8" },
+      { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #9" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #9" },
+      { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #10" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #10" },
+      { "cmd": "patches", "args": { "overwatchspread": true }, "waitS": 1, "note": "arm on #11" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire on #11" },
+      { "cmd": "patches", "args": { "overwatchspread": false }, "waitS": 1, "note": "arm off #12" },
+      { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire off #12" },
+      { "cmd": "patches", "args": { "overwatchspread": false } }
+    ]
   }
 ]
