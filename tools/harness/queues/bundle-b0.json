@@ -8,16 +8,36 @@
       "save": "Baseline-BP-Spring",
       "minCounters": 89,
       "ini": {
-        "SteerRO.Enabled": 1, "SteerRO.Mode": 1, "SteerRO.Shadow": 0,
-        "AvoidRO.Enabled": 1, "AvoidRO.Mode": 1, "AvoidRO.Shadow": 0,
-        "SlotEnabledRO.Enabled": 1, "SlotEnabledRO.Mode": 1, "SlotEnabledRO.Shadow": 0,
-        "LotFrontDoorRO.Enabled": 1, "LotFrontDoorRO.Mode": 1, "LotFrontDoorRO.Shadow": 0,
-        "ObstructedRO.Enabled": 1, "ObstructedRO.Mode": 1, "ObstructedRO.Shadow": 0,
-        "Discourage.DeferFootprint": 1, "Discourage.DestroyPark": 1,
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
         "HitchAttr.Enabled": 1
       },
-      "run": { "profile": { "minutes": 5, "seed": 12345, "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark", "slice": 1 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 5,
+          "seed": 12345,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark",
+          "slice": 1
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 20
     },
     {
@@ -27,16 +47,36 @@
       "save": "Baseline-BP-Spring",
       "minCounters": 89,
       "ini": {
-        "SteerRO.Enabled": 1, "SteerRO.Mode": 1, "SteerRO.Shadow": 0,
-        "AvoidRO.Enabled": 1, "AvoidRO.Mode": 1, "AvoidRO.Shadow": 0,
-        "SlotEnabledRO.Enabled": 1, "SlotEnabledRO.Mode": 1, "SlotEnabledRO.Shadow": 0,
-        "LotFrontDoorRO.Enabled": 1, "LotFrontDoorRO.Mode": 1, "LotFrontDoorRO.Shadow": 0,
-        "ObstructedRO.Enabled": 1, "ObstructedRO.Mode": 1, "ObstructedRO.Shadow": 0,
-        "Discourage.DeferFootprint": 1, "Discourage.DestroyPark": 1,
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
         "HitchAttr.Enabled": 1
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -46,16 +86,37 @@
       "save": "Baseline-BP-Spring",
       "minCounters": 89,
       "ini": {
-        "SteerRO.Enabled": 1, "SteerRO.Mode": 1, "SteerRO.Shadow": 0,
-        "AvoidRO.Enabled": 1, "AvoidRO.Mode": 1, "AvoidRO.Shadow": 0,
-        "SlotEnabledRO.Enabled": 1, "SlotEnabledRO.Mode": 1, "SlotEnabledRO.Shadow": 0,
-        "LotFrontDoorRO.Enabled": 1, "LotFrontDoorRO.Mode": 1, "LotFrontDoorRO.Shadow": 0,
-        "ObstructedRO.Enabled": 1, "ObstructedRO.Mode": 1, "ObstructedRO.Shadow": 0,
-        "Discourage.DeferFootprint": 1, "Discourage.DestroyPark": 1,
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
         "HitchAttr.Enabled": 1
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -65,16 +126,37 @@
       "save": "Baseline-BP-Spring",
       "minCounters": 89,
       "ini": {
-        "SteerRO.Enabled": 1, "SteerRO.Mode": 1, "SteerRO.Shadow": 0,
-        "AvoidRO.Enabled": 1, "AvoidRO.Mode": 1, "AvoidRO.Shadow": 0,
-        "SlotEnabledRO.Enabled": 1, "SlotEnabledRO.Mode": 1, "SlotEnabledRO.Shadow": 0,
-        "LotFrontDoorRO.Enabled": 1, "LotFrontDoorRO.Mode": 1, "LotFrontDoorRO.Shadow": 0,
-        "ObstructedRO.Enabled": 1, "ObstructedRO.Mode": 1, "ObstructedRO.Shadow": 0,
-        "Discourage.DeferFootprint": 1, "Discourage.DestroyPark": 1,
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
         "HitchAttr.Enabled": 1
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "repro": "rare-big-crowd", "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "repro": "rare-big-crowd",
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -84,16 +166,38 @@
       "save": "Baseline-BP-Spring",
       "minCounters": 89,
       "ini": {
-        "SteerRO.Enabled": 1, "SteerRO.Mode": 1, "SteerRO.Shadow": 0,
-        "AvoidRO.Enabled": 1, "AvoidRO.Mode": 1, "AvoidRO.Shadow": 0,
-        "SlotEnabledRO.Enabled": 1, "SlotEnabledRO.Mode": 1, "SlotEnabledRO.Shadow": 0,
-        "LotFrontDoorRO.Enabled": 1, "LotFrontDoorRO.Mode": 1, "LotFrontDoorRO.Shadow": 0,
-        "ObstructedRO.Enabled": 1, "ObstructedRO.Mode": 1, "ObstructedRO.Shadow": 0,
-        "Discourage.DeferFootprint": 1, "Discourage.DestroyPark": 1,
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
         "HitchAttr.Enabled": 1
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "repro": "rare-big-crowd", "abOnFirst": true, "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "repro": "rare-big-crowd",
+          "abOnFirst": true,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -103,16 +207,36 @@
       "save": "Baseline-IP-Spring",
       "minCounters": 89,
       "ini": {
-        "SteerRO.Enabled": 1, "SteerRO.Mode": 1, "SteerRO.Shadow": 0,
-        "AvoidRO.Enabled": 1, "AvoidRO.Mode": 1, "AvoidRO.Shadow": 0,
-        "SlotEnabledRO.Enabled": 1, "SlotEnabledRO.Mode": 1, "SlotEnabledRO.Shadow": 0,
-        "LotFrontDoorRO.Enabled": 1, "LotFrontDoorRO.Mode": 1, "LotFrontDoorRO.Shadow": 0,
-        "ObstructedRO.Enabled": 1, "ObstructedRO.Mode": 1, "ObstructedRO.Shadow": 0,
-        "Discourage.DeferFootprint": 1, "Discourage.DestroyPark": 1,
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
         "HitchAttr.Enabled": 1
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -122,16 +246,336 @@
       "save": "Baseline-IP-Spring",
       "minCounters": 89,
       "ini": {
-        "SteerRO.Enabled": 1, "SteerRO.Mode": 1, "SteerRO.Shadow": 0,
-        "AvoidRO.Enabled": 1, "AvoidRO.Mode": 1, "AvoidRO.Shadow": 0,
-        "SlotEnabledRO.Enabled": 1, "SlotEnabledRO.Mode": 1, "SlotEnabledRO.Shadow": 0,
-        "LotFrontDoorRO.Enabled": 1, "LotFrontDoorRO.Mode": 1, "LotFrontDoorRO.Shadow": 0,
-        "ObstructedRO.Enabled": 1, "ObstructedRO.Mode": 1, "ObstructedRO.Shadow": 0,
-        "Discourage.DeferFootprint": 1, "Discourage.DestroyPark": 1,
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
         "HitchAttr.Enabled": 1
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30
+    },
+    {
+      "id": "bp-gate0ro-verify",
+      "note": "Daytime correctness for G1, noisy machine OK (no timing read). asi game-copy/ts3native.asi.gate0ro (master 0.36.23 + [Gate0RO], counters v91 built right after v89; sha256 DEE0A1BC9E59C7DD6BB0225A753F9A8A69DE7E5C476ABFFD605E5ADEC536E84F) from a checkout whose ts3native.ini is the branch ini (has [Gate0RO]). B0 pieces on for the whole run (no --ab on them); [Gate0RO] Enabled=1 Mode=1 Shadow=1; --ab gate0ro toggles g0Mode (+0x38AC) in 1-min slices (warm-up on, then off,on,on,off). Needs the line \"OK   gate0 RO: ... S2 ready, AvoidRO ready\" in ts3native.log (else SKIP / NOT ready = stop, nothing measured). Pass (end minus start in <tag>-native.json; per slice in <tag>-ab-native.jsonl): no crash, game alive, 0 watchdog lines, the switch line at every slice; g0Ready 1; g0Mismatch 0 with g0Checks > 0 (shadow compares in every slice, answered calls in on slices); g0Served > 0 in on slices and 0 in off slices; g0Fb_0 (S2 or AvoidRO off) 0. Read (not pass rules): g0Calls vs g0Other (G-a vs other gate-0 entries while a job runs = I-152-1 / I-152-G1-7), g0Fb_1 (QL busy) and g0Fb_2 (misses), wait-ab.ts key 0x62EF7A on vs off. A crash = stop the queue, triage against gate0ro.cpp / routegate.cpp (crash-cause rule).",
+      "asi": "game-copy/ts3native.asi.gate0ro",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 91,
+      "ini": {
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "HitchAttr.Enabled": 1,
+        "Gate0RO.Enabled": 1,
+        "Gate0RO.Mode": 1,
+        "Gate0RO.Shadow": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 5,
+          "seed": 12345,
+          "ab": "gate0ro",
+          "slice": 1
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    },
+    {
+      "id": "bp-g0b0-play-offfirst",
+      "note": "Arm B0 + G1 as one switch (docs/152 §4.2: B0 pieces and gate0ro toggled together at every slice), BP play. Clean night only (machine-load line < 10% other CPU, else rerun). asi and ini as bp-gate0ro-verify but Shadow=0; 2-min slices, off-first (warm-up on, then off,on,on,off). Run only after bp-gate0ro-verify passed. Pass: no crash, game alive, 0 watchdog lines, the switch line at every slice, g0Mismatch 0, usfApplyInJob 0. Read (pair mean with the on-first twin; compare with the bp-b0-play pair of this queue): summed keyed sim +0x918 wait on vs off and per key (wait-ab.ts <tag>), 0x62EF7A on vs B0 on, asyncUs per second, it/s and hitches/min (profile-compare.mjs <tag>:on vs :off). Expected [inferred]: B0+G1 vs off about B0 vs off minus what gate 0 absorbs in B0 (~0-3 ms/s BP, I-152-G1-8).",
+      "asi": "game-copy/ts3native.asi.gate0ro",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 91,
+      "ini": {
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "HitchAttr.Enabled": 1,
+        "Gate0RO.Enabled": 1,
+        "Gate0RO.Mode": 1,
+        "Gate0RO.Shadow": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,gate0ro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30
+    },
+    {
+      "id": "bp-g0b0-play-onfirst",
+      "note": "BP play, the on-first half of the pair (abOnFirst: warm-up on, then on,off,off,on). Clean night only. Everything else as bp-g0b0-play-offfirst (pair mean with its twin; compare with the matching b0 pair).",
+      "asi": "game-copy/ts3native.asi.gate0ro",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 91,
+      "ini": {
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "HitchAttr.Enabled": 1,
+        "Gate0RO.Enabled": 1,
+        "Gate0RO.Mode": 1,
+        "Gate0RO.Shadow": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,gate0ro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30
+    },
+    {
+      "id": "bp-g0b0-crowd-offfirst",
+      "note": "BP crowd (repro rare-big-crowd), off-first. Clean night only. Everything else as bp-g0b0-play-offfirst (pair mean with its twin; compare with the matching b0 pair).",
+      "asi": "game-copy/ts3native.asi.gate0ro",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 91,
+      "ini": {
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "HitchAttr.Enabled": 1,
+        "Gate0RO.Enabled": 1,
+        "Gate0RO.Mode": 1,
+        "Gate0RO.Shadow": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "repro": "rare-big-crowd",
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,gate0ro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30
+    },
+    {
+      "id": "bp-g0b0-crowd-onfirst",
+      "note": "BP crowd (repro rare-big-crowd), the on-first half of the pair (abOnFirst: warm-up on, then on,off,off,on). Clean night only. Everything else as bp-g0b0-play-offfirst (pair mean with its twin; compare with the matching b0 pair).",
+      "asi": "game-copy/ts3native.asi.gate0ro",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 91,
+      "ini": {
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "HitchAttr.Enabled": 1,
+        "Gate0RO.Enabled": 1,
+        "Gate0RO.Mode": 1,
+        "Gate0RO.Shadow": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "repro": "rare-big-crowd",
+          "abOnFirst": true,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,gate0ro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30
+    },
+    {
+      "id": "ip-g0b0-play-offfirst",
+      "note": "IP play, off-first. Clean night only. Everything else as bp-g0b0-play-offfirst (pair mean with its twin; compare with the matching b0 pair).",
+      "asi": "game-copy/ts3native.asi.gate0ro",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 91,
+      "ini": {
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "HitchAttr.Enabled": 1,
+        "Gate0RO.Enabled": 1,
+        "Gate0RO.Mode": 1,
+        "Gate0RO.Shadow": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,gate0ro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30
+    },
+    {
+      "id": "ip-g0b0-play-onfirst",
+      "note": "IP play, the on-first half of the pair (abOnFirst: warm-up on, then on,off,off,on). Clean night only. Everything else as bp-g0b0-play-offfirst (pair mean with its twin; compare with the matching b0 pair).",
+      "asi": "game-copy/ts3native.asi.gate0ro",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 91,
+      "ini": {
+        "SteerRO.Enabled": 1,
+        "SteerRO.Mode": 1,
+        "SteerRO.Shadow": 0,
+        "AvoidRO.Enabled": 1,
+        "AvoidRO.Mode": 1,
+        "AvoidRO.Shadow": 0,
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "LotFrontDoorRO.Enabled": 1,
+        "LotFrontDoorRO.Mode": 1,
+        "LotFrontDoorRO.Shadow": 0,
+        "ObstructedRO.Enabled": 1,
+        "ObstructedRO.Mode": 1,
+        "ObstructedRO.Shadow": 0,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "HitchAttr.Enabled": 1,
+        "Gate0RO.Enabled": 1,
+        "Gate0RO.Mode": 1,
+        "Gate0RO.Shadow": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,gate0ro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     }
   ]

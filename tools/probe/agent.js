@@ -1398,6 +1398,9 @@ rpc.exports = {
       // tuTrip_<i> 0 +0x918 acquire, 1 gate, 2 routing site (must stay 0). Built after v87 without v88 (moves at v88's merge)
       if (c.readS32() >= 89) f.push('tuMode', 'tuReady', 'tuWins', ...n('tuRefused', 4), 'tuReleasedUs', 'tuRetakeUs',
         'tuRetakeMaxUs', ...n('tuTrip', 3));
+      // v91 [Gate0RO] (docs/152 §G1; built right after v89 without v88 and v90: moves after v90 at its merge)
+      if (c.readS32() >= 91) f.push('g0Mode', 'g0Shadow', 'g0Ready', 'g0Calls', 'g0Served', ...n('g0Fb', 4), 'g0Checks', 'g0Mismatch',
+        'g0Other');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

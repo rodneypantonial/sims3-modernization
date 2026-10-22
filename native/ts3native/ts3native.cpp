@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3627 int32 (v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3639 int32 (v91 [Gate0RO], built without v88 and v90; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1413,8 +1413,20 @@ struct Ts3nCounters {
     LONG tuRetakeMaxUs;              // +0x389C, longest such wait
     LONG tuTrip[3];                  // +0x38A0, tripwires inside a window (retaken at once): 0 worker +0x918 acquire, 1 gate site,
                                      //   2 routing site (rtsites.cpp, not a lot-index or physics read)
+    // v91 (docs/152 §G1, gate0ro.cpp; built at 0x38AC right after v89 without v88 and v90, moves after v90 at its merge):
+    // [Gate0RO], gate-0 G-a hits under QL shared while a job runs
+    LONG g0Mode;                     // +0x38AC, switch (--ab gate0ro): 1 = answer G-a hits without the +0x918 wait
+    LONG g0Shadow;                   // +0x38B0, switch (--ab gate0shadow): 1 = predict and compare G-a hits with no job running
+    LONG g0Ready;                    // +0x38B4, 1 = installed (QL writer subset in place)
+    LONG g0Calls;                    // +0x38B8, G-a gate-0 entries (second frame 0x846E0E/0x85B57E/0x85F76D/0x85F7A9), job running
+    LONG g0Served;                   // +0x38BC, of those: run under QL shared, no wait
+    LONG g0Fb[4];                    // +0x38C0, waited as today: 0 S2 or AvoidRO off, 1 QL nested/busy/broken, 2 lot-table miss
+                                     //   or odd table, 3 not the owner thread or serving a job callback
+    LONG g0Checks;                   // +0x38D0, predicted entries compared with GetOrInsert's return (served + shadow)
+    LONG g0Mismatch;                 // +0x38D4, differences (an insert ran): must stay 0
+    LONG g0Other;                    // +0x38D8, gate-0 entries from other second frames (G-b, script ICs), job running, mode on
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {91,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -3101,6 +3113,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "obstructro.cpp"
 #include "avoidro.cpp"
 #include "slotro.cpp"
+#include "gate0ro.cpp"
 #include "locowin.cpp"
 #include "p10.cpp"
 #include "a10.cpp"
@@ -3202,6 +3215,7 @@ static void Run(HMODULE self) {
         InstallObstructedRO(ini);
         InstallAvoidRO(ini);
         InstallSlotRo(ini);
+        InstallGate0Ro(ini);  // docs/152 §G1: after SteerRO and AvoidRO (reads their ready state for the log)
         InstallLocoWindow(ini);
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallP10(ini);
