@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.19"
+#define TS3NATIVE_VERSION "0.36.20"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3457 int32 (v83; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3463 int32 (v84; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 H2 counters, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1357,8 +1357,15 @@ struct Ts3nCounters {
     LONG utRpLong[2][3];             // +0x35AC, of those >= 100 ms
     LONG utRpPart[2][4];             // +0x35C4, class-0 calls by the part that skipped the follower last [IC][part]
     LONG utRpPartMs[2][4];           // +0x35E4, summed ms from that skip to the IC call
+    // v84 (docs/149, 0.36.20): design H2 ([RouteAsync] H2=1 or [LocoWindow], locowin.cpp); held starts and hold time are v37's
+    // g0wJobsHeld / g0wHoldUs. The in-pass waits count in both modes (Mode 0 = the off side of --ab h2)
+    LONG h2Released;                 // +0x3604, held starts that began once the pass had ended (not after a drop or watchdog)
+    LONG h2PassLockN[2];             // +0x3608, sim-thread waits on +0x918 inside the pass [a job running at the wait's start,
+                                     //          no job running: none queued, or queued / held]
+    LONG h2PassLockUs[2];            // +0x3610, their summed wait
+    LONG h2ReleaseMaxUs;             // +0x3618, longest gap from a pass's end to the start of a job it held
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {83,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {84,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1709,6 +1716,8 @@ static volatile LONG g_g0wIn, g_g0Win;
 enum { G0W_JOBWAIT, G0W_SYNCPLAN };
 static void G0wDrop(int site, const void* ret);  // locowin.cpp
 static void G0wGateWait(DWORD key, LONG us);     // locowin.cpp: gate waits inside the pass
+static bool H2InPass();                          // locowin.cpp: this thread is the sim inside the pass (v84 lock waits)
+static void H2LockWait(bool running, LONG us);   // locowin.cpp
 // [ProbeP10] (p10.cpp): t_p10 = the route IC this sim-thread code runs in (index + 1, 0 = none) | P10_* flags
 static volatile LONG g_p10On;
 static __declspec(thread) DWORD t_p10;
@@ -1929,14 +1938,24 @@ static bool G0wHolds(G0wHold& h) {
     return false;
 }
 // Worker: the job starts now (A_RUNNING published, no back-off)
-static void G0wStarted(const G0wHold& h) {
+// inPass = g_g0wIn read just before the start's last window check (v84, docs/149): the thunk raises g_g0Win before g_g0wIn
+// and drops g_g0wIn first, so inPass with no hold means a start inside the pass (Mode 0, after a drop, or the watchdog), never
+// a start that only raced the thunk's entry (that job is "running at entry")
+static volatile LONG64 g_h2PassEnd;  // locowin.cpp: QPC when the last pass returned (64-bit atomics: 32-bit process)
+static void G0wStarted(const G0wHold& h, bool inPass) {
     Ts3nCounters& k = ts3native_counters;
     if (h.held) {
         const LONG us = UsSince(h.t0);
         InterlockedExchangeAdd(&k.g0wHoldUs, us);
         Max(&k.g0wHoldMaxUs, us);
+        if (!h.expired && !inPass) {  // the pass ended (a drop leaves g_g0wIn set): how long after its end did this start
+            InterlockedIncrement(&k.h2Released);
+            LARGE_INTEGER end;
+            end.QuadPart = InterlockedCompareExchange64(&g_h2PassEnd, 0, 0);
+            if (end.QuadPart) Max(&k.h2ReleaseMaxUs, UsSince(end));
+        }
     }
-    if (g_g0wIn) InterlockedIncrement(&k.g0wJobStartInPass);
+    if (inPass) InterlockedIncrement(&k.g0wJobStartInPass);
 }
 
 // docs/134 §10: a job >= 200 ms (the sim thread waits for its rest at its next +0x918 acquire): counted, and logged
@@ -1982,19 +2001,21 @@ static void ServeAsync() {
         P5PreLock(j);  // P5: the replay consumer at this job's cut before the job holds +0x918 (0.35.19)
         TwArm(true);
         G0wHold h = {};  // H2: the sim's locomotion window holds the start too (locowin.cpp)
+        bool inPass = false;
         for (;;) {
             while (g_rgOffSimOpen || G0wHolds(h)) Sleep(0);
             LockAcquireHook(j->lock, NULL, &kInfinite);
             g_async.handle = j->handle;
             g_async.lock = j->lock;
             InterlockedExchange(&g_async.state, A_RUNNING);
+            inPass = g_g0wIn != 0;  // before the window check (G0wStarted)
             if (!g_rgOffSimOpen && !G0wHolds(h)) break;
             InterlockedExchange(&g_async.state, A_IDLE);
             LockReleaseHook(j->lock, NULL);
             SetEvent(g_asyncDone);  // an owner that saw A_RUNNING meanwhile waits in WaitAsyncDone: wake it now, not at its 2 s timeout
             InterlockedIncrement(&k.asyncBackoffs);
         }
-        G0wStarted(h);
+        G0wStarted(h, inPass);
         const unsigned short cw = GetX87();
         const unsigned int csr = _mm_getcsr();
         SetX87(j->x87);
@@ -2756,12 +2777,23 @@ static void P5bAsk(bool begin);  // p4.cpp P4DoorEnter
 static void P5bAbort();          // p4.cpp P4Abort
 static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD key) {
     // with jobs queued the worker may take any lock between jobs and then need this thread for a managed call: pump
-    if (*deadline == 0 || GetCurrentThreadId() != g_async.owner || !AsyncBusy()) return P5bLock(lock, edx, deadline);
     static const DWORD kTry = 0;
+    if (*deadline == 0 || GetCurrentThreadId() != g_async.owner || !AsyncBusy()) {
+        // v84: a +0x918 wait inside the locomotion pass with no job at all (who else holds it: EA threads, sync worker plans)
+        if (*deadline == 0 || lock != g_rgLock || !H2InPass()) return P5bLock(lock, edx, deadline);
+        LONG r = P5bLock(lock, edx, &kTry);
+        if (r != -2) return r;
+        LARGE_INTEGER t0;
+        QueryPerformanceCounter(&t0);
+        r = P5bLock(lock, edx, deadline);
+        H2LockWait(false, UsSince(t0));
+        return r;
+    }
     LONG r = P5bLock(lock, edx, &kTry);
     if (r != -2) return r;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    const bool h2Running = g_async.state == A_RUNNING;  // v84 split: a running job vs one queued / held by the window
     InterlockedIncrement(&ts3native_counters.asyncPumpWaits);
     // waiting for the routing lock: the worker starts no further job until this thread has had it (g_rgOffSimOpen)
     const bool hold = lock == g_rgLock;
@@ -2789,6 +2821,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, waited);
     WaitNote(key, waited);
     HaNote(key, waited, hold ? HA_LOCK : HA_OTHERLOCK);
+    if (hold && H2InPass()) H2LockWait(h2Running, waited);
     return r;
 }
 

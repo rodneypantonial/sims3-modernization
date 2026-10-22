@@ -1380,6 +1380,8 @@ rpc.exports = {
       // shortcut: assumes no v82 fields in the build (v82 branch unmerged); its merge inserts its push before this one
       if (c.readS32() >= 83) f.push('utDgReady', ...n('utDefer', 3), 'utListNotices', ...n('utRpN', 6, 3), ...n('utRpUs', 6, 3),
         ...n('utRpLong', 6, 3), ...n('utRpPart', 8, 4), ...n('utRpPartMs', 8, 4));
+      // v84 (0.36.20, docs/149): design H2 in-pass +0x918 waits, _0 = a job running at the wait's start, _1 = none running
+      if (c.readS32() >= 84) f.push('h2Released', ...n('h2PassLockN', 2), ...n('h2PassLockUs', 2), 'h2ReleaseMaxUs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
