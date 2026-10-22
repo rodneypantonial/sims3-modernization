@@ -2,7 +2,8 @@
 //   node tools/harness/hitch-ab.ts <tag or tag prefix> [...]           per arm: iterations, p99, p99.9, max, counts >= 100/300/500/1000/2000 ms
 //   node tools/harness/hitch-ab.ts --causes [--wh worst-hitches.json] [--arms off,all] <tag or prefix> [...]   cause ranking of >= 300 / >= 1000 ms
 //   node tools/harness/hitch-ab.ts --pool <label> [--wh worst-hitches.json] [--arms off,all] <tag or prefix> [...]   one row: those arms of every run pooled
-//   node tools/harness/hitch-ab.ts --scenario <tag or prefix> [...]   harness-triggered windows as the scenario's own cost, per step (docs/168 §3)
+//   node tools/harness/hitch-ab.ts --scenario <tag or prefix> [...]   harness-triggered windows as the scenario's own cost, per step (docs/168 §3), plus
+//     per arm (or step) the top causes and worst 10 of the iterations >= 300 ms inside them (freeze-report.ts reproCauses)
 //   node tools/harness/hitch-ab.ts --power [--reduction 0.3] [--arm-min 3.5]   runs needed to see a reduction, from the docs/161 baseline rates
 //   node tools/harness/hitch-ab.ts --self-check
 // Pairs and pools also print 95% confidence intervals (exact Poisson per arm, exact conditional on/off ratio, docs/168 §1) for
@@ -20,7 +21,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keyName } from './hitch-attr-report.ts';
-import { baseWins, exclAdd, exclTable, exclusion, queueEvents, runContext, STEP_POST_MS, type ExclRow, type RunCtx, type Win } from './worst-hitches.ts';
+import { baseWins, exclAdd, exclTable, exclusion, firingWins, queueEvents, reproSteps, runContext, STEP_POST_MS, type ExclRow, type RunCtx } from './worst-hitches.ts';
+import { load as loadFreeze, reproCauses, reproFires } from './freeze-report.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
@@ -254,17 +256,8 @@ export function poolReport(label: string, args: string[], armsWanted: string[]):
 // ---- scenarios (docs/168 §3): what the real-only tables leave out on purpose. Iterations and publish gaps inside the run's
 // repro-triggered windows (each labelled by its step's agent command), plus 0-step iterations >= 1 s, are the scenario's own cost;
 // the load minute stays out (a step's window that ends inside it is the lead-in, not the scenario)
-// steps = queue-log texts of the repro-triggered windows, in runContext's order (one per window); with loop / ABBA arm notes
-// ('[arm off #1]', '[fire on #2]') a firing runs from its first step's window start to the next firing's start (or the run end):
-// delayed effects (stuck checks 1 sim-minute after the arming call) stay with their arm instead of the next step's window
+// steps / firings: worst-hitches.ts firingWins
 type ScenRun = { tag: string; rows: Row[]; hitches: H[]; freezes: Fz[]; ctx: Pick<RunCtx, 'wins'>; arms: Record<string, Arm>; invalid: string | null; steps?: string[] };
-export function firingWins(wins: Win[], steps: string[] | undefined, end: number) {
-  const f: { a: number; b: number; arm: string; n: number }[] = [];
-  if (steps?.length !== wins.length) return f; // no offset (no windows) or a log that does not line up: old per-step windows
-  wins.forEach((w, i) => { const m = /^repro \S+ step \w+ \[[^\]]*\b(on|off) #(\d+)\]/.exec(steps[i]); if (m && f.at(-1)?.n !== +m[2]) f.push({ a: w.a, b: end, arm: m[1], n: +m[2] }); });
-  f.forEach((x, i) => { if (f[i + 1]) x.b = f[i + 1].a; });
-  return f;
-}
 export function scenarioRows(r: ScenRun) {
   const first = r.rows[Math.min(59, r.rows.length - 1)]?.t ?? 0, wins = r.ctx.wins.filter(w => w.why === 'repro-triggered');
   const fw = firingWins(wins, r.steps, r.rows.at(-1)?.t ?? 0).filter(f => f.b > first), arms: Record<string, Arm & { firings: number }> = {};
@@ -279,11 +272,6 @@ export function scenarioRows(r: ScenRun) {
   const armRows = Object.entries(arms).map(([k, x]) => { const w = x.hitches.map(h => h.wallMs); return `| ${name} | ${k} | ${x.firings} | ${f1(x.secs / 60)} | ${[100, 300, 500, 1000].map(t => c(w, t)).join(' | ')} | ${f0(Math.max(0, ...w))} | ${c(x.freezes!, 300)} |`; });
   return { rows, armRows, arms: fw.length ? arms : null };
 }
-const reproSteps = (tag: string, secs: number) => {
-  const f = join(QUEUE, `${tag}.log`); if (!existsSync(f)) return undefined;
-  // the same events, in the same order, as runContext's repro-triggered windows
-  return queueEvents(readFileSync(f, 'utf8'), tag, secs).events.map(e => e.text).filter(t => { const m = /^repro \S+ step (\w+)/.exec(t); return m ? m[1] !== 'wait' : /save_game|saving|test_env guard/.test(t); });
-};
 // adaptive waits (repro-loop.ts runStep, docs/170 §3): steps that hit their maxS cap; their effect may run into the next firing
 export const cappedSteps = (log: string) => [...log.matchAll(/^\d\d:\d\d:\d\d (?:firing #\d+|step \w+) done after ([\d.]+) s \(cap\)(?: \[([^\]]*)\])?/gm)].map(m => `${m[2] ?? '?'} (${m[1]} s)`);
 export function scenarioReport(args: string[]) {
@@ -297,6 +285,11 @@ export function scenarioReport(args: string[]) {
     '| Run | arm | firings | min | iterations >= 100 | >= 300 | >= 500 | >= 1000 | max ms | visible freezes >= 300 |', `|${'---|'.repeat(10)}`, ...sc.flatMap(s => s.armRows));
   capped.forEach((c, i) => { if (c.length) L.push('', `**${runs[i].tag}: ${c.length} steps hit their maxS cap** (effect may run into the next firing; check those windows): ${c.join(', ')}`); });
   if (on.length && off.length) L.push('', CI_HEAD, ...ciPairRows(ok.length > 1 ? `${ok.length} runs pooled` : runs[sc.indexOf(ok[0])].tag, on, off));
+  // causes of the slow iterations inside the firings (or per-step windows), with this file's windows so the counts line up
+  for (const r of runs) {
+    let fr; try { fr = loadFreeze(r.tag); } catch (e) { L.push('', `${r.tag}: repro causes skipped (${(e as Error).message})`); continue; }
+    L.push('', reproCauses({ ...fr, rows: r.rows, hitches: r.hitches, ctx: r.ctx }, reproFires(r.ctx.wins, r.steps, r.rows)));
+  }
   return L.join('\n');
 }
 

@@ -172,6 +172,23 @@ export function runContext(tag: string, rows: { t: number }[], secs: number, off
   return { wins, foreground, invalid: runInvalid(join(PROFILE, `${tag}-machine.jsonl`), rows.length, ran, q), offSrc };
 }
 
+// repro firings (docs/168 §3), shared by hitch-ab.ts --scenario and freeze-report.ts --repro-causes. steps = queue-log texts
+// of the repro-triggered windows, in runContext's order (one per window); with loop / ABBA arm notes ('[arm off #1]',
+// '[fire on #2]') a firing runs from its first step's window start to the next firing's start (or the run end): delayed
+// effects (stuck checks 1 sim-minute after the arming call) stay with their arm instead of the next step's window
+export function firingWins(wins: Win[], steps: string[] | undefined, end: number) {
+  const f: { a: number; b: number; arm: string; n: number }[] = [];
+  if (steps?.length !== wins.length) return f; // no offset (no windows) or a log that does not line up: old per-step windows
+  wins.forEach((w, i) => { const m = /^repro \S+ step \w+ \[[^\]]*\b(on|off) #(\d+)\]/.exec(steps[i]); if (m && f.at(-1)?.n !== +m[2]) f.push({ a: w.a, b: end, arm: m[1], n: +m[2] }); });
+  f.forEach((x, i) => { if (f[i + 1]) x.b = f[i + 1].a; });
+  return f;
+}
+export const reproSteps = (tag: string, secs: number) => {
+  const f = join(QUEUE, `${tag}.log`); if (!existsSync(f)) return undefined;
+  // the same events, in the same order, as runContext's repro-triggered windows
+  return queueEvents(readFileSync(f, 'utf8'), tag, secs).events.map(e => e.text).filter(t => { const m = /^repro \S+ step (\w+)/.exec(t); return m ? m[1] !== 'wait' : /save_game|saving|test_env guard/.test(t); });
+};
+
 // whole run invalid: profiler cut short, noisy machine (machine-load.ts: other >= 10% of the machine or clock drop = not
 // comparable, or other apps >= 10% of the game CPUs), crash or abort (no 'done; game alive' after the profile window)
 export function runInvalid(mf: string, nRows: number, secs: number, q: { start: number | null; events: Ev[] }): string | null {
