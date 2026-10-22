@@ -94,7 +94,7 @@
           "frameLead": {
             "service": "World/Service",
             "ms": 50,
-            "min": 20,
+            "min": 12,
             "lotAdds": 20
           }
         }
