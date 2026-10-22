@@ -114,11 +114,12 @@ const stamp = () => new Date().toISOString().slice(11, 19);
 const get = async (p: string, to = 20000) => (await fetch(`http://127.0.0.1:47891/${p}`, { signal: AbortSignal.timeout(to) })).json();
 // every agent call runs on the sim thread: <tag>-calls.jsonl keeps its epoch span so the hitch reports can exclude it (docs/161 §6)
 writeFileSync(`${pre}-calls.jsonl`, '');
-const ag = async (cmd: string, args?: object): Promise<any> => {
-  const q = new URLSearchParams({ cmd, timeout: '8000' });
+// timeoutMs: a repro step's own reply timeout (step.timeoutS), e.g. cas_close after a slow category sync (save-write-loop, 2026-10-23)
+const ag = async (cmd: string, args?: object, timeoutMs = 8000): Promise<any> => {
+  const q = new URLSearchParams({ cmd, timeout: String(timeoutMs) });
   if (args) q.set('args', JSON.stringify(args));
   const t0 = Date.now();
-  try { return await get(`agent?${q}`); } catch (e) { return { ok: false, error: String(e) }; } finally { appendFileSync(`${pre}-calls.jsonl`, JSON.stringify({ cmd, t0, t1: Date.now() }) + '\n'); }
+  try { return await get(`agent?${q}`, Math.max(20000, timeoutMs + 5000)); } catch (e) { return { ok: false, error: String(e) }; } finally { appendFileSync(`${pre}-calls.jsonl`, JSON.stringify({ cmd, t0, t1: Date.now() }) + '\n'); }
 };
 
 if (values.travel) {
@@ -403,7 +404,7 @@ const reproFail = async (why: string) => {
 };
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
 const reproStep = async (s: any) => {
-  const r = s.cmd === 'native_set' ? await nativeSet(s.args) : await ag(s.cmd, s.args);
+  const r = s.cmd === 'native_set' ? await nativeSet(s.args) : await ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : undefined);
   console.log(`${stamp()} repro ${values.repro} step ${s.cmd}${s.note ? ` [${s.note}]` : ''}: ${JSON.stringify(r).slice(0, 200)}`);
   appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), cmd: s.cmd, args: s.args, note: s.note, r }) + '\n'); // full result: the log line is cut
   // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask

@@ -14789,8 +14789,8 @@
     "loop": {
       "steps": [
         { "cmd": "cas_open", "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30, "note": "CAS model build: CAS part resources" },
-        { "cmd": "cas_category", "args": {"category": "hair"}, "waitS": 5 },
-        { "cmd": "cas_close", "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
+        { "cmd": "cas_category", "args": {"category": "hair"}, "waitS": 15, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 15 },
+        { "cmd": "cas_close", "timeoutS": 30, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
         { "cmd": "buy_open", "waitS": 4, "note": "catalog thumbnails" },
         { "cmd": "buy_close", "waitS": 4 },
         { "cmd": "save_game", "args": {"name": "RC-SaveLoop"}, "waitS": 90, "waitUntil": {"quiet": 3000, "iterMs": 500}, "minS": 8, "maxS": 90, "note": "fire: real save, same scratch name (backup path from the second save)" }
