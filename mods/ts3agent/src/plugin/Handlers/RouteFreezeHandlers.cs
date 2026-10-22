@@ -55,7 +55,7 @@ namespace Ts3Agent
             if (string.Equals(name, "sea", StringComparison.OrdinalIgnoreCase))
             {
                 Lot sea = SeaLot();
-                if (sea == null) throw new McpException("no community lot with sea inside its area in this world");
+                if (sea == null) throw new McpException("no lot with sea inside its area in this world (community or residential)");
                 return sea;
             }
             Lot lot = FindLotByName(name);
@@ -162,15 +162,25 @@ namespace Ts3Agent
         // The community lot whose area holds the most sea: GetRandomPosition with WorldSea only, 16 draws per lot, no plans.
         // The stuck check draws its points with WorldSea in the mask, so a Sim standing still here gets sea goals (no path,
         // the whole reachable area flooded first: the SV crowd 7 s shape, docs/163 §3 and docs/169).
+        // Sunset Valley has no community lot with sea in its area (sv-route-seacheck-freeze FAIL 2026-10-23): fall back to a
+        // residential lot that is not the active household's home (the stuck check skips that one), 32 draws per lot.
         static Lot SeaLot()
         {
+            Lot best = SeaLotWhere(true, 16);
+            return best ?? SeaLotWhere(false, 32);
+        }
+
+        static Lot SeaLotWhere(bool community, int draws)
+        {
+            Household active = Household.ActiveHousehold;
+            Lot home = active != null ? active.LotHome : null;
             Lot best = null;
             int bestHits = 0;
             foreach (Lot l in LotManager.AllLots)
             {
-                if (l == null || !l.IsCommunityLot || l.IsWorldLot) continue;
+                if (l == null || l.IsWorldLot || l.IsCommunityLot != community || l == home) continue;
                 int hits = 0;
-                for (int i = 0; i < 16; i++)
+                for (int i = 0; i < draws; i++)
                     if (l.GetRandomPosition(false, true, TerrainType.WorldSea) != Vector3.Invalid) hits++;
                 if (hits > bestHits) { bestHits = hits; best = l; }
             }
@@ -183,7 +193,7 @@ namespace Ts3Agent
         {
             RequireLive();
             Lot lot = SeaLot();
-            if (lot == null) throw new McpException("no community lot with sea inside its area in this world");
+            if (lot == null) throw new McpException("no lot with sea inside its area in this world (community or residential)");
             Vector3 goal = lot.GetCenterPosition();
             int max = (int)a.Long("max", 50), sent = 0;
             foreach (Sim s in SpawnedInWorld())
