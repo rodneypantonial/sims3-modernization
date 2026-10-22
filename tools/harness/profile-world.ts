@@ -415,7 +415,10 @@ const reproStep = async (s: any) => {
 const reproRun = (async () => {
   for (const s of reproSteps) await runStep(s, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs) }); // fixed waitS or adaptive waitUntil (repro-loop.ts)
   if (!reproLoop) return;
-  const capMs = Math.min(reproLoop.maxMinutes ?? mins, mins) * 60000 - (Date.now() - t0); // the loop cap counts from the window start
+  // firings inside the first minute are excluded by the hitch classifier (bp-overwatch-ab-loop2 2026-10-23: all 20 fell in it)
+  // shortcut: 65 s even in a reused session (whose start edge is only 15 s), upgrade when reuse measurement matters
+  if (Date.now() < at(65)) { console.log(`${stamp()} loop waits for the end of the excluded first minute`); await sleep(at(65) - Date.now()); }
+  const capMs =Math.min(reproLoop.maxMinutes ?? mins, mins) * 60000 - (Date.now() - t0); // the loop cap counts from the window start
   try {
     const r = await runLoop(reproLoop, capMs, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs) });
     if (r.why !== 'window') stopWindow(stopLine(r, reproLoop.until), { loop: r, until: reproLoop.until });
