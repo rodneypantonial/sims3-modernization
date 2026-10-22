@@ -1064,7 +1064,7 @@ rpc.exports = {
     if (e === null) return null;
     const p = e.add(offset || 0); // offset: a field of ts3native_counters, e.g. compressMode +0x150
     if (value !== null) p.writeU32(value);
-    return { name, value: p.readU32() };
+    return { name, value: p.readU32(), address: p.toString() }; // address: /read of a whole export (hang capture: ts3native_lockholders)
   },
   net(start) {
     if (start) netStart();
