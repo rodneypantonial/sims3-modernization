@@ -743,6 +743,21 @@ static void TestUnseenDiag() {
     UtRpHook(out, 7);
     assert(k.utRpN[0][0] + k.utRpN[0][1] + k.utRpN[0][2] == b.utRpN[0][0] + b.utRpN[0][1] + b.utRpN[0][2] + 4);
     assert(k.utRpLong[0][0] == b.utRpLong[0][0]);
+    // 7. per-Sim skip read (codes 19-23, unseen_water_cause): found by object id, newest part and its age, side switch
+    static DWORD idObj[4] = {0, 0, 0xAB, 0xCD};
+    assert(UtSkipQuery(19, 0xAB) && !UtSkipQuery(20, 0xCE) && !UtSkipQuery(21, 100000));  // unknown id
+    UtDgSkip(UT_DG_AVOID, idObj);
+    UtDgFor(idObj, false)->at[UT_DG_AVOID] -= 300;
+    UtDgSkip(UT_DG_RATE, idObj);
+    UtDgFor(idObj, false)->at[UT_DG_RATE] -= 100;
+    assert(UtSkipQuery(19, 0xAB) && UtSkipQuery(20, 0xCD));
+    assert(UtSkipQuery(22, UT_DG_RATE) && !UtSkipQuery(22, UT_DG_AVOID) && UtSkipQuery(21, 250) && !UtSkipQuery(21, 50));
+    const LONG modeSave = k.utMode, avSave = k.utAvMode, rateSave = k.utRateMode, fpSave = k.utFpMode;
+    k.utMode = k.utAvMode = k.utRateMode = k.utFpMode = 0;
+    assert(!UtSkipQuery(23, 0));
+    k.utRateMode = 1;
+    assert(UtSkipQuery(23, 0));
+    k.utMode = modeSave, k.utAvMode = avSave, k.utRateMode = rateSave, k.utFpMode = fpSave;
 
     g_unComp = compSave, g_unPos = posSave, g_unFrustum = frSave, g_unInFrustum = inSave, g_unFind = findSave, g_unRoute = routeSave;
     g_unBitTransform = btSave, g_unBitSim = bsSave, g_unObjMgr = mgrSave, g_unRmSlot = rmSave, g_unSimTid = tidSave;

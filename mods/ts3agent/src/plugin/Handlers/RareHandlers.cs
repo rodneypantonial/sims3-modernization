@@ -25,6 +25,8 @@ namespace Ts3Agent
             Dispatcher.Register("unseen_water_check", UnseenWaterCheck);
             Dispatcher.Register("unseen_horse_ride", UnseenHorseRide);
             Dispatcher.Register("unseen_water_watch", UnseenWaterWatch);
+            Dispatcher.Register("unseen_water_cause", UnseenWaterCause);
+            Dispatcher.Register("houseboat_move", HouseboatMove);
         }
 
         // unseen_water_watch {start: true} | {stop: true} | {result: true, min_engaged?: n, min_mounted?: n, require?: true}
