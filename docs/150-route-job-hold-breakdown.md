@@ -274,3 +274,72 @@ Both ICs, whole: `IC_Route_Replan 0x765490` and `IC_Route_ReplanFromPosition 0x7
 - **Build parked**: `game-copy/ts3native.asi.dedupe`, sha256 `757CFA1E3174656C15FBA264B6B6C73411886578AA26799DBEDB30E7B8F9A97D` (0.36.23 + v90; built without v88).
 - **Queue** `tools/harness/queues/replan-dedupe.json`: `bp-dedupe-verify`, `ip-dedupe-verify` (day, 5 min, `ReplanDedupe=2`, `--ab replandedupe` 1-min slices: repeat counters > 0, `rdWouldDiff_0` = 0 on off slices, `rdServed` > 0 on on slices, stuck Sims not above the off slices, no crash), then night pairs BP / IP on release defaults and BP with A10 `Kinds=5` (off-first / on-first, 10 min, 2-min slices).
 - **Expected** [inferred]: unknown until the verify shares (the repeat rate was the open question of chunk 4). With A10 on, a served ReplanFromPosition job ends at once (19-31 ms of hold each, §1); at a 30% failed-repeat share that is chunk 4's -8..-13 ms/s hold. With A10 off, the cut is sim-thread sync plan time directly.
+## 14. Chunk 2: where the route job's allocation time goes (2026-10-22, static + offline census + probe build, NOT run)
+
+Question (§4 chunk 2): which callers inside `Route_PlanLocked` call `EA_AllocTagged 0x4E3F90` / `EA_Free 0x4E3F70`, how often per job and with what sizes, and is there a safe change at one or two dominant sites? Rule: measure before build. Ledger: §NEW-H (I-150-14-1 to I-150-14-6).
+
+### 14.1 Static facts [verified]
+
+- **Call sites.** The direct-call closure of `Route_PlanLocked 0x82C6E0` to 10 hops (1,201 functions, `tools/mono-glue-closure.py` index) holds **550 allocator call sites in 261 functions**. Static counts say nothing about frequency, so §14.2 runs the planner.
+- **The allocator ignores the tag.** `0x4E3F90` passes only argument 1 (size) and argument 3 to `0x4E69D0` on the one global allocator `[0x11CB864]`; the tag pointer, name and line are dropped. `0x4E3F70` passes the pointer to `0x4E5920` on the same object. Two blocks of the same size, both asked for with argument 3 = 0, are interchangeable.
+- **`PathNodes_Insert 0x629140` already grows geometrically.** On a full vector (`0x62914C`) the new capacity is twice the old one, or 1 when empty (`0x6291B4`-`0x6291F2`); the alloc at `0x6291DE` asks for capacity x 64 bytes, the old buffer is freed at `0x629254`. So the §4 idea "grow the path-node vector geometrically" is already what the game does. What is left is the start capacity or a reserve, and that needs the final sizes and each vector's owner (68 callers in the closure).
+- **Post pass 16 (`0x64C7C0`) builds a throw-away list.** The list head sits on pass 16's own stack (`[esp+0x24]`, linked to itself at `0x64C7E4`-`0x64C80F`). Its 32-byte nodes come from `0x64CAD4` and from `0x59B120` (alloc `0x59B134`, called at `0x64D1EC` and `0x64D4B3`). Nodes are freed at all three exits: loops at `0x64D4F4` and `0x64D552`, and the clear `0x6263F0` at `0x64D592`. `0x64C580` also erases nodes (free `0x64C7A1`, its only direct allocator call). The node count is capped at `0x800` (`0x64D4C1`). No node outlives the call [verified for direct calls; a callee of `0x64C580` that splices nodes elsewhere was not ruled out].
+
+### 14.2 Offline census: the real planner on K8's worlds [measured offline]
+
+`steerro-test` K8 runs `PathPlan_WithRetries 0x661B50` on built worlds with EA alloc and free redirected to `RfNew`/`RfFreeP` (docs/94 §13.3). With `STEERRO_ALLOCSITES=1`, those two count calls by the game's return address (new, off by default). Counts are calls, not time. The worlds are synthetic, terrain and world manager are fakes, and the 320 plans include the copy runs and the `[OptsInit]` re-runs.
+
+| Site (call) | In | Seeds 1-2 (11 water legs): % of 1,086,824 allocs | Seeds 2-3 (no water leg): % of 321,663 allocs | Mean size | Freed at |
+|---|---|---|---|---|---|
+| `0x64CAD4` | pass 16 list `0x64C7C0` | 15.2% | **33.0%** | 32 B | `0x64D557` / `0x64D4F9` (42.8% of frees, seeds 2-3) |
+| `0x59B134` | list push `0x59B120` (from pass 16) | 8.7% | **9.7%** | 32 B | same |
+| `0x6291DE` | `PathNodes_Insert` grow | 8.7% | **18.9%, 80.5% of bytes** | 1,639 B | `0x629254` (16.0%) |
+| `0x6DFE2D` | `0x6DFDD0` (water grid search `0x620560` from `WaterPath_Plan 0x671930`) | **45.4%** | 10.6% | 16 B | `0xAEBDD6` |
+| `0x90B5FE` | `0x90B5D0` (from `0x620560` and others) | 6.7% | 1.5% | ~1 KB | `0x6209ED` |
+| `0x61B630`, `0x862244`, `0x66AFF0` | cell-table and node helpers | 2.0-2.9% each | 3.1-5.6% each | 13-33 B | own |
+
+Without water legs, **the pass 16 list and the `PathNodes_Insert` grow make up ~62% of allocator calls and ~84% of bytes**. With water legs, the water grid search's 16-byte nodes lead (IP/SV plans; 0.2% of BP planner samples, §2). On BP's sim-thread samples, `PathNodes_Insert` (315) and the post pass (125) own 71% of the 618 samples that have an allocator frame (§2). Every source agrees on the same two families. But time per call differs about 50-fold in size (1.6 KB vs 32 B), so their share of the worker's **time** is still unmeasured.
+
+### 14.3 Probe built: per-site table in `[RouteJobPhases]` (counters v92)
+
+- **Where.** `routephases.cpp` already times `0x4E3F90` and `0x4E3F70` on the worker inside a job. Each allocator frame now also writes:
+  - a 64-row table keyed by (allocator return address, return address of the innermost open phase frame, i.e. which call into which phase function): calls, self time in 100 ns units, bytes;
+  - a size histogram;
+  - `PathNodes_Insert` grows by new capacity (with their time);
+  - jobs bucketed by how many allocator calls they made.
+
+  Nothing new is hooked, and the switch stays `[RouteJobPhases] Enabled=1`. `raFull` counts calls that found no free row.
+- **Rounding fix (applies to v87 too).** Self time is now carried per phase in ticks. Before, each frame was truncated to whole microseconds, so an allocator call under 1 us counted 0 and v87 under-counted the allocator phase. The selftest sum check still holds.
+- **Report.** `node tools/harness/route-phases-report.ts <native.json> --seconds 300` prints the phases, then the site table with function names from `game-copy/analysis/functions.csv` (top 20 rows by time, calls per job, mean bytes, top-2 share) and the histograms. `--self-check` covers both parts.
+- **Tests.**
+  - selftest `TestRouteJobPhases`: v92 layout, rows split by site, bytes, size and per-job buckets, no recording outside a job.
+  - `steerro-test` seeds 1-3 x 3000: ok. The K8 census above is an opt-in run of the same test.
+  - `hook-sites --check`: no new sites; the docs/68 row notes the compared constant `0x6291E3`. The `OptsInit` FAIL line was already there before this change.
+  - `check-docs-code`: ok.
+- **Build parked.** `game-copy/ts3native.asi.routealloc`, sha256 `26D7EE3D97B115D12337E16D511103CDC1AB7EFC37A33C9EE58DC64FAD31B200` (0.36.23 + v92; v88/v90/v91 not in this branch).
+- **Queue.** `tools/harness/queues/routealloc.json`: `bp-routealloc-probe` and `ip-routealloc-probe`, day jobs of 5 min; a noisy machine is fine. Pass: `rjpReady` 1, `raAllocN`/`raFreeN` > 0, `raFull` 0, phases within 10% of `asyncUs`.
+
+### 14.4 Step 2 (`[RouteAlloc]`): not built yet, and why
+
+1. **Measure before build.** The census counts calls on synthetic worlds, and the sampler counts sim-thread plans. Neither gives the worker's allocator **time** per site. The probe answers that in one day job.
+2. **No safe "reserve" without sizes and owners.** `PathNodes_Insert` already doubles. A larger start capacity changes every one of its 68 callers, and some of them keep their vectors (the route path handed to the sim, lot graph data), so slack would stay alive with them. The `raInsCap` histogram gives the final sizes. The owners would still need checking.
+3. **A job-local bump arena is unsafe.** Blocks reach `EA_Free 0x4E3F70` from frees we do not own: the list clear `0x6263F0`, the erase in `0x64C580`, vector destructors in the sim's route. A non-EA block there is replay.cpp's crash H. Catching those frees means redirecting `EA_Free`, which touches the allocator itself (docs/148: Apex FastMemory owns it).
+
+**Design ready (build only if `bp-routealloc-probe` shows the two families at >= 50% of allocator time and that time is >= ~8 ms/s of the hold):** a per-thread **recycle cache of genuine EA blocks**, used only at retargeted call sites (rel32 `PatchCalls`, all or none).
+
+- **Sites.**
+  - Allocs `0x64CAD4` and `0x59B134` (32 B, argument 3 = 0) and `0x6291DE` (capacity x 64) are served from the cache when a block of exactly that size is held, else by EA.
+  - Frees `0x64D4F9` and `0x64D557` (pass 16 list nodes, 32 B by §14.1) put the block in the cache.
+  - Free `0x629254` puts the block in the cache with size `[ebx+8]-[ebx]` (the old capacity is still in the vector at that instruction, `0x629266` overwrites it later).
+- **Safe by construction.** Every cached block was allocated by EA and is valid for EA's free. A free site we did not retarget just frees to EA, and an alloc site we did not retarget just allocates from EA, so the coverage does not have to be complete.
+- **Guards.**
+  - Act only on the route worker inside a job.
+  - Pass through in clone runs (RpAlloc blocks in vectors, replay.cpp).
+  - Exact size classes only.
+  - Bounded: ~64 KB per thread.
+  - Flush to EA when the switch is turned off (`--ab routealloc`).
+- **Tests.**
+  - selftest: hits, misses, bound, flush.
+  - steerro K8 with the cache on: "no free of a non-EA block" and plans equal.
+- **Expected** [inferred]: the two families are ~71% of ~32 ms/s allocator time (§2). At a 50-80% hit rate that is **-8..-15 ms/s of hold, about -5..-10 ms/s of sim wait**.
+- **Cost:** about 2-3 h build plus tests, 1 day job, 2 clean nights (BP and IP pairs). The night pairs go into `routealloc.json` when step 2 is built.

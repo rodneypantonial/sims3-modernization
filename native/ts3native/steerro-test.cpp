@@ -4441,6 +4441,7 @@ int main(int argc, char** argv) {
             g_k8GaOrig = (K8GaFn)InstallDetour("K8 count 0x654CC0", 0x00654CC0, kGa, sizeof(kGa), (void*)K8GaCount);
         }
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_k8Main, 0, FALSE, DUPLICATE_SAME_ACCESS);
+        g_rfSites = GetEnvironmentVariableA("STEERRO_ALLOCSITES", NULL, 0) > 0;  // docs/150 §14: EA allocator calls by game call site (off by default)
         g_k8Since = GetTickCount64();  // from here on: 10 s without a finished plan = a hang (cuts and builds included)
         CloseHandle(CreateThread(NULL, 0, K8Watch, NULL, 0, NULL));
         for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
@@ -4474,6 +4475,16 @@ int main(int argc, char** argv) {
             K8Drop();
         }
         g_k8Since = 0;
+        if (g_rfSites) {  // one line per game call site (return address - 5 = the call); plans = K8's live + copy + [OptsInit] runs
+            g_rfSites = false;
+            LONG nAl = 0, nFr = 0;
+            for (int i = 0; i < 1024; i++) nAl += g_rfSiteN[i], nFr += g_rfSiteFree[i];
+            printf("K8 alloc sites (STEERRO_ALLOCSITES): %ld allocs, %ld frees, %ld K8 plans, table full %ld\n", nAl, nFr, g_k8Plans, g_rfSiteFull);
+            for (int i = 0; i < 1024; i++)
+                if (g_rfSiteAt[i])
+                    printf("K8 alloc site 0x%08lX %s %ld bytes %ld\n", g_rfSiteAt[i] - 5, g_rfSiteN[i] ? "alloc" : "free",
+                           g_rfSiteN[i] ? g_rfSiteN[i] : g_rfSiteFree[i], g_rfSiteBytes[i]);
+        }
         printf("K8 [OptsInit] (I-94-322): %ld plans with dirty stacks (copy side hub-like words): %ld differ without the options ctor "
                "patch, 0 with it\n", g_k8OiPlans, g_k8OiDiffOff);
         for (RkSite& s : g_k8Sites) memcpy((void*)(uintptr_t)s.at, s.saved, 5);

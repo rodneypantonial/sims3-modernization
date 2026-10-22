@@ -1458,8 +1458,24 @@ struct Ts3nCounters {
     LONG g0Checks;                   // +0x39BC, predicted entries compared with GetOrInsert's return (served + shadow)
     LONG g0Mismatch;                 // +0x39C0, differences (an insert ran): must stay 0
     LONG g0Other;                    // +0x39C4, gate-0 entries from other second frames (G-b, script ICs), job running, mode on
+    // v92 (docs/150 §14, routephases.cpp; built at 0x39C8 right after v89 without v88/v90/v91, moves at their merges):
+    // allocator call sites on the route worker inside a job, recorded with [RouteJobPhases] on (observe only)
+    LONG raAllocN;                   // +0x39C8, EA_AllocTagged 0x4E3F90 calls timed on the worker inside a job
+    LONG raFreeN;                    // +0x39CC, EA_Free 0x4E3F70 calls timed there
+    LONG raFull;                     // +0x39D0, calls not recorded per site: the 64-row table was full
+    LONG raJobHist[8];               // +0x39D4, jobs by allocator calls (alloc + free) per job: 0, 1-15, 16-63, 64-255,
+                                     //   256-1023, 1024-4095, 4096-16383, >= 16384
+    LONG raSizeLog2[16];             // +0x39F4, allocs by size: bucket i = [2^(i+2), 2^(i+3)) bytes (0: < 8, 15: >= 128 KB)
+    LONG raInsCap[16];               // +0x3A34, PathNodes_Insert 0x629140 grows (alloc at 0x6291DE) by new capacity log2 (64-byte nodes)
+    LONG raInsUs[16];                // +0x3A74, self time of those allocs per bucket
+    LONG raSite[64];                 // +0x3AB4, row key 1: return address of the allocator call (the call site + 5)
+    LONG raParent[64];               // +0x3BB4, row key 2: return address of the innermost open phase frame (the call into that
+                                     //   phase function; an owner-interposed phase shows the owner's leave thunk, 0 = none)
+    LONG raN[64];                    // +0x3CB4, calls per row
+    LONG raUs[64];                   // +0x3DB4, allocator self time per row (us)
+    LONG raBytes[64];                // +0x3EB4, bytes requested per row (allocs only)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {91,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {92,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
