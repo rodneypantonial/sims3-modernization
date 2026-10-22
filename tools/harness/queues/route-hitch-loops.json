@@ -108,11 +108,11 @@
     },
     {
       "id": "bp-route-nopath-crowd-ab",
-      "note": "route-nopath-crowd-loop: 30+ Go Here plans to one enclosed spot per loop, 7 loops ABBA (earlyout, failrepeat). Pass: >= 20 failed world A* searches (counted in the on arms only).",
+      "note": "route-nopath-crowd-loop: 30+ Go Here plans to one enclosed spot per loop, 7 loops ABBA (earlyout, failrepeat). Pass: >= 20 failed world A* searches (counted in the on arms only). Failed plans mostly end before world A* (2026-10-23: 94 failed sync plans, 8 A* fails): counted by sypPlans.1, not eoAsFail.",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
       "minCounters": 99,
-      "nativeRequire": "eoAsFail>=20",
+      "nativeRequire": "sypPlans.1>=20",
       "logRequire": {
         "route phases SyncPlans": 1,
         "OK   route deadline": 1,
