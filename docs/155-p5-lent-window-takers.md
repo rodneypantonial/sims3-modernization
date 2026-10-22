@@ -106,6 +106,8 @@ Cells: **S** safe; **Sk** time skew accepted (the answer is the cut's, as every 
 | TailUnlock | as P5b (shares `P5bAllowed`) | as P5b | follows automatically |
 | P5c | as built: not recommended (over-refusal, discourage event). Revisit as **P5c-lite**: P5b's set + parked destroys, with design U and D required (`FAIL route snapshot P5c` when either is off), window-based staleness with the cache-fill filter and destroys by id (§5) | `P5B_FREE` plain writers (they are deferred by U/D; whatever is left would refuse the answer anyway) | ~3-4 h build + selftest |
 
+**Applied 2026-10-22 (integration merge, ts3native 0.36.23 combined build `game-copy/ts3native.asi.0324`):** F-G `0x631F40` removed from `P5bGate` (p5b.cpp; the same admission covers TailUnlock, docs/150 §11); an F-G acquire during an open window now waits for the retake and counts in `p5bFgHeldOut` (counters v95, +0x3FEC). Selftest `TestP5b` checks the gate class and the held-out count (ledger I-155-13). TW-2 (§9) is not needed with F-G out.
+
 ## 9. Required tripwires (proposed, not built; counters to be reserved in docs/registry.md)
 
 | # | Tripwire | Where | Why |

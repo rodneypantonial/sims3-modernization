@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3647 int32 (v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4092 int32 (v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95, no v93; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1426,8 +1426,71 @@ struct Ts3nCounters {
     LONG cmMaxRepeats;               // +0x38D4, most repeats in one plan
     LONG cmHist[8];                  // +0x38D8, plans by repeats: 0, 1, 2-3, 4-7, 8-15, 16-31, 32-63, 64+
     LONG cmFull;                     // +0x38F8, legs past the 256-key list of a plan (not learned)
+    // v90 (docs/150 §13, replandedupe.cpp; built at 0x38AC right after v89, moved after v88 to 0x38FC at the merge): [RouteAsync]
+    // ReplanDedupe, repeated Replan / ReplanFromPosition calls ([0] Replan, [1] ReplanFromPosition) and the failed-repeat cut
+    LONG rdMode;                     // +0x38FC, switch (--ab replandedupe): 1 = serve a failed repeat within 500 ms, 0 = observe
+    LONG rdReady;                    // +0x3900, bit 0 Replan, 1 ReplanFromPosition covered, 2 world version seen, 3 own detour
+    LONG rdCalls[2];                 // +0x3904, IC calls (served ones included)
+    LONG rdUs[2];                    // +0x390C, their planned time (served ones excluded; shortcut: us, wraps after 35 min)
+    LONG rdNoKey;                    // +0x3914, calls without a key (no route, no follower, follower position failed, fault)
+    LONG rdFails[2];                 // +0x3918, planned calls whose result type is not 1 Succeeded
+    LONG rdRepN[3][3];               // +0x3920, repeats (same follower, IC, goal, start within 10 cm) by time since the previous
+                                     //   plan's end [<= 250, <= 500, <= 1000 ms, cumulative] x [failure with the same answer,
+                                     //   success with the same answer, another answer]
+    LONG rdRepUs[3][3];              // +0x3944, their planned time
+    LONG rdInval[4];                 // +0x3968, failed repeats within 500 ms not eligible: 0 route state changed, 1 footprint writes
+                                     //   with BlockedByPeople / BlockedByDynamicFootprints, 2 other routing writes, 3 other (no
+                                     //   world version, world changed or not quiet, result 18, P4)
+    LONG rdWould[2];                 // +0x3978, eligible repeats that were planned (rdMode 0) [nothing changed, footprints only]
+    LONG rdWouldSame[2];             // +0x3980, of those: the plan gave the cached answer (the live equivalence check)
+    LONG rdWouldDiff[2];             // +0x3988, of those: another answer (must stay 0 for [0])
+    LONG rdServed;                   // +0x3990, failed repeats answered from the cache (rdMode 1)
+    LONG rdServedUs;                 // +0x3994, the cached plans' time (the time a served call would have planned, estimate)
+    // v91 (docs/152 §G1, gate0ro.cpp; built at 0x38AC right after v89, moved after v90 to 0x3998 at the merge):
+    // [Gate0RO], gate-0 G-a hits under QL shared while a job runs
+    LONG g0Mode;                     // +0x3998, switch (--ab gate0ro): 1 = answer G-a hits without the +0x918 wait
+    LONG g0Shadow;                   // +0x399C, switch (--ab gate0shadow): 1 = predict and compare G-a hits with no job running
+    LONG g0Ready;                    // +0x39A0, 1 = installed (QL writer subset in place)
+    LONG g0Calls;                    // +0x39A4, G-a gate-0 entries (second frame 0x846E0E/0x85B57E/0x85F76D/0x85F7A9), job running
+    LONG g0Served;                   // +0x39A8, of those: run under QL shared, no wait
+    LONG g0Fb[4];                    // +0x39AC, waited as today: 0 S2 or AvoidRO off, 1 QL nested/busy/broken, 2 lot-table miss
+                                     //   or odd table, 3 not the owner thread or serving a job callback
+    LONG g0Checks;                   // +0x39BC, predicted entries compared with GetOrInsert's return (served + shadow)
+    LONG g0Mismatch;                 // +0x39C0, differences (an insert ran): must stay 0
+    LONG g0Other;                    // +0x39C4, gate-0 entries from other second frames (G-b, script ICs), job running, mode on
+    // v92 (docs/150 §14, routephases.cpp; built at 0x38AC right after v89, moved after v91 to 0x39C8 at the merge):
+    // allocator call sites on the route worker inside a job, recorded with [RouteJobPhases] on (observe only)
+    LONG raAllocN;                   // +0x39C8, EA_AllocTagged 0x4E3F90 calls timed on the worker inside a job
+    LONG raFreeN;                    // +0x39CC, EA_Free 0x4E3F70 calls timed there
+    LONG raFull;                     // +0x39D0, calls not recorded per site: the 64-row table was full
+    LONG raJobHist[8];               // +0x39D4, jobs by allocator calls (alloc + free) per job: 0, 1-15, 16-63, 64-255,
+                                     //   256-1023, 1024-4095, 4096-16383, >= 16384
+    LONG raSizeLog2[16];             // +0x39F4, allocs by size: bucket i = [2^(i+2), 2^(i+3)) bytes (0: < 8, 15: >= 128 KB)
+    LONG raInsCap[16];               // +0x3A34, PathNodes_Insert 0x629140 grows (alloc at 0x6291DE) by new capacity log2 (64-byte nodes)
+    LONG raInsUs[16];                // +0x3A74, self time of those allocs per bucket
+    LONG raSite[64];                 // +0x3AB4, row key 1: return address of the allocator call (the call site + 5)
+    LONG raParent[64];               // +0x3BB4, row key 2: return address of the innermost open phase frame (the call into that
+                                     //   phase function; an owner-interposed phase shows the owner's leave thunk, 0 = none)
+    LONG raN[64];                    // +0x3CB4, calls per row
+    LONG raUs[64];                   // +0x3DB4, allocator self time per row (us)
+    LONG raBytes[64];                // +0x3EB4, bytes requested per row (allocs only)
+    // v94 (docs/89 §12, discourage.cpp; built at 0x38AC right after v89, moved after v92 to 0x3FB4 at the merge; no v93): design U
+    // phase 2, [Discourage] DeferFootprint2; [kind] 0 = ObjectFootprintFromTool 0x8334A0, 1 = UpdateObjectLot 0x82D280
+    LONG fp2Mode;                    // +0x3FB4, switch (--ab deferfootprint2): 1 = defer while a job runs (order rule in any mode)
+    LONG fp2Ready;                   // +0x3FB8, 1 = both detours and the two flush call sites installed
+    LONG fp2Deferred[2];             // +0x3FBC, records queued
+    LONG fp2Applied[2];              // +0x3FC4, records applied with the original (drains and D-X destroys)
+    LONG fp2Dropped[2];              // +0x3FCC, records dropped at apply (object gone, id reused, another world)
+    LONG fp2Dup;                     // +0x3FD4, calls dropped: the object's newest record is the same call
+    LONG fp2Pass;                    // +0x3FD8, calls run now by rule (+0x918 owned, job callback, drain, world, closing, batch mode)
+    LONG fp2Forced;                  // +0x3FDC, flushes forced by a reader of the object (private-footprint ICs) or a full queue
+    LONG fp2FullPass;                // +0x3FE0, queue full with an Add queued: the call ran now, out of order (expected 0)
+    LONG fp2AgeMaxMs;                // +0x3FE4, oldest record at its drain
+    LONG fp2ApplyInJob;              // +0x3FE8, tripwire: an apply while a job runs (must stay 0)
+    // v95 (docs/155 §8, p5b.cpp; 2026-10-22 integration merge): gate-12 F-G dropped from the lent-window admission set
+    LONG p5bFgHeldOut;               // +0x3FEC, F-G (key 0x631F40) acquires held out by an open P5b / TailUnlock window (also in p5bHeldOut)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {95,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1533,6 +1596,10 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.usfReady)  // docs/89 design U
         Log("footprint defer: mode %ld calls %ld inJob %ld deferred %ld applied %ld collapsed %ld dup %ld ageMax %ld ms applyInJob %ld",
             c.usfMode, c.usfCalls, c.usfInJob, c.usfDeferred, c.usfApplied, c.usfCollapsed, c.usfDup, c.usfAgeMaxMs, c.usfApplyInJob);
+    if (c.fp2Ready)  // docs/89 §12 design U phase 2
+        Log("footprint defer 2: mode %ld deferred %ld/%ld applied %ld/%ld dropped %ld/%ld dup %ld pass %ld forced %ld fullPass %ld ageMax %ld ms applyInJob %ld",
+            c.fp2Mode, c.fp2Deferred[0], c.fp2Deferred[1], c.fp2Applied[0], c.fp2Applied[1], c.fp2Dropped[0], c.fp2Dropped[1],
+            c.fp2Dup, c.fp2Pass, c.fp2Forced, c.fp2FullPass, c.fp2AgeMaxMs, c.fp2ApplyInJob);
     if (c.asyncReady && (c.fbRetryMode || c.fbRetryParked))  // docs/134 §2.6
         Log("route fallback retry: mode %ld parked %ld queued %ld gave up %ld max ticks %ld", c.fbRetryMode, c.fbRetryParked,
             c.fbRetryQueued, c.fbRetryGaveUp, c.fbRetryTicksMax);
@@ -1862,10 +1929,17 @@ static IcPlanFn g_icPlanOrig;
 // IC_Route_ReplanFromPosition 0x765550 add the start point as three floats by value ([ebp+0x10..0x18]) [verified disassembly]
 typedef u8*(__cdecl* IcPointFn)(u8* out, DWORD handle, float x, float y, float z);
 static void* g_arOrig[4];  // [kind]: the trampolines of the three collect detours ([0] unused: g_icPlanOrig)
-static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
+static u8* CallIcRaw(int kind, u8* out, DWORD handle, const float* pt) {
     if (!kind) return g_icPlanOrig(out, handle);
     if (kind == 1) return ((IcPlanFn)g_arOrig[1])(out, handle);
     return ((IcPointFn)g_arOrig[kind])(out, handle, pt[0], pt[1], pt[2]);
+}
+// [RouteAsync] ReplanDedupe (replandedupe.cpp, docs/150 §13): Replan / ReplanFromPosition through its repeat check
+static volatile LONG g_rdOn;
+static u8* RdRun(int kind, u8* out, DWORD handle, const float* pt, u8* (*inner)(int, u8*, DWORD, const float*));
+static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
+    if (g_rdOn && (kind == 1 || kind == 3)) return RdRun(kind, out, handle, pt, CallIcRaw);
+    return CallIcRaw(kind, out, handle, pt);
 }
 static void WaitAsyncDone();
 // P5c (p5c.cpp, [RouteSnap] FreeLock=1, docs/94 §22.11): the sim may own the job's +0x918 inside a window; it never waits for
@@ -3114,6 +3188,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "obstructro.cpp"
 #include "avoidro.cpp"
 #include "slotro.cpp"
+#include "gate0ro.cpp"
 #include "locowin.cpp"
 #include "p10.cpp"
 #include "a10.cpp"
@@ -3139,6 +3214,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "tailunlock.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
+#include "replandedupe.cpp"
 #include "optsinit.cpp"
 #include "hitchattr.cpp"
 #include "unseen.cpp"
@@ -3216,9 +3292,11 @@ static void Run(HMODULE self) {
         InstallObstructedRO(ini);
         InstallAvoidRO(ini);
         InstallSlotRo(ini);
+        InstallGate0Ro(ini);  // docs/152 §G1: after SteerRO and AvoidRO (reads their ready state for the log)
         InstallLocoWindow(ini);
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallP10(ini);
+        InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)

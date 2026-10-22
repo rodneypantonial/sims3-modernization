@@ -3,8 +3,15 @@
 static void TestRouteJobPhases() {
     static_assert(offsetof(Ts3nCounters, rjpReady) == 0x36AC && offsetof(Ts3nCounters, rjpJobs) == 0x36BC &&
                   offsetof(Ts3nCounters, rjpN) == 0x36D4 && offsetof(Ts3nCounters, rjpUs) == 0x3788 &&
-                  offsetof(Ts3nCounters, rjpMaxUs) == 0x383C && sizeof(Ts3nCounters) == 3647 * 4,
+                  offsetof(Ts3nCounters, rjpMaxUs) == 0x383C && sizeof(Ts3nCounters) == 4092 * 4,
                   "counters v87 layout after v86 (docs/registry.md)");
+    static_assert(offsetof(Ts3nCounters, raAllocN) == 0x39C8 && offsetof(Ts3nCounters, raJobHist) == 0x39D4 &&
+                  offsetof(Ts3nCounters, raSizeLog2) == 0x39F4 && offsetof(Ts3nCounters, raInsCap) == 0x3A34 &&
+                  offsetof(Ts3nCounters, raInsUs) == 0x3A74 && offsetof(Ts3nCounters, raSite) == 0x3AB4 &&
+                  offsetof(Ts3nCounters, raParent) == 0x3BB4 && offsetof(Ts3nCounters, raN) == 0x3CB4 &&
+                  offsetof(Ts3nCounters, raUs) == 0x3DB4 && offsetof(Ts3nCounters, raBytes) == 0x3EB4,
+                  "counters v92 layout after v91 (docs/registry.md)");
+    memset(&ts3native_counters.raAllocN, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, raAllocN));
     static_assert(sizeof(kRjpStubs) / sizeof(kRjpStubs[0]) == RJS_N && sizeof(kRjpSites) / sizeof(kRjpSites[0]) == RJS_N, "a stub per site");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.rjpReady, 0, offsetof(Ts3nCounters, rjpMaxUs) + sizeof(k.rjpMaxUs) - offsetof(Ts3nCounters, rjpReady));
@@ -67,7 +74,36 @@ static void TestRouteJobPhases() {
     for (int p = 0; p < RJP_N; p++) assert(k.rjpN[0][p] == 0 && k.rjpN[2][p] == 0);
     // after the job: straight through again
     assert(outer() == 7 && k.rjpN[1][RJP_INSERT] == 1);
+    // v92 allocator sites: EA_AllocTagged's prologue (mov eax,[esp+0xC]; mov ecx,[esp+4]), ret; two call sites, sizes 64 and 200
+    u8* al = code + 256;
+    static const u8 kAl[] = {0x8B, 0x44, 0x24, 0x0C, 0x8B, 0x4C, 0x24, 0x04, 0x33, 0xC0, 0xC3};
+    memcpy(al, kAl, sizeof(kAl));
+    assert(RjpInstallAt(RJS_ALLOC, (DWORD)(uintptr_t)al, NULL));
+    typedef void*(__cdecl * AllocFn)(DWORD size, DWORD flags, DWORD x);
+    const AllocFn alloc = (AllocFn)al;
+    alloc(64, 0, 0);  // no job: not recorded
+    assert(k.raAllocN == 0 && k.raN[0] == 0);
+    RjpJobBegin(2);
+    assert(RjpPush(RJP_LOTLEG, &stk[3], false));
+    for (int i = 0; i < 3; i++) alloc(64, 0, 0);  // one site, 3 calls
+    alloc(200, 0, 0);                             // a second site
+    RjpPop(&stk[3]);
+    RjpJobEnd(100);
+    RjpJobBegin(2);
+    RjpJobEnd(10);  // a job without allocator calls
+    int rows = 0, n3 = -1, n1 = -1;
+    for (int r = 0; r < 64; r++)
+        if (k.raN[r]) {
+            rows++;
+            assert(k.raParent[r] == 0);  // the open phase frame is a manual one (no return address)
+            if (k.raN[r] == 3) n3 = r; else if (k.raN[r] == 1) n1 = r;
+        }
+    assert(rows == 2 && n3 >= 0 && n1 >= 0 && k.raBytes[n3] == 192 && k.raBytes[n1] == 200 && k.raSite[n3] != k.raSite[n1]);
+    assert(k.raAllocN == 4 && k.raFreeN == 0 && k.raFull == 0 && k.raJobHist[0] == 2 && k.raJobHist[1] == 1);
+    assert(k.raSizeLog2[4] == 3 && k.raSizeLog2[5] == 1);  // 64 = [64,128) bucket 4; 200 = [128,256) bucket 5
+    assert(k.rjpN[2][RJP_ALLOC] == 4 && k.rjpN[2][RJP_LOTLEG] == 1);
     VirtualFree(code, 0, MEM_RELEASE);
+    memset(&k.raAllocN, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, raAllocN));
     memset(&k.rjpReady, 0, offsetof(Ts3nCounters, rjpMaxUs) + sizeof(k.rjpMaxUs) - offsetof(Ts3nCounters, rjpReady));
-    printf("route job phases: layout, worker-only stubs, owner interposition, self time and drops ok\n");
+    printf("route job phases: layout, worker-only stubs, owner interposition, self time and drops ok; v92 allocator sites (rows, bytes, size and per-job histograms) ok\n");
 }

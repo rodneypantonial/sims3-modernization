@@ -227,6 +227,7 @@ Option B of §6, built in `native/ts3native/routephases.cpp` (switch `[RouteJobP
 - **Build parked**: `game-copy/ts3native.asi.tailunlock`, sha256 `E5737E89E1C71806BCED83CACE3B885EA587066B73908CCAEA00B2D93E729D00` (0.36.23 + v89).
 - **Queue** `tools/harness/queues/tailunlock.json`: `bp-tailunlock-verify` first (day, 5 min: `tuTrip` all 0, `tuReleasedUs` > 0, `tuWins` > 0, no crash, retake max < 20 ms), then the night pairs BP and IP off-first / on-first (10 min, 2-min slices, `--ab tailunlock`). Read: hold ms/s through `asyncUs` and the lent share `tuReleasedUs / asyncUs`, the sim's keyed `+0x918` wait total (`wait-ab.ts`, pair mean).
 - **Expected** [inferred]: lent share ~5-10% of the hold (pass 16 ~40% of a post pass that is ~19% of a job, §2-§4); sim wait -2..-6 ms/s in BP, only the steering share of the waits that fall in a window (gates, writers and destroys still wait for the job).
+- **F-G not admitted** (2026-10-22 integration merge, docs/155 §4/§8, ledger §242 I-155-13): gate-12 F-G (`FootprintsNearPoint 0x631F10`, key `0x631F40`) took the lent lock for its `LotTable_Contains` leaf, then ran the pinned quadtree query `0x667480` at `0x631F9A` without `+0x918` beside the worker's remaining live passes. `P5bGate` (p5b.cpp, shared by P5b and TailUnlock) now admits only F-B and F-C on gate 12; an F-G acquire during an open window waits for the retake as before and counts in `p5bFgHeldOut` (counters v95, +0x3FEC; also in `p5bHeldOut`). Selftest `TestP5b` (gate class table, a lent-window F-G try held out and counted, F-C still granted; the threaded F-G acts count with the writer families). Combined build `game-copy/ts3native.asi.0324`.
 
 ## 12. Would design M hit? `[CellMemoProbe]` (2026-10-22, offline build, NOT run)
 
@@ -241,3 +242,105 @@ The §8.4 step 1 probe: measure before building M. Built in `native/ts3native/ce
 - **Build parked**: `game-copy/ts3native.asi.cellmemo`, sha256 `54C0C8DAA0C55B9B8E84A5B2C85FE22223D5EB9D42579F5FF73DC662FD82E99D` (0.36.23 + v88).
 - **Queue** `tools/harness/queues/cellmemo-probe.json`: `bp-cellmemo-verify`, `ip-cellmemo-verify` (day, 5 min, noisy OK). Pass: `cmReady` 1, `cmPlans` > 0, legs > 0, `cmCellUs` > 0. Read: would-hit ms/s = `cmHitCellUs` / 1000 / 300.
 - **Decision rule**: build M (`[CellAStarCache] Enabled=0 Shadow=1`, §8.4 step 2) only if would-hit >= ~5 ms/s of hold in BP or IP; below that drop M and look at M2 (neighbour lists) or the allocator share instead.
+## 13. Repeated replans: probe and `[RouteAsync] ReplanDedupe` (2026-10-22, static + offline build, NOT run)
+
+Chunk 4 (§4) and docs/151 D7 asked how often a follower replans the same request again within a short window, and whether a repeat of a **failed** plan can take the failure without planning. Ledger §237 (I-150-13-1 to I-150-13-8). Sources: capstone on the Steam 1.67 exe, the decompiled `ScriptCore.Route` and `SimRoutingComponent`, docs/92 §6-7 and docs/93 §2-5.
+
+### 13.1 Where
+
+Both ICs, whole: `IC_Route_Replan 0x765490` and `IC_Route_ReplanFromPosition 0x765550`. With `[RouteAsync] Kinds` hooking a kind, A10's `CallIc` runs the check (on the worker inside a job, or on the sim for a sync fallback); otherwise the section's own prologue detours do (release config: A10 off, sim thread). The managed wrappers (`Route.Replan`, `Route.ReplanFromPoint`) call `AboutToPlanCallback`, the IC, then `PostPlanCallback`: the callbacks still run either way.
+
+### 13.2 Why a served failure is the plan's own answer
+
+| # | step | tag |
+|---|---|---|
+| 1 | The IC's effect is: `RouteHandle_Lookup 0x74B2C0`, AddRef, `add [route+0x1F4],1` (`0x7654BA` / `0x765589`), the start builder (`0x7641D0` -> `0x75D920` -> `Route_GetFollowerPosition 0x752480`; or `0x7642C0` from the point), `Route_PlanCommon 0x7606E0` (resets `+0xE0..+0xF0`, `+0xA4/+0xA8`, `+0x140/+0x141`, `+0x48/+0x4C`, AGS `+0x3C`; goals; `Route_PlanLocked`; fills the path list), Release, the 0x48-byte result copy | verified (disassembly, docs/93 §4.1) |
+| 2 | Serving writes the stored result bytes and does the `+0x1F4` increment itself; `+0x1F4` has no reader found (docs/93 §4.1) | verified writer; absence of readers verified in the ranges docs/93 names |
+| 3 | The route is in the state the failed plan left: hash of the options O (lock keys, RouteOption/2, ignore and forbidden lists, preferred portal) and every route field PlanCommon writes, plus each path's status, nodes and blocker records, taken after the plan and compared before the repeat; any setter, follow start or other plan in between changes it (refused, `rdInval_0`) | verified field list; "no other route state matters" inferred (docs/92 §6 lists the IC's reads) |
+| 4 | Same request: same follower (`route+0x40/+0x44`), same IC, same destination set (each destination's first 0x40 bytes; list walk of `0x751FF0`: list at `+0x18`, destination = node - 4) and its `+0x20..+0x40` words, start within 10 cm (ReplanFromPosition: its point; Replan: `0x752480`, the same call the start builder makes) | verified offsets; 10 cm start tolerance inferred (D7's 0.25 m rule, tightened) |
+| 5 | Same world: `[RouteSnap]` change counters unchanged since the plan's end (`PrVersions`, as `[PlanRepeat]`); the per-object footprint family may change only when the route has neither `BlockedByPeople` (4) nor `BlockedByDynamicFootprints` (0x1000), the filters standing Sims' footprints are read through (docs/92 §7) | counters verified (docs/94 §10); "other footprints a failed plan reads do not change in 500 ms without a routing write" inferred, checked live by `rdWouldDiff_1` |
+| 6 | Same routing world (`g_rgLock`), no pending lot updates and no dirty lot index (`RtQuietWorld`): the plan would apply them first (docs/93 E1) | verified |
+| 7 | The planner is deterministic for equal inputs and world (no RNG in the closure; the obstacle replan's blocker order follows the search) | inferred (docs/93 §2.2); checked live by `rdWouldDiff_0` |
+| 8 | Door answers: `AboutToPlanRouteCallback` clears `SimRoutingComponent.LockedDoorsDuringPlan`; the plan's door answers (`Sim.OnPortalPathPlan`) refill it; its only readers are in the result-18 branch of `DoRouteFailureBehavior`, so result 18 is never served | verified (decompile); mods reading the list elsewhere inferred absent |
+| 9 | What a served call does not do: pending-update applies (refused when pending), lazy lot/room graph builds, A\* scratch, quadtree pin/flush (docs/93 E5-E13: skippable) | verified list (docs/93 §5) |
+| 10 | Bounded staleness: only within 500 ms of the real plan's end (a served call does not move the window), only failures; a goal that opened inside the window fails once more, as docs/151 D7 accepts | design |
+
+### 13.3 Built (`replandedupe.cpp`, counters v90, default 0)
+
+- `[RouteAsync] ReplanDedupe` = 0 not installed, 1 installed and serving (`rdMode` +0x38FC starts 1), 2 installed, observe only (`rdMode` 0). `--ab replandedupe`. Turns on the `[RouteSnap]` change counters (its world version), as `[PlanRepeat]` does. Installed after `[ProbeP10]`; owns the prologues before `[UnseenThrottle]` diagnostics (their v83 split then stays 0); docs/68 row.
+- **Observe** (both modes): `rdRepN[w][c]` / `rdRepUs[w][c]` = repeats by time since the previous plan's end (<= 250 / 500 / 1000 ms, cumulative) and class (0 failure with the same answer, 1 success with the same answer, 2 another answer), with their planned us; `rdCalls`, `rdUs`, `rdFails` per IC; `rdNoKey`.
+- **Check of the argument** (rdMode 0): an eligible failed repeat is planned anyway and compared byte for byte (`+0x44` is stale stack): `rdWould[e]`, `rdWouldSame[e]`, `rdWouldDiff[e]`, e = 0 nothing changed, 1 footprint writes only. `rdWouldDiff_0` must stay 0.
+- **Cut** (rdMode 1): `rdServed`, `rdServedUs` (the cached plan's us, the time saved per serve [inferred]); refusals `rdInval[4]` (route state, footprints with BlockedByPeople, routing writes, other: no version, world, not quiet, result 18, P4).
+- **Tests**: selftest `TestReplanDedupe` (fake handle table, route, destination set, follower position, IC): bands and classes, the observe check, served bytes and `+0x1F4`, every refusal, no-key cases, eviction. `steerro-test` checks the two `add [esi+0x1F4],1`, the `0x75D93E -> 0x752480` call and the `0x751FF0` list walk on the image; seeds 1-3 x 3000 pass. `hook-sites --check`: no new address missing (7 older ones are listed missing on master too), `check-docs-code` ok.
+- **Build parked**: `game-copy/ts3native.asi.dedupe`, sha256 `757CFA1E3174656C15FBA264B6B6C73411886578AA26799DBEDB30E7B8F9A97D` (0.36.23 + v90; built without v88).
+- **Queue** `tools/harness/queues/replan-dedupe.json`: `bp-dedupe-verify`, `ip-dedupe-verify` (day, 5 min, `ReplanDedupe=2`, `--ab replandedupe` 1-min slices: repeat counters > 0, `rdWouldDiff_0` = 0 on off slices, `rdServed` > 0 on on slices, stuck Sims not above the off slices, no crash), then night pairs BP / IP on release defaults and BP with A10 `Kinds=5` (off-first / on-first, 10 min, 2-min slices).
+- **Expected** [inferred]: unknown until the verify shares (the repeat rate was the open question of chunk 4). With A10 on, a served ReplanFromPosition job ends at once (19-31 ms of hold each, §1); at a 30% failed-repeat share that is chunk 4's -8..-13 ms/s hold. With A10 off, the cut is sim-thread sync plan time directly.
+## 14. Chunk 2: where the route job's allocation time goes (2026-10-22, static + offline census + probe build, NOT run)
+
+Question (§4 chunk 2): which callers inside `Route_PlanLocked` call `EA_AllocTagged 0x4E3F90` / `EA_Free 0x4E3F70`, how often per job and with what sizes, and is there a safe change at one or two dominant sites? Rule: measure before build. Ledger: §236 (I-150-14-1 to I-150-14-6).
+
+### 14.1 Static facts [verified]
+
+- **Call sites.** The direct-call closure of `Route_PlanLocked 0x82C6E0` to 10 hops (1,201 functions, `tools/mono-glue-closure.py` index) holds **550 allocator call sites in 261 functions**. Static counts say nothing about frequency, so §14.2 runs the planner.
+- **The allocator ignores the tag.** `0x4E3F90` passes only argument 1 (size) and argument 3 to `0x4E69D0` on the one global allocator `[0x11CB864]`; the tag pointer, name and line are dropped. `0x4E3F70` passes the pointer to `0x4E5920` on the same object. Two blocks of the same size, both asked for with argument 3 = 0, are interchangeable.
+- **`PathNodes_Insert 0x629140` already grows geometrically.** On a full vector (`0x62914C`) the new capacity is twice the old one, or 1 when empty (`0x6291B4`-`0x6291F2`); the alloc at `0x6291DE` asks for capacity x 64 bytes, the old buffer is freed at `0x629254`. So the §4 idea "grow the path-node vector geometrically" is already what the game does. What is left is the start capacity or a reserve, and that needs the final sizes and each vector's owner (68 callers in the closure).
+- **Post pass 16 (`0x64C7C0`) builds a throw-away list.** The list head sits on pass 16's own stack (`[esp+0x24]`, linked to itself at `0x64C7E4`-`0x64C80F`). Its 32-byte nodes come from `0x64CAD4` and from `0x59B120` (alloc `0x59B134`, called at `0x64D1EC` and `0x64D4B3`). Nodes are freed at all three exits: loops at `0x64D4F4` and `0x64D552`, and the clear `0x6263F0` at `0x64D592`. `0x64C580` also erases nodes (free `0x64C7A1`, its only direct allocator call). The node count is capped at `0x800` (`0x64D4C1`). No node outlives the call [verified for direct calls; a callee of `0x64C580` that splices nodes elsewhere was not ruled out].
+
+### 14.2 Offline census: the real planner on K8's worlds [measured offline]
+
+`steerro-test` K8 runs `PathPlan_WithRetries 0x661B50` on built worlds with EA alloc and free redirected to `RfNew`/`RfFreeP` (docs/94 §13.3). With `STEERRO_ALLOCSITES=1`, those two count calls by the game's return address (new, off by default). Counts are calls, not time. The worlds are synthetic, terrain and world manager are fakes, and the 320 plans include the copy runs and the `[OptsInit]` re-runs.
+
+| Site (call) | In | Seeds 1-2 (11 water legs): % of 1,086,824 allocs | Seeds 2-3 (no water leg): % of 321,663 allocs | Mean size | Freed at |
+|---|---|---|---|---|---|
+| `0x64CAD4` | pass 16 list `0x64C7C0` | 15.2% | **33.0%** | 32 B | `0x64D557` / `0x64D4F9` (42.8% of frees, seeds 2-3) |
+| `0x59B134` | list push `0x59B120` (from pass 16) | 8.7% | **9.7%** | 32 B | same |
+| `0x6291DE` | `PathNodes_Insert` grow | 8.7% | **18.9%, 80.5% of bytes** | 1,639 B | `0x629254` (16.0%) |
+| `0x6DFE2D` | `0x6DFDD0` (water grid search `0x620560` from `WaterPath_Plan 0x671930`) | **45.4%** | 10.6% | 16 B | `0xAEBDD6` |
+| `0x90B5FE` | `0x90B5D0` (from `0x620560` and others) | 6.7% | 1.5% | ~1 KB | `0x6209ED` |
+| `0x61B630`, `0x862244`, `0x66AFF0` | cell-table and node helpers | 2.0-2.9% each | 3.1-5.6% each | 13-33 B | own |
+
+Without water legs, **the pass 16 list and the `PathNodes_Insert` grow make up ~62% of allocator calls and ~84% of bytes**. With water legs, the water grid search's 16-byte nodes lead (IP/SV plans; 0.2% of BP planner samples, §2). On BP's sim-thread samples, `PathNodes_Insert` (315) and the post pass (125) own 71% of the 618 samples that have an allocator frame (§2). Every source agrees on the same two families. But time per call differs about 50-fold in size (1.6 KB vs 32 B), so their share of the worker's **time** is still unmeasured.
+
+### 14.3 Probe built: per-site table in `[RouteJobPhases]` (counters v92)
+
+- **Where.** `routephases.cpp` already times `0x4E3F90` and `0x4E3F70` on the worker inside a job. Each allocator frame now also writes:
+  - a 64-row table keyed by (allocator return address, return address of the innermost open phase frame, i.e. which call into which phase function): calls, self time in 100 ns units, bytes;
+  - a size histogram;
+  - `PathNodes_Insert` grows by new capacity (with their time);
+  - jobs bucketed by how many allocator calls they made.
+
+  Nothing new is hooked, and the switch stays `[RouteJobPhases] Enabled=1`. `raFull` counts calls that found no free row.
+- **Rounding fix (applies to v87 too).** Self time is now carried per phase in ticks. Before, each frame was truncated to whole microseconds, so an allocator call under 1 us counted 0 and v87 under-counted the allocator phase. The selftest sum check still holds.
+- **Report.** `node tools/harness/route-phases-report.ts <native.json> --seconds 300` prints the phases, then the site table with function names from `game-copy/analysis/functions.csv` (top 20 rows by time, calls per job, mean bytes, top-2 share) and the histograms. `--self-check` covers both parts.
+- **Tests.**
+  - selftest `TestRouteJobPhases`: v92 layout, rows split by site, bytes, size and per-job buckets, no recording outside a job.
+  - `steerro-test` seeds 1-3 x 3000: ok. The K8 census above is an opt-in run of the same test.
+  - `hook-sites --check`: no new sites; the docs/68 row notes the compared constant `0x6291E3`. The `OptsInit` FAIL line was already there before this change.
+  - `check-docs-code`: ok.
+- **Build parked.** `game-copy/ts3native.asi.routealloc`, sha256 `26D7EE3D97B115D12337E16D511103CDC1AB7EFC37A33C9EE58DC64FAD31B200` (0.36.23 + v92; v88/v90/v91 not in this branch).
+- **Queue.** `tools/harness/queues/routealloc.json`: `bp-routealloc-probe` and `ip-routealloc-probe`, day jobs of 5 min; a noisy machine is fine. Pass: `rjpReady` 1, `raAllocN`/`raFreeN` > 0, `raFull` 0, phases within 10% of `asyncUs`.
+
+### 14.4 Step 2 (`[RouteAlloc]`): not built yet, and why
+
+1. **Measure before build.** The census counts calls on synthetic worlds, and the sampler counts sim-thread plans. Neither gives the worker's allocator **time** per site. The probe answers that in one day job.
+2. **No safe "reserve" without sizes and owners.** `PathNodes_Insert` already doubles. A larger start capacity changes every one of its 68 callers, and some of them keep their vectors (the route path handed to the sim, lot graph data), so slack would stay alive with them. The `raInsCap` histogram gives the final sizes. The owners would still need checking.
+3. **A job-local bump arena is unsafe.** Blocks reach `EA_Free 0x4E3F70` from frees we do not own: the list clear `0x6263F0`, the erase in `0x64C580`, vector destructors in the sim's route. A non-EA block there is replay.cpp's crash H. Catching those frees means redirecting `EA_Free`, which touches the allocator itself (docs/148: Apex FastMemory owns it).
+
+**Design ready (build only if `bp-routealloc-probe` shows the two families at >= 50% of allocator time and that time is >= ~8 ms/s of the hold):** a per-thread **recycle cache of genuine EA blocks**, used only at retargeted call sites (rel32 `PatchCalls`, all or none).
+
+- **Sites.**
+  - Allocs `0x64CAD4` and `0x59B134` (32 B, argument 3 = 0) and `0x6291DE` (capacity x 64) are served from the cache when a block of exactly that size is held, else by EA.
+  - Frees `0x64D4F9` and `0x64D557` (pass 16 list nodes, 32 B by §14.1) put the block in the cache.
+  - Free `0x629254` puts the block in the cache with size `[ebx+8]-[ebx]` (the old capacity is still in the vector at that instruction, `0x629266` overwrites it later).
+- **Safe by construction.** Every cached block was allocated by EA and is valid for EA's free. A free site we did not retarget just frees to EA, and an alloc site we did not retarget just allocates from EA, so the coverage does not have to be complete.
+- **Guards.**
+  - Act only on the route worker inside a job.
+  - Pass through in clone runs (RpAlloc blocks in vectors, replay.cpp).
+  - Exact size classes only.
+  - Bounded: ~64 KB per thread.
+  - Flush to EA when the switch is turned off (`--ab routealloc`).
+- **Tests.**
+  - selftest: hits, misses, bound, flush.
+  - steerro K8 with the cache on: "no free of a non-EA block" and plans equal.
+- **Expected** [inferred]: the two families are ~71% of ~32 ms/s allocator time (§2). At a 50-80% hit rate that is **-8..-15 ms/s of hold, about -5..-10 ms/s of sim wait**.
+- **Cost:** about 2-3 h build plus tests, 1 day job, 2 clean nights (BP and IP pairs). The night pairs go into `routealloc.json` when step 2 is built.

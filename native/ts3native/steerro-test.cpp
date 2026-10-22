@@ -2358,9 +2358,25 @@ int main(int argc, char** argv) {
     assert(Matches((const void*)(uintptr_t)STEER_LOCO, kLocoPro, sizeof(kLocoPro)));
     for (int i = 0; i < QL_N; i++) assert(Matches((const void*)(uintptr_t)kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len));
     for (int i = 0; i < TW_N; i++) assert(Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len));
+    // design U phase 2 (docs/89 §12): both detour prologues and the two flush call sites on the image
+    assert(Matches((const void*)(uintptr_t)FT_FN, kFtPro, sizeof(kFtPro)) && Matches((const void*)(uintptr_t)UOL_FN, kUolPro, sizeof(kUolPro)));
+    for (DWORD s : {PFR_SITE, PFA_SITE}) {
+        const u8* p = (const u8*)(uintptr_t)s;
+        assert(p[0] == 0xE8 && (DWORD)(s + 5 + *(const LONG*)(p + 1)) == (s == PFR_SITE ? PFR_FN : PFA_FN));
+    }
     for (const CallSite& c : kTuSites) {  // TailUnlock (docs/150 §11): the four calls in 0x64E380 InstallTailUnlock retargets
         const u8* p = (const u8*)(uintptr_t)c.site;
         assert(p[0] == 0xE8 && (DWORD)(c.site + 5 + *(const LONG*)(p + 1)) == c.target);
+    }
+    {  // ReplanDedupe (docs/150 §13): the IC's replan count it repeats when serving, the follower-position call Replan's start
+       // builder makes (0x75D93E -> 0x752480), and the destination list walk the goal key copies (0x751FF0: list at +0x18,
+       // destination = node - 4)
+        static const u8 kAdd[] = {0x83, 0x86, 0xF4, 0x01, 0x00, 0x00, 0x01};  // add dword ptr [esi+0x1F4],1
+        assert(Matches((const void*)(uintptr_t)0x007654BA, kAdd, sizeof(kAdd)) && Matches((const void*)(uintptr_t)0x00765589, kAdd, sizeof(kAdd)));
+        const u8* p = (const u8*)(uintptr_t)0x0075D93E;
+        assert(p[0] == 0xE8 && (DWORD)(0x0075D93E + 5 + *(const LONG*)(p + 1)) == 0x00752480);
+        static const u8 kList[] = {0x8D, 0x59, 0x18}, kNode[] = {0x8D, 0x4E, 0xFC};  // lea ebx,[ecx+0x18]; lea ecx,[esi-4]
+        assert(Matches((const void*)(uintptr_t)0x00751FFA, kList, 3) && Matches((const void*)(uintptr_t)0x00752018, kNode, 3));
     }
     // P10 / G10-C (p10.cpp, docs/87): the three IC stubs' prologues, Route_PlanCommon has the goal step's prologue (site 10
     // moves there), and the call edges the P1b row and the G10-C keys rely on: 0x760BFA -> goal step, 0x764298 / 0x7643FB ->
@@ -4431,6 +4447,7 @@ int main(int argc, char** argv) {
             g_k8GaOrig = (K8GaFn)InstallDetour("K8 count 0x654CC0", 0x00654CC0, kGa, sizeof(kGa), (void*)K8GaCount);
         }
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_k8Main, 0, FALSE, DUPLICATE_SAME_ACCESS);
+        g_rfSites = GetEnvironmentVariableA("STEERRO_ALLOCSITES", NULL, 0) > 0;  // docs/150 §14: EA allocator calls by game call site (off by default)
         g_k8Since = GetTickCount64();  // from here on: 10 s without a finished plan = a hang (cuts and builds included)
         CloseHandle(CreateThread(NULL, 0, K8Watch, NULL, 0, NULL));
         for (DWORD seed = seedArg; seed < seedArg + 2; seed++) {
@@ -4464,6 +4481,16 @@ int main(int argc, char** argv) {
             K8Drop();
         }
         g_k8Since = 0;
+        if (g_rfSites) {  // one line per game call site (return address - 5 = the call); plans = K8's live + copy + [OptsInit] runs
+            g_rfSites = false;
+            LONG nAl = 0, nFr = 0;
+            for (int i = 0; i < 1024; i++) nAl += g_rfSiteN[i], nFr += g_rfSiteFree[i];
+            printf("K8 alloc sites (STEERRO_ALLOCSITES): %ld allocs, %ld frees, %ld K8 plans, table full %ld\n", nAl, nFr, g_k8Plans, g_rfSiteFull);
+            for (int i = 0; i < 1024; i++)
+                if (g_rfSiteAt[i])
+                    printf("K8 alloc site 0x%08lX %s %ld bytes %ld\n", g_rfSiteAt[i] - 5, g_rfSiteN[i] ? "alloc" : "free",
+                           g_rfSiteN[i] ? g_rfSiteN[i] : g_rfSiteFree[i], g_rfSiteBytes[i]);
+        }
         printf("K8 [OptsInit] (I-94-322): %ld plans with dirty stacks (copy side hub-like words): %ld differ without the options ctor "
                "patch, 0 with it\n", g_k8OiPlans, g_k8OiDiffOff);
         for (RkSite& s : g_k8Sites) memcpy((void*)(uintptr_t)s.at, s.saved, 5);
