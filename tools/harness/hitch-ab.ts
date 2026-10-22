@@ -184,6 +184,7 @@ export function causeOf(h: H, plan: SyncPlan | null, roots: string[] = [], logge
   if (k === 'wait') return `route job wait: ${keyName(h.rtMaxKey || '?')}`;
   if (k === 'gc') return 'GC';
   if (k === 'script') {
+    if (h.tasks?.length) return `script: ${h.tasks[0].name}`; // timed per run by the profiler (docs/166): no sampler needed
     const c = new Map<string, number>(); roots.forEach(r => c.set(r, (c.get(r) ?? 0) + 1));
     return `script: ${[...c].sort((a, b) => b[1] - a[1])[0]?.[0] ?? `${g('taskObjects') >= g('threaded') ? 'TaskObjects' : 'ThreadedObjects'} stage, no managed sample`}`;
   }
@@ -250,6 +251,7 @@ function selfCheck() {
   assert.equal(causeOf({ t: 0, wallMs: 900, route: 800, threaded: 850, byEntry: {} }, { ms: 790, ic: 'IC Plan', reason: 'NoStart' }), 'sync route plan: IC Plan NoStart');
   assert.equal(causeOf({ t: 0, wallMs: 400, threaded: 380, rtLock: 300, rtMaxKey: '0x00760bff' }, null), 'route job wait: gate 10 goal step (sync plan)');
   assert.equal(causeOf({ t: 0, wallMs: 400, taskObjects: 390 }, null, ['A.Run', 'B.Run', 'A.Run']), 'script: A.Run');
+  assert.equal(causeOf({ t: 0, wallMs: 400, taskObjects: 390, tasks: [{ stage: 'taskObjects', name: 'FunctionTask>N.X.Run', ms: 300 }] }, null, ['A.Run']), 'script: FunctionTask>N.X.Run');
   assert.equal(causeOf({ t: 0, wallMs: 600, gcMark: 500 }, null), 'GC');
   const pl = syncPlans('route async: sync plan 84 ms, IC Plan, reason Los, entry nojob\nroute async: sync plan 1313 ms, IC Plan, reason NoStart, entry nojob');
   assert.equal(matchPlan(pl, 1250)?.reason, 'NoStart'); assert.equal(matchPlan(pl, 1250), null); assert.equal(matchPlan(pl, 300), null);

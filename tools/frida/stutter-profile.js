@@ -12,6 +12,8 @@
 //   frida -n TS3W.exe -l tools/frida/stutter-profile.js -P '{"out":"C:/Users/Public/ts3prof","hitchMs":50}'
 // Output: <out>-seconds.csv (one row per second), <out>-hitches.jsonl (one line per slow iteration, `n` = iteration number)
 // and <out>-freezes.jsonl (one line per sim-to-render publish gap >= hitchMs: what the player sees as frozen Sims, docs/162).
+// Hitch lines also carry `tasks` (the 5 slowest script runs >= taskMinMs of that iteration: stage, name, ms, resume/yield
+// frames) and `taskRuns` (runs per stage), timed per run by a CModule with no thread suspended (docs/166; -P tasks:false = off).
 // Default <out> is ts3prof-<timestamp> in the game's working directory (Game\Bin).
 
 'use strict';

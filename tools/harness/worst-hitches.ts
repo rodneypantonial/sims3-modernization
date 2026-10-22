@@ -56,7 +56,12 @@ export function cause(h: H, rel: number, step: string | null) {
   const lead = (Object.entries(p) as [string, number][]).sort((a, b) => b[1] - a[1])[0][0];
   const waitMs = ['rtLock', 'rtOtherLock', 'rtJob', 'rtPlanWait'].reduce((s, k) => s + (h[k] ?? 0), 0);
   return { cls: classify(h, rel, step), lead, waitMs, wait: h.rtMaxKey ? `${keyName(h.rtMaxKey)} ${Math.round(h.rtMaxMs ?? 0)} ms` : '',
-    plans: Object.entries(h.byEntry ?? {}).map(([k, v]: any) => `${k.replace('Route_', '')} ${v.n}/${Math.round(v.ms)}`).join(', ') };
+    plans: Object.entries(h.byEntry ?? {}).map(([k, v]: any) => `${k.replace('Route_', '')} ${v.n}/${Math.round(v.ms)}`).join(', '),
+    tasks: taskList(h), topTask: h.tasks?.[0]?.name ?? '' };
+}
+// the profiler's slowest script runs of the iteration (stutter-profile.js task attribution, docs/166), top 3 as "name ms"
+export function taskList(h: H, n = 3): string {
+  return (h.tasks ?? []).slice(0, n).map((t: { name: string; ms: number; to?: string }) => `${t.name} ${Math.round(t.ms)}${t.to ? ` (yield ${t.to.split(' < ')[0]})` : ''}`).join(', ');
 }
 
 // queue log: "<ISO> $ ... profile-world.ts --tag <tag> ..." then "HH:MM:SS text" lines (UTC) until the next "$" line
@@ -307,10 +312,10 @@ function main(minMs: number, since: string, topN: number, jsonOut?: string) {
     const evc = new Map<string, number>(); s.forEach(x => x.events.forEach(e => { const k = e.replace(/[\d.:]+/g, '#').slice(0, 45); evc.set(k, (evc.get(k) ?? 0) + 1); }));
     if (evc.size) console.log(`queue log lines within -3..+5 s: ${[...evc].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `"${k}" ${v}`).join('; ')}`);
   }
-  console.log(`\n## Worst ${topN} game-only iterations\n| Run | rel s | wall | threaded | route | taskObjects | locomotion | class | lead bucket / longest wait | plans (n/ms) | native / managed samples |\n|---|---|---|---|---|---|---|---|---|---|---|`);
+  console.log(`\n## Worst ${topN} game-only iterations\n| Run | rel s | wall | threaded | route | taskObjects | locomotion | class | lead bucket / longest wait | plans (n/ms) | slowest script runs (ms) | native / managed samples |\n|---|---|---|---|---|---|---|---|---|---|---|---|`);
   for (const x of [...game].sort((a, b) => b.h.wallMs - a.h.wallMs).slice(0, topN)) {
     const c = cause(x.h, x.rel, x.step);
-    console.log(`| ${x.tag} | ${Math.round(x.rel)} | ${Math.round(x.h.wallMs)} | ${Math.round(x.h.threaded ?? 0)} | ${Math.round(x.h.route ?? 0)} | ${Math.round(x.h.taskObjects ?? 0)} | ${Math.round(x.h.locomotion ?? 0)} | ${x.cls} | ${c.lead}${c.wait ? ` / ${c.wait}` : ''} | ${c.plans} | ${x.native.length} / ${x.managed.length} |`);
+    console.log(`| ${x.tag} | ${Math.round(x.rel)} | ${Math.round(x.h.wallMs)} | ${Math.round(x.h.threaded ?? 0)} | ${Math.round(x.h.route ?? 0)} | ${Math.round(x.h.taskObjects ?? 0)} | ${Math.round(x.h.locomotion ?? 0)} | ${x.cls} | ${c.lead}${c.wait ? ` / ${c.wait}` : ''} | ${c.plans} | ${c.tasks} | ${x.native.length} / ${x.managed.length} |`);
   }
   // --ab runs: the switched patch on vs off per class (slices from ab.json, s since the profile-world start; warm-up slice left out)
   // first 60 s left out (load class); runs grouped by the switched patch names
@@ -349,7 +354,11 @@ function selfCheck() {
   assert(classify(h({ wallMs: 400, threaded: 300, route: 120 }), 100, null) === 'mixed route + script', 'mixed');
   assert(classify(h({ wallMs: 400, threaded: 150, locomotion: 200 }), 100, null) === 'locomotion', 'loco');
   const c = cause(h({ wallMs: 400, threaded: 380, route: 300, rtLock: 40, rtMaxMs: 30, rtMaxKey: '0x00760bff', byEntry: { Route_Plan: { n: 2, fail: 1, ms: 290.4 } } } as any), 100, null);
-  assert(c.cls === 'route search' && c.lead === 'route' && c.waitMs === 40 && c.wait === 'gate 10 goal step (sync plan) 30 ms' && c.plans === 'Plan 2/290', `cause ${JSON.stringify(c)}`);
+  assert(c.cls === 'route search' && c.lead === 'route' && c.waitMs === 40 && c.wait === 'gate 10 goal step (sync plan) 30 ms' && c.plans === 'Plan 2/290' && c.tasks === '', `cause ${JSON.stringify(c)}`);
+  // task attribution (docs/166): top 3 runs, yield point's innermost frame
+  const ct = cause(h({ wallMs: 600, taskObjects: 580, tasks: [{ stage: 'taskObjects', name: 'FunctionTask>NRaas.X.Run', ms: 410.4, to: 'A.DoLoop < B.Run' },
+    { stage: 'taskObjects', name: 'Sims3.Gameplay.Autonomy.AutonomyManager', ms: 90 }, { stage: 'oneShot', name: 'Y', ms: 20 }, { stage: 'threaded', name: 'Z', ms: 10 }] } as any), 100, null);
+  assert(ct.cls === 'TaskObjects burst' && ct.topTask === 'FunctionTask>NRaas.X.Run' && ct.tasks === 'FunctionTask>NRaas.X.Run 410 (yield A.DoLoop), Sims3.Gameplay.Autonomy.AutonomyManager 90, Y 20', `task cause ${JSON.stringify(ct)}`);
   const q = queueEvents('2026-10-18T03:17:51.346Z $ node profile-world.ts --tag x-ip --minutes 10\n03:18:52 managed sampler 180 s\n03:20:00 repro r step save_game: {}\n\n2026-10-18T04:00:00.000Z $ node other.ts\n04:00:01 not ours\n', 'x-ip');
   assert(q.start === Date.parse('2026-10-18T03:17:51.346Z') && q.events.length === 2 && isStep(q.events[1].text) && !isStep(q.events[0].text), 'queueEvents');
   // fine fit: samples taken 5 s (epoch) after QPC 10000.. ; route hitch at QPC 10000-10400, route-free one at 20000-20400
