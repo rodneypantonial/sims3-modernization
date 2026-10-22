@@ -376,6 +376,7 @@ static void TestRouteToObjRO() {
         static u8 fA[0x80], fB[0x80], cA[0x24], cB[0x24];
         MakeFp(fA, cA, 0x600, 9, 1);
         MakeFp(fB, cB, 0x501, 0x11, 1);
+        static LONG taken0;
         struct W {
             static void Set(bool b) {  // under QL exclusive (worker) or with no worker (setup)
                 InterlockedIncrement(&gen1);
@@ -386,7 +387,10 @@ static void TestRouteToObjRO() {
                 InterlockedIncrement(&gen2);
             }
             static DWORD WINAPI Worker(LPVOID) {
-                for (int j = 0; j < 120; j++) {
+                // 120 jobs, then more until the sim has 64 answers (a loaded machine can starve the sim thread through all 120
+                // jobs: 0 answered in 2 of 6 busy runs); bounded below the sim side's 20 s HANG
+                const ULONGLONG t0 = GetTickCount64();
+                for (int j = 0; j < 120 || (ts3native_counters.rtoTaken - taken0 < 64 && GetTickCount64() - t0 < 15000); j++) {
                     P5bAcq(g_p5bW + 0x918, NULL, &dl);
                     g_async.lock = g_p5bW + 0x918;
                     TwArm(true);
@@ -411,7 +415,8 @@ static void TestRouteToObjRO() {
         W::Set(false);
         k.rtoMode = 1, k.rtoShadow = 0;
         g_twArmed = 0;
-        const LONG taken0 = k.rtoTaken, ref0 = refCalls;
+        taken0 = k.rtoTaken;
+        const LONG ref0 = refCalls;
         DWORD wtid = 0;
         HANDLE w = CreateThread(NULL, 0, W::Worker, NULL, 0, &wtid);
         g_workerTid = wtid;

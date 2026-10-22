@@ -262,7 +262,9 @@ static void TestGate0Ro() {
     g_g0Rehash = 0;
     HANDLE wr = CreateThread(NULL, 0, G0Rehasher, NULL, 0, NULL);
     const LONG served0 = k.g0Served, ql0 = k.g0Fb[G0_FB_QL];
-    for (int i = 0; i < 200000 && (k.g0Served - served0 < 2000 || g_g0Rehash < 2000); i++) {
+    // bounded by time, not iterations: under load the rehasher can get too few slices in a fixed count
+    const ULONGLONG tEnd = GetTickCount64() + 15000;
+    for (int i = 0; (k.g0Served - served0 < 2000 || g_g0Rehash < 2000) && GetTickCount64() < tEnd; i++) {
         frame(kG0Ga[i & 3], 0x12);
         RgEnter(0, slot);
         const bool held = t_qlShared == 1;
