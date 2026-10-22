@@ -20,7 +20,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keyName } from './hitch-attr-report.ts';
-import { baseWins, exclAdd, exclTable, exclusion, runContext, STEP_POST_MS, type ExclRow, type RunCtx } from './worst-hitches.ts';
+import { baseWins, exclAdd, exclTable, exclusion, queueEvents, runContext, STEP_POST_MS, type ExclRow, type RunCtx, type Win } from './worst-hitches.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
@@ -254,20 +254,46 @@ export function poolReport(label: string, args: string[], armsWanted: string[]):
 // ---- scenarios (docs/168 §3): what the real-only tables leave out on purpose. Iterations and publish gaps inside the run's
 // repro-triggered windows (each labelled by its step's agent command), plus 0-step iterations >= 1 s, are the scenario's own cost;
 // the load minute stays out (a step's window that ends inside it is the lead-in, not the scenario)
-type ScenRun = { tag: string; rows: Row[]; hitches: H[]; freezes: Fz[]; ctx: Pick<RunCtx, 'wins'>; arms: Record<string, Arm>; invalid: string | null };
+// steps = queue-log texts of the repro-triggered windows, in runContext's order (one per window); with loop / ABBA arm notes
+// ('[arm off #1]', '[fire on #2]') a firing runs from its first step's window start to the next firing's start (or the run end):
+// delayed effects (stuck checks 1 sim-minute after the arming call) stay with their arm instead of the next step's window
+type ScenRun = { tag: string; rows: Row[]; hitches: H[]; freezes: Fz[]; ctx: Pick<RunCtx, 'wins'>; arms: Record<string, Arm>; invalid: string | null; steps?: string[] };
+export function firingWins(wins: Win[], steps: string[] | undefined, end: number) {
+  const f: { a: number; b: number; arm: string; n: number }[] = [];
+  if (steps?.length !== wins.length) return f; // no offset (no windows) or a log that does not line up: old per-step windows
+  wins.forEach((w, i) => { const m = /^repro \S+ step \w+ \[[^\]]*\b(on|off) #(\d+)\]/.exec(steps[i]); if (m && f.at(-1)?.n !== +m[2]) f.push({ a: w.a, b: end, arm: m[1], n: +m[2] }); });
+  f.forEach((x, i) => { if (f[i + 1]) x.b = f[i + 1].a; });
+  return f;
+}
 export function scenarioRows(r: ScenRun) {
   const first = r.rows[Math.min(59, r.rows.length - 1)]?.t ?? 0, wins = r.ctx.wins.filter(w => w.why === 'repro-triggered');
+  const fw = firingWins(wins, r.steps, r.rows.at(-1)?.t ?? 0).filter(f => f.b > first), arms: Record<string, Arm & { firings: number }> = {};
+  for (const f of fw) { const x = arms[f.arm] ??= { iters: 0, secs: 0, hitches: [], excl: new Map(), freezes: [], firings: 0 }; x.firings++; x.secs += (f.b - Math.max(f.a, first)) / 1000; }
+  const fire = (b: number) => fw.find(f => f.a <= b && b < f.b);
   const label = (a: number, b: number, wallMs = 0, steps?: number) => b <= first ? null : wins.find(w => w.a < b && w.b > a)?.what ?? (steps === 0 && wallMs >= 1000 ? 'save/load (0-step >= 1 s)' : null);
   const by = new Map<string, { it: number[]; fz: number[] }>(), at = (k: string) => by.get(k) ?? by.set(k, { it: [], fz: [] }).get(k)!;
-  for (const h of r.hitches) { const k = label(h.t - h.wallMs, h.t, h.wallMs, h.steps); if (k) at(k).it.push(h.wallMs); }
-  for (const f of r.freezes) { const k = label(f.t0, f.t1); if (k) at(k).fz.push(f.gapMs); }
-  const nat = r.arms.all ? armStats(r.arms.all) : null, c = (xs: number[], t: number) => xs.filter(x => x >= t).length;
-  return [...by].map(([k, v]) => `| ${r.invalid ? `${r.tag} (INVALID)` : r.tag} | ${k} | ${wins.filter(w => w.what === k && w.b > first).length} | ${c(v.it, 100)} | ${c(v.it, 300)} | ${c(v.it, 1000)} | ${f0(Math.max(0, ...v.it))} | ${f0(v.it.reduce((s, x) => s + x, 0))} | ${c(v.fz, 300)} | ${c(v.fz, 1000)} | ${f0(Math.max(0, ...v.fz))} | ${nat ? f1(nat.per10[1]) : '-'} |`);
+  for (const h of r.hitches) { const g = h.t > first && fire(h.t); if (g) { arms[g.arm].hitches.push(h); continue; } const k = label(h.t - h.wallMs, h.t, h.wallMs, h.steps); if (k) at(k).it.push(h.wallMs); }
+  for (const f of r.freezes) { const g = f.t1 > first && fire(f.t1); if (g) { arms[g.arm].freezes!.push(f.gapMs); continue; } const k = label(f.t0, f.t1); if (k) at(k).fz.push(f.gapMs); }
+  const nat = r.arms.all ? armStats(r.arms.all) : null, c = (xs: number[], t: number) => xs.filter(x => x >= t).length, name = r.invalid ? `${r.tag} (INVALID)` : r.tag;
+  const rows = [...by].map(([k, v]) => `| ${name} | ${k} | ${wins.filter(w => w.what === k && w.b > first).length} | ${c(v.it, 100)} | ${c(v.it, 300)} | ${c(v.it, 1000)} | ${f0(Math.max(0, ...v.it))} | ${f0(v.it.reduce((s, x) => s + x, 0))} | ${c(v.fz, 300)} | ${c(v.fz, 1000)} | ${f0(Math.max(0, ...v.fz))} | ${nat ? f1(nat.per10[1]) : '-'} |`);
+  const armRows = Object.entries(arms).map(([k, x]) => { const w = x.hitches.map(h => h.wallMs); return `| ${name} | ${k} | ${x.firings} | ${f1(x.secs / 60)} | ${[100, 300, 500, 1000].map(t => c(w, t)).join(' | ')} | ${f0(Math.max(0, ...w))} | ${c(x.freezes!, 300)} |`; });
+  return { rows, armRows, arms: fw.length ? arms : null };
 }
+const reproSteps = (tag: string, secs: number) => {
+  const f = join(QUEUE, `${tag}.log`); if (!existsSync(f)) return undefined;
+  // the same events, in the same order, as runContext's repro-triggered windows
+  return queueEvents(readFileSync(f, 'utf8'), tag, secs).events.map(e => e.text).filter(t => { const m = /^repro \S+ step (\w+)/.exec(t); return m ? m[1] !== 'wait' : /save_game|saving|test_env guard/.test(t); });
+};
 export function scenarioReport(args: string[]) {
-  return [`Scenario cost: harness-triggered windows (step + ${STEP_POST_MS / 1000} s after), labelled by agent command; NOT natural play (docs/168 §3)`, '',
+  const runs = expandTags(args).map(t => { const r = loadRun(t); return { ...r, steps: reproSteps(t, r.secs) }; }), sc = runs.map(scenarioRows);
+  const L = [`Scenario cost: harness-triggered windows (step + ${STEP_POST_MS / 1000} s after; steps with arm notes: per arm below), labelled by agent command; NOT natural play (docs/168 §3)`, '',
     '| Run | step (scenario) | windows | iterations >= 100 | >= 300 | >= 1000 | max ms | ms in windows >= 50 | freezes >= 300 | freezes >= 1000 | max gap ms | natural >= 300 per 10 min (same run) |',
-    `|${'---|'.repeat(12)}`, ...expandTags(args).map(loadRun).flatMap(scenarioRows)].join('\n');
+    `|${'---|'.repeat(12)}`, ...sc.flatMap(s => s.rows)];
+  const ok = sc.filter((s, i) => s.arms && !runs[i].invalid), on = ok.flatMap(s => s.arms!.on ? [s.arms!.on] : []), off = ok.flatMap(s => s.arms!.off ? [s.arms!.off] : []);
+  if (sc.some(s => s.arms)) L.push('', 'Per arm: a firing = its first step\'s start to the next firing\'s start (or the run end)', '',
+    '| Run | arm | firings | min | iterations >= 100 | >= 300 | >= 500 | >= 1000 | max ms | visible freezes >= 300 |', `|${'---|'.repeat(10)}`, ...sc.flatMap(s => s.armRows));
+  if (on.length && off.length) L.push('', CI_HEAD, ...ciPairRows(ok.length > 1 ? `${ok.length} runs pooled` : runs[sc.indexOf(ok[0])].tag, on, off));
+  return L.join('\n');
 }
 
 // ---- causes: which work leads each >= 300 ms iteration
@@ -396,7 +422,22 @@ function selfCheck() {
   const sh = [...hs, { t: 105_000, wallMs: 2500, steps: 1 }, { t: 150_500, wallMs: 1200, steps: 0 }, { t: 25_000, wallMs: 900, steps: 1 }];
   const sc = scenarioRows({ tag: 't', rows, hitches: sh, freezes: [{ t0: 102_400, t1: 105_100, gapMs: 2700, iters: 1 }], ctx: { wins: sw }, arms: splitRun(rows, sh, undefined, { wins: sw, foreground: false }), invalid: null });
   // (plus the four 120 ms fixture hitches at 100.5-109.5 s)
-  assert.equal(sc.length, 2); assert.match(sc[0], /^\| t \| build_mode \| 1 \| 5 \| 1 \| 1 \| 2500 \| 2980 \| 1 \| 1 \| 2700 \|/); assert.match(sc[1], /save\/load \(0-step >= 1 s\) \| 0 \| 1 \| 1 \| 1 \| 1200 /);
+  assert.equal(sc.rows.length, 2); assert.match(sc.rows[0], /^\| t \| build_mode \| 1 \| 5 \| 1 \| 1 \| 2500 \| 2980 \| 1 \| 1 \| 2700 \|/); assert.match(sc.rows[1], /save\/load \(0-step >= 1 s\) \| 0 \| 1 \| 1 \| 1 \| 1200 /);
+  assert.equal(sc.arms, null);
+  // arm notes: off firing #1 (patches 70-81 s, fire 81-92 s), on firing #2 from 100 s to the run end; a delayed 800 ms hitch at
+  // 95 s (after the off fire window, before the on firing) stays with off; the step in the load minute is out
+  const lw = [{ a: 20_000, b: 30_000, what: 'time' }, { a: 70_000, b: 81_000, what: 'patches off' }, { a: 81_000, b: 92_000, what: 'fire off' },
+    { a: 100_000, b: 111_000, what: 'patches on' }, { a: 111_000, b: 122_000, what: 'fire on' }].map(w => ({ ...w, why: 'repro-triggered' as const }));
+  const lsteps = ['repro t step time: {}', 'repro t step patches [arm off #1]: {}', 'repro t step fire [fire off #1]: {}', 'repro t step patches [arm on #2]: {}', 'repro t step fire [fire on #2]: {}'];
+  const lh = [{ t: 25_000, wallMs: 900, steps: 1 }, { t: 85_000, wallMs: 350 }, { t: 95_000, wallMs: 800 }, { t: 130_000, wallMs: 400 }];
+  const lr = { tag: 't', rows, hitches: lh, freezes: [{ t0: 149_500, t1: 150_000, gapMs: 500, iters: 1 }], ctx: { wins: [...baseWins(rows), ...lw] }, arms: {}, invalid: null };
+  const old = scenarioRows(lr); // no step texts: per-step windows, the delayed hitch is lost
+  assert.equal(old.arms, null); assert.equal(old.rows.length, 1); assert.match(old.rows[0], /^\| t \| fire off \| 1 \| 1 \| 1 \| 0 \| 350 \|/);
+  const la = scenarioRows({ ...lr, steps: lsteps });
+  assert.equal(la.rows.length, 0); assert.equal(la.arms!.off.secs, 30); assert.equal(la.arms!.on.secs, 100);
+  assert.deepEqual(la.armRows, ['| t | off | 1 | 0.5 | 2 | 2 | 1 | 0 | 800 | 0 |', '| t | on | 1 | 1.7 | 1 | 1 | 0 | 0 | 400 | 1 |']);
+  assert.equal(ciPairRows('t', [la.arms!.on], [la.arms!.off]).length, 8);
+  assert.equal(firingWins(lw, lsteps.slice(1), 200_000).length, 0); // log does not line up: old behaviour
   // one real result folder, when the data is here: arms add up and every recorded hitch is placed or in a dropped second
   const real = 'clean-night-0.2.0-2026-10-21-bp-fb-play-onfirst';
   if (existsSync(PROFILE) && expandTags([real]).length) {
