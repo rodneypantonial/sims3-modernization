@@ -3355,3 +3355,18 @@ Same columns as §3. Sources: capstone on `game-copy/bin/TS3W.exe` (Steam 1.67),
 | I-150-11-5 | 150 §11.1 | `World_GetHeightAt 0xC6A250` (with `FindById` under it) reads no `+0x918`-guarded state; the sim calls it without the lock | caller scan of `0xC6A250` | - | sim callers without `+0x918` | one guarded caller only = re-check | inferred (docs/94 N1-N2) |
 | I-150-11-6 | 150 §11.1 | Pass 16's only global writes are the function-static SSE constants at `0x11CF0B0`-`0x11CF110` (same values from any thread) | disassembly `0x64CB43`-`0x64CBFF` | - | - | - | **verified** |
 | I-150-11-7 | 150 §11.3 | Lending around passes 16-19 lowers the sim's keyed `+0x918` wait by ~2-6 ms/s in BP (lent share ~5-10% of the hold) | night pairs, pair mean | `bp-tailunlock-play-*`, `ip-tailunlock-play-*` | on < off in both orders | < 1 ms/s = keep off | inferred (not run) |
+
+## §NEW-F. Additions 2026-10-22 (docs/150 §13: repeated replans, `[RouteAsync] ReplanDedupe`; static + offline build, no run)
+
+Same columns as §3. Sources: capstone on `game-copy/bin/TS3W.exe` (Steam 1.67: `0x765490`, `0x765550`, `0x7641D0`, `0x7642C0`, `0x75D920`, `0x752480`, `0x7606E0`, `0x751FF0`), decompiled `ScriptCore.Route` and `SimRoutingComponent`; `native/ts3native/replandedupe.cpp`, selftest `TestReplanDedupe`, `steerro-test` seeds 1-3 x 3000.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-150-13-1 | 150 §13.2 (1-2) | Besides the result, a replan IC's only route write outside `Route_PlanCommon` is `route+0x1F4` += 1, which serving repeats | disassembly of both ICs; `steerro-test` checks both `add` sites | - | - | - | **verified** |
+| I-150-13-2 | 150 §13.2 (3) | A route whose options, PlanCommon-written fields and paths hash equal to the failed plan's end state is in that plan's state; nothing else on the route feeds the next plan | live `rdWouldDiff_0` | `bp-dedupe-verify`, `ip-dedupe-verify` | `rdWouldDiff_0` = 0 | any = stop, keep off, find the field | inferred (field list verified, docs/92 §6) |
+| I-150-13-3 | 150 §13.2 (5) | No routing write counted by `[RouteSnap]` + same route state = same failed answer (planner deterministic, I-150-13-7) | live `rdWouldSame_0` vs `rdWould_0` | verify jobs | equal | a difference = an uncounted writer or nondeterminism: stop | inferred |
+| I-150-13-4 | 150 §13.2 (5) | For a route without `BlockedByPeople` / `BlockedByDynamicFootprints`, per-object footprint writes within 500 ms rarely change a failed answer | live `rdWouldDiff_1` / `rdWould_1` | verify jobs | < 5% | more = drop the footprint allowance (serve only `rdWould_0` cases) | inferred |
+| I-150-13-5 | 150 §13.2 (8) | `LockedDoorsDuringPlan` is read only in the result-18 branch of `DoRouteFailureBehavior` (cleared by `AboutToPlanRouteCallback` before every Replan/ReplanFromPoint IC) | decompile read | - | - | mods reading it elsewhere would see an empty list after a served call | **verified** (vanilla); mods inferred |
+| I-150-13-6 | 150 §13.2 (4) | Replan's start is `Route_GetFollowerPosition 0x752480` (called from `0x75D93E`); the destination list walk is `0x751FF0` (list at `+0x18`, destination = node - 4) | disassembly; `steerro-test` | - | - | - | **verified** |
+| I-150-13-7 | 150 §13.2 (7) | The planner has no RNG; equal inputs and world give byte-equal results (blocker order included) | live `rdWouldDiff_0` | verify jobs | 0 | - | inferred (docs/93 §2.2) |
+| I-150-13-8 | 150 §13.3 | Failed repeats within 500 ms are a large enough share of replan time to matter (chunk 4's 30% assumption) | `rdRepUs_1_0` / `rdUs` and `rdServedUs` per s | verify jobs, then night pairs | > 10% of replan us | < 5% = keep off, drop chunk 4 | open |

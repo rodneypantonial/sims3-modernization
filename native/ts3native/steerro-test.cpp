@@ -2362,6 +2362,16 @@ int main(int argc, char** argv) {
         const u8* p = (const u8*)(uintptr_t)c.site;
         assert(p[0] == 0xE8 && (DWORD)(c.site + 5 + *(const LONG*)(p + 1)) == c.target);
     }
+    {  // ReplanDedupe (docs/150 §13): the IC's replan count it repeats when serving, the follower-position call Replan's start
+       // builder makes (0x75D93E -> 0x752480), and the destination list walk the goal key copies (0x751FF0: list at +0x18,
+       // destination = node - 4)
+        static const u8 kAdd[] = {0x83, 0x86, 0xF4, 0x01, 0x00, 0x00, 0x01};  // add dword ptr [esi+0x1F4],1
+        assert(Matches((const void*)(uintptr_t)0x007654BA, kAdd, sizeof(kAdd)) && Matches((const void*)(uintptr_t)0x00765589, kAdd, sizeof(kAdd)));
+        const u8* p = (const u8*)(uintptr_t)0x0075D93E;
+        assert(p[0] == 0xE8 && (DWORD)(0x0075D93E + 5 + *(const LONG*)(p + 1)) == 0x00752480);
+        static const u8 kList[] = {0x8D, 0x59, 0x18}, kNode[] = {0x8D, 0x4E, 0xFC};  // lea ebx,[ecx+0x18]; lea ecx,[esi-4]
+        assert(Matches((const void*)(uintptr_t)0x00751FFA, kList, 3) && Matches((const void*)(uintptr_t)0x00752018, kNode, 3));
+    }
     // P10 / G10-C (p10.cpp, docs/87): the three IC stubs' prologues, Route_PlanCommon has the goal step's prologue (site 10
     // moves there), and the call edges the P1b row and the G10-C keys rely on: 0x760BFA -> goal step, 0x764298 / 0x7643FB ->
     // Route_PlanCommon (returns 0x76429D / 0x764400)

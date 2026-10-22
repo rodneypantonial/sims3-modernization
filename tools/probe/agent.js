@@ -1398,6 +1398,12 @@ rpc.exports = {
       // tuTrip_<i> 0 +0x918 acquire, 1 gate, 2 routing site (must stay 0). Built after v87 without v88 (moves at v88's merge)
       if (c.readS32() >= 89) f.push('tuMode', 'tuReady', 'tuWins', ...n('tuRefused', 4), 'tuReleasedUs', 'tuRetakeUs',
         'tuRetakeMaxUs', ...n('tuTrip', 3));
+      // v90 (docs/150 §13): [RouteAsync] ReplanDedupe; arrays [0] Replan, [1] ReplanFromPosition; rdRepN/rdRepUs_<w>_<c>: w band
+      // <=250/500/1000 ms, c 0 failure same answer, 1 success same answer, 2 other answer; rdInval_<i> 0 route state, 1 footprints
+      // (BlockedByPeople), 2 routing writes, 3 other; rdWould*_<i> 0 nothing changed, 1 footprints only. Built after v89 without v88
+      if (c.readS32() >= 90) f.push('rdMode', 'rdReady', ...n('rdCalls', 2), ...n('rdUs', 2), 'rdNoKey', ...n('rdFails', 2),
+        ...n('rdRepN', 9, 3), ...n('rdRepUs', 9, 3), ...n('rdInval', 4), ...n('rdWould', 2), ...n('rdWouldSame', 2), ...n('rdWouldDiff', 2),
+        'rdServed', 'rdServedUs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

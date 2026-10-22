@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3627 int32 (v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3666 int32 (v90 replan dedupe and v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1413,8 +1413,28 @@ struct Ts3nCounters {
     LONG tuRetakeMaxUs;              // +0x389C, longest such wait
     LONG tuTrip[3];                  // +0x38A0, tripwires inside a window (retaken at once): 0 worker +0x918 acquire, 1 gate site,
                                      //   2 routing site (rtsites.cpp, not a lot-index or physics read)
+    // v90 (docs/150 §13, replandedupe.cpp; built at 0x38AC right after v89, moves after v88 at its merge): [RouteAsync]
+    // ReplanDedupe, repeated Replan / ReplanFromPosition calls ([0] Replan, [1] ReplanFromPosition) and the failed-repeat cut
+    LONG rdMode;                     // +0x38AC, switch (--ab replandedupe): 1 = serve a failed repeat within 500 ms, 0 = observe
+    LONG rdReady;                    // +0x38B0, bit 0 Replan, 1 ReplanFromPosition covered, 2 world version seen, 3 own detour
+    LONG rdCalls[2];                 // +0x38B4, IC calls (served ones included)
+    LONG rdUs[2];                    // +0x38BC, their planned time (served ones excluded; shortcut: us, wraps after 35 min)
+    LONG rdNoKey;                    // +0x38C4, calls without a key (no route, no follower, follower position failed, fault)
+    LONG rdFails[2];                 // +0x38C8, planned calls whose result type is not 1 Succeeded
+    LONG rdRepN[3][3];               // +0x38D0, repeats (same follower, IC, goal, start within 10 cm) by time since the previous
+                                     //   plan's end [<= 250, <= 500, <= 1000 ms, cumulative] x [failure with the same answer,
+                                     //   success with the same answer, another answer]
+    LONG rdRepUs[3][3];              // +0x38F4, their planned time
+    LONG rdInval[4];                 // +0x3918, failed repeats within 500 ms not eligible: 0 route state changed, 1 footprint writes
+                                     //   with BlockedByPeople / BlockedByDynamicFootprints, 2 other routing writes, 3 other (no
+                                     //   world version, world changed or not quiet, result 18, P4)
+    LONG rdWould[2];                 // +0x3928, eligible repeats that were planned (rdMode 0) [nothing changed, footprints only]
+    LONG rdWouldSame[2];             // +0x3930, of those: the plan gave the cached answer (the live equivalence check)
+    LONG rdWouldDiff[2];             // +0x3938, of those: another answer (must stay 0 for [0])
+    LONG rdServed;                   // +0x3940, failed repeats answered from the cache (rdMode 1)
+    LONG rdServedUs;                 // +0x3944, the cached plans' time (the time a served call would have planned, estimate)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {90,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1849,10 +1869,17 @@ static IcPlanFn g_icPlanOrig;
 // IC_Route_ReplanFromPosition 0x765550 add the start point as three floats by value ([ebp+0x10..0x18]) [verified disassembly]
 typedef u8*(__cdecl* IcPointFn)(u8* out, DWORD handle, float x, float y, float z);
 static void* g_arOrig[4];  // [kind]: the trampolines of the three collect detours ([0] unused: g_icPlanOrig)
-static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
+static u8* CallIcRaw(int kind, u8* out, DWORD handle, const float* pt) {
     if (!kind) return g_icPlanOrig(out, handle);
     if (kind == 1) return ((IcPlanFn)g_arOrig[1])(out, handle);
     return ((IcPointFn)g_arOrig[kind])(out, handle, pt[0], pt[1], pt[2]);
+}
+// [RouteAsync] ReplanDedupe (replandedupe.cpp, docs/150 §13): Replan / ReplanFromPosition through its repeat check
+static volatile LONG g_rdOn;
+static u8* RdRun(int kind, u8* out, DWORD handle, const float* pt, u8* (*inner)(int, u8*, DWORD, const float*));
+static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
+    if (g_rdOn && (kind == 1 || kind == 3)) return RdRun(kind, out, handle, pt, CallIcRaw);
+    return CallIcRaw(kind, out, handle, pt);
 }
 static void WaitAsyncDone();
 // P5c (p5c.cpp, [RouteSnap] FreeLock=1, docs/94 §22.11): the sim may own the job's +0x918 inside a window; it never waits for
@@ -3126,6 +3153,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "tailunlock.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
+#include "replandedupe.cpp"
 #include "optsinit.cpp"
 #include "hitchattr.cpp"
 #include "unseen.cpp"
@@ -3205,6 +3233,7 @@ static void Run(HMODULE self) {
         InstallLocoWindow(ini);
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallP10(ini);
+        InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
