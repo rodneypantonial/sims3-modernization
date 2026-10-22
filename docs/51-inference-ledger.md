@@ -3711,3 +3711,14 @@ Same columns as §3. Sources: Steam 1.67 `TS3W.exe` disassembly (`ServiceList_Up
 | I-167-6 | 167 §7.1 | In a BP camera pan, World/Service (lot streaming, `WorldManager_Update`) leads the services stage in frames > 100 ms, ahead of RenderSystem, CAS/SimService, TextureCompositor and ResourceSystem; JobManager never leads a frame > 300 ms (timeslice) | `freeze-report.ts <tag>` "Services by service" | `bp-freeze-pan` with `frame-times.js` | World/Service leads most frames > 100 ms | another service leads = static guess wrong | open |
 | I-167-7 | 167 §7.2-7.3 | The two walk probes time each service per frame with no thread suspended, ignore skipped and nested nodes, refuse changed walk bytes, unload safely with the main thread inside a service, and cost ~0.2 us per probe call (~10 us per game frame) | dummy test | `python tools/probe/frame-stages-test.py` | PASS | - | verified (dummy, 3 of 3); game cost inferred |
 | I-167-8 | 167 §7.2 | Frida patches hook bytes without suspending the thread: a tight loop over a hook site can run a half-written `jmp` during attach/detach | HEAD dummy test repeated | `frame-stages-test.py` x6 | occasional access violation at stub entry +1/+4 | - | verified (dummy, 1 of 6 at HEAD); game risk per frame inferred tiny |
+
+## 268. Additions 2026-10-22 (docs/169 "Main thread": main-thread hitch repros; agent compiled, queue dry-run ok, no game run)
+
+Same columns as §3. Sources: docs/167 §7 (services split), docs/28 §5.2 (lot activation), docs/42 (SimService), the game's script effect names (`VisualEffect.Create` call sites).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-169-1 | 169 Main thread | A camera jump (no pan) followed by 8 s still at street zoom lets lot scoring activate the lots around the target, so lots stream in on every jump | `[LotStream]` `lotAdds` per second; `frame-lead.ts` | `bp-main-lots` | >= 20 lot adds in 4 min, World/Service leads >= 20 frames > 50 ms | lotAdds >= 20 | open |
+| I-169-2 | 169 Main thread | Spawned Sims and forced outfit changes on the lot in view queue SimService builds that run on the main thread (`SimService_Update 0x5F0E50`, main slot) and lead slow frames | `frame-lead.ts`, `freeze-report.ts` "Services by service" | `bp-main-cas` | CAS/SimService leads >= 20 frames > 50 ms | min 20 | open |
+| I-169-3 | 169 Main thread | 24 swarm effects re-created every 3 s around the camera in a thunderstorm make SwarmSystem lead > 50 ms frames | `frame-lead.ts` | `bp-main-swarm` | SwarmSystem leads >= 10 frames > 50 ms | min 10 | open |
+| I-169-4 | 169 Main thread | Every default `vfx_burst` effect name exists in this install (names come from the game's own scripts; Supernatural, Seasons and Into the Future effects need those packs) | `vfx_burst {status:true}` | `bp-main-swarm` | `missing` = 0 | missing 0 | open |
