@@ -2,6 +2,86 @@
 
 Rodney 2026-10-22: cut test time. Other sections of this doc come from other agents; this file was created with §3 only.
 
+## 1. Several repros per load: `run.profile.repros`
+
+Built, self-checked, dry-run only; **no game run yet** (ledger §272).
+
+A profile job may list `repros: ["id", {id, minutes?, fixesRequire?, hitchTasks?, nativeRequire?, frameLead?}, ...]`. `queue.ts` loads the save once and runs one `profile-world.ts` window per repro, back to back. Each window is a separate run for every reader:
+
+- tag `<job tag>-<repro id>`. The queue log is `probe-out/queue/<tag>.log`, the file `runContext` reads. The window has its own profiler files, `stop.json`, `calls.jsonl` and `stuck.json`, and the repro's own `loop` (arms, stop rule). `hitch-ab.ts --scenario <job tag>` and the other prefix readers list each repro as its own run.
+- Pass rules per repro. Item fields override the job's profile fields, and profile-world checks `fixesRequire`, `hitchTasks` and `frameLead`. `nativeRequire` is checked over that window's own `/native` delta.
+- `<tag>-HHMM-ts3native.log` keeps the start-up part of the log (hook and ini lines) and only that window's lines (`logCopy`). So `--causes` and `logRequire` never see an earlier window's sync plans.
+- The row gets `row.repros[]`: id, tag, load, `sinceLoad`, exit, stop line, stuck count, verdict, log slice and the carry-over line after it. The md verdict has one line per repro.
+- Between two windows the carry-over check of §2 runs, with the job's `reuseSession` limits (default `REUSE_DEFAULTS`). When a check fails, the game reloads (close, restart, the same asi and ini, load). A failed repro reloads and goes on at night. In the daytime it stops the job and the queue.
+- Not combinable with `profile.repro`, `ab`, `untilCompares` or `travel`.
+
+## 2. Session reuse across jobs: `reuseSession`
+
+`reuseSession: true | {maxJobs, simDelta, membersDelta, lotObjectsDelta, vasMB, minLargestFreeMB, simHours, stuck, onFail}` can be set on a job or on the queue. It is off by default. A job takes over the running game of the job before it when four things hold:
+
+- reuse is on for both jobs;
+- both are profile runs (not travel, not `menu`);
+- both have the same game start: asi path and sha, merged ini, fixes, save, content, gameArgs, defaultIni, s3ppIni, s3ssToml, dxvkConf and pin (`keyOf`, a stable key);
+- the carry-over check after the earlier job passed.
+
+Only runtime switches differ between such jobs: `fixesOn` / `fixesOff`, `--ab`, and `native_set` steps.
+
+**Carry-over check** (`session-reuse.ts`; it runs after every window that hands the game on):
+
+1. Every ts3fixes switch (the `patches` booleans) and every ts3native runtime switch (`native-switches.ts`: `/native` modes plus the `Ts3nCounters` offsets) goes back to its value right after the load. The check then reads them back. A value other than 0/1 cannot be written through the probe; that counts as a failure. This covers `--ab`, which leaves its switches on at the end, and `native_set` loop steps, which nothing undid before.
+2. A world snapshot is compared with the snapshot taken right after the load. It holds the sim clock, the Sims in the world (`sims_activity`), the active household and its members, the active household's home lot and its object count (`list_objects`), and commit and largest free block (`/memory`).
+3. The next window gets a fresh start when any of these holds:
+   - `maxJobs` windows ran since the load (default 4);
+   - the Sim count moved by more than 8;
+   - the household members changed;
+   - the active household or lot changed;
+   - the lot object count moved by more than 5;
+   - commit grew by more than 300 MB, or the largest free block fell below 150 MB;
+   - more than 48 sim hours passed;
+   - a window left a stuck Sim (`<tag>-stuck.json`);
+   - a repro cleanup failed;
+   - a switch did not go back;
+   - the snapshot was incomplete.
+   All limits are configurable.
+4. Counter baselines are not part of the snapshot. Each job, and each repro, reads `/native` and the patches counters at its own start, so no delta spans two windows.
+
+**Failure:** a crash or failed window ends the session. With `onFail: auto` and `TS3_NIGHT=1` (set by `night-run.ts`), the queue goes on with a fresh start. Daytime (no `TS3_NIGHT`) stops the queue. `restart` and `stop` force either rule. The existing crash rules (`crashStop`) still apply.
+
+**Rows:** each row records `row.session`, which is one of:
+- `fresh load`;
+- `reused session (#n since load)`, plus the drift line after the window (`drift ok (Sims 43 (+3), members 4, lot objects 200 (+0), commit +120 MB, ...)` or `drift: <reasons>`) and `kept for <next>` / `fresh start for <next>`. The md note shows it.
+
+**First minute:** profile-world gets `--since-load n` and writes `<tag>-session.json`. When n > 0, `worst-hitches.ts baseWins` (via `afterLoad`, used by `runContext`, so also by hitch-ab and freeze-report, and by `frame-lead.ts`) excludes only a 15 s profiler start edge, not the first minute. A repro's first step whose note starts with `lead-in` (the 75 s wait in the scenario repros) is cut to 15 s. Without the file, behaviour is unchanged.
+
+**Frames:** `frame-times.js` stays loaded until the game closes, and a second session refuses the hooked prologue (I-170-12). So one session per load writes `probe-out/profile/<queue>-<date>-<job>-load<n>-<time>-frames.csv` (`--frames-shared`). Every window copies its own epoch span into `<tag>-<secs>-frames.csv` (`sliceFrames`), so readers see one file per run as before.
+
+**Time saved [inferred, from 229 earlier 10 min profile rows]:**
+
+| Item | Per window |
+|---|---|
+| Job overhead now (restart, launch, load, close), median 11.8 min per job | 1.6-3.4 min |
+| Reused window cost (carry-over check, ~55 agent or probe calls, plus the same profile-world setup) | well under 1 min (I-170-15) |
+| Restart and load avoided | ~2-3 min |
+| Real measured data gained: the excluded first minute becomes a 15 s edge | +45 s |
+| Scenario repros: 75 s lead-in cut to 15 s | ~1 min |
+
+Net: roughly 20-30% of each reused job's wall time. Over 26 grouped release jobs that is ~1 h.
+
+**Not covered or open:**
+- the stutter profiler attaching twice in one load (I-170-11);
+- whether reused windows compare with fresh ones (I-170-14: an ABBA fresh/reused check before reuse goes into measurement A/Bs);
+- `ts3native-shadow.jsonl` is copied whole per job in a shared load (shortcut);
+- `worst-hitches.ts classify` still labels hitches in seconds < 60 `first minute after load` (a cause label only, not an exclusion);
+- the release-check generator (§4) still emits one load per job.
+
+**Checks [verified]:**
+- `node tools/harness/session-reuse.ts`: options, keys, blocks, repro items, lead-in cut, frames slice, log copy, and a fake game with switches flipped by a job. Restore and read-back pass, every drift limit trips on its own, a mode value cannot be restored, and a deaf patches answer fails.
+- `queue.ts --self-check`: reuseSession at queue and job level, repros validation.
+- `worst-hitches.ts --self-check`: reused start edge and `afterLoad`.
+- `hitch-ab`, `freeze-report` and `frame-lead` self-checks still pass.
+- `queue.ts tools/harness/queues/faster-tests-example.json --dry-run`: 3 repros in one load, then 2 jobs reusing it as windows #3 and #4.
+- The existing queues (`scenario-hitches`, `overwatch-loop2`) dry-run unchanged, all fresh.
+
 ## 3. Adaptive waits per firing
 
 Built and self-checked; **no game run yet**. Loop repros used fixed waits after each firing (`waitS` 20-45 s), sized for the slowest arm. A firing now ends when its effect is done.
@@ -107,7 +187,7 @@ Order: a, b, c, d, e (by save), f. Split with `--only` if the day is short: a-d 
 
 ### Multi-repro per load and session reuse
 
-Not on master yet (other agents work on `queue.ts`/`profile-world.ts`). The generator emits plain one-load jobs, so the queue runs today. A TODO in `release-check.ts` marks where grouping by save goes: part e is already sorted by save. Each grouped job saves ~1.7 min of load and profiler start, ~45 min over the 26 rare jobs. The soak's final save goes in the same load.
+Built since (§1-2, `profile.repros` and `reuseSession`), not yet used here. The generator emits plain one-load jobs, so the queue runs today. A TODO in `release-check.ts` marks where grouping by save goes: part e is already sorted by save. Each grouped job saves ~1.7 min of load and profiler start, ~45 min over the 26 rare jobs. The soak's final save goes in the same load.
 
 ### Checks [verified]
 

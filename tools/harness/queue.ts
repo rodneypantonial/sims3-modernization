@@ -1291,7 +1291,7 @@ for (const [n, j] of jobs.entries()) {
   row.pass = row.exitCode === 0 && !row.crashed && !row.error && !row.timedOut;
   // docs/170 §2: the next job may take this game over (reuse on for both, same game start); else it closes now, as always
   const next = jobs[n + 1];
-  const mayKeep = !!sess?.reuse && !row.crashed && !stopWhy && canTakeOver(sess.key, next);
+  const mayKeep = !!sess?.reuse && !reuseBlock(j) && !row.crashed && !stopWhy && canTakeOver(sess.key, next);
   if (!mayKeep) await endGame(j);
   // the game rewrites Bin/ts3native.log at every start: keep this job's copy (travel save lines, hook OK lines); in a shared load
   // the start-up part plus this job's own lines (session-reuse.ts logCopy)

@@ -76,7 +76,7 @@ import { parseArgs } from 'node:util';
 import { checkRequire, numericFields, parseRequire } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
-import { checkLoop, runLoop, stopLine } from './repro-loop.ts';
+import { checkLoop, runLoop, runStep, stopLine } from './repro-loop.ts';
 import { counterSwitches, nativeNames, nativeValues } from './native-switches.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
@@ -412,7 +412,7 @@ const reproStep = async (s: any) => {
   return r;
 };
 const reproRun = (async () => {
-  for (const s of reproSteps) { await reproStep(s); if (s.waitS) await sleep(s.waitS * 1000); }
+  for (const s of reproSteps) await runStep(s, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs) }); // fixed waitS or adaptive waitUntil (repro-loop.ts)
   if (!reproLoop) return;
   const capMs = Math.min(reproLoop.maxMinutes ?? mins, mins) * 60000 - (Date.now() - t0); // the loop cap counts from the window start
   try {
