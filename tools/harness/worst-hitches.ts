@@ -98,12 +98,21 @@ export type Win = { a: number; b: number; why: Excl; what: string }; // QPC ms (
 export type RunCtx = { wins: Win[]; foreground: boolean; invalid: string | null; offSrc: string };
 export const SIM_MS = 50, EDGE_MS = 2000, STEP_POST_MS = 10_000;
 
-// first minute after the first seconds row (load) and the profiler's stop edge
-export function baseWins(rows: { t: number }[]): Win[] {
+// first minute after the first seconds row (load) and the profiler's stop edge. A window that did not start right after a load or
+// reload (queue.ts reuseSession / profile.repros, docs/170 §2: <tag>-session.json sinceLoad > 0) keeps its first minute and loses
+// only the first START_EDGE_S rows (profiler attach, unpause)
+export const START_EDGE_S = 15;
+export function baseWins(rows: { t: number }[], afterLoad = true): Win[] {
   if (!rows.length) return [];
-  return [{ a: -Infinity, b: rows[Math.min(59, rows.length - 1)].t, why: 'first minute', what: 'load' },
-    { a: rows.at(-1)!.t - EDGE_MS, b: Infinity, why: 'profiler edge', what: 'profiler stop' }];
+  return [afterLoad ? { a: -Infinity, b: rows[Math.min(59, rows.length - 1)].t, why: 'first minute', what: 'load' }
+    : { a: -Infinity, b: rows[Math.min(START_EDGE_S - 1, rows.length - 1)].t, why: 'profiler edge', what: 'profiler start (no load before)' },
+  { a: rows.at(-1)!.t - EDGE_MS, b: Infinity, why: 'profiler edge', what: 'profiler stop' }];
 }
+// false when profile-world.ts wrote <tag>-session.json with sinceLoad > 0 (no load or reload right before this window)
+export const afterLoad = (tag: string, dir = PROFILE) => {
+  const f = join(dir, `${tag}-session.json`);
+  try { return !(existsSync(f) && Number(JSON.parse(readFileSync(f, 'utf8')).sinceLoad) > 0); } catch { return true; }
+};
 
 // x = one iteration [t - wallMs, t] (steps from hitches.jsonl) or one publish gap [t0, t1] with the longest sim iteration inside
 // and the iteration boundaries it spans; null = real
@@ -125,7 +134,7 @@ export const stepLabel = (text: string) => {
   return m ? `${m[1]}${m[2] ? ` ${m[2]}` : ''}` : null;
 };
 export function runContext(tag: string, rows: { t: number }[], secs: number, off = NaN): RunCtx {
-  const wins = baseWins(rows), qf = join(QUEUE, `${tag}.log`), log = existsSync(qf) ? readFileSync(qf, 'utf8') : '';
+  const wins = baseWins(rows, afterLoad(tag)), qf = join(QUEUE, `${tag}.log`), log = existsSync(qf) ? readFileSync(qf, 'utf8') : '';
   const q = log ? queueEvents(log, tag, secs) : { start: null, events: [] as Ev[] };
   const exact = Number.isFinite(off), pad = exact ? 200 : 1500;
   if (!exact && q.start !== null && rows.length) off = q.start + LAG_MS - rows[0].t;
@@ -397,6 +406,13 @@ function selfCheck() {
     { a: 300_000, b: 481_000, why: 'sampler', what: 'native' }, { a: 100_000, b: 103_500, why: 'probe call', what: 'upkeep round' }];
   const ctx = { wins, foreground: false }, it = (t: number, wallMs: number, steps = 3) => exclusion({ a: t - wallMs, b: t, wallMs, steps }, ctx)?.why ?? 'real';
   assert(it(30_000, 400) === 'first minute' && it(599_500, 400) === 'profiler edge', 'first minute / edge');
+  // docs/170: a window with no load before it (session.json sinceLoad > 0) keeps its first minute, minus a 15 s start edge
+  const rw = { wins: [...baseWins(rows, false)], foreground: false }, rit = (t: number) => exclusion({ a: t - 400, b: t, wallMs: 400, steps: 3 }, rw)?.why ?? 'real';
+  assert(rit(10_000) === 'profiler edge' && rit(30_000) === 'real' && rit(599_500) === 'profiler edge', 'reused-session start edge');
+  const sd = join(tmpdir(), `wh-session-${process.pid}`);
+  writeFileSync(`${sd}-a-session.json`, JSON.stringify({ sinceLoad: 2 })); writeFileSync(`${sd}-b-session.json`, JSON.stringify({ sinceLoad: 0 }));
+  assert(!afterLoad(`wh-session-${process.pid}-a`, tmpdir()) && afterLoad(`wh-session-${process.pid}-b`, tmpdir()) && afterLoad('no-such-tag', tmpdir()), 'afterLoad');
+  rmSync(`${sd}-a-session.json`); rmSync(`${sd}-b-session.json`);
   assert(it(205_000, 2000) === 'repro-triggered' && it(350_000, 300) === 'sampler' && it(102_000, 400) === 'probe call', 'windows');
   assert(it(150_000, 400) === 'real' && it(150_000, 1200, 0) === 'repro-triggered', 'real / 0-step save');
   // repro-triggered wins over sampler when both overlap

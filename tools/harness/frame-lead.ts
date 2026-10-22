@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baseWins } from './worst-hitches.ts';
+import { afterLoad, baseWins } from './worst-hitches.ts';
 
 export type LeadRule = { service: string; ms?: number; min: number; lotAdds?: number };
 type R = Record<string, string>;
@@ -28,8 +28,8 @@ const csv = (text: string): R[] => {
 };
 
 // seconds: stutter-profile.js rows (t = QPC ms); frames: frame-times.js rows (qpcMs, frameMs, svc1)
-export function check(seconds: R[], frames: R[], rule: LeadRule) {
-  const ms = rule.ms ?? 50, wins = baseWins(seconds.map(x => ({ t: Number(x.t) })));
+export function check(seconds: R[], frames: R[], rule: LeadRule, load = true) {
+  const ms = rule.ms ?? 50, wins = baseWins(seconds.map(x => ({ t: Number(x.t) })), load);
   const real = (q: number) => !wins.some(w => w.a < q && w.b > q);
   const svc = frames.filter(f => f.svc1 !== undefined && f.svc1 !== 'na');
   const led = svc.filter(f => Number(f.frameMs) > ms && f.svc1 === rule.service && real(Number(f.qpcMs))).length;
@@ -46,7 +46,7 @@ export function checkTag(dir: string, tag: string, rule: LeadRule) {
   const f = readdirSync(dir).find(n => n.startsWith(`${tag}-`) && /^\d+-frames\.csv$/.test(n.slice(tag.length + 1)));
   if (!f) return { led: 0, lotAdds: NaN, fails: [`no ${tag}-<secs>-frames.csv`], line: '' };
   const base = join(dir, f.replace(/-frames\.csv$/, '')), sf = `${base}-seconds.csv`;
-  return check(existsSync(sf) ? csv(readFileSync(sf, 'utf8')) : [], csv(readFileSync(join(dir, f), 'utf8')), rule);
+  return check(existsSync(sf) ? csv(readFileSync(sf, 'utf8')) : [], csv(readFileSync(join(dir, f), 'utf8')), rule, afterLoad(tag, dir)); // docs/170: no load before -> start edge only
 }
 
 function selfCheck() {
