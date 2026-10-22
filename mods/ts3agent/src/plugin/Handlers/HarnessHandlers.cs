@@ -31,6 +31,7 @@ namespace Ts3Agent
             RegisterRareVehicles();
             RegisterCas();
             RegisterContent();
+            RegisterMainThreadRepro();
             RegisterLabels();
             RegisterTravel();
             RegisterRouteFreeze();

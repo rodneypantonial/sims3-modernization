@@ -9494,6 +9494,161 @@
     ]
   },
   {
+    "id": "main-cas-builds",
+    "bug": "Camera stutter led by CAS/SimService (29% of services ms in BP camera-pan frames >= 100 ms, docs/167 §7): Sims needing an appearance build come into view",
+    "fix": "measurement / repro only (docs/169 main thread): Apex Radiance's area (engine); pass rule frame-lead.ts CAS/SimService > 50 ms x 20",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Timed for a 5 min profile-world --repro window (queue repro-check-main.json); the first minute counts for nothing in the pass rule (frame-lead.ts), so the loop simply runs through it.",
+    "steps": [
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "order": "populated",
+          "lots": 8,
+          "dwellS": 6,
+          "spawn": 3,
+          "outfits": 6
+        },
+        "waitS": 285,
+        "note": "loop: camera jumps to the 8 most populated lots (re-ranked per loop); per jump 3 new Sims spawned in view (previous loop's removed) and up to 6 Sims on the lot switch outfit (athletic/everyday by loop): ~45 jumps, ~135 spawns + outfit builds"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "status": true
+        },
+        "note": "jumps, loops, spawned, outfitChanges for the log"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "optional": true,
+        "note": "dispose every Sim the loop spawned"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "CAS/SimService leads >= 20 real frames > 50 ms; no crash"
+  },
+  {
+    "id": "main-lot-stream",
+    "bug": "Camera stutter led by World/Service (20% of services ms in BP camera-pan frames >= 100 ms, docs/167 §7): lots streaming in and out (WorldManager_Update 0xC6D570, docs/28 §5, docs/38)",
+    "fix": "measurement / repro only (docs/169 main thread): Apex Radiance's area (engine); pass rule frame-lead.ts World/Service > 50 ms x 20 and [LotStream] lotAdds >= 20",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Timed for a 5 min profile-world --repro window (queue repro-check-main.json); the first minute counts for nothing in the pass rule (frame-lead.ts), so the loop simply runs through it.",
+    "steps": [
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "order": "far",
+          "lots": 12,
+          "dwellS": 8
+        },
+        "waitS": 285,
+        "note": "loop: camera jumps (no pan) across 12 lots in farthest-next order and holds still 8 s at street zoom so the lots around each stream in and the previous ones out: ~35 jumps"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "status": true
+        }
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "World/Service leads >= 20 real frames > 50 ms, >= 20 lot adds; no crash"
+  },
+  {
+    "id": "main-swarm-fx",
+    "bug": "Camera stutter led by SwarmSystem (16% of services ms in BP camera-pan frames >= 100 ms, docs/167 §7): effect-heavy scenes in view (fire, weather, magic; docs/44 §7)",
+    "fix": "measurement / repro only (docs/169 main thread): Apex Radiance's area (engine); pass rule frame-lead.ts SwarmSystem > 50 ms x 10; needs profile.noEnv (the repro sets the weather)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Timed for a 5 min profile-world --repro window (queue repro-check-main.json); the first minute counts for nothing in the pass rule (frame-lead.ts), so the loop simply runs through it.",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "weather": "rain",
+          "intensity": "Heavy",
+          "weather_hours": 24
+        },
+        "waitS": 2,
+        "note": "thunderstorm (heavy rain, lightning)"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "order": "populated",
+          "lots": 2,
+          "dwellS": 300,
+          "loops": 1
+        },
+        "waitS": 3,
+        "note": "camera onto the busiest lot and held there (no further jumps: keeps World/Service out of the way)"
+      },
+      {
+        "cmd": "vfx_burst",
+        "args": {
+          "count": 24,
+          "radius": 8,
+          "seconds": 280,
+          "restartS": 3
+        },
+        "waitS": 280,
+        "note": "loop: 24 fire / ice spell / fairy / lightning / sparkle effects around the camera target, re-created every 3 s (~93 rounds)"
+      },
+      {
+        "cmd": "vfx_burst",
+        "args": {
+          "status": true
+        },
+        "note": "rounds, started, missing (unknown effect names)"
+      },
+      {
+        "cmd": "vfx_burst",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "SwarmSystem leads >= 10 real frames > 50 ms; missing 0; no crash"
+  },
+  {
     "id": "route-stuckcheck-reset-loop",
     "bug": "docs/163 §3 + docs/141 §4 #1: the game's stuck check (LotManager.RunStuckCheckHelper: 10 plans to random lot points incl. sea, at attempt 3 SetObjectToReset) and the reset's safe-location search (AttemptToPutInSafeLocation -> IsPointInLotSafelyRoutable = PlanFromPoint per checked cell, sync NoStart on the sim thread)",
     "fix": "ts3fixes stuckchecknear + failrepeat (docs/163) and safespotcap (docs/141 §7) per loop; stuckcheckasync from the job (queue fixesOn); native [RouteAsync] FallbackAsync / SyncCapMs from the job ini",
