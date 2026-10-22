@@ -13,6 +13,8 @@ namespace Ts3Fixes
 
         public const int kGapMinutes = 10;   // sim-minutes between two cleanup types (same default as the upstream patch)
         public const int kMaxItemsPerSlice = 128; // inventory pass: a tick ends after this many inventory items or EaSpreadCore.kSliceUs
+        public const int kMaxScanPerSlice = 512;  // world scan for inventories: objects checked per tick (or EaSpreadCore.kSliceUs)
+        public const int kSlowTypeUs = 50000;     // an Overwatch type run whole at its slot that takes this long gets a log line
 
         public enum Mode { Theirs, Ours, Upstream }
 
