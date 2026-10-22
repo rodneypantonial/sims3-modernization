@@ -68,3 +68,66 @@ decompiled script DLLs (static, [verified] in the IL; behaviour in game [inferre
 | `pregnancy_advance {sim, partner?, to}` | `Pregnancy.Start(female, maleDescription)`, then `Pregnancy.HourlyCallback()` once per pregnancy hour, as EA's DEBUG "Pregnancy... > Have Baby" steps it; `labor` = hour `kHourToStartContractions` (70, read by reflection), `birth` = `kHoursOfPregnancy` (72, `HaveTheBaby`) | partner defaults to `SimDescription.Partner`; the woman needs a home lot and household room; plant Sims get a forbidden fruit instead; on vacation or in the University world the hour does not move (`reached: false`); all hours run in one tick, so the 24 h `ShowPregnancy` and the labor interactions queue at once |
 | `set_aging {enabled?, lifespan?, speed?, story?}` | the Options dialog's setters (`OptionsModel`): `AgingManager.Singleton.Enabled`, `SetSimDaysPerAgingYear(0..4 = short, medium, normal, long, epic)`, `SimDaysPerAgingYear = speed`, `StoryProgressionService.SetMode(Enabled \| Disabled)` | runtime only: no option file is written and the next game start uses the player's settings; a save keeps them (scratch saves only) |
 | `world_census {samples?: 20}` | reads `LotManager.AllLots` (`CommercialLotSubType` per community lot, `IsDivingLot`; `kEP10_Port` = houseboat docks), `Queries.GetObjects<RabbitHole>()` by class, one pass over `Queries.GetObjects<GameObject>()` with kinds by class or interface name (stove `IStove`, pool `Pool`, pool_ladder, book, skill_book `BookSkill`, bookshelf, instrument `MusicalInstrument` + `Violin`, easel, chess `IChessTable`, gym `IGymObject`, telescope `ITelescope`, garden_plot `Plant`, crystal_ball, register `IShoppingRegister`, stall `BaseFoodStand` / `FVShoppingRegister` / `LemonadeStand`, houseboat, smoke_detector), `SimDescription.GetSimDescriptionsInWorld()` by age, species and occult (+ `IsGhost`, `IsZombie`), `Household.sHouseholdList`, `GameUtils.GetCurrentWorld`, `GameUtils.IsInstalled` per EP/SP, season, weather and moon from `test_env {mode: read}` | reads only; one full object scan (cost unmeasured, I-171-6: call once per run and cache, §4); per-kind `samples` ids include inventory items (`inventory: true`); Sims list capped at 800; dive spots are diving lots, not objects |
+
+## 7. Engine (piece B, 2026-10-23; self-check + dry run, no game run)
+
+Files: `tools/harness/story-fuzzer.ts` (scheduler, actors, prepares, log, replay), `tools/harness/story-census.ts` (census cache
+and need status), the `--story` hook in `tools/harness/profile-world.ts` (one block after the `--repro` checks plus one line in the
+repro runner).
+
+```
+node tools/harness/profile-world.ts --tag sv-story --minutes 30 --story '{"seed":7,"stories":40}' [--no-env]
+node tools/harness/profile-world.ts --tag sv-replay --minutes 6 --seed 12345 --story '{"seed":7,"replay":"sv-story","from":300,"to":600}'
+node tools/harness/story-fuzzer.ts --check [--content DIR]        # §2 schema of templates, personas, weights
+node tools/harness/story-fuzzer.ts --dry-run --seed 7 [--config FILE|JSON] [--census FILE] [--content DIR] [--minutes 30] [--env-free]
+node tools/harness/story-fuzzer.ts --replay TAG --from S --to S [--seed N]   # standalone on the running game, no profiler
+node tools/harness/story-census.ts --save Baseline-SV [--refresh]  # world_census into stories/census/<save>.json
+node tools/harness/story-fuzzer.ts ; node tools/harness/story-census.ts   # self-checks (fixtures, fake game, no game)
+```
+
+- **Config** (JSON or file, all optional): `seed` (default profile-world `--seed`, else 1), `stories` (cap N), `minutes` (cap,
+  else the window), `driven` [8,12], `parallel` 4 stories at once, `gapS` [3,10] between starts, `cameraP` 0.3 and `modeP` 0.05 per
+  start, `maxPrepares` 20, `maxSpawns` 6, `only` (ids or prefixes), `categories` (override weights), `persona` (force one),
+  `content` (dir), `replay`/`from`/`to` (below). Config and templates are checked before the game is touched; a bad one fails the job.
+- **Hook**: `--story` runs after any `--repro` steps (not with a loop repro), turns the stack samplers off (they suspend the sim
+  thread) and writes `<tag>-story.jsonl`; every agent call also lands in `<tag>-calls.jsonl` as before. The 30 s `test_env` guard
+  undoes winter and full moon, so season/moon needs are `preparable` only with `--no-env` (else `missing`).
+- **Scratch guard**: `game_state` save name; unless it is already `Story-*`, `save_game {name: Story-<save>-s<seed>}` first (the
+  game then writes only there); if that fails the run stops (`refusing to change a Baseline save`). Template `save_game` steps get
+  the scratch name; `load_save`, `load_world`, `fresh_world`, `quit_game`, `enter_live_mode` are refused by the schema check.
+- **Census** (`story-census.ts`): `world_census` once per base save, cached in `stories/census/<save>.json` (git-ignored: Sim
+  names); values compared without case and punctuation; `any`/`*` = any; EP codes `EP1..EP11` also count as `WorldAdventures`,
+  `Ambitions`, `LateNight`, `Generations`, `Pets`, `Showtime`, `Supernatural`, `Seasons`, `UniversityLife`, `IslandParadise`,
+  `IntoTheFuture` [inferred: ProductVersion order]. Raw shape read (A may send more): `{world, eps, season, moon, lots: [{id, name,
+  venue?, household?, pos?}], rabbitholes: [{type, id, lot?}], objects: {kind: count | [{id, lot?}]}, shops, skillclasses: [name |
+  {name, rabbithole}], sims: [{id, name, age, occult?, species?, household, in_world}]}`. A need is `available`, `preparable`
+  (object = `catalog_search` + `buy_object {near: home, free}`; age/occult/pet = `make_sim` (+ `make_occult`); season/moon =
+  `test_env fixed`, moon only `full`/`firstquarter`/0-7) or `missing` (one `skip` line, coverage table).
+- **Driven Sims**: the active household's in-world humans plus seeded townies (`list_sims world`) up to a seeded 8-12;
+  `spawn_sims` when short. Each gets a persona whose `household.ages` holds its age. Roles bind to free driven Sims by age,
+  occult and pick (`townie` = not the household); none fits or `pick: new` = `make_sim` (budgeted). A Sim is in one story at a time.
+- **Scheduler**: a free lead Sim (seeded), then a template among the eligible ones (needs not missing, `maxConcurrent`, wall-clock
+  `cooldownMin` since its last end, first role fits the lead; `actors: []` = a world story without a lead), weighted by weight x
+  category x lead persona and world `categoryBias` x longest-prefix `templateBias` (persona, world). Between starts: a camera jump
+  to a census lot with `pos` (`camera {target, pos}`) and, rarely, build mode on for 5-15 s and off (`enter_live_mode` if off
+  fails); a mode switch waits for in-flight story calls and holds new ones. Stories run in parallel; one story's steps run in
+  order, each through `repro-loop.ts` `runStep` (fixed `waitS`, default 10, or `waitUntil`). A failed non-optional step ends the story.
+- **Steps**: `sim` = the step actor and `target` = the resolved target unless the args set them; `$actor.<role>`, `$target`, `$lot`
+  in args and string targets. `{find}` targets: census ids (objects, rabbit holes, venue lots, Sims by age/occult/pet, a skill
+  class's rabbit hole), else `list_objects {query}`. `interact`: `list_interactions`, a seeded pick among enabled entries whose
+  label starts with the step label (case-insensitive), then `do_interaction` with that exact label; no match = failed step, counted
+  under "label never matched" in the coverage table. `any_interaction`: a seeded pick among all enabled entries without a picker.
+- **Randomness**: the scheduler draws from `rng(seed)`, story run k from `rng(seed, k)`; the dry run is exact per seed; in game the
+  start order also depends on reply timing, so a hitch is replayed from the log, not regenerated.
+- **Log** (§5): step lines `{t (start, epoch ms), ms (call time, wait not counted), seed, story, run, step, cmd, actor, simId,
+  target, lot, ok, args (as sent), label?, error?, world, save}`; `kind` lines `scratch`, `census`, `skip` (once per template and
+  reason), `prepare` (with the `calls` made), `between` (camera, build_mode, with args) and a final `coverage` (per template runs,
+  ok/failed steps, skip reasons, label misses). Lines are written when a call ends: sort by `t` for the start order.
+- **Replay** (for story-report.ts, D): `{replay: <tag or story.jsonl>, from, to}` (seconds after the log's first line) repeats the
+  logged calls: all ok prepares that started before `to` (made Sims' new names mapped into later args), then the step and between
+  lines that started in the window, at their original offsets. No draw is repeated (choices are in the args); the game RNG is
+  profile-world `--seed`. Lines as above plus `replay: {of, t}`.
+- Dry run on C's 110 templates with the fixture census (seed 7, 30 min): 72 stories, 204 steps, schema clean; skips as expected
+  (EPs absent from the fixture, missing rabbit holes); its label misses come from the fake game's 3 interactions, not the game.
+- Not done: no game run; `world_census`/`make_occult` replies are read in the shape above [inferred until A's handler lands];
+  Sims are addressed by full name (`Util.FindObject` accepts names [verified: Util.cs]; a duplicate name picks one [inferred]).

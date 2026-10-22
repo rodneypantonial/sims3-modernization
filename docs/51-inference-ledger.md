@@ -3843,3 +3843,14 @@ Same columns as §3. Sources: `mods/ts3agent/src/plugin/Handlers/StoryHandlers.c
 | I-171-4 | 171 §6 | `Pregnancy.HourlyCallback` 70 / 72 times in one tick reaches labor / birth without breaking the queued `ShowPregnancy` / `HaveContraction` interactions | `pregnancy_advance {to: labor}`, then `{to: birth}` | story smoke run | contractions start; a baby is born, `Pregnancy` cleared | stuck queue or no baby = step the hours over several ticks | open (inferred) |
 | I-171-5 | 171 §6 | The `AgingManager` setters and `StoryProgressionService.SetMode` apply at once without the Options dialog | `set_aging {enabled: false, lifespan: short, story: false}`, read back | story smoke run | `aging: false`, `sim_days_per_year` 2 | values revert = the dialog also writes `DeviceConfig` | open (inferred) |
 | I-171-6 | 171 §6 | One `world_census` object scan costs < ~100 ms on the biggest installed world | time the command in IP and BP | story smoke run | reply < 100 ms | slower = scan only the kinds asked for | open (inferred) |
+
+## 277. Additions 2026-10-23 (docs/171 §7: story fuzzer engine; self-check + dry run on C's templates, no game run)
+
+Same columns as §3. Sources: `tools/harness/story-fuzzer.ts`, `tools/harness/story-census.ts`, `tools/harness/profile-world.ts` (`--story`).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-171-1 | 171 §7 | `save_game {name}` before the first story makes the game write every later save to the `Story-*` copy, so the loaded Baseline file is never written by a story run | first story job: Baseline file mtime and size before and after; `game_state` save name after the scratch line | any `--story` job | Baseline unchanged, save name `Story-<save>-s<seed>` | Baseline changed = stop all story jobs, fix the guard | open (inferred) |
+| I-171-2 | 171 §7 | Census EP codes EP1..EP11 are ProductVersion order (EP2 Ambitions ... EP11 Into the Future), so the template EP names match | A's `world_census` `eps` on a save with known EPs | first `story-census.ts --save` | names match the installed EPs | mismatch = fix `EP_NAMES` or let A send names | open (inferred) |
+| I-171-3 | 171 §7 | A prefix-matched `interact` label plus the exact label in `do_interaction` queues the entry the engine picked (exact match wins before the substring match in `MatchEntry`) | the step's `label` vs the queued interaction in its result | first story run | equal | different = pass a picker index instead | verified (code: ControlHandlers `MatchEntry` exact first), live open |
+| I-171-4 | 171 §7 | Replaying a window from the log at the original offsets with the same `--seed` reproduces the window's hitch | `--story '{"replay":...}'` of a window with a found hitch, story-report.ts join | first found hitch | same task/stage leads the worst frame | not reproduced = also replay the census-time state (load the scratch save) | open (inferred) |
