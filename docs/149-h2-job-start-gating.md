@@ -1,6 +1,6 @@
 # 149. Design H2 again: no route job starts during the locomotion pass (`[RouteAsync] H2`)
 
-Written 2026-10-22. Offline build only; the game was not run. ts3native **0.36.21**, counters **v85** (docs/registry.md; built as 0.36.20 / v84, renumbered at the merge after the v84 foreign job split). Combined build parked as `game-copy/ts3native.asi.0321` (sha256 in PLAN.md). Queue `tools/harness/queues/h2-ab.json` (not run). Ledger §221 (docs/51).
+Written 2026-10-22. Offline build only; the game was not run. ts3native **0.36.21**, counters **v85** (docs/registry.md; built as 0.36.20 / v84, renumbered at the merge after the v84 foreign job split). Combined build parked as `game-copy/ts3native.asi.0321` (sha256 in PLAN.md). Queue `tools/harness/queues/h2-ab.json` (not run). Ledger §224 (docs/51).
 
 Tags as in AGENTS.md: **[verified]** = read in the disassembly, source or a run file; **[inferred]** = reasoning, for the queue to confirm.
 
