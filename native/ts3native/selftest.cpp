@@ -1005,15 +1005,21 @@ static void TestFallback() {
         assert(Foreign(kH1));
         WaitReady(kH1);
         assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 1 && g_fbNodes < 16);
-        assert(k.fbjcCapAtMaxUs >= 200000 && k.fbjcCapAtMaxUs < 300000 && k.fbjcCapLate == 0 && k.fbjcPlanMaxUs >= 200000);
+        // under parallel load a 25 ms Sleep step overshoots: 4 of 50 runs (4 lanes) fired past 220 ms (counted late, by design)
+        // or 300 ms; the old clock could not fire before node 16 (>= 400 ms), so < 400 ms still tells the two apart
+        if (!(k.fbjcCapAtMaxUs >= 200000 && k.fbjcCapAtMaxUs < 400000 && k.fbjcCapLate == (k.fbjcCapAtMaxUs > 220000 ? 1 : 0)))
+            printf("FbJobCap 4c: capAt %ld us, late %ld, plan %ld us\n", k.fbjcCapAtMaxUs, k.fbjcCapLate, k.fbjcPlanMaxUs);
+        assert(k.fbjcCapAtMaxUs >= 200000 && k.fbjcCapAtMaxUs < 400000 && k.fbjcCapLate == (k.fbjcCapAtMaxUs > 220000 ? 1 : 0) &&
+               k.fbjcPlanMaxUs >= 200000);
         Cancel(kH1);
+        const LONG lateA = k.fbjcCapLate;  // 0, or 1 when the slow-step case above fired late under load
         // 300 ms before the first node (pending lot updates, lazy lot builds): the first cost call is already past the deadline,
         // the search ends at its first edge; the cap fired late and says so
         g_fbPreMs = 300, g_fbStepMs = 0;
         assert(Foreign(kH1));
         WaitReady(kH1);
         assert(IcPlanHook(out, kH1) == out && k.fbjcCapped == 2 && g_fbNodes == 0);
-        assert(k.fbjcCapAtMaxUs >= 300000 && k.fbjcCapLate == 1);
+        assert(k.fbjcCapAtMaxUs >= 300000 && k.fbjcCapLate == lateA + 1);
         Cancel(kH1);
         // work after the cap (lot legs per candidate) is the tail the cap cannot stop: measured
         g_fbPreMs = 0, g_fbStepMs = 25, g_fbPostMs = 150;
@@ -8502,6 +8508,22 @@ static int RpRingCount(DWORD type, bool mapOnly = false) {  // mapOnly: RP_LOTS 
     }
     return n;
 }
+// 0.36.23 (docs/94 §22.32, I-94-452): soft forces on a left-out or vanished lot leave g_rpSoftPend at the cut; live ones stay
+static void TestSoftPendPrune() {
+    const int nEx = g_rpNEx, nPend = g_rpNSoftPend;
+    u64 ex0[64], pend0[64];
+    memcpy(ex0, g_rpEx, sizeof(ex0)), memcpy(pend0, g_rpSoftPend, sizeof(pend0));
+    RpLiveLot live[3] = {{0x10, NULL}, {0x20, NULL}, {0x30, NULL}};
+    g_rpEx[0] = 0x20, g_rpNEx = 1;
+    g_rpSoftPend[0] = 0x10, g_rpSoftPend[1] = 0x20, g_rpSoftPend[2] = 0x99, g_rpSoftPend[3] = 0x30, g_rpNSoftPend = 4;
+    const LONG p0 = g_rpSoftPruned;
+    assert(RpSoftPendPrune(live, 3) == 2 && g_rpNSoftPend == 2 && g_rpSoftPruned == p0 + 2);
+    assert((g_rpSoftPend[0] == 0x10 && g_rpSoftPend[1] == 0x30) || (g_rpSoftPend[0] == 0x30 && g_rpSoftPend[1] == 0x10));
+    assert(RpSoftPendPrune(live, 3) == 0 && g_rpNSoftPend == 2);
+    memcpy(g_rpEx, ex0, sizeof(ex0)), memcpy(g_rpSoftPend, pend0, sizeof(pend0));
+    g_rpNEx = nEx, g_rpNSoftPend = nPend;
+    printf("soft pend prune ok\n");
+}
 static void TestReplayLongRun() {
     Ts3nCounters& k = ts3native_counters;
     static DWORD simTid;
@@ -8989,7 +9011,8 @@ static void P4FakeRelease(const P4Clone* c, LONG flags, const unsigned __int64*,
 static const P4CloneProvider kP4Fake = {P4FakeCut, P4FakeAcquire, P4FakeRelease};
 
 static volatile LONG g_nrDone;
-static DWORD WINAPI P4NrWriter(LPVOID) { P4NrEnter(); InterlockedExchange(&g_nrDone, 1); InterlockedDecrement(&g_snNrIn); return 0; }
+static volatile LONG g_nrStarted;  // the writer thread runs (under parallel load a thread can start > 50 ms late)
+static DWORD WINAPI P4NrWriter(LPVOID) { InterlockedExchange(&g_nrStarted, 1); P4NrEnter(); InterlockedExchange(&g_nrDone, 1); InterlockedDecrement(&g_snNrIn); return 0; }
 
 // one async job through the P4 path (START, live capture, J_DONE, shadow); returns the record
 static const char* P4RunJob(int variant, int* outList, int* s, int* g, u8* opts) {
@@ -10057,7 +10080,9 @@ static void TestP4() {
     assert(P4Arm(&nctx) && SnLive() && t_snapRun);
     g_nrDone = 0;
     const LONG nrWaits = k.snNrWaits;
+    g_nrStarted = 0;
     th = CreateThread(NULL, 0, P4NrWriter, NULL, 0, NULL);
+    while (!g_nrStarted) Sleep(1);
     Sleep(50);
     assert(!g_nrDone && g_snNrIn == 0);  // stepped back and waits
     P4Disarm();
@@ -10435,6 +10460,7 @@ static DWORD __cdecl P5FakeDoor(DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5
     return P4FakeDoor(a1, a2, a3, a4, a5, a6, a7, a8, a9);
 }
 // one ReplanFromPosition job through START, the job's Route_PlanLocked and J_DONE; keepList: the route's list is not reset
+static bool g_p5WriteAfterCut;
 static u8 P5RunJob(int variant, int* outList, int* s, int* g, u8* opts, int* o2, bool keepList = false) {
     g_p4Variant = variant;
     AsyncJob j = {};
@@ -10442,7 +10468,9 @@ static u8 P5RunJob(int variant, int* outList, int* s, int* g, u8* opts, int* o2,
     j.seq = 300 + variant;
     j.x87 = GetX87();
     j.mxcsr = _mm_getcsr();
+    j.p4W = 0x7FFF0000;  // a stale slot value: P5OnStart must set the cut's count (0.36.23)
     P4OnStart(&j);
+    if (g_p5WriteAfterCut) InterlockedIncrement(&g_spWrites);  // a recorded routing write while the job is queued
     P4LiveBegin(&j);
     if (!keepList) outList[0] = outList[1] = (int)(uintptr_t)outList;
     int o1 = -1;
@@ -10571,7 +10599,14 @@ static void TestP5() {
            strstr(g_p4Buf, "\"refused\":null") && k.snJsonl == jsonl + 1 && k.m2Taken == taken + 1);
     P4FakeListFree(list, NULL);
     r = P5RunJob(2, list, s, g, opts, &o2);  // the clone's goal index differs: M2, logged, the game's index kept, Mode=2 stays on
-    assert(o2 == 1 && k.m2VerM[2] == vm2 + 1 && k.m2VerBad == bad + 1 && g_p5On);
+    assert(o2 == 1 && k.m2VerM[2] == vm2 + 1 && k.m2VerBad == bad + 1 && g_p5On && strstr(g_p4Buf, "\"stale\":false"));
+    P4FakeListFree(list, NULL);
+    // 0.36.23: the same difference with a recorded write between the START cut and the job is time skew (M5), not M2
+    const LONG vm5 = k.m2VerM[5];
+    g_p5WriteAfterCut = true;
+    r = P5RunJob(2, list, s, g, opts, &o2);
+    g_p5WriteAfterCut = false;
+    assert(o2 == 1 && k.m2VerM[2] == vm2 + 1 && k.m2VerM[5] == vm5 + 1 && k.m2VerBad == bad + 1 && strstr(g_p4Buf, "\"stale\":true"));
     P4FakeListFree(list, NULL);
     g_p5Verify = 0;
 
@@ -10601,13 +10636,13 @@ static void TestP5() {
     assert(k.m2Trips == trips + 3 && !g_p5On && k.m2Off == 2 && !(k.m2Ready & 1));
     const LONG plans = k.m2Plans, armed = k.m2Armed;
     r = P5RunJob(0, list, s, g, opts, &o2);
-    assert(r == 1 && o2 == 1 && k.m2Plans == plans && k.m2Armed == armed && g_p4LiveCalls == live0 + 13);
+    assert(r == 1 && o2 == 1 && k.m2Plans == plans && k.m2Armed == armed && g_p4LiveCalls == live0 + 14);
     P4FakeListFree(list, NULL);
     g_p5On = 1, k.m2Off = 0, k.m2Ready |= 1;
     // the runtime switch (`--ab routesnap`): 0 = plain A10 jobs
     k.m2Take = 0;
     P5RunJob(0, list, s, g, opts, &o2);
-    assert(k.m2Armed == armed && g_p4LiveCalls == live0 + 14);
+    assert(k.m2Armed == armed && g_p4LiveCalls == live0 + 15);
     P4FakeListFree(list, NULL);
     k.m2Take = 1;
     // M2-1: a snapshotted site whose bytes change (a foreign hook installed after us) turns Mode=2 off at the next START
@@ -11051,6 +11086,9 @@ static void TestInsFreeInPlace() {
         assert(g_rpBytes == 0 && k.rpFps == 0);
     }
     g_rpInsFreeInPlace = 0;
+    if (!(freed[0] == 0 && freed[1] > 0 && scans[1] < scans[0] && freed[1] + retired[1] == retired[0] && fps[0] == fps[1]))
+        printf("InsFreeInPlace: freed %ld/%ld retired %ld/%ld scans %ld/%ld fps %ld/%ld\n", freed[0], freed[1], retired[0], retired[1],
+               scans[0], scans[1], fps[0], fps[1]);
     assert(freed[0] == 0 && freed[1] > 0 && scans[1] < scans[0] && freed[1] + retired[1] == retired[0] && fps[0] == fps[1]);
     // the scan: RpRepin over a clone footprint table of BP size (top-level copies, none a child of the retired block)
     const DWORD n = 74000;
@@ -11338,6 +11376,7 @@ int main() {
     TestRemPatch();
     TestCycles();
     TestReplayLongRun();
+    TestSoftPendPrune();
     TestPools();
     TestJobQueue();
     TestLotSinCos();
