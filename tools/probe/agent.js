@@ -1416,6 +1416,10 @@ rpc.exports = {
       // raUs_<i> (100 ns units)/raBytes_<i>; report tools/harness/route-phases-report.ts. Built after v89 without v88, v90, v91
       if (c.readS32() >= 92) f.push('raAllocN', 'raFreeN', 'raFull', ...n('raJobHist', 8), ...n('raSizeLog2', 16), ...n('raInsCap', 16),
         ...n('raInsUs', 16), ...n('raSite', 64), ...n('raParent', 64), ...n('raN', 64), ...n('raUs', 64), ...n('raBytes', 64));
+      // v94 (docs/89 §12): design U phase 2; fp2*_<kind> 0 FromTool 0x8334A0, 1 UpdateObjectLot 0x82D280; fp2ApplyInJob and
+      // fp2FullPass must stay 0. Built after v89 without v88 and v90-v93 (moves at their merges)
+      if (c.readS32() >= 94) f.push('fp2Mode', 'fp2Ready', ...n('fp2Deferred', 2), ...n('fp2Applied', 2), ...n('fp2Dropped', 2),
+        'fp2Dup', 'fp2Pass', 'fp2Forced', 'fp2FullPass', 'fp2AgeMaxMs', 'fp2ApplyInJob');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

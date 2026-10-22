@@ -1474,8 +1474,21 @@ struct Ts3nCounters {
     LONG raN[64];                    // +0x3CB4, calls per row
     LONG raUs[64];                   // +0x3DB4, allocator self time per row (us)
     LONG raBytes[64];                // +0x3EB4, bytes requested per row (allocs only)
+    // v94 (docs/89 §12, discourage.cpp; built at 0x3FB4 right after v89 without v88 and v90-v93, moves at their merges): design U
+    // phase 2, [Discourage] DeferFootprint2; [kind] 0 = ObjectFootprintFromTool 0x8334A0, 1 = UpdateObjectLot 0x82D280
+    LONG fp2Mode;                    // +0x3FB4, switch (--ab deferfootprint2): 1 = defer while a job runs (order rule in any mode)
+    LONG fp2Ready;                   // +0x3FB8, 1 = both detours and the two flush call sites installed
+    LONG fp2Deferred[2];             // +0x3FBC, records queued
+    LONG fp2Applied[2];              // +0x3FC4, records applied with the original (drains and D-X destroys)
+    LONG fp2Dropped[2];              // +0x3FCC, records dropped at apply (object gone, id reused, another world)
+    LONG fp2Dup;                     // +0x3FD4, calls dropped: the object's newest record is the same call
+    LONG fp2Pass;                    // +0x3FD8, calls run now by rule (+0x918 owned, job callback, drain, world, closing, batch mode)
+    LONG fp2Forced;                  // +0x3FDC, flushes forced by a reader of the object (private-footprint ICs) or a full queue
+    LONG fp2FullPass;                // +0x3FE0, queue full with an Add queued: the call ran now, out of order (expected 0)
+    LONG fp2AgeMaxMs;                // +0x3FE4, oldest record at its drain
+    LONG fp2ApplyInJob;              // +0x3FE8, tripwire: an apply while a job runs (must stay 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {92,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {94,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1581,6 +1594,10 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.usfReady)  // docs/89 design U
         Log("footprint defer: mode %ld calls %ld inJob %ld deferred %ld applied %ld collapsed %ld dup %ld ageMax %ld ms applyInJob %ld",
             c.usfMode, c.usfCalls, c.usfInJob, c.usfDeferred, c.usfApplied, c.usfCollapsed, c.usfDup, c.usfAgeMaxMs, c.usfApplyInJob);
+    if (c.fp2Ready)  // docs/89 §12 design U phase 2
+        Log("footprint defer 2: mode %ld deferred %ld/%ld applied %ld/%ld dropped %ld/%ld dup %ld pass %ld forced %ld fullPass %ld ageMax %ld ms applyInJob %ld",
+            c.fp2Mode, c.fp2Deferred[0], c.fp2Deferred[1], c.fp2Applied[0], c.fp2Applied[1], c.fp2Dropped[0], c.fp2Dropped[1],
+            c.fp2Dup, c.fp2Pass, c.fp2Forced, c.fp2FullPass, c.fp2AgeMaxMs, c.fp2ApplyInJob);
     if (c.asyncReady && (c.fbRetryMode || c.fbRetryParked))  // docs/134 §2.6
         Log("route fallback retry: mode %ld parked %ld queued %ld gave up %ld max ticks %ld", c.fbRetryMode, c.fbRetryParked,
             c.fbRetryQueued, c.fbRetryGaveUp, c.fbRetryTicksMax);

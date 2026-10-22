@@ -2358,6 +2358,12 @@ int main(int argc, char** argv) {
     assert(Matches((const void*)(uintptr_t)STEER_LOCO, kLocoPro, sizeof(kLocoPro)));
     for (int i = 0; i < QL_N; i++) assert(Matches((const void*)(uintptr_t)kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len));
     for (int i = 0; i < TW_N; i++) assert(Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len));
+    // design U phase 2 (docs/89 §12): both detour prologues and the two flush call sites on the image
+    assert(Matches((const void*)(uintptr_t)FT_FN, kFtPro, sizeof(kFtPro)) && Matches((const void*)(uintptr_t)UOL_FN, kUolPro, sizeof(kUolPro)));
+    for (DWORD s : {PFR_SITE, PFA_SITE}) {
+        const u8* p = (const u8*)(uintptr_t)s;
+        assert(p[0] == 0xE8 && (DWORD)(s + 5 + *(const LONG*)(p + 1)) == (s == PFR_SITE ? PFR_FN : PFA_FN));
+    }
     for (const CallSite& c : kTuSites) {  // TailUnlock (docs/150 §11): the four calls in 0x64E380 InstallTailUnlock retargets
         const u8* p = (const u8*)(uintptr_t)c.site;
         assert(p[0] == 0xE8 && (DWORD)(c.site + 5 + *(const LONG*)(p + 1)) == c.target);
