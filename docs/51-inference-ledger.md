@@ -3220,3 +3220,15 @@ Same columns as §3. Sources: `probe-out/profile/*-ab-native.jsonl` (BP jobs 202
 | I-222-6 | 150 §4 | The sim `+0x918` wait falls ~0.67 ms/s per ms/s of hold removed | regression `haUs[0]` vs `asyncUs` (293 BP slices: slope 0.67, intercept -10.5, r² 0.93), then an A/B of a hold-cutting change | first chunk A/B | wait delta / hold delta 0.5-0.8 | < 0.3 | **inferred** (correlation measured) |
 | I-222-7 | 150 §4 | Chunks 1-3 (cell A\* memo / node pool / early-out, allocation, post pass outside the hold) cut the hold 28-53 ms/s and the sim wait 19-35 ms/s | build + both-order A/B per chunk | - | - | - | **inferred** |
 | I-222-8 | 150 §3 | `Route_PlanLocked` reaches 466 functions in 5 hops (219 of 293 indirect sites unresolved); portal A\* is hop 6, cell A\* hop 7 | `tools/route-job-callees.py` | - | - | - | **verified** (static) |
+
+## 224. Additions 2026-10-22 (docs/143 §8.16: water entry cause check, houseboat move; static + selftest, NOT run)
+
+Same columns as §3. Sources: decompiled `Houseboat`, `Helm`, `Lot`, `RoutingComponent` (Sims3GameplaySystems), `native/ts3native/unseen.cpp` (`UtSkipQuery`), `mods/ts3agent/src/plugin/Handlers/WaterCauseHandlers.cs`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-224-1 | 143 §8.16 | `Houseboat.RequestAutopilotToLocation` moves a houseboat with no driver and Sims aboard (what Cruise Here on Autopilot calls); `HasAutoPilotUpgrade` gates only the UI | `houseboat_move {move}` | `unseen-houseboat-move` | `boat_moved_max_m` >= 20 | boat never leaves port | **verified** (script), live **open** |
+| I-224-2 | 143 §8.16 | Deck Sims stand on the houseboat lot in its own frame, so their world positions do not follow the boat | log deck Sim positions vs `boat.Position` during `{move}` | `unseen-houseboat-move` | Sim world positions stay put while the boat moves | they move with the boat | **inferred** (API names) |
+| I-224-3 | 143 §8.16 | ts3native's `g_utDg` slot of a Sim is found by its object id at owner `+8/+0xC` (same test as the snap-back watch) | `skip_age_ms` >= 0 on on-side entries of throttled walkers | `unseen-water-cause` | on-side rows with a skip age, off-side rows without a recent one | every row -1 while `utSkipped` > 0 | **inferred** (selftest on a fake object) |
+| I-224-4 | 143 §8.16 | `World.GetLevelHeight(x, z, 0)` or bridge-aware terrain height reads IP dock tiles above the sea | `edge_m` on dock rows | `unseen-dock-edge` | dock rows spread 0.25-3 m | every dock row 0.25 m | **inferred** |
+| I-224-5 | 143 §8.16 | Water intent shows up in the interaction queue or the routing component's route actions before a Sim is in water (swim, boat exit, pond / ocean route actions) | share of `intended` entries with intent age > 0 | `unseen-water-cause` | off-side entries nearly all `intended` | off-side `unexplained` common | **inferred** |

@@ -8929,6 +8929,64 @@
     "expect": "no crash; unseen_water_watch {result, require} ok: max_engaged >= 3 (unseen Sims at once in a vehicle / boat or in water), stranded empty; both snapshots stranded 0; no stuck Sims; native hold rows counted (utRateWhy_13 vehicles, utRateWhy_5 / utFpWhy_11 riders)"
   },
   {
+    "id": "unseen-water-cause",
+    "bug": "none (cause check, Rodney: tell a throttle glitch from a Sim's own intent when an unseen Sim ends up in water): docs/143 §8.16",
+    "fix": "ts3native [UnseenThrottle] (all parts) judged by agent unseen_water_cause: every water entry of an unseen Sim classed intended / support moved / unexplained, split by the --ab side",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Needs ts3native with viewer codes 19-23 (this branch, docs/143 §8.16) and --ab unseenthrottle,unseenavoid,unseenfootprint,unseenrate. Isla Paradiso, normal speed (Rate skips only at normal speed, §8.13): 12 spawned Sims alternate legs across the sea (island lot), 10 m into the sea, home, sea again, all unseen; the cause watch samples every 5 ticks.",
+    "steps": [
+      { "cmd": "spawn_sims", "args": { "count": 12 }, "waitS": 20 },
+      { "cmd": "unseen_water_cause", "args": { "start": true, "every": 5 }, "note": "per-Sim water entries with support, intent, edge, support movement, ts3native skip record and --ab side" },
+      { "cmd": "crowd_go", "args": { "to": "island" }, "waitS": 150, "note": "leg 1: across the sea (boat, water taxi or swim)" },
+      { "cmd": "crowd_go", "args": { "to": "ocean" }, "waitS": 100, "note": "leg 2: swim 10 m into the sea (intended entries)" },
+      { "cmd": "crowd_go", "args": { "target": "home" }, "waitS": 150, "note": "leg 3: back across the water" },
+      { "cmd": "crowd_go", "args": { "to": "ocean" }, "waitS": 100, "note": "leg 4: into the sea again, so both --ab sides see swims" },
+      { "cmd": "unseen_water_cause", "args": { "result": true, "require": true, "ab": true, "min_entries": 3, "slack": 1, "stop": true }, "note": "FAILS unless native answers, >= 3 entries, no unknown side, support_moved on == 0 and unexplained on <= unexplained off x (exposure on / off) + 1" },
+      { "cmd": "remove_sims", "args": {}, "waitS": 40 }
+    ],
+    "expect": "no crash; unseen_water_cause {result, require, ab} ok: sides.on.support_moved 0, sides.on.unexplained <= sides.off.unexplained x exposure ratio + 1, entries >= 3 (most intended: swims); no stuck Sims"
+  },
+  {
+    "id": "unseen-houseboat-move",
+    "bug": "none (cause check, Rodney: can an unseen walker on a houseboat deck be left in the water when the boat moves?): docs/143 §8.16",
+    "fix": "ts3native [UnseenThrottle] (all parts on): Sims on a moving houseboat's deck stay on its lot",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run; needs a houseboat with a houseboat lot in the save (houseboat_move setup fails otherwise: then pick or make a save with one). 6 spawned Sims placed on the deck by Houseboat.PlaceSimAtEntrance and kept walking between the entrance and the lot centre; the camera goes to the community lot farthest from the boat; the boat autopilots 80 m out (Houseboat.RequestAutopilotToLocation, what the helm's Cruise Here on Autopilot calls) and back to port.",
+    "steps": [
+      { "cmd": "spawn_sims", "args": { "count": 6 }, "waitS": 20 },
+      { "cmd": "unseen_water_cause", "args": { "start": true, "every": 5 } },
+      { "cmd": "houseboat_move", "args": { "setup": "deck", "count": 6 }, "waitS": 40 },
+      { "cmd": "houseboat_move", "args": { "move": true, "dist": 80 }, "waitS": 150 },
+      { "cmd": "houseboat_move", "args": { "check": true }, "note": "snapshot at sea" },
+      { "cmd": "houseboat_move", "args": { "return": true }, "waitS": 180 },
+      { "cmd": "houseboat_move", "args": { "check": true, "require": true }, "note": "FAILS unless every Sim is on the houseboat lot, none in water, and the boat moved >= 20 m" },
+      { "cmd": "unseen_water_cause", "args": { "result": true, "require": true, "ab": false, "min_entries": 0, "max_unexplained": 0, "stop": true }, "note": "FAILS on any support moved or unexplained entry" },
+      { "cmd": "houseboat_move", "args": { "stop": true } },
+      { "cmd": "remove_sims", "args": {}, "waitS": 40 }
+    ],
+    "expect": "no crash; both require steps ok: every deck Sim on_deck and not in_water, boat_moved_max_m >= 20; unseen_water_cause support_moved 0 and unexplained 0"
+  },
+  {
+    "id": "unseen-dock-edge",
+    "bug": "none (cause check, Rodney: unseen Sims walking on a dock edge while a boat arrives or leaves next to them): docs/143 §8.16",
+    "fix": "ts3native [UnseenThrottle] (all parts on): no dock walker ends up in the water",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run; needs a houseboat docked at a port gangway. 6 spawned Sims placed along the gangway's forward line and kept walking 2-8 m along it; the camera goes away; the houseboat leaves port (80 m out), returns to the same gangway, leaves again.",
+    "steps": [
+      { "cmd": "spawn_sims", "args": { "count": 6 }, "waitS": 20 },
+      { "cmd": "unseen_water_cause", "args": { "start": true, "every": 5 } },
+      { "cmd": "houseboat_move", "args": { "setup": "dock", "count": 6 }, "waitS": 40 },
+      { "cmd": "houseboat_move", "args": { "move": true, "dist": 80 }, "waitS": 120 },
+      { "cmd": "houseboat_move", "args": { "return": true }, "waitS": 180 },
+      { "cmd": "houseboat_move", "args": { "move": true, "dist": 80 }, "waitS": 120 },
+      { "cmd": "houseboat_move", "args": { "check": true, "require": true }, "note": "FAILS unless no dock Sim is in water and the boat moved >= 20 m" },
+      { "cmd": "unseen_water_cause", "args": { "result": true, "require": true, "ab": false, "min_entries": 0, "max_unexplained": 0, "stop": true } },
+      { "cmd": "houseboat_move", "args": { "stop": true } },
+      { "cmd": "remove_sims", "args": {}, "waitS": 40 }
+    ],
+    "expect": "no crash; both require steps ok: no dock Sim in water, boat_moved_max_m >= 20; unseen_water_cause support_moved 0 and unexplained 0"
+  },
+  {
     "id": "unseen-horses",
     "bug": "none (fix check, Rodney: ridden horses at full rate): docs/143 §8.10",
     "fix": "ts3fixes UnseenViewers.cs pushes ridden horses, their riders and both sides of Mount / Dismount / BeingDismounted to ts3native (viewer channel codes 12-15); every [UnseenThrottle] part holds them like a parented rider",
