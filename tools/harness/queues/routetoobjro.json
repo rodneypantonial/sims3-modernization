@@ -14,8 +14,15 @@
         "RouteToObjRO.Mode": 1,
         "RouteToObjRO.Shadow": 1
       },
-      "run": { "profile": { "minutes": 5, "seed": 12345 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 5,
+          "seed": 12345
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 20
     },
     {
@@ -31,8 +38,17 @@
         "RouteToObjRO.Mode": 1,
         "RouteToObjRO.Shadow": 0
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "routetoobjro", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "routetoobjro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -48,8 +64,18 @@
         "RouteToObjRO.Mode": 1,
         "RouteToObjRO.Shadow": 0
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "routetoobjro", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "routetoobjro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -75,8 +101,17 @@
         "RouteToObjRO.Mode": 1,
         "RouteToObjRO.Shadow": 0
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,routetoobjro", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,routetoobjro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -102,8 +137,18 @@
         "RouteToObjRO.Mode": 1,
         "RouteToObjRO.Shadow": 0
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,routetoobjro", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "steerro,avoidro,slotenabledro,lotfdro,obstructedro,deferfootprint,destroypark,routetoobjro",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     }
   ]
