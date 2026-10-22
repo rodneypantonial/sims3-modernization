@@ -90,6 +90,17 @@ static void TuClose() {
     Max(&k.tuRetakeMaxUs, us);
 }
 
+// CE-4 (docs/154 fix D), worker: a TailUnlock window (or a P5b one, after its clone run) still open where the job releases
+// +0x918 (LockReleaseHook) or after CallIc: only an unwind that skipped TuClose / P5bEnd leaves one. Every level back, logged
+static bool LendBackstop() {
+    if (!t_tuOpen && t_p5b != P5B_OPEN) return false;    if (InterlockedIncrement(&g_tuLog) <= 20)
+        Log("route async: %s window still open at the job's release (an unwind skipped its close): +0x918 taken back",
+            t_tuOpen ? "TailUnlock" : "P5b");
+    TuClose();
+    if (t_p5b == P5B_OPEN) P5bEnd();
+    return true;
+}
+
 static void TuTrip(int where) {
     if (!t_tuOpen) return;
     InterlockedIncrement(&ts3native_counters.tuTrip[where]);

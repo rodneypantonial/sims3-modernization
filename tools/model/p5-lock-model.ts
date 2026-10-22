@@ -14,7 +14,8 @@ type Cfg = {
   p5b?: boolean; p5c?: boolean; tu?: boolean; h2?: boolean; h2wd?: boolean; rp?: boolean; main?: boolean;
   door?: boolean; mgd?: boolean; trip?: boolean; d2?: boolean; tthrow?: boolean; wm?: boolean; wmTrip?: boolean; simWm?: boolean;
   cap?: boolean;
-  fixClose?: boolean; fixNr?: boolean; fixHb?: boolean; fixTu?: boolean; fixWm?: boolean; mutGate?: boolean; mutNoDrop?: boolean;
+  fixNr?: boolean; fixHb?: boolean; fixWm?: boolean; mutGate?: boolean; mutNoDrop?: boolean;
+  mutNoCloseRecheck?: boolean; mutNoBackstop?: boolean;  // undo fix A (CE-1) / fix D (CE-4), both in the code since docs/154 §7
   expect: string;  // 'clean' or a regex the outcome (violation text / 'deadlock: ...') must match
   why: string;
 };
@@ -300,9 +301,9 @@ function wrkSteps(st0: St, c: Cfg): Succ[] {
     case 'acq': if (canTake(st0, WRK)) go('ServeAsync acquires +0x918', st => { take(st, WRK, c); st.w.pc = 'run'; }); break;
     case 'run': go('A_RUNNING', st => { st.as = 1; st.w.pc = 'chk'; }); break;
     case 'chk':  // :2148
-      go('re-read g_rgOffSimOpen / H2' + (c.fixClose ? ' / world (FIX)' : ''), st => {
+      go('re-read world / rtClosing, g_rgOffSimOpen / H2', st => {  // fix A (CE-1): world and rtClosing first, then back off or out
+        if (!c.mutNoCloseRecheck && (!st.world || st.closing)) { st.as = 0; relW(st); setJob(st, w.j, 'K'); st.w.ph = 'idle'; st.w.pc = 'scan'; return; }
         if (st.off || (st.g0Win && !w.exp)) { st.as = 0; relW(st); st.w.pc = 'spin'; return; }
-        if (c.fixClose && (!st.world || st.closing || st.busy)) { st.as = 0; relW(st); setJob(st, w.j, 'K'); st.w.ph = 'idle'; st.w.pc = 'scan'; return; }
         st.w.ph = 'live'; st.w.pc = 'pl';
       });
       break;
@@ -399,7 +400,7 @@ function wrkSteps(st0: St, c: Cfg): Succ[] {
     case 'l4': go('IC tail reads live', st => { st.w.ph = 'live'; wRead(st); st.w.pc = 'l5'; }); break;
     case 'l5':
       go('Route_PlanLocked releases', st => {
-        if (c.fixTu && st.w.tu) { st.w.after = 'l5'; st.w.pc = 'rt'; return; }  // FIX: backstop TuClose after CallIc
+        if (!c.mutNoBackstop && st.w.tu) { st.w.after = 'l5'; st.w.pc = 'rt'; return; }  // fix D (CE-4): LockReleaseHook / after CallIc: LendBackstop
         relW(st); st.w.pc = 'l6';
       });
       break;
@@ -502,8 +503,7 @@ const CFGS: Cfg[] = [
   { name: 'base', ops: [...BASE, 'destroy', 'save'], K: 4, expect: 'clean', why: 'A10 job loop, gate enforce, save / destroy drains' },
   { name: 'base-main-rp', ops: BASE, K: 3, main: true, rp: true, expect: 'clean', why: 'plus a main-thread acquirer and the replay consumer' },
   { name: 'h2', ops: ['start', 'collect', 'pass'], passOps: ['steer', 'gate', 'collect'], K: 4, h2: true, expect: 'clean', why: 'H2 start hold; every sim wait for a held job drops the window (no watchdog)' },
-  { name: 'close', ops: ['start', 'collect', 'close'], K: 3, expect: 'during a save/destroy/close body|close body while a job body runs', why: 'RT_CLOSING has no g_rgOffSimOpen frame and ServeAsync checks rtClosing only before the start handshake' },
-  { name: 'close-fixed', ops: ['start', 'collect', 'close'], K: 3, fixClose: true, expect: 'clean', why: 'FIX A: re-read rtClosing / rtBusy / g_rgLock after A_RUNNING (Dekker with RT_CLOSING)' },
+  { name: 'close', ops: ['start', 'collect', 'close'], K: 3, expect: 'clean', why: 'fix A (CE-1): ServeAsync re-reads rtClosing / g_rgLock after A_RUNNING (Dekker with RT_CLOSING), backs out J_SKIPPED' },
   { name: 'p5b', ops: [...BASE, 'destroy'], K: 3, p5b: true, door: true, trip: true, expect: 'clean', why: 'P5b lends to steering; door ask, tripwire' },
   { name: 'p5b-main-rp', ops: ['start', 'steer'], K: 2, p5b: true, door: true, main: true, rp: true, expect: 'clean', why: 'g_p5bIn Dekker against a blocking non-admitted acquirer; replay consumer' },
   { name: 'p5b-mgd-d2', ops: ['start', 'destroy'], K: 2, p5b: true, mgd: true, expect: 'deadlock: sim at n1', why: 'managed-call tripwire proxies to the sim while the run stays armed; a D2 entry spins on SnLive without serving it' },
@@ -513,12 +513,13 @@ const CFGS: Cfg[] = [
   { name: 'p5c-handback-fixed', ops: ['start', 'writer', 'collect'], K: 3, p5b: true, p5c: true, d2: true, fixHb: true, expect: 'clean', why: 'FIX C: a hand-back fails the job (no live read after the retake) and holds g_rgOffSimOpen until the levels are back' },
   { name: 'tu', ops: [...BASE, 'destroy'], K: 3, tu: true, wm: true, cap: true, expect: 'clean', why: 'TailUnlock lends to steering; WM+0x228 in the window; FbJobCap' },
   { name: 'tu-main', ops: ['start', 'steer'], K: 2, tu: true, main: true, expect: 'clean', why: 'g_p5bIn Dekker for TuOpen' },
-  { name: 'tu-throw', ops: ['start', 'collect'], K: 2, tu: true, tthrow: true, expect: 'lend not returned', why: 'an unwind through passes 16-19 skips TuClose' },
-  { name: 'tu-throw-fixed', ops: ['start', 'collect'], K: 2, tu: true, tthrow: true, fixTu: true, expect: 'clean', why: 'FIX D: TuClose backstop in ServeAsync after CallIc' },
+  { name: 'tu-throw', ops: ['start', 'collect'], K: 2, tu: true, tthrow: true, expect: 'clean', why: 'fix D (CE-4): an unwind through passes 16-19 skips TuClose; LendBackstop takes the levels back at the next worker release' },
   { name: 'tu-wm-trip', ops: ['start', 'steer'], K: 2, tu: true, wm: true, wmTrip: true, simWm: true, expect: 'deadlock', why: 'tripwire retake inside a WM+0x228 scope while the sim\'s admitted steering waits for WM+0x228 (inverted order)' },
   { name: 'tu-wm-trip-fixed', ops: ['start', 'steer'], K: 2, tu: true, wm: true, wmTrip: true, simWm: true, fixWm: true, expect: 'clean', why: 'FIX E: with the lot index dirty the worker takes the hold back before WM+0x228' },
   { name: 'p5b-wm-trip', ops: ['start', 'steer'], K: 2, p5b: true, wm: true, wmTrip: true, simWm: true, expect: 'deadlock', why: 'same inversion in a P5b clone run (#5 stub keeps WM+0x228 in clone runs, docs/94 D1)' },
   // mutations: the checks must bite
+  { name: 'mut-close-recheck', ops: ['start', 'collect', 'close'], K: 3, mutNoCloseRecheck: true, expect: 'during a save/destroy/close body|close body while a job body runs', why: 'MUTATION (CE-1, code before fix A): rtClosing checked only before the start handshake; RT_CLOSING has no g_rgOffSimOpen frame' },
+  { name: 'mut-tu-nobackstop', ops: ['start', 'collect'], K: 2, tu: true, tthrow: true, mutNoBackstop: true, expect: 'lend not returned', why: 'MUTATION (CE-4, code before fix D): the release after the unwind is not the worker\'s' },
   { name: 'mut-gate-order', ops: ['start', 'gate'], K: 2, mutGate: true, expect: 'while the worker reads live', why: 'MUTATION: gate reads A_RUNNING before publishing g_rgOffSimOpen' },
   { name: 'mut-h2-nodrop', ops: ['start', 'collect', 'pass'], passOps: ['collect'], K: 3, h2: true, mutNoDrop: true, expect: 'deadlock: sim at wj1', why: 'MUTATION: WaitJobDone without G0wDrop (and no watchdog)' },
   { name: 'h2-watchdog', ops: ['start', 'collect', 'pass'], passOps: ['collect'], K: 3, h2: true, h2wd: true, mutNoDrop: true, expect: 'clean', why: 'the same with the 250 ms watchdog: no deadlock, a held start goes after the timeout' },
