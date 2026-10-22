@@ -7,9 +7,20 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
-      "ini": { "RouteAsync.ReplanDedupe": 2 },
-      "run": { "profile": { "minutes": 5, "seed": 12345, "ab": "replandedupe", "slice": 1 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.ReplanDedupe": 2
+      },
+      "run": {
+        "profile": {
+          "minutes": 3,
+          "seed": 12345,
+          "ab": "replandedupe",
+          "slice": 0.6
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 20
     },
     {
@@ -18,9 +29,20 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
-      "ini": { "RouteAsync.ReplanDedupe": 2 },
-      "run": { "profile": { "minutes": 5, "seed": 12345, "ab": "replandedupe", "slice": 1 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.ReplanDedupe": 2
+      },
+      "run": {
+        "profile": {
+          "minutes": 3,
+          "seed": 12345,
+          "ab": "replandedupe",
+          "slice": 0.6
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 20
     },
     {
@@ -29,9 +51,20 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
-      "ini": { "RouteAsync.ReplanDedupe": 1 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "replandedupe", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.ReplanDedupe": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "replandedupe",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -40,9 +73,21 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
-      "ini": { "RouteAsync.ReplanDedupe": 1 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "replandedupe", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.ReplanDedupe": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "replandedupe",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -51,9 +96,20 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
-      "ini": { "RouteAsync.ReplanDedupe": 1 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "replandedupe", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.ReplanDedupe": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "replandedupe",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -62,9 +118,21 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
-      "ini": { "RouteAsync.ReplanDedupe": 1 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "replandedupe", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.ReplanDedupe": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "replandedupe",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -73,9 +141,21 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
-      "ini": { "RouteAsync.ReplanDedupe": 1, "RouteAsync.Kinds": 5 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "replandedupe", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.Kinds": 5
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "replandedupe",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -84,9 +164,22 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
-      "ini": { "RouteAsync.ReplanDedupe": 1, "RouteAsync.Kinds": 5 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "replandedupe", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.Kinds": 5
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "replandedupe",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     }
   ]

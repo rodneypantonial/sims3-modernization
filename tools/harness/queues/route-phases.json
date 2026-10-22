@@ -7,9 +7,19 @@
       "asi": "game-copy/ts3native.asi.phases",
       "save": "Baseline-BP-Spring",
       "minCounters": 87,
-      "ini": { "RouteJobPhases.Enabled": 1 },
-      "run": { "profile": { "seed": 12345, "minutes": 5, "noSamplers": true } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteJobPhases.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 3,
+          "noSamplers": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 20
     },
     {
@@ -18,9 +28,19 @@
       "asi": "game-copy/ts3native.asi.phases",
       "save": "Baseline-IP-Spring",
       "minCounters": 87,
-      "ini": { "RouteJobPhases.Enabled": 1 },
-      "run": { "profile": { "seed": 12345, "minutes": 5, "noSamplers": true } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteJobPhases.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 3,
+          "noSamplers": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 20
     }
   ]

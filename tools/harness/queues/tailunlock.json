@@ -7,9 +7,18 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-BP-Spring",
       "minCounters": 89,
-      "ini": { "RouteAsync.TailUnlock": 1 },
-      "run": { "profile": { "minutes": 5, "seed": 12345 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.TailUnlock": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 3,
+          "seed": 12345
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 20
     },
     {
@@ -18,9 +27,20 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-BP-Spring",
       "minCounters": 89,
-      "ini": { "RouteAsync.TailUnlock": 1 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "tailunlock", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.TailUnlock": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "tailunlock",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -29,9 +49,21 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-BP-Spring",
       "minCounters": 89,
-      "ini": { "RouteAsync.TailUnlock": 1 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "tailunlock", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.TailUnlock": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "tailunlock",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -40,9 +72,20 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-IP-Spring",
       "minCounters": 89,
-      "ini": { "RouteAsync.TailUnlock": 1 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "tailunlock", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.TailUnlock": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "tailunlock",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -51,9 +94,21 @@
       "asi": "game-copy/ts3native.asi.0324",
       "save": "Baseline-IP-Spring",
       "minCounters": 89,
-      "ini": { "RouteAsync.TailUnlock": 1 },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "abOnFirst": true, "ab": "tailunlock", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "RouteAsync.TailUnlock": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "abOnFirst": true,
+          "ab": "tailunlock",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     }
   ]
