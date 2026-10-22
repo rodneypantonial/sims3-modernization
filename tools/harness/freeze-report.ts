@@ -86,7 +86,7 @@ export function analyze(r: Run, minMs = 300) {
     const plan = isNaN(off) ? null : plans.filter(p => p.t >= f.t0 + off && p.t <= f.t1 + off + 1500 && p.ms <= f.gapMs + 50).sort((a, b) => b.ms - a.ms)[0] ?? null;
     const mIdx = ma && ma.r >= 0.2 ? ma.times.flatMap((t, j) => t >= f.t0 && t <= f.t1 ? [j] : []) : [];
     const cats = new Map<string, number>(); for (const j of mIdx) cats.set(category(r.managed[j]), (cats.get(category(r.managed[j])) ?? 0) + 1);
-    return { f, main, longestIterMs: main?.wallMs ?? 0, cls: c ? c.cls : `no iteration >= ${LOG_MS} ms (publish skipped)`, lead: c?.lead ?? '', wait: c?.wait ?? '', plans: c?.plans ?? '',
+    return { f, main, longestIterMs: main?.wallMs ?? 0, cls: c ? c.cls : `no iteration >= ${LOG_MS} ms (publish skipped)`, lead: c?.lead ?? '', wait: c?.wait ?? '', plans: c?.plans ?? '', tasks: c?.tasks ?? '', topTask: c?.topTask ?? '',
       plan, managed: [...cats].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '' };
   });
   const big = detail.filter(d => d.f.gapMs >= minMs);
@@ -103,7 +103,7 @@ export function analyze(r: Run, minMs = 300) {
     causes: [...causes].map(([cls, ds]) => {
       const top = (k: (d: typeof ds[number]) => string) => { const m = new Map<string, number>(); ds.forEach(d => { const v = k(d); if (v) m.set(v, (m.get(v) ?? 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([v, n]) => `${v} (${n})`).join('; '); };
       return { cls, n: ds.length, ms: ds.reduce((s, d) => s + d.f.gapMs, 0), med: nearest(ds.map(d => d.f.gapMs), 0.5), max: Math.max(...ds.map(d => d.f.gapMs)),
-        lead: top(d => d.lead), wait: top(d => d.wait.replace(/ \d+ ms$/, '')), reason: top(d => d.plan ? `${d.plan.reason} ${d.plan.ic}` : ''), managed: top(d => d.managed) };
+        lead: top(d => d.lead), wait: top(d => d.wait.replace(/ \d+ ms$/, '')), reason: top(d => d.plan ? `${d.plan.reason} ${d.plan.ic}` : ''), managed: top(d => d.managed), task: top(d => d.topTask) };
     }).sort((a, b) => b.ms - a.ms),
     worst: [...big].sort((a, b) => b.f.gapMs - a.f.gapMs),
     syncJoin: isNaN(off) ? 'no frames.csv: sync-plan join skipped' : `${plans.length} sync plan lines`, managedJoin: ma ? `managed r ${ma.r.toFixed(2)}` : 'no managed samples',
@@ -122,10 +122,10 @@ export function report(a: ReturnType<typeof analyze>, topN = 10) {
   L.push(`Gap vs iteration (gaps >= 100 ms, ${a.vsIter.n}): gap - longest iteration inside p50 ${f0(a.vsIter.extraP50)} / p90 ${f0(a.vsIter.extraP90)} ms; no iteration >= ${LOG_MS} ms inside ${a.vsIter.noLongIter}; spanning >= 2 iteration boundaries ${a.vsIter.multiIter}; previous gap p50 ${f0(a.vsIter.prevGapP50)} ms (interpolation slack, docs/162 §2)`);
   L.push(`Joins: ${a.syncJoin}; ${a.managedJoin}; ForegroundRender ${a.foreground ? 'on' : 'off (gaps with no iteration >= 50 ms = render-paced)'}`, '');
   L.push(exclTable(a.excl, 'publish gaps'), '');
-  L.push(`### Top causes, freezes >= ${a.minMs} ms`, '', '| Cause (longest iteration) | n | ms | median | max | lead bucket | longest route-job wait | sync plan reason | managed |', '|---|---|---|---|---|---|---|---|---|');
-  for (const c of a.causes) L.push(`| ${c.cls} | ${c.n} | ${Math.round(c.ms)} | ${Math.round(c.med)} | ${Math.round(c.max)} | ${c.lead} | ${c.wait} | ${c.reason} | ${c.managed} |`);
-  L.push('', `### Worst ${topN}`, '', '| s | gap ms | iterations | longest iteration ms | cause | lead | wait | plans (n/ms) | sync plan | managed |', '|---|---|---|---|---|---|---|---|---|---|');
-  for (const d of a.worst.slice(0, topN)) L.push(`| ${Math.round((d.f.t1 - a.t0) / 1000)} | ${Math.round(d.f.gapMs)} | ${d.f.iters + 1} | ${Math.round(d.longestIterMs)} | ${d.cls} | ${d.lead} | ${d.wait} | ${d.plans} | ${d.plan ? `${d.plan.ms} ms ${d.plan.reason} ${d.plan.ic} ${d.plan.stack}` : ''} | ${d.managed} |`);
+  L.push(`### Top causes, freezes >= ${a.minMs} ms`, '', '| Cause (longest iteration) | n | ms | median | max | lead bucket | longest route-job wait | sync plan reason | slowest script run | managed |', '|---|---|---|---|---|---|---|---|---|---|');
+  for (const c of a.causes) L.push(`| ${c.cls} | ${c.n} | ${Math.round(c.ms)} | ${Math.round(c.med)} | ${Math.round(c.max)} | ${c.lead} | ${c.wait} | ${c.reason} | ${c.task} | ${c.managed} |`);
+  L.push('', `### Worst ${topN}`, '', '| s | gap ms | iterations | longest iteration ms | cause | lead | wait | plans (n/ms) | sync plan | slowest script runs (ms) | managed |', '|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const d of a.worst.slice(0, topN)) L.push(`| ${Math.round((d.f.t1 - a.t0) / 1000)} | ${Math.round(d.f.gapMs)} | ${d.f.iters + 1} | ${Math.round(d.longestIterMs)} | ${d.cls} | ${d.lead} | ${d.wait} | ${d.plans} | ${d.plan ? `${d.plan.ms} ms ${d.plan.reason} ${d.plan.ic} ${d.plan.stack}` : ''} | ${d.tasks} | ${d.managed} |`);
   return L.join('\n');
 }
 
@@ -159,7 +159,8 @@ function selfCheck() {
   const run: Run = { tag: 'fx-bp', secs: 180, rows, managed: [],
     freezes: [{ t0: 10_000, t1: 10_900, gapMs: 900, prevGapMs: 30, n: 5, iters: 1 }, { t0: 100_000, t1: 100_450, gapMs: 450, prevGapMs: 33, n: 201, iters: 1 },
       { t0: 120_000, t1: 120_120, gapMs: 120, prevGapMs: 30, n: 300, iters: 2 }, { t0: 130_000, t1: 130_060, gapMs: 60, prevGapMs: 30, n: 400, iters: 0 }],
-    hitches: [{ t: 100_430, wallMs: 440, n: 201, steps: 3, threaded: 420, route: 400, rtLock: 10, rtMaxMs: 10, rtMaxKey: '0x00760bff', byEntry: { Route_Plan: { n: 1, ms: 390 } } },
+    hitches: [{ t: 100_430, wallMs: 440, n: 201, steps: 3, threaded: 420, route: 400, rtLock: 10, rtMaxMs: 10, rtMaxKey: '0x00760bff', byEntry: { Route_Plan: { n: 1, ms: 390 } },
+        tasks: [{ stage: 'threaded', name: 'ScriptProxy>Sims3.Gameplay.Actors.Sim', ms: 395, to: 'A.DoRoute < B.Run' }] },
       { t: 99_990, wallMs: 20, n: 200 }],
     frames: [...Array.from({ length: 6000 }, (_, i) => ({ epoch: 1_000_000 + 61_000 + i * 16, q: 61_000 + i * 16, ms: 16, fg: 0 })), { epoch: 1_000_000 + 160_000, q: 160_000, ms: 350, fg: 0 }],
     nlog: [{ t: 1_000_000 + 101_050, line: 'route async: sync plan 390 ms, IC Plan, reason NoStart, entry own, route 1, caller 2 (0 lines rate-limited before)' },
@@ -182,8 +183,9 @@ function selfCheck() {
   assert.equal(a.causes.length, 1); assert.equal(a.causes[0].cls, 'route search'); assert.equal(a.causes[0].lead, 'route (1)');
   assert.equal(a.causes[0].reason, 'NoStart Plan (1)'); // the 900 ms line is longer than the gap: not this freeze's plan
   assert.match(a.causes[0].wait, /^gate 10 goal step/);
+  assert.equal(a.causes[0].task, 'ScriptProxy>Sims3.Gameplay.Actors.Sim (1)'); // task attribution (docs/166)
   const txt = report(a);
-  assert.match(txt, /p99 < 50 \/ p99\.9 < 50 \/ max 450 ms/); assert.match(txt, /\| route search \| 1 \| 450 \|/);
+  assert.match(txt, /p99 < 50 \/ p99\.9 < 50 \/ max 450 ms/); assert.match(txt, /\| route search \| 1 \| 450 \|/); assert.match(txt, /\| ScriptProxy>Sims3\.Gameplay\.Actors\.Sim 395 \(yield A\.DoRoute\) \|/);
   console.log('freeze-report self-check ok');
 }
 
