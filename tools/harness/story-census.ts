@@ -3,7 +3,8 @@
 //                                                                         cached in tools/harness/stories/census/<save>.json
 //   node tools/harness/story-census.ts --show FILE                       print the need table of a cached census
 //   node tools/harness/story-census.ts                                    self-check (fixture, no game)
-// Raw answer (agent world_census, piece A) as read here; missing fields count as "none" (a need on them is then missing):
+// Raw answer: agent world_census (StoryHandlers.cs, see fromAgent) is mapped to the shape below; missing fields count as "none"
+// (a need on them is then missing):
 //   { world, save?, eps: ["EP1",...], season?: "Summer", moon?: 0..7 | "FullMoon",
 //     lots: [{ id, name, venue?, community?, household?, pos?: {x,y,z} }], rabbitholes: [{ type, name?, id?, lot? }],
 //     objects: { <kind>: count | [{ id, name?, lot? }] } | [{ kind, count?, ids? }], shops: same as objects, skillclasses: [names],
@@ -27,20 +28,46 @@ export const CENSUS_DIR = resolve(import.meta.dirname, 'stories', 'census');
 export const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // moon names test_env's moon_phase understands [verified: HarnessHandlers TestEnv, 0 full, 2 first quarter]; others by number
 export const MOON: Record<string, number> = { full: 0, fullmoon: 0, firstquarter: 2 };
-// census EP codes (ProductVersion EPn) -> the set names templates use (docs/171 §8); a census that already sends names matches as is
+// census EP codes (ProductVersion EPn, what world_census sends) -> the set names templates use (docs/171 §8); a census that already
+// sends names matches as is. Order [verified]: ProductVersion bits EP1..EP11 and the CommercialLotSubType prefixes (kEP1_Market,
+// kEP2_FireStation, kEP3_DanceClub*, kEP5_HorseRanch, kEP6_Bistro, kEP7_WerewolfBar, kEP8_Festival, kEP9_Dormitory, kEP10_Port, kEP11_*)
 export const EP_NAMES: Record<string, string> = { ep1: 'WorldAdventures', ep2: 'Ambitions', ep3: 'LateNight', ep4: 'Generations', ep5: 'Pets', ep6: 'Showtime',
   ep7: 'Supernatural', ep8: 'Seasons', ep9: 'UniversityLife', ep10: 'IslandParadise', ep11: 'IntoTheFuture' };
 // "any" / "*" / no value: any of that kind
 export const isAny = (v: unknown) => v === undefined || [v].flat().some(x => x === '*' || norm(x) === 'any');
 
-export function normalize(raw: any, save = String(raw?.save ?? '')): Census {
+// A's world_census answer (StoryHandlers.cs WorldCensus: world, world_file, eps, season, moon_phase, community_lots, rabbit_hole_list,
+// objects {kind: {count, samples}}, sims [{.., occult: "A,B", instantiated, active_household}], households) -> the shape read below.
+// Venues lose the CommercialLotSubType prefix (kEP3_DanceClubRave -> DanceClubRave); register/stall objects are the shops.
+export function fromAgent(a: any): any {
+  if (!a?.community_lots && !a?.rabbit_hole_list) return a; // already this shape (fixture, older cache)
+  const venue = (v: unknown) => String(v ?? '').replace(/^k(EP\d+_)?/, '');
+  const season = /^(spring|summer|fall|winter)$/i.test(String(a.season)) ? a.season : undefined; // "Seasons (EP8) not installed" = none
+  return {
+    world: a.world_file || a.world, worlds: [a.world, a.world_file], save: a.save, eps: a.eps, season,
+    moon: typeof a.moon_phase === 'number' ? a.moon_phase : undefined,
+    lots: [...(a.community_lots ?? []).map((l: any) => ({ ...l, venue: venue(l.venue), community: true })),
+      ...(a.households ?? []).filter((h: any) => h.lot).map((h: any) => ({ id: h.lot, name: h.name, household: h.name }))],
+    rabbitholes: a.rabbit_hole_list ?? [],
+    objects: a.objects ?? {},
+    shops: Object.fromEntries(['register', 'stall'].filter(k => a.objects?.[k]).map(k => [k, a.objects[k]])),
+    sims: (a.sims ?? []).map((s: any) => ({ id: s.id, name: s.name, age: s.age, ...(norm(s.species) !== 'human' && { species: s.species }), household: s.household,
+      occult: String(s.occult ?? '').split(',').filter(Boolean), in_world: !!s.instantiated, active: !!s.active_household })),
+  };
+}
+// a census object entry: count, [{id, lot?}] or A's {count, samples}; samples in an inventory are not targets
+export const samplesOf = (v: any): any[] => (Array.isArray(v) ? v : Array.isArray(v?.samples) ? v.samples : []).filter((o: any) => !o?.inventory);
+
+export function normalize(input: any, save = String(input?.save ?? '')): Census {
+  const raw = fromAgent(input);
   const have = Object.fromEntries(KINDS.map(k => [k, new Map<string, number>()])) as Census['have'];
   const add = (k: Kind, v: unknown, n = 1) => { const key = norm(v); if (key) have[k].set(key, (have[k].get(key) ?? 0) + n); };
   const counts = (k: Kind, o: any) => {
     if (Array.isArray(o)) for (const e of o) typeof e === 'string' ? add(k, e) : add(k, e?.kind ?? e?.type ?? e?.name, Number(e?.count ?? e?.ids?.length ?? 1));
-    else for (const [key, v] of Object.entries(o ?? {})) add(k, key, Array.isArray(v) ? v.length : Number(v) || 0);
+    else for (const [key, v] of Object.entries(o ?? {})) add(k, key, Array.isArray(v) ? v.length : Number((v as any)?.count ?? v) || 0);
   };
   add('world', raw?.world);
+  for (const w of raw?.worlds ?? []) if (norm(w) !== norm(raw?.world)) add('world', w);
   for (const e of raw?.eps ?? []) { add('ep', e); if (EP_NAMES[norm(e)]) add('ep', EP_NAMES[norm(e)]); }
   for (const l of raw?.lots ?? []) if (l?.venue) add('venue', l.venue);
   counts('rabbithole', raw?.rabbitholes);
@@ -93,22 +120,40 @@ export async function getCensus(ag: (cmd: string, args?: object, timeoutMs?: num
   return { census: normalize(r.result, save), cached: false };
 }
 
+// A world_census answer in the agent's exact shape (StoryHandlers.cs WorldCensus; ids are decimal strings as Util.Id writes them)
+const KIND_NAMES = ['stove', 'pool', 'pool_ladder', 'book', 'skill_book', 'bookshelf', 'instrument', 'easel', 'chess', 'gym', 'telescope',
+  'garden_plot', 'crystal_ball', 'register', 'stall', 'houseboat', 'smoke_detector', 'fishing_spot'];
+const fixtureSims = [
+  ...['Adult', 'Adult', 'Child', 'Teen'].map((age, i) => ({ id: `7200${i}`, name: `Goth ${i}`, age, species: 'Human', female: i % 2 === 0, occult: '', household: '9100', instantiated: true, active_household: true })),
+  ...['YoungAdult', 'Adult', 'Elder', 'Teen', 'YoungAdult', 'Adult', 'Child', 'Elder', 'YoungAdult', 'Adult'].map((age, i) =>
+    ({ id: `7300${i}`, name: `Townie ${i}`, age, species: 'Human', female: i % 2 === 1, occult: i === 2 ? 'Vampire' : i === 4 ? 'Witch,Fairy' : '', household: `910${1 + i % 3}`, instantiated: i < 7, active_household: false })),
+  { id: '74001', name: 'Rex', age: 'Adult', species: 'Dog', female: false, occult: '', household: '9101', instantiated: true, active_household: false },
+];
+const count = (xs: string[]) => xs.reduce((o: Record<string, number>, k) => ({ ...o, [k]: (o[k] ?? 0) + 1 }), {});
 export const FIXTURE = {
-  world: 'Sunset Valley', save: 'Fixture-SV', eps: ['EP1', 'EP3', 'EP8'], season: 'Summer', moon: 2,
-  lots: [
-    { id: 'L1', name: 'Home', household: 'Goth', pos: { x: 100, y: 0, z: 100 } },
-    { id: 'L2', name: 'Park', venue: 'BigPark', community: true, pos: { x: 300, y: 0, z: 120 } },
-    { id: 'L3', name: 'Gym', venue: 'Gym', community: true, pos: { x: 500, y: 0, z: 400 } },
-    { id: 'L4', name: 'Landgraab', household: 'Landgraab', pos: { x: 700, y: 0, z: 200 } },
+  world: 'SunsetValley', world_file: 'Sunset Valley', eps: ['EP1', 'EP3', 'EP8', 'SP1'],
+  season: 'Summer', weather: 'Sunny', moon_phase: 2, days_to_full_moon: 6, hour: 14,
+  venues: { kBigPark: 1, kGym: 1, kEP3_DanceClubRave: 1 },
+  community_lots: [
+    { id: '102', name: 'Central Park', venue: 'kBigPark', diving: false, pos: { x: 300, y: 0, z: 120 } },
+    { id: '103', name: 'Body Shoppe', venue: 'kGym', diving: false, pos: { x: 500, y: 0, z: 400 } },
+    { id: '104', name: 'Rave Club', venue: 'kEP3_DanceClubRave', diving: false, pos: { x: 650, y: 0, z: 300 } },
   ],
-  rabbitholes: [{ type: 'Bookstore', id: 'R1', name: 'Books' }, { type: 'CityHall', id: 'R2' }],
-  objects: { stove: [{ id: 'O1', lot: 'L1' }], book: 12, chess: [{ id: 'O3', lot: 'L2' }], pool: 0 },
-  sims: [
-    ...['Adult', 'Adult', 'Child', 'Teen'].map((age, i) => ({ id: `S${i}`, name: `Goth ${i}`, age, household: 'Goth', active: true, in_world: true })),
-    ...['YoungAdult', 'Adult', 'Elder', 'Teen', 'YoungAdult', 'Adult', 'Child', 'Elder', 'YoungAdult', 'Adult'].map((age, i) =>
-      ({ id: `T${i}`, name: `Townie ${i}`, age, household: `H${i % 4}`, in_world: i < 7, ...(i === 2 && { occult: 'Vampire' }) })),
-    { id: 'P1', name: 'Rex', age: 'Adult', species: 'Dog', household: 'H1', in_world: true },
-  ],
+  residential_occupied: 4, residential_vacant: 2,
+  rabbit_holes: { Bookstore: 1, CityHall: 1 },
+  rabbit_hole_list: [{ id: '8001', type: 'Bookstore', lot: 'Books' }, { id: '8002', type: 'CityHall', lot: null }],
+  objects: {
+    ...Object.fromEntries(KIND_NAMES.map(k => [k, { count: 0, samples: [] as any[] }])),
+    stove: { count: 1, samples: [{ id: '5001', type: 'StoveCheap', lot: '101', inventory: false }] },
+    book: { count: 12, samples: [{ id: '5002', type: 'BookGeneral', lot: '101', inventory: true }, { id: '5004', type: 'BookGeneral', lot: '101', inventory: false }] },
+    chess: { count: 1, samples: [{ id: '5003', type: 'ChessTable', lot: '102', inventory: false }] },
+  },
+  objects_scanned: 880,
+  sims_by_age: count(fixtureSims.map(s => s.age)), sims_by_species: count(fixtureSims.map(s => s.species)),
+  sims_by_occult: count(fixtureSims.flatMap(s => s.occult ? s.occult.split(',') : ['None'])),
+  sims: fixtureSims,
+  households: [{ id: '9100', name: 'Goth', members: 4, lot: '101', active: true }, { id: '9101', name: 'Landgraab', members: 5, lot: '105', active: false },
+    { id: '9102', name: 'Alto', members: 3, lot: null, active: false }, { id: '9103', name: 'Hart', members: 3, lot: '106', active: false }],
 };
 
 if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}`) {
@@ -147,6 +192,18 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.equal(st({ kind: 'venue', value: 'any' }), 'available');
     assert.equal(st({ kind: 'world', value: 'Bridgeport', prepare: true }), 'missing');
     assert.equal(normalize({ objects: [{ kind: 'Easel', count: 2 }, 'Telescope'] }).have.object.get('easel'), 2);
+    // A's shape: world enum + file name, prefixed venues, comma occults, inventory samples, households' home lots
+    assert.ok(c.have.world.has('sunsetvalley'));
+    assert.equal(st({ kind: 'venue', value: ['DanceClubRave', 'DanceClubPool'] }), 'available', 'kEP3_DanceClubRave -> DanceClubRave');
+    assert.ok(c.have.occult.has('witch') && c.have.occult.has('fairy'));
+    assert.equal(st({ kind: 'object', value: 'pool ladder' }), 'missing', 'pool_ladder count 0');
+    assert.equal(st({ kind: 'shop', value: 'stall' }), 'missing');
+    assert.ok(c.have.ep.has('sp1'));
+    assert.deepEqual(samplesOf(c.raw.objects.book).map((o: any) => o.id), ['5004'], 'inventory samples are not targets');
+    assert.equal(c.raw.sims.filter((s: any) => s.in_world).length, 4 + 7 + 1);
+    assert.ok(!c.raw.sims[0].species && c.raw.sims.at(-1).species === 'Dog', 'humans without species, as list_sims');
+    assert.deepEqual(c.raw.lots.map((l: any) => l.id), ['102', '103', '104', '101', '105', '106']);
+    assert.equal(fromAgent(c.raw), c.raw, 'mapped shape passes through');
     console.log('story-census selftest: PASS');
   }
 }

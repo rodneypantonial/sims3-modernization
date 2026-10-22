@@ -1,30 +1,30 @@
 [
   { "id": "shop-bookstore", "category": "normal", "weight": 0.7,
     "actors": [{ "role": "buyer", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "rabbithole", "value": "Bookstore", "prepare": false }],
+    "needs": [{ "kind": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"], "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 500 } },
-      { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": "Bookstore" }, "label": "Buy Books", "waitS": 40, "optional": true },
+      { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"] }, "label": "Buy Books", "waitS": 40, "optional": true },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 60, "maxConcurrent": 1, "note": "shop UI lists every book (string/thumbnail loads)" },
 
   { "id": "shop-grocery", "category": "normal", "weight": 0.7,
     "actors": [{ "role": "buyer", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "rabbithole", "value": "Grocery", "prepare": false }],
+    "needs": [{ "kind": "rabbithole", "value": ["Grocery", "ComboDinerGrocery", "ComboDinerGroceryEP10"], "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 500 } },
-      { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": "Grocery" }, "label": "Buy Groceries", "waitS": 40, "optional": true },
+      { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": ["Grocery", "ComboDinerGrocery", "ComboDinerGroceryEP10"] }, "label": "Buy Groceries", "waitS": 40, "optional": true },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 60, "maxConcurrent": 1 },
 
   { "id": "shop-consignment", "category": "normal", "weight": 0.4,
     "actors": [{ "role": "seller", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "rabbithole", "value": "Consignment", "prepare": false }],
+    "needs": [{ "kind": "venue", "value": ["ConsignmentStore", "PotionShopConsignmentStore"], "prepare": false }],
     "steps": [
-      { "cmd": "interact", "actor": "seller", "target": { "find": "rabbithole", "value": "Consignment" }, "label": "Consign", "waitS": 40, "optional": true },
-      { "cmd": "interact", "actor": "seller", "target": { "find": "rabbithole", "value": "Consignment" }, "label": "Browse", "waitS": 30, "optional": true },
+      { "cmd": "interact", "actor": "seller", "target": { "find": "shop", "value": "register" }, "label": "Consign", "waitS": 40, "optional": true },
+      { "cmd": "interact", "actor": "seller", "target": { "find": "shop", "value": "register" }, "label": "Browse", "waitS": 30, "optional": true },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 120, "maxConcurrent": 1 },
@@ -33,7 +33,7 @@
     "actors": [{ "role": "buyer", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "ep", "value": "IslandParadise", "prepare": false }, { "kind": "shop", "value": "stall", "prepare": false }],
     "steps": [
-      { "cmd": "sim_visit_lot", "args": { "sim": "$actor.buyer", "lot": "$target" }, "target": { "find": "shop", "value": "stall" }, "waitS": 60 },
+      { "cmd": "sim_visit_lot", "args": { "sim": "$actor.buyer", "lot": "$lot" }, "target": { "find": "shop", "value": "stall" }, "waitS": 60 },
       { "cmd": "any_interaction", "actor": "buyer", "target": { "find": "shop", "value": "stall" }, "waitS": 30 },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
@@ -80,7 +80,7 @@
     "needs": [{ "kind": "object", "value": "any", "prepare": false }],
     "steps": [
       { "cmd": "buy_open", "args": {} },
-      { "cmd": "sell_object", "args": { "id": "$target" }, "target": { "find": "object", "value": "any" }, "optional": true },
+      { "cmd": "sell_object", "target": { "find": "object", "value": "any" }, "optional": true },
       { "cmd": "buy_object", "args": { "product": "random", "near": "$actor.owner" }, "optional": true },
       { "cmd": "buy_close", "args": {}, "waitS": 20 }
     ],
@@ -101,8 +101,8 @@
     "actors": [{ "role": "sim", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
-      { "cmd": "outfit_change", "args": { "sim": "$actor.sim", "category": "Formalwear", "count": 3 }, "waitS": 10 },
-      { "cmd": "outfit_change", "args": { "sim": "$actor.sim", "category": "Athletic", "count": 3 }, "waitS": 10 },
+      { "cmd": "outfit_change", "args": { "category": "formal", "count": 3 }, "waitS": 10 },
+      { "cmd": "outfit_change", "args": { "category": "athletic", "count": 3 }, "waitS": 10 },
       { "cmd": "restore_outfit", "args": { "sim": "$actor.sim" }, "optional": true }
     ],
     "cooldownMin": 30, "maxConcurrent": 2, "note": "sim-thread CAS builds on spin" },
@@ -110,13 +110,13 @@
   { "id": "cam-far", "category": "normal", "weight": 0.6,
     "actors": [],
     "needs": [],
-    "steps": [{ "cmd": "camera_jumps", "args": { "order": "far", "lots": 8, "dwellS": 8, "loops": 1 }, "waitS": 80 }],
+    "steps": [{ "cmd": "camera_jumps", "args": { "order": "far", "lots": 8, "loops": 1 }, "waitS": 80 }],
     "cooldownMin": 30, "maxConcurrent": 1, "note": "lot streaming hitches (docs/169 bp-main-lots)" },
 
   { "id": "cam-populated", "category": "normal", "weight": 0.6,
     "actors": [],
     "needs": [],
-    "steps": [{ "cmd": "camera_jumps", "args": { "order": "populated", "lots": 6, "dwellS": 6, "loops": 1, "spawn": 3, "outfits": 4 }, "waitS": 60 }],
+    "steps": [{ "cmd": "camera_jumps", "args": { "order": "populated", "lots": 6, "loops": 1, "spawn": 3, "outfits": 4 }, "waitS": 60 }],
     "cooldownMin": 30, "maxConcurrent": 1, "note": "CAS builds + streaming on busy lots (docs/169 bp-main-cas)" },
 
   { "id": "cam-pan-follow", "category": "normal", "weight": 0.4,
@@ -124,8 +124,7 @@
     "needs": [{ "kind": "venue", "value": "any", "prepare": false }],
     "steps": [
       { "cmd": "sim_visit_lot", "args": { "sim": "$actor.sim", "lot": "$target" }, "target": { "find": "venue", "value": "any" } },
-      { "cmd": "camera_pan", "args": {}, "waitS": 40, "optional": true },
-      { "cmd": "camera", "args": { "sim": "$actor.sim" }, "waitS": 30, "optional": true }
+      { "cmd": "camera_pan", "args": {}, "waitS": 40, "optional": true }
     ],
     "cooldownMin": 30, "maxConcurrent": 1, "note": "camera follows a driving Sim: streaming along the road" }
 ]

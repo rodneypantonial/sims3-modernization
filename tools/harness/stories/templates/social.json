@@ -25,10 +25,10 @@
   { "id": "social-date-restaurant", "category": "normal", "weight": 0.6,
     "actors": [{ "role": "a", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" },
                { "role": "b", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "townie" }],
-    "needs": [{ "kind": "rabbithole", "value": "Restaurant", "prepare": false }],
+    "needs": [{ "kind": "rabbithole", "value": ["Bistro", "Diner", "FutureBistro", "PirateDiner", "ComboDaySpaBistro", "ComboBusinessRestaurant", "ComboDinerGrocery", "ComboDinerGroceryEP10"], "prepare": false }],
     "steps": [
       { "cmd": "modify_relationship", "args": { "sim": "$actor.a", "other": "$actor.b", "liking": 70 } },
-      { "cmd": "interact", "actor": "a", "target": { "find": "rabbithole", "value": "Restaurant" }, "label": "Dine", "waitS": 90, "optional": true }
+      { "cmd": "interact", "actor": "a", "target": { "find": "rabbithole", "value": ["Bistro", "Diner", "FutureBistro", "PirateDiner", "ComboDaySpaBistro", "ComboBusinessRestaurant", "ComboDinerGrocery", "ComboDinerGroceryEP10"] }, "label": "Dine", "waitS": 90, "optional": true }
     ],
     "cooldownMin": 90, "maxConcurrent": 1, "note": "two Sims enter a rabbit hole together" },
 
@@ -57,7 +57,7 @@
   { "id": "social-wedding-party", "category": "normal", "weight": 0.3,
     "actors": [{ "role": "host", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" },
                { "role": "fiance", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "townie" }],
-    "needs": [{ "kind": "object", "value": "phone", "prepare": false }],
+    "needs": [],
     "steps": [
       { "cmd": "modify_relationship", "args": { "sim": "$actor.host", "other": "$actor.fiance", "liking": 100, "state": "Fiance" }, "optional": true },
       { "cmd": "interact", "actor": "host", "target": "$actor.host", "label": "Throw Wedding Party", "waitS": 30, "optional": true },

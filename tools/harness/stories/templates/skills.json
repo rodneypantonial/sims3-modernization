@@ -13,9 +13,9 @@
 
   { "id": "skill-learn-recipe", "category": "normal", "weight": 0.6,
     "actors": [{ "role": "cook", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "rabbithole", "value": "Bookstore", "prepare": false }, { "kind": "object", "value": "stove", "prepare": true }],
+    "needs": [{ "kind": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"], "prepare": false }, { "kind": "object", "value": "stove", "prepare": true }],
     "steps": [
-      { "cmd": "interact", "actor": "cook", "target": { "find": "rabbithole", "value": "Bookstore" }, "label": "Buy Recipes", "waitS": 40, "optional": true },
+      { "cmd": "interact", "actor": "cook", "target": { "find": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"] }, "label": "Buy Recipes", "waitS": 40, "optional": true },
       { "cmd": "interact", "actor": "cook", "target": { "find": "object", "value": "fridge" }, "label": "Have", "waitS": 60 }
     ],
     "cooldownMin": 60, "maxConcurrent": 1 },
@@ -54,7 +54,7 @@
     "needs": [{ "kind": "object", "value": "gym", "prepare": true }],
     "steps": [
       { "cmd": "interact", "actor": "athlete", "target": { "find": "object", "value": "gym" }, "label": "Work Out", "waitS": 60 },
-      { "cmd": "any_interaction", "actor": "athlete", "target": { "find": "rabbithole", "value": "Gym" }, "waitS": 40, "optional": true }
+      { "cmd": "any_interaction", "actor": "athlete", "target": { "find": "venue", "value": "Gym" }, "waitS": 40, "optional": true }
     ],
     "cooldownMin": 30, "maxConcurrent": 2, "note": "athletic outfit change" },
 
@@ -98,7 +98,7 @@
 
   { "id": "skill-class-rabbithole", "category": "normal", "weight": 0.6,
     "actors": [{ "role": "student", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "skillclass", "value": "any", "prepare": false }],
+    "needs": [{ "kind": "rabbithole", "value": "any", "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 1000 } },
       { "cmd": "interact", "actor": "student", "target": { "find": "skillclass", "value": "any" }, "label": "Take", "waitS": 120, "optional": true }
@@ -108,9 +108,9 @@
   { "id": "skill-logic-chess-park", "category": "normal", "weight": 0.4,
     "actors": [{ "role": "a", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" },
                { "role": "b", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "townie" }],
-    "needs": [{ "kind": "venue", "value": "Park", "prepare": false }, { "kind": "object", "value": "chess", "prepare": false }],
+    "needs": [{ "kind": "venue", "value": ["SmallPark", "BigPark", "RecreationPark"], "prepare": false }, { "kind": "object", "value": "chess", "prepare": false }],
     "steps": [
-      { "cmd": "sim_visit_lot", "args": { "sim": "$actor.a", "lot": "$target" }, "target": { "find": "venue", "value": "Park" }, "waitS": 60 },
+      { "cmd": "sim_visit_lot", "args": { "sim": "$actor.a", "lot": "$target" }, "target": { "find": "venue", "value": ["SmallPark", "BigPark", "RecreationPark"] }, "waitS": 60 },
       { "cmd": "interact", "actor": "a", "target": { "find": "object", "value": "chess" }, "label": "Play Chess", "waitS": 60, "optional": true },
       { "cmd": "interact", "actor": "a", "target": "$actor.b", "label": "Chat", "waitS": 20, "optional": true }
     ],

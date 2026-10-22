@@ -5,7 +5,7 @@
     "steps": [
       { "cmd": "set_motive", "args": { "sim": "$actor.swimmer", "motive": "Energy", "value": -60 } },
       { "cmd": "interact", "actor": "swimmer", "target": { "find": "object", "value": "pool" }, "label": "Swim", "waitS": 15 },
-      { "cmd": "remove_objects", "args": { "ids": "$target" }, "target": { "find": "object", "value": "pool ladder" }, "waitS": 180 }
+      { "cmd": "sell_object", "target": { "find": "object", "value": "pool ladder" }, "waitS": 180 }
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "classic ladder removal: route out of pool fails, drowning, Grim Reaper" },
 
@@ -31,7 +31,7 @@
     "actors": [],
     "needs": [],
     "steps": [
-      { "cmd": "cheat", "args": { "name": "burglar" }, "optional": true },
+      { "cmd": "cheat", "args": { "command": "burglar" }, "optional": true },
       { "cmd": "set_speed", "args": { "speed": 3 }, "waitS": 90 },
       { "cmd": "set_speed", "args": { "speed": 1 } }
     ],
@@ -51,10 +51,10 @@
     "needs": [],
     "steps": [
       { "cmd": "set_motive", "args": { "sim": "$actor.sim", "motive": "Hunger", "value": -100 } },
-      { "cmd": "autonomy", "args": { "sim": "$actor.sim", "on": false }, "optional": true },
+      { "cmd": "autonomy", "args": { "sim": "$actor.sim", "enabled": false }, "optional": true },
       { "cmd": "set_speed", "args": { "speed": 3 }, "waitS": 120 },
       { "cmd": "set_speed", "args": { "speed": 1 } },
-      { "cmd": "autonomy", "args": { "sim": "$actor.sim", "on": true }, "optional": true }
+      { "cmd": "autonomy", "args": { "sim": "$actor.sim", "enabled": true }, "optional": true }
     ],
     "cooldownMin": 720, "maxConcurrent": 1, "note": "starving moodlets, possible death; scratch save" },
 
@@ -95,7 +95,7 @@
     "needs": [{ "kind": "ep", "value": "Seasons", "prepare": false }],
     "steps": [
       { "cmd": "test_env", "args": { "season": "Winter", "weather": "Snow", "intensity": 1, "snow_level": 1, "temperature": -20, "freeze_ponds": true } },
-      { "cmd": "camera_jumps", "args": { "order": "populated", "lots": 4, "dwellS": 8, "loops": 1 }, "waitS": 40 },
+      { "cmd": "camera_jumps", "args": { "order": "populated", "lots": 4, "loops": 1 }, "waitS": 40 },
       { "cmd": "test_env", "args": { "season": "Summer", "weather": "Sun", "temperature": 45 }, "waitS": 60 }
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "outfit swaps for temperature, frozen-pond routing (docs/100), snow particles" },

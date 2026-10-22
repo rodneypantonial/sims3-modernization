@@ -10,7 +10,8 @@
 // A template's weight = weight x category weight x persona and world categoryBias x the longest matching templateBias prefix
 // (persona of the story's lead actor, world from the census). Config (JSON, all optional): seed, stories (cap N), minutes
 // (cap, else the window), driven [8,12], parallel 4, gapS [3,10] between story starts, cameraP 0.3 / modeP 0.05 per start,
-// maxPrepares 20, maxSpawns 6, only [ids or prefixes], categories {cat: weight}, persona (force one), content (dir).
+// maxPrepares 20, maxSpawns 6, only [ids or prefixes], categories {cat: weight}, persona (force one), content (dir),
+// censusOnly (scratch copy + world_census into the cache, no stories).
 // Randomness: the scheduler draws from rng(seed); story run k draws from rng(seed, k), so a story replays from (seed, k).
 // Log <tag>-story.jsonl (docs/171 §5): a step line per agent call of a story, plus kind census | prepare | skip | between
 // (camera jump, build mode) | scratch | coverage lines. Every call also lands in <tag>-calls.jsonl through profile-world's ag.
@@ -20,7 +21,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { checkStep, runStep, type LoopStep } from './repro-loop.ts';
-import { FIXTURE, getCensus, isAny, KINDS, MOON, norm, normalize, needStatus, hasNeed, type Census, type Kind, type Need } from './story-census.ts';
+import { FIXTURE, fromAgent, getCensus, isAny, KINDS, MOON, norm, normalize, needStatus, hasNeed, samplesOf, type Census, type Kind, type Need } from './story-census.ts';
 
 export const CATEGORIES = ['normal', 'lifestage', 'chaos', 'occult', 'world'];
 export const AGES = ['Baby', 'Toddler', 'Child', 'Teen', 'YoungAdult', 'Adult', 'Elder'];
@@ -35,7 +36,7 @@ export type Template = { id: string; category: string; weight?: number; actors: 
 type Bias = { categoryBias?: Record<string, number>; templateBias?: Record<string, number> };
 type Persona = Bias & { id: string; household?: { ages?: string[] } };
 export type Content = { templates: Template[]; personas: Persona[]; categories: Record<string, number>; worlds: Record<string, Bias> };
-export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number };
+export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean };
 
 // ---- seeded randomness (mulberry32); story k gets its own stream
 export function rng(seed: number, k = 0) {
@@ -167,9 +168,10 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   const timeUp = () => io.halted() || io.now() - t0 >= capMs;
   const { base, scratch } = await scratchGuard(io, seed);
   let census = io.census, cached = true;
-  if (!census) ({ census, cached } = await getCensus(io.ag, base));
+  if (!census) ({ census, cached } = await getCensus(io.ag, base, !!cfg.censusOnly));
   const C = census!;
   io.log({ kind: 'census', t: io.now(), seed, world: C.world, save: scratch, base, cached, kinds: Object.fromEntries(KINDS.map(k => [k, C.have[k].size])) });
+  if (cfg.censusOnly) { print(`story: census only (${C.world}, ${cached ? 'cached' : 'fresh'})`); return {}; }
   const ctx = { seed, world: C.world, save: scratch };
   const cov: Coverage = Object.fromEntries(content.templates.map(t => [t.id, { runs: 0, ok: 0, failed: 0, skipped: {}, labelMiss: {} }]));
   const skip = (t: Template, why: string, extra: object = {}) => {
@@ -274,7 +276,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     } else {
       const pool = tg.find === 'rabbithole' ? C.raw?.rabbitholes : tg.find === 'shop' ? C.raw?.shops : C.raw?.objects;
       const known = Array.isArray(pool) ? pool.filter((o: any) => match(o.type ?? o.kind)).flatMap((o: any) => o.id ? [o] : (o.ids ?? []).map((id: any) => ({ id })))
-        : Object.entries(pool ?? {}).filter(([k, v]) => match(k) && Array.isArray(v)).flatMap(([, v]) => v as any[]);
+        : Object.entries(pool ?? {}).filter(([k]) => match(k)).flatMap(([, v]) => samplesOf(v));
       const o = r.pick(known.filter((o: any) => o?.id));
       if (o) return { ref: String(o.id), ...(o.lot && { lot: `lot:${o.lot}` }) };
       const q = await call('list_objects', { query: vals.length ? [tg.value!].flat()[0] : tg.find });
@@ -321,8 +323,9 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
         ? v.replace(/\$actor\.([A-Za-z0-9_-]+)/g, (_, role) => names[role] ?? _).replace(/\$target\b/g, target.ref ?? '').replace(/\$lot\b/g, target.lot ?? actor?.lot ?? 'home')
         : Array.isArray(v) ? v.map(sub) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sub(x)])) : v;
       const exec = async () => {
-        const c0 = io.now();
-        let sent: any = null;
+        // c0 = when the logged call goes out (after list_interactions and any build-mode hold), so a replay keeps the offsets
+        let c0 = -1, sent: any = null;
+        const go = async (c: string, a: object, to?: number) => { while (gate) await gate; c0 = io.now(); return call(c, a, to); };
         try {
           target = await resolveTarget(s.target, r, actors, sub);
           const args = { ...(actor && { sim: actor.name }), ...(target.ref && { target: target.ref }), ...sub(s.args ?? {}) };
@@ -333,10 +336,11 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
             const l = await call('list_interactions', args), want = s.label?.toLowerCase();
             const e = r.pick((l?.result?.interactions ?? []).filter((x: any) => !x.disabled_reason && !x.pick_from && (!want || String(x.interaction).toLowerCase().startsWith(want))));
             if (!e && want && l?.ok) cov[t.id].labelMiss[s.label!] = (cov[t.id].labelMiss[s.label!] ?? 0) + 1;
-            r2 = e ? { ...await call((cmd = 'do_interaction'), (sent = { ...args, interaction: e.interaction })), picked: e.interaction }
+            r2 = e ? { ...await go((cmd = 'do_interaction'), (sent = { ...args, interaction: e.interaction })), picked: e.interaction }
               : { ok: false, error: !l?.ok ? l?.error : want ? `no enabled interaction starting with "${s.label}"` : 'no enabled interaction' };
-          } else r2 = await call(cmd, (sent = args), s.maxS ? Math.max(8000, s.maxS * 1000) : undefined);
+          } else r2 = await go(cmd, (sent = args), s.maxS ? Math.max(8000, s.maxS * 1000) : undefined);
         } catch (x: any) { r2 = { ok: false, error: x.message }; }
+        if (c0 < 0) c0 = io.now(); // nothing sent (no target, no matching label)
         ms = io.now() - c0;
         // t = the step's start (epoch ms), ms = its call time (the wait after it is not counted); args = what was sent (--replay)
         io.log({ t: c0, seed, story: t.id, run: k, step: i, cmd, actor: actor?.name ?? null, simId: actor?.id ?? null, target: target.ref ?? null, lot: target.lot ?? actor?.lot ?? null,
@@ -443,6 +447,7 @@ export const parseConfig = (spec: string): StoryConfig => {
   if (c.replay !== undefined && (typeof c.replay !== 'string' || !c.replay)) throw new Error('story config: replay must be a tag or a story.jsonl path');
   for (const k of ['from', 'to']) if (c[k] !== undefined && !(typeof c[k] === 'number' && c[k] >= 0)) throw new Error(`story config: ${k} must be seconds >= 0`);
   if (c.from !== undefined && c.to !== undefined && c.from >= c.to) throw new Error('story config: from must be < to');
+  if (c.censusOnly !== undefined && typeof c.censusOnly !== 'boolean') throw new Error('story config: censusOnly must be true or false');
   return c;
 };
 
@@ -474,7 +479,7 @@ export function loadStory(spec: string, o: { seed?: string; envFree?: boolean })
 export function fakeGame(raw: any, o: { save?: string; failSave?: boolean; fail?: string[] } = {}) {
   let save = o.save ?? 'Baseline-SV', t = 0, seq = 0, made = 0;
   const q: { at: number; seq: number; r: () => void }[] = [], calls: { cmd: string; args?: any; t: number }[] = [];
-  const sims = (raw.sims ?? []).map((s: any) => ({ ...s }));
+  const sims = (fromAgent(raw).sims ?? []).map((s: any) => ({ ...s }));
   const ag = async (cmd: string, args?: any): Promise<any> => {
     calls.push({ cmd, args, t });
     if (o.fail?.includes(cmd)) return { ok: false, error: `${cmd} refused (fixture)` };
@@ -629,6 +634,8 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual(repo.errors, [], repo.errors.join('\n'));
     assert.deepEqual(parseConfig('{"seed":3,"driven":[8,12]}'), { seed: 3, driven: [8, 12] });
     assert.throws(() => parseConfig('{"driven":[12,8]}'), /driven/);
+    const co = await dry({ seed: 1, censusOnly: true }, content, FIXTURE, { quiet: true });
+    assert.ok(co.lines.some(l => l.kind === 'census') && !co.lines.some(l => !l.kind) && co.calls.at(-1)!.cmd === 'save_game', 'census only: scratch copy, census, no stories');
     console.log(`story-fuzzer selftest: PASS (${steps.length} steps in ${runs.size} stories, ${kinds('prepare').length} prepares; repo content: ${repo.content.templates.length} templates)`);
   }
 }

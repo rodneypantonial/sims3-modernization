@@ -1,19 +1,19 @@
 [
   { "id": "daily-work-day", "category": "normal", "weight": 1.5,
     "actors": [{ "role": "worker", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "rabbithole", "value": "BusinessOffice", "prepare": false }],
+    "needs": [{ "kind": "rabbithole", "value": ["BusinessAndJournalismRabbitHole", "ComboBusinessBookstore", "ComboBusinessRestaurant"], "prepare": false }],
     "steps": [
       { "cmd": "career", "args": { "sim": "$actor.worker", "action": "join", "career": "Business" }, "optional": true },
-      { "cmd": "interact", "actor": "worker", "target": { "find": "rabbithole", "value": "BusinessOffice" }, "label": "Go To Work", "waitS": 90, "optional": true },
+      { "cmd": "interact", "actor": "worker", "target": { "find": "rabbithole", "value": ["BusinessAndJournalismRabbitHole", "ComboBusinessBookstore", "ComboBusinessRestaurant"] }, "label": "Go To Work", "waitS": 90, "optional": true },
       { "cmd": "career", "args": { "sim": "$actor.worker", "action": "promote" }, "optional": true }
     ],
     "cooldownMin": 60, "maxConcurrent": 2, "note": "rabbit-hole enter/exit, carpool, career UI refresh" },
 
   { "id": "daily-school", "category": "normal", "weight": 1.2,
     "actors": [{ "role": "kid", "age": ["Child", "Teen"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "rabbithole", "value": "School", "prepare": false }, { "kind": "age", "value": "Child", "prepare": true }],
+    "needs": [{ "kind": "rabbithole", "value": ["SchoolRabbitHole", "ComboSchoolStadium", "ComboSchoolStadiumEP7"], "prepare": false }, { "kind": "age", "value": "Child", "prepare": true }],
     "steps": [
-      { "cmd": "interact", "actor": "kid", "target": { "find": "rabbithole", "value": "School" }, "label": "Go To School", "waitS": 90, "optional": true },
+      { "cmd": "interact", "actor": "kid", "target": { "find": "rabbithole", "value": ["SchoolRabbitHole", "ComboSchoolStadium", "ComboSchoolStadiumEP7"] }, "label": "Go To School", "waitS": 90, "optional": true },
       { "cmd": "set_motive", "args": { "sim": "$actor.kid", "motive": "Fun", "value": -50 } }
     ],
     "cooldownMin": 60, "maxConcurrent": 2, "note": "school bus, rabbit hole" },
@@ -39,7 +39,7 @@
 
   { "id": "daily-clean-house", "category": "normal", "weight": 0.8,
     "actors": [{ "role": "cleaner", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "object", "value": "sink", "prepare": false }],
+    "needs": [],
     "steps": [
       { "cmd": "any_interaction", "actor": "cleaner", "target": { "find": "object", "value": "sink" }, "waitS": 20 },
       { "cmd": "interact", "actor": "cleaner", "target": { "find": "object", "value": "toilet" }, "label": "Clean", "waitS": 30, "optional": true },
@@ -49,7 +49,7 @@
 
   { "id": "daily-pay-bills", "category": "normal", "weight": 0.6,
     "actors": [{ "role": "payer", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "object", "value": "mailbox", "prepare": false }],
+    "needs": [],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 2000 } },
       { "cmd": "interact", "actor": "payer", "target": { "find": "object", "value": "mailbox" }, "label": "Pay Bills", "waitS": 20, "optional": true },

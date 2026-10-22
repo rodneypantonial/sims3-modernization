@@ -98,7 +98,7 @@ node tools/harness/story-fuzzer.ts ; node tools/harness/story-census.ts   # self
 - **Census** (`story-census.ts`): `world_census` once per base save, cached in `stories/census/<save>.json` (git-ignored: Sim
   names); values compared without case and punctuation; `any`/`*` = any; EP codes `EP1..EP11` also count as `WorldAdventures`,
   `Ambitions`, `LateNight`, `Generations`, `Pets`, `Showtime`, `Supernatural`, `Seasons`, `UniversityLife`, `IslandParadise`,
-  `IntoTheFuture` [inferred: ProductVersion order]. Raw shape read (A may send more): `{world, eps, season, moon, lots: [{id, name,
+  `IntoTheFuture` [verified static, §10]. A's answer is mapped by `fromAgent` (§10); internal shape: `{world, eps, season, moon, lots: [{id, name,
   venue?, household?, pos?}], rabbitholes: [{type, id, lot?}], objects: {kind: count | [{id, lot?}]}, shops, skillclasses: [name |
   {name, rabbithole}], sims: [{id, name, age, occult?, species?, household, in_world}]}`. A need is `available`, `preparable`
   (object = `catalog_search` + `buy_object {near: home, free}`; age/occult/pet = `make_sim` (+ `make_occult`); season/moon =
@@ -129,8 +129,7 @@ node tools/harness/story-fuzzer.ts ; node tools/harness/story-census.ts   # self
   profile-world `--seed`. Lines as above plus `replay: {of, t}`.
 - Dry run on C's 110 templates with the fixture census (seed 7, 30 min): 72 stories, 204 steps, schema clean; skips as expected
   (EPs absent from the fixture, missing rabbit holes); its label misses come from the fake game's 3 interactions, not the game.
-- Not done: no game run; `world_census`/`make_occult` replies are read in the shape above [inferred until A's handler lands];
-  Sims are addressed by full name (`Util.FindObject` accepts names [verified: Util.cs]; a duplicate name picks one [inferred]).
+- Not done: no game run; Sims are addressed by full name (`Util.FindObject` accepts names [verified: Util.cs]; a duplicate name picks one [inferred]).
 
 ## 8. Story catalogue (piece C, 2026-10-23)
 
@@ -200,3 +199,38 @@ profile files `freeze-report.ts load()` reads. All times are s since the story l
   (same story runs; `interact` becomes `do_interaction`; failed steps and `any_interaction` picks are flagged), `arms` ABBA and `until.perArm: 10`.
   The draft is unverified. The shortcut step comes once the cause is known: replace the story steps with the direct trigger.
 - Self-check: `node tools/harness/story-report.ts --self-check` (fixture story log, hitches, freezes, sync and phase lines, frames).
+
+## 10. Integration (A + B + C + D, 2026-10-23; self-checks + dry run, no game run)
+
+- **Census (B reads A):** `story-census.ts` `fromAgent` maps A's `world_census` answer (§6) onto the §7 internal shape: `world` =
+  `world_file` (also the `WorldName` enum, e.g. `NewDowntownWorld` = Bridgeport), `moon` = `moon_phase` (number only),
+  `season` only when it is a season name (not "Seasons (EP8) not installed"), `lots` = `community_lots` (venue without the
+  `CommercialLotSubType` prefix: `kEP3_DanceClubRave` -> `DanceClubRave`, `kEP10_Diving` -> `Diving`, `kEP10_Port` -> `Port`) plus the
+  households' home lots, `rabbitholes` = `rabbit_hole_list` (class names), `objects` = `{kind: {count, samples}}` (count from `count`;
+  samples with `inventory: true` are never targets), `shops` = the `register` and `stall` kinds, `sims` occult `"A,B"` -> list,
+  `in_world` = `instantiated`, humans without `species` (as `list_sims`). `FIXTURE` is now an answer in A's exact shape (decimal ids,
+  every kind key) and drives both self-checks and the dry run.
+- **EP order [verified static]:** `ProductVersion` bits EP1..EP11 in release order, matching the `CommercialLotSubType` prefixes
+  (`kEP1_Market`, `kEP2_FireStation`, `kEP3_DanceClub*`, `kEP5_HorseRanch`, `kEP6_Bistro`, `kEP7_WerewolfBar`, `kEP8_Festival`,
+  `kEP9_Dormitory`, `kEP10_Port`, `kEP11_*`); A's own `make_occult` gates Zombie on EP7. SP codes pass through unnamed.
+- **A changes:** census kind `fishing_spot` (`FishingSpot`), community lots carry `pos` (lot centre: the between-story camera
+  jumps had no target without it), `sim_visit_lot` accepts `lot:<id>` (the engine's venue and object-lot targets).
+- **Template fixes (C):** rabbit holes by real class name, combos included (`BusinessOffice` -> `BusinessAndJournalismRabbitHole`,
+  `School` -> `SchoolRabbitHole`, `Restaurant` -> `Bistro`/`Diner`/...); venues by subtype family (`Park`, `Bar`, `DanceClub`,
+  `Hangout` lists); `Gym` and `Consignment` are venues (consign/buy steps target a `register`); `dive spot` / `houseboat dock` ->
+  venues `Diving` / `Port`; needs the census cannot see (sink, mailbox, phone, portal) dropped (their targets fall back to
+  `list_objects`); `skillclass` need -> any rabbit hole (no class data in the census). Arg names: `cheat {command}`,
+  `autonomy {enabled}`, `outfit_change {category: formal|athletic}` (no `sim`: it picks Sims itself), `ride {}` (the active Sim
+  rides `@made`), `sell_object` by `target`; pool-ladder removal uses `sell_object` (`remove_objects` only removes
+  `place_objects` objects); dropped: `camera_jumps dwellS`, `make_sim active_household`, `camera {sim}` steps (camera takes
+  vectors), `own_vehicle boat` (no boat kind) and the celebrity `reflect_call` (no static path). Every template command exists and
+  every arg it sends is read by its handler, except the engine's injected `target` where the args already use `$target`/`$lot`.
+- **Log/join (B/D):** step `t` is now when the logged call goes out (after `list_interactions` and any build-mode hold), `ms` its
+  call time; D's windows `[t, t + ms + 10 s]` read that. D's coverage reads B's skip `why`. B's `--replay` repeats the logged
+  calls (no scheduler re-run): D's "contract for B" above is met by the logged args instead.
+- **Queue:** `run.profile.story` -> `profile-world.ts --story '<json>'`; story config `censusOnly` (scratch copy + fresh census,
+  no stories). `tools/harness/queues/story-smoke.json`: census-only job, then one 10-min run, seed 1, Baseline-BP-Spring scratch
+  copy, tool-check measurement settings on asi.0332.
+- Checks: `story-fuzzer.ts --check` 110 templates clean; self-checks story-fuzzer, story-census, story-report, freeze-report,
+  queue pass; dry run seed 7, 30 min on the fixture: 73 stories, 203 steps, 80/110 templates eligible (skips = EPs, venues and
+  rabbit holes absent from the fixture), every failed step a fake-game label miss; agent builds with StoryHandlers.cs.

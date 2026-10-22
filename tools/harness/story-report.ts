@@ -134,7 +134,7 @@ export function coverage(lines: Line[]) {
   const inc = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   for (const x of lines) {
     if (isStep(x)) { g(x.story); (runs.get(x.story) ?? runs.set(x.story, new Set()).get(x.story)!).add(x.run); inc(x.ok ? ok : bad, x.story); }
-    else if (x.kind === 'skip' && x.story) { const why = x.missing ?? x.needs ?? x.need ?? x.reason ?? '?'; (skip.get(g(x.story)) ?? skip.set(x.story, []).get(x.story)!).push(Array.isArray(why) ? why.map(w => typeof w === 'string' ? w : JSON.stringify(w)).join(', ') : typeof why === 'string' ? why : JSON.stringify(why)); }
+    else if (x.kind === 'skip' && x.story) { const why = x.why /* story-fuzzer.ts */ ?? x.missing ?? x.needs ?? x.need ?? x.reason ?? '?'; (skip.get(g(x.story)) ?? skip.set(x.story, []).get(x.story)!).push(Array.isArray(why) ? why.map(w => typeof w === 'string' ? w : JSON.stringify(w)).join(', ') : typeof why === 'string' ? why : JSON.stringify(why)); }
     else if (x.kind === 'prepare' && x.story) inc(prep, g(x.story));
   }
   const L = ['| story | runs | steps ok | steps failed | skipped | missing needs | prepared |', '|---|---|---|---|---|---|---|'];

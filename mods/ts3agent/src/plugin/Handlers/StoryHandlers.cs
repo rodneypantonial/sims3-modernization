@@ -187,6 +187,7 @@ namespace Ts3Agent
             new string[] { "garden_plot", "Plant" }, new string[] { "crystal_ball", "CrystalBall" },
             new string[] { "register", "IShoppingRegister" }, new string[] { "stall", "BaseFoodStand", "FVShoppingRegister", "LemonadeStand" },
             new string[] { "houseboat", "Houseboat" }, new string[] { "smoke_detector", "SmokeDetector" },
+            new string[] { "fishing_spot", "FishingSpot" },
         };
 
         static object WorldCensus(Args a)
@@ -224,6 +225,7 @@ namespace Ts3Agent
                 Dictionary<string, object> o = Util.Obj();
                 o["id"] = Util.Id(lot.LotId); o["name"] = Util.LotName(lot); o["venue"] = sub;
                 o["diving"] = lot.IsDivingLot;
+                o["pos"] = Pos(lot.GetCenterPosition());  // camera jumps between stories (docs/171 §7)
                 communityLots.Add(o);
             }
             r["venues"] = venues;

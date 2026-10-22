@@ -4,8 +4,8 @@
     "needs": [{ "kind": "ep", "value": "Pets", "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 2000 } },
-      { "cmd": "make_sim", "args": { "species": "Dog", "active_household": true }, "waitS": 20, "optional": true },
-      { "cmd": "make_sim", "args": { "species": "Cat", "active_household": true }, "waitS": 20, "optional": true }
+      { "cmd": "make_sim", "args": { "species": "Dog" }, "waitS": 20, "optional": true },
+      { "cmd": "make_sim", "args": { "species": "Cat" }, "waitS": 20, "optional": true }
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "gap: adoption-center flow (rabbit hole dialog) not driven; make_sim stands in" },
 
@@ -23,7 +23,7 @@
     "actors": [{ "role": "rider", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "pet", "value": "Horse", "prepare": true }],
     "steps": [
-      { "cmd": "ride", "args": { "sim": "$actor.rider" }, "waitS": 90 },
+      { "cmd": "ride", "args": {}, "waitS": 90 },
       { "cmd": "unseen_horse_ride", "args": {}, "waitS": 30, "optional": true }
     ],
     "cooldownMin": 90, "maxConcurrent": 1, "note": "horse locomotion off-screen (docs/143)" },
@@ -43,7 +43,7 @@
     "steps": [
       { "cmd": "household_funds", "args": { "add": 5000 } },
       { "cmd": "travel_vacation", "args": { "days": 1 }, "waitS": 120 },
-      { "cmd": "camera_jumps", "args": { "order": "populated", "lots": 4, "dwellS": 6, "loops": 1 }, "waitS": 30, "optional": true },
+      { "cmd": "camera_jumps", "args": { "order": "populated", "lots": 4, "loops": 1 }, "waitS": 30, "optional": true },
       { "cmd": "travel_home", "args": {}, "waitS": 120 }
     ],
     "cooldownMin": 1440, "maxConcurrent": 1, "note": "world unload/load, Traveler (docs/77)" },
