@@ -415,3 +415,33 @@ Rodney asked for a stranding check that tells a throttle glitch from a Sim's own
 - `ip-houseboat-move` (repro `unseen-houseboat-move`, 9 min, all parts on): agent `houseboat_move {setup: "deck"}` picks a houseboat with a lot (a household's first), places 6 spawned Sims with `Houseboat.PlaceSimAtEntrance` and keeps them walking between the entrance and the lot centre, moves the camera to the farthest community lot; `{move}` autopilots 80 m out, `{return}` back to port; `{check, require}` = every Sim on the houseboat lot and not in water, boat moved >= 20 m; then `unseen_water_cause {ab: false}`.
 - `ip-dock-edge` (repro `unseen-dock-edge`, 10 min): `{setup: "dock"}` needs a houseboat docked at a port gangway; 6 Sims walk 2-8 m along the gangway's forward line while the boat leaves, returns and leaves again; pass = no dock Sim in water, boat moved, cause check clean.
 If the save has no houseboat, both houseboat jobs fail at setup with "no houseboat": not a throttle result; pick a save with a houseboat household. Ledger §224.
+
+### 8.17 Houseboat move and dock edge results: the check, not the throttle (2026-10-22, measured on a noisy machine; fixed check offline, not run)
+
+Runs (asi `game-copy/ts3native.asi.0322`, save Baseline-IP-Spring, houseboat "Sea Spirit - 1br, 2ba", household The Romantic, boat moved 75-77 m out in every run). Logs `probe-out/queue/unseen-water-cause-2026-10-22-ip-*.log` and `unseen-houseboat-control-2026-10-22-*.log`, rows in `probe-out/profile/<tag>-repro.jsonl`:
+
+| job | throttle | final check: Sims "off the deck or in water" | mid check at sea (rows) |
+|---|---|---|---|
+| ip-houseboat-move (05:44 UTC) | on (all parts) | 4 | 5 of 5 on the deck, none in water |
+| ip-houseboat-move-off (06:43) | off | 2 | 4 of 6 on the deck; Marquis Clements on Port Pescado (y -0.32 m vs sea, `GoHere`), Elvis Libby on no lot (+0.53 m, `GoHere`); none in water |
+| ip-houseboat-move-on2 (07:01) | on | 3 | 2 of 6 on the deck; Gabriel Libby on Holiday House (+28.2 m, `GoHere`), Clayton Herring on The Spanish Queen (+23.6 m, `GoHere`), Latoya Hickey on Casita Azulita (+1.7 m, `GoHere`), Aja Grogan on no lot (+0.2 m, `GoHome`); none in water |
+| ip-dock-edge (05:53) | on | 5 ("off the dock or in water", water only) | none (no mid check) |
+| ip-dock-edge-off (06:51) | off | 5 | none |
+
+The final `require` checks threw with the count only, so no per-Sim rows exist for them, and the repro stopped there: `unseen_water_cause {result}` never ran in any of the five, so the cause classes are empty.
+
+**Cause [verified from the mid-check rows, dock part inferred].**
+- Not one of the 17 mid-check rows was in water (`in_water` false for all). Every Sim off the deck was dry, on another lot or on none, and doing `GoHere` (the repro's own walk task) or `GoHome` (the spawned Sim's own household). Two sat 24-28 m above the sea on hill lots, which only a route gets them to.
+- The walk task sent `GoHere` to two **world** points taken at setup: the entrance and the houseboat lot's centre, both at the berth. Once the boat sails, neither point is on the deck, so our own Go Here routes the Sim off the houseboat towards the old berth (the off run's Sim on Port Pescado at -0.32 m is next to it). That is the repro, not the game, and it happens with the throttle off as well (final: off 2, on 4 and 3; mid check off the deck: off 2, on 0 and 4).
+- Dock: the pacing points ran 2-8 m along the gangway's forward line, which points at the boat's berth [inferred: 5 of 6 counted in water on both sides, no rows]. With the boat away those points are open water, so Go Here sends the Sims swimming. The old dock check counted any Sim in water, intent or not.
+- The old check also counted Sims that were never on the deck at move start (Ginny Corley's object was gone by the first mid check) and Sims that left on their own interaction.
+
+**Does the game strand deck Sims on a move?** Not shown: no Sim in any row was in water, and every off-deck Sim carried a route interaction. The game's own move with Sims aboard keeps them on the lot when nothing sends them elsewhere (run 1 mid check: 5 of 5 on the deck while the boat was 75 m out, throttle on).
+
+**Verdict for the throttle: cleared of these five failures** (same counts with it off, cause = the repro's walk targets and check definition). The stranding question itself (Rodney: can a throttled deck or dock walker end up in the water?) stays open until the fixed check runs: queue `tools/harness/queues/unseen-water-cause.json` jobs `ip-houseboat-move` and `ip-dock-edge`, on and off.
+
+**Fixed check (ts3agent `houseboat_move`, built, not run):**
+- Walk targets: deck = the entrance and the centre kept as offsets from the houseboat lot's **live** centre, and a target is used only while `World.GetLotLocation` puts it on the houseboat lot (shortcut: the offset ignores the boat's turn, the lot test drops a point that falls off); dock = the first and last placed Sims' own spots (where `FindGoodLocationNearby` put them on the dock), never a point that reads as water.
+- The first `{move}` records which Sims stand on the support and are dry (`on_support_at_move`; deck = on the houseboat lot). Only those are watched.
+- The walk task (every ~8 s) records, per watched Sim, the first water intent (`WcIntent`: swim/boat/... interaction or route action) and whether the Sim was in water at a sample.
+- `{check, require}` fails only for a watched Sim that is in water now or was at a sample, with no water intent since the move. Sims that walked off dry are counted in `left_deck_dry`, not failed. It also needs boat moved >= 20 m and >= 1 watched Sim ("not exercised" otherwise). Rows now carry x/z, `wet_since_move` and `water_intent`, and the require error names each failing Sim with lot and height. Ledger §NEW-R.

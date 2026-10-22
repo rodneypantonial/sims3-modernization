@@ -8959,12 +8959,12 @@
       { "cmd": "houseboat_move", "args": { "move": true, "dist": 80 }, "waitS": 150 },
       { "cmd": "houseboat_move", "args": { "check": true }, "note": "snapshot at sea" },
       { "cmd": "houseboat_move", "args": { "return": true }, "waitS": 180 },
-      { "cmd": "houseboat_move", "args": { "check": true, "require": true }, "note": "FAILS unless every Sim is on the houseboat lot, none in water, and the boat moved >= 20 m" },
+      { "cmd": "houseboat_move", "args": { "check": true, "require": true }, "note": "FAILS on a Sim that stood on the deck (dry) at move start and is in water now or at a walk sample with no water intent since the move; Sims that walked off dry are listed (left_deck_dry), not failed (docs/143 §8.17); also needs boat moved >= 20 m and >= 1 watched Sim" },
       { "cmd": "unseen_water_cause", "args": { "result": true, "require": true, "ab": false, "min_entries": 0, "max_unexplained": 0, "stop": true }, "note": "FAILS on any support moved or unexplained entry" },
       { "cmd": "houseboat_move", "args": { "stop": true } },
       { "cmd": "remove_sims", "args": {}, "waitS": 40 }
     ],
-    "expect": "no crash; both require steps ok: every deck Sim on_deck and not in_water, boat_moved_max_m >= 20; unseen_water_cause support_moved 0 and unexplained 0"
+    "expect": "no crash; both require steps ok: no watched deck Sim in water without a water intent, boat_moved_max_m >= 20; unseen_water_cause support_moved 0 and unexplained 0"
   },
   {
     "id": "unseen-dock-edge",
@@ -8979,12 +8979,12 @@
       { "cmd": "houseboat_move", "args": { "move": true, "dist": 80 }, "waitS": 120 },
       { "cmd": "houseboat_move", "args": { "return": true }, "waitS": 180 },
       { "cmd": "houseboat_move", "args": { "move": true, "dist": 80 }, "waitS": 120 },
-      { "cmd": "houseboat_move", "args": { "check": true, "require": true }, "note": "FAILS unless no dock Sim is in water and the boat moved >= 20 m" },
+      { "cmd": "houseboat_move", "args": { "check": true, "require": true }, "note": "FAILS on a Sim that stood on the dock (dry) at move start and is in water now or at a walk sample with no water intent since the move (docs/143 §8.17); also needs boat moved >= 20 m and >= 1 watched Sim" },
       { "cmd": "unseen_water_cause", "args": { "result": true, "require": true, "ab": false, "min_entries": 0, "max_unexplained": 0, "stop": true } },
       { "cmd": "houseboat_move", "args": { "stop": true } },
       { "cmd": "remove_sims", "args": {}, "waitS": 40 }
     ],
-    "expect": "no crash; both require steps ok: no dock Sim in water, boat_moved_max_m >= 20; unseen_water_cause support_moved 0 and unexplained 0"
+    "expect": "no crash; both require steps ok: no watched dock Sim in water without a water intent, boat_moved_max_m >= 20; unseen_water_cause support_moved 0 and unexplained 0"
   },
   {
     "id": "unseen-horses",
