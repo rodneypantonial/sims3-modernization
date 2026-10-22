@@ -355,6 +355,7 @@ static void TestRouteBudget() {
 // --- async route plan: START/READY/CANCEL handshake, collect, drop, refuse, lock pump, plans queued behind a job ---
 static CRITICAL_SECTION g_fakeLock;  // stands in for the routing lock world+0x918
 static volatile LONG g_icHoldLock, g_icLockTaken, g_icInvoke, g_icSleepMs;
+static volatile LONG g_icInClose;  // CE-1 (docs/154): IC bodies run while rtClosing is set (a world close already drained)
 static LONG __fastcall FakeLockAcquire(void* lock, void*, const DWORD* deadline) {
     if (*deadline == 0xFFFFFFFF) { EnterCriticalSection((CRITICAL_SECTION*)lock); return 1; }
     return TryEnterCriticalSection((CRITICAL_SECTION*)lock) ? 1 : -2;
@@ -366,6 +367,7 @@ static u8* __cdecl FakeIc(u8* out, DWORD handle) {
     *(DWORD*)out = 1;  // Succeeded
     *(DWORD*)(out + 4) = handle;
     *(DWORD*)(out + 0x40) = GetCurrentThreadId();
+    if (ts3native_counters.rtClosing) InterlockedIncrement(&g_icInClose);
     if (g_icHoldLock) { EnterCriticalSection(&g_fakeLock); g_icLockTaken = 1; }
     if (g_icInvoke) {  // the portal-lock query: runs on the owner even though it is not waiting for us
         g_icInvoke = 0;
@@ -449,6 +451,17 @@ static void __fastcall FakePass(void* self, void*, float dt) {
             break;
         case 8:  // an exception leaves the pass: the window must not stay open
             RaiseException(0xE0000001, 0, 0, NULL);
+        case 9: {  // CE-1 (docs/154): travel / quit drains while a claimed job's start is held (after ServeAsync's world check,
+                   // before A_RUNNING); RT_CLOSING's body (rtsites.cpp): DiscDrain, rtClosing = 1, RtWaitJob (A_IDLE: no wait)
+            const LONG held0 = c.g0wJobsHeld;
+            assert(Start(kH1));
+            while (c.g0wJobsHeld == held0) Sleep(0);  // the worker passed the world check (rtClosing 0) and spins in G0wHolds
+            assert(g_async.state != A_RUNNING && JobFor(kH1)->state == J_RUNNING);
+            LONG us = 0;
+            InterlockedExchange(&ts3native_counters.rtClosing, 1);
+            assert(RtWaitJob(&us, 0x02000000 | RT_CLOSING) && us == 0);  // drained: the teardown may run from here on
+            break;
+        }
     }
 }
 // the thunk as the game calls it: ecx = self, one float pushed, callee pops it (ret 4)
@@ -535,6 +548,22 @@ static void TestLocoWindow() {
     assert(g_g0Win == 0 && g_g0wIn == 0 && t_g0wDepth == 0 && k.g0wPasses == passes + 3);
     // nothing left: no job, no window, no open off-sim frame, only the deliberate watchdog
     assert(!AsyncBusy() && g_rgOffSimOpen == 0 && k.watchdogs == wd0 && k.g0wPassMaxUs >= 240000);
+    // 9. CE-1: the held job starts after the pass, past the closing drain: it must back out (J_SKIPPED, IC not run), and the
+    //    route plans synchronously at its collect as with an early refusal
+    const LONG skip0 = k.asyncSkipped;
+    g_icInClose = 0;
+    g_lpCase = 9;
+    CallThunk((void*)0x55, 1.0f);
+    while (JobFor(kH1)->state == J_RUNNING) Sleep(0);
+    if (g_icInClose || JobFor(kH1)->state != J_SKIPPED)
+        printf("CE-1 FAIL: job state %ld, IC ran %ld time(s) after the closing drain\n", JobFor(kH1)->state, g_icInClose);
+    assert(g_icInClose == 0 && JobFor(kH1)->state == J_SKIPPED && k.asyncSkipped == skip0 + 1 && g_async.state == A_IDLE);
+    u8 out9[0x48];
+    assert(IcPlanHook(out9, kH1) == out9 && *(DWORD*)(out9 + 0x40) == GetCurrentThreadId());  // the game's sync answer
+    assert(TryEnterCriticalSection((CRITICAL_SECTION*)g_rgLock));  // the worker let +0x918 go on the way out
+    LeaveCriticalSection((CRITICAL_SECTION*)g_rgLock);
+    k.rtClosing = 0;
+    assert(!AsyncBusy() && g_rgOffSimOpen == 0 && g_g0Win == 0 && g_g0wIn == 0);
     g_g0wOrig = (LocoUpdateFn)(uintptr_t)LOCO_UPDATE;
     memset(&k.g0wReady, 0, sizeof(LONG) * 16);
 }

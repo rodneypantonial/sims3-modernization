@@ -140,6 +140,9 @@ static DWORD g_rgCallers[48];    // distinct (site << 24 | return address & 0xFF
 
 static LONG __fastcall LockReleaseHook(void* lock, void* edx) {
     if (t_snapRun) return g_rgRelOrig(lock, edx);  // P4 clone run: pass through (§12.4.3)
+    // CE-4 (docs/154): the worker releasing +0x918 with its TailUnlock window open (an unwind through passes 16-19 caught in
+    // Route_PlanLocked): every level back first, so the release is its own
+    if (t_tuOpen && lock == g_async.lock) LendBackstop();
     if (t_borrow && lock == g_async.lock) { t_borrow--; return 1; }  // a borrowed acquire (LockAcquireHook)
     if (lock == g_rgLock && *(const LONG*)((const u8*)lock + 0x20) == 1)
         InterlockedCompareExchange(&ts3native_counters.rgOwnerTid, 0, (LONG)GetCurrentThreadId());

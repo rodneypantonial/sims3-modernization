@@ -2141,6 +2141,7 @@ static bool EnsureInvokeHook() {
 // the routing lock, result mapping) with the starter's FPU state. Its managed calls go to the owner thread (InvokeHook).
 static bool RtQuietWorld(const void* lock);  // rtsites.cpp: M1 world conditions that do not need the sim thread
 static void TwArm(bool on);  // steerro.cpp: S2 tripwire stubs armed for one job (0.18.0)
+static bool LendBackstop();  // tailunlock.cpp: CE-4, a TailUnlock / P5b window still open on the worker taken back
 // Worker side of [LocoWindow] (design H2): does the sim's window hold this job's start? The first hold notes the time; after
 // kG0wMaxHoldUs the worker lets go (watchdog: a sim wait for a held job that no G0wDrop covers would otherwise deadlock).
 struct G0wHold { bool held, expired; LARGE_INTEGER t0; };
@@ -2249,7 +2250,7 @@ static void ServeAsync() {
         TwArm(true);
         g_jobFb = j->fb;  // docs/134 §11: read with A_RUNNING by the sim thread's waits
         G0wHold h = {};  // H2: the sim's locomotion window holds the start too (locowin.cpp)
-        bool inPass = false;
+        bool inPass = false, late = false;
         for (;;) {
             while (g_rgOffSimOpen || G0wHolds(h)) Sleep(0);
             LockAcquireHook(j->lock, NULL, &kInfinite);
@@ -2257,11 +2258,26 @@ static void ServeAsync() {
             g_async.lock = j->lock;
             InterlockedExchange(&g_async.state, A_RUNNING);
             inPass = g_g0wIn != 0;  // before the window check (G0wStarted)
-            if (!g_rgOffSimOpen && !G0wHolds(h)) break;
+            // CE-1 (docs/154): travel / quit (RT_CLOSING) sets rtClosing, then reads A_RUNNING in RtWaitJob, with no
+            // g_rgOffSimOpen frame; so the world is read again after A_RUNNING (Dekker), or a drain that ran in the gap above
+            // (H2 hold, P5PreLock, the acquire) would let this job run beside the teardown. Saves keep their frame (above)
+            late = j->lock != g_rgLock || k.rtClosing;
+            if (late || (!g_rgOffSimOpen && !G0wHolds(h))) break;
             InterlockedExchange(&g_async.state, A_IDLE);
             LockReleaseHook(j->lock, NULL);
             SetEvent(g_asyncDone);  // an owner that saw A_RUNNING meanwhile waits in WaitAsyncDone: wake it now, not at its 2 s timeout
             InterlockedIncrement(&k.asyncBackoffs);
+        }
+        if (late) {  // backed out as the early refusal above: J_SKIPPED, the collect plans synchronously
+            InterlockedExchange(&g_async.state, A_IDLE);
+            LockReleaseHook(j->lock, NULL);
+            g_jobFb = 0;
+            TwArm(false);
+            InterlockedIncrement(&k.asyncSkipped);
+            j->doneTick = GetTickCount();
+            InterlockedExchange(&j->state, J_SKIPPED);
+            SetEvent(g_asyncDone);
+            continue;
         }
         G0wStarted(h, inPass);
         const unsigned short cw = GetX87();
@@ -2283,6 +2299,7 @@ static void ServeAsync() {
         t_fbCapHit = 0;
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         CallIc(j->kind, j->result, j->handle, j->pt);
+        LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below
         t_fbCapUs = 0;
         t_fbDeadline = 0;
         const bool capped = t_fbCapHit != 0;

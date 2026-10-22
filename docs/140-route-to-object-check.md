@@ -198,7 +198,7 @@ Wall-clock for Claude with agents: **~8-12 h** build and offline proof: `rtoro.c
 
 ## 12. Built (2026-10-22, ts3native 0.36.23 + counters v93, offline, NOT run)
 
-`native/ts3native/rtoro.cpp`, `[RouteToObjRO] Enabled=1` (default 0), `Mode` (default 1, `--ab routetoobjro` = `rtoMode` +0x3FF4), `Shadow` (default 0, `--ab routetoobjroshadow` = `rtoShadow` +0x3FF8). Needs `[RouteGate] Enforce=1` and `[RouteAsync]`; installs the S2 writer set itself (as AvoidRO); slot targets need `[SlotEnabledRO]` (else `rtoFb_10`). Parked `game-copy/ts3native.asi.0325` (combined 0324 + RouteToObjRO, counters v93 after v95, 4130 int32; branch-only asi.routetoobjro was B1CEA17E), sha256 `D2C79284878778A7C57EC4E46B4AF4C42D5636C399182E25C506DA760BAA0528`. Queue `tools/harness/queues/routetoobjro.json`.
+`native/ts3native/rtoro.cpp`, `[RouteToObjRO] Enabled=1` (default 0), `Mode` (default 1, `--ab routetoobjro` = `rtoMode` +0x3FF4), `Shadow` (default 0, `--ab routetoobjroshadow` = `rtoShadow` +0x3FF8). Needs `[RouteGate] Enforce=1` and `[RouteAsync]`; installs the S2 writer set itself (as AvoidRO); slot targets need `[SlotEnabledRO]` (else `rtoFb_10`). Parked `game-copy/ts3native.asi.0325` (combined 0324 + RouteToObjRO + CE-1/CE-4 fix (docs/154 §7), counters v93 after v95, 4130 int32; branch-only asi.routetoobjro was B1CEA17E), sha256 `E6BFDC7A0B42BBA08B04692E2A42EF2A36CE41668E9AECE91777D226E1E00425`. Queue `tools/harness/queues/routetoobjro.json`.
 
 ### 12.1 Read set re-verified in the disassembly (capstone over Steam 1.67, 2026-10-22)
 
