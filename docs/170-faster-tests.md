@@ -73,7 +73,7 @@ Derived repros are named `rc-on-<feature>` and `rc-ab-<source repro>`. `profile-
 
 Per feature: `on` (ini keys / tunables; ids that are in `release-features.ts` take them from there), `native` / `fixes` (runtime switch names, used for the loop arms and `fixesOn`), `values` (caps such as `synccapus`, never flipped by `$on`), `paths`, `match`, `repro` (+ `minutes`, `noEnv`, `onEvents`, `bundlePerArm`), `nativeRequire` / `fixesRequire`, `task`, `rare`, or `needsRepro` with the reason. 41 features: the v0.1.4 base (GC, WaterJps, Decompress, SaveWrite, LotRemoveGuard, OptsInit, RouteAsync, RouteGate, Discourage, the ts3fixes fixes on since v0.1.3/4), every release-features.ts candidate, the bundle fold-ins (earlyout, tailunlock, replandedupe, h2, legreplanskip, bouncerskip, idlememo) and stuckchecknear/failrepeat. The mapping is [inferred] from the docs per feature and the release-validate job notes. A wrong path or regex only moves a job between run and skipped; the tool lists both.
 
-**Needs repro** (no forced repro; covered by smoke, soak and bundle only): gc, decompress, savewrite (the save matrix is its repro), lotremoveguard, optsinit (every load), routegate (every route repro passes the gates), tailunlock, h2 (counted in crowd route runs, v015-allon-verify), unseenenv/unseenmotives/unseenbroadcast, legreplanskip, bouncerskip (needs a velvet-rope venue), idlememo, ts3fixes-v014. **Plain repro, no fixed-count loop** (part c runs for fixed minutes, part d cannot use it): waterjps, discourage, deferfootprint (`pet-guard-cancel`), destroypark (`rt-s2b-sweep`), slotenabledro (`steer-crowd`), avoidro (`avoid-crowd`), unseenthrottle (`unseen-crowd-far`), farthestsorted/indoorcap (`candidate-loops`), replandefer/replanspread (`replan-buildbuy-crowd`).
+**Needs repro** (as built in §4; **§5 gives all but bouncerskip and lotremoveguard a forced loop**; no forced repro; covered by smoke, soak and bundle only): gc, decompress, savewrite (the save matrix is its repro), lotremoveguard, optsinit (every load), routegate (every route repro passes the gates), tailunlock, h2 (counted in crowd route runs, v015-allon-verify), unseenenv/unseenmotives/unseenbroadcast, legreplanskip, bouncerskip (needs a velvet-rope venue), idlememo, ts3fixes-v014. **Plain repro, no fixed-count loop** (part c runs for fixed minutes, part d cannot use it): waterjps, discourage, deferfootprint (`pet-guard-cancel`), destroypark (`rt-s2b-sweep`), slotenabledro (`steer-crowd`), avoidro (`avoid-crowd`), unseenthrottle (`unseen-crowd-far`), farthestsorted/indoorcap (`candidate-loops`), replandefer/replanspread (`replan-buildbuy-crowd`).
 
 ### Estimate for v0.1.5 (`node tools/release-check.ts v0.1.4 --features slotenabledro,unseenthrottle,stuckcheckasync,errortrapspread`, the suggested set of docs/RELEASE.md)
 
@@ -112,3 +112,72 @@ Not on master yet (other agents work on `queue.ts`/`profile-world.ts`). The gene
 ### Checks [verified]
 
 `node tools/release-check.ts --self-check`: on-key matching (missing key = off), change attribution (paths, shared-line regex, test files ignored), derivation of hand-written ABBA and `loop`-format repros in both modes (target on, other shipped switches on, unshipped switches off, unknown switch warned, missing bundle switches added as an arm step, `checkLoop` valid), a whole build on fixtures, the measured estimate, the coverage rows, the text splice of `repros.json` (CRLF kept, rerun replaces, empty removes), and every map id, repro id and rare id against the real files. Also in CI (`build.yml` self-checks). `queue.ts tools/harness/queues/release-check.json --dry-run` on a scratch copy with the 6 derived repros installed: 41 jobs, 6 stop rules, exit 0. The only remark is the missing release asi `game-copy/ts3native.asi.rel020`, which is not built yet. Not checked: any game run (I-170-1..3, ledger §274).
+
+## 5. Forced loops instead of the old rare jobs
+
+**Built 2026-10-22, static only: self-check, `repro-loop.ts` self-check, `queue.ts --dry-run` of `repro-check-release.json` and of the regenerated `release-check.json` (scratch install of the 13 `rc-*` repros, restored after); never run in game.** Ledger §275.
+
+Rodney 2026-10-22: release checks in ~2-2.5 h, not 6.7 h. §4 brought back 3.8 h of old rare jobs (part e) because `routegate.cpp` and `savewrite.cpp` changed since v0.1.4, and 14 features had no forced repro or only a plain one. Each of them except bouncerskip now has a forced loop: the triggering state is set directly, the loop fires many times per load and re-creates the state each firing, saves are real, waits are adaptive (§3) and the run stops at a fixed event count (docs/168 §6).
+
+### New repros (`tools/harness/repros.json`, all `loop` format)
+
+| repro | save | features | per firing | arms |
+|---|---|---|---|---|
+| `route-gate-crowd-loop` | BP-Spring | routegate, tailunlock, h2, optsinit | 30+ Go Here plans in one tick (household + 30 spawned), 5 objects placed and destroyed, 6 route-mode plans + `@route.Replan` (ghost through walls, car only, leading a horse, stroller, flier, direct/no avoidance), 10 s camera pan, build/buy enter/exit (gates 15/14, replan of every routing Sim; quiet 3 s), everyone home | `native_set {tailunlock, h2}` ABBA; RouteGate and OptsInit have no runtime switch (on in both) |
+| `save-write-loop` | BP-Spring | savewrite, decompress | CAS open/hair/close, buy open/close (resource reads), `save_game {name: "RC-SaveLoop"}` with quiet 3 s at `iterMs` 500 (the sim thread is in the native save until it returns), min 8 s, cap 90 s | on only (no runtime switch) |
+| `alloc-churn-loop` | BP-Spring | gc | spawn 5 Sims, place 20 EA objects, remove, CAS open/close, remove Sims (alloc-dupfree in loop form), each step quiet 3 s | on only |
+| `unseen-crowd-loop` | BP-Spring | unseenthrottle, unseenenv, unseenmotives, unseenbroadcast | 20 spawned Sims walk to the farthest lot (household and camera stay home), then back into view (snap-back); out leg ends on the on arm after 10 summed `unseen_*_skipped` (min 20 s), off arm quiet 2 s or 45 s | `native_set {unseenthrottle}` + `patches {unseenenv, unseenmotives, unseenbroadcast}` ABBA |
+| `ip-route-legs-loop` | IP-Spring | legreplanskip, idlememo | household + 20 Sims across the water to the farthest lot (boat exits set `ReplanWhenFinished`, docs/151 §2; Sims idle after a successful plan feed D5) and back; out leg ends on the on arm when the two skip counters rose (min 30 s) | `patches` ABBA |
+| `winter-pond-loop` | BP-Spring (`noEnv`) | waterjps | pond plan + Replan, 6 Sims cross the frozen pond (quiet 4 s), back | `native_set {waterjps}` ABBA |
+| `pet-guard-loop` | BP-Spring | discourage, deferfootprint | guard start, cancel (footprint remove + destroy in one call), `kill_sim {pick: routing}` (dead-Sim sweep), spawn 1 | `native_set {deferfootprint}` ABBA |
+| `object-churn-loop` | BP-Spring | destroypark | place 10 EA objects, destroy them under running jobs, build/buy enter/exit | `native_set {destroypark}` ABBA |
+| `diner-crowd-loop` | BP-Spring | slotenabledro, avoidro | 6 townies visit Hogan's diner once; per firing the household + 10 Sims arrive at the diner (quiet 4 s) and go home | `native_set {slotenabledro, avoidro}` ABBA |
+| `candidate-loops-loop` | BP-Spring | farthestsorted, indoorcap | `CandidateLoopProbe` (sync, 2 s) | `patches` ABBA, 10 per arm |
+| `replan-buildbuy-loop` | BP-Spring | replandefer, replanspread | wave onto the home lot + build/buy enter/exit, far wave + enter/exit | `patches` ABBA |
+
+`ts3fixes-v014` now maps to `route-nopath-crowd-loop` (30+ failing plans per firing: route failure backoff, watchdog route-fail path). Features with no runtime switch get an `on`-only loop; release-check derives their part c loop the same way and adds the bundle switches as an arm step in part d.
+
+**Not built:** bouncerskip. The bouncer loop runs only on a velvet-rope venue lot open at night; the agent finds lots by name only and no BP club name is in the repo. A lookup of lots holding an `IVelvetRopes`, then `test_env {hour: 22}` and `sim_visit_lot`, would make one. Its `rare` list is empty, so no old job comes back for it. lotremoveguard (unchanged since v0.1.4) keeps `@lifecycle`: the agent has no forced lot-removal path.
+
+**Load half of the save matrix:** not in `save-write-loop`. A `load_save {reload: true}` inside a profile window is untested (the profiler and the mailbox across a world reload); every job load reads through [Decompress], and part b runs the matrix reload case.
+
+### Mapping (`tools/harness/feature-repros.json`)
+
+New per-feature fields: `replaces` (old release-validate jobs or groups that the feature's forced loop stands in for; listed in the coverage table as `replaced by forced loop <repro> (<feature>): <replacesWhy>`, not run) and `rareWhy` (why a kept `rare` job stays). `rare` now holds only the jobs no forced path reaches:
+
+| kept old job | feature | why |
+|---|---|---|
+| `bp-rel-rare-winter-pond`, `ip-rel-rare-ip-water` | routeasync | the async plan job's water-grid paths (frozen pond in winter, IP sea, houseboat portal) need a winter state or the IP save that the BP crowd loops do not reach; both are already forced single runs (~15 min together) |
+| `ip-rel-rare-ip-water` | waterjps | IP-only water (sea, mermaid, houseboat portal) |
+| `@lifecycle` | lotremoveguard | no forced lot-removal path |
+
+Replaced (reasons per row in the tool output): `@route` (routeasync, routegate, fallbackasync, earlyout: the crowd loops plan 30+ Sims under async jobs every firing and sweep the old route modes at plan level; the gates do not depend on the route mode), `@crowd` (the crowd loops repeat the big-crowd waves many times per load), `@lifecycle` (pet-guard-loop forces footprint add/remove, destroy apply and the dead-Sim sweep; object-churn-loop the destroy park), `@unseen` (the old jobs move household Sims, which the throttle never skips: household within 80 m snaps back, docs/143 §6.5, and `SimUnseen` excludes the active household, so they only check pass-through), `@save` (savewrite and decompress are world-agnostic: the save loop saves 6 times under one name, part b's BP matrix checks the saved file and the france trip the travel-save arguments). [inferred: each replacement reason; I-170-55.]
+
+### Generator changes (`tools/release-check.ts`)
+
+- Part c: **one job per source repro** (`rc-on-<repro>` when features share it, else `rc-on-<feature>`), with every sharing feature's `fixesRequire` / `nativeRequire` joined; `{n}` now also works in `nativeRequire` (savewrite `saveCount>={n}`). Default firings per part c loop 6 -> **4** (`ON_EVENTS`): correctness, not power.
+- Part d: bundle A/B only on the loops of **new** features. A changed-but-shipped feature's loop runs fix-on in part c; an A/B there would flip only the new switches on a repro not aimed at them.
+- Estimates: adaptive steps count at the middle of `minS..maxS` (`estSecs`, [inferred], I-170-56); the cap still uses `waitS` (= `maxS`). The output adds the total without part d and the optional session-reuse / multi-repro saving (`reuseSaving`: every part c-f job after the first of its save skips the ~1.7 min load + profiler start).
+- The output lists the kept old rare jobs with `rareWhy`; the coverage table shows each replaced job with its loop and reason.
+
+### Estimate for v0.1.5 (same command as §4)
+
+| part | jobs | est. min (§4) | est. min now |
+|---|---|---|---|
+| a smoke | 3 | 23 | 23 |
+| b save matrix | 2 | 19 | 19 |
+| c fix on | 9 (was 6) | 43 | 52 |
+| d bundle A/B | 4 (was 3) | 40 | 69 |
+| e rare | 2 (was 26) | 230 | 15 |
+| f soak | 1 | 47 | 47 |
+| total | 21 (was 41) | 402 (6.7 h) | **224 (3.7 h)** |
+
+Without part d (a clean-night timing read, run apart): **2.6 h**. With session reuse / multi-repro (optional, not on master): -24 min, so **3.3 h** with d and **2.2 h** without. Part d grew because slotenabledro and unseenthrottle now have loops (`diner-crowd-loop` ~25 min, `unseen-crowd-loop` ~23 min at 10 per arm, the docs/168 §1 minimum). With all 14 bundle candidates: 26 jobs, 5.4 h (2.7 h without d, 2.2 h without d with reuse); §4 had ~8.0 h.
+
+### Correctness jobs: `tools/harness/queues/repro-check-release.json`
+
+11 jobs, 5-6 min each, `asi.0331`, the repro-check measurement ini plus every switch the loops flip installed (`AvoidRO.Enabled`, `Discourage.DeferFootprint`, `Discourage.DestroyPark`, ...). Pass = no crash and the repro fired (the job's `nativeRequire` / `fixesRequire`: e.g. `asyncStarted>=20,rgEntries>=1,tuWins>=1,h2Released>=1` for the gate loop, `saveCount>=3` and no decoder failures for the save loop). A loop ending at the window with its rule not met is fine there. Run it (daytime OK) before a release-check run relies on these repros; a job whose counters stay 0 means the forced state is not reached (report, do not tune the loop to pass).
+
+### Checks [verified]
+
+`node tools/release-check.ts --self-check` (new: shared-repro grouping and joined requirements, `{n}` in `nativeRequire`, part d only for new features, the `replaces` row text, `estSecs`, `reuseSaving`; every `replaces` id exists in release-validate.json; every mapped loop derives in both modes and passes `checkLoop`; a feature that replaces old jobs must have a loop repro); `node tools/harness/repro-loop.ts` (198 adaptive steps valid, the new ones included); `queue.ts tools/harness/queues/repro-check-release.json --dry-run` (11 jobs, 11 stop rules, exit 0; asi.0331 is missing in this worktree only); `queue.ts tools/harness/queues/release-check.json --dry-run` after a scratch `--install-repros` (21 jobs, 13 stop rules, exit 0; repros.json restored). Not checked: any game run (I-170-50..56).
