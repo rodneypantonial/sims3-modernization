@@ -35,7 +35,7 @@ Interpolation delay [inferred]: the render clock runs about one publish interval
 
 ## 3. Camera stutter
 
-frame-times.js records `frameMs` per presented frame and `fg` (window focus). Profile runs are never focused (game-window rule), and the unfocused game sleeps to ~30 FPS (`0xEC9FBA`), so ~33 ms is the frame floor of these runs; frames > 50 ms are real stalls of the main thread. A long frame and a sim freeze are separate: the main thread keeps drawing (and the player's camera keeps moving) while the sim is frozen.
+frame-times.js records `frameMs` per presented frame and `fg` (window focus). Profile runs are never focused (game-window rule), and the unfocused game sleeps (MainLoop `Sleep(10)` per loop; the `SleepEx(30)` / S3SS inactive limit at `0xEC9FBA` only while device `+0x8D` is set, §7), so these runs have a raised frame floor (2026-10-22 `bp-freeze-pan`: p50 62 ms) unless `[Harness] ForegroundRender=1` (§7); frames > 50 ms are real stalls of the main thread. A long frame and a sim freeze are separate: the main thread keeps drawing (and the player's camera keeps moving) while the sim is frozen.
 
 ## 4. Camera movement
 
@@ -53,6 +53,25 @@ Limits:
 
 ## 6. Queue
 
-`tools/harness/queues/freeze-measure.json` (dry run ok, NOT run): `bp-freeze-pan`, `bp-freeze-still`, `ip-freeze-pan`, `sv-freeze-pan`; sim-budget.json's all-on set on `asi.0325` + `[HitchAttr]` + `LogFallbackMs 20` / stack 16, seeded 10 min with both samplers, ~48 min. Pass: logs show `[ts3prof] publish gaps: FrameDb_PublishFrame` and `[frames] hooked`, freezes.jsonl and frames.csv not empty, the pan job's `camera pan:` line without FAILED. Timing only on a clean night.
+`tools/harness/queues/freeze-measure.json` (dry run ok, NOT run): `bp-freeze-pan`, `bp-freeze-still`, `ip-freeze-pan`, `sv-freeze-pan`; sim-budget.json's all-on set on `asi.0329` (was `asi.0325`; 0328 + ForegroundRender) + `[Harness] ForegroundRender=1` + `[HitchAttr]` + `LogFallbackMs 20` / stack 16, seeded 10 min with both samplers, ~48 min. Pass: logs show `[ts3prof] publish gaps: FrameDb_PublishFrame` and `[frames] hooked`, freezes.jsonl and frames.csv not empty, the pan job's `camera pan:` line without FAILED. Timing only on a clean night.
 
 Ledger: docs/51 §254, I-162-1 to I-162-5.
+
+## 7. Unfocused pacing: `[Harness] ForegroundRender` (TEST ONLY)
+
+Measured 2026-10-22 (`freeze-measure-2026-10-22-bp-freeze-pan`): the unfocused run rendered at 12.9 FPS (frame interval p50 62 ms, hooked render + Present p50 2 ms). With S3SS Precise's once-per-frame signal the sim published only 0.17 times per iteration, and 41 of 46 visible freezes >= 300 ms had no sim iteration >= 50 ms: an artifact of the unfocused window. Real players run focused.
+
+`[Harness] ForegroundRender=1` (ts3native 0.36.24, `fgrender.cpp`, default 0, **test only: never in a release ini**, not in the repo `ts3native.ini`; queues set it per job) removes the frame loop's inactive-window sleeps at load and puts the bytes back on detach. Sites [verified, disassembly]:
+
+| Site | Code | Patch | S3SS |
+|---|---|---|---|
+| `0xECA9E2` in MainLoop `0xECA960` | `je +9` over `call App_IdleIfNotForeground 0x5887A0` (`Sleep(10)` unless our process owns the foreground window). The flag is "`NoInactiveIdle` key absent" (lookup `0x58A8D0` at `0xECA976`), also skipped while the loading cap is on | `74 09` -> `EB 09`: same as the game's own `NoInactiveIdle` key | not touched by S3SS |
+| `0xEC9FD1` in `Frame_RenderAndPresent 0xEC9F00` | `call 0x4E1320` (`SleepEx(30)` wrapper), reached only when device `+0x8D` is set | 5-byte nop (the `push ecx` / `add esp,4` around it stay balanced) | S3SS Precise rewrites the 9 bytes `0xEC9FBA`-`0xEC9FC2` (`cmp [esi+8Dh]` -> call to its own limiter, `je` -> `jmp`), so with S3SS this call is dead code and the patch changes nothing; S3SS's limiter, its once-per-frame signal and its inactive limit (used only while `+0x8D` is set) stay as they are |
+
+Each site is patched only if its bytes are the original ones (another mod's bytes are left alone and logged); `hook-sites.ts --check` clean (docs/68). Selftest `TestForegroundRender` patches and reverts both on dummies.
+
+- `+0x8D` is set for a lost device or a minimized window, not for an unfocused visible one (I-85-6, inferred; it also pauses the game clock, bit 4, which unfocused runs do not show). So in our runs the `Sleep(10)` is the inactive throttle that fires; the `0xEC9FD1` patch is for completeness (setups without S3SS). [inferred until a run]
+- `Sleep(10)` alone does not explain a 62 ms p50 (at the default 15.6 ms timer it costs ~16 ms). If a ForegroundRender run still shows a p50 well above the focused rate, the rest is outside the exe's loop (Windows background timer/power throttling of the unfocused process, DXVK pacing) and needs its own check (I-162-7).
+- The 10 FPS ResourceSystem cap (`0xECAA65`, docs/41) **cannot fire in play** [verified, static]: its flag is ResourceSystem `+0x1F0` (vtable `0xFFE2F0` `+0x58` getter `0x736600`, `+0x5C` setter `0x733EE0`); the only set is `push 1` at `0xD60A02` in the thumbnail preload `0xD60800`, called from `0xD61689` only when `+0x5B` is set, which `0xD585A8` does only with the `generateThumbnails` config key. Nothing clears it, so in that mode the game would stay at 10 FPS; normal play never sets it.
+
+Ledger: docs/51 §257, I-162-6 to I-162-8.
