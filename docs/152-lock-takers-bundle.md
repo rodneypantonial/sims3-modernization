@@ -76,7 +76,7 @@ Order of one sim iteration [verified, docs/81 §2, 86 §5, 89 §1]: script tasks
 | `0x82D296` | events | - | **gap** | **G3 defer `UpdateObjectLot 0x82D280`** into the same per-object FIFO (it re-homes footprints; order against U's records, I-89-6), **3-5 h** |
 | `0x82A0F6` | script | - | **gap** (small) | **G4 defer `RemovePrivateFootprint`** in the D family, **1-2 h** |
 | gate 12 F-B | script | `[SlotEnabledRO]` SH | built, release on | none |
-| `0x83156D` | script (right after F-B) | `[RouteToObjRO]` design (docs/140) | **gap** | **G5 build RouteToObjRO**, **8-12 h** + 2 game runs (docs/140 §11) |
+| `0x83156D` | script (right after F-B) | `[RouteToObjRO]` design (docs/140); built 2026-10-22 (docs/140 §12, counters v93, `--ab routetoobjro`), not run | **gap** (built, live open) | **G5 build RouteToObjRO**, **8-12 h** + 2 game runs (docs/140 §11) |
 | gate 12 F-C | script | `[LotFrontDoorRO]` L1 (`lotfdro`) | built | none |
 | gate 12 F-G | script | P5b gates (window only) | partial | **G6 optional**: lotfd-style RO, **2-3 h** (0.8-1.6 ms/s) |
 | `0x62FB74` writer families | script, rebuild | - | residual | none planned (real writers, 2.5-3.4 ms/s) |

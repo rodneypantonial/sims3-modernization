@@ -2364,6 +2364,10 @@ int main(int argc, char** argv) {
         const u8* p = (const u8*)(uintptr_t)s;
         assert(p[0] == 0xE8 && (DWORD)(s + 5 + *(const LONG*)(p + 1)) == (s == PFR_SITE ? PFR_FN : PFA_FN));
     }
+    for (const CallSite& c : kRtoSites) {  // RouteToObjRO (docs/140 §12): the three calls in 0x831530
+        const u8* p = (const u8*)(uintptr_t)c.site;
+        assert(p[0] == 0xE8 && (DWORD)(c.site + 5 + *(const LONG*)(p + 1)) == c.target);
+    }
     for (const CallSite& c : kTuSites) {  // TailUnlock (docs/150 §11): the four calls in 0x64E380 InstallTailUnlock retargets
         const u8* p = (const u8*)(uintptr_t)c.site;
         assert(p[0] == 0xE8 && (DWORD)(c.site + 5 + *(const LONG*)(p + 1)) == c.target);
