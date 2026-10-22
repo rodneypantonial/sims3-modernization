@@ -243,7 +243,7 @@ The §8.4 step 1 probe: measure before building M. Built in `native/ts3native/ce
 - **Decision rule**: build M (`[CellAStarCache] Enabled=0 Shadow=1`, §8.4 step 2) only if would-hit >= ~5 ms/s of hold in BP or IP; below that drop M and look at M2 (neighbour lists) or the allocator share instead.
 ## 13. Repeated replans: probe and `[RouteAsync] ReplanDedupe` (2026-10-22, static + offline build, NOT run)
 
-Chunk 4 (§4) and docs/151 D7 asked how often a follower replans the same request again within a short window, and whether a repeat of a **failed** plan can take the failure without planning. Ledger §NEW-F (I-150-13-1 to I-150-13-8). Sources: capstone on the Steam 1.67 exe, the decompiled `ScriptCore.Route` and `SimRoutingComponent`, docs/92 §6-7 and docs/93 §2-5.
+Chunk 4 (§4) and docs/151 D7 asked how often a follower replans the same request again within a short window, and whether a repeat of a **failed** plan can take the failure without planning. Ledger §237 (I-150-13-1 to I-150-13-8). Sources: capstone on the Steam 1.67 exe, the decompiled `ScriptCore.Route` and `SimRoutingComponent`, docs/92 §6-7 and docs/93 §2-5.
 
 ### 13.1 Where
 
@@ -276,7 +276,7 @@ Both ICs, whole: `IC_Route_Replan 0x765490` and `IC_Route_ReplanFromPosition 0x7
 - **Expected** [inferred]: unknown until the verify shares (the repeat rate was the open question of chunk 4). With A10 on, a served ReplanFromPosition job ends at once (19-31 ms of hold each, §1); at a 30% failed-repeat share that is chunk 4's -8..-13 ms/s hold. With A10 off, the cut is sim-thread sync plan time directly.
 ## 14. Chunk 2: where the route job's allocation time goes (2026-10-22, static + offline census + probe build, NOT run)
 
-Question (§4 chunk 2): which callers inside `Route_PlanLocked` call `EA_AllocTagged 0x4E3F90` / `EA_Free 0x4E3F70`, how often per job and with what sizes, and is there a safe change at one or two dominant sites? Rule: measure before build. Ledger: §NEW-H (I-150-14-1 to I-150-14-6).
+Question (§4 chunk 2): which callers inside `Route_PlanLocked` call `EA_AllocTagged 0x4E3F90` / `EA_Free 0x4E3F70`, how often per job and with what sizes, and is there a safe change at one or two dominant sites? Rule: measure before build. Ledger: §236 (I-150-14-1 to I-150-14-6).
 
 ### 14.1 Static facts [verified]
 

@@ -135,7 +135,7 @@ Why B1's figure: the residual takers are per event, not per tick. Gate 10 waits 
 
 ## G1. Gate-0 G-a hits under QL shared: `[Gate0RO]` (built 2026-10-22, not run)
 
-`native/ts3native/gate0ro.cpp` (+ `RgEnter` / `RgLeave` in `routegate.cpp`), ts3native 0.36.23 (version not bumped), counters **v91** at `0x3998` (built right after v89; v88 and v90 are other branches', so v91 moves at its merge; docs/registry.md). `[Gate0RO] Enabled=0 Mode=1 Shadow=0`, runtime switches `g0Mode` (`--ab gate0ro`) and `g0Shadow` (`--ab gate0shadow`). Parked `game-copy/ts3native.asi.gate0ro`, sha256 `DEE0A1BC9E59C7DD6BB0225A753F9A8A69DE7E5C476ABFFD605E5ADEC536E84F`. Ledger §NEW-G (I-152-G1-1..8).
+`native/ts3native/gate0ro.cpp` (+ `RgEnter` / `RgLeave` in `routegate.cpp`), ts3native 0.36.23 (version not bumped), counters **v91** at `0x3998` (built right after v89; v88 and v90 are other branches', so v91 moves at its merge; docs/registry.md). `[Gate0RO] Enabled=0 Mode=1 Shadow=0`, runtime switches `g0Mode` (`--ab gate0ro`) and `g0Shadow` (`--ab gate0shadow`). Parked `game-copy/ts3native.asi.gate0ro`, sha256 `DEE0A1BC9E59C7DD6BB0225A753F9A8A69DE7E5C476ABFFD605E5ADEC536E84F`. Ledger §239 (I-152-G1-1..8).
 
 ### G1.1 What was checked in the disassembly
 
