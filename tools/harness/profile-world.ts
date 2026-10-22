@@ -59,13 +59,17 @@
 // --prof-opts JSON: extra stutter-profile.js -P fields (docs/168 §4 profiler cost control): '{"stages":false}' = iteration
 // boundary, catch-up steps and publish gaps only (no stage, GC, route or task hooks), '{"tasks":false}' = no per-task attribution
 // (docs/166). out and hitchMs stay the harness's.
+// --since-load N / --frames-shared FILE (queue.ts reuseSession and profile.repros, docs/170): N windows of this game load ran
+// before this one. Written to <tag>-session.json, so the hitch reports exclude the 15 s profiler start edge instead of the first
+// minute when N > 0; a repro's "lead-in" first step is cut to 15 s then. FILE is the load's frame log (one kept frames session per
+// load): the first window starts it, every window copies its own span into <tag>-<secs>-frames.csv at the end.
 // --camera-pan: a slow scripted camera pan through the agent's camera_pan (8 lots around the densest one, 120 s per pass, there
 // and back) for the whole window; no window focus, no input. Off by default: the camera decides which Sims are seen (EA LOD,
 // unseen throttles), so pan runs only compare with pan runs.
 // Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,mainstack.jsonl,stuck.json,houseboats.json,
 // rng.json (seed reply, sim minutes at window start and end), activity.jsonl (every Sim's interaction per 30 s check; rng-compare.ts)}.
 import { spawn } from 'node:child_process';
-import { appendFileSync, closeSync, createWriteStream, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { classify } from './shadow-compare-report.ts';
 import { parseArgs } from 'node:util';
@@ -73,13 +77,15 @@ import { checkRequire, numericFields, parseRequire } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
 import { checkLoop, runLoop, stopLine } from './repro-loop.ts';
+import { counterSwitches, nativeNames, nativeValues } from './native-switches.ts';
+import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 const profOpts = values['prof-opts'] ? JSON.parse(values['prof-opts']) : {}; // fail before the game is touched on bad JSON
 if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
@@ -89,12 +95,20 @@ const OUT = join(ROOT, 'probe-out', 'profile');
 mkdirSync(OUT, { recursive: true });
 const reproEntry: any = values.repro ? (JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[]).find(r => r.id === values.repro) : { steps: [] };
 if (!reproEntry) throw new Error(`--repro: no entry ${values.repro} in tools/harness/repros.json`);
-const reproSteps: any[] = reproEntry.steps ?? [];
+// --since-load N > 0 (queue.ts session reuse, docs/170): no load before this window, so a "lead-in" first step that waits out the
+// load minute is cut to the 15 s profiler start edge (session-reuse.ts leadInCut)
+const sinceLoad = values['since-load'] === undefined ? null : Number(values['since-load']);
+if (sinceLoad !== null && !(Number.isInteger(sinceLoad) && sinceLoad >= 0)) throw new Error('--since-load must be an integer >= 0');
+const reproSteps: any[] = sinceLoad ? leadInCut(reproEntry.steps ?? []) : reproEntry.steps ?? [];
 if (!reproEntry.steps && !reproEntry.loop) throw new Error(`--repro ${values.repro}: no steps and no loop`);
 const reproLoop = reproEntry.loop ? checkLoop(reproEntry.loop) : null;
 // one A/B mechanism per run; side probes (non-kept Frida sessions) would run on to the cap after an early end
 if (reproLoop && (values.ab || values['until-compares'] || values.inroom || values.watchstalk || values.livereads2 || values.f4b || values.vres || values['vres-dry'])) throw new Error(`--repro ${values.repro} has a loop: not with --ab, --until-compares or a side probe`);
 const mins = Number(values.minutes), secs = mins * 60, pre = join(OUT, `${values.tag}`);
+// <tag>-session.json: windows after the first one of a game load (queue.ts reuseSession / profile.repros) keep their first minute;
+// worst-hitches.ts runContext then excludes only the 15 s profiler start edge (docs/170 §2). No file = right after a load.
+rmSync(`${pre}-session.json`, { force: true });
+if (sinceLoad !== null) writeFileSync(`${pre}-session.json`, JSON.stringify({ sinceLoad, framesShared: values['frames-shared'] ?? null }, null, 1));
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().slice(11, 19);
 const get = async (p: string, to = 20000) => (await fetch(`http://127.0.0.1:47891/${p}`, { signal: AbortSignal.timeout(to) })).json();
@@ -273,7 +287,11 @@ const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
 const f4bDone = side(values.f4b, 'f4b-reads.js', 'f4b');
 // frame-times.js lives in tools/harness; side() loads from tools/frida
 const framesOn = !values['no-frames'] && !values['no-prof'] && !values.watchstalk;
-const framesDone = side(framesOn, join('..', 'harness', 'frame-times.js'), 'frames', { out: `${pre}-${secs}-frames.csv`.replace(/\\/g, '/') }, true);
+// --frames-shared FILE (queue.ts, one per game load): the kept frames session writes the load's frames there; the first window of
+// the load starts it, later ones find it running (a second session would refuse the hooked prologue) and every window copies
+// its own span into <tag>-<secs>-frames.csv at the end (sliceFrames), so readers see one file per run as before
+const framesShared = values['frames-shared'];
+const framesDone = side(framesOn && !(framesShared && existsSync(framesShared)), join('..', 'harness', 'frame-times.js'), 'frames', { out: (framesShared ?? `${pre}-${secs}-frames.csv`).replace(/\\/g, '/') }, true);
 // --camera-pan: the agent moves the camera from a sim-thread task (camera_pan), so the scripted pan stops while the sim is frozen;
 // a player's camera keeps moving then (docs/162 §4)
 if (values['camera-pan']) {
@@ -344,13 +362,8 @@ const abNames = values.ab ? values.ab.split(',') : [];
 const slices: { from: number; on: boolean }[] = [];
 // a rerun with the same tag must not append to the last run's snapshots (wait-ab read run 1 twice, 2026-10-20)
 if (abNames.length) { writeFileSync(`${pre}-ab-native.jsonl`, ''); writeFileSync(`${pre}-ab-fixes.jsonl`, ''); }
-const nativeNames = ['routeworker', 'routebudget', 'routeasync', 'alloc', 'waterjps']; // ts3native's runtime switches, not C# patches
-// ts3native switches that live only as a Ts3nCounters field (no /native parameter): name -> byte offset
-const counterSwitches: Record<string, number> = { heightcache: 0x1B4, simskipshared: 0xBF4, allocdedupe: 0xC1C, lotsincos: 0xC28, idcache: 0xC3C, terraingrave: 0xD00, discourage: 0x1074, discdestroy: 0x135C, discsweep: 0x1360, steerro: 0x10A4, steershadow: 0x10A8, fprebuildlock: 0x1110, lotfdro: 0x1134, lotfdshadow: 0x1138, locowin: 0x13E8, h2: 0x13E8, asyncreplan: 0x14A8, obstructedro: 0x1528, obstructedshadow: 0x152C, slotenabledro: 0x1568, slotenabledshadow: 0x156C, routesnap: 0x2F74, routesnaprel: 0x302C, routesnapgate: 0x3068, routesnapfree: 0x307C, fallbackasync: 0x314C, deferfootprint: 0x3178, m1retry: 0x31C8, destroypark: 0x31E0, avoidro: 0x31F0, avoidshadow: 0x31F4, earlyout: 0x3260, unseenthrottle: 0x33C8, unseenavoid: 0x3424, unseenfootprint: 0x3428, unseenrate: 0x342C, fbjobcap: 0x354C, tailunlock: 0x3878, replandedupe: 0x38FC, gate0ro: 0x3998, gate0shadow: 0x399C, deferfootprint2: 0x3FB4, routetoobjro: 0x3FF4, routetoobjroshadow: 0x3FF8, doormemo: 0x408C };
-// repro step {cmd: "native_set", args: {fallbackasync: 1, earlyout: 0, ...}}: flips ts3native switches per loop (ABBA in one
-// load) the way --ab does; handled here, not by the agent. Values are written as given (1/0; a mode number for earlyout).
-// Also the two caps the game reads per plan/job (not --ab switches): synccapus = [RouteAsync] SyncCapMs, fbjobcapus = FbJobCapMs, in us.
-const nativeValues: Record<string, number> = { synccapus: 0x3164, fbjobcapus: 0x3550 };
+// ts3native switch tables (nativeNames, counterSwitches, nativeValues: native_set repro steps and --ab): native-switches.ts,
+// shared with session-reuse.ts, which puts them back between jobs that share one game load (docs/170 §2)
 async function nativeSet(args: Record<string, unknown>): Promise<{ ok: boolean; result?: unknown; error?: string }> {
   const done: Record<string, number> = {};
   for (const [n, v] of Object.entries(args ?? {})) {
@@ -491,6 +504,7 @@ for (const end = Date.now() + window * 1000; !stopped && Date.now() < end;) {
 }
 if (window) { samplerSpan('native', nativeT0); console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`); }
 await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun, inroomDone, watchDone, lr2Done, f4bDone, vresDone, framesDone, nlogDone]);
+if (framesOn && framesShared) { await sleep(1000); console.log(`${stamp()} frames: ${sliceFrames(framesShared, `${pre}-${secs}-frames.csv`, t0, Date.now())} rows of the load's frame log copied`); } // drained every 250 ms
 if (values['camera-pan']) await ag('camera_pan', { stop: true });
 stopLoad();
 await restoreFixes();
