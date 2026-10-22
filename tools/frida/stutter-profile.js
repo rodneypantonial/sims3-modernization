@@ -67,7 +67,9 @@ function blankIter() {
            steps: 0, route: 0, routeSearch: 0, routes: 0, routeFails: 0, byEntry: {},
            taskObjects: 0, oneShot: 0, threaded: 0, animSacs: 0, animPose: 0, locomotion: 0, publish: 0,
            // ts3native [HitchAttr] (docs/96 §9): sim waits for the route job, ms by class, count, longest and its key
-           rtLock: 0, rtOtherLock: 0, rtJob: 0, rtPlanWait: 0, rtWaits: 0, rtMaxMs: 0, rtMaxKey: '' };
+           rtLock: 0, rtOtherLock: 0, rtJob: 0, rtPlanWait: 0, rtWaits: 0, rtMaxMs: 0, rtMaxKey: '',
+           // [HitchAttr] Holders=1 (docs/165 §8): sim/main lock waits >= MinMs with the holder (lockHoldersFrame), longest first
+           holders: [] };
 }
 function blankSecond() {
   return { iters: 0, maxIterMs: 0, hitches: 0, script: 0, gcMark: 0, gcMarks: 0, gcAborted: 0, gcForced: 0,
@@ -148,6 +150,33 @@ function hitchAttrFrame() {
   iter.rtLock += v[0] / 1000; iter.rtOtherLock += v[1] / 1000; iter.rtJob += v[2] / 1000; iter.rtPlanWait += v[3] / 1000;
   iter.rtWaits += v[4];
   if (v[5] / 1000 > iter.rtMaxMs) { iter.rtMaxMs = v[5] / 1000; iter.rtMaxKey = '0x' + (v[6] >>> 0).toString(16).padStart(8, '0'); }
+}
+// ts3native [HitchAttr] Holders=1 ring `ts3native_lockholders` (hitchattr.cpp HoRing, docs/165 §8 gap #2): version, enabled,
+// minUs, head, 64 x 32-byte records {seq, waiter 0 sim / 1 main, lock, us, holderTid, holderRole, holderSite, waiterSite}.
+// Records written since the last iteration boundary go to this iteration's `holders` (sim and main waits, longest first).
+let hoRing = null, hoSeen = 0; // undefined once known absent
+const HO_ROLE = ['sim', 'main', 'route worker', 'replay consumer', 'thread'];
+const hex8 = x => '0x' + (x >>> 0).toString(16).padStart(8, '0');
+function lockHoldersFrame() {
+  if (hoRing === undefined) return;
+  if (hoRing === null) {
+    const m = Process.findModuleByName('ts3native.asi');
+    const e = m === null ? null : m.findExportByName('ts3native_lockholders');
+    hoRing = e !== null && e.readS32() >= 1 && e.add(4).readS32() === 1 ? e : undefined;
+    console.log(`[ts3prof] ts3native lock holders ${hoRing ? 'read every iteration' : 'not active (holders stay empty)'}`);
+    if (hoRing === undefined) return;
+    hoSeen = hoRing.add(12).readS32();
+  }
+  const head = hoRing.add(12).readS32();
+  for (let i = Math.max(hoSeen + 1, head - 63); i <= head; i++) {
+    const r = new Int32Array(hoRing.add(16 + ((i - 1) & 63) * 32).readByteArray(32));
+    if (r[0] !== i) continue; // being written, or overwritten by a later record
+    iter.holders.push({ who: r[1] ? 'main' : 'sim', ms: r[3] / 1000, lock: hex8(r[2]), by: HO_ROLE[r[5]] ?? 'thread', tid: r[4] >>> 0,
+                        site: hex8(r[6]), at: hex8(r[7]) });
+  }
+  hoSeen = head;
+  iter.holders.sort((a, b) => b.ms - a.ms);
+  iter.holders.length = Math.min(iter.holders.length, 5);
 }
 // --- per-task attribution (docs/166): which script task or object a slow iteration ran, with no thread suspended ---
 // A CModule times every task run inside the four scheduler seams on the sim thread and keeps the 5 slowest runs of the
@@ -387,6 +416,7 @@ function round(x) { return Math.round(x * 100) / 100; }
 
 function endIteration(t) {
   hitchAttrFrame();
+  lockHoldersFrame();
   if (iterStart === 0) { iterStart = t; secStart = t; iter = blankIter(); if (tasks) resetTasks(); return; }
   const wall = t - iterStart;
   sec.iters++;

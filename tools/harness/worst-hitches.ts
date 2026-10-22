@@ -57,7 +57,13 @@ export function cause(h: H, rel: number, step: string | null) {
   const waitMs = ['rtLock', 'rtOtherLock', 'rtJob', 'rtPlanWait'].reduce((s, k) => s + (h[k] ?? 0), 0);
   return { cls: classify(h, rel, step), lead, waitMs, wait: h.rtMaxKey ? `${keyName(h.rtMaxKey)} ${Math.round(h.rtMaxMs ?? 0)} ms` : '',
     plans: Object.entries(h.byEntry ?? {}).map(([k, v]: any) => `${k.replace('Route_', '')} ${v.n}/${Math.round(v.ms)}`).join(', '),
-    tasks: taskList(h), topTask: h.tasks?.[0]?.name ?? '' };
+    tasks: taskList(h), topTask: h.tasks?.[0]?.name ?? '', holder: holderText(h) };
+}
+// [HitchAttr] Holders=1 (stutter-profile.js `holders`, docs/165 §8): the sim thread's longest lock wait, else the main thread's
+export function holderText(h: H): string {
+  const w = (h.holders ?? []) as { who: string; ms: number; lock: string; by: string; tid: number; site: string }[];
+  const x = w.find(y => y.who === 'sim') ?? w[0];
+  return x ? `${x.who} waited ${Math.round(x.ms)} ms on lock ${x.lock} held by ${x.by} ${x.tid} from ${x.site === '0x00000000' ? 'unknown site' : x.site}` : '';
 }
 // the profiler's slowest script runs of the iteration (stutter-profile.js task attribution, docs/166), top 3 as "name ms"
 export function taskList(h: H, n = 3): string {
@@ -315,7 +321,7 @@ function main(minMs: number, since: string, topN: number, jsonOut?: string) {
   console.log(`\n## Worst ${topN} game-only iterations\n| Run | rel s | wall | threaded | route | taskObjects | locomotion | class | lead bucket / longest wait | plans (n/ms) | slowest script runs (ms) | native / managed samples |\n|---|---|---|---|---|---|---|---|---|---|---|---|`);
   for (const x of [...game].sort((a, b) => b.h.wallMs - a.h.wallMs).slice(0, topN)) {
     const c = cause(x.h, x.rel, x.step);
-    console.log(`| ${x.tag} | ${Math.round(x.rel)} | ${Math.round(x.h.wallMs)} | ${Math.round(x.h.threaded ?? 0)} | ${Math.round(x.h.route ?? 0)} | ${Math.round(x.h.taskObjects ?? 0)} | ${Math.round(x.h.locomotion ?? 0)} | ${x.cls} | ${c.lead}${c.wait ? ` / ${c.wait}` : ''} | ${c.plans} | ${c.tasks} | ${x.native.length} / ${x.managed.length} |`);
+    console.log(`| ${x.tag} | ${Math.round(x.rel)} | ${Math.round(x.h.wallMs)} | ${Math.round(x.h.threaded ?? 0)} | ${Math.round(x.h.route ?? 0)} | ${Math.round(x.h.taskObjects ?? 0)} | ${Math.round(x.h.locomotion ?? 0)} | ${x.cls} | ${c.lead}${c.wait ? ` / ${c.wait}` : ''}${c.holder ? ` / ${c.holder}` : ''} | ${c.plans} | ${c.tasks} | ${x.native.length} / ${x.managed.length} |`);
   }
   // --ab runs: the switched patch on vs off per class (slices from ab.json, s since the profile-world start; warm-up slice left out)
   // first 60 s left out (load class); runs grouped by the switched patch names
@@ -354,7 +360,13 @@ function selfCheck() {
   assert(classify(h({ wallMs: 400, threaded: 300, route: 120 }), 100, null) === 'mixed route + script', 'mixed');
   assert(classify(h({ wallMs: 400, threaded: 150, locomotion: 200 }), 100, null) === 'locomotion', 'loco');
   const c = cause(h({ wallMs: 400, threaded: 380, route: 300, rtLock: 40, rtMaxMs: 30, rtMaxKey: '0x00760bff', byEntry: { Route_Plan: { n: 2, fail: 1, ms: 290.4 } } } as any), 100, null);
-  assert(c.cls === 'route search' && c.lead === 'route' && c.waitMs === 40 && c.wait === 'gate 10 goal step (sync plan) 30 ms' && c.plans === 'Plan 2/290' && c.tasks === '', `cause ${JSON.stringify(c)}`);
+  assert(c.cls === 'route search' && c.lead === 'route' && c.waitMs === 40 && c.wait === 'gate 10 goal step (sync plan) 30 ms' && c.plans === 'Plan 2/290' && c.tasks === '' && c.holder === '', `cause ${JSON.stringify(c)}`);
+  // lock holders (docs/165 §8): the sim wait first, else the main thread's
+  const ch = cause(h({ wallMs: 300, threaded: 280, holders: [{ who: 'main', ms: 90, lock: '0x1a2b3c40', by: 'thread', tid: 7, site: '0x00000000' },
+    { who: 'sim', ms: 41.6, lock: '0x0badf00d', by: 'route worker', tid: 42, site: '0x0062ef7a' }] } as any), 100, null);
+  assert(ch.holder === 'sim waited 42 ms on lock 0x0badf00d held by route worker 42 from 0x0062ef7a', `holder ${ch.holder}`);
+  assert(holderText(h({ wallMs: 100, holders: [{ who: 'main', ms: 90, lock: '0x1', by: 'thread', tid: 7, site: '0x00000000' }] } as any)) ===
+    'main waited 90 ms on lock 0x1 held by thread 7 from unknown site', 'holder main');
   // task attribution (docs/166): top 3 runs, yield point's innermost frame
   const ct = cause(h({ wallMs: 600, taskObjects: 580, tasks: [{ stage: 'taskObjects', name: 'FunctionTask>NRaas.X.Run', ms: 410.4, to: 'A.DoLoop < B.Run' },
     { stage: 'taskObjects', name: 'Sims3.Gameplay.Autonomy.AutonomyManager', ms: 90 }, { stage: 'oneShot', name: 'Y', ms: 20 }, { stage: 'threaded', name: 'Z', ms: 10 }] } as any), 100, null);

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.24"
+#define TS3NATIVE_VERSION "0.36.25"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4168 int32 (v96 host-call split + DoorMemo after v93, version field 96; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4241 int32 (v98 lock holders after v97, version field 98; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1560,8 +1560,15 @@ struct Ts3nCounters {
     LONG sypLongLoopUs[4];            // +0x41FC
     LONG sypLines;                    // +0x420C, split lines logged
     LONG sypLinesDropped;             // +0x4210, split lines over the 20 per minute limit
+    // v98 (0.36.25, docs/165 §8 gap #2): [HitchAttr] Holders=1, sim/main waits >= MinMs on any game Lock_Acquire (hitchattr.cpp)
+    LONG hoReady;                     // +0x4214, 1 = Holders on
+    LONG hoWaits[2];                  // +0x4218, waits >= MinMs: 0 sim thread, 1 main thread
+    LONG hoUs[2];                     // +0x4220, their time (us)
+    LONG hoMaxUs;                     // +0x4228, the longest
+    LONG hoByRole[5];                 // +0x422C, waits by holder: 0 sim, 1 main, 2 route worker, 3 replay consumer, 4 other / unknown
+    LONG hoNoSite;                    // +0x4240, waits whose holder had no acquire site in the side table (collision, held before on)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {97,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {98,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -3099,7 +3106,25 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
 static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
 static bool SypLockBegin(DWORD* slot);  // syncphases.cpp (docs/164)
 static void SypLockEnd(DWORD* slot);
-static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
+static volatile DWORD g_rjpSyncTid;  // routephases.cpp (docs/164): the sim thread's id while a sync plan session is open, else 0
+static LONG LockAcquireFull(void* lock, void* edx, const DWORD* deadline, DWORD ret);
+// docs/165 F1: a lock other than +0x918 from a thread that is neither the job owner nor the open sync plan session, with no
+// QL-shared / SlotEnabledRO hold, ends in g_lockOrig unchanged on the full path: go there with no frame, key, TEB or SEH work
+static __forceinline LONG LockAcquirePlain(void* lock, void* edx, const DWORD* deadline, DWORD ret) {
+    const DWORD tid = __readfsdword(0x24);  // TEB ClientId.UniqueThread = GetCurrentThreadId()
+    if (lock != g_rgLock && tid != g_async.owner && tid != g_rjpSyncTid && !(t_slHold | t_qlShared))
+        return g_lockOrig(lock, edx, deadline);
+    return LockAcquireFull(lock, edx, deadline, ret);
+}
+static volatile LONG g_hoOn;  // [HitchAttr] Holders=1 (hitchattr.cpp, docs/165 §8 gap #2): who holds the lock a sim/main wait is on
+static LONG HoAcquire(void* lock, void* edx, const DWORD* deadline, DWORD ret);
+static void HoRelease(void* lock);
+static __declspec(noinline) LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
+    const DWORD ret = (DWORD)(uintptr_t)_ReturnAddress();
+    if (g_hoOn) return HoAcquire(lock, edx, deadline, ret);
+    return LockAcquirePlain(lock, edx, deadline, ret);
+}
+static __declspec(noinline) LONG LockAcquireFull(void* lock, void* edx, const DWORD* deadline, DWORD ret) {
     QlSharedTrip(SLD_LOCK);
     if (t_tuOpen && lock == g_rgLock) TuTrip(0);  // TailUnlock: the worker's own +0x918 back first (a recursive acquire then)
     if (t_snapRun) {  // P4 clone run: the copy's own +0x918 passes straight through; the live lock is a design breach (§12.6)
@@ -3113,7 +3138,7 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
         InterlockedIncrement(&ts3native_counters.rgBorrows);
         return 2;
     }
-    const DWORD key = t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : t_rtoKey ? t_rtoKey : (DWORD)(uintptr_t)_ReturnAddress();
+    const DWORD key = t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : t_rtoKey ? t_rtoKey : ret;
     volatile DWORD spSlot = 0;  // docs/164: the whole wait (pump included) as a lock frame of an open sync plan session
     const bool sp = SypLockBegin((DWORD*)&spSlot);
     const LONG r = LockAcquireAsync(lock, edx, deadline, key);
@@ -3122,7 +3147,7 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
     if (lock == g_rgLock && r > 0) {
         if (r == 1) {
             InterlockedIncrement(&ts3native_counters.rgAcquires);
-            G11Touch(G11_LOCK, t_steerRet ? t_steerRet : (DWORD)(uintptr_t)_ReturnAddress());
+            G11Touch(G11_LOCK, t_steerRet ? t_steerRet : ret);
         }
         ts3native_counters.rgOwnerTid = (LONG)GetCurrentThreadId();
     }
@@ -3141,6 +3166,12 @@ static bool AsyncBusy() {
 static LONG P5bLock(void* lock, void* edx, const DWORD* deadline);
 static void P5bAsk(bool begin);  // p4.cpp P4DoorEnter
 static void P5bAbort();          // p4.cpp P4Abort
+// docs/165 F1: the watchdog's guarded read in its own frame, so LockAcquireAsync has no SEH prologue
+static __declspec(noinline) DWORD LockOwnerTid(void* lock) {
+    DWORD owner = 0;
+    __try { owner = (DWORD)(uintptr_t)((const CRITICAL_SECTION*)lock)->OwningThread; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return owner;
+}
 static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD key) {
     // with jobs queued the worker may take any lock between jobs and then need this thread for a managed call: pump
     static const DWORD kTry = 0;
@@ -3176,8 +3207,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
             next += 2000;
             InterlockedIncrement(&ts3native_counters.watchdogs);
             // 0.33.2: who holds it (the lock is a CRITICAL_SECTION at +0) and where the P4 worker / replay consumer are
-            DWORD owner = 0;
-            __try { owner = (DWORD)(uintptr_t)((const CRITICAL_SECTION*)lock)->OwningThread; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            const DWORD owner = LockOwnerTid(lock);
             Log("route async: lock %p busy for %lu s during the job of route %08lX, still waiting (owner thread %lu: worker %lu, "
                 "replay consumer %lu, last gate acquirer %ld; async state %ld, P4 phase %ld, replay phase 0x%lX)", lock, next / 1000 - 2,
                 g_async.handle, owner,
