@@ -128,6 +128,11 @@ export function judgeDiff(diff: Map<string, string>, unstable: Set<string>) {
   const bad = [...diff.keys()].filter(t => !unstable.has(t)), ignored = [...diff.keys()].filter(t => unstable.has(t));
   return { ok: bad.length === 0, bad: bad.map(t => `${t} (${diff.get(t)})`), ignored };
 }
+// [SaveWrite] Enabled=0 (apex-ab-saveprep, docs/148 §10) logs no `save:` line: a save is done when its folder exists and the
+// game says no save in progress (exists = folder changed since the save call), after it was seen saving or after one idle guard period (a save shorter than one poll)
+export function savedWithoutLine(exists: boolean, inProgress: unknown, seenBusy: boolean, idle: number): boolean {
+  return exists && inProgress === false && (seenBusy || idle >= 1);
+}
 export function assertSafeName(n: string) {
   if (/^baseline-/i.test(n)) throw new Error(`refusing to write save ${n}: Baseline-* saves are read-only`);
   if (!n.startsWith('Matrix-')) throw new Error(`refusing to write save ${n}: matrix saves start with Matrix-`);
@@ -205,6 +210,9 @@ if (values['self-check']) {
     '1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']), ['1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']);
   assert.equal(tripErrors([], ['1:04 uni_move_in 12 -> error: E: q']).length, 1);
   assert.throws(() => assertSafeName('Baseline-BP')); assert.throws(() => assertSafeName('MySave')); assertSafeName('Matrix-BP-off-1');
+  assert.ok(savedWithoutLine(true, false, true, 0)); assert.ok(savedWithoutLine(true, false, false, 1));
+  assert.ok(!savedWithoutLine(false, false, true, 2)); assert.ok(!savedWithoutLine(true, true, true, 0)); assert.ok(!savedWithoutLine(true, undefined, true, 0));
+  assert.ok(!savedWithoutLine(true, false, false, 0)); // folder of an earlier attempt, save not started yet
   assert.deepEqual(fixSet(true), ['routeasync', 'discourage']); assert.ok(fixSet(false).includes('cachedreflection') && !fixSet(true).includes('cachedreflection'));
   console.log('self-check ok');
   process.exit(0);
@@ -329,30 +337,33 @@ async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean;
     }, 250);
   } catch { /* still refused after 30 s: reported below with the game's last answer */ }
   if (!r.ok) { log(`save ${name}: refused: ${r.error}`); return { name, ok: false, error: String(r.error), wallMs: 0, before, after: before, off }; }
-  let ev: SaveEv | undefined;
+  let ev: SaveEv | undefined, fileDone = false;
+  const lineless = /^save write disabled/m.test(logFrom(0)); // [SaveWrite] Enabled=0: no `save:` line will come
   try {
     // fail fast: the agent answers, no save in progress and no save line in ts3native.log, twice ~30 s apart = the save
     // never ran (the heartbeat moves while paused, so only this sees it); the 600 s limit stays for slow saves
-    let idle = 0, idleAt = Date.now() + GUARD_MS;
+    let idle = 0, idleAt = Date.now() + GUARD_MS, seenBusy = false;
     await until(`save ${name}`, 600, async () => {
       ev = parseLog(logFrom(off))[0];
       const gs = await ag('game_state');
+      if (gs.result?.save_in_progress === true) seenBusy = true;
       if (!ev && Date.now() >= idleAt) { idleAt = Date.now() + GUARD_MS; idle = gs.ok && gs.result?.save_in_progress === false ? idle + 1 : 0; }
+      if (lineless) return fileDone = savedWithoutLine(existsSync(dirOf(name)) && statSync(dirOf(name)).mtimeMs >= t0 - 2000, gs.result?.save_in_progress, seenBusy, idle);
       return !!ev && gs.result?.save_in_progress === false;
     }, 500, async () => idle >= 2 ? `save ${name}: not in progress and no save line in ts3native.log for ~${2 * GUARD_MS / 1000} s (fail-fast guard)` : '');
-    if (ev!.deferred > 0 && o.flushWait !== false)
+    if (ev && ev.deferred > 0 && o.flushWait !== false)
       await until(`save flush ${name}`, 60, async () => !!(ev = parseLog(logFrom(off))[0])?.flush).catch(() => {});
   } catch (e) { log(`save ${name}: ${e}`); }
   const wallMs = Date.now() - t0, after = await counters();
-  log(`saved ${name}: ${ev ? `result ${ev.result} travel ${ev.travel} total ${ev.totalMs} ms, backup ${ev.backup}, flush ${ev.flush ? `${ev.flush.fails} fails` : ev.deferred ? 'pending' : 'none'}` : 'NO save line in ts3native.log'} (${(wallMs / 1000).toFixed(1)} s)`);
-  return { name, ok: !!ev && ev.result === 0, ev, wallMs, before, after, off };
+  log(`saved ${name}: ${ev ? `result ${ev.result} travel ${ev.travel} total ${ev.totalMs} ms, backup ${ev.backup}, flush ${ev.flush ? `${ev.flush.fails} fails` : ev.deferred ? 'pending' : 'none'}` : fileDone ? 'save folder written, no save line ([SaveWrite] off), result not logged' : 'NO save line in ts3native.log'} (${(wallMs / 1000).toFixed(1)} s)`);
+  return { name, ok: ev ? ev.result === 0 : fileDone, ev, wallMs, before, after, off };
 }
 
 // checks every save gets; strict also fails fallbacks (backup copied by the game, footprint index not used)
 function saveChecks(s: SaveRec, strict = false): Check[] {
   const c: Check[] = [];
   const ev = s.ev;
-  c.push({ name: `${s.name} result 0`, status: s.ok ? 'pass' : 'fail', why: s.error ?? (ev ? `result ${ev.result}` : 'no save line in ts3native.log') });
+  c.push({ name: `${s.name} result 0`, status: s.ok ? 'pass' : 'fail', why: s.error ?? (ev ? `result ${ev.result}` : s.ok ? 'save folder written; [SaveWrite] off, so no save line and no result code' : 'no save line in ts3native.log') });
   const cm = delta(s.before, s.after, 'compressMismatches') + (ev?.compressMismatches ?? 0) + (ev?.mismatchLines ?? 0);
   c.push({ name: `${s.name} compress mismatches`, status: cm ? 'fail' : 'pass', why: `counter +${delta(s.before, s.after, 'compressMismatches')}, log ${ev?.compressMismatches ?? '-'} / ${ev?.mismatchLines ?? 0} lines` });
   const ff = delta(s.before, s.after, 'flushFails') + (ev?.flush?.fails ?? 0);
