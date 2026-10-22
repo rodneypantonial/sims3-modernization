@@ -78,10 +78,13 @@ const mins = Number(values.minutes), secs = mins * 60, pre = join(OUT, `${values
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().slice(11, 19);
 const get = async (p: string, to = 20000) => (await fetch(`http://127.0.0.1:47891/${p}`, { signal: AbortSignal.timeout(to) })).json();
+// every agent call runs on the sim thread: <tag>-calls.jsonl keeps its epoch span so the hitch reports can exclude it (docs/161 §6)
+writeFileSync(`${pre}-calls.jsonl`, '');
 const ag = async (cmd: string, args?: object): Promise<any> => {
   const q = new URLSearchParams({ cmd, timeout: '8000' });
   if (args) q.set('args', JSON.stringify(args));
-  try { return await get(`agent?${q}`); } catch (e) { return { ok: false, error: String(e) }; }
+  const t0 = Date.now();
+  try { return await get(`agent?${q}`); } catch (e) { return { ok: false, error: String(e) }; } finally { appendFileSync(`${pre}-calls.jsonl`, JSON.stringify({ cmd, t0, t1: Date.now() }) + '\n'); }
 };
 
 if (values.travel) {
@@ -384,12 +387,16 @@ const mainOnlyRun = mainOnly ? (async () => {
 })() : Promise.resolve();
 await waitUntil(at(60));
 console.log(`${stamp()} managed sampler ${window} s`);
-if (window) await run([join(ROOT, 'tools', 'probe', 'managed-sample.mjs'), String(window), '5', `${pre}-managed.jsonl`], `${pre}-managed.txt`);
+// both samplers suspend the sim thread: <tag>-samplers.jsonl keeps each window's epoch span (hitch reports exclude it, docs/161 §6)
+writeFileSync(`${pre}-samplers.jsonl`, '');
+const samplerSpan = (name: string, t0: number) => appendFileSync(`${pre}-samplers.jsonl`, JSON.stringify({ name, t0, t1: Date.now() }) + '\n');
+if (window) { const t = Date.now(); await run([join(ROOT, 'tools', 'probe', 'managed-sample.mjs'), String(window), '5', `${pre}-managed.jsonl`], `${pre}-managed.txt`); samplerSpan('managed', t); }
 await waitUntil(at(secs / 2));
 console.log(`${stamp()} native sampler ${window} s`);
 writeFileSync(`${pre}-simstack.jsonl`, '');
 if (values.mainstack && !window && !mainOnly) console.log(`${stamp()} mainstack skipped: no sampler window in this mode`);
 let simLost = 0; // an empty simstack.jsonl went unnoticed for 3 days (2026-10-16-sampler-hang.md): print the loss
+const nativeT0 = Date.now();
 for (const end = Date.now() + window * 1000; !stopped && Date.now() < end;) {
   const t = Date.now();
   try {
@@ -401,7 +408,7 @@ for (const end = Date.now() + window * 1000; !stopped && Date.now() < end;) {
   if (values.mainstack) await mainSample(t);
   await sleep(Math.max(0, 200 - (Date.now() - t)));
 }
-if (window) console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`);
+if (window) { samplerSpan('native', nativeT0); console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`); }
 await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun, inroomDone, watchDone, lr2Done, f4bDone, vresDone, framesDone, nlogDone]);
 if (values['camera-pan']) await ag('camera_pan', { stop: true });
 stopLoad();
