@@ -14721,5 +14721,324 @@
     "cleanup": [
       { "cmd": "patches", "args": { "overwatchspread": false, "overwatchchain": false } }
     ]
+  },
+  {
+    "id": "route-gate-crowd-loop",
+    "bug": "RouteGate / TailUnlock / H2 / OptsInit had no forced repro: every route repro passes the gates, none forces every gate site per firing (docs/170 §4 needs-repro list)",
+    "fix": "[RouteGate] (no runtime switch: on in both arms), [RouteAsync] TailUnlock and H2 (native_set arms), [OptsInit] (every plan's search options)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing 30+ Go Here plans start in one tick (async jobs), and while they run: 5 objects placed and destroyed (quadtree adds, ObjectService destroy gate), six route-mode plans + Replan of the active Sim (ghost through walls, car only, leading a horse, stroller, flier, direct/no avoidance: the old @route rare modes at plan level), a short camera pan (lot index rebuilds), build/buy enter (gate 15) and exit (gate 14 + replan of every routing Sim), then everyone home. World-neutral (far = farthest community lot).",
+    "expect": "no crash, no tripwire line, asyncStarted >= 20, rgEntries >= 1; on arms tuWins and h2Released rise, tuTrip_0-2 stay 0",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"tailunlock": "$on", "h2": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 5, "note": "start: 30+ Go Here plans in one tick" },
+        { "cmd": "place_objects", "args": {"filter": "ea", "count": 5}, "waitS": 10, "note": "quadtree adds while jobs run" },
+        { "cmd": "remove_objects", "args": {}, "waitS": 5, "note": "destroys while jobs run" },
+        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["RouteAsGhost", "PassThroughWalls", "PassThroughObjects"]}, "waitS": 2, "note": "ghost through walls" },
+        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["EnablePlanningAsCar", "DisablePlanningAsPedestrian", "BeginAsCar", "EndAsCar"]}, "waitS": 2, "note": "car only (mode 2)" },
+        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["RouteAsSimLeadingHorse"]}, "waitS": 2, "note": "leading a horse" },
+        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["PlanUsingStroller", "BeginAsStroller", "EndAsStroller"]}, "waitS": 2, "note": "stroller" },
+        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["RouteAsFlier"]}, "waitS": 2, "note": "flier" },
+        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "sim_route_to", "args": {"to": "far", "options": ["UseMostDirectPath", "DisableAvoidance", "BlockedByPeople"]}, "waitS": 2, "note": "direct / no avoidance" },
+        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1, "note": "replan of the used route object" },
+        { "cmd": "camera_pan", "args": {"lots": 4, "height": 25, "seconds": 10, "passes": 1}, "waitS": 12, "note": "lot streaming while jobs run" },
+        { "cmd": "camera_pan", "args": {"stop": true} },
+        { "cmd": "build_mode", "args": {"on": true}, "waitS": 4, "note": "gate 15" },
+        { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10, "note": "fire: gate 14 + replan of every routing Sim" },
+        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 },
+        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 12, "note": "everyone home (fixed: next firing starts from home)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 14
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
+    "id": "save-write-loop",
+    "bug": "SaveWrite / Decompress had no forced repro (the save matrix runs once per world)",
+    "fix": "[SaveWrite] (old-save backup copy on a worker from the second save on) and [Decompress] (every compressed resource read: CAS parts, buy catalog); no runtime switch: on only",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing CAS open/close and build/buy open/close (package resource reads through the RefPack decoder [inferred: CAS and catalog read compressed resources]) then a real save to the scratch name RC-SaveLoop (never the loaded Baseline save). The same name every firing, so from the second save on the old save exists and [SaveWrite] backs it up on its worker. The save end is the first 3 s with no sim iteration >= 500 ms after the save step (the sim thread is inside the native save until it returns). The load half of the save matrix is not here: each job load reads through [Decompress], and part b runs the matrix reload case.",
+    "expect": "no crash, saveCount rises by the firings, decompressCalls > 0, decompressFails 0, decompressMismatches 0",
+    "steps": [
+      { "cmd": "set_speed", "args": {"speed": "normal"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "cas_open", "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30, "note": "CAS model build: CAS part resources" },
+        { "cmd": "cas_category", "args": {"category": "hair"}, "waitS": 5 },
+        { "cmd": "cas_close", "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
+        { "cmd": "buy_open", "waitS": 4, "note": "catalog thumbnails" },
+        { "cmd": "buy_close", "waitS": 4 },
+        { "cmd": "save_game", "args": {"name": "RC-SaveLoop"}, "waitS": 90, "waitUntil": {"quiet": 3000, "iterMs": 500}, "minS": 8, "maxS": 90, "note": "fire: real save, same scratch name (backup path from the second save)" }
+      ],
+      "arms": ["on"],
+      "until": { "events": 6 },
+      "maxMinutes": 12
+    }
+  },
+  {
+    "id": "alloc-churn-loop",
+    "bug": "[GC] heap settings had no forced repro (every frame allocates; no loop drives allocation hard)",
+    "fix": "[GC] InitialHeapMB / GrowthStepMB (no runtime switch: on only)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): per firing Sim, object and CAS create/destroy churn through the GC and EA heaps (alloc-dupfree in loop form): 5 Sims spawned and removed, 20 EA objects placed and removed, CAS open/close. Ends on quiet (no sim iteration >= 100 ms for 3 s).",
+    "expect": "no crash, gcForeignAllocs 0 (when the GC thread check is in the build), commit growth flat across firings (read the row's VAS before -> after)",
+    "steps": [
+      { "cmd": "set_speed", "args": {"speed": "normal"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
+        { "cmd": "place_objects", "args": {"filter": "ea", "count": 20}, "waitS": 40, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 40 },
+        { "cmd": "remove_objects", "args": {}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 20 },
+        { "cmd": "cas_open", "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
+        { "cmd": "cas_close", "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
+        { "cmd": "remove_sims", "args": {}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 30, "note": "fire: Sims and their objects released" }
+      ],
+      "arms": ["on"],
+      "until": { "events": 6 },
+      "maxMinutes": 15
+    }
+  },
+  {
+    "id": "unseen-crowd-loop",
+    "bug": "unseen-crowd-far ran once per job (plain, minutes); the ts3fixes unseen script throttles had no forced repro (docs/144 queue is natural play)",
+    "fix": "[UnseenThrottle] (native_set unseenthrottle) and ts3fixes unseenenv / unseenmotives / unseenbroadcast (patches), flipped together per arm",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of unseen-crowd-far: 20 spawned Sims walk from the home lot to the farthest community lot while the household and the camera stay home (unseen walkers for [UnseenThrottle]; Sims leaving the active lot keep high LOD for a while [inferred, docs/144 §2], so the script throttles see unseen high-LOD Sims), then walk back into view (snap-back). The out leg ends on the on arm once the three skip counters rose 10 in sum (min 20 s, so the walk is under way), on the off arm on 2 s quiet or 45 s; the home leg is fixed. Keep profile cameraPan off.",
+    "expect": "no crash; on arms: utSkipped and unseen_*_skipped rise, unseen_motive_critical stays 0",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"unseenthrottle": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "patches", "args": {"unseenenv": "$on", "unseenmotives": "$on", "unseenbroadcast": "$on"}, "waitS": 1 },
+        { "cmd": "crowd_go", "args": {"to": "far"}, "waitS": 45, "waitUntil": {"on": {"counter": ["unseen_env_skipped", "unseen_motive_skipped", "unseen_broadcast_skipped"], "rises": 10}, "off": {"quiet": 2000}}, "minS": 20, "maxS": 45, "note": "fire: unseen walk out" },
+        { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 30, "note": "back into view (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": {"unseenenv": false, "unseenmotives": false, "unseenbroadcast": false} },
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
+    "id": "ip-route-legs-loop",
+    "bug": "D1 legreplanskip and D5 idlememo had no forced repro (routesrc-ab measured them in natural play)",
+    "fix": "ts3fixes legreplanskip (boat / vehicle leg-end replan skip) and idlememo (watchdog idle-check memo), patches arms",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): IP: 20 spawned Sims plus the household Go Here to the farthest community lot and back; IP routes cross water by boat and water taxi, and every boat exit sets ReplanWhenFinished (docs/151 §2, the D1 case [inferred: which Sims take a boat is the planner's choice]); Sims that planned successfully and stand still are what D5 memoizes (watchdog pass every 10 sim-minutes, ~10 s at ultra). The out leg ends on the on arm when legreplanskip_skipped + idlememo_skipped rose (min 30 s), on the off arm on 4 s quiet or 90 s; the home leg is fixed.",
+    "expect": "no crash; on arms: legreplanskip_skipped and idlememo_skipped rise; stuck Sims not above the off arms",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "patches", "args": {"legreplanskip": "$on", "idlememo": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 90, "waitUntil": {"on": {"counter": ["legreplanskip_skipped", "idlememo_skipped"], "rises": 2}, "off": {"quiet": 4000}}, "minS": 30, "maxS": 90, "note": "fire: crowd across the water" },
+        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 40, "note": "back (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 16
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": {"legreplanskip": false, "idlememo": false} },
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
+    "id": "winter-pond-loop",
+    "bug": "rare-winter-pond ran once per job (plain, minutes)",
+    "fix": "[WaterJps] (native_set waterjps arms)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of rare-winter-pond (needs profile.noEnv): winter, frozen ponds (freeze level 100, -15 C), 6 spawned Sims cross the ice to the nearest pond and back per firing, plus a pond plan + Replan of the active Sim with EnablePondPlanning.",
+    "expect": "no crash, waterJpsMismatches 0",
+    "steps": [
+      { "cmd": "test_env", "args": {"mode": "fixed", "season": "winter", "weather": "snow", "intensity": "Heavy", "weather_hours": 24, "temperature": -15, "snow_level": "Deep", "freeze_ponds": true, "moon_phase": 4}, "waitS": 5 },
+      { "cmd": "test_env", "args": {"mode": "read"}, "waitS": 1, "note": "log: season, weather, temperature, snow level, pond state" },
+      { "cmd": "spawn_sims", "args": {"count": 6}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"waterjps": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "sim_route_to", "args": {"to": "pond", "options": ["EnablePondPlanning"]}, "waitS": 2, "note": "pond plan" },
+        { "cmd": "reflect_call", "args": {"path": "@route.Replan"}, "waitS": 1 },
+        { "cmd": "crowd_go", "args": {"to": "pond"}, "waitS": 60, "waitUntil": {"quiet": 4000}, "minS": 20, "maxS": 60, "note": "fire: six Sims cross the ice" },
+        { "cmd": "crowd_go", "args": {"target": "home"}, "waitS": 30, "note": "back across the snow (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 14
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 10 }
+    ]
+  },
+  {
+    "id": "pet-guard-loop",
+    "bug": "pet-guard-cancel ran once per job (plain, minutes); the [Discourage] dead sweep had no forced repro",
+    "fix": "[Discourage] footprints / destroy apply / dead sweep (on in both arms) and DeferFootprint (native_set arms)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of pet-guard-cancel: per firing the pet guards an object (discourage footprint add while route jobs run), the guard is cancelled (footprint remove + slot destroy in one call), one routing spawned Sim is killed (Sim.Kill: dead-Sim sweep of its footprints) and one is spawned to keep the crowd at 5.",
+    "expect": "no crash, discApplied > 0, discDropped 0",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 5 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"deferfootprint": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "pet_guard", "args": {"action": "start"}, "waitS": 30, "note": "pet routes to the object, discourage footprint added" },
+        { "cmd": "pet_guard", "args": {"action": "cancel"}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 10, "note": "fire: footprint remove + destroy in one script call" },
+        { "cmd": "kill_sim", "args": {"pick": "routing"}, "waitS": 5, "note": "dead-Sim sweep" },
+        { "cmd": "spawn_sims", "args": {"count": 1}, "waitS": 8 }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
+    "id": "object-churn-loop",
+    "bug": "rt-s2b-sweep ran once per job (plain, minutes)",
+    "fix": "[Discourage] DestroyPark (native_set destroypark arms)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of rt-s2b-sweep: 5 routing Sims at ultra; per firing 10 EA objects placed (quadtree adds) and destroyed while route jobs run (ObjectService_DestroyById: the park path), then build/buy enter/exit (gates 15/14).",
+    "expect": "no crash; on arms: dpParked rises",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 5 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"destroypark": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "place_objects", "args": {"filter": "ea", "count": 10}, "waitS": 30, "waitUntil": {"quiet": 3000}, "minS": 5, "maxS": 30 },
+        { "cmd": "remove_objects", "args": {}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 2, "maxS": 20, "note": "fire: destroys while jobs run" },
+        { "cmd": "build_mode", "args": {"on": true}, "waitS": 4 },
+        { "cmd": "build_mode", "args": {"on": false}, "waitS": 10, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 10 },
+        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 1 }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
+    "id": "diner-crowd-loop",
+    "bug": "steer-crowd / avoid-crowd ran once per job (plain, minutes)",
+    "fix": "[SlotEnabledRO] and [AvoidRO] (native_set arms, flipped together)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of steer-crowd / avoid-crowd: 6 named townies visit Hogan's Deep-Fried Diner once (optional: a missing townie does not fail), then per firing the 10 spawned Sims and the household walk onto the diner lot at once (arrivals steer and run the avoidance check near their path ends while route jobs run) and back home.",
+    "expect": "no crash; on arms: slTaken rises, slShadowMismatch 0, avTripAv 0, avSimWriteInRo 0",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },
+      { "cmd": "spawn_sims", "args": {"count": 5}, "waitS": 30 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
+      { "cmd": "sim_visit_lot", "args": {"sim": "Wogan Hemlock", "lot": "Hogan's Deep-Fried Diner"}, "optional": true },
+      { "cmd": "sim_visit_lot", "args": {"sim": "Johnny Jones", "lot": "Hogan's Deep-Fried Diner"}, "optional": true },
+      { "cmd": "sim_visit_lot", "args": {"sim": "Paul Hogue", "lot": "Hogan's Deep-Fried Diner"}, "optional": true },
+      { "cmd": "sim_visit_lot", "args": {"sim": "Lilly-Bo Chique", "lot": "Hogan's Deep-Fried Diner"}, "optional": true },
+      { "cmd": "sim_visit_lot", "args": {"sim": "Marie Desmarais", "lot": "Hogan's Deep-Fried Diner"}, "optional": true },
+      { "cmd": "sim_visit_lot", "args": {"sim": "Wayne Bumble", "lot": "Hogan's Deep-Fried Diner"}, "optional": true }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "args": {"slotenabledro": "$on", "avoidro": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "args": {"x": 312.4, "z": 1496.7, "household": true}, "waitS": 60, "waitUntil": {"quiet": 4000}, "minS": 20, "maxS": 60, "note": "fire: crowd arrives at the diner" },
+        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 30, "note": "home (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
+    "id": "candidate-loops-loop",
+    "bug": "candidate-loops ran twice per job (plain, minutes)",
+    "fix": "ts3fixes farthestsorted, indoorcap and safespotcap (patches arms)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of candidate-loops: Ts3Fixes.Fixes.CandidateLoopProbe runs the front-door, farthest-lot and indoor-position loops for the selected Sim synchronously in the agent call; 2 s per firing.",
+    "expect": "no crash; farthest lot id equal between arms in the probe answers; on arms: farthest_calls, indoorcap_calls rise",
+    "steps": [],
+    "loop": {
+      "steps": [
+        { "cmd": "patches", "args": {"farthestsorted": "$on", "indoorcap": "$on", "safespotcap": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.CandidateLoopProbe"}, "waitS": 2, "note": "fire: frontdoor ok/ms, farthest lot id/ms, indoor count/ms" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 10 },
+      "maxMinutes": 3
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": {"farthestsorted": false, "indoorcap": false, "safespotcap": false} }
+    ]
+  },
+  {
+    "id": "replan-buildbuy-loop",
+    "bug": "replan-buildbuy-crowd ran once per job (plain, minutes)",
+    "fix": "ts3fixes replandefer and replanspread (patches arms)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Release-check forced loop (docs/170 §5): loop form of replan-buildbuy-crowd: 20 spawned Sims plus the household; per firing a wave onto the home lot (through its doors) with a build/buy enter/exit while they route (OnBuildBuyExit replan of every Sim), then a far-lot wave with another enter/exit.",
+    "expect": "no crash, replanspread_exceptions 0; on arms: replanspread_held or replandefer_deferred rise",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "patches", "args": {"replandefer": "$on", "replanspread": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "args": {"target": "home", "household": true}, "waitS": 6, "note": "wave onto the home lot" },
+        { "cmd": "build_mode", "args": {"on": true}, "waitS": 8 },
+        { "cmd": "build_mode", "args": {"on": false}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20, "note": "fire: replan of every routing Sim" },
+        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 },
+        { "cmd": "crowd_go", "args": {"to": "far", "household": true}, "waitS": 6, "note": "far wave: long routes followed at the exit" },
+        { "cmd": "build_mode", "args": {"on": true}, "waitS": 8 },
+        { "cmd": "build_mode", "args": {"on": false}, "waitS": 20, "waitUntil": {"quiet": 3000}, "minS": 3, "maxS": 20 },
+        { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": {"replandefer": false, "replanspread": false} },
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
   }
 ]

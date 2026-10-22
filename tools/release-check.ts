@@ -4,7 +4,8 @@
 //   b  save matrix: BP always, SV/IP + the other travel cases only when a save-path feature changed (feature map group @save)
 //   c  one forced repro per shipped feature that is new or changed, fix ON only, fixed event count (counters rise, no crash)
 //   d  bundle A/B on those forced loop repros: every new ship-set switch off vs on together, ABBA, fixed events per arm
-//   e  the old release-validate.json rare jobs of shipped features whose code changed (git diff, tools/harness/feature-repros.json)
+//   e  the old release-validate.json rare jobs of shipped features whose code changed (git diff, tools/harness/feature-repros.json),
+//      only those no forced loop reaches (rare); the rest are listed as replaced by the forced loop (replaces, docs/170 §5)
 //   f  one soak: 45 min natural play (real-hitch metrics, VAS growth from the queue's /memory before/after)
 // Usage:
 //   node tools/release-check.ts <prev tag|commit> [--features id,id] [--asi game-copy/ts3native.asi.rel020] [--min-counters 98]
@@ -34,15 +35,18 @@ const INI_PATH = 'native/ts3native/ts3native.ini', TUNING_PATH = 'tools/setup/bu
 type Req = { nativeRequire?: string; fixesRequire?: string };
 export type Feature = Req & { what: string; on?: { ini?: Record<string, string>; tuning?: string[] }; native?: string[]; fixes?: string[]; values?: string[];
   paths: string[]; match?: string; repro?: { id: string; minutes?: number; noEnv?: boolean; save?: string; onEvents?: number; bundlePerArm?: number };
-  needsRepro?: string; task?: string; rare: string[] };
+  needsRepro?: string; task?: string; rare: string[]; rareWhy?: string; replaces?: string[]; replacesWhy?: string };
 export type FeatureMap = { releases: Record<string, string>; shared: string[]; groups: Record<string, string[]>; features: Record<string, Feature> };
-type Step = { cmd: string; args?: any; waitS?: number; note?: string; optional?: boolean };
+type Step = { cmd: string; args?: any; waitS?: number; note?: string; optional?: boolean; waitUntil?: unknown; minS?: number; maxS?: number };
 type Repro = { id: string; save?: string; bug?: string; fix?: string; note?: string; steps?: Step[]; loop?: { steps: Step[]; arms: string[]; until: any; maxMinutes?: number }; cleanup?: Step[] };
 type Job = Record<string, any> & { id: string };
 
 // measurement settings of tool-check.json (docs/169) minus every feature switch: logging and attribution only
 const MEASURE_INI = { 'HitchAttr.Enabled': 1, 'HitchAttr.Holders': 1, 'Harness.ForegroundRender': 1, 'RouteJobPhases.Enabled': 1, 'RouteJobPhases.SyncPlans': 1,
   'RouteAsync.LogFallbackMs': 20, 'RouteAsync.LogFallbackStack': 16 };
+// part c firings per forced loop (fix on only): enough to re-create the state and fire again several times; correctness, not
+// power (docs/170 §5: 6 -> 4)
+export const ON_EVENTS = 4;
 const SMOKE = [['bp', 'Baseline-BP-Spring'], ['ip', 'Baseline-IP-Spring'], ['sv', 'Baseline-SV-Spring']];
 
 // ---------------------------------------------------------------- ship set and change detection
@@ -83,6 +87,8 @@ const ARM = /^arm (on|off) #(\d+)/;
 const isToggle = (s: Step) => (s.cmd === 'patches' || s.cmd === 'native_set') && s.args && typeof s.args === 'object' && Object.keys(s.args).length > 0;
 const cleanNote = (n?: string) => n?.replace(/ (on|off) #\d+/, '').trim();
 const secs = (steps: Step[]) => steps.reduce((t, s) => t + (s.waitS ?? 0), 0);
+// expected seconds: adaptive steps (docs/170 §3) at the middle of minS..maxS [inferred], fixed steps at waitS; secs() stays the cap basis
+const estSecs = (steps: Step[]) => steps.reduce((t, s) => t + (s.waitUntil && s.maxS ? ((s.minS ?? 0) + s.maxS) / 2 : s.waitS ?? 0), 0);
 const isBool = (v: unknown) => v === true || v === false || v === 0 || v === 1;
 
 // the firing body of an ABBA repro: prefix steps, one on firing and one off firing with the same step list
@@ -138,9 +144,9 @@ export function derive(r: Repro, mode: { kind: 'on'; target: string; events: num
       ...(fix.length ? [{ cmd: 'patches', args: Object.fromEntries(fix.map(n => [n, '$on'])), waitS: 1, note: 'bundle arm' }] : []));
   }
   const firings = mode.kind === 'on' ? mode.events : Math.ceil(2 * mode.perArm / 4) * 4;
-  const expectS = secs(fi.prefix) + firings * secs(body);
+  const capS = secs(fi.prefix) + firings * secs(body), expectS = estSecs(fi.prefix) + firings * estSecs(body);
   const loop = { steps: body, arms: mode.kind === 'on' ? ['on'] : ['off', 'on', 'on', 'off'], until: mode.kind === 'on' ? { events: mode.events } : { perArm: mode.perArm },
-    maxMinutes: Math.ceil(expectS * 1.5 / 60) };
+    maxMinutes: Math.ceil(capS * 1.5 / 60) };
   checkLoop(loop);
   const id = mode.kind === 'on' ? `rc-on-${mode.target}` : `rc-ab-${r.id}`;
   return { id, save: r.save, bug: r.bug, fix: mode.kind === 'on' ? `${mode.target} on only (release-check part c)` : `bundle ${[...mode.bundle].join(',')} off vs on (release-check part d)`,
@@ -197,62 +203,84 @@ export function build(o: { map: FeatureMap; repros: Repro[]; validate: Job[]; sh
   // b save matrix (+ travel france always; SV/IP matrices and the other trips through the @save group in part e)
   oldJob('bp-rel-matrix', 'b save matrix'); jobs.at(-1)!.est = `[inferred] ${times.matrixCases.toFixed(1)} min for 9 cases + 2 reload loads (${times.reload.toFixed(1)} min each), all measured apart`;
   oldJob('bp-rel-travel-france', 'b save matrix');
-  // c forced repro, fix on only
+  // c forced repro, fix on only: one job per source repro, so features that share a forced loop (e.g. routegate, tailunlock,
+  // h2 on route-gate-crowd-loop) share one load with all their counter requirements (docs/170 §5)
+  const groups = new Map<string, string[]>();
   for (const id of touched) {
     const f = map.features[id];
     if (!f.repro) { needs.push(`${id}: ${f.needsRepro ?? 'no repro mapped'}`); continue; }
-    const src = repros.find(r => r.id === f.repro!.id);
-    if (!src) { needs.push(`${id}: repro ${f.repro.id} missing in repros.json`); continue; }
-    const events = f.repro.onEvents ?? 6;
-    const d = derive(src, { kind: 'on', target: id, events }, ship, own, map, o.warn);
-    const save = f.repro.save ?? src.save ?? 'Baseline-BP-Spring';
-    const n = d ? String(events) : '1';
+    if (!repros.some(r => r.id === f.repro!.id)) { needs.push(`${id}: repro ${f.repro.id} missing in repros.json`); continue; }
+    (groups.get(f.repro.id) ?? groups.set(f.repro.id, []).get(f.repro.id)!).push(id);
+  }
+  for (const [rid, ids] of groups) {
+    const src = repros.find(r => r.id === rid)!, fs = ids.map(id => map.features[id]), label = ids.length > 1 ? rid : ids[0];
+    const events = Math.max(...fs.map(f => f.repro!.onEvents ?? ON_EVENTS));
+    const d = derive(src, { kind: 'on', target: label, events }, ship, own, map, o.warn);
+    const save = fs[0].repro!.save ?? src.save ?? 'Baseline-BP-Spring', noEnv = fs.some(f => f.repro!.noEnv);
+    const n = d ? String(events) : '1', join = (k: 'fixesRequire' | 'nativeRequire') => fs.map(f => f[k]?.replaceAll('{n}', n)).filter(Boolean).join(',');
     const req: Record<string, unknown> = {};
-    if (f.fixesRequire) req.fixesRequire = f.fixesRequire.replaceAll('{n}', n);
-    const native = f.nativeRequire ? { nativeRequire: f.nativeRequire } : {};
-    const read = `Read: hitch lines in the window (hitch-ab.ts --scenario <tag>) should name ${f.task ?? 'the fix\'s path'} when they occur, not the game's one-tick path.`;
+    if (join('fixesRequire')) req.fixesRequire = join('fixesRequire');
+    const native = join('nativeRequire') ? { nativeRequire: join('nativeRequire') } : {};
+    const what = ids.map((id, i) => `${id} (${fs[i].what})`).join(', '), task = fs.map(f => f.task).filter(Boolean).join(' / ');
+    const read = `Read: hitch lines in the window (hitch-ab.ts --scenario <tag>) should name ${task || 'the fix\'s path'} when they occur, not the game's one-tick path.`;
+    const pass = `${req.fixesRequire ? ` (${req.fixesRequire})` : ''}${native.nativeRequire ? `, ${native.nativeRequire}` : ''}`;
     if (d) {
       derived.push(d);
-      const expect = secs(d.steps ?? []) / 60 + events * secs(d.loop!.steps) / 60;
-      jobs.push({ ...base(`rc-on-${id}`, save, profile({ minutes: d.loop!.maxMinutes! + 1, repro: d.id, ...req, ...(f.repro.noEnv && { noEnv: true }) }), d.loop!.maxMinutes! + 16,
-        `Release check part c: ${id} (${f.what}) on only, forced repro ${src.id} until ${events} firings. Pass: no crash, the stop line, counters rose${req.fixesRequire ? ` (${req.fixesRequire})` : ''}${f.nativeRequire ? `, ${f.nativeRequire}` : ''}. ${read}`, native),
-        part: 'c fix on', estMin: expect + times.overhead, est: '[inferred] from step waits' });
+      const expect = estSecs(d.steps ?? []) / 60 + events * estSecs(d.loop!.steps) / 60;
+      jobs.push({ ...base(`rc-on-${label}`, save, profile({ minutes: d.loop!.maxMinutes! + 1, repro: d.id, ...req, ...(noEnv && { noEnv: true }) }), d.loop!.maxMinutes! + 16,
+        `Release check part c: ${what} on only, forced repro ${src.id} until ${events} firings. Pass: no crash, the stop line, counters rose${pass}. ${read}`, native),
+        part: 'c fix on', estMin: expect + times.overhead, est: '[inferred] from step waits (adaptive steps at mid minS..maxS)' });
     } else {
-      const m = f.repro.minutes ?? 6;
-      jobs.push({ ...base(`rc-on-${id}`, save, profile({ minutes: m, repro: src.id, ...req, ...(f.repro.noEnv && { noEnv: true }) }), m + 15,
-        `Release check part c: ${id} (${f.what}) on, plain forced repro ${src.id} (${m} min, no fixed-count loop yet: needs a loop repro for part d). Pass: no crash${req.fixesRequire ? `, ${req.fixesRequire}` : ''}${f.nativeRequire ? `, ${f.nativeRequire}` : ''}. ${read}`, native),
+      const m = Math.max(...fs.map(f => f.repro!.minutes ?? 6));
+      jobs.push({ ...base(`rc-on-${label}`, save, profile({ minutes: m, repro: src.id, ...req, ...(noEnv && { noEnv: true }) }), m + 15,
+        `Release check part c: ${what} on, plain forced repro ${src.id} (${m} min, no fixed-count loop yet: needs a loop repro for part d). Pass: no crash${pass}. ${read}`, native),
         part: 'c fix on', estMin: m + times.overhead, est: 'measured overhead' });
     }
   }
-  // d bundle A/B on the loop repros of part c (one per source repro)
+  // d bundle A/B on the loop repros of the new features (one per source repro). A changed-but-shipped feature's loop runs
+  // fix-on in part c; an A/B there would flip only the new switches on a repro not aimed at them (docs/170 §5).
   const bundle = new Set([...newShip].filter(id => (map.features[id].native ?? []).length + (map.features[id].fixes ?? []).length));
-  const abSrc = [...new Set(touched.map(id => map.features[id].repro?.id).filter((r): r is string => !!r))]
+  const abSrc = [...new Set([...newShip].map(id => map.features[id].repro?.id).filter((r): r is string => !!r))]
     .map(r => repros.find(x => x.id === r)!).filter(r => r && firing(r));
   if (bundle.size) for (const src of abSrc) {
-    const per = Math.max(...touched.filter(id => map.features[id].repro?.id === src.id).map(id => map.features[id].repro!.bundlePerArm ?? 10));
+    const per = Math.max(...[...newShip].filter(id => map.features[id].repro?.id === src.id).map(id => map.features[id].repro!.bundlePerArm ?? 10));
     const d = derive(src, { kind: 'ab', bundle, perArm: per }, ship, own, map, o.warn)!;
     derived.push(d);
-    const fir = Math.ceil(2 * per / 4) * 4, expect = (secs(d.steps ?? []) + fir * secs(d.loop!.steps)) / 60;
+    const fir = Math.ceil(2 * per / 4) * 4, expect = (estSecs(d.steps ?? []) + fir * estSecs(d.loop!.steps)) / 60;
     jobs.push({ ...base(`rc-ab-${src.id}`, src.save ?? 'Baseline-BP-Spring', profile({ minutes: d.loop!.maxMinutes! + 1, repro: d.id }), d.loop!.maxMinutes! + 16,
       `Release check part d: bundle ${[...bundle].join(',')} off vs on together (off = the previous release for all of them), ABBA on ${src.id} until ${per} firings per arm. Pass: no crash, no tripwire, the stop line. Read: hitch-ab.ts --scenario <tag> (per-arm hitches and causes); on must not be worse than off beyond the docs/136 null.`),
       part: 'd bundle A/B', estMin: expect + times.overhead, est: '[inferred] from step waits' });
   }
   // e old rare jobs of shipped features whose code changed (new features count as changed)
-  const want = new Map<string, string[]>();
-  for (const id of touched) for (const r of map.features[id].rare.flatMap(x => x.startsWith('@') ? map.groups[x.slice(1)] ?? [] : [x])) (want.get(r) ?? want.set(r, []).get(r)!).push(id);
+  const want = new Map<string, string[]>(), replaced: Replaced = new Map();
+  const expand = (xs: string[]) => xs.flatMap(x => x.startsWith('@') ? map.groups[x.slice(1)] ?? [] : [x]);
+  for (const id of touched) for (const r of expand(map.features[id].rare)) (want.get(r) ?? want.set(r, []).get(r)!).push(id);
+  // old jobs a changed feature's forced loop stands in for (docs/170 §5): listed in the coverage table, not run
+  for (const id of touched) for (const r of expand(map.features[id].replaces ?? [])) if (!want.has(r))
+    (replaced.get(r) ?? replaced.set(r, { loops: [], why: map.features[id].replacesWhy ?? 'forced loop' }).get(r)!).loops.push(`${map.features[id].repro?.id ?? '?'} (${id})`);
   for (const [r, by] of [...want].sort(([a], [b]) => String(old(a)?.save).localeCompare(String(old(b)?.save)))) if (old(r) && !jobs.some(j => j.id === r)) { oldJob(r, 'e rare'); jobs.at(-1)!.note += ` [release-check: back because ${by.join(', ')} changed]`; }
   // f soak
   jobs.push({ ...base('bp-rc-soak', 'Baseline-BP-Spring', profile({ minutes: 45 }), 60,
     'Release check part f (soak): 45 min natural play, no repro. Pass: no crash, 0 watchdog lines, stuck Sims within docs/TESTING.md. Read: hitch-ab.ts <tag> (docs/161 real-hitch counts, p99, max), freeze-report.ts <tag>, VAS growth = the row\'s commit/private/largest free MB before -> after (v0.1.4 bp-rel-play as reference). TODO(session reuse): save at the end in the same load and record the save folder MB (today: the matrix saves give save size, not after 45 min of play).'),
     part: 'f soak', estMin: 45 + times.overhead, est: 'measured overhead' });
-  return { jobs, derived, needs, touched, newShip, want };
+  return { jobs, derived, needs, touched, newShip, want, replaced };
+}
+
+// minutes saved when parts c-e and the soak share one load per save (multi-repro / session reuse, docs/170 §5): every job
+// after the first of its save skips the load and profiler start (times.overhead). Optional factor, not in the totals.
+export function reuseSaving(jobs: { part: string; save?: string }[], overhead: number): number {
+  const per = new Map<string, number>();
+  for (const j of jobs) if (/^[cdef] /.test(j.part)) per.set(String(j.save), (per.get(String(j.save)) ?? 0) + 1);
+  return [...per.values()].reduce((t, n) => t + (n - 1) * overhead, 0);
 }
 
 // what release-validate.json ran that this queue does not, with the reason or what replaces it
-export function coverage(validate: Job[], jobs: Job[], want: Map<string, string[]>, secondWorld: string[] = []): string[] {
+export type Replaced = Map<string, { loops: string[]; why: string }>;   // old job -> forced loops (feature) standing in, first reason
+export function coverage(validate: Job[], jobs: Job[], want: Map<string, string[]>, secondWorld: string[] = [], replaced: Replaced = new Map()): string[] {
   const have = new Set(jobs.map(j => j.id)), rows: string[] = [];
   const why = (id: string) =>
-    secondWorld.includes(id) ? 'second world of a rare route mode: the mode runs in its first world when its features changed; add @route-all-worlds to a feature with a world-specific risk'
+    replaced.has(id) ? `replaced by forced loop ${replaced.get(id)!.loops.join(', ')}: ${replaced.get(id)!.why}`
+    : secondWorld.includes(id) ? 'second world of a rare route mode: the mode runs in its first world when its features changed; add @route-all-worlds to a feature with a world-specific risk'
     : /-rel-play$/.test(id) ? 'smoke a (6 min per world instead of 12) + soak f (45 min BP) cover play length; same pass rules'
     : id === 'bp-rel-stuck-unseen' ? 'soak f (45 min BP, stuck Sims rule) replaces the 15 min stuck run; unseen throttle has its own part c repro when shipped'
     : /-rel-matrix$/.test(id) ? 'save code unchanged since the previous release: its full matrices passed there; BP matrix still runs every release'
@@ -311,9 +339,23 @@ function selfCheck() {
   const b = build({ map, repros: [r], validate, ship: new Set(['a', 'c']), prevShip: new Set(['c']), changed: new Map([['a', 'src/a.cpp']]), asi: 'A', minCounters: 1,
     iniOverride: {}, fixesOn: '', times, warn: () => {} });
   assert.deepEqual(b.jobs.map(j => j.id), ['bp-rc-smoke', 'ip-rc-smoke', 'sv-rc-smoke', 'bp-rel-matrix', 'bp-rel-travel-france', 'rc-on-a', 'rc-ab-r', 'old-rare', 'bp-rc-soak']);
-  assert.equal(b.jobs.find(j => j.id === 'rc-on-a')!.run.profile.fixesRequire, 'a_run>=6');
+  assert.equal(b.jobs.find(j => j.id === 'rc-on-a')!.run.profile.fixesRequire, `a_run>=${ON_EVENTS}`);
   assert.equal(b.jobs.find(j => j.id === 'old-rare')!.estMin, 7.6);
   assert.deepEqual(coverage(validate, b.jobs, b.want), ['| other-rare | not mapped |']);
+  // docs/170 §5: replaces (old job stood in for, not run, listed), {n} in nativeRequire, part d only on new features' loops,
+  // adaptive steps estimated at mid minS..maxS, session reuse saving per save
+  const map2: FeatureMap = { ...map, groups: { ...map.groups, h: ['other-rare'] }, features: { ...map.features,
+    a: { ...map.features.a, nativeRequire: 'aCount>={n}', replaces: ['@h'], replacesWhy: 'loop r fires a' },
+    c: { ...map.features.c, repro: { id: 'r' } } } };
+  const b2 = build({ map: map2, repros: [r], validate, ship: new Set(['a', 'c']), prevShip: new Set(['a', 'c']), changed: new Map([['a', 'x'], ['c', 'y']]), asi: 'A', minCounters: 1,
+    iniOverride: {}, fixesOn: '', times, warn: () => {} });
+  const c2 = b2.jobs.filter(j => j.part.startsWith('c '));
+  assert.deepEqual(c2.map(j => j.id), ['rc-on-r'], 'a and c share repro r: one part c job named after the repro');
+  assert.equal(c2[0].nativeRequire, `aCount>=${ON_EVENTS}`); assert.equal(c2[0].run.profile.fixesRequire, `a_run>=${ON_EVENTS}`);
+  assert.ok(!b2.jobs.some(j => j.part.startsWith('d ')), 'no new feature: no bundle A/B even with changed loops');
+  assert.deepEqual(coverage(validate, b2.jobs, b2.want, [], b2.replaced), ['| other-rare | replaced by forced loop r (a): loop r fires a |']);
+  assert.equal(estSecs([{ cmd: 'x', waitS: 20, waitUntil: { quiet: 1 }, minS: 4, maxS: 20 }, { cmd: 'y', waitS: 3 }]), 15);
+  assert.equal(reuseSaving([{ part: 'a smoke', save: 'S' }, { part: 'c fix on', save: 'S' }, { part: 'c fix on', save: 'S' }, { part: 'e rare', save: 'T' }, { part: 'f soak', save: 'S' }], 2), 4);
   const rj = '[\r\n  { "id": "x", "steps": [] }\r\n]\r\n';
   const i1 = installRepros(rj, [on]);
   assert.ok(i1.startsWith('[\r\n  { "id": "x", "steps": [] },\r\n  {\r\n    "id": "rc-on-a"') && i1.endsWith('\r\n]\r\n'), 'block appended, CRLF kept, rest untouched');
@@ -324,12 +366,13 @@ function selfCheck() {
   const real = load();
   for (const [id, f] of Object.entries(real.map.features)) {
     if (f.repro) assert.ok(real.repros.some(x => x.id === f.repro!.id), `${id}: repro ${f.repro.id} in repros.json`);
-    for (const x of f.rare) for (const y of x.startsWith('@') ? real.map.groups[x.slice(1)] ?? assert.fail(`${id}: group ${x}`) : [x]) assert.ok(real.validate.some(j => j.id === y), `${id}: ${y} in release-validate.json`);
+    for (const x of [...f.rare, ...f.replaces ?? []]) for (const y of x.startsWith('@') ? real.map.groups[x.slice(1)] ?? assert.fail(`${id}: group ${x}`) : [x]) assert.ok(real.validate.some(j => j.id === y), `${id}: ${y} in release-validate.json`);
     if (!f.on && !RF[id]) assert.fail(`${id}: no on-keys and not in release-features.ts`);
     if (f.match) new RegExp(f.match);
   }
   const all = new Set(Object.keys(real.map.features));
-  for (const [id, f] of Object.entries(real.map.features)) if (f.repro) { const src = real.repros.find(x => x.id === f.repro!.id)!; if (firing(src)) derive(src, { kind: 'ab', bundle: all, perArm: 10 }, all, owners(real.map), real.map, () => {}); }
+  for (const [id, f] of Object.entries(real.map.features)) if (f.repro) { const src = real.repros.find(x => x.id === f.repro!.id)!; if (firing(src)) { derive(src, { kind: 'ab', bundle: all, perArm: 10 }, all, owners(real.map), real.map, () => {}); derive(src, { kind: 'on', target: id, events: ON_EVENTS }, all, owners(real.map), real.map, () => {}); }
+    else assert.ok(!f.replaces?.length, `${id}: replaces old jobs but its repro ${f.repro.id} is not a loop`); }
   console.log('release-check self-check ok');
 }
 
@@ -396,8 +439,12 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       console.log(`| ${part} | ${js.length} | ${m.toFixed(0)} | ${[...new Set(js.map(j => j.est))].join('; ')} |`);
     }
     console.log(`| total | ${b.jobs.length} | ${total.toFixed(0)} (${(total / 60).toFixed(1)} h) | profile overhead ${times.overhead.toFixed(1)} min/job measured |`);
+    const dMin = b.jobs.filter(j => j.part.startsWith('d ')).reduce((t, j) => t + j.estMin, 0), save = reuseSaving(b.jobs, times.overhead);
+    console.log(`without part d (clean-night timing read): ${((total - dMin) / 60).toFixed(1)} h; with session reuse / multi-repro (one load per save for parts c-f, optional): -${save.toFixed(0)} min -> ${((total - save) / 60).toFixed(1)} h (${((total - dMin - save) / 60).toFixed(1)} h without d)`);
     console.log(`\nneeds repro (part c skipped, covered by smoke/soak/bundle only):\n${b.needs.map(n => `- ${n}`).join('\n') || '- none'}`);
-    console.log(`\nnot run vs release-validate.json (${validate.length} jobs):\n| job | why acceptable / what replaces it |\n|---|---|\n${coverage(validate, b.jobs, b.want, map.groups['route-all-worlds']).join('\n')}`);
+    const kept = [...b.want].filter(([r]) => b.jobs.some(j => j.id === r && j.part === 'e rare'));
+    console.log(`\nold rare jobs kept (no forced path reaches the code):\n${kept.map(([r, by]) => `- ${r} (${by.join(', ')}): ${by.map(id => map.features[id].rareWhy).filter(Boolean)[0] ?? 'no reason in feature-repros.json rareWhy'}`).join('\n') || '- none'}`);
+    console.log(`\nnot run vs release-validate.json (${validate.length} jobs):\n| job | why acceptable / what replaces it |\n|---|---|\n${coverage(validate, b.jobs, b.want, map.groups['route-all-worlds'], b.replaced).join('\n')}`);
     const queue = { note: `Generated by tools/release-check.ts ${prev} (${rev.slice(0, 8)})${listArg ? ` --features ${listArg}` : ''} on ${new Date().toISOString().slice(0, 10)}; do not edit, regenerate (docs/170 §4, docs/RELEASE.md). Parts: a smoke, b save matrix, c fix-on forced repros, d bundle A/B, e rare jobs of changed features, f soak. Estimated ${(total / 60).toFixed(1)} h. Needs the rc-* repros in repros.json (--install-repros). Clean night only for part d timing reads; a-c, e, f are correctness and run in the day.`,
       jobs: b.jobs.map(({ part, estMin, est, ...j }) => j) };
     if (args.includes('--write')) {
