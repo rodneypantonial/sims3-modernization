@@ -47,15 +47,58 @@ static double LfContended(bool hook) {
 static LfLock g_hoLock;
 static HANDLE g_hoHeld, g_hoDone;
 static volatile DWORD g_hoHolderSite;
+// docs/165 §8 zero-site causes, one holder mode each: 0 plain; 1 the holder's entry is written only after the waiter's wait
+// began (cause A: the write after HoNote's log line; cause B: a hand-off read before the new holder's write); 2 the holder
+// releases through the hook and takes the lock again before writing (cause C: the old clear-on-release)
+static volatile LONG g_hoMode;
+static const DWORD kHoLateSite = 0x00ABC123;
 static __declspec(noinline) DWORD WINAPI HoHolderThread(void*) {
-    const DWORD inf = 0xFFFFFFFF;
-    LockAcquireHook(&g_hoLock, NULL, &inf);
-    g_hoHolderSite = HoSlot(&g_hoLock).site;
-    SetEvent(g_hoHeld);
-    Sleep(40);
-    LockReleaseHook(&g_hoLock, NULL);
+    const DWORD inf = 0xFFFFFFFF, me = GetCurrentThreadId();
+    if (g_hoMode == 1) {
+        g_lockOrig(&g_hoLock, NULL, &inf);  // held, not yet in the table
+        g_hoHolderSite = kHoLateSite;
+        SetEvent(g_hoHeld);
+        Sleep(15);  // the waiter reads the table now: nothing for this thread
+        HoPut(&g_hoLock, me, kHoLateSite);
+        Sleep(25);
+        LockReleaseHook(&g_hoLock, NULL);
+    } else {
+        LockAcquireHook(&g_hoLock, NULL, &inf);
+        g_hoHolderSite = HoFind(&g_hoLock, me);
+        if (g_hoMode == 2) {
+            LockReleaseHook(&g_hoLock, NULL);
+            g_lockOrig(&g_hoLock, NULL, &inf);  // the same caller again, its write still pending
+        }
+        SetEvent(g_hoHeld);
+        Sleep(40);
+        LockReleaseHook(&g_hoLock, NULL);
+    }
     SetEvent(g_hoDone);
     return 0;
+}
+// main waits on a holder in mode `mode`; returns the record
+static const HoRec& HoContended(LONG mode, DWORD* htidOut) {
+    HoRing& g = ts3native_lockholders;
+    const DWORD inf = 0xFFFFFFFF;
+    const LONG head0 = g.head;
+    memset((void*)g_hoTab, 0, sizeof(g_hoTab));  // no entry left from an earlier thread with a reused tid
+    g_hoMode = mode;
+    ResetEvent(g_hoHeld), ResetEvent(g_hoDone);
+    DWORD htid = 0;
+    HANDLE th = CreateThread(NULL, 0, HoHolderThread, NULL, CREATE_SUSPENDED, &htid);
+    g_workerTid = htid;
+    ResumeThread(th);
+    WaitForSingleObject(g_hoHeld, INFINITE);
+    assert(g_hoHolderSite != 0);
+    assert(LockAcquireHook(&g_hoLock, NULL, &inf) == 1);
+    const DWORD mySite = HoFind(&g_hoLock, GetCurrentThreadId());  // written before the record (cause A)
+    assert(LockReleaseHook(&g_hoLock, NULL) == 0);
+    WaitForSingleObject(g_hoDone, INFINITE);
+    WaitForSingleObject(th, INFINITE);
+    CloseHandle(th);
+    assert(g.head == head0 + 1 && mySite != 0 && g.r[head0 & 63].waiterSite == mySite);
+    *htidOut = htid;
+    return g.r[head0 & 63];
 }
 static void TestLockHolders() {
     static_assert(offsetof(Ts3nCounters, hoReady) == 0x4214 && offsetof(Ts3nCounters, hoByRole) == 0x422C &&
@@ -70,36 +113,51 @@ static void TestLockHolders() {
     g_hoDone = CreateEventW(NULL, TRUE, FALSE, NULL);
     g_hoOn = 1;
     g_mainTid = me;  // this thread waits as the main thread
-    // uncontended: the site is set and cleared, no record
-    assert(LockAcquireHook(&g_hoLock, NULL, &inf) == 1 && HoSlot(&g_hoLock).lock == &g_hoLock && HoSlot(&g_hoLock).tid == me);
-    assert(LockAcquireHook(&g_hoLock, NULL, &inf) == 2 && LockReleaseHook(&g_hoLock, NULL) == 1 && HoSlot(&g_hoLock).lock == &g_hoLock);
-    assert(LockReleaseHook(&g_hoLock, NULL) == 0 && HoSlot(&g_hoLock).lock == NULL && g.head == head0);
+    // uncontended: the site is set on the outermost acquire only and stays after the release (never cleared), no record
+    assert(LockAcquireHook(&g_hoLock, NULL, &inf) == 1 && HoFind(&g_hoLock, me) != 0);
+    const DWORD mySite = HoFind(&g_hoLock, me);
+    assert(LockAcquireHook(&g_hoLock, NULL, &inf) == 2 && HoFind(&g_hoLock, me) == mySite);  // recursive: not rewritten
+    assert(LockReleaseHook(&g_hoLock, NULL) == 1 && LockReleaseHook(&g_hoLock, NULL) == 0);
+    assert(HoFind(&g_hoLock, me) == mySite && HoFind(&g_hoLock, me + 4) == 0 && g.head == head0);
     // contended: holder thread keeps it 40 ms
     DWORD htid = 0;
-    HANDLE th = CreateThread(NULL, 0, HoHolderThread, NULL, CREATE_SUSPENDED, &htid);
-    g_workerTid = htid;
-    ResumeThread(th);
-    WaitForSingleObject(g_hoHeld, INFINITE);
-    assert(g_hoHolderSite != 0);
-    assert(LockAcquireHook(&g_hoLock, NULL, &inf) == 1);
-    const DWORD mySite = HoSlot(&g_hoLock).site;
-    assert(LockReleaseHook(&g_hoLock, NULL) == 0);
-    WaitForSingleObject(g_hoDone, INFINITE);
-    WaitForSingleObject(th, INFINITE);
-    CloseHandle(th);
-    assert(g.head == head0 + 1 && k.hoWaits[1] == w0 + 1 && k.hoWaits[0] == sim0 && k.hoByRole[HO_WORKER] == role0 + 1);
-    const HoRec& r = g.r[head0 & 63];
+    const HoRec& r = HoContended(0, &htid);
+    assert(k.hoWaits[1] == w0 + 1 && k.hoWaits[0] == sim0 && k.hoByRole[HO_WORKER] == role0 + 1);
     assert(r.seq == head0 + 1 && r.waiter == 1 && r.lock == (DWORD)(uintptr_t)&g_hoLock && r.us >= 20000 && r.holderTid == htid &&
-           r.holderRole == HO_WORKER && r.holderSite == g_hoHolderSite && r.waiterSite == mySite && k.hoMaxUs >= r.us);
+           r.holderRole == HO_WORKER && r.holderSite == g_hoHolderSite && k.hoMaxUs >= r.us);
+    // causes A/B: the holder's entry appears only after main's wait began; 0.36.25 read it once at wait start (site 0)
+    const LONG noSite0 = k.hoNoSite;
+    const HoRec& rLate = HoContended(1, &htid);
+    assert(rLate.holderTid == htid && rLate.holderSite == kHoLateSite && rLate.us >= 20000 && k.hoNoSite == noSite0);
+    // cause C: the holder released (0.36.25 cleared its entry) and took the lock again with its write pending
+    const HoRec& rAgain = HoContended(2, &htid);
+    assert(rAgain.holderTid == htid && rAgain.holderSite == g_hoHolderSite && rAgain.holderSite != 0 && k.hoNoSite == noSite0);
+    // cause D: set collisions. 4 locks in one set all stay; a 5th evicts the oldest (FIFO), the others stay
+    {
+        void* p[5];
+        for (int i = 0; i < 5; i++) p[i] = (void*)(uintptr_t)(0x100000u * (i + 1) + 0xDF00);  // bits >= 20 only: one set
+        for (int i = 1; i < 5; i++) assert(HoSetIx(p[i]) == HoSetIx(p[0]));
+        memset((void*)g_hoTab, 0, sizeof(g_hoTab));
+        g_hoNext[HoSetIx(p[0])] = 0;
+        for (int i = 0; i < 4; i++) HoPut(p[i], 100 + i, 0x1000 + i);
+        for (int i = 0; i < 4; i++) assert(HoFind(p[i], 100 + i) == (DWORD)(0x1000 + i));
+        HoPut(p[1], 101, 0x2001);  // a re-acquire reuses its own way
+        HoPut(p[4], 104, 0x1004);
+        assert(HoFind(p[0], 100) == 0 && HoFind(p[1], 101) == 0x2001 && HoFind(p[2], 102) == 0x1002 && HoFind(p[3], 103) == 0x1003 &&
+               HoFind(p[4], 104) == 0x1004 && HoFind(p[4], 105) == 0);
+        memset((void*)g_hoTab, 0, sizeof(g_hoTab));
+    }
     // a thread that is neither sim nor main: no record
+    const LONG head1 = g.head;
     g_mainTid = savedMain;
+    g_hoMode = 0;
     ResetEvent(g_hoHeld), ResetEvent(g_hoDone);
-    th = CreateThread(NULL, 0, HoHolderThread, NULL, 0, NULL);
+    HANDLE th = CreateThread(NULL, 0, HoHolderThread, NULL, 0, NULL);
     WaitForSingleObject(g_hoHeld, INFINITE);
     assert(LockAcquireHook(&g_hoLock, NULL, &inf) == 1 && LockReleaseHook(&g_hoLock, NULL) == 0);
     WaitForSingleObject(th, INFINITE);
     CloseHandle(th);
-    assert(g.head == head0 + 1);
+    assert(g.head == head1);
     g_hoOn = 0;
     g_workerTid = savedWorker;
     CloseHandle(g_hoHeld), CloseHandle(g_hoDone);
@@ -184,7 +242,7 @@ static void TestLockFastPath() {
         bestHo = min(bestHo, (t1.QuadPart - t0.QuadPart) * 1e9 / fq.QuadPart / N);
     }
     g_hoOn = 0;
-    assert(g_lfBench.n == 0 && HoSlot(&g_lfBench).lock == NULL);
+    assert(g_lfBench.n == 0 && HoFind(&g_lfBench, GetCurrentThreadId()) != 0);  // entries stay after the release (docs/165 §8)
     printf("lock fast path (docs/165 F1): non-918 acquire+release, non-owner: hook %.1f ns, original %.1f ns (+%.1f ns per pair); "
            "4 threads on one lock: hook %.1f ns, original %.1f ns per pair; with [HitchAttr] Holders=1: %.1f ns\n",
            best[0], best[1], best[0] - best[1], cHook, cOrig, bestHo);

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.25"
+#define TS3NATIVE_VERSION "0.36.26"
 
 typedef unsigned char u8;
 
@@ -1566,7 +1566,7 @@ struct Ts3nCounters {
     LONG hoUs[2];                     // +0x4220, their time (us)
     LONG hoMaxUs;                     // +0x4228, the longest
     LONG hoByRole[5];                 // +0x422C, waits by holder: 0 sim, 1 main, 2 route worker, 3 replay consumer, 4 other / unknown
-    LONG hoNoSite;                    // +0x4240, waits whose holder had no acquire site in the side table (collision, held before on)
+    LONG hoNoSite;                    // +0x4240, waits whose holder had no acquire site in the side table (evicted from its 4-way set, held before on)
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {98,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -3118,7 +3118,6 @@ static __forceinline LONG LockAcquirePlain(void* lock, void* edx, const DWORD* d
 }
 static volatile LONG g_hoOn;  // [HitchAttr] Holders=1 (hitchattr.cpp, docs/165 §8 gap #2): who holds the lock a sim/main wait is on
 static LONG HoAcquire(void* lock, void* edx, const DWORD* deadline, DWORD ret);
-static void HoRelease(void* lock);
 static __declspec(noinline) LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     const DWORD ret = (DWORD)(uintptr_t)_ReturnAddress();
     if (g_hoOn) return HoAcquire(lock, edx, deadline, ret);
