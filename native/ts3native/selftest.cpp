@@ -11169,6 +11169,7 @@ static void TestP5() {
 #include "apex-test.h"  // TestApex ([Compat] ApexStandDown, docs/148 §7)
 #include "earlyout-test.h"  // TestEarlyOut ([RouteEarlyOut] probe, docs/142)
 #include "routephases-test.h"  // TestRouteJobPhases ([RouteJobPhases], docs/150 §7)
+#include "fgrender-test.h"     // TestForegroundRender ([Harness] ForegroundRender, docs/162 §7)
 #include "syncphases-test.h"   // TestSyncPhases ([RouteJobPhases] SyncPlans, docs/164)
 #include "hostcalls-test.h"    // TestHostCalls (HostSplit + DoorMemo, docs/159)
 #include "tailunlock-test.h"  // TestTailUnlock ([RouteAsync] TailUnlock, docs/150 §11)
@@ -11872,6 +11873,7 @@ int main() {
     TestEarlyOut();
     TestRouteJobPhases();
     TestSyncPhases();
+    TestForegroundRender();
     TestHostCalls();
     TestTailUnlock();
     TestCellMemoProbe();
