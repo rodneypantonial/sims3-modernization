@@ -20,6 +20,11 @@ namespace Ts3Fixes
     //     inventories, same repairs, no catalog-name lookups (Overwatch looks up a name per world object for its log),
     //     at most kMaxItemsPerSlice inventory items or 2 ms per tick (a big inventory continues in the next tick). It runs only when the player's Overwatch setting has
     //     the inventory cleanup on; the setting itself is never written.
+    // Switch "overwatchchain" (tuning kOverwatchChain, default off; only when "overwatchspread" is off, docs/145 §10): the
+    // same types in Overwatch's order inside the alarm's own task, one sim tick apart (Sleep(0) between types) instead of
+    // 10 sim-minutes, the inventory cleanup as our sliced pass, notices collected into one message as Overwatch does. The
+    // night's ~300 ms tick was every type up to the first stuck-check plan in one tick, not the plans (docs/145 §10).
+    // Counters: [244] chained alarms, [245] ticks yielded between types ([158]/[223]/[224] also count chained types).
     // Overwatch builds that spread the cleanups themselves carry OverwatchSpreadCore.MarkerField: then we patch nothing
     // and log "upstream spreading found". No Overwatch, or an OnTimer we do not recognise: logged, nothing patched.
     // Test switches: overwatchspreadverify (count what is left to repair before and after either path, one log line),
@@ -90,7 +95,64 @@ namespace Ts3Fixes
 
         static OverwatchSpreadCore.Mode OwMode()
         {
-            return OverwatchSpreadCore.Decide(ShortcutOn("overwatchspread"), sOwSpreadReady, sOwUpstream, ShortcutOn("overwatchspreadfakeupstream"));
+            return OverwatchSpreadCore.WithChain(OverwatchSpreadCore.Decide(ShortcutOn("overwatchspread"), sOwSpreadReady, sOwUpstream,
+                ShortcutOn("overwatchspreadfakeupstream")), ShortcutOn("overwatchchain"), sOwSpreadReady);
+        }
+
+        // Overwatch's notice batching (private statics sCollectNotices / sAlarmNotice, Common.Notify(string)): looked up
+        // once; missing = notices show one by one, as with overwatchspread.
+        static FieldInfo sOwCollect, sOwNotice;
+        static MethodInfo sOwNotify;
+        static bool sOwNoticeTried;
+
+        static bool OwCollectNotices(bool on)
+        {
+            if (!sOwNoticeTried)
+            {
+                sOwNoticeTried = true;
+                const BindingFlags st = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy;
+                sOwCollect = sOwType.GetField("sCollectNotices", st);
+                sOwNotice = sOwType.GetField("sAlarmNotice", st);
+                sOwNotify = sOwType.GetMethod("Notify", st, null, new Type[] { typeof(string) }, null);
+                if (sOwCollect == null || sOwCollect.FieldType != typeof(bool) || sOwNotice == null || sOwNotice.FieldType != typeof(string) || sOwNotify == null)
+                    sOwCollect = null;
+            }
+            if (sOwCollect == null) return false;
+            sOwCollect.SetValue(null, on);
+            return true;
+        }
+
+        // Chain: Overwatch's own option list and order, one type per sim tick in the calling task (it must be able to yield).
+        static void OwChain()
+        {
+            int[] c = PatchCounters();
+            c[244]++;
+            IList options = OwOptions();
+            bool collect = OwCollectNotices(true);
+            try
+            {
+                for (int i = 0; i < options.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        Simulator.Sleep(0);
+                        c[245]++;
+                        if (WorldGone()) { OwLog("chain stopped: world gone"); return; }
+                    }
+                    OwRunType(options[i], true);
+                }
+            }
+            finally
+            {
+                if (collect)
+                {
+                    OwCollectNotices(false);
+                    string text = sOwNotice.GetValue(null) as string;
+                    sOwNotice.SetValue(null, null);
+                    if (!string.IsNullOrEmpty(text) && !WorldGone())
+                        try { sOwNotify.Invoke(null, new object[] { text }); } catch (Exception) { }
+                }
+            }
         }
 
         static IList OwOptions() { return sOwFind.Invoke(null, null) as IList; }
@@ -351,7 +413,7 @@ namespace Ts3Fixes
             }
             if (sOwFind == null) return "option list not found";
             foreach (object option in OwOptions())
-                if (OwName(option) == type) { OwStartTask(option, mode == OverwatchSpreadCore.Mode.Ours); return mode + " " + type; }
+                if (OwName(option) == type) { OwStartTask(option, mode == OverwatchSpreadCore.Mode.Ours || mode == OverwatchSpreadCore.Mode.Chain); return mode + " " + type; }
             return "no Overwatch option " + type;
         }
 
@@ -364,6 +426,12 @@ namespace Ts3Fixes
                 {
                     try { OwSpread(OverwatchSpreadCore.kGapMinutes); return; }
                     catch (Exception e) { OwLog("spread failed, Overwatch's own path runs: " + e.Message); }
+                }
+                else if (mode == OverwatchSpreadCore.Mode.Chain)
+                {
+                    if (MayYield()) OwChain(); // the alarm's FunctionTask (RouteBackoff.cs MayYield)
+                    else Simulator.AddObject(new OneShotFunctionTask(OwChain));
+                    return;
                 }
                 else if (mode == OverwatchSpreadCore.Mode.Upstream)
                 {

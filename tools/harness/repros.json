@@ -13071,14 +13071,15 @@
   {
     "id": "bp-overwatch-ab-loop2",
     "bug": "NRaas Overwatch nightly alarm: one ~280-360 ms TaskObjects tick per sim night (freeze-measure 2026-10-22, OverwatchSpreadHook.OnTimer)",
-    "fix": "ts3fixes overwatchspread (default off). Loop form of bp-overwatch-ab-loop (docs/168 §6): the body (arm, fire) runs ABBA until 10 firings per arm (fixed before the run), then the profile window ends; maxMinutes caps it",
+    "fix": "ts3fixes overwatchchain (default off, docs/145 §10; arms flip it with overwatchspread held off, so 'off' = Overwatch's own one-tick path with overwatchstuck on). Loop form of bp-overwatch-ab-loop (docs/168 §6): the body (arm, fire) runs ABBA until 10 firings per arm (fixed before the run), then the profile window ends; maxMinutes caps it",
+    "expect": "no crash, no 'overwatchspread: ... failed' line; off arms: one TaskObjects run of 250-380 ms per firing (OverwatchSpreadNow task, fresh or from ResetSimTask's Sleep to the first IsPointInLotSafelyRoutable); on arms: owchain_alarms +1 and owchain_yields +21 per firing, one inventory pass line per firing, no Overwatch task run >= 50 ms except a single stuck-check plan or a Sim re-instantiated after ResetSimTask's own Sleep (each named by owspread_slow_types / overwatchspread_log when >= 50 ms)",
     "save": "Baseline-BP",
     "steps": [
       { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 2 }
     ],
     "loop": {
       "steps": [
-        { "cmd": "patches", "args": { "overwatchspread": "$on" }, "waitS": 1, "note": "arm" },
+        { "cmd": "patches", "args": { "overwatchspread": false, "overwatchchain": "$on" }, "waitS": 1, "note": "arm" },
         { "cmd": "reflect_call", "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire" }
       ],
       "arms": ["off", "on", "on", "off"],
@@ -13086,7 +13087,7 @@
       "maxMinutes": 20
     },
     "cleanup": [
-      { "cmd": "patches", "args": { "overwatchspread": false } }
+      { "cmd": "patches", "args": { "overwatchspread": false, "overwatchchain": false } }
     ]
   }
 ]
