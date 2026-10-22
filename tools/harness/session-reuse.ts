@@ -25,7 +25,7 @@ export type ReuseOpts = { maxJobs: number; simDelta: number; membersDelta: numbe
 // membersDelta: active household members; lotObjectsDelta: objects on the active household's lot; vasMB: commit growth since the
 // load; minLargestFreeMB: largest free address block (Error 12 margin); simHours: sim time since the load; stuck: stuck Sims a
 // window may leave; onFail: after a crash or failed window, auto = TS3_NIGHT=1 (night-run.ts) restart fresh, else stop the queue
-export const REUSE_DEFAULTS: ReuseOpts = { maxJobs: 4, simDelta: 8, membersDelta: 0, lotObjectsDelta: 5, vasMB: 300, minLargestFreeMB: 150, simHours: 48, stuck: 0, onFail: 'auto' };
+export const REUSE_DEFAULTS: ReuseOpts = { maxJobs: 4, simDelta: 8, membersDelta: 0, lotObjectsDelta: 5, vasMB: 300, minLargestFreeMB: 150, simHours: 1000, stuck: 0, onFail: 'auto' };
 export function parseReuse(v: unknown, at = 'reuseSession'): ReuseOpts | null {
   if (v === undefined || v === false) return null;
   if (v === true) return { ...REUSE_DEFAULTS };
@@ -263,7 +263,7 @@ if (process.argv[1] && import.meta.url === `file:///${process.argv[1].replace(/\
   assert.equal(with_({ lotObjects: 205 }).length, 0);
   assert.match(with_({ commitMB: 2701 }).join(), /commit \+301 MB/);
   assert.match(with_({ largestFreeMB: 149 }).join(), /largest free block 149/);
-  assert.match(with_({ simMinutes: 1000 + 48 * 60 + 1 }).join(), /sim time/);
+  assert.match(with_({ simMinutes: 1000 + 1000 * 60 + 1 }).join(), /sim time/);
   assert.match(with_({ sims: null }).join(), /snapshot incomplete \(sims\)/);
   assert.match(drift(base, cur, o, { windows: 4, stuck: 0 }).join(), /4 windows since load \(maxJobs 4\)/);
   assert.match(drift(base, cur, o, { windows: 1, stuck: 1 }).join(), /1 stuck Sims/);

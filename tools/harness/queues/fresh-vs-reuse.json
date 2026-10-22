@@ -1,9 +1,9 @@
 {
-  "note": "Session reuse validity: fresh, reused, reused, fresh (ABBA) on BP plain play, 10 min each",
+  "note": "Session reuse validity: fresh, reused, reused, fresh (ABBA) on BP plain play, 10 min each reuseSession on job N keeps the game for job N+1: fresh-1 (new load) -> reused-1 (window 2) -> reused-2 (window 3) -> fresh-2 (new load). 2026-10-23: the first run restarted reused-1 (flag missing on fresh-1) and the 48 h sim-time drift limit tripped after one 10-min window at speed 3 (94 sim-h); limit now 1000 h.",
   "jobs": [
     {
       "id": "bp-fvr-fresh-1",
-      "note": "fresh vs reused ABBA (docs/170 §2, I-170-14): same save/seed/settings, fresh game start; compare real-hitch rates, FPS, it/s across arms",
+      "note": "fresh vs reused ABBA (docs/170 \u00a72, I-170-14): same save/seed/settings, fresh game start; compare real-hitch rates, FPS, it/s across arms",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
       "minCounters": 99,
@@ -42,11 +42,12 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 45
+      "timeoutMin": 45,
+      "reuseSession": true
     },
     {
       "id": "bp-fvr-reused-1",
-      "note": "fresh vs reused ABBA (docs/170 §2, I-170-14): same save/seed/settings, reused game session; compare real-hitch rates, FPS, it/s across arms",
+      "note": "fresh vs reused ABBA (docs/170 \u00a72, I-170-14): same save/seed/settings, reused game session; compare real-hitch rates, FPS, it/s across arms",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
       "minCounters": 99,
@@ -90,7 +91,7 @@
     },
     {
       "id": "bp-fvr-reused-2",
-      "note": "fresh vs reused ABBA (docs/170 §2, I-170-14): same save/seed/settings, reused game session; compare real-hitch rates, FPS, it/s across arms",
+      "note": "fresh vs reused ABBA (docs/170 \u00a72, I-170-14): same save/seed/settings, reused game session; compare real-hitch rates, FPS, it/s across arms",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
       "minCounters": 99,
@@ -130,11 +131,11 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 45,
-      "reuseSession": true
+      "reuseSession": false
     },
     {
       "id": "bp-fvr-fresh-2",
-      "note": "fresh vs reused ABBA (docs/170 §2, I-170-14): same save/seed/settings, fresh game start; compare real-hitch rates, FPS, it/s across arms",
+      "note": "fresh vs reused ABBA (docs/170 \u00a72, I-170-14): same save/seed/settings, fresh game start; compare real-hitch rates, FPS, it/s across arms",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
       "minCounters": 99,
@@ -173,7 +174,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 45
+      "timeoutMin": 45,
+      "reuseSession": false
     }
   ]
 }
