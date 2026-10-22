@@ -1394,6 +1394,10 @@ rpc.exports = {
       // in tools/harness/route-phases-report.ts), self time in us (after v86)
       if (c.readS32() >= 87) f.push('rjpReady', 'rjpHooks', 'rjpSkipped', 'rjpDropped', ...n('rjpJobs', 3), ...n('rjpJobUs', 3),
         ...n('rjpN', 45, 15), ...n('rjpUs', 45, 15), ...n('rjpMaxUs', 15));
+      // v89 (docs/150 §11): [RouteAsync] TailUnlock; tuRefused_<i> 0 switch, 1 not a holding worker job, 2 waiter, 3 P5b open;
+      // tuTrip_<i> 0 +0x918 acquire, 1 gate, 2 routing site (must stay 0). Built after v87 without v88 (moves at v88's merge)
+      if (c.readS32() >= 89) f.push('tuMode', 'tuReady', 'tuWins', ...n('tuRefused', 4), 'tuReleasedUs', 'tuRetakeUs',
+        'tuRetakeMaxUs', ...n('tuTrip', 3));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

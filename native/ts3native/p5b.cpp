@@ -78,7 +78,7 @@ static int P5bAllowed(const void* lock) {
 
 // LockAcquireAsync's every call of the game's Lock_Acquire (tries, non-owner waits, the deadline's last try)
 static LONG P5bLock(void* lock, void* edx, const DWORD* d) {
-    if (!g_p5bOn || lock != g_rgLock) return g_lockOrig(lock, edx, d);
+    if (!(g_p5bOn || g_tuOn) || lock != g_rgLock) return g_lockOrig(lock, edx, d);  // TailUnlock lends with P5b's rules
     Ts3nCounters& k = ts3native_counters;
     if (const int adm = P5bAllowed(lock)) {
         const bool outer = P5bOwner(lock) != (LONG)GetCurrentThreadId();

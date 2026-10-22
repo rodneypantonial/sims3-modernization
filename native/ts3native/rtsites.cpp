@@ -138,6 +138,10 @@ static void P5cFlush();                       // p5c.cpp: parked references rele
 
 // 1 = skip the site's body and return to its caller (only the routing debug frame, a plain `ret` function)
 static int __cdecl RtEnter(int i, DWORD* slot) {
+    // TailUnlock: passes 16-19 reach the lot index (World_GetHeightAt -> 0xC688A0 -> 0xC68680, WM+0x228); nothing else here
+    if (t_tuOpen && kRtSites[i].kind != RT_LOTGRID && kRtSites[i].kind != RT_IDXREBUILD && kRtSites[i].kind != RT_QREAD &&
+        kRtSites[i].kind != RT_QLEAF)
+        TuTrip(2);
     if (g_rtVf[i]) VfEnter(g_rtVf[i] - 1, slot);
     Ts3nCounters& k = ts3native_counters;
     if (!k.rtReady) return 0;
