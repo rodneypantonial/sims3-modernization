@@ -1428,6 +1428,13 @@ rpc.exports = {
       if (c.readS32() >= 95) f.push('rtoReady', 'rtoMode', 'rtoShadow', 'rtoCalls', 'rtoTaken', 'rtoNoRoute', 'rtoWaitAvoided',
         'rtoSlot', ...n('rtoFb', 12), 'rtoUs', 'rtoMaxUs', ...n('rtoCode', 9), 'rtoShadowRuns', 'rtoShadowMismatch',
         'rtoShadowQueryMismatch', 'rtoShadowOrder', 'rtoShadowFb', 'rtoSimWriteInRo', 'rtoNested');
+      // v96 (docs/159, hostcalls.cpp): [RouteJobPhases] HostSplit=1 and [RouteAsync] DoorMemo at +0x4088; hcN_<s> / hcQueueUs_<s>
+      // sites 0 pump +0x918, 1 pump other lock, 2 READY poll, 3 WaitAsyncDone, 4 WaitJobDone, 5 RunPlan; dmFb_<i> 0 not the worker
+      // in a job, 1 nested in a managed call, 2 table full, 3 clone run. hcDoorRepeatDiff and dmMismatch must stay 0
+      if (c.readS32() >= 96) f.push('hcReady', 'dmMode', ...n('hcN', 6), ...n('hcQueueUs', 6), 'hcQueueMaxUs', 'hcServeUs',
+        'hcServeMaxUs', 'hcReturnUs', 'hcNestedUs', 'hcQueueSleepUs', 'hcSleepN', 'hcOtherCalls', 'hcDoorQ', 'hcDoorRepeatJob',
+        'hcDoorRepeatJobWaitUs', 'hcDoorRepeatDiff', 'hcDoorRepeatXJob', 'hcDoorRepeatXJobDiff', 'hcDoorFull', 'hcDoorWaitUs',
+        'dmHits', 'dmMisses', ...n('dmFb', 4), 'dmShadow', 'dmMismatch');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
