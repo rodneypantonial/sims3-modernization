@@ -3,14 +3,14 @@
 static void TestRouteJobPhases() {
     static_assert(offsetof(Ts3nCounters, rjpReady) == 0x36AC && offsetof(Ts3nCounters, rjpJobs) == 0x36BC &&
                   offsetof(Ts3nCounters, rjpN) == 0x36D4 && offsetof(Ts3nCounters, rjpUs) == 0x3788 &&
-                  offsetof(Ts3nCounters, rjpMaxUs) == 0x383C && sizeof(Ts3nCounters) == 3647 * 4,
+                  offsetof(Ts3nCounters, rjpMaxUs) == 0x383C && sizeof(Ts3nCounters) == 4091 * 4,
                   "counters v87 layout after v86 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, raAllocN) == 0x39C8 && offsetof(Ts3nCounters, raJobHist) == 0x39D4 &&
                   offsetof(Ts3nCounters, raSizeLog2) == 0x39F4 && offsetof(Ts3nCounters, raInsCap) == 0x3A34 &&
                   offsetof(Ts3nCounters, raInsUs) == 0x3A74 && offsetof(Ts3nCounters, raSite) == 0x3AB4 &&
                   offsetof(Ts3nCounters, raParent) == 0x3BB4 && offsetof(Ts3nCounters, raN) == 0x3CB4 &&
                   offsetof(Ts3nCounters, raUs) == 0x3DB4 && offsetof(Ts3nCounters, raBytes) == 0x3EB4,
-                  "counters v92 layout after v89 (docs/registry.md)");
+                  "counters v92 layout after v91 (docs/registry.md)");
     memset(&ts3native_counters.raAllocN, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, raAllocN));
     static_assert(sizeof(kRjpStubs) / sizeof(kRjpStubs[0]) == RJS_N && sizeof(kRjpSites) / sizeof(kRjpSites[0]) == RJS_N, "a stub per site");
     Ts3nCounters& k = ts3native_counters;

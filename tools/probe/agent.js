@@ -1405,19 +1405,19 @@ rpc.exports = {
         'cmHitCellUs', 'cmHitCellN', 'cmMaxRepeats', ...n('cmHist', 8), 'cmFull');
       // v90 (docs/150 §13): [RouteAsync] ReplanDedupe; arrays [0] Replan, [1] ReplanFromPosition; rdRepN/rdRepUs_<w>_<c>: w band
       // <=250/500/1000 ms, c 0 failure same answer, 1 success same answer, 2 other answer; rdInval_<i> 0 route state, 1 footprints
-      // (BlockedByPeople), 2 routing writes, 3 other; rdWould*_<i> 0 nothing changed, 1 footprints only. Built after v89 without v88
+      // (BlockedByPeople), 2 routing writes, 3 other; rdWould*_<i> 0 nothing changed, 1 footprints only. At 0x38FC after v88 (2026-10-22 merge; branch-only v90 asis had it at 0x38AC)
       if (c.readS32() >= 90) f.push('rdMode', 'rdReady', ...n('rdCalls', 2), ...n('rdUs', 2), 'rdNoKey', ...n('rdFails', 2),
         ...n('rdRepN', 9, 3), ...n('rdRepUs', 9, 3), ...n('rdInval', 4), ...n('rdWould', 2), ...n('rdWouldSame', 2), ...n('rdWouldDiff', 2),
         'rdServed', 'rdServedUs');
-      // v91 [Gate0RO] (docs/152 §G1; built right after v89 without v88 and v90: moves after v90 at its merge)
+      // v91 [Gate0RO] (docs/152 §G1; at 0x3998 after v90 since the 2026-10-22 merge)
       if (c.readS32() >= 91) f.push('g0Mode', 'g0Shadow', 'g0Ready', 'g0Calls', 'g0Served', ...n('g0Fb', 4), 'g0Checks', 'g0Mismatch',
         'g0Other');
       // v92 (docs/150 §14): allocator call sites on the route worker ([RouteJobPhases] on); rows raSite_<i>/raParent_<i>/raN_<i>/
-      // raUs_<i> (100 ns units)/raBytes_<i>; report tools/harness/route-phases-report.ts. Built after v89 without v88, v90, v91
+      // raUs_<i> (100 ns units)/raBytes_<i>; report tools/harness/route-phases-report.ts. At 0x39C8 after v91 (2026-10-22 merge)
       if (c.readS32() >= 92) f.push('raAllocN', 'raFreeN', 'raFull', ...n('raJobHist', 8), ...n('raSizeLog2', 16), ...n('raInsCap', 16),
         ...n('raInsUs', 16), ...n('raSite', 64), ...n('raParent', 64), ...n('raN', 64), ...n('raUs', 64), ...n('raBytes', 64));
       // v94 (docs/89 §12): design U phase 2; fp2*_<kind> 0 FromTool 0x8334A0, 1 UpdateObjectLot 0x82D280; fp2ApplyInJob and
-      // fp2FullPass must stay 0. Built after v89 without v88 and v90-v93 (moves at their merges)
+      // fp2FullPass must stay 0. At 0x3FB4 after v92 (2026-10-22 merge; no v93); combined builds report version 94
       if (c.readS32() >= 94) f.push('fp2Mode', 'fp2Ready', ...n('fp2Deferred', 2), ...n('fp2Applied', 2), ...n('fp2Dropped', 2),
         'fp2Dup', 'fp2Pass', 'fp2Forced', 'fp2FullPass', 'fp2AgeMaxMs', 'fp2ApplyInJob');
     }

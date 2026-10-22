@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3647 int32 (v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4091 int32 (v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 94, no v93; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1426,7 +1426,7 @@ struct Ts3nCounters {
     LONG cmMaxRepeats;               // +0x38D4, most repeats in one plan
     LONG cmHist[8];                  // +0x38D8, plans by repeats: 0, 1, 2-3, 4-7, 8-15, 16-31, 32-63, 64+
     LONG cmFull;                     // +0x38F8, legs past the 256-key list of a plan (not learned)
-    // v90 (docs/150 §13, replandedupe.cpp; built at 0x38FC right after v89, moves after v88 at its merge): [RouteAsync]
+    // v90 (docs/150 §13, replandedupe.cpp; built at 0x38AC right after v89, moved after v88 to 0x38FC at the merge): [RouteAsync]
     // ReplanDedupe, repeated Replan / ReplanFromPosition calls ([0] Replan, [1] ReplanFromPosition) and the failed-repeat cut
     LONG rdMode;                     // +0x38FC, switch (--ab replandedupe): 1 = serve a failed repeat within 500 ms, 0 = observe
     LONG rdReady;                    // +0x3900, bit 0 Replan, 1 ReplanFromPosition covered, 2 world version seen, 3 own detour
@@ -1446,7 +1446,7 @@ struct Ts3nCounters {
     LONG rdWouldDiff[2];             // +0x3988, of those: another answer (must stay 0 for [0])
     LONG rdServed;                   // +0x3990, failed repeats answered from the cache (rdMode 1)
     LONG rdServedUs;                 // +0x3994, the cached plans' time (the time a served call would have planned, estimate)
-    // v91 (docs/152 §G1, gate0ro.cpp; built at 0x3998 right after v89 without v88 and v90, moves after v90 at its merge):
+    // v91 (docs/152 §G1, gate0ro.cpp; built at 0x38AC right after v89, moved after v90 to 0x3998 at the merge):
     // [Gate0RO], gate-0 G-a hits under QL shared while a job runs
     LONG g0Mode;                     // +0x3998, switch (--ab gate0ro): 1 = answer G-a hits without the +0x918 wait
     LONG g0Shadow;                   // +0x399C, switch (--ab gate0shadow): 1 = predict and compare G-a hits with no job running
@@ -1458,7 +1458,7 @@ struct Ts3nCounters {
     LONG g0Checks;                   // +0x39BC, predicted entries compared with GetOrInsert's return (served + shadow)
     LONG g0Mismatch;                 // +0x39C0, differences (an insert ran): must stay 0
     LONG g0Other;                    // +0x39C4, gate-0 entries from other second frames (G-b, script ICs), job running, mode on
-    // v92 (docs/150 §14, routephases.cpp; built at 0x39C8 right after v89 without v88/v90/v91, moves at their merges):
+    // v92 (docs/150 §14, routephases.cpp; built at 0x38AC right after v89, moved after v91 to 0x39C8 at the merge):
     // allocator call sites on the route worker inside a job, recorded with [RouteJobPhases] on (observe only)
     LONG raAllocN;                   // +0x39C8, EA_AllocTagged 0x4E3F90 calls timed on the worker inside a job
     LONG raFreeN;                    // +0x39CC, EA_Free 0x4E3F70 calls timed there
@@ -1474,7 +1474,7 @@ struct Ts3nCounters {
     LONG raN[64];                    // +0x3CB4, calls per row
     LONG raUs[64];                   // +0x3DB4, allocator self time per row (us)
     LONG raBytes[64];                // +0x3EB4, bytes requested per row (allocs only)
-    // v94 (docs/89 §12, discourage.cpp; built at 0x3FB4 right after v89 without v88 and v90-v93, moves at their merges): design U
+    // v94 (docs/89 §12, discourage.cpp; built at 0x38AC right after v89, moved after v92 to 0x3FB4 at the merge; no v93): design U
     // phase 2, [Discourage] DeferFootprint2; [kind] 0 = ObjectFootprintFromTool 0x8334A0, 1 = UpdateObjectLot 0x82D280
     LONG fp2Mode;                    // +0x3FB4, switch (--ab deferfootprint2): 1 = defer while a job runs (order rule in any mode)
     LONG fp2Ready;                   // +0x3FB8, 1 = both detours and the two flush call sites installed
