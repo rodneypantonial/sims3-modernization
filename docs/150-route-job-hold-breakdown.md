@@ -126,7 +126,6 @@ Hook sites must pass `tools/hook-sites.ts --check` (S3SS/S3PP).
 
 **Job** (`tools/harness/queues/route-hold-split.json`, not written): BP route-bits 5 min + BP play 5 min, day machine OK (ratios and shares, not absolute timing), release config, then once with A10 RFP on. Pass: phases + host + outside sum to 90-110% of `asyncUs`; no crash; report the §2 table per kind from the worker, the long-job phase split, and the replan repeat rate. That closes I-218-5 and decides chunk 1 vs 3 first.
 
-<<<<<<< HEAD
 ## 8. Chunk 1 follow-up: can the cell A\* answer be cached? (2026-10-22, static, nothing built)
 
 Static only (capstone over the Steam 1.67 exe plus docs/98, docs/23 §18.1, docs/89). Ledger §230. Outcome: **no cache was built.** A safe cross-plan leg cache cannot be proven from what we know today, and its likely hit rate is low. "Node-table reuse" saves nothing because the nodes already come from a pool. What remains is a within-plan leg memo (design M below), and it needs a counter-only job to measure its hit rate before anyone builds it.
@@ -160,7 +159,6 @@ A variant, M2: memo the neighbour list of `0x66B9C0` on the cell object across t
 
 1. **Counter-only probe.** Hash the M keys per plan and count would-hit legs and the cell A\* time they cost (`jbPhaseUs` for `0x61E500`, §6). One 10-min day job (counts and shares, so a noisy machine is fine). About 1-2 h to build.
 2. Build M behind `[CellAStarCache] Enabled=0 Shadow=1` only if the would-hit cell A\* time is at least ~5 ms/s of hold. Selftest: inroom-test already calls `InRoomPlan` on constructed trees, so add hit = identical nodes, a portal-refresh write invalidates, and a Q reset clears. Then steerro-test seeds 1-3 x 3000, which runs `InRoomPlan` through the live and clone P (docs/98 §15). About 2-4 h, plus 1 day job and 2 clean nights (BP and IP pairs).
-=======
 ## 9. Chunk 3 check: can the post pass `0x64E380` leave the `+0x918` hold? (2026-10-22, static, no build)
 
 Question (§4 chunk 3): does the 19-pass node post pass read only the job's own path plus data the sim cannot change under us, so the worker could release `+0x918` before it (`[RouteAsync] PostOutside=1`), or lend the lock to the sim's read-only takers during it (P5b-style)?
@@ -192,4 +190,3 @@ Method: `tools/route-job-callees.py --root 0x64E380 --depth 5` (300 functions; d
   Effort once these are closed: ~2-4 h build + selftest, then the steerro seeds and a day verify job; counters would take v89 (v87/v88 pending from parallel agents).
 
 Ledger: §231 (I-150-9-1 to I-150-9-4).
->>>>>>> worktree-agent-ac979512539868ec8
