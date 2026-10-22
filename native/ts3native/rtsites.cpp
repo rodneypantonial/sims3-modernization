@@ -258,8 +258,12 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
         if (!RgPush(t, slot, 1, RG_REL_BUSY | RG_REL_OFFSIM)) { InterlockedDecrement(&k.rtBusy); InterlockedDecrement(&g_rgOffSimOpen); }
         RtWaitJob(&k.vfRtDrainWaitUs, 0x02000000 | s.kind);
     }
-    // P5c: parked references go at these entries when no job runs (a destroy, a save, travel / quit, world init / teardown)
-    if (!worker && (s.kind == RT_DESTROY || s.kind == RT_SAVE || s.kind == RT_CLOSING || s.kind == RT_TEARDOWN)) P5cFlush();
+    // P5c: parked references go at these entries when no job runs (a save, travel / quit, world init / teardown). A destroy
+    // entry releases them only while the world closes (DestroyAll, shutdown): DestroyById has native callers that sit
+    // mid-update (locomotion 0x84CE30 and its follow family); a parked object's destructor run there can free what that
+    // caller still holds (crash I, docs/67 §11, 0.36.19: inferred cause; p5c.cpp's released ring tells it apart)
+    if (!worker && ((s.kind == RT_DESTROY && k.rtClosing) || s.kind == RT_SAVE || s.kind == RT_CLOSING || s.kind == RT_TEARDOWN))
+        P5cFlush();
     if (note) RgNoteAs(32 + i, s.name, s.addr, note, VfRealRet(slot), (LONG)tid);
     return 0;
 }

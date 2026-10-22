@@ -3111,3 +3111,18 @@ Same columns as §3. Sources: clean A/B summaries of the 0.36.15 every-part runs
 | I-215-2 | 143 §8.14 | The route follower found by id (`0x939560` on route `+0x40/+0x44`) is the same object pointer as the steering agent's owner `[agent+4]` | v83 split | `unseen-diag-ab.json` | class 0 > 0 in on slices | class 0 = 0 with `utSkipped` > 0 = refuted | **inferred** |
 | I-215-3 | 143 §8.14 | H1: deferred `+0x60` / `+0x64` notices make throttled Sims replan from worse spots (costlier Replan / ReplanFromPosition) | v83 split | `unseen-diag-ab.json` | extra replan time in class 0, last part list / avoidance with short age, `utDefer` a large share of skips | extra in class 1, or class 0 cost = class 1 | **inferred** |
 | I-215-4 | 143 §8.14 | H2 (cars), H3 (rate step pacing), H4 (stale footprints for other Sims' plans) as alternative causes | v83 split + per-part pairs | `unseen-diag-ab.json`, per-part BP pairs | H2/H4: extra in class 1; H3: class 0 with rate last | §8.14 table | **inferred** |
+
+
+## 216. Additions 2026-10-22 (docs/67 §11: crash I at `0x84EAC3` with `[Discourage] DestroyPark` on; fix + release ring in ts3native 0.36.19)
+
+Same columns as §3. Sources: EA report `xcpt LAPTOP-M15 26-10-22 09.11.05.txt`, `probe-out/queue/clean-night-routing-extra-2026-10-22-bp-destroypark-*`, ab-native rows, capstone on the Steam exe copy, `p5c.cpp` / `rtsites.cpp` 0.36.14. No game run.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-216-1 | 67 §11.1 | The crash ran in an ON slice (431 s, slice 4 of the off-first order) with the graveyard emptied by the OFF slice before; no ON-to-OFF switch effect | job log + ab-native rows | - | - | - | **verified** (logs) |
+| I-216-2 | 67 §11.1 | `0x84EAC3` calls `[element+0x1C]`'s vtable `+0x10`; the handler pointer is held raw by a refcounted element of the follower's event list `+0x1C`, and the handler's vtable word was 0 | disassembly + registers | - | - | - | **verified** (static) |
+| I-216-3 | 67 §11.1 | The agent step moves the follower's event list out to `agent+0x68` (`0x84E900`) before the follow step `0x84D7E0` and back in `0x84EA00` | disassembly | - | - | - | **verified** (static) |
+| I-216-4 | 67 §11.2 | 0.36.14 released parked references at every no-job `DestroyById` entry, including native callers mid-update (`0x84CE30` and its follow family) | code + call sites | - | - | - | **verified** (code) |
+| I-216-5 | 67 §11.3 | B: a nested flush at a native `DestroyById` entry freed the handler (or its owner) while the element was out of the follower's list | 0.36.19 ring on a crash; or a probe on the element constructor naming the handler class | `destroypark-fix-verify.json` | no `0x84EAC3` in 2 clean runs with the fix | a recurrence with a ring hit at a poll site = A, not B | **inferred** |
+| I-216-6 | 67 §11.3 | A: the zombie window (owner notified, destructor deferred up to 170 ms) lets a subsystem create a new raw reference that the deferred destructor does not clean up | 0.36.19 ring on a crash | `destroypark-fix-verify.json` | a recurrence whose fault register hits an object released at a poll site | no recurrence over 2 clean runs + the IP twin = A unlikely at this rate | **inferred** |
+| I-216-7 | 67 §11.4 | Releasing only at START / READY / CANCEL polls, save, closing and teardown keeps the graveyard short (ages < 100 ms) | ab-native `p5cAgeMaxUs`, `p5cPendMax` | `destroypark-fix-verify.json` | `p5cAgeMaxUs` < 100,000, `p5cFlushed` within 512 of `p5cParked` | kept waits from a full graveyard (`p5cKeptWait_1` > 0) = polls too sparse | **inferred** |

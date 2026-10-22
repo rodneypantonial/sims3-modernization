@@ -4358,7 +4358,7 @@ static void TestDestroyPark() {
     destroy(0x101);
     GDestroy(1);
     assert(g_async.state == A_RUNNING && k.vfRtDestroyWaitUs == 0 && k.dpParked == 2 && g_p5cGyN == 2);
-    assert(k.p5cParked == parked0 + 2 && k.p5cFlushRefused == refused0 + 2);  // the stub's own flush refused in the job
+    assert(k.p5cParked == parked0 + 2 && k.p5cFlushRefused == refused0);  // 0.36.19: no flush at a destroy entry (crash I)
     assert(GCount(0) == 1 && GCount(1) == 2 && g_gFreeN == 0);
     assert(*(DWORD*)(jobA + 0x18) == 0xC0FFEE00 && *(DWORD*)(jobB + 0x18) == 0xC0FFEE01);  // H-b: no read of a freed block
     GDrop(1);  // the job's release of B is not the last one (H-c: no destructor on the worker)
@@ -4381,7 +4381,10 @@ static void TestDestroyPark() {
     assert(g_p5cGyN == 0 && k.p5cFlushed == flushed0 + 2 && g_gFreeN == 2 && memcmp(g_gFreeLog, "AB", 2) == 0);
     assert(g_gFreeTid == me && GCount(0) == 0 && GCount(1) == 0 && GCanary(0) == 0xDDDDDDDD && g_rgOffSimOpen == 0);
 
-    // 2. release order over three objects; a no-job destroy entry flushes them first (the stub's end), then runs as today
+    // 2. release order over three objects. Crash I (docs/67 §11, 0.36.19): a no-job destroy entry no longer releases them
+    //    (DestroyById's native callers sit mid-update, e.g. locomotion 0x84CE30 with the follower's event list swapped out
+    //    at 0x84E900; a parked object's destructor run there can free what that caller holds); the next START / READY poll
+    //    does, oldest first, and the released ring names the flush when a fault register points into a released object
     for (int i = 0; i < kGObjs; i++) GNew(i);
     g_gFreeN = 0;
     g_async.state = A_RUNNING;
@@ -4391,10 +4394,30 @@ static void TestDestroyPark() {
     assert(k.dpParked == 5 && k.p5cPendMax >= 3 && g_gFreeN == 0 && k.vfRtDestroyWaitUs == 0);
     g_async.state = A_IDLE;
     const int rel0 = g_gRelCalls;
-    destroy(0x105);
-    assert(g_p5cGyN == 0 && g_gRelCalls - rel0 == 3 && memcmp(g_gFreeLog, "ECD", 3) == 0 && k.dpParked == 5);
+    destroy(0x105);  // the job ended; a native caller's destroy (the 0x84CE30 loop): nothing parked is released here
+    assert(g_p5cGyN == 3 && g_gRelCalls == rel0 && g_gFreeN == 0 && GCanary(2) == 0xC0FFEE02 && k.dpParked == 5);
     GDestroy(5);
-    assert(g_gFreeN == 4 && g_gFreeLog[3] == 'F');
+    assert(g_gFreeN == 1 && g_gFreeLog[0] == 'F');
+    const LONG relN0 = g_p5cRelN;
+    P5cFlush();  // the START / READY poll (GetOptionHook, a yielding script task)
+    assert(g_p5cGyN == 0 && g_gRelCalls - rel0 == 3 && memcmp(g_gFreeLog + 1, "ECD", 3) == 0 && g_p5cRelN == relN0 + 3);
+    {
+        CONTEXT c = {};
+        c.Ecx = (DWORD)(uintptr_t)(g_gObj[2] + 0x18);  // a fault on C's freed block (the canary word)
+        c.Eax = 0x10;
+        assert(P5cRelMatch(&c) == (DWORD)(uintptr_t)g_gObj[2]);  // C, the nearest released object below ecx
+        c.Ecx = (DWORD)(uintptr_t)&c;  // not one of ours
+        assert(P5cRelMatch(&c) == 0);
+    }
+    // ... while the world closes (DestroyAll, shutdown destroys after RT_CLOSING) a destroy entry still releases
+    g_async.state = A_RUNNING;
+    GNew(4);
+    destroy(0x104); GDestroy(4);
+    g_async.state = A_IDLE;
+    k.rtClosing = 1;
+    destroy(0x105);  // 0x105 is out of the hash: the stub's own work, then the flush
+    k.rtClosing = 0;
+    assert(g_p5cGyN == 0 && g_gFreeN == 5 && g_gFreeLog[4] == 'E');
 
     // 3. kept-wait rules (P5cPark false: RT_DESTROY then waits for the job as today)
     g_async.state = A_RUNNING;
@@ -4421,7 +4444,7 @@ static void TestDestroyPark() {
     assert(P5cPark(0x106, 0) && g_p5cGyN == 1 && GCount(6) == 2);
     g_discCount = 0;
     assert(!P5cPark(0x1FF, 0) && k.p5cKeptWait[3] == kw0[3] + 1);  // not in the hash: waits as today
-    assert(k.dpKeptWait == 4 && k.dpParked == 6);
+    assert(k.dpKeptWait == 4 && k.dpParked == 7);
 
     // 4. many parks: the graveyard fills to its cap (one object parked 511 more times), then a destroy keeps the wait
     for (int n = 1; n < kP5cGrave; n++) assert(P5cPark(0x107, 0));
@@ -4430,7 +4453,7 @@ static void TestDestroyPark() {
     g_async.state = A_IDLE;
     const int rel1 = g_gRelCalls;
     P5cFlush();
-    assert(g_p5cGyN == 0 && GCount(6) == 1 && GCount(7) == 1 && g_gRelCalls - rel1 == kP5cGrave && g_gFreeN == 4);
+    assert(g_p5cGyN == 0 && GCount(6) == 1 && GCount(7) == 1 && g_gRelCalls - rel1 == kP5cGrave && g_gFreeN == 5);
 
     // 5. T-G1: a parked object whose count is already 0 is counted and not released again
     g_async.state = A_RUNNING;
