@@ -18,7 +18,8 @@ export function parseRequire(s: string): { name: string; op: string; value: numb
 export function checkRequire(s: string, answer: Record<string, unknown> | null | undefined): string[] {
   const fails: string[] = [];
   for (const { name, op, value } of parseRequire(s)) {
-    const v = answer?.[name];
+    // agent.js flattens counter arrays as name_i; rules may write name.i (repro-check-route sypPlans.1 read "missing", 2026-10-22)
+    const v = answer?.[name] ?? answer?.[name.replace(/\.(\d+)$/, '_$1')];
     if (typeof v !== 'number') { fails.push(`${name} missing`); continue; }
     const ok = op === '>=' ? v >= value : op === '<=' ? v <= value : op === '==' ? v === value : op === '>' ? v > value : v < value;
     if (!ok) fails.push(`${name}=${v} (want ${op}${value})`);
