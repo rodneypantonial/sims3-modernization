@@ -3,7 +3,7 @@
 //
 // Where: IC_Route_Replan 0x765490 and IC_Route_ReplanFromPosition 0x765550, around the whole IC. With [RouteAsync] Kinds
 // hooking a kind, A10's CallIc runs RdRun on whichever thread runs the IC (the worker inside a job, the sim on a sync
-// fallback); else this file's own prologue detour does (sim thread; [UnseenThrottle]'s v83 replan split then stays 0).
+// fallback); else this file's own prologue detour does (sim thread; [UnseenThrottle]'s v83 replan split chains behind it since the 2026-10-22 merge, unseen.cpp, and counts planned calls only).
 // Observe (every call, both modes): a repeat = same follower (route+0x40/+0x44), same IC, same goal (the destination set's
 // destinations, first 0x40 bytes each, and its words +0x20..+0x40) and a start within 10 cm (ReplanFromPosition: its point;
 // Replan: the follower position as Route_StartPointsFromPosition reads it, 0x75D920 -> 0x752480), counted by the time since

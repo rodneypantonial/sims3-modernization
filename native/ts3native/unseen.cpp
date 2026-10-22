@@ -965,10 +965,16 @@ static void ApplyUnseenThrottle(const wchar_t* ini) {
     // ([RouteAsync] Kinds, [ProbeP10], both installed earlier) is left to it and its split stays 0
     for (int i = 0; i < 2; i++) {
         const int ic = i ? 3 : 1;
-        void* t = InstallDetour(kP10Name[ic], kP10Ic[ic], kP10Pro[ic], sizeof(kP10Pro[ic]), i ? (void*)UtRpPosHook : (void*)UtRpHook);
+        void* const hook = i ? (void*)UtRpPosHook : (void*)UtRpHook;
+        void* t = InstallDetour(kP10Name[ic], kP10Ic[ic], kP10Pro[ic], sizeof(kP10Pro[ic]), hook);
+        // [RouteAsync] ReplanDedupe's own detour (A10 off) owns the prologue: chain behind it, so the split counts the calls
+        // that planned (served repeats never reach it); the trampoline is published before the swap
+        const bool chained = !t && g_rdOrig[ic];
+        if (chained) t = g_rdOrig[ic];
         if (!t) continue;
         if (i) g_utRpPosOrig = (UtRpPosFn)t;
         else g_utRpOrig = (UtRpFn)t;
+        if (chained) InterlockedExchangePointer(&g_rdOrig[ic], hook), Log("OK   unseen throttle diagnostics: IC %d chained behind replan dedupe", ic);
         k.utDgReady |= 1 << i;
     }
     Log("unseen throttle diagnostics: replan split ready 0x%lX (bit 0 Replan, 1 ReplanFromPosition), deferred notices, skip ages",
