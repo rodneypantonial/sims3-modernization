@@ -9,6 +9,8 @@
 // (on, not counted), then off,on,on,off repeating (ABBA; --ab-on-first: on,off,off,on); use minutes = slice x (1 + multiple of 4). Slice boundaries go to <tag>-ab.json and profile-compare.mjs splits the per-second rows into <tag>:on and <tag>:off.
 // The samplers are skipped in this mode (they would mix both sides); hitches, iterations, routes, GC and stuck Sims remain.
 // --fixes-off a,b,c: switch those ts3fixes patches (--ab names, e.g. gohome,rabbithole,visit) OFF for the whole run while paused, log `fixes off: ... (verified)` after reading them back; previous state restored at the end and on a crash.
+// --frame-lead '{"service":"World/Service","ms":50,"min":20,"lotAdds":20}': frames > ms led by that main-slot service (and
+// [LotStream] lot adds) counted at the end by frame-lead.ts, repro windows included: FAIL verdict below min (docs/169).
 // --fixes-require 'name>=1,name<5000': ts3fixes counter rules (agent `patches` names, tools/harness/fixes-require.ts) checked at the end:
 //   `PASS: fixes counters ...` or `FAIL: fixes counters: ...` (exit 1). With --ab the patches counters are also snapshot at every
 //   switch into <tag>-ab-fixes.jsonl (the last line adds the spread / unseen logs).
@@ -64,13 +66,14 @@ import { classify } from './shadow-compare-report.ts';
 import { parseArgs } from 'node:util';
 import { checkRequire, numericFields, parseRequire } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
+import { checkTag, parseRule } from './frame-lead.ts';
 import { reproSave } from './repro-save.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'hitch-tasks': { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 const profOpts = values['prof-opts'] ? JSON.parse(values['prof-opts']) : {}; // fail before the game is touched on bad JSON
 if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
@@ -123,6 +126,7 @@ if (env) console.log(`${stamp()} test_env: ${JSON.stringify(env.result)}`);
 if (values['fixes-require']) parseRequire(values['fixes-require']); // a bad rule fails before the run
 const hitchTasks: string[] = values['hitch-tasks'] ? JSON.parse(values['hitch-tasks']) : [];
 parseHitchTasks(hitchTasks);
+if (values['frame-lead']) parseRule(values['frame-lead']);
 const fixesOff = values['fixes-off'] ? values['fixes-off'].split(',') : [];
 const fixesOn = values['fixes-on'] ? values['fixes-on'].split(',') : [];
 if ([...fixesOff, ...fixesOn].some(n => !/^[a-z0-9]+$/.test(n))) throw new Error('--fixes-off / --fixes-on must be comma-separated switch names');
@@ -448,6 +452,11 @@ if (values['fixes-require']) {
   const fails = checkRequire(values['fixes-require'], (await ag('patches')).result);
   console.log(`${stamp()} ${fails.length ? `FAIL: fixes counters: ${fails.join('; ')}` : `PASS: fixes counters ${values['fixes-require']}`}`);
   if (fails.length) process.exitCode = 1;
+}
+if (values['frame-lead']) { // main-thread repro pass rule (frame-lead.ts, docs/169): frames led by the target service, lot adds
+  const r = checkTag(OUT, values.tag!, parseRule(values['frame-lead']));
+  console.log(`${stamp()} ${r.fails.length ? `FAIL: frame lead: ${r.fails.join('; ')}` : `PASS: frame lead: ${r.line}`}`);
+  if (r.fails.length) process.exitCode = 1;
 }
 if (hitchTasks.length) {
   let hl: any[] = [];

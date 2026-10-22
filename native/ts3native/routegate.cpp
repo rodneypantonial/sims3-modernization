@@ -139,7 +139,6 @@ static volatile LONG g_rgNoted;
 static DWORD g_rgCallers[48];    // distinct (site << 24 | return address & 0xFFFFFF) of counted entries, logged once each
 
 static LONG __fastcall LockReleaseHook(void* lock, void* edx) {
-    if (g_hoOn) HoRelease(lock);  // [HitchAttr] Holders: the outermost release clears this thread's acquire site
     // docs/165 F1: every check below needs +0x918 or the job's lock; any other lock ends in the original unchanged
     if (lock != g_rgLock && lock != g_async.lock) return g_rgRelOrig(lock, edx);
     if (t_snapRun) return g_rgRelOrig(lock, edx);  // P4 clone run: pass through (§12.4.3)
