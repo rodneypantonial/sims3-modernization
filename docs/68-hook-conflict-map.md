@@ -88,6 +88,23 @@ MinHook (imports `SuspendThread`, `Get/SetThreadContext`, Toolhelp thread walk) 
 | TS3Patch (Smooth Patch, LazyDuchess) | `0x4E1320` imm (`mov ecx,<ms>; nop` over the `SleepEx` wrapper, first match of `8B 44 24 04 8B 08 6A 01 51 FF`; the pattern bytes are in the `.asi` at file offset `0xA414`) | `IDirect3DDevice9::Present` (vtable index 17) through a dummy device (`Direct3DCreate9` string, `RegisterClassExA`/`CreateWindowExA`), MinHook-style thread freeze (`SuspendThread`, `Get/SetThreadContext`); `EnumWindows` + `CreateThread` suggest it hooks from a thread once the game window exists | [verified scan; timing inferred] |
 | D3DShaderReplacer (LazyDuchess) | **none found**: no code-range immediates that fit, no byte pattern that matches `TS3W.exe` or the system `d3d9.dll`; its two long `x` runs are a jump-index table, not masks | It **suspends threads and patches code**, but in `d3d9.dll`: dummy window + `Direct3DCreate9` to read the device vtable, then inline hooks with MinHook's freeze (`CreateToolhelp32Snapshot`, `SuspendThread`, `Get/SetThreadContext`, `FlushInstructionCache`). The hooked methods are most likely `CreateVertexShader`/`CreatePixelShader` (it loads replacement shaders with `D3DXAssembleShaderFromFileW`/`D3DCompile`) [inferred]. Under DXVK the patched code is DXVK's | [verified scan; method list inferred] |
 
+### 1.5 Apex Radiance 2.15.0 (loinyx, not installed; docs/148)
+
+Standalone ASI, installs its game-code features **after** the first Present + 1 s, so it always sees our `DllMain` bytes. 346 code-address literals in `docs/data/apex-sites.csv` (literal scan, not a patch list); 25 of them are also named by us and carry a class there (`node tools/hook-sites.ts --check` fails when a new shared address has none). Mechanisms: byte patches with expected bytes, entry `jmp` chains, vtable slot chains; a mismatch leaves that feature off with a log line [verified in source].
+
+| Address | Kind (Apex) | Feature (default) | Source |
+|---|---|---|---|
+| `0xAB12AF` (call to `0xAAC110`), `0xAAC320` (call to `World_Save 0xC6D460`), `0xC6D529/537/544` | call | MemoryGuard / Room to Save (on) | `features/memory_guard.cpp` [verified] |
+| `0x939100`, `0x939170`, `0x938D00` | entry jmp | ObjectLookupIndex / ObjectIdMap (on) | `features/object_id_map.h` [verified] |
+| `0xFB901C` (slot of `0x4EC200`) | slot | FastCacheCompression (on) | `framework/slot_chain.cpp` [verified] |
+| `0x4AFFC0` family, `0x4B1AE0`, `0x4B2D00`, `0x4B2EC0` and slots | slot / entry | ResourceLookupCache, FileListCache (on) | `docs/engine/game-versions.md` [claim] |
+| `0xE54D1B..0xE58304` (25 float compare handlers), `0xEA8A00`, `0xE75340` | byte patch / entry | ScriptMath (on) | `docs/features/performance/faster-scripts.md` [claim] |
+| `0x4E5306`, `0x4E4E81`, `0x4E504C`, CS spin of `[0x11CB864]+0x4E4`, trim `0x4E4F90` | call / data / call | FastMemory, allocator trim (on) | `features/fast_memory.h`, `allocator_tuning.h` [verified] |
+| `0xC6C290`, `0xAC1130`, `0xABFAC0`, `0xAC20E0`, `0x7D2DB0` | entry / call | Lot streaming group (off) | `framework/game_addresses.cpp` [verified] |
+| `0x4E16F0`, `0x599720`, `0x59A220`, `0xD819A0`, `0xE4A050`, ... | entry | Frame Profiler, developer mode only (off) | `features/frame_profiler.cpp` [verified] |
+| `0x69xxxx-0x6Cxxxx`, `0xC2xxxx`, `0xC7xxxx`, `0xADxxxx` | call / imm / entry | Night Lights and lighting parts (on) | `patches/night_*`, `features/level_light_share.cpp` [verified] |
+| exe import `SetUnhandledExceptionFilter` | kernel32 call, every 1 s | crash report | `framework/crash_report.cpp` [verified]; the exe IAT slot `0xF9517C` is not touched |
+
 ---
 
 ## 2. Ours: ts3native (all modules) and ts3fixes
@@ -254,6 +271,10 @@ Not a site: `0x00F00000` in `ts3native.cpp` is the upper bound of the exe code r
 | 15 | `0xD7E9E6` | planned PLAN #13 vs MonoPatcher `InitializeScriptHost 0xD7E560` | possibly the same function [inferred, 0x486 apart] | Low: MonoPatcher writes only the entry | Check the function bounds before building #13 |
 | 16 | `0x4E1320` | TS3Patch vs S3SS SmoothPatchClassic | same bytes | None today: TS3Patch is removed by the installer, Classic is off | Keep `smoothpatch-asi` excluded |
 | 17 | d3d9 device vtable | S3SS (`CreateDevice`, `EndScene`, `Reset`), TS3Patch (`Present`), D3DShaderReplacer (shader create, inferred) | different methods, all in `d3d9.dll` (DXVK) | Low; no `TS3W.exe` bytes involved | Only if D3DShaderReplacer comes back: check the S3SS overlay still draws |
+| 18 | `0xAB12AF` call, `0xAAC110` entry | `[SaveWrite]` retargets the call (on), `[RouteGate] Sites=1` jmp at `0xAAC110` (on) vs Apex Room to Save early preparation | same call site / entry | **Medium**: Apex needs the original rel32, so its early save preparation stays off (the older Room to Save path stays) [inferred from both sources] | Ask upstream to accept a call landing in `ts3native.asi`; docs/148 #1, queue `apex-compat.json` |
+| 19 | `0xAAC320`, `0xFB901C`, `0x939100/0x939170/0x938D00`, lot streaming entries | `[FootprintIndex]`, `[SaveCompress]`, `[IdCache]`/`[Verify]`, `[LotStream]` (all off) vs Apex Room to Save, FastCacheCompression, ObjectIdMap (on), lot streaming (off) | same sites | Low: ours is off in release; if switched on, ours installs first and Apex's feature stays off with a log line | Keep ours off beside Apex; stand-down proposal docs/148 §7 |
+| 20 | process exception filter | `[CrashReport]` (IAT `0xF9517C` + kernel32 filter, off) vs Apex filter reset every second | filter chain, no shared bytes | Low: double report (Apex -> ours -> EA) | docs/148 #8 |
+| 21 | Mono interpreter handlers `0xE54D1B..0xE58304` | planned P4 `0xE53EBD..0xE5986C` | same function `0xE53EB0` | **Future**: compare bytes before P4 writes | docs/148 #10 |
 
 Not an overlap, for the crash triage of 2026-10-14 (PLAN.md crash hardening): no plugin in this table writes near `0x694690`; the anonymous writer `0x080469db` is not explained by any listed patch [verified against this table].
 
