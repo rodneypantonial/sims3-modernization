@@ -42,10 +42,18 @@
 // --travel WORLD: before anything else, travel there with save-matrix.ts --cases travel --to WORLD --stay (university, future,
 // or a vacation world: france | china | egypt; the trip code and its fail-fast checks are save-matrix's; it saves the loaded
 // save as a Matrix-* copy first) and run the window in the destination world (docs/117 §2.11). A failed trip fails the run.
+// Frames (docs/162): presented-frame times from tools/harness/frame-times.js (CModule hook on the main thread, no JS lock, no
+// suspension) in their own Frida session into <tag>-<secs>-frames.csv; on unless --no-frames, --no-prof or --watchstalk.
+// The stutter profiler also writes <tag>-<secs>-freezes.jsonl (sim publish gaps >= 50 ms), and the sync-plan lines of
+// Bin/ts3native.log (`route async: sync plan ...` + its script stack) are stamped with epoch ms every second into
+// <tag>-nativelog.jsonl; freeze-report.ts joins them.
+// --camera-pan: a slow scripted camera pan through the agent's camera_pan (8 lots around the densest one, 120 s per pass, there
+// and back) for the whole window; no window focus, no input. Off by default: the camera decides which Sims are seen (EA LOD,
+// unseen throttles), so pan runs only compare with pan runs.
 // Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,mainstack.jsonl,stuck.json,houseboats.json,
 // rng.json (seed reply, sim minutes at window start and end), activity.jsonl (every Sim's interaction per 30 s check; rng-compare.ts)}.
 import { spawn } from 'node:child_process';
-import { appendFileSync, createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, createWriteStream, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { classify } from './shadow-compare-report.ts';
 import { parseArgs } from 'node:util';
@@ -56,7 +64,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
 if (values.mainstack !== undefined && !/^(main|all|\d+)$/.test(values.mainstack)) throw new Error('--mainstack must be main, all or a thread id');
@@ -207,6 +215,35 @@ const inroomDone = side(values.inroom, 'inroom-reads.js', 'inroom');
 const watchDone = side(values.watchstalk, 'watch-stalk.js', 'watchstalk', values['watchstalk-worker'] ? { worker: true } : {});
 const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
 const f4bDone = side(values.f4b, 'f4b-reads.js', 'f4b');
+// frame-times.js lives in tools/harness; side() loads from tools/frida
+const framesOn = !values['no-frames'] && !values['no-prof'] && !values.watchstalk;
+const framesDone = side(framesOn, join('..', 'harness', 'frame-times.js'), 'frames', { out: `${pre}-${secs}-frames.csv`.replace(/\\/g, '/') });
+// --camera-pan: the agent moves the camera from a sim-thread task (camera_pan), so the scripted pan stops while the sim is frozen;
+// a player's camera keeps moving then (docs/162 §4)
+if (values['camera-pan']) {
+  const r = await ag('camera_pan', { lots: 8, height: 25, seconds: 120, passes: Math.ceil(secs / 120) + 1 });
+  console.log(`${stamp()} camera pan: ${r.ok ? `${r.result.lengthM} m, ${r.result.passes} passes of ${r.result.passMs / 1000} s` : `FAILED ${r.error}`}`);
+}
+// sync-plan lines of ts3native.log get an epoch stamp (the log has none): new bytes read every second, so a line's t is at most ~1 s
+// after it was written
+const NLOG = join(process.env.TS3_BIN ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3/Game/Bin', 'ts3native.log');
+writeFileSync(`${pre}-nativelog.jsonl`, '');
+const nlogDone = (async () => {
+  let off = (() => { try { return statSync(NLOG).size; } catch { return 0; } })(), carry = '';
+  while (!stopped && Date.now() - t0 < secs * 1000) {
+    await sleep(1000);
+    try {
+      const size = statSync(NLOG).size;
+      if (size < off) { off = 0; carry = ''; } // a new log (game restarted)
+      if (size === off) continue;
+      const fd = openSync(NLOG, 'r'), b = Buffer.alloc(size - off);
+      readSync(fd, b, 0, b.length, off); closeSync(fd); off = size;
+      const lines = (carry + b.toString('latin1')).split(/\r?\n/); carry = lines.pop()!;
+      const keep = lines.filter(l => /^route async: (sync plan|script stack)/.test(l));
+      if (keep.length) appendFileSync(`${pre}-nativelog.jsonl`, keep.map(line => JSON.stringify({ t: Date.now(), line }) + '\n').join(''));
+    } catch { /* no plugin log: nothing to stamp */ }
+  }
+})();
 // --vres (docs/133): a callvirt inline-cache snapshot through the probe agent every 60 s from the window start, then a last one
 // that writes the union to <tag>-vres.json; nothing is hooked. --vres-dry N: the same, but each snapshot walks only N methods
 // (no call / target following; docs/133 §5 bisect). A snapshot is many short /vcache calls (one tick-aligned slice of <= 20 ms
@@ -365,7 +402,8 @@ for (const end = Date.now() + window * 1000; !stopped && Date.now() < end;) {
   await sleep(Math.max(0, 200 - (Date.now() - t)));
 }
 if (window) console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`);
-await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun, inroomDone, watchDone, lr2Done, f4bDone, vresDone]);
+await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun, inroomDone, watchDone, lr2Done, f4bDone, vresDone, framesDone, nlogDone]);
+if (values['camera-pan']) await ag('camera_pan', { stop: true });
 stopLoad();
 await restoreFixes();
 console.log(`${stamp()} ${summarize(`${pre}-machine.jsonl`).line}`);
