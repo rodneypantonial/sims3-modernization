@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { baseWins, cause, exclAdd, exclTable, exclusion, runContext, type ExclRow, type RunCtx } from './worst-hitches.ts';
 import { alignRun, category } from './stall-split.ts';
+import * as story from './story-report.ts'; // cycle is fine: neither file uses the other at load time
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile');
@@ -296,6 +297,12 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     const opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
     const tags = args.filter((x, i) => !x.startsWith('--') && !['--min', '--top'].includes(args[i - 1]));
     if (!tags.length) { console.error('usage: node tools/harness/freeze-report.ts <tag> [...] [--min 300] [--top 10] | --self-check'); process.exit(2); }
-    console.log(tags.map(t => report(analyze(load(t), Number(opt('--min', '300'))), Number(opt('--top', '10')))).join('\n\n'));
+    // story fuzzer runs (docs/171 §9): the 'by story' tables of story-report.ts after the run's own report
+    console.log(tags.map(t => {
+      const r = load(t), txt = report(analyze(r, Number(opt('--min', '300'))), Number(opt('--top', '10')));
+      if (!existsSync(story.storyFile(t))) return txt;
+      const b = story.byStory(story.joinRun(r, story.parseStory(readFileSync(story.storyFile(t), 'utf8'))).events);
+      return `${txt}\n\n### By story template (story-report.ts; story steps = scenario cost, kept)\n\n${b.byTemplate}\n\n### By story step\n\n${b.byStep}`;
+    }).join('\n\n'));
   }
 }
