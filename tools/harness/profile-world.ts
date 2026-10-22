@@ -307,6 +307,25 @@ const abNames = values.ab ? values.ab.split(',') : [];
 const slices: { from: number; on: boolean }[] = [];
 // a rerun with the same tag must not append to the last run's snapshots (wait-ab read run 1 twice, 2026-10-20)
 if (abNames.length) { writeFileSync(`${pre}-ab-native.jsonl`, ''); writeFileSync(`${pre}-ab-fixes.jsonl`, ''); }
+const nativeNames = ['routeworker', 'routebudget', 'routeasync', 'alloc', 'waterjps']; // ts3native's runtime switches, not C# patches
+// ts3native switches that live only as a Ts3nCounters field (no /native parameter): name -> byte offset
+const counterSwitches: Record<string, number> = { heightcache: 0x1B4, simskipshared: 0xBF4, allocdedupe: 0xC1C, lotsincos: 0xC28, idcache: 0xC3C, terraingrave: 0xD00, discourage: 0x1074, discdestroy: 0x135C, discsweep: 0x1360, steerro: 0x10A4, steershadow: 0x10A8, fprebuildlock: 0x1110, lotfdro: 0x1134, lotfdshadow: 0x1138, locowin: 0x13E8, h2: 0x13E8, asyncreplan: 0x14A8, obstructedro: 0x1528, obstructedshadow: 0x152C, slotenabledro: 0x1568, slotenabledshadow: 0x156C, routesnap: 0x2F74, routesnaprel: 0x302C, routesnapgate: 0x3068, routesnapfree: 0x307C, fallbackasync: 0x314C, deferfootprint: 0x3178, m1retry: 0x31C8, destroypark: 0x31E0, avoidro: 0x31F0, avoidshadow: 0x31F4, earlyout: 0x3260, unseenthrottle: 0x33C8, unseenavoid: 0x3424, unseenfootprint: 0x3428, unseenrate: 0x342C, fbjobcap: 0x354C, tailunlock: 0x3878, replandedupe: 0x38FC, gate0ro: 0x3998, gate0shadow: 0x399C, deferfootprint2: 0x3FB4, routetoobjro: 0x3FF4, routetoobjroshadow: 0x3FF8, doormemo: 0x408C };
+// repro step {cmd: "native_set", args: {fallbackasync: 1, earlyout: 0, ...}}: flips ts3native switches per loop (ABBA in one
+// load) the way --ab does; handled here, not by the agent. Values are written as given (1/0; a mode number for earlyout).
+// Also the two caps the game reads per plan/job (not --ab switches): synccapus = [RouteAsync] SyncCapMs, fbjobcapus = FbJobCapMs, in us.
+const nativeValues: Record<string, number> = { synccapus: 0x3164, fbjobcapus: 0x3550 };
+async function nativeSet(args: Record<string, unknown>): Promise<{ ok: boolean; result?: unknown; error?: string }> {
+  const done: Record<string, number> = {};
+  for (const [n, v] of Object.entries(args ?? {})) {
+    const val = Number(v === true ? 1 : v === false ? 0 : v);
+    if (!Number.isInteger(val)) return { ok: false, error: `native_set: ${n} value ${v} is not an integer` };
+    if (nativeNames.includes(n)) await get(`native?${n}=${val}`);
+    else if (n in counterSwitches || n in nativeValues) await get(`nativeexport?name=ts3native_counters&offset=${counterSwitches[n] ?? nativeValues[n]}&value=${val}`);
+    else return { ok: false, error: `native_set: unknown ts3native switch ${n}` };
+    done[n] = val;
+  }
+  return { ok: true, result: done };
+}
 const toggler = (async () => {
   if (!abNames.length) return;
   for (let i = 0; i * Number(values.slice) * 60 < secs; i++) {
@@ -318,9 +337,6 @@ const toggler = (async () => {
     await get('native').then(c => appendFileSync(`${pre}-ab-native.jsonl`, JSON.stringify({ i, s: (Date.now() - t0) / 1000, c }) + '\n')).catch(() => {});
     // ts3fixes counters too (2026-10-22: the spreads pair had no proof the nightly passes ran inside counted slices)
     await ag('patches').then(r => appendFileSync(`${pre}-ab-fixes.jsonl`, JSON.stringify({ i, s: (Date.now() - t0) / 1000, c: numericFields(r.result) }) + '\n')).catch(() => {});
-    const nativeNames = ['routeworker', 'routebudget', 'routeasync', 'alloc', 'waterjps']; // ts3native's runtime switches, not C# patches
-    // ts3native switches that live only as a Ts3nCounters field (no /native parameter): name -> byte offset
-    const counterSwitches: Record<string, number> = { heightcache: 0x1B4, simskipshared: 0xBF4, allocdedupe: 0xC1C, lotsincos: 0xC28, idcache: 0xC3C, terraingrave: 0xD00, discourage: 0x1074, discdestroy: 0x135C, discsweep: 0x1360, steerro: 0x10A4, steershadow: 0x10A8, fprebuildlock: 0x1110, lotfdro: 0x1134, lotfdshadow: 0x1138, locowin: 0x13E8, h2: 0x13E8, asyncreplan: 0x14A8, obstructedro: 0x1528, obstructedshadow: 0x152C, slotenabledro: 0x1568, slotenabledshadow: 0x156C, routesnap: 0x2F74, routesnaprel: 0x302C, routesnapgate: 0x3068, routesnapfree: 0x307C, fallbackasync: 0x314C, deferfootprint: 0x3178, m1retry: 0x31C8, destroypark: 0x31E0, avoidro: 0x31F0, avoidshadow: 0x31F4, earlyout: 0x3260, unseenthrottle: 0x33C8, unseenavoid: 0x3424, unseenfootprint: 0x3428, unseenrate: 0x342C, fbjobcap: 0x354C, tailunlock: 0x3878, replandedupe: 0x38FC, gate0ro: 0x3998, gate0shadow: 0x399C, deferfootprint2: 0x3FB4, routetoobjro: 0x3FF4, routetoobjroshadow: 0x3FF8, doormemo: 0x408C };
     const patchNames = abNames.filter(n => !nativeNames.includes(n) && !(n in counterSwitches));
     if (patchNames.length) await ag('patches', Object.fromEntries(patchNames.map(n => [n, on])));
     for (const n of abNames.filter(n => nativeNames.includes(n))) await get(`native?${n}=${on ? 1 : 0}`);
@@ -332,7 +348,7 @@ const toggler = (async () => {
 })();
 const reproRun = (async () => {
   for (const s of reproSteps) {
-    const r = await ag(s.cmd, s.args);
+    const r = s.cmd === 'native_set' ? await nativeSet(s.args) : await ag(s.cmd, s.args);
     console.log(`${stamp()} repro ${values.repro} step ${s.cmd}: ${JSON.stringify(r).slice(0, 200)}`);
     appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), cmd: s.cmd, args: s.args, r }) + '\n'); // full result: the log line is cut
     // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
