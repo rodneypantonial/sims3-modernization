@@ -238,7 +238,7 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
         case RT_STEER:  // outermost only: a nested call keeps the outer caller as the key
             if (!t_steerRet) {
                 const DWORD prev = t_steerRet;
-                t_steerRet = VfRealRet(slot);
+                t_steerRet = t_avSite ? 0x00846D21 : VfRealRet(slot);  // AvSite's own return would key it (0x6F28F468)
                 if (!RgPush(t, slot, 1, RG_REL_STEER, (void*)(uintptr_t)prev)) t_steerRet = prev;
             }
             break;

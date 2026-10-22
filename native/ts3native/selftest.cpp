@@ -3640,6 +3640,25 @@ static void TestRouteEnforce() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- SeedWaitKeys (2026-10-22): the A/B keys keep their slots when the other 18 slots are full ---
+static void TestSeedWaitKeys() {
+    Ts3nCounters& k = ts3native_counters;
+    LONG key[32], n[32], us[32];
+    memcpy(key, k.blockKey, sizeof(key)), memcpy(n, k.blockN, sizeof(n)), memcpy(us, k.blockUs, sizeof(us));
+    const LONG other = k.blockOther;
+    memset(k.blockKey, 0, sizeof(k.blockKey)), memset(k.blockN, 0, sizeof(k.blockN)), memset(k.blockUs, 0, sizeof(k.blockUs));
+    SeedWaitKeys();
+    for (int i = 14; i < 32; i++) WaitNote(0x00700000 + i, 1);  // 18 other keys fill the table
+    WaitNote(0x00833593, 7);  // first hit after the table is full: still timed
+    assert(k.blockKey[3] == 0x00833593 && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
+    WaitNote(0x00846D21, 5);
+    assert(k.blockKey[5] == 0x00846D21 && k.blockUs[5] == 5);
+    WaitNote(0x00999999, 5);  // an unseeded key: count only
+    assert(k.blockOther == other + 1);
+    memcpy(k.blockKey, key, sizeof(key)), memcpy(k.blockN, n, sizeof(n)), memcpy(k.blockUs, us, sizeof(us));
+    k.blockOther = other;
+}
+
 // --- vfG11CloseBy (0.11.2): each G11 close is keyed by its closer; a +0x918 acquire inside a steering query by its caller ---
 static void TestG11CloseBy() {
     static_assert(offsetof(Ts3nCounters, g11CloseKey) == 0xD58 && offsetof(Ts3nCounters, g11CloseN) == 0xDD8 &&
@@ -3681,6 +3700,13 @@ static void TestG11CloseBy() {
     assert(k.g11CloseKey[0] == 0x0085FE10 && k.g11CloseN[0] == 1 && k.g11CloseLostUs[0] >= 0);
     LockReleaseHook(g_rgLockObj, NULL);
     assert(RgLeave() == 0x0085FE10 && t_steerRet == 0 && t_rg.n == 0);
+    // AvSite (avoidro.cpp) runs the query for the retargeted call at 0x846D1C: keyed 0x846D21, not by AvSite's own return
+    t_avSite = true;
+    RtEnter(23, &stack[20]);
+    assert(t_steerRet == 0x00846D21 && t_rg.n == 1);
+    RgLeave();
+    assert(t_steerRet == 0 && t_rg.n == 0);
+    t_avSite = false;
     // outside a steering query an acquire is keyed by Lock_Acquire's return address (here: inside this test)
     G11PlanBegin();
     G11PlanEnd(true);
@@ -11206,6 +11232,7 @@ int main() {
     TestRouteSites();
     TestRouteEnforce();
     TestG11CloseBy();
+    TestSeedWaitKeys();
     TestDiscourage();
     TestDiscourageDX();
     TestFootprintDefer();

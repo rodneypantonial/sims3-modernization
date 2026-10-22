@@ -194,3 +194,17 @@ No reader needs today's wait as a fallback beyond the parked case. Not proven: s
 `tools/harness/queues/defer-footprint-ab.json` (asi `game-copy/ts3native.asi.deferfp`, copied by hand from the build; base = snap-p5c-ab.json settings + `Discourage.DeferFootprint=1`, HitchAttr on, 10 min, 2-min slices, `minCounters` 75): `bp-wr-deferfp` (off-first ABBA), `bp-wr-deferfp-onfirst` (`run.profile.abOnFirst`, new `profile-world.ts --ab-on-first`: on, off, off, on, for docs/136 §2's slot bias), `ip-wr-deferfp` (off-first). Read with `node tools/harness/wait-ab.ts <tag>`.
 
 **Expected [inferred]:** key `0x833593` from ~7-9 ms/s BP (docs/116 §4.1; 7.2-9.7 in §4) and 6.3-7.9 IP down to ~0-1 ms/s in the on slices (left: parked objects, a full queue); the sim-thread keyed total down 3-5 ms/s BP, since part of the wait moves to the next sync acquire after the job (gains do not add, §5). Apply cost per record outside jobs: tens of µs, not measured.
+
+## 11. Results: no gain, wait conserved (2026-10-22, clean off-first + daytime pair)
+
+Data: `probe-out/profile/clean-night-routing-extra-2026-10-22-bp-deferfp-offfirst` (its on-first twin has no `-ab.json`), `defer-footprint-ab-2026-10-21-bp-wr-deferfp{,-onfirst}`, `-ip-wr-deferfp`. Measured unless marked.
+
+**It defers [verified, counters].** Per 240 s on: `usfDeferred` 273-288 BP, applied 208-215 + collapsed 58-77 + destroy-applied 24-63, `usfAgeMaxMs` 31-94, `usfApplyInJob` 0; off: 1-9 (order rule only).
+
+**The drain point holds nothing [verified].** `DiscDrain` waits for the job only when forced (queue full, a record older than `kDiscMaxAgeMs` 250, or an Add/Remove that cannot defer); `discDrainWaitUs` is 92-127 us per 240 s on both sides, and no usf record reached 250 ms. Not the cause.
+
+**The key was never timed [verified].** `0x833593` is missing from every table: the warm-up slice is on, so UpdateSimFootprint did not wait until the 32 probe-P0 slots were full, and its off-half waits counted only in `blockOther` (off 247-309 vs on 78-129 per 240 s BP; the difference ~0.7/s matches the deferred rate). So the draft's "keyed wait +5.7 / +8.4 ms/s" leaves out the removed key's off time. Corrected with 7.9 ms/s for `0x833593` off (mean of the four BP slotro halves on the same base, 6.8-9.2) [inferred]: clean off-first +12.5 -> ~+4.6; daytime off-first +7.1 -> ~-0.8, on-first +4.2 -> ~-3.7.
+
+**Where it went [verified per key, on minus off ms/s: clean / daytime off-first / on-first].** `0x8334CC` (inside the sibling `0x8334A0`, phase 2, not deferred [inferred from the address]) +3.3 / +2.1 / -2.4; `0x82D296` +2.2 / +1.6 / +3.1; destroy +2.4 / +0.9 / -1.7; gate 0 +2.1 / -0.8 / +1.7. The summed wait is conserved (docs/143 §8.14): the next taker in the tick waits out the same job hold. it/s -0.6% / +0.7% (draft pairs).
+
+**Verdict: no gain by design while other takers follow in the tick.** Phase 2 (`0x8334A0`) alone would move the wait again. What gains: a shorter or lent job hold (P5b / P5c), H2 (docs/86), or all takers of the pass lock-free in one bundle (docs/137 §12). Re-measure with the key timed (rofix build seeds `0x833593`): `tools/harness/queues/rofix-ab.json` (`bp-deferfp-verify` day job with counter pass rules, then `bp/ip-deferfp-offfirst/onfirst`, asi `.rofix`). Ledger docs/51 §218.
