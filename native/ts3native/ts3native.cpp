@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4130 int32 (v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4168 int32 (v96 host-call split + DoorMemo after v93, version field 96; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1513,8 +1513,36 @@ struct Ts3nCounters {
     LONG rtoShadowFb;                // +0x407C, shadow runs where the clone gave up (reasons in rtoFb)
     LONG rtoSimWriteInRo;            // +0x4080, sim-thread W1-W6 entry during a clone (must stay 0)
     LONG rtoNested;                  // +0x4084, R-acq entries nested deeper than the state stack (taken as the game's path)
+    // v96 (docs/159 §5 and §4 H2, hostcalls.cpp): [RouteJobPhases] HostSplit=1 (observe only) and [RouteAsync] DoorMemo.
+    // Sites [6]: 0 lock pump +0x918, 1 lock pump other lock, 2 READY poll, 3 WaitAsyncDone, 4 WaitJobDone, 5 RunPlan
+    LONG hcReady;                    // +0x4088, bit 0 HostSplit stamps on, 1 door stub at 0x64F4D3 installed, 2 limiter ring on
+    volatile LONG dmMode;            // +0x408C, switch (--ab doormemo): 0 ask every time, 1 memo within one job, 2 shadow (ask, compare)
+    LONG hcN[6];                     // +0x4090, proxied calls picked up per serve site (worker in a job)
+    LONG hcQueueUs[6];               // +0x40A8, post -> pick-up per site (us)
+    LONG hcQueueMaxUs;               // +0x40C0
+    LONG hcServeUs;                  // +0x40C4, pick-up -> done on the sim thread, nested plan time taken out
+    LONG hcServeMaxUs;               // +0x40C8
+    LONG hcReturnUs;                 // +0x40CC, done -> worker awake
+    LONG hcNestedUs;                 // +0x40D0, plans the call sent back to the worker (ServePlan inside Proxy)
+    LONG hcQueueSleepUs;             // +0x40D4, queue time inside the frame-limiter window (sim pump return -> loop-back)
+    LONG hcSleepN;                   // +0x40D8, limiter passes that ended with a call pending
+    LONG hcOtherCalls;               // +0x40DC, proxied calls not made by the door stub's ask
+    LONG hcDoorQ;                    // +0x40E0, door asks at 0x64F4D3 on the worker in a job (not nested)
+    LONG hcDoorRepeatJob;            // +0x40E4, asks whose key was already asked in the same job
+    LONG hcDoorRepeatJobWaitUs;      // +0x40E8, time those repeats spent in the ask (= H2's direct gain)
+    LONG hcDoorRepeatDiff;           // +0x40EC, repeats answered differently from the first ask (must stay 0)
+    LONG hcDoorRepeatXJob;           // +0x40F0, first asks of a job whose key another job asked within 1 s (sizes H4)
+    LONG hcDoorRepeatXJobDiff;       // +0x40F4, of those, a different answer
+    LONG hcDoorFull;                 // +0x40F8, first asks not tracked: the job's 64-row table was full
+    LONG hcDoorWaitUs;               // +0x40FC, time all door asks spent in the ask
+    LONG dmHits;                     // +0x4100, DoorMemo=1: repeats answered from the job's memo (no ask)
+    LONG dmMisses;                   // +0x4104, first asks of a key in the job (asked)
+    LONG dmFb[4];                    // +0x4108, passed through: 0 not the worker in a job, 1 plan nested in a managed call, 2 table
+                                     //   full (asked, not kept), 3 clone run
+    LONG dmShadow;                   // +0x4118, DoorMemo=2: repeats asked anyway and compared
+    LONG dmMismatch;                 // +0x411C, of those, a different answer (must stay 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {95,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {96,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2001,7 +2029,8 @@ static bool g_invokeCheckBytes = true;     // selftest turns it off (its fake in
 static const u8 kInvokePrologue[] = {0x81, 0xEC, 0x50, 0x01, 0x00, 0x00, 0x68, 0x50, 0x01, 0x00, 0x00};  // sub esp,150h; push 150h
 static InvokeFn g_invokeOrig;
 // self NULL: runtime_invoke(a[0..3] = method, obj, params, exc); else host delegate call 0xD75FA0(self; a[0..3] = out, args 2-4)
-struct InvokeJob { void* a[4]; void* self; void* result; };
+// tPost..nested: [RouteJobPhases] HostSplit stamps (QPC ticks; tPost 0 = not stamped), hostcalls.cpp
+struct InvokeJob { void* a[4]; void* self; void* result; LONGLONG tPost, tPick, tDone, nested; };
 static InvokeJob* volatile g_invJob;
 static HANDLE g_invReady, g_invDone;
 
@@ -2046,9 +2075,19 @@ static void ServePlan() {
     SetEvent(g_jobDone);
 }
 
-// Caller side: runs the worker's managed call on this (Mono-attached) thread.
-static void ServeInvoke() {
+// [RouteJobPhases] HostSplit (hostcalls.cpp, docs/159 §5): serve sites, stamps; t_hcJob = the job the worker runs (0 = none)
+enum { HC_PUMP918, HC_PUMPOTHER, HC_READY, HC_ASYNCDONE, HC_JOBDONE, HC_RUNPLAN, HC_SITES };
+static __declspec(thread) LONG t_hcJob;
+static LONG g_hcJobSeq;  // worker only
+static LONGLONG HcNow();
+static void HcPost(InvokeJob& v);
+static void HcPick(InvokeJob& v, int site);
+static void HcWake(InvokeJob& v);
+
+// Caller side: runs the worker's managed call on this (Mono-attached) thread. site = HC_* (who picked it up)
+static void ServeInvoke(int site) {
     InvokeJob& v = *g_invJob;
+    if (v.tPost) HcPick(v, site);
     static void* seen[8];  // first distinct MonoMethod pointers, logged once each, to name the callbacks later
     static int nSeen;
     int i = 0;
@@ -2068,6 +2107,7 @@ static void ServeInvoke() {
     g_inInvoke--;
     if (id) { id[0] = id0; id[1] = id1; }
     InterlockedIncrement(v.self ? &ts3native_counters.hostCalls : &ts3native_counters.invokes);
+    if (v.tPost) v.tDone = HcNow();
     SetEvent(g_invDone);
 }
 
@@ -2086,10 +2126,16 @@ static void* Proxy(InvokeJob& v) {
     LARGE_INTEGER t0 = {};
     if (t_jobT0) QueryPerformanceCounter(&t0);
     const bool rjp = RjpHostBegin((DWORD*)&t0);  // [RouteJobPhases]: the wait is phase host, nested plans its children
+    HcPost(v);                                   // HostSplit: post stamp (worker in a job only)
     SetEvent(g_invReady);
     HANDLE h[2] = {g_invDone, g_jobReady};
-    while (WaitForMultipleObjects(2, h, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) ServePlan();  // a plan from inside the call
+    while (WaitForMultipleObjects(2, h, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {  // a plan from inside the call
+        const LONGLONG n0 = v.tPost ? HcNow() : 0;
+        ServePlan();
+        if (v.tPost) v.nested += HcNow() - n0;
+    }
     if (t_jobT0) t_jobHostUs += UsSince(t0);  // docs/134 §11: the job waits for the sim thread to run its managed call
+    if (v.tPost) HcWake(v);
     if (rjp) RjpHostEnd((DWORD*)&t0);
     g_invJob = prev;
     return v.result;
@@ -2298,7 +2344,9 @@ static void ServeAsync() {
         t_jobPlanUs = t_jobHostUs = 0;
         t_fbCapHit = 0;
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
+        t_hcJob = ++g_hcJobSeq;                     // hostcalls.cpp: door keys and the memo are per job
         CallIc(j->kind, j->result, j->handle, j->pt);
+        t_hcJob = 0;
         LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below
         t_fbCapUs = 0;
         t_fbDeadline = 0;
@@ -2417,7 +2465,7 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
         const DWORD w = WaitForMultipleObjects(2, h, FALSE, 2000);
         if (w == WAIT_OBJECT_0) break;
         if (w == WAIT_OBJECT_0 + 1) {
-            ServeInvoke();
+            ServeInvoke(HC_RUNPLAN);
             continue;
         }
         s += 2;
@@ -2555,7 +2603,7 @@ static void WaitAsyncDone() {
     for (DWORD s = 0; g_async.state == A_RUNNING;) {
         HANDLE h[2] = {g_asyncDone, g_invReady};
         const DWORD w = WaitForMultipleObjects(2, h, FALSE, 2000);
-        if (w == WAIT_OBJECT_0 + 1) ServeInvoke();
+        if (w == WAIT_OBJECT_0 + 1) ServeInvoke(HC_ASYNCDONE);
         else if (w == WAIT_TIMEOUT) {
             s += 2;
             InterlockedIncrement(&ts3native_counters.watchdogs);
@@ -2573,7 +2621,7 @@ static void WaitJobDone(AsyncJob* j) {
     for (DWORD s = 0; j->state == J_QUEUED || j->state == J_RUNNING;) {
         HANDLE h[2] = {g_asyncDone, g_invReady};
         const DWORD w = WaitForMultipleObjects(2, h, FALSE, 2000);
-        if (w == WAIT_OBJECT_0 + 1) ServeInvoke();
+        if (w == WAIT_OBJECT_0 + 1) ServeInvoke(HC_JOBDONE);
         else if (w == WAIT_TIMEOUT) {
             s += 2;
             InterlockedIncrement(&ts3native_counters.watchdogs);
@@ -3008,7 +3056,7 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
         j = NULL;  // given up: READY says done, the plan runs synchronously with the recorded reason
     }
     if (j && (j->state == J_QUEUED || j->state == J_RUNNING)) {
-        if (WaitForSingleObject(g_invReady, 0) == WAIT_OBJECT_0) ServeInvoke();  // keep the running job moving
+        if (WaitForSingleObject(g_invReady, 0) == WAIT_OBJECT_0) ServeInvoke(HC_READY);  // keep the running job moving
         return 0;
     }
     if (j && j->state == J_SKIPPED) {  // not planned (world changed): the plan runs synchronously
@@ -3094,7 +3142,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
         fb = fb || (g_async.state == A_RUNNING && g_jobFb);
         if (!AsyncBusy()) { r = P5bLock(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
-        if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) ServeInvoke();
+        if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
         if ((r = P5bLock(lock, edx, &kTry)) != -2) break;
         if (*deadline != 0xFFFFFFFF && (LONG)(GetTickCount() - *deadline) >= 0) { r = P5bLock(lock, edx, deadline); break; }
         if (GetTickCount() - start >= next) {
@@ -3266,6 +3314,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "earlyout.cpp"
 #include "routephases.cpp"
 #include "cellmemo.cpp"
+#include "hostcalls.cpp"
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -3376,6 +3425,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyUnseenProbe(ini) || keepLog;  // docs/143: locomotion work split visible / unseen (observe only)
         keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
         keepLog = ApplyCellMemoProbe(ini) || keepLog;   // docs/150 §12: after [RouteJobPhases] (its job window and cell A* frame)
+        keepLog = ApplyHostCalls(ini) || keepLog;       // docs/159: after [RouteJobPhases] (rjpReady) and P4 / [ProbeValues] (door chain)
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
         keepLog = ApplyAutShadow(ini) || keepLog;  // docs/122 part 1: guard thunks after every other table owner (routesnap)

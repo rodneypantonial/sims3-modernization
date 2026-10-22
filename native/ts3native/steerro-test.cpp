@@ -1782,7 +1782,11 @@ static void K8Run(u8* Wp, u8* world, const K8Q& q, K8Ans* a) {
     DWORD si = 0, gi = 0xFFFFFFFF;  // *gIdx < 0: no preselected goal record, the goal point (arg 3) is used (0x65EAB8)
     if (!g_k8Dirty || Wp == g_sf.W) K8ZeroStack(0);  // dirty: the copy side keeps what earlier calls left (the I-94-322 shape)
     if (g_k8Rjp) RjpJobBegin(0);
+    // docs/159: the door stub sees K8's plan as a worker job (DoorMemo=2 shadow: every repeat asked and compared)
+    const DWORD k8Worker = g_workerTid;
+    if (g_k8Rjp) t_hcJob = ++g_hcJobSeq, g_workerTid = GetCurrentThreadId();
     a->ret = kK8Plan(Wp, NULL, job, sv, goal, 0.0f, gv, &path, &si, &gi, q.flags, NULL, q.mode, 0);
+    if (g_k8Rjp) t_hcJob = 0, g_workerTid = k8Worker;
     if (g_k8Rjp) RjpJobEnd(0);
     g_k8Since = GetTickCount64();
     a->sIdx = si, a->gIdx = gi, a->n = 0;
@@ -4461,6 +4465,7 @@ int main(int argc, char** argv) {
         if (g_k8Rjp) {
             for (int i = 0; i < RJS_N; i++) rjpSites += RjpInstallAt(i, kRjpSites[i].at, NULL);
             ts3native_counters.rjpReady = 1;
+            if (HcInstallDoor(P4_DOOR_AT, P4_DOOR_TARGET)) g_hcOn = 1, ts3native_counters.dmMode = 2;  // docs/159 door stub, shadow
         }
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_k8Main, 0, FALSE, DUPLICATE_SAME_ACCESS);
         g_rfSites = GetEnvironmentVariableA("STEERRO_ALLOCSITES", NULL, 0) > 0;  // docs/150 §14: EA allocator calls by game call site (off by default)
@@ -4547,6 +4552,10 @@ int main(int argc, char** argv) {
                    rc.rjpN[0][RJP_PORTAL], rc.rjpN[0][RJP_INSERT], rc.rjpN[0][RJP_POST], rc.rjpN[0][RJP_LOTGRAPH], rc.rjpN[0][RJP_WATER],
                    rc.rjpDropped);
             assert(rc.rjpJobs[0] >= g_k8Plans && rc.rjpN[0][RJP_CAND] > 0 && rc.rjpN[0][RJP_LOTLEG] > 0 && rc.rjpN[0][RJP_INSERT] > 0);
+            printf("K8 door stub (docs/159, DoorMemo=2 shadow): %s, asks %ld, repeats in a plan %ld, shadow compares %ld, mismatches %ld, "
+                   "answer changes %ld\n", g_hcOn ? "installed" : "NOT installed", rc.hcDoorQ, rc.hcDoorRepeatJob, rc.dmShadow, rc.dmMismatch,
+                   rc.hcDoorRepeatDiff);
+            assert(g_hcOn && rc.dmMismatch == 0 && rc.hcDoorRepeatDiff == 0);
         }
     }
     printf("steerro-test ok\n");

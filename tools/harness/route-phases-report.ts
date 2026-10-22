@@ -83,6 +83,46 @@ export function sites(b: Counters, a: Counters, seconds: number, name: (x: numbe
   return { rows, total, two, lines };
 }
 
+// v96 (docs/159 §5, hostcalls.cpp): host-call split by serve site, door repeats, DoorMemo. Gate (docs/159 §5 decision): H2 worth
+// turning on when the repeat asks' wait >= 4 ms/s (BP) with 0 answer changes; H1 when queue in limiter sleep >= 3 ms/s (clean run).
+// The probe pass: rjpReady 1, hc counters > 0, split sum within 10% of the host phase minus nested, 0 answer changes, 0 mismatches.
+export const HC_SITES = ['lock pump +0x918', 'lock pump other', 'READY poll', 'WaitAsyncDone', 'WaitJobDone', 'RunPlan'];
+export function hostSplit(b: Counters, a: Counters, seconds: number) {
+  const d = (k: string) => (a[k] ?? 0) - (b[k] ?? 0);
+  const ms = (us: number) => (us / 1000 / seconds).toFixed(2);
+  const lines: string[] = [];
+  const ready = a.hcReady ?? 0;
+  const n = HC_SITES.map((_, s) => d(`hcN_${s}`)), q = HC_SITES.map((_, s) => d(`hcQueueUs_${s}`));
+  const calls = n.reduce((s, x) => s + x, 0), queue = q.reduce((s, x) => s + x, 0);
+  const serve = d('hcServeUs'), ret = d('hcReturnUs'), nested = d('hcNestedUs'), sleep = d('hcQueueSleepUs');
+  const host = [0, 1, 2].reduce((s, k) => s + d(`rjpUs_${k}_13`), 0);  // RJP_HOST self time (nested plans are its children)
+  const split = queue + serve + ret, ratio = host > 0 ? split / host : 0;
+  lines.push(`host-call split (v96): hcReady ${ready} (1 stamps, 2 door stub, 4 limiter ring), dmMode ${a.dmMode ?? 0}, ` +
+    `${calls} calls (${(calls / seconds).toFixed(1)}/s), other than door asks ${d('hcOtherCalls')}`);
+  HC_SITES.forEach((name, s) => { if (n[s]) lines.push(`  ${name.padEnd(17)} n ${String(n[s]).padStart(7)}  queue ${ms(q[s]).padStart(6)} ms/s  mean ${(q[s] / n[s] / 1000).toFixed(2)} ms`); });
+  lines.push(`  queue ${ms(queue)} ms/s (max ${((a.hcQueueMaxUs ?? 0) / 1000).toFixed(1)} ms), in limiter sleep ${ms(sleep)} ms/s ` +
+    `(${queue ? ((100 * sleep) / queue).toFixed(0) : 0}%, ${d('hcSleepN')} limiter passes with a call pending), service ${ms(serve)}, ` +
+    `return ${ms(ret)}, nested plans ${ms(nested)} ms/s`);
+  lines.push(`  split sum ${ms(split)} ms/s = ${(100 * ratio).toFixed(1)}% of the host phase ${ms(host)} ms/s`);
+  const asks = d('hcDoorQ'), rep = d('hcDoorRepeatJob'), repUs = d('hcDoorRepeatJobWaitUs'), diff = d('hcDoorRepeatDiff');
+  const jobs = [0, 1, 2].reduce((s, k) => s + d(`rjpJobs_${k}`), 0);
+  lines.push(`  door asks ${asks} (${jobs ? (asks / jobs).toFixed(1) : '-'}/job, wait ${ms(d('hcDoorWaitUs'))} ms/s); repeats in a job ` +
+    `${rep} (${asks ? ((100 * rep) / asks).toFixed(1) : 0}%), their wait ${ms(repUs)} ms/s, answer changes ${diff}; ` +
+    `same key from another job within 1 s ${d('hcDoorRepeatXJob')} (changes ${d('hcDoorRepeatXJobDiff')}); table full ${d('hcDoorFull')}`);
+  const mis = d('dmMismatch');
+  if (a.dmMode || d('dmHits') || d('dmMisses') || d('dmShadow'))
+    lines.push(`  door memo: hits ${d('dmHits')}, misses ${d('dmMisses')}, fall-through not in a job ${d('dmFb_0')} / nested ${d('dmFb_1')} / ` +
+      `full ${d('dmFb_2')} / clone ${d('dmFb_3')}; shadow compares ${d('dmShadow')}, mismatches ${mis}`);
+  const gateH2 = repUs / 1000 / seconds >= 4 && diff === 0 && mis === 0;
+  const gateH1 = sleep / 1000 / seconds >= 3;
+  lines.push(`  docs/159 gate: H2 (door memo) ${gateH2 ? 'MET' : 'not met'} (repeat wait ${ms(repUs)} ms/s >= 4 on BP, changes ${diff}, ` +
+    `mismatches ${mis}); H1 (serve in limiter) ${gateH1 ? 'met' : 'not met'} (sleep queue ${ms(sleep)} >= 3 ms/s, clean run only)`);
+  const ok = (ready & 3) === 3 && calls > 0 && asks > 0 && diff === 0 && mis === 0 && Math.abs(ratio - 1) <= 0.1;
+  lines.push(`  probe verdict: ${ok ? 'PASS' : 'FAIL'}${(ready & 3) !== 3 ? ' (stamps or door stub off)' : ''}${!calls || !asks ? ' (no counts)' : ''}` +
+    `${diff || mis ? ' (answer changes: the key misses an input, keep DoorMemo off)' : ''}${Math.abs(ratio - 1) > 0.1 ? ' (split vs host phase off by > 10%)' : ''}`);
+  return { ok, gateH2, gateH1, ratio, lines };
+}
+
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, seconds: { type: 'string', default: '300' },
     functions: { type: 'string', default: 'game-copy/analysis/functions.csv' } } });
@@ -103,6 +143,16 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
     if (s.rows[0].n !== 400 || s.total !== 4_000_000 || !s.lines.some(l => l.includes('0x6291DE PathNodes_Insert') &&
         l.includes('3.00 ms/s') && l.includes('75.0%') && l.includes('4.0/job')) || !s.lines.some(l => l.includes('4:7')))
       throw new Error('route-phases-report sites self-check failed\n' + s.lines.join('\n'));
+    // v96 host split: 100 s, host phase 10 s; queue 6 s (sleep 3 s), service 3 s, return 1 s; repeats' wait 0.5 s = 5 ms/s
+    const hb: Counters = {}, ha: Counters = { hcReady: 7, dmMode: 2, rjpJobs_0: 100, rjpUs_0_13: 10_000_000, hcN_0: 400, hcQueueUs_0: 2_000_000,
+      hcN_2: 600, hcQueueUs_2: 4_000_000, hcServeUs: 3_000_000, hcReturnUs: 1_000_000, hcQueueSleepUs: 3_000_000, hcDoorQ: 1000,
+      hcDoorRepeatJob: 300, hcDoorRepeatJobWaitUs: 500_000, hcDoorWaitUs: 9_000_000, dmShadow: 300 };
+    const h = hostSplit(hb, ha, 100);
+    if (!h.ok || !h.gateH2 || !h.gateH1 || Math.abs(h.ratio - 1) > 1e-9 || !h.lines.some(l => l.includes('READY poll') && l.includes('40.00 ms/s')) ||
+        !h.lines.some(l => l.includes('30.0%') && l.includes('5.00 ms/s')))
+      throw new Error('route-phases-report host split self-check failed\n' + h.lines.join('\n'));
+    ha.dmMismatch = 1;
+    if (hostSplit(hb, ha, 100).ok || hostSplit(hb, ha, 100).gateH2) throw new Error('route-phases-report self-check: a mismatch must fail');
     console.log('route-phases-report self-check ok');
   } else {
     if (!positionals.length) { console.error('usage: node tools/harness/route-phases-report.ts <native.json> [...] [--seconds 300] | --self-check'); process.exit(2); }
@@ -114,6 +164,11 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
       if ((j.after ?? j).version >= 92) {
         const name = namer(existsSync(values.functions!) ? readFileSync(values.functions!, 'utf8') : null);
         console.log(sites(j.before ?? {}, j.after ?? j, Number(values.seconds), name).lines.join('\n'));
+      }
+      if ((j.after ?? j).version >= 96 && (j.after ?? j).hcReady) {
+        const h = hostSplit(j.before ?? {}, j.after ?? j, Number(values.seconds));
+        console.log(h.lines.join('\n'));
+        ok &&= h.ok;
       }
       ok &&= r.ok;
     }
