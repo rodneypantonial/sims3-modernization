@@ -3523,3 +3523,12 @@ Same columns as §3. Sources: `probe-out/queue/apex-compat-2026-10-22-apex-ab-sa
 |---|---|---|---|---|---|---|---|
 | I-148-10 | 148 §10 | `apex-ab-saveprep` control/identical FAIL is a harness bug: with `[SaveWrite] Enabled=0` ts3native writes no `save: result` line, the matrix waited only for that line, yet the game saved | ts3native log has `save write disabled (Enabled=0)` and no `save:` line; second save named `off-16` = `nextName` saw `off-15.sims3` on disk | rerun `apex-ab-saveprep` with the fixed `save-matrix.ts` | control PASS (result "no result code"), save wall times logged | - | **verified** (logs); rerun pending |
 | I-148-11 | 148 §10 | Apex 2.15.0 alone does not break the save matrix | `apex-save-matrix` same chain | - | control PASS | - | **verified** (control PASS; its `identical` FAIL = fixes not available, not a byte diff) |
+## 248. Additions 2026-10-22 (docs/153 §6: routing mods day jobs, `routing-mods-compat`, chain117, 5 of 5 PASS)
+
+Single 5 min loads, seed 12345, noise high (other apps 42% of game CPUs): counts only, no timing claims. `routesrc` counters were not in the job rows (observe-only, not exported); route counts from `-300-seconds.csv`.
+
+| ID | Doc | Claim | Test | Result | Status |
+|---|---|---|---|---|---|
+| I-153-1 | 153 §6 | Dropping House Boat Fix (simler90 UPDATE242 carries the gangway condition) causes no regression | `ip-houseboatfix-off` vs `ip-mods-on` | 0 stuck Sims both, 0 of 10 boats moved both, route fail rate 14.1% vs 13.2%, plans/s 4.6 vs 5.0 | **inferred** (one load each, within noise); default-off decision stands |
+| I-153-2 | 153 §6 | Ocean-play fix does not visibly cut inland-to-ocean route work | `ip-oceanplay-off` vs `ip-mods-on` | plans 1,324 vs 1,460 (fewer with the mod off), fails 12.2% vs 13.2%, 0 stuck | **inferred**; I-226-7 neither supported nor refuted (no GoAndPlayInOcean count) |
+| I-153-3 | 153 §6 | Footprint mods (less-space x2, sloped terrain) do not worsen BP routing | `bp-footprints-off` vs `bp-mods-on` | plans 4,197 vs 4,426 (-5%), fails 3.2% vs 3.6%, 1 stuck Sim with the mods OFF (library visit, not routing), max route 160 vs 280 ms | **inferred**; I-226-5 mixed: slightly more plans with the mods on, no extra fails |
