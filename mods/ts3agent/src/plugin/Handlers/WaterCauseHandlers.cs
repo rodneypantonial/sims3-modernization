@@ -291,14 +291,35 @@ namespace Ts3Agent
         // gangway on the dock, and starts a task that keeps them walking (Go Here between two points every 8 s when not
         // routing); the camera moves to the community lot farthest from the boat when it is within 150 m. move =
         // Houseboat.RequestAutopilotToLocation (what the helm's "Cruise Here on Autopilot" calls, no driver) to open sea
-        // `dist` m away; return = RequestAutopilotReturnToPort. check: deck = every Sim still on the houseboat lot and not in
-        // water; dock = none in water; both need the boat to have moved >= 20 m since setup (else "not exercised").
+        // `dist` m away; return = RequestAutopilotReturnToPort. The first move records which Sims stand on the support (deck =
+        // on the houseboat lot, dock = anywhere) and not in water; the walk task (every ~8 s) and check then watch only those.
+        // check fails only for a Sim on the support at move start that is in water now or was at a walk-task sample, with no
+        // water intent (WcIntent) seen since the move; Sims that walked off (another lot, Go Home) are listed, not failed
+        // (docs/143 §8.17: the first runs failed on Sims our own Go Here sent off the deck to stale world points). Both need
+        // the boat to have moved >= 20 m and >= 1 Sim on the support at move start (else "not exercised").
         static int sHbGen;
         static ulong sHbBoat;
         static string sHbMode;
         static Vector3 sHbStart;
         static float sHbMaxMoved;
         static List<ulong> sHbSims = new List<ulong>();
+        static Dictionary<ulong, bool> sHbAtMove;  // null until the first move; Sim -> on the support and dry then
+        static Dictionary<ulong, string> sHbIntent = new Dictionary<ulong, string>();  // water intent seen since the move
+        static Dictionary<ulong, bool> sHbWet = new Dictionary<ulong, bool>();  // in water at a walk-task sample since the move
+
+        static bool HbInWater(Sim s, float sea)
+        {
+            Vector3 p = s.Position;
+            return s.Parent == null && p.y <= sea + 0.3f && sea - World.GetTerrainHeight(p.x, p.z) > 0.5f;
+        }
+
+        // a walk target the Sim can stand on: deck = on the houseboat lot now (the boat may have sailed off the setup point),
+        // dock = not water by HbInWater's test
+        static bool HbStandable(Vector3 q, ulong lotId, float sea)
+        {
+            if (lotId != 0) { LotLocation loc = default(LotLocation); return World.GetLotLocation(q, ref loc) == lotId; }
+            return !(q.y <= sea + 0.3f && sea - World.GetTerrainHeight(q.x, q.z) > 0.5f);
+        }
 
         static object HouseboatMove(Args a)
         {
@@ -320,7 +341,11 @@ namespace Ts3Agent
                 sHbStart = boat.Position;
                 sHbMaxMoved = 0f;
                 sHbSims = new List<ulong>();
+                sHbAtMove = null;
+                sHbIntent = new Dictionary<ulong, string>();
+                sHbWet = new Dictionary<ulong, bool>();
                 List<object> placed = new List<object>();
+                List<Vector3> placedAt = new List<Vector3>();
                 Lot hbLot = LotManager.GetLot(boat.GetHouseboatLotId());
                 Gangway gw = boat.GetPortGangway();
                 for (int i = 0; i < sims.Count && sHbSims.Count < count; i++)
@@ -334,13 +359,17 @@ namespace Ts3Agent
                         ok = Sims3.Gameplay.GlobalFunctions.FindGoodLocationNearby(s, ref pos, ref fwd);
                         if (ok) { s.SetPosition(pos); s.SetForward(fwd); }
                     }
-                    if (ok) { sHbSims.Add(s.ObjectId.Value); placed.Add(s.FullName); }
+                    if (ok) { sHbSims.Add(s.ObjectId.Value); placed.Add(s.FullName); placedAt.Add(s.Position); }
                 }
                 if (sHbSims.Count == 0) throw new McpException("no Sim placed on the " + mode);
-                // two pacing points: deck = the entrance and the houseboat lot's centre; dock = along the gangway's forward
-                Vector3 a0, a1;
-                if (mode == "deck") { a0 = sims[0].Position; a1 = hbLot != null ? hbLot.GetCenterPosition() : boat.Position; }
-                else { a0 = gw.Position + gw.ForwardVector * 2f; a1 = gw.Position + gw.ForwardVector * 8f; }
+                // two pacing points: deck = the entrance (first placed Sim) and the houseboat lot's centre, both kept as offsets
+                // from the live lot centre; dock = the first and last placed Sims' spots (the dock itself, not the gangway's
+                // forward line, which ran into the boat's berth: the first dock runs walked Sims into the water)
+                // shortcut: the deck offset ignores the boat's turn; HbStandable drops a target that falls off the lot.
+                Vector3 c0 = hbLot != null ? hbLot.GetCenterPosition() : boat.Position;
+                Vector3 off0 = placedAt[0] - c0, off1 = Vector3.Empty;
+                Vector3 d0 = placedAt[0], d1 = placedAt[placedAt.Count - 1];
+                ulong walkLot = mode == "deck" && hbLot != null ? hbLot.LotId : 0UL;
                 int gen = sHbGen;
                 Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
                 {
@@ -349,13 +378,23 @@ namespace Ts3Agent
                     {
                         try
                         {
+                            float seaW = World.GetSeaLevel();
                             Houseboat b = GameObject.GetObject<Houseboat>(new ObjectGuid(sHbBoat));
                             if (b != null) sHbMaxMoved = Math.Max(sHbMaxMoved, (b.Position - sHbStart).Length());
                             flip = !flip;
+                            Vector3 c = hbLot != null ? hbLot.GetCenterPosition() : (b != null ? b.Position : c0);
+                            Vector3 goal = sHbMode == "deck" ? c + (flip ? off1 : off0) : (flip ? d1 : d0);
                             foreach (ulong sid in sHbSims)
                             {
                                 Sim s = GameObject.GetObject<Sim>(new ObjectGuid(sid));
-                                if (s != null && !s.IsRouting && s.InteractionQueue.Count == 0) QueueGoHere(s, flip ? a1 : a0);
+                                if (s == null) continue;
+                                if (sHbAtMove != null)
+                                {
+                                    string it = WcIntent(s);
+                                    if (it != null && !sHbIntent.ContainsKey(sid)) sHbIntent[sid] = it;
+                                    if (HbInWater(s, seaW)) sHbWet[sid] = true;
+                                }
+                                if (!s.IsRouting && s.InteractionQueue.Count == 0 && HbStandable(goal, walkLot, seaW)) QueueGoHere(s, goal);
                             }
                         }
                         catch (Exception) { }
@@ -394,6 +433,21 @@ namespace Ts3Agent
                         if ((TerrainType)World.GetTerrainType(q.x, q.z, 0) == TerrainType.WorldSea && (TerrainType)World.GetTerrainType(q2.x, q2.z, 0) == TerrainType.WorldSea) { dest = q; break; }
                     }
                 if (dest == Vector3.Invalid) throw new McpException("no open sea " + dist + "-" + (dist + 120) + " m from the boat");
+                if (sHbAtMove == null)
+                {
+                    float sea0 = World.GetSeaLevel();
+                    ulong lot0 = boat.GetHouseboatLotId();
+                    sHbAtMove = new Dictionary<ulong, bool>();
+                    int onSup = 0;
+                    foreach (ulong sid in sHbSims)
+                    {
+                        Sim s = GameObject.GetObject<Sim>(new ObjectGuid(sid));
+                        bool on = s != null && !HbInWater(s, sea0) && (sHbMode == "dock" || (s.LotCurrent != null && s.LotCurrent.LotId == lot0));
+                        sHbAtMove[sid] = on;
+                        if (on) onSup++;
+                    }
+                    r["on_support_at_move"] = onSup;
+                }
                 boat.RequestAutopilotToLocation(dest);
                 r["dest"] = Pos(dest);
                 r["autopilot_queued"] = boat.AutopilotQueueCount;
@@ -404,31 +458,47 @@ namespace Ts3Agent
             float sea = World.GetSeaLevel();
             ulong lotId = boat.GetHouseboatLotId();
             List<object> rows = new List<object>();
-            int bad = 0;
+            List<string> badNames = new List<string>();
+            int bad = 0, watched = 0, left = 0;
             foreach (ulong sid in sHbSims)
             {
                 Sim s = GameObject.GetObject<Sim>(new ObjectGuid(sid));
                 if (s == null) continue;
                 Vector3 p = s.Position;
-                bool inWater = s.Parent == null && p.y <= sea + 0.3f && sea - World.GetTerrainHeight(p.x, p.z) > 0.5f;
+                bool inWater = HbInWater(s, sea);
                 bool onDeck = s.LotCurrent != null && s.LotCurrent.LotId == lotId;
-                bool ok = !inWater && (sHbMode == "dock" || onDeck);
-                if (!ok) bad++;
+                bool atMove;
+                if (sHbAtMove == null || !sHbAtMove.TryGetValue(sid, out atMove)) atMove = false;
+                string intent;
+                if (!sHbIntent.TryGetValue(sid, out intent)) intent = WcIntent(s);
+                bool wet = inWater || sHbWet.ContainsKey(sid);
+                bool stranded = atMove && wet && intent == null;
+                if (atMove) watched++;
+                if (atMove && !wet && sHbMode == "deck" && !onDeck) left++;
+                if (stranded) { bad++; badNames.Add(s.FullName + " (" + (s.LotCurrent != null ? s.LotCurrent.Name : "no lot") + ", y " + Math.Round(p.y - sea, 2) + ")"); }
                 Dictionary<string, object> o = Util.Obj();
                 o["name"] = s.FullName;
+                o["on_support_at_move"] = atMove;
                 o["on_deck"] = onDeck;
                 o["in_water"] = inWater;
+                o["wet_since_move"] = wet;
+                o["water_intent"] = intent;
+                o["x"] = Math.Round(p.x, 1); o["z"] = Math.Round(p.z, 1);
                 o["y_above_sea_m"] = Math.Round(p.y - sea, 2);
                 o["lot"] = s.LotCurrent != null ? s.LotCurrent.Name : null;
                 o["interaction"] = s.CurrentInteraction != null ? s.CurrentInteraction.GetType().Name : null;
-                o["ok"] = ok;
+                o["ok"] = !stranded;
                 rows.Add(o);
             }
             r["mode"] = sHbMode;
             r["sims"] = rows;
+            r["watched"] = watched;
+            r["left_deck_dry"] = left;  // walked off on their own (other lot, Go Home): not stranding
             r["boat_moved_max_m"] = Math.Round(sHbMaxMoved, 1);
             r["boat_status"] = boat.CurrentStatus.ToString();
-            string why = bad > 0 ? bad + " Sim(s) off the " + sHbMode + " or in water" : sHbMaxMoved < 20f ? "not exercised (boat moved " + Math.Round(sHbMaxMoved, 1) + " m < 20 m)" : null;
+            string why = bad > 0 ? bad + " Sim(s) in water from the " + sHbMode + " without a water intent: " + string.Join("; ", badNames.ToArray())
+                : sHbMaxMoved < 20f ? "not exercised (boat moved " + Math.Round(sHbMaxMoved, 1) + " m < 20 m)"
+                : watched == 0 ? "not exercised (no Sim on the " + sHbMode + " and dry at move start)" : null;
             r["check_ok"] = why == null;
             if (why != null) r["why"] = why;
             if (a.Bool("require", false) && why != null) throw new McpException("houseboat_move check: " + why);
