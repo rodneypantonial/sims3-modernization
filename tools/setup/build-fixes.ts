@@ -71,6 +71,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kEaSpreadLots value="False" />
     <kEaSpreadPets value="False" />
     <kEaSpreadDecay value="False" />
+    <kRouteSources value="False" />
+    <kLegReplanSkip value="False" />
+    <kBouncerSlotSkip value="False" />
+    <kIdlePlanMemo value="False" />
   </Current_Tuning>
 </base>
 `;

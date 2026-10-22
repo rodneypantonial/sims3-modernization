@@ -32,8 +32,10 @@ namespace Ts3Fixes
             public RoutePlanResult PlanHook()
             {
                 DoorMirror.SyncRoute(this, Vector3.Invalid); // doormirror: push the start/goal lots' doors to ts3native (DoorMirror.cs)
+                RouteSrcCall src = RouteSrcBegin(this, 0, Vector3.Invalid); // routesrc: source of this plan (RouteSources.cs, docs/151)
                 RoutePlanResult r = PlanBackoff();
-                NotePlanResult(Follower, r.mType == RoutePlanResultType.Succeeded); // the stuck watchdog's route-fail count (RouteFixes.cs)
+                NotePlanResult(Follower, r.mType == RoutePlanResultType.Succeeded, this); // the stuck watchdog's route-fail count and success memo (RouteFixes.cs)
+                RouteSrcEnd(this, src, r.mType == RoutePlanResultType.Succeeded);
                 return r;
             }
 
@@ -139,6 +141,13 @@ namespace Ts3Fixes
             // answer is ignored). ts3native refuses a route that is being followed. Switch "asyncreplan" (default on).
             public RoutePlanResult ReplanHook()
             {
+                RouteSrcCall src = RouteSrcBegin(this, 1, Vector3.Invalid);
+                RoutePlanResult r = ReplanAsync();
+                RouteSrcEnd(this, src, r.mType == RoutePlanResultType.Succeeded);
+                return r;
+            }
+            RoutePlanResult ReplanAsync()
+            {
                 DoorMirror.SyncRoute(this, Vector3.Invalid);
                 if (!AsyncKindStart(1, Vector3.Origin)) return ReplanOrig();
                 try { AsyncWait(); return ReplanOrig(); }
@@ -148,6 +157,13 @@ namespace Ts3Fixes
 
             public RoutePlanResult PlanFromPointHook(Vector3 startPosition)
             {
+                RouteSrcCall src = RouteSrcBegin(this, 2, startPosition);
+                RoutePlanResult r = PlanFromPointAsync(startPosition);
+                RouteSrcEnd(this, src, r.mType == RoutePlanResultType.Succeeded);
+                return r;
+            }
+            RoutePlanResult PlanFromPointAsync(Vector3 startPosition)
+            {
                 DoorMirror.SyncRoute(this, startPosition);
                 if (!AsyncKindStart(2, startPosition)) return PlanFromPointOrig(startPosition);
                 try { AsyncWait(); return PlanFromPointOrig(startPosition); }
@@ -156,6 +172,13 @@ namespace Ts3Fixes
             public RoutePlanResult PlanFromPointOrig(Vector3 startPosition) { return default(RoutePlanResult); }
 
             public RoutePlanResult ReplanFromPointHook(Vector3 fromPt)
+            {
+                RouteSrcCall src = RouteSrcBegin(this, 3, fromPt);
+                RoutePlanResult r = ReplanFromPointAsync(fromPt);
+                RouteSrcEnd(this, src, r.mType == RoutePlanResultType.Succeeded);
+                return r;
+            }
+            RoutePlanResult ReplanFromPointAsync(Vector3 fromPt)
             {
                 DoorMirror.SyncRoute(this, fromPt);
                 if (!AsyncKindStart(3, fromPt)) return ReplanFromPointOrig(fromPt);
