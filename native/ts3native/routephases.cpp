@@ -32,6 +32,13 @@ enum { RJP_PLAN, RJP_CELL, RJP_POST, RJP_INSERT, RJP_WORLD, RJP_LOTLEG, RJP_PORT
 static_assert(RJP_N == 15, "rjpN/rjpUs/rjpMaxUs are [15] (counters v87)");
 static void CmCell(LONGLONG incl);  // cellmemo.cpp ([CellMemoProbe], docs/150 §12): a closed cell A* frame
 static void CmJob(bool begin);      // cellmemo.cpp: job start / end
+// syncphases.cpp ([RouteJobPhases] SyncPlans=1, docs/164, counters v97): the same stubs on sim-thread sync plans
+enum { RJP_KSYNC = 3 };  // t_rjp.kind of a sync plan session (not a v87 row: its frames go to SypFrame)
+struct RjpFrame;
+static bool SypEnter(int site, DWORD* slot);
+static void SypFrame(const RjpFrame& f, LONG self, LONGLONG incl);
+static void SypAfterLeave(DWORD eax);
+static LONG SypLoopOf(DWORD ret, const DWORD* slot);
 
 struct RjpSite { DWORD at; u8 len; u8 pro[10]; u8 phase; const char* name; };
 enum { RJS_PLAN, RJS_CELL, RJS_POST, RJS_INSERT, RJS_WORLD, RJS_LOTLEG, RJS_PORTAL, RJS_CAND, RJS_LOTSEARCH, RJS_LOTGRAPH, RJS_PENDING,
@@ -56,6 +63,8 @@ static const RjpSite kRjpSites[RJS_N] = {
 
 static void* g_rjpJmp[RJS_N];       // where each stub goes on: our trampoline, or the owner's trampoline we took the place of
 static volatile DWORD g_rjpTid;     // the worker's id while it runs a job, else 0 (stubs pass straight through)
+static volatile DWORD g_rjpSyncTid; // docs/164: the sim thread's id while a sync plan session is open, else 0
+static volatile LONG g_rjpAny[RJS_N];  // docs/164: 1 = every thread enters RjpEnter at this site (SyncPlans: Route_PlanLocked)
 
 struct RjpFrame { DWORD* slot; DWORD ret, parent, arg; int phase, site; LONGLONG t0, child; };
 // child = time of the job's outermost frames; rem = sub-us ticks per phase not yet counted; rem100 = the same for v92's 100 ns rows
@@ -106,12 +115,15 @@ static void RjpClose(RjpThread& t, const RjpFrame& f, LONGLONG now) {
     const LONGLONG selfTicks = incl - f.child + t.rem[f.phase];
     const LONG self = RjpUs(selfTicks);
     t.rem[f.phase] = selfTicks - (LONGLONG)self * g_qpf.QuadPart / 1000000;
-    if (f.phase == RJP_ALLOC) RaRecord(t, f, incl - f.child);
-    InterlockedIncrement(&k.rjpN[t.kind][f.phase]);
-    InterlockedExchangeAdd(&k.rjpUs[t.kind][f.phase], self);
-    Max(&k.rjpMaxUs[f.phase], self);
+    if (t.kind == RJP_KSYNC) SypFrame(f, self, incl);  // docs/164: per-plan sums; the v87/v92 rows and the cell memo stay the worker's
+    else {
+        if (f.phase == RJP_ALLOC) RaRecord(t, f, incl - f.child);
+        InterlockedIncrement(&k.rjpN[t.kind][f.phase]);
+        InterlockedExchangeAdd(&k.rjpUs[t.kind][f.phase], self);
+        Max(&k.rjpMaxUs[f.phase], self);
+        if (f.phase == RJP_CELL) CmCell(incl);
+    }
     if (t.n) t.f[t.n - 1].child += incl; else t.child += incl;
-    if (f.phase == RJP_CELL) CmCell(incl);
 }
 
 // frames whose return slot is at or below `slot` were left without returning (unwound): dropped, their time stays in the parent
@@ -156,19 +168,29 @@ static DWORD RjpPop(DWORD* at) {
 }
 
 static void __cdecl RjpEnter(int site, DWORD* slot) {
-    if (RjpPush(kRjpSites[site].phase, slot, true)) t_rjp.f[t_rjp.n - 1].site = site;
+    if (g_rjpAny[site] && !SypEnter(site, slot)) return;  // docs/164: a thread outside a job or session (not the sim's plan)
+    if (!RjpPush(kRjpSites[site].phase, slot, true)) return;
+    RjpFrame& f = t_rjp.f[t_rjp.n - 1];
+    f.site = site;
+    if (site == RJS_WORLD && t_rjp.kind == RJP_KSYNC) f.arg = SypLoopOf(f.ret, slot);  // which planner loop called the world A*
 }
-static DWORD __cdecl RjpLeave(DWORD* at) { return RjpPop(at); }
+// eax = the leaving function's return value (docs/164: Route_PlanLocked's result in AL)
+static DWORD __cdecl RjpLeave(DWORD* at, DWORD eax) {
+    const DWORD r = RjpPop(at);
+    if (t_rjp.kind == RJP_KSYNC) SypAfterLeave(eax);
+    return r;
+}
 
 static __declspec(naked) void __cdecl RjpLeaveThunk() {
     __asm {
         push eax  // becomes the return address
         pushad
         pushfd
-        lea eax, [esp + 36]
+        push eax  // the function's return value (pushad/pushfd leave eax as it was)
+        lea eax, [esp + 40]
         push eax
         call RjpLeave
-        add esp, 4
+        add esp, 8
         mov [esp + 36], eax
         popfd
         popad
@@ -176,10 +198,14 @@ static __declspec(naked) void __cdecl RjpLeaveThunk() {
     }
 }
 
-// thread check first (TEB +0x24 = thread id): only the worker inside a job reaches pushad
+// thread check first (TEB +0x24 = thread id): only the worker inside a job, the sim inside a sync plan session (docs/164) and,
+// at a g_rjpAny site, any thread reach pushad
 #define RJP_STUB(i) static __declspec(naked) void RjpStub##i() { __asm push eax __asm mov eax, dword ptr fs:[0x24] \
-    __asm cmp eax, g_rjpTid __asm pop eax __asm jne pass##i __asm pushad __asm pushfd __asm lea eax, [esp + 36] __asm push eax \
-    __asm push i __asm call RjpEnter __asm add esp, 8 __asm popfd __asm popad __asm pass##i: __asm jmp dword ptr [g_rjpJmp + i * 4] }
+    __asm cmp eax, g_rjpTid __asm je on##i __asm cmp eax, g_rjpSyncTid __asm je on##i \
+    __asm cmp dword ptr [g_rjpAny + i * 4], 0 __asm je off##i \
+    __asm on##i: __asm pop eax __asm pushad __asm pushfd __asm lea eax, [esp + 36] __asm push eax \
+    __asm push i __asm call RjpEnter __asm add esp, 8 __asm popfd __asm popad __asm jmp pass##i \
+    __asm off##i: __asm pop eax __asm pass##i: __asm jmp dword ptr [g_rjpJmp + i * 4] }
 RJP_STUB(0) RJP_STUB(1) RJP_STUB(2) RJP_STUB(3) RJP_STUB(4) RJP_STUB(5) RJP_STUB(6) RJP_STUB(7) RJP_STUB(8) RJP_STUB(9) RJP_STUB(10)
 RJP_STUB(11) RJP_STUB(12) RJP_STUB(13) RJP_STUB(14)
 static void (*const kRjpStubs[RJS_N])() = {RjpStub0, RjpStub1, RjpStub2, RjpStub3, RjpStub4, RjpStub5, RjpStub6, RjpStub7,
@@ -251,16 +277,21 @@ static void** RjpOwner(int i) {
     }
 }
 
+static bool SypConfig(const wchar_t* ini);  // syncphases.cpp: [RouteJobPhases] SyncPlans
+static void SypArm();
+
 static bool ApplyRouteJobPhases(const wchar_t* ini) {
-    if (!GetPrivateProfileIntW(L"RouteJobPhases", L"Enabled", 0, ini)) { Log("route job phases off (Enabled=0)"); return false; }
+    const bool worker = GetPrivateProfileIntW(L"RouteJobPhases", L"Enabled", 0, ini) != 0, sync = SypConfig(ini);
+    if (!worker && !sync) { Log("route job phases off (Enabled=0, SyncPlans=0)"); return false; }
     Ts3nCounters& k = ts3native_counters;
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     for (int i = 0; i < RJS_N; i++) {
         if (RjpInstallAt(i, kRjpSites[i].at, RjpOwner(i))) k.rjpHooks++;
         else k.rjpSkipped++;
     }
-    k.rjpReady = k.rjpHooks ? 1 : 0;
-    Log("%s route job phases: %ld of %d sites timed (%ld skipped), worker jobs only", k.rjpSkipped ? "PART" : "OK  ", k.rjpHooks,
-        RJS_N, k.rjpSkipped);
+    k.rjpReady = worker && k.rjpHooks ? 1 : 0;  // SyncPlans alone: worker jobs stay untimed (cell memo and HostSplit stay off)
+    Log("%s route job phases: %ld of %d sites timed (%ld skipped), %s", k.rjpSkipped ? "PART" : "OK  ", k.rjpHooks, RJS_N,
+        k.rjpSkipped, worker ? (sync ? "worker jobs and sim sync plans" : "worker jobs only") : "sim sync plans only");
+    if (sync) SypArm();
     return true;
 }
