@@ -12,6 +12,8 @@
 // --fixes-require 'name>=1,name<5000': ts3fixes counter rules (agent `patches` names, tools/harness/fixes-require.ts) checked at the end:
 //   `PASS: fixes counters ...` or `FAIL: fixes counters: ...` (exit 1). With --ab the patches counters are also snapshot at every
 //   switch into <tag>-ab-fixes.jsonl (the last line adds the spread / unseen logs).
+// --hitch-tasks '["<regex>>=N", ...]' (JSON list, tools/harness/hitch-tasks.ts): at the end each rule needs N hitch lines whose
+//   docs/166 task names match the regex: `PASS: hitch tasks ...` or `FAIL: hitch tasks: ...` (exit 1); docs/169 loop repros.
 // --fixes-on a,b,c: the same, switched ON (e.g. autshadow: tuning kAutShadow is off, so pilot jobs turn it on here and every other job keeps it off).
 // --until-compares N: P4 shadow runs: every 30 s count the compares in Bin/ts3native-shadow.jsonl (classify() of shadow-compare-report.ts: not M4, not M5) and end the window early at >= N; N reached before 5 min -> target 2N; --minutes is the cap.
 // --seed N: seed_rng {seed: N} while paused, just before the unpause that starts the window (docs/27 §B); game RNG put back at the end.
@@ -61,13 +63,14 @@ import { join, resolve } from 'node:path';
 import { classify } from './shadow-compare-report.ts';
 import { parseArgs } from 'node:util';
 import { checkRequire, numericFields, parseRequire } from './fixes-require.ts';
+import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { reproSave } from './repro-save.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'hitch-tasks': { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 const profOpts = values['prof-opts'] ? JSON.parse(values['prof-opts']) : {}; // fail before the game is touched on bad JSON
 if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
@@ -118,6 +121,8 @@ if (env && !env.ok) throw new Error(`test_env failed: ${env.error}`); // an agen
 if (env) console.log(`${stamp()} test_env: ${JSON.stringify(env.result)}`);
 // --fixes-off / --fixes-on: patches switches (same agent command as --ab) off / on for the whole run; read back, restored in restoreFixes
 if (values['fixes-require']) parseRequire(values['fixes-require']); // a bad rule fails before the run
+const hitchTasks: string[] = values['hitch-tasks'] ? JSON.parse(values['hitch-tasks']) : [];
+parseHitchTasks(hitchTasks);
 const fixesOff = values['fixes-off'] ? values['fixes-off'].split(',') : [];
 const fixesOn = values['fixes-on'] ? values['fixes-on'].split(',') : [];
 if ([...fixesOff, ...fixesOn].some(n => !/^[a-z0-9]+$/.test(n))) throw new Error('--fixes-off / --fixes-on must be comma-separated switch names');
@@ -442,6 +447,13 @@ if (abNames.length) await ag('patches').then(r => appendFileSync(`${pre}-ab-fixe
 if (values['fixes-require']) {
   const fails = checkRequire(values['fixes-require'], (await ag('patches')).result);
   console.log(`${stamp()} ${fails.length ? `FAIL: fixes counters: ${fails.join('; ')}` : `PASS: fixes counters ${values['fixes-require']}`}`);
+  if (fails.length) process.exitCode = 1;
+}
+if (hitchTasks.length) {
+  let hl: any[] = [];
+  try { hl = readFileSync(`${pre}-${secs}-hitches.jsonl`, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l)); } catch { /* no profiler file: every rule fails */ }
+  const { fails, counts } = checkHitchTasks(hitchTasks, hl);
+  console.log(`${stamp()} ${fails.length ? `FAIL: hitch tasks: ${fails.join('; ')}` : `PASS: hitch tasks ${hitchTasks.map((r, i) => `${r} (${counts[i]})`).join(', ')}`}`);
   if (fails.length) process.exitCode = 1;
 }
 if (abNames.length) { writeFileSync(`${pre}-ab.json`,JSON.stringify({ names: abNames, slices }, null, 1)); await ag('patches', Object.fromEntries(abNames.map(n => [n, true]))); }
