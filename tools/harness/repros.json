@@ -9152,5 +9152,311 @@
       "minutes": 2
     },
     "expect": "both loads: etspread verify 0 after the load-up scan, overwatchspread verify 'after 0' with the same 'before' count, the same CorrectionLogger count, owspread_inv_passes 0 and etspread_passes 0 (ours never ran); v2 only: owspread_upstream 1, etspread_upstream 1, no /taskstall row >= 250 ms with Inventories.GetName/CheckInventories (load-up or CleanupInventory) and no row from OnTimer's 22 cleanups in one frame"
+  },
+  {
+    "id": "scen-travel",
+    "bug": "Players see a long hitch around a world switch (trip home from a vacation world: save, load screen, arrival)",
+    "fix": "measurement only (docs/168 §3): scenario cost read with hitch-ab.ts --scenario; queue scenario-hitches.json",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Needs profile-world --travel france first (queue profile.travel; save-matrix.ts makes the Matrix-* copy, so the trip home never writes a Baseline save).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the scenario starts after it"
+      },
+      {
+        "cmd": "travel_home",
+        "args": {},
+        "waitS": 240,
+        "note": "world switch home; the arrival minute is in the window"
+      },
+      {
+        "cmd": "travel_state",
+        "args": {},
+        "waitS": 5
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "the trip home completes inside the window; its load and arrival hitches are listed under travel_home"
+  },
+  {
+    "id": "scen-lotswitch",
+    "bug": "Active lot change: the active Sim drives to the farthest community lot (lot loads at full detail, household lot drops) and back",
+    "fix": "measurement only (docs/168 §3): scenario cost read with hitch-ab.ts --scenario; queue scenario-hitches.json",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Steps are timed for a 10 min profile-world --repro window with no samplers.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the scenario starts after it"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far",
+          "vehicle": true
+        },
+        "waitS": 110
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "vehicle": true
+        },
+        "waitS": 110
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "far",
+          "vehicle": true
+        },
+        "waitS": 110
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "vehicle": true
+        },
+        "waitS": 110
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "the Sim arrives at each lot; hitches listed under sim_visit_lot"
+  },
+  {
+    "id": "scen-buildbuy",
+    "bug": "Build and buy mode enter/exit hitches (lot rebuild and replans at exit, docs/141 §4)",
+    "fix": "measurement only (docs/168 §3): scenario cost read with hitch-ab.ts --scenario; queue scenario-hitches.json",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Steps are timed for a 10 min profile-world --repro window with no samplers.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the scenario starts after it"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 40,
+        "note": "build exit (TransitionToLiveMode, as build_mode on:false)"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_close",
+        "waitS": 40
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 40,
+        "note": "build exit (TransitionToLiveMode, as build_mode on:false)"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_close",
+        "waitS": 40
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "enter and exit labelled apart: build_mode / enter_live_mode / buy_open / buy_close"
+  },
+  {
+    "id": "scen-cas",
+    "bug": "CAS enter/exit hitches (Sim model build, part cache, return to live mode)",
+    "fix": "measurement only (docs/168 §3): scenario cost read with hitch-ab.ts --scenario; queue scenario-hitches.json",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Steps are timed for a 10 min profile-world --repro window with no samplers.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the scenario starts after it"
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 30
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 45
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 30
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 45
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 30
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 45
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "cas_open / cas_close labelled apart"
+  },
+  {
+    "id": "scen-edittown",
+    "bug": "Edit Town enter/exit hitches (lot thumbnails, map tags, return to live mode)",
+    "fix": "measurement only (docs/168 §3): scenario cost read with hitch-ab.ts --scenario; queue scenario-hitches.json",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Steps are timed for a 10 min profile-world --repro window with no samplers.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the scenario starts after it"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+        },
+        "waitS": 30,
+        "note": "enter Edit Town as its button does (game task)"
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 15,
+        "note": "the Edit Town Play button"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30,
+        "note": "Edit Town pauses the clock"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+        },
+        "waitS": 30,
+        "note": "enter Edit Town as its button does (game task)"
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 15,
+        "note": "the Edit Town Play button"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30,
+        "note": "Edit Town pauses the clock"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+        },
+        "waitS": 30,
+        "note": "enter Edit Town as its button does (game task)"
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 15,
+        "note": "the Edit Town Play button"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30,
+        "note": "Edit Town pauses the clock"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "reflect_call_async (enter) and enter_live_mode (exit) labelled apart; game_state sub_state back to LiveMode after each exit"
+  },
+  {
+    "id": "scen-save",
+    "bug": "Save hitches (crash-on-save lead path, docs/25/26)",
+    "fix": "measurement only (docs/168 §3): scenario cost read with hitch-ab.ts --scenario; queue scenario-hitches.json",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-22): never run. Steps are timed for a 10 min profile-world --repro window with no samplers.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "lead-in: the first 60 s of the window are the load minute (excluded); the scenario starts after it"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Scenario-Scratch"
+        },
+        "waitS": 90,
+        "note": "a scratch save name: never the loaded Baseline save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Scenario-Scratch"
+        },
+        "waitS": 90,
+        "note": "a scratch save name: never the loaded Baseline save"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "both saves succeed; hitches listed under save_game (and 0-step >= 1 s iterations as save/load)"
   }
 ]

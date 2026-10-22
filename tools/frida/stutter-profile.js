@@ -476,6 +476,10 @@ function install() {
     for (const name of Object.keys(HOOKS)) addr(name); // check every prologue before the first attach: all or nothing
   }
   // simulate is only verified, never hooked: it loops forever
+  // stages: false (docs/168 §4, profiler cost control): boundary, catch-up steps and publish gaps only; no stage, GC, route or
+  // task hooks, so hitch lines keep wallMs/steps/n and freezes.jsonl stays complete, but carry no stage split
+  const stages = cfg.stages !== false || cfg.taskOnly;
+  if (!stages) { cfg.tasks = false; console.log('[ts3prof] stage hooks off (stages: false): iterations, steps and publish gaps only'); }
   installTasks(); // before the boundary hook: it hands the sim thread id to the CModule
 
   // One GC_try_to_collect call per Simulate iteration: use its entry as the iteration boundary.
@@ -494,6 +498,24 @@ function install() {
     onLeave() { inTryToCollect = false; },
   });
 
+  if (!cfg.taskOnly) Interceptor.attach(addr('catchUpSteps'), {
+    onEnter(args) { if (Process.getCurrentThreadId() === simThread) iter.steps += args[0].toInt32(); },
+  });
+  if (stages) installStages();
+  if (cfg.taskOnly) return;
+
+  try { // after the all-or-nothing check: a mismatch here costs only the freeze log
+    HOOKS.publishFrame = PUBLISH_FRAME;
+    Interceptor.attach(addr('publishFrame'), { onLeave() { if (Process.getCurrentThreadId() === simThread) onPublish(now()); } });
+    console.log('[ts3prof] publish gaps: FrameDb_PublishFrame 0x593600 timed on the sim thread (freezes.jsonl)');
+  } catch (e) {
+    console.log(`[ts3prof] publish gaps off (freezes.jsonl stays empty): ${e.message}`);
+  }
+  installClock();
+  console.log('[ts3prof] hooks installed; the sim thread is detected on the first GC_try_to_collect');
+}
+
+function installStages() {
   timed('scriptTick', function (ms) {
     taskStage(0);
     if (Process.getCurrentThreadId() === simThread) iter.script += ms;
@@ -527,10 +549,6 @@ function install() {
     });
   }
 
-  Interceptor.attach(addr('catchUpSteps'), {
-    onEnter(args) { if (Process.getCurrentThreadId() === simThread) iter.steps += args[0].toInt32(); },
-  });
-
   for (const name of ROUTE_ENTRIES) {
     Interceptor.attach(addr(name), {
       onEnter() { entryStack.push(name); },
@@ -552,16 +570,6 @@ function install() {
     const e = iter.byEntry[entry] || (iter.byEntry[entry] = { n: 0, fail: 0, ms: 0 });
     e.n++; if (!ok) e.fail++; e.ms = round(e.ms + ms);
   });
-
-  try { // after the all-or-nothing check: a mismatch here costs only the freeze log
-    HOOKS.publishFrame = PUBLISH_FRAME;
-    Interceptor.attach(addr('publishFrame'), { onLeave() { if (Process.getCurrentThreadId() === simThread) onPublish(now()); } });
-    console.log('[ts3prof] publish gaps: FrameDb_PublishFrame 0x593600 timed on the sim thread (freezes.jsonl)');
-  } catch (e) {
-    console.log(`[ts3prof] publish gaps off (freezes.jsonl stays empty): ${e.message}`);
-  }
-  installClock();
-  console.log('[ts3prof] hooks installed; the sim thread is detected on the first GC_try_to_collect');
 }
 
 // Observe only, no hook of its own: a mismatch leaves simPaused 0 and stepAcc -1 instead of stopping the whole profiler.
