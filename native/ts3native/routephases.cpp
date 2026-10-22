@@ -23,8 +23,9 @@
 // the innermost open phase frame), a size histogram, PathNodes_Insert's grow capacities and allocator calls per job.
 // Self time is carried per phase in ticks (t.rem) so frames shorter than 1 us are not truncated to 0 (v87 dropped up to ~1 us
 // per allocator call).
-// shortcut: prologues checked by bytes only (whole instructions, no relative operand, Steam 1.67, docs/150 §7); no branch-into
-// scan of the stolen bytes. Upgrade: steerro-test row check like loadprof's.
+// Prologues checked by bytes (whole instructions, no relative operand, Steam 1.67, docs/150 §7). The branch-into scan of the
+// stolen bytes (I-150-2) was done for the fix: no intra-function branch lands inside any of the 15 prologues; steerro-test
+// STEERRO_PHASES=1 runs K8's planner with the stubs on.
 
 enum { RJP_PLAN, RJP_CELL, RJP_POST, RJP_INSERT, RJP_WORLD, RJP_LOTLEG, RJP_PORTAL, RJP_CAND, RJP_LOTGRAPH, RJP_PENDING, RJP_WATER,
        RJP_ALLOC, RJP_LOCK, RJP_HOST, RJP_OTHER, RJP_N };
@@ -136,13 +137,17 @@ static bool RjpPush(int phase, DWORD* slot, bool swap) {
     return true;
 }
 
-// pops the frame whose slot is `at` (and any left above it); returns its saved return address
+// pops the frame whose slot is `at` or just below it (and any left above it); returns its saved return address.
+// Searched from the outermost frame like loadprof's LpLeave: 12 of the 15 sites return with `ret N` (callee-cleanup), so the
+// leave thunk sees at = slot + N. The old top-down `slot < at` walk took our own frame for unwound and popped the parent's,
+// returning into the parent's caller with the wrong esp: TS3W.exe vanished ~10 s into every phases job (docs/150 §7 fix,
+// docs/67, ledger §NEW-T). An outer frame's slot is above at: the callee's N argument bytes lie below it.
 static DWORD RjpPop(DWORD* at) {
     RjpThread& t = t_rjp;
     const LONGLONG now = RjpNow();
-    int i = t.n - 1;
-    while (i > 0 && t.f[i].slot < at) i--;  // frames above ours were unwound without a leave
-    if (i < 0) return 0;
+    int i = 0;
+    while (i < t.n && t.f[i].slot > at) i++;  // frames above the one found were unwound without a leave
+    if (i == t.n) return 0;
     while (t.n - 1 > i) { t.n--; InterlockedIncrement(&ts3native_counters.rjpDropped); }
     const RjpFrame f = t.f[i];
     t.n = i;

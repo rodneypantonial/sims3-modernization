@@ -18,14 +18,17 @@ static void TestRouteJobPhases() {
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     assert(code);
-    // inner: Lock_Acquire's prologue (push ebx; push ebp; push esi; mov esi,ecx), pops, mov eax,7; ret
-    static const u8 kIn[] = {0x53, 0x55, 0x56, 0x8B, 0xF1, 0x5E, 0x5D, 0x5B, 0xB8, 0x07, 0x00, 0x00, 0x00, 0xC3};
+    // Both callee-cleanup like the game's sites (12 of 15 end in ret N): a nested ret-N leave popped the parent's frame before the
+    // docs/150 §7 fix (game exit ~10 s into every phases job), so this pair crashes the selftest on the old RjpPop.
+    // inner: Lock_Acquire's prologue (push ebx; push ebp; push esi; mov esi,ecx), pops, mov eax,7; ret 4 (as Lock_Acquire)
+    static const u8 kIn[] = {0x53, 0x55, 0x56, 0x8B, 0xF1, 0x5E, 0x5D, 0x5B, 0xB8, 0x07, 0x00, 0x00, 0x00, 0xC2, 0x04, 0x00};
     memcpy(code, kIn, sizeof(kIn));
-    // outer: PathNodes_Insert's prologue (sub esp,8; push ebx; push ebp), call inner, pop ebp; pop ebx; add esp,8; ret
+    // outer: PathNodes_Insert's prologue (sub esp,8; push ebx; push ebp), push 0, call inner, pop ebp; pop ebx; add esp,8;
+    // ret 8 (as PathNodes_Insert)
     u8* o = code + 64;
-    static const u8 kOut[] = {0x83, 0xEC, 0x08, 0x53, 0x55, 0xE8, 0, 0, 0, 0, 0x5D, 0x5B, 0x83, 0xC4, 0x08, 0xC3};
+    static const u8 kOut[] = {0x83, 0xEC, 0x08, 0x53, 0x55, 0x6A, 0x00, 0xE8, 0, 0, 0, 0, 0x5D, 0x5B, 0x83, 0xC4, 0x08, 0xC2, 0x08, 0x00};
     memcpy(o, kOut, sizeof(kOut));
-    *(LONG*)(o + 6) = (LONG)(code - (o + 10));
+    *(LONG*)(o + 8) = (LONG)(code - (o + 12));
     // owned: mov eax,9; ret (an owner's trampoline); the site's bytes are not World A*'s
     u8* w = code + 128;
     static const u8 kOwned[] = {0xB8, 0x09, 0x00, 0x00, 0x00, 0xC3};
@@ -36,7 +39,10 @@ static void TestRouteJobPhases() {
     assert(RjpInstallAt(RJS_WORLD, (DWORD)(uintptr_t)(code + 200), &owner) && owner == (void*)kRjpStubs[RJS_WORLD]);
     assert(!RjpInstallAt(RJS_CELL, (DWORD)(uintptr_t)(code + 200), NULL));  // other bytes, no owner: skipped
     typedef int(__cdecl * Fn)();
-    const Fn outer = (Fn)o, owned = (Fn)owner;
+    typedef int(__stdcall * Fn2)(int, int);
+    const Fn owned = (Fn)owner;
+    const Fn2 outer2 = (Fn2)o;
+    const auto outer = [outer2]() { return outer2(1, 2); };
     // no job: straight through, nothing counted
     assert(outer() == 7 && owned() == 9 && k.rjpN[0][RJP_INSERT] == 0 && k.rjpN[0][RJP_LOCK] == 0);
     // switch off (rjpReady 0): a job does not arm the stubs
@@ -49,7 +55,7 @@ static void TestRouteJobPhases() {
     const LONGLONG t0 = RjpNow();
     RjpJobBegin(1);
     assert(g_rjpTid == GetCurrentThreadId());
-    assert(outer() == 7 && owned() == 9 && t_rjp.n == 0);
+    assert(outer() == 7 && owned() == 9 && t_rjp.n == 0 && k.rjpDropped == 0);  // the ret-4 leave closes its own frame
     DWORD stk[4] = {};
     assert(RjpPush(RJP_PLAN, &stk[3], false) && RjpPush(RJP_CELL, &stk[1], false));
     Sleep(20);

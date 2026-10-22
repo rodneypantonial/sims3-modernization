@@ -298,3 +298,15 @@ What tells them apart: whether the faulting handler is (inside) an object our fl
 | Build | `game-copy/ts3native.asi.destroypark-fix`, ts3native 0.36.19 (this branch's 0.36.18 + fix), sha256 `6b1a0cdd37519be7f71fbddfaa26969acc254b7b211c239ee0747a1a755be516` |
 | Verify | `tools/harness/queues/destroypark-fix-verify.json` (off-first + on-first as in clean-night-routing-extra.json, clean night). Fixed = 2 clean runs of the queue. Pass also `p5cAgeMaxUs` < 100 ms, `p5cFlushed` within 512 of `p5cParked`, `p5cCountLow` 0 |
 | Effort | ~1.5 h analysis, ~20 min fix and tests, ~20 min docs; live 2 x ~25 min |
+
+## 12. Crash J (2026-10-22 ~15:12 PHT): TS3W.exe gone ~10 s into every `[RouteJobPhases]` job (`asi.phases`, `asi.0324`)
+
+- **Symptom**: all 6 jobs with `[RouteJobPhases] Enabled=1` (`route-phases-2026-10-22-*`, `cellmemo-probe-2026-10-22-*`, `routealloc-2026-10-22-*`) lost the process ~10 s after profiling began: no crash report, no xcpt file, `ts3native.log` ends in normal route gate lines. The same `asi.0324` with the switch off (tailunlock, dedupe) passed.
+- **Cause [verified]**: `RjpPop` (routephases.cpp) matched the leave thunk's `at` against frame slots top-down with `slot < at` = unwound. 12 of the 15 timed entries end in `ret N`, so `at` = slot + N and the function's own frame looked unwound: the parent's frame was popped and its return address used, so the thunk returned into the parent's caller with the callee's esp. The first nested ret-N return in a worker job hit it; whatever ran next on the corrupted stack ended the process before our filter could report (exact last instruction not captured live [inferred]: wrong esp into the caller, /GS or SEH-chain failure). Offline repro: steerro-test `STEERRO_PHASES=1` on the old code faults at `0x625420` in K8's first plans; the selftest's ret-N pair fails its drop count.
+- **Fix**: `RjpPop` searches from the outermost frame for the first `slot <= at` (loadprof's `LpLeave` rule; an outer frame's slot is above the callee's arguments). Branch-into scan of all 15 stolen prologues: none (I-150-2 closed). docs/150 §7 fix note, ledger §250.
+
+| | |
+|---|---|
+| Tests (offline) | selftest `TestRouteJobPhases` with a `ret 4` site inside a `ret 8` site (old: assert); steerro-test `STEERRO_PHASES=1` seeds 1-3 x 3000 ok (11 of 15 sites, 2560 jobs per seed, `rjpDropped` 0; old: AV); `hook-sites --check`, `check-docs-code` ok |
+| Build | `game-copy/ts3native.asi.0326` = master 53bdb56d + fix, sha256 `C13367080FED1473EB925AA7F7B85A8FEBD77B62279E6031A73A51BB4566B63C` |
+| Verify | `route-phases.json`, `cellmemo-probe.json`, `routealloc.json` on 0326 (day, 5 min). Fixed = 2 clean runs with the switch on |
