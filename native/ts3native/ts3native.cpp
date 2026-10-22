@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.27"
+#define TS3NATIVE_VERSION "0.36.28"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4241 int32 (v98 lock holders after v97, version field 98; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4290 int32 (v100 placement RO after v99, version field 100; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1594,8 +1594,20 @@ struct Ts3nCounters {
     LONG fmWouldDiff[2];              // +0x42B8, of those, another answer (must stay 0 before fmMode 1 is trusted)
     LONG fmServed;                    // +0x42C0, failed repeats answered from the memo (fmMode 1)
     LONG fmServedUs;                  // +0x42C4, the served entries' own plan time (us): what the memo saved
+    // v100 (0.36.28, docs/174, fgro.cpp): [PlacementRO] gate-12 F-G (FootprintsNearPoint 0x631F10 from 0x634F10) read-only during jobs
+    LONG fgReady;                     // +0x42C8, 1 = call site 0x635013 retargeted
+    volatile LONG fgMode;             // +0x42CC, switch (--ab placementro): 1 = while a job runs, answer from the clone
+    volatile LONG fgShadow;           // +0x42D0, switch (--ab placementroshadow): 1 = with no job, the game's call then the clone, compared
+    LONG fgCalls;                     // +0x42D4, sim calls with a switch on
+    LONG fgTaken;                     // +0x42D8, answered read-only during a job (no +0x918 / gate wait)
+    LONG fgHits;                      // +0x42DC, of those, answer 1 (a footprint near the point)
+    LONG fgUs;                        // +0x42E0, their clone time (us)
+    LONG fgMaxUs;                     // +0x42E4, the longest
+    LONG fgFb[6];                     // +0x42E8, the game's call instead: state (owner, callback, gate frame, QL nested, mode 0), QL busy, lot/deferred flush, shape, tripwire, job ended
+    LONG fgShadowRuns;                // +0x4300, shadow compares (no job)
+    LONG fgShadowMismatch;            // +0x4304, of those, a different answer (must stay 0)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {99,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {100,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -3420,6 +3432,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "p5c.cpp"
 #include "tailunlock.cpp"
 #include "rtoro.cpp"
+#include "fgro.cpp"  // docs/174: [PlacementRO] (after rtoro.cpp: S2's QL and SrQuery, AvMayRun, PatchCalls)
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 #include "replandedupe.cpp"
@@ -3510,6 +3523,7 @@ static void Run(HMODULE self) {
         InstallLocoWindow(ini);
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallRouteToObjRO(ini);  // docs/140 §12: after [SteerRO] (QL, W1-W6) and [SlotEnabledRO] (SH)
+        InstallPlacementRO(ini);   // docs/174: S2's writer set, like [RouteToObjRO]
         InstallP10(ini);
         InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         InstallPlanDeadline();     // docs/164 §7: after the plan detour, the cost stubs and InstallAsync (SyncIc); before [RouteJobPhases]
