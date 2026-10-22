@@ -55,3 +55,40 @@ per story, not dropped).
 
 Safety: every run uses a scratch copy of the save (never a Baseline save); deaths, births, fires and aging change it. Never focus
 the game window. Driven Sims 8-12 at a time; world stays the real save population.
+
+## 8. Story catalogue (piece C, 2026-10-23)
+
+Files: `tools/harness/stories/personas.json` (11 personas: household shape, `categoryBias`, `templateBias`), `categories.json`
+(default weights: normal 0.45 + world 0.10 = everyday play, lifestage 0.25, chaos 0.10, occult 0.10), `worlds/*.json` (Sunset Valley,
+Bridgeport, Isla Paradiso, Moonlight Falls: what each is good for, plus biases; a world absent from the census never matches),
+`templates/*.json` (110 templates). Bias keys are template id prefixes, the longest matching prefix wins; persona, world and
+category factors multiply.
+
+Conventions the engine (B) must accept beyond §2:
+- a step `target` may be the string `"$actor.<role>"` (a Sim target) instead of a `{find, value}` object;
+- `ep` values: `WorldAdventures`, `LateNight`, `Pets`, `Showtime`, `Supernatural`, `Seasons`, `UniversityLife`, `IslandParadise`,
+  `Generations`, `IntoTheFuture` (map the census EP names onto these); `venue`/`rabbithole`/`object` value `any` = any match;
+- `interact` labels are English pie-menu text, matched case-insensitively as a prefix (`"Have"` = any "Have ..." meal); most are
+  `optional` because labels differ per EP and age; args of existing commands use each handler's `Args` names (`sim`, `other`, ...);
+- `$target` in args = the resolved step target (lot for venue/rabbithole/shop, object id for object), `$lot` = the actor's lot.
+
+| Category | Count | Templates |
+|---|---|---|
+| normal: daily | 10 | daily-work-day, -school, -cook-family-meal, -quick-meal, -clean-house, -pay-bills, -sleep-night, -shower-bathroom, -autonomy-hour, -tv-and-computer |
+| normal: skills | 14 | skill-read-book, -skill-book, -learn-recipe, -instrument, -painting, -chess, -gym, -garden, -fishing, -telescope, -homework, -class-rabbithole, -logic-chess-park, -max-cheat-burst |
+| normal: social | 11 | social-chat, -flirt-date, -date-restaurant, -woohoo, -propose-marriage, -wedding-party, -house-party, -make-enemy, -phone-call, -invite-over, -visit-community |
+| normal: shop, build, CAS, camera | 12 | shop-bookstore, -grocery, -consignment, -buy-place-furniture; build-mode-walls, -mode-flip, -sell-replace; cas-plan-outfit, -outfit-swaps; cam-far, -populated, -pan-follow |
+| normal: pets, travel | 7 | pet-adopt, -train-play, -horse-ride, -stray-strays; travel-vacation, -university, -future |
+| world | 15 | world-ip-dive, -ip-houseboat-move, -ip-boat-travel, -ip-sea-crowd, shop-ip-stall, world-sv-park, -sv-night-seacheck, -nightlife-bar, -nightlife-club, -bp-celebrity, -bp-vampire-night, -mf-hangout, -mf-elixir-shop, -strand-stuck, -portal-trip |
+| lifestage | 15 | life-try-for-baby, -pregnancy-to-birth, -hospital-birth, -toddler-skills, -baby-care, -teen-prom-driving, -age-up-cake, -elder-day, -old-age-death, -ghost-haunt, -adoption, -make-family-member, gen-short-lifespan-days, gen-family-line, social-birthday |
+| chaos | 13 | chaos-pool-drown, -kitchen-fire, -fire-spot, -burglar-night, -thunderstorm, -starvation, -electrocution, -brawl-crowd, -meteor, -blizzard-heatwave, -vfx-swarm, -zombie-night, social-fight |
+| occult | 13 | occult-vampire-bite, -werewolf-full-moon, -fairy-zombie-moon, -witch-spells, -genie-wishes, -mummy-curse, -ghost-haunting, -mermaid, -plantsim, -imaginary-friend, -robot, -mixed-household, -zombie-cure |
+
+Gaps (stories that need a command we lack; today they run a weaker stand-in or wait for a random roll):
+- `spawn_burglar` (chaos-burglar-night uses a guessed cheat name plus the night roll); `spawn_meteor` and a lightning strike on a
+  spot (chaos-meteor, chaos-thunderstorm only set weather); `set_celebrity` (world-bp-celebrity tries a best-effort `reflect_call`);
+  `fire_event {prom|graduation|festival}` (life-teen-prom-driving); `adopt {species, age}` through the game's adoption flow (pet-adopt
+  and life-adoption use `make_sim` or the phone); `throw_party {type}` without the phone dialog; `set_autonomy {sim, on}` per Sim
+  (chaos-starvation calls `autonomy` with guessed args); moon phase in `test_env` if it cannot set one (moon `prepare`).
+- Pie labels are unverified until a first run: each run's coverage table should list `interact` steps that never matched, so the
+  labels can be fixed from `list_interactions`.
