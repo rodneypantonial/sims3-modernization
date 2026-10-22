@@ -1541,8 +1541,27 @@ struct Ts3nCounters {
                                      //   full (asked, not kept), 3 clone run
     LONG dmShadow;                   // +0x4118, DoorMemo=2: repeats asked anyway and compared
     LONG dmMismatch;                 // +0x411C, of those, a different answer (must stay 0)
+    // v97 (docs/164, syncphases.cpp): [RouteJobPhases] SyncPlans=1, observe only: the phase timers on sim-thread sync plans.
+    // Phase index = RJP_* (routephases.cpp); loop index 0 goal-lot entry loop (world A* from 0x65F809), 1 open-ground goals
+    // (0x65FB99 / 0x65FDA5), 2 circle pre-pass (0x6762B4, nested in its outer call), 3 other caller
+    LONG sypMode;                     // +0x4120, 1 = sessions armed (Route_PlanLocked site timed)
+    LONG sypPlans[3];                 // +0x4124, sync plans by result: succeeded, failed, no Route_PlanLocked ran
+    LONG sypUs[3];                    // +0x4130, their summed time (us)
+    LONG sypMaxUs;                    // +0x413C
+    LONG sypEntry[2];                 // +0x4140, sessions opened at: 0 the route IC's sync path (SyncIc), 1 Route_PlanLocked
+    LONG sypBusy;                     // +0x4148, sim plans not timed: another thread's session was open
+    LONG sypStale;                    // +0x414C, sessions ended by a later entry (the opening frame was unwound)
+    LONG sypPhaseUs[15];              // +0x4150, self time by phase, all sync plans (us)
+    LONG sypLongN;                    // +0x418C, plans >= [RouteAsync] LogFallbackMs (one log line each, rate-limited)
+    LONG sypLongPhaseUs[15];          // +0x4190, self time by phase of those plans
+    LONG sypLoopN[4];                 // +0x41CC, world A* calls by caller (loop index above)
+    LONG sypLoopUs[4];                // +0x41DC, their inclusive time (us)
+    LONG sypLongLoopN[4];             // +0x41EC, the same for plans >= LogFallbackMs
+    LONG sypLongLoopUs[4];            // +0x41FC
+    LONG sypLines;                    // +0x420C, split lines logged
+    LONG sypLinesDropped;             // +0x4210, split lines over the 20 per minute limit
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {96,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {97,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2761,7 +2780,10 @@ static void RfbNote(int why, LONG ms, const char* entry, DWORD handle, const voi
 // the route IC on this thread. Plan: timed only in Mode 1 with LogFallbackMs or SyncCapMs set (two QPC reads per sync plan);
 // A10 kinds: always timed (arSyncUs), logged like Plan's. docs/134 SyncCapMs: the world A* of this sim-thread plan ends at
 // the cap through the [RouteBudget] stubs (an ordinary no-path failure), whatever the reason it is not async
+static bool SypIcWants();  // syncphases.cpp (docs/164): [RouteJobPhases] SyncPlans session around the whole sync IC
+static u8* SypIcRun(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret);
 static u8* SyncIc(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret) {
+    if (SypIcWants()) return SypIcRun(kind, out, handle, pt, why, entry, ret);
     Ts3nCounters& k = ts3native_counters;
     const LONG cap = k.asyncMode == 1 ? k.fbCapUs : 0;
     if (!kind && !cap && (!k.rfbLogMs || k.asyncMode != 1)) return g_icPlanOrig(out, handle);
@@ -3075,6 +3097,8 @@ static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD op
 static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD key);
 // [RouteGate] (routegate.cpp) owner tracking for world+0x918: success returns the recursion count (> 0), -1/-2 = failed
 static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
+static bool SypLockBegin(DWORD* slot);  // syncphases.cpp (docs/164)
+static void SypLockEnd(DWORD* slot);
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     QlSharedTrip(SLD_LOCK);
     if (t_tuOpen && lock == g_rgLock) TuTrip(0);  // TailUnlock: the worker's own +0x918 back first (a recursive acquire then)
@@ -3090,7 +3114,10 @@ static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadl
         return 2;
     }
     const DWORD key = t_waitKey ? t_waitKey : t_steerRet ? t_steerRet : t_rtoKey ? t_rtoKey : (DWORD)(uintptr_t)_ReturnAddress();
+    volatile DWORD spSlot = 0;  // docs/164: the whole wait (pump included) as a lock frame of an open sync plan session
+    const bool sp = SypLockBegin((DWORD*)&spSlot);
     const LONG r = LockAcquireAsync(lock, edx, deadline, key);
+    if (sp) SypLockEnd((DWORD*)&spSlot);
     if (g_unOn && lock == g_rgLock && r == 1) UnAcq(key);
     if (lock == g_rgLock && r > 0) {
         if (r == 1) {
@@ -3313,6 +3340,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "crashreport.cpp"
 #include "earlyout.cpp"
 #include "routephases.cpp"
+#include "syncphases.cpp"  // docs/164: [RouteJobPhases] SyncPlans (needs routephases.cpp)
 #include "cellmemo.cpp"
 #include "hostcalls.cpp"
 

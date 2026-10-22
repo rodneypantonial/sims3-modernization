@@ -1,6 +1,7 @@
 // [RouteJobPhases] report (docs/150 §7, counters v87): where the route worker's job time goes, ms/s per phase and job kind.
 //   node tools/harness/route-phases-report.ts probe-out/queue/route-phases-<date>-<job>-native.json [...] [--seconds 300]
 //   node tools/harness/route-phases-report.ts --self-check
+//   node tools/harness/route-phases-report.ts --sync <ts3native.log> [...] [--min 300]   (docs/164 SyncPlans: per-plan splits)
 // Counters v92 (docs/150 §14) add the allocator call-site table: printed after the phases when present (function names from
 // game-copy/analysis/functions.csv when that file exists, --functions to point elsewhere).
 // Reads the queue's native dump ({before, after}) and uses after - before over --seconds (the profile length, default 300).
@@ -123,10 +124,68 @@ export function hostSplit(b: Counters, a: Counters, seconds: number) {
   return { ok, gateH2, gateH1, ratio, lines };
 }
 
+// docs/164 [RouteJobPhases] SyncPlans: the per-plan split lines of a ts3native log
+//   route phases: sync plan N ms <succeeded|failed|no-plan>, entry E, route H, planlocked P; loops entry=n/ms ground=n/ms
+//   prepass=n/ms othercaller=n/ms; ms plan=.. cell=.. ... other=..
+export type SyncPlan = { ms: number; res: string; entry: string; route: string; planlocked: number;
+  loops: Record<string, [number, number]>; phases: Record<string, number> };
+export function parseSyncLines(log: string): SyncPlan[] {
+  const out: SyncPlan[] = [];
+  const re = /route phases: sync plan (\d+) ms (\S+), entry (.+?), route (\S+), planlocked (\d+); loops (.*?); ms(.*)$/;
+  for (const line of log.split(/\r?\n/)) {
+    const m = re.exec(line);
+    if (!m) continue;
+    const loops: Record<string, [number, number]> = {}, phases: Record<string, number> = {};
+    for (const [, k, n, ms] of m[6].matchAll(/(\w+)=(\d+)\/(\d+)/g)) loops[k] = [+n, +ms];
+    for (const [, k, v] of m[7].matchAll(/(\w+)=(\d+)/g)) phases[k] = +v;
+    out.push({ ms: +m[1], res: m[2], entry: m[3], route: m[4], planlocked: +m[5], loops, phases });
+  }
+  return out;
+}
+// One row per plan >= min ms: the top phases, the loop split and whether SyncCapMs (world A* node clock) could have cut it:
+// "cap: yes" only when world A* self time is >= half the plan (docs/164 §3: no other phase is capped)
+export function syncReport(plans: SyncPlan[], min: number) {
+  const lines: string[] = [];
+  const big = plans.filter(p => p.ms >= min).sort((a, b) => b.ms - a.ms);
+  const sum: Record<string, number> = {};
+  for (const p of big) {
+    for (const [k, v] of Object.entries(p.phases)) sum[k] = (sum[k] ?? 0) + v;
+    const top = Object.entries(p.phases).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 4)
+      .map(([k, v]) => `${k} ${v} (${Math.round((100 * v) / Math.max(1, p.ms))}%)`).join(', ');
+    const l = p.loops, world = p.phases.world ?? 0;
+    lines.push(`${String(p.ms).padStart(6)} ms ${p.res.padEnd(9)} ${p.entry} route ${p.route} x${p.planlocked}: ${top}; entry loop ` +
+      `${l.entry?.[0] ?? 0} x ${l.entry?.[1] ?? 0} ms, open ground ${l.ground?.[0] ?? 0} x ${l.ground?.[1] ?? 0} ms; cap: ${world * 2 >= p.ms ? 'yes' : 'no'}`);
+  }
+  const total = big.reduce((s, p) => s + p.ms, 0);
+  lines.unshift(`sync plans >= ${min} ms: ${big.length} of ${plans.length} lines, ${total} ms; by phase: ` +
+    Object.entries(sum).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k} ${(total ? (100 * v) / total : 0).toFixed(1)}%`).join(', '));
+  return { big, lines };
+}
+
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, seconds: { type: 'string', default: '300' },
-    functions: { type: 'string', default: 'game-copy/analysis/functions.csv' } } });
-  if (values['self-check']) {
+    functions: { type: 'string', default: 'game-copy/analysis/functions.csv' }, sync: { type: 'boolean' }, min: { type: 'string', default: '300' } } });
+  if (values.sync && !values['self-check']) {
+    if (!positionals.length) { console.error('usage: node tools/harness/route-phases-report.ts --sync <ts3native.log> [...] [--min 300]'); process.exit(2); }
+    let any = false;
+    for (const f of positionals) {
+      const r = syncReport(parseSyncLines(readFileSync(f, 'utf8')), Number(values.min));
+      any ||= r.big.length > 0;
+      console.log(`== ${f}\n${r.lines.join('\n')}`);
+    }
+    process.exitCode = any ? 0 : 1;  // queue pass rule: split lines present
+  } else if (values['self-check']) {
+    const log = 'x\n[t] route phases: sync plan 7361 ms failed, entry IC Plan/NoStart/nojob, route 1234ABCD, planlocked 3; loops entry=5/640 ' +
+      'ground=0/0 prepass=5/20 othercaller=0/0; ms plan=40 cell=4100 post=100 insert=20 world=700 lotleg=300 portal=12 cand=50 lotgraph=0 ' +
+      'pending=0 water=0 alloc=900 lock=0 other=1139\n[t] route phases: sync plan 120 ms succeeded, entry Route_PlanLocked (no IC), ' +
+      'route 00000000, planlocked 1; loops entry=0/0 ground=1/90 prepass=0/0 othercaller=0/0; ms plan=1 cell=0 post=0 insert=0 world=100 ' +
+      'lotleg=0 portal=0 cand=0 lotgraph=0 pending=0 water=0 alloc=0 lock=0 other=19\n';
+    const ps = parseSyncLines(log), sr = syncReport(ps, 300);
+    if (ps.length !== 2 || ps[0].loops.entry[0] !== 5 || ps[0].phases.cell !== 4100 || ps[1].entry !== 'Route_PlanLocked (no IC)' ||
+        sr.big.length !== 1 || !sr.lines[1].includes('cell 4100 (56%)') || !sr.lines[1].includes('entry loop 5 x 640 ms') ||
+        !sr.lines[1].includes('cap: no') || syncReport(ps, 100).lines[2]?.includes('cap: yes') !== true)
+      throw new Error('route-phases-report sync self-check failed\n' + sr.lines.join('\n'));
     const b: Counters = { asyncUs: 1000 };
     const a: Counters = { version: 87, rjpReady: 1, rjpHooks: 15, asyncUs: 30_001_000, rjpJobs_0: 1000, rjpJobUs_0: 20_000_000,
       rjpUs_0_1: 8_000_000, rjpN_0_1: 3000, rjpUs_0_11: 6_000_000, rjpN_0_11: 90000, rjpUs_0_14: 6_000_000, rjpN_0_14: 1000,

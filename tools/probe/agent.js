@@ -1435,6 +1435,12 @@ rpc.exports = {
         'hcServeMaxUs', 'hcReturnUs', 'hcNestedUs', 'hcQueueSleepUs', 'hcSleepN', 'hcOtherCalls', 'hcDoorQ', 'hcDoorRepeatJob',
         'hcDoorRepeatJobWaitUs', 'hcDoorRepeatDiff', 'hcDoorRepeatXJob', 'hcDoorRepeatXJobDiff', 'hcDoorFull', 'hcDoorWaitUs',
         'dmHits', 'dmMisses', ...n('dmFb', 4), 'dmShadow', 'dmMismatch');
+      // v97 (docs/164, syncphases.cpp): [RouteJobPhases] SyncPlans=1 at +0x4120; sypPlans/sypUs_<r> 0 succeeded, 1 failed, 2 no
+      // Route_PlanLocked; sypEntry_<e> 0 route IC sync path, 1 Route_PlanLocked; syp*PhaseUs_<p> = RJP_* order
+      // (route-phases-report.ts PHASES); syp*Loop*_<l> 0 goal-lot entry loop, 1 open ground, 2 circle pre-pass, 3 other caller
+      if (c.readS32() >= 97) f.push('sypMode', ...n('sypPlans', 3), ...n('sypUs', 3), 'sypMaxUs', ...n('sypEntry', 2), 'sypBusy',
+        'sypStale', ...n('sypPhaseUs', 15), 'sypLongN', ...n('sypLongPhaseUs', 15), ...n('sypLoopN', 4), ...n('sypLoopUs', 4),
+        ...n('sypLongLoopN', 4), ...n('sypLongLoopUs', 4), 'sypLines', 'sypLinesDropped');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

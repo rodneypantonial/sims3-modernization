@@ -1760,6 +1760,7 @@ static DWORD WINAPI K8Watch(void*) {
 // histories would; with the options ctor patch (optsinit.cpp) every plan must still match
 static bool g_k8Dirty;
 static bool g_k8Rjp;  // STEERRO_PHASES=1 (docs/150 §7 fix): every K8 plan runs as a [RouteJobPhases] job of this thread
+static bool g_k8Sp;   // STEERRO_SYNCPHASES=1 (docs/164): every K8 plan runs as a SyncPlans session of this thread instead
 static __declspec(noinline) void K8ZeroStack(DWORD fill = 0) {
     volatile DWORD z[16 * 1024];
     for (int i = 0; i < 16 * 1024; i++) z[i] = fill;
@@ -1785,7 +1786,13 @@ static void K8Run(u8* Wp, u8* world, const K8Q& q, K8Ans* a) {
     // docs/159: the door stub sees K8's plan as a worker job (DoorMemo=2 shadow: every repeat asked and compared)
     const DWORD k8Worker = g_workerTid;
     if (g_k8Rjp) t_hcJob = ++g_hcJobSeq, g_workerTid = GetCurrentThreadId();
+    if (g_k8Sp) {
+        if (t_syp.open) SypEnd();  // a copy run that faulted inside the planner left its session open
+        static DWORD spSlot;
+        if (!SypBegin(SYP_IC, &spSlot)) assert(!"SyncPlans session refused");
+    }
     a->ret = kK8Plan(Wp, NULL, job, sv, goal, 0.0f, gv, &path, &si, &gi, q.flags, NULL, q.mode, 0);
+    if (g_k8Sp) SypEnd();
     if (g_k8Rjp) t_hcJob = 0, g_workerTid = k8Worker;
     if (g_k8Rjp) RjpJobEnd(0);
     g_k8Since = GetTickCount64();
@@ -4460,12 +4467,20 @@ int main(int argc, char** argv) {
         // STEERRO_PHASES=1 (docs/150 §7 fix): [RouteJobPhases] stubs on every planner site whose prologue is still the game's
         // (the allocator, Lock_Acquire and world A* are K8's own fakes/counters here: skipped); the old RjpPop crashed on the
         // first nested ret-N leave
-        g_k8Rjp = GetEnvironmentVariableA("STEERRO_PHASES", NULL, 0) > 0;
+        // STEERRO_SYNCPHASES=1 (docs/164): the same stubs, each K8 plan a SyncPlans session; the world A* site is timed inside K8's
+        // counter (as inside [RouteEarlyOut] in game), so the loop split has to find the game's return address above that frame
+        g_k8Sp = GetEnvironmentVariableA("STEERRO_SYNCPHASES", NULL, 0) > 0;
+        g_k8Rjp = !g_k8Sp && GetEnvironmentVariableA("STEERRO_PHASES", NULL, 0) > 0;
         int rjpSites = 0;
         if (g_k8Rjp) {
             for (int i = 0; i < RJS_N; i++) rjpSites += RjpInstallAt(i, kRjpSites[i].at, NULL);
             ts3native_counters.rjpReady = 1;
             if (HcInstallDoor(P4_DOOR_AT, P4_DOOR_TARGET)) g_hcOn = 1, ts3native_counters.dmMode = 2;  // docs/159 door stub, shadow
+        }
+        if (g_k8Sp) {
+            for (int i = 0; i < RJS_N; i++)
+                rjpSites += RjpInstallAt(i, kRjpSites[i].at, i == RJS_WORLD ? (void**)&g_k8AsOrig : NULL);
+            ts3native_counters.rfbLogMs = 0;  // no split lines from K8
         }
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_k8Main, 0, FALSE, DUPLICATE_SAME_ACCESS);
         g_rfSites = GetEnvironmentVariableA("STEERRO_ALLOCSITES", NULL, 0) > 0;  // docs/150 §14: EA allocator calls by game call site (off by default)
@@ -4544,6 +4559,22 @@ int main(int argc, char** argv) {
                g_k8Calls[11], g_k8Calls[12], g_k8Calls[14], g_k8Calls[7], g_k8Calls[10], g_k8Calls[16], g_k8Calls[17]);
         assert(g_k8Guarded == g_k8Plans && g_k8Found > g_k8Plans / 3 && g_k8LotLeg > 0 && kinds == 9 && g_k8Neg == 2 &&
                g_k8Hashes > 0 && g_k8Ga[1] > 0 && g_k8Cw[1] > 0);
+        if (g_k8Sp) {
+            if (t_syp.open) SypEnd();  // the last copy run that faulted inside the planner (K8RunCopyTry)
+            const Ts3nCounters& rc = ts3native_counters;
+            const LONG plans = rc.sypPlans[0] + rc.sypPlans[1] + rc.sypPlans[2], us = rc.sypUs[0] + rc.sypUs[1] + rc.sypUs[2];
+            LONG sum = 0;
+            for (int i = 0; i < RJP_N; i++) sum += rc.sypPhaseUs[i];
+            printf("K8 [RouteJobPhases] SyncPlans (STEERRO_SYNCPHASES): %d of %d sites, %ld sessions (%ld us, phases %ld us); world "
+                   "A* calls entry loop %ld, open ground %ld, pre-pass %ld, other caller %ld; self us cand %ld, lot leg %ld, cell %ld, "
+                   "world %ld, insert %ld, post %ld; dropped (unwound) %ld; sessions opened %ld, K8 plans %ld\n",
+                   rjpSites, (int)RJS_N, plans, us, sum, rc.sypLoopN[0], rc.sypLoopN[1], rc.sypLoopN[2], rc.sypLoopN[3],
+                   rc.sypPhaseUs[RJP_CAND], rc.sypPhaseUs[RJP_LOTLEG], rc.sypPhaseUs[RJP_CELL], rc.sypPhaseUs[RJP_WORLD],
+                   rc.sypPhaseUs[RJP_INSERT], rc.sypPhaseUs[RJP_POST], rc.rjpDropped, rc.sypEntry[0], (LONG)g_k8Plans);
+            assert(plans >= g_k8Plans && rc.sypEntry[0] == plans && rc.sypLoopN[0] + rc.sypLoopN[1] > 0 && rc.sypLoopN[3] == 0 &&
+                   rc.sypPhaseUs[RJP_CAND] > 0 && rc.sypPhaseUs[RJP_LOTLEG] > 0 && sum <= us && sum >= us - plans * RJP_N);
+            for (int i = 0; i < RJP_N; i++) assert(rc.rjpN[0][i] == 0);  // no worker rows
+        }
         if (g_k8Rjp) {
             const Ts3nCounters& rc = ts3native_counters;
             printf("K8 [RouteJobPhases] (STEERRO_PHASES): %d of %d sites, %ld jobs; entries cand %ld, lot leg %ld, cell %ld, portal %ld, "
