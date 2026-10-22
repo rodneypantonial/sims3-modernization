@@ -3542,3 +3542,13 @@ Same columns as §3. Sources: `probe-out/profile/unseen-water-cause-2026-10-22-i
 | I-249-2 | 143 §8.17 | The dock-edge failures (5 on, 5 off) are Sims our Go Here sent into the berth: the gangway's forward line points at where the boat docks | rerun with the fixed check (dock targets = placed spots) | `unseen-dock-edge` | watched dock Sims stay dry; `left`/intent rows explain any water | - | inferred (old check threw with counts only, no rows) |
 | I-249-3 | 143 §8.17 | A houseboat sailing under autopilot keeps its deck Sims on its lot when nothing routes them off | fixed check, on and off | `unseen-houseboat-move` | `watched` = Sims placed, no stranded row, `left_deck_dry` 0 or explained | - | inferred (partial live: run 1 mid check 5 of 5 on the deck at 75 m out (throttle on); not yet with the fixed walk targets) |
 | I-249-4 | 143 §8.17 | `[UnseenThrottle]` strands no deck or dock walker in water when the support moves | fixed check, throttle on vs off | `unseen-houseboat-move`, `unseen-dock-edge` | 0 failing rows both sides | require on the fixed check | open (cleared of the 2026-10-22 failures only) |
+
+## §NEW-T. Additions 2026-10-22 (docs/150 §7 fix, docs/67 §12: `[RouteJobPhases]` process loss; disassembly + offline, fixed build not run)
+
+Same columns as §3. Sources: `probe-out/queue/route-phases-2026-10-22-*`, `cellmemo-probe-2026-10-22-*`, `routealloc-2026-10-22-*` logs; capstone on `game-copy/bin/TS3W.exe`; steerro-test `STEERRO_PHASES=1`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-NEW-T-1 | 150 §7 | 12 of the 15 `[RouteJobPhases]` entries return with `ret N` (only `0x82C420`, `0x4E3F90`, `0x4E3F70` with a plain `ret`) | capstone walk of every reachable instruction from each entry | - | ret forms as listed in docs/150 §7 fix | - | **verified** |
+| I-NEW-T-2 | 67 §12 | The old `RjpPop` popped the parent's frame on a nested ret-N leave and returned into the parent's caller with the wrong esp; this is what ended TS3W.exe in the 6 jobs | old code under steerro `STEERRO_PHASES=1` and the ret-N selftest pair | `bp-route-phases-verify` on 0326 | old: AV in the first K8 plans / drop count 2; fixed: no loss in game | game loss on 0326 = another cause, capture it | **verified** offline (mechanism); the live link is **inferred** (no live capture) |
+| I-150-2 | 150 §7 | No branch into bytes 1..len-1 of the 15 stolen prologues | whole-`.text` byte scan of rel8/rel32 jmp, jcc, call targets + per-function walk | - | 0 hits | a hit = call-site hook | **verified** (0 hits; supersedes the §233 row) |

@@ -1759,6 +1759,7 @@ static DWORD WINAPI K8Watch(void*) {
 // 0.34.1 [OptsInit] check: with g_k8Dirty the copy side keeps the stack earlier calls left (live cleared), as two threads'
 // histories would; with the options ctor patch (optsinit.cpp) every plan must still match
 static bool g_k8Dirty;
+static bool g_k8Rjp;  // STEERRO_PHASES=1 (docs/150 §7 fix): every K8 plan runs as a [RouteJobPhases] job of this thread
 static __declspec(noinline) void K8ZeroStack(DWORD fill = 0) {
     volatile DWORD z[16 * 1024];
     for (int i = 0; i < 16 * 1024; i++) z[i] = fill;
@@ -1780,7 +1781,9 @@ static void K8Run(u8* Wp, u8* world, const K8Q& q, K8Ans* a) {
     u8* path = NULL;
     DWORD si = 0, gi = 0xFFFFFFFF;  // *gIdx < 0: no preselected goal record, the goal point (arg 3) is used (0x65EAB8)
     if (!g_k8Dirty || Wp == g_sf.W) K8ZeroStack(0);  // dirty: the copy side keeps what earlier calls left (the I-94-322 shape)
+    if (g_k8Rjp) RjpJobBegin(0);
     a->ret = kK8Plan(Wp, NULL, job, sv, goal, 0.0f, gv, &path, &si, &gi, q.flags, NULL, q.mode, 0);
+    if (g_k8Rjp) RjpJobEnd(0);
     g_k8Since = GetTickCount64();
     a->sIdx = si, a->gIdx = gi, a->n = 0;
     if (path) {  // shortcut: the path object is not released (test process)
@@ -4450,6 +4453,15 @@ int main(int argc, char** argv) {
             static const u8 kGa[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0};
             g_k8GaOrig = (K8GaFn)InstallDetour("K8 count 0x654CC0", 0x00654CC0, kGa, sizeof(kGa), (void*)K8GaCount);
         }
+        // STEERRO_PHASES=1 (docs/150 §7 fix): [RouteJobPhases] stubs on every planner site whose prologue is still the game's
+        // (the allocator, Lock_Acquire and world A* are K8's own fakes/counters here: skipped); the old RjpPop crashed on the
+        // first nested ret-N leave
+        g_k8Rjp = GetEnvironmentVariableA("STEERRO_PHASES", NULL, 0) > 0;
+        int rjpSites = 0;
+        if (g_k8Rjp) {
+            for (int i = 0; i < RJS_N; i++) rjpSites += RjpInstallAt(i, kRjpSites[i].at, NULL);
+            ts3native_counters.rjpReady = 1;
+        }
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_k8Main, 0, FALSE, DUPLICATE_SAME_ACCESS);
         g_rfSites = GetEnvironmentVariableA("STEERRO_ALLOCSITES", NULL, 0) > 0;  // docs/150 §14: EA allocator calls by game call site (off by default)
         g_k8Since = GetTickCount64();  // from here on: 10 s without a finished plan = a hang (cuts and builds included)
@@ -4527,6 +4539,15 @@ int main(int argc, char** argv) {
                g_k8Calls[11], g_k8Calls[12], g_k8Calls[14], g_k8Calls[7], g_k8Calls[10], g_k8Calls[16], g_k8Calls[17]);
         assert(g_k8Guarded == g_k8Plans && g_k8Found > g_k8Plans / 3 && g_k8LotLeg > 0 && kinds == 9 && g_k8Neg == 2 &&
                g_k8Hashes > 0 && g_k8Ga[1] > 0 && g_k8Cw[1] > 0);
+        if (g_k8Rjp) {
+            const Ts3nCounters& rc = ts3native_counters;
+            printf("K8 [RouteJobPhases] (STEERRO_PHASES): %d of %d sites, %ld jobs; entries cand %ld, lot leg %ld, cell %ld, portal %ld, "
+                   "insert %ld, post %ld, lot graph %ld, water %ld; dropped (unwound) %ld\n",
+                   rjpSites, (int)RJS_N, rc.rjpJobs[0], rc.rjpN[0][RJP_CAND], rc.rjpN[0][RJP_LOTLEG], rc.rjpN[0][RJP_CELL],
+                   rc.rjpN[0][RJP_PORTAL], rc.rjpN[0][RJP_INSERT], rc.rjpN[0][RJP_POST], rc.rjpN[0][RJP_LOTGRAPH], rc.rjpN[0][RJP_WATER],
+                   rc.rjpDropped);
+            assert(rc.rjpJobs[0] >= g_k8Plans && rc.rjpN[0][RJP_CAND] > 0 && rc.rjpN[0][RJP_LOTLEG] > 0 && rc.rjpN[0][RJP_INSERT] > 0);
+        }
     }
     printf("steerro-test ok\n");
     return 0;
