@@ -184,6 +184,15 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     const bool verify = c.mode == 3;
     const bool noLend = verify && !g_p5VerLend;  // VerifyLend: the verify job's clone run also runs in the lent window
     InterlockedIncrement(&k.m2Plans);
+#ifdef TS3N_FAULTINJ
+    g_fiPlan = 0;  // docs/157: every Nth plan injects the next FaultInject bit in turn
+    if (const LONG turn = g_fiMask & FI_TURN)
+        if (++g_fiN % g_fiEvery == 0) {
+            do g_fiTurn = (g_fiTurn + 1) & 31; while (!(turn & (1 << g_fiTurn)));
+            g_fiPlan = 1 << g_fiTurn | (g_fiMask & FI_EAHEAP);
+            Log("FaultInject: Mode=2 plan %lu (armed plan %ld) injects 0x%lX", c.seq, g_fiN, g_fiPlan);
+        }
+#endif
     int why = c.abort;  // the capture's
     if (why < 0 && (!g_p5On || !(k.snP4Ready & 1))) why = P4_AB_OTHER;
     if (why < 0 && outList[0] != (int)(uintptr_t)outList) {  // the clone's nodes go into an empty list only
@@ -283,6 +292,9 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     if (rel & P4REL_WRAP) g_p4Work.wrap = 0;
     c.armed = 0;  // nothing left for P4Shadow after J_DONE
     P4JobFree(c);
+#ifdef TS3N_FAULTINJ
+    g_fiPlan = 0;  // a bit the plan never reached (refused before the acquire or the run) is not carried over
+#endif
     P5Log5();
     return r;
 }
@@ -304,5 +316,10 @@ static void ApplyP5(const wchar_t* ini) {
     g_p5On = 1;
     Log("OK   route snapshot P5 (Mode=2): ReplanFromPosition jobs take the clone answer; VerifyEvery=%ld; door asks proxied to the "
         "sim thread; fallback = the game's own plan%s", g_p5Verify, g_p5VerLend ? "; VerifyLend=1 (verify jobs lend +0x918 too)" : "");
+#ifdef TS3N_FAULTINJ
+    g_fiMask = GetPrivateProfileIntW(L"RouteSnap", L"FaultInject", 0, ini) & FI_LIVE;
+    g_fiEvery = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"FaultInjectEvery", 10, ini), 1, 100000);
+    Log("route snapshot P5: FAULTINJ build (docs/157): FaultInject=0x%lX every %ld armed plans", g_fiMask, g_fiEvery);
+#endif
     ApplyP5b(ini);
 }

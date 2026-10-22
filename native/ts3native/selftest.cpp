@@ -1,5 +1,6 @@
 // Self-check for the patch helpers on local memory (no game needed). Built and run by build.cmd.
 #define TS3NATIVE_NO_DLLMAIN
+#define TS3N_FAULTINJ  // docs/157: the P5 / P5b / P5c fault-injection hooks (p4.cpp, p5.cpp), test builds only
 #include "ts3native.cpp"
 #include <assert.h>
 #include "savecompress-fake.h"
@@ -10826,6 +10827,28 @@ static void TestP5() {
     P5ModGuard();
     P5ModGuard();
     assert(k.m2Guard == (1 | 4) && g_p5On);
+    // docs/157 (TS3N_FAULTINJ): a refusal storm, 64 clone builds out of memory in a row: each released to the provider and
+    // answered by the game's plan, Mode=2 stays on (no breaker by design: a refusal costs the request its clone run only)
+    {
+        g_fiMask = FI_OOM, g_fiEvery = 1, g_fiN = 0, g_fiTurn = 0;
+        const LONG mat = k.m2Fb[P4_AB_MAT], taken0 = k.m2Taken;
+        for (int i = 0; i < 64; i++) {
+            g_pvRel = 0;
+            P5Fallback(0, &k.m2Fb[P4_AB_MAT], list, s, g, opts);
+            assert(g_pvRel == 0x100 && g_fiPlan == 0);  // released with no flags, the hold not left to time out
+        }
+        assert(k.m2Fb[P4_AB_MAT] == mat + 64 && k.m2Taken == taken0 && g_p5On && g_p4On);
+        // a foreign ReplanFromPosition job with FbJobCapMs (the deadline already past on this thread): the clone run is not
+        // under CallPlanBudget, so the job cap never cuts a clone search short; the clone answer is taken whole
+        g_fiMask = FI_BUDGET;
+        const LONG ready = k.budgetReady;
+        k.budgetReady = 1, t_fbCapUs = 1, t_fbDeadline = 1, t_jobT0 = 1;
+        int o2b;
+        P5RunJob(0, list, s, g, opts, &o2b);
+        assert(g_fiBudgetOn == 0 && k.m2Taken == taken0 + 1 && o2b == 1);
+        k.budgetReady = ready, t_fbCapUs = 0, t_fbDeadline = 0, t_jobT0 = 0, g_fiMask = 0;
+        P4FakeListFree(list, NULL);
+    }
     // a fault in the clone run: P4 and Mode=2 off for the session, the request answered by the game's plan
     static u8 fkHeap[0x4E8];
     static DWORD fkHeapSlot;
@@ -10863,6 +10886,7 @@ static void TestP5() {
 #include "hitchattr-test.h"  // TestHitchAttr ([HitchAttr], docs/96 §9)
 #include "unseen-test.h"  // TestUnseen ([UnseenProbe], docs/143)
 #include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
+#include "p5fault-test.h"  // TestP5Fault (docs/157 fault injection), run from TestP5b
 #include "autshadow-test.h"  // TestAutShadow ([AutShadow] part 1, docs/122 §13: T1, T2, T4)
 #include "threadstack-test.h"  // TestThreadStack ([ThreadStack], docs/66 §6)
 #include "crashreport-test.h"  // TestCrashReport ([CrashReport], docs/135)

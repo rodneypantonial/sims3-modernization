@@ -138,6 +138,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
 }
 
 static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int* list);  // p5c-test.h
+static void TestP5Fault(void* lock, int* list);  // p5fault-test.h
 
 static void TestP5b() {
     Ts3nCounters& k = ts3native_counters;
@@ -456,6 +457,7 @@ static void TestP5b() {
            k.p5bGateAcq[0] - g12a0, k.p5bGateAcq[1] - g0a0, k.p5bGateMiss - miss0, triesHeldOut, destroysLent, taken, livelocks);
 
     TestP5cIn(lock, hitKey, missKey, list);  // P5c (FreeLock=1) in the same fake world
+    TestP5Fault(lock, list);                 // docs/157 fault injection in the same fake world
     k.p5bRelease = 0;
     g_p5bOn = 0;
     DeleteCriticalSection((CRITICAL_SECTION*)lock);
