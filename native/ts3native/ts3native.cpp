@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.26"
+#define TS3NATIVE_VERSION "0.36.27"
 
 typedef unsigned char u8;
 
@@ -1567,8 +1567,35 @@ struct Ts3nCounters {
     LONG hoMaxUs;                     // +0x4228, the longest
     LONG hoByRole[5];                 // +0x422C, waits by holder: 0 sim, 1 main, 2 route worker, 3 replay consumer, 4 other / unknown
     LONG hoNoSite;                    // +0x4240, waits whose holder had no acquire site in the side table (evicted from its 4-way set, held before on)
+    // v99 (0.36.27, docs/164 §7, plandeadline.cpp): [RouteAsync] PlanDeadlineMs (D1-D4) and FailMemo (D5)
+    LONG pdMode;                      // +0x4244, switch (native_set plandeadline): 1 = cut sync plans at their deadline, 0 = off
+    LONG pdUs;                        // +0x4248, deadline of a no-own-task IC plan (NoStart, Foreign) and of a non-IC sim plan (us)
+    LONG pdOwnUs;                     // +0x424C, deadline of an own-task IC plan (every other reason); 0 = never cut
+    LONG pdReady;                     // +0x4250, bit 0 world A* cost stubs, 1 cell A* entry, 2 water entry
+    LONG pdSessions[2];               // +0x4254, sync plans run with a deadline: 0 route IC sync path, 1 Route_PlanLocked (no IC)
+    LONG pdHit;                       // +0x425C, of those, plans still running at their deadline
+    LONG pdHitOk;                     // +0x4260, of those, plans that still succeeded (found before the cut, or no search needed)
+    LONG pdHitUs;                     // +0x4264, the hit plans' whole time (us)
+    LONG pdLateMaxUs;                 // +0x4268, longest end past a deadline (us): what the cut could not stop
+    LONG pdSkipCell;                  // +0x426C, cell A* 0x61E500 entries answered "no path" past the deadline
+    LONG pdSkipWater;                 // +0x4270, water 0x671930 entries answered "no path" past the deadline
+    LONG pdWorldCapped;               // +0x4274, Route_PlanLocked calls in a deadline session whose world A* drained capped
+    LONG pdOwnExempt;                 // +0x4278, own-task IC plans run without a deadline (pdOwnUs 0)
+    LONG pdLines;                     // +0x427C, "route deadline:" lines logged (20 per minute)
+    LONG fmMode;                      // +0x4280, switch (native_set failmemo): 1 = serve a failed repeat within 500 ms, 0 = observe
+    LONG fmReady;                     // +0x4284, 1 = Plan IC sync path through the memo
+    LONG fmCalls;                     // +0x4288, sync Plan ICs through the memo
+    LONG fmNoKey;                     // +0x428C, no key (no route, no follower, no follower position)
+    LONG fmFails;                     // +0x4290, of the planned ones, failures
+    LONG fmRep;                       // +0x4294, repeats of a failed plan within 500 ms (same follower, goal, start within 10 cm)
+    LONG fmInval[4];                  // +0x4298, repeats not eligible: route state, footprints with BlockedByPeople, routing writes, other
+    LONG fmWould[2];                  // +0x42A8, eligible repeats that were planned (fmMode 0): [nothing changed, footprints only]
+    LONG fmWouldSame[2];              // +0x42B0, of those, the same answer
+    LONG fmWouldDiff[2];              // +0x42B8, of those, another answer (must stay 0 before fmMode 1 is trusted)
+    LONG fmServed;                    // +0x42C0, failed repeats answered from the memo (fmMode 1)
+    LONG fmServedUs;                  // +0x42C4, the served entries' own plan time (us): what the memo saved
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {98,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {99,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1864,8 +1891,24 @@ static bool PatchCostSites(const DWORD* sites, const DWORD* fns) {
 // CallPlan (earlyout.cpp) wraps it in the [RouteEarlyOut] request scope.
 static u8 CallPlan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
                    int* out1, int* out2, DWORD guidLo, DWORD guidHi);
+// docs/164 §7 (plandeadline.cpp): a sim-thread Route_PlanLocked outside a deadline session opens its own (sets t_fbDeadline,
+// read below); PdCapped counts a session's capped world A*
+static volatile LONG g_pdOn;
+static bool PdPlanBegin();
+static void PdPlanEnd(u8 r);
+static void PdCapped();
+static void ReadPlanDeadline(const wchar_t* ini);
+static u8 CallPlanBudget0(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
+                          int* out1, int* out2, DWORD guidLo, DWORD guidHi);
 static u8 CallPlanBudget(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
                          int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
+    if (!g_pdOn || !PdPlanBegin()) return CallPlanBudget0(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
+    const u8 r = CallPlanBudget0(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
+    PdPlanEnd(r);
+    return r;
+}
+static u8 CallPlanBudget0(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
+                          int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
     // DebugPathPlan (RouteOption hi word bit 0x1) as the "budget this route" flag for a future C# caller (docs/11 Q3)
     const bool ready = ts3native_counters.budgetReady != 0;
     const bool global = ready && ts3native_counters.budgetMode == 1 && !(g_onlyFlagged && !(((const DWORD*)(opts + 0x2C))[0] & 1));
@@ -1892,6 +1935,7 @@ static u8 CallPlanBudget(void* world, void* edx, int* outList, int* starts, int*
     if (t_jobT0) t_jobPlanUs += us;  // shortcut: a plan nested in this one counts twice; nesting is rare (docs/134 §4)
     if (t_budget.capped) InterlockedExchangeAdd(&ts3native_counters.budgetCapUs, us);
     if (t_budget.capped && cap) t_fbCapHit = 1;
+    if (t_budget.capped && dl && g_pdOn) PdCapped();
     t_budget = outer;
     InterlockedIncrement(&ts3native_counters.budgetCalls);
     Max(&ts3native_counters.budgetMaxNodes, nodes);
@@ -2016,8 +2060,15 @@ static u8* CallIcRaw(int kind, u8* out, DWORD handle, const float* pt) {
 // [RouteAsync] ReplanDedupe (replandedupe.cpp, docs/150 §13): Replan / ReplanFromPosition through its repeat check
 static volatile LONG g_rdOn;
 static u8* RdRun(int kind, u8* out, DWORD handle, const float* pt, u8* (*inner)(int, u8*, DWORD, const float*));
+// [RouteAsync] FailMemo (plandeadline.cpp, docs/164 §7 D5): the same check on the sim's sync Plan IC (SyncIc sets t_fmSync for
+// its own call; a worker job's Plan never goes through it)
+static volatile LONG g_fmOn;
+static __declspec(thread) bool t_fmSync;
 static u8* CallIc(int kind, u8* out, DWORD handle, const float* pt) {
+    const bool fm = t_fmSync;
+    t_fmSync = false;  // a Plan nested in a managed call of this one comes back through SyncIc, which sets it again
     if (g_rdOn && (kind == 1 || kind == 3)) return RdRun(kind, out, handle, pt, CallIcRaw);
+    if (fm && !kind && g_fmOn) return RdRun(0, out, handle, pt, CallIcRaw);
     return CallIcRaw(kind, out, handle, pt);
 }
 static void WaitAsyncDone();
@@ -2789,17 +2840,26 @@ static void RfbNote(int why, LONG ms, const char* entry, DWORD handle, const voi
 // the cap through the [RouteBudget] stubs (an ordinary no-path failure), whatever the reason it is not async
 static bool SypIcWants();  // syncphases.cpp (docs/164): [RouteJobPhases] SyncPlans session around the whole sync IC
 static u8* SypIcRun(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret);
+// docs/164 §7 (plandeadline.cpp): the deadline of this IC by reason (0 = none) and its session around the IC
+static LONG PdIcUs(int why);
+static void PdIcBegin(LONG us, int kind, int why, const char* entry, DWORD handle);
+static void PdIcEnd(const u8* out);
 static u8* SyncIc(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret) {
     if (SypIcWants()) return SypIcRun(kind, out, handle, pt, why, entry, ret);
     Ts3nCounters& k = ts3native_counters;
     const LONG cap = k.asyncMode == 1 ? k.fbCapUs : 0;
-    if (!kind && !cap && (!k.rfbLogMs || k.asyncMode != 1)) return g_icPlanOrig(out, handle);
+    const LONG dlUs = g_pdOn ? PdIcUs(why) : 0;
+    if (!kind && !cap && !dlUs && !g_fmOn && (!k.rfbLogMs || k.asyncMode != 1)) return g_icPlanOrig(out, handle);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     const LONG outerCap = t_fbCapUs;  // shortcut: a sync plan nested in another keeps one cap flag; nesting is rare (docs/134 §4)
     t_fbCapUs = cap;
     t_fbCapHit = 0;
+    if (dlUs) PdIcBegin(dlUs, kind, why, entry, handle);
+    t_fmSync = true;
     u8* r = CallIc(kind, out, handle, pt);
+    t_fmSync = false;
+    if (dlUs) PdIcEnd(out);
     t_fbCapUs = outerCap;
     if (t_fbCapHit) InterlockedIncrement(&k.fbCapped);
     const LONG us = UsSince(t0), ms = us / 1000;
@@ -3244,6 +3304,7 @@ static int ReadRouteAsync(const wchar_t* ini) {
     ts3native_counters.fbjcMode = ts3native_counters.fbjcCapUs ? 1 : 0;
     Log("route async: FallbackAsync=%ld SyncCapMs=%ld LogFallbackStack=%ld M1Retry=%ld FbJobCapMs=%ld", ts3native_counters.fbMode,
         ts3native_counters.fbCapUs / 1000, g_fbStackFrames, ts3native_counters.fbRetryMode, ts3native_counters.fbjcCapUs / 1000);
+    ReadPlanDeadline(ini);  // docs/164 §7 (plandeadline.cpp): PlanDeadlineMs / PlanDeadlineOwnMs / FailMemo
     return Clamp(GetPrivateProfileIntW(L"RouteAsync", L"Mode", 1, ini), 0, 1);
 }
 
@@ -3368,6 +3429,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "worldimage.cpp"
 #include "crashreport.cpp"
 #include "earlyout.cpp"
+#include "plandeadline.cpp"  // docs/164 §7: [RouteAsync] PlanDeadlineMs / FailMemo (routephases.cpp takes its trampolines)
 #include "routephases.cpp"
 #include "syncphases.cpp"  // docs/164: [RouteJobPhases] SyncPlans (needs routephases.cpp)
 #include "cellmemo.cpp"
@@ -3428,7 +3490,9 @@ static void Run(HMODULE self) {
         const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
         // [PlanRepeat] (planrepeat.cpp) counts inside this detour
         // docs/134 SyncCapMs needs the cost-function stubs even with [RouteBudget] off (budgetMode then stays 0: no global cap)
-        const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && (ts3native_counters.fbCapUs > 0 || ts3native_counters.fbjcCapUs > 0));
+        // docs/164 §7: PlanDeadlineMs cuts world A* through the same stubs
+        const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && (ts3native_counters.fbCapUs > 0 || ts3native_counters.fbjcCapUs > 0 ||
+                                                                         ts3native_counters.pdUs > 0 || ts3native_counters.pdOwnUs > 0));
         const bool earlyOut = ReadEarlyOut(ini);  // docs/142: its request scope lives in this detour
         keepLog = InstallPlanDetour(cache, worker, budget, gate || earlyOut || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
         if (earlyOut) InstallEarlyOut(keepLog);
@@ -3448,6 +3512,7 @@ static void Run(HMODULE self) {
         InstallRouteToObjRO(ini);  // docs/140 §12: after [SteerRO] (QL, W1-W6) and [SlotEnabledRO] (SH)
         InstallP10(ini);
         InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
+        InstallPlanDeadline();     // docs/164 §7: after the plan detour, the cost stubs and InstallAsync (SyncIc); before [RouteJobPhases]
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)

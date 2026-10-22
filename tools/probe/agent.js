@@ -1444,6 +1444,13 @@ rpc.exports = {
       // v98 (docs/165 §8, hitchattr.cpp): [HitchAttr] Holders=1 at +0x4214; hoWaits/hoUs_<w> 0 sim, 1 main; hoByRole_<r> 0 sim,
       // 1 main, 2 route worker, 3 replay consumer, 4 other thread (records: export ts3native_lockholders)
       if (c.readS32() >= 98) f.push('hoReady', ...n('hoWaits', 2), ...n('hoUs', 2), 'hoMaxUs', ...n('hoByRole', 5), 'hoNoSite');
+      // v99 (docs/164 §7, plandeadline.cpp): [RouteAsync] PlanDeadlineMs / FailMemo at +0x4244; pdSessions_<e> 0 route IC sync
+      // path, 1 Route_PlanLocked; fmInval_<w> 0 route state, 1 footprints with BlockedByPeople, 2 routing writes, 3 other;
+      // fmWould*_<c> 0 nothing changed, 1 footprints only
+      if (c.readS32() >= 99) f.push('pdMode', 'pdUs', 'pdOwnUs', 'pdReady', ...n('pdSessions', 2), 'pdHit', 'pdHitOk', 'pdHitUs',
+        'pdLateMaxUs', 'pdSkipCell', 'pdSkipWater', 'pdWorldCapped', 'pdOwnExempt', 'pdLines', 'fmMode', 'fmReady', 'fmCalls',
+        'fmNoKey', 'fmFails', 'fmRep', ...n('fmInval', 4), ...n('fmWould', 2), ...n('fmWouldSame', 2), ...n('fmWouldDiff', 2),
+        'fmServed', 'fmServedUs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

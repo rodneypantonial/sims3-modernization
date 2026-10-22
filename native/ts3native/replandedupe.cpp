@@ -123,12 +123,19 @@ static RdEntry* RdSlot(DWORD lo, DWORD hi, int kind, bool add) {  // g_rdLock he
 }
 
 typedef u8* (*RdInner)(int kind, u8* out, DWORD handle, const float* pt);
+// kind 0 = the route IC Plan on the sim's sync path ([RouteAsync] FailMemo, docs/164 §7 D5, plandeadline.cpp): the same check
+// and entry table, its own switch fmMode and counters fm* (v99); the start is the follower position as for Replan [inferred:
+// Route_PlanCommon plans Plan from the follower like Replan, docs/93 §4; fmWouldSame / fmWouldDiff in observe mode check it],
+// and no +0x1F4 bump (only the two replan ICs write it, docs/101 §5)
 static u8* RdRun(int kind, u8* out, DWORD handle, const float* pt, RdInner inner) {
     Ts3nCounters& k = ts3native_counters;
+    const bool fm = kind == 0;
     const int ic = kind == 1 ? 0 : 1;
+    LONG* const calls = fm ? &k.fmCalls : &k.rdCalls[ic];
+    LONG* const inval = fm ? k.fmInval : k.rdInval;
     RdKey key;
     const bool keyed = RdMakeKey(kind, handle, pt, &key);
-    if (!keyed) InterlockedIncrement(&k.rdNoKey);
+    if (!keyed) InterlockedIncrement(fm ? &k.fmNoKey : &k.rdNoKey);
     DWORD ver0, sver0;
     PrVersions(&ver0, &sver0);
     const bool verOk = (k.snReady & 5) == 5;
@@ -154,34 +161,36 @@ static u8* RdRun(int kind, u8* out, DWORD handle, const float* pt, RdInner inner
                         : sver0 != prev.sver                                                               ? 2
                         : ver0 != prev.ver && key.dyn                                                      ? 1
                                                                                                            : -1;
-        if (why >= 0) InterlockedIncrement(&k.rdInval[why]);
+        if (why >= 0) InterlockedIncrement(&inval[why]);
         else elig = ver0 == prev.ver ? 0 : 1;
+        if (fm) InterlockedIncrement(&k.fmRep);
     }
-    if (elig >= 0 && k.rdMode == 1) {
-        __try { *(DWORD*)(key.route + 0x1F4) += 1; } __except (EXCEPTION_EXECUTE_HANDLER) {}  // the IC's own replan count
+    if (elig >= 0 && (fm ? k.fmMode : k.rdMode) == 1) {
+        if (!fm) __try { *(DWORD*)(key.route + 0x1F4) += 1; } __except (EXCEPTION_EXECUTE_HANDLER) {}  // the IC's own replan count
         memcpy(out, prev.res, sizeof(prev.res));
-        InterlockedIncrement(&k.rdCalls[ic]);
-        InterlockedIncrement(&k.rdServed);
-        InterlockedExchangeAdd(&k.rdServedUs, prev.us);
+        InterlockedIncrement(calls);
+        InterlockedIncrement(fm ? &k.fmServed : &k.rdServed);
+        InterlockedExchangeAdd(fm ? &k.fmServedUs : &k.rdServedUs, prev.us);
         return out;  // the entry keeps the real plan's end: the window never extends past 500 ms from a plan
     }
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     u8* r = inner(kind, out, handle, pt);
     const LONG us = UsSince(t0);
-    InterlockedIncrement(&k.rdCalls[ic]);
-    InterlockedExchangeAdd(&k.rdUs[ic], us);
+    InterlockedIncrement(calls);
+    if (!fm) InterlockedExchangeAdd(&k.rdUs[ic], us);
     const bool fail = *(const DWORD*)out != 1;
-    if (fail) InterlockedIncrement(&k.rdFails[ic]);
+    if (fail) InterlockedIncrement(fm ? &k.fmFails : &k.rdFails[ic]);
     if (!keyed) return r;
     if (rep) {
         const bool same = memcmp(out, prev.res, 0x44) == 0;  // +0x44 is stale stack (docs/93 §2)
         const int cls = same ? (fail ? 0 : 1) : 2;
-        for (int w = 0; w < 3; w++)
-            if (now - prev.ms <= kRdWinMs[w]) InterlockedIncrement(&k.rdRepN[w][cls]), InterlockedExchangeAdd(&k.rdRepUs[w][cls], us);
+        if (!fm)
+            for (int w = 0; w < 3; w++)
+                if (now - prev.ms <= kRdWinMs[w]) InterlockedIncrement(&k.rdRepN[w][cls]), InterlockedExchangeAdd(&k.rdRepUs[w][cls], us);
         if (elig >= 0) {
-            InterlockedIncrement(&k.rdWould[elig]);
-            InterlockedIncrement(same ? &k.rdWouldSame[elig] : &k.rdWouldDiff[elig]);
+            InterlockedIncrement(fm ? &k.fmWould[elig] : &k.rdWould[elig]);
+            InterlockedIncrement(same ? (fm ? &k.fmWouldSame[elig] : &k.rdWouldSame[elig]) : (fm ? &k.fmWouldDiff[elig] : &k.rdWouldDiff[elig]));
         }
     }
     u64 state = 0;

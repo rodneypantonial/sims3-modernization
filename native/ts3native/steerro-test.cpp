@@ -1761,6 +1761,31 @@ static DWORD WINAPI K8Watch(void*) {
 static bool g_k8Dirty;
 static bool g_k8Rjp;  // STEERRO_PHASES=1 (docs/150 §7 fix): every K8 plan runs as a [RouteJobPhases] job of this thread
 static bool g_k8Sp;   // STEERRO_SYNCPHASES=1 (docs/164): every K8 plan runs as a SyncPlans session of this thread instead
+// STEERRO_PLANDEADLINE=1 (docs/164 §7): K8 plans by a hash of the query (the same for the live and the copy run) in a
+// [RouteAsync] PlanDeadlineMs session already past its deadline: class 0 none, 1 everything (world A* budget deadline + cell +
+// water stubs), 2 cell A* stub only, 3 water stub only; live and copy must still agree, per class found / skips counted
+static bool g_k8Pd;
+static long g_k8PdN[4], g_k8PdFound[4], g_k8PdWater[4], g_k8PdCapped;
+static int K8PdClass(const void* s, const void* g, DWORD flags) {
+    const DWORD h = *(const DWORD*)s * 2654435761u ^ *(const DWORD*)g * 40503u ^ flags * 2246822519u;
+    return (int)((h >> 9) & 3);
+}
+static int g_k8PdCur;
+static __declspec(noinline) void K8PdBegin(const void* s, const void* g, DWORD flags) {
+    if (t_pd.open) PdClose(false);  // a copy run that faulted inside the planner left its session open
+    if ((g_k8PdCur = K8PdClass(s, g, flags)) == 0) return;
+    PdOpen(1, 60000000);
+    t_pd.dl = 1;  // already past
+    g_pdSkipMask = g_k8PdCur == 1 ? 3 : g_k8PdCur == 2 ? 1 : 2;
+    if (g_k8PdCur == 1) { const Budget b = {1, 0, {}, 0, 0, 0, 1, 0}; t_budget = b; }  // CallPlanBudget's Budget with the deadline
+}
+static __declspec(noinline) void K8PdEnd(DWORD ret) {
+    if (!g_k8PdCur) return;
+    if (g_k8PdCur == 1 && t_budget.capped) g_k8PdCapped++;
+    const Budget z = {};
+    t_budget = z;
+    PdClose(ret == 0);
+}
 static __declspec(noinline) void K8ZeroStack(DWORD fill = 0) {
     volatile DWORD z[16 * 1024];
     for (int i = 0; i < 16 * 1024; i++) z[i] = fill;
@@ -1791,7 +1816,9 @@ static void K8Run(u8* Wp, u8* world, const K8Q& q, K8Ans* a) {
         static DWORD spSlot;
         if (!SypBegin(SYP_IC, &spSlot)) assert(!"SyncPlans session refused");
     }
+    if (g_k8Pd) K8PdBegin(q.s, q.g, q.flags);  // out of line: K8Run's frame (the dirty-stack check reads it) stays as it was
     a->ret = kK8Plan(Wp, NULL, job, sv, goal, 0.0f, gv, &path, &si, &gi, q.flags, NULL, q.mode, 0);
+    if (g_k8Pd) K8PdEnd(a->ret);
     if (g_k8Sp) SypEnd();
     if (g_k8Rjp) t_hcJob = 0, g_workerTid = k8Worker;
     if (g_k8Rjp) RjpJobEnd(0);
@@ -2263,6 +2290,11 @@ static void K8Sweep(int pairs) {
                 water |= wt == 0x14, leg |= wt == 2 && t != 6 && t != 7;  // a virtual water node; a lot exit (lot-edge waypoint) node
             }
             g_k8Water += water, g_k8LotLeg += leg;
+            if (g_k8Pd) g_k8PdWater[K8PdClass(q.s, q.g, q.flags)] += water;
+        }
+        if (g_k8Pd) {
+            const int pc = K8PdClass(q.s, q.g, q.flags);
+            g_k8PdN[pc]++, g_k8PdFound[pc] += !l.ret;
         }
     }
 }
@@ -4471,6 +4503,14 @@ int main(int argc, char** argv) {
         // counter (as inside [RouteEarlyOut] in game), so the loop split has to find the game's return address above that frame
         g_k8Sp = GetEnvironmentVariableA("STEERRO_SYNCPHASES", NULL, 0) > 0;
         g_k8Rjp = !g_k8Sp && GetEnvironmentVariableA("STEERRO_PHASES", NULL, 0) > 0;
+        g_k8Pd = !g_k8Sp && !g_k8Rjp && GetEnvironmentVariableA("STEERRO_PLANDEADLINE", NULL, 0) > 0;
+        if (g_k8Pd) {  // docs/164 §7: the game's cost-function sites get the budget stubs, cell A* and water the deadline stubs
+            if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+            assert(PatchCostSites(kCostSites, kCostFns));
+            PdInstallAt(0x0061E500, 0x00671930);
+            assert(g_pdOrig[0] && g_pdOrig[1]);
+            ts3native_counters.pdMode = 1;
+        }
         int rjpSites = 0;
         if (g_k8Rjp) {
             for (int i = 0; i < RJS_N; i++) rjpSites += RjpInstallAt(i, kRjpSites[i].at, NULL);
@@ -4557,8 +4597,20 @@ int main(int argc, char** argv) {
                "lot point %ld\n",
                g_k8Calls[0], g_k8Calls[1], g_k8Calls[2], g_k8Calls[3], g_k8Calls[4], g_k8Calls[5] + g_k8Calls[6], g_k8Calls[15], g_k8Calls[13],
                g_k8Calls[11], g_k8Calls[12], g_k8Calls[14], g_k8Calls[7], g_k8Calls[10], g_k8Calls[16], g_k8Calls[17]);
-        assert(g_k8Guarded == g_k8Plans && g_k8Found > g_k8Plans / 3 && g_k8LotLeg > 0 && kinds == 9 && g_k8Neg == 2 &&
+        // STEERRO_PLANDEADLINE: 3 of 4 classes cut a phase on purpose; the found rate and the 9 kinds hold for the uncut class only
+        assert(g_k8Guarded == g_k8Plans && (g_k8Pd ? g_k8PdFound[0] * 4 > g_k8PdN[0] : g_k8Found > g_k8Plans / 3 && kinds == 9) && g_k8LotLeg > 0 && g_k8Neg == 2 &&
                g_k8Hashes > 0 && g_k8Ga[1] > 0 && g_k8Cw[1] > 0);
+        if (g_k8Pd) {
+            if (t_pd.open) PdClose(false);
+            const Ts3nCounters& pc = ts3native_counters;
+            printf("K8 [RouteAsync] PlanDeadlineMs (STEERRO_PLANDEADLINE), sweep plans by class (live == copy for all): none %ld (%ld "
+                   "found, %ld water), all cut %ld (%ld found, %ld world A* capped), cell only %ld (%ld found), water only %ld (%ld "
+                   "found, %ld water); stub skips cell %ld water %ld; sessions %ld past the deadline %ld\n",
+                   g_k8PdN[0], g_k8PdFound[0], g_k8PdWater[0], g_k8PdN[1], g_k8PdFound[1], g_k8PdCapped, g_k8PdN[2], g_k8PdFound[2],
+                   g_k8PdN[3], g_k8PdFound[3], g_k8PdWater[3], pc.pdSkipCell, pc.pdSkipWater, pc.pdSessions[1], pc.pdHit);
+            assert(g_k8PdN[1] > 0 && g_k8PdN[2] > 0 && g_k8PdN[3] > 0 && pc.pdSkipCell > 0 && pc.pdSkipWater > 0 && g_k8PdCapped > 0);
+            assert(g_k8PdFound[1] == 0 && g_k8PdWater[3] == 0);  // everything cut: no path; water cut: no found path has a water leg
+        }
         if (g_k8Sp) {
             if (t_syp.open) SypEnd();  // the last copy run that faulted inside the planner (K8RunCopyTry)
             const Ts3nCounters& rc = ts3native_counters;
