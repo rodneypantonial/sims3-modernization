@@ -2291,6 +2291,9 @@ static float* __fastcall RkFarBounds(const u8*, void*, float* out, DWORD, float)
 static long RkCoverRemove() {
     long n = 0;
     static DWORD farVt[8][0x80];
+    // replay.cpp caches cover tables by table address (the game's class vtables are fixed); farVt[n] holds another class each
+    // seed, so a cached copy of last seed's class (3 levels) walked a 1-level cache past its end: the 0x80ED25 / 0x61EE3C faults
+    g_rpNCoverVt = 0;
     for (int j = 0; j < g_rf.nFps && n < 4; j++) {
         u8* fp = g_rf.fps[j];
         u8* q = RfQOf(j % g_rf.nLots, j);
@@ -2305,6 +2308,8 @@ static long RkCoverRemove() {
         memcpy(fv, (const void*)(uintptr_t)vt, sizeof(farVt[0]));
         fv[0x2C / 4] = (DWORD)(uintptr_t)RkFarBounds;
         *(DWORD*)fp = (DWORD)(uintptr_t)fv;
+        const DWORD* ct = (const DWORD*)(uintptr_t)RpCoverVtFor((DWORD)(uintptr_t)fv);
+        assert(ct && !memcmp(ct, fv, 0x2C));  // the cover table is this class's (not the previous seed's class in farVt[n])
         u8* cov[1] = {fp};
         RpRemCovered(q, lo, hi, cov, 1);
         assert(*(DWORD*)fp == (DWORD)(uintptr_t)fv);  // the table put back
@@ -2323,7 +2328,9 @@ int main(int argc, char** argv) {
     AddVectoredExceptionHandler(1, [](EXCEPTION_POINTERS* e) -> LONG {
         const DWORD code = e->ExceptionRecord->ExceptionCode;
         if (code == 0x406D1388 || code == 0xE06D7363) return EXCEPTION_CONTINUE_SEARCH;
-        printf("exception %08lX at %08lX esp %08lX; stack:", code, e->ContextRecord->Eip, e->ContextRecord->Esp);
+        const CONTEXT* cx = e->ContextRecord;
+        printf("exception %08lX at %08lX esp %08lX (eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX tid %lu); stack:", code,
+               cx->Eip, cx->Esp, cx->Eax, cx->Ebx, cx->Ecx, cx->Edx, cx->Esi, cx->Edi, cx->Ebp, GetCurrentThreadId());
         const DWORD* sp = (const DWORD*)(uintptr_t)e->ContextRecord->Esp;
         for (int i = 0, k = 0; i < 256 && k < 10; i++)
             if (sp[i] >= 0x00401000 && sp[i] < 0x00F95000) { printf(" %08lX", sp[i]); k++; }
@@ -3519,7 +3526,7 @@ int main(int argc, char** argv) {
         assert(Matches((const void*)(uintptr_t)0x0083D383, (const u8*)"\xC2\x04\x00", 3));  // its one return: ret 4
         wchar_t ini[MAX_PATH];
         GetTempPathW(MAX_PATH, ini);
-        wcscat_s(ini, L"steerro-test-h2.ini");
+        swprintf_s(ini + wcslen(ini), MAX_PATH - wcslen(ini), L"steerro-test-h2-%lu.ini", GetCurrentProcessId());  // parallel runs
         WritePrivateProfileStringW(L"LocoWindow", L"Enabled", L"1", ini);
         WritePrivateProfileStringW(L"LocoWindow", L"Mode", L"1", ini);
         const LONG enf = k.rgEnforce, ready = k.asyncReady;
@@ -3607,7 +3614,7 @@ int main(int argc, char** argv) {
         assert(*(const DWORD*)(uintptr_t)0x011D40C4 == 0);
         wchar_t ini[MAX_PATH];
         GetTempPathW(MAX_PATH, ini);
-        wcscat_s(ini, L"steerro-test-a10.ini");
+        swprintf_s(ini + wcslen(ini), MAX_PATH - wcslen(ini), L"steerro-test-a10-%lu.ini", GetCurrentProcessId());  // parallel runs
         WritePrivateProfileStringW(L"RouteAsync", L"Kinds", L"7", ini);
         const LONG ready = k.asyncReady;
         const IcPlanFn savedIc = g_icPlanOrig;
