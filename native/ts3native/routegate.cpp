@@ -242,6 +242,7 @@ static void G11Touch(int kind, DWORD key) {
 
 // Stub side: slot = the caller's return-address slot ([esp] at the site's entry).
 static void __cdecl RgEnter(int site, DWORD* slot) {
+    if (t_tuOpen) TuTrip(1);  // TailUnlock: no gate leaf in passes 16-19 (docs/150 §11)
     if (g_snRg[site]) SnEnter(g_snRg[site] - 1, slot);  // first: reads the caller's return address before a probe swaps it
     if (g_rgVf[site]) VfEnter(g_rgVf[site] - 1, slot);
     if (g_pvRg[site]) PvEnter(g_pvRg[site] - 1, slot);  // count only: no frame, *slot unchanged

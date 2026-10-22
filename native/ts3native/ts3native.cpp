@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3614 int32 (v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 3627 int32 (v89 tail unlock, built without v88; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1401,8 +1401,20 @@ struct Ts3nCounters {
     LONG rjpN[3][15];                // +0x36D4, phase entries by kind (nested entries of one phase count each)
     LONG rjpUs[3][15];               // +0x3788, phase self time by kind (nested phases subtracted; RJP_OTHER = job time outside all)
     LONG rjpMaxUs[15];               // +0x383C, longest single self time per phase
+    // v89 (docs/150 §11, tailunlock.cpp; built at 0x3878, moves after v88 at its merge): [RouteAsync] TailUnlock, the worker's
+    // +0x918 lent to the sim's steering while the post pass's tail passes 16-19 run
+    LONG tuMode;                     // +0x3878, switch (--ab tailunlock): 1 = lend, 0 = keep the hold (call sites stay patched)
+    LONG tuReady;                    // +0x387C, 1 = the 4 call sites patched
+    LONG tuWins;                     // +0x3880, windows opened (the lock released before pass 16)
+    LONG tuRefused[4];               // +0x3884, not opened: 0 switch off, 1 not a worker job holding it (clone run, P4, counts
+                                     //   differ), 2 a waiter inside the game's Lock_Acquire, 3 a P5b window already open
+    LONG tuReleasedUs;               // +0x3894, time the lock was lent out (sum; shortcut: us, wraps after 35 min)
+    LONG tuRetakeUs;                 // +0x3898, the worker's wait to take it back after pass 19 (sum)
+    LONG tuRetakeMaxUs;              // +0x389C, longest such wait
+    LONG tuTrip[3];                  // +0x38A0, tripwires inside a window (retaken at once): 0 worker +0x918 acquire, 1 gate site,
+                                     //   2 routing site (rtsites.cpp, not a lot-index or physics read)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {87,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {89,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1851,6 +1863,11 @@ static LONG P5cHandBegin();
 static void P5cHandEnd(LONG n);
 static void P5cNrEnter();
 static void P5cFlush();
+// [RouteAsync] TailUnlock (tailunlock.cpp, docs/150 §11): installed (P5bLock then applies P5b's admission to its windows), and
+// the worker inside its post-pass tail window with +0x918 lent out; TuTrip = a guarded touch there: count, take it back
+static volatile LONG g_tuOn;
+static __declspec(thread) bool t_tuOpen;
+static void TuTrip(int where);
 static void P4LiveBegin(AsyncJob* j);  // p4.cpp: the worker captures this job's Route_PlanLocked
 static void P4LiveEnd(AsyncJob* j);    // copies what the shadow needs before J_DONE
 static void P4Shadow();                // after J_DONE: the clone run, compare, record
@@ -2883,6 +2900,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
 static __declspec(thread) LONG t_borrow;  // routegate.cpp releases these without the lock
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     QlSharedTrip(SLD_LOCK);
+    if (t_tuOpen && lock == g_rgLock) TuTrip(0);  // TailUnlock: the worker's own +0x918 back first (a recursive acquire then)
     if (t_snapRun) {  // P4 clone run: the copy's own +0x918 passes straight through; the live lock is a design breach (§12.6)
         if (lock == g_rgLock) P4Abort(P4_AB_LIVELOCK);
         return g_lockOrig(lock, edx, deadline);
@@ -3105,6 +3123,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "p5.cpp"
 #include "p5b.cpp"
 #include "p5c.cpp"
+#include "tailunlock.cpp"
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 #include "optsinit.cpp"
@@ -3184,6 +3203,7 @@ static void Run(HMODULE self) {
         InstallAvoidRO(ini);
         InstallSlotRo(ini);
         InstallLocoWindow(ini);
+        InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallP10(ini);
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);

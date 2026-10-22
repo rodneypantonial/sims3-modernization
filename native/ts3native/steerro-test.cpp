@@ -2358,6 +2358,10 @@ int main(int argc, char** argv) {
     assert(Matches((const void*)(uintptr_t)STEER_LOCO, kLocoPro, sizeof(kLocoPro)));
     for (int i = 0; i < QL_N; i++) assert(Matches((const void*)(uintptr_t)kQlSites[i].addr, kQlSites[i].pro, kQlSites[i].len));
     for (int i = 0; i < TW_N; i++) assert(Matches((const void*)(uintptr_t)kTwSites[i].addr, kTwSites[i].pro, kTwSites[i].len));
+    for (const CallSite& c : kTuSites) {  // TailUnlock (docs/150 §11): the four calls in 0x64E380 InstallTailUnlock retargets
+        const u8* p = (const u8*)(uintptr_t)c.site;
+        assert(p[0] == 0xE8 && (DWORD)(c.site + 5 + *(const LONG*)(p + 1)) == c.target);
+    }
     // P10 / G10-C (p10.cpp, docs/87): the three IC stubs' prologues, Route_PlanCommon has the goal step's prologue (site 10
     // moves there), and the call edges the P1b row and the G10-C keys rely on: 0x760BFA -> goal step, 0x764298 / 0x7643FB ->
     // Route_PlanCommon (returns 0x76429D / 0x764400)
