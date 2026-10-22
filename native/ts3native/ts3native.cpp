@@ -1719,6 +1719,7 @@ static __declspec(thread) int t_g10cOpen;
 // [RouteGate] (routegate.cpp): the routing lock world+0x918, learned in PlanLockedHook
 static void* volatile g_rgLock;
 static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 / 0x82F0B0 while one runs on this thread
+static __declspec(thread) bool t_avSite;     // avoidro.cpp: AvSite calls 0x82EDB0 for the retargeted 0x846D1C (key 0x846D21)
 static __declspec(thread) DWORD t_waitKey;   // routegate.cpp: set around a gate's +0x918 wait (probe P0)
 // P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
 enum { HA_LOCK, HA_OTHERLOCK, HA_JOB, HA_PLANWAIT, HA_N };
@@ -1736,6 +1737,14 @@ static void WaitNote(DWORD key, LONG us) {
     k.blockKey[i] = (LONG)key;
     InterlockedIncrement(&k.blockN[i]);
     InterlockedExchangeAdd(&k.blockUs[i], us);
+}
+// The 32 slots fill first-come: a key first hit after they are full only counts in blockOther (no time). A switch that
+// removes its key from the warm-up slice on (AvoidRO, SlotEnabledRO, DeferFootprint) so hid that key's off-half wait
+// (2026-10-22 pairs, docs/51 §218). The A/B keys get their slots at start.
+static void SeedWaitKeys() {
+    static const DWORD kKeys[] = {0x0085FE10, 0x0062EF7A, 0x0062F782, 0x00833593, 0x02000003, 0x00846D21, 0x008334CC,
+                                  0x00760BFF, 0x0062FB74, 0x00631814, 0x00631F40, 0x0083156D, 0x0082D296, 0x0085B50C};
+    for (int i = 0; i < (int)(sizeof(kKeys) / sizeof(kKeys[0])); i++) ts3native_counters.blockKey[i] = (LONG)kKeys[i];
 }
 static HANDLE g_asyncReady, g_asyncDone;
 // IC_Route_Plan 0x765160: cdecl, [esp+4] = hidden RoutePlanResult* (also returned in eax), [esp+8] = route handle.
@@ -2976,6 +2985,7 @@ static void Run(HMODULE self) {
     if (base != (HMODULE)0x400000 || _wcsicmp(name ? name + 1 : exe, L"TS3W.exe") != 0) {
         Log("SKIP all: host is not TS3W.exe at 0x400000");
     } else {
+        SeedWaitKeys();
         InstallXcptLog(ini);
         ApexDetect(ini);  // docs/148 §7: before every install (stand-downs, crash report line)
         InstallCrashReport(ini, log);
