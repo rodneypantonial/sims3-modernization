@@ -127,6 +127,13 @@ static class OverwatchSpreadTest
         Check(OverwatchSpreadCore.Decide(true, true, false, false) == ours, "switch on, hook in -> ours");
         Check(OverwatchSpreadCore.Decide(false, true, false, false) == theirs, "switch off -> theirs");
         Check(OverwatchSpreadCore.Decide(true, false, false, false) == theirs, "hook missing -> theirs");
+        // overwatchchain only replaces Overwatch's own one-tick path
+        OverwatchSpreadCore.Mode chain = OverwatchSpreadCore.Mode.Chain;
+        Check(OverwatchSpreadCore.WithChain(theirs, true, true) == chain, "chain on, spread off -> chain");
+        Check(OverwatchSpreadCore.WithChain(theirs, false, true) == theirs, "chain off -> theirs");
+        Check(OverwatchSpreadCore.WithChain(theirs, true, false) == theirs, "chain on, hook missing -> theirs");
+        Check(OverwatchSpreadCore.WithChain(ours, true, true) == ours, "spread and chain on -> spread");
+        Check(OverwatchSpreadCore.WithChain(up, true, true) == up, "marker, chain on -> upstream");
 
         Check(OverwatchSpreadCore.HasMarker(typeof(OverwatchWithMarker)), "public static int marker found");
         Check(!OverwatchSpreadCore.HasMarker(typeof(OverwatchWithoutMarker)), "no marker");
