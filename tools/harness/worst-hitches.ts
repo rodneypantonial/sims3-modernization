@@ -217,7 +217,8 @@ function main(minMs: number, since: string, topN: number, jsonOut?: string) {
     console.log(`\n## A/B runs: switched patch on vs off (warm-up slices and the first 60 s left out)\n| Patch | Class | on n | on ms/h | off n | off ms/h |\n|---|---|---|---|---|---|`);
     for (const [k, v] of [...abRows].sort()) { const [p, c] = k.split(' | '), sec = abSec.get(p)!; console.log(`| ${p} (${(sec[0] / 60).toFixed(0)}/${(sec[1] / 60).toFixed(0)} min) | ${c} | ${v[0]} | ${Math.round(3600 * v[1] / sec[0])} | ${v[2]} | ${Math.round(3600 * v[3] / sec[1])} |`); }
   }
-  if (jsonOut) writeFileSync(jsonOut, JSON.stringify(recs.map(x => ({ ...x, native: x.native.map(s => s.slice(0, 16)), managed: x.managed.map(m => m.slice(0, 12)) })), null, 1));
+  // roots: task root per managed sample, taken before the 12-frame cut drops it (hitch-ab.ts --causes)
+  if (jsonOut) writeFileSync(jsonOut, JSON.stringify(recs.map(x => ({ ...x, native: x.native.map(s => s.slice(0, 16)), managed: x.managed.map(m => m.slice(0, 12)), roots: x.managed.map(rootOf) })), null, 1));
 }
 
 function selfCheck() {
