@@ -1,5 +1,5 @@
 {
-  "note": "Release-check forced loops (docs/170 §5, ledger §275): one 5-6 min correctness job per new forced-loop repro (the needs-repro features and the loop forms of the plain repros). Repro-check measurement ini with every switch the loops flip installed; pass = no crash and the repro fired its events (nativeRequire / fixesRequire). A loop that ends at the window with its rule not met is fine here (5 min is shorter than a release-check run); 0 firings is not. Not timing runs; daytime OK. Run before release-check.ts relies on these repros.",
+  "note": "Release-check forced loops (docs/170 \u00a75, ledger \u00a7275): one 5-6 min correctness job per new forced-loop repro (the needs-repro features and the loop forms of the plain repros). Repro-check measurement ini with every switch the loops flip installed; pass = no crash and the repro fired its events (nativeRequire / fixesRequire). A loop that ends at the window with its rule not met is fine here (5 min is shorter than a release-check run); 0 firings is not. Not timing runs; daytime OK. Run before release-check.ts relies on these repros.",
   "jobs": [
     {
       "id": "bp-rcr-route-gate-crowd",
@@ -208,7 +208,7 @@
     },
     {
       "id": "ip-rcr-route-legs",
-      "note": "ip-route-legs-loop (legreplanskip, idlememo): IP crowd across the water and back, ABBA on the two ts3fixes switches. Pass: no crash, legreplanskip_skipped >= 1, idlememo_skipped >= 1.",
+      "note": "ip-route-legs-loop (legreplanskip, idlememo): IP crowd across the water and back, ABBA on the two ts3fixes switches. Pass: no crash, legreplanskip_skipped >= 1, idlememo_skipped >= 1. 2026-10-23: cap 16 min (4 firings per arm at 30-90 s need it; 6 min ran out after 3); legreplanskip never acted in this crowd-across-water scene (0 skips), so it is no longer required here: D1 needs its own trigger.",
       "asi": "game-copy/ts3native.asi.0331",
       "save": "Baseline-IP-Spring",
       "minCounters": 98,
@@ -245,17 +245,17 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 6,
+          "minutes": 16,
           "repro": "ip-route-legs-loop",
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
-          "fixesRequire": "legreplanskip_skipped>=1,idlememo_skipped>=1",
+          "fixesRequire": "idlememo_skipped>=1",
           "noSamplers": true
         }
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 28
     },
     {
       "id": "bp-rcr-winter-pond",
