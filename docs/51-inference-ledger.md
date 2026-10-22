@@ -3220,3 +3220,13 @@ Same columns as §3. Sources: `probe-out/profile/*-ab-native.jsonl` (BP jobs 202
 | I-222-6 | 150 §4 | The sim `+0x918` wait falls ~0.67 ms/s per ms/s of hold removed | regression `haUs[0]` vs `asyncUs` (293 BP slices: slope 0.67, intercept -10.5, r² 0.93), then an A/B of a hold-cutting change | first chunk A/B | wait delta / hold delta 0.5-0.8 | < 0.3 | **inferred** (correlation measured) |
 | I-222-7 | 150 §4 | Chunks 1-3 (cell A\* memo / node pool / early-out, allocation, post pass outside the hold) cut the hold 28-53 ms/s and the sim wait 19-35 ms/s | build + both-order A/B per chunk | - | - | - | **inferred** |
 | I-222-8 | 150 §3 | `Route_PlanLocked` reaches 466 functions in 5 hops (219 of 293 indirect sites unresolved); portal A\* is hop 6, cell A\* hop 7 | `tools/route-job-callees.py` | - | - | - | **verified** (static) |
+
+## 224. Additions 2026-10-22 (docs/149: design H2 again as `[RouteAsync] H2`, in-pass `+0x918` wait counters, ts3native 0.36.21, counters v85)
+
+Same columns as §3. Sources: `native/ts3native/locowin.cpp`, `ServeAsync` / `LockAcquireAsync` in `ts3native.cpp`, selftest `TestH2Threaded`, docs/86 §9, docs/143 §2 and §8.14.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-224-1 | 149 §3 | With Mode 1, no queued job starts inside a locomotion pass except after a `G0wDrop` or the 250 ms watchdog; `g0wJobStartInPass` counts exactly those (v85 order: window before `g_g0wIn`, `g_g0wIn` sampled before the worker's last check) | selftest `TestH2Threaded` (independent check in the job body); live counters | `h2-ab.json` `bp-h2-verify` | `g0wJobStartInPass` = 0 with no drops; `h2Released + g0wJobStartInPass >= g0wJobsHeld - 1`; `h2ReleaseMaxUs` < 20 ms | any in-pass start without a drop = the Dekker order is wrong | **verified** (offline), live open |
+| I-224-2 | 149 §2 | The in-pass `+0x918` takers are steering `0x85FE10` and the avoidance behaviour's `0x846D21`; `UpdateSimFootprint 0x833593` is outside the pass | `h2PassLockN/Us` vs the keyed totals of those keys in off slices | `h2-ab.json` night pairs | in-pass waits about the steering key plus the in-pass part of avoidance | in-pass waits far above those keys = another in-pass taker | **inferred** |
+| I-224-3 | 149 §5 | H2 lowers the summed keyed sim wait by at most the in-pass wait on running jobs (`h2PassLockUs_0`, off slices), and part reappears after the pass (`0x833593`, destroys, gates), net 0 to -10 ms/s | `wait-ab.ts`, pair mean of both orders | `h2-ab.json` night pairs | on - off total within [-h2PassLockUs_0, 0] | on - off above +null = H2 harms (start latency) | **inferred** |

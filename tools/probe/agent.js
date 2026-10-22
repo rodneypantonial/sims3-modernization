@@ -1384,6 +1384,8 @@ rpc.exports = {
       // <2000, >=2000 ms (foreign jobs; sim-thread waits behind one)
       if (c.readS32() >= 84) f.push('fbjcCapAtMaxUs', 'fbjcCapLate', 'fbjcTailMaxUs', 'fbjcPlanMaxUs', 'fbjcHostMaxUs',
         'fbjcSimWaitMaxUs', ...n('fbjcJobHist', 6), ...n('fbjcWaitHist', 6));
+      // v85 (0.36.21, docs/149): design H2 in-pass +0x918 waits, _0 = a job running at the wait's start, _1 = none running
+      if (c.readS32() >= 85) f.push('h2Released', ...n('h2PassLockN', 2), ...n('h2PassLockUs', 2), 'h2ReleaseMaxUs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
