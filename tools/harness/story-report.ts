@@ -148,7 +148,7 @@ export function coverage(lines: Line[]) {
 export function daysReport(lines: Line[]) {
   const s = lines.filter(x => x.kind === 'days').at(-1);
   if (!s) return '';
-  const L = ['### Day plan', '', `${s.simDays} sim days (${s.simHours} sim h), deaths ${s.deaths?.unscripted ?? 0} unscripted / ${s.deaths?.scripted ?? 0} scripted. Pass rule: ${dayFails(lines).join('; ') || 'pass'}.`, '',
+  const L = ['### Day plan', '', `${s.simDays} sim days (${s.simHours} sim h), deaths ${s.deaths?.unscripted ?? 0} unscripted / ${s.deaths?.scripted ?? 0} scripted / ${s.deaths?.natural ?? 0} old age (natural). Pass rule: ${dayFails(lines).join('; ') || 'pass'}.`, '',
     '| day type | Sim-days | pursuits planned | done | done per Sim-day | carried | backlog at day end |', '|---|---|---|---|---|---|---|'];
   for (const t of DAY_TYPES) { const b = s.byType?.[t]; if (b?.simDays) L.push(`| ${t} | ${b.simDays} | ${b.planned} | ${b.done} | ${(b.done / b.simDays).toFixed(2)} | ${b.carried} | ${b.backlog} |`); }
   L.push('', '| Sim | work/school days due | attended | rescues | flag |', '|---|---|---|---|---|');
@@ -156,7 +156,7 @@ export function daysReport(lines: Line[]) {
   for (const n of [...names].sort()) { const a = s.attendance?.[n]; L.push(`| ${n} | ${a?.due?.join(', ') ?? '-'} | ${a?.attended?.join(', ') ?? '-'} | ${s.rescues?.[n] ?? 0} | ${flags.filter(f => f.startsWith(`${n}:`)).length ? 'unbelievable schedule' : ''} |`); }
   const g = lines.filter(x => x.kind === 'guard'), d = lines.filter(x => x.kind === 'death');
   if (g.length) L.push('', 'Rescues: ' + g.map(x => `${x.sim} ${x.danger} day ${x.day} ${Math.round(x.hour * 10) / 10} h${x.ok ? '' : ' (FAILED)'}`).join('; '));
-  if (d.length) L.push('', 'Deaths: ' + d.map(x => `${x.sim} (${x.how}, ${x.scripted ? `scripted by ${x.story}` : 'UNSCRIPTED'}) day ${x.day}`).join('; '));
+  if (d.length) L.push('', 'Deaths: ' + d.map(x => `${x.sim} (${x.how}, ${x.scripted ? `scripted by ${x.story}` : x.natural ? `old age, natural${x.story ? ` (in ${x.story})` : ''}` : 'UNSCRIPTED'}) day ${x.day}`).join('; '));
   return L.join('\n');
 }
 

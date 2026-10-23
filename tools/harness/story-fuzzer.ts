@@ -51,7 +51,11 @@ export type Template = { id: string; category: string; weight?: number; actors: 
 type Bias = { categoryBias?: Record<string, number>; templateBias?: Record<string, number> };
 type Persona = Bias & { id: string; household?: { ages?: string[] } };
 export type Content = { templates: Template[]; personas: Persona[]; categories: Record<string, number>; worlds: Record<string, Bias> };
-export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean; realism?: string[] };
+// drive: household (default, docs/179 R-HH-4: a player orders only the active household; townies fill only roles that never
+// act) | world (stress: seeded townies are driven too, spawned when short; the pre-2026-10-23 behaviour)
+export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean; realism?: string[]; drive?: 'household' | 'world' };
+// the role a step orders (its actor, or $actor.<role> as the sim argument)
+export const actorOf = (s: TStep) => s.actor ?? /^\$actor\.([A-Za-z0-9_-]+)$/.exec(String(s.args?.sim ?? ''))?.[1];
 
 // ---- seeded randomness (mulberry32); story k gets its own stream
 export function rng(seed: number, k = 0) {
@@ -226,21 +230,25 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   // never took a story interaction); a census without households (fixture) keeps every Sim
   const homeLot: Record<string, string> | undefined = C.raw?.homeLot;
   const listSims = async (scope: string) => { const r = await io.ag('list_sims', { scope }); return Array.isArray(r?.result) ? r.result.filter((s: any) => s.in_world && !s.species && !s.ghost && (!homeLot || scope === 'household' || homeLot[householdOf.get(String(s.id)) ?? ''])) : []; };
-  const [lo, hi] = cfg.driven ?? [8, 12], want = R.int(lo, hi);
+  const [lo, hi] = cfg.driven ?? [8, 12], want = R.int(lo, hi), world = cfg.drive === 'world';
   const driven: Sim[] = (await listSims('household')).map((s: any) => asSim(s, true));
   const townies = async () => { const ids = new Set(driven.map(s => s.id)); const l = (await listSims('world')).filter((s: any) => !ids.has(String(s.id))); for (let i = l.length - 1; i > 0; i--) { const j = R.int(0, i); [l[i], l[j]] = [l[j], l[i]]; } return l; };
-  for (const s of (await townies()).slice(0, Math.max(0, want - driven.length))) driven.push(asSim(s, false));
-  if (driven.length < want) {
-    const r = await io.ag('spawn_sims', { count: want - driven.length });
-    io.log({ kind: 'prepare', t: io.now(), what: 'spawn_sims', count: want - driven.length, calls: [{ cmd: 'spawn_sims', args: { count: want - driven.length } }], ok: !!r?.ok, ...(!r?.ok && { error: String(r?.error) }), ...ctx });
-    for (const s of (await townies()).slice(0, want - driven.length)) driven.push(asSim(s, false));
+  // household mode: the other Sims of the world are only partners and targets (roles no step orders), never leads or actors
+  const others: Sim[] = world ? [] : (await townies()).map((s: any) => asSim(s, false));
+  if (world) {
+    for (const s of (await townies()).slice(0, Math.max(0, want - driven.length))) driven.push(asSim(s, false));
+    if (driven.length < want) {
+      const r = await io.ag('spawn_sims', { count: want - driven.length });
+      io.log({ kind: 'prepare', t: io.now(), what: 'spawn_sims', count: want - driven.length, calls: [{ cmd: 'spawn_sims', args: { count: want - driven.length } }], ok: !!r?.ok, ...(!r?.ok && { error: String(r?.error) }), ...ctx });
+      for (const s of (await townies()).slice(0, want - driven.length)) driven.push(asSim(s, false));
+    }
   }
   const assignPersona = (s: Sim) => {
     const fit = content.personas.filter(p => !p.household?.ages || p.household.ages.includes(s.age));
     s.persona = (cfg.persona && content.personas.find(p => p.id === cfg.persona)) || R.pick(fit.length ? fit : content.personas);
   };
   driven.forEach(assignPersona);
-  print(`story: ${C.world}, save ${scratch}, seed ${seed}, ${driven.length} driven Sims (${driven.filter(s => s.active).length} household), ${eligible.length}/${content.templates.length} templates eligible`);
+  print(`story: ${C.world}, save ${scratch}, seed ${seed}, ${driven.length} driven Sims (${driven.filter(s => s.active).length} household${world ? ', drive world: townies ordered too (stress)' : `, ${others.length} townies as partners only`}), ${eligible.length}/${content.templates.length} templates eligible`);
 
   // Sim targets ({find: age|occult|pet}) of running stories, by Sim id -> story run: a Sim is in one story at a time
   const claimed = new Map<string, string>();
@@ -285,8 +293,33 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     return false;
   };
   let prepares = 0, spawns = 0;
+  // an affordable product for a query ('' = any): household_funds (read) caps catalog_search's price (docs/179 R-HH-5)
+  const pickProduct = async (query: string, r: ReturnType<typeof rng>, step: (cmd: string, args: object) => Promise<any>) => {
+    const funds = Number((await step('household_funds', {}))?.funds);
+    const hits = await step('catalog_search', { query, ...(Number.isFinite(funds) && { max_price: funds }) });
+    const p = r.pick((Array.isArray(hits) ? hits : []).filter((h: any) => !h.wall));
+    if (!p) throw new Error(`catalog_search ${query || 'any'}: no product the household can afford${Number.isFinite(funds) ? ` (§${funds})` : ''}`);
+    return p;
+  };
+  // the player's buy flow (docs/179 §2.1, R-MODE-3): Buy button on the home lot, buy and place with household funds, back to
+  // Live. The mode lock is taken here unless the story already owns the game in Buy mode (its own buy_open step)
+  const buyInBuyMode = async (query: string, r: ReturnType<typeof rng>, step: (cmd: string, args: object) => Promise<any>) => {
+    const own = !!gate && gateOwner === runNo.getStore();
+    if (own && await subState() !== 'BuyModeState') throw new Error(`not in live mode: buy needs Live or Buy (${await subState()})`);
+    const unlock = own ? null : await lockMode(runNo.getStore() ?? -1);
+    try {
+      if (!own) {
+        await step('buy_open', {});
+        if (!await waitState('BuyModeState', 30000)) throw new Error('buy_open: never reached Buy mode');
+      }
+      const p = await pickProduct(query, r, step);
+      return await step('buy_object', { product: p.product, near: 'home' });
+    } finally {
+      if (unlock) { await step('buy_close', {}).catch(() => {}); await ensureLive(); unlock(); } // ensureLive asks again and stops the run if never live
+    }
+  };
 
-  // one prepare (docs/171 §4): object = catalog_search + buy_object near home; age / occult / pet = make_sim (+ make_occult);
+  // one prepare (docs/171 §4): object = the Buy-mode flow above; age / occult / pet = make_sim (+ make_occult);
   // season / moon = test_env fixed (envFree only)
   // answer: the made Sim, the placed object's id, true (done, nothing to target) or null (failed)
   const prepare = async (n: Need & { age?: string; gender?: string }, r: ReturnType<typeof rng>, t: Template): Promise<Sim | string | true | null> => {
@@ -294,17 +327,14 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     let ok = false, err = '', made: Sim | null = null, placed = '';
     const calls: { cmd: string; args: object; sim?: string }[] = []; // logged: --replay repeats them (a made Sim's new name mapped)
     const step = async (cmd: string, args: object) => {
-      const x = await call(cmd, args, 20000), c = { cmd, args, ...(x?.result?.sim && { sim: String(x.result.sim) }) };
+      const x = await call(cmd, args, /^buy_(open|close)$/.test(cmd) ? 200000 : 20000), c = { cmd, args, ...(x?.result?.sim && { sim: String(x.result.sim) }) }; // buy_open/close wait for the catalog (<= 180 s)
       calls.push(c);
       if (!x?.ok) throw new Error(`${cmd}: ${x?.error}`);
       return x.result;
     };
     try {
       if (n.kind === 'object') {
-        const hits = await step('catalog_search', { query: v });
-        const p = r.pick((Array.isArray(hits) ? hits : []).filter((h: any) => !h.wall));
-        if (!p) throw new Error(`catalog_search ${v}: no product`);
-        const b = await step('buy_object', { product: p.product, near: 'home', free: true });
+        const b = await buyInBuyMode(v, r, step);
         if (b?.id && b.where === 'placed') placed = String(b.id); // "inventory" = no room: nothing to target
       } else if (n.kind === 'season' || n.kind === 'moon') {
         const moon = n.kind === 'moon' ? (MOON[norm(v)] ?? Number(v)) : undefined;
@@ -334,7 +364,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     if (typeof tg === 'string') return { ref: sub(tg) };
     const vals = isAny(tg.value) ? [] : [tg.value!].flat().map(norm), match = (x: unknown) => !vals.length || vals.includes(norm(x));
     // never a Sim of another running story (its actors or its Sim targets)
-    const busy = new Set([...Object.values(actors), ...driven.filter(s => s.busy)].map(s => s.id).concat([...claimed].filter(([, k]) => k !== key).map(([id]) => id)));
+    const busy = new Set([...Object.values(actors), ...driven.filter(s => s.busy), ...others.filter(s => s.busy)].map(s => s.id).concat([...claimed].filter(([, k]) => k !== key).map(([id]) => id)));
     if (tg.find === 'skillclass') { // the rabbit hole that teaches it: census skillclasses [{name, rabbithole}] or names, else any rabbit hole
       const c = r.pick((C.raw?.skillclasses ?? []).filter((c: any) => match(c?.name ?? c) && c?.rabbithole));
       const id = c?.rabbithole ?? r.pick((C.raw?.rabbitholes ?? []).filter((o: any) => o.id))?.id;
@@ -380,7 +410,9 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
       for (const role of t.actors.slice(1)) {
         // family: only Sims of that role's household (a parent picks from the child's household, never a stranger)
         const fam = role.family ? actors[role.family] : undefined;
-        const s = role.pick === 'new' ? null : r.pick(driven.filter(s => fits(s, role) && (!fam || (fam.household != null && s.household === fam.household))));
+        // a role some step orders: household Sims only (R-HH-4), unless drive world or a stress template; else townies too
+        const pool = world || t.realism === 'stress' || !t.steps.some(st => actorOf(st) === role.role) ? [...driven, ...others] : driven;
+        const s = role.pick === 'new' ? null : r.pick(pool.filter(s => fits(s, role) && (!fam || (fam.household != null && s.household === fam.household))));
         if (s) { take(role.role, s); continue; }
         if (fam && role.pick !== 'new') throw new Error(`actor ${role.role}: none fits in ${role.family}'s household`);
         if (prepares >= (cfg.maxPrepares ?? 20)) throw new Error(`actor ${role.role}: none fits, prepare budget spent`);
@@ -404,6 +436,14 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     let failed = false, unavailable = false, unlock: (() => void) | null = null;
     for (const [i, s] of t.steps.entries()) {
       if (io.halted() || io.now() - t0 >= capMs || stop) break;
+      // work and school come first (docs/171 §16): an actor whose day plan reached its work or school block leaves the story
+      // (story-days 2026-10-23: Morrigan Hemlock missed a night shift on a community lot inside social-visit-community)
+      const away = Object.values(actors).find(a => /^day:(work|school)$/.test(a.blocked ?? ''));
+      if (away) {
+        cov[t.id].skipped['not available'] = (cov[t.id].skipped['not available'] ?? 0) + 1;
+        io.log({ kind: 'skip', t: io.now(), story: t.id, why: 'not available', run: k, step: i, cmd: s.cmd, sim: away.name, error: `${away.blocked!.slice(4)} time: ${away.name} leaves the story`, ...ctx });
+        unavailable = true; break;
+      }
       if (!unlock && leavesLive(s)) unlock = await lockMode(k);
       const actor = s.actor ? actors[s.actor] : undefined;
       let target: { ref?: string; lot?: string } = {}, r2: any, cmd = s.cmd, ms = 0;
@@ -418,6 +458,10 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
           target = await resolveTarget(s.target, r, actors, sub, `${t.id}#${k}`, actor, t);
           const args = { ...(actor && { sim: actor.name }), ...(target.ref && { target: target.ref }), ...sub(s.args ?? {}) };
           if (cmd === 'save_game') args.name = scratch; // never the loaded file, never a Baseline
+          // travel takes the template's role (docs/179 R-TRAV-1/2: the YA+ traveller leads), not the agent's active Sim
+          if ((cmd === 'travel_vacation' || cmd === 'travel_university') && actor && !args.sims) { args.sims = [actor.name]; delete args.sim; }
+          // product "random": an affordable catalog product (the agent takes only exact keys)
+          if (cmd === 'buy_object' && args.product === 'random') args.product = (await pickProduct('', r, async (c, a) => { const x = await call(c, a); if (!x?.ok) throw new Error(`${c}: ${x?.error}`); return x.result; })).product;
           if (s.cmd === 'interact' || s.cmd === 'any_interaction') {
             // interact: a random enabled entry whose label starts with the step's label (docs/171 §8: "Have" = any meal); the
             // exact label then goes to do_interaction, which takes an exact match before its substring match
@@ -440,7 +484,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
           cov[t.id].skipped['not available'] = (cov[t.id].skipped['not available'] ?? 0) + 1; // one skip line each time (skip() logs a reason once)
           io.log({ kind: 'skip', t: c0, story: t.id, why: 'not available', run: k, step: i, cmd, sim: actor?.name ?? sent?.sim ?? null, error: r2.unavailable.slice(0, 300), ...ctx });
           // gone from every household (despawned townie, another world): never picked again
-          if (/no sim named/.test(r2.unavailable)) for (const d of driven.filter(d => r2.unavailable.includes(`'${d.name}'`))) driven.splice(driven.indexOf(d), 1);
+          if (/no sim named/.test(r2.unavailable)) for (const l of [driven, others]) for (const d of l.filter(d => r2.unavailable.includes(`'${d.name}'`))) l.splice(l.indexOf(d), 1);
           return r2;
         }
         // t = the step's start (epoch ms), ms = its call time (the wait after it is not counted); args = what was sent (--replay)
@@ -567,6 +611,7 @@ export const parseConfig = (spec: string): StoryConfig => {
   if (c.from !== undefined && c.to !== undefined && c.from >= c.to) throw new Error('story config: from must be < to');
   if (c.censusOnly !== undefined && typeof c.censusOnly !== 'boolean') throw new Error('story config: censusOnly must be true or false');
   if (c.travel !== undefined && typeof c.travel !== 'boolean') throw new Error('story config: travel must be true or false');
+  if (c.drive !== undefined && c.drive !== 'household' && c.drive !== 'world') throw new Error('story config: drive must be household or world');
   if (c.days !== undefined && typeof c.days !== 'boolean' && !(c.days && typeof c.days === 'object' && !Array.isArray(c.days)
     && ['tickS', 'workPursuits', 'freePursuits'].every(k => c.days[k] === undefined || Number(c.days[k]) >= 0) && (c.days.nightSkip === undefined || typeof c.days.nightSkip === 'boolean')))
     throw new Error('story config: days must be true or {tickS, nightSkip, workPursuits, freePursuits}');
@@ -623,6 +668,7 @@ export function fakeGame(raw: any, o: { save?: string; failSave?: boolean; fail?
       case 'list_interactions': return { ok: true, result: { interactions: [{ interaction: 'Chat' }, { interaction: 'Read' }, { interaction: 'Greyed', disabled_reason: 'x' }, { interaction: 'Watch TV' }] } };
       case 'list_objects': return { ok: true, result: [{ id: `OBJ-${norm(args.query)}`, name: args.query }] };
       case 'catalog_search': return { ok: true, result: [{ product: `0x${norm(args.query)}`, name: args.query }] };
+      case 'household_funds': return { ok: true, result: { household: 'Goth', funds: 1000 } };
       default: return { ok: true, result: {} };
     }
   };
@@ -760,8 +806,26 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     const LIVE_ONLY = new Set(['make_sim', 'make_occult', 'pregnancy_advance', 'start_fire', 'buy_object', 'sell_object', 'set_motive', 'do_interaction', 'go_here', 'spawn_sims']);
     const modeT: Template = { id: 'buy-x', category: 'normal', actors: [{ role: 'o' }], steps: [{ cmd: 'buy_open', waitS: 5 }, { cmd: 'buy_close', waitS: 5 }, { cmd: 'buy_object', args: { product: 'random' } }] };
     const md = await dry({ seed: 1, stories: 12, modeP: 1, parallel: 4 }, { ...content, templates: [...content.templates, modeT] }, FIXTURE, { quiet: true });
-    const offLive = md.calls.filter(c => c.mode !== 'LiveModeState' && LIVE_ONLY.has(c.cmd));
+    // buy_object / sell_object also in Buy mode (the player's buy flow, docs/179 R-MODE-3)
+    const offLive = md.calls.filter(c => c.mode !== 'LiveModeState' && LIVE_ONLY.has(c.cmd) && !(c.mode === 'BuyModeState' && /^(buy|sell)_object$/.test(c.cmd)));
     assert.deepEqual(offLive.map(c => `${c.cmd}@${c.t} in ${c.mode}`), [], 'no Sim/object change outside live mode');
+    // object prepares (docs/171 §16): Buy mode, household pays (no free), back in live mode after
+    const buys = a.calls.filter(c => c.cmd === 'buy_object');
+    assert.ok(buys.length && buys.every(c => c.mode === 'BuyModeState' && !c.args.free), `prepare buys in Buy mode, paid: ${buys.map(c => `${c.mode}/${c.args.free}`).join(' ')}`);
+    assert.ok(a.calls.some(c => c.cmd === 'catalog_search' && c.args.max_price === 1000), 'catalog capped at the household funds');
+    // household mode (docs/179 R-HH-4): only household Sims are ordered; townies only as partners or targets
+    const hhNames = new Set(fromAgent(FIXTURE).sims.filter((s: any) => s.active).map((s: any) => s.name).concat(a.lines.filter(l => l.kind === 'prepare').flatMap(l => l.calls).filter((c: any) => c.sim).map((c: any) => c.sim)));
+    assert.deepEqual(steps.filter(l => l.actor && !hhNames.has(l.actor)).map(l => `${l.story}: ${l.actor}`), [], 'only household Sims act');
+    const chatT: Template = { id: 'chat-y', category: 'normal', actors: [{ role: 'a', age: ['Adult'] }, { role: 'b', age: ['YoungAdult', 'Adult', 'Elder'] }], steps: [{ cmd: 'interact', actor: 'a', target: '$actor.b', label: 'Chat', waitS: 15 }] };
+    const ch = await dry({ seed: 4, stories: 8 }, { ...content, templates: [chatT] }, FIXTURE, { quiet: true });
+    assert.ok(ch.lines.some(l => !l.kind && /^Townie/.test(l.target ?? '')) && ch.lines.filter(l => !l.kind).every(l => hhNames.has(l.actor)), 'townies take part as partners, household Sims act');
+    const wd = await dry({ ...cfg, drive: 'world' }, content, FIXTURE, { quiet: true });
+    assert.ok(wd.lines.filter(l => !l.kind).some(l => /^Townie/.test(l.actor ?? '')), 'drive world (stress): townies act');
+    // travel steps send the role's Sim, not the active Sim
+    const trT: Template = { id: 'travel-y', category: 'normal', actors: [{ role: 'tourist', age: ['Adult'] }], steps: [{ cmd: 'travel_vacation', actor: 'tourist', args: { world: 'france' }, waitS: 5 }] };
+    const trv = await dry({ seed: 1, stories: 1, minutes: 1, travel: true }, { ...content, templates: [trT] }, FIXTURE, { quiet: true });
+    const tc0 = trv.calls.find(c => c.cmd === 'travel_vacation');
+    assert.ok(tc0 && Array.isArray(tc0.args.sims) && tc0.args.sims.length === 1 && hhNames.has(tc0.args.sims[0]) && !('sim' in tc0.args), `travel sims: ${JSON.stringify(tc0?.args)}`);
     const bw = md.lines.filter(l => l.kind === 'between' && l.cmd === 'build_mode');
     assert.ok(bw.length && bw.every(l => l.ok) && md.calls.some(c => c.mode === 'BuildModeState') && md.calls.some(c => c.cmd === 'buy_object' && c.mode === 'LiveModeState'), 'between in and out, buy after close');
     await assert.rejects(dry({ seed: 1, stories: 4, modeP: 1 }, content, FIXTURE, { quiet: true, stuckBuild: true }), /not back in live mode/);

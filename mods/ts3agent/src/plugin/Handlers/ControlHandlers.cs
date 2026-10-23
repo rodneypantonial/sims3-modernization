@@ -907,7 +907,7 @@ namespace Ts3Agent
 
         static object BuyObject(Args a)
         {
-            RequireLive();
+            // Live or Buy mode: GateHandlers wraps it (kLiveOrBuy), so the story buy flow runs inside Buy mode (docs/171 §16)
             string key = a.Str("product");
             BuildBuyProduct prod = null;
             foreach (BuildBuyProduct p in Catalog())
@@ -956,7 +956,7 @@ namespace Ts3Agent
 
         static object SellObject(Args a)
         {
-            RequireLive();
+            // Live or Buy mode: GateHandlers wraps it (kLiveOrBuy), so the story buy flow runs inside Buy mode (docs/171 §16)
             GameObject o = FindTarget(a, "target");
             if (o is Sim || o is Lot) throw new McpException("that cannot be sold");
             if (!o.CanBeSold()) throw new McpException(Util.ObjectName(o) + " cannot be sold");

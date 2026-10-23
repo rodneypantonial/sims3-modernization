@@ -127,10 +127,10 @@ instant occults on existing Sims, `set_skill` (3), motive bars (sleep, autonomy 
 `world-strand-stuck`.
 
 **Engine (story-fuzzer.ts).** (a) Driven Sims include seeded townies (docs/171 §7): a player directs only the active household
-(R-HH-4); left as is, logged as a stress property of every run (open: a `driven: household` mode). (b) Object prepares call
-`buy_object {free: true}` in Live mode: a Buy-mode stand-in without paying (cheat). (c) Between-story Build mode: the dry-run rule
+(R-HH-4); fixed in docs/171 §16: config `drive` defaults to `household`, `world` is the stress mode. (b) Object prepares called
+`buy_object {free: true}` in Live mode: a Buy-mode stand-in without paying (cheat); fixed in docs/171 §16 (Buy mode, paid). (c) Between-story Build mode: the dry-run rule
 finds no step or prepare in a Build window on the fake game (two configs, 40 windows); in game the build-mode `make_sim` crash
-is the other agent's fix (StoryHandlers / story-fuzzer). (d) Travel steps send the active Sim, not the role.
+is the other agent's fix (StoryHandlers / story-fuzzer). (d) Travel steps sent the active Sim, not the role; fixed in docs/171 §16.
 
 **Repros (148).** No step is sent in a mode its command does not allow (only `place_objects`/`remove_objects` in Live: a stress
 stand-in for Buy mode, labelled stress). 34 natural, 56 cheat (`reflect_call` triggers 37, `test_env` 9, `place_sim` 5, ...),
@@ -141,4 +141,5 @@ stand-in for Buy mode, labelled stress). 34 natural, 56 cheat (`reflect_call` tr
 - Not run in game: gates, lint changes, the rewritten templates. Next story run: read the `not available` counts.
 - Rules marked [community] (CAS occult list, Baby not in CAS, marriage YA+, University YA+, cooking Teen+, active household only)
   are ledger items I-179-1..6 (docs/51 §296).
-- `driven: household` engine mode and a paid prepare (`free: false`) are the next two steps toward natural-only runs.
+- Done in docs/171 §16 (ledger §298): `drive: household` (default), paid Buy-mode prepares, travel by role, `envGuard: false` for
+  story runs (seasons pass), old age as natural death. Next toward natural-only runs: the remaining cheat setup steps (§4).

@@ -76,7 +76,7 @@ export function lintTemplate(t: Template): string[] {
   for (const s of t.steps) {
     if (s.cmd === 'buy_open' || s.cmd === 'cas_open' || s.cmd === 'build_mode' && s.args?.on !== false) mode = s.cmd;
     else if (s.cmd === 'buy_close' || s.cmd === 'cas_close' || s.cmd === 'build_mode') mode = '';
-    else if (mode && LIVE_ONLY.has(s.cmd)) at(`${s.cmd} after ${mode}: Sims and objects change only in live mode (close it first)`);
+    else if (mode && LIVE_ONLY.has(s.cmd) && !(mode === 'buy_open' && /^(buy|sell)_object$/.test(s.cmd))) at(`${s.cmd} after ${mode}: Sims and objects change only in live mode (close it first)`);
     if (s.cmd === 'make_sim' && s.args?.species && s.args.species !== 'Human' && !['Child', 'Adult', 'Elder'].includes(s.args.age ?? 'Adult')) at(`make_sim: a ${s.args.species} cannot be ${s.args.age} (pets: Child, Adult, Elder)`);
   }
   const pair = (a: string | undefined, b: string | undefined, what: string) => {
@@ -254,8 +254,10 @@ export async function lintDry(content: Content, seeds: number[]) {
 async function selfCheck() {
   const T = (id: string, actors: Role[], steps: TStep[], needs: any[] = []): Template => ({ id, category: 'normal', realism: 'stress', actors, needs, steps } as Template);
   const has = (t: Template, m: RegExp) => assert.ok(lintTemplate(t).some(x => m.test(x)), `${t.id}: expected ${m} in ${lintTemplate(t).join(' / ')}`);
-  // live mode only (docs/171 §14): no buy inside buy mode, no toddler dog
-  has(T('buy-in-buy', [], [{ cmd: 'buy_open' }, { cmd: 'buy_object', args: { product: 'random' } }, { cmd: 'buy_close' }]), /buy_object after buy_open/);
+  // live mode only (docs/171 §14), except buying and selling inside Buy mode (docs/171 §16); no make_sim in Buy mode, no toddler dog
+  assert.deepEqual(lintTemplate(T('buy-in-buy', [], [{ cmd: 'buy_open' }, { cmd: 'buy_object', args: { product: 'random' } }, { cmd: 'sell_object' }, { cmd: 'buy_close' }])), []);
+  has(T('sim-in-buy', [], [{ cmd: 'buy_open' }, { cmd: 'make_sim' }, { cmd: 'buy_close' }]), /make_sim after buy_open/);
+  has(T('buy-in-build', [], [{ cmd: 'build_mode', args: { on: true } }, { cmd: 'buy_object', args: { product: 'random' } }, { cmd: 'build_mode', args: { on: false } }]), /buy_object after build_mode/);
   has(T('pup', [], [{ cmd: 'make_sim', args: { species: 'Dog', age: 'Toddler' } }]), /a Dog cannot be Toddler/);
   assert.deepEqual(lintTemplate(T('buy-ok', [], [{ cmd: 'buy_open' }, { cmd: 'buy_close' }, { cmd: 'buy_object', args: { product: 'random' } }, { cmd: 'make_sim', args: { species: 'Cat' } }])), []);
   // age: toddler cooking, child pregnancy, elder age-up, teen wedding
