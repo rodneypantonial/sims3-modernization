@@ -485,6 +485,15 @@ namespace Ts3Agent
                 g["dying"] = s.InteractionQueue != null && s.InteractionQueue.HasInteractionOfType(Urnstone.KillSim.Singleton);
                 g["dead"] = sd.IsDead;
                 g["ghost"] = sd.IsGhost;
+                // the death's kind (story-day.ts: OldAge = natural, docs/171 §16): SimDescription.DeathStyle once dead, else
+                // the queued Urnstone.KillSim's simDeathType (AgingManager.AgeTransitionWithoutCake kills elders with OldAge)
+                if (sd.IsDead || sd.IsGhost) g["death_type"] = sd.DeathStyle.ToString();
+                else if (s.InteractionQueue != null)
+                    foreach (InteractionInstance ii in s.InteractionQueue.InteractionList)
+                    {
+                        Urnstone.KillSim k = ii as Urnstone.KillSim;
+                        if (k != null) { g["death_type"] = k.simDeathType.ToString(); break; }
+                    }
                 d["guard"] = g;
                 list.Add(d);
             }

@@ -1,5 +1,5 @@
 {
-  "note": "Story fuzzer day planner (docs/171 §12): one 25-min story run with the day planner, seed 1, over >= 2 sim days (ultra speed plus the game's Skip speed while every planned Sim sleeps or works). queue.ts copies Baseline-BP-Spring to Story-Baseline-BP-Spring-s1 (fresh each run) and loads the copy, never the Baseline save. Measurement settings as story-smoke.json (tool-check ini, fixesOn, seed_rng 12345, no samplers) on asi.0332. Pass = no crash, exit 0, story-report smokeFails (story.jsonl, >= 1 ok step, join) plus story-day dayFails: >= 2 sim days, 0 unscripted deaths, every Sim with a due work/school day at work that day, pursuits per Sim-day on free days > on work/school days. Correctness run, not a timing run.",
+  "note": "Story fuzzer day planner (docs/171 §12): one 25-min story run with the day planner, seed 1, over >= 2 sim days (ultra speed plus the game's Skip speed while every planned Sim sleeps or works). queue.ts copies Baseline-BP-Spring to Story-Baseline-BP-Spring-s1 (fresh each run) and loads the copy, never the Baseline save. Measurement settings as story-smoke.json (tool-check ini, fixesOn, seed_rng 12345, no samplers) on asi.0332. Pass = no crash, exit 0, story-report smokeFails (story.jsonl, >= 1 ok step, join) plus story-day dayFails: >= 2 sim days, 0 unscripted deaths, every Sim with a due work/school day at work that day, pursuits per Sim-day on free days > on work/school days. Correctness run, not a timing run. envGuard false (docs/171 §16): test_env corrects the season once at the start, then seasons and weather pass as in play; the story engine drives only the active household (drive household).",
   "jobs": [
     {
       "id": "bp-story-days",
@@ -41,6 +41,7 @@
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "minutes": 25,
           "noSamplers": true,
+          "envGuard": false,
           "story": {
             "seed": 1,
             "days": {
