@@ -14726,6 +14726,249 @@
     ]
   },
   {
+    "id": "ip-boat-exit-plandrain-loop",
+    "bug": "IP/SV 1-2 s freezes from +0x918 lock takers on the sim thread while async route jobs run: steering 0x85FE10 (docs/175), avoidance 0x846D21, gate 0, UpdateSimFootprint 0x833593 / 0x8334CC, route-to-object 0x83156D, gate-12 F-G placement 0x631F40 (docs/174), foreign ReplanFromPosition sync plans (docs/176). One taker removed hands its wait to the next (docs/152 conservation).",
+    "fix": "PlanDrain (docs/89 §13): deferred footprints applied before every sim-thread sync plan, flipped per firing; all eight lock-taker fixes on in both arms. Boat-exit trigger added 2026-10-23 (two IP houseboat residents leave via the gangplank each firing while crowd jobs run; UNVERIFIED, optional steps). Static triage 2026-10-23 (docs/TESTING.md §6): only [Discourage] DeferFootprint + DeferFootprint2 flipped per firing (top suspect for the on-arm failing Replan loops after boat exits); SteerRO, AvoidRO, Gate0RO, RouteToObjRO, PlacementRO, ForeignKinds on in both arms. Base: combined lock-taker arm: native_set steerro, avoidro, gate0ro, deferfootprint, deferfootprint2, routetoobjro, placementro, a10foreign flipped together per firing (ini enables each piece); docs/175 + docs/174 + docs/176",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. Union of ip-steer-pass-loop, ip-placement-crowd-loop and ip-foreign-replan-loop in one firing: 30 spawned Sims + the household Go Here to the farthest community lot (30+ async jobs, steering and avoidance), two placement batches while the jobs run (F-G), 3 foreign ReplanFromPosition plans of the kept @route (water + boat). Setup marked: arm, row read, home leg.",
+    "expect": "no crash, no tripwire line (afActiveTrip 0, fgFb_4 small); on arms: steerTaken, avTakenMiss, g0Served, usfDeferred, fgTaken, afStarted_2 = afCollected_2 rise; keys 0x85FE10, 0x846D21, 0x631F40, 0x833593, 0x8334CC, 0x83156D near 0 in on windows; off arms: afSeen_2 +3 per firing; route_replan rows same plan type and sig on both arms",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "EnableWaterPlanning"
+          ],
+          "options2": [
+            "EnablePlanningAsBoat"
+          ]
+        },
+        "waitS": 5,
+        "note": "long route kept as @route"
+      },
+      {
+        "cmd": "route_replan",
+        "args": {
+          "result": true
+        },
+        "waitS": 1,
+        "note": "clear rows"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "steerro": 1,
+            "avoidro": 1,
+            "gate0ro": 1,
+            "deferfootprint": 1,
+            "deferfootprint2": 1,
+            "plandrain": "$on",
+            "routetoobjro": 1,
+            "placementro": 1,
+            "a10foreign": 1
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: 30+ Go Here plans (async jobs)"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "Linda Scott",
+            "lot": "far"
+          },
+          "waitS": 2,
+          "note": "fire: houseboat resident leaves through the gangplank while the crowd jobs run"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "Mylee Arias",
+            "lot": "far"
+          },
+          "waitS": 15,
+          "note": "fire: second houseboat exit"
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 8
+          },
+          "waitS": 3,
+          "note": "fire: placement tests while jobs run"
+        },
+        {
+          "cmd": "remove_objects",
+          "setup": false,
+          "args": {},
+          "waitS": 2
+        },
+        {
+          "cmd": "route_replan",
+          "setup": false,
+          "args": {
+            "count": 3
+          },
+          "waitS": 12,
+          "note": "fire: 3 foreign ReplanFromPosition plans",
+          "waitUntil": {
+            "quiet": 2000
+          },
+          "minS": 2,
+          "maxS": 12
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 8
+          },
+          "waitS": 3,
+          "note": "fire: second batch (crowd still steering)"
+        },
+        {
+          "cmd": "remove_objects",
+          "setup": false,
+          "args": {},
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 5,
+          "maxS": 40
+        },
+        {
+          "cmd": "route_replan",
+          "setup": true,
+          "args": {
+            "result": true
+          },
+          "waitS": 1,
+          "note": "rows: plan, paths, ms, sig"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "Linda Scott",
+            "lot": "home"
+          },
+          "waitS": 1,
+          "note": "back home (houseboat)"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "Mylee Arias",
+            "lot": "home"
+          },
+          "waitS": 1,
+          "note": "back home (houseboat)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10,
+        "minFirings": 10
+      },
+      "maxMinutes": 60
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "steerro": 0,
+          "avoidro": 0,
+          "gate0ro": 0,
+          "deferfootprint": 0,
+          "deferfootprint2": 0,
+          "routetoobjro": 0,
+          "placementro": 0,
+          "a10foreign": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
     "id": "ip-goal-ring-loop",
     "bug": "docs/177: a radius route (max radius <= min) builds and validates its goal ring twice (34 validations + 1 where 18 do, ~0.3-1 ms per radius job or sim plan), and the script ICs GetObstructionAtPoint / GetDestinationObstruction / IsPointObstructedBySim / FindObstaclesForSimAlongRoute / SetAGS / Insert*PathAtIndex write footprint refcounts [fp+4] without a lock after their query, while a job that starts in that gap writes the same counts (use-after-free or leak; rare)",
     "fix": "ts3native [GoalGen] SameRing (D1: the duplicate ring skipped; native switch goalgen) + [RouteAsync] H2Ic (no job starts while one of those ICs runs on the sim thread; native switch h2ic), flipped together per firing",
