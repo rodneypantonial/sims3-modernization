@@ -149,6 +149,7 @@ namespace Ts3Agent
                 foreach (object o in rel) { Dictionary<string, object> x = o as Dictionary<string, object>; string ty = x == null ? null : Get(x, "type"); if (ty == "spouse" || ty == "partner") couples++; }
                 foreach (SimDescription sd in byKey.Values) if (sd.Age == CASAgeGenderFlags.Toddler) toddlers++;
                 Need need = new Need(members.Count, couples, toddlers);
+                if (sEssentials != null && sEssentials.Count < 7) sEssentials = null;
                 MoveInPlan plan;
                 if (a.Has("lot"))
                 {
@@ -173,6 +174,18 @@ namespace Ts3Agent
                     d["product"] = KeyString(b.Value.ProductResourceKey);
                     d["name"] = b.Value.CatalogName;
                     d["price"] = (int)b.Value.Price;
+                    // the next cheapest products of this kind, cheapest first: createHousehold tries them when a buy fails
+                    List<object> alts = new List<object>();
+                    foreach (BuildBuyProduct ap in Essentials()[b.Key])
+                    {
+                        if (ap == b.Value) continue;
+                        Dictionary<string, object> ad = Util.Obj();
+                        ad["product"] = KeyString(ap.ProductResourceKey);
+                        ad["name"] = ap.CatalogName;
+                        ad["price"] = (int)ap.Price;
+                        alts.Add(ad);
+                    }
+                    d["alternates"] = alts;
                     shop.Add(d);
                 }
                 r["buy"] = shop;
@@ -237,7 +250,7 @@ namespace Ts3Agent
             public List<KeyValuePair<string, BuildBuyProduct>> Buy = new List<KeyValuePair<string, BuildBuyProduct>>();
             public string Missing; // an essential the catalog has no product for
             public int Total { get { return Missing != null ? int.MaxValue : Price + Shop; } }
-            public string Describe() { return (Furnished ? "furnished " : "unfurnished ") + Price + " + essentials " + (Missing != null ? "(no " + Missing + " in the catalog)" : Shop.ToString()); }
+            public string Describe() { return (Furnished ? "furnished " : "unfurnished ") + Price + " + essentials " + (Missing != null ? "(no " + Missing + " in the catalog" + (sEssentialFailures.Length > 0 ? "; " + sEssentialFailures : "") + ")" : Shop.ToString()); }
         }
 
         // a lot a household can live on: vacant, residential, not an apartment or dorm, a house on it (an empty lot needs building)
@@ -274,9 +287,9 @@ namespace Ts3Agent
         static void Add(MoveInPlan p, string kind, int n)
         {
             if (n <= 0) return;
-            BuildBuyProduct prod;
-            if (!Essentials().TryGetValue(kind, out prod)) { p.Missing = kind; return; }
-            for (int i = 0; i < n; i++) { p.Buy.Add(new KeyValuePair<string, BuildBuyProduct>(kind, prod)); p.Shop += (int)prod.Price; }
+            List<BuildBuyProduct> prods;
+            if (!Essentials().TryGetValue(kind, out prods)) { p.Missing = kind; return; }
+            for (int i = 0; i < n; i++) { p.Buy.Add(new KeyValuePair<string, BuildBuyProduct>(kind, prods[0])); p.Shop += (int)prods[0].Price; }
         }
 
         // the lot a player picks with this budget: a furnished lot that already has every essential (the most expensive one), else
@@ -301,9 +314,15 @@ namespace Ts3Agent
                 + (cheapest != null ? " (cheapest: " + cheapest.Lot.Name + ", " + cheapest.Describe() + ")" : " (no vacant house within the unfurnished price)"));
         }
 
-        // cheapest catalog product per essential, classified by the object the game creates for it (then destroyed)
-        static Dictionary<string, BuildBuyProduct> sEssentials;
-        static Dictionary<string, BuildBuyProduct> Essentials()
+        // the cheapest kAlternates catalog products per essential, cheapest first, classified by the object the game creates for
+        // it (then destroyed). Catalog() is Buy mode's own list (UserToolUtils.GetObjectProductListFiltered, ShowInCatalog, a
+        // buy category), so CC shows only when Buy mode shows it. A product the game cannot create out of world is skipped, not
+        // fatal: chain156 full-house died on the Generations stroller (Kids > Misc, OBJD 0x98A509 group 0x38000000, StrollerCheap),
+        // whose create came back without a proxy (guid 0, Simulator.CreateObject's ObjectManagerFailure path) [inferred cause].
+        const int kAlternates = 3;
+        static Dictionary<string, List<BuildBuyProduct>> sEssentials;
+        static string sEssentialFailures = "";
+        static Dictionary<string, List<BuildBuyProduct>> Essentials()
         {
             if (sEssentials != null) return sEssentials;
             ulong subs = (ulong)(BuildBuyProduct.eBuySubCategory.kBuySubCategoryBeds | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousKids
@@ -313,16 +332,32 @@ namespace Ts3Agent
             List<BuildBuyProduct> c = new List<BuildBuyProduct>();
             foreach (BuildBuyProduct p in Catalog()) if (!p.IsWallObject && (p.BuySubCategoryFlags & subs) != 0) c.Add(p);
             c.Sort(delegate (BuildBuyProduct x, BuildBuyProduct y) { return x.Price.CompareTo(y.Price); });
-            Dictionary<string, BuildBuyProduct> d = new Dictionary<string, BuildBuyProduct>();
+            Dictionary<string, List<BuildBuyProduct>> d = new Dictionary<string, List<BuildBuyProduct>>();
+            int full = 0, failed = 0;
+            string fails = "";
             foreach (BuildBuyProduct p in c)
             {
-                if (d.Count == 7) break;
-                GameObject go = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject;
+                if (full == 7) break;
+                GameObject go;
+                try { go = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject; }
+                catch (Exception e)
+                {
+                    // the game destroys the half-made object itself (Simulator.CreateObject) before GlobalFunctions throws
+                    if (++failed <= 3) fails += (fails.Length > 0 ? "; " : "") + p.CatalogName + " " + KeyString(p.ProductResourceKey) + ": " + e.GetType().Name + " (" + Simulator.sCreateObjectError + ")";
+                    continue;
+                }
                 if (go == null) continue;
                 string k = EssentialKind(go);
                 go.Destroy();
-                if (k != null && !d.ContainsKey(k)) d[k] = p;
+                if (k == null) continue;
+                List<BuildBuyProduct> l;
+                if (!d.TryGetValue(k, out l)) d[k] = l = new List<BuildBuyProduct>();
+                if (l.Count == kAlternates) continue;
+                l.Add(p);
+                if (l.Count == kAlternates) full++;
             }
+            sEssentialFailures = failed == 0 ? "" : failed + " catalog products not creatable: " + fails;
+            // an incomplete set is dropped at the next make_household: a creation refused in a passing game state is tried again
             sEssentials = d;
             return d;
         }

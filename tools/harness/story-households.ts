@@ -283,10 +283,16 @@ export async function createHousehold(io: IO, spec: string, seed: number): Promi
     const open = await io.ag('buy_open', {}, 200000);
     if (!open?.ok) fail(hh, `buy_open: ${String(open?.error).slice(0, 200)}`);
     try {
+      // a product that fails (not creatable, wrong class, no money) -> the next cheapest of its kind (`alternates`); the household
+      // fails only when none of the kind can be bought
       for (const b of m.buy) {
-        const r = await io.ag('buy_object', { product: b.product, on_lot: true }, 30000);
-        if (!r?.ok) fail(hh, `buy ${b.need} (${b.name}, ${b.price}): ${String(r?.error).slice(0, 200)}`, { lot: m.lot, bought });
-        bought.push({ need: b.need, name: b.name, price: b.price, funds: r.result?.funds });
+        const errs: string[] = [];
+        for (const c of [b, ...(b.alternates ?? [])]) {
+          const r = await io.ag('buy_object', { product: c.product, on_lot: true, kind: b.need }, 30000);
+          if (r?.ok) { bought.push({ need: b.need, name: c.name, price: c.price, funds: r.result?.funds, ...(errs.length ? { failed: [...errs] } : {}) }); break; }
+          errs.push(`${c.name}, ${c.price}: ${String(r?.error).slice(0, 160)}`);
+        }
+        if (errs.length === 1 + (b.alternates?.length ?? 0)) fail(hh, `buy ${b.need} (${errs.join('; ')})`, { lot: m.lot, bought });
       }
     } finally { await io.ag('buy_close', {}, 200000); }
   }
@@ -338,7 +344,16 @@ async function hookCheck() {
   };
   const shopLog: any[] = [], gen = await createHousehold({ ag: shop, log: l => shopLog.push(l), now: () => 0 }, 'generated', 3);
   assert.ok(sizes.length === 2 && sizes[1] < sizes[0], `smaller household tried: ${sizes}`);
-  assert.deepEqual(buys, [{ product: 'P1', on_lot: true }, { product: 'P2', on_lot: true }]);
+  assert.deepEqual(buys, [{ product: 'P1', on_lot: true, kind: 'bed_double' }, { product: 'P2', on_lot: true, kind: 'fridge' }]);
+  // chain156: a bad first product (not creatable) -> the next cheapest of its kind, logged with the failure
+  const tried: string[] = [], altLog: any[] = [];
+  await createHousehold({ log: l => altLog.push(l), now: () => 0, ag: async (cmd: string, args?: any) => {
+    if (cmd === 'make_household') return { ok: true, result: { household_id: '7', lot: 'Shack', furnished: false, buy: [{ need: 'crib', product: 'S1', name: 'Stroller', price: 50, alternates: [{ product: 'C1', name: 'Crib', price: 150 }] }] } };
+    if (cmd === 'buy_object') { tried.push(args.product); return args.product === 'S1' ? { ok: false, error: 'the game could not create Stroller: NullReferenceException (ObjectManagerFailure)' } : { ok: true, result: { funds: 100 } }; }
+    return shop(cmd, args);
+  } }, 'lonely-genius', 1);
+  assert.deepEqual(tried, ['S1', 'C1']);
+  assert.ok(altLog.at(-1).ok && altLog.at(-1).bought[0].name === 'Crib' && /Stroller/.test(altLog.at(-1).bought[0].failed[0]), 'alternate bought, failure logged');
   assert.ok(gen && shopLog.at(-1).ok && shopLog.at(-1).furnished === false && shopLog.at(-1).bought.length === 2 && shopLog[0].retry, 'household line with the shopping');
   // a failed buy closes Buy mode and fails the creation
   const closed: string[] = [];

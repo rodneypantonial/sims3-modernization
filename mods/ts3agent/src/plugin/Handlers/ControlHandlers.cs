@@ -919,8 +919,13 @@ namespace Ts3Agent
             bool free = a.Bool("free", false);
             if (!free && hh.FamilyFunds < price) throw new McpException("not enough money: costs §" + price + ", have §" + hh.FamilyFunds);
 
-            GameObject go = GlobalFunctions.CreateObjectOutOfWorld(prod.ProductResourceKey) as GameObject;
+            GameObject go;
+            try { go = GlobalFunctions.CreateObjectOutOfWorld(prod.ProductResourceKey) as GameObject; }
+            catch (Exception e) { throw new McpException("the game could not create " + prod.CatalogName + ": " + e.GetType().Name + " (" + Simulator.sCreateObjectError + ")"); }
             if (go == null) throw new McpException("the game could not create that object");
+            // kind: a move-in essential (docs/181 §3.1) must create as that class (HouseholdHandlers.EssentialKind)
+            string kind = a.Str("kind", null);
+            if (kind != null && EssentialKind(go) != kind) { string made = go.GetType().Name; go.Destroy(); throw new McpException(prod.CatalogName + " made a " + made + ", not a " + kind); }
             Vector3 pos;
             // on_lot: a free spot on the home lot from its centre (as place_objects), never the inventory: move-in essentials (docs/181)
             bool onLot = a.Bool("on_lot", false);
