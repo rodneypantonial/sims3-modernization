@@ -2,7 +2,7 @@
   "note": "Story days with a generated CAS household (docs/181), first live run.",
   "jobs": [
     {
-      "id": "bp-story-days-fullhouse",
+      "id": "bp-story-days-overachievers",
       "note": "First live run of a generated household (docs/181): archetype full-house (8 Sims, traits with up- and downsides) made in CAS and moved in with make_household, then the day planner; rotation off so the generated household is played all run. Correctness, not timing. One 25-min story run with the day planner, seed 1, on the Story-* scratch copy; read with story-report.ts <tag> (Day plan section). Not a timing run.",
       "asi": "game-copy/ts3native.asi.0332",
       "save": "Baseline-BP-Spring",
@@ -46,7 +46,7 @@
               "nightSkip": true,
               "rotate": 0
             },
-            "household": "full-house"
+            "household": "strict-overachievers"
           }
         }
       },
