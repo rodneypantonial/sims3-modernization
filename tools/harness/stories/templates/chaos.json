@@ -1,5 +1,5 @@
 [
-  { "id": "chaos-pool-drown", "category": "chaos", "weight": 0.6,
+  { "id": "chaos-pool-drown", "category": "chaos", "realism": "cheat", "weight": 0.6,
     "actors": [{ "role": "swimmer", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "pool", "prepare": false }, { "kind": "object", "value": "pool ladder", "prepare": false }],
     "steps": [
@@ -9,7 +9,7 @@
     ],
     "death": "swimmer", "cooldownMin": 480, "maxConcurrent": 1, "note": "classic ladder removal: route out of pool fails, drowning, Grim Reaper" },
 
-  { "id": "chaos-kitchen-fire", "category": "chaos", "weight": 1.0,
+  { "id": "chaos-kitchen-fire", "category": "chaos", "realism": "cheat", "weight": 1.0,
     "actors": [{ "role": "cook", "age": ["Teen", "YoungAdult", "Adult"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "stove", "prepare": true }],
     "steps": [
@@ -19,7 +19,7 @@
     ],
     "cooldownMin": 240, "maxConcurrent": 1, "note": "fire spread, panic reactions, firefighter car + route" },
 
-  { "id": "chaos-fire-spot", "category": "chaos", "weight": 0.4,
+  { "id": "chaos-fire-spot", "category": "chaos", "realism": "cheat", "weight": 0.4,
     "actors": [{ "role": "victim", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
@@ -27,7 +27,7 @@
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "fire at a Sim's feet (catch fire, death by fire possible)" },
 
-  { "id": "chaos-burglar-night", "category": "chaos", "weight": 0.4,
+  { "id": "chaos-burglar-night", "category": "chaos", "realism": "cheat", "weight": 0.4,
     "actors": [],
     "needs": [],
     "steps": [
@@ -37,7 +37,7 @@
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "gap: no spawn_burglar command; relies on a cheat/night roll" },
 
-  { "id": "chaos-thunderstorm", "category": "chaos", "weight": 0.6,
+  { "id": "chaos-thunderstorm", "category": "chaos", "realism": "cheat", "weight": 0.6,
     "actors": [{ "role": "sim", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "ep", "value": "Seasons", "prepare": false }],
     "steps": [
@@ -46,7 +46,7 @@
     ],
     "cooldownMin": 240, "maxConcurrent": 1, "note": "lightning strikes, rain particles, shelter search (docs/127 rain branch)" },
 
-  { "id": "chaos-starvation", "category": "chaos", "weight": 0.3,
+  { "id": "chaos-starvation", "category": "chaos", "realism": "cheat", "weight": 0.3,
     "actors": [{ "role": "sim", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
@@ -58,7 +58,7 @@
     ],
     "death": "sim", "cooldownMin": 720, "maxConcurrent": 1, "note": "starving moodlets, possible death; scratch save" },
 
-  { "id": "chaos-electrocution", "category": "chaos", "weight": 0.4,
+  { "id": "chaos-electrocution", "category": "chaos", "realism": "cheat", "weight": 0.4,
     "actors": [{ "role": "fixer", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "tv", "prepare": true }],
     "steps": [
@@ -68,7 +68,7 @@
     ],
     "death": "fixer", "cooldownMin": 720, "maxConcurrent": 1, "note": "repair (shocks), electrocution death fallback; scratch save" },
 
-  { "id": "chaos-brawl-crowd", "category": "chaos", "weight": 0.4,
+  { "id": "chaos-brawl-crowd", "category": "chaos", "realism": "cheat", "weight": 0.4,
     "actors": [{ "role": "a", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" },
                { "role": "b", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "townie" },
                { "role": "c", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "townie" }],
@@ -78,11 +78,11 @@
       { "cmd": "modify_relationship", "args": { "sim": "$actor.a", "other": "$actor.b", "liking": -100 } },
       { "cmd": "modify_relationship", "args": { "sim": "$actor.a", "other": "$actor.c", "liking": -100 } },
       { "cmd": "interact", "actor": "a", "target": "$actor.b", "label": "Fight", "waitS": 30, "optional": true },
-      { "cmd": "interact", "actor": "c", "target": "$actor.a", "label": "Fight", "waitS": 30, "optional": true }
+      { "cmd": "interact", "actor": "a", "target": "$actor.c", "label": "Fight", "waitS": 30, "optional": true }
     ],
     "cooldownMin": 120, "maxConcurrent": 1, "note": "fights on a public lot: crowd watches (broadcasters)" },
 
-  { "id": "chaos-meteor", "category": "chaos", "weight": 0.2,
+  { "id": "chaos-meteor", "category": "chaos", "realism": "natural", "weight": 0.2,
     "actors": [{ "role": "sim", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "telescope", "prepare": true }],
     "steps": [
@@ -90,7 +90,7 @@
     ],
     "death": "sim", "cooldownMin": 720, "maxConcurrent": 1, "note": "meteor only on a random roll; gap: no spawn_meteor command" },
 
-  { "id": "chaos-blizzard-heatwave", "category": "chaos", "weight": 0.3,
+  { "id": "chaos-blizzard-heatwave", "category": "chaos", "realism": "cheat", "weight": 0.3,
     "actors": [],
     "needs": [{ "kind": "ep", "value": "Seasons", "prepare": false }],
     "steps": [
@@ -100,7 +100,7 @@
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "outfit swaps for temperature, frozen-pond routing (docs/100), snow particles" },
 
-  { "id": "chaos-vfx-swarm", "category": "chaos", "weight": 0.3,
+  { "id": "chaos-vfx-swarm", "category": "chaos", "realism": "stress", "weight": 0.3,
     "actors": [],
     "needs": [],
     "steps": [
@@ -108,7 +108,7 @@
     ],
     "cooldownMin": 240, "maxConcurrent": 1, "note": "particle storm (docs/169 bp-main-swarm)" },
 
-  { "id": "chaos-zombie-night", "category": "chaos", "weight": 0.3,
+  { "id": "chaos-zombie-night", "category": "chaos", "realism": "stress", "weight": 0.3,
     "actors": [],
     "needs": [{ "kind": "ep", "value": "Supernatural", "prepare": false }],
     "steps": [

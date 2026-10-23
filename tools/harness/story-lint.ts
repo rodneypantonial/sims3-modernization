@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { fakeGame, loadContent, runStories, STORIES_DIR, type Content, type Role, type Template, type TStep } from './story-fuzzer.ts';
 import { FIXTURE, fromAgent, KIND_NAMES, MOON, norm, normalize } from './story-census.ts';
 import { lintDays, withDays } from './story-day.ts';
+import { LABELS as REALISM, modeViolations, stepLabel, worst, type Label } from './realism.ts';
 
 const ALL = ['Baby', 'Toddler', 'Child', 'Teen', 'YoungAdult', 'Adult', 'Elder'];
 const C_UP = ALL.slice(2), T_UP = ALL.slice(3), YA_UP = ALL.slice(4), BREED = ['YoungAdult', 'Adult'];
@@ -28,7 +29,7 @@ export const OCCULT: Record<string, { ep: string[]; ages: string[] }> = {
   Vampire: { ep: ['LateNight', 'Supernatural'], ages: T_UP }, Werewolf: { ep: ['Supernatural'], ages: T_UP },
   Fairy: { ep: ['Supernatural'], ages: C_UP }, Witch: { ep: ['Supernatural'], ages: C_UP }, Zombie: { ep: ['Supernatural'], ages: T_UP },
   Genie: { ep: ['Showtime'], ages: BREED }, Mummy: { ep: ['WorldAdventures'], ages: ['Adult', 'Elder'] },
-  Mermaid: { ep: ['IslandParadise'], ages: T_UP }, PlantSim: { ep: ['Seasons'], ages: C_UP },
+  Mermaid: { ep: ['IslandParadise'], ages: T_UP }, PlantSim: { ep: ['UniversityLife'], ages: C_UP },
   ImaginaryFriend: { ep: ['Generations'], ages: C_UP }, Robot: { ep: ['IntoTheFuture'], ages: BREED }, Ghost: { ep: [], ages: C_UP },
 };
 // interact label prefix -> ages that can do it; pair = the target role must be on the same side of the Teen / adult line;
@@ -138,6 +139,7 @@ export function lintTemplate(t: Template): string[] {
     if (s.cmd === 'career' && s.args?.action === 'join') ageRule(actor, T_UP, `${where}: jobs start at Teen`);
   }
   if (!core) at('every action step is optional or scene setup: a run whose actions all fail still counts as this story (silent stand-in)');
+  f.push(...lintRealism(t).map(m => `${t.id}: ${m}`));
   // death (docs/171 §12): a step that kills must name its victim in `death`, else the day planner's guard fights the story
   for (const [i, s] of t.steps.entries()) {
     const victim = s.cmd === 'kill_sim' || (s.cmd === 'age_up' && s.args?.confirm_elder_death) ? roleOf(s.args?.sim) ?? s.actor : undefined;
@@ -146,6 +148,43 @@ export function lintTemplate(t: Template): string[] {
   // family: a parent role next to a child role comes from the child's household
   const young = t.actors.filter(a => a.age?.length && a.age.every(x => ['Baby', 'Toddler', 'Child', 'Teen'].includes(x)));
   for (const a of t.actors) if (/^parent/i.test(a.role) && young.length && !a.family) at(`role ${a.role}: a parent of ${young.map(y => y.role).join('/')} needs "family": "${young[0].role}" (else any adult in town)`);
+  return f;
+}
+
+// gameplay realism (docs/179 §3): the template's `realism` label (natural | cheat | stress) is declared and not lower than its
+// steps' labels from docs/data/gameplay-preconditions.csv; steps run in a game mode their command allows; player-only rules
+// (a player directs only the active household, a cake ages a Sim once, University and vacations are YA+) [docs/179 sources]
+const CAS_OCCULT = new Set(['Vampire', 'Werewolf', 'Witch', 'Fairy', 'Ghost', 'Genie', 'Mermaid', 'Robot']); // docs/179 R-OCC-1
+const DIRECT = new Set(['interact', 'any_interaction', 'go_here', 'sim_visit_lot', 'sim_route_to', 'do_interaction']);
+export function templateLabel(t: Template): { label: Label; why: string[] } {
+  const roles = new Map<string, Role>(t.actors.map(a => [a.role, a]));
+  const ls = t.steps.map(s => {
+    if (s.cmd === 'interact' || s.cmd === 'any_interaction') return stepLabel({ cmd: 'do_interaction' });
+    if (s.cmd === 'make_occult') { // a new Sim with a CAS occult is a CAS creation; anything else is an instant transform
+      const r = roles.get(s.actor ?? /^\$actor\.(.+)$/.exec(String(s.args?.sim ?? ''))?.[1] ?? '');
+      return r?.pick === 'new' && CAS_OCCULT.has(String(s.args?.type)) ? 'natural' : 'cheat';
+    }
+    return stepLabel(s);
+  });
+  for (const a of t.actors) if (a.pick === 'new') for (const o of list(a.occult)) if (!CAS_OCCULT.has(o)) ls.push('cheat');
+  const label = worst(ls);
+  return { label, why: [...new Set(t.steps.filter((_, i) => ls[i] === label && label !== 'natural').map(s => s.cmd))] };
+}
+export function lintRealism(t: Template): string[] {
+  const f: string[] = [], roles = new Map<string, Role>(t.actors.map(a => [a.role, a]));
+  const decl = (t as any).realism, { label, why } = templateLabel(t);
+  if (!REALISM.includes(decl)) f.push(`realism: declare "realism": "${label}" (natural | cheat | stress)`);
+  else if (REALISM.indexOf(decl) < REALISM.indexOf(label)) f.push(`realism ${decl}, but ${why.join(', ')} make it ${label}`);
+  const steps = t.steps.map(s => s.cmd === 'interact' || s.cmd === 'any_interaction' ? { ...s, cmd: 'do_interaction' } : s);
+  for (const m of modeViolations(steps)) f.push(`mode: ${m}`);
+  const actorOf = (s: TStep) => s.actor ?? /^\$actor\.(.+)$/.exec(String(s.args?.sim ?? ''))?.[1];
+  for (const [i, s] of t.steps.entries()) {
+    const r = roles.get(actorOf(s) ?? '');
+    if (DIRECT.has(s.cmd) && r?.pick === 'townie' && decl !== 'stress') f.push(`step ${i} ${s.cmd}: a player directs only the active household; townie role ${r.role} acting needs realism stress`);
+    const tr = r ?? t.actors[0]; // travel steps without a sim send the active Sim: the lead role
+    if ((s.cmd === 'travel_university' || s.cmd === 'travel_vacation') && tr) { const x = tr.age?.filter(a => !YA_UP.includes(a)) ?? []; if (x.length) f.push(`step ${i} ${s.cmd}: role ${tr.role} may be ${x.join('/')} (YA+ only)`); }
+    if (s.cmd === 'age_up' && t.steps.slice(0, i).some(p => /^blow out candles/i.test(p.label ?? '') && actorOf(p) === actorOf(s))) f.push(`step ${i} age_up after Blow Out Candles on the same Sim: ages twice when the cake works`);
+  }
   return f;
 }
 
@@ -187,6 +226,15 @@ export function lintRun(lines: any[], simNames: Set<string>): string[] {
   return f;
 }
 
+// engine side of docs/179 R-MODE-2: no story step or prepare goes out while a between-story build mode is open (the
+// 0x575651 crash was a make_sim prepare in build mode); shortcut: logged start times only, so a call sent just before the
+// switch and still running in it is not seen
+export function lintModes(lines: any[]): string[] {
+  const wins = lines.filter(l => l.kind === 'between' && l.cmd === 'build_mode').map(l => [l.t, l.t + (l.ms ?? 0)]);
+  return lines.filter(l => (!l.kind || l.kind === 'prepare') && wins.some(([a, b]) => l.t > a && l.t < b))
+    .map(l => `${l.kind ?? 'step'} ${l.story ?? ''} ${l.cmd ?? l.need ?? ''} sent while build mode was open`);
+}
+
 async function dryLines(content: Content, seed: number, minutes = 30) {
   const g = fakeGame(FIXTURE), lines: any[] = [];
   await g.drive(runStories({ ag: g.ag, sleep: g.sleep, now: g.now, halted: () => false, census: normalize(FIXTURE, 'fixture'), log: l => lines.push(l) }, { seed, minutes }, content));
@@ -195,7 +243,7 @@ async function dryLines(content: Content, seed: number, minutes = 30) {
 }
 export async function lintDry(content: Content, seeds: number[]) {
   const f: string[] = [];
-  for (const s of seeds) { const { lines, names } = await dryLines(content, s); f.push(...lintRun(lines, names).map(x => `seed ${s}: ${x}`)); }
+  for (const s of seeds) { const { lines, names } = await dryLines(content, s); f.push(...[...lintRun(lines, names), ...lintModes(lines)].map(x => `seed ${s}: ${x}`)); }
   // one day-planner run (docs/171 §12): rescues per Sim-day and stories started on Sims at work, school or asleep
   const g = withDays(fakeGame(FIXTURE), fromAgent(FIXTURE).sims) as ReturnType<typeof fakeGame>, lines: any[] = [];
   await g.drive(runStories({ ag: g.ag, sleep: g.sleep, now: g.now, halted: () => false, census: normalize(FIXTURE, 'fixture'), log: l => lines.push(l) }, { seed: seeds[0] ?? 1, minutes: 25, days: true }, content));
@@ -204,7 +252,7 @@ export async function lintDry(content: Content, seeds: number[]) {
 }
 
 async function selfCheck() {
-  const T = (id: string, actors: Role[], steps: TStep[], needs: any[] = []): Template => ({ id, category: 'normal', actors, needs, steps });
+  const T = (id: string, actors: Role[], steps: TStep[], needs: any[] = []): Template => ({ id, category: 'normal', realism: 'stress', actors, needs, steps } as Template);
   const has = (t: Template, m: RegExp) => assert.ok(lintTemplate(t).some(x => m.test(x)), `${t.id}: expected ${m} in ${lintTemplate(t).join(' / ')}`);
   // live mode only (docs/171 §14): no buy inside buy mode, no toddler dog
   has(T('buy-in-buy', [], [{ cmd: 'buy_open' }, { cmd: 'buy_object', args: { product: 'random' } }, { cmd: 'buy_close' }]), /buy_object after buy_open/);
@@ -231,6 +279,17 @@ async function selfCheck() {
   has(T('old-noowner', [{ role: 'e', age: ['Elder'] }], [{ cmd: 'age_up', args: { sim: '$actor.e', confirm_elder_death: true } }]), /set "death": "e"/);
   assert.deepEqual(lintTemplate({ ...T('kill-ok', [{ role: 'v', age: ['Adult'] }], [{ cmd: 'kill_sim', args: { sim: '$actor.v', death: 'Burn' } }]), death: 'v' }), []);
   has(T('stranger-parent', [{ role: 'kid', age: ['Child'] }, { role: 'parent', age: ['Adult'] }], [{ cmd: 'interact', actor: 'parent', target: '$actor.kid', label: 'Help with Homework' }]), /needs "family": "kid"/);
+  // gameplay realism (docs/179): label declared and high enough, game modes, player-only rules
+  const R = (id: string, realism: string | undefined, actors: Role[], steps: TStep[]) => ({ ...T(id, actors, steps), realism }) as Template;
+  has(R('no-label', undefined, [{ role: 'a', age: ['Adult'] }], [{ cmd: 'go_here', actor: 'a' }]), /declare "realism": "natural"/);
+  has(R('low-label', 'natural', [{ role: 'a', age: ['Adult'] }], [{ cmd: 'set_motive', args: { sim: '$actor.a', motive: 'Hunger', value: -80 } }, { cmd: 'go_here', actor: 'a' }]), /realism natural, but set_motive make it cheat/);
+  has(R('build-sim', 'natural', [], [{ cmd: 'build_mode', args: { on: true } }, { cmd: 'make_sim', args: { age: 'Adult' } }, { cmd: 'build_mode', args: { on: false } }]), /mode: step 1 make_sim in Build/);
+  has(R('townie-acts', 'natural', [{ role: 'a', age: ['Adult'] }, { role: 'b', age: ['Adult'], pick: 'townie' }], [{ cmd: 'interact', actor: 'b', target: '$actor.a', label: 'Chat' }]), /directs only the active household/);
+  has(R('teen-uni', 'natural', [{ role: 's', age: ['Teen', 'YoungAdult'] }], [{ cmd: 'travel_university', actor: 's' }]), /role s may be Teen \(YA\+ only\)/);
+  has(R('cake-twice', 'cheat', [{ role: 's', age: ['Child'] }], [{ cmd: 'interact', actor: 's', label: 'Blow Out Candles', optional: true }, { cmd: 'age_up', args: { sim: '$actor.s' } }]), /ages twice/);
+  assert.equal(templateLabel(R('cas-vamp', 'natural', [{ role: 'v', age: ['Adult'], pick: 'new', occult: 'Vampire' }], [{ cmd: 'make_occult', args: { sim: '$actor.v', type: 'Vampire' } }])).label, 'natural', 'a new CAS vampire is a CAS creation');
+  assert.equal(templateLabel(R('bite-cheat', 'cheat', [{ role: 'v', age: ['Adult'], pick: 'driven' }], [{ cmd: 'make_occult', args: { sim: '$actor.v', type: 'Vampire' } }])).label, 'cheat', 'an existing Sim turned instantly');
+  assert.deepEqual(lintModes([{ kind: 'between', cmd: 'build_mode', t: 1000, ms: 9000 }, { kind: 'prepare', t: 2000, need: 'age' }, { story: 's', cmd: 'go_here', t: 12000 }]), ['prepare  age sent while build mode was open']);
   // personas and world biases
   const pc = lintContent({ templates: [T('skill-chess', [{ role: 'a', age: ['Adult'] }], [{ cmd: 'zombies' }])], categories: {}, worlds: { x: { templateBias: { 'social-party': 2 } } },
     personas: [{ id: 'kid', household: { ages: ['Child', 'Kid'] } as any, categoryBias: { party: 2 }, templateBias: { 'skill-chess': 2 } }] });

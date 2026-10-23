@@ -1,5 +1,5 @@
 [
-  { "id": "life-try-for-baby", "category": "lifestage", "weight": 1.0,
+  { "id": "life-try-for-baby", "category": "lifestage", "realism": "cheat", "weight": 1.0,
     "actors": [{ "role": "mom", "gender": "Female", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" },
                { "role": "dad", "gender": "Male", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "bed", "prepare": true }],
@@ -9,7 +9,7 @@
     ],
     "cooldownMin": 120, "maxConcurrent": 1 },
 
-  { "id": "life-pregnancy-to-birth", "category": "lifestage", "weight": 1.2,
+  { "id": "life-pregnancy-to-birth", "category": "lifestage", "realism": "cheat", "weight": 1.2,
     "actors": [{ "role": "mom", "gender": "Female", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" },
                { "role": "dad", "gender": "Male", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
@@ -21,7 +21,7 @@
     ],
     "cooldownMin": 240, "maxConcurrent": 1, "note": "maternity outfits, birth: new Sim build, naming dialog, crib routing" },
 
-  { "id": "life-hospital-birth", "category": "lifestage", "weight": 0.4,
+  { "id": "life-hospital-birth", "category": "lifestage", "realism": "cheat", "weight": 0.4,
     "actors": [{ "role": "mom", "gender": "Female", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" },
                { "role": "dad", "gender": "Male", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "rabbithole", "value": ["Hospital", "ComboHospitalScienceLab"], "prepare": false }],
@@ -32,7 +32,7 @@
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "taxi to hospital, baby spawn off-lot" },
 
-  { "id": "life-toddler-skills", "category": "lifestage", "weight": 0.8,
+  { "id": "life-toddler-skills", "category": "lifestage", "realism": "natural", "weight": 0.8,
     "actors": [{ "role": "tot", "age": ["Toddler"], "occult": null, "pick": "new" },
                { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven", "family": "tot" }],
     "needs": [{ "kind": "age", "value": "Toddler", "prepare": true }],
@@ -43,7 +43,7 @@
     ],
     "cooldownMin": 120, "maxConcurrent": 1, "note": "carry/put-down, potty object" },
 
-  { "id": "life-baby-care", "category": "lifestage", "weight": 0.6,
+  { "id": "life-baby-care", "category": "lifestage", "realism": "natural", "weight": 0.6,
     "actors": [{ "role": "baby", "age": ["Baby"], "occult": null, "pick": "new" },
                { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven", "family": "baby" }],
     "needs": [{ "kind": "age", "value": "Baby", "prepare": true }, { "kind": "object", "value": "crib", "prepare": true }],
@@ -53,7 +53,7 @@
     ],
     "cooldownMin": 60, "maxConcurrent": 1 },
 
-  { "id": "life-teen-prom-driving", "category": "lifestage", "weight": 0.6,
+  { "id": "life-teen-prom-driving", "category": "lifestage", "realism": "natural", "weight": 0.6,
     "actors": [{ "role": "teen", "age": ["Teen"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "age", "value": "Teen", "prepare": true }, { "kind": "ep", "value": "Generations" }, { "kind": "rabbithole", "value": ["CityHall", "CityHallEP11", "CityHallNoClock", "ComboCityhallPoliceMilitary"] }],
     "steps": [
@@ -62,17 +62,16 @@
     ],
     "cooldownMin": 240, "maxConcurrent": 1, "note": "Generations prom is an event; gap: no command to fire prom on demand" },
 
-  { "id": "life-age-up-cake", "category": "lifestage", "weight": 1.0,
+  { "id": "life-age-up-cake", "category": "lifestage", "realism": "cheat", "weight": 1.0,
     "actors": [{ "role": "sim", "age": ["Child", "Teen", "YoungAdult", "Adult"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
-      { "cmd": "interact", "actor": "sim", "target": { "find": "object", "value": "cake" }, "label": "Blow Out Candles", "waitS": 40, "optional": true },
       { "cmd": "age_up", "args": { "sim": "$actor.sim" }, "waitS": 40 },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 120, "maxConcurrent": 2, "note": "age transition: new outfits, trait dialog" },
 
-  { "id": "life-elder-day", "category": "lifestage", "weight": 0.6,
+  { "id": "life-elder-day", "category": "lifestage", "realism": "natural", "weight": 0.6,
     "actors": [{ "role": "elder", "age": ["Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "age", "value": "Elder", "prepare": true }],
     "steps": [
@@ -81,7 +80,7 @@
     ],
     "cooldownMin": 120, "maxConcurrent": 1, "note": "retirement pension, elder autonomy" },
 
-  { "id": "life-old-age-death", "category": "lifestage", "weight": 0.4,
+  { "id": "life-old-age-death", "category": "lifestage", "realism": "cheat", "weight": 0.4,
     "actors": [{ "role": "elder", "age": ["Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "age", "value": "Elder", "prepare": true }],
     "steps": [
@@ -90,7 +89,7 @@
     ],
     "death": "elder", "cooldownMin": 480, "maxConcurrent": 1, "note": "Grim Reaper visit, urn/tombstone, household change; scratch save only" },
 
-  { "id": "life-ghost-haunt", "category": "lifestage", "weight": 0.3,
+  { "id": "life-ghost-haunt", "category": "lifestage", "realism": "natural", "weight": 0.3,
     "actors": [{ "role": "ghost", "age": ["YoungAdult", "Adult", "Elder"], "occult": "Ghost", "pick": "new" }],
     "needs": [{ "kind": "occult", "value": "Ghost", "prepare": true }],
     "steps": [
@@ -100,17 +99,16 @@
     ],
     "cooldownMin": 240, "maxConcurrent": 1, "note": "night ghost: RouteAsGhost through walls, scares" },
 
-  { "id": "life-adoption", "category": "lifestage", "weight": 0.4,
+  { "id": "life-adoption", "category": "lifestage", "realism": "natural", "weight": 0.4,
     "actors": [{ "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "phone" }],
     "steps": [
-      { "cmd": "household_funds", "args": { "add": 2000 } },
       { "cmd": "interact", "actor": "parent", "target": { "find": "object", "value": "phone" }, "label": "Adopt", "waitS": 30 },
       { "cmd": "auto_dialog", "args": {}, "waitS": 90, "optional": true }
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "social worker arrival, new Sim build" },
 
-  { "id": "life-make-family-member", "category": "lifestage", "weight": 0.4,
+  { "id": "life-make-family-member", "category": "lifestage", "realism": "natural", "weight": 0.4,
     "actors": [],
     "needs": [],
     "steps": [
@@ -119,7 +117,7 @@
     ],
     "cooldownMin": 240, "maxConcurrent": 1, "note": "household grows mid-play: new Sim builds" },
 
-  { "id": "gen-short-lifespan-days", "category": "lifestage", "weight": 0.5,
+  { "id": "gen-short-lifespan-days", "category": "lifestage", "realism": "natural", "weight": 0.5,
     "actors": [],
     "needs": [],
     "steps": [
@@ -130,7 +128,7 @@
     ],
     "cooldownMin": 720, "maxConcurrent": 1, "note": "several jumped days: birthdays, deaths, story progression in town; scratch save" },
 
-  { "id": "gen-family-line", "category": "lifestage", "weight": 0.3,
+  { "id": "gen-family-line", "category": "lifestage", "realism": "cheat", "weight": 0.3,
     "actors": [{ "role": "mom", "gender": "Female", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" },
                { "role": "dad", "gender": "Male", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" }],
     "needs": [],

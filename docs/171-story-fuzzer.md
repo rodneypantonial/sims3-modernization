@@ -392,3 +392,13 @@ Sources: `probe-out/queue/chain148.log` (asi.0332, BP, change set 87c8880d5982),
 Self-checks: `story-fuzzer.ts` (fake game now tracks the sub state with a 3 s switch delay: with `modeP: 1` no Sim/object call lands outside live mode, every `between` returns, a game stuck in build mode stops the run), `--check`, `story-lint.ts --self-check`, `repro-loop.ts`, `queue.ts --self-check`; agent package built.
 
 `pregnancy_advance` NullReferenceException (§13): not the same cause. It is a managed exception the agent caught and answered, no native fault, and it ran in live mode; its stack was not kept in any log still on disk. Next story run logs it again (the error text carries the stack).
+## 15. Gameplay realism (2026-10-23; static, self-checks, agent build; no game run)
+
+Rules from the player's side, the story constraints derived from them, the per-command table and the checks are in
+docs/179 (ledger §296). What changed here: every template declares `realism` (natural | cheat | stress; computed from
+`docs/data/gameplay-preconditions.csv` by `tools/harness/realism.ts`, may only be raised); story-lint rejects a missing or
+too-low label, steps in a game mode their command does not allow, townie roles that act, travel roles under YA, and `age_up` after
+Blow Out Candles; the dry-run rule `lintModes` rejects any step or prepare sent inside a between-story Build-mode window. Config
+`realism` (default `["natural", "cheat"]`) picks the labels a run may start; stress templates (8) are skipped by default.
+Templates fixed: double age-up (2), townie orders (2), PlantSim EP (University Life), Teen at University, cheat setup a player needs
+none of (9). Now 56 natural, 45 cheat, 8 stress.

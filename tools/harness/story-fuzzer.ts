@@ -47,11 +47,11 @@ export const STORIES_DIR = resolve(import.meta.dirname, 'stories');
 export type Role = { role: string; age?: string[]; gender?: 'Female' | 'Male'; occult?: string | string[] | null; pick?: 'driven' | 'townie' | 'new'; family?: string };
 export type TStep = { cmd: string; args?: any; actor?: string; target?: string | { find: Kind; value?: string | string[] }; label?: string; waitS?: number; waitUntil?: any; minS?: number; maxS?: number; optional?: boolean };
 // death: the role whose Sim the template may kill; the day planner's death guard leaves that one Sim alone (docs/171 §12)
-export type Template = { id: string; category: string; weight?: number; actors: Role[]; needs?: Need[]; steps: TStep[]; cooldownMin?: number; maxConcurrent?: number; death?: string; note?: string };
+export type Template = { id: string; category: string; weight?: number; actors: Role[]; needs?: Need[]; steps: TStep[]; cooldownMin?: number; maxConcurrent?: number; death?: string; realism?: 'natural' | 'cheat' | 'stress'; note?: string };
 type Bias = { categoryBias?: Record<string, number>; templateBias?: Record<string, number> };
 type Persona = Bias & { id: string; household?: { ages?: string[] } };
 export type Content = { templates: Template[]; personas: Persona[]; categories: Record<string, number>; worlds: Record<string, Bias> };
-export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean };
+export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean; realism?: string[] };
 
 // ---- seeded randomness (mulberry32); story k gets its own stream
 export function rng(seed: number, k = 0) {
@@ -209,6 +209,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   const eligible = content.templates.filter(t => {
     if (only.length && !only.some(o => t.id === o || t.id.startsWith(o))) return false;
     if (!cfg.travel && t.steps.some(s => TRAVEL.has(s.cmd))) { skip(t, 'travel leaves the world (config travel: true)'); return false; }
+    if (!(cfg.realism ?? ['natural', 'cheat']).includes(t.realism ?? 'natural')) { skip(t, `realism ${t.realism} (config realism, docs/179)`); return false; }
     const miss = (t.needs ?? []).find(n => needStatus(C, n, { envFree: io.envFree }) === 'missing');
     if (miss) { skip(t, `missing ${miss.kind}${miss.value ? ` ${[miss.value].flat().join('|')}` : ''}`); return false; }
     return true;

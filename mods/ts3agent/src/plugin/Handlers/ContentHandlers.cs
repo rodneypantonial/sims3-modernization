@@ -80,7 +80,7 @@ namespace Ts3Agent
         // see docs/171 §14 (native fault 0x575651 after a make_sim 10 s past a build-mode switch)
         static void RequireLive()
         {
-            if (SubState() != "LiveModeState") throw new McpException("not in live mode (state " + SubState() + ")");
+            if (SubState() != "LiveModeState") throw new McpException("not available: " + SubState() + " (LiveModeState only)");
         }
 
         // Buy catalog sorted by key, so filter+max picks the same items every run.
