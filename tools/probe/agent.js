@@ -1455,6 +1455,10 @@ rpc.exports = {
       // 5 job ended
       if (c.readS32() >= 100) f.push('fgReady', 'fgMode', 'fgShadow', 'fgCalls', 'fgTaken', 'fgHits', 'fgUs', 'fgMaxUs', ...n('fgFb', 6),
         'fgShadowRuns', 'fgShadowMismatch');
+      // v101 (docs/176, a10.cpp): [RouteAsync] ForeignKinds at +0x4308; af*_<k> by A10 kind - 1 (0 Replan, 1 PlanFromPoint,
+      // 2 ReplanFromPosition)
+      if (c.readS32() >= 101) f.push('afMode', 'afKinds', ...n('afSeen', 3), ...n('afStarted', 3), ...n('afActive', 3),
+        ...n('afNoYield', 3), ...n('afCollected', 3), ...n('afJobUs', 3), 'afJobMaxUs', 'afActiveTrip');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

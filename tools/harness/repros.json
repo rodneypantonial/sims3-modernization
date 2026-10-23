@@ -14060,5 +14060,31 @@
     "cleanup": [
       { "cmd": "remove_sims", "args": {}, "waitS": 20 }
     ]
+  },
+  {
+    "id": "ip-foreign-replan-loop",
+    "bug": "docs/176: Isla Paradiso visible freezes of 300-450 ms from synchronous ReplanFromPosition plans on the sim thread (natural-play 2026-10-22 ip-natural-30: 8 of 8 'route search' freezes; A10 runs 2026-10-18: all 100 RFP sync plans >= 150 ms were NoStart = not the route's own Sim task, so A10 never moved them)",
+    "fix": "ts3native [RouteAsync] ForeignKinds=4 (A10 job for a ReplanFromPosition from a yielding task that is not the route's Sim; native switch a10foreign per arm) + ts3fixes asyncreplanforeign (default on, sends the foreign START)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. The active Sim plans a long route to the farthest community lot with water + boat planning (not followed, kept as @route); each firing replans it 3 times from the Sim's position with Route.ReplanFromPoint in a one-shot task (route_replan: a yielding task that is not the route's Sim, the context of the foreign plans). Off arms: 3 sync plans on the sim thread (one freeze each, sync lines 'IC ReplanFromPosition, reason Foreign'); on arms: 3 worker jobs, the task sleeps a tick at a time. Each loop ends with route_replan {result} rows: plan, paths, ms, sig (the same sig on both arms = the same route). 10 firings per arm ABBA.",
+    "steps": [
+      { "cmd": "set_speed", "args": {"speed": "normal"}, "waitS": 2 },
+      { "cmd": "sim_route_to", "args": {"to": "far", "options": ["EnableWaterPlanning"], "options2": ["EnablePlanningAsBoat"]}, "waitS": 5, "note": "long route kept as @route" },
+      { "cmd": "route_replan", "args": {"result": true}, "waitS": 1, "note": "clear rows" }
+    ],
+    "expect": "no crash, no 'A10 foreign job's route being followed' trip line (afActiveTrip 0), arMismatch / arOrphan 0; off arms: afSeen_2 +3 per firing, sync lines 'IC ReplanFromPosition, reason Foreign' with route_replan ms ~ the freeze; on arms: afStarted_2 = afCollected_2 +3 per firing, a10foreign_started +3, no sim freeze >= 100 ms from the plan; route_replan rows: the same plan type and sig on every row of both arms",
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "setup": true, "args": {"a10foreign": "$on"}, "waitS": 1, "note": "arm (native)" },
+        { "cmd": "route_replan", "setup": false, "args": {"count": 3}, "waitS": 12, "note": "fire: 3 foreign ReplanFromPosition plans", "waitUntil": {"quiet": 2000}, "minS": 2, "maxS": 12, "count": {"result": "queued"} },
+        { "cmd": "route_replan", "setup": true, "args": {"result": true}, "waitS": 1, "note": "rows: plan, paths, ms, sig" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 10 },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      { "cmd": "native_set", "args": {"a10foreign": 0} }
+    ]
   }
 ]

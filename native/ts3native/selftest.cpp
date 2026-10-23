@@ -952,6 +952,55 @@ static void TestA10() {
         assert(collected > 20 && sync > 20 && !AsyncBusy() && g_rgOffSimOpen == 0 && g_async.state == A_IDLE);
         for (int i = 0; i < kJobs; i++) assert(g_jobs[i].state == J_FREE);
     }
+
+    // 13. docs/176 ForeignKinds: a kind START with bit 61 (the caller's task is not the route's Sim)
+    {
+        static_assert(offsetof(Ts3nCounters, afMode) == 0x4308 && offsetof(Ts3nCounters, afSeen) == 0x4310 &&
+                      offsetof(Ts3nCounters, afCollected) == 0x4340 && offsetof(Ts3nCounters, afActiveTrip) == 0x435C, "v101 layout");
+        memset(&k.afMode, 0, offsetof(Ts3nCounters, afActiveTrip) + 4 - offsetof(Ts3nCounters, afMode));
+        auto fstart = [](DWORD h, int kind, const float* pt) -> u8 {
+            for (int i = 0; pt && i < 3; i++) {
+                DWORD b;
+                memcpy(&b, &pt[i], 4);
+                assert(GetOptionHook(h, b, kAsyncOptHi | kArHi | kArPtHi | (DWORD)i << 24, 1) == 1);
+            }
+            return GetOptionHook(h, 0, kAsyncOptHi | kArHi | kArFgnHi | (DWORD)kind << 24, 1);
+        };
+        const int ownKinds = g_arOwnKinds;
+        for (int kind = 1; kind <= 3; kind++) {
+            const int i = kind - 1;
+            const float* pt = kind >= 2 ? p1 : NULL;
+            // ForeignKinds off (afKinds 0) or afMode 0: refused as Foreign, counted, no job; the IC plans here
+            assert(!fstart(kH1, kind, pt) && k.afSeen[i] == 1 && !JobFor(kH1) && g_rfbWhy == RFB_FOREIGN);
+            assert(ArCollect(kind, out, kH1, pt) == out && ArSync(out, kind));
+            k.afKinds = 7;
+            assert(!fstart(kH1, kind, pt) && k.afSeen[i] == 2 && !JobFor(kH1));
+            k.afMode = 1;
+            // own STARTs of a kind hooked only for ForeignKinds stay synchronous; the foreign one starts, flagged af (no fb cap)
+            g_arOwnKinds = 0;
+            assert(!ArStart(kH1, kind, pt) && !JobFor(kH1));
+            g_icSleepMs = 20;
+            assert(fstart(kH1, kind, pt) && k.afStarted[i] == 1 && JobFor(kH1)->af == 1 && JobFor(kH1)->fb == 0);
+            WaitReady(kH1);
+            assert(ArCollect(kind, out, kH1, pt) == out && ArFromJob(out, kH1, kind, pt) && k.afCollected[i] == 1 && k.afJobUs[i] >= 15000);
+            assert(k.afJobMaxUs >= 15000 && k.afActiveTrip == 0);
+            Cancel(kH1);
+            g_icSleepMs = 0;
+            // route being followed, nested call: refused and split out
+            g_arActive = 1;
+            assert(!fstart(kH1, kind, pt) && k.afActive[i] == 1);
+            g_arActive = 0;
+            FakeTask(kNested, 7);
+            assert(!fstart(kH1, kind, pt) && k.afNoYield[i] == 1);
+            FakeTask(kRoot, 7);
+            assert(ArCollect(kind, out, kH1, pt) == out && ArSync(out, kind) && !JobFor(kH1));
+            g_arOwnKinds = ownKinds;
+            k.afMode = 0;
+            k.afKinds = 0;
+        }
+        assert(!AsyncBusy() && g_async.state == A_IDLE);
+        memset(&k.afMode, 0, offsetof(Ts3nCounters, afActiveTrip) + 4 - offsetof(Ts3nCounters, afMode));
+    }
     assert(k.watchdogs == wd0);
     g_routeIsActive = savedActive;
     memset(g_arOrig, 0, sizeof(g_arOrig));
