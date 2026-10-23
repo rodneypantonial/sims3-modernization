@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.30"
+#define TS3NATIVE_VERSION "0.36.31"
 
 typedef unsigned char u8;
 
@@ -1645,8 +1645,33 @@ struct Ts3nCounters {
     LONG hxHeld;                      // +0x4400, job starts held first while an IC window was open
     LONG hxRunningAtEntry;            // +0x4404, IC windows opened while a job ran (the IC's first +0x918 acquire waits for it)
     LONG hxStale;                     // +0x4408, IC frames dropped as unwound (an exception left the IC; window closed at the next entry)
+    // v103 (0.36.31, docs/178 §6): T1 [RouteAsync] FbJobDeadline (plandeadline.cpp worker slot), T4 [RouteAsync] OwnJobWait,
+    // T3 probe P-GS ([RouteJobPhases] GoalStepSplit, routephases.cpp). Buckets as v84: <100, <300, <500, <1000, <2000, >=2000 ms
+    volatile LONG fbjdMode;           // +0x440C, switch (native_set fbjobdeadline / --ab fbjobdeadline): 1 = a foreign job's cell A* and
+                                      //          water searches take the plan-deadline no-path exits once FbJobCapMs has passed
+    LONG fbjdReady;                   // +0x4410, bit 0 cell A* stub, 1 water stub, 2 per-phase long-job line ([RouteJobPhases] Enabled=1)
+    LONG fbjdSkip[2];                 // +0x4414, searches answered "no path" on the worker past a foreign job's deadline [cell, water]
+    LONG fbjdCapped[3];               // +0x441C, foreign jobs cut at least once in [world A* (FbJobCapMs cost stubs), cell A*, water]
+    LONG fbjdLateUs;                  // +0x4428, summed job end minus deadline of cut foreign jobs (work no exit could stop)
+    LONG fbjdLateMaxUs;               // +0x442C, the longest of those
+    LONG fbjdLong[2];                 // +0x4430, foreign jobs >= 300 / >= 1000 ms (either mode)
+    LONG fbjdLines;                   // +0x4438, per-phase long-job lines logged (foreign jobs >= 300 ms)
+    LONG owReady;                     // +0x443C, T4: 1 = sim waits behind own (non-foreign) jobs counted
+    LONG owWaits;                     // +0x4440, sim-thread waits (+0x918 pump, RtWaitJob) with an own job running
+    LONG owWaitUs;                    // +0x4444, their summed time
+    LONG owWaitMaxUs;                 // +0x4448, the longest
+    LONG owWaitHist[6];               // +0x444C, by length
+    LONG owLines;                     // +0x4464, waits >= 300 ms logged
+    LONG gsReady;                     // +0x4468, P-GS sites timed (bit i = site i: 0 lot planner 0x63F490, 1 room graph 0x63D2F0,
+                                      //          2 LotPortalSearch 0x63EC40, 3 Q reset 0x61E320, 4 obstacle query 0x82EDB0,
+                                      //          5 gather 0x82F0B0, 6 range query 0x83B3A0, 7 lot index rebuild 0xC68680)
+    LONG gsN[8];                      // +0x446C, frames directly inside a goal step 0x75C2D0 (worker jobs), by site
+    LONG gsUs[8];                     // +0x448C, their self time (us)
+    LONG gsMaxUs[8];                  // +0x44AC, longest self time of one frame (us)
+    LONG gsSteps;                     // +0x44CC, goal steps closed with P-GS on
+    LONG gsLong;                      // +0x44D0, goal steps >= 50 ms (logged with the split)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {102,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {103,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1768,6 +1793,12 @@ static void MaybeLogCounters(ULONGLONG now) {
             c.fbjcTailMaxUs / 1000, c.fbjcPlanMaxUs / 1000, c.fbjcHostMaxUs / 1000, c.fbjcSimWaitMaxUs / 1000, c.fbjcJobHist[0],
             c.fbjcJobHist[1], c.fbjcJobHist[2], c.fbjcJobHist[3], c.fbjcJobHist[4], c.fbjcJobHist[5], c.fbjcWaitHist[0],
             c.fbjcWaitHist[1], c.fbjcWaitHist[2], c.fbjcWaitHist[3], c.fbjcWaitHist[4], c.fbjcWaitHist[5]);
+    if (c.fbjdReady || c.owReady)  // docs/178 T1 / T4
+        Log("route jobs T1/T4: deadline mode %ld ready 0x%lX, cut searches cell %ld water %ld, cut jobs world %ld cell %ld water %ld, "
+            "late max %ld ms, foreign >= 300 ms %ld >= 1000 ms %ld; own-job sim waits %ld (%ld ms, max %ld ms) %ld/%ld/%ld/%ld/%ld/%ld",
+            c.fbjdMode, c.fbjdReady, c.fbjdSkip[0], c.fbjdSkip[1], c.fbjdCapped[0], c.fbjdCapped[1], c.fbjdCapped[2],
+            c.fbjdLateMaxUs / 1000, c.fbjdLong[0], c.fbjdLong[1], c.owWaits, c.owWaitUs / 1000, c.owWaitMaxUs / 1000, c.owWaitHist[0],
+            c.owWaitHist[1], c.owWaitHist[2], c.owWaitHist[3], c.owWaitHist[4], c.owWaitHist[5]);
     if (c.avReady)  // docs/137
         Log("avoid RO: mode %ld shadow %ld hit %ld miss %ld (site %ld) B %ld fallbacks %ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld/%ld T-AV %ld "
             "shadow %ld (mismatch %ld B %ld query %ld order %ld simscan %ld) writeInRo %ld", c.avMode, c.avShadow, c.avTakenHit,
@@ -1851,6 +1882,8 @@ static __declspec(thread) LONG t_fbCapUs, t_fbCapHit;
 // for its world A* nodes), when the cap fired, and the job's Route_PlanLocked / managed-call time. t_jobT0 0 = no foreign job
 static __declspec(thread) LONGLONG t_fbDeadline, t_jobT0, t_jobCapAt;
 static __declspec(thread) LONG t_jobPlanUs, t_jobHostUs;
+// docs/178 T1 (plandeadline.cpp): this foreign job's cuts past t_fbDeadline [world A* cost stubs, cell A*, water]
+static __declspec(thread) LONG t_fbjdCut[3];
 static const float kWall = 1e9f;  // >= the planner's 1e8 blocked-edge constant at 0x00FEF678
 
 static void BudgetCap(Budget& b) {
@@ -1945,6 +1978,8 @@ static u8 CallPlan(void* world, void* edx, int* outList, int* starts, int* goals
 // docs/164 §7 (plandeadline.cpp): a sim-thread Route_PlanLocked outside a deadline session opens its own (sets t_fbDeadline,
 // read below); PdCapped counts a session's capped world A*
 static volatile LONG g_pdOn;
+// docs/178 T1: the worker's id while it runs a foreign job with a deadline (the cell / water entry stubs' second compare)
+static volatile DWORD g_pdWkTid;
 static bool PdPlanBegin();
 static void PdPlanEnd(u8 r);
 static void PdCapped();
@@ -2393,12 +2428,31 @@ static void FbjcHist(LONG* h, LONG us) {
 }
 // running job is a foreign one (worker publishes it with A_RUNNING)
 static volatile LONG g_jobFb;
+static volatile LONG g_jobOwn;  // docs/178 T4: the running job is an own one (neither foreign nor an A10 foreign kind)
 // a sim-thread wait (LockAcquireAsync pump, RtWaitJob) that had a foreign job running at its start or end
 static void FbjcSimWait(LONG us, bool fb) {
     if (!fb) return;
     Max(&ts3native_counters.fbjcSimWaitMaxUs, us);
     FbjcHist(ts3native_counters.fbjcWaitHist, us);
 }
+// docs/178 T4 ([RouteAsync] OwnJobWait=1, observe only): the same for a wait that had an own job running (handle = that job's
+// route); waits >= 300 ms logged (sim thread only, 20 lines a minute)
+static void OwSimWait(LONG us, bool own, DWORD handle) {
+    Ts3nCounters& k = ts3native_counters;
+    if (!own || !k.owReady) return;
+    InterlockedIncrement(&k.owWaits);
+    InterlockedExchangeAdd(&k.owWaitUs, us);
+    Max(&k.owWaitMaxUs, us);
+    FbjcHist(k.owWaitHist, us);
+    if (us < 300000) return;
+    static DWORD minute, lines;
+    const DWORD now = GetTickCount();
+    if (now - minute >= 60000) minute = now, lines = 0;
+    if (lines++ >= 20) return;
+    InterlockedIncrement(&k.owLines);
+    Log("route jobs: sim waited %ld ms behind an own job (route %08lX)", us / 1000, handle);
+}
+static void FbjdJobEnd(LONG us, LONGLONG end, LONGLONG dl);  // plandeadline.cpp (docs/178 T1)
 
 // Worker side: runs every queued job, oldest first. Each job: the whole original route IC of its kind (IC_Route_Plan, or
 // with A10 Replan / PlanFromPoint / ReplanFromPosition: start points, Route_PlanCommon, Route_PlanLocked, result mapping)
@@ -2431,6 +2485,7 @@ static void ServeAsync() {
         P5PreLock(j);  // P5: the replay consumer at this job's cut before the job holds +0x918 (0.35.19)
         TwArm(true);
         g_jobFb = j->fb;  // docs/134 §11: read with A_RUNNING by the sim thread's waits
+        g_jobOwn = !j->fb && !j->af;
         G0wHold h = {};  // H2: the sim's locomotion window holds the start too (locowin.cpp)
         bool inPass = false, late = false;
         for (;;) {
@@ -2453,7 +2508,7 @@ static void ServeAsync() {
         if (late) {  // backed out as the early refusal above: J_SKIPPED, the collect plans synchronously
             InterlockedExchange(&g_async.state, A_IDLE);
             LockReleaseHook(j->lock, NULL);
-            g_jobFb = 0;
+            g_jobFb = g_jobOwn = 0;
             TwArm(false);
             InterlockedIncrement(&k.asyncSkipped);
             j->doneTick = GetTickCount();
@@ -2479,17 +2534,25 @@ static void ServeAsync() {
         t_jobCapAt = 0;
         t_jobPlanUs = t_jobHostUs = 0;
         t_fbCapHit = 0;
+        t_fbjdCut[0] = t_fbjdCut[1] = t_fbjdCut[2] = 0;
+        // docs/178 T1: the cell A* / water deadline exits (plandeadline.cpp) also answer this thread while the job has a
+        // deadline; PdSkip reads fbjdMode per call (runtime switch)
+        if (t_fbDeadline && (k.fbjdReady & 3)) InterlockedExchange((volatile LONG*)&g_pdWkTid, (LONG)GetCurrentThreadId());
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         t_hcJob = ++g_hcJobSeq;                     // hostcalls.cpp: door keys and the memo are per job
         CallIc(j->kind, j->result, j->handle, j->pt);
         t_hcJob = 0;
         LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below
+        InterlockedExchange((volatile LONG*)&g_pdWkTid, 0);
+        const LONGLONG dl = t_fbDeadline;
         t_fbCapUs = 0;
         t_fbDeadline = 0;
-        const bool capped = t_fbCapHit != 0;
+        t_fbjdCut[0] = t_fbCapHit;
+        const bool capped = t_fbCapHit || t_fbjdCut[1] || t_fbjdCut[2];  // docs/178 T1: a cell / water cut counts as capped too
         t_fbCapHit = 0;
         const LONG us = UsSince(t0);
-        RjpJobEnd(us);
+        if (j->fb) FbjdJobEnd(us, t0.QuadPart + (LONGLONG)us * g_qpf.QuadPart / 1000000, dl);
+        RjpJobEnd(us);  // reads t_fbjdCut for the per-phase long-job line (docs/178 T1)
         JobSplit split = {-1, -1, t_jobPlanUs, t_jobHostUs};
         if (t_jobCapAt) {
             split.capAtUs = (LONG)((t_jobCapAt - t0.QuadPart) * 1000000 / g_qpf.QuadPart);
@@ -2502,7 +2565,7 @@ static void ServeAsync() {
         _mm_setcsr(csr);
         LockReleaseHook(j->lock, NULL);
         InterlockedExchange(&g_async.state, A_IDLE);
-        g_jobFb = 0;
+        g_jobFb = g_jobOwn = 0;
         TwArm(false);
         InterlockedExchangeAdd(&k.asyncUs, us);
         Max(&k.asyncMaxUs, us);
@@ -3346,9 +3409,11 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     // waiting for the routing lock: the worker starts no further job until this thread has had it (g_rgOffSimOpen)
     const bool hold = lock == g_rgLock;
     if (hold) InterlockedIncrement(&g_rgOffSimOpen);
-    bool fb = false;  // docs/134 §11: a foreign job ran during this wait
+    bool fb = false, own = false;  // docs/134 §11: a foreign job ran during this wait; docs/178 T4: an own one
+    DWORD ownHandle = 0;
     for (DWORD start = GetTickCount(), next = 2000;;) {
         fb = fb || (g_async.state == A_RUNNING && g_jobFb);
+        if (!own && g_async.state == A_RUNNING && g_jobOwn) own = true, ownHandle = g_async.handle;
         if (!AsyncBusy()) { r = P5bLock(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
         if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
@@ -3371,6 +3436,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     WaitNote(key, waited);
     HaNote(key, waited, hold ? HA_LOCK : HA_OTHERLOCK);
     FbjcSimWait(waited, fb);
+    OwSimWait(waited, own, ownHandle);
     if (hold && H2InPass()) H2LockWait(h2Running, waited);
     return r;
 }

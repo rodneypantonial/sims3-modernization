@@ -1466,6 +1466,13 @@ rpc.exports = {
       if (c.readS32() >= 102) f.push('pgReady', ...n('pgN', 4), ...n('pgUs', 4), ...n('pgMaxUs', 4), ...n('pgValHist', 6), 'pgValMax',
         'pgLongRest', 'ggMode', 'ggReady', 'ggRings', 'ggDup', 'ggSkipped', 'ggArgMismatch', 'ggValCmp', 'ggValMismatch', 'ggValDup',
         'hxMode', 'hxReady', ...n('hxCalls', 7), 'hxOffSim', 'hxHeld', 'hxRunningAtEntry', 'hxStale');
+      // v103 (docs/178): T1 FbJobDeadline at +0x440C (fbjdSkip_<i>: 0 cell A*, 1 water; fbjdCapped_<i>: 0 world A*, 1 cell, 2 water;
+      // fbjdLong_<i>: 0 >= 300 ms, 1 >= 1000 ms), T4 own-job sim waits (owWaitHist_<b>: <100, <300, <500, <1000, <2000, >=2000 ms),
+      // T3 P-GS (gs*_<i>: 0 lot planner, 1 room graph, 2 LotPortalSearch, 3 Q reset, 4 obstacle query, 5 gather, 6 range query,
+      // 7 lot index rebuild)
+      if (c.readS32() >= 103) f.push('fbjdMode', 'fbjdReady', ...n('fbjdSkip', 2), ...n('fbjdCapped', 3), 'fbjdLateUs', 'fbjdLateMaxUs',
+        ...n('fbjdLong', 2), 'fbjdLines', 'owReady', 'owWaits', 'owWaitUs', 'owWaitMaxUs', ...n('owWaitHist', 6), 'owLines', 'gsReady',
+        ...n('gsN', 8), ...n('gsUs', 8), ...n('gsMaxUs', 8), 'gsSteps', 'gsLong');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

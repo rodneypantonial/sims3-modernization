@@ -67,7 +67,7 @@ static void TestGoalGen() {
                   offsetof(Ts3nCounters, pgLongRest) == 0x43B0 && offsetof(Ts3nCounters, ggMode) == 0x43B4 &&
                   offsetof(Ts3nCounters, ggValDup) == 0x43D4 && offsetof(Ts3nCounters, hxMode) == 0x43D8 &&
                   offsetof(Ts3nCounters, hxCalls) == 0x43E0 && offsetof(Ts3nCounters, hxStale) == 0x4408 &&
-                  sizeof(Ts3nCounters) == 4355 * 4, "counters v102 layout after v101 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4405 * 4, "counters v102 layout after v101 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.pgReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pgReady));
     g_ggOrig = (void*)FakeRing;
@@ -172,4 +172,79 @@ static void TestGoalSplit() {
     memset(&k.pgReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pgReady));
     memset(&k.rjpReady, 0, offsetof(Ts3nCounters, rjpMaxUs) + sizeof(k.rjpMaxUs) - offsetof(Ts3nCounters, rjpReady));
     printf("route phases goal split (P-G): worker-only frames, validations per job, rest-of-job split and long-rest count ok\n");
+}
+
+static void __cdecl GsCallRet20(const void* fn) {  // 8 zero arguments, callee cleanup (ret 0x20)
+    __asm {
+        push 0
+        push 0
+        push 0
+        push 0
+        push 0
+        push 0
+        push 0
+        push 0
+        call fn
+    }
+}
+
+// docs/178 T3 P-GS: a fake goal step (the game's prologue) calls a fake obstacle query (same prologue, ret 0x20) twice; the
+// query is timed only inside the goal step of a worker job, its time leaves the goal step's self time; a goal step >= 50 ms is
+// counted (logged). docs/178 T1: the per-phase line of a foreign job >= 300 ms
+static void TestGoalStepSplit() {
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.pgReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pgReady));
+    memset(&k.rjpReady, 0, offsetof(Ts3nCounters, rjpMaxUs) + sizeof(k.rjpMaxUs) - offsetof(Ts3nCounters, rjpReady));
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(code);
+    // obstacle query dummy: push ebp; mov ebp,esp; and esp,-16; mov esp,ebp; pop ebp; mov al,1; ret 20h
+    static const u8 kQ[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x8B, 0xE5, 0x5D, 0xB0, 0x01, 0xC2, 0x20, 0x00};
+    memcpy(code, kQ, sizeof(kQ));
+    u8* g = code + 64;  // goal step dummy: prologue, two query calls with 8 pushed zeros each, epilogue
+    static const u8 kPro[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0};
+    memcpy(g, kPro, 6);
+    u8* p = g + 6;
+    for (int c = 0; c < 2; c++) {
+        for (int a = 0; a < 8; a++) *p++ = 0x6A, *p++ = 0x00;
+        *p++ = 0xE8;
+        *(LONG*)p = (LONG)(code - (p + 4));
+        p += 4;
+    }
+    *p++ = 0x8B, *p++ = 0xE5, *p++ = 0x5D, *p++ = 0xC3;
+    const int qs = RJS_GS0 + 4;
+    assert(RjpInstallAt(qs, (DWORD)(uintptr_t)code, NULL) && RjpInstallAt(RJS_GSTEP, (DWORD)(uintptr_t)g, NULL));
+    typedef void(__cdecl * StepFn)();
+    k.rjpReady = 1, k.pgReady = 2, k.gsReady = 0x10;
+    ((StepFn)g)();  // no job: straight through
+    assert(k.gsN[4] == 0 && k.gsSteps == 0);
+    RjpJobBegin(0);
+    GsCallRet20(code);  // in a job, outside a goal step: not a P-GS frame
+    assert(t_rjp.n == 0 && k.gsN[4] == 0);
+    ((StepFn)g)();
+    RjpJobEnd(1000);
+    assert(k.gsN[4] == 2 && k.gsSteps == 1 && k.gsLong == 0 && k.pgN[1] == 1 && t_rjp.n == 0);
+    for (int i = 0; i < 8; i++) assert(t_rjp.gsUs[i] == 0 && t_rjp.gsN[i] == 0 && (i == 4 || k.gsN[i] == 0));
+    // a long goal step: counted (logged), the step's split reset
+    RjpFrame f = {};
+    f.phase = RJP_GSTEP;
+    const LONGLONG incl = g_qpf.QuadPart * 60 / 1000;
+    f.t0 = RjpNow() - incl;
+    t_rjp.gsUs[4] = 40000, t_rjp.gsN[4] = 9;
+    GsStepEnd(t_rjp, f, 15000, incl);
+    assert(k.gsSteps == 2 && k.gsLong == 1 && t_rjp.gsUs[4] == 0 && t_rjp.gsN[4] == 0);
+    // T1 line: a foreign job (kind 2) >= 300 ms with the line on; an own job or a shorter one: none
+    k.fbjdReady = 4;
+    RjpJobBegin(2);
+    RjpJobEnd(400000);
+    RjpJobBegin(0);
+    RjpJobEnd(400000);
+    RjpJobBegin(2);
+    RjpJobEnd(299000);
+    assert(k.fbjdLines == 1 && t_rjp.jobUs[RJP_OTHER] > 0);
+    VirtualFree(code, 0, MEM_RELEASE);
+    memset(&k.pgReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pgReady));
+    memset(&k.rjpReady, 0, offsetof(Ts3nCounters, rjpMaxUs) + sizeof(k.rjpMaxUs) - offsetof(Ts3nCounters, rjpReady));
+    printf("route phases goal step split (P-GS, docs/178 T3): frames only inside a worker job's goal step, per-step split and "
+           "long-step count; T1 foreign long-job phase line ok\n");
 }
