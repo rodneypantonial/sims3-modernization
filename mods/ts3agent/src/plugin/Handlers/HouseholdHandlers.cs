@@ -32,7 +32,9 @@ namespace Ts3Agent
 
         // make_household {name, sims: [{key, first, last, age, gender, traits: [TraitNames], wish?: primitive id (YA+),
         //   food?, music?, color?, zodiac?, voice?: A|B|C}], relations?: [{a, b, type: spouse|partner|parent|sibling|roommate}],
-        //   lot?: lot id (else the most expensive vacant residential lot the funds buy that CanSupportPopulation), dry?: true}
+        //   lot?: lot id (else the most expensive vacant residential lot the funds buy that CanSupportPopulation), dry?: true,
+        //   funds?: simoleons (the familyfunds cheat's effect: Household.SetFamilyFunds after creation, before the lot pick;
+        //   realism cheat, docs/181 §3.1)}
         // CAS steps: SimUtils.SimCreationSpec.Instantiate (Genetics.MakeDescendant for a child of a man and a woman), the CAS
         // trait slots (TraitManager.RemoveAllElements + AddElement, age / visible / conflict / count checked like CAS), the CAS
         // favourites, zodiac and voice setters, SimDescription.LifetimeWish (DreamsAndPromisesManager.GetMajorDream must know it),
@@ -143,8 +145,11 @@ namespace Ts3Agent
                 }
                 List<ISimDescription> members = new List<ISimDescription>();
                 foreach (SimDescription sd in byKey.Values) members.Add(sd);
-                int funds = CASLogic.GetHouseholdStartingFunds(members);
+                int casFunds = CASLogic.GetHouseholdStartingFunds(members), funds = casFunds;
+                if (a.Has("funds")) { funds = (int)a.Double("funds"); if (funds <= 0) throw new McpException("funds must be > 0"); }
                 h.SetFamilyFunds(funds);
+                r["cas_funds"] = casFunds;
+                r["funds_cheat"] = funds != casFunds;
                 int couples = 0, toddlers = 0;
                 foreach (object o in rel) { Dictionary<string, object> x = o as Dictionary<string, object>; string ty = x == null ? null : Get(x, "type"); if (ty == "spouse" || ty == "partner") couples++; }
                 foreach (SimDescription sd in byKey.Values) if (sd.Age == CASAgeGenderFlags.Toddler) toddlers++;
@@ -158,8 +163,26 @@ namespace Ts3Agent
                     plan = Plan(given, given.Cost <= funds, need);
                     if (plan.Total > funds) plan = Plan(given, false, need);
                     if (plan.Total > funds) throw new McpException("funds: " + funds + " do not buy " + given.Name + " (" + plan.Describe() + ")");
+                    string misfit = FitFails(plan);
+                    if (misfit != null) throw new McpException("fit: " + given.Name + " has no room in the house for " + misfit);
                 }
-                else plan = PickMoveIn(funds, need);
+                else
+                {
+                    // the best affordable lot whose house has room for the missing essentials (chain157: beds found no spot);
+                    // a lot that cannot fit them -> the next affordable one, up to kFitLots tested
+                    plan = null;
+                    string misfits = "";
+                    int tested = 0;
+                    foreach (MoveInPlan c in PickMoveIn(funds, need))
+                    {
+                        string misfit = FitFails(c);
+                        if (misfit == null) { plan = c; break; }
+                        misfits += (misfits.Length > 0 ? "; " : "") + c.Lot.Name + ": " + misfit;
+                        if (++tested == kFitLots) break;
+                    }
+                    if (plan == null) throw new McpException("fit: no affordable house has room for the essentials (" + misfits + ")");
+                    if (misfits.Length > 0) r["fit_skipped"] = misfits;
+                }
                 Lot lot = plan.Lot;
                 r["lot"] = lot.Name;
                 r["lot_id"] = lot.LotId.ToString();
@@ -292,26 +315,85 @@ namespace Ts3Agent
             for (int i = 0; i < n; i++) { p.Buy.Add(new KeyValuePair<string, BuildBuyProduct>(kind, prods[0])); p.Shop += (int)prods[0].Price; }
         }
 
-        // the lot a player picks with this budget: a furnished lot that already has every essential (the most expensive one), else
-        // the most expensive house whose price (furnished if affordable, else unfurnished) plus the essentials fits the funds
-        static MoveInPlan PickMoveIn(int funds, Need need)
+        // the lots a player picks with this budget, best first: furnished lots that already have every essential (most expensive
+        // first), then the houses whose price (furnished if affordable, else unfurnished) plus the essentials fits the funds (most
+        // expensive first). The caller takes the first whose house has room for what it must buy (FitFails).
+        static List<MoveInPlan> PickMoveIn(int funds, Need need)
         {
-            MoveInPlan ready = null, best = null, cheapest = null;
+            List<MoveInPlan> ready = new List<MoveInPlan>(), fits = new List<MoveInPlan>();
+            MoveInPlan cheapest = null;
             foreach (object o in LotManager.AllLots)
             {
                 Lot l = o as Lot;
                 if (!Vacant(l) || l.GetUnfurnishedCost() > funds) continue;
                 MoveInPlan p = l.Cost <= funds ? Plan(l, true, need) : null;
-                if (p != null && p.Buy.Count == 0 && p.Missing == null) { if (ready == null || l.Cost > ready.Lot.Cost) ready = p; continue; }
+                if (p != null && p.Buy.Count == 0 && p.Missing == null) { ready.Add(p); continue; }
                 if (p == null || p.Total > funds) { MoveInPlan u = Plan(l, false, need); if (p == null || u.Total < p.Total) p = u; }
                 if (cheapest == null || p.Total < cheapest.Total) cheapest = p;
-                if (p.Total <= funds && (best == null || l.Cost > best.Lot.Cost)) best = p;
+                if (p.Total <= funds) fits.Add(p);
             }
-            if (ready != null) return ready;
-            if (best != null) return best;
+            Comparison<MoveInPlan> dearFirst = delegate (MoveInPlan x, MoveInPlan y) { return y.Lot.Cost.CompareTo(x.Lot.Cost); };
+            ready.Sort(dearFirst);
+            fits.Sort(dearFirst);
+            ready.AddRange(fits);
+            if (ready.Count > 0) return ready;
             // the caller (story-households.ts) tries a smaller generated household on "funds:"
             throw new McpException("funds: " + funds + " simoleons buy no vacant house with the essentials for " + (need.Spots + need.Cribs) + " Sims"
                 + (cheapest != null ? " (cheapest: " + cheapest.Lot.Name + ", " + cheapest.Describe() + ")" : " (no vacant house within the unfurnished price)"));
+        }
+
+        const int kFitLots = 8, kPlaceTries = 40;
+
+        // null when every product the plan buys fits in the house, else the first that does not ("bed_double (Name)"). The test
+        // objects are placed one after another (each blocks the next), then destroyed. Unfurnished: what MakeLotUnfurnished will
+        // remove is ignored by the placement search. A product the game cannot create is not a fit failure (createHousehold
+        // tries its alternates).
+        static string FitFails(MoveInPlan p)
+        {
+            if (p.Buy.Count == 0) return null;
+            List<ObjectGuid> leaving = new List<ObjectGuid>();
+            if (!p.Furnished)
+                foreach (GameObject o in p.Lot.GetObjects<GameObject>())
+                    if (!o.StaysAfterEvict() && !o.IsInPublicResidentialRoom && !o.IsInHiddenResidentialRoom) leaving.Add(o.ObjectId);
+            ObjectGuid[] ignore = leaving.Count > 0 ? leaving.ToArray() : null;
+            List<GameObject> placed = new List<GameObject>();
+            try
+            {
+                foreach (KeyValuePair<string, BuildBuyProduct> b in p.Buy)
+                {
+                    GameObject go;
+                    try { go = GlobalFunctions.CreateObjectOutOfWorld(b.Value.ProductResourceKey) as GameObject; }
+                    catch (Exception) { continue; }
+                    if (go == null) continue;
+                    if (!PlaceInHouse(go, p.Lot, ignore)) { go.Destroy(); return b.Key + " (" + b.Value.CatalogName + ")"; }
+                    go.AddToWorld();
+                    placed.Add(go);
+                }
+                return null;
+            }
+            finally { foreach (GameObject g in placed) g.Destroy(); }
+        }
+
+        // the game's own in-house placement: GlobalFunctions.PlaceObjectOnLot's loop (Lot.GetRandomPosition inside rooms, then
+        // World.FindGoodLocation with StayInRoom; magic gnomes and the vampire gnome use it inside-only), here with objects to
+        // ignore and the lot checked. Sets the position and forward; the caller adds the object to the world.
+        static bool PlaceInHouse(GameObject go, Lot lot, ObjectGuid[] ignore)
+        {
+            for (int i = 0; i < kPlaceTries; i++)
+            {
+                Vector3 start = lot.GetRandomPosition(true, false);
+                if (start == Vector3.Invalid) continue;
+                World.FindGoodLocationParams fgl = new World.FindGoodLocationParams(start);
+                fgl.BooleanConstraints |= FindGoodLocationBooleans.StayInRoom;
+                Vector3 pos, fwd;
+                if (World.FindGoodLocation(go.ObjectId, fgl, ignore, out pos, out fwd) && LotManager.GetLotAtPoint(pos) == lot)
+                {
+                    go.SetPosition(pos);
+                    go.SetForward(fwd);
+                    return true;
+                }
+            }
+            return false;
         }
 
         // the cheapest kAlternates catalog products per essential, cheapest first, classified by the object the game creates for
@@ -325,12 +407,8 @@ namespace Ts3Agent
         static Dictionary<string, List<BuildBuyProduct>> Essentials()
         {
             if (sEssentials != null) return sEssentials;
-            ulong subs = (ulong)(BuildBuyProduct.eBuySubCategory.kBuySubCategoryBeds | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousKids
-                | BuildBuyProduct.eBuySubCategory.kBuySubCategoryLargeAppliances | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousAppliances
-                | BuildBuyProduct.eBuySubCategory.kBuySubCategoryToilets | BuildBuyProduct.eBuySubCategory.kBuySubCategoryShowersAndTubs
-                | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousPlumbing);
             List<BuildBuyProduct> c = new List<BuildBuyProduct>();
-            foreach (BuildBuyProduct p in Catalog()) if (!p.IsWallObject && (p.BuySubCategoryFlags & subs) != 0) c.Add(p);
+            foreach (BuildBuyProduct p in Catalog()) if (!p.IsWallObject && KindsFor(p) != null) c.Add(p);
             c.Sort(delegate (BuildBuyProduct x, BuildBuyProduct y) { return x.Price.CompareTo(y.Price); });
             Dictionary<string, List<BuildBuyProduct>> d = new Dictionary<string, List<BuildBuyProduct>>();
             int full = 0, failed = 0;
@@ -338,6 +416,10 @@ namespace Ts3Agent
             foreach (BuildBuyProduct p in c)
             {
                 if (full == 7) break;
+                // create only products that can still fill a kind: once its kinds hold kAlternates each, the group is skipped
+                bool open = false;
+                foreach (string k0 in KindsFor(p)) { List<BuildBuyProduct> l0; if (!d.TryGetValue(k0, out l0) || l0.Count < kAlternates) open = true; }
+                if (!open) continue;
                 GameObject go;
                 try { go = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject; }
                 catch (Exception e)
@@ -349,7 +431,7 @@ namespace Ts3Agent
                 if (go == null) continue;
                 string k = EssentialKind(go);
                 go.Destroy();
-                if (k == null) continue;
+                if (k == null || Array.IndexOf(KindsFor(p), k) < 0) continue;
                 List<BuildBuyProduct> l;
                 if (!d.TryGetValue(k, out l)) d[k] = l = new List<BuildBuyProduct>();
                 if (l.Count == kAlternates) continue;
@@ -360,6 +442,26 @@ namespace Ts3Agent
             // an incomplete set is dropped at the next make_household: a creation refused in a passing game state is tried again
             sEssentials = d;
             return d;
+        }
+
+        // the essential kinds a catalog product may be, from Buy mode's own function sort (the product data, before any object is
+        // made): Beds -> beds; Kids > Furniture or Beds -> crib (chain156: no crib was under Beds or Kids > Misc, so Buy mode
+        // lists cribs under Kids > Furniture [inferred, live check I-181-10]); appliances -> fridge or stove; plumbing -> toilet or
+        // shower. Kids > Misc (strollers, chain156's not-creatable Twinbrook Roller) never. The created object's class decides.
+        static readonly string[] kBedKinds = { "bed_double", "bed_single" }, kCribKinds = { "crib" }, kCribBedKinds = { "crib", "bed_double", "bed_single" },
+            kApplianceKinds = { "fridge", "stove" }, kPlumbingKinds = { "toilet", "shower" };
+        static string[] KindsFor(BuildBuyProduct p)
+        {
+            ulong s = p.BuySubCategoryFlags;
+            const ulong beds = (ulong)BuildBuyProduct.eBuySubCategory.kBuySubCategoryBeds;
+            if ((s & (ulong)BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousKids) != 0) return null;
+            if ((p.BuyCategoryFlags & (uint)BuildBuyProduct.eBuyCategory.kBuyCategoryKids) != 0)
+                return (s & beds) != 0 ? kCribBedKinds : (s & (ulong)BuildBuyProduct.eBuySubCategory.kBuySubCategoryFurniture) != 0 ? kCribKinds : null;
+            if ((s & beds) != 0) return kBedKinds;
+            if ((s & (ulong)(BuildBuyProduct.eBuySubCategory.kBuySubCategoryLargeAppliances | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousAppliances)) != 0) return kApplianceKinds;
+            if ((s & (ulong)(BuildBuyProduct.eBuySubCategory.kBuySubCategoryToilets | BuildBuyProduct.eBuySubCategory.kBuySubCategoryShowersAndTubs
+                | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousPlumbing)) != 0) return kPlumbingKinds;
+            return null;
         }
 
         // bunk beds are a container of two BedSingle parts (not an IBed): left out; bot beds are for Plumbots

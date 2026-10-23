@@ -54,7 +54,7 @@ type Persona = Bias & { id: string; household?: { ages?: string[] } };
 export type Content = { templates: Template[]; personas: Persona[]; categories: Record<string, number>; worlds: Record<string, Bias> };
 // drive: household (default, docs/179 R-HH-4: a player orders only the active household; townies fill only roles that never
 // act) | world (stress: seeded townies are driven too, spawned when short; the pre-2026-10-23 behaviour)
-export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean; realism?: string[]; drive?: 'household' | 'world'; household?: string; personaOf?: Record<string, string> };
+export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean; realism?: string[]; drive?: 'household' | 'world'; household?: string; householdFunds?: number; personaOf?: Record<string, string> };
 // the role a step orders (its actor, or $actor.<role> as the sim argument)
 export const actorOf = (s: TStep) => s.actor ?? /^\$actor\.([A-Za-z0-9_-]+)$/.exec(String(s.args?.sim ?? ''))?.[1];
 
@@ -649,6 +649,12 @@ export const parseConfig = (spec: string): StoryConfig => {
   if (c.drive !== undefined && c.drive !== 'household' && c.drive !== 'world') throw new Error('story config: drive must be household or world');
   // household: save (default) plays the save's active household; generated | <id> = a docs/181 household made in CAS first
   if (c.household !== undefined && (typeof c.household !== 'string' || !c.household)) throw new Error('story config: household must be save, generated or a stories/households id');
+  // householdFunds: the familyfunds cheat on the generated household (docs/181 §3.1): only with a generated household and realism cheat
+  if (c.householdFunds !== undefined) {
+    if (!(Number.isInteger(c.householdFunds) && c.householdFunds > 0)) throw new Error('story config: householdFunds must be an integer > 0');
+    if (!c.household || c.household === 'save') throw new Error('story config: householdFunds needs household generated or a stories/households id');
+    if (!(c.realism ?? ['natural', 'cheat']).includes('cheat')) throw new Error('story config: householdFunds is the familyfunds cheat: realism must include cheat');
+  }
   if (c.days !== undefined && typeof c.days !== 'boolean' && !(c.days && typeof c.days === 'object' && !Array.isArray(c.days)
     && ['tickS', 'workPursuits', 'freePursuits'].every(k => c.days[k] === undefined || Number(c.days[k]) >= 0) && ['nightSkip', 'town'].every(k => c.days[k] === undefined || typeof c.days[k] === 'boolean')
     && (c.days.rotate === undefined || Number.isInteger(c.days.rotate) && c.days.rotate >= 0)))
@@ -676,7 +682,7 @@ export function loadStory(spec: string, o: { seed?: string; envFree?: boolean })
         if (replayLines) await replayStories(sio, cfg as any, replayLines);
         else {
           // throws "household creation failed: ..." (never the save's household silently): rethrown below, the job stops
-          if (cfg.household && cfg.household !== 'save') cfg.personaOf = await createHousehold(sio, cfg.household, cfg.seed!);
+          if (cfg.household && cfg.household !== 'save') cfg.personaOf = await createHousehold(sio, cfg.household, cfg.seed!, cfg.householdFunds);
           await runStories(sio, cfg, content!);
         }
       } catch (x: any) {
@@ -909,6 +915,11 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual(repo.errors, [], repo.errors.join('\n'));
     assert.deepEqual(parseConfig('{"seed":3,"driven":[8,12]}'), { seed: 3, driven: [8, 12] });
     assert.throws(() => parseConfig('{"driven":[12,8]}'), /driven/);
+    // householdFunds (familyfunds cheat, docs/181 §3.1): a generated household and realism cheat only
+    assert.equal(parseConfig('{"household":"generated","householdFunds":30000}').householdFunds, 30000);
+    assert.throws(() => parseConfig('{"household":"generated","householdFunds":30000,"realism":["natural"]}'), /realism must include cheat/);
+    assert.throws(() => parseConfig('{"householdFunds":30000}'), /needs household/);
+    assert.throws(() => parseConfig('{"household":"generated","householdFunds":-5}'), /integer > 0/);
     const co = await dry({ seed: 1, censusOnly: true }, content, FIXTURE, { quiet: true });
     assert.ok(co.lines.some(l => l.kind === 'census') && !co.lines.some(l => !l.kind) && co.calls.at(-1)!.cmd === 'save_game', 'census only: scratch copy, census, no stories');
     // family: a parent role picks from the child role's household only (docs/171 §12)

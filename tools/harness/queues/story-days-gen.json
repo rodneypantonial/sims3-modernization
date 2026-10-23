@@ -46,7 +46,8 @@
               "nightSkip": true,
               "rotate": 0
             },
-            "household": "strict-overachievers"
+            "household": "strict-overachievers",
+            "householdFunds": 30000
           }
         }
       },
