@@ -13546,7 +13546,7 @@
       "steps": [
         { "cmd": "native_set", "setup": true, "args": {"plandeadline": "$on", "failmemo": "$on"}, "waitS": 1, "note": "arm (native)" },
         { "cmd": "patches", "setup": true, "args": {"stuckchecknear": "$on", "failrepeat": "$on", "safespotcap": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "strand_crowd", "setup": true, "args": {"x": 312.4, "z": 1496.7}, "waitS": 2, "note": "strand" },
+        { "cmd": "strand_crowd", "setup": true, "args": {"x": 312.4, "z": 1496.7, "tries": 240}, "waitS": 2, "note": "strand (240 tries: 60 found no spot on 2026-10-23 01:12 UTC, seed-dependent)" },
         { "cmd": "stuck_check_fire", "setup": false, "args": {"attempt": 3, "delay_min": 1, "x": 312.4, "z": 1496.7}, "waitS": 28, "note": "fire: 20 stuck checks x 10 plans, then 20 resets", "waitUntil": [{"counter": ["stuckcheckasync_run", "stuckcheckasync_dropped"], "of": "stuckcheckasync_queued"}, {"quiet": 4000}], "minS": 4, "maxS": 28, "count": {"result": "armed"} }
       ],
       "arms": ["off", "on", "on", "off"],
