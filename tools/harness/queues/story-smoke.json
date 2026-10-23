@@ -1,5 +1,5 @@
 {
-  "note": "Story fuzzer smoke (docs/171): one 10-min story run, seed 1. queue.ts copies Baseline-BP-Spring to Story-Baseline-BP-Spring-s1 (fresh each run) and loads the copy, never the Baseline save; the census is taken on the first run when none is cached. Measurement settings of tool-check.json (ini, fixesOn, seed_rng 12345, no samplers) on asi.0332; no camera pan (the fuzzer moves the camera). Pass = no crash, exit 0, <tag>-story.jsonl written with >= 1 ok story step, story-report.ts joins hitches (frames.csv offset). Correctness smoke, not a timing run.",
+  "note": "Story fuzzer smoke (docs/171): one 10-min story run, seed 1. queue.ts copies Baseline-BP-Spring to Story-Baseline-BP-Spring-s1 (fresh each run) and loads the copy, never the Baseline save; the census is taken on the first run when none is cached. Measurement settings of tool-check.json (ini, fixesOn, seed_rng 12345, no samplers) on asi.0332; no camera pan (the fuzzer moves the camera). Pass = no crash, exit 0, <tag>-story.jsonl written with >= 1 ok story step, story-report.ts joins hitches (frames.csv offset). Correctness smoke, not a timing run. EA story progression on (docs/180).",
   "jobs": [
     {
       "id": "bp-story-smoke",
@@ -32,9 +32,6 @@
         "RouteJobPhases.SyncPlans": 1,
         "HitchAttr.Holders": 1
       },
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
       "run": {
         "profile": {
           "seed": 12345,

@@ -426,3 +426,23 @@ failure, no story step on a Sim more than one tick into its work block: 1 story 
 `story-report.ts --self-check`, `queue.ts --self-check` (`envGuard`), `queue.ts --dry-run queues/story-days.json`
 (`--no-env-guard`), agent built (`build/ts3agent.package`). Not run in game: everything above; the next `story-days` run shows
 the household-only plan (2 BP Sims), `buy_object` inside Buy mode, seasons passing, and old-age deaths as natural.
+
+## 17. Off-camera life, story progression on, household rotation (2026-10-23; static, self-checks, agent build; no game run)
+
+Study and verdict in docs/180 (ledger §300): EA's built-in story progression (simler90's patched copy on this install), not NRaas
+StoryProgression or MasterController (neither installed; NRaas SP slices its work at 100 ms every 10 sim minutes and has an unyielding
+world-wide object scan). Story queues (`story-days`, `story-smoke`) drop `-disablestoryprogression`; timing queues keep it.
+
+- `days.town` (default on): agent `town_snapshot` once per calendar day, diffed into a `town` line (births, arrivals, deaths, gone,
+  moves, jobs, promotions, marriages, partners of Sims outside the active household); a `clock` line per sim hour.
+- `story-report.ts`: `### Off-camera life` table, rotation list, and hitches attributed to story progression (sim time 1:00-1:30 from
+  the `clock` lines, or a StoryProgression script task).
+- `days.rotate: N` (off by default, 1 in `story-days.json`): between sim days, after the running stories end (never cut), agent
+  `switch_household` (Edit Town's Change Active Household; refused on vacation, University, future and where Edit Town is refused)
+  under the mode lock; the new household becomes the driven set. Config check accepts `town` and `rotate`.
+- Templates (natural, labels unverified): `social-phone-invite-over`, `social-phone-outing`, `social-phone-party`.
+
+Checks: `story-day.ts` (townDiff unit, fake run: Landgraab baby, one marriage, one gone, clock lines; rotate run: switch only with no
+story running, steps after it only on the new household), `story-report.ts --self-check` (Off-camera table, rotation, 1 AM hitch),
+`story-fuzzer.ts` + `--check`, `story-lint.ts` (+ `--self-check`), `story-census.ts`, `realism.ts --self-check` (152 commands),
+`queue.ts --self-check`, `--dry-run queues/story-days.json`.

@@ -20,7 +20,7 @@ import { load, syncPlans, type Run } from './freeze-report.ts';
 import { baseWins, cause, exclusion, holderText, STEP_POST_MS, type RunCtx } from './worst-hitches.ts';
 import { keyName } from './hitch-attr-report.ts';
 import { parseSyncLines } from './route-phases-report.ts';
-import { DAY_TYPES, dayFails, lintDays } from './story-day.ts';
+import { DAY_TYPES, dayFails, lintDays, TOWN_KEYS } from './story-day.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile');
@@ -160,11 +160,45 @@ export function daysReport(lines: Line[]) {
   return L.join('\n');
 }
 
+// off-camera life (docs/180 §4): story-day's per-day `town` diffs (Sims outside the active household), one row per sim day
+export function townReport(lines: Line[]) {
+  const t = lines.filter(x => x.kind === 'town'), d = t.filter(x => !x.base && x.ok !== false);
+  if (!t.length) return '';
+  const sp = [...new Set(t.map(x => x.sp).filter(Boolean))].join(', ') || 'unknown';
+  const L = ['### Off-camera life', '', `EA story progression mode: ${sp}. ${d.length} day diffs of Sims outside the active household (gone = disposed: EA's death and emigration both remove the description).`, '',
+    `| day | Sims | ${TOWN_KEYS.join(' | ')} |`, `|${'---|'.repeat(TOWN_KEYS.length + 2)}`];
+  for (const x of d) L.push(`| ${x.day} | ${x.sims} | ${TOWN_KEYS.map(k => x[k]?.length ? `${x[k].length}: ${x[k].slice(0, 3).join('; ')}${x[k].length > 3 ? '; ...' : ''}` : '0').join(' | ')} |`);
+  const tot = Object.fromEntries(TOWN_KEYS.map(k => [k, d.reduce((a, x) => a + (x[k]?.length ?? 0), 0)]));
+  L.push(`| total | | ${TOWN_KEYS.map(k => tot[k]).join(' | ')} |`);
+  const rot = lines.filter(x => x.kind === 'rotate');
+  if (rot.length) L.push('', 'Household rotation: ' + rot.map(x => `day ${x.day} ${x.ok ? `-> ${x.household ?? x.to} (${(x.sims ?? []).join(', ')})` : `not done (${x.error})`}`).join('; '));
+  return L.join('\n');
+}
+
+// sim hour at an epoch time from story-day's `clock` lines (linear between two lines); NaN before the first
+export function simHourAt(clocks: Line[], t: number) {
+  const i = clocks.findLastIndex(c => c.t <= t);
+  if (i < 0) return NaN;
+  const a = clocks[i], b = clocks[i + 1], abs = (c: Line) => (c.day - 1) * 24 + c.hour;
+  return b && b.t > a.t ? abs(a) + (abs(b) - abs(a)) * (t - a.t) / (b.t - a.t) : abs(a);
+}
+// EA's StoryProgressionService alarm: once a sim day at 1:00 (ScheduleInfrequent, docs/180 §2); its 4-10 actions yield
+// between actions, so the run ends within minutes of sim time. Window = 1:00-1:30 [inferred], or a script task named for it
+export const SP_HOUR = 1, SP_WIN_H = 0.5;
+export function spHitches(events: Ev[], lines: Line[]) {
+  const clocks = lines.filter(x => x.kind === 'clock').sort((p, q) => p.t - q.t);
+  return events.filter(e => {
+    if (/StoryProgression/i.test(`${e.tasks} ${e.f.task}`)) return true;
+    const h = simHourAt(clocks, e.a) % 24;
+    return h >= SP_HOUR && h < SP_HOUR + SP_WIN_H;
+  });
+}
+
 export function report(tag: string, r: Run, lines: Line[], base: Base = DOCS161, baseLabel = 'the docs/161 §3 baseline cause list', topN = 10) {
-  const j = joinRun(r, lines), b = byStory(j.events), census = lines.find(x => x.kind === 'census'), dr = daysReport(lines);
+  const j = joinRun(r, lines), b = byStory(j.events), census = lines.find(x => x.kind === 'census'), dr = daysReport(lines), tr = townReport(lines);
   const L = [`## ${tag}: hitches by story (docs/171 §9)`, ''];
   if (r.ctx?.invalid) L.push(`**RUN INVALID: ${r.ctx.invalid}** (read only, not a timing result)`, '');
-  if (Number.isNaN(j.off)) return [...L, 'No frames.csv: no epoch-QPC offset, story join skipped.', '', '### Coverage', '', coverage(lines), ...(dr ? ['', dr] : [])].join('\n');
+  if (Number.isNaN(j.off)) return [...L, 'No frames.csv: no epoch-QPC offset, story join skipped.', '', '### Coverage', '', coverage(lines), ...(dr ? ['', dr] : []), ...(tr ? ['', tr] : [])].join('\n');
   L.push(`Story log: ${j.steps.length} steps, seed ${[...new Set(j.steps.map(s => s.seed))].join(', ') || '-'}, world ${census?.world ?? j.steps[0]?.world ?? '-'}, save ${j.steps[0]?.save ?? '-'}. ` +
     `Kept ${j.events.length} events >= ${MIN_MS} ms (${j.events.filter(e => e.steps.length).length} in story step windows: call + ${STEP_POST_MS / 1000} s); dropped ${[...j.dropped].map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`, '');
   L.push('### By story template', '', b.byTemplate, '', '### By story step', '', b.byStep, '', `### ${newCauses(j.events, base, baseLabel)}`, '');
@@ -173,6 +207,10 @@ export function report(tag: string, r: Run, lines: Line[], base: Base = DOCS161,
     L.push(`| ${Math.round(e.s)} | ${e.kind} | ${Math.round(e.ms)} | ${e.steps.map(s => `${s.story}#${s.run} ${s.step} ${s.cmd} ${s.actor ?? ''} -> ${fmt(s.target)} @ ${fmt(s.lot)}`).join('; ') || NAT} | ${e.f.cls} / ${e.f.lead}${e.f.wait ? `, wait ${e.f.wait}` : ''}${e.f.holder ? `, ${e.f.holder}` : ''}${e.f.svc ? `, ${e.f.svc}` : ''} | ${e.tasks} | ${e.plan}${e.f.phase ? ` (${e.f.phase})` : ''} |`);
   L.push('', '### Coverage', '', coverage(lines));
   if (dr) L.push('', dr);
+  if (tr) {
+    const sp = spHitches(j.events, lines), n = (m: number) => sp.filter(e => e.ms >= m).length;
+    L.push('', tr, '', `Hitches attributed to story progression (sim time ${SP_HOUR}:00-${SP_HOUR}:${SP_WIN_H * 60} or a StoryProgression script task): ${n(MIN_MS)} >= ${MIN_MS} ms, ${n(BIG_MS)} >= ${BIG_MS} ms, max ${Math.round(Math.max(0, ...sp.map(e => e.ms)))} ms${sp.length ? ` (${sp.slice(0, 5).map(e => `${Math.round(e.s)} s ${Math.round(e.ms)} ms ${e.f.cls}`).join('; ')})` : ''}.`);
+  }
   return L.join('\n');
 }
 const fmt = (x: unknown) => x === undefined || x === null ? '-' : typeof x === 'string' || typeof x === 'number' ? String(x) : JSON.stringify(x);
@@ -297,6 +335,15 @@ function selfCheck() {
   const dr = daysReport(dl);
   assert.match(dr, /\| workday \| 2 \| 2 \| 1 \| 0\.50 \| 1 \| 6 \|/); assert.match(dr, /\| Ann \| 1 \| 1 \| 7 \| unbelievable schedule \|/);
   assert.match(dr, /1 unscripted death/); assert.match(dr, /Bob \(dying, UNSCRIPTED\)/); assert.match(report('fx-story', run, dl), /### Day plan/);
+  // docs/180: off-camera table and story progression hitches (clock 0:54 at 60 s .. 1:36 at 200 s: the 105 s hitch is ~1:08)
+  const tl = [...lines, { kind: 'clock', t: E + 60_000, day: 2, hour: 0.9 }, { kind: 'clock', t: E + 200_000, day: 2, hour: 1.6 },
+    { kind: 'town', t: E + 61_000, day: 1, base: true, sp: 'Enabled', sims: 40 },
+    { kind: 'town', t: E + 62_000, day: 2, sp: 'Enabled', sims: 41, births: ['Kid (Hart)'], arrivals: [], deaths: [], gone: ['Old (Alto)'], moves: [], jobs: ['A: none -> Law'], promotions: [], marriages: ['A + B'], partners: [] },
+    { kind: 'rotate', t: E + 63_000, day: 2, ok: true, household: 'Hart', sims: ['Kid', 'C'] }];
+  const tr = report('fx-story', run, tl);
+  assert.match(tr, /### Off-camera life/); assert.match(tr, /EA story progression mode: Enabled/); assert.match(tr, /\| 2 \| 41 \| 1: Kid \(Hart\) \| 0 \| 0 \| 1: Old \(Alto\)/);
+  assert.match(tr, /day 2 -> Hart \(Kid, C\)/); assert.match(tr, /story progression .*: [1-9]\d* >= 300 ms/);
+  assert.equal(simHourAt(tl.filter(x => x.kind === 'clock'), E + 130_000), 25.25);
   console.log('story-report self-check ok');
 }
 

@@ -114,6 +114,33 @@
     ],
     "cooldownMin": 30, "maxConcurrent": 2, "note": "phone menu lists every known Sim: relationship walk" },
 
+  { "id": "social-phone-invite-over", "category": "normal", "realism": "natural", "weight": 0.7,
+    "actors": [{ "role": "host", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
+    "needs": [{ "kind": "object", "value": "phone" }],
+    "steps": [
+      { "cmd": "interact", "actor": "host", "target": { "find": "object", "value": "phone" }, "label": "Invite Over", "args": { "pick": [""] }, "waitS": 90 },
+      { "cmd": "auto_dialog", "args": {}, "optional": true }
+    ],
+    "cooldownMin": 120, "maxConcurrent": 1, "note": "Phone > Call > Invite Over (Phone.CallInviteOver), the first Sim the phone's picker lists (a Sim the household knows): the guest leaves its own day and routes over (docs/180 §6; label unverified)" },
+
+  { "id": "social-phone-outing", "category": "normal", "realism": "natural", "weight": 0.5,
+    "actors": [{ "role": "host", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
+    "needs": [{ "kind": "object", "value": "phone" }, { "kind": "venue", "value": "any", "prepare": false }],
+    "steps": [
+      { "cmd": "interact", "actor": "host", "target": { "find": "object", "value": "phone" }, "label": "Invite Out", "args": { "pick": [""] }, "waitS": 30 },
+      { "cmd": "auto_dialog", "args": {}, "waitS": 120, "optional": true }
+    ],
+    "cooldownMin": 240, "maxConcurrent": 1, "note": "Phone > Call > invite a known Sim to a community lot (Phone.CallInviteToLot; map-tag lot picker answered by auto_dialog): both meet there (docs/180 §6; label unverified)" },
+
+  { "id": "social-phone-party", "category": "normal", "realism": "natural", "weight": 0.4,
+    "actors": [{ "role": "host", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
+    "needs": [{ "kind": "object", "value": "phone" }],
+    "steps": [
+      { "cmd": "interact", "actor": "host", "target": { "find": "object", "value": "phone" }, "label": "Throw", "waitS": 30 },
+      { "cmd": "auto_dialog", "args": {}, "waitS": 180, "optional": true }
+    ],
+    "cooldownMin": 480, "maxConcurrent": 1, "note": "Phone > Throw Party (Phone.CallThrowParty, party type and guest list dialogs by auto_dialog): guests from other households come over (docs/180 §6; label unverified)" },
+
   { "id": "social-invite-over", "category": "normal", "realism": "cheat", "weight": 0.7,
     "actors": [{ "role": "host", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" },
                { "role": "guest", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "townie" }],

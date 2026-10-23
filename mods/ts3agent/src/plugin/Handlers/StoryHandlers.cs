@@ -40,6 +40,90 @@ namespace Ts3Agent
             Dispatcher.Register("sim_fix_need", SimFixNeed);
             Dispatcher.Register("sim_pursue", SimPursue);
             Dispatcher.Register("death_rescue", DeathRescue);
+            // off-camera life (docs/180)
+            Dispatcher.Register("town_snapshot", TownSnapshot);
+            Dispatcher.Register("switch_household", SwitchHousehold);
+        }
+
+        // switch_household {household}: Edit Town's "Change Active Household" (EditTownPuck -> PlayFlow), its household step
+        // PlayFlowModel.ActivateSimScreenMaskedFuncFromHousehold: LotManager.LockActiveLot(home), the household's internal
+        // PrepareToBecomeActiveHousehold (reflection), BinCommon.ActivateSim(household, home), camera on the home lot.
+        // Refused where the player's button is: vacation, University, future world (GameUtils), and where Edit Town is
+        // refused (InWorldSubState.IsEditTownValid on the active lot: move, reaper, social worker, age-up, fire, burglar, ...).
+        // shortcut: skips the PlayFlow state transition itself (map view, its LotManager.ForceReplanOfAllSimRoutes); if Sims
+        // of the old household route oddly after a switch, go through GameStates.TransitionToPlayFlow instead.
+        static object SwitchHousehold(Args a)
+        {
+            RequireLive();
+            if (GameUtils.IsOnVacation() || GameUtils.IsUniversityWorld() || GameUtils.IsFutureWorld())
+                throw new McpException("not available: changing the active household is off on vacation, at University and in the future");
+            Household cur = Household.ActiveHousehold;
+            string why = null;
+            if (cur != null && cur.LotHome != null && !InWorldSubState.IsEditTownValid(cur.LotHome, ref why))
+                throw new McpException("not available: Edit Town refused (" + (why ?? "busy") + ")");
+            string want = a.Str("household");
+            Household h = null;
+            foreach (Household x in Household.sHouseholdList)
+                if (x != null && (Util.Id(x.HouseholdId) == want || x.Name == want)) { h = x; break; }
+            if (h == null) throw new McpException("no household '" + want + "'");
+            if (h == cur) throw new McpException("'" + h.Name + "' is already the active household");
+            if (h.LotHome == null || h.IsSpecialHousehold) throw new McpException("not available: '" + h.Name + "' has no home lot or is a service household");
+            MethodInfo prep = typeof(Household).GetMethod("PrepareToBecomeActiveHousehold", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+            // BinCommon is internal to Sims3GameplaySystems: reflection, as for PrepareToBecomeActiveHousehold
+            Type bc = typeof(Household).Assembly.GetType("Sims3.Gameplay.BinCommon");
+            MethodInfo activate = bc == null ? null : bc.GetMethod("ActivateSim", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, null, new Type[] { typeof(Household), typeof(Lot) }, null);
+            if (prep == null || activate == null) throw new McpException("Household.PrepareToBecomeActiveHousehold or BinCommon.ActivateSim not found");
+            LotManager.LockActiveLot(h.LotHome);
+            prep.Invoke(h, null);
+            Sim s = activate.Invoke(null, new object[] { h, h.LotHome }) as Sim;
+            if (s == null) throw new McpException("BinCommon.ActivateSim gave no Sim for '" + h.Name + "'");
+            try { Camera.FocusOnLot(h.LotHome.LotId, 0f); } catch (Exception) { }
+            Dictionary<string, object> r = Util.Obj();
+            r["from"] = cur != null ? cur.Name : null;
+            r["household"] = h.Name; r["id"] = Util.Id(h.HouseholdId); r["active_sim"] = s.FullName;
+            return r;
+        }
+
+        // town_snapshot: every SimDescription of every household with a home lot or in the world (Household.sHouseholdList),
+        // for the story-day diff of off-camera changes (births, deaths, moves, jobs, marriages; docs/180 §4): id, name, age,
+        // household id/name, home lot, partner id + IsMarried, occupation name + level, dead. Plus the clock and EA's story
+        // progression mode (StoryProgressionService.sService.mMode, private: reflection; -disablestoryprogression = Disabled).
+        // Read only; one pass over households (a few hundred SimDescriptions).
+        static object TownSnapshot(Args a)
+        {
+            Dictionary<string, object> r = Util.Obj();
+            r["day_number"] = SimClock.ElapsedCalendarDays() + 1;
+            r["hour"] = Util.Round(SimClock.HoursPassedOfDay);
+            Household act = Household.ActiveHousehold;
+            r["active_household"] = act != null ? Util.Id(act.HouseholdId) : null;
+            try
+            {
+                FieldInfo fs = typeof(StoryProgressionService).GetField("sService", BindingFlags.NonPublic | BindingFlags.Static);
+                object svc = fs != null ? fs.GetValue(null) : null;
+                FieldInfo fm = typeof(StoryProgressionService).GetField("mMode", BindingFlags.NonPublic | BindingFlags.Instance);
+                r["story_progression"] = svc != null && fm != null ? fm.GetValue(svc).ToString() : "unknown";
+            }
+            catch (Exception) { r["story_progression"] = "unknown"; }
+            List<object> list = new List<object>();
+            foreach (Household h in new List<Household>(Household.sHouseholdList))
+            {
+                if (h == null || h.IsServiceNpcHousehold || h.IsTouristHousehold) continue;
+                foreach (SimDescription sd in new List<SimDescription>(h.AllSimDescriptions))
+                {
+                    if (sd == null) continue;
+                    Dictionary<string, object> d = Util.Obj();
+                    d["id"] = Util.Id(sd.SimDescriptionId); d["name"] = sd.FullName; d["age"] = sd.Age.ToString();
+                    d["household"] = Util.Id(h.HouseholdId); d["household_name"] = h.Name;
+                    d["lot"] = h.LotHome != null ? Util.Id(h.LotHome.LotId) : null;
+                    if (!sd.IsHuman) d["species"] = sd.Species.ToString();
+                    if (sd.Partner != null) { d["partner"] = Util.Id(sd.Partner.SimDescriptionId); d["married"] = sd.IsMarried; }
+                    if (sd.Occupation != null) { d["job"] = sd.Occupation.CareerName; d["level"] = sd.Occupation.Level; }
+                    if (sd.IsDead) d["dead"] = sd.DeathStyle.ToString();
+                    list.Add(d);
+                }
+            }
+            r["sims"] = list;
+            return r;
         }
 
         // make_occult {sim, type, death?}: type = an OccultTypes name (Vampire, Werewolf, Fairy, Witch, Genie, Mummy, Mermaid,

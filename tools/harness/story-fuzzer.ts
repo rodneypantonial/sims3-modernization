@@ -223,7 +223,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   const occultOf = new Map<string, string[]>((C.raw?.sims ?? []).map((s: any) => [String(s.id), [s.occult ?? []].flat().map(String)]));
   const femaleOf = new Map<string, boolean | undefined>((C.raw?.sims ?? []).map((s: any) => [String(s.id), s.female]));
   const householdOf = new Map<string, string>((C.raw?.sims ?? []).filter((s: any) => s.household != null).map((s: any) => [String(s.id), String(s.household)]));
-  const activeHousehold = (C.raw?.sims ?? []).find((s: any) => s.active && s.household != null)?.household;
+  let activeHousehold = (C.raw?.sims ?? []).find((s: any) => s.active && s.household != null)?.household;
   const asSim = (s: any, active: boolean): Sim => ({ id: String(s.id), name: String(s.name), age: String(s.age), female: femaleOf.get(String(s.id)), occult: occultOf.get(String(s.id)) ?? [], species: s.species, active, lot: s.lot, household: householdOf.get(String(s.id)) });
   // household id -> home lot id (census households); townies only from households with a home: Tourist, service, role and
   // homeless households come and go (story-smoke 2026-10-23: a Tourist despawned between steps, a bouncer and a mixologist
@@ -526,10 +526,37 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     }
   };
 
+  // household rotation between sim days (docs/180 §5, days.rotate): no new story starts, running ones end on their own (never
+  // cut: 180 s cap, else the next day), then the game's own switch (switch_household = Edit Town's Change Active Household,
+  // refused where the player's button is) under the mode lock; the driven set becomes the new household, the rest partners
+  let pauseNew = false;
+  const rotate = async (day: number) => {
+    const at = io.now(), cur = activeHousehold != null ? String(activeHousehold) : null;
+    const adults = new Set((C.raw?.sims ?? []).filter((s: any) => s.household != null && s.in_world !== false && !s.species && ['YoungAdult', 'Adult', 'Elder'].includes(String(s.age))).map((s: any) => String(s.household)));
+    const pick = R.pick(Object.keys(homeLot ?? {}).filter(h => h !== cur && adults.has(h)).sort());
+    const done = (ok: boolean, extra: object) => { io.log({ kind: 'rotate', t: at, ms: io.now() - at, day, from: cur, to: pick ?? null, ok, ...extra, ...ctx }); return ok; };
+    if (!pick) return done(false, { error: 'no other household with a home lot and an adult in the world' });
+    pauseNew = true;
+    try {
+      while (Object.values(running).some(n => n > 0)) { if (io.now() - at > 180000 || timeUp()) return done(false, { error: 'stories still running after 180 s: next day' }); await io.sleep(1000); }
+      const unlock = await lockMode(-1);
+      let r: any;
+      try { r = await io.ag('switch_household', { household: pick }, 60000); if (r?.ok) await ensureLive(); } finally { unlock(); }
+      if (!r?.ok) return done(false, { error: String(r?.error ?? 'no answer').slice(0, 300) });
+      activeHousehold = pick;
+      const now = (await listSims('household')).map((s: any) => asSim(s, true));
+      const ids = new Set(now.map(s => s.id));
+      driven.splice(0, driven.length, ...now); driven.forEach(assignPersona);
+      if (!world) others.splice(0, others.length, ...(await townies()).filter((s: any) => !ids.has(String(s.id))).map((s: any) => asSim(s, false)));
+      print(`story: day ${day} rotated to household ${r.result?.household ?? pick} (${now.map(s => s.name).join(', ')})`);
+      return done(true, { household: r.result?.household ?? null, sims: now.map(s => s.name) });
+    } finally { pauseNew = false; }
+  };
+
   // day planner (docs/171 §12): runs beside the scheduler; stories only get Sims in free blocks (s.blocked)
   let ready = () => {};
   const firstTick = new Promise<void>(r => { ready = r; });
-  const days = cfg.days ? runDays({ call, sleep: io.sleep, now: io.now, timeUp, log: io.log, print }, { cfg: cfg.days === true ? {} : cfg.days, driven, deathOwned, seed, rng, ctx, ready: () => ready() }) : null;
+  const days = cfg.days ? runDays({ call, sleep: io.sleep, now: io.now, timeUp, log: io.log, print }, { cfg: cfg.days === true ? {} : cfg.days, driven, deathOwned, seed, rng, ctx, ready: () => ready(), rotate }) : null;
   if (days) await Promise.race([firstTick, days]);
 
   // scheduler: a free lead Sim, then a template weighted by its persona, the world and the categories
@@ -537,7 +564,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   while (!timeUp() && started < maxStories) {
     const runningAll = Object.values(running).reduce((a, b) => a + b, 0);
     const free = driven.filter(s => !s.busy && !s.blocked && !claimed.has(s.id));
-    if (runningAll >= (cfg.parallel ?? 4) || !free.length) { await io.sleep(1000); continue; }
+    if (pauseNew || runningAll >= (cfg.parallel ?? 4) || !free.length) { await io.sleep(1000); continue; }
     const lead = R.pick(free)!;
     const ready = eligible.filter(t => (running[t.id] ?? 0) < (t.maxConcurrent ?? 1) && io.now() - (lastEnd[t.id] ?? -Infinity) >= (t.cooldownMin ?? 0) * 60000 && (!t.actors.length || fits(lead, t.actors[0])));
     const t = R.weighted(ready, x => weightFor(x, lead));
@@ -613,8 +640,9 @@ export const parseConfig = (spec: string): StoryConfig => {
   if (c.travel !== undefined && typeof c.travel !== 'boolean') throw new Error('story config: travel must be true or false');
   if (c.drive !== undefined && c.drive !== 'household' && c.drive !== 'world') throw new Error('story config: drive must be household or world');
   if (c.days !== undefined && typeof c.days !== 'boolean' && !(c.days && typeof c.days === 'object' && !Array.isArray(c.days)
-    && ['tickS', 'workPursuits', 'freePursuits'].every(k => c.days[k] === undefined || Number(c.days[k]) >= 0) && (c.days.nightSkip === undefined || typeof c.days.nightSkip === 'boolean')))
-    throw new Error('story config: days must be true or {tickS, nightSkip, workPursuits, freePursuits}');
+    && ['tickS', 'workPursuits', 'freePursuits'].every(k => c.days[k] === undefined || Number(c.days[k]) >= 0) && ['nightSkip', 'town'].every(k => c.days[k] === undefined || typeof c.days[k] === 'boolean')
+    && (c.days.rotate === undefined || Number.isInteger(c.days.rotate) && c.days.rotate >= 0)))
+    throw new Error('story config: days must be true or {tickS, nightSkip, workPursuits, freePursuits, town, rotate}');
   return c;
 };
 
@@ -645,7 +673,7 @@ export function loadStory(spec: string, o: { seed?: string; envFree?: boolean })
 // ---- fake game + virtual clock (dry run and self-check)
 // mode: the game's sub state; build/buy/CAS switches land 3 s after the call (the game queues them), stuckBuild = never leaves build
 export function fakeGame(raw: any, o: { save?: string; failSave?: boolean; fail?: string[]; errors?: Record<string, string>; stuckBuild?: boolean } = {}) {
-  let save = o.save ?? 'Baseline-SV', t = 0, seq = 0, made = 0, mode = 'LiveModeState';
+  let save = o.save ?? 'Baseline-SV', t = 0, seq = 0, made = 0, mode = 'LiveModeState', snaps = 0;
   const q: { at: number; seq: number; r: () => void }[] = [], calls: { cmd: string; args?: any; t: number; mode: string }[] = [];
   const switchTo = (m: string) => { if (!(o.stuckBuild && mode === 'BuildModeState')) q.push({ at: t + 3000, seq: seq++, r: () => { mode = m; } }); };
   const sims = (fromAgent(raw).sims ?? []).map((s: any) => ({ ...s }));
@@ -664,11 +692,26 @@ export function fakeGame(raw: any, o: { save?: string; failSave?: boolean; fail?
       case 'world_census': return { ok: true, result: raw };
       case 'list_sims': return { ok: true, result: sims.filter((s: any) => args?.scope === 'world' || s.active).map(sum) };
       case 'spawn_sims': { let n = args.count; for (const s of sims) if (n > 0 && s.in_world === false) { s.in_world = true; n--; } return { ok: true, result: {} }; }
-      case 'make_sim': { const s = { id: `M${++made}`, name: `Made ${made}`, age: args.age, active: true, ...(args.species !== 'Human' && { species: args.species }) }; sims.push(s); return { ok: true, result: { sim: s.name, id: s.id, active_household: true } }; }
+      case 'make_sim': { const s = { id: `M${++made}`, name: `Made ${made}`, age: args.age, active: true, household: sims.find((x: any) => x.active)?.household, ...(args.species !== 'Human' && { species: args.species }) }; sims.push(s); return { ok: true, result: { sim: s.name, id: s.id, active_household: true } }; }
       case 'list_interactions': return { ok: true, result: { interactions: [{ interaction: 'Chat' }, { interaction: 'Read' }, { interaction: 'Greyed', disabled_reason: 'x' }, { interaction: 'Watch TV' }] } };
       case 'list_objects': return { ok: true, result: [{ id: `OBJ-${norm(args.query)}`, name: args.query }] };
       case 'catalog_search': return { ok: true, result: [{ product: `0x${norm(args.query)}`, name: args.query }] };
       case 'household_funds': return { ok: true, result: { household: 'Goth', funds: 1000 } };
+      // off-camera life (docs/180): from the 2nd snapshot on a Landgraab baby is born, a Hart Sim gets a job, Landgraab 0 and
+      // Hart 0 marry, Alto 0 leaves town; switch_household moves `active` to that household's Sims
+      case 'town_snapshot': {
+        const n = ++snaps, act = sims.find((s: any) => s.active)?.household ?? null, hn = (h: string) => (raw.households ?? []).find((x: any) => x.id === h)?.name;
+        const list = sims.filter((s: any) => !(n > 1 && s.name === 'Townie 4')).map((s: any) => ({ id: s.id, name: s.name, age: s.age, household: s.household ?? null, household_name: hn(s.household),
+          lot: (raw.households ?? []).find((x: any) => x.id === s.household)?.lot ?? null, ...(n > 1 && s.name === 'Townie 8' && { job: 'Business', level: 1 }),
+          ...(n > 1 && ['Townie 0', 'Townie 5'].includes(s.name) && { partner: sims.find((x: any) => x.name === (s.name === 'Townie 0' ? 'Townie 5' : 'Townie 0'))?.id, married: true }) }));
+        if (n > 1) list.push({ id: 'B1', name: 'Baby Landgraab', age: 'Baby', household: '9101', household_name: 'Landgraab', lot: '105' });
+        return { ok: true, result: { day_number: n, active_household: act, story_progression: 'Enabled', sims: list } };
+      }
+      case 'switch_household': {
+        if (!sims.some((s: any) => s.household === args.household)) return { ok: false, error: `no household '${args.household}'` };
+        for (const s of sims) s.active = s.household === args.household;
+        return { ok: true, result: { household: (raw.households ?? []).find((x: any) => x.id === args.household)?.name ?? args.household, id: args.household } };
+      }
       default: return { ok: true, result: {} };
     }
   };
