@@ -386,6 +386,13 @@ export function flatDelta(a: any, b: any): Record<string, number> {
 export function logFails(text: string, req: Record<string, number>): string[] {
   return Object.entries(req).flatMap(([re, min]) => { const n = text.split(/\r?\n/).filter(l => new RegExp(re).test(l)).length; return n >= min ? [] : [`log /${re}/ ${n} lines (want >= ${min})`]; });
 }
+// [RouteAsync] Enabled=1 but the route worker hook failed (ts3native "FAIL route worker:"): plans stay on the sim thread, so every
+// async arm in the run is void (2026-10-22/23: 4 runs PASSed that way, Frida prologue on the runtime_invoke slot); '' when fine
+export function routeWorkerVoid(log: string, ini: string): string {
+  const sec = ini.split(/^\s*\[/m).find(b => /^RouteAsync\]/i.test(b)) ?? '';
+  if (!/^\s*Enabled\s*=\s*1\b/im.test(sec) || !/FAIL route worker:/.test(log)) return '';
+  return `route worker hook failed: async off, run void (${log.match(/FAIL route worker:[^\r\n]*/)![0].slice(0, 160)})`;
+}
 const delta = (a: any, b: any) => (a && b ?Object.fromEntries(Object.keys(b).filter(k => typeof b[k] === 'number' && typeof a[k] === 'number' && b[k] !== a[k]).map(k => [k, b[k] - a[k]])) : null);
 
 // verdict lines of a child's output: repro.ts "<id>: PASS (...)", "FAIL: ...", save-matrix.ts "<case>: PASS", "summary: ..."
@@ -553,6 +560,12 @@ if (values['self-check']) {
   assert.deepEqual(checkRequire('sypPlans.1>=5,a==3', flatDelta({ a: 1, sypPlans: [0, 0] }, { a: 4, sypPlans: [9, 5] })), []);
   assert.deepEqual(logFails('route async: sync plan 50 ms, IC Plan, reason NoStart\nx\nroute async: sync plan 9 ms, IC Plan, reason QueueFull', { 'reason NoStart': 1, 'reason QueueFull': 2 }), ['log /reason QueueFull/ 1 lines (want >= 2)']);
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire: { x: 0 }, run: { soak: { minutes: 1 } } }]), /logRequire/);
+  // route worker hook FAIL with [RouteAsync] on = void run; off, or no FAIL line = fine
+  const rwLog = 'OK   x\r\nFAIL route worker: runtime_invoke slot 0x00F95000 holds 0x1, expected 0x2 with its prologue; plans stay on the calling thread\r\n';
+  assert.match(routeWorkerVoid(rwLog, '[A]\nEnabled=0\n[RouteAsync]\n; c\nEnabled=1\n'), /^route worker hook failed: async off, run void \(FAIL route worker: runtime_invoke.*thread\)$/);
+  assert.equal(routeWorkerVoid(rwLog, '[RouteAsync]\nEnabled=0\n[B]\nEnabled=1\n'), '');
+  assert.equal(routeWorkerVoid(rwLog, '[RouteAsync]\nEnabled=10\n'), '');
+  assert.equal(routeWorkerVoid('OK route worker\n', '[RouteAsync]\nEnabled=1\n'), '');
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', nativeRequire: 'a=>1', run: { soak: { minutes: 1 } } }]), /not name/);
   // saveMatrix: release mode reaches save-matrix.ts; the release queue's rel-matrix jobs use it
   assert.equal(parseQueue([{ id: 'm', asi: 'x', save: 'S', run: { matrix: [] }, saveMatrix: { fixes: 'shipped' } }])[0].saveMatrix?.fixes, 'shipped'); // -> --fixes shipped (--dry-run shows it)
@@ -1145,6 +1158,8 @@ for (const [n, j] of jobs.entries()) {
     const c0 = await get(resetMax ? 'native?vfresetmax=1' : 'native'); // read first, then the [Verify] maxima start again
     const gate = counterGate(c0, j.minCounters);
     if (gate) throw new Error(`${gate}; refused, nothing run`);
+    const rwVoid = routeWorkerVoid(existsSync(LOG) ? readFileSync(LOG, 'latin1') : '', readFileSync(join(BIN, 'ts3native.ini'), 'utf8'));
+    if (rwVoid) throw new Error(rwVoid); // fail fast: the hook line is written at start-up, before any arm runs
     const items = itemsOf(j), args = j.run.profile && !items ? profileArgs(j, j.run.profile, profileTag(j), sessionFlags(j)) : runArgs(j);
     let afterRun: { mem: any; native: any } | null = null;
     if (items) {

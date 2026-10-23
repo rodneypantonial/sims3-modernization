@@ -681,3 +681,15 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-23 | 06:41 | 5h 5%, 7d 18% | G | bp-natural-30 | |
 | 2026-10-23 | 07:16 | 5h 5%, 7d 18% | G | ip-natural-30 | |
 | 2026-10-23 | 07:50 | 5h 4%, 7d 19% | G | sv-natural-30 | |
+| 2026-10-23 | 08:12 | 5h 5%, 7d 19% | G | sv-crowd-freeze-cause | |
+| 2026-10-23 | 08:15 | 5h 5%, 7d 19% | G | bp-overwatch-ab-loop2 | |
+| 2026-10-23 | 08:25 | 5h 5%, 7d 19% | G | bp-fvr-fresh-1 | |
+| 2026-10-23 | 08:39 | 5h 5%, 7d 19% | G | bp-fvr-reused-1 | |
+| 2026-10-23 | 08:50 | 5h 7%, 7d 20% | G | bp-fvr-reused-2 | |
+| 2026-10-23 | 08:59 | 5h 9%, 7d 20% | G | bp-fvr-fresh-2 | |
+| 2026-10-23 | 09:09 | 5h 10%, 7d 20% | G | bp-stuckcheck-loop | |
+| 2026-10-23 | 09:12 | 5h 10%, 7d 21% | G | bp-route-stuckcheck-reset-ab | |
+| 2026-10-23 | 09:27 | 5h 12%, 7d 21% | G | bp-route-queuefull-replan-ab | |
+| 2026-10-23 | 09:38 | 5h 12%, 7d 21% | G | bp-route-nopath-crowd-ab | |
+| 2026-10-23 | 09:39 | 5h 13%, 7d 21% | G | bp-crash567-exact | |
+| 2026-10-23 | 09:53 | 5h 13%, 7d 21% | G | bp-crash567-split | |
