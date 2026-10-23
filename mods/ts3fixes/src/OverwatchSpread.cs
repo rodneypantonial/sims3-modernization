@@ -42,6 +42,7 @@ namespace Ts3Fixes
         static bool sOwSpreadTried, sOwSpreadReady, sOwUpstream;
         static bool sOwChainReady, sOwChaining, sOwChainStop; // PerformAlarm hook in place; a chain is running; world gone mid-chain
         static int sOwChainIndex;                             // types seen in the running chain
+        static int sOwUpstreamVersion;                        // marker value read at world load (0 = none), see OverwatchStuck.cs
         static Type sOwType;
         static MethodInfo sOwTimer, sOwFind, sOwPerform;  // Overwatch.OnTimer(), DerivativeSearch.Find<IAlarmOption>(), IAlarmOption.PerformAlarm()
         static PropertyInfo sOwSettings;
@@ -89,7 +90,8 @@ namespace Ts3Fixes
             int v = 0;
             try { v = (int)sOwType.GetField(OverwatchSpreadCore.MarkerField).GetValue(null); } catch (Exception) { }
             PatchCounters()[165] = v;
-            OwLog("upstream spreading found (v" + v + "), ours off");
+            sOwUpstreamVersion = v;
+            OwLog("upstream spreading found (v" + v + "), ours off" + (OverwatchSpreadCore.OurStuckYield(v) ? "" : ", stuck-check yields theirs"));
         }
 
         static void OwLog(string line)

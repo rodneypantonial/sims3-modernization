@@ -80,7 +80,7 @@ Rule from Rodney: a slice's budget counts the work items inside an object, so on
 
 ## 4. Upstream patch (NRaas Overwatch)
 
-`docs/data/upstream/nraas-overwatch-staggered-cleanup.patch`, `git am`-able on Chain-Reaction/NRaas master (checked: applies cleanly on the fetched files; the repo's `NRaasOverwatch` project compiles with it, Roslyn C# 7.3 against their `Sims3/Compiler` DLLs, as does the unpatched master). It follows their style (option classes, `k*`/`m*` settings pairs, `Common.AlarmTask`, LF line endings, BOM where their files have one, UTF-16 string table). Three commits:
+v1 (this section; since 2026-10-23 the patch file holds v3, §5.2, and v1 is in its git history): `git am`-able on Chain-Reaction/NRaas master (checked: applies cleanly on the fetched files; the repo's `NRaasOverwatch` project compiles with it, Roslyn C# 7.3 against their `Sims3/Compiler` DLLs, as does the unpatched master). It follows their style (option classes, `k*`/`m*` settings pairs, `Common.AlarmTask`, LF line endings, BOM where their files have one, UTF-16 string table). Three commits:
 
 1. `NRaas/Helpers/Inventories.cs`: `CheckInventories` skips objects without an inventory before looking up their name (3 lines). Same objects checked, same repairs. This file is shared by all NRaas mods; ErrorTrap's load-time scan calls the same function and gets the same saving once rebuilt [verified: ErrorTrap's delayed world-load step calls it].
 2. A `CheckInventories` overload with `yieldEvery`; the nightly `CleanupInventory` sleeps every 25 inventories (the menu action still runs at once). Destroyed objects are skipped and the household list copied when sleeping. The old overload keeps its behaviour for the other mods.
@@ -148,6 +148,34 @@ One known difference, by design: an item the game adds to an inventory before th
 > Checked offline by running master's and the patched `CheckInventories` side by side on 400 generated towns (same log lines, same order, same final state, also when sleeping before every item), and with the game changing inventories at every sleep. In-game A/B still to come.
 >
 > 🤖 Assisted with AI together with @rodneypantonial
+
+### 5.2 v3: one cleanup per frame, one Stuck Check plan per frame (2026-10-23, compiled, not run as a patched build, not pushed)
+
+`docs/data/upstream/nraas-overwatch-staggered-cleanup.patch` now holds 2 new commits on the PR #45 head `e6aa54c` (the v1 commits 1-3 are in this file's git history and on the PR; commits 4-5 in `-v2.patch`). `git apply --check` clean on `e6aa54c`; `NRaasOverwatch` compiles (Roslyn C# 7.3, their `Sims3/Compiler` DLLs). PR #45 base = Chain-Reaction/NRaas `master` `2f57186` (their latest push, 2026-07-29). It does upstream what ts3fixes `overwatchchain` v2 + `overwatchstuck` do (§11, PLAN 2026-10-23):
+
+1. `Nightly alarm: one cleanup per frame without spacing`: in the chain loop of commit 5, when no spacing applies, `Common.Sleep()` (their helper: sleeps only when `CheckYieldingContext(false)`) between two cleanups, then the "newer run took over" check. Default `kAlarmSpacing` 10 -> 0, so the cleanups stay at the alarm hour (stereos/TVs as before) as in our chain; tunable comment and English prompt updated.
+2. `Stuck Check: one route check per frame; StaggeredCleanupVersion 2`: a Sim that needed `SimEx.IsPointInLotSafelyRoutable` gets `Common.Sleep()` at the end of its iteration, after its reset decision (our hook sleeps inside the call, before the decision; upstream keeps plan + decision in one frame); Sims destroyed while sleeping are skipped at the loop top. Marker 1 -> 2.
+
+**Call context [verified in their source]:** the daily alarm is `Common.AlarmTask` -> `AlarmManager` callback -> `FunctionTask.Perform(OnTimer)`, so `OnTimer` -> `RunAlarms` -> `PerformAlarm` -> `StuckCheck.PrivatePerformAction` runs in its own task where yielding is allowed (our off-arm counters agree: `overwatch_yields` = `overwatch_checks` on that stack, §11.1); the menu action runs in its interaction. Elsewhere `Common.Sleep()` returns without sleeping (old one-frame behaviour).
+
+**Kept parts and why:** commit 1 (skip the name lookup: removes the cost, not only spreads it), commits 2/4 (inventory sleeps by time: one cleanup per frame still leaves Cleanup Inventory itself as one long frame on big towns), commit 3/5 settings (`Set Alarm Spacing` > 0 stays as an option for players who want the cleanups apart; the chain code is the loop commit 6 sleeps in). None is redundant.
+
+**ts3fixes stand-down:** `overwatchspread`/`overwatchchain` stand down for any marker (v1 already spreads the types). `overwatchstuck` now stands down (counts, no own yield) for marker >= 2 (`OverwatchSpreadCore.OurStuckYield`, `kStuckYieldVersion` = 2; version read at world load, log "..., stuck-check yields theirs"); selftest PASS. Not built here (worktree has no game DLLs).
+
+**PR #45 body (edit) and comment (posted by Rodney/coordinator):** one day run, noisy, numbers from our ts3fixes equivalent (`overwatch-loop4`, asi.0333, 10 firings per arm), not from a build of this branch: off max 294 ms; on max 69 ms, 0 iterations >= 100 ms; StuckCheck yields 1,167 = checks 1,167. Clean-night confirmation as a follow-up comment. Comment text:
+
+> Two more commits on top:
+>
+> - Nightly alarm: with Set Alarm Spacing at 0 (now the default) the cleanups run one per frame at the alarm hour instead of all in one frame; spacing above 0 keeps the chained alarms.
+> - Stuck Check: one route check per frame (sleep after the Sim's decision); `StaggeredCleanupVersion` = 2.
+>
+> In game (one day run on one machine, flagged noisy, so indicative only; measured with our mod's equivalent of these two commits on the released Overwatch, 10 alarm firings per arm): off max 294 ms, on max 69 ms with 0 frames >= 100 ms; Stuck Check yielded after 1,167 of 1,167 route checks. A clean-night confirmation will follow as another comment.
+>
+> How to test: build `NRaasOverwatch`, install it over the released package; load a populated world with Overwatch logging, Cleanup Inventory and Stuck Check on, NPCs idle for a sim-day; set Alarm Hour to the next hour and let time pass it. The old one-frame hitch at the alarm hour should be gone, and the Overwatch log should list the same cleanups and repairs/resets in the same order as master. Alarm Spacing 10 runs them 10 sim-minutes apart, notices still as one message.
+>
+> 🤖 Assisted with AI together with @rodneypantonial
+
+**Maintainer test without our tools:** as in the comment; with our tools: `nraas-upstream-v2`-style package from `tools/setup/build-nraas-upstream.ts <clone> <v3 ref>`, repro `bp-overwatch-ab-loop2` with `overwatchchain`/`overwatchspread` off (the marker makes them stand down anyway), pass = no Overwatch-led iteration >= 100 ms, `overwatch_checks` rising with `overwatch_yields` flat (ours stood down).
 
 ## 6. Other one-tick maintenance work
 

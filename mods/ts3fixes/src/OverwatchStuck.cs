@@ -48,6 +48,7 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 c[44]++;
                 if (!ShortcutOn("overwatchstuck")) return ok;
+                if (!OverwatchSpreadCore.OurStuckYield(sOwUpstreamVersion)) return ok; // Overwatch v2+ sleeps after each check itself
                 if (MayYield()) // not inside a native->managed call (RouteBackoff.cs MayYield)
                 {
                     c[45]++;

@@ -120,6 +120,9 @@ static class OverwatchSpreadTest
     {
         WorldScanSlices();
         OverwatchSpreadCore.Mode ours = OverwatchSpreadCore.Mode.Ours, theirs = OverwatchSpreadCore.Mode.Theirs, up = OverwatchSpreadCore.Mode.Upstream;
+        // overwatchstuck: our per-plan yield stands down only for an Overwatch that sleeps after each check (marker >= 2)
+        Check(OverwatchSpreadCore.OurStuckYield(0) && OverwatchSpreadCore.OurStuckYield(1) && OverwatchSpreadCore.OurStuckYield(-1), "no marker, v1, faked -> our stuck yield");
+        Check(!OverwatchSpreadCore.OurStuckYield(2) && !OverwatchSpreadCore.OurStuckYield(3), "marker v2+ -> theirs");
         // yield path: the marker (real or faked) wins over everything, also over a switch that is on
         Check(OverwatchSpreadCore.Decide(true, true, true, false) == up, "marker present, switch on -> upstream");
         Check(OverwatchSpreadCore.Decide(true, true, false, true) == up, "faked marker, switch on -> upstream");
