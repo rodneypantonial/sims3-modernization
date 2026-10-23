@@ -16,13 +16,15 @@ type Cfg = {
   door?: boolean; mgd?: boolean; trip?: boolean; d2?: boolean; tthrow?: boolean; wm?: boolean; wmTrip?: boolean; simWm?: boolean;
   cap?: boolean;
   h2x?: boolean;  // docs/177 §4: H2 IC window (locowin.cpp HxEnter / HxLeave) around the script ICs' plain [fp+4] writes
+  rcg?: boolean;  // docs/177 §7: [RouteAsync] RefcountGuard (rcguard.cpp): the query's +0x918 level kept until its caller returns
+  mutRcEarly?: boolean; mutRcNoDrop?: boolean;  // mutations: the level released at the query (today's order) / no RcDrop before a wait
   fixNr?: boolean; fixHb?: boolean; fixWm?: boolean; mutGate?: boolean; mutNoDrop?: boolean;
   mutNoCloseRecheck?: boolean; mutNoBackstop?: boolean;  // undo fix A (CE-1) / fix D (CE-4), both in the code since docs/154 §7
   expect: string;  // 'clean' or a regex the outcome (violation text / 'deadlock: ...') must match
   why: string;
 };
 interface Sim { pc: string; n: number; stk: string[]; ac: string[]; hand: number; hand2: number; hbOff: number; mid: number; cb: number; bor: number;
-  k: number; parked: number; took: number; lt: number; closed: number; }
+  k: number; parked: number; took: number; lt: number; closed: number; rc: number; }
 interface Wk { pc: string; j: number; ph: string; exp: number; n: number; p5b: string; tu: number; rp: number; door: number;
   mgd: number; after: string; }
 interface St { lo: number; lc: number; win: number; inN: number; lendBy: number; p5cJob: number; p5cOff: number; off: number;
@@ -42,7 +44,7 @@ const setJob = (st: St, i: number, c: string) => { st.jobs = st.jobs.slice(0, i)
 function init(c: Cfg): St {
   return { lo: 0, lc: 0, win: 0, inN: 0, lendBy: 0, p5cJob: 0, p5cOff: 0, off: 0, as: 0, g0Win: 0, g0In: 0, closing: 0, busy: 0,
     world: 1, jobs: 'FF', cut: [0, 0], ev: 0, inv: 0, wm: 0, rp: 0, snap: 0, writes: 0, hbJob: 0, wd: 0, viol: '',
-    s: { pc: 'top', n: 0, stk: [], ac: [], hand: 0, hand2: 0, hbOff: 0, mid: 0, cb: 0, bor: 0, k: -1, parked: 0, took: 0, lt: 0, closed: 0 },
+    s: { pc: 'top', n: 0, stk: [], ac: [], hand: 0, hand2: 0, hbOff: 0, mid: 0, cb: 0, bor: 0, k: -1, parked: 0, took: 0, lt: 0, closed: 0, rc: 0 },
     w: { pc: 'idle', j: -1, ph: 'idle', exp: 0, n: 0, p5b: 'c', tu: 0, rp: 0, door: 0, mgd: 0, after: '' },
     r: { pc: c.rp ? 'r0' : 'done', it: 2 }, m: { pc: c.main ? 'm0' : 'done' } };
 }
@@ -92,6 +94,11 @@ function relS(st: St) {
   if (st.s.bor) { st.s.bor--; return; }  // routegate.cpp:137 borrowed release
   if (st.lo !== SIM) { bad(st, 'sim released +0x918 it does not own'); return; }
   if (--st.lc === 0) st.lo = 0;
+}
+// rcguard.cpp RcDrop: every sim wait for the worker releases the levels the refcount guard keeps (the job may need the lock)
+function rcDrop(st: St, c: Cfg) {
+  if (!c.rcg || c.mutRcNoDrop) return;
+  for (; st.s.rc; st.s.rc--) relS(st);
 }
 function handBack(st: St, c: Cfg, field: 'hand' | 'hand2') {  // p5c.cpp:210 P5cHandBegin
   if (c.p5c && st.win && st.lo === SIM) {
@@ -194,12 +201,38 @@ function simSteps(st0: St, c: Cfg): Succ[] {
     // (goal validation, EditPath) happen while it reads live state (ph 'live'); TailUnlock's lent passes touch no footprint
     case 'icq': go('IC: entry (H2 IC window up)', st => { if (c.h2x) st.g0Win = 1; st.s.pc = 'iq1'; }); break;
     case 'iq1': go('IC: obstacle query acquire', st => acq(st.s, 'steer', 'iq2')); break;
-    case 'iq2': go('IC: query, release', st => { simWrite(st, 'cache'); relS(st); st.s.pc = 'iq3'; }); break;
-    case 'iq3': go('IC: plain [fp+4] add/sub (no lock)', st => {
+    case 'iq2': go(c.rcg && !c.mutRcEarly ? 'IC: query, release kept (RcRel)' : 'IC: query, release', st => {
+      simWrite(st, 'cache');
+      if (c.rcg && !c.mutRcEarly) st.s.rc++; else relS(st);
+      st.s.pc = c.simWm ? 'iq2w' : 'iq3';
+    }); break;
+    case 'iq2w': if (st0.wm === 0) go('IC: caller needs WM+0x228 (lot lookup)', st => { st.wm = SIM; st.s.pc = 'iq2x'; }); break;
+    case 'iq2x': go('IC: WM+0x228 released', st => { st.wm = 0; st.s.pc = 'iq3'; }); break;
+    case 'iq3': go(st0.s.rc ? 'IC: plain [fp+4] add/sub (+0x918 kept)' : 'IC: plain [fp+4] add/sub (no lock)', st => {
       if (st.as && st.w.ph === 'live') bad(st, 'sim plain [fp+4] refcount write beside a job body (refcount race)');
       st.s.pc = 'iq4';
     }); break;
-    case 'iq4': go('IC: return (window down)', st => { if (c.h2x) st.g0Win = 0; ret(st.s); }); break;
+    case 'iq4': go('IC: return (kept levels released, window down)', st => {
+      for (; st.s.rc; st.s.rc--) relS(st);
+      if (c.h2x) st.g0Win = 0;
+      ret(st.s);
+    }); break;
+    // --- a caller that waits for a job between its query and its return (an event or callback reaching IcCollect) ---
+    case 'icw': go('ICW: obstacle query acquire', st => acq(st.s, 'steer', 'iw2')); break;
+    case 'iw2': go(c.rcg && !c.mutRcEarly ? 'ICW: query, release kept' : 'ICW: query, release', st => {
+      simWrite(st, 'cache');
+      if (c.rcg && !c.mutRcEarly) st.s.rc++; else relS(st);
+      st.s.pc = 'iw3';
+    }); break;
+    case 'iw3': go('ICW: plain [fp+4] add/sub', st => {
+      if (st.as && st.w.ph === 'live') bad(st, 'sim plain [fp+4] refcount write beside a job body (refcount race)');
+      st.s.pc = 'iw4';
+    }); break;
+    case 'iw4':
+      go('ICW: no wait', st => { st.s.pc = 'iw5'; });
+      for (let k = 0; k < 2; k++) if (st0.jobs[k] !== 'F') go('ICW: collect j' + k + ' inside the caller', st => { st.s.k = k; call(st.s, 'co0', 'iw5'); });
+      break;
+    case 'iw5': go('ICW: return (kept levels released)', st => { for (; st.s.rc; st.s.rc--) relS(st); ret(st.s); }); break;
     case 'pass':  // locowin.cpp:36-62
       go('pass: g_g0Win = 1', st => { if (c.h2) st.g0Win = 1; st.s.pc = 'p1'; });
       break;
@@ -217,10 +250,10 @@ function simSteps(st0: St, c: Cfg): Succ[] {
     case 'rtw':
       if (!st0.as || (st0.lo === SIM && !(st0.win && st0.lendBy))) go('RtWaitJob: no job / real owner', st => ret(st.s));
       else if (s.cb) go('RtWaitJob: inside a callback (no wait)', st => ret(st.s));
-      else go('RtWaitJob: WaitAsyncDone', st => { st.s.pc = 'wa0'; });
+      else go('RtWaitJob: RcDrop, WaitAsyncDone', st => { rcDrop(st, c); st.s.pc = 'wa0'; });
       break;
     // --- WaitAsyncDone ts3native.cpp:2424 ---
-    case 'wa0': go('WaitAsyncDone: P5cHandBegin', st => { handBack(st, c, 'hand'); st.s.pc = 'wa1'; }); break;
+    case 'wa0': go('WaitAsyncDone: RcDrop, P5cHandBegin', st => { rcDrop(st, c); handBack(st, c, 'hand'); st.s.pc = 'wa1'; }); break;
     case 'wa1':
       if (!st0.as) go('WaitAsyncDone: no job running', st => { st.s.pc = 'wa2'; });
       else if (st0.inv === 1 && !s.cb) go('WaitAsyncDone: serve managed call', st => call(st.s, 'cb0', 'wa1'));
@@ -230,8 +263,9 @@ function simSteps(st0: St, c: Cfg): Succ[] {
       else go('WaitAsyncDone: return', st => { if (st.s.hbOff) { st.off--; st.s.hbOff = 0; } ret(st.s); });
       break;
     // --- WaitJobDone ts3native.cpp:2440 ---
-    case 'wj0': go('WaitJobDone: G0wDrop, P5cHandBegin', st => {
+    case 'wj0': go('WaitJobDone: G0wDrop, RcDrop, P5cHandBegin', st => {
       if (st.g0Win && st.g0In && !c.mutNoDrop) st.g0Win = 0;  // locowin.cpp:29 G0wDrop
+      rcDrop(st, c);
       handBack(st, c, 'hand'); st.s.pc = 'wj1';
     }); break;
     case 'wj1':
@@ -239,7 +273,7 @@ function simSteps(st0: St, c: Cfg): Succ[] {
       else if (st0.inv === 1 && !s.cb) go('WaitJobDone: serve managed call', st => call(st.s, 'cb0', 'wj1'));
       break;
     // --- P5cNrEnter p5c.cpp:233 / P4NrEnter p4.cpp:325 ---
-    case 'n0': go('P5cNrEnter: hand back if lent', st => { if (st.snap) handBack(st, c, 'hand2'); st.s.pc = 'n1'; }); break;
+    case 'n0': go('P5cNrEnter: hand back if lent', st => { if (st.snap) { rcDrop(st, c); handBack(st, c, 'hand2'); } st.s.pc = 'n1'; }); break;
     case 'n1':
       if (!st0.snap) go('P4NrEnter: no clone run', st => { st.s.pc = 'n2'; });
       else if (c.fixNr && st0.inv === 1 && !s.cb) go('P4NrEnter: serve managed call (FIX)', st => call(st.s, 'cb0', 'n1'));
@@ -542,6 +576,16 @@ const CFGS: Cfg[] = [
   { name: 'h2-h2x', ops: ['start', 'collect', 'pass', 'icq'], passOps: ['steer', 'collect'], K: 4, h2: true, h2x: true, expect: 'clean', why: 'H2 pass window and the IC window together' },
   { name: 'h2x-tu', ops: ['start', 'collect', 'icq'], K: 3, h2x: true, tu: true, expect: 'refcount race', why: 'OPEN (docs/177 §6): a job already running lends +0x918 to the IC\'s query (TailUnlock passes 16-19), retakes it and goes on to its live tail (EditPath [fp+4] writes) while the IC does its plain writes; the window only stops new starts' },
   { name: 'h2x-watchdog', ops: ['start', 'icq'], K: 2, h2x: true, h2wd: true, expect: 'refcount race', why: 'the 250 ms watchdog lets a held start go inside the window: the window must stay short (an IC is microseconds)' },
+  // docs/177 §7: [RouteAsync] RefcountGuard (rcguard.cpp): the sim keeps the query's +0x918 level until the caller returns
+  { name: 'rc-guard', ops: ['start', 'collect', 'icq'], K: 4, rcg: true, expect: 'clean', why: "guard alone (no H2 / H2Ic): the caller's writes run under +0x918, a job cannot be in its body" },
+  { name: 'rc-guard-tu', ops: ['start', 'collect', 'icq'], K: 3, rcg: true, tu: true, expect: 'clean', why: 'closes h2x-tu: a lend to the query is kept until the caller returns, the job retakes after the writes' },
+  { name: 'rc-guard-all', ops: ['start', 'collect', 'pass', 'icq'], passOps: ['icq', 'collect'], K: 3, rcg: true, h2: true, h2x: true, tu: true, expect: 'clean', why: 'with H2, H2Ic and TailUnlock (the measurement set)' },
+  { name: 'rc-guard-watchdog', ops: ['start', 'icq'], K: 2, rcg: true, h2x: true, h2wd: true, expect: 'clean', why: 'a start the watchdog lets go inside the IC window still waits for the kept level' },
+  { name: 'rc-guard-p5b', ops: ['start', 'collect', 'icq'], K: 3, rcg: true, p5b: true, door: true, expect: 'clean', why: 'P5b lends to the query; the door-ask retake waits for the caller' },
+  { name: 'rc-guard-wm', ops: ['start', 'icq'], K: 2, rcg: true, tu: true, wm: true, simWm: true, wmTrip: true, fixWm: true, expect: 'clean', why: 'the caller needs WM+0x228 while it keeps the lent lock; the FIX E retake order holds' },
+  { name: 'rc-guard-wait', ops: ['start', 'collect', 'icw'], K: 3, rcg: true, tu: true, expect: 'clean', why: 'a caller that collects a job before it returns: RcDrop releases the kept level before WaitJobDone / WaitAsyncDone' },
+  { name: 'mut-rc-early', ops: ['start', 'collect', 'icq'], K: 3, rcg: true, tu: true, mutRcEarly: true, expect: 'refcount race', why: "MUTATION: the level released at the query (today's order): the race is back" },
+  { name: 'mut-rc-nodrop', ops: ['start', 'collect', 'icw'], K: 3, rcg: true, mutRcNoDrop: true, expect: 'deadlock', why: 'MUTATION: no RcDrop before the sim waits: the kept level blocks the job the caller waits for' },
 ];
 
 function main() {

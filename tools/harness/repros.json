@@ -14457,6 +14457,175 @@
     ]
   },
   {
+    "id": "ip-refcount-ring-loop",
+    "bug": "docs/177 §4 / §7: after the obstacle query 0x82EDB0 or the goal footprint gather 0x82F0B0 releases +0x918, its 12 callers (RouteFollow_A / _B, Locomotion_ObstacleCheck, EditPath, GoalPoint_Validate, Route_GoalStep, the obstruction ICs) bump and drop footprint refcounts [fp+4] with plain read-modify-writes on the sim thread while a job that starts in that gap (or gets a TailUnlock / P5b lend back) writes the same counts: a lost +1 frees a footprint still in use, a lost -1 leaks it (rare, no crash on record)",
+    "fix": "ts3native [RouteAsync] RefcountGuard (rcguard.cpp): on the sim thread the query keeps its +0x918 level until its caller returns (native switch refcountguard, flipped per firing)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. Same firing as ip-goal-ring-loop (20 spawned Sims and the household Go Here to the farthest community lot, 6 radius plans to the home lot while the crowd walks: steering, obstruction ICs, sync goal validation, async jobs), only the refcount guard flipped. Off arms (Mode 0): rcWould rises, rcDeferred flat; on arms: rcDeferred, rcFrames, rcLeaves rise, rcBusyAtOpen > 0 when jobs ran. 10 firings per arm ABBA.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines (g0wWatchdog 0), rcPass_4 0, rcDropped_1 0; on arms: rcDeferred > 0 and rcLeaves = rcFrames; off arms: rcWould rises, rcDeferred flat",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "refcountguard": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: 20+ Go Here plans (async jobs)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 1
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 1 m"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 2
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 2 m"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 3
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 3 m"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": false,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 15,
+          "note": "fire: crowd walks (obstruction ICs, jobs)",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 5,
+          "maxS": 25
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 1
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 1 m (crowd moved)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 2
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 2 m (crowd moved)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 3
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 3 m (crowd moved)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10,
+        "minFirings": 10
+      },
+      "maxMinutes": 45
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "refcountguard": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
     "id": "pet-toddler-crash",
     "bug": "story-smoke 2026-10-23 BP (chain148, asi.0332): ACCESS_VIOLATION reading 0x30 at 0x575651 (EA SetBodyShape render message 0x7334B554 handler 0x950DD0 without its null check) 2 s after make_sim {species: Dog} with the old default age Toddler (docs/171 §14, ledger §293)",
     "fix": "ts3agent make_sim: pets only Child/Adult/Elder (default Adult); templates name the age",

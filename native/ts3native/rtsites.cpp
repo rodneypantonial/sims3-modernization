@@ -78,6 +78,7 @@ static bool RtWaitJob(volatile LONG* us, DWORD key) {
     if (g_async.state != A_RUNNING || !g_async.lock || RgIsWorker(tid) || (ts3native_counters.rgOwnerTid == (LONG)tid && !P5cLent(tid)))
         return true;
     if (tid == g_async.owner && g_inInvoke) return false;
+    RcDrop();  // docs/177 §7: a lent lock kept by the refcount guard goes back before the wait
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     const bool fb = g_jobFb != 0;  // docs/134 §11: the job waited for is a foreign one (A_RUNNING checked above)

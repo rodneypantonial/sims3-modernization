@@ -1473,6 +1473,12 @@ rpc.exports = {
       if (c.readS32() >= 103) f.push('fbjdMode', 'fbjdReady', ...n('fbjdSkip', 2), ...n('fbjdCapped', 3), 'fbjdLateUs', 'fbjdLateMaxUs',
         ...n('fbjdLong', 2), 'fbjdLines', 'owReady', 'owWaits', 'owWaitUs', 'owWaitMaxUs', ...n('owWaitHist', 6), 'owLines', 'gsReady',
         ...n('gsN', 8), ...n('gsUs', 8), ...n('gsMaxUs', 8), 'gsSteps', 'gsLong');
+      // v104 (docs/177 §7): [RouteAsync] RefcountGuard at +0x44D4 (rcByFn_<i>: 0 RouteObstructionAtPoint, 1 IsPointObstructedBySim,
+      // 2 IsOkToIdle, 3 0x755EA0, 4 GoalPoint_Validate, 5 Route_GoalStep, 6 0x8243E0, 7 0x830340, 8 RouteFollow_A, 9 RouteFollow_B,
+      // 10 RouteFollow_EditPath, 11 Locomotion_ObstacleCheck; rcPass_<i>: 0 no hits, 1 caller not listed, 2 serving a callback,
+      // 3 frame stack full, 4 frame check; rcDropped_<i>: 0 before a sim wait, 1 unwound frame)
+      if (c.readS32() >= 104) f.push('rcMode', 'rcReady', 'rcDeferred', ...n('rcByFn', 12), ...n('rcPass', 5), 'rcOffSim', 'rcFrames',
+        'rcLeaves', ...n('rcDropped', 2), 'rcHoldUs', 'rcHoldMaxUs', 'rcBusyAtOpen', 'rcWould');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
