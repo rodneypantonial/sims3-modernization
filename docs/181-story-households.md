@@ -120,6 +120,15 @@ household (25 min lost).
 - **Fail fast:** with `household` not `save`, any failure throws `household creation failed: <reason>`; `loadStory` rethrows it
   and `profile-world.ts` prints `FAIL:` and exits 1 (the queue stops the job). `generated`: a `funds:` refusal first tries the
   next smaller household file; a named household fails.
+- **Bad products (chain156, 2026-10-23):** full-house failed in `make_household` itself: classifying the Kids > Misc
+  products created the Generations stroller (`319E4F1D:38000000:98A509`, `StrollerCheap`, in Buy mode's list) and the game
+  returned no object (guid 0 = `ObjectManagerFailure`: made, refused by the object manager, destroyed; cause open), which threw
+  out of `Essentials()`. Now: products come only from `Catalog()` (Buy mode's own `GetObjectProductListFiltered` list,
+  `ShowInCatalog`, a buy category: CC only when Buy mode shows it); each create is caught and skipped (first 3 failures go into
+  a `no <kind> in the catalog` refusal); up to 3 products per kind, cheapest first, and each `buy` row carries `alternates`;
+  `createHousehold` buys with `buy_object {product, on_lot, kind}` (the created object must classify as that kind) and on any
+  failure tries the next alternate, logging `bought[].failed`; the household fails only when no product of a kind can be
+  bought. An incomplete essentials set is rebuilt at the next `make_household`. Ledger §306.
 - Shortcut: essentials are placed at free spots from the lot centre, not by room (a fridge may stand outside the kitchen);
   upgrade when a story needs room-correct placement. Open: live check (I-181-6).
 
