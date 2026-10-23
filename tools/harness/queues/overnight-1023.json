@@ -1,5 +1,5 @@
 {
-  "note": "Overnight Fri->Sat 2026-10-23/24 (v0.1.5 release plan, Tue 10-27): ONE clean-machine queue, 25 jobs, timeout sum 736 min (12.3 h); expected wall time ~8 h (10-min profile jobs take ~12 min, loop jobs stop at their firing count). START (Rodney, 18:00 PHT, from the main checkout after merging this branch): set TS3_NIGHT=1 so a failed job does not stop the queue, then node tools/harness/queue.ts tools/harness/queues/overnight-1023.json (PowerShell: $env:TS3_NIGHT=1; node tools/harness/queue.ts tools/harness/queues/overnight-1023.json). Expected end ~02:00-03:00 PHT; worst case (every job at its timeout) ~06:30 PHT, before the 08:00 PHT end of the quiet window. NOTHING ELSE may run while it goes: no agents, no builds, no other queue, no use of the PC (timing runs; machine-load line must stay < 10% other CPU). Resume after a stop: same command with --from <job id>. Order: (1) clean-night-1023 (Overwatch v2 confirm, lock-taker A/B; moved to asi.0338), (2) clean-night-1024 (T1, refcount guard, D1+H2Ic), (3) DoorMemo verify + 4 A/B jobs on 0338, (4) provisional v0.1.5 bundle A/B BP/IP/SV both orders, natural play, (5) README vanilla vs v0.1.4 vs candidate, 1 load per side per world. Read each job with the reader named in its note (hitch-ab.ts --scenario for loop jobs, hitch-ab.ts pair means for --ab jobs, release-vs-baseline-report.ts for part 5).",
+  "note": "Overnight Fri->Sat 2026-10-23/24 (v0.1.5 release plan, Tue 10-27): ONE clean-machine queue, 25 jobs, timeout sum 736 min (12.3 h); expected wall time ~8 h (10-min profile jobs take ~12 min, loop jobs stop at their firing count). START (Rodney, 18:00 PHT, from the main checkout after merging this branch): set TS3_NIGHT=1 so a failed job does not stop the queue, then node tools/harness/queue.ts tools/harness/queues/overnight-1023.json (PowerShell: $env:TS3_NIGHT=1; node tools/harness/queue.ts tools/harness/queues/overnight-1023.json). Expected end ~02:00-03:00 PHT; worst case (every job at its timeout) ~06:30 PHT, before the 08:00 PHT end of the quiet window. NOTHING ELSE may run while it goes: no agents, no builds, no other queue, no use of the PC (timing runs; machine-load line must stay < 10% other CPU). Resume after a stop: same command with --from <job id>. Order: (1) clean-night-1023 (Overwatch v2 confirm, lock-taker A/B; moved to asi.0338), (2) clean-night-1024 (T1, refcount guard, D1+H2Ic), (3) DoorMemo verify + 4 A/B jobs on 0338, (4) provisional v0.1.5 bundle A/B BP/IP/SV both orders, natural play, (5) README vanilla vs v0.1.4 vs candidate, 1 load per side per world. Read each job with the reader named in its note (hitch-ab.ts --scenario for loop jobs, hitch-ab.ts pair means for --ab jobs, release-vs-baseline-report.ts for part 5). Last two jobs (added 2026-10-23 evening): P5 step 5 redirect check on asi.0341.",
   "jobs": [
     {
       "id": "bp-overwatch-ab-loop4-clean",
@@ -1245,6 +1245,122 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 22
+    },
+    {
+      "id": "bp-p5c-recs-verify-redirect-0341",
+      "note": "P5 step 5 lot-table redirect check (Fable branch e96a4aea, ts3native 0.36.35, counters v106): expect ulLockTrip 0 and no RpUlGate line in the log; mismatches back to the P5c baseline. Correctness, not timing. Job 2 + FreeLock=1: every plain sim +0x918 acquire is admitted in the window, destroys park one reference (with DestroyPark=1 also outside windows), a recorded write after the cut makes the record time skew (M5, stale true) instead of a refusal. PASS: job 2's, plus p5cJobs > 0, p5cAcq > 0, p5cParked = p5cFlushed + parked still pending at the end (<= p5cPendMax), p5cStale_0 + p5cStale_1 counted (> 0 expected on BP), 'P5c T-G1 / hand-over' 0 / 0, p5cFlushRefused allowed, no 'FreeLock off' or 'P5c: thread' line. steerSimTreeWrite / steerSimCacheWrite rise here by design (the sim writes under the lent lock while A_RUNNING).",
+      "asi": "game-copy/ts3native.asi.0341",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 106,
+      "ini": {
+        "RouteAsync.Enabled": 1,
+        "RouteAsync.Mode": 1,
+        "RouteAsync.Kinds": 4,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteGate.Enabled": 1,
+        "RouteGate.Sites": 1,
+        "RouteGate.Enforce": 1,
+        "Discourage.Enabled": 1,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "SlotEnabledRO.Enabled": 1,
+        "AvoidRO.Enabled": 1,
+        "UnseenThrottle.Enabled": 1,
+        "LocoWindow.Enabled": 1,
+        "LocoWindow.Mode": 1,
+        "OptsInit.Enabled": 1,
+        "HitchAttr.Enabled": 1,
+        "RouteSnap.Count": 1,
+        "RouteSnap.Enabled": 1,
+        "RouteSnap.Mode": 2,
+        "RouteSnap.Kinds": 8,
+        "RouteSnap.Lots": "replay",
+        "RouteSnap.AuditEvery": 4,
+        "RouteSnap.ReplayAuditEvery": 4,
+        "RouteSnap.Prebuild": 1,
+        "RouteSnap.ShadowWorld": "BP",
+        "RouteSnap.LazyKeep": 1,
+        "RouteSnap.ReplaySigMs": 250,
+        "RouteSnap.LotsUnlocked": 1,
+        "RouteSnap.InsFreeInPlace": 1,
+        "RouteSnap.VerifyEvery": 1,
+        "RouteSnap.VerifyLend": 1,
+        "RouteSnap.ReleaseLock": 1,
+        "RouteSnap.ReleaseGates": 1,
+        "RouteSnap.FreeLock": 1,
+        "RouteSnap.RecsUnlocked": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 5,
+          "seed": 12345
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    },
+    {
+      "id": "ip-p5c-recs-verify-redirect-0341",
+      "note": "P5 step 5 lot-table redirect check (Fable branch e96a4aea, ts3native 0.36.35, counters v106): expect ulLockTrip 0 and no RpUlGate line in the log; mismatches back to the P5c baseline. Correctness, not timing. Job 2 + FreeLock=1: every plain sim +0x918 acquire is admitted in the window, destroys park one reference (with DestroyPark=1 also outside windows), a recorded write after the cut makes the record time skew (M5, stale true) instead of a refusal. PASS: job 2's, plus p5cJobs > 0, p5cAcq > 0, p5cParked = p5cFlushed + parked still pending at the end (<= p5cPendMax), p5cStale_0 + p5cStale_1 counted (> 0 expected on BP), 'P5c T-G1 / hand-over' 0 / 0, p5cFlushRefused allowed, no 'FreeLock off' or 'P5c: thread' line. steerSimTreeWrite / steerSimCacheWrite rise here by design (the sim writes under the lent lock while A_RUNNING).",
+      "asi": "game-copy/ts3native.asi.0341",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 106,
+      "ini": {
+        "RouteAsync.Enabled": 1,
+        "RouteAsync.Mode": 1,
+        "RouteAsync.Kinds": 4,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteGate.Enabled": 1,
+        "RouteGate.Sites": 1,
+        "RouteGate.Enforce": 1,
+        "Discourage.Enabled": 1,
+        "Discourage.DeferFootprint": 1,
+        "Discourage.DestroyPark": 1,
+        "SlotEnabledRO.Enabled": 1,
+        "AvoidRO.Enabled": 1,
+        "UnseenThrottle.Enabled": 1,
+        "LocoWindow.Enabled": 1,
+        "LocoWindow.Mode": 1,
+        "OptsInit.Enabled": 1,
+        "HitchAttr.Enabled": 1,
+        "RouteSnap.Count": 1,
+        "RouteSnap.Enabled": 1,
+        "RouteSnap.Mode": 2,
+        "RouteSnap.Kinds": 8,
+        "RouteSnap.Lots": "replay",
+        "RouteSnap.AuditEvery": 4,
+        "RouteSnap.ReplayAuditEvery": 4,
+        "RouteSnap.Prebuild": 1,
+        "RouteSnap.ShadowWorld": "BP",
+        "RouteSnap.LazyKeep": 1,
+        "RouteSnap.ReplaySigMs": 250,
+        "RouteSnap.LotsUnlocked": 1,
+        "RouteSnap.InsFreeInPlace": 1,
+        "RouteSnap.VerifyEvery": 1,
+        "RouteSnap.VerifyLend": 1,
+        "RouteSnap.ReleaseLock": 1,
+        "RouteSnap.ReleaseGates": 1,
+        "RouteSnap.FreeLock": 1,
+        "RouteSnap.RecsUnlocked": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 5,
+          "seed": 12345
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
     }
   ]
 }
