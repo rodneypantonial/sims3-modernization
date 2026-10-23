@@ -1479,6 +1479,8 @@ rpc.exports = {
       // 3 frame stack full, 4 frame check; rcDropped_<i>: 0 before a sim wait, 1 unwound frame)
       if (c.readS32() >= 104) f.push('rcMode', 'rcReady', 'rcDeferred', ...n('rcByFn', 12), ...n('rcPass', 5), 'rcOffSim', 'rcFrames',
         'rcLeaves', ...n('rcDropped', 2), 'rcHoldUs', 'rcHoldMaxUs', 'rcBusyAtOpen', 'rcWould');
+      // v105 (docs/182): [RouteSnap] RecsUnlocked at +0x4548 (replay consumer rounds outside +0x918)
+      if (c.readS32() >= 105) f.push('ulMode', 'ulRounds', 'ulRecs', 'ulUs', 'ulMaxUs', 'ulOpBusy', 'ulLockTrip', 'ulFaults');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

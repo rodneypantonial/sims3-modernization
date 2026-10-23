@@ -15,6 +15,9 @@ type Cfg = {
   p5b?: boolean; p5c?: boolean; tu?: boolean; h2?: boolean; h2wd?: boolean; rp?: boolean; main?: boolean;
   door?: boolean; mgd?: boolean; trip?: boolean; d2?: boolean; tthrow?: boolean; wm?: boolean; wmTrip?: boolean; simWm?: boolean;
   cap?: boolean;
+  rpu?: boolean;  // docs/182: [RouteSnap] RecsUnlocked: the consumer applies records holding g_rpUse + the pool set, not +0x918
+  rpuTrip?: boolean;  // ... and reaches a +0x918 acquire inside the round (ulLockTrip; expected never)
+  mutRpuNoUse?: boolean;  // mutation: the unlocked round without g_rpUse and the pool set (each alone excludes a clone run)
   h2x?: boolean;  // docs/177 §4: H2 IC window (locowin.cpp HxEnter / HxLeave) around the script ICs' plain [fp+4] writes
   rcg?: boolean;  // docs/177 §7: [RouteAsync] RefcountGuard (rcguard.cpp): the query's +0x918 level kept until its caller returns
   mutRcEarly?: boolean; mutRcNoDrop?: boolean;  // mutations: the level released at the query (today's order) / no RcDrop before a wait
@@ -29,7 +32,7 @@ interface Wk { pc: string; j: number; ph: string; exp: number; n: number; p5b: s
   mgd: number; after: string; }
 interface St { lo: number; lc: number; win: number; inN: number; lendBy: number; p5cJob: number; p5cOff: number; off: number;
   as: number; g0Win: number; g0In: number; closing: number; busy: number; world: number; jobs: string; cut: number[];
-  ev: number; inv: number; wm: number; rp: number; snap: number; writes: number; hbJob: number; wd: number; viol: string;
+  ev: number; inv: number; wm: number; rp: number; op: number; snap: number; writes: number; hbJob: number; wd: number; viol: string;
   s: Sim; w: Wk; r: { pc: string; it: number }; m: { pc: string }; }
 type Succ = { st: St; lbl: string };
 
@@ -43,7 +46,7 @@ const setJob = (st: St, i: number, c: string) => { st.jobs = st.jobs.slice(0, i)
 
 function init(c: Cfg): St {
   return { lo: 0, lc: 0, win: 0, inN: 0, lendBy: 0, p5cJob: 0, p5cOff: 0, off: 0, as: 0, g0Win: 0, g0In: 0, closing: 0, busy: 0,
-    world: 1, jobs: 'FF', cut: [0, 0], ev: 0, inv: 0, wm: 0, rp: 0, snap: 0, writes: 0, hbJob: 0, wd: 0, viol: '',
+    world: 1, jobs: 'FF', cut: [0, 0], ev: 0, inv: 0, wm: 0, rp: 0, op: 0, snap: 0, writes: 0, hbJob: 0, wd: 0, viol: '',
     s: { pc: 'top', n: 0, stk: [], ac: [], hand: 0, hand2: 0, hbOff: 0, mid: 0, cb: 0, bor: 0, k: -1, parked: 0, took: 0, lt: 0, closed: 0, rc: 0 },
     w: { pc: 'idle', j: -1, ph: 'idle', exp: 0, n: 0, p5b: 'c', tu: 0, rp: 0, door: 0, mgd: 0, after: '' },
     r: { pc: c.rp ? 'r0' : 'done', it: 2 }, m: { pc: c.main ? 'm0' : 'done' } };
@@ -139,6 +142,14 @@ function simSteps(st0: St, c: Cfg): Succ[] {
     case 'st1w': if (st0.wm === 0) go('steer: WM+0x228 taken', st => { st.wm = SIM; st.s.pc = 'st1x'; }); break;
     case 'st1x': go('steer: rebuild, WM released, query', st => { st.wm = 0; simWrite(st, 'cache'); st.s.pc = 'st2'; }); break;
     case 'st2': go('steer: release', st => { relS(st); ret(st.s); }); break;
+    // --- replay cut (replay.cpp RpCut / RpEpoch: sim under +0x918; a rebase or epoch build needs the pool set, by try only) ---
+    case 'cut': go('cut: acquire +0x918', st => acq(st.s, 'free', 'cu1')); break;
+    case 'cu1':
+      if (st0.op === 0) go('cut: pool set taken, rebase built', st => { st.op = SIM; simWrite(st, 'live'); st.s.pc = 'cu2'; });
+      else go('cut: pool set busy, rebase deferred', st => { st.s.pc = 'cu3'; });
+      break;
+    case 'cu2': go('cut: pool set released', st => { st.op = 0; st.s.pc = 'cu3'; }); break;
+    case 'cu3': go('cut: release', st => { relS(st); ret(st.s); }); break;
     case 'writer': go('writer: acquire +0x918', st => acq(st.s, 'free', 'wr1')); break;
     case 'wr1': go('writer: first half written', st => { simWrite(st, 'live'); st.s.mid = 1; st.s.pc = 'wr2'; }); break;
     case 'wr2':
@@ -366,7 +377,7 @@ function wrkSteps(st0: St, c: Cfg): Succ[] {
     case 'b0':
       if (!c.rp) go('clone acquire', st => { st.w.pc = 'b1'; });
       else {
-        if (st0.rp === 0) go('PcAcquire takes g_rpUse', st => { st.rp = WRK; st.w.rp = 1; st.w.pc = 'b1'; });
+        if (st0.rp === 0 && (!c.rpu || st0.op === 0)) go('PcAcquire takes g_rpUse (and the pool set)', st => { st.rp = WRK; if (c.rpu) st.op = WRK; st.w.rp = 1; st.w.pc = 'b1'; });
         else go('PcAcquire: g_rpUse busy until deadline (mat)', st => { st.w.pc = 'l3'; });
       }
       break;
@@ -407,7 +418,7 @@ function wrkSteps(st0: St, c: Cfg): Succ[] {
     case 'b5':
       go('P5cStale / answer', st => {
         st.p5cJob = 0; st.snap = 0; st.w.p5b = 'c';
-        if (st.w.rp) { st.rp = 0; st.w.rp = 0; }
+        if (st.w.rp) { st.rp = 0; if (c.rpu) st.op = 0; st.w.rp = 0; }
         const stale = st.writes !== st.cut[w.j] || w.mgd;
         if (c.fixHb && st.hbJob) { st.w.ph = 'priv'; st.w.pc = 'l5'; return; }  // FIX: a hand-back fails the job (no live read)
         st.w.ph = 'live'; st.w.pc = stale ? 'l3' : 'l4';
@@ -472,8 +483,32 @@ function rpSteps(st0: St, c: Cfg): Succ[] {
     case 'done': break;
     case 'r0':
       if (!st0.r.it) go('done', st => { st.r.pc = 'done'; });
-      else if (st0.rp === 0) go('g_rpUse exclusive', st => { st.rp = RPC; st.r.it--; st.r.pc = 'r1'; });
+      else if (c.rpu && c.mutRpuNoUse) go('MUTATION: unlocked round without g_rpUse and the pool set', st => { st.r.it--; st.r.pc = 'u2'; });
+      else if (st0.rp === 0) go('g_rpUse exclusive', st => { st.rp = RPC; st.r.it--; st.r.pc = c.rpu ? 'u1' : 'r1'; });
       break;
+    // --- RecsUnlocked round (replay.cpp RpRecsUnlocked): the pool set by try, records applied without +0x918 ---
+    case 'u1':
+      if (st0.op === 0) go('RpOpTry ok', st => { st.op = RPC; st.r.pc = 'u2'; });
+      else go('pool set busy: release g_rpUse, retry', st => { if (st.rp === RPC) st.rp = 0; st.r.pc = 'r0'; st.r.it++; });
+      break;
+    case 'u2':
+      go('apply INS/REM/NOQ/STALE/SYNC (clone only)', st => {
+        if (st.w.ph === 'clone' || st.w.rp) bad(st, 'replay consumer writes the clone during a clone run');
+        st.r.pc = c.rpuTrip ? 't0' : 'u3';
+      });
+      break;
+    case 't0':  // a +0x918 acquire inside the round (game code): the game's Lock_Acquire through P5bLock, holding g_rpUse + op
+      if (!lendOn(c)) { if (canTake(st0, RPC)) go('trip: Lock_Acquire', st => { take(st, RPC, c); st.r.pc = 't3'; }); }
+      else go('trip: P5bLock g_p5bIn++', st => { st.inN++; st.r.pc = 't1'; });
+      break;
+    case 't1':
+      if (st0.win) go('trip: window open, g_p5bIn--, wait', st => { st.inN--; st.r.pc = 'tw'; });
+      else go('trip: no window, blocking', st => { st.r.pc = 't2'; });
+      break;
+    case 'tw': if (!st0.win) go('trip: window closed', st => { st.r.pc = 't0'; }); break;
+    case 't2': if (canTake(st0, RPC)) go('trip: got +0x918, g_p5bIn--', st => { take(st, RPC, c); st.inN--; st.r.pc = 't3'; }); break;
+    case 't3': go('trip: release +0x918', st => { st.lc--; if (!st.lc) st.lo = 0; st.r.pc = 'u3'; }); break;
+    case 'u3': go('round done: pool set and g_rpUse released', st => { if (st.op === RPC) st.op = 0; if (st.rp === RPC) st.rp = 0; st.r.pc = 'r0'; }); break;
     case 'r1':
       go('try +0x918', st => {
         if ((!lendOn(c) || !st.win) && canTake(st, RPC)) { take(st, RPC, c); st.r.pc = 'r2'; } else { st.rp = 0; st.r.pc = 'r0'; }
@@ -511,7 +546,7 @@ type Result = { name: string; states: number; outcome: string; trace: string[] }
 function terminalCheck(st: St): string {
   if (/R/.test(st.jobs)) return 'job left RUNNING';
   if (/Q/.test(st.jobs) && st.w.pc === 'idle' && !st.ev) return 'lost job: QUEUED with the worker asleep (no g_asyncReady)';
-  if (st.lo || st.win || st.inN || st.off || st.p5cJob || st.wm || st.rp || st.lendBy) return `terminal state not clean (lo ${st.lo} win ${st.win} inN ${st.inN} off ${st.off} p5cJob ${st.p5cJob} wm ${st.wm} rp ${st.rp})`;
+  if (st.lo || st.win || st.inN || st.off || st.p5cJob || st.wm || st.rp || st.op || st.lendBy) return `terminal state not clean (lo ${st.lo} win ${st.win} inN ${st.inN} off ${st.off} p5cJob ${st.p5cJob} wm ${st.wm} rp ${st.rp})`;
   return '';
 }
 function explore(c: Cfg, limit = 3_000_000): Result {
@@ -564,6 +599,12 @@ const CFGS: Cfg[] = [
   { name: 'tu-wm-trip', ops: ['start', 'steer'], K: 2, tu: true, wm: true, wmTrip: true, simWm: true, expect: 'deadlock', why: 'tripwire retake inside a WM+0x228 scope while the sim\'s admitted steering waits for WM+0x228 (inverted order)' },
   { name: 'tu-wm-trip-fixed', ops: ['start', 'steer'], K: 2, tu: true, wm: true, wmTrip: true, simWm: true, fixWm: true, expect: 'clean', why: 'FIX E: with the lot index dirty the worker takes the hold back before WM+0x228' },
   { name: 'p5b-wm-trip', ops: ['start', 'steer'], K: 2, p5b: true, wm: true, wmTrip: true, simWm: true, expect: 'deadlock', why: 'same inversion in a P5b clone run (#5 stub keeps WM+0x228 in clone runs, docs/94 D1)' },
+  // docs/182: [RouteSnap] RecsUnlocked (the replay consumer applies records without +0x918)
+  { name: 'rpu-base', ops: [...BASE, 'cut'], K: 3, main: true, rp: true, rpu: true, expect: 'clean', why: 'unlocked rounds beside jobs, steering, gates, a main acquirer and the sim cut (pool set by try)' },
+  { name: 'rpu-p5c', ops: ['start', 'collect', 'steer', 'writer', 'cut'], K: 3, p5b: true, p5c: true, door: true, rp: true, rpu: true, expect: 'clean', why: 'P5b / P5c windows: rounds run during lent windows; never inside a clone run (g_rpUse)' },
+  { name: 'rpu-tu', ops: ['start', 'collect', 'steer', 'cut'], K: 3, tu: true, rp: true, rpu: true, expect: 'clean', why: 'TailUnlock lends while rounds run' },
+  { name: 'rpu-trip-p5c', ops: ['start', 'collect', 'steer', 'cut'], K: 3, p5b: true, p5c: true, rp: true, rpu: true, rpuTrip: true, expect: 'clean', why: 'a +0x918 acquire inside a round (holding g_rpUse + pool set): PcAcquire refuses by deadline (mat), the cut defers; no deadlock' },
+  { name: 'mut-rpu-nouse', ops: ['start', 'collect'], K: 2, p5b: true, rp: true, rpu: true, mutRpuNoUse: true, expect: 'clone run', why: 'MUTATION: an unlocked round without g_rpUse and the pool set writes the clone under a clone run' },
   // mutations: the checks must bite
   { name: 'mut-close-recheck', ops: ['start', 'collect', 'close'], K: 3, mutNoCloseRecheck: true, expect: 'during a save/destroy/close body|close body while a job body runs', why: 'MUTATION (CE-1, code before fix A): rtClosing checked only before the start handshake; RT_CLOSING has no g_rgOffSimOpen frame' },
   { name: 'mut-tu-nobackstop', ops: ['start', 'collect'], K: 2, tu: true, tthrow: true, mutNoBackstop: true, expect: 'lend not returned', why: 'MUTATION (CE-4, code before fix D): the release after the unwind is not the worker\'s' },

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.33"
+#define TS3NATIVE_VERSION "0.36.34"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4434 int32 (v104 refcount guard after v103, version field 104; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4442 int32 (v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1689,8 +1689,19 @@ struct Ts3nCounters {
     LONG rcHoldMaxUs;                 // +0x453C, the longest
     LONG rcBusyAtOpen;                // +0x4540, frames opened while a job was queued, claimed or running (the guard mattered)
     LONG rcWould;                     // +0x4544, Mode 0: releases the guard would have kept
+    // v105 (0.36.34, docs/182): [RouteSnap] RecsUnlocked (replay.cpp RpRecsUnlocked). The replay consumer applies INS / REM / NOQ /
+    // STALE / SYNC / EPOCH records to the clone holding g_rpUse and the private pool set, not +0x918 (the clone is ours; the
+    // game's ApplyInsert / ApplyRemove closure touches no lock-guarded live state, docs/182 §2)
+    LONG ulMode;                      // +0x4548, 1 = on ([RouteSnap] RecsUnlocked)
+    LONG ulRounds;                    // +0x454C, rounds applied outside +0x918
+    LONG ulRecs;                      // +0x4550, records applied in them
+    LONG ulUs;                        // +0x4554, summed round time (us): consumer time no longer under +0x918
+    LONG ulMaxUs;                     // +0x4558, the longest round
+    LONG ulOpBusy;                    // +0x455C, rounds refused because the pool set was busy (a P4 run or the sim's cut owns it)
+    LONG ulLockTrip;                  // +0x4560, routing-lock acquires reached on the consumer inside a round (expected 0)
+    LONG ulFaults;                    // +0x4564, faults in a round (clone dropped, rebuilt at the next cut)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {104,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {105,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1855,6 +1866,7 @@ static volatile LONG g_snapRunTid;
 static void* volatile g_snapCtx;
 static __declspec(thread) LONG t_snapRun;
 static __declspec(thread) LONG t_rpReplay;  // replay.cpp consumer applying records (its game calls are not writer records)
+static __declspec(thread) LONG t_rpUl;      // replay.cpp consumer inside a RecsUnlocked round (no +0x918 held)
 static volatile LONG g_snNrIn;
 // 0.33.2 hang diagnostics (docs/94 §21.15): where the route worker and the replay consumer are, for the routing lock watchdog
 // line in LockAcquireAsync. Worker: 0 idle, 1 live job, 2 shadow, 3 acquire: consumer wait, 4 acquire: g_rpUse / cut lock,
@@ -3358,6 +3370,7 @@ static volatile LONG g_hoOn;  // [HitchAttr] Holders=1 (hitchattr.cpp, docs/165 
 static LONG HoAcquire(void* lock, void* edx, const DWORD* deadline, DWORD ret);
 static __declspec(noinline) LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     const DWORD ret = (DWORD)(uintptr_t)_ReturnAddress();
+    if (t_rpUl && lock == g_rgLock) InterlockedIncrement(&ts3native_counters.ulLockTrip);  // docs/182 §2: never expected
     if (g_hoOn) return HoAcquire(lock, edx, deadline, ret);
     return LockAcquirePlain(lock, edx, deadline, ret);
 }

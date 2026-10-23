@@ -296,6 +296,7 @@ static void __cdecl TwEnter(int i, DWORD* slot) {
 }
 static void TwEnterBody(int i, DWORD* slot) {
     if (t_snapRun) return;  // P4 clone run: pass through
+    if (t_rpUl) return;     // replay consumer outside +0x918 (docs/182): clone trees, private pools; S2 reads none of it
     Ts3nCounters& k = ts3native_counters;
     const DWORD tid = GetCurrentThreadId();
     if (RgIsSim(tid)) {  // the writers' own thread (T-S7 by design); the clone calls none of them
