@@ -1489,6 +1489,8 @@ rpc.exports = {
       // lent, 4 draining; sdFail_<i>: 0 after a drain, 1 after a skip)
       if (c.readS32() >= 107) f.push('sdReady', 'sdMode', 'sdChecks', 'sdDrains', 'sdRecs', 'sdJobRan', 'sdUs', 'sdMaxUs',
         ...n('sdSkip', 5), ...n('sdFail', 2));
+      // v108 (docs/67 §13 crash K): [RouteGate] gate site 16 IC_World_FindPlacesOnShoreline 0x78C440 at +0x45C4
+      if (c.readS32() >= 108) f.push('rgUnlocked_findPlacesOnShoreline', 'rgJob_findPlacesOnShoreline');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
