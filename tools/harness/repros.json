@@ -14457,6 +14457,176 @@
     ]
   },
   {
+    "id": "ip-doormemo-loop",
+    "bug": "docs/159: goal steps of route jobs wait 70-170 ms on host calls (event 59 door asks served by the sim thread); the same door is asked again within one job",
+    "fix": "ts3native [RouteAsync] DoorMemo (docs/159 H2: within-job door answer memo at 0x64F4D3; native switch doormemo), flipped per firing; GoalGen/H2Ic fixed on (ini)",
+    "save": "Baseline-IP-Spring",
+    "note": "Built 2026-10-23 from ip-goal-ring-loop (same steps: 20-Sim crowd Go Here far + 3 radius plans home, back home between firings); only the arm switch differs. Verify bp-doormemo-verify-0338 passed (25,468 shadow compares, dmMismatch 0). Off arms: dmHits flat; on arms: dmHits rise.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, dmMismatch 0, 0 watchdog lines; on arms dmHits >= 1; door host waits (hcDoorWaitUs) lower on on arms",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "doormemo": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: 20+ Go Here plans (async jobs)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 1
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 1 m"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 2
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 2 m"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 3
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 3 m"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": false,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 15,
+          "note": "fire: crowd walks (obstruction ICs, jobs)",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 5,
+          "maxS": 25
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 1
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 1 m (crowd moved)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 2
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 2 m (crowd moved)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 3
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 3 m (crowd moved)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10,
+        "minFirings": 10
+      },
+      "maxMinutes": 45
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "goalgen": 0,
+          "h2ic": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
     "id": "ip-refcount-ring-loop",
     "bug": "docs/177 §4 / §7: after the obstacle query 0x82EDB0 or the goal footprint gather 0x82F0B0 releases +0x918, its 12 callers (RouteFollow_A / _B, Locomotion_ObstacleCheck, EditPath, GoalPoint_Validate, Route_GoalStep, the obstruction ICs) bump and drop footprint refcounts [fp+4] with plain read-modify-writes on the sim thread while a job that starts in that gap (or gets a TailUnlock / P5b lend back) writes the same counts: a lost +1 frees a footprint still in use, a lost -1 leaks it (rare, no crash on record)",
     "fix": "ts3native [RouteAsync] RefcountGuard (rcguard.cpp): on the sim thread the query keeps its +0x918 level until its caller returns (native switch refcountguard, flipped per firing)",

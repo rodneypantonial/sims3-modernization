@@ -331,98 +331,66 @@
       }
     },
     {
-      "id": "bp-doormemo-offfirst-0338",
-      "note": "Night, clean only, asi.0338 (moved from 0327; valid only if bp-doormemo-verify-0338 passed) (docs/TESTING.md clean-night rules: machine-load line < 10% other CPU, else rerun). BP play, release defaults + [RouteAsync] DoorMemo=1 alone (no HostSplit: its stamps are overhead); --ab doormemo toggles dmMode (+0x408C; 0 = every repeat asked as today). Off-first (warm-up on, then off,on,on,off). Pass: no crash, game alive, 0 watchdog lines, the switch line in the log at every slice, dmMismatch 0. Read per arm with node tools/harness/hitch-ab.ts <tag> (pair mean with bp-doormemo-onfirst): p99, p99.9 and max iteration ms, iterations >= 100 / 300 / 500 / 1000 ms; then wait-ab.ts: the sim's +0x918 waits for the job (docs/159 §4 expects -2.5..-6.9 ms/s), all keyed; per slice dmHits / dmMisses. Gate: no hitch metric worse in both orders beyond its null band, >= 300 ms counts not up, 0 crashes; a wait cut alone is not a reason to ship (target = player-noticeable hitches).",
-      "asi": "game-copy/ts3native.asi.0338",
-      "save": "Baseline-BP-Spring",
-      "minCounters": 104,
-      "ini": {
-        "RouteAsync.DoorMemo": 1
-      },
-      "run": {
-        "profile": {
-          "minutes": 10,
-          "seed": 12345,
-          "ab": "doormemo",
-          "slice": 2
-        }
-      },
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 22,
-      "nativeRequire": "dmMismatch<=0,g0wWatchdog<=0"
-    },
-    {
-      "id": "bp-doormemo-onfirst-0338",
-      "note": "Night, clean only, asi.0338 (moved from 0327; valid only if bp-doormemo-verify-0338 passed). The on-first half of the BP pair (abOnFirst: warm-up on, then on,off,off,on). Everything else as bp-doormemo-offfirst (ini, pass, hitch-ab.ts reads).",
-      "asi": "game-copy/ts3native.asi.0338",
-      "save": "Baseline-BP-Spring",
-      "minCounters": 104,
-      "ini": {
-        "RouteAsync.DoorMemo": 1
-      },
-      "run": {
-        "profile": {
-          "minutes": 10,
-          "seed": 12345,
-          "abOnFirst": true,
-          "ab": "doormemo",
-          "slice": 2
-        }
-      },
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 22,
-      "nativeRequire": "dmMismatch<=0,g0wWatchdog<=0"
-    },
-    {
-      "id": "ip-doormemo-offfirst-0338",
-      "note": "Night, clean only, asi.0338 (moved from 0327; valid only if bp-doormemo-verify-0338 passed). IP play, as bp-doormemo-offfirst (docs/159 §4 expects sim wait -1.5..-4.1 ms/s). Read with hitch-ab.ts (pair mean with ip-doormemo-onfirst).",
+      "id": "ip-doormemo-loop-ab",
+      "note": "Forced repro A/B for DoorMemo (replaces the 4 natural-play doormemo A/Bs, 2026-10-23 evening): ip-doormemo-loop ABBA until 10 firings per arm, doormemo flipped per firing (ini DoorMemo=1, switch decides), GoalGen + H2Ic on in both arms, cap 45 min. Pass: no crash, OK door stub + OK door memo lines, dmMismatch 0, dmHits > 0, run not INVALID in hitch-ab.ts --scenario, machine load line ok. Read per arm (hitch-ab.ts --scenario): iterations >= 100/300/1000 ms, p99/p99.9/max, goal-step spikes, moved-waits table; per arm dmHits / hcDoorWaitUs.",
       "asi": "game-copy/ts3native.asi.0338",
       "save": "Baseline-IP-Spring",
       "minCounters": 104,
+      "nativeRequire": "dmMismatch<=0,dmHits>=1",
+      "logRequire": {
+        "OK   door stub": 1,
+        "OK   door memo": 1
+      },
       "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1,
+        "Harness.ForegroundRender": 1,
+        "RouteJobPhases.Enabled": 1,
+        "RouteJobPhases.SyncPlans": 1,
+        "HitchAttr.Holders": 1,
+        "GoalGen.SameRing": 1,
+        "GoalGen.Mode": 1,
+        "RouteAsync.H2Ic": 1,
+        "RouteAsync.H2IcMode": 1,
         "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
-          "minutes": 10,
           "seed": 12345,
-          "ab": "doormemo",
-          "slice": 2
+          "minutes": 47,
+          "repro": "ip-doormemo-loop",
+          "loopRule": {
+            "until": {
+              "perArm": 10,
+              "minFirings": 10
+            },
+            "maxMinutes": 45
+          },
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "noSamplers": true
         }
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 22,
-      "nativeRequire": "dmMismatch<=0,g0wWatchdog<=0"
-    },
-    {
-      "id": "ip-doormemo-onfirst-0338",
-      "note": "Night, clean only, asi.0338 (moved from 0327; valid only if bp-doormemo-verify-0338 passed). The on-first half of the IP pair. Everything else as ip-doormemo-offfirst.",
-      "asi": "game-copy/ts3native.asi.0338",
-      "save": "Baseline-IP-Spring",
-      "minCounters": 104,
-      "ini": {
-        "RouteAsync.DoorMemo": 1
-      },
-      "run": {
-        "profile": {
-          "minutes": 10,
-          "seed": 12345,
-          "abOnFirst": true,
-          "ab": "doormemo",
-          "slice": 2
-        }
-      },
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 22,
-      "nativeRequire": "dmMismatch<=0,g0wWatchdog<=0"
+      "timeoutMin": 65
     },
     {
       "id": "bp-v015bundle-offfirst-0338",
