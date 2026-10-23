@@ -480,13 +480,14 @@
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
           "minutes": 10,
           "seed": 12345,
-          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay",
+          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay,doormemo",
           "slice": 2,
           "fixesOn": "stuckcheckasync,errortrapspread",
           "noSamplers": true,
@@ -554,13 +555,14 @@
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
           "minutes": 10,
           "seed": 12345,
-          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay",
+          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay,doormemo",
           "abOnFirst": true,
           "slice": 2,
           "fixesOn": "stuckcheckasync,errortrapspread",
@@ -629,13 +631,14 @@
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
           "minutes": 10,
           "seed": 12345,
-          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay",
+          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay,doormemo",
           "slice": 2,
           "fixesOn": "stuckcheckasync,errortrapspread",
           "noSamplers": true,
@@ -703,13 +706,14 @@
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
           "minutes": 10,
           "seed": 12345,
-          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay",
+          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay,doormemo",
           "abOnFirst": true,
           "slice": 2,
           "fixesOn": "stuckcheckasync,errortrapspread",
@@ -778,13 +782,14 @@
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
           "minutes": 10,
           "seed": 12345,
-          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay",
+          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay,doormemo",
           "slice": 2,
           "fixesOn": "stuckcheckasync,errortrapspread",
           "noSamplers": true,
@@ -852,13 +857,14 @@
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
         "RouteJobPhases.Enabled": 1,
-        "RouteJobPhases.SyncPlans": 1
+        "RouteJobPhases.SyncPlans": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
           "minutes": 10,
           "seed": 12345,
-          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay",
+          "ab": "earlyout,fallbackasync,m1retry,fbjobcap,fbjobdeadline,tailunlock,replandedupe,h2,slotenabledro,unseenthrottle,steerro,avoidro,gate0ro,deferfootprint,deferfootprint2,routetoobjro,placementro,a10foreign,goalgen,h2ic,refcountguard,legreplanskip,bouncerskip,idlememo,overwatchspread,overwatchchain,easpreadlots,easpreadpets,easpreaddecay,doormemo",
           "abOnFirst": true,
           "slice": 2,
           "fixesOn": "stuckcheckasync,errortrapspread",
@@ -982,7 +988,8 @@
         "RouteAsync.H2Ic": 1,
         "RouteAsync.H2IcMode": 1,
         "RouteAsync.RefcountGuard": 1,
-        "RouteAsync.RefcountGuardMode": 1
+        "RouteAsync.RefcountGuardMode": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
@@ -1107,7 +1114,8 @@
         "RouteAsync.H2Ic": 1,
         "RouteAsync.H2IcMode": 1,
         "RouteAsync.RefcountGuard": 1,
-        "RouteAsync.RefcountGuardMode": 1
+        "RouteAsync.RefcountGuardMode": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
@@ -1232,7 +1240,8 @@
         "RouteAsync.H2Ic": 1,
         "RouteAsync.H2IcMode": 1,
         "RouteAsync.RefcountGuard": 1,
-        "RouteAsync.RefcountGuardMode": 1
+        "RouteAsync.RefcountGuardMode": 1,
+        "RouteAsync.DoorMemo": 1
       },
       "run": {
         "profile": {
