@@ -927,25 +927,25 @@ namespace Ts3Agent
             string kind = a.Str("kind", null);
             if (kind != null && EssentialKind(go) != kind) { string made = go.GetType().Name; go.Destroy(); throw new McpException(prod.CatalogName + " made a " + made + ", not a " + kind); }
             Vector3 pos;
-            // on_lot: a free spot on the home lot from its centre (as place_objects), never the inventory: move-in essentials (docs/181)
+            // on_lot: inside the house on the home lot by the game's own in-house placement (HouseholdHandlers.PlaceInHouse, the
+            // search make_household's fit test used), never the inventory: move-in essentials (docs/181 §3.1; chain157 found no
+            // spot for beds from the lot centre)
             bool onLot = a.Bool("on_lot", false);
             Lot home = hh.LotHome;
             if (onLot && home == null) { go.Destroy(); throw new McpException("the active household has no home lot"); }
-            if (onLot) pos = home.GetCenterPosition();
+            if (onLot) pos = Vector3.Zero;
             else if (a.Has("near")) pos = FindTarget(a, "near").Position;
             else if (a.Has("x")) pos = new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
             else pos = Util.ActiveSim().Position;
             Vector3 fwd = Vector3.UnitZ;
             string where;
-            if (onLot && !(GlobalFunctions.FindGoodLocationNearby(go, ref pos, ref fwd) && LotManager.GetLotAtPoint(pos) == home))
+            if (onLot && !PlaceInHouse(go, home, null))
             {
                 go.Destroy();
-                throw new McpException("no free spot on the home lot for " + prod.CatalogName);
+                throw new McpException("no free spot in the house on the home lot for " + prod.CatalogName);
             }
             if (onLot)
             {
-                go.SetPosition(pos);
-                go.SetForward(fwd);
                 go.AddToWorld();
                 where = "placed";
             }

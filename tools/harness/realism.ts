@@ -51,6 +51,7 @@ export function stepLabel(s: { cmd: string; args?: any }, t = table()): Label {
   let k = RANK[r.realism] ?? 2;
   if (s.args?.free === true) k = Math.max(k, 1); // buy_object free: no money spent
   if (s.cmd === 'career' && s.args?.action === 'promote') k = Math.max(k, 1);
+  if (s.cmd === 'make_household' && s.args?.funds !== undefined) k = Math.max(k, 1); // familyfunds cheat (docs/181 §3.1)
   return LABELS[k];
 }
 export const worst = (ls: Label[]): Label => LABELS[Math.max(0, ...ls.map(l => LABELS.indexOf(l)))];
@@ -121,6 +122,8 @@ function selfCheck() {
   assert.deepEqual(modeViolations([{ cmd: 'build_mode', args: { on: true } }, { cmd: 'make_sim' }, { cmd: 'build_mode', args: { on: false } }]), ['step 1 make_sim in Build (valid: Live)']);
   assert.deepEqual(modeViolations([{ cmd: 'buy_open' }, { cmd: 'buy_object' }, { cmd: 'buy_close' }, { cmd: 'go_here' }]), []);
   assert.equal(worst([stepLabel({ cmd: 'go_here' }), stepLabel({ cmd: 'buy_object', args: { free: true } })]), 'cheat');
+  assert.equal(stepLabel({ cmd: 'make_household', args: { funds: 30000 } }), 'cheat');
+  assert.equal(stepLabel({ cmd: 'make_household', args: {} }), 'natural');
   assert.equal(labelRepro({ steps: [{ cmd: 'spawn_sims', args: { count: 30 } }, { cmd: 'crowd_go' }] }).label, 'stress');
   const repros = JSON.parse(readFileSync(join(import.meta.dirname, 'repros.json'), 'utf8'));
   const bad = repros.flatMap((r: any) => labelRepro(r, t).modes.map(m => `${r.id}: ${m}`));

@@ -253,25 +253,28 @@ export const agentArgs = (h: Household) => ({ name: h.name, relations: h.relatio
 // Fails loudly: any failure throws `household creation failed: <reason>` (loadStory stops the job; never the save's household
 // silently, story-days-gen 2026-10-23 lost 25 min that way). Move-in the player's way (docs/181 §3.1): make_household picks a
 // house the funds buy furnished or unfurnished, then Buy mode buys its `buy` list (essentials) with household funds, placed on
-// the lot. `generated`: a "funds:" refusal tries the next smaller household; a named household fails.
+// the lot. `generated`: a "funds:" or "fit:" (no affordable house has room for the essentials) refusal tries the next smaller
+// household; a named household fails. `funds` (story.householdFunds): the familyfunds cheat's effect, set after creation and
+// before the lot pick; the household line carries realism cheat (story-fuzzer parseConfig allows it only with realism cheat).
 type IO = { ag: (cmd: string, args?: any, timeoutMs?: number) => Promise<any>; log: (l: any) => void; print?: (l: string) => void; now: () => number; sleep?: (ms: number) => Promise<void> };
-export async function createHousehold(io: IO, spec: string, seed: number): Promise<Record<string, string>> {
+export async function createHousehold(io: IO, spec: string, seed: number, funds?: number): Promise<Record<string, string>> {
   const all = loadHouseholds(), first = spec === 'generated' ? rng(seed).pick(all) : all.find(x => x.id === spec);
   const tries = !first ? [] : spec === 'generated' ? [first, ...all.filter(x => x.sims.length < first.sims.length).sort((a, b) => b.sims.length - a.sims.length || a.id.localeCompare(b.id))] : [first];
   const t = io.now();
-  const line = (h: Household | undefined, ok: boolean, x: object) => io.log({ kind: 'household', t, ok, id: h?.id, name: h?.name, archetype: h?.archetype ?? null, summary: h?.summary,
+  const realism = funds !== undefined ? 'cheat' : 'natural';
+  const line = (h: Household | undefined, ok: boolean, x: object) => io.log({ kind: 'household', t, ok, realism, ...(funds !== undefined && { funds_cheat: funds }), id: h?.id, name: h?.name, archetype: h?.archetype ?? null, summary: h?.summary,
     sims: h?.sims.map(s => ({ name: `${s.first} ${s.last}`, age: s.age, traits: s.traits, wish: s.wish?.name ?? null, storyPersona: s.storyPersona, persona: s.persona, expect: s.expect })), ...x });
   const fail = (h: Household | undefined, why: string, x: object = {}): never => { line(h, false, { error: why, ...x }); throw new Error(`household creation failed: ${why}`); };
   if (!first) fail(undefined, `no household '${spec}' in stories/households`);
   let h: Household | undefined, made: any;
   for (const c of tries) {
     h = c;
-    made = await io.ag('make_household', agentArgs(c), 60000);
+    made = await io.ag('make_household', { ...agentArgs(c), ...(funds !== undefined && { funds }) }, 60000);
     if (made?.ok) break;
     const err = String(made?.error ?? 'no answer').slice(0, 300);
-    if (!/^funds:/.test(err) || c === tries.at(-1)) fail(c, `${c.id}: ${err}`);
+    if (!/^(funds|fit):/.test(err) || c === tries.at(-1)) fail(c, `${c.id}: ${err}`);
     line(c, false, { error: err, retry: 'smaller household' });
-    io.print?.(`story: household ${c.id} (${c.sims.length} Sims) not affordable, trying a smaller one`);
+    io.print?.(`story: household ${c.id} (${c.sims.length} Sims) ${err.startsWith('fit:') ? 'does not fit an affordable house' : 'not affordable'}, trying a smaller one`);
   }
   const m = made.result, hh = h!;
   const sw = await io.ag('switch_household', { household: m.household_id }, 60000);
@@ -296,8 +299,8 @@ export async function createHousehold(io: IO, spec: string, seed: number): Promi
       }
     } finally { await io.ag('buy_close', {}, 200000); }
   }
-  line(hh, true, { household_id: m.household_id, lot: m.lot, lot_cost: m.lot_cost, furnished: m.furnished ?? true, funds: m.starting_funds, buy_cost: m.buy_cost ?? 0, bought, funds_after: bought.at(-1)?.funds ?? null });
-  io.print?.(`story: household ${hh.name} (${hh.id}) made on ${m.lot} (${m.furnished === false ? 'unfurnished' : 'furnished'} ${m.lot_cost}${bought.length ? `, bought ${bought.map(b => b.need).join(', ')}` : ''}), now active`);
+  line(hh, true, { household_id: m.household_id, cas_funds: m.cas_funds, fit_skipped: m.fit_skipped, lot: m.lot, lot_cost: m.lot_cost, furnished: m.furnished ?? true, funds: m.starting_funds, buy_cost: m.buy_cost ?? 0, bought, funds_after: bought.at(-1)?.funds ?? null });
+  io.print?.(`story: household ${hh.name} (${hh.id}) made on ${m.lot} (${m.furnished === false ? 'unfurnished' : 'furnished'} ${m.lot_cost}${bought.length ? `, bought ${bought.map(b => b.need).join(', ')}` : ''}${funds !== undefined ? `, funds ${funds} by the familyfunds cheat (CAS ${m.cas_funds ?? '?'})` : ''}), now active`);
   return Object.fromEntries(hh.sims.map(s => [`${s.first} ${s.last}`, s.storyPersona]));
 }
 
@@ -360,6 +363,30 @@ async function hookCheck() {
   await assert.rejects(createHousehold({ ag: async (cmd: string, args?: any) => { closed.push(cmd); return cmd === 'buy_object' ? { ok: false, error: 'no free spot on the home lot for Bed' } : shop(cmd === 'make_household' ? 'x' : cmd, args).then(r => cmd === 'make_household' ? { ok: true, result: { household_id: '7', lot: 'Shack', furnished: false, buy: [{ need: 'bed_single', product: 'P3', name: 'Bed', price: 300 }] } } : r); }, log: () => {}, now: () => 0 }, 'lonely-genius', 1),
     /household creation failed: buy bed_single/);
   assert.equal(closed.at(-1), 'buy_close');
+  // chain157: no affordable house fits the essentials ("fit:") -> generated tries a smaller household, like "funds:"
+  const fitSizes: number[] = [];
+  await createHousehold({ log: () => {}, now: () => 0, ag: async (cmd: string, args?: any) => {
+    if (cmd === 'make_household') { fitSizes.push(args.sims.length); if (fitSizes.length === 1) return { ok: false, error: 'fit: no affordable house has room for the essentials (Shack: bed_double (Bed))' }; }
+    return shop(cmd, args);
+  } }, 'generated', 3);
+  assert.ok(fitSizes.length === 2 && fitSizes[1] < fitSizes[0], `fit refusal -> smaller household: ${fitSizes}`);
+  // story.householdFunds: make_household gets funds (the familyfunds cheat), the household line carries realism cheat
+  const fundCalls: any[] = [], fundLog: any[] = [];
+  await createHousehold({ log: l => fundLog.push(l), now: () => 0, ag: async (cmd: string, args?: any) => { fundCalls.push({ cmd, args }); return cmd === 'make_household' ? { ok: true, result: { household_id: '9', lot: 'Villa', cas_funds: 20000, starting_funds: 30000 } } : { ok: true, result: {} }; } }, 'lonely-genius', 1, 30000);
+  assert.equal(fundCalls[0].args.funds, 30000);
+  assert.ok(fundLog.at(-1).ok && fundLog.at(-1).realism === 'cheat' && fundLog.at(-1).funds_cheat === 30000 && fundLog.at(-1).cas_funds === 20000);
+  assert.ok(!('funds' in calls[0].args) && logged[0].realism === 'natural', 'no override: CAS funds, natural');
+  // agent source (no game here): crib only from Kids > Furniture / Beds by class, never Kids > Misc; in-house placement; lot fallback
+  const src = (f: string) => readFileSync(join(import.meta.dirname, '..', '..', 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', f), 'utf8');
+  const hs = src('HouseholdHandlers.cs'), kinds = /static string\[\] KindsFor[\s\S]*?\n {8}\}/.exec(hs)?.[0] ?? '';
+  assert.match(kinds, /kBuySubCategoryMiscellaneousKids\) != 0\) return null;/, 'Kids > Misc never an essential (strollers)');
+  assert.match(kinds, /kBuyCategoryKids[\s\S]*kBuySubCategoryFurniture\) != 0 \? kCribKinds/, 'cribs from Kids > Furniture');
+  assert.match(hs, /Array\.IndexOf\(KindsFor\(p\), k\) < 0\) continue;/, 'the created class must be a kind the product data allows');
+  assert.match(hs, /if \(!open\) continue;/, 'no create once a group is full');
+  assert.match(hs, /if \(!p\.Furnished\)[\s\S]{0,200}StaysAfterEvict/, 'fit test ignores what MakeLotUnfurnished removes');
+  assert.match(hs, /foreach \(MoveInPlan c in PickMoveIn\(funds, need\)\)[\s\S]{0,200}FitFails\(c\)/, 'next affordable lot when the house has no room');
+  assert.match(hs, /if \(o is ICrib\) cribs\+\+;[\s\S]{0,200}have\[k\] = true/, 'what the lot already has is counted by class');
+  assert.match(src('ControlHandlers.cs'), /if \(onLot && !PlaceInHouse\(go, home, null\)\)/, 'buy_object on_lot places inside the house');
 }
 
 function selfCheck() {

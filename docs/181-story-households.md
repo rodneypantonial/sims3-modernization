@@ -129,8 +129,25 @@ household (25 min lost).
   `createHousehold` buys with `buy_object {product, on_lot, kind}` (the created object must classify as that kind) and on any
   failure tries the next alternate, logging `bought[].failed`; the household fails only when no product of a kind can be
   bought. An incomplete essentials set is rebuilt at the next `make_household`. Ledger §306.
-- Shortcut: essentials are placed at free spots from the lot centre, not by room (a fridge may stand outside the kitchen);
-  upgrade when a story needs room-correct placement. Open: live check (I-181-6).
+- **Cribs and placement (chain156 crib, chain157 beds, 2026-10-23):** chain156 found no crib: no Beds or Kids > Misc product
+  created an `ICrib`, so Buy mode sorts cribs elsewhere, Kids > Furniture [inferred, I-181-10]. Products are now pre-sorted by
+  their own data (`KindsFor`): Beds -> beds, Kids > Furniture (or Kids + Beds) -> crib, appliances -> fridge/stove, plumbing ->
+  toilet/shower, Kids > Misc (strollers) never; only products whose group still lacks alternates are created, and the created
+  class must be one of the product's kinds. chain157 failed `buy bed_double` with "no free spot" for 3 beds
+  (`FindGoodLocationNearby` from the lot centre). Now both the buy and a pre-purchase fit test use the game's own in-house
+  placement, `GlobalFunctions.PlaceObjectOnLot`'s loop (`Lot.GetRandomPosition` inside, `World.FindGoodLocation` with
+  `StayInRoom`) [verified code path, I-181-11]: `make_household` places the plan's products one after another on the candidate
+  (unfurnished: what `MakeLotUnfurnished` removes is ignored), destroys them, and on a misfit takes the next affordable lot (up
+  to 8; `fit_skipped`); none fits -> `fit: ...` refusal, which `generated` treats like `funds:` (next smaller household). What
+  the lot already has is counted by the same class checks (bed spots, `ICrib`, `EssentialKind`), so a furnished lot buys only
+  what is missing.
+- **`story.householdFunds` (2026-10-23):** optional money for the made household (default: the CAS formula), applied the way a
+  player does it: the familyfunds cheat's effect (`Household.SetFamilyFunds`) after creation, before the lot pick, so the lot and
+  the essentials use it. `make_household {funds}`; the `household` line logs `realism: cheat`, `funds_cheat`, `cas_funds`.
+  `parseConfig` allows it only with a generated or named household and a `realism` list that includes `cheat`; `realism.ts`
+  labels `make_household {funds}` cheat. `story-days-gen.json`: 30000 [I-181-12].
+- Shortcut: random start positions inside rooms, not by room type (a fridge may stand in a bedroom); upgrade when a story needs
+  room-correct placement. Open: live check (I-181-6, I-181-10, I-181-11). Ledger §307.
 
 CSV row `make_household` (natural, live gate). Story config `household`: `save` (default until verified live) plays the save's
 active household; `generated` picks a seeded household from `stories/households`, `<id>` a named one. `story-fuzzer.ts loadStory`
