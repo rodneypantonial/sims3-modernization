@@ -138,6 +138,7 @@ story_day_state,StoryHandlers,Live,none (read),harness,,handler,live
 go_to_work,StoryHandlers,Live,Go To Work / the carpool,natural,work or school day and hour (ShouldBeAtWork),handler + R-DAY-1,live
 sim_fix_need,StoryHandlers,Live,clicking the matching object (or autonomy),natural,,handler,live
 sim_pursue,StoryHandlers,Live,clicking a skill object,natural,Sim can learn the skill,handler,live
+sim_practice,StoryHandlers,Live,none (read),harness,,handler,live
 death_rescue,StoryHandlers,Live,none (harness death guard),cheat,,handler,live
 town_snapshot,StoryHandlers,Any,none (read),harness,,handler (docs/180),none
 switch_household,StoryHandlers,Live,Edit Town > Change Active Household,natural,not on vacation / University / future; Edit Town allowed (no move; reaper; social worker; age-up; fire; burglar); target has a home lot,handler + R-MODE-5,live

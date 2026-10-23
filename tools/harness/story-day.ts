@@ -76,6 +76,23 @@ const HOBBIES: Record<string, string[]> = {
   kid: ['Logic', 'Painting', 'Guitar', 'Athletic'],
   adult: ['Painting', 'Guitar', 'Logic', 'Cooking', 'Gardening', 'Fishing', 'Writing', 'Athletic', 'Handiness', 'Charisma'],
 };
+// a hobby the home lot has no object for: the object bought for it (catalog queries the templates' object prepares use);
+// Charisma (mirror), Gardening (plot + seeds), Fishing (pond) and Photography (player-aimed camera) are never bought.
+// shortcut: 'instrument' may buy a piano or drums, the next census decides; upgrade to a guitar query once one is verified live
+export const BUY: Record<string, string> = { Painting: 'easel', Logic: 'chess', Guitar: 'instrument', Athletic: 'gym', Writing: 'computer', Cooking: 'stove' };
+export const MAX_BUYS = 2; // pursuit buys per run (each one a Buy-mode visit)
+// the day's pursuit list from the practice census (sim_practice, docs/171 §16 #8): only skills the home lot supports, topped
+// up with supported hobbies to the day type's cap so a free day can fill its 3 blocks; can = undefined (census failed) = as is
+export function practicable(backlog: Pursuit[], can: Set<string> | undefined, age: string, cap: number): Pursuit[] {
+  if (!can) return backlog;
+  const out = backlog.filter(p => can.has(p.skill));
+  for (const h of (KIDS.includes(age) ? HOBBIES.kid : HOBBIES.adult).filter(h => can.has(h) && !backlog.some(p => p.skill === h))) {
+    if (out.length >= cap) break;
+    const p: Pursuit = { skill: h, why: 'hobby' };
+    backlog.push(p); out.push(p);
+  }
+  return out;
+}
 export function buildBacklog(s: DayState, r: R): Pursuit[] {
   const out: Pursuit[] = [], add = (skill: string | null | undefined, why: Pursuit['why']) => { if (skill && !out.some(p => p.skill === skill)) out.push({ skill, why }); };
   add(s.ltw?.skill, 'ltw');
@@ -157,12 +174,12 @@ const NEEDS: [string, number][] = [['Hunger', -30], ['Bladder', -40], ['Energy',
 export type DaySim = { id: string; name: string; age: string; busy?: string; blocked?: string };
 type IO = { call: (cmd: string, args?: object, to?: number) => Promise<any>; sleep: (ms: number) => Promise<unknown>; now: () => number; timeUp: () => boolean; log: (l: object) => void; print: (l: string) => void };
 // rng factory as story-fuzzer.ts rng (passed in: no import cycle at load time)
-export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; deathOwned: Map<string, string>; seed: number; rng: (seed: number, k: number) => R; ctx: object; ready?: () => void; rotate?: (day: number) => Promise<boolean> }) {
+export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; deathOwned: Map<string, string>; seed: number; rng: (seed: number, k: number) => R; ctx: object; ready?: () => void; rotate?: (day: number) => Promise<boolean>; buy?: (query: string) => Promise<unknown> }) {
   const { cfg, driven, deathOwned, ctx } = o, tickMs = (cfg.tickS ?? 5) * 1000;
-  type St = { day: number; type?: DayType; blocks: Block[]; planned: string[]; done: Set<string>; failed: Set<string>; tried: Set<string>; oldAgeDay?: number; backlog?: Pursuit[]; entered: Set<string>; lastFix: Record<string, number>; workTries: number; dueDays: Set<number>; attended: Set<number>; rescues: number; dead?: boolean; ghostAtStart?: boolean; block?: string };
+  type St = { day: number; type?: DayType; can?: Set<string>; blocks: Block[]; planned: string[]; done: Set<string>; failed: Set<string>; tried: Set<string>; oldAgeDay?: number; backlog?: Pursuit[]; entered: Set<string>; lastFix: Record<string, number>; workTries: number; dueDays: Set<number>; attended: Set<number>; rescues: number; dead?: boolean; ghostAtStart?: boolean; block?: string };
   const st = new Map<string, St>();
   const byType: Record<string, { simDays: number; planned: number; done: number; carried: number; backlog: number }> = Object.fromEntries(DAY_TYPES.map(t => [t, { simDays: 0, planned: 0, done: 0, carried: 0, backlog: 0 }]));
-  const lastGuard = new Map<string, number>(), days = new Set<number>();
+  const lastGuard = new Map<string, number>(), days = new Set<number>(), bought = new Set<string>();
   let firstAbs = NaN, lastAbs = NaN, skipping = false, deaths = { scripted: 0, unscripted: 0, natural: 0 }, ticks = 0, lastClock = NaN, rotations = 0;
   let town: TownSnap | null = null, rotateDay: number | undefined;
   const closeDay = (s: DaySim, x: St) => {
@@ -242,7 +259,22 @@ export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; de
         const rr = o.rng(o.seed, 100000 + c.day_number * 997 + Number(String(s.id).replace(/\D/g, '').slice(-6) || 0));
         x.backlog ??= buildBacklog(d, rr);
         x.type = dayType(d, c);
-        Object.assign(x, { day: c.day_number, ...planDay(d, x.type, x.backlog, rr, cfg, c.hour), done: new Set(), failed: new Set(), tried: new Set(), entered: new Set(), workTries: 0 });
+        // practice census (docs/171 §16 #8): which backlog skills and hobbies the home lot has an object for; the backlog's
+        // first unsupported skill with a BUY query is bought (paid, Buy mode) when the run has buys left, then counted again
+        const census = async () => {
+          const pc = await io.call('sim_practice', { sim: s.name, skills: [...new Set([...x!.backlog!.map(p => p.skill), ...(KIDS.includes(d.age) ? HOBBIES.kid : HOBBIES.adult)])].filter(k => k !== 'Homework') }, 20000);
+          return pc?.ok ? new Set(Object.keys(pc.result?.skills ?? {})) : undefined;
+        };
+        x.can = await census();
+        const miss = x.can && o.buy && bought.size < MAX_BUYS ? x.backlog.find(p => !x!.can!.has(p.skill) && BUY[p.skill] && !bought.has(p.skill)) : undefined;
+        if (miss) {
+          bought.add(miss.skill);
+          const at = io.now(), b = await o.buy!(BUY[miss.skill]).then(() => null, (e: Error) => String(e?.message ?? e).slice(0, 300));
+          io.log({ kind: 'buy', t: at, ms: io.now() - at, sim: s.name, simId: s.id, skill: miss.skill, query: BUY[miss.skill], ok: !b, ...(b && { error: b }), day: c.day_number, ...ctx });
+          if (!b) x.can = await census();
+        }
+        const cap = WORK_DAYS.includes(x.type) ? cfg.workPursuits ?? 1 : cfg.freePursuits ?? 3;
+        Object.assign(x, { day: c.day_number, ...planDay(d, x.type, practicable(x.backlog, x.can, d.age, cap), rr, cfg, c.hour), done: new Set(), failed: new Set(), tried: new Set(), entered: new Set(), workTries: 0 });
         io.log({ kind: 'dayplan', t: io.now(), sim: s.name, simId: s.id, age: d.age, day: c.day_number, weekday: c.day, type: x.type, blocks: x.blocks, planned: x.planned, backlog: x.backlog.map(p => `${p.skill}:${p.why}`), job: d.job?.name ?? d.school?.name ?? d.occupation ?? null, ...ctx });
       }
       const b = blockAt(x.blocks, c.hour), bk = `${b.kind}@${b.a}`;
@@ -279,7 +311,7 @@ export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; de
           if (pr?.ok) x.done.add(due.skill!);
           else {
             x.failed.add(due.skill!);
-            for (const alt of (x.backlog ?? []).filter(p => !x.planned.includes(p.skill) && !x.done.has(p.skill) && !x.failed.has(p.skill)).slice(0, 2)) {
+            for (const alt of (x.backlog ?? []).filter(p => !x.planned.includes(p.skill) && !x.done.has(p.skill) && !x.failed.has(p.skill) && (!x.can || x.can.has(p.skill))).slice(0, 2)) {
               pr = await pursue(alt.skill, due.skill);
               if (pr?.ok) { x.done.add(alt.skill); break; }
               x.failed.add(alt.skill);
@@ -361,6 +393,7 @@ export function withDays(g: { ag: (cmd: string, args?: any) => Promise<any>; now
   const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const minutes = () => start + g.now() / 1000 * rate;
   const S = new Map<string, any>(), base = g.ag;
+  let stove = false;
   const state = (name: string) => {
     let s = S.get(name);
     if (!s) {
@@ -395,6 +428,9 @@ export function withDays(g: { ag: (cmd: string, args?: any) => Promise<any>; now
       }
       case 'go_to_work': { const s = state(args.sim); s.went = day; return { ok: true, result: { queued: true } }; }
       case 'sim_fix_need': { const s = state(args.sim); s.motives[args.motive] = 80; return { ok: true, result: { interaction: `fix ${args.motive}` } }; }
+      // home lots of Sims with id digit 0/3/6/9 have no stove until the day planner buys one; Writing's computer is always in use
+      case 'sim_practice': return { ok: true, result: { skills: Object.fromEntries((args.skills as string[]).filter(k => k !== 'Cooking' || state(args.sim).digit % 3 !== 0 || stove).map(k => [k, { object: k }])), missing: [], cannot: [] } };
+      case 'buy_object': if (/stove/.test(String(args.product))) stove = true; return base(cmd, args);
       case 'sim_pursue': return args.skill === 'Writing' || args.skill === 'Cooking' && state(args.sim).digit % 3 === 0 ? { ok: false, error: `the game's autonomy found nothing for skill ${args.skill}` } : { ok: true, result: { interaction: `practice ${args.skill}` } };
       case 'death_rescue': { const s = state(args.sim); s.rescues.push(args.kind); if (args.kind === 'starve') s.motives.Hunger = 0; return { ok: true, result: { did: [args.kind] } }; }
       default: return base(cmd, args);
@@ -436,6 +472,11 @@ async function selfCheck() {
   assert.equal(b0.at(-1)!.why, 'hobby'); assert.ok(!b0.some(p => p.skill === 'Writing'), 'a maxed skill is no pursuit');
   const co = carryOver(bl, ['Cooking', 'Guitar'], new Set(['Guitar']));
   assert.deepEqual(co.backlog.map(p => p.skill), ['Cooking', 'Logic', 'Painting', 'Guitar']); assert.equal(co.carried, 1);
+  // practice census: unsupported skills drop out, supported hobbies top the list up to the cap (free days fill 3 blocks)
+  const pb = bl.map(p => ({ ...p })), pr = practicable(pb, new Set(['Guitar', 'Athletic', 'Charisma']), 'Adult', 3);
+  assert.deepEqual(pr.map(p => p.skill), ['Guitar', 'Athletic', 'Charisma']); assert.ok(pb.some(p => p.skill === 'Athletic'), 'top-up joins the backlog');
+  assert.equal(practicable(bl, undefined, 'Adult', 3), bl, 'no census: backlog as is');
+  assert.deepEqual(practicable(bl.map(p => ({ ...p })), new Set(), 'Adult', 3), [], 'nothing at home: no pursuit planned');
   // a carried pursuit is the next day's first one: the workday's undone pursuit runs on the day off
   assert.equal(planDay(A(), 'weekend', co.backlog, rng(1, 5)).planned[0], 'Cooking');
   // guard decisions
@@ -515,6 +556,9 @@ async function selfCheck() {
   const late = lines.filter(l => !l.kind && l.actor).filter(l => { const b = blk.filter(x => x.sim === l.actor && x.t <= l.t).at(-1); return b && ['work', 'school'].includes(b.block) && l.t - b.t > 6000; });
   assert.deepEqual(late.map(l => `${l.story}#${l.run} ${l.actor}`), [], 'story steps on a Sim at work or school');
   assert.ok(lines.some(l => l.kind === 'between' && l.cmd === 'set_speed' && l.args.speed === 'skip'), 'night skip');
+  // a Cooking Sim without a stove: one paid Buy-mode buy, then Cooking is planned; no pursuit is planned without an object
+  const buys = lines.filter(l => l.kind === 'buy');
+  assert.ok(buys.length >= 1 && buys.length <= MAX_BUYS && buys.some(l => l.ok && l.query === 'stove'), JSON.stringify(buys));
   // docs/180: off-camera diff (unit + fake run), clock lines, household rotation between days
   {
     const S = (o: Partial<TownSim>): TownSim => ({ id: '1', name: 'A', age: 'Adult', household: 'h1', household_name: 'H1', lot: 'l1', ...o });

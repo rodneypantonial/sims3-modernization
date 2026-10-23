@@ -556,7 +556,10 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   // day planner (docs/171 §12): runs beside the scheduler; stories only get Sims in free blocks (s.blocked)
   let ready = () => {};
   const firstTick = new Promise<void>(r => { ready = r; });
-  const days = cfg.days ? runDays({ call, sleep: io.sleep, now: io.now, timeUp, log: io.log, print }, { cfg: cfg.days === true ? {} : cfg.days, driven, deathOwned, seed, rng, ctx, ready: () => ready(), rotate }) : null;
+  // a pursuit object the home lot lacks: the same paid Buy-mode flow as an object prepare, as its own mode-lock owner (-2)
+  const dayStep = async (cmd: string, args: object) => { const x = await call(cmd, args, /^buy_(open|close)$/.test(cmd) ? 200000 : 20000); if (!x?.ok) throw new Error(`${cmd}: ${x?.error}`); return x.result; };
+  const buy = (query: string) => runNo.run(-2, () => buyInBuyMode(query, rng(seed, 99), dayStep));
+  const days = cfg.days ? runDays({ call, sleep: io.sleep, now: io.now, timeUp, log: io.log, print }, { cfg: cfg.days === true ? {} : cfg.days, driven, deathOwned, seed, rng, ctx, ready: () => ready(), rotate, buy }) : null;
   if (days) await Promise.race([firstTick, days]);
 
   // scheduler: a free lead Sim, then a template weighted by its persona, the world and the categories

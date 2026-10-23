@@ -13,6 +13,7 @@ using Sims3.Gameplay.DreamsAndPromises;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Objects;
+using Sims3.Gameplay.Objects.Appliances;
 using Sims3.Gameplay.Pools;
 using Sims3.Gameplay.Skills;
 using Sims3.Gameplay.StoryProgression;
@@ -39,6 +40,7 @@ namespace Ts3Agent
             Dispatcher.Register("go_to_work", GoToWork);
             Dispatcher.Register("sim_fix_need", SimFixNeed);
             Dispatcher.Register("sim_pursue", SimPursue);
+            Dispatcher.Register("sim_practice", SimPractice);
             Dispatcher.Register("death_rescue", DeathRescue);
             // off-camera life (docs/180)
             Dispatcher.Register("town_snapshot", TownSnapshot);
@@ -635,20 +637,134 @@ namespace Ts3Agent
             return r;
         }
 
-        // sim_pursue {sim, skill}: practice a skill or hobby the way autonomy would: SkillManager.GetStaticSkill(skill).Commodity
-        // (CommodityKind.Skill<Name>), SkillManager.SimCanLearnSkill, then Autonomy.FindBestActionForCommodity(commodity,
-        // AutonomySearchType.Generic) queued at UserDirected priority (homework = skill Homework -> SkillHomework).
+        static CommodityKind SkillCommodity(Sim s, SkillNames n)
+        {
+            Skill st = SkillManager.GetStaticSkill(n);
+            if (st != null && !SkillManager.SimCanLearnSkill(st, s.SimDescription)) throw new McpException(s.FullName + " cannot learn " + n + " (age or species)");
+            if (st != null && st.Commodity != CommodityKind.None) return st.Commodity;
+            return Util.ParseEnum<CommodityKind>("Skill" + n);  // e.g. Homework has no skill record but a commodity
+        }
+
+        // the player's way to practice (docs/171 §16 #8): why FindBestActionForCommodity(Skill<Name>) finds nothing [verified,
+        // ITUN of GameplayData/gameplay.package + Autonomy.cs]: the commodity map only lists outputs with advertised > 0
+        // (CommodityChange.ValidForCommodityInteractionMap) and local autonomy scans only the current lot; Mirror/VanityDresser
+        // PracticeSpeech advertise SkillCharisma but are DisallowAutonomous; the fridge's Have <recipe> advertises Hunger, not
+        // SkillCooking (the skill comes from the pan step); fishing spots sit on world/community lots; nothing advertises
+        // SkillPhotography (the camera's Take Photo is player-aimed). So: scan the home lot's objects for interactions whose
+        // tuning outputs the skill (advertised or actual > 0), plus the fridge's non-snack recipes for Cooking, and keep the best
+        // one whose user-directed Test passes (a player's click).
+        sealed class Practice { public InteractionObjectPair Iop; public float Value; }
+
+        static Dictionary<SkillNames, Practice> PracticeScan(Sim s, Dictionary<CommodityKind, SkillNames> want)
+        {
+            Dictionary<SkillNames, Practice> best = new Dictionary<SkillNames, Practice>();
+            Lot home = s.LotHome;
+            if (home == null) return best;
+            bool cook = want.ContainsKey(CommodityKind.SkillCooking);
+            foreach (GameObject o in home.GetObjects<GameObject>())
+            {
+                if (o == null || o is Sim || o.HasBeenDestroyed || o.Interactions == null) continue;
+                foreach (InteractionObjectPair iop in o.Interactions)
+                {
+                    Tradeoff t = iop.Tuning != null ? iop.Tuning.mTradeoff : null;
+                    if (t == null || t.mOutputs == null) continue;
+                    foreach (CommodityChange ch in t.mOutputs)
+                    {
+                        SkillNames n;
+                        float v = Math.Max(ch.ConstantChange, ch.Value);
+                        if (v > 0f && want.TryGetValue(ch.Commodity, out n)) Consider(best, n, iop, v, s);
+                    }
+                }
+                if (cook && o is Fridge)
+                {
+                    List<InteractionObjectPair> all;
+                    try { all = o.GetAllInteractionsForActor(s); } catch (Exception) { continue; }
+                    foreach (InteractionObjectPair iop in all)
+                    {
+                        Fridge_Have.Definition fd = iop.InteractionDefinition as Fridge_Have.Definition;
+                        if (fd != null && fd.ChosenRecipe != null && !fd.ChosenRecipe.IsSnack) Consider(best, SkillNames.Cooking, iop, 100f, s);
+                    }
+                }
+            }
+            return best;
+        }
+
+        static void Consider(Dictionary<SkillNames, Practice> best, SkillNames n, InteractionObjectPair iop, float v, Sim s)
+        {
+            Practice p;
+            if (best.TryGetValue(n, out p) && p.Value >= v) return;
+            InteractionInstanceParameters ip = new InteractionInstanceParameters(iop, s, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+            GreyedOutTooltipCallback cb = null;
+            try { if (iop.InteractionDefinition.Test(ref ip, ref cb) != InteractionTestResult.Pass) return; }
+            catch (ResetException) { throw; }
+            catch (Exception) { return; }
+            best[n] = new Practice { Iop = iop, Value = v };
+        }
+
+        // sim_practice {sim, skills}: which of the skills the Sim can practice at home the player's way (PracticeScan), once per
+        // planned day (story-day.ts census): {skills: {Painting: {object, interaction}}, missing: [...], cannot: [...]}
+        static object SimPractice(Args a)
+        {
+            RequireLive();
+            Sim s = Util.FindSim(a, "sim");
+            Dictionary<CommodityKind, SkillNames> want = new Dictionary<CommodityKind, SkillNames>();
+            List<object> cannot = new List<object>();
+            foreach (object o in a.List("skills"))
+            {
+                SkillNames n = Util.ParseEnum<SkillNames>(Convert.ToString(o));
+                try { want[SkillCommodity(s, n)] = n; } catch (McpException) { cannot.Add(n.ToString()); }
+            }
+            Dictionary<SkillNames, Practice> best = PracticeScan(s, want);
+            Dictionary<string, object> found = Util.Obj();
+            List<object> missing = new List<object>();
+            foreach (SkillNames n in want.Values)
+            {
+                Practice p;
+                if (!best.TryGetValue(n, out p)) { missing.Add(n.ToString()); continue; }
+                Dictionary<string, object> d = Util.Obj();
+                d["object"] = Util.ObjectName(p.Iop.Target as GameObject);
+                d["interaction"] = p.Iop.InteractionDefinition.GetType().FullName;
+                found[n.ToString()] = d;
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["sim"] = s.FullName;
+            r["skills"] = found;
+            r["missing"] = missing;
+            r["cannot"] = cannot;
+            return r;
+        }
+
+        // sim_pursue {sim, skill}: practice a skill or hobby the player's way: the best home-lot practice interaction
+        // (PracticeScan) queued at UserDirected; none = Autonomy.FindBestActionForCommodity(Skill<Name>, Generic) as before
+        // (homework = skill Homework -> SkillHomework on the Sim's own homework).
         static object SimPursue(Args a)
         {
             RequireLive();
             Sim s = Util.FindSim(a, "sim");
             SkillNames n = Util.ParseEnum<SkillNames>(a.Str("skill"));
-            Skill st = SkillManager.GetStaticSkill(n);
-            CommodityKind c;
-            if (st != null && st.Commodity != CommodityKind.None) c = st.Commodity;
-            else c = Util.ParseEnum<CommodityKind>("Skill" + n);  // e.g. Homework has no skill record but a commodity
-            if (st != null && !SkillManager.SimCanLearnSkill(st, s.SimDescription)) throw new McpException(s.FullName + " cannot learn " + n + " (age or species)");
-            Dictionary<string, object> r = PushBest(s, c, AutonomySearchType.Generic, InteractionPriorityLevel.UserDirected, "skill " + n) as Dictionary<string, object>;
+            CommodityKind c = SkillCommodity(s, n);
+            Dictionary<CommodityKind, SkillNames> want = new Dictionary<CommodityKind, SkillNames>();
+            want[c] = n;
+            Practice p;
+            Dictionary<string, object> r;
+            if (PracticeScan(s, want).TryGetValue(n, out p))
+            {
+                InteractionInstanceParameters ip = new InteractionInstanceParameters(p.Iop, s, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+                InteractionInstance ii = p.Iop.InteractionDefinition.CreateInstanceFromParameters(ref ip);
+                r = Util.Obj();
+                r["sim"] = s.FullName;
+                r["commodity"] = c.ToString();
+                r["interaction"] = SafeName(ii);
+                GameObject t = p.Iop.Target as GameObject;
+                if (t != null) { r["target"] = Util.ObjectName(t); r["targetId"] = Util.Id(t.ObjectId); }
+                r["how"] = "home object";
+                r["queued"] = s.InteractionQueue.Add(ii);
+            }
+            else
+            {
+                r = PushBest(s, c, AutonomySearchType.Generic, InteractionPriorityLevel.UserDirected, "skill " + n + " (no home object for it)") as Dictionary<string, object>;
+                r["how"] = "autonomy";
+            }
             r["skill"] = n.ToString();
             Skill own = s.SkillManager != null ? s.SkillManager.GetElement(n) : null;
             r["level"] = own != null ? own.SkillLevel : 0;
