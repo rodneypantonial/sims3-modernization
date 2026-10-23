@@ -1045,7 +1045,8 @@ const startProbe = (j: Job) => {
   const pf = createWriteStream(join(OUT, `${queueName}-${date}-${j.id}-probe.log`), { flags: 'a' });
   const pr = probe = spawn('python', [join(ROOT, 'tools', 'probe', 'ts3probe.py'), 'serve', '--launch', '--port', values.port!, ...(j.gameArgs?.length ? ['--', ...j.gameArgs] : [])], { cwd: ROOT });
   pr.stdout?.pipe(pf); pr.stderr?.pipe(pf); launched = true;
-  jobGuard = () => pr.exitCode !== null || pr.signalCode !== null ? `probe server exited (${pr.exitCode ?? pr.signalCode})` : !gameRunning() ? 'TS3W.exe process gone' : '';
+  jobGuard = () => pr.exitCode !== null || pr.signalCode !== null ? `probe server exited (${pr.exitCode ?? pr.signalCode})` : !gameRunning() ? 'TS3W.exe process gone'
+    : existsSync(LOG) ? hookFailLine(readFileSync(LOG, 'latin1')) : ''; // a hook refused mid-run (lazy route worker hook) voids the run
 };
 // a fresh load of the job's game start (asi, ini, configs and fixes already in place): one Sess per load
 const loaded = (j: Job): Sess => (sess = { key: keyOf(j), reuse: reuseOf(j), load: ++loads, windows: 0, logOff: logSize(), base: null,
@@ -1209,16 +1210,11 @@ for (const [n, j] of jobs.entries()) {
       for (let i = 0; i < j.run.menuMemory.draws; i++) row.rngDraws.push((await agent('reflect_call', { path: 'Sims3.SimIFace.RandomGen.NextDouble' }))?.result ?? null);
     }
     const jobIniText = readFileSync(join(BIN, 'ts3native.ini'), 'utf8');
-    // self check before any arm runs (fail fast): no ts3native hook FAIL line, and the lazy route worker hook installed before the
-    // profiler attaches (its Frida task attribution rewrites 0xE5A600, which an older asi then refuses)
-    for (const t = Date.now(); !j.run.menuMemory;) {
-      const why = hookFailLine(existsSync(LOG) ? readFileSync(LOG, 'latin1') : '');
-      if (why) throw new Error(why);
-      const st = routeHookState(jobIniText, await get('native'));
-      if (st !== 'wait') { if (st) throw new Error(st); if (Date.now() - t > 1000) log(`${j.id}: self check: route worker hook on after ${Math.round((Date.now() - t) / 1000)} s`); break; }
-      if (Date.now() - t > 120000) throw new Error('self check: [RouteAsync] on but no route plan installed the route worker hook within 120 s (game paused, or no Sim routing?); nothing run');
-      await sleep(5000);
-    }
+    // self check before any arm runs (fail fast): no ts3native hook FAIL line, route worker hook not refused. The hook installs at the
+    // first worker plan, which comes only after profile-world's paused setup and profiler attach, so 'wait' is normal here: the run
+    // guard (hookFailLine every GUARD_MS) and the post-run asyncIdle check catch a later refusal
+    const why0 = hookFailLine(existsSync(LOG) ? readFileSync(LOG, 'latin1') : '') || routeHookState(jobIniText, await get('native'));
+    if (why0 && why0 !== 'wait') throw new Error(why0);
     row.memory.before = await get('memory');
     const resetMax = !!j.ini?.['Verify.Enabled'];
     const c0 = await get(resetMax ? 'native?vfresetmax=1' : 'native'); // read first, then the [Verify] maxima start again
