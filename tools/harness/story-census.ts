@@ -48,6 +48,7 @@ export function fromAgent(a: any): any {
     moon: typeof a.moon_phase === 'number' ? a.moon_phase : undefined,
     lots: [...(a.community_lots ?? []).map((l: any) => ({ ...l, venue: venue(l.venue), community: true })),
       ...(a.households ?? []).filter((h: any) => h.lot).map((h: any) => ({ id: h.lot, name: h.name, household: h.name }))],
+    homeLot: Object.fromEntries((a.households ?? []).filter((h: any) => h.lot).map((h: any) => [String(h.id), String(h.lot)])),
     rabbitholes: a.rabbit_hole_list ?? [],
     objects: a.objects ?? {},
     shops: Object.fromEntries(['register', 'stall'].filter(k => a.objects?.[k]).map(k => [k, a.objects[k]])),
@@ -64,7 +65,9 @@ export function normalize(input: any, save = String(input?.save ?? '')): Census 
   const add = (k: Kind, v: unknown, n = 1) => { const key = norm(v); if (key) have[k].set(key, (have[k].get(key) ?? 0) + n); };
   const counts = (k: Kind, o: any) => {
     if (Array.isArray(o)) for (const e of o) typeof e === 'string' ? add(k, e) : add(k, e?.kind ?? e?.type ?? e?.name, Number(e?.count ?? e?.ids?.length ?? 1));
-    else for (const [key, v] of Object.entries(o ?? {})) add(k, key, Array.isArray(v) ? v.length : Number((v as any)?.count ?? v) || 0);
+    // every sample in an inventory (BP skill books: 180 counted, 20 of 20 samples in inventories): count none placed, so the
+    // need prepares (or skips) instead of a story that finds nothing to target (story-smoke 2026-10-23)
+    else for (const [key, v] of Object.entries(o ?? {})) add(k, key, Array.isArray(v) ? v.length : (v as any)?.samples?.length && (v as any).samples.every((s: any) => s?.inventory) ? 0 : Number((v as any)?.count ?? v) || 0);
   };
   add('world', raw?.world);
   for (const w of raw?.worlds ?? []) if (norm(w) !== norm(raw?.world)) add('world', w);

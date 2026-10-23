@@ -246,6 +246,9 @@ const clockGuard = (async () => {
     // pause bits, game dt, speed and window state at the trip (docs/85 §6: minimize pause = bit 2, device pause = bit 4)
     const cs = await ag('clock_state');
     console.log(`${stamp()} clock_state at the trip: ${JSON.stringify(cs.ok ? cs.result : cs.error)}`);
+    // which modal holds the clock (title, buttons) and whether a world switch is under way (story-smoke 2026-10-23)
+    const pd = await ag('pending_dialogs').catch(() => null), gs = await ag('game_state').catch(() => null);
+    console.log(`${stamp()} at the trip: dialog ${JSON.stringify(pd?.ok ? pd.result : pd?.error).slice(0, 400)}; sub_state ${gs?.result?.sub_state ?? '?'}, world ${gs?.result?.load_file ?? '?'}`);
     prof?.kill();
     await restoreFixes();
     process.exit(1);
@@ -463,7 +466,10 @@ const upkeep = (async () => {
     const k = await ag('keep_alive', { threshold: -50 }); await ag('decline_requests');
     const ap = await ag('autopilot');
     await checkStuck();
-    appendFileSync(`${pre}-upkeep.log`, `${stamp()} ${k.ok ? `topped ${k.result.topped_up.length} repaired ${k.result.repaired?.length ?? 0}` : k.error} ${ap.ok ? `speedfix ${ap.result.speed_fixes} dialogs ${ap.result.cleared.length}` : ''}\n`);
+    const cleared: string[] = ap.ok ? ap.result.cleared : [];
+    appendFileSync(`${pre}-upkeep.log`, `${stamp()} ${k.ok ? `topped ${k.result.topped_up.length} repaired ${k.result.repaired?.length ?? 0}` : k.error} ${ap.ok ? `speedfix ${ap.result.speed_fixes} dialogs ${cleared.length}${cleared.length ? ` (${cleared.join('; ')})` : ''}${ap.result.restarted ? ' autopilot restarted' : ''}` : ''}\n`);
+    // which game dialog the autopilot answered, beside the story steps (docs/171 §13)
+    if (story && cleared.length) appendFileSync(`${pre}-story.jsonl`, JSON.stringify({ kind: 'dialog', t: Date.now(), answered: cleared, ...(ap.result.restarted && { restarted: true }) }) + '\n');
     untilCheck();
     if (stopped) break;
     await sleep(30000);

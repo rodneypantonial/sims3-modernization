@@ -349,3 +349,20 @@ stranger. Set on life-toddler-skills, life-baby-care, skill-homework.
 1.39 vs work 1.00 pursuits per Sim-day; 15 injected dangers rescued, 0 deaths); story-fuzzer, story-lint, story-report,
 story-census, queue self-checks; `story-fuzzer.ts --check`; lint CLI clean; `queue.ts --dry-run queues/story-days.json`.
 Not run in game: every command, thresholds, Skip speed under the autopilot, the speed at which 25 min covers 2 sim days.
+
+## 13. First live run (story-smoke 2026-10-23, BP, seed 1; fixes built offline, no game run since)
+
+`probe-out/queue/chain145.log`, `<tag>-story.jsonl`, `-activity.jsonl`, `-upkeep.log` of `story-smoke-2026-10-23-bp-story-smoke`.
+FAIL "sim clock stuck at day 1 08:00 for ~60 s", 29 stories, 75 log lines; ledger §292.
+
+| Failure | Cause | Fix |
+|---|---|---|
+| clock stall | story `travel-university` #24 took the household to the University world at 02:55:07 [verified: activity lists University townies from 459 s, upkeep "no active household", clock day 1 08:00 = the new world]; the age-up and Buy Books stories had failed before any dialog. After arrival the game stayed script-paused 60 s with nothing answered: the autopilot task did not survive the switch [inferred] | travel templates skipped unless config `travel: true` (run alone); `autopilot` restarts a task idle > 2 s (`restarted` in its answer); upkeep logs dialog titles and adds `{kind: "dialog"}` lines to the story log; the clock guard prints `pending_dialogs` and `sub_state` at the trip |
+| "no sim named 'Marie Desmarais'" x3 (+ Morrigan after the trip) | Marie is in household `Tourist` (no home lot): her SimDescription leaves every household while she is despawned [verified: census + activity] | townies only from households with a home lot (census `homeLot`); "no sim named", "not in the world", "has no motive", greyed or empty pies = a `skip` line `not available`, the story ends unfailed, a vanished Sim leaves the driven set |
+| pie labels (Chat, Fish, Take Shower, Quick Meal, Sleep, Work Out, Buy Books, Paint, Adopt, WooHoo) | (a) entries carry their menu path ("Friendly... / Chat") [verified: `BuildMenu`], (b) busy Sims: Caroline at work, Victoria (household Ritter) a bouncer all run, Bobbie (Gamboa, no lot) a mixologist [verified: activity], (c) targets on other households' lots (census samples are any lot) | a label matches the entry or any path segment; `list_interactions` with disabled entries: a greyed match or no enabled entry = not available; object targets: the actor's own home lot, then lots no household lives on; `list_objects` on the home lot as fallback. Labels themselves unverified until the next run (I-171-30) |
+| Wogan Hemlock has no motive Hunger | vampire: VampireThirst | `set_motive` and `sim_fix_need` map Hunger to VampireThirst; other missing motives = not available |
+| restore_outfit: wears no agent parts | wear_parts never dressed her | no-op success |
+| no object skill book to target | census counted 180 skill books, all 20 samples in inventories | an object kind whose samples are all in inventories counts 0 (need prepares or skips; `skill-homework` now skips: homework lives in inventories); a target with nothing placed runs the template's object prepare (`buy_object` id) once |
+| travel-vacation: missing argument 'world' | template | `world: "france"` |
+
+Open: `pregnancy_advance` NullReferenceException (Katelyn, partner Bobbie), `cas_open` / `set_skill` timeouts were the trip's loading screen. Next: rerun `queues/story-smoke.json` and read the `not available` and `label never matched` counts.

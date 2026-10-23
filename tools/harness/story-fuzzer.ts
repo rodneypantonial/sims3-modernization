@@ -11,7 +11,7 @@
 // (persona of the story's lead actor, world from the census). Config (JSON, all optional): seed, stories (cap N), minutes
 // (cap, else the window), driven [8,12], parallel 4, gapS [3,10] between story starts, cameraP 0.3 / modeP 0.05 per start,
 // maxPrepares 20, maxSpawns 6, only [ids or prefixes], categories {cat: weight}, persona (force one), content (dir),
-// censusOnly (scratch copy + world_census into the cache, no stories).
+// censusOnly (scratch copy + world_census into the cache, no stories), travel (run travel templates; off: they unload the world).
 // Randomness: the scheduler draws from rng(seed); story run k draws from rng(seed, k), so a story replays from (seed, k).
 // Log <tag>-story.jsonl (docs/171 §5): a step line per agent call of a story, plus kind census | prepare | skip | between
 // (camera jump, build mode) | scratch | coverage lines. Every call also lands in <tag>-calls.jsonl through profile-world's ag.
@@ -30,6 +30,13 @@ export const AGES = ['Baby', 'Toddler', 'Child', 'Teen', 'YoungAdult', 'Adult', 
 const PICKS = ['driven', 'townie', 'new'];
 const BLOCKED = new Set(['load_save', 'load_world', 'fresh_world', 'quit_game', 'enter_live_mode']);
 const TARGET_KINDS: Kind[] = ['object', 'shop', 'rabbithole', 'venue', 'age', 'occult', 'pet', 'skillclass'];
+// a travel story unloads the world: every other running story loses its Sims and the loading screen trips profile-world's clock
+// guard (story-smoke 2026-10-23, docs/171 §13); skipped unless the config sets travel: true (then run it with parallel: 1)
+const TRAVEL = new Set(['travel_vacation', 'travel_university', 'travel_future', 'travel_home']);
+// the Sim is not there now (despawned townie, at work, in a rabbit hole, another world) or lacks the motive: a skip, not a failure
+export const UNAVAILABLE = /no sim named|not (currently )?in the world|not instantiated|has no motive|^busy: |^no enabled interactions/;
+// a pie label matches the whole entry or any path segment ("Friendly... / Chat" matches "Chat")
+export const labelHit = (entry: string, want: string) => String(entry).toLowerCase().split(' / ').some((_, i, a) => a.slice(i).join(' / ').startsWith(want));
 export const STORIES_DIR = resolve(import.meta.dirname, 'stories');
 
 // family: the role's Sim comes from the same household as that (earlier) role's Sim (a parent of the child role)
@@ -40,7 +47,7 @@ export type Template = { id: string; category: string; weight?: number; actors: 
 type Bias = { categoryBias?: Record<string, number>; templateBias?: Record<string, number> };
 type Persona = Bias & { id: string; household?: { ages?: string[] } };
 export type Content = { templates: Template[]; personas: Persona[]; categories: Record<string, number>; worlds: Record<string, Bias> };
-export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig };
+export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean };
 
 // ---- seeded randomness (mulberry32); story k gets its own stream
 export function rng(seed: number, k = 0) {
@@ -196,6 +203,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   const only = cfg.only ?? [];
   const eligible = content.templates.filter(t => {
     if (only.length && !only.some(o => t.id === o || t.id.startsWith(o))) return false;
+    if (!cfg.travel && t.steps.some(s => TRAVEL.has(s.cmd))) { skip(t, 'travel leaves the world (config travel: true)'); return false; }
     const miss = (t.needs ?? []).find(n => needStatus(C, n, { envFree: io.envFree }) === 'missing');
     if (miss) { skip(t, `missing ${miss.kind}${miss.value ? ` ${[miss.value].flat().join('|')}` : ''}`); return false; }
     return true;
@@ -207,7 +215,11 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   const householdOf = new Map<string, string>((C.raw?.sims ?? []).filter((s: any) => s.household != null).map((s: any) => [String(s.id), String(s.household)]));
   const activeHousehold = (C.raw?.sims ?? []).find((s: any) => s.active && s.household != null)?.household;
   const asSim = (s: any, active: boolean): Sim => ({ id: String(s.id), name: String(s.name), age: String(s.age), female: femaleOf.get(String(s.id)), occult: occultOf.get(String(s.id)) ?? [], species: s.species, active, lot: s.lot, household: householdOf.get(String(s.id)) });
-  const listSims = async (scope: string) => { const r = await io.ag('list_sims', { scope }); return Array.isArray(r?.result) ? r.result.filter((s: any) => s.in_world && !s.species && !s.ghost) : []; };
+  // household id -> home lot id (census households); townies only from households with a home: Tourist, service, role and
+  // homeless households come and go (story-smoke 2026-10-23: a Tourist despawned between steps, a bouncer and a mixologist
+  // never took a story interaction); a census without households (fixture) keeps every Sim
+  const homeLot: Record<string, string> | undefined = C.raw?.homeLot;
+  const listSims = async (scope: string) => { const r = await io.ag('list_sims', { scope }); return Array.isArray(r?.result) ? r.result.filter((s: any) => s.in_world && !s.species && !s.ghost && (!homeLot || scope === 'household' || homeLot[householdOf.get(String(s.id)) ?? ''])) : []; };
   const [lo, hi] = cfg.driven ?? [8, 12], want = R.int(lo, hi);
   const driven: Sim[] = (await listSims('household')).map((s: any) => asSim(s, true));
   const townies = async () => { const ids = new Set(driven.map(s => s.id)); const l = (await listSims('world')).filter((s: any) => !ids.has(String(s.id))); for (let i = l.length - 1; i > 0; i--) { const j = R.int(0, i); [l[i], l[j]] = [l[j], l[i]]; } return l; };
@@ -239,9 +251,10 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
 
   // one prepare (docs/171 §4): object = catalog_search + buy_object near home; age / occult / pet = make_sim (+ make_occult);
   // season / moon = test_env fixed (envFree only)
-  const prepare = async (n: Need & { age?: string; gender?: string }, r: ReturnType<typeof rng>, t: Template): Promise<Sim | true | null> => {
+  // answer: the made Sim, the placed object's id, true (done, nothing to target) or null (failed)
+  const prepare = async (n: Need & { age?: string; gender?: string }, r: ReturnType<typeof rng>, t: Template): Promise<Sim | string | true | null> => {
     const v = r.pick([n.value ?? []].flat()) ?? '', at = io.now();
-    let ok = false, err = '', made: Sim | null = null;
+    let ok = false, err = '', made: Sim | null = null, placed = '';
     const calls: { cmd: string; args: object; sim?: string }[] = []; // logged: --replay repeats them (a made Sim's new name mapped)
     const step = async (cmd: string, args: object) => {
       const x = await call(cmd, args, 20000), c = { cmd, args, ...(x?.result?.sim && { sim: String(x.result.sim) }) };
@@ -254,7 +267,8 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
         const hits = await step('catalog_search', { query: v });
         const p = r.pick((Array.isArray(hits) ? hits : []).filter((h: any) => !h.wall));
         if (!p) throw new Error(`catalog_search ${v}: no product`);
-        await step('buy_object', { product: p.product, near: 'home', free: true });
+        const b = await step('buy_object', { product: p.product, near: 'home', free: true });
+        if (b?.id && b.where === 'placed') placed = String(b.id); // "inventory" = no room: nothing to target
       } else if (n.kind === 'season' || n.kind === 'moon') {
         const moon = n.kind === 'moon' ? (MOON[norm(v)] ?? Number(v)) : undefined;
         await step('test_env', { mode: 'fixed', season: n.kind === 'season' ? v.toLowerCase() : String(C.raw?.season ?? 'summer').toLowerCase(), ...(moon !== undefined && { moon_phase: moon }) });
@@ -274,11 +288,11 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     if (!ok) return null;
     C.have[n.kind].set(norm(v), (C.have[n.kind].get(norm(v)) ?? 0) + 1); // the world has it now
     if (made && n.kind !== 'pet') { assignPersona(made); driven.push(made); return made; }
-    return true;
+    return placed || true;
   };
 
   // a step target: a string (with $ refs) or {find, value} resolved from the census, else list_objects
-  const resolveTarget = async (tg: TStep['target'], r: ReturnType<typeof rng>, actors: Record<string, Sim>, sub: (x: any) => any, key: string): Promise<{ ref?: string; lot?: string }> => {
+  const resolveTarget = async (tg: TStep['target'], r: ReturnType<typeof rng>, actors: Record<string, Sim>, sub: (x: any) => any, key: string, me?: Sim, t?: Template): Promise<{ ref?: string; lot?: string }> => {
     if (tg === undefined) return {};
     if (typeof tg === 'string') return { ref: sub(tg) };
     const vals = isAny(tg.value) ? [] : [tg.value!].flat().map(norm), match = (x: unknown) => !vals.length || vals.includes(norm(x));
@@ -296,11 +310,23 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
       const pool = tg.find === 'rabbithole' ? C.raw?.rabbitholes : tg.find === 'shop' ? C.raw?.shops : C.raw?.objects;
       const known = Array.isArray(pool) ? pool.filter((o: any) => match(o.type ?? o.kind)).flatMap((o: any) => o.id ? [o] : (o.ids ?? []).map((id: any) => ({ id })))
         : Object.entries(pool ?? {}).filter(([k]) => match(k)).flatMap(([, v]) => samplesOf(v));
-      const o = r.pick(known.filter((o: any) => o?.id));
+      // the actor's own home first, then lots no household lives on: another household's bed, shower or fridge is not
+      // usable by a visitor (story-smoke 2026-10-23: Take Shower / Sleep / Quick Meal on strangers' lots never matched)
+      const home = me?.household != null ? homeLot?.[me.household] : undefined, homes = new Set(Object.values(homeLot ?? {}));
+      const ids = known.filter((o: any) => o?.id), own = ids.filter((o: any) => home && String(o.lot) === home);
+      const o = r.pick(own) ?? r.pick(ids.filter((o: any) => !homes.has(String(o.lot))));
       if (o) return { ref: String(o.id), ...(o.lot && { lot: `lot:${o.lot}` }) };
-      const q = await call('list_objects', { query: vals.length ? [tg.value!].flat()[0] : tg.find });
+      const query = String(vals.length ? [tg.value!].flat()[0] : tg.find);
+      const q = await call('list_objects', { query: query.replace(/\s+/g, ''), include_sims: false, ...(home && { lot: `lot:${home}` }) });
       const hit = r.pick(Array.isArray(q?.result) ? q.result.filter((x: any) => !x.in_use) : []);
-      if (hit) return { ref: String(hit.id) };
+      if (hit) return { ref: String(hit.id), ...(home && { lot: `lot:${home}` }) };
+      // none placed (the census counts inventory copies too, e.g. skill books): the template's object prepare buys one now
+      const nd = tg.find === 'object' ? t?.needs?.find(n => n.kind === 'object' && n.prepare && (!vals.length || [n.value ?? []].flat().some(v => vals.includes(norm(v))))) : undefined;
+      if (nd && t && prepares < (cfg.maxPrepares ?? 20)) {
+        prepares++;
+        const id = await prepare(nd, r, t);
+        if (typeof id === 'string') return { ref: id };
+      }
     }
     throw new Error(`no ${tg.find}${tg.value ? ` ${[tg.value].flat().join('|')}` : ''} to target`);
   };
@@ -325,7 +351,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
         const occ = role.occult == null ? null : r.pick([role.occult].flat());
         const age = r.pick(role.age ?? ['Adult']);
         const made = await prepare(occ ? { kind: 'occult', value: occ, age, gender: role.gender } : { kind: 'age', value: age, gender: role.gender }, r, t);
-        if (!made || made === true) throw new Error(`actor ${role.role}: none fits and make_sim failed`);
+        if (!made || typeof made !== 'object') throw new Error(`actor ${role.role}: none fits and make_sim failed`);
         take(role.role, made);
       }
       for (const n of t.needs ?? []) {
@@ -338,7 +364,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     // the death role's Sim leaves the death guard for the rest of the run (its death may come after the last step)
     if (t.death && actors[t.death]) deathOwned.set(actors[t.death].id, `${t.id}#${k}`);
     const names = Object.fromEntries(Object.entries(actors).map(([k, s]) => [k, s.name]));
-    let failed = false;
+    let failed = false, unavailable = false;
     for (const [i, s] of t.steps.entries()) {
       if (io.halted() || io.now() - t0 >= capMs) break;
       const actor = s.actor ? actors[s.actor] : undefined;
@@ -351,21 +377,34 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
         let c0 = -1, sent: any = null;
         const go = async (c: string, a: object, to?: number) => { while (gate) await gate; c0 = io.now(); return call(c, a, to); };
         try {
-          target = await resolveTarget(s.target, r, actors, sub, `${t.id}#${k}`);
+          target = await resolveTarget(s.target, r, actors, sub, `${t.id}#${k}`, actor, t);
           const args = { ...(actor && { sim: actor.name }), ...(target.ref && { target: target.ref }), ...sub(s.args ?? {}) };
           if (cmd === 'save_game') args.name = scratch; // never the loaded file, never a Baseline
           if (s.cmd === 'interact' || s.cmd === 'any_interaction') {
             // interact: a random enabled entry whose label starts with the step's label (docs/171 §8: "Have" = any meal); the
             // exact label then goes to do_interaction, which takes an exact match before its substring match
-            const l = await call('list_interactions', args), want = s.label?.toLowerCase();
-            const e = r.pick((l?.result?.interactions ?? []).filter((x: any) => !x.disabled_reason && !x.pick_from && (!want || String(x.interaction).toLowerCase().startsWith(want))));
-            if (!e && want && l?.ok) cov[t.id].labelMiss[s.label!] = (cov[t.id].labelMiss[s.label!] ?? 0) + 1;
+            // (label = the whole entry or a path segment). A matching entry that is greyed out, or no enabled entry at all (at
+            // work, in a rabbit hole, routing away) = the Sim is busy: a skip, not a label miss
+            const l = await call('list_interactions', { ...args, include_disabled: true }), want = s.label?.toLowerCase();
+            const all: any[] = (l?.result?.interactions ?? []).filter((x: any) => !x.pick_from), on = all.filter(x => !x.disabled_reason);
+            const e = r.pick(on.filter(x => !want || labelHit(x.interaction, want)));
+            const grey = want ? all.find(x => x.disabled_reason && labelHit(x.interaction, want)) : undefined;
+            if (!e && want && l?.ok && on.length && !grey) cov[t.id].labelMiss[s.label!] = (cov[t.id].labelMiss[s.label!] ?? 0) + 1;
             r2 = e ? { ...await go((cmd = 'do_interaction'), (sent = { ...args, interaction: e.interaction })), picked: e.interaction }
-              : { ok: false, error: !l?.ok ? l?.error : want ? `no enabled interaction starting with "${s.label}"` : 'no enabled interaction' };
+              : { ok: false, error: !l?.ok ? l?.error : grey ? `busy: "${grey.interaction}" greyed out (${grey.disabled_reason})` : !on.length ? 'no enabled interactions (busy or away)'
+                : want ? `no enabled interaction starting with "${s.label}"` : 'no enabled interaction' };
           } else r2 = await go(cmd, (sent = args), s.maxS ? Math.max(8000, s.maxS * 1000) : undefined);
         } catch (x: any) { r2 = { ok: false, error: x.message }; }
         if (c0 < 0) c0 = io.now(); // nothing sent (no target, no matching label)
         ms = io.now() - c0;
+        if (!r2?.ok && UNAVAILABLE.test(String(r2?.error))) {
+          r2 = { ok: false, unavailable: String(r2.error) };
+          cov[t.id].skipped['not available'] = (cov[t.id].skipped['not available'] ?? 0) + 1; // one skip line each time (skip() logs a reason once)
+          io.log({ kind: 'skip', t: c0, story: t.id, why: 'not available', run: k, step: i, cmd, sim: actor?.name ?? sent?.sim ?? null, error: r2.unavailable.slice(0, 300), ...ctx });
+          // gone from every household (despawned townie, another world): never picked again
+          if (/no sim named/.test(r2.unavailable)) for (const d of driven.filter(d => r2.unavailable.includes(`'${d.name}'`))) driven.splice(driven.indexOf(d), 1);
+          return r2;
+        }
         // t = the step's start (epoch ms), ms = its call time (the wait after it is not counted); args = what was sent (--replay)
         io.log({ t: c0, seed, story: t.id, run: k, step: i, cmd, actor: actor?.name ?? null, simId: actor?.id ?? null, target: target.ref ?? null, lot: target.lot ?? actor?.lot ?? null,
           ok: !!r2?.ok, ms, args: sent, ...(r2?.picked && { label: r2.picked }), ...(!r2?.ok && { error: String(r2?.error ?? 'no answer').slice(0, 300) }), world: C.world, save: scratch });
@@ -374,9 +413,10 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
       // fixed waitS (default 10) or adaptive waitUntil, as repro steps (repro-loop.ts); the wait is the story's own, other stories run on
       await runStep({ cmd: s.cmd, waitS: s.waitS ?? 10, waitUntil: s.waitUntil, minS: s.minS, maxS: s.maxS, note: `story ${t.id} k${k} step ${i}` } as LoopStep,
         { ag: call, step: exec, sleep: io.sleep, now: io.now, halted: () => io.halted() || io.now() - t0 >= capMs, log: l => print(l) }).catch(x => { r2 = { ok: false, error: x.message }; });
+      if (r2?.unavailable) { if (s.optional) continue; unavailable = true; break; }
       if (r2?.ok) cov[t.id].ok++; else { cov[t.id].failed++; if (!s.optional) { failed = true; break; } }
     }
-    print(`story ${t.id} #${k} ${failed ? 'stopped at a failed step' : 'done'} (${Object.values(names).join(', ')})`);
+    print(`story ${t.id} #${k} ${failed ? 'stopped at a failed step' : unavailable ? 'skipped: not available' : 'done'} (${Object.values(names).join(', ')})`);
     release();
   };
 
@@ -479,6 +519,7 @@ export const parseConfig = (spec: string): StoryConfig => {
   for (const k of ['from', 'to']) if (c[k] !== undefined && !(typeof c[k] === 'number' && c[k] >= 0)) throw new Error(`story config: ${k} must be seconds >= 0`);
   if (c.from !== undefined && c.to !== undefined && c.from >= c.to) throw new Error('story config: from must be < to');
   if (c.censusOnly !== undefined && typeof c.censusOnly !== 'boolean') throw new Error('story config: censusOnly must be true or false');
+  if (c.travel !== undefined && typeof c.travel !== 'boolean') throw new Error('story config: travel must be true or false');
   if (c.days !== undefined && typeof c.days !== 'boolean' && !(c.days && typeof c.days === 'object' && !Array.isArray(c.days)
     && ['tickS', 'workPursuits', 'freePursuits'].every(k => c.days[k] === undefined || Number(c.days[k]) >= 0) && (c.days.nightSkip === undefined || typeof c.days.nightSkip === 'boolean')))
     throw new Error('story config: days must be true or {tickS, nightSkip, workPursuits, freePursuits}');
@@ -510,13 +551,14 @@ export function loadStory(spec: string, o: { seed?: string; envFree?: boolean })
 }
 
 // ---- fake game + virtual clock (dry run and self-check)
-export function fakeGame(raw: any, o: { save?: string; failSave?: boolean; fail?: string[] } = {}) {
+export function fakeGame(raw: any, o: { save?: string; failSave?: boolean; fail?: string[]; errors?: Record<string, string> } = {}) {
   let save = o.save ?? 'Baseline-SV', t = 0, seq = 0, made = 0;
   const q: { at: number; seq: number; r: () => void }[] = [], calls: { cmd: string; args?: any; t: number }[] = [];
   const sims = (fromAgent(raw).sims ?? []).map((s: any) => ({ ...s }));
   const ag = async (cmd: string, args?: any): Promise<any> => {
     calls.push({ cmd, args, t });
     if (o.fail?.includes(cmd)) return { ok: false, error: `${cmd} refused (fixture)` };
+    if (o.errors?.[cmd]) return { ok: false, error: o.errors[cmd].replace('$sim', String(args?.sim)) }; // the game's own error text
     const sum = (s: any) => ({ id: s.id, name: s.name, age: s.age, in_world: s.in_world !== false, ...(s.species && { species: s.species }) });
     switch (cmd) {
       case 'game_state': return { ok: true, result: { sub_state: 'LiveModeState', save_name: save } };
@@ -567,7 +609,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const { values } = parseArgs({ options: { check: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, seed: { type: 'string' }, config: { type: 'string' }, census: { type: 'string' }, content: { type: 'string' }, minutes: { type: 'string' }, 'env-free': { type: 'boolean' }, replay: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } } });
   const dir = values.content ? resolve(values.content) : STORIES_DIR;
   // the plan of one seed on the fake game: log lines as plan lines (virtual mm:ss)
-  const dry = async (cfg: StoryConfig, content: Content, raw: any, o: { failSave?: boolean; save?: string; envFree?: boolean; quiet?: boolean } = {}) => {
+  const dry = async (cfg: StoryConfig, content: Content, raw: any, o: { failSave?: boolean; save?: string; envFree?: boolean; quiet?: boolean; errors?: Record<string, string> } = {}) => {
     const g0 = fakeGame(raw, o), g = cfg.days ? withDays(g0, fromAgent(raw).sims) as typeof g0 : g0, lines: any[] = [], out: string[] = [];
     const mmss = (t: number) => `${String(Math.floor(t / 60000)).padStart(2, '0')}:${String(Math.floor(t / 1000) % 60).padStart(2, '0')}`;
     const io: StoryIO = { ag: g.ag, sleep: g.sleep, now: g.now, halted: () => false, envFree: o.envFree, census: normalize(raw, 'fixture'),
@@ -649,6 +691,17 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     // interact labels match as a prefix; a label no entry starts with is counted for the coverage table
     assert.ok(steps.filter(l => l.story === 'daily-cook').every(l => !l.ok && /starting with "Prepare Food"/.test(l.error)) && a.cov['daily-cook'].labelMiss['Prepare Food'] > 0);
     assert.ok(steps.filter(l => l.story === 'social-chat' && l.step === 0).every(l => l.ok && l.label === 'Chat' && l.args.interaction === 'Chat'));
+    // first live run (docs/171 §13): path segments match, unavailable Sims skip, travel templates skip unless travel: true
+    assert.ok(labelHit('Friendly... / Chat', 'chat') && labelHit('Quick Meal... / Cereal', 'quick meal') && labelHit('Order Drink... / Simoleon Sunrise', 'order drink... / simoleon') && !labelHit('Watch TV', 'chat'));
+    for (const m of ["no sim named 'Marie Desmarais'", 'Wogan Hemlock has no motive Hunger', 'X is not currently in the world (not instantiated)', 'busy: "Take Shower" greyed out (x)', 'no enabled interactions (busy or away)']) assert.ok(UNAVAILABLE.test(m), m);
+    assert.ok(!UNAVAILABLE.test('no enabled interaction starting with "Chat"') && !UNAVAILABLE.test('no object skill book to target'));
+    const travelT: Template = { id: 'travel-x', category: 'normal', actors: [], steps: [{ cmd: 'travel_university', waitS: 5 }] };
+    const tv = await dry({ seed: 1, stories: 1, minutes: 1 }, { ...content, templates: [travelT] }, FIXTURE, { quiet: true });
+    assert.ok(tv.lines.some(l => l.kind === 'skip' && l.story === 'travel-x' && /travel/.test(l.why)) && !tv.calls.some(c => c.cmd === 'travel_university'), 'travel skipped');
+    // a Sim gone from every household: one skip line, the story ends unfailed, the Sim leaves the driven set
+    const goneT: Template = { id: 'gone-x', category: 'normal', actors: [{ role: 'a' }], steps: [{ cmd: 'set_motive', actor: 'a', args: { motive: 'Hunger', value: -50 }, waitS: 5 }] };
+    const gone = await dry({ seed: 1, stories: 2, minutes: 2 }, { ...content, templates: [goneT] }, FIXTURE, { quiet: true, errors: { set_motive: "no sim named '$sim'" } });
+    assert.ok(gone.lines.some(l => l.kind === 'skip' && l.why === 'not available') && gone.cov['gone-x'].failed === 0 && !gone.lines.some(l => !l.kind && l.cmd === 'set_motive'), 'not available = skip');
     // replay: the window 60-300 s of run a, same calls in the same order at the same offsets, made Sims renamed
     const from = 60, to = 300, T0 = a.lines[0].t;
     const want = a.lines.filter(l => l.args && (!l.kind || l.kind === 'between') && l.t >= T0 + from * 1000 && l.t < T0 + to * 1000).sort((p, q) => p.t - q.t);
