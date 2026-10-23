@@ -36,17 +36,21 @@ type R = { next: () => number; int: (a: number, b: number) => number; pick: <T>(
 // off-camera changes between two town snapshots (docs/180 §4): Sims outside the active household (in either snapshot).
 // births = new Baby; arrivals = new non-Baby (immigration, a new townie); gone = vanished (EA's kill and emigrate both
 // dispose the description, so death and leaving town look alike here); deaths = dead flag set; moves = household or home lot
-// changed; jobs = job name changed; promotions = same job, level up; marriages = married set; partners = new partner
-export type TownSim = { id: string; name: string; age: string; household?: string | null; household_name?: string; lot?: string | null; partner?: string; married?: boolean; job?: string; level?: number; dead?: string };
+// changed; jobs = job name changed; promotions = same job, level up; marriages = married set; partners = new partner;
+// pools = EA's pool households (town_snapshot `pool`: stray pets, aliens, mermaids, travellers) churn by household, not life
+// events (story-days 2026-10-23: PetHousehold 48 arrivals / 48 gone in 7 days)
+export type TownSim = { id: string; name: string; age: string; household?: string | null; household_name?: string; lot?: string | null; partner?: string; married?: boolean; job?: string; level?: number; dead?: string; pool?: boolean };
 export type TownSnap = { day_number: number; hour?: number; active_household?: string | null; story_progression?: string; sims: TownSim[] };
 export const TOWN_KEYS = ['births', 'arrivals', 'deaths', 'gone', 'moves', 'jobs', 'promotions', 'marriages', 'partners'] as const;
 export function townDiff(prev: TownSnap, cur: TownSnap) {
   const P = new Map(prev.sims.map(s => [s.id, s])), C = new Map(cur.sims.map(s => [s.id, s]));
   const off = (s?: TownSim) => !s || (s.household ?? null) !== (cur.active_household ?? null) && (s.household ?? null) !== (prev.active_household ?? null);
   const out: Record<(typeof TOWN_KEYS)[number], string[]> = Object.fromEntries(TOWN_KEYS.map(k => [k, []])) as any;
+  const pools: Record<string, { arrivals: number; gone: number }> = {}, tally = (s: TownSim, k: 'arrivals' | 'gone') => (pools[s.household_name ?? '-'] ??= { arrivals: 0, gone: 0 })[k]++;
   for (const c of cur.sims) {
     const p = P.get(c.id);
     if (!off(c) || p && !off(p)) continue;
+    if (c.pool) { if (!p) tally(c, 'arrivals'); continue; } // a pet adopted out of the pool is a move (not skipped)
     if (!p) { out[c.age === 'Baby' ? 'births' : 'arrivals'].push(`${c.name} (${c.household_name ?? '-'})`); continue; }
     if (c.dead && !p.dead) out.deaths.push(`${c.name} (${c.dead})`);
     if (p.household !== c.household || p.lot !== c.lot) out.moves.push(`${c.name}: ${p.household_name ?? '-'} @ ${p.lot ?? 'no lot'} -> ${c.household_name ?? '-'} @ ${c.lot ?? 'no lot'}`);
@@ -55,11 +59,11 @@ export function townDiff(prev: TownSnap, cur: TownSnap) {
     if (c.married && !p.married) out.marriages.push(`${c.name} + ${C.get(c.partner!)?.name ?? c.partner}`);
     else if (c.partner && c.partner !== p.partner && !c.married) out.partners.push(`${c.name} + ${C.get(c.partner)?.name ?? c.partner}`);
   }
-  for (const p of prev.sims) if (!C.has(p.id) && off(p)) out.gone.push(`${p.name} (${p.household_name ?? '-'})`);
+  for (const p of prev.sims) if (!C.has(p.id) && off(p)) p.pool ? tally(p, 'gone') : out.gone.push(`${p.name} (${p.household_name ?? '-'})`);
   // a couple is one marriage, not two
   out.marriages = [...new Set(out.marriages.map(m => m.split(' + ').sort().join(' + ')))];
   out.partners = [...new Set(out.partners.map(m => m.split(' + ').sort().join(' + ')))];
-  return out;
+  return { ...out, pools };
 }
 
 const KIDS = ['Child', 'Teen'], NO_PLAN = ['Baby', 'Toddler'];
@@ -176,7 +180,7 @@ type IO = { call: (cmd: string, args?: object, to?: number) => Promise<any>; sle
 // rng factory as story-fuzzer.ts rng (passed in: no import cycle at load time)
 export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; deathOwned: Map<string, string>; seed: number; rng: (seed: number, k: number) => R; ctx: object; ready?: () => void; rotate?: (day: number) => Promise<boolean>; buy?: (query: string) => Promise<unknown> }) {
   const { cfg, driven, deathOwned, ctx } = o, tickMs = (cfg.tickS ?? 5) * 1000;
-  type St = { day: number; type?: DayType; can?: Set<string>; blocks: Block[]; planned: string[]; done: Set<string>; failed: Set<string>; tried: Set<string>; oldAgeDay?: number; backlog?: Pursuit[]; entered: Set<string>; lastFix: Record<string, number>; workTries: number; dueDays: Set<number>; attended: Set<number>; rescues: number; dead?: boolean; ghostAtStart?: boolean; block?: string };
+  type St = { day: number; type?: DayType; can?: Set<string>; blocks: Block[]; planned: string[]; done: Set<string>; failed: Set<string>; tried: Set<string>; oldAgeDay?: number; backlog?: Pursuit[]; entered: Set<string>; lastFix: Record<string, number>; workTries: number; dueDays: Set<number>; attended: Set<number>; rescues: number; dead?: boolean; ghostAtStart?: boolean; block?: string; name: string; since?: number };
   const st = new Map<string, St>();
   const byType: Record<string, { simDays: number; planned: number; done: number; carried: number; backlog: number }> = Object.fromEntries(DAY_TYPES.map(t => [t, { simDays: 0, planned: 0, done: 0, carried: 0, backlog: 0 }]));
   const lastGuard = new Map<string, number>(), days = new Set<number>(), bought = new Set<string>();
@@ -222,7 +226,7 @@ export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; de
         const before = [...driven];
         if (await o.rotate(c.day_number)) {
           rotateDay = c.day_number + cfg.rotate; rotations++;
-          for (const s of before) if (!driven.includes(s)) { const x = st.get(s.id); if (x && !x.dead) closeDay(s, x); s.blocked = undefined; }
+          for (const s of before) if (!driven.includes(s)) { const x = st.get(s.id); if (x && !x.dead) closeDay(s, x); if (x) x.since = undefined; s.blocked = undefined; }
           continue; // re-read the clock with the new household
         } else rotateDay = c.day_number + 1; // try again the next day
       }
@@ -232,7 +236,8 @@ export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; de
       const s = sims.find(x => x.id === String(d.id) || x.name === d.sim);
       if (!s) continue;
       let x = st.get(s.id);
-      if (!x) st.set(s.id, x = { day: -1, blocks: [], planned: [], done: new Set(), failed: new Set(), tried: new Set(), entered: new Set(), lastFix: {}, workTries: 0, dueDays: new Set(), attended: new Set(), rescues: 0, ghostAtStart: !!d.guard?.ghost });
+      if (!x) st.set(s.id, x = { name: s.name, day: -1, blocks: [], planned: [], done: new Set(), failed: new Set(), tried: new Set(), entered: new Set(), lastFix: {}, workTries: 0, dueDays: new Set(), attended: new Set(), rescues: 0, ghostAtStart: !!d.guard?.ghost });
+      x.since ??= abs; // first tick of this stint in the driven household (reset when a rotation hands the Sim off)
       // deaths: once per Sim; scripted = a death template owns the Sim; natural = old age (R-LIFE-1: an elder's daily chance
       // once aging is on is ordinary play, docs/171 §16), not a failure of the run
       const g = d.guard ?? {};
@@ -286,8 +291,11 @@ export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; de
       if (j && j.should_be_at_work) {
         // an overnight shift belongs to the day it started (its after-midnight part is yesterday's shift)
         const night = j.finish < j.start && c.hour < j.finish, shiftDay = night ? c.day_number - 1 : c.day_number;
-        x.dueDays.add(shiftDay);
-        if (j.at_work || j.in_rabbit_hole) x.attended.add(shiftDay);
+        // due only when the planner had the Sim by the carpool (1 h before the shift): story-days 2026-10-23 rotated to
+        // Caroline Custard at 12:15, her 13:00 shift's carpool had left at 12:00, and she was counted as missing work
+        const owned = x.since! <= (shiftDay - 1) * 24 + j.start - 1;
+        if (owned) x.dueDays.add(shiftDay);
+        if (owned && (j.at_work || j.in_rabbit_hole)) x.attended.add(shiftDay);
         else if ((night || c.hour >= j.start + 0.25) && x.workTries < 3 && !x.entered.has(`late${Math.floor(c.hour * 2)}`)) {
           x.entered.add(`late${Math.floor(c.hour * 2)}`); x.workTries++;
           await act('go_to_work', { sim: s.name, ...(b.kind === 'school' && { school: true }) }, { kind: 'work', sim: s.name, simId: s.id, day: c.day_number, hour: c.hour });
@@ -336,11 +344,11 @@ export async function runDays(io: IO, o: { cfg: DaysConfig; driven: DaySim[]; de
     await io.sleep(tickMs);
   }
   for (const s of driven) { const x = st.get(s.id); if (x && !x.dead) closeDay(s, x); s.blocked = undefined; }
-  const attendance = Object.fromEntries([...st].filter(([, x]) => x.dueDays.size).map(([id, x]) => [driven.find(s => s.id === id)?.name ?? id, { due: [...x.dueDays], attended: [...x.attended] }]));
-  const rescues = Object.fromEntries([...st].filter(([, x]) => x.rescues).map(([id, x]) => [driven.find(s => s.id === id)?.name ?? id, x.rescues]));
+  const attendance = Object.fromEntries([...st].filter(([, x]) => x.dueDays.size).map(([, x]) => [x.name, { due: [...x.dueDays], attended: [...x.attended] }]));
+  const rescues = Object.fromEntries([...st].filter(([, x]) => x.rescues).map(([, x]) => [x.name, x.rescues]));
   const summary = { kind: 'days', t: io.now(), ticks, simDays: days.size, simHours: Number.isNaN(firstAbs) ? 0 : Math.round((lastAbs - firstAbs) * 10) / 10, byType, attendance, rescues, deaths, rotations, ...ctx };
   io.log(summary);
-  io.print(`days: ${summary.simDays} sim days (${summary.simHours} h), deaths ${deaths.unscripted} unscripted / ${deaths.scripted} scripted / ${deaths.natural} old age, rescues ${Object.values(rescues).reduce((a, b) => a + b, 0)}`);
+  io.print(`days: ${summary.simDays} sim days (${summary.simHours} h), deaths ${deaths.unscripted} unscripted / ${deaths.scripted} scripted / ${deaths.natural} old age, rescues ${Object.values(rescues).reduce((a, b) => a + b, 0)}, household rotations ${rotations}`);
   for (const t of DAY_TYPES) if (byType[t].simDays) io.print(`  ${t.padEnd(10)} ${byType[t].simDays} sim-days, pursuits planned ${byType[t].planned} done ${byType[t].done} carried ${byType[t].carried}, backlog at day end ${byType[t].backlog}`);
   return summary;
 }
@@ -568,6 +576,31 @@ async function selfCheck() {
     assert.deepEqual(d.births, ['Kid (H1)']); assert.deepEqual(d.arrivals, ['New (H1)']); assert.deepEqual(d.gone, ['Old (H1)']);
     assert.deepEqual(d.marriages, ['A + B'], 'one marriage per couple'); assert.equal(d.moves.length, 1); assert.deepEqual(d.jobs, ['A: none -> Business']);
     assert.ok(!JSON.stringify(d).includes('Me'), 'the active household is on camera, not in the diff');
+    // EA's pet pool: churn is one tally, not arrivals/gone; a pet adopted out of the pool is a move
+    const pp = { ...p, sims: [...p.sims, S({ id: '7', name: 'Coco', household: 'pp', household_name: 'PetHousehold', lot: null, pool: true }), S({ id: '8', name: 'Rex', household: 'pp', household_name: 'PetHousehold', lot: null, pool: true })] };
+    const pc = { ...c, sims: [...c.sims, S({ id: '9', name: 'Piper', household: 'pp', household_name: 'PetHousehold', lot: null, pool: true }), S({ id: '8', name: 'Rex' })] };
+    const dp = townDiff(pp, pc);
+    assert.deepEqual([dp.arrivals, dp.gone, dp.pools], [['New (H1)'], ['Old (H1)'], { PetHousehold: { arrivals: 1, gone: 1 } }]);
+    assert.ok(dp.moves.some(m => m.startsWith('Rex: PetHousehold')), JSON.stringify(dp.moves));
+  }
+  // attendance (story-days 2026-10-23): a Sim handed over after its carpool left (12:15, shift 13:00) is not due that day; a
+  // Sim driven before it is; names stay in the summary after the Sim left the driven household
+  {
+    const ann = { id: '11', name: 'Ann', age: 'Adult' } as DaySim, cal = { id: '12', name: 'Cal', age: 'Adult' } as DaySim;
+    const drv = [ann], al: any[] = [];
+    let t = 0, n = 0;
+    const io = { now: () => t, sleep: async (ms: number) => { t += ms; }, timeUp: () => n >= 12, log: (l: any) => al.push(l), print: () => {},
+      call: async (cmd: string) => {
+        if (cmd !== 'story_day_state') return { ok: true, result: {} };
+        n++; const hour = 11 + n * 0.25; // 11:15 .. 14:00
+        if (n === 5) drv.push(cal); // handed over at 12:15
+        if (n === 12) drv.splice(0); // both rotated out before the summary
+        const job = { name: 'Journalism', start: 13, finish: 17, work_day: true, day_off: false, should_be_at_work: hour >= 13, at_work: false };
+        return { ok: true, result: { day: 'Wednesday', hour, day_number: 18, sims: drv.map(s => ({ sim: s.name, id: s.id, age: 'Adult', job })) } };
+      } };
+    const sm: any = await runDays(io, { cfg: { tickS: 5, nightSkip: false, town: false }, driven: drv, deathOwned: new Map(), seed: 1, rng, ctx: {} });
+    assert.deepEqual(sm.attendance, { Ann: { due: [18], attended: [] } }, JSON.stringify(sm.attendance));
+    assert.match(dayFails([{ ...sm, simDays: 2 }]).join(), /^Ann missed work\/school on day 18/);
   }
   const town = lines.filter(l => l.kind === 'town' && !l.base);
   assert.ok(town.length >= 1 && town.some(l => l.births.includes('Baby Landgraab (Landgraab)')) && town.some(l => l.marriages.length === 1) && town.some(l => l.gone.length === 1), JSON.stringify(town[0]));
