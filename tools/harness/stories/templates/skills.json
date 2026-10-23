@@ -13,7 +13,7 @@
 
   { "id": "skill-learn-recipe", "category": "normal", "weight": 0.6,
     "actors": [{ "role": "cook", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"], "prepare": false }, { "kind": "object", "value": "stove", "prepare": true }],
+    "needs": [{ "kind": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"], "prepare": false }, { "kind": "object", "value": "stove", "prepare": true }, { "kind": "object", "value": "fridge" }],
     "steps": [
       { "cmd": "interact", "actor": "cook", "target": { "find": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"] }, "label": "Buy Recipes", "waitS": 40, "optional": true },
       { "cmd": "interact", "actor": "cook", "target": { "find": "object", "value": "fridge" }, "label": "Have", "waitS": 60 }
@@ -63,9 +63,9 @@
     "needs": [{ "kind": "object", "value": "garden plot", "prepare": true }],
     "steps": [
       { "cmd": "interact", "actor": "gardener", "target": { "find": "object", "value": "garden plot" }, "label": "Plant", "waitS": 40, "optional": true },
-      { "cmd": "interact", "actor": "gardener", "target": { "find": "object", "value": "plant" }, "label": "Water", "waitS": 30, "optional": true },
-      { "cmd": "interact", "actor": "gardener", "target": { "find": "object", "value": "plant" }, "label": "Harvest", "waitS": 30, "optional": true },
-      { "cmd": "interact", "actor": "gardener", "target": { "find": "object", "value": "plant" }, "label": "Weed", "waitS": 20, "optional": true }
+      { "cmd": "interact", "actor": "gardener", "target": { "find": "object", "value": "garden plot" }, "label": "Water", "waitS": 30 },
+      { "cmd": "interact", "actor": "gardener", "target": { "find": "object", "value": "garden plot" }, "label": "Harvest", "waitS": 30, "optional": true },
+      { "cmd": "interact", "actor": "gardener", "target": { "find": "object", "value": "garden plot" }, "label": "Weed", "waitS": 20, "optional": true }
     ],
     "cooldownMin": 45, "maxConcurrent": 2, "note": "inventory adds, plant growth timers" },
 
@@ -89,7 +89,7 @@
   { "id": "skill-homework", "category": "normal", "weight": 1.0,
     "actors": [{ "role": "kid", "age": ["Child", "Teen"], "occult": null, "pick": "driven" },
                { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "age", "value": "Child", "prepare": true }],
+    "needs": [{ "kind": "age", "value": "Child", "prepare": true }, { "kind": "object", "value": "homework" }],
     "steps": [
       { "cmd": "any_interaction", "actor": "kid", "target": { "find": "object", "value": "homework" }, "waitS": 40 },
       { "cmd": "interact", "actor": "parent", "target": "$actor.kid", "label": "Help with Homework", "waitS": 40, "optional": true }
@@ -101,7 +101,7 @@
     "needs": [{ "kind": "rabbithole", "value": "any", "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 1000 } },
-      { "cmd": "interact", "actor": "student", "target": { "find": "skillclass", "value": "any" }, "label": "Take", "waitS": 120, "optional": true }
+      { "cmd": "interact", "actor": "student", "target": { "find": "skillclass", "value": "any" }, "label": "Take", "waitS": 120 }
     ],
     "cooldownMin": 120, "maxConcurrent": 2, "note": "skill class at a rabbit hole (city hall, gym, bookstore ...)" },
 

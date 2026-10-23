@@ -30,7 +30,7 @@
   { "id": "party-animal", "note": "Parties, nightlife, WooHoo, fights, starving after.",
     "household": { "size": [1, 3], "ages": ["YoungAdult", "Teen"] },
     "categoryBias": { "normal": 1.2, "world": 1.4, "chaos": 1.4 },
-    "templateBias": { "social-party": 3.0, "world-nightlife": 2.5, "social-woohoo": 2.0, "social-fight": 2.0 } },
+    "templateBias": { "social-house-party": 3.0, "world-nightlife": 2.5, "social-woohoo": 2.0, "social-fight": 2.0 } },
   { "id": "chaos-agent", "note": "Ridiculous play: fires, drownings, starvation, electrocution, storms.",
     "household": { "size": [2, 6], "ages": ["YoungAdult", "Adult", "Elder", "Teen"] },
     "categoryBias": { "chaos": 4.0, "occult": 1.5, "normal": 0.5, "lifestage": 0.6 },

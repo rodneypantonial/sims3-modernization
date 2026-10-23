@@ -188,6 +188,14 @@ namespace Ts3Agent
             new string[] { "register", "IShoppingRegister" }, new string[] { "stall", "BaseFoodStand", "FVShoppingRegister", "LemonadeStand" },
             new string[] { "houseboat", "Houseboat" }, new string[] { "smoke_detector", "SmokeDetector" },
             new string[] { "fishing_spot", "FishingSpot" },
+            // everyday home objects (docs/171 §11: without them a need like "fridge" is never seen and every run buys one);
+            // type names read from the script DLL metadata
+            new string[] { "fridge", "IFridge" }, new string[] { "bed", "IBed" }, new string[] { "crib", "ICrib" },
+            new string[] { "shower", "IShower" }, new string[] { "toilet", "IToilet" }, new string[] { "sink", "Sink" },
+            new string[] { "tv", "ITelevision" }, new string[] { "computer", "IComputer" }, new string[] { "mailbox", "IMailbox" },
+            new string[] { "trash_can", "Trashcan" }, new string[] { "table", "ITableDining" }, new string[] { "bar", "Bar", "IBarProfessional" },
+            new string[] { "dance_floor", "DanceFloor" }, new string[] { "cake", "ICake" }, new string[] { "phone", "Phone" },
+            new string[] { "homework", "Homework" },
         };
 
         static object WorldCensus(Args a)

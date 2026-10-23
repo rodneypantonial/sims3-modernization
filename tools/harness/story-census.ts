@@ -52,7 +52,7 @@ export function fromAgent(a: any): any {
     objects: a.objects ?? {},
     shops: Object.fromEntries(['register', 'stall'].filter(k => a.objects?.[k]).map(k => [k, a.objects[k]])),
     sims: (a.sims ?? []).map((s: any) => ({ id: s.id, name: s.name, age: s.age, ...(norm(s.species) !== 'human' && { species: s.species }), household: s.household,
-      occult: String(s.occult ?? '').split(',').filter(Boolean), in_world: !!s.instantiated, active: !!s.active_household })),
+      occult: String(s.occult ?? '').split(',').filter(Boolean), in_world: !!s.instantiated, active: !!s.active_household, ...(s.female !== undefined && { female: !!s.female }) })),
   };
 }
 // a census object entry: count, [{id, lot?}] or A's {count, samples}; samples in an inventory are not targets
@@ -121,8 +121,10 @@ export async function getCensus(ag: (cmd: string, args?: object, timeoutMs?: num
 }
 
 // A world_census answer in the agent's exact shape (StoryHandlers.cs WorldCensus; ids are decimal strings as Util.Id writes them)
-const KIND_NAMES = ['stove', 'pool', 'pool_ladder', 'book', 'skill_book', 'bookshelf', 'instrument', 'easel', 'chess', 'gym', 'telescope',
-  'garden_plot', 'crystal_ball', 'register', 'stall', 'houseboat', 'smoke_detector', 'fishing_spot'];
+// the object kinds world_census counts: StoryHandlers.cs KindTypes, same order (story-lint.ts self-check compares them)
+export const KIND_NAMES = ['stove', 'pool', 'pool_ladder', 'book', 'skill_book', 'bookshelf', 'instrument', 'easel', 'chess', 'gym', 'telescope',
+  'garden_plot', 'crystal_ball', 'register', 'stall', 'houseboat', 'smoke_detector', 'fishing_spot',
+  'fridge', 'bed', 'crib', 'shower', 'toilet', 'sink', 'tv', 'computer', 'mailbox', 'trash_can', 'table', 'bar', 'dance_floor', 'cake', 'phone', 'homework'];
 const fixtureSims = [
   ...['Adult', 'Adult', 'Child', 'Teen'].map((age, i) => ({ id: `7200${i}`, name: `Goth ${i}`, age, species: 'Human', female: i % 2 === 0, occult: '', household: '9100', instantiated: true, active_household: true })),
   ...['YoungAdult', 'Adult', 'Elder', 'Teen', 'YoungAdult', 'Adult', 'Child', 'Elder', 'YoungAdult', 'Adult'].map((age, i) =>
@@ -147,6 +149,9 @@ export const FIXTURE = {
     stove: { count: 1, samples: [{ id: '5001', type: 'StoveCheap', lot: '101', inventory: false }] },
     book: { count: 12, samples: [{ id: '5002', type: 'BookGeneral', lot: '101', inventory: true }, { id: '5004', type: 'BookGeneral', lot: '101', inventory: false }] },
     chess: { count: 1, samples: [{ id: '5003', type: 'ChessTable', lot: '102', inventory: false }] },
+    // the Goth home (lot 101) has what every lived-in home has, so everyday stories need no purchase
+    ...Object.fromEntries(['fridge', 'bed', 'shower', 'toilet', 'sink', 'tv', 'computer', 'mailbox', 'trash_can', 'table'].map((k, i) =>
+      [k, { count: 1, samples: [{ id: String(5100 + i), type: k, lot: '101', inventory: false }] }])),
   },
   objects_scanned: 880,
   sims_by_age: count(fixtureSims.map(s => s.age)), sims_by_species: count(fixtureSims.map(s => s.species)),

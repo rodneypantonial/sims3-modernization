@@ -158,6 +158,18 @@ export function report(tag: string, r: Run, lines: Line[], base: Base = DOCS161,
 }
 const fmt = (x: unknown) => x === undefined || x === null ? '-' : typeof x === 'string' || typeof x === 'number' ? String(x) : JSON.stringify(x);
 
+// story-smoke pass rule (queue.ts, queues/story-smoke.json): the log exists, stories ran with >= 1 ok step, and the join had an
+// epoch-QPC offset (frames.csv). Crash and exit code are queue.ts's own checks. [] = pass
+export function smokeFails(r: Run | null, lines: Line[]): string[] {
+  if (!lines.length) return ['no story log (<tag>-story.jsonl missing or empty)'];
+  const steps = lines.filter(isStep), f: string[] = [];
+  if (!steps.length) f.push('no story step ran');
+  else if (!steps.some(s => s.ok)) f.push(`none of ${steps.length} story steps ok`);
+  if (!r) f.push('no profile files: story-report join not run');
+  else if (Number.isNaN(joinRun(r, lines).off)) f.push('no frames.csv: story-report could not join hitches');
+  return f;
+}
+
 // --replay: the seed and the steps of [from, to] s, plus a queue job that replays them through story-fuzzer.ts (docs/171 §9:
 // same seed, the scheduler runs from the start and executes only steps in [from - lead, to])
 export function replay(tag: string, lines: Line[], from: number, to: number, lead = 120) {
@@ -254,6 +266,11 @@ function selfCheck() {
   const txtR = report('fx-story', run, lines);
   assert.match(txtR, /Kept 4 events >= 300 ms \(3 in story step windows/); assert.match(txtR, /\| 36 \| freeze \| 1600 \| kitchen-fire#1 0 start_fire Ann -> stove @ 12; party#2 0 interact Bob -> Ann @ 12 \|/);
   assert.match(report('fx-story', { ...run, frames: [] }, lines), /story join skipped/);
+  assert.deepEqual(smokeFails(run, lines), []);
+  assert.deepEqual(smokeFails({ ...run, frames: [] }, lines), ['no frames.csv: story-report could not join hitches']);
+  assert.deepEqual(smokeFails(run, []), ['no story log (<tag>-story.jsonl missing or empty)']);
+  assert.deepEqual(smokeFails(null, lines.filter(l => l.kind)), ['no story step ran', 'no profile files: story-report join not run']);
+  assert.deepEqual(smokeFails(run, lines.map(l => l.kind ? l : { ...l, ok: false })), ['none of 3 story steps ok']);
   console.log('story-report self-check ok');
 }
 

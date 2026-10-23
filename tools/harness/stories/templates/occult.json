@@ -6,7 +6,7 @@
     "steps": [
       { "cmd": "make_occult", "args": { "sim": "$actor.vamp", "type": "Vampire" }, "optional": true },
       { "cmd": "modify_relationship", "args": { "sim": "$actor.vamp", "other": "$actor.victim", "liking": 60 } },
-      { "cmd": "interact", "actor": "vamp", "target": "$actor.victim", "label": "Drink", "waitS": 30, "optional": true },
+      { "cmd": "interact", "actor": "vamp", "target": "$actor.victim", "label": "Drink", "waitS": 30 },
       { "cmd": "interact", "actor": "vamp", "target": "$actor.victim", "label": "Turn", "waitS": 60, "optional": true }
     ],
     "cooldownMin": 240, "maxConcurrent": 1, "note": "bite + transform of a townie: occult swap, outfit rebuild" },
@@ -18,7 +18,7 @@
       { "cmd": "make_occult", "args": { "sim": "$actor.wolf", "type": "Werewolf" }, "optional": true },
       { "cmd": "set_speed", "args": { "speed": 3 }, "waitS": 60 },
       { "cmd": "set_speed", "args": { "speed": 1 } },
-      { "cmd": "any_interaction", "actor": "wolf", "target": { "find": "object", "value": "any" }, "waitS": 40, "optional": true }
+      { "cmd": "any_interaction", "actor": "wolf", "target": { "find": "object", "value": "any" }, "waitS": 40 }
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "full-moon forced transform, hunting, rampage" },
 
@@ -28,7 +28,7 @@
     "steps": [
       { "cmd": "make_occult", "args": { "sim": "$actor.fairy", "type": "Fairy" } },
       { "cmd": "zombies", "args": { "spawn": 4 }, "waitS": 30 },
-      { "cmd": "any_interaction", "actor": "fairy", "target": { "find": "object", "value": "plant" }, "waitS": 30, "optional": true },
+      { "cmd": "any_interaction", "actor": "fairy", "target": { "find": "object", "value": "garden plot" }, "waitS": 30, "optional": true },
       { "cmd": "set_speed", "args": { "speed": 2 }, "waitS": 60 },
       { "cmd": "set_speed", "args": { "speed": 1 } }
     ],
@@ -42,8 +42,7 @@
       { "cmd": "make_occult", "args": { "sim": "$actor.witch", "type": "Witch" }, "optional": true },
       { "cmd": "set_skill", "args": { "sim": "$actor.witch", "skill": "Spellcasting", "level": 6 }, "optional": true },
       { "cmd": "any_interaction", "actor": "witch", "target": "$actor.target", "waitS": 30 },
-      { "cmd": "any_interaction", "actor": "witch", "target": "$actor.target", "waitS": 30, "optional": true },
-      { "cmd": "interact", "actor": "witch", "target": { "find": "object", "value": "broom" }, "label": "Ride", "waitS": 40, "optional": true }
+      { "cmd": "any_interaction", "actor": "witch", "target": "$actor.target", "waitS": 30, "optional": true }
     ],
     "cooldownMin": 120, "maxConcurrent": 1, "note": "random spells (seeded), wand VFX, broom routing" },
 
@@ -94,7 +93,7 @@
     "needs": [{ "kind": "ep", "value": "Seasons", "prepare": false }],
     "steps": [
       { "cmd": "make_occult", "args": { "sim": "$actor.sim", "type": "PlantSim" } },
-      { "cmd": "any_interaction", "actor": "sim", "target": { "find": "object", "value": "plant" }, "waitS": 40, "optional": true }
+      { "cmd": "any_interaction", "actor": "sim", "target": { "find": "object", "value": "garden plot" }, "waitS": 40, "optional": true }
     ],
     "cooldownMin": 480, "maxConcurrent": 1 },
 
@@ -122,9 +121,9 @@
                { "role": "c", "age": ["Teen", "YoungAdult", "Adult"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "ep", "value": "Supernatural", "prepare": false }],
     "steps": [
-      { "cmd": "make_occult", "args": { "sim": "$actor.a", "type": "Witch" }, "optional": true },
-      { "cmd": "make_occult", "args": { "sim": "$actor.b", "type": "Werewolf" }, "optional": true },
-      { "cmd": "make_occult", "args": { "sim": "$actor.c", "type": "Fairy" }, "optional": true },
+      { "cmd": "make_occult", "args": { "sim": "$actor.a", "type": "Witch" } },
+      { "cmd": "make_occult", "args": { "sim": "$actor.b", "type": "Werewolf" } },
+      { "cmd": "make_occult", "args": { "sim": "$actor.c", "type": "Fairy" } },
       { "cmd": "set_speed", "args": { "speed": 2 }, "waitS": 120 },
       { "cmd": "set_speed", "args": { "speed": 1 } }
     ],

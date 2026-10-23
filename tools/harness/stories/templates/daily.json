@@ -4,7 +4,7 @@
     "needs": [{ "kind": "rabbithole", "value": ["BusinessAndJournalismRabbitHole", "ComboBusinessBookstore", "ComboBusinessRestaurant"], "prepare": false }],
     "steps": [
       { "cmd": "career", "args": { "sim": "$actor.worker", "action": "join", "career": "Business" }, "optional": true },
-      { "cmd": "interact", "actor": "worker", "target": { "find": "rabbithole", "value": ["BusinessAndJournalismRabbitHole", "ComboBusinessBookstore", "ComboBusinessRestaurant"] }, "label": "Go To Work", "waitS": 90, "optional": true },
+      { "cmd": "interact", "actor": "worker", "target": { "find": "rabbithole", "value": ["BusinessAndJournalismRabbitHole", "ComboBusinessBookstore", "ComboBusinessRestaurant"] }, "label": "Go To Work", "waitS": 90 },
       { "cmd": "career", "args": { "sim": "$actor.worker", "action": "promote" }, "optional": true }
     ],
     "cooldownMin": 60, "maxConcurrent": 2, "note": "rabbit-hole enter/exit, carpool, career UI refresh" },
@@ -39,7 +39,7 @@
 
   { "id": "daily-clean-house", "category": "normal", "weight": 0.8,
     "actors": [{ "role": "cleaner", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [],
+    "needs": [{ "kind": "object", "value": "sink" }],
     "steps": [
       { "cmd": "any_interaction", "actor": "cleaner", "target": { "find": "object", "value": "sink" }, "waitS": 20 },
       { "cmd": "interact", "actor": "cleaner", "target": { "find": "object", "value": "toilet" }, "label": "Clean", "waitS": 30, "optional": true },
@@ -49,10 +49,10 @@
 
   { "id": "daily-pay-bills", "category": "normal", "weight": 0.6,
     "actors": [{ "role": "payer", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [],
+    "needs": [{ "kind": "object", "value": "mailbox" }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 2000 } },
-      { "cmd": "interact", "actor": "payer", "target": { "find": "object", "value": "mailbox" }, "label": "Pay Bills", "waitS": 20, "optional": true },
+      { "cmd": "interact", "actor": "payer", "target": { "find": "object", "value": "mailbox" }, "label": "Pay Bills", "waitS": 20 },
       { "cmd": "interact", "actor": "payer", "target": { "find": "object", "value": "mailbox" }, "label": "Get Mail", "waitS": 20, "optional": true }
     ],
     "cooldownMin": 120, "maxConcurrent": 1 },

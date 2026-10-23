@@ -4,7 +4,7 @@
     "needs": [{ "kind": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"], "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 500 } },
-      { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"] }, "label": "Buy Books", "waitS": 40, "optional": true },
+      { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"] }, "label": "Buy Books", "waitS": 40 },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 60, "maxConcurrent": 1, "note": "shop UI lists every book (string/thumbnail loads)" },
@@ -14,16 +14,16 @@
     "needs": [{ "kind": "rabbithole", "value": ["Grocery", "ComboDinerGrocery", "ComboDinerGroceryEP10"], "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 500 } },
-      { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": ["Grocery", "ComboDinerGrocery", "ComboDinerGroceryEP10"] }, "label": "Buy Groceries", "waitS": 40, "optional": true },
+      { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": ["Grocery", "ComboDinerGrocery", "ComboDinerGroceryEP10"] }, "label": "Buy Groceries", "waitS": 40 },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 60, "maxConcurrent": 1 },
 
   { "id": "shop-consignment", "category": "normal", "weight": 0.4,
     "actors": [{ "role": "seller", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "venue", "value": ["ConsignmentStore", "PotionShopConsignmentStore"], "prepare": false }],
+    "needs": [{ "kind": "venue", "value": ["ConsignmentStore", "PotionShopConsignmentStore"], "prepare": false }, { "kind": "shop", "value": "register" }],
     "steps": [
-      { "cmd": "interact", "actor": "seller", "target": { "find": "shop", "value": "register" }, "label": "Consign", "waitS": 40, "optional": true },
+      { "cmd": "interact", "actor": "seller", "target": { "find": "shop", "value": "register" }, "label": "Consign", "waitS": 40 },
       { "cmd": "interact", "actor": "seller", "target": { "find": "shop", "value": "register" }, "label": "Browse", "waitS": 30, "optional": true },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],

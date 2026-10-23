@@ -31,7 +31,7 @@
     "actors": [],
     "needs": [],
     "steps": [
-      { "cmd": "cheat", "args": { "command": "burglar" }, "optional": true },
+      { "cmd": "cheat", "args": { "command": "burglar" } },
       { "cmd": "set_speed", "args": { "speed": 3 }, "waitS": 90 },
       { "cmd": "set_speed", "args": { "speed": 1 } }
     ],
@@ -64,14 +64,14 @@
     "steps": [
       { "cmd": "set_skill", "args": { "sim": "$actor.fixer", "skill": "Handiness", "level": 0 }, "optional": true },
       { "cmd": "interact", "actor": "fixer", "target": { "find": "object", "value": "tv" }, "label": "Repair", "waitS": 60, "optional": true },
-      { "cmd": "kill_sim", "args": { "sim": "$actor.fixer", "death": "Electrocution" }, "optional": true, "waitS": 60 }
+      { "cmd": "kill_sim", "args": { "sim": "$actor.fixer", "death": "Electrocution" }, "waitS": 60 }
     ],
     "cooldownMin": 720, "maxConcurrent": 1, "note": "repair (shocks), electrocution death fallback; scratch save" },
 
   { "id": "chaos-brawl-crowd", "category": "chaos", "weight": 0.4,
-    "actors": [{ "role": "a", "age": ["Teen", "YoungAdult", "Adult"], "occult": null, "pick": "driven" },
-               { "role": "b", "age": ["Teen", "YoungAdult", "Adult"], "occult": null, "pick": "townie" },
-               { "role": "c", "age": ["Teen", "YoungAdult", "Adult"], "occult": null, "pick": "townie" }],
+    "actors": [{ "role": "a", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" },
+               { "role": "b", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "townie" },
+               { "role": "c", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "townie" }],
     "needs": [{ "kind": "venue", "value": "any", "prepare": false }],
     "steps": [
       { "cmd": "sim_visit_lot", "args": { "sim": "$actor.a", "lot": "$target" }, "target": { "find": "venue", "value": "any" }, "waitS": 60 },

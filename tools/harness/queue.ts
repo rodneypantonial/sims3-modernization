@@ -94,7 +94,7 @@
 // (copies of what was in Bin at the start: probe-out/queue/bin-before/). Windows-only by nature (TS3W.exe, taskkill).
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, normalize, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -108,6 +108,8 @@ import { parseRule } from './frame-lead.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
 import { saveForeground } from './focus-game.ts';
+import { parseStory, smokeFails, storyFile } from './story-report.ts';
+import { load as loadRun, type Run } from './freeze-report.ts';
 import { describePin, gameCpus, pinConfig, pinStatePending, restorePins, startPinner, type PinOpts } from './pin.ts';
 import { startMachineLoad, summarize as loadSummary } from './machine-load.ts';
 
@@ -533,6 +535,12 @@ if (values['self-check']) {
   assert.equal(parseQueue([{ id: 'm', asi: 'x', save: 'S', run: { profile: { minutes: 6, mainstack: 'main' } } }])[0].run.profile!.mainstack, 'main');
   assert.throws(() => parseQueue([{ id: 's', asi: 'x', save: 'S', run: { profile: { minutes: 6, story: '{"seed":1}' } } }]), /profile.story/);
   assert.deepEqual(parseQueue([{ id: 's', asi: 'x', save: 'S', run: { profile: { minutes: 10, story: { seed: 1 } } } }])[0].run.profile!.story, { seed: 1 });
+  // story jobs load a Story-* copy, never the named save; other jobs and existing Story-* saves load as named
+  const sj = (story?: object) => parseQueue([{ id: 's', asi: 'x', save: 'Baseline-BP-Spring', run: { profile: { minutes: 10, seed: 9, ...(story && { story }) } } }])[0];
+  assert.equal(storyCopy(sj({ seed: 1 }), 'Baseline-BP-Spring'), 'Story-Baseline-BP-Spring-s1');
+  assert.equal(storyCopy(sj({}), 'Baseline-BP-Spring.sims3'), 'Story-Baseline-BP-Spring-s9');
+  assert.equal(storyCopy(sj(), 'Baseline-BP-Spring'), 'Baseline-BP-Spring');
+  assert.equal(storyCopy(sj({ seed: 1 }), 'Story-Baseline-BP-Spring-s1'), 'Story-Baseline-BP-Spring-s1');
   assert.equal(parseQueue([{ id: 't', asi: 'x', save: 'S', run: { profile: { minutes: 6, travel: 'university' } } }])[0].run.profile!.travel, 'university');
   assert.throws(() => parseQueue([{ id: 't', asi: 'x', save: 'S', run: { profile: { minutes: 6, travel: 'Moon' } } }]), /travel/);
 
@@ -747,6 +755,11 @@ const staleAsi = (j: Job) => {
 };
 const saveOf = (j: Job) => j.save ?? (j.run.menuMemory ? 'menu' : REPROS.find(r => r.id === j.run.repro)?.save);
 const saveFile = (s: string) => (/\.sims3$/i.test(s) ? s : `${s}.sims3`);
+// story jobs (docs/171 safety): the game loads Story-<save>-s<seed>, a copy queue.ts makes, never the named save itself
+function storyCopy(j: Job, s: string) { // a declaration: --self-check runs before this line
+  return !j.run.profile?.story || s === 'menu' || /^Story-/i.test(s) ? s
+    : `Story-${s.replace(/\.sims3$/i, '').replace(/[^A-Za-z0-9_-]/g, '_')}-s${(j.run.profile.story as any).seed ?? j.run.profile.seed ?? 1}`;
+}
 const ageName = (j: Job) => j.run.age?.save ?? `${j.id}-${new Date().toISOString().slice(0, 10)}`;
 const profileTag = (j: Job) => `${queueName}-${new Date().toISOString().slice(0, 10)}-${j.id}`;
 // p: the job's profile, or for one repro of profile.repros that merged with the item (docs/170 §1); extra: session flags
@@ -822,7 +835,8 @@ if (values['dry-run']) {
     if (j.fixes?.uninstall?.length) console.log(`  4 node tools/setup/install-fixes.ts uninstall --only ${j.fixes.uninstall.join(',')}   (reinstalled after the job)`);
     console.log(`  5 python tools/probe/ts3probe.py serve --launch${j.gameArgs?.length ? ` -- ${j.gameArgs.join(' ')}` : ''}   (child, killed at job end)`);
     console.log(`  5 ${describePin(pinConfig(j.pin))}; machine load every 30 s -> ${queueName}-<date>-${j.id}-machine.jsonl (noise verdict in the note)`);
-    console.log(`  6 ${s === 'menu' ? 'wait for the main menu (agent ping)' : `node tools/harness/cycle.ts --save ${saveFile(s)}`}`);
+    if (storyCopy(j, s) !== s) console.log(`  6 copy Saves/${saveFile(s)} -> Saves/${saveFile(storyCopy(j, s))}   (story scratch copy, replaced each job; the Baseline file is only read)`);
+    console.log(`  6 ${s === 'menu' ? 'wait for the main menu (agent ping)' : `node tools/harness/cycle.ts --save ${saveFile(storyCopy(j, s))}`}`);
     }
     if (items) items.forEach((it, k) => {
       const p = { ...j.run.profile, ...it, repro: it.id }, l = loopOfId(it.id);
@@ -1131,7 +1145,13 @@ for (const [n, j] of jobs.entries()) {
       }
       if (!up) throw new Error('agent not answering at the menu within 300 s');
     } else {
-      const r = await node([H('cycle.ts'), '--save', saveFile(s)], logFile, deadline);
+      const ld = storyCopy(j, s);
+      if (ld !== s) { // fresh copy each job; the name starts with Story-, so the rm can never hit a Baseline save
+        rmSync(join(SAVES, saveFile(ld)), { recursive: true, force: true });
+        cpSync(join(SAVES, saveFile(s)), join(SAVES, saveFile(ld)), { recursive: true });
+        log(`${j.id}: story scratch copy ${saveFile(s)} -> ${saveFile(ld)}`);
+      }
+      const r = await node([H('cycle.ts'), '--save', saveFile(ld)], logFile, deadline);
       if (r.code !== 0) throw new Error(`cycle.ts --save exit ${r.code}${r.timedOut ? ' (timeout)' : ''}`);
     }
     loaded(j);
@@ -1314,6 +1334,15 @@ for (const [n, j] of jobs.entries()) {
     const fails = [...(j.nativeRequire ? checkRequire(j.nativeRequire, row.nativeDelta) : []),
       ...(j.logRequire ? logFails(row.nativeLog && existsSync(row.nativeLog) ? readFileSync(row.nativeLog, 'utf8') : '', j.logRequire) : [])];
     row.verdict.push(fails.length ? `FAIL: events not fired: ${fails.join('; ')}` : 'PASS: repro events fired');
+    if (fails.length) row.pass = false;
+  }
+  // story jobs (docs/171): stories ran, story.jsonl written, story-report joins hitches (census-only jobs run no stories)
+  const st = j.run.profile?.story as any;
+  if (launched && st && !st.censusOnly) {
+    const tag = profileTag(j), sf = storyFile(tag), lines = existsSync(sf) ? parseStory(readFileSync(sf, 'utf8')) : [];
+    let run: Run | null = null; try { run = loadRun(tag); } catch (e) { log(`${j.id}: story-report load ${tag}: ${String(e).split('\n')[0]}`); }
+    const fails = smokeFails(run, lines);
+    row.verdict.push(fails.length ? `FAIL: story: ${fails.join('; ')}` : `PASS: story: ${lines.filter(l => !l.kind).length} steps logged, join ok (story-report.ts ${tag})`);
     if (fails.length) row.pass = false;
   }
   // P4 shadow records (RouteSnap Mode=1, docs/94 §13): rewritten at every start too (row.shadowLog; shadow-compare-report.ts)

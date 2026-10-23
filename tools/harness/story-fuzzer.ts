@@ -1,6 +1,6 @@
 // Story fuzzer engine (docs/171 §7): seeded parallel stories on 8-12 driven Sims while profile-world measures the window.
 //   node tools/harness/profile-world.ts --tag sv-story --minutes 30 --story '{"seed":7,"stories":40}' [--no-env]
-//   node tools/harness/story-fuzzer.ts --check [--content DIR]           schema check of templates, personas and weight files
+//   node tools/harness/story-fuzzer.ts --check [--content DIR]           schema + believability check (story-lint.ts) of the content
 //   node tools/harness/story-fuzzer.ts --dry-run --seed 7 [--config FILE|JSON] [--census FILE] [--content DIR] [--minutes 30]
 //        the plan for a seed without a game: the real scheduler against a fake game built from the census (cached file or
 //        the story-census.ts fixture) on a virtual clock; same seed + same answers = same plan
@@ -22,6 +22,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } 
 import { basename, join, resolve } from 'node:path';
 import { checkStep, runStep, type LoopStep } from './repro-loop.ts';
 import { FIXTURE, fromAgent, getCensus, isAny, KINDS, MOON, norm, normalize, needStatus, hasNeed, samplesOf, type Census, type Kind, type Need } from './story-census.ts';
+import { lintContent } from './story-lint.ts'; // cycle is fine: neither file uses the other at load time
 
 export const CATEGORIES = ['normal', 'lifestage', 'chaos', 'occult', 'world'];
 export const AGES = ['Baby', 'Toddler', 'Child', 'Teen', 'YoungAdult', 'Adult', 'Elder'];
@@ -30,7 +31,7 @@ const BLOCKED = new Set(['load_save', 'load_world', 'fresh_world', 'quit_game', 
 const TARGET_KINDS: Kind[] = ['object', 'shop', 'rabbithole', 'venue', 'age', 'occult', 'pet', 'skillclass'];
 export const STORIES_DIR = resolve(import.meta.dirname, 'stories');
 
-export type Role = { role: string; age?: string[]; occult?: string | string[] | null; pick?: 'driven' | 'townie' | 'new' };
+export type Role = { role: string; age?: string[]; gender?: 'Female' | 'Male'; occult?: string | string[] | null; pick?: 'driven' | 'townie' | 'new' };
 export type TStep = { cmd: string; args?: any; actor?: string; target?: string | { find: Kind; value?: string | string[] }; label?: string; waitS?: number; waitUntil?: any; minS?: number; maxS?: number; optional?: boolean };
 export type Template = { id: string; category: string; weight?: number; actors: Role[]; needs?: Need[]; steps: TStep[]; cooldownMin?: number; maxConcurrent?: number; note?: string };
 type Bias = { categoryBias?: Record<string, number>; templateBias?: Record<string, number> };
@@ -74,6 +75,7 @@ export function checkTemplates(list: any, where = 'templates'): string[] {
       if (a.age !== undefined && !(Array.isArray(a.age) && a.age.every((x: any) => AGES.includes(x)))) e(`role ${a.role}: age must list ${AGES.join('|')}`);
       if (a.occult !== undefined && a.occult !== null && !(typeof a.occult === 'string' || Array.isArray(a.occult))) e(`role ${a.role}: occult must be null, a name or a list`);
       if (a.pick !== undefined && !PICKS.includes(a.pick)) e(`role ${a.role}: pick must be ${PICKS.join('|')}`);
+      if (a.gender !== undefined && a.gender !== 'Female' && a.gender !== 'Male') e(`role ${a.role}: gender must be Female|Male`);
       if (a.pick === 'new' && !a.age?.length) e(`role ${a.role}: pick new needs an age`);
     }
     for (const nd of t.needs ?? []) {
@@ -121,7 +123,9 @@ export function loadContent(dir = STORIES_DIR): { content: Content; errors: stri
   for (const f of existsSync(wdir) ? readdirSync(wdir).filter(f => f.endsWith('.json')) : []) {
     try { const w = readJson(join(wdir, f)); worlds[norm(w.world ?? basename(f, '.json'))] = w; } catch (x: any) { errors.push(`worlds/${f}: ${x.message}`); }
   }
-  return { content: { templates, personas: Array.isArray(personas) ? personas : [], categories, worlds }, errors };
+  const content = { templates, personas: Array.isArray(personas) ? personas : [], categories, worlds };
+  if (!errors.length) errors.push(...lintContent(content).map(f => `believability: ${f}`)); // story-lint.ts (docs/171 §11)
+  return { content, errors };
 }
 
 // longest prefix (or exact id) of the bias table wins: "daily-work" beats "daily-"
@@ -131,7 +135,7 @@ export const prefixBias = (bias: Record<string, number> | undefined, id: string)
   return v;
 };
 
-type Sim = { id: string; name: string; age: string; occult: string[]; species?: string; active: boolean; persona?: Persona; busy?: string; lot?: string };
+type Sim = { id: string; name: string; age: string; female?: boolean; occult: string[]; species?: string; active: boolean; persona?: Persona; busy?: string; lot?: string };
 export type StoryIO = {
   ag: (cmd: string, args?: object, timeoutMs?: number) => Promise<any>;
   sleep: (ms: number) => Promise<unknown>;
@@ -193,7 +197,8 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
 
   // driven Sims: active household + townies, spawned when short
   const occultOf = new Map<string, string[]>((C.raw?.sims ?? []).map((s: any) => [String(s.id), [s.occult ?? []].flat().map(String)]));
-  const asSim = (s: any, active: boolean): Sim => ({ id: String(s.id), name: String(s.name), age: String(s.age), occult: occultOf.get(String(s.id)) ?? [], species: s.species, active, lot: s.lot });
+  const femaleOf = new Map<string, boolean | undefined>((C.raw?.sims ?? []).map((s: any) => [String(s.id), s.female]));
+  const asSim = (s: any, active: boolean): Sim => ({ id: String(s.id), name: String(s.name), age: String(s.age), female: femaleOf.get(String(s.id)), occult: occultOf.get(String(s.id)) ?? [], species: s.species, active, lot: s.lot });
   const listSims = async (scope: string) => { const r = await io.ag('list_sims', { scope }); return Array.isArray(r?.result) ? r.result.filter((s: any) => s.in_world && !s.species && !s.ghost) : []; };
   const [lo, hi] = cfg.driven ?? [8, 12], want = R.int(lo, hi);
   const driven: Sim[] = (await listSims('household')).map((s: any) => asSim(s, true));
@@ -211,7 +216,9 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   driven.forEach(assignPersona);
   print(`story: ${C.world}, save ${scratch}, seed ${seed}, ${driven.length} driven Sims (${driven.filter(s => s.active).length} household), ${eligible.length}/${content.templates.length} templates eligible`);
 
-  const fits = (s: Sim, r: Role) => !s.busy && (!r.age?.length || r.age.includes(s.age)) && (r.occult == null || [r.occult].flat().some(o => s.occult.some(x => norm(x) === norm(o)))) && (r.pick !== 'townie' || !s.active);
+  // Sim targets ({find: age|occult|pet}) of running stories, by Sim id -> story run: a Sim is in one story at a time
+  const claimed = new Map<string, string>();
+  const fits = (s: Sim, r: Role) => !s.busy && !claimed.has(s.id) && (!r.age?.length || r.age.includes(s.age)) && (!r.gender || s.female === (r.gender === 'Female')) &&(r.occult == null || [r.occult].flat().some(o => s.occult.some(x => norm(x) === norm(o)))) && (r.pick !== 'townie' || !s.active);
   const weightFor = (t: Template, lead: Sim) => (t.weight ?? 1) * (cats[t.category] ?? 1)
     * (lead.persona?.categoryBias?.[t.category] ?? 1) * prefixBias(lead.persona?.templateBias, t.id)
     * (wbias.categoryBias?.[t.category] ?? 1) * prefixBias(wbias.templateBias, t.id);
@@ -223,7 +230,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
 
   // one prepare (docs/171 §4): object = catalog_search + buy_object near home; age / occult / pet = make_sim (+ make_occult);
   // season / moon = test_env fixed (envFree only)
-  const prepare = async (n: Need, r: ReturnType<typeof rng>, t: Template): Promise<Sim | true | null> => {
+  const prepare = async (n: Need & { age?: string; gender?: string }, r: ReturnType<typeof rng>, t: Template): Promise<Sim | true | null> => {
     const v = r.pick([n.value ?? []].flat()) ?? '', at = io.now();
     let ok = false, err = '', made: Sim | null = null;
     const calls: { cmd: string; args: object; sim?: string }[] = []; // logged: --replay repeats them (a made Sim's new name mapped)
@@ -245,10 +252,12 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
       } else {
         if (spawns >= (cfg.maxSpawns ?? 6)) throw new Error('spawn budget spent');
         spawns++;
-        const species = n.kind === 'pet' ? v || 'Dog' : 'Human', age = n.kind === 'age' ? v : 'Adult';
-        const m = await step('make_sim', { age, gender: r.pick(['Female', 'Male']), species });
+        // an occult role's Sim is made at the role's age (n.age), so make_occult judges the real age
+        const species = n.kind === 'pet' ? v || 'Dog' : 'Human', age = n.kind === 'age' ? v : n.age ?? 'Adult';
+        const gender = n.gender ?? r.pick(['Female', 'Male']);
+        const m = await step('make_sim', { age, gender, species });
         if (n.kind === 'occult') await step('make_occult', { sim: m.sim, type: v });
-        made = { id: String(m.id), name: String(m.sim), age, occult: n.kind === 'occult' ? [v] : [], active: !!m.active_household };
+        made = { id: String(m.id), name: String(m.sim), age, female: gender === 'Female', occult: n.kind === 'occult' ? [v] : [], active: !!m.active_household };
       }
       ok = true;
     } catch (x: any) { err = String(x.message); }
@@ -260,11 +269,12 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   };
 
   // a step target: a string (with $ refs) or {find, value} resolved from the census, else list_objects
-  const resolveTarget = async (tg: TStep['target'], r: ReturnType<typeof rng>, actors: Record<string, Sim>, sub: (x: any) => any): Promise<{ ref?: string; lot?: string }> => {
+  const resolveTarget = async (tg: TStep['target'], r: ReturnType<typeof rng>, actors: Record<string, Sim>, sub: (x: any) => any, key: string): Promise<{ ref?: string; lot?: string }> => {
     if (tg === undefined) return {};
     if (typeof tg === 'string') return { ref: sub(tg) };
     const vals = isAny(tg.value) ? [] : [tg.value!].flat().map(norm), match = (x: unknown) => !vals.length || vals.includes(norm(x));
-    const busy = new Set(Object.values(actors).map(s => s.id));
+    // never a Sim of another running story (its actors or its Sim targets)
+    const busy = new Set([...Object.values(actors), ...driven.filter(s => s.busy)].map(s => s.id).concat([...claimed].filter(([, k]) => k !== key).map(([id]) => id)));
     if (tg.find === 'skillclass') { // the rabbit hole that teaches it: census skillclasses [{name, rabbithole}] or names, else any rabbit hole
       const c = r.pick((C.raw?.skillclasses ?? []).filter((c: any) => match(c?.name ?? c) && c?.rabbithole));
       const id = c?.rabbithole ?? r.pick((C.raw?.rabbitholes ?? []).filter((o: any) => o.id))?.id;
@@ -272,7 +282,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     } else if (tg.find === 'venue') { const l = r.pick((C.raw?.lots ?? []).filter((l: any) => l.venue && match(l.venue))); if (l) return { ref: `lot:${l.id}`, lot: `lot:${l.id}` }; }
     else if (['age', 'occult', 'pet'].includes(tg.find)) {
       const s = r.pick((C.raw?.sims ?? []).filter((s: any) => s.in_world !== false && !busy.has(String(s.id)) && (tg.find === 'age' ? match(s.age) : tg.find === 'pet' ? s.species && norm(s.species) !== 'human' && match(s.species) : [s.occult ?? []].flat().some(match))));
-      if (s) return { ref: String(s.name) };
+      if (s) { claimed.set(String(s.id), key); return { ref: String(s.name) }; }
     } else {
       const pool = tg.find === 'rabbithole' ? C.raw?.rabbitholes : tg.find === 'shop' ? C.raw?.shops : C.raw?.objects;
       const known = Array.isArray(pool) ? pool.filter((o: any) => match(o.type ?? o.kind)).flatMap((o: any) => o.id ? [o] : (o.ids ?? []).map((id: any) => ({ id })))
@@ -290,7 +300,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   let started = 0;
   const runOne = async (t: Template, lead: Sim, k: number) => {
     const r = rng(seed, k), actors: Record<string, Sim> = {}, mine: Sim[] = [];
-    const release = () => { for (const s of mine) s.busy = undefined; running[t.id]--; lastEnd[t.id] = io.now(); };
+    const release = () => { for (const s of mine) s.busy = undefined; for (const [id, x] of claimed) if (x === `${t.id}#${k}`) claimed.delete(id); running[t.id]--; lastEnd[t.id] = io.now(); };
     running[t.id] = (running[t.id] ?? 0) + 1; cov[t.id].runs++;
     const take = (role: string, s: Sim) => { actors[role] = s; s.busy = `${t.id}#${k}`; mine.push(s); };
     if (t.actors.length) take(t.actors[0].role, lead);
@@ -301,9 +311,9 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
         if (prepares >= (cfg.maxPrepares ?? 20)) throw new Error(`actor ${role.role}: none fits, prepare budget spent`);
         prepares++;
         const occ = role.occult == null ? null : r.pick([role.occult].flat());
-        const made = await prepare(occ ? { kind: 'occult', value: occ } : { kind: 'age', value: r.pick(role.age ?? ['Adult']) }, r, t);
+        const age = r.pick(role.age ?? ['Adult']);
+        const made = await prepare(occ ? { kind: 'occult', value: occ, age, gender: role.gender } : { kind: 'age', value: age, gender: role.gender }, r, t);
         if (!made || made === true) throw new Error(`actor ${role.role}: none fits and make_sim failed`);
-        if (role.age?.length && !role.age.includes(made.age)) made.age = role.age[0]; // shortcut: make_occult on an Adult; age not re-read
         take(role.role, made);
       }
       for (const n of t.needs ?? []) {
@@ -327,7 +337,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
         let c0 = -1, sent: any = null;
         const go = async (c: string, a: object, to?: number) => { while (gate) await gate; c0 = io.now(); return call(c, a, to); };
         try {
-          target = await resolveTarget(s.target, r, actors, sub);
+          target = await resolveTarget(s.target, r, actors, sub, `${t.id}#${k}`);
           const args = { ...(actor && { sim: actor.name }), ...(target.ref && { target: target.ref }), ...sub(s.args ?? {}) };
           if (cmd === 'save_game') args.name = scratch; // never the loaded file, never a Baseline
           if (s.cmd === 'interact' || s.cmd === 'any_interaction') {
@@ -381,7 +391,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   const [g0, g1] = cfg.gapS ?? [3, 10];
   while (!timeUp() && started < maxStories) {
     const runningAll = Object.values(running).reduce((a, b) => a + b, 0);
-    const free = driven.filter(s => !s.busy);
+    const free = driven.filter(s => !s.busy && !claimed.has(s.id));
     if (runningAll >= (cfg.parallel ?? 4) || !free.length) { await io.sleep(1000); continue; }
     const lead = R.pick(free)!;
     const ready = eligible.filter(t => (running[t.id] ?? 0) < (t.maxConcurrent ?? 1) && io.now() - (lastEnd[t.id] ?? -Infinity) >= (t.cooldownMin ?? 0) * 60000 && (!t.actors.length || fits(lead, t.actors[0])));

@@ -4,7 +4,7 @@
     "needs": [{ "kind": "ep", "value": "Pets", "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 2000 } },
-      { "cmd": "make_sim", "args": { "species": "Dog" }, "waitS": 20, "optional": true },
+      { "cmd": "make_sim", "args": { "species": "Dog" }, "waitS": 20 },
       { "cmd": "make_sim", "args": { "species": "Cat" }, "waitS": 20, "optional": true }
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "gap: adoption-center flow (rabbit hole dialog) not driven; make_sim stands in" },
@@ -32,6 +32,7 @@
     "actors": [],
     "needs": [{ "kind": "ep", "value": "Pets", "prepare": false }],
     "steps": [
+      { "cmd": "camera_jumps", "args": { "order": "populated", "lots": 4, "loops": 1 }, "waitS": 20 },
       { "cmd": "set_speed", "args": { "speed": 3 }, "waitS": 90 },
       { "cmd": "set_speed", "args": { "speed": 1 } }
     ],

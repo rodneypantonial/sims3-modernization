@@ -231,6 +231,46 @@ profile files `freeze-report.ts load()` reads. All times are s since the story l
 - **Queue:** `run.profile.story` -> `profile-world.ts --story '<json>'`; story config `censusOnly` (scratch copy + fresh census,
   no stories). `tools/harness/queues/story-smoke.json`: census-only job, then one 10-min run, seed 1, Baseline-BP-Spring scratch
   copy, tool-check measurement settings on asi.0332.
+- (Superseded by §11: `story-smoke.json` is now one job; 109 templates.)
 - Checks: `story-fuzzer.ts --check` 110 templates clean; self-checks story-fuzzer, story-census, story-report, freeze-report,
   queue pass; dry run seed 7, 30 min on the fixture: 73 stories, 203 steps, 80/110 templates eligible (skips = EPs, venues and
   rabbit holes absent from the fixture), every failed step a fake-game label miss; agent builds with StoryHandlers.cs.
+
+## 11. Believability lint and smoke queue (2026-10-23; self-checks + dry runs + agent build, no game run)
+
+`node tools/harness/story-lint.ts [--seeds 5]` lints the content and dry-runs it; `--self-check` asserts each rule on fixtures, that
+`story-census.ts KIND_NAMES` equals `StoryHandlers.cs KindTypes`, and that the repo content is clean. `story-fuzzer.ts loadContent`
+runs the static rules, so `--check`, `--dry-run` and `profile-world --story` refuse content with findings (`believability: ...`).
+Game rules are TS3 play knowledge [community-known, not read from the DLLs].
+
+| Rule | Rejects |
+|---|---|
+| age | an action the role's ages cannot do: cooking Teen+, Quick Meal Child+, WooHoo / Try for Baby / proposals / weddings / adoption / bills / parties YA+, school Child/Teen, driving and prom Teen, toddler teaching targets Toddlers, `pregnancy_advance` mother YA/Adult and father YA+, `age_up` never on an Elder unless `confirm_elder_death`, career join Teen+ |
+| pair | romance, fights and romantic `modify_relationship` states across the Teen / adult line; pregnancy and Try for Baby without one `gender: Female` and one `gender: Male` role; a pregnancy with no partner role |
+| occult | a role occult or `make_occult` type without its EP need (Vampire: LateNight or Supernatural; Werewolf/Fairy/Witch/Zombie: Supernatural; Genie: Showtime; Mummy: WorldAdventures; Mermaid: IslandParadise; PlantSim: Seasons; ImaginaryFriend: Generations; Robot: IntoTheFuture; Ghost: none) or at an age it cannot have |
+| prepare | `prepare: true` on venue/rabbithole/shop/ep/world/skillclass; an object need or target the census never counts (a prepare would buy another every run); a non-optional `{find}` target with no need (the story would fail instead of skipping or preparing); moon values `test_env` cannot set |
+| standin | no non-optional step besides scene setup (`set_speed`, `auto_dialog`, `household_funds`, `modify_relationship`, ...): a run whose actions all fail would still count as that story |
+| persona | ages and occults that do not exist, category keys, `templateBias` keys (persona and world) that match no template or no template the persona's ages can lead |
+| run | (dry runs, `lintRun`) one Sim in two running stories, as actor or Sim target |
+
+Content fixed for the first lint (56 findings; 2 closed by the rule itself: "any object" always exists): 27 key steps made non-optional (failed label = failed story, counted in coverage),
+Teen removed from adult romance/fight/party roles, toddlers removed from Blow Out Candles, `gender` on every pregnancy role, a
+father for `life-hospital-birth`, EP Generations + City Hall needs for `life-teen-prom-driving`, needs for sink, mailbox, phone,
+fridge, homework, shop register and venue targets, `plant` -> `garden plot`, the witch broom step (name search only) dropped,
+`pet-stray-strays` got a camera sweep, `social-party` bias keys -> `social-house-party`, `world-bp-celebrity` removed (no celebrity
+command: it was a plain venue visit).
+
+Engine and agent changes the rules needed: role `gender` (fits by census `female`; `make_sim` gets the role's gender); a made occult
+Sim is made at the role's age (it was made Adult and relabelled); `{find: age|occult|pet}` targets skip Sims of other running stories
+and are claimed until the story ends; census kinds `fridge` (IFridge), `bed` (IBed), `crib` (ICrib), `shower` (IShower), `toilet`
+(IToilet), `sink` (Sink), `tv` (ITelevision), `computer` (IComputer), `mailbox` (IMailbox), `trash_can` (Trashcan), `table`
+(ITableDining), `bar` (Bar, IBarProfessional), `dance_floor` (DanceFloor), `cake` (ICake), `phone` (Phone), `homework` (Homework)
+[type names verified in the script DLL metadata; counts in game open].
+
+Smoke queue `tools/harness/queues/story-smoke.json`: one 10-min job, seed 1, tool-check measurement settings on asi.0332. queue.ts
+copies `Saves/Baseline-BP-Spring.sims3` to `Story-Baseline-BP-Spring-s1.sims3` (replaced each job) and loads the copy, so the
+Baseline file is only read; the census is taken on the first run. Pass = exit 0, no crash, and story-report.ts `smokeFails`: the
+story log exists, >= 1 story step ok, the join has a frames.csv offset. Validated by `queue.ts --dry-run` and self-checks only.
+
+Open: a "parent" role is any driven Sim of the right age, not the child's household (no household pick); interact labels are still
+unverified until a game run (coverage lists misses); the run rule sees logged calls only, not the wait after a story's last step.

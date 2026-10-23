@@ -74,17 +74,9 @@
     ],
     "cooldownMin": 60, "maxConcurrent": 1, "note": "bouncer/VIP gate, light effects (particles), many dancers" },
 
-  { "id": "world-bp-celebrity", "category": "world", "weight": 0.6,
-    "actors": [{ "role": "star", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "ep", "value": "LateNight", "prepare": false }],
-    "steps": [
-      { "cmd": "sim_visit_lot", "args": { "sim": "$actor.star", "lot": "$target" }, "target": { "find": "venue", "value": "any" }, "waitS": 120 }
-    ],
-    "cooldownMin": 120, "maxConcurrent": 1, "note": "paparazzi spawn and follow; gap: no set_celebrity command (reflect_call takes a static path, the celebrity level is per SimDescription), so only already famous Sims draw paparazzi" },
-
   { "id": "world-bp-vampire-night", "category": "world", "weight": 0.5,
     "actors": [{ "role": "vamp", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": "Vampire", "pick": "driven" }],
-    "needs": [{ "kind": "ep", "value": "LateNight", "prepare": false }, { "kind": "occult", "value": "Vampire", "prepare": true }],
+    "needs": [{ "kind": "ep", "value": "LateNight", "prepare": false }, { "kind": "occult", "value": "Vampire", "prepare": true }, { "kind": "venue", "value": "any" }],
     "steps": [
       { "cmd": "make_occult", "args": { "sim": "$actor.vamp", "type": "Vampire" }, "optional": true },
       { "cmd": "set_motive", "args": { "sim": "$actor.vamp", "motive": "VampireThirst", "value": -80 }, "optional": true },
@@ -104,10 +96,10 @@
 
   { "id": "world-mf-elixir-shop", "category": "world", "weight": 0.5,
     "actors": [{ "role": "a", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
-    "needs": [{ "kind": "ep", "value": "Supernatural", "prepare": false }, { "kind": "venue", "value": ["ConsignmentStore", "PotionShopConsignmentStore"], "prepare": false }],
+    "needs": [{ "kind": "ep", "value": "Supernatural", "prepare": false }, { "kind": "venue", "value": ["ConsignmentStore", "PotionShopConsignmentStore"], "prepare": false }, { "kind": "shop", "value": "register" }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 2000 } },
-      { "cmd": "interact", "actor": "a", "target": { "find": "shop", "value": "register" }, "label": "Buy", "waitS": 40, "optional": true },
+      { "cmd": "interact", "actor": "a", "target": { "find": "shop", "value": "register" }, "label": "Buy", "waitS": 40 },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 120, "maxConcurrent": 1, "note": "Elixir consignment: elixirs, alchemy items" },
