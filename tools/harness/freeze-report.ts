@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { baseWins, cause, exclAdd, exclTable, exclusion, firingWins, reproSteps, runContext, SIM_MS, type ExclRow, type RunCtx, type Win } from './worst-hitches.ts';
 import { alignRun, category } from './stall-split.ts';
+import * as story from './story-report.ts'; // cycle is fine: neither file uses the other at load time
 import { parseSyncLines } from './route-phases-report.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
@@ -383,7 +384,14 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     const tags = args.filter((x, i) => !x.startsWith('--') && !['--min', '--top'].includes(args[i - 1]));
     if (!tags.length) { console.error('usage: node tools/harness/freeze-report.ts <tag> [...] [--min 300] [--top 10] | --self-check'); process.exit(2); }
     const min = Number(opt('--min', '300')), top = Number(opt('--top', '10'));
-    // --repro-causes: also the causes inside the run's repro firings (the windows the tables above exclude)
-    console.log(tags.map(t => { const r = load(t); return report(analyze(r, min), top) + (args.includes('--repro-causes') ? `\n\n${reproCauses(r, reproFires(r.ctx!.wins, reproSteps(t, r.secs), r.rows), undefined, min, top)}` : ''); }).join('\n\n'));
+    // --repro-causes: also the causes inside the run's repro firings (the windows the tables above exclude);
+    // story fuzzer runs (docs/171 §9): the 'by story' tables of story-report.ts after the run's own report
+    console.log(tags.map(t => {
+      const r = load(t);
+      const txt = report(analyze(r, min), top) + (args.includes('--repro-causes') ? `\n\n${reproCauses(r, reproFires(r.ctx!.wins, reproSteps(t, r.secs), r.rows), undefined, min, top)}` : '');
+      if (!existsSync(story.storyFile(t))) return txt;
+      const b = story.byStory(story.joinRun(r, story.parseStory(readFileSync(story.storyFile(t), 'utf8'))).events);
+      return `${txt}\n\n### By story template (story-report.ts; story steps = scenario cost, kept)\n\n${b.byTemplate}\n\n### By story step\n\n${b.byStep}`;
+    }).join('\n\n'));
   }
 }

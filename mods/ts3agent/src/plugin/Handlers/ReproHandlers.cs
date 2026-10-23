@@ -456,7 +456,8 @@ namespace Ts3Agent
         static object SimVisitLot(Args a)
         {
             Sim s = Util.FindSim(a, "sim");
-            Lot lot = FindLotByName(a.Str("lot"));
+            string ln = a.Str("lot");
+            Lot lot = ln.StartsWith("lot:") ? FindLot(ln.Substring(4)) : FindLotByName(ln);  // "lot:<id>" = story fuzzer venue targets (docs/171 §7)
             InteractionDefinition def = lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
             InteractionInstance i = def.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.Autonomous), true, true);
             Dictionary<string, object> r = Util.Obj();
