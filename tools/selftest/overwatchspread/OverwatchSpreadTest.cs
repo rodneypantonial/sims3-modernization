@@ -134,6 +134,15 @@ static class OverwatchSpreadTest
         Check(OverwatchSpreadCore.WithChain(theirs, true, false) == theirs, "chain on, hook missing -> theirs");
         Check(OverwatchSpreadCore.WithChain(ours, true, true) == ours, "spread and chain on -> spread");
         Check(OverwatchSpreadCore.WithChain(up, true, true) == up, "marker, chain on -> upstream");
+        // chain inside Overwatch's own loop (docs/145 §11): a tick before every type but the first, only where a yield is allowed
+        Check(!OverwatchSpreadCore.SleepBefore(0, true), "first type: no tick before it");
+        Check(OverwatchSpreadCore.SleepBefore(1, true) && OverwatchSpreadCore.SleepBefore(20, true), "later types: a tick before each");
+        Check(!OverwatchSpreadCore.SleepBefore(5, false), "no yield allowed: Overwatch's one-tick loop");
+        Check(OverwatchSpreadCore.ChainType(false, true, true) == OverwatchSpreadCore.TypeRun.Theirs, "other types: Overwatch's own code");
+        Check(OverwatchSpreadCore.ChainType(false, false, false) == OverwatchSpreadCore.TypeRun.Theirs, "other types, no yield: Overwatch's own code");
+        Check(OverwatchSpreadCore.ChainType(true, true, true) == OverwatchSpreadCore.TypeRun.OursInventory, "inventory, setting on: our sliced pass");
+        Check(OverwatchSpreadCore.ChainType(true, true, false) == OverwatchSpreadCore.TypeRun.Theirs, "inventory, no yield: Overwatch's own cleanup");
+        Check(OverwatchSpreadCore.ChainType(true, false, true) == OverwatchSpreadCore.TypeRun.Nothing, "inventory, setting off: nothing");
 
         Check(OverwatchSpreadCore.HasMarker(typeof(OverwatchWithMarker)), "public static int marker found");
         Check(!OverwatchSpreadCore.HasMarker(typeof(OverwatchWithoutMarker)), "no marker");

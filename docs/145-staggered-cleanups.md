@@ -221,3 +221,53 @@ Yielding before the first plan or between corner plans cannot help (one plan, an
 - Selftest `node tools/selftest/overwatchspread/run.ts`: PASS (adds chain vs spread vs marker vs hook cases). `build-fixes.ts`, `build-agent.ts`: built. Not run in game.
 
 Ledger docs/51 §271: I-145-7 .. I-145-9.
+
+## 11. 2026-10-23: why StuckCheck got no yield inside the first chain; `overwatchchain` v2 through Overwatch's own loop
+
+Data: `rerun-0333-2026-10-23-bp-overwatch-ab-loop3` (asi.0333, ts3fixes with the 679efd78 delegate call; `-repro.jsonl` per-firing counters, `-1320-hitches.jsonl`). Target (Rodney, 2026-10-23): every Overwatch-led iteration < 100 ms; ~300 ms counts as stutter.
+
+### 11.1 What the loop showed [measured]
+
+- Off arm (Overwatch's own `OnTimer` via `TimerHook` -> `TimerOrig`, `overwatchstuck` on): `overwatch_yields` = `overwatch_checks` (+54..+67 per firing); the trigger task's runs per firing are one 249-273 ms run (every type up to StuckCheck's first plan) and then ~50 ms runs (one plan each).
+- On arm (first chain): `owchain_yields` +21 per firing (our `Sleep(0)` between types worked), `overwatch_yields` +0; `overwatchspread_log` names only StuckCheck as a type >= 50 ms (377-582 ms in one tick, 10 of 10 firings); every other type < 50 ms in its own tick, our inventory pass longest 1.4-2.7 ms per tick.
+
+### 11.2 The two yield gates [verified, disassembly of TS3W.exe]
+
+`MayYield()` (RouteBackoff.cs) is `CheckYieldingContext(false) && !NOYIELD`:
+
+1. `CheckYieldingContext(false)` never runs its IL: the transform turns it into opcode `0x1A8` (`0xE5451A`, docs/119). It answers false when the global yielding-disabled flag `[0x11F414C]` is set (`Simulator_SetYieldingDisabledImpl` `0xD70BD0`; `Simulator.YieldingDisabled`, set briefly by EA's pregnancy and career code), else it asks `0xE53550`: task state `+0x148` set, and no frame record up to the current depth running a finally (`+0x128 != 0`) or named `.ctor`/`.cctor`. `Sleep` (opcode `0x1A6`, `0xE5939C`) asks only `0xE53550`, not the flag.
+2. NOYIELD (ts3native `GetOptionHook` bit 58|61) = `!CanYield()`: the current interpreter state `[0x11F4170]` (saved and restored by every `0xE53EB0` activation) must be the running task's root state.
+3. `MethodInfo.Invoke` runs `interp_runtime_invoke` `0xE5A600` on a stack-built state with `+0x148` clear: both gates refuse inside it (as docs/130 §1.2).
+
+### 11.3 The delegate path is not a nested call [verified static; refutes PLAN's "likely nested too"]
+
+- A delegate `Invoke` is compiled to Mono's delegate-invoke wrapper: the transform (`0xE64518`) swaps `Invoke`/`BeginInvoke`/`EndInvoke` of a `MulticastDelegate` subclass for `0xE8F720`/`0xE8F510`/`0xE8A960`; the wrapper ends in `calli` [inferred from Mono 1.2.3; the wrapper's IL was not decoded], and `calli` (`0xE547F7`) takes the same common push (`0xE54B44` -> `0xE56287`) as `call`; only P/Invoke targets go elsewhere. `callrun` (`0xE53D50`) handles only delegate `.ctor` and array `Set`/`Get`/`Address`.
+- `Delegate.CreateDelegate` (`CreateDelegate_internal` `0xE53370`) fills the same fields as the `ldftn` constructor `0xE52790` (target, runtime method, method object).
+- `GetInterfaceMapData` (`0xE7B870`) builds the interface methods with the interface as reflected class, as `GetMethodsByName` (`0xE7DBA0`) does for `alarm.GetMethod("PerformAlarm")`, so the identity compare in `OwPerformDelegate` should match and the delegate was built [inferred].
+- Live: OwChain's own `Sleep(0)` ran 21 times per firing in a frame reached through a delegate call (`OneShotFunctionTask.Simulate` -> `mFunction()`) [measured].
+
+So which gate refused inside the chained StuckCheck is **not known** [unknown]: the yielding-disabled flag, a `0xE53550` refusal from a frame below StuckCheck, or ts3native's root-state answer all fit the counters. v2 logs it once per session if it happens again: `overwatchspread_log` line "StuckCheck plan without a yield: context <bool>, yielding disabled <bool>, ts3native no-yield <bool>" (OverwatchStuck.cs).
+
+### 11.4 Fix: `overwatchchain` v2 (built, not run)
+
+Instead of calling each type from our code, the chain now runs Overwatch's own loop:
+
+- `TimerHook` in chain mode starts a one-shot task `OwChainTheirs` (its name marks the chain's runs in hitch lines) that calls `TimerOrig` = Overwatch's own `OnTimer`: its option list and order, its try/catch, its notice batching, its settings.
+- A body swap on `NRaas.OverwatchSpace.Alarms.AlarmOption.PerformAlarm` (the base of every cleanup type except the console's `RunAlarmCommands`; called only from `OnTimer`) = `OwAlarmHook.PerformHook`: outside a chain it calls the original. In a chain it sleeps one tick before every type but the first when `MayYield()` (else no sleep: Overwatch's one-tick loop), runs our sliced inventory pass for `CleanupInventory` (setting on, yield allowed; else Overwatch's own), and times every other type (`[223]`, `[224]` + log line at >= 50 ms, `kSlowTypeUs` was already 50 ms).
+- The call stack into StuckCheck is the off arm's (task -> `TimerHook` -> `OnTimer` interface call) plus one plain frame, so `overwatchstuck`'s per-plan `Sleep(0)` sees what it sees in Overwatch's own path, where it yields on every plan [inferred from the off-arm counters; to verify].
+- Removed: our option loop and the notice batching copy (Overwatch's own `OnTimer` does both). The delegate/Invoke call stays for the `overwatchspread` slots and the single-type trigger.
+- Pure decisions in `OverwatchSpreadCore.SleepBefore`/`ChainType`, selftest `node tools/selftest/overwatchspread/run.ts`: PASS. `build-fixes.ts`: see the commit. Counters unchanged ([244] chains, [245] ticks between types: 20 per firing with 21 `AlarmOption` types).
+- What can still pass 50 ms in one chained tick: one StuckCheck plan run (42-56 ms in the loop3 off arm, one 87-88 ms seen in §10.1) and a Sim re-instantiation after `ResetSimTask`'s Sleep (15-53 ms). Both stay < 100 ms on the data so far.
+
+Queue `tools/harness/queues/overwatch-loop4.json` (`bp-overwatch-ab-loop4`, repro `bp-overwatch-ab-loop2`, asi.0333, 10 firings per arm): pass = `owchain_alarms>=10,owchain_yields>=150,owspread_inv_passes>=10` and hitch-tasks cap rule `OwChainTheirs@100<1` (new `<N` form in `tools/harness/hitch-tasks.ts`: no iteration with a >= 100 ms run of the chain task). Dry-run only.
+
+### 11.5 Fallback ranked (not built)
+
+| Path | Effort | Risk | Floor per tick |
+|---|---|---|---|
+| A. v2 above: Overwatch's own loop + PerformAlarm hook | built (~1 h), 1 loop job | the unknown gate of §11.3 also refuses inside `OnTimer` when reached from our task (then: diag line, no regression vs off arm) | one plan (<= ~90 ms seen) |
+| B. our own StuckCheck (and any type >= 50 ms) time-sliced on the sim thread, 5 ms budget, Overwatch's type skipped while ours is on | ~3-6 h + selftest, 2 game runs (verdict parity, loop) | verdict parity: Overwatch keeps last position/interaction per Sim in private state, its routability uses its own route options; first night after switching differs | still one plan: a route plan cannot be split, and plans touch game objects, so not off-thread |
+
+B has the same per-plan floor as A, so it only helps if A's yields fail. No other type reached 50 ms in the loop3 chain arm [measured], so nothing else needs slicing now.
+
+Ledger docs/51 §289: I-145-10 .. I-145-13.

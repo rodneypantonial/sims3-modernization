@@ -44,5 +44,20 @@ namespace Ts3Fixes
 
         public static float SlotMinutes(int index, int gapMinutes) { return index * (float)gapMinutes; }
 
+        // Chain (docs/145 §11): what the PerformAlarm hook does for the index-th type of Overwatch's own loop.
+        // A tick between types only where a yield is allowed; otherwise the loop stays Overwatch's one-tick loop.
+        public static bool SleepBefore(int index, bool mayYield) { return index > 0 && mayYield; }
+
+        public enum TypeRun { Theirs, OursInventory, Nothing }
+
+        // Our sliced inventory pass sleeps, so it replaces Overwatch's inventory cleanup only where a yield is allowed;
+        // with the player's setting off Overwatch's own option would return at once, so nothing runs.
+        public static TypeRun ChainType(bool isInventory, bool inventorySettingOn, bool mayYield)
+        {
+            if (!isInventory) return TypeRun.Theirs;
+            if (!inventorySettingOn) return TypeRun.Nothing;
+            return mayYield ? TypeRun.OursInventory : TypeRun.Theirs;
+        }
+
     }
 }
