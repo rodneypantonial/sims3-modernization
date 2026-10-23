@@ -141,7 +141,7 @@ All three pieces are off by default, each behind its own ini switch, with a runt
 
 ## 7. Footprint refcount guard `[RouteAsync] RefcountGuard` (2026-10-23, ts3native 0.36.32, counters v104, `asi.0337`; static + model + selftest, not run in the game)
 
-Ledger: docs/51 §302. Registry: v104 (`rc*`). Code: `native/ts3native/rcguard.cpp`, selftest `rcguard-test.h`, model configs `rc-*` in `tools/model/p5-lock-model.ts`, queue `tools/harness/queues/refcount-guard.json`, repro `ip-refcount-ring-loop`.
+Ledger: docs/51 §304. Registry: v104 (`rc*`). Code: `native/ts3native/rcguard.cpp`, selftest `rcguard-test.h`, model configs `rc-*` in `tools/model/p5-lock-model.ts`, queue `tools/harness/queues/refcount-guard.json`, repro `ip-refcount-ring-loop`.
 
 ### 7.1 Every footprint refcount write, static [verified at the instruction unless marked]
 
