@@ -42,7 +42,7 @@ buy_category,CasHandlers,Buy,clicking a Buy catalog tab,natural,in Buy mode,hand
 buy_close,CasHandlers,Buy,Live button,natural,in Buy mode,handler,none
 catalog_objects,ContentHandlers,Any,none (read),harness,,handler,none
 place_objects,ContentHandlers,Live,none: a player places objects one at a time in Buy mode with the clock stopped,stress,up to 100 free objects on the home lot while the sim runs,handler,live
-remove_objects,ContentHandlers,Live,none: a player sells objects in Buy mode with the clock stopped,stress,removes place_objects objects,handler,none
+remove_objects,ContentHandlers,Live,none: a player sells objects in Buy mode with the clock stopped,stress,removes place_objects objects,handler,live
 cas_parts,ContentHandlers,Any,none (read: the CAS part list),harness,,handler,none
 wear_parts,ContentHandlers,Live,none (outfit swap without CAS),stress,,handler,live
 restore_outfit,ContentHandlers,Live,none (undo wear_parts),harness,,handler,none
@@ -71,7 +71,7 @@ sell_object,ControlHandlers,Live;Buy,selling in Buy mode (drag to catalog / Dele
 move_object,ControlHandlers,Live;Buy,Hand tool in Buy mode,natural,object on the home lot (moveobjects cheat for anything else),handler + R-MODE-3,live-or-buy
 place_object,ControlHandlers,Live;Buy,placing from inventory / Buy mode,natural,home lot,handler + R-MODE-3,live-or-buy
 replace_object,DecorHandlers,Live;Buy,swap object in Buy mode,natural,home lot,handler,live-or-buy
-set_transform,DecorHandlers,Live;Buy,none (exact transform; moveobjects cheat),cheat,,handler,none
+set_transform,DecorHandlers,Live,none (exact transform; moveobjects cheat),cheat,,handler,live
 lot_layout,ControlHandlers,Any,none (read),harness,,handler,none
 put_on,DecorHandlers,Live;Buy,placing an object on a surface,natural,home lot,handler,none
 async_log,ControlHandlers,Any,none (read),harness,,handler,none

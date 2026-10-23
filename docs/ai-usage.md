@@ -699,3 +699,10 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-23 | 10:34 | 5h 15%, 7d 22% | G | ip-locktaker-verify | |
 | 2026-10-23 | 10:45 | 5h 16%, 7d 22% | G | bp-route-stuckcheck-reset-ab-0333 | |
 | 2026-10-23 | 10:57 | 5h 17%, 7d 22% | G | bp-story-smoke | |
+| 2026-10-23 | 10:59 | 5h 17%, 7d 22% | G | bp-overwatch-ab-loop4 | |
+| 2026-10-23 | 11:14 | 5h 19%, 7d 23% | G | ip-goal-split-verify | |
+| 2026-10-23 | 11:20 | 5h 19%, 7d 23% | G | bp-story-smoke | |
+| 2026-10-23 | 11:39 | 5h 24%, 7d 24% | G | bp-pet-toddler-crash | |
+| 2026-10-23 | 11:45 | 5h 25%, 7d 24% | G | bp-pet-in-build-mode | |
+| 2026-10-23 | 11:54 | 5h 25%, 7d 25% | G | bp-story-smoke | |
+| 2026-10-23 | 12:20 | 5h 0%, 7d 25% | G | bp-story-days | |
