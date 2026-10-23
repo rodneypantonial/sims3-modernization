@@ -35,8 +35,16 @@ static LONG g_p5Verify = 10;   // VerifyEvery (0 = never)
 static LONG g_p5VerLend;       // VerifyLend=1 (0.36.23): verify jobs lend +0x918 (P5b / P5c window) like taken ones
 static DWORD g_p5N;            // sim thread: armed STARTs, for the verify sample
 static void* volatile g_p5GuardLock;  // the routing lock of the world the L2 check last ran in
-enum { P5_OFF_SITE = 1, P5_OFF_TRIPS, P5_OFF_FAULT };
+enum { P5_OFF_SITE = 1, P5_OFF_TRIPS, P5_OFF_FAULT, P5_OFF_STORM };
 static const int kP5Trips = 3;
+// 0.36.35 (docs/157 §4.4, risk 2): refusal-storm breaker. A refused acquire can cost up to kPcWaitMs under the job's +0x918
+// (the sim waits too) and answers nothing; StormRefusals ([RouteSnap], default 128, 0 = off) tried refusals in a row pause
+// Mode=2 for StormPauseMs (default 30000): its plans run the game's plan at once, no acquire (m2Fb other, p5StormSkips). The
+// third storm turns Mode=2 off for the session (m2Off 4). A taken or verified answer, or a clean run with nr skew, ends a run.
+static LONG g_p5StormN = 128, g_p5StormPauseMs = 30000;
+static const LONG kP5StormOff = 3;
+static LONG g_p5StormRun;            // worker: tried refusals in a row
+static ULONGLONG g_p5StormUntil;     // worker: pause end (GetTickCount64), 0 = none
 
 static void P5Off(int why, DWORD at) {
     if (!InterlockedExchange(&g_p5On, 0)) return;
@@ -44,7 +52,8 @@ static void P5Off(int why, DWORD at) {
     k.m2Off = why;
     InterlockedAnd(&k.m2Ready, ~1);
     if (why == P5_OFF_SITE) Log("RouteSnap: Mode=2 off: site 0x%08lX owned by unknown hook; plans run as A10", at);
-    else Log("RouteSnap: Mode=2 off: %s; plans run as A10", why == P5_OFF_TRIPS ? "3 clone-run tripwires (M2-2)" : "P4 fault");
+    else Log("RouteSnap: Mode=2 off: %s; plans run as A10", why == P5_OFF_TRIPS ? "3 clone-run tripwires (M2-2)" :
+             why == P5_OFF_STORM ? "3 refusal storms" : "P4 fault");
 }
 
 // --- M2-1: the code bytes of our sites in the clone run's closure, as they were after every install ---
@@ -176,6 +185,18 @@ static void P5Log5() {
 }
 
 static volatile LONG g_p5VerLog;
+static void P5Storm(bool refused) {  // worker, once per Mode=2 plan that reached the acquire
+    Ts3nCounters& k = ts3native_counters;
+    if (!refused) { g_p5StormRun = 0; return; }
+    Max(&k.p5StormRunMax, ++g_p5StormRun);
+    if (!g_p5StormN || g_p5StormRun < g_p5StormN) return;
+    g_p5StormRun = 0;
+    const LONG n = InterlockedIncrement(&k.p5StormTrips);
+    g_p5StormUntil = GetTickCount64() + (ULONGLONG)g_p5StormPauseMs;
+    Log("RouteSnap: Mode=2 refusal storm %ld: %ld refused acquires in a row (mat %ld, epoch %ld, noclone/other %ld so far): paused %ld ms",
+        n, g_p5StormN, k.m2Fb[P4_AB_MAT], k.m2Fb[P4_AB_EPOCH], k.m2Fb[P4_AB_CLONE] + k.m2Fb[P4_AB_OTHER], g_p5StormPauseMs);
+    if (n >= kP5StormOff) P5Off(P5_OFF_STORM, 0);
+}
 // worker, the armed job's Route_PlanLocked (P4LivePlan after the argument capture; the job holds +0x918)
 static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts, int* out1,
                  int* out2, DWORD guidLo, DWORD guidHi) {
@@ -203,9 +224,14 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     if (why < 0 && P4Cold()) why = P4_AB_COLD;
     // 0.35.26 (docs/94 §22.30): an answer P5c refuses anyway (a routing write since the START cut) skips the acquire and the run
     if (why < 0 && P5cStaleEarly(c.seq, verify)) why = P4_AB_EPOCH, g_p5EarlyStale++;
+    if (why < 0 && g_p5StormUntil) {
+        if (GetTickCount64() < g_p5StormUntil) why = P4_AB_OTHER, InterlockedIncrement(&k.p5StormSkips);
+        else g_p5StormUntil = 0;
+    }
     P4Clone cl = {};
-    bool have = false, ran = false, lent = false;
+    bool have = false, ran = false, lent = false, tried = false;
     if (why < 0) {
+        tried = true;
         // 0.35.26: the copy (5-6 ms on BP) inside the lent window when it makes no game call; else under the hold as before
         if (!noLend && g_p4Clone == &kPcProvider && PcAcquireOwnOnly(c.ver)) {
             P5cLend((u8*)world + 0x918, noLend);
@@ -249,6 +275,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     if (why < 0 && !g_p4Copy.valid) why = P4_AB_CAPTURE;
     if ((why == P4_AB_MANAGED || why == P4_AB_EVENT) && InterlockedIncrement(&k.m2Trips) >= kP5Trips) P5Off(P5_OFF_TRIPS, 0);
     if (why == P4_AB_FAULT) P5Off(P5_OFF_FAULT, 0);
+    P5Storm(tried && why >= 0);
     u8 r;
     if (why < 0 && !verify && !nr) {  // taken: the answer is the clone run's, no game plan
         P5Move(head, outList);
@@ -304,6 +331,8 @@ static void ApplyP5(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     g_p5Verify = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"VerifyEvery", 10, ini), 0, 1000);
     g_p5VerLend = GetPrivateProfileIntW(L"RouteSnap", L"VerifyLend", 0, ini) ? 1 : 0;
+    g_p5StormN = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"StormRefusals", 128, ini), 0, 100000);
+    g_p5StormPauseMs = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"StormPauseMs", 30000, ini), 0, 3600000);
     // I-94-322: verify compares the game's plan, whose open-ground hub refs are stack garbage unless OptsInit zeroes them for
     // every call (Enabled=1); Enabled=0 / 2 leave door-pair M2s that are the game's, not the clone's
     if (g_p5Verify && GetPrivateProfileIntW(L"OptsInit", L"Enabled", 0, ini) != 1)

@@ -647,7 +647,7 @@ static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
 }
 static void TestH2Threaded() {
     static_assert(offsetof(Ts3nCounters, h2Released) == 0x364C && offsetof(Ts3nCounters, h2PassLockN) == 0x3650 &&
-                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 4434 * 4, "v85 layout after v84 (docs/registry.md)");
+                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 4442 * 4, "v85 layout after v84 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     QueryPerformanceFrequency(&g_qpf);
@@ -1258,7 +1258,7 @@ static void TestFallback() {
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {
         static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
-                          sizeof(Ts3nCounters) == 4434 * 4, "counters v84 layout after v83 (docs/registry.md)");
+                          sizeof(Ts3nCounters) == 4442 * 4, "counters v84 layout after v83 (docs/registry.md)");
         const PlanLockedFn planSave = g_planOrig;
         const LONG readySave = k.budgetReady;
         g_planOrig = FbSlowSearch;
@@ -4444,7 +4444,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 4434 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 4442 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4679,7 +4679,7 @@ static DWORD WINAPI F2JobEnd(void*) {  // the running job ends a little later (a
 static void TestFootprintDefer2() {
     static_assert(offsetof(Ts3nCounters, fp2Mode) == 0x3FB4 && offsetof(Ts3nCounters, fp2Deferred) == 0x3FBC &&
                   offsetof(Ts3nCounters, fp2Forced) == 0x3FDC && offsetof(Ts3nCounters, fp2ApplyInJob) == 0x3FE8 &&
-                  sizeof(Ts3nCounters) == 4434 * 4, "counters v94 layout after v92 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4442 * 4, "counters v94 layout after v92 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4936,7 +4936,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 4434 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4442 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -6826,7 +6826,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 4434 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 4442 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -11036,10 +11036,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 4434 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4442 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 4434 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 4442 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -11049,7 +11049,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 104);
+    assert(k.version == 106);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -11839,6 +11839,119 @@ static void TestRemPatch() {
          "a copy parent with another child-list state is still forced");
 }
 
+// 0.36.35 (docs/157 §4.1-§4.2): the lock-key cover (RpLockKeyEnter, the 0x82B3A1 stub's body) on a fake live world, and the
+// replayed-insert answer check (RpInsLiveTake at the record, RpInsCheck after the insert) on a fake clone map, with
+// TestRemPatch's level-box / child stand-ins
+static void TestP5Covers() {
+    static_assert(offsetof(Ts3nCounters, rpLockKeyForce) == 0x4548 && offsetof(Ts3nCounters, p5bWdEscalate) == 0x4558 &&
+                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4564 && sizeof(Ts3nCounters) == 4442 * 4,
+                  "counters v106 layout after v104 on this branch (docs/registry.md)");
+    Ts3nCounters& k = ts3native_counters;
+    // the fake replay worlds above (TestSnapReplay .. TestInsFreeInPlace) ran with InsCheck 1: their inserts' differences
+    printf("replayed-insert check over the earlier replay tests: %ld differences (InsCheck 1, log only)\n", k.rpInsDiff);
+    static DWORD parVt[0x80 / 4], kidVt[0x80 / 4];
+    parVt[0] = kidVt[0] = (DWORD)(uintptr_t)RfLevels1;
+    parVt[0x2C / 4] = (DWORD)(uintptr_t)StLevelBox, kidVt[0x2C / 4] = (DWORD)(uintptr_t)StChildBox;
+    parVt[0x7C / 4] = 0x00806FE0, kidVt[0x7C / 4] = 0x006262B0;  // RpFpKey: id slot / the child's ~parent id
+    RpCls cls[2] = {{(DWORD)(uintptr_t)parVt, 0x44, 1, 0}, {(DWORD)(uintptr_t)kidVt, 0x28, 0, 1}};
+    const RpCls* savedCls = g_rpCls;
+    const int savedN = g_rpNCls;
+    const DWORD savedBox = g_rpLevelBox;
+    g_rpCls = cls, g_rpNCls = 2, g_rpLevelBox = (DWORD)(uintptr_t)StLevelBox;
+    DWORD simTid = GetCurrentThreadId();
+    const DWORD* const savedSim = g_rtSimTidSlot;
+    g_rtSimTidSlot = &simTid;
+    const LONG savedOn = g_rpOn;
+    const bool savedHave = g_rpHave;
+    g_rpOn = 1, g_rpHave = true;
+    g_rpNForce = 0, g_rpForceAll = 0, g_rpNNoQ = 0, g_rpNoQAll = 0;
+    struct Fp { u8 hdr[16]; u8 b[0x50]; u8 lvl[0x24]; u8 node[16]; };
+    static Fp lp, lk, cp, ck;
+    auto mk = [](Fp& p, Fp& c, float z, const u8* live, const u8* liveKid) {  // a parent with one listed child (TestRemPatch's shape)
+        memset(&p, 0, sizeof(p)), memset(&c, 0, sizeof(c));
+        *(DWORD*)p.b = (DWORD)(uintptr_t)parVt, *(DWORD*)c.b = (DWORD)(uintptr_t)kidVt;
+        *(u8**)(p.b + 0x38) = p.lvl, p.lvl[0x20] = 1;
+        float* bx = (float*)(p.lvl + 0x10);
+        bx[0] = 2.f, bx[1] = 4.f, bx[2] = 25.f, bx[3] = 35.f;
+        *(float*)(p.b + 0x30) = 2.f, *(DWORD*)(p.b + 0x34) = 0x2000000 | 0x04000000;  // widened by z; inserted once
+        *(DWORD*)(p.b + 0x14) = 0x99;
+        *(u8**)(c.b + 0xC) = p.b, *(float*)(c.b + 0x10) = z;
+        *(u8**)p.node = p.b + 0x24, *(u8**)(p.node + 4) = p.b + 0x24, *(u8**)(p.node + 8) = c.b, *(const u8**)(p.node + 12) = liveKid;
+        *(u8**)(p.b + 0x24) = *(u8**)(p.b + 0x28) = p.node;
+        ((RpFpHdr*)p.hdr)->live = (u8*)live;
+    };
+    // --- A. lock-key cover. Live map (2 buckets): the parent's FME on a Q of lot 0x77; the set pointer changes NULL -> set
+    {
+        mk(lp, lk, 0.f, NULL, NULL);
+        u8 world[0x960] = {}, P[0x40] = {}, M[0x10] = {}, q[0x20] = {}, fme[0x14] = {}, nd[0x14] = {}, set[16] = {};
+        DWORD bk[2] = {};
+        *(u8**)(world + 0x95C) = P, *(u8**)(P + 0x24) = M, *(DWORD**)(M + 4) = bk, *(DWORD*)(M + 8) = 2;
+        *(DWORD*)(q + 0x18) = 0x77, *(DWORD*)(q + 0x1C) = 0;
+        *(u8**)(fme + 8) = lp.b, *(u8**)(fme + 0xC) = q;
+        *(DWORD*)nd = 0x99, *(DWORD*)(nd + 4) = 0, *(u8**)(nd + 8) = fme;
+        bk[0x99 % 2] = (DWORD)(uintptr_t)nd;
+        DWORD regs[16] = {};
+        DWORD* slot = &regs[8];
+        slot[-8] = (DWORD)(uintptr_t)lp.b, slot[-6] = (DWORD)(uintptr_t)set, slot[-4] = (DWORD)(uintptr_t)world;
+        const LONG f0 = k.rpLockKeyForce, nl0 = k.rpLockKeyNoLot, w0 = g_spWrites;
+        RpLockKeyEnter(slot);
+        assert(k.rpLockKeyForce == f0 + 1 && g_rpNForce == 1 && g_rpForce[0] == 0x77 && g_spWrites == w0 + 1);
+        *(u8**)(lp.b + 0x20) = set;  // the game's 0x807110 then stores it: the same set again is no change
+        RpLockKeyEnter(slot);
+        *(u8**)(lp.b + 0x20) = NULL, *(DWORD*)(lp.b + 0x34) = 0x2000000;  // not inserted: the next INS copies the new set
+        RpLockKeyEnter(slot);
+        assert(k.rpLockKeyForce == f0 + 1 && g_spWrites == w0 + 1);
+        *(DWORD*)(lp.b + 0x34) |= 0x04000000, *(u8**)(fme + 0xC) = NULL;  // a Q-less FME: refreshed through the cut's Q-less pass
+        RpLockKeyEnter(slot);
+        assert(k.rpLockKeyNoLot == nl0 + 1 && g_rpNNoQ == 2 && g_rpNForce == 1);
+        g_rpOn = 0;  // replay off: nothing
+        RpLockKeyEnter(slot);
+        assert(g_spWrites == w0 + 2);
+        g_rpOn = 1;
+        g_rpNForce = 0, g_rpNNoQ = 0;
+    }
+    // --- B. insert answer check. The record asks live (parent + its child, level 0); the clone map then holds the insert's
+    // two FMEs (parent key 0x99 and ~0x99) on Q q; the copies answer (1) equal, (2) a child +0x10 off by 2.0 (log only at
+    // InsCheck 1), (3) the same at InsCheck 2 (the lot forced once)
+    {
+        u8 q[0x20] = {}, fP[0x14] = {}, fK[0x14] = {}, nP[0x14] = {}, nK[0x14] = {}, m[0x10] = {};
+        DWORD bk[2] = {};
+        RpClone c = {};
+        c.m = m;
+        *(DWORD**)(m + 4) = bk, *(DWORD*)(m + 8) = 2;
+        const LONG d0 = k.rpInsDiff, fo0 = k.rpInsForced, chk = g_rpInsCheck;
+        for (int pass = 0; pass < 3; pass++) {
+            mk(lp, lk, 0.f, NULL, NULL);
+            mk(cp, ck, pass ? 2.f : 0.f, lp.b, lk.b);
+            RpInsLive* lv = RpInsLiveTake(lp.b);
+            assert(lv && lv->n == 2);
+            bk[0] = bk[1] = 0;
+            DWORD pre[4];
+            const int nPre = RpInsFmes(&c, q, cp.b, pre, 4);
+            assert(nPre == 0);
+            *(u8**)(fP + 8) = cp.b, *(u8**)(fP + 0xC) = q, *(DWORD*)(fP + 0x10) = 0x200;  // the replayed insert's FMEs
+            *(u8**)(fK + 8) = ck.b, *(u8**)(fK + 0xC) = q, *(DWORD*)(fK + 0x10) = 0x200;
+            *(DWORD*)nP = 0x99, *(DWORD*)(nP + 4) = 0, *(u8**)(nP + 8) = fP;
+            *(DWORD*)nK = ~0x99u, *(DWORD*)(nK + 4) = ~0u, *(u8**)(nK + 8) = fK;
+            bk[0x99 % 2] = (DWORD)(uintptr_t)nP, bk[~0x99u % 2] = (DWORD)(uintptr_t)nK;
+            g_rpInsCheck = pass == 2 ? 2 : 1;
+            RpInsCheck(&c, 0x55, q, cp.b, pre, nPre, lv);
+            RpFree(lv);
+            if (pass == 0) assert(k.rpInsDiff == d0 && k.rpInsForced == fo0);
+            if (pass == 1) assert(k.rpInsDiff == d0 + 1 && k.rpInsForced == fo0 && g_rpNForce == 0);
+            if (pass == 2) assert(k.rpInsDiff == d0 + 2 && k.rpInsForced == fo0 + 1 && g_rpNForce == 1 && g_rpForce[0] == 0x55);
+        }
+        g_rpInsCheck = chk;
+        g_rpNForce = 0;
+    }
+    g_rpOn = savedOn, g_rpHave = savedHave;
+    g_rtSimTidSlot = savedSim;
+    g_rpCls = savedCls, g_rpNCls = savedN, g_rpLevelBox = savedBox;
+    puts("P5 covers (0.36.35, docs/157 §4): a lock-key set swapped on an inserted footprint forces its lot and counts as a routing "
+         "write (same set, not inserted, replay off: nothing; Q-less FME: Q-less refresh); a replayed insert whose child copy "
+         "answers another rect than live at the record is logged (InsCheck 1) or forces its lot once (InsCheck 2)");
+}
+
 // 0.35.21 (docs/94 §22.24.4): thread CPU cycles -> cycle-ms/s at the nominal 2.3 GHz; the read itself is cheap enough per
 // section, and a busy section counts cycles at a plausible rate (a preempted thread counts fewer, never more)
 static void TestCycles() {
@@ -11942,6 +12055,7 @@ int main() {
     TestReplay03523();
     TestInsFreeInPlace();
     TestRemPatch();
+    TestP5Covers();
     TestCycles();
     TestReplayLongRun();
     TestSoftPendPrune();

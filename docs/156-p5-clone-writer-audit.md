@@ -76,6 +76,8 @@ Not unrecorded, listed because the task asked: lazy builds (W3/W4/first use: STA
 | **F3 (U3)** | `PcGridCopy` / `PcPrepare` at the armed cut (sim, `+0x918` held) | call slot `+0x70` (`Footprint_EnsureAllPolygons 0x80E610`) on every live footprint the copy keeps a pointer to (grid records, the request's own and goal footprints), so the worker's fills find every level valid and write nothing | one pass over the grid rows that changed | ~1 h |
 | F4 (audit) | `RpLotHash` (replay.cpp) | add an FNV of every valid level's points per footprint (the `P4ObCapture` hash) so the sampled audit names a polygon difference with `liveW` 0 | audit time up (points are most of a footprint) | ~1 h + audit cost check |
 
+**Status 2026-10-23:** F1 built in 0.36.35 (counters v106, docs/157 §4.1) at the IC caller's call site `0x82B3A1` instead of `0x807110` (T-S7 already owns that entry, one owner per docs/68); F2-F4 not built.
+
 Order: F1 and F2 together (one replay.cpp round, counters next free version per docs/registry.md), then the next `snap-p5c` verify run: an in-room M2 with `obst` showing a footprint whose only difference is the lock-key class, or `rpLockKeyForce` > 0 with M2s gone, closes I-156-1.
 
 ## 6. Checks that close the inferred rows

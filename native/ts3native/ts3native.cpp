@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.33"
+#define TS3NATIVE_VERSION "0.36.35"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4434 int32 (v104 refcount guard after v103, version field 104; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4442 int32 (v106 lock-key cover + insert check + P5 guards after v104 on this branch (v105 docs/182 elsewhere), version field 106; v104 refcount guard after v103, version field 104; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1089,7 +1089,7 @@ struct Ts3nCounters {
     // §19, §22). Offsets without v58 (+v58's size when it merges first). Fallback reasons in P4_AB_* order (as snAbort).
     LONG m2Ready;                    // +0x2F70, bit 0 Mode=2 on (cleared when it turns off), 1 M2-1 sites snapshotted, 2 L2 read
     volatile LONG m2Take;            // +0x2F74, switch (`--ab routesnap`): 1 = Mode=2 jobs take the clone answer, 0 = plain A10 jobs
-    LONG m2Off;                      // +0x2F78, why Mode=2 turned off for the session: 0 on, 1 M2-1 site, 2 M2-2 trips, 3 P4 fault
+    LONG m2Off;                      // +0x2F78, why Mode=2 turned off for the session: 0 on, 1 M2-1 site, 2 M2-2 trips, 3 P4 fault, 4 refusal storms (v106)
     LONG m2Sites;                    // +0x2F7C, code sites in the M2-1 snapshot
     LONG m2SiteAt;                   // +0x2F80, the first snapshotted site whose bytes changed (M2-1), 0 = none
     LONG m2Armed;                    // +0x2F84, Mode=2 STARTs armed (ReplanFromPosition, Kinds bit 8, m2Take on)
@@ -1689,8 +1689,20 @@ struct Ts3nCounters {
     LONG rcHoldMaxUs;                 // +0x453C, the longest
     LONG rcBusyAtOpen;                // +0x4540, frames opened while a job was queued, claimed or running (the guard mattered)
     LONG rcWould;                     // +0x4544, Mode 0: releases the guard would have kept
+    // v106 (0.36.35, docs/157 §4, docs/156 F1): P5 steps 2-4 (built without v105, docs/182 on its own branch: at the merge
+    // these fields go after v105's, +0x4568-0x4587). Lock-key writer cover (replay.cpp RpLockKeyEnter at 0x82B3A1, the
+    // Footprint_SetLockKeyObject call site in RouteManager_FootprintLockKeyApply), replayed-insert answer check (RpInsCheck),
+    // P5b retake watchdog escalation (p5b.cpp) and the Mode=2 refusal-storm breaker (p5.cpp)
+    LONG rpLockKeyForce;              // +0x4548, lock-key set swaps on an inserted footprint whose lots were forced to rebase
+    LONG rpLockKeyNoLot;              // +0x454C, swaps on a footprint with no lot Q (Q-less nodes refreshed at the next cut)
+    LONG rpInsDiff;                   // +0x4550, replayed inserts whose clone copy answered other bounds than live at the record
+    LONG rpInsForced;                 // +0x4554, of those, lots forced to rebase (a difference over 0.01 or flat on one side)
+    LONG p5bWdEscalate;               // +0x4558, retakes past EscalateMs: lending (P5b and P5c) off for the session
+    LONG p5StormTrips;                // +0x455C, refusal storms: StormRefusals tried refusals in a row paused Mode=2 for StormPauseMs
+    LONG p5StormSkips;                // +0x4560, Mode=2 plans answered by the game's plan with no acquire during a storm pause
+    LONG p5StormRunMax;               // +0x4564, longest run of tried refusals in a row
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {104,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {106,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

@@ -1479,6 +1479,10 @@ rpc.exports = {
       // 3 frame stack full, 4 frame check; rcDropped_<i>: 0 before a sim wait, 1 unwound frame)
       if (c.readS32() >= 104) f.push('rcMode', 'rcReady', 'rcDeferred', ...n('rcByFn', 12), ...n('rcPass', 5), 'rcOffSim', 'rcFrames',
         'rcLeaves', ...n('rcDropped', 2), 'rcHoldUs', 'rcHoldMaxUs', 'rcBusyAtOpen', 'rcWould');
+      // v106 (docs/157 §4, docs/156 F1): lock-key writer cover, replayed-insert answer check, P5b retake escalation, Mode=2
+      // refusal-storm breaker (after v105's fields once docs/182's v105 is merged)
+      if (c.readS32() >= 106) f.push('rpLockKeyForce', 'rpLockKeyNoLot', 'rpInsDiff', 'rpInsForced', 'p5bWdEscalate', 'p5StormTrips',
+        'p5StormSkips', 'p5StormRunMax');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
