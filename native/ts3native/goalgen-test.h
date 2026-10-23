@@ -224,15 +224,32 @@ static void TestGoalStepSplit() {
     ((StepFn)g)();
     RjpJobEnd(1000);
     assert(k.gsN[4] == 2 && k.gsSteps == 1 && k.gsLong == 0 && k.pgN[1] == 1 && t_rjp.n == 0);
-    for (int i = 0; i < 8; i++) assert(t_rjp.gsUs[i] == 0 && t_rjp.gsN[i] == 0 && (i == 4 || k.gsN[i] == 0));
-    // a long goal step: counted (logged), the step's split reset
-    RjpFrame f = {};
-    f.phase = RJP_GSTEP;
-    const LONGLONG incl = g_qpf.QuadPart * 60 / 1000;
-    f.t0 = RjpNow() - incl;
-    t_rjp.gsUs[4] = 40000, t_rjp.gsN[4] = 9;
-    GsStepEnd(t_rjp, f, 15000, incl);
-    assert(k.gsSteps == 2 && k.gsLong == 1 && t_rjp.gsUs[4] == 0 && t_rjp.gsN[4] == 0);
+    for (int i = 0; i < RJP_NALL; i++) assert(t_rjp.gsPh[i] == 0 && t_rjp.gsPhN[i] == 0 && (i >= 8 || i == 4 || k.gsN[i] == 0));
+    // docs/178 §6.5: known nested timings in a 100 ms goal step: portal search (P-GS) 80 ms inclusive with a 70 ms cell A*
+    // inside. Per step: cell 70 (a v87 phase, its own row), portal search self 10, step's own code 20 = unattributed; the
+    // split adds up to the step (0.36.31 showed only the sites' self time and divided by sites + step self)
+    RjpJobBegin(0);
+    const LONGLONG ms = g_qpf.QuadPart / 1000, now0 = RjpNow();
+    DWORD stk[16];
+    const LONG pgStep0 = k.pgUs[1], gsLong0 = k.gsLong;
+    assert(RjpPush(RJP_GSTEP, &stk[12], false));
+    t_rjp.f[t_rjp.n - 1].t0 = now0 - 100 * ms;
+    assert(RjpPush(RJP_GS0 + 2, &stk[8], false));
+    t_rjp.f[t_rjp.n - 1].t0 = now0 - 80 * ms;
+    assert(RjpPush(RJP_CELL, &stk[4], false));
+    t_rjp.f[t_rjp.n - 1].t0 = now0 - 70 * ms;
+    RjpPop(&stk[4]);
+    RjpPop(&stk[8]);
+    const LONG cell = t_rjp.gsPh[RJP_CELL], site = t_rjp.gsPh[RJP_GS0 + 2];
+    LONG in = 0;
+    for (int i = 0; i < RJP_NALL; i++) in += t_rjp.gsPh[i];
+    assert(cell >= 70000 && cell < 72000 && site >= 9000 && site < 11000 && in == cell + site);
+    assert(t_rjp.gsPhN[RJP_CELL] == 1 && t_rjp.gsPhN[RJP_GS0 + 2] == 1);
+    RjpPop(&stk[12]);
+    const LONG own = k.pgUs[1] - pgStep0;  // the step's self = unattributed
+    assert(own >= 19000 && own < 21000 && in + own >= 100000 && in + own < 102000 && k.gsLong == gsLong0 + 1);
+    for (int i = 0; i < RJP_NALL; i++) assert(t_rjp.gsPh[i] == 0 && t_rjp.gsPhN[i] == 0);  // reset per step
+    RjpJobEnd(1000);
     // T1 line: a foreign job (kind 2) >= 300 ms with the line on; an own job or a shorter one: none
     k.fbjdReady = 4;
     RjpJobBegin(2);
