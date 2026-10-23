@@ -18,7 +18,7 @@
 // Safety: the loaded save is copied to Story-<save>-s<seed> (save_game by name) before anything changes; a Baseline-* save is
 // refused when that copy fails; template steps never load, quit or travel home, and save_game always gets the scratch name.
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { checkStep, runStep, type LoopStep } from './repro-loop.ts';
@@ -675,10 +675,15 @@ export function loadStory(spec: string, o: { seed?: string; envFree?: boolean })
       try {
         if (replayLines) await replayStories(sio, cfg as any, replayLines);
         else {
-          if (cfg.household && cfg.household !== 'save') cfg.personaOf = await createHousehold(sio, cfg.household, cfg.seed!) ?? undefined;
+          // throws "household creation failed: ..." (never the save's household silently): rethrown below, the job stops
+          if (cfg.household && cfg.household !== 'save') cfg.personaOf = await createHousehold(sio, cfg.household, cfg.seed!);
           await runStories(sio, cfg, content!);
         }
-      } catch (x: any) { console.log(`${stamp()} FAIL: ${x.message}`); appendFileSync(f, JSON.stringify({ kind: 'skip', t: Date.now(), story: '*', why: 'run', error: x.message }) + '\n'); }
+      } catch (x: any) {
+        appendFileSync(f, JSON.stringify({ kind: 'skip', t: Date.now(), story: '*', why: 'run', error: x.message }) + '\n');
+        if (/^household creation failed/.test(x.message)) throw x; // profile-world: FAIL + exit 1
+        console.log(`${stamp()} FAIL: ${x.message}`);
+      }
     },
   };
 }
@@ -913,6 +918,13 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     const famSteps = fam.lines.filter(l => !l.kind);
     assert.ok(famSteps.length && famSteps.every(l => hh.get(l.actor) === hh.get(l.target)), `parent from the child's household: ${famSteps.map(l => `${l.actor}/${l.target}`).join(' ')}`);
     assert.ok(checkTemplates([{ ...famT, actors: [{ role: 'parent', family: 'kid' }, { role: 'kid' }], death: 'nobody' }]).filter(e => /family must name|death must name/.test(e)).length === 2);
+    // household not 'save' and creation fails: the run rejects (profile-world FAIL, exit 1), no story step runs on the save's household
+    const hhCalls: string[] = [], pre = join(process.env.TEMP ?? process.env.TMPDIR ?? '.', `story-hh-check-${process.pid}`);
+    const hhRun = loadStory('{"household":"full-house"}', {}).run({ ag: async (cmd: string) => { hhCalls.push(cmd); return cmd === 'make_household' ? { ok: false, error: 'funds: 26000 simoleons buy no vacant house with the essentials for 8 Sims' } : { ok: true, result: {} }; }, sleep: async () => {}, halted: () => false, pre });
+    await assert.rejects(hhRun, /^Error: household creation failed: full-house: funds: 26000/);
+    assert.deepEqual(hhCalls, ['make_household'], 'stopped at the failed creation');
+    assert.match(readFileSync(`${pre}-story.jsonl`, 'utf8'), /"kind":"household","t":\d+,"ok":false[\s\S]*household creation failed/);
+    rmSync(`${pre}-story.jsonl`, { force: true });
     console.log(`story-fuzzer selftest: PASS (${steps.length} steps in ${runs.size} stories, ${kinds('prepare').length} prepares; repo content: ${repo.content.templates.length} templates)`);
   }
 }
