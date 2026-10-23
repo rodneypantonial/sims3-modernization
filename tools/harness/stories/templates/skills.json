@@ -1,17 +1,17 @@
 [
-  { "id": "skill-read-book", "category": "normal", "weight": 1.0,
+  { "id": "skill-read-book", "category": "normal", "realism": "natural", "weight": 1.0,
     "actors": [{ "role": "reader", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "book", "prepare": true }],
     "steps": [{ "cmd": "interact", "actor": "reader", "target": { "find": "object", "value": "book" }, "label": "Read", "waitS": 60 }],
     "cooldownMin": 20, "maxConcurrent": 3 },
 
-  { "id": "skill-skill-book", "category": "normal", "weight": 0.8,
+  { "id": "skill-skill-book", "category": "normal", "realism": "natural", "weight": 0.8,
     "actors": [{ "role": "reader", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "skill book", "prepare": true }],
     "steps": [{ "cmd": "interact", "actor": "reader", "target": { "find": "object", "value": "skill book" }, "label": "Read", "waitS": 90 }],
     "cooldownMin": 30, "maxConcurrent": 2, "note": "skill gain ticks, skill journal UI" },
 
-  { "id": "skill-learn-recipe", "category": "normal", "weight": 0.6,
+  { "id": "skill-learn-recipe", "category": "normal", "realism": "natural", "weight": 0.6,
     "actors": [{ "role": "cook", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"], "prepare": false }, { "kind": "object", "value": "stove", "prepare": true }, { "kind": "object", "value": "fridge" }],
     "steps": [
@@ -20,7 +20,7 @@
     ],
     "cooldownMin": 60, "maxConcurrent": 1 },
 
-  { "id": "skill-instrument", "category": "normal", "weight": 0.8,
+  { "id": "skill-instrument", "category": "normal", "realism": "cheat", "weight": 0.8,
     "actors": [{ "role": "player", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "instrument", "prepare": true }],
     "steps": [
@@ -30,7 +30,7 @@
     ],
     "cooldownMin": 30, "maxConcurrent": 2, "note": "music audio streams, audience reactions" },
 
-  { "id": "skill-painting", "category": "normal", "weight": 0.8,
+  { "id": "skill-painting", "category": "normal", "realism": "natural", "weight": 0.8,
     "actors": [{ "role": "painter", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "easel", "prepare": true }],
     "steps": [
@@ -39,7 +39,7 @@
     ],
     "cooldownMin": 45, "maxConcurrent": 2, "note": "finished painting: new object + texture build" },
 
-  { "id": "skill-chess", "category": "normal", "weight": 0.7,
+  { "id": "skill-chess", "category": "normal", "realism": "natural", "weight": 0.7,
     "actors": [{ "role": "a", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" },
                { "role": "b", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "chess", "prepare": true }],
@@ -49,7 +49,7 @@
     ],
     "cooldownMin": 30, "maxConcurrent": 1 },
 
-  { "id": "skill-gym", "category": "normal", "weight": 0.7,
+  { "id": "skill-gym", "category": "normal", "realism": "natural", "weight": 0.7,
     "actors": [{ "role": "athlete", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "gym", "prepare": true }],
     "steps": [
@@ -58,7 +58,7 @@
     ],
     "cooldownMin": 30, "maxConcurrent": 2, "note": "athletic outfit change" },
 
-  { "id": "skill-garden", "category": "normal", "weight": 0.9,
+  { "id": "skill-garden", "category": "normal", "realism": "natural", "weight": 0.9,
     "actors": [{ "role": "gardener", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "garden plot", "prepare": true }],
     "steps": [
@@ -69,7 +69,7 @@
     ],
     "cooldownMin": 45, "maxConcurrent": 2, "note": "inventory adds, plant growth timers" },
 
-  { "id": "skill-fishing", "category": "normal", "weight": 0.9,
+  { "id": "skill-fishing", "category": "normal", "realism": "natural", "weight": 0.9,
     "actors": [{ "role": "angler", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "fishing spot", "prepare": false }],
     "steps": [
@@ -77,7 +77,7 @@
     ],
     "cooldownMin": 45, "maxConcurrent": 2, "note": "route to a far community lot, water edge routing" },
 
-  { "id": "skill-telescope", "category": "normal", "weight": 0.6,
+  { "id": "skill-telescope", "category": "normal", "realism": "natural", "weight": 0.6,
     "actors": [{ "role": "thinker", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "telescope", "prepare": true }],
     "steps": [
@@ -86,7 +86,7 @@
     ],
     "cooldownMin": 45, "maxConcurrent": 1, "note": "night only for some entries; meteor follow-up possible" },
 
-  { "id": "skill-homework", "category": "normal", "weight": 1.0,
+  { "id": "skill-homework", "category": "normal", "realism": "natural", "weight": 1.0,
     "actors": [{ "role": "kid", "age": ["Child", "Teen"], "occult": null, "pick": "driven" },
                { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven", "family": "kid" }],
     "needs": [{ "kind": "age", "value": "Child", "prepare": true }, { "kind": "object", "value": "homework" }],
@@ -96,16 +96,15 @@
     ],
     "cooldownMin": 45, "maxConcurrent": 2, "note": "homework object in inventory; paired interaction" },
 
-  { "id": "skill-class-rabbithole", "category": "normal", "weight": 0.6,
+  { "id": "skill-class-rabbithole", "category": "normal", "realism": "natural", "weight": 0.6,
     "actors": [{ "role": "student", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "rabbithole", "value": "any", "prepare": false }],
     "steps": [
-      { "cmd": "household_funds", "args": { "add": 1000 } },
       { "cmd": "interact", "actor": "student", "target": { "find": "skillclass", "value": "any" }, "label": "Take", "waitS": 120 }
     ],
     "cooldownMin": 120, "maxConcurrent": 2, "note": "skill class at a rabbit hole (city hall, gym, bookstore ...)" },
 
-  { "id": "skill-logic-chess-park", "category": "normal", "weight": 0.4,
+  { "id": "skill-logic-chess-park", "category": "normal", "realism": "natural", "weight": 0.4,
     "actors": [{ "role": "a", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" },
                { "role": "b", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "townie" }],
     "needs": [{ "kind": "venue", "value": ["SmallPark", "BigPark", "RecreationPark"], "prepare": false }, { "kind": "object", "value": "chess", "prepare": false }],
@@ -116,7 +115,7 @@
     ],
     "cooldownMin": 90, "maxConcurrent": 1, "note": "community lot visit; townies streamed in" },
 
-  { "id": "skill-max-cheat-burst", "category": "normal", "weight": 0.3,
+  { "id": "skill-max-cheat-burst", "category": "normal", "realism": "cheat", "weight": 0.3,
     "actors": [{ "role": "sim", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [

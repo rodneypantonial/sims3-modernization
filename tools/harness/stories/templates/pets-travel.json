@@ -1,5 +1,5 @@
 [
-  { "id": "pet-adopt", "category": "normal", "weight": 0.6,
+  { "id": "pet-adopt", "category": "normal", "realism": "cheat", "weight": 0.6,
     "actors": [{ "role": "owner", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "ep", "value": "Pets", "prepare": false }],
     "steps": [
@@ -9,7 +9,7 @@
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "gap: adoption-center flow (rabbit hole dialog) not driven; make_sim stands in" },
 
-  { "id": "pet-train-play", "category": "normal", "weight": 0.7,
+  { "id": "pet-train-play", "category": "normal", "realism": "natural", "weight": 0.7,
     "actors": [{ "role": "owner", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "pet", "value": "Dog", "prepare": true }],
     "steps": [
@@ -19,7 +19,7 @@
     ],
     "cooldownMin": 60, "maxConcurrent": 2, "note": "pet walk: off-lot paired routing" },
 
-  { "id": "pet-horse-ride", "category": "normal", "weight": 0.5,
+  { "id": "pet-horse-ride", "category": "normal", "realism": "natural", "weight": 0.5,
     "actors": [{ "role": "rider", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "pet", "value": "Horse", "prepare": true }],
     "steps": [
@@ -28,7 +28,7 @@
     ],
     "cooldownMin": 90, "maxConcurrent": 1, "note": "horse locomotion off-screen (docs/143)" },
 
-  { "id": "pet-stray-strays", "category": "normal", "weight": 0.3,
+  { "id": "pet-stray-strays", "category": "normal", "realism": "natural", "weight": 0.3,
     "actors": [],
     "needs": [{ "kind": "ep", "value": "Pets", "prepare": false }],
     "steps": [
@@ -38,7 +38,7 @@
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "pet pool alarm, strays and wild horses (docs/147 easpreadpets)" },
 
-  { "id": "travel-vacation", "category": "normal", "weight": 0.4,
+  { "id": "travel-vacation", "category": "normal", "realism": "cheat", "weight": 0.4,
     "actors": [{ "role": "tourist", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "ep", "value": "WorldAdventures", "prepare": false }],
     "steps": [
@@ -49,8 +49,8 @@
     ],
     "cooldownMin": 1440, "maxConcurrent": 1, "note": "world unload/load, Traveler (docs/77)" },
 
-  { "id": "travel-university", "category": "normal", "weight": 0.3,
-    "actors": [{ "role": "student", "age": ["YoungAdult", "Teen"], "occult": null, "pick": "driven" }],
+  { "id": "travel-university", "category": "normal", "realism": "natural", "weight": 0.3,
+    "actors": [{ "role": "student", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "ep", "value": "UniversityLife", "prepare": false }],
     "steps": [
       { "cmd": "travel_university", "args": { "terms": 1 }, "waitS": 150 },
@@ -59,7 +59,7 @@
     ],
     "cooldownMin": 1440, "maxConcurrent": 1 },
 
-  { "id": "travel-future", "category": "normal", "weight": 0.2,
+  { "id": "travel-future", "category": "normal", "realism": "natural", "weight": 0.2,
     "actors": [],
     "needs": [{ "kind": "ep", "value": "IntoTheFuture", "prepare": false }],
     "steps": [

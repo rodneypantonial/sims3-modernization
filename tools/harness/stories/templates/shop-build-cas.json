@@ -1,25 +1,23 @@
 [
-  { "id": "shop-bookstore", "category": "normal", "weight": 0.7,
+  { "id": "shop-bookstore", "category": "normal", "realism": "natural", "weight": 0.7,
     "actors": [{ "role": "buyer", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"], "prepare": false }],
     "steps": [
-      { "cmd": "household_funds", "args": { "add": 500 } },
       { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": ["Bookstore", "ComboBookstoreDaySpa", "ComboBusinessBookstore"] }, "label": "Buy Books", "waitS": 40 },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 60, "maxConcurrent": 1, "note": "shop UI lists every book (string/thumbnail loads)" },
 
-  { "id": "shop-grocery", "category": "normal", "weight": 0.7,
+  { "id": "shop-grocery", "category": "normal", "realism": "natural", "weight": 0.7,
     "actors": [{ "role": "buyer", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "rabbithole", "value": ["Grocery", "ComboDinerGrocery", "ComboDinerGroceryEP10"], "prepare": false }],
     "steps": [
-      { "cmd": "household_funds", "args": { "add": 500 } },
       { "cmd": "interact", "actor": "buyer", "target": { "find": "rabbithole", "value": ["Grocery", "ComboDinerGrocery", "ComboDinerGroceryEP10"] }, "label": "Buy Groceries", "waitS": 40 },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
     "cooldownMin": 60, "maxConcurrent": 1 },
 
-  { "id": "shop-consignment", "category": "normal", "weight": 0.4,
+  { "id": "shop-consignment", "category": "normal", "realism": "natural", "weight": 0.4,
     "actors": [{ "role": "seller", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "venue", "value": ["ConsignmentStore", "PotionShopConsignmentStore"], "prepare": false }, { "kind": "shop", "value": "register" }],
     "steps": [
@@ -29,7 +27,7 @@
     ],
     "cooldownMin": 120, "maxConcurrent": 1 },
 
-  { "id": "shop-ip-stall", "category": "world", "weight": 0.8,
+  { "id": "shop-ip-stall", "category": "world", "realism": "natural", "weight": 0.8,
     "actors": [{ "role": "buyer", "age": ["Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "ep", "value": "IslandParadise", "prepare": false }, { "kind": "shop", "value": "stall", "prepare": false }],
     "steps": [
@@ -39,7 +37,7 @@
     ],
     "cooldownMin": 90, "maxConcurrent": 1, "note": "shop register UI; also covers any register/stall shop elsewhere" },
 
-  { "id": "shop-buy-place-furniture", "category": "normal", "weight": 0.8,
+  { "id": "shop-buy-place-furniture", "category": "normal", "realism": "cheat", "weight": 0.8,
     "actors": [{ "role": "owner", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
@@ -52,7 +50,7 @@
     ],
     "cooldownMin": 60, "maxConcurrent": 1, "note": "buy mode catalog thumbnails, placement footprints (UpdateSimFootprint, docs/89)" },
 
-  { "id": "build-mode-walls", "category": "normal", "weight": 0.5,
+  { "id": "build-mode-walls", "category": "normal", "realism": "natural", "weight": 0.5,
     "actors": [{ "role": "owner", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
@@ -63,7 +61,7 @@
     ],
     "cooldownMin": 90, "maxConcurrent": 1, "note": "build exit replans every route on the lot (docs/141)" },
 
-  { "id": "build-mode-flip", "category": "normal", "weight": 0.5,
+  { "id": "build-mode-flip", "category": "normal", "realism": "stress", "weight": 0.5,
     "actors": [{ "role": "owner", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
@@ -75,7 +73,7 @@
     ],
     "cooldownMin": 60, "maxConcurrent": 1, "note": "build/buy in/out with Sims routing: replan-all spike" },
 
-  { "id": "build-sell-replace", "category": "normal", "weight": 0.3,
+  { "id": "build-sell-replace", "category": "normal", "realism": "natural", "weight": 0.3,
     "actors": [{ "role": "owner", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "object", "value": "any", "prepare": false }],
     "steps": [
@@ -86,7 +84,7 @@
     ],
     "cooldownMin": 90, "maxConcurrent": 1 },
 
-  { "id": "cas-plan-outfit", "category": "normal", "weight": 0.5,
+  { "id": "cas-plan-outfit", "category": "normal", "realism": "natural", "weight": 0.5,
     "actors": [{ "role": "sim", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
@@ -97,7 +95,7 @@
     ],
     "cooldownMin": 90, "maxConcurrent": 1, "note": "CAS enter/exit: thumbnails, outfit builds (docs/42)" },
 
-  { "id": "cas-outfit-swaps", "category": "normal", "weight": 0.5,
+  { "id": "cas-outfit-swaps", "category": "normal", "realism": "stress", "weight": 0.5,
     "actors": [{ "role": "sim", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [],
     "steps": [
@@ -107,19 +105,19 @@
     ],
     "cooldownMin": 30, "maxConcurrent": 2, "note": "sim-thread CAS builds on spin" },
 
-  { "id": "cam-far", "category": "normal", "weight": 0.6,
+  { "id": "cam-far", "category": "normal", "realism": "natural", "weight": 0.6,
     "actors": [],
     "needs": [],
     "steps": [{ "cmd": "camera_jumps", "args": { "order": "far", "lots": 8, "loops": 1 }, "waitS": 80 }],
     "cooldownMin": 30, "maxConcurrent": 1, "note": "lot streaming hitches (docs/169 bp-main-lots)" },
 
-  { "id": "cam-populated", "category": "normal", "weight": 0.6,
+  { "id": "cam-populated", "category": "normal", "realism": "natural", "weight": 0.6,
     "actors": [],
     "needs": [],
     "steps": [{ "cmd": "camera_jumps", "args": { "order": "populated", "lots": 6, "loops": 1, "spawn": 3, "outfits": 4 }, "waitS": 60 }],
     "cooldownMin": 30, "maxConcurrent": 1, "note": "CAS builds + streaming on busy lots (docs/169 bp-main-cas)" },
 
-  { "id": "cam-pan-follow", "category": "normal", "weight": 0.4,
+  { "id": "cam-pan-follow", "category": "normal", "realism": "natural", "weight": 0.4,
     "actors": [{ "role": "sim", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
     "needs": [{ "kind": "venue", "value": "any", "prepare": false }],
     "steps": [

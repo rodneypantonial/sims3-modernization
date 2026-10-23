@@ -54,6 +54,7 @@ namespace Ts3Agent
             RegisterFreshWorld();
             Dispatcher.Register("quiet_ui", QuietUi);
             Dispatcher.Register("autopilot", Autopilot);
+            RegisterGates(); // docs/179: game-mode gates wrap the handlers registered above
             StartAutopilot();
         }
 
