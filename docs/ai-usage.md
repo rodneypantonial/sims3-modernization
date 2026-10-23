@@ -715,3 +715,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-23 | 14:38 | 5h 13%, 7d 28% | G | sv-crowd-t1-verify | |
 | 2026-10-23 | 14:52 | 5h 13%, 7d 28% | G | bp-story-days-fullhouse | |
 | 2026-10-23 | 15:01 | 5h 13%, 7d 28% | G | bp-story-days-fullhouse | |
+| 2026-10-23 | 15:02 | 5h 14%, 7d 28% | G | bp-story-days-overachievers | |
