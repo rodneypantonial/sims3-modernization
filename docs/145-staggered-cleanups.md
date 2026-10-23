@@ -270,4 +270,4 @@ Queue `tools/harness/queues/overwatch-loop4.json` (`bp-overwatch-ab-loop4`, repr
 
 B has the same per-plan floor as A, so it only helps if A's yields fail. No other type reached 50 ms in the loop3 chain arm [measured], so nothing else needs slicing now.
 
-Ledger docs/51 §289: I-145-10 .. I-145-13.
+Ledger docs/51 §290: I-145-10 .. I-145-13.

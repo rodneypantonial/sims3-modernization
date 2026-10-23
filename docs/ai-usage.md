@@ -693,3 +693,9 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-10-23 | 09:38 | 5h 12%, 7d 21% | G | bp-route-nopath-crowd-ab | |
 | 2026-10-23 | 09:39 | 5h 13%, 7d 21% | G | bp-crash567-exact | |
 | 2026-10-23 | 09:53 | 5h 13%, 7d 21% | G | bp-crash567-split | |
+| 2026-10-23 | 10:15 | 5h 14%, 7d 22% | G | sv-crowd-cause-0333 | |
+| 2026-10-23 | 10:16 | 5h 14%, 7d 22% | G | bp-overwatch-ab-loop3 | |
+| 2026-10-23 | 10:24 | 5h 14%, 7d 22% | G | ip-rcr-route-legs-0333 | |
+| 2026-10-23 | 10:34 | 5h 15%, 7d 22% | G | ip-locktaker-verify | |
+| 2026-10-23 | 10:45 | 5h 16%, 7d 22% | G | bp-route-stuckcheck-reset-ab-0333 | |
+| 2026-10-23 | 10:57 | 5h 17%, 7d 22% | G | bp-story-smoke | |
