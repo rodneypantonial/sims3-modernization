@@ -175,7 +175,9 @@ namespace Ts3Fixes
                 if (sOwTypeWatch == null) sOwTypeWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds); // own watch: a type may sleep
                 sOwTypeWatch.Restart();
                 long tick = Simulator.TicksElapsed();
-                sOwPerform.Invoke(option, null);
+                OwPerformFn perform = OwPerformDelegate(option);
+                if (perform != null) perform();
+                else sOwPerform.Invoke(option, null);
                 long us = sOwTypeWatch.GetElapsedTime();
                 if (!ours) return;
                 int[] c = PatchCounters();
@@ -185,6 +187,23 @@ namespace Ts3Fixes
                 if (us >= OverwatchSpreadCore.kSlowTypeUs) { c[224]++; OwLog(OwName(option) + " (Overwatch's own code) took " + (us / 1000.0).ToString("0.0") + " ms in one tick"); }
             }
             catch (Exception e) { OwLog(OwName(option) + " failed: " + (e.InnerException ?? e).Message); }
+        }
+
+        // A delegate, not MethodInfo.Invoke: Invoke is a nested native->managed call, so no yield is possible inside it and
+        // overwatchstuck's Sleep(0) after each StuckCheck plan never ran (loop A/B 2026-10-23: StuckCheck 414-535 ms in one
+        // tick, ~68 plans, only in the chain arm). null (no interface map) = Invoke as before.
+        delegate void OwPerformFn();
+        static OwPerformFn OwPerformDelegate(object option)
+        {
+            try
+            {
+                InterfaceMapping map = option.GetType().GetInterfaceMap(sOwPerform.DeclaringType);
+                for (int i = 0; i < map.InterfaceMethods.Length; i++)
+                    if (map.InterfaceMethods[i] == sOwPerform)
+                        return (OwPerformFn)Delegate.CreateDelegate(typeof(OwPerformFn), option, map.TargetMethods[i]);
+            }
+            catch (Exception e) { OwLog(OwName(option) + ": no delegate, reflection call (" + e.Message + ")"); }
+            return null;
         }
 
         static void OwStartTask(object option, bool ours)

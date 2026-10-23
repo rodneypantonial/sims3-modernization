@@ -13822,6 +13822,33 @@
     ]
   },
   {
+    "id": "ip-steer-pass-loop",
+    "bug": "IP natural play 2026-10-22 (asi.0332): 750 sim iterations >= 50 ms whose longest route-job wait is the steering obstacle query 0x85FE10 (57 of 255 iterations >= 200 ms, 6 of 7 'locomotion' freezes >= 300 ms); S2/AvoidRO/Gate0RO/DeferFootprint(2)/RouteToObjRO were all off in that set (docs/175)",
+    "fix": "lock-free locomotion pass while a route job runs (docs/152 B1 pass part): [SteerRO] + [AvoidRO] + [Gate0RO] + [Discourage] DeferFootprint / DeferFootprint2 + [RouteToObjRO], one native_set arm (all six together: a removed taker hands its wait to the next one in the same tick, docs/152 §1)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. Forced loop (docs/175 §4): 30 spawned Sims + the household Go Here to the farthest community lot (one destination, so they steer round each other and the lot's objects while the other plans' async jobs hold +0x918), fixed 45 s window on both arms (timing A/B: no arm-dependent stop), home leg as setup. Needs the six modules installed by the ini (Enabled=1); the arm flips their Mode switches. Gate0RO answers only while steerro and avoidro are on (G0_FB_PIECES otherwise), so the arm must flip all of them.",
+    "expect": "no crash, no tripwire line; on arms: steerTaken, avTakenMiss, g0Served, usfDeferred rise; key 0x85FE10 near 0 on, no shadow mismatch",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "setup": true, "args": {"steerro": "$on", "avoidro": "$on", "gate0ro": "$on", "deferfootprint": "$on", "deferfootprint2": "$on", "routetoobjro": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 45, "note": "fire: 30+ Sims walk to one lot while their jobs run" },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 40, "note": "back (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 16
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
     "id": "winter-pond-loop",
     "bug": "rare-winter-pond ran once per job (plain, minutes)",
     "fix": "[WaterJps] (native_set waterjps arms)",
@@ -14001,6 +14028,261 @@
     "cleanup": [
       { "cmd": "patches", "args": {"replandefer": false, "replanspread": false} },
       { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
+    "id": "ip-placement-crowd-loop",
+    "bug": "gate-12 F-G placement waits (key 0x631F40, ~110 ms each, 4 of the 32 freezes >= 300 ms in natural-play-2026-10-22-ip-natural-30): the placement test 0x634F10 -> FootprintsNearPoint 0x631F10 waits at LotTable_Contains for the running async route job (docs/174 §1)",
+    "fix": "[PlacementRO] (native_set placementro arms), docs/174",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. Forced loop: per firing 30 spawned Sims + the household Go Here to the farthest community lot (30+ async route jobs), and while those jobs run 8 objects are placed on the home lot (place_objects: FindGoodLocationNearby per object = IC_World_FindGoodLocation -> 0xB470C0 -> 0x634F10 -> 0x631F10, several placement tests each [inferred count]) and removed again, twice; then everyone home (fixed). Off arms: the placement tests wait at key 0x631F40 for the job; on arms: fgTaken rises and the key stays near 0, unless a fallback (fgFb) or the next +0x918 taker in the tick absorbs the wait (docs/152 §1 conservation, docs/174 §5).",
+    "expect": "no crash; on arms: fgTaken rises, fgShadowMismatch 0, fgFb_4 (tripwire) small; wait key 0x631F40 near 0 in the on windows",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "setup": true, "args": {"placementro": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 2, "note": "start: 30+ Go Here plans (async jobs)" },
+        { "cmd": "place_objects", "setup": false, "args": {"filter": "ea", "count": 8}, "waitS": 3, "note": "fire: placement tests while jobs run" },
+        { "cmd": "remove_objects", "setup": false, "args": {}, "waitS": 2 },
+        { "cmd": "place_objects", "setup": false, "args": {"filter": "ea", "count": 8}, "waitS": 3, "note": "fire: second batch (jobs still running)" },
+        { "cmd": "remove_objects", "setup": false, "args": {}, "waitS": 20, "waitUntil": {"quiet": 4000}, "minS": 5, "maxS": 40 },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 40, "note": "home (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 2 },
+      "maxMinutes": 14
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
+    "id": "ip-foreign-replan-loop",
+    "bug": "docs/176: Isla Paradiso visible freezes of 300-450 ms from synchronous ReplanFromPosition plans on the sim thread (natural-play 2026-10-22 ip-natural-30: 8 of 8 'route search' freezes; A10 runs 2026-10-18: all 100 RFP sync plans >= 150 ms were NoStart = not the route's own Sim task, so A10 never moved them)",
+    "fix": "ts3native [RouteAsync] ForeignKinds=4 (A10 job for a ReplanFromPosition from a yielding task that is not the route's Sim; native switch a10foreign per arm) + ts3fixes asyncreplanforeign (default on, sends the foreign START)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. The active Sim plans a long route to the farthest community lot with water + boat planning (not followed, kept as @route); each firing replans it 3 times from the Sim's position with Route.ReplanFromPoint in a one-shot task (route_replan: a yielding task that is not the route's Sim, the context of the foreign plans). Off arms: 3 sync plans on the sim thread (one freeze each, sync lines 'IC ReplanFromPosition, reason Foreign'); on arms: 3 worker jobs, the task sleeps a tick at a time. Each loop ends with route_replan {result} rows: plan, paths, ms, sig (the same sig on both arms = the same route). 10 firings per arm ABBA.",
+    "steps": [
+      { "cmd": "set_speed", "args": {"speed": "normal"}, "waitS": 2 },
+      { "cmd": "sim_route_to", "args": {"to": "far", "options": ["EnableWaterPlanning"], "options2": ["EnablePlanningAsBoat"]}, "waitS": 5, "note": "long route kept as @route" },
+      { "cmd": "route_replan", "args": {"result": true}, "waitS": 1, "note": "clear rows" }
+    ],
+    "expect": "no crash, no 'A10 foreign job's route being followed' trip line (afActiveTrip 0), arMismatch / arOrphan 0; off arms: afSeen_2 +3 per firing, sync lines 'IC ReplanFromPosition, reason Foreign' with route_replan ms ~ the freeze; on arms: afStarted_2 = afCollected_2 +3 per firing, a10foreign_started +3, no sim freeze >= 100 ms from the plan; route_replan rows: the same plan type and sig on every row of both arms",
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "setup": true, "args": {"a10foreign": "$on"}, "waitS": 1, "note": "arm (native)" },
+        { "cmd": "route_replan", "setup": false, "args": {"count": 3}, "waitS": 12, "note": "fire: 3 foreign ReplanFromPosition plans", "waitUntil": {"quiet": 2000}, "minS": 2, "maxS": 12, "count": {"result": "queued"} },
+        { "cmd": "route_replan", "setup": true, "args": {"result": true}, "waitS": 1, "note": "rows: plan, paths, ms, sig" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 10 },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      { "cmd": "native_set", "args": {"a10foreign": 0} }
+    ]
+  },
+  {
+    "id": "ip-locktaker-loop",
+    "bug": "IP/SV 1-2 s freezes from +0x918 lock takers on the sim thread while async route jobs run: steering 0x85FE10 (docs/175), avoidance 0x846D21, gate 0, UpdateSimFootprint 0x833593 / 0x8334CC, route-to-object 0x83156D, gate-12 F-G placement 0x631F40 (docs/174), foreign ReplanFromPosition sync plans (docs/176). One taker removed hands its wait to the next (docs/152 conservation).",
+    "fix": "combined lock-taker arm: native_set steerro, avoidro, gate0ro, deferfootprint, deferfootprint2, routetoobjro, placementro, a10foreign flipped together per firing (ini enables each piece); docs/175 + docs/174 + docs/176",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. Union of ip-steer-pass-loop, ip-placement-crowd-loop and ip-foreign-replan-loop in one firing: 30 spawned Sims + the household Go Here to the farthest community lot (30+ async jobs, steering and avoidance), two placement batches while the jobs run (F-G), 3 foreign ReplanFromPosition plans of the kept @route (water + boat). Setup marked: arm, row read, home leg.",
+    "expect": "no crash, no tripwire line (afActiveTrip 0, fgFb_4 small); on arms: steerTaken, avTakenMiss, g0Served, usfDeferred, fgTaken, afStarted_2 = afCollected_2 rise; keys 0x85FE10, 0x846D21, 0x631F40, 0x833593, 0x8334CC, 0x83156D near 0 in on windows; off arms: afSeen_2 +3 per firing; route_replan rows same plan type and sig on both arms",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "EnableWaterPlanning"
+          ],
+          "options2": [
+            "EnablePlanningAsBoat"
+          ]
+        },
+        "waitS": 5,
+        "note": "long route kept as @route"
+      },
+      {
+        "cmd": "route_replan",
+        "args": {
+          "result": true
+        },
+        "waitS": 1,
+        "note": "clear rows"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "steerro": "$on",
+            "avoidro": "$on",
+            "gate0ro": "$on",
+            "deferfootprint": "$on",
+            "deferfootprint2": "$on",
+            "routetoobjro": "$on",
+            "placementro": "$on",
+            "a10foreign": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: 30+ Go Here plans (async jobs)"
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 8
+          },
+          "waitS": 3,
+          "note": "fire: placement tests while jobs run"
+        },
+        {
+          "cmd": "remove_objects",
+          "setup": false,
+          "args": {},
+          "waitS": 2
+        },
+        {
+          "cmd": "route_replan",
+          "setup": false,
+          "args": {
+            "count": 3
+          },
+          "waitS": 12,
+          "note": "fire: 3 foreign ReplanFromPosition plans",
+          "waitUntil": {
+            "quiet": 2000
+          },
+          "minS": 2,
+          "maxS": 12
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 8
+          },
+          "waitS": 3,
+          "note": "fire: second batch (crowd still steering)"
+        },
+        {
+          "cmd": "remove_objects",
+          "setup": false,
+          "args": {},
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 5,
+          "maxS": 40
+        },
+        {
+          "cmd": "route_replan",
+          "setup": true,
+          "args": {
+            "result": true
+          },
+          "waitS": 1,
+          "note": "rows: plan, paths, ms, sig"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10,
+        "minFirings": 10
+      },
+      "maxMinutes": 60
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "steerro": 0,
+          "avoidro": 0,
+          "gate0ro": 0,
+          "deferfootprint": 0,
+          "deferfootprint2": 0,
+          "routetoobjro": 0,
+          "placementro": 0,
+          "a10foreign": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
     ]
   }
 ]

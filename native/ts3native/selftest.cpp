@@ -177,6 +177,13 @@ static void TestRouteWorker() {
     assert(ts3native_counters.invokeHook == -1 && g_fakeSlot == 0xEA1080);
     ts3native_counters.invokeHook = 0;
     g_fakeSlot = (DWORD)(uintptr_t)FakeInvoke;
+    // slot as expected, prologue bytes differ (FakeInvoke's): refused unless they matched at load (Frida hooked it later)
+    g_invokeCheckBytes = true;
+    g_invokePrologueAtLoad = false;
+    assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 1, opts, NULL, NULL, 1, 0) == 1 && g_planTid == me);
+    assert(ts3native_counters.invokeHook == -1 && g_fakeSlot == (DWORD)(uintptr_t)FakeInvoke);
+    ts3native_counters.invokeHook = 0;
+    g_invokePrologueAtLoad = true;
     const unsigned short cw = GetX87();
     SetX87((unsigned short)(cw & ~0x300));  // 24-bit precision, as D3D9 can leave the game thread
     assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 1, opts, NULL, NULL, 0, 0) == 0);
@@ -200,7 +207,7 @@ static void TestRouteWorker() {
     assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 0, opts, NULL, NULL, 1, 0) == 1 && g_planTid == me);  // doPlan=0 stays
     const Ts3nCounters& c = ts3native_counters;
     assert(c.workerCalls - c0.workerCalls == 7 && c.fallbacks - c0.fallbacks == 1 && c.watchdogs == 0 && c.invokes == 2);
-    assert(c.planOnCalls - c0.planOnCalls == 9 && c.planOnFails - c0.planOnFails == 1);  // nested plans count too
+    assert(c.planOnCalls - c0.planOnCalls == 10 && c.planOnFails - c0.planOnFails == 1);  // nested plans count too
     assert(c.waitUs >= c.workerUs);
 
     // with the cache: a 7/8 failure found on the worker is stored, the repeat is a hit that never reaches the worker
@@ -640,7 +647,7 @@ static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
 }
 static void TestH2Threaded() {
     static_assert(offsetof(Ts3nCounters, h2Released) == 0x364C && offsetof(Ts3nCounters, h2PassLockN) == 0x3650 &&
-                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 4274 * 4, "v85 layout after v84 (docs/registry.md)");
+                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 4312 * 4, "v85 layout after v84 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     QueryPerformanceFrequency(&g_qpf);
@@ -945,6 +952,55 @@ static void TestA10() {
         assert(collected > 20 && sync > 20 && !AsyncBusy() && g_rgOffSimOpen == 0 && g_async.state == A_IDLE);
         for (int i = 0; i < kJobs; i++) assert(g_jobs[i].state == J_FREE);
     }
+
+    // 13. docs/176 ForeignKinds: a kind START with bit 61 (the caller's task is not the route's Sim)
+    {
+        static_assert(offsetof(Ts3nCounters, afMode) == 0x4308 && offsetof(Ts3nCounters, afSeen) == 0x4310 &&
+                      offsetof(Ts3nCounters, afCollected) == 0x4340 && offsetof(Ts3nCounters, afActiveTrip) == 0x435C, "v101 layout");
+        memset(&k.afMode, 0, offsetof(Ts3nCounters, afActiveTrip) + 4 - offsetof(Ts3nCounters, afMode));
+        auto fstart = [](DWORD h, int kind, const float* pt) -> u8 {
+            for (int i = 0; pt && i < 3; i++) {
+                DWORD b;
+                memcpy(&b, &pt[i], 4);
+                assert(GetOptionHook(h, b, kAsyncOptHi | kArHi | kArPtHi | (DWORD)i << 24, 1) == 1);
+            }
+            return GetOptionHook(h, 0, kAsyncOptHi | kArHi | kArFgnHi | (DWORD)kind << 24, 1);
+        };
+        const int ownKinds = g_arOwnKinds;
+        for (int kind = 1; kind <= 3; kind++) {
+            const int i = kind - 1;
+            const float* pt = kind >= 2 ? p1 : NULL;
+            // ForeignKinds off (afKinds 0) or afMode 0: refused as Foreign, counted, no job; the IC plans here
+            assert(!fstart(kH1, kind, pt) && k.afSeen[i] == 1 && !JobFor(kH1) && g_rfbWhy == RFB_FOREIGN);
+            assert(ArCollect(kind, out, kH1, pt) == out && ArSync(out, kind));
+            k.afKinds = 7;
+            assert(!fstart(kH1, kind, pt) && k.afSeen[i] == 2 && !JobFor(kH1));
+            k.afMode = 1;
+            // own STARTs of a kind hooked only for ForeignKinds stay synchronous; the foreign one starts, flagged af (no fb cap)
+            g_arOwnKinds = 0;
+            assert(!ArStart(kH1, kind, pt) && !JobFor(kH1));
+            g_icSleepMs = 20;
+            assert(fstart(kH1, kind, pt) && k.afStarted[i] == 1 && JobFor(kH1)->af == 1 && JobFor(kH1)->fb == 0);
+            WaitReady(kH1);
+            assert(ArCollect(kind, out, kH1, pt) == out && ArFromJob(out, kH1, kind, pt) && k.afCollected[i] == 1 && k.afJobUs[i] >= 15000);
+            assert(k.afJobMaxUs >= 15000 && k.afActiveTrip == 0);
+            Cancel(kH1);
+            g_icSleepMs = 0;
+            // route being followed, nested call: refused and split out
+            g_arActive = 1;
+            assert(!fstart(kH1, kind, pt) && k.afActive[i] == 1);
+            g_arActive = 0;
+            FakeTask(kNested, 7);
+            assert(!fstart(kH1, kind, pt) && k.afNoYield[i] == 1);
+            FakeTask(kRoot, 7);
+            assert(ArCollect(kind, out, kH1, pt) == out && ArSync(out, kind) && !JobFor(kH1));
+            g_arOwnKinds = ownKinds;
+            k.afMode = 0;
+            k.afKinds = 0;
+        }
+        assert(!AsyncBusy() && g_async.state == A_IDLE);
+        memset(&k.afMode, 0, offsetof(Ts3nCounters, afActiveTrip) + 4 - offsetof(Ts3nCounters, afMode));
+    }
     assert(k.watchdogs == wd0);
     g_routeIsActive = savedActive;
     memset(g_arOrig, 0, sizeof(g_arOrig));
@@ -1168,7 +1224,7 @@ static void TestFallback() {
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {
         static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
-                          sizeof(Ts3nCounters) == 4274 * 4, "counters v84 layout after v83 (docs/registry.md)");
+                          sizeof(Ts3nCounters) == 4312 * 4, "counters v84 layout after v83 (docs/registry.md)");
         const PlanLockedFn planSave = g_planOrig;
         const LONG readySave = k.budgetReady;
         g_planOrig = FbSlowSearch;
@@ -4352,7 +4408,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 4274 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 4312 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4587,7 +4643,7 @@ static DWORD WINAPI F2JobEnd(void*) {  // the running job ends a little later (a
 static void TestFootprintDefer2() {
     static_assert(offsetof(Ts3nCounters, fp2Mode) == 0x3FB4 && offsetof(Ts3nCounters, fp2Deferred) == 0x3FBC &&
                   offsetof(Ts3nCounters, fp2Forced) == 0x3FDC && offsetof(Ts3nCounters, fp2ApplyInJob) == 0x3FE8 &&
-                  sizeof(Ts3nCounters) == 4274 * 4, "counters v94 layout after v92 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4312 * 4, "counters v94 layout after v92 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4844,7 +4900,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 4274 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4312 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -6734,7 +6790,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 4274 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 4312 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -10944,10 +11000,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 4274 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4312 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 4274 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 4312 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -10957,7 +11013,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 99);
+    assert(k.version == 101);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -11178,6 +11234,7 @@ static void TestP5() {
 #include "plandeadline-test.h"  // TestPlanDeadline ([RouteAsync] PlanDeadlineMs / FailMemo, docs/164 §7)
 #include "gate0ro-test.h"     // TestGate0Ro ([Gate0RO], docs/152 §G1)
 #include "rtoro-test.h"  // TestRouteToObjRO ([RouteToObjRO], docs/140 §12)
+#include "fgro-test.h"   // TestPlacementRO ([PlacementRO], docs/174)
 #include "lockfast-test.h"  // TestLockFastPath (docs/165 F1)
 
 // 0.35.9 (docs/94 §22.13, I-94-450..452): P5 (Mode=2) with ReleaseLock=1 and FreeLock=1 on the replay clone provider, in one
@@ -11884,6 +11941,7 @@ int main() {
     TestPlanDeadline();
     TestGate0Ro();
     TestRouteToObjRO();
+    TestPlacementRO();
     puts("selftest ok");
     return 0;
 }
