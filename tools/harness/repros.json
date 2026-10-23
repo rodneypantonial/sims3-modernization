@@ -14029,5 +14029,36 @@
       { "cmd": "patches", "args": {"replandefer": false, "replanspread": false} },
       { "cmd": "remove_sims", "args": {}, "waitS": 20 }
     ]
+  },
+  {
+    "id": "ip-placement-crowd-loop",
+    "bug": "gate-12 F-G placement waits (key 0x631F40, ~110 ms each, 4 of the 32 freezes >= 300 ms in natural-play-2026-10-22-ip-natural-30): the placement test 0x634F10 -> FootprintsNearPoint 0x631F10 waits at LotTable_Contains for the running async route job (docs/174 §1)",
+    "fix": "[PlacementRO] (native_set placementro arms), docs/174",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. Forced loop: per firing 30 spawned Sims + the household Go Here to the farthest community lot (30+ async route jobs), and while those jobs run 8 objects are placed on the home lot (place_objects: FindGoodLocationNearby per object = IC_World_FindGoodLocation -> 0xB470C0 -> 0x634F10 -> 0x631F10, several placement tests each [inferred count]) and removed again, twice; then everyone home (fixed). Off arms: the placement tests wait at key 0x631F40 for the job; on arms: fgTaken rises and the key stays near 0, unless a fallback (fgFb) or the next +0x918 taker in the tick absorbs the wait (docs/152 §1 conservation, docs/174 §5).",
+    "expect": "no crash; on arms: fgTaken rises, fgShadowMismatch 0, fgFb_4 (tripwire) small; wait key 0x631F40 near 0 in the on windows",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "setup": true, "args": {"placementro": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 2, "note": "start: 30+ Go Here plans (async jobs)" },
+        { "cmd": "place_objects", "setup": false, "args": {"filter": "ea", "count": 8}, "waitS": 3, "note": "fire: placement tests while jobs run" },
+        { "cmd": "remove_objects", "setup": false, "args": {}, "waitS": 2 },
+        { "cmd": "place_objects", "setup": false, "args": {"filter": "ea", "count": 8}, "waitS": 3, "note": "fire: second batch (jobs still running)" },
+        { "cmd": "remove_objects", "setup": false, "args": {}, "waitS": 20, "waitUntil": {"quiet": 4000}, "minS": 5, "maxS": 40 },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 40, "note": "home (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 2 },
+      "maxMinutes": 14
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
   }
 ]

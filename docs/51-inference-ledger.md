@@ -3889,6 +3889,19 @@ Same columns as §3. Sources: EA report `xcpt LAPTOP-M15 26-10-23 06.03.59.txt`,
 | I-173-5 | 173 §5 | Re-entry: `0x566650` callbacks (`vtable[+4]`, dtors) remove the target node during the loop (EA latent) | Frida/ts3native counter on `0x5670A0` entry vs drained exit, callback depth | same | drained exits only after callbacks touched the same controller | - | inferred |
 | I-173-6 | 173 §4 | `game-alive.ts` threw `ReferenceError: dead is not defined` on game death, losing the FAIL line and triage; fixed by removing the stray assignment | `--self-check` + next crash shows `FAIL: game died` | - | FAIL line + crash-ledger triage printed | - | verified (bug); fix not run |
 
+## 284. Additions 2026-10-23 (docs/174: F-G placement and UpdateSimFootprint waits in IP natural play, `[PlacementRO]` built offline, no game run)
+
+Same columns as §3. Sources: `probe-out/profile/natural-play-2026-10-22-ip-natural-30-*`, `probe-out/queue/natural-play-2026-10-22-ip-natural-30-*`, capstone disassembly of `game-copy/bin/TS3W.exe`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-174-1 | 174 §2 | `0x631F10` returns QueryPoint's "set not empty"; `0x634F10` returns its negation and only frees the set; mode 1 is a constant push | disassembly `0x631F10`, `0x634F10`, `0x667480` | - | as read | - | verified (disassembly) |
+| I-174-2 | 174 §2 | The F-G wait is `[RouteGate]`'s gate-12 entry taking the running async job's `+0x918` until the job ends | `routegate.cpp` `RgEnter`; `[HitchAttr] Holders=1` on key `0x631F40` | ip-placement-crowd-loop | holder role 2 (route worker) | - | verified (code); holder per wait not recorded |
+| I-174-3 | 174 §2 | F-G waits in this run arrived in TailUnlock windows (`p5bFgHeldOut` 18 = the 18 F-G longest-key iterations) | holders ring + window flag per wait | same | held-out waits = F-G freeze waits | - | inferred |
+| I-174-4 | 174 §3 | S2's point query with visitor flag 1 and the record's options (bit 2) gives `0x631F10`'s answer for `0x634F10`'s context | `[PlacementRO] Shadow=1` | ip-placementro-shadow | `fgShadowMismatch` 0 over >= 20 compares | stop and fix on any mismatch | inferred |
+| I-174-5 | 174 §4 | Design U covers every `0x833593` wait of this run (no caller stack recorded) | DeferFootprint=1 on the forced loop | ip-placement-crowd-loop with `deferfootprint` | key `0x833593` ~0 in on arms except pass-throughs | - | inferred |
+| I-174-6 | 174 §5 | `[PlacementRO]` alone moves the F-G wait to another key; freezes go only with the whole taker bundle or a shorter job hold | ip-placementro-ab by arm: key `0x631F40` vs summed wait and gaps >= 300 ms | same | `0x631F40` ~0, summed wait about equal | - | inferred |
+
 ## 285. Additions 2026-10-23 (docs/175: IP steering obstacle-query waits, static + existing run files, no build or game run)
 
 Same columns as §3. Sources: `probe-out/queue/natural-play-2026-10-22-ip-natural-30-native.json`, `probe-out/profile/natural-play-2026-10-22-ip-natural-30-1800-hitches.jsonl`, the diner-crowd / avoidro / S2 `*-native.json` in `probe-out/queue`, `wait-ab.ts` on the 2026-10-20/21 steer runs, `native/ts3native/{steerro,avoidro,gate0ro,discourage,rtoro}.cpp`.
