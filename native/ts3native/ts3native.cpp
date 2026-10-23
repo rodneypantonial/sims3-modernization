@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.34"
+#define TS3NATIVE_VERSION "0.36.35"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4442 int32 (v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4450 int32 (v106 lock-key cover + insert check + P5 guards after v105, version field 106; v105 RecsUnlocked after v104; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1089,7 +1089,7 @@ struct Ts3nCounters {
     // §19, §22). Offsets without v58 (+v58's size when it merges first). Fallback reasons in P4_AB_* order (as snAbort).
     LONG m2Ready;                    // +0x2F70, bit 0 Mode=2 on (cleared when it turns off), 1 M2-1 sites snapshotted, 2 L2 read
     volatile LONG m2Take;            // +0x2F74, switch (`--ab routesnap`): 1 = Mode=2 jobs take the clone answer, 0 = plain A10 jobs
-    LONG m2Off;                      // +0x2F78, why Mode=2 turned off for the session: 0 on, 1 M2-1 site, 2 M2-2 trips, 3 P4 fault
+    LONG m2Off;                      // +0x2F78, why Mode=2 turned off for the session: 0 on, 1 M2-1 site, 2 M2-2 trips, 3 P4 fault, 4 refusal storms (v106)
     LONG m2Sites;                    // +0x2F7C, code sites in the M2-1 snapshot
     LONG m2SiteAt;                   // +0x2F80, the first snapshotted site whose bytes changed (M2-1), 0 = none
     LONG m2Armed;                    // +0x2F84, Mode=2 STARTs armed (ReplanFromPosition, Kinds bit 8, m2Take on)
@@ -1700,8 +1700,20 @@ struct Ts3nCounters {
     LONG ulOpBusy;                    // +0x455C, rounds refused because the pool set was busy (a P4 run or the sim's cut owns it)
     LONG ulLockTrip;                  // +0x4560, routing-lock acquires reached on the consumer inside a round (expected 0)
     LONG ulFaults;                    // +0x4564, faults in a round (clone dropped, rebuilt at the next cut)
+    // v106 (0.36.35, docs/157 §4, docs/156 F1): P5 steps 2-4 (built without v105 on its branch; placed after v105's fields at
+    // the 2026-10-23 merge). Lock-key writer cover (replay.cpp RpLockKeyEnter at 0x82B3A1, the
+    // Footprint_SetLockKeyObject call site in RouteManager_FootprintLockKeyApply), replayed-insert answer check (RpInsCheck),
+    // P5b retake watchdog escalation (p5b.cpp) and the Mode=2 refusal-storm breaker (p5.cpp)
+    LONG rpLockKeyForce;              // +0x4568, lock-key set swaps on an inserted footprint whose lots were forced to rebase
+    LONG rpLockKeyNoLot;              // +0x456C, swaps on a footprint with no lot Q (Q-less nodes refreshed at the next cut)
+    LONG rpInsDiff;                   // +0x4570, replayed inserts whose clone copy answered other bounds than live at the record
+    LONG rpInsForced;                 // +0x4574, of those, lots forced to rebase (a difference over 0.01 or flat on one side)
+    LONG p5bWdEscalate;               // +0x4578, retakes past EscalateMs: lending (P5b and P5c) off for the session
+    LONG p5StormTrips;                // +0x457C, refusal storms: StormRefusals tried refusals in a row paused Mode=2 for StormPauseMs
+    LONG p5StormSkips;                // +0x4580, Mode=2 plans answered by the game's plan with no acquire during a storm pause
+    LONG p5StormRunMax;               // +0x4584, longest run of tried refusals in a row
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {105,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {106,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -3370,7 +3382,10 @@ static volatile LONG g_hoOn;  // [HitchAttr] Holders=1 (hitchattr.cpp, docs/165 
 static LONG HoAcquire(void* lock, void* edx, const DWORD* deadline, DWORD ret);
 static __declspec(noinline) LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     const DWORD ret = (DWORD)(uintptr_t)_ReturnAddress();
-    if (t_rpUl && lock == g_rgLock) InterlockedIncrement(&ts3native_counters.ulLockTrip);  // docs/182 §2: never expected
+    if (t_rpUl && lock == g_rgLock) {  // docs/182 §2: never expected; live 4 per run (§7): the gate entry (RgEnter's line) names the site
+        if (InterlockedIncrement(&ts3native_counters.ulLockTrip) <= 8)
+            Log("snap replay: +0x918 acquire inside a RecsUnlocked round: caller 0x%08lX, record type %ld", t_waitKey, (g_rpPhase >> 8) & 0xFF);
+    }
     if (g_hoOn) return HoAcquire(lock, edx, deadline, ret);
     return LockAcquirePlain(lock, edx, deadline, ret);
 }

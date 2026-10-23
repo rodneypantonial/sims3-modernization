@@ -18,6 +18,7 @@ type Cfg = {
   rpu?: boolean;  // docs/182: [RouteSnap] RecsUnlocked: the consumer applies records holding g_rpUse + the pool set, not +0x918
   rpuTrip?: boolean;  // ... and reaches a +0x918 acquire inside the round (ulLockTrip; expected never)
   mutRpuNoUse?: boolean;  // mutation: the unlocked round without g_rpUse and the pool set (each alone excludes a clone run)
+  esc?: boolean;  // docs/157 §4.3: P5b retake watchdog escalation (p5b.cpp P5bEscalate): while a retake waits, lending turns off for the session
   h2x?: boolean;  // docs/177 §4: H2 IC window (locowin.cpp HxEnter / HxLeave) around the script ICs' plain [fp+4] writes
   rcg?: boolean;  // docs/177 §7: [RouteAsync] RefcountGuard (rcguard.cpp): the query's +0x918 level kept until its caller returns
   mutRcEarly?: boolean; mutRcNoDrop?: boolean;  // mutations: the level released at the query (today's order) / no RcDrop before a wait
@@ -32,7 +33,7 @@ interface Wk { pc: string; j: number; ph: string; exp: number; n: number; p5b: s
   mgd: number; after: string; }
 interface St { lo: number; lc: number; win: number; inN: number; lendBy: number; p5cJob: number; p5cOff: number; off: number;
   as: number; g0Win: number; g0In: number; closing: number; busy: number; world: number; jobs: string; cut: number[];
-  ev: number; inv: number; wm: number; rp: number; op: number; snap: number; writes: number; hbJob: number; wd: number; viol: string;
+  ev: number; inv: number; wm: number; rp: number; op: number; snap: number; writes: number; hbJob: number; wd: number; relOff: number; viol: string;
   s: Sim; w: Wk; r: { pc: string; it: number }; m: { pc: string }; }
 type Succ = { st: St; lbl: string };
 
@@ -46,7 +47,7 @@ const setJob = (st: St, i: number, c: string) => { st.jobs = st.jobs.slice(0, i)
 
 function init(c: Cfg): St {
   return { lo: 0, lc: 0, win: 0, inN: 0, lendBy: 0, p5cJob: 0, p5cOff: 0, off: 0, as: 0, g0Win: 0, g0In: 0, closing: 0, busy: 0,
-    world: 1, jobs: 'FF', cut: [0, 0], ev: 0, inv: 0, wm: 0, rp: 0, op: 0, snap: 0, writes: 0, hbJob: 0, wd: 0, viol: '',
+    world: 1, jobs: 'FF', cut: [0, 0], ev: 0, inv: 0, wm: 0, rp: 0, op: 0, snap: 0, writes: 0, hbJob: 0, wd: 0, relOff: 0, viol: '',
     s: { pc: 'top', n: 0, stk: [], ac: [], hand: 0, hand2: 0, hbOff: 0, mid: 0, cb: 0, bor: 0, k: -1, parked: 0, took: 0, lt: 0, closed: 0, rc: 0 },
     w: { pc: 'idle', j: -1, ph: 'idle', exp: 0, n: 0, p5b: 'c', tu: 0, rp: 0, door: 0, mgd: 0, after: '' },
     r: { pc: c.rp ? 'r0' : 'done', it: 2 }, m: { pc: c.main ? 'm0' : 'done' } };
@@ -381,7 +382,9 @@ function wrkSteps(st0: St, c: Cfg): Succ[] {
         else go('PcAcquire: g_rpUse busy until deadline (mat)', st => { st.w.pc = 'l3'; });
       }
       break;
-    case 'b1': go('P5cLend / P5bOpen: g_p5bWin = 1', st => {
+    case 'b1':
+      if (st0.relOff) { go('P5bOpen refused: p5bRelease 0 (escalated)', st => { st.w.p5b = 'd'; st.snap = 1; st.w.ph = 'hold'; st.w.pc = 'b3'; }); break; }
+      go('P5cLend / P5bOpen: g_p5bWin = 1', st => {
       if (c.p5c && !st.p5cOff) st.p5cJob = 1;
       st.win = 1; st.w.pc = 'b2';
     }); break;
@@ -447,6 +450,7 @@ function wrkSteps(st0: St, c: Cfg): Succ[] {
     case 'wmh': if (st0.wm === 0) go('FIX: hold back first, then WM+0x228', st => { st.wm = WRK; st.w.pc = 'wm2'; }); break;
     // --- retake loop (P5bRetake p5b.cpp:148, TuClose tailunlock.cpp:66) ---
     case 'rt':
+      if (c.esc && !st0.relOff && !canTake(st0, WRK)) go('retake watchdog escalation: p5bRelease 0, p5cOff 1', st => { st.relOff = 1; st.p5cOff = 1; });
       if (canTake(st0, WRK)) go('retake +0x918 (all levels), g_p5bWin = 0', st => {
         st.lo = WRK; st.lc = st.w.n; st.win = 0; st.lendBy = 0;
         if (st.w.p5b === 'o') st.w.p5b = 'd';
@@ -591,6 +595,7 @@ const CFGS: Cfg[] = [
   { name: 'p5b-mgd-d2', ops: ['start', 'destroy'], K: 2, p5b: true, mgd: true, expect: 'deadlock: sim at n1', why: 'managed-call tripwire proxies to the sim while the run stays armed; a D2 entry spins on SnLive without serving it' },
   { name: 'p5b-mgd-d2-fixed', ops: ['start', 'destroy', 'collect'], K: 3, p5b: true, mgd: true, fixNr: true, expect: 'clean', why: 'FIX B: P4NrEnter serves the job\'s managed calls on the owner thread' },
   { name: 'p5c', ops: ['start', 'collect', 'steer', 'writer', 'destroy'], K: 3, p5b: true, p5c: true, door: true, expect: 'clean', why: 'P5c admits plain writers; destroys park; stale answers refused' },
+  { name: 'p5c-escalate', ops: ['start', 'collect', 'steer', 'writer', 'destroy'], K: 3, p5b: true, p5c: true, door: true, esc: true, expect: 'clean', why: 'docs/157 §4.3: the retake watchdog escalation (lending off while a retake waits) mid-window and between jobs: the waiting retake still completes, later jobs keep the hold' },
   { name: 'p5c-handback', ops: ['start', 'writer'], K: 2, p5b: true, p5c: true, d2: true, expect: 'torn', why: 'a writer under the lent lock reaches a D2 entry: P5cHandBegin hands the lock back mid-write' },
   { name: 'p5c-handback-fixed', ops: ['start', 'writer', 'collect'], K: 3, p5b: true, p5c: true, d2: true, fixHb: true, expect: 'clean', why: 'FIX C: a hand-back fails the job (no live read after the retake) and holds g_rgOffSimOpen until the levels are back' },
   { name: 'tu', ops: [...BASE, 'destroy'], K: 3, tu: true, wm: true, cap: true, expect: 'clean', why: 'TailUnlock lends to steering; WM+0x228 in the window; FbJobCap' },
@@ -603,6 +608,8 @@ const CFGS: Cfg[] = [
   { name: 'rpu-base', ops: [...BASE, 'cut'], K: 3, main: true, rp: true, rpu: true, expect: 'clean', why: 'unlocked rounds beside jobs, steering, gates, a main acquirer and the sim cut (pool set by try)' },
   { name: 'rpu-p5c', ops: ['start', 'collect', 'steer', 'writer', 'cut'], K: 3, p5b: true, p5c: true, door: true, rp: true, rpu: true, expect: 'clean', why: 'P5b / P5c windows: rounds run during lent windows; never inside a clone run (g_rpUse)' },
   { name: 'rpu-tu', ops: ['start', 'collect', 'steer', 'cut'], K: 3, tu: true, rp: true, rpu: true, expect: 'clean', why: 'TailUnlock lends while rounds run' },
+  // live 2026-10-23 (p5c-recs-0339, docs/182 §7): the trip happens, 4 per run, from a route gate (RgEnter) inside the round;
+  // clean here = no deadlock, not that the gated site may run on the clone unlocked (that is the per-site decision in docs/182 §7)
   { name: 'rpu-trip-p5c', ops: ['start', 'collect', 'steer', 'cut'], K: 3, p5b: true, p5c: true, rp: true, rpu: true, rpuTrip: true, expect: 'clean', why: 'a +0x918 acquire inside a round (holding g_rpUse + pool set): PcAcquire refuses by deadline (mat), the cut defers; no deadlock' },
   { name: 'mut-rpu-nouse', ops: ['start', 'collect'], K: 2, p5b: true, rp: true, rpu: true, mutRpuNoUse: true, expect: 'clone run', why: 'MUTATION: an unlocked round without g_rpUse and the pool set writes the clone under a clone run' },
   // mutations: the checks must bite

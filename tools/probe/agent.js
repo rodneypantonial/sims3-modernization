@@ -1481,6 +1481,10 @@ rpc.exports = {
         'rcLeaves', ...n('rcDropped', 2), 'rcHoldUs', 'rcHoldMaxUs', 'rcBusyAtOpen', 'rcWould');
       // v105 (docs/182): [RouteSnap] RecsUnlocked at +0x4548 (replay consumer rounds outside +0x918)
       if (c.readS32() >= 105) f.push('ulMode', 'ulRounds', 'ulRecs', 'ulUs', 'ulMaxUs', 'ulOpBusy', 'ulLockTrip', 'ulFaults');
+      // v106 (docs/157 §4, docs/156 F1): lock-key writer cover, replayed-insert answer check, P5b retake escalation, Mode=2
+      // refusal-storm breaker at +0x4568 (after v105's fields)
+      if (c.readS32() >= 106) f.push('rpLockKeyForce', 'rpLockKeyNoLot', 'rpInsDiff', 'rpInsForced', 'p5bWdEscalate', 'p5StormTrips',
+        'p5StormSkips', 'p5StormRunMax');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
