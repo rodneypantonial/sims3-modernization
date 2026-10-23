@@ -537,9 +537,9 @@ namespace Ts3Agent
                     if (route.RouteHandle == 0 || route.Follower == null) throw new McpException("route disposed");
                     GameObject f = route.Follower.Target as GameObject;
                     Vector3 from = f != null ? f.PositionOnFloor : Vector3.Invalid;
-                    int t0 = Environment.TickCount;
+                    int t0 = System.Environment.TickCount;
                     RoutePlanResult res = route.ReplanFromPoint(from);
-                    int ms = Environment.TickCount - t0;
+                    int ms = System.Environment.TickCount - t0;
                     uint n = route.GetNumPaths();
                     int sig = PointSig(17, route.GetDestPoint());
                     for (uint p = 0; p < n; p++)
