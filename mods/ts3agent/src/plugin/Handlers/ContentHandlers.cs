@@ -554,7 +554,8 @@ namespace Ts3Agent
                 SimDescription sd = SimDescription.Find(id);
                 if (sd == null) { rec.Remove(id); continue; }
                 int[] before;
-                if (!rec.TryGetValue(id, out before)) throw new McpException(sd.FullName + " wears no agent parts");
+                // nothing of ours to take off (wear_parts never dressed this Sim, or it was already restored): done, no-op
+                if (!rec.TryGetValue(id, out before)) { done.Add(sd.FullName + " (wears no agent parts: nothing to restore)"); continue; }
                 Sim s = sd.CreatedSim;
                 int ours = sd.HasSpecialOutfit(kWearOutfit) ? sd.GetSpecialOutfitIndexFromKey(ResourceUtils.HashString32(kWearOutfit)) : -1;
                 bool switched = false;

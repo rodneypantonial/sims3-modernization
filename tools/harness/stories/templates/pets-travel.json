@@ -43,7 +43,7 @@
     "needs": [{ "kind": "ep", "value": "WorldAdventures", "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 5000 } },
-      { "cmd": "travel_vacation", "args": { "days": 1 }, "waitS": 120 },
+      { "cmd": "travel_vacation", "args": { "world": "france", "days": 1 }, "waitS": 120 },
       { "cmd": "camera_jumps", "args": { "order": "populated", "lots": 4, "loops": 1 }, "waitS": 30, "optional": true },
       { "cmd": "travel_home", "args": {}, "waitS": 120 }
     ],

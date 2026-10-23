@@ -535,6 +535,7 @@ namespace Ts3Agent
             RequireLive();
             Sim s = Util.FindSim(a, "sim");
             CommodityKind c = Util.ParseEnum<CommodityKind>(a.Str("motive"));
+            if (s.Motives != null) c = OccultMotive(s.Motives, c);
             if (s.Motives == null || !s.Motives.HasMotive(c)) throw new McpException(s.FullName + " has no motive " + c);
             Dictionary<string, object> r = PushBest(s, c, AutonomySearchType.BuffAutoSolve, InteractionPriorityLevel.NonCriticalNPCBehavior, "motive " + c) as Dictionary<string, object>;
             r["value"] = Util.Round(s.Motives.GetValue(c));
