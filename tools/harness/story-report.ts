@@ -68,12 +68,12 @@ export function joinRun(r: Run, lines: Line[]) {
       f: { cls: c?.cls ?? 'no iteration >= 50 ms', lead: c?.lead ?? '', task: c?.topTask ?? '', holder: hm ? `${hm[1]} held by ${hm[2]}` : '',
         wait: h?.rtMaxKey ? keyName(String(h.rtMaxKey)) : '', sync: plan?.reason ?? '', phase: ph?.top ?? '', svc: fr?.svc?.[0]?.name ?? '' } });
   };
-  for (const h of r.hitches) if (h.wallMs >= MIN_MS) add('iteration', h.wallMs, h.t - h.wallMs, h.t, { a: h.t - h.wallMs, b: h.t, wallMs: h.wallMs, steps: h.steps }, h);
+  for (const h of r.hitches) if (h.wallMs >= MIN_MS) add('iteration', h.wallMs, h.t - h.wallMs, h.t, { a: h.t - h.wallMs, b: h.t, wallMs: h.wallMs, steps: h.steps, iter: h as any }, h);
   for (const f of r.freezes) {
     if (f.gapMs < MIN_MS) continue;
     // shortcut: longest iteration by time overlap only (freeze-report.ts also joins by iteration number n); fine at >= 300 ms
     const main = r.hitches.filter(h => h.t - h.wallMs < f.t1 && h.t > f.t0).sort((p, q) => q.wallMs - p.wallMs)[0];
-    add('freeze', f.gapMs, f.t0, f.t1, { a: f.t0, b: f.t1, gap: { longestIterMs: main?.wallMs ?? 0, iters: f.iters } }, main);
+    add('freeze', f.gapMs, f.t0, f.t1, { a: f.t0, b: f.t1, gap: { longestIterMs: main?.wallMs ?? 0, iters: f.iters }, iter: main as any }, main);
   }
   return { events: events.sort((p, q) => p.a - q.a), dropped, t0, steps, off };
 }
