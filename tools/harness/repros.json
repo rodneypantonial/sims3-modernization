@@ -14528,5 +14528,141 @@
       }
     ],
     "expect": "no crash = build mode is not the cause"
+  },
+  {
+    "id": "sv-crowd-foreign-loop",
+    "bug": "docs/178 §3: in SV crowds a foreign Route.Plan job (FallbackAsync: a plan from another Sim's task, e.g. the stuck-check alarm) ran 2.08 s on the worker, almost all of it in cell A*, and the sim waited 2069 ms behind it at steering 0x85FE10; FbJobCapMs=300 never fired (capAt -1: only the world A* cost stubs read the deadline)",
+    "fix": "ts3native [RouteAsync] FbJobDeadline (docs/178 T1, native switch fbjobdeadline): the foreign job's FbJobCapMs deadline also cuts its cell A* / water searches (plan-deadline no-path exits on the worker)",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. 30 spawned Sims + the household go to the farthest community lot (async jobs, crowd contention), then the game's own stuck check is armed for every spawned Sim off the household lot (stuck_check_fire attempt 1: 10 plans to random lot points each from the alarm task = foreign Route.Plan jobs with stuckcheckasync / FallbackAsync; attempt 1 = no reset), then everyone home (fixed). Arms flip fbjobdeadline only; FbJobCapMs, RouteJobPhases and the rest come from the job ini (both arms).",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; per firing ~30 stuck checks armed and foreign jobs started (fbForeignStarted rises); on arms: fbjdSkip_0 rises once a foreign job passes 300 ms, every 'route async: long job ... foreign' line on an on arm is capped with capAt ~300 ms and its 'route phases: foreign job' line shows cut cell > 0; off arms: fbjdSkip flat, capAt -1 as in docs/178 §3. Stuck-check plans that a cut failed are the behaviour to watch (more failed checks; attempt 1 = no reset).",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "fbjobdeadline": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 60,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 20,
+          "maxS": 60,
+          "note": "fire: crowd to the far lot (30+ async plans)"
+        },
+        {
+          "cmd": "stuck_check_fire",
+          "setup": false,
+          "args": {
+            "attempt": 1,
+            "delay_min": 1,
+            "lot": "any"
+          },
+          "waitS": 30,
+          "waitUntil": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 4000
+            }
+          ],
+          "minS": 6,
+          "maxS": 30,
+          "note": "fire: one stuck check per spawned Sim (10 plans each: foreign jobs)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 10,
+          "maxS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 45
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "fbjobdeadline": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
   }
 ]
