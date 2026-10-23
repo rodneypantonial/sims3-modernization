@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.31"
+#define TS3NATIVE_VERSION "0.36.32"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4355 int32 (v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4434 int32 (v104 refcount guard after v103, version field 104; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1670,8 +1670,27 @@ struct Ts3nCounters {
     LONG gsMaxUs[8];                  // +0x44AC, longest self time of one frame (us)
     LONG gsSteps;                     // +0x44CC, goal steps closed with P-GS on
     LONG gsLong;                      // +0x44D0, goal steps >= 50 ms (logged with the split)
+    // v104 (0.36.32, docs/177 §7): [RouteAsync] RefcountGuard (rcguard.cpp). The sim keeps the +0x918 level that 0x82EDB0 /
+    // 0x82F0B0 release at 0x82F098 / 0x82F45C until the query's caller returns, so the caller's plain [fp+4] writes never run
+    // beside a job. rcByFn by caller: 0 RouteObstructionAtPoint 0x655880, 1 IsPointObstructedBySim 0x751480, 2 IsOkToIdle
+    // 0x7556B0, 3 0x755EA0, 4 GoalPoint_Validate 0x759B20, 5 Route_GoalStep 0x75C2D0, 6 0x8243E0, 7 0x830340, 8 RouteFollow_A
+    // 0x846B70, 9 RouteFollow_B 0x85B470, 10 RouteFollow_EditPath 0x85F5A0, 11 Locomotion_ObstacleCheck 0x85FD10
+    volatile LONG rcMode;             // +0x44D4, switch (native_set refcountguard / --ab refcountguard): 1 = keep the level, 0 = count only
+    LONG rcReady;                     // +0x44D8, 1 = both release call sites retargeted
+    LONG rcDeferred;                  // +0x44DC, query releases kept on the sim thread (one per non-empty query of a listed caller)
+    LONG rcByFn[12];                  // +0x44E0, of those, by caller
+    LONG rcPass[5];                   // +0x4510, released as before: 0 no hits, 1 caller not listed / no steering key / other lock,
+                                      //          2 serving a worker callback (worker waits), 3 frame stack full, 4 caller frame check failed
+    LONG rcOffSim;                    // +0x4524, releases at the two sites on other threads (the worker: inside its job's hold)
+    LONG rcFrames;                    // +0x4528, caller frames opened (return slot swapped)
+    LONG rcLeaves;                    // +0x452C, closed at the caller's return (levels released there)
+    LONG rcDropped[2];                // +0x4530, levels released early: 0 before a sim wait for the worker, 1 frame left by an unwind
+    LONG rcHoldUs;                    // +0x4538, summed time from a frame's first kept level to its release (us): the extra hold
+    LONG rcHoldMaxUs;                 // +0x453C, the longest
+    LONG rcBusyAtOpen;                // +0x4540, frames opened while a job was queued, claimed or running (the guard mattered)
+    LONG rcWould;                     // +0x4544, Mode 0: releases the guard would have kept
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {103,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {104,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2091,6 +2110,7 @@ static volatile LONG g_g0wIn, g_g0Win;
 static volatile LONG g_hxOpen;  // locowin.cpp (docs/177 §4): 1 while a script IC holds g_g0Win (H2 IC window), for hxHeld
 enum { G0W_JOBWAIT, G0W_SYNCPLAN };
 static void G0wDrop(int site, const void* ret);  // locowin.cpp
+static void RcDrop();  // rcguard.cpp: kept +0x918 levels released before a sim wait for the worker
 static void G0wGateWait(DWORD key, LONG us);     // locowin.cpp: gate waits inside the pass
 static bool H2InPass();                          // locowin.cpp: this thread is the sim inside the pass (v85 lock waits)
 static void H2LockWait(bool running, LONG us);   // locowin.cpp
@@ -2656,6 +2676,7 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
     const DWORD prevCaller = g_callerTid;
     g_job = &j;
     g_callerTid = me;
+    RcDrop();  // docs/177 §7: the worker may need +0x918 before it serves this plan
     G0wDrop(G0W_SYNCPLAN, _ReturnAddress());  // H2: a worker held inside ServeAsync serves g_jobReady only after its queue
     SetEvent(g_jobReady);
     // Serve the worker's managed calls until the plan is done. Watchdog: log deadlock evidence and keep waiting;
@@ -2799,6 +2820,7 @@ static DWORD g_collect;  // handle whose READY said "done": the owner's next IC_
 
 // Owner side: runs the running job's managed calls until no job runs (2 s watchdog: log and keep waiting, as RunPlan does).
 static void WaitAsyncDone() {
+    RcDrop();  // docs/177 §7: no level kept by the refcount guard while waiting for the job
     const LONG hand = P5cHandBegin();  // P5c: never wait for the job holding the lock it lent out
     for (DWORD s = 0; g_async.state == A_RUNNING;) {
         HANDLE h[2] = {g_asyncDone, g_invReady};
@@ -2817,6 +2839,7 @@ static void WaitAsyncDone() {
 static void WaitJobDone(AsyncJob* j) {
     // H2: a queued or claimed job may be held by this thread's locomotion window; it must start for this wait to end
     if (j->state == J_QUEUED || j->state == J_RUNNING) G0wDrop(G0W_JOBWAIT, _ReturnAddress());
+    RcDrop();  // docs/177 §7
     const LONG hand = P5cHandBegin();  // P5c, as WaitAsyncDone (a queued job waits for the running one too)
     for (DWORD s = 0; j->state == J_QUEUED || j->state == J_RUNNING;) {
         HANDLE h[2] = {g_asyncDone, g_invReady};
@@ -3558,6 +3581,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "gate0ro.cpp"
 #include "locowin.cpp"
 #include "goalgen.cpp"  // docs/177 §3: [GoalGen] SameRing (D1)
+#include "rcguard.cpp"  // docs/177 §7: [RouteAsync] RefcountGuard
 #include "p10.cpp"
 #include "a10.cpp"
 #include "simloop.cpp"
@@ -3672,6 +3696,7 @@ static void Run(HMODULE self) {
         InstallLocoWindow(ini);
         InstallH2Ic(ini);     // docs/177 §4: the same start hold around the script ICs that write footprint refcounts
         InstallGoalGen(ini);  // docs/177 §3: D1, the duplicate ring of a radius route
+        InstallRefcountGuard(ini);  // docs/177 §7: after the steering frames (InstallRtSites) and AvoidRO's A-site
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallRouteToObjRO(ini);  // docs/140 §12: after [SteerRO] (QL, W1-W6) and [SlotEnabledRO] (SH)
         InstallPlacementRO(ini);   // docs/174: S2's writer set, like [RouteToObjRO]
