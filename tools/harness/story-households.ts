@@ -250,18 +250,49 @@ export const agentArgs = (h: Household) => ({ name: h.name, relations: h.relatio
 
 // ---- story run hook (story-fuzzer.ts loadStory, config household: generated | <id>): CAS + move-in, then the game's switch
 // to it; one `household` line with every Sim's traits, persona and expected consequences (story-report reads it)
-type IO = { ag: (cmd: string, args?: any, timeoutMs?: number) => Promise<any>; log: (l: any) => void; print?: (l: string) => void; now: () => number };
-export async function createHousehold(io: IO, spec: string, seed: number): Promise<Record<string, string> | null> {
-  const all = loadHouseholds(), h = spec === 'generated' ? rng(seed).pick(all) : all.find(x => x.id === spec);
-  const t = io.now(), line = (ok: boolean, x: object) => io.log({ kind: 'household', t, ok, id: h?.id, name: h?.name, archetype: h?.archetype ?? null, summary: h?.summary,
+// Fails loudly: any failure throws `household creation failed: <reason>` (loadStory stops the job; never the save's household
+// silently, story-days-gen 2026-10-23 lost 25 min that way). Move-in the player's way (docs/181 §3.1): make_household picks a
+// house the funds buy furnished or unfurnished, then Buy mode buys its `buy` list (essentials) with household funds, placed on
+// the lot. `generated`: a "funds:" refusal tries the next smaller household; a named household fails.
+type IO = { ag: (cmd: string, args?: any, timeoutMs?: number) => Promise<any>; log: (l: any) => void; print?: (l: string) => void; now: () => number; sleep?: (ms: number) => Promise<void> };
+export async function createHousehold(io: IO, spec: string, seed: number): Promise<Record<string, string>> {
+  const all = loadHouseholds(), first = spec === 'generated' ? rng(seed).pick(all) : all.find(x => x.id === spec);
+  const tries = !first ? [] : spec === 'generated' ? [first, ...all.filter(x => x.sims.length < first.sims.length).sort((a, b) => b.sims.length - a.sims.length || a.id.localeCompare(b.id))] : [first];
+  const t = io.now();
+  const line = (h: Household | undefined, ok: boolean, x: object) => io.log({ kind: 'household', t, ok, id: h?.id, name: h?.name, archetype: h?.archetype ?? null, summary: h?.summary,
     sims: h?.sims.map(s => ({ name: `${s.first} ${s.last}`, age: s.age, traits: s.traits, wish: s.wish?.name ?? null, storyPersona: s.storyPersona, persona: s.persona, expect: s.expect })), ...x });
-  if (!h) { line(false, { error: `no household '${spec}' in stories/households` }); return null; }
-  const made = await io.ag('make_household', agentArgs(h), 60000);
-  if (!made?.ok) { line(false, { error: String(made?.error ?? 'no answer').slice(0, 300) }); return null; }
-  const sw = await io.ag('switch_household', { household: made.result.household_id }, 60000);
-  line(!!sw?.ok, { household_id: made.result.household_id, lot: made.result.lot, lot_cost: made.result.lot_cost, funds: made.result.starting_funds, ...(!sw?.ok && { error: `switch: ${String(sw?.error).slice(0, 200)}` }) });
-  io.print?.(`story: household ${h.name} (${h.id}) made on ${made.result.lot}${sw?.ok ? ', now active' : ', switch FAILED'}`);
-  return sw?.ok ? Object.fromEntries(h.sims.map(s => [`${s.first} ${s.last}`, s.storyPersona])) : null;
+  const fail = (h: Household | undefined, why: string, x: object = {}): never => { line(h, false, { error: why, ...x }); throw new Error(`household creation failed: ${why}`); };
+  if (!first) fail(undefined, `no household '${spec}' in stories/households`);
+  let h: Household | undefined, made: any;
+  for (const c of tries) {
+    h = c;
+    made = await io.ag('make_household', agentArgs(c), 60000);
+    if (made?.ok) break;
+    const err = String(made?.error ?? 'no answer').slice(0, 300);
+    if (!/^funds:/.test(err) || c === tries.at(-1)) fail(c, `${c.id}: ${err}`);
+    line(c, false, { error: err, retry: 'smaller household' });
+    io.print?.(`story: household ${c.id} (${c.sims.length} Sims) not affordable, trying a smaller one`);
+  }
+  const m = made.result, hh = h!;
+  const sw = await io.ag('switch_household', { household: m.household_id }, 60000);
+  if (!sw?.ok) fail(hh, `switch: ${String(sw?.error).slice(0, 200)}`, { household_id: m.household_id, lot: m.lot });
+  // essentials in Buy mode before any story (Buy needs Live first: the switch may still be settling; 30 s cap)
+  const bought: any[] = [];
+  if (m.buy?.length) {
+    for (let i = 0; (await io.ag('game_state'))?.result?.sub_state !== 'LiveModeState'; i++) { if (i >= 30) fail(hh, 'not back in Live after the switch (30 s)'); await io.sleep?.(1000); }
+    const open = await io.ag('buy_open', {}, 200000);
+    if (!open?.ok) fail(hh, `buy_open: ${String(open?.error).slice(0, 200)}`);
+    try {
+      for (const b of m.buy) {
+        const r = await io.ag('buy_object', { product: b.product, on_lot: true }, 30000);
+        if (!r?.ok) fail(hh, `buy ${b.need} (${b.name}, ${b.price}): ${String(r?.error).slice(0, 200)}`, { lot: m.lot, bought });
+        bought.push({ need: b.need, name: b.name, price: b.price, funds: r.result?.funds });
+      }
+    } finally { await io.ag('buy_close', {}, 200000); }
+  }
+  line(hh, true, { household_id: m.household_id, lot: m.lot, lot_cost: m.lot_cost, furnished: m.furnished ?? true, funds: m.starting_funds, buy_cost: m.buy_cost ?? 0, bought, funds_after: bought.at(-1)?.funds ?? null });
+  io.print?.(`story: household ${hh.name} (${hh.id}) made on ${m.lot} (${m.furnished === false ? 'unfurnished' : 'furnished'} ${m.lot_cost}${bought.length ? `, bought ${bought.map(b => b.need).join(', ')}` : ''}), now active`);
+  return Object.fromEntries(hh.sims.map(s => [`${s.first} ${s.last}`, s.storyPersona]));
 }
 
 // ---- report (story-report.ts): each Sim's traits and persona next to its stories, rescues, deaths and hitches
@@ -289,8 +320,31 @@ async function hookCheck() {
   assert.equal(calls[1].args.household, '42');
   assert.equal(calls[0].args.sims.length, 2);
   assert.ok(logged[0].kind === 'household' && logged[0].ok && logged[0].sims.length === 2 && p && Object.keys(p).length === 2);
-  const bad = await createHousehold({ ag: async () => ({ ok: false, error: 'not available: BuildModeState (LiveModeState only)' }), log: l => logged.push(l), now: () => 0 }, 'lonely-genius', 1);
-  assert.ok(bad === null && logged.at(-1).ok === false && /BuildMode/.test(logged.at(-1).error));
+  // a refused call throws "household creation failed: <reason>" (the job stops), never null
+  await assert.rejects(createHousehold({ ag: async () => ({ ok: false, error: 'not available: BuildModeState (LiveModeState only)' }), log: l => logged.push(l), now: () => 0 }, 'lonely-genius', 1),
+    /^Error: household creation failed: lonely-genius: not available: BuildMode/);
+  assert.ok(logged.at(-1).ok === false && /BuildMode/.test(logged.at(-1).error));
+  // the first live run's case: full-house unaffordable furnished -> named household fails clearly
+  const poor = async (cmd: string) => cmd === 'make_household' ? { ok: false, error: 'funds: 26000 simoleons buy no vacant house with the essentials for 8 Sims' } : { ok: true, result: {} };
+  await assert.rejects(createHousehold({ ag: poor, log: () => {}, now: () => 0 }, 'full-house', 1), /household creation failed: full-house: funds: 26000/);
+  // generated: a funds refusal tries the next smaller household; unfurnished move-in buys the essentials in Buy mode
+  const sizes: number[] = [], buys: any[] = [];
+  const shop = async (cmd: string, args?: any) => {
+    if (cmd === 'make_household') { sizes.push(args.sims.length); return sizes.length === 1 ? { ok: false, error: 'funds: 1 simoleons buy no vacant house' } : { ok: true, result: { household_id: '7', lot: 'Shack', lot_cost: 9000, furnished: false, starting_funds: 30000, buy_cost: 900,
+      buy: [{ need: 'bed_double', product: 'P1', name: 'Bed', price: 500 }, { need: 'fridge', product: 'P2', name: 'Fridge', price: 400 }] } }; }
+    if (cmd === 'game_state') return { ok: true, result: { sub_state: 'LiveModeState' } };
+    if (cmd === 'buy_object') { buys.push(args); return { ok: true, result: { funds: 21000 - buys.length } }; }
+    return { ok: true, result: {} };
+  };
+  const shopLog: any[] = [], gen = await createHousehold({ ag: shop, log: l => shopLog.push(l), now: () => 0 }, 'generated', 3);
+  assert.ok(sizes.length === 2 && sizes[1] < sizes[0], `smaller household tried: ${sizes}`);
+  assert.deepEqual(buys, [{ product: 'P1', on_lot: true }, { product: 'P2', on_lot: true }]);
+  assert.ok(gen && shopLog.at(-1).ok && shopLog.at(-1).furnished === false && shopLog.at(-1).bought.length === 2 && shopLog[0].retry, 'household line with the shopping');
+  // a failed buy closes Buy mode and fails the creation
+  const closed: string[] = [];
+  await assert.rejects(createHousehold({ ag: async (cmd: string, args?: any) => { closed.push(cmd); return cmd === 'buy_object' ? { ok: false, error: 'no free spot on the home lot for Bed' } : shop(cmd === 'make_household' ? 'x' : cmd, args).then(r => cmd === 'make_household' ? { ok: true, result: { household_id: '7', lot: 'Shack', furnished: false, buy: [{ need: 'bed_single', product: 'P3', name: 'Bed', price: 300 }] } } : r); }, log: () => {}, now: () => 0 }, 'lonely-genius', 1),
+    /household creation failed: buy bed_single/);
+  assert.equal(closed.at(-1), 'buy_close');
 }
 
 function selfCheck() {

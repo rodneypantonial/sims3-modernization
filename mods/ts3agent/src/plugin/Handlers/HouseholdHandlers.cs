@@ -6,8 +6,13 @@ using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.DreamsAndPromises;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Objects.Appliances;
+using Sims3.Gameplay.Objects.Beds;
 using Sims3.Gameplay.Socializing;
 using Sims3.SimIFace;
+using Sims3.SimIFace.BuildBuy;
 using Sims3.SimIFace.CAS;
 using Sims3.UI.CAS;
 using Sims3.UI.Controller;
@@ -140,21 +145,47 @@ namespace Ts3Agent
                 foreach (SimDescription sd in byKey.Values) members.Add(sd);
                 int funds = CASLogic.GetHouseholdStartingFunds(members);
                 h.SetFamilyFunds(funds);
-                Lot lot = a.Has("lot") ? LotManager.GetLot(a.ULong("lot")) : PickMoveInLot(members.Count, funds);
-                if (lot == null) throw new McpException("no vacant residential lot with " + members.Count + " beds and a fridge for " + funds + " simoleons (furnished)");
-                if (lot.Household != null || !lot.IsResidentialLot) throw new McpException("lot " + lot.Name + " is not a vacant residential lot");
-                if (!lot.CanSupportPopulation(members.Count)) throw new McpException("lot " + lot.Name + " has no fridge or fewer than " + members.Count + " beds (R-HH-2)");
+                int couples = 0, toddlers = 0;
+                foreach (object o in rel) { Dictionary<string, object> x = o as Dictionary<string, object>; string ty = x == null ? null : Get(x, "type"); if (ty == "spouse" || ty == "partner") couples++; }
+                foreach (SimDescription sd in byKey.Values) if (sd.Age == CASAgeGenderFlags.Toddler) toddlers++;
+                Need need = new Need(members.Count, couples, toddlers);
+                MoveInPlan plan;
+                if (a.Has("lot"))
+                {
+                    Lot given = LotManager.GetLot(a.ULong("lot"));
+                    if (given == null || !Vacant(given)) throw new McpException("lot " + (given != null ? given.Name : a.Str("lot")) + " is not a vacant residential lot with a house");
+                    plan = Plan(given, given.Cost <= funds, need);
+                    if (plan.Total > funds) plan = Plan(given, false, need);
+                    if (plan.Total > funds) throw new McpException("funds: " + funds + " do not buy " + given.Name + " (" + plan.Describe() + ")");
+                }
+                else plan = PickMoveIn(funds, need);
+                Lot lot = plan.Lot;
                 r["lot"] = lot.Name;
                 r["lot_id"] = lot.LotId.ToString();
-                r["lot_cost"] = lot.Cost;
+                r["lot_cost"] = plan.Price;
+                r["furnished"] = plan.Furnished;
                 r["starting_funds"] = funds;
+                List<object> shop = new List<object>();
+                foreach (KeyValuePair<string, BuildBuyProduct> b in plan.Buy)
+                {
+                    Dictionary<string, object> d = Util.Obj();
+                    d["need"] = b.Key;
+                    d["product"] = KeyString(b.Value.ProductResourceKey);
+                    d["name"] = b.Value.CatalogName;
+                    d["price"] = (int)b.Value.Price;
+                    shop.Add(d);
+                }
+                r["buy"] = shop;
+                r["buy_cost"] = plan.Shop;
                 if (dry) { r["dry"] = true; Discard(h, byKey); return r; }
                 // BinCommon is internal to the game assembly: its two static methods by reflection
                 Type bin = typeof(Household).Assembly.GetType("Sims3.Gameplay.BinCommon");
                 MethodInfo pay = bin == null ? null : bin.GetMethod("PayForLot", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
                 MethodInfo move = bin == null ? null : bin.GetMethod("CreateAndMoveIn", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
                 if (pay == null || move == null) throw new McpException("BinCommon.PayForLot / CreateAndMoveIn not found");
-                if (!(bool)pay.Invoke(null, new object[] { h, lot, true })) throw new McpException("funds " + funds + " do not buy " + lot.Name + " (" + lot.Cost + ")");
+                if (!(bool)pay.Invoke(null, new object[] { h, lot, plan.Furnished })) throw new McpException("funds: " + funds + " do not buy " + lot.Name + " (" + plan.Price + ")");
+                // unfurnished: the game's own step from BinCommon.PlaceFromExportBin (MakeLotUnfurnished, then the cached values)
+                if (!plan.Furnished) { lot.MakeLotUnfurnished(); lot.UpdateCachedValues(); }
                 move.Invoke(null, new object[] { h, lot });
             }
             catch (Exception)
@@ -189,19 +220,125 @@ namespace Ts3Agent
             h.Dispose();
         }
 
-        // the lot a player would pick with this budget: vacant, residential (not an apartment or dorm), a fridge and a bed per Sim
-        // (Lot.CanSupportPopulation, the game's own move-in test), furnished cost within the funds; the most expensive such lot
-        static Lot PickMoveInLot(int n, int funds)
+        // Move-in (docs/181 §3.1). The player's move-in has no beds or fridge test [verified: PlayFlowModel.PlayBinHousehold ->
+        // BinCommon.PlaceFromExportBin and Edit Town's EditTownPlaceTool.PlaceHousehold check only BinCommon.PayForLot, i.e.
+        // funds >= Lot.Cost furnished or Lot.GetUnfurnishedCost unfurnished; Lot.CanSupportPopulation is only the in-game Move
+        // dialog and story progression]. So the hard rule is the price; the essentials a player then buys in Buy mode are our
+        // choice: a bed spot per Sim (doubles for couples), a crib per Toddler, a fridge, a toilet, a shower or tub, a stove.
+        class Need
         {
-            Lot best = null;
+            public int Spots, Couples, Cribs;
+            public Need(int sims, int couples, int toddlers) { Spots = sims - toddlers; Couples = couples; Cribs = toddlers; }
+        }
+
+        class MoveInPlan
+        {
+            public Lot Lot; public bool Furnished; public int Price, Shop;
+            public List<KeyValuePair<string, BuildBuyProduct>> Buy = new List<KeyValuePair<string, BuildBuyProduct>>();
+            public string Missing; // an essential the catalog has no product for
+            public int Total { get { return Missing != null ? int.MaxValue : Price + Shop; } }
+            public string Describe() { return (Furnished ? "furnished " : "unfurnished ") + Price + " + essentials " + (Missing != null ? "(no " + Missing + " in the catalog)" : Shop.ToString()); }
+        }
+
+        // a lot a household can live on: vacant, residential, not an apartment or dorm, a house on it (an empty lot needs building)
+        static bool Vacant(Lot l)
+        {
+            return l != null && !l.IsWorldLot && l.IsResidentialLot && !l.IsApartmentLot && !l.IsDormitoryLot && l.Household == null && !World.LotIsEmpty(l.LotId);
+        }
+
+        // the price and the shopping list for a lot bought furnished or unfurnished; unfurnished keeps what Lot.MakeLotUnfurnished
+        // keeps (StaysAfterEvict, public or hidden residential rooms); beds count by NumberOfSpots like Lot.GetLotMetrics
+        static MoveInPlan Plan(Lot l, bool furnished, Need need)
+        {
+            MoveInPlan p = new MoveInPlan();
+            p.Lot = l; p.Furnished = furnished; p.Price = furnished ? l.Cost : l.GetUnfurnishedCost();
+            int spots = 0, cribs = 0;
+            Dictionary<string, bool> have = new Dictionary<string, bool>();
+            foreach (GameObject o in l.GetObjects<GameObject>())
+            {
+                if (!furnished && !o.StaysAfterEvict() && !o.IsInPublicResidentialRoom && !o.IsInHiddenResidentialRoom) continue;
+                IBed bed = o as IBed;
+                if (bed != null && !(o is IBotBed)) spots += bed.NumberOfSpots();
+                if (o is ICrib) cribs++;
+                string k = EssentialKind(o);
+                if (k != null) have[k] = true;
+            }
+            int deficit = Math.Max(0, need.Spots - spots), doubles = Math.Min(need.Couples, deficit / 2);
+            Add(p, "bed_double", doubles);
+            Add(p, "bed_single", deficit - 2 * doubles);
+            Add(p, "crib", Math.Max(0, need.Cribs - cribs));
+            foreach (string k in new string[] { "fridge", "toilet", "shower", "stove" }) if (!have.ContainsKey(k)) Add(p, k, 1);
+            return p;
+        }
+
+        static void Add(MoveInPlan p, string kind, int n)
+        {
+            if (n <= 0) return;
+            BuildBuyProduct prod;
+            if (!Essentials().TryGetValue(kind, out prod)) { p.Missing = kind; return; }
+            for (int i = 0; i < n; i++) { p.Buy.Add(new KeyValuePair<string, BuildBuyProduct>(kind, prod)); p.Shop += (int)prod.Price; }
+        }
+
+        // the lot a player picks with this budget: a furnished lot that already has every essential (the most expensive one), else
+        // the most expensive house whose price (furnished if affordable, else unfurnished) plus the essentials fits the funds
+        static MoveInPlan PickMoveIn(int funds, Need need)
+        {
+            MoveInPlan ready = null, best = null, cheapest = null;
             foreach (object o in LotManager.AllLots)
             {
                 Lot l = o as Lot;
-                if (l == null || l.IsWorldLot || !l.IsResidentialLot || l.IsApartmentLot || l.IsDormitoryLot || l.Household != null) continue;
-                if (l.Cost > funds || !l.CanSupportPopulation(n)) continue;
-                if (best == null || l.Cost > best.Cost) best = l;
+                if (!Vacant(l) || l.GetUnfurnishedCost() > funds) continue;
+                MoveInPlan p = l.Cost <= funds ? Plan(l, true, need) : null;
+                if (p != null && p.Buy.Count == 0 && p.Missing == null) { if (ready == null || l.Cost > ready.Lot.Cost) ready = p; continue; }
+                if (p == null || p.Total > funds) { MoveInPlan u = Plan(l, false, need); if (p == null || u.Total < p.Total) p = u; }
+                if (cheapest == null || p.Total < cheapest.Total) cheapest = p;
+                if (p.Total <= funds && (best == null || l.Cost > best.Lot.Cost)) best = p;
             }
-            return best;
+            if (ready != null) return ready;
+            if (best != null) return best;
+            // the caller (story-households.ts) tries a smaller generated household on "funds:"
+            throw new McpException("funds: " + funds + " simoleons buy no vacant house with the essentials for " + (need.Spots + need.Cribs) + " Sims"
+                + (cheapest != null ? " (cheapest: " + cheapest.Lot.Name + ", " + cheapest.Describe() + ")" : " (no vacant house within the unfurnished price)"));
+        }
+
+        // cheapest catalog product per essential, classified by the object the game creates for it (then destroyed)
+        static Dictionary<string, BuildBuyProduct> sEssentials;
+        static Dictionary<string, BuildBuyProduct> Essentials()
+        {
+            if (sEssentials != null) return sEssentials;
+            ulong subs = (ulong)(BuildBuyProduct.eBuySubCategory.kBuySubCategoryBeds | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousKids
+                | BuildBuyProduct.eBuySubCategory.kBuySubCategoryLargeAppliances | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousAppliances
+                | BuildBuyProduct.eBuySubCategory.kBuySubCategoryToilets | BuildBuyProduct.eBuySubCategory.kBuySubCategoryShowersAndTubs
+                | BuildBuyProduct.eBuySubCategory.kBuySubCategoryMiscellaneousPlumbing);
+            List<BuildBuyProduct> c = new List<BuildBuyProduct>();
+            foreach (BuildBuyProduct p in Catalog()) if (!p.IsWallObject && (p.BuySubCategoryFlags & subs) != 0) c.Add(p);
+            c.Sort(delegate (BuildBuyProduct x, BuildBuyProduct y) { return x.Price.CompareTo(y.Price); });
+            Dictionary<string, BuildBuyProduct> d = new Dictionary<string, BuildBuyProduct>();
+            foreach (BuildBuyProduct p in c)
+            {
+                if (d.Count == 7) break;
+                GameObject go = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject;
+                if (go == null) continue;
+                string k = EssentialKind(go);
+                go.Destroy();
+                if (k != null && !d.ContainsKey(k)) d[k] = p;
+            }
+            sEssentials = d;
+            return d;
+        }
+
+        // bunk beds are a container of two BedSingle parts (not an IBed): left out; bot beds are for Plumbots
+        static string EssentialKind(GameObject o)
+        {
+            if (o is IBotBed) return null;
+            if (o is BedDouble) return "bed_double";
+            if (o is BedSingle) return "bed_single";
+            if (o is ICrib) return "crib";
+            if (o is Fridge) return "fridge";
+            if (o is IToilet) return "toilet";
+            if (o is IShower || o is IBathtub) return "shower";
+            if (o is Stove) return "stove";
+            return null;
         }
 
         // CASLogic.LTRForceChangeState's sequence: partner, first-kiss bit for romance, forced state, liking in the CAS default range

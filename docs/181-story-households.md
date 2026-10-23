@@ -88,10 +88,40 @@ Town is refused (`InWorldSubState.IsEditTownValid`, R-MODE-5):
    food/music/colour, zodiac, voice, `Household.Add`.
 3. Family: `Genealogy.AddChild` / `AddSibling` / `Marry`, then the CAS relationship step (the `CASLogic.LTRForceChangeState`
    sequence: partner, first kiss for romance, forced LTR state, liking in the CAS default range): Spouse, Partner, Friend.
-4. Money and lot: `CASLogic.GetHouseholdStartingFunds`; lot given or the most expensive vacant residential lot (no apartment,
-   no dorm) the funds buy furnished that passes `Lot.CanSupportPopulation` (fridge and a bed per Sim, R-HH-2);
-   `BinCommon.PayForLot` (furnished) and `BinCommon.CreateAndMoveIn` (internal class: called by reflection). Any failure before the move disposes what was made.
-   `dry: true` runs every check and the lot pick, then discards.
+4. Money and lot: `CASLogic.GetHouseholdStartingFunds`; lot given or picked as in §3.1; `BinCommon.PayForLot` (furnished or
+   not), `Lot.MakeLotUnfurnished` when unfurnished, `BinCommon.CreateAndMoveIn` (internal class: called by reflection). Any
+   failure before the move disposes what was made. `dry: true` runs every check and the lot pick, then discards.
+
+### 3.1 Move-in the player's way (2026-10-23, after the first live run)
+
+The first live run (`story-days-gen-2026-10-23-bp-story-days-fullhouse`) refused full-house (8 Sims, 26,000): "no vacant
+residential lot with 8 beds and a fridge for 26000 simoleons (furnished)", and the run went on silently with the save's
+household (25 min lost).
+
+- **The game's rule [verified]:** the player's move-in (new game `PlayFlowModel.PlayBinHousehold` ->
+  `BinCommon.PlaceFromExportBin`, Edit Town `EditTownPlaceTool.PlaceHousehold`) checks only the price, `BinCommon.PayForLot`:
+  funds >= `Lot.Cost` furnished or `Lot.GetUnfurnishedCost` unfurnished (the furniture that does not stay after an eviction is
+  deducted, then `MakeLotUnfurnished` removes it). No bed or fridge test: `Lot.CanSupportPopulation` (a fridge and a bed spot
+  per Sim) is used only by the in-game Move dialog for the active household and by story progression moves. Beds count by
+  `IBed.NumberOfSpots`, so a double bed is 2 (closes I-181-1's open question). Ledger §305.
+- **Our choice (player-like, not a game rule):** before any story the household lives somewhere livable: a bed spot per
+  non-Toddler Sim (a double per spouse/partner pair), a crib per Toddler, a fridge, a toilet, a shower or tub, a stove.
+- **Lot pick (`make_household`):** vacant residential houses only (no apartment, dorm or empty lot). First the most expensive
+  furnished lot that already has every essential; else the most expensive house whose price (furnished if the funds buy it,
+  else unfurnished, whichever leaves the smaller total) plus the missing essentials fits the funds. Missing essentials = what the
+  lot keeps (all objects furnished; what `MakeLotUnfurnished` keeps unfurnished) vs the list above. Products: the cheapest
+  catalog product per essential, classified by the class of the object the game creates for it (`BedDouble`, `BedSingle`,
+  `ICrib`, `Fridge`, `IToilet`, `IShower`/`IBathtub`, `Stove`; bot beds and bunk beds left out). The answer carries
+  `furnished`, `lot_cost` (the price paid), `buy` (need, product, name, price) and `buy_cost`. None fits -> refused with
+  `funds: ...` and the cheapest option.
+- **Buying (`createHousehold`):** after `switch_household`, Live, `buy_open`, one `buy_object {product, on_lot: true}` per row
+  (household funds; a free spot from the lot centre on the lot, never the inventory), `buy_close`; the `household` line logs
+  `furnished`, `bought`, `funds_after`.
+- **Fail fast:** with `household` not `save`, any failure throws `household creation failed: <reason>`; `loadStory` rethrows it
+  and `profile-world.ts` prints `FAIL:` and exits 1 (the queue stops the job). `generated`: a `funds:` refusal first tries the
+  next smaller household file; a named household fails.
+- Shortcut: essentials are placed at free spots from the lot centre, not by room (a fridge may stand outside the kitchen);
+  upgrade when a story needs room-correct placement. Open: live check (I-181-6).
 
 CSV row `make_household` (natural, live gate). Story config `household`: `save` (default until verified live) plays the save's
 active household; `generated` picks a seeded household from `stories/households`, `<id>` a named one. `story-fuzzer.ts loadStory`

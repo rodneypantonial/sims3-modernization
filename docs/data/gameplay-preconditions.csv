@@ -142,7 +142,7 @@ sim_practice,StoryHandlers,Live,none (read),harness,,handler,live
 death_rescue,StoryHandlers,Live,none (harness death guard),cheat,,handler,live
 town_snapshot,StoryHandlers,Any,none (read),harness,,handler (docs/180),none
 switch_household,StoryHandlers,Live,Edit Town > Change Active Household,natural,not on vacation / University / future; Edit Town allowed (no move; reaper; social worker; age-up; fire; burglar); target has a home lot,handler + R-MODE-5,live
-make_household,HouseholdHandlers,Live,Edit Town > Create a new household in CAS (traits / lifetime wish / favourites) > place on a vacant lot (pay furnished),natural,2..8 humans; no Baby and no pets (R-HH-1/R-HH-3); a YA+; CAS trait count / age / conflict rules; wish YA+; lot vacant + fridge + a bed per Sim + cost <= CAS starting funds (R-HH-2),handler + R-HH-1 + R-HH-2 + R-HH-3 + R-MODE-5,live
+make_household,HouseholdHandlers,Live,Edit Town > Create a new household in CAS (traits / lifetime wish / favourites) > place on a vacant house (pay furnished or unfurnished) > Buy mode: missing essentials (docs/181 §3.1),natural,2..8 humans; no Baby and no pets (R-HH-1/R-HH-3); a YA+; CAS trait count / age / conflict rules; wish YA+; vacant house; price (furnished or unfurnished) + essentials <= CAS starting funds (the game checks only the price; R-HH-2 beds+fridge bought in Buy mode),handler + R-HH-1 + R-HH-2 + R-HH-3 + R-MODE-5,live
 label_check,LabelHandlers,Any,none (read),harness,,handler,none
 camera_jumps,MainThreadReproHandlers,Live,map view clicks / camera moves,natural,seconds per jump: faster than a player is stress (R-VOL-1),handler + R-MODE-6,live
 vfx_burst,MainThreadReproHandlers,Live,none (20+ effects at once),stress,,handler,live

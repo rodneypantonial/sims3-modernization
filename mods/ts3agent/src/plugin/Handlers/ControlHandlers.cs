@@ -922,12 +922,29 @@ namespace Ts3Agent
             GameObject go = GlobalFunctions.CreateObjectOutOfWorld(prod.ProductResourceKey) as GameObject;
             if (go == null) throw new McpException("the game could not create that object");
             Vector3 pos;
-            if (a.Has("near")) pos = FindTarget(a, "near").Position;
+            // on_lot: a free spot on the home lot from its centre (as place_objects), never the inventory: move-in essentials (docs/181)
+            bool onLot = a.Bool("on_lot", false);
+            Lot home = hh.LotHome;
+            if (onLot && home == null) { go.Destroy(); throw new McpException("the active household has no home lot"); }
+            if (onLot) pos = home.GetCenterPosition();
+            else if (a.Has("near")) pos = FindTarget(a, "near").Position;
             else if (a.Has("x")) pos = new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
             else pos = Util.ActiveSim().Position;
             Vector3 fwd = Vector3.UnitZ;
             string where;
-            if (!a.Bool("to_inventory", false) && GlobalFunctions.FindGoodLocationNearby(go, ref pos, ref fwd))
+            if (onLot && !(GlobalFunctions.FindGoodLocationNearby(go, ref pos, ref fwd) && LotManager.GetLotAtPoint(pos) == home))
+            {
+                go.Destroy();
+                throw new McpException("no free spot on the home lot for " + prod.CatalogName);
+            }
+            if (onLot)
+            {
+                go.SetPosition(pos);
+                go.SetForward(fwd);
+                go.AddToWorld();
+                where = "placed";
+            }
+            else if (!a.Bool("to_inventory", false) && GlobalFunctions.FindGoodLocationNearby(go, ref pos, ref fwd))
             {
                 go.SetPosition(pos);
                 go.SetForward(fwd);
