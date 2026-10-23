@@ -3978,3 +3978,14 @@ Same columns as §3. Sources: `mods/ts3agent/src/plugin/Handlers/StoryHandlers.c
 | I-171-24 | 171 §12 | TS3 has no death by flies | `SimDescription.DeathType` members and every `Kill(` call in the decompiled DLLs | - | no flies member, no call | - | verified (static) |
 | I-171-25 | 171 §12 | `set_speed skip` while all planned Sims sleep or work stays on long enough for 25 min to cover >= 2 sim days | `days` summary `simDays`, `simHours`; `between` set_speed lines | bp-story-days | simDays >= 2 | autopilot resets Skip = make the planner hold the speed or run longer | inferred |
 | I-171-26 | 171 §12 | A wish names its skill by `Skill.Name` in its text, so `story_day_state` maps lifetime and promised wishes to a pursuit | `dayplan` backlog lines with `:ltw` / `:wish` for Sims whose wish is a skill wish | bp-story-days | skill wishes mapped | none mapped = read the dream node's primitive data instead | inferred |
+
+## 290. Additions 2026-10-23 (docs/145 §11: no StuckCheck yield inside the first Overwatch chain; overwatchchain v2 built, no game run)
+
+Same columns as §3. Sources: `probe-out/profile/rerun-0333-2026-10-23-bp-overwatch-ab-loop3-repro.jsonl` and `-1320-hitches.jsonl`; disassembly of TS3W.exe (Steam) at the addresses in docs/145 §11.2-11.3; `mods/ts3fixes/src/OverwatchSpread.cs`, `OverwatchStuck.cs`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-145-10 | 145 §11.2 | `CheckYieldingContext(false)` (opcode `0x1A8`) is false when `[0x11F414C]` (yielding disabled) is set or `0xE53550` refuses (state `+0x148`, running finally, `.ctor`/`.cctor` frame); `Sleep` (`0x1A6`) checks only `0xE53550` | disassembly | - | - | - | verified (static) |
+| I-145-11 | 145 §11.3 | A managed delegate call is not a nested interpreter call (wrapper + `calli` on the common push; `CreateDelegate_internal` = `ldftn` ctor fields), so the 679efd78 delegate could not lose the yield by nesting | disassembly; OwChain's own Sleep(0) 21x per firing after a delegate call | - | - | - | verified (static + counters); wrapper IL inferred |
+| I-145-12 | 145 §11.3 | Which gate refused inside the first chain's StuckCheck | v2 diag line "StuckCheck plan without a yield: ..." | bp-overwatch-ab-loop4 | no line (v2 yields) or a line naming the gate | - | unknown |
+| I-145-13 | 145 §11.4 | v2 (Overwatch's own `OnTimer` in `OwChainTheirs`, `AlarmOption.PerformAlarm` hook) yields once per StuckCheck plan and keeps every chained tick < 100 ms | `overwatch_yields` delta = `overwatch_checks` delta in on arms; hitch-tasks `OwChainTheirs@100<1` | bp-overwatch-ab-loop4 | PASS row, yields = checks per on firing | a hitch line with OwChainTheirs >= 100 ms, or on-arm yields +0 | inferred (built, not run) |
