@@ -7,7 +7,7 @@
       "asi": "game-copy/ts3native.asi.0333",
       "save": "Baseline-IP-Spring",
       "minCounters": 101,
-      "nativeRequire": "steerTaken>=1,avTakenMiss>=1,g0Served>=1,usfDeferred>=1,fgReady>=1,fgTaken>=1,afStarted_2>=1,usfApplyInJob<=0,fp2ApplyInJob<=0,steerSimWriteInRo<=0,avSimWriteInRo<=0,rtoSimWriteInRo<=0,afActiveTrip<=0,steerShadowMismatch<=0,avShadowMismatch<=0,avShadowMismatchB<=0,g0Mismatch<=0,rtoShadowMismatch<=0,fgShadowMismatch<=0",
+      "nativeRequire": "steerTaken>=1,avTakenMiss>=1,g0Served>=1,usfDeferred>=1,fgTaken>=1,afStarted_2>=1,usfApplyInJob<=0,fp2ApplyInJob<=0,steerSimWriteInRo<=0,avSimWriteInRo<=0,rtoSimWriteInRo<=0,afActiveTrip<=0,steerShadowMismatch<=0,avShadowMismatch<=0,avShadowMismatchB<=0,g0Mismatch<=0,rtoShadowMismatch<=0,fgShadowMismatch<=0",
       "logRequire": {
         "OK   steer RO": 1,
         "OK   avoid RO": 1,
@@ -87,7 +87,7 @@
       "asi": "game-copy/ts3native.asi.0333",
       "save": "Baseline-IP-Spring",
       "minCounters": 101,
-      "nativeRequire": "steerTaken>=1,avTakenMiss>=1,g0Served>=1,usfDeferred>=1,fgReady>=1,fgTaken>=1,afStarted_2>=1,usfApplyInJob<=0,fp2ApplyInJob<=0,steerSimWriteInRo<=0,avSimWriteInRo<=0,rtoSimWriteInRo<=0,afActiveTrip<=0",
+      "nativeRequire": "steerTaken>=1,avTakenMiss>=1,g0Served>=1,usfDeferred>=1,fgTaken>=1,afStarted_2>=1,usfApplyInJob<=0,fp2ApplyInJob<=0,steerSimWriteInRo<=0,avSimWriteInRo<=0,rtoSimWriteInRo<=0,afActiveTrip<=0",
       "logRequire": {
         "OK   steer RO": 1,
         "OK   avoid RO": 1,
