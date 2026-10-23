@@ -177,6 +177,13 @@ static void TestRouteWorker() {
     assert(ts3native_counters.invokeHook == -1 && g_fakeSlot == 0xEA1080);
     ts3native_counters.invokeHook = 0;
     g_fakeSlot = (DWORD)(uintptr_t)FakeInvoke;
+    // slot as expected, prologue bytes differ (FakeInvoke's): refused unless they matched at load (Frida hooked it later)
+    g_invokeCheckBytes = true;
+    g_invokePrologueAtLoad = false;
+    assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 1, opts, NULL, NULL, 1, 0) == 1 && g_planTid == me);
+    assert(ts3native_counters.invokeHook == -1 && g_fakeSlot == (DWORD)(uintptr_t)FakeInvoke);
+    ts3native_counters.invokeHook = 0;
+    g_invokePrologueAtLoad = true;
     const unsigned short cw = GetX87();
     SetX87((unsigned short)(cw & ~0x300));  // 24-bit precision, as D3D9 can leave the game thread
     assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 1, opts, NULL, NULL, 0, 0) == 0);
@@ -200,7 +207,7 @@ static void TestRouteWorker() {
     assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 0, opts, NULL, NULL, 1, 0) == 1 && g_planTid == me);  // doPlan=0 stays
     const Ts3nCounters& c = ts3native_counters;
     assert(c.workerCalls - c0.workerCalls == 7 && c.fallbacks - c0.fallbacks == 1 && c.watchdogs == 0 && c.invokes == 2);
-    assert(c.planOnCalls - c0.planOnCalls == 9 && c.planOnFails - c0.planOnFails == 1);  // nested plans count too
+    assert(c.planOnCalls - c0.planOnCalls == 10 && c.planOnFails - c0.planOnFails == 1);  // nested plans count too
     assert(c.waitUs >= c.workerUs);
 
     // with the cache: a 7/8 failure found on the worker is stored, the repeat is a hit that never reaches the worker

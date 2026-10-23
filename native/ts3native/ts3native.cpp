@@ -2104,6 +2104,10 @@ static DWORD* g_invokeSlot = (DWORD*)(uintptr_t)0x01195B60;  // set by mono_inst
 static DWORD g_invokeExpect = 0x00E5A600;  // the interpreter's runtime_invoke, installed by mono_interp_init 0xE5A680
 static bool g_invokeCheckBytes = true;     // selftest turns it off (its fake invoke has another prologue)
 static const u8 kInvokePrologue[] = {0x81, 0xEC, 0x50, 0x01, 0x00, 0x00, 0x68, 0x50, 0x01, 0x00, 0x00};  // sub esp,150h; push 150h
+// prologue as read at load ([RouteAsync] start), before the Frida profiler can attach: its task attribution hooks 0xEA1090
+// (`jmp [slot]`) and Interceptor follows the jump, rewriting 0xE5A600's first bytes, so a later byte check failed (4 runs
+// 2026-10-22/23, every plan sync with reason InvokeHook). Calling 0xE5A600 through such a hook still runs the original.
+static bool g_invokePrologueAtLoad;
 static InvokeFn g_invokeOrig;
 // self NULL: runtime_invoke(a[0..3] = method, obj, params, exc); else host delegate call 0xD75FA0(self; a[0..3] = out, args 2-4)
 // tPost..nested: [RouteJobPhases] HostSplit stamps (QPC ticks; tPost 0 = not stamped), hostcalls.cpp
@@ -2242,8 +2246,8 @@ static bool EnsureInvokeHook() {
     if (ts3native_counters.invokeHook) return ts3native_counters.invokeHook > 0;
     const DWORD cur = Readable(g_invokeSlot, 4) ? *g_invokeSlot : 0;
     const void* code = (const void*)(uintptr_t)cur;
-    if (cur != g_invokeExpect ||
-        (g_invokeCheckBytes && (!Readable(code, sizeof(kInvokePrologue)) || memcmp(code, kInvokePrologue, sizeof(kInvokePrologue)) != 0))) {
+    const bool bytesNow = Readable(code, sizeof(kInvokePrologue)) && memcmp(code, kInvokePrologue, sizeof(kInvokePrologue)) == 0;
+    if (cur != g_invokeExpect || (g_invokeCheckBytes && !bytesNow && !g_invokePrologueAtLoad)) {
         Log("FAIL route worker: runtime_invoke slot 0x%08X holds 0x%08X, expected 0x%08X with its prologue; plans stay on the calling thread",
             (DWORD)(uintptr_t)g_invokeSlot, cur, g_invokeExpect);
         ts3native_counters.invokeHook = -1;
@@ -2256,6 +2260,7 @@ static bool EnsureInvokeHook() {
         return false;
     }
     Log("OK   route worker: runtime_invoke slot 0x%08X -> InvokeHook (original 0x%08X)", (DWORD)(uintptr_t)g_invokeSlot, cur);
+    if (g_invokeCheckBytes && !bytesNow) Log("route worker: runtime_invoke prologue changed after load (an inline hook, e.g. the Frida profiler); it matched at load, hooked anyway");
     ts3native_counters.invokeHook = 1;
     return true;
 }
@@ -3291,6 +3296,8 @@ static const u8 kLockAcquirePrologue[] = {0x53, 0x55, 0x56, 0x8B, 0xF1, 0x80, 0x
 // [RouteAsync]: returns the start value of the switch, or -1 when off.
 static int ReadRouteAsync(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"RouteAsync", L"Enabled", 0, ini)) { Log("route async disabled (Enabled=0)"); return -1; }
+    g_invokePrologueAtLoad = Readable((const void*)(uintptr_t)g_invokeExpect, sizeof(kInvokePrologue)) &&
+        memcmp((const void*)(uintptr_t)g_invokeExpect, kInvokePrologue, sizeof(kInvokePrologue)) == 0;
     ts3native_counters.rfbLogMs = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"LogFallbackMs", 200, ini), 0, 600000);
     Log("route async: sync fallback log %ld ms (LogFallbackMs, 0 = off)", ts3native_counters.rfbLogMs);
     // docs/134: sync fallback freezes
