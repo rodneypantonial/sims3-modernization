@@ -4056,3 +4056,13 @@ Same columns as §3. Sources: `probe-out/queue/chain148.log`, `xcpt LAPTOP-M15 2
 | I-171-33 | 171 §14 | The trigger was `make_sim {species: Dog}` with the old default age Toddler (an age pets do not have): the first `SimUpdate` body-shape update of the new pet posted a null `+0x14` | run `pet-toddler-crash` (vanilla `Sim.MakePet` Toddler Dog through `reflect_call`) | pet-toddler-crash | crash at `0x575651` within ~30 s | 2 runs | inferred |
 | I-171-34 | 171 §14 | Making a pet in build mode, or while the game leaves it, does not crash by itself | run `pet-in-build-mode` | pet-in-build-mode | no crash | 2 runs | inferred |
 | I-171-35 | 171 §14 | The old `between` action returned while the game was still in `BuildModeState` (`build_mode` only queues the switch), so story calls ran during the build-mode exit; the game was back in `LiveModeState` by 03:20:24 (`make_sim` passed `RequireLive`), it did not stay in build mode | story log: between ends 03:20:14.151, `outfit_change` at 03:20:14.152 "not in live mode (state BuildModeState)", `make_sim` ok at 03:20:24.19 | - | - | - | verified (log) |
+
+## 295. Additions 2026-10-23 (docs/168 §8, docs/178 T2: probe calls exclude only hitches they explain; harness + existing run files, no game run)
+
+Same columns as §3. Sources: `probe-out/profile/{rerun-0333-2026-10-23-sv-crowd-cause-0333,natural-play-2026-10-22-{bp,ip,sv}-natural-30}-*` (`-calls.jsonl`, `-hitches.jsonl`, `-freezes.jsonl`, `-frames.csv`). (§294 left free for a parallel agent.)
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-168-8a | 168 §8 | The call on sv-crowd-0333's 2085 ms gap is a 110 ms `keep_alive` (QPC 129702971..129703081 by the frames.csv offset), not `game_state` as docs/178 §3 says | calls.jsonl minus the frames.csv epoch-QPC median | sv-crowd-cause | one call overlaps the gap end | - | verified |
+| I-168-8b | 168 §8 | Agent calls do not cause route waits: an iteration with `rtLock+rtOtherLock+rtJob+rtPlanWait` >= half its wall is a game freeze even under a call | read the waited key's holder (`[HitchAttr] Holders=1`) on the next freeze under a call: holder = route worker, not the agent | sv-crowd-cause | holder `route worker`, site in the job | `callExplains()` route-wait rule | inferred (I-178-1 shows the holder for this case only) |
+| I-168-8c | 168 §8 | With the rule, sv-crowd-0333 has 1 real freeze >= 1000 ms (2.1 per 10 min), BP/IP natural-30 none; probe-call exclusions shrink 42 -> 8 (SV crowd), 481 -> 112 (BP), 270 -> 54 (IP) | `freeze-report.ts` / `hitch-ab.ts` on the runs | - | as stated | - | verified |
