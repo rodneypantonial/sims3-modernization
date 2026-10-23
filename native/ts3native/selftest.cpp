@@ -11713,14 +11713,52 @@ static void TestRecsUnlocked() {
         assert(g_rpBytes == 0 && k.rpFps == 0);
     }
     g_rpRecsUnlocked = 0, g_rpInsFreeInPlace = 0;
-    // docs/182 §7: a gate entry inside a round only logs (every site's row is readable, no frame, no lock)
+    // docs/182 §8: a gate entry inside a round: sites 0 / 12 (the lot table, on the clone's copy) pass through, every other
+    // site's row only logs (no frame, no lock)
     {
         DWORD fake[2] = {0, 0x00665D36};
         const LONG lt = k.ulLockTrip;
         t_rpUl = 1, g_rpPhase = 2 | RP_INS << 8 | 0x10000;
-        for (int s = 0; s < RG_SITES; s++) RpUlGate(s, fake + 1);
+        for (int s = 0; s < RG_SITES; s++) assert(RpUlGate(s, fake + 1) == (s == 0 || s == 12));
         t_rpUl = 0, g_rpPhase = 0;
         assert(k.ulLockTrip == lt && t_rg.n == 0);
+    }
+    // docs/182 §8: the apply's LotTable_GetIfPresent ask (RpGetIfPresent at 0x665D1E / 0x666796) inside a round is answered
+    // from the clone's own P copy and lot table (the clone's node), the live table is not read; outside a round the caller's
+    // table as before; a miss on the clone table answers 0 (the game's body skips the record) and forces the lot
+    {
+        static const u8* seenP;
+        static int calls;
+        struct Fk {
+            static u8* __fastcall Get(const u8* p, void*, DWORD lo, DWORD hi) {  // the game's table walk: buckets p+0x4C, chain +0x190
+                seenP = p, calls++;
+                const DWORD* bk = *(const DWORD* const*)(p + 0x4C);
+                const DWORD nb = *(const DWORD*)(p + 0x50);
+                for (const u8* nd = (const u8*)(uintptr_t)bk[lo % nb]; nd && (DWORD)(uintptr_t)nd != bk[nb]; nd = *(const u8* const*)(nd + 0x190))
+                    if (*(const DWORD*)nd == lo && *(const DWORD*)(nd + 4) == hi) return (u8*)nd;
+                return NULL;
+            }
+        };
+        RfSetup(31);
+        RfCut();
+        RpClone* c = g_rpClone;
+        assert(c && c->nLots > 0 && c->p != g_rf.p);
+        const RpGetIfPresentFn saved = g_rpGetIfPresent;
+        g_rpGetIfPresent = Fk::Get;
+        const RpLot& l = c->lots[0];
+        const DWORD lo = (DWORD)l.key, hi = (DWORD)(l.key >> 32);
+        u8* live = RpGetIfPresent(g_rf.p, NULL, lo, hi);
+        assert(live && live != l.node && seenP == g_rf.p);
+        const LONG lt = k.ulLockTrip, f0 = g_rpNForce;
+        t_rpUl = 1;
+        u8* clone = RpGetIfPresent(g_rf.p, NULL, lo, hi);
+        assert(clone == l.node && seenP == c->p);
+        u8* miss = RpGetIfPresent(g_rf.p, NULL, 0x7777, 0x8888);
+        assert(!miss && seenP == c->p && (g_rpNForce == f0 + 1 || g_rpForceAll));
+        t_rpUl = 0;
+        assert(k.ulLockTrip == lt && calls == 3);
+        g_rpGetIfPresent = saved;
+        RfTeardown();
     }
     if (!(recs[0] == 0 && rounds[0] == 0 && insRem[1] > 0 && recs[1] >= insRem[1] && rounds[1] > 0 && fps[0] == fps[1] && insRem[0] == insRem[1]))
         printf("RecsUnlocked: recs %ld/%ld rounds %ld/%ld ins+rem %ld/%ld fps %ld/%ld\n", recs[0], recs[1], rounds[0], rounds[1], insRem[0],

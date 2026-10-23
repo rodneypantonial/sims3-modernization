@@ -2345,6 +2345,33 @@ static RpLot* RpFindLot(RpClone* c, u64 key) {
     for (int i = 0; i < c->nLots; i++) if (c->lots[i].key == key) return &c->lots[i];
     return NULL;
 }
+// 0.36.35 (docs/182 §8, live p5c-site-0340): ApplyInsert 0x665C50 (call at 0x665D1E) and ApplyRemove 0x666750 (at 0x666796)
+// ask LotTable_GetIfPresent 0x62FB60 (thiscall P, lot key lo / hi: LotTable_Contains 0x628A90, then GetOrInsert 0x62EAB0 on
+// the hit) for the Q's lot node (Q+0x20 = the planner P, Q+0x18 / +0x1C = the key) and skip the whole record on 0; the node
+// is read at +0xA0 (insert, footprint slot +0x68) and +0xE0 (remove, slot +0x6C) [verified disassembly]. On a clone Q that
+// P is the LIVE planner: gate sites 12 and 0 (RgEnter), the table's window-slot write on every hit and, inside a
+// RecsUnlocked round, a +0x918 wait when a job runs (ulLockTrip 4 per run, copy mismatches 7 / 30). Both call sites go to
+// RpGetIfPresent: outside a round the game's call on the caller's P, unchanged; inside one the same game body on the
+// clone's P copy (c->p: its own bucket array c->lotBk of the clone's lot node copies, RpTableLink / RpTableUnlink, the
+// table the P4 clone runs already plan on), so the answer is the clone's node and nothing live is read or written (the
+// active-lot id pair Contains reads through 0xC88FD0 excepted: the sim writes it at a lot switch only; a torn read skips
+// the record and forces the lot). A miss on the clone table (the lot left since the cut) forces the lot and lets the
+// game's body skip the record, as the locked path's no-copy branch does. RgEnter passes sites 0 / 12 through under t_rpUl.
+typedef u8*(__fastcall* RpGetIfPresentFn)(const u8* p, void*, DWORD lo, DWORD hi);  // 0x62FB60, ret 8
+static RpGetIfPresentFn g_rpGetIfPresent = (RpGetIfPresentFn)(uintptr_t)0x0062FB60;
+static LONG g_rpUlLotMiss;  // misses on the clone table inside a round (log + force; no counter slot reserved)
+static u8* __fastcall RpGetIfPresent(const u8* p, void* edx, DWORD lo, DWORD hi) {
+    RpClone* c = t_rpUl ? g_rpClone : NULL;
+    if (!c) return g_rpGetIfPresent(p, edx, lo, hi);
+    u8* r = g_rpGetIfPresent(c->p, edx, lo, hi);
+    if (!r) {
+        if (InterlockedIncrement(&g_rpUlLotMiss) <= 8)
+            Log("snap replay: lot 0x%08lX%08lX not in the clone's lot table inside a RecsUnlocked round: record skipped, lot forced", hi, lo);
+        RpForceLot(((u64)hi << 32) | lo);
+    }
+    return r;
+}
+static const CallSite kRpGetIfPresentSites[2] = {{0x00665D1E, 0x0062FB60, (void*)RpGetIfPresent}, {0x00666796, 0x0062FB60, (void*)RpGetIfPresent}};
 // 0.35.21 (docs/94 §22.24.2): the lots of a clone footprint, for a W6b (Footprint_EnsureAllPolygons, ecx = the footprint) in a
 // clone run, which made every release rebase all lots (BP 0303: 2 force-all batches, ~180 ms each). The clone map's nodes with
 // the footprint's key whose FME holds it name its Qs (lot id Q+0x18/+0x1C). Worker, g_rpUse held (the clone is stable).
@@ -3595,6 +3622,11 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpLazyKeep = GetPrivateProfileIntW(L"RouteSnap", L"LazyKeep", 0, ini) != 0;
     g_rpInsFreeInPlace = GetPrivateProfileIntW(L"RouteSnap", L"InsFreeInPlace", 0, ini) != 0;
     g_rpRecsUnlocked = GetPrivateProfileIntW(L"RouteSnap", L"RecsUnlocked", 0, ini) != 0;
+    // docs/182 §8: the apply's lot-table ask answered from the clone's table inside a round (both call sites, else off)
+    if (g_rpRecsUnlocked && !PatchCalls("replay lot table on the clone (RecsUnlocked)", kRpGetIfPresentSites, 2)) {
+        Log("SKIP route snapshot RecsUnlocked: the lot-table call sites are not as expected (another hook?)");
+        g_rpRecsUnlocked = 0;
+    }
     k.ulMode = g_rpRecsUnlocked;
     g_rpInsCheck = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"InsCheck", 1, ini), 0, 2);
     g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);

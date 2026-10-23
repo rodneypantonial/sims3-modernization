@@ -608,8 +608,9 @@ const CFGS: Cfg[] = [
   { name: 'rpu-base', ops: [...BASE, 'cut'], K: 3, main: true, rp: true, rpu: true, expect: 'clean', why: 'unlocked rounds beside jobs, steering, gates, a main acquirer and the sim cut (pool set by try)' },
   { name: 'rpu-p5c', ops: ['start', 'collect', 'steer', 'writer', 'cut'], K: 3, p5b: true, p5c: true, door: true, rp: true, rpu: true, expect: 'clean', why: 'P5b / P5c windows: rounds run during lent windows; never inside a clone run (g_rpUse)' },
   { name: 'rpu-tu', ops: ['start', 'collect', 'steer', 'cut'], K: 3, tu: true, rp: true, rpu: true, expect: 'clean', why: 'TailUnlock lends while rounds run' },
-  // live 2026-10-23 (p5c-recs-0339, docs/182 §7): the trip happens, 4 per run, from a route gate (RgEnter) inside the round;
-  // clean here = no deadlock, not that the gated site may run on the clone unlocked (that is the per-site decision in docs/182 §7)
+  // live 2026-10-23 (p5c-recs-0339, docs/182 §8): the trip happened, 4 per run, from gate sites 12 / 0 (the apply's lot-table ask
+  // on the live planner) inside the round; since the ask goes to the clone's own table (RpGetIfPresent) and RgEnter passes those
+  // sites through under t_rpUl, the trip is gone by design; this config keeps the proof that it never deadlocked (ulLockTrip = 0 expected)
   { name: 'rpu-trip-p5c', ops: ['start', 'collect', 'steer', 'cut'], K: 3, p5b: true, p5c: true, rp: true, rpu: true, rpuTrip: true, expect: 'clean', why: 'a +0x918 acquire inside a round (holding g_rpUse + pool set): PcAcquire refuses by deadline (mat), the cut defers; no deadlock' },
   { name: 'mut-rpu-nouse', ops: ['start', 'collect'], K: 2, p5b: true, rp: true, rpu: true, mutRpuNoUse: true, expect: 'clone run', why: 'MUTATION: an unlocked round without g_rpUse and the pool set writes the clone under a clone run' },
   // mutations: the checks must bite
