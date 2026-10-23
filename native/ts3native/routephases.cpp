@@ -30,6 +30,11 @@
 enum { RJP_PLAN, RJP_CELL, RJP_POST, RJP_INSERT, RJP_WORLD, RJP_LOTLEG, RJP_PORTAL, RJP_CAND, RJP_LOTGRAPH, RJP_PENDING, RJP_WATER,
        RJP_ALLOC, RJP_LOCK, RJP_HOST, RJP_OTHER, RJP_N };
 static_assert(RJP_N == 15, "rjpN/rjpUs/rjpMaxUs are [15] (counters v87)");
+// docs/177 §5 probe P-G ([RouteJobPhases] GoalSplit=1, counters v102 pg*): four more phases of the worker's job, outside v87's
+// rows (pgN/pgUs/pgMaxUs by phase - RJP_GGEN). Their self time used to be RJP_OTHER ("rest of job"); with GoalSplit on,
+// rest = RJP_OTHER + these four. Not timed in sim sync plan sessions (docs/164 rows stay as they were).
+enum { RJP_GGEN = RJP_N, RJP_GSTEP, RJP_GEDIT, RJP_GVAL, RJP_NALL };
+static void GgVal(DWORD ret, u8 al);  // goalgen.cpp: D1 shadow, the validation answers of both rings
 static void CmCell(LONGLONG incl);  // cellmemo.cpp ([CellMemoProbe], docs/150 §12): a closed cell A* frame
 static void CmJob(bool begin);      // cellmemo.cpp: job start / end
 // syncphases.cpp ([RouteJobPhases] SyncPlans=1, docs/164, counters v97): the same stubs on sim-thread sync plans
@@ -42,7 +47,7 @@ static LONG SypLoopOf(DWORD ret, const DWORD* slot);
 
 struct RjpSite { DWORD at; u8 len; u8 pro[10]; u8 phase; const char* name; };
 enum { RJS_PLAN, RJS_CELL, RJS_POST, RJS_INSERT, RJS_WORLD, RJS_LOTLEG, RJS_PORTAL, RJS_CAND, RJS_LOTSEARCH, RJS_LOTGRAPH, RJS_PENDING,
-       RJS_WATER, RJS_ALLOC, RJS_FREE, RJS_LOCK, RJS_N };
+       RJS_WATER, RJS_ALLOC, RJS_FREE, RJS_LOCK, RJS_V87, RJS_GGEN = RJS_V87, RJS_GSTEP, RJS_GEDIT, RJS_GVAL, RJS_N };
 static const RjpSite kRjpSites[RJS_N] = {
     {0x0082C6E0, 6, {0x81, 0xEC, 0xD8, 0x00, 0x00, 0x00}, RJP_PLAN, "Route_PlanLocked"},
     {0x0061E500, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RJP_CELL, "QuadTreeCellAStar"},
@@ -59,6 +64,11 @@ static const RjpSite kRjpSites[RJS_N] = {
     {0x004E3F90, 8, {0x8B, 0x44, 0x24, 0x0C, 0x8B, 0x4C, 0x24, 0x04}, RJP_ALLOC, "EA_AllocTagged"},
     {0x004E3F70, 6, {0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0}, RJP_ALLOC, "EA_Free"},
     {0x004E16F0, 5, {0x53, 0x55, 0x56, 0x8B, 0xF1}, RJP_LOCK, "Lock_Acquire"},
+    // P-G (v102): push ebp; mov ebp,esp; and esp,-16 (no branch into the 6 bytes, linear sweep of .text)
+    {0x00751FF0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RJP_GGEN, "Route_GenerateDestinationCandidates"},
+    {0x0075C2D0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RJP_GSTEP, "goal step"},
+    {0x0085FF30, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RJP_GEDIT, "RouteFollow_EditPathForRoute"},
+    {0x00759B20, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, RJP_GVAL, "GoalPoint_Validate"},
 };
 
 static void* g_rjpJmp[RJS_N];       // where each stub goes on: our trampoline, or the owner's trampoline we took the place of
@@ -68,7 +78,8 @@ static volatile LONG g_rjpAny[RJS_N];  // docs/164: 1 = every thread enters RjpE
 
 struct RjpFrame { DWORD* slot; DWORD ret, parent, arg; int phase, site; LONGLONG t0, child; };
 // child = time of the job's outermost frames; rem = sub-us ticks per phase not yet counted; rem100 = the same for v92's 100 ns rows
-struct RjpThread { int n, kind; LONG allocs; LONGLONG child, rem[RJP_N], rem100; RjpFrame f[48]; };
+// pgUs / pgVal: this job's P-G self time (us) by phase and its validations (v102)
+struct RjpThread { int n, kind; LONG allocs; LONGLONG child, rem[RJP_NALL], rem100; LONG pgUs[4], pgVal; RjpFrame f[48]; };
 static __declspec(thread) RjpThread t_rjp;
 
 static void __cdecl RjpLeaveThunk();
@@ -116,7 +127,14 @@ static void RjpClose(RjpThread& t, const RjpFrame& f, LONGLONG now) {
     const LONG self = RjpUs(selfTicks);
     t.rem[f.phase] = selfTicks - (LONGLONG)self * g_qpf.QuadPart / 1000000;
     if (t.kind == RJP_KSYNC) SypFrame(f, self, incl);  // docs/164: per-plan sums; the v87/v92 rows and the cell memo stay the worker's
-    else {
+    else if (f.phase >= RJP_N) {  // P-G (v102)
+        const int p = f.phase - RJP_N;
+        InterlockedIncrement(&k.pgN[p]);
+        InterlockedExchangeAdd(&k.pgUs[p], self);
+        Max(&k.pgMaxUs[p], self);
+        t.pgUs[p] += self;
+        if (f.phase == RJP_GVAL) t.pgVal++;
+    } else {
         if (f.phase == RJP_ALLOC) RaRecord(t, f, incl - f.child);
         InterlockedIncrement(&k.rjpN[t.kind][f.phase]);
         InterlockedExchangeAdd(&k.rjpUs[t.kind][f.phase], self);
@@ -154,6 +172,7 @@ static bool RjpPush(int phase, DWORD* slot, bool swap) {
 // leave thunk sees at = slot + N. The old top-down `slot < at` walk took our own frame for unwound and popped the parent's,
 // returning into the parent's caller with the wrong esp: TS3W.exe vanished ~10 s into every phases job (docs/150 §7 fix,
 // docs/67, ledger §NEW-T). An outer frame's slot is above at: the callee's N argument bytes lie below it.
+static __declspec(thread) int t_rjpClosedSite;  // site of the frame RjpPop just closed (RjpLeave: D1 shadow answers)
 static DWORD RjpPop(DWORD* at) {
     RjpThread& t = t_rjp;
     const LONGLONG now = RjpNow();
@@ -164,10 +183,12 @@ static DWORD RjpPop(DWORD* at) {
     const RjpFrame f = t.f[i];
     t.n = i;
     RjpClose(t, f, now);
+    t_rjpClosedSite = f.site;
     return f.ret;
 }
 
 static void __cdecl RjpEnter(int site, DWORD* slot) {
+    if (site >= RJS_V87 && (t_rjp.kind == RJP_KSYNC || GetCurrentThreadId() != g_rjpTid)) return;  // P-G: worker jobs only
     if (g_rjpAny[site] && !SypEnter(site, slot)) return;  // docs/164: a thread outside a job or session (not the sim's plan)
     if (!RjpPush(kRjpSites[site].phase, slot, true)) return;
     RjpFrame& f = t_rjp.f[t_rjp.n - 1];
@@ -176,7 +197,9 @@ static void __cdecl RjpEnter(int site, DWORD* slot) {
 }
 // eax = the leaving function's return value (docs/164: Route_PlanLocked's result in AL)
 static DWORD __cdecl RjpLeave(DWORD* at, DWORD eax) {
+    t_rjpClosedSite = -1;
     const DWORD r = RjpPop(at);
+    if (t_rjpClosedSite == RJS_GVAL) GgVal(r, (u8)eax);  // r = the validation's return address (its caller)
     if (t_rjp.kind == RJP_KSYNC) SypAfterLeave(eax);
     return r;
 }
@@ -207,9 +230,30 @@ static __declspec(naked) void __cdecl RjpLeaveThunk() {
     __asm push i __asm call RjpEnter __asm add esp, 8 __asm popfd __asm popad __asm jmp pass##i \
     __asm off##i: __asm pop eax __asm pass##i: __asm jmp dword ptr [g_rjpJmp + i * 4] }
 RJP_STUB(0) RJP_STUB(1) RJP_STUB(2) RJP_STUB(3) RJP_STUB(4) RJP_STUB(5) RJP_STUB(6) RJP_STUB(7) RJP_STUB(8) RJP_STUB(9) RJP_STUB(10)
-RJP_STUB(11) RJP_STUB(12) RJP_STUB(13) RJP_STUB(14)
+RJP_STUB(11) RJP_STUB(12) RJP_STUB(13) RJP_STUB(14) RJP_STUB(15) RJP_STUB(16) RJP_STUB(17) RJP_STUB(18)
 static void (*const kRjpStubs[RJS_N])() = {RjpStub0, RjpStub1, RjpStub2, RjpStub3, RjpStub4, RjpStub5, RjpStub6, RjpStub7,
-                                           RjpStub8, RjpStub9, RjpStub10, RjpStub11, RjpStub12, RjpStub13, RjpStub14};
+                                           RjpStub8, RjpStub9, RjpStub10, RjpStub11, RjpStub12, RjpStub13, RjpStub14,
+                                           RjpStub15, RjpStub16, RjpStub17, RjpStub18};
+
+// P-G (v102): validations per job, and a log line for a job whose rest of job (OTHER + the four phases) is >= 50 ms
+static void PgJobEnd(const RjpThread& t, LONG us, LONG other) {
+    Ts3nCounters& k = ts3native_counters;
+    static const LONG kValEdge[5] = {1, 19, 36, 71, 201};
+    int b = 0;
+    while (b < 5 && t.pgVal >= kValEdge[b]) b++;
+    InterlockedIncrement(&k.pgValHist[b]);
+    Max(&k.pgValMax, t.pgVal);
+    const LONG rest = other + t.pgUs[0] + t.pgUs[1] + t.pgUs[2] + t.pgUs[3];
+    if (rest < 50000) return;
+    InterlockedIncrement(&k.pgLongRest);
+    static DWORD minute, lines;  // worker only: 20 lines a minute
+    const DWORD now = GetTickCount();
+    if (now - minute >= 60000) minute = now, lines = 0;
+    if (lines++ >= 20) return;
+    Log("route phases: long rest %ld ms of a %ld ms job (kind %d, route %08lX): other %ld, goal gen %ld, goal step %ld, "
+        "EditPathForRoute %ld, validate %ld ms (%ld validations)", rest / 1000, us / 1000, t.kind, g_async.handle, other / 1000,
+        t.pgUs[0] / 1000, t.pgUs[1] / 1000, t.pgUs[2] / 1000, t.pgUs[3] / 1000, t.pgVal);
+}
 
 // ServeAsync around CallIc: kind 0 own START, 1 own A10, 2 foreign
 static void RjpJobBegin(int kind) {
@@ -221,6 +265,8 @@ static void RjpJobBegin(int kind) {
     CmJob(true);
     t.allocs = 0;
     memset(t.rem, 0, sizeof(t.rem));
+    memset(t.pgUs, 0, sizeof(t.pgUs));
+    t.pgVal = 0;
     InterlockedExchange((volatile LONG*)&g_rjpTid, (LONG)GetCurrentThreadId());
 }
 static void RjpJobEnd(LONG us) {
@@ -242,6 +288,7 @@ static void RjpJobEnd(LONG us) {
     InterlockedIncrement(&k.rjpN[t.kind][RJP_OTHER]);
     InterlockedExchangeAdd(&k.rjpUs[t.kind][RJP_OTHER], other);
     Max(&k.rjpMaxUs[RJP_OTHER], other);
+    if (k.pgReady) PgJobEnd(t, us, other);
 }
 // Proxy (host-call wait): a manual frame, no return slot swapped
 static bool RjpHostBegin(DWORD* frame) { return g_rjpTid && GetCurrentThreadId() == g_rjpTid && RjpPush(RJP_HOST, frame, false); }
@@ -275,6 +322,8 @@ static void** RjpOwner(int i) {
         case RJS_PENDING: return &g_rtTramp[RT_PENDING];
         case RJS_CELL: return &g_pdOrig[0];  // docs/164 §7 [RouteAsync] PlanDeadlineMs entry stubs (plandeadline.cpp)
         case RJS_WATER: return &g_pdOrig[1];
+        case RJS_GSTEP: return g_rgTramp[10] ? &g_rgTramp[10] : NULL;  // [RouteGate] goal step (coarse) entry stub
+        case RJS_GEDIT: return g_avTwTramp[1] ? &g_avTwTramp[1] : NULL;  // [AvoidRO] T-AV wrapper
         default: return NULL;
     }
 }
@@ -287,13 +336,20 @@ static bool ApplyRouteJobPhases(const wchar_t* ini) {
     if (!worker && !sync) { Log("route job phases off (Enabled=0, SyncPlans=0)"); return false; }
     Ts3nCounters& k = ts3native_counters;
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
-    for (int i = 0; i < RJS_N; i++) {
+    for (int i = 0; i < RJS_V87; i++) {
         if (RjpInstallAt(i, kRjpSites[i].at, RjpOwner(i))) k.rjpHooks++;
         else k.rjpSkipped++;
     }
     k.rjpReady = worker && k.rjpHooks ? 1 : 0;  // SyncPlans alone: worker jobs stay untimed (cell memo and HostSplit stay off)
-    Log("%s route job phases: %ld of %d sites timed (%ld skipped), %s", k.rjpSkipped ? "PART" : "OK  ", k.rjpHooks, RJS_N,
+    Log("%s route job phases: %ld of %d sites timed (%ld skipped), %s", k.rjpSkipped ? "PART" : "OK  ", k.rjpHooks, (int)RJS_V87,
         k.rjpSkipped, worker ? (sync ? "worker jobs and sim sync plans" : "worker jobs only") : "sim sync plans only");
+    if (k.rjpReady && GetPrivateProfileIntW(L"RouteJobPhases", L"GoalSplit", 0, ini)) {  // P-G (docs/177 §5, v102)
+        LONG bits = 0;
+        for (int i = RJS_V87; i < RJS_N; i++)
+            if (RjpInstallAt(i, kRjpSites[i].at, RjpOwner(i))) bits |= 1 << (i - RJS_V87);
+        k.pgReady = bits;
+        Log("%s route phases goal split: sites 0x%lX of 0xF timed", bits == 15 ? "OK  " : "PART", bits);
+    }
     if (sync) SypArm();
     return true;
 }

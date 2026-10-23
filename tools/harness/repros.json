@@ -14284,5 +14284,176 @@
         "waitS": 20
       }
     ]
+  },
+  {
+    "id": "ip-goal-ring-loop",
+    "bug": "docs/177: a radius route (max radius <= min) builds and validates its goal ring twice (34 validations + 1 where 18 do, ~0.3-1 ms per radius job or sim plan), and the script ICs GetObstructionAtPoint / GetDestinationObstruction / IsPointObstructedBySim / FindObstaclesForSimAlongRoute / SetAGS / Insert*PathAtIndex write footprint refcounts [fp+4] without a lock after their query, while a job that starts in that gap writes the same counts (use-after-free or leak; rare)",
+    "fix": "ts3native [GoalGen] SameRing (D1: the duplicate ring skipped; native switch goalgen) + [RouteAsync] H2Ic (no job starts while one of those ICs runs on the sim thread; native switch h2ic), flipped together per firing",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. 20 spawned Sims and the household Go Here to the farthest community lot (async jobs, steering, blocked routes that ask the obstruction ICs), then 6 radius plans to the home lot (sim_route_to target home, radius 1 / 2 / 3 twice: PlanToPointRadius, sync plans on the sim thread that go through the radial generator 0x75BE60, inferred) while the crowd walks; back home between firings (fixed). Off arms: ggDup rises, hxCalls rise with no hold; on arms: ggSkipped rises with ggDup, hxCalls and hxHeld rise. 10 firings per arm ABBA.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines (g0wWatchdog 0), hxStale 0, ggArgMismatch 0; on arms: ggSkipped = the on arms' ggDup, hxHeld >= 1 over the run; off arms: ggSkipped flat; the radius plans give the same sim_route_to plan type on both arms",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "goalgen": "$on",
+            "h2ic": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: 20+ Go Here plans (async jobs)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 1
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 1 m"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 2
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 2 m"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 3
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 3 m"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": false,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 15,
+          "note": "fire: crowd walks (obstruction ICs, jobs)",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 5,
+          "maxS": 25
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 1
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 1 m (crowd moved)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 2
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 2 m (crowd moved)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "radius": 3
+          },
+          "waitS": 1,
+          "note": "fire: radius plan 3 m (crowd moved)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10,
+        "minFirings": 10
+      },
+      "maxMinutes": 45
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "goalgen": 0,
+          "h2ic": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
   }
 ]

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.29"
+#define TS3NATIVE_VERSION "0.36.30"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4312 int32 (v101 foreign kinds after v100, version field 101; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4355 int32 (v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1618,8 +1618,35 @@ struct Ts3nCounters {
     LONG afJobUs[3];                  // +0x434C, their worker time (us): plan time moved off the sim thread
     LONG afJobMaxUs;                  // +0x4358, the longest such job (us)
     LONG afActiveTrip;                // +0x435C, tripwire: the route started being followed during the job (expected 0)
+    // v102 (0.36.30, docs/177 §5): probe P-G ([RouteJobPhases] GoalSplit=1, routephases.cpp), design D1 ([GoalGen] SameRing,
+    // goalgen.cpp) and the H2 IC window ([RouteAsync] H2Ic, locowin.cpp). pg* arrays by phase: 0 goal generation 0x751FF0,
+    // 1 goal step 0x75C2D0, 2 EditPathForRoute 0x85FF30, 3 GoalPoint_Validate 0x759B20 (worker jobs only; self time, so with
+    // GoalSplit on v87's RJP_OTHER no longer holds these four: "rest of job" = rjpUs OTHER + pgUs)
+    LONG pgReady;                     // +0x4360, bits of the P-G sites timed (1 goal gen, 2 goal step, 4 EditPathForRoute, 8 validate)
+    LONG pgN[4];                      // +0x4364, frames by phase
+    LONG pgUs[4];                     // +0x4374, self time by phase (us)
+    LONG pgMaxUs[4];                  // +0x4384, longest self time of one frame (us)
+    LONG pgValHist[6];                // +0x4394, validations per job: 0, 1-18, 19-35, 36-70, 71-200, > 200
+    LONG pgValMax;                    // +0x43AC, most validations in one job
+    LONG pgLongRest;                  // +0x43B0, jobs whose rest of job (OTHER + the four phases) was >= 50 ms (logged with the split)
+    volatile LONG ggMode;             // +0x43B4, switch (native_set goalgen / --ab goalgen): 0 off, 1 skip the duplicate ring, 2 shadow
+    LONG ggReady;                     // +0x43B8, 1 = call-site thunk at 0x75C246; 3 = also the ring count byte patch at 0x75C060
+    LONG ggRings;                     // +0x43BC, ring builder calls through the site (any thread)
+    LONG ggDup;                       // +0x43C0, of those, the duplicate ring (count 1, i 1, step 0): what D1 removes
+    LONG ggSkipped;                   // +0x43C4, duplicates skipped (mode 1)
+    LONG ggArgMismatch;               // +0x43C8, shadow: a duplicate whose ecx and 15 arguments differ from its ring 0 (expected 0)
+    LONG ggValCmp;                    // +0x43CC, shadow: duplicate rings whose validation answers were compared (worker, GoalSplit)
+    LONG ggValMismatch;               // +0x43D0, of those, an answer or the count differed (the sim moved something between the rings)
+    LONG ggValDup;                    // +0x43D4, shadow: validations inside duplicate rings (what mode 1 saves; worker, GoalSplit)
+    volatile LONG hxMode;             // +0x43D8, switch (native_set h2ic / --ab h2ic): 1 = no job starts while a listed script IC runs
+    LONG hxReady;                     // +0x43DC, IC binding slots swapped (of 7)
+    LONG hxCalls[7];                  // +0x43E0, sim-thread calls by IC: GetDestinationObstruction, GetObstructionAtPoint, IsPointObstructedBySim, FindObstaclesForSimAlongRoute, SetAGS, InsertRouteSubPathsAtIndex, InsertCustomPathAtIndex
+    LONG hxOffSim;                    // +0x43FC, calls on another thread (passed through, no window)
+    LONG hxHeld;                      // +0x4400, job starts held first while an IC window was open
+    LONG hxRunningAtEntry;            // +0x4404, IC windows opened while a job ran (the IC's first +0x918 acquire waits for it)
+    LONG hxStale;                     // +0x4408, IC frames dropped as unwound (an exception left the IC; window closed at the next entry)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {101,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {102,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2026,6 +2053,7 @@ static volatile LONG g_rgOffSimOpen;
 // g_g0Win = 1 meanwhile in Mode 1 only: the worker starts no queued job (ServeAsync, same Dekker order as g_rgOffSimOpen).
 // Written by the sim thread only; every sim wait that needs a not yet started job clears g_g0Win first (G0wDrop).
 static volatile LONG g_g0wIn, g_g0Win;
+static volatile LONG g_hxOpen;  // locowin.cpp (docs/177 §4): 1 while a script IC holds g_g0Win (H2 IC window), for hxHeld
 enum { G0W_JOBWAIT, G0W_SYNCPLAN };
 static void G0wDrop(int site, const void* ret);  // locowin.cpp
 static void G0wGateWait(DWORD key, LONG us);     // locowin.cpp: gate waits inside the pass
@@ -2305,6 +2333,7 @@ static bool G0wHolds(G0wHold& h) {
         h.held = true;
         QueryPerformanceCounter(&h.t0);
         InterlockedIncrement(&ts3native_counters.g0wJobsHeld);
+        if (g_hxOpen) InterlockedIncrement(&ts3native_counters.hxHeld);
         return true;
     }
     if (UsSince(h.t0) < kG0wMaxHoldUs) return true;
@@ -3462,6 +3491,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "slotro.cpp"
 #include "gate0ro.cpp"
 #include "locowin.cpp"
+#include "goalgen.cpp"  // docs/177 §3: [GoalGen] SameRing (D1)
 #include "p10.cpp"
 #include "a10.cpp"
 #include "simloop.cpp"
@@ -3574,6 +3604,8 @@ static void Run(HMODULE self) {
         InstallSlotRo(ini);
         InstallGate0Ro(ini);  // docs/152 §G1: after SteerRO and AvoidRO (reads their ready state for the log)
         InstallLocoWindow(ini);
+        InstallH2Ic(ini);     // docs/177 §4: the same start hold around the script ICs that write footprint refcounts
+        InstallGoalGen(ini);  // docs/177 §3: D1, the duplicate ring of a radius route
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallRouteToObjRO(ini);  // docs/140 §12: after [SteerRO] (QL, W1-W6) and [SlotEnabledRO] (SH)
         InstallPlacementRO(ini);   // docs/174: S2's writer set, like [RouteToObjRO]
