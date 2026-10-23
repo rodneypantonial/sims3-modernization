@@ -95,13 +95,13 @@ static volatile LONG g_rjpAny[RJS_N];  // docs/164: 1 = every thread enters RjpE
 struct RjpFrame { DWORD* slot; DWORD ret, parent, arg; int phase, site; LONGLONG t0, child; };
 // child = time of the job's outermost frames; rem = sub-us ticks per phase not yet counted; rem100 = the same for v92's 100 ns rows
 // pgUs / pgVal: this job's P-G self time (us) by phase and its validations (v102)
-// jobUs: this job's v87 self time by phase (docs/178 T1 long-job line); gsUs / gsN: P-GS self time and calls inside the open
-// goal step (v103)
+// jobUs: this job's v87 self time by phase (docs/178 T1 long-job line); gsPh / gsPhN: self time (us) and frames by phase of
+// every frame closed inside the open goal step, any depth (0.36.32, docs/178 §6.5: step = its own code + these, exactly)
 struct RjpThread {
     int n, kind;
     LONG allocs;
     LONGLONG child, rem[RJP_NALL], rem100;
-    LONG pgUs[4], pgVal, jobUs[RJP_N], gsUs[8], gsN[8];
+    LONG pgUs[4], pgVal, jobUs[RJP_N], gsPh[RJP_NALL], gsPhN[RJP_NALL];
     RjpFrame f[48];
 };
 static __declspec(thread) RjpThread t_rjp;
@@ -143,34 +143,49 @@ static void RaRecord(RjpThread& t, const RjpFrame& f, LONGLONG selfTicks) {
     InterlockedIncrement(&k.raFull);
 }
 
-// P-GS (v103): a goal step frame closed; >= 50 ms logged (worker only, 20 lines a minute) with the per-site split, the share
-// of the step's own time (self + P-GS) the sites explain, and its QPC window in ms (joins the -hitches.jsonl `t` of a sim wait).
+static const char* const kRjpPhName[RJP_GS0] = {"plan", "cell A*", "post", "insert", "world A*", "lot leg", "portal A*",
+                                                "candidate", "lot graph", "pending", "water", "alloc", "lock", "host", "other",
+                                                "goal gen", "goal step", "EditPathForRoute", "validate"};
+
+// P-GS (v103): a goal step frame closed; >= 50 ms logged (worker only, 20 lines a minute) with the per-site self split, every
+// other timed phase inside the step (self), the step's own code as "unattributed", the sites' share of the whole step and its
+// QPC window in ms (joins the -hitches.jsonl `t` of a sim wait). 0.36.31 printed only the 8 sites' self time and divided it by
+// (sites + step self): nested v87/P-G frames (cell A*, portal A*, validate, ...) were in neither, so a 172 ms step read
+// "self 0 ms ... P-GS 97%" with ~1 ms of sites (docs/178 §6.5).
 // shortcut: a goal step nested in another (not seen) resets the outer one's split; upgrade if gsSteps > goal step frames.
 static void GsStepEnd(RjpThread& t, const RjpFrame& f, LONG self, LONGLONG incl) {
     Ts3nCounters& k = ts3native_counters;
     InterlockedIncrement(&k.gsSteps);
     const LONG inclUs = RjpUs(incl);
     LONG sum = 0;
-    for (int i = 0; i < 8; i++) sum += t.gsUs[i];
+    for (int i = 0; i < 8; i++) sum += t.gsPh[RJP_GS0 + i];
     if (inclUs >= 50000) {
         InterlockedIncrement(&k.gsLong);
         static DWORD minute, lines;
         const DWORD now = GetTickCount();
         if (now - minute >= 60000) minute = now, lines = 0;
         if (lines++ < 20) {
-            char split[400];
+            char split[400], other[600];
             int at = 0;
-            for (int i = 0; i < 8; i++)
-                at += sprintf_s(split + at, sizeof(split) - at, "%s%s %ld.%ld/%ld", i ? ", " : "", kGsShort[i], t.gsUs[i] / 1000,
-                                t.gsUs[i] / 100 % 10, t.gsN[i]);
+            for (int i = 0; i < 8; i++) {
+                const LONG us = t.gsPh[RJP_GS0 + i];
+                at += sprintf_s(split + at, sizeof(split) - at, "%s%s %ld.%ld/%ld", i ? ", " : "", kGsShort[i], us / 1000,
+                                us / 100 % 10, t.gsPhN[RJP_GS0 + i]);
+            }
+            at = 0;
+            other[0] = 0;
+            for (int i = 0; i < RJP_GS0; i++)
+                if (t.gsPhN[i])
+                    at += sprintf_s(other + at, sizeof(other) - at, "%s%s %ld.%ld/%ld", at ? ", " : "", kRjpPhName[i],
+                                    t.gsPh[i] / 1000, t.gsPh[i] / 100 % 10, t.gsPhN[i]);
             const LONGLONG q0 = f.t0 * 1000 / g_qpf.QuadPart, q1 = (f.t0 + incl) * 1000 / g_qpf.QuadPart;
-            Log("route phases: goal step %ld ms (self %ld ms) qpc %lld-%lld ms, job kind %d route %08lX: %s (ms/calls); P-GS %ld%% of "
-                "the step's own time", inclUs / 1000, self / 1000, q0, q1, t.kind, g_async.handle, split,
-                sum + self > 0 ? (LONG)((LONGLONG)sum * 100 / (sum + self)) : 0);
+            Log("route phases: goal step %ld ms qpc %lld-%lld ms, job kind %d route %08lX: P-GS sites %s; other phases inside %s "
+                "(self ms/frames); unattributed %ld ms (the step's own code); P-GS %ld%% of the step", inclUs / 1000, q0, q1, t.kind,
+                g_async.handle, split, at ? other : "none", self / 1000, inclUs > 0 ? (LONG)((LONGLONG)sum * 100 / inclUs) : 0);
         }
     }
-    memset(t.gsUs, 0, sizeof(t.gsUs));
-    memset(t.gsN, 0, sizeof(t.gsN));
+    memset(t.gsPh, 0, sizeof(t.gsPh));
+    memset(t.gsPhN, 0, sizeof(t.gsPhN));
 }
 
 // adds one finished frame: its self time to its phase, its whole time to the frame below (or the job)
@@ -186,8 +201,6 @@ static void RjpClose(RjpThread& t, const RjpFrame& f, LONGLONG now) {
         InterlockedIncrement(&k.gsN[p]);
         InterlockedExchangeAdd(&k.gsUs[p], self);
         Max(&k.gsMaxUs[p], self);
-        t.gsUs[p] += self;
-        t.gsN[p]++;
     } else if (f.phase >= RJP_N) {  // P-G (v102)
         const int p = f.phase - RJP_N;
         InterlockedIncrement(&k.pgN[p]);
@@ -204,6 +217,9 @@ static void RjpClose(RjpThread& t, const RjpFrame& f, LONGLONG now) {
         Max(&k.rjpMaxUs[f.phase], self);
         if (f.phase == RJP_CELL) CmCell(incl);
     }
+    if (k.gsReady && t.kind != RJP_KSYNC)  // P-GS: inside an open goal step (any depth): its per-step split (t.n = ancestors here)
+        for (int i = 0; i < t.n; i++)
+            if (t.f[i].phase == RJP_GSTEP) { t.gsPh[f.phase] += self; t.gsPhN[f.phase]++; break; }
     if (t.n) t.f[t.n - 1].child += incl; else t.child += incl;
 }
 
@@ -335,8 +351,8 @@ static void RjpJobBegin(int kind) {
     memset(t.pgUs, 0, sizeof(t.pgUs));
     t.pgVal = 0;
     memset(t.jobUs, 0, sizeof(t.jobUs));
-    memset(t.gsUs, 0, sizeof(t.gsUs));
-    memset(t.gsN, 0, sizeof(t.gsN));
+    memset(t.gsPh, 0, sizeof(t.gsPh));
+    memset(t.gsPhN, 0, sizeof(t.gsPhN));
     InterlockedExchange((volatile LONG*)&g_rjpTid, (LONG)GetCurrentThreadId());
 }
 
