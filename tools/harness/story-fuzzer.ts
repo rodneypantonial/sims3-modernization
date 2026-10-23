@@ -23,6 +23,7 @@ import { basename, join, resolve } from 'node:path';
 import { checkStep, runStep, type LoopStep } from './repro-loop.ts';
 import { FIXTURE, fromAgent, getCensus, isAny, KINDS, MOON, norm, normalize, needStatus, hasNeed, samplesOf, type Census, type Kind, type Need } from './story-census.ts';
 import { lintContent } from './story-lint.ts'; // cycle is fine: neither file uses the other at load time
+import { runDays, withDays, type DaysConfig } from './story-day.ts';
 
 export const CATEGORIES = ['normal', 'lifestage', 'chaos', 'occult', 'world'];
 export const AGES = ['Baby', 'Toddler', 'Child', 'Teen', 'YoungAdult', 'Adult', 'Elder'];
@@ -31,13 +32,15 @@ const BLOCKED = new Set(['load_save', 'load_world', 'fresh_world', 'quit_game', 
 const TARGET_KINDS: Kind[] = ['object', 'shop', 'rabbithole', 'venue', 'age', 'occult', 'pet', 'skillclass'];
 export const STORIES_DIR = resolve(import.meta.dirname, 'stories');
 
-export type Role = { role: string; age?: string[]; gender?: 'Female' | 'Male'; occult?: string | string[] | null; pick?: 'driven' | 'townie' | 'new' };
+// family: the role's Sim comes from the same household as that (earlier) role's Sim (a parent of the child role)
+export type Role = { role: string; age?: string[]; gender?: 'Female' | 'Male'; occult?: string | string[] | null; pick?: 'driven' | 'townie' | 'new'; family?: string };
 export type TStep = { cmd: string; args?: any; actor?: string; target?: string | { find: Kind; value?: string | string[] }; label?: string; waitS?: number; waitUntil?: any; minS?: number; maxS?: number; optional?: boolean };
-export type Template = { id: string; category: string; weight?: number; actors: Role[]; needs?: Need[]; steps: TStep[]; cooldownMin?: number; maxConcurrent?: number; note?: string };
+// death: the role whose Sim the template may kill; the day planner's death guard leaves that one Sim alone (docs/171 §12)
+export type Template = { id: string; category: string; weight?: number; actors: Role[]; needs?: Need[]; steps: TStep[]; cooldownMin?: number; maxConcurrent?: number; death?: string; note?: string };
 type Bias = { categoryBias?: Record<string, number>; templateBias?: Record<string, number> };
 type Persona = Bias & { id: string; household?: { ages?: string[] } };
 export type Content = { templates: Template[]; personas: Persona[]; categories: Record<string, number>; worlds: Record<string, Bias> };
-export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean };
+export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig };
 
 // ---- seeded randomness (mulberry32); story k gets its own stream
 export function rng(seed: number, k = 0) {
@@ -77,7 +80,9 @@ export function checkTemplates(list: any, where = 'templates'): string[] {
       if (a.pick !== undefined && !PICKS.includes(a.pick)) e(`role ${a.role}: pick must be ${PICKS.join('|')}`);
       if (a.gender !== undefined && a.gender !== 'Female' && a.gender !== 'Male') e(`role ${a.role}: gender must be Female|Male`);
       if (a.pick === 'new' && !a.age?.length) e(`role ${a.role}: pick new needs an age`);
+      if (a.family !== undefined && (!roles.has(a.family) || a.family === a.role)) e(`role ${a.role}: family must name an earlier role`);
     }
+    if (t.death !== undefined && !roles.has(t.death)) e(`death must name a role (the Sim the template may kill)`);
     for (const nd of t.needs ?? []) {
       if (!KINDS.includes(nd?.kind)) e(`need kind ${nd?.kind} not one of ${KINDS.join('|')}`);
       if (nd?.value !== undefined && !(typeof nd.value === 'string' || Array.isArray(nd.value) && nd.value.every((v: any) => typeof v === 'string'))) e(`need ${nd.kind}: value must be a string or a list`);
@@ -135,7 +140,8 @@ export const prefixBias = (bias: Record<string, number> | undefined, id: string)
   return v;
 };
 
-type Sim = { id: string; name: string; age: string; female?: boolean; occult: string[]; species?: string; active: boolean; persona?: Persona; busy?: string; lot?: string };
+// busy = in a story run; blocked = the day planner has the Sim at work, school, asleep or in a pursuit (docs/171 §12)
+type Sim = { id: string; name: string; age: string; female?: boolean; occult: string[]; species?: string; active: boolean; persona?: Persona; busy?: string; blocked?: string; lot?: string; household?: string };
 export type StoryIO = {
   ag: (cmd: string, args?: object, timeoutMs?: number) => Promise<any>;
   sleep: (ms: number) => Promise<unknown>;
@@ -198,7 +204,9 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   // driven Sims: active household + townies, spawned when short
   const occultOf = new Map<string, string[]>((C.raw?.sims ?? []).map((s: any) => [String(s.id), [s.occult ?? []].flat().map(String)]));
   const femaleOf = new Map<string, boolean | undefined>((C.raw?.sims ?? []).map((s: any) => [String(s.id), s.female]));
-  const asSim = (s: any, active: boolean): Sim => ({ id: String(s.id), name: String(s.name), age: String(s.age), female: femaleOf.get(String(s.id)), occult: occultOf.get(String(s.id)) ?? [], species: s.species, active, lot: s.lot });
+  const householdOf = new Map<string, string>((C.raw?.sims ?? []).filter((s: any) => s.household != null).map((s: any) => [String(s.id), String(s.household)]));
+  const activeHousehold = (C.raw?.sims ?? []).find((s: any) => s.active && s.household != null)?.household;
+  const asSim = (s: any, active: boolean): Sim => ({ id: String(s.id), name: String(s.name), age: String(s.age), female: femaleOf.get(String(s.id)), occult: occultOf.get(String(s.id)) ?? [], species: s.species, active, lot: s.lot, household: householdOf.get(String(s.id)) });
   const listSims = async (scope: string) => { const r = await io.ag('list_sims', { scope }); return Array.isArray(r?.result) ? r.result.filter((s: any) => s.in_world && !s.species && !s.ghost) : []; };
   const [lo, hi] = cfg.driven ?? [8, 12], want = R.int(lo, hi);
   const driven: Sim[] = (await listSims('household')).map((s: any) => asSim(s, true));
@@ -218,7 +226,8 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
 
   // Sim targets ({find: age|occult|pet}) of running stories, by Sim id -> story run: a Sim is in one story at a time
   const claimed = new Map<string, string>();
-  const fits = (s: Sim, r: Role) => !s.busy && !claimed.has(s.id) && (!r.age?.length || r.age.includes(s.age)) && (!r.gender || s.female === (r.gender === 'Female')) &&(r.occult == null || [r.occult].flat().some(o => s.occult.some(x => norm(x) === norm(o)))) && (r.pick !== 'townie' || !s.active);
+  const deathOwned = new Map<string, string>(); // Sim id -> the death template run that owns its death (guard off for it)
+  const fits = (s: Sim, r: Role) => !s.busy && !s.blocked && !claimed.has(s.id) && (!r.age?.length || r.age.includes(s.age)) && (!r.gender || s.female === (r.gender === 'Female')) &&(r.occult == null || [r.occult].flat().some(o => s.occult.some(x => norm(x) === norm(o)))) && (r.pick !== 'townie' || !s.active);
   const weightFor = (t: Template, lead: Sim) => (t.weight ?? 1) * (cats[t.category] ?? 1)
     * (lead.persona?.categoryBias?.[t.category] ?? 1) * prefixBias(lead.persona?.templateBias, t.id)
     * (wbias.categoryBias?.[t.category] ?? 1) * prefixBias(wbias.templateBias, t.id);
@@ -257,7 +266,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
         const gender = n.gender ?? r.pick(['Female', 'Male']);
         const m = await step('make_sim', { age, gender, species });
         if (n.kind === 'occult') await step('make_occult', { sim: m.sim, type: v });
-        made = { id: String(m.id), name: String(m.sim), age, female: gender === 'Female', occult: n.kind === 'occult' ? [v] : [], active: !!m.active_household };
+        made = { id: String(m.id), name: String(m.sim), age, female: gender === 'Female', occult: n.kind === 'occult' ? [v] : [], active: !!m.active_household, ...(m.active_household && activeHousehold != null && { household: String(activeHousehold) }) };
       }
       ok = true;
     } catch (x: any) { err = String(x.message); }
@@ -306,8 +315,11 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     if (t.actors.length) take(t.actors[0].role, lead);
     try {
       for (const role of t.actors.slice(1)) {
-        const s = role.pick === 'new' ? null : r.pick(driven.filter(s => fits(s, role)));
+        // family: only Sims of that role's household (a parent picks from the child's household, never a stranger)
+        const fam = role.family ? actors[role.family] : undefined;
+        const s = role.pick === 'new' ? null : r.pick(driven.filter(s => fits(s, role) && (!fam || (fam.household != null && s.household === fam.household))));
         if (s) { take(role.role, s); continue; }
+        if (fam && role.pick !== 'new') throw new Error(`actor ${role.role}: none fits in ${role.family}'s household`);
         if (prepares >= (cfg.maxPrepares ?? 20)) throw new Error(`actor ${role.role}: none fits, prepare budget spent`);
         prepares++;
         const occ = role.occult == null ? null : r.pick([role.occult].flat());
@@ -323,6 +335,8 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
         if (!await prepare(n, r, t)) throw new Error(`need ${n.kind}: prepare failed`);
       }
     } catch (x: any) { skip(t, String(x.message).replace(/: .*/, ''), { run: k, error: x.message }); release(); return; }
+    // the death role's Sim leaves the death guard for the rest of the run (its death may come after the last step)
+    if (t.death && actors[t.death]) deathOwned.set(actors[t.death].id, `${t.id}#${k}`);
     const names = Object.fromEntries(Object.entries(actors).map(([k, s]) => [k, s.name]));
     let failed = false;
     for (const [i, s] of t.steps.entries()) {
@@ -387,11 +401,17 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     }
   };
 
+  // day planner (docs/171 §12): runs beside the scheduler; stories only get Sims in free blocks (s.blocked)
+  let ready = () => {};
+  const firstTick = new Promise<void>(r => { ready = r; });
+  const days = cfg.days ? runDays({ call, sleep: io.sleep, now: io.now, timeUp, log: io.log, print }, { cfg: cfg.days === true ? {} : cfg.days, driven, deathOwned, seed, rng, ctx, ready: () => ready() }) : null;
+  if (days) await Promise.race([firstTick, days]);
+
   // scheduler: a free lead Sim, then a template weighted by its persona, the world and the categories
   const [g0, g1] = cfg.gapS ?? [3, 10];
   while (!timeUp() && started < maxStories) {
     const runningAll = Object.values(running).reduce((a, b) => a + b, 0);
-    const free = driven.filter(s => !s.busy && !claimed.has(s.id));
+    const free = driven.filter(s => !s.busy && !s.blocked && !claimed.has(s.id));
     if (runningAll >= (cfg.parallel ?? 4) || !free.length) { await io.sleep(1000); continue; }
     const lead = R.pick(free)!;
     const ready = eligible.filter(t => (running[t.id] ?? 0) < (t.maxConcurrent ?? 1) && io.now() - (lastEnd[t.id] ?? -Infinity) >= (t.cooldownMin ?? 0) * 60000 && (!t.actors.length || fits(lead, t.actors[0])));
@@ -404,6 +424,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     await io.sleep(R.int(g0, g1) * 1000);
   }
   await Promise.all(tasks);
+  if (days) await days;
   const rows = Object.entries(cov).sort(([a], [b]) => a.localeCompare(b));
   print(`coverage (seed ${seed}, ${started} stories): id runs ok failed skipped`);
   for (const [id, c] of rows) print(`  ${id.padEnd(28)} ${String(c.runs).padStart(3)} ${String(c.ok).padStart(4)} ${String(c.failed).padStart(4)}  ${Object.entries(c.skipped).map(([w, n]) => `${w}${n > 1 ? ` x${n}` : ''}`).join('; ')}${Object.keys(c.labelMiss).length ? `  label never matched: ${Object.entries(c.labelMiss).map(([l, n]) => `"${l}" x${n}`).join(', ')}` : ''}`);
@@ -458,6 +479,9 @@ export const parseConfig = (spec: string): StoryConfig => {
   for (const k of ['from', 'to']) if (c[k] !== undefined && !(typeof c[k] === 'number' && c[k] >= 0)) throw new Error(`story config: ${k} must be seconds >= 0`);
   if (c.from !== undefined && c.to !== undefined && c.from >= c.to) throw new Error('story config: from must be < to');
   if (c.censusOnly !== undefined && typeof c.censusOnly !== 'boolean') throw new Error('story config: censusOnly must be true or false');
+  if (c.days !== undefined && typeof c.days !== 'boolean' && !(c.days && typeof c.days === 'object' && !Array.isArray(c.days)
+    && ['tickS', 'workPursuits', 'freePursuits'].every(k => c.days[k] === undefined || Number(c.days[k]) >= 0) && (c.days.nightSkip === undefined || typeof c.days.nightSkip === 'boolean')))
+    throw new Error('story config: days must be true or {tickS, nightSkip, workPursuits, freePursuits}');
   return c;
 };
 
@@ -544,10 +568,10 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const dir = values.content ? resolve(values.content) : STORIES_DIR;
   // the plan of one seed on the fake game: log lines as plan lines (virtual mm:ss)
   const dry = async (cfg: StoryConfig, content: Content, raw: any, o: { failSave?: boolean; save?: string; envFree?: boolean; quiet?: boolean } = {}) => {
-    const g = fakeGame(raw, o), lines: any[] = [], out: string[] = [];
+    const g0 = fakeGame(raw, o), g = cfg.days ? withDays(g0, fromAgent(raw).sims) as typeof g0 : g0, lines: any[] = [], out: string[] = [];
     const mmss = (t: number) => `${String(Math.floor(t / 60000)).padStart(2, '0')}:${String(Math.floor(t / 1000) % 60).padStart(2, '0')}`;
     const io: StoryIO = { ag: g.ag, sleep: g.sleep, now: g.now, halted: () => false, envFree: o.envFree, census: normalize(raw, 'fixture'),
-      log: l => { lines.push(l); const x: any = l; out.push(`${mmss(x.t)} ${x.kind ?? 'step'} ${x.story ?? ''}${x.run ? ` #${x.run}` : ''}${x.step !== undefined ? ` s${x.step} ${x.cmd} ${x.actor ?? ''} -> ${x.target ?? '-'}${x.label ? ` "${x.label}"` : ''}` : ''}${x.kind === 'prepare' ? ` ${x.need ?? x.what} ${x.value ?? x.count ?? ''}` : ''}${x.kind === 'between' ? `${x.cmd} ${x.lot ?? ''}` : ''}${x.kind === 'scratch' ? `${x.from} -> ${x.save}` : ''}${x.why ? ` (${x.why})` : ''}${x.ok === false ? ` FAIL ${x.error ?? ''}` : ''}`); },
+      log: l => { lines.push(l); const x: any = l; out.push(`${mmss(x.t)} ${x.kind ?? 'step'} ${x.story ?? ''}${x.sim ? `${x.sim} ${x.danger ?? x.type ?? x.block ?? x.skill ?? x.motive ?? ''}` : ''}${x.run ? ` #${x.run}` : ''}${x.step !== undefined ? ` s${x.step} ${x.cmd} ${x.actor ?? ''} -> ${x.target ?? '-'}${x.label ? ` "${x.label}"` : ''}` : ''}${x.kind === 'prepare' ? ` ${x.need ?? x.what} ${x.value ?? x.count ?? ''}` : ''}${x.kind === 'between' ? `${x.cmd} ${x.lot ?? ''}` : ''}${x.kind === 'scratch' ? `${x.from} -> ${x.save}` : ''}${x.why ? ` (${x.why})` : ''}${x.ok === false ? ` FAIL ${x.error ?? ''}` : ''}`); },
       print: l => { if (!o.quiet) out.push(`         ${l}`); } };
     const cov = await g.drive(runStories(io, cfg, content));
     return { cov, lines, out, calls: g.calls, save: g.save() };
@@ -646,6 +670,13 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.throws(() => parseConfig('{"driven":[12,8]}'), /driven/);
     const co = await dry({ seed: 1, censusOnly: true }, content, FIXTURE, { quiet: true });
     assert.ok(co.lines.some(l => l.kind === 'census') && !co.lines.some(l => !l.kind) && co.calls.at(-1)!.cmd === 'save_game', 'census only: scratch copy, census, no stories');
+    // family: a parent role picks from the child role's household only (docs/171 §12)
+    const famT: Template = { id: 'fam-homework', category: 'normal', actors: [{ role: 'kid', age: ['Child', 'Teen'] }, { role: 'parent', age: ['YoungAdult', 'Adult', 'Elder'], family: 'kid' }], steps: [{ cmd: 'interact', actor: 'parent', target: '$actor.kid', label: 'Chat', waitS: 5 }] };
+    const fam = await dry({ seed: 2, stories: 6 }, { ...content, templates: [famT] }, FIXTURE, { quiet: true });
+    const hh = new Map<string, string>(fromAgent(FIXTURE).sims.map((s: any) => [s.name, s.household]));
+    const famSteps = fam.lines.filter(l => !l.kind);
+    assert.ok(famSteps.length && famSteps.every(l => hh.get(l.actor) === hh.get(l.target)), `parent from the child's household: ${famSteps.map(l => `${l.actor}/${l.target}`).join(' ')}`);
+    assert.ok(checkTemplates([{ ...famT, actors: [{ role: 'parent', family: 'kid' }, { role: 'kid' }], death: 'nobody' }]).filter(e => /family must name|death must name/.test(e)).length === 2);
     console.log(`story-fuzzer selftest: PASS (${steps.length} steps in ${runs.size} stories, ${kinds('prepare').length} prepares; repo content: ${repo.content.templates.length} templates)`);
   }
 }

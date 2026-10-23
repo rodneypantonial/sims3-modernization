@@ -17,7 +17,8 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fakeGame, loadContent, runStories, STORIES_DIR, type Content, type Role, type Template, type TStep } from './story-fuzzer.ts';
-import { FIXTURE, KIND_NAMES, MOON, norm, normalize } from './story-census.ts';
+import { FIXTURE, fromAgent, KIND_NAMES, MOON, norm, normalize } from './story-census.ts';
+import { lintDays, withDays } from './story-day.ts';
 
 const ALL = ['Baby', 'Toddler', 'Child', 'Teen', 'YoungAdult', 'Adult', 'Elder'];
 const C_UP = ALL.slice(2), T_UP = ALL.slice(3), YA_UP = ALL.slice(4), BREED = ['YoungAdult', 'Adult'];
@@ -127,6 +128,14 @@ export function lintTemplate(t: Template): string[] {
     if (s.cmd === 'career' && s.args?.action === 'join') ageRule(actor, T_UP, `${where}: jobs start at Teen`);
   }
   if (!core) at('every action step is optional or scene setup: a run whose actions all fail still counts as this story (silent stand-in)');
+  // death (docs/171 §12): a step that kills must name its victim in `death`, else the day planner's guard fights the story
+  for (const [i, s] of t.steps.entries()) {
+    const victim = s.cmd === 'kill_sim' || (s.cmd === 'age_up' && s.args?.confirm_elder_death) ? roleOf(s.args?.sim) ?? s.actor : undefined;
+    if ((s.cmd === 'kill_sim' || (s.cmd === 'age_up' && s.args?.confirm_elder_death)) && t.death !== victim) at(`step ${i} ${s.cmd}: kills ${victim ?? 'a Sim'} but the template's death is ${t.death ?? 'unset'} (set "death": "${victim ?? '<role>'}")`);
+  }
+  // family: a parent role next to a child role comes from the child's household
+  const young = t.actors.filter(a => a.age?.length && a.age.every(x => ['Baby', 'Toddler', 'Child', 'Teen'].includes(x)));
+  for (const a of t.actors) if (/^parent/i.test(a.role) && young.length && !a.family) at(`role ${a.role}: a parent of ${young.map(y => y.role).join('/')} needs "family": "${young[0].role}" (else any adult in town)`);
   return f;
 }
 
@@ -177,6 +186,10 @@ async function dryLines(content: Content, seed: number, minutes = 30) {
 export async function lintDry(content: Content, seeds: number[]) {
   const f: string[] = [];
   for (const s of seeds) { const { lines, names } = await dryLines(content, s); f.push(...lintRun(lines, names).map(x => `seed ${s}: ${x}`)); }
+  // one day-planner run (docs/171 §12): rescues per Sim-day and stories started on Sims at work, school or asleep
+  const g = withDays(fakeGame(FIXTURE), fromAgent(FIXTURE).sims) as ReturnType<typeof fakeGame>, lines: any[] = [];
+  await g.drive(runStories({ ag: g.ag, sleep: g.sleep, now: g.now, halted: () => false, census: normalize(FIXTURE, 'fixture'), log: l => lines.push(l) }, { seed: seeds[0] ?? 1, minutes: 25, days: true }, content));
+  f.push(...lintDays(lines).map(x => `days seed ${seeds[0] ?? 1}: ${x}`));
   return f;
 }
 
@@ -199,6 +212,11 @@ async function selfCheck() {
   has(T('no-census', [{ role: 'a', age: ['Adult'] }], [{ cmd: 'zombies' }], [{ kind: 'object', value: 'jukebox', prepare: true }]), /never counts it \(every run buys another\)/);
   has(T('all-opt', [{ role: 'a', age: ['Adult'] }], [{ cmd: 'household_funds', args: { add: 1 } }, { cmd: 'cheat', args: { command: 'x' }, optional: true }]), /silent stand-in/);
   assert.deepEqual(lintTemplate(T('fine', [{ role: 'm', age: BREED, gender: 'Female' }, { role: 'd', age: YA_UP, gender: 'Male' }], [{ cmd: 'pregnancy_advance', args: { sim: '$actor.m', partner: '$actor.d', to: 'pregnant' } }, { cmd: 'pregnancy_advance', args: { sim: '$actor.m', to: 'birth' } }])), []);
+  // death and family (docs/171 §12)
+  has(T('kill-noowner', [{ role: 'v', age: ['Adult'] }], [{ cmd: 'kill_sim', args: { sim: '$actor.v', death: 'Burn' } }]), /kills v but the template's death is unset/);
+  has(T('old-noowner', [{ role: 'e', age: ['Elder'] }], [{ cmd: 'age_up', args: { sim: '$actor.e', confirm_elder_death: true } }]), /set "death": "e"/);
+  assert.deepEqual(lintTemplate({ ...T('kill-ok', [{ role: 'v', age: ['Adult'] }], [{ cmd: 'kill_sim', args: { sim: '$actor.v', death: 'Burn' } }]), death: 'v' }), []);
+  has(T('stranger-parent', [{ role: 'kid', age: ['Child'] }, { role: 'parent', age: ['Adult'] }], [{ cmd: 'interact', actor: 'parent', target: '$actor.kid', label: 'Help with Homework' }]), /needs "family": "kid"/);
   // personas and world biases
   const pc = lintContent({ templates: [T('skill-chess', [{ role: 'a', age: ['Adult'] }], [{ cmd: 'zombies' }])], categories: {}, worlds: { x: { templateBias: { 'social-party': 2 } } },
     personas: [{ id: 'kid', household: { ages: ['Child', 'Kid'] } as any, categoryBias: { party: 2 }, templateBias: { 'skill-chess': 2 } }] });

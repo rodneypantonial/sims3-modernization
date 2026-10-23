@@ -20,6 +20,7 @@ import { load, syncPlans, type Run } from './freeze-report.ts';
 import { baseWins, cause, exclusion, holderText, STEP_POST_MS, type RunCtx } from './worst-hitches.ts';
 import { keyName } from './hitch-attr-report.ts';
 import { parseSyncLines } from './route-phases-report.ts';
+import { DAY_TYPES, dayFails, lintDays } from './story-day.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile');
@@ -142,11 +143,28 @@ export function coverage(lines: Line[]) {
   return L.join('\n');
 }
 
+// day planner section (docs/171 §12): pursuits done vs backlog per day type, attendance, rescues per Sim (flagged when the
+// lint calls the schedule unbelievable), deaths; empty when the run had no day planner
+export function daysReport(lines: Line[]) {
+  const s = lines.filter(x => x.kind === 'days').at(-1);
+  if (!s) return '';
+  const L = ['### Day plan', '', `${s.simDays} sim days (${s.simHours} sim h), deaths ${s.deaths?.unscripted ?? 0} unscripted / ${s.deaths?.scripted ?? 0} scripted. Pass rule: ${dayFails(lines).join('; ') || 'pass'}.`, '',
+    '| day type | Sim-days | pursuits planned | done | done per Sim-day | carried | backlog at day end |', '|---|---|---|---|---|---|---|'];
+  for (const t of DAY_TYPES) { const b = s.byType?.[t]; if (b?.simDays) L.push(`| ${t} | ${b.simDays} | ${b.planned} | ${b.done} | ${(b.done / b.simDays).toFixed(2)} | ${b.carried} | ${b.backlog} |`); }
+  L.push('', '| Sim | work/school days due | attended | rescues | flag |', '|---|---|---|---|---|');
+  const names = new Set([...Object.keys(s.attendance ?? {}), ...Object.keys(s.rescues ?? {})]), flags = lintDays(lines);
+  for (const n of [...names].sort()) { const a = s.attendance?.[n]; L.push(`| ${n} | ${a?.due?.join(', ') ?? '-'} | ${a?.attended?.join(', ') ?? '-'} | ${s.rescues?.[n] ?? 0} | ${flags.filter(f => f.startsWith(`${n}:`)).length ? 'unbelievable schedule' : ''} |`); }
+  const g = lines.filter(x => x.kind === 'guard'), d = lines.filter(x => x.kind === 'death');
+  if (g.length) L.push('', 'Rescues: ' + g.map(x => `${x.sim} ${x.danger} day ${x.day} ${Math.round(x.hour * 10) / 10} h${x.ok ? '' : ' (FAILED)'}`).join('; '));
+  if (d.length) L.push('', 'Deaths: ' + d.map(x => `${x.sim} (${x.how}, ${x.scripted ? `scripted by ${x.story}` : 'UNSCRIPTED'}) day ${x.day}`).join('; '));
+  return L.join('\n');
+}
+
 export function report(tag: string, r: Run, lines: Line[], base: Base = DOCS161, baseLabel = 'the docs/161 §3 baseline cause list', topN = 10) {
-  const j = joinRun(r, lines), b = byStory(j.events), census = lines.find(x => x.kind === 'census');
+  const j = joinRun(r, lines), b = byStory(j.events), census = lines.find(x => x.kind === 'census'), dr = daysReport(lines);
   const L = [`## ${tag}: hitches by story (docs/171 §9)`, ''];
   if (r.ctx?.invalid) L.push(`**RUN INVALID: ${r.ctx.invalid}** (read only, not a timing result)`, '');
-  if (Number.isNaN(j.off)) return [...L, 'No frames.csv: no epoch-QPC offset, story join skipped.', '', '### Coverage', '', coverage(lines)].join('\n');
+  if (Number.isNaN(j.off)) return [...L, 'No frames.csv: no epoch-QPC offset, story join skipped.', '', '### Coverage', '', coverage(lines), ...(dr ? ['', dr] : [])].join('\n');
   L.push(`Story log: ${j.steps.length} steps, seed ${[...new Set(j.steps.map(s => s.seed))].join(', ') || '-'}, world ${census?.world ?? j.steps[0]?.world ?? '-'}, save ${j.steps[0]?.save ?? '-'}. ` +
     `Kept ${j.events.length} events >= ${MIN_MS} ms (${j.events.filter(e => e.steps.length).length} in story step windows: call + ${STEP_POST_MS / 1000} s); dropped ${[...j.dropped].map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`, '');
   L.push('### By story template', '', b.byTemplate, '', '### By story step', '', b.byStep, '', `### ${newCauses(j.events, base, baseLabel)}`, '');
@@ -154,6 +172,7 @@ export function report(tag: string, r: Run, lines: Line[], base: Base = DOCS161,
   for (const e of [...j.events].sort((p, q) => q.ms - p.ms).slice(0, topN))
     L.push(`| ${Math.round(e.s)} | ${e.kind} | ${Math.round(e.ms)} | ${e.steps.map(s => `${s.story}#${s.run} ${s.step} ${s.cmd} ${s.actor ?? ''} -> ${fmt(s.target)} @ ${fmt(s.lot)}`).join('; ') || NAT} | ${e.f.cls} / ${e.f.lead}${e.f.wait ? `, wait ${e.f.wait}` : ''}${e.f.holder ? `, ${e.f.holder}` : ''}${e.f.svc ? `, ${e.f.svc}` : ''} | ${e.tasks} | ${e.plan}${e.f.phase ? ` (${e.f.phase})` : ''} |`);
   L.push('', '### Coverage', '', coverage(lines));
+  if (dr) L.push('', dr);
   return L.join('\n');
 }
 const fmt = (x: unknown) => x === undefined || x === null ? '-' : typeof x === 'string' || typeof x === 'number' ? String(x) : JSON.stringify(x);
@@ -271,6 +290,13 @@ function selfCheck() {
   assert.deepEqual(smokeFails(run, []), ['no story log (<tag>-story.jsonl missing or empty)']);
   assert.deepEqual(smokeFails(null, lines.filter(l => l.kind)), ['no story step ran', 'no profile files: story-report join not run']);
   assert.deepEqual(smokeFails(run, lines.map(l => l.kind ? l : { ...l, ok: false })), ['none of 3 story steps ok']);
+  // day planner section (docs/171 §12)
+  assert.equal(daysReport(lines), '');
+  const dl = [...lines, ...Array.from({ length: 7 }, () => ({ kind: 'guard', sim: 'Ann', danger: 'starve', day: 1, hour: 12, ok: true })), { kind: 'death', sim: 'Bob', how: 'dying', scripted: false, day: 2 },
+    { kind: 'days', simDays: 2, simHours: 40, deaths: { scripted: 0, unscripted: 1 }, attendance: { Ann: { due: [1], attended: [1] } }, rescues: { Ann: 7 }, byType: { workday: { simDays: 2, planned: 2, done: 1, carried: 1, backlog: 6 }, weekend: { simDays: 1, planned: 3, done: 3, carried: 0, backlog: 4 } } }];
+  const dr = daysReport(dl);
+  assert.match(dr, /\| workday \| 2 \| 2 \| 1 \| 0\.50 \| 1 \| 6 \|/); assert.match(dr, /\| Ann \| 1 \| 1 \| 7 \| unbelievable schedule \|/);
+  assert.match(dr, /1 unscripted death/); assert.match(dr, /Bob \(dying, UNSCRIPTED\)/); assert.match(report('fx-story', run, dl), /### Day plan/);
   console.log('story-report self-check ok');
 }
 

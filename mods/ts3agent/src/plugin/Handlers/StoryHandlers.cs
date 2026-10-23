@@ -5,12 +5,21 @@ using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.DreamsAndPromises;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Objects;
+using Sims3.Gameplay.Pools;
+using Sims3.Gameplay.Skills;
 using Sims3.Gameplay.StoryProgression;
+using Sims3.Gameplay.Utilities;
 using Sims3.UI.Hud;
 using Sims3.SimIFace;
+using GF = Sims3.Gameplay.Gameflow;
 
 namespace Ts3Agent
 {
@@ -25,6 +34,12 @@ namespace Ts3Agent
             Dispatcher.Register("pregnancy_advance", PregnancyAdvance);
             Dispatcher.Register("set_aging", SetAging);
             Dispatcher.Register("world_census", WorldCensus);
+            // day planner (docs/171 §12)
+            Dispatcher.Register("story_day_state", StoryDayState);
+            Dispatcher.Register("go_to_work", GoToWork);
+            Dispatcher.Register("sim_fix_need", SimFixNeed);
+            Dispatcher.Register("sim_pursue", SimPursue);
+            Dispatcher.Register("death_rescue", DeathRescue);
         }
 
         // make_occult {sim, type, death?}: type = an OccultTypes name (Vampire, Werewolf, Fairy, Witch, Genie, Mummy, Mermaid,
@@ -336,6 +351,287 @@ namespace Ts3Agent
                 households.Add(o);
             }
             r["households"] = households;
+            return r;
+        }
+
+        // ------------------------------------------------------------ day planner (docs/171 §12)
+
+        static List<Sim> SimsArg(Args a)
+        {
+            List<string> names = new List<string>();
+            if (a.Raw("sims") is string) names.AddRange(a.Str("sims").Split('|'));
+            else if (a.Has("sims")) foreach (object o in a.List("sims")) names.Add(Convert.ToString(o));
+            else names.Add(a.Str("sim"));
+            List<Sim> sims = new List<Sim>();
+            foreach (string n in names)
+            {
+                if (n.Trim().Length == 0) continue;
+                try { sims.Add(Util.FindSim(new Args(new Dictionary<string, object> { { "sim", n.Trim() } }), "sim")); }
+                catch (McpException) { }  // not instantiated (at work in a rabbit hole is still instantiated) or gone
+            }
+            return sims;
+        }
+
+        // the game's own skill for a wish or lifetime wish: a skill whose display name is in the wish text (Skill.Name, the
+        // localized name the wish text uses) [inferred: wish texts name the skill, e.g. "Reach Level 5 in Cooking"]
+        static string SkillOfText(string text, IEnumerable<Skill> skills)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            string best = null; int len = 0;
+            foreach (Skill k in skills)
+                if (k != null && !string.IsNullOrEmpty(k.Name) && k.Name.Length > len && text.IndexOf(k.Name, StringComparison.OrdinalIgnoreCase) >= 0) { best = k.Guid.ToString(); len = k.Name.Length; }
+            return best;
+        }
+
+        static Dictionary<string, object> JobState(Sim s, Career c, bool school)
+        {
+            Dictionary<string, object> d = Util.Obj();
+            d["name"] = c.CareerName;
+            d["school"] = school;
+            d["start"] = Util.Round(c.StartTime);
+            d["finish"] = Util.Round(c.FinishTime);
+            d["days"] = c.DaysOfWeekToWork.ToString();
+            d["work_day"] = c.IsWorkDay;                          // Occupation.IsWorkDay (IsTimeDuringWorkDay(now))
+            d["day_off"] = c.IsDayOff;                            // HasVacationOrLeave or not a work day
+            d["leave"] = c.HasVacationOrLeave;
+            d["should_be_at_work"] = c.ShouldBeAtWork();          // what the game's own work alarm and the HUD use
+            d["at_work"] = c.IsAtWork;                            // on the job lot, mIsAtWork, or on the way (IsSimGoingToWork)
+            d["in_rabbit_hole"] = s.SimInRabbitHolePosture;
+            d["hours_until_work"] = Util.Round(c.HoursUntilWork);
+            d["carpool"] = c.CarpoolTime;
+            d["carpool_enabled"] = c.CarpoolEnabled;
+            return d;
+        }
+
+        // story_day_state {sims: [names] | "a|b", sim?}: one read per planner tick for every driven Sim: sim clock
+        // (SimClock), GameUtils.IsOnVacation, per Sim the career and school schedule (CareerManager.OccupationAsCareer /
+        // School: StartTime, FinishTime, DaysOfWeekToWork, IsWorkDay, IsDayOff, ShouldBeAtWork, IsAtWork, CarpoolTime),
+        // RetiredCareer, motives (Motives.GetValue), skills (SkillManager.List), lifetime wish and promised wishes
+        // (DreamsAndPromisesManager.LifetimeWishNode / GetPromisedNodes) with the skill each names, and the facts the death
+        // guard (story-day.ts guardDecide) judges: swimming (SwimmingInPool posture), the lethal buffs (OnFire, Drowning,
+        // Fatigued, SingedElectricity, Starving), Unlucky, the current interaction, aging (AgingManager.Enabled,
+        // SimDescription.AgingEnabled, AgingManager.NumDaysBeforeAging), dying (Urnstone.KillSim queued) and dead. Reads only.
+        static object StoryDayState(Args a)
+        {
+            RequireLive();
+            Dictionary<string, object> r = Util.Obj();
+            r["day"] = SimClock.CurrentDayOfWeek.ToString();
+            r["hour"] = Util.Round(SimClock.HoursPassedOfDay);
+            r["day_number"] = SimClock.ElapsedCalendarDays() + 1;
+            r["vacation"] = GameUtils.IsOnVacation();
+            r["speed"] = GF.CurrentGameSpeed.ToString();
+            AgingManager am = AgingManager.Singleton;
+            bool agingOn = am != null && am.Enabled;
+            r["aging"] = agingOn;
+            List<Skill> skills = new List<Skill>(SkillManager.SkillDictionary);
+            List<object> list = new List<object>();
+            foreach (Sim s in SimsArg(a))
+            {
+                SimDescription sd = s.SimDescription;
+                Dictionary<string, object> d = Util.Obj();
+                d["sim"] = sd.FullName; d["id"] = Util.Id(sd.SimDescriptionId); d["age"] = sd.Age.ToString();
+                CareerManager cm = sd.CareerManager;
+                if (cm != null)
+                {
+                    if (cm.OccupationAsCareer != null && !(cm.OccupationAsCareer is School)) d["job"] = JobState(s, cm.OccupationAsCareer, false);
+                    else if (sd.Occupation != null) d["occupation"] = sd.Occupation.CareerName;  // self-employed / active careers: no fixed hours
+                    if (cm.School != null) d["school"] = JobState(s, cm.School, true);
+                    d["retired"] = cm.RetiredCareer != null;
+                }
+                d["motives"] = MotiveValues(s);
+                List<object> sk = new List<object>();
+                if (sd.SkillManager != null)
+                    foreach (Skill k in sd.SkillManager.List)
+                    {
+                        if (k.IsHiddenSkill()) continue;
+                        Dictionary<string, object> o = Util.Obj();
+                        o["skill"] = k.Guid.ToString(); o["level"] = k.SkillLevel; o["max"] = k.MaxSkillLevel;
+                        sk.Add(o);
+                    }
+                d["skills"] = sk;
+                try
+                {
+                    DreamsAndPromisesManager dm = s.DreamsAndPromisesManager;
+                    if (dm != null && dm.LifetimeWishNode != null)
+                    {
+                        Dictionary<string, object> o = Util.Obj();
+                        o["name"] = dm.LifetimeWishNode.GetName(); o["skill"] = SkillOfText((string)o["name"], skills);
+                        d["ltw"] = o;
+                    }
+                    List<object> w = new List<object>();
+                    if (dm != null)
+                        foreach (ActiveDreamNode n in dm.GetPromisedNodes())
+                        {
+                            if (n == null) continue;
+                            Dictionary<string, object> o = Util.Obj();
+                            o["name"] = n.GetName(); o["skill"] = SkillOfText((string)o["name"], skills); o["points"] = Util.Round(n.AchievementPoints);
+                            w.Add(o);
+                        }
+                    d["wishes"] = w;
+                }
+                catch (Exception) { }
+                // death guard facts
+                Dictionary<string, object> g = Util.Obj();
+                g["swimming"] = s.Posture is SwimmingInPool;
+                List<object> buffs = new List<object>();
+                if (s.BuffManager != null)
+                    foreach (BuffNames b in new BuffNames[] { BuffNames.OnFire, BuffNames.Drowning, BuffNames.Fatigued, BuffNames.SingedElectricity, BuffNames.Starving })
+                        if (s.BuffManager.HasElement(b)) buffs.Add(b.ToString());
+                g["buffs"] = buffs;
+                g["unlucky"] = s.TraitManager != null && s.TraitManager.HasElement(TraitNames.Unlucky);
+                g["interaction"] = s.CurrentInteraction != null ? SafeName(s.CurrentInteraction) : null;
+                g["aging"] = agingOn && sd.AgingEnabled;
+                if (sd.Elder && agingOn) g["days_to_age"] = Util.Round(AgingManager.NumDaysBeforeAging(sd));
+                g["dying"] = s.InteractionQueue != null && s.InteractionQueue.HasInteractionOfType(Urnstone.KillSim.Singleton);
+                g["dead"] = sd.IsDead;
+                g["ghost"] = sd.IsGhost;
+                d["guard"] = g;
+                list.Add(d);
+            }
+            r["sims"] = list;
+            return r;
+        }
+
+        // go_to_work {sim, school?}: the work (or school) interaction the game's own regular work-day alarm queues
+        // (Career.RegularWorkDayGoToWorkHandle: InteractionQueue.Add(Career.CreateWorkInteractionInstance()), WorkInRabbitHole
+        // or GoToSchoolInRabbitHole at the career's location), only when ShouldBeAtWork or IsAllowedToWork (the early show-up
+        // window) and not already at work or on the way. The carpool / school bus stays the game's own.
+        static object GoToWork(Args a)
+        {
+            RequireLive();
+            Sim s = Util.FindSim(a, "sim");
+            CareerManager cm = s.SimDescription.CareerManager;
+            Career c = cm == null ? null : a.Bool("school", false) ? cm.School : cm.OccupationAsCareer;
+            if (c == null) throw new McpException(s.FullName + " has no " + (a.Bool("school", false) ? "school" : "career with work hours"));
+            Dictionary<string, object> r = JobState(s, c, c is School);
+            r["sim"] = s.FullName;
+            if (c.IsAtWork) { r["queued"] = false; r["why"] = "already at work or on the way"; return r; }
+            if (!c.ShouldBeAtWork() && !c.IsAllowedToWork()) throw new McpException(s.FullName + ": not a work hour for " + c.CareerName);
+            if (c.CareerLoc == null || c.CareerLoc.Owner == null) throw new McpException(c.CareerName + " has no work location");
+            r["queued"] = s.InteractionQueue.Add(c.CreateWorkInteractionInstance());
+            return r;
+        }
+
+        static object PushBest(Sim s, CommodityKind c, AutonomySearchType how, InteractionPriorityLevel prio, string what)
+        {
+            InteractionInstance ii = s.Autonomy.FindBestActionForCommodity(c, how);
+            if (ii == null) throw new McpException(s.FullName + ": the game's autonomy found nothing for " + what + " (" + c + ")");
+            ii.SetPriority(prio);
+            Dictionary<string, object> r = Util.Obj();
+            r["sim"] = s.FullName;
+            r["commodity"] = c.ToString();
+            r["interaction"] = SafeName(ii);
+            GameObject t = ii.Target as GameObject;
+            if (t != null && t != s) { r["target"] = Util.ObjectName(t); r["targetId"] = Util.Id(t.ObjectId); }
+            r["queued"] = s.InteractionQueue.Add(ii);
+            return r;
+        }
+
+        // sim_fix_need {sim, motive}: the game's own fix for a low motive: Autonomy.FindBestActionForCommodity(motive,
+        // AutonomySearchType.BuffAutoSolve), the search BuffManager.CreateInteractionForAutoSolveBuff runs for a "hungry" or
+        // "tired" moodlet, queued at NonCriticalNPCBehavior priority as there. Energy = sleep (bed), Hunger = eat, ...
+        static object SimFixNeed(Args a)
+        {
+            RequireLive();
+            Sim s = Util.FindSim(a, "sim");
+            CommodityKind c = Util.ParseEnum<CommodityKind>(a.Str("motive"));
+            if (s.Motives == null || !s.Motives.HasMotive(c)) throw new McpException(s.FullName + " has no motive " + c);
+            Dictionary<string, object> r = PushBest(s, c, AutonomySearchType.BuffAutoSolve, InteractionPriorityLevel.NonCriticalNPCBehavior, "motive " + c) as Dictionary<string, object>;
+            r["value"] = Util.Round(s.Motives.GetValue(c));
+            return r;
+        }
+
+        // sim_pursue {sim, skill}: practice a skill or hobby the way autonomy would: SkillManager.GetStaticSkill(skill).Commodity
+        // (CommodityKind.Skill<Name>), SkillManager.SimCanLearnSkill, then Autonomy.FindBestActionForCommodity(commodity,
+        // AutonomySearchType.Generic) queued at UserDirected priority (homework = skill Homework -> SkillHomework).
+        static object SimPursue(Args a)
+        {
+            RequireLive();
+            Sim s = Util.FindSim(a, "sim");
+            SkillNames n = Util.ParseEnum<SkillNames>(a.Str("skill"));
+            Skill st = SkillManager.GetStaticSkill(n);
+            CommodityKind c;
+            if (st != null && st.Commodity != CommodityKind.None) c = st.Commodity;
+            else c = Util.ParseEnum<CommodityKind>("Skill" + n);  // e.g. Homework has no skill record but a commodity
+            if (st != null && !SkillManager.SimCanLearnSkill(st, s.SimDescription)) throw new McpException(s.FullName + " cannot learn " + n + " (age or species)");
+            Dictionary<string, object> r = PushBest(s, c, AutonomySearchType.Generic, InteractionPriorityLevel.UserDirected, "skill " + n) as Dictionary<string, object>;
+            r["skill"] = n.ToString();
+            Skill own = s.SkillManager != null ? s.SkillManager.GetElement(n) : null;
+            r["level"] = own != null ? own.SkillLevel : 0;
+            return r;
+        }
+
+        // death_rescue {sim, kind}: undo what is about to kill a Sim (story-day.ts guardDecide picks the kind), each with the
+        // game's own calls; the guard never touches Sims a death template owns.
+        //   starve: Motives.SetValue(Hunger or VampireThirst, 0) (the value Motive.cs gives Sims who cannot starve is the same
+        //           kind of call), then the BuffAutoSolve eat search (sim_fix_need)
+        //   drown:  BuffManager.RemoveElement(Drowning, Fatigued), Energy to >= 0, then GetOutOfPool on the posture's container,
+        //           the interaction BuffDrowning queues itself (internal class: its Singleton by reflection)
+        //   burn:   BuffManager.RemoveElement(OnFire) (BuffOnFire.OnTimeout is the Burn kill; OnRemoval re-adds it only when
+        //           the timeout already ran on a Sim that cannot be killed)
+        //   electrocution: cancel the current repair/upgrade (InteractionQueue.CancelInteraction) and remove SingedElectricity
+        //           (the repair's failure path kills only a Singed or Unlucky Sim: TV.cs and siblings)
+        //   freeze: Motives.SetValue(Temperature, 0)
+        //   old_age: AgingManager.CancelAgingAlarmsForSim(sim), the call AgeTransitionWithoutCake makes after an elder dies;
+        //           the elder keeps living until the next aging restart (load or option change) [inferred until a game run]
+        static object DeathRescue(Args a)
+        {
+            RequireLive();
+            Sim s = Util.FindSim(a, "sim");
+            string kind = a.Str("kind").ToLowerInvariant();
+            List<object> did = new List<object>();
+            switch (kind)
+            {
+                case "starve":
+                {
+                    CommodityKind c = s.SimDescription.IsVampire && s.Motives.HasMotive(CommodityKind.VampireThirst) ? CommodityKind.VampireThirst : CommodityKind.Hunger;
+                    s.Motives.SetValue(c, 0f); did.Add("set " + c + " 0");
+                    if (s.BuffManager.HasElement(BuffNames.Starving)) { s.BuffManager.RemoveElement(BuffNames.Starving); did.Add("removed Starving"); }
+                    try { PushBest(s, c, AutonomySearchType.BuffAutoSolve, InteractionPriorityLevel.NonCriticalNPCBehavior, "eat"); did.Add("eat queued"); } catch (McpException) { }
+                    break;
+                }
+                case "drown":
+                {
+                    foreach (BuffNames b in new BuffNames[] { BuffNames.Drowning, BuffNames.Fatigued })
+                        if (s.BuffManager.HasElement(b)) { s.BuffManager.RemoveElement(b); did.Add("removed " + b); }
+                    if (s.Motives.GetValue(CommodityKind.Energy) < 0f) { s.Motives.SetValue(CommodityKind.Energy, 0f); did.Add("set Energy 0"); }
+                    if (s.Motives.GetValue(CommodityKind.Hunger) < -50f) { s.Motives.SetValue(CommodityKind.Hunger, 0f); did.Add("set Hunger 0"); }  // Motive.cs: starving while swimming = Drown
+                    SwimmingInPool sp = s.Posture as SwimmingInPool;
+                    IGameObject pool = sp != null ? sp.ContainerPool as IGameObject : null;
+                    if (pool != null)
+                    {
+                        Type t = typeof(SwimmingInPool).Assembly.GetType("Sims3.Gameplay.Pools.GetOutOfPool");
+                        InteractionDefinition def = t != null ? t.GetField("Singleton", BindingFlags.Public | BindingFlags.Static).GetValue(null) as InteractionDefinition : null;
+                        if (def != null && s.InteractionQueue.AddNextIfPossible(def.CreateInstance(pool, s, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true))) did.Add("GetOutOfPool queued");
+                    }
+                    break;
+                }
+                case "burn":
+                    if (s.BuffManager.HasElement(BuffNames.OnFire)) { s.BuffManager.RemoveElement(BuffNames.OnFire); did.Add("removed OnFire"); }
+                    break;
+                case "electrocution":
+                {
+                    InteractionInstance cur = s.CurrentInteraction;
+                    string nm = cur != null ? SafeName(cur) : "";
+                    if (cur != null && (nm.IndexOf("Repair", StringComparison.OrdinalIgnoreCase) >= 0 || nm.IndexOf("Upgrade", StringComparison.OrdinalIgnoreCase) >= 0))
+                    { s.InteractionQueue.CancelInteraction(cur, false); did.Add("cancelled " + nm); }
+                    if (s.BuffManager.HasElement(BuffNames.SingedElectricity)) { s.BuffManager.RemoveElement(BuffNames.SingedElectricity); did.Add("removed SingedElectricity"); }
+                    break;
+                }
+                case "freeze":
+                    if (s.Motives.HasMotive(CommodityKind.Temperature)) { s.Motives.SetValue(CommodityKind.Temperature, 0f); did.Add("set Temperature 0"); }
+                    break;
+                case "old_age":
+                    if (AgingManager.Singleton != null) { AgingManager.Singleton.CancelAgingAlarmsForSim(s); did.Add("aging alarms cancelled"); }
+                    break;
+                default:
+                    throw new McpException("kind must be starve, drown, burn, electrocution, freeze or old_age");
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["sim"] = s.FullName;
+            r["kind"] = kind;
+            r["did"] = did;
+            r["dying"] = s.InteractionQueue.HasInteractionOfType(Urnstone.KillSim.Singleton);
             return r;
         }
 

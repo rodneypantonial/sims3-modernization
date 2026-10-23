@@ -88,7 +88,7 @@
 
   { "id": "skill-homework", "category": "normal", "weight": 1.0,
     "actors": [{ "role": "kid", "age": ["Child", "Teen"], "occult": null, "pick": "driven" },
-               { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
+               { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven", "family": "kid" }],
     "needs": [{ "kind": "age", "value": "Child", "prepare": true }, { "kind": "object", "value": "homework" }],
     "steps": [
       { "cmd": "any_interaction", "actor": "kid", "target": { "find": "object", "value": "homework" }, "waitS": 40 },

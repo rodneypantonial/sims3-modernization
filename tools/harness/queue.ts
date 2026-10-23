@@ -109,6 +109,7 @@ import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loo
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
 import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
+import { dayFails } from './story-day.ts';
 import { load as loadRun, type Run } from './freeze-report.ts';
 import { describePin, gameCpus, pinConfig, pinStatePending, restorePins, startPinner, type PinOpts } from './pin.ts';
 import { startMachineLoad, summarize as loadSummary } from './machine-load.ts';
@@ -1341,7 +1342,8 @@ for (const [n, j] of jobs.entries()) {
   if (launched && st && !st.censusOnly) {
     const tag = profileTag(j), sf = storyFile(tag), lines = existsSync(sf) ? parseStory(readFileSync(sf, 'utf8')) : [];
     let run: Run | null = null; try { run = loadRun(tag); } catch (e) { log(`${j.id}: story-report load ${tag}: ${String(e).split('\n')[0]}`); }
-    const fails = smokeFails(run, lines);
+    // day planner jobs (docs/171 §12): also >= 2 sim days, 0 unscripted deaths, attendance, pursuits free days > work days
+    const fails = [...smokeFails(run, lines), ...(st.days ? dayFails(lines) : [])];
     row.verdict.push(fails.length ? `FAIL: story: ${fails.join('; ')}` : `PASS: story: ${lines.filter(l => !l.kind).length} steps logged, join ok (story-report.ts ${tag})`);
     if (fails.length) row.pass = false;
   }

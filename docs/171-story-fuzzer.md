@@ -272,5 +272,80 @@ copies `Saves/Baseline-BP-Spring.sims3` to `Story-Baseline-BP-Spring-s1.sims3` (
 Baseline file is only read; the census is taken on the first run. Pass = exit 0, no crash, and story-report.ts `smokeFails`: the
 story log exists, >= 1 story step ok, the join has a frames.csv offset. Validated by `queue.ts --dry-run` and self-checks only.
 
-Open: a "parent" role is any driven Sim of the right age, not the child's household (no household pick); interact labels are still
-unverified until a game run (coverage lists misses); the run rule sees logged calls only, not the wait after a story's last step.
+Open: interact labels are still unverified until a game run (coverage lists misses); the run rule sees logged calls only, not the
+wait after a story's last step. (The "parent" role open item is closed in §12: role `family`.)
+
+## 12. Day planner, multi-day runs and death guard (2026-10-23; self-checks + dry runs + agent build, no game run)
+
+Rodney's request: driven Sims live a believable day around the game's own schedule, stories only in their free time, runs over
+several sim days, and no death unless a template asks for one. Files: `tools/harness/story-day.ts` (planner, scheduler loop, guard
+decisions, pass rule, day lint, fake game), hooks in `story-fuzzer.ts` (config `days`, role `family`, template `death`), five
+commands in `StoryHandlers.cs`, the `Day plan` section in `story-report.ts`, rules in `story-lint.ts`, `queue.ts` pass rule.
+
+```
+node tools/harness/profile-world.ts --tag bp-days --minutes 25 --story '{"seed":1,"days":{"tickS":5,"nightSkip":true}}'
+node tools/harness/story-fuzzer.ts --dry-run --seed 1 --config '{"days":true}' --minutes 25    # plan on the fake game
+node tools/harness/story-day.ts                                                                # self-check
+tools/harness/queues/story-days.json                                                           # one 25-min job
+```
+
+**Commands** (game calls read from the decompiled script DLLs [verified static]; behaviour in game [inferred] until a run):
+
+| Command | Game call | Notes |
+|---|---|---|
+| `story_day_state {sims}` | `SimClock` day/hour, `GameUtils.IsOnVacation`; per Sim `CareerManager.OccupationAsCareer` / `School` (`StartTime`, `FinishTime`, `DaysOfWeekToWork`, `IsWorkDay`, `IsDayOff`, `HasVacationOrLeave`, `ShouldBeAtWork`, `IsAtWork`, `CarpoolTime`), `RetiredCareer`, `Motives.GetValue`, `SkillManager.List`, `DreamsAndPromisesManager.LifetimeWishNode` / `GetPromisedNodes` (skill = a `Skill.Name` inside the wish text), guard facts: `SwimmingInPool` posture, buffs OnFire / Drowning / Fatigued / SingedElectricity / Starving, trait Unlucky, current interaction, `AgingManager.Enabled` + `SimDescription.AgingEnabled` + `AgingManager.NumDaysBeforeAging`, `Urnstone.KillSim` queued, `IsDead`, `IsGhost` | reads only; one call per tick for all driven Sims; `IsAtWork` is also true on the way (`IsSimGoingToWork`) |
+| `go_to_work {sim, school?}` | `InteractionQueue.Add(Career.CreateWorkInteractionInstance())`, what the game's own work alarm `Career.RegularWorkDayGoToWorkHandle` queues (`WorkInRabbitHole` / `GoToSchoolInRabbitHole`) | only in `ShouldBeAtWork` / `IsAllowedToWork` and not already going; the carpool and bus stay the game's |
+| `sim_fix_need {sim, motive}` | `Autonomy.FindBestActionForCommodity(motive, BuffAutoSolve)` at `NonCriticalNPCBehavior`, the search `BuffManager.CreateInteractionForAutoSolveBuff` runs | Energy = bed, Hunger = food, ... |
+| `sim_pursue {sim, skill}` | `SkillManager.GetStaticSkill(skill).Commodity` (`CommodityKind.Skill<Name>`), `SkillManager.SimCanLearnSkill`, `Autonomy.FindBestActionForCommodity(commodity, Generic)` at `UserDirected` | homework = `SkillHomework`; a skill the Sim cannot learn or no object for it = failed pursuit, carried |
+| `death_rescue {sim, kind}` | starve: `Motives.SetValue(Hunger/VampireThirst, 0)`, remove Starving, eat search; drown: remove Drowning + Fatigued, Energy/Hunger to 0, `GetOutOfPool` (internal; its `Singleton` by reflection) on the posture's pool; burn: remove OnFire (`BuffOnFire.OnTimeout` is the Burn kill); electrocution: cancel the current Repair/Upgrade, remove SingedElectricity (the repair failure path kills only a Singed or Unlucky Sim: `TV.cs` and its siblings); freeze: `Motives.SetValue(Temperature, 0)`; old_age: `AgingManager.CancelAgingAlarmsForSim` (the call `AgeTransitionWithoutCake` makes after an elder dies) | answer `dying` = KillSim already queued (too late) |
+
+**Planner** (`story-day.ts`, all asserted in its self-check):
+- Day type per Sim per calendar day: `vacation` (on vacation), `workday` / `schoolday` (career or school `IsWorkDay` and not
+  `IsDayOff`, so a vacation day or leave is a day off), `retired` (RetiredCareer, no job), `weekend` (Saturday/Sunday), else `dayoff`.
+- Plan (seeded per Sim and day): sleep by age (child 20:30, teen and elder 22:00, adult 23:00 +-30 min; wake 6:30-7:30, at
+  least 1 h before work), work/school `[start - 0.5 h, finish]` (overnight shifts end at midnight in that day's plan: shortcut),
+  homework 30 min after school (1 h), pursuits (2 h, 30 min free before each) from the backlog front, at most 1 on a work/school
+  day and 3 on a free day, the rest free. Babies and toddlers get no plan (parents' stories care for them).
+- Backlog per Sim, built once: lifetime wish skill, promised wish skills by points, the two highest unmaxed skills, one seeded
+  hobby by age; at day end the planned pursuits not done move to the front (carried), done ones to the back. So a working Sim's
+  evening pursuit that failed runs first on its next day off.
+- Ticks every `tickS` (5 s wall): the death guard first, then a new day's plan (`dayplan` line), block changes (`block`), work
+  (attendance = `IsAtWork` or in the rabbit hole while `ShouldBeAtWork`; `go_to_work` from 15 min after start, 3 tries), on
+  entering a block: bedtime `sim_fix_need Energy`, `sim_pursue` for pursuit and homework blocks; in free/pursuit blocks one low
+  motive per tick (Hunger <= -30, Bladder/Energy <= -40, Hygiene/Fun/Social <= -50) -> `sim_fix_need`, 1 sim h cooldown.
+- Stories: a Sim in a work, school, sleep, homework or pursuit block is `blocked`; the scheduler takes only free Sims as leads
+  and actors, and starts after the planner's first tick. A story already running keeps its Sim; work is still pushed.
+- `nightSkip` (default on): while every planned Sim sleeps or works, `set_speed skip` (the game's own Skip speed, as when the
+  household sleeps), back to `ultra` when one wakes. [inferred: profile-world's autopilot may reset Skip to ultra; then the run
+  covers fewer sim hours and the `>= 2 sim days` rule tells.]
+
+**Death guard.** Deaths only when a template says so: template field `death: "<role>"` (chaos-pool-drown, chaos-starvation,
+chaos-electrocution, chaos-meteor, life-old-age-death) takes that role's Sim out of the guard for the rest of the run (its death
+may come after the last step). Every other planned Sim is checked each tick (`guardDecide`, thresholds [inferred], the game kills
+at the floor): drowning (swimming with Drowning or Fatigued, or Energy/Hunger <= -70: `Motive.cs` kills a starving swimmer by
+Drown), starving (Hunger or VampireThirst <= -85, or Starving at <= -70), burning (OnFire), electrocution (Singed or Unlucky
+while repairing/upgrading), freezing (Temperature <= -85, Seasons), old age (Elder, aging on for the game and the Sim, <= 1 day
+to the end). One rescue per Sim and kind per 30 s, each a `guard` line (sim, danger, why, did). A death is a `death` line
+(`scripted` = a death template owns the Sim). **Flies:** TS3 has no death by flies [verified: `SimDescription.DeathType` has no
+such member and no `Kill(...)` call uses one]; nothing to guard. Other game deaths (meteor, shark, jetpack, mummy curse, ...)
+come from events the guard cannot see coming: they show up as unscripted `death` lines.
+
+**Pass rule** (`dayFails`, queue.ts for jobs with `story.days`): the `days` summary line exists, >= 2 calendar sim days seen, 0
+unscripted deaths, every Sim with a work/school day due (seen `ShouldBeAtWork`) was at work that day, and pursuits done per
+Sim-day on free days (dayoff, weekend, vacation, retired) > on work/school days (both must occur; retired and unemployed Sims
+give free days whatever the weekday).
+
+**Lint.** Static: a `kill_sim` or elder-death `age_up` step must name its victim in `death`; a role named `parent*` next to a
+Baby/Toddler/Child/Teen role needs `family`. Day log (`lintDays`, story-lint's dry run and story-report): >= 3 rescues per Sim per
+sim day = unbelievable schedule (flag in the report); a story whose first step started on a Sim that had been at work, school or
+asleep for >= 15 s. **Report:** `story-report.ts <tag>` adds `### Day plan`: day type table (Sim-days, pursuits planned / done /
+per Sim-day / carried / backlog), attendance and rescues per Sim, rescue and death lists, the pass verdict.
+
+**Parent fix.** Role `family: "<earlier role>"`: the Sim comes from that role's household (census `household`; a made Sim of the
+active household gets the active household); none there = the story is skipped (`none fits in <role>'s household`), never a
+stranger. Set on life-toddler-skills, life-baby-care, skill-homework.
+
+**Checks run:** `story-day.ts` self-check (fake game: Friday 06:00, 2 sim min per s, 25 min = 3 calendar days, 49.9 sim h; free
+1.39 vs work 1.00 pursuits per Sim-day; 15 injected dangers rescued, 0 deaths); story-fuzzer, story-lint, story-report,
+story-census, queue self-checks; `story-fuzzer.ts --check`; lint CLI clean; `queue.ts --dry-run queues/story-days.json`.
+Not run in game: every command, thresholds, Skip speed under the autopilot, the speed at which 25 min covers 2 sim days.

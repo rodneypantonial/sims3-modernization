@@ -34,7 +34,7 @@
 
   { "id": "life-toddler-skills", "category": "lifestage", "weight": 0.8,
     "actors": [{ "role": "tot", "age": ["Toddler"], "occult": null, "pick": "new" },
-               { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
+               { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven", "family": "tot" }],
     "needs": [{ "kind": "age", "value": "Toddler", "prepare": true }],
     "steps": [
       { "cmd": "interact", "actor": "parent", "target": "$actor.tot", "label": "Teach to Walk", "waitS": 40 },
@@ -45,7 +45,7 @@
 
   { "id": "life-baby-care", "category": "lifestage", "weight": 0.6,
     "actors": [{ "role": "baby", "age": ["Baby"], "occult": null, "pick": "new" },
-               { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
+               { "role": "parent", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven", "family": "baby" }],
     "needs": [{ "kind": "age", "value": "Baby", "prepare": true }, { "kind": "object", "value": "crib", "prepare": true }],
     "steps": [
       { "cmd": "any_interaction", "actor": "parent", "target": "$actor.baby", "waitS": 30 },
@@ -88,7 +88,7 @@
       { "cmd": "age_up", "args": { "sim": "$actor.elder", "confirm_elder_death": true }, "waitS": 90 },
       { "cmd": "auto_dialog", "args": {}, "optional": true }
     ],
-    "cooldownMin": 480, "maxConcurrent": 1, "note": "Grim Reaper visit, urn/tombstone, household change; scratch save only" },
+    "death": "elder", "cooldownMin": 480, "maxConcurrent": 1, "note": "Grim Reaper visit, urn/tombstone, household change; scratch save only" },
 
   { "id": "life-ghost-haunt", "category": "lifestage", "weight": 0.3,
     "actors": [{ "role": "ghost", "age": ["YoungAdult", "Adult", "Elder"], "occult": "Ghost", "pick": "new" }],

@@ -7,7 +7,7 @@
       { "cmd": "interact", "actor": "swimmer", "target": { "find": "object", "value": "pool" }, "label": "Swim", "waitS": 15 },
       { "cmd": "sell_object", "target": { "find": "object", "value": "pool ladder" }, "waitS": 180 }
     ],
-    "cooldownMin": 480, "maxConcurrent": 1, "note": "classic ladder removal: route out of pool fails, drowning, Grim Reaper" },
+    "death": "swimmer", "cooldownMin": 480, "maxConcurrent": 1, "note": "classic ladder removal: route out of pool fails, drowning, Grim Reaper" },
 
   { "id": "chaos-kitchen-fire", "category": "chaos", "weight": 1.0,
     "actors": [{ "role": "cook", "age": ["Teen", "YoungAdult", "Adult"], "occult": null, "pick": "driven" }],
@@ -56,7 +56,7 @@
       { "cmd": "set_speed", "args": { "speed": 1 } },
       { "cmd": "autonomy", "args": { "sim": "$actor.sim", "enabled": true }, "optional": true }
     ],
-    "cooldownMin": 720, "maxConcurrent": 1, "note": "starving moodlets, possible death; scratch save" },
+    "death": "sim", "cooldownMin": 720, "maxConcurrent": 1, "note": "starving moodlets, possible death; scratch save" },
 
   { "id": "chaos-electrocution", "category": "chaos", "weight": 0.4,
     "actors": [{ "role": "fixer", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
@@ -66,7 +66,7 @@
       { "cmd": "interact", "actor": "fixer", "target": { "find": "object", "value": "tv" }, "label": "Repair", "waitS": 60, "optional": true },
       { "cmd": "kill_sim", "args": { "sim": "$actor.fixer", "death": "Electrocution" }, "waitS": 60 }
     ],
-    "cooldownMin": 720, "maxConcurrent": 1, "note": "repair (shocks), electrocution death fallback; scratch save" },
+    "death": "fixer", "cooldownMin": 720, "maxConcurrent": 1, "note": "repair (shocks), electrocution death fallback; scratch save" },
 
   { "id": "chaos-brawl-crowd", "category": "chaos", "weight": 0.4,
     "actors": [{ "role": "a", "age": ["YoungAdult", "Adult"], "occult": null, "pick": "driven" },
@@ -88,7 +88,7 @@
     "steps": [
       { "cmd": "interact", "actor": "sim", "target": { "find": "object", "value": "telescope" }, "label": "Search the Galaxy", "waitS": 120 }
     ],
-    "cooldownMin": 720, "maxConcurrent": 1, "note": "meteor only on a random roll; gap: no spawn_meteor command" },
+    "death": "sim", "cooldownMin": 720, "maxConcurrent": 1, "note": "meteor only on a random roll; gap: no spawn_meteor command" },
 
   { "id": "chaos-blizzard-heatwave", "category": "chaos", "weight": 0.3,
     "actors": [],
