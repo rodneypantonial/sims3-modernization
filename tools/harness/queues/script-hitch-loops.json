@@ -35,10 +35,17 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 10,
+          "minutes": 12,
           "fixesOn": "legreplanskip,bouncerskip,idlememo,errortrapspread",
           "noSamplers": true,
           "repro": "hitch-stuckcheck-loop",
+          "loopRule": {
+            "until": {
+              "perArm": 120,
+              "minFirings": 10
+            },
+            "maxMinutes": 12
+          },
           "fixesRequire": "stuckcheckasync_run>=10,stuckchecknear_checks>=10",
           "hitchTasks": [
             "Core\\.(World)?Lot$@50>=5"
@@ -48,7 +55,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 20
+      "timeoutMin": 22
     },
     {
       "id": "bp-easpread-lots-loop",

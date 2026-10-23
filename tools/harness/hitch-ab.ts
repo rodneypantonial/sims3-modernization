@@ -2,7 +2,9 @@
 //   node tools/harness/hitch-ab.ts <tag or tag prefix> [...]           per arm: iterations, p99, p99.9, max, counts >= 100/300/500/1000/2000 ms
 //   node tools/harness/hitch-ab.ts --causes [--wh worst-hitches.json] [--arms off,all] <tag or prefix> [...]   cause ranking of >= 300 / >= 1000 ms
 //   node tools/harness/hitch-ab.ts --pool <label> [--wh worst-hitches.json] [--arms off,all] <tag or prefix> [...]   one row: those arms of every run pooled
-//   node tools/harness/hitch-ab.ts --scenario <tag or prefix> [...]   harness-triggered windows as the scenario's own cost, per step (docs/168 §3)
+//   node tools/harness/hitch-ab.ts --scenario <tag or prefix> [...]   harness-triggered windows as the scenario's own cost, per step (docs/168 §3), plus
+//     per arm (or step) the top causes and worst 10 of the iterations >= 300 ms inside them (freeze-report.ts reproCauses); setup
+//     steps (repro-loop.ts isSetup) go to '<arm> setup' rows, out of the arm and its confidence rows (docs/168 §7)
 //   node tools/harness/hitch-ab.ts --power [--reduction 0.3] [--arm-min 3.5]   runs needed to see a reduction, from the docs/161 baseline rates
 //   node tools/harness/hitch-ab.ts --self-check
 // Pairs and pools also print 95% confidence intervals (exact Poisson per arm, exact conditional on/off ratio, docs/168 §1) for
@@ -20,7 +22,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keyName } from './hitch-attr-report.ts';
-import { baseWins, exclAdd, exclTable, exclusion, queueEvents, runContext, STEP_POST_MS, type ExclRow, type RunCtx, type Win } from './worst-hitches.ts';
+import { baseWins, cause, exclAdd, exclTable, exclusion, firingWins, queueEvents, reproSteps, runContext, STEP_POST_MS, type ExclRow, type RunCtx } from './worst-hitches.ts';
+import { load as loadFreeze, reproCauses, reproFires } from './freeze-report.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
@@ -254,36 +257,26 @@ export function poolReport(label: string, args: string[], armsWanted: string[]):
 // ---- scenarios (docs/168 §3): what the real-only tables leave out on purpose. Iterations and publish gaps inside the run's
 // repro-triggered windows (each labelled by its step's agent command), plus 0-step iterations >= 1 s, are the scenario's own cost;
 // the load minute stays out (a step's window that ends inside it is the lead-in, not the scenario)
-// steps = queue-log texts of the repro-triggered windows, in runContext's order (one per window); with loop / ABBA arm notes
-// ('[arm off #1]', '[fire on #2]') a firing runs from its first step's window start to the next firing's start (or the run end):
-// delayed effects (stuck checks 1 sim-minute after the arming call) stay with their arm instead of the next step's window
+// steps / firings: worst-hitches.ts firingWins
 type ScenRun = { tag: string; rows: Row[]; hitches: H[]; freezes: Fz[]; ctx: Pick<RunCtx, 'wins'>; arms: Record<string, Arm>; invalid: string | null; steps?: string[] };
-export function firingWins(wins: Win[], steps: string[] | undefined, end: number) {
-  const f: { a: number; b: number; arm: string; n: number }[] = [];
-  if (steps?.length !== wins.length) return f; // no offset (no windows) or a log that does not line up: old per-step windows
-  wins.forEach((w, i) => { const m = /^repro \S+ step \w+ \[[^\]]*\b(on|off) #(\d+)\]/.exec(steps[i]); if (m && f.at(-1)?.n !== +m[2]) f.push({ a: w.a, b: end, arm: m[1], n: +m[2] }); });
-  f.forEach((x, i) => { if (f[i + 1]) x.b = f[i + 1].a; });
-  return f;
-}
 export function scenarioRows(r: ScenRun) {
   const first = r.rows[Math.min(59, r.rows.length - 1)]?.t ?? 0, wins = r.ctx.wins.filter(w => w.why === 'repro-triggered');
   const fw = firingWins(wins, r.steps, r.rows.at(-1)?.t ?? 0).filter(f => f.b > first), arms: Record<string, Arm & { firings: number }> = {};
-  for (const f of fw) { const x = arms[f.arm] ??= { iters: 0, secs: 0, hitches: [], excl: new Map(), freezes: [], firings: 0 }; x.firings++; x.secs += (f.b - Math.max(f.a, first)) / 1000; }
+  // a firing may be split by its setup steps ('<arm> setup' pieces, worst-hitches.ts firingWins): count each firing once per row
+  const seen = new Set<string>();
+  for (const f of fw) { const x = arms[f.arm] ??= { iters: 0, secs: 0, hitches: [], excl: new Map(), freezes: [], firings: 0 }; if (!seen.has(`${f.arm}|${f.n}`)) { seen.add(`${f.arm}|${f.n}`); x.firings++; } x.secs += (f.b - Math.max(f.a, first)) / 1000; }
   const fire = (b: number) => fw.find(f => f.a <= b && b < f.b);
   const label = (a: number, b: number, wallMs = 0, steps?: number) => b <= first ? null : wins.find(w => w.a < b && w.b > a)?.what ?? (steps === 0 && wallMs >= 1000 ? 'save/load (0-step >= 1 s)' : null);
   const by = new Map<string, { it: number[]; fz: number[] }>(), at = (k: string) => by.get(k) ?? by.set(k, { it: [], fz: [] }).get(k)!;
-  for (const h of r.hitches) { const g = h.t > first && fire(h.t); if (g) { arms[g.arm].hitches.push(h); continue; } const k = label(h.t - h.wallMs, h.t, h.wallMs, h.steps); if (k) at(k).it.push(h.wallMs); }
-  for (const f of r.freezes) { const g = f.t1 > first && fire(f.t1); if (g) { arms[g.arm].freezes!.push(f.gapMs); continue; } const k = label(f.t0, f.t1); if (k) at(k).fz.push(f.gapMs); }
+  // an iteration (gap) goes to the piece it starts in: an agent call's iteration starts inside its step (2026-10-22: the 1698 ms
+  // strand_many iteration ended 0 ms past its setup piece on the coarse clock)
+  for (const h of r.hitches) { const g = h.t > first && fire(h.t - h.wallMs); if (g) { arms[g.arm].hitches.push(h); continue; } const k = label(h.t - h.wallMs, h.t, h.wallMs, h.steps); if (k) at(k).it.push(h.wallMs); }
+  for (const f of r.freezes) { const g = f.t1 > first && fire(f.t0); if (g) { arms[g.arm].freezes!.push(f.gapMs); continue; } const k = label(f.t0, f.t1); if (k) at(k).fz.push(f.gapMs); }
   const nat = r.arms.all ? armStats(r.arms.all) : null, c = (xs: number[], t: number) => xs.filter(x => x >= t).length, name = r.invalid ? `${r.tag} (INVALID)` : r.tag;
   const rows = [...by].map(([k, v]) => `| ${name} | ${k} | ${wins.filter(w => w.what === k && w.b > first).length} | ${c(v.it, 100)} | ${c(v.it, 300)} | ${c(v.it, 1000)} | ${f0(Math.max(0, ...v.it))} | ${f0(v.it.reduce((s, x) => s + x, 0))} | ${c(v.fz, 300)} | ${c(v.fz, 1000)} | ${f0(Math.max(0, ...v.fz))} | ${nat ? f1(nat.per10[1]) : '-'} |`);
   const armRows = Object.entries(arms).map(([k, x]) => { const w = x.hitches.map(h => h.wallMs); return `| ${name} | ${k} | ${x.firings} | ${f1(x.secs / 60)} | ${[100, 300, 500, 1000].map(t => c(w, t)).join(' | ')} | ${f0(Math.max(0, ...w))} | ${c(x.freezes!, 300)} |`; });
   return { rows, armRows, arms: fw.length ? arms : null };
 }
-const reproSteps = (tag: string, secs: number) => {
-  const f = join(QUEUE, `${tag}.log`); if (!existsSync(f)) return undefined;
-  // the same events, in the same order, as runContext's repro-triggered windows
-  return queueEvents(readFileSync(f, 'utf8'), tag, secs).events.map(e => e.text).filter(t => { const m = /^repro \S+ step (\w+)/.exec(t); return m ? m[1] !== 'wait' : /save_game|saving|test_env guard/.test(t); });
-};
 // adaptive waits (repro-loop.ts runStep, docs/170 §3): steps that hit their maxS cap; their effect may run into the next firing
 export const cappedSteps = (log: string) => [...log.matchAll(/^\d\d:\d\d:\d\d (?:firing #\d+|step \w+) done after ([\d.]+) s \(cap\)(?: \[([^\]]*)\])?/gm)].map(m => `${m[2] ?? '?'} (${m[1]} s)`);
 export function scenarioReport(args: string[]) {
@@ -293,11 +286,47 @@ export function scenarioReport(args: string[]) {
     '| Run | step (scenario) | windows | iterations >= 100 | >= 300 | >= 1000 | max ms | ms in windows >= 50 | freezes >= 300 | freezes >= 1000 | max gap ms | natural >= 300 per 10 min (same run) |',
     `|${'---|'.repeat(12)}`, ...sc.flatMap(s => s.rows)];
   const ok = sc.filter((s, i) => s.arms && !runs[i].invalid), on = ok.flatMap(s => s.arms!.on ? [s.arms!.on] : []), off = ok.flatMap(s => s.arms!.off ? [s.arms!.off] : []);
-  if (sc.some(s => s.arms)) L.push('', 'Per arm: a firing = its first step\'s start to the next firing\'s start (or the run end)', '',
+  if (sc.some(s => s.arms)) L.push('', 'Per arm: a firing = its first step\'s start to the next firing\'s start (or the run end), minus its setup steps (step start to the end of its wait: the \'<arm> setup\' rows, harness cost, not in the confidence rows; docs/168 §7)', '',
     '| Run | arm | firings | min | iterations >= 100 | >= 300 | >= 500 | >= 1000 | max ms | visible freezes >= 300 |', `|${'---|'.repeat(10)}`, ...sc.flatMap(s => s.armRows));
   capped.forEach((c, i) => { if (c.length) L.push('', `**${runs[i].tag}: ${c.length} steps hit their maxS cap** (effect may run into the next firing; check those windows): ${c.join(', ')}`); });
   if (on.length && off.length) L.push('', CI_HEAD, ...ciPairRows(ok.length > 1 ? `${ok.length} runs pooled` : runs[sc.indexOf(ok[0])].tag, on, off));
+  // causes of the slow iterations inside the firings (or per-step windows), with this file's windows so the counts line up
+  const mw: MwRun[] = [];
+  for (const r of runs) {
+    let fr; try { fr = loadFreeze(r.tag); } catch (e) { L.push('', `${r.tag}: repro causes skipped (${(e as Error).message})`); continue; }
+    const fires = reproFires(r.ctx.wins, r.steps, r.rows);
+    L.push('', reproCauses({ ...fr, rows: r.rows, hitches: r.hitches, ctx: r.ctx }, fires));
+    if (!r.invalid) mw.push({ hitches: r.hitches, frames: fr.frames, fires, t0: r.rows[0]?.t ?? 0 });
+  }
+  const m = movedWaits(mw); if (m) L.push('', m);
   return L.join('\n');
+}
+
+// moved waits: a fix that only moves a +0x918 wait to the next lock taker shows that taker as GREW in the on arm
+type MwRun = { hitches: H[]; frames?: { q: number; ms: number; svc?: { name: string }[] }[]; fires: { a: number; b: number; arm: string }[]; t0: number };
+export function movedWaits(runs: MwRun[]): string {
+  const mins = { off: 0, on: 0 }, by = new Map<string, Record<'off' | 'on', { n100: number; n300: number; ms: number }>>();
+  for (const r of runs) {
+    for (const f of r.fires) if (f.arm === 'off' || f.arm === 'on') mins[f.arm] += (f.b - f.a) / 60_000;
+    // shortcut: of reproCauses' exclusions only the 0-step save/load one applies here; reuse exclusion() if counts drift from its table
+    for (const h of r.hitches) {
+      const s0 = h.t - h.wallMs, arm = r.fires.find(f => f.a <= s0 && s0 < f.b)?.arm;
+      if (h.wallMs < 100 || (h.steps === 0 && h.wallMs >= 1000) || (arm !== 'off' && arm !== 'on')) continue;
+      const c = cause(h as any, (h.t - r.t0) / 1000, null), svc = r.frames?.filter(f => f.q >= s0 && f.q <= h.t + 100).sort((x, y) => y.ms - x.ms)[0]?.svc?.[0]?.name;
+      const k = h.rtMaxKey ? `wait ${keyName(h.rtMaxKey)}` : `${c.cls} / ${c.topTask || svc || '-'}`;
+      const e = (by.get(k) ?? by.set(k, { off: { n100: 0, n300: 0, ms: 0 }, on: { n100: 0, n300: 0, ms: 0 } }).get(k)!)[arm];
+      e.n100++; if (h.wallMs >= 300) e.n300++; e.ms += h.wallMs;
+    }
+  }
+  if (!mins.off || !mins.on) return '';
+  const rows = [...by].map(([k, v]) => {
+    const off = v.off.ms * 10 / mins.off, on = v.on.ms * 10 / mins.on, offN = v.off.n100 * mins.on / mins.off; // off events scaled to the on arm's minutes
+    const flag = !v.on.n100 ? 'GONE' : v.on.n100 - offN >= 2 || on >= 1.5 * off ? 'GREW' : '';
+    return { k, flag, d: on - off, line: `| ${k} | ${v.off.n100} | ${v.off.n300} | ${f0(off)} | ${v.on.n100} | ${v.on.n300} | ${f0(on)} | ${on >= off ? '+' : ''}${f0(on - off)} | ${flag} |` };
+  }).sort((a, b) => +(b.flag === 'GREW') - +(a.flag === 'GREW') || b.d - a.d);
+  return [`### Moved waits: off vs on arm, iterations >= 100 ms inside the firings by cause key (wait key, else class / task or frame service), all runs pooled (${f1(mins.off)} off / ${f1(mins.on)} on firing-minutes)`, '',
+    '| Cause key | off >= 100 | off >= 300 | off ms per 10 min | on >= 100 | on >= 300 | on ms per 10 min | delta | flag |', `|${'---|'.repeat(9)}`,
+    ...rows.map(r => r.line), '', `next targets: ${rows.filter(r => r.flag === 'GREW').map(r => r.k).join(', ') || 'none'}`].join('\n');
 }
 
 // ---- causes: which work leads each >= 300 ms iteration
@@ -442,6 +471,15 @@ function selfCheck() {
   assert.deepEqual(la.armRows, ['| t | off | 1 | 0.5 | 2 | 2 | 1 | 0 | 800 | 0 |', '| t | on | 1 | 1.7 | 1 | 1 | 0 | 0 | 400 | 1 |']);
   assert.equal(ciPairRows('t', [la.arms!.on], [la.arms!.off]).length, 8);
   assert.equal(firingWins(lw, lsteps.slice(1), 200_000).length, 0); // log does not line up: old behaviour
+  // setup steps (docs/168 §7): the arm switches are setup (patches off ends its wait at 74 s, patches on at 104 s); a 1700 ms
+  // strand-style setup hitch at 73 s goes to 'off setup', not to the off arm; seconds split the same way
+  const sw2 = lw.map(w => w.what.startsWith('patches') ? { ...w, setupEnd: w.a + 4000 } : w);
+  const ls = scenarioRows({ ...lr, hitches: [...lh, { t: 73_000, wallMs: 1700 }], ctx: { wins: [...baseWins(rows), ...sw2] }, steps: lsteps });
+  assert.deepEqual(Object.keys(ls.arms!).sort(), ['off', 'off setup', 'on', 'on setup']);
+  assert.deepEqual([ls.arms!.off.secs, ls.arms!['off setup'].secs, ls.arms!.on.secs, ls.arms!['on setup'].secs], [26, 4, 96, 4]);
+  assert.deepEqual(ls.armRows.slice(0, 2), ['| t | off setup | 1 | 0.1 | 1 | 1 | 1 | 1 | 1700 | 0 |', '| t | off | 1 | 0.4 | 2 | 2 | 1 | 0 | 800 | 0 |']);
+  assert.deepEqual(firingWins(sw2, lsteps.map(s => s.replace(/^(repro t step patches \[[^\]]*\])/, '$1 (setup)')), 200_000).map(f => `${f.arm} ${f.a / 1000}-${f.b / 1000}`),
+    ['off setup 70-74', 'off 74-100', 'on setup 100-104', 'on 104-200']);
   // one real result folder, when the data is here: arms add up and every recorded hitch is placed or in a dropped second
   const real = 'clean-night-0.2.0-2026-10-21-bp-fb-play-onfirst';
   if (existsSync(PROFILE) && expandTags([real]).length) {
@@ -455,6 +493,15 @@ function selfCheck() {
   // capped adaptive steps, as repro-loop.ts runStep logs them
   assert.deepEqual(cappedSteps('12:00:01 firing #3 done after 23.0 s (cap) [fire off #3]\n12:00:02 firing #4 done after 5.1 s (signal) [fire on #4]\n12:00:03 step build_mode done after 10.0 s (cap)'),
     ['fire off #3 (23.0 s)', '? (10.0 s)'], 'cappedSteps');
+  // moved waits: off has steering waits, on has gate-12 waits instead; one equal script task in both arms gets no flag
+  const mt = (t: number, wallMs: number, rtMaxKey?: string) => rtMaxKey ? { t, wallMs, rtLock: wallMs - 20, threaded: wallMs - 10, rtMaxKey } : { t, wallMs, taskObjects: wallMs - 10, tasks: [{ stage: 'taskObjects', name: 'A.Run', ms: wallMs - 20 }] };
+  const mwOut = movedWaits([{ t0: 0, fires: [{ a: 60_000, b: 120_000, arm: 'off' }, { a: 120_000, b: 180_000, arm: 'on' }],
+    hitches: [mt(70_000, 150, '0x0085fe10'), mt(80_000, 350, '0x0085fe10'), mt(90_000, 400, '0x0085fe10'), mt(100_000, 200), mt(110_000, 90, '0x0085fe10'),
+      mt(130_000, 120, '0x0062f782'), mt(140_000, 320, '0x0062f782'), mt(150_000, 310, '0x0062f782'), mt(160_000, 200)] }]).split('\n');
+  assert.match(mwOut[4], /^\| wait gate 12 LotTable_Contains \| 0 \| 0 \| 0 \| 3 \| 2 \| 7500 \| \+7500 \| GREW \|$/);
+  assert.match(mwOut.find(l => l.includes('steering obstacle query'))!, /\| 3 \| 2 \| 9000 \| 0 \| 0 \| 0 \| -9000 \| GONE \|$/);
+  assert.match(mwOut.find(l => l.includes('A.Run'))!, /\| 1 \| 0 \| 2000 \| 1 \| 0 \| 2000 \| \+0 \|  \|$/);
+  assert.equal(mwOut.at(-1), 'next targets: wait gate 12 LotTable_Contains');
   console.log('hitch-ab self-check ok');
 }
 

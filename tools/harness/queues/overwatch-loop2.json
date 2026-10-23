@@ -38,7 +38,14 @@
           "minutes": 22,
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "noSamplers": true,
-          "repro": "bp-overwatch-ab-loop2"
+          "repro": "bp-overwatch-ab-loop2",
+          "loopRule": {
+            "until": {
+              "perArm": 10,
+              "minFirings": 10
+            },
+            "maxMinutes": 20
+          }
         }
       },
       "gameArgs": [

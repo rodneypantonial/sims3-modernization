@@ -1,5 +1,6 @@
 // Visible freezes and camera stutter from one profile run (docs/162). Reads only; never talks to the game.
-//   node tools/harness/freeze-report.ts <tag> [<tag> ...] [--min 300] [--top 10]
+//   node tools/harness/freeze-report.ts <tag> [<tag> ...] [--min 300] [--top 10] [--repro-causes]   (--repro-causes: causes of
+//     the iterations >= --min inside repro firings, which the tables exclude as scenario cost; see reproCauses)
 //   node tools/harness/freeze-report.ts --self-check
 // Inputs in probe-out/profile (profile-world.ts): <tag>-<secs>-freezes.jsonl (sim publish gaps >= 50 ms), -hitches.jsonl,
 // -seconds.csv (stutter-profile.js, QPC ms), -frames.csv (frame-times.js, QPC + epoch ms), <tag>-nativelog.jsonl (sync-plan lines
@@ -14,12 +15,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baseWins, cause, exclAdd, exclTable, exclusion, runContext, type ExclRow, type RunCtx } from './worst-hitches.ts';
+import { baseWins, cause, exclAdd, exclTable, exclusion, firingWins, reproSteps, runContext, SIM_MS, type ExclRow, type RunCtx, type Win } from './worst-hitches.ts';
 import { alignRun, category } from './stall-split.ts';
 import * as story from './story-report.ts'; // cycle is fine: neither file uses the other at load time
+import { parseSyncLines } from './route-phases-report.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
-const PROFILE = join(ROOT, 'probe-out', 'profile');
+const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
 const LOG_MS = 50;
 // thresholds shared with hitch-ab.ts (keep the same lists there)
 export const FREEZE_MS = [100, 300, 500, 1000, 2000], FRAME_MS = [50, 100, 300];
@@ -193,6 +195,62 @@ export function report(a: ReturnType<typeof analyze>, topN = 10) {
   return L.join('\n');
 }
 
+// ---- repro causes (docs/168 §3): the analyze() tables above drop repro-triggered windows as scenario cost, so nothing names
+// what a forced repro's own hitches are. Here iterations >= minMs inside the firings (worst-hitches.ts firingWins: arm notes;
+// else each repro window, labelled by its step) get the same cause() columns; every other exclusion (first minute, profiler
+// edge, sampler, upkeep probe call, 0-step save/load) and an invalid run still leave them out
+export type Fire = { a: number; b: number; arm: string };
+export function reproFires(wins: Win[], steps: string[] | undefined, rows: { t: number }[]): Fire[] {
+  const rw = wins.filter(w => w.why === 'repro-triggered'), fw = firingWins(rw, steps, rows.at(-1)?.t ?? 0);
+  return fw.length ? fw.map(({ a, b, arm }) => ({ a, b, arm })) : rw.map(w => ({ a: w.a, b: w.b, arm: w.what }));
+}
+// sync plans of a ts3native log (no time stamps: joined by duration, as hitch-ab.ts --causes [inferred]): the docs/164
+// 'route phases' lines (entry carries IC/reason/job, plus the phase split) when logged, else the 'route async' lines
+export function planLines(log: string) {
+  const ph = parseSyncLines(log).map(p => ({ ms: p.ms, label: `${p.entry} ${p.res}`, phase: Object.entries(p.phases).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k} ${v}`).join(', '), used: false }));
+  return ph.length ? ph : [...log.matchAll(/sync plan (\d+) ms, IC (\S+), reason (\S+), entry (\S+?),/g)].map(m => ({ ms: +m[1], label: `IC ${m[2]}/${m[3]}/${m[4]}`, phase: '', used: false }));
+}
+export const nativeLog = (tag: string) => existsSync(QUEUE) ? readdirSync(QUEUE).filter(f => f.startsWith(`${tag}-`) && /^\d{4}-ts3native\.log$/.test(f.slice(tag.length + 1))).map(f => readFileSync(join(QUEUE, f), 'utf8')).join('\n') : '';
+export function reproCauses(r: Pick<Run, 'tag' | 'rows' | 'hitches' | 'frames' | 'ctx'>, fires: Fire[], log = nativeLog(r.tag), minMs = 300, topN = 10) {
+  const ctx = r.ctx ?? { wins: baseWins(r.rows), foreground: false, invalid: null, offSrc: 'none' };
+  const head = `### Repro causes: ${r.tag}, iterations >= ${minMs} ms inside the firings (scenario cost, NOT natural play; docs/168 §3)`;
+  if (ctx.invalid) return `${head}\n\nRUN INVALID (${ctx.invalid}): left out`;
+  // the repro's own step commands are agent calls too (calls.jsonl), and so are repro-loop's quiet-wait `ping`s, whose round
+  // trip spans the iteration in progress (it waits on the hitch, a no-op on the sim thread): neither excludes here; upkeep calls do
+  const own = new Set(ctx.wins.filter(w => w.why === 'repro-triggered').map(w => w.what.split(' ')[0])).add('ping');
+  const keep = { wins: ctx.wins.filter(w => w.why !== 'repro-triggered' && !(w.why === 'probe call' && own.has(w.what))), foreground: ctx.foreground }, t0 = r.rows[0]?.t ?? 0;
+  const plans = planLines(log), excl = new Map<string, ExclRow>(), arms = new Map<string, R[]>();
+  // longest first: each logged plan joins at most one iteration, the closest in duration within max(10 ms, 10%)
+  for (const h of r.hitches.filter(x => x.wallMs >= minMs).sort((x, y) => y.wallMs - x.wallMs)) {
+    const s0 = h.t - h.wallMs, fire = fires.find(f => f.a <= s0 && s0 < f.b); if (!fire) continue; // by its start, as hitch-ab.ts scenarioRows
+    const ex = exclusion({ a: h.t - h.wallMs, b: h.t, wallMs: h.wallMs, steps: h.steps }, keep);
+    if (ex) { exclAdd(excl, ex.why === 'repro-triggered' ? 'save/load (0-step >= 1 s)' : ex.why, h.wallMs); continue; }
+    const c = cause(h as any, (h.t - t0) / 1000, null), longest = Math.max(0, ...Object.values(h.byEntry ?? {}).map((v: any) => v.ms ?? 0));
+    let plan: typeof plans[number] | null = null;
+    if (longest >= LOG_MS) for (const p of plans) if (!p.used && Math.abs(p.ms - longest) <= Math.max(10, 0.1 * longest) && (!plan || Math.abs(p.ms - longest) < Math.abs(plan.ms - longest))) plan = p;
+    if (plan) plan.used = true;
+    const fr = r.frames.filter(f => f.q >= h.t - h.wallMs && f.q <= h.t + 100).sort((x, y) => y.ms - x.ms)[0];
+    arms.set(fire.arm, [...(arms.get(fire.arm) ?? []), { h, ...c, plan: plan ? `${plan.ms} ms ${plan.label}${plan.phase ? ` (${plan.phase})` : ''}` : '',
+      planKey: plan ? `${plan.label.replace(/ \S+$/, '')}${plan.phase ? ` ${plan.phase.split(' ')[0]}` : ''}` : '',
+      frame: fr ? `${Math.round(fr.ms)} ms${fr.svc?.[0] ? `: ${fr.svc[0].name} ${Math.round(fr.svc[0].ms)}` : ''}` : '', svc: fr?.svc?.[0]?.name ?? '' }]);
+  }
+  const L = [head, '', `Plans joined by duration from ${plans.length} logged sync plans [inferred]; frame = slowest presented frame ending in the iteration (+100 ms) and its longest service.`, '',
+    '| Arm | Cause (class) | n | ms | median | max | lead bucket | longest route-job wait | lock holder | sync plan (entry/reason, top phase) | slowest script run | frame service |', `|${'---|'.repeat(12)}`];
+  const W = ['', `Worst ${topN} per arm`, '', '| Arm | s | ms | class | lead | wait | lock holder | plans (n/ms) | sync plan | slowest script runs (ms) | frame |', `|${'---|'.repeat(11)}`];
+  for (const [arm, ds] of [...arms].sort()) {
+    const by = new Map<string, R[]>(); ds.forEach(d => by.set(d.cls, [...(by.get(d.cls) ?? []), d]));
+    for (const [cls, xs] of [...by].sort((a, b) => b[1].reduce((s, d) => s + d.h.wallMs, 0) - a[1].reduce((s, d) => s + d.h.wallMs, 0))) {
+      // the two most frequent values of a column in this class
+      const t = (k: (d: R) => string) => { const m = new Map<string, number>(); xs.forEach(d => { const v = k(d); if (v) m.set(v, (m.get(v) ?? 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([v, n]) => `${v} (${n})`).join('; '); };
+      const ms = xs.map(d => d.h.wallMs as number);
+      L.push(`| ${arm} | ${cls} | ${xs.length} | ${Math.round(ms.reduce((s, x) => s + x, 0))} | ${Math.round(nearest(ms, 0.5))} | ${Math.round(Math.max(...ms))} | ${t(d => d.lead)} | ${t(d => d.wait.replace(/ \d+ ms$/, ''))} | ${t(d => d.holder.replace(/^(\w+) waited \d+ ms on /, '$1 on ').replace(/ \d+ from /, ' from '))} | ${t(d => d.planKey)} | ${t(d => d.topTask)} | ${t(d => d.svc)} |`);
+    }
+    for (const d of ds.slice(0, topN)) W.push(`| ${arm} | ${Math.round((d.h.t - t0) / 1000)} | ${Math.round(d.h.wallMs)} | ${d.cls} | ${d.lead} | ${d.wait} | ${d.holder} | ${d.plans} | ${d.plan} | ${d.tasks} | ${d.frame} |`);
+  }
+  if (!arms.size) L.push(`| - | no real iteration >= ${minMs} ms inside ${fires.length} firings | | | | | | | | | | |`);
+  return [...L, ...W, '', exclTable(excl, `iterations >= ${minMs} ms inside the firings`).replace(` >= ${SIM_MS} ms`, '')].join('\n');
+}
+
 const jsonl = (f: string) => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
 const csv = (f: string) => {
   if (!existsSync(f)) return [] as R[];
@@ -287,6 +345,34 @@ function selfCheck() {
   assert.equal(V.rows[0].name, 'World/Service'); assert.equal(vr('other services (outside top 3, list walk)').ms100, 10 + 5); // 380+2-370, 100-95
   const vtx = report(va);
   assert.match(vtx, /\| World\/Service \| 1 \| 1 \| 1 \| 305 \(59%\) \| 2 \| 0\.50 \|/); assert.match(vtx, /\| 400 \| services \| 378 \| .* \| World\/Service 300; RenderSystem 50; JobManager 20 \|/);
+  // repro causes: firing off 55-110 s, on 110-175 s; a repro window at 70-81 s does not exclude, nor does the step's own agent
+  // call; the sampler (95-100 s), an upkeep call, the first minute and a 0-step save do; the on route iteration joins the 650 ms
+  // phases line (640 ms plan, within 10%)
+  const rf = [{ a: 55_000, b: 110_000, arm: 'off' }, { a: 110_000, b: 175_000, arm: 'on' }];
+  const rctx = { wins: [...baseWins(rows), { a: 70_000, b: 81_000, why: 'repro-triggered' as const, what: 'stuck_check off' }, { a: 95_000, b: 100_000, why: 'sampler' as const, what: 'native' },
+    { a: 74_600, b: 74_900, why: 'probe call' as const, what: 'stuck_check' }, { a: 104_800, b: 105_100, why: 'probe call' as const, what: 'keep_alive' }], foreground: false, invalid: null, offSrc: 'x' };
+  const rh = [{ t: 75_000, wallMs: 500, steps: 3, taskObjects: 480, tasks: [{ stage: 'taskObjects', name: 'FunctionTask>X.Stuck', ms: 450 }] }, { t: 97_000, wallMs: 400, steps: 3, taskObjects: 390 },
+    { t: 58_000, wallMs: 900, steps: 3 }, { t: 120_000, wallMs: 700, steps: 3, threaded: 680, route: 650, byEntry: { Route_Plan: { n: 1, ms: 640 } } }, { t: 130_000, wallMs: 1500, steps: 0 },
+    { t: 40_000, wallMs: 800, steps: 3 }, { t: 105_000, wallMs: 350, steps: 3 }];
+  const rlog = 'route phases: sync plan 650 ms failed, entry IC Plan/QueueFull/nojob, route 1, planlocked 1; loops entry=0/0 ground=0/0 prepass=0/0 othercaller=0/0; ms plan=1 cell=500 world=100 other=49\n';
+  const rfr = [{ epoch: 0, q: 119_900, ms: 680, fg: 1, svc: [{ name: 'World/Service', ms: 600 }] }];
+  const rc = reproCauses({ tag: 'fx', rows, hitches: rh, frames: rfr, ctx: rctx }, rf, rlog);
+  const has = (s: string) => assert.ok(rc.includes(s), `repro causes: missing ${s}\n${rc}`);
+  has('| off | TaskObjects burst | 1 | 500 | 500 | 500 | script (1) |  |  |  | FunctionTask>X.Stuck (1) |  |');
+  has('| on | route search | 1 | 700 | 700 | 700 | route (1) |  |  | IC Plan/QueueFull/nojob cell (1) |  | World/Service (1) |');
+  has('| on | 119 | 700 | route search | route |  |  | Plan 1/640 | 650 ms IC Plan/QueueFull/nojob failed (cell 500, world 100) |  | 680 ms: World/Service 600 |');
+  has('| first minute | 1 | 900 |'); has('| sampler | 1 | 400 |'); has('| probe call | 1 | 350 |'); has('| save/load (0-step >= 1 s) | 1 | 1500 |');
+  assert.match(reproCauses({ tag: 'fx', rows, hitches: rh, frames: [], ctx: { ...rctx, invalid: 'noisy machine (x)' } }, rf, rlog), /RUN INVALID \(noisy machine/);
+  assert.deepEqual(planLines('sync plan 84 ms, IC Plan, reason Los, entry nojob, route 1'), [{ ms: 84, label: 'IC Plan/Los/nojob', phase: '', used: false }]);
+  // fires: arm notes give one firing per arm note; without step texts every repro window is its own 'arm', named by its step
+  const fw = [{ a: 70_000, b: 81_000, why: 'repro-triggered' as const, what: 'a' }, { a: 90_000, b: 101_000, why: 'repro-triggered' as const, what: 'b' }];
+  assert.deepEqual(reproFires(fw, ['repro x step a [arm off #1]: {}', 'repro x step b [arm on #2]: {}'], rows), [{ a: 70_000, b: 90_000, arm: 'off' }, { a: 90_000, b: 182_000, arm: 'on' }]);
+  assert.deepEqual(reproFires(fw, undefined, rows).map(f => f.arm), ['a', 'b']);
+  // setup steps (docs/168 §7): step a is setup until 75 s -> 'off setup' 70-75, its causes in their own rows; the 500 ms
+  // TaskObjects iteration at 75 s ends there and lands in 'off setup'
+  const sfw = [{ ...fw[0], setupEnd: 75_000 }, fw[1]];
+  assert.deepEqual(reproFires(sfw, ['repro x step a [arm off #1] (setup): {}', 'repro x step b [arm on #2]: {}'], rows), [{ a: 70_000, b: 75_000, arm: 'off setup' }, { a: 75_000, b: 90_000, arm: 'off' }, { a: 90_000, b: 182_000, arm: 'on' }]);
+  assert.match(reproCauses({ tag: 'fx', rows, hitches: [{ t: 74_000, wallMs: 500, steps: 3, taskObjects: 480 }], frames: [], ctx: rctx }, reproFires(sfw, ['repro x step a [arm off #1]: {}', 'repro x step b [arm on #2]: {}'], rows), rlog), /\| off setup \| TaskObjects burst \| 1 \| 500 \|/);
   console.log('freeze-report self-check ok');
 }
 
@@ -297,9 +383,12 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     const opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
     const tags = args.filter((x, i) => !x.startsWith('--') && !['--min', '--top'].includes(args[i - 1]));
     if (!tags.length) { console.error('usage: node tools/harness/freeze-report.ts <tag> [...] [--min 300] [--top 10] | --self-check'); process.exit(2); }
+    const min = Number(opt('--min', '300')), top = Number(opt('--top', '10'));
+    // --repro-causes: also the causes inside the run's repro firings (the windows the tables above exclude);
     // story fuzzer runs (docs/171 §9): the 'by story' tables of story-report.ts after the run's own report
     console.log(tags.map(t => {
-      const r = load(t), txt = report(analyze(r, Number(opt('--min', '300'))), Number(opt('--top', '10')));
+      const r = load(t);
+      const txt = report(analyze(r, min), top) + (args.includes('--repro-causes') ? `\n\n${reproCauses(r, reproFires(r.ctx!.wins, reproSteps(t, r.secs), r.rows), undefined, min, top)}` : '');
       if (!existsSync(story.storyFile(t))) return txt;
       const b = story.byStory(story.joinRun(r, story.parseStory(readFileSync(story.storyFile(t), 'utf8'))).events);
       return `${txt}\n\n### By story template (story-report.ts; story steps = scenario cost, kept)\n\n${b.byTemplate}\n\n### By story step\n\n${b.byStep}`;

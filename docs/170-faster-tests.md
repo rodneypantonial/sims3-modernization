@@ -261,3 +261,40 @@ Without part d (a clean-night timing read, run apart): **2.6 h**. With session r
 ### Checks [verified]
 
 `node tools/release-check.ts --self-check` (new: shared-repro grouping and joined requirements, `{n}` in `nativeRequire`, part d only for new features, the `replaces` row text, `estSecs`, `reuseSaving`; every `replaces` id exists in release-validate.json; every mapped loop derives in both modes and passes `checkLoop`; a feature that replaces old jobs must have a loop repro); `node tools/harness/repro-loop.ts` (198 adaptive steps valid, the new ones included); `queue.ts tools/harness/queues/repro-check-release.json --dry-run` (11 jobs, 11 stop rules, exit 0; asi.0331 is missing in this worktree only); `queue.ts tools/harness/queues/release-check.json --dry-run` after a scratch `--install-repros` (21 jobs, 13 stop rules, exit 0; repros.json restored). Not checked: any game run (I-170-50..56).
+
+## 6. Instances per firing
+
+**Built 2026-10-23, static only: `repro-loop.ts` self-check (161 adaptive steps valid), `release-check.ts --self-check`, `queue.ts --dry-run` of `repro-check-release.json`, `repro-check-route.json`, `route-hitch-loops.json`, `script-hitch-loops.json`, `repro-check.json` (all exit 0); never run in game.** Ledger §279.
+
+Rodney 2026-10-23: shorten the repros by firing more instances per firing (more Sims, objects, stranded Sims per firing, within what a busy real world has) and stop on the instance count (docs/168 §6: a step's `count: {counter}` adds the counter rise, `count: {result}` a numeric answer field; without one each firing is 1 event). The rule is still checked only at ABBA cycle ends, so the floor is one cycle = 2 firings per arm.
+
+| repro | per firing now (was) | counted by | until now (was) | firings old -> new | est. min old -> new |
+|---|---|---|---|---|---|
+| `route-gate-crowd-loop` | 30 spawned + household Go Here plans (same) | firings (crowd_go answers a list) | perArm 2 (4) | 8 -> 4 | 10.7 -> 5.8 |
+| `save-write-loop` | 1 save (same; a save is one instance) | firings | events 4 (6); job needs `saveCount >= 3` | 6 -> 4 | 9.5 -> 6.4 |
+| `alloc-churn-loop` | 8 Sims, 30 objects (5, 20) | `place_objects` `tracked` | events 90 objects (6 firings) | 6 -> 3 | 9.6 -> 4.8 |
+| `unseen-crowd-loop` | 30 walkers (20) | firings (per-walker counters rise on the on arm only) | perArm 2 (4) | 8 -> 4 | 9.3 -> 5.3 |
+| `ip-route-legs-loop` | 30 spawned + household (20) | firings (skip counters on arm only) | perArm 2 (4) | 8 -> 4 | 14.2 -> 7.8 |
+| `winter-pond-loop` | 12 Sims on the ice (6) | firings | perArm 2 (4) | 8 -> 4 | 10.3 -> 5.4 |
+| `pet-guard-loop` | 1 guard/cancel under running jobs, dead sweep each firing (none) | firings (one pet: `pet_guard` has no count) | perArm 2 (4) | 8 -> 4 | 7.1 -> 5.2 |
+| `object-churn-loop` | 20 objects destroyed under 10 routing Sims (10 under 5) | `place_objects` `tracked` | perArm 30 objects (4 firings) | 8 -> 4 | 6.0 -> 3.8 |
+| `diner-crowd-loop` (SV save) | 15 spawned + household (10) | firings | perArm 2 (4) | 8 -> 4 | 10.5 -> 6.3 |
+| `replan-buildbuy-loop` | 30 spawned + household, 2 exits (20) | firings (replan counters on arm only) | perArm 2 (4) | 8 -> 4 | 8.2 -> 4.8 |
+| `route-stuckcheck-reset-loop` | 20 stranded Sims (same: more on one lot is not a real world) | `stuck_check_fire` `armed` | perArm 40 (hand-written 8 firings) | 8 -> 4 | 3.2 -> 1.9 |
+| `route-nopath-crowd-loop` | 30 spawned + household no-path plans | `crowd_unreachable` `sent` | perArm 50 (hand-written 7) | 7 -> 4 | 3.8 -> 2.5 |
+| `route-queuefull-replan-loop` | 30+ Go Here starts + replan-all | firings | perArm 2 (hand-written 6) | 6 -> 4 | 4.5 -> 3.3 |
+| `hitch-stuckcheck-loop` | 12 stranded townies (8) | `strand_many` `stranded` | perArm 120 = 10 firings per arm (hand-written 20) | 20 -> 20 | 6.6 -> 6.6 |
+| `bp-overwatch-ab-loop2`, `candidate-loops-loop`, `hitch-easpread-*`, `hitch-errortrap-loop` | one world-wide pass / one probe per firing | unchanged | unchanged | same | same |
+
+Estimates: the body at fixed `waitS` and adaptive steps at the middle of `minS..maxS` (as `release-check.ts estSecs`), plus the plain steps; [inferred], ledger I-170-57. Sum of the changed rows: ~118 -> ~70 min.
+
+**Loop form for the hand-written route loops:** `route-stuckcheck-reset-loop`, `route-nopath-crowd-loop`, `route-queuefull-replan-loop` and `hitch-stuckcheck-loop` were written out firing by firing; they are now `loop` repros (firing #1 and #2 give the body, every 0/1 or true/false that differs becomes `"$on"`; trailing counter reads moved to `cleanup` or dropped: the harness reads the counters itself). `route-sv-seacheck-freeze` stays hand-written: its on values (`synccapus 1000000`) are not switches `"$on"` can express.
+
+**pet-guard: why 6 firings gave `discDeadSweep` 0** [verified in `native/ts3native/discourage.cpp`]: a dead-id sweep runs only for a deferred Remove record (an async route job running at the call) whose object is gone when D drains it (`DiscApplyOne`). With `[Discourage] DestroyApply=1` (default) the destroy gate `DiscOnDestroy` applies the slot's Remove at `ObjectService_DestroyById` while the slot still exists (`discDestroyApplied`), so the sweep never runs; ledger I-84-7-12 already says the sweep counters need the gate off. `kill_sim` never reaches it: a dead Sim is not destroyed. Now each firing sends the 10 spawned Sims on Go Here plans 2 s before the cancel and sets `native_set {discdestroy: 0}` around the cancel (both arms), so each firing makes one sweep; a plain one-off guard/cancel with the gate on runs first for the gate. `bp-rcr-pet-guard` requires `discDeadSweep >= 2` (was `>= 1`); `discDestroyApplied` is read, not required (the one-off depends on a job running at that moment).
+
+**Caveats:**
+- Instances are not independent hitch events where one firing's instances share a tick: the off arm of the stuck checks runs every check in one alarm tick, a build/buy exit replans everyone in one tick. So `hitch-stuckcheck-loop` (a clean-night timing A/B whose expect is one hitch per firing) keeps 10 firings per arm. The route repros' pass rules count instances (failed plans, stuck checks), which the new rule fits; read their hitch A/B per firing (`hitch-ab.ts --scenario`) and rerun with a larger `until` if it says not enough events.
+- `release-check.ts derive` copies each loop step as is, `count` included, so its part c `{events: 4}` and part d `{perArm: 10}` now count objects / stuck checks / plans for the counted repros (`alloc-churn`, `object-churn`, route loops), i.e. one firing or one cycle; its estimate and note text still say firings (owner of `release-check.ts` to decide).
+- `diner-crowd-loop` moved to `Baseline-SV-Spring` on master (Hogan's diner is SV); `route-stuckcheck-reset-loop` and `route-nopath-crowd-loop` still use its x,z on `Baseline-BP-Spring` (as before this change; not checked here).
+
+**Agent command gaps (ts3agent, not edited here):** `crowd_go` and `crowd_sea_lot` answer `sent` as a list of names: a numeric `count` would let the crowd loops count plans; `spawn_sims` answers `sims` as a list (no count); `remove_objects` answers `removed` as a list (counting destroys, not places, would be exact); `pet_guard` drives only the household's first pet: a `pets: n` (<= 6, the household cap; `make_sim {species: dog}` exists) would give 2-3 guards per firing; native counters (`asyncStarted`, `discDeadSweep`, `dpParked`, `saveCount`) cannot be a `count: {counter}` (that reads ts3fixes counters from `patches` only).
