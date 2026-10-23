@@ -13822,6 +13822,33 @@
     ]
   },
   {
+    "id": "ip-steer-pass-loop",
+    "bug": "IP natural play 2026-10-22 (asi.0332): 750 sim iterations >= 50 ms whose longest route-job wait is the steering obstacle query 0x85FE10 (57 of 255 iterations >= 200 ms, 6 of 7 'locomotion' freezes >= 300 ms); S2/AvoidRO/Gate0RO/DeferFootprint(2)/RouteToObjRO were all off in that set (docs/175)",
+    "fix": "lock-free locomotion pass while a route job runs (docs/152 B1 pass part): [SteerRO] + [AvoidRO] + [Gate0RO] + [Discourage] DeferFootprint / DeferFootprint2 + [RouteToObjRO], one native_set arm (all six together: a removed taker hands its wait to the next one in the same tick, docs/152 §1)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): never run. Forced loop (docs/175 §4): 30 spawned Sims + the household Go Here to the farthest community lot (one destination, so they steer round each other and the lot's objects while the other plans' async jobs hold +0x918), fixed 45 s window on both arms (timing A/B: no arm-dependent stop), home leg as setup. Needs the six modules installed by the ini (Enabled=1); the arm flips their Mode switches. Gate0RO answers only while steerro and avoidro are on (G0_FB_PIECES otherwise), so the arm must flip all of them.",
+    "expect": "no crash, no tripwire line; on arms: steerTaken, avTakenMiss, g0Served, usfDeferred rise; key 0x85FE10 near 0 on, no shadow mismatch",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "setup": true, "args": {"steerro": "$on", "avoidro": "$on", "gate0ro": "$on", "deferfootprint": "$on", "deferfootprint2": "$on", "routetoobjro": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 45, "note": "fire: 30+ Sims walk to one lot while their jobs run" },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 40, "note": "back (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 16
+    },
+    "cleanup": [
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
+  },
+  {
     "id": "winter-pond-loop",
     "bug": "rare-winter-pond ran once per job (plain, minutes)",
     "fix": "[WaterJps] (native_set waterjps arms)",
