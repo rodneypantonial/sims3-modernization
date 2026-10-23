@@ -366,3 +366,29 @@ FAIL "sim clock stuck at day 1 08:00 for ~60 s", 29 stories, 75 log lines; ledge
 | travel-vacation: missing argument 'world' | template | `world: "france"` |
 
 Open: `pregnancy_advance` NullReferenceException (Katelyn, partner Bobbie), `cas_open` / `set_skill` timeouts were the trip's loading screen. Next: rerun `queues/story-smoke.json` and read the `not available` and `label never matched` counts.
+
+## 14. Story-smoke rerun crash: 0x575651 after a pet `make_sim` (2026-10-23; static + logs, fixes built, no game run)
+
+Sources: `probe-out/queue/chain148.log` (asi.0332, BP, change set 87c8880d5982), `xcpt LAPTOP-M15 26-10-23 11.20.26.txt` (the game's own report in `Documents\Electronic Arts\The Sims 3\`), `probe-out/profile/story-smoke-2026-10-23-bp-story-smoke-story.jsonl`. Disassembly of the Steam `TS3W.exe` copy with capstone (no decompiled code here). Ledger §294.
+
+**Fault [verified: registers + disassembly].** ACCESS_VIOLATION reading `0x30` at `0x575651`, 03:20:26 UTC. `0x575650` is a vector size helper (`(end - begin) / 0x70`, reads `[ecx+4]`/`[ecx+8]`); `ecx = 0x28`, `eax = 0`, so its caller passed `null + 0x28`. Caller frame `0x950F56` is in `0x950DD0`, the Sim component's message handler (vtable slot `0x1044060`), branch for message `0x7334B554`: it loads the message's `+0x14` pointer and calls `0x575650` on `+0x28` of it **without a null check**; the sibling branch for message `0xD07EF517` checks `+0x14` first (`0x950DE5`). `ebp = 0x7334B554` in the dispatcher frame `0x44D78C` (EAMessage handler loop, docs/61) confirms the message id. The game's stack scan also lists `0x59ED59` (an update list) and three addresses outside any module (scan noise).
+
+**Message origin [verified: xrefs].** `0x7334B554` is built only in `0x950C00` (one caller, `0x5A8300`), the body of the script IC `CASUtils_SetBodyShapeInGameObjectImpl 0x5A82B0` (docs/data/ic-safety.csv): it writes the four body-shape floats, then fills message `+0x14` from a component's virtual `+0x20` (component lookup `0x935770` by `[0x11DC484]`) and posts it with `0x692F70` (sim-to-render message buffer, docs/22). When that virtual returns null the message still goes out with `+0x14 = 0`, and the handler faults. Script side: `SimDescription.UpdateBodyShape` -> `SetBodyShapeInGameObject` -> the IC, called from `SimUpdate` for every instantiated Sim, pets included.
+
+**Trigger [inferred].** Story `pet-adopt` #12 ran `make_sim {species: Dog}` at 03:20:24.19 (667 ms, ok), the fault came ~2 s later; nothing else made or reshaped a Sim in between (03:20:25 `household_funds` only). The agent's `make_sim` defaulted age to `Toddler`, so this was a **Toddler Dog**: `Sim.MakePet` does not check the age, and pets have only Child/Adult/Elder. The likely null is the new pet's model/rig object for an age that has none (not checked further). It was the first pet `make_sim` without an age in every logged run (4 Adult Horses ran clean). The second candidate is the build-mode switch: the `between` action at 03:20:04 entered build mode and asked for live mode 10 s later, but `build_mode` only queues the switch: at 03:20:14 `outfit_change` still saw `BuildModeState`. `make_sim` itself checked `LiveModeState` (it already had `RequireLive`) and passed at 03:20:24, so the game was live again by then; the build-mode exit 10 s earlier is not ruled out. Repros `pet-toddler-crash` and `pet-in-build-mode` (repros.json, not run) tell them apart.
+
+**Fixes (agent built in the worktree, no game run).**
+
+| Layer | Change |
+|---|---|
+| ts3agent `make_sim` | pets default to Adult; any pet age other than Child/Adult/Elder is refused (`a Dog cannot be Toddler`) |
+| ts3agent `RequireLive` | also on `buy_object`, `sell_object`, `move_object`, `place_object`, `replace_object`, `set_transform`, `remove_objects`, `age_up`, `place_sim` (`make_sim`, `make_occult`, `pregnancy_advance`, `start_fire`, `spawn_sims`, `place_objects`, `kill_sim`, `zombies`, `own_vehicle` had it). Rule (Rodney): Sims are created only in live mode or in CAS's own flow, objects only in live mode or through the game's own build/buy placement |
+| story-fuzzer `between` | owns the game: waits for everyone's in-flight calls, `build_mode on`, waits for `BuildModeState` (30 s), holds 5-15 s, `build_mode off`, then waits for `LiveModeState` (asks `enter_live_mode` again every ~10 s, 60 s cap). Not live after 60 s = the run stops (`game not back in live mode`) instead of running stories in build mode. Logs `hold` so `--replay` sends `off` at the same offset and waits for live too |
+| story-fuzzer mode steps | a step that opens build/buy/CAS (`build_mode on`, `buy_open`, `cas_open`) takes the same lock for its story (AsyncLocalStorage run number: its own calls pass, other stories and the day planner wait) until a closing step (`build_mode off`, `buy_close`, `cas_close`) is confirmed live, or the story ends (then live is forced) |
+| story-fuzzer | `not in live mode` = not available (skip, not a failure) |
+| templates | `pet-adopt`: Dog Adult, Cat Child; `shop-buy-place-furniture`, `build-sell-replace`: `buy_object`/`sell_object` after `buy_close` |
+| story-lint | Sim/object commands between an open and a close of build/buy/CAS, and pet `make_sim` ages, are errors |
+
+Self-checks: `story-fuzzer.ts` (fake game now tracks the sub state with a 3 s switch delay: with `modeP: 1` no Sim/object call lands outside live mode, every `between` returns, a game stuck in build mode stops the run), `--check`, `story-lint.ts --self-check`, `repro-loop.ts`, `queue.ts --self-check`; agent package built.
+
+`pregnancy_advance` NullReferenceException (§13): not the same cause. It is a managed exception the agent caught and answered, no native fault, and it ran in live mode; its stack was not kept in any log still on disk. Next story run logs it again (the error text carries the stack).

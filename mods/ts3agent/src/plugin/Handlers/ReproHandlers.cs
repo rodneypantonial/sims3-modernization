@@ -380,6 +380,7 @@ namespace Ts3Agent
         // place_sim {sim, x, z, y?}: stand the Sim at a world position (resets what it was doing, like the game's teleport)
         static object PlaceSim(Args a)
         {
+            RequireLive();
             Sim s = Util.FindSim(a, "sim");
             Vector3 p = s.Position;
             p.x = (float)a.Double("x");

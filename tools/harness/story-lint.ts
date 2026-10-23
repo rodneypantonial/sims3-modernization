@@ -54,6 +54,8 @@ const LABELS: Rule[] = [
 const ROMANTIC = /partner|fianc|spouse|married|romantic/i, ENGAGED = /partner|fianc|spouse|married/i;
 // steps that only set the scene: a story needs one non-optional step outside these (rule standin)
 const SETUP = new Set(['set_speed', 'auto_dialog', 'pending_dialogs', 'household_funds', 'cancel_interactions', 'modify_relationship', 'autonomy', 'career', 'restore_outfit']);
+// agent commands that refuse outside live mode (ts3agent RequireLive, docs/171 §14)
+export const LIVE_ONLY = new Set(['make_sim', 'make_occult', 'pregnancy_advance', 'start_fire', 'buy_object', 'sell_object', 'move_object', 'place_object', 'replace_object', 'set_transform', 'place_objects', 'remove_objects', 'spawn_sims', 'kill_sim', 'age_up', 'zombies', 'own_vehicle', 'place_sim']);
 const PREPARABLE = new Set(['object', 'age', 'occult', 'pet', 'season', 'moon']);
 const KNOWN_OBJECTS = new Set(KIND_NAMES.map(norm));
 const band = (a: string) => a === 'Teen' ? 'teen' : YA_UP.includes(a) ? 'adult' : 'young';
@@ -68,6 +70,14 @@ export function lintTemplate(t: Template): string[] {
   const eps = new Set(t.needs?.filter(n => n.kind === 'ep').flatMap(n => list(n.value)).map(norm));
   const bad = (r: string | undefined, ok: string[]) => r ? ages(r).filter(a => !ok.includes(a)) : [];
   const ageRule = (r: string | undefined, ok: string[], what: string) => { const x = bad(r, ok); if (x.length) at(`${what}: role ${r} may be ${x.join('/')}`); };
+  // docs/171 §14: Sims and objects change only in live mode; pets have no Baby/Toddler/Teen/YoungAdult (MakePet does not check)
+  let mode = '';
+  for (const s of t.steps) {
+    if (s.cmd === 'buy_open' || s.cmd === 'cas_open' || s.cmd === 'build_mode' && s.args?.on !== false) mode = s.cmd;
+    else if (s.cmd === 'buy_close' || s.cmd === 'cas_close' || s.cmd === 'build_mode') mode = '';
+    else if (mode && LIVE_ONLY.has(s.cmd)) at(`${s.cmd} after ${mode}: Sims and objects change only in live mode (close it first)`);
+    if (s.cmd === 'make_sim' && s.args?.species && s.args.species !== 'Human' && !['Child', 'Adult', 'Elder'].includes(s.args.age ?? 'Adult')) at(`make_sim: a ${s.args.species} cannot be ${s.args.age} (pets: Child, Adult, Elder)`);
+  }
   const pair = (a: string | undefined, b: string | undefined, what: string) => {
     if (!a || !b || a === b) return;
     const bs = new Set([...ages(a), ...ages(b)].map(band));
@@ -196,6 +206,10 @@ export async function lintDry(content: Content, seeds: number[]) {
 async function selfCheck() {
   const T = (id: string, actors: Role[], steps: TStep[], needs: any[] = []): Template => ({ id, category: 'normal', actors, needs, steps });
   const has = (t: Template, m: RegExp) => assert.ok(lintTemplate(t).some(x => m.test(x)), `${t.id}: expected ${m} in ${lintTemplate(t).join(' / ')}`);
+  // live mode only (docs/171 §14): no buy inside buy mode, no toddler dog
+  has(T('buy-in-buy', [], [{ cmd: 'buy_open' }, { cmd: 'buy_object', args: { product: 'random' } }, { cmd: 'buy_close' }]), /buy_object after buy_open/);
+  has(T('pup', [], [{ cmd: 'make_sim', args: { species: 'Dog', age: 'Toddler' } }]), /a Dog cannot be Toddler/);
+  assert.deepEqual(lintTemplate(T('buy-ok', [], [{ cmd: 'buy_open' }, { cmd: 'buy_close' }, { cmd: 'buy_object', args: { product: 'random' } }, { cmd: 'make_sim', args: { species: 'Cat' } }])), []);
   // age: toddler cooking, child pregnancy, elder age-up, teen wedding
   has(T('tod-cook', [{ role: 'c', age: ['Toddler', 'Adult'] }], [{ cmd: 'interact', actor: 'c', label: 'Have Dinner', target: { find: 'object', value: 'fridge' } }], [{ kind: 'object', value: 'fridge' }]), /cooking is Teen\+: role c may be Toddler/);
   has(T('kid-preg', [{ role: 'm', age: ['Child'], gender: 'Female' }, { role: 'd', age: ['Adult'], gender: 'Male' }], [{ cmd: 'pregnancy_advance', args: { sim: '$actor.m', partner: '$actor.d', to: 'birth' } }]), /pregnancy is YA\/Adult: role m may be Child/);

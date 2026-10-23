@@ -907,6 +907,7 @@ namespace Ts3Agent
 
         static object BuyObject(Args a)
         {
+            RequireLive();
             string key = a.Str("product");
             BuildBuyProduct prod = null;
             foreach (BuildBuyProduct p in Catalog())
@@ -955,6 +956,7 @@ namespace Ts3Agent
 
         static object SellObject(Args a)
         {
+            RequireLive();
             GameObject o = FindTarget(a, "target");
             if (o is Sim || o is Lot) throw new McpException("that cannot be sold");
             if (!o.CanBeSold()) throw new McpException(Util.ObjectName(o) + " cannot be sold");
@@ -974,6 +976,7 @@ namespace Ts3Agent
 
         static object MoveObject(Args a)
         {
+            RequireLive();
             GameObject o = FindTarget(a, "target");
             if (o is Sim || o is Lot) throw new McpException("use go_here to move sims");
             Vector3 pos;
