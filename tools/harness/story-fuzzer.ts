@@ -25,6 +25,7 @@ import { checkStep, runStep, type LoopStep } from './repro-loop.ts';
 import { FIXTURE, fromAgent, getCensus, isAny, KINDS, MOON, norm, normalize, needStatus, hasNeed, samplesOf, type Census, type Kind, type Need } from './story-census.ts';
 import { lintContent } from './story-lint.ts'; // cycle is fine: neither file uses the other at load time
 import { runDays, withDays, type DaysConfig } from './story-day.ts';
+import { createHousehold } from './story-households.ts';
 
 export const CATEGORIES = ['normal', 'lifestage', 'chaos', 'occult', 'world'];
 export const AGES = ['Baby', 'Toddler', 'Child', 'Teen', 'YoungAdult', 'Adult', 'Elder'];
@@ -53,7 +54,7 @@ type Persona = Bias & { id: string; household?: { ages?: string[] } };
 export type Content = { templates: Template[]; personas: Persona[]; categories: Record<string, number>; worlds: Record<string, Bias> };
 // drive: household (default, docs/179 R-HH-4: a player orders only the active household; townies fill only roles that never
 // act) | world (stress: seeded townies are driven too, spawned when short; the pre-2026-10-23 behaviour)
-export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean; realism?: string[]; drive?: 'household' | 'world' };
+export type StoryConfig = { seed?: number; stories?: number; minutes?: number; driven?: [number, number]; parallel?: number; gapS?: [number, number]; cameraP?: number; modeP?: number; maxPrepares?: number; maxSpawns?: number; only?: string[]; categories?: Record<string, number>; persona?: string; content?: string; replay?: string; from?: number; to?: number; censusOnly?: boolean; days?: boolean | DaysConfig; travel?: boolean; realism?: string[]; drive?: 'household' | 'world'; household?: string; personaOf?: Record<string, string> };
 // the role a step orders (its actor, or $actor.<role> as the sim argument)
 export const actorOf = (s: TStep) => s.actor ?? /^\$actor\.([A-Za-z0-9_-]+)$/.exec(String(s.args?.sim ?? ''))?.[1];
 
@@ -245,7 +246,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
   }
   const assignPersona = (s: Sim) => {
     const fit = content.personas.filter(p => !p.household?.ages || p.household.ages.includes(s.age));
-    s.persona = (cfg.persona && content.personas.find(p => p.id === cfg.persona)) || R.pick(fit.length ? fit : content.personas);
+    s.persona = (cfg.persona && content.personas.find(p => p.id === cfg.persona)) || content.personas.find(p => p.id === cfg.personaOf?.[s.name]) || R.pick(fit.length ? fit : content.personas);
   };
   driven.forEach(assignPersona);
   print(`story: ${C.world}, save ${scratch}, seed ${seed}, ${driven.length} driven Sims (${driven.filter(s => s.active).length} household${world ? ', drive world: townies ordered too (stress)' : `, ${others.length} townies as partners only`}), ${eligible.length}/${content.templates.length} templates eligible`);
@@ -642,6 +643,8 @@ export const parseConfig = (spec: string): StoryConfig => {
   if (c.censusOnly !== undefined && typeof c.censusOnly !== 'boolean') throw new Error('story config: censusOnly must be true or false');
   if (c.travel !== undefined && typeof c.travel !== 'boolean') throw new Error('story config: travel must be true or false');
   if (c.drive !== undefined && c.drive !== 'household' && c.drive !== 'world') throw new Error('story config: drive must be household or world');
+  // household: save (default) plays the save's active household; generated | <id> = a docs/181 household made in CAS first
+  if (c.household !== undefined && (typeof c.household !== 'string' || !c.household)) throw new Error('story config: household must be save, generated or a stories/households id');
   if (c.days !== undefined && typeof c.days !== 'boolean' && !(c.days && typeof c.days === 'object' && !Array.isArray(c.days)
     && ['tickS', 'workPursuits', 'freePursuits'].every(k => c.days[k] === undefined || Number(c.days[k]) >= 0) && ['nightSkip', 'town'].every(k => c.days[k] === undefined || typeof c.days[k] === 'boolean')
     && (c.days.rotate === undefined || Number.isInteger(c.days.rotate) && c.days.rotate >= 0)))
@@ -667,7 +670,10 @@ export function loadStory(spec: string, o: { seed?: string; envFree?: boolean })
       const sio: StoryIO = { ...io, now: Date.now, envFree: o.envFree, log: l => appendFileSync(f, JSON.stringify(l) + '\n'), print: l => console.log(`${stamp()} ${l}`) };
       try {
         if (replayLines) await replayStories(sio, cfg as any, replayLines);
-        else await runStories(sio, cfg, content!);
+        else {
+          if (cfg.household && cfg.household !== 'save') cfg.personaOf = await createHousehold(sio, cfg.household, cfg.seed!) ?? undefined;
+          await runStories(sio, cfg, content!);
+        }
       } catch (x: any) { console.log(`${stamp()} FAIL: ${x.message}`); appendFileSync(f, JSON.stringify({ kind: 'skip', t: Date.now(), story: '*', why: 'run', error: x.message }) + '\n'); }
     },
   };

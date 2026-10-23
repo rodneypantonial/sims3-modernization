@@ -143,3 +143,5 @@ stand-in for Buy mode, labelled stress). 34 natural, 56 cheat (`reflect_call` tr
   are ledger items I-179-1..6 (docs/51 §296).
 - Done in docs/171 §16 (ledger §298): `drive: household` (default), paid Buy-mode prepares, travel by role, `envGuard: false` for
   story runs (seasons pass), old age as natural death. Next toward natural-only runs: the remaining cheat setup steps (§4).
+- Traits and households: our own CAS households (traits, lifetime wishes, favourites, expected consequences, `make_household`)
+  are in docs/181.

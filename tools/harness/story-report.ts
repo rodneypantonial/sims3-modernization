@@ -21,6 +21,7 @@ import { baseWins, cause, exclusion, holderText, STEP_POST_MS, type RunCtx } fro
 import { keyName } from './hitch-attr-report.ts';
 import { parseSyncLines } from './route-phases-report.ts';
 import { DAY_TYPES, dayFails, lintDays, TOWN_KEYS } from './story-day.ts';
+import { householdReport } from './story-households.ts';
 
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile');
@@ -198,13 +199,15 @@ export function report(tag: string, r: Run, lines: Line[], base: Base = DOCS161,
   const j = joinRun(r, lines), b = byStory(j.events), census = lines.find(x => x.kind === 'census'), dr = daysReport(lines), tr = townReport(lines);
   const L = [`## ${tag}: hitches by story (docs/171 §9)`, ''];
   if (r.ctx?.invalid) L.push(`**RUN INVALID: ${r.ctx.invalid}** (read only, not a timing result)`, '');
-  if (Number.isNaN(j.off)) return [...L, 'No frames.csv: no epoch-QPC offset, story join skipped.', '', '### Coverage', '', coverage(lines), ...(dr ? ['', dr] : []), ...(tr ? ['', tr] : [])].join('\n');
+  if (Number.isNaN(j.off)) return [...L, 'No frames.csv: no epoch-QPC offset, story join skipped.', '', '### Coverage', '', coverage(lines), ...(dr ? ['', dr] : []), ...(tr ? ['', tr] : []), ...(householdReport(lines) ? ['', householdReport(lines)] : [])].join('\n');
   L.push(`Story log: ${j.steps.length} steps, seed ${[...new Set(j.steps.map(s => s.seed))].join(', ') || '-'}, world ${census?.world ?? j.steps[0]?.world ?? '-'}, save ${j.steps[0]?.save ?? '-'}. ` +
     `Kept ${j.events.length} events >= ${MIN_MS} ms (${j.events.filter(e => e.steps.length).length} in story step windows: call + ${STEP_POST_MS / 1000} s); dropped ${[...j.dropped].map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`, '');
   L.push('### By story template', '', b.byTemplate, '', '### By story step', '', b.byStep, '', `### ${newCauses(j.events, base, baseLabel)}`, '');
   L.push(`### Worst ${topN}`, '', '| s | kind | ms | stories (step cmd actor -> target @ lot) | cause | slowest script runs | sync plan |', '|---|---|---|---|---|---|---|');
   for (const e of [...j.events].sort((p, q) => q.ms - p.ms).slice(0, topN))
     L.push(`| ${Math.round(e.s)} | ${e.kind} | ${Math.round(e.ms)} | ${e.steps.map(s => `${s.story}#${s.run} ${s.step} ${s.cmd} ${s.actor ?? ''} -> ${fmt(s.target)} @ ${fmt(s.lot)}`).join('; ') || NAT} | ${e.f.cls} / ${e.f.lead}${e.f.wait ? `, wait ${e.f.wait}` : ''}${e.f.holder ? `, ${e.f.holder}` : ''}${e.f.svc ? `, ${e.f.svc}` : ''} | ${e.tasks} | ${e.plan}${e.f.phase ? ` (${e.f.phase})` : ''} |`);
+  const hh = householdReport(lines, j.events);
+  if (hh) L.push('', hh);
   L.push('', '### Coverage', '', coverage(lines));
   if (dr) L.push('', dr);
   if (tr) {
