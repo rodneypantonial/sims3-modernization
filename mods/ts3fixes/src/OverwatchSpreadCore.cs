@@ -42,6 +42,11 @@ namespace Ts3Fixes
             return f != null && f.FieldType == typeof(int);
         }
 
+        // Marker version from which Overwatch's Stuck Check sleeps a frame after each route check itself (upstream patch v2):
+        // then overwatchstuck still counts but adds no yield of its own. 0 = no marker or not read yet, -1 = faked.
+        public const int kStuckYieldVersion = 2;
+        public static bool OurStuckYield(int upstreamVersion) { return upstreamVersion < kStuckYieldVersion; }
+
         public static float SlotMinutes(int index, int gapMinutes) { return index * (float)gapMinutes; }
 
         // Chain (docs/145 §11): what the PerformAlarm hook does for the index-th type of Overwatch's own loop.
