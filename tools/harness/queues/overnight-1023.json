@@ -1871,6 +1871,38 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 76
+    },
+    {
+      "id": "sv-soak-v014",
+      "note": "Soak regression guard for sv-soak-cand (3 >= 1 s, max 2273 ms = own-START route jobs 816-2281 ms with the sim in WaitAsyncDone/WaitJobDone, native log): v0.1.4 = asi.rel0360 + shipped ini, same 45 min seeded natural play. Read: hitch-ab.ts sv-soak-v014 vs sv-soak-cand; if v0.1.4 shows the same >= 1 s count, the own-job waits are pre-existing (post-release: own-job cap), not a v0.1.5 regression.",
+      "asi": "game-copy/ts3native.asi.rel0360",
+      "ini": {
+        "GC.Enabled": 1,
+        "RouteAsync.Enabled": 1,
+        "RouteAsync.Mode": 1,
+        "SaveWrite.Enabled": 1,
+        "Decompress.Enabled": 1,
+        "WaterJps.Enabled": 1,
+        "RouteGate.Enabled": 1,
+        "RouteGate.Sites": 1,
+        "RouteGate.Enforce": 1,
+        "Discourage.Enabled": 1,
+        "Discourage.Mode": 1,
+        "LotRemoveGuard.Enabled": 1,
+        "OptsInit.Enabled": 1
+      },
+      "save": "Baseline-SV-Spring",
+      "run": {
+        "profile": {
+          "minutes": 45,
+          "seed": 12345
+        }
+      },
+      "minCounters": 72,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 60
     }
   ]
 }
