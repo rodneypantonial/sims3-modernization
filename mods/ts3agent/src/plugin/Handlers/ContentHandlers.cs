@@ -76,6 +76,8 @@ namespace Ts3Agent
             return f;
         }
 
+        // Sims and objects change only in live mode (Create A Sim and the game's own build/buy placement are the game's flows):
+        // see docs/171 §14 (native fault 0x575651 after a make_sim 10 s past a build-mode switch)
         static void RequireLive()
         {
             if (SubState() != "LiveModeState") throw new McpException("not in live mode (state " + SubState() + ")");
@@ -208,6 +210,7 @@ namespace Ts3Agent
         // any other id is refused. An object a Sim is using is left alone and reported; retry it later.
         static object RemoveObjects(Args a)
         {
+            RequireLive();
             List<ulong> created = CreatedObjects();
             List<ulong> ids = new List<ulong>();
             if (a.Has("ids")) foreach (object o in a.List("ids")) ids.Add(Convert.ToUInt64(o, System.Globalization.CultureInfo.InvariantCulture));

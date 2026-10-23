@@ -589,6 +589,7 @@ namespace Ts3Agent
 
         static object AgeUp(Args a)
         {
+            RequireLive();
             Sim s = Util.FindSim(a, "sim");
             if (s.SimDescription.Elder && !a.Bool("confirm_elder_death", false))
                 throw new McpException(s.FullName + " is an Elder: aging up means dying of old age. Pass confirm_elder_death=true if that is really wanted.");

@@ -4,8 +4,8 @@
     "needs": [{ "kind": "ep", "value": "Pets", "prepare": false }],
     "steps": [
       { "cmd": "household_funds", "args": { "add": 2000 } },
-      { "cmd": "make_sim", "args": { "species": "Dog" }, "waitS": 20 },
-      { "cmd": "make_sim", "args": { "species": "Cat" }, "waitS": 20, "optional": true }
+      { "cmd": "make_sim", "args": { "species": "Dog", "age": "Adult" }, "waitS": 20 },
+      { "cmd": "make_sim", "args": { "species": "Cat", "age": "Child" }, "waitS": 20, "optional": true }
     ],
     "cooldownMin": 480, "maxConcurrent": 1, "note": "gap: adoption-center flow (rabbit hole dialog) not driven; make_sim stands in" },
 

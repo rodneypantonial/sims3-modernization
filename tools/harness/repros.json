@@ -14455,5 +14455,78 @@
         "waitS": 20
       }
     ]
+  },
+  {
+    "id": "pet-toddler-crash",
+    "bug": "story-smoke 2026-10-23 BP (chain148, asi.0332): ACCESS_VIOLATION reading 0x30 at 0x575651 (EA SetBodyShape render message 0x7334B554 handler 0x950DD0 without its null check) 2 s after make_sim {species: Dog} with the old default age Toddler (docs/171 §14, ledger §293)",
+    "fix": "ts3agent make_sim: pets only Child/Adult/Elder (default Adult); templates name the age",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): calls the game's own Sim.MakePet with a Toddler Dog through reflect_call (the vanilla path the old make_sim took), in live mode. Crash at 0x575651 within ~30 s = toddler-pet cause verified; no crash = run pet-in-build-mode next. Our build crashed = run it on the tested build too.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Actors.Sim.MakePet",
+          "args": [
+            "@sim.Position",
+            "Toddler",
+            "Female",
+            "Dog"
+          ]
+        },
+        "waitS": 30
+      }
+    ],
+    "expect": "crash at 0x575651 (cause verified) or a toddler-aged Dog and no crash (cause refuted)"
+  },
+  {
+    "id": "pet-in-build-mode",
+    "bug": "same crash (docs/171 §14): the second candidate, a pet made while the game is in or leaving build mode (the between build_mode switch 10-20 s before the crash left the game in BuildModeState)",
+    "fix": "ts3agent RequireLive on Sim and object commands; story-fuzzer holds every call until the game is back in live mode",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-23): Sim.MakePet (Adult Dog, a valid age) through reflect_call in build mode, then build_mode off and a second one while the switch to live runs. Run only after pet-toddler-crash.",
+    "steps": [
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Actors.Sim.MakePet",
+          "args": [
+            "@sim.Position",
+            "Adult",
+            "Female",
+            "Dog"
+          ]
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 0
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Actors.Sim.MakePet",
+          "args": [
+            "@sim.Position",
+            "Adult",
+            "Male",
+            "Cat"
+          ]
+        },
+        "waitS": 30
+      }
+    ],
+    "expect": "no crash = build mode is not the cause"
   }
 ]

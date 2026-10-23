@@ -20,6 +20,7 @@
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { checkStep, runStep, type LoopStep } from './repro-loop.ts';
 import { FIXTURE, fromAgent, getCensus, isAny, KINDS, MOON, norm, normalize, needStatus, hasNeed, samplesOf, type Census, type Kind, type Need } from './story-census.ts';
 import { lintContent } from './story-lint.ts'; // cycle is fine: neither file uses the other at load time
@@ -34,7 +35,10 @@ const TARGET_KINDS: Kind[] = ['object', 'shop', 'rabbithole', 'venue', 'age', 'o
 // guard (story-smoke 2026-10-23, docs/171 §13); skipped unless the config sets travel: true (then run it with parallel: 1)
 const TRAVEL = new Set(['travel_vacation', 'travel_university', 'travel_future', 'travel_home']);
 // the Sim is not there now (despawned townie, at work, in a rabbit hole, another world) or lacks the motive: a skip, not a failure
-export const UNAVAILABLE = /no sim named|not (currently )?in the world|not instantiated|has no motive|^busy: |^no enabled interactions/;
+// "not in live mode": the agent refuses Sim and object changes outside live mode (docs/171 §14)
+export const UNAVAILABLE = /no sim named|not (currently )?in the world|not instantiated|has no motive|^busy: |^no enabled interactions|^not in live mode/;
+// steps that leave live mode: the story owns the game from there until its end (docs/171 §14)
+export const leavesLive = (s: { cmd: string; args?: any }) => s.cmd === 'buy_open' || s.cmd === 'cas_open' || s.cmd === 'build_mode' && s.args?.on !== false;
 // a pie label matches the whole entry or any path segment ("Friendly... / Chat" matches "Chat")
 export const labelHit = (entry: string, want: string) => String(entry).toLowerCase().split(' / ').some((_, i, a) => a.slice(i).join(' / ').startsWith(want));
 export const STORIES_DIR = resolve(import.meta.dirname, 'stories');
@@ -182,7 +186,8 @@ async function scratchGuard(io: StoryIO, seed: number): Promise<{ base: string; 
 export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content): Promise<Coverage> {
   const seed = cfg.seed ?? 1, R = rng(seed), t0 = io.now(), print = io.print ?? (() => {});
   const capMs = cfg.minutes ? cfg.minutes * 60000 : Infinity, maxStories = cfg.stories ?? Infinity;
-  const timeUp = () => io.halted() || io.now() - t0 >= capMs;
+  let stop = ''; // set when the game cannot be brought back to live mode (ensureLive): every story and the day planner end
+  const timeUp = () => io.halted() || io.now() - t0 >= capMs || !!stop;
   const { base, scratch } = await scratchGuard(io, seed);
   let census = io.census, cached = true;
   if (!census) ({ census, cached } = await getCensus(io.ag, base, !!cfg.censusOnly));
@@ -244,9 +249,40 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     * (lead.persona?.categoryBias?.[t.category] ?? 1) * prefixBias(lead.persona?.templateBias, t.id)
     * (wbias.categoryBias?.[t.category] ?? 1) * prefixBias(wbias.templateBias, t.id);
 
-  // build mode switches wait for in-flight calls and hold new ones (a step must not land in build mode)
-  let gate: Promise<void> | null = null, inflight = 0;
-  const call = async (cmd: string, args?: object, to?: number) => { while (gate) await gate; inflight++; try { return await io.ag(cmd, args, to); } finally { inflight--; } };
+  // game modes (docs/171 §14): a mode switch (the between action, or a story step that opens build/buy/CAS) owns the game
+  // until it is back in live mode: it waits for everyone else's in-flight calls, then holds other stories' and the day
+  // planner's calls; the owner story's own calls (its AsyncLocalStorage run number) pass. Not live after 60 s = run stops.
+  const runNo = new AsyncLocalStorage<number>();
+  let gate: Promise<void> | null = null, gateOwner = 0, inflight = 0;
+  const call = async (cmd: string, args?: object, to?: number) => {
+    while (gate && runNo.getStore() !== gateOwner) await gate;
+    if (stop) return { ok: false, error: stop };
+    inflight++; try { return await io.ag(cmd, args, to); } finally { inflight--; }
+  };
+  const lockMode = async (who: number) => {
+    while (gate) await gate;
+    let open!: () => void;
+    gate = new Promise(r => { open = r; }); gateOwner = who;
+    while (inflight) await io.sleep(100);
+    return () => { gate = null; gateOwner = 0; open(); };
+  };
+  const subState = async () => String((await io.ag('game_state', {}, 10000))?.result?.sub_state);
+  const waitState = async (want: string, ms: number, retry?: () => Promise<unknown>) => {
+    const end = io.now() + ms;
+    for (let n = 0; ; n++) {
+      const s = await subState();
+      if (s === want) return true;
+      if (io.now() >= end) return false;
+      if (retry && n % 10 === 9) await retry(); // build_mode off / buy_close only queue the switch: ask again every ~10 s
+      await io.sleep(1000);
+    }
+  };
+  const ensureLive = async () => {
+    if (await waitState('LiveModeState', 60000, () => io.ag('enter_live_mode', {}, 30000))) return true;
+    stop = `game not back in live mode after 60 s (${await subState()}): stories stopped`;
+    print(`FAIL: ${stop}`);
+    return false;
+  };
   let prepares = 0, spawns = 0;
 
   // one prepare (docs/171 §4): object = catalog_search + buy_object near home; age / occult / pet = make_sim (+ make_occult);
@@ -364,9 +400,10 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     // the death role's Sim leaves the death guard for the rest of the run (its death may come after the last step)
     if (t.death && actors[t.death]) deathOwned.set(actors[t.death].id, `${t.id}#${k}`);
     const names = Object.fromEntries(Object.entries(actors).map(([k, s]) => [k, s.name]));
-    let failed = false, unavailable = false;
+    let failed = false, unavailable = false, unlock: (() => void) | null = null;
     for (const [i, s] of t.steps.entries()) {
-      if (io.halted() || io.now() - t0 >= capMs) break;
+      if (io.halted() || io.now() - t0 >= capMs || stop) break;
+      if (!unlock && leavesLive(s)) unlock = await lockMode(k);
       const actor = s.actor ? actors[s.actor] : undefined;
       let target: { ref?: string; lot?: string } = {}, r2: any, cmd = s.cmd, ms = 0;
       const sub = (v: any): any => typeof v === 'string'
@@ -375,7 +412,7 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
       const exec = async () => {
         // c0 = when the logged call goes out (after list_interactions and any build-mode hold), so a replay keeps the offsets
         let c0 = -1, sent: any = null;
-        const go = async (c: string, a: object, to?: number) => { while (gate) await gate; c0 = io.now(); return call(c, a, to); };
+        const go = async (c: string, a: object, to?: number) => { while (gate && runNo.getStore() !== gateOwner) await gate; c0 = io.now(); return call(c, a, to); };
         try {
           target = await resolveTarget(s.target, r, actors, sub, `${t.id}#${k}`, actor, t);
           const args = { ...(actor && { sim: actor.name }), ...(target.ref && { target: target.ref }), ...sub(s.args ?? {}) };
@@ -413,9 +450,12 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
       // fixed waitS (default 10) or adaptive waitUntil, as repro steps (repro-loop.ts); the wait is the story's own, other stories run on
       await runStep({ cmd: s.cmd, waitS: s.waitS ?? 10, waitUntil: s.waitUntil, minS: s.minS, maxS: s.maxS, note: `story ${t.id} k${k} step ${i}` } as LoopStep,
         { ag: call, step: exec, sleep: io.sleep, now: io.now, halted: () => io.halted() || io.now() - t0 >= capMs, log: l => print(l) }).catch(x => { r2 = { ok: false, error: x.message }; });
+      // a step back to live mode hands the game back once the game is there (ensureLive), the rest of the story runs beside others
+      if (unlock && (s.cmd === 'buy_close' || s.cmd === 'cas_close' || s.cmd === 'build_mode' && s.args?.on === false)) { await ensureLive(); unlock(); unlock = null; }
       if (r2?.unavailable) { if (s.optional) continue; unavailable = true; break; }
       if (r2?.ok) cov[t.id].ok++; else { cov[t.id].failed++; if (!s.optional) { failed = true; break; } }
     }
+    if (unlock) { await ensureLive(); unlock(); }
     print(`story ${t.id} #${k} ${failed ? 'stopped at a failed step' : unavailable ? 'skipped: not available' : 'done'} (${Object.values(names).join(', ')})`);
     release();
   };
@@ -428,16 +468,16 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
       const r = await call('camera', args);
       io.log({ kind: 'between', t: at, ms: io.now() - at, cmd: 'camera', args, lot: `lot:${l.id}`, ok: !!r?.ok, ...ctx });
     }
-    if (R.next() < (cfg.modeP ?? 0.05)) {
-      let open!: () => void;
-      gate = new Promise(r => { open = r; });
-      while (inflight) await io.sleep(100);
+    if (R.next() < (cfg.modeP ?? 0.05) && !stop) {
+      // in and out within itself: build_mode only queues the switch, so wait for build mode before the hold and for live
+      // mode after it (2026-10-23 crash: off was asked while the switch to build mode still ran, the game stayed there)
+      const unlock = await lockMode(-1), hold = R.int(5, 15) * 1000;
       const at = io.now(), on = await io.ag('build_mode', { on: true });
-      await io.sleep(R.int(5, 15) * 1000);
-      let off = await io.ag('build_mode', { on: false });
-      if (!off?.ok) off = await io.ag('enter_live_mode', {}, 30000);
-      io.log({ kind: 'between', t: at, ms: io.now() - at, cmd: 'build_mode', args: { on: true }, ok: !!on?.ok && !!off?.ok, ...(!(on?.ok && off?.ok) && { error: String(on?.error ?? off?.error) }), ...ctx });
-      gate = null; open();
+      const inBuild = !!on?.ok && await waitState('BuildModeState', 30000);
+      if (inBuild) await io.sleep(hold);
+      const offAt = io.now(), off = await io.ag('build_mode', { on: false }), live = await ensureLive();
+      io.log({ kind: 'between', t: at, ms: io.now() - at, hold: offAt - at, cmd: 'build_mode', args: { on: true }, ok: inBuild && live, ...(!(inBuild && live) && { error: String(on?.error ?? off?.error ?? (inBuild ? stop : 'never reached build mode')) }), ...ctx });
+      unlock();
     }
   };
 
@@ -459,12 +499,13 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     if (!t) { await io.sleep(2000); continue; }
     const k = ++started;
     print(`story ${t.id} #${k} lead ${lead.name} (${lead.age}${lead.persona ? `, ${lead.persona.id}` : ''})`);
-    tasks.push(runOne(t, lead, k));
+    tasks.push(runNo.run(k, () => runOne(t, lead, k)));
     await between();
     await io.sleep(R.int(g0, g1) * 1000);
   }
   await Promise.all(tasks);
   if (days) await days;
+  if (stop) throw new Error(stop);
   const rows = Object.entries(cov).sort(([a], [b]) => a.localeCompare(b));
   print(`coverage (seed ${seed}, ${started} stories): id runs ok failed skipped`);
   for (const [id, c] of rows) print(`  ${id.padEnd(28)} ${String(c.runs).padStart(3)} ${String(c.ok).padStart(4)} ${String(c.failed).padStart(4)}  ${Object.entries(c.skipped).map(([w, n]) => `${w}${n > 1 ? ` x${n}` : ''}`).join('; ')}${Object.keys(c.labelMiss).length ? `  label never matched: ${Object.entries(c.labelMiss).map(([l, n]) => `"${l}" x${n}`).join(', ')}` : ''}`);
@@ -501,7 +542,12 @@ export async function replayStories(io: StoryIO, cfg: StoryConfig & { replay: st
     if (io.halted()) break;
     const at = io.now();
     const r = await send(l.cmd, l.args);
-    if (l.cmd === 'build_mode') { await io.sleep(Math.max(0, l.ms - (io.now() - at))); await send('build_mode', { on: false }); }
+    if (l.cmd === 'build_mode' && l.kind === 'between') {
+      await io.sleep(Math.max(0, (l.hold ?? l.ms) - (io.now() - at)));
+      await send('build_mode', { on: false });
+      // back in live mode before the next call (docs/171 §14); up to 60 s
+      for (let n = 0; n < 60 && (await io.ag('game_state', {}, 10000))?.result?.sub_state !== 'LiveModeState'; n++) await io.sleep(1000);
+    }
     steps++; if (!r?.ok) failed++;
     io.log({ ...l, t: at, ms: io.now() - at, ok: !!r?.ok, ...(!r?.ok ? { error: String(r?.error ?? 'no answer').slice(0, 300) } : { error: undefined }), actor: map(l.actor), target: map(l.target), save: scratch, replay: { of: cfg.replay, t: l.t } });
   }
@@ -551,17 +597,23 @@ export function loadStory(spec: string, o: { seed?: string; envFree?: boolean })
 }
 
 // ---- fake game + virtual clock (dry run and self-check)
-export function fakeGame(raw: any, o: { save?: string; failSave?: boolean; fail?: string[]; errors?: Record<string, string> } = {}) {
-  let save = o.save ?? 'Baseline-SV', t = 0, seq = 0, made = 0;
-  const q: { at: number; seq: number; r: () => void }[] = [], calls: { cmd: string; args?: any; t: number }[] = [];
+// mode: the game's sub state; build/buy/CAS switches land 3 s after the call (the game queues them), stuckBuild = never leaves build
+export function fakeGame(raw: any, o: { save?: string; failSave?: boolean; fail?: string[]; errors?: Record<string, string>; stuckBuild?: boolean } = {}) {
+  let save = o.save ?? 'Baseline-SV', t = 0, seq = 0, made = 0, mode = 'LiveModeState';
+  const q: { at: number; seq: number; r: () => void }[] = [], calls: { cmd: string; args?: any; t: number; mode: string }[] = [];
+  const switchTo = (m: string) => { if (!(o.stuckBuild && mode === 'BuildModeState')) q.push({ at: t + 3000, seq: seq++, r: () => { mode = m; } }); };
   const sims = (fromAgent(raw).sims ?? []).map((s: any) => ({ ...s }));
   const ag = async (cmd: string, args?: any): Promise<any> => {
-    calls.push({ cmd, args, t });
+    calls.push({ cmd, args, t, mode });
     if (o.fail?.includes(cmd)) return { ok: false, error: `${cmd} refused (fixture)` };
     if (o.errors?.[cmd]) return { ok: false, error: o.errors[cmd].replace('$sim', String(args?.sim)) }; // the game's own error text
     const sum = (s: any) => ({ id: s.id, name: s.name, age: s.age, in_world: s.in_world !== false, ...(s.species && { species: s.species }) });
     switch (cmd) {
-      case 'game_state': return { ok: true, result: { sub_state: 'LiveModeState', save_name: save } };
+      case 'game_state': return { ok: true, result: { sub_state: mode, save_name: save } };
+      case 'build_mode': switchTo(args?.on === false ? 'LiveModeState' : 'BuildModeState'); return { ok: true, result: {} };
+      case 'buy_open': switchTo('BuyModeState'); return { ok: true, result: {} };
+      case 'cas_open': switchTo('CASFullModeState'); return { ok: true, result: {} };
+      case 'buy_close': case 'cas_close': case 'enter_live_mode': switchTo('LiveModeState'); return { ok: true, result: {} };
       case 'save_game': if (o.failSave) return { ok: false, error: 'the game cannot save right now' }; save = args.name; return { ok: true, result: { saving: save } };
       case 'world_census': return { ok: true, result: raw };
       case 'list_sims': return { ok: true, result: sims.filter((s: any) => args?.scope === 'world' || s.active).map(sum) };
@@ -609,7 +661,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const { values } = parseArgs({ options: { check: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, seed: { type: 'string' }, config: { type: 'string' }, census: { type: 'string' }, content: { type: 'string' }, minutes: { type: 'string' }, 'env-free': { type: 'boolean' }, replay: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } } });
   const dir = values.content ? resolve(values.content) : STORIES_DIR;
   // the plan of one seed on the fake game: log lines as plan lines (virtual mm:ss)
-  const dry = async (cfg: StoryConfig, content: Content, raw: any, o: { failSave?: boolean; save?: string; envFree?: boolean; quiet?: boolean; errors?: Record<string, string> } = {}) => {
+  const dry = async (cfg: StoryConfig, content: Content, raw: any, o: { failSave?: boolean; save?: string; envFree?: boolean; quiet?: boolean; errors?: Record<string, string>; stuckBuild?: boolean } = {}) => {
     const g0 = fakeGame(raw, o), g = cfg.days ? withDays(g0, fromAgent(raw).sims) as typeof g0 : g0, lines: any[] = [], out: string[] = [];
     const mmss = (t: number) => `${String(Math.floor(t / 60000)).padStart(2, '0')}:${String(Math.floor(t / 1000) % 60).padStart(2, '0')}`;
     const io: StoryIO = { ag: g.ag, sleep: g.sleep, now: g.now, halted: () => false, envFree: o.envFree, census: normalize(raw, 'fixture'),
@@ -655,7 +707,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual(a.out, b.out, 'same seed, same plan');
     assert.notDeepEqual(a.out, c.out, 'another seed, another plan');
     // scratch copy first, then the Baseline name never written; a template's save_game gets the scratch name
-    assert.equal(a.calls[0].cmd, 'game_state'); assert.deepEqual(a.calls[1], { cmd: 'save_game', args: { name: 'Story-Baseline-SV-s7' }, t: 0 });
+    assert.equal(a.calls[0].cmd, 'game_state'); assert.deepEqual(a.calls[1], { cmd: 'save_game', args: { name: 'Story-Baseline-SV-s7' }, t: 0, mode: 'LiveModeState' });
     assert.ok(a.calls.filter(x => x.cmd === 'save_game').every(x => x.args.name === 'Story-Baseline-SV-s7'));
     const steps = a.lines.filter(l => !l.kind), kinds = (k: string) => a.lines.filter(l => l.kind === k);
     assert.equal(kinds('census').length, 1);
@@ -702,6 +754,16 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     const goneT: Template = { id: 'gone-x', category: 'normal', actors: [{ role: 'a' }], steps: [{ cmd: 'set_motive', actor: 'a', args: { motive: 'Hunger', value: -50 }, waitS: 5 }] };
     const gone = await dry({ seed: 1, stories: 2, minutes: 2 }, { ...content, templates: [goneT] }, FIXTURE, { quiet: true, errors: { set_motive: "no sim named '$sim'" } });
     assert.ok(gone.lines.some(l => l.kind === 'skip' && l.why === 'not available') && gone.cov['gone-x'].failed === 0 && !gone.lines.some(l => !l.kind && l.cmd === 'set_motive'), 'not available = skip');
+    // game modes (docs/171 §14): the between build switch and mode stories own the game until it is live again; no Sim or
+    // object change lands outside live mode; a game stuck in build mode stops the run
+    const LIVE_ONLY = new Set(['make_sim', 'make_occult', 'pregnancy_advance', 'start_fire', 'buy_object', 'sell_object', 'set_motive', 'do_interaction', 'go_here', 'spawn_sims']);
+    const modeT: Template = { id: 'buy-x', category: 'normal', actors: [{ role: 'o' }], steps: [{ cmd: 'buy_open', waitS: 5 }, { cmd: 'buy_close', waitS: 5 }, { cmd: 'buy_object', args: { product: 'random' } }] };
+    const md = await dry({ seed: 1, stories: 12, modeP: 1, parallel: 4 }, { ...content, templates: [...content.templates, modeT] }, FIXTURE, { quiet: true });
+    const offLive = md.calls.filter(c => c.mode !== 'LiveModeState' && LIVE_ONLY.has(c.cmd));
+    assert.deepEqual(offLive.map(c => `${c.cmd}@${c.t} in ${c.mode}`), [], 'no Sim/object change outside live mode');
+    const bw = md.lines.filter(l => l.kind === 'between' && l.cmd === 'build_mode');
+    assert.ok(bw.length && bw.every(l => l.ok) && md.calls.some(c => c.mode === 'BuildModeState') && md.calls.some(c => c.cmd === 'buy_object' && c.mode === 'LiveModeState'), 'between in and out, buy after close');
+    await assert.rejects(dry({ seed: 1, stories: 4, modeP: 1 }, content, FIXTURE, { quiet: true, stuckBuild: true }), /not back in live mode/);
     // replay: the window 60-300 s of run a, same calls in the same order at the same offsets, made Sims renamed
     const from = 60, to = 300, T0 = a.lines[0].t;
     const want = a.lines.filter(l => l.args && (!l.kind || l.kind === 'between') && l.t >= T0 + from * 1000 && l.t < T0 + to * 1000).sort((p, q) => p.t - q.t);

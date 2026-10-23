@@ -46,11 +46,11 @@
       { "cmd": "household_funds", "args": { "add": 5000 } },
       { "cmd": "buy_open", "args": {}, "waitS": 5 },
       { "cmd": "buy_category", "args": {}, "waitS": 5, "optional": true },
+      { "cmd": "buy_close", "args": {}, "waitS": 20 },
       { "cmd": "buy_object", "args": { "product": "random", "near": "$actor.owner" }, "optional": true },
-      { "cmd": "buy_object", "args": { "product": "random", "near": "$actor.owner" }, "optional": true },
-      { "cmd": "buy_close", "args": {}, "waitS": 20 }
+      { "cmd": "buy_object", "args": { "product": "random", "near": "$actor.owner" }, "optional": true }
     ],
-    "cooldownMin": 60, "maxConcurrent": 1, "note": "buy mode catalog thumbnails, placement footprints (UpdateSimFootprint, docs/89)" },
+    "cooldownMin": 60, "maxConcurrent": 1, "note": "buy mode catalog thumbnails, placement footprints (UpdateSimFootprint, docs/89); buy_object only in live mode (docs/171 §14)" },
 
   { "id": "build-mode-walls", "category": "normal", "weight": 0.5,
     "actors": [{ "role": "owner", "age": ["YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
@@ -80,11 +80,11 @@
     "needs": [{ "kind": "object", "value": "any", "prepare": false }],
     "steps": [
       { "cmd": "buy_open", "args": {} },
+      { "cmd": "buy_close", "args": {}, "waitS": 20 },
       { "cmd": "sell_object", "target": { "find": "object", "value": "any" }, "optional": true },
-      { "cmd": "buy_object", "args": { "product": "random", "near": "$actor.owner" }, "optional": true },
-      { "cmd": "buy_close", "args": {}, "waitS": 20 }
+      { "cmd": "buy_object", "args": { "product": "random", "near": "$actor.owner" }, "optional": true }
     ],
-    "cooldownMin": 90, "maxConcurrent": 1 },
+    "cooldownMin": 90, "maxConcurrent": 1, "note": "sell and buy only in live mode (docs/171 §14)" },
 
   { "id": "cas-plan-outfit", "category": "normal", "weight": 0.5,
     "actors": [{ "role": "sim", "age": ["Child", "Teen", "YoungAdult", "Adult", "Elder"], "occult": null, "pick": "driven" }],
