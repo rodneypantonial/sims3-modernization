@@ -534,7 +534,11 @@ export async function runStories(io: StoryIO, cfg: StoryConfig, content: Content
     const at = io.now(), cur = activeHousehold != null ? String(activeHousehold) : null;
     const adults = new Set((C.raw?.sims ?? []).filter((s: any) => s.household != null && s.in_world !== false && !s.species && ['YoungAdult', 'Adult', 'Elder'].includes(String(s.age))).map((s: any) => String(s.household)));
     const pick = R.pick(Object.keys(homeLot ?? {}).filter(h => h !== cur && adults.has(h)).sort());
-    const done = (ok: boolean, extra: object) => { io.log({ kind: 'rotate', t: at, ms: io.now() - at, day, from: cur, to: pick ?? null, ok, ...extra, ...ctx }); return ok; };
+    const done = (ok: boolean, extra: { error?: string; [k: string]: unknown }) => {
+      io.log({ kind: 'rotate', t: at, ms: io.now() - at, day, from: cur, to: pick ?? null, ok, ...extra, ...ctx });
+      if (!ok) print(`story: day ${day} household rotation not done (${extra.error})`); // the queue log showed only successes
+      return ok;
+    };
     if (!pick) return done(false, { error: 'no other household with a home lot and an adult in the world' });
     pauseNew = true;
     try {

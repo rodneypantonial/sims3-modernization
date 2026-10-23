@@ -162,7 +162,11 @@ export function daysReport(lines: Line[]) {
 
 // off-camera life (docs/180 §4): story-day's per-day `town` diffs (Sims outside the active household), one row per sim day
 export function townReport(lines: Line[]) {
-  const t = lines.filter(x => x.kind === 'town'), d = t.filter(x => !x.base && x.ok !== false);
+  // pool households (EA's stray pets etc.) are one summary line, not life events; shortcut: lines without `pools` (before
+  // ts3agent's town_snapshot pool flag) only know EA's pet pool, by its name
+  const pet = (n: string) => /\(PetHousehold\)$/.test(n), keep = (a?: string[]) => (a ?? []).filter(n => !pet(n)), n = (a?: string[]) => (a ?? []).filter(pet).length;
+  const t = lines.filter(x => x.kind === 'town'), d = t.filter(x => !x.base && x.ok !== false).map(x => x.pools ? x
+    : { ...x, births: keep(x.births), arrivals: keep(x.arrivals), gone: keep(x.gone), pools: { PetHousehold: { arrivals: n(x.births) + n(x.arrivals), gone: n(x.gone) } } });
   if (!t.length) return '';
   const sp = [...new Set(t.map(x => x.sp).filter(Boolean))].join(', ') || 'unknown';
   const L = ['### Off-camera life', '', `EA story progression mode: ${sp}. ${d.length} day diffs of Sims outside the active household (gone = disposed: EA's death and emigration both remove the description).`, '',
@@ -170,6 +174,9 @@ export function townReport(lines: Line[]) {
   for (const x of d) L.push(`| ${x.day} | ${x.sims} | ${TOWN_KEYS.map(k => x[k]?.length ? `${x[k].length}: ${x[k].slice(0, 3).join('; ')}${x[k].length > 3 ? '; ...' : ''}` : '0').join(' | ')} |`);
   const tot = Object.fromEntries(TOWN_KEYS.map(k => [k, d.reduce((a, x) => a + (x[k]?.length ?? 0), 0)]));
   L.push(`| total | | ${TOWN_KEYS.map(k => tot[k]).join(' | ')} |`);
+  const pl: Record<string, { arrivals: number; gone: number }> = {};
+  for (const x of d) for (const [h, v] of Object.entries<any>(x.pools ?? {})) if (v.arrivals || v.gone) { const a = pl[h] ??= { arrivals: 0, gone: 0 }; a.arrivals += v.arrivals; a.gone += v.gone; }
+  if (Object.keys(pl).length) L.push('', `Pool households (EA's stray pet and other pools, not counted above): ${Object.entries(pl).map(([h, v]) => `${h} ${v.arrivals} in / ${v.gone} out`).join('; ')}`);
   const rot = lines.filter(x => x.kind === 'rotate');
   if (rot.length) L.push('', 'Household rotation: ' + rot.map(x => `day ${x.day} ${x.ok ? `-> ${x.household ?? x.to} (${(x.sims ?? []).join(', ')})` : `not done (${x.error})`}`).join('; '));
   return L.join('\n');
@@ -339,10 +346,12 @@ function selfCheck() {
   const tl = [...lines, { kind: 'clock', t: E + 60_000, day: 2, hour: 0.9 }, { kind: 'clock', t: E + 200_000, day: 2, hour: 1.6 },
     { kind: 'town', t: E + 61_000, day: 1, base: true, sp: 'Enabled', sims: 40 },
     { kind: 'town', t: E + 62_000, day: 2, sp: 'Enabled', sims: 41, births: ['Kid (Hart)'], arrivals: [], deaths: [], gone: ['Old (Alto)'], moves: [], jobs: ['A: none -> Law'], promotions: [], marriages: ['A + B'], partners: [] },
-    { kind: 'rotate', t: E + 63_000, day: 2, ok: true, household: 'Hart', sims: ['Kid', 'C'] }];
+    { kind: 'rotate', t: E + 63_000, day: 2, ok: true, household: 'Hart', sims: ['Kid', 'C'] },
+    { kind: 'town', t: E + 64_000, day: 3, sp: 'Enabled', sims: 41, births: [], arrivals: ['Piper Dog (PetHousehold)'], deaths: [], gone: ['Coco Horse (PetHousehold)', 'Fred Cat (PetHousehold)'], moves: [], jobs: [], promotions: [], marriages: [], partners: [] },
+    { kind: 'town', t: E + 65_000, day: 4, sp: 'Enabled', sims: 41, births: [], arrivals: [], deaths: [], gone: [], moves: [], jobs: [], promotions: [], marriages: [], partners: [], pools: { PetHousehold: { arrivals: 2, gone: 0 } } }];
   const tr = report('fx-story', run, tl);
   assert.match(tr, /### Off-camera life/); assert.match(tr, /EA story progression mode: Enabled/); assert.match(tr, /\| 2 \| 41 \| 1: Kid \(Hart\) \| 0 \| 0 \| 1: Old \(Alto\)/);
-  assert.match(tr, /day 2 -> Hart \(Kid, C\)/); assert.match(tr, /story progression .*: [1-9]\d* >= 300 ms/);
+  assert.match(tr, /day 2 -> Hart \(Kid, C\)/); assert.match(tr, /\| 3 \| 41 \| 0 \| 0 \| 0 \| 0 \|/, 'pet pool not in the table'); assert.match(tr, /Pool households .*PetHousehold 3 in \/ 2 out/); assert.match(tr, /story progression .*: [1-9]\d* >= 300 ms/);
   assert.equal(simHourAt(tl.filter(x => x.kind === 'clock'), E + 130_000), 25.25);
   console.log('story-report self-check ok');
 }

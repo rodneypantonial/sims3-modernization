@@ -110,6 +110,8 @@ namespace Ts3Agent
             foreach (Household h in new List<Household>(Household.sHouseholdList))
             {
                 if (h == null || h.IsServiceNpcHousehold || h.IsTouristHousehold) continue;
+                // EA's pools (stray pets, aliens, mermaids, travellers; same set as list_households' special): churn, not life events
+                bool pool = h.IsPetHousehold || h.IsAlienHousehold || h.IsMermaidHousehold || h.IsTravelHousehold;
                 foreach (SimDescription sd in new List<SimDescription>(h.AllSimDescriptions))
                 {
                     if (sd == null) continue;
@@ -117,6 +119,7 @@ namespace Ts3Agent
                     d["id"] = Util.Id(sd.SimDescriptionId); d["name"] = sd.FullName; d["age"] = sd.Age.ToString();
                     d["household"] = Util.Id(h.HouseholdId); d["household_name"] = h.Name;
                     d["lot"] = h.LotHome != null ? Util.Id(h.LotHome.LotId) : null;
+                    if (pool) d["pool"] = true;
                     if (!sd.IsHuman) d["species"] = sd.Species.ToString();
                     if (sd.Partner != null) { d["partner"] = Util.Id(sd.Partner.SimDescriptionId); d["married"] = sd.IsMarried; }
                     if (sd.Occupation != null) { d["job"] = sd.Occupation.CareerName; d["level"] = sd.Occupation.Level; }

@@ -448,3 +448,24 @@ Checks: `story-day.ts` (townDiff unit, fake run: Landgraab baby, one marriage, o
 story running, steps after it only on the new household), `story-report.ts --self-check` (Off-camera table, rotation, 1 AM hitch),
 `story-fuzzer.ts` + `--check`, `story-lint.ts` (+ `--self-check`), `story-census.ts`, `realism.ts --self-check` (152 commands),
 `queue.ts --self-check`, `--dry-run queues/story-days.json`.
+
+### 17.1 Review of story-days 2026-10-23 13:16 PHT (chain152; logs, self-checks, agent build; no game run)
+
+Ledger §303. Three report items from `story-days-2026-10-23-bp-story-days`:
+
+- Rotation did happen: 7 `kind: rotate` lines (each attempt logs `ok` and, when refused, `error`), 6 switches (Belle, Custard,
+  Shutter, Atkins, Pala, Slayer), day 17 refused ("stories still running after 180 s: next day"); the report lists them under the
+  Off-camera table. The queue log printed only successes: a refused attempt now prints too, and the `days:` line adds the rotation
+  count.
+- The raw id in "missed work/school on day 18" was Caroline Custard: rotated in at 12:15, after her Journalism carpool had left
+  (12:00 PM, shift 13:00); the summary named Sims through the current driven set, so rotated-out Sims showed as ids. Now the
+  summary uses the name stored per Sim, and a work/school day is due only if the planner had the Sim by shift start - 1 h (the
+  carpool time); a Sim handed over later is not counted missing.
+- The Off-camera table counted EA's stray pet pool (PetHousehold, 48 in / 48 out in 7 days). `town_snapshot` now flags pool
+  households (`pool`: pet, alien, mermaid, travel; service and tourist were already skipped), `townDiff` tallies their churn in
+  `pools` (an adoption out of the pool stays a move), and the report shows one `Pool households` line; for older logs it filters
+  `(PetHousehold)` by name.
+
+Checks: `story-day.ts` (pool diff unit, attendance run: handed over after the carpool not due, names after rotation),
+`story-report.ts --self-check` (pet pool out of the table, pool line, old-log fallback), `story-fuzzer.ts --check`, `story-lint.ts`,
+`realism.ts --self-check`, `queue.ts --self-check`.
