@@ -15,6 +15,7 @@ type Cfg = {
   p5b?: boolean; p5c?: boolean; tu?: boolean; h2?: boolean; h2wd?: boolean; rp?: boolean; main?: boolean;
   door?: boolean; mgd?: boolean; trip?: boolean; d2?: boolean; tthrow?: boolean; wm?: boolean; wmTrip?: boolean; simWm?: boolean;
   cap?: boolean;
+  h2x?: boolean;  // docs/177 §4: H2 IC window (locowin.cpp HxEnter / HxLeave) around the script ICs' plain [fp+4] writes
   fixNr?: boolean; fixHb?: boolean; fixWm?: boolean; mutGate?: boolean; mutNoDrop?: boolean;
   mutNoCloseRecheck?: boolean; mutNoBackstop?: boolean;  // undo fix A (CE-1) / fix D (CE-4), both in the code since docs/154 §7
   expect: string;  // 'clean' or a regex the outcome (violation text / 'deadlock: ...') must match
@@ -188,6 +189,17 @@ function simSteps(st0: St, c: Cfg): Succ[] {
     case 'c2': go('close: unlocked teardown', st => { st.s.lt = 1; st.s.closed = 1; simWrite(st, 'life'); st.s.pc = 'c3'; }); break;
     case 'c3': go('close: locked teardown acquire', st => acq(st.s, 'gate', 'c4')); break;
     case 'c4': go('close: locked teardown, world gone', st => { simWrite(st, 'life'); relS(st); st.world = 0; ret(st.s); }); break;
+    // --- script IC with a footprint refcount write after its query (docs/177 §4: RouteFollow_A from GetObstructionAtPoint,
+    // EditPath from SetAGS); locowin.cpp HxEnter raises g_g0Win before the body, HxLeave drops it. The job's own [fp+4] writes
+    // (goal validation, EditPath) happen while it reads live state (ph 'live'); TailUnlock's lent passes touch no footprint
+    case 'icq': go('IC: entry (H2 IC window up)', st => { if (c.h2x) st.g0Win = 1; st.s.pc = 'iq1'; }); break;
+    case 'iq1': go('IC: obstacle query acquire', st => acq(st.s, 'steer', 'iq2')); break;
+    case 'iq2': go('IC: query, release', st => { simWrite(st, 'cache'); relS(st); st.s.pc = 'iq3'; }); break;
+    case 'iq3': go('IC: plain [fp+4] add/sub (no lock)', st => {
+      if (st.as && st.w.ph === 'live') bad(st, 'sim plain [fp+4] refcount write beside a job body (refcount race)');
+      st.s.pc = 'iq4';
+    }); break;
+    case 'iq4': go('IC: return (window down)', st => { if (c.h2x) st.g0Win = 0; ret(st.s); }); break;
     case 'pass':  // locowin.cpp:36-62
       go('pass: g_g0Win = 1', st => { if (c.h2) st.g0Win = 1; st.s.pc = 'p1'; });
       break;
@@ -524,6 +536,12 @@ const CFGS: Cfg[] = [
   { name: 'mut-gate-order', ops: ['start', 'gate'], K: 2, mutGate: true, expect: 'while the worker reads live', why: 'MUTATION: gate reads A_RUNNING before publishing g_rgOffSimOpen' },
   { name: 'mut-h2-nodrop', ops: ['start', 'collect', 'pass'], passOps: ['collect'], K: 3, h2: true, mutNoDrop: true, expect: 'deadlock: sim at wj1', why: 'MUTATION: WaitJobDone without G0wDrop (and no watchdog)' },
   { name: 'h2-watchdog', ops: ['start', 'collect', 'pass'], passOps: ['collect'], K: 3, h2: true, h2wd: true, mutNoDrop: true, expect: 'clean', why: 'the same with the 250 ms watchdog: no deadlock, a held start goes after the timeout' },
+  // docs/177 §4: the footprint refcount race and the H2 IC window
+  { name: 'ic-rc-today', ops: ['start', 'collect', 'icq'], K: 3, expect: 'refcount race', why: 'TODAY (no window): a job starts in the gap after the IC\'s query release and writes [fp+4] beside the sim' },
+  { name: 'h2x', ops: ['start', 'collect', 'icq'], K: 4, h2x: true, expect: 'clean', why: 'H2 IC window: no job starts between the IC\'s entry and return; a job running at entry ends before the IC\'s acquire' },
+  { name: 'h2-h2x', ops: ['start', 'collect', 'pass', 'icq'], passOps: ['steer', 'collect'], K: 4, h2: true, h2x: true, expect: 'clean', why: 'H2 pass window and the IC window together' },
+  { name: 'h2x-tu', ops: ['start', 'collect', 'icq'], K: 3, h2x: true, tu: true, expect: 'refcount race', why: 'OPEN (docs/177 §6): a job already running lends +0x918 to the IC\'s query (TailUnlock passes 16-19), retakes it and goes on to its live tail (EditPath [fp+4] writes) while the IC does its plain writes; the window only stops new starts' },
+  { name: 'h2x-watchdog', ops: ['start', 'icq'], K: 2, h2x: true, h2wd: true, expect: 'refcount race', why: 'the 250 ms watchdog lets a held start go inside the window: the window must stay short (an IC is microseconds)' },
 ];
 
 function main() {

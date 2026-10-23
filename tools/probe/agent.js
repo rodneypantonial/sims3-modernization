@@ -1459,6 +1459,13 @@ rpc.exports = {
       // 2 ReplanFromPosition)
       if (c.readS32() >= 101) f.push('afMode', 'afKinds', ...n('afSeen', 3), ...n('afStarted', 3), ...n('afActive', 3),
         ...n('afNoYield', 3), ...n('afCollected', 3), ...n('afJobUs', 3), 'afJobMaxUs', 'afActiveTrip');
+      // v102 (docs/177): probe P-G at +0x4360 (pg*_<p>: 0 goal gen, 1 goal step, 2 EditPathForRoute, 3 GoalPoint_Validate;
+      // pgValHist_<b>: 0, 1-18, 19-35, 36-70, 71-200, > 200 validations per job), [GoalGen] D1 (gg*), H2 IC window (hx*;
+      // hxCalls_<i>: 0 GetDestinationObstruction, 1 GetObstructionAtPoint, 2 IsPointObstructedBySim,
+      // 3 FindObstaclesForSimAlongRoute, 4 SetAGS, 5 InsertRouteSubPathsAtIndex, 6 InsertCustomPathAtIndex)
+      if (c.readS32() >= 102) f.push('pgReady', ...n('pgN', 4), ...n('pgUs', 4), ...n('pgMaxUs', 4), ...n('pgValHist', 6), 'pgValMax',
+        'pgLongRest', 'ggMode', 'ggReady', 'ggRings', 'ggDup', 'ggSkipped', 'ggArgMismatch', 'ggValCmp', 'ggValMismatch', 'ggValDup',
+        'hxMode', 'hxReady', ...n('hxCalls', 7), 'hxOffSim', 'hxHeld', 'hxRunningAtEntry', 'hxStale');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
