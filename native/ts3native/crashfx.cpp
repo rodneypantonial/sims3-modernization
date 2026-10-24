@@ -1,6 +1,7 @@
 // [CrashForensics] (docs/157 §11.7, default off): guarded sites and the crash dump. The ring core is crashfx.h. Included by
 // ts3native.cpp after watchpt.cpp (reads replay.cpp / p4.cpp state for the dump).
 // docs/186 §8 adds DrawGuards=1 (four draw-site checks, below CfOnFault) and OurEvents=1 (crashev.h ring, dumped by CeDump).
+// docs/186 §9 adds EffectLog=1 (Swarm render list ring), §10 ObjResLog=1 (SceneModel model handle ring); each only adds.
 //
 // Guarded sites (probe-only detours: they read, count and log, then run the game's code unchanged):
 //   0x5EE1E0 hash-map erase by iterator (thiscall, ret 0xC; [esp+8] = the node, its +0x10 object is released through vtable
@@ -30,6 +31,8 @@ static CfClrFn g_cfClrOrig;
 static void CeDump(const EXCEPTION_POINTERS* x);                    // docs/186 §8, below
 static void FxExplain(DWORD entry, DWORD list);                     // docs/186 §9, below
 static void FxDump();                                               // docs/186 §9, below
+static void OrExplain(DWORD obj);                                   // docs/186 §10, below
+static void OrDump();                                               // docs/186 §10, below
 static bool CfJmp(DWORD at, const u8* pro, size_t len, void* hook);  // below
 static bool CfVtOk(DWORD vt) { return vt >= g_cfVtLo && vt < g_cfVtHi && !(vt & 3); }
 
@@ -123,6 +126,7 @@ static void CfOnFault(const EXCEPTION_POINTERS* x) {
         k.cdBad[2], k.cdBad[3], k.cdReady);
     CeDump(x);  // docs/186 §8: our-events ring (OurEvents=1)
     FxDump();   // docs/186 §9: Swarm render list ring (EffectLog=1)
+    OrDump();   // docs/186 §10: model handle ring (ObjResLog=1)
 }
 
 // ---- docs/186 §8: DrawGuards=1, the main-thread draw sites of the Apex pan crashes, and the OurEvents dump ----
@@ -173,6 +177,14 @@ static void CdWords(DWORD p, int n, char* out, size_t cap) {
 static DWORD CdRead(DWORD p) {
     __try { return *(const DWORD*)(uintptr_t)p; } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
+// docs/186 §10: a scene node's pending link +0x18 {next, prev} (0 or a self-loop = not queued, else waiting in its owner's
+// list for the drain to run its node update, vfunc +0x48), owner holder +0x30, the holder's +0x18 = nodes the last drain
+// processed [verified Steam 1.67: MarkDirty 0x6FAC70, drain 0x6E4130; Apex's budgeted copy keeps the same counter]
+static bool CdNodeQueued(DWORD node, DWORD* holder, DWORD* drained) {
+    const DWORD l = CdRead(node + 0x18);
+    *holder = CdRead(node + 0x30), *drained = *holder ? CdRead(*holder + 0x18) : 0;
+    return l && l != node + 0x18;
+}
 
 // r = the pushad block (edi, esi, ebp, esp, ebx, edx, ecx, eax); r[3] = esp at the guard (site 0/1/3: [esp] = return address)
 static void __cdecl CdBad(int site, const DWORD* r) {
@@ -198,6 +210,8 @@ static void __cdecl CdBad(int site, const DWORD* r) {
     if (site == 1) {  // the member handle 0x6DB810 read: [m+8], low bits 3 set = unresolved (returns 0)
         CdWords(par + 0x210, 4, w, sizeof(w));
         Log("crash forensics:   member +0x210 words: %s", w);
+        OrExplain(par);  // docs/186 §10: the model handle's state, the node's queue state, who emptied +8
+
     } else if (site == 2) {  // esi = effects list, entries at [esi+0x3110], 0x50 bytes each
         const DWORD arr = CdRead(r[1] + 0x3110);
         Log("crash forensics:   effects list 0x%08lX vtable 0x%08lX, entry array 0x%08lX, entry index %ld", r[1], CdRead(r[1]),
@@ -373,7 +387,7 @@ struct FxEnt {
     DWORD list;         // the SwarmRenderer (effects list)
     DWORD index;        // add / remove: entry index; gather: removes since the previous gather; stale: removes since gather
     DWORD entry;        // add / remove: entry address; gather: us since the previous gather; stale: dangling bucket nodes
-    DWORD owner, inst;  // add / remove: entry +0 / +4 (remove: before the clear); gather / stale: draws since the gather, 0
+    DWORD owner, inst;  // add / remove: entry +0 / +4 (remove: before the clear); gather: draws since the gather, 0; stale: drawable queued, nodes of the last drain
     DWORD idLo, idHi;   // add / remove: entry +0x20 / +0x24 (the attached object's id)
     DWORD tid, code[2]; // thread; return address and the next code word on the stack
     LONG gseq;          // gather number at the event
@@ -497,14 +511,19 @@ static void __fastcall FxDrawHook(u8* self, void* edx, DWORD a, DWORD b) {
             if (InterlockedExchange(&g_fxStaleMark, g) != g) {  // first stale draw after this gather
                 const u8* list = (const u8*)(uintptr_t)CdRead((DWORD)(uintptr_t)self + 0x210);
                 const DWORD dang = list ? FxDangling(list) : 0;
-                FxPut(FX_STALE, (DWORD)(uintptr_t)list, (DWORD)since, dang, 0, 0, 0, 0, (const DWORD*)_AddressOfReturnAddress());
+                // docs/186 §10: is the drawable still waiting in the pending list (its gather deferred by a budgeted drain)?
+                DWORD holder = 0, drained = 0;
+                const bool queued = CdNodeQueued((DWORD)(uintptr_t)self, &holder, &drained);
+                if (queued) InterlockedIncrement(&ts3native_counters.mhFxQueued);
+                FxPut(FX_STALE, (DWORD)(uintptr_t)list, (DWORD)since, dang, queued, drained, 0, 0, (const DWORD*)_AddressOfReturnAddress());
                 if (InterlockedIncrement(&g_fxStaleLogs) <= 16) {
                     LARGE_INTEGER q;
                     QueryPerformanceCounter(&q);
                     Log("crash forensics: Swarm draw on stale lists: %ld removes since the last gather (%.1f ms ago, gather %ld), "
-                        "%lu dangling bucket nodes, thread %lu (%s)", since,
-                        g_cfQpf ? (double)(q.QuadPart - g_fxGatherQpc) * 1000.0 / (double)g_cfQpf : -1.0, g, dang & 0x7FFFFFFF,
-                        GetCurrentThreadId(), FxThr(GetCurrentThreadId()));
+                        "%lu dangling bucket nodes, thread %lu (%s); drawable node %s, holder 0x%08lX, last drain processed %lu nodes",
+                        since, g_cfQpf ? (double)(q.QuadPart - g_fxGatherQpc) * 1000.0 / (double)g_cfQpf : -1.0, g, dang & 0x7FFFFFFF,
+                        GetCurrentThreadId(), FxThr(GetCurrentThreadId()),
+                        queued ? "QUEUED (its gather is waiting for a drain)" : "not queued", holder, drained);
                 }
             }
         }
@@ -520,6 +539,10 @@ static void FxLine(const char* pre, const FxEnt& t, const LARGE_INTEGER& now) {
     if (t.tag == FX_ADD || t.tag == FX_REM)
         Log("%s%s index %lu entry 0x%08lX owner 0x%08lX instance 0x%08lX object %08lX%08lX, %.1f ms ago, thread %lu (%s), gather %ld, "
             "from %s %s", pre, kFxTag[t.tag], t.index, t.entry, t.owner, t.inst, t.idHi, t.idLo, ms, t.tid, FxThr(t.tid), t.gseq, c0, c1);
+    else if (t.tag == FX_STALE)  // owner = drawable queued (docs/186 §10), inst = nodes the holder's last drain processed
+        Log("%sstale-draw list 0x%08lX, removes since %lu, dangling %lu, drawable %s (last drain %lu nodes), %.1f ms ago, thread %lu "
+            "(%s), gather %ld, from %s %s", pre, t.list, t.index, t.entry & 0x7FFFFFFF, t.owner ? "QUEUED" : "not queued", t.inst, ms,
+            t.tid, FxThr(t.tid), t.gseq, c0, c1);
     else
         Log("%s%s list 0x%08lX, removes since %lu, %s %lu, draws %lu, %.1f ms ago, thread %lu (%s), gather %ld, from %s %s", pre,
             t.tag < FX_NTAGS ? kFxTag[t.tag] : "?", t.list, t.index, t.tag == FX_GATHER ? "gap us" : "dangling", t.entry, t.owner, ms,
@@ -575,13 +598,16 @@ static bool FxSlot(DWORD slot, DWORD expect, void* hook, const char* what) {
     Log("OK   crash forensics effect log %s: vtable slot 0x%08lX -> stub (record only)", what, slot);
     return true;
 }
-static void FxInstall() {
-    Ts3nCounters& k = ts3native_counters;
+static void FxInstallApex() {  // ApexRadiance.asi's image bounds: its code words count on the stack scans
     if (const HMODULE a = GetModuleHandleW(L"ApexRadiance.asi")) {
         const u8* b = (const u8*)a;
         g_fxApexLo = (DWORD)(uintptr_t)b;
         g_fxApexHi = g_fxApexLo + ((const IMAGE_NT_HEADERS*)(b + ((const IMAGE_DOS_HEADER*)b)->e_lfanew))->OptionalHeader.SizeOfImage;
     }
+}
+static void FxInstall() {
+    Ts3nCounters& k = ts3native_counters;
+    FxInstallApex();
     g_fxOn = 1;
     if (FxSlot(kFxSlotAdd, g_fxAddFn, (void*)FxAddHook, "add 0x71FD20")) k.fxReady |= 1;
     if (FxSlot(kFxSlotRem, g_fxRemFn, (void*)FxRemHook, "remove 0x71FF10")) k.fxReady |= 2;
@@ -589,6 +615,188 @@ static void FxInstall() {
     if (FxSlot(kFxSlotDraw, g_fxDrawFn, (void*)FxDrawHook, "draw 0x71D660")) k.fxReady |= 8;
     Log("crash forensics: docs/186 §9: effect log %s (ring %lu events, hooks 0x%lX), Apex image %s", k.fxReady ? "on" : "off", kFxRing,
         k.fxReady, g_fxApexLo ? "seen" : "not loaded yet");
+}
+
+// ---- docs/186 §10: ObjResLog=1, the SceneModel model handle (object +0x210) ----
+// Round 2's resource DRAW BAD: SceneModelFur (vtable 0xFF9B50, "Renderer/SceneModelFur", base SceneModel 0xFF97F8) drew with
+// handle words 386EA490 0 0 0: the model (+0) loaded, the current LOD (+8) empty. The handle (ctor 0x6DD580, 0x74 bytes) holds
+// five tagged resource slots (+0 model, +4 pending model, +8 current LOD = what 0x6DB810 returns, +0xC loading LOD, +0x10
+// override; low bits 3 = a key still loading), a version +0x1C bumped by every release, the key +0x28..+0x34 and a ready byte
+// +0x5E [verified Steam 1.67 disassembly + Ghidra]. Who empties +8:
+//   0x6DBCE0 unload LODs (+4/+8/+0xC/+0x10 = 0, model kept: round 2's state; with a key at +0x30 it is the full release
+//            0x6DBB50 instead). Only caller: call 0x6F734E in UpdateLOD 0x6F7300 (SceneModel vfunc +0x40, LOD / visibility
+//            pass), taken when it is asked to drop the model (first argument 0)
+//   0x6DBB50 full release (all five slots, model too): calls 0x6DCC93 (SetModel 0x6DCC90), 0x6DCD23 / 0x6DCD34 (reload
+//            0x6DCD20, also reached from UpdateLOD's load request 0x6DCD90, call 0x6F7331), 0x6DD353 (handle destructor)
+// Who fills +8: 0x6DC5B0 (LOD select and swap-in, +8 = the loaded +0xC) from the node update 0x6F7B40 (SceneModel vfunc
+// +0x48, call 0x6F7B5D), which also rebuilds the draw flags +0x40. UpdateLOD MarkDirty's the node (0x6FAC70) when the version
+// changed, so in the game the next BeginFrame drain refills +8 or clears the ready flags before anything draws; the fur draw
+// 0x6FA0B0 reads +8 without a check (the base draw 0x6F6250 checks 0x6DBA50 for 0). Apex SceneNodeBudget's budgeted drain
+// can leave that node queued for frames [inferred: the same handoff as the Swarm gather, §9.2].
+// Hooks (call-site retargets, no code bytes; each target byte-checked by PatchCalls): unload 0x6F734E, load request 0x6F7331,
+// full release 0x6DCC93 / 0x6DCD23 / 0x6DCD34 / 0x6DD353 (ring), node update 0x6F7B5D (ring only when +8 changes; a 4096-slot
+// last-update table always). The DRAW BAD of the resource site (§8 site 1) prints the handle, the node's queue state and the
+// newest ring events and node update of that handle.
+static const DWORD kOrUnloadCall = 0x006F734E, kOrLoadCall = 0x006F7331, kOrUpdCall = 0x006F7B5D;
+static const DWORD kOrRelCall[4] = {0x006DCC93, 0x006DCD23, 0x006DCD34, 0x006DD353};
+static DWORD g_orUnloadFn = 0x006DBCE0, g_orLoadFn = 0x006DCD90, g_orRelFn = 0x006DBB50, g_orUpdFn = 0x006DC5B0;
+enum OrTag : u8 { OR_NONE, OR_UNLOAD, OR_LOAD, OR_RELEASE, OR_SET, OR_NTAGS };
+static const char* const kOrTag[OR_NTAGS] = {"?", "lod-unload", "load-request", "release", "lod-set"};
+struct OrEnt {
+    volatile LONG seq;  // written last
+    DWORD h;            // the handle (object + 0x210)
+    DWORD p8, p8after;  // slot +8 before (and after, lod-set)
+    DWORD p0, ver, key; // slot +0, version +0x1C, key type +0x30 (non-zero: unload / load request also run the full release)
+    DWORD tid, code[2]; // thread; caller and the next code word above it (unload / load: 0x6F7300's caller)
+    u8 tag, pad[3];
+    DWORD pad2[3];
+    LONGLONG qpc;
+};
+static_assert(sizeof(OrEnt) == 64, "model handle ring entry");
+static const DWORD kOrRing = 8192;  // power of two
+static OrEnt g_orRing[kOrRing];
+struct OrLast { DWORD h, caller, p8, ver; LONGLONG qpc; };  // newest node update per handle (direct-mapped, main thread)
+static const DWORD kOrUpd = 4096;
+static OrLast g_orUpd[kOrUpd];
+static volatile LONG g_orSeq;
+static LONG g_orOn;
+static DWORD OrSlot(DWORD h) { return (h >> 4) & (kOrUpd - 1); }
+
+typedef void(__fastcall* OrHandleFn)(u8* h, void*);
+typedef DWORD(__fastcall* OrUpdFn)(u8* h, void*);
+
+// sp = the caller's slot on the stack (code words via FxCodes), or NULL with code0 = the caller (node update)
+static void OrPut(u8 tag, const u8* h, DWORD p8, DWORD p8after, const DWORD* sp, DWORD code0) {
+    const LONG s = InterlockedIncrement(&g_orSeq);
+    OrEnt& e = g_orRing[(DWORD)(s - 1) & (kOrRing - 1)];
+    const DWORD a = (DWORD)(uintptr_t)h;
+    e.seq = 0;
+    e.h = a, e.p8 = p8, e.p8after = p8after, e.p0 = CdRead(a), e.ver = CdRead(a + 0x1C), e.key = CdRead(a + 0x30);
+    e.tid = GetCurrentThreadId(), e.tag = tag;
+    if (sp) FxCodes(sp, e.code);
+    else e.code[0] = code0, e.code[1] = 0;
+    LARGE_INTEGER q;
+    QueryPerformanceCounter(&q);
+    e.qpc = q.QuadPart;
+    _WriteBarrier();
+    e.seq = s;
+    ts3native_counters.mhRecs = s;
+}
+// unload / load request: called inside UpdateLOD 0x6F7300 (push esi only), so [sp+2] is UpdateLOD's own return address
+static void __fastcall OrUnloadHook(u8* h, void* edx) {
+    if (g_orOn) {
+        InterlockedIncrement(&ts3native_counters.mhUnload);
+        if (CdRead((DWORD)(uintptr_t)h + 0x30)) InterlockedIncrement(&ts3native_counters.mhRelease);  // 0x6DBCE0 jumps to 0x6DBB50
+        OrPut(OR_UNLOAD, h, CdRead((DWORD)(uintptr_t)h + 8), 0, (const DWORD*)_AddressOfReturnAddress() + 2, 0);
+    }
+    ((OrHandleFn)(uintptr_t)g_orUnloadFn)(h, edx);
+}
+static void __fastcall OrLoadHook(u8* h, void* edx) {  // the reload's release (0x6DCD23) has its own record
+    if (g_orOn) OrPut(OR_LOAD, h, CdRead((DWORD)(uintptr_t)h + 8), 0, (const DWORD*)_AddressOfReturnAddress() + 2, 0);
+    ((OrHandleFn)(uintptr_t)g_orLoadFn)(h, edx);
+}
+static void __fastcall OrRelHook(u8* h, void* edx) {
+    if (g_orOn) {
+        InterlockedIncrement(&ts3native_counters.mhRelease);
+        OrPut(OR_RELEASE, h, CdRead((DWORD)(uintptr_t)h + 8), 0, (const DWORD*)_AddressOfReturnAddress(), 0);
+    }
+    ((OrHandleFn)(uintptr_t)g_orRelFn)(h, edx);
+}
+// node update: caller = 0x6F7B40's return address ([ebp+4] at the call 0x6F7B5D: the drain that ran it, 0x6E41xx = the game's,
+// ApexRadiance.asi+... = Apex's budgeted copy, other TS3W = one of the other drains)
+static DWORD __stdcall OrUpd(u8* h, DWORD caller) {
+    const DWORD a = (DWORD)(uintptr_t)h, before = g_orOn ? CdRead(a + 8) : 0;
+    const DWORD r = ((OrUpdFn)(uintptr_t)g_orUpdFn)(h, NULL);
+    if (g_orOn) {
+        const DWORD after = CdRead(a + 8);
+        LARGE_INTEGER q;
+        QueryPerformanceCounter(&q);
+        OrLast& u = g_orUpd[OrSlot(a)];
+        u.h = a, u.caller = caller, u.p8 = after, u.ver = CdRead(a + 0x1C), u.qpc = q.QuadPart;
+        if (after != before) InterlockedIncrement(&ts3native_counters.mhLodSet), OrPut(OR_SET, h, before, after, NULL, caller);
+    }
+    return r;
+}
+static __declspec(naked) void OrUpdThunk() {
+    __asm {
+        push dword ptr [ebp + 4]  // 0x6F7B40 has an ebp frame (push ebp; mov ebp, esp) [verified]
+        push ecx
+        call OrUpd
+        ret
+    }
+}
+static void OrLine(const char* pre, const OrEnt& t, const LARGE_INTEGER& now, LONG s) {
+    char c0[96] = "-", c1[96] = "", to[24] = "";
+    if (!CdCode(t.code[0], c0, sizeof(c0))) sprintf_s(c0, "0x%08lX", t.code[0]);
+    if (t.code[1] && !CdCode(t.code[1], c1, sizeof(c1))) sprintf_s(c1, "0x%08lX", t.code[1]);
+    if (t.tag == OR_SET) sprintf_s(to, " -> 0x%08lX", t.p8after);
+    Log("%s%s handle 0x%08lX (object 0x%08lX): +8 0x%08lX%s, +0 0x%08lX, version %lu, key type %lX, %.1f ms ago, thread %lu (%s), "
+        "seq %ld, from %s %s", pre, t.tag < OR_NTAGS ? kOrTag[t.tag] : "?", t.h, t.h - 0x210, t.p8, to, t.p0, t.ver, t.key,
+        g_cfQpf ? (double)(now.QuadPart - t.qpc) * 1000.0 / (double)g_cfQpf : -1.0, t.tid, FxThr(t.tid), s, c0, c1);
+}
+// at the resource site's DRAW BAD (§8 site 1, obj = 0x6FA0B0's object): handle state, queue state, who emptied +8
+static void OrExplain(DWORD obj) {
+    const DWORD h = obj + 0x210;
+    char w[200];
+    CdWords(h, 8, w, sizeof(w));
+    DWORD holder = 0, drained = 0;
+    const bool queued = CdNodeQueued(obj, &holder, &drained);
+    Log("crash forensics:   model handle words: %s; version %lu (object saw %lu), key type %lX, ready byte %u; object flags +0x40 "
+        "%08lX +0x44 %08lX, +0x29C %02lX, fur on %lu; scene node %s (link %08lX/%08lX), holder 0x%08lX, last drain processed %lu nodes",
+        w, CdRead(h + 0x1C), CdRead(obj + 0x2A0), CdRead(h + 0x30), (CdRead(h + 0x5C) >> 16) & 0xFF, CdRead(obj + 0x40),
+        CdRead(obj + 0x44), CdRead(obj + 0x29C) & 0xFF, CdRead(obj + 0x2DC) & 0xFF,
+        queued ? "QUEUED (its node update 0x6F7B40 has not run since MarkDirty)" : "not queued", CdRead(obj + 0x18), CdRead(obj + 0x1C),
+        holder, drained);
+    if (!g_orOn) { Log("crash forensics:   model handle log off (ObjResLog=0)"); return; }
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    const OrLast& u = g_orUpd[OrSlot(h)];
+    char c[96] = "-";
+    if (u.h == h && !CdCode(u.caller, c, sizeof(c))) sprintf_s(c, "0x%08lX", u.caller);
+    if (u.h == h)
+        Log("crash forensics:   model handle log: newest node update %.1f ms ago from %s, left +8 0x%08lX, version %lu",
+            g_cfQpf ? (double)(now.QuadPart - u.qpc) * 1000.0 / (double)g_cfQpf : -1.0, c, u.p8, u.ver);
+    else
+        Log("crash forensics:   model handle log: no node update of this handle in the table (slot holds 0x%08lX)", u.h);
+    const LONG top = g_orSeq;
+    int n = 0;
+    for (LONG s = top; s > 0 && top - s < (LONG)kOrRing && n < 8; s--) {
+        const OrEnt& t = g_orRing[(DWORD)(s - 1) & (kOrRing - 1)];
+        if (t.seq == s && t.h == h) n++, OrLine("crash forensics:   model handle log: ", t, now, s);
+    }
+    if (!n) Log("crash forensics:   model handle log: no unload, load request, release or LOD swap of this handle in the ring (%ld events)", top);
+}
+// crash dump part 4: counters and the newest 12 events of each kind
+static void OrDump() {
+    if (!g_orOn) return;
+    const Ts3nCounters& k = ts3native_counters;
+    Log("crash forensics: model handle log: hooks 0x%lX, %ld events, unloads %ld, full releases %ld, LOD swaps %ld, Swarm stale draws "
+        "with the drawable queued %ld", k.mhReady, k.mhRecs, k.mhUnload, k.mhRelease, k.mhLodSet, k.mhFxQueued);
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    const LONG top = g_orSeq;
+    for (u8 tag = 1; tag < OR_NTAGS; tag++) {
+        int n = 0;
+        for (LONG s = top; s > 0 && top - s < (LONG)kOrRing && n < 12; s--) {
+            const OrEnt& t = g_orRing[(DWORD)(s - 1) & (kOrRing - 1)];
+            if (t.seq == s && t.tag == tag) n++, OrLine("  ", t, now, s);
+        }
+    }
+}
+static void OrInstall() {
+    Ts3nCounters& k = ts3native_counters;
+    if (!g_fxApexLo) FxInstallApex();
+    const CallSite un = {kOrUnloadCall, g_orUnloadFn, (void*)OrUnloadHook}, ld = {kOrLoadCall, g_orLoadFn, (void*)OrLoadHook},
+                   up = {kOrUpdCall, g_orUpdFn, (void*)OrUpdThunk};
+    const CallSite rel[4] = {{kOrRelCall[0], g_orRelFn, (void*)OrRelHook}, {kOrRelCall[1], g_orRelFn, (void*)OrRelHook},
+                             {kOrRelCall[2], g_orRelFn, (void*)OrRelHook}, {kOrRelCall[3], g_orRelFn, (void*)OrRelHook}};
+    g_orOn = 1;
+    if (PatchCalls("crash forensics model handle unload 0x6F734E (record only)", &un, 1)) k.mhReady |= 1;
+    if (PatchCalls("crash forensics model handle load request 0x6F7331 (record only)", &ld, 1)) k.mhReady |= 2;
+    if (PatchCalls("crash forensics model handle full release 0x6DBB50 callers (record only)", rel, 4)) k.mhReady |= 4;
+    if (PatchCalls("crash forensics model handle node update 0x6F7B5D (record only)", &up, 1)) k.mhReady |= 8;
+    Log("crash forensics: docs/186 §10: model handle log %s (ring %lu events, update table %lu, hooks 0x%lX)", k.mhReady ? "on" : "off",
+        kOrRing, kOrUpd, k.mhReady);
 }
 
 // TS3W.exe .rdata bounds from the loaded image (the vtables of its classes)
@@ -643,6 +851,8 @@ static bool ApplyCrashForensics(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"CrashForensics", L"DrawGuards", 0, ini)) CdInstall();
     // docs/186 §9: Swarm render list ring (default off); adds to the guards and rings above, replaces nothing
     if (GetPrivateProfileIntW(L"CrashForensics", L"EffectLog", 0, ini)) FxInstall();
+    // docs/186 §10: SceneModel model handle ring (default off); adds to everything above
+    if (GetPrivateProfileIntW(L"CrashForensics", L"ObjResLog", 0, ini)) OrInstall();
     Log("crash forensics: docs/186 §8: our-events ring %s (%lu events), draw guards model %s resource %s effect %s binding %s",
         g_ceOn ? "on" : "off", kCeRing, k.cdReady & 1 ? "on" : "off", k.cdReady & 2 ? "on" : "off", k.cdReady & 4 ? "on" : "off",
         k.cdReady & 8 ? "on" : "off");

@@ -12,10 +12,10 @@ static void TestCrashForensics() {
                       offsetof(Ts3nCounters, cfDumps) == 0x4790,
                   "counters v114 layout after v113 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, cdReady) == 0x4794 && offsetof(Ts3nCounters, cdBad) == 0x4798 &&
-                      offsetof(Ts3nCounters, ceRecs) == 0x47A8 && sizeof(Ts3nCounters) == 4593 * 4,
+                      offsetof(Ts3nCounters, ceRecs) == 0x47A8 && sizeof(Ts3nCounters) == 4599 * 4,
                   "counters v115 layout after v114 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
-    assert(k.version == 116);
+    assert(k.version == 117);
     // off: nothing recorded
     const LONG s0 = g_cfSeq;
     CfRec(CF_COPY_NEW, (void*)0x1000, 64);
@@ -361,4 +361,133 @@ static void TestCrashForensicsFx() {
     for (int i = 0; i < 4; i++) g_cdLogs[i] = 0;
     printf("crash forensics effect log: add/remove/gather/draw hooks, stale-list draw + dangling walk, off-main removes, slot swap, "
            "round-1 guards with EffectLog on, dump ok\n");
+}
+
+// docs/186 §10: ObjResLog on dummies: a fake SceneModel object (handle at +0x210) and fake unload / load request / full
+// release / node update behind the hooks: records with +8 before (and after for a LOD swap), counters (unload with a key
+// counts a full release), the node update thunk's caller from [ebp+4] and the last-update table, the resource DRAW BAD on
+// the emptied handle (round 1 site 1 still counts; OrExplain sees the queued node), the stale Swarm draw with the drawable
+// queued (round 2 still counts), the dump.
+static __declspec(align(16)) u8 g_ortObj[0x300];
+static DWORD g_ortLod = 0x55550000;
+static void __fastcall OrtUnload(u8* h, void*) { *(DWORD*)(h + 4) = *(DWORD*)(h + 8) = *(DWORD*)(h + 0xC) = *(DWORD*)(h + 0x10) = 0, (*(DWORD*)(h + 0x1C))++; }
+static void __fastcall OrtRel(u8* h, void*) { memset(h, 0, 0x14), (*(DWORD*)(h + 0x1C))++; }
+static int g_ortLoads;
+static void __fastcall OrtLoad(u8*, void*) { g_ortLoads++; }
+static DWORD __fastcall OrtUpd(u8* h, void*) { *(DWORD*)(h + 8) = g_ortLod; return 5; }
+static __declspec(naked) DWORD __fastcall OrtCallUpd(u8*) {  // ecx = handle; fake 0x6F7B40 frame: [ebp+4] = a game drain return address
+    __asm {
+        push ebp
+        push 0x006E41A0
+        push 0
+        mov ebp, esp
+        call OrUpdThunk
+        add esp, 8
+        pop ebp
+        ret
+    }
+}
+static __declspec(naked) void OrtCallRes() {  // as 0x6FA2DB: edi = the object, ecx = what 0x6DB810 returned (0)
+    __asm {
+        push edi
+        mov edi, offset g_ortObj
+        xor ecx, ecx
+        call CdResThunk
+        pop edi
+        ret
+    }
+}
+
+static void TestCrashForensicsObjRes() {
+    static_assert(offsetof(Ts3nCounters, mhReady) == 0x47C4 && offsetof(Ts3nCounters, mhFxQueued) == 0x47D8 &&
+                      sizeof(Ts3nCounters) == 4599 * 4, "counters v117 layout after v116 (docs/registry.md)");
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD savedMain = g_mainTid;
+    g_mainTid = GetCurrentThreadId();
+    u8* const h = g_ortObj + 0x210;
+    const DWORD ha = (DWORD)(uintptr_t)h;
+    *(DWORD*)h = 0x386EA490, *(DWORD*)(h + 8) = 0x44440000, *(DWORD*)(h + 0x1C) = 7;
+    g_orUnloadFn = (DWORD)(uintptr_t)OrtUnload, g_orLoadFn = (DWORD)(uintptr_t)OrtLoad, g_orRelFn = (DWORD)(uintptr_t)OrtRel,
+    g_orUpdFn = (DWORD)(uintptr_t)OrtUpd;
+    // off: pass-through, nothing recorded
+    const LONG s0 = g_orSeq;
+    OrUnloadHook(h, NULL);
+    assert(*(DWORD*)(h + 8) == 0 && *(DWORD*)(h + 0x1C) == 8 && g_orSeq == s0);
+    assert(OrtCallUpd(h) == 5 && *(DWORD*)(h + 8) == 0x55550000 && g_orSeq == s0);
+
+    g_orOn = 1, g_cfOn = 1, g_ceOn = 1;
+    const LONG u0 = k.mhUnload, r0 = k.mhRelease, l0 = k.mhLodSet;
+    // unload: record with +8 as it was, model kept
+    OrUnloadHook(h, NULL);
+    const OrEnt& un = g_orRing[(DWORD)(g_orSeq - 1) & (kOrRing - 1)];
+    assert(un.tag == OR_UNLOAD && un.h == ha && un.p8 == 0x55550000 && un.p0 == 0x386EA490 && un.ver == 8 && un.key == 0 &&
+           k.mhUnload == u0 + 1 && k.mhRelease == r0 && k.mhRecs == g_orSeq && *(DWORD*)(h + 8) == 0);
+    // node update through the thunk: +8 refilled -> a lod-set entry (0 -> LOD) with the drain's return address; the table
+    // holds the newest update; a second update with no change adds no ring entry
+    g_ortLod = 0x66660000;
+    assert(OrtCallUpd(h) == 5);
+    const OrEnt& st = g_orRing[(DWORD)(g_orSeq - 1) & (kOrRing - 1)];
+    assert(st.tag == OR_SET && st.p8 == 0 && st.p8after == 0x66660000 && st.code[0] == 0x006E41A0 && k.mhLodSet == l0 + 1);
+    const LONG s1 = g_orSeq;
+    assert(OrtCallUpd(h) == 5 && g_orSeq == s1 && k.mhLodSet == l0 + 1);
+    const OrLast& tu = g_orUpd[OrSlot(ha)];
+    assert(tu.h == ha && tu.caller == 0x006E41A0 && tu.p8 == 0x66660000);
+    // load request and full release; an unload with a key counts as a full release too
+    OrLoadHook(h, NULL);
+    assert(g_ortLoads == 1 && g_orRing[(DWORD)(g_orSeq - 1) & (kOrRing - 1)].tag == OR_LOAD);
+    OrRelHook(h, NULL);
+    assert(k.mhRelease == r0 + 1 && g_orRing[(DWORD)(g_orSeq - 1) & (kOrRing - 1)].tag == OR_RELEASE && *(DWORD*)h == 0);
+    *(DWORD*)h = 0x386EA490, *(DWORD*)(h + 0x30) = 0x2;
+    OrUnloadHook(h, NULL);
+    assert(k.mhUnload == u0 + 2 && k.mhRelease == r0 + 2);
+    *(DWORD*)(h + 0x30) = 0;
+
+    // round 1 site 1 on the emptied handle with ObjResLog on: counted, OrExplain reads the queued node (link +0x18 elsewhere)
+    *(DWORD*)(g_ortObj + 0x18) = 0x12340000, *(DWORD*)(g_ortObj + 0x30) = (DWORD)(uintptr_t)(g_ortObj + 0x100);
+    *(DWORD*)(g_ortObj + 0x100 + 0x18) = 512;
+    DWORD holder = 0, drained = 0;
+    assert(CdNodeQueued((DWORD)(uintptr_t)g_ortObj, &holder, &drained) && drained == 512);
+    g_cdResFn = (DWORD)(uintptr_t)CdFakeGetter;
+    const LONG b1 = k.cdBad[1];
+    OrtCallRes();
+    assert(k.cdBad[1] == b1 + 1 && g_cdFakeEcx == 0);
+    *(DWORD*)(g_ortObj + 0x18) = (DWORD)(uintptr_t)(g_ortObj + 0x18);  // self-loop = not queued
+    assert(!CdNodeQueued((DWORD)(uintptr_t)g_ortObj, &holder, &drained));
+
+    // round 2 with ObjResLog on: a stale Swarm draw whose drawable is still queued counts in orFxQueued
+    g_fxOn = 1;
+    g_fxAddFn = (DWORD)(uintptr_t)FxtAdd, g_fxRemFn = (DWORD)(uintptr_t)FxtRem, g_fxGatherFn = (DWORD)(uintptr_t)FxtGather,
+    g_fxDrawFn = (DWORD)(uintptr_t)FxtDraw;
+    LONG idx = -1;
+    FxAddHook(g_fxtList, NULL, 0x1234, 0, &idx);
+    FxGatherHook(g_fxtNodeObj, NULL);
+    FxRemHook(g_fxtList, NULL, 2);
+    *(DWORD*)(g_fxtNodeObj + 0x18) = 0x12340000;
+    const LONG q0 = k.mhFxQueued, sd0 = k.fxStaleDraw;
+    FxDrawHook(g_fxtNodeObj, NULL, 0, 0);
+    assert(k.fxStaleDraw == sd0 + 1 && k.mhFxQueued == q0 + 1 && g_fxRing[(DWORD)(g_fxSeq - 1) & (kFxRing - 1)].owner == 1);
+    *(DWORD*)(g_fxtNodeObj + 0x18) = 0;
+
+    // the dump: a fake 0x6C93D0 read fault (P5, ours, effect, model handle parts)
+    EXCEPTION_RECORD r = {};
+    CONTEXT cx = {};
+    r.ExceptionCode = EXCEPTION_ACCESS_VIOLATION, r.NumberParameters = 2, r.ExceptionInformation[1] = 0x44;
+    cx.Eip = 0x6C93D0, cx.Edi = (DWORD)(uintptr_t)g_ortObj;
+    EXCEPTION_POINTERS xp = {&r, &cx};
+    const LONG dm0 = k.cfDumps;
+    CfOnFault(&xp);
+    assert(k.cfDumps == dm0 + 1);
+    // wraparound
+    const LONG w0 = g_orSeq;
+    for (DWORD i = 0; i < kOrRing + 3; i++) OrLoadHook(h, NULL);
+    assert(g_orSeq == w0 + (LONG)kOrRing + 3 && g_orRing[(DWORD)(g_orSeq - 1) & (kOrRing - 1)].seq == g_orSeq);
+
+    g_orOn = 0, g_fxOn = 0, g_ceOn = 0, g_cfOn = 0, g_cfDumpN = 0, g_fxRemSince = 0, g_fxStaleLogs = 0, g_fxGatherQpc = 0;
+    g_mainTid = savedMain;
+    g_orUnloadFn = 0x006DBCE0, g_orLoadFn = 0x006DCD90, g_orRelFn = 0x006DBB50, g_orUpdFn = 0x006DC5B0;
+    g_fxAddFn = 0x0071FD20, g_fxRemFn = 0x0071FF10, g_fxGatherFn = 0x00722190, g_fxDrawFn = 0x0071D660;
+    g_cdResFn = 0x006C93D0;
+    for (int i = 0; i < 4; i++) g_cdLogs[i] = 0;
+    printf("crash forensics model handle log: unload/load/release/node-update hooks, lod-set + drain caller, update table, resource "
+           "DRAW BAD with the queued node, stale Swarm draw with the drawable queued, dump ok\n");
 }
