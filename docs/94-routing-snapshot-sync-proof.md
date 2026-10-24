@@ -4071,3 +4071,45 @@ Not split: the W6 polygon-cache fills (no per-call timer exists; they fall in cl
 | `CloneUs` > the game's plan with few door asks | the clone search itself is slower (cache misses on the copy): compare `Plans` per job; not fixable by P6 wiring |
 
 Check [offline]: selftest `TestP6` runs one taken Route.Plan job with `P6LogMs` forced to 1 us: one slot-0 record, outcome taken, queue + start + rpWait + copy + clone + game + other = total exactly, other >= -50 us, planner entries >= 1, clone time > 0, one log line.
+
+### 24.8 G1 BP on 0.36.43: the one M2 is the recurring in-room pair of plan 2337, not staleness (static triage, no code change)
+
+Inputs: `bp-p6-g1-compares` (queue `night-1024-p6.json`, asi `game-copy/ts3native.asi.p6f` 0.36.43, Mode=1, Kinds=1, ShadowEvery=1, LazyKeep=1, ReplaySigMs=250, LotsUnlocked=1, seed 12345): shadow jsonl (10,299 records: M0 10,176, M2 1, M4 107, M5 15), its ts3native log and `-native.json`; every other `*-shadow.jsonl` in `probe-out/queue` (612 files) searched for the same request; our source (`p4.cpp`, `replay.cpp`, `shadow-compare-report.ts`). No game run. Ledger docs/51 §332.
+
+#### 24.8.1 What the record says [measured]
+
+Plan 5849, `Plan`, search G, epoch 2, ver 39947, start (1250.48047, 69.6178, 1731.79663), goal (1250.58398, 69.6178, 1733.54614), tie set [0, 1], both answers goal index 1, one subpath each (`0xC6600B67`, object 0: in-room, no portal, no door), `stale` false, `nr` 0, `m2` 0. Game 19 nodes, length 2.45990; copy 17 nodes, length 2.59120. The M2 is real, not a report artifact: path 0 is the whole route, `len` equals both the sum of the node `+0x20` fields and the xz polyline length on each side, the end points agree within the report's tolerance, and the class comes from cost (5.3% apart) and node count, not from a field mix-up [verified: recomputed from the record].
+
+`liveW` 10 counts recorded writes from the **start of the live plan** to the obstacle read after the shadow (`g_p4ObW = g_spWrites - c.wPlan`, p4.cpp). The live plan holds `+0x918` from `wPlan` on, so these writes cannot have changed what it read; they only make the live obstacle set newer than the plan. The cut-to-plan window is `stale` (`c.stale = c.wPlan != c.w0`): false, so no recorded routing write landed between the cut and the live plan [verified source].
+
+#### 24.8.2 The same request in every run that has it [measured]
+
+| run | plan | class | `stale` / `nr` | game | copy |
+|---|---|---|---|---|---|
+| `snap-p4-optsinit` 2026-10-19 0731 (0.35.x) | 2337 | M2 | false / 0 | 2.4599, 19 nodes | 2.5912, 17 nodes |
+| `snap-p4-03524` 2026-10-20 0643 | 9073 | M0 | true / 0 | 2.4599, 19 | 2.4599, 19 |
+| `snap-p4-long` 2026-10-20 0102 | 9478 | M0 | false / 0 | 2.5912, 17 | 2.5912, 17 |
+| `night-1024-p6` G1 2026-10-24 1445 (0.36.43) | 5849 | M2 | false / 0 | 2.4599, 19 | 2.5912, 17 |
+
+So this request has exactly two answers, A = 2.4599 / 19 nodes and B = 2.5912 / 17 nodes, bit-identical across runs five days and many builds apart, and **both are the game's own answers** in some run (0643 live A, 0102 live B). Both M2s are live A against copy B, with the same first nodes (game (1250.210, 1731.831), copy (1250.191, 1731.743)) and the shared vertex (1249.797, 1732.359) of §21.19.2. B is the route around a larger or extra obstacle near the start and the goal (I-94-392).
+
+#### 24.8.3 Verdicts on the three candidates
+
+- **(a) Snapshot staleness: rejected** [measured + verified source]. `stale` false (no recorded write between cut and plan), `nr` 0 (no non-routing writer family changed inside the window the plan read), `liveW` is after the plan (§24.8.1). Time skew from moving Sims would not give the same two float-exact answers in two runs. The `ReplaySigMs` 250 window (§22.26.4, hook-less lot changes reach the clone up to 250 ms late without marking `stale`) is not it either: the 0731 M2 ran before `ReplaySigMs` existed (0.35.23), and the G1 run's second 300-s window, where record 4,827 of 10,299 falls (the first window has 4,199 cuts), logged "lots rebased late by signature 0". The design accepts stale answers only as M5 (`stale` or `nr` set); this record is neither, so G1 counts it.
+- **(c) Compare-tool artifact: rejected for the M2, confirmed for the obstacle block** [measured]. The class is right (§24.8.1). But the `obst` block's "clone 0, live 0" says nothing: all 17 `obst` blocks ever written by live runs (8 shadow files, 2026-10-19 to 10-24, including 9- to 16-subpath routes across furnished lots) have 0 footprints on both sides, `cloneMore` 0, while the same walk found 48 in `TestP4Obst`'s fake world. The walk sees nothing in the game. Cause not verified: the walk's world-xz box against polygon points held in another frame (lot-local, as the in-room search's points are, docs/98 §2) is the likely one [inferred, I-94-521]. The §21.19 diagnostic has never worked live; I-94-391 and I-94-392 stayed open because of it.
+- **(b) Clone defect: the remaining class** [inferred from the above]. A persistent clone/live difference in some input of this in-room search near (1250.2, 1731.8) and (1250.2, 1733.1) that no recorded write and no lot audit sees. Candidates, in order:
+  1. **Lock-key set pointer `fp+0x20` (docs/156 U1).** A footprint with a set can be passable for the routing Sim (`0x807090` allow/deny lists, docs/98 §5.1); a clone copy that kept NULL blocks it, giving the longer B on the copy side, the observed direction. 0.36.35's F1 cover hooks the IC path at `0x82B3A1` on the sim thread only; the other writer, slot `+0xA8` `0x80C8C0` from the lot rebuild path (I-156-6), is not covered, and `PcKeysApply` skips NULL sets. In this run the lock-key IC slot 1 ran 197 times during play with 0 forced rebases and 0 no-lot notes (`snIc_1` 672 -> 869, `rpLockKeyForce` 672 -> 672), so either every in-play call kept the set or the change came another way [measured counts; reading inferred].
+  2. **Q-leaf entries the clone lacks.** The run logged 9 lot audit mismatches on 5 lots (`rpMis` 9), all "only live" (lot `0x6C11003475C24E60` Q 1: 603 child entries `0xFEBF90` of key `0xFFFFFFFF00000000`, never equal, three forced rebases did not clear it; lot `0x6C1100342B1C14A0` Q 1: 30, incl. object footprints `0x1401605`, `0x6911605`). Fewer obstacles in the clone would make the copy shorter, not longer, so as blockers they fit the wrong direction; as cell subdivision they could change an in-room quadtree path either way (docs/98 §3.1-§3.2, §5.2) [inferred]. Which lot holds the route is not in the record.
+  3. **Polygon cache refill (I-94-391):** docs/156 §1 found no static caller of `0x80E0B0` on an inserted footprint, so last [verified there].
+
+Not decided: the existing data names no footprint, flag or cell. **G1 BP: not passed** (M1 + M2 + M3 = 1). The M2 is the known open pair (I-94-381 / I-94-392), not a P6 regression: the same pair predates P5/P6 by five days.
+
+#### 24.8.4 What the next G1 run needs to decide it (design, not built)
+
+`[RouteSnap] M2LotDump=1` (log-only, off by default), plus `M2Box=x0,z0,x1,z1` in the style of `DoorBox` (§22.27.2) so matched compares of the same request are dumped too (for this one `1250.0,1731.3,1251.0,1734.0`; the request came in 4 of the searched runs, 2 of them M2, so one BP run on seed 12345 is ~50% to show it):
+
+1. **Fix or prove the obstacle frame first.** In `P4ObWalk`, also log, once per dump, the total footprints walked and the bounds of the 4 nearest by centre (no box filter). Lot-local bounds there confirm I-94-521; then transform the box with the start lot's world-to-lot transform (lot graph `+0xA0`, the one `0x62ECD0` inverts) before the filter.
+2. **Per-entry dump of the start lot's Q** (clone and live, live under one `+0x918` try as now): for every leaf entry whose cell touches the box, FME, footprint id, class, `+0x34`, FME `+0x10`, entry masks, `fp+0x20` (NULL or the set pointer and its key count), the point hash of each valid level, and the leaf cell rectangle. A diff line per entry that differs. This names U1 (pointer NULL vs set), a missing entry (Q-leaf), or a cell split difference in one run.
+3. The record keeps v3; a `"lotdump"` key after `"obst"`. Counters: none (log-only), so no registry slot.
+
+Effort (Claude, wall clock): code ~1-1.5 h (the walk exists twice already: `P4ObWalk` and the audit diff in replay.cpp), selftest on replay-fake.h ~0.5 h, docs ~15 min: **~2-2.5 h**, then one BP job (~25 min, the G1 settings plus the two switches). If the dump shows U1: extend F1 to `0x80C8C0`'s write and make `PcKeysApply` apply NULL-to-set (docs/156 F1 second half), then G1 again on BP and IP.
