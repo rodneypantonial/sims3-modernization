@@ -171,6 +171,16 @@ Post results (in a PR or issue) as a table against your own baseline:
 
 Use the tables in `docs/04-re-findings.md` (F13, F15, F16) as the pattern. Never attach saves, game files or crash dumps with personal paths.
 
+### Reading runs without AI
+
+Three read-only tools answer the usual questions about queue runs from the files in `probe-out/` (set `TS3_REPO=<main checkout>` when running from a git worktree):
+
+- `node tools/harness/status.ts [--queue <name>] [--chain probe-out/queue/<chain>.log] [--root <dir>]`: what runs now and what is left. Finished jobs with PASS / FAIL / VOID, the running job with its start, expected end (profile minutes + the overhead measured on the run, else `timeoutMin`) and machine-load verdict, jobs left, and `done ~HH:MM PHT`. With `--chain`, every queue the chain started plus the queues its `.sh`/`.ps1` still runs.
+- `node tools/harness/run-verdict.ts <queue name> [--date YYYY-MM-DD] [--baseline <tag>]`: one markdown table per queue run: job, PASS / FAIL / VOID with the reason (self checks, feature/fix activity, noise, crash, `runInvalid`), and for profile jobs >= 300 / >= 1000 ms per 10 min, max, p99, it/s (A/B runs: off / on), plus a column against a baseline tag.
+- `node tools/harness/release-numbers.ts --vanilla <tags> --prev <tags> --rel <tags> [--soak <tags>]`: the README / CHANGELOG release tables per town (>= 300 ms per 10 min, worst, p99, it/s; soaks: >= 1 s count, worst, it/s), INVALID runs and single-run caveats marked. It reproduces the v0.1.5 table in `README.md` from the 2026-10-24 tags.
+
+Each has `--self-check`.
+
 ## Test world conditions (2026-10-17)
 
 Goal: no skew in the data, while the world stays real. `profile-world.ts` calls the agent action `test_env` before seeding and again every 30 s: the save's own season, weather and moon play out, except the cases that skew results: **winter or extreme cold** (Sims freeze solid and stand still) switches to **spring**, and a **full moon** less than 3 days away (1 day during the run) moves the moon to **first quarter** (no zombies, no werewolf changes). Every correction is logged (`test_env guard: ...`). Only the running session changes; no game option is written. `test_env {mode: "fixed"}` gives identical conditions (summer, sunny 48 h, first quarter) when an A/B needs them; `--no-env` turns it off. Runs from before 2026-10-17 had winter and any moon, so take new baselines.
