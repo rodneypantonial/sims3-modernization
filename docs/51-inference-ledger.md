@@ -4317,5 +4317,18 @@ Same columns as §3. Sources: the job's ts3native log tail, EA's xcpt report (re
 | ID | Source | Claim | How to check | Repro | Expected | Live | Verdict |
 |---|---|---|---|---|---|---|---|
 | I-157-19 | 157 §11.2 | The first fault is EA's audio thread (`0x8B2A00`) erasing an expired entry from its own hash map (`0x5EE1E0` from `0x8B9019`); the entry's `+0x10` object has a zero vtable pointer (freed or cleared while still in the map); no ts3native detour is on that path | disassembly + EA registers (`ecx` object, `eax` 0) | - | - | - | verified (disassembly) |
-| I-157-20 | 157 §11.4 #1 | The cause is EA heap damage from the P5 replay clone's `EA_New`/`EA_Free` use under `RecsUnlocked=1` / `InsFreeInPlace=1`, not an EA audio race | same job with `[Watchpoint] Enabled=0`, then with `RecsUnlocked=0`; EA-heap check build (double free / non-EA block at `EA_Free`) | ip-p5-drift-watch | crash only with RecsUnlocked; the heap check fires before any EA fault | - | inferred |
+| I-157-20 | 157 §11.4 #1, §11.6 | The cause is EA heap damage from the P5 replay clone's `EA_New`/`EA_Free` use under `RecsUnlocked=1` / `InsFreeInPlace=1`, not an EA audio race | same job with `[Watchpoint] Enabled=0`, then with `RecsUnlocked=0`; EA-heap check build (double free / non-EA block at `EA_Free`) | ip-p5-drift-watch | crash only with RecsUnlocked; the heap check fires before any EA fault | - | inferred; static pass found no mechanism (I-157-27) |
 | I-157-21 | 157 §11.5 | The v0.1.5 release build (0.36.37, P5 off, no `[Watchpoint]`) cannot reach this crash through our code; it shares only the Lock_Acquire and decompress hooks, never seen with this signature in 2,245 logs | grep release and soak logs for `0x5EE23C` / `0x7B0A13` after each release run | release soak | no hit | - | inferred |
+
+## 319. Additions 2026-10-24 (docs/157 §11.6, deep static pass on the P5 heap suspect of the `ip-p5-drift-watch` crash)
+
+Same columns as §3. Sources: `replay.cpp`, `p4clone.cpp`, `pools.cpp`, `watchpt.cpp` at 0.36.40, the 0.36.40 diff `7cdec55b`, the job's ts3native log.
+
+| ID | Source | Claim | How to check | Repro | Expected | Live | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-157-22 | 157 §11.6 | `InsFreeInPlace=1` frees exactly the blocks the default path frees, in the same `RpFpUse` call (`RpOldGc` at its end frees retired copies with `RpFpRefs <= 0`, the in-place condition); it only skips `RpRepin` | source read | - | - | - | verified (source) |
+| I-157-23 | 157 §11.6 | No footprint copy's count goes below `RP_BIAS` (a release without a matching reference), so `RpFpRefs(old) <= 0` means no own-block child pins `old` | EA-heap / count check build: assert `+8 >= RP_BIAS` at every copy free | ip-p5-drift-watch | never fires | - | inferred |
+| I-157-24 | 157 §11.6 | 0.36.40's changes allocate and free nothing, and no `AuditHoldRebase` hold was active at the crash (4th diff at log line 414, holds need `g_rpDiffN < 4`; last Follow event line 478) | source diff + log | - | - | - | verified (source + log) |
+| I-157-25 | 157 §11.6 | `[Watchpoint]` writes no game memory: debug registers only, VEH clears `Dr6` and continues | source read | - | - | - | verified (source) |
+| I-157-26 | 157 §11.6 | The audio map node and the clone's polygon, leaf and hash blocks go through the same `EA_Free 0x4E3F70`; whether they share a size class is not known | read EA's allocator size classes (docs/57) and the audio object's constructor size | - | - | - | open |
+| I-157-27 | 157 §11.6 | No P5 free path frees a live, foreign or already-freed EA block; I-157-20 (the crash is the clone's heap use) is not supported statically, only I-182-1 and I-157-23 stay inferred | `p5-crash-bisect.json` arms; the EA-heap check build if an arm crashes | ip-p5-drift-watch | crash in the RecsUnlocked=0 arm = not P5 records | - | inferred (static, no defect found) |
