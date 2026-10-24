@@ -16,6 +16,14 @@
 // show its counter rising and profile.fixesOn its 'fixes on: ... (verified)' line, else the run is void. Profile jobs whose ids
 // differ only in the last -part get a WARN pair line (queue log, --dry-run) when profOpts or noSamplers differ (fixesOff left out: on/off arms differ there by design).
 // A real run stops Spotify at the start (Rodney 2026-10-24).
+// Noisy rerun: a timing job (profile, noiseCheck not false) stopped by the early noise check or with a high end verdict runs once
+// more at the end of the same run as <id>-rerun; both rows are kept and the md note says which one counts.
+// Build check (docs/TESTING.md "Build verification", tools/builds.ts, docs/data/builds.json): before every game start Bin/ts3native.asi
+// must be the job's asi (sha256; DB entry and version when the DB knows it) and the installed ts3fixes.package tuning digest must be
+// fixesBuild's (DB name, job or queue level) or by default build/ts3fixes.package's (and byte-equal to it); after start-up the
+// first line of ts3native.log must name that version. A miss FAILs the job with the reason, nothing run; row.buildCheck holds the hashes.
+// Save guard: the Baseline-*/Story-* save the job loads and ApexTest-Town are hashed before and after every job (row.saveHashes);
+// a change FAILs the job and stops the queue (2026-10-24: Baseline-BP-Spring was overwritten by a manual Save).
 // minCounters: the job refuses (error row, nothing measured) when /native after the load reports an older counters version
 // than this, i.e. the asi lacks the module the ini switches on (verify.json: [Verify] needs v20). A missing asi refuses
 // before the game is touched. The full /native before and after goes to probe-out/queue/<queue>-<date>-<job>-native.json
@@ -120,6 +128,7 @@ import { dayFails } from './story-day.ts';
 import { load as loadRun, type Run } from './freeze-report.ts';
 import { describePin, gameCpus, pinConfig, pinStatePending, restorePins, startPinner, type PinOpts } from './pin.ts';
 import { earlyNoise, startMachineLoad, summarize as loadSummary } from './machine-load.ts';
+import { asiCheck, fixesCheck, loadDb, logVersionCheck, packageTuning, type Build } from '../builds.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, port: { type: 'string', default: '47891' },
@@ -143,7 +152,7 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 type Job = { id: string; note?: string; asi: string; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; run: { repro?: string; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; abOnFirst?: boolean; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; envGuard?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; minCounters?: number; noiseCheck?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; timeoutMin?: number; pin?: false | PinOpts;
-  saveMatrix?: { fixes?: 'all' | 'shipped' } };
+  saveMatrix?: { fixes?: 'all' | 'shipped' }; fixesBuild?: string; rerunOf?: string };
 
 export function parseQueue(json: unknown): Job[] {
   const jobs = Array.isArray(json) ? json : (json as any)?.jobs;
@@ -155,6 +164,8 @@ export function parseQueue(json: unknown): Job[] {
     if (seen.has(j.id)) throw new Error(`${at}: duplicate id`);
     seen.add(j.id);
     if (typeof j.asi !== 'string' || !j.asi) throw new Error(`${at}: asi must be "tested" or a path`);
+    if (j.fixesBuild === undefined && !Array.isArray(json) && (json as any).fixesBuild !== undefined) j.fixesBuild = (json as any).fixesBuild; // queue-level default
+    if (j.fixesBuild !== undefined && !(typeof j.fixesBuild === 'string' && /^[\w.+-]+$/.test(j.fixesBuild))) throw new Error(`${at}: fixesBuild must be a ts3fixes name from docs/data/builds.json`);
     for (const k of Object.keys(j.ini ?? {})) if (!/^\w+\.\w+$/.test(k)) throw new Error(`${at}: ini key "${k}" must be Section.Key`);
     for (const k of Object.keys(j.defaultIni ?? {})) if (!/^\w+\.\w+$/.test(k)) throw new Error(`${at}: defaultIni key "${k}" must be Section.Key`);
     for (const k of Object.keys(j.s3ppIni ?? {})) if (!/^\w+\.\w+$/.test(k)) throw new Error(`${at}: s3ppIni key "${k}" must be Section.Key`);
@@ -409,6 +420,35 @@ export function iniNum(ini: string, sec: string, key: string): number {
 }
 // pre-run self check: any "FAIL ..." hook line ts3native wrote so far means a feature the job relies on is off, run void
 // (2026-10-22/23: 4 runs PASSed with "FAIL route worker:", Frida prologue on the runtime_invoke slot); '' when fine
+// baseline save integrity (2026-10-24: Baseline-BP-Spring was overwritten by a manual Save and no run noticed): the Baseline-* /
+// Story-* save the job loads and ApexTest-Town are hashed before and after every job; a change fails the job and stops the queue
+export function guardedSaves(save: string): string[] {
+  const f = (x: string) => (/\.sims3$/i.test(x) ? x : `${x}.sims3`);
+  return [...new Set([save, 'ApexTest-Town'].filter(x => /^(baseline|story)-/i.test(x) || /^apextest-town(\.sims3)?$/i.test(x)).map(f))];
+}
+export function hashSave(dir: string): string { // a save is a folder; 'missing' when absent
+  if (!existsSync(dir)) return 'missing';
+  const h = createHash('sha256');
+  for (const n of readdirSync(dir, { recursive: true }).map(String).sort()) {
+    const p = join(dir, n);
+    if (statSync(p).isFile()) h.update(n.replace(/\\/g, '/')).update('\0').update(readFileSync(p)).update('\0');
+  }
+  return h.digest('hex').slice(0, 16);
+}
+export const hashSaves = (savesDir: string, names: string[]): Record<string, string> => Object.fromEntries(names.map(n => [n, hashSave(join(savesDir, n))]));
+export const saveDrift = (before: Record<string, string>, after: Record<string, string>) =>
+  Object.keys(before).filter(n => after[n] !== before[n]).map(n => `${n} ${before[n]} -> ${after[n] ?? 'not hashed'}`);
+// noisy timing job (early stop or a high end verdict): run it once more at the end of this queue run as <id>-rerun
+export function noisyRerun(j: Job, row: { noise?: string; error?: string | null }, ids: string[]): Job | null {
+  if (!j.run.profile || j.noiseCheck === false || j.rerunOf) return null;
+  if (row.noise !== 'high' && !/noisy machine early/.test(row.error ?? '')) return null;
+  const id = `${j.id}-rerun`;
+  return ids.includes(id) ? null : { ...j, id, rerunOf: j.id, note: `rerun of ${j.id} (noisy machine)${j.note ? `: ${j.note}` : ''}` };
+}
+// which row of a noisy pair counts (results page note)
+export const countsNote = (row: { rerun?: string; rerunOf?: string; noise?: string; error?: string | null }) =>
+  row.rerun ? `noisy: does not count, rerun as ${row.rerun}` : row.rerunOf ? (row.noise === 'high' || /noisy machine early/.test(row.error ?? '') ? `rerun of ${row.rerunOf}: noisy again, neither counts` : `rerun of ${row.rerunOf}: counts instead of it`) : '';
+
 export function hookFailLine(log: string): string {
   const m = log.match(/^FAIL [^\r\n]*/m);
   return m ? `self check: ts3native hook failed, run void (${m[0].slice(0, 160)})` : '';
@@ -864,6 +904,47 @@ if (values['self-check']) {
   assert.match(r2.problems.join(), /stash copy kept: Packages\/CC\/a\.package/);
   assert.ok(existsSync(join(mods, moved[0])) && readFileSync(join(mods, moved[1]), 'utf8') === moved[1] && existsSync(manifestOf(stash)), 'kept for a human');
   rmSync(tmp, { recursive: true, force: true });
+  // build verification (2026-10-24: the v0.1.5 release check ran an old ts3fixes.package): fixesBuild per job or queue-level
+  const fq = parseQueue({ fixesBuild: 'ts3fixes.v0.1.5', jobs: [{ id: 'f1', asi: 'x', save: 'S', run: { soak: { minutes: 1 } } }, { id: 'f2', asi: 'x', save: 'S', fixesBuild: 'other', run: { soak: { minutes: 1 } } }] });
+  assert.equal(fq[0].fixesBuild, 'ts3fixes.v0.1.5'); assert.equal(fq[1].fixesBuild, 'other');
+  assert.throws(() => parseQueue([{ id: 'f3', asi: 'x', save: 'S', fixesBuild: 3, run: { soak: { minutes: 1 } } }]), /fixesBuild must be/);
+  const bdb = loadDb();
+  assert.ok(bdb.some(b => b.name === 'ts3fixes.v0.1.5' && b.kind === 'ts3fixes'), 'build DB has the v0.1.5 release package');
+  assert.ok(bdb.some(b => b.name === 'ts3native.asi.rel015' && b.kind === 'asi' && b.version === '0.36.37'), 'build DB has asi.rel015 = 0.36.37');
+  assert.match(fixesCheck(bdb, null, { name: 'ts3fixes.v0.1.5' }).fails[0], /missing/);
+  assert.match(asiCheck([], Buffer.from('ts3native 1.2.3 %04d'), 'a', Buffer.from('old')).fails[0], /is not the job's asi/);
+  assert.match(logVersionCheck('ts3native 0.36.40 x\n', '0.36.37'), /expected 0.36.37/);
+  // baseline save integrity
+  assert.deepEqual(guardedSaves('Baseline-BP-Spring'), ['Baseline-BP-Spring.sims3', 'ApexTest-Town.sims3']);
+  assert.deepEqual(guardedSaves('Story-BP-s1.sims3'), ['Story-BP-s1.sims3', 'ApexTest-Town.sims3']);
+  assert.deepEqual(guardedSaves('Matrix-BP-off-1'), ['ApexTest-Town.sims3']);
+  assert.deepEqual(guardedSaves('ApexTest-Town'), ['ApexTest-Town.sims3']);
+  const sd = mkdtempSync(join(tmpdir(), 'queue-saves-'));
+  try {
+    mkdirSync(join(sd, 'Baseline-X.sims3'));
+    writeFileSync(join(sd, 'Baseline-X.sims3', 'a.nhd'), 'one');
+    const h0 = hashSaves(sd, guardedSaves('Baseline-X'));
+    assert.equal(h0['ApexTest-Town.sims3'], 'missing'); assert.match(h0['Baseline-X.sims3'], /^[0-9a-f]{16}$/);
+    assert.deepEqual(saveDrift(h0, hashSaves(sd, guardedSaves('Baseline-X'))), []);
+    writeFileSync(join(sd, 'Baseline-X.sims3', 'a.nhd'), 'two'); // a manual Save over the baseline
+    assert.match(saveDrift(h0, hashSaves(sd, guardedSaves('Baseline-X')))[0], /^Baseline-X\.sims3 [0-9a-f]{16} -> [0-9a-f]{16}$/);
+    writeFileSync(join(sd, 'Baseline-X.sims3', 'a.nhd'), 'one'); writeFileSync(join(sd, 'Baseline-X.sims3', 'b.nhd'), '');
+    assert.equal(saveDrift(h0, hashSaves(sd, guardedSaves('Baseline-X'))).length, 1, 'a new file in the save counts');
+  } finally { rmSync(sd, { recursive: true, force: true }); }
+  // noisy rerun: once, timing jobs only, end-of-run
+  const nj = parseQueue([{ id: 'n1', asi: 'x', save: 'S', run: { profile: { minutes: 10 } } }])[0];
+  const nr = noisyRerun(nj, { noise: 'high' }, ['n1'])!;
+  assert.equal(nr.id, 'n1-rerun'); assert.equal(nr.rerunOf, 'n1'); assert.equal(nr.run, nj.run);
+  assert.equal(noisyRerun(nj, { noise: 'medium' }, ['n1']), null);
+  assert.equal(noisyRerun(nj, { noise: 'low', error: 'noisy machine early: other CPU 14%' }, ['n1'])?.id, 'n1-rerun');
+  assert.equal(noisyRerun(nr, { noise: 'high' }, ['n1', 'n1-rerun']), null, 'a rerun is not rerun again');
+  assert.equal(noisyRerun(nj, { noise: 'high' }, ['n1', 'n1-rerun']), null, 'only once per run');
+  assert.equal(noisyRerun({ ...nj, noiseCheck: false }, { noise: 'high' }, ['n1']), null, 'correctness jobs are not rerun');
+  assert.equal(noisyRerun(parseQueue([{ id: 's1', asi: 'x', save: 'S', run: { soak: { minutes: 5 } } }])[0], { noise: 'high' }, []), null);
+  assert.equal(countsNote({ rerun: 'n1-rerun' }), 'noisy: does not count, rerun as n1-rerun');
+  assert.equal(countsNote({ rerunOf: 'n1', noise: 'low' }), 'rerun of n1: counts instead of it');
+  assert.equal(countsNote({ rerunOf: 'n1', noise: 'high' }), 'rerun of n1: noisy again, neither counts');
+  assert.equal(countsNote({}), '');
   console.log('self-check ok');
   process.exit(0);
 }
@@ -946,6 +1027,8 @@ const runArgs = (j: Job): string[] | null =>
     : j.run.age ? [H('age-save.ts'), '--days', String(j.run.age.days), '--checkpoint', String(j.run.age.checkpoint), '--save', ageName(j), '--port', values.port!,
       '--keep-alive', String(j.run.age.keepAlive ?? -50)] : null;
 const SAVES = join(USER, 'Saves');
+const BUILDS: Build[] = loadDb(), FIXES_INST = join(USER, 'Mods', 'Packages', 'ts3fixes.package'), FIXES_BUILT = join(ROOT, 'build', 'ts3fixes.package');
+const readOr = (p: string) => (existsSync(p) ? readFileSync(p) : null);
 const LOG = join(BIN, 'ts3native.log');
 // saves an age job would overwrite: <name>.sims3 and <name>-day*.sims3
 const ageClash = (j: Job) => { const n = ageName(j).toLowerCase(); return existsSync(SAVES) ? readdirSync(SAVES).filter(f => f.toLowerCase() === `${n}.sims3` || f.toLowerCase().startsWith(`${n}-day`)) : []; };
@@ -967,6 +1050,7 @@ for (const j of jobs) {
     try { if (loopOfId(it.id)) checkLoop(loopOfId(it.id)); } catch (e: any) { console.error(`${j.id}: repro ${it.id}: ${e.message}`); process.exit(2); }
   }
   if (!saveOf(j)) { console.error(`${j.id}: no save`); process.exit(2); }
+  if (j.fixesBuild && !BUILDS.some(b => b.name === j.fixesBuild && b.kind === 'ts3fixes')) { console.error(`${j.id}: fixesBuild ${j.fixesBuild} is not a ts3fixes entry in docs/data/builds.json (node tools/builds.ts list)`); process.exit(2); }
 }
 
 // Keyboard/chassis RGB off while the queue runs (night runs in a dark room): Alienware Command Center turns the lights back
@@ -1007,6 +1091,18 @@ if (values['dry-run']) {
     }
     console.log(`  1 node tools/harness/cycle.ts --restart`);
     console.log(`  2 asi ${j.asi === 'tested' ? 'tested build' : j.asi}${existsSync(a) ? '' : '  ** MISSING: the job refuses before touching the game **'}${staleAsi(j) ? `  ** STALE: ${staleAsi(j)}; the job refuses **` : ''} -> Bin/ts3native.asi`);
+    // build check (what a real run verifies before the game starts; cycle.ts installs build/ts3fixes.package)
+    if (existsSync(a)) {
+      const ac = asiCheck(BUILDS, readFileSync(a), j.asi, readFileSync(a));
+      console.log(`  2 build check: asi sha256 ${ac.sha.slice(0, 12)} = ${ac.names.join(', ') || 'not in DB'}, ts3native ${ac.version ?? '?'} (ts3native.log first line must say it)${ac.fails.length ? `  ** ${ac.fails.join('; ')}: the job refuses **` : ''}`);
+    }
+    const built = readOr(FIXES_BUILT), inst = readOr(FIXES_INST);
+    const fc = built ? fixesCheck(BUILDS, built, { name: j.fixesBuild, built })
+      : { fails: ['build/ts3fixes.package missing (cycle.ts installs it; node tools/setup/build-fixes.ts)'], names: [], digest: undefined, expected: (BUILDS.find(b => b.name === j.fixesBuild) as any)?.tuningDigest as string | undefined };
+    let instT = 'missing';
+    try { if (inst) instT = packageTuning(inst).digest.slice(0, 12); } catch (e: any) { instT = e.message; }
+    console.log(`  2 build check: ts3fixes expected ${j.fixesBuild ?? 'build/ts3fixes.package'} tuning ${fc.expected?.slice(0, 12) ?? '?'}; build/ tuning ${fc.digest?.slice(0, 12) ?? 'missing'} (${fc.names.join(', ') || 'not in DB'}); installed now ${instT}${fc.fails.length ? `  ** once cycle.ts installs build/: ${fc.fails.join('; ')}: the job refuses **` : ''}`);
+    console.log(`  2 save guard: ${Object.entries(hashSaves(SAVES, guardedSaves(s))).map(([k, v]) => `${k} ${v}`).join(', ')} hashed before and after; a change FAILs the job and stops the queue`);
     const ji = jobIni(j);
     console.log(`  3 Bin/ts3native.ini = repo ini${Object.keys(ji ?? {}).length ? ` + ${Object.entries(ji!).map(([k, v]) => `${k}=${v}`).join(', ')}` : ' (unchanged)'}`);
     if (j.run.worldimage && !existsSync(String(ji!['WorldImage.Helper']))) console.log(`  3 ** helper MISSING: build native\\worldimage\\build.cmd; the job refuses before touching the game **`);
@@ -1017,7 +1113,7 @@ if (values['dry-run']) {
     if (j.fixes?.install?.length) console.log(`  4 node tools/setup/install-fixes.ts install --only ${j.fixes.install.join(',')}   (uninstalled after the job)`);
     if (j.fixes?.uninstall?.length) console.log(`  4 node tools/setup/install-fixes.ts uninstall --only ${j.fixes.uninstall.join(',')}   (reinstalled after the job)`);
     console.log(`  5 python tools/probe/ts3probe.py serve --launch${j.gameArgs?.length ? ` -- ${j.gameArgs.join(' ')}` : ''}   (child, killed at job end)`);
-    console.log(`  5 ${describePin(pinConfig(j.pin))}; machine load every 30 s -> ${queueName}-<date>-${j.id}-machine.jsonl (noise verdict in the note)${j.run.profile ? (j.noiseCheck === false ? '; early noise check off (noiseCheck false)' : '; early noise check ~2.5 min in: other CPU >= 10% or clock drop stops the job') : ''}`);
+    console.log(`  5 ${describePin(pinConfig(j.pin))}; machine load every 30 s -> ${queueName}-<date>-${j.id}-machine.jsonl (noise verdict in the note)${j.run.profile ? (j.noiseCheck === false ? '; early noise check off (noiseCheck false)' : '; early noise check ~2.5 min in: other CPU >= 10% or clock drop stops the job; noisy -> rerun once as ' + (j.rerunOf ? 'none (this is the rerun)' : `${j.id}-rerun`) + ' at the end') : ''}`);
     if (storyCopy(j, s) !== s) console.log(`  6 copy Saves/${saveFile(s)} -> Saves/${saveFile(storyCopy(j, s))}   (story scratch copy, replaced each job; the Baseline file is only read)`);
     console.log(`  6 ${s === 'menu' ? 'wait for the main menu (agent ping)' : `node tools/harness/cycle.ts --save ${saveFile(storyCopy(j, s))}`}`);
     }
@@ -1184,8 +1280,34 @@ let stopPin = () => {}, probe: ReturnType<typeof spawn> | undefined, applied = {
 type Sess = { key: string; reuse: ReuseOpts | null; load: number; windows: number; logOff: number; base: WorldSnap | null; frames: string; carry?: string };
 let sess: Sess | null = null, loads = 0;
 const logSize = () => { try { return statSync(LOG).size; } catch { return 0; } };
+// build verification (2026-10-24: the whole v0.1.5 release check ran an old ts3fixes.package; docs/TESTING.md "Build verification"):
+// before every game start Bin/ts3native.asi must be the job's asi (and match the build DB entry and its version) and the installed
+// ts3fixes.package tuning must be fixesBuild's (DB) or, by default, build/ts3fixes.package's; after start-up the first line of
+// ts3native.log must name that version. Any miss throws: the job FAILs with the reason, nothing run.
+type BuildRec = { asiSha: string; asiDb: string[]; version?: string; fixesSha?: string; fixesTuning?: string; fixesDb: string[]; fixesExpected: string; fixesExpectedTuning?: string; logVersion?: string; launchedAt: number };
+let lastBuild: BuildRec | null = null;
+function buildCheck(j: Job, binAsi: Buffer): { fails: string[]; rec: BuildRec } {
+  const a = asiCheck(BUILDS, readFileSync(asiPath(j)), j.asi === 'tested' ? 'native/ts3native/out/ts3native.asi' : j.asi, binAsi);
+  const f = fixesCheck(BUILDS, readOr(FIXES_INST), { name: j.fixesBuild, built: readOr(FIXES_BUILT) });
+  return { fails: [...a.fails, ...f.fails], rec: { asiSha: a.sha, asiDb: a.names, version: a.version, fixesSha: f.sha, fixesTuning: f.digest, fixesDb: f.names,
+    fixesExpected: j.fixesBuild ?? 'build/ts3fixes.package', fixesExpectedTuning: f.expected, launchedAt: Date.now() } };
+}
+const buildLine = (b: BuildRec | null) => !b ? '' : `build: asi ${b.asiSha.slice(0, 12)} ${b.asiDb.join('/') || 'not in DB'} ts3native ${b.version ?? '?'}${b.logVersion ? ' (log ok)' : ''}; `
+  + `ts3fixes tuning ${b.fixesTuning?.slice(0, 12) ?? '?'} ${b.fixesDb.join('/') || 'not in DB'} (expected ${b.fixesExpected})`;
+// after start-up (agent answering): ts3native.log was rewritten by this start and names the expected version
+function logVersionGate() {
+  const b = lastBuild!;
+  const why = !existsSync(LOG) ? 'Bin/ts3native.log missing after start-up (asi not loaded?)'
+    : statSync(LOG).mtimeMs < b.launchedAt - 5000 ? 'Bin/ts3native.log not rewritten by this start (asi not loaded?)' : logVersionCheck(readFileSync(LOG, 'latin1'), b.version);
+  if (why) throw new Error(`build check: ${why}; refused, nothing run`);
+  b.logVersion = b.version;
+  log(`build check ok: ${buildLine(b)}`);
+}
 const startProbe = (j: Job) => {
-  const pf = createWriteStream(join(OUT, `${queueName}-${date}-${j.id}-probe.log`), { flags: 'a' });
+  const bc = buildCheck(j, readFileSync(join(BIN, 'ts3native.asi')));
+  lastBuild = bc.rec;
+  if (bc.fails.length) throw new Error(`build check: ${bc.fails.join('; ')}; refused before the game started`);
+  const pf =createWriteStream(join(OUT, `${queueName}-${date}-${j.id}-probe.log`), { flags: 'a' });
   const pr = probe = spawn('python', [join(ROOT, 'tools', 'probe', 'ts3probe.py'), 'serve', '--launch', '--port', values.port!, ...(j.gameArgs?.length ? ['--', ...j.gameArgs] : [])], { cwd: ROOT });
   pr.stdout?.pipe(pf); pr.stderr?.pipe(pf); launched = true;
   jobGuard = () => pr.exitCode !== null || pr.signalCode !== null ? `probe server exited (${pr.exitCode ?? pr.signalCode})` : !gameRunning() ? 'TS3W.exe process gone'
@@ -1215,6 +1337,7 @@ async function reloadGame(j: Job, logFile: string, deadline: number, why: string
   startProbe(j); stopPin = startPinner(pinConfig(j.pin));
   const ls = await node([H('cycle.ts'), '--save', saveFile(saveOf(j)!)], logFile, deadline);
   if (ls.code !== 0) throw new Error(`reload: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
+  logVersionGate();
   loaded(j); sess!.base = await snapshot(ioAgent);
 }
 // close the running game (pins back first)
@@ -1269,12 +1392,15 @@ for (const [n, j] of jobs.entries()) {
   const pin = pinConfig(j.pin), machineFile = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-machine.jsonl`);
   if (pin) process.env.TS3_GAME_CPUS = pin.cpus; // child samplers (profile-world.ts) split by the same set
   row.pin = describePin(pin);
+  if (j.rerunOf) row.rerunOf = j.rerunOf;
+  const guarded = guardedSaves(s);
+  row.saveHashes = { before: hashSaves(SAVES, guarded) };
   let stopLoad: (() => void) | null = null;
   // docs/170 §2: sess is still set only when the job before kept its game for this one (same key, reuse on, carry-over check ok)
   const reused = !!sess;
   row.session = reused ? { load: sess!.load, window: sess!.windows, line: `reused session (#${sess!.windows} since load)`, before: sess!.carry ?? null } : { line: 'fresh load' };
   if (reused) log(`${j.id}: ${row.session.line}; game start steps skipped`);
-  else { stopPin = () => {}; probe = undefined; applied = { install: [], uninstall: [] }; launched = false; defaultIniOrig = s3ppIniOrig = s3ssTomlOrig = dxvkConfOrig = null; stashed = false; }
+  else { stopPin = () => {}; probe = undefined; applied = { install: [], uninstall: [] }; launched = false; defaultIniOrig = s3ppIniOrig = s3ssTomlOrig = dxvkConfOrig = null; stashed = false; lastBuild = null; }
   let jobLogOff = 0;
   try {
     if (!existsSync(asiPath(j))) throw new Error(`asi missing: ${j.asi} (refused before touching the game)`);
@@ -1343,6 +1469,7 @@ for (const [n, j] of jobs.entries()) {
       const r = await node([H('cycle.ts'), '--save', saveFile(ld)], logFile, deadline);
       if (r.code !== 0) throw new Error(`cycle.ts --save exit ${r.code}${r.timedOut ? ' (timeout)' : ''}`);
     }
+    logVersionGate();
     loaded(j);
     } else stopLoad = startMachineLoad(machineFile, 30, pin?.cpus ?? gameCpus()); // ---- end of game start and load
     sess!.reuse = reuseOf(j); // this job's limits decide whether the next one may take the game over
@@ -1465,6 +1592,7 @@ for (const [n, j] of jobs.entries()) {
           startProbe(j); // shortcut: the pinner watched the first TS3W.exe only; the reload loads run unpinned (no timing measured there)
           const ls = await node([H('cycle.ts'), '--save', saveFile(name)], logFile, deadline);
           if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
+          logVersionGate();
           const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : [])], logFile, deadline);
           row.verdict.push(...silentFail(rc.code, rc.out, rc.timedOut).map(v => `reload ${side}: ${v}`));
           if (rc.code !== 0 || rc.timedOut) { row.exitCode = rc.code || 1; row.timedOut ||= rc.timedOut; break; }
@@ -1584,12 +1712,23 @@ for (const [n, j] of jobs.entries()) {
   if (!keep) { const errs = await restoreStart(j.id, logFile); if (errs.length) row.error = [row.error, ...errs].filter(Boolean).join('; '); }
   // docs/170: a crash or failed window of a session job ends the session; daytime that also stops the queue
   if (reuseOf(j) && !row.pass && failMode(reuseOf(j)!) === 'stop') stopWhy ||= `${j.id} ${row.crashed ? 'crashed' : 'failed'} in a reuseSession queue (daytime rule; TS3_NIGHT=1 or reuseSession.onFail "restart" goes on with a fresh start)`;
+  // baseline save integrity: a changed Baseline-*/Story-*/ApexTest-Town save fails the job and stops the queue
+  row.saveHashes.after = hashSaves(SAVES, guarded);
+  const changedSaves = saveDrift(row.saveHashes.before, row.saveHashes.after);
+  if (changedSaves.length) {
+    row.verdict.push(`FAIL: baseline save changed: ${changedSaves.join('; ')}`); row.pass = false;
+    stopWhy ||= `baseline save changed during ${j.id} (${changedSaves.join('; ')}): put it back from its .backup before any further run`;
+  }
+  row.buildCheck = lastBuild;
+  // noisy timing job: once more at the end of this run as <id>-rerun (both rows kept; the note says which counts)
+  const again = noisyRerun(j, row, [...all, ...jobs].map(x => x.id));
+  if (again) { jobs.push(again); row.rerun = again.id; log(`${j.id}: noisy machine: ${again.id} queued at the end of this run`); }
   row.end = new Date().toISOString();
   row.minutes = Math.round((Date.parse(row.end) - Date.parse(t0)) / 6000) / 10;
   appendFileSync(jsonl, JSON.stringify(row) + '\n');
   const cd = row.counters.delta ? Object.entries(row.counters.delta).map(([k, v]) => `${k} ${(v as number) > 0 ? '+' : ''}${v}`).join(', ') : '-';
   const cell = (x: string) => x.replace(/\|/g, '/').replace(/\r?\n/g, '<br>').slice(0, 400);
-  appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | ${row.minutes} | ${row.pass ? 'PASS' : row.crashed ? '**CRASH**' : '**FAIL**'} | ${cell(row.verdict.join('<br>') || row.error || '-')} | ${row.exitCode ?? '-'} | ${memLine(row.memory.before)} -> ${memLine(row.memory.after)} | ${cell(cd || '-')} | ${cell([row.session.line !== 'fresh load' || row.session.after ? [row.session.line, row.session.after, row.session.next].filter(Boolean).join('; ') : '', row.noiseNote, row.hangCapture, j.note, row.content !== 'as-is' ? `content ${row.content} (${row.contentMoved} moved)` : '', row.crashed ? row.crash.split('\n')[1]?.trim() : '', row.error && row.verdict.length ? row.error : ''].filter(Boolean).join('; ') || '')} |\n`);
+  appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | ${row.minutes} | ${row.pass ? 'PASS' : row.crashed ? '**CRASH**' : '**FAIL**'} | ${cell(row.verdict.join('<br>') || row.error || '-')} | ${row.exitCode ?? '-'} | ${memLine(row.memory.before)} -> ${memLine(row.memory.after)} | ${cell(cd || '-')} | ${cell([countsNote(row), buildLine(row.buildCheck), row.saveHashes.after && saveDrift(row.saveHashes.before, row.saveHashes.after).length ? 'BASELINE SAVE CHANGED' : '', row.session.line !== 'fresh load' || row.session.after ? [row.session.line, row.session.after, row.session.next].filter(Boolean).join('; ') : '', row.noiseNote, row.hangCapture, j.note, row.content !== 'as-is' ? `content ${row.content} (${row.contentMoved} moved)` : '', row.crashed ? row.crash.split('\n')[1]?.trim() : '', row.error && row.verdict.length ? row.error : ''].filter(Boolean).join('; ') || '')} |\n`);
   log(`${j.id}: ${row.pass ? 'PASS' : row.crashed ? 'CRASH' : 'FAIL'} in ${row.minutes} min`);
   if (!row.pass) exitCode = 1;
 
