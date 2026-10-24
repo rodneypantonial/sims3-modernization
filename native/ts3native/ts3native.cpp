@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.39"
+#define TS3NATIVE_VERSION "0.36.40"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4498 int32 (v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4518 int32 (v111 P6 take kinds + Mode=2 cut sharing after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1749,8 +1749,24 @@ struct Ts3nCounters {
     LONG wpHits;                      // +0x462C, watchpoint hits (all slots)
     LONG wrZ[3];                      // +0x4630, child z setter 0x626270 (vtable 0xFEBF90 slot +0x48)
     LONG wrP30[3];                    // +0x463C, parent +0x30 setter 0x620D80
+    // v111 (0.36.40, docs/94 §24): P6 widening, off by default. [RouteSnap] TakeKinds (bit 1 Route.Plan = own kind 0 STARTs,
+    // bit 8 ReplanFromPosition) and ShareCuts (Mode=2 STARTs behind a queued or running job borrow the newest pending cut when
+    // no recorded routing write landed since it). Splits [2]: 0 Route.Plan (kind 0), 1 ReplanFromPosition (kind 3)
+    volatile LONG p6Plan;             // +0x4648, switch (--ab routesnapplan): 1 = own Route.Plan answers taken (TakeKinds bit 1)
+    volatile LONG p6Share;            // +0x464C, switch (--ab routesnapshare): 1 = Mode=2 cut sharing (ShareCuts)
+    LONG p6Armed[2];                  // +0x4650, Mode=2 STARTs armed
+    LONG p6Plans[2];                  // +0x4658, of them, plans that reached P5Plan
+    LONG p6Taken[2];                  // +0x4660, answers taken
+    LONG p6Borrowed[2];               // +0x4668, armed STARTs on a borrowed cut
+    LONG p6BorrowMiss[3];             // +0x4670, busy Mode=2 STARTs that borrowed nothing: 0 no pending cut, 1 a recorded
+                                      //          routing write since the newest one, 2 lot updates pending on the live world
+    LONG p6PlanUs[2];                 // +0x467C, P5Plan wall time (us): the job's Route_PlanLocked with P5 on
+    LONG p6GameUs[2];                 // +0x4684, of it the game's own plan (fallbacks, verify)
+    LONG p6BorrowVerBad;              // +0x468C, verify M2 / M3 of a job on a borrowed cut (also in m2VerBad)
+    LONG p6ReAcq;                     // +0x4690, acquires on the cut of the worker's previous acquire (shared cut)
+    LONG p6ReAcqUs;                   // +0x4694, their copy time (us; in snMatUs / snPcMatUs too)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {110,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {111,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2158,6 +2174,7 @@ struct AsyncJob {
     LONG p4W;          // P4: snap.cpp's g_spWrites right after the cut (0.33.2)
     LONG fb;           // docs/134: 1 = a foreign-task START (fbMode 1), the caller's task is not the route's Sim
     LONG af;           // docs/176: 1 = an A10 kind START from a foreign task ([RouteAsync] ForeignKinds); no FbJobCapMs cap
+    LONG p6Borrow;     // P6 (docs/94 §24): 1 = the Mode=2 cut was borrowed from an earlier START (ShareCuts)
     LONG pend;        // docs/134 §2.6: READY ticks this J_PEND slot has waited
 };
 // docs/134: 32 slots; with [RouteAsync] FallbackAsync off only the first kJobsBase are handed out (QueueFull as before)

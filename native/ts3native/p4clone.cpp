@@ -369,9 +369,19 @@ static void PcDrop(DWORD ver) { PcHoldEnd(ver); }
 // refusal: no sim wait and no new cut. The job's w0 is that cut's write count, so any recorded routing write after it (the
 // running job's own, the sim's) makes the record stale (M5), as for a cut behind queued jobs (0.35.2). The slot holds the
 // consumer until both shadows end (pend counts them); a shadow that wrote clone lots refuses the other one (PcAcquire)
+// 0.36.40 (docs/94 §24, P6): Mode=2 with ShareCuts borrows too, but only a cut no recorded routing write has followed and
+// only with no lot updates pending on the live world, so the clone answers the world this START sees (as a fresh cut would)
+static bool g_pcBorrowed;  // sim: the last PcCutFn result was a borrowed cut
 static DWORD PcBorrow() {
     Ts3nCounters& k = ts3native_counters;
-    if (k.snP4Mode != 1 || !g_rpOn || !g_spOn) return 0;
+    const bool m2 = k.snP4Mode == 2 && k.p6Share;
+    if ((k.snP4Mode != 1 && !m2) || !g_rpOn || !g_spOn) return 0;
+    int miss = -1;  // p6BorrowMiss index, -1 = borrowed
+    if (m2) {
+        const u8* world = *g_spWorldSlot;
+        const u8* P = world ? RpP(world + 0x95C) : NULL;
+        if (!P || P[0x10E]) miss = 2;  // a fresh cut would apply them first (PcPrepare); unlocked byte read: a stale 1 only misses
+    }
     AcquireSRWLockExclusive(&g_pcCutLock);
     const ULONGLONG now = GetTickCount64();
     int b = -1;
@@ -379,23 +389,30 @@ static DWORD PcBorrow() {
         const PcCut& h = g_pcCuts[i];
         if (h.pend > 0 && h.ok && h.ver && !h.dirtied && now - h.tick < kPcPendMs && (b < 0 || (LONG)(h.seq - g_pcCuts[b].seq) > 0)) b = i;
     }
+    if (miss < 0 && b < 0) miss = 0;
+    if (miss < 0 && m2 && g_pcCuts[b].w != g_spWrites) miss = 1;
     DWORD ver = 0;
-    if (b >= 0) g_pcCuts[b].pend++, ver = g_pcCuts[b].ver, g_pcCutW = g_pcCuts[b].w;
+    if (miss < 0) g_pcCuts[b].pend++, ver = g_pcCuts[b].ver, g_pcCutW = g_pcCuts[b].w;
     ReleaseSRWLockExclusive(&g_pcCutLock);
-    if (ver) k.p4Borrow++, g_pcCutWhy = PS_NONE;
-    else k.p4BorrowMiss++;
+    if (ver) k.p4Borrow++, g_pcCutWhy = PS_NONE, g_pcBorrowed = true;
+    else {
+        k.p4BorrowMiss++;
+        if (m2) k.p6BorrowMiss[miss]++;
+    }
     return ver;
 }
 
 static DWORD PcCutFn() {
     Ts3nCounters& k = ts3native_counters;
     g_pcCutWhy = PS_OFF;
+    g_pcBorrowed = false;
     if (!g_rpOn || !g_spOn) { k.snPcRefused[0]++; return 0; }
     // a job queued or running holds or will take +0x918: the cut would wait for it on the sim, and its own lazy writes
     // (first use, pending updates) would land between this START and its live plan (kept: docs/94 §21.14)
     // 0.35.2 (docs/94 §21.17): Mode=1 with jobs only queued (none running, so the worker holds no +0x918, e.g. it runs a
     // shadow): the lock is tried once, no sim wait. The queued jobs' writes before this job's live plan count in g_spWrites
     // after this cut, so such a record is stale (M5) instead of a refusal. A running job, or P5 (Mode=2), refuses as before
+    // (0.36.40: and borrows a pending cut, Mode=2 only with ShareCuts and no write since it; PcBorrow)
     bool qcut = false;
     if (AsyncBusy()) {
         bool running = g_async.state == A_RUNNING;
@@ -936,7 +953,9 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
                 }
             }
         } __except (EXCEPTION_EXECUTE_HANDLER) { ok = false; k.snPcFaults++; }
-        InterlockedExchangeAdd(&k.snPcMatUs, UsSince(t0));
+        const LONG us = UsSince(t0);
+        InterlockedExchangeAdd(&k.snPcMatUs, us);
+        if (ok && w.ver == ver) { k.p6ReAcq++; InterlockedExchangeAdd(&k.p6ReAcqUs, us); }  // P6: a shared cut's second copy
         if (!ok) why = P4_AB_MAT, k.snPcRefused[6]++, g_pcAcqWhy = PS_COPY;
     }
     if (why < 0) {

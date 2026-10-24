@@ -226,6 +226,7 @@ static const int kP4DdLots = 256;
 struct P4Job {
     LONG armed, seen;  // armed at START and claimed by the worker; seen = the live Route_PlanLocked was captured
     int kind, abort;   // abort: first P4_AB_* that voids the compare, -1 = none
+    LONG borrow;       // P6 (0.36.40): the job's Mode=2 cut was borrowed (AsyncJob::p6Borrow)
     int sub;           // PS_* detail of the refusal (0.33.1)
     LONG w0; bool stale;  // g_spWrites at the cut; routing writes landed between the cut and the live plan (0.33.2)
     LONG wPlan;           // g_spWrites when the live plan began (0.35.4: the obstacle record's liveW)
@@ -679,6 +680,7 @@ static void P4OnStart(AsyncJob* j) {
     j->p4 = 0;
     j->p4Ver = 0;
     j->p4Why = PS_NONE;
+    j->p6Borrow = 0;
     if (!(ts3native_counters.snP4Ready & 1)) return;
     if (ts3native_counters.snP4Mode == 2) { P5OnStart(j); return; }
     if (++g_p4StartN % (DWORD)g_p4Every) return;
@@ -704,6 +706,7 @@ static void P4LiveBegin(AsyncJob* j) {
     c.nAsk = 0;
     c.abort = -1;
     c.sub = j->p4Why;
+    c.borrow = j->p6Borrow;
     c.w0 = j->p4W, c.stale = false;
     c.seq = j->seq;
     c.ver = j->p4Ver;

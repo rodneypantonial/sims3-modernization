@@ -22,7 +22,9 @@ type Cfg = {
   h2x?: boolean;  // docs/177 §4: H2 IC window (locowin.cpp HxEnter / HxLeave) around the script ICs' plain [fp+4] writes
   rcg?: boolean;  // docs/177 §7: [RouteAsync] RefcountGuard (rcguard.cpp): the query's +0x918 level kept until its caller returns
   mutRcEarly?: boolean; mutRcNoDrop?: boolean;  // mutations: the level released at the query (today's order) / no RcDrop before a wait
-  mutPdNoLentSkip?: boolean;  // docs/89 §13 mutation: [Discourage] PlanDrain drains under the P5c lent lock (rule 5 skip removed)
+  mutPdNoLentSkip?: boolean;
+  share?: boolean;  // docs/94 §24 (P6): [RouteSnap] ShareCuts: a START while a job is queued or running borrows that job's pending cut
+  mutShareNoW?: boolean;  // mutation: PcBorrow without the "no recorded write since the cut" test  // docs/89 §13 mutation: [Discourage] PlanDrain drains under the P5c lent lock (rule 5 skip removed)
   fixNr?: boolean; fixHb?: boolean; fixWm?: boolean; mutGate?: boolean; mutNoDrop?: boolean;
   mutNoCloseRecheck?: boolean; mutNoBackstop?: boolean;  // undo fix A (CE-1) / fix D (CE-4), both in the code since docs/154 §7
   expect: string;  // 'clean' or a regex the outcome (violation text / 'deadlock: ...') must match
@@ -33,13 +35,13 @@ interface Sim { pc: string; n: number; stk: string[]; ac: string[]; hand: number
 interface Wk { pc: string; j: number; ph: string; exp: number; n: number; p5b: string; tu: number; rp: number; door: number;
   mgd: number; after: string; }
 interface St { lo: number; lc: number; win: number; inN: number; lendBy: number; p5cJob: number; p5cOff: number; off: number;
-  as: number; g0Win: number; g0In: number; closing: number; busy: number; world: number; jobs: string; cut: number[];
+  as: number; g0Win: number; g0In: number; closing: number; busy: number; world: number; jobs: string; cut: number[]; sw: number[];
   ev: number; inv: number; wm: number; rp: number; op: number; snap: number; writes: number; hbJob: number; wd: number; relOff: number; viol: string;
   s: Sim; w: Wk; r: { pc: string; it: number }; m: { pc: string }; }
 type Succ = { st: St; lbl: string };
 
 const SIM = 1, WRK = 2, RPC = 3, MAIN = 4;
-const cl = (x: St): St => ({ ...x, cut: x.cut.slice(), s: { ...x.s, stk: x.s.stk.slice(), ac: x.s.ac.slice() }, w: { ...x.w },
+const cl = (x: St): St => ({ ...x, cut: x.cut.slice(), sw: x.sw.slice(), s: { ...x.s, stk: x.s.stk.slice(), ac: x.s.ac.slice() }, w: { ...x.w },
   r: { ...x.r }, m: { ...x.m } });
 const bad = (st: St, msg: string) => { if (!st.viol) st.viol = msg; };
 const canTake = (st: St, who: number) => st.lo === 0 || st.lo === who;
@@ -48,7 +50,7 @@ const setJob = (st: St, i: number, c: string) => { st.jobs = st.jobs.slice(0, i)
 
 function init(c: Cfg): St {
   return { lo: 0, lc: 0, win: 0, inN: 0, lendBy: 0, p5cJob: 0, p5cOff: 0, off: 0, as: 0, g0Win: 0, g0In: 0, closing: 0, busy: 0,
-    world: 1, jobs: 'FF', cut: [0, 0], ev: 0, inv: 0, wm: 0, rp: 0, op: 0, snap: 0, writes: 0, hbJob: 0, wd: 0, relOff: 0, viol: '',
+    world: 1, jobs: 'FF', cut: [0, 0], sw: [0, 0], ev: 0, inv: 0, wm: 0, rp: 0, op: 0, snap: 0, writes: 0, hbJob: 0, wd: 0, relOff: 0, viol: '',
     s: { pc: 'top', n: 0, stk: [], ac: [], hand: 0, hand2: 0, hbOff: 0, mid: 0, cb: 0, bor: 0, k: -1, parked: 0, took: 0, lt: 0, closed: 0, rc: 0, pd: 0 },
     w: { pc: 'idle', j: -1, ph: 'idle', exp: 0, n: 0, p5b: 'c', tu: 0, rp: 0, door: 0, mgd: 0, after: '' },
     r: { pc: c.rp ? 'r0' : 'done', it: 2 }, m: { pc: c.main ? 'm0' : 'done' } };
@@ -128,7 +130,21 @@ function simSteps(st0: St, c: Cfg): Succ[] {
         if (op === 'start') {
           const i = st0.jobs.indexOf('F');
           if (i < 0 || st0.closing || !st0.world || st0.busy || st0.lo === SIM) continue;
-          go('START j' + i, st => { setJob(st, i, 'Q'); st.cut[i] = st.writes; st.ev = 1; st.s.n++; });  // ts3native.cpp:2786
+          if (!c.share) {
+            go('START j' + i, st => { setJob(st, i, 'Q'); st.cut[i] = st.writes; st.ev = 1; st.s.n++; });  // ts3native.cpp:2786
+            continue;
+          }
+          // P6 (p4clone.cpp PcCutFn / PcBorrow): no job queued or running = a fresh cut under +0x918 on the sim; else borrow the
+          // other job's pending cut when no recorded write landed since it (-1 = no cut: the job plans with the game)
+          const k = 1 - i;
+          if (!asyncBusy(st0)) {
+            if (canTake(st0, SIM)) go('START j' + i + ' (fresh cut)', st => { setJob(st, i, 'Q'); st.cut[i] = st.sw[i] = st.writes; st.ev = 1; st.s.n++; });
+          } else go('START j' + i + ' behind j' + k + ' (PcBorrow)', st => {
+            const pend = /[QR]/.test(st.jobs[k]) && st.cut[k] >= 0;
+            st.cut[i] = pend && (c.mutShareNoW || st.writes === st.cut[k]) ? st.cut[k] : -1;
+            st.sw[i] = st.writes;
+            setJob(st, i, 'Q'); st.ev = 1; st.s.n++;
+          });
         } else if (op === 'collect') {
           for (let k = 0; k < 2; k++) if (st0.jobs[k] !== 'F') go('collect j' + k, st => { st.s.n++; st.s.k = k; call(st.s, 'co0', 'top'); });
         } else go(op, st => { st.s.n++; call(st.s, op, 'top'); });
@@ -397,6 +413,7 @@ function wrkSteps(st0: St, c: Cfg): Succ[] {
       break;
     // --- P5 clone run with P5b / P5c (p5.cpp:179, p5b.cpp, p5c.cpp) ---
     case 'b0':
+      if (st0.cut[w.j] < 0) { go('no cut (borrow missed): P5Plan refuses, the game plans', st => { st.w.pc = 'l3'; }); break; }
       if (!c.rp) go('clone acquire', st => { st.w.pc = 'b1'; });
       else {
         if (st0.rp === 0 && (!c.rpu || st0.op === 0)) go('PcAcquire takes g_rpUse (and the pool set)', st => { st.rp = WRK; if (c.rpu) st.op = WRK; st.w.rp = 1; st.w.pc = 'b1'; });
@@ -444,6 +461,8 @@ function wrkSteps(st0: St, c: Cfg): Succ[] {
         st.p5cJob = 0; st.snap = 0; st.w.p5b = 'c';
         if (st.w.rp) { st.rp = 0; if (c.rpu) st.op = 0; st.w.rp = 0; }
         const stale = st.writes !== st.cut[w.j] || w.mgd;
+        // P6: the clone answers its cut; a taken answer must answer the world its own START saw (P5b alone has no stale test)
+        if (c.share && !w.mgd && !(c.p5c && stale) && st.cut[w.j] !== st.sw[w.j]) bad(st, 'taken answer from a borrowed cut older than its START');
         if (c.fixHb && st.hbJob) { st.w.ph = 'priv'; st.w.pc = 'l5'; return; }  // FIX: a hand-back fails the job (no live read)
         st.w.ph = 'live'; st.w.pc = stale ? 'l3' : 'l4';
       });
@@ -660,6 +679,11 @@ const CFGS: Cfg[] = [
   { name: 'rc-guard-wait', ops: ['start', 'collect', 'icw'], K: 3, rcg: true, tu: true, expect: 'clean', why: 'a caller that collects a job before it returns: RcDrop releases the kept level before WaitJobDone / WaitAsyncDone' },
   { name: 'mut-rc-early', ops: ['start', 'collect', 'icq'], K: 3, rcg: true, tu: true, mutRcEarly: true, expect: 'refcount race', why: "MUTATION: the level released at the query (today's order): the race is back" },
   { name: 'mut-rc-nodrop', ops: ['start', 'collect', 'icw'], K: 3, rcg: true, mutRcNoDrop: true, expect: 'deadlock', why: 'MUTATION: no RcDrop before the sim waits: the kept level blocks the job the caller waits for' },
+  // docs/94 §24 (P6): Mode=2 cut sharing for own Route.Plan STARTs behind a busy job
+  { name: 'p6-share-p5c', ops: ['start', 'collect', 'steer', 'writer'], K: 4, p5b: true, p5c: true, door: true, share: true, expect: 'clean', why: 'ShareCuts with P5c: borrowed cuts only with no write since; the clone run lends, the retake and stale test as P5' },
+  { name: 'p6-share-p5b', ops: ['start', 'collect', 'steer', 'writer'], K: 4, p5b: true, door: true, share: true, expect: 'clean', why: 'ShareCuts with P5b only (no P5c stale test): the borrow-time write test alone keeps answers at their START world' },
+  { name: 'p6-share-rp', ops: ['start', 'collect', 'steer', 'writer', 'cut'], K: 3, p5b: true, p5c: true, rp: true, rpu: true, share: true, expect: 'clean', why: 'ShareCuts with the replay consumer and RecsUnlocked: two jobs on one cut acquire g_rpUse in turn, no deadlock' },
+  { name: 'mut-p6-share-now', ops: ['start', 'collect', 'writer'], K: 4, p5b: true, share: true, mutShareNoW: true, expect: 'older than its START', why: 'MUTATION: PcBorrow without the write test: a borrowed job answers a world older than its START (P5b alone)' },
 ];
 
 function main() {
