@@ -2,11 +2,11 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
-## v0.1.5 (unreleased)
+## v0.1.5 (2026-10-24)
 
-Fewer freezes. This release goes after the hitches you actually notice: the game stopping for a moment while Sims work out where to walk, and the nightly clean-up jobs that freeze the game around midnight and 3 AM.
+Fewer freezes in the situations that caused the worst ones: Sims getting off boats, crowds, the game's 3 AM stuck-Sim check, NRaas Overwatch's nightly clean-up and NRaas ErrorTrap right after loading. Plus a crash fix. In everyday play it feels about the same as v0.1.4, which already had far fewer hitches than the unmodded game (in Isla Paradiso about 20 instead of about 94 freezes of a third of a second or longer per 10 minutes).
 
-**You don't need to change any settings.** Install the two files below and play. The `ts3native.ini` file comes set up; its settings are for testers and developers only (technical notes: [docs/release-notes/v0.1.5-dev.md](docs/release-notes/v0.1.5-dev.md)).
+**You don't need to change any settings.** Install the two files below and play. The `ts3native.ini` file comes set up; its settings are for testers and developers only (technical notes: [v0.1.5 developer notes](https://github.com/rodneypantonial/sims3-modernization/blob/HEAD/docs/release-notes/v0.1.5-dev.md)).
 
 ### Download
 
@@ -15,9 +15,8 @@ Fewer freezes. This release goes after the hitches you actually notice: the game
 
 ### What's better
 
-- **Fewer hitches while Sims walk around.** [after release check: hitches per 10 minutes before and after, per town]
 - **No more 8-second freeze when Sims get off boats in Isla Paradiso.** When a Sim or an object moved while the game was planning a route in the background, the game sometimes stood still until the plan was done. In our boat test that was one freeze of 8.3 seconds; now there is none.
-- **Fewer short freezes in crowds.** When many Sims look around them while a route is being planned, the game waits less. In our crowd test, freezes of a third of a second or longer went from 7 to 2.
+- **Fewer short freezes in crowds.** When many Sims look around them while a route is being planned, the game waits less.
 - **The 3 AM stuck-Sim check no longer freezes the game.** Every night the game checks which Sims are stuck and plans new routes for them, all at once. That now happens one Sim at a time. In our test the worst freeze went from 1.2 seconds to under 0.15 seconds.
 - **NRaas Overwatch: the nightly clean-up freeze is gone.** If you use Overwatch, its nightly clean-up now runs its jobs one after another instead of all in the same moment. In our test the worst freeze went from 0.3 seconds to 0.1 seconds.
 - **NRaas ErrorTrap: no hitch right after loading a save.** If you use ErrorTrap, the check it runs a moment after every load is spread out (worst freeze 0.28 seconds down to 0.06 in our test).
@@ -33,7 +32,9 @@ Fewer freezes. This release goes after the hitches you actually notice: the game
 
 ### Tested
 
-[after release check: what we ran on the final build, in plain words: towns played, saves written and reloaded, trips, long play sessions, crashes found: none]
+On the final build: play in Bridgeport, Isla Paradiso and Sunset Valley; saving in many situations and reloading the saves; a trip to France and back; each new fix forced on in its test scenario; all fixes off versus on in the same scenarios; water and boat scenarios; and two 45-minute play sessions. 27 of 27 tests passed, no crashes.
+
+Still to do: in Sunset Valley the game can still freeze for a second or more now and then (in our 45-minute test: 4 times, the longest 3.6 seconds). v0.1.4 does the same; it comes from route plans the game still makes on its main loop for one Sim on behalf of another. That is the main target of the next release.
 
 ## v0.1.4 (2026-10-20)
 
