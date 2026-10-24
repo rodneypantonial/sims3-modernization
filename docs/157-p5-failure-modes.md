@@ -57,3 +57,74 @@ Day verify queue `tools/harness/queues/p5-fault-verify.json` (not run): `bp-p5-f
 1. **Retake watchdog has no escalation** (row 11). An admitted holder that blocks on the job through a wait site that is not routed through `P5cHandBegin` would hang the worker with a `P5b: worker waited` line every 2 s. Known wait sites are covered (row 14); a new one added later would not be. Mitigation today: the queues stop on that log line. A timeout (hand the job to the game's plan and turn P5b off) needs a way to abandon the clone run's frame while the holder still runs: design only.
 2. **Refusal storm cost** (row 9). Each refused job can spend up to `kPcWaitMs` (50 ms) in the acquire; with the lock not lent early (`PcAcquireOwnOnly` false) that is under the job's `+0x918`, so the sim waits too. Correctness holds (every request answered); a breaker (Mode=2 off after N refusals in a row) would trade it for coverage. Read `m2Fb` mat share in the verify runs first (p5-bundle-verify passes at mat <= 5%).
 3. **`HeapCreate` failure** [inferred, not tested]: `RpAlloc` (replay.cpp:93) calls `HeapAlloc` with a NULL heap if `HeapCreate` failed. The `PcAcquire` copy path is inside `__try` (refused as `PS_COPY`), consumer paths count `rpFaults`, but a call outside a guard would fault. Only under address-space exhaustion, which takes the game down first.
+
+## 7. P5 audit mismatch classes and the writers of the drifting fields (2026-10-24; static, existing logs, no game run)
+
+PLAN "After the release" item 3 (a)-(c). Ledger §310 (`I-157-10` .. `I-157-13`). The P5 steps branch (`worktree-agent-a44738cbbd2c17f55`, not merged here) holds this doc's §4-§6 with the I-157-6 reading of the same mismatches ("the 0.36.2 cover erases the game's own leftover leaves"); this section is the per-line classification under it and the writer list it did not have.
+
+### 7.1 Tool
+
+`node tools/p5-mismatch-report.ts [--filter <regex>] [log ...]` (set `TS3_REPO` in a worktree; `--self-check`). It reads the replay audit lines of `replay.cpp` (`snap replay audit MISMATCH lot ...`, the next hold's `snap replay audit diff ...` entry and summary lines, the P5 branch's `N of the M only-live entries are on an FME no live map node holds` line) and the P3 image audit lines of `snap.cpp` (`snap audit MISMATCH <input> key ...`). Classes, per listed entry, an audit taking the class of most of its entries:
+
+| class | rule | what it means |
+|---|---|---|
+| owner-gone | only live, on an FME no live map node holds (needs the 0.36.35 line) | the game's own leftover leaf (I-157-6) |
+| live-only | only live, the line says a live map node holds the FME | the clone misses an entry whose owner exists: a missed insert |
+| copy-only | only in the clone; image audit with a larger image than live | our replay kept or added it |
+| value-differs | the same footprint id on both sides; lot hash differs at equal entry counts; an image byte differs at equal size | a field changed without a record (unhooked writer) |
+| unknown | only live and the owner is not logged (lines before 0.36.35), or counts differ and no diff lists the entries | the diff runs for the first 4 mismatches per session; "diff empty" = the next hold found the clone equal again |
+
+It also groups by lot and Q (deltas, and "repeats": the same live / clone counts again after a forced rebase) and by footprint class and field (FME `+0x10`, entry `+4` / `+8`).
+
+### 7.2 Result on the 2026-10-23 P5 runs [measured, logs]
+
+10 logs (`probe-out/queue/*2026-10-23*{p5,redirect}*-ts3native.log`: asi.0338 0.36.33, asi.0339 0.36.34, asi.0340/0341 0.36.35):
+
+| run | ts3native | audits | diffed | diff empty | owner-gone | live-only | copy-only | value-differs | unknown | entries live / clone |
+|---|---|---|---|---|---|---|---|---|---|---|
+| bp-p5-mode2-verify-0338 | 0.36.33 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 366 / 0 |
+| bp-p5b-verify-0338 | 0.36.33 | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 444 / 0 |
+| bp-p5c-verify-0338 | 0.36.33 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 |
+| ip-p5-mode2-verify-0338 | 0.36.33 | 16 | 4 | 0 | 0 | 0 | 0 | 0 | 16 | 1209 / 0 |
+| bp-p5c-recs-verify-0339 | 0.36.34 | 4 | 3 | 3 | 0 | 0 | 1 (grid image) | 0 | 3 | 0 / 0 |
+| ip-p5c-recs-verify-0339 | 0.36.34 | 16 | 4 | 4 | 0 | 0 | 0 | 2 | 14 | 0 / 0 |
+| bp-p5c-recs-locktrip-0339b | 0.36.34 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 2 | 0 / 0 |
+| bp-p5c-recs-site-0340 | 0.36.35 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 2 | 0 / 0 |
+| bp-p5c-recs-verify-redirect-0341 | 0.36.35 | 6 | 4 | 4 | 0 | 0 | 1 (grid image) | 0 | 5 | 0 / 0 |
+| ip-p5c-recs-verify-redirect-0341 | 0.36.35 | 16 | 4 | 4 | 0 | 0 | 0 | 0 | 16 | 0 / 0 |
+| **total** | | **68** | 29 | 19 | **0** | **0** | **2** | **2** | **64** | 2019 / 0 |
+
+- **Owner-gone 0, live-only 0: not proven either way.** Every diff that listed entries (10, all 0.36.33) predates the owner line, and every 0.36.34/0.36.35 diff (19) was empty. So the I-157-6 reading cannot be confirmed from these logs; it needs a run whose diff lists entries with the owner line on.
+- **Diff empty from 0.36.34 on (19 of 19) [measured]; why is open (I-157-11).** 0.36.33 diffs listed 30-603 only-live entries each. Every later diff found the clone equal to live at the next hold, with the same `RpAuditForce` order. 0.36.34 added `RecsUnlocked` / `InsFreeInPlace` runs. The forced rebase now probably lands before the diff [inferred]. Then the diff can never name the entries, and the ring tags of §7.4 are the way in.
+- **The shape is stable, not random.** All 64 lot mismatches are on Q 1 (the level index), live > clone, map node counts equal. IP lot `0x08F3005353628460` mismatched 10 times over 3 runs with exactly live 16977 / clone 16470 (7 repeats after forced rebases). `0x08F30053536284B0` was off by 12 (21329 / 21317) 9 times. The same deficit coming back after a rebase means the same writes repeat in live, with no record each time [inferred].
+- **Listed entries [measured]:** 120 lines, all only live, full masks. 105 are child footprints `0xFEBF90` (ids `0xFFFFFFFF00000000` FME `0x600` on BP, `0x0000078000000000` FME `0x200` on IP). **15 are class `0xFEBA98` object footprints** (ids `0x...1605`, FME `0x200`; BP p5b lots `0x6C1100346E873E20`, `0x6C1100342B1C14A0`). So "every listed entry a child" (P5 branch §5.2) does not hold. An object footprint's owner can still exist, and those 15 may be live-only, not leftovers.
+- **value-differs 2 [measured]:** IP 0339, lots `0x08F300546D514270` and `0x08F30054A57E8950`: hash differs at equal entry counts (no Q line). It is a field difference, not a missing entry.
+- **copy-only 2 (image) [measured]:** BP 0339 and BP 0341 grid image audits (`snap audit MISMATCH grid`): the image is 56 bytes larger than live (2408 / 2352, 2296 / 2240), so the image kept rows live dropped. That is the P3 grid image, not the replay clone (docs/94 §22.17 path, rebuilt at the next cut).
+
+### 7.3 Writers of the drifting fields vs our hooks
+
+The drifting entries are Q 1 leaf entries. The leaf writers (`0x6653A0` insert, `0x666010` erase) run only inside W1 `0x665C50` / W2 `0x666750`, which P1 hooks [verified, docs/156 §3 row 6]. What decides *which* cells a remove erases is the footprint's `+0x2C` rect at remove time (docs/94 §22.24.5, §22.31). For a child `0xFEBF90` (`+0x2C` = `0x806C50`), that rect comes from the parent's level box, widened by the parent's `+0x30` when `+0x34` bit `0x2000000` is set and its child list `+0x24` is empty, otherwise by the child's `+0x10` (z). Writers of those fields, from `tools/ghidra/OffsetWrites.java` over `0x800000-0x815000` (the footprint module; +0x10: 54 stores, +0x30: 13, +0x34: 18, +0x24: 24) plus capstone reads and an E8/vtable xref scan of the Steam exe copy:
+
+| field | writer | how reached | hooked / recorded | verdict |
+|---|---|---|---|---|
+| child `+0x10` (z) | `0x626270` (child vtable `0xFEBF90` slot `+0x48`: `movss [ecx+0x10], arg`) | direct calls `0x69F63A` (fn ~`0x69F540`, from `0x6A5BB9`, `0x6A5C5A`), `0x69FC36` (fn `0x69FC20`, from `0x6A8B59`), `0x84E674` (fn ~`0x84D7E0`, from `0x95667F` in the locomotion range), `0x8585F0`, `0x859240` (fns ~`0x8585D0` / ~`0x859220`, vtable slots); plus slot `+0x48` calls | **no** (no P1 site, no record; not in `routesnap.cpp` kSn) | **unhooked writer candidate** [slot and 5 call sites verified disassembly; function bounds inferred from padding] |
+| child `+0x10` | `0x807400` at `0x807508` | child creation (parent set and listed) | yes, before the child's first insert (W1 copies it) | not a drift writer [verified] |
+| parent `+0x30` (widening) | `0x620D80` (slot `+0x48` of the parent classes, 11 vtables incl. `0xFEB848`, `0xFEB970`, `0xFEBA98`) | indirect only (no E8 caller) | **no** | **unhooked writer candidate** [verified slot; callers unresolved] |
+| parent `+0x30` | `0x807A03` in the parent's slot `+0xA4` `0x807990` (child attach: id lookup `0x628C50`, link into `+0x24` via `0x8073A0`, child `+0x48` with the parent's `+0x30`, then `+0x30` = 0) | post-load fix-up (I-94-164) | no | load time only [inferred from I-94-164]; also writes the child list `+0x24` and child z |
+| parent `+0x34` bit `0x2000000` | `0x80EF33` (ctor `0x80EED0`) | construction | before first insert | not a drift writer [verified]; `0x80C9AD` (`and 0x83FFFFFF`), `0x80E106` / `0x80E150` change only the insert count bits 26-30 (W6d inside W1/W2) [verified] |
+| child list `+0x24` | `0x8073A0` (from `0x8079CA` only) | `0x807990` above | no | load time [inferred] |
+
+**Candidates for the drift: the child z setter `0x626270` with its 5 direct callers, and the parent `+0x30` setter `0x620D80` (I-157-12).** Both change the rect a later W2 erases, with no record, and that is the leftover mechanism I-157-6 names. With the 0.36.2 cover the clone erases everything and live keeps the leftovers. The callers `0x84E674` (z = 0 from the locomotion range) and `0x69FC36` (z from `0x69F590`, an object's `+0x154` child) are per-tick candidates [inferred]. A record there (a W2-style REM-bounds note, or force the parent's lots) would turn "unknown" into a known class. It would not change the clone's answer: the cover is right for the search, and live's leftovers are the game's. Not built: the next step is a watch (§8) on one child's `+0x10` in a correctness job, to see which of the five fires on the repeating lots.
+
+### 7.4 Audit tags: ring position and drift window (built, ts3native 0.36.38; default unchanged)
+
+Each AUDIT record now carries the ring position it was pushed at (`g_rpHead` at the cut, under the cut's `+0x918` hold) and the cut number. The consumer keeps each lot's last *equal* audit position (256-slot table, lossy). Every mismatch line ends with `(ring S, cut C, last equal ring R, N records)` or `(ring S, cut C, last equal ring none)`. The diff summary adds `audit at ring S, now T` (T = the consumer's tail), which shows whether a forced rebase could have run in between (the 0.36.34+ "diff empty" question). The records in (R, S] are the drift window. A correctness job with `ReplayAuditEvery=1` and `ReplayAuditLots=0` audits every lot at every cut (~3/s), and the window then shrinks to one cut. The frequency knobs already existed (`[RouteSnap] ReplayAuditEvery`, `ReplayAuditLots`), so no new knob was added. No counter was added (no version bump). Log text changes only; `snap-audit-report.ts` and `p5-mismatch-report.ts` match the old prefix. Selftest: the replay negative control asserts the mismatch has a ring position and an earlier equal audit of the same lot.
+
+## 8. Hardware watchpoint helper (`[Watchpoint]`, built, default off, not run in game)
+
+`native/ts3native/watchpt.cpp`. `WpArm(addr, len 1/2/4, writeOnly)` takes a free DR0-DR3 slot. A helper thread snapshots the process's threads (toolhelp), then for each one except itself: suspend, `GetThreadContext(CONTEXT_DEBUG_REGISTERS)`, set DR0-DR3 / DR7 (other DR7 bits kept), `SetThreadContext`, resume. The caller waits on the helper, so its own registers are set too. A vectored handler (first in the chain) takes `EXCEPTION_SINGLE_STEP` with a watched DR6 bit. It logs `watchpoint DRn hit k: <addr> len L written by eip E (value now V), thread T, stack (n) f0..f5` (first `LogHits` per slot, then only counted; stack = `CrStack` return-address scan), clears DR6 and continues; the slot stays armed. `WpDisarm(slot)` clears it on every thread. `[Watchpoint] Enabled=0` (default) installs nothing and `WpArm` returns -1.
+
+- Use: call `WpArm` from the hook where the object is made (for §7.3: the replay's INS record of a child `0xFEBF90` on a repeating lot, `&child->+0x10`, 4, write-only). Correctness jobs only: each arm suspends every thread once (PLAN measurement rule (iii)).
+- Limits: threads started after an arm are not watched (Windows starts them with DR7 = 0; shortcut, re-arm). Four addresses at most. Data breakpoints trap after the write, so `eip` is the next instruction. A debugger attached to the game takes the same registers.
+- Selftest `TestWatchpoint` (`watchpt-test.h`): off returns -1; unaligned / length 3 refused; a test thread arms on its own local, a read is not caught, its write is, the main thread's write is (every thread armed), after disarm nothing is. Passed on this machine (32-bit selftest under WOW64): 2 hits, 0 threads not set.
+- No game caller yet (open: pick the arm site once a correctness job is planned).

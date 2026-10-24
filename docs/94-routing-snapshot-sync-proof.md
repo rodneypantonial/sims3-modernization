@@ -3951,3 +3951,22 @@ Both were fixed in the tests in 0.35.11 (§22.14: the P4 M1 = `RfStep`'s unrecor
 `tools/harness/queues/p5-bundle-verify.json`: `bp-p5-mode2-verify` (Mode=2, VerifyEvery=1, no lend), `bp-p5b-verify` (+ ReleaseLock, ReleaseGates, VerifyLend), `bp-p5c-verify` (+ FreeLock), `ip-p5-mode2-verify`; 5 min each, day jobs, correctness only. Every job carries the bundle (FallbackAsync + SyncCapMs + M1Retry + FbJobCapMs, SlotEnabledRO, DeferFootprint, DestroyPark, AvoidRO, UnseenThrottle, LocoWindow Mode 1, OptsInit, HitchAttr, the snap-p5c replay settings). Pass rules per job in the queue notes: 0 verify M1-M3 (M5 allowed), refusals by kind, no crash / trip / Mode=2 off; P5b: windows and steering grants inside them > 0; P5c: + plain grants, parked = released (+ pending), `p5cStale` counted, T-G1 / hand-over 0 / 0.
 
 **Effort (hours, Claude):** audit ~1.0, fixes + tests ~0.7, flake loops + steerro ~0.5 (wall), queue + docs ~0.5: **~2.7 h**. Left: 4 day jobs (~10 min each).
+
+## 23. Measuring the sim-thread record cost live (G1 check 3; 2026-10-24, static note, nothing run)
+
+PLAN "After the release" item 3 (e). G1 check 3 (§11.5) asks for the sim thread's record cost (records x per-record time on the sim) to stay <= 1 ms/s. It was left "needs P1b" and is still not measured. What exists today and what is missing [verified in source, ts3native 0.36.38]:
+
+| what | where | thread | gives |
+|---|---|---|---|
+| records per kind, records per 1-s bucket, max per second | `snRec[]`, `snRecSec[8]`, `snRecMaxSec` (`routesnap.cpp` `SnRecord`) | all writers | the record *rate* (G1 check 2) |
+| P1 record bookkeeping time | `snRecUs` (+0x241C) | **all threads summed** | lock + bucket only, not the copy |
+| INS-record footprint copies (and clone builds) | `rpCopyUs` (+0x27B4), `rpFps`, `rpCopyFail`; cycles `g_cyCopy` | **all threads summed** (the writing thread: sim, route worker, loader) | copy time, mixed with build copies |
+| rebases | `rpRebaseUs` (+0x2804), `g_cyRebase` | sim | rebase copy time |
+| cut | `spCutUs`, `spCutMaxUs`, log `snap cut split` / `snap replay cut split` every 300 s | sim | cut cost by part (records/noq inside the cut, signatures, rebases, audit) |
+| stage-1 sum | log `snap cut cost (300 s): wall cut + sim (copies + rebases) ... ; thread CPU ... cyc-ms/s` | sim + whoever copied | an upper bound: `copies` include the worker's |
+| audit hashing | `rpAuditUs` (subtracted from the cut) | sim | correctness tool cost (PLAN rule (iii)) |
+| whole sim iteration | `sim-budget.json` + `tools/harness/sim-budget-report.ts` (docs/160) | sim | ms/s per bucket; a replay on/off pair gives the total |
+
+**Missing P1b piece:** a sim-thread-only split of the record path. `rpCopyUs` / `g_cyCopy` and `snRecUs` add every thread's records, and the route worker writes W1/W2 too (its own job's footprint work, P5c recorded writes), so the "sim (copies + rebases)" number in `snap cut cost` is an upper bound. The writer-side push itself (`RpPush` ring spin, `RpAlloc` of the payload, `RpRemLiveTake` for REM bounds) is not timed apart from the copy. To build it: per-record time on the sim only (`RgIsSim(tid)`, as the P1 leaf hook already asks) for `SnRecord` + `RpFpCopy` + `RpPush` / `RpRemLiveTake`, as a microsecond sum, a count and a cycle sum (the cycle sum because the machine is noisy). That needs a counter slot reserved in docs/registry.md and a counters version bump with the `k.version ==` asserts (about 30-45 min, one selftest).
+
+**How to read it from a run with no new code (approximation):** one cost pair, same save / seed / build, `[RouteSnap] Lots=replay` vs `Lots=none` (Mode=0, so no P4 or P5 work in either arm), ABBA, `sim-budget.json`. Δ sim ms/s (on - off) = cut + records + rebases + audit on the sim. Take off `snap cut split`'s cut and rebase parts and `rpAuditUs`; what is left is the record path on the sim plus noise. Cross-check with `snap cut cost`'s cycle line (`sim` cyc-ms/s minus rebases = the copies' upper bound) and `rpCopyUs / (rpFps + rpCopyFail)` (mean per copy, all threads). If the upper bound is already <= 1 ms/s, G1 check 3 passes without the split. Turn audits off (`ReplayAuditEvery=0`) for the cost arms (PLAN rule (iii)).

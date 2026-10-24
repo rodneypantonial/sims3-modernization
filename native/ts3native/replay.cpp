@@ -1156,7 +1156,7 @@ struct RpBatch {
     DWORD* order; DWORD nOrder, mapN, policy[3];
     u64* lotKeys; int nLotKeys;  // the live lot table at the cut in chain order: the consumer re-links its table to it
 };
-struct RpAuditRec { int n; u64* keys; u64* hash; DWORD* ents; DWORD mapN, mapCount; int nAll; DWORD* perQ; };  // perQ: 16 per lot  // nAll: live lots (n may be a subset)
+struct RpAuditRec { int n; u64* keys; u64* hash; DWORD* ents; DWORD mapN, mapCount; int nAll; DWORD* perQ; DWORD seq; LONG cut; };  // perQ: 16 per lot  // nAll: live lots (n may be a subset)  // seq: ring position of this record (docs/157 §7)
 struct RpSyncRec { DWORD mapN, mapCount, lots; };
 static void RpBatchFree(RpBatch* b, bool owned) {  // owned: lots / FMEs not taken by the clone (needs +0x918)
     if (!b) return;
@@ -2204,6 +2204,7 @@ static void RpCutBody(const u8* world) {
                     a->n++;
                 }
                 a->mapN = RpD(M + 8), a->mapCount = RpD(M + 0xC) - exNodes;
+                a->seq = g_rpHead, a->cut = k.spCuts;  // the slot RpPush takes; records before it are what the clone saw
                 RpPush(RP_AUDIT, 0, 0, 0, a);
             } else RpAuditFree(a);
             const LONG us = UsSince(t0);
@@ -2880,6 +2881,7 @@ static void RpTreeList(const u8* n, int depth, RpDiffEnt* v, DWORD cap, DWORD* n
 }
 static int __cdecl RpDiffCmp(const void* x, const void* y) { return memcmp(x, y, 5 * 4); }  // cls is not compared (the hash's class word is)
 static u64 g_rpDiffLot;
+static DWORD g_rpDiffSeq;  // ring position of the audit that asked for the diff (docs/157 §7)
 static volatile int g_rpDiffQ = -1;
 static LONG g_rpDiffN, g_rpDiffOnly[2];  // done; entries only live / only in the clone (selftest)
 // 0.36.23 (docs/94 §22.32, I-94-510): a clone-only leaf entry whose FME no clone map node holds (id or ~id) names an FME the
@@ -2933,11 +2935,17 @@ static void RpAuditDiff(RpClone* c) {  // consumer, inside its hold
         g_rpDiffOnly[0] += only[0], g_rpDiffOnly[1] += only[1];
         g_rpDiffOrphan += orphans;
         Log("snap replay audit diff lot 0x%08lX%08lX Q %d: live %lu entries, clone %lu; only live %ld, only in the clone %ld "
-            "(%ld of them on an FME no clone map node holds: I-94-510 shape; %ld removes covered so far)",
-            (DWORD)(g_rpDiffLot >> 32), (DWORD)g_rpDiffLot, qd, n[0], n[1], only[0], only[1], orphans, g_rpRemCover);
+            "(%ld of them on an FME no clone map node holds: I-94-510 shape; %ld removes covered so far; audit at ring %lu, now %lu)",
+            (DWORD)(g_rpDiffLot >> 32), (DWORD)g_rpDiffLot, qd, n[0], n[1], only[0], only[1], orphans, g_rpRemCover, g_rpDiffSeq, g_rpTail);
     }
     RpFree(v[0]), RpFree(v[1]);
 }
+// docs/157 §7: each lot's last equal audit (ring position), so a mismatch line names the window of records in which the
+// clone drifted: (last equal, this audit]. Lossy: a slot keeps the latest lot hashed into it (0 = none known).
+struct RpAuditOk { u64 key; DWORD seq; };
+static RpAuditOk g_rpAuditOk[256];
+static DWORD g_rpMisSeq, g_rpMisOkSeq;  // the last mismatch's ring position and its lot's last equal one (selftest)
+static RpAuditOk& RpAuditOkSlot(u64 key) { return g_rpAuditOk[(DWORD)(key ^ (key >> 32)) * 2654435761u >> 24]; }
 static void RpAudit(RpClone* c, const RpAuditRec* a) {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
@@ -2950,25 +2958,30 @@ static void RpAudit(RpClone* c, const RpAuditRec* a) {
         const u64 h = l ? RpLotHash(l->node, &ents, perQ) : 0;
         if (l) seen++;
         k.rpAudits++;
-        if (l && h == a->hash[i]) continue;
+        RpAuditOk& ok = RpAuditOkSlot(a->keys[i]);
+        if (l && h == a->hash[i]) { ok.key = a->keys[i], ok.seq = a->seq; continue; }
         k.rpMis++;
         RpAuditForce(a->keys[i]);
+        g_rpMisSeq = a->seq, g_rpMisOkSeq = ok.key == a->keys[i] ? ok.seq : 0;
+        char tag[96];  // ring window of the drift (docs/157 §7; tools/p5-mismatch-report.ts reads it)
+        if (g_rpMisOkSeq) sprintf_s(tag, " (ring %lu, cut %ld, last equal ring %lu, %lu records)", a->seq, a->cut, g_rpMisOkSeq, a->seq - g_rpMisOkSeq);
+        else sprintf_s(tag, " (ring %lu, cut %ld, last equal ring none)", a->seq, a->cut);
         {
             int qd = -1;  // first Q whose tree entry count differs (0.32.8)
             for (int j = 0; l && a->perQ && j < 16 && qd < 0; j++) if (perQ[j] != a->perQ[i * 16 + j]) qd = j;
-            if (qd >= 0 && g_rpDiffQ < 0 && g_rpDiffN < 4) g_rpDiffLot = a->keys[i], g_rpDiffQ = qd;  // named at the next hold
+            if (qd >= 0 && g_rpDiffQ < 0 && g_rpDiffN < 4) g_rpDiffLot = a->keys[i], g_rpDiffSeq = a->seq, g_rpDiffQ = qd;  // named at the next hold
             if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis && l && qd >= 0)
-                Log("snap replay audit MISMATCH lot 0x%08lX%08lX: Q %d (level index) entries live %lu clone %lu", (DWORD)(a->keys[i] >> 32), (DWORD)a->keys[i],
-                    qd, a->perQ[i * 16 + qd], perQ[qd]);
+                Log("snap replay audit MISMATCH lot 0x%08lX%08lX: Q %d (level index) entries live %lu clone %lu%s", (DWORD)(a->keys[i] >> 32), (DWORD)a->keys[i],
+                    qd, a->perQ[i * 16 + qd], perQ[qd], tag);
         }
         if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis)
-            Log("snap replay audit MISMATCH lot 0x%08lX%08lX: %s, entries live %lu clone %lu (clone %d lots, map %lu / live %lu)",
+            Log("snap replay audit MISMATCH lot 0x%08lX%08lX: %s, entries live %lu clone %lu (clone %d lots, map %lu / live %lu)%s",
                 (DWORD)(a->keys[i] >> 32), (DWORD)a->keys[i], l ? "hash differs" : "not in the clone", a->ents[i], ents, c->nLots,
-                RpD(c->m + 0xC), a->mapCount);
+                RpD(c->m + 0xC), a->mapCount, tag);
     }
     if (a->nAll != c->nLots || seen != a->n) {
         k.rpAudits++, k.rpMis++;
-        if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis) Log("snap replay audit MISMATCH: clone has %d lots, live %d", c->nLots, a->n);
+        if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis) Log("snap replay audit MISMATCH: clone has %d lots, live %d (ring %lu, cut %ld)", c->nLots, a->n, a->seq, a->cut);
     }
     k.rpAuditWorkerUs += UsSince(t0);
 }
