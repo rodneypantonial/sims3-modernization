@@ -247,7 +247,7 @@ export function toolsOn(row: { ini?: Record<string, unknown> | null; run?: { pro
   if (n('RouteJobPhases.Enabled')) for (const k of ['SyncPlans', 'HostSplit', 'GoalSplit', 'GoalStepSplit']) if (n(`RouteJobPhases.${k}`)) out.push(`RouteJobPhases.${k}`);
   if (ini['RouteAsync.LogFallbackMs'] !== undefined && n('RouteAsync.LogFallbackMs') > 0 && n('RouteAsync.LogFallbackMs') < 200) out.push('LogFallbackMs<200');
   if (n('RouteAsync.LogFallbackStack')) out.push('LogFallbackStack');
-  if (n('RouteAsync.OwnJobWait')) out.push('OwnJobWait');
+  if (n('RouteAsync.OwnJobWait')) out.push(String(p.ab ?? '').split(',').includes('ownjobwait') ? 'OwnJobWait (on arm)' : 'OwnJobWait');
   if (n('RouteEarlyOut.Enabled') && !n('RouteEarlyOut.Act')) out.push(String(p.ab ?? '').split(',').includes('earlyout') ? 'RouteEarlyOut.observe (on arm)' : 'RouteEarlyOut.observe');
   if (n('RouteSnap.Enabled') && (ini['RouteSnap.AuditEvery'] === undefined || n('RouteSnap.AuditEvery'))) out.push('RouteSnap.audits');
   return out;
@@ -666,7 +666,7 @@ function selfCheck() {
   assert.ok(la2.rows.some(r => r.includes(`| ${AGENT_ROW} | `) && r.includes('| 1600 |')), 'agent row');
   assert.ok(!movedWaits([{ t0: 0, fires: [{ a: 60_000, b: 120_000, arm: 'off' }, { a: 120_000, b: 180_000, arm: 'on' }], hitches: [ag(70_000, 900, 'Ts3Agent.PollTask'), ag(130_000, 900, 'Ts3Agent.PollTask')] }]).includes('Ts3Agent'), 'agent out of moved waits');
   // tools on (docs/168 §9): the profiler-cost full job takes the bundle off; the lean job has only prof-lean + frames; an --ab
-  // earlyout observe job marks the on arm; every name toolsOn() prints is in tool-costs.json
+  // earlyout observe job (and --ab ownjobwait) marks the on arm; every name toolsOn() prints is in tool-costs.json
   const tc: ToolCosts = JSON.parse(readFileSync(TOOL_COSTS, 'utf8'));
   const full = { ini: { 'HitchAttr.Enabled': 1, 'RouteJobPhases.Enabled': 1, 'RouteJobPhases.SyncPlans': 1, 'RouteAsync.LogFallbackMs': 20, 'RouteAsync.LogFallbackStack': 16 }, run: { profile: { noSamplers: true } } };
   assert.deepEqual(toolsOn(full), ['prof-stages', 'prof-tasks', 'frames', 'HitchAttr', 'RouteJobPhases', 'RouteJobPhases.SyncPlans', 'LogFallbackMs<200', 'LogFallbackStack']);
@@ -675,6 +675,7 @@ function selfCheck() {
   assert.deepEqual(toolsOn({ ini: {}, run: { profile: {} } }), ['prof-stages', 'prof-tasks', 'frames', 'samplers']);
   const eo = toolsOn({ ini: { 'RouteEarlyOut.Enabled': 1, 'RouteEarlyOut.Act': 0 }, run: { profile: { ab: 'earlyout', profOpts: { stages: false } } } });
   assert.deepEqual(eo, ['prof-lean', 'frames', 'RouteEarlyOut.observe (on arm)']);
+  assert.deepEqual(toolsOn({ ini: { 'RouteAsync.OwnJobWait': 1 }, run: { profile: { ab: 'ownjobwait', profOpts: { stages: false } } } }), ['prof-lean', 'frames', 'OwnJobWait (on arm)']);
   assert.match(toolCostLine(['prof-lean', 'samplers', 'ProbeSnap'], tc), /cost taken off: 0 ms\/s; not measured: prof-lean; HEAVY \(correctness only, no timing\): samplers, ProbeSnap$/);
   const all = toolsOn({ ini: Object.fromEntries(['HitchAttr', 'RouteJobPhases', 'UnseenProbe', 'PlanRepeat', 'CellMemoProbe', 'ProbeP1b', 'ProbeP10', 'GcThreadCheck', 'IcLockCheck', 'LoadProf', 'ProbeValues', 'ProbeSnap', 'Watchpoint', 'Verify', 'CrashForensics', 'RouteSnap', 'RouteEarlyOut']
     .map(s => [`${s}.Enabled`, 1]).concat(['HitchAttr.Holders', 'RouteJobPhases.SyncPlans', 'RouteJobPhases.HostSplit', 'RouteJobPhases.GoalSplit', 'RouteJobPhases.GoalStepSplit', 'RouteAsync.OwnJobWait', 'RouteAsync.LogFallbackStack'].map(k => [k, 1]), [['RouteAsync.LogFallbackMs', 20]])),

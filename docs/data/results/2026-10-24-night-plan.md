@@ -17,7 +17,7 @@ Timing-grade night (machine quiet, screen locked). One `night-run.ts --queue-lis
 | 2 | `night-1024-p6.json` | 3 | ~0.9 h | 22:35-23:30 | G1 BP: Route.Plan shadow compares on a build with the IP fix (Mode=1, Kinds=1, until 10,000 compares). Then P6 correctness BP and IP (docs/94 §24.6 step 1). |
 | 3 | `night-1024-ab.json` | 8 | ~5.0 h | 23:30-04:30 | Timing A/Bs: stuckcheckown forced ABBA (BP), SV natural-play pair off then on (45 min each), jobyield ABBA (SV), seasonmarkercache ABBA (IP), overwatchstuckslice ABBA (BP), then the second SV pair (on then off) so the four SV runs are ABBA over runs. |
 | 4 | `story-mansion-soak.json` | 1 | ~2.7 h | 04:30-07:10 | 150-min story soak (existing queue). |
-| 5 | `tool-cost.json` | 45 | ~9 h total, ~0.8 h tonight | 07:10-08:00 | Filler: cheapest tool cost jobs first; resumes next night. |
+| 5 | `tool-cost.json` | 22 | ~4.5 h total, ~0.8 h tonight | 07:10-08:00 | Filler: cheapest tool cost jobs first; resumes next night. |
 
 Total before tool-cost: ~10.1 h. A noisy timing job reruns once at the end of its queue (`<id>-rerun`), which pushes the later queues back.
 
@@ -73,7 +73,7 @@ Each A/B counts only if its verify job in queue 1 passed. queue.ts has no per-jo
 ### 4-5. Existing queues
 
 - `story-mansion-soak.json`: one 150-min job (timeout 200).
-- `tool-cost.json`: 45 jobs, about 9 h in all. The dry run prints 8 `WARN pair ... profOpts` lines. They are by design, because those jobs compare profiler options.
+- `tool-cost.json`: 22 jobs, about 4.5 h in all (reworked 2026-10-24: 2 in-load ABBA jobs, 10 two-load off/on pairs; docs/168 §9). The dry run prints 2 `WARN pair ... profOpts` lines. They are by design, because those jobs compare profiler options.
 
 ## Dry runs (2026-10-24, run from the main checkout's `queue.ts`; game-copy and build exist only there)
 
