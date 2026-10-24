@@ -1,5 +1,7 @@
 // ts3native runtime switches the harness flips in a running game (profile-world.ts --ab and native_set repro steps) and
 // session-reuse.ts reads and puts back between jobs that share one game load (docs/170 §2).
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 // ts3native's runtime switches with a /native parameter (native?<name>=0|1), not C# patches; the /native field holding each
 export const nativeNames = ['routeworker', 'routebudget', 'routeasync', 'alloc', 'waterjps'];
 export const nativeModeFields: Record<string, string> = { routeworker: 'workerMode', routebudget: 'budgetMode', routeasync: 'asyncMode', alloc: 'allocMode', waterjps: 'waterJpsMode' };
@@ -10,3 +12,17 @@ export const counterSwitches: Record<string, number> = { jobyield: 0x45CC, pland
 // Also the two caps the game reads per plan/job (not --ab switches): synccapus = [RouteAsync] SyncCapMs, fbjobcapus = FbJobCapMs, in us.
 // docs/164 §7: plandeadlineus / plandeadlineownus = [RouteAsync] PlanDeadlineMs / PlanDeadlineOwnMs in us (needs the ini value > 0 to install)
 export const nativeValues: Record<string, number> = { synccapus: 0x3164, fbjobcapus: 0x3550, plandeadlineus: 0x4248, plandeadlineownus: 0x424C };
+
+// node tools/harness/native-switches.ts --self-check: every offset above names exactly one LONG field of Ts3nCounters in
+// ts3native.cpp (its "+0x..." comment), so a counters layout change cannot leave --ab / native_set writing the wrong field
+if (process.argv.includes('--self-check') && import.meta.filename === resolve(process.argv[1] ?? '')) {
+  const src = readFileSync(new URL('../../native/ts3native/ts3native.cpp', import.meta.url), 'utf8').split(/\r?\n/).filter(l => /^\s*(volatile\s+)?LONG\s+\w+/.test(l));
+  const bad: string[] = [];
+  for (const [n, o] of Object.entries({ ...counterSwitches, ...nativeValues })) {
+    const re = new RegExp(`(?<![\\w+])\\+0x${o.toString(16)}(?!\\w)`, 'i');
+    if (src.filter(l => re.test(l.slice(l.indexOf('//')))).length !== 1) bad.push(`${n} +0x${o.toString(16).toUpperCase()}`);
+  }
+  if (!src.some(l => /\bm2Take;.*\+0x2F74.*--ab routesnap/.test(l))) bad.push('routesnap (m2Take)');
+  if (bad.length) { console.error(`native-switches self-check FAILED: no single Ts3nCounters field for ${bad.join(', ')}`); process.exit(1); }
+  console.log(`native-switches self-check ok (${Object.keys(counterSwitches).length + Object.keys(nativeValues).length} offsets)`);
+}
