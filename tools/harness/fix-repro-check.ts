@@ -23,7 +23,7 @@ const SHADOW = 'diagnostic: shadow mode of a read-only fix (runs both answers an
 const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-parked, docs/118)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
-  autshadowverify: DIAG, autshadow: MONO, autledger: MONO,
+  autshadowverify: DIAG, ownjobwait: DIAG, autshadow: MONO, autledger: MONO,
   steershadow: SHADOW, lotfdshadow: SHADOW, obstructedshadow: SHADOW, slotenabledshadow: SHADOW, avoidshadow: SHADOW,
   gate0shadow: SHADOW, routetoobjroshadow: SHADOW, placementroshadow: SHADOW,
   routesnapgate: 'dead end for now: P5b ReleaseGates (lends +0x918 to gate reads), with routesnaprel in the P5 path dropped from v0.1.5 and parked (docs/136 §3.8, docs/94 §22.10)',
