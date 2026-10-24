@@ -22344,5 +22344,64 @@
         "waitS": 20
       }
     ]
+  },
+  {
+    "id": "owstucknotice-summary",
+    "bug": "NRaas Overwatch Stuck Check V2 shows one notice per reset Sim (StuckCheck:Unroutable from StuckCheck.ResetTask.OnPerform): too many notices (player report)",
+    "fix": "ts3fixes overwatchstucknotice (OverwatchNotice.cs, docs/145 §13, tuning kOverwatchStuckNoticeSummary, default off): Overwatch resets unchanged; its per-Sim stuck notices held, one summary per 2 sim-hours. UNVERIFIED: draft, not run. Forced: the trigger calls Overwatch's own ResetTask.Perform(sim, Vector3.Invalid, \"Unroutable\") for 4 non-household Sims that are not really stuck (stress, not player flow), so Overwatch resets them",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchstucknotice": true
+        },
+        "note": "applied log must list ResetTask.OnPerform: ok (else Overwatch missing or shaped differently: overwatchstucknotice line says off)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OverwatchStuckNoticeNow",
+          "args": [
+            4
+          ]
+        },
+        "waitS": 10,
+        "note": "ResetTasks fire 1 sim-minute later: 4 resets, owstucknotice_held 4, no per-Sim StuckCheck notice on screen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the 2 sim-hour window passes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {}
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "owstucknotice_summaries",
+      "min": 1,
+      "minutes": 5
+    },
+    "expect": "owstucknotice_held 4 (ResetTask notifies whatever Overwatch's reset setting), owstucknotice_summaries 1, owstucknotice_named 3; one notice \"Overwatch reset 4 stuck Sims in the last 2 hours: A, B, C (+1 more)\"; the 4 Sims reset or moved as with the switch off; with the switch off: 4 per-Sim notices, counters 0"
   }
 ]
