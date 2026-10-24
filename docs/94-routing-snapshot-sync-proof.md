@@ -4155,3 +4155,89 @@ Run `night-1024-g1dump` / job `bp-g1-m2dump` (asi `ts3native.asi.g1dump` = 0.36.
 - **Static check [verified, Ghidra]:** the game's lot lookup (`0x62ED40`, world-to-lot rows, and the lot-table walk at `0x62EAB0`) matches `P4LotAt`'s walk: lot table from the routing world's lot set, lot graph at node `+0x10`, rows `g+0xA0` / `g+0xC0` / `g+0xD0`. So the table layout is not the obvious fault. Open suspects: (a) the Q bounds `q+4..+0x10` are world-frame, not lot-frame as docs/98 §15.7 says, so the lot-frame point is tested against world bounds and never fits; (b) the lot table (or every lot's Q vector `g+0x74`/`+0x78`) is empty on these worlds when the dump runs.
 - **Logging round 2 built (0.36.51, log only, no counter change):** `P4LotAt` records why it found no lot (`g_p4LaWhy`): status (1 no lot table, 2 no buckets, 3 no lot holds the point), lots walked, lots with a Q, the nearest lot by the lot-frame test with its signed inside distance, the lot-frame point, its Q bounds and root side `+0x38`, and how many lots would hold the point if the Q bounds were world coordinates. `p4lotdump.h` keeps it per side and logs `P4 lot lookup plan N clone|live: no lot (why S): ...`. Built as `native/ts3native/out-g1dump2` (selftest PASS) for `game-copy/ts3native.asi.g1dump2`.
 - **Next:** queue `tools/harness/queues/night-1025-g1dump2.json` (job `bp-g1-m2dump2`, same settings as `bp-g1-m2dump`), chained after `night-1025-jobyield`. Read the `P4 lot lookup` lines: why 1/2 = table pointer wrong for this world state; why 3 with world hits > 0 = suspect (a), fix `P4LotAt` to test world-frame bounds (and the lot dump's cell walk with it); why 3 with lots walked > 0, world hits 0 and lot-frame point far outside = another frame or wrong rows. Ledger docs/51 §335.
+
+### 24.11 Does a P6-taken job still hold `+0x918`? Parts only, and its `A_RUNNING` span stays (static + `night-1024-p6-fix` run data)
+
+Question: P6's gain path needs taken jobs to stop holding the live routing lock `world+0x918`. Each live async job holds it for its whole search, and covering single takers read-only only moved the wait (IdleCheckRO's skips moved to `0x755990`, T6 net ~0, docs/178 §8-§9). Sources: `ts3native.cpp` (ServeAsync), `p5.cpp` (P5PreLock, P5Plan), `p5b.cpp`, `p5c.cpp`, `p4clone.cpp` (`PcAcquireOwnOnly`), `p4.cpp` (P4DoorEnter). Run data: counters of `night-1024-p6-fix` (`bp-p6-verify2`, `ip-p6-verify2`; 0.36.43; `TakeKinds=9 ShareCuts=1 VerifyEvery=2 VerifyLend=1`; ReleaseLock, ReleaseGates and FreeLock on). The no-take arm is `night-1024-p6` (`bp-p6-verify`, `ip-p6-verify`): same asi, ini and repro, but `VerifyEvery=1`, so every armed job ran the clone in the lent window and then the game's plan. No run exists with P6 off and the routesnap stack on for `route-queuefull-replan-loop`: the `route-hitch-loops` and `repro-check-route` runs use other asis and settings.
+
+#### 24.11.1 Lock timeline of a taken job [verified source]
+
+| # | where (file:line) | thread | `+0x918` | `g_async.state` | what |
+|---|---|---|---|---|---|
+| 1 | `ts3native.cpp:2749` P5PreLock | worker | not held | idle | waits (bounded by `kPcWaitMs`) for the replay consumer to reach the job's cut |
+| 2 | `ts3native.cpp:2757` `LockAcquireHook(j->lock)` | worker | **acquired**: the job hold, one level (`p5bRecMax` 1 in both runs) | `A_RUNNING` from `:2761` | back-off loop: on `g_rgOffSimOpen` or H2 it releases and retries (`:2769`) |
+| 3 | `ts3native.cpp:2809` CallIc: the Route.Plan IC body before and after `Route_PlanLocked` | worker | held | `A_RUNNING` | live IC code (part of `p6jOtherUs`) |
+| 4 | `p5.cpp:270-271` early lend, only if `PcAcquireOwnOnly` (`p4clone.cpp:799`: same R image, W' and A* already made, so the acquire calls no game code) | worker | **released** (`p5b.cpp:162`: every recursion level, `g_rgRelOrig`) | `A_RUNNING` | the acquire's consumer wait and copy (`p5.cpp:277`) run lent |
+| 5 | `p5.cpp:293-294` lend (if step 4 did not), then P4RunClone | worker | lent | `A_RUNNING` | the clone search |
+| 6 | `p4.cpp:442` / `:458` P5bAsk (`p5b.cpp:214` retake, `:216` reopen) | worker | **retaken** for each door ask, lent again after it | `A_RUNNING` | the event-59 door ask runs on the sim (host call `0xD75FA0`) under the job's hold, as in A10 |
+| 7 | `p5.cpp:295` P5cTake (`p5b.cpp:169` retake loop) | worker | **retaken** | `A_RUNNING` | before the answer is moved or any game plan runs |
+| 8 | `p5.cpp:300-313` stale test, then the answer move (taken) or `PlanLockedBody` at `:335` (refused or verify) | worker | held | `A_RUNNING` | a refused or verify job runs the game's whole plan here, under the hold |
+| 9 | `ts3native.cpp:2811-2832` LendBackstop, P4LiveEnd, `LockReleaseHook` | worker | **released** | `A_IDLE` after | job end |
+
+**Sim side while the lock is lent** [verified source: `p5b.cpp` header, `p5c.cpp:1-24`]. These get the lent lock:
+- steering frames (`0x82EDB0` / `0x82F0B0`);
+- the read-only gate leaves (with ReleaseGates: gate-12 F-B / F-C, gate-0 hits);
+- with FreeLock, every plain sim acquire outside a gate wait and outside a job callback. That includes the IC-level `0x82EDB0` call at `0x75598B` (key `0x755990`).
+
+Destroys park a reference and run. These still wait **for the whole job**, because they wait on `A_RUNNING`, not on the lock:
+- gate waits at sites 1-11 (lot planner, Q, goal step: gate 10 `0x760BFF`), the coarse gates 13-14 and gate-0 misses;
+- the gate-12 writer families (F-A, F-D, F-E, F-F, and F-G placement `0x631F40`, counted in `p5bFgHeldOut`);
+- saves, BuildRoutingData, closing, D drains, collects, and the job waits of sync plans (RtWaitJob / WaitAsyncDone).
+
+The run counts these as `p5bHeldOut` (BP 3,518, IP 5,042 in verify2).
+
+**So (a):** a taken job holds `+0x918` for **parts** of its life:
+- the IC body before and after the planner, and the bookkeeping;
+- every door ask (retake, ask, reopen);
+- the final retake;
+- the acquire, but only when it is not own-only.
+
+The search and, usually, the copy run lent. But the job stays `A_RUNNING` from step 2 to step 9, and every waiter in the list above also waits through the lent parts.
+
+#### 24.11.2 Measured hold per job [measured counters; attribution inferred]
+
+Per-job means from `p6j*`, in ms. Slot 0 = taken. Slot 1 = the game's plan answered (verify, stale refusal, fallback).
+
+| | BP taken (311) | BP game's plan (4,113) | IP taken (308) | IP game's plan (1,783) |
+|---|---|---|---|---|
+| total (START to end) | 17.96 | 29.09 | 13.70 | 38.92 |
+| queue | 3.02 | 12.00 | 2.51 | 15.27 |
+| start (H2, the `+0x918` acquire) | 0.63 | 0.17 | 0.29 | 0.69 |
+| rpwait (P5PreLock + acquire wait) | 5.27 | 3.96 | 1.88 | 2.03 |
+| copy | 5.84 | 3.86 | 3.83 | 3.00 |
+| clone run (its door asks) | 2.07 (0.78, 6.7 asks) | 2.82 | 3.57 (0.83, 8.6 asks) | 6.93 |
+| game's plan | 0 | 4.24 | 0 | 7.59 |
+| other (IC outside the planner, retakes, bookkeeping) | 1.12 | 2.04 | 1.61 | 3.42 |
+
+- **The copy is mostly lent [inferred from sums].** On BP the lent time `p5bWinUs` is 26.49 s. Take away the clone time without door asks (6.49 s) and 20.0 s remain for lent acquires, against 17.7 s of copy plus the acquire waits. IP: 22.84 - 10.86 = 12.0 s, against 6.5 s of copy and 4.2 s of waits. So nearly all acquires were own-only. Caveat: `p6jDoorUs` also counts the host calls of game plans, which makes this an upper bound on the copy's lent share. `PcAcquireOwnOnly` is false after any R image change, because a fresh R copy needs a game call; the copy is then held.
+- **Held part of a taken job:** other + door asks = **~1.9 ms BP, ~2.4 ms IP**. Add the copy (5.8 / 3.8 ms) when the acquire is not own-only.
+- **Held part of the same job without P5** (the game's plan inside the IC): g + other = 4.49 + 1.12 = **~5.6 ms BP**, 8.10 + 1.61 = **~9.7 ms IP**, with g = `p6GameUs[0] / (p6Plans[0] - p6Taken[0])`.
+- **`A_RUNNING` span of a taken job** (acquire to release, without the queue and P5PreLock): ~9-14 ms BP (copy + acquire waits + clone + other), ~9-11 ms IP. A plain job's span equals its hold, ~5.6 / ~9.7 ms. On BP, the taken job's span is **longer** than the plain job's.
+- **Take rate on this repro [measured].** BP: of ~2,212 non-verify Route.Plan jobs, 311 were taken (14%) and P5c refused 1,480 as stale (67%; `p5cStale` 2,048 early + 961 at the retake, both kinds). IP: 308 of ~1,046 taken (29%), 524 stale (50%). A stale-refused job holds what a plain job holds: its game plan runs under the hold after the lent clone run.
+- **Sim `+0x918` waits** (`haUs[0]`): BP 24.79 s (verify2) vs 22.08 s (verify, no take); IP 26.02 vs 27.14 s. The 311 / 308 taken jobs should save only ~0.75 / ~1.9 s, which is inside the noise of one short loop run (2.6-2.8 min, noise medium, timing marked invalid by the harness). 0.36.43 cannot attribute waits per job: `haUs` has no split by job outcome, and `[MovedWaits]` (0.36.49, docs/178 §9) was not in this build.
+
+#### 24.11.3 Expected reduction with release settings (VerifyEvery off) [inferred]
+
+- **Per taken job:** held time drops by 3.7 ms on BP (5.6 -> 1.9) and 7.3 ms on IP (9.7 -> 2.4). The measured sim wait per held ms is `haUs[0]` / (`asyncUs` - `p5bWinUs`): BP 24.79 / 38.02 = 0.65, IP 26.02 / 31.10 = 0.84. That gives **~2.4 ms (BP) and ~6.1 ms (IP) less sim `+0x918` wait per taken job**, before moved waits.
+- **Per second at the measured take rate:** with VerifyEvery off, the non-verify jobs double, so ~620 jobs per loop run are taken on either world. Over the ~3-4 min counter window that is **~2.5-3.5 taken/s, ~6-8 ms/s less wait on BP and ~16-21 ms/s on IP, gross**. That is about 6% (BP) and 15% (IP) of the runs' sim `+0x918` wait. Stale refusals cap it: at a 100% take rate the same arithmetic gives ~7x that on BP and ~3x on IP.
+- **Net after moved waits: probably less [inferred].** Waiters on `A_RUNNING` still wait for the whole span, and on BP a taken job makes that span longer: copy + clone take ~8-11 ms, against ~4.5 ms for the game's plan.
+
+#### 24.11.4 What takes the wait next, and the design changes (c)
+
+Ranked by expected size [inferred; measure first with `[MovedWaits]` on a P6 run]:
+
+1. **`A_RUNNING` waiters:** gate 10 `0x760BFF`, gate-0 misses, the gate-12 writers incl. F-G `0x631F40`, the coarse gates, sync-plan job waits and collects. They ignore the lent lock, and on BP the span they wait for gets longer. Two designs:
+   - (i) Move the own-only acquire and copy before step 2, into P5PreLock time (no hold, no `A_RUNNING`). This shrinks the span to clone + other. It needs `PcAcquireOwnOnly` judged before the IC and the cut known at pickup; both are true today.
+   - (ii) For a taken job, admit gate waits whose shared state the suspended IC frame does not read after `Route_PlanLocked`. This needs docs/87's gate-10 state list per IC and is not safe before that closure is read.
+2. **Stale refusals** (67% of take attempts on BP, 50% on IP). Each one runs the game's plan under the hold after a wasted lent clone run. Design: rebase the clone to the newest cut and rerun once (cheap with the same-cut copy) instead of refusing, or make every stale refusal an early one.
+3. **Door-ask retakes** (~0.8 ms in 7-9 asks per job, held while the sim serves them). docs/159 H2 (the within-job memo) or H4 (native answers) removes the retake.
+4. **IC body outside the planner** (~1.1-1.6 ms per job). It stays held; only a clone answer for the whole IC (not planned) removes it.
+5. **Acquires that are not own-only** (4-6 ms of copy held after an R change). Rare in these runs. Fix: warm W' and A* at the cut, so the next acquire is own-only.
+
+#### 24.11.5 Confidence (d)
+
+- **Lock timeline: high.** From source; every site above was read.
+- **Held split per job: medium.** Counter means from one short run per world; the lent share of the copy is inferred from sums, not counted per job.
+- **Sim-wait gain: low.** One run, too few taken jobs to stand out of the noise, no moved-wait data.
+
+Next run to settle it: the same repro with VerifyEvery off and `[MovedWaits] Enabled=1` (0.36.49 or later) against `--ab routesnapplan 0` in one load. Read `haUs[0]`, the `ntKey` list and `p5bHeldOut`. Ledger docs/51 §336.

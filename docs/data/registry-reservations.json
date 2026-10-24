@@ -219,6 +219,16 @@
       "what": "G1 dump nolot",
       "at": "2026-10-24T21:23:53.316Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-336",
+      "kind": "ledger",
+      "from": 336,
+      "to": 336,
+      "by": "sims-3-modernization",
+      "what": "P6 lock hold",
+      "at": "2026-10-24T21:40:16.943Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
