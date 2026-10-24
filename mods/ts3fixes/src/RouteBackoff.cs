@@ -139,6 +139,7 @@ namespace Ts3Fixes
             RoutePlanResult PlanAsync(Sims3.Gameplay.Actors.Sim sim)
             {
                 bool started = AsyncEligible(sim, "asyncroute") ? GetOption(kAsyncStart)
+                    : OwnerTaskStart() ? true
                     : ForeignEligible() && GetOption2((Sims3.SimIFace.Route.RouteOption2)kArStart);
                 if (!started)
                 {
@@ -162,6 +163,41 @@ namespace Ts3Fixes
                     && GameStates.IsLiveState && !GameStates.IsTravelling && !GameStates.IsWorldShuttingDown
                     && Simulator.CheckYieldingContext(false);
             }
+
+            // docs/163 §7: foreign plans whose task is the only one that drives the follower, so the own START (bit 58) is as safe
+            // as a Sim's own plan with [RouteAsync] FallbackAsync=0 (dropped from v0.1.5). Only that task sleeps; the follower
+            // does not move meanwhile. Switch "drivertaskasync" (default off): a traffic car's route planned in its own
+            // CarNpcWithNoDriver+LiteDriver task (the task's only plan is its car's, IL of LiteDriver.Simulate), and a vehicle's
+            // route planned in the task of the Sim riding it (Boat.RouteBoatNearHouseboat from GetOutOfBoat.Run; Sim.Parent ==
+            // vehicle inferred). Switch "stuckcheckown" (default off, needs stuckcheckasync): the stuck check's throwaway routes
+            // planned in our drain task (never followed; a Sim that moves meanwhile is not stuck anyway). ts3native still
+            // refuses NoYield / Active / M1 / QueueFull as for any own START. Counters: [251] car STARTs sent, [252] ridden
+            // vehicle STARTs sent, [253] stuck check STARTs sent, [254] of those started by ts3native.
+            bool OwnerTaskStart()
+            {
+                int slot = OwnerTaskSlot();
+                if (slot < 0 || !ForeignEligible()) return false;
+                int[] c = PatchCounters();
+                c[slot]++;
+                if (!GetOption(kAsyncStart)) return false;
+                c[254]++;
+                return true;
+            }
+
+            int OwnerTaskSlot()
+            {
+                if (ShortcutOn("stuckcheckown") && sStuckTask.IsValid && Simulator.CurrentTask == sStuckTask) return 253;
+                if (!ShortcutOn("drivertaskasync")) return -1;
+                IScriptProxy proxy = Follower;
+                Sims3.Gameplay.Objects.Vehicles.Vehicle v = proxy != null ? proxy.Target as Sims3.Gameplay.Objects.Vehicles.Vehicle : null;
+                if (v == null) return -1;
+                IScriptProxy task = Simulator.GetProxy(Simulator.CurrentTask);
+                object owner = task != null ? task.Target : null;
+                if (owner != null && owner.GetType().FullName == kLiteDriver && v is Sims3.Gameplay.Objects.Vehicles.CarNpcWithNoDriver) return 251;
+                Sims3.Gameplay.Actors.Sim rider = owner as Sims3.Gameplay.Actors.Sim;
+                return rider != null && rider.Parent == v ? 252 : -1;
+            }
+            const string kLiteDriver = "Sims3.Gameplay.Objects.Vehicles.CarNpcWithNoDriver+LiteDriver"; // private nested task class
 
             // any running script task that may yield here; ts3native still refuses a nested native->managed call (NoYield) and a
             // route being followed (Active)
