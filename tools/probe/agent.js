@@ -1491,6 +1491,10 @@ rpc.exports = {
         ...n('sdSkip', 5), ...n('sdFail', 2));
       // v108 (docs/67 §13 crash K): [RouteGate] gate site 16 IC_World_FindPlacesOnShoreline 0x78C440 at +0x45C4
       if (c.readS32() >= 108) f.push('rgUnlocked_findPlacesOnShoreline', 'rgJob_findPlacesOnShoreline');
+      // v109 (docs/183): [RouteAsync] JobYield at +0x45CC; sim job waits by site (swN_<i> etc.: 0 runplan, 1 rtwait, 2 disc,
+      // 3 collect, 4 drop, 5 other)
+      if (c.readS32() >= 109) f.push('jyMode', 'jyAsks', 'jyBusy', ...n('swN', 6), ...n('swUs', 6), 'swMaxUs', ...n('swYieldable', 6),
+          'swLines');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

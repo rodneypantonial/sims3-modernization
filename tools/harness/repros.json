@@ -13616,6 +13616,35 @@
     ]
   },
   {
+    "id": "route-ownjob-yield-loop",
+    "bug": "docs/183 (PLAN.md after-release item 4): SV soak cand-1721 had seven own-START route jobs of 816-2,281 ms (worker, no path) one-to-one with its >= 1 s freezes; the sim thread blocks for the rest of a running job whenever a plan or IC on it needs the job done (sync fallback plans: QueueFull / M1Pending / Foreign / NoStart, gate sites, collect / CANCEL)",
+    "fix": "native [RouteAsync] JobYield (jobyield, JOBBUSY answers) + ts3fixes jobyield (StepAside before the sync plan) per loop; the sim job waits by site (sw*) count in both arms",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. 30 spawned Sims plus the household get the game's Go Here (own task, own START) to an unroutable spot of the home lot (crowd_unreachable lot home, found once): every job floods the reachable SV world and fails (the cand-1721 no-path shape), 8 job slots fill (FallbackAsync=0) and the rest plan sync as QueueFull right behind a running long job: the waits JobYield moves into a sleeping task. Then everyone home. 4 loops ABBA, count = no-path Go Here plans sent, stop at 50 per arm. If crowd_unreachable finds no spot on the SV home lot, pick a lot with a closed room (lot x,z) and record it here.",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 15 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "expect": "no crash; crowd_unreachable sent 30+ each loop; ownJobLong grows every loop; on arms: jyBusy and jobyield_steps grow, swUs[runplan] and the 'sim waited N ms for a job at runplan' lines drop vs off arms, jobyield_capped 0; 'route jobs: sim waited' lines name the sites left (rtwait / collect / drop / other) in both arms; Sims show the route-fail reaction and walk home",
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "setup": true, "args": {"jobyield": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "patches", "setup": true, "args": {"jobyield": "$on"}, "waitS": 1 },
+        { "cmd": "crowd_unreachable", "setup": false, "args": {"lot": "home", "household": true}, "waitS": 18, "note": "fire: 30+ own-START no-path Go Here plans", "waitUntil": {"quiet": 4000}, "minS": 6, "maxS": 18, "count": {"result": "sent"} },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 12 }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 50 },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": {"jobyield": false} },
+      { "cmd": "native_set", "args": {"jobyield": 0} }
+    ]
+  },
+  {
     "id": "route-sv-seacheck-freeze",
     "bug": "docs/163 §1-§4: the SV big-crowd 7,361 + 7,350 ms failed sim-thread Route_Plans (NoStart, ThreadedObjects, 0.3 s apart, 30-45 s after a crowd wave with the clock crossing 3 AM). Inferred caller: the game's stuck check on a crowd Sim standing on a lot with sea in its area: its random points include WorldSea, each one floods the reachable world and fails, back to back",
     "fix": "native SyncCapMs (synccapus), FbJobCapMs (fbjobcapus), PlanDeadlineMs (plandeadline, docs/164 §7) and FailMemo (failmemo) per loop, ts3fixes stuckchecknear + failrepeat; stuckcheckasync from the job",
