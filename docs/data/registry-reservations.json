@@ -1,0 +1,26 @@
+{
+  "note": "written by tools/registry.ts; see docs/registry.md",
+  "reservations": [
+    {
+      "id": "native-v113",
+      "kind": "native",
+      "version": 113,
+      "from": 18236,
+      "to": 18287,
+      "by": "agent-abb285388a0192ba4",
+      "what": "docs/89 §14 [Discourage] DeferPrivateFp (pf*): RemovePrivateFootprint 0x82A0C0 deferral from IC site 0x75465E",
+      "at": "2026-10-24T10:00:35.182Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-abb285388a0192ba4"
+    },
+    {
+      "id": "fixes-290",
+      "kind": "fixes",
+      "from": 290,
+      "to": 292,
+      "by": "overwatchstucknotice",
+      "what": "overwatchstucknotice: Overwatch stuck notices held, summaries shown, Sims named",
+      "at": "2026-10-24T11:11:41.583Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab0856511fbd1c793"
+    }
+  ]
+}
