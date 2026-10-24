@@ -23017,25 +23017,201 @@
     "note": "UNVERIFIED (static only, 2026-10-24): never run. Forced loop: per firing 30 spawned Sims + the household Go Here to the farthest community lot (30+ async route jobs); early arrivals stand and run their idle logic (IsOkToIdleAtCurrentLocation per idle tick [inferred count]) while the late Sims' jobs still run; then everyone home (fixed). Off arms: waits keyed 0x62FB74; on arms: ikTaken rises and the key drops, part of the wait moves to the IC's own obstacle query 0x82EDB0 (key 0x755990, counted by ikOnward) or the next taker (docs/152 §1 conservation).",
     "expect": "no crash; on arms: ikTaken and ikHits rise, ikShadowMismatch 0, ikFb_3 (tripwire) and ikFb_5 (redo) small; key 0x62FB74 near 0 in the on windows; read key 0x755990 by arm",
     "steps": [
-      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
-      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
-      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
-      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
     ],
     "loop": {
       "steps": [
-        { "cmd": "native_set", "setup": true, "args": {"idlecheckro": "$on"}, "waitS": 1, "note": "arm" },
-        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 2, "note": "start: 30+ Go Here plans (async jobs)" },
-        { "cmd": "set_speed", "setup": false, "args": {"speed": "ultra"}, "waitS": 30, "waitUntil": {"quiet": 4000}, "minS": 15, "maxS": 45, "note": "fire: arrivals idle while the late jobs run" },
-        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 40, "note": "home (fixed)" }
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "idlecheckro": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: 30+ Go Here plans (async jobs)"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": false,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 30,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 15,
+          "maxS": 45,
+          "note": "fire: arrivals idle while the late jobs run"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "home (fixed)"
+        }
       ],
-      "arms": ["off", "on", "on", "off"],
-      "until": { "perArm": 4 },
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
       "maxMinutes": 30
     },
     "cleanup": [
-      { "cmd": "native_set", "args": {"idlecheckro": 0} },
-      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+      {
+        "cmd": "native_set",
+        "args": {
+          "idlecheckro": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
+    "id": "route-caronly-deadline-loop",
+    "bug": "docs/164 §7: multi-second failing sim-thread SYNC plans from a task that is not the route Sim (class b): the forced car-only plan to the farthest lot fails after 1.8-4.1 s in every BP rare-route-bits run (NoStart/Foreign IC Plan; docs/142 §0, docs/163 §2), and the agent's replan of that route about as long (4,443 ms failed Route_Replan, non-IC, in the BP route-bits hitch record)",
+    "fix": "native [RouteAsync] PlanDeadlineMs (plandeadline) + FailMemo (failmemo) (docs/164 §7 D1-D5, ledger §270), flipped together per firing; the job ini needs PlanDeadlineMs > 0 and FailMemo=1 so the stubs exist",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Built because route-sv-seacheck-freeze cannot build its scene and the stuck-check / no-path loops never logged a sync plan >= 300 ms (max 189 ms over 14 runs: their plans start in a tiny stranded area, or are own-task async jobs). Per firing: a plain plan to the farthest lot (control: same plan result on both arms, else the deadline cut a plan the game would have found = behaviour change), the car-only plan (fails on both arms; off ~2-4 s, on cut at the deadline), then 3 foreign ReplanFromPosition plans of that car-only @route in a one-shot task (non-IC sessions with A10 off). The setup row read (route_replan result) gives plan type and ms per replan per arm. Harness-agent plans (agent task = class b), not player play: a stress repro for the cut, labelled as such. FailMemo serves only a repeat of the same failed Plan IC within 500 ms; this repro does not make one, so fmCalls / fmFails rise and fmServed may stay 0.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: 'route deadline: sync plan N ms failed' lines, pdSessions and pdHit rise, the car-only plan and replans end near the deadline (plus at most one running cell A*); control plan result identical on both arms (a differing 'plan' or a route_replan row that succeeds only off = behaviour change); off arms: the 2-4 s plans as in rare-route-bits",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "plandeadline": "$on",
+            "failmemo": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 3,
+          "note": "fire: control plan to the farthest lot (result must match across arms)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "options": [
+              "EnablePlanningAsCar",
+              "DisablePlanningAsPedestrian",
+              "BeginAsCar",
+              "EndAsCar"
+            ]
+          },
+          "waitS": 3,
+          "note": "fire: car-only plan, fails after seconds (kept as @route)"
+        },
+        {
+          "cmd": "route_replan",
+          "setup": false,
+          "args": {
+            "count": 3
+          },
+          "waitS": 12,
+          "note": "fire: 3 foreign ReplanFromPosition plans of the car-only @route",
+          "waitUntil": {
+            "quiet": 2000
+          },
+          "minS": 2,
+          "maxS": 20
+        },
+        {
+          "cmd": "route_replan",
+          "setup": true,
+          "args": {
+            "result": true
+          },
+          "waitS": 5,
+          "note": "rows: plan, paths, ms, sig per arm; gap before the next firing"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 6
+      },
+      "maxMinutes": 20
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "plandeadline": 0,
+          "failmemo": 0
+        }
+      }
     ]
   }
 ]
