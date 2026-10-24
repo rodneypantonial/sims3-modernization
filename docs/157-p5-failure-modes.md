@@ -178,3 +178,41 @@ Each AUDIT record now carries the ring position it was pushed at (`g_rpHead` at 
 - What the run decides (I-157-12): a hit whose eip is `0x62627B` (after `0x626270`'s store) or any eip outside W1/W2 and the recorded writers, on a lot that then mismatches, names the unrecorded writer and its caller (stack). `wrZ_2` / `wrP30_2` > 0 together with `wrZ_1` / `wrP30_1` > 0 says the setters run on footprints of that lot while jobs run. No hit and no mismatch on the lot = the drift did not happen that run (inconclusive, not refuted). Limits: a freed and reused child block gives false hits (check value and stack); 4 slots; the lot's Qs are known only after the first mirror pass.
 - Selftest `TestWatchpointLot` (watchpt-test.h): fake lot Q / child / parent; not armed before the worker exists, for other lots or classes, or past `Arms`; the armed child's write is caught; both stubs run through copies of the game bodies (value still written) and count all / job / lot.
 - Queue `tools/harness/queues/p5-drift-check.json` (prepared, not run): one IP correctness job on the 0341 redirect-verify config with `ReplayAuditEvery=1`, `Lot=0x08F3005353628460`, `Arms=4`, `Writers=1`, asi `game-copy/ts3native.asi.p5drift`.
+
+## 9. First drift-check run: the child z hits are construction, not drift (2026-10-24; live log + static, no new run)
+
+Run: `p5-drift-check-2026-10-24-ip-p5-drift-watch` (ts3native 0.36.39, IP, 15:28 PHT, `Lot=0x08F3005353628460`, `Arms=4`, `Writers=1`, `ReplayAuditEvery=1`), read from the live `ts3native.log` while the job ran. Disassembly: capstone on the Steam `TS3W.exe` copy.
+
+### 9.1 What the log shows [measured]
+
+- Four children armed at their W1 insert on the lot: DR0 `0x9C8B6960` and DR1 `0x992D8048` (id `0xFFFFFFFF00000000`, `+0x10` = `0x3DFBE76D` = 0.123), DR2 `0x992D7F08` and DR3 `0x992D85E8` (id `0x0000078000000000`, the IP class of the §7.2 only-live entries, `+0x10` = 5.0 / 7.0).
+- **DR1, DR2 and DR3 had no hit in the whole log.** DR0 logged its 32 hits (`LogHits=32`), all in pairs: eip `0x80750D`, then eip `0x62627B` with `0x807557` as the first frame. **Every hit wrote the value the child already had (`0x3DFBE76D`).**
+- The lot mismatched 6 times with the same deficit as the 2026-10-23 runs: live 16977 / clone 16470 (cuts 39, 98), then 16985 / 16478 (cuts 158, 277, 336). Map node counts were equal each time. At cut 277 the window was `last equal ring 5631, 1302 records`; at cut 336 it was 3029 records. So the lot was equal after a forced rebase and drifted again by the same 507 entries inside the window.
+- Each diff ran after the audit (`audit at ring 1244, now 1261`) and found the clone equal (`only live 0`). The forced rebase had already run, as I-157-11 says.
+
+### 9.2 The call chain [verified, disassembly]
+
+- The logged stacks come from `CrStack`, a return-address scan, so they can hold stale slots. `0x83235A` is the return of `call 0x4E3F90` at `0x832355`: operator new for a 0x44-byte footprint inside `RoutingWorld_UpdateObjectFootprintCore 0x8321F0`, which is a stale slot. The real frame is `0x83237B`, the return of `call 0x80C780` at `0x832376`: the constructor of that new footprint.
+- `0x80C780` calls `0x80EED0` (the footprint base constructor, return `0x80C794`). When the new footprint has `+0x34` bit `0x2000000` set, `0x80EED0` calls `0x807400` at `0x80EF50` (return `0x80EF55`).
+- `0x807400` makes the child. If no list child matches, it pops a 0x28-byte block from the freelist `[0x1165B80]` (pool `0x7CCEA0`), sets the vtables `0xFEBF90` / `0xFEBF6C`, and stores the default z from `[0x10204BC]` at `0x807508` (trap eip `0x80750D`). It then calls slot `+0x48` at `0x807555` (`0x626270` for this class, trap eip `0x62627B`) with the constructor's z from `[0x1020A50]`. Both constants are `0x3DFBE76D` (0.123).
+- Hits 11, 12, 19 and 20 have `0x831FF2` instead of `0x80C794`. That is the same base constructor called at `0x831FED` for a new 0x48-byte footprint of class `0xFEBBC0`, in the function before `0x8321F0` (the `0x831BA0` leaf; bounds inferred).
+- W6d `0x80EC30` is not on this chain. `0x80EF55` is inside the constructor `0x80EED0`, not inside `0x80EC30`.
+
+### 9.3 Answers
+
+1. **Where the recorder takes its record [verified, code].** The hooks on `0x8321F0` (`SL_FPCORE`) and `0x80EC30` (`SL_W6`) are entry stubs that only count and mark the lot dirty. `RpPreBody` takes no record for either leaf (the `default` case of its switch), and W6 hits with no source are counted as cache fills. The only footprint records are INS at the W1 `0x665C50` entry and REM at the W2 `0x666750` entry. The z writes run inside the constructor called at `0x832376`, so they come before the new footprint's W1, not after our record. The W1 that inserts the new footprint comes later in `0x8321F0`. That last point is inferred: it rests on §7.3 (child `+0x10` written before the first insert) and on the armed child's `+0x10` at its insert equalling the constructor constant.
+2. **What the record captures [verified, code].** `RpFpCopy` deep-copies the footprint, children included, on the writing thread at the W1 entry. The INS record carries that copy, and the consumer inserts a copy (`RpFpUse`). It never re-reads live z at replay.
+3. **`0x80750D` is not a second writer [verified].** It is the first of two stores in one `0x807400` call on a new child: the inline default at `0x807508`, then the slot `+0x48` setter. Both stores write the same value.
+4. **Neither ordering nor a missing writer, for z.** The watched address is a pool block. DR0's child was freed, and `0x8321F0` / `0x831BA0` rebuilt footprints whose new children reused that block. Every hit is a new object being constructed, before its own insert, with an unchanged value. The children that stayed alive (DR1-DR3, two of them in the drifting IP class) were never written while the lot drifted. **I-157-12 is refuted for `0x626270` on this lot.** That is measured on 3 live children; the lot's other children are not watched, so for them it is inferred. The `0x620D80` (parent `+0x30`) side is still open: the `wrP30` counters are not in the log yet.
+
+### 9.4 What the drift is then [inferred, strong]
+
+The deficit has the same size after every rebase, it is live > clone on Q 1 only, the map node counts are equal, and the diff says `14 / 20 / 26 removes covered so far`. That fits I-157-6: the lot holds a fixed set of the game's leftover leaves. A rebase copies them into the clone, and the next replayed remove on that object, with the 0.36.2 cover, erases them in the clone but not in live. A z writer would instead make the deficit grow or move between windows.
+
+The objects `0x8321F0` rebuilds on this lot (DR0's block was reused at least 16 times; the log lines have no timestamps) are the likely REMs that run the cover. That is inferred: the hit times and the REM records are not correlated in the log.
+
+### 9.5 Smallest next step (not built)
+
+- No recorder change for z. A record on `0x626270` would fire on every footprint construction, and the INS copy already has the value. Moving the emit or re-reading z at replay would change nothing.
+- Watch tool: count, do not log, hits with eip `0x80750D`, or with eip `0x62627B` and first frame `0x807557` (constructor pairs). Also log the child's id `+0x14` / `+0x18` on every hit, so a reused block can be told apart from the armed child. Risk: none, log only.
+- Drift proof (I-157-11): when an audit mismatches and a diff is pending, hold the lot's forced rebase until the diff has run on the next consumer hold. The diff then sees the drifted clone, and its owner line (I-157-10) can name the leftover FMEs. Risk: one more cut (~0.3 s) of a clone short by the leftovers. §7.3 already judges that clone right for the search. If the deficit has some other cause, P5's acting modes would answer from a wrong lot for one cut.
