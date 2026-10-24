@@ -1523,6 +1523,9 @@ rpc.exports = {
       // 5 job ended, 6 footprints found (the game's call)
       if (c.readS32() >= 118) f.push('gvReady', 'gvMode', 'gvShadow', 'gvCalls', 'gvTaken', 'gvNoLot', 'gvUs', 'gvMaxUs', ...n('gvFb', 7),
         'gvShadowRuns', 'gvShadowMismatch', 'gvShadowEmpty');
+      // v119 (docs/178 §8): [IdleCheckRO]; ikFb_<i>: 0 state, 1 QL busy, 2 table shape, 3 tripwire, 4 job end, 5 redo at 0x625140
+      if (c.readS32() >= 119) f.push('ikReady', 'ikMode', 'ikShadow', 'ikCalls', 'ikTaken', 'ikHits', 'ikPass', 'ikOnward', 'ikUs',
+          'ikMaxUs', ...n('ikFb', 6), 'ikShadowRuns', 'ikShadowMismatch');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

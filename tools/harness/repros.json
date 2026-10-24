@@ -23008,5 +23008,34 @@
       }
     ],
     "expect": "no crash; count of `Swarm draw on stale lists` and `DRAW BAD` lines in ts3native.log"
+  },
+  {
+    "id": "ip-idlecheck-crowd-loop",
+    "bug": "gate-12 GetIfPresent waits (key 0x62FB74, up to 338 ms per freeze in the IP locktaker verify, 1300-2900 waits / 19-31 s per soak or locktaker run): IC_RouteManager_IsOkToIdleAtCurrentLocation 0x7556B0 (script Sim.RunIdleLogic) asks LotTable_GetIfPresent 0x62FB60 at 0x7558D7, whose gate-12 entry waits for the running async route job (docs/178 §8; P1b second frame 0x7558DC = 97% of the key)",
+    "fix": "[IdleCheckRO] (native_set idlecheckro arms), docs/178 §8",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Forced loop: per firing 30 spawned Sims + the household Go Here to the farthest community lot (30+ async route jobs); early arrivals stand and run their idle logic (IsOkToIdleAtCurrentLocation per idle tick [inferred count]) while the late Sims' jobs still run; then everyone home (fixed). Off arms: waits keyed 0x62FB74; on arms: ikTaken rises and the key drops, part of the wait moves to the IC's own obstacle query 0x82EDB0 (key 0x755990, counted by ikOnward) or the next taker (docs/152 §1 conservation).",
+    "expect": "no crash; on arms: ikTaken and ikHits rise, ikShadowMismatch 0, ikFb_3 (tripwire) and ikFb_5 (redo) small; key 0x62FB74 near 0 in the on windows; read key 0x755990 by arm",
+    "steps": [
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "spawn_sims", "args": {"count": 10}, "waitS": 20 },
+      { "cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "native_set", "setup": true, "args": {"idlecheckro": "$on"}, "waitS": 1, "note": "arm" },
+        { "cmd": "crowd_go", "setup": false, "args": {"to": "far", "household": true}, "waitS": 2, "note": "start: 30+ Go Here plans (async jobs)" },
+        { "cmd": "set_speed", "setup": false, "args": {"speed": "ultra"}, "waitS": 30, "waitUntil": {"quiet": 4000}, "minS": 15, "maxS": 45, "note": "fire: arrivals idle while the late jobs run" },
+        { "cmd": "crowd_go", "setup": true, "args": {"target": "home", "household": true}, "waitS": 40, "note": "home (fixed)" }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 4 },
+      "maxMinutes": 30
+    },
+    "cleanup": [
+      { "cmd": "native_set", "args": {"idlecheckro": 0} },
+      { "cmd": "remove_sims", "args": {}, "waitS": 20 }
+    ]
   }
 ]
