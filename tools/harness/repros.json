@@ -22773,5 +22773,40 @@
         }
       }
     ]
+  },
+  {
+    "id": "pan-swarm-baseline",
+    "bug": "Apex issue #37 / docs/186 §9: Swarm draws on stale lists after an effect remove; with Apex SceneNodeBudget they crash at 0x71D56E. Baseline: how often the unmodded game (no Apex) draws on stale lists in the same camera pan.",
+    "fix": "measurement only: ts3native [CrashForensics] EffectLog=1 counts `Swarm draw on stale lists` lines; compare with the Apex runs (probe-out/apex/*)",
+    "save": "ApexTest-Town",
+    "note": "Same steps as the Apex runner job file-list-cache (short): speed fast, camera pan over 8 lots, 7 passes of 40 s, then wait. Correctness/measurement, not a fix A/B.",
+    "switches": [],
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "seconds": 40,
+          "passes": 7
+        },
+        "waitS": 285,
+        "note": "same path as Apex runner camera_pan lots 8, seconds 40, passes 7"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      }
+    ],
+    "expect": "no crash; count of `Swarm draw on stale lists` and `DRAW BAD` lines in ts3native.log"
   }
 ]
