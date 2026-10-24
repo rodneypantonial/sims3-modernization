@@ -149,6 +149,12 @@ static void P5OnStart(AsyncJob* j) {
     const int ki = j->kind == 3;
     InterlockedIncrement(&k.p6Armed[ki]);
     if (j->p6Borrow) InterlockedIncrement(&k.p6Borrowed[ki]);
+    if (!ki) {  // P6 phase split (§24.7): the START and its cut, for the worker's per-job record
+        LARGE_INTEGER q;
+        QueryPerformanceCounter(&q);
+        j->p6T0 = q.QuadPart;
+        j->p6CutQpc = j->p4Ver ? g_pcCutQpc : 0;
+    }
     InterlockedIncrement(&k.m2Armed);
     InterlockedIncrement(&k.snShadowArmed);
 }
@@ -157,7 +163,19 @@ static void P5OnStart(AsyncJob* j) {
 // to the job's cut only under +0x918 (RpDrainBody), so once the job holds it PcAcquire can only wait out kPcWaitMs with the
 // lock the sim waits for held, then refuse (mat/timeout) and plan with the game. Wait for the consumer here instead, holding
 // nothing, bounded the same way; idle too (caught up, it runs RpGc holding g_rpUse, which the acquire needs)
+static LONGLONG g_p6Pick;   // worker: QPC at this job's pickup (P6 phase split)
+static DWORD g_p6PickSeq;   // ... and the job it belongs to
+static LONG g_p6PreUs;      // ... and P5PreLock's wait
+static void P5PreLockBody(const AsyncJob* j);
 static void P5PreLock(const AsyncJob* j) {
+    if (!j->p6T0) { P5PreLockBody(j); return; }
+    LARGE_INTEGER q;
+    QueryPerformanceCounter(&q);
+    g_p6Pick = q.QuadPart, g_p6PickSeq = j->seq;
+    P5PreLockBody(j);
+    g_p6PreUs = UsSince(q);
+}
+static void P5PreLockBody(const AsyncJob* j) {
     if (j->p4 < 2 || !j->p4Ver || !g_rpThreaded || g_p4Clone != &kPcProvider) return;
     const DWORD ver = j->p4Ver;
     const ULONGLONG until = GetTickCount64() + kPcWaitMs;
@@ -228,6 +246,8 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
             Log("FaultInject: Mode=2 plan %lu (armed plan %ld) injects 0x%lX", c.seq, g_fiN, g_fiPlan);
         }
 #endif
+    if (t_p6.act && t_p6.cutQpc) t_p6.cutAgeUs = (LONG)((tPlan.QuadPart - t_p6.cutQpc) * 1000000 / g_qpf.QuadPart);
+    bool p6Stale = false;  // P6 split: refused for a recorded write since the cut (P5c)
     int why = c.abort;  // the capture's
     if (why < 0 && (!g_p5On || !(k.snP4Ready & 1))) why = P4_AB_OTHER;
     if (why < 0 && outList[0] != (int)(uintptr_t)outList) {  // the clone's nodes go into an empty list only
@@ -237,7 +257,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     if (why < 0 && (k.rtClosing || k.rtBusy)) why = P4_AB_EPOCH;
     if (why < 0 && P4Cold()) why = P4_AB_COLD;
     // 0.35.26 (docs/94 §22.30): an answer P5c refuses anyway (a routing write since the START cut) skips the acquire and the run
-    if (why < 0 && P5cStaleEarly(c.seq, verify)) why = P4_AB_EPOCH, g_p5EarlyStale++;
+    if (why < 0 && P5cStaleEarly(c.seq, verify)) why = P4_AB_EPOCH, g_p5EarlyStale++, p6Stale = true;
     if (why < 0 && g_p5StormUntil) {
         if (GetTickCount64() < g_p5StormUntil) why = P4_AB_OTHER, InterlockedIncrement(&k.p5StormSkips);
         else g_p5StormUntil = 0;
@@ -255,7 +275,12 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
         const int r = P4CloneAcquire(c.ver, &cl);
-        InterlockedExchangeAdd(&k.snMatUs, UsSince(t0));
+        const LONG acqUs = UsSince(t0);
+        InterlockedExchangeAdd(&k.snMatUs, acqUs);
+        if (t_p6.act) {  // the acquire = waits for the consumer / g_rpUse + the copy
+            const LONG cp = g_p4Clone == &kPcProvider ? g_pcLastCopyUs : 0;
+            t_p6.copyUs += cp, t_p6.rpWaitUs += acqUs - cp;
+        }
         if (r >= 0) why = r; else have = true;
     } else if (c.ver) {
         P4CloneDrop(c.ver);  // refused before the acquire: the consumer's hold moves on now, not at kPcPendMs (as P4's shadow)
@@ -273,6 +298,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
         t_p4Read = read0;
         if (c.abort >= 0) why = c.abort;
         InterlockedExchangeAdd(&k.m2JobUs, c.jobUs);
+        if (t_p6.act) t_p6.cloneUs += c.jobUs;
         const LONG n = c.nAsk;
         InterlockedIncrement(&k.m2DoorHist[n == 0 ? 0 : n <= 2 ? 1 : n <= 5 ? 2 : n <= 10 ? 3 : 4]);
         const LONG recs = g_p4Clone == &kPcProvider ? (LONG)(g_rpHead - c.ver) : 0;  // replay records written since the cut
@@ -285,7 +311,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     // P5c: the lock was free; a routing write after the cut refuses the answer. A verify job (VerifyLend) is compared instead:
     // the game's plan below sees the write, the record classifies it as time skew (M5) through c.stale
     const bool stale5c = P5cStale(c.seq);
-    if (why < 0 && stale5c && !verify) why = P4_AB_EPOCH;
+    if (why < 0 && stale5c && !verify) why = P4_AB_EPOCH, p6Stale = true;
     if (why < 0 && !g_p4Copy.valid) why = P4_AB_CAPTURE;
     if ((why == P4_AB_MANAGED || why == P4_AB_EVENT) && InterlockedIncrement(&k.m2Trips) >= kP5Trips) P5Off(P5_OFF_TRIPS, 0);
     if (why == P4_AB_FAULT) P5Off(P5_OFF_FAULT, 0);
@@ -298,6 +324,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
         r = g_p4Copy.ok;
         InterlockedIncrement(&k.m2Taken);
         InterlockedIncrement(&k.p6Taken[ki]);
+        if (t_p6.act) t_p6.out = 0;
     } else {
         // a lazy stop already released the list; a faulted run's list is left alone (half-built, the copy is discarded)
         if (ran && why != P4_AB_FAULT && !P4FreeList(head)) Log("P5: private path list of plan %lu not released", c.seq);
@@ -308,6 +335,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
         r = PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
         c.gameUs = UsSince(t0);
         InterlockedExchangeAdd(&k.p6GameUs[ki], c.gameUs);
+        if (t_p6.act) t_p6.gameUs += c.gameUs, t_p6.out = p6Stale ? 1 : 3;
         if (verify) {
             // 0.36.23 (docs/94 §22.32): the live plan ran after the clone run, so its skew window ends here, not at nr1: the
             // non-routing writes up to its end (with its own reader bits), and every recorded write since the START cut (the
@@ -325,6 +353,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
             if (cls == 2 || cls == 3) {
                 InterlockedIncrement(&k.m2VerBad);
                 if (c.borrow) InterlockedIncrement(&k.p6BorrowVerBad);
+                if (t_p6.act) t_p6.out = 2;
                 if (InterlockedIncrement(&g_p5VerLog) <= 20)
                     Log("P5 verify: plan %lu M%d (the clone answer would have been taken; the game's was kept)", c.seq, cls);
             }
@@ -344,6 +373,67 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     return r;
 }
 
+// --- P6 phase split (docs/94 §24.7; count / log only): one armed Route.Plan job on the worker, from P4LiveBegin to P4LiveEnd.
+// queue = START to pickup (P5PreLock entry), start = pickup to the IC call less P5PreLock's wait (H2 hold, +0x918, back-offs),
+// rpWait = P5PreLock + the acquire's waits, copy, clone run, the game's plan in P5Plan, other = the rest of the job
+static LONG g_p6LogUs = 20000;  // [RouteSnap] P6LogMs (default 20; 0 = off), in us
+static const int kP6LazyPhase = 8;  // RJP_LOTGRAPH (routephases.cpp asserts it): LotGraph_Build, the lazy lot graph build
+static LONGLONG P6Now() { LARGE_INTEGER q; QueryPerformanceCounter(&q); return q.QuadPart; }
+static LONG P6Us(LONGLONG d) { return (LONG)(d * 1000000 / g_qpf.QuadPart); }
+static void P6JobBegin(const AsyncJob* j) {
+    t_p6.act = false;
+    if (!j->p6T0 || j->p4 < 2) return;
+    const Ts3nCounters& k = ts3native_counters;
+    const LONGLONG now = P6Now();
+    const bool picked = g_p6PickSeq == j->seq && g_p6Pick >= j->p6T0 && g_p6Pick <= now;  // else (tests): all queue
+    const LONGLONG pick = picked ? g_p6Pick : now;
+    const LONG pre = picked ? g_p6PreUs : 0;
+    t_p6 = P6Job();
+    t_p6.t0 = j->p6T0, t_p6.cutQpc = j->p6CutQpc;
+    t_p6.queueUs = P6Us(pick - j->p6T0);
+    t_p6.rpWaitUs = pre;
+    t_p6.startUs = P6Us(now - pick) - pre;
+    t_p6.out = 3;  // until P5Plan says otherwise (an IC that never reached Route_PlanLocked stays "other fallback")
+    t_p6.lazyN0 = k.rjpN[0][kP6LazyPhase], t_p6.lazyUs0 = k.rjpUs[0][kP6LazyPhase];
+    t_p6.act = true;
+}
+static void P6JobEnd() {
+    if (!t_p6.act) return;
+    t_p6.act = false;
+    Ts3nCounters& k = ts3native_counters;
+    const P6Job& p = t_p6;
+    const LONG tot = P6Us(P6Now() - p.t0);
+    const LONG other = tot - p.queueUs - p.startUs - p.rpWaitUs - p.copyUs - p.cloneUs - p.gameUs;
+    const LONG lazyN = k.rjpN[0][kP6LazyPhase] - p.lazyN0, lazyUs = k.rjpUs[0][kP6LazyPhase] - p.lazyUs0;
+    const int s = p.out ? 1 : 0;
+    InterlockedIncrement(&k.p6jN[s]);
+    InterlockedExchangeAdd(&k.p6jTotUs[s], tot);
+    InterlockedExchangeAdd(&k.p6jQueueUs[s], p.queueUs);
+    InterlockedExchangeAdd(&k.p6jStartUs[s], p.startUs);
+    InterlockedExchangeAdd(&k.p6jRpWaitUs[s], p.rpWaitUs);
+    InterlockedExchangeAdd(&k.p6jCutAgeUs[s], p.cutAgeUs);
+    InterlockedExchangeAdd(&k.p6jCopyUs[s], p.copyUs);
+    InterlockedExchangeAdd(&k.p6jCloneUs[s], p.cloneUs);
+    InterlockedExchangeAdd(&k.p6jGameUs[s], p.gameUs);
+    InterlockedExchangeAdd(&k.p6jOtherUs[s], other);
+    InterlockedExchangeAdd(&k.p6jDoorN[s], p.doorN);
+    InterlockedExchangeAdd(&k.p6jDoorUs[s], p.doorUs);
+    InterlockedExchangeAdd(&k.p6jLazyN[s], lazyN);
+    InterlockedExchangeAdd(&k.p6jLazyUs[s], lazyUs);
+    InterlockedExchangeAdd(&k.p6jPlans[s], p.plans);
+    InterlockedIncrement(&k.p6jOut[p.out & 3]);
+    if (!g_p6LogUs || tot < g_p6LogUs) return;
+    static DWORD minute, lines;  // as JobLongNote: 20 lines a minute
+    const DWORD now = GetTickCount();
+    if (now - minute >= 60000) minute = now, lines = 0;
+    if (lines++ >= 20) return;
+    InterlockedIncrement(&k.p6jLines);
+    static const char* const kOut[4] = {"taken", "stale-refused", "verify M2/M3", "game's plan"};
+    Log("P6 job %ld us (%s): queue %ld, start %ld, rpwait %ld, copy %ld, clone %ld, game %ld, other %ld; cut age %ld; door %ld "
+        "asks %ld us; lazy builds %ld %ld us; plans %ld", tot, kOut[p.out & 3], p.queueUs, p.startUs, p.rpWaitUs, p.copyUs,
+        p.cloneUs, p.gameUs, other, p.cutAgeUs, p.doorN, p.doorUs, lazyN, lazyUs, p.plans);
+}
+
 // [RouteSnap] Mode=2 (from ApplyP4, after P4 installed: the thunks, the door stub and the capture are P4's)
 static void ApplyP5(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
@@ -355,8 +445,9 @@ static void ApplyP5(const wchar_t* ini) {
     // every call (Enabled=1); Enabled=0 / 2 leave door-pair M2s that are the game's, not the clone's
     if (g_p5Verify && GetPrivateProfileIntW(L"OptsInit", L"Enabled", 0, ini) != 1)
         Log("route snapshot P5: [OptsInit] Enabled is not 1: verify M2s at open-ground goals near lots can be I-94-322 (the game's stack)");
-    // P6 (0.36.40, docs/94 §24): TakeKinds bit 1 = own Route.Plan jobs too (bits 2, 4 not built); ShareCuts defaults on with it
+    // P6 (0.36.41, docs/94 §24): TakeKinds bit 1 = own Route.Plan jobs too (bits 2, 4 not built); ShareCuts defaults on with it
     const int tk = GetPrivateProfileIntW(L"RouteSnap", L"TakeKinds", 8, ini);
+    g_p6LogUs = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"P6LogMs", 20, ini), 0, 600000) * 1000;
     g_p5TakeRfp = tk & 8;
     k.p6Plan = tk & 1;
     k.p6Share = GetPrivateProfileIntW(L"RouteSnap", L"ShareCuts", tk & 1, ini) ? 1 : 0;

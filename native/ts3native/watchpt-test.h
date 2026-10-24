@@ -31,10 +31,13 @@ static __declspec(naked) void FakeSetP30() { __asm movss xmm0, dword ptr [esp + 
 typedef void(__fastcall* WrSetFn)(void* self, void* edx, float v);
 static void TestWatchpointLot() {
     static_assert(offsetof(Ts3nCounters, wpArms) == 0x4628 && offsetof(Ts3nCounters, wpHits) == 0x462C && offsetof(Ts3nCounters, wrZ) == 0x4630 &&
-                      offsetof(Ts3nCounters, wrP30) == 0x463C && sizeof(Ts3nCounters) == 4518 * 4,
+                      offsetof(Ts3nCounters, wrP30) == 0x463C && sizeof(Ts3nCounters) == 4559 * 4,
                   "counters v110 layout after v109 (docs/registry.md)");
+    static_assert(offsetof(Ts3nCounters, wpCtor) == 0x4648 && offsetof(Ts3nCounters, wpFollow) == 0x464C && offsetof(Ts3nCounters, rpHold) == 0x4654 &&
+                      sizeof(Ts3nCounters) == 4559 * 4,
+                  "counters v111 layout after v110 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
-    assert(k.version == 111);
+    assert(k.version == 112);
     const DWORD wt0 = g_workerTid, ct0 = g_callerTid;
     WpInstall();
     DWORD child[16] = {kWpChildVt}, child2[16] = {kWpChildVt}, parent[16] = {0xFEBA98}, other[16] = {kWpChildVt};
@@ -68,14 +71,41 @@ static void TestWatchpointLot() {
     assert(*(float*)&parent[12] == 4.0f && k.wrP30[0] == p0[0] + 1 && k.wrP30[1] == p0[1] + 1 && k.wrP30[2] == p0[2] + 1);
     child[4] = 5;  // a plain write is caught too
     assert(k.wpHits == h0 + 2);
-    WpDisarm(slot);
-    child[4] = 6;
+    // docs/157 §10: the child is removed (W2 of its parent's id) with Follow off: still armed (0.36.39 behaviour)
+    DWORD par[16] = {0xFEBA98, 0, 0, 0, 0, 0x1605, 0x08F30000};  // parent id at +0x14 / +0x18
+    child[3] = (DWORD)(uintptr_t)par, child[5] = 0, child[6] = 0x780;
+    WpLotRemove(0x1605, 0x08F30000);
+    assert(g_wp[slot].addr && k.wpFollow[0] == 0);
+    // Follow=1: removed with its parent: disarmed, the slot kept; a different child does not take it; the same parent's
+    // child (a new block: the rebuilt footprint) is re-armed, the old block is not watched any more
+    g_wpFollow = 1;
+    const LONG f0[2] = {k.wpFollow[0], k.wpFollow[1]}, a1 = k.wpArms;
+    WpLotRemove(0x1605, 0x08F30000);
+    assert(!g_wp[slot].addr && k.wpFollow[0] == f0[0] + 1 && g_wpArmed == 1);
+    child[4] = 7;
     assert(k.wpHits == h0 + 2);
+    DWORD child3[16] = {kWpChildVt, 0, 0, (DWORD)(uintptr_t)child2, 0, 0, 0x780}, child4[16] = {kWpChildVt, 0, 0, (DWORD)(uintptr_t)par, 0, 0, 0x780};
+    WpLotInsert(q, (u8*)child3);  // another parent: Arms=1 is used up by the followed slot
+    assert(k.wpArms == a1 && k.wpFollow[1] == f0[1]);
+    WpLotInsert(q, (u8*)child4);
+    int slot4 = -1;
+    for (int i = 0; i < 4; i++) if (g_wp[i].addr == (DWORD)(uintptr_t)&child4[4]) slot4 = i;
+    assert(slot4 >= 0 && g_wp[slot4].obj == (DWORD)(uintptr_t)child4 && k.wpFollow[1] == f0[1] + 1 && k.wpArms == a1);
+    child4[4] = 8;  // the followed child's write is caught
+    assert(k.wpHits == h0 + 3);
+    WpLotRemove(0, 0x780);  // its own id removes it too
+    assert(!g_wp[slot4].addr && k.wpFollow[0] == f0[0] + 2);
+    memset(g_wpFol, 0, sizeof(g_wpFol)), g_wpFollow = 0;
+    // constructor pairs (docs/157 §9.2): eip 0x80750D, or 0x62627B with [esp] = 0x807557; anything else is logged
+    DWORD stk[2] = {0x807557, 0x83237B};
+    assert(WpCtorHit(0x80750D, 0) && WpCtorHit(0x62627B, (DWORD)(uintptr_t)stk) && !WpCtorHit(0x62627B, (DWORD)(uintptr_t)&stk[1]) &&
+           !WpCtorHit(0x62627B, 0) && !WpCtorHit(0x807508, (DWORD)(uintptr_t)stk));
     g_workerTid = wt0, g_callerTid = ct0, g_wpLot = 0, g_wpArmed = 0, g_wpNLotFp = 0, g_wrZTramp = g_wrPTramp = NULL;
     memset(g_wpLotQ, 0, sizeof(g_wpLotQ));
     WpUninstall();
     printf("watchpoint Lot=: child +0x10 armed at its lot insert (not before the route worker, not other lots / classes, Arms cap), "
-           "writer probes count all / job / lot and still write: ok\n");
+           "writer probes count all / job / lot and still write; Follow disarms at the child's remove and re-arms the same parent's "
+           "child; constructor pairs classified: ok\n");
 }
 
 static void TestWatchpoint() {

@@ -41,7 +41,7 @@ export const FEATURES: Record<string, Feature> = {
     'RouteSnap.LotsUnlocked': ['1', '0'], 'RouteSnap.InsFreeInPlace': ['1', '0'], 'RouteSnap.RecsUnlocked': ['1', '0'],
     'RouteSnap.ReleaseLock': ['1', '0'], 'RouteSnap.ReleaseGates': ['1', '0'], 'RouteSnap.FreeLock': ['1', '0'] },
     doc: 'docs/94 §19-§22, §20 (P6 gate G6), docs/182; opt-in: CI keeps [RouteSnap] out of the release defaults' },
-  // P6 widening (docs/94 §24, ts3native 0.36.40): the Sims' own Route.Plan jobs take the clone answer too, and Mode=2 STARTs
+  // P6 widening (docs/94 §24, ts3native 0.36.41): the Sims' own Route.Plan jobs take the clone answer too, and Mode=2 STARTs
   // behind a busy job share the pending cut. A separate id so routesnap (RFP only) can ship without it
   routesnapplan: { ini: { 'RouteSnap.TakeKinds': ['9', '8'], 'RouteSnap.ShareCuts': ['1', '0'] }, needs: ['routesnap'], doc: 'docs/94 §24 (P6 widening; gates G0-G2 of §22.30.4 first)' },
   stuckcheckasync: { tuning: ['kStuckCheckAsync'], doc: 'docs/134 §8' },

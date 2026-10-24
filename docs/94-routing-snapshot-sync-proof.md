@@ -3973,7 +3973,7 @@ PLAN "After the release" item 3 (e). G1 check 3 (§11.5) asks for the sim thread
 
 **How to read it from a run with no new code (approximation):** one cost pair, same save / seed / build, `[RouteSnap] Lots=replay` vs `Lots=none` (Mode=0, so no P4 or P5 work in either arm), ABBA, `sim-budget.json`. Δ sim ms/s (on - off) = cut + records + rebases + audit on the sim. Take off `snap cut split`'s cut and rebase parts and `rpAuditUs`; what is left is the record path on the sim plus noise. Cross-check with `snap cut cost`'s cycle line (`sim` cyc-ms/s minus rebases = the copies' upper bound) and `rpCopyUs / (rpFps + rpCopyFail)` (mean per copy, all threads). If the upper bound is already <= 1 ms/s, G1 check 3 passes without the split. Turn audits off (`ReplayAuditEvery=0`) for the cost arms (PLAN rule (iii)).
 
-## 24. P6 widening: own Route.Plan answers and Mode=2 cut sharing (0.36.40, counters v111; built, not run)
+## 24. P6 widening: own Route.Plan answers and Mode=2 cut sharing (0.36.41, counters v112; built, not run)
 
 §22.30.4 steps 3 (b) and 4. Off by default; nothing changes unless `[RouteSnap] TakeKinds` has bit 1 or `ShareCuts=1`. Gain model: docs/158 §3-§4 (own START Route.Plan jobs are 86-100% of the release hold; the widening pays only if Plan jobs reach dT <= 0). Prerequisites unchanged: G0 (IP clone-run fault, fixed 0.36.2, §22.31) and G1 (Route.Plan shadow compares on both worlds) must pass before any P6 run is read for gain. Sources: our source; no game run.
 
@@ -4016,9 +4016,9 @@ Inputs today [measured, §22.30.1]: copy 5.7 ms per acquire (a fresh cut, BP), P
 
 The M2-2 tripwires, the fault switch-off, the storm breaker and the M2-1 site guard cover both kinds unchanged (one session-wide Mode=2).
 
-### 24.4 Counters v111 (docs/registry.md)
+### 24.4 Counters v112 (docs/registry.md)
 
-At +0x4648, 20 int32, total 4518: `p6Plan`, `p6Share` (switches), `p6Armed[2]`, `p6Plans[2]`, `p6Taken[2]`, `p6Borrowed[2]` ([0] Route.Plan, [1] ReplanFromPosition), `p6BorrowMiss[3]` (no pending cut / write since / lot updates pending), `p6PlanUs[2]`, `p6GameUs[2]`, `p6BorrowVerBad`, `p6ReAcq`, `p6ReAcqUs`. `p4Borrow` / `p4BorrowMiss` now count Mode=2 borrows too. agent.js `>= 111`; `native-switches.ts` `routesnapplan` (+0x4648), `routesnapshare` (+0x464C).
+At +0x4660 (after master's v111 watchpoint / rebase-hold range 0x4648-0x465F), 55 int32, total 4559 (the phase split of §24.7 at +0x46B0-0x473B): `p6Plan`, `p6Share` (switches), `p6Armed[2]`, `p6Plans[2]`, `p6Taken[2]`, `p6Borrowed[2]` ([0] Route.Plan, [1] ReplanFromPosition), `p6BorrowMiss[3]` (no pending cut / write since / lot updates pending), `p6PlanUs[2]`, `p6GameUs[2]`, `p6BorrowVerBad`, `p6ReAcq`, `p6ReAcqUs`. `p4Borrow` / `p4BorrowMiss` now count Mode=2 borrows too. agent.js `>= 112`; `native-switches.ts` `routesnapplan` (+0x4660), `routesnapshare` (+0x4664).
 
 ### 24.5 Checks [offline]
 
@@ -4033,3 +4033,41 @@ Feature `routesnapplan` (needs `routesnap`) in `release-features.ts` / `feature-
 3. Only then the A/B (`--ab routesnapplan` with `routesnapshare` on both arms, or `native_set` both), clean night, hitch metrics.
 
 **Effort (Claude, wall clock):** reading ~0.5 h, code + counters ~0.7 h, selftest + model ~0.6 h, release wiring + docs ~0.5 h: **~2.3 h**. Left: the 2 correctness jobs (~10 min each), the A/B on a clean night.
+
+### 24.7 Per-job phase split of Route.Plan jobs (0.36.41, counters v112 part 2; count / log only)
+
+So that a dT > 0 result names the phase that lost. Every armed Route.Plan job (Mode=2, `p6Plan` on) gets one record on the worker from `P4LiveBegin` to `P4LiveEnd` (p5.cpp `P6JobBegin` / `P6JobEnd`), summed into slot 0 (the clone answer was taken) or slot 1 (the game's plan answered: fallback, stale refusal, verify). No behaviour change: timestamps and counts only.
+
+| counter (`p6j*[2]`) | what | in the sum |
+|---|---|---|
+| `TotUs` | START (sim, `P5OnStart`) to the job's end | = the sum |
+| `QueueUs` | START to worker pickup (`P5PreLock` entry) | yes |
+| `StartUs` | pickup to the IC call: H2 hold, the `+0x918` acquire, back-offs (less `P5PreLock`'s wait) | yes |
+| `RpWaitUs` | waits for the replay consumer / `g_rpUse`: `P5PreLock` + the acquire minus its copy | yes |
+| `CopyUs` | the acquire's copy (`g_pcLastCopyUs`) | yes |
+| `CloneUs` | the clone run (`c.jobUs`: search + its door asks) | yes |
+| `GameUs` | the game's plan inside `P5Plan` | yes |
+| `OtherUs` | the rest: the IC outside `Route_PlanLocked`, other planner calls of the IC, retakes, bookkeeping | remainder |
+| `CutAgeUs` | the cut's age at `P5Plan` entry (borrowed cuts are older) | no |
+| `DoorN` / `DoorUs` | door asks of the clone run (`P4DoorEnter`) + host calls of the job's game plans (`Proxy`), counted once | no (inside clone / game / other) |
+| `LazyN` / `LazyUs` | `LotGraph_Build` entries and self time in the job (the `[RouteJobPhases]` row `RJP_LOTGRAPH`; 0 when that probe is off) | no |
+| `Plans` | `Route_PlanLocked` entries (planner calls per job) | no |
+
+`p6jOut[4]`: taken, stale-refused (P5c, before the acquire or at the retake), verify M2 / M3, other fallback (any other refusal, or an IC that never reached `Route_PlanLocked`). Borrow misses stay in `p6BorrowMiss`. `[RouteSnap] P6LogMs` (default 20, 0 = off): one line per job at least that slow, 20 a minute at most (as `JobLongNote`): `P6 job N us (outcome): queue, start, rpwait, copy, clone, game, other; cut age; door asks us; lazy builds us; plans`.
+
+Not split: the W6 polygon-cache fills (no per-call timer exists; they fall in clone / game / other), and the `+0x918` acquire apart from the H2 hold (both in `StartUs`).
+
+**Read-out: which phase to fix when it dominates dT** (per job = counter / `p6jN`, slot 0 against slot 1 and against the off arm's plain Route.Plan job):
+
+| dominant phase | fix |
+|---|---|
+| `CopyUs` | skip unchanged lots and the lock-key re-apply on a same-cut acquire (§24.2) |
+| `DoorUs` (clone side) | door answers without the round trip: DoorMemo / the within-job answer memo (docs/159 H2, docs/105 native answers) |
+| `RpWaitUs` | the consumer behind the cut: RecsUnlocked / LotsUnlocked (docs/182), fewer forced rebases |
+| `QueueUs` or `StartUs` | not P6's: job queue depth and H2 holds (the plain arm has the same) |
+| `CutAgeUs` large with `p6jOut[1]` high | stale refusals from sharing: share less (shorter borrow window than `kPcPendMs`, or `ShareCuts=0`) |
+| `snPcCutUs` (the sim's cut, outside the job) | the `PcCutFn` timing split (§22.30.4 3a), then the part it names |
+| `LazyUs` | warm the clone at the cut (first use of the lot graphs before the run, as `Prebuild` does for live) |
+| `CloneUs` > the game's plan with few door asks | the clone search itself is slower (cache misses on the copy): compare `Plans` per job; not fixable by P6 wiring |
+
+Check [offline]: selftest `TestP6` runs one taken Route.Plan job with `P6LogMs` forced to 1 us: one slot-0 record, outcome taken, queue + start + rpWait + copy + clone + game + other = total exactly, other >= -50 us, planner entries >= 1, clone time > 0, one log line.

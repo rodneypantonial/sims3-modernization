@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.40"
+#define TS3NATIVE_VERSION "0.36.41"
 
 typedef unsigned char u8;
 
@@ -203,7 +203,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4518 int32 (v111 P6 take kinds + Mode=2 cut sharing after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4559 int32 (v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1749,24 +1749,48 @@ struct Ts3nCounters {
     LONG wpHits;                      // +0x462C, watchpoint hits (all slots)
     LONG wrZ[3];                      // +0x4630, child z setter 0x626270 (vtable 0xFEBF90 slot +0x48)
     LONG wrP30[3];                    // +0x463C, parent +0x30 setter 0x620D80
-    // v111 (0.36.40, docs/94 §24): P6 widening, off by default. [RouteSnap] TakeKinds (bit 1 Route.Plan = own kind 0 STARTs,
+    // v111 (0.36.40, docs/157 §10): watchpoint hits that are a new child's constructor stores (eip 0x80750D, or 0x62627B
+    // returning to 0x807557: counted, not logged); [Watchpoint] Follow; [RouteSnap] AuditHoldRebase
+    LONG wpCtor;                      // +0x4648, constructor-pair hits (count only)
+    LONG wpFollow[2];                 // +0x464C, 0 watched children disarmed at their W2 remove, 1 re-armed at the re-insert
+    LONG rpHold[3];                   // +0x4654, lot rebases held for the audit diff: 0 held, 1 released by the diff, 2 by timeout
+    // v112 (0.36.41, docs/94 §24): P6 widening, off by default. [RouteSnap] TakeKinds (bit 1 Route.Plan = own kind 0 STARTs,
     // bit 8 ReplanFromPosition) and ShareCuts (Mode=2 STARTs behind a queued or running job borrow the newest pending cut when
     // no recorded routing write landed since it). Splits [2]: 0 Route.Plan (kind 0), 1 ReplanFromPosition (kind 3)
-    volatile LONG p6Plan;             // +0x4648, switch (--ab routesnapplan): 1 = own Route.Plan answers taken (TakeKinds bit 1)
-    volatile LONG p6Share;            // +0x464C, switch (--ab routesnapshare): 1 = Mode=2 cut sharing (ShareCuts)
-    LONG p6Armed[2];                  // +0x4650, Mode=2 STARTs armed
-    LONG p6Plans[2];                  // +0x4658, of them, plans that reached P5Plan
-    LONG p6Taken[2];                  // +0x4660, answers taken
-    LONG p6Borrowed[2];               // +0x4668, armed STARTs on a borrowed cut
-    LONG p6BorrowMiss[3];             // +0x4670, busy Mode=2 STARTs that borrowed nothing: 0 no pending cut, 1 a recorded
+    volatile LONG p6Plan;             // +0x4660, switch (--ab routesnapplan): 1 = own Route.Plan answers taken (TakeKinds bit 1)
+    volatile LONG p6Share;            // +0x4664, switch (--ab routesnapshare): 1 = Mode=2 cut sharing (ShareCuts)
+    LONG p6Armed[2];                  // +0x4668, Mode=2 STARTs armed
+    LONG p6Plans[2];                  // +0x4670, of them, plans that reached P5Plan
+    LONG p6Taken[2];                  // +0x4678, answers taken
+    LONG p6Borrowed[2];               // +0x4680, armed STARTs on a borrowed cut
+    LONG p6BorrowMiss[3];             // +0x4688, busy Mode=2 STARTs that borrowed nothing: 0 no pending cut, 1 a recorded
                                       //          routing write since the newest one, 2 lot updates pending on the live world
-    LONG p6PlanUs[2];                 // +0x467C, P5Plan wall time (us): the job's Route_PlanLocked with P5 on
-    LONG p6GameUs[2];                 // +0x4684, of it the game's own plan (fallbacks, verify)
-    LONG p6BorrowVerBad;              // +0x468C, verify M2 / M3 of a job on a borrowed cut (also in m2VerBad)
-    LONG p6ReAcq;                     // +0x4690, acquires on the cut of the worker's previous acquire (shared cut)
-    LONG p6ReAcqUs;                   // +0x4694, their copy time (us; in snMatUs / snPcMatUs too)
+    LONG p6PlanUs[2];                 // +0x4694, P5Plan wall time (us): the job's Route_PlanLocked with P5 on
+    LONG p6GameUs[2];                 // +0x469C, of it the game's own plan (fallbacks, verify)
+    LONG p6BorrowVerBad;              // +0x46A4, verify M2 / M3 of a job on a borrowed cut (also in m2VerBad)
+    LONG p6ReAcq;                     // +0x46A8, acquires on the cut of the worker's previous acquire (shared cut)
+    LONG p6ReAcqUs;                   // +0x46AC, their copy time (us; in snMatUs / snPcMatUs too)
+    // v112 part 2 (docs/94 §24.7): per-job phase split of armed Route.Plan jobs, count only. Slot [2]: 0 the clone answer was
+    // taken, 1 the game's plan answered. Sum: queue + start + rpWait + copy + clone + game + other = total (us)
+    LONG p6jN[2];                     // +0x46B0, jobs
+    LONG p6jTotUs[2];                 // +0x46B8, START to the job's end
+    LONG p6jQueueUs[2];               // +0x46C0, START to worker pickup (ServeAsync, P5PreLock entry)
+    LONG p6jStartUs[2];               // +0x46C8, pickup to the IC call (H2 hold, +0x918 acquire, back-offs), less rpWait's part
+    LONG p6jRpWaitUs[2];              // +0x46D0, waits for the replay consumer / g_rpUse (P5PreLock + the acquire minus its copy)
+    LONG p6jCutAgeUs[2];              // +0x46D8, age of the job's cut at P5Plan entry (not in the sum)
+    LONG p6jCopyUs[2];                // +0x46E0, the acquire's copy
+    LONG p6jCloneUs[2];               // +0x46E8, the clone run (search + its door asks)
+    LONG p6jGameUs[2];                // +0x46F0, the game's plan in P5Plan (fallback, verify)
+    LONG p6jOtherUs[2];               // +0x46F8, the rest (IC outside Route_PlanLocked, other plans of the IC, retakes)
+    LONG p6jDoorN[2];                 // +0x4700, door asks (clone run) + host calls (game's plans)
+    LONG p6jDoorUs[2];                // +0x4708, their wait (inside clone / game / other; not in the sum)
+    LONG p6jLazyN[2];                 // +0x4710, LotGraph_Build entries in the job (needs [RouteJobPhases]; else 0)
+    LONG p6jLazyUs[2];                // +0x4718, their self time (us; not in the sum)
+    LONG p6jPlans[2];                 // +0x4720, Route_PlanLocked entries (planner calls per job)
+    LONG p6jOut[4];                   // +0x4728, outcomes: 0 taken, 1 stale-refused, 2 verify M2 / M3, 3 other fallback
+    LONG p6jLines;                    // +0x4738, "P6 job" log lines written (P6LogMs)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {111,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {112,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1984,6 +2008,13 @@ static __declspec(thread) LONG t_fbCapUs, t_fbCapHit;
 // for its world A* nodes), when the cap fired, and the job's Route_PlanLocked / managed-call time. t_jobT0 0 = no foreign job
 static __declspec(thread) LONGLONG t_fbDeadline, t_jobT0, t_jobCapAt;
 static __declspec(thread) LONG t_jobPlanUs, t_jobHostUs;
+// P6 phase split (docs/94 §24.7, p5.cpp P6JobBegin / P6JobEnd), worker: the armed Route.Plan job running on this thread
+struct P6Job {
+    bool act, inDoor;
+    LONGLONG t0, cutQpc;
+    LONG queueUs, startUs, rpWaitUs, cutAgeUs, copyUs, cloneUs, gameUs, doorN, doorUs, plans, out, lazyN0, lazyUs0;
+};
+static __declspec(thread) P6Job t_p6;
 // docs/178 T1 (plandeadline.cpp): this foreign job's cuts past t_fbDeadline [world A* cost stubs, cell A*, water]
 static __declspec(thread) LONG t_fbjdCut[3];
 static const float kWall = 1e9f;  // >= the planner's 1e8 blocked-edge constant at 0x00FEF678
@@ -2175,6 +2206,7 @@ struct AsyncJob {
     LONG fb;           // docs/134: 1 = a foreign-task START (fbMode 1), the caller's task is not the route's Sim
     LONG af;           // docs/176: 1 = an A10 kind START from a foreign task ([RouteAsync] ForeignKinds); no FbJobCapMs cap
     LONG p6Borrow;     // P6 (docs/94 §24): 1 = the Mode=2 cut was borrowed from an earlier START (ShareCuts)
+    LONGLONG p6T0, p6CutQpc;  // P6 phase split (§24.7): QPC at an armed Route.Plan START and at its cut (0 = none)
     LONG pend;        // docs/134 §2.6: READY ticks this J_PEND slot has waited
 };
 // docs/134: 32 slots; with [RouteAsync] FallbackAsync off only the first kJobsBase are handed out (QueueFull as before)
@@ -2397,8 +2429,10 @@ static bool ForCaller() { return GetCurrentThreadId() == g_workerTid && (g_calle
 static void* Proxy(InvokeJob& v) {
     InvokeJob* prev = g_invJob;
     g_invJob = &v;
-    LARGE_INTEGER t0 = {};
+    LARGE_INTEGER t0 = {}, p6t = {};
     if (t_jobT0) QueryPerformanceCounter(&t0);
+    const bool p6 = t_p6.act && !t_p6.inDoor;  // P6 split: a host call of the job's own plans (door asks count in P4DoorEnter)
+    if (p6) QueryPerformanceCounter(&p6t);
     const bool rjp = RjpHostBegin((DWORD*)&t0);  // [RouteJobPhases]: the wait is phase host, nested plans its children
     HcPost(v);                                   // HostSplit: post stamp (worker in a job only)
     SetEvent(g_invReady);
@@ -2409,6 +2443,7 @@ static void* Proxy(InvokeJob& v) {
         if (v.tPost) v.nested += HcNow() - n0;
     }
     if (t_jobT0) t_jobHostUs += UsSince(t0);  // docs/134 §11: the job waits for the sim thread to run its managed call
+    if (p6) t_p6.doorN++, t_p6.doorUs += UsSince(p6t);
     if (v.tPost) HcWake(v);
     if (rjp) RjpHostEnd((DWORD*)&t0);
     g_invJob = prev;
@@ -2831,6 +2866,7 @@ static void PrEnd(bool on, const PrTok& t, const int* outList, u8 r);
 static __declspec(noinline) u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* starts, int* goals,
                                                          DWORD agent, DWORD doPlan, u8* opts, int* out1, int* out2,
                                                          DWORD guidLo, DWORD guidHi) {
+    if (t_p6.act) t_p6.plans++;  // P6 split: planner calls per job (count only)
     if (t_p4Cap) return P4LivePlan(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     if (!t_p10) return PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     LARGE_INTEGER t0;  // P10: a sim-thread plan inside one of the four route ICs

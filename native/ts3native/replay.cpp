@@ -1309,6 +1309,13 @@ static bool g_rpHave;                // an epoch clone was pushed
 static u64 g_rpForce[64];            // W3 / W4 lots: rebase at the next cut (any thread, under the ring lock)
 static int g_rpNForce;
 static LONG g_rpForceAll;
+// docs/157 §10 ([RouteSnap] AuditHoldRebase=1, default 0, I-157-11): an audit mismatch whose diff is pending holds that
+// lot's rebase (forced, signature or shell) until the diff has run on the drifted clone, at most one cut; then the cut
+// releases it (timeout). One hold per lot in a row (g_rpHoldLast), so the hold's own repeat mismatch rebases at once.
+// Ring lock for all three
+static LONG g_rpAuditHold;
+static u64 g_rpHoldKey, g_rpHoldLast;
+static LONG g_rpHoldCuts;
 // 0.35.17 (docs/94 §22.20, I-94-476): W4 lots (LotGraph_Build). The build rewrites the lot node, rooms and portals; its
 // quadtree changes go through W1 / W2 (0x635700 removes, 0x666C50 queues inserts) and are replayed, and a new Q is a W3
 // build (a full force). So the cut refreshes only the shell while the lot's Q list is unchanged (BP 0.35.16: 389 of 446
@@ -1330,6 +1337,7 @@ static u64 g_wpLot;
 static DWORD g_wpLotQ[16];
 static void WpLotNoteQ(DWORD q);
 static void WpLotInsert(DWORD q, u8* fp);
+static void WpLotRemove(DWORD lo, DWORD hi);
 static u64 g_rpUnk[256];
 static int g_rpNUnk;
 static LONG g_rpUnkAll;
@@ -1927,6 +1935,7 @@ static void RpPreBody(int site, const DWORD* slot) {
     switch (s.leaf) {
         case SL_W1: case SL_W2: {
             if (s.leaf == SL_W1 && g_wpLot) WpLotInsert(slot[-2], (u8*)(uintptr_t)slot[1]);  // children too (their own W1 call)
+            if (s.leaf == SL_W2 && g_wpLot) WpLotRemove(slot[1], slot[2]);  // [Watchpoint] Follow: a watched child's remove
             if (s.leaf == SL_W1 && slot[0] == kRpRet665F87) return;  // W1's own child recursion: the replayed parent inserts them
             u8* fp = s.leaf == SL_W1 ? (u8*)(uintptr_t)slot[1] : NULL;
             if (!RpTabFind(g_rpKnownQ, slot[-2])) {  // the consumer will skip it: refresh what it touches at the next cut
@@ -2146,7 +2155,15 @@ static void RpCutBody(const u8* world) {
         const int nBad = g_rpNBadQ;
         memcpy(badQ, g_rpBadQ, nBad * 4);
         g_rpNForce = 0, g_rpForceAll = 0, g_rpNShellF = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNBadQ = 0;
+        u64 held = g_rpHoldKey;  // AuditHoldRebase: this lot is not rebased in this cut, at most one cut
+        if (held && g_rpHoldCuts++ >= 1) g_rpHoldLast = held, g_rpHoldKey = 0, k.rpHold[2]++;
+        const u64 heldOut = held && !g_rpHoldKey ? held : 0;
+        if (heldOut) held = 0;
         InterlockedExchange(&g_rpRingLock, 0);
+        if (heldOut)
+            Log("snap replay audit: lot 0x%08lX%08lX rebase hold released by timeout (the diff did not run within one cut; %ld so far)",
+                (DWORD)(heldOut >> 32), (DWORD)heldOut, k.rpHold[2]);
+        bool heldSkip = false;
         if (pruned && g_rpSoftPruned <= 16)
             Log("snap replay: %d soft-forced lot(s) left out of the clone or gone dropped from the pending forces (%ld so far, I-94-452)",
                 pruned, g_rpSoftPruned);
@@ -2205,6 +2222,7 @@ static void RpCutBody(const u8* world) {
                 if (sig && qsame) k.rpRebaseQSame++;
                 sh = qsame;
             }
+            if (f && held && !all && m && g_rpLive[i].key == held) f = false, heldSkip = true;  // kept drifted for the diff
             if (f && sh) shl[nsh++] = g_rpLive[i], k.rpRebaseWhy[why]++;
             else if (f) set[ns++] = g_rpLive[i], k.rpRebaseWhy[why]++;
         }
@@ -2212,6 +2230,13 @@ static void RpCutBody(const u8* world) {
             int j = 0;
             while (j < n && g_rpLive[j].key != g_rpMir[i].key) j++;
             if (j == n) gone[ng++] = g_rpMir[i].key, k.rpRebaseWhy[3]++;
+        }
+        if (heldSkip) {  // the held lot's force stays for the cut after the release
+            while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+            int j = 0;
+            while (j < g_rpNForce && g_rpForce[j] != held) j++;
+            if (j == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = held; else g_rpForceAll = 1; }
+            InterlockedExchange(&g_rpRingLock, 0);
         }
         RcMark(RC_SIG);
         // 0.35.12 (docs/94 §22.15, I-94-459): one LOTS batch in flight. Each batch carries the whole live map order (BP: 126k
@@ -3108,7 +3133,19 @@ static bool RpMapHoldsFme(const RpClone* c, DWORD lo, DWORD hi, DWORD fme) {
     }
     return false;
 }
+static void RpAuditDiffBody(RpClone* c);
 static void RpAuditDiff(RpClone* c) {  // consumer, inside its hold
+    const u64 lot = g_rpDiffLot;
+    RpAuditDiffBody(c);
+    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+    const bool held = g_rpHoldKey && g_rpHoldKey == lot;
+    if (held) g_rpHoldLast = lot, g_rpHoldKey = 0, ts3native_counters.rpHold[1]++;
+    InterlockedExchange(&g_rpRingLock, 0);
+    if (held && ts3native_counters.rpHold[1] <= 16)
+        Log("snap replay audit diff lot 0x%08lX%08lX: ran on the drifted clone, the lot's rebase held until now (AuditHoldRebase; %ld so far)",
+            (DWORD)(lot >> 32), (DWORD)lot, ts3native_counters.rpHold[1]);
+}
+static void RpAuditDiffBody(RpClone* c) {
     const int qd = g_rpDiffQ;
     g_rpDiffQ = -1;
     g_rpDiffN++;
@@ -3192,15 +3229,21 @@ static void RpAudit(RpClone* c, const RpAuditRec* a) {
         RpAuditOk& ok = RpAuditOkSlot(a->keys[i]);
         if (l && h == a->hash[i]) { ok.key = a->keys[i], ok.seq = a->seq; continue; }
         k.rpMis++;
+        int qd = -1;  // first Q whose tree entry count differs (0.32.8)
+        for (int j = 0; l && a->perQ && j < 16 && qd < 0; j++) if (perQ[j] != a->perQ[i * 16 + j]) qd = j;
+        const bool diff = qd >= 0 && g_rpDiffQ < 0 && g_rpDiffN < 4;
+        if (diff && g_rpAuditHold) {  // before the force: no cut may take the force without the hold
+            while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+            if (!g_rpHoldKey && g_rpHoldLast != a->keys[i]) g_rpHoldKey = a->keys[i], g_rpHoldCuts = 0, k.rpHold[0]++;
+            InterlockedExchange(&g_rpRingLock, 0);
+        }
         RpAuditForce(a->keys[i]);
         g_rpMisSeq = a->seq, g_rpMisOkSeq = ok.key == a->keys[i] ? ok.seq : 0;
         char tag[96];  // ring window of the drift (docs/157 §7; tools/p5-mismatch-report.ts reads it)
         if (g_rpMisOkSeq) sprintf_s(tag, " (ring %lu, cut %ld, last equal ring %lu, %lu records)", a->seq, a->cut, g_rpMisOkSeq, a->seq - g_rpMisOkSeq);
         else sprintf_s(tag, " (ring %lu, cut %ld, last equal ring none)", a->seq, a->cut);
         {
-            int qd = -1;  // first Q whose tree entry count differs (0.32.8)
-            for (int j = 0; l && a->perQ && j < 16 && qd < 0; j++) if (perQ[j] != a->perQ[i * 16 + j]) qd = j;
-            if (qd >= 0 && g_rpDiffQ < 0 && g_rpDiffN < 4) g_rpDiffLot = a->keys[i], g_rpDiffSeq = a->seq, g_rpDiffQ = qd;  // named at the next hold
+            if (diff) g_rpDiffLot = a->keys[i], g_rpDiffSeq = a->seq, g_rpDiffQ = qd;  // named at the next hold
             if (InterlockedIncrement(&g_rpLogged) <= (LONG)g_rpLogMis && l && qd >= 0)
                 Log("snap replay audit MISMATCH lot 0x%08lX%08lX: Q %d (level index) entries live %lu clone %lu%s", (DWORD)(a->keys[i] >> 32), (DWORD)a->keys[i],
                     qd, a->perQ[i * 16 + qd], perQ[qd], tag);
@@ -3644,6 +3687,7 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpLazyKeep = GetPrivateProfileIntW(L"RouteSnap", L"LazyKeep", 0, ini) != 0;
     g_rpInsFreeInPlace = GetPrivateProfileIntW(L"RouteSnap", L"InsFreeInPlace", 0, ini) != 0;
     g_rpRecsUnlocked = GetPrivateProfileIntW(L"RouteSnap", L"RecsUnlocked", 0, ini) != 0;
+    g_rpAuditHold = GetPrivateProfileIntW(L"RouteSnap", L"AuditHoldRebase", 0, ini) != 0;
     // docs/182 §8: the apply's lot-table ask answered from the clone's table inside a round (both call sites, else off)
     if (g_rpRecsUnlocked && !PatchCalls("replay lot table on the clone (RecsUnlocked)", kRpGetIfPresentSites, 2)) {
         Log("SKIP route snapshot RecsUnlocked: the lot-table call sites are not as expected (another hook?)");
@@ -3663,8 +3707,8 @@ static bool ApplyReplay(const wchar_t* ini) {
     RpLockKeyInstall();
     g_rpOn = 1;
     k.rpReady = 1 | 4;
-    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld, ReplaySigMs=%lu, LotsUnlocked=%ld, InsFreeInPlace=%ld, RecsUnlocked=%ld, InsCheck=%ld",
+    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld, ReplaySigMs=%lu, LotsUnlocked=%ld, InsFreeInPlace=%ld, RecsUnlocked=%ld, InsCheck=%ld, AuditHoldRebase=%ld",
         kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs, g_rpLazyKeep, g_rpSigMs, g_rpLotsUnlocked,
-        g_rpInsFreeInPlace, g_rpRecsUnlocked, g_rpInsCheck);
+        g_rpInsFreeInPlace, g_rpRecsUnlocked, g_rpInsCheck, g_rpAuditHold);
     return true;
 }
