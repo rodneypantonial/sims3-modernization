@@ -84,7 +84,7 @@ export function verifyZip(z: Buffer, nativeVersion: string, testedIni: Buffer): 
   const files = unzip(z);
   const asi = files.get('ts3native.asi'), ini = files.get('ts3native.ini');
   if (!asi || !ini) throw new Error(`zip holds ${[...files.keys()].join(', ')}, want ts3native.asi + ts3native.ini`);
-  const versions = new Set([...asi.toString('latin1').matchAll(/ts3native (\d+\.\d+\.\d+)/g)].map(m => m[1]));
+  const versions = new Set([...asi.toString('latin1').matchAll(/ts3native (\d+\.\d+\.\d+[a-z]?)\b/g)].map(m => m[1]));
   if (versions.size !== 1 || !versions.has(nativeVersion)) throw new Error(`asi version ${[...versions].join(', ') || 'none'}, want ts3native ${nativeVersion}`);
   if (sha256(ini) !== sha256(testedIni)) throw new Error(`zip ini sha256 ${sha256(ini)} != tested ini ${sha256(testedIni)}`);
   return enabledSections(ini.toString('latin1'));
@@ -261,6 +261,8 @@ function selfCheck(): void {
   const z = (v: string, i = ini) => zip([['ts3native.asi', asi(v)], ['ts3native.ini', i]]);
   assert.deepEqual(verifyZip(z('0.36.40'), '0.36.40', ini), ['[GC]', '[RouteAsync]'], 'zip ok');
   assert.throws(() => verifyZip(z('0.36.39'), '0.36.40', ini), /asi version 0.36.39/, 'wrong version refused');
+  assert.deepEqual(verifyZip(z('0.36.37a'), '0.36.37a', ini), ['[GC]', '[RouteAsync]'], 'hotfix letter suffix ok');
+  assert.throws(() => verifyZip(z('0.36.37a'), '0.36.37', ini), /asi version 0.36.37a/, 'hotfix asi is not the base release');
   assert.throws(() => verifyZip(z('0.36.40', Buffer.from('[GC]\nEnabled=0\n')), '0.36.40', ini), /ini sha256/, 'other ini refused');
 
   const tunables = Object.values(FEATURES).flatMap(f => f.tuning ?? []);
