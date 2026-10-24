@@ -269,6 +269,27 @@
       "what": "G1 gate v2",
       "at": "2026-10-24T22:44:25.172Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v122",
+      "kind": "native",
+      "version": 122,
+      "from": 19324,
+      "to": 19387,
+      "by": "p6fix",
+      "what": "docs/94 §24.14 P6 early copy before the job's +0x918 ([RouteSnap] P6EarlyCopy, p6e*); P6Rebase not built",
+      "at": "2026-10-24T23:20:42.816Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fix"
+    },
+    {
+      "id": "ledger-340",
+      "kind": "ledger",
+      "from": 340,
+      "to": 340,
+      "by": "p6fix",
+      "what": "P6 early copy / rebase (docs/94 §24.14)",
+      "at": "2026-10-24T23:20:43.049Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fix"
     }
   ]
 }
