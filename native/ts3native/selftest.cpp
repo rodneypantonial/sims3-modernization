@@ -8731,6 +8731,9 @@ static void TestSnapReplay() {
         RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
         RfCut();
         assert(k.rpMis > misN && g_rpAuditForced > forced0);
+        // docs/157 §7: the mismatch carries its ring position and the lot's last equal audit before it (the drift window)
+        if (!(g_rpMisSeq && g_rpMisOkSeq && g_rpMisOkSeq < g_rpMisSeq)) printf("replay seed %lu: mismatch ring %lu, last equal %lu\n", seed, g_rpMisSeq, g_rpMisOkSeq);
+        assert(g_rpMisSeq && g_rpMisOkSeq && g_rpMisOkSeq < g_rpMisSeq);
         // 0.35.13: the mismatched lot is named (the next hold lists the live-only entry) and rebased at the next cut: equal again
         const LONG mis1 = k.rpMis;
         RfCut();
@@ -11488,6 +11491,7 @@ static void TestP5() {
 #include "autshadow-test.h"  // TestAutShadow ([AutShadow] part 1, docs/122 §13: T1, T2, T4)
 #include "threadstack-test.h"  // TestThreadStack ([ThreadStack], docs/66 §6)
 #include "crashreport-test.h"  // TestCrashReport ([CrashReport], docs/135)
+#include "watchpt-test.h"  // TestWatchpoint ([Watchpoint], docs/157 §8)
 #include "apex-test.h"  // TestApex ([Compat] ApexStandDown, docs/148 §7)
 #include "earlyout-test.h"  // TestEarlyOut ([RouteEarlyOut] probe, docs/142)
 #include "routephases-test.h"  // TestRouteJobPhases ([RouteJobPhases], docs/150 §7)
@@ -12239,6 +12243,7 @@ int main() {
     TestAutShadow();
     TestThreadStack();
     TestCrashReport();
+    TestWatchpoint();
     TestApex();
     TestEarlyOut();
     TestRouteJobPhases();
