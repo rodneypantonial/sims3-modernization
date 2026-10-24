@@ -445,11 +445,14 @@ export function featureIdle(ini: string, c0: any, c1: any): string[] {
 export const fixesOnFail = (fixesOn: string | undefined, out: string) => !fixesOn || out.includes(`fixes on: ${fixesOn} (verified)`) ? ''
   : `self check: profile.fixesOn ${fixesOn} without its 'fixes on: ... (verified)' line, run void`;
 // pairs (Measurement cost rule (ii), PLAN.md 2026-10-24): profile jobs whose ids differ only in the last -part (sv-soak-v014 /
-// sv-soak-cand) must carry the same profiler tools; a difference is a warning (a known cost may excuse it), never a refusal
+// sv-soak-cand), or that hitch-ab pairs (ABBA <base>-off-N / <base>-on-N, two-load <base>-offfirst / <base>-onfirst), must carry
+// the same profiler tools; a difference is a warning (a known cost may excuse it), never a refusal. fixesOff stays out: the
+// on/off arms differ there by design.
+const pairStems = (id: string) => [`L:${id.replace(/-[^-]*$/, '')}`, ...(/^(.*)-(on|off)(first)?(-\d+)?$/.exec(id)?.slice(1, 2).map(b => `B:${b}`) ?? [])];
 export function pairWarnings(jobs: Job[]): string[] {
   const ps = jobs.filter(j => j.run.profile && j.id.includes('-')), out: string[] = [];
   const f = (v: unknown) => (v === undefined ? '-' : JSON.stringify(v)), cut = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}...` : s);
-  ps.forEach((a, i) => ps.slice(i + 1).filter(b => a.id.replace(/-[^-]*$/, '') === b.id.replace(/-[^-]*$/, '')).forEach(b => {
+  ps.forEach((a, i) => ps.slice(i + 1).filter(b => pairStems(a.id).some(s => pairStems(b.id).includes(s))).forEach(b => {
     const diff = (['profOpts', 'noSamplers'] as const).filter(k => f((a.run.profile as any)[k]) !== f((b.run.profile as any)[k]))
       .map(k => `${k} ${cut(f((a.run.profile as any)[k]))} vs ${cut(f((b.run.profile as any)[k]))}`);
     if (diff.length) out.push(`WARN pair ${a.id} / ${b.id} differ in profiler tools: ${diff.join(', ')} (cost known? else not comparable)`);
@@ -668,6 +671,13 @@ if (values['self-check']) {
   assert.deepEqual(pairWarnings(parseQueue([pj('sv-soak-v014', { profOpts: { tasks: false } }), pj('sv-soak-cand'), pj('bp-soak-cand', { noSamplers: true }), pj('solo')])),
     ['WARN pair sv-soak-v014 / sv-soak-cand differ in profiler tools: profOpts {"tasks":false} vs - (cost known? else not comparable)']);
   assert.deepEqual(pairWarnings(parseQueue([pj('ip-a-on', { fixesOff: 'x' }), pj('ip-a-off', { fixesOff: 'y' })])), []);
+  // ABBA set and two-load pair: paired across on/off and across repeats; a same-stem stranger (-x) and a longer id are not
+  assert.deepEqual(pairWarnings(parseQueue([pj('bp-pc-off-1'), pj('bp-pc-on-1', { noSamplers: true }), pj('bp-pc-x'), pj('bp-pc-on-2', { noSamplers: true })])),
+    ['WARN pair bp-pc-off-1 / bp-pc-on-1 differ in profiler tools: noSamplers - vs true (cost known? else not comparable)',
+      'WARN pair bp-pc-off-1 / bp-pc-on-2 differ in profiler tools: noSamplers - vs true (cost known? else not comparable)']);
+  assert.deepEqual(pairWarnings(parseQueue([pj('bp-d-offfirst', { profOpts: { stages: false } }), pj('bp-d-onfirst'), pj('bp-d-on-first-x')])),
+    ['WARN pair bp-d-offfirst / bp-d-onfirst differ in profiler tools: profOpts {"stages":false} vs - (cost known? else not comparable)']);
+  assert.deepEqual(pairWarnings(parseQueue([pj('bp-e-off-1', { fixesOff: 'a' }), pj('bp-e-on-1', { fixesOff: 'b' })])), []);
   assert.throws(() => parseQueue([{ ...pj('n'), noiseCheck: 'no' }]), /noiseCheck/);
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', nativeRequire: 'a=>1', run: { soak: { minutes: 1 } } }]), /not name/);
   // saveMatrix: release mode reaches save-matrix.ts; the release queue's rel-matrix jobs use it
