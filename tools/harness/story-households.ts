@@ -257,7 +257,8 @@ export const agentArgs = (h: Household) => ({ name: h.name, relations: h.relatio
 // household; a named household fails. `funds` (story.householdFunds): the familyfunds cheat's effect, set after creation and
 // before the lot pick; the household line carries realism cheat (story-fuzzer parseConfig allows it only with realism cheat).
 type IO = { ag: (cmd: string, args?: any, timeoutMs?: number) => Promise<any>; log: (l: any) => void; print?: (l: string) => void; now: () => number; sleep?: (ms: number) => Promise<void> };
-export async function createHousehold(io: IO, spec: string, seed: number, funds?: number): Promise<Record<string, string>> {
+// lot (story.householdLot): the move-in lot id (list_lots `id`), e.g. a furnished mansion placed for story runs; else the game's pick
+export async function createHousehold(io: IO, spec: string, seed: number, funds?: number, lot?: string): Promise<Record<string, string>> {
   const all = loadHouseholds(), first = spec === 'generated' ? rng(seed).pick(all) : all.find(x => x.id === spec);
   const tries = !first ? [] : spec === 'generated' ? [first, ...all.filter(x => x.sims.length < first.sims.length).sort((a, b) => b.sims.length - a.sims.length || a.id.localeCompare(b.id))] : [first];
   const t = io.now();
@@ -269,7 +270,7 @@ export async function createHousehold(io: IO, spec: string, seed: number, funds?
   let h: Household | undefined, made: any;
   for (const c of tries) {
     h = c;
-    made = await io.ag('make_household', { ...agentArgs(c), ...(funds !== undefined && { funds }) }, 60000);
+    made = await io.ag('make_household', { ...agentArgs(c), ...(funds !== undefined && { funds }), ...(lot && { lot }) }, 60000);
     if (made?.ok) break;
     const err = String(made?.error ?? 'no answer').slice(0, 300);
     if (!/^(funds|fit):/.test(err) || c === tries.at(-1)) fail(c, `${c.id}: ${err}`);
@@ -298,6 +299,8 @@ export async function createHousehold(io: IO, spec: string, seed: number, funds?
         if (errs.length === 1 + (b.alternates?.length ?? 0)) fail(hh, `buy ${b.need} (${errs.join('; ')})`, { lot: m.lot, bought });
       }
     } finally { await io.ag('buy_close', {}, 200000); }
+    // stories start in Live: buy_close returns before the game leaves Buy mode (2026-10-24 world_census failed in BuyModeState)
+    for (let i = 0; (await io.ag('game_state'))?.result?.sub_state !== 'LiveModeState'; i++) { if (i >= 30) fail(hh, 'not back in Live after Buy mode (30 s)'); await io.sleep?.(1000); }
   }
   line(hh, true, { household_id: m.household_id, cas_funds: m.cas_funds, fit_skipped: m.fit_skipped, lot: m.lot, lot_cost: m.lot_cost, furnished: m.furnished ?? true, funds: m.starting_funds, buy_cost: m.buy_cost ?? 0, bought, funds_after: bought.at(-1)?.funds ?? null });
   io.print?.(`story: household ${hh.name} (${hh.id}) made on ${m.lot} (${m.furnished === false ? 'unfurnished' : 'furnished'} ${m.lot_cost}${bought.length ? `, bought ${bought.map(b => b.need).join(', ')}` : ''}${funds !== undefined ? `, funds ${funds} by the familyfunds cheat (CAS ${m.cas_funds ?? '?'})` : ''}), now active`);
