@@ -124,6 +124,7 @@ static u8* __fastcall IkGipStub(u8* p, void* edx, DWORD lo, DWORD hi) {
         if (!why) {
             const LONG us = UsSince(t0);
             InterlockedIncrement(&k.ikTaken);
+            MwSkip(MW_IK);
             InterlockedExchangeAdd(&k.ikUs, us);
             Max(&k.ikMaxUs, us);
             if (!e) { InterlockedIncrement(&k.ikOnward); return NULL; }  // Contains false: the IC goes on to 0x82EDB0
