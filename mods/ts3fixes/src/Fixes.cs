@@ -51,6 +51,7 @@ namespace Ts3Fixes
             ApplyOverwatchStuck(false);
             ApplyOverwatchSpread(false);
             ApplyOverwatchNotice(false);
+            ApplyOverwatchProbe(false);
             ApplyErrorTrapSpread(false);
             ApplyPortalAdaptorLeak();
             ApplyCasGrid();
@@ -122,6 +123,7 @@ namespace Ts3Fixes
         // (save, travel, build/buy) / game path taken (unsafe or not live) / most waiting / longest slice us / already destroyed at
         // their turn / queue full (game path) / dropped (world unload, Destroy threw) / longest wait in ticks.
         // [290-292] overwatchstucknotice (OverwatchNotice.cs, docs/145 §13): Overwatch stuck notices held / summaries shown / Sims named.
+        // [293-294] owprobeplans (OverwatchProbe.cs, docs/163 §9): EA stuck-check plans hidden from Overwatch's Stuck Check V2 / stuck-check runs flagged.
         // [295-296] preplancb (RouteBackoff.cs, docs/185 §5): AboutToPlanCallback pre-calls before a START / door lists restored after the original plan.
         static int[] sCountersCache;
         static int[] PatchCounters()
@@ -213,6 +215,7 @@ namespace Ts3Fixes
                 case "disposespread": return Instantiator.kDisposeSpread;
                 case "overwatchstucknotice": return Instantiator.kOverwatchStuckNoticeSummary;
                 case "preplancb": return Instantiator.kPrePlanCallback;
+                case "owprobeplans": return Instantiator.kOverwatchIgnoreStuckProbes;
                 case "spotspread": return true;
                 default: return true;
             }

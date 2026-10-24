@@ -22588,5 +22588,190 @@
       "routeasync",
       "preplancb"
     ]
+  },
+  {
+    "id": "owprobeplans-stuckcheck-ab",
+    "bug": "NRaas Overwatch Stuck Check V2 (StuckCheck.OnPostPlan) counts EA's stuck-check probe plans (LotManager.RunStuckCheckHelper: up to 10 plans per round to random lot points incl. sea) as the Sim's own route failures and resets a Sim that is only asleep or standing (player Overwatch log v0.1.5: 11 FailedBecauseNoDestinationSpecified, reset 5:20 AM, stack StuckCheckDrain -> RunOrig -> PlanToPoint). Overwatch's own Tracer skip (\"Void RunStuckCheck\" frame) misses under our body swap (frame RunOrig), stuckchecknear and stuckcheckasync (docs/163 §9)",
+    "fix": "ts3fixes owprobeplans (OverwatchProbe.cs, tuning kOverwatchIgnoreStuckProbes, default on): StuckCheckRun marks (Sim, task) for the check; Overwatch's OnPostPlan returns at once for those plans",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Needs NRaas Overwatch with Stuck Check V2 on (its default) and the applied log line StuckCheck.OnPostPlan: ok. Forced (stress, not player flow): 20 spawned Sims stand on the lot with the most sea (crowd_sea_lot), then the game's own stuck check is armed twice for them >30 sim-minutes apart (stuck_check_fire attempt 1). Off arm first, then on. The Sims' own plans still count for Overwatch in both arms; a Sim that wanders off between rounds drops out of both counts (Overwatch zeroes on a move, the game skips a moved Sim). If the off arm shows no Overwatch reset, the sea points did not fail for those Sims: use strand_crowd + stuck_check_fire attempt 1 instead (their own plans fail too, so compare owstucknotice_held per arm, not to 0).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "applied log must list StuckCheck.OnPostPlan: ok (else Overwatch missing, changed, or OnPostPlan compiled first: the owprobeplans line says why)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owprobeplans": false,
+          "overwatchstucknotice": true
+        },
+        "waitS": 1,
+        "note": "arm off #1 (overwatchstucknotice only counts Overwatch's resets: owstucknotice_held)"
+      },
+      {
+        "cmd": "crowd_sea_lot",
+        "args": {},
+        "waitS": 40,
+        "note": "walk to the sea lot and stand (re-sent each arm: the off arm resets them)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "stuck_check_fire",
+        "args": {
+          "attempt": 1,
+          "delay_min": 1,
+          "lot": "sea"
+        },
+        "waitS": 15,
+        "note": "round 1: the game's 10 probe plans per standing Sim (sea points fail); attempt 1 = no EA reset, the game re-arms itself"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 45,
+        "note": "~35 sim-minutes: past Overwatch's mRouteFailTestMinutesV2 (30)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "stuck_check_fire",
+        "args": {
+          "attempt": 1,
+          "delay_min": 1,
+          "lot": "sea"
+        },
+        "waitS": 15,
+        "note": "round 2: the 11th+ failure of a Sim still on its spot crosses Overwatch's mMinimumRouteFail (10)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 70,
+        "note": "Overwatch ResetTask fires 1 sim-minute after OnPostPlan"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "read #1: owprobeplans_hidden / _runs, owstucknotice_held"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "owprobeplans": true,
+          "overwatchstucknotice": true
+        },
+        "waitS": 1,
+        "note": "arm on #2 (overwatchstucknotice only counts Overwatch's resets: owstucknotice_held)"
+      },
+      {
+        "cmd": "crowd_sea_lot",
+        "args": {},
+        "waitS": 40,
+        "note": "walk to the sea lot and stand (re-sent each arm: the off arm resets them)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "stuck_check_fire",
+        "args": {
+          "attempt": 1,
+          "delay_min": 1,
+          "lot": "sea"
+        },
+        "waitS": 15,
+        "note": "round 1: the game's 10 probe plans per standing Sim (sea points fail); attempt 1 = no EA reset, the game re-arms itself"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 45,
+        "note": "~35 sim-minutes: past Overwatch's mRouteFailTestMinutesV2 (30)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "stuck_check_fire",
+        "args": {
+          "attempt": 1,
+          "delay_min": 1,
+          "lot": "sea"
+        },
+        "waitS": 15,
+        "note": "round 2: the 11th+ failure of a Sim still on its spot crosses Overwatch's mMinimumRouteFail (10)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 70,
+        "note": "Overwatch ResetTask fires 1 sim-minute after OnPostPlan"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "read #2: owprobeplans_hidden / _runs, owstucknotice_held"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "owprobeplans_hidden",
+      "min": 1,
+      "minutes": 12
+    },
+    "expect": "no crash; owprobeplans_runs grows by the checks the game ran in each arm (both arms: the mark is set with the switch off too); off arm: owprobeplans_hidden unchanged, owstucknotice_held grows (Overwatch StuckCheck:Unroutable resets of Sims still on their spot); on arm: owprobeplans_hidden grows by about the failed probe plans (<= 10 per check), owstucknotice_held grows by fewer (only Sims whose own plans failed > 10 times over 30 sim-minutes); the game's own verdicts and re-armed alarms unchanged",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "overwatchstucknotice": false
+        }
+      }
+    ]
   }
 ]
