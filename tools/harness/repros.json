@@ -17525,5 +17525,269 @@
       },
       "maxMinutes": 15
     }
+  },
+  {
+    "id": "route-traffic-car-loop",
+    "bug": "docs/163 §7: traffic cars (CarNpcWithNoDriver+LiteDriver.Simulate, the car's own driving task) plan PlanToPoint for a car follower; ts3fixes sends a foreign START (follower is not a Sim), ts3native refuses it as Foreign with FallbackAsync=0, so every car plan runs sync on the sim thread (2026-10-24 logs: 120 plans, max 224 ms, BP)",
+    "fix": "ts3fixes drivertaskasync (RouteBackoff.cs OwnerTaskStart): own START from the LiteDriver task",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. 20 driverless cars placed out of view (spawn_traffic, as unseen-traffic); their LiteDriver tasks pick a new spot every kCarWaitingTimeRange sim-minutes, so ultra speed gives many plans. Arms flip drivertaskasync; unseencars stays off (it parks cars instead of planning).",
+    "steps": [
+      {
+        "cmd": "spawn_traffic",
+        "args": {
+          "count": 20
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseencars": false
+        },
+        "waitS": 1
+      }
+    ],
+    "expect": "no crash; on arms: drivertask_car_sent and ownertask_started grow, no 'reason Foreign' sync plan lines with a LiteDriver.Simulate stack; off arms: those lines as before; cars still drive (no car parked for the whole run)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "drivertaskasync": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": false,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 60,
+          "note": "car rounds"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "normal"
+          },
+          "waitS": 2
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 8
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "drivertaskasync": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "ip-boat-houseboat-return-loop",
+    "bug": "docs/163 §7: a Sim coming home to a houseboat by boat (GetOutOfBoat.Run -> Boat.RouteBoatNearHouseboat) plans the boat's route in the Sim's task; the follower is the boat, so the START is foreign and refused as Foreign with FallbackAsync=0 (2026-10-24 logs: 21 plans, max 243 ms, IP)",
+    "fix": "ts3fixes drivertaskasync (RouteBackoff.cs OwnerTaskStart): own START when the asking task's Sim rides the vehicle (Sim.Parent == boat, inferred)",
+    "save": "Baseline-IP",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Linda Scott and Mylee Arias live on the houseboat (ip-houseboat-gohome): per firing both visit the farthest lot, then go home; the way home by boat ends at the houseboat. If drivertask_rider_sent stays 0 on the on arms, Sim.Parent is not the boat while it moves: read the rider test from a live stack.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arms: drivertask_rider_sent and ownertask_started grow, no 'reason Foreign' sync plan lines with a RouteBoatNearHouseboat stack; both Sims end on the houseboat",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "drivertaskasync": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": true,
+          "args": {
+            "sim": "Linda Scott",
+            "lot": "far"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": true,
+          "args": {
+            "sim": "Mylee Arias",
+            "lot": "far"
+          },
+          "waitS": 60
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": false,
+          "args": {
+            "sim": "Linda Scott"
+          },
+          "waitS": 1,
+          "note": "fire: boat back to the houseboat"
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": false,
+          "args": {
+            "sim": "Mylee Arias"
+          },
+          "waitS": 60
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "drivertaskasync": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "route-stuckcheck-own-loop",
+    "bug": "docs/163 §7: with stuckcheckasync the 3 AM stuck check's plans run in our drain task, a task that is not the Sim's: foreign START, refused as Foreign with FallbackAsync=0, so up to 10 sync plans per Sim per tick (2026-10-24 logs: 130 plans, max 6,870 ms)",
+    "fix": "ts3fixes stuckcheckown (RouteBackoff.cs OwnerTaskStart): own START from the stuckcheckasync drain task",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Same stranding as route-stuckcheck-reset-loop (20 Sims on unroutable spots of Hogan's diner lot, the game's stuck check alarm armed at attempt 3); stuckcheckasync on in both arms, only stuckcheckown flips.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckasync": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arms: stuckcheckown_sent ~10 per checked Sim and ownertask_started grow, no 'reason Foreign' lines with a RunStuckCheckHelper stack; resets as in the off arms (stuckcheckasync_run ~20 a loop)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "stuckcheckown": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "strand_crowd",
+          "setup": true,
+          "args": {
+            "x": 312.4,
+            "z": 1496.7,
+            "tries": 240
+          },
+          "waitS": 2,
+          "note": "strand"
+        },
+        {
+          "cmd": "stuck_check_fire",
+          "setup": false,
+          "args": {
+            "attempt": 3,
+            "delay_min": 1,
+            "x": 312.4,
+            "z": 1496.7
+          },
+          "waitS": 28,
+          "note": "fire: 20 stuck checks x 10 plans",
+          "waitUntil": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 4000
+            }
+          ],
+          "minS": 4,
+          "maxS": 28,
+          "count": {
+            "result": "armed"
+          }
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 40
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckown": false
+        }
+      }
+    ]
   }
 ]
