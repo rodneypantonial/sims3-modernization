@@ -229,6 +229,36 @@
       "what": "P6 lock hold",
       "at": "2026-10-24T21:40:16.943Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-297",
+      "kind": "fixes",
+      "from": 297,
+      "to": 301,
+      "by": "stuckcheck-cap",
+      "what": "stuckcheckcap: capped probe marks, stuck-check verdicts (no plan / not stuck / re-arm / reset)",
+      "at": "2026-10-24T21:48:13.359Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-337",
+      "kind": "ledger",
+      "from": 337,
+      "to": 337,
+      "by": "stuckcheck-cap",
+      "what": "stuckcheckcap: stuck-check own jobs hold +0x918, sim waits at steering 0x85FE10",
+      "at": "2026-10-24T21:48:13.554Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-338",
+      "kind": "ledger",
+      "from": 338,
+      "to": 338,
+      "by": "sims-3-modernization",
+      "what": "G1 dump Q slot by level",
+      "at": "2026-10-24T22:25:23.015Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
