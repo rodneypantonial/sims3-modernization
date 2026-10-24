@@ -14,7 +14,7 @@
 // Profile (timing) jobs: ~2.5 min in, other CPU >= 10% or a clock drop over the samples so far stops the job ("noisy machine
 // early: ..."); noiseCheck: false skips that for correctness-only jobs. After the run every enabled feature in ACTIVITY must
 // show its counter rising and profile.fixesOn its 'fixes on: ... (verified)' line, else the run is void. Profile jobs whose ids
-// differ only in the last -part get a WARN pair line (queue log, --dry-run) when profOpts, noSamplers or fixesOff differ.
+// differ only in the last -part get a WARN pair line (queue log, --dry-run) when profOpts or noSamplers differ (fixesOff left out: on/off arms differ there by design).
 // A real run stops Spotify at the start (Rodney 2026-10-24).
 // minCounters: the job refuses (error row, nothing measured) when /native after the load reports an older counters version
 // than this, i.e. the asi lacks the module the ini switches on (verify.json: [Verify] needs v20). A missing asi refuses
@@ -448,7 +448,7 @@ export function pairWarnings(jobs: Job[]): string[] {
   const ps = jobs.filter(j => j.run.profile && j.id.includes('-')), out: string[] = [];
   const f = (v: unknown) => (v === undefined ? '-' : JSON.stringify(v)), cut = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}...` : s);
   ps.forEach((a, i) => ps.slice(i + 1).filter(b => a.id.replace(/-[^-]*$/, '') === b.id.replace(/-[^-]*$/, '')).forEach(b => {
-    const diff = (['profOpts', 'noSamplers', 'fixesOff'] as const).filter(k => f((a.run.profile as any)[k]) !== f((b.run.profile as any)[k]))
+    const diff = (['profOpts', 'noSamplers'] as const).filter(k => f((a.run.profile as any)[k]) !== f((b.run.profile as any)[k]))
       .map(k => `${k} ${cut(f((a.run.profile as any)[k]))} vs ${cut(f((b.run.profile as any)[k]))}`);
     if (diff.length) out.push(`WARN pair ${a.id} / ${b.id} differ in profiler tools: ${diff.join(', ')} (cost known? else not comparable)`);
   }));
@@ -658,7 +658,7 @@ if (values['self-check']) {
   const pj = (id: string, p: object = {}) => ({ id, asi: 'tested', save: 'S', run: { profile: { minutes: 45, ...p } } });
   assert.deepEqual(pairWarnings(parseQueue([pj('sv-soak-v014', { profOpts: { tasks: false } }), pj('sv-soak-cand'), pj('bp-soak-cand', { noSamplers: true }), pj('solo')])),
     ['WARN pair sv-soak-v014 / sv-soak-cand differ in profiler tools: profOpts {"tasks":false} vs - (cost known? else not comparable)']);
-  assert.deepEqual(pairWarnings(parseQueue([pj('ip-a-on', { fixesOff: 'x' }), pj('ip-a-off', { fixesOff: 'x' })])), []);
+  assert.deepEqual(pairWarnings(parseQueue([pj('ip-a-on', { fixesOff: 'x' }), pj('ip-a-off', { fixesOff: 'y' })])), []);
   assert.throws(() => parseQueue([{ ...pj('n'), noiseCheck: 'no' }]), /noiseCheck/);
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', nativeRequire: 'a=>1', run: { soak: { minutes: 1 } } }]), /not name/);
   // saveMatrix: release mode reaches save-matrix.ts; the release queue's rel-matrix jobs use it
