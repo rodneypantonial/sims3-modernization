@@ -12,10 +12,10 @@ static void TestCrashForensics() {
                       offsetof(Ts3nCounters, cfDumps) == 0x4790,
                   "counters v114 layout after v113 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, cdReady) == 0x4794 && offsetof(Ts3nCounters, cdBad) == 0x4798 &&
-                      offsetof(Ts3nCounters, ceRecs) == 0x47A8 && sizeof(Ts3nCounters) == 4587 * 4,
+                      offsetof(Ts3nCounters, ceRecs) == 0x47A8 && sizeof(Ts3nCounters) == 4593 * 4,
                   "counters v115 layout after v114 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
-    assert(k.version == 115);
+    assert(k.version == 116);
     // off: nothing recorded
     const LONG s0 = g_cfSeq;
     CfRec(CF_COPY_NEW, (void*)0x1000, 64);
@@ -242,4 +242,123 @@ static void TestCrashForensicsDraw() {
     g_cdModelFn = 0x0068EEF0, g_cdResFn = 0x006C93D0, g_cdFxBack = 0x0071D56B, g_cdBindFn = 0x0068E8F0;
     for (int i = 0; i < 4; i++) g_cdLogs[i] = 0;
     printf("crash forensics draw: our-events ring, spans, model/resource/effect/binding guards on dummies, dump ok\n");
+}
+
+// docs/186 §9: EffectLog on dummies: a fake SwarmRenderer (entry array +0x3110, one bucket list +0x38EC, bucket count
+// +0x3980) and fake add / remove / gather / draw behind the four hooks: records, the remove-since-gather count, a stale-list
+// draw (first per gather walks the buckets: one dangling node), removes off the main thread, the vtable slot swap (match and
+// mismatch), the dump. Round 1 stays on and must still fire with EffectLog on (effect guard + FxExplain, model guard).
+static u8 g_fxtList[0x3990];
+static DWORD g_fxtEnt[4 * 20], g_fxtHead[3], g_fxtNode[3];
+static u8 g_fxtNodeObj[0x220];
+static int g_fxtGathers, g_fxtDraws;
+static DWORD __fastcall FxtAdd(u8*, void*, DWORD owner, DWORD, LONG* index) {
+    *index = 2;
+    DWORD* e = g_fxtEnt + 2 * 20;
+    e[0] = owner, e[1] = 0x50000000, e[8] = 0xAAA74050, e[9] = 0x4DED00F4, ((u8*)e)[0x4E] = 1;
+    return 1;
+}
+static DWORD __fastcall FxtRem(u8*, void*, LONG index) {
+    DWORD* e = g_fxtEnt + index * 20;
+    e[0] = e[1] = 0, ((u8*)e)[0x4E] = 0;  // as 0x71FF10: the bucket node stays
+    return 0;
+}
+static void __fastcall FxtGather(u8*, void*) {  // as 0x7212E0: one bucket whose list holds entry 2 (node index = count + 2)
+    g_fxtGathers++;
+    g_fxtHead[0] = g_fxtHead[1] = (DWORD)(uintptr_t)g_fxtNode;
+    g_fxtNode[0] = g_fxtNode[1] = (DWORD)(uintptr_t)g_fxtHead, g_fxtNode[2] = 1 + 2;
+}
+static void __fastcall FxtDraw(u8*, void*, DWORD, DWORD) { g_fxtDraws++; }
+static DWORD WINAPI FxtOffMain(LPVOID) { FxRemHook(g_fxtList, NULL, 1); return 0; }
+
+static void TestCrashForensicsFx() {
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD savedMain = g_mainTid;
+    g_mainTid = GetCurrentThreadId();
+    *(DWORD*)(g_fxtList + 0x3110) = (DWORD)(uintptr_t)g_fxtEnt, *(DWORD*)(g_fxtList + 0x3114) = (DWORD)(uintptr_t)(g_fxtEnt + 4 * 20);
+    *(DWORD*)(g_fxtList + 0x38EC) = (DWORD)(uintptr_t)g_fxtHead, *(DWORD*)(g_fxtList + 0x3980) = 1;
+    g_fxtHead[0] = g_fxtHead[1] = (DWORD)(uintptr_t)g_fxtHead;
+    *(DWORD*)(g_fxtNodeObj + 0x210) = (DWORD)(uintptr_t)g_fxtList;
+    g_fxAddFn = (DWORD)(uintptr_t)FxtAdd, g_fxRemFn = (DWORD)(uintptr_t)FxtRem, g_fxGatherFn = (DWORD)(uintptr_t)FxtGather,
+    g_fxDrawFn = (DWORD)(uintptr_t)FxtDraw;
+    LONG idx = -1;
+    // off: pass-through, nothing recorded
+    const LONG s0 = g_fxSeq;
+    assert(FxAddHook(g_fxtList, NULL, 0x1234, 0, &idx) == 1 && idx == 2 && g_fxSeq == s0);
+    FxGatherHook(g_fxtNodeObj, NULL);
+    assert(g_fxtGathers == 1 && g_fxSeq == s0);
+
+    g_fxOn = 1, g_ceOn = 1, g_cfOn = 1;
+    const LONG r0 = k.fxRem, st0 = k.fxStaleDraw, om0 = k.fxRemOffMain;
+    FxAddHook(g_fxtList, NULL, 0x1234, 0, &idx);
+    const FxEnt& a = g_fxRing[(DWORD)(g_fxSeq - 1) & (kFxRing - 1)];
+    assert(a.tag == FX_ADD && a.index == 2 && a.entry == (DWORD)(uintptr_t)(g_fxtEnt + 40) && a.owner == 0x1234 && a.idLo == 0xAAA74050 &&
+           a.list == (DWORD)(uintptr_t)g_fxtList && k.fxRecs == g_fxSeq);
+    const LONG g0 = g_fxGseq;
+    FxGatherHook(g_fxtNodeObj, NULL);
+    assert(g_fxGseq == g0 + 1 && g_fxRemSince == 0 && g_fxRing[(DWORD)(g_fxSeq - 1) & (kFxRing - 1)].tag == FX_GATHER);
+    FxDrawHook(g_fxtNodeObj, NULL, 0, 0);
+    assert(k.fxStaleDraw == st0 && g_fxtDraws == 1 && FxDangling(g_fxtList) == 0);
+    // a remove after the gather: recorded with the entry as it was, then the stale draw (one dangling node), once per gather
+    FxRemHook(g_fxtList, NULL, 2);
+    const FxEnt& rm = g_fxRing[(DWORD)(g_fxSeq - 1) & (kFxRing - 1)];
+    assert(rm.tag == FX_REM && rm.owner == 0x1234 && rm.inst == 0x50000000 && g_fxtEnt[40] == 0 && k.fxRem == r0 + 1 && g_fxRemSince == 1);
+    const LONG sq = g_fxSeq;
+    FxDrawHook(g_fxtNodeObj, NULL, 0, 0);
+    const FxEnt& sd = g_fxRing[(DWORD)(g_fxSeq - 1) & (kFxRing - 1)];
+    assert(k.fxStaleDraw == st0 + 1 && g_fxSeq == sq + 1 && sd.tag == FX_STALE && sd.index == 1 && sd.entry == 1);
+    FxDrawHook(g_fxtNodeObj, NULL, 0, 0);
+    assert(k.fxStaleDraw == st0 + 2 && g_fxSeq == sq + 1 && g_fxtDraws == 3);
+    // a remove of a free slot does not count as a change; a remove on another thread counts as off main
+    FxRemHook(g_fxtList, NULL, 3);
+    assert(g_fxRemSince == 1 && k.fxRem == r0 + 2);
+    HANDLE h = CreateThread(NULL, 0, FxtOffMain, NULL, 0, NULL);
+    WaitForSingleObject(h, INFINITE);
+    CloseHandle(h);
+    assert(k.fxRemOffMain == om0 + 1 && k.fxRem == r0 + 3);
+
+    // round 1 with EffectLog on: the effect guard still fires on the cleared entry (FxExplain reads the ring), the model
+    // guard still fires and still records into the our-events ring
+    g_cdFxBack = (DWORD)(uintptr_t)CdTestRet;
+    g_cdTEntry = (const u8*)(g_fxtEnt + 40), g_cdTOwner = g_fxtList;
+    const LONG b2 = k.cdBad[2], b0 = k.cdBad[0];
+    CdCallFx();
+    assert(k.cdBad[2] == b2 + 1);
+    typedef u8(__fastcall * GetterFn)(void*);
+    g_cdModelFn = (DWORD)(uintptr_t)CdFakeGetter;
+    assert(((GetterFn)(void*)CdModelThunk)((void*)0x20) == 7 && k.cdBad[0] == b0 + 1);
+    const CeEnt& last = g_ceRing[(DWORD)(g_ceSeq - 1) & (kCeRing - 1)];
+    assert(last.tag == CE_DRAW_BAD && last.a == 0x20);
+
+    // the next gather clears the stale state
+    FxGatherHook(g_fxtNodeObj, NULL);
+    assert(g_fxRemSince == 0);
+    FxDrawHook(g_fxtNodeObj, NULL, 0, 0);
+    assert(k.fxStaleDraw == st0 + 2);
+    // wraparound
+    const LONG w0 = g_fxSeq;
+    for (DWORD i = 0; i < kFxRing + 5; i++) FxRemHook(g_fxtList, NULL, 3);
+    assert(g_fxSeq == w0 + (LONG)kFxRing + 5 && g_fxRing[(DWORD)(g_fxSeq - 1) & (kFxRing - 1)].seq == g_fxSeq);
+    // vtable slot swap: only over the expected function
+    static DWORD slot = 0x0071FF10;
+    assert(FxSlot((DWORD)(uintptr_t)&slot, 0x0071FF10, (void*)FxRemHook, "test") && slot == (DWORD)(uintptr_t)FxRemHook);
+    slot = 0x12345678;
+    assert(!FxSlot((DWORD)(uintptr_t)&slot, 0x0071FF10, (void*)FxRemHook, "test") && slot == 0x12345678);
+    // the dump (P5, ours, all draw guard sites, effect parts)
+    EXCEPTION_RECORD r = {};
+    CONTEXT cx = {};
+    r.ExceptionCode = EXCEPTION_ACCESS_VIOLATION, r.NumberParameters = 2, r.ExceptionInformation[0] = 1, r.ExceptionInformation[1] = 0x2AC;
+    cx.Eip = 0x71D56E, cx.Edi = (DWORD)(uintptr_t)(g_fxtEnt + 40), cx.Esi = (DWORD)(uintptr_t)g_fxtList;
+    EXCEPTION_POINTERS xp = {&r, &cx};
+    const LONG dm0 = k.cfDumps;
+    CfOnFault(&xp);
+    assert(k.cfDumps == dm0 + 1);
+
+    g_fxOn = 0, g_ceOn = 0, g_cfOn = 0, g_cfDumpN = 0, g_fxRemSince = 0, g_fxStaleLogs = 0, g_fxGatherQpc = 0;
+    g_mainTid = savedMain;
+    g_fxAddFn = 0x0071FD20, g_fxRemFn = 0x0071FF10, g_fxGatherFn = 0x00722190, g_fxDrawFn = 0x0071D660;
+    g_cdModelFn = 0x0068EEF0, g_cdFxBack = 0x0071D56B;
+    for (int i = 0; i < 4; i++) g_cdLogs[i] = 0;
+    printf("crash forensics effect log: add/remove/gather/draw hooks, stale-list draw + dangling walk, off-main removes, slot swap, "
+           "round-1 guards with EffectLog on, dump ok\n");
 }
