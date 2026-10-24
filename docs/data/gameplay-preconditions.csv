@@ -153,3 +153,5 @@ portal_prepare,TravelHandlers,Live,none (places the portal),cheat,,handler,live
 travel_home,TravelHandlers,Travel;Live,phone > Return Home,natural,on vacation / university / future,handler + R-TRAV-1,none
 travel_state,TravelHandlers,Any,none (read),harness,,handler,none
 uni_move_in,TravelHandlers,Travel,moving into the dorm on arrival,natural,University world,handler,none
+saver_like_save,SaverHandlers,Live,Save via a save mod (NRaas Saver V22 save path: its options model save under the current save name),cheat,no save in progress and no earlier saver_like_save still running,handler,none
+save_watch,SaverHandlers,Any,none (harness read: saves seen since the watch started),harness,,handler,none
