@@ -17811,5 +17811,197 @@
         }
       }
     ]
+  },
+  {
+    "id": "ip-world-dispose-loop",
+    "bug": "docs/74 §11 (a): every object Dispose on the world lot runs GameObject.Dispose(bool) -> LotCurrent.GetObjects<SeasonalLotMarker>() -> WorldLot.GetObjects<T> -> Queries.GetGlobalObjects(typeof(SeasonalLotMarker)) (Query_GetGlobalObjects, a whole-world walk): ~100-115 ms ScriptProxy.Dispose ticks in IP (off-lot Sims leaving, traffic cars, jigs)",
+    "fix": "ts3fixes seasonmarkercache (SeasonMarkerCache.cs, tuning kSeasonMarkerCache, default off): the marker query answered from a live list (OnStartup / Dispose postfixes, seeded once per world load), every 8th answer checked against the game",
+    "save": "Baseline-IP",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Per firing 10 tracked Sims spawned (spawn_sims puts them near their home lot corner; those standing on the street or a lot edge have the world lot as LotCurrent) and 10 driverless cars, then remove_sims disposes the Sims (the 'off-lot Sims leaving the world' owner). Arms flip seasonmarkercache; judge with hitch-ab.ts (ScriptProxy.Dispose ticks >= 100 ms per arm) and the counters.",
+    "steps": [
+      {
+        "cmd": "spawn_traffic",
+        "args": {
+          "count": 10
+        },
+        "waitS": 10,
+        "note": "traffic cars: their despawn is the other big Dispose owner"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "seasonmarkercache": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "spawn_sims",
+          "setup": true,
+          "args": {
+            "count": 10
+          },
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 5,
+          "maxS": 20
+        },
+        {
+          "cmd": "remove_sims",
+          "setup": false,
+          "args": {},
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 2,
+          "maxS": 20,
+          "note": "fire: Sims and their inventories disposed"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 40
+      },
+      "maxMinutes": 10
+    },
+    "expect": "no crash, no script errors; on arms: seasonmarkercache_seeds 1, seasonmarkercache_hits grows (about 7 of 8 marker queries), seasonmarkercache_verifies about hits / 7, seasonmarkercache_mismatches 0 (one mismatch turns the cache off for the session: read the applied log line); fewer ScriptProxy.Dispose ticks >= 100 ms than the off arms",
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "seasonmarkercache": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "ip-school-run-safespot-loop",
+    "bug": "docs/74 §11 (b), docs/95 §5.1: the rabbit hole shortcut (switch rabbithole, on) places an unseen school child through SafeSpot, up to 5 FindGoodLocation searches in one run of the child's task (sampled IP 287 ms DoInteraction -> AsyncWait run)",
+    "fix": "ts3fixes safespotyield (Fixes.cs SafeSpotYield, tuning kSafeSpotYield, default off): Simulator.Sleep(0) after each FindGoodLocation in the Sim's own task when MayYield(); after the yield the Sim must still be unseen, else the game's trip runs",
+    "save": "Baseline-IP",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Uses the save's own school run: go_to_work {school: true} queues GoToSchoolInRabbitHole (as Career.RegularWorkDayGoToWorkHandle does) and only works in the school-hours window (ShouldBeAtWork or IsAllowedToWork): start from a weekday-morning save or let the clock reach it at ultra before the loop; outside the window the optional steps fail and the firing counts no event. Child names are the save's school-age townies: fill `sims` from list_sims before the first run (the placeholders below make the step fail fast if left). Camera stays where the save puts it, so the children and the school must be off screen for the shortcut to fire (rabbithole_shortcuts grows).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "rabbithole": true,
+          "safespotreuse": false
+        },
+        "waitS": 1,
+        "note": "the shortcut under test on, reuse off so every try searches"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "safespotyield": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "go_to_work",
+          "setup": false,
+          "args": {
+            "sim": "<school child 1>",
+            "school": true
+          },
+          "waitS": 1,
+          "optional": true,
+          "note": "fire: school trips queued in the same minute"
+        },
+        {
+          "cmd": "go_to_work",
+          "setup": false,
+          "args": {
+            "sim": "<school child 2>",
+            "school": true
+          },
+          "waitS": 1,
+          "optional": true
+        },
+        {
+          "cmd": "go_to_work",
+          "setup": false,
+          "args": {
+            "sim": "<school child 3>",
+            "school": true
+          },
+          "waitS": 1,
+          "optional": true
+        },
+        {
+          "cmd": "go_to_work",
+          "setup": false,
+          "args": {
+            "sim": "<school child 4>",
+            "school": true
+          },
+          "waitS": 30,
+          "optional": true,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 5,
+          "maxS": 30,
+          "count": {
+            "counter": "rabbithole_calls"
+          }
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 8
+      },
+      "maxMinutes": 10
+    },
+    "expect": "no crash, no 'interp.c:3595' abort, no script errors, 0 stuck Sims; on arms: safespotyield_yields grows (about safespotreuse_searches), safespotyield_not_yielded about 0 for school trips, safespotyield_given_up small; rabbithole_shortcuts per call as in the off arms; DoInteraction -> AsyncWait task runs >= 250 ms fewer than off",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "safespotyield": false
+        }
+      }
+    ]
   }
 ]
