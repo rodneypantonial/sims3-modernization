@@ -13700,6 +13700,28 @@
     ]
   },
   {
+    "id": "bp-overwatch-stuckslice-loop",
+    "bug": "NRaas Overwatch Stuck Check: its walk over every Sim runs in one tick between two route checks (57 ms with no plan in a live chain run; SV soak 2026-10-24: 20 runs of 100-336 ms from one IsPointInLotSafelyRoutable to the next with 0.6-12 ms of route search, no lock wait, no GC; docs/145 §12)",
+    "fix": "ts3fixes overwatchstuckslice (default off, docs/145 §12): a tick at a Sim's start once the Stuck Check's stretch reached 8 ms. Arms flip it with the release set held (overwatchchain on, overwatchspread off, overwatchstuck on), so off = v0.1.5 behaviour. Loop form of bp-overwatch-ab-loop2: ABBA until 10 firings per arm; maxMinutes caps it. Draft, not run",
+    "expect": "no crash, no 'overwatchspread: ... failed' line, no new NRaas script error; both arms: owstuck_runs +1 and owstuck_sims ~ the actor count per firing; off arms: owstuck_slices +0, owstuck_max_stretch_us = the walk's longest stretch (attribution); on arms: owstuck_slices > 0, no OwChainTheirs task run >= 50 ms inside StuckCheck except a single route check (the stretch counter caps near 8 ms plus one Sim); same resets (Stuck Check notices / ResetTask count) in both arms within noise",
+    "save": "Baseline-BP",
+    "steps": [
+      { "cmd": "set_speed", "args": { "speed": "normal" }, "waitS": 2 }
+    ],
+    "loop": {
+      "steps": [
+        { "cmd": "patches", "setup": true, "args": { "overwatchspread": false, "overwatchchain": true, "overwatchstuck": true, "overwatchstuckslice": "$on" }, "waitS": 1, "note": "arm" },
+        { "cmd": "reflect_call", "setup": false, "args": { "path": "Ts3Fixes.Fixes.OverwatchSpreadNow", "args": ["all", 1] }, "waitS": 45, "note": "fire", "waitUntil": {"on": [{"counter": "owstuck_runs"}, {"quiet": 2000}], "off": [{"counter": "owstuck_runs"}, {"quiet": 2000}]}, "minS": 3, "maxS": 45 }
+      ],
+      "arms": ["off", "on", "on", "off"],
+      "until": { "perArm": 10 },
+      "maxMinutes": 20
+    },
+    "cleanup": [
+      { "cmd": "patches", "args": { "overwatchspread": false, "overwatchchain": false, "overwatchstuckslice": false } }
+    ]
+  },
+  {
     "id": "route-gate-crowd-loop",
     "bug": "RouteGate / TailUnlock / H2 / OptsInit had no forced repro: every route repro passes the gates, none forces every gate site per firing (docs/170 §4 needs-repro list)",
     "fix": "[RouteGate] (no runtime switch: on in both arms), [RouteAsync] TailUnlock and H2 (native_set arms), [OptsInit] (every plan's search options)",
