@@ -51,13 +51,13 @@ const sliceKeep = (n: number, slices: Slice[]) => {
 };
 // A/B iterations per arm of one load (timing verdict, docs/168 §10): repro firings by their '[arm|fire on|off #n]' step lines
 // (repro-loop --ab), else the kept --ab slices; null = no A/B in this run
-export function armIters(steps: string[] | undefined, slices: Slice[] | undefined, nRows: number): { on: number; off: number } | null {
+export function armIters(steps: string[] | undefined, slices: Slice[] | undefined, nRows: number): { on: number; off: number; src: 'repro' | 'slices' } | null {
   const it = { on: new Set<number>(), off: new Set<number>() };
   for (const s of steps ?? []) { const m = /\[[^\]]*\b(on|off) #(\d+)\]/.exec(s); if (m) it[m[1] as 'on' | 'off'].add(+m[2]); }
-  if (it.on.size || it.off.size) return { on: it.on.size, off: it.off.size };
+  if (it.on.size || it.off.size) return { on: it.on.size, off: it.off.size, src: 'repro' };
   if (!slices) return null;
   const keep = sliceKeep(nRows, slices);
-  return { on: slices.filter((s, i) => keep[i] && s.on).length, off: slices.filter((s, i) => keep[i] && !s.on).length };
+  return { on: slices.filter((s, i) => keep[i] && s.on).length, off: slices.filter((s, i) => keep[i] && !s.on).length, src: 'slices' };
 }
 export const runIters = (r: { tag: string; secs: number; rows: unknown[]; slices?: Slice[] }) => armIters(reproSteps(r.tag, r.secs), r.slices, r.rows.length);
 
@@ -344,7 +344,7 @@ export function reuseCands(rows: any[], id: string, since?: string, timingOf: (r
   for (const r of rows) {
     if (since && String(r.time ?? '') < since) continue;
     const wins = (r.repros ?? []).filter((w: any) => w.id === id || r.job === id);
-    const whole = !r.repros?.length && (r.job === id || r.run?.profile?.repro === id || r.profileTag === id);
+    const whole = !r.repros?.length && (r.job === id || bothOrdersBase(String(r.job)) === id || r.run?.profile?.repro === id || r.profileTag === id);
     if (!whole && !wins.length) continue;
     let t: ReturnType<typeof timingOf> | null = null;
     const got = () => t ??= timingOf(r);
@@ -354,7 +354,11 @@ export function reuseCands(rows: any[], id: string, since?: string, timingOf: (r
   }
   return out;
 }
-// in-load A/B runs with timing valid; valid-single runs of one job (or window) paired older -> newer, a build or job ini
+// <base>-offfirst / <base>-onfirst -> <base> (the both-orders pair of one in-load A/B); other ids unchanged
+const bothOrdersBase = (s: string) => s.replace(/-(off|on)first$/, '');
+// in-load A/B runs with timing valid, plus valid-half runs pooled with the opposite-order run of the same job (or window) and the
+// same asi + tuning (4 slices per arm together; in-load evidence, hitchReport's 'both orders, pair mean' row); unpaired valid-half
+// runs are listed but not used. valid-single runs of one job (or window) paired older -> newer, a build or job ini
 // difference flagged. Cross-run pairs are weaker evidence: two loads, and world state and machine drift between them
 export function pickReuse(cands: ReuseCand[]) {
   const groups = new Map<string, ReuseCand[]>();
@@ -364,16 +368,21 @@ export function pickReuse(cands: ReuseCand[]) {
     const a = g[i], flags = [a.asiSha !== b.asiSha && `asi ${h(a.asiSha)} vs ${h(b.asiSha)}`, a.tuning !== b.tuning && `ts3fixes tuning ${h(a.tuning)} vs ${h(b.tuning)}`, a.ini !== b.ini && 'job ini'].filter(Boolean);
     return { older: a.tag, newer: b.tag, title: `${b.job}: ${a.tag} -> ${b.tag} (cross-run, WEAKER evidence: two loads; ${flags.length ? `BUILD DIFFERS: ${flags.join(', ')}` : 'same build'})` };
   }));
-  return { ab: cands.filter(c => c.timing === 'valid').map(c => c.tag), singles: [...groups.values()].flat().map(c => c.tag), pairs };
+  const halves = cands.filter(c => c.timing === 'valid-half'), pooled: string[] = [];
+  for (const a of halves.filter(c => /-offfirst$/.test(c.tag))) {
+    const b = halves.find(c => c.tag === a.tag.replace(/-offfirst$/, '-onfirst') && bothOrdersBase(c.job) === bothOrdersBase(a.job) && c.asiSha === a.asiSha && c.tuning === a.tuning);
+    if (b) pooled.push(a.tag, b.tag);
+  }
+  return { ab: cands.filter(c => c.timing === 'valid').map(c => c.tag), pooled, unpaired: halves.map(c => c.tag).filter(t => !pooled.includes(t)), singles: [...groups.values()].flat().map(c => c.tag), pairs };
 }
 export function reuseReport(id: string, since?: string): string {
   const rows = existsSync(QUEUE) ? readdirSync(QUEUE).filter(f => /-\d{4}-\d\d-\d\d\.jsonl$/.test(f)).flatMap(f => jsonlRows(join(QUEUE, f))) : [];
-  const cands = reuseCands(rows, id, since), p = pickReuse(cands), tags = [...p.ab, ...p.singles].filter(t => !t.includes(' '));
+  const cands = reuseCands(rows, id, since), p = pickReuse(cands), tags = [...p.ab, ...p.pooled, ...p.singles].filter(t => !t.includes(' '));
   return [`### Reusable timing runs for ${id}${since ? ` since ${since}` : ''} (docs/168 §10)`, '',
-    `${p.ab.length} in-load A/B valid, ${p.singles.length} valid-single, ${p.pairs.length} cross-run pairs (WEAKER evidence than in-load A/B; their pair rows read older / newer in the off / on columns)`, '',
+    `${p.ab.length} in-load A/B valid, ${p.pooled.length / 2} both-orders pairs of valid-half runs (pooled: in-load A/B evidence, the 'both orders, pair mean' rows)${p.unpaired.length ? `, unpaired valid-half not used: ${p.unpaired.join(', ')}` : ''}, ${p.singles.length} valid-single, ${p.pairs.length} cross-run pairs (WEAKER evidence than in-load A/B; their pair rows read older / newer in the off / on columns)`, '',
     '| Run | Start UTC | Timing | asi | ts3fixes tuning |', '|---|---|---|---|---|',
     ...cands.map(c => `| ${c.tag} | ${c.time.slice(0, 16)} | ${c.timing}${c.why ? ` (${c.why.replace(/\|/g, '/')})` : ''} | ${c.asiSha?.slice(0, 12) ?? '?'} | ${c.tuning?.slice(0, 12) ?? '?'} |`),
-    '', tags.length ? hitchReport(tags, p.pairs) : 'no reusable runs (none valid or valid-single)'].join('\n');
+    '', tags.length ? hitchReport(tags, p.pairs) : 'no reusable runs (none valid, paired valid-half or valid-single)'].join('\n');
 }
 
 // worst-hitches.ts --json records by '<tag>|<hitch t>' (only iterations >= its --min)
@@ -681,10 +690,10 @@ function selfCheck() {
   // the repo ini as committed turns no measurement tool on (release defaults)
   assert.deepEqual(toolsOn(withBaseIni({ ini: {}, run: { profile: nf } }, readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.ini'), 'utf8'))), ['prof-lean', 'frames']);
   // timing verdict helpers (docs/168 §10): A/B iterations per arm from repro step lines, else kept --ab slices (ABBA 10 min: 2 + 2)
-  assert.deepEqual(armIters(['repro x step patches [arm off #1]: {}', 'repro x step reflect_call [fire off #1]: {}', 'repro x step patches [arm on #2]: {}', 'repro x step patches [arm on #3]: {}'], undefined, 0), { on: 2, off: 1 });
+  assert.deepEqual(armIters(['repro x step patches [arm off #1]: {}', 'repro x step reflect_call [fire off #1]: {}', 'repro x step patches [arm on #2]: {}', 'repro x step patches [arm on #3]: {}'], undefined, 0), { on: 2, off: 1, src: 'repro' });
   const abba = [{ from: 0, on: true }, { from: 120, on: false }, { from: 240, on: true }, { from: 360, on: true }, { from: 480, on: false }];
-  assert.deepEqual(armIters([], abba, 600), { on: 2, off: 2 });
-  assert.deepEqual(armIters(undefined, abba, 500), { on: 2, off: 1 }, 'a last slice under half length is out');
+  assert.deepEqual(armIters([], abba, 600), { on: 2, off: 2, src: 'slices' });
+  assert.deepEqual(armIters(undefined, abba, 500), { on: 2, off: 1, src: 'slices' }, 'a last slice under half length is out');
   assert.equal(armIters(['save_game'], undefined, 600), null);
   // --reuse: stored verdicts used as is, windows of a repros job, valid-single pairs older -> newer with build flags
   const rr = (job: string, time: string, timing: string, asiSha = 'a1', extra: object = {}) => ({ job, time, timing, timingWhy: '', asiSha, ini: {}, profileTag: `q-${time.slice(0, 10)}-${job}`, run: { profile: {} }, ...extra });
@@ -695,6 +704,13 @@ function selfCheck() {
   assert.deepEqual(cj.map(c => c.timing), ['valid-single', 'valid-single', 'invalid']);
   const pj = pickReuse(cj);
   assert.deepEqual([pj.ab, pj.singles, pj.pairs.map(x => [x.older, x.newer])], [[], ['q-2026-10-20-j', 'q-2026-10-22-j'], [['q-2026-10-20-j', 'q-2026-10-22-j']]]);
+  // valid-half: off-first + on-first of one job and build pool into in-load evidence; a lone or other-build half is listed only
+  const hrows = [rr('h-offfirst', '2026-10-21T01:00', 'valid-half'), rr('h-onfirst', '2026-10-21T02:00', 'valid-half'), rr('g-offfirst', '2026-10-21T03:00', 'valid-half'),
+    rr('g-onfirst', '2026-10-21T04:00', 'valid-half', 'zz'), rr('e-offfirst', '2026-10-21T05:00', 'valid-half')];
+  const ph = pickReuse(reuseCands(hrows, 'h', undefined, never));
+  assert.deepEqual([ph.pooled, ph.unpaired, ph.pairs], [['q-2026-10-21-h-offfirst', 'q-2026-10-21-h-onfirst'], [], []]);
+  assert.deepEqual(pickReuse(reuseCands(hrows, 'g', undefined, never)).unpaired, ['q-2026-10-21-g-offfirst', 'q-2026-10-21-g-onfirst'], 'different asi: not pooled');
+  assert.deepEqual(pickReuse(reuseCands(hrows, 'e', undefined, never)).pooled, []);
   assert.match(pj.pairs[0].title, /WEAKER evidence: two loads; BUILD DIFFERS: asi a1 vs b2\)$/);
   assert.match(pickReuse(reuseCands(qrows.slice(0, 2).map(r => ({ ...r, asiSha: 'a1' })), 'j', undefined, never)).pairs[0].title, /same build\)$/);
   assert.equal(reuseCands(qrows, 'j', '2026-10-21', never).length, 2, '--since');

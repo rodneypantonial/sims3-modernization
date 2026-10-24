@@ -44,10 +44,12 @@ export function classify(row: any, invalid: string | null = null): Verdict {
 // no other CPU >= 10%, no clock drop, nothing on the game CPUs or GPU), no profile runInvalid, only light measurement tools
 // that tool-costs.json allows in timing runs (heavy = invalid: heavy tool X; light with timing 'no' = correctness-only tool X),
 // and >= MIN_AB_ITERS iterations per arm (repro firings, else kept --ab slices). valid-single = the same without an A/B: one
-// side of a cross-run comparison with the same job id, asi sha256 and ts3fixes tuning digest (hitch-ab.ts --reuse)
+// side of a cross-run comparison with the same job id, asi sha256 and ts3fixes tuning digest (hitch-ab.ts --reuse). valid-half =
+// valid except an ABBA --ab run with MIN_AB_ITERS / 2 to MIN_AB_ITERS - 1 kept slices per arm (10 min = 2 + 2): valid once pooled
+// with the opposite-order run (-offfirst / -onfirst) of the same job and build; repro firings get no half (>= 4 per arm per run)
 export const MIN_AB_ITERS = 4;
-export type Timing = { timing: 'valid' | 'valid-single' | 'invalid'; why: string };
-export function timingVerdict(x: { verdict: Verdict; noise?: string | null; invalid?: string | null; tools: string[]; ab: boolean; perArm?: { on: number; off: number } | null }, costs: ToolCosts): Timing {
+export type Timing = { timing: 'valid' | 'valid-half' | 'valid-single' | 'invalid'; why: string };
+export function timingVerdict(x: { verdict: Verdict; noise?: string | null; invalid?: string | null; tools: string[]; ab: boolean; perArm?: { on: number; off: number; src?: string } | null }, costs: ToolCosts): Timing {
   const why: string[] = [];
   if (x.verdict.v !== 'PASS') why.push(`job ${x.verdict.v}${x.verdict.why ? `: ${x.verdict.why.slice(0, 120)}` : ''}`);
   if (x.noise !== 'low') why.push(`noise ${x.noise ?? 'unknown'}`);
@@ -56,9 +58,10 @@ export function timingVerdict(x: { verdict: Verdict; noise?: string | null; inva
     const c = costs.tools[t];
     if (!c) why.push(`unknown tool ${t}`); else if (c.class === 'heavy') why.push(`heavy tool ${t}`); else if (c.timing === 'no') why.push(`correctness-only tool ${t}`);
   }
+  const lo = x.perArm ? Math.min(x.perArm.on, x.perArm.off) : 0, half = x.perArm?.src === 'slices' && lo >= MIN_AB_ITERS / 2 && lo < MIN_AB_ITERS;
   if (x.ab && !x.perArm) why.push('A/B iterations unknown');
-  else if (x.ab && Math.min(x.perArm!.on, x.perArm!.off) < MIN_AB_ITERS) why.push(`A/B ${x.perArm!.off} off / ${x.perArm!.on} on iterations, < ${MIN_AB_ITERS} per arm`);
-  return why.length ? { timing: 'invalid', why: why.join('; ') } : { timing: x.ab ? 'valid' : 'valid-single', why: '' };
+  else if (x.ab && lo < MIN_AB_ITERS && !half) why.push(`A/B ${x.perArm!.off} off / ${x.perArm!.on} on iterations, < ${MIN_AB_ITERS} per arm${x.perArm!.src === 'slices' ? '' : ' (repro firings)'}`);
+  return why.length ? { timing: 'invalid', why: why.join('; ') } : { timing: !x.ab ? 'valid-single' : half ? 'valid-half' : 'valid', why: '' };
 }
 export const timingText = (t: { timing: string; why: string }) => t.timing === 'invalid' ? `invalid (${t.why})` : t.timing;
 const subPass = (rr: any) => ({ ...rr, pass: rr.exitCode === 0 && !(rr.verdict ?? []).some((l: string) => /^FAIL/.test(l)) });
@@ -80,7 +83,8 @@ export function rowTiming(row: any, iniText?: string | null, costs: ToolCosts = 
   }
   const ws = Object.entries(windows), bad = ws.filter(([, t]) => t.timing === 'invalid'), jv = classify(row);
   const why = [...(jv.v === 'PASS' ? [] : [`job ${jv.v}${jv.why ? `: ${jv.why.slice(0, 120)}` : ''}`]), ...bad.map(([id, t]) => `${id}: ${t.why}`)];
-  return { timing: why.length ? 'invalid' : ws.every(([, t]) => t.timing === 'valid') ? 'valid' : 'valid-single', why: why.join('; '), windows };
+  const all = (ok: string[]) => ws.every(([, t]) => ok.includes(t.timing));
+  return { timing: why.length ? 'invalid' : all(['valid']) ? 'valid' : all(['valid', 'valid-half']) ? 'valid-half' : 'valid-single', why: why.join('; '), windows };
 }
 
 // hitch numbers of a profile arm: per 10 min >= 300 / >= 1000, max, p99, it/s
@@ -117,7 +121,7 @@ export function verdictTable(file: string, baseline?: string): string {
     add(row.job, row, row.repros?.length ? null : row.profileTag ?? null, row.minutes ?? '-', t);
     for (const rr of row.repros ?? []) add(`${row.job} / ${rr.id}`, subPass(rr), rr.tag, '', rr.timing ? { timing: rr.timing, why: rr.timingWhy ?? '' } : (t as any).windows?.[rr.id]);
   }
-  out.push('', `${count.PASS} PASS, ${count.FAIL} FAIL, ${count.VOID} VOID of ${count.PASS + count.FAIL + count.VOID}. Timing (docs/168 §10): valid = in-load A/B usable as timing evidence, valid-single = one side of a cross-run comparison (hitch-ab.ts --reuse). A/B runs: off / on. p99 '<50' = below the profiler's 50 ms hitch threshold.`);
+  out.push('', `${count.PASS} PASS, ${count.FAIL} FAIL, ${count.VOID} VOID of ${count.PASS + count.FAIL + count.VOID}. Timing (docs/168 §10): valid = in-load A/B usable as timing evidence, valid-half = valid once pooled with the opposite-order run (same job, same build), valid-single = one side of a cross-run comparison (hitch-ab.ts --reuse). A/B runs: off / on. p99 '<50' = below the profiler's 50 ms hitch threshold.`);
   return out.join('\n');
 }
 
@@ -135,10 +139,14 @@ function selfCheck() {
   assert.deepEqual(numCells({ off: { per300: 1, per1000: 0, max: 300, p99: null, its: 50, n1000: 0, mins: 1 }, on: { per300: 2, per1000: 0, max: 400, p99: 80, its: 60, n1000: 0, mins: 1 } }),
     ['1.0 / 2.0', '0.0 / 0.0', '300 / 400', '<50 / 80', '50.0 / 60.0']);
   // timing verdict (docs/168 §10): fixtures only, no game data (CI runs on Linux without probe-out)
-  const tc = toolCosts(), ok = { verdict: { v: 'PASS' as const, why: '' }, noise: 'low', tools: ['prof-lean', 'frames'], ab: true, perArm: { on: 4, off: 4 } };
+  const tc = toolCosts(), ok = { verdict: { v: 'PASS' as const, why: '' }, noise: 'low', tools: ['prof-lean', 'frames'], ab: true, perArm: { on: 4, off: 4, src: 'slices' } };
   assert.deepEqual(timingVerdict(ok, tc), { timing: 'valid', why: '' });
   assert.deepEqual(timingVerdict({ ...ok, ab: false, perArm: null }, tc), { timing: 'valid-single', why: '' });
-  assert.equal(timingVerdict({ ...ok, perArm: { on: 2, off: 2 } }, tc).why, 'A/B 2 off / 2 on iterations, < 4 per arm');
+  assert.deepEqual(timingVerdict({ ...ok, perArm: { on: 2, off: 2, src: 'slices' } }, tc), { timing: 'valid-half', why: '' }, '10-min ABBA: valid once both orders pool');
+  assert.equal(timingVerdict({ ...ok, perArm: { on: 3, off: 2, src: 'slices' } }, tc).timing, 'valid-half');
+  assert.equal(timingVerdict({ ...ok, perArm: { on: 1, off: 2, src: 'slices' } }, tc).why, 'A/B 2 off / 1 on iterations, < 4 per arm');
+  assert.equal(timingVerdict({ ...ok, perArm: { on: 2, off: 2, src: 'repro' } }, tc).why, 'A/B 2 off / 2 on iterations, < 4 per arm (repro firings)');
+  assert.equal(timingVerdict({ ...ok, noise: 'medium', perArm: { on: 2, off: 2, src: 'slices' } }, tc).why, 'noise medium');
   assert.equal(timingVerdict({ ...ok, perArm: null }, tc).why, 'A/B iterations unknown');
   assert.equal(timingVerdict({ ...ok, noise: 'medium' }, tc).why, 'noise medium');
   assert.equal(timingVerdict({ ...ok, noise: undefined }, tc).why, 'noise unknown');

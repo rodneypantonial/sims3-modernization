@@ -11,7 +11,7 @@
 // pin (default on, TS3_PIN=off): while the game is up TS3W.exe runs on the game CPUs at High priority and heavy user apps on
 // the rest, put back after each job and on exit (pin.ts). Every job samples machine load (machine-load.ts) into
 // <queue>-<date>-<job>-machine.jsonl: row.machine (full line), row.noise (low|medium|high) and the short form in the md note.
-// Timing verdict (docs/168 §10, run-verdict.ts rowTiming): row.timing valid | valid-single | invalid + row.timingWhy (and per
+// Timing verdict (docs/168 §10, run-verdict.ts rowTiming): row.timing valid | valid-half | valid-single | invalid + row.timingWhy (and per
 // profile.repros window rr.timing), from the row's noise, verdict, the measurement tools of the ini it ran with and the A/B
 // iterations per arm; shown in the md note. hitch-ab.ts --reuse collects valid runs as timing evidence.
 // Profile (timing) jobs: ~2.5 min in, other CPU >= 10% or a clock drop over the samples so far stops the job ("noisy machine
