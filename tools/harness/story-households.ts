@@ -384,6 +384,10 @@ async function hookCheck() {
   assert.equal(fundCalls[0].args.funds, 30000);
   assert.ok(fundLog.at(-1).ok && fundLog.at(-1).realism === 'cheat' && fundLog.at(-1).funds_cheat === 30000 && fundLog.at(-1).cas_funds === 20000);
   assert.ok(!('funds' in calls[0].args) && logged[0].realism === 'natural', 'no override: CAS funds, natural');
+  // story.householdLot: make_household gets the lot id; without it the game picks (no lot arg)
+  const lotCalls: any[] = [];
+  await createHousehold({ log: () => {}, now: () => 0, ag: async (cmd: string, args?: any) => { if (cmd === 'make_household') lotCalls.push(args); return shop(cmd, args); } }, 'lonely-genius', 1, undefined, '123');
+  assert.ok(lotCalls[0].lot === '123' && !('lot' in calls[0].args), 'householdLot reaches make_household only when set');
   // agent source (no game here): crib only from Kids > Furniture / Beds by class, never Kids > Misc; in-house placement; lot fallback
   const src = (f: string) => readFileSync(join(import.meta.dirname, '..', '..', 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', f), 'utf8');
   const hs = src('HouseholdHandlers.cs'), kinds = /static string\[\] KindsFor[\s\S]*?\n {8}\}/.exec(hs)?.[0] ?? '';
