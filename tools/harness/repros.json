@@ -22734,7 +22734,7 @@
     "bug": "docs/185 §2 (I-319-3/4): ts3fixes sends the async START before the original Route.Plan runs AboutToPlanCallback, so the job plans without that plan's callback inputs, and the late SimRoutingComponent.AboutToPlanRouteCallback clears LockedDoorsDuringPlan the job just filled: a FailedBecauseDestinationPortalLocked plan then fails in place instead of the Sim walking to the locked door (DoRouteFailForDoor); may add Overwatch StuckCheck V2 counts (I-319-7)",
     "fix": "ts3fixes preplancb (RouteBackoff.cs PreCb, docs/185 §5, tuning kPrePlanCallback, default off; built 2026-10-24, not run): AboutToPlanCallback runs before the START, the job's LockedDoorsDuringPlan is put back after the original Plan's second callback emptied it. Arms A/B show today's difference, arm C (routeasync 1 + preplancb) should match arm A",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED: first run bp-preplancb-order (night-1024-new, 2026-10-24) invalid, all 6 visits queued:false: autonomous VisitLot fails Lot.CommonVisitTest (Wogan already on an autonomous visit, Johnny going home from one: visit-frequency / LastVisitedSomeone gates); visits now autonomous: false (player-directed, cancels their own queued autonomy) and stepsRequire fails the job unless all 6 queue (docs/185 §6.1). Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside.",
+    "note": "UNVERIFIED: first run bp-preplancb-order (night-1024-new, 2026-10-24) invalid, all 6 visits queued:false: autonomous VisitLot fails Lot.CommonVisitTest (Wogan already on an autonomous visit, Johnny going home from one: visit-frequency / LastVisitedSomeone gates); visits now autonomous: false (player-directed, cancels their own queued autonomy) and stepsRequire fails the job unless all 6 queue (docs/185 §6.1). Second run (verify-preplancb-order, 2026-10-25) still 0 of 6: Def_TestFailed 'This is a private residence. Please use the Electronic Gate to ring the household.' = the home is a celebrity lot (Electronic Gate), CanVisitCelebrityLot needs liking > 25 with an adult at home: modify_relationship setup steps added (docs/185 §6.2). Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside.",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -22746,6 +22746,26 @@
         },
         "waitS": 2,
         "note": "lock for everyone but the household"
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "other": "active",
+          "liking": 50
+        },
+        "waitS": 1,
+        "note": "setup (cheat): the home has an Electronic Gate (Lot.IsCelebrityLot), so VisitLot needs liking > ElectronicGate.kVisitRelationshipThreshold (25) with an adult at home (Lot.CanVisitCelebrityLot)"
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "Johnny Jones",
+          "other": "active",
+          "liking": 50
+        },
+        "waitS": 1,
+        "note": "setup (cheat): same gate for the second visitor"
       },
       {
         "cmd": "native_set",
