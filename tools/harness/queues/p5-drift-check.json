@@ -3,7 +3,7 @@
  "jobs": [
   {
    "id": "ip-p5-drift-watch",
-   "note": "Rerun (docs/157 §10): PASS also needs rpHold_0 >= 1 (a lot's rebase was held for its diff) and the start-up lines for AuditHoldRebase=1 and Follow=1. Read: 'snap replay audit diff lot ...: ran on the drifted clone' lines with the entries before them (only live / only in the clone, owner line: FMEs no live map node holds = the I-157-6 leftover class, held FMEs = a missed writer); rpHold_1 (released by the diff) vs rpHold_2 (timeout: the diff did not run within one cut); wpCtor (constructor pairs, no longer logged); wpFollow_0/1 and the 'removed ... DRn disarmed' / 're-armed' lines; hit lines now name the child in the block (id, parent). Earlier: PASS: no crash; the start-up lines for ReplayAuditEvery=1 and the Lot= watch; rpAudits > 0 (audits ran); wpArms >= 1 (a child on the lot was armed). Read after the run: 'watchpoint DRn hit' lines (eip, thread, route worker, job 0/1, stack) and whether that lot then logs 'snap replay audit MISMATCH lot 0x08F3005353628460'; the diff line's 'audit at ring S, now T' (I-157-11); counters wpHits, wrZ_0..2, wrP30_0..2 (all / during a job / on the lot's footprints) in row.nativeDelta. A hit at eip 0x62627B or outside W1/W2 on a lot that mismatches names the unrecorded writer (I-157-12). No hit and no mismatch on the lot = inconclusive. tools/p5-mismatch-report.ts on the log copy classes the mismatches.",
+   "note": "Rerun (docs/157 §10): the arm and hold checks are log lines, not counter deltas (the 2026-10-24 run armed all 4 before the queue's c0 snapshot: wpArms delta 0, absolute 4, a false FAIL). PASS also needs one 'armed DRn at its insert' line, one 'ran on the drifted clone' diff line (a lot's rebase held for its diff and released by it) and the start-up lines for AuditHoldRebase=1 and Follow=1. Read: 'snap replay audit diff lot ...: ran on the drifted clone' lines with the entries before them (only live / only in the clone, owner line: FMEs no live map node holds = the I-157-6 leftover class, held FMEs = a missed writer); rpHold_1 (released by the diff) vs rpHold_2 (timeout: the diff did not run within one cut); wpCtor (constructor pairs, no longer logged); wpFollow_0/1 and the 'removed ... DRn disarmed' / 're-armed' lines; hit lines now name the child in the block (id, parent). Earlier: PASS: no crash; the start-up lines for ReplayAuditEvery=1 and the Lot= watch; rpAudits > 0 (audits ran); wpArms >= 1 (a child on the lot was armed). Read after the run: 'watchpoint DRn hit' lines (eip, thread, route worker, job 0/1, stack) and whether that lot then logs 'snap replay audit MISMATCH lot 0x08F3005353628460'; the diff line's 'audit at ring S, now T' (I-157-11); counters wpHits, wrZ_0..2, wrP30_0..2 (all / during a job / on the lot's footprints) in row.nativeDelta. A hit at eip 0x62627B or outside W1/W2 on a lot that mismatches names the unrecorded writer (I-157-12). No hit and no mismatch on the lot = inconclusive. tools/p5-mismatch-report.ts on the log copy classes the mismatches.",
    "asi": "game-copy/ts3native.asi.p5hold",
    "save": "Baseline-IP-Spring",
    "minCounters": 111,
@@ -65,10 +65,12 @@
    "gameArgs": [
     "-disablestoryprogression"
    ],
-   "nativeRequire": "rpAudits>=1,wpArms>=1,wpHits>=0,wrZ_0>=0,wrZ_1>=0,wrZ_2>=0,wrP30_0>=0,wrP30_1>=0,wrP30_2>=0,rpMis>=0,wpCtor>=0,wpFollow_0>=0,wpFollow_1>=0,rpHold_0>=1,rpHold_1>=0,rpHold_2>=0",
+   "nativeRequire": "rpAudits>=1,wpArms>=0,wpHits>=0,wrZ_0>=0,wrZ_1>=0,wrZ_2>=0,wrP30_0>=0,wrP30_1>=0,wrP30_2>=0,rpMis>=0,wpCtor>=0,wpFollow_0>=0,wpFollow_1>=0,rpHold_0>=0,rpHold_1>=0,rpHold_2>=0",
    "logRequire": {
     "route snapshot lots: replay .*ReplayAuditEvery=1,.*AuditHoldRebase=1": 1,
     "watchpoint: Lot=0x08F3005353628460 Arms=4 Follow=1": 1,
+    "watchpoint: lot 0x08F3005353628460 child footprint 0x[0-9A-F]+ .* armed DR\\d at its insert": 1,
+    "snap replay audit diff lot 0x[0-9A-F]+: ran on the drifted clone": 1,
     "OK   detour child z setter 0x626270": 1,
     "OK   detour parent \\+0x30 setter 0x620D80": 1
    },
