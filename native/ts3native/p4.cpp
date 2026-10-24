@@ -1104,7 +1104,24 @@ static void P4PutKey(const P4Key& k) {
 // g_p4LaWhy: why the last P4LotAt found no lot (0.36.51, docs/94 §24.10: g1dump found no lot for an in-room start): lots
 // walked, lots with a Q, the nearest lot by the lot-frame test (its signed inside distance, lot-frame point, Q bounds and
 // side +0x38), and how many lots hold the point when the Q bounds are read as world coordinates instead.
-struct P4LaWhy { int st, lots, withQ, worldHits; float bestD, lx, lz, qb[4], side; unsigned __int64 key; };
+// 0.36.54 (docs/94 §24.12): the Q vector is indexed by level - g+0x40 and a slot may be NULL (RoomGraph_NodeFor 0x6320D0
+// checks both); 0.36.51 took slot 0 only, so a lot with g+0x40 < 0 and no Q at that lowest level read as "no Q" (g1dump2:
+// 56 of 82 lots, the in-room start's lot among them [inferred]). P4LotAt now takes the level-0 slot, else the first
+// non-NULL one; slot0Null counts the lots the old rule missed. lot[]: every lot walked (key, g+0x40, slots, non-NULL mask,
+// raw +0x74/+0x78, byte +0x8C, world -> lot translation g+0xD0/+0xD8, the point in its frame), logged once per side.
+static const int kLaLots = 128;
+struct P4LaLot { unsigned __int64 key; int base, nSlots; DWORD mask, v74, v78; BYTE f8c, used; float tx, tz, lx, lz; };
+struct P4LaWhy { int st, lots, withQ, worldHits, slot0Null, qSlot; float bestD, lx, lz, qb[4], side; unsigned __int64 key; P4LaLot lot[kLaLots]; };
+static const u8* P4LotQ(const u8* g, int* slot, bool* slot0Null) {  // the level-0 Q of lot graph g (as 0x6320D0), else the first set
+    const u8* b = RpP(g + 0x74);
+    const u8* e = RpP(g + 0x78);
+    const int n = b && e > b ? (int)((e - b) / 4) : 0, i0 = -(int)RpD(g + 0x40);
+    *slot0Null = n > 0 && !RpP(b);
+    if (i0 >= 0 && i0 < n && RpP(b + 4 * i0)) return *slot = i0, RpP(b + 4 * i0);
+    for (int i = 0; i < n && i < 64; i++)
+        if (RpP(b + 4 * i)) return *slot = i, RpP(b + 4 * i);
+    return NULL;
+}
 static P4LaWhy g_p4LaWhy;
 static const u8* P4LotAt(const u8* world, float x, float z, unsigned __int64* key) {
     P4LaWhy& w = g_p4LaWhy;
@@ -1122,11 +1139,23 @@ static const u8* P4LotAt(const u8* world, float x, float z, unsigned __int64* ke
         for (const u8* nd = (const u8*)(uintptr_t)bk[i]; nd && (DWORD)(uintptr_t)nd != sentinel && n < 4096; nd = RpP(nd + 0x190), n++) {
             w.lots++;
             const u8* g = nd + 0x10;
-            const u8* q = RpP(g + 0x74) && RpP(g + 0x78) > RpP(g + 0x74) ? RpP(RpP(g + 0x74)) : NULL;
-            if (!q) continue;
-            w.withQ++;
             const float* m = (const float*)(g + 0xA0);
             const float lx = x * m[0] + z * m[8] + m[12], lz = x * m[2] + z * m[10] + m[14];
+            int slot = -1;
+            bool s0 = false;
+            const u8* q = P4LotQ(g, &slot, &s0);
+            if (w.lots <= kLaLots) {
+                P4LaLot& r = w.lot[w.lots - 1];
+                const u8* b = RpP(g + 0x74);
+                const u8* e = RpP(g + 0x78);
+                r.key = (unsigned __int64)RpD(nd + 4) << 32 | RpD(nd), r.base = (int)RpD(g + 0x40);
+                r.nSlots = b && e > b ? (int)((e - b) / 4) : 0, r.v74 = (DWORD)(uintptr_t)b, r.v78 = (DWORD)(uintptr_t)e, r.mask = 0;
+                for (int j = 0; j < r.nSlots && j < 32; j++) r.mask |= RpP(b + 4 * j) ? 1u << j : 0;
+                r.f8c = g[0x8C], r.used = 1, r.tx = m[12], r.tz = m[14], r.lx = lx, r.lz = lz;
+            }
+            if (!q) continue;
+            w.withQ++;
+            if (s0) w.slot0Null++;
             const float* qb = (const float*)(q + 4);
             float d = lx - qb[0];
             if (qb[2] - lx < d) d = qb[2] - lx;
@@ -1138,7 +1167,7 @@ static const u8* P4LotAt(const u8* world, float x, float z, unsigned __int64* ke
                 memcpy(w.qb, qb, sizeof(w.qb));
                 w.key = (unsigned __int64)RpD(nd + 4) << 32 | RpD(nd);
             }
-            if (d >= 0 && d > bestD) bestD = d, best = g, *key = (unsigned __int64)RpD(nd + 4) << 32 | RpD(nd);
+            if (d >= 0 && d > bestD) bestD = d, best = g, w.qSlot = slot, *key =(unsigned __int64)RpD(nd + 4) << 32 | RpD(nd);
         }
     w.st = best ? 0 : 3;  // 3 no lot holds the point
     return best;
@@ -1146,8 +1175,16 @@ static const u8* P4LotAt(const u8* world, float x, float z, unsigned __int64* ke
 static void P4LaLog(unsigned long seq, const char* side) {
     const P4LaWhy& w = g_p4LaWhy;
     Log("P4 lot lookup plan %lu %s: no lot (why %d): lots %d, with Q %d, nearest 0x%016llX inside %.3f, lot-frame point (%.3f, %.3f), "
-        "Q bounds [%.3f,%.3f,%.3f,%.3f] side %.3f; lots holding the point in world-frame bounds %d",
-        seq, side, w.st, w.lots, w.withQ, w.key, w.bestD, w.lx, w.lz, w.qb[0], w.qb[1], w.qb[2], w.qb[3], w.side, w.worldHits);
+        "Q bounds [%.3f,%.3f,%.3f,%.3f] side %.3f; lots holding the point in world-frame bounds %d; lots with slot 0 NULL %d",
+        seq, side, w.st, w.lots, w.withQ, w.key, w.bestD, w.lx, w.lz, w.qb[0], w.qb[1], w.qb[2], w.qb[3], w.side, w.worldHits, w.slot0Null);
+}
+static void P4LaTableLog(unsigned long seq, const char* side, const P4LaWhy& w) {  // once per side (the caller gates it)
+    Log("P4 lot table plan %lu %s: lots %d, with Q %d (slot 0 NULL %d), picked slot %d", seq, side, w.lots, w.withQ, w.slot0Null, w.qSlot);
+    for (int i = 0; i < w.lots && i < kLaLots; i++) {
+        const P4LaLot& r = w.lot[i];
+        Log("P4 lot table %s: 0x%016llX base %d slots %d mask 0x%lX v74 0x%08lX v78 0x%08lX f8c 0x%02X t (%.3f, %.3f) point (%.3f, %.3f)",
+            side, r.key, r.base, r.nSlots, r.mask, r.v74, r.v78, r.f8c, r.tx, r.tz, r.lx, r.lz);
+    }
 }
 static void P4BoxToLot(const u8* g, const float* w, float* l) {  // the world box's 4 corners through g+0xA0, then their bounds
     const float* m = (const float*)(g + 0xA0);

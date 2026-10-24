@@ -10927,7 +10927,7 @@ static void TestP4LotDump() {
         u8 world[0xA00], P[0x100], M[0x20], Q[0x60], root[0x20], mid[0x20], leaf[0x20], fme[2][0x20], fp[2][0x50], cache[2][0x24];
         u8 poly[2][16], mnode[2][0x14];
         __declspec(align(16)) u8 node[0x200];
-        DWORD bk[2], mbk[1], qv[1], arr[3];
+        DWORD bk[2], mbk[1], qv[2], arr[3];
         float pts[2][8];
     };
     static Side sd[2];  // 0 live, 1 clone
@@ -11057,6 +11057,24 @@ static void TestP4LotDump() {
     g_p4LdLeft = 8, g_p4LdOn = false;
     P4LdCapture(job, sd[1].world, 2);
     assert(!g_p4LdRec);
+    // 0.36.54 (docs/94 §24.12): Q vector indexed by level - g+0x40 (0x6320D0); base -1 with the slot-0 (basement) Q NULL:
+    // the level-0 Q in slot 1 is found (0.36.51 read slot 0 only: "no lot"), the lot table records base, slots and mask
+    g_p4LdOn = true, g_p4LdLeft = 8;
+    for (int w = 0; w < 2; w++) {
+        u8* g = sd[w].node + 0x10;
+        sd[w].qv[0] = 0, sd[w].qv[1] = (DWORD)(uintptr_t)sd[w].Q;
+        *(int*)(g + 0x40) = -1, *(DWORD**)(g + 0x78) = sd[w].qv + 2;
+    }
+    P4LdCapture(job, sd[1].world, 2);
+    assert(g_p4LdRec && g_p4LdC.state == 1 && g_p4LdL.state == 1 && g_p4LdC.lot == lot && g_p4LdC.nQ == 2 && g_p4LdL.n == 1);
+    assert(g_p4LdC.why.qSlot == 1 && g_p4LdC.why.slot0Null == 1 && g_p4LdC.why.withQ == 1 && g_p4LdC.why.lots == 1);
+    assert(g_p4LdC.why.lot[0].key == lot && g_p4LdC.why.lot[0].base == -1 && g_p4LdC.why.lot[0].nSlots == 2 && g_p4LdC.why.lot[0].mask == 2);
+    for (int w = 0; w < 2; w++) {  // back to one slot, base 0
+        u8* g = sd[w].node + 0x10;
+        sd[w].qv[0] = (DWORD)(uintptr_t)sd[w].Q;
+        *(int*)(g + 0x40) = 0, *(DWORD**)(g + 0x78) = sd[w].qv + 1;
+    }
+    g_p4LdRec = false;
     // a fault in the walk (a broken lot table) is a "fault" state, never a crash
     g_p4LdOn = true;
     *(DWORD*)(sd[1].P + 0x4C) = 0x10;

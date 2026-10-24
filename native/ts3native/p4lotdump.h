@@ -62,10 +62,11 @@ static void P4LdTree(P4LdSide& s, int q, const u8* n, float x0, float z0, float 
 }
 
 static void P4LdWalk(const u8* world, P4LdSide& s) {
-    s.n = s.more = s.nQ = 0, s.lot = 0;
+    s.n = s.more = s.nQ = 0, s.lot = 0, s.why.lots = 0;
     __try {
         const u8* g = P4LotAt(world, g_p4LdPt[0], g_p4LdPt[1], &s.lot);
-        if (!g) { s.state = 4, s.why = g_p4LaWhy; return; }
+        s.why = g_p4LaWhy;
+        if (!g) { s.state = 4; return; }
         P4BoxToLot(g, g_p4ObBox, s.lb);
         const u8* qv = RpP(g + 0x74);
         const u8* qe = RpP(g + 0x78);
@@ -182,6 +183,9 @@ static void P4LdLog(const P4Job& c) {
         g_p4LdL.n, g_p4LdND, only[0], only[1], bit[0], bit[1], bit[2], bit[3], bit[4]);
     if (g_p4LdC.state == 4) g_p4LaWhy = g_p4LdC.why, P4LaLog(c.seq, "clone");
     if (g_p4LdL.state == 4) g_p4LaWhy = g_p4LdL.why, P4LaLog(c.seq, "live");
+    static bool tabC, tabL;  // 0.36.54: the whole lot table once per side (docs/94 §24.12)
+    if (!tabC && g_p4LdC.why.lots) tabC = true, P4LaTableLog(c.seq, "clone", g_p4LdC.why);
+    if (!tabL && g_p4LdL.why.lots) tabL = true, P4LaTableLog(c.seq, "live", g_p4LdL.why);
     for (int i = 0; i < g_p4LdND && i < kLdLog; i++) {
         const P4LdDiff& d = g_p4LdD[i];
         const P4LdEnt& e = d.c >= 0 ? g_p4LdC.e[d.c] : g_p4LdL.e[d.l];
