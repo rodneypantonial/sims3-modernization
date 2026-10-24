@@ -1074,6 +1074,13 @@ static u8* __cdecl FbjdSeeIc(u8* out, DWORD handle) {
     g_fbjdSeen = g_pdWkTid == GetCurrentThreadId() && t_fbDeadline ? 1 : 0;
     return FakeIc(out, handle);
 }
+// docs/163 §10: the probe job's cap and deadline slot as the worker's IC call sees them (a cut is simulated: capped)
+static u8* __cdecl ScSeeIc(u8* out, DWORD handle) {
+    g_fbSeenCap = t_fbCapUs;
+    if (t_fbCapUs) t_fbCapHit = 1;
+    return FbjdSeeIc(out, handle);
+}
+static u8 Probe(DWORD h) { return GetOptionHook(h, 0, kProbeHi, 1); }  // ts3fixes stuckcheckcap PROBE mark
 static u8 g_fbCtx[12], g_fbInfo[3][12], g_fbMeth[2][0x20], g_fbCls[2][0x40];
 static DWORD g_fbFrame[3][2];
 static const u8* __cdecl FbFakeCtx() { return g_fbCtx; }
@@ -1255,6 +1262,41 @@ static void TestFallback() {
         k.fbjdReady = rdy0, k.fbjcMode = 0;
         memset(k.fbjdLong, 0, sizeof(k.fbjdLong));
         g_icPlanOrig = FbCapIc;
+    }
+    // docs/163 §10 stuckcheckcap: a PROBE mark makes this route's next own START a job under PlanDeadlineMs (cap + the deadline
+    // stubs' worker slot); unmarked STARTs, a mark on another route, a used mark and PlanDeadlineMs 0 leave own jobs uncut
+    {
+        const LONG pd0 = k.pdUs, rdy0 = k.pdReady, capped0 = k.fbjcCapped;
+        k.pdUs = 300000, k.pdReady = 7;
+        g_icPlanOrig = ScSeeIc;
+        g_fbSeenCap = g_fbjdSeen = -1;
+        assert(Probe(kH1) == 1 && Start(kH1) && JobFor(kH1)->probe == 1 && JobFor(kH1)->fb == 0);
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 300000 && g_fbjdSeen == 1 && g_pdWkTid == 0 && t_scProbe == 0);
+        assert(k.fbjcCapped == capped0);  // a cut probe is not a capped foreign job
+        Cancel(kH1);
+        g_fbSeenCap = g_fbjdSeen = -1;
+        assert(Start(kH1) && JobFor(kH1)->probe == 0);  // the mark was used up
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 0 && g_fbjdSeen == 0);
+        Cancel(kH1);
+        assert(Probe(kH2) == 1 && Start(kH1) && JobFor(kH1)->probe == 0);  // marked another route: not this one
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out);
+        Cancel(kH1);
+        assert(Start(kH2) && JobFor(kH2)->probe == 0);  // kH1's START took the mark away
+        WaitReady(kH2);
+        assert(IcPlanHook(out, kH2) == out);
+        Cancel(kH2);
+        k.pdUs = 0;
+        g_fbSeenCap = -1;
+        assert(Probe(kH1) == 0 && Start(kH1) && JobFor(kH1)->probe == 0);  // no PlanDeadlineMs: no mark
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 0);
+        Cancel(kH1);
+        k.pdUs = pd0, k.pdReady = rdy0;
+        g_icPlanOrig = FbCapIc;
+        printf("stuckcheckcap PROBE (docs/163 §10): marked own START cut at PlanDeadlineMs on the worker, one START per mark ok\n");
     }
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {

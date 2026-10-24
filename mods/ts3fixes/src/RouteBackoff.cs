@@ -35,6 +35,7 @@ namespace Ts3Fixes
                 RouteSrcCall src = RouteSrcBegin(this, 0, Vector3.Invalid); // routesrc: source of this plan (RouteSources.cs, docs/151)
                 RoutePlanResult r = PlanBackoff();
                 NotePlanResult(Follower, r.mType == RoutePlanResultType.Succeeded, this); // the stuck watchdog's route-fail count and success memo (RouteFixes.cs)
+                StuckCheckPlanned(r.mType == RoutePlanResultType.Succeeded); // docs/163 §10 stuck-check outcome counters (FewerPlans.cs)
                 RouteSrcEnd(this, src, r.mType == RoutePlanResultType.Succeeded);
                 return r;
             }
@@ -184,6 +185,7 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 c[slot]++;
                 PreCb(0, ref pre);
+                if (slot == 253 && sStuckCap && GetOption2(kProbe)) c[297]++; // docs/163 §10 stuckcheckcap (FewerPlans.cs StuckCheckRun)
                 if (!GetOption(kAsyncStart)) return false;
                 c[254]++;
                 return true;
@@ -391,6 +393,8 @@ namespace Ts3Fixes
             }
             const int kStepAsideMaxMs = 10000;
             static readonly Sims3.SimIFace.Route.RouteOption2 kJobBusy = unchecked((Sims3.SimIFace.Route.RouteOption2)0x8500000000000000UL);
+            // docs/163 §10 PROBE mark (ts3native ScProbeMark): bits 63 + 58 + 57, no name; the game and older ts3native answer false
+            static readonly Sims3.SimIFace.Route.RouteOption2 kProbe = unchecked((Sims3.SimIFace.Route.RouteOption2)0x8600000000000000UL);
             void AsyncPoint(int i, float f)
             {
                 FloatBits b = default(FloatBits);

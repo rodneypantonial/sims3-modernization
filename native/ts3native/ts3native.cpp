@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.51"
+#define TS3NATIVE_VERSION "0.36.52"
 
 typedef unsigned char u8;
 
@@ -2123,6 +2123,8 @@ static __declspec(thread) LONG t_fbCapUs, t_fbCapHit;
 // for its world A* nodes), when the cap fired, and the job's Route_PlanLocked / managed-call time. t_jobT0 0 = no foreign job
 static __declspec(thread) LONGLONG t_fbDeadline, t_jobT0, t_jobCapAt;
 static __declspec(thread) LONG t_jobPlanUs, t_jobHostUs;
+// docs/163 §10 (stuckcheckcap): the worker runs a stuck-check probe job, cut at PlanDeadlineMs like a foreign sync plan
+static __declspec(thread) LONG t_scProbe;
 // P6 phase split (docs/94 §24.7, p5.cpp P6JobBegin / P6JobEnd), worker: the armed Route.Plan job running on this thread
 struct P6Job {
     bool act, inDoor;
@@ -2323,6 +2325,7 @@ struct AsyncJob {
     LONG p6Borrow;     // P6 (docs/94 §24): 1 = the Mode=2 cut was borrowed from an earlier START (ShareCuts)
     LONGLONG p6T0, p6CutQpc;  // P6 phase split (§24.7): QPC at an armed Route.Plan START and at its cut (0 = none)
     LONG pend;        // docs/134 §2.6: READY ticks this J_PEND slot has waited
+    LONG probe;       // docs/163 §10: 1 = a stuck-check probe (PROBE mark on this route right before its own START)
 };
 // docs/134: 32 slots; with [RouteAsync] FallbackAsync off only the first kJobsBase are handed out (QueueFull as before)
 static const int kJobs = 32, kJobsBase = 8;
@@ -2675,7 +2678,7 @@ static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit*
     if (lines++ >= 20) return;
     if (!s) {
         Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s", us / 1000, j->fb ? "foreign" : j->af ? "A10 foreign" : "own", j->kind,
-            j->handle, capped ? ", capped (FbJobCapMs)" : "");
+            j->handle, !capped ? "" : j->probe ? ", capped (stuck-check probe, PlanDeadlineMs)" : ", capped (FbJobCapMs)");
         return;
     }
     Log("route async: long job %ld ms, foreign START, IC kind %d, route %08lX%s, capAt %ld ms tail %ld ms, plan %ld ms host %ld ms "
@@ -2794,22 +2797,26 @@ static void ServeAsync() {
         // docs/134 §10 FbJobCapMs: the sim thread waits out a long job at its next +0x918 acquire (steering, destroy), so a
         // foreign job gets a world A* cap like a sync plan's SyncCapMs (nested plans the job's managed calls send back too).
         // §11: the cap is a deadline from t0 (the job's start), not a clock from its first world A* node
-        t_fbCapUs = j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : 0;
+        // docs/163 §10: a stuck-check probe job (own START, PROBE mark) gets PlanDeadlineMs from its start, as a foreign sync plan
+        t_scProbe = j->probe && !j->fb && k.pdUs > 0 ? 1 : 0;
+        t_fbCapUs = j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : t_scProbe ? k.pdUs : 0;
         t_fbDeadline = t_fbCapUs ? t0.QuadPart + (LONGLONG)t_fbCapUs * g_qpf.QuadPart / 1000000 : 0;
-        t_jobT0 = j->fb ? t0.QuadPart : 0;
+        t_jobT0 = j->fb || t_scProbe ? t0.QuadPart : 0;
         t_jobCapAt = 0;
         t_jobPlanUs = t_jobHostUs = 0;
         t_fbCapHit = 0;
         t_fbjdCut[0] = t_fbjdCut[1] = t_fbjdCut[2] = 0;
         // docs/178 T1: the cell A* / water deadline exits (plandeadline.cpp) also answer this thread while the job has a
         // deadline; PdSkip reads fbjdMode per call (runtime switch)
-        if (t_fbDeadline && (k.fbjdReady & 3)) InterlockedExchange((volatile LONG*)&g_pdWkTid, (LONG)GetCurrentThreadId());
+        if (t_fbDeadline && ((k.fbjdReady & 3) || (t_scProbe && (k.pdReady & 6))))
+            InterlockedExchange((volatile LONG*)&g_pdWkTid, (LONG)GetCurrentThreadId());
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         t_hcJob = ++g_hcJobSeq;                     // hostcalls.cpp: door keys and the memo are per job
         CallIc(j->kind, j->result, j->handle, j->pt);
         t_hcJob = 0;
         LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below
         InterlockedExchange((volatile LONG*)&g_pdWkTid, 0);
+        t_scProbe = 0;
         const LONGLONG dl = t_fbDeadline;
         t_fbCapUs = 0;
         t_fbDeadline = 0;
@@ -2837,7 +2844,7 @@ static void ServeAsync() {
         TwArm(false);
         InterlockedExchangeAdd(&k.asyncUs, us);
         Max(&k.asyncMaxUs, us);
-        if (capped) InterlockedIncrement(&k.fbjcCapped);
+        if (capped && !j->probe) InterlockedIncrement(&k.fbjcCapped);  // docs/163 §10: a cut probe shows in its long-job line
         Max(j->fb ? &k.fbjcMaxUs : &k.ownJobMaxUs, us);
         if (j->af) Max(&k.afJobMaxUs, us);
         if (j->fb) {  // docs/134 §11
@@ -3423,8 +3430,11 @@ static bool JobQueue(AsyncJob* j, DWORD handle, int kind, const float* pt, bool 
 // kind 0 = Route.Plan's START; kinds 1-3 (A10) also need their collect detour and a route nobody follows; pt = kinds 2-3.
 // foreign (docs/134, fbMode 1): a kind-0 START from a yielding task that is not the route's Sim; also needs a route nobody follows.
 // foreign with kind 1-3 (docs/176, afMode 1): the same for an A10 IC (job flag af, not fb: no FbJobCapMs cap, the result stays the IC's)
+static DWORD g_scProbeH;  // docs/163 §10: route handle of the last PROBE mark (sim thread only), taken by its next START
 static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool foreign = false) {
     g_collect = 0;
+    const LONG probe = handle && g_scProbeH == handle && !kind && !foreign ? 1 : 0;  // a mark is good for one START only
+    g_scProbeH = 0;
     g_rfbHandle = 0;
     Ts3nCounters& k = ts3native_counters;
     if (k.asyncMode != 1 || !k.asyncReady) return 0;  // asyncMode is writable at runtime
@@ -3468,6 +3478,7 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
             j = &g_jobs[i];
         }
     if (!j) { InterlockedIncrement(&k.asyncQueueFull); return AsyncRefuse(handle, RFB_QFULL, kind); }
+    j->probe = probe;  // before J_PEND / J_QUEUED: the worker reads it once it claims the slot
     if (park) {  // the slot is this route's; READY (FbRetry) queues it once the pending updates are applied
         g_async.owner = GetCurrentThreadId();
         j->handle = handle;
@@ -3563,8 +3574,20 @@ static int g_arOwnKinds = 7;        // [RouteAsync] Kinds: kinds whose own-task 
 
 static u8 SpDoorMsg(DWORD lo, DWORD hi);  // snap.cpp: door mirror channel (RouteOption bits 63 + 58)
 static u8 UtViewerMsg(DWORD lo, DWORD hi);  // unseen.cpp: active-household viewer channel (RouteOption bits 63 + 57)
+// docs/163 §10 PROBE (ts3fixes stuckcheckcap, GetOption2 with optHi 0x86000000 = bits 63 + 58 + 57, no name; the game and
+// older builds answer false): the next own START of this route is a stuck-check probe, a throwaway plan whose failure only
+// re-arms the check, so its job gets the deadline a foreign sync plan gets (PlanDeadlineMs). true = marked (deadline on).
+static const DWORD kProbeHi = 0x86000000;
+static u8 ScProbeMark(DWORD handle) {
+    const Ts3nCounters& k = ts3native_counters;
+    g_scProbeH = 0;
+    if (!handle || !k.pdUs || !(k.pdReady & 7)) return 0;
+    g_scProbeH = handle;
+    return 1;
+}
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
     if ((u8)options2 && optHi == kJobBusyHi && !optLo) return JyBusy();  // docs/183
+    if ((u8)options2 && optHi == kProbeHi && !optLo) return ScProbeMark(handle);  // docs/163 §10
     if ((u8)options2 && (optHi & 0xFF000000) == 0x84000000) return SpDoorMsg(optLo, optHi);
     if ((u8)options2 && (optHi & 0xFF000000) == 0x82000000) return UtViewerMsg(optLo, optHi);
     if ((u8)options2 && (optHi & ~(kArKindHi | kArPtHi | kArFgnHi)) == (kAsyncOptHi | kArHi) &&

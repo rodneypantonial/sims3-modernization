@@ -20761,7 +20761,7 @@
         "waitS": 2
       }
     ],
-    "expect": "no crash; on arms: stuckcheckown_sent ~10 per checked Sim and ownertask_started grow, no 'reason Foreign' lines with a RunStuckCheckHelper stack; resets as in the off arms (stuckcheckasync_run ~20 a loop)",
+    "expect": "no crash; on arms: stuckcheckown_sent ~10 per checked Sim and ownertask_started grow, no 'reason Foreign' lines with a RunStuckCheckHelper stack; resets as in the off arms (stuckcheckasync_run ~20 a loop); per-arm stuck-check outcomes from each firing's verdicts step (patches answer, ts3fixes 0.36.x+ with docs/163 §10 counters): stuck_check_noplan / stuck_check_notstuck / stuck_check_rearmed / stuck_check_reset rise the same in both arms (attempt 3: rises go to reset or notstuck)",
     "loop": {
       "steps": [
         {
@@ -20812,6 +20812,13 @@
           "count": {
             "result": "armed"
           }
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {},
+          "waitS": 1,
+          "note": "verdicts"
         }
       ],
       "arms": [
@@ -20829,6 +20836,124 @@
       {
         "cmd": "patches",
         "args": {
+          "stuckcheckown": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "route-stuckcheck-cap-loop",
+    "bug": "docs/163 §10: with stuckcheckown the stuck check's probe plans are own-task route jobs that hold +0x918 for the whole search; a failing probe floods the Sim's reachable area for seconds and the sim thread waits that long at its next steering query 0x85FE10 (night-1024-ab SV on runs: own jobs up to 8.5 s, 6 and 17 sim waits >= 1 s behind own jobs, 0 in the off runs)",
+    "fix": "ts3fixes stuckcheckcap (FewerPlans.cs StuckCheckRun, RouteBackoff.cs OwnerTaskStart PROBE mark) + ts3native PROBE channel (ScProbeMark, ServeAsync): probe jobs of rounds before the last are cut at [RouteAsync] PlanDeadlineMs",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static + selftests only, 2026-10-25): never run. Same stranding as route-stuckcheck-own-loop, but the check is armed at attempt 1 (attempt 3 plans uncut by design). stuckcheckasync and stuckcheckown on in both arms, only stuckcheckcap flips. Needs ts3native with the PROBE channel (0.36.52+) and [RouteAsync] PlanDeadlineMs > 0, OwnJobWait=1. Re-armed checks (attempt 2, then 3) fire 20-60 sim-minutes later in whatever arm runs then: judge outcomes over the whole run per arm pair, and the attempt-3 rounds keep their long jobs in both arms.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckasync": true,
+          "stuckcheckown": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: stuckcheckcap_marked ~10 per checked Sim, long-job lines \"capped (stuck-check probe, PlanDeadlineMs)\" at ~PlanDeadlineMs (+ tail), no \"sim waited >= 1000 ms behind an own job\" line inside on fire windows except attempt-3 re-arm rounds; off arms: own probe jobs of seconds. Outcomes from the verdicts steps: the attempt-1 rounds end stuck_check_rearmed in both arms (all points unroutable), stuck_check_notstuck / reset equal across arms",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "stuckcheckcap": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "strand_crowd",
+          "setup": true,
+          "args": {
+            "x": 312.4,
+            "z": 1496.7,
+            "tries": 240
+          },
+          "waitS": 2,
+          "note": "strand"
+        },
+        {
+          "cmd": "stuck_check_fire",
+          "setup": false,
+          "args": {
+            "attempt": 1,
+            "delay_min": 1,
+            "x": 312.4,
+            "z": 1496.7
+          },
+          "waitS": 28,
+          "note": "fire: 20 stuck checks x 10 plans, round 1",
+          "waitUntil": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 4000
+            }
+          ],
+          "minS": 4,
+          "maxS": 28,
+          "count": {
+            "result": "armed"
+          }
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {},
+          "waitS": 1,
+          "note": "verdicts"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 40
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stuckcheckcap": false,
           "stuckcheckown": false
         }
       }
