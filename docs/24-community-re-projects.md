@@ -163,6 +163,23 @@ Not found: a public Ghidra/IDA database or symbol map for TS3W.exe (same as docs
 
 ---
 
+## EA terms and mod legal history (checked 2026-10-25, not legal advice)
+
+| Item | URL | What it says or what happened | Type |
+|---|---|---|---|
+| EA User Agreement §2 License | https://www.ea.com/legal/user-agreement | Personal, non-commercial, revocable licence; no copying, modifying, distributing or reverse engineering "unless expressly authorized by EA or permitted by law". No clause about "revival" games or server emulation [verified page text] | ToS clause |
+| EA User Agreement §7 | same | Tampering with anti-piracy measures ends the licence; "Unauthorized Third-Party Programs" (mods that bypass or modify the game in ways EA did not authorize) can lead to enforcement, aimed at cheating in online games [verified] | ToS clause |
+| The Sims 4 Policy on Mods | https://help.ea.com/en/articles/the-sims/the-sims-4/mods-policy/ | Mods allowed if free (time-limited early access, donations and ads on the creator's own site allowed); no EA/Maxis logos, Plumbob or key art; no implied endorsement; EA may act on mods that infringe, disrupt or break the User Agreement. No Sims 3 page found [verified] | Policy |
+| FreeSO / Simitone (The Sims Online, The Sims 1 engines) | https://simscommunity.info/2017/08/07/the-sims-1-for-mobile-fanmade-project-has-been-cancelled/ | 2017: EA contacted the team; they changed the logo, added disclaimers, took no donations; EA then asked them to stop the mobile port. The PC engine (loads the player's own game files) was allowed to continue [verified, team's statement] | Letter, no lawsuit |
+| Revive Network (Battlefield 2/2142/Heroes) | https://www.pcgamer.com/uk/ea-tells-battlefield-revive-team-to-stop-distributing-copies-of-our-game-clients | 2017: EA asked them to stop distributing copies of EA game clients and using EA trademarks/artwork; project closed [verified] | Letter, no lawsuit |
+| OpenSC2K (SimCity 2000 remake) | https://github.com/github/dmca/blob/master/2018/2018-07-25-EA-2.md | 2018 GitHub DMCA: the repo used SimCity 2000 art assets [verified notice] | DMCA |
+| The Sims 2 Ultimate Collection uploads | github/dmca 2025-02-10 notice (mirror seen, original path not confirmed) | 2025: repositories redistributing the full game files [snippet] | DMCA |
+| Command & Conquer source release | https://www.videogameschronicle.com/news/ea-says-it-will-release-the-command-conquer-source-code-in-a-key-moment-for-the-industry | 2025: EA published C&C engine source under GPLv3 and added Steam Workshop support; assets stay EA's [snippet] | EA support |
+
+Pattern [inferred from the cases above]: EA acted on redistribution of its game files or art, its trademarks and logos, ports to new platforms, and online service revivals; we found no lawsuit and no action against engine-hook or patch mods that ship no EA files (S3SS, Smooth Patch, NRaas, S3PP all public for years). Legal frame: US 17 U.S.C. 1201(f) (https://www.law.cornell.edu/uscode/text/17/1201) allows circumvention for interoperability only; EU Directive 2009/24/EC art. 5(1) (error correction by a lawful user) and art. 6 (decompilation for interoperability), with art. 8 voiding contract terms against art. 6 (https://eur-lex.europa.eu/eli/dir/2009/24/oj). US courts have enforced EULA reverse-engineering bans in some cases (Blizzard v. BnetD, server emulation, 2005).
+
+---
+
 ## Outreach: who to invite to the crowdsourced repo, and what to ask
 
 Use only each person's public channel (GitHub issue or discussion on their own repo, their MTS profile, or the channel their README names). One short, specific message each; offer something back (our verified addresses, measurements, crash triage). No mass messages, and nothing that asks them to share private research they chose to keep private.
