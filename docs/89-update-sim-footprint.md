@@ -285,3 +285,60 @@ Same skeleton as §10.1; differences only:
 - **H2, lost update** [inferred]: the record that matters (the exit transition, the boat's re-home) is dropped or wrongly collapsed (`usfGoneEnable1`, `usfIdMismatch`, `usfCollapsed` across a parent change, `fp2Dropped`). A drain cannot fix H2: the loop persists with `sdDrains` rising and those counters move in the loop window. Flat counters with the loop unchanged = H3, the deferral is not the cause.
 
 **Offline checks.** Selftest `TestPlanDrain` (10 cases through `PlanLockedHook` with a fake plan: job running and idle drains, Add / callback / own hold / P5c lent / draining skips, other thread / clone run / switch off / empty queue untouched, failed plans after drain and skip, a footprint call inside the plan passes through after the drained records). **Live verify (not run):** `ip-boat-exit-defer-loop` with `DeferFootprint=1`, `DeferFootprint2=1`, `PlanDrain=1`, `LogFallbackStack=16`, `--ab plandrain` ABBA in one load: fired = `sdDrains`, `sdRecs` > 0 on, flat off; worked = no >= 3 failing Replans of one Sim within 5 s after the boat exit in the on slices, `sdFail[0]` small next to `sdDrains`, hitch counts not higher on; safety = `usfApplyInJob`, `fp2ApplyInJob`, `fp2FullPass` 0, `p5cHandOver` unchanged, `sdSkip[0..3]` ~0.
+
+## 14. DeferPrivateFp: the private footprint remove (2026-10-24, built 0.36.42 as `out-privfp`, offline; no game run)
+
+**Why.** SV cause run 2026-10-24 (`docs/data/results/2026-10-24-sv-cause-run-analysis.md`, cause #3, release defaults with `DeferFootprint=1`, `DeferFootprint2=0`): sim-thread waits on `+0x918` behind our async route jobs at two footprint keys, 4 frames >= 300 ms, 1,297 ms. Over the whole 45-min HitchAttr record (`probe-out/profile/sv-cause-run-2026-10-24-sv-cause-run-2700-hitches.jsonl`, longest wait per frame) [measured]: `0x82A0F6` 62 frames, 4.1 s, max 257 ms, 3 frames >= 300 ms; `0x8334CC` (§12, phase 2 FromTool) 139 frames, 5.5 s, max 314 ms; `0x831BF4` (AddPrivateFootprint) 14 frames, 0.5 s, max 168 ms. The analysis's "RemovePrivateFootprint" is the hitch-attr-report name of key `0x82A0F6`.
+
+### 14.1 Functions [verified disassembly unless marked]
+
+| What | Address | Proof |
+|---|---|---|
+| wait key | `0x82A0F6` = return of `call Lock_Acquire 0x4E16F0` at `0x82A0F1` in `RoutingWorld_RemoveFootprintLocked 0x82A0C0` | `0x82A0E2..0x82A0F6` |
+| body | `0x82A0C0 thiscall(world; obj, flag)`, `ret 8`, `al`: early out (`+0x974` clear or `obj` NULL: 0, no lock), lock, lot of the object `0x8297C0(obj)` (component, else `0x68EC50`), key `0x7CFA30(2, 0x19, id)` (cdecl, pure shifts and ors), world `+0x994 = 0`, `0x635700(P; lot, key)` removes that one footprint from the lot quadtree; if removed and `flag`: the routing component's private footprint `C+0x38` freed by `0x947880(0)`; unlock; `al` = removed | `0x82A0C0..0x82A183`, `0x7CFA30..0x7CFA6B`, `0x947880..0x9478B2` |
+| caller (waits) | `IC_RouteManager_RemovePrivateFootprint 0x754610`: `FindById`, AddRef, routing world `0x8292D0`, `call 0x82A0C0` at `0x75465E` with `flag = 1`, release, `al` returned | `0x754610..0x754673` |
+| caller (no wait) | `LockedLotUpdate` `0x82B551`, already under `+0x918` | §12.1 |
+| script | `Route.RemovePrivateFootprint` <- `DynamicSimFootprint.set_Enabled(false)` <- `SimScriptAdaptor.OnAboutToStartFollowingRoute` (`ScriptAdaptor.PreRoute`, `FollowRouteAction.PerformRoute`): the Sim drops its standing footprint as its route starts | stacks of the `0x82A0F6` frames >= 100 ms (most name `OnAboutToStartFollowingRoute`, the rest `PerformRoute`) [measured] |
+| result use | EA `DynamicSimFootprint.set_Enabled` `IL_014e: pop`; simler90's replaced `Sims3GameplaySystems` (UPDATE242) the same `IL_0149` / `IL_014e: pop`; ErrorTrap's own `ScriptCore` only wraps the IC; no other installed assembly names `RemovePrivateFootprint` (81 assemblies scanned) | ilspycmd IL [verified 2026-10-24 on this install] |
+| add | `IC_RouteManager_AddPrivateFootprint 0x75DCF0` -> `0x831BA0` at `0x75DE1A`, key `0x831BF4`; ~0x640 bytes with string and lot lookups | entry `0x831BA0..0x831C9F` read, rest not |
+
+### 14.2 What it does
+
+`[Discourage] DeferPrivateFp=1` (default 0), runtime switch `pfMode` (+0x4740, `--ab deferprivatefp`), counters **v113** (`pf*`, registry `native-v113`). No new patch: phase 2's two call sites (`0x75465E`, `0x75DE1A`, now patched once for both features by `PfSitesInstall`) do the work. Needs phase 2 installed: its detours keep an object's later FromTool / UpdateObjectLot calls behind its queued remove (order rule). New `DeferFootprint2=2` installs phase 2 with `fp2Mode = 0` (order rule only), so the private remove can be A/B'd without phase 2's own deferral.
+
+Remove site (`PfRemoveSite` -> `PfRemoveDefer`), same skeleton as phase 2:
+
+1. **Pass through** (`pfPass`; today's call after a flush of the object's records): not the owner thread, P4 clone run, `obj` NULL, `+0x918` owned, job callback, draining, world not ready or not the learned lock, closing.
+2. **Order rule:** the object has any queued record (D, U, phase 2, private): queue in any mode; else queue only with `pfMode = 1` while a job runs; else today's call.
+3. **Duplicate:** the object's newest record is the same private remove (same pointer, flag): dropped (`pfDup`); the second remove would find nothing (`0x635700` no, the flag branch skipped).
+4. **Queue full:** drain (no Add queued) then today's call; with an Add queued the call runs now, out of order (`pfFullPass`, expect 0).
+5. **Record** `{pf, id, flag, object pointer (no reference), world, tick}`, answer **1** (`pfDeferred`).
+
+**Apply** at D's drain points (next D call with no job, START / READY / CANCEL polls, save, travel / quit, D-X destroy) holding `+0x918` with no job: find by id + pointer check, then the original `0x82A0C0` with the recorded flag (`pfApplied`; tripwire `pfApplyInJob`). **Gone** (destroyed inside a job callback, left queued): with `DeadSweep=1` the private key `0x7CFA30(2, 0x19, id)` is removed from every lot (`0x635700` lot 0, world `+0x994 = 0` as the body does; `pfSwept`); the record never touches the object or its component (the component went with the object); with `DeadSweep=0` dropped. **Reused id:** dropped (`pfDropped`). A U record before a private record of the same object is not collapsed into it (the U collapse only looks at U records). Ledger: `pfDeferred = pfApplied + pfSwept + pfDropped` after every drain.
+
+**Add site** (`PfAddSite`): not deferred (shortcut: the body is long and not audited). An object with a queued record is flushed first (`DiscDrain(true)`, waits for the job as today; `pfAddFlush`), so the add always follows the remove.
+
+### 14.3 Safety
+
+| Question | Answer | Tag |
+|---|---|---|
+| Can the body run during a job? | No: every apply is inside `DiscDrain` / `DiscOnDestroy` holding `+0x918` with no job (tripwire `pfApplyInJob`) | verified code + selftest |
+| What does the route job see? | The private footprint present, as today (today the remove waits for the job's end) | verified (the record moves the call to after the job, where it ran anyway) |
+| Order with the same object's footprint writes | One FIFO with D, U and phase 2 records; the order rule queues every later U / FromTool / lot / private call of the object; Add flushes first; D's non-deferred Add/Remove drain first | verified code + selftest |
+| Freed memory | The record keeps the pointer only for the pointer check (never dereferenced); FindById + AddRef at apply; destroy applies first (D-X, `0x939420` gate); design G (`P5cDiscHas`, docs/88) sees the queued id and keeps its wait, unchanged; gone = sweep by id key, no object access | verified code + selftest |
+| Script reads the result | Popped by every installed caller | verified IL |
+| Sim-thread readers between record and apply | Sync plans, steering `0x85FE10` / S2, gates, slot checks see the Sim's standing footprint until the drain: stale for at most one drain window (no timed drain: §13 "Why"). The Sim's own route: route queries skip the routing object's own footprints [inferred, not checked for key type 0x19]. Other Sims route round a footprint that is empty | inferred |
+| `C+0x38` readers | Freed later than today; nothing needs it gone before the apply [inferred: the setter `0x947880` is the only writer found; readers not enumerated] | inferred |
+| Managed reach of an apply | none: `0x82A0C0` calls `0x8297C0`, `0x7CFA30`, `0x635700`, `0x935770`, `0x947880` (destructor `0x628E60` + free) | verified direct callees; `0x628E60` not followed |
+
+PlanDrain (§13) is not used or extended (it crashed in game; no drain inside `PlanLockedBody`).
+
+### 14.4 Offline checks
+
+`build.cmd out-privfp`: selftest ok. `TestPrivateFpDefer` (phase 2 with `fp2Mode 0`): no-job call with its result; in-job record answered 1, the object's FromTool and U calls queued behind it, another object's FromTool runs now, nothing applied while the job runs, call order at the poll (`gXfP`); duplicate dropped, not across another record (`XpX`); mode 0 with and without a queued record; pass-throughs (own `+0x918`, job callback, another world); Add after a queued remove flushes (waits for the job) then adds, Add with nothing queued untouched; destroy while queued (applied first, other object kept); gone at apply (key sweep on lot 0 with the `0x7CFA30` key, `+0x994` cleared), reused id dropped, DeadSweep off drops; queue full with and without an Add; ledger and tripwires 0. `hook-sites.ts --check` ok (`0x7CFA30` row in docs/68). `p5-lock-model.ts --self-check` ok (no new lock order: the drain is D's).
+
+### 14.5 Live jobs (drafts, not run)
+
+`tools/harness/repros.json`: `sv-private-fp-loop` (SV, 30 spawned Sims + household go far and home, ini `DeferFootprint2=2`, `DeferPrivateFp=1`, ABBA on `deferprivatefp` only) and `sv-deferfp2-alone-loop` (same crowd, `DeferFootprint2=1`, `DeferPrivateFp=0`, ABBA on `deferfootprint2` only: phase 2 was never measured outside the lock-taker bundle). Read with `hitch-ab.ts` and `wait-ab.ts`.
+
+**Expected [inferred].** Key `0x82A0F6` ~0 in the on slices (SV: ~4.1 s of sim wait and 2 freezes >= 300 ms per 45 min, ~0.5 s of cause #3's 1.3 s freeze time; phase 2 alone the other ~0.6 s through `0x8334CC`). **Risk:** §11's conservation: the next `+0x918` taker in the same tick (the Sim's first steering pass `0x85FE10`, `0x833593` of its own U calls now queued behind the record, gate 0) may wait out the same job, so the net gain can be ~0; the A/B decides. Other risks: `pfAddFlush` moves a wait to the Add when a Sim stops within one drain window; a stale standing footprint for one window in a crowd. Ledger docs/51 §317.
