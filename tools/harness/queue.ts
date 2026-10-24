@@ -1185,8 +1185,8 @@ async function closeGame(probePid?: number) {
   for (let i = 0; i < 60 && gameRunning(); i++) await sleep(1000);
   if (gameRunning()) log('closeGame: TS3W.exe still running after 60 s');
 }
-const triage = () => {
-  try { return execFileSync(process.execPath, [H('crash-ledger.ts'), 'triage']).toString().trim().split(/\n\s*\n/).at(-1) ?? ''; }
+const triage = (since: string) => {
+  try { return execFileSync(process.execPath, [H('crash-ledger.ts'), 'triage', '--since', since]).toString().trim().split(/\n\s*\n/).at(-1) ?? ''; }
   catch (e) { return `crash-ledger triage failed: ${String(e).split('\n')[0]}`; }
 };
 
@@ -1387,6 +1387,9 @@ const stuckOf = (tag: string) => { try { return JSON.parse(readFileSync(join(ROO
 for (const w of pairs) log(w);
 for (const [n, j] of jobs.entries()) {
   const t0 = new Date().toISOString(), deadline = Date.now() + (j.timeoutMin ?? 60) * 60000;
+  // 2026-10-25: a child that threw left the game up; closing it here made the job a CRASH with an old xcpt (sv-jobyield-verify)
+  let closedByUs = false;
+  const closeLost = () => { closedByUs = gameRunning(); return closeGame(probe?.pid); };
   const logFile = join(OUT, `${queueName}-${date}-${j.id}.log`), logOff = existsSync(logFile) ? statSync(logFile).size : 0;
   process.env.TS3_HANG_DIR = join(OUT, `${profileTag(j)}-hang`); // children capture a hung game here before the kill (game-alive.ts captureHang)
   const sections = [...new Set(Object.keys(j.ini ?? {}).map(k => k.split('.')[0]))];
@@ -1534,7 +1537,7 @@ for (const [n, j] of jobs.entries()) {
         }
         if (existsSync(LOG)) try { writeFileSync(rr.nativeLog = join(OUT, `${tag}-${new Date().toISOString().slice(11, 16).replace(':', '')}-ts3native.log`), logCopy(readFileSync(LOG), sess!.logOff, from)); } catch (e) { log(`${j.id}: ${it.id}: ts3native.log slice: ${e}`); }
         row.repros.push(rr); row.verdict.push(...rr.verdict);
-        const lost = r.timedOut || stall ? '' : await childLost('profile-world', r, () => closeGame(probe?.pid), s => log(`${j.id}: ${s}`));
+        const lost = r.timedOut || stall ? '' : await childLost('profile-world', r, closeLost, s => log(`${j.id}: ${s}`));
         if (lost) { row.error = lost; break; }
         if (rr.exitCode !== 0 || r.timedOut) {
           if (!gameRunning() || r.timedOut || k === items.length - 1) break; // crash or deadline: the job ends, the crash rules decide
@@ -1578,7 +1581,7 @@ for (const [n, j] of jobs.entries()) {
       const r = await node(args, logFile, deadline);
       if (j.run.profile) { sess!.windows++; row.stuck = stuckOf(profileTag(j)); row.cleanupFailed = /cleanup \S+: ERROR/.test(r.out); } // for the carry-over check
       Object.assign(row, { exitCode: r.code, verdict: silentFail(r.code, r.out, r.timedOut), timedOut: r.timedOut });
-      const lost = r.timedOut || stall ? '' : await childLost(basename(args[0], '.ts'), r, () => closeGame(probe?.pid), s => log(`${j.id}: ${s}`));
+      const lost = r.timedOut || stall ? '' : await childLost(basename(args[0], '.ts'), r, closeLost, s => log(`${j.id}: ${s}`));
       if (lost) row.error = lost;
       // release mode: the matrix's reload case runs here (two restarts, as its printed commands), not by hand
       if (j.saveMatrix?.fixes === 'shipped' && !lost && !r.timedOut && !stall && /\breload: PENDING/.test(r.out)) {
@@ -1643,7 +1646,13 @@ for (const [n, j] of jobs.entries()) {
     if (j.nativeRequire) row.nativeDelta = flatDelta(c0, c1);
     const idle = j.run.menuMemory ? '' : asyncIdle(jobIniText, c0, c1); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
-    for (const f of j.run.profile ? featureIdle(jobIniText, c0, c1) : []) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
+    // forced repro loops exercise one path: a default-on feature the job's own ini does not name may idle there (2026-10-25:
+    // DeferFootprint voided the boat and Overwatch verify jobs), so it is a note; natural and bundle runs keep the void
+    const pr = j.run.profile, focused = !!(pr?.repro || pr?.repros);
+    for (const f of pr ? featureIdle(jobIniText, c0, c1) : []) {
+      if (focused && !Object.keys(j.ini ?? {}).some(k => f.includes(k.split('.')[1]))) { row.verdict.push(`note: ${f.replace(', run void', ' (forced repro: not the job subject)')}`); continue; }
+      row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f;
+    }
     if (fx0) {
       const fx1 = await fixRead(), fa = fixActivity(fx0.p, fx1.p, fx0.t, fx1.t);
       row.fixActivity = { simStart: fx0.t?.clock, simMinutes: Number(fx1.t?.minutes_total) - Number(fx0.t?.minutes_total), counters: fa.counters, notes: fa.notes };
@@ -1669,8 +1678,8 @@ for (const [n, j] of jobs.entries()) {
   if (stopLoad) { stopLoad(); const ml = loadSummary(machineFile); Object.assign(row, { machine: ml.line, noise: ml.noise, noiseNote: ml.short, machineLog: machineFile }); log(`${j.id}: ${ml.line}`); }
   if (stall && !row.error?.includes(stall)) row.error = [row.error, stall].filter(Boolean).join('; ');
   stall = '';
-  row.crashed = launched && !gameRunning() || row.verdict.some((v: string) => /game died/.test(v));
-  if (row.crashed) { row.crash = triage(); log(`${j.id}: game crashed\n${row.crash}`); }
+  row.crashed = launched && !closedByUs && !gameRunning() || row.verdict.some((v: string) => /game died/.test(v));
+  if (row.crashed) { row.crash = triage(t0); log(`${j.id}: game crashed\n${row.crash}`); }
   try { row.hangCapture = hangCaptureLine(readFileSync(logFile).subarray(logOff).toString()); } catch { /* no job log */ }
   row.pass = row.exitCode === 0 && !row.crashed && !row.error && !row.timedOut && !row.selfCheckFail;
   // docs/170 §2: the next job may take this game over (reuse on for both, same game start); else it closes now, as always
