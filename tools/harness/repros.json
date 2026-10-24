@@ -22407,7 +22407,7 @@
   {
     "id": "route-aboutplan-order",
     "bug": "docs/185 §2 (I-319-3/4): ts3fixes sends the async START before the original Route.Plan runs AboutToPlanCallback, so the job plans without that plan's callback inputs, and the late SimRoutingComponent.AboutToPlanRouteCallback clears LockedDoorsDuringPlan the job just filled: a FailedBecauseDestinationPortalLocked plan then fails in place instead of the Sim walking to the locked door (DoRouteFailForDoor); may add Overwatch StuckCheck V2 counts (I-319-7)",
-    "fix": "design preplancb (docs/185 §5, not built): AboutToPlanCallback before START, LockedDoorsDuringPlan restored after the original Plan; until then this repro shows the difference between [RouteAsync] off and on",
+    "fix": "ts3fixes preplancb (RouteBackoff.cs PreCb, docs/185 §5, tuning kPrePlanCallback, default off; built 2026-10-24, not run): AboutToPlanCallback runs before the START, the job's LockedDoorsDuringPlan is put back after the original Plan's second callback emptied it. Arms A/B show today's difference, arm C (routeasync 1 + preplancb) should match arm A",
     "save": "Baseline-BP-Spring",
     "note": "UNVERIFIED (static only, 2026-10-24): never run. Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside.",
     "steps": [
@@ -22499,6 +22499,48 @@
         "note": "swap: Johnny in arm A"
       },
       {
+        "cmd": "native_set",
+        "args": {
+          "routeasync": 1
+        },
+        "waitS": 1,
+        "note": "arm C: async on"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "preplancb": true
+        },
+        "waitS": 1,
+        "note": "arm C: callback before START, door list restored (counters preplancb_precalls / preplancb_doors_restored)"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "lot": "home"
+        },
+        "waitS": 30,
+        "note": "arm C: expect the walk to the locked door as in arm A"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Johnny Jones",
+          "lot": "home"
+        },
+        "waitS": 30,
+        "note": "arm C, second visitor"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "preplancb": false
+        },
+        "waitS": 1,
+        "note": "preplancb back to its default (off)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "@door.SetLockType",
@@ -22533,11 +22575,18 @@
         "args": {
           "routeasync": 1
         }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "preplancb": false
+        }
       }
     ],
-    "expect": "no crash; arm A (routeasync 0): each visitor walks to the locked door (locked-door reaction); arm B (routeasync 1): the visitor fails in place (generic route failure) = I-319-4 confirmed; with preplancb built both arms match. /native asyncCollected grows only in arm B",
+    "expect": "no crash; arm A (routeasync 0): each visitor walks to the locked door (locked-door reaction); arm B (routeasync 1): the visitor fails in place (generic route failure) = I-319-4 confirmed; arm C (routeasync 1 + preplancb): walks to the door as in arm A, preplancb_precalls > 0 and preplancb_doors_restored >= 1. /native asyncCollected grows in arms B and C",
     "switches": [
-      "routeasync"
+      "routeasync",
+      "preplancb"
     ]
   }
 ]
