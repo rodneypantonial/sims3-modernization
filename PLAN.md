@@ -530,7 +530,7 @@ Rules for every item: static study up to 5 hops (verified/inferred per claim, do
 
 **Travel fixes from docs/77 (2026-10-16, built, not run in game):** agent `RunAsync` logs the unwrapped exception chain and stack to `async_log`, and `save-matrix.ts` fails a trip leg on a new `travel_*`/`uni_move_in` error with that text; `travel_future {direct: true}` now runs the future-world preparation in a try/catch before any travel flag, then fills `sTravelData`, sets the flag and queues EA's `SwitchWorlds` (clears both on failure); new `uni_move_in` (dorm) answers the University play-flow lot picker, called from the matrix arrival wait for both routes (docs/19). Verify: `travel-all.json` jobs `bp-travel-university` (docs/51 I-77-1) and new `bp-travel-future-direct` (I-77-2).
 
-**Merge helper used for agent branches:** after `git merge`, PLAN table rows take the side marked done and the symbols CSV is a union without address clashes (older name kept). Script: `tools/agent-merge.cjs`.
+**Merge helper used for agent branches:** after `git merge`, PLAN table rows take the side marked done and the symbols CSV is a union without address clashes (older name kept). Script: `tools/agent-merge.cjs`. Ledger § numbers: `node tools/registry.ts reserve ledger --for "<topic>"` before writing a docs/51 section (2026-10-24); the merge renumbers a colliding incoming section past reserved numbers.
 
 **Open decisions for Rodney:** v0.1.2 defaults and whether university/future travel must pass first; x64 path (ask EA / clean-room pilot / skip; docs/31 study not written); when to build the native fix batch.
 
@@ -854,6 +854,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 | `mods/ts3agent` | In-game agent: loader (mailbox kept across loads) + hot-reloadable plugin. Harness commands incl. game_state, load_save, save_game, auto_dialog, **autopilot** (holds speed, clears popups within a frame in any in-world state; speed `none` leaves the speed alone), keep_alive (+ repairs broken home objects), decline_requests, quiet_ui, catalog_search/buy_object/place_object. Build `build-agent.ts`, hot reload `reload-agent.ts`. |
 | `tools/harness/cycle.ts --restart` / `--save X` | Restart (rebuilds the agent; clears the script cache only when agent source or Mods changed); load a save (waits on the world-loaded flag), end in live mode, ledger snapshot. Launch ~55 s, menu→ready ~37 s. |
 | `tools/harness/new-save.ts`, `age-save.ts`, `watchdog.ts`, `crash-ledger.ts`, `offload-phase0.ts` | New save; aging with autopilot/keep_alive/declines; 1-min watchdog (stuck Sims, frozen clock, low memory; triage on crash); crash ledger; offload phase 0 variants. |
+| `tools/harness/apex-run.ts` (skill ts3-apex-run) | Apex Radiance in-game runner wrapper: our pair (`--release` / given / none), loads and arms, crash triage per load, Bin pair always restored (`--restore` after a kill); output `probe-out/apex/<tag>/`. |
 | `tools/setup/install-fixes.ts`, `check-conflicts.ts`, `fixes.json` | Fixes installer and conflict check. |
 | `tools/ghidra/*` (`run-headless.sh DecompileTo.java <out> 0 <addrs>`), `internal-calls-map.ts`, `extract-assemblies.ts`, `dbpf.ts` | RE tools. Decompiled C# in `game-copy/decompiled`, native decompiles in `game-copy/analysis/decomp`. |
 
