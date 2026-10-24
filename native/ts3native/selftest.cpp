@@ -9008,7 +9008,7 @@ static void TestSnapReplay() {
         }
         g_rpRemCoverOff = false;
         g_rpDiffN = 0;
-        const LONG only0 = g_rpDiffOnly[0], forced0 = g_rpAuditForced;
+        const LONG only0 = g_rpDiffOnly[0], forced0 = g_rpAuditForced, reb0a = g_rpAudFReb, rep0a = g_rpAudFRep;
         const LONG misN = k.rpMis;  // the 0.35.18 block may have counted one window mismatch (its negative-control pass)
         RfIns(RfQOf(0, 0), g_rf.fps[0], 1, false);  // negative control: an insert with no record
         RfCut();
@@ -9022,6 +9022,8 @@ static void TestSnapReplay() {
         RfCut();
         if (k.rpMis != mis1 || g_rpDiffOnly[0] <= only0) printf("replay seed %lu: after the forced rebase mis +%ld, live-only %ld\n", seed, k.rpMis - mis1, g_rpDiffOnly[0] - only0);
         assert(k.rpMis == mis1 && g_rpDiffOnly[0] > only0);
+        if (!(g_rpAudFReb > reb0a && g_rpAudFRep > rep0a)) printf("audf reb %ld->%ld rep %ld->%ld n %d st %d\n", reb0a, g_rpAudFReb, rep0a, g_rpAudFRep, g_rpNAudF, g_rpNAudF ? g_rpAudFSt[0] : -1);
+        assert(g_rpAudFReb > reb0a && g_rpAudFRep > rep0a);  // 0.36.55: "rebased at cut" then "equal again" for the forced lot
         if (seed == 1) {  // 0.35.13: an EPOCH's old clone goes to the grave, freed by later holds (none while a P4 hold is armed)
             RP_NEED_EPOCH();
             RpCut(g_rf.world);

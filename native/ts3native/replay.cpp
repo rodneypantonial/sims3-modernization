@@ -1313,6 +1313,16 @@ static bool g_rpHave;                // an epoch clone was pushed
 static u64 g_rpForce[64];            // W3 / W4 lots: rebase at the next cut (any thread, under the ring lock)
 static int g_rpNForce;
 static LONG g_rpForceAll;
+// 0.36.55 (docs/94 §24.13.5): audit-forced lots, so the log shows their repair: state 1 = forced by an audit MISMATCH, 2 =
+// rebased at a cut ("rebased at cut N" line), then "equal again" at its first equal audit (entry dropped). Ring lock.
+static u64 g_rpAudF[32];
+static BYTE g_rpAudFSt[32];
+static int g_rpNAudF;
+static LONG g_rpAudFLog, g_rpAudFReb, g_rpAudFRep;  // log lines; audit-forced lots rebased, then equal again (selftest)
+static int RpAudFFind(u64 key) {  // under the ring lock; -1 none
+    for (int i = 0; i < g_rpNAudF; i++) if (g_rpAudF[i] == key) return i;
+    return -1;
+}
 // docs/157 §10 ([RouteSnap] AuditHoldRebase=1, default 0, I-157-11): an audit mismatch whose diff is pending holds that
 // lot's rebase (forced, signature or shell) until the diff has run on the drifted clone, at most one cut; then the cut
 // releases it (timeout). One hold per lot in a row (g_rpHoldLast), so the hold's own repeat mismatch rebases at once.
@@ -1531,7 +1541,12 @@ static void RpEpochBody(const u8* world) {
     RpMirrorSet(g_rpLive, n < 0 ? 0 : n);
     while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
     g_rpNForce = 0, g_rpForceAll = 0, g_rpNShellF = 0, g_rpNUnk = 0, g_rpUnkAll = 0, g_rpNNoQ = 0, g_rpNoQAll = 0;
+    int nAudEp = 0;  // 0.36.55: audit-forced lots repaired by this full build (their "equal again" line follows)
+    for (int i = 0; i < g_rpNAudF; i++) if (g_rpAudFSt[i] == 1) g_rpAudFSt[i] = 2, g_rpAudFReb++, nAudEp++;
     InterlockedExchange(&g_rpRingLock, 0);
+    if (nAudEp && InterlockedIncrement(&g_rpAudFLog) <= 128)
+        Log("snap replay audit: %d audit-forced lot(s) rebuilt by an epoch build at cut %ld (first 0x%08lX%08lX)", nAudEp,
+            ts3native_counters.spCuts, (DWORD)(g_rpAudF[0] >> 32), (DWORD)g_rpAudF[0]);
     RpPush(RP_EPOCH, 0, 0, 0, c);
     g_rpEpochAt = g_rpHead;
     g_rpLotsPend = false;  // older batches go to the old clone
@@ -2306,6 +2321,19 @@ static void RpCutBody(const u8* world) {
             if (b) {  // the in-flight rule follows map batches only (0.35.23): a shells batch never makes a later map batch wait
                 RpPush(RP_LOTS, 0, 0, 0, b);
                 if (mapNeed) g_rpLotsAt = g_rpHead, g_rpLotsPend = true;
+                for (int i = 0; g_rpNAudF && i < ns + nsh; i++) {  // 0.36.55 (docs/94 §24.13.5): audit-forced lots in this batch
+                    const RpLiveLot& r = i < ns ? set[i] : shl[i - ns];
+                    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+                    const int f = RpAudFFind(r.key);
+                    const bool hit = f >= 0 && g_rpAudFSt[f] == 1;
+                    if (hit) g_rpAudFSt[f] = 2, g_rpAudFReb++;
+                    InterlockedExchange(&g_rpRingLock, 0);
+                    if (!hit || InterlockedIncrement(&g_rpAudFLog) > 128) continue;
+                    DWORD ents = 0;
+                    RpLotHash(r.node, &ents);
+                    Log("snap replay audit: lot 0x%08lX%08lX rebased at cut %ld (ring %lu, %s), entries live %lu (the clone copies them)",
+                        (DWORD)(r.key >> 32), (DWORD)r.key, k.spCuts, g_rpHead, i < ns ? "full" : "shell", ents);
+                }
             }
             if (mapNeed) RpOpLeave(op);  // taken only for map work (a shells-only cut never took the set)
             if (!b) { RpTabFree(exLive); RC_REBUILD(RC_REBASE) }
@@ -2900,6 +2928,9 @@ static void RpAuditForce(u64 key) {
     int j = 0;
     while (j < g_rpNForce && g_rpForce[j] != key) j++;
     if (j == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = key; else g_rpForceAll = 1; }
+    const int f = RpAudFFind(key);
+    if (f >= 0) g_rpAudFSt[f] = 1;
+    else if (g_rpNAudF < 32) g_rpAudF[g_rpNAudF] = key, g_rpAudFSt[g_rpNAudF++] = 1;
     InterlockedExchange(&g_rpRingLock, 0);
     if (InterlockedIncrement(&g_rpAuditForced) <= 16)
         Log("snap replay audit: lot 0x%08lX%08lX forced to rebase at the next cut (%ld so far)", (DWORD)(key >> 32), (DWORD)key, g_rpAuditForced);
@@ -3231,7 +3262,20 @@ static void RpAudit(RpClone* c, const RpAuditRec* a) {
         if (l) seen++;
         k.rpAudits++;
         RpAuditOk& ok = RpAuditOkSlot(a->keys[i]);
-        if (l && h == a->hash[i]) { ok.key = a->keys[i], ok.seq = a->seq; continue; }
+        if (l && h == a->hash[i]) {
+            ok.key = a->keys[i], ok.seq = a->seq;
+            if (g_rpNAudF) {  // 0.36.55: the first equal audit after a forced rebase shows the repair
+                while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+                const int f = RpAudFFind(a->keys[i]);
+                const bool rep = f >= 0 && g_rpAudFSt[f] == 2;
+                if (rep) g_rpAudF[f] = g_rpAudF[--g_rpNAudF], g_rpAudFSt[f] = g_rpAudFSt[g_rpNAudF], g_rpAudFRep++;
+                InterlockedExchange(&g_rpRingLock, 0);
+                if (rep && InterlockedIncrement(&g_rpAudFLog) <= 128)
+                    Log("snap replay audit: lot 0x%08lX%08lX equal again at ring %lu, cut %ld (first audit after its forced rebase), entries %lu",
+                        (DWORD)(a->keys[i] >> 32), (DWORD)a->keys[i], a->seq, a->cut, ents);
+            }
+            continue;
+        }
         k.rpMis++;
         int qd = -1;  // first Q whose tree entry count differs (0.32.8)
         for (int j = 0; l && a->perQ && j < 16 && qd < 0; j++) if (perQ[j] != a->perQ[i * 16 + j]) qd = j;
