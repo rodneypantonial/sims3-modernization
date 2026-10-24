@@ -11983,6 +11983,7 @@ static void TestP5() {
 #include "p5fault-test.h"  // TestP5Fault (docs/157 fault injection), run from TestP5b
 #include "autshadow-test.h"  // TestAutShadow ([AutShadow] part 1, docs/122 §13: T1, T2, T4)
 #include "threadstack-test.h"  // TestThreadStack ([ThreadStack], docs/66 §6)
+#include "userdiag-test.h"  // TestUserDiag ([UserDiag], docs/188)
 #include "crashreport-test.h"  // TestCrashReport ([CrashReport], docs/135)
 #include "watchpt-test.h"  // TestWatchpoint ([Watchpoint], docs/157 §8)
 #include "crashfx-test.h"  // TestCrashForensics ([CrashForensics], docs/157 §11.7)
@@ -13025,6 +13026,7 @@ int main() {
     TestAutShadow();
     TestThreadStack();
     TestCrashReport();
+    TestUserDiag();
     TestWatchpoint();
     TestCrashForensics();
     TestCrashForensicsDraw();  // docs/186 §8

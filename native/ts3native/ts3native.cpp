@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.52"
+#define TS3NATIVE_VERSION "0.36.53"
 
 typedef unsigned char u8;
 
@@ -3585,11 +3585,13 @@ static u8 ScProbeMark(DWORD handle) {
     g_scProbeH = handle;
     return 1;
 }
+static u8 UdTextMsg(DWORD lo, DWORD hi);   // userdiag.cpp: ts3fixes text channel (optHi top byte 0x87 = bits 63 + 58 + 57 + 56, docs/188)
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
     if ((u8)options2 && optHi == kJobBusyHi && !optLo) return JyBusy();  // docs/183
     if ((u8)options2 && optHi == kProbeHi && !optLo) return ScProbeMark(handle);  // docs/163 §10
     if ((u8)options2 && (optHi & 0xFF000000) == 0x84000000) return SpDoorMsg(optLo, optHi);
     if ((u8)options2 && (optHi & 0xFF000000) == 0x82000000) return UtViewerMsg(optLo, optHi);
+    if ((u8)options2 && (optHi & 0xFF000000) == 0x87000000) return UdTextMsg(optLo, optHi);  // docs/188
     if ((u8)options2 && (optHi & ~(kArKindHi | kArPtHi | kArFgnHi)) == (kAsyncOptHi | kArHi) &&
         !((optHi & kArFgnHi) && ((optHi & kArPtHi) || !(optHi & kArKindHi)))) {  // foreign bit: kind 1-3 STARTs only
         const int idx = (int)(optHi >> 24) & 3;
@@ -3885,6 +3887,12 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
     return true;
 }
 
+// userdiag.cpp (docs/188, [UserDiag]): save trail markers for the save watchdog; no-ops unless this thread runs a save
+static void UdPhase(const char* phase);  // a save phase starts (NULL = the save is over): "save: > / <" lines
+static void UdWait(const char* what);    // a wait inside the phase starts (NULL = it ended): watchdog text, long-wait line
+static void UdSaveStart(int travelSave, int traveling);
+static void UdSaveEnd(DWORD r);
+static void UdInfoDir(const unsigned char* info);  // the save folder from the save info (sized after the save)
 #include "apex.cpp"
 #include "savewrite.cpp"
 #include "decompress.cpp"
@@ -3953,6 +3961,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "cellmemo.cpp"
 #include "hostcalls.cpp"
 #include "fgrender.cpp"  // docs/162 §7: [Harness] ForegroundRender (TEST ONLY)
+#include "userdiag.cpp"  // docs/188: [UserDiag] player-report lines (header, world load, save trail)
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -3991,8 +4000,8 @@ static void Run(HMODULE self) {
     Log("ts3native " TS3NATIVE_VERSION " %04d-%02d-%02d %02d:%02d:%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     GetModuleFileNameW(NULL, exe, MAX_PATH);
     HMODULE base = GetModuleHandleW(NULL);
-    Log("host %ls base 0x%p", exe, base);
     const wchar_t* name = wcsrchr(exe, L'\\');
+    Log("host %ls base 0x%p", name ? name + 1 : exe, base);  // file name only: players send this log (docs/188 privacy)
     if (base != (HMODULE)0x400000 || _wcsicmp(name ? name + 1 : exe, L"TS3W.exe") != 0) {
         Log("SKIP all: host is not TS3W.exe at 0x400000");
     } else {
@@ -4040,6 +4049,7 @@ static void Run(HMODULE self) {
         InstallPlanDeadline();     // docs/164 §7: after the plan detour, the cost stubs and InstallAsync (SyncIc); before [RouteJobPhases]
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
+        keepLog = ApplyUserDiag(ini) || keepLog;  // docs/188: after [SaveWrite] (its save phase sites need the save hooks)
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
         if (!g_getOptOrig)
             g_getOptOrig = (GetOptionFn)InstallDetour("Route_GetOption", ROUTE_GET_OPTION, kGetOptionPrologue, sizeof(kGetOptionPrologue), (void*)GetOptionHook);
@@ -4093,6 +4103,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
         // Patch now: the ASI loader runs before the exe's entry point, so before GC_init (lazy, first GC use).
         Run(inst);
     } else if (reason == DLL_PROCESS_DETACH) {
+        UdExit();
         CrCleanExit();
         FgRevert();  // [Harness] ForegroundRender: original bytes back
     }

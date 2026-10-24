@@ -23351,5 +23351,28 @@
         }
       }
     ]
+  },
+  {
+    "id": "userdiag-save",
+    "bug": "Player reports (Discord 'stuck saving', 2026-10-24) left no trail: the save: line is written only after the save returns; no header, world size or ts3fixes settings in ts3native.log",
+    "fix": "ts3native [UserDiag] (docs/188, on by default) + ts3fixes UserDiag.cs: diag: header, ts3fixes: world lines, save: start / phase / wait / still running / end lines",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. Logging only; the check is the queue's logRequire over ts3native.log (tools/harness/queues/verify-userdiag.json).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 30,
+        "note": "the header worker writes its diag: lines 15 s after start; the world load lines come with the load"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "UserDiag-Scratch"
+        },
+        "waitS": 90,
+        "note": "a scratch save name: never the loaded Baseline save"
+      }
+    ],
+    "expect": "the save succeeds; ts3native.log has diag: header lines, ts3fixes: world:, save: start, save: > / < phase lines and save: end"
   }
 ]
