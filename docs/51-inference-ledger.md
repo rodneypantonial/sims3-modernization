@@ -4309,3 +4309,13 @@ Same columns as §3. Sources: SV cause run 2026-10-24 HitchAttr hitches, TS3W.ex
 | I-89-14-3 | 89 §14.3 | The Sim's own route and steering ignore its private footprint (key type 0x19), so a remove applied one drain window late does not block the Sim that starts walking | on slices: no rise of stuck / teleported Sims or failed first steps vs off | sv-private-fp-loop | stuck count and `route async` failures equal per arm | - | inferred |
 | I-89-14-4 | 89 §14.5 | Deferring the remove frees the sim for that tick only if no later `+0x918` taker in the same tick waits out the same job (docs/89 §11 conservation) | summed keyed wait on vs off | sv-private-fp-loop | summed wait down by about the `0x82A0F6` share; else it moves to `0x85FE10` / `0x833593` / gate 0 | - | open |
 | I-89-14-5 | 89 §14.2 | An Add of the same Sim within one drain window of its remove is rare | `pfAddFlush` vs `pfDeferred` per slice | sv-private-fp-loop | `pfAddFlush` < 5% of `pfDeferred` | - | open |
+
+## 318. Additions 2026-10-24 (docs/157 §11, crash triage of the `ip-p5-drift-watch` rerun, 0.36.40, static)
+
+Same columns as §3. Sources: the job's ts3native log tail, EA's xcpt report (registers and stack, read only), TS3W.exe disassembly (`0x5EE1E0`, `0x8B8FE0`-`0x8B9020`, `0x8BFAE0`-`0x8BFD0A`, `0x868E70`, `0x7B0A00`, `0x7B9660`), `watchpt.cpp`, `replay.cpp`, grep of all queue logs.
+
+| ID | Source | Claim | How to check | Repro | Expected | Live | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-157-19 | 157 §11.2 | The first fault is EA's audio thread (`0x8B2A00`) erasing an expired entry from its own hash map (`0x5EE1E0` from `0x8B9019`); the entry's `+0x10` object has a zero vtable pointer (freed or cleared while still in the map); no ts3native detour is on that path | disassembly + EA registers (`ecx` object, `eax` 0) | - | - | - | verified (disassembly) |
+| I-157-20 | 157 §11.4 #1 | The cause is EA heap damage from the P5 replay clone's `EA_New`/`EA_Free` use under `RecsUnlocked=1` / `InsFreeInPlace=1`, not an EA audio race | same job with `[Watchpoint] Enabled=0`, then with `RecsUnlocked=0`; EA-heap check build (double free / non-EA block at `EA_Free`) | ip-p5-drift-watch | crash only with RecsUnlocked; the heap check fires before any EA fault | - | inferred |
+| I-157-21 | 157 §11.5 | The v0.1.5 release build (0.36.37, P5 off, no `[Watchpoint]`) cannot reach this crash through our code; it shares only the Lock_Acquire and decompress hooks, never seen with this signature in 2,245 logs | grep release and soak logs for `0x5EE23C` / `0x7B0A13` after each release run | release soak | no hit | - | inferred |
