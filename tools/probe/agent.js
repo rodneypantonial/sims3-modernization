@@ -1523,6 +1523,15 @@ rpc.exports = {
       // 5 job ended, 6 footprints found (the game's call)
       if (c.readS32() >= 118) f.push('gvReady', 'gvMode', 'gvShadow', 'gvCalls', 'gvTaken', 'gvNoLot', 'gvUs', 'gvMaxUs', ...n('gvFb', 7),
         'gvShadowRuns', 'gvShadowMismatch', 'gvShadowEmpty');
+      // v119 (docs/178 §8): [IdleCheckRO]; ikFb_<i>: 0 state, 1 QL busy, 2 table shape, 3 tripwire, 4 job end, 5 redo at 0x625140
+      if (c.readS32() >= 119) f.push('ikReady', 'ikMode', 'ikShadow', 'ikCalls', 'ikTaken', 'ikHits', 'ikPass', 'ikOnward', 'ikUs',
+          'ikMaxUs', ...n('ikFb', 6), 'ikShadowRuns', 'ikShadowMismatch');
+      // v120 (docs/178 §9, movedwait.cpp): [MovedWaits]; mw*_<s> by switch 0 goalvalid, 1 idlecheck, 2 slot, 3 avoid, 4 gate0,
+      // 5 routetoobj, 6 placement, 7 obstructed, 8 steer; mwKey*_<i> moved waits by key; nt*_<i> next-taker keys (ntKey_<i>)
+      if (c.readS32() >= 120) f.push('mwReady', ...n('mwSkips', 9), ...n('mwJobs', 9), ...n('mwMoved', 9), ...n('mwMovedUs', 9),
+          ...n('mwMovedMaxUs', 9), ...n('mwDelayUs', 9), ...n('mwAvoidUs', 9), ...n('mwMaxKey', 9), ...n('mwKey', 12),
+          ...n('mwKeyN', 12), ...n('mwKeyUs', 12), 'mwKeyOther', ...n('ntKey', 10), ...n('ntN', 10), ...n('ntUs', 10),
+          ...n('ntMaxUs', 10), ...n('ntFb', 10), ...n('ntGv', 10), ...n('ntIk', 10));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

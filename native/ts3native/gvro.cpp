@@ -135,6 +135,7 @@ static DWORD __fastcall GvStub(u8* world, void* edx, const float* pt, float r, D
         if (!why && !n) {
             const LONG us = UsSince(t0);
             InterlockedIncrement(&k.gvTaken);
+            MwSkip(MW_GV);
             if (!lot) InterlockedIncrement(&k.gvNoLot);
             InterlockedExchangeAdd(&k.gvUs, us);
             Max(&k.gvMaxUs, us);

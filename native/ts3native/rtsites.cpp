@@ -84,11 +84,12 @@ static bool RtWaitJob(volatile LONG* us, DWORD key) {
     const bool fb = g_jobFb != 0;  // docs/134 §11: the job waited for is a foreign one (A_RUNNING checked above)
     const bool own = g_jobOwn != 0;  // docs/178 T4: an own one
     const DWORD handle = g_async.handle;
+    const DWORD mwTok = MwSeqNow();  // [MovedWaits]
     if (tid == g_async.owner) WaitAsyncDone(SW_RTWAIT);
     else while (g_async.state == A_RUNNING) Sleep(1);
     const LONG waited = UsSince(t0);
     InterlockedExchangeAdd(us, waited);
-    if (tid == g_async.owner) WaitNote(key, waited), HaNote(key, waited, HA_JOB), FbjcSimWait(waited, fb), OwSimWait(waited, own, handle);
+    if (tid == g_async.owner) WaitNote(key, waited, mwTok), HaNote(key, waited, HA_JOB), FbjcSimWait(waited, fb), OwSimWait(waited, own, handle);
     return true;
 }
 

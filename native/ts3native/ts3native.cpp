@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.47"
+#define TS3NATIVE_VERSION "0.36.49"
 
 typedef unsigned char u8;
 
@@ -206,7 +206,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4599 int32 (v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4635 int32 (v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1846,8 +1846,47 @@ struct Ts3nCounters {
     LONG gvShadowRuns;                // +0x4818, shadow compares (no job)
     LONG gvShadowMismatch;            // +0x481C, of those, a different al or footprint count (must stay 0)
     LONG gvShadowEmpty;               // +0x4820, of those, the game's answer was empty (al 0 or no footprints): Mode 1's share
+    // v119 (0.36.48, docs/178 §8, idlero.cpp): [IdleCheckRO] IsOkToIdleAtCurrentLocation's gate-12 GetIfPresent (key 0x62FB74) read-only during jobs
+    LONG ikReady;                     // +0x4824, 1 = call sites 0x7558D7 and 0x755916 retargeted
+    volatile LONG ikMode;             // +0x4828, switch (--ab idlecheckro): 1 = while a job runs, answer from the lot table read-only
+    volatile LONG ikShadow;           // +0x482C, switch (--ab idlecheckroshadow): 1 = with no job, the game's lookup then the clone's, compared
+    LONG ikCalls;                     // +0x4830, sim lookups with a switch on
+    LONG ikTaken;                     // +0x4834, lookups answered read-only during a job (no gate-12 / gate-0 wait)
+    LONG ikHits;                      // +0x4838, of those, the lot was in the table (0x625140 runs next, under QL shared)
+    LONG ikPass;                      // +0x483C, 0x625140 answered 1 read-only: the IC returns 0x40 with no further routing touch
+    LONG ikOnward;                    // +0x4840, read-only answers that send the IC on to the obstacle query 0x82EDB0 (next +0x918 taker, key 0x755990)
+    LONG ikUs;                        // +0x4844, read-only time (us), lookups and 0x625140 runs
+    LONG ikMaxUs;                     // +0x4848, the longest single part
+    LONG ikFb[6];                     // +0x484C, the game's call instead: state (owner, callback, gate frame, QL nested), QL busy, lot table shape, tripwire / writer, job ended, redo at 0x625140 (the game's lookup + 0x625140)
+    LONG ikShadowRuns;                // +0x4864, shadow compares (no job)
+    LONG ikShadowMismatch;            // +0x4868, of those, a different entry (must stay 0)
+    // v120 (0.36.49, docs/178 §9, movedwait.cpp): [MovedWaits] where a read-only answer's skipped wait goes. Per switch [9]
+    // (MW_*: 0 GoalValidRO, 1 IdleCheckRO, 2 SlotEnabledRO, 3 AvoidRO, 4 Gate0RO, 5 RouteToObjRO, 6 PlacementRO,
+    // 7 ObstructedRO, 8 SteerRO): a skip opens a record for the running job (first skip per job); the sim thread's next
+    // job wait (+0x918 pump, gate RtWaitJob, RunPlan) behind that same job closes it as "moved"; the job's end closes it too.
+    LONG mwReady;                     // +0x486C, 1 = [MovedWaits] Enabled
+    LONG mwSkips[9];                  // +0x4870, read-only answers given while a route job ran (each one a skipped wait)
+    LONG mwJobs[9];                   // +0x4894, distinct jobs with >= 1 skip (records opened)
+    LONG mwMoved[9];                  // +0x48B8, of those, a later sim wait behind the same job (the wait moved)
+    LONG mwMovedUs[9];                // +0x48DC, their wait time (us)
+    LONG mwMovedMaxUs[9];             // +0x4900, the longest
+    LONG mwDelayUs[9];                // +0x4924, summed time from the first skip to the moved wait's start (us)
+    LONG mwAvoidUs[9];                // +0x4948, summed time from the first skip to the job's end (us): the skipped wait's upper bound
+    LONG mwMaxKey[9];                 // +0x496C, key of the longest moved wait
+    LONG mwKey[12];                   // +0x4990, moved waits by key (all switches, first come; key = return address as WaitNote)
+    LONG mwKeyN[12];                  // +0x49C0
+    LONG mwKeyUs[12];                 // +0x49F0
+    LONG mwKeyOther;                  // +0x4A20, moved waits after the 12 key slots filled
+    // next-taker log points (docs/178 §9.3): every sim job wait at the ranked keys (seeded, kNtKeys), with or without a skip
+    LONG ntKey[10];                   // +0x4A24
+    LONG ntN[10];                     // +0x4A4C
+    LONG ntUs[10];                    // +0x4A74
+    LONG ntMaxUs[10];                 // +0x4A9C
+    LONG ntFb[10];                    // +0x4AC4, of ntN, behind a foreign job (else own or A10 kind)
+    LONG ntGv[10];                    // +0x4AEC, of ntN, with gvMode on (T6 switch)
+    LONG ntIk[10];                    // +0x4B14, of ntN, with ikMode on (IdleCheckRO switch)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {118,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {120,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1931,6 +1970,7 @@ static volatile LONG64 g_nextLog;
 
 static void PrLog();  // planrepeat.cpp
 static void EoLogCounters();  // earlyout.cpp
+static void MwLogCounters();  // movedwait.cpp
 
 static void MaybeLogCounters(ULONGLONG now) {
     LONG64 next = g_nextLog;
@@ -1992,6 +2032,7 @@ static void MaybeLogCounters(ULONGLONG now) {
             c.avFb[7], c.avFb[8], c.avFb[9], c.avTripAv, c.avShadowRuns, c.avShadowMismatch, c.avShadowMismatchB,
             c.avShadowQueryMismatch, c.avShadowOrder, c.avShadowSimScan, c.avSimWriteInRo);
     if (c.eoReady) EoLogCounters();
+    if (c.mwReady || c.gvReady || c.ikReady) MwLogCounters();  // docs/178 §9
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
@@ -2312,9 +2353,17 @@ static void HaNote(DWORD key, LONG us, int cls);  // hitchattr.cpp ([HitchAttr],
 static bool g_unOn;
 static void UnWait(DWORD key, LONG us);
 static void UnAcq(DWORD key);
-static void WaitNote(DWORD key, LONG us) {
+// [MovedWaits] (movedwait.cpp, docs/178 §9): RO switches' skips and the sim's next job wait behind the same job
+enum { MW_GV, MW_IK, MW_SL, MW_AV, MW_G0, MW_RTO, MW_PL, MW_OR, MW_S2, MW_N };
+static void MwSkip(int sw);
+static DWORD MwSeqNow();  // the job a wait is behind, read at its start (passed to WaitNote)
+static void MwWait(DWORD key, LONG us, DWORD tok);
+static void MwJobEnd(DWORD seq);
+static volatile DWORD g_asyncSeq;  // the running job's seq (worker, before A_RUNNING)
+static void WaitNote(DWORD key, LONG us, DWORD mwTok = 0) {
     Ts3nCounters& k = ts3native_counters;
     if (g_unOn) UnWait(key, us);
+    MwWait(key, us, mwTok);
     int i = 0;
     while (i < 32 && k.blockKey[i] && k.blockKey[i] != (LONG)key) i++;
     if (i == 32) { InterlockedIncrement(&k.blockOther); return; }
@@ -2695,6 +2744,7 @@ static void ServeAsync() {
             LockAcquireHook(j->lock, NULL, &kInfinite);
             g_async.handle = j->handle;
             g_async.lock = j->lock;
+            g_asyncSeq = j->seq;  // [MovedWaits]: which job a skip and a wait were behind
             InterlockedExchange(&g_async.state, A_RUNNING);
             inPass = g_g0wIn != 0;  // before the window check (G0wStarted)
             // CE-1 (docs/154): travel / quit (RT_CLOSING) sets rtClosing, then reads A_RUNNING in RtWaitJob, with no
@@ -2767,6 +2817,7 @@ static void ServeAsync() {
         SetX87(cw);
         _mm_setcsr(csr);
         LockReleaseHook(j->lock, NULL);
+        MwJobEnd(j->seq);
         CeRec(CE_JOB_END, j->handle, (DWORD)us, (DWORD)(uintptr_t)j->lock);
         InterlockedExchange(&g_async.state, A_IDLE);
         g_jobFb = g_jobOwn = 0;
@@ -2835,9 +2886,10 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
         else {
             LARGE_INTEGER w0;
             QueryPerformanceCounter(&w0);
+            const DWORD mwTok = MwSeqNow();
             WaitAsyncDone(SW_RUNPLAN);
             const LONG w = UsSince(w0);
-            WaitNote(0x05000000, w);
+            WaitNote(0x05000000, w, mwTok);
             HaNote(0x05000000, w, HA_PLANWAIT);
         }
     }
@@ -3664,6 +3716,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     if (r != -2) return r;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    const DWORD mwTok = MwSeqNow();
     const bool h2Running = g_async.state == A_RUNNING;  // v85 split: a running job vs one queued / held by the window
     InterlockedIncrement(&ts3native_counters.asyncPumpWaits);
     // waiting for the routing lock: the worker starts no further job until this thread has had it (g_rgOffSimOpen)
@@ -3693,7 +3746,7 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     if (hold) InterlockedDecrement(&g_rgOffSimOpen);
     const LONG waited = UsSince(t0);
     InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, waited);
-    WaitNote(key, waited);
+    WaitNote(key, waited, mwTok);
     HaNote(key, waited, hold ? HA_LOCK : HA_OTHERLOCK);
     FbjcSimWait(waited, fb);
     OwSimWait(waited, own, ownHandle);
@@ -3845,11 +3898,13 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "rtoro.cpp"
 #include "fgro.cpp"  // docs/174: [PlacementRO] (after rtoro.cpp: S2's QL and SrQuery, AvMayRun, PatchCalls)
 #include "gvro.cpp"  // docs/178 §7 T6: [GoalValidRO] (after fgro.cpp: same S2 pieces)
+#include "idlero.cpp"  // docs/178 §8: [IdleCheckRO] (after fgro.cpp: S2's QL and SrEntry, AvMayRun, PatchCalls)
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 #include "replandedupe.cpp"
 #include "optsinit.cpp"
 #include "hitchattr.cpp"
+#include "movedwait.cpp"  // docs/178 §9: [MovedWaits] (after hitchattr.cpp: HaFrame)
 #include "unseen.cpp"
 #include "worldimage.cpp"
 #include "crashreport.cpp"
@@ -3942,6 +3997,8 @@ static void Run(HMODULE self) {
         InstallRouteToObjRO(ini);  // docs/140 §12: after [SteerRO] (QL, W1-W6) and [SlotEnabledRO] (SH)
         InstallPlacementRO(ini);   // docs/174: S2's writer set, like [RouteToObjRO]
         InstallGoalValidRO(ini);   // docs/178 §7 T6: S2's writer set, like [PlacementRO]
+        InstallIdleCheckRO(ini);    // docs/178 §8: S2's writer set, like [PlacementRO]
+        InstallMovedWaits(ini);     // docs/178 §9: observe only
         InstallP10(ini);
         InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         InstallPlanDeadline();     // docs/164 §7: after the plan detour, the cost stubs and InstallAsync (SyncIc); before [RouteJobPhases]
