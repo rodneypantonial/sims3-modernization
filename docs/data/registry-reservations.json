@@ -259,6 +259,16 @@
       "what": "G1 dump Q slot by level",
       "at": "2026-10-24T22:25:23.015Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-339",
+      "kind": "ledger",
+      "from": 339,
+      "to": 339,
+      "by": "sims-3-modernization",
+      "what": "G1 gate v2",
+      "at": "2026-10-24T22:44:25.172Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
