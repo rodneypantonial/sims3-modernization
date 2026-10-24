@@ -28,6 +28,8 @@ static CfEraseFn g_cfEraseOrig;
 static CfClrFn g_cfClrOrig;
 
 static void CeDump(const EXCEPTION_POINTERS* x);                    // docs/186 §8, below
+static void FxExplain(DWORD entry, DWORD list);                     // docs/186 §9, below
+static void FxDump();                                               // docs/186 §9, below
 static bool CfJmp(DWORD at, const u8* pro, size_t len, void* hook);  // below
 static bool CfVtOk(DWORD vt) { return vt >= g_cfVtLo && vt < g_cfVtHi && !(vt & 3); }
 
@@ -116,7 +118,11 @@ static void CfOnFault(const EXCEPTION_POINTERS* x) {
         Log("  %ld %s %08lX %lu %lu %lX %d %.1f", s, t.tag < CF_NTAGS ? kCfTag[t.tag] : "?", t.addr, t.size, t.tid, t.phase, t.job,
             g_cfQpf ? (double)(q.QuadPart - t.qpc) * 1000.0 / (double)g_cfQpf : -1.0);
     }
+    // every draw guard site, whatever crashed (docs/186 §8: several races may be at work at once)
+    Log("crash forensics: draw guard hits model %ld resource %ld effect %ld binding %ld (installed bits 0x%lX)", k.cdBad[0], k.cdBad[1],
+        k.cdBad[2], k.cdBad[3], k.cdReady);
     CeDump(x);  // docs/186 §8: our-events ring (OurEvents=1)
+    FxDump();   // docs/186 §9: Swarm render list ring (EffectLog=1)
 }
 
 // ---- docs/186 §8: DrawGuards=1, the main-thread draw sites of the Apex pan crashes, and the OurEvents dump ----
@@ -176,7 +182,13 @@ static void __cdecl CdBad(int site, const DWORD* r) {
     const DWORD bad = site == 0 || site == 1 ? r[6] : site == 2 ? r[7] : CdRead(r[3] + 8);
     const DWORD par = site == 0 ? r[4] : r[0];
     CeRec(CE_DRAW_BAD, bad, (DWORD)site, par);
-    if (InterlockedIncrement(&g_cdLogs[site]) > 8) return;
+    const LONG nlog = InterlockedIncrement(&g_cdLogs[site]);
+    if (nlog > 8) {  // every later hit still gets one short line (all sites: several races may be at work), up to 256 per site
+        if (nlog <= 256)
+            Log("crash forensics: DRAW BAD #%ld at %s: pointer 0x%08lX, parent 0x%08lX, thread %lu", k.cdBad[site], kCdSite[site], bad, par,
+                GetCurrentThreadId());
+        return;
+    }
     const DWORD vt = CdRead(par);
     char w[200], d1[220], d2[220], d3[220], d4[220];
     CdWords(par, site == 2 ? 20 : 16, w, sizeof(w));
@@ -190,6 +202,7 @@ static void __cdecl CdBad(int site, const DWORD* r) {
         const DWORD arr = CdRead(r[1] + 0x3110);
         Log("crash forensics:   effects list 0x%08lX vtable 0x%08lX, entry array 0x%08lX, entry index %ld", r[1], CdRead(r[1]),
             arr, arr && par >= arr ? (LONG)((par - arr) / 0x50) : -1L);
+        FxExplain(par, r[1]);  // docs/186 §9: who removed this entry, and the list's last gather
     } else if (site == 3) {  // esi = draw context, key [esi+0x30]; [esp+4] key, [esp+0xC] count
         Log("crash forensics:   context 0x%08lX key 0x%08lX, table count %ld (0x68E8F0 with key 0 returns the table)", r[1],
             CdRead(r[3] + 4), (LONG)CdRead(r[3] + 0xC));
@@ -333,6 +346,251 @@ static void CeDump(const EXCEPTION_POINTERS* x) {
     }
 }
 
+// ---- docs/186 §9: EffectLog=1, the Swarm render list (SwarmRenderer, vtable 0xFFC820) ----
+// Round 1 caught entry 87 of the effects list drawn after 0x71FF10 had cleared it (owner / instance 0, object id at +0x20
+// kept). The list's writers and readers [verified, Steam 1.67 disassembly]:
+//   add     0x71FD20 vtable slot 0xFFC850 (+0x30), thiscall(owner, desc*, int* index), ret 0xC: pops a free index (vector
+//           +0x3120/+0x3124) or grows the 0x50-byte entry array +0x3110/+0x3114; owner +0, instance +4, ids +8/+0x20, 0x4E = 1
+//   remove  0x71FF10 vtable slot 0xFFC854 (+0x34), thiscall(index), ret 4: pushes the index on the free vector, releases the
+//           instance (vfunc +4), clears owner, instance and 0x4E; the bucket lists are NOT touched. Caller: Swarm model effect
+//           teardown 0x8F3630 (vtable 0x103EDCC slot +8, indexes +0x220 / +0x224)
+//   gather  0x722190 = scene node update (vfunc +0x48, slot 0xFFC290) of the renderer's drawable (vtable 0xFFC248): calls
+//           0x7212E0, which rebuilds the per-bucket node lists +0x38EC from the active entries, then MarkDirty 0x6FAC70 so it
+//           is queued again. It runs inside the scene pending-node drain 0x6E4130, i.e. Scene::BeginFrame on the main thread,
+//           unless Apex Radiance's SceneNodeBudget defers the node (camera moving) to a later frame or another drain
+//   draw    0x71D660 (vtable slot 0xFFC260 = +0x18, the draw-list call 0x6EE872) -> 0x71D440 walks one bucket list and reads
+//           the entries by index, main thread, no lock
+// No lock anywhere: EA keeps it single-threaded (Swarm messages applied in the services stage, then the drain rebuilds the
+// lists, then the draw). A remove between a gather and a draw leaves a bucket node pointing at a cleared entry.
+// The hooks swap the four vtable slots (no code bytes; Apex patches none of them), record into a 4096-entry ring and count:
+// removes since the last gather > 0 at a draw = a stale-list draw (first one per gather walks the buckets for dangling nodes).
+static const DWORD kFxSlotAdd = 0x00FFC850, kFxSlotRem = 0x00FFC854, kFxSlotGather = 0x00FFC290, kFxSlotDraw = 0x00FFC260;
+static DWORD g_fxAddFn = 0x0071FD20, g_fxRemFn = 0x0071FF10, g_fxGatherFn = 0x00722190, g_fxDrawFn = 0x0071D660;
+enum FxTag : u8 { FX_NONE, FX_ADD, FX_REM, FX_GATHER, FX_STALE, FX_NTAGS };
+static const char* const kFxTag[FX_NTAGS] = {"?", "add", "remove", "gather", "stale-draw"};
+struct FxEnt {
+    volatile LONG seq;  // written last
+    DWORD list;         // the SwarmRenderer (effects list)
+    DWORD index;        // add / remove: entry index; gather: removes since the previous gather; stale: removes since gather
+    DWORD entry;        // add / remove: entry address; gather: us since the previous gather; stale: dangling bucket nodes
+    DWORD owner, inst;  // add / remove: entry +0 / +4 (remove: before the clear); gather / stale: draws since the gather, 0
+    DWORD idLo, idHi;   // add / remove: entry +0x20 / +0x24 (the attached object's id)
+    DWORD tid, code[2]; // thread; return address and the next code word on the stack
+    LONG gseq;          // gather number at the event
+    u8 tag, pad[3];
+    DWORD pad2;
+    LONGLONG qpc;
+};
+static_assert(sizeof(FxEnt) == 64, "effect ring entry");
+static const DWORD kFxRing = 4096;  // power of two
+static FxEnt g_fxRing[kFxRing];
+static volatile LONG g_fxSeq, g_fxGseq, g_fxRemSince, g_fxDraws, g_fxStaleMark, g_fxStaleLogs;
+static LONG g_fxOn;
+static LONGLONG g_fxGatherQpc;
+static DWORD g_fxApexLo, g_fxApexHi;  // ApexRadiance.asi image (code words on the stack)
+
+typedef DWORD(__fastcall* FxAddFn)(u8* self, void*, DWORD owner, DWORD desc, LONG* index);
+typedef DWORD(__fastcall* FxRemFn)(u8* self, void*, LONG index);
+typedef void(__fastcall* FxNodeFn)(u8* self, void*);
+typedef void(__fastcall* FxDrawFn)(u8* self, void*, DWORD a, DWORD b);
+
+static const char* FxThr(DWORD tid) {
+    if (tid == g_mainTid) return "main";
+    if (g_rtSimTidSlot && Readable(g_rtSimTidSlot, 4) && *g_rtSimTidSlot && tid == *g_rtSimTidSlot) return "sim";
+    return g_workerTid && tid == g_workerTid ? "route worker" : "other";
+}
+static bool FxIsCode(DWORD v) { return (v >= 0x00401000 && v < 0x00F95000) || (v >= g_fxApexLo && v < g_fxApexHi); }
+// sp = address of our return address: code[0] = the caller, code[1] = the next TS3W / Apex code word above it
+static void FxCodes(const DWORD* sp, DWORD* code) {
+    code[0] = sp[0], code[1] = 0;
+    __try {
+        for (int i = 1; i < 48; i++) if (FxIsCode(sp[i])) { code[1] = sp[i]; break; }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+// the entry at index (first 10 words); false = out of range or unreadable
+static bool FxEntry(const u8* list, LONG index, DWORD* at, DWORD* w) {
+    __try {
+        const DWORD arr = *(const DWORD*)(list + 0x3110), end = *(const DWORD*)(list + 0x3114);
+        if (index < 0 || !arr || end < arr || (DWORD)index >= (end - arr) / 0x50) return false;
+        *at = arr + (DWORD)index * 0x50;
+        memcpy(w, (const void*)(uintptr_t)*at, 40);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static void FxPut(u8 tag, DWORD list, DWORD index, DWORD entry, DWORD owner, DWORD inst, DWORD idLo, DWORD idHi, const DWORD* sp) {
+    const LONG s = InterlockedIncrement(&g_fxSeq);
+    FxEnt& e = g_fxRing[(DWORD)(s - 1) & (kFxRing - 1)];
+    e.seq = 0;
+    e.list = list, e.index = index, e.entry = entry, e.owner = owner, e.inst = inst, e.idLo = idLo, e.idHi = idHi;
+    e.tid = GetCurrentThreadId(), e.gseq = g_fxGseq, e.tag = tag;
+    FxCodes(sp, e.code);
+    LARGE_INTEGER q;
+    QueryPerformanceCounter(&q);
+    e.qpc = q.QuadPart;
+    _WriteBarrier();
+    e.seq = s;
+    ts3native_counters.fxRecs = s;
+}
+static void FxNote(u8 tag, const u8* list, LONG index, const DWORD* sp) {
+    DWORD w[10] = {}, at = 0;
+    const bool live = FxEntry(list, index, &at, w);
+    if (tag == FX_REM) {
+        Ts3nCounters& k = ts3native_counters;
+        InterlockedIncrement(&k.fxRem);
+        if (GetCurrentThreadId() != g_mainTid) InterlockedIncrement(&k.fxRemOffMain);
+        if (live && w[0]) InterlockedIncrement(&g_fxRemSince);  // 0x71FF10 does nothing for a free slot (owner 0)
+    }
+    FxPut(tag, (DWORD)(uintptr_t)list, (DWORD)index, at, w[0], w[1], w[8], w[9], sp);
+}
+// bucket nodes (lists +0x38EC, 12 bytes each; node {next, prev, index}; index >= bucket count [+0x3980] = an entry) whose
+// entry is free (owner 0 or byte 0x4E 0): what 0x71D440 would draw through a cleared entry
+static DWORD FxDangling(const u8* list) {
+    DWORD bad = 0;
+    __try {
+        const DWORD b0 = *(const DWORD*)(list + 0x38EC), nb = *(const DWORD*)(list + 0x3980);
+        const DWORD arr = *(const DWORD*)(list + 0x3110), cnt = (*(const DWORD*)(list + 0x3114) - arr) / 0x50;
+        for (DWORD b = 0, steps = 0; b < nb && b < 4096; b++) {
+            const DWORD head = b0 + b * 12;
+            for (DWORD n = *(const DWORD*)(uintptr_t)head; n != head && steps < 65536; n = *(const DWORD*)(uintptr_t)n, steps++) {
+                const LONG idx = *(const LONG*)(uintptr_t)(n + 8);
+                if (idx < 0 || (DWORD)idx < nb) continue;
+                const DWORD e = (DWORD)idx - nb;
+                if (e >= cnt) { bad++; continue; }
+                const u8* p = (const u8*)(uintptr_t)(arr + e * 0x50);
+                if (!*(const DWORD*)p || !p[0x4E]) bad++;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { bad |= 0x80000000; }
+    return bad;
+}
+
+static DWORD __fastcall FxAddHook(u8* self, void* edx, DWORD owner, DWORD desc, LONG* index) {
+    const DWORD r = ((FxAddFn)(uintptr_t)g_fxAddFn)(self, edx, owner, desc, index);
+    if (g_fxOn && r && index) FxNote(FX_ADD, self, CdRead((DWORD)(uintptr_t)index), (const DWORD*)_AddressOfReturnAddress());
+    return r;
+}
+static DWORD __fastcall FxRemHook(u8* self, void* edx, LONG index) {
+    if (g_fxOn) FxNote(FX_REM, self, index, (const DWORD*)_AddressOfReturnAddress());  // before the clear
+    return ((FxRemFn)(uintptr_t)g_fxRemFn)(self, edx, index);
+}
+static void __fastcall FxGatherHook(u8* self, void* edx) {
+    if (g_fxOn) {
+        Ts3nCounters& k = ts3native_counters;
+        LARGE_INTEGER q;
+        QueryPerformanceCounter(&q);
+        const LONG since = InterlockedExchange(&g_fxRemSince, 0), draws = InterlockedExchange(&g_fxDraws, 0);
+        const DWORD gapUs = g_fxGatherQpc && g_cfQpf ? (DWORD)((q.QuadPart - g_fxGatherQpc) * 1000000 / g_cfQpf) : 0;
+        if (draws && (LONG)(gapUs / 1000) > k.fxGatherGapMaxMs) k.fxGatherGapMaxMs = (LONG)(gapUs / 1000);  // only while drawing
+        g_fxGatherQpc = q.QuadPart;
+        InterlockedIncrement(&g_fxGseq);
+        FxPut(FX_GATHER, CdRead((DWORD)(uintptr_t)self + 0x210), (DWORD)since, gapUs, (DWORD)draws, 0, 0, 0,
+              (const DWORD*)_AddressOfReturnAddress());
+    }
+    ((FxNodeFn)(uintptr_t)g_fxGatherFn)(self, edx);
+}
+static void __fastcall FxDrawHook(u8* self, void* edx, DWORD a, DWORD b) {
+    if (g_fxOn) {
+        InterlockedIncrement(&g_fxDraws);
+        const LONG since = g_fxRemSince, g = g_fxGseq;
+        if (since > 0) {
+            InterlockedIncrement(&ts3native_counters.fxStaleDraw);
+            if (InterlockedExchange(&g_fxStaleMark, g) != g) {  // first stale draw after this gather
+                const u8* list = (const u8*)(uintptr_t)CdRead((DWORD)(uintptr_t)self + 0x210);
+                const DWORD dang = list ? FxDangling(list) : 0;
+                FxPut(FX_STALE, (DWORD)(uintptr_t)list, (DWORD)since, dang, 0, 0, 0, 0, (const DWORD*)_AddressOfReturnAddress());
+                if (InterlockedIncrement(&g_fxStaleLogs) <= 16) {
+                    LARGE_INTEGER q;
+                    QueryPerformanceCounter(&q);
+                    Log("crash forensics: Swarm draw on stale lists: %ld removes since the last gather (%.1f ms ago, gather %ld), "
+                        "%lu dangling bucket nodes, thread %lu (%s)", since,
+                        g_cfQpf ? (double)(q.QuadPart - g_fxGatherQpc) * 1000.0 / (double)g_cfQpf : -1.0, g, dang & 0x7FFFFFFF,
+                        GetCurrentThreadId(), FxThr(GetCurrentThreadId()));
+                }
+            }
+        }
+    }
+    ((FxDrawFn)(uintptr_t)g_fxDrawFn)(self, edx, a, b);
+}
+
+static void FxLine(const char* pre, const FxEnt& t, const LARGE_INTEGER& now) {
+    char c0[96] = "-", c1[96] = "-";
+    if (!CdCode(t.code[0], c0, sizeof(c0))) sprintf_s(c0, "0x%08lX", t.code[0]);
+    if (t.code[1] && !CdCode(t.code[1], c1, sizeof(c1))) sprintf_s(c1, "0x%08lX", t.code[1]);
+    const double ms = g_cfQpf ? (double)(now.QuadPart - t.qpc) * 1000.0 / (double)g_cfQpf : -1.0;
+    if (t.tag == FX_ADD || t.tag == FX_REM)
+        Log("%s%s index %lu entry 0x%08lX owner 0x%08lX instance 0x%08lX object %08lX%08lX, %.1f ms ago, thread %lu (%s), gather %ld, "
+            "from %s %s", pre, kFxTag[t.tag], t.index, t.entry, t.owner, t.inst, t.idHi, t.idLo, ms, t.tid, FxThr(t.tid), t.gseq, c0, c1);
+    else
+        Log("%s%s list 0x%08lX, removes since %lu, %s %lu, draws %lu, %.1f ms ago, thread %lu (%s), gather %ld, from %s %s", pre,
+            t.tag < FX_NTAGS ? kFxTag[t.tag] : "?", t.list, t.index, t.tag == FX_GATHER ? "gap us" : "dangling", t.entry, t.owner, ms,
+            t.tid, FxThr(t.tid), t.gseq, c0, c1);
+}
+// at a DRAW BAD of the effect site: the newest remove and add of that entry, the newest gather of the list
+static void FxExplain(DWORD entry, DWORD list) {
+    if (!g_fxOn) return;
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    const LONG top = g_fxSeq;
+    bool rem = false, add = false, gat = false;
+    for (LONG s = top; s > 0 && top - s < (LONG)kFxRing && !(rem && add && gat); s--) {
+        const FxEnt& t = g_fxRing[(DWORD)(s - 1) & (kFxRing - 1)];
+        if (t.seq != s || t.list != list) continue;
+        if (t.tag == FX_REM && !rem && t.entry == entry) rem = true, FxLine("crash forensics:   effect log: entry ", t, now);
+        else if (t.tag == FX_ADD && !add && t.entry == entry) add = true, FxLine("crash forensics:   effect log: entry ", t, now);
+        else if (t.tag == FX_GATHER && !gat) gat = true, FxLine("crash forensics:   effect log: newest ", t, now);
+    }
+    Log("crash forensics:   effect log: %s%s%sremoves since the last gather %ld, now gather %ld, stale draws %ld, removes off main %ld",
+        rem ? "" : "no remove of this entry in the ring; ", add ? "" : "no add of it in the ring; ",
+        gat ? "" : "no gather of this list in the ring; ", g_fxRemSince, g_fxGseq, ts3native_counters.fxStaleDraw,
+        ts3native_counters.fxRemOffMain);
+}
+// crash dump part 3: counters, the newest 24 removes, 8 gathers and 8 stale draws
+static void FxDump() {
+    if (!g_fxOn) return;
+    const Ts3nCounters& k = ts3native_counters;
+    Log("crash forensics: effect log: hooks 0x%lX, %ld events, removes %ld (%ld off main), stale-list draws %ld, max gather gap %ld ms, "
+        "removes since the last gather %ld, gather %ld", k.fxReady, k.fxRecs, k.fxRem, k.fxRemOffMain, k.fxStaleDraw, k.fxGatherGapMaxMs,
+        g_fxRemSince, g_fxGseq);
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    static const struct { u8 tag; int max; } want[] = {{FX_REM, 24}, {FX_GATHER, 8}, {FX_STALE, 8}, {FX_ADD, 8}};
+    const LONG top = g_fxSeq;
+    for (const auto& w : want) {
+        int n = 0;
+        for (LONG s = top; s > 0 && top - s < (LONG)kFxRing && n < w.max; s--) {
+            const FxEnt& t = g_fxRing[(DWORD)(s - 1) & (kFxRing - 1)];
+            if (t.seq == s && t.tag == w.tag) n++, FxLine("  ", t, now);
+        }
+    }
+}
+// one vtable slot -> hook, only while it still holds the game's function (another module's swap wins; we skip)
+static bool FxSlot(DWORD slot, DWORD expect, void* hook, const char* what) {
+    DWORD* s = (DWORD*)(uintptr_t)slot;
+    if (!Readable(s, 4) || *s != expect) {
+        Log("SKIP crash forensics effect log %s: vtable slot 0x%08lX holds 0x%08lX, not 0x%08lX", what, slot, Readable(s, 4) ? *s : 0, expect);
+        return false;
+    }
+    const DWORD h = (DWORD)(uintptr_t)hook;
+    if (!Write(s, &h, 4)) return false;
+    Log("OK   crash forensics effect log %s: vtable slot 0x%08lX -> stub (record only)", what, slot);
+    return true;
+}
+static void FxInstall() {
+    Ts3nCounters& k = ts3native_counters;
+    if (const HMODULE a = GetModuleHandleW(L"ApexRadiance.asi")) {
+        const u8* b = (const u8*)a;
+        g_fxApexLo = (DWORD)(uintptr_t)b;
+        g_fxApexHi = g_fxApexLo + ((const IMAGE_NT_HEADERS*)(b + ((const IMAGE_DOS_HEADER*)b)->e_lfanew))->OptionalHeader.SizeOfImage;
+    }
+    g_fxOn = 1;
+    if (FxSlot(kFxSlotAdd, g_fxAddFn, (void*)FxAddHook, "add 0x71FD20")) k.fxReady |= 1;
+    if (FxSlot(kFxSlotRem, g_fxRemFn, (void*)FxRemHook, "remove 0x71FF10")) k.fxReady |= 2;
+    if (FxSlot(kFxSlotGather, g_fxGatherFn, (void*)FxGatherHook, "gather 0x722190")) k.fxReady |= 4;
+    if (FxSlot(kFxSlotDraw, g_fxDrawFn, (void*)FxDrawHook, "draw 0x71D660")) k.fxReady |= 8;
+    Log("crash forensics: docs/186 §9: effect log %s (ring %lu events, hooks 0x%lX), Apex image %s", k.fxReady ? "on" : "off", kFxRing,
+        k.fxReady, g_fxApexLo ? "seen" : "not loaded yet");
+}
+
 // TS3W.exe .rdata bounds from the loaded image (the vtables of its classes)
 static void CfRdata() {
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -383,6 +641,8 @@ static bool ApplyCrashForensics(const wchar_t* ini) {
     // docs/186 §8: our-events ring and the draw guards (both default off)
     if (GetPrivateProfileIntW(L"CrashForensics", L"OurEvents", 0, ini)) g_ceOn = 1, k.cdReady |= 16;
     if (GetPrivateProfileIntW(L"CrashForensics", L"DrawGuards", 0, ini)) CdInstall();
+    // docs/186 §9: Swarm render list ring (default off); adds to the guards and rings above, replaces nothing
+    if (GetPrivateProfileIntW(L"CrashForensics", L"EffectLog", 0, ini)) FxInstall();
     Log("crash forensics: docs/186 §8: our-events ring %s (%lu events), draw guards model %s resource %s effect %s binding %s",
         g_ceOn ? "on" : "off", kCeRing, k.cdReady & 1 ? "on" : "off", k.cdReady & 2 ? "on" : "off", k.cdReady & 4 ? "on" : "off",
         k.cdReady & 8 ? "on" : "off");
