@@ -84,6 +84,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOverwatchStuckSlice value="False" />
     <kSeasonMarkerCache value="False" />
     <kSafeSpotYield value="False" />
+    <kDisposeSpread value="False" />
   </Current_Tuning>
 </base>
 `;

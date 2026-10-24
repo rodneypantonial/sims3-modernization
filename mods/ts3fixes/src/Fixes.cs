@@ -68,6 +68,7 @@ namespace Ts3Fixes
             ApplyEaSpread();
             ApplySeasonMarkerCache();
             ApplyRouteSources();
+            ApplyDisposeSpread();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -116,12 +117,15 @@ namespace Ts3Fixes
         // Stuck Check runs / stretch time summed (ms) (OverwatchStuck.cs, docs/145 §12; measured with the switch off too).
         // [270-275] seasonmarkercache (SeasonMarkerCache.cs, docs/74 §11 (a)): answers from the list / marker queries passed (not eligible) / verify checks / verify mismatches / seeds / markers in the list;
         // [276-278] safespotyield (SafeSpot, docs/74 §11 (b)): yields after a FindGoodLocation / placements given up after a yield (Sim seen or gone) / searches not yielded (no yield context or not the Sim's own task); [279] spare.
+        // [280-289] disposespread (DisposeSpread.cs, docs/74 §12): destroys queued / destroyed by our task / destroyed at once by a flush
+        // (save, travel, build/buy) / game path taken (unsafe or not live) / most waiting / longest slice us / already destroyed at
+        // their turn / queue full (game path) / dropped (world unload, Destroy threw) / longest wait in ticks.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[280]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[290]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -203,6 +207,7 @@ namespace Ts3Fixes
                 case "overwatchstuckslice": return Instantiator.kOverwatchStuckSlice;
                 case "seasonmarkercache": return Instantiator.kSeasonMarkerCache;
                 case "safespotyield": return Instantiator.kSafeSpotYield;
+                case "disposespread": return Instantiator.kDisposeSpread;
                 case "spotspread": return true;
                 default: return true;
             }
