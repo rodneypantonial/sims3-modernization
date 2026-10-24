@@ -1,0 +1,104 @@
+{
+ "note": "Night 2026-10-24 add-on: first in-game runs of the fixes built this evening (all repros UNVERIFIED until this run). asi.p6f = ts3native 0.36.43 (master incl. DeferFootprint2 + DeferPrivateFp, [CrashForensics] on as a light tool, docs/157 §11.7); ts3fixes = master build (owprobeplans on by default). Correctness first; sv-deferfp2-alone-ab is the only timing job. sv-private-fp-loop left out: the private footprint is only the turn helper of horses, large animals and boats (docs/89 §15), so the SV Sim crowd does not exercise it.",
+ "jobs": [
+  {
+   "asi": "game-copy/ts3native.asi.p6f",
+   "minCounters": 114,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "timeoutMin": 25,
+   "id": "sv-owprobeplans-ab",
+   "note": "owprobeplans (docs/163 §8-9): EA stuck-check probe plans hidden from NRaas Overwatch Stuck Check V2. Needs Overwatch installed with V2 on and the log line StuckCheck.OnPostPlan: ok. Pass: no crash; on arm: Overwatch resets from probe plans 0, owprobeplans_hidden >= 1; off arm shows the Overwatch counting (reset or rising count).",
+   "save": "Baseline-SV-Spring",
+   "ini": {
+    "CrashForensics.Enabled": 1,
+    "HitchAttr.Enabled": 1
+   },
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 15,
+     "repro": "owprobeplans-stuckcheck-ab",
+     "fixesRequire": "owprobeplans_runs>=1"
+    }
+   }
+  },
+  {
+   "asi": "game-copy/ts3native.asi.p6f",
+   "minCounters": 114,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "timeoutMin": 25,
+   "id": "bp-owstucknotice-summary",
+   "note": "overwatchstucknotice (docs/145 §13): one summary notice instead of per-Sim Overwatch stuck notices. Pass: owstucknotice_held 4, owstucknotice_summaries 1, the 4 Sims reset or moved as with the switch off.",
+   "save": "Baseline-BP",
+   "ini": {
+    "CrashForensics.Enabled": 1
+   },
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 8,
+     "repro": "owstucknotice-summary",
+     "fixesOn": "overwatchstucknotice",
+     "fixesRequire": "owstucknotice_summaries>=1"
+    }
+   }
+  },
+  {
+   "asi": "game-copy/ts3native.asi.p6f",
+   "minCounters": 114,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "timeoutMin": 25,
+   "id": "bp-preplancb-order",
+   "note": "preplancb (docs/185 §5): AboutToPlanCallback before the async START, locked-door list kept. Arms: A routeasync 0 (vanilla order), B routeasync 1, C routeasync 1 + preplancb. Pass: no crash, preplancb_precalls >= 1; read each visitor at the locked door: A and C walk to the door and show the locked-door reaction, B may fail in place.",
+   "save": "Baseline-BP-Spring",
+   "ini": {
+    "CrashForensics.Enabled": 1
+   },
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 12,
+     "repro": "route-aboutplan-order",
+     "fixesRequire": "preplancb_precalls>=1"
+    }
+   }
+  },
+  {
+   "asi": "game-copy/ts3native.asi.p6f",
+   "minCounters": 114,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "timeoutMin": 45,
+   "id": "sv-deferfp2-alone-ab",
+   "note": "DeferFootprint2 alone (docs/89 §11): fixed-window ABBA, 4 firings per arm, timing A/B (timing verdict per docs/168 §10). Pass: no crash, 0 watchdog lines, fp2ApplyInJob 0, fp2FullPass 0, fp2AgeMaxMs < 300. Read with hitch-ab.ts and wait-ab.ts (does the wait move to 0x82D296 / destroy / gate 0?).",
+   "save": "Baseline-SV-Spring",
+   "ini": {
+    "Discourage.Enabled": 1,
+    "Discourage.DeferFootprint": 1,
+    "Discourage.DeferFootprint2": 1,
+    "Discourage.DeferPrivateFp": 0,
+    "HitchAttr.Enabled": 1,
+    "CrashForensics.Enabled": 1
+   },
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 32,
+     "repro": "sv-deferfp2-alone-loop",
+     "noSamplers": true
+    }
+   }
+  }
+ ]
+}
