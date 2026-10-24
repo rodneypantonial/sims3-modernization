@@ -154,6 +154,11 @@ export const ARCHETYPES: Archetype[] = [
       { age: 'Adult', gender: 'Female', prefer: ['Nurturing', 'HotHeaded'] }, { age: 'Teen', prefer: ['Athletic', 'CouchPotato'] }, { age: 'Teen', prefer: ['Artistic', 'Loner'] }, { age: 'Child', prefer: ['Excitable', 'Slob'] }, { age: 'Toddler', prefer: ['Clumsy'] }],
     relations: [{ a: 'm0', b: 'm1', type: 'spouse' }, { a: 'm0', b: 'm2', type: 'parent' }, { a: 'm1', b: 'm2', type: 'parent' }, { a: 'm2', b: 'm3', type: 'spouse' },
       ...[4, 5, 6, 7].flatMap(k => [{ a: 'm2', b: `m${k}`, type: 'parent' as const }, { a: 'm3', b: `m${k}`, type: 'parent' as const }])] },
+  { id: 'mansion-eight', name: 'Ashworth Eight', summary: 'Eight under one roof for a furnished mansion with no crib (Story-BP-Mansion): grandparents, parents, two teens, two children; noise, chores and birthdays.',
+    members: [{ age: 'Elder', gender: 'Male', prefer: ['Good', 'Angler'] }, { age: 'Elder', gender: 'Female', prefer: ['NaturalCook', 'Neurotic'] }, { age: 'Adult', gender: 'Male', prefer: ['Workaholic', 'FamilyOriented'] },
+      { age: 'Adult', gender: 'Female', prefer: ['Nurturing', 'HotHeaded'] }, { age: 'Teen', prefer: ['Athletic', 'CouchPotato'] }, { age: 'Teen', prefer: ['Artistic', 'Loner'] }, { age: 'Child', prefer: ['Excitable', 'Slob'] }, { age: 'Child', prefer: ['Clumsy'] }],
+    relations: [{ a: 'm0', b: 'm1', type: 'spouse' }, { a: 'm0', b: 'm2', type: 'parent' }, { a: 'm1', b: 'm2', type: 'parent' }, { a: 'm2', b: 'm3', type: 'spouse' },
+      ...[4, 5, 6, 7].flatMap(k => [{ a: 'm2', b: `m${k}`, type: 'parent' as const }, { a: 'm3', b: `m${k}`, type: 'parent' as const }])] }
 ];
 
 // random structures: couple, couple with kids, single parent, multi-generation, roommates, siblings; 2..8 humans
