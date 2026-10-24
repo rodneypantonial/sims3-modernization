@@ -203,6 +203,17 @@ Report (Discord, 2026-10-24): "save is stuck" with v0.1.5 + NRaas Saver. Nothing
 - How to run: `fixesBuild` needs `build/ts3fixes.package` with the v0.1.5 tuning, and `cycle.ts` rebuilds it from `mods/ts3fixes` each job, so run from a worktree of this commit with `git checkout f5054207 -- mods/ts3fixes tools/setup/build-fixes.ts` (verified: builds to `ts3fixes.v0.1.5`) and a `game-copy` junction; put `NRaas_Saver.package` in `~/Downloads/ts3-fixes`. The ini is master's (sections added since v0.1.5 are off by default; the rel015 asi ignores keys it does not know).
 - Not covered: Saver's Build/Buy prompt path, `SimTime`/`SimHour` styles, other NRaas mods' pre-save listeners beyond ErrorTrap/Overwatch already installed, Saver + pause on save (pass `pause: true` to `saver_like_save` for that).
 
+## 10. Write timing when Apex Radiance owns the write call (built, not run)
+
+Player log 2026-10-24 (v0.1.5, ts3native 0.36.37) with Apex Radiance: `compat: stood down for Apex MemoryGuard: [SaveWrite] write-phase timing call not installed (call 0xAB12AF, docs/148 §6)`, so every `save:` line read `write 0` and an 18-22 s save could not be split. docs/148 §7a: Apex Room to Save puts its own hook on the call `0xAB12AF` and refuses when that call no longer goes to `0xAAC110`, so ours stays off that site.
+
+**Built** (`savewrite.cpp`, selftest `TestSaveWrite` case 7): without our call hook the write is measured from hooks we already own, the call site untouched:
+- `write N (call)`: our hook at `0xAB12AF` timed the call (no Apex, as before).
+- `write ~N (gate span)`: entry of `Save_WritePackage 0xAAC110` seen by the `[RouteGate] Sites=1` stub (`rtsites.cpp` `RT_SAVE`, on in the release ini; Apex accepts that entry jump, docs/148 §7a row 1) on the saving thread, to the entry of the next step (backup `0xAB134E`, else copy `0xAB1363`, else final `0xAB1410`). Holds the RouteGate save drain wait, as the call timing did; excludes Apex's preparation before its call.
+- `write ~N (info span)`: `[RouteGate]` sites off: end of the info step `0xAB10F6` to the next step's entry; also holds Apex's preparation and the code between the steps.
+- `not measured`: none of these (the save stopped before the next step).
+
+**Log line change:** every phase that was not timed (step not reached, hook not installed) now reads `not measured` instead of `0`, e.g. `save: result 0 travel 0/0 total 18000 ms: info 10, write ~15000 (gate span), backup not measured (game, worker 0, wait 0), copy 5, final 2 ms, flushes deferred 1`. `total` and the `save: result N travel a/b total N ms` start are unchanged (`queue.ts` reads only those); `save-matrix.ts` accepts `backup not measured`. Counters unchanged: `saveLastWriteUs` gets the measured or estimated write, the phase counters stay 0 when not measured. No new counters.
 ## Evidence files (git-ignored)
 
 - `game-copy/analysis/decomp/save-hot.c` (first decompiles), `worldsave-1.c` (`0xC6D460`, `0xAAC110`, depth 1), `worldsave-2.c` (48 functions of the per-lot chain), `probe2.txt` (disassembly of `0x6663C0`, `0x63C820`, `0x4E6040`, call references, footprint and imposter strings).

@@ -1591,6 +1591,7 @@ static void TestRouteAsync() {
 static wchar_t g_sv[MAX_PATH];         // <tmp>\User
 static const wchar_t* g_svName;        // name the fake game passes to the backup step
 static bool g_svTouch, g_svReachBackup;
+static int g_svWritePath;  // 0 = through SaveWriteHook (0xAB12AF ours), 1 = Apex owns the call + gate entry, 2 = no gate either
 static int g_svOrigBackups;
 static DWORD __fastcall FakeInfo(void*, void*, u8*, int, int) { return 0; }
 static DWORD __fastcall FakeWrite(void*, void*, void*, int) {
@@ -1618,7 +1619,12 @@ static DWORD __fastcall FakeFinal(void*, void*) { SvFlush(); return 1; }
 static DWORD __fastcall FakeLoadCopy(void*, void*, const wchar_t*, int) { g_svLoadCopies++; return 1; }
 static DWORD __fastcall FakeGame(void*, void*, void* info, int travel, int) {  // FUN_00AB1030's order of steps
     if (SaveInfoHook(NULL, NULL, (u8*)info, 0, travel)) return 2;
-    SaveWriteHook(NULL, NULL, NULL, 1);
+    if (!g_svWritePath) SaveWriteHook(NULL, NULL, NULL, 1);
+    else {  // docs/148 §7a: the game's call; the [RouteGate] stub at 0xAAC110 reports the entry
+        Sleep(10);  // Apex's preparation before its call: in the info span, not in the gate span
+        if (g_svWritePath == 1) SaveGateEnter(GetCurrentThreadId());
+        g_saveWriteOrig(NULL, NULL, NULL, 1);
+    }
     if (!travel && g_svReachBackup && SaveBackupHook(NULL, NULL, g_svName)) SaveCopyHook(NULL, NULL, g_svName, 0);
     SaveFinalHook(info, NULL);
     return 0;
@@ -1724,6 +1730,29 @@ static void TestSaveWrite() {
     DeleteFileW(p);
     SaveGameHook(NULL, NULL, info, 0, 0);
     assert(c.saveJobs == 5 && g_svOrigBackups == 4 && c.saveCount == 8);
+
+    // 7. write timing without the 0xAB12AF hook (Apex owns it): gate span, else info span, else not measured.
+    char b[48];
+    assert(g_st.writeHow == SW_CALL && strstr(SaveWriteText(b, sizeof(b), g_st), " (call)"));
+    SvReset(); g_svWritePath = 1;
+    SaveGameHook(NULL, NULL, info, 0, 0);
+    assert(g_st.writeHow == SW_GATE && g_st.gateIn >= 0 && g_st.write >= 20000 && g_st.write < g_st.spanEnd - g_st.infoEnd);
+    assert(c.saveLastWriteUs == g_st.write && SaveWriteText(b, sizeof(b), g_st)[0] == '~' && strstr(b, " (gate span)"));
+    SvReset(); g_svWritePath = 2;
+    SaveGameHook(NULL, NULL, info, 0, 0);
+    assert(g_st.writeHow == SW_INFO && g_st.gateIn < 0 && g_st.write >= 30000 && strstr(SaveWriteText(b, sizeof(b), g_st), " (info span)"));
+    SaveGateEnter(GetCurrentThreadId());  // outside a save: ignored
+    assert(g_st.gateIn < 0 && !g_saveTid);
+    g_svReachBackup = false;  // fails before the next step: the final hook still ends the span
+    SvReset();
+    SaveGameHook(NULL, NULL, info, 0, 0);
+    assert(g_st.writeHow == SW_INFO && g_st.backup < 0 && g_st.copy < 0 && g_st.final >= 0);
+    assert(!strcmp(SavePhaseText(b, sizeof(b), g_st.backup), "not measured") && !strcmp(SavePhaseText(b, sizeof(b), 0), "0"));
+    SaveTimes t = {};
+    t.write = t.gateIn = t.spanEnd = t.infoEnd = -1;  // nothing reached after the info step
+    SaveWriteResolve(t);
+    assert(t.writeHow == SW_NONE && !strcmp(SaveWriteText(b, sizeof(b), t), "not measured"));
+    g_svReachBackup = true; g_svWritePath = 0;
     assert(RemoveTree(g_sv));
 }
 
