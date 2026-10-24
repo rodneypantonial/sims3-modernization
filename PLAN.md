@@ -15,6 +15,7 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 **Open crashes and checks:**
 - P5 drift rerun crashed in the EA audio thread (docs/157 §11; deep static analysis running). `p5-crash-bisect.json` ready, parked until the static result.
 - Apex PR #33 live check: 4 crashes on Apex's lighting path, run with the frame recorder and a wrong ts3native pair in Bin (old 0.36.8 + P5 ini; fixed). Retriage with the release pair running. PR #33 update and reply on hold until that check passes.
+- Apex compatibility map (docs/187, static, 2026-10-24): 386 Apex sites indexed in `docs/data/apex-hooks.csv` (96% already in Apex's docs), overlap/risk/signal table, `hook-sites.ts --check` lists shared addresses; gaps: `[Alloc]`/`[MonoThread]` not in ApexStandDown, off-main node dtor vs SceneNodeBudget guard (I-187-3).
 - Player report: too many NRaas Overwatch stuck notices; their log has 12% route plan failures vs ~4% in ours. Reporter asked for counts with and without our files plus the Overwatch Log ScriptError files. `overwatchstucknotice` (one notice per 2 sim-hours) is the candidate once the data is in.
 
 **Next, in order:**

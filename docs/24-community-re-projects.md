@@ -52,6 +52,7 @@ License note: "none" means the repo has no license file. Then the default is all
   4. Their Frame Profiler is a second opinion on our `profile-world` numbers.
 - **Reuse:** MIT, so code can be copied with the notice. Note that `sigcheck.pl` and the Ghidra research tools are private (`game-versions.md`), and a PR (#17) mentions a private Ghidra analysis of Steam TS3W. [verified page; PR from snippet]
 - **Overlap:** high. It also detours the resource manager and allocator, so it may conflict with our ts3native hooks and S3SS: check overlapping bytes before running both (as docs/08 already says for S3MM).
+- **Compatibility map (2026-10-24, v2.15.3 = HEAD 2026-10-23):** docs/187 indexes every game address their feature code names (`docs/data/apex-hooks.csv`, 386 sites, 96% cited in their `docs/`), per switch what it defers/caches/reorders and on which thread, and where it meets ts3native; use their `docs/architecture.md` §4.6/§10 and `features/performance/*.md` as the field-level reference for their hooks. MIT; we cite, never copy code. [verified]
 
 ## 2. Sims3MonoModder (sims3fiend)
 
