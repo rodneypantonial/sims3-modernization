@@ -1089,7 +1089,7 @@ struct Ts3nCounters {
     // §19, §22). Offsets without v58 (+v58's size when it merges first). Fallback reasons in P4_AB_* order (as snAbort).
     LONG m2Ready;                    // +0x2F70, bit 0 Mode=2 on (cleared when it turns off), 1 M2-1 sites snapshotted, 2 L2 read
     volatile LONG m2Take;            // +0x2F74, switch (`--ab routesnap`): 1 = Mode=2 jobs take the clone answer, 0 = plain A10 jobs
-    LONG m2Off;                      // +0x2F78, why Mode=2 turned off for the session: 0 on, 1 M2-1 site, 2 M2-2 trips, 3 P4 fault
+    LONG m2Off;                      // +0x2F78, why Mode=2 turned off for the session: 0 on, 1 M2-1 site, 2 M2-2 trips, 3 P4 fault, 4 refusal storms (v106)
     LONG m2Sites;                    // +0x2F7C, code sites in the M2-1 snapshot
     LONG m2SiteAt;                   // +0x2F80, the first snapshotted site whose bytes changed (M2-1), 0 = none
     LONG m2Armed;                    // +0x2F84, Mode=2 STARTs armed (ReplanFromPosition, Kinds bit 8, m2Take on)
@@ -3467,7 +3467,10 @@ static volatile LONG g_hoOn;  // [HitchAttr] Holders=1 (hitchattr.cpp, docs/165 
 static LONG HoAcquire(void* lock, void* edx, const DWORD* deadline, DWORD ret);
 static __declspec(noinline) LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline) {
     const DWORD ret = (DWORD)(uintptr_t)_ReturnAddress();
-    if (t_rpUl && lock == g_rgLock) InterlockedIncrement(&ts3native_counters.ulLockTrip);  // docs/182 §2: never expected
+    if (t_rpUl && lock == g_rgLock) {  // docs/182 §2: never expected; live 4 per run (§7): the gate entry (RgEnter's line) names the site
+        if (InterlockedIncrement(&ts3native_counters.ulLockTrip) <= 8)
+            Log("snap replay: +0x918 acquire inside a RecsUnlocked round: caller 0x%08lX, record type %ld", t_waitKey, (g_rpPhase >> 8) & 0xFF);
+    }
     if (g_hoOn) return HoAcquire(lock, edx, deadline, ret);
     return LockAcquirePlain(lock, edx, deadline, ret);
 }

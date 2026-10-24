@@ -1123,18 +1123,18 @@ static void RpAskEpoch(LONG line) {
 static HANDLE g_rpEvent, g_rpThread;
 static bool g_rpThreaded = true;  // selftest drains on its own thread
 static void RpPayloadFree(const RpRec& r);
-static void RpPush(DWORD type, DWORD a, DWORD b, DWORD c, void* p) {
+static void RpPush(DWORD type, DWORD a, DWORD b, DWORD c, void* p, DWORD pad = 0) {  // pad: an INS record's RpInsLive (0.36.35)
     Ts3nCounters& k = ts3native_counters;
     while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
     const bool full = g_rpHead - g_rpTail >= kRpRing;
     if (!full) {
         RpRec& r = g_rpRing[g_rpHead & (kRpRing - 1)];
-        r.type = type, r.a = a, r.b = b, r.c = c, r.p = p, r.pad = 0;
+        r.type = type, r.a = a, r.b = b, r.c = c, r.p = p, r.pad = pad;
         g_rpHead++;
     }
     InterlockedExchange(&g_rpRingLock, 0);
     if (full) {
-        RpRec r = {type, a, b, c, p, 0};
+        RpRec r = {type, a, b, c, p, pad};
         RpPayloadFree(r);
         InterlockedIncrement(&k.rpDrop);
         RP_NEED_EPOCH();
@@ -1192,7 +1192,7 @@ static void RpNoQFree(RpNoQRec* r) {
 static void RpPayloadFree(const RpRec& r) {
     switch (r.type) {
         case RP_NOQ: RpNoQFree((RpNoQRec*)r.p); break;
-        case RP_INS: RpFpFree((u8*)r.p); break;
+        case RP_INS: RpFpFree((u8*)r.p); RpFree((void*)(uintptr_t)r.pad); break;
         case RP_LOTS: RpBatchFree((RpBatch*)r.p, true); break;  // dropped before the clone took it (the sim's cut, +0x918 held)
         case RP_EPOCH: RpFreeClone((RpClone*)r.p); break;
         case RP_AUDIT: RpAuditFree((RpAuditRec*)r.p); break;
@@ -1784,6 +1784,114 @@ static RpRemLive* RpRemLiveTake(u8* q, DWORD lo, DWORD hi) {
     if (p) memcpy(p, &t, sizeof(t));
     return p;
 }
+static void RpForceLot(u64 key) {  // the lot rebases at the next cut (any thread)
+    while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor();
+    int j = 0;
+    while (j < g_rpNForce && g_rpForce[j] != key) j++;
+    if (j == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = key; else g_rpForceAll = 1; }
+    InterlockedExchange(&g_rpRingLock, 0);
+}
+
+// 0.36.35 (docs/157 §4.2, docs/156 F1, I-156-1): replayed-insert answer check. The INS record copies the footprint at the
+// game's ApplyInsert entry, but the replay inserts whichever copy RpFpUse picks (an older copy refreshed in place keeps a
+// child's parent pointer; an own-block child answers through its pinned parent copy), and the leaf insert 0x6653A0 uses that
+// copy's +0x2C answer. BP 0.36.13 / 0.36.33 audits found clone Q 1 trees short of live by 30-603 full-mask entries of child
+// footprints 0xFEBF90 while the whole map counts matched (FMEs present, fewer leaves) [measured, logs]: a copy answering a
+// smaller rect than live at its insert [inferred, I-157-6]. The record now carries live's answers (the footprint and its
+// list children, levels 0..3, asked here just before the game asks them itself); the consumer compares them with the
+// answers of the FMEs that insert made and forces the lot on a difference (logged with both rects).
+// [RouteSnap] InsCheck: 0 off, 1 log only (default: the record's live answer is asked before the game's insert, which may
+// transform a first-inserted footprint's points, W6d via 0x80E0E0; a difference there would be ours, not the copy's), 2 log + force
+static LONG g_rpInsCheck = 1;
+struct RpInsLiveE { DWORD live, lvl; float b[4]; };
+struct RpInsLive { int n; RpInsLiveE e[kRpRemLiveMax]; };
+static void RpInsLiveOne(RpInsLive& t, u8* fp) {
+    const RpCls* c = RpClass(RpD(fp));
+    if (!c) return;
+    const DWORD nl = c->cache ? RpLevels(fp) : 1;  // slot +0 is the level count only on the cache classes
+    for (DWORD l = 0; l < nl && l < 4 && t.n < kRpRemLiveMax; l++) {
+        RpInsLiveE& e = t.e[t.n];
+        memset(e.b, 0, sizeof(e.b));
+        const float* r = ((RpBoundsFn)(uintptr_t)RpD(RpP(fp) + 0x2C))(fp, NULL, e.b, l, 0.0f);
+        if (!r) continue;
+        if (r != e.b) memcpy(e.b, r, sizeof(e.b));
+        e.live = (DWORD)(uintptr_t)fp, e.lvl = l;
+        t.n++;
+    }
+}
+static RpInsLive* RpInsLiveTake(u8* fp) {
+    RpInsLive t;
+    t.n = 0;
+    __try {
+        RpInsLiveOne(t, fp);
+        if (RpHasList(fp))
+            for (u8* l = RpP(fp + 0x24); l && l != fp + 0x24 && t.n < kRpRemLiveMax; l = RpP(l)) if (u8* ch = RpP(l + 8)) RpInsLiveOne(t, ch);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return NULL; }
+    if (!t.n) return NULL;
+    RpInsLive* p = (RpInsLive*)RpAlloc(sizeof(RpInsLive));
+    if (p) memcpy(p, &t, sizeof(t));
+    return p;
+}
+
+// 0.36.35 (docs/157 §4.1, docs/156 F1, U1): Footprint_SetLockKeyObject 0x807110 swaps fp+0x20 of an inserted footprint with
+// no W1/W2 record, so the clone kept the set it had at the INS (NULL: "no keys") until a re-insert, rebase or epoch [verified,
+// docs/156 §1]. 0x807110 is T-S7's site (steerro.cpp, one owner per docs/68), so the cover hooks its only IC caller instead:
+// the call site in RouteManager_FootprintLockKeyApply 0x82B2B0, `mov edx,[edi]; mov eax,[edx+0x8C]` at 0x82B3A1 (8 bytes,
+// no relative operand; the only branch to the range is 0x82B349's jne to 0x82B3A1 itself [verified, capstone + raw scan of
+// .text]). There edi = the routing footprint, ebp = the new set, ebx = the routing world. A change on an inserted footprint
+// forces every live lot that holds an FME of its key / ~key (sim thread, +0x918 not needed: only the sim writes the live map)
+// and counts as a routing write (P5c's stale test); Q-less FMEs are refreshed through the cut's Q-less pass. The other writer
+// of fp+0x20, slot +0xA8 0x80C8C0 from the lot rebuild path, ends in a W3/W4 (I-156-6, open).
+static const DWORD kRpLkAt = 0x0082B3A1;
+static void* g_rpLkTramp;
+static volatile LONG g_rpLkLog;
+static void __cdecl RpLockKeyEnter(DWORD* slot) {
+    if (!g_rpOn || !g_rpHave || t_rpReplay || !RgIsSim(GetCurrentThreadId())) return;
+    Ts3nCounters& k = ts3native_counters;
+    const u8* fp = (const u8*)(uintptr_t)slot[-8];
+    const DWORD set = slot[-6];
+    const u8* world = (const u8*)(uintptr_t)slot[-4];
+    u64 lots[8];
+    int n = 0;
+    bool noq = false, over = false;
+    u64 key = 0;
+    __try {
+        if (!fp || RpD(fp + 0x20) == set || !(RpD(fp + 0x34) & 0x7C000000u) || !RpFpKey(fp, &key)) return;
+        const u8* m = RpP(RpP(world + 0x95C) + 0x24);
+        const DWORD nb = m ? RpD(m + 8) : 0;
+        const DWORD* bk = nb > 1 ? (const DWORD*)RpP(m + 4) : NULL;
+        for (int pass = 0; bk && pass < 2; pass++) {
+            const u64 kk = pass ? ~key : key;
+            for (const u8* nd = (const u8*)(uintptr_t)bk[(DWORD)kk % nb]; nd; nd = RpP(nd + 0x10)) {
+                if (RpD(nd) != (DWORD)kk || RpD(nd + 4) != (DWORD)(kk >> 32) || !RpP(nd + 8)) continue;
+                const u8* q = RpP(RpP(nd + 8) + 0xC);
+                if (!q) { noq = true; continue; }
+                const u64 lot = ((u64)RpD(q + 0x1C) << 32) | RpD(q + 0x18);
+                int i = 0;
+                while (i < n && lots[i] != lot) i++;
+                if (i == n) { if (n < 8) lots[n++] = lot; else over = true; }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { over = true; }
+    InterlockedIncrement(&g_spWrites);  // a routing input changed: a P5c answer cut before it is stale
+    if (over) { while (InterlockedExchange(&g_rpRingLock, 1)) YieldProcessor(); g_rpForceAll = 1; InterlockedExchange(&g_rpRingLock, 0); }
+    for (int i = 0; i < n; i++) RpForceLot(lots[i]);
+    if (noq || (!n && !over)) { RpNoQNote(key, false); RpNoQNote(~key, false); InterlockedIncrement(&k.rpLockKeyNoLot); }
+    if (n || over) InterlockedIncrement(&k.rpLockKeyForce);
+    const LONG c = InterlockedIncrement(&g_rpLkLog);
+    if (c <= 8 || !(c & (c - 1)))
+        Log("snap replay: lock-key set of footprint 0x%08lX%08lX (class 0x%08lX) changed in place: %d lots forced%s%s (%ld so far)",
+            (DWORD)(key >> 32), (DWORD)key, RpD(fp), n, over ? ", all lots" : "", noq ? ", Q-less nodes refreshed" : "", c);
+}
+static __declspec(naked) void RpLockKeyStub() {
+    __asm pushad __asm pushfd __asm lea eax, [esp + 36] __asm push eax __asm call RpLockKeyEnter __asm add esp, 4
+    __asm popfd __asm popad __asm jmp dword ptr [g_rpLkTramp]
+}
+static void RpLockKeyInstall() {
+    static const u8 kPro[] = {0x8B, 0x17, 0x8B, 0x82, 0x8C, 0x00, 0x00, 0x00};  // mov edx,[edi]; mov eax,[edx+0x8C]
+    g_rpLkTramp = InstallDetour("RouteManager_FootprintLockKeyApply set call (lock-key cover)", kRpLkAt, kPro, sizeof(kPro), (void*)RpLockKeyStub);
+    if (!g_rpLkTramp) Log("route snapshot replay: lock-key cover not installed: P5 answers may read a stale lock-key set (docs/156 U1)");
+}
 static void RpPreBody(int site, const DWORD* slot);
 static void RpPre(int site, const DWORD* slot) {
     if (!g_rpOn) return;
@@ -1828,7 +1936,7 @@ static void RpPreBody(int site, const DWORD* slot) {
                     if (i == g_rpNBadQ) { if (g_rpNBadQ < 16) g_rpBadQ[g_rpNBadQ++] = slot[-2]; else g_rpForceAll = 1; }
                     InterlockedExchange(&g_rpRingLock, 0);
                 }
-                RpPush(RP_INS, slot[-2], slot[1], slot[2], cp);
+                RpPush(RP_INS, slot[-2], slot[1], slot[2], cp, cp && g_rpInsCheck ? (DWORD)(uintptr_t)RpInsLiveTake(fp) : 0);
             }
             else RpPush(RP_REM, slot[-2], slot[1], slot[2], RpRemLiveTake((u8*)(uintptr_t)slot[-2], slot[1], slot[2]));
             break;
@@ -2238,6 +2346,33 @@ static RpLot* RpFindLot(RpClone* c, u64 key) {
     for (int i = 0; i < c->nLots; i++) if (c->lots[i].key == key) return &c->lots[i];
     return NULL;
 }
+// 0.36.35 (docs/182 §8, live p5c-site-0340): ApplyInsert 0x665C50 (call at 0x665D1E) and ApplyRemove 0x666750 (at 0x666796)
+// ask LotTable_GetIfPresent 0x62FB60 (thiscall P, lot key lo / hi: LotTable_Contains 0x628A90, then GetOrInsert 0x62EAB0 on
+// the hit) for the Q's lot node (Q+0x20 = the planner P, Q+0x18 / +0x1C = the key) and skip the whole record on 0; the node
+// is read at +0xA0 (insert, footprint slot +0x68) and +0xE0 (remove, slot +0x6C) [verified disassembly]. On a clone Q that
+// P is the LIVE planner: gate sites 12 and 0 (RgEnter), the table's window-slot write on every hit and, inside a
+// RecsUnlocked round, a +0x918 wait when a job runs (ulLockTrip 4 per run, copy mismatches 7 / 30). Both call sites go to
+// RpGetIfPresent: outside a round the game's call on the caller's P, unchanged; inside one the same game body on the
+// clone's P copy (c->p: its own bucket array c->lotBk of the clone's lot node copies, RpTableLink / RpTableUnlink, the
+// table the P4 clone runs already plan on), so the answer is the clone's node and nothing live is read or written (the
+// active-lot id pair Contains reads through 0xC88FD0 excepted: the sim writes it at a lot switch only; a torn read skips
+// the record and forces the lot). A miss on the clone table (the lot left since the cut) forces the lot and lets the
+// game's body skip the record, as the locked path's no-copy branch does. RgEnter passes sites 0 / 12 through under t_rpUl.
+typedef u8*(__fastcall* RpGetIfPresentFn)(const u8* p, void*, DWORD lo, DWORD hi);  // 0x62FB60, ret 8
+static RpGetIfPresentFn g_rpGetIfPresent = (RpGetIfPresentFn)(uintptr_t)0x0062FB60;
+static LONG g_rpUlLotMiss;  // misses on the clone table inside a round (log + force; no counter slot reserved)
+static u8* __fastcall RpGetIfPresent(const u8* p, void* edx, DWORD lo, DWORD hi) {
+    RpClone* c = t_rpUl ? g_rpClone : NULL;
+    if (!c) return g_rpGetIfPresent(p, edx, lo, hi);
+    u8* r = g_rpGetIfPresent(c->p, edx, lo, hi);
+    if (!r) {
+        if (InterlockedIncrement(&g_rpUlLotMiss) <= 8)
+            Log("snap replay: lot 0x%08lX%08lX not in the clone's lot table inside a RecsUnlocked round: record skipped, lot forced", hi, lo);
+        RpForceLot(((u64)hi << 32) | lo);
+    }
+    return r;
+}
+static const CallSite kRpGetIfPresentSites[2] = {{0x00665D1E, 0x0062FB60, (void*)RpGetIfPresent}, {0x00666796, 0x0062FB60, (void*)RpGetIfPresent}};
 // 0.35.21 (docs/94 §22.24.2): the lots of a clone footprint, for a W6b (Footprint_EnsureAllPolygons, ecx = the footprint) in a
 // clone run, which made every release rebase all lots (BP 0303: 2 force-all batches, ~180 ms each). The clone map's nodes with
 // the footprint's key whose FME holds it name its Qs (lot id Q+0x18/+0x1C). Worker, g_rpUse held (the clone is stable).
@@ -2860,6 +2995,70 @@ static void RpRemForce(u64 key, const u8* q, DWORD lo, DWORD hi) {
         Log("snap replay: lot 0x%08lX%08lX forced to rebase at the next cut (remove of 0x%08lX%08lX on Q 0x%08lX kept leaves or copy bounds not live's)",
             (DWORD)(key >> 32), (DWORD)key, hi, lo, (DWORD)(uintptr_t)q);
 }
+// replayed-insert answer check (0.36.35, RpInsLiveTake above): the FMEs of the footprint's key / ~key on q, before the insert
+static int RpInsFmes(const RpClone* c, const u8* q, const u8* fp, DWORD* out, int cap) {
+    int n = 0;
+    __try {
+        u64 key;
+        const u8* m = c->m;
+        const DWORD nb = m ? RpD(m + 8) : 0;
+        const DWORD* bk = nb > 1 ? (const DWORD*)RpP(m + 4) : NULL;
+        if (!bk || !RpFpKey(fp, &key)) return -1;
+        for (int pass = 0; pass < 2; pass++) {
+            const u64 kk = pass ? ~key : key;
+            for (const u8* nd = (const u8*)(uintptr_t)bk[(DWORD)kk % nb]; nd; nd = RpP(nd + 0x10))
+                if (RpD(nd) == (DWORD)kk && RpD(nd + 4) == (DWORD)(kk >> 32) && RpP(nd + 8) && RpP(RpP(nd + 8) + 0xC) == q) {
+                    if (n == cap) return -1;  // shortcut: past 64 FMEs of one key on one Q the insert goes unchecked
+                    out[n++] = RpD(nd + 8);
+                }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+    return n;
+}
+// the live footprint a clone copy stands for: an in-block child through its parent's list (node +12), else the block header
+static DWORD RpCopyLive(const u8* cp) {
+    if (RpIsChild(cp)) {
+        const u8* par = RpP(cp + 0xC);
+        if (par && RpHasList(par))
+            for (const u8* l = RpP(par + 0x24); l && l != par + 0x24; l = RpP(l)) if (RpP(l + 8) == cp) return RpD(l + 12);
+    }
+    return (DWORD)(uintptr_t)((const RpFpHdr*)(cp - 16))->live;
+}
+static void RpInsCheck(const RpClone* c, u64 lot, const u8* q, const u8* fp, const DWORD* pre, int nPre, const RpInsLive* lv) {
+    Ts3nCounters& k = ts3native_counters;
+    DWORD now[64];
+    const int n = RpInsFmes(c, q, fp, now, 64);
+    bool forced = false;
+    for (int i = 0; i < n && lv; i++) {
+        int j = 0;
+        while (j < nPre && pre[j] != now[i]) j++;
+        if (j < nPre) continue;  // an FME from before this insert
+        __try {
+            const u8* f = (const u8*)(uintptr_t)now[i];
+            u8* cp = RpP(f + 8);
+            if (!cp) continue;
+            const DWORD live = RpCopyLive(cp), lvl = f[0x10];
+            const RpInsLiveE* e = NULL;
+            for (int x = 0; x < lv->n && !e; x++) if (lv->e[x].live == live && lv->e[x].lvl == lvl) e = &lv->e[x];
+            if (!e) continue;  // a level or child the record did not ask (over kRpRemLiveMax): unchecked
+            float b[4] = {};
+            const float* r = ((RpBoundsFn)(uintptr_t)RpD(RpP(cp) + 0x2C))(cp, NULL, b, lvl, 0.0f);
+            if (!r) continue;
+            const bool fc = r[0] == r[2] || r[1] == r[3], fl = e->b[0] == e->b[2] || e->b[1] == e->b[3];
+            float d = 0.f;
+            for (int x = 0; x < 4; x++) { const float a = r[x] - e->b[x]; d = a > d ? a : -a > d ? -a : d; }
+            if (fc == fl && d == 0.f) continue;
+            const LONG cnt = InterlockedIncrement(&k.rpInsDiff);
+            const bool force = g_rpInsCheck >= 2 && (fc != fl || d > 0.01f);
+            if (cnt <= 8 || !(cnt & (cnt - 1)))
+                Log("snap replay: replayed insert on Q 0x%08lX: copy of footprint 0x%08lX (class 0x%08lX, %s) level %lu answers %.3f %.3f %.3f %.3f, "
+                    "live answered %.3f %.3f %.3f %.3f at the record (%s; %ld so far)", (DWORD)(uintptr_t)q, live, RpD(cp),
+                    !RpIsChild(cp) ? "parent" : RpCopyLive(cp) == (DWORD)(uintptr_t)((const RpFpHdr*)(cp - 16))->live ? "own-block child" : "child in its parent's list", lvl,
+                    r[0], r[1], r[2], r[3], e->b[0], e->b[1], e->b[2], e->b[3], force ? "lot forced" : g_rpInsCheck >= 2 ? "within 0.01" : "log only", cnt);
+            if (force && !forced) { forced = true; RpForceLot(lot); InterlockedIncrement(&k.rpInsForced); }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+}
 struct RpDiffEnt { DWORD lo, hi, fl, w4, w8, cls, fme; };
 static void RpTreeList(const u8* n, int depth, RpDiffEnt* v, DWORD cap, DWORD* nv) {  // RpTreeHash's walk
     if (!n || depth > 40) return;
@@ -2915,6 +3114,22 @@ static void RpAuditDiff(RpClone* c) {  // consumer, inside its hold
             RpTreeList(RpP(l->q[qd] + 0x24), 0, v[1], cap, &n[1]);
         } __except (EXCEPTION_EXECUTE_HANDLER) { n[0] = n[1] = 0; }
         qsort(v[0], n[0], sizeof(RpDiffEnt), RpDiffCmp), qsort(v[1], n[1], sizeof(RpDiffEnt), RpDiffCmp);
+        // 0.36.35 (docs/157 §5.3, I-157-6): the live map's FMEs (the consumer holds +0x918: the live map is stable). A live
+        // leaf entry on an FME no live map node holds is the game's own leftover: ApplyRemove erases leaves only inside the
+        // footprint's rect at the remove; cells its insert-time rect covered keep entries on the freed (pooled) FME. The 0.36.2
+        // cover erases every leaf of such a remove in the clone, so those entries are "only live" by design
+        RpTab liveF = {};
+        bool liveOk = true;
+        __try {
+            const u8* m = RpP(RpP((const u8*)(uintptr_t)l->liveQ[qd] + 0x20) + 0x24);
+            const DWORD nb = m ? RpD(m + 8) : 0;
+            const DWORD* bk = nb > 1 ? (const DWORD*)RpP(m + 4) : NULL;
+            for (DWORD b = 0; bk && b < nb && liveOk; b++)
+                for (const u8* nd = (const u8*)(uintptr_t)bk[b]; nd && liveOk; nd = RpP(nd + 0x10))
+                    if (RpD(nd + 8) > 1 && !RpTabPut(liveF, RpD(nd + 8), 1)) liveOk = false;
+            if (!bk) liveOk = false;
+        } __except (EXCEPTION_EXECUTE_HANDLER) { liveOk = false; }
+        LONG leftover = 0;
         DWORD i = 0, j = 0;
         int logged = 0;
         LONG only[2] = {0, 0}, orphans = 0;
@@ -2923,6 +3138,7 @@ static void RpAuditDiff(RpClone* c) {  // consumer, inside its hold
             if (!s) { i++, j++; continue; }
             const RpDiffEnt& d = s < 0 ? v[0][i++] : v[1][j++];
             only[s < 0 ? 0 : 1]++;
+            if (s < 0 && liveOk && !RpTabFind(liveF, d.fme)) leftover++;
             if (s > 0) {
                 bool held = true;
                 __try { held = RpMapHoldsFme(c, d.lo, d.hi, d.fme); } __except (EXCEPTION_EXECUTE_HANDLER) {}
@@ -2937,6 +3153,12 @@ static void RpAuditDiff(RpClone* c) {  // consumer, inside its hold
         Log("snap replay audit diff lot 0x%08lX%08lX Q %d: live %lu entries, clone %lu; only live %ld, only in the clone %ld "
             "(%ld of them on an FME no clone map node holds: I-94-510 shape; %ld removes covered so far; audit at ring %lu, now %lu)",
             (DWORD)(g_rpDiffLot >> 32), (DWORD)g_rpDiffLot, qd, n[0], n[1], only[0], only[1], orphans, g_rpRemCover, g_rpDiffSeq, g_rpTail);
+        if (liveOk)
+            Log("snap replay audit diff lot 0x%08lX%08lX Q %d: %ld of the %ld only-live entries are on an FME no live map node holds "
+                "(the game's own leftover leaves of a remove whose rect moved; the 0.36.2 cover erases them in the clone)%s",
+                (DWORD)(g_rpDiffLot >> 32), (DWORD)g_rpDiffLot, qd, leftover, only[0],
+                only[0] && leftover == only[0] && !only[1] ? ": explained, game leftovers only" : "");
+        RpTabFree(liveF);
     }
     RpFree(v[0]), RpFree(v[1]);
 }
@@ -3059,7 +3281,7 @@ static bool RpApply(const RpRec& r) {
                     Log("snap replay: %s on a Q the clone does not have: Q 0x%08lX, lot 0x%08lX%08lX (clone has that lot: %s)",
                         r.type == RP_INS ? "insert" : "remove", r.a, (DWORD)(key >> 32), (DWORD)key, RpFindLot(c, key) ? "yes" : "no");
                 }
-                if (r.type == RP_INS) RpFpFree((u8*)r.p); else RpFree(r.p);
+                if (r.type == RP_INS) RpFpFree((u8*)r.p), RpFree((void*)(uintptr_t)r.pad); else RpFree(r.p);
                 return true;
             }
             if (l->stale) k.rpSkip[RPS_STALE]++;  // applied anyway: its footprints are shared with other lots (the rebase replaces the lot)
@@ -3073,9 +3295,14 @@ static bool RpApply(const RpRec& r) {
                     while (i < g_rpNForce && g_rpForce[i] != l->key) i++;
                     if (i == g_rpNForce) { if (g_rpNForce < 64) g_rpForce[g_rpNForce++] = l->key; else g_rpForceAll = 1; }
                     InterlockedExchange(&g_rpRingLock, 0);
+                    RpFree((void*)(uintptr_t)r.pad);
                     return true;
                 }
+                DWORD pre[64];
+                const int nPre = r.pad && g_rpInsCheck ? RpInsFmes(c, q, fp, pre, 64) : -1;
                 g_rpIns(q, NULL, fp, r.c);
+                if (nPre >= 0) RpInsCheck(c, l->key, q, fp, pre, nPre, (const RpInsLive*)(uintptr_t)r.pad);
+                RpFree((void*)(uintptr_t)r.pad);
             } else {
                 u8* cov[kRpRemLiveMax];
                 int nCov = 0;
@@ -3408,7 +3635,13 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpLazyKeep = GetPrivateProfileIntW(L"RouteSnap", L"LazyKeep", 0, ini) != 0;
     g_rpInsFreeInPlace = GetPrivateProfileIntW(L"RouteSnap", L"InsFreeInPlace", 0, ini) != 0;
     g_rpRecsUnlocked = GetPrivateProfileIntW(L"RouteSnap", L"RecsUnlocked", 0, ini) != 0;
+    // docs/182 §8: the apply's lot-table ask answered from the clone's table inside a round (both call sites, else off)
+    if (g_rpRecsUnlocked && !PatchCalls("replay lot table on the clone (RecsUnlocked)", kRpGetIfPresentSites, 2)) {
+        Log("SKIP route snapshot RecsUnlocked: the lot-table call sites are not as expected (another hook?)");
+        g_rpRecsUnlocked = 0;
+    }
     k.ulMode = g_rpRecsUnlocked;
+    g_rpInsCheck = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"InsCheck", 1, ini), 0, 2);
     g_rpRing = (RpRec*)VirtualAlloc(NULL, kRpRing * sizeof(RpRec), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     g_rpEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!g_rpRing || !g_rpEvent) { Log("SKIP route snapshot replay: no ring"); return false; }
@@ -3418,10 +3651,11 @@ static bool ApplyReplay(const wchar_t* ini) {
     g_rpThread = CreateThread(NULL, 1 << 20, RpThread, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (!g_rpThread) { Log("SKIP route snapshot replay: no thread"); return false; }
     g_spLot = &kSpLotReplay;
+    RpLockKeyInstall();
     g_rpOn = 1;
     k.rpReady = 1 | 4;
-    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld, ReplaySigMs=%lu, LotsUnlocked=%ld, InsFreeInPlace=%ld, RecsUnlocked=%ld",
+    Log("OK   route snapshot lots: replay (docs/94 §11 B, audit only): ring %lu records, ReplayAuditEvery=%lu, ReplayAuditLots=%lu, ReplayCapMB=%ld, Prebuild=%d, ReplayQuietMs=%lu, LazyKeep=%ld, ReplaySigMs=%lu, LotsUnlocked=%ld, InsFreeInPlace=%ld, RecsUnlocked=%ld, InsCheck=%ld",
         kRpRing, g_rpAuditEvery, g_rpAuditLots, g_rpCapBytes >> 20, g_rpPrebuild ? 1 : 0, g_rpQuietMs, g_rpLazyKeep, g_rpSigMs, g_rpLotsUnlocked,
-        g_rpInsFreeInPlace, g_rpRecsUnlocked);
+        g_rpInsFreeInPlace, g_rpRecsUnlocked, g_rpInsCheck);
     return true;
 }
