@@ -1508,6 +1508,9 @@ rpc.exports = {
           // phase split (docs/94 §24.7): slots _0 clone answer taken, _1 the game's plan; p6jOut_<i>: 0 taken, 1 stale, 2 verify bad, 3 other
           ...['p6jN', 'p6jTotUs', 'p6jQueueUs', 'p6jStartUs', 'p6jRpWaitUs', 'p6jCutAgeUs', 'p6jCopyUs', 'p6jCloneUs', 'p6jGameUs',
             'p6jOtherUs', 'p6jDoorN', 'p6jDoorUs', 'p6jLazyN', 'p6jLazyUs', 'p6jPlans'].flatMap(x => n(x, 2)), ...n('p6jOut', 4), 'p6jLines');
+      // v113 (docs/89 §14): [Discourage] DeferPrivateFp, switch pfMode at +0x4740 (--ab deferprivatefp)
+      if (c.readS32() >= 113) f.push('pfReady', 'pfMode', 'pfCalls', 'pfInJob', 'pfDeferred', 'pfApplied', 'pfSwept', 'pfDropped', 'pfDup',
+          'pfPass', 'pfAddFlush', 'pfFullPass', 'pfApplyInJob');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

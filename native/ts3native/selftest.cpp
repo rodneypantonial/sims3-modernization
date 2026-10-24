@@ -647,7 +647,7 @@ static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
 }
 static void TestH2Threaded() {
     static_assert(offsetof(Ts3nCounters, h2Released) == 0x364C && offsetof(Ts3nCounters, h2PassLockN) == 0x3650 &&
-                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 4559 * 4, "v85 layout after v84 (docs/registry.md)");
+                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 4572 * 4, "v85 layout after v84 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     QueryPerformanceFrequency(&g_qpf);
@@ -1259,7 +1259,7 @@ static void TestFallback() {
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {
         static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
-                          sizeof(Ts3nCounters) == 4559 * 4, "counters v84 layout after v83 (docs/registry.md)");
+                          sizeof(Ts3nCounters) == 4572 * 4, "counters v84 layout after v83 (docs/registry.md)");
         const PlanLockedFn planSave = g_planOrig;
         const LONG readySave = k.budgetReady;
         g_planOrig = FbSlowSearch;
@@ -3653,7 +3653,7 @@ static void TestRouteSites() {
     reset();
     // gate site 16 (index 15, IC_World_FindPlacesOnShoreline, crash K) counts in v108, not in the v25 arrays
     static_assert(offsetof(Ts3nCounters, rgUnlocked3) == 0x45C4 && offsetof(Ts3nCounters, rgJob3) == 0x45C8 &&
-                  sizeof(Ts3nCounters) == 4559 * 4, "counters v108 layout after v107 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4572 * 4, "counters v108 layout after v107 (docs/registry.md)");
     assert(kRgSites[15].addr == 0x0078C440 && kRgSites[15].len == 6);
     k.rgUnlocked3 = k.rgJob3 = 0;
     RgEnter(15, &stack[20]);
@@ -4470,7 +4470,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 4559 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 4572 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4705,7 +4705,7 @@ static DWORD WINAPI F2JobEnd(void*) {  // the running job ends a little later (a
 static void TestFootprintDefer2() {
     static_assert(offsetof(Ts3nCounters, fp2Mode) == 0x3FB4 && offsetof(Ts3nCounters, fp2Deferred) == 0x3FBC &&
                   offsetof(Ts3nCounters, fp2Forced) == 0x3FDC && offsetof(Ts3nCounters, fp2ApplyInJob) == 0x3FE8 &&
-                  sizeof(Ts3nCounters) == 4559 * 4, "counters v94 layout after v92 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4572 * 4, "counters v94 layout after v92 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4923,6 +4923,215 @@ static void TestFootprintDefer2() {
     DeleteCriticalSection(&g_rgFakeCs);
 }
 
+// --- [Discourage] DeferPrivateFp (docs/89 §14, counters v113 pf*): the IC RemovePrivateFootprint call site 0x75465E deferred
+// into D's queue while a job runs. Phase 2 installed with its switch off (DeferFootprint2=2), so its hooks only keep order.
+// Log letters as in TestFootprintDefer2 ---
+static unsigned __int64 __cdecl FakePfKey(int kind, int type, DWORD idLo, DWORD idHi) {
+    assert(kind == 2 && type == 0x19);
+    return ((unsigned __int64)idHi << 32 | idLo) + 0x7700;
+}
+
+static void TestPrivateFpDefer() {
+    static_assert(offsetof(Ts3nCounters, pfReady) == 0x473C && offsetof(Ts3nCounters, pfMode) == 0x4740 &&
+                  offsetof(Ts3nCounters, pfApplyInJob) == 0x476C && sizeof(Ts3nCounters) == 4572 * 4,
+                  "counters v113 layout after v112 (docs/registry.md)");
+    Ts3nCounters& k = ts3native_counters;
+    memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
+    memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
+    memset(&k.usfReady, 0, offsetof(Ts3nCounters, usfApplyInJob) + 4 - offsetof(Ts3nCounters, usfReady));
+    memset(&k.fp2Mode, 0, offsetof(Ts3nCounters, fp2ApplyInJob) + 4 - offsetof(Ts3nCounters, fp2Mode));
+    memset(&k.pfReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pfReady));
+    const DWORD me = GetCurrentThreadId();
+    const LockAcquireFn savedLock = g_lockOrig;
+    g_lockOrig = RgTryAcquire;
+    g_rgRelOrig = RgFakeRelease;
+    InitializeCriticalSection(&g_rgFakeCs);
+    const HANDLE savedDone = g_asyncDone, savedInv = g_invReady;
+    g_asyncDone = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_invReady = CreateEventW(NULL, FALSE, FALSE, NULL);
+    g_discAddOrig = XAdd;
+    g_discRemoveOrig = XRemove;
+    g_usfOrig = FakeUsf;
+    g_usfShould = FakeUsfShould;
+    g_ftOrig = FakeFt;
+    g_uolOrig = FakeUol;
+    g_pfRemove = FakePfRemove;
+    g_pfAdd = FakePfAdd;
+    g_pfKey = FakePfKey;
+    g_objSvc = FakeSvc;
+    g_findRef = XFindRef;
+    g_objRelease = FakeObjRelease;
+    g_lotRemove = XLotRemove;
+    g_keyFind = XKeyFind;
+    static u8 world[0xA00];
+    static u8 planner[0x200];
+    static DWORD buckets[2] = {0, 0x5E5E5E5E};
+    g_f2World = world;
+    world[0x974] = 1;
+    world[0x978] = 0;
+    *(u8**)(world + 0x95C) = planner;
+    *(DWORD**)(world + 0x8BC) = buckets;
+    *(DWORD*)(world + 0x8C0) = 1;
+    *(DWORD*)(world + 0x8C4) = 0;
+    g_xKeyHit = false;
+    g_uShould = true;
+    g_rgLock = world + 0x918;
+    for (int i = 0; i < 3; i++) { *(DWORD*)(g_xObj[i] + 8) = 0xA + i; *(DWORD*)(g_xObj[i] + 0xC) = 0; g_xLive[i] = g_xObj[i]; }
+    u8* const A = g_xObj[0], * const B = g_xObj[1], * const C = g_xObj[2];
+    k.discMode = 1;
+    k.discDestroyMode = 1;
+    k.discSweepMode = 1;
+    k.usfMode = 1;
+    k.fp2Mode = 0;  // DeferFootprint2=2
+    k.pfReady = 1;
+    k.pfMode = 1;
+    g_async.owner = me;
+    g_xLogN = 0;
+    auto log = [](const char* s) { return g_xLogN == (int)strlen(s) && memcmp(g_xLog, s, g_xLogN) == 0; };
+    auto settled = [&]() { return g_discCount == 0 && k.pfDeferred == k.pfApplied + k.pfSwept + k.pfDropped; };
+
+    // 1. no job: today's call, its result
+    assert(PfRemoveSite(world, NULL, A, 1) == 1 && log("X") && k.pfCalls == 1 && k.pfInJob == 0 && k.pfDeferred == 0);
+    // 2. a job runs: recorded and answered 1; the object's later FromTool and U calls queue behind it (order rule, fp2Mode 0);
+    // another object's FromTool runs now; nothing applies while the job runs, all in call order at the next poll with no job
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    assert(PfRemoveSite(world, NULL, A, 1) == 1 && g_xLogN == 0 && k.pfDeferred == 1 && k.pfInJob == 1);
+    FtHook(world, NULL, A);
+    FtHook(world, NULL, B);
+    UsfHook(world, NULL, A, 1, 0, 7);
+    assert(log("g") && g_discCount == 3);
+    DiscPoll();  // a young queue while the job runs: kept
+    assert(g_discCount == 3);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(log("gXfP") && settled() && k.pfApplied == 1 && k.rgOwnerTid == 0);
+    // 3. the same remove right behind is dropped; behind another record of the object it is kept
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    PfRemoveSite(world, NULL, A, 1);
+    PfRemoveSite(world, NULL, A, 1);
+    UsfHook(world, NULL, A, 0, 0, 7);
+    PfRemoveSite(world, NULL, A, 1);
+    assert(k.pfDup == 1 && g_discCount == 3);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(log("XpX") && settled());
+    // 4. mode 0: today's call with nothing queued; with a record of the object queued it still queues (order)
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    k.pfMode = 0;
+    PfRemoveSite(world, NULL, B, 1);
+    UsfHook(world, NULL, A, 1, 0, 7);
+    PfRemoveSite(world, NULL, A, 1);
+    assert(log("Y") && g_discCount == 2);
+    k.pfMode = 1;
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(log("YPX") && settled());
+    // 5. pass-through: +0x918 owned, a job callback, another world
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    k.rgOwnerTid = (LONG)me;
+    PfRemoveSite(world, NULL, A, 1);
+    k.rgOwnerTid = 0;
+    g_inInvoke = 1;
+    PfRemoveSite(world, NULL, B, 1);
+    g_inInvoke = 0;
+    static u8 world2[0xA00];
+    world2[0x974] = 1;
+    PfRemoveSite(world2, NULL, C, 1);
+    assert(log("XYZ") && k.pfPass == 3 && g_discCount == 0);
+    // 6. AddPrivateFootprint of an object with a queued remove: flushed first (waits for the running job), then the add
+    g_xLogN = 0;
+    PfRemoveSite(world, NULL, A, 1);
+    CloseHandle(CreateThread(NULL, 0, F2JobEnd, NULL, 0, NULL));
+    __declspec(align(16)) float pts[3][4] = {{1.5f}, {2}, {3}};
+    assert(PfAddSite(world, NULL, A, pts, 0) == 1 && log("XU") && settled() && k.pfAddFlush == 1 && g_async.state == A_IDLE);
+    // an add with nothing queued: today's call, no flush
+    assert(PfAddSite(world, NULL, B, pts, 0) == 1 && log("XUV") && k.pfAddFlush == 1);
+    // 7. destroy while queued (D-X): the object's remove applied before the destroy, the other object's record kept
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    PfRemoveSite(world, NULL, A, 1);
+    PfRemoveSite(world, NULL, B, 1);
+    g_async.state = A_IDLE;  // RT_DESTROY waited for the job
+    DiscOnDestroy(0xA, 0, true);
+    assert(log("X") && g_discCount == 1 && k.rgOwnerTid == 0);
+    DiscPoll();
+    assert(log("XY") && settled());
+    // 8. gone at apply (destroyed inside a job callback, left queued): the private key swept from every lot; reused id: dropped
+    g_xLogN = 0;
+    g_async.state = A_RUNNING;
+    PfRemoveSite(world, NULL, A, 1);
+    PfRemoveSite(world, NULL, B, 1);
+    g_xLive[0] = NULL, g_xLive[1] = A;
+    const int sweeps0 = g_xSweeps;
+    world[0x994] = 1;
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(g_xLogN == 0 && k.pfSwept == 1 && k.pfDropped == 1 && g_xSweeps == sweeps0 + 1 && settled());
+    assert(g_xSweepArgs[0] == 0 && g_xSweepArgs[1] == 0 && g_xSweepArgs[2] == 0xA + 0x7700 && g_xSweepArgs[3] == 0);
+    assert(world[0x994] == 0);
+    // with DeadSweep off the gone record is only dropped
+    g_xLive[1] = B;
+    k.discSweepMode = 0;
+    g_async.state = A_RUNNING;
+    PfRemoveSite(world, NULL, A, 1);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(g_xSweeps == sweeps0 + 1 && k.pfDropped == 2 && settled());
+    k.discSweepMode = 1;
+    for (int i = 0; i < 3; i++) g_xLive[i] = g_xObj[i];
+    // 9. queue full: drained (no Add queued) then today's call; with a D Add queued the call runs now (pfFullPass)
+    g_async.state = A_RUNNING;
+    for (int i = 0; i < kDiscCap; i++) {
+        if (!(i & 1)) PfRemoveSite(world, NULL, B, 1);  // the last one (i odd) is a U record: no duplicate
+        else UsfHook(world, NULL, B, i & 2 ? 1 : 0, 0, 7);
+    }
+    assert(g_discCount == kDiscCap);
+    g_async.state = A_IDLE;
+    g_xLogN = 0;
+    assert(PfRemoveSite(world, NULL, B, 1) == 1);
+    assert(g_discCount == 0 && settled() && g_xLog[(g_xLogN - 1) & 63] == 'Y');
+    g_async.state = A_RUNNING;
+    u8* vec[3] = {(u8*)pts, (u8*)pts + 48, (u8*)pts + 48};
+    DiscAddHook(world, NULL, A, vec, 0, 0, 0);
+    for (int i = 1; i < kDiscCap; i++) {
+        if (!(i & 1)) PfRemoveSite(world, NULL, B, 1);  // the last one (i odd) is a U record: no duplicate
+        else UsfHook(world, NULL, B, i & 2 ? 1 : 0, 0, 7);
+    }
+    assert(g_discCount == kDiscCap);
+    g_xLogN = 0;
+    PfRemoveSite(world, NULL, C, 1);  // C has nothing queued, but the job runs: wants a record, finds the queue full
+    assert(log("Z") && k.pfFullPass == 1 && g_discCount == kDiscCap);
+    g_async.state = A_IDLE;
+    DiscPoll();
+    assert(settled());
+    // tripwires
+    assert(k.pfApplyInJob == 0 && k.usfApplyInJob == 0 && k.fp2ApplyInJob == 0);
+
+    g_async.owner = 0;
+    g_async.state = A_IDLE;
+    g_rgLock = NULL;
+    k.discMode = 0;
+    k.usfMode = 0;
+    k.fp2Mode = 0;
+    k.pfReady = 0;
+    k.pfMode = 0;
+    k.rgOwnerTid = 0;
+    k.rgAcquires = 0;
+    g_lockOrig = savedLock;
+    g_pfRemove = (PfRemoveFn)(uintptr_t)PFR_FN;
+    g_pfAdd = (PfAddFn)(uintptr_t)PFA_FN;
+    g_pfKey = (PfKeyFn)(uintptr_t)0x007CFA30;
+    CloseHandle(g_asyncDone);
+    CloseHandle(g_invReady);
+    g_asyncDone = savedDone;
+    g_invReady = savedInv;
+    DeleteCriticalSection(&g_rgFakeCs);
+}
+
 // --- [Discourage] PlanDrain (docs/89 §13, counters v107 sd*): a sim-thread sync plan through PlanLockedHook applies D's queue
 // first. The fake plan records the queue length and the apply log length it saw; log letters as in TestFootprintDefer2 ---
 static int g_pdSeenCount, g_pdSeenLog, g_pdPlans;
@@ -4945,7 +5154,7 @@ static u8 __fastcall PdFakePlan(void* world, void*, int*, int*, int*, DWORD, DWO
 static void TestPlanDrain() {
     static_assert(offsetof(Ts3nCounters, sdReady) == 0x4588 && offsetof(Ts3nCounters, sdMode) == 0x458C &&
                   offsetof(Ts3nCounters, sdSkip) == 0x45A8 && offsetof(Ts3nCounters, sdFail) == 0x45BC &&
-                  sizeof(Ts3nCounters) == 4559 * 4, "counters v107 layout after v106 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4572 * 4, "counters v107 layout after v106 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -5168,7 +5377,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 4559 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4572 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -7058,7 +7267,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 4559 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 4572 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -11324,10 +11533,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 4559 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4572 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 4559 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 4572 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -11337,7 +11546,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 112);
+    assert(k.version == 113);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -11608,9 +11817,9 @@ static void TestP6(int* list, int* s, int* g, u8* opts, DWORD& seq) {
                   offsetof(Ts3nCounters, p6BorrowMiss) == 0x4688 && offsetof(Ts3nCounters, p6ReAcqUs) == 0x46AC &&
                   offsetof(Ts3nCounters, p6jN) == 0x46B0 && offsetof(Ts3nCounters, p6jOut) == 0x4728 &&
                   offsetof(Ts3nCounters, p6jLines) == 0x4738 &&
-                  sizeof(Ts3nCounters) == 4559 * 4, "counters v112 layout after v111 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4572 * 4, "counters v112 layout after v111 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
-    assert(k.version == 112);
+    assert(k.version == 113);
     // (f1) TakeKinds 8 (default): a Route.Plan START is not armed; 9: it is, and its answer is the clone's
     {
         k.p6Plan = 0;
@@ -12097,7 +12306,7 @@ static void TestInsFreeInPlace() {
 static void TestRecsUnlocked() {
     Ts3nCounters& k = ts3native_counters;
     static_assert(offsetof(Ts3nCounters, ulMode) == 0x4548 && offsetof(Ts3nCounters, ulFaults) == 0x4564 &&
-                  sizeof(Ts3nCounters) == 4559 * 4, "counters v105 layout after v104 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4572 * 4, "counters v105 layout after v104 (docs/registry.md)");
     static DWORD simTid;
     const DWORD* savedSim = g_rtSimTidSlot;
     simTid = GetCurrentThreadId();
@@ -12343,7 +12552,7 @@ static void TestRemPatch() {
 // TestRemPatch's level-box / child stand-ins
 static void TestP5Covers() {
     static_assert(offsetof(Ts3nCounters, rpLockKeyForce) == 0x4568 && offsetof(Ts3nCounters, p5bWdEscalate) == 0x4578 &&
-                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4584 && sizeof(Ts3nCounters) == 4559 * 4,
+                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4584 && sizeof(Ts3nCounters) == 4572 * 4,
                   "counters v106 layout after v105 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     // the fake replay worlds above (TestSnapReplay .. TestInsFreeInPlace) ran with InsCheck 1: their inserts' differences
@@ -12531,6 +12740,7 @@ int main() {
     TestDiscourageDX();
     TestFootprintDefer();
     TestFootprintDefer2();
+    TestPrivateFpDefer();
     TestPlanDrain();
     TestDestroyPark();
     TestSteerRO();

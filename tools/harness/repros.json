@@ -21146,5 +21146,195 @@
       },
       "maxMinutes": 22
     }
+  },
+  {
+    "id": "sv-private-fp-loop",
+    "bug": "SV cause run 2026-10-24 (docs/data/results/2026-10-24-sv-cause-run-analysis.md cause #3): sim-thread waits on +0x918 behind our async route jobs at key 0x82A0F6 = RoutingWorld_RemoveFootprintLocked 0x82A0C0 from IC RouteManager_RemovePrivateFootprint (DynamicSimFootprint.set_Enabled(false) in SimScriptAdaptor.OnAboutToStartFollowingRoute): 62 waits, 4.1 s per 45 min, max 257 ms, 3 frames >= 300 ms (docs/89 §14)",
+    "fix": "ts3native [Discourage] DeferPrivateFp (docs/89 §14, switch deferprivatefp): the remove is recorded while a job runs and applied in order at the drain points",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Ini (both arms): [Discourage] Enabled=1, DeferFootprint=1, DeferFootprint2=2 (installed, fp2Mode 0: order rule only), DeferPrivateFp=1; [HitchAttr] on for the wait keys. 30 spawned Sims + the household stand idle (DynamicSimFootprint on), then all go to the farthest community lot at once: each Sim's OnAboutToStartFollowingRoute removes its private footprint while the other Sims' async jobs hold +0x918; the home leg fires the same again. Fixed windows on both arms (timing A/B, no arm-dependent stop). Arms flip deferprivatefp only; ABBA x 4 firings per arm.",
+    "expect": "no crash, 0 watchdog lines, no tripwire (pfApplyInJob 0, pfFullPass 0, usfApplyInJob 0, fp2ApplyInJob 0); on arms: pfDeferred ~ pfInJob, pfDeferred = pfApplied + pfSwept + pfDropped by the end, key 0x82A0F6 ~0 in the on slices; watch where the wait moves (0x831BF4 AddPrivateFootprint via pfAddFlush, 0x833593, 0x85FE10 steering, gate 0) and stuck/teleported Sims vs the off arms",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "deferprivatefp": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 45,
+          "note": "fire: crowd to the far lot; every Sim removes its private footprint as its route starts (jobs running)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "fire: back home (every idle Sim starts a route again)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 20
+    },
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
+    "id": "sv-deferfp2-alone-loop",
+    "bug": "SV cause run 2026-10-24 cause #3 (ObjectFootprintFromTool 0x8334A0, key 0x8334CC: 139 waits, 5.5 s per 45 min, max 314 ms, 2 frames >= 300 ms); DeferFootprint2 was only measured inside the lock-taker bundle (docs/89 §12.5, docs/release-notes/v0.1.5-dev.md)",
+    "fix": "ts3native [Discourage] DeferFootprint2 alone (docs/89 §12, switch deferfootprint2): no other lock-taker switch toggled",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Ini (both arms): [Discourage] Enabled=1, DeferFootprint=1 (release default), DeferFootprint2=1, DeferPrivateFp=0; [HitchAttr] on. Same crowd as sv-private-fp-loop (event 0x0E transform publishes during route jobs). Arms flip deferfootprint2 only (UpdateObjectLot 0x82D280 is in the same switch); ABBA x 4 firings per arm. Read with hitch-ab.ts and wait-ab.ts; docs/89 §11 says the wait may only move to the next taker of the tick (0x82D296, destroy, gate 0): this run measures that alone.",
+    "expect": "no crash, 0 watchdog lines, fp2ApplyInJob 0, fp2FullPass 0, fp2AgeMaxMs < 300; on arms: fp2Deferred_0/1 rise, keys 0x8334CC and 0x82D296 ~0; report the summed keyed wait and hitches >= 300 ms per arm",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "deferfootprint2": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 45,
+          "note": "fire: crowd to the far lot (transform events while jobs run)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "fire: back home (every idle Sim starts a route again)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 20
+    },
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
   }
 ]
