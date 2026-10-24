@@ -4501,3 +4501,12 @@ Same columns as §3. Sources: `night-1024-p6-2026-10-24-bp-p6-g1-compares-1445-s
 | I-94-521 | 94 §24.8.3 | The §21.19 obstacle walk finds nothing in the game (17 of 17 live `obst` blocks have 0 footprints on both sides, `cloneMore` 0) because its world-xz box is compared with polygon points in another frame (lot-local) | `M2LotDump` step 1: total walked + nearest-4 bounds per dump | next G1 BP with `M2LotDump=1` | walked > 0 and bounds in lot range (0..lot size) | bounds in world range = another filter bug | 0-of-17 measured; cause inferred |
 | I-94-522 | 94 §24.8.3 | The B answer on the copy is a footprint whose lock-key set `fp+0x20` is NULL in the clone and set live (docs/156 U1 via a writer F1 does not cover: slot `+0xA8` `0x80C8C0`, or `PcKeysApply` skipping NULL) | `M2LotDump` step 2: `fp+0x20` per entry, clone vs live | as I-94-521 | one entry near the route with clone NULL, live set | entries differ otherwise = Q-leaf or cell candidate | inferred (direction fits; no record names it) |
 | I-94-523 | 94 §24.8.3 | `ReplaySigMs` 250 is not the cause: the 2026-10-19 M2 predates it and the G1 run's window holding record 4,827 rebased 0 lots late by signature | log "lots rebased late by signature" per 300-s window; record position vs cuts per window | - | 0 late rebases in the window | - | verified (logs; window assignment from counts) |
+
+## 333. Additions 2026-10-24 (docs/94 §24.9, P6 verify jobs took no answer, static triage)
+
+Same columns as §3. Sources: `p5.cpp` (`P5OnStart`, `P5Plan`), night-1024-p6 native.json and ts3native logs.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-24-8-1 | 94 §24.9 | `p6Taken_0 = 0` in night-1024-p6 is the queue's `VerifyEvery=1` (every armed job verifies, verify never takes), not a take-path bug | `m2Verify` vs `m2Plans`; re-run with `VerifyEvery=2` | `bp-p6-verify2`, `ip-p6-verify2` (`night-1024-p6-fix.json`) | `m2Verify` = `m2Plans` in the failed runs; `p6Taken_0` > 0 and `m2Verify` about half in the re-run | `p6Taken_0` 0 with `VerifyEvery=2` = a take-path bug: read `m2Fb` / `p5cStale` split | cause verified (BP 4,171 = 4,171, IP 2,203 of 2,204); re-run not yet run |
+
