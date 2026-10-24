@@ -229,7 +229,10 @@ static int __cdecl RtEnter(int i, DWORD* slot) {
         case RT_IDXREBUILD:
             if (job) { InterlockedIncrement(&k.vfRtLotIdxRebuildInJob[RtRole(tid)]); note = "lot index rebuild during a job"; }
             break;
-        case RT_SAVE: if (job) { InterlockedIncrement(&k.vfRtDrainSave); note = "save during a job"; } break;
+        case RT_SAVE:
+            SaveGateEnter(tid);  // savewrite.cpp: write-phase start when Apex owns the call 0xAB12AF (docs/148 §7a)
+            if (job) { InterlockedIncrement(&k.vfRtDrainSave); note = "save during a job"; }
+            break;
         case RT_BRD: if (job) { InterlockedIncrement(&k.vfRtDrainBrd); note = "BuildRoutingData during a job"; } break;
         case RT_LOTSAVE: if (job) { InterlockedIncrement(&k.vfRtDrainLotSave); note = "lot save during a job"; } break;
         case RT_DEBUG:
