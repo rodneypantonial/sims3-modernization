@@ -5,7 +5,7 @@
 //   node tools/harness/night-run.ts --close [--wait] [--queue clean-night.json] [--only a,b] [--force]
 //
 // Safety: nothing closes without --close (Claude passes it only when Rodney asks), and --close refuses unless the screen
-// is locked (LogonUI.exe running) AND there was no keyboard/mouse input for --idle-min minutes (default 5). Apps get a
+// is locked (console session state WTS_SESSIONSTATE_LOCK) AND there was no keyboard/mouse input for --idle-min minutes (default 5). Apps get a
 // normal close first (WM_CLOSE, like clicking X: browsers restore their tabs next start); --force kills what is still
 // open after 30 s. Never touched: the game, Steam, Claude, terminals, shells, node/python (the harness itself).
 // Windows only, like the rest of the harness. Self-check: --self-check.
@@ -37,7 +37,19 @@ export const toClose = (running: string[]) => Object.entries(APPS)
 const ps = (script: string) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 30000 }).toString().trim();
 const running = (): { name: string; cpu: number }[] => JSON.parse(ps(
   "Get-Process | Group-Object ProcessName | ForEach-Object { [pscustomobject]@{ name = $_.Name; cpu = [int](($_.Group | Measure-Object CPU -Sum).Sum) } } | ConvertTo-Json -Compress") || '[]');
-const locked = () => ps("[bool](Get-Process LogonUI -ErrorAction SilentlyContinue)") === 'True';
+// console session lock state: WTSQuerySessionInformationW(current server, active console session, WTSSessionInfoEx = 25) ->
+// WTSINFOEXW { Level at +0; level-1 union at +8: SessionId +8, SessionState +12, SessionFlags +16 } (verified on this machine
+// 2026-10-24: flags 1 at +16 while unlocked). LogonUI.exe also runs at sign-in and UAC prompts, so it was no lock proof.
+// -2 = the query failed
+const sessionFlags = () => Number(ps(`Add-Type 'using System; using System.Runtime.InteropServices; public static class Wts {
+  [DllImport("wtsapi32.dll")] static extern bool WTSQuerySessionInformationW(IntPtr h, uint id, int cls, out IntPtr buf, out uint n);
+  [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr p);
+  [DllImport("kernel32.dll")] static extern uint WTSGetActiveConsoleSessionId();
+  public static int Flags() { IntPtr b; uint n; if (!WTSQuerySessionInformationW(IntPtr.Zero, WTSGetActiveConsoleSessionId(), 25, out b, out n)) return -2;
+    try { return Marshal.ReadInt32(b, 16); } finally { WTSFreeMemory(b); } } }'; [Wts]::Flags()`));
+// WTS_SESSIONSTATE_LOCK = 0, UNLOCK = 1, UNKNOWN = -1: only a definite LOCK counts as locked
+export const isLockFlags = (flags: number) => flags === 0;
+const locked = () => isLockFlags(sessionFlags());
 const idleMin = () => Number(ps("Add-Type 'using System; using System.Runtime.InteropServices; public static class Idle { [StructLayout(LayoutKind.Sequential)] public struct L { public uint cb; public uint t; } [DllImport(\"user32.dll\")] static extern bool GetLastInputInfo(ref L l); public static uint Ms() { L l = new L(); l.cb = 8; GetLastInputInfo(ref l); return (uint)Environment.TickCount - l.t; } }'; [Idle]::Ms()")) / 60000;
 
 if (values['self-check']) {
@@ -45,6 +57,10 @@ if (values['self-check']) {
   assert.ok(JSON.stringify(t.map(a => a.app)) === JSON.stringify(['chrome', 'edge', 'intellij', 'docker']), 'apps found');
   assert.ok(!t.some(a => a.procs.some(p => PROTECTED.has(p))), 'protected never closed');
   for (const n of Object.values(APPS).flat()) assert.ok(!PROTECTED.has(n), `listed app is protected: ${n}`);
+  assert.ok(isLockFlags(0) && !isLockFlags(1) && !isLockFlags(-1) && !isLockFlags(-2), 'lock flags');
+  const fl = sessionFlags(); // live, read-only: the query must answer LOCK or UNLOCK
+  assert.ok(fl === 0 || fl === 1, `session flags ${fl}`);
+  console.log(`session flags ${fl} (${fl === 0 ? 'locked' : 'unlocked'})`);
   console.log('self-check ok');
   process.exit(0);
 }
