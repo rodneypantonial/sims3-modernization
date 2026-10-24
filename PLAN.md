@@ -530,7 +530,7 @@ Rules for every item: static study up to 5 hops (verified/inferred per claim, do
 
 **Travel fixes from docs/77 (2026-10-16, built, not run in game):** agent `RunAsync` logs the unwrapped exception chain and stack to `async_log`, and `save-matrix.ts` fails a trip leg on a new `travel_*`/`uni_move_in` error with that text; `travel_future {direct: true}` now runs the future-world preparation in a try/catch before any travel flag, then fills `sTravelData`, sets the flag and queues EA's `SwitchWorlds` (clears both on failure); new `uni_move_in` (dorm) answers the University play-flow lot picker, called from the matrix arrival wait for both routes (docs/19). Verify: `travel-all.json` jobs `bp-travel-university` (docs/51 I-77-1) and new `bp-travel-future-direct` (I-77-2).
 
-**Merge helper used for agent branches:** after `git merge`, PLAN table rows take the side marked done and the symbols CSV is a union without address clashes (older name kept). Script: `tools/agent-merge.cjs`.
+**Merge helper used for agent branches:** after `git merge`, PLAN table rows take the side marked done and the symbols CSV is a union without address clashes (older name kept). Script: `tools/agent-merge.cjs`. Ledger § numbers: `node tools/registry.ts reserve ledger --for "<topic>"` before writing a docs/51 section (2026-10-24); the merge renumbers a colliding incoming section past reserved numbers.
 
 **Open decisions for Rodney:** v0.1.2 defaults and whether university/future travel must pass first; x64 path (ask EA / clean-room pilot / skip; docs/31 study not written); when to build the native fix batch.
 

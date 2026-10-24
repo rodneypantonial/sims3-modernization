@@ -24,6 +24,7 @@ For AI coding agents (Claude Code, Codex, Copilot and others) working on this re
 - **Times:** use UTC in shared logs, tables and commit messages. Older entries in `PLAN.md` and `docs/` use PHT (UTC+8), the maintainer's local time; do not convert them, but do not add new local times.
 - **Game runs are serial;** research and code can run in parallel sub-agents, but never edit `mods/` or `tools/setup/` while a `cycle.ts --restart` or installer step may run (it rebuilds the mods from source).
 - Update `PLAN.md` ("Resume here") in the same commit as each fix or result.
+- **Reserve shared numbers first:** before writing a new `## N.` section in `docs/51-inference-ledger.md`, run `node tools/registry.ts reserve ledger --for "<topic>"` and use the § it prints (parallel agents collided on § numbers); counters likewise (`reserve native|fixes`, docs/registry.md). `tools/agent-merge.cjs` renumbers a colliding incoming section past reserved numbers and fixes its `ledger §N` / `docs/51 §N` references.
 - Scripts are TypeScript run with `node script.ts` (Node 22.18+, no npm dependencies) unless they need Windows-only features.
 
 ## Picking work
