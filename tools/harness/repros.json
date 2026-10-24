@@ -17789,5 +17789,70 @@
         }
       }
     ]
+  },
+  {
+    "id": "bp-disposespread-burst-loop",
+    "bug": "docs/74 §11 (a): ScriptProxy.Dispose of world-lot objects costs ~100 ms each (world-wide SeasonalLotMarker query); Sims leaving the world and traffic cars at despawn are destroyed in bursts, so several Disposes land in one tick (BP 148 + 139 ms, SV 497 ms)",
+    "fix": "ts3fixes disposespread (DisposeSpread.cs, tuning kDisposeSpread, default off): FadeOut-destroy of a Sim, Sim.DestroyMyself (service Sims) and CarNpcWithNoDriver.DriveOffscreenAndRelease queue the object; our task destroys one per tick; flushed at save/travel/build-buy (docs/74 §12)",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Stress-labelled: 'fade' forces 6 unseen homeless NPC Sims to fade out and be destroyed in one alarm tick (a burst the game makes when visitors leave together); 'cars' sets the drive-off flag of 4 traffic cars (their own cleanup alarm's flag; they leave as their LiteDriver tasks wake). Needs /taskstall or [HitchAttr] for the Dispose lines.",
+    "expect": "no crash, no visible pop-in; off arms: the 6 Sim Disposes in 1-2 iterations ('ScriptCore.ScriptProxy: Dispose' lines in the same iteration); on arms: disposespread_queued and disposespread_destroyed +6..10 per loop, disposespread_max_wait_ticks <= 16, disposespread_full 0, one Sim Dispose per iteration; disposespread_skipped counts Sims near the camera (game path). A save during an on arm: disposespread_flushed > 0, no faded Sim left in the save",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "disposespread": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "reflect_call",
+          "setup": false,
+          "args": {
+            "path": "Ts3Fixes.Fixes.DisposeSpreadNow",
+            "args": [
+              "fade",
+              6
+            ]
+          },
+          "waitS": 20,
+          "note": "burst: 6 fades end in one alarm tick"
+        },
+        {
+          "cmd": "reflect_call",
+          "setup": false,
+          "args": {
+            "path": "Ts3Fixes.Fixes.DisposeSpreadNow",
+            "args": [
+              "cars",
+              4
+            ]
+          },
+          "waitS": 30,
+          "note": "traffic cars drive off and despawn"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 6
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "disposespread": false
+        }
+      }
+    ]
   }
 ]
