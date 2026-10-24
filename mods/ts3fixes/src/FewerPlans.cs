@@ -88,10 +88,18 @@ namespace Ts3Fixes
         // number of RandomUtil draws differs (the game stops drawing at its first success). The world lot branch (4 plans
         // of 2 m) and any helper whose fields cannot be read run the game's body. Counters: [238] checks run here,
         // [239] plans, [240] checks where every point failed (re-arm or reset, as the game).
+        // Both bodies run marked as a stuck check, so Overwatch's StuckCheck V2 does not count their probe plans (owprobeplans,
+        // OverwatchProbe.cs).
         static void StuckCheckRun(StuckCheckBusyHook helper, Sim sim)
         {
-            if (ShortcutOn("stuckchecknear") && StuckCheckNear(helper, sim)) return;
-            helper.RunOrig(sim);
+            ulong id, task;
+            OwProbeEnter(sim, out id, out task);
+            try
+            {
+                if (ShortcutOn("stuckchecknear") && StuckCheckNear(helper, sim)) return;
+                helper.RunOrig(sim);
+            }
+            finally { OwProbeExit(id, task); }
         }
 
         static bool StuckCheckNear(object helper, Sim sim)

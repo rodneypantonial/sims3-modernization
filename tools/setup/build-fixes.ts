@@ -86,6 +86,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSafeSpotYield value="False" />
     <kDisposeSpread value="False" />
     <kOverwatchStuckNoticeSummary value="False" />
+    <kOverwatchIgnoreStuckProbes value="True" />
   </Current_Tuning>
 </base>
 `;
