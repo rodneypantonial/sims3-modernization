@@ -141,7 +141,10 @@ namespace Ts3Fixes
                 bool started = AsyncEligible(sim, "asyncroute") ? GetOption(kAsyncStart)
                     : ForeignEligible() && GetOption2((Sims3.SimIFace.Route.RouteOption2)kArStart);
                 if (!started)
+                {
+                    StepAside();
                     return PlanOrig();
+                }
                 try
                 {
                     AsyncWait();
@@ -177,7 +180,7 @@ namespace Ts3Fixes
                 {
                     // shortcut: a fixed cap (~10-20 s real time); past it the plan waits natively and is then made
                     // again synchronously. Upgrade to a time-based cap if long searches ever reach it.
-                    if (i >= kAsyncMaxPolls) { c[58]++; break; }
+                    if (i >= kAsyncMaxPolls) { c[58]++; StepAside(); break; }
                     c[57]++;
                     Simulator.Sleep(0);
                 }
@@ -253,8 +256,32 @@ namespace Ts3Fixes
                     c[246]++;
                     if (started) c[247]++;
                 }
+                if (!started) StepAside();  // the kind's sync plan follows
                 return started;
             }
+
+            // docs/183 JobYield: a plan about to run here (START refused, or the READY poll cap) would wait natively for the
+            // route job the worker runs, blocking the whole sim thread for the rest of it. Instead this task sleeps a tick at a
+            // time while ts3native answers JOBBUSY (a job runs, this is the sim thread at the task's root state), then plans
+            // with no job left to wait for. Off: one switch read. Without ts3native's [RouteAsync] JobYield the game answers
+            // false (bit 63 has no name) and nothing changes. Switch "jobyield" (default off). Counters: [248] step-asides,
+            // [249] ticks slept, [250] gave up at the cap (the plan then waits natively, as before).
+            static void StepAside()
+            {
+                if (!ShortcutOn("jobyield") || !MayYield() || !sYieldProbe.GetOption2(kJobBusy)) return;
+                int[] c = PatchCounters();
+                c[248]++;
+                int t0 = System.Environment.TickCount;
+                do
+                {
+                    c[249]++;
+                    Simulator.Sleep(0);
+                    // shortcut: a fixed real-time cap; a job queue that stays busy longer than this gets the old native wait
+                    if (unchecked(System.Environment.TickCount - t0) >= kStepAsideMaxMs) { c[250]++; return; }
+                } while (sYieldProbe.GetOption2(kJobBusy));
+            }
+            const int kStepAsideMaxMs = 10000;
+            static readonly Sims3.SimIFace.Route.RouteOption2 kJobBusy = unchecked((Sims3.SimIFace.Route.RouteOption2)0x8500000000000000UL);
             void AsyncPoint(int i, float f)
             {
                 FloatBits b = default(FloatBits);

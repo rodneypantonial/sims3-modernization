@@ -78,6 +78,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kIdlePlanMemo value="False" />
     <kStuckCheckNear value="False" />
     <kFailRepeat value="False" />
+    <kJobYield value="False" />
   </Current_Tuning>
 </base>
 `;
