@@ -4251,3 +4251,54 @@ Next run to settle it: the same repro with VerifyEvery off and `[MovedWaits] Ena
 - **Lot table log (0.36.54):** once per side, `P4 lot table plan N clone|live` plus one line per lot: key, base `g+0x40`, slots, non-NULL mask, raw `+0x74`/`+0x78`, byte `+0x8C`, world-to-lot translation `g+0xD0`/`+0xD8` and the start point in that lot's frame. Joining the replay-audit MISMATCH keys with it says whether clone-short lots are base-shifted lots (a level tree that appeared after the cut would explain clone-short).
 - **Check [offline]:** `TestP4LotDump` adds a lot with base −1, slot 0 NULL and the tree in slot 1: found, slot 1 picked, `slot0Null` 1, lot table base −1 / 2 slots / mask 2. Build `out-g1dump3` (master 0.36.53 + this), selftest PASS.
 - **Queue:** `tools/harness/queues/night-1025-g1dump3.json` (job `bp-g1-m2dump3`, round 2 settings). Pass: no crash or fault. Read: the lot dumps should now name a lot for the in-room starts, with entries and diffs for the recurring pair (I-94-524 to I-94-526 finally testable). Ledger docs/51 §338.
+
+### 24.13 G1 gate v2 (tiered) and the re-score of the three G1 runs (rule change 2026-10-25, report only, no native change)
+
+Decision (Rodney, 2026-10-25): G1 (§22.30.4 step 2) changes from "M1 + M2 + M3 = 0" to three tiers. Rationale: the game itself is not deterministic for some requests. The in-room request of plans 2337 / 5849 has two game answers, A and B, bit-identical across runs five days apart (§24.8.2); a copy that answers B where the live plan answered A gives a route the game also takes, not a clone defect. Under the old rule that pair would fail G1 forever. Ledger docs/51 §339.
+
+#### 24.13.1 The rule
+
+| tier | verdict | condition |
+|---|---|---|
+| 1 | PASS, "known alternative" | an M2 (or a path tie) whose copy answer equals, node for node and float-exact (all six node fields, same subpath types and objects, same result), an answer the **game** produced for the same request (same IC, world, search kind, start and goal float-exact) in any shadow file of any run. The report names the run and plan |
+| 2 | PASS-FLAGGED | not tier 1, but: same path / no-path status (an M2 has it by definition), copy route valid against the live world at compare time (no copy segment crosses a live obstacle footprint), copy cost within 10% of the game's, and tier-2 count <= 1 per 10,000 compares. Logged for investigation. If the record lacks the data to decide validity, the verdict is **undecided = FAIL** until the native check of §24.13.4 exists |
+| 3 | FAIL | M3, a real M1 (not a tie), a copy route crossing a live obstacle or undecided, cost over 10%, tier 2 over the rate cap, or replay-audit drift not repaired at the next cut |
+
+Unchanged: >= 10,000 compares per run, goal ties pass (as in G4), M4 / M5 are not compares.
+
+#### 24.13.2 Tool: `shadow-compare-report.ts --g1 [--history <glob>]`
+
+Output without the flag is unchanged. With it, the report:
+
+- builds a request index over every shadow file (default `probe-out/**/*-shadow.jsonl`, plus the inputs). Only the requests of the inputs' M2s and path ties are wanted: each line's request is read from its head with one regex, and only matching lines are parsed. 652 files (5.2 GB) take ~20 s;
+- scores each input file as one run, with that run's `<run>-ts3native.log` for the audit check;
+- decides tier-2 validity from the `obst` block. The record holds footprint bounds, not polygons, so it can prove "crosses nothing" (no copy segment meets any live bounds box) but never "crosses one". Undecided when: no `obst`, live read not `ok`, walk before 0.36.50 (its sets were always empty, §24.8.3 (c)), no lot frame (`walkL.lot` 0, §24.10-§24.12), truncated live list, a live entry in the lot frame (no transform in the record), or a copy segment meets a live bounds box;
+- checks replay-audit drift. The native log has **no per-lot "rebased" line** (`RpAuditForce` only schedules the rebase; equal audits are not logged) [verified source, `replay.cpp`]. So a MISMATCH of lot X counts as repaired only when a later MISMATCH line of X names a "last equal ring" after it; "recurred" = a later line of X names none or an older ring; "timeout" = the AuditHoldRebase hold of X released by timeout; else "unconfirmed". Anything but repaired fails, as the rule says (parse what exists). The per-lot equal slots are lossy (one lot per hash slot), so "recurred" can also be a lost equal record [inferred].
+
+Self-check: one fixture history file and records for each tier (tier 1 hit, tier 2 valid, undecided busy, cost over 10%, M3, real M1, segment in a live bounds box, old walk), the rate cap (1 in 10,000 = PASS-FLAGGED, 1 in 9,999 = FAIL) and the four audit fates.
+
+#### 24.13.3 Re-score [measured, `--g1` over all 652 shadow files]
+
+| run (asi) | compares | M2 | tier 1 | tier 2 | tier 3 | audit MISMATCH events (lots): repaired / recurred / unconfirmed | G1 v2 |
+|---|---|---|---|---|---|---|---|
+| `night-1024-p6` `bp-p6-g1-compares` (0.36.43) | 10,177 | 1 | 1 (plan 5849) | 0 | 0 | 9 (5): 1 / 3 / 5 | FAIL (audit only) |
+| `night-1024-g1dump` `bp-g1-m2dump` (0.36.50) | 10,196 | 1 | 0 | 0 | 1 (plan 12979, undecided) | 7 (5): 1 / 1 / 5 | FAIL |
+| `night-1025-g1dump2` `bp-g1-m2dump2` (0.36.51) | 10,296 | 0 | 0 | 0 | 0 | 10 (5): 0 / 5 / 5 | FAIL (audit only) |
+
+- **Plan 5849 = tier 1** [verified by the tool]: its copy answer (B, 2.5912, 17 nodes) equals the game's answer of `snap-p4-long-2026-10-20-bp-snap-p4-long-0102` plan 9478 node for node, as §24.8.2 said from the costs.
+- **Plan 12979 = tier 3; tier 1 does not apply** [measured]. The request (`Plan`, G, start (294.701355, 15.8745117, 1249.53662), goal (311.196045, 15.1245117, 1267.18066)) is in 11 shadow files (8 `night-1024-ab` jobs, `night-1024-g1dump`, 2 `night-1025-jobyield` jobs), always as plan 12979, and is an **M2 in all 11**: game 31.1497 every time, copy 32.9114 every time. The game is deterministic here; the copy's answer was never a game answer. Cost is within 10% (5.7%), but validity is undecided (live read `busy`). It is not open ground, as §24.10 read it: subpaths 0-1 go through portal object `0x6C110033BAC40790`, the answers part in the in-room subpath 2 (game 5 nodes, 1.45 m to (295.68, 1247.54); copy 10 nodes, 3.42 m to (296.20, 1246.98)) and meet the next portal (`0x50660D52`, object `0x9F630035CF44E4B0`) at another point; subpath 4 is equal. Same direction as plan 5849: the copy's in-room leg is longer. Reproducible on seed 12345 in every run, it is the better debug target for the clone input difference (§24.8.3 (b)): next lot-dump run with `M2Box=294.0,1246.0,297.5,1250.0` (I-94-538).
+- **The audit check fails every run** because repair is not visible in the log, not because drift is shown to persist: 15 of the 26 events have no later line for their lot at all. The clone-short class (§24.10) does recur on the same lots (e.g. `0xF5900033BA9E8C60` in `g1dump2`). Fix the evidence first: §24.13.5.
+
+#### 24.13.4 Design: native live-validity check for tier 2 (not built)
+
+Goal: the record says whether the copy route crosses a live obstacle, decided by the game's own blocker logic against the live quadtree, so tier 2 never depends on bounds boxes.
+
+- **Where:** only on a final M2 / path tie / M3 (rare: ~1 per 10,000 compares), on the worker. P5 verify jobs (Mode=2: clone first, then the live plan): right after the live `Route_PlanLocked` returns, still inside the job's `+0x918` hold, before the answer collect. P4 Mode=1 (the clone runs after the live job, in `P4ShadowRun`): the copy answer exists only after the hold ended, so queue one small check job on the A10 channel (kind "validity", the same acquire as a normal job, no new lock order); the result goes into the record at the next collect. Today's single try (`liveState` busy in `g1dump`) is why the data is missing; a job-style acquire waits like any job.
+- **What:** for each copy subpath of type `0xC6600B67` (in-room / open ground) and each segment from node i to node i+1, run the segment gather `0x631E20` with BlockerCheck2d `0x82E340`'s record (option word, the routing Sim as ignore id, option bit 4 forced as `0x81C810` sets it on the copy) and its per-footprint rules (the pure helpers docs/140 §3.1 lists), against the **live** world, as the `[RouteToObjRO]` clone design does (docs/140 step 7 and build steps 4-5). Not `0x82E340` itself: its tail reads the physics world, which the sim writes without `+0x918` (docs/140 state table), so calling it off the sim thread is a race [inferred from docs/140]. Portal subpaths (`0x50660D52`, `0x443F45CE`) are skipped: their geometry is the portal's own.
+- **Record:** `"valid": { "state": "ok" | "busy" | "skip", "segs": n, "us": n, "hit": [[path, seg, "0xFOOTPRINT"]] }` after `"obst"` (v3 kept). `liveValidity` reads it first: `ok` with no hit = valid, any hit = crossing (tier 3), else undecided.
+- **Files:** the `p4.cpp` / `p5.cpp` collect paths (another agent works on the p4 files now: build after that lands), the gather clone shared with `[RouteToObjRO]` if that is built first, selftest on the fake world of `TestP4Obst` (a footprint on a copy segment = hit; off the route = none; held lock = busy).
+- **Effort (Claude, wall clock):** ~3-5 h code + selftest (less if the `[RouteToObjRO]` gather clone exists), ~15 min report change, then one BP G1 job (~25 min) on seed 12345, which meets plan 12979 in every run.
+
+#### 24.13.5 Design: per-lot rebase evidence for the audit check (not built)
+
+One log line in `replay.cpp` when a lot that `RpAuditForce` marked is rebased at a cut (lot, cut, ring) and one counter of forced rebases done (registry slot first). Then "repaired" = a rebase line of X after the MISMATCH and no MISMATCH of X with the same entry deficit at its next audit; the report change is one regex. Optional: log the first equal audit of a lot after a forced rebase, so repair is shown, not inferred. ~30-45 min + selftest; not in the p4 files.
