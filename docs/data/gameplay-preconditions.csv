@@ -153,3 +153,6 @@ portal_prepare,TravelHandlers,Live,none (places the portal),cheat,,handler,live
 travel_home,TravelHandlers,Travel;Live,phone > Return Home,natural,on vacation / university / future,handler + R-TRAV-1,none
 travel_state,TravelHandlers,Any,none (read),harness,,handler,none
 uni_move_in,TravelHandlers,Travel,moving into the dorm on arrival,natural,University world,handler,none
+pick_sims,SimHandlers,Any,none (read: picks Sims by age for later steps),harness,,handler,none
+saver_like_save,SaverHandlers,Live,NRaas Saver autosave (the mod a player installs),cheat,Saver-style save: map view and pause as Saver V22 does,handler,none
+save_watch,SaverHandlers,Any,none (read),harness,,handler,none

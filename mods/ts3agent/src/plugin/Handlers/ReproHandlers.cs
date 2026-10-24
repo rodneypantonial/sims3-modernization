@@ -441,6 +441,20 @@ namespace Ts3Agent
                 if (far == null) throw new McpException("no community lot in this world");
                 return far;
             }
+            if (string.Equals(name, "farhome", StringComparison.OrdinalIgnoreCase))  // farthest other household's home from the active Sim
+            {
+                Sim me = Util.ActiveSim();
+                Lot best = null;
+                float bestD = -1f;
+                foreach (Lot l in LotManager.AllLots)
+                {
+                    if (l == null || l.IsWorldLot || l.IsCommunityLot || l.Household == null || l.Household == Household.ActiveHousehold) continue;
+                    float d = (l.GetCenterPosition() - me.Position).LengthSqr();
+                    if (d > bestD) { bestD = d; best = l; }
+                }
+                if (best == null) throw new McpException("no other household's home in this world");
+                return best;
+            }
             Lot partial = null;
             foreach (Lot l in LotManager.AllLots)
             {
@@ -452,14 +466,17 @@ namespace Ts3Agent
             return partial;
         }
 
-        // sim_visit_lot {sim, lot} (lot "home", "far" or a name): the game's own visit interaction (VisitCommunityLot for community lots, VisitLot for
-        // homes), autonomous priority like a townie's own choice; triggers the lot-visit shortcuts on demand.
+        // sim_visit_lot {sim, lot, how?: "visit"} (lot "home", "far", "farhome" or a name): the game's own visit interaction (VisitCommunityLot for community lots, VisitLot for
+        // homes), autonomous priority like a townie's own choice; triggers the lot-visit shortcuts on demand. how: "goto" = the plain
+        // lot trips GoToCommunityLot / GoToLot instead (shortcut switches gotocommunity / gotolot; visit / visitlot for "visit").
         static object SimVisitLot(Args a)
         {
             Sim s = Util.FindSim(a, "sim");
             string ln = a.Str("lot");
             Lot lot = ln.StartsWith("lot:") ? FindLot(ln.Substring(4)) : FindLotByName(ln);  // "lot:<id>" = story fuzzer venue targets (docs/171 §7)
-            InteractionDefinition def = lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
+            bool go = string.Equals(a.Str("how", "visit"), "goto", StringComparison.OrdinalIgnoreCase);
+            InteractionDefinition def = go ? (lot.IsCommunityLot ? GoToCommunityLot.Singleton : GoToLot.Singleton)
+                : lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
             InteractionInstance i = def.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.Autonomous), true, true);
             Dictionary<string, object> r = Util.Obj();
             // vehicle: true reserves the own_vehicle object ("@vehicle"), as CarOwnable.VisitCommunityLot does before its visit

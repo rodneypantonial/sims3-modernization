@@ -49,6 +49,9 @@
     "area": [
       312.4,
       1497
+    ],
+    "switches": [
+      "gohome"
     ]
   },
   {
@@ -83,6 +86,9 @@
     "area": [
       411.9,
       1344
+    ],
+    "switches": [
+      "gohome"
     ]
   },
   {
@@ -116,7 +122,10 @@
       ],
       "minutes": 5
     },
-    "expect": "no houseboat resident stuck"
+    "expect": "no houseboat resident stuck",
+    "switches": [
+      "gohome"
+    ]
   },
   {
     "id": "bp-virtualhome-fade",
@@ -130,7 +139,10 @@
       "min": 3,
       "minutes": 3
     },
-    "expect": "unseen homeless townies fade out at once"
+    "expect": "unseen homeless townies fade out at once",
+    "switches": [
+      "virtualhome"
+    ]
   },
   {
     "id": "bp-hogans-pileup",
@@ -323,7 +335,10 @@
       "sims": [],
       "minutes": 5
     },
-    "expect": "first run: pairs and mini drop (save cleanup: -N pairs, -M minis, N > 0), households and sims unchanged; second run removes ~0 (idempotent); save succeeds; no stuck Sims and no new ErrorTrap/script errors in 5 min; reload Cleanup-Test-BP-after loads clean and SaveCleanupCounts matches the 'after' values (watch covers all Sims: Bridgeport has a few vanilla stuck Sims, compare the count with a run without the cleanup)"
+    "expect": "first run: pairs and mini drop (save cleanup: -N pairs, -M minis, N > 0), households and sims unchanged; second run removes ~0 (idempotent); save succeeds; no stuck Sims and no new ErrorTrap/script errors in 5 min; reload Cleanup-Test-BP-after loads clean and SaveCleanupCounts matches the 'after' values (watch covers all Sims: Bridgeport has a few vanilla stuck Sims, compare the count with a run without the cleanup)",
+    "switches": [
+      "savecleanup"
+    ]
   },
   {
     "id": "bp-lifeevent-trim",
@@ -381,7 +396,10 @@
       "sims": [],
       "minutes": 5
     },
-    "expect": "run 1: life-event trim -N lists with N > 20,000, events, visible, snaps, hh and sims unchanged; run 2 removes < 100; after set_skill visible grows by 1 and the memory shows in the scrapbook; save succeeds; no stuck Sims and no new ErrorTrap/script errors in 5 min. Offline: FILTER=LifeEvent node tools/harness/save-sources.ts Cleanup-Test-BP Cleanup-Test-BP-le shows List<LifeEvent> + List<LifeEventActiveNode> down ~26,000 and OBJS ~0.75 MB smaller"
+    "expect": "run 1: life-event trim -N lists with N > 20,000, events, visible, snaps, hh and sims unchanged; run 2 removes < 100; after set_skill visible grows by 1 and the memory shows in the scrapbook; save succeeds; no stuck Sims and no new ErrorTrap/script errors in 5 min. Offline: FILTER=LifeEvent node tools/harness/save-sources.ts Cleanup-Test-BP Cleanup-Test-BP-le shows List<LifeEvent> + List<LifeEventActiveNode> down ~26,000 and OBJS ~0.75 MB smaller",
+    "switches": [
+      "savecleanup"
+    ]
   },
   {
     "id": "bp-snapshot-cap",
@@ -436,7 +454,10 @@
       "sims": [],
       "minutes": 5
     },
-    "expect": "run 1: snapshot cap 1: -N pictures (N = snaps minus one per Sim with pictures), 0 shared kept; visible, events, hh and sims unchanged; snapmax <= 1 after; run 2 removes 0; savecleanup_snapshots = N; save succeeds; the scrapbook opens and capped memories show the stock image; no new ErrorTrap/script errors in 5 min; reload Cleanup-Test-BP-snap loads clean. Offline: node tools/harness/save-sources.ts Cleanup-Test-BP Cleanup-Test-BP-snap shows dds g269d005 in TravelDB.package down by N"
+    "expect": "run 1: snapshot cap 1: -N pictures (N = snaps minus one per Sim with pictures), 0 shared kept; visible, events, hh and sims unchanged; snapmax <= 1 after; run 2 removes 0; savecleanup_snapshots = N; save succeeds; the scrapbook opens and capped memories show the stock image; no new ErrorTrap/script errors in 5 min; reload Cleanup-Test-BP-snap loads clean. Offline: node tools/harness/save-sources.ts Cleanup-Test-BP Cleanup-Test-BP-snap shows dds g269d005 in TravelDB.package down by N",
+    "switches": [
+      "savecleanup"
+    ]
   },
   {
     "id": "bp-route-cache",
@@ -510,7 +531,10 @@
       ],
       "minutes": 3
     },
-    "expect": "probe /native: hits >= 4 of the 6 plans (first stores, repeats hit within the 2 s window); Wogan not stuck afterwards. Needs ts3native 0.2.0 installed with Enabled=1 for the test."
+    "expect": "probe /native: hits >= 4 of the 6 plans (first stores, repeats hit within the 2 s window); Wogan not stuck afterwards. Needs ts3native 0.2.0 installed with Enabled=1 for the test.",
+    "switches": [
+      "backoff"
+    ]
   },
   {
     "id": "store-cas-browse",
@@ -707,7 +731,11 @@
       "sims": [],
       "minutes": 1
     },
-    "expect": "cas_open action label 'cas_open Lala Angelista (Everyday)' in both runs (no fallback_from). cas_state timings: cas_category hair/makeup with fill_start_ms, fill_first_ms, fill_ms, fill_incremental and fill_path (incremental with casgrid on, switch_off with it off), fill_featured (store tiles kept from the original) and the same items count in both runs; casgrid on: hair sync_ms about the makeup sync_ms (tab switch + one 8 ms batch), not the off run's; fill_first_ms well under the off run's (first tiles after the tab switch, not after the whole list), fill_ms about the same or a little longer; second hair visit with casmemo on: casmemo_hits > 0 and fill_ms lower than the first. cas_bench: cold/warm ms per call type (num_presets, content_type, set_part, design_preset, layout, thumbnail) over all hair parts. Check by eye in the on run: the worn hair is highlighted, no blank tiles, switching hair -> hats -> hair mid-fill shows the right list. No script errors."
+    "expect": "cas_open action label 'cas_open Lala Angelista (Everyday)' in both runs (no fallback_from). cas_state timings: cas_category hair/makeup with fill_start_ms, fill_first_ms, fill_ms, fill_incremental and fill_path (incremental with casgrid on, switch_off with it off), fill_featured (store tiles kept from the original) and the same items count in both runs; casgrid on: hair sync_ms about the makeup sync_ms (tab switch + one 8 ms batch), not the off run's; fill_first_ms well under the off run's (first tiles after the tab switch, not after the whole list), fill_ms about the same or a little longer; second hair visit with casmemo on: casmemo_hits > 0 and fill_ms lower than the first. cas_bench: cold/warm ms per call type (num_presets, content_type, set_part, design_preset, layout, thumbnail) over all hair parts. Check by eye in the on run: the worn hair is highlighted, no blank tiles, switching hair -> hats -> hair mid-fill shows the right list. No script errors.",
+    "switches": [
+      "casgrid",
+      "casmemo"
+    ]
   },
   {
     "id": "bp-apartment-gohome",
@@ -757,6 +785,10 @@
     "area": [
       411.9,
       1344
+    ],
+    "switches": [
+      "gohome",
+      "watchdog"
     ]
   },
   {
@@ -1035,6 +1067,9 @@
     "area": [
       312.4,
       1497
+    ],
+    "switches": [
+      "watchdogidle"
     ]
   },
   {
@@ -1165,6 +1200,9 @@
     "area": [
       312.4,
       1497
+    ],
+    "switches": [
+      "watchdogidle"
     ]
   },
   {
@@ -1280,7 +1318,10 @@
       "min": 1,
       "minutes": 5
     },
-    "expect": "fix on: portaladaptor_unsubscribes >= 1 and the second RouteAdaptorCounts shows stale no higher than the first (adaptors differ only by live routes); with --set portaladaptorleak=false: counter flat (FAIL), stale grows by >= 1 per portal trip, and RunRouteAdaptorCleanupOnce removes them (savecleanup_route_callbacks rises, stale back to ~0); no route errors or stuck Sims either way"
+    "expect": "fix on: portaladaptor_unsubscribes >= 1 and the second RouteAdaptorCounts shows stale no higher than the first (adaptors differ only by live routes); with --set portaladaptorleak=false: counter flat (FAIL), stale grows by >= 1 per portal trip, and RunRouteAdaptorCleanupOnce removes them (savecleanup_route_callbacks rises, stale back to ~0); no route errors or stuck Sims either way",
+    "switches": [
+      "portaladaptorleak"
+    ]
   },
   {
     "id": "bp-route-async",
@@ -2184,7 +2225,10 @@
       "sims": [],
       "minutes": 1
     },
-    "expect": "jqReady has bits 0 and 1; with jqSimMode = 1: jqSimSkipPasses grows with jqSimPumps and jqSimSharedJobs / jqSimRenderJobs stop growing, jqWorkerJobs grows instead; with 0: jqSimSharedJobs > 0 is the baseline; CAS and Buy open and close in about the same time, no script errors, no stuck Sims"
+    "expect": "jqReady has bits 0 and 1; with jqSimMode = 1: jqSimSkipPasses grows with jqSimPumps and jqSimSharedJobs / jqSimRenderJobs stop growing, jqWorkerJobs grows instead; with 0: jqSimSharedJobs > 0 is the baseline; CAS and Buy open and close in about the same time, no script errors, no stuck Sims",
+    "switches": [
+      "simskipshared"
+    ]
   },
   {
     "id": "thumbs-d3d-mt",
@@ -2312,7 +2356,11 @@
       "sims": [],
       "minutes": 1
     },
-    "expect": "no crash; allocDupFrees > 0 confirms the game double frees (then Dedupe=1 is required with [Alloc] on), 0 means this churn does not reach it. A Swarm-heavy trigger (fireworks, fire, spellcasting VFX) needs a new agent action (docs/67 §2.5); not in this repro"
+    "expect": "no crash; allocDupFrees > 0 confirms the game double frees (then Dedupe=1 is required with [Alloc] on), 0 means this churn does not reach it. A Swarm-heavy trigger (fireworks, fire, spellcasting VFX) needs a new agent action (docs/67 §2.5); not in this repro",
+    "switches": [
+      "alloc",
+      "allocdedupe"
+    ]
   },
   {
     "id": "lot-sincos",
@@ -2374,7 +2422,10 @@
       ],
       "minutes": 3
     },
-    "expect": "lscCallsK rises and lscHitsK/lscCallsK > 0.9 (lots keep their angle); with Verify=1 lscMismatches stays 0; Wogan gets home"
+    "expect": "lscCallsK rises and lscHitsK/lscCallsK > 0.9 (lots keep their angle); with Verify=1 lscMismatches stays 0; Wogan gets home",
+    "switches": [
+      "lotsincos"
+    ]
   },
   {
     "id": "object-id-cache",
@@ -2447,7 +2498,10 @@
       "sims": [],
       "minutes": 1
     },
-    "expect": "no crash; idcLookupsK rises with idcHitsK/idcLookupsK high; idcErases > 0 after the removals; with Verify=1 idcMismatches = 0; chain length idcStepsK / (idcFillsK + idcNotFoundK) near docs/62's 8-15"
+    "expect": "no crash; idcLookupsK rises with idcHitsK/idcLookupsK high; idcErases > 0 after the removals; with Verify=1 idcMismatches = 0; chain length idcStepsK / (idcFillsK + idcNotFoundK) near docs/62's 8-15",
+    "switches": [
+      "idcache"
+    ]
   },
   {
     "id": "detail-priority-cache",
@@ -16887,6 +16941,9 @@
           "a10foreign": 0
         }
       }
+    ],
+    "switches": [
+      "asyncreplanforeign"
     ]
   },
   {
@@ -20668,7 +20725,7 @@
     "bug": "docs/74 §11 (b), docs/95 §5.1: the rabbit hole shortcut (switch rabbithole, on) places an unseen school child through SafeSpot, up to 5 FindGoodLocation searches in one run of the child's task (sampled IP 287 ms DoInteraction -> AsyncWait run)",
     "fix": "ts3fixes safespotyield (Fixes.cs SafeSpotYield, tuning kSafeSpotYield, default off): Simulator.Sleep(0) after each FindGoodLocation in the Sim's own task when MayYield(); after the yield the Sim must still be unseen, else the game's trip runs",
     "save": "Baseline-IP",
-    "note": "UNVERIFIED (static only, 2026-10-24): never run. Uses the save's own school run: go_to_work {school: true} queues GoToSchoolInRabbitHole (as Career.RegularWorkDayGoToWorkHandle does) and only works in the school-hours window (ShouldBeAtWork or IsAllowedToWork): start from a weekday-morning save or let the clock reach it at ultra before the loop; outside the window the optional steps fail and the firing counts no event. Child names are the save's school-age townies: fill `sims` from list_sims before the first run (the placeholders below make the step fail fast if left). Camera stays where the save puts it, so the children and the school must be off screen for the shortcut to fire (rabbithole_shortcuts grows).",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Uses the save's own school run: go_to_work {school: true} queues GoToSchoolInRabbitHole (as Career.RegularWorkDayGoToWorkHandle does) and only works in the school-hours window (ShouldBeAtWork or IsAllowedToWork): start from a weekday-morning save or let the clock reach it at ultra before the loop; outside the window the optional steps fail and the firing counts no event. The children are picked at load by pick_sims (the save's first 4 instantiated school-age townies with a school; `picked:N` in the trip steps), no save-specific names; fewer than 4 found: the missing trips fail as optional steps. Camera stays where the save puts it, so the children and the school must be off screen for the shortcut to fire (rabbithole_shortcuts grows).",
     "steps": [
       {
         "cmd": "patches",
@@ -20678,6 +20735,17 @@
         },
         "waitS": 1,
         "note": "the shortcut under test on, reuse off so every try searches"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "child,teen",
+          "count": 4,
+          "school": true,
+          "townies": true
+        },
+        "waitS": 1,
+        "note": "the save's school-age townies, by age (no names)"
       },
       {
         "cmd": "set_speed",
@@ -20702,7 +20770,7 @@
           "cmd": "go_to_work",
           "setup": false,
           "args": {
-            "sim": "<school child 1>",
+            "sim": "picked:1",
             "school": true
           },
           "waitS": 1,
@@ -20713,7 +20781,7 @@
           "cmd": "go_to_work",
           "setup": false,
           "args": {
-            "sim": "<school child 2>",
+            "sim": "picked:2",
             "school": true
           },
           "waitS": 1,
@@ -20723,7 +20791,7 @@
           "cmd": "go_to_work",
           "setup": false,
           "args": {
-            "sim": "<school child 3>",
+            "sim": "picked:3",
             "school": true
           },
           "waitS": 1,
@@ -20733,7 +20801,7 @@
           "cmd": "go_to_work",
           "setup": false,
           "args": {
-            "sim": "<school child 4>",
+            "sim": "picked:4",
             "school": true
           },
           "waitS": 30,
@@ -21146,5 +21214,945 @@
       },
       "maxMinutes": 22
     }
+  },
+  {
+    "id": "lot-trip-shortcut-loop",
+    "bug": "The lot-trip shortcuts visit / visitlot / gotolot / gotocommunity (kLotTripShortcut, on since v0.1.0) had no repro: verify-shortcut.ts waits for natural trips, so a world without many unseen townie trips never shows them",
+    "fix": "ts3fixes kLotTripShortcut: VisitCommunityLot / VisitLot / GoToCommunityLot / GoToLot of an unseen townie to an unseen lot > 80 m away places the townie on a SafeSpot of the lot, then the game's own Run finishes the trip (Fixes.cs ShortcutToLot, docs/10)",
+    "save": "Baseline-BP-Spring",
+    "switches": [
+      "visit",
+      "visitlot",
+      "gotolot",
+      "gotocommunity"
+    ],
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Shortcut verification in loop form (memory shortcut-verification, verify-shortcut.ts): per firing 8 townies picked at load (pick_sims, no save names) take one trip each, the four kinds in turn (far = farthest community lot, farhome = farthest other household's home, both from the active Sim, so the lot is far from the camera and the household), then go home. Camera and household stay where the save puts them; a picked townie on screen is not shortcut (TownieUnseen) and counts as a game trip. Arms flip all four trip switches together (the counters are per kind). Forced only in timing: the trips are the game's own interactions at autonomous priority.",
+    "steps": [
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "teen,youngadult,adult,elder",
+          "count": 8,
+          "townies": true,
+          "noPets": true
+        },
+        "waitS": 1,
+        "note": "the save's own townies (not the household, no pets: the shortcut skips pet households)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "visit": "$on",
+            "visitlot": "$on",
+            "gotolot": "$on",
+            "gotocommunity": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:1",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1,
+          "note": "fire: trips queued at autonomous priority (a townie's own choice)"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:2",
+            "lot": "farhome",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:3",
+            "lot": "far",
+            "how": "goto"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:4",
+            "lot": "farhome",
+            "how": "goto"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:5",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:6",
+            "lot": "farhome",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:7",
+            "lot": "far",
+            "how": "goto"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:8",
+            "lot": "farhome",
+            "how": "goto"
+          },
+          "waitS": 90,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 30,
+          "maxS": 90
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:1"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:2"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:3"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:4"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:5"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:6"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:7"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:8"
+          },
+          "waitS": 60,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 20,
+          "maxS": 60,
+          "note": "back home (fixed leg; the gohome shortcut may act here too)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 6
+      },
+      "maxMinutes": 30
+    },
+    "expect": "no crash, no script errors; on arms: visit_shortcuts, visitlot_shortcuts, gotolot_shortcuts and gotocommunity_shortcuts each >= 10 in total (verify-shortcut's tries), *_no_spot small; 0 stuck teleported Sims (stuck-scan.ts / the moved list of `patches`), stuck Sims of any kind not above the off arms; off arms: *_runs rise, *_shortcuts flat",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "visit": true,
+          "visitlot": true,
+          "gotolot": true,
+          "gotocommunity": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "spotspread-arrivals-loop",
+    "bug": "SafeSpot arrivals: without spotspread every shortcut Sim to one lot is placed from the lot's last verified spot, so a burst of arrivals stacks on one spot (the Bridgeport slowdown the switch was the A/B for; Fixes.cs SafeSpot)",
+    "fix": "ts3fixes spotspread (always on in the shipped build, no tuning): SafeSpot rotates through the lot's verified spots (v.Next++) so arrivals spread out",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Per firing 8 townies picked at load (pick_sims) visit the same farthest community lot in one minute (VisitCommunityLot, trip shortcut on in both arms), so SafeSpot answers 8 arrivals from the lot's verified spots; then everyone home. Arms flip spotspread only. Judge arrivals per spot from the shortcut log (patches moved list positions) and stuck Sims; hitches with hitch-ab.ts.",
+    "steps": [
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "teen,youngadult,adult,elder",
+          "count": 8,
+          "townies": true,
+          "noPets": true
+        },
+        "waitS": 1,
+        "note": "the save's own townies (not the household, no pets: the shortcut skips pet households)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "visit": true
+        },
+        "waitS": 1,
+        "note": "the trip shortcut under test on in both arms"
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "spotspread": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:1",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1,
+          "note": "fire: trips queued at autonomous priority (a townie's own choice)"
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:2",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:3",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:4",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:5",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:6",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:7",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_visit_lot",
+          "setup": false,
+          "optional": true,
+          "args": {
+            "sim": "picked:8",
+            "lot": "far",
+            "how": "visit"
+          },
+          "waitS": 90,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 30,
+          "maxS": 90
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:1"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:2"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:3"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:4"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:5"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:6"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:7"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "sim_go_home",
+          "setup": true,
+          "optional": true,
+          "args": {
+            "sim": "picked:8"
+          },
+          "waitS": 60,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 20,
+          "maxS": 60,
+          "note": "back home (fixed leg; the gohome shortcut may act here too)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 6
+      },
+      "maxMinutes": 30
+    },
+    "expect": "no crash; visit_shortcuts rise in both arms (same order); on arms: placements on several distinct spots of the lot, off arms: from the last verified spot (more Sims within 1 m of each other); 0 stuck teleported Sims; no more safespot_checks (full plans) on arms than off",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "spotspread": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "failreplan-unseen-loop",
+    "bug": "A failed plan of an unseen townie costs a second full search for the blocker (ReplanToFindObstacleWhenPathPlanFails) and more plans to walk it to the route-fail spot (GetRouteFailPath), for an animation nobody sees (docs/11)",
+    "fix": "ts3fixes kNoRouteFailWalkOffscreen (switch failreplan, on since v0.1.0, RouteFixes.cs RouteOptionsHook): option off for unseen townies' routes, fail walk skipped",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Stress (labelled): 30 spawned Sims (spawn_sims, not the household, away from the camera) get the game's Go Here to an enclosed spot of the farthest community lot (crowd_unreachable lot far: every plan fails), then go home. The household stays out of it (household false) so the failing Sims are unseen townies. Arms flip failreplan; count = Go Here plans sent.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "failreplan": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_unreachable",
+          "setup": false,
+          "args": {
+            "lot": "far"
+          },
+          "waitS": 30,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 8,
+          "maxS": 30,
+          "count": {
+            "result": "sent"
+          },
+          "note": "fire: no-path Go Here plans of unseen Sims"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home"
+          },
+          "waitS": 15,
+          "note": "back (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 60
+      },
+      "maxMinutes": 12
+    },
+    "expect": "no crash, no script errors; on arms: failreplan_off rises (route options set for unseen Sims) and failreplan_shortcuts rises (fail walks skipped); fewer plans per failure and less route ms than off arms; 0 stuck Sims after the home leg",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "failreplan": true
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
+    "id": "stations-unseen-loop",
+    "bug": "After every successful cross-lot plan an NPC rolls a subway / hover train detour: CheckAndUpdateRouteForStations scans every station and plans up to 3 more routes (docs/10), also for unseen townies",
+    "fix": "ts3fixes kNoStationDetourOffscreen (switch stations, on since v0.1.0, RouteFixes.cs StationsHook): unseen townies keep the route they have",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Bridgeport has subway stations (the hook needs a world with stations). Stress (labelled): 30 spawned Sims walk from their homes to the farthest community lot (cross-lot plans of NPCs away from the camera), then home. Arms flip stations. Counted in firings (crowd_go has no numeric count).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "stations": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 40,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 15,
+          "maxS": 40,
+          "note": "fire: cross-lot plans of unseen NPCs"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home"
+          },
+          "waitS": 30,
+          "note": "back (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 3
+      },
+      "maxMinutes": 12
+    },
+    "expect": "no crash; on arms: stations_shortcuts rises (about one per cross-lot plan of an unseen walker); off arms: station detour plans (more route plans per walker, some Sims ride the subway); 0 stuck Sims",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stations": true
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
+    "id": "broadcast-unseen-loop",
+    "bug": "Every reaction broadcaster (music, fires, smells) pulses about once a second: a spatial query plus line-of-sight checks per Sim in range (ReactionBroadcaster.PulseSims, 7% of script time in Bridgeport, docs/04)",
+    "fix": "ts3fixes kBroadcasterThrottle (switch broadcast, on since v0.1.0, Fixes.cs BroadcasterPulseHook): far from the camera and the household one pulse in four runs; unseenbroadcast (docs/144) replaces it when on, so it is off here",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Per firing 30 spawned Sims walk to the farthest community lot (Sims in range of its broadcasters, away from the camera), then home. Arms flip broadcast with unseenbroadcast off in both. Counted in firings (broadcast_pulses rises in both arms; read it per arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenbroadcast": false
+        },
+        "waitS": 1,
+        "note": "the per-broadcaster throttle off: it takes the hook over"
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "broadcast": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 45,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 30,
+          "maxS": 45,
+          "note": "fire: pulses near unseen Sims"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home"
+          },
+          "waitS": 30,
+          "note": "back (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 12
+    },
+    "expect": "no crash; on arms: broadcast_skipped about 3/4 of the pulses of unseen broadcasters, off arms: broadcast_skipped flat; Sims still react near the camera (no change there)",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "broadcast": true
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
+    "id": "heightcache-crowd-loop",
+    "bug": "Route search asks the terrain height 0xC2A570 for the same points again and again (0.7-1.2% of samples, docs/20 §4b)",
+    "fix": "ts3native [HeightCache] (runtime switch heightMode +0x1B4, native_set heightcache): per (grid, x, z) cache, dropped on every cell rebuild 0xC2A840; BP A/B 2026-10-15 route ms per route -34%, Verify 0 mismatches BP and IP (PLAN.md)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Needs the job ini [HeightCache] Enabled=1 (Verify=1 for the correctness half): native_set only flips the runtime mode. Stress (labelled): per firing 30+ Go Here plans (30 spawned + household) to the farthest community lot, then home. Arms flip heightcache.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "heightcache": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 40,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 10,
+          "maxS": 40,
+          "note": "fire: 30+ route plans"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 20,
+          "note": "back (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    },
+    "expect": "no crash; on arms: height cache hits rise (hit rate ~50% BP), 0 verify mismatches with Verify=1; route ms per plan lower than off arms",
+    "cleanup": [
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
+    "id": "fastreftable-save-loop",
+    "bug": "The save serializer's object identity table (ScriptCore.ReferenceHashtable) stops growing at 16384 buckets and walks ~18-node chains at 300k objects: saves slow down with world size (docs/26)",
+    "fix": "ts3fixes kFastRefTable (switch fastreftable, on since v0.1.2, RefTable.cs / FastRefTable.cs): open-addressing identity table swapped in per save writer",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Save-path fix: save-write-loop form with an ABBA arm. Per firing one real save to the scratch name RC-RefTableLoop (never the loaded Baseline save); the switch is read per table, so each save uses the arm's table. Save end = first 3 s with no sim iteration >= 500 ms. Correctness of the saves is the save matrix's job (save-matrix.ts: identical / overwrite / back-to-back / unpaused / reload / travel cases, memory save-change-test-matrix; kFastRefTable passed 27/28 for v0.1.2): this loop only fires the path many times per load and times it.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "fastreftable": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "save_game",
+          "setup": false,
+          "args": {
+            "name": "RC-RefTableLoop"
+          },
+          "waitS": 90,
+          "waitUntil": {
+            "quiet": 3000,
+            "iterMs": 500
+          },
+          "minS": 8,
+          "maxS": 90,
+          "note": "fire: real save, same scratch name"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 3
+      },
+      "maxMinutes": 20
+    },
+    "expect": "no crash, saveCount rises by the firings; on arms: reftable_converted rises per save, reftable_max_entries > 16384 on a big world; save time lower than the off arms; every RC-RefTableLoop save loads (save matrix reload case)",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fastreftable": true
+        }
+      }
+    ]
   }
 ]
