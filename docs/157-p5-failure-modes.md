@@ -243,3 +243,36 @@ The §9.5 steps, built on master's 0.36.39 (branch `worktree-agent-a83e60de4fc73
 
 - **I-157-12 is refuted for the parent `+0x30` setter `0x620D80`**: it was not called once in a 25-min IP run with 135 mismatches. Together with §9.3 (z setter `0x626270` refuted on the lot's live children), neither §7.3 candidate is the drift writer. That leaves the I-157-6 leftover class (§9.4) or a writer outside §7.3's list. The §10 rerun's held diff decides between them.
 - `wrZ_2` 16990 on the lot's footprints matches §9.2: the z setter runs once per child construction (slot `+0x48` from `0x807400`), on new blocks before their W1. It is not a write to inserted children [inferred from §9.2 and the zero hits on DR1-DR3].
+
+## 11. Crash triage: `ip-p5-drift-watch` rerun, 2026-10-24, audio thread (static, no game run)
+
+Job `ip-p5-drift-watch` (queue `p5-drift-check.json`, asi `ts3native.asi.p5hold` = 0.36.40, counters v111, §10 config: P5 Mode=2 + P5b + P5c + `RecsUnlocked=1`, `AuditHoldRebase=1`, `[Watchpoint] Arms=4 Follow=1 Writers=1`), Isla Paradiso, about 8 min in. The game died; the ts3native log and EA's xcpt report agree. Ledger §318 (I-157-19..21).
+
+### 11.1 The faults [measured, log + EA report]
+
+- **First fault**: access violation reading `0x00000004` at `0x5EE23C`, on the thread that our decompress counters show with 251 calls / 5 MB. Stack refs `0x8B901E` `0x8BFD0A` `0x868E87` `0x866BDB` `0x8B2B3A` `0x8B2A00`, started through MSVCR80 `_beginthreadex`. EA registers: `ecx` `0x3E888960` (object), `eax` 0 (its first dword), `edi` `0x37E82300` (map node).
+- **Second fault**, right after on the main thread: write to `0x44C9003C` at `0x7B0A13` (refs `0x7B967D` `0x712F5D` `0x740168` `0xC7E492` `0x59ED59` `0x588E1D` ...). That loop clears a byte at `+0x48` in each `0x60`-byte element of the array at `[ecx+0x30]`; the array is gone (unmapped or protected page). Owner subsystem not identified.
+
+### 11.2 What the code does [verified, disassembly, Steam 1.67]
+
+- **Thread**: `0x8B2A00` is the EA audio system thread (docs/35, docs/36: started by `AudioSystem::Init 0x8B3C20`). Its loop calls vtable `+0xEC` (`0x866BA0`) -> `0x868E70` -> `0x8BFAE0`, which runs the queued command buffer and then vtable `+0x23C` at `0x8BFD08`. Our decompress hook counts calls on this thread because audio streams decode through it.
+- **`0x5EE1E0`**: a hash-map erase by iterator (EASTL shape, `ret 0xC`): advance the iterator to the next non-empty bucket, unlink the node from its chain (next at `+0x18`), call vtable slot 1 (release) on the node's `+0x10` pointer if non-null, free the node through `EA_Free 0x4E3F70`, decrement the count. The fault is the release: the `+0x10` object is non-null but its vtable pointer is 0, so it was freed or cleared while the map still held it.
+- **Caller `0x8B9019`** (in the vtable `+0x23C` handler): compares a time against the audio system's `+0x27340` field, subtracts from `+0x2732C`, then erases the entry: the audio system's expiry pass over its own map.
+- **No ts3native hook in the path**: the 0.36.40 detour list and `tools/hook-sites.ts` have nothing in `0x5EE1E0`, `0x866BA0`-`0x868E90`, `0x8B2A00`-`0x8C0000` or at `0x7B0A00`. Shared code only: `Lock_Acquire 0x4E16F0` / `Lock_Release 0x4E17B0` (called by `0x8BFAE0` around the command buffer swap, detoured for route-gate owner tracking) and the decompress hook. Both are in every 0.36.x run (743 logs with `decompress: mode 1`).
+
+### 11.3 Prior occurrences [measured]
+
+`0x5EE23C`, `0x8B2A00` and `0x7B0A13` appear in none of the 2,245 queue ts3native logs, in docs/67 or in the change ledger. Of the 19 runs with `InsFreeInPlace=1` or the watchpoint handler (0.35.25-0.36.40; 8 with `RecsUnlocked=1`, one the 0.36.39 watch on the same lot), this is the only one that ended in an access violation.
+
+### 11.4 Suspects
+
+1. **EA heap damage from the P5 clone** [inferred, not shown]: the replay clone allocates and frees EA blocks (`EA_New 0x4E3F90` / `EA_Free 0x4E3F70`; `InsFreeInPlace` freed 4351 old copies in 300 s) and, with `RecsUnlocked=1`, applies records off `+0x918` on the consumer thread. A double free, or a free of a block the game still holds, hands that memory to the next EA allocation. That fits two unrelated EA subsystems (an audio map entry, a main-thread array) failing on freed memory at the same moment. docs/67 §10 crash H is the same class (a non-EA block reaching `EA_Free`). The same config ran 8 times before without a crash, so if this is the cause it is rare.
+2. **`[Watchpoint]` thread context writes** [inferred, weak]: each arm or disarm suspends every thread (147-158) and writes DR0-DR3 / DR7 through `CONTEXT_DEBUG_REGISTERS` only; the VEH only clears DR6 and continues. Follow=1 is new in 0.36.40 (3 disarms, 2 re-arms). The last arm is at least one 300 s stats block before the crash, and the watched addresses are footprint pool blocks the audio code does not use. No mechanism found by which this clears an audio object's vtable.
+3. **`AuditHoldRebase`** [verified, not in the path]: it only delays one lot's rebase by at most one cut; it adds no free path.
+4. **EA audio race, pre-existing** [unknown]: a release vs. erase race between the main thread and the audio thread would give this exact fault without us, but it has never been seen in our runs.
+
+### 11.5 Verdict
+
+**Unknown, leaning ours** (rule: our build crashed = our bug until proven). No ts3native code runs in the faulting path [verified]; the likely mechanism is EA heap damage from the P5 clone's EA allocations under `RecsUnlocked` (suspect 1) [inferred]. **The v0.1.5 release build (0.36.37, P5 off, no `[Watchpoint]`)** does not run suspects 1-3. It shares only the Lock_Acquire and decompress hooks, which have run in hundreds of logs without this signature, so release exposure is limited to suspect 4 [inferred].
+
+Next steps (not run): rerun the same job with `[Watchpoint] Enabled=0` (separates suspect 2), then with `RecsUnlocked=0` (suspect 1). An EA-heap check build (`EA_Free` on a block not from `EA_New`, double free of the clone's blocks) would turn suspect 1 into a fail-fast. Two clean runs before calling it fixed.
