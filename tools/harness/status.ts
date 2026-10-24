@@ -87,7 +87,7 @@ export function render(q: QStatus): string {
 // also gives that run's dir and its root's queue files (a worktree's own queue), else the dir is looked up by the caller.
 export type Run = { name: string; date: string; dir?: string; defs?: string };
 export function runOfLog(file: string, defs = DEFS): Run | null {
-  const m = RUN_LOG.exec(basename(file)), f = file.replace(/\\/g, '/'), r = /^(.*)\/probe-out\/queue\/[^/]+$/.exec(f)?.[1];
+  const f = file.replace(/\\/g, '/'), m = RUN_LOG.exec(basename(f)), r = /^(.*)\/probe-out\/queue\/[^/]+$/.exec(f)?.[1];
   if (!m) return null;
   const own = r ? join(r, 'tools', 'harness', 'queues') : null;
   if (own && existsSync(join(own, `${m[1]}.json`))) return { name: m[1], date: m[2], dir: dirname(f), defs: own };
