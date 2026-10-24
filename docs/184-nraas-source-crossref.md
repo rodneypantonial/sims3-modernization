@@ -91,3 +91,28 @@ What it tells us: (1) no NRaas route plan runs from an event listener, load fixu
 | P4 | Ledger rows from §3 as `community-reported` with repo path + commit (`2f57186`), and a probe plan for each (e.g. count orphan `FollowRouteAction`s at load) | NRaas reading becomes checkable claims | 20-30 min |
 | P5 | `tools/check-docs-code.ts`: add C# shape checks for NRaas-style bodies (`Common.`, `LogCorrection(`, `DerivativeSearch.`) so pasted NRaas code fails CI like decompiled EA code | keeps the no-license boundary enforced | 20 min |
 | P6 | Static census of ErrorTrap's `OnScriptError` reset reasons: which EA types throw per tick on our saves (ErrorTrap's own log), mapped to `ResetSimTask` -> placement | ranks a per-tick hitch source we have not measured | 1 h + one existing-log read |
+
+## 5. Overwatch's `SimEx.IsPointInLotSafelyRoutable` vs `routablecache`: not worth extending (2026-10-24, static)
+
+Question (§2 row 3): Overwatch's Stuck Check plans through NRaas's own copy `NRaas/Helpers/SimEx.IsPointInLotSafelyRoutable`, which ts3fixes `routablecache` (`FewerPlans.cs` `RoutableCacheHook`, hooks EA's `Sim.IsPointInLotSafelyRoutable`) never answers. Should the cache cover the copy? Ledger I-184-22.
+
+**What the copy is** [verified: IL of the installed `NRaasOverwatch.dll`, call graph with `--mods` (docs/141 §8); source read]: the only planner call in the installed NRaas assemblies; one `PlanFromPoint` with 8 radial goals (4 corners, 4 edge midpoints), the same early rejections as EA's, its route from NRaas's `SimRoutingComponentEx.CreateRouteAsAdult` + `SetRouteOptions` copy (same option set as EA's by a token compare [inferred]); its one caller is `StuckCheck.PrivatePerformAction`, in the nightly alarm's `Common.FunctionTask` (class b). ts3fixes already hooks the copy: `overwatchstuck` (default on, `OverwatchStuck.cs`) runs it unchanged and then yields a tick, so each plan has its own tick.
+
+**What it costs** (docs/145 §12, `docs/data/results/2026-10-24-sv-cause-run-analysis.md`):
+
+| quantity | value | source |
+|---|---|---|
+| calls per check | 1 per stuck candidate (unmoved Sim, same or no interaction since the last check, not in a hidden room) | source + IL [verified] |
+| plans per call | 1 (`PlanFromPoint`, 8 goals) | [verified] |
+| checks per sim-night | ~4 BP, ~1.6 SV (task runs per firing minus the fresh run: 85 runs / ~17 firings, 89 / ~25) | docs/145 §12.1 [inferred from task-run counts] |
+| time per plan | 0.6-12 ms (SV soak), 88 ms max seen | docs/145 §12.3-12.4 [measured] |
+| per sim-night | ~5-50 ms of plan time, each plan in its own tick | product of the above [inferred] |
+| the Stuck Check's real hitch | the Sim walk between two checks (100-336 ms SV), not the plan | I-145-15, `overwatchstuckslice` |
+| the stuck check freezes in the SV cause run | EA's `LotManager.RunStuckCheckHelper` (59 sync plans, 20.2 s, max 2,019 ms), not Overwatch | SV cause run [measured]; fix `stuckcheckown` |
+
+**Would a cached answer be the game's answer?** Same inputs, same verdict holds only partly:
+- The inputs match `routablecache`'s key: same lot, same point, and a route profile built the same way (EA `CreateRouteAsAdult` vs NRaas's copy: same flags, same option set [inferred]), so a `RouteProfile` read back from EA's builder would equal the copy's in the cases checked.
+- But `routablecache` is exact only for the same tick and the same world state; it keeps a verdict for up to a sim-day per lot. Overwatch asks once per sim-day per stationary Sim, and asks *because* the Sim may be stuck: a wall, object or footprint that appeared since the cached verdict is exactly the case it exists to catch. A stale "routable" would skip a needed reset. `OverwatchStuck.cs` already records this choice ("Not cached ... another Sim's or another tick's verdict is not exact").
+- Hit rate: the lot's verdict set lives a sim-day from its first check, and Overwatch checks each candidate once per night; a hit needs an EA safe-spot or watchdog check of the same 0.5 m cell on that lot earlier the same day. Expected near zero.
+
+**Verdict: not worth it; nothing built.** Gain <= ~50 ms of plan time per sim-night already spread one plan per tick, near-zero hits, and the one wrong answer the cache can give (stale "routable") defeats the check's purpose. The Overwatch hitch to work on is the walk (`overwatchstuckslice`, docs/145 §12.4); the stuck check freezes are EA's (`stuckcheckown`, docs/163 §7). Reopen only if a run with the counters of `overwatchstuck` ([44]/[45]) shows many more checks per night (e.g. > 50) or plans > 100 ms; then the design would be: a second `RoutableCacheHook` entry on `SimEx.IsPointInLotSafelyRoutable` (static, `Sim ths` first) with the same key, **read-only** (record verdicts from Overwatch's plans for EA's later checks, never answer Overwatch), which keeps Overwatch exact and lets its fresh plans warm the cache for same-day EA resets.
