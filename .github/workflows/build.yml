@@ -45,6 +45,7 @@ jobs:
           node tools/report-crash.ts --self-check
           node tools/release-features.ts --self-check
           node tools/release-check.ts --self-check
+          node tools/publish-public.ts --self-check
           node tools/harness/native-switches.ts --self-check
 
   release:
