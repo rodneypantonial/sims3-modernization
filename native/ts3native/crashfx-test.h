@@ -9,10 +9,13 @@ static void __fastcall CfFakeClr(u8*, void*) { g_cfFakeClr++; }
 static void TestCrashForensics() {
     static_assert(offsetof(Ts3nCounters, cfReady) == 0x4770 && offsetof(Ts3nCounters, cfCalls) == 0x4778 && offsetof(Ts3nCounters, cfBad) == 0x4780 &&
                       offsetof(Ts3nCounters, cfRingHit) == 0x4788 && offsetof(Ts3nCounters, cfHeapBad) == 0x478C &&
-                      offsetof(Ts3nCounters, cfDumps) == 0x4790 && sizeof(Ts3nCounters) == 4581 * 4,
+                      offsetof(Ts3nCounters, cfDumps) == 0x4790,
                   "counters v114 layout after v113 (docs/registry.md)");
+    static_assert(offsetof(Ts3nCounters, cdReady) == 0x4794 && offsetof(Ts3nCounters, cdBad) == 0x4798 &&
+                      offsetof(Ts3nCounters, ceRecs) == 0x47A8 && sizeof(Ts3nCounters) == 4587 * 4,
+                  "counters v115 layout after v114 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
-    assert(k.version == 114);
+    assert(k.version == 115);
     // off: nothing recorded
     const LONG s0 = g_cfSeq;
     CfRec(CF_COPY_NEW, (void*)0x1000, 64);
@@ -132,4 +135,111 @@ static void TestCrashForensics() {
     VirtualFree(pg, 0, MEM_RELEASE);
     g_cfOn = 0, g_cfEraseOrig = NULL, g_cfClrOrig = NULL, g_cfVtLo = g_cfVtHi = 0, g_cfDumpN = 0, g_cfBadLogs[0] = g_cfBadLogs[1] = 0, g_cfHeapLogs = 0;
     printf("crash forensics: ring wraparound, block lookup, heap check, erase/clear guards on dummies, trampoline, dump ok\n");
+}
+
+// docs/186 §8: our-events ring (off = nothing, wraparound, spans per tag) and the four draw guards on dummies: the model and
+// resource thunks (ecx), the effect stub (its two moved instructions, then the check) and the binding thunk (cdecl stack
+// arguments); a bad pointer is counted and logged, the good path is not, and the game's code (a fake) runs either way.
+static DWORD g_cdFakeEcx;
+static int g_cdFakeN;
+static const u8* g_cdTEntry;
+static u8* g_cdTOwner;
+static u8 __fastcall CdFakeGetter(void* t) { g_cdFakeEcx = (DWORD)(uintptr_t)t, g_cdFakeN++; return 7; }
+static DWORD __cdecl CdFakeBind(DWORD key, DWORD table, DWORD count) { g_cdFakeN++; return key ? 0 : count ? table : 0; }
+static __declspec(naked) void CdTestRet() { __asm ret }
+static __declspec(naked) void CdCallFx() {  // edi = g_cdTEntry, esi = g_cdTOwner, through the stub, back via CdTestRet
+    __asm {
+        push esi
+        push edi
+        mov edi, g_cdTEntry
+        mov esi, g_cdTOwner
+        call CdFxStub
+        pop edi
+        pop esi
+        ret
+    }
+}
+
+static void TestCrashForensicsDraw() {
+    Ts3nCounters& k = ts3native_counters;
+    // off: nothing recorded
+    const LONG s0 = g_ceSeq;
+    CeRec(CE_DECOMP, 0x1000, 64, 64);
+    assert(g_ceSeq == s0);
+    g_ceOn = 1;
+    // wraparound: 8192 + 10 events, the first 10 are gone
+    const LONG base = g_ceSeq;
+    for (DWORD i = 0; i < kCeRing + 10; i++) CeRec(CE_RC_HOLD, 0x20000000 + i * 16, i, 1);
+    assert(g_ceSeq == base + (LONG)kCeRing + 10 && k.ceRecs == g_ceSeq);
+    CeEnt e;
+    assert(!CeFind(0x20000000 + 5 * 16, &e));
+    assert(CeFind(0x20000000 + 10 * 16 + 15, &e) && e.tag == CE_RC_HOLD && e.x == 10 && e.tid == GetCurrentThreadId());
+    // spans: a decode covers its output, a destroyed object 0x400, other tags 16; draw-bad entries are never a match
+    CeRec(CE_DECOMP, 0x30000000, 0x5000, 0x6000);
+    assert(CeFind(0x30004FFF, &e) && e.tag == CE_DECOMP && !CeFind(0x30005000, &e));
+    CeRec(CE_DESTROY_OUT, 0x31000000);
+    assert(CeFind(0x310003FF, &e) && e.tag == CE_DESTROY_OUT && !CeFind(0x31000400, &e));
+    CeRec(CE_DRAW_BAD, 0x32000000, 1, 0);
+    assert(!CeFind(0x32000000, &e));
+    char d[220];
+    CeDescribe(0x31000010, d, sizeof(d));
+    assert(strstr(d, "destroy-out a 0x31000000 (+0x10)"));
+    CeDescribe(0x7FFF0000, d, sizeof(d));
+    assert(strstr(d, "not in our-events ring"));
+
+    // model / resource thunks: ecx 0x20 and 0 are bad (counted, a draw-bad ring entry), a real pointer passes silently;
+    // the getter (here a fake) gets the same ecx every time
+    typedef u8(__fastcall * GetterFn)(void*);
+    g_cdModelFn = g_cdResFn = (DWORD)(uintptr_t)CdFakeGetter;
+    static DWORD obj[8];
+    const LONG b0 = k.cdBad[0], b1 = k.cdBad[1];
+    assert(((GetterFn)(void*)CdModelThunk)(obj) == 7 && g_cdFakeEcx == (DWORD)(uintptr_t)obj && g_cdFakeN == 1 && k.cdBad[0] == b0);
+    assert(((GetterFn)(void*)CdModelThunk)((void*)0x20) == 7 && g_cdFakeEcx == 0x20 && g_cdFakeN == 2 && k.cdBad[0] == b0 + 1);
+    const CeEnt& last = g_ceRing[(DWORD)(g_ceSeq - 1) & (kCeRing - 1)];
+    assert(last.tag == CE_DRAW_BAD && last.a == 0x20 && last.x == 0);
+    assert(((GetterFn)(void*)CdResThunk)(NULL) == 7 && g_cdFakeEcx == 0 && k.cdBad[1] == b1 + 1);
+    assert(((GetterFn)(void*)CdResThunk)((void*)0xFFFFFFF0) == 7 && k.cdBad[1] == b1 + 2);
+    assert(((GetterFn)(void*)CdResThunk)(obj) == 7 && k.cdBad[1] == b1 + 2);
+
+    // effect stub: the moved instructions still store the instance into the list (+0x3130); instance 0 is bad
+    static u8 owner[0x3200];
+    static DWORD entry[20];
+    g_cdFxBack = (DWORD)(uintptr_t)CdTestRet;
+    g_cdTEntry = (const u8*)entry, g_cdTOwner = owner;
+    entry[1] = (DWORD)(uintptr_t)obj;
+    const LONG b2 = k.cdBad[2];
+    CdCallFx();
+    assert(*(const DWORD*)(owner + 0x3130) == (DWORD)(uintptr_t)obj && k.cdBad[2] == b2);
+    entry[1] = 0;
+    CdCallFx();
+    assert(*(const DWORD*)(owner + 0x3130) == 0 && k.cdBad[2] == b2 + 1);
+
+    // binding thunk (cdecl key, table, count): table 0xFFFFFFFF, a low table and a huge count are bad; a real table or an
+    // empty one passes; the lookup (a fake) answers as 0x68E8F0 would
+    typedef DWORD(__cdecl * BindFn)(DWORD, DWORD, DWORD);
+    const BindFn bind = (BindFn)(void*)CdBindThunk;
+    g_cdBindFn = (DWORD)(uintptr_t)CdFakeBind;
+    const LONG b3 = k.cdBad[3];
+    const int n0 = g_cdFakeN;
+    assert(bind(0, (DWORD)(uintptr_t)obj, 2) == (DWORD)(uintptr_t)obj && bind(5, 0, 0) == 0 && k.cdBad[3] == b3);
+    assert(bind(0, 0xFFFFFFFF, 3) == 0xFFFFFFFF && k.cdBad[3] == b3 + 1);
+    assert(bind(1, 0x40, 3) == 0 && k.cdBad[3] == b3 + 2);
+    assert(bind(1, (DWORD)(uintptr_t)obj, 0x200000) == 0 && k.cdBad[3] == b3 + 3 && g_cdFakeN == n0 + 5);
+
+    // the dump: a fake access violation whose ecx lies in a destroyed object of the ring (log only; the P5 dump counts)
+    CeRec(CE_DESTROY_OUT, (DWORD)(uintptr_t)obj);
+    EXCEPTION_RECORD r = {};
+    CONTEXT cx = {};
+    r.ExceptionCode = EXCEPTION_ACCESS_VIOLATION, r.NumberParameters = 2, r.ExceptionInformation[1] = 0x44;
+    cx.Ecx = (DWORD)(uintptr_t)(obj + 1), cx.Eip = 0x6C93D0;
+    EXCEPTION_POINTERS xp = {&r, &cx};
+    g_cfOn = 1;
+    const LONG dm0 = k.cfDumps;
+    CfOnFault(&xp);
+    assert(k.cfDumps == dm0 + 1);
+
+    g_cfOn = 0, g_ceOn = 0, g_cfDumpN = 0;
+    g_cdModelFn = 0x0068EEF0, g_cdResFn = 0x006C93D0, g_cdFxBack = 0x0071D56B, g_cdBindFn = 0x0068E8F0;
+    for (int i = 0; i < 4; i++) g_cdLogs[i] = 0;
+    printf("crash forensics draw: our-events ring, spans, model/resource/effect/binding guards on dummies, dump ok\n");
 }

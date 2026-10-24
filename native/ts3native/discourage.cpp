@@ -98,6 +98,20 @@ static DiscRec g_disc[kDiscCap];
 static int g_discHead, g_discCount;  // owner (sim) thread only
 static bool g_discDraining;
 
+// docs/186 §8: the object DestroyById(idLo, idHi) is about to destroy, for the our-events ring (sim thread; the lookup and
+// reference P5cPark takes, given back at once); 0 = not found
+static DWORD CeDestroyObj(DWORD idLo, DWORD idHi) {
+    void* svc = g_objSvc();
+    void* obj = NULL;
+    if (!svc || !g_findRef(svc, NULL, idLo, idHi, &obj) || !obj) return 0;
+    const DWORD p = (DWORD)(uintptr_t)obj;
+    g_objRelease(&obj, NULL);
+    return p;
+}
+// docs/186 §8: our-events ring entry for a queued record
+static void CeDiscQ(const DiscRec& r) {
+    CeRec(CE_FP_QUEUE, (DWORD)(uintptr_t)r.obj, r.idLo, r.usf ? 1 : r.fp2 ? 2 + r.fp2 : r.pf ? 5 : r.add ? 0x10 : 0);
+}
 static bool DiscWorldOk(void* world) { return world && *((const u8*)world + 0x974) != 0; }
 
 // the id is in the lock-key map (a parked object). The map is written on the sim thread only and never by a job (docs/89
@@ -195,6 +209,7 @@ static bool DiscApplyOne(DiscRec& r, void* world) {
     }
     _aligned_free(r.pts);
     r.pts = NULL;
+    CeRec(CE_FP_APPLY, (DWORD)(uintptr_t)r.obj, r.idLo, (applied ? 1 : 0) | (g_async.state == A_RUNNING ? 2 : 0));  // docs/186 §8
     return applied;
 }
 
@@ -337,6 +352,7 @@ static void DiscOnDestroy(DWORD idLo, DWORD idHi, bool canWait) {
     g_discCount = w;
     LockReleaseHook(lock, NULL);
     g_discDraining = false;
+    CeRec(CE_DISC_DESTROY, (DWORD)(uintptr_t)world, idLo, (DWORD)(n0 - w));  // docs/186 §8
 }
 
 // true = recorded (the caller answers 1)
@@ -367,7 +383,7 @@ static bool DiscDefer(bool add, void* obj, const u8* begin, int n, int high, int
         if (!r.pts) { InterlockedIncrement(&k.discOverflow); return false; }
         memcpy(r.pts, begin, (size_t)n * 16);
     }
-    g_discCount++;
+    g_discCount++, CeDiscQ(r);
     if (g_discDraining) InterlockedIncrement(&k.discNested);
     InterlockedIncrement(add ? &k.discDeferredAdd : &k.discDeferredRemove);
     Max(&k.discPendingMax, g_discCount);
@@ -440,7 +456,7 @@ static void __fastcall UsfHook(u8* world, void* edx, u8* obj, DWORD enable, DWOR
     r.t = GetTickCount();
     r.lock = g_rgLock;
     r.obj = obj;
-    g_discCount++;
+    g_discCount++, CeDiscQ(r);
     InterlockedIncrement(&k.usfDeferred);
     if (!(k.usfMode == 1 && running)) InterlockedIncrement(&k.usfOrderDefer);
     Max(&k.discPendingMax, g_discCount);
@@ -501,7 +517,7 @@ static void Fp2Hook(int kind, u8* world, u8* obj) {
     r.t = GetTickCount();
     r.lock = g_rgLock;
     r.obj = obj;
-    g_discCount++;
+    g_discCount++, CeDiscQ(r);
     InterlockedIncrement(&k.fp2Deferred[kind - 1]);
     Max(&k.discPendingMax, g_discCount);
 }
@@ -558,7 +574,7 @@ static int PfRemoveDefer(u8* world, u8* obj, DWORD flag) {
     r.t = GetTickCount();
     r.lock = g_rgLock;
     r.obj = obj;
-    g_discCount++;
+    g_discCount++, CeDiscQ(r);
     InterlockedIncrement(&k.pfDeferred);
     Max(&k.discPendingMax, g_discCount);
     return 1;

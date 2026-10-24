@@ -1513,6 +1513,8 @@ rpc.exports = {
           'pfPass', 'pfAddFlush', 'pfFullPass', 'pfApplyInJob');
       // v114 (docs/157 §11.7): [CrashForensics]; cfCalls_<i> / cfBad_<i>: 0 map erase 0x5EE1E0, 1 array clear 0x7B0A00
       if (c.readS32() >= 114) f.push('cfReady', 'cfRecs', ...n('cfCalls', 2), ...n('cfBad', 2), 'cfRingHit', 'cfHeapBad', 'cfDumps');
+      // v115 (docs/186 §8): [CrashForensics] DrawGuards / OurEvents; cdBad_<i>: 0 model 0x6F6B5B, 1 resource 0x6FA2DB, 2 effect 0x71D562, 3 binding 0x68FDA4
+      if (c.readS32() >= 115) f.push('cdReady', ...n('cdBad', 4), 'ceRecs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
