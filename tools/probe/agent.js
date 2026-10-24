@@ -1519,6 +1519,10 @@ rpc.exports = {
       if (c.readS32() >= 116) f.push('fxReady', 'fxRecs', 'fxRem', 'fxRemOffMain', 'fxStaleDraw', 'fxGatherGapMaxMs');
       // v117 (docs/186 §10): [CrashForensics] ObjResLog, the SceneModel model handle ring
       if (c.readS32() >= 117) f.push('mhReady', 'mhRecs', 'mhUnload', 'mhRelease', 'mhLodSet', 'mhFxQueued');
+      // v118 (docs/178 §7 T6, gvro.cpp): [GoalValidRO] at +0x47DC; gvFb_<r> 0 state, 1 QL busy, 2 lot/deferred, 3 shape, 4 tripwire,
+      // 5 job ended, 6 footprints found (the game's call)
+      if (c.readS32() >= 118) f.push('gvReady', 'gvMode', 'gvShadow', 'gvCalls', 'gvTaken', 'gvNoLot', 'gvUs', 'gvMaxUs', ...n('gvFb', 7),
+        'gvShadowRuns', 'gvShadowMismatch', 'gvShadowEmpty');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

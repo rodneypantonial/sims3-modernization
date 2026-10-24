@@ -17145,6 +17145,206 @@
     ]
   },
   {
+    "id": "ip-goalvalid-loop",
+    "bug": "IP sim freezes from the steering query in sim goal validation: GoalPoint_Validate 0x759B20 (radial goal points of the sim's sync plans) waits on +0x918 at key 0x75A64C behind a running async route job (376 ms in ip-locktaker-verify on arm, 199/189 ms in ip-goal-split-verify, 190 ms IP natural; docs/178 T6). Not covered by the lock-taker bundle.",
+    "fix": "[GoalValidRO] (docs/178 §7 T6, gvro.cpp): only goalvalidro flipped per firing (native_set); the lock-taker bundle (steerro, avoidro, gate0ro, deferfootprint, deferfootprint2, routetoobjro, placementro, a10foreign) on in both arms",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-24): never run. Firing = ip-locktaker-loop's (30 spawned Sims + household Go Here to the farthest community lot, two placement batches, 3 foreign ReplanFromPosition plans of the kept @route), the run where 0x75A64C waited 376 ms on the on arm. Setup marked: arm, row read, home leg.",
+    "expect": "no crash, no tripwire line, gvShadowMismatch 0 (shadow job); on arms: gvTaken rises (gvFb_6 = calls with footprints near the point, the game's call), key 0x75A64C near 0 in on windows (the wait may move to gate 10 0x760BFF or the plan's own +0x918 take: docs/152 conservation, read the cause diff); off arms: 0x75A64C waits as today",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "to": "far",
+          "options": [
+            "EnableWaterPlanning"
+          ],
+          "options2": [
+            "EnablePlanningAsBoat"
+          ]
+        },
+        "waitS": 5,
+        "note": "long route kept as @route"
+      },
+      {
+        "cmd": "route_replan",
+        "args": {
+          "result": true
+        },
+        "waitS": 1,
+        "note": "clear rows"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "steerro": 1,
+            "avoidro": 1,
+            "gate0ro": 1,
+            "deferfootprint": 1,
+            "deferfootprint2": 1,
+            "routetoobjro": 1,
+            "placementro": 1,
+            "a10foreign": 1,
+            "goalvalidro": "$on"
+          },
+          "waitS": 1,
+          "note": "arm: only goalvalidro flips"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: 30+ Go Here plans (async jobs)"
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 8
+          },
+          "waitS": 3,
+          "note": "fire: placement tests while jobs run"
+        },
+        {
+          "cmd": "remove_objects",
+          "setup": false,
+          "args": {},
+          "waitS": 2
+        },
+        {
+          "cmd": "route_replan",
+          "setup": false,
+          "args": {
+            "count": 3
+          },
+          "waitS": 12,
+          "note": "fire: 3 foreign ReplanFromPosition plans",
+          "waitUntil": {
+            "quiet": 2000
+          },
+          "minS": 2,
+          "maxS": 12
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 8
+          },
+          "waitS": 3,
+          "note": "fire: second batch (crowd still steering)"
+        },
+        {
+          "cmd": "remove_objects",
+          "setup": false,
+          "args": {},
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 5,
+          "maxS": 40
+        },
+        {
+          "cmd": "route_replan",
+          "setup": true,
+          "args": {
+            "result": true
+          },
+          "waitS": 1,
+          "note": "rows: plan, paths, ms, sig"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10,
+        "minFirings": 10
+      },
+      "maxMinutes": 60
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "steerro": 0,
+          "avoidro": 0,
+          "gate0ro": 0,
+          "deferfootprint": 0,
+          "deferfootprint2": 0,
+          "routetoobjro": 0,
+          "placementro": 0,
+          "a10foreign": 0,
+          "goalvalidro": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
     "id": "ip-locktaker-defer-loop",
     "bug": "IP/SV 1-2 s freezes from +0x918 lock takers on the sim thread while async route jobs run: steering 0x85FE10 (docs/175), avoidance 0x846D21, gate 0, UpdateSimFootprint 0x833593 / 0x8334CC, route-to-object 0x83156D, gate-12 F-G placement 0x631F40 (docs/174), foreign ReplanFromPosition sync plans (docs/176). One taker removed hands its wait to the next (docs/152 conservation).",
     "fix": "Static triage 2026-10-23 (docs/TESTING.md §6): only [Discourage] DeferFootprint + DeferFootprint2 flipped per firing (top suspect for the on-arm failing Replan loops after boat exits); SteerRO, AvoidRO, Gate0RO, RouteToObjRO, PlacementRO, ForeignKinds on in both arms. Base: combined lock-taker arm: native_set steerro, avoidro, gate0ro, deferfootprint, deferfootprint2, routetoobjro, placementro, a10foreign flipped together per firing (ini enables each piece); docs/175 + docs/174 + docs/176",

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.46"
+#define TS3NATIVE_VERSION "0.36.47"
 
 typedef unsigned char u8;
 
@@ -1833,8 +1833,21 @@ struct Ts3nCounters {
     LONG mhRelease;                   // +0x47D0, full releases 0x6DBB50 (the four call sites + unloads with a key)
     LONG mhLodSet;                    // +0x47D4, node updates that changed slot +8 (LOD swap-in or emptied)
     LONG mhFxQueued;                  // +0x47D8, Swarm stale-list draws (first per gather) with the drawable still queued for a drain
+    // v118 (0.36.47, docs/178 §7 T6, gvro.cpp): [GoalValidRO] GoalPoint_Validate's steering query 0x75A647 read-only (empty answers)
+    LONG gvReady;                     // +0x47DC, 1 = call site 0x75A647 retargeted
+    volatile LONG gvMode;             // +0x47E0, switch (--ab goalvalidro): 1 = while a job runs, an empty answer from the clone
+    volatile LONG gvShadow;           // +0x47E4, switch (--ab goalvalidroshadow): 1 = with no job, the game's call then the clone, compared
+    LONG gvCalls;                     // +0x47E8, sim calls with a switch on
+    LONG gvTaken;                     // +0x47EC, answered read-only during a job (no +0x918 wait at key 0x75A64C)
+    LONG gvNoLot;                     // +0x47F0, of those, no lot at the point (al 0)
+    LONG gvUs;                        // +0x47F4, their clone time (us)
+    LONG gvMaxUs;                     // +0x47F8, the longest
+    LONG gvFb[7];                     // +0x47FC, the game's call instead: state (owner, callback, gate frame, QL nested, mode, vec), QL busy, lot/deferred flush, shape, tripwire, job ended, footprints found
+    LONG gvShadowRuns;                // +0x4818, shadow compares (no job)
+    LONG gvShadowMismatch;            // +0x481C, of those, a different al or footprint count (must stay 0)
+    LONG gvShadowEmpty;               // +0x4820, of those, the game's answer was empty (al 0 or no footprints): Mode 1's share
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {117,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {118,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -3831,6 +3844,7 @@ static bool InstallPlanDetour(bool cache, bool worker, bool budget, bool gate) {
 #include "tailunlock.cpp"
 #include "rtoro.cpp"
 #include "fgro.cpp"  // docs/174: [PlacementRO] (after rtoro.cpp: S2's QL and SrQuery, AvMayRun, PatchCalls)
+#include "gvro.cpp"  // docs/178 §7 T6: [GoalValidRO] (after fgro.cpp: same S2 pieces)
 #include "loadprof.cpp"
 #include "planrepeat.cpp"
 #include "replandedupe.cpp"
@@ -3927,6 +3941,7 @@ static void Run(HMODULE self) {
         InstallTailUnlock(ini);  // docs/150 §11: after the steering frames (InstallRtSites)
         InstallRouteToObjRO(ini);  // docs/140 §12: after [SteerRO] (QL, W1-W6) and [SlotEnabledRO] (SH)
         InstallPlacementRO(ini);   // docs/174: S2's writer set, like [RouteToObjRO]
+        InstallGoalValidRO(ini);   // docs/178 §7 T6: S2's writer set, like [PlacementRO]
         InstallP10(ini);
         InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         InstallPlanDeadline();     // docs/164 §7: after the plan detour, the cost stubs and InstallAsync (SyncIc); before [RouteJobPhases]

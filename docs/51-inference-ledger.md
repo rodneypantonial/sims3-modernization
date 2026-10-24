@@ -4456,3 +4456,17 @@ Same columns as §3. Sources: Apex source and docs at HEAD 2026-10-23 (v2.15.3),
 | I-187-3 | 187 §3 #3 | An object destroy on the sim thread can run a scene node's destructor off main, where Apex's SceneNodeBudget dtor guard edits the pending list main drains without a lock | `[CrashForensics] OurEvents=1` + a thread check in a dtor probe | apex camera pan job | node dtor calls off main during a pan | off-main dtor with a recorded node = Apex/game race | inferred |
 | I-187-4 | 187 §2 | Render item of the draw-list dispatch `0x6EE5E0`: `+0` drawable node (slot `+0x18` draw), `+4` part index, `+8` model object (`+0x160` part array, 0x40 each), `+0x20` flags, `+0x24` transform record | capstone `0x6EE6C3`-`0x6EE8A1` reads | none | reads as listed; roles from use | - | verified reads, roles inferred |
 | I-187-5 | 187 §1 | 370 of the 386 addresses Apex names are cited in its own docs; the uncited ones are the compositor readback chain, 7 level light share byte sites and `0x6C7CB6` | rerun the generator against a newer Apex HEAD | none | same list | - | verified (script) |
+
+## 329. Additions 2026-10-24 (docs/178 §7, T6 `[GoalValidRO]`, static + built, not run)
+
+Same columns as §3. Sources: capstone on the Steam 1.67 exe copy (`0x759B20`, `0x75A59C..0x75A960`, `0x82EDB0..0x82F0A5`), `gvro.cpp`, `steerro.cpp` `SrQuery`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-178-18 | 178 §7.1 | `GoalPoint_Validate` calls `0x82EDB0` once, `E8` at `0x75A647`, mode = `ebx` = 0 (`0x75A59F`, every entry into the setup goes through `0x75A59C`), vector fresh and empty, option word = arg 1 | capstone branch scan of `0x759B20..0x75AF4C` | none | one call, no branch into `0x75A5A1..0x75A647` | - | verified |
+| I-178-19 | 178 §7.1 | `0x82EDB0` returns `al` 0 only when `World_LotLookup` finds no lot; otherwise `al` 1 and the vector holds the set's footprints (sorted, unique, `+1` each), empty when the set is empty | capstone `0x82EE44..0x82F0A5` | none | as stated | - | verified |
+| I-178-20 | 178 §7.2 | With an empty answer (no lot, or no footprint) the validator jumps to `0x75A939` and its later state equals the game's call's; only a non-empty vector enters the hit loop | capstone `0x75A64C..0x75A960` | `ip-goalvalid-loop` (shadow) | `gvShadowMismatch` 0 | 0 mismatches over the verify run | verified static, live pending |
+| I-178-21 | 178 §7.2 | S2's mode-0 point query (`SrQuery`, record `{opt, +0x24 = 1}`) collects the same footprint set as `0x631F10` from `0x82EDB0` (same model as `[ObstructedRO]`) | `[GoalValidRO] Shadow=1` compares `al` and the count | `ip-goalvalid-loop` | `gvShadowMismatch` 0, `gvShadowRuns` > 0 | any mismatch = stop | inferred (S2 / ObstructedRO shadow-verified for the same query) |
+| I-178-22 | 178 §7.4 | Enough goal validations on the sim find no footprint for T6 to cut the `0x75A64C` waits | `gvShadowEmpty / gvShadowRuns`, `gvTaken` vs `gvFb_6` | `ip-goalvalid-loop` | share well above half | < ~30%: T6 cannot cut much; drop or extend to the hit loop | inferred |
+| I-178-23 | 178 §7.4 | Removing the `0x75A64C` wait moves it to the same plan's next `+0x918` take (gate 10, `Route_PlanLocked`) rather than removing the freeze | `hitch-ab.ts --scenario` rtMaxKey split per arm | `ip-goalvalid-ab` | on arm: `0x75A64C` gone, `0x760BFF` / plan keys up | - | inferred |
+
