@@ -105,6 +105,120 @@
       "what": "docs/187 Apex compat map",
       "at": "2026-10-24T13:41:40.192Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae6d9b88eae98e9a5"
+    },
+    {
+      "id": "native-v118",
+      "kind": "native",
+      "version": 118,
+      "from": 18396,
+      "to": 18467,
+      "by": "worktree-agent-ae0454ab099a027e6",
+      "what": "docs/178 §7 T6 [GoalValidRO] (gv*): GoalPoint_Validate steering query 0x75A647 read-only, empty answers only",
+      "at": "2026-10-24T14:39:05.389Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0454ab099a027e6"
+    },
+    {
+      "id": "ledger-329",
+      "kind": "ledger",
+      "from": 329,
+      "to": 329,
+      "by": "worktree-agent-ae0454ab099a027e6",
+      "what": "docs/178 §7 T6 GoalValidRO",
+      "at": "2026-10-24T14:39:06.783Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0454ab099a027e6"
+    },
+    {
+      "id": "native-v119",
+      "kind": "native",
+      "version": 119,
+      "from": 18468,
+      "to": 18539,
+      "by": "worktree-agent-adec82d480e4cc7d3",
+      "what": "docs/178 §8 [IdleCheckRO] (ic*): IsOkToIdleAtCurrentLocation gate-12 GetIfPresent 0x7558D7 + 0x625140 0x755916 read-only",
+      "at": "2026-10-24T14:41:16.058Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adec82d480e4cc7d3"
+    },
+    {
+      "id": "ledger-330",
+      "kind": "ledger",
+      "from": 330,
+      "to": 330,
+      "by": "worktree-agent-adec82d480e4cc7d3",
+      "what": "docs/178 §8 gate-12 GetIfPresent 0x62FB74 IdleCheckRO",
+      "at": "2026-10-24T14:41:16.276Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adec82d480e4cc7d3"
+    },
+    {
+      "id": "native-v120",
+      "kind": "native",
+      "version": 120,
+      "from": 18540,
+      "to": 19259,
+      "by": "agent-a7c5e1e917a63be21",
+      "what": "v120 [MovedWaits] moved-wait log + next-taker keys (docs/178 §9, movedwait.cpp)",
+      "at": "2026-10-24T15:03:35.144Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a7c5e1e917a63be21"
+    },
+    {
+      "id": "ledger-331",
+      "kind": "ledger",
+      "from": 331,
+      "to": 331,
+      "by": "agent-a7c5e1e917a63be21",
+      "what": "docs/178 §9 moved-wait logging and next-taker ranking",
+      "at": "2026-10-24T15:03:35.364Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a7c5e1e917a63be21"
+    },
+    {
+      "id": "ledger-332",
+      "kind": "ledger",
+      "from": 332,
+      "to": 332,
+      "by": "agent-a6eb0a4a",
+      "what": "docs/94 §24.8 G1 BP M2 plan 5849 (recurring in-room pair, obst walk blind)",
+      "at": "2026-10-24T15:15:33.035Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a6eb0a4aa949b50f1"
+    },
+    {
+      "id": "ledger-333",
+      "kind": "ledger",
+      "from": 333,
+      "to": 333,
+      "by": "agent-adce7c0f922369b78",
+      "what": "P6 verify jobs: VerifyEvery=1 takes nothing",
+      "at": "2026-10-24T15:19:33.192Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adce7c0f922369b78"
+    },
+    {
+      "id": "native-v121",
+      "kind": "native",
+      "version": 121,
+      "from": 19260,
+      "to": 19323,
+      "by": "worktree-agent-a131b4dc80c22a225",
+      "what": "docs/94 §24.8.4 [RouteSnap] M2LotDump/M2Box (ld*): start-lot Q leaf dump, obst frame fix, fp+0x20 live vs clone",
+      "at": "2026-10-24T15:22:05.472Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a131b4dc80c22a225"
+    },
+    {
+      "id": "ledger-334",
+      "kind": "ledger",
+      "from": 334,
+      "to": 334,
+      "by": "worktree-agent-a131b4dc80c22a225",
+      "what": "docs/94 §24.8.4 M2LotDump build (obst frame fix, lock-key per entry)",
+      "at": "2026-10-24T15:22:05.689Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a131b4dc80c22a225"
+    },
+    {
+      "id": "ledger-335",
+      "kind": "ledger",
+      "from": 335,
+      "to": 335,
+      "by": "sims-3-modernization",
+      "what": "G1 dump nolot",
+      "at": "2026-10-24T21:23:53.316Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

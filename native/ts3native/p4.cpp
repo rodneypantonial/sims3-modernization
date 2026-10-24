@@ -1101,20 +1101,30 @@ static void P4PutKey(const P4Key& k) {
 // Lot table P+0x4C/+0x50 as P4DdWalk; lot graph g = node + 0x10, world -> lot rows g+0xA0 (translation row g+0xD0, as
 // 0x62ED40; 0x62ECD0 is the inverse at g+0xE0), Q vector g+0x74/+0x78, Q bounds +4..+0x10 lot-local (docs/98 §15.7).
 // Callers hold a __try.
+// g_p4LaWhy: why the last P4LotAt found no lot (0.36.51, docs/94 §24.10: g1dump found no lot for an in-room start): lots
+// walked, lots with a Q, the nearest lot by the lot-frame test (its signed inside distance, lot-frame point, Q bounds and
+// side +0x38), and how many lots hold the point when the Q bounds are read as world coordinates instead.
+struct P4LaWhy { int st, lots, withQ, worldHits; float bestD, lx, lz, qb[4], side; unsigned __int64 key; };
+static P4LaWhy g_p4LaWhy;
 static const u8* P4LotAt(const u8* world, float x, float z, unsigned __int64* key) {
+    P4LaWhy& w = g_p4LaWhy;
+    memset(&w, 0, sizeof(w));
+    w.bestD = -1e30f;
     const u8* P = world ? RpP(world + 0x95C) : NULL;
     const DWORD* bk = P ? (const DWORD*)(uintptr_t)RpD(P + 0x4C) : NULL;
     const DWORD nb = P ? RpD(P + 0x50) : 0;
-    if (!bk || nb > (1u << 20)) return NULL;
+    if (!bk || nb > (1u << 20)) { w.st = !P ? 1 : 2; return NULL; }  // 1 no lot table, 2 no buckets
     const DWORD sentinel = bk[nb];
     const u8* best = NULL;
     float bestD = -1.0f;
     int n = 0;
     for (DWORD i = 0; i < nb; i++)
         for (const u8* nd = (const u8*)(uintptr_t)bk[i]; nd && (DWORD)(uintptr_t)nd != sentinel && n < 4096; nd = RpP(nd + 0x190), n++) {
+            w.lots++;
             const u8* g = nd + 0x10;
             const u8* q = RpP(g + 0x74) && RpP(g + 0x78) > RpP(g + 0x74) ? RpP(RpP(g + 0x74)) : NULL;
             if (!q) continue;
+            w.withQ++;
             const float* m = (const float*)(g + 0xA0);
             const float lx = x * m[0] + z * m[8] + m[12], lz = x * m[2] + z * m[10] + m[14];
             const float* qb = (const float*)(q + 4);
@@ -1122,9 +1132,22 @@ static const u8* P4LotAt(const u8* world, float x, float z, unsigned __int64* ke
             if (qb[2] - lx < d) d = qb[2] - lx;
             if (lz - qb[1] < d) d = lz - qb[1];
             if (qb[3] - lz < d) d = qb[3] - lz;
+            if (x >= qb[0] && x <= qb[2] && z >= qb[1] && z <= qb[3]) w.worldHits++;
+            if (d > w.bestD) {
+                w.bestD = d, w.lx = lx, w.lz = lz, w.side = *(const float*)(q + 0x38);
+                memcpy(w.qb, qb, sizeof(w.qb));
+                w.key = (unsigned __int64)RpD(nd + 4) << 32 | RpD(nd);
+            }
             if (d >= 0 && d > bestD) bestD = d, best = g, *key = (unsigned __int64)RpD(nd + 4) << 32 | RpD(nd);
         }
+    w.st = best ? 0 : 3;  // 3 no lot holds the point
     return best;
+}
+static void P4LaLog(unsigned long seq, const char* side) {
+    const P4LaWhy& w = g_p4LaWhy;
+    Log("P4 lot lookup plan %lu %s: no lot (why %d): lots %d, with Q %d, nearest 0x%016llX inside %.3f, lot-frame point (%.3f, %.3f), "
+        "Q bounds [%.3f,%.3f,%.3f,%.3f] side %.3f; lots holding the point in world-frame bounds %d",
+        seq, side, w.st, w.lots, w.withQ, w.key, w.bestD, w.lx, w.lz, w.qb[0], w.qb[1], w.qb[2], w.qb[3], w.side, w.worldHits);
 }
 static void P4BoxToLot(const u8* g, const float* w, float* l) {  // the world box's 4 corners through g+0xA0, then their bounds
     const float* m = (const float*)(g + 0xA0);

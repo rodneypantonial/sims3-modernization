@@ -19,7 +19,7 @@ static float g_p4LdBox[4];         // x0, z0, x1, z1
 static volatile LONG g_p4LdLeft;   // [RouteSnap] M2LotDumpMax: dumps left
 static const int kLdEnts = 128, kLdQs = 8, kLdLog = 12;
 struct P4LdEnt { unsigned __int64 id; P4Fp pt; P4Key k; DWORD vt, f34, fl, w4, w8, fme, lv; float cell[4]; int q; };
-struct P4LdSide { int state, nQ, n, more; unsigned __int64 lot; float lb[4], qb[kLdQs][5]; int nq[kLdQs]; P4LdEnt e[kLdEnts]; };  // state 1 ok, 2 busy, 3 none, 4 no lot, -1 fault
+struct P4LdSide { int state, nQ, n, more; unsigned __int64 lot; float lb[4], qb[kLdQs][5]; int nq[kLdQs]; P4LdEnt e[kLdEnts]; P4LaWhy why; };  // state 1 ok, 2 busy, 3 none, 4 no lot (why), -1 fault
 static P4LdSide g_p4LdC, g_p4LdL;
 static const char* g_p4LdWhy;
 static float g_p4LdPt[2];          // the world (x, z) the lot was picked by
@@ -65,7 +65,7 @@ static void P4LdWalk(const u8* world, P4LdSide& s) {
     s.n = s.more = s.nQ = 0, s.lot = 0;
     __try {
         const u8* g = P4LotAt(world, g_p4LdPt[0], g_p4LdPt[1], &s.lot);
-        if (!g) { s.state = 4; return; }
+        if (!g) { s.state = 4, s.why = g_p4LaWhy; return; }
         P4BoxToLot(g, g_p4ObBox, s.lb);
         const u8* qv = RpP(g + 0x74);
         const u8* qe = RpP(g + 0x78);
@@ -180,6 +180,8 @@ static void P4LdLog(const P4Job& c) {
         c.seq, g_p4LdWhy, g_p4LdC.lot, g_p4LdPt[0], g_p4LdPt[1], g_p4LdC.lb[0], g_p4LdC.lb[1], g_p4LdC.lb[2], g_p4LdC.lb[3],
         P4LdSt(g_p4LdC.state), g_p4LdC.n, g_p4LdC.nQ, g_p4LdC.more || g_p4LdL.more ? " (capped)" : "", P4LdSt(g_p4LdL.state),
         g_p4LdL.n, g_p4LdND, only[0], only[1], bit[0], bit[1], bit[2], bit[3], bit[4]);
+    if (g_p4LdC.state == 4) g_p4LaWhy = g_p4LdC.why, P4LaLog(c.seq, "clone");
+    if (g_p4LdL.state == 4) g_p4LaWhy = g_p4LdL.why, P4LaLog(c.seq, "live");
     for (int i = 0; i < g_p4LdND && i < kLdLog; i++) {
         const P4LdDiff& d = g_p4LdD[i];
         const P4LdEnt& e = d.c >= 0 ? g_p4LdC.e[d.c] : g_p4LdL.e[d.l];
