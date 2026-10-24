@@ -28,7 +28,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { FEATURES as RF, setIni, setTuning } from './release-features.ts';
-import { checkLoop } from './harness/repro-loop.ts';
+import { checkLoop, isSetup } from './harness/repro-loop.ts';
 import { loadDb, sha256, tuningXmlOf } from './builds.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -40,7 +40,7 @@ export type Feature = Req & { what: string; on?: { ini?: Record<string, string>;
   paths: string[]; match?: string; repro?: { id: string; minutes?: number; noEnv?: boolean; save?: string; onEvents?: number; bundlePerArm?: number };
   needsRepro?: string; task?: string; rare: string[]; rareWhy?: string; replaces?: string[]; replacesWhy?: string };
 export type FeatureMap = { releases: Record<string, string>; shared: string[]; groups: Record<string, string[]>; features: Record<string, Feature> };
-type Step = { cmd: string; args?: any; waitS?: number; note?: string; optional?: boolean; waitUntil?: unknown; minS?: number; maxS?: number };
+type Step = { cmd: string; args?: any; waitS?: number; note?: string; setup?: boolean; optional?: boolean; waitUntil?: unknown; minS?: number; maxS?: number };
 type Repro = { id: string; save?: string; bug?: string; fix?: string; note?: string; steps?: Step[]; loop?: { steps: Step[]; arms: string[]; until: any; maxMinutes?: number }; cleanup?: Step[] };
 type Job = Record<string, any> & { id: string };
 
@@ -148,7 +148,8 @@ export function derive(r: Repro, mode: { kind: 'on'; target: string; events: num
   }
   const firings = mode.kind === 'on' ? mode.events : Math.ceil(2 * mode.perArm / 4) * 4;
   const capS = secs(fi.prefix) + firings * secs(body), expectS = estSecs(fi.prefix) + firings * estSecs(body);
-  const loop = { steps: body, arms: mode.kind === 'on' ? ['on'] : ['off', 'on', 'on', 'off'], until: mode.kind === 'on' ? { events: mode.events } : { perArm: mode.perArm },
+  // every loop step marked setup: true/false explicitly (repro-loop.ts self-check rule for repros.json, docs/168 §7)
+  const loop = { steps: body.map(s => ({ ...s, setup: isSetup(s) })), arms: mode.kind === 'on' ? ['on'] : ['off', 'on', 'on', 'off'], until: mode.kind === 'on' ? { events: mode.events } : { perArm: mode.perArm },
     maxMinutes: Math.ceil(capS * 1.5 / 60) };
   checkLoop(loop);
   const id = mode.kind === 'on' ? `rc-on-${mode.target}` : `rc-ab-${r.id}`;
@@ -329,7 +330,8 @@ function selfCheck() {
   assert.deepEqual(ab.loop!.steps[1].args, { c: '$on', b: false, z: true });
   assert.deepEqual(ab.loop!.arms, ['off', 'on', 'on', 'off']); assert.deepEqual(ab.loop!.until, { perArm: 10 });
   const ab2 = derive({ ...r, id: 'r2', steps: [...fire('off', 1), ...fire('on', 2)].map(s => s.cmd === 'patches' ? { ...s, args: { z: true } } : s) }, { kind: 'ab', bundle: new Set(['a', 'c']), perArm: 10 }, new Set(['a', 'c']), owners(map), map, () => {})!;
-  assert.deepEqual(ab2.loop!.steps[0], { cmd: 'patches', args: { c: '$on' }, waitS: 1, note: 'bundle arm' }, 'missing bundle switch added');
+  assert.deepEqual(ab2.loop!.steps[0], { cmd: 'patches', args: { c: '$on' }, waitS: 1, note: 'bundle arm', setup: true }, 'missing bundle switch added');
+  assert.ok(ab2.loop!.steps.every(s => typeof s.setup === 'boolean'), 'every loop step marked setup: true/false');
   // loop-format source
   const lf: Repro = { id: 'lf', steps: [{ cmd: 'set_speed', waitS: 2 }], loop: { steps: [{ cmd: 'patches', args: { c: '$on' }, waitS: 1, note: 'arm' }, { cmd: 'reflect_call', waitS: 44 }], arms: ['off', 'on', 'on', 'off'], until: { perArm: 10 } } };
   const lfOn = derive(lf, { kind: 'on', target: 'c', events: 4 }, new Set(['c']), owners(map), map, () => {})!;

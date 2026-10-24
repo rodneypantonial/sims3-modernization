@@ -76,7 +76,8 @@ function withLock<T>(lock: string, fn: () => T): T {
   for (;;) {
     try { const fd = openSync(lock, 'wx'); writeSync(fd, `${process.pid} ${new Date().toISOString()}\n`); closeSync(fd); break; }
     catch (e: any) {
-      if (e.code !== 'EEXIST') throw e;
+      // EPERM/EACCES/EBUSY: on Windows the lock another reserve just deleted is still delete-pending (or held by a scanner)
+      if (!['EEXIST', 'EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
       try { if (Date.now() - statSync(lock).mtimeMs > 120_000) { unlinkSync(lock); continue; } } catch { continue; } // stale lock from a killed run
       if (Date.now() - t0 > 20_000) throw new Error(`registry lock busy for 20 s: ${lock} (delete it if no reserve is running)`);
       sleep(25 + Math.random() * 50);
@@ -171,7 +172,7 @@ async function selfCheck() {
       { id: 'native-v111', kind: 'native', version: 111, from: 0x4648, to: 0x465F, by: 'other', what: 'other branch', at: '', worktree: 'w2' },
       { id: 'fixes-255', kind: 'fixes', from: 255, to: 259, by: 'other', what: 'other branch', at: '', worktree: 'w2' }]);
     const self = import.meta.filename;
-    const run = (a: string[]) => new Promise<number>(res => spawn(process.execPath, [self, ...a, '--root', d], { stdio: 'ignore' }).on('exit', c => res(c ?? 1)));
+    const run = (a: string[]) => new Promise<number>(res => spawn(process.execPath, [self, ...a, '--root', d], { stdio: ['ignore', 'ignore', 'inherit'] }).on('exit', c => res(c ?? 1)));
     const codes = await Promise.all([...Array(6)].flatMap((_, i) => [
       run(['reserve', 'native', '6', '--by', `n${i}`, '--what', `native ${i}`]), run(['reserve', 'fixes', '5', '--by', `f${i}`, '--what', `fixes ${i}`])]));
     ok(codes.every(c => c === 0), '12 concurrent reserves all exit 0');
