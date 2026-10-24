@@ -417,7 +417,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
     const iniOverride: Record<string, unknown> = {}, fixesOn: string[] = [];
     if (listArg) for (const id of ship) {
       const f = map.features[id], on = f.on ?? { ini: Object.fromEntries(Object.entries(RF[id]?.ini ?? {}).map(([k, [v]]) => [k, v])), tuning: RF[id]?.tuning };
-      for (const [k, v] of Object.entries(on.ini ?? {})) if (!repoShip.has(id)) iniOverride[k] = Number(v);
+      for (const [k, v] of Object.entries(on.ini ?? {})) if (!repoShip.has(id)) iniOverride[k] = /^-?\d+$/.test(v) ? Number(v) : v;  // RouteSnap.Lots=replay stays a string
       if ((on.tuning ?? []).length && !repoShip.has(id)) fixesOn.push(...(f.fixes ?? []));
     }
     const files = git('diff', '--name-only', rev, 'HEAD').split('\n').filter(Boolean);

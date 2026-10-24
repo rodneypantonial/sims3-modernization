@@ -1375,6 +1375,8 @@ Nothing else from docs/104 is a P5 prerequisite: not L3 (method integrity), L4, 
 
 ## 20. P6 release checklist (2026-10-18)
 
+> **Update 2026-10-24 (superseded in part):** the generic jobs below (matrices, travel, soak, crowd/sweep repros) now come from `node tools/release-check.ts <prev tag> --features routesnap --min-counters 110` (feature `routesnap` in `tools/release-features.ts` and `tools/harness/feature-repros.json`, real keys of 0.36.39 / counters v110: `RouteSnap.Mode=2`, `RouteSnap.Kinds=8`, `RouteAsync.Kinds=4`, `Lots=replay` and the P5b/P5c/docs/182 switches). `snap-release.json` keeps only jobs 14-20 of §20.2 (door lock, houseboat, the 3 mod jobs, the 2 G5 A/Bs) with those keys. Remaining game runs and times: docs/116 §L.
+
 Draft queue `tools/harness/queues/snap-release.json` for gate G6 (§5), modelled on `queues/async-release.json`. **DRAFT, not run**: every job note says so. Nothing in it can run before P5 (`Mode=2`, §19) and the P6 widening are built. `node tools/harness/queue.ts tools/harness/queues/snap-release.json --dry-run` parses all 20 jobs; it flags `game-copy/ts3native.asi.snapp5` as missing on every job (the P5/P6 build, not built yet; copy the build there under that name).
 
 ### 20.1 Settings shared by every job
