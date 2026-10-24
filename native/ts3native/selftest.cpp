@@ -647,7 +647,7 @@ static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
 }
 static void TestH2Threaded() {
     static_assert(offsetof(Ts3nCounters, h2Released) == 0x364C && offsetof(Ts3nCounters, h2PassLockN) == 0x3650 &&
-                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 4815 * 4, "v85 layout after v84 (docs/registry.md)");
+                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 4831 * 4, "v85 layout after v84 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     QueryPerformanceFrequency(&g_qpf);
@@ -1259,7 +1259,7 @@ static void TestFallback() {
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {
         static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
-                          sizeof(Ts3nCounters) == 4815 * 4, "counters v84 layout after v83 (docs/registry.md)");
+                          sizeof(Ts3nCounters) == 4831 * 4, "counters v84 layout after v83 (docs/registry.md)");
         const PlanLockedFn planSave = g_planOrig;
         const LONG readySave = k.budgetReady;
         g_planOrig = FbSlowSearch;
@@ -3682,7 +3682,7 @@ static void TestRouteSites() {
     reset();
     // gate site 16 (index 15, IC_World_FindPlacesOnShoreline, crash K) counts in v108, not in the v25 arrays
     static_assert(offsetof(Ts3nCounters, rgUnlocked3) == 0x45C4 && offsetof(Ts3nCounters, rgJob3) == 0x45C8 &&
-                  sizeof(Ts3nCounters) == 4815 * 4, "counters v108 layout after v107 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4831 * 4, "counters v108 layout after v107 (docs/registry.md)");
     assert(kRgSites[15].addr == 0x0078C440 && kRgSites[15].len == 6);
     k.rgUnlocked3 = k.rgJob3 = 0;
     RgEnter(15, &stack[20]);
@@ -4499,7 +4499,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 4815 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 4831 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4734,7 +4734,7 @@ static DWORD WINAPI F2JobEnd(void*) {  // the running job ends a little later (a
 static void TestFootprintDefer2() {
     static_assert(offsetof(Ts3nCounters, fp2Mode) == 0x3FB4 && offsetof(Ts3nCounters, fp2Deferred) == 0x3FBC &&
                   offsetof(Ts3nCounters, fp2Forced) == 0x3FDC && offsetof(Ts3nCounters, fp2ApplyInJob) == 0x3FE8 &&
-                  sizeof(Ts3nCounters) == 4815 * 4, "counters v94 layout after v92 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4831 * 4, "counters v94 layout after v92 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -4962,7 +4962,7 @@ static unsigned __int64 __cdecl FakePfKey(int kind, int type, DWORD idLo, DWORD 
 
 static void TestPrivateFpDefer() {
     static_assert(offsetof(Ts3nCounters, pfReady) == 0x473C && offsetof(Ts3nCounters, pfMode) == 0x4740 &&
-                  offsetof(Ts3nCounters, pfApplyInJob) == 0x476C && sizeof(Ts3nCounters) == 4815 * 4,
+                  offsetof(Ts3nCounters, pfApplyInJob) == 0x476C && sizeof(Ts3nCounters) == 4831 * 4,
                   "counters v113 layout after v112 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
@@ -5183,7 +5183,7 @@ static u8 __fastcall PdFakePlan(void* world, void*, int*, int*, int*, DWORD, DWO
 static void TestPlanDrain() {
     static_assert(offsetof(Ts3nCounters, sdReady) == 0x4588 && offsetof(Ts3nCounters, sdMode) == 0x458C &&
                   offsetof(Ts3nCounters, sdSkip) == 0x45A8 && offsetof(Ts3nCounters, sdFail) == 0x45BC &&
-                  sizeof(Ts3nCounters) == 4815 * 4, "counters v107 layout after v106 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4831 * 4, "counters v107 layout after v106 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -5406,7 +5406,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 4815 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4831 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -7296,7 +7296,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 4815 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 4831 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -10871,6 +10871,164 @@ static void TestP4DoorDump() {
     printf("P4 door dump: stale clone +0x8F named, ids, unused ask, portals, mirror, cap, box mode, fault state\n");
 }
 
+// 0.36.50 (docs/94 §24.8.4, I-94-521): one lot at world (1200, 1700) whose footprint polygons are lot-local, as the plan 5849
+// route near world (1250.2, 1731.8). (a) "obst": the world box misses the points (the old check listed nothing), the lot box
+// lists the footprint as 'l', walked 2, nearest first, live lock-key set vs clone NULL. (b) M2LotDump: the start lot's Q leaf
+// entry in cell [30,62]^2 on both sides, one diff with bit 1 (NULL vs set); a clone copy standing for an older live set with
+// the same ids is bit 2 only; a clone leaf without the entry is "only live"; box mode dumps a matched plan, outside it not
+static void TestP4LotDump() {
+    static_assert(offsetof(Ts3nCounters, ldDumps) == 0x4B3C && offsetof(Ts3nCounters, ldObL) == 0x4B60 &&
+                      offsetof(Ts3nCounters, ldSpare) == 0x4B64 && sizeof(Ts3nCounters) == 4831 * 4,
+                  "counters v121 layout after v120 (docs/registry.md)");
+    assert(ts3native_counters.version == 121);
+    struct Side {
+        u8 world[0xA00], P[0x100], M[0x20], Q[0x60], root[0x20], mid[0x20], leaf[0x20], fme[2][0x20], fp[2][0x50], cache[2][0x24];
+        u8 poly[2][16], mnode[2][0x14];
+        __declspec(align(16)) u8 node[0x200];
+        DWORD bk[2], mbk[1], qv[1], arr[3];
+        float pts[2][8];
+    };
+    static Side sd[2];  // 0 live, 1 clone
+    static DWORD vt[0x80 / 4];
+    static u8 set[2][0x30], ids[16], hdr[16 + 0x30];
+    vt[0] = (DWORD)(uintptr_t)RfLevels1;
+    RpCls cls[1] = {{(DWORD)(uintptr_t)vt, 0x44, 1, 0}};
+    const RpCls* savedCls = g_rpCls;
+    const int savedN = g_rpNCls;
+    g_rpCls = cls, g_rpNCls = 1;
+    const unsigned __int64 lot = 0x6C1100342B1C14A0ull;
+    memset(sd, 0, sizeof(sd));
+    *(DWORD*)ids = 0x111, *(DWORD*)(ids + 8) = 0x222;
+    for (int s = 0; s < 2; s++) {  // live set, and an older live set with the same ids (the U1 case: replaced after the cut)
+        *(u8**)(set[s] + 8) = ids, *(u8**)(set[s] + 0xC) = ids + 16;
+    }
+    for (int w = 0; w < 2; w++) {
+        Side& x = sd[w];
+        *(u8**)(x.world + 0x95C) = x.P;
+        *(u8**)(x.P + 0x24) = x.M, *(DWORD**)(x.P + 0x4C) = x.bk, *(DWORD*)(x.P + 0x50) = 1;
+        x.bk[0] = (DWORD)(uintptr_t)x.node, x.bk[1] = 0;
+        *(DWORD*)x.node = (DWORD)(lot & 0xFFFFFFFF), *(DWORD*)(x.node + 4) = (DWORD)(lot >> 32);
+        u8* g = x.node + 0x10;
+        float* m = (float*)(g + 0xA0);
+        m[0] = m[5] = m[10] = m[15] = 1.0f, m[12] = -1200.0f, m[14] = -1700.0f;  // world -> lot
+        x.qv[0] = (DWORD)(uintptr_t)x.Q;
+        *(DWORD**)(g + 0x74) = x.qv, *(DWORD**)(g + 0x78) = x.qv + 1;
+        float* qb = (float*)(x.Q + 4);
+        qb[0] = qb[1] = -2.0f, qb[2] = qb[3] = 66.0f;
+        *(float*)(x.Q + 0x38) = 128.0f;
+        *(u8**)(x.Q + 0x24) = x.root;
+        x.root[4] = 1, *(u8**)(x.root + 0xC) = x.mid;      // child 0: [-2, 62]^2
+        x.mid[4] = 1, *(u8**)(x.mid + 0xC + 12) = x.leaf;  // its child 3 (dx 1, dz 1): [30, 62]^2
+        x.arr[0] = (DWORD)(uintptr_t)x.fme[0], x.arr[1] = 0x00FF00, x.arr[2] = 0x3;
+        *(DWORD*)(x.leaf + 8) = (DWORD)(uintptr_t)x.arr | 1, *(DWORD*)(x.leaf + 0xC) = 1;
+        *(u8**)(x.M + 4) = (u8*)x.mbk, *(DWORD*)(x.M + 8) = 1;
+        x.mbk[0] = (DWORD)(uintptr_t)x.mnode[0];
+        *(u8**)(x.mnode[0] + 0x10) = x.mnode[1];
+        static const float kPts[2][8] = {{50.5f, 32.0f, 51.0f, 32.0f, 51.0f, 32.5f, 50.5f, 32.5f},   // near the route, lot frame
+                                         {10.0f, 10.0f, 11.0f, 10.0f, 11.0f, 11.0f, 10.0f, 11.0f}};  // far: walked, not listed
+        for (int f = 0; f < 2; f++) {
+            u8* fp = x.fp[f];
+            *(DWORD*)fp = (DWORD)(uintptr_t)vt;
+            *(DWORD*)(fp + 0x14) = f ? 0x6911605 : 0x1401605, *(DWORD*)(fp + 0x18) = 0x6C110034;
+            *(DWORD*)(fp + 0x34) = 3;
+            *(u8**)(fp + 0x38) = x.cache[f];
+            memcpy(x.pts[f], kPts[f], sizeof(kPts[f]));
+            *(u8**)x.poly[f] = (u8*)x.pts[f], *(u8**)(x.poly[f] + 4) = (u8*)(x.pts[f] + 8);
+            *(u8**)x.cache[f] = x.poly[f], *(u8**)(x.cache[f] + 4) = x.poly[f] + 16, x.cache[f][0x20] = 1;
+            *(u8**)(x.fme[f] + 8) = fp, *(DWORD*)(x.fme[f] + 0x10) = 0x10001;
+            *(DWORD*)x.mnode[f] = *(DWORD*)(fp + 0x14), *(DWORD*)(x.mnode[f] + 4) = 0x6C110034;
+            *(u8**)(x.mnode[f] + 8) = x.fme[f];
+        }
+    }
+    *(u8**)(sd[0].fp[0] + 0x20) = set[0];  // live: a lock-key set; clone: NULL (U1: the copy kept NULL)
+    const u8* const* slot0 = g_spWorldSlot;
+    const LockAcquireFn acq0 = g_spAcq;
+    const SpRelFn rel0 = g_spRel;
+    static const u8* liveSlot;
+    liveSlot = sd[0].world;
+    g_spWorldSlot = &liveSlot, g_spAcq = TDdAcq, g_spRel = (SpRelFn)TDdRel;
+    static P4Job job;
+    memset(&job, 0, sizeof(job));
+    static float st[16], gl[16];
+    st[0] = 1250.48047f, st[1] = 69.6178f, st[2] = 1731.79663f, gl[0] = 1250.58398f, gl[1] = 69.6178f, gl[2] = 1733.54614f;
+    job.starts[0] = (DWORD)(uintptr_t)st, job.starts[1] = (DWORD)(uintptr_t)(st + 16);
+    job.goals[0] = (DWORD)(uintptr_t)gl, job.goals[1] = (DWORD)(uintptr_t)(gl + 16);
+    job.seq = 5849;
+    g_p4Live.valid = g_p4Copy.valid = true;
+    g_p4Live.nPaths = g_p4Copy.nPaths = 0, g_p4Live.out2 = 0;
+    g_p4Live.nNodes = g_p4Copy.nNodes = 2;
+    g_p4Live.n[0].x = 1250.21f, g_p4Live.n[0].z = 1731.83f, g_p4Live.n[1].x = 1250.58f, g_p4Live.n[1].z = 1733.55f;
+    g_p4Copy.n[0] = g_p4Live.n[0], g_p4Copy.n[1] = g_p4Live.n[1];
+    // (a) the obstacle sets
+    Ts3nCounters& k = ts3native_counters;
+    const LONG obL0 = k.ldObL;
+    P4ObCapture(job, sd[1].world);
+    assert(g_p4ObLive == 1 && g_p4ObC.walked == 2 && g_p4ObL.walked == 2 && g_p4ObC.haveL && g_p4ObC.lot == lot);
+    assert(g_p4ObC.n == 1 && g_p4ObL.n == 1 && g_p4ObC.o[0].fr == 'l' && g_p4ObC.o[0].id == 0x6C11003401401605ull);
+    assert(!P4BoxHit(g_p4ObC.o[0].b, g_p4ObBox));  // what the 0.35.4 check compared: no hit, the block stayed empty
+    assert(g_p4ObC.nNear == 2 && g_p4ObC.nearO[0].id == 0x6C11003401401605ull && g_p4ObC.nearD[0] < g_p4ObC.nearD[1]);
+    assert(!g_p4ObC.o[0].k.set && g_p4ObL.o[0].k.set == (DWORD)(uintptr_t)set[0] && g_p4ObL.o[0].k.nA == 2 && g_p4ObL.o[0].k.nB == 0);
+    assert(k.ldObL == obL0 + 2);
+    if (!g_p4Buf) g_p4Buf = (char*)VirtualAlloc(NULL, kP4BufCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    // (b) the lot dump on the same M2
+    g_p4LdOn = true, g_p4LdBoxOn = false, g_p4LdLeft = 8;
+    const LONG d0 = k.ldDumps, kd0 = k.ldKeyDiff, ko0 = k.ldKeyOrigin;
+    P4LdCapture(job, sd[1].world, 2);
+    assert(g_p4LdRec && !strcmp(g_p4LdWhy, "m2") && g_p4LdC.state == 1 && g_p4LdL.state == 1 && g_p4LdC.lot == lot);
+    assert(g_p4LdC.n == 1 && g_p4LdL.n == 1 && g_p4LdC.nQ == 1 && g_p4LdC.e[0].cell[0] == 30.0f && g_p4LdC.e[0].cell[3] == 62.0f);
+    assert(g_p4LdND == 1 && g_p4LdD[0].bits == 1 && k.ldDumps == d0 + 1 && k.ldKeyDiff == kd0 + 1 && k.ldKeyOrigin == ko0);
+    P4Record(job, NULL, 0);
+    g_p4Buf[g_p4Len] = 0;
+    assert(!g_p4LdRec && !g_p4ObOn);
+    assert(strstr(g_p4Buf, ",\"obst\":{\"box\":[") && strstr(g_p4Buf, ",\"l\",null]") == NULL);  // the child class alone prints null
+    assert(strstr(g_p4Buf, "\"clone\":[[\"0x6C11003401401605\",") && strstr(g_p4Buf, ",\"l\",[\"0x00000000\",\"0x00000000\",0,0,"));
+    assert(strstr(g_p4Buf, "\"walkC\":{\"walked\":2,\"lot\":\"0x6C1100342B1C14A0\",\"lbox\":["));
+    assert(strstr(g_p4Buf, ",\"lotdump\":{\"why\":\"m2\",\"pt\":[") && strstr(g_p4Buf, "\"diffs\":[[1,0,0]]}"));
+    const char* ld = strstr(g_p4Buf, "\"lotdump\"");
+    assert(ld && strstr(ld, "\"ents\":[[0,\"0x") && strstr(ld, "[30,30,62,62]"));
+    printf("P4 lot dump record: %.220s...\n", ld);
+    // the clone holds our copy of an older live set with the same ids: key origin only (bit 2)
+    *(u8**)hdr = set[1], *(DWORD*)(hdr + 4) = kP4KeyMagic;
+    memcpy(hdr + 16, set[1], 0x30);
+    *(u8**)(sd[1].fp[0] + 0x20) = hdr + 16;
+    P4LdCapture(job, sd[1].world, 2);
+    assert(g_p4LdND == 1 && g_p4LdD[0].bits == 2 && g_p4LdC.e[0].k.origin == (DWORD)(uintptr_t)set[1] && k.ldKeyOrigin == ko0 + 1);
+    *(u8**)(sd[1].fp[0] + 0x20) = set[0] + 0;  // not a copy: origin = the set itself, equal to live
+    P4LdCapture(job, sd[1].world, 2);
+    assert(g_p4LdND == 0);
+    // a clone leaf without the entry: "only live"
+    *(DWORD*)(sd[1].leaf + 8) = 1, *(DWORD*)(sd[1].leaf + 0xC) = 0;
+    P4LdCapture(job, sd[1].world, 2);
+    assert(g_p4LdC.n == 0 && g_p4LdL.n == 1 && g_p4LdND == 1 && g_p4LdD[0].c == -1 && g_p4LdD[0].l == 0);
+    // box mode: a matched compare whose start is in the box is dumped, one outside is not; off = never; capped
+    g_p4LdRec = false, g_p4LdBoxOn = true;
+    g_p4LdBox[0] = 1250.0f, g_p4LdBox[1] = 1731.3f, g_p4LdBox[2] = 1251.0f, g_p4LdBox[3] = 1734.0f;
+    P4LdCapture(job, sd[1].world, 0);
+    assert(g_p4LdRec && !strcmp(g_p4LdWhy, "box"));
+    g_p4LdRec = false;
+    g_p4LdBox[0] = 1260.0f, g_p4LdBox[2] = 1270.0f;
+    P4LdCapture(job, sd[1].world, 0);
+    assert(!g_p4LdRec);
+    g_p4LdLeft = 0;
+    P4LdCapture(job, sd[1].world, 2);
+    assert(!g_p4LdRec);
+    g_p4LdLeft = 8, g_p4LdOn = false;
+    P4LdCapture(job, sd[1].world, 2);
+    assert(!g_p4LdRec);
+    // a fault in the walk (a broken lot table) is a "fault" state, never a crash
+    g_p4LdOn = true;
+    *(DWORD*)(sd[1].P + 0x4C) = 0x10;
+    P4LdCapture(job, sd[1].world, 2);
+    assert(g_p4LdRec && g_p4LdC.state == -1);
+    g_p4LdRec = false, g_p4LdOn = false, g_p4LdBoxOn = false;
+    g_p4Live.valid = g_p4Copy.valid = false;
+    g_p4Live.nNodes = g_p4Copy.nNodes = 0;
+    g_spWorldSlot = slot0, g_spAcq = acq0, g_spRel = rel0;
+    g_rpCls = savedCls, g_rpNCls = savedN;
+    printf("P4 lot dump + obst frame: lot-local footprint listed ('l', the world box misses it), lock key NULL vs set, key origin, "
+           "only live, box mode, cap, fault state\n");
+}
+
 // 0.35.21 (docs/94 §22.24, I-94-484): on PcSetup's world (provider registered, every cut audits every lot)
 // (a) the clone-run stop sites: ApplyLotUpdate names its lot and keeps the clone (P4LazyKeep), another world-level writer
 //     stops as before (rebuild); W6b names the clone footprint's lot (no all-lot rebase); W3 names its lot argument
@@ -11562,10 +11720,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 4815 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4831 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 4815 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 4831 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -11575,7 +11733,7 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, p4Borrow) == 0x313C && offsetof(Ts3nCounters, p4BorrowMiss) == 0x3140 &&
                   offsetof(Ts3nCounters, p4BorrowDirty) == 0x3144, "counters v71 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpKidsKept) == 0x3148, "counters v72 layout (docs/registry.md)");
-    assert(k.version == 120);
+    assert(k.version == 121);
     PlanLockedFn planSave = g_planOrig;
     CacheEntry* tab = g_tab;
     const LONG workerMode = k.workerMode, budgetMode = k.budgetMode;
@@ -11850,9 +12008,9 @@ static void TestP6(int* list, int* s, int* g, u8* opts, DWORD& seq) {
                   offsetof(Ts3nCounters, p6BorrowMiss) == 0x4688 && offsetof(Ts3nCounters, p6ReAcqUs) == 0x46AC &&
                   offsetof(Ts3nCounters, p6jN) == 0x46B0 && offsetof(Ts3nCounters, p6jOut) == 0x4728 &&
                   offsetof(Ts3nCounters, p6jLines) == 0x4738 &&
-                  sizeof(Ts3nCounters) == 4815 * 4, "counters v112 layout after v111 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4831 * 4, "counters v112 layout after v111 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
-    assert(k.version == 120);
+    assert(k.version == 121);
     // (f1) TakeKinds 8 (default): a Route.Plan START is not armed; 9: it is, and its answer is the clone's
     {
         k.p6Plan = 0;
@@ -12339,7 +12497,7 @@ static void TestInsFreeInPlace() {
 static void TestRecsUnlocked() {
     Ts3nCounters& k = ts3native_counters;
     static_assert(offsetof(Ts3nCounters, ulMode) == 0x4548 && offsetof(Ts3nCounters, ulFaults) == 0x4564 &&
-                  sizeof(Ts3nCounters) == 4815 * 4, "counters v105 layout after v104 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 4831 * 4, "counters v105 layout after v104 (docs/registry.md)");
     static DWORD simTid;
     const DWORD* savedSim = g_rtSimTidSlot;
     simTid = GetCurrentThreadId();
@@ -12585,7 +12743,7 @@ static void TestRemPatch() {
 // TestRemPatch's level-box / child stand-ins
 static void TestP5Covers() {
     static_assert(offsetof(Ts3nCounters, rpLockKeyForce) == 0x4568 && offsetof(Ts3nCounters, p5bWdEscalate) == 0x4578 &&
-                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4584 && sizeof(Ts3nCounters) == 4815 * 4,
+                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4584 && sizeof(Ts3nCounters) == 4831 * 4,
                   "counters v106 layout after v105 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     // the fake replay worlds above (TestSnapReplay .. TestInsFreeInPlace) ran with InsCheck 1: their inserts' differences
@@ -12812,6 +12970,7 @@ int main() {
     TestP4DeferStop();
     TestP4Obst();
     TestP4DoorDump();
+    TestP4LotDump();
     TestP5();
     TestP5b();
     TestP5PreLock();

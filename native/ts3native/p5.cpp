@@ -348,6 +348,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
                 cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals), c.stale);
             else if (why < 0) why = P4_AB_CAPTURE;
             if (have && (cls == 2 || cls == 3) && g_p4ObsOn) P4ObCapture(c, cl.world);  // I-94-381: name an in-room M2 live
+            if (have && cls < 4) P4LdCapture(c, cl.world, cls);  // docs/94 §24.8.4, [RouteSnap] M2LotDump (off by default)
             InterlockedIncrement(&k.m2Verify);
             InterlockedIncrement(&k.m2VerM[cls]);
             if (cls == 2 || cls == 3) {

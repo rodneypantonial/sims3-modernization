@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.49"
+#define TS3NATIVE_VERSION "0.36.50"
 
 typedef unsigned char u8;
 
@@ -1885,8 +1885,21 @@ struct Ts3nCounters {
     LONG ntFb[10];                    // +0x4AC4, of ntN, behind a foreign job (else own or A10 kind)
     LONG ntGv[10];                    // +0x4AEC, of ntN, with gvMode on (T6 switch)
     LONG ntIk[10];                    // +0x4B14, of ntN, with ikMode on (IdleCheckRO switch)
+    // v121 (0.36.50, docs/94 §24.8.4, p4lotdump.h): [RouteSnap] M2LotDump / M2Box (off by default, log-only) and the obstacle
+    // set's frame fix (I-94-521: footprints listed through the world box or the start lot's box)
+    LONG ldDumps;                     // +0x4B3C, lot dumps written (M2/M3 or box)
+    LONG ldBox;                       // +0x4B40, of those, M2Box hits (matched or not)
+    LONG ldBusy;                      // +0x4B44, live side not read: the one +0x918 try failed
+    LONG ldNoLot;                     // +0x4B48, a side found no lot holding the start point
+    LONG ldEnts;                      // +0x4B4C, leaf entries dumped (both sides)
+    LONG ldDiff;                      // +0x4B50, entries that differ (unpaired or any bit)
+    LONG ldKeyDiff;                   // +0x4B54, of those, lock-key set fp+0x20 differs (NULL vs set, counts, ids)
+    LONG ldKeyOrigin;                 // +0x4B58, of those, the clone's set copy stands for another live set (docs/156 U1)
+    LONG ldObW;                       // +0x4B5C, "obst" footprints listed through the world box (every capture, ShadowObst)
+    LONG ldObL;                       // +0x4B60, "obst" footprints listed only through the lot-frame box
+    LONG ldSpare[6];                  // +0x4B64, reserved with native-v121 (16 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {120,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {121,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

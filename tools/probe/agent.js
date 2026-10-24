@@ -1532,6 +1532,9 @@ rpc.exports = {
           ...n('mwMovedMaxUs', 9), ...n('mwDelayUs', 9), ...n('mwAvoidUs', 9), ...n('mwMaxKey', 9), ...n('mwKey', 12),
           ...n('mwKeyN', 12), ...n('mwKeyUs', 12), 'mwKeyOther', ...n('ntKey', 10), ...n('ntN', 10), ...n('ntUs', 10),
           ...n('ntMaxUs', 10), ...n('ntFb', 10), ...n('ntGv', 10), ...n('ntIk', 10));
+      // v121 (docs/94 §24.8.4, p4lotdump.h): [RouteSnap] M2LotDump / M2Box and the "obst" frame fix (ldObW / ldObL)
+      if (c.readS32() >= 121) f.push('ldDumps', 'ldBox', 'ldBusy', 'ldNoLot', 'ldEnts', 'ldDiff', 'ldKeyDiff', 'ldKeyOrigin', 'ldObW',
+          'ldObL', ...n('ldSpare', 6));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

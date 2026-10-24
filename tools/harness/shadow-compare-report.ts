@@ -32,6 +32,10 @@
 //       began: > 0 = the live set may be newer than what the live plan saw), "us": n, "cloneMore" / "liveMore": entries past
 //       48 (-1 no map, -2 fault), "clone": [Ob], "live": [Ob] }
 //     Ob = ["0xID", "0xVT", f34, fmeFlags, levels, invalidLevelMask, "0xHASH", x0, z0, x1, z1]   hash of every valid level's points
+//     0.36.50 (docs/94 §24.8.4): Ob + [frame "w" | "l" (world box or the start lot's box), key ["0xSET", "0xORIGIN", nA, nB,
+//       "0xKEYHASH"] | null (fp+0x20; ORIGIN = the live set a clone copy stands for)], and "walkC" / "walkL" {walked, lot,
+//       lbox, near}. "lotdump" (M2LotDump=1): the start lot's Q leaf entries near the route, clone and live, with "diffs"
+//       [[bits, cloneIndex, liveIndex]] (bits 1 lock keys, 2 key origin, 4 masks, 8 points, 16 +0x34; 0 = one side only)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -42,16 +46,38 @@ type Answer = { mType: number; status: number; startIdx: number; goalIdx: number
 export type Rec = {
   v: number; plan: number; ic: string; world: string; search: 'G' | 'R'; epoch?: number; ver?: number;
   start?: number[] | null; goal?: number[] | null; tie?: number[]; refused?: string | null; sub?: string; stale?: boolean; nr?: number; m2?: number;
-  gameUs: number; jobUs: number; game: Answer; copy: Answer | null; obst?: Obst;
+  gameUs: number; jobUs: number; game: Answer; copy: Answer | null; obst?: Obst; lotdump?: LotDump;
 };
-type Ob = [string, string, number, number, number, number, string, number, number, number, number];
+type Key = [string, string, number, number, string] | null;
+type Ob = [string, string, number, number, number, number, string, number, number, number, number, string?, Key?];
+// "lotdump" entry: [q, "0xFME", "0xID", "0xVT", f34, fmeFlags, mask4, mask8, levels, invalid, "0xHASH", levelHashes, cell, bounds, key]
+type LdEnt = [number, string, string, string, number, number, number, number, number, number, string, string[], number[], number[], Key];
+type LdSide = { state: string; lot: string; lbox: number[]; qs: number[][]; more: number; ents: LdEnt[] };
+export type LotDump = { why: string; pt: number[]; box: number[]; clone: LdSide; live: LdSide; diffs: [number, number, number][] };
+const keyTxt = (k: Key | undefined) => k === undefined ? '' : k === null ? ' keys n/a' :
+  ` keys ${k[0]}${k[1] !== k[0] ? ` (origin ${k[1]})` : ''} ${k[2]}/${k[3]} ${k[4]}`;
+// the lot dump's diff lines (docs/94 §24.8.4): one per entry that differs
+export function lotDumpDiff(d: LotDump, max = 8): string[] {
+  const ent = (e: LdEnt) => `Q ${e[0]} ${e[2]} vt ${e[3]} FME+0x10 ${e[5]} cell [${e[12].join(',')}] masks ${e[6]}/${e[7]} points ${e[10]}${keyTxt(e[14])}`;
+  const bitTxt = (b: number) => ['lock keys', 'key origin', 'masks', 'points', '+0x34'].filter((_, i) => (b >> i) & 1).join(', ');
+  const lines = [`lot dump (${d.why}) lot ${d.clone.lot}: clone ${d.clone.state} ${d.clone.ents.length}, live ${d.live.state} ${d.live.ents.length}, ${d.diffs.length} differ`];
+  for (const [bits, c, l] of d.diffs.slice(0, max)) {
+    if (c < 0) lines.push(`  only live: ${ent(d.live.ents[l])}`);
+    else if (l < 0) lines.push(`  only clone: ${ent(d.clone.ents[c])}`);
+    else lines.push(`  differs (bits ${bits}: ${bitTxt(bits)}): clone ${ent(d.clone.ents[c])} vs live ${ent(d.live.ents[l])}`);
+  }
+  return lines;
+}
 export type Obst = { box: number[]; liveState: string; liveW: number; us: number; cloneMore: number; liveMore: number; clone: Ob[]; live: Ob[] };
 
 // the obstacle diff of an M2/M3 record (docs/94 §21.19): footprints only one side has, and footprints whose points differ
 export function obstDiff(o: Obst, max = 8): string[] {
   const key = (b: Ob) => `${b[0]}/${b[1]}`;
-  const fmt = (b: Ob) => `${b[0]} vt ${b[1]} xz [${b.slice(7).map(v => +(+v).toFixed(3)).join(',')}]` +
-    `${b[5] ? ` invalid levels 0x${b[5].toString(16)}` : ''}`;
+  const fmt = (b: Ob) => `${b[0]} vt ${b[1]} xz [${b.slice(7, 11).map(v => +(+(v as number)).toFixed(3)).join(',')}]` +
+    `${b[5] ? ` invalid levels 0x${b[5].toString(16)}` : ''}${b[11] ? ` (${b[11]} frame)` : ''}${keyTxt(b[12])}`;
+  // 0.36.50: fp+0x20 differs (NULL vs set, counts, ids), or a clone copy stands for another live set than live holds
+  const keyDiff = (c: Ob, l: Ob) => c[12] !== undefined && l[12] !== undefined && (!c[12] !== !l[12] ||
+    JSON.stringify(c[12]?.slice(2)) !== JSON.stringify(l[12]?.slice(2)) || (!!c[12] && c[12][0] !== '0x00000000' && c[12][1] !== l[12]?.[0]));
   const live = new Map(o.live.map(b => [key(b), b])), clone = new Map(o.clone.map(b => [key(b), b]));
   const lines = [`obstacles in box [${o.box.join(',')}]: clone ${o.clone.length}${o.cloneMore ? ` (more ${o.cloneMore})` : ''}, ` +
     `live ${o.liveState === 'ok' ? o.live.length : o.liveState}${o.liveMore ? ` (more ${o.liveMore})` : ''}, ` +
@@ -62,7 +88,7 @@ export function obstDiff(o: Obst, max = 8): string[] {
   for (const [k, c] of clone) {
     const l = live.get(k);
     if (!l) diff.push(`only clone: ${fmt(c)}`);
-    else if (l[6] !== c[6] || l[5] !== c[5]) diff.push(`differs: ${fmt(c)} (clone) vs ${fmt(l)} (live)`);
+    else if (l[6] !== c[6] || l[5] !== c[5] || keyDiff(c, l)) diff.push(`differs: ${fmt(c)} (clone) vs ${fmt(l)} (live)`);
     else same++;
   }
   for (const [k, l] of live) if (!clone.has(k)) diff.push(`only live: ${fmt(l)}`);
@@ -221,6 +247,7 @@ export function report(recs: Rec[], first = 10, minCompares = 10000) {
     out(`  ${cls} plan ${r.plan} ${r.ic} ${r.world} epoch ${r.epoch ?? '?'} ver ${r.ver ?? '?'} start ${r.start ?? '?'} goal ${r.goal ?? '?'}`);
     for (const w of why) out(`    ${w}`);
     if (r.obst) for (const w of obstDiff(r.obst)) out(`    ${w}`);
+    if (r.lotdump) for (const w of lotDumpDiff(r.lotdump)) out(`    ${w}`);
   }
   return { lines, verdicts };
 }
@@ -340,6 +367,16 @@ function selfCheck() {
   assert.match(od, /only clone: 0x3 /); assert.match(od, /only live: 0x4 /);
   assert.deepEqual(obstDiff({ ...obst, liveState: 'busy', liveW: 2 }), ['obstacles in box [0,1,5,6]: clone 3, live busy, writes since the live plan 2 (live set may be newer)']);
   assert.match(report([rec({ copy: ans({ goalIdx: 1 }), obst })], 5, 1).lines.join('\n'), /M2 plan 1[^\n]*\n    goal[^\n]*\n    obstacles in box/);
+  // 0.36.50 (docs/94 §24.8.4): frame + lock key on each Ob; a NULL clone set vs a live set differs with equal points
+  const k2: Key = ['0x0ABC0000', '0x0ABC0000', 2, 0, '0x1'], k0: Key = ['0x00000000', '0x00000000', 0, 0, '0x0'];
+  const ok = (k: Key): Ob => ['0x5', '0x00FEBBC0', 3, 0, 1, 0, '0xF', 50.5, 32, 51, 32.5, 'l', k];
+  const od2 = obstDiff({ ...obst, clone: [ok(k0)], live: [ok(k2)] }).join('\n');
+  assert.match(od2, /0 equal, 1 differ\n  differs: 0x5 vt 0x00FEBBC0 xz \[50.5,32,51,32.5\] \(l frame\) keys 0x00000000 0\/0 0x0 \(clone\) vs .* keys 0x0ABC0000 2\/0 0x1 \(live\)/);
+  assert.match(obstDiff({ ...obst, clone: [ok(k2)], live: [ok(k2)] }).join('\n'), /1 equal, 0 differ/);
+  const le = (k: Key): LdEnt => [0, '0x100', '0x6C11003401401605', '0x00FEBBC0', 3, 65537, 65280, 3, 1, 0, '0xF', ['0xF'], [30, 30, 62, 62], [50.5, 32, 51, 32.5], k];
+  const side = (ents: LdEnt[]): LdSide => ({ state: 'ok', lot: '0x6C1100342B1C14A0', lbox: [], qs: [], more: 0, ents });
+  const ld: LotDump = { why: 'm2', pt: [1250.5, 1731.8], box: [0, 0, 1, 1], clone: side([le(k0)]), live: side([le(k2), le(k2)]), diffs: [[1, 0, 0], [0, -1, 1]] };
+  assert.match(lotDumpDiff(ld).join('\n'), /^lot dump \(m2\) lot 0x6C1100342B1C14A0: clone ok 1, live ok 2, 2 differ\n  differs \(bits 1: lock keys\): clone Q 0 0x6C11003401401605 .*cell \[30,30,62,62\].* keys 0x00000000 0\/0 0x0 vs live .* keys 0x0ABC0000 2\/0 0x1\n  only live: Q 0 /);
   console.log('shadow-compare-report self-check ok');
 }
 
