@@ -4490,3 +4490,12 @@ Same columns as §3. Sources: capstone and a direct-call closure (4 hops) on the
 | I-178-9-1 | 178 §9.2 | After T6's empty answer `GoalPoint_Validate` goes on to its goal footprint gather `0x82F0B0` (`0x75AA11`, key `0x75AA16`) whenever route option 0x10000 tests set at `0x75A99F`, and that gather waits behind the same job | `ntN_0` (key `0x75AA16`) and `mwMaxKey_0` / `mwKey*` on T6 on arms vs `gvTaken` | `ip-goalvalid-verify` (asi.t6g12, MovedWaits on) | `0x75AA16` leads `moved waits goalvalid`; `ntGv_0` close to `ntN_0` | `0x75AA16` taking most = T6 needs the gather read-only too (same S2 clone, `[GoalValidRO]` phase 2) before any gain | flow verified (disassembly), share inferred |
 | I-178-9-2 | 178 §9.1 | skip -> job `+0x918` release (`mwAvoidUs`) bounds the wait a read-only answer avoided | compare `mwAvoidUs / mwJobs` with the off arms' wait at the switch's own key (`blockUs`) per job | same two jobs | avoided per job >= the off arm's mean wait at the key | avoided far below = TailUnlock / P5c lending ends waits early: read net as an upper bound only | inferred |
 | I-178-9-3 | 178 §9.2 | In `IC_RouteManager_IsOkToIdleAtCurrentLocation 0x7556B0` the only `+0x918` taker after the IdleCheckRO site is the obstacle query at `0x75598B` (key `0x755990`) | `mwKey*` / `mwMaxKey_1` on IdleCheckRO on arms | `ip-idlecheckro-shadow` | moved waits of `idlecheck` at `0x755990` or at keys outside the IC (next tick) only | another key inside the IC = closure missed an indirect call | verified to 4 direct-call hops; indirect calls not resolved |
+
+## 333. Additions 2026-10-24 (docs/94 §24.8, P6 verify jobs took no answer, static triage)
+
+Same columns as §3. Sources: `p5.cpp` (`P5OnStart`, `P5Plan`), night-1024-p6 native.json and ts3native logs.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-24-8-1 | 94 §24.8 | `p6Taken_0 = 0` in night-1024-p6 is the queue's `VerifyEvery=1` (every armed job verifies, verify never takes), not a take-path bug | `m2Verify` vs `m2Plans`; re-run with `VerifyEvery=2` | `bp-p6-verify2`, `ip-p6-verify2` (`night-1024-p6-fix.json`) | `m2Verify` = `m2Plans` in the failed runs; `p6Taken_0` > 0 and `m2Verify` about half in the re-run | `p6Taken_0` 0 with `VerifyEvery=2` = a take-path bug: read `m2Fb` / `p5cStale` split | cause verified (BP 4,171 = 4,171, IP 2,203 of 2,204); re-run not yet run |
+

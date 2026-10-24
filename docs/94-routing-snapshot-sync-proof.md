@@ -4028,7 +4028,7 @@ At +0x4660 (after master's v111 watchpoint / rebase-hold range 0x4648-0x465F), 5
 
 Feature `routesnapplan` (needs `routesnap`) in `release-features.ts` / `feature-repros.json`, forced repro `route-queuefull-replan-loop` (30+ own Go Here STARTs per firing, back to back: arms and borrows). After G0 / G1:
 
-1. Correctness, BP then IP, 5-10 min, the routesnap stack + `TakeKinds=9 ShareCuts=1 VerifyEvery=1 VerifyLend=1`: pass = `p6Armed_0`, `p6Taken_0`, `p6Borrowed_0` > 0; `m2VerBad` 0, `p6BorrowVerBad` 0, `m2Off` 0, `m2Trips` <= 2; no "P4 FAULT" / "fault applying record"; `p6BorrowMiss` split logged.
+1. Correctness, BP then IP, 5-10 min, the routesnap stack + `TakeKinds=9 ShareCuts=1 VerifyEvery=2 VerifyLend=1` (not 1: VerifyEvery=1 verifies every job and takes none, §24.8): pass = `p6Armed_0`, `p6Taken_0`, `p6Borrowed_0` > 0; `m2VerBad` 0, `p6BorrowVerBad` 0, `m2Off` 0, `m2Trips` <= 2; no "P4 FAULT" / "fault applying record"; `p6BorrowMiss` split logged.
 2. Cost read on the same run (VerifyEvery back to 10 for the numbers): `snPcCutUs` <= ~5 ms/s (BP), `p6ReAcqUs / p6ReAcq` vs `snPcMatUs / snPcAcquired`, dT (§24.2) for kind 0. dT > 0 = stop: the widening does not pay (docs/158 §4).
 3. Only then the A/B (`--ab routesnapplan` with `routesnapshare` on both arms, or `native_set` both), clean night, hitch metrics.
 
@@ -4071,3 +4071,20 @@ Not split: the W6 polygon-cache fills (no per-call timer exists; they fall in cl
 | `CloneUs` > the game's plan with few door asks | the clone search itself is slower (cache misses on the copy): compare `Plans` per job; not fixable by P6 wiring |
 
 Check [offline]: selftest `TestP6` runs one taken Route.Plan job with `P6LogMs` forced to 1 us: one slot-0 record, outcome taken, queue + start + rpWait + copy + clone + game + other = total exactly, other >= -50 us, planner entries >= 1, clone time > 0, one log line.
+
+### 24.8 Night 2026-10-24: both verify jobs took nothing by construction (static triage of the run data)
+
+`bp-p6-verify` and `ip-p6-verify` (queue `night-1024-p6.json`, asi `ts3native.asi.p6f` = 0.36.43) FAILed `p6Taken_0=0`. Cause [verified, source + counters]: the queue set `VerifyEvery=1` as §24.6 step 1 said, so `P5OnStart` gave every armed START `j->p4 = 3` (`++g_p5N % 1 == 0`), and `P5Plan` takes an answer only when `!verify`. The ini was right (log: `Kinds=0x9`, "Route.Plan (own) and ReplanFromPosition jobs take the clone answer; ShareCuts=1; VerifyEvery=1"); P5 armed (`m2Off` 0, M2-1 91 sites, provider registered); the repro's STARTs were own and armed.
+
+| counter (after) | BP | IP |
+|---|---|---|
+| `p6Armed_0` / `p6Armed_1` | 4,059 / 355 | 2,017 / 424 |
+| `p6Plans_0` / `p6Plans_1` | 3,820 / 351 | 1,894 / 310 |
+| `m2Plans` / `m2Verify` | 4,171 / 4,171 | 2,204 / 2,203 |
+| `m2VerM` 0 / 4 / 5, `m2VerBad` | 3,175 / 982 / 14, 0 | 1,844 / 346 / 13, 0 |
+| `p6Borrowed_0`, `p6BorrowVerBad` | 679, 0 | 254, 0 |
+| `p6BorrowMiss` 0 / 1 / 2 | 74 / 967 / 1 | 39 / 363 / 0 |
+| `m2Fb` NOVER (1), `m2Trips` | 979, 0 | 344, 0 |
+| `p6jOut` taken / game's plan | 0 / 4,018 | 0 / 1,991 |
+
+So the verify half of step 1 passed on both worlds (6,374 compares, M1-M3 0, borrowed cuts included); only the take half was never exercised. Fix: queue `night-1024-p6-fix.json` (`bp-p6-verify2`, `ip-p6-verify2`), same asi, ini, repro and pass rule with `VerifyEvery=2` (odd armed STARTs take, even ones verify). No native change. Ledger docs/51 §333.
