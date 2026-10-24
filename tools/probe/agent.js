@@ -1495,6 +1495,9 @@ rpc.exports = {
       // 3 collect, 4 drop, 5 other)
       if (c.readS32() >= 109) f.push('jyMode', 'jyAsks', 'jyBusy', ...n('swN', 6), ...n('swUs', 6), 'swMaxUs', ...n('swYieldable', 6),
           'swLines');
+      // v110 (docs/157 §8.1): [Watchpoint] Lot= arms / hits at +0x4628; writer probes wrZ_<i> / wrP30_<i> (0 all, 1 during a
+      // route job, 2 on a footprint inserted on the watched lot)
+      if (c.readS32() >= 110) f.push('wpArms', 'wpHits', ...n('wrZ', 3), ...n('wrP30', 3));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

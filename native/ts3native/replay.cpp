@@ -1325,6 +1325,11 @@ static LONG g_rpLogged;
 // insert counters, polygon transform state) are refreshed from live at the next cut: their keys and ~keys are kept here
 // (any writing thread under the ring lock; the writers and the cut both hold +0x918, so the table does not move under them)
 static RpTab g_rpKnownQ;
+// [Watchpoint] Lot= (watchpt.cpp, docs/157 §8.1): that lot's Qs, noted at each mirror pass; W1 inserts on them go to WpLotInsert
+static u64 g_wpLot;
+static DWORD g_wpLotQ[16];
+static void WpLotNoteQ(DWORD q);
+static void WpLotInsert(DWORD q, u8* fp);
 static u64 g_rpUnk[256];
 static int g_rpNUnk;
 static LONG g_rpUnkAll;
@@ -1390,7 +1395,10 @@ static void RpMirrorSet(const RpLiveLot* live, int n, const RpLiveLot* keepA = N
         __try {
             const u8* g = live[i].node + 0x10;
             for (const u8* qp = RpP(g + 0x74); qp && qp < RpP(g + 0x78) && qp < RpP(g + 0x74) + 64; qp += 4)
-                if (RpD(qp)) RpTabPut(g_rpKnownQ, RpD(qp), 1);
+                if (RpD(qp)) {
+                    RpTabPut(g_rpKnownQ, RpD(qp), 1);
+                    if (g_wpLot && live[i].key == g_wpLot) WpLotNoteQ(RpD(qp));
+                }
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
 }
@@ -1918,6 +1926,7 @@ static void RpPreBody(int site, const DWORD* slot) {
     if (!g_rpHave) return;
     switch (s.leaf) {
         case SL_W1: case SL_W2: {
+            if (s.leaf == SL_W1 && g_wpLot) WpLotInsert(slot[-2], (u8*)(uintptr_t)slot[1]);  // children too (their own W1 call)
             if (s.leaf == SL_W1 && slot[0] == kRpRet665F87) return;  // W1's own child recursion: the replayed parent inserts them
             u8* fp = s.leaf == SL_W1 ? (u8*)(uintptr_t)slot[1] : NULL;
             if (!RpTabFind(g_rpKnownQ, slot[-2])) {  // the consumer will skip it: refresh what it touches at the next cut
