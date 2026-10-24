@@ -103,6 +103,7 @@ License note: "none" means the repo has no license file. Then the default is all
 
 - **URL:** https://github.com/Chain-Reaction/NRaas [verified]. No license file; last push 2026-07-29; 60 stars.
 - Already used in docs/03 §5.3 and docs/07. Nothing new, except that it is still maintained, so a question to the NRaas community (nraas.net forums) about Overwatch's stuck-Sim reset thresholds can still get an answer.
+- **Source clone (2026-10-24):** commit `2f57186` (2026-07-29) kept read-only and git-ignored under `game-copy/nraas-src`. **No license:** read and cite (repo path, class, method), never copy code into our repo; its `Sims3/` folder holds EA's script projects and ErrorTrap's modified `ScriptCore`: never read for docs, never copied or committed. Used for docs/184 (ErrorTrap fix catalog vs our findings, route plan contexts in NRaas mods, community-reported names for ledger claims, tooling ideas).
 
 ## 9. sims-3-bevy (Eamo5)
 
