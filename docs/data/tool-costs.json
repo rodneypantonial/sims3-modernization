@@ -35,6 +35,7 @@
     "LoadProf": { "class": "light", "msPerS": null, "timing": "no", "how": "world-load timers only; nothing per tick in play, load runs only" },
     "ProbeValues": { "class": "heavy", "msPerS": null, "timing": "no", "how": "counting stubs on many routing entries + 2 s poll thread (docs/108)" },
     "ProbeSnap": { "class": "heavy", "msPerS": null, "timing": "no", "how": "int3 snapshots, 16 hits per site per 30 s window (docs/94 §7, docs/109)" },
+    "CrashForensics": { "class": "light", "msPerS": null, "timing": "yes", "how": "[CrashForensics] (docs/157 §11.7): ring entry per P5 EA new/free and g_rpUse hold (~30-60 ns, off the sim thread except the cut) + two check-only guards (~5-10 ns per call: 0x5EE1E0 EASTL map erase, 0x7B0A00 array clear); no log line unless something is bad; ride-along in normal runs" },
     "Watchpoint": { "class": "heavy", "msPerS": null, "timing": "no", "how": "debug-register watchpoints" },
     "Verify": { "class": "heavy", "msPerS": null, "timing": "no", "how": "thread/race/cost/memory verification hooks" },
     "RouteSnap.audits": { "class": "heavy", "msPerS": null, "timing": "no", "how": "clone audits (AuditEvery / VerifyEvery / ReplayAudit*) compare whole snapshots" }

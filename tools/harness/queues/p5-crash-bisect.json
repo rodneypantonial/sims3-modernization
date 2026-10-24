@@ -1,14 +1,15 @@
 {
- "note": "P5 crash bisect (docs/157 §11, I-157-19..21): ip-p5-drift-watch 2026-10-24 crashed in EA audio thread 0x5EE23C (expired table entry, freed object) + main thread 0x7B0A13. Suspects: InsFreeInPlace/RecsUnlocked heap damage (likely), Watchpoint debug-register writes (weak). Same config ran 8 times before without crash, so one clean run per arm is weak evidence; a crash in an arm is strong. Correctness only.",
+ "note": "P5 crash bisect (docs/157 §11, I-157-19..21): ip-p5-drift-watch 2026-10-24 crashed in EA audio thread 0x5EE23C (expired table entry, freed object) + main thread 0x7B0A13. Suspects: InsFreeInPlace/RecsUnlocked heap damage (likely), Watchpoint debug-register writes (weak). Same config ran 8 times before without crash, so one clean run per arm is weak evidence; a crash in an arm is strong. Correctness only. CrashForensics (2026-10-24, docs/157 §11.7): asi -> game-copy/ts3native.asi.p6f = ts3native 0.36.43 counters v114 (master 0.36.42 incl. P6 TakeKinds/ShareCuts and DeferPrivateFp, plus [CrashForensics]; branch worktree-agent-ae63bc454a51ea96d, out-crashfx), CrashForensics.Enabled=1 in every job (light ride-along: P5 heap-event ring, check-only guards at 0x5EE1E0 / 0x7B0A00, dump on a crash).",
  "jobs": [
   {
    "id": "ip-p5-crash-nowp",
    "note": "Same as ip-p5-drift-watch with [Watchpoint] off. PASS = no crash. A crash here clears the watchpoint suspect.",
-   "asi": "game-copy/ts3native.asi.p5hold",
+   "asi": "game-copy/ts3native.asi.p6f",
    "save": "Baseline-IP-Spring",
-   "minCounters": 111,
+   "minCounters": 114,
    "noiseCheck": false,
    "ini": {
+    "CrashForensics.Enabled": 1,
     "RouteAsync.Enabled": 1,
     "RouteAsync.Mode": 1,
     "RouteAsync.Kinds": 4,
@@ -79,11 +80,12 @@
   {
    "id": "ip-p5-crash-norecs",
    "note": "Watchpoint off and RecsUnlocked=0 (replay records under +0x918 again). PASS = no crash. Crash here clears RecsUnlocked too.",
-   "asi": "game-copy/ts3native.asi.p5hold",
+   "asi": "game-copy/ts3native.asi.p6f",
    "save": "Baseline-IP-Spring",
-   "minCounters": 111,
+   "minCounters": 114,
    "noiseCheck": false,
    "ini": {
+    "CrashForensics.Enabled": 1,
     "RouteAsync.Enabled": 1,
     "RouteAsync.Mode": 1,
     "RouteAsync.Kinds": 4,
