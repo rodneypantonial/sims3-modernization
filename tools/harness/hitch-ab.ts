@@ -241,7 +241,7 @@ export function toolsOn(row: { ini?: Record<string, unknown> | null; run?: { pro
   // the stack samplers run only in a plain window (profile-world.ts `window`)
   if (!p.noSamplers && !(p.ab || p.taskstall || p.repro || p.inroom || p.watchstalk || p.livereads2 || p.f4b || p.vres || p.vresDry || p.story)) out.push('samplers');
   for (const k of ['mainstack', 'taskstall', 'inroom', 'watchstalk', 'livereads2', 'f4b', 'vres', 'story']) if (p[k]) out.push(k);
-  for (const s of ['HitchAttr', 'RouteJobPhases', 'UnseenProbe', 'PlanRepeat', 'CellMemoProbe', 'ProbeP1b', 'ProbeP10', 'GcThreadCheck', 'IcLockCheck', 'LoadProf', 'ProbeValues', 'ProbeSnap', 'Watchpoint', 'Verify'])
+  for (const s of ['HitchAttr', 'RouteJobPhases', 'UnseenProbe', 'PlanRepeat', 'CellMemoProbe', 'ProbeP1b', 'ProbeP10', 'GcThreadCheck', 'IcLockCheck', 'LoadProf', 'ProbeValues', 'ProbeSnap', 'Watchpoint', 'Verify', 'CrashForensics'])
     if (n(`${s}.Enabled`)) out.push(s);
   if (n('HitchAttr.Enabled') && n('HitchAttr.Holders')) out.push('HitchAttr.Holders');
   if (n('RouteJobPhases.Enabled')) for (const k of ['SyncPlans', 'HostSplit', 'GoalSplit', 'GoalStepSplit']) if (n(`RouteJobPhases.${k}`)) out.push(`RouteJobPhases.${k}`);
@@ -676,7 +676,7 @@ function selfCheck() {
   const eo = toolsOn({ ini: { 'RouteEarlyOut.Enabled': 1, 'RouteEarlyOut.Act': 0 }, run: { profile: { ab: 'earlyout', profOpts: { stages: false } } } });
   assert.deepEqual(eo, ['prof-lean', 'frames', 'RouteEarlyOut.observe (on arm)']);
   assert.match(toolCostLine(['prof-lean', 'samplers', 'ProbeSnap'], tc), /cost taken off: 0 ms\/s; not measured: prof-lean; HEAVY \(correctness only, no timing\): samplers, ProbeSnap$/);
-  const all = toolsOn({ ini: Object.fromEntries(['HitchAttr', 'RouteJobPhases', 'UnseenProbe', 'PlanRepeat', 'CellMemoProbe', 'ProbeP1b', 'ProbeP10', 'GcThreadCheck', 'IcLockCheck', 'LoadProf', 'ProbeValues', 'ProbeSnap', 'Watchpoint', 'Verify', 'RouteSnap', 'RouteEarlyOut']
+  const all = toolsOn({ ini: Object.fromEntries(['HitchAttr', 'RouteJobPhases', 'UnseenProbe', 'PlanRepeat', 'CellMemoProbe', 'ProbeP1b', 'ProbeP10', 'GcThreadCheck', 'IcLockCheck', 'LoadProf', 'ProbeValues', 'ProbeSnap', 'Watchpoint', 'Verify', 'CrashForensics', 'RouteSnap', 'RouteEarlyOut']
     .map(s => [`${s}.Enabled`, 1]).concat(['HitchAttr.Holders', 'RouteJobPhases.SyncPlans', 'RouteJobPhases.HostSplit', 'RouteJobPhases.GoalSplit', 'RouteJobPhases.GoalStepSplit', 'RouteAsync.OwnJobWait', 'RouteAsync.LogFallbackStack'].map(k => [k, 1]), [['RouteAsync.LogFallbackMs', 20]])),
   run: { profile: { mainstack: 'main', taskstall: 250, inroom: true, watchstalk: true, livereads2: true, f4b: true, vres: true, story: {} } } });
   assert.deepEqual(all.filter(t => !tc.tools[t]), [], 'every toolsOn name has a tool-costs.json row');
