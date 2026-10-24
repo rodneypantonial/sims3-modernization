@@ -1,0 +1,63 @@
+{
+  "note": "[IdleCheckRO] (docs/178 §8): gate-12 GetIfPresent waits (key 0x62FB74) of IC_RouteManager_IsOkToIdleAtCurrentLocation answered read-only during async route jobs. asi.g12 = ts3native 0.36.48 (counters v119; built in native/ts3native/out-g12 on branch worktree-agent-adec82d480e4cc7d3), release ini defaults + the switch. Job 1 is a correctness check (shadow compares with no job, Mode 0 until the loop's native_set arms it; day ok, no timing read). Job 2 is the forced ABBA loop ip-idlecheck-crowd-loop (native_set idlecheckro), timing: clean night only. Read: node tools/harness/hitch-ab.ts and node tools/harness/wait-ab.ts (key 0x62FB74 by arm; absorbers 0x755990 = the IC's own obstacle query, steering 0x85FE10, gate 0 0x62EF7A, 0x62F782; docs/152 §1 conservation), ikOnward vs ikPass for the share that can move to 0x755990.",
+  "jobs": [
+    {
+      "id": "ip-idlecheckro-shadow",
+      "note": "Correctness: [IdleCheckRO] Shadow=1 Mode=0 on the forced loop (ikShadow stays 1 in every arm: each no-job idle-check lookup runs the game's 0x62FB60 then the read-only lookup, compared; the loop's native_set sets ikMode 1 on the on arms, so in-job answers and the 0x625140 runs under QL are exercised too). Pass: no crash, 0 watchdog lines, ikShadowRuns >= 20, ikShadowMismatch 0, ikTaken >= 1; ikFb_2 (table shape) small. One ABBA cycle (2 firings per arm), cap 16 min. Day job (no timing read).",
+      "asi": "game-copy/ts3native.asi.g12",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 119,
+      "nativeRequire": "ikReady>=1,ikShadowRuns>=20,ikShadowMismatch<=0",
+      "ini": {
+        "IdleCheckRO.Enabled": 1,
+        "IdleCheckRO.Mode": 0,
+        "IdleCheckRO.Shadow": 1,
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 16,
+          "repro": "ip-idlecheck-crowd-loop",
+          "noSamplers": true,
+          "loopRule": {
+            "until": {
+              "perArm": 2
+            },
+            "maxMinutes": 16
+          }
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 28
+    },
+    {
+      "id": "ip-idlecheckro-ab",
+      "note": "Forced ABBA (off, on, on, off; 4 firings per arm) of ip-idlecheck-crowd-loop with native_set idlecheckro, release ini + IdleCheckRO Enabled=1 (switch flipped per arm). Pass: no crash, 0 watchdog lines, ikTaken >= 20, ikShadowMismatch 0. Read by arm: key 0x62FB74 waits (on: near 0), key 0x755990 (the IC's obstacle query; grows by the ikOnward share), summed +0x918 wait, p99 / p99.9 / max hitch and counts >= 100/300/1000 ms (hitch-ab.ts, wait-ab.ts). Timing: clean night only.",
+      "asi": "game-copy/ts3native.asi.g12",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 119,
+      "nativeRequire": "ikReady>=1,ikTaken>=20,ikShadowMismatch<=0",
+      "ini": {
+        "IdleCheckRO.Enabled": 1,
+        "IdleCheckRO.Mode": 1,
+        "IdleCheckRO.Shadow": 0,
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 30,
+          "repro": "ip-idlecheck-crowd-loop",
+          "noSamplers": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 45
+    }
+  ]
+}

@@ -1519,6 +1519,11 @@ rpc.exports = {
       if (c.readS32() >= 116) f.push('fxReady', 'fxRecs', 'fxRem', 'fxRemOffMain', 'fxStaleDraw', 'fxGatherGapMaxMs');
       // v117 (docs/186 §10): [CrashForensics] ObjResLog, the SceneModel model handle ring
       if (c.readS32() >= 117) f.push('mhReady', 'mhRecs', 'mhUnload', 'mhRelease', 'mhLodSet', 'mhFxQueued');
+      // v118 (docs/178 §7 T6 [GoalValidRO]): 18 slots; the branch merge puts v118's names here
+      if (c.readS32() >= 118) f.push(...n('v118r', 18));
+      // v119 (docs/178 §8): [IdleCheckRO]; ikFb_<i>: 0 state, 1 QL busy, 2 table shape, 3 tripwire, 4 job end, 5 redo at 0x625140
+      if (c.readS32() >= 119) f.push('ikReady', 'ikMode', 'ikShadow', 'ikCalls', 'ikTaken', 'ikHits', 'ikPass', 'ikOnward', 'ikUs',
+          'ikMaxUs', ...n('ikFb', 6), 'ikShadowRuns', 'ikShadowMismatch');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
