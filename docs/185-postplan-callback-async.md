@@ -65,7 +65,7 @@ The options set late stay on the route, so the Sim's later sync replans (`Kinds=
 - Failures where vanilla succeeds: none found in the release config. `SyncCapMs`, `FbJobCapMs`, `PlanDeadlineMs`, `FailMemo`, `ReplanDedupe`, `[RouteBudget]`, `[RouteEarlyOut]` acting are all 0/off in `ts3native.ini`; a skipped or uncollected job is re-planned sync (`IcCollect` -> `SyncIc`); the `backoff` failures never reach Overwatch (no callback). Case 6 is the only async difference in result inputs, and it removes constraints more often than it adds them [inferred].
 - More notices than vanilla can still come from case 6's door branch (§2) and from Sims that stand still longer while their task sleeps [inferred]. ts3fixes `overwatchstucknotice` (one notice per 2 sim-hours) already caps the notice spam.
 
-## 5. Fix design `preplancb` (not built)
+## 5. Fix `preplancb` (built 2026-10-24, offline, not run)
 
 Goal: the job sees the inputs vanilla's search sees, and the door list survives.
 
@@ -77,6 +77,27 @@ Goal: the job sees the inputs vanilla's search sees, and the door list survives.
 Rejected: nulling the static delegate around `PlanOrig` (nested plans in `PostPlanCallback` and other tasks during their sleeps would lose every callback); wrapping the multicast delegate to skip the second call (mods add to the delegate after us and are not skipped); our own copy of `Route.Plan`'s tail (EA logic duplicated, private fields).
 
 Selftest: a `tools/selftest` case with a fake route whose callback records call order against START (pre-call before START, one restore). Repro `route-aboutplan-order` (§6). ~1.5-2.5 h + 1 game run.
+
+### 5.1 As built
+
+- **Code:** `RouteBackoff.cs` `PreCb` (+ `DestObjectInvalid`, `LockedDoors`, `RestoreDoors`), game-independent parts in `PrePlanCbCore.cs`. Called right before each START once the plan is eligible: `PlanAsync` own START, `OwnerTaskStart` (`drivertaskasync` / `stuckcheckown`), the foreign kind-0 START, and `AsyncKindStart` for kinds 1-3 (own and foreign; `ReplanFromPoint` too, it has the same order). One pre-call per plan even when the owner-task START is refused and the foreign one follows. Tuning `kPrePlanCallback`, switch `preplancb` (default off), counters 295 pre-calls, 296 door lists restored (agent `preplancb_precalls`, `preplancb_doors_restored`). Script only; ts3native unchanged.
+- **Arguments, from the IL** (`managed-callgraph.ts callers "Sims3.SimIFace.Route+AboutToPlanDelegate::Invoke"`, same five callers in the installed mod copies of ScriptCore / Sims3GameplaySystems / Sims3GameplayObjects): `ScriptCore.Route::Plan()` and `PlanFromPoint(Vector3)` pass `"Plan"` + the private destination point (= `GetApproximateOriginalDestination()`), `Replan()` `"Replan"` and `ReplanFromPoint(Vector3)` `"ReplanFromPoint"` + `PlanResult.mDestination`; each calls it after `IsDestObjectInvalid` and before its IC. `PreCb` skips the pre-call the same way (the private `IsDestObjectInvalid` by reflection; its side effect is the failed result the original sets next anyway). The fifth caller, `Sims3.SimIFace.Route::PlanToLotCore(ulong)`, invokes the delegate itself with the lot point and then calls `Plan()`: **EA already runs the callback twice per plan there** [verified IL].
+- **Subscribers and a second call** (EA assemblies via the call-graph method list; NRaas source @2f57186; installed mods: only the replaced EA DLLs reference the delegate, same four EA subscribers):
+
+| Subscriber | What it does per call | Second call |
+|---|---|---|
+| EA `SimRoutingComponent.AboutToPlanRouteCallback` (Sims) | clears `LockedDoorsDuringPlan`; sets `BeginAsCar`, `BeginAsBoat`, `UseFollowerStartOrientation`, `RouteAsGhost`, `ForceUseMainEntrance`, `EnablePlanningAsCar` off, `ReplanUsingStroller` (replans), `IgnorePrivateFootprints` (`Terrain.PreModifyRouteForSpecies`); `ClearForbiddenPortalList` then closed-venue / not-greeted doors; `AddObjectToIgnoreForRoute` for fires (fireproof / ghost / Reaper); `sPrePlanProfileCallback` (never assigned in the game) | same values; forbidden list cleared and refilled; only the door list is lost (restored by us). With `SimFlags.IgnoreClearingForbiddenPortals` the doors and the fire ignore list get duplicate entries, as on every replan of the same route in vanilla [inferred harmless: lists of ids] |
+| EA `TombRoomManager.AboutToPlanRouteCallback` | adds tomb doors / stairs of the current and goal lot to the forbidden list | re-added after EA's clear (order of `Startup` vs `SimStartup` not checked); duplicates at worst [inferred harmless] |
+| EA `CarRoutingComponent.AboutToPlanRouteCallback` (vehicles) | only `sPrePlanProfileCallback` (null) | no effect |
+| EA `BunkBedContainer.AboutToPlanCallback` (loft bed mode, child Sims) | `AddObjectToIgnoreForRoute` for the loft footprints | duplicate ignore entries, as on replans [inferred harmless] |
+| NRaas GoHere `DoorPortalComponentEx.AboutToPlanRouteCallback` | for a user-directed interaction, `TestPortalObject` per lot door (reads settings only) -> `AddObjectToForbiddenPortalList`, `DoRouteFail = false` | same doors again; no other writes |
+| other NRaas mods | none subscribe (ErrorTrap only clears `LockedDoorsDuringPlan` references; `ResetSimTask` reads it) | - |
+
+  **Choice: keep the second call and restore the door list** (as designed). Every subscriber is idempotent per plan apart from that list, EA itself calls the delegate twice in `PlanToLotCore`, and suppressing the second call would need one of the rejected options (null the static delegate, or wrap it and miss mods added later). Unknown non-NRaas mods that keep per-call state (counters, notices) would see one extra call per async plan [inferred, none installed here].
+- **Door list:** `AsyncWait` -> copy of `LockedDoorsDuringPlan` (only when it is not empty) -> the original (its callback clears, `IcCollect` hands over the job result, no new door answers) -> the copy goes back when the list is still empty. A job left uncollected and re-planned sync refills the list itself and is not touched. `PostPlanCallback` subscribers run before the restore; none reads the list (EA reads it only in `DoRouteFailureBehavior`, after the plan returns).
+- **Rejected options stay rejected:** nothing nulls or wraps `Route.AboutToPlanCallback`, and `Route.Plan`'s tail is not copied; nested plans inside `PostPlanCallback` run their own `PreCb` with their own local flag.
+- **Selftest:** `tools/selftest/preplancb` (in `selftest-all.ts`): a fake route with EA's order and a fake job; checks pre-call before START, the second call kept, one restore, names per kind, refused START (callback twice, sync doors), not eligible (no pre-call), uncollected job (no restore), no door, invalid destination object, no subscriber. The hook's order is mirrored in the fake (not the hook itself).
+- **Repro:** `route-aboutplan-order` arm C (`routeasync` 1 + `preplancb`), expected to match arm A. Not run.
 
 ## 6. Repro `route-aboutplan-order`
 
