@@ -168,6 +168,7 @@ static bool TreeHashOf(const wchar_t* dir, u64* h, u64* bytes) {
 }
 
 static DWORD WINAPI SaveJobMain(LPVOID) {
+    CeRec(CE_SAVE, 0);  // docs/186 §8
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     u64 h1, b1, h2, b2;
@@ -176,6 +177,7 @@ static DWORD WINAPI SaveJobMain(LPVOID) {
               TreeHashOf(g_sj.tmp, &h2, &b2) && h2 == g_sj.hash && b2 == g_sj.bytes;
     g_sj.us = UsSince(t0);
     InterlockedExchange(&g_sj.ok, ok ? 1 : 0);
+    CeRec(CE_SAVE, 1, ok);
     return 0;
 }
 
@@ -249,6 +251,7 @@ static bool SaveJobPromote(const wchar_t* name) {
     if (a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY)) DeleteFileW(g_sj.bak);
     for (int i = 0; i < 10 && GetFileAttributesW(g_sj.bak) != INVALID_FILE_ATTRIBUTES; i++)
         if (!RemoveTree(g_sj.bak) && i < 9) Sleep(500);
+    CeRec(CE_SAVE, 4);
     if (GetFileAttributesW(g_sj.bak) != INVALID_FILE_ATTRIBUTES || !MoveFileExW(g_sj.tmp, g_sj.bak, MOVEFILE_WRITE_THROUGH)) {
         Log("save backup: rename to %ls failed (err %lu), game copies", g_sj.bak, GetLastError());
         RemoveTree(g_sj.tmp);
@@ -318,6 +321,7 @@ static void FlushTree(const wchar_t* path) {  // as FUN_00AAF4B0, but shared so 
 
 static DWORD WINAPI FlushMain(LPVOID) {
     FlushJob& f = g_fj;
+    CeRec(CE_SAVE, 2);  // docs/186 §8
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     for (int i = 0; i < f.n; i++) FlushTree(f.path[i]);
@@ -325,6 +329,7 @@ static DWORD WINAPI FlushMain(LPVOID) {
     Ts3nCounters& k = ts3native_counters;
     k.flushLastMs = f.us / 1000;
     k.flushFails += f.fails;
+    CeRec(CE_SAVE, 3, (DWORD)f.files);
     Log("save flush: %d calls, %ld files flushed on the worker, %ld fails, %ld ms", f.n, f.files, f.fails, f.us / 1000);
     return 0;
 }

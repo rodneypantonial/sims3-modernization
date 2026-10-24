@@ -75,7 +75,8 @@ static __declspec(thread) DWORD* t_p5bSlot;    //   and its return slot (P5bGate
 // in `lock`); RG_REL_G10C ends a G10-C frame (t_g10cOpen, hold-time log); RG_REL_NR ends a P4 D2 writer window (g_snNrIn);
 // RG_REL_G0QL releases [Gate0RO]'s QL shared hold, RG_REL_G0CMP compares its predicted entry (in `lock`) with eax (gate0ro.cpp)
 enum { RG_REL_LOCK = 1, RG_REL_QT = 2, RG_REL_BUSY = 4, RG_REL_OFFSIM = 8, RG_REL_STEER = 16, RG_REL_QL = 32, RG_REL_TRIP = 64,
-       RG_REL_P10 = 128, RG_REL_G10C = 256, RG_REL_NR = 512, RG_REL_G0QL = 1024, RG_REL_G0CMP = 2048 };
+       RG_REL_P10 = 128, RG_REL_G10C = 256, RG_REL_NR = 512, RG_REL_G0QL = 1024, RG_REL_G0CMP = 2048,
+       RG_REL_CE = 4096 };  // RG_REL_CE: our-events ring destroy-out (crashev.h, docs/186 §8; the object pointer in `lock`)
 struct RgFrame { DWORD* slot; DWORD ret; LONG reader; LONG rel; void* lock; };
 struct RgThread { int n; LONG readers; RgFrame f[16]; };
 static __declspec(thread) RgThread t_rg;
@@ -102,6 +103,7 @@ static void RgUndo(const RgFrame& f) {
     if (f.rel & RG_REL_QT) LeaveCriticalSection(&g_qtCs);
     if (f.rel & RG_REL_BUSY) InterlockedDecrement(&ts3native_counters.rtBusy);
     if (f.rel & RG_REL_OFFSIM) InterlockedDecrement(&g_rgOffSimOpen);
+    if (f.rel & RG_REL_CE) CeRec(CE_DESTROY_OUT, (DWORD)(uintptr_t)f.lock);  // DestroyById returned
     if (f.rel & RG_REL_STEER) t_steerRet = (DWORD)(uintptr_t)f.lock;
 }
 

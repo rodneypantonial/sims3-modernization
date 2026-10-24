@@ -106,3 +106,64 @@ Body:
 ## 7. Ledger
 
 Rows I-186-1-1 .. I-186-1-6 in docs/51 §322.
+
+## 8. Crash-hunt build: `[CrashForensics] DrawGuards=1 OurEvents=1` (ts3native 0.36.44, counters v115)
+
+Goal: name the culprit in the crashing run itself, instead of bisecting features. Built, selftests pass, not run in game. Build folder `native/ts3native/out-drawfx/` (`ts3native.asi` + `ts3native.ini` = the release ini `out-rel015/ts3native.ini` plus a `[CrashForensics]` section `Enabled=1 DrawGuards=1 OurEvents=1`; `Guards` and `HeapCheck` keep their default 1, so the docs/157 §11.7 guards at `0x5EE1E0` / `0x7B0A00` ride along).
+
+### 8.1 Draw guards (check only)
+
+Each guard sits right before the instruction that faulted, not on a function entry: Apex Detours the entry of `0x6F6250` and retargets the call `0x6F68C5` (docs/68, `apex-sites.csv` `0x6F6250` C0), so we use call sites inside the draw functions [verified capstone, Steam 1.67]:
+
+| # | Site | What is checked | Crash it matches |
+|---|---|---|---|
+| 0 model | call `0x6F6B5B` -> `0x68EEF0` (retarget) | `this` (ecx) in `[0x10000, 0xFFFF0000)`; parent = `0x6F6250`'s model (ebx) | 18.35 (`this = 0x20`) |
+| 1 resource | call `0x6FA2DB` -> `0x6C93D0` (retarget) | the resource `0x6DB810` returned for member `+0x210` (ecx); parent = `0x6FA0B0`'s object (edi) | 18.37 (`0`) |
+| 2 effect | `0x71D562` 9-byte `jmp` (the two moved instructions run in the stub) | the entry's effect instance `[edi+4]` (eax); parent = render entry (edi), list = esi | 18.40, 18.45 (`0`) |
+| 3 binding | call `0x68FDA4` -> `0x68E8F0` (retarget) | the binding table `[edi+0x50]` (`>= 0xFFFF0000` or `1..0xFFFF` = bad) and count `[edi+0x54]` (`> 0x100000` = bad, an inferred bound); parent = binding (edi) | 19.26 (table `0xFFFFFFFF`) |
+
+`0x68E8F0(key, table, count)` returns the table itself for key 0 with a non-zero count [verified disassembly], which is how 19.26 read `[0xFFFFFFFF+0x10]`. No entry check at the material draw `0x6F4D40`: guard 3 sits deeper on the same path and sees the binding itself.
+
+Good path: 2-4 compares and a `jmp`, no counter, no store: ~1-2 ns per call [inferred]. With ~50k binding updates per frame at 30 fps that is <= ~2 ms/s on the main thread, likely much less [inferred, not measured]. Use it for crash hunting, not for timing runs (`tool-costs.json` `CrashForensicsDraw`).
+
+### 8.2 Our-events ring
+
+`crashev.h`: lock-free, 8192 entries {seq, a, x, y, thread, tag, job running, QPC}, ~30-60 ns per event, nothing logged per event. What goes in (a / x / y per tag are listed in `kCeTag`):
+
+- `destroy-in` / `destroy-run` / `destroy-out`: `ObjectService_DestroyById 0x939420` through our `[RouteGate]` stub: object pointer (looked up on the sim thread with the game's `FindByIdAddRef 0x9395A0` and released at once, as `P5cPark` does), id, job wait in us; `destroy-out` when DestroyById returns (needs `Enforce=1`, a release frame bit `RG_REL_CE`)
+- `rc-hold` / `rc-rel`: RefcountGuard keeping and giving back `+0x918` query releases
+- `fp-queue` / `fp-apply`: design D / U / phase 2 / private remove records queued and applied (object pointer at defer time, id, kind, applied, job running)
+- `disc-destroy`: Discourage DestroyApply before a destroy; `lotrm-flush`: LotRemoveGuard flushing a pending remove
+- `decompress`: every RefpackHook output (destination, bytes, capacity); resource keys are not known at that call
+- `save`: SaveWrite backup job start / end / move and the flush worker start / end
+- `job-start` / `job-end`: the route worker's `+0x918` hold (handle, kind, lock; job us)
+- `draw-bad`: a guard hit (never matched as an owner)
+
+Not recorded: GC heap growth (`[GC]` only patches three immediates in Mono's heap sizing; no code of ours runs when it grows).
+
+### 8.3 What the log shows
+
+Install (start-up): `crash forensics: docs/186 §8: our-events ring on (8192 events), draw guards model on resource on effect on binding on`, plus `OK   crash forensics draw guard ...` per site. A `SKIP ...: call at 0x... is not a call to 0x...` means another module already patched that call; the other guards still install.
+
+Guard hit (first 8 per site, before the game uses the pointer):
+
+```
+crash forensics: DRAW BAD at <site>: pointer 0x..., <parent> 0x... vtable 0x... (TS3W .rdata | NOT a TS3W vtable), thread T, ebp, esi; <parent> words: <16-20 dwords>
+crash forensics:   member +0x210 words / effects list ... entry index N / context ... key ..., table count N   (site specific)
+crash forensics:   pointer in P5 ring: ...        (docs/157 §11.7 ring: our P5 EA news / frees)
+crash forensics:   pointer in ours: <tag> a 0x... (+off) x y, N ms ago, thread T, job running|idle, seq S | not in our-events ring
+crash forensics:   <parent> in P5 ring: ... / <parent> in ours: ...
+crash forensics:   stack code words: 0x6F6B60[+0x0] ... ApexRadiance.asi+0x292BE4[+0x..] ...
+```
+
+Then the game runs on and faults as before; the access violation then gives the docs/157 `DUMP` lines and, with `OurEvents=1`:
+
+```
+crash forensics: ours: <register|fault address> 0x...: <ring entry that covers it>      (only registers inside a ring span)
+crash forensics: ours: route job RUNNING|idle (handle, lock), draw guard hits a/b/c/d, N events recorded
+crash forensics: ours: <tag> (newest first: seq a x y thread job age-ms)   + up to 64 lines per tag
+```
+
+Reading it: the culprit is ours if the bad pointer or its parent lies in a `destroy-out` / `fp-apply` / `decompress` span written shortly before (ms), or if every guard hit comes with `job RUNNING` or right after a `job-end`. No ring match, parents with valid TS3W vtables, and Apex's `ModelDrawHook` among the stack code words point back to Apex or the game. Limits: object ids, lot ids and scene nodes are not decoded (the parent's raw words are logged for a later decode); a `destroy-*` span is a fixed 0x400 bytes [inferred object size]; stack code words include residue and data that happens to fall in `.text`.
+
+Tests: `TestCrashForensicsDraw` (`crashfx-test.h`) runs every guard on dummies (bad and good pointers, the effect stub's moved stores, cdecl arguments), the ring's wraparound and spans, and the dump on a fake access violation. Effort so far ~1.5 h; one game run per load (same SV pan job as §1).

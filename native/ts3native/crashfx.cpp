@@ -1,5 +1,6 @@
 // [CrashForensics] (docs/157 §11.7, default off): guarded sites and the crash dump. The ring core is crashfx.h. Included by
 // ts3native.cpp after watchpt.cpp (reads replay.cpp / p4.cpp state for the dump).
+// docs/186 §8 adds DrawGuards=1 (four draw-site checks, below CfOnFault) and OurEvents=1 (crashev.h ring, dumped by CeDump).
 //
 // Guarded sites (probe-only detours: they read, count and log, then run the game's code unchanged):
 //   0x5EE1E0 hash-map erase by iterator (thiscall, ret 0xC; [esp+8] = the node, its +0x10 object is released through vtable
@@ -26,6 +27,8 @@ typedef void(__fastcall* CfClrFn)(u8* self, void*);
 static CfEraseFn g_cfEraseOrig;
 static CfClrFn g_cfClrOrig;
 
+static void CeDump(const EXCEPTION_POINTERS* x);                    // docs/186 §8, below
+static bool CfJmp(DWORD at, const u8* pro, size_t len, void* hook);  // below
 static bool CfVtOk(DWORD vt) { return vt >= g_cfVtLo && vt < g_cfVtHi && !(vt & 3); }
 
 // one guarded-site finding: count, ring lookup, first 16 logged
@@ -113,6 +116,221 @@ static void CfOnFault(const EXCEPTION_POINTERS* x) {
         Log("  %ld %s %08lX %lu %lu %lX %d %.1f", s, t.tag < CF_NTAGS ? kCfTag[t.tag] : "?", t.addr, t.size, t.tid, t.phase, t.job,
             g_cfQpf ? (double)(q.QuadPart - t.qpc) * 1000.0 / (double)g_cfQpf : -1.0);
     }
+    CeDump(x);  // docs/186 §8: our-events ring (OurEvents=1)
+}
+
+// ---- docs/186 §8: DrawGuards=1, the main-thread draw sites of the Apex pan crashes, and the OurEvents dump ----
+// Each guard sits right before the instruction that faulted, not on a function entry: Apex Radiance detours the entry of the
+// model part draw 0x6F6250 (RigTracker ModelDrawHook) and the call 0x6F68C5, so we take call sites inside the draw instead.
+//   0 model    call 0x6F6B5B -> 0x68EEF0 (thiscall getter of [this+0xC0]); this = ecx came from a local of 0x6F6250 (ebx =
+//              its model). 18.35 crash: this = 0x20.
+//   1 resource call 0x6FA2DB -> 0x6C93D0 (getter of [this+0x44]); ecx = what 0x6DB810 returned for member edi+0x210 (edi =
+//              0x6FA0B0's object). 18.37 crash: ecx = 0.
+//   2 effect   0x71D562 `mov eax,[edi+4]` + `mov [esi+3130h],eax` (9 bytes, jmp to the stub): eax = the render entry's effect
+//              instance, stored through at 0x71D56E (edi = entry, 0x50 bytes; esi = the effects list). 18.40 / 18.45: eax = 0.
+//              Flags are dead there (mov, mov, call follow).
+//   3 binding  call 0x68FDA4 -> 0x68E8F0 (cdecl key, table, count; key 0 returns the table when count != 0); table = binding
+//              edi +0x50, count +0x54. 19.26 crash: table 0xFFFFFFFF.
+// Good path: 2-4 compares and a jmp (no counter, no store). Bad: CdBad logs (first 8 per site) the pointer, the parent object
+// with its vtable and first words, the ring entries that hold either address, and the code addresses on the stack (Apex
+// frames show as ApexRadiance.asi+off); then the game's code runs unchanged and faults as before.
+static DWORD g_cdModelFn = 0x0068EEF0, g_cdResFn = 0x006C93D0, g_cdFxBack = 0x0071D56B, g_cdBindFn = 0x0068E8F0;
+static const DWORD kCdModelCall = 0x006F6B5B, kCdResCall = 0x006FA2DB, kCdFxAt = 0x0071D562, kCdBindCall = 0x0068FDA4;
+static const u8 kCdFxPro[] = {0x8B, 0x47, 0x04, 0x89, 0x86, 0x30, 0x31, 0x00, 0x00};  // mov eax,[edi+4] ; mov [esi+3130h],eax
+static volatile LONG g_cdLogs[4];
+static const char* const kCdSite[4] = {"model part draw 0x6F6250 (call 0x6F6B5B -> 0x68EEF0)",
+                                       "object draw 0x6FA0B0 (call 0x6FA2DB -> 0x6C93D0, resource of member +0x210)",
+                                       "Swarm effect list draw 0x71D440 (0x71D562, entry effect instance)",
+                                       "shader binding update 0x68FD80 (call 0x68FDA4 -> 0x68E8F0, binding table)"};
+
+// "module+0xoff" for a code address (TS3W.exe or any image), false = not executable image memory
+static bool CdCode(DWORD v, char* out, size_t cap) {
+    if (v >= 0x00401000 && v < 0x00F95000) { sprintf_s(out, cap, "0x%08lX", v); return true; }
+    MEMORY_BASIC_INFORMATION m;
+    if (v < 0x10000 || !VirtualQuery((void*)(uintptr_t)v, &m, sizeof(m)) || m.Type != MEM_IMAGE ||
+        !(m.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+        return false;
+    char path[MAX_PATH];
+    const DWORD n = GetModuleFileNameA((HMODULE)m.AllocationBase, path, MAX_PATH);
+    const char* b = n ? strrchr(path, '\\') : NULL;
+    sprintf_s(out, cap, "%s+0x%lX", b ? b + 1 : n ? path : "?", v - (DWORD)(uintptr_t)m.AllocationBase);
+    return true;
+}
+// "w0 w1 ..." of n dwords at p, or "unreadable"
+static void CdWords(DWORD p, int n, char* out, size_t cap) {
+    size_t o = 0;
+    out[0] = 0;
+    __try {
+        for (int i = 0; i < n && o + 10 < cap; i++) o += sprintf_s(out + o, cap - o, "%08lX ", ((const DWORD*)(uintptr_t)p)[i]);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { sprintf_s(out + o, cap - o, "unreadable"); }
+}
+static DWORD CdRead(DWORD p) {
+    __try { return *(const DWORD*)(uintptr_t)p; } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+
+// r = the pushad block (edi, esi, ebp, esp, ebx, edx, ecx, eax); r[3] = esp at the guard (site 0/1/3: [esp] = return address)
+static void __cdecl CdBad(int site, const DWORD* r) {
+    Ts3nCounters& k = ts3native_counters;
+    InterlockedIncrement(&k.cdBad[site]);
+    static const char* const kParent[4] = {"model (ebx)", "object (edi)", "render entry (edi)", "binding (edi)"};
+    const DWORD bad = site == 0 || site == 1 ? r[6] : site == 2 ? r[7] : CdRead(r[3] + 8);
+    const DWORD par = site == 0 ? r[4] : r[0];
+    CeRec(CE_DRAW_BAD, bad, (DWORD)site, par);
+    if (InterlockedIncrement(&g_cdLogs[site]) > 8) return;
+    const DWORD vt = CdRead(par);
+    char w[200], d1[220], d2[220], d3[220], d4[220];
+    CdWords(par, site == 2 ? 20 : 16, w, sizeof(w));
+    Log("crash forensics: DRAW BAD at %s: pointer 0x%08lX, %s 0x%08lX vtable 0x%08lX (%s), thread %lu, ebp 0x%08lX esi 0x%08lX; "
+        "%s words: %s", kCdSite[site], bad, kParent[site], par, vt, CfVtOk(vt) ? "TS3W .rdata" : "NOT a TS3W vtable",
+        GetCurrentThreadId(), r[2], r[1], kParent[site], w);
+    if (site == 1) {  // the member handle 0x6DB810 read: [m+8], low bits 3 set = unresolved (returns 0)
+        CdWords(par + 0x210, 4, w, sizeof(w));
+        Log("crash forensics:   member +0x210 words: %s", w);
+    } else if (site == 2) {  // esi = effects list, entries at [esi+0x3110], 0x50 bytes each
+        const DWORD arr = CdRead(r[1] + 0x3110);
+        Log("crash forensics:   effects list 0x%08lX vtable 0x%08lX, entry array 0x%08lX, entry index %ld", r[1], CdRead(r[1]),
+            arr, arr && par >= arr ? (LONG)((par - arr) / 0x50) : -1L);
+    } else if (site == 3) {  // esi = draw context, key [esi+0x30]; [esp+4] key, [esp+0xC] count
+        Log("crash forensics:   context 0x%08lX key 0x%08lX, table count %ld (0x68E8F0 with key 0 returns the table)", r[1],
+            CdRead(r[3] + 4), (LONG)CdRead(r[3] + 0xC));
+    }
+    CfDescribe(bad, d1, sizeof(d1));
+    CfDescribe(par, d2, sizeof(d2));
+    CeDescribe(bad, d3, sizeof(d3));
+    CeDescribe(par, d4, sizeof(d4));
+    Log("crash forensics:   pointer in P5 ring: %s", d1);
+    Log("crash forensics:   pointer in ours: %s", d3);
+    Log("crash forensics:   %s in P5 ring: %s", kParent[site], d2);
+    Log("crash forensics:   %s in ours: %s", kParent[site], d4);
+    // code addresses on the stack, nearest first (frames and residue alike; Apex's ModelDrawHook shows as ApexRadiance.asi+0x292BE4)
+    size_t o = 0;
+    char st[440], c[96];  // Log lines are 512 bytes
+    st[0] = 0;
+    __try {
+        const DWORD* sp = (const DWORD*)(uintptr_t)r[3];
+        for (int i = 0, n = 0; i < 256 && n < 16 && o + 100 < sizeof(st); i++)
+            if (CdCode(sp[i], c, sizeof(c))) o += sprintf_s(st + o, sizeof(st) - o, "%s[+0x%X] ", c, i * 4), n++;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    Log("crash forensics:   stack code words: %s", st);
+}
+
+static __declspec(naked) void CdModelThunk() {
+    __asm {
+        cmp ecx, 0x10000
+        jb bad
+        cmp ecx, 0xFFFF0000
+        jae bad
+        jmp dword ptr [g_cdModelFn]
+    bad:
+        pushad
+        push esp
+        push 0
+        call CdBad
+        add esp, 8
+        popad
+        jmp dword ptr [g_cdModelFn]
+    }
+}
+static __declspec(naked) void CdResThunk() {
+    __asm {
+        cmp ecx, 0x10000
+        jb bad
+        cmp ecx, 0xFFFF0000
+        jae bad
+        jmp dword ptr [g_cdResFn]
+    bad:
+        pushad
+        push esp
+        push 1
+        call CdBad
+        add esp, 8
+        popad
+        jmp dword ptr [g_cdResFn]
+    }
+}
+static __declspec(naked) void CdFxStub() {
+    __asm {
+        mov eax, [edi + 4]
+        mov [esi + 0x3130], eax
+        cmp eax, 0x10000
+        jb bad
+        cmp eax, 0xFFFF0000
+        jae bad
+        jmp dword ptr [g_cdFxBack]
+    bad:
+        pushad
+        push esp
+        push 2
+        call CdBad
+        add esp, 8
+        popad
+        jmp dword ptr [g_cdFxBack]
+    }
+}
+// cdecl: eax / edx are the callee's scratch registers, the arguments stay on the stack
+static __declspec(naked) void CdBindThunk() {
+    __asm {
+        mov eax, [esp + 8]  // table
+        cmp eax, 0xFFFF0000
+        jae bad
+        test eax, eax
+        jz count
+        cmp eax, 0x10000
+        jb bad
+    count:
+        cmp dword ptr [esp + 0xC], 0x100000  // shortcut: 1M entries as the sane bound [inferred]; a hit only logs
+        ja bad
+        jmp dword ptr [g_cdBindFn]
+    bad:
+        pushad
+        push esp
+        push 3
+        call CdBad
+        add esp, 8
+        popad
+        jmp dword ptr [g_cdBindFn]
+    }
+}
+
+static void CdInstall() {
+    Ts3nCounters& k = ts3native_counters;
+    const CallSite s[3] = {{kCdModelCall, g_cdModelFn, (void*)CdModelThunk}, {kCdResCall, g_cdResFn, (void*)CdResThunk},
+                           {kCdBindCall, g_cdBindFn, (void*)CdBindThunk}};
+    static const LONG bit[3] = {1, 2, 8};
+    static const char* const name[3] = {"crash forensics draw guard model 0x6F6B5B", "crash forensics draw guard resource 0x6FA2DB",
+                                        "crash forensics draw guard binding 0x68FDA4"};
+    for (int i = 0; i < 3; i++) if (PatchCalls(name[i], &s[i], 1)) k.cdReady |= bit[i];
+    if (CfJmp(kCdFxAt, kCdFxPro, sizeof(kCdFxPro), (void*)CdFxStub)) k.cdReady |= 4, Log("OK   crash forensics draw guard effect 0x71D562 (check only)");
+}
+
+// crash dump part 2: the fault and registers against our-events ring, the route job, the newest 64 events of each kind
+static void CeDump(const EXCEPTION_POINTERS* x) {
+    if (!g_ceOn) return;
+    const CONTEXT* c = x->ContextRecord;
+    const EXCEPTION_RECORD* r = x->ExceptionRecord;
+    const DWORD at = r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0;
+    char d[220];
+    CeEnt e;
+    const struct { const char* n; DWORD v; } regs[] = {{"fault address", at}, {"eax", c->Eax}, {"ebx", c->Ebx}, {"ecx", c->Ecx},
+                                                       {"edx", c->Edx}, {"esi", c->Esi}, {"edi", c->Edi}, {"ebp", c->Ebp}};
+    for (const auto& g : regs)
+        if (g.v >= 0x10000 && CeFind(g.v, &e)) {
+            CeDescribe(g.v, d, sizeof(d));
+            Log("crash forensics: ours: %s 0x%08lX: %s", g.n, g.v, d);
+        }
+    const LONG top = g_ceSeq;
+    Log("crash forensics: ours: route job %s (handle 0x%08lX, lock %p), draw guard hits %ld/%ld/%ld/%ld, %ld events recorded",
+        g_async.state == A_RUNNING ? "RUNNING (worker holds +0x918)" : "idle", g_async.handle, g_async.lock, ts3native_counters.cdBad[0],
+        ts3native_counters.cdBad[1], ts3native_counters.cdBad[2], ts3native_counters.cdBad[3], top);
+    for (u8 tag = 1; tag < CE_NTAGS; tag++) {
+        int n = 0;
+        for (LONG s = top; s > 0 && top - s < (LONG)kCeRing && n < 64; s--) {
+            const CeEnt& t = g_ceRing[(DWORD)(s - 1) & (kCeRing - 1)];
+            if (t.seq != s || t.tag != tag) continue;
+            if (!n++) Log("crash forensics: ours: %s (newest first: seq a x y thread job age-ms)", kCeTag[tag]);
+            Log("  %ld %08lX %lX %lX %lu %d %.1f", s, t.a, t.x, t.y, t.tid, t.job, CeAgeMs(t.qpc));
+        }
+    }
 }
 
 // TS3W.exe .rdata bounds from the loaded image (the vtables of its classes)
@@ -162,6 +380,12 @@ static bool ApplyCrashForensics(const wchar_t* ini) {
             if (CfJmp(kCfClrAt, kCfClrPro, sizeof(kCfClrPro), (void*)CfClrHook)) k.cfReady |= 4, Log("OK   detour crash forensics array clear 0x7B0A00 (check only)");
         } else Log("SKIP crash forensics guard at 0x7B0A00: prologue differs");
     }
+    // docs/186 §8: our-events ring and the draw guards (both default off)
+    if (GetPrivateProfileIntW(L"CrashForensics", L"OurEvents", 0, ini)) g_ceOn = 1, k.cdReady |= 16;
+    if (GetPrivateProfileIntW(L"CrashForensics", L"DrawGuards", 0, ini)) CdInstall();
+    Log("crash forensics: docs/186 §8: our-events ring %s (%lu events), draw guards model %s resource %s effect %s binding %s",
+        g_ceOn ? "on" : "off", kCeRing, k.cdReady & 1 ? "on" : "off", k.cdReady & 2 ? "on" : "off", k.cdReady & 4 ? "on" : "off",
+        k.cdReady & 8 ? "on" : "off");
     Log("crash forensics: on (docs/157 §11.7): ring %lu P5 heap events + g_rpUse holds, heap check %s, guards %s%s, .rdata 0x%08lX-0x%08lX",
         kCfRing, g_cfHeap ? "on" : "off (EA Free entry not the game's or ours)", k.cfReady & 2 ? "erase " : "", k.cfReady & 4 ? "clear" : "",
         g_cfVtLo, g_cfVtHi);
