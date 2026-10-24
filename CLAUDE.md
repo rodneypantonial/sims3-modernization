@@ -83,6 +83,7 @@ See `PLAN.md` ("Where things stand" and "Next tasks"): it is the source of truth
 - `tools/`: `extract-assemblies.ts` (script DLLs out of .package files) and Ghidra headless scripts (`tools/ghidra/run-headless.sh`); `tools/harness/apex-run.ts` (Apex in-game runner with our pair in a known state, crash triage per load, Bin pair always restored, `--restore` after a kill)
 
 ## Working style
+- The main agent orchestrates; triage, static analysis, fixes and queue/doc work go to sub-agents (`AGENTS.md` Rules, "Main agent orchestrates").
 - Rodney wants every avenue tried, including binary patches and DLL hooks.
 - Mark claims as verified, community-reported, or inferred, and confirm inferred ones in the disassembly or by measurement.
 - Change one thing at a time and compare against the baseline table.
