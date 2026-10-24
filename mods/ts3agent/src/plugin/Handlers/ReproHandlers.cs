@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
@@ -468,7 +469,7 @@ namespace Ts3Agent
 
         // sim_visit_lot {sim, lot, how?: "visit"} (lot "home", "far", "farhome" or a name): the game's own visit interaction (VisitCommunityLot for community lots, VisitLot for
         // homes), autonomous priority like a townie's own choice; triggers the lot-visit shortcuts on demand. how: "goto" = the plain
-        // lot trips GoToCommunityLot / GoToLot instead (shortcut switches gotocommunity / gotolot; visit / visitlot for "visit").
+        // lot trips GoToCommunityLot / GoToLot instead (shortcut switches gotocommunity / gotolot; visit / visitlot for "visit"). autonomous?: false = player-directed; on queued false, test + why say which Test gate refused.
         static object SimVisitLot(Args a)
         {
             Sim s = Util.FindSim(a, "sim");
@@ -477,7 +478,11 @@ namespace Ts3Agent
             bool go = string.Equals(a.Str("how", "visit"), "goto", StringComparison.OrdinalIgnoreCase);
             InteractionDefinition def = go ? (lot.IsCommunityLot ? GoToCommunityLot.Singleton : GoToLot.Singleton)
                 : lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
-            InteractionInstance i = def.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.Autonomous), true, true);
+            // autonomous: false = player-directed (UserDirected priority, isAutonomous false): skips Lot.CommonVisitTest's autonomous-only
+            // gates (visit frequency, LastVisitedSomeone < 1 day) and cancels the Sim's own queued autonomy, so a townie already visiting runs it now
+            bool auto = a.Bool("autonomous", true);
+            InteractionPriority pri = new InteractionPriority(auto ? InteractionPriorityLevel.Autonomous : InteractionPriorityLevel.UserDirected);
+            InteractionInstance i = def.CreateInstance(lot, s, pri, auto, true);
             Dictionary<string, object> r = Util.Obj();
             // vehicle: true reserves the own_vehicle object ("@vehicle"), as CarOwnable.VisitCommunityLot does before its visit
             if (a.Bool("vehicle", false))
@@ -487,7 +492,16 @@ namespace Ts3Agent
                 s.SetReservedVehicle(v);
                 r["vehicle"] = Util.ObjectName(v);
             }
-            r["queued"] = s.InteractionQueue.Add(i);
+            bool queued = s.InteractionQueue.Add(i);
+            r["queued"] = queued;
+            if (!queued) // why the definition's Test refused (InteractionQueue.InsertInteraction only returns false)
+            {
+                InteractionInstanceParameters ip = new InteractionInstanceParameters(new InteractionObjectPair(def, lot), s, pri, auto, true);
+                GreyedOutTooltipCallback cb = null;
+                try { r["test"] = def.Test(ref ip, ref cb).ToString(); if (cb != null) r["why"] = cb(); }
+                catch (ResetException) { throw; }
+                catch (Exception e) { r["test"] = "threw " + e.GetType().Name; }
+            }
             r["lot"] = lot.Name;
             r["interaction"] = def.GetType().DeclaringType != null ? def.GetType().DeclaringType.Name : def.GetType().Name;
             return r;

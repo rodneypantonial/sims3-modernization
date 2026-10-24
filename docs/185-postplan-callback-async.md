@@ -103,6 +103,12 @@ Selftest: a `tools/selftest` case with a fake route whose callback records call 
 
 BP spring save: lock the home door nearest the active Sim for everyone but the household (`@door.SetLockType SelectedHousehold`), send visitor townies on a lot visit into the home (their own task: own START), once with `asyncroute` off and once on. Expected today: off arm, the visitors walk to the locked door and show the door-locked failure; on arm, they fail in place. With `preplancb`: both arms the same. Unlock in cleanup.
 
+### 6.1 First run invalid: no visit queued (2026-10-24)
+
+`night-1024-new` job `bp-preplancb-order` passed on `preplancb_precalls >= 1`, but all 6 `sim_visit_lot` steps answered `queued:false`, so no visitor planned into the locked home in any arm [measured: job log]. Cause: the agent queued `VisitLot` as autonomous (`isAutonomous` true), so `InteractionQueue.InsertInteraction` ran `VisitLot.Definition.Test` -> `Lot.CommonVisitTest` with its autonomous-only gates; Wogan Hemlock was already on an autonomous visit (sets `LastAutonomousVisitDate`, visit-frequency gate) and Johnny Jones was going home from one (`LastVisitedSomeone` < 1 day gate) [verified source; which gate fired per visit is inferred, the agent did not report it]. The `preplancb_precalls` pass came from other plans.
+
+Fix: `sim_visit_lot {autonomous: false}` queues the visit player-directed (UserDirected priority, `isAutonomous` false: those gates are skipped, the Sim's own queued autonomy is cancelled, so the visit runs now); a refused visit answers `test` + `why` (the Test result and greyed-out tooltip). The repro's `stepsRequire: "sim_visit_lot.queued>=6"` (repros.json, checked by `profile-world.ts` through `fixes-require.ts` `stepTally`) fails the job unless every visit queued. Gates still left: nobody of the household at home, visitor greeted or inside the lot. Queue `tools/harness/queues/verify-preplancb-order.json` (correctness only). Not run.
+
 ## 7. Corrections
 
 - docs/11 §"C# alternatives": EA sets both delegates (`SimRoutingComponent`, `CarRoutingComponent`, `TombRoomManager`, `BunkBedContainer`, docs/93); mods such as GoHere and Overwatch add to them. Fixed in place.
