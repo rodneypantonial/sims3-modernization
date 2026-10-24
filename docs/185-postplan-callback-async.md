@@ -109,6 +109,10 @@ BP spring save: lock the home door nearest the active Sim for everyone but the h
 
 Fix: `sim_visit_lot {autonomous: false}` queues the visit player-directed (UserDirected priority, `isAutonomous` false: those gates are skipped, the Sim's own queued autonomy is cancelled, so the visit runs now); a refused visit answers `test` + `why` (the Test result and greyed-out tooltip). The repro's `stepsRequire: "sim_visit_lot.queued>=6"` (repros.json, checked by `profile-world.ts` through `fixes-require.ts` `stepTally`) fails the job unless every visit queued. Gates still left: nobody of the household at home, visitor greeted or inside the lot. Queue `tools/harness/queues/verify-preplancb-order.json` (correctness only). Not run.
 
+### 6.2 Second run invalid: celebrity-lot gate (2026-10-25)
+
+`verify-preplancb-order` job `bp-preplancb-order-verify` FAILED on `sim_visit_lot.queued=0 (want >=6)`; `preplancb_precalls >= 1` passed, no crash [measured: job log, chain log `evening-1024b.out`]. All 6 player-directed visits answered `test: Def_TestFailed`, `why: "This is a private residence. Please use the Electronic Gate to ring the household."` [measured]. Cause: the active household's home (Air Spray, BP) has an Electronic Gate, so `Lot.IsCelebrityLot` is set (residential + `IElectronicGate` count != 0) and `Lot.CommonVisitTest` refuses unless `Lot.CanVisitCelebrityLot`: an adult household member at home with `LTR.Liking > ElectronicGate.kVisitRelationshipThreshold` (25) toward the visitor [verified source: `Lot.cs`, `ElectronicGate.cs` in `game-copy/decompiled`]. This gate is not autonomous-only, so it likely also refused §6.1's visits [inferred]. Not a `preplancb` or door-order defect: no visit ever planned. Fix: two `modify_relationship {other: "active", liking: 50}` setup steps (cheat, labelled) after the lock step. Not run.
+
 ## 7. Corrections
 
 - docs/11 §"C# alternatives": EA sets both delegates (`SimRoutingComponent`, `CarRoutingComponent`, `TombRoomManager`, `BunkBedContainer`, docs/93); mods such as GoHere and Overwatch add to them. Fixed in place.
