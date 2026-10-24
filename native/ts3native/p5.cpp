@@ -29,6 +29,7 @@ static void P5cLend(void* lock, bool verify);   // p5c.cpp: P5bBegin, with every
 static void P5cTake();                          // p5c.cpp: P5bEnd
 static bool P5cStale(DWORD seq);                // p5c.cpp: a recorded routing write since the cut: never take the answer
 static bool P5cStaleEarly(DWORD seq, bool verify);  // p5c.cpp: the same, known before the acquire (0.35.26)
+static bool P5cStaleNow(DWORD seq, bool verify);    // p5c.cpp: P5cStaleEarly's test without its count (P6EarlyCopy, 0.36.56)
 
 static volatile LONG g_p5On;   // Mode=2 installed and not turned off
 static LONG g_p5TakeRfp = 8;   // [RouteSnap] TakeKinds bit 8: ReplanFromPosition answers taken (P5's default)
@@ -167,13 +168,15 @@ static LONGLONG g_p6Pick;   // worker: QPC at this job's pickup (P6 phase split)
 static DWORD g_p6PickSeq;   // ... and the job it belongs to
 static LONG g_p6PreUs;      // ... and P5PreLock's wait
 static void P5PreLockBody(const AsyncJob* j);
+static void P5EarlyCopy(const AsyncJob* j);
 static void P5PreLock(const AsyncJob* j) {
-    if (!j->p6T0) { P5PreLockBody(j); return; }
+    if (!j->p6T0) { P5PreLockBody(j); P5EarlyCopy(j); return; }
     LARGE_INTEGER q;
     QueryPerformanceCounter(&q);
     g_p6Pick = q.QuadPart, g_p6PickSeq = j->seq;
     P5PreLockBody(j);
-    g_p6PreUs = UsSince(q);
+    P5EarlyCopy(j);
+    g_p6PreUs = UsSince(q);  // the early acquire included: P6JobBegin splits its copy off
 }
 static void P5PreLockBody(const AsyncJob* j) {
     if (j->p4 < 2 || !j->p4Ver || !g_rpThreaded || g_p4Clone != &kPcProvider) return;
@@ -183,6 +186,68 @@ static void P5PreLockBody(const AsyncJob* j) {
         SetEvent(g_rpEvent);
         Sleep(0);
     }
+}
+
+// 0.36.56 (docs/94 §24.14): [RouteSnap] P6EarlyCopy (runtime switch p6Early, --ab routesnapearly; default 0). The own-only
+// acquire P5Plan makes in the lent window (0.35.26) runs here instead, on the worker after P5PreLock and before ServeAsync
+// takes the job's +0x918, so the copy is outside the job's A_RUNNING span (§24.11.4 (c)1(i)). Why it answers the same world:
+//   - an own-only acquire reads only the cut's private copies, the P3 images and the clone, and writes only g_pcWork and the
+//     clone (PcAcquireOwnOnly; no game call, PcActiveLot fault-guarded), so it needs no game lock; the clone is held still
+//     by g_rpUse from here to the job's release (only the consumer frees or applies to it, and only holding g_rpUse);
+//   - no lock-order cycle: the worker then waits for +0x918 holding g_rpUse, and no +0x918 holder waits for g_rpUse (the
+//     consumer only tries it under +0x918 and lets go of +0x918 before it blocks on g_rpUse, RpDrainBody; the sim never takes
+//     g_rpUse; the cut lock is not held past the acquire);
+//   - the checks PcAcquire made against live state (epoch, active lot, clone flags) are made again by P5Plan under the job's
+//     hold (P5EarlyRecheck); every other P5Plan refusal (capture, rtClosing / rtBusy, cold, the P5c write test before and
+//     after the run, the epoch after the run, nr) runs unchanged on the early clone.
+// Kept as before: a non-own-only acquire (game calls) runs in P5Plan under the hold; an early refusal ended the cut's hold
+// already (PcHoldEnd), so P5Plan takes the refusal without a second acquire or a P4CloneDrop.
+struct P5Early { DWORD seq, ver; P4Clone cl; int r; bool live; LONG copyUs; u64 active; };
+static P5Early g_p5e;  // worker only: the early acquire of the job ServeAsync is starting (live until its plan or its end)
+static void P5EarlyCopy(const AsyncJob* j) {
+    Ts3nCounters& k = ts3native_counters;
+    g_p5e.live = false;
+    if (!k.p6Early || j->p4 < 2) return;
+    if (!j->p4Ver || !g_p5On || !k.m2Take || !(k.snP4Ready & 1) || g_p4Clone != &kPcProvider) { InterlockedIncrement(&k.p6eSkip[2]); return; }
+    // P5Plan would skip the acquire: a recorded write since the cut (non-verify, P5c) or a refusal-storm pause
+    if (P5cStaleNow(j->seq, j->p4 == 3) || (g_p5StormUntil && GetTickCount64() < g_p5StormUntil)) { InterlockedIncrement(&k.p6eSkip[1]); return; }
+    if (!PcAcquireOwnOnly(j->p4Ver)) { InterlockedIncrement(&k.p6eSkip[0]); return; }
+    P5Early& x = g_p5e;
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    x.cl = P4Clone();
+    x.r = P4CloneAcquire(j->p4Ver, &x.cl);
+    const LONG us = UsSince(t0);
+    x.copyUs = x.r < 0 ? g_pcLastCopyUs : 0;
+    x.active = g_pcLastActive;
+    x.seq = j->seq, x.ver = j->p4Ver, x.live = true;
+    InterlockedExchangeAdd(&k.snMatUs, us);
+    InterlockedExchangeAdd(&k.p6eUs, us);
+    InterlockedExchangeAdd(&k.p6eCopyUs, x.copyUs);
+    InterlockedIncrement(x.r < 0 ? &k.p6eCopies : &k.p6eRefused);
+}
+// P5Plan: claims this job's early acquire, if any (*r = its result: -1 = the clone in *cl, held)
+static bool P5EarlyClaim(const P4Job& c, P4Clone* cl, int* r) {
+    P5Early& x = g_p5e;
+    if (!x.live || x.seq != c.seq || x.ver != c.ver) return false;
+    x.live = false;
+    *cl = x.cl, *r = x.r;
+    return true;
+}
+// P5Plan under the job's +0x918: PcAcquire's live-state tests again (they ran at the copy, before the hold)
+static int P5EarlyRecheck(const P4Clone& cl) {
+    Ts3nCounters& k = ts3native_counters;
+    if (cl.epoch != (DWORD)g_spEpoch || PcActiveLot() != g_p5e.active) { k.snPcRefused[5]++, g_pcAcqWhy = PS_MOVED; return P4_AB_EPOCH; }
+    if (!g_rpClone || g_rpNeedEpoch || g_rpBad || g_rpStale) { k.snPcRefused[2]++, g_pcAcqWhy = PS_NOCLONE; return P4_AB_MAT; }
+    return -1;
+}
+// ServeAsync after the IC, and on its back-out: an early clone no plan claimed goes back (g_rpUse, the cut's hold)
+static void P5EarlyEnd() {
+    if (!g_p5e.live) return;
+    g_p5e.live = false;
+    if (g_p5e.r >= 0) return;  // a refusal: the hold ended at the acquire
+    P4CloneRelease(&g_p5e.cl, 0, NULL, 0);
+    InterlockedIncrement(&ts3native_counters.p6eRel[2]);
 }
 
 // the clone run's nodes into the route's out list (empty: P5Plan checks it at entry). Same EASTL list, same allocator words
@@ -264,7 +329,30 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     }
     P4Clone cl = {};
     bool have = false, ran = false, lent = false, tried = false;
-    if (why < 0) {
+    int er = -1;  // P6EarlyCopy (0.36.56): the early acquire's result, -1 = its clone is in cl, held
+    const bool early = P5EarlyClaim(c, &cl, &er);
+    bool eHeld = early && er < 0;
+#ifdef TS3N_FAULTINJ
+    if (eHeld && (g_fiPlan & FI_OOM)) {  // as P4CloneAcquire's: the copy failed after the hold (refused as mat)
+        g_fiPlan &= ~FI_OOM;
+        P4CloneRelease(&cl, 0, NULL, 0);
+        eHeld = false, er = P4_AB_MAT;
+        Log("FaultInject: OOM in the early clone build (acquire refused as mat)");
+    }
+#endif
+    if (why < 0 && early) {
+        tried = true;
+        if (eHeld && (why = P5EarlyRecheck(cl)) >= 0) {
+            P4CloneRelease(&cl, 0, NULL, 0);
+            eHeld = false;
+            InterlockedIncrement(&k.p6eRel[1]);
+        } else if (eHeld) {
+            have = true;
+            InterlockedIncrement(&k.p6eUsed);
+        } else why = er;
+    } else if (early) {
+        if (eHeld) P4CloneRelease(&cl, 0, NULL, 0), InterlockedIncrement(&k.p6eRel[0]);  // the cut's hold ends with it
+    } else if (why < 0) {
         tried = true;
         // 0.35.26: the copy (5-6 ms on BP) inside the lent window when it makes no game call; else under the hold as before
         if (!noLend && g_p4Clone == &kPcProvider && PcAcquireOwnOnly(c.ver)) {
@@ -389,10 +477,12 @@ static void P6JobBegin(const AsyncJob* j) {
     const bool picked = g_p6PickSeq == j->seq && g_p6Pick >= j->p6T0 && g_p6Pick <= now;  // else (tests): all queue
     const LONGLONG pick = picked ? g_p6Pick : now;
     const LONG pre = picked ? g_p6PreUs : 0;
+    const LONG eCopy = picked && g_p5e.live && g_p5e.seq == j->seq ? g_p5e.copyUs : 0;  // P6EarlyCopy: its copy, inside pre
     t_p6 = P6Job();
     t_p6.t0 = j->p6T0, t_p6.cutQpc = j->p6CutQpc;
     t_p6.queueUs = P6Us(pick - j->p6T0);
-    t_p6.rpWaitUs = pre;
+    t_p6.rpWaitUs = pre - eCopy;
+    t_p6.copyUs = eCopy;
     t_p6.startUs = P6Us(now - pick) - pre;
     t_p6.out = 3;  // until P5Plan says otherwise (an IC that never reached Route_PlanLocked stays "other fallback")
     t_p6.lazyN0 = k.rjpN[0][kP6LazyPhase], t_p6.lazyUs0 = k.rjpUs[0][kP6LazyPhase];
@@ -449,6 +539,7 @@ static void ApplyP5(const wchar_t* ini) {
     // P6 (0.36.41, docs/94 §24): TakeKinds bit 1 = own Route.Plan jobs too (bits 2, 4 not built); ShareCuts defaults on with it
     const int tk = GetPrivateProfileIntW(L"RouteSnap", L"TakeKinds", 8, ini);
     g_p6LogUs = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"P6LogMs", 20, ini), 0, 600000) * 1000;
+    k.p6Early = GetPrivateProfileIntW(L"RouteSnap", L"P6EarlyCopy", 0, ini) ? 1 : 0;  // 0.36.56 (§24.14); runtime switch p6Early
     g_p5TakeRfp = tk & 8;
     k.p6Plan = tk & 1;
     k.p6Share = GetPrivateProfileIntW(L"RouteSnap", L"ShareCuts", tk & 1, ini) ? 1 : 0;
@@ -461,8 +552,9 @@ static void ApplyP5(const wchar_t* ini) {
     k.m2Ready = 1;
     g_p5On = 1;
     Log("OK   route snapshot P5 (Mode=2): %s jobs take the clone answer; ShareCuts=%ld; VerifyEvery=%ld; door asks proxied to the "
-        "sim thread; fallback = the game's own plan%s", take == 9 ? "Route.Plan (own) and ReplanFromPosition" : take & 1 ? "Route.Plan (own)" :
-        "ReplanFromPosition", k.p6Share, g_p5Verify, g_p5VerLend ? "; VerifyLend=1 (verify jobs lend +0x918 too)" : "");
+        "sim thread; fallback = the game's own plan%s%s", take == 9 ? "Route.Plan (own) and ReplanFromPosition" : take & 1 ? "Route.Plan (own)" :
+        "ReplanFromPosition", k.p6Share, g_p5Verify, g_p5VerLend ? "; VerifyLend=1 (verify jobs lend +0x918 too)" : "",
+        k.p6Early ? "; P6EarlyCopy=1 (own-only copies before the job's +0x918)" : "");
 #ifdef TS3N_FAULTINJ
     g_fiMask = GetPrivateProfileIntW(L"RouteSnap", L"FaultInject", 0, ini) & FI_LIVE;
     g_fiEvery = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"FaultInjectEvery", 10, ini), 1, 100000);

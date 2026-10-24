@@ -375,6 +375,7 @@ static void PcDrop(DWORD ver) { PcHoldEnd(ver); }
 static bool g_pcBorrowed;  // sim: the last PcCutFn result was a borrowed cut
 static LONGLONG g_pcCutQpc;  // sim: QPC of the cut the last PcCutFn returned (P6 phase split)
 static LONG g_pcLastCopyUs;  // worker: the copy time of the last PcAcquire (0 = no copy; P6 phase split)
+static u64 g_pcLastActive;   // worker: the active lot id of the cut the last successful PcAcquire copied (P6EarlyCopy recheck)
 static DWORD PcBorrow() {
     Ts3nCounters& k = ts3native_counters;
     const bool m2 = k.snP4Mode == 2 && k.p6Share;
@@ -976,6 +977,7 @@ static int PcAcquireBody(DWORD ver, P4Clone* out) {
         SpVerRef(w.v);
         w.ver = ver;
         out->world = w.world, out->ver = ver, out->epoch = (DWORD)c.epoch, out->fresh = w.fresh;
+        g_pcLastActive = c.active;
         if (w.fresh) g_p4Work.stamp = c.stamp;  // a new A* object has no node with any stamp: start where the game is
         w.fresh = 0;
         k.snPcAcquired++;

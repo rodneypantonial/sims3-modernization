@@ -1535,6 +1535,10 @@ rpc.exports = {
       // v121 (docs/94 §24.8.4, p4lotdump.h): [RouteSnap] M2LotDump / M2Box and the "obst" frame fix (ldObW / ldObL)
       if (c.readS32() >= 121) f.push('ldDumps', 'ldBox', 'ldBusy', 'ldNoLot', 'ldEnts', 'ldDiff', 'ldKeyDiff', 'ldKeyOrigin', 'ldObW',
           'ldObL', ...n('ldSpare', 6));
+      // v122 (docs/94 §24.14, p5.cpp): [RouteSnap] P6EarlyCopy, the own-only copy before the job's +0x918 (p6eRel_<i>: 0 plan refused
+      // before the acquire, 1 plan-entry recheck, 2 unused; p6eSkip_<i>: 0 not own-only, 1 stale / storm, 2 no cut / provider)
+      if (c.readS32() >= 122) f.push('p6Early', 'p6eCopies', 'p6eRefused', 'p6eUsed', ...n('p6eRel', 3), ...n('p6eSkip', 3), 'p6eUs',
+          'p6eCopyUs', ...n('p6eSpare', 4));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.55"
+#define TS3NATIVE_VERSION "0.36.56"
 
 typedef unsigned char u8;
 
@@ -1898,8 +1898,22 @@ struct Ts3nCounters {
     LONG ldObW;                       // +0x4B5C, "obst" footprints listed through the world box (every capture, ShadowObst)
     LONG ldObL;                       // +0x4B60, "obst" footprints listed only through the lot-frame box
     LONG ldSpare[6];                  // +0x4B64, reserved with native-v121 (16 int32)
+    // v122 (0.36.56, docs/94 §24.14, p5.cpp): [RouteSnap] P6EarlyCopy. An armed Mode=2 job's own-only acquire (the copy) runs
+    // on the worker before ServeAsync takes the job's +0x918, so the job's A_RUNNING span no longer holds the copy
+    volatile LONG p6Early;            // +0x4B7C, switch (--ab routesnapearly): 1 = early copy on
+    LONG p6eCopies;                   // +0x4B80, early acquires that gave a clone (held until the job's plan or its end)
+    LONG p6eRefused;                  // +0x4B84, early acquires the provider refused (the plan takes the refusal, no second try)
+    LONG p6eUsed;                     // +0x4B88, early clones the job's P5Plan ran (in place of its own acquire)
+    LONG p6eRel[3];                   // +0x4B8C, early clones released unrun: 0 the plan refused before the acquire (capture,
+                                      //   stale, cold, storm), 1 the plan-entry recheck (epoch, active lot, clone flags), 2 unused
+                                      //   (the IC never reached Route_PlanLocked, or the job backed out)
+    LONG p6eSkip[3];                  // +0x4B98, armed jobs not copied early: 0 not own-only (game calls: the plan acquires under
+                                      //   the hold as before), 1 already stale or storm pause, 2 no cut / provider / Mode=2 off
+    LONG p6eUs;                       // +0x4BA4, early acquire time (consumer wait + copy), not under +0x918
+    LONG p6eCopyUs;                   // +0x4BA8, of it, the copy
+    LONG p6eSpare[4];                 // +0x4BAC, reserved with native-v122 (16 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {121,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {122,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2443,6 +2457,7 @@ static void P4Shadow();                // after J_DONE: the clone run, compare, 
 static void P4ShadowIdle();            // nothing queued: a parked shadow (p4.cpp, 0.34.1)
 static void P4OnStart(AsyncJob* j);    // sim, START: sampling and the clone cut
 static void P5PreLock(const AsyncJob* j);  // p5.cpp: worker, before a Mode=2 job takes +0x918
+static void P5EarlyEnd();                  // p5.cpp: worker, an early clone (P6EarlyCopy) the job never ran goes back
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline);
 static LONG __fastcall LockReleaseHook(void* lock, void* edx);  // routegate.cpp
 static int g_inInvoke;  // > 0 while the caller/owner thread runs a managed call for the worker (ServeInvoke)
@@ -2776,6 +2791,7 @@ static void ServeAsync() {
         if (late) {  // backed out as the early refusal above: J_SKIPPED, the collect plans synchronously
             InterlockedExchange(&g_async.state, A_IDLE);
             LockReleaseHook(j->lock, NULL);
+            P5EarlyEnd();  // P6EarlyCopy (docs/94 §24.14): its clone and the cut's hold go back
             g_jobFb = g_jobOwn = 0;
             TwArm(false);
             InterlockedIncrement(&k.asyncSkipped);
@@ -2815,6 +2831,7 @@ static void ServeAsync() {
         CallIc(j->kind, j->result, j->handle, j->pt);
         t_hcJob = 0;
         LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below
+        P5EarlyEnd();    // P6EarlyCopy (docs/94 §24.14): an early clone the IC never planned with (no Route_PlanLocked)
         InterlockedExchange((volatile LONG*)&g_pdWkTid, 0);
         t_scProbe = 0;
         const LONGLONG dl = t_fbDeadline;
