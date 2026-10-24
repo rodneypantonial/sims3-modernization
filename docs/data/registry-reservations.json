@@ -21,6 +21,90 @@
       "what": "overwatchstucknotice: Overwatch stuck notices held, summaries shown, Sims named",
       "at": "2026-10-24T11:11:41.583Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab0856511fbd1c793"
+    },
+    {
+      "id": "native-v114",
+      "kind": "native",
+      "version": 114,
+      "from": 18288,
+      "to": 18323,
+      "by": "agent-ae63bc454a51ea96d",
+      "what": "docs/157 §11.7 [CrashForensics] (cf*): free ring, guarded sites 0x5EE1E0/0x7B0A00, heap check, crash dump",
+      "at": "2026-10-24T11:29:11.747Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae63bc454a51ea96d"
+    },
+    {
+      "id": "fixes-293",
+      "kind": "fixes",
+      "from": 293,
+      "to": 294,
+      "by": "owprobeplans",
+      "what": "owprobeplans: stuck-check probe plans hidden from Overwatch StuckCheck V2, stuck-check runs flagged",
+      "at": "2026-10-24T11:41:33.184Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3d3511e007f3fea2"
+    },
+    {
+      "id": "fixes-295",
+      "kind": "fixes",
+      "from": 295,
+      "to": 296,
+      "by": "preplancb",
+      "what": "preplancb: AboutToPlanCallback pre-calls before START, LockedDoorsDuringPlan lists restored",
+      "at": "2026-10-24T11:44:14.238Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa70b5325b9fd94b7"
+    },
+    {
+      "id": "native-v115",
+      "kind": "native",
+      "version": 115,
+      "from": 18324,
+      "to": 18347,
+      "by": "agent-a22647d1ebb9cc740",
+      "what": "docs/186 §8 [CrashForensics] DrawGuards + OurEvents (cd*/ce*): draw guards 0x6F6250/0x6FA0B0/0x71D440/0x6F4D40, our-events ring",
+      "at": "2026-10-24T12:16:03.241Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a22647d1ebb9cc740"
+    },
+    {
+      "id": "native-v116",
+      "kind": "native",
+      "version": 116,
+      "from": 18348,
+      "to": 18371,
+      "by": "worktree-agent-a827b66c09c73be3c",
+      "what": "docs/186 §9 [CrashForensics] EffectLog (Swarm render list add/remove ring)",
+      "at": "2026-10-24T12:49:56.091Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a827b66c09c73be3c"
+    },
+    {
+      "id": "native-v117",
+      "kind": "native",
+      "version": 117,
+      "from": 18372,
+      "to": 18395,
+      "by": "worktree-agent-af794ebdd82d2c528",
+      "what": "docs/186 §10 CrashForensics ObjResLog (0.36.46)",
+      "at": "2026-10-24T13:30:36.167Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af794ebdd82d2c528"
+    },
+    {
+      "id": "ledger-327",
+      "kind": "ledger",
+      "from": 327,
+      "to": 327,
+      "by": "worktree-agent-af794ebdd82d2c528",
+      "what": "docs/186 §10 fur model LOD handle crash, ObjResLog",
+      "at": "2026-10-24T13:30:36.357Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af794ebdd82d2c528"
+    },
+    {
+      "id": "ledger-328",
+      "kind": "ledger",
+      "from": 328,
+      "to": 328,
+      "by": "agent-ae6d9b88eae98e9a5",
+      "what": "docs/187 Apex compat map",
+      "at": "2026-10-24T13:41:40.192Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae6d9b88eae98e9a5"
     }
   ]
 }
