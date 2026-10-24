@@ -1,5 +1,5 @@
 {
-  "note": "Rerun of sv-jobyield-verify: the agent lacked the jobyield switch on 10-24 (fixed a67b8993).",
+  "note": "Reruns: sv-jobyield-verify (agent lacked the jobyield switch, fixed a67b8993) and ip-owprobeplans-ab (35 sim-minute waits by simMinutes, 2026-10-25).",
   "jobs": [
     {
       "id": "sv-jobyield-verify",
@@ -32,6 +32,30 @@
       ],
       "noiseCheck": false,
       "timeoutMin": 25
+    },
+    {
+      "asi": "game-copy/ts3native.asi.p6f",
+      "minCounters": 114,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "timeoutMin": 25,
+      "id": "ip-owprobeplans-ab",
+      "note": "Rerun of sv-owprobeplans-ab on IP (SV has no sea lot). owprobeplans (docs/163 §8-9): EA stuck-check probe plans hidden from NRaas Overwatch Stuck Check V2. Needs Overwatch installed with V2 on and the log line StuckCheck.OnPostPlan: ok. Pass: no crash; on arm: Overwatch resets from probe plans 0, owprobeplans_hidden >= 1; off arm shows the Overwatch counting (reset or rising count).",
+      "save": "Baseline-IP-Spring",
+      "ini": {
+        "CrashForensics.Enabled": 1,
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 15,
+          "repro": "owprobeplans-stuckcheck-ab",
+          "fixesRequire": "owprobeplans_runs>=1"
+        }
+      }
     }
   ]
 }

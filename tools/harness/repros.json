@@ -22852,8 +22852,11 @@
         "args": {
           "speed": "ultra"
         },
-        "waitS": 45,
-        "note": "~35 sim-minutes: past Overwatch's mRouteFailTestMinutesV2 (30)"
+        "waitUntil": {
+          "simMinutes": 35
+        },
+        "maxS": 90,
+        "note": "35 sim-minutes: past Overwatch's mRouteFailTestMinutesV2 (30); 45 s at ultra ran 475 sim-minutes on 2026-10-25 and the crowd left"
       },
       {
         "cmd": "set_speed",
@@ -22923,8 +22926,11 @@
         "args": {
           "speed": "ultra"
         },
-        "waitS": 45,
-        "note": "~35 sim-minutes: past Overwatch's mRouteFailTestMinutesV2 (30)"
+        "waitUntil": {
+          "simMinutes": 35
+        },
+        "maxS": 90,
+        "note": "35 sim-minutes: past Overwatch's mRouteFailTestMinutesV2 (30); 45 s at ultra ran 475 sim-minutes on 2026-10-25 and the crowd left"
       },
       {
         "cmd": "set_speed",
