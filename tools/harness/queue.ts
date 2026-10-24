@@ -430,16 +430,53 @@ export function asyncIdle(ini: string, c0: any, c1: any): string {
 // post-run self check of a profile job, beside asyncIdle: every enabled feature must show work. ini keys (all >= 1) -> /native
 // counters whose summed rise must be > 0; an asi without the counter (older version) is skipped. Counter names: tools/probe/agent.js
 // nativeCounters (rgEntries v16, usfDeferred v74, rcDeferred/rcWould v104; RefcountGuardMode 0 counts rcWould only)
-export const ACTIVITY: { what: string; on: string[]; counters: string[] }[] = [
+// ts3fixes rows (fix set): switch on in the agent's `patches` reply -> its `patches` counters (PatchHandlers.cs) must rise, but
+// only when the job's sim time covered the game event that runs the fix (when: '3am' = the 3 AM Overwatch/stuck-check alarms,
+// 'load' = ErrorTrap's pass a sim-minute after a world load, counted since the session's load); else "not reached", never void.
+// standDown: an applied-log line that turns the fix off for this install (mod missing, other build, upstream marker): skip.
+// NOTE 2026-10-24: a hitch analysis concluded these fixes never ran because their task names never showed in hitch lines
+// (>= 300 ms) while the live counters showed them running. Task names in hitch lines are not evidence of a fix being off: a fix
+// that works makes its ticks short, so it drops out of the hitch lines. Judge by these counters.
+export const ACTIVITY: { what: string; on: string[]; counters: string[]; fix?: string; when?: '3am' | 'load'; standDown?: RegExp }[] = [
   { what: '[RouteGate] Enforce', on: ['RouteGate.Enabled', 'RouteGate.Enforce'], counters: ['rgEntries'] },
   { what: '[Discourage] DeferFootprint', on: ['RouteAsync.Enabled', 'RouteAsync.Mode', 'Discourage.Enabled', 'Discourage.DeferFootprint'], counters: ['usfDeferred'] },
   { what: '[RouteAsync] RefcountGuard', on: ['RouteAsync.Enabled', 'RouteAsync.Mode', 'RouteAsync.RefcountGuard'], counters: ['rcDeferred', 'rcWould'] },
+  { what: 'ts3fixes overwatchchain', on: [], fix: 'overwatchchain', when: '3am', counters: ['owchain_alarms', 'owspread_types_run'], standDown: /^overwatchspread: .*\boff\b/ },
+  { what: 'ts3fixes stuckcheckasync', on: [], fix: 'stuckcheckasync', when: '3am', counters: ['stuckcheckasync_queued', 'stuckcheckasync_run'] },
+  { what: 'ts3fixes errortrapspread', on: [], fix: 'errortrapspread', when: 'load', counters: ['etspread_passes'], standDown: /^errortrapspread: .*\boff\b/ },
 ];
 export function featureIdle(ini: string, c0: any, c1: any): string[] {
-  return ACTIVITY.filter(a => a.on.every(k => iniNum(ini, k.split('.')[0], k.split('.')[1]) >= 1) && c1 && a.counters.every(k => k in c1)).flatMap(a => {
+  return ACTIVITY.filter(a => !a.fix && a.on.every(k => iniNum(ini, k.split('.')[0], k.split('.')[1]) >= 1) && c1 && a.counters.every(k => k in c1)).flatMap(a => {
     const d = a.counters.reduce((s, k) => s + Number(c1[k]) - Number(c0?.[k] ?? 0), 0);
     return d > 0 ? [] : [`self check: ${a.what} on but ${a.counters.join('+')} rose ${d}: feature idle, run void`];
   });
+}
+// did sim time t0 -> t1 (agent `time`: minutes_total, clock "HH:MM") pass the event, with `margin` sim minutes for the fix to run?
+// 3am: the next 03:00 after t0 (exactly 03:00 at t0 counts as the next day's: fired or not is unknown); load: >= margin minutes ran
+export function eventCovered(when: '3am' | 'load', t0: any, t1: any, margin = 10): boolean {
+  const e = Number(t1?.minutes_total) - Number(t0?.minutes_total), m = /^(\d+):(\d+)$/.exec(String(t0?.clock ?? ''));
+  if (!(e >= 0)) return false;
+  if (when === 'load') return e >= margin;
+  if (!m) return false;
+  const dist = ((180 - (Number(m[1]) * 60 + Number(m[2]))) % 1440 + 1440) % 1440 || 1440;
+  return e >= dist + margin;
+}
+// post-run check of the ts3fixes rows (p0/p1 = agent `patches` results before/after, t0/t1 = agent `time`): fails = void lines,
+// notes = "not reached" / stood-down lines, counters = before/after of every row's counters (recorded in the queue row)
+export function fixActivity(p0: any, p1: any, t0: any, t1: any) {
+  const fails: string[] = [], notes: string[] = [], counters: Record<string, { before: number | null; after: number }> = {};
+  const applied: string[] = Array.isArray(p1?.applied) ? p1.applied.map(String) : [];
+  for (const a of ACTIVITY.filter(x => x.fix && p1?.[x.fix] === true && x.counters.every(k => k in p1))) {
+    for (const k of a.counters) counters[k] = { before: p0 && k in p0 ? Number(p0[k]) : null, after: Number(p1[k]) };
+    const off = a.standDown && applied.find(l => a.standDown!.test(l));
+    if (off) { notes.push(`${a.what}: stood down (${off.slice(0, 100)})`); continue; }
+    // load: the pass may predate the before read (load, then job), so the session total counts; 3am: this job's rise
+    const d = a.counters.reduce((s, k) => s + Number(p1[k]) - (a.when === 'load' ? 0 : Number(p0?.[k] ?? 0)), 0);
+    if (d > 0) continue;
+    if (eventCovered(a.when!, t0, t1)) fails.push(`self check: ${a.what} on but ${a.counters.join('+')} ${a.when === 'load' ? 'is' : 'rose'} ${d} although sim time ${t0?.clock}+${Math.round(Number(t1?.minutes_total) - Number(t0?.minutes_total))} min covered ${a.when === '3am' ? '03:00' : 'the after-load pass'}: fix idle, run void`);
+    else notes.push(`${a.what}: not reached (sim ${t0?.clock ?? '?'} +${Math.round(Number(t1?.minutes_total) - Number(t0?.minutes_total)) || 0} min, no ${a.when === '3am' ? '03:00' : 'after-load pass'})`);
+  }
+  return { fails, notes, counters };
 }
 // profile.fixesOn: profile-world.ts prints `fixes on: <names> (verified)` after reading the switches back; '' when it did
 export const fixesOnFail = (fixesOn: string | undefined, out: string) => !fixesOn || out.includes(`fixes on: ${fixesOn} (verified)`) ? ''
@@ -662,6 +699,28 @@ if (values['self-check']) {
   assert.deepEqual(featureIdle(fIni, { rgEntries: 5, usfDeferred: 1, rcDeferred: 2, rcWould: 0 }, { rgEntries: 5, usfDeferred: 7, rcDeferred: 2, rcWould: 0 }),
     ['self check: [RouteGate] Enforce on but rgEntries rose 0: feature idle, run void', 'self check: [RouteAsync] RefcountGuard on but rcDeferred+rcWould rose 0: feature idle, run void']);
   assert.deepEqual(featureIdle(fIni, {}, { rgEntries: 3 }), []); // v16 asi: no usf*/rc* fields
+  // ts3fixes rows: 3 AM covered or not, after-load pass by session total, stand-down, switch off / old agent = skip
+  assert.equal(eventCovered('3am', { minutes_total: 0, clock: '02:00' }, { minutes_total: 70 }), true);
+  assert.equal(eventCovered('3am', { minutes_total: 0, clock: '02:00' }, { minutes_total: 65 }), false);
+  assert.equal(eventCovered('3am', { minutes_total: 0, clock: '04:00' }, { minutes_total: 600 }), false);
+  assert.equal(eventCovered('3am', { minutes_total: 0, clock: '23:50' }, { minutes_total: 200 }), true);
+  assert.equal(eventCovered('3am', { minutes_total: 0, clock: '03:00' }, { minutes_total: 30 }), false);
+  assert.equal(eventCovered('3am', { minutes_total: 0 }, { minutes_total: 3000 }), false); // no clock: unknown, never void
+  assert.equal(eventCovered('load', { minutes_total: 5 }, { minutes_total: 20 }), true);
+  const fx = { overwatchchain: true, stuckcheckasync: true, errortrapspread: true, owchain_alarms: 2, owspread_types_run: 40, stuckcheckasync_queued: 10, stuckcheckasync_run: 10, etspread_passes: 1 };
+  const night = [{ minutes_total: 0, clock: '01:00' }, { minutes_total: 300, clock: '06:00' }];
+  assert.deepEqual(fixActivity(fx, { ...fx, owchain_alarms: 3, stuckcheckasync_run: 22 }, night[0], night[1]).fails, []);
+  const idleR = fixActivity(fx, fx, night[0], night[1]);
+  assert.equal(idleR.fails.length, 2); assert.match(idleR.fails[0], /overwatchchain on but owchain_alarms\+owspread_types_run rose 0 .*03:00/);
+  assert.deepEqual(idleR.counters.owchain_alarms, { before: 2, after: 2 });
+  const dayR = fixActivity(fx, fx, { minutes_total: 0, clock: '09:00' }, { minutes_total: 120 });
+  assert.deepEqual(dayR.fails, []); assert.equal(dayR.notes.length, 2); assert.match(dayR.notes[0], /not reached \(sim 09:00 \+120 min, no 03:00\)/);
+  const noEt = { ...fx, etspread_passes: 0, applied: ['errortrapspread: ErrorTrap not loaded, off'] };
+  const etR = fixActivity(noEt, noEt, night[0], { minutes_total: 20 });
+  assert.deepEqual(etR.fails, []); assert.equal(etR.notes.at(-1), 'ts3fixes errortrapspread: stood down (errortrapspread: ErrorTrap not loaded, off)');
+  assert.match(fixActivity({ ...fx, etspread_passes: 0 }, { ...fx, etspread_passes: 0 }, night[0], { minutes_total: 20 }).fails.join(), /errortrapspread on but etspread_passes is 0/);
+  assert.deepEqual(fixActivity(fx, { ...fx, overwatchchain: false, stuckcheckasync: false, errortrapspread: false }, night[0], night[1]), { fails: [], notes: [], counters: {} });
+  assert.deepEqual(fixActivity(null, { overwatchchain: true }, night[0], night[1]).fails, []); // old agent: no counters
   assert.deepEqual(featureIdle(fIni.replace('DeferFootprint=1', 'DeferFootprint=0').replace('Mode=1', 'Mode=0'), {}, { rgEntries: 3, usfDeferred: 0, rcDeferred: 0, rcWould: 0 }), []);
   assert.deepEqual(featureIdle(fIni, null, null), []);
   assert.equal(fixesOnFail(undefined, ''), ''); assert.equal(fixesOnFail('a,b', '12:00:00 fixes on: a,b (verified)\n'), '');
@@ -1305,6 +1364,8 @@ for (const [n, j] of jobs.entries()) {
     const c0 = await get(resetMax ? 'native?vfresetmax=1' : 'native'); // read first, then the [Verify] maxima start again
     const gate = counterGate(c0, j.minCounters);
     if (gate) throw new Error(`${gate}; refused, nothing run`);
+    const fixRead = async () => ({ p: (await agent('patches'))?.result, t: (await agent('time'))?.result }); // ts3fixes rows of ACTIVITY
+    const fx0 = j.run.profile || j.run.soak ? await fixRead() : null;
     const items = itemsOf(j), args = j.run.profile && !items ? profileArgs(j, j.run.profile, profileTag(j), sessionFlags(j)) : runArgs(j);
     let afterRun: { mem: any; native: any } | null = null;
     // early machine-load verdict (PLAN.md 2026-10-24): a timing run on a noisy machine stops ~2.5 min in instead of finishing void;
@@ -1450,6 +1511,13 @@ for (const [n, j] of jobs.entries()) {
     const idle = j.run.menuMemory ? '' : asyncIdle(jobIniText, c0, c1); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
     for (const f of j.run.profile ? featureIdle(jobIniText, c0, c1) : []) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
+    if (fx0) {
+      const fx1 = await fixRead(), fa = fixActivity(fx0.p, fx1.p, fx0.t, fx1.t);
+      row.fixActivity = { simStart: fx0.t?.clock, simMinutes: Number(fx1.t?.minutes_total) - Number(fx0.t?.minutes_total), counters: fa.counters, notes: fa.notes };
+      const cs = Object.entries(fa.counters).map(([k, v]) => `${k} ${v.before ?? '?'}->${v.after}`).join(', ');
+      if (cs || fa.notes.length) row.verdict.push(`ts3fixes activity: ${[cs, ...fa.notes].filter(Boolean).join('; ')}`);
+      for (const f of fa.fails) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
+    }
     if (j.minCounters !== undefined) { row.nativeDump = join(OUT, `${queueName}-${date}-${j.id}-native.json`); writeFileSync(row.nativeDump, JSON.stringify({ before: c0, after: c1, maxReset: resetMax && Number(c0?.vfMaxReset) > 0 }, null, 1)); }
     if (c1?.autshadow?.ledger) {  // [AutShadow] Ledger=1: one line per docs/51 item
       const lr = ledgerReport(c0, c1, j.run?.profile?.minutes ?? 10);
