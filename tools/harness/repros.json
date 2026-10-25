@@ -21520,8 +21520,9 @@
     "bug": "Player report 2026-10-24 (Discord): \"save is stuck\" with v0.1.5 + NRaas Saver. Saver V22 autosaves from its own task while the game runs: in Live mode optional map view (Camera.ToggleMapView + SpeedTrap.Sleep), optional pause (mPauseOnSave, default off), then Common.FunctionTask.Perform(OnSave) -> OptionsModel.SaveGame(true, true, saveAs) under base + cycle count; our async route jobs are running then and the save write takes the routing lock (world+0x918, infinite deadline) in Lot_SaveRouting 0xAB1E60 (docs/25 §8)",
     "fix": "none (check of the shipped v0.1.5 with the real NRaas Saver V22 installed: queue job fixes.install nraas-saver)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-24): never run. Needs NRaas_Saver.package (V22, sha256 86150063...) installed (queue fixes.install nraas-saver; fixes.json source: put it in ~/Downloads/ts3-fixes). Saver configured at runtime: mPauseOnLoad off (its load alarm may still pause once: the loop sets ultra), mRealMinutesBetweenSaves 2, then NRaas.Saver.RestartTimers (what its RealTimeSaveMinutes option does after a change); mPauseOnSave and mSwitchToMapView stay at their defaults (off). Saver saves on its own real-time timer; the loop keeps 30+ Sims routing and counts Saver's completed saves (save_watch new_saves) until 8, cap 22 min. Saver version: save_watch saver_version (NRaas.VersionStamp.sVersion of the assembly that holds NRaas.Saver; 22 expected). Pass: every save finishes within 120 s (save_watch fails the step and the job otherwise), no crash, no hang (run guard progress checks), ts3native.log has no FAIL lines (logForbid). Per save in <tag>-repro.jsonl (save_watch results): ms, max_gap_ms (the native write), call_ms, modal, file, async_5s_before / async_during (ts3fixes asyncroute_started [56]: route jobs starting around the save). Scratch saves SaverChk-* cycle through 5 names (overwritten each run; delete by hand if wanted).",
-    "expect": "no crash; >= 8 Saver saves recorded (via watch), each ms < 120000, file SaverChk-R-<1..4>.sims3; save_watch never fails; ts3native.log no FAIL lines",
+    "note": "First run bp-hf-saver-real 2026-10-25 (hotfix-016 gate): Saver made no save in 12 min, yet the old save_watch counted 8 (15-62 ms SaveGameInProgress flickers that left the file on SaverChk-R-0, every 90 s). Since then save_watch counts only Saver-made saves (a game save none of our commands started that ended on a new file, SaverCount.cs), a saverArm step after RestartTimers fails with Saver's reason (sTimer null, SaveStyle, IsValidState: modal window / saving disabled / sub state) when its timer cannot save, every save_watch result carries saver (timer, stopwatch, sCount, IsValidState), and stepsRequire fails the job when Saver made 0 saves. Needs NRaas_Saver.package (V22, sha256 86150063...) installed (queue fixes.install nraas-saver; fixes.json source: put it in ~/Downloads/ts3-fixes). Saver configured at runtime: mPauseOnLoad off (its load alarm may still pause once: the loop sets ultra), mRealMinutesBetweenSaves 2, then NRaas.Saver.RestartTimers (what its RealTimeSaveMinutes option does after a change); mPauseOnSave and mSwitchToMapView stay at their defaults (off). Saver saves on its own real-time timer; the loop keeps 30+ Sims routing and counts Saver's completed saves (save_watch new_saves) until 8, cap 22 min. Saver version: save_watch saver_version (NRaas.VersionStamp.sVersion of the assembly that holds NRaas.Saver; 22 expected). Pass: every save finishes within 120 s (save_watch fails the step and the job otherwise), no crash, no hang (run guard progress checks), ts3native.log has no FAIL lines (logForbid). Per save in <tag>-repro.jsonl (save_watch results): ms, max_gap_ms (the native write), call_ms, modal, file, async_5s_before / async_during (ts3fixes asyncroute_started [56]: route jobs starting around the save). Scratch saves SaverChk-* cycle through 5 names (overwritten each run; delete by hand if wanted).",
+    "expect": "no crash; Saver timer armed and valid after RestartTimers; >= 8 Saver-made saves (via watch, new file SaverChk-R-<1..4>.sims3), each ms < 120000; save_watch never fails; ts3native.log no FAIL lines",
+    "stepsRequire": "save_watch.saver_armed>=1,save_watch.saver_saved>=1",
     "steps": [
       {
         "cmd": "reflect_set",
@@ -21615,8 +21616,17 @@
           "path": "NRaas.Saver.RestartTimers",
           "args": []
         },
-        "waitS": 1,
+        "waitS": 3,
         "note": "Saver re-arms its AutoSave timer with the new interval"
+      },
+      {
+        "cmd": "save_watch",
+        "args": {
+          "saverArm": true
+        },
+        "timeoutS": 30,
+        "waitS": 1,
+        "note": "arm check: Saver's AutoSave task armed, real-time style, IsValidState() true; fails with the reason otherwise"
       },
       {
         "cmd": "set_speed",
@@ -21676,7 +21686,7 @@
           "count": {
             "result": "new_saves"
           },
-          "note": "fire: count Saver's completed saves; fails when one took > 120 s or is open > 120 s"
+          "note": "fire: count Saver-made saves (new file, not ours); fails when one took > 120 s or is open > 120 s"
         }
       ],
       "arms": [
