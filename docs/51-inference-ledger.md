@@ -4671,3 +4671,11 @@ Same columns as §3. Sources: `snap.cpp` (`StlClassify`, `FplGridNoop`, `FplGrid
 | I-189-11 | 189 §9.1 | `0x670510` runs once per record a grid remove finds (so the tripwire sees a wrong no-op whenever records exist) | count `0x670510` inside `0x62D9F0` vs records found | - | equal | fewer | inferred (P1 rates: 9.8 / 14 per s vs 337 / 407 removes) |
 | I-189-12 | 189 §9.5 | ~96-98% of grid removes find no record; with covered entries 1,000-1,300 of 1,600-1,900 writer rows per s leave the world-level class | `fplGrid_0 / (fplGrid_0 + fplGrid_1)`, `fplCov`, `stlWrites` in the shadow run | same | >= 90% no-op | < 50% | inferred (P1 rates, docs/94 §11.1) |
 | I-189-13 | 189 §9.5 | After StaleLotFp the leading world kind is lot 0 (open-ground remove-alls / Q changes), not FP / W6 / grid | `stlWorld` with `fplMode` 1 | same | `stlWorld_10` leads | `stlWorld_4` or `_5` leads | inferred (open) |
+
+## 349. Additions 2026-10-25 (docs/94 §24.19, G1 dump round 3 run data)
+
+Same columns as §3. Sources: `night-1025-g1dump3-2026-10-25-bp-g1-m2dump3-0125-ts3native.log` and shadow jsonl, `shadow-compare-report.ts --g1`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-94-547 | 94 §24.19 | The recurring same-deficit audit drift (lot `0x6C11003475C24E60` 603 entries twice, `0xF590003344965800` 243 twice, repaired in between) is one footprint's entries going missing again in the clone, not a build defect | `AuditHoldRebase=1` diff of the first 4 mismatches: only-live entries and owners | `bp-g1-m2dump4` (`night-1025-g1dump4.json`) | only-live entries of one or few footprint ids per lot, same ids at each recurrence | entries spread over many footprints = a Q-level or cell defect | inferred (counts measured; 2 clone builds, both before the first mismatch) |
