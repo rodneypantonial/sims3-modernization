@@ -65,6 +65,13 @@ docs/191 step 6 start and the docs/192 / docs/193 §4 reads. Code: `native/ts3na
 - **Unvalidated by design:** that `cc` growth is catalogue icons (only `ccIcon` and the repro say so); `gsc` / `mapv` growth per placement (#1 needs an inventory-placement action, not built: `leak-place-object-loop` drives #2 only); Mono class counts (docs/191 step 6 census, not built).
 - **Verify (not run):** `node tools/harness/queue.ts tools/harness/queues/mem-suspects-verify.json` after `node tools/setup/build-fixes.ts` and `node tools/harness/build-agent.ts` from this branch. Jobs: catalogue loop (self-tests, 3 gc pairs, 5 rounds), 3 loads in one session (etRef / ppc per load), 20 buy + sell rounds of a store object.
 
+### CC soak (queue `tools/harness/queues/cc-soak.json`, built 2026-10-26, not run)
+
+- **Sets:** `tools/cc-gen.ts` output under `game-copy/cc-synth/<set>` (smoke-12, cc-1k, cc-2k; 5k only on request, ~8.5 GB disk). Job field `ccSet` in `tools/harness/queue.ts` moves the set's packages into `Mods/Packages/cc-synth` before the load and back after the job (same volume: renames, never a second copy), through the content stash's manifest-first `stashContent`/`restoreContent`; an interrupted run is undone by `queue.ts --restore-content`, and the queue refuses to start while a manifest is left.
+- **Origin:** every arm runs content `no-cc`, so the agent's origin `cc` (DownloadContent category, Mods content reports `kLocalUserCreated` [verified 2026-10-15 for Store repacks]) should be the synthetic set only [inferred, checked by the smoke job's `cas_parts` count].
+- **Load check first:** `bp-cc-load-smoke` (repro `cc-load-smoke`): >= 6 `CCGen` products in the catalogue, >= 6 cc CAS parts, one object bought through Buy mode, CAS browsed, one household Sim wearing a synthetic part (live mode `wear_parts`: the agent cannot commit a CAS edit), no crash, no new `ScriptError_*.xml` (job field `scriptErrorsMax`, known EA errors excluded).
+- **Soak:** repro `cc-soak-play`, 8 phases of ~15 min: Buy browse + 3 synthetic objects placed by catalogue name, CAS browse, household in synthetic Hair/UpperBody/FullBody parts, a labelled stress step adding 20 synthetic objects to the active Sim's inventory (agent, not a player flow), save to `CC-Soak-Scratch`, `mem_gc` after phases 4 and 8, `mem_mark` per phase step (`ccsoak-pN-buy|cas|inv`). The 0 arm runs the two leak repros only.
+
 ## Ownership
 
 Script and mod leaks are ours to find; fixes in mods go upstream (NRaas: patches, never copied code, docs/184). Native engine leaks and cache caps are Apex Radiance's area (engine, allocator, memory): we measure and send PRs or reports. Our own code (worker threads, P5/P6 clone, pools) is checked by the same soak runs.
