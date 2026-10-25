@@ -71,15 +71,16 @@ Tags: **[verified]** read in the disassembly or decompile for this note; **[infe
 - `node tools/memory-report.ts <ts3native.log>` prints a type-growth section (passes, pass ms, candidates, top classes with first -> last KB and holders) and a GC-size section (live / limit / heap, rates, growth by the rule, forced count, GC ms per cycle).
 - Selftest `TestMemExp`: fake bottom index with a free block and a continuation entry, small / large / uncollectable / pointer-free blocks, three classes with runtime info plus a fake vtable that the check must reject; checks marked bytes, census, Cork rank, holders (interior and pointer-free words not counted), the square-root formula and clamps, `MxGrowBlocks`, the detour's four paths, and two whole event-3 passes.
 
-## 6. Queue `tools/harness/queues/mem-exp.json` (not run, ~55 min: 3 x 15 min play + 3 loads, no smoke)
+## 6. Queue `tools/harness/queues/mem-exp.json` (not run, ~75 min: 4 x 15 min play + 4 loads, no smoke)
 
-Memory work runs as stress cycles, not natural soaks (Rodney 2026-10-26). Every job runs repro `live-cc-cycle` (docs/200: 3 cycles of 400 synthetic objects placed over the town and up to 150 Sims dressed, then removed and undressed; 100 inventory objects added and removed; `mem_gc` before / after each `live-full` / `live-empty` / `inv-full` / `inv-empty` mark) with `ccSet game-copy/cc-synth/cc-2k`. Timing minutes 30 <= 60, so `queue.ts` derives no measurement smoke. Before a real run: `node tools/harness/queue.ts --restore-content` if the dry run reports a leftover content stash, and make cc-2k with `tools/cc-gen.ts` if missing.
+Memory work runs as stress cycles, not natural soaks (Rodney 2026-10-26). Every job runs repro `live-cc-cycle` (docs/200: 3 cycles of 400 synthetic objects placed over the town and up to 150 Sims dressed, then removed and undressed; 100 inventory objects added and removed; `mem_gc` before / after each `live-full` / `live-empty` / `inv-full` / `inv-empty` mark) with `ccSet game-copy/cc-synth/cc-2k`. Timing minutes 45 <= 60, so `queue.ts` derives no measurement smoke. Before a real run: `node tools/harness/queue.ts --restore-content` if the dry run reports a leftover content stash, and make cc-2k with `tools/cc-gen.ts` if missing.
 
 | Job | Setup | Reads |
 |---|---|---|
 | `bp-cc-typegrowth` | live-cc-cycle 15 min, `TypeGrowth=1` on every GC, no `--ab` slicing (2-min slices would leave cycle marks without a pass), `noiseCheck` false | pass cost from `census=` / `graph=` ms and `tyLastUs` / `tyMaxUs`; classes that grow cycle over cycle at the same mark and survive removal (`-empty` marks), and their holders |
 | `bp-cc-sqrtheap-observe` | live-cc-cycle 15 min, `SqrtHeapLimit=2` | baseline L / g / s / limit, forced count, gcMs, heap, hitches |
 | `bp-cc-sqrtheap-on` | live-cc-cycle 15 min, `SqrtHeapLimit=1`, same save, seed and repro | vs observe: `hitch-ab.ts` GC pauses (p99 / p99.9 / max, counts >= 100/300/500 ms), forced collections, gcMs per cycle, heap MB and largest free per cycle mark |
+| `bp-cc-smallheap` | as `-on` plus `[GC] InitialHeapMB=160` (Error 12 arm). 160: below BP live (~209 MB = 360 heap - 151 free at 6 min, docs/66), above the 40 MB clamp; `InitialHeapMB` is also the rule's floor (§4), so the heap starts small and grows only to M | vs `-on` (352 start): largest free block and address-space free (`diag: mem` lines) per cycle mark; then GC pause hitches, heap MB / `grewMB`, forced count. Pass: no crash, no failed expansion (no own counter: a failed rule grow falls through as a forced collection, so `forced` > 0 with heap < limit is suspect) |
 
 The act vs observe pair runs as two loads: a grown heap never shrinks, so an in-load A/B would leave the off slices on the bigger heap.
 
