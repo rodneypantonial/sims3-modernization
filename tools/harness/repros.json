@@ -23530,5 +23530,150 @@
       },
       "maxMinutes": 10
     }
+  },
+  {
+    "id": "route-door-asklent-loop",
+    "bug": "docs/189 M4: a P6-taken clone job retakes +0x918 for every door ask (event 59) and reopens after it, so sim takers wait mid-window; the same door asks repeat across jobs",
+    "fix": "native [RouteSnap] AskLent + DoorMemoX (docs/189 §8): native_set asklent + doormemox per arm; P6 (routesnapplan + routesnapearly) on in both arms; ini FreeLock=1, DoorMemoX installed (0 or 2)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm switch moved to the phase 3 pair; Go Here crowds to a far lot cross doors, so door asks fire. Correctness: DoorMemoX=2 in the ini (shadow, dmxMismatch must stay 0). Timing: VerifyEvery=0, [MovedWaits] on; read wait-ab.ts and hitch-ab.ts.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "routesnapplan": 1,
+          "routesnapearly": 1
+        },
+        "waitS": 1,
+        "note": "P6 on in both arms"
+      }
+    ],
+    "expect": "no crash; on arms: auAsks and dmxHit rise, p5bRetakeAsk flat, auAcq / auPlanHere small, dmxMismatch 0 (shadow), no P5b watchdog lines; sim +0x918 waits not above off arms",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "asklent": "$on",
+            "doormemox": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    }
   }
 ]
