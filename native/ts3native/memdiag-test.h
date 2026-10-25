@@ -136,7 +136,9 @@ static void TestMemDiag() {
     // tag and event, once; ops 3-5 answer 0 with [MemDiag] off; the self-test is wanted until its PASS/FAIL line
     {
         const LONG mark = g_mdN;  // the mark just above (sampled inline)
-        assert(MsOp(3) == 1 && MsOp(4) == 1 && g_msWantN == mark && !strcmp(g_msTag, "mark") && !strcmp(g_msEv, "build_enter_"));
+        g_msTail = g_msHead - 1;  // the earlier samples above stay unanswered: only the mark is queued
+        const auto& q = g_msQ[g_msTail & 7];
+        assert(MsOp(3) == 1 && MsOp(4) == 1 && q.n == mark && !strcmp(q.tag, "mark") && !strcmp(q.ev, "build_enter_"));
         MsLine("memsus: cc=1234 ccIcon=1000? ppc=2 rdMs=0.4");
         assert(MsOp(4) == 0);
         UdtLog(buf, sizeof(buf), h);
@@ -144,11 +146,20 @@ static void TestMemDiag() {
         sprintf_s(want, "diag: memsus #%ld mark ev=build_enter_ cc=1234 ccIcon=1000? ppc=2 rdMs=0.4 lag=", mark);
         assert(strstr(buf, want) && strstr(strstr(buf, want), " t="));
         MdAfterSample("diag: memory at 30 min", NULL, s, 1851ull << 20);
-        assert(MsOp(4) == 1 && !strcmp(g_msTag, "periodic") && g_msEv[0] == 0);
+        assert(MsOp(4) == 1 && !strcmp(g_msQ[g_msTail & 7].tag, "periodic") && g_msQ[g_msTail & 7].ev[0] == 0);
+        MdMark("after");  // a second sample before the answer: both are answered, oldest first (0.36.74 lost the load one)
         MsLine("memsus: cc=1240");
+        assert(MsOp(4) == 1);
+        MsLine("memsus: cc=1241");
+        assert(MsOp(4) == 0);
         UdtLog(buf, sizeof(buf), h);
-        sprintf_s(want, "diag: memsus #%ld periodic cc=1240 lag=", g_mdN);
+        sprintf_s(want, "diag: memsus #%ld periodic cc=1240 lag=", g_mdN - 1);
         assert(strstr(buf, want));
+        sprintf_s(want, "diag: memsus #%ld mark ev=after cc=1241 lag=", g_mdN);
+        assert(strstr(buf, want));
+        MsLine("memsus: cc=1");  // nothing wanted: logged as unasked
+        UdtLog(buf, sizeof(buf), h);
+        assert(strstr(buf, "diag: memsus #0 unasked cc=1 lag="));
         g_msSelfTest = 1;
         assert(MsOp(5) == 1);
         MsLine("memsus selftest cc +1 back 0 ok");

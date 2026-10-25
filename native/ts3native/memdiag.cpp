@@ -160,23 +160,28 @@ static void MdLegend(const char* why) {
 // Ops on the 0x87 channel (UdTextMsg): 3 = [MemDiag] on (ts3fixes starts its poll task), 4 = a sample is wanted, 5 = the
 // managed self-test is wanted ([MemDiag] SelfTest=1, until a "memsus selftest PASS|FAIL" line). Validation marks are
 // ts3fixes' own (its self-test adds and removes a known entry per counter); native only relays.
+// Wanted samples queue up (8 slots, oldest answered first): a single slot lost the world load sample whenever the native
+// self-test's samples came before ts3fixes' first poll (0.36.74 bp-memsus-catalogue: load answer missing, lag ~15 s).
 static SRWLOCK g_msLock = SRWLOCK_INIT;
-static volatile LONG g_msWantN, g_msDoneN, g_msLines;
-static char g_msTag[16], g_msEv[40];
-static DWORD g_msTick;
+static volatile LONG g_msLines;
+static LONG g_msHead, g_msTail;  // under g_msLock
+static struct { LONG n; char tag[16], ev[40]; DWORD tick; } g_msQ[8];
 static volatile LONG g_msSelfTest;  // 0 off, 1 wanted, 2 done
-static void MsWant(LONG n, const char* tag, const char* ev) {  // shortcut: one slot, a newer sample replaces an unanswered one
+static void MsWant(LONG n, const char* tag, const char* ev) {
     AcquireSRWLockExclusive(&g_msLock);
-    strncpy_s(g_msTag, tag, _TRUNCATE);
-    strncpy_s(g_msEv, ev ? ev : "", _TRUNCATE);
-    g_msTick = GetTickCount();
-    g_msWantN = n;
+    if (g_msHead - g_msTail >= 8) g_msTail++;  // full: the oldest unanswered sample is dropped (8 within one poll do not happen)
+    auto& q = g_msQ[g_msHead & 7];
+    strncpy_s(q.tag, tag, _TRUNCATE);
+    strncpy_s(q.ev, ev ? ev : "", _TRUNCATE);
+    q.tick = GetTickCount();
+    q.n = n;
+    g_msHead++;
     ReleaseSRWLockExclusive(&g_msLock);
 }
 static u8 MsOp(int op) {
     if (!g_mdOn) return 0;
     if (op == 3) return 1;
-    if (op == 4) return g_msWantN != g_msDoneN;
+    if (op == 4) { AcquireSRWLockShared(&g_msLock); const bool w = g_msHead != g_msTail; ReleaseSRWLockShared(&g_msLock); return w; }
     if (op == 5) return g_msSelfTest == 1;
     return 0;
 }
@@ -187,14 +192,18 @@ static void MsLine(const char* line) {  // sim thread, a complete "memsus..." te
         Log("diag: %s", line);
         return;
     }
-    char tag[16], ev[40];
-    AcquireSRWLockShared(&g_msLock);
-    const LONG n = g_msWantN;
-    const DWORD tick = g_msTick;
-    strcpy_s(tag, g_msTag);
-    strcpy_s(ev, g_msEv);
-    ReleaseSRWLockShared(&g_msLock);
-    g_msDoneN = n;
+    char tag[16] = "", ev[40] = "";
+    LONG n = 0;
+    DWORD tick = GetTickCount();
+    AcquireSRWLockExclusive(&g_msLock);
+    if (g_msHead != g_msTail) {  // the oldest wanted sample; none = an unasked line (#0)
+        const auto& q = g_msQ[g_msTail++ & 7];
+        n = q.n;
+        tick = q.tick;
+        strcpy_s(tag, q.tag);
+        strcpy_s(ev, q.ev);
+    }
+    ReleaseSRWLockExclusive(&g_msLock);
     Log("diag: memsus #%ld %s%s%s %s lag=%lu t=%lu", n, n ? tag : "unasked", ev[0] ? " ev=" : "", ev, line + 8, GetTickCount() - tick,
         (GetTickCount() - g_udT0) / 1000);
 }

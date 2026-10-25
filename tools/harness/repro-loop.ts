@@ -36,6 +36,10 @@
 //   between: "normal" | "fast": the step's wait (fixed or adaptive) runs at ultra, then this speed is set back; only for steps
 //   whose effect does not depend on wall time (setup between firings), never a firing.
 //   Log line per adaptive step: "firing #n done after X s (signal|cap) [note]" (no arm note: "step <cmd> done after ...").
+//   until: {cmd, args?, all: [{path, equals | atLeast | atMost}], everyS?: 5, maxS?: 300} (repro.ts semantics, also in
+//   profile-world since 2026-10-25): after the step's wait, poll cmd until every path of its result holds; not met in maxS =
+//   the step throws (fail fast). Before that fix profile-world ignored it: mem-suspects-verify's async loops (catalog_loop,
+//   buy_sell_loop) and load_save reloads ran on into the next step (bp-memsus-reload: 'time' sent into a loading game).
 //   runStep() is the step-level API: profile-world's plain steps can call it in place of `step(s); sleep(waitS)`.
 //   node tools/harness/repro-loop.ts     self-check (fixtures, fake agent and clock; no game; plus every waitUntil in repros.json)
 import assert from 'node:assert/strict';
@@ -47,8 +51,22 @@ type Conds = WaitCond | WaitCond[];
 export type WaitUntil = Conds | { on: Conds; off: Conds };
 export type LoopStep = {
   cmd: string; args?: unknown; waitS?: number; note?: string; optional?: boolean; count?: { counter: string } | { result: string }; tally?: string;
-  waitUntil?: WaitUntil; minS?: number; maxS?: number; between?: 'normal' | 'fast'; setup?: boolean;
+  waitUntil?: WaitUntil; minS?: number; maxS?: number; between?: 'normal' | 'fast'; setup?: boolean; until?: Until1;
 };
+export type Until1 = { cmd: string; args?: unknown; all: { path: string; equals?: unknown; atLeast?: number; atMost?: number }[]; everyS?: number; maxS?: number };
+// one `until` (see top): resolves with the last answer once met, null when the window ended first; throws when not met in maxS
+export async function untilMet(u: Until1, io: Pick<StepIO, 'ag' | 'sleep' | 'now' | 'halted'>): Promise<any> {
+  const t0 = io.now(), get = (o: any, path: string) => path.split('.').reduce((x, k) => x?.[k], o);
+  const ok = (res: any) => res?.ok && u.all.every(c => { const v = get(res.result, c.path);
+    return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost : !!v; });
+  for (;;) {
+    const last = await io.ag(u.cmd, u.args ?? {}).catch((e: Error) => ({ ok: false, error: e.message }));
+    if (ok(last)) return last;
+    if (io.halted()) return null;
+    if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`${u.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify(last?.result ?? last?.error).slice(0, 200)}`);
+    await io.sleep((u.everyS ?? 5) * 1000);
+  }
+}
 export const isSetup = (s: { cmd: string; note?: string; setup?: boolean }) =>
   s.setup ?? (/^(patches|native_set|strand_\w+|spawn_sims|set_speed)$/.test(s.cmd) && !/^fire\b/.test(s.note ?? ''));
 export type Loop = { steps: LoopStep[]; arms: Arm[]; until: Until; maxMinutes?: number };
@@ -141,6 +159,10 @@ export async function runStep(s: LoopStep, io: StepIO, read: string[] = []): Pro
       if (conds.every(c => 'quiet' in c || met.has(c)) && (!quiet.length || io.now() - slowAt >= quietMs) && el >= (s.minS ?? 0) * 1000) { why = 'signal'; break; }
       await io.sleep(quiet.length ? PING_GAP_MS : POLL_MS);
     }
+  }
+  if (s.until && why !== 'window') {
+    const met = await untilMet(s.until, io).catch((e: Error) => { throw new Error(`step ${s.cmd}: ${e.message}`); });
+    if (met) (io.log ?? (l => console.log(`${new Date().toISOString().slice(11, 19)} ${l}`)))(`  until met after ${((io.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(met.result).slice(0, 160)}`);
   }
   if (s.between) await io.ag('set_speed', { speed: s.between });
   const after = names.length ? await patches() : {};
@@ -409,6 +431,15 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.ok(d.secs >= 1 && d.secs < 1.1 && !g.calls.includes('patches'));
   await assert.rejects(runStep({ cmd: 'x', note: 'fire', waitUntil: armed, maxS: 5 }, game({}).io), /needs an arm/);
   // between: the wait runs at ultra, then the given speed; fixed waits keep waitS
+  // until: polled after the fixed wait until the result path holds; not met in maxS = throw (fail fast)
+  {
+    let polls = 0, tu = 0;
+    const io: StepIO = { now: () => tu, sleep: async ms => { tu += ms; }, halted: () => false, log: () => {}, step: async () => ({ ok: true, result: { done: false } }),
+      ag: async cmd => cmd === 'loop' ? (++polls < 3 ? { ok: false, error: 'no reply' } : { ok: true, result: { done: polls >= 4 } }) : { ok: true, result: {} } };
+    await runStep({ cmd: 'loop', waitS: 5, until: { cmd: 'loop', all: [{ path: 'done', equals: true }], everyS: 3, maxS: 60 } }, io);
+    assert.deepEqual([polls, tu], [4, 5000 + 3 * 3000]);
+    await assert.rejects(runStep({ cmd: 'loop', until: { cmd: 'never', all: [{ path: 'done', equals: true }], everyS: 3, maxS: 9 } }, io), /step loop: never until .* not met in 9 s/);
+  }
   g = game({}); d = await runStep({ cmd: 'strand_many', waitS: 3, between: 'normal' }, g.io);
   assert.deepEqual([d.why, d.secs, g.calls], ['fixed', 3, ['set_speed ultra', 'set_speed normal']]);
   // taskDone: needs the profiler's records
