@@ -16,9 +16,12 @@
 //      (docs/data/routing-indirect-sites.csv, docs/102/106/107). Per group: armed/fired, static % resolved and % with live
 //      answers; I-131-12 = no 'new' pair at a "receiver typed (caller)" site; I-107-12 = none at a docs/107 row.
 //      --sites-out: one TSV row per armed or fired site (static status, fired / not fired, live targets with their class).
+//      --db [file]: the cumulative CallSites coverage DB (tools/callsite-db.ts, default probe-out/callsites/db.json, docs/133 §7)
+//      as the native input (with or without --log): the same per-group % resolved, plus runs, trap cost per run and the
+//      armed sites that never fired in any run.
 // Usage: node tools/virtual-resolution-report.ts --vres <tag>-vres.json --edges <edges.json> [--log <ts3native.log> ...]
 //          [--sites-csv docs/data/mono-glue-sites.csv] [--routing-csv docs/data/routing-indirect-sites.csv]
-//          [--table native/ts3native/vcallsites5.h] [--sites-out <file.tsv>] [--list 20]
+//          [--table native/ts3native/vcallsites5.h] [--sites-out <file.tsv>] [--list 20] [--db [probe-out/callsites/db.json]]
 //        node tools/virtual-resolution-report.ts --self-check
 // Edges: node tools/autonomy-virtual-closure.ts --asm <repo>/game-copy/assemblies --edges <edges.json> > <scratch>.csv
 // Live keys are "Namespace.Outer+Inner::Name" (no parameter list), so overloads of one name share a key [limit].
@@ -28,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
 import { parseProbe, parseCsv, classify } from './indirect-live-vs-static.ts';
+import { DB_DEFAULT, dbToLog, loadDb, type Db } from './callsite-db.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 type Vres = { snaps: number; sites: { caller: string; off: number; decl: string; snaps: number; targets: Record<string, number>; classes: Record<string, number> }[]; stats?: Record<string, number> };
@@ -117,6 +121,17 @@ export function compareNative(logs: string[], groups: Group[], tableText: string
   return { armed: armed.size, armedFired: [...armed].filter((s) => bySite.has(s)).length, firedSites: bySite.size, groups: out, news, sites };
 }
 
+// --db: runs and trap cost, then per group the armed sites no run has fired (docs/133 §7)
+export function dbLines(db: Db, n: ReturnType<typeof compareNative>, list: number): string[] {
+  const runs = Object.entries(db.runs), out = [`CALLSITE DB: ${runs.length} runs, ${Object.keys(db.sites).length} sites seen`];
+  for (const [id, r] of runs.slice(-list)) out.push(`  run ${id}${r.job ? ` (${r.job})` : ''}: ${r.pairs} pairs${r.armed !== undefined ? `, ${r.armed} armed, ${r.trapNs} ns per trap` : ''}${r.trapMs !== undefined ? `, trap ${r.trapMs} ms in ${r.minutes} min` : ''}`);
+  for (const g of new Set(n.sites.map((r) => r[0]))) {
+    const never = n.sites.filter((r) => r[0] === g && r[5] === 'not fired').map((r) => r[1]);
+    out.push(`  ${g}: ${never.length} armed sites never fired${never.length ? `: ${never.slice(0, list).join(' ')}${never.length > list ? ` +${never.length - list}` : ''}` : ''}`);
+  }
+  return out;
+}
+
 // one TSV row per armed or fired site and group: the per-site answer (docs/133 §6)
 export function sitesTsv(n: ReturnType<typeof compareNative>) {
   return ['group\tsite\tcaller\tstatic status\tstatic targets\tfired\tlive targets (target n=N class)', ...n.sites.map((r) => r.join('\t'))].join('\n') + '\n';
@@ -202,22 +217,33 @@ function selfCheck() {
   assert.equal(tsv.length, 1 + 3 + 4);
   assert.ok(tsv.includes('routing\t0x700\t0x6F0 G\tunresolved\t0\tnot fired\t'));
   assert.ok(tsv.includes('routing\t0x500\t0x4F0 E\tresolved\t1\tfired\t0xA00 n=9 match')); // last cumulative count of one log wins
+  const db: Db = { version: 1, runs: { r1: { mergedAt: 't', pairs: 1, armed: 6, trapNs: 4000, minutes: 3, trapMs: 2 } },
+    sites: { '0x100': { runs: 1, lastRun: 'r1', hits: 4, targets: { '0x500': { n: 4, lastRun: 'r1', lastN: 4 } } } } };
+  const nd = compareNative([dbToLog(db)], [{ name: 'glue', csvText: csv }, { name: 'routing', csvText: rcsv }], table2);
+  assert.equal(nd.armedFired, 1);
+  assert.deepEqual(dbLines(db, nd, 2), ['CALLSITE DB: 1 runs, 1 sites seen', '  run r1: 1 pairs, 6 armed, 4000 ns per trap, trap 2 ms in 3 min',
+    '  glue: 2 armed sites never fired: 0x200 0x300', '  routing: 4 armed sites never fired: 0x300 0x400 +2']);
   console.log('virtual-resolution-report self-check ok');
 }
 
-const { values } = parseArgs({ options: {
+// --db with no file: the default DB (parseArgs wants a value, so a bare --db is rewritten first)
+const argv = process.argv.slice(2).flatMap((a, i, all) => (a === '--db' && (i + 1 >= all.length || all[i + 1].startsWith('--')) ? ['--db', DB_DEFAULT] : [a]));
+const { values } = parseArgs({ args: argv, options: {
   'self-check': { type: 'boolean' }, vres: { type: 'string' }, edges: { type: 'string' }, log: { type: 'string', multiple: true },
   'sites-csv': { type: 'string', default: join(ROOT, 'docs', 'data', 'mono-glue-sites.csv') },
   'routing-csv': { type: 'string', default: join(ROOT, 'docs', 'data', 'routing-indirect-sites.csv') },
   table: { type: 'string', default: join(ROOT, 'native', 'ts3native', 'vcallsites5.h') }, list: { type: 'string', default: '20' },
-  'sites-out': { type: 'string' } } });
+  'sites-out': { type: 'string' }, db: { type: 'string' } } });
 if (values['self-check']) selfCheck();
-else if (!(values.vres && values.edges) && !values.log?.length) { console.error('usage: node tools/virtual-resolution-report.ts --vres <tag>-vres.json --edges <edges.json> [--log <ts3native.log> ...] [--sites-csv f] [--routing-csv f] [--table f] [--sites-out f.tsv] [--list N] | --self-check'); process.exitCode = 2; }
+else if (!(values.vres && values.edges) && !values.log?.length && !values.db) { console.error('usage: node tools/virtual-resolution-report.ts --vres <tag>-vres.json --edges <edges.json> [--log <ts3native.log> ...] [--sites-csv f] [--routing-csv f] [--table f] [--sites-out f.tsv] [--list N] | --self-check'); process.exitCode = 2; }
 else {
   const read = (f: string) => { if (!existsSync(f)) throw new Error(`missing ${f}`); return readFileSync(f, 'utf8'); };
   const m = values.vres && values.edges ? compareManaged(JSON.parse(read(values.vres)), JSON.parse(read(values.edges))) : null;
   const groups = [{ name: 'glue', csvText: read(values['sites-csv']!) }, { name: 'routing', csvText: read(values['routing-csv']!) }];
-  const n = values.log?.length ? compareNative(values.log.map(read), groups, read(values.table!)) : null;
+  const db = values.db ? loadDb(values.db) : null;
+  const logs = [...(values.log ?? []).map(read), ...(db ? [dbToLog(db)] : [])];
+  const n = logs.length ? compareNative(logs, groups, read(values.table!)) : null;
   print(m, n, Number(values.list));
+  if (db && n) for (const l of dbLines(db, n, Number(values.list))) console.log(l);
   if (n && values['sites-out']) { writeFileSync(values['sites-out'], sitesTsv(n)); console.log(`wrote ${values['sites-out']} (${n.sites.length} rows)`); }
 }

@@ -243,6 +243,7 @@ export function toolsOn(row: { ini?: Record<string, unknown> | null; run?: { pro
   for (const k of ['mainstack', 'taskstall', 'inroom', 'watchstalk', 'livereads2', 'f4b', 'vres', 'story']) if (p[k]) out.push(k);
   for (const s of ['HitchAttr', 'RouteJobPhases', 'UnseenProbe', 'PlanRepeat', 'CellMemoProbe', 'ProbeP1b', 'ProbeP10', 'GcThreadCheck', 'IcLockCheck', 'LoadProf', 'ProbeValues', 'ProbeSnap', 'Watchpoint', 'Verify', 'CrashForensics', 'MovedWaits'])
     if (n(`${s}.Enabled`)) out.push(s);
+  if (n('ProbeSnap.CallSites') && !n('ProbeSnap.Enabled')) out.push('ProbeSnap.CallSites'); // docs/133 §7 coverage (Enabled wins)
   if (n('HitchAttr.Enabled') && n('HitchAttr.Holders')) out.push('HitchAttr.Holders');
   if (n('RouteJobPhases.Enabled')) for (const k of ['SyncPlans', 'HostSplit', 'GoalSplit', 'GoalStepSplit']) if (n(`RouteJobPhases.${k}`)) out.push(`RouteJobPhases.${k}`);
   if (ini['RouteAsync.LogFallbackMs'] !== undefined && n('RouteAsync.LogFallbackMs') > 0 && n('RouteAsync.LogFallbackMs') < 200) out.push('LogFallbackMs<200');
@@ -681,6 +682,9 @@ function selfCheck() {
     .map(s => [`${s}.Enabled`, 1]).concat(['HitchAttr.Holders', 'RouteJobPhases.SyncPlans', 'RouteJobPhases.HostSplit', 'RouteJobPhases.GoalSplit', 'RouteJobPhases.GoalStepSplit', 'RouteAsync.OwnJobWait', 'RouteAsync.LogFallbackStack'].map(k => [k, 1]), [['RouteAsync.LogFallbackMs', 20]])),
   run: { profile: { mainstack: 'main', taskstall: 250, inroom: true, watchstalk: true, livereads2: true, f4b: true, vres: true, story: {} } } });
   assert.deepEqual(all.filter(t => !tc.tools[t]), [], 'every toolsOn name has a tool-costs.json row');
+  const cs = toolsOn({ ini: { 'ProbeSnap.CallSites': 1 }, run: { profile: { noProf: true } } });
+  assert.deepEqual(cs, ['samplers', 'ProbeSnap.CallSites']); assert.equal(tc.tools[cs[1]].timing, 'no');
+  assert.ok(!toolsOn({ ini: { 'ProbeSnap.CallSites': 1, 'ProbeSnap.Enabled': 1 } }).includes('ProbeSnap.CallSites'));
   // base ini: a tool the repo ini turns on is listed; the job's override wins; trailing comments do not hide a value
   const baseTxt = '; head\n[HitchAttr]\nEnabled=1 ; probe on\n[RouteAsync]\nLogFallbackMs=200\n[RouteJobPhases]\nEnabled=0\n';
   assert.deepEqual(flatIni(baseTxt), { 'HitchAttr.Enabled': '1', 'RouteAsync.LogFallbackMs': '200', 'RouteJobPhases.Enabled': '0' });

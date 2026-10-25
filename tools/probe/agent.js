@@ -1568,6 +1568,9 @@ rpc.exports = {
       // fplVer_<i>: fp-only verify 0 equal, 1 differs, 2 n/c; fplFb_<i>: 0 set cap, 1 walk fault, 2 tripped off
       if (c.readS32() >= 129) f.push('fplMode', 'fplReady', ...n('fplCov', 4), ...n('fplGrid', 3), ...n('fplMat', 4), ...n('fplVer', 3),
           ...n('fplFb', 3), 'fplGridReads', 'fplGridRecs', 'fplGridTrip', 'fplOff', ...n('fplSpare', 9));
+      // v130 (docs/133 §7, vcall.cpp): [ProbeSnap] CallSites coverage; trap cost cpTrapUs = vcHits x cpTrapNs + cpHandlerUs
+      if (c.readS32() >= 130) f.push('cpOn', 'cpDone', 'cpPoly', 'cpTrapNs', 'cpTrapUs', 'cpHandlerUs', 'cpLastMinUs', 'cpMaxMinUs',
+          'cpMinutes', 'cpLateUs', 'cpLateMin', ...n('cpSpare', 5));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
