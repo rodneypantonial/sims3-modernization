@@ -1539,6 +1539,35 @@ rpc.exports = {
       // before the acquire, 1 plan-entry recheck, 2 unused; p6eSkip_<i>: 0 not own-only, 1 stale / storm, 2 no cut / provider)
       if (c.readS32() >= 122) f.push('p6Early', 'p6eCopies', 'p6eRefused', 'p6eUsed', ...n('p6eRel', 3), ...n('p6eSkip', 3), 'p6eUs',
           'p6eCopyUs', ...n('p6eSpare', 4));
+      // v123 (docs/189 phase 0, p6wait.cpp): [P6Waits]; p6wN/p6wUs_<arm*30+out*5+cls> (arm = P6 switch at job start; out 0 plain,
+      // 1 taken, 2 borrowed, 3 stale, 4 refused/verify, 5 no job; cls 0 lock, 1 gate, 2 rtwait, 3 result, 4 host); p6wJobN/p6wSpanUs_<arm*5+out>;
+      // p6wGateUs_<arm*16+site>
+      if (c.readS32() >= 123) f.push('p6wReady', ...n('p6wN', 60), ...n('p6wUs', 60), ...n('p6wJobN', 10), ...n('p6wSpanUs', 10),
+          ...n('p6wGateUs', 32), 'p6wLost', 'p6wServeN', 'p6wServeUs');
+      // v124 (docs/189 phase 1, p5b.cpp): [RouteGate] HoldKeyed, re-keyed gate waits admitted in P5c windows (hgAdmit_<site>)
+      if (c.readS32() >= 124) f.push('hgOn', 'hgReady', ...n('hgAdmit', 16), 'hgJobs', 'hgStaleAfter', 'hgTrip', 'hgLongHold', ...n('hgSpare', 26));
+      // v125 (docs/189 phase 2, stalelot.cpp): [RouteSnap] StaleLot. stlMat_<arm*4+i>: arm 0 shadow, 1 acting; i 0 both clean,
+      // 1 per-lot-only, 2 both stale, 3 global clean + lot stale; stlWhy_<i>: 0 read lot, 1 world, 2 unknown, 3 ring, 4 set cap,
+      // 5 no set; stlWorld_<SLW_*>; stlVer_<i>: per-lot-only verify 0 equal, 1 differs, 2 n/c
+      if (c.readS32() >= 125) f.push('stlMode', 'stlReady', 'stlJobs', ...n('stlMat', 8), ...n('stlWhy', 6), ...n('stlWorld', 12),
+          ...n('stlWrites', 2), ...n('stlReadHist', 8), ...n('stlVer', 3), 'stlNoRun', 'stlFinds', 'stlFaults', 'stlActTaken', 'stlActOff',
+          ...n('stlSpare', 1));
+      // v126 (docs/189 phase 3, p5b.cpp / hostcalls.cpp): [RouteSnap] AskLent (au*: asks posted with +0x918 lent) and DoorMemoX
+      // (dmx*: cross-job door memo; dmxMode 0 off, 1 answers, 2 shadow; dmxMismatch must stay 0)
+      if (c.readS32() >= 126) f.push('auMode', 'auAsks', 'auAcq', 'auPlanHere', 'auStaleAfter', 'auSkip', 'dmxMode', 'dmxHit', 'dmxMiss',
+          'dmxInval', 'dmxShadow', 'dmxMismatch', 'dmxClear', ...n('auSpare', 3));
+      // v127 (docs/189 phase 2c, p5.cpp): [RouteSnap] TakeKindsAll; pk*_<k> by job kind 0 Plan, 1 Replan, 2 PlanFromPoint,
+      if (c.readS32() >= 127) f.push('p6All', ...n('pkArmed', 4), ...n('pkPlans', 4), ...n('pkTaken', 4),
+          ...n('pkStale', 4), ...n('pkVerify', 4), ...n('pkFb', 4), ...n('pkPlanUs', 4), ...n('pkGameUs', 4), ...n('pkUntaken', 4),
+          ...n('pkAfSkip', 2), ...n('pkSpare', 1));
+      // v128 (docs/189 §4.1 phase 4, p5.cpp): [RouteSnap] TakeForeign, FallbackAsync foreign Route.Plan jobs armed for the clone answer
+      if (c.readS32() >= 128) f.push('p6fbOn', 'p6fbArmed', 'p6fbTaken', 'p6fbGame', 'p6fbCloneDl', 'p6fbCloneCapped', ...n('p6fbSpare', 2));
+      // v126 / v127 / v128 reserved (other branches; their names replace these at merge)
+      // v129 (docs/189 §9, snap.cpp / stalelot.cpp): [RouteSnap] StaleLotFp. fplCov_<i>: 0 W6, 1 FPCORE, 2 PRIVATE, 3 FPREMOVE;
+      // fplGrid_<i>: grid removes 0 no-op, 1 real, 2 not judged; fplMat_<i>: 0 both clean, 1 fp-only, 2 both stale, 3 must be 0;
+      // fplVer_<i>: fp-only verify 0 equal, 1 differs, 2 n/c; fplFb_<i>: 0 set cap, 1 walk fault, 2 tripped off
+      if (c.readS32() >= 129) f.push('fplMode', 'fplReady', ...n('fplCov', 4), ...n('fplGrid', 3), ...n('fplMat', 4), ...n('fplVer', 3),
+          ...n('fplFb', 3), 'fplGridReads', 'fplGridRecs', 'fplGridTrip', 'fplOff', ...n('fplSpare', 9));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

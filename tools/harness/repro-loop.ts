@@ -173,9 +173,12 @@ export function checkLoop(l: any): Loop {
   return l as Loop;
 }
 
-// "$on" -> arm === 'on', anywhere in the args (nested objects and lists too)
+// "$on" -> arm === 'on', anywhere in the args (nested objects and lists too); "$on:<onValue>:<offValue>" -> that integer per arm
+// (a ladder rung whose base already has the switch at 1 and the arm raises it to 2, e.g. holdkeyed "$on:2:1")
+const ON_VALUES = /^\$on:(-?\d+):(-?\d+)$/;
 export const subst = (v: unknown, arm: Arm): unknown =>
-  v === '$on' ? arm === 'on' : Array.isArray(v) ? v.map(x => subst(x, arm)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subst(x, arm)])) : v;
+  v === '$on' ? arm === 'on' : typeof v === 'string' && ON_VALUES.test(v) ? Number(ON_VALUES.exec(v)![arm === 'on' ? 1 : 2])
+  : Array.isArray(v) ? v.map(x => subst(x, arm)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, subst(x, arm)])) : v;
 
 // fired: firings so far of each arm the loop uses (minFirings)
 export const ruleMet = (u: Until, ev: Record<Arm, number>, fired: Partial<Record<Arm, number>> = {}) =>
@@ -277,6 +280,8 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.throws(() => checkLoop({ steps: [{ cmd: 'x', count: { counter: 1 } }], arms: ['off', 'on'], until: { events: 2 } }), /count/);
   assert.throws(() => checkLoop({ steps: steps(), arms: ['off', 'on'], until: { events: 2 }, maxMinutes: 0 }), /maxMinutes/);
   assert.deepEqual(subst({ a: '$on', b: ['$on', 'x'], c: 1 }, 'off'), { a: false, b: [false, 'x'], c: 1 });
+  assert.deepEqual(subst({ h: '$on:2:1', s: '$on:1:0' }, 'on'), { h: 2, s: 1 });
+  assert.deepEqual(subst({ h: '$on:2:1', s: '$on:1:0' }, 'off'), { h: 1, s: 0 });
   // minFirings (docs/168 §7): on firings count 30 instances, off 10 -> perArm 20 alone stops after one cycle (2 firings per
   // arm); minFirings 10 holds it to 5 cycles = 10 firings per arm
   r = await runLoop(L({ perArm: 20 }, { counter: 'owspread_alarms' }), 60 * 60000, sim(on => on ? 30 : 10).io);
