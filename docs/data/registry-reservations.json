@@ -290,6 +290,142 @@
       "what": "P6 early copy / rebase (docs/94 §24.14)",
       "at": "2026-10-24T23:20:43.049Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fix"
+    },
+    {
+      "id": "native-v123",
+      "kind": "native",
+      "version": 123,
+      "from": 19388,
+      "to": 20091,
+      "by": "p6p0 agent",
+      "what": "P6 phase 0 waiter classes (docs/189 phase 0)",
+      "at": "2026-10-24T23:41:54.268Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-341",
+      "kind": "ledger",
+      "from": 341,
+      "to": 341,
+      "by": "p6p0 agent",
+      "what": "docs/189 P6 phase 0 + Q1 gate writers",
+      "at": "2026-10-24T23:41:54.478Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v124",
+      "kind": "native",
+      "version": 124,
+      "from": 20092,
+      "to": 20283,
+      "by": "p6p1",
+      "what": "P6 phase 1 A_HOLD: gate waits keyed on the worker's +0x918 hold ([RouteGate] HoldKeyed, hg*)",
+      "at": "2026-10-24T23:48:48.934Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-342",
+      "kind": "ledger",
+      "from": 342,
+      "to": 342,
+      "by": "p6p1",
+      "what": "docs/189 phase 1 A_HOLD gate re-key",
+      "at": "2026-10-24T23:48:49.137Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v125",
+      "kind": "native",
+      "version": 125,
+      "from": 20284,
+      "to": 20475,
+      "by": "p6p2 agent",
+      "what": "P6 phase 2 per-lot stale (docs/189 phase 2, [RouteSnap] StaleLot, sl*)",
+      "at": "2026-10-24T23:49:19.397Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-343",
+      "kind": "ledger",
+      "from": 343,
+      "to": 343,
+      "by": "p6p2 agent",
+      "what": "P6 phase 2 per-lot stale",
+      "at": "2026-10-24T23:49:19.616Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-344",
+      "kind": "ledger",
+      "from": 344,
+      "to": 344,
+      "by": "p6p3",
+      "what": "P6 phase 3 ask lent / door memo x",
+      "at": "2026-10-24T23:51:22.670Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v126",
+      "kind": "native",
+      "version": 126,
+      "from": 20476,
+      "to": 20539,
+      "by": "p6p3",
+      "what": "P6 phase 3 ask lent / door memo x ([RouteSnap] AskLent, DoorMemoX; au*, dmx*)",
+      "at": "2026-10-24T23:51:26.570Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v127",
+      "kind": "native",
+      "version": 127,
+      "from": 20540,
+      "to": 20699,
+      "by": "p6pk",
+      "what": "P6 all own kinds: TakeKinds bits 2/4 (Replan, PlanFromPoint) via [RouteSnap] TakeKindsAll (p6All, pk*)",
+      "at": "2026-10-24T23:58:09.055Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-345",
+      "kind": "ledger",
+      "from": 345,
+      "to": 345,
+      "by": "p6pk",
+      "what": "P6 all own kinds (docs/189 phase 2c)",
+      "at": "2026-10-24T23:58:09.254Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v128",
+      "kind": "native",
+      "version": 128,
+      "from": 20700,
+      "to": 20731,
+      "by": "p6-phase4",
+      "what": "P6 phase 4: FallbackAsync foreign Route.Plan STARTs armed for the clone answer with FbJobCapMs kept ([RouteSnap] TakeForeign, p6fb*), docs/189 §4",
+      "at": "2026-10-24T23:58:57.761Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-p6-phase4"
+    },
+    {
+      "id": "ledger-346",
+      "kind": "ledger",
+      "from": 346,
+      "to": 346,
+      "by": "p6-phase4",
+      "what": "docs/189 P6 phase 4 (foreign jobs armed, JobYield arm)",
+      "at": "2026-10-24T23:58:57.963Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-p6-phase4"
+    },
+    {
+      "id": "ledger-347",
+      "kind": "ledger",
+      "from": 347,
+      "to": 347,
+      "by": "p6roomrec",
+      "what": "docs/189 §10 room record fill under 0x63D2F0 vs the stale rule (p6/roomrec)",
+      "at": "2026-10-25T00:15:17.663Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
