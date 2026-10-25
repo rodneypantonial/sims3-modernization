@@ -2,6 +2,7 @@
 // ts3native.cpp after watchpt.cpp (reads replay.cpp / p4.cpp state for the dump).
 // docs/186 §8 adds DrawGuards=1 (four draw-site checks, below CfOnFault) and OurEvents=1 (crashev.h ring, dumped by CeDump).
 // docs/186 §9 adds EffectLog=1 (Swarm render list ring), §10 ObjResLog=1 (SceneModel model handle ring); each only adds.
+// docs/67 §16 adds DbIndexLog=1 (DBPF database index release ring + Contains check, Crash N).
 //
 // Guarded sites (probe-only detours: they read, count and log, then run the game's code unchanged):
 //   0x5EE1E0 hash-map erase by iterator (thiscall, ret 0xC; [esp+8] = the node, its +0x10 object is released through vtable
@@ -33,6 +34,7 @@ static void FxExplain(DWORD entry, DWORD list);                     // docs/186 
 static void FxDump();                                               // docs/186 §9, below
 static void OrExplain(DWORD obj);                                   // docs/186 §10, below
 static void OrDump();                                               // docs/186 §10, below
+static void DiDump(const CONTEXT* c);                               // docs/67 §16, below
 static bool CfJmp(DWORD at, const u8* pro, size_t len, void* hook);  // below
 static bool CfVtOk(DWORD vt) { return vt >= g_cfVtLo && vt < g_cfVtHi && !(vt & 3); }
 
@@ -175,6 +177,7 @@ static void CfOnFault(const EXCEPTION_POINTERS* x) {
     CeDump(x);  // docs/186 §8: our-events ring (OurEvents=1)
     FxDump();   // docs/186 §9: Swarm render list ring (EffectLog=1)
     OrDump();   // docs/186 §10: model handle ring (ObjResLog=1)
+    DiDump(c);  // docs/67 §16: DBPF database index ring (DbIndexLog=1)
 }
 
 // ---- docs/186 §8: DrawGuards=1, the main-thread draw sites of the Apex pan crashes, and the OurEvents dump ----
@@ -847,6 +850,147 @@ static void OrInstall() {
         kOrRing, kOrUpd, k.mhReady);
 }
 
+// ---- docs/67 §16: DbIndexLog=1, the DBPF database index (Crash N, sim thread at 0x72DBDA) ----
+// DatabaseIndex (alloc name "ResourceSystem/DatabaseIndex", 0x24 bytes): +4 bucket array, +8 bucket count, +0xC elements, +0x20
+// refcount (AddRef 0x72D890, Release 0x72DB80 frees at 0). The DBPF database D (vtable 0xFFE078, outer object O = D - 8, vtable
+// 0xFFE0D0) holds one reference at D+0xB0. Contains 0x72DBD0 (only caller 0x7345FD, D slot 0x34) runs under D's lock D+0x40;
+// the releases at 0x734532 (D slot 8) and 0x734409 (O slot 0xC) take no lock [verified disassembly]. Record only: every release
+// (index, refcount before, database from the caller's esi, D lock held by this thread, thread, caller) into a ring, and a check
+// before Contains reads (bucket array 0 / count 0 / refcount < 1) that logs the index's ring history; then the game's code runs.
+static const DWORD kDiRelAt = 0x0072DB80, kDiHasAt = 0x0072DBD0;
+static const u8 kDiRelPro[] = {0x56, 0x8B, 0xF1, 0x57, 0x8D, 0x46, 0x20};              // push esi; mov esi,ecx; push edi; lea eax,[esi+20h]
+static const u8 kDiHasPro[] = {0x8B, 0x41, 0x08, 0x8B, 0x51, 0x04, 0x83, 0xEC, 0x08};  // mov eax,[ecx+8]; mov edx,[ecx+4]; sub esp,8
+struct DiEnt {
+    volatile LONG seq;
+    DWORD idx, db, ret, tid;
+    LONG count;  // refcount before the release (1 = this release frees the index)
+    LONG held;   // D lock owner is this thread: 1 yes, 0 no, -1 unknown (esi not a database or a mutex lock)
+    LONGLONG qpc;
+};
+static const DWORD kDiRing = 1024;  // power of two
+static DiEnt g_diRing[kDiRing];
+static volatile LONG g_diSeq, g_diFrees, g_diFreesUnlocked, g_diBad, g_diLogs;
+static void* g_diRelOrig;
+static void* g_diHasOrig;
+
+// the database behind the caller's esi (D or O) and whether this thread owns its lock D+0x40
+static DWORD DiDb(DWORD esi, LONG* held) {
+    *held = -1;
+    DWORD d = 0;
+    __try {
+        const DWORD vt = *(const DWORD*)(uintptr_t)esi;
+        d = vt == 0x00FFE078 ? esi : vt == 0x00FFE0D0 ? esi + 8 : 0;
+        if (d && *(const u8*)(uintptr_t)(d + 0x40 + 0x24))  // EA lock kind byte: nonzero = CRITICAL_SECTION at +0
+            *held = (DWORD)(uintptr_t)((const CRITICAL_SECTION*)(uintptr_t)(d + 0x40))->OwningThread == GetCurrentThreadId();
+    } __except (EXCEPTION_EXECUTE_HANDLER) { d = 0; }
+    return d;
+}
+static void __stdcall DiRelNote(DWORD idx, DWORD esi, DWORD ret) {
+    LONG count = 0, held;
+    __try { count = *(const LONG*)(uintptr_t)(idx + 0x20); } __except (EXCEPTION_EXECUTE_HANDLER) { count = -9999; }
+    const DWORD db = DiDb(esi, &held);
+    if (count == 1) {
+        InterlockedIncrement(&g_diFrees);
+        if (held != 1) InterlockedIncrement(&g_diFreesUnlocked);
+    }
+    const LONG s = InterlockedIncrement(&g_diSeq);
+    DiEnt& e = g_diRing[(DWORD)(s - 1) & (kDiRing - 1)];
+    e.seq = 0;
+    e.idx = idx, e.db = db ? db : esi, e.ret = ret, e.tid = GetCurrentThreadId(), e.count = count, e.held = db ? held : -1;
+    LARGE_INTEGER q;
+    QueryPerformanceCounter(&q);
+    e.qpc = q.QuadPart;
+    _WriteBarrier();
+    e.seq = s;
+}
+static void DiLine(const char* pre, const DiEnt& t, const LARGE_INTEGER& now) {
+    Log("%sindex 0x%08lX release (count before %ld%s) db 0x%08lX D lock %s, thread %lu, caller 0x%08lX, %.1f ms ago", pre, t.idx,
+        t.count, t.count == 1 ? " = FREED" : "", t.db, t.held == 1 ? "held" : t.held == 0 ? "NOT held" : "?", t.tid, t.ret,
+        g_cfQpf ? (double)(now.QuadPart - t.qpc) * 1000.0 / (double)g_cfQpf : -1.0);
+}
+// every ring event of this index (newest 8), and our P5 heap / P5c ring entries for its address
+static void DiExplain(const char* what, DWORD idx) {
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    const LONG top = g_diSeq;
+    int n = 0;
+    for (LONG s = top; s > 0 && top - s < (LONG)kDiRing && n < 8; s--) {
+        const DiEnt& t = g_diRing[(DWORD)(s - 1) & (kDiRing - 1)];
+        if (t.seq == s && t.idx == idx) n++, DiLine("crash forensics:   db index log: ", t, now);
+    }
+    char d1[220], d2[220];
+    CfDescribe(idx, d1, sizeof(d1));
+    if (!P5cRelFind(idx, d2, sizeof(d2))) strcpy_s(d2, "no");
+    Log("crash forensics:   db index log: %s 0x%08lX: %d release events in the ring (%ld total); P5 heap ring: %s; P5c: %s", what, idx, n,
+        top, d1, d2);
+}
+static void __stdcall DiHasCheck(DWORD idx, DWORD esi, DWORD ret) {
+    DWORD w[10] = {};
+    bool readable = true;
+    __try { memcpy(w, (const void*)(uintptr_t)idx, sizeof(w)); } __except (EXCEPTION_EXECUTE_HANDLER) { readable = false; }
+    if (readable && w[1] && w[2] && (LONG)w[8] >= 1) return;
+    InterlockedIncrement(&g_diBad);
+    if (InterlockedIncrement(&g_diLogs) > 16) return;
+    LONG held;
+    const DWORD db = DiDb(esi, &held);
+    DWORD slot = 0;
+    __try { slot = db ? *(const DWORD*)(uintptr_t)(db + 0xB0) : 0; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    Log("crash forensics: DB INDEX BAD at 0x72DBD0: index 0x%08lX %s buckets 0x%08lX count %lu elements %lu refcount %ld, db 0x%08lX "
+        "slot +0xB0 0x%08lX D lock %s, thread %lu, caller 0x%08lX", idx, readable ? "" : "UNREADABLE", w[1], w[2], w[3], (LONG)w[8],
+        db ? db : esi, slot, held == 1 ? "held" : held == 0 ? "NOT held" : "?", GetCurrentThreadId(), ret);
+    DiExplain("index", idx);
+}
+// thunks: the caller's esi (the database at the DBPF call sites) and return address, ecx (the index) kept for the game's code
+static __declspec(naked) void DiRelThunk() {
+    __asm {
+        push ecx
+        push dword ptr [esp + 4]
+        push esi
+        push ecx
+        call DiRelNote
+        pop ecx
+        jmp dword ptr [g_diRelOrig]
+    }
+}
+static __declspec(naked) void DiHasThunk() {
+    __asm {
+        push ecx
+        push dword ptr [esp + 4]
+        push esi
+        push ecx
+        call DiHasCheck
+        pop ecx
+        jmp dword ptr [g_diHasOrig]
+    }
+}
+// crash dump part: counts, the fault registers that are in the index ring, the newest 8 frees
+static void DiDump(const CONTEXT* c) {
+    if (!g_diRelOrig) return;
+    Log("crash forensics: db index log: %ld releases, %ld frees (%ld without the D lock), %ld bad Contains checks", g_diSeq, g_diFrees,
+        g_diFreesUnlocked, g_diBad);
+    const struct { const char* n; DWORD v; } regs[] = {{"eax", c->Eax}, {"ebx", c->Ebx}, {"ecx", c->Ecx}, {"edx", c->Edx},
+                                                       {"esi", c->Esi}, {"edi", c->Edi}, {"ebp", c->Ebp}};
+    const LONG top = g_diSeq;
+    for (const auto& g : regs) {
+        bool in = false;
+        for (LONG s = top; s > 0 && top - s < (LONG)kDiRing && !in; s--) in = g_diRing[(DWORD)(s - 1) & (kDiRing - 1)].idx == g.v;
+        if (in) DiExplain(g.n, g.v);
+    }
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    int n = 0;
+    for (LONG s = top; s > 0 && top - s < (LONG)kDiRing && n < 8; s--) {
+        const DiEnt& t = g_diRing[(DWORD)(s - 1) & (kDiRing - 1)];
+        if (t.seq == s && t.count == 1) n++, DiLine("crash forensics:   db index free: ", t, now);
+    }
+}
+static void DiInstall() {
+    g_diRelOrig = InstallDetour("crash forensics db index release 0x72DB80 (record only)", kDiRelAt, kDiRelPro, sizeof(kDiRelPro), (void*)DiRelThunk);
+    g_diHasOrig = InstallDetour("crash forensics db index contains 0x72DBD0 (check only)", kDiHasAt, kDiHasPro, sizeof(kDiHasPro), (void*)DiHasThunk);
+    Log("crash forensics: docs/67 §16: db index log release %s, contains check %s (ring %lu events)", g_diRelOrig ? "on" : "off",
+        g_diHasOrig ? "on" : "off", kDiRing);
+}
+
 // TS3W.exe .rdata bounds from the loaded image (the vtables of its classes)
 static void CfRdata() {
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -903,6 +1047,8 @@ static bool ApplyCrashForensics(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"CrashForensics", L"EffectLog", 0, ini)) FxInstall();
     // docs/186 §10: SceneModel model handle ring (default off); adds to everything above
     if (GetPrivateProfileIntW(L"CrashForensics", L"ObjResLog", 0, ini)) OrInstall();
+    // docs/67 §16: DBPF database index release ring + Contains check (default off); adds to everything above
+    if (GetPrivateProfileIntW(L"CrashForensics", L"DbIndexLog", 0, ini)) DiInstall();
     Log("crash forensics: docs/186 §8: our-events ring %s (%lu events), draw guards model %s resource %s effect %s binding %s",
         g_ceOn ? "on" : "off", kCeRing, k.cdReady & 1 ? "on" : "off", k.cdReady & 2 ? "on" : "off", k.cdReady & 4 ? "on" : "off",
         k.cdReady & 8 ? "on" : "off");
