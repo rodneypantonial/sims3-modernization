@@ -447,6 +447,27 @@
       "what": "P6 footprint per-lot keys (StaleLot FpLots, docs/189 phase 2b)",
       "at": "2026-10-25T00:19:08.223Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fl"
+    },
+    {
+      "id": "native-v130",
+      "kind": "native",
+      "version": 130,
+      "from": 20860,
+      "to": 20923,
+      "by": "callsite-coverage",
+      "what": "passive self-disarming call-site coverage ([ProbeSnap] CallSites, docs/133 §7)",
+      "at": "2026-10-25T01:30:20.464Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\callsites"
+    },
+    {
+      "id": "ledger-349",
+      "kind": "ledger",
+      "from": 349,
+      "to": 349,
+      "by": "s3m-g1report",
+      "what": "G1 dump round 3 result",
+      "at": "2026-10-25T02:06:23.546Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-g1report"
     }
   ]
 }
