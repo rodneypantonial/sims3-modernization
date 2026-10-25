@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.71"
+#define TS3NATIVE_VERSION "0.36.72"
 
 typedef unsigned char u8;
 
@@ -1816,7 +1816,7 @@ struct Ts3nCounters {
     LONG pfFullPass;                  // +0x4768, queue full with an Add queued: the call ran now, out of order (expect 0)
     LONG pfApplyInJob;                // +0x476C, tripwire: applied while a job ran (expect 0)
     // v114 (0.36.43, docs/157 §11.7): [CrashForensics] (crashfx.h / crashfx.cpp), default off
-    LONG cfReady;                     // +0x4770, bits: 1 ring, 2 audio erase guard 0x5EE1E0, 4 array clear guard 0x7B0A00, 8 heap check
+    LONG cfReady;                     // +0x4770, bits: 1 ring, 2 audio erase guard 0x5EE1E0, 4 array clear guard 0x7B0A00, 8 heap check, 16 Light=1 only (0.36.72)
     LONG cfRecs;                      // +0x4774, ring events recorded (P5 EA news / frees, g_rpUse holds)
     LONG cfCalls[2];                  // +0x4778, guarded site calls (approximate, plain increments): 0 audio erase, 1 array clear
     LONG cfBad[2];                    // +0x4780, bad pointer seen before the game used it: 0 node object vtable, 1 array unreadable

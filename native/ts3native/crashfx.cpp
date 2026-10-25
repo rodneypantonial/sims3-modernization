@@ -4,6 +4,7 @@
 // docs/186 §9 adds EffectLog=1 (Swarm render list ring), §10 ObjResLog=1 (SceneModel model handle ring); each only adds.
 // docs/67 §16 adds DbIndexLog=1 (DBPF database index release ring + Contains check, Crash N).
 // docs/67 §17 adds SceneTreeGuard=1 (scene node check at 0xC5FA60, Crash O) and dumps illegal instructions (wild calls) too.
+// docs/67 §18 adds Light=1 (0.36.72): ring, heap check, P5c lines, our-events ring and the dump without any guard detour (every run).
 //
 // Guarded sites (probe-only detours: they read, count and log, then run the game's code unchanged):
 //   0x5EE1E0 hash-map erase by iterator (thiscall, ret 0xC; [esp+8] = the node, its +0x10 object is released through vtable
@@ -1069,7 +1070,10 @@ static bool CfJmp(DWORD at, const u8* pro, size_t len, void* hook) {
 }
 
 static bool ApplyCrashForensics(const wchar_t* ini) {
-    if (!GetPrivateProfileIntW(L"CrashForensics", L"Enabled", 0, ini)) return false;
+    // docs/67 §18: Light=1 = only the parts with no detour on a game path (P5 heap ring, heap check at our frees, P5c park /
+    // release lines, our-events ring, fault dump incl. illegal instructions); Enabled=1 = all of that plus the guard switches
+    const bool full = GetPrivateProfileIntW(L"CrashForensics", L"Enabled", 0, ini) != 0;
+    if (!full && !GetPrivateProfileIntW(L"CrashForensics", L"Light", 0, ini)) return false;
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
@@ -1080,6 +1084,12 @@ static bool ApplyCrashForensics(const wchar_t* ini) {
         g_cfHeap = Matches((const void*)(uintptr_t)EA_FREE, kEaLockedPrologue, sizeof(kEaLockedPrologue)) || g_eaFreeOrig != NULL;
     g_cfOn = 1;
     k.cfReady = 1 | (g_cfHeap ? 8 : 0);
+    if (!full) {
+        g_ceOn = 1, k.cfReady |= 16, k.cdReady |= 16;
+        Log("crash forensics: light (docs/67 §18): ring %lu P5 heap events + g_rpUse holds, heap check %s, our-events ring %lu events, "
+            "fault dump; no guards (Enabled=1 for those)", kCfRing, g_cfHeap ? "on" : "off (EA Free entry not the game's or ours)", kCeRing);
+        return true;
+    }
     if (GetPrivateProfileIntW(L"CrashForensics", L"Guards", 1, ini)) {
         g_cfEraseOrig = (CfEraseFn)InstallDetour("crash forensics map erase 0x5EE1E0 (check only)", kCfEraseAt, kCfErasePro, sizeof(kCfErasePro), (void*)CfEraseHook);
         if (g_cfEraseOrig) k.cfReady |= 2;

@@ -439,3 +439,25 @@ No fix is clear: a logging round.
 
 | Build | `game-copy/ts3native.asi.crasho` = `native/ts3native/out-crasho` (0.36.71), sha256 `5A77EAEDB18AEC48A925BE5B4F6AB58EF325AEA9A90C47C66FF17831CEFEDFCC`; selftest ok, `selftest-all` 112 PASS; docs/68 row + `apex-sites.csv` C2 for `0xC5FA60` |
 | Effort | ~1 h analysis, ~20 min logging code, ~15 min build; live: 2 runs of ~25 min |
+
+## 18. Light forensics in every run (0.36.72, Rodney 2026-10-25)
+
+Crashes M, N and O all came in timing runs with `[CrashForensics]` off, and every logging rerun (§15.1, §16.3, §17.2) was clean, so no run had forensics at the first crash. Rule: timing runs keep the light parts on; the guards stay opt-in.
+
+| Part | Where it runs | Per call [inferred] | Calls/s [inferred from counters/logs] | Class |
+|---|---|---|---|---|
+| P5 heap ring (`CfRec`: every EA new/free of the P5 clone code, `g_rpUse` acquire/release) | our own code, route worker + the cut | ~30-60 ns (one `InterlockedIncrement`, one QPC, 8 stores) | thousands/s at most (InsFreeInPlace 4351 copy frees in 300 s, docs/157 §11.7); 0 with `[RouteSnap]` off | light |
+| Heap check (`HeapCheck=1`): chunk header + next chunk bit before each of **our** frees | our frees only, no walk | 2 reads | same as the frees | light |
+| P5c released ring (64) + `P5c park:` / `final release:` lines (first 4096 each) | our P5c flush | ring ~50 ns; a log line ~5-20 us | 122 releases in Crash O's session; 0 with `FreeLock=0` | light |
+| Our-events ring (`OurEvents`, crashev.h, 8192) | our destroy gate, deferrals, refcount holds, save steps, route jobs | ~30-60 ns | a few hundred/s | light |
+| Fault dump (`CfOnFault`: AV in TS3W `.text`, any illegal instruction; first 4) | exception time only | - | 0 in a clean run (the 3 start-up AVs in other modules are skipped) | light |
+| `Guards=1`: `0x5EE1E0` map erase, `0x7B0A00` array clear, `0x958560` transform parent | detours on shared game code, every thread | ~5-10 ns | erase not measured (~1 ms/s at 100k/s); transform parent per world-matrix update, thousands/s while Sims move | heavy |
+| `DbIndexLog=1`: release ring `0x72DB80` + Contains check `0x72DBD0` | detour on every package probe of a resource lookup | ~20 ns | tens of thousands/s while streaming (~0.2-1 ms/s) | heavy |
+| `SceneTreeGuard=1`: `0xC5FA60` node check | detour per visited scene node of every lot lookup | ~5 ns | not measured (~0.1-1 ms/s sim) | heavy |
+| `DrawGuards` / `EffectLog` / `ObjResLog` (docs/186) | main-thread draw / Swarm / SceneModel paths | 1-80 ns | up to 50k per frame | heavy |
+
+- `crashfx.cpp` `[CrashForensics] Light=1` (ini default 0, so the release ini is unchanged): `g_cfOn` + heap check + `g_ceOn` (our-events ring) + the dump, **no** detour; `cfReady` bit 16 (and `cdReady` bit 16, our-events on); start line `crash forensics: light (docs/67 §18): ...`. `Enabled=1` installs everything as before (the light parts included).
+- Harness: `queue.ts` `lightIni()` adds `CrashForensics.Light=1` to every job's ini (timing jobs too; not worldimage captures, not release tests: a job on a release asi `game-copy/ts3native.asi.rel*` or with `"releaseDefaults": true`, which `release-check.ts` now writes, runs the shipped ini as is); a job sets `CrashForensics.Light: 0` to drop it. Builds before 0.36.72 ignore the key. `hitch-ab.ts toolsOn` prints `CrashForensics.Light` (light, timing yes, taken off as 0 until measured) and `CrashForensics.<switch>` for each guard switch under `Enabled=1` (all heavy in `docs/data/tool-costs.json`: a timing verdict with any of them is invalid).
+- Estimate: light set < 0.2 ms/s in all, sim thread < 0.05 ms/s [inferred, not measured]. Cost proof: `tools/harness/queues/forensics-light-cost.json` (BP, two-load ABBA off-1, on-1, on-2, off-2, 10 min each, lean profiler, release defaults; Light is start-time only). Pass: it/s and sim wait within the noise band, no hitch-count increase at 100 / 300 / 1000 ms. Also the pair `bp-tc-cflight-*` in the parked `tool-cost.json` (docs/168 §9).
+- What a first crash now shows without a rerun: the dump (fault + registers against the P5 heap ring, P5 state, ring tail), the P5c released ring and park lines, our-events ring hits, any `HEAP` double-free line. Not shown: a guard line before the fault (needs `Enabled=1`).
+- Build: `native/ts3native/out-flight` (0.36.72, master de052b30 + this branch: p6meas counters v131, MemDiag, SceneTreeGuard) -> `game-copy/ts3native.asi.flight`, sha256 `4F13C458A50BEEEE28C31A48EBE9ABBFE57C1637543599272187551AE0DFF03B`; native selftest ok, `selftest-all` 113 PASS (2026-10-25 12:08 UTC, queue held). P6 ladder rungs ask + kinds run on it.
