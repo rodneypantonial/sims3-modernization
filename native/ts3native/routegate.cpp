@@ -65,7 +65,7 @@ static DWORD VfRealRet(const DWORD* slot);          // verify.cpp: the caller be
 static volatile LONG g_p1bOn;                                     // lotfd.cpp: probe P1b
 static void P1bNote(int site, DWORD key, const DWORD* slot, LONG us);  // lotfd.cpp
 static bool SlGate(int site, DWORD* slot);                             // slotro.cpp
-static __declspec(thread) int t_p5bSite;       // p5b.cpp (0.34.2): site + 1 of the gate waiting for +0x918 here, 0 none
+// t_p5bSite (p5b.cpp, 0.34.2: site + 1 of the gate waiting for +0x918 here, 0 none) is declared in ts3native.cpp (LockAcquireAsync reads it)
 static __declspec(thread) DWORD* t_p5bSlot;    //   and its return slot (P5bGate: read-only gate leaves may take a lent lock)
 
 // rel: what the leave undoes (S3b): RG_REL_LOCK releases `lock`, RG_REL_QT leaves g_qtCs, RG_REL_BUSY drops rtBusy,

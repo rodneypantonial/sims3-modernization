@@ -1539,6 +1539,11 @@ rpc.exports = {
       // before the acquire, 1 plan-entry recheck, 2 unused; p6eSkip_<i>: 0 not own-only, 1 stale / storm, 2 no cut / provider)
       if (c.readS32() >= 122) f.push('p6Early', 'p6eCopies', 'p6eRefused', 'p6eUsed', ...n('p6eRel', 3), ...n('p6eSkip', 3), 'p6eUs',
           'p6eCopyUs', ...n('p6eSpare', 4));
+      // v123 (docs/189 phase 0, p6wait.cpp): [P6Waits]; p6wN/p6wUs_<arm*30+out*5+cls> (arm = P6 switch at job start; out 0 plain,
+      // 1 taken, 2 borrowed, 3 stale, 4 refused/verify, 5 no job; cls 0 lock, 1 gate, 2 rtwait, 3 result, 4 host); p6wJobN/p6wSpanUs_<arm*5+out>;
+      // p6wGateUs_<arm*16+site>
+      if (c.readS32() >= 123) f.push('p6wReady', ...n('p6wN', 60), ...n('p6wUs', 60), ...n('p6wJobN', 10), ...n('p6wSpanUs', 10),
+          ...n('p6wGateUs', 32), 'p6wLost', 'p6wServeN', 'p6wServeUs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
