@@ -178,7 +178,7 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 type Job = { id: string; note?: string; asi: string; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; run: { repro?: string; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; abOnFirst?: boolean; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; envGuard?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; timeoutMin?: number; pin?: false | PinOpts;
-  saveMatrix?: { fixes?: 'all' | 'shipped' }; fixesBuild?: string; rerunOf?: string };
+  saveMatrix?: { fixes?: 'all' | 'shipped' }; fixesBuild?: string; fixesPackage?: string; rerunOf?: string };
 
 export function parseQueue(json: unknown): Job[] {
   const jobs = Array.isArray(json) ? json : (json as any)?.jobs;
@@ -261,6 +261,9 @@ export function parseQueue(json: unknown): Job[] {
     if (j.noiseCheck !== undefined && typeof j.noiseCheck !== 'boolean') throw new Error(`${at}: noiseCheck must be true or false`);
     if (j.callSites !== undefined && typeof j.callSites !== 'boolean') throw new Error(`${at}: callSites must be true or false`);
     if (j.releaseDefaults !== undefined && typeof j.releaseDefaults !== 'boolean') throw new Error(`${at}: releaseDefaults must be true or false`);
+    // fixesPackage: a shipped ts3fixes.package (path from the repo root) installed over cycle.ts's build/ copy before each start
+    if (j.fixesPackage !== undefined && (typeof j.fixesPackage !== 'string' || !j.fixesPackage || j.fixesBuild !== undefined || !(j.run?.profile || j.run?.soak)))
+      throw new Error(`${at}: fixesPackage must be a path, only on profile/soak jobs, not with fixesBuild`);
     if (fridaAttach(j) && (j.callSites || Number(j.ini?.['ProbeSnap.CallSites']))) throw new Error(`${at}: ProbeSnap.CallSites with a second Frida agent (${fridaAttach(j)}): int3 traps + agent attach crashed the game (docs/67 §7); set run.profile.noProf (and drop the side probe) or callSites false`);
     if (j.timeoutMin !== undefined && !(j.timeoutMin > 0)) throw new Error(`${at}: timeoutMin must be > 0`);
     if (j.minCounters !== undefined && !(Number.isInteger(j.minCounters) && j.minCounters > 0)) throw new Error(`${at}: minCounters must be a positive integer (a counters version)`);
@@ -595,17 +598,20 @@ export function eventCovered(when: '3am' | 'load', t0: any, t1: any, margin = 10
 }
 // post-run check of the ts3fixes rows (p0/p1 = agent `patches` results before/after, t0/t1 = agent `time`): fails = void lines,
 // notes = "not reached" / stood-down lines, counters = before/after of every row's counters (recorded in the queue row)
-// on/off from the job's configuration (profile fixesOn/fixesOff), else the switch read after the run: profile-world.ts restores
-// the switches before p1 is read, so a --fixes-on switch reads off there (docs/163 §10.2: outcomes 297-301 were dropped)
+// counters: every row the agent reports, on or not. The agent's switch value is an explicit switch or its own guess for an unset
+// one (PatchHandlers.cs reads unset overwatchchain/stuckcheckasync/errortrapspread as false although the shipped tuning has them
+// on), so gating the record on it dropped owchain_alarms on every release-defaults job (docs/196 §4 step 1).
+// judged (fails, notes) only when on from the job's configuration (profile fixesOn/fixesOff), else the switch read after the run:
+// profile-world.ts restores the switches before p1 is read, so a --fixes-on switch reads off there (docs/163 §10.2)
 export function fixActivity(p0: any, p1: any, t0: any, t1: any, cfg: { fixesOn?: string; fixesOff?: string } = {}) {
   const fails: string[] = [], notes: string[] = [], counters: Record<string, { before: number | null; after: number }> = {};
   const applied: string[] = Array.isArray(p1?.applied) ? p1.applied.map(String) : [];
   const on = new Set(cfg.fixesOn?.split(',') ?? []), off = new Set(cfg.fixesOff?.split(',') ?? []);
-  for (const a of ACTIVITY.filter(x => x.fix && (on.has(x.fix) || (p1?.[x.fix] === true && !off.has(x.fix))) && p1 && x.counters.every(k => k in p1))) {
+  for (const a of ACTIVITY.filter(x => x.fix && p1 && x.counters.every(k => k in p1))) {
     for (const k of a.counters) counters[k] = { before: p0 && k in p0 ? Number(p0[k]) : null, after: Number(p1[k]) };
-    if (a.record) continue;
-    const off = a.standDown && applied.find(l => a.standDown!.test(l));
-    if (off) { notes.push(`${a.what}: stood down (${off.slice(0, 100)})`); continue; }
+    if (a.record || !(on.has(a.fix!) || (p1[a.fix!] === true && !off.has(a.fix!)))) continue;
+    const down = a.standDown && applied.find(l => a.standDown!.test(l));
+    if (down) { notes.push(`${a.what}: stood down (${down.slice(0, 100)})`); continue; }
     // load: the pass may predate the before read (load, then job), so the session total counts; 3am: this job's rise
     const d = a.counters.reduce((s, k) => s + Number(p1[k]) - (a.when === 'load' ? 0 : Number(p0?.[k] ?? 0)), 0);
     if (d > 0) continue;
@@ -894,14 +900,16 @@ if (values['self-check']) {
   const etR = fixActivity(noEt, noEt, night[0], { minutes_total: 20 });
   assert.deepEqual(etR.fails, []); assert.equal(etR.notes.at(-1), 'ts3fixes errortrapspread: stood down (errortrapspread: ErrorTrap not loaded, off)');
   assert.match(fixActivity({ ...fx, etspread_passes: 0 }, { ...fx, etspread_passes: 0 }, night[0], { minutes_total: 20 }).fails.join(), /errortrapspread on but etspread_passes is 0/);
-  assert.deepEqual(fixActivity(fx, { ...fx, overwatchchain: false, stuckcheckasync: false, errortrapspread: false }, night[0], night[1]), { fails: [], notes: [], counters: {} });
+  // docs/196 §4 step 1: the agent reads an unset default-on switch as false (shipped package): counters recorded, never judged
+  const relR = fixActivity(fx, { ...fx, overwatchchain: false, stuckcheckasync: false, errortrapspread: false, owchain_alarms: 5 }, night[0], night[1]);
+  assert.deepEqual([relR.fails, relR.notes, relR.counters.owchain_alarms, relR.counters.etspread_passes], [[], [], { before: 2, after: 5 }, { before: 1, after: 1 }]);
   assert.deepEqual(fixActivity(null, { overwatchchain: true }, night[0], night[1]).fails, []); // old agent: no counters
   // stuck-check outcomes (docs/163 §10.1): recorded with stuckcheckown or stuckcheckcap on, idle or not, never a fail or note
   const sc = { stuckcheckown: true, stuckcheckcap: false, stuckcheckcap_marked: 0, stuckcheck_noplan: 1, stuckcheck_notstuck: 2, stuckcheck_rearmed: 0, stuckcheck_reset: 0 };
   const scR = fixActivity(sc, { ...sc, stuckcheck_reset: 1 }, night[0], night[1]);
   assert.deepEqual([scR.fails, scR.notes, scR.counters.stuckcheck_reset, Object.keys(scR.counters).length], [[], [], { before: 0, after: 1 }, 5]);
   assert.deepEqual(fixActivity(sc, sc, { minutes_total: 0, clock: '09:00' }, { minutes_total: 60 }).notes, []);
-  assert.deepEqual(fixActivity(sc, { ...sc, stuckcheckown: false }, night[0], night[1]).counters, {});
+  assert.deepEqual(fixActivity(sc, { ...sc, stuckcheckown: false }, night[0], night[1]).counters.stuckcheck_reset, { before: 0, after: 0 });
   // docs/163 §10.2: profile-world.ts restored the switches (both read off at the end): the job's fixesOn still records the rows
   const scOff = { ...sc, stuckcheckown: false };
   assert.equal(Object.keys(fixActivity(scOff, { ...scOff, stuckcheck_reset: 2 }, night[0], night[1], { fixesOn: 'stuckcheckown,stuckcheckcap' }).counters).length, 5);
@@ -1057,6 +1065,10 @@ if (values['self-check']) {
   const fq = parseQueue({ fixesBuild: 'ts3fixes.v0.1.5', jobs: [{ id: 'f1', asi: 'x', save: 'S', run: { soak: { minutes: 1 } } }, { id: 'f2', asi: 'x', save: 'S', fixesBuild: 'other', run: { soak: { minutes: 1 } } }] });
   assert.equal(fq[0].fixesBuild, 'ts3fixes.v0.1.5'); assert.equal(fq[1].fixesBuild, 'other');
   assert.throws(() => parseQueue([{ id: 'f3', asi: 'x', save: 'S', fixesBuild: 3, run: { soak: { minutes: 1 } } }]), /fixesBuild must be/);
+  // fixesPackage (docs/196 §4 step 1: a shipped ts3fixes.package on profile/soak jobs)
+  assert.equal(parseQueue([{ id: 'f4', asi: 'x', save: 'S', fixesPackage: 'game-copy/p', run: { profile: { minutes: 1 } } }])[0].fixesPackage, 'game-copy/p');
+  assert.throws(() => parseQueue([{ id: 'f5', asi: 'x', save: 'S', fixesPackage: 'p', fixesBuild: 'b', run: { soak: { minutes: 1 } } }]), /fixesPackage/);
+  assert.throws(() => parseQueue([{ id: 'f6', asi: 'x', save: 'S', fixesPackage: 'p', run: { matrix: [] } }]), /fixesPackage/);
   const bdb = loadDb();
   assert.ok(bdb.some(b => b.name === 'ts3fixes.v0.1.5' && b.kind === 'ts3fixes'), 'build DB has the v0.1.5 release package');
   assert.ok(bdb.some(b => b.name === 'ts3native.asi.rel015' && b.kind === 'asi' && b.version === '0.36.37'), 'build DB has asi.rel015 = 0.36.37');
@@ -1197,6 +1209,13 @@ const runArgs = (j: Job): string[] | null =>
 const SAVES = join(USER, 'Saves');
 const BUILDS: Build[] = loadDb(), FIXES_INST = join(USER, 'Mods', 'Packages', 'ts3fixes.package'), FIXES_BUILT = join(ROOT, 'build', 'ts3fixes.package');
 const readOr = (p: string) => (existsSync(p) ? readFileSync(p) : null);
+const fixesSrc = (j: Job) => (j.fixesPackage ? resolve(ROOT, j.fixesPackage) : FIXES_BUILT);
+// after cycle.ts --restart (installs build/ts3fixes.package): the job's shipped package instead; the next restart puts build/ back
+const installFixesPackage = (j: Job) => {
+  if (!j.fixesPackage) return;
+  copyFileSync(fixesSrc(j), FIXES_INST);
+  rmSync(join(USER, 'scriptCache.package'), { force: true });
+};
 const LOG = join(BIN, 'ts3native.log');
 // saves an age job would overwrite: <name>.sims3 and <name>-day*.sims3
 const ageClash = (j: Job) => { const n = ageName(j).toLowerCase(); return existsSync(SAVES) ? readdirSync(SAVES).filter(f => f.toLowerCase() === `${n}.sims3` || f.toLowerCase().startsWith(`${n}-day`)) : []; };
@@ -1204,7 +1223,7 @@ const DEFAULT_INI = join(BIN, 'Default.ini'), S3PP_INI = join(BIN, 'Sims3Perform
 const sha = (p: string) => (existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12) : 'missing');
 // docs/170: jobs with the same key need the same game start (what is written before the launch); reuseOf null = reuse off
 const reuseOf = (j: Job): ReuseOpts | null => parseReuse(j.reuseSession);
-const keyOf = (j: Job) => stableKey({ asi: asiPath(j), sha: sha(asiPath(j)), ini: jobIni(j) ?? {}, fixes: j.fixes ?? null, save: saveFile(saveOf(j) ?? ''), content: j.content ?? 'as-is',
+const keyOf = (j: Job) => stableKey({ asi: asiPath(j), sha: sha(asiPath(j)), ini: jobIni(j) ?? {}, fixes: j.fixes ?? null, fixesPackage: j.fixesPackage ?? null, save: saveFile(saveOf(j) ?? ''), content: j.content ?? 'as-is',
   gameArgs: j.gameArgs ?? [], defaultIni: j.defaultIni ?? null, s3ppIni: j.s3ppIni ?? null, s3ssToml: j.s3ssToml ?? null, dxvkConf: j.dxvkConf ?? null, pin: pinConfig(j.pin) ?? null });
 const itemsOf = (j: Job): ReproItem[] | null => (j.run.profile?.repros ? reproItems(j.run.profile.repros) : null);
 // the next job may take over the running game: reuse on for it, same key, a profile run that can share a load
@@ -1277,12 +1296,13 @@ if (values['dry-run']) {
       const ac = asiCheck(BUILDS, readFileSync(a), j.asi, readFileSync(a));
       console.log(`  2 build check: asi sha256 ${ac.sha.slice(0, 12)} = ${ac.names.join(', ') || 'not in DB'}, ts3native ${ac.version ?? '?'} (ts3native.log first line must say it)${ac.fails.length ? `  ** ${ac.fails.join('; ')}: the job refuses **` : ''}`);
     }
-    const built = readOr(FIXES_BUILT), inst = readOr(FIXES_INST);
+    const built = readOr(fixesSrc(j)), inst = readOr(FIXES_INST);
+    if (j.fixesPackage) console.log(`  1 ts3fixes.package = ${j.fixesPackage} (${built ? createHash('sha256').update(built).digest('hex').slice(0, 12) : '** MISSING: the job refuses **'}) over the build/ copy, script cache cleared`);
     const fc = built ? fixesCheck(BUILDS, built, { name: j.fixesBuild, built })
-      : { fails: ['build/ts3fixes.package missing (cycle.ts installs it; node tools/setup/build-fixes.ts)'], names: [], digest: undefined, expected: (BUILDS.find(b => b.name === j.fixesBuild) as any)?.tuningDigest as string | undefined };
+      : { fails: [`${j.fixesPackage ?? 'build/ts3fixes.package'} missing (cycle.ts installs build/; node tools/setup/build-fixes.ts)`], names: [], digest: undefined, expected: (BUILDS.find(b => b.name === j.fixesBuild) as any)?.tuningDigest as string | undefined };
     let instT = 'missing';
     try { if (inst) instT = packageTuning(inst).digest.slice(0, 12); } catch (e: any) { instT = e.message; }
-    console.log(`  2 build check: ts3fixes expected ${j.fixesBuild ?? 'build/ts3fixes.package'} tuning ${fc.expected?.slice(0, 12) ?? '?'}; build/ tuning ${fc.digest?.slice(0, 12) ?? 'missing'} (${fc.names.join(', ') || 'not in DB'}); installed now ${instT}${fc.fails.length ? `  ** once cycle.ts installs build/: ${fc.fails.join('; ')}: the job refuses **` : ''}`);
+    console.log(`  2 build check: ts3fixes expected ${j.fixesBuild ?? j.fixesPackage ?? 'build/ts3fixes.package'} tuning ${fc.expected?.slice(0, 12) ?? '?'}; ${j.fixesPackage ? 'package' : 'build/'} tuning ${fc.digest?.slice(0, 12) ?? 'missing'} (${fc.names.join(', ') || 'not in DB'}); installed now ${instT}${fc.fails.length ? `  ** once cycle.ts installs build/: ${fc.fails.join('; ')}: the job refuses **` : ''}`);
     console.log(`  2 save guard: ${Object.entries(hashSaves(SAVES, guardedSaves(s))).map(([k, v]) => `${k} ${v}`).join(', ')} hashed before and after; a change FAILs the job and stops the queue`);
     const ji = jobIni(j);
     if (callSitesOffNote(j)) console.log(`  3 ${callSitesOffNote(j)}`);
@@ -1499,9 +1519,9 @@ type BuildRec = { asiSha: string; asiDb: string[]; version?: string; fixesSha?: 
 let lastBuild: BuildRec | null = null;
 function buildCheck(j: Job, binAsi: Buffer): { fails: string[]; rec: BuildRec } {
   const a = asiCheck(BUILDS, readFileSync(asiPath(j)), j.asi === 'tested' ? 'native/ts3native/out/ts3native.asi' : j.asi, binAsi);
-  const f = fixesCheck(BUILDS, readOr(FIXES_INST), { name: j.fixesBuild, built: readOr(FIXES_BUILT) });
+  const f = fixesCheck(BUILDS, readOr(FIXES_INST), { name: j.fixesBuild, built: readOr(fixesSrc(j)) });
   return { fails: [...a.fails, ...f.fails], rec: { asiSha: a.sha, asiDb: a.names, version: a.version, fixesSha: f.sha, fixesTuning: f.digest, fixesDb: f.names,
-    fixesExpected: j.fixesBuild ?? 'build/ts3fixes.package', fixesExpectedTuning: f.expected, launchedAt: Date.now() } };
+    fixesExpected: j.fixesBuild ?? j.fixesPackage ?? 'build/ts3fixes.package', fixesExpectedTuning: f.expected, launchedAt: Date.now() } };
 }
 const buildLine = (b: BuildRec | null) => !b ? '' : `build: asi ${b.asiSha.slice(0, 12)} ${b.asiDb.join('/') || 'not in DB'} ts3native ${b.version ?? '?'}${b.logVersion ? ' (log ok)' : ''}; `
   + `ts3fixes tuning ${b.fixesTuning?.slice(0, 12) ?? '?'} ${b.fixesDb.join('/') || 'not in DB'} (expected ${b.fixesExpected})`;
@@ -1545,6 +1565,7 @@ async function reloadGame(j: Job, logFile: string, deadline: number, why: string
   if (rr.code !== 0) throw new Error(`reload: cycle.ts --restart exit ${rr.code}`);
   copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build
   writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(repoIni, jobIni(j)));
+  installFixesPackage(j);
   startProbe(j); stopPin = startPinner(pinConfig(j.pin));
   const ls = await node([H('cycle.ts'), '--save', saveFile(saveOf(j)!)], logFile, deadline);
   if (ls.code !== 0) throw new Error(`reload: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
@@ -1637,6 +1658,7 @@ for (const [n, j] of jobs.entries()) {
     }
     const r0 = await node([H('cycle.ts'), '--restart'], logFile, deadline);
     if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}`);
+    installFixesPackage(j);
     copyFileSync(asiPath(j), join(BIN, 'ts3native.asi'));
     writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(repoIni, jobIni(j)));
     if (callSitesOffNote(j)) log(`${j.id}: ${callSitesOffNote(j)}`);
