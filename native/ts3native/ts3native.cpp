@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.80"
+#define TS3NATIVE_VERSION "0.36.81"
 
 typedef unsigned char u8;
 
@@ -214,7 +214,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5300 int32 (v135 PlanDeadlineMs sync-path exemptions after v134, version field 135; v134 [RouteAsync] KindDeadlines after v133; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5336 int32 (v137 [MemDiag] TypeGrowth + [GC] SqrtHeapLimit after v136 [ResourceCache] trim, version field 137; v135 PlanDeadlineMs sync-path exemptions after v134, version field 135; v134 [RouteAsync] KindDeadlines after v133; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -2093,8 +2093,35 @@ struct Ts3nCounters {
     LONG rtStood;                      // +0x52E4, trims skipped: Apex Radiance loaded ([Compat] ApexStandDown=1)
     LONG rtBad;                        // +0x52E8, trims skipped: manager or cache vtable not as expected
     LONG rtSpare;                      // +0x52EC, reserved with native-v136 (8 int32)
+    // v137 (0.36.81, docs/199, memexp.cpp): [MemDiag] TypeGrowth + [GC] SqrtHeapLimit experiments (off)
+    volatile LONG tyMode;              // +0x52F0, switch (--ab typegrowth): 1 = class census + Cork rank + holders after each completed GC
+    volatile LONG sqMode;              // +0x52F4, switch (--ab sqrtheap): 1 = heap grows up to the square-root limit, 2 = observe (log only)
+    LONG mxReady;                      // +0x52F8, bit 0 notify hook, 1 census tables, 2 per-frame GC timing, 3 collect_or_expand detour
+    LONG tyPasses;                     // +0x52FC, census passes
+    LONG tyLastUs;                     // +0x5300, last pass (census + graph)
+    LONG tyMaxUs;                      // +0x5304, longest pass
+    LONG tyGraphLastUs;                // +0x5308, last points-from walk
+    LONG tyGraphMaxUs;                 // +0x530C, longest points-from walk
+    LONG tyObjs;                       // +0x5310, live managed objects at the last pass
+    LONG tyClasses;                    // +0x5314, classes seen so far
+    LONG tyRejects;                    // +0x5318, words at object +0 that were no vtable (last pass)
+    LONG tyFaults;                     // +0x531C, walks ended by an access fault (should stay 0)
+    LONG sqGcs;                        // +0x5320, completed collections seen
+    LONG sqLiveKB;                     // +0x5324, marked bytes at the last completed collection
+    LONG sqLimitKB;                    // +0x5328, square-root heap limit (0 = not computed yet)
+    LONG sqHeapKB;                     // +0x532C, GC_heapsize then
+    LONG sqAllocKBs;                   // +0x5330, smoothed allocation rate, KB/s
+    LONG sqSpeedMBs;                   // +0x5334, smoothed GC speed (live bytes per GC second), MB/s
+    LONG sqGcUsLast;                   // +0x5338, GC time of the last cycle (per-frame steps + forced, our walk excluded)
+    LONG sqWalkUsLast;                 // +0x533C, marked-bytes walk (when TypeGrowth did not run that pass)
+    LONG sqWalkUsMax;                  // +0x5340
+    LONG sqWouldFreeKB;                // +0x5344, heap above the limit (Boehm here never returns heap: log only)
+    LONG sqGrows;                      // +0x5348, collect_or_expand calls answered by growing under the limit
+    LONG sqGrowKB;                     // +0x534C, KB grown that way
+    LONG sqForced;                     // +0x5350, collect_or_expand calls passed to the game (forced collection or its own expand)
+    LONG mxSpare[3];                   // +0x5354, reserved with native-v137 (28 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {136,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {137,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -4206,6 +4233,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "footprint.cpp"
 #include "heightcache.cpp"
 #include "gcthreads.cpp"
+#include "memexp.cpp"  // docs/199: [MemDiag] TypeGrowth, [GC] SqrtHeapLimit (off)
 #include "threadstack.cpp"
 #include "iclock.cpp"
 #include "routegate.cpp"
@@ -4372,6 +4400,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyFootprintIndex(ini) || keepLog;
         keepLog = ApplyHeightCache(ini) || keepLog;
         keepLog = ApplyGcThreadCheck(ini) || keepLog;
+        keepLog = ApplyMemExp(ini) || keepLog;  // docs/199 (default off)
         keepLog = ApplyThreadStack(ini) || keepLog;  // docs/66 §6: exe IAT CreateThread/_beginthreadex (default off)
         keepLog = ApplyWatchpoint(ini) || keepLog;  // docs/157 §8: vectored handler for WpArm (default off)
         keepLog = ApplyCrashForensics(ini) || keepLog;  // docs/157 §11.7: after [Alloc] (reads its Free detour for the heap check)

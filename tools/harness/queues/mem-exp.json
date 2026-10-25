@@ -1,0 +1,128 @@
+{
+  "note": "NOT RUN (2026-10-26). docs/199 memory EXPERIMENTS on the Boehm heap (ts3native 0.36.81, game-copy/ts3native.asi.memexp; both switches off by default). Job 1: [MemDiag] TypeGrowth=1 (Cork class census + ratio rank + holders after each completed GC) with --ab typegrowth (2-min slices on/off in one load): cost per pass from the typegrowth: census= / graph= fields and ts3native_counters tyLastUs / tyMaxUs, sim-thread share from the on vs off slices (target <= 2-3% for a player build, else test runs only). Jobs 2-3: [GC] SqrtHeapLimit observe (2: limit computed and logged, heap policy the game's) vs act (1: collect_or_expand grows up to the square-root limit instead of a forced full collection), same save and seed, 20 min each; separate loads because a grown heap never shrinks (docs/198). Compare hitch-ab.ts <observe tag> <act tag> (p99 / p99.9 / max, counts >= 100/300/500 ms), forced-GC count (sqForced, gcsize forced=), GC ms per cycle, heap MB and largest free (diag: mem big, the address-space cost). Jobs 4-5: the same pair with 2,000 synthetic CC items (ccSet game-copy/cc-synth/cc-2k, make it first with node tools/cc-gen.ts --count 2000 --kind both --seed 1 --out game-copy/cc-synth/cc-2k; interrupted run: node tools/harness/queue.ts --restore-content); run them only after jobs 2-3 pass. Read the lines with node tools/memory-report.ts <job ts3native.log>.",
+  "jobs": [
+    {
+      "id": "bp-typegrowth",
+      "note": "BP natural play 20 min, shipped ini + [MemDiag] TypeGrowth=1 (every completed GC, top 8) + HitchAttr, --ab typegrowth 2-min slices. Pass: the switch read back in the 'mem experiments: TypeGrowth=1' line, >= 3 typegrowth passes, >= 1 holders line, tyFaults 0, no crash. Read: census/graph ms per pass, objs and classes, top growing classes and their holders; on vs off slice hitch counts.",
+      "asi": "game-copy/ts3native.asi.memexp",
+      "save": "Baseline-BP-Spring",
+      "releaseDefaults": true,
+      "ini": {
+        "MemDiag.TypeGrowth": 1,
+        "MemDiag.TypeGrowthEvery": 1,
+        "MemDiag.TypeGrowthTopK": 8,
+        "HitchAttr.Enabled": 1
+      },
+      "logRequire": {
+        "^mem experiments: TypeGrowth=1": 1,
+        "^typegrowth: #\\d+ gc=": 3,
+        "^typegrowth: holders #\\d+ ": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^SKIP mem experiments": 0,
+        "^SKIP type growth": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": { "profile": { "minutes": 20, "seed": 12345, "noSamplers": true, "ab": "typegrowth", "slice": 2 } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 40
+    },
+    {
+      "id": "bp-sqrtheap-observe",
+      "note": "Baseline arm: [GC] SqrtHeapLimit=2 (observe: hooks in, gcsize lines, heap policy unchanged), BP 20 min, same save and seed as the act arm. Pass: switch read back (SqrtHeapLimit=2), >= 10 gcsize lines with a limit > 0, no crash.",
+      "asi": "game-copy/ts3native.asi.memexp",
+      "save": "Baseline-BP-Spring",
+      "releaseDefaults": true,
+      "ini": {
+        "GC.SqrtHeapLimit": 2,
+        "HitchAttr.Enabled": 1
+      },
+      "logRequire": {
+        "^mem experiments: .*SqrtHeapLimit=2": 1,
+        "^gcsize: gc=\\d+ mode=2 live=[\\d.]+ limit=[1-9]": 10
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^SKIP mem experiments": 0,
+        "^note: SqrtHeapLimit without": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": { "profile": { "minutes": 20, "seed": 12345, "noSamplers": true } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 40
+    },
+    {
+      "id": "bp-sqrtheap-on",
+      "note": "Act arm: [GC] SqrtHeapLimit=1 (SqrtC 0.0005/MB, ceiling 1024 MB), otherwise bp-sqrtheap-observe. Pass: switch read back (SqrtHeapLimit=1), gcsize lines, no crash or Error 12. Read vs observe: hitch-ab.ts, forced collections, gcMs, heap MB at end, largest free (address-space cost of the bigger heap); grewMB > 0 shows the rule acted. If the heap sits at the floor (352) the rule asks for less than InitialHeapMB: lower SqrtC or note that InitialHeapMB already covers it.",
+      "asi": "game-copy/ts3native.asi.memexp",
+      "save": "Baseline-BP-Spring",
+      "releaseDefaults": true,
+      "ini": {
+        "GC.SqrtHeapLimit": 1,
+        "HitchAttr.Enabled": 1
+      },
+      "logRequire": {
+        "^mem experiments: .*SqrtHeapLimit=1": 1,
+        "^gcsize: gc=\\d+ mode=1 live=[\\d.]+ limit=[1-9]": 10
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^SKIP mem experiments": 0,
+        "^note: SqrtHeapLimit without": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": { "profile": { "minutes": 20, "seed": 12345, "noSamplers": true } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 40
+    },
+    {
+      "id": "bp-sqrtheap-observe-cc2k",
+      "note": "bp-sqrtheap-observe with 2,000 synthetic CC items (more managed catalogue objects, more allocation). Only after jobs 2-3 pass.",
+      "asi": "game-copy/ts3native.asi.memexp",
+      "save": "Baseline-BP-Spring",
+      "releaseDefaults": true,
+      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ini": {
+        "GC.SqrtHeapLimit": 2,
+        "HitchAttr.Enabled": 1
+      },
+      "logRequire": {
+        "^mem experiments: .*SqrtHeapLimit=2": 1,
+        "^gcsize: gc=\\d+ mode=2 live=[\\d.]+ limit=[1-9]": 10
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^SKIP mem experiments": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": { "profile": { "minutes": 20, "seed": 12345, "noSamplers": true } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 60
+    },
+    {
+      "id": "bp-sqrtheap-on-cc2k",
+      "note": "bp-sqrtheap-on with the same 2,000 synthetic CC items. Read vs bp-sqrtheap-observe-cc2k as for jobs 2-3; with CC the largest free matters most (Error 12 risk).",
+      "asi": "game-copy/ts3native.asi.memexp",
+      "save": "Baseline-BP-Spring",
+      "releaseDefaults": true,
+      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ini": {
+        "GC.SqrtHeapLimit": 1,
+        "HitchAttr.Enabled": 1
+      },
+      "logRequire": {
+        "^mem experiments: .*SqrtHeapLimit=1": 1,
+        "^gcsize: gc=\\d+ mode=1 live=[\\d.]+ limit=[1-9]": 10
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^SKIP mem experiments": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": { "profile": { "minutes": 20, "seed": 12345, "noSamplers": true } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 60
+    }
+  ]
+}

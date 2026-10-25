@@ -1584,6 +1584,10 @@ rpc.exports = {
       if (c.readS32() >= 135) f.push('pdExemptSc', 'pdCutSc', ...n('pdSpare', 2));
       // v136 (docs/198 §4, rctrim.cpp): [ResourceCache] TrimAfterCleanup experiment
       if (c.readS32() >= 136) f.push('rtOn', 'rtTrims', 'rtFreedKB', 'rtLastFreedKB', 'rtMaxUs', 'rtStood', 'rtBad', 'rtSpare');
+      // v137 (docs/199, memexp.cpp): [MemDiag] TypeGrowth + [GC] SqrtHeapLimit experiments
+      if (c.readS32() >= 137) f.push('tyMode', 'sqMode', 'mxReady', 'tyPasses', 'tyLastUs', 'tyMaxUs', 'tyGraphLastUs', 'tyGraphMaxUs', 'tyObjs',
+        'tyClasses', 'tyRejects', 'tyFaults', 'sqGcs', 'sqLiveKB', 'sqLimitKB', 'sqHeapKB', 'sqAllocKBs', 'sqSpeedMBs', 'sqGcUsLast', 'sqWalkUsLast',
+        'sqWalkUsMax', 'sqWouldFreeKB', 'sqGrows', 'sqGrowKB', 'sqForced', ...n('mxSpare', 3));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

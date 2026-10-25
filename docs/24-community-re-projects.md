@@ -154,6 +154,13 @@ License note: "none" means the repo has no license file. Then the default is all
 | EA Answers, Mac 64-bit memory leak | https://answers.ea.com/t5/Technical-Issues-Mac/CURRENT-ISSUE-64-bit-TS3-64-bit-memory-leak/m-p/9679265 | 64-bit Mac client grows until system memory limits (routing loop example) | forum [snippet; 403 to scripts] | Growth exists without the 4 GB cap [inferred] |
 | Memories / save bloat threads | https://forums.ea.com/discussions/the-sims-3-en/what-exactly-does-disable-memories-mean/571402 | Disabling memories stops new ones only; MasterController wipes them; memories bloat saves and slow play | forum [snippet, anecdote] | docs/191 step 6 class counts |
 
+## Added 2026-10-26 (Boehm heap experiments, docs/199)
+
+| Project / resource | URL | What | Activity / license | Use for us |
+|---|---|---|---|---|
+| Cork (Jump, McKinley), "Detecting Memory Leaks in Managed Languages with Cork", Software: Practice and Experience 2009 (extends POPL 2007 "Cork: Dynamic Memory Leak Detection for Garbage-Collected Languages") | https://www.cs.utexas.edu/~mckinley/papers/cork-spe-2009.pdf | Per-type live-heap summary at each full GC piggybacked on the collector, type points-from graph, ratio ranking (decay factor f = 15%, rank threshold 100, >= 2 growth phases), slices back to the data structure | paper (author copy); idea and algorithm only, no code | docs/199 `[MemDiag] TypeGrowth`: ratio ranking as published, census by a separate walk over the marked blocks instead of a mark-phase hook |
+| MemBalancer (Kirisame, Shenoy, Panchekha), "Optimal Heap Limits for Reducing Browser Memory Use", OOPSLA 2022 | https://arxiv.org/pdf/2204.10455 | Square-root heap limit M = L + sqrt(L g / (c s)) (live, allocation rate, GC speed, tuning c); g smoothed 0.95 per 1 s heartbeat, s smoothed 0.5, numerator and denominator separately; 2 MB minimum extra, V8 nursery term | arXiv preprint (OOPSLA 2022, ACM); license not checked; formula only, no code | docs/199 `[GC] SqrtHeapLimit`: limit per completed Boehm cycle drives GC_collect_or_expand growth |
+
 ## Other projects found (lower value)
 
 | Project | URL | What | Activity / license | Use |

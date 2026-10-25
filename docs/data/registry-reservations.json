@@ -604,6 +604,27 @@
       "what": "rctrim + Boehm heap decommit/release static check",
       "at": "2026-10-25T22:56:10.786Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v137",
+      "kind": "native",
+      "version": 137,
+      "from": 21232,
+      "to": 21343,
+      "by": "memexp",
+      "what": "docs/199 [MemDiag] TypeGrowth + [GC] SqrtHeapLimit (memexp.cpp)",
+      "at": "2026-10-25T23:14:07.655Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-356",
+      "kind": "ledger",
+      "from": 356,
+      "to": 356,
+      "by": "sims-3-modernization",
+      "what": "docs/199 TypeGrowth + SqrtHeapLimit addresses",
+      "at": "2026-10-25T23:14:07.877Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

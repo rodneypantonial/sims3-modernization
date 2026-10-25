@@ -1,0 +1,94 @@
+# 199. Boehm heap experiments: Cork type growth and the MemBalancer square-root heap limit
+
+Status: 2026-10-26. Built in ts3native 0.36.81 (`native/ts3native/memexp.cpp`, selftest `memexp-test.h`, counters v137), both switches **off** by default; test asi `game-copy/ts3native.asi.memexp`; queue `tools/harness/queues/mem-exp.json` (dry run only, **not run**). No game run. Static work on copies of Steam 1.67 `TS3W.exe` (Ghidra headless on the `game-copy/ghidra` project, read only; bytes from `game-copy/bin`). Companion to docs/191 (memory plan, step 6: managed census), docs/198 (heap return: Boehm never unmaps), docs/13 (GC triggers), docs/57 / docs/130 §2 (GC map), docs/66 §3.3 / §6.2 (`[GC] InitialHeapMB=352`, `GrowthStepMB=32`). Ledger docs/51 §356.
+
+Tags: **[verified]** read in the disassembly or decompile for this note; **[inferred]** reasoning, to confirm by the queue; **[paper]** taken from the cited paper.
+
+## 1. What and why
+
+- **TypeGrowth** answers docs/191's open "Mono class census" item: which managed classes keep growing across collections, and which classes hold them. Method: Cork (Jump & McKinley, "Cork: Dynamic Memory Leak Detection for Garbage-Collected Languages", POPL 2007; extended "Detecting Memory Leaks in Managed Languages with Cork", Software: Practice and Experience 2009, https://www.cs.utexas.edu/~mckinley/papers/cork-spe-2009.pdf). Cork summarises the live heap per type at each full collection, keeps a type points-from graph and ranks types by how steadily their volume grows (ratio ranking).
+- **SqrtHeapLimit** tests whether a principled heap limit cuts the forced full collections docs/13 names as the GC hitch source (EA's `GC_collect_or_expand` collects instead of growing whenever anything was allocated since the last GC). Method: MemBalancer (Kirisame, Shenoy, Panchekha, "Optimal Heap Limits for Reducing Browser Memory Use", OOPSLA 2022, https://arxiv.org/pdf/2204.10455): heap limit `M = L + sqrt(L g / (c s))` [paper Eq. 2] with live bytes `L` after a major GC, allocation rate `g`, GC speed `s` (bytes collected per GC second, GC time modelled as `L / s`) and one tuning constant `c` (the GC-time fraction gained per extra byte at the optimum).
+
+## 2. Hook points [verified unless tagged]
+
+| Site | What | How we use it |
+|---|---|---|
+| `[0x1234360]` | `GC_notify_event` pointer (Mono libgc event hook): called with 1 after `GC_stop_world` in `GC_stopped_mark 0xE49980`, 2 at its end (also on an aborted mark), **3 at the top of `GC_finish_collection 0xE49A50`** (before `GC_finalize 0xE4AE60` and `GC_start_reclaim 0xE502F0`), 4 at its end; `push n; call eax; add esp,4` (cdecl) | our `MxNotify` handles event 3 |
+| `0xD7E62A` | `mov [0x1234360], 0xC0FD60` in MonoScriptHost init; `0xC0FD60` is a bare `ret` | `PatchImm32` on the immediate (`0xD7E630`) to our function; if init already ran and the slot holds `0xC0FD60`, the slot itself is written |
+| `0xE49A50` callers | `GC_try_to_collect_inner 0xE49FB0` (full/forced path, right after a completed `GC_stopped_mark`) and `0xE49F10` (the incremental path defers the finish to the next per-frame call: `0xE49DA0` bumps `GC_gc_no` and sets `[0x11F2F94]`, `0xE49F10` then calls `0xE49A50` when `[0x11947E4] != -1`) | event 3 fires once per **completed** cycle, incremental or forced. In this build the incremental GC never idles (docs/13), so "every full GC" = every completed cycle |
+| `0xD819AA` | per-frame `call GC_try_to_collect 0xE4A050` (`E8 A1 86 0C 00`, preceded by `push 0xD717B0` stop function) | `PatchCalls` retarget to `MxStep`: timing only (GC work time for `s`) |
+| `0xE4A120` | `GC_collect_or_expand(needed blocks, ignore_off_page)`, cdecl, first instruction `cmp dword [0x11F2F9C],0` (7 bytes, absolute operand) | detour (`InstallDetour`, 7 bytes): the SqrtHeapLimit decision, and timing of forced collections |
+| `0xE49C80` | `GC_expand_hp_inner(blocks)` cdecl, min 0x40 blocks, honours `GC_max_heapsize` | called by our detour to grow |
+| `0xE4B850` | `GC_apply_to_all_blocks(fn, data)`: walks the bottom-index list `[0x11F3054]` (`+0x1000` next, `+0x1008` key), entries `< 0x1000` are free/continuation skips, a header whose `+0x10` (`hb_map`) equals `GC_invalid_map [0x11F30D8]` is a free block | `MxBlocks` re-implements the same walk (so the selftest can run it on a fake heap) |
+| headers | `top_index 0x1233318[addr>>22]` -> bottom `[(addr>>12)&0x3FF]`; `+0` size in words (docs/198 §3.2: 6.x layout), `+0xC` descriptor (0 = pointer-free), `+0x10` map (byte offset -> word displacement, 0 = object start), `+0x14` kind (2/3 = uncollectable: marks not cleared), `+0x18` EA's `GC_gc_no` stamp, **`+0x1C` mark bits** (one per word, set only at object starts: `GC_mark_from 0xE4C3E0` sets `hdr[7 + w>>5]`), `+0x9C` EA's free bits (set on free-list objects; the marker skips an object whose bit is set there, the alloc fast path `0xE4C1E0` clears it) | marked object = `+0x1C` bit at its first word; small objects `<= 0x200` words, larger = one object per block run, mark bit 0 (`GC_reclaim_block 0xE50160`) |
+| `0xE4C0F0` | `clear_marks_for_block` (via `0xE4C270` at cycle start): stamps `+0x18`, clears `+0x1C` (0x80 bytes) except uncollectable kinds | marks stay valid from mark end until the next cycle start, so event 3 sees them complete even on the deferred-finish path |
+| `GC_heapsize [0x12225A0]`, `GC_words_allocd [0x12225C4]`, `GC_words_allocd_before_gc [0x12225C0]` (finish adds `[0x12225C4]` to it after event 3), `GC_incremental [0x11F2F9C]`, `GC_dont_gc [0x11F30A8]`, `GC_gc_no [0x11F2F90]` | allocation total = `([0x12225C0] + [0x12225C4]) * 4` bytes (monotone [inferred]) | `g` |
+| MonoObject `+0` vtable, MonoVTable `+0` klass, MonoClass `+0x34` name / `+0x38` namespace, `+0xB8` runtime info (u16 max domain id, vtables from `+4`) | docs/104 §5.1, docs/134, I-123-28 | a word at object `+0` counts as a vtable only if its klass's runtime info lists it (exact identity, no false class) |
+
+`node tools/hook-sites.ts --check`: `0xD819AA` and `0xE4A050` overlap only Apex's developer-mode Frame Profiler (off); `0xE4A050` is also detoured by `[MonoThread] GcLock` (off) [verified]. Our retarget goes to whatever the call targets (byte-checked), so a P3 entry detour still runs. S3SS's Chunky patch NOPs `0xD819AA`; then `PatchCalls` refuses and the log says GC time is undercounted. No other tool hooks `0xE4A120` or the notify slot.
+
+## 3. TypeGrowth design
+
+**Where to collect.** Two options:
+
+1. *Piggyback on the mark phase* (Cork's way: the collector counts each object as it marks it). Here that means a detour inside `GC_mark_from 0xE4C3E0`'s inner loop, the hottest code of the GC, run in 25-step slices from the per-frame budget; every marked object would pay the hook, also in the passes we do not log, and the incremental mark has no single "end" to emit a consistent summary. Rejected.
+2. *Separate walk over the marked blocks after mark completion* (chosen). At event 3 the mark bits are complete and stable (no cycle starts before the finish and the sweep), the world is effectively stopped for managed code (single registered thread; M5 off), and a walk costs nothing in passes we skip (`TypeGrowthEvery`). It costs one extra read of every live object's first word plus, for the graph, every word of every live pointer-carrying object.
+
+**Pass** (`MxTypeGrowth`, sim thread inside the collection, every `TypeGrowthEvery`-th completed cycle):
+
+1. Census: for each in-use block, each set mark bit -> object; uncollectable kinds are counted in the marked total but not in the census (host roots, stale marks). Word 0 -> class index via a per-pass vtable hash (64 K slots, 3/4 fill cap) and a persistent klass table (16 K classes). Every pointer read in the vtable check goes through a 4 KB page-readability cache (VirtualQuery once per page per pass), the whole walk under SEH (`tyFaults`).
+2. Cork ratio ranking per class [paper, SPE Fig. 5]: growth phase when this pass's bytes > max seen x (1 - f), f = 15%; rank += phases x (this/last - 1) on growth, -= phases x (last/this - 1) on a small shrink; a drop below (1 - f) of the max resets. Candidate = phases >= 2 and rank > `TypeGrowthRankMin` (paper default 100; ranks accumulate over many collections, so a 20 min run may show none: the top list shows rank and phases anyway).
+3. Targets: up to `TypeGrowthTopK` (8) classes, ranked candidates first, then the largest growth since the last pass.
+4. Points-from walk (one hop of Cork's graph, only into the targets): every word of every marked object in a block with a non-zero descriptor that points **at the start** of a marked object of a target class adds the target's size to edge (source class -> target). Words outside the walk's heap bounds, unaligned, into free/uncollectable blocks, interior pointers and unmarked targets are skipped. If a target's largest holder is an array class (`X[]`), a second walk adds that array class as a target (List<T> -> T[] -> List<T>).
+5. Lines: `typegrowth: #N gc= objs= MB= marked= classes= census=<ms> graph=<ms> top=[*]Ns.Class:KB:+dKB:rank:phases,...` (12 by rank) and per target `typegrowth: holders #N Ns.Class KB= <- Holder:KB ... other:KB`. Class names only.
+
+**Conservative caveats.** Boehm marks from a conservative stack and conservative NORMAL-kind objects, so (a) a dead object can be "live" because an integer looks like a pointer to it (counts and ranks slightly high, never low), (b) graph edges may be false: our walk scans every word of typed objects too (not only the descriptor's pointer words), so an integer field equal to a target's address makes a false edge. Only object-start hits count, which removes most false hits [inferred]. An object pointed to by several holders is counted once per edge (Cork's edge volume semantics, not dominator size). Objects allocated between mark end and a deferred finish have no mark bit and are missed until the next pass.
+
+**Cost [inferred, to measure].** Census: one cache-missing read per live object; at ~200 MB live and tens of bytes per object that is millions of reads, tens to a few hundred ms per pass. Graph: every word of the live pointer-carrying heap plus a header lookup per heap-range hit, comparable to a non-incremental full mark (hundreds of ms). Both run inside the collection on the sim thread, so a pass is a hitch. **Test runs only** unless the queue shows <= 2-3% of sim-thread time with `TypeGrowthEvery` large enough; `tyLastUs`/`tyMaxUs`/`tyGraphLastUs` and the `census=`/`graph=` fields give the number; the off arm (`--ab typegrowth` slices) gives the sim-thread share.
+
+## 4. SqrtHeapLimit design
+
+**Measurements per completed cycle (event 3):**
+
+- `L` = marked bytes: popcount of each block's `+0x1C` mark words x object size (large: bit 0 x size); uncollectable blocks included. When TypeGrowth ran that pass its census total is used. Cost: ~92 K headers x 32 mark words at a 360 MB heap, a few ms [inferred; `sqWalkUsLast`/`walkMs`].
+- GC time since the previous completed cycle: per-frame `GC_try_to_collect` calls (retarget at `0xD819AA`) + forced paths through `GC_collect_or_expand` (detour), minus our own walk time. Not counted: `GC.Collect()` icall collections (no in-play callers, docs/13 Q2).
+- `s` = L / GC seconds, smoothed with β = 0.5, numerator and denominator separately [paper §5].
+- `g` = allocated bytes / wall seconds since the previous cycle, smoothed with α = 0.95 **per second** (α^dt per update, so the paper's ~13 s half-life holds at any GC cadence). Deviation: the paper also updates `g` once a second on a heartbeat thread to decay the limit while idle; here updates come only with collections (the incremental GC never idles, and the heap cannot shrink anyway).
+- `M = L + max(sqrt(L g / (c s)), SqrtMinExtraMB)`, clamped to [`InitialHeapMB` (floor: the initial section is never smaller), `SqrtCeilingMB` (1024)]. `c` = `SqrtC` per MB (default 0.0005: at L = 250 MB, g = 10 MB/s, s = 750 MB/s the extra is ~58 MB [inferred numbers]). The paper adds a 10 MB nursery term for V8; Boehm here has no nursery, so it is left out.
+
+**Driving the heap.** EA's `GC_collect_or_expand` (incremental mode): if allocation happened since the last GC (`GC_words_allocd != 0`) and GC is enabled, run `0xE4A320` (finish the cycle or a full stop-the-world collection) and return; only otherwise expand (docs/13 Q2). Our detour (mode 1): when `heap + needed*4 KB <= M`, call `GC_expand_hp_inner` with `min(M - heap, GrowthStepMB)` blocks (at least `needed`; retry with `needed` on failure) and return 1, so the allocation proceeds without a forced collection; else the game's code runs unchanged. Above `M` nothing changes: the forced collection happens as today. Mode 2 (observe) computes and logs `M` but never grows. The free-space divisor and the per-frame budget are not touched.
+
+**Shrink side.** docs/198 §3: the build has no unmap code and release of heap sections is rejected; decommit would only save RAM. So the heap is never reduced: `wouldFree` (heap above `M`) is logged only.
+
+**Line** (at most every `SqrtLogSec`, default 10 s): `gcsize: gc= mode= live= limit= heap= alloc=<MB/s> speed=<MB/s> gcMs=<this cycle> grewMB=<since last line> forced=<collect_or_expand calls passed to the game since last line> wouldFree= walkMs=`.
+
+**Risks.** A bigger heap costs address space (Error 12 budget, docs/66) and makes `GC_clear_marks` at each cycle start slower (proportional to heap size, docs/13 open question). The ceiling bounds the first; the queue's largest-free and per-cycle GC ms read both. Growing never changes object lifetimes, so correctness risk is the detour itself (selftest: grow / at-limit / observe / nothing-allocated paths).
+
+## 5. Switches, counters, tools
+
+- ini `[MemDiag] TypeGrowth=0`, `TypeGrowthEvery=1`, `TypeGrowthTopK=8`, `TypeGrowthRankMin=100`; `[GC] SqrtHeapLimit=0` (1 act, 2 observe), `SqrtC=0.0005`, `SqrtCeilingMB=1024`, `SqrtMinExtraMB=16`, `SqrtLogSec=10`. Hooks are installed only when one key is non-zero.
+- Counters v137 at `0x52F0` (28 int32): runtime switches `tyMode` (`--ab typegrowth`, `0x52F0`) and `sqMode` (`--ab sqrtheap`, `0x52F4`), `mxReady`, `ty*` pass cost and counts, `sq*` live / limit / heap / rates / grows / forced (docs/registry.md v137; `tools/probe/agent.js`; `tools/harness/native-switches.ts`).
+- `node tools/memory-report.ts <ts3native.log>` prints a type-growth section (passes, pass ms, candidates, top classes with first -> last KB and holders) and a GC-size section (live / limit / heap, rates, growth by the rule, forced count, GC ms per cycle).
+- Selftest `TestMemExp`: fake bottom index with a free block and a continuation entry, small / large / uncollectable / pointer-free blocks, three classes with runtime info plus a fake vtable that the check must reject; checks marked bytes, census, Cork rank, holders (interior and pointer-free words not counted), the square-root formula and clamps, `MxGrowBlocks`, the detour's four paths, and two whole event-3 passes.
+
+## 6. Queue `tools/harness/queues/mem-exp.json` (not run, ~2 h 40 min incl. the derived 10 min smoke)
+
+| Job | Setup | Reads |
+|---|---|---|
+| `bp-typegrowth` | BP 20 min, `TypeGrowth=1`, `--ab typegrowth` 2-min slices | pass ms, objects / classes, top classes and holders; on vs off slices: sim-thread share and hitches |
+| `bp-sqrtheap-observe` | BP 20 min, `SqrtHeapLimit=2` | baseline L / g / s / limit, forced count, gcMs, heap, hitches |
+| `bp-sqrtheap-on` | BP 20 min, `SqrtHeapLimit=1`, same save and seed | vs observe: `hitch-ab.ts` p99 / p99.9 / max and counts >= 100/300/500 ms, forced collections, gcMs per cycle, heap MB, largest free |
+| `bp-sqrtheap-observe-cc2k`, `bp-sqrtheap-on-cc2k` | the pair with `ccSet game-copy/cc-synth/cc-2k` | same, the Error 12 case |
+
+The act vs observe pair runs as two loads: a grown heap never shrinks, so an in-load A/B would leave the off slices on the bigger heap.
+
+## 7. Results
+
+Not run. (Fill in: TypeGrowth pass cost and verdict on the player budget; top growing classes and holders; SqrtHeapLimit limit vs 352 MB floor, forced collections and hitches on vs observe, largest-free cost.)
+
+## 8. Not built
+
+- Cork's slice back to allocation sites (needs allocation-site tagging in the Mono alloc paths).
+- More than one hop of holders (beyond the array step) and dominator sizes.
+- MemBalancer's 1 s heartbeat (idle decay of `g`); heap decommit / release (docs/198).
+- A precise graph using the typed descriptors (pointer words only).

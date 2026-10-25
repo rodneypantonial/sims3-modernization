@@ -8,6 +8,7 @@
 //   - destroyed-but-alive ("diag: memsus alive" lines): destroyed objects that survived 2+ GCs, by type, first -> last
 //   - object counts by type per load ("diag: memsus types" lines)
 //   - types tied to mods: "<assembly>/<class>" types matched to the script packages and assemblies the log lists
+//   - type growth ("typegrowth:" lines, [MemDiag] TypeGrowth, docs/199) and GC size ("gcsize:" lines, [GC] SqrtHeapLimit)
 // Reuses tools/mem-report.ts's line parser (diag: mem + memsus counts merged by sample number).
 //   node tools/memory-report.ts <ts3native.log> [--json]
 //   node tools/memory-report.ts --self-check
@@ -28,6 +29,11 @@ export const METRICS: { key: string; label: string; count?: boolean }[] = [
 
 type Alive = { at: number; seen: number; trk: number; freed: number; alive: number; hook: number; ms: number; top: Record<string, number> };
 type Types = { at: number; n: number; kinds: number; ms: number; top: Record<string, number> };
+// [MemDiag] TypeGrowth (docs/199): top entries name:KB:+dKB:rank:phases, "*" = Cork candidate
+type TgCls = { name: string; kb: number; dkb: number; rank: number; phases: number; cand: boolean };
+type TgPass = { n: number; gc: number; objs: number; mb: number; marked: number; classes: number; census: number; graph: number; top: TgCls[]; holders: Record<string, Record<string, number>> };
+// [GC] SqrtHeapLimit (docs/199)
+type GcSize = { gc: number; mode: number; live: number; limit: number; heap: number; alloc: number; speed: number; gcMs: number; grewMB: number; forced: number; wouldFree: number; walkMs: number };
 
 const kv = (s: string) => Object.fromEntries([...s.matchAll(/(\w+)=(\S+)/g)].map((m) => [m[1], m[2]]));
 const topOf = (s?: string) => Object.fromEntries((s && s !== '-' ? s.split(',') : []).map((e) => {
@@ -37,7 +43,7 @@ const topOf = (s?: string) => Object.fromEntries((s && s !== '-' ? s.split(',') 
 
 export function readLog(text: string) {
   const { run, samples } = parseLog(text);
-  const alive: Alive[] = [], types: Types[] = [], loads: string[] = [];
+  const alive: Alive[] = [], types: Types[] = [], loads: string[] = [], tg: TgPass[] = [], gcsize: GcSize[] = [];
   let packages: string[] = [], assemblies: string[] = [], lastN = 0;
   for (const line of text.split(/\r?\n/)) {
     const m = /^diag: mem #(\d+) /.exec(line);
@@ -52,6 +58,29 @@ export function readLog(text: string) {
     }
     x = /^diag: memsus types: (.*)$/.exec(line);
     if (x) { const v = kv(x[1]); types.push({ at: lastN, n: +v.n, kinds: +v.kinds, ms: +v.ms, top: topOf(v.top) }); continue; }
+    x = /^typegrowth: #(\d+) (.*?) top=(.*)$/.exec(line);
+    if (x) {
+      const v = kv(x[2]);
+      const top = (x[3] ? x[3].split(',') : []).map((e) => {
+        const f = e.split(':'), cand = f[0].startsWith('*');
+        return { name: cand ? f[0].slice(1) : f[0], kb: +f[1], dkb: +f[2], rank: +f[3], phases: +f[4], cand };
+      });
+      tg.push({ n: +x[1], gc: +v.gc, objs: +v.objs, mb: +v.MB, marked: +v.marked, classes: +v.classes, census: +v.census, graph: +v.graph, top, holders: {} });
+      continue;
+    }
+    x = /^typegrowth: holders #(\d+) (\S+) KB=\S+ <-(.*)$/.exec(line);
+    if (x) {
+      const n = +x[1], pass = tg.find((t) => t.n === n);
+      if (pass) pass.holders[x[2]] = topOf(x[3].trim().split(' ').filter(Boolean).join(','));
+      continue;
+    }
+    x = /^gcsize: (.*)$/.exec(line);
+    if (x) {
+      const v = kv(x[1]);
+      gcsize.push({ gc: +v.gc, mode: +v.mode, live: +v.live, limit: +v.limit, heap: +v.heap, alloc: +v.alloc, speed: +v.speed, gcMs: +v.gcMs,
+        grewMB: +v.grewMB, forced: +v.forced, wouldFree: +v.wouldFree, walkMs: +v.walkMs });
+      continue;
+    }
     x = /^ts3fixes: world: ([^,]+),/.exec(line);
     if (x) { loads.push(x[1]); continue; }
     x = /^diag: script mods \(S3SA packages\): (.*)$/.exec(line);
@@ -59,7 +88,7 @@ export function readLog(text: string) {
     x = /^ts3fixes: script assemblies \(\d+\): (.*)$/.exec(line);
     if (x) assemblies = x[1].split(', ').map((a) => a.trim().split(/\s+/)[0]);
   }
-  return { run, samples: samples.sort((a, b) => a.n - b.n), alive, types, loads, packages, assemblies };
+  return { run, samples: samples.sort((a, b) => a.n - b.n), alive, types, loads, packages, assemblies, tg, gcsize };
 }
 
 // leak? / cache / flat / falls over one series (values in time order); thr = change that matters (MB or count)
@@ -119,6 +148,21 @@ export function report(text: string): string {
     out.push('', `object types after load (sample #${t.at}): ${t.n} objects, ${t.kinds} types, read ${t.ms.toFixed(1)} ms`);
     for (const [k, n] of Object.entries(t.top)) out.push(`  ${k}: ${n}; ${modOf(k, r.packages)}`);
   }
+  if (r.tg.length) {
+    const ms = r.tg.map((t) => t.census + t.graph), l = r.tg[r.tg.length - 1];
+    out.push('', `type growth (Cork, docs/199): ${r.tg.length} passes, pass ms avg ${fmt(ms.reduce((a, b) => a + b, 0) / ms.length)} max ${fmt(Math.max(...ms))} (census max ${fmt(Math.max(...r.tg.map((t) => t.census)))}, graph max ${fmt(Math.max(...r.tg.map((t) => t.graph)))}); live managed ${fmt(r.tg[0].mb)} -> ${fmt(l.mb)} MB, objects ${r.tg[0].objs} -> ${l.objs}, classes ${l.classes}`);
+    const cands = [...new Set(r.tg.flatMap((t) => t.top.filter((c) => c.cand).map((c) => c.name)))];
+    out.push(`  candidates (phases >= 2, rank > threshold, any pass): ${cands.length ? cands.join(', ') : 'none'}`);
+    for (const c of l.top) {
+      const first = r.tg.flatMap((t) => t.top).find((y) => y.name === c.name)!;
+      const h = l.holders[c.name];
+      out.push(`  ${c.cand ? '*' : ' '}${c.name}: ${fmt(first.kb)} -> ${fmt(c.kb)} KB, rank ${c.rank.toFixed(1)}, phases ${c.phases}${h ? `; held by ${Object.entries(h).slice(0, 4).map(([k, v]) => `${k} ${fmt(v)} KB`).join(', ')}` : ''}`);
+    }
+  }
+  if (r.gcsize.length) {
+    const g = r.gcsize, f = g[0], l = g[g.length - 1], sum = (k: keyof GcSize) => g.reduce((a, b) => a + b[k], 0);
+    out.push('', `GC size (square-root rule, docs/199, mode ${[...new Set(g.map((x) => x.mode))].join('/')}): ${g.length} lines; live ${fmt(f.live)} -> ${fmt(l.live)} MB, limit ${fmt(f.limit)} -> ${fmt(l.limit)}, heap ${fmt(f.heap)} -> ${fmt(l.heap)} (max ${fmt(Math.max(...g.map((x) => x.heap)))}); alloc ${fmt(sum('alloc') / g.length)} MB/s, speed ${fmt(sum('speed') / g.length)} MB/s avg; grown by the rule ${fmt(sum('grewMB'))} MB, forced (collect_or_expand to the game) ${sum('forced')}, GC ms/cycle avg ${fmt(sum('gcMs') / g.length)}, walk ms max ${fmt(Math.max(...g.map((x) => x.walkMs)))}, would free (above the limit) last ${fmt(l.wouldFree)} MB`);
+  }
   const mods = [...new Set([...r.alive.flatMap((x) => Object.keys(x.top)), ...r.types.flatMap((x) => Object.keys(x.top))].filter((k) => k.includes('/')))];
   out.push('', `mod types seen: ${mods.length ? mods.map((k) => modOf(k, r.packages)).filter((v, i, a) => a.indexOf(v) === i).join('; ') : 'none (EA types only)'}`);
   if (r.assemblies.length) out.push(`script assemblies in the log: ${r.assemblies.join(', ')}`);
@@ -166,6 +210,23 @@ function selfCheck() {
   assert.match(txt, /NRaasOverwatch\/Thing: 0 -> 6 .*NRaas_Overwatch\.package/);
   assert.match(txt, /object types after load .*10837 objects/);
   assert.match(report('ts3native 0.36.53 x\nnothing'), /no "diag: mem" lines/);
+  const tgl = [...lines,
+    'typegrowth: #1 gc=40 objs=900000 MB=150.0 marked=200.0 classes=4000 census=60.0 graph=90.0 top=Sims3.Gameplay.Foo:100:+0:0.0:1,System.String:5000:+0:0.0:1',
+    'typegrowth: #2 gc=41 objs=910000 MB=152.0 marked=202.0 classes=4001 census=62.0 graph=95.0 top=*Sims3.Gameplay.Foo:200:+100:150.0:3,System.String:5000:+0:0.0:2',
+    'typegrowth: holders #2 Sims3.Gameplay.Foo KB=200 <- Sims3.Gameplay.Foo[]:180 Sims3.Gameplay.Bar:20 other:4',
+    'gcsize: gc=40 mode=1 live=200.0 limit=380.0 heap=352.0 alloc=8.00 speed=900 gcMs=120.0 grewMB=0.0 forced=3 wouldFree=0.0 walkMs=2.10',
+    'gcsize: gc=50 mode=1 live=210.0 limit=390.0 heap=384.0 alloc=9.00 speed=950 gcMs=100.0 grewMB=32.0 forced=1 wouldFree=0.0 walkMs=2.30'];
+  const rt = readLog(tgl.join('\n'));
+  assert.equal(rt.tg.length, 2);
+  assert.deepEqual(rt.tg[1].top[0], { name: 'Sims3.Gameplay.Foo', kb: 200, dkb: 100, rank: 150, phases: 3, cand: true });
+  assert.deepEqual(rt.tg[1].holders['Sims3.Gameplay.Foo'], { 'Sims3.Gameplay.Foo[]': 180, 'Sims3.Gameplay.Bar': 20, other: 4 });
+  assert.equal(rt.gcsize.length, 2);
+  assert.equal(rt.gcsize[1].grewMB, 32);
+  const tt = report(tgl.join('\n'));
+  assert.match(tt, /type growth \(Cork, docs\/199\): 2 passes, pass ms avg 154 max 157/);
+  assert.match(tt, /candidates .*: Sims3\.Gameplay\.Foo/);
+  assert.match(tt, /\*Sims3\.Gameplay\.Foo: 100 -> 200 KB, rank 150\.0, phases 3; held by Sims3\.Gameplay\.Foo\[\] 180 KB/);
+  assert.match(tt, /GC size .*heap 352 -> 384 .*grown by the rule 32\.0 MB, forced \(collect_or_expand to the game\) 4/);
   console.log('memory-report self-check ok');
 }
 
