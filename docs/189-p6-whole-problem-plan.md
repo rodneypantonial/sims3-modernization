@@ -171,7 +171,7 @@ Built 2026-10-25 on master 0.36.56 with a v123 placeholder (176 int32 at +0x4BBC
 | 3 | lazy lot build `0x63CB90` | re-keyed | recorded W4; the clone has its own lot copies and portal references (H20b); a lazy build inside a clone run stops it (D4) |
 | 4 | lot rebuild `0x63D7B0` | re-keyed | recorded W4 + `SL_APPLYLOT` (§8.2 [doc] for the caller); old portals the clone holds stay alive through its own references (H20b exists for rebuilds beside a clone) |
 | 6-9 | Q resets, stamp, node clear | re-keyed | search scratch; the clone's Q, stamp and node table are redirected (docs/94 §12, `p4.cpp`) |
-| 1, 2, 10, 11, 15 | goal-step lot planner, lazy room connectivity, goal step, GetConnectedRooms, FindPlacesOnShoreline | **kept** | Q1 conditional: the lazy room-record fill under `0x63D2F0` is not recorded. Closer: prove the fill cannot change a clone answer (the clone copies room vectors, H20b [inferred]) or add `0x63D36A` / `0x6339F0` as a `kSn` leaf; then add bits 1, 2, 10, 11, 15 to `kHgSites` |
+| 1, 2, 10, 11, 15 | goal-step lot planner, lazy room connectivity, goal step, GetConnectedRooms, FindPlacesOnShoreline | **kept** | Q1 conditional: the lazy room-record fill under `0x63D2F0` is not recorded. Closer: prove the fill cannot change a clone answer (the clone copies room vectors, H20b [inferred]) or add `0x63D36A` / `0x6339F0` as a `kSn` leaf; then add bits 1, 2, 10, 11, 15 to `kHgSites`. **Closed by §10: the fill is harmless to a clone answer (no recorder leaf needed); the sites are re-keyable** |
 | 5 | room graph refresh | kept | writers unknown (Q1) |
 | 12 writer families | `0x62F782` (not F-B), `0x62FB74` | kept | F-D / F-E / F-F share these keys and are not told apart without a second-frame check; F-E and F-F `0x823800` are unrecorded (Q1). F-A (C-A key `0x80E5B0`) and F-B / F-C are already admitted |
 | F-G | `0x631F40` | kept | docs/155 data race of the unlocked tail |
@@ -190,3 +190,35 @@ Built 2026-10-25 on master 0.36.56 with a v123 placeholder (176 int32 at +0x4BBC
 **Risks.** (1) An admitted holder that runs long delays the retake; the retake escalation (4 s) then turns lending off for the session (sites 0/3/4/6-9 reach no sync plan [inferred from docs/87 §3 hop lists]). (2) docs/94 §22.11.6 R1 (an admitted holder waiting for a game lock the clone run holds during a retake) widens to the re-keyed sites [inferred, open]. (3) Q1 rows for sites 0 and 4 lean on [doc] reads (docs/86, the `0x82B810` caller); sites 3 and 6-9 are fresh source reads. (4) Not done: lock-model `hold-*` configs and mutation in `tools/model/p5-lock-model.ts`; G1 v2 with the switch on.
 
 **Effort:** ~2.5 h (reading, code, selftest, docs). Left: two correctness jobs and one ABBA in the combined queue.
+
+## 10. The room-record fill under `0x63D2F0` vs the stale rule (2026-10-25, static, branch `p6/roomrec`, no code)
+
+Question (§8.2 Q1, §9, ledger I-189-4 on `p6/phase0`): gate sites 1, 2, 10, 11 and 15 all reach `RoomGraph_FirstUse 0x63D2F0`, whose room-record fill the `kSn` recorder does not see. Can an admitted gate's fill in a lent window make a taken clone answer wrong without `P5cStale` noticing? Sources: Ghidra headless decompile of `0x63D2F0` and `RoomToRoomAStar 0x6339F0` with their depth-1 callees (game copy, kept out of the repo), `replay.cpp` (`RpLotShell` room copy, `RpRoomListsCopy`), `p4clone.cpp` (header, `PcPrepare`), `p4.cpp` (D4), docs/18 §3 (node table), docs/94 §22.11.2.
+
+### 10.1 What the fill writes [verified source unless marked]
+
+`0x63D2F0` (thiscall on the planner P; arguments: lot graph G, room index) builds the lot first when `G+0x8C` is 0 (`LotGraph_Build`, site 3, recorded W4). Then, only when the room record (`G+0x90 + room * 0x44`) has its built byte `+0` at 0, it fills that record:
+
+| write | target | who else reads it |
+|---|---|---|
+| portal index list `+0x24` (u16 per portal with no connectivity yet), connectivity `+0x34` (one vector of (portal, cost) pairs per portal, both directions), built byte `+0` = 1 | the live room record | live plans only; the clone copies every room record with private EA blocks for `+0x24` / `+0x34` and private `+4` / `+0x14` portal vectors (`replay.cpp` H20b + 0.32.6), and a lot whose room copy fails is not built (`RpFailW`: no clone run reads a live room vector) |
+| EA free of the old `+0x34` inner buffers (`0x61EE20`), resize (`0x622A30`), grows (`0x5D1D60`, `0x6202E0`) | the live room record's own vectors | as above: the clone never holds a pointer into them |
+| `P+0xBC` reset `0x61E320` before and after | the live planner A* object | search scratch (sites 6-9 class); the clone run uses a private A* object (`p4clone.cpp` header: `P+0xBC` and every clone Q's `+0x28` redirected) |
+| A* nodes made on demand (`0x6320D0` -> `AStarNode_Get 0x664B10`), their int refcount `+0x28` (+1 / -1), the cell object's word refcount `+4` (+1 / -1), its start position `+0x28` / `+0x2C` | the live node table under live `Q+0x28` | search scratch: the clone's Qs point at a private node table (same redirect); docs/18 §3 node table [verified there] |
+| the in-room search itself (`0x61E8A0`) | an A* container on the caller's stack (zero heuristic `0xFEBCC0`) | nobody |
+| lot table find-or-insert `0x62EAB0` (via `0x6320D0` and `0x6339F0`) | live P's lot table | gate site 0: a miss is `LotTable_Insert`, recorded W5 |
+
+Reads: the room's portal pointers (`+4`, portal `+0x14` / `+0x20` positions, `+0x48` room, `+0x58` flags), `G+0x16C` (outside room), the level Qs and their footprints (in-room A*), the lot table. All are routing inputs whose writers are recorded (W1-W6, `SL_APPLYLOT` for the room reset `0x630F70` via `0x82B810`) or refused by the nr portal family (portal ICs) [verified source for the recorder rows, §8.2; the in-room A*'s full read set is docs/98, not re-read here].
+
+### 10.2 Verdict: (a) harmless, no recorder leaf needed [verified source, one step inferred]
+
+1. **The clone never reads what the fill writes.** Room records, their vectors, the A* object and the node table are all private in a clone run (table above). The only shared write is the lot-table insert, and that is recorded. So an admitted fill in the lent window cannot change the bytes a clone run reads.
+2. **The fill does not change a routing input.** It is a cache of (portals, in-room geometry, outside room) [inferred from the read list; the room record has no other writer than this fill, the room reset under `SL_APPLYLOT` and `LotGraph_Build` under W4]. When the live fill and the clone's copy (filled at the cut, or filled privately by the clone run on its own EA blocks) could differ, an input changed, and that input's writer is recorded: `P5cStale` refuses the answer at the retake. A fill that differs with no input change would be a nondeterministic fill, and that would already split live and clone answers today (P5c has run with the same fill on the sim between jobs since 0.32.6), so admitting the gate adds no new case.
+3. **No race on the copies.** Our code reads live room records only at the cut (`PcPrepare` first use, `RpLotShell` W4 shell refresh), on the sim under `+0x918`; an admitted gate holds the real `+0x918` (RgEnter's frame), so the two are serialized. `RecsUnlocked` rounds apply INS / REM / NOQ / STALE / SYNC records only and never copy a room (docs/182).
+4. **The suspended IC frame** holds no lot-graph or room pointer across `Route_PlanLocked` (docs/94 §22.11.2 [inferred there]); a refused answer falls back to a fresh `Route_PlanLocked` under the retaken hold.
+
+So **sites 1, 2, 10, 11 and 15 are re-keyable** on the Q1 axis: add bits 1, 2, 10, 11, 15 to `kHgSites` (`p5b.cpp`; bit = site). Gate 10 is §1 M2's biggest waiter. Not built here (task scope: proof only). The integration step should put the extra bits behind a runtime-flippable `HoldKeyed=2`, latched per job like `g_hgJob`, and extend `TestP5cIn` phase 3 so site 10 is admitted with `HoldKeyed=2` and kept with 1.
+
+**Left open, not part of this question.** (1) Gate 10 runs the game's own sync `Route_PlanLocked` right after the goal step, so an admitted gate-10 holder can hold `+0x918` for a whole sync plan. That widens §9 risk (1): a long holder delays the retake and can trip the 4 s escalation, which turns lending off for the session. Watch `hgAdmit[10]` against retake waits in the timing run. (2) The lot index rebuild `0xC68680` under gate 10 relies on the nr family (`P4R_LOTIDX`) as §8.2 says; whether the clone's live read of `wm+0x228` is safe while a rebuild runs was not re-checked here. (3) Sites 5, 13, 14, F-E, F-F `0x823800` and F-G stay as §8.2 says.
+
+Ledger: docs/51 §347 (I-189-60, I-189-61; I-189-60 closes I-189-4 of `p6/phase0`).

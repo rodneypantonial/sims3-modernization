@@ -4595,3 +4595,12 @@ Same columns as §3. Sources: `p5b.cpp` (`P5bAllowed`, `P5bLock`, `P5bBegin`, `P
 | I-189-7 | 189 §9 | "The worker holds `+0x918`" needs no new job state: it is A_RUNNING with `g_p5bWin` 0, and every retake / reopen already publishes it | read of P5bOpen / P5bRetake / P5bAsk | - | - | - | verified source |
 | I-189-8 | 189 §9 | Gate sites 0, 3, 4, 6-9 admitted in a P5c window cannot make a taken answer stale unnoticed: their routing-input writes are recorded (W4 / W5 / SL_APPLYLOT) or scratch the clone does not read | Q1 table + `TestP5cIn` phase 3 skew check; G1 v2 with HoldKeyed on | `route-queuefull-hold-loop` | G1 v2 tier 3 = 0, `hgTrip` 0, no crash | refuted by a tier-3 compare or a crash in an admitted gate | inferred (offline pass) |
 | I-189-9 | 189 §9 | `p5bHeldOut` counts pump tries (~1 per ms held out), not distinct waits | read of `LockAcquireAsync` / `P5bLock` | - | phase 0 per-wait counters well below `p5bHeldOut` | - | verified source |
+
+## 347. Additions 2026-10-25 (docs/189 §10, room-record fill under `0x63D2F0` vs the stale rule)
+
+Same columns as §3. Sources: Ghidra headless decompile of `0x63D2F0` / `0x6339F0` (depth 1), `replay.cpp` (`RpLotShell`, `RpRoomListsCopy`, `RpFailW`), `p4clone.cpp` (header, `PcPrepare`), docs/18 §3, docs/94 §22.11.2.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-60 | 189 §10.2 | The lazy room-record fill in `0x63D2F0` (closes I-189-4 of `p6/phase0`) writes only the live room record, the live `P+0xBC` A* object, the live node table under `Q+0x28` (scratch, refcounts net 0) and, via `0x62EAB0`, the lot table (recorded W5). A clone run reads none of the first three, so an admitted fill cannot change a taken answer unseen | read of the fill + clone copy code; G1 v2 with `HoldKeyed=2` (sites 1, 2, 10, 11, 15 admitted) | `route-queuefull-hold-loop` | G1 v2 tier 3 = 0, `hgTrip` 0, `m2VerBad` 0 with `hgAdmit[10]` > 0 | a tier-3 mismatch in a window with an admitted site-1/2/10/11/15 entry refutes it | verified source (writes, clone copies); "fill = function of recorded inputs" inferred |
+| I-189-61 | 189 §10.2 | Our code reads live room records only at the cut on the sim under `+0x918` (`PcPrepare`, `RpLotShell`), and a lot whose room copy fails is never used by a clone run (`RpFailW`), so no clone run holds a pointer into a live room vector that an admitted fill could EA-free | read of `replay.cpp` / `p4clone.cpp` | - | - | a clone run fault in `0x61EE20`-freed memory refutes it | verified source |
