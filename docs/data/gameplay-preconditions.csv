@@ -88,6 +88,9 @@ unseen_water_watch,RareHandlers,Live,none (probe),harness,,handler,live
 unseen_water_cause,RareHandlers,Live,none (probe),harness,,handler,live
 houseboat_move,WaterCauseHandlers,Live,Sail houseboat (helm) to a dock,natural,EP Island Paradise; household owns a houseboat,handler,live
 mem_mark,RareHandlers,Any,none (agent plumbing),harness,,handler,none
+mem_gc,MemHandlers,Any,none (forced managed GC.Collect rounds bracketed by mem_mark: a measurement probe),harness,,handler,none
+catalog_loop,MemHandlers,Build,opening and closing Build-mode catalogues with the puck buttons (5 rounds x 8: more clicks in a row than a player),stress,in Build mode,handler,none
+buy_sell_loop,MemHandlers,Live,buying and selling one object again and again (free = cheat; 20 rounds),stress,home lot of the active household; live mode,handler + R-MODE-3,none
 own_vehicle,RareVehicleHandlers,Live,buying a car / boat / bike in Buy mode,natural,home lot; funds,handler,live
 make_sim,RareVehicleHandlers,Live,Edit Town > Edit Household > Create a Sim (human Toddler+ / pet); a Baby only by birth or adoption,natural,household < 8 humans and < 6 pets (R-HH-1); not in Build/Buy/CAS (crash 0x575651); Baby = adoption-equivalent,handler + R-HH-1 + R-LIFE-3,live
 stroll,RareVehicleHandlers,Live,Go Here / walk the dog,natural,,handler,live

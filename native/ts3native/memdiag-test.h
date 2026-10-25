@@ -111,6 +111,39 @@ static void TestMemDiag() {
     UdtLog(buf, sizeof(buf), h);
     assert(!strstr(buf, "ignored"));
 
+    // module 2 suspect counters: each sample leaves a wanted slot; ts3fixes' answer is logged with that sample's number,
+    // tag and event, once; ops 3-5 answer 0 with [MemDiag] off; the self-test is wanted until its PASS/FAIL line
+    {
+        const LONG mark = g_mdN;  // the mark just above (sampled inline)
+        assert(MsOp(3) == 1 && MsOp(4) == 1 && g_msWantN == mark && !strcmp(g_msTag, "mark") && !strcmp(g_msEv, "build_enter_"));
+        MsLine("memsus: cc=1234 ccIcon=1000? ppc=2 rdMs=0.4");
+        assert(MsOp(4) == 0);
+        UdtLog(buf, sizeof(buf), h);
+        char want[96];
+        sprintf_s(want, "diag: memsus #%ld mark ev=build_enter_ cc=1234 ccIcon=1000? ppc=2 rdMs=0.4 lag=", mark);
+        assert(strstr(buf, want) && strstr(strstr(buf, want), " t="));
+        MdAfterSample("diag: memory at 30 min", NULL, s, 1851ull << 20);
+        assert(MsOp(4) == 1 && !strcmp(g_msTag, "periodic") && g_msEv[0] == 0);
+        MsLine("memsus: cc=1240");
+        UdtLog(buf, sizeof(buf), h);
+        sprintf_s(want, "diag: memsus #%ld periodic cc=1240 lag=", g_mdN);
+        assert(strstr(buf, want));
+        g_msSelfTest = 1;
+        assert(MsOp(5) == 1);
+        MsLine("memsus selftest cc +1 back 0 ok");
+        assert(MsOp(5) == 1);
+        MsLine("memsus selftest PASS (cc ppc)");
+        assert(MsOp(5) == 0 && g_msSelfTest == 2);
+        UdtLog(buf, sizeof(buf), h);
+        assert(strstr(buf, "diag: memsus selftest cc +1 back 0 ok") && strstr(buf, "diag: memsus selftest PASS (cc ppc)"));
+        const bool udOn = g_udOn;
+        g_udOn = true;
+        assert(UdTextMsg(0, kUdTextHi | 3u << 16) == 1 && UdTextMsg(0, kUdTextHi | 4u << 16) == 0);  // channel routes ops 3-5
+        g_mdOn = false;
+        assert(MsOp(3) == 0 && MsOp(4) == 0 && UdTextMsg(0, kUdTextHi | 3u << 16) == 0);
+        g_udOn = udOn, g_mdOn = on, g_msSelfTest = 0;
+    }
+
     // the self-test on this process: real allocations, every checked field within tolerance (no EA heap here)
     g_mdEaHeapSlot = &nullP, g_mdRcMgrSlot = &nullP;
     for (int i = 0; i < 3; i++) g_mdGc[i] = &zero[i];

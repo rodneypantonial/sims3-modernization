@@ -1,6 +1,8 @@
 // Memory measuring tool, report side (docs/191 module 1, docs/190 phase 1): reads the ts3native [MemDiag] lines
 //   diag: mem #N <tag> [ev=<ev>] key=value[?|!] ... t=<s>     ('?' unvalidated, '!' failed the session's self-test, '-' unreadable)
 //   diag: mem selftest PASS | FAIL: <fields>
+//   diag: memsus #N <tag> [ev=<ev>] key=count[?|!] ... lag=<ms> t=<s>   (module 2, 0.36.74: ts3fixes' managed leak-suspect
+//     counts for diag: mem sample #N, merged into that sample; diag: memsus selftest PASS | FAIL: <keys>)
 // from any ts3native.log (player report, soak, queue job copy) into one JSON database keyed by run (the log's first line
 // "ts3native X.Y.Z <date> <time>"), and prints growth per field over time and the deltas around events (load, travel,
 // world switch, save, marks). Copies of one run (session reuse) merge by sample number, so merging twice changes nothing.
@@ -16,19 +18,20 @@ import { runIdOf } from './callsite-db.ts';  // same run key as the call-site da
 
 const ROOT = resolve(import.meta.dirname, '..');
 export const DB_DEFAULT = join(ROOT, 'probe-out', 'memdiag', 'db.json');
-export type Sample = { n: number; tag: string; ev?: string; t?: number; v: Record<string, number | null>; unval: string[]; failed: string[] };
-export type Run = { job?: string; mergedAt: string; selftest?: 'PASS' | 'FAIL'; selftestFailed?: string[]; samples: Record<string, Sample> };
+export type Sample = { n: number; tag: string; ev?: string; t?: number; v: Record<string, number | null>; unval: string[]; failed: string[]; lag?: number };
+export type Run = { job?: string; mergedAt: string; selftest?: 'PASS' | 'FAIL'; selftestFailed?: string[]; susSelftest?: 'PASS' | 'FAIL'; susFailed?: string[]; samples: Record<string, Sample> };
 export type Db = { version: 1; runs: Record<string, Run> };
 export const emptyDb = (): Db => ({ version: 1, runs: {} });
 
 // one "diag: mem #N ..." line; null when it is not one
-export function parseLine(line: string): Sample | null {
-  const m = /^diag: mem #(\d+) (\S+)(.*)$/.exec(line.trimEnd());
+export function parseLine(line: string, kind: 'mem' | 'memsus' = 'mem'): Sample | null {
+  const m = (kind === 'mem' ? /^diag: mem #(\d+) (\S+)(.*)$/ : /^diag: memsus #(\d+) (\S+)(.*)$/).exec(line.trimEnd());
   if (!m) return null;
   const s: Sample = { n: Number(m[1]), tag: m[2], v: {}, unval: [], failed: [] };
   for (const [, k, val, flag] of m[3].matchAll(/ (\w+)=(-|[-\d.]+|[\w,-]+?)([?!]?)(?= |$)/g)) {
     if (k === 'ev') { s.ev = val; continue; }
     if (k === 't') { s.t = Number(val); continue; }
+    if (k === 'lag') { s.lag = Number(val); continue; }
     s.v[k] = val === '-' ? null : Number(val);
     if (flag === '?') s.unval.push(k);
     if (flag === '!') s.failed.push(k);
@@ -37,15 +40,26 @@ export function parseLine(line: string): Sample | null {
 }
 
 export function parseLog(text: string) {
-  const samples: Sample[] = [];
-  let selftest: Run['selftest'], failed: string[] | undefined;
+  const samples: Sample[] = [], sus: Sample[] = [];
+  let selftest: Run['selftest'], failed: string[] | undefined, susSelftest: Run['susSelftest'], susFailed: string[] | undefined;
   for (const line of text.split(/\r?\n/)) {
     const s = parseLine(line);
     if (s) { samples.push(s); continue; }
+    const u = parseLine(line, 'memsus');
+    if (u) { sus.push(u); continue; }
     const st = /^diag: mem selftest (PASS|FAIL)(?:: (.*))?/.exec(line);
     if (st) { selftest = st[1] as 'PASS' | 'FAIL'; failed = st[2]?.trim().split(/\s+/); }
+    const su = /^diag: memsus selftest (PASS|FAIL)(?:: (.*))?/.exec(line);
+    if (su) { susSelftest = su[1] as 'PASS' | 'FAIL'; susFailed = su[1] === 'FAIL' ? su[2]?.trim().split(/\s+/) : undefined; }
   }
-  return { run: runIdOf(text), samples, selftest, selftestFailed: failed };
+  // the managed counts belong to the diag: mem sample they answer (same number); one without its sample is dropped
+  for (const u of sus) {
+    const s = samples.find((x) => x.n === u.n);
+    if (!s) continue;
+    Object.assign(s.v, u.v);
+    s.unval.push(...u.unval), s.failed.push(...u.failed), s.lag = u.lag;
+  }
+  return { run: runIdOf(text), samples, selftest, selftestFailed: failed, susSelftest, susFailed };
 }
 
 // merges one log copy; null when the text has no run header or no diag: mem line
@@ -56,6 +70,7 @@ export function mergeLog(db: Db, text: string, job?: string, now = new Date().to
   let added = 0;
   for (const s of p.samples) { if (!r.samples[s.n]) added++; r.samples[s.n] = s; }
   if (p.selftest) { r.selftest = p.selftest; r.selftestFailed = p.selftestFailed; }
+  if (p.susSelftest) { r.susSelftest = p.susSelftest; r.susFailed = p.susFailed; }
   if (job) r.job = r.job ? (r.job.split(',').includes(job) ? r.job : `${r.job},${job}`) : job;
   r.mergedAt = now;
   return { run: p.run, added, samples: Object.keys(r.samples).length };
@@ -81,7 +96,19 @@ export function mergeFile(log: string, job?: string, file = DB_DEFAULT): string 
 
 const ordered = (r: Run) => Object.values(r.samples).sort((a, b) => a.n - b.n);
 const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1));
-const COUNTS = new Set(['eaDirN', 'gcN', 'rcN']);
+// counts (a delta of 1 matters): native counts plus the module 2 suspect counters; rdMs is a cost, never an event delta
+export const SUSPECTS = ['cc', 'ccIcon', 'ppc', 'etRef', 'gsc', 'mapv', 'wq', 'wpl', 'ogs', 'smh', 'gcCnt'];
+const COUNTS = new Set(['eaDirN', 'gcN', 'rcN', ...SUSPECTS]);
+const NO_DELTA = new Set(['rdMs']);
+const diff = (a: Sample, b: Sample, minMb: number) => {
+  const d: Record<string, number> = {};
+  for (const [k, v] of Object.entries(b.v)) {
+    const p = a.v[k];
+    if (typeof v !== 'number' || typeof p !== 'number' || NO_DELTA.has(k)) continue;
+    if (Math.abs(v - p) >= (COUNTS.has(k) ? 1 : minMb)) d[k] = v - p;
+  }
+  return d;
+};
 
 // per field over the run: first, last, min, max and slope (MB per hour between the first and last timed sample)
 export function growth(r: Run) {
@@ -105,13 +132,23 @@ export function eventDeltas(r: Run, minMb = 1) {
   for (let i = 1; i < ss.length; i++) {
     const a = ss[i - 1], b = ss[i];
     if (b.tag === 'periodic' && !b.ev) continue;
-    const d: Record<string, number> = {};
-    for (const [k, v] of Object.entries(b.v)) {
-      const p = a.v[k];
-      if (typeof v !== 'number' || typeof p !== 'number') continue;
-      if (Math.abs(v - p) >= (COUNTS.has(k) ? 1 : minMb)) d[k] = v - p;
-    }
-    out.push({ n: b.n, tag: b.tag, ev: b.ev, t: b.t, d });
+    out.push({ n: b.n, tag: b.tag, ev: b.ev, t: b.t, d: diff(a, b, minMb) });
+  }
+  return out;
+}
+
+// mem_gc probes: each gc-after against the latest gc-before (both marks, sampled inline around the collections). A drop is
+// memory that was collectable but not collected yet (finalizer-freed natives, Boehm free blocks); a suspect count that
+// stays is held by a root. gcCheck: native gcN (0x11F2F90) moved exactly like managed GC.CollectionCount (gcCnt).
+export function gcDeltas(r: Run, minMb = 0.1) {
+  const ss = ordered(r), out: { before: number; after: number; d: Record<string, number>; gcCheck: 'ok' | 'mismatch' | 'n/a' }[] = [];
+  for (let i = 0; i < ss.length; i++) {
+    if (ss[i].ev !== 'gc-after') continue;
+    const a = ss.slice(0, i).reverse().find((s) => s.ev === 'gc-before'), b = ss[i];
+    if (!a) continue;
+    const g = [a.v.gcN, b.v.gcN, a.v.gcCnt, b.v.gcCnt];
+    const gcCheck = g.every((x) => typeof x === 'number') ? (g[1]! - g[0]! === g[3]! - g[2]! ? 'ok' : 'mismatch') : 'n/a';
+    out.push({ before: a.n, after: b.n, d: diff(a, b, minMb), gcCheck });
   }
   return out;
 }
@@ -121,7 +158,7 @@ export function report(db: Db, runFilter?: string, minMb = 1): string {
   for (const [id, r] of Object.entries(db.runs)) {
     if (runFilter && !id.includes(runFilter)) continue;
     const ss = ordered(r);
-    lines.push(`run ${id}${r.job ? ` (${r.job})` : ''}: ${ss.length} samples, self-test ${r.selftest ?? 'not run'}${r.selftestFailed?.length ? ` (failed ${r.selftestFailed.join(' ')})` : ''}`);
+    lines.push(`run ${id}${r.job ? ` (${r.job})` : ''}: ${ss.length} samples, self-test ${r.selftest ?? 'not run'}${r.selftestFailed?.length ? ` (failed ${r.selftestFailed.join(' ')})` : ''}, suspect self-test ${r.susSelftest ?? 'not run'}${r.susFailed?.length ? ` (failed ${r.susFailed.join(' ')})` : ''}`);
     lines.push('  growth (MB unless a count; slope per hour between the first and last sample; ? = unvalidated field):');
     for (const g of growth(r))
       lines.push(`    ${(g.key + (g.unval ? '?' : '')).padEnd(10)} ${fmt(g.first).padStart(7)} -> ${fmt(g.last).padStart(7)}  min ${fmt(g.min)} max ${fmt(g.max)}${g.perHour === null ? '' : `  ${g.perHour >= 0 ? '+' : ''}${fmt(g.perHour)}/h`}`);
@@ -129,6 +166,12 @@ export function report(db: Db, runFilter?: string, minMb = 1): string {
     for (const e of eventDeltas(r, minMb)) {
       const d = Object.entries(e.d).map(([k, v]) => `${k} ${v >= 0 ? '+' : ''}${fmt(v)}`).join(', ');
       lines.push(`    #${e.n} ${e.tag}${e.ev ? ` ev=${e.ev}` : ''}${e.t !== undefined ? ` t=${Math.round(e.t / 60)} min` : ''}: ${d || 'no change'}`);
+    }
+    const gcs = gcDeltas(r);
+    if (gcs.length) lines.push('  forced GC (mem_gc, gc-after vs gc-before; a drop = collectable but uncollected, a suspect count that stays = rooted):');
+    for (const g of gcs) {
+      const d = Object.entries(g.d).map(([k, v]) => `${k} ${v >= 0 ? '+' : ''}${fmt(v)}`).join(', ');
+      lines.push(`    #${g.before} -> #${g.after}: ${d || 'no change'}; gcN vs managed GC.CollectionCount: ${g.gcCheck}`);
     }
   }
   return lines.length ? lines.join('\n') : 'no runs';
@@ -177,6 +220,42 @@ function selfCheck() {
   const text = report(db, '09:00');
   assert.match(text, /self-test PASS/); assert.match(text, /priv\s+1800 ->    1950 .* \+150\/h/); assert.match(text, /#3 selftest ev=selftest-leak-after t=3 min: .*priv \+8\.0/);
   assert.ok(!text.includes('10:00:00'));
+
+  // module 2: memsus lines merge into their diag: mem sample (by number, whatever the line order); a memsus line without
+  // its sample is dropped; the forced-GC pair: priv / gcHeap drop, cc stays, gcN moved like gcCnt; rdMs never a delta
+  const S = (n: number, tag: string, ev: string, cc: number, gcCnt: number, rd: string) =>
+    `diag: memsus #${n} ${tag}${ev ? ` ev=${ev}` : ''} cc=${cc} ccIcon=${cc - 100}? ppc=2 etRef=- gsc=12 mapv=5 wq=40 wpl=12 ogs=3 smh=9 gcCnt=${gcCnt} rdMs=${rd} lag=3 t=1`;
+  const G = (n: number, ev: string, priv: number, gcHeap: number, gcN: number) =>
+    `diag: mem #${n} mark ev=${ev} priv=${priv} wPriv=${priv - 20} gcHeap=${gcHeap}? gcFree=10? gcN=${gcN}? t=${n * 10}`;
+  const log2 = 'ts3native 0.36.74 2026-10-25 11:00:00\n' + [
+    G(1, 'cat-r1', 1900, 300, 50), S(1, 'mark', 'cat-r1', 1200, 50, '0.40'),
+    S(2, 'mark', 'cat-r2', 1500, 51, '0.90'), G(2, 'cat-r2', 1950, 330, 51),  // answer logged before its sample: still merged
+    G(3, 'gc-before', 1960, 340, 51), S(3, 'mark', 'gc-before', 1500, 51, '0.50'),
+    G(4, 'gc-after', 1890, 290, 53), S(4, 'mark', 'gc-after', 1500, 53, '2.00'),
+    S(9, 'periodic', '', 1, 1, '0.1'),  // no sample #9: dropped
+    'diag: memsus selftest cc 1200 -> 1201 -> 1200 (want +1, back) ok',
+    'diag: memsus selftest FAIL: ppc',
+  ].join('\n') + '\n';
+  const u = parseLine(S(1, 'mark', 'cat-r1', 1200, 50, '0.40'), 'memsus')!;
+  assert.deepEqual([u.n, u.ev, u.v.cc, u.v.etRef, u.lag, u.unval], [1, 'cat-r1', 1200, null, 3, ['ccIcon']]);
+  assert.equal(parseLine(S(1, 'mark', '', 1, 1, '0'), 'mem'), null);
+  const db2 = emptyDb();
+  assert.deepEqual(mergeLog(db2, log2, 'j4', 't'), { run: '0.36.74 2026-10-25 11:00:00', added: 4, samples: 4 });
+  const r2 = db2.runs['0.36.74 2026-10-25 11:00:00'];
+  assert.equal(r2.susSelftest, 'FAIL'); assert.deepEqual(r2.susFailed, ['ppc']);
+  assert.equal(r2.samples[2].v.cc, 1500); assert.ok(r2.samples[2].unval.includes('ccIcon') && r2.samples[2].unval.includes('gcN'));
+  const cat = eventDeltas(r2).find((e) => e.ev === 'cat-r2')!;
+  assert.deepEqual([cat.d.cc, cat.d.ccIcon, cat.d.priv, cat.d.gsc, cat.d.rdMs], [300, 300, 50, undefined, undefined]);
+  const [gc] = gcDeltas(r2);
+  assert.deepEqual([gc.before, gc.after, gc.d.priv, gc.d.gcHeap, gc.d.cc, gc.d.gcN, gc.d.gcCnt, gc.gcCheck], [3, 4, -70, -50, undefined, 2, 2, 'ok']);
+  r2.samples[4].v.gcCnt = 54;
+  assert.equal(gcDeltas(r2)[0].gcCheck, 'mismatch');
+  r2.samples[4].v.gcCnt = null;
+  assert.equal(gcDeltas(r2)[0].gcCheck, 'n/a');
+  r2.samples[4].v.gcCnt = 53;
+  const text2 = report(db2, '11:00');
+  assert.match(text2, /suspect self-test FAIL \(failed ppc\)/); assert.match(text2, /#3 -> #4: .*priv -70.*; gcN vs managed GC.CollectionCount: ok/);
+  assert.match(text2, /cc\s+1200 ->    1500/);
   console.log('mem-report self-check ok');
 }
 
