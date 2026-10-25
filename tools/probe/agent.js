@@ -1578,6 +1578,8 @@ rpc.exports = {
           'rpGenDestroyMaxUs', 'rpLoadWaitCuts', 'rpLoadWaitTimeouts', 'rpSlimSpare');
       // v133 (docs/66 §7.1 A4 readout, lotuse.cpp): [RouteSnap] LotUseReadout
       if (c.readS32() >= 133) f.push('luOn', 'luWalks', 'luRuns', 'luOver', 'luLots', 'luTouched', 'luUntouchedPermille', 'luUntouchedKB');
+      if (c.readS32() >= 134) f.push('kdMode', 'kdReady', ...n('kdUs', 7), ...n('kdJobs', 7), ...n('kdCut', 7), ...n('kdLong', 7), 'kdLateMaxUs',
+        ...n('kdBackoff', 2), 'kdAfterOk', 'kdAfterFail', 'kdUncutOk', 'kdAfterStuckCheck', 'kdExemptSc', 'kdCutOk', ...n('kdSpare', 2));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

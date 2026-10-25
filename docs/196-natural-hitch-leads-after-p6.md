@@ -79,7 +79,7 @@ Smaller, not top 5: `ScriptProxy: Dispose` (`disposespread` built, verify PASS, 
 2. **Stuck check (SV >= 1 s).** Read reset parity from verify3 (counters 297-301; rerun the pair only if missing). Then a probe-only deadline (~180 ms) in `ScProbeMark` / `ServeAsync` and a `stuckchecknear` smoke; one SV natural pair as correctness + hitch read. Ship `stuckcheckown` + cap only with reset parity. Expected SV >= 1 s 2.4 -> ~0.4, >= 300 ms -4..-6 per 10 min [inferred].
 3. **`overwatchstuckslice` verify on SV** (repro `bp-overwatch-stuckslice-loop` moved to SV): correctness only.
 4. **IP lock-taker set as one bundle:** correctness smoke with every RO switch on (incl. `idlecheckro` only together with a cover for `0x755990`), then one IP natural pair, then the moved-waits loop on what remains. Fold ForeignKinds in only after the `Replan` move in #4 of §3 is explained.
-5. **Design (new):** shorter long own jobs, since route-job waits equal the job's remaining length: per-kind job deadlines like the probe cut (failed plan -> the game's own retry), judged on behaviour (route fails, stuck Sims) before hitches.
+5. **Design (new):** shorter long own jobs, since route-job waits equal the job's remaining length: per-kind job deadlines like the probe cut (failed plan -> the game's own retry), judged on behaviour (route fails, stuck Sims) before hitches. **Built 2026-10-25 as `[RouteAsync] KindDeadlines` (docs/197, not run).**
 6. **Attribution only:** the Sim proxy >= 1 s stall and unkeyed locomotion: one IP correctness run with managed samples on hitches.
 
 Not next: P6 (stopped), unseen throttles, easpread, failrepeat, Mono offload work for hitches (T6 is steady ms/s, not hitches, docs/28 §0.5).

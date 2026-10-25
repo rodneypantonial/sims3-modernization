@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.76"
+#define TS3NATIVE_VERSION "0.36.77"
 
 typedef unsigned char u8;
 
@@ -214,7 +214,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5255 int32 (v133 [RouteSnap] LotUseReadout after v132, version field 133; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5296 int32 (v134 [RouteAsync] KindDeadlines after v133, version field 134; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -2063,8 +2063,25 @@ struct Ts3nCounters {
     LONG luTouched;                    // +0x5210, of those read by at least one noted job
     LONG luUntouchedPermille;          // +0x5214, share of lot bytes on lots no job read (per mille)
     LONG luUntouchedKB;                // +0x5218, those bytes (KB)
+    // v134 (0.36.77, docs/197, plandeadline.cpp): [RouteAsync] KindDeadlines, one deadline per route job kind (KD_*: 0 own Plan,
+    // 1 own Replan, 2 own PlanFromPoint, 3 own ReplanFromPosition, 4 A10 foreign, 5 foreign Plan, 6 stuck-check probe)
+    volatile LONG kdMode;              // +0x521C, switch (native_set kinddeadlines / --ab kinddeadlines): 1 = jobs get their kind's deadline
+    LONG kdReady;                      // +0x5220, 1 = the world A* cost stubs and the cell A* / water stubs are in
+    LONG kdUs[7];                      // +0x5224, deadline per kind in us (0 = that kind is never cut)
+    LONG kdJobs[7];                    // +0x5240, jobs that ran with their kind's deadline (doubled ones included)
+    LONG kdCut[7];                     // +0x525C, of those cut (a world A*, cell A* or water search took the no-path exit)
+    LONG kdLong[7];                    // +0x5278, jobs >= 300 ms while kdMode 1 (cut or not)
+    LONG kdLateMaxUs;                  // +0x5294, longest time a cut job ran past its deadline
+    LONG kdBackoff[2];                 // +0x5298, jobs of a follower cut within 10 s: [0] deadline doubled, [1] run uncut
+    LONG kdAfterOk;                    // +0x52A0, a cut follower's next job (within 10 s) succeeded
+    LONG kdAfterFail;                  // +0x52A4, ... failed
+    LONG kdUncutOk;                    // +0x52A8, of kdAfterOk: an uncut backoff job (a cut would have failed a plan that succeeds)
+    LONG kdAfterStuckCheck;            // +0x52AC, stuck-check marks on a follower cut within 30 s
+    LONG kdExemptSc;                   // +0x52B0, own jobs with a stuck-check tag but no probe mark (last round): never cut
+    LONG kdCutOk;                      // +0x52B4, cut jobs whose plan still succeeded (a later candidate)
+    LONG kdSpare[2];                   // +0x52B8, reserved with native-v134 (41 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {133,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {134,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2150,6 +2167,7 @@ static void PrLog();  // planrepeat.cpp
 static void EoLogCounters();  // earlyout.cpp
 static void MwLogCounters();  // movedwait.cpp
 static void P6wLogCounters();  // p6wait.cpp
+static void KdLogCounters();   // plandeadline.cpp (docs/197)
 
 static void MaybeLogCounters(ULONGLONG now) {
     LONG64 next = g_nextLog;
@@ -2198,6 +2216,7 @@ static void MaybeLogCounters(ULONGLONG now) {
             c.fbjdMode, c.fbjdReady, c.fbjdSkip[0], c.fbjdSkip[1], c.fbjdCapped[0], c.fbjdCapped[1], c.fbjdCapped[2],
             c.fbjdLateMaxUs / 1000, c.fbjdLong[0], c.fbjdLong[1], c.owWaits, c.owWaitUs / 1000, c.owWaitMaxUs / 1000, c.owWaitHist[0],
             c.owWaitHist[1], c.owWaitHist[2], c.owWaitHist[3], c.owWaitHist[4], c.owWaitHist[5]);
+    if (c.kdReady) KdLogCounters();  // docs/197
     if (c.asyncReady)  // docs/183: n / ms / yieldable per site
         Log("route jobs sim waits: runplan %ld/%ld/%ld rtwait %ld/%ld/%ld disc %ld/%ld/%ld collect %ld/%ld/%ld drop %ld/%ld/%ld "
             "other %ld/%ld/%ld, max %ld ms; job yield mode %ld asks %ld busy %ld", c.swN[0], c.swUs[0] / 1000, c.swYieldable[0],
@@ -2494,6 +2513,7 @@ struct AsyncJob {
     LONG pend;        // docs/134 §2.6: READY ticks this J_PEND slot has waited
     LONG probe;       // docs/163 §10: 1 = a stuck-check probe (PROBE mark on this route right before its own START)
     LONG sc;          // docs/163 §10.1: stuck-check tag of an own START (ScTagText), 0 = no mark
+    u64 kdId;         // docs/197: the route's follower (route +0x40/+0x44) read at START with KindDeadlines on, 0 = unknown
 };
 // docs/134: 32 slots; with [RouteAsync] FallbackAsync off only the first kJobsBase are handed out (QueueFull as before)
 static const int kJobs = 32, kJobsBase = 8;
@@ -2862,6 +2882,7 @@ static void ScTagText(char* b, size_t n, LONG sc) {
     else if (!(sc & 0xFF)) _snprintf_s(b, n, _TRUNCATE, ", stuck-check round ?");
     else _snprintf_s(b, n, _TRUNCATE, ", stuck-check round %ld%s", sc & 0xFF, sc & 0x200 ? " (last)" : "");
 }
+static __declspec(thread) int t_kdKind;  // docs/197 (plandeadline.cpp): KD_* + 1 of the job this worker runs with KindDeadlines on, 0 = off
 static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit* s = NULL) {
     static DWORD minute, lines;
     InterlockedIncrement(j->fb ? &ts3native_counters.fbjcLong : &ts3native_counters.ownJobLong);
@@ -2872,11 +2893,11 @@ static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit*
         char sc[48] = "";
         if (!j->fb && !j->af) ScTagText(sc, sizeof(sc), j->sc);
         Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s%s", us / 1000, j->fb ? "foreign" : j->af ? "A10 foreign" : "own", j->kind,
-            j->handle, !capped ? "" : j->probe ? ", capped (stuck-check probe, PlanDeadlineMs)" : ", capped (FbJobCapMs)", sc);
+            j->handle, !capped ? "" : t_kdKind ? ", capped (KindDeadlines)" : j->probe ? ", capped (stuck-check probe, PlanDeadlineMs)" : ", capped (FbJobCapMs)", sc);
         return;
     }
     Log("route async: long job %ld ms, foreign START, IC kind %d, route %08lX%s, capAt %ld ms tail %ld ms, plan %ld ms host %ld ms "
-        "other %ld ms", us / 1000, j->kind, j->handle, capped ? ", capped (FbJobCapMs)" : "", s->capAtUs < 0 ? -1 : s->capAtUs / 1000,
+        "other %ld ms", us / 1000, j->kind, j->handle, !capped ? "" : t_kdKind ? ", capped (KindDeadlines)" : ", capped (FbJobCapMs)", s->capAtUs < 0 ? -1 : s->capAtUs / 1000,
         s->tailUs < 0 ? -1 : s->tailUs / 1000, s->planUs / 1000, s->hostUs / 1000, (us - s->planUs - s->hostUs) / 1000);
 }
 
@@ -2921,6 +2942,11 @@ static void OwSimWait(LONG us, bool own, DWORD handle) {
     Log("route jobs: sim waited %ld ms behind an own job (route %08lX%s)", us / 1000, handle, sc);
 }
 static void FbjdJobEnd(LONG us, LONGLONG end, LONGLONG dl);  // plandeadline.cpp (docs/178 T1)
+static LONG KdJobBegin(const AsyncJob* j);                          // plandeadline.cpp (docs/197): -1 = KindDeadlines off
+static void KdJobEnd(const AsyncJob* j, bool capped, LONG us, LONGLONG end, LONGLONG dl);
+static u64 KdFollower(DWORD handle);  // sim thread, at START
+static void KdStuckMark(DWORD handle);
+static LONG ScProbeUs();              // the stuck-check probe's deadline: KindDeadlines' probe kind, else PlanDeadlineMs
 
 // Worker side: runs every queued job, oldest first. Each job: the whole original route IC of its kind (IC_Route_Plan, or
 // with A10 Replan / PlanFromPoint / ReplanFromPosition: start points, Route_PlanCommon, Route_PlanLocked, result mapping)
@@ -3001,17 +3027,19 @@ static void ServeAsync() {
         // foreign job gets a world A* cap like a sync plan's SyncCapMs (nested plans the job's managed calls send back too).
         // §11: the cap is a deadline from t0 (the job's start), not a clock from its first world A* node
         // docs/163 §10: a stuck-check probe job (own START, PROBE mark) gets PlanDeadlineMs from its start, as a foreign sync plan
-        t_scProbe = j->probe && !j->fb && k.pdUs > 0 ? 1 : 0;
-        t_fbCapUs = j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : t_scProbe ? k.pdUs : 0;
+        // docs/197 [RouteAsync] KindDeadlines (kdMode 1): the kind's deadline (with the follower's backoff) replaces both rules
+        const LONG kdUs = KdJobBegin(j);
+        t_scProbe = kdUs < 0 && j->probe && !j->fb && k.pdUs > 0 ? 1 : 0;
+        t_fbCapUs = kdUs >= 0 ? kdUs : j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : t_scProbe ? k.pdUs : 0;
         t_fbDeadline = t_fbCapUs ? t0.QuadPart + (LONGLONG)t_fbCapUs * g_qpf.QuadPart / 1000000 : 0;
-        t_jobT0 = j->fb || t_scProbe ? t0.QuadPart : 0;
+        t_jobT0 = j->fb || t_scProbe || kdUs > 0 ? t0.QuadPart : 0;
         t_jobCapAt = 0;
         t_jobPlanUs = t_jobHostUs = 0;
         t_fbCapHit = 0;
         t_fbjdCut[0] = t_fbjdCut[1] = t_fbjdCut[2] = 0;
         // docs/178 T1: the cell A* / water deadline exits (plandeadline.cpp) also answer this thread while the job has a
         // deadline; PdSkip reads fbjdMode per call (runtime switch)
-        if (t_fbDeadline && ((k.fbjdReady & 3) || (t_scProbe && (k.pdReady & 6))))
+        if (t_fbDeadline && ((k.fbjdReady & 3) || ((t_scProbe || kdUs > 0) && (k.pdReady & 6))))
             InterlockedExchange((volatile LONG*)&g_pdWkTid, (LONG)GetCurrentThreadId());
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         t_hcJob = ++g_hcJobSeq;                     // hostcalls.cpp: door keys and the memo are per job
@@ -3031,6 +3059,7 @@ static void ServeAsync() {
         t_fbCapHit = 0;
         const LONG us = UsSince(t0);
         if (j->fb) FbjdJobEnd(us, t0.QuadPart + (LONGLONG)us * g_qpf.QuadPart / 1000000, dl);
+        KdJobEnd(j, capped, us, t0.QuadPart + (LONGLONG)us * g_qpf.QuadPart / 1000000, dl);  // docs/197
         RjpJobEnd(us);  // reads t_fbjdCut for the per-phase long-job line (docs/178 T1)
         JobSplit split = {-1, -1, t_jobPlanUs, t_jobHostUs};
         if (t_jobCapAt) {
@@ -3051,7 +3080,7 @@ static void ServeAsync() {
         TwArm(false);
         InterlockedExchangeAdd(&k.asyncUs, us);
         Max(&k.asyncMaxUs, us);
-        if (capped && !j->probe) InterlockedIncrement(&k.fbjcCapped);  // docs/163 §10: a cut probe shows in its long-job line
+        if (capped && !j->probe && !t_kdKind) InterlockedIncrement(&k.fbjcCapped);  // docs/163 §10 probe / docs/197 kd cuts: own lines and kdCut
         Max(j->fb ? &k.fbjcMaxUs : &k.ownJobMaxUs, us);
         if (j->af) Max(&k.afJobMaxUs, us);
         if (j->fb) {  // docs/134 §11
@@ -3697,6 +3726,7 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
     if (!j) { InterlockedIncrement(&k.asyncQueueFull); return AsyncRefuse(handle, RFB_QFULL, kind); }
     j->probe = probe;  // before J_PEND / J_QUEUED: the worker reads it once it claims the slot
     j->sc = sc;
+    j->kdId = k.kdMode == 1 ? KdFollower(handle) : 0;  // docs/197: the backoff key, read here on the sim thread
     if (park) {  // the slot is this route's; READY (FbRetry) queues it once the pending updates are applied
         g_async.owner = GetCurrentThreadId();
         j->handle = handle;
@@ -3805,7 +3835,8 @@ static u8 ScProbeMark(DWORD handle, DWORD lo = 0) {
     g_scProbeH = 0;
     g_scTagH = handle;
     g_scTag = 0x10000 | (tagged ? (LONG)(lo & 0x2FF) : 0);
-    if (!handle || (tagged && !(lo & 0x100)) || !k.pdUs || !(k.pdReady & 7)) return 0;
+    KdStuckMark(handle);  // docs/197: a stuck check on a follower whose job was cut
+    if (!handle || (tagged && !(lo & 0x100)) || !ScProbeUs() || !(k.pdReady & 7)) return 0;
     g_scProbeH = handle;
     return 1;
 }
@@ -4261,7 +4292,8 @@ static void Run(HMODULE self) {
         // docs/134 SyncCapMs needs the cost-function stubs even with [RouteBudget] off (budgetMode then stays 0: no global cap)
         // docs/164 §7: PlanDeadlineMs cuts world A* through the same stubs
         const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && (ts3native_counters.fbCapUs > 0 || ts3native_counters.fbjcCapUs > 0 ||
-                                                                         ts3native_counters.pdUs > 0 || ts3native_counters.pdOwnUs > 0));
+                                                                         ts3native_counters.pdUs > 0 || ts3native_counters.pdOwnUs > 0 ||
+                                                                         g_kdIni));  // docs/197 KindDeadlines
         const bool earlyOut = ReadEarlyOut(ini);  // docs/142: its request scope lives in this detour
         keepLog = InstallPlanDetour(cache, worker, budget, gate || earlyOut || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
         if (earlyOut) InstallEarlyOut(keepLog);
