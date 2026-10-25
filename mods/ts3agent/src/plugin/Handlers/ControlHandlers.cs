@@ -930,6 +930,7 @@ namespace Ts3Agent
                     GameObject g = GlobalFunctions.CreateObjectOutOfWorld(prod.ProductResourceKey) as GameObject;
                     if (g == null) break;
                     if (!s.Inventory.TryToAdd(g)) { g.Destroy(); break; }
+                    CreatedObjects().Add(g.ObjectId.Value);  // remove_objects takes them out again (docs/200 live cycle)
                 }
                 Dictionary<string, object> ri = Util.Obj();
                 ri["sim"] = s.FullName; ri["name"] = prod.CatalogName; ri["added"] = added; ri["matches"] = hits.Count;

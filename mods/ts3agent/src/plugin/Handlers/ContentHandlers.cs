@@ -242,7 +242,7 @@ namespace Ts3Agent
             return l;
         }
 
-        // remove_objects {ids?:[...]}: destroy objects that place_objects created (all of them when ids is left out);
+        // remove_objects {ids?:[...]}: destroy objects that place_objects created or buy_object sim_inventory added (all of them when ids is left out);
         // any other id is refused. An object a Sim is using is left alone and reported; retry it later.
         static object RemoveObjects(Args a)
         {

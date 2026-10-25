@@ -86,6 +86,10 @@ Always-on numbers for player logs and the CC soak (docs/188 §7 has the player-f
 
 Static check of giving the Boehm heap back (docs/198 §2-§3: no unmap code; decommit feasible for RAM only, release rejected) and the `[ResourceCache] TrimAfterCleanup` experiment (docs/198 §4, ts3native 0.36.80, off, stands down with Apex; queue `tools/harness/queues/rctrim-exp.json`, not run). Apex's area: nothing is proposed to Apex until a run shows a proven gain (Rodney, 2026-10-26).
 
+## Stress in Build/Buy and Edit Town (2026-10-26, docs/200)
+
+Saturation cycles with the same marks every cycle (`<prefix>-full` / `-empty` + forced-GC pair) in live mode (`live-cc-cycle`: town objects, dressed Sims, inventory), Buy/Build mode (`bb_cc_cycle`: placement cursor + sell tool) and Edit Town (`et_lot_cycle`: library lot place + bulldoze on one plot); queue `tools/harness/queues/cc-build-stress.json` (not run), live cycles with `[ResourceCache] TrimAfterCleanup` off and on.
+
 ## Ownership
 
 Script and mod leaks are ours to find; fixes in mods go upstream (NRaas: patches, never copied code, docs/184). Native engine leaks and cache caps are Apex Radiance's area (engine, allocator, memory): we measure and send PRs or reports. Our own code (worker threads, P5/P6 clone, pools) is checked by the same soak runs.
