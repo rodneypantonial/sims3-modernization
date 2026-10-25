@@ -907,6 +907,8 @@ namespace Ts3Agent
             return list;
         }
 
+        static readonly Dictionary<string, bool> sNotInventoriable = new Dictionary<string, bool>();  // product keys a Sim inventory refused (buy_object sim_inventory)
+
         static object BuyObject(Args a)
         {
             // Live or Buy mode: GateHandlers wraps it (kLiveOrBuy), so the story buy flow runs inside Buy mode (docs/171 §16)
@@ -924,16 +926,25 @@ namespace Ts3Agent
             if (a.Bool("sim_inventory", false))
             {
                 Sim s = a.Has("sim") ? Util.FindSim(a, "sim") : Util.ActiveSim();
-                int n = (int)a.Long("n", 1), added = 0;
-                for (; added < n; added++)
+                int n = (int)a.Long("n", 1), added = 0, skipped = 0, start = (int)(a.Long("nth", 0) % hits.Count);
+                // big objects (tables, beds) never fit an inventory: the game's own TryToAdd decides; on a refused first object
+                // move on to the next match (cyclic from nth), remembered per product so later steps skip it without creating one
+                for (int k = 0; k < hits.Count && added == 0; k++)
                 {
-                    GameObject g = GlobalFunctions.CreateObjectOutOfWorld(prod.ProductResourceKey) as GameObject;
-                    if (g == null) break;
-                    if (!s.Inventory.TryToAdd(g)) { g.Destroy(); break; }
-                    CreatedObjects().Add(g.ObjectId.Value);  // remove_objects takes them out again (docs/200 live cycle)
+                    prod = hits[(start + k) % hits.Count];
+                    string pk = KeyString(prod.ProductResourceKey);
+                    if (sNotInventoriable.ContainsKey(pk)) { skipped++; continue; }
+                    for (; added < n; added++)
+                    {
+                        GameObject g = GlobalFunctions.CreateObjectOutOfWorld(prod.ProductResourceKey) as GameObject;
+                        if (g == null) break;
+                        if (!s.Inventory.TryToAdd(g)) { g.Destroy(); break; }
+                        CreatedObjects().Add(g.ObjectId.Value);  // remove_objects takes them out again (docs/200 live cycle)
+                    }
+                    if (added == 0) { sNotInventoriable[pk] = true; skipped++; }
                 }
                 Dictionary<string, object> ri = Util.Obj();
-                ri["sim"] = s.FullName; ri["name"] = prod.CatalogName; ri["added"] = added; ri["matches"] = hits.Count;
+                ri["sim"] = s.FullName; ri["name"] = prod.CatalogName; ri["added"] = added; ri["matches"] = hits.Count; ri["skipped"] = skipped;
                 if (added == 0) throw new McpException(s.FullName + "'s inventory took no " + prod.CatalogName);
                 return ri;
             }
