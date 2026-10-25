@@ -34,4 +34,36 @@ Script and mod leaks are ours to find; fixes in mods go upstream (NRaas: patches
 
 ## Prior art
 
-To be filled from the online research (next step): known Sims 3 memory leak reports and fixes, what NRaas ErrorTrap and Overwatch clean, S3SS and S3PP memory features, community tools.
+Researched 2026-10-25 (web, GitHub API, NRaas source clone). URLs and licenses in docs/24 "Added 2026-10-25". Evidence: **measured** = the source publishes numbers or a capture; **claim** = author statement without data; **anecdote** = forum player or moderator.
+
+| Source | What it says or does | Evidence | Maps to |
+|---|---|---|---|
+| EA forums / Steam threads on Error 12 (moderators) | memory "only rises" over a session; travel keeps part of the previous world; a save adds a spike; save below ~3.4 GB in Task Manager; long CAS / Build-Buy / Edit Town sessions are heaviest; restart after travel | anecdote | steps 3, 4 (the claims we test) |
+| EA Answers, Mac 64-bit build | the 64-bit Mac client keeps growing until physical + page file limits (one case: endless routing of a large dog) | anecdote | without the 4 GB cap growth is still reported: real growth, not only fragmentation [inferred] |
+| Catalogue Lag and Memory Leak Fix (Sonja92yu, Nexus 242) | EA builds ~80 hidden UI windows per catalogue (previews, EP badges); reopening catalogues grows memory by hundreds of MB; LAYO-only fix | claim | the only named EA leak; new repro for steps 3/4 (docs/47 window tree) |
+| S3PP `StblBucketLayoutTuning` (Nexus 235, its ini) | shrinks STBL bucket arrays, "~290 MB in a large save"; `LocalizedStringCache` capped at 16,384 entries | claim; ours: -71 MB commit, +64 MB largest free (docs/66, docs/17) | fixed cost at load, not growth; docs/190 `stbl` |
+| S3SS issues #42, #60, #63 | "+1 GB since 1.4.0" was the new, more accurate memory monitor (maintainer); one case fixed by redoing GraphicsRules + DXVK; advice: DXVK `d3d9.textureMemory` | anecdote + maintainer | no leak found by S3SS; its features (mimalloc, stack fix, monitor) cut fixed cost |
+| Apex Radiance Room to Save (`MemoryGuard`) | 128 MB reserve released before every save; under 320 MB largest free it calls the game's own shrink of both ResourceSystem caches (idle entries only, `this+0x1E0`/`+0x1E4`, trim `0x732E90`, shrink-both `0x733E70`); partial 16 MiB steps keeping 64 MiB idle | static verified by Apex; RAM gain not established (their 2.14 notes) | step 7 (ResourceCache is a cache, not a leak); reuse their addresses |
+| Apex native allocation doc | EA allocator trim `0x4E4F90` returned 0 bytes in a session (core tops already returned on free); Mono heap/free counters `0x12225A0`/`0x12225B4`; Boehm grows through `VirtualAlloc` wrappers `0xD70900`/`0xD9AAF0` outside the EA allocator | static + one measured trim | step 5 (heap slack is not trim-reclaimable), docs/190 `gc` |
+| Apex memory analysis / snapshot tool | per-owner counters for Apex's own allocations, game allocation categories via named entries only, external VirtualQueryEx snapshot | diagnostics only, game attribution "unverified" | same gap as docs/190; compare snapshots |
+| TS3VASManager (ZanderFrieze, GPL-3.0, fork of TS3-64bit-Patch) | 1 GB in-process arena for large allocations; reports large blocks are "recycled cleanly, zero leaks inside the proxy" in long stress tests; Mono GC is blind to native pressure, so it signals a managed `GC.Collect()` + `WaitForPendingFinalizers()` whose finalizers free native backing | claim (graph published, no leak data) | steps 5, 6: leaks, if any, are in small blocks; finalizer-backed native memory is a testable cause |
+| NRaas ErrorTrap (source) | 650 `Deref*` performers + 8 controllers null dangling references **once after each load**; `DereferenceDelegate` notes delegates re-added on every load without removal | verified source (docs/184) | frees managed garbage only across save/load, never mid-session; step 1 must check load-time subscriptions |
+| NRaas Overwatch alarms (source) | nightly cleanups: outfits, vehicles, relationships, inventories, dead Sims, homeless, situations, skill modifiers | verified source (docs/145) | game-data bloat (managed); step 6 census with and without |
+| Memories / save cleaners (MasterController, Saver, Regul, docs/09) | memories and relationships bloat saves and slow play; "Save As" advice | anecdote | step 6 class counts (memories, relationships) |
+| S3PP review (simscommunity.info) | slowdown after 30-40 min, entering Build mode and back clears it for a while | anecdote | step 3 marker: what Build mode flushes |
+
+**Key takeaways.**
+- Nobody has published a measured leak list for TS3. Every public tool (S3SS, S3PP, Apex, TS3VASManager, TS3-64bit-Patch) lowers fixed cost, reserves headroom or frees caches before a save; none attributes session growth to an owner.
+- The only concrete EA leak claim is the catalogue UI windows (Nexus 242). The only concrete mechanism claim is TS3VASManager's: collectable managed wrappers hold native memory until a full collect runs finalizers.
+- ResourceCache growth is cache behaviour the game can already shrink (Apex calls the game's own trim); the EA heap returns core tops itself, so allocator slack is not where leaks hide.
+- ErrorTrap and Overwatch fix data (dangling references at load, nightly entity cleanup), not native memory, and ErrorTrap acts only at load: in-session managed growth is uncovered.
+
+**Not covered by anyone:** allocation-site attribution of session growth (step 5), a Mono class census with root paths (step 6), world-switch measurements (step 4), a static scan of script and mod subscriptions and static collections (step 1), and a check of the catalogue-window and finalizer claims.
+
+**Changes to the steps from this research.**
+- Step 3: add markers and a loop repro for catalogue open/close (Build/Buy, CAS, Create-a-Style) and Build-mode entry; check Nexus 242's "hundreds of MB" on our setup, with and without its LAYO.
+- Step 4: travel round trip (home -> vacation -> home) as the world-switch repro, per the forum claims.
+- Step 6: start with a cheap probe: `diag: mem` before and after a test-agent `GC.Collect()` + `WaitForPendingFinalizers()` at minute 0 and minute 60. A large drop = collectable but uncollected (finalizer-backed native or Boehm budget), not a rooted leak (~1 h + 1 run).
+- Step 7: reuse Apex's ResourceSystem cache addresses (`0x732E90`, `0x733E70`, `+0x1E0`/`+0x1E4`) instead of our own RE; cache caps stay Apex's area.
+- Step 5: weight the scan to small blocks (EA heap bins, mimalloc), since large blocks are reported to recycle cleanly.
+- Step 1: list subscriptions added in `OnWorldLoadFinished` / `OnStartupApp` without a matching removal (ErrorTrap's per-load delegate note).
