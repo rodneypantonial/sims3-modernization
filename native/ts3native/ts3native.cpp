@@ -1938,7 +1938,6 @@ struct Ts3nCounters {
     LONG hgTrip;                      // +0x4ECC, retakes that found an admitted gate frame still open (switch off for the session)
     LONG hgLongHold;                  // +0x4ED0, retakes that waited RetakeEscalateMs on an admitted gate frame (HoldKeyed off for the session, lending kept; 0.36.61)
     LONG hgSpare[26];                 // +0x4ED4, reserved with native-v124 (48 int32)
-    // v123 / v124 reserved by the P6 phase 0 / phase 1 branches (native-v123 / native-v124): their fields replace these at merge
     // v125 (0.36.59, docs/189 phase 2, stalelot.cpp): [RouteSnap] StaleLot, per-lot staleness in place of "any recorded write
     // since the cut". Arms: [0] shadow (both verdicts, the global one acts), [1] acting (a job stale only by lot-keyed writes
     // to lots its clone run did not read is taken)
@@ -1961,8 +1960,23 @@ struct Ts3nCounters {
     LONG stlActTaken;                  // +0x4FF0, answers acting took that the global rule refused
     LONG stlActOff;                    // +0x4FF4, acting off for the session: 1 a per-lot-only verify mismatch
     LONG stlSpare[1];                  // +0x4FF8, reserved with native-v125 (48 int32)
+    LONG v126Reserved[16];            // +0x4FFC, placeholder for native-v126 (p6/phase3 AskLent / DoorMemoX) until that branch merges
+    // v127 (docs/189 phase 2c, p5.cpp): [RouteSnap] TakeKindsAll. P5 also arms and takes the own-task A10 Replan (kind 1) and
+    // PlanFromPoint (kind 2) jobs; arrays by job kind 0 Route.Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition
+    volatile LONG p6All;              // +0x503C, switch (--ab routesnapkinds): 1 = own kinds 1-2 armed too (decided at each START)
+    LONG pkArmed[4];                  // +0x5040, Mode=2 jobs armed (take or verify)
+    LONG pkPlans[4];                  // +0x5050, armed jobs that reached Route_PlanLocked (P5Plan)
+    LONG pkTaken[4];                  // +0x5060, answers taken from the clone run
+    LONG pkStale[4];                  // +0x5070, refused for a recorded routing write since the cut (P5c, early or at the retake)
+    LONG pkVerify[4];                 // +0x5080, verify jobs (clone run compared, the game's answer kept)
+    LONG pkFb[4];                     // +0x5090, other refusals (the game's plan ran: capture, cold, epoch, mat, nr, storm, ...)
+    LONG pkPlanUs[4];                 // +0x50A0, P5Plan time (acquire + clone run + the game's plan where it ran)
+    LONG pkGameUs[4];                 // +0x50B0, of it, the game's plan
+    LONG pkUntaken[4];                // +0x50C0, own STARTs of a kind in Kinds that the take mask left unarmed (what the switch adds)
+    LONG pkAfSkip[2];                 // +0x50D0, foreign-task (af) Replan / PlanFromPoint STARTs never armed (phase 4's)
+    LONG pkSpare[1];                  // +0x50D8, reserved with native-v127 (40 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {125,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {127,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

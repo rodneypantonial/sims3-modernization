@@ -1552,6 +1552,11 @@ rpc.exports = {
       if (c.readS32() >= 125) f.push('stlMode', 'stlReady', 'stlJobs', ...n('stlMat', 8), ...n('stlWhy', 6), ...n('stlWorld', 12),
           ...n('stlWrites', 2), ...n('stlReadHist', 8), ...n('stlVer', 3), 'stlNoRun', 'stlFinds', 'stlFaults', 'stlActTaken', 'stlActOff',
           ...n('stlSpare', 1));
+      if (c.readS32() >= 126) f.push(...n('v126Res', 16));  // placeholder for native-v126 (p6/phase3) until that branch merges
+      // v127 (docs/189 phase 2c, p5.cpp): [RouteSnap] TakeKindsAll; pk*_<k> by job kind 0 Plan, 1 Replan, 2 PlanFromPoint,
+      if (c.readS32() >= 127) f.push('p6All', ...n('pkArmed', 4), ...n('pkPlans', 4), ...n('pkTaken', 4),
+          ...n('pkStale', 4), ...n('pkVerify', 4), ...n('pkFb', 4), ...n('pkPlanUs', 4), ...n('pkGameUs', 4), ...n('pkUntaken', 4),
+          ...n('pkAfSkip', 2), ...n('pkSpare', 1));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

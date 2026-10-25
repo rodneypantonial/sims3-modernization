@@ -12181,6 +12181,71 @@ static void TestP6Early(int* list, int* s, int* g, u8* opts, DWORD& seq) {
            "unplanned IC releases at the job end; FI_OOM on the early clone; off = the plan's acquire\n");
 }
 
+// docs/189 phase 2c (0.36.57): [RouteSnap] TakeKindsAll (p6All) on the same clone life: own A10 Replan (1) and PlanFromPoint (2)
+// jobs armed and taken only with the switch, decided at the START; foreign (af) ones and kinds outside Kinds never; stale and
+// verify per kind; the P6 [2] split (Route.Plan / ReplanFromPosition) and its phase split untouched by kinds 1-2
+static void TestP6Kinds(int* list, int* s, int* g, u8* opts, DWORD& seq) {
+    static_assert(offsetof(Ts3nCounters, p6All) == 0x503C && offsetof(Ts3nCounters, pkArmed) == 0x5040 &&
+                  offsetof(Ts3nCounters, pkVerify) == 0x5080 && offsetof(Ts3nCounters, pkUntaken) == 0x50C0 &&
+                  offsetof(Ts3nCounters, pkAfSkip) == 0x50D0 && offsetof(Ts3nCounters, pkSpare) == 0x50D8 &&
+                  sizeof(Ts3nCounters) == 5175 * 4, "counters v127 layout after the v123-v126 reservations (docs/registry.md)");
+    Ts3nCounters& k = ts3native_counters;
+    const LONG early = k.p6Early, share = k.p6Share;
+    k.p6Early = 0, k.p6Share = 1;
+    const LONG p6a0 = k.p6Armed[0], p6a1 = k.p6Armed[1], p6p0 = k.p6Plans[0], p6t0 = k.p6Taken[0], p6t1 = k.p6Taken[1], p6j = k.p6jN[0] + k.p6jN[1];
+    for (int kind = 1; kind <= 2; kind++) {
+        // off: not armed, counted as what the switch would add
+        k.p6All = 0;
+        const LONG un = k.pkUntaken[kind];
+        AsyncJob a = PcArmM2(seq++, kind);
+        assert(a.p4 == 0 && !a.p4Ver && k.pkUntaken[kind] == un + 1);
+        // on: armed, taken from the clone
+        k.p6All = 1;
+        const LONG ar = k.pkArmed[kind], pl = k.pkPlans[kind], tk = k.pkTaken[kind], m2 = k.m2Taken;
+        PcRunM2(seq++, list, s, g, opts, false, kind);
+        assert(k.pkArmed[kind] == ar + 1 && k.pkPlans[kind] == pl + 1 && k.pkTaken[kind] == tk + 1 && k.m2Taken == m2 + 1 &&
+               k.pkPlanUs[kind] >= 0 && !g_rpHoldAt);
+        // decided at the START: armed with the switch on, still taken after it went off; armed off, never taken after it went on
+        AsyncJob b = PcArmM2(seq++, kind);
+        k.p6All = 0;
+        PcPlanM2(b, list, s, g, opts);
+        assert(k.pkTaken[kind] == tk + 2);
+        AsyncJob c = PcArmM2(seq++, kind);
+        k.p6All = 1;
+        assert(c.p4 == 0);
+        // a foreign-task (af) START: never armed (docs/189 phase 4)
+        const LONG af = k.pkAfSkip[kind - 1];
+        AsyncJob f = {};
+        f.kind = kind, f.seq = seq++, f.af = 1;
+        P4OnStart(&f);
+        assert(f.p4 == 0 && !f.p4Ver && k.pkAfSkip[kind - 1] == af + 1);
+        // Kinds (the shadow mask) still gates
+        g_p4Kinds = 15 & ~(1 << kind);
+        AsyncJob x = PcArmM2(seq++, kind);
+        assert(x.p4 == 0);
+        g_p4Kinds = 15;
+        // a recorded write after the cut: refused stale, the game's plan answers, counted per kind
+        const LONG st = k.pkStale[kind], gu = k.pkGameUs[kind];
+        PcRunM2(seq++, list, s, g, opts, true, kind);
+        assert(k.pkStale[kind] == st + 1 && k.pkTaken[kind] == tk + 2 && k.pkGameUs[kind] >= gu && !g_rpHoldAt);
+        // VerifyEvery covers the kind: the clone run is compared, the game's answer kept, the record names the IC
+        const LONG ver = g_p5Verify, vv = k.pkVerify[kind], mv = k.m2Verify;
+        g_p5Verify = 1;
+        AsyncJob v = PcArmM2(seq++, kind);
+        assert(v.p4 == 3 && v.p4Ver);
+        PcPlanM2(v, list, s, g, opts);
+        g_p5Verify = ver;
+        assert(k.pkVerify[kind] == vv + 1 && k.m2Verify == mv + 1 && k.pkTaken[kind] == tk + 2 &&
+               strstr(g_p4Buf, kind == 1 ? "\"ic\":\"Replan\"" : "\"ic\":\"PlanFromPoint\""));
+    }
+    // kinds 1-2 leave the P6 split and its phase split alone
+    assert(k.p6Armed[0] == p6a0 && k.p6Armed[1] == p6a1 && k.p6Plans[0] == p6p0 && k.p6Taken[0] == p6t0 && k.p6Taken[1] == p6t1 &&
+           k.p6jN[0] + k.p6jN[1] == p6j);
+    k.p6All = 0, k.p6Early = early, k.p6Share = share;
+    printf("P6 all own kinds (docs/189 phase 2c): Replan and PlanFromPoint jobs armed and taken only with TakeKindsAll (decided "
+           "at START); foreign (af) and Kinds-gated not; stale refusal and VerifyEvery per kind; P6 split untouched\n");
+}
+
 // 0.36.41 (docs/94 §24, P6): TakeKinds and ShareCuts on the same clone life as TestPcMode2 (a)-(e)
 static void TestP6(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     static_assert(offsetof(Ts3nCounters, p6Plan) == 0x4660 && offsetof(Ts3nCounters, p6Share) == 0x4664 &&
@@ -12291,6 +12356,7 @@ static void TestP6(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     }
     TestP6Early(list, s, g, opts, seq);
     TestStaleLot(list, s, g, opts, seq);
+    TestP6Kinds(list, s, g, opts, seq);
     k.p6Plan = 0, k.p6Share = 0;
     printf("P6 (docs/94 §24): Route.Plan jobs armed and taken only with TakeKinds bit 1 (own STARTs; FallbackAsync foreign and "
            "Kinds-gated not); ShareCuts: STARTs behind a running job borrow the pending cut (Route.Plan and ReplanFromPosition), "

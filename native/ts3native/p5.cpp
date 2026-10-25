@@ -42,7 +42,11 @@ static void ApplySl(const wchar_t* ini);
 
 static volatile LONG g_p5On;   // Mode=2 installed and not turned off
 static LONG g_p5TakeRfp = 8;   // [RouteSnap] TakeKinds bit 8: ReplanFromPosition answers taken (P5's default)
-static LONG P5TakeMask() { return g_p5TakeRfp | (ts3native_counters.p6Plan ? 1 : 0); }  // P6: bit 1 = runtime switch p6Plan
+// P6: bit 1 = runtime switch p6Plan; docs/189 phase 2c: bits 2 and 4 (A10 Replan, PlanFromPoint) = runtime switch p6All
+static LONG P5TakeMask() {
+    const Ts3nCounters& k = ts3native_counters;
+    return g_p5TakeRfp | (k.p6Plan ? 1 : 0) | (k.p6All ? 6 : 0);
+}
 static LONG g_p5Verify = 10;   // VerifyEvery (0 = never)
 static LONG g_p5VerLend;       // VerifyLend=1 (0.36.23): verify jobs lend +0x918 (P5b / P5c window) like taken ones
 static DWORD g_p5N;            // sim thread: armed STARTs, for the verify sample
@@ -95,6 +99,10 @@ static void P5Snapshot() {
     for (int i = 0; i < SN_N; i++) if (g_snJmp[i]) P5SnapAt(kSn[i].at);
     for (int i = 0; i < 3; i++) if (g_p4DlJmp[i]) P5SnapAt(kP4Dl[i].at);
     if (k.p6Plan) P5SnapAt(0x00765160);  // P6: IC_Route_Plan, the async START detour of the taken Route.Plan jobs
+    if (k.p6All) {  // docs/189 phase 2c: the A10 collect detours of the taken Replan / PlanFromPoint jobs
+        if (k.arReady & 1) P5SnapAt(0x00765490);
+        if (k.arReady & 2) P5SnapAt(0x00765240);
+    }
     k.m2Sites = g_p5NSites;
     InterlockedOr(&k.m2Ready, 2);
     Log("route snapshot P5: M2-1 snapshot of %d code sites; clone provider %s", g_p5NSites,
@@ -133,11 +141,20 @@ static void P5ModGuard() {
 
 // sim thread, async START of a Mode=2 build (P4OnStart): arm the jobs of the taken kinds ([RouteSnap] TakeKinds & Kinds: bit 8
 // ReplanFromPosition, P6 bit 1 own Route.Plan STARTs; a FallbackAsync foreign Route.Plan job keeps its FbJobCapMs path and is
-// never armed), every VerifyEvery-th one to verify
+// never armed), every VerifyEvery-th one to verify. docs/189 phase 2c ([RouteSnap] TakeKindsAll, runtime p6All): own-task
+// Replan (1) and PlanFromPoint (2) jobs too. Their IC runs the same Route_PlanLocked below Route_PlanCommon as kinds 0 and 3
+// (docs/87 §5 as built, I-87-10), only its first call is captured, and P5Plan is kind-independent; a foreign-task one (af,
+// docs/176) is left to docs/189 phase 4. The switch is read here, once per job: the take decision is the arm
 static void P5OnStart(AsyncJob* j) {
     Ts3nCounters& k = ts3native_counters;
-    if (!g_p5On || !k.m2Take || (j->kind != 0 && j->kind != 3) || j->fb) return;
-    if (!(((P5TakeMask() & g_p4Kinds) >> j->kind) & 1)) return;
+    if (!g_p5On || !k.m2Take || (unsigned)j->kind > 3 || j->fb) return;
+    const bool newKind = j->kind == 1 || j->kind == 2;
+    if (newKind && j->af) {
+        if ((g_p4Kinds >> j->kind) & 1) InterlockedIncrement(&k.pkAfSkip[j->kind - 1]);
+        return;
+    }
+    if (!((g_p4Kinds >> j->kind) & 1)) return;
+    if (!((P5TakeMask() >> j->kind) & 1)) { InterlockedIncrement(&k.pkUntaken[j->kind]); return; }
     if (const DWORD at = P5SiteChanged()) {
         k.m2SiteAt = (LONG)at;
         P5Off(P5_OFF_SITE, at);
@@ -156,10 +173,11 @@ static void P5OnStart(AsyncJob* j) {
     j->p4W = j->p4Ver ? g_pcCutW : g_spWrites;
     j->p6Borrow = j->p4Ver && g_pcBorrowed;
     P5cOnStart(j);
+    InterlockedIncrement(&k.pkArmed[j->kind]);
     const int ki = j->kind == 3;
-    InterlockedIncrement(&k.p6Armed[ki]);
-    if (j->p6Borrow) InterlockedIncrement(&k.p6Borrowed[ki]);
-    if (!ki) {  // P6 phase split (§24.7): the START and its cut, for the worker's per-job record
+    if (!newKind) InterlockedIncrement(&k.p6Armed[ki]);  // the P6 [2] split stays Route.Plan / ReplanFromPosition
+    if (j->p6Borrow && !newKind) InterlockedIncrement(&k.p6Borrowed[ki]);
+    if (j->kind == 0) {  // P6 phase split (§24.7): the START and its cut, for the worker's per-job record
         LARGE_INTEGER q;
         QueryPerformanceCounter(&q);
         j->p6T0 = q.QuadPart;
@@ -308,10 +326,13 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     const bool noLend = verify && !g_p5VerLend;  // VerifyLend: the verify job's clone run also runs in the lent window
     const int ki = c.kind == 3;  // P6 split: 0 Route.Plan, 1 ReplanFromPosition
     const int slm = StlModeNow();  // StaleLot arm, fixed for this plan (a flip between jobs takes effect at the next plan)
+    const int kk = c.kind & 3;   // docs/189 phase 2c: pk* by job kind
+    const bool p6k = kk == 0 || kk == 3;  // the P6 [2] split keeps Route.Plan / ReplanFromPosition only
     LARGE_INTEGER tPlan;
     QueryPerformanceCounter(&tPlan);
     InterlockedIncrement(&k.m2Plans);
-    InterlockedIncrement(&k.p6Plans[ki]);
+    if (p6k) InterlockedIncrement(&k.p6Plans[ki]);
+    InterlockedIncrement(&k.pkPlans[kk]);
 #ifdef TS3N_FAULTINJ
     g_fiPlan = 0;  // docs/157: every Nth plan injects the next FaultInject bit in turn
     if (const LONG turn = g_fiMask & FI_TURN)
@@ -438,7 +459,8 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
         if (out2) *out2 = g_p4Copy.out2;
         r = g_p4Copy.ok;
         InterlockedIncrement(&k.m2Taken);
-        InterlockedIncrement(&k.p6Taken[ki]);
+        if (p6k) InterlockedIncrement(&k.p6Taken[ki]);
+        InterlockedIncrement(&k.pkTaken[kk]);
         if (t_p6.act) t_p6.out = 0;
         t_p6wOut = c.borrow ? P6O_BORROWED : P6O_TAKEN;  // [P6Waits] (p6wait.cpp): the job's outcome, last plan wins
     } else {
@@ -447,11 +469,13 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
         if (ran && why != P4_AB_FAULT && !P4FreeList(head)) Log("P5: private path list of plan %lu not released", c.seq);
         if (why >= 0) InterlockedIncrement(&k.m2Fb[why]);
         else if (!verify) InterlockedIncrement(&k.m2FbNr);
+        InterlockedIncrement(verify ? &k.pkVerify[kk] : p6Stale ? &k.pkStale[kk] : &k.pkFb[kk]);
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
         r = PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
         c.gameUs = UsSince(t0);
-        InterlockedExchangeAdd(&k.p6GameUs[ki], c.gameUs);
+        if (p6k) InterlockedExchangeAdd(&k.p6GameUs[ki], c.gameUs);
+        InterlockedExchangeAdd(&k.pkGameUs[kk], c.gameUs);
         if (t_p6.act) t_p6.gameUs += c.gameUs, t_p6.out = p6Stale ? 1 : 3;
         if (verify) {
             // 0.36.23 (docs/94 §22.32): the live plan ran after the clone run, so its skew window ends here, not at nr1: the
@@ -490,7 +514,9 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
 #ifdef TS3N_FAULTINJ
     g_fiPlan = 0;  // a bit the plan never reached (refused before the acquire or the run) is not carried over
 #endif
-    InterlockedExchangeAdd(&k.p6PlanUs[ki], UsSince(tPlan));
+    const LONG planUs = UsSince(tPlan);
+    if (p6k) InterlockedExchangeAdd(&k.p6PlanUs[ki], planUs);
+    InterlockedExchangeAdd(&k.pkPlanUs[kk], planUs);
     P5Log5();
     return r;
 }
@@ -576,9 +602,14 @@ static void ApplyP5(const wchar_t* ini) {
     g_p5TakeRfp = tk & 8;
     k.p6Plan = tk & 1;
     k.p6Share = GetPrivateProfileIntW(L"RouteSnap", L"ShareCuts", tk & 1, ini) ? 1 : 0;
+    // docs/189 phase 2c (0.36.57): TakeKindsAll=1 (runtime switch p6All, --ab routesnapkinds) also takes the own-task A10 Replan
+    // and PlanFromPoint jobs; they exist only with [RouteAsync] Kinds bits 1 / 2 (A10 off in the release config)
+    k.p6All = GetPrivateProfileIntW(L"RouteSnap", L"TakeKindsAll", 0, ini) ? 1 : 0;
+    if (tk & 6) Log("route snapshot P5: TakeKinds bits 2 and 4 are ignored: Replan and PlanFromPoint are taken with TakeKindsAll=1");
     const LONG take = P5TakeMask() & g_p4Kinds;
     if (!take) Log("route snapshot P5: TakeKinds & Kinds is 0: no answer is taken");
-    if (g_p4Kinds & 6) Log("route snapshot P5: Kinds bits 2 and 4 (Replan, PlanFromPoint) are never taken");
+    if (k.p6All && (g_p4Kinds & 6) != 6) Log("route snapshot P5: TakeKindsAll=1 but Kinds lacks bit 2 or 4: those kinds are not taken");
+    if (k.p6All && (k.arReady & 3) != 3) Log("route snapshot P5: TakeKindsAll=1 but [RouteAsync] Kinds hooks no Replan or PlanFromPoint (bits 1 / 2): no such job starts");
     if ((take & 8) && !(k.arReady & 4)) Log("route snapshot P5: [RouteAsync] Kinds has no ReplanFromPosition (4): no Mode=2 job of it will start");
     if ((take & 1) && !k.p6Share) Log("route snapshot P5: Route.Plan taken without ShareCuts: a START behind a busy job gets no cut (docs/94 §22.30.4 G2)");
     k.m2Take = 1;
@@ -588,6 +619,7 @@ static void ApplyP5(const wchar_t* ini) {
         "sim thread; fallback = the game's own plan%s%s", take == 9 ? "Route.Plan (own) and ReplanFromPosition" : take & 1 ? "Route.Plan (own)" :
         "ReplanFromPosition", k.p6Share, g_p5Verify, g_p5VerLend ? "; VerifyLend=1 (verify jobs lend +0x918 too)" : "",
         k.p6Early ? "; P6EarlyCopy=1 (own-only copies before the job's +0x918)" : "");
+    if (k.p6All) Log("route snapshot P5: TakeKindsAll=1: own Replan and PlanFromPoint jobs take the clone answer too (docs/189 phase 2c)");
 #ifdef TS3N_FAULTINJ
     g_fiMask = GetPrivateProfileIntW(L"RouteSnap", L"FaultInject", 0, ini) & FI_LIVE;
     g_fiEvery = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"FaultInjectEvery", 10, ini), 1, 100000);
