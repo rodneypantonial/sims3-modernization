@@ -87,6 +87,7 @@ unseen_horse_ride,RareHandlers,Live,riding a horse off-screen,natural,EP Pets; h
 unseen_water_watch,RareHandlers,Live,none (probe),harness,,handler,live
 unseen_water_cause,RareHandlers,Live,none (probe),harness,,handler,live
 houseboat_move,WaterCauseHandlers,Live,Sail houseboat (helm) to a dock,natural,EP Island Paradise; household owns a houseboat,handler,live
+mem_mark,RareHandlers,Any,none (agent plumbing),harness,,handler,none
 own_vehicle,RareVehicleHandlers,Live,buying a car / boat / bike in Buy mode,natural,home lot; funds,handler,live
 make_sim,RareVehicleHandlers,Live,Edit Town > Edit Household > Create a Sim (human Toddler+ / pet); a Baby only by birth or adoption,natural,household < 8 humans and < 6 pets (R-HH-1); not in Build/Buy/CAS (crash 0x575651); Baby = adoption-equivalent,handler + R-HH-1 + R-LIFE-3,live
 stroll,RareVehicleHandlers,Live,Go Here / walk the dog,natural,,handler,live

@@ -23656,6 +23656,54 @@
     "expect": "the save succeeds; ts3native.log has diag: header lines, ts3fixes: world:, save: start, save: > / < phase lines and save: end"
   },
   {
+    "id": "memdiag-build-save",
+    "bug": "No validated per-owner memory numbers: docs/190 found no per-owner byte counts in the release build; docs/191 needs a correct measuring tool before any leak hunt (growth around Build mode, saves, travel)",
+    "fix": "ts3native [MemDiag] (docs/190 phase 1, docs/191 module 1, 0.36.69): diag: mem lines at load / save / 10 min / exit / marks, [MemDiag] SelfTest=1 (injected sizes + 8 MB synthetic leak); ts3agent mem_mark",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. Correctness only (SelfTest leaks 8 MB on purpose). Checked by the logRequire / logForbid of tools/harness/queues/mem-diag-verify.json; the travel round trip is that queue's second job (save-matrix travel case).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "the [MemDiag] self-test runs on the memory worker 30 s after the first world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": { "tag": "build-before" },
+        "waitS": 3
+      },
+      {
+        "cmd": "build_mode",
+        "args": { "on": true },
+        "waitS": 20,
+        "note": "Build mode on the home lot (natural: the Build button)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": { "tag": "build-in" },
+        "waitS": 3
+      },
+      {
+        "cmd": "build_mode",
+        "args": { "on": false },
+        "waitS": 20,
+        "note": "back to Live mode"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": { "tag": "build-after" },
+        "waitS": 3
+      },
+      {
+        "cmd": "save_game",
+        "args": { "name": "MemDiag-Scratch" },
+        "waitS": 90,
+        "note": "a scratch save name: never the loaded Baseline save"
+      }
+    ],
+    "expect": "diag: mem selftest PASS; diag: mem lines for load, mark build-before / build-in / build-after, save-start and save-end; the save succeeds"
+  },
+  {
     "id": "route-queuefull-p6-loop",
     "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
     "fix": "native [RouteSnap] P6 widening + P6EarlyCopy (docs/94 §24.14): native_set routesnapplan + routesnapearly per arm (TakeKinds=9 in the ini so P6 installs; FallbackAsync as the ini says, not toggled)",
