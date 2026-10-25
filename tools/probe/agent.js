@@ -1057,7 +1057,7 @@ rpc.exports = {
     return r;
   },
 
-  // One exported ts3native DWORD by name (e.g. ts3native_footprintMode); value 0|1 writes it first. Null when missing.
+  // One exported ts3native DWORD by name (e.g. ts3native_footprintMode); a value (non-negative integer) writes it first. Null when missing.
   nativeExport(name, value, offset) {
     const m = Process.findModuleByName('ts3native.asi');
     const e = m === null ? null : m.findExportByName(name);
