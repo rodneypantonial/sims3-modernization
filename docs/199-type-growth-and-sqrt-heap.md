@@ -71,14 +71,15 @@ Tags: **[verified]** read in the disassembly or decompile for this note; **[infe
 - `node tools/memory-report.ts <ts3native.log>` prints a type-growth section (passes, pass ms, candidates, top classes with first -> last KB and holders) and a GC-size section (live / limit / heap, rates, growth by the rule, forced count, GC ms per cycle).
 - Selftest `TestMemExp`: fake bottom index with a free block and a continuation entry, small / large / uncollectable / pointer-free blocks, three classes with runtime info plus a fake vtable that the check must reject; checks marked bytes, census, Cork rank, holders (interior and pointer-free words not counted), the square-root formula and clamps, `MxGrowBlocks`, the detour's four paths, and two whole event-3 passes.
 
-## 6. Queue `tools/harness/queues/mem-exp.json` (not run, ~2 h 40 min incl. the derived 10 min smoke)
+## 6. Queue `tools/harness/queues/mem-exp.json` (not run, ~55 min: 3 x 15 min play + 3 loads, no smoke)
+
+Memory work runs as stress cycles, not natural soaks (Rodney 2026-10-26). Every job runs repro `live-cc-cycle` (docs/200: 3 cycles of 400 synthetic objects placed over the town and up to 150 Sims dressed, then removed and undressed; 100 inventory objects added and removed; `mem_gc` before / after each `live-full` / `live-empty` / `inv-full` / `inv-empty` mark) with `ccSet game-copy/cc-synth/cc-2k`. Timing minutes 30 <= 60, so `queue.ts` derives no measurement smoke. Before a real run: `node tools/harness/queue.ts --restore-content` if the dry run reports a leftover content stash, and make cc-2k with `tools/cc-gen.ts` if missing.
 
 | Job | Setup | Reads |
 |---|---|---|
-| `bp-typegrowth` | BP 20 min, `TypeGrowth=1`, `--ab typegrowth` 2-min slices | pass ms, objects / classes, top classes and holders; on vs off slices: sim-thread share and hitches |
-| `bp-sqrtheap-observe` | BP 20 min, `SqrtHeapLimit=2` | baseline L / g / s / limit, forced count, gcMs, heap, hitches |
-| `bp-sqrtheap-on` | BP 20 min, `SqrtHeapLimit=1`, same save and seed | vs observe: `hitch-ab.ts` p99 / p99.9 / max and counts >= 100/300/500 ms, forced collections, gcMs per cycle, heap MB, largest free |
-| `bp-sqrtheap-observe-cc2k`, `bp-sqrtheap-on-cc2k` | the pair with `ccSet game-copy/cc-synth/cc-2k` | same, the Error 12 case |
+| `bp-cc-typegrowth` | live-cc-cycle 15 min, `TypeGrowth=1` on every GC, no `--ab` slicing (2-min slices would leave cycle marks without a pass), `noiseCheck` false | pass cost from `census=` / `graph=` ms and `tyLastUs` / `tyMaxUs`; classes that grow cycle over cycle at the same mark and survive removal (`-empty` marks), and their holders |
+| `bp-cc-sqrtheap-observe` | live-cc-cycle 15 min, `SqrtHeapLimit=2` | baseline L / g / s / limit, forced count, gcMs, heap, hitches |
+| `bp-cc-sqrtheap-on` | live-cc-cycle 15 min, `SqrtHeapLimit=1`, same save, seed and repro | vs observe: `hitch-ab.ts` GC pauses (p99 / p99.9 / max, counts >= 100/300/500 ms), forced collections, gcMs per cycle, heap MB and largest free per cycle mark |
 
 The act vs observe pair runs as two loads: a grown heap never shrinks, so an in-load A/B would leave the off slices on the bigger heap.
 
