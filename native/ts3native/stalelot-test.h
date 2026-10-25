@@ -12,7 +12,7 @@ static void TestStaleLotUnit() {
                   offsetof(Ts3nCounters, stlWhy) == 0x4F68 && offsetof(Ts3nCounters, stlWorld) == 0x4F80 &&
                   offsetof(Ts3nCounters, stlWrites) == 0x4FB0 && offsetof(Ts3nCounters, stlReadHist) == 0x4FB8 &&
                   offsetof(Ts3nCounters, stlVer) == 0x4FD8 && offsetof(Ts3nCounters, stlActOff) == 0x4FF4 &&
-                  offsetof(Ts3nCounters, stlSpare) == 0x4FF8 && sizeof(Ts3nCounters) == 5119 * 4,
+                  offsetof(Ts3nCounters, stlSpare) == 0x4FF8 && sizeof(Ts3nCounters) == 5183 * 4,
                   "counters v125 layout after reserved v123 / v124 (docs/registry.md)");
     const LONG on0 = g_stlOn;
     g_stlOn = 1;
