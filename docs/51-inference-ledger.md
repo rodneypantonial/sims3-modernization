@@ -4585,3 +4585,13 @@ Same columns as §3. Sources: `p5.cpp` (`P5EarlyCopy`, `P5EarlyRecheck`, `P5Earl
 | I-94-544 | 94 §24.14.3 | A worker-made cut races the sim's `PcBorrow`, which writes `g_pcCutW` / `g_pcCutQpc` / `g_pcBorrowed` without `+0x918` while a job is busy | read of `PcCutFn` / `PcBorrow` callers | - | - | - | verified (source) |
 | I-94-545 | 94 §24.14.3 | A rebase cut cannot fit the live-plan budget on BP: cut ~9.1 ms (+ drain, + a non-own-only copy) vs g 4.24 ms | `PcCutFn` split (§22.30.4 3a) | - | cut after few lot writes stays >= g | split shows a cut < ~2 ms after lot-only writes | inferred |
 | I-94-546 | 94 §24.14.4 | P6EarlyCopy shortens each early-copied job's `A_RUNNING` span by its copy and acquire waits (~5-9 ms BP, ~4-5 ms IP per taken job) and leaves the take rate unchanged | `p6fix-verify.json` job 3 (ABBA, `wait-ab.ts` keys 0x760BFF / 0x62EF7A / 0x631F40, `p6jStartUs`) | `route-queuefull-p6-loop` | on arms lower A_RUNNING-keyed waits, `p6Taken_0 / p6Plans_0` as off-run P6 | on arms not lower | inferred |
+
+## 342. Additions 2026-10-25 (docs/189 §9, phase 1 HoldKeyed built)
+
+Same columns as §3. Sources: `p5b.cpp` (`P5bAllowed`, `P5bLock`, `P5bBegin`, `P5bRetake`), `routegate.cpp` (`LockReleaseHook`, `RgEnter`), `ts3native.cpp` (`LockAcquireAsync`), docs/189 §8.2 (Q1).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-7 | 189 §9 | "The worker holds `+0x918`" needs no new job state: it is A_RUNNING with `g_p5bWin` 0, and every retake / reopen already publishes it | read of P5bOpen / P5bRetake / P5bAsk | - | - | - | verified source |
+| I-189-8 | 189 §9 | Gate sites 0, 3, 4, 6-9 admitted in a P5c window cannot make a taken answer stale unnoticed: their routing-input writes are recorded (W4 / W5 / SL_APPLYLOT) or scratch the clone does not read | Q1 table + `TestP5cIn` phase 3 skew check; G1 v2 with HoldKeyed on | `route-queuefull-hold-loop` | G1 v2 tier 3 = 0, `hgTrip` 0, no crash | refuted by a tier-3 compare or a crash in an admitted gate | inferred (offline pass) |
+| I-189-9 | 189 §9 | `p5bHeldOut` counts pump tries (~1 per ms held out), not distinct waits | read of `LockAcquireAsync` / `P5bLock` | - | phase 0 per-wait counters well below `p5bHeldOut` | - | verified source |

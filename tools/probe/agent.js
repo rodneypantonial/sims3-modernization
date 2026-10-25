@@ -1539,6 +1539,9 @@ rpc.exports = {
       // before the acquire, 1 plan-entry recheck, 2 unused; p6eSkip_<i>: 0 not own-only, 1 stale / storm, 2 no cut / provider)
       if (c.readS32() >= 122) f.push('p6Early', 'p6eCopies', 'p6eRefused', 'p6eUsed', ...n('p6eRel', 3), ...n('p6eSkip', 3), 'p6eUs',
           'p6eCopyUs', ...n('p6eSpare', 4));
+      if (c.readS32() >= 123) f.push(...n('v123r', 176)); // native-v123 (docs/189 phase 0): placeholder until that branch merges
+      // v124 (docs/189 phase 1, p5b.cpp): [RouteGate] HoldKeyed, re-keyed gate waits admitted in P5c windows (hgAdmit_<site>)
+      if (c.readS32() >= 124) f.push('hgOn', 'hgReady', ...n('hgAdmit', 16), 'hgJobs', 'hgStaleAfter', 'hgTrip', ...n('hgSpare', 27));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

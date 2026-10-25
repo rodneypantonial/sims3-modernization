@@ -61,7 +61,41 @@ static void P5bEscalate(void* lock, LONG ms) {
         "(P5b and P5c) off for this session; this retake keeps waiting", ms, lock, P5bOwner(lock), g_async.owner);
 }
 
-enum { P5B_NO, P5B_STEER, P5B_G12, P5B_G0, P5B_FREE };  // P5B_FREE: P5c (p5c.cpp), any plain sim acquire
+enum { P5B_NO, P5B_STEER, P5B_G12, P5B_G0, P5B_FREE, P5B_HOLD };  // P5B_FREE: P5c (p5c.cpp), any plain sim acquire; P5B_HOLD below
+
+// --- docs/189 phase 1, [RouteGate] HoldKeyed (counters v124): in a P5c window the sim's gate waits of the re-keyed sites take
+// the lent lock, so they wait only while the worker holds +0x918 (A_RUNNING outside a window: IC prefix and tail, door asks,
+// the final retake, a refused job's game plan), not for the whole job. Re-keyed = the docs/189 §8.2 (Q1) safe set: site 0
+// (a miss inserts through LotTable_Insert, recorded W5), 3 lazy lot build and 4 lot rebuild (W4, SL_APPLYLOT), 6-9 Q resets /
+// stamp / node clear (search scratch; the clone's are redirected, docs/94 §12). They run under the real +0x918 (no data race
+// with the worker's live code), the clone run reads its own P copy, pools and portal references (docs/94 §16.6, H20b), a
+// recorded write in the window makes P5cStale refuse the answer, and a refused job's game plan is a fresh Route_PlanLocked
+// after them (docs/94 §22.11.6 R3). Kept on A_RUNNING: 1, 2, 10, 11, 15 (an unrecorded lazy room-record fill under 0x63D2F0:
+// Q1 conditional), 5 (writers unknown), 12 (read families admitted by ReleaseGates; F-A is the C-A key P5c admits; F-D / F-E /
+// F-F share keys 0x62F782 / 0x62FB74 and are not told apart here; F-G is the docs/155 race), 13-14 (unrecorded rebuilds).
+static const LONG kHgSites = 1 << 0 | 1 << 3 | 1 << 4 | 1 << 6 | 1 << 7 | 1 << 8 | 1 << 9;
+static volatile LONG g_hgJob;      // worker: this job's windows admit re-keyed gates (hgOn latched at the lend: per-job switch)
+static volatile LONG g_hgAdmits;   // admitted gate entries so far (all sites)
+static __declspec(thread) LONG t_hgA0, t_hgW0;  // worker: g_hgAdmits and g_spWrites when this job's window first opened
+static volatile LONG g_hgLog;
+static inline bool HgKeyed() { return g_hgJob && t_waitKey && t_p5bSite && (kHgSites >> (t_p5bSite - 1) & 1); }
+static void HgAdmitted() {  // the sim, outer acquire of the lent lock in a window
+    InterlockedIncrement(&ts3native_counters.hgAdmit[t_p5bSite - 1]);
+    InterlockedIncrement(&g_hgAdmits);
+    t_hgHeld = true;
+    InterlockedIncrement(&g_hgOpen);
+}
+// worker, every retake with every level back: an admitted gate frame still counted open means a re-keyed waiter ran (or still
+// runs) while the worker holds +0x918. A hand-over (P5cHandBegin, P5c off first) releases without the hook: not a trip
+static void HgRetakeCheck() {
+    Ts3nCounters& k = ts3native_counters;
+    if (!g_hgOpen || k.p5cOff) return;
+    InterlockedIncrement(&k.hgTrip);
+    k.hgReady = 0;
+    if (InterlockedIncrement(&g_hgLog) <= 4)
+        Log("FAIL hold keyed: the worker retook +0x918 with %ld admitted gate frame(s) open (sim %lu): HoldKeyed off for this "
+            "session", g_hgOpen, g_async.owner);
+}
 static const DWORD kP5bPfoRet = 0x0062F782, kP5bSlotRet = 0x0076F15D;  // F-B: PortalsForObject's key, its caller 0x76F0A0
 
 // a gate's +0x918 wait on the sim: a read-only leaf (P5B_G12, P5B_G0 = a hit still to check) or not (P5B_NO)
@@ -90,7 +124,8 @@ static int P5bAllowed(const void* lock) {
     if (t_steerRet && !t_waitKey) return P5B_STEER;
     // P5c: every acquire outside a gate wait (t_waitKey stays set through a gate-0 miss given back; the C-A rebuild wait,
     // steerro.cpp, keys itself 0x80E5B0 and is a writer)
-    return g_p5cJob && (!t_waitKey || t_waitKey == 0x0080E5B0) ? P5B_FREE : P5bGate();
+    if (g_p5cJob && (!t_waitKey || t_waitKey == 0x0080E5B0)) return P5B_FREE;
+    return g_p5cJob && HgKeyed() ? P5B_HOLD : P5bGate();
 }
 
 // LockAcquireAsync's every call of the game's Lock_Acquire (tries, non-owner waits, the deadline's last try)
@@ -102,7 +137,8 @@ static LONG P5bLock(void* lock, void* edx, const DWORD* d) {
         const LONG r = g_lockOrig(lock, edx, d);
         if (r <= 0 || !outer || !g_p5bWin) return r;
         if (adm != P5B_G0 || P5bGate0Hit()) {
-            InterlockedIncrement(adm == P5B_STEER ? &k.p5bSimAcq : adm == P5B_FREE ? &k.p5cAcq : &k.p5bGateAcq[adm - P5B_G12]);
+            if (adm == P5B_HOLD) HgAdmitted();
+            else InterlockedIncrement(adm == P5B_STEER ? &k.p5bSimAcq : adm == P5B_FREE ? &k.p5cAcq : &k.p5bGateAcq[adm - P5B_G12]);
             return r;
         }
         g_rgRelOrig(lock, NULL);  // a miss would insert: the lock back to the window, this entry waits as before
@@ -188,6 +224,14 @@ static void P5bRetake(int next) {
     }
     for (LONG i = 1; i < g_p5bN; i++) g_lockOrig(lock, NULL, &kInf);  // recursive: ours already
     k.rgOwnerTid = (LONG)GetCurrentThreadId();
+    HgRetakeCheck();
+    if (next == P5B_DONE && g_hgJob) {  // the job's last window: did a gate get in, and a recorded write with it
+        if (g_hgAdmits != t_hgA0) {
+            InterlockedIncrement(&k.hgJobs);
+            if (g_spWrites != t_hgW0) InterlockedIncrement(&k.hgStaleAfter);
+        }
+        InterlockedExchange(&g_hgJob, 0);
+    }
     InterlockedExchange(&g_p5bWin, 0);
     const LONG us = UsSince(t0);
     InterlockedExchangeAdd(&k.p5bRetakeUs, us);
@@ -199,11 +243,17 @@ static void P5bRetake(int next) {
 static void P5bBegin(void* lock, bool verify) {
     t_p5b = P5B_CLOSED;
     if (!g_p5bOn) return;
+    InterlockedExchange(&g_hgJob, 0);
     if (verify) { InterlockedIncrement(&ts3native_counters.p5bRefused[0]); return; }
+    const Ts3nCounters& k = ts3native_counters;
+    t_hgA0 = g_hgAdmits, t_hgW0 = g_spWrites;
+    InterlockedExchange(&g_hgJob, g_p5cJob && k.hgReady && k.hgOn ? 1 : 0);  // before the window is published
     P5bOpen(lock);
+    if (t_p5b != P5B_OPEN) InterlockedExchange(&g_hgJob, 0);
 }
 static void P5bEnd() {
     P5bRetake(P5B_DONE);
+    InterlockedExchange(&g_hgJob, 0);  // a window never opened or already closed (ask / abort): the latch ends with the job
     t_p5b = P5B_CLOSED;
 }
 // p4.cpp P4DoorEnter, a Mode=2 door ask: the hold back before it, lent out again after it
@@ -224,6 +274,7 @@ static void P5bAbort() {
     } else if (t_p5b == P5B_ASK) {
         t_p5b = P5B_DONE;
     }
+    InterlockedExchange(&g_hgJob, 0);
 }
 
 // [RouteSnap] ReleaseLock=1 (from ApplyP5)
@@ -248,4 +299,12 @@ static void ApplyP5b(const wchar_t* ini) {
     Log("OK   route snapshot P5b (ReleaseLock=1): +0x918 lent to the sim's steering%s while a P5 clone run runs; taken back "
         "before the answer, each door ask and any tripwire", k.p5bGates ? " and its read-only gate leaves (ReleaseGates=1)" : "");
     ApplyP5c(ini);
+    // docs/189 phase 1: HoldKeyed needs P5c (FreeLock=1): the window it admits into is P5c's; runtime switch holdkeyed
+    if (k.p5cReady) {
+        k.hgOn = GetPrivateProfileIntW(L"RouteGate", L"HoldKeyed", 0, ini) ? 1 : 0;
+        k.hgReady = 1;
+        Log("route snapshot hold keyed (HoldKeyed=%ld, runtime switch holdkeyed): in a P5c window the gate waits of sites 0, 3, 4 "
+            "and 6-9 take the lent lock (they wait for the worker's hold, not the job); sites 1, 2, 5, 10-15 wait as before",
+            k.hgOn);
+    }
 }

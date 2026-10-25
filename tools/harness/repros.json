@@ -23530,5 +23530,142 @@
       },
       "maxMinutes": 10
     }
+  },
+  {
+    "id": "route-queuefull-hold-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "native [RouteGate] HoldKeyed (docs/189 phase 1): native_set holdkeyed per arm on top of the P6 pair (routesnapplan + routesnapearly on in both arms; FreeLock=1 in the ini so the switch can act)",
+    "save": "Baseline-BP-Spring",
+    "note": "docs/189 phase 1 A/B: the P6 loop with the P6 pair fixed on; only holdkeyed changes per arm. UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-replan-loop with the arm switch moved from fallbackasync to the P6 pair: off arms = ReplanFromPosition answers only (as P5), own Route.Plan jobs plan with the game; on arms = own Route.Plan jobs take the clone answer and every own-only copy runs before the job takes +0x918. Timing: VerifyEvery=0, [MovedWaits] on; read wait-ab.ts (sim +0x918 by arm, keys 0x760BFF / 0x62EF7A / 0x631F40 / job waits) and hitch-ab.ts.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arms: p6Taken_0 and p6eUsed rise, p6eRel_1 small, m2Off 0; sim +0x918 wait and the A_RUNNING-keyed waits lower than off arms (gross ~6-21 ms/s by docs/94 §24.11.3, less after moved waits)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": 1,
+            "routesnapearly": 1,
+            "holdkeyed": "$on"
+          },
+          "waitS": 1,
+          "note": "arm: P6 pair on in both arms, holdkeyed per arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    }
   }
 ]
