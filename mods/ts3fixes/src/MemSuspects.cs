@@ -58,8 +58,11 @@ namespace Ts3Fixes
         {
             if (!sSusSelfTestDone && DiagSend(5, 0)) { sSusSelfTestDone = true; MemSusSelfTest(); }
             if (sSusRetry.Count > 0) MemSusRetry();
-            if (!DiagSend(4, 0)) return false;
-            return DiagLine("memsus: " + MemSusLine());
+            // ts3native 0.36.76 queues wanted samples (oldest first): answer all of them now, so a mark's own line is not
+            // left to the next poll behind an older one (8 = native queue size; older ts3native answers one and stops)
+            bool sent = false;
+            for (int i = 0; i < 8 && DiagSend(4, 0); i++) sent |= DiagLine("memsus: " + MemSusLine());
+            return sent;
         }
 
         static string MemSusLine()
