@@ -83,7 +83,7 @@ import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
-import { watchGame } from './game-alive.ts';
+import { clockStep, watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 
 const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-env-guard': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' }, 'loop-rule': { type: 'string' }, story: { type: 'string' } } });
@@ -235,18 +235,21 @@ if (rng.seed !== null) {
 rng.simMinutes.start = (await ag('time')).result?.minutes_total ?? null;
 // fail fast (docs/TESTING.md): game time must move unless the game says it is paused; 2026-10-17 bp-p0-sync froze after its
 // save step twice and still "passed" with 39-47 stuck Sims. 2 checks 30 s apart without movement = FAIL.
+// Build/Buy/CAS/Edit Town pause the clock by design (game-alive.ts clockStep): there the agent answering is the progress check
+let pauseDeclared = false; // a repro step with "pausesClock": true|false sets it (reproStep)
 const clockGuard = (async () => {
-  let last = rng.simMinutes.start, misses = 0;
+  const st = { last: rng.simMinutes.start as number | null, misses: 0 } as Parameters<typeof clockStep>[0];
   for (const end = Date.now() + secs * 1000; !stopped && Date.now() < end;) {
     await sleep(30000);
     if (env && !values['no-env-guard']) {  // keep skew sources out during the run (idempotent; only acts on winter, extreme cold or a full moon)
       const g = (await ag('test_env', { min_days_to_full: 1 }).catch(() => null))?.result;
       if (g?.changed?.length) console.log(`${stamp()} test_env guard: ${g.changed.join(', ')} (season ${g.season}, moon ${g.moon_phase})`);
     }
-    const t = (await ag('time').catch(() => null))?.result;
-    if (!t || t.speed === 'Paused' || t.minutes_total !== last) { misses = 0; last = t?.minutes_total ?? last; continue; }
-    if (++misses < 2) continue;
-    console.log(`${stamp()} FAIL: sim clock stuck at day ${t.day_number} ${t.clock} for ~60 s (speed ${t.speed}; fail-fast guard)`);
+    const t = (await ag('time').catch(() => null))?.result ?? null;
+    const sub = t && /^Pause/i.test(t.speed) ? (await ag('game_state').catch(() => null))?.result?.sub_state : undefined;
+    const why = clockStep(st, t, { subState: sub, declared: pauseDeclared });
+    if (!why) continue;
+    console.log(`${stamp()} FAIL: ${why} (fail-fast guard)`);
     // pause bits, game dt, speed and window state at the trip (docs/85 §6: minimize pause = bit 2, device pause = bit 4)
     const cs = await ag('clock_state');
     console.log(`${stamp()} clock_state at the trip: ${JSON.stringify(cs.ok ? cs.result : cs.error)}`);
@@ -424,6 +427,7 @@ const reproFail = async (why: string) => {
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
 const reproStep = async (s: any) => {
   const call = () => s.cmd === 'native_set' ? nativeSet(s.args) : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : undefined);
+  if (s.pausesClock !== undefined) pauseDeclared = !!s.pausesClock; // the step pauses the clock on purpose until a later step says false
   let r = await call();
   if (s.cmd === 'set_speed') r = await untilUnlocked(call, r, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`),
     dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) });

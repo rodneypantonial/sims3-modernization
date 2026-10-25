@@ -69,6 +69,26 @@ export function stallStep(st: { last: string | null; misses: number }, s: GameSa
   return st.misses >= 2 ? why : '';
 }
 
+// sim clock guard step (pure, covered by --self-check), one call per check (30 s apart): '' or why, once 2 checks in a row miss.
+// The clock must move. A pause counts as a miss too (a modal dialog holds the clock), except where the game pauses by design:
+// Build/Buy/CAS/Edit Town lock the speed at Pause (GateHandlers.cs), or a repro step said "pausesClock": true. There the
+// agent answering `time` is the progress check, so an agent that stops answering while excused still fails.
+// The agent's enum name is "Pause" (GameSpeed.ToString); "Paused" was compared before 2026-10-26, so no pause was ever excused.
+export const PAUSE_BY_DESIGN = /Build|Buy|CAS|EditTown/i;
+export type ClockSample = { minutes_total: number; speed: string; day_number?: number; clock?: string } | null;
+export function clockStep(st: { last: number | null; misses: number; excused?: string }, t: ClockSample, o: { subState?: string; declared?: boolean } = {}): string {
+  if (!t) { // no reply: a busy frame or a save; the heartbeat guard (watchGame) judges a dead agent, except during an excused pause
+    st.misses = st.excused ? st.misses + 1 : 0;
+    return st.misses >= 2 ? `agent not answering while paused by design (${st.excused})` : '';
+  }
+  const paused = /^Pause/i.test(t.speed);
+  st.excused = paused && (o.declared || PAUSE_BY_DESIGN.test(o.subState ?? '')) ? (o.declared ? 'repro step pausesClock' : o.subState) : undefined;
+  const moved = t.minutes_total !== st.last;
+  st.last = t.minutes_total;
+  st.misses = moved || st.excused ? 0 : st.misses + 1;
+  return st.misses < 2 ? '' : `sim clock stuck at day ${t.day_number ?? '?'} ${t.clock ?? t.minutes_total} for ~60 s (speed ${t.speed}${paused ? `, sub_state ${o.subState ?? '?'}` : ''})`;
+}
+
 export async function sampleGame(port = 47891, extra?: () => unknown): Promise<GameSample> {
   const running = gameRunning();
   const j = async (p: string, ms: number) => (await fetch(`http://127.0.0.1:${port}/${p}`, { signal: AbortSignal.timeout(ms) })).json();
@@ -202,6 +222,18 @@ if (process.argv[1]?.endsWith('game-alive.ts') && process.argv.includes('--self-
   const lo = { last: null as string | null, misses: 0 };
   assert.equal(stallStep(lo, smp('a'), true), ''); assert.equal(stallStep(lo, smp('a'), true), ''); assert.equal(stallStep(lo, smp('a'), true), ''); // liveOnly ignores the mark
   assert.equal(stallStep(lo, smp('a', false), true), ''); assert.match(stallStep(lo, smp('a', false), true), /process gone/);
+  // sim clock guard: Build mode pause is fine while the agent answers (bp-memsus-catalogue 2026-10-26), live-mode pause is not
+  const ck = { last: null as number | null, misses: 0 } as Parameters<typeof clockStep>[0], tm = (m: number, speed = 'Normal') => ({ minutes_total: m, speed, day_number: 15, clock: '18:20' });
+  assert.equal(clockStep(ck, tm(100)), ''); assert.equal(clockStep(ck, tm(101)), ''); // moving
+  for (let i = 0; i < 5; i++) assert.equal(clockStep(ck, tm(101, 'Pause'), { subState: 'BuildModeState' }), '', 'build mode pause excused');
+  assert.equal(clockStep(ck, null), ''); assert.match(clockStep(ck, null), /agent not answering while paused by design \(BuildModeState\)/);
+  assert.equal(clockStep(ck, tm(101, 'Pause'), { subState: 'CASFullModeState' }), ''); assert.equal(ck.misses, 0);
+  assert.equal(clockStep(ck, tm(101, 'Pause'), { subState: 'LiveModeState', declared: true }), '', 'declared by a repro step');
+  assert.equal(clockStep(ck, tm(101, 'Pause'), { subState: 'LiveModeState' }), '');
+  assert.match(clockStep(ck, tm(101, 'Pause'), { subState: 'LiveModeState' }), /stuck at day 15 18:20 .*speed Pause, sub_state LiveModeState/, 'live pause still fails');
+  const ck2 = { last: null as number | null, misses: 0 };
+  clockStep(ck2, tm(5)); assert.equal(clockStep(ck2, null), ''); assert.equal(clockStep(ck2, null), '', 'no reply outside a pause: heartbeat guard decides');
+  assert.equal(clockStep(ck2, tm(5)), ''); assert.match(clockStep(ck2, tm(5)), /speed Normal\)$/, 'real stall at speed');
   assert.equal(deadReason({ running: true, now: 70000, lastBeatAt: 20000 }), '');
   assert.equal(deadReason({ running: false, now: 1, lastBeatAt: 1 }), 'TS3W.exe process gone');
   assert.match(deadReason({ running: true, now: 90000, lastBeatAt: 20000 }), /not answering for 70 s \(heartbeat frozen\)/);
