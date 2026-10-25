@@ -90,7 +90,7 @@ static int g_rpNCls = kRpNClsGame;
 static HANDLE g_rpHeap;
 static volatile LONG g_rpBytes;
 static LONG g_rpCapBytes = 64 << 20;
-// [RouteSnap] EpochHeap (0.36.70, docs/66 §7 A3): the blocks of each clone build come from that build's own heap (on the
+// [RouteSnap] EpochHeap (0.36.73, docs/66 §7 A3): the blocks of each clone build come from that build's own heap (on the
 // building thread only: t_rpGen); the heap is destroyed when its last block is freed (the grave's last slice, a failed
 // build at once), so a rebuild's 2x peak and its segments go back to the free address space. Every other block stays on
 // g_rpHeap. One reference per block plus the build's own until the build ends. Header: a[-1] raw, a[-2] size, a[-3] generation.
@@ -3803,7 +3803,7 @@ static bool ApplyReplay(const wchar_t* ini) {
     }
     k.ulMode = g_rpRecsUnlocked;
     g_rpInsCheck = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"InsCheck", 1, ini), 0, 2);
-    // docs/66 §7.1 slimming (0.36.70, both off by default): A1 pool regions grown on demand, A3 one build per load + one heap per build
+    // docs/66 §7.1 slimming (0.36.73, both off by default): A1 pool regions grown on demand, A3 one build per load + one heap per build
     const LONG chunk = GetPrivateProfileIntW(L"RouteSnap", L"PoolChunkMB", 0, ini);
     g_plChunkMB = chunk ? (DWORD)Clamp(chunk, 16, 48) : 0;
     g_rpEpochHeap = GetPrivateProfileIntW(L"RouteSnap", L"EpochHeap", 0, ini) != 0;

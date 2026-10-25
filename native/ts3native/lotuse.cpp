@@ -1,4 +1,4 @@
-// [RouteSnap] LotUseReadout (0.36.70, docs/66 §7.1 A4 readout, counters v133; default off). Readout only, no per-lot clone:
+// [RouteSnap] LotUseReadout (0.36.73, docs/66 §7.1 A4 readout, counters v133; default off). Readout only, no per-lot clone:
 // which clone lots the route jobs read and what each lot costs, to decide between "never copy untouched lots" and the full
 // per-lot on-demand clone (A4). Included by ts3native.cpp after stalelot.cpp.
 //   - jobs: the clone run's read set from StaleLot's LotTable_Find detour (stalelot.cpp, installed here when StaleLot is off;

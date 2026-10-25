@@ -3,6 +3,7 @@
 // docs/186 §8 adds DrawGuards=1 (four draw-site checks, below CfOnFault) and OurEvents=1 (crashev.h ring, dumped by CeDump).
 // docs/186 §9 adds EffectLog=1 (Swarm render list ring), §10 ObjResLog=1 (SceneModel model handle ring); each only adds.
 // docs/67 §16 adds DbIndexLog=1 (DBPF database index release ring + Contains check, Crash N).
+// docs/67 §17 adds SceneTreeGuard=1 (scene node check at 0xC5FA60, Crash O) and dumps illegal instructions (wild calls) too.
 //
 // Guarded sites (probe-only detours: they read, count and log, then run the game's code unchanged):
 //   0x5EE1E0 hash-map erase by iterator (thiscall, ret 0xC; [esp+8] = the node, its +0x10 object is released through vtable
@@ -130,26 +131,75 @@ static void* __fastcall XgHook(u8* self, void* edx, void* out) {
     return g_xgOrig(self, edx, out);
 }
 
+// docs/67 §17 (Crash O): SceneNode_FindRecursive 0xC5FA60, cdecl(node, idLo, idHi, counter*) -> the node with that id or 0;
+// callers 0xC60D71 (WorldManager_FindLotById over WM+0x9C) and 0xC5FAC8 (itself, on a type-2 node's children) [verified E8 scan].
+// 2026-10-25 hold2 crash: the sim thread faulted at 0xC5FA93 on a child node whose vtable word was 0xB07B3B93 (design-U footprint
+// apply -> 0x82CBF0 -> 0x82C120 -> FindLotByIdTyped 0xC62D40). Check only, before the game reads: vtable outside TS3W.exe .rdata
+// or unreadable. The caller's esi is the parent node (recursive call) or the world manager (root call). 7-byte prologue, no
+// branch into it [verified E8/E9/Jcc scan]. Apex Radiance's ObjectLookupIndex reads this function: a patched prologue = SKIP.
+static const DWORD kStAt = 0x00C5FA60;
+static const u8 kStPro[] = {0x53, 0x55, 0x56, 0x8B, 0x74, 0x24, 0x10};  // push ebx; push ebp; push esi; mov esi,[esp+10h]
+static void* g_stOrig;
+static volatile LONG g_stBad, g_stLogs;
+// sp = the entry esp: [0] return, [1] node, [2] id low, [3] id high
+static void __stdcall StCheck(const DWORD* sp, DWORD parent) {
+    const DWORD node = sp[1];
+    if (!node) return;  // the game returns 0 for it
+    DWORD vt = 0;
+    bool readable = true;
+    __try { vt = *(const DWORD*)(uintptr_t)node; } __except (EXCEPTION_EXECUTE_HANDLER) { readable = false; }
+    if (readable && CfVtOk(vt)) return;
+    InterlockedIncrement(&g_stBad);
+    if (InterlockedIncrement(&g_stLogs) > 16) return;
+    DWORD pvt = 0;
+    __try { pvt = parent ? *(const DWORD*)(uintptr_t)parent : 0; } __except (EXCEPTION_EXECUTE_HANDLER) { pvt = 0xFFFFFFFF; }
+    char d1[200], d2[220], d3[220];
+    CfDescribe(node, d1, sizeof(d1));
+    CeDescribe(node, d2, sizeof(d2));
+    if (!P5cRelFind(node, d3, sizeof(d3))) strcpy_s(d3, "no");
+    Log("crash forensics: SCENE NODE BAD at 0xC5FA60: node 0x%08lX %s vt %08lX, parent 0x%08lX vt %08lX, id %08lX%08lX, thread %lu, "
+        "caller 0x%08lX; P5 heap ring: %s; ours: %s; P5c: %s", node, readable ? "" : "UNREADABLE", vt, parent, pvt, sp[3], sp[2],
+        GetCurrentThreadId(), sp[0], d1, d2, d3);
+}
+static __declspec(naked) void StThunk() {
+    __asm {
+        mov eax, esp  // eax / ecx / edx are free at this cdecl entry (the body reads only its stack arguments)
+        push esi
+        push eax
+        call StCheck
+        jmp dword ptr [g_stOrig]
+    }
+}
+
 // the dump: one line of P5 state, the fault and register addresses against the ring, then the ring tail
 static void CfOnFault(const EXCEPTION_POINTERS* x) {
-    // TS3W.exe .text only: every run has 3 handled first-chance AVs at start-up in other modules (queue logs 2026-10-24)
+    // TS3W.exe .text only: every run has 3 handled first-chance AVs at start-up in other modules (queue logs 2026-10-24);
+    // an illegal instruction anywhere = a wild call into data (Crash M / O: eip in the heap), dumped with the fault at eip
     const DWORD eip = x->ContextRecord->Eip;
-    if (!g_cfOn || eip < 0x00401000 || eip >= 0x00F95000 || InterlockedIncrement(&g_cfDumpN) > 4) return;
+    const bool wild = x->ExceptionRecord->ExceptionCode == EXCEPTION_ILLEGAL_INSTRUCTION;
+    if (!g_cfOn || (!wild && (eip < 0x00401000 || eip >= 0x00F95000)) || InterlockedIncrement(&g_cfDumpN) > 4) return;
     Ts3nCounters& k = ts3native_counters;
     InterlockedIncrement(&k.cfDumps);
     const EXCEPTION_RECORD* r = x->ExceptionRecord;
     const CONTEXT* c = x->ContextRecord;
-    const DWORD at = r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0;
+    const DWORD at = wild ? eip : r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0;
     char d[200];
     CfDescribe(at, d, sizeof(d));
-    Log("crash forensics: DUMP access violation (%s 0x%08lX) at eip 0x%08lX thread %lu; P5 state: route job %s, g_rpPhase 0x%lX, "
+    Log("crash forensics: DUMP %s (%s 0x%08lX) at eip 0x%08lX thread %lu; P5 state: route job %s, g_rpPhase 0x%lX, "
         "g_rpUse holder %lu, RecsUnlocked %ld, held lot %08lX%08lX, replay head %lu tail %lu, P4 job armed %ld kind %d mode %d; "
         "heap check %s, bad frees %ld, guard hits %ld/%ld",
-        r->NumberParameters > 0 && r->ExceptionInformation[0] ? "write" : "read", at, c->Eip, GetCurrentThreadId(),
+        wild ? "illegal instruction" : "access violation", wild ? "exec" : r->NumberParameters > 0 && r->ExceptionInformation[0] ? "write" : "read", at, c->Eip, GetCurrentThreadId(),
         g_async.state == A_RUNNING ? "running" : "idle", g_rpPhase, g_cfUseTid, g_rpRecsUnlocked, (DWORD)(g_rpHoldKey >> 32),
         (DWORD)g_rpHoldKey, g_rpHead, g_rpTail, g_p4Job.armed, g_p4Job.kind, g_p4Job.mode, g_cfHeap ? "on" : "off", k.cfHeapBad,
         k.cfBad[0], k.cfBad[1]);
     Log("crash forensics: fault address 0x%08lX: %s", at, d);
+    if (wild) {  // the call site and the object whose vtable slot led here (Crash O main thread: call [edx+10h] at 0x50ED8C)
+        DWORD ret = 0, vt = 0;
+        __try { ret = *(const DWORD*)(uintptr_t)c->Esp; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        __try { vt = *(const DWORD*)(uintptr_t)c->Ecx; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        CfDescribe(c->Ecx, d, sizeof(d));
+        Log("crash forensics: wild call: [esp] 0x%08lX, ecx 0x%08lX vt %08lX (%s): %s", ret, c->Ecx, vt, CfVtOk(vt) ? ".rdata" : "NOT .rdata", d);
+    }
     const struct { const char* n; DWORD v; } regs[] = {{"eax", c->Eax}, {"ebx", c->Ebx}, {"ecx", c->Ecx}, {"edx", c->Edx},
                                                        {"esi", c->Esi}, {"edi", c->Edi}, {"ebp", c->Ebp}};
     CfEnt e;
@@ -174,6 +224,7 @@ static void CfOnFault(const EXCEPTION_POINTERS* x) {
     Log("crash forensics: draw guard hits model %ld resource %ld effect %ld binding %ld (installed bits 0x%lX); parent guard 0x958560 "
         "freed %ld refcount %ld destroyed %ld (%s)", k.cdBad[0], k.cdBad[1], k.cdBad[2], k.cdBad[3], k.cdReady, g_xgBad[0], g_xgBad[1],
         g_xgBad[2], g_xgOrig ? "on" : "off");
+    Log("crash forensics: scene node guard 0xC5FA60 bad %ld (%s)", g_stBad, g_stOrig ? "on" : "off");  // docs/67 §17
     CeDump(x);  // docs/186 §8: our-events ring (OurEvents=1)
     FxDump();   // docs/186 §9: Swarm render list ring (EffectLog=1)
     OrDump();   // docs/186 §10: model handle ring (ObjResLog=1)
@@ -1049,6 +1100,9 @@ static bool ApplyCrashForensics(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"CrashForensics", L"ObjResLog", 0, ini)) OrInstall();
     // docs/67 §16: DBPF database index release ring + Contains check (default off); adds to everything above
     if (GetPrivateProfileIntW(L"CrashForensics", L"DbIndexLog", 0, ini)) DiInstall();
+    // docs/67 §17: scene node check before SceneNode_FindRecursive reads (default off); adds to everything above
+    if (GetPrivateProfileIntW(L"CrashForensics", L"SceneTreeGuard", 0, ini))
+        g_stOrig = InstallDetour("crash forensics scene node search 0xC5FA60 (check only)", kStAt, kStPro, sizeof(kStPro), (void*)StThunk);
     Log("crash forensics: docs/186 §8: our-events ring %s (%lu events), draw guards model %s resource %s effect %s binding %s",
         g_ceOn ? "on" : "off", kCeRing, k.cdReady & 1 ? "on" : "off", k.cdReady & 2 ? "on" : "off", k.cdReady & 4 ? "on" : "off",
         k.cdReady & 8 ? "on" : "off");

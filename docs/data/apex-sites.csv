@@ -310,7 +310,7 @@ address,apex_name,apex_source,class,verdict
 0xC38530,WallUv,framework/game_addresses.cpp,,
 0xC387B5,WallUvCall0,framework/game_addresses.cpp,,
 0xC387CC,WallUvCall1,framework/game_addresses.cpp,,
-0xC5FA60,ObjectTreeSearch,framework/game_addresses.cpp,,
+0xC5FA60,ObjectTreeSearch,framework/game_addresses.cpp,C2,ours [CrashForensics] SceneTreeGuard check-only entry detour (off) vs Apex ObjectLookupIndex call/read (on): Apex calls run through our check
 0xC60D30,ObjectTreeWalk,framework/game_addresses.cpp,C2,ours [Verify] (off) vs Apex ObjectLookupIndex (on)
 0xC61DC0,,features/memory_guard.cpp,,
 0xC62860,,features/memory_guard.cpp,,

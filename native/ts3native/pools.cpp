@@ -38,7 +38,7 @@ static u8* g_plEnd;                // end of the region the bump pointer is in (
 static u8* g_plCommit;             // committed up to here in that region
 static volatile LONG g_plLock;
 static const DWORD kPlRegionMB = 96;
-// [RouteSnap] PoolChunkMB (0.36.70, docs/66 §7 A1): 0 = one kPlRegionMB reserve at install (as before); 16-48 = the first
+// [RouteSnap] PoolChunkMB (0.36.73, docs/66 §7 A1): 0 = one kPlRegionMB reserve at install (as before); 16-48 = the first
 // region is that size and more regions of that size are reserved only when it fills, up to kPlRegionMB in all, so the
 // unused part of the 96 MB stays in the free address space. Regions after the first: [lo, hi) with lo set before g_plNReg
 // publishes it and hi only growing, so a push stub on any thread never sees a half-made range (the first region keeps

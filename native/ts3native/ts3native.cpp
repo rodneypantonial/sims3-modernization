@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.70"
+#define TS3NATIVE_VERSION "0.36.73"
 
 typedef unsigned char u8;
 
@@ -159,7 +159,8 @@ static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
         return EXCEPTION_CONTINUE_SEARCH;
     if (code == 0xE06D7363 && InterlockedIncrement(&g_xcptCpp) > 2) return EXCEPTION_CONTINUE_SEARCH;
     // [CrashForensics] dump before the 16-line cap; not for our own probes' guarded reads (caught in ts3native)
-    if (code == EXCEPTION_ACCESS_VIOLATION && !(e->ContextRecord->Eip >= g_selfLo && e->ContextRecord->Eip < g_selfHi)) CfOnFault(e);
+    // docs/67 §17: an illegal instruction too (a wild call into the heap, Crash M / O)
+    if ((code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_ILLEGAL_INSTRUCTION) && !(e->ContextRecord->Eip >= g_selfLo && e->ContextRecord->Eip < g_selfHi)) CfOnFault(e);
     if (InterlockedIncrement(&g_xcptN) > 16) return EXCEPTION_CONTINUE_SEARCH;
     const CONTEXT* c = e->ContextRecord;
     char refs[128];
@@ -170,7 +171,7 @@ static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
     // docs/67 §15: every register (the 2026-10-25 crash pair logged only eip / esp), for the crash's own exceptions too
     Log("  registers eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX esp %08lX eip %08lX efl %08lX", c->Eax,
         c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp, c->Eip, c->EFlags);
-    if (code == EXCEPTION_ACCESS_VIOLATION) P5cRelMatch(c);
+    if (code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_ILLEGAL_INSTRUCTION) P5cRelMatch(c);
     // TS3W.exe code (not the start-up AVs in other modules): the released ring once; an illegal instruction counts (wild call)
     if ((code == EXCEPTION_ACCESS_VIOLATION && c->Eip >= 0x00401000 && c->Eip < 0x00F95000) || code == EXCEPTION_ILLEGAL_INSTRUCTION)
         P5cRelDump();
@@ -2040,7 +2041,7 @@ struct Ts3nCounters {
     // v131 (0.36.67, docs/189 §16 ladder measurement, p6wait.cpp): [P6Waits] arm from the in-load loop, not the P6 switch
     LONG p6wArmSet;                    // +0x51BC, switch p6warm (native_set): 0 = arm = routesnapplan (as before), 1 = off, 2 = on
     LONG p6wArmSpare[3];               // +0x51C0, reserved with native-v131 (4 int32)
-    // v132 (0.36.70, docs/66 §7 clone slimming, pools.cpp + replay.cpp; all switches off by default)
+    // v132 (0.36.73, docs/66 §7 clone slimming, pools.cpp + replay.cpp; all switches off by default)
     LONG plChunkMB;                    // +0x51CC, [RouteSnap] PoolChunkMB (0 = one 96 MB pool region as before)
     LONG plChunks;                     // +0x51D0, pool regions reserved
     LONG plResKB;                      // +0x51D4, pool regions reserved in all (KB)
@@ -2053,7 +2054,7 @@ struct Ts3nCounters {
     LONG rpLoadWaitCuts;               // +0x51F0, EpochHeap: cuts that built no clone between world event 9 / 0x0A and 7
     LONG rpLoadWaitTimeouts;           // +0x51F4, load waits ended by the 60 s bound (event 7 not seen)
     LONG rpSlimSpare;                  // +0x51F8, reserved with native-v132 (12 int32)
-    // v133 (0.36.70, docs/66 §7.1 A4 readout, lotuse.cpp; [RouteSnap] LotUseReadout, default off)
+    // v133 (0.36.73, docs/66 §7.1 A4 readout, lotuse.cpp; [RouteSnap] LotUseReadout, default off)
     LONG luOn;                         // +0x51FC, 1 = LotUseReadout on
     LONG luWalks;                      // +0x5200, clone walks (one per [UserDiag] memory sample)
     LONG luRuns;                       // +0x5204, route jobs whose clone run's read set was noted

@@ -4680,7 +4680,7 @@ Same columns as §3. Sources: `night-1025-g1dump3-2026-10-25-bp-g1-m2dump3-0125-
 |---|---|---|---|---|---|---|---|
 | I-94-547 | 94 §24.19 | The recurring same-deficit audit drift (lot `0x6C11003475C24E60` 603 entries twice, `0xF590003344965800` 243 twice, repaired in between) is one footprint's entries going missing again in the clone, not a build defect | `AuditHoldRebase=1` diff of the first 4 mismatches: only-live entries and owners | `bp-g1-m2dump4` (`night-1025-g1dump4.json`) | only-live entries of one or few footprint ids per lot, same ids at each recurrence | entries spread over many footprints = a Q-level or cell defect | inferred (counts measured; 2 clone builds, both before the first mismatch) |
 
-## 350. Additions 2026-10-25 (docs/66 §7.1, P5/P6 clone slimming: `[RouteSnap] PoolChunkMB`, `EpochHeap`; ts3native 0.36.70, counters v132; selftest, no game run)
+## 350. Additions 2026-10-25 (docs/66 §7.1, P5/P6 clone slimming: `[RouteSnap] PoolChunkMB`, `EpochHeap`; ts3native 0.36.73, counters v132; selftest, no game run)
 
 Same columns as §3. Queue `tools/harness/queues/p6-slim-verify.json` (not run).
 
