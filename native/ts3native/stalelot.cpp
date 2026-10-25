@@ -16,6 +16,10 @@
 //     slActOff: acting runs as shadow for the rest of the session (log line). Verify jobs are never taken, so they are the
 //     evidence: run shadow + VerifyEvery=1 before acting.
 // Hook-less lot changes (ReplaySigMs window, docs/94 §22.26.4) raise no write under either rule: unchanged exposure.
+// 0.36.62 (docs/189 §9, counters v129): [RouteSnap] StaleLotFp. Runtime fplMode (--ab routesnapstalelotfp, read once per plan
+// with the arm): 1 = the per-lot verdict skips covered ring entries (snap.cpp SLW_COV: W6 polygon caches, FPCORE / PRIVATE /
+// FPREMOVE, grid removes that find no record), whose routing effects are their nested leaves' own entries. Both per-lot
+// verdicts are counted whenever the ring is on (fplMat); an fp-only verify mismatch turns fpl off for the session.
 
 static const DWORD STL_FIND = 0x00627E00;
 static const u8 kStlFindPro[] = {0x83, 0xEC, 0x08, 0x53, 0x56};  // sub esp,8; push ebx; push esi (no relative operand; no branch
@@ -42,9 +46,11 @@ static __declspec(naked) void StlFindStub() {
     __asm popfd __asm popad __asm jmp dword ptr [g_stlFindTramp]
 }
 
+static __declspec(thread) bool t_fpl;  // this plan judges with StaleLotFp (set with the arm)
 static int StlModeNow() {  // the arm for this plan: 0 off, 1 acting, 2 shadow (acting after the tripwire = shadow)
     const Ts3nCounters& k = ts3native_counters;
     const LONG m = k.stlMode;
+    t_fpl = k.fplMode == 1 && (k.fplReady & 1) && !k.fplOff;
     if (!(k.stlReady & 1) || (m != 1 && m != 2)) return 0;
     return m == 1 && k.stlActOff ? 2 : m;
 }
@@ -52,7 +58,7 @@ static void StlRunBegin(int slm) { t_stlN = 0, t_stlOver = false, t_stlRun = slm
 static void StlRunEnd() { t_stlRun = false; }
 
 // the per-lot verdict of window (w0, now]: true = stale; why = slWhy index, wk = the world-level kind (why 1)
-static bool StlStaleOf(LONG w0, LONG now, const u64* keys, int n, bool over, bool have, u64 active, int* why, int* wk) {
+static bool StlStaleOf(LONG w0, LONG now, const u64* keys, int n, bool over, bool have, u64 active, int* why, int* wk, bool fp = false) {
     *why = -1, *wk = 0;
     if (now == w0) return false;
     const DWORD cnt = (DWORD)(now - w0);
@@ -63,10 +69,12 @@ static bool StlStaleOf(LONG w0, LONG now, const u64* keys, int n, bool over, boo
         const StlEnt& e = g_stlRing[s & (kStlRing - 1)];
         const LONG s1 = e.seq;
         _ReadWriteBarrier();
-        const LONG kind = e.kind;
+        const LONG kf = e.kind;
         const u64 key = ((u64)e.hi << 32) | e.lo;
         _ReadWriteBarrier();
         if (s1 != s || e.seq != s) { *why = 2; return true; }
+        if (fp && (kf & SLW_COV)) continue;  // StaleLotFp: no routing input of its own (nested leaves have their entries)
+        const LONG kind = kf & 0xFF;
         if (kind != SLW_LOT) { *why = 1, *wk = kind > 0 && kind < SLW_N ? kind : SLW_NOKEY; return true; }
         if (key == active) hit = true;
         for (int j = 0; !hit && j < n; j++) hit = keys[j] == key;
@@ -80,19 +88,24 @@ static bool StlStaleOf(LONG w0, LONG now, const u64* keys, int n, bool over, boo
 static bool StlActDefer(int slm, LONG w0) {
     if (slm != 1 || !g_stlFindTramp) return false;
     int why, wk;
-    const bool st = StlStaleOf(w0, g_spWrites, NULL, 0, false, true, 0, &why, &wk);
+    const bool st = StlStaleOf(w0, g_spWrites, NULL, 0, false, true, 0, &why, &wk, t_fpl);
     return !st;  // with an empty read set only world-level / unknown / overflow writes are stale
 }
 // worker, P5Plan after the clone run (non-verify: at the P5c test; verify: when the game's plan has run). Counts both
 // verdicts; returns the per-lot verdict (true = stale)
-static bool StlJob(int slm, LONG w0, bool* globOut = NULL) {
+static bool StlJob(int slm, LONG w0, bool* globOut, bool* fpOnly) {
     Ts3nCounters& k = ts3native_counters;
     const LONG now = g_spWrites;
     if (globOut) *globOut = now != w0;
     u64 active = 0;
     __try { active = PcActiveLot(); } __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&k.stlFaults); if (globOut) *globOut = true; return true; }
-    int why, wk;
-    const bool lot = StlStaleOf(w0, now, t_stlKeys, t_stlN, t_stlOver, g_stlFindTramp != NULL, active, &why, &wk);
+    int why, wk, why2, wk2;
+    const bool lot0 = StlStaleOf(w0, now, t_stlKeys, t_stlN, t_stlOver, g_stlFindTramp != NULL, active, &why, &wk);
+    const bool lotF = StlStaleOf(w0, now, t_stlKeys, t_stlN, t_stlOver, g_stlFindTramp != NULL, active, &why2, &wk2, true);
+    if (k.fplReady & 1) InterlockedIncrement(&k.fplMat[!lot0 ? (lotF ? 3 : 0) : lotF ? 2 : 1]);
+    if (fpOnly) *fpOnly = lot0 && !lotF;
+    if (t_fpl) why = why2, wk = wk2;
+    const bool lot = t_fpl ? lotF : lot0;
     const bool glob = now != w0;
     const int arm = slm == 1 ? 1 : 0;
     InterlockedIncrement(&k.stlJobs);
@@ -106,8 +119,14 @@ static bool StlJob(int slm, LONG w0, bool* globOut = NULL) {
 // verify job: eq 0 = the clone answer equals the game's (M0 / M1), 1 = differs (M2 / M3), 2 = not comparable
 static void StlVerify(int slm, LONG w0, int eq) {
     Ts3nCounters& k = ts3native_counters;
-    bool glob;
-    const bool lot = StlJob(slm, w0, &glob);
+    bool glob, fpOnly;
+    const bool lot = StlJob(slm, w0, &glob, &fpOnly);
+    if (glob && fpOnly && (k.fplReady & 1)) {  // StaleLotFp evidence: only covered entries made the phase-2 verdict stale
+        InterlockedIncrement(&k.fplVer[eq]);
+        if (eq == 1 && !InterlockedExchange(&k.fplOff, 1))
+            Log("RouteSnap StaleLotFp: an fp-only verify job's clone answer differs from the game's: fp keys off for the session "
+                "(a covered entry changed routing input, docs/189 §9)");
+    }
     if (!glob || lot) return;  // not per-lot-only
     InterlockedIncrement(&k.stlVer[eq]);
     if (eq == 1 && !InterlockedExchange(&k.stlActOff, 1))
@@ -124,6 +143,11 @@ static void ApplySl(const wchar_t* ini) {
     g_stlFindTramp = InstallDetour("LotTable_Find (StaleLot read set)", STL_FIND, kStlFindPro, sizeof(kStlFindPro), (void*)StlFindStub);
     if (g_stlFindTramp) k.stlReady |= 2;
     k.stlMode = m;
+    const int fm = GetPrivateProfileIntW(L"RouteSnap", L"StaleLotFp", 0, ini);
+    if (fm == 1) {
+        g_fplOn = 1, k.fplReady |= 1, k.fplMode = 1;
+        Log("OK   route snapshot StaleLotFp=1: W6 / footprint-object leaves and no-op grid removes judged by their nested leaves");
+    }
     Log("%s route snapshot StaleLot=%d (%s): per-lot staleness, read set = LotTable_Find keys of the clone run + the active lot%s",
         g_stlFindTramp ? "OK  " : "WARN", m, m == 1 ? "acting" : "shadow",
         g_stlFindTramp ? "" : "; detour missing: every written window is stale (why 5)");

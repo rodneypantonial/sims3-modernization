@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.59"
+#define TS3NATIVE_VERSION "0.36.62"
 
 typedef unsigned char u8;
 
@@ -206,7 +206,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5119 int32 (v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5215 int32 (v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1937,8 +1937,27 @@ struct Ts3nCounters {
     LONG stlActTaken;                  // +0x4FF0, answers acting took that the global rule refused
     LONG stlActOff;                    // +0x4FF4, acting off for the session: 1 a per-lot-only verify mismatch
     LONG stlSpare[1];                  // +0x4FF8, reserved with native-v125 (48 int32)
+    // v126 / v127 / v128 reserved by other branches (native-v126 p6p3, native-v127 p6pk, native-v128): replaced at merge
+    LONG v126Reserved[16];             // +0x4FFC
+    LONG v127Reserved[40];             // +0x503C
+    LONG v128Reserved[8];              // +0x50DC
+    // v129 (0.36.62, docs/189 §9, snap.cpp / stalelot.cpp): [RouteSnap] StaleLotFp, footprint and polygon-cache writes judged
+    // by their nested leaves' lot keys (covered ring entries) instead of world-level
+    volatile LONG fplMode;             // +0x50FC, switch (--ab routesnapstalelotfp): 1 = the per-lot verdict skips covered entries
+    LONG fplReady;                     // +0x5100, bit 0 installed (ini StaleLotFp=1 with StaleLot 1 or 2)
+    LONG fplCov[4];                    // +0x5104, ring entries stored covered: 0 W6, 1 FPCORE, 2 PRIVATE, 3 FPREMOVE
+    LONG fplGrid[3];                   // +0x5114, grid removes 0x62D9F0: 0 no-op (covered), 1 real (key in the set), 2 not judged
+    LONG fplMat[4];                    // +0x5120, jobs: 0 both per-lot verdicts clean, 1 phase-2 stale + fp clean (fp-only),
+                                      //   2 both stale, 3 phase-2 clean + fp stale (must stay 0)
+    LONG fplVer[3];                    // +0x5130, fp-only verify jobs (clean run): 0 answer equal, 1 differs (fpl off), 2 n.c.
+    LONG fplFb[3];                     // +0x513C, grid check fallbacks: 0 set over its cap, 1 walk fault / no planner, 2 tripped off
+    LONG fplGridReads;                 // +0x5148, grid set re-reads (walks of P+0xDC)
+    LONG fplGridRecs;                  // +0x514C, records in the last walk
+    LONG fplGridTrip;                  // +0x5150, no-op-judged removes that reached 0x670510 (grid check off for the session)
+    LONG fplOff;                       // +0x5154, fp keys off for the session: an fp-only verify mismatch
+    LONG fplSpare[9];                  // +0x5158, reserved with native-v129 (32 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {125,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {129,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 

@@ -12,7 +12,7 @@ static void TestStaleLotUnit() {
                   offsetof(Ts3nCounters, stlWhy) == 0x4F68 && offsetof(Ts3nCounters, stlWorld) == 0x4F80 &&
                   offsetof(Ts3nCounters, stlWrites) == 0x4FB0 && offsetof(Ts3nCounters, stlReadHist) == 0x4FB8 &&
                   offsetof(Ts3nCounters, stlVer) == 0x4FD8 && offsetof(Ts3nCounters, stlActOff) == 0x4FF4 &&
-                  offsetof(Ts3nCounters, stlSpare) == 0x4FF8 && sizeof(Ts3nCounters) == 5119 * 4,
+                  offsetof(Ts3nCounters, stlSpare) == 0x4FF8 && sizeof(Ts3nCounters) == 5215 * 4,
                   "counters v125 layout after reserved v123 / v124 (docs/registry.md)");
     const LONG on0 = g_stlOn;
     g_stlOn = 1;
@@ -83,8 +83,9 @@ static void TestStaleLotUnit() {
         assert(StlClassify(kSn[leafRow[SL_W4]], slot + 2, &key) == SLW_LOT && key == kStlLotB);
         assert(StlClassify(kSn[leafRow[SL_W5]], slot + 2, &key) == SLW_TABLE);
         assert(StlClassify(kSn[leafRow[SL_REMOVELOT]], slot + 2, &key) == SLW_TABLE);
-        assert(StlClassify(kSn[leafRow[SL_W6]], slot + 2, &key) == SLW_W6);
-        assert(StlClassify(kSn[leafRow[SL_FPCORE]], slot + 2, &key) == SLW_FP && StlClassify(kSn[leafRow[SL_FPREMOVE]], slot + 2, &key) == SLW_FP);
+        assert(StlClassify(kSn[leafRow[SL_W6]], slot + 2, &key) == (SLW_W6 | SLW_COV));  // covered (docs/189 §9)
+        assert(StlClassify(kSn[leafRow[SL_FPCORE]], slot + 2, &key) == (SLW_FP | SLW_COV) &&
+               StlClassify(kSn[leafRow[SL_FPREMOVE]], slot + 2, &key) == (SLW_FP | SLW_COV));
         assert(StlClassify(kSn[leafRow[SL_APPLYLOT]], slot + 2, &key) == SLW_R);
         assert(StlClassify(kSn[leafRow[SL_GRIDADD]], slot + 2, &key) == SLW_GRID);
         assert(StlClassify(kSn[leafRow[SL_HIGHCOST]], slot + 2, &key) == SLW_TILES);
@@ -122,6 +123,7 @@ static void TestStaleLotUnit() {
 
 // the arms on the P5 fake world (P5c on, Route.Plan taken). The fake clone run calls no LotTable_Find: its read set is empty
 // (plus the fake active lot, never kStlLotA)
+static void TestStaleLotFp(int* list, int* s, int* g, u8* opts, DWORD& seq);
 static void TestStaleLot(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     TestStaleLotUnit();
     Ts3nCounters& k = ts3native_counters;
@@ -212,4 +214,152 @@ static void TestStaleLot(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     printf("StaleLot (docs/189 phase 2): ring + per-lot verdict (unread lot clean, read / active lot, world kinds, lot 0, unknown, "
            "in-flight, ring overflow, set cap, no set); classifier; read-set note; acting takes an unread-lot write, refuses world / "
            "unknown / no set; shadow acts as the global rule; verify per-lot-only equal; tripwire to shadow; off = no verdicts\n");
+    TestStaleLotFp(list, s, g, opts, seq);
 }
+
+// --- [RouteSnap] StaleLotFp (docs/189 §9, counters v129): covered ring entries through the real SpNote wiring on fake
+// objects (Qs, planner grid), both verdicts, the grid set, the tripwire, and the arms on the P5 fake world
+static int g_stlFpRow[SL_N];
+static void StlFpNote(int leaf, DWORD ecx, DWORD a1, DWORD a2, DWORD a3, DWORD a4) {
+    DWORD st[8] = {ecx, 0, 0, a1, a2, a3, a4, 0};  // slot = &st[2]: [-2] = ecx, [1..4] args
+    SpNote(g_stlFpRow[leaf], st + 2);
+}
+static void StlFpCovOnly() { StlTW(SLW_W6 | SLW_COV, 0); StlTW(SLW_FP | SLW_COV, 0); StlTW(SLW_GRID | SLW_COV, 0); }
+static void StlFpWorld() { StlTW(SLW_GRID, 0); }
+static void TestStaleLotFp(int* list, int* s, int* g, u8* opts, DWORD& seq) {
+    static_assert(offsetof(Ts3nCounters, fplMode) == 0x50FC && offsetof(Ts3nCounters, fplCov) == 0x5104 &&
+                  offsetof(Ts3nCounters, fplGrid) == 0x5114 && offsetof(Ts3nCounters, fplMat) == 0x5120 &&
+                  offsetof(Ts3nCounters, fplVer) == 0x5130 && offsetof(Ts3nCounters, fplFb) == 0x513C &&
+                  offsetof(Ts3nCounters, fplOff) == 0x5154 && offsetof(Ts3nCounters, fplSpare) == 0x5158 &&
+                  sizeof(Ts3nCounters) == 5215 * 4, "counters v129 layout after reserved v126-v128 (docs/registry.md)");
+    Ts3nCounters& k = ts3native_counters;
+    for (int i = 0; i < SL_N; i++) g_stlFpRow[i] = -1;
+    for (int i = 0; i < SN_N; i++) if (kSn[i].leaf < SL_N && g_stlFpRow[kSn[i].leaf] < 0) g_stlFpRow[kSn[i].leaf] = i;
+    const LONG on0 = g_stlOn, spOn0 = g_spOn, fon0 = g_fplOn, rd0 = k.fplReady, fm0 = k.fplMode;
+    const SpLotStrategy* lot0 = g_spLot;
+    g_stlOn = 1, g_spOn = 1, g_spLot = &kSpLotNone, g_fplOn = 1, g_fplGridOff = 0, g_fplGridN = -1, g_fplGridP = 0;
+    k.fplReady = 1;
+    // fake Qs of lots A and B (key +0x18/+0x1C); a planner whose 2-cell grid holds one record (key 0x5555 as its complement)
+    static DWORD qA[16], qB[16];
+    qA[6] = 0x11112222, qA[7] = 0x77770000, qB[6] = 0x33334444, qB[7] = 0x77770000;  // kStlLotA, kStlLotB
+    static u8 P[0x100], cells[64], rec[0x50];
+    static DWORD bk[2];
+    memset(P, 0, sizeof(P)), memset(cells, 0, sizeof(cells)), memset(rec, 0, sizeof(rec));
+    *(u64*)rec = ~0x5555ull;
+    bk[0] = 0, bk[1] = (DWORD)(uintptr_t)rec;
+    *(DWORD*)(cells + 32 + 4) = (DWORD)(uintptr_t)bk, *(DWORD*)(cells + 32 + 8) = 2;
+    *(u8**)(P + 0xDC) = cells, *(u8**)(P + 0xE0) = cells + 64;
+    const DWORD pp = (DWORD)(uintptr_t)P, qa = (DWORD)(uintptr_t)qA, qb = (DWORD)(uintptr_t)qB;
+    const DWORD aLo = 0x11112222, aHi = 0x77770000;  // kStlLotA
+    int why, wk;
+    const u64 rdA[1] = {kStlLotA}, rdB[1] = {kStlLotB}, rdAB[2] = {kStlLotA, kStlLotB};
+    // (f1) a footprint update on lot A (FPCORE, W6 fills, remove-all on A = W2 on A's Q + a grid remove that finds nothing,
+    // insert W1 on A's Q): a lot-B reader is clean with fp keys, stale (world) without; a lot-A reader is stale with both
+    LONG w0 = g_spWrites;
+    const LONG gr0 = k.fplGrid[0], c1 = k.fplCov[1], c0 = k.fplCov[0], rd = k.fplGridReads;
+    StlFpNote(SL_FPCORE, 0, 0x1234, 0, 0, 0);
+    StlFpNote(SL_W6, 0, 0, 0, 0, 0);
+    StlFpNote(SL_LOTREMOVEFP, pp, aLo, aHi, 0x7777, 0);
+    StlFpNote(SL_W2, qa, 0, 0, 0, 0);
+    StlFpNote(SL_GRIDREMOVE, pp, aLo, aHi, 0x7777, 0);
+    StlFpNote(SL_W6, 0, 0, 0, 0, 0);
+    StlFpNote(SL_W1, qa, 0, 0, 0, 0);
+    assert(k.fplGrid[0] == gr0 + 1 && k.fplCov[1] == c1 + 1 && k.fplCov[0] == c0 + 2 && k.fplGridReads == rd + 1 && k.fplGridRecs == 1);
+    assert(!StlStaleOf(w0, g_spWrites, rdB, 1, false, true, 0, &why, &wk, true));
+    assert(StlStaleOf(w0, g_spWrites, rdB, 1, false, true, 0, &why, &wk, false) && why == 1 && wk == SLW_FP);
+    assert(StlStaleOf(w0, g_spWrites, rdA, 1, false, true, 0, &why, &wk, true) && why == 0);
+    // (f2) a footprint in both lots' Qs (W1 on A and on B): stale for a reader of either lot, clean for a reader of neither
+    w0 = g_spWrites;
+    StlFpNote(SL_W1, qa, 0, 0, 0, 0), StlFpNote(SL_W1, qb, 0, 0, 0, 0);
+    assert(StlStaleOf(w0, g_spWrites, rdA, 1, false, true, 0, &why, &wk, true) && why == 0);
+    assert(StlStaleOf(w0, g_spWrites, rdB, 1, false, true, 0, &why, &wk, true) && why == 0);
+    const u64 rdC[1] = {0x1234ull};
+    assert(!StlStaleOf(w0, g_spWrites, rdC, 1, false, true, 0, &why, &wk, true));
+    // (f3) a world-level footprint (no lot: remove-all on lot 0; grid add): stale for every reader with fp keys too
+    w0 = g_spWrites;
+    StlFpNote(SL_LOTREMOVEFP, pp, 0, 0, 0x7777, 0);
+    assert(StlStaleOf(w0, g_spWrites, rdAB, 2, false, true, 0, &why, &wk, true) && why == 1 && wk == SLW_LOT0);
+    w0 = g_spWrites;
+    StlFpNote(SL_GRIDADD, pp, 0, 0, 0, 0);
+    assert(StlStaleOf(w0, g_spWrites, rdAB, 2, false, true, 0, &why, &wk, true) && why == 1 && wk == SLW_GRID && g_fplGridN == -1);
+    // (f4) a W6 polygon refill alone: covered (clean with fp keys, world-level without)
+    w0 = g_spWrites;
+    StlFpNote(SL_W6, 0, 0, 0, 0, 0);
+    assert(!StlStaleOf(w0, g_spWrites, rdA, 1, false, true, kStlLotA, &why, &wk, true));
+    assert(StlStaleOf(w0, g_spWrites, rdA, 1, false, true, 0, &why, &wk, false) && wk == SLW_W6);
+    // (f5) a grid remove whose key a record holds (as its complement): real, world-level; the set is re-read next time
+    w0 = g_spWrites;
+    const LONG gr1 = k.fplGrid[1];
+    StlFpNote(SL_GRIDREMOVE, pp, aLo, aHi, 0x5555, 0);
+    assert(k.fplGrid[1] == gr1 + 1 && g_fplGridN == -1);
+    assert(StlStaleOf(w0, g_spWrites, rdB, 1, false, true, 0, &why, &wk, true) && wk == SLW_GRID);
+    // (f6) mapping failures -> global: no planner, an unreadable grid, a set over its cap
+    const LONG fb1 = k.fplFb[1], fb0 = k.fplFb[0], gr2 = k.fplGrid[2];
+    w0 = g_spWrites;
+    StlFpNote(SL_GRIDREMOVE, 0, aLo, aHi, 0x7777, 0);
+    static u8 badP[0x100];
+    *(DWORD*)(badP + 0xDC) = 0x10, *(DWORD*)(badP + 0xE0) = 0x50;  // cells at an unreadable address
+    StlFpNote(SL_GRIDREMOVE, (DWORD)(uintptr_t)badP, aLo, aHi, 0x7777, 0);
+    assert(k.fplFb[1] == fb1 + 2 && k.fplGrid[2] == gr2 + 2);
+    assert(StlStaleOf(w0, g_spWrites, rdB, 1, false, true, 0, &why, &wk, true) && wk == SLW_GRID);
+    g_fplGridN = -2, g_fplGridP = pp;
+    StlFpNote(SL_GRIDREMOVE, pp, aLo, aHi, 0x7777, 0);
+    assert(k.fplFb[0] == fb0 + 1);
+    StlFpNote(SL_GRIDADD, pp, 0, 0, 0, 0);  // an add resets the over-cap state: the next remove re-reads
+    assert(g_fplGridN == -1);
+    // (f7) tripwire: a no-op-judged remove that reaches 0x670510 turns the grid check off; later removes are world-level
+    StlFpNote(SL_GRIDREMOVE, pp, aLo, aHi, 0x7777, 0);
+    assert(t_fplNoop);
+    const LONG tr = k.fplGridTrip;
+    StlFpNote(SL_MARKREMOVE, 0, 0x7777, 0, 0, 0);
+    assert(k.fplGridTrip == tr + 1 && g_fplGridOff == 1);
+    w0 = g_spWrites;
+    StlFpNote(SL_GRIDREMOVE, pp, aLo, aHi, 0x7777, 0);
+    assert(StlStaleOf(w0, g_spWrites, rdB, 1, false, true, 0, &why, &wk, true) && wk == SLW_GRID);
+    g_fplGridOff = 0;
+    StlFpNote(SL_W6, 0, 0, 0, 0, 0);
+    assert(!t_fplNoop);  // any other leaf clears the no-op mark
+    // (p1) P5 fake world, acting: covered-only writes after the cut are taken with fp keys, refused without
+    void* const tr0 = g_stlFindTramp;
+    const LONG srd0 = k.stlReady, m0 = k.stlMode, pl0 = k.p6Plan;
+    k.stlReady = 3, g_stlFindTramp = (void*)1, k.p6Plan = 1, k.p6Early = 0, k.stlMode = 1, k.fplOff = 0;
+    {
+        k.fplMode = 1;
+        const LONG tk = k.m2Taken, at = k.stlActTaken, fm = k.fplMat[1];
+        AsyncJob a = PcArmM2(seq++, 0);
+        PcPlanM2(a, list, s, g, opts, StlFpCovOnly);
+        assert(k.m2Taken == tk + 1 && k.stlActTaken == at + 1 && k.fplMat[1] == fm + 1 && !g_rpHoldAt);
+        P6eUseFree();
+    }
+    {
+        k.fplMode = 0;
+        const LONG tk = k.m2Taken;
+        AsyncJob a = PcArmM2(seq++, 0);
+        PcPlanM2(a, list, s, g, opts, StlFpCovOnly);
+        assert(k.m2Taken == tk && !g_rpHoldAt);
+        P6eUseFree();
+        k.fplMode = 1;
+        AsyncJob b = PcArmM2(seq++, 0);  // fp keys on, a real world-level write: refused
+        PcPlanM2(b, list, s, g, opts, StlFpWorld);
+        assert(k.m2Taken == tk && !g_rpHoldAt);
+        P6eUseFree();
+    }
+    // (p2) an fp-only verify that differs: fp keys off for the session (acting off too, as the per-lot-only tripwire)
+    {
+        StlModeNow();
+        const LONG w1 = g_spWrites, d0 = k.fplVer[1];
+        StlFpCovOnly();
+        StlVerify(1, w1, 1);
+        assert(k.fplVer[1] == d0 + 1 && k.fplOff == 1);
+        StlModeNow();
+        assert(!t_fpl);
+        k.fplOff = 0, k.stlActOff = 0;
+    }
+    k.stlReady = srd0, k.stlMode = m0, g_stlFindTramp = tr0, k.p6Plan = pl0;
+    g_stlOn = on0, g_spOn = spOn0, g_spLot = lot0, g_fplOn = fon0, k.fplReady = rd0, k.fplMode = fm0, g_fplGridN = -1, g_fplGridP = 0;
+    printf("StaleLotFp (docs/189 §9): footprint on lot A clean for a lot-B reader, stale for A; footprint in A and B stales both; "
+           "world-level footprint (lot 0, grid add) stales everyone; W6 refill covered; real grid remove world-level; no planner / "
+           "bad grid / set cap / tripwire -> global; acting takes covered-only windows with fp keys, refuses without; fp-only "
+           "verify mismatch -> fpl off\n");
+}
+

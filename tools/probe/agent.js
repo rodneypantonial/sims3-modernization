@@ -1548,6 +1548,15 @@ rpc.exports = {
       if (c.readS32() >= 125) f.push('stlMode', 'stlReady', 'stlJobs', ...n('stlMat', 8), ...n('stlWhy', 6), ...n('stlWorld', 12),
           ...n('stlWrites', 2), ...n('stlReadHist', 8), ...n('stlVer', 3), 'stlNoRun', 'stlFinds', 'stlFaults', 'stlActTaken', 'stlActOff',
           ...n('stlSpare', 1));
+      // v126 / v127 / v128 reserved (other branches; their names replace these at merge)
+      if (c.readS32() >= 126) f.push(...n('v126Res', 16));
+      if (c.readS32() >= 127) f.push(...n('v127Res', 40));
+      if (c.readS32() >= 128) f.push(...n('v128Res', 8));
+      // v129 (docs/189 §9, snap.cpp / stalelot.cpp): [RouteSnap] StaleLotFp. fplCov_<i>: 0 W6, 1 FPCORE, 2 PRIVATE, 3 FPREMOVE;
+      // fplGrid_<i>: grid removes 0 no-op, 1 real, 2 not judged; fplMat_<i>: 0 both clean, 1 fp-only, 2 both stale, 3 must be 0;
+      // fplVer_<i>: fp-only verify 0 equal, 1 differs, 2 n/c; fplFb_<i>: 0 set cap, 1 walk fault, 2 tripped off
+      if (c.readS32() >= 129) f.push('fplMode', 'fplReady', ...n('fplCov', 4), ...n('fplGrid', 3), ...n('fplMat', 4), ...n('fplVer', 3),
+          ...n('fplFb', 3), 'fplGridReads', 'fplGridRecs', 'fplGridTrip', 'fplOff', ...n('fplSpare', 9));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
