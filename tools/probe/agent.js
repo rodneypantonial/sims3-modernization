@@ -1539,6 +1539,10 @@ rpc.exports = {
       // before the acquire, 1 plan-entry recheck, 2 unused; p6eSkip_<i>: 0 not own-only, 1 stale / storm, 2 no cut / provider)
       if (c.readS32() >= 122) f.push('p6Early', 'p6eCopies', 'p6eRefused', 'p6eUsed', ...n('p6eRel', 3), ...n('p6eSkip', 3), 'p6eUs',
           'p6eCopyUs', ...n('p6eSpare', 4));
+      // v123-v127: other docs/189 phase branches (integration: their names replace this pad). v128 (docs/189 §4 phase 4, p5.cpp):
+      // [RouteSnap] TakeForeign, FallbackAsync foreign Route.Plan jobs armed for the clone answer with FbJobCapMs kept
+      if (c.readS32() >= 128) f.push(...n('p6PadV123to127', 328), 'p6fbOn', 'p6fbArmed', 'p6fbTaken', 'p6fbGame', 'p6fbCloneDl',
+          'p6fbCloneCapped', ...n('p6fbSpare', 2));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

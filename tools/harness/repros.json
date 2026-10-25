@@ -18747,6 +18747,154 @@
     ]
   },
   {
+    "id": "sv-crowd-foreign-p6-loop",
+    "bug": "docs/189 §1 M5/M6 + §3.3: FallbackAsync foreign Route.Plan jobs (stuck-check alarm plans in SV crowds) are never armed for the P6 clone answer, so each holds +0x918 for its whole plan (A_RUNNING span = the plan) and the own tasks that plan sync behind a running job wait for it",
+    "fix": "docs/189 §4 phase 4 arm: ts3native [RouteSnap] TakeForeign (native switch routesnapforeign: foreign STARTs armed take-only, FbJobCapMs kept in the clone run) + JobYield (native jobyield + ts3fixes patch jobyield) per loop",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. sv-crowd-foreign-loop with the arm moved from fbjobdeadline to the phase-4 trio. The job ini sets RouteSnap Mode=2 with TakeKinds=9, ShareCuts=1, VerifyEvery=0, P5b/P5c on, FallbackAsync=1, FbJobCapMs=300, FbJobDeadline=1 in both arms; only routesnapforeign and jobyield flip.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: p6fbArmed and p6fbTaken rise with fbForeignStarted, p6fbCloneCapped <= fbjcCapped, every foreign long-job line still capped near 300 ms, jyBusy / jobyield_steps grow and jobyield_capped 0; off arms: p6fbArmed flat. Judge with hitch-ab.ts (>= 1 s counts per arm) and wait-ab.ts (sim waits behind foreign jobs). m2Off 0.",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapforeign": "$on",
+            "jobyield": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native: TakeForeign + JobYield)"
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "jobyield": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (ts3fixes StepAside)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 60,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 20,
+          "maxS": 60,
+          "note": "fire: crowd to the far lot (30+ async plans)"
+        },
+        {
+          "cmd": "stuck_check_fire",
+          "setup": false,
+          "args": {
+            "attempt": 1,
+            "delay_min": 1,
+            "lot": "any"
+          },
+          "waitS": 30,
+          "waitUntil": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 4000
+            }
+          ],
+          "minS": 6,
+          "maxS": 30,
+          "note": "fire: one stuck check per spawned Sim (10 plans each: foreign jobs)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 10,
+          "maxS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 45
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "jobyield": false
+        }
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "routesnapforeign": 0,
+          "jobyield": 0
+        }
+      }
+    ]
+  },
+  {
     "id": "rc-on-savewrite",
     "save": "Baseline-BP-Spring",
     "bug": "SaveWrite / Decompress had no forced repro (the save matrix runs once per world)",

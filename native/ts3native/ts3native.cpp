@@ -1912,8 +1912,20 @@ struct Ts3nCounters {
     LONG p6eUs;                       // +0x4BA4, early acquire time (consumer wait + copy), not under +0x918
     LONG p6eCopyUs;                   // +0x4BA8, of it, the copy
     LONG p6eSpare[4];                 // +0x4BAC, reserved with native-v122 (16 int32)
+    // v123-v127 (0x4BBC-0x50DB) are reserved by the other docs/189 phase branches (p6p0 v123, p6p1 v124, p6p2 v125, p6p3 v126,
+    // p6pk v127). Integration: replace this pad with their fields (the offsets below stay)
+    LONG p6PadV123to127[328];         // +0x4BBC, placeholder only (never read or written)
+    // v128 (docs/189 §4 phase 4, p5.cpp): [RouteSnap] TakeForeign. FallbackAsync foreign Route.Plan STARTs (j->fb) are armed as
+    // take jobs (never verify) and keep their FbJobCapMs deadline in the clone run (world A* cost stubs; cell A* / water exits)
+    volatile LONG p6fbOn;             // +0x50DC, switch (--ab routesnapforeign): 1 = arm foreign STARTs, read at each START
+    LONG p6fbArmed;                   // +0x50E0, foreign STARTs armed (also counted in p6Armed[0])
+    LONG p6fbTaken;                   // +0x50E4, of their plans, the clone answer taken (also in p6Taken[0])
+    LONG p6fbGame;                    // +0x50E8, the game's plan answered (refused, stale, nr), under the job's deadline as before
+    LONG p6fbCloneDl;                 // +0x50EC, clone runs with the job's deadline on the world A* cost stubs
+    LONG p6fbCloneCapped;             // +0x50F0, of them, cut by it (answer = the planner's no-path; counts in fbjcCapped too)
+    LONG p6fbSpare[2];                // +0x50F4, reserved with native-v128 (8 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {122,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {128,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
