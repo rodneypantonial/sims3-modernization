@@ -426,6 +426,27 @@
       "what": "docs/189 §10 room record fill under 0x63D2F0 vs the stale rule (p6/roomrec)",
       "at": "2026-10-25T00:15:17.663Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-348",
+      "kind": "ledger",
+      "from": 348,
+      "to": 348,
+      "by": "p6fl",
+      "what": "P6 footprint per-lot keys (docs/189 phase 2b)",
+      "at": "2026-10-25T00:18:56.845Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fl"
+    },
+    {
+      "id": "native-v129",
+      "kind": "native",
+      "version": 129,
+      "from": 20732,
+      "to": 20859,
+      "by": "p6/fplots",
+      "what": "P6 footprint per-lot keys (StaleLot FpLots, docs/189 phase 2b)",
+      "at": "2026-10-25T00:19:08.223Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fl"
     }
   ]
 }
