@@ -1582,6 +1582,8 @@ rpc.exports = {
         ...n('kdBackoff', 2), 'kdAfterOk', 'kdAfterFail', 'kdUncutOk', 'kdAfterStuckCheck', 'kdExemptSc', 'kdCutOk', ...n('kdSpare', 2));
       // v135 (docs/164 §7.8, plandeadline.cpp): PlanDeadlineMs sync-path exemptions (stuck-check last round, cut tripwire)
       if (c.readS32() >= 135) f.push('pdExemptSc', 'pdCutSc', ...n('pdSpare', 2));
+      // v136 (docs/198 §4, rctrim.cpp): [ResourceCache] TrimAfterCleanup experiment
+      if (c.readS32() >= 136) f.push('rtOn', 'rtTrims', 'rtFreedKB', 'rtLastFreedKB', 'rtMaxUs', 'rtStood', 'rtBad', 'rtSpare');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

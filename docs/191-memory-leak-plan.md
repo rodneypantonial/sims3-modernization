@@ -82,6 +82,10 @@ Always-on numbers for player logs and the CC soak (docs/188 §7 has the player-f
 - **Cost:** walk ~27-30 ms on the memory worker per sample (0.36.74 runs, ~4,500 regions; now every 5 min), memsus read 0.23-0.45 ms on the sim thread (same runs) [verified, logs]; the alive read (512 weak targets + a type count) and the once-per-load `GetObjects<GameObject>` census print their own `ms=`, first numbers from `bp-memlite-check` [inferred: alive < 1 ms, census ~5-20 ms once per load]. Destroy hook: a bool and an increment per destroy, a weak target set every 32nd.
 - **Not built (design note):** native per-call-site allocation tracking behind an ini switch (off): an `[Alloc]`-style detour of EA `Malloc 0x4E69D0` / `Free` recording the caller return address per block in a side table (sampled 1 in N blocks, by size class), dumped as top sites by live bytes at each `diag: mem` sample; its cost and the S3SS mimalloc / Apex allocator overlap (docs/187) decide whether it stays a correctness-run tool. Also not built: a Mono class census beyond `GameObject` types (step 6).
 
+## Step 7 experiment: ResourceCache trim and Boehm heap return (2026-10-26, docs/198)
+
+Static check of giving the Boehm heap back (docs/198 §2-§3: no unmap code; decommit feasible for RAM only, release rejected) and the `[ResourceCache] TrimAfterCleanup` experiment (docs/198 §4, ts3native 0.36.80, off, stands down with Apex; queue `tools/harness/queues/rctrim-exp.json`, not run). Apex's area: nothing is proposed to Apex until a run shows a proven gain (Rodney, 2026-10-26).
+
 ## Ownership
 
 Script and mod leaks are ours to find; fixes in mods go upstream (NRaas: patches, never copied code, docs/184). Native engine leaks and cache caps are Apex Radiance's area (engine, allocator, memory): we measure and send PRs or reports. Our own code (worker threads, P5/P6 clone, pools) is checked by the same soak runs.

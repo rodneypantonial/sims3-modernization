@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.79"
+#define TS3NATIVE_VERSION "0.36.80"
 
 typedef unsigned char u8;
 
@@ -2084,8 +2084,17 @@ struct Ts3nCounters {
     LONG pdExemptSc;                   // +0x52C0, sync IC plans of a stuck-check round with a tag but no probe mark (last round): no deadline
     LONG pdCutSc;                      // +0x52C4, tripwire: cut sessions (skip / capped > 0) holding such a plan (nested in an open session)
     LONG pdSpare[2];                   // +0x52C8, reserved with native-v135 (4 int32)
+    // v136 (0.36.80, docs/198 §4, rctrim.cpp): [ResourceCache] TrimAfterCleanup experiment (off)
+    LONG rtOn;                         // +0x52D0, 1 = service slot hook installed
+    LONG rtTrims;                      // +0x52D4, shrink-both calls made
+    LONG rtFreedKB;                    // +0x52D8, idle cache KB dropped over all trims (both caches)
+    LONG rtLastFreedKB;                // +0x52DC, ... by the last trim
+    LONG rtMaxUs;                      // +0x52E0, longest shrink-both call
+    LONG rtStood;                      // +0x52E4, trims skipped: Apex Radiance loaded ([Compat] ApexStandDown=1)
+    LONG rtBad;                        // +0x52E8, trims skipped: manager or cache vtable not as expected
+    LONG rtSpare;                      // +0x52EC, reserved with native-v136 (8 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {135,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {136,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -4261,6 +4270,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "fgrender.cpp"  // docs/162 §7: [Harness] ForegroundRender (TEST ONLY)
 #include "userdiag.cpp"  // docs/188: [UserDiag] player-report lines (header, world load, save trail)
 #include "memdiag.cpp"   // docs/190 phase 1, docs/191: [MemDiag] "diag: mem" lines + self-test (needs userdiag.cpp)
+#include "rctrim.cpp"    // docs/198 §4: [ResourceCache] TrimAfterCleanup experiment (needs userdiag.cpp, memdiag.cpp, apex.cpp)
 
 // [D3DMultithreaded] (PLAN #4, docs/37 C5, docs/43 §1): Device_Create 0x611080 passes `esi` as the CreateDevice behaviour
 // flags: 0x40 (software VP) at 0x6112A4, replaced by 0x20 (hardware VP) at 0x6112B9 when the caps allow [verified]. Adding
@@ -4351,6 +4361,7 @@ static void Run(HMODULE self) {
         keepLog = ApplySaveWrite(ini) || keepLog;
         ApplySaveFlush(ini);
         keepLog = ApplyUserDiag(ini) || keepLog;  // docs/188: after [SaveWrite] (its save phase sites need the save hooks)
+        ApplyRcTrim(ini);  // docs/198 §4: EXPERIMENT, off ([ResourceCache] TrimAfterCleanup)
         // the NOYIELD query guards ts3fixes' other yields too, so it is answered with async off (START then says no)
         if (!g_getOptOrig)
             g_getOptOrig = (GetOptionFn)InstallDetour("Route_GetOption", ROUTE_GET_OPTION, kGetOptionPrologue, sizeof(kGetOptionPrologue), (void*)GetOptionHook);
