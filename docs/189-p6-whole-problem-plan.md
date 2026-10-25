@@ -154,3 +154,56 @@ Go for phase 1 if: the taken jobs' wait is dominated by `A_RUNNING` waiters, and
 ## 7. Ledger and registry
 
 No ledger section or counter version is reserved here (nothing built). When phase 0 starts: `node tools/registry.ts reserve ledger --for "docs/189 P6 whole-problem plan"` (next after §340) and a native counter version after v122. Claims to carry into the ledger then: I-189-1 the `A_RUNNING` waiters (`p5bHeldOut` 22-30/s) are why P6's hold reduction does not reach the sim [inferred, phase 0 decides]; I-189-2 staleness is global and the write rate makes a high take rate impossible without per-lot scope [verified source + measured rate; phase 2 shadow decides the per-lot rate]; I-189-3 the stale rule is a sufficient safety net for admitting gate writers during a taken job's window [inferred, Q1 decides].
+
+## 8. Phase 0 built and Q1 closed (2026-10-25, ts3native 0.36.57, counters v123, not run)
+
+### 8.1 `[P6Waits]` (phase 0 counters, `p6wait.cpp`, branch `p6/phase0`, built `out-p6p0` -> `game-copy/ts3native.asi.p6fix`)
+
+Observe only, no hook, `[P6Waits] Enabled` default 1 (cost: a 32-slot scan and a few adds per sim job wait, two stores per job end). Every sim-thread job wait is booked by **arm** x **job outcome** x **waiter class**:
+
+- **Arm** = the P6 switch (`p6Plan`, `--ab routesnapplan`) at the job's start (worker, `ServeAsync`), so an in-load A/B splits by job, not by the moment the switch flipped; a wait with no running job takes the switch at the wait's start. Shortcut: the arm key is P6 alone; when phases 1-3 ride in the same build, the integration widens the key (one line in `ServeAsync`).
+- **Outcome** (`P6O_*`, set by `P5Plan`, last plan of the job wins): 0 plain live (not armed), 1 taken, 2 taken on a borrowed cut, 3 stale-refused (`p6Stale`), 4 other refusal or verify (nr, cold, capture, epoch, no plan), 5 no running job.
+- **Class** (`P6W_*`): 0 `+0x918` pump (`LockAcquireAsync`, M1), 1 `A_RUNNING` gate (`RgEnter`; `t_p5bSite` read before `P5bLock` clears it on a gate-0 miss; M2), 2 `RtWaitJob` (destroy, drains, saves; M3), 3 result (`RunPlan`'s `WaitAsyncDone`, the collect's `WaitJobDone`; M5), 4 `+0x918` pump in which the sim served the job's host calls (M4). Other-lock pumps are not job waits and are not booked.
+- A wait that ends before its job (P5b / P5c lend the lock mid-job) waits in a 32-slot pending ring; the worker publishes (seq, outcome, arm) in a 16-slot ring at the job's release and the sim books pending waits at its next wait. Overruns count in `p6wLost`.
+
+Counters (v123, 0x4BBC-0x4E7B): `p6wN` / `p6wUs` `[arm * 30 + out * 5 + cls]`, `p6wJobN` / `p6wSpanUs` `[arm * 5 + out]` (`A_RUNNING` span, IC call to release), `p6wGateUs` `[arm * 16 + site]` (Q6: which gate dominates per arm), `p6wLost`, `p6wServeN` / `p6wServeUs`. Log lines per stats block: `p6 waits arm <a> <outcome>: jobs .. span .. ms; lock n/ms gate .. rtwait .. result .. host ..`, `p6 waits arm <a> gates (site ms)`, `p6 waits: host calls served ..; lost ..`. `p5bHeldOut` per gate site (§4 phase 0 row) did not fit the 176-int32 reservation next to the arm split; `p6wGateUs` per site per arm carries the same ranking. Selftest `TestP6Waits` (layout, pending ring, arm taken at job start, slot reuse, owner-only). The probe agent reads v123 once `tools/probe/agent.js` from `p6/phase0` is merged; until then the job reads the log lines.
+
+Baseline run: `tools/harness/queues/p6fix-verify.json` job `ip-p6fix-ab` is the §5 job 1: in-load ABBA on `routesnapplan` + `routesnapearly` (on arm = P6 + P6EarlyCopy; no third arm), `VerifyEvery=0`, `ShareCuts=1`, `DoorMemo=0` in both arms (Q4: not set in `night-1024-p6-fix` either, default 0), `[MovedWaits]`, `[HitchAttr] Holders=1`, clean machine. §5 job 2 (natural play) is not queued.
+
+### 8.2 Q1: gate-site writers against the recorder (static) [verified source unless marked [doc]]
+
+Recorder: `kSn` in `routesnap.cpp:51-89`; `SpNote` (`snap.cpp:576-586`) bumps `g_spWrites` at a leaf's entry for every row but `SL_SRC`, and for `World_FireEvent` ids 5 / 7 / 9 / 0x0A (epoch) and 0x0D-0x10 (lots / grid). Site numbers = `kRgSites` index (`routegate.cpp:29-49`; `t_p5bSite` = index + 1).
+
+| site | gate | writes it protects | recorded? | evidence |
+|---|---|---|---|---|
+| 0 hit | `0x62EAB0` lot table find-or-insert | none | read-only | docs/86 §3; `p5b.cpp:78-83` |
+| 0 miss | same | `LotTable_Insert 0x62E680` (rehash `0x625940` only from it) | yes, W5 | `routesnap.cpp:55` |
+| 1 | `0x63F490` goal-step lot planner | Q / stamp (scratch), site 0 (W5), site 2 (W4), room-record fill | partly: W4 / W5 yes, room-record fill **no** | `routesnap.cpp:55,64`; docs/87 §3 [doc] |
+| 2 | `0x63D2F0` lazy room connectivity | `LotGraph_Build` (W4), room records `0x63D36A` + `RoomToRoomAStar 0x6339F0` | W4 yes; room fill **no** (lazy cache fill from unchanged inputs [inferred]) | `routesnap.cpp:64`; docs/112, docs/91 [doc] |
+| 3 | `0x63CB90` lazy lot build | itself | yes, W4 | `routesnap.cpp:64` |
+| 4 | `0x63D7B0` lot rebuild | W4; caller `0x82B810` -> ApplyLotUpdate | yes, W4 + SL_APPLYLOT | `routesnap.cpp:64,70` |
+| 5 | `0x63D860` room graph refresh | unknown | **unknown = not recorded** | no writer list in docs |
+| 6-9 | Q resets `0x61E320` / `0x61E420`, stamp `0x61E360`, node clear `0x61C020` | search scratch, not routing inputs (the clone's are redirected) | no coverage needed | `p4.cpp:97,186` |
+| 10 | `0x75C2D0` goal step (coarse) | Q, W1 / W2 (flush), W4, W5, W6, lot index `0xC68680`, quadtree pin, footprint refcounts | W1 / W2 / W4 / W5 / W6 yes; lot index via the nr family; pin and refcounts **no** (counters, not search inputs) | `routesnap.cpp:52-64`; `p4.cpp:397,411`; docs/87 §1 [doc] |
+| 11 | `0x7929F0` GetConnectedRooms (coarse) | through `0x63D2F0` | as site 2 | docs/94 [doc] |
+| 12 | `0x628A90` LotTable_Contains | none | read-only | docs/84 §4.2 [doc] |
+| 13 | `0x835240` OnExitBuildBuy (coarse) | lock-key map free `0x82C630`; water grid `0x82A030` only with `+0x983` | map **no**; water grid SL_GBUILD on that branch only | `routesnap.cpp:78-80`; `snap.cpp:618-624` |
+| 14 | `0x835110` RebuildLotRouting (coarse) | partition rebuild `0xB54B60`, lot-edge portals `0x832890`, `0x630CF0`, `RestoreLotBlockedBits 0x82A190` | SL_RESTORE yes; partition / portals **no** | `routesnap.cpp:71`; docs/101, docs/105 [doc] |
+| 15 | `0x78C440` FindPlacesOnShoreline (coarse) | in-room A* scratch on live `P+0xBC`; lazy W4 via `0x63D2F0` | as site 2 (missing from §3.1's list) | docs/67 §13 [doc] |
+| F-A | gate 12 key `0x80E5B0` -> `0x80CB40` | W6a, W6g | yes, W6 (already admitted) | `routesnap.cpp:56,62-63`; `p5b.cpp:93` |
+| F-B / F-C | `0x62F782` + `0x76F15D`; `0x631814` | none at the leaf (F-C tail vcalls unresolved) | read-only (already admitted) | `p5b.cpp:74-75`; docs/155 [doc] |
+| F-D | portal ICs `0x758110`, `0x758220`, `0x757E10`, `0x82D2E0`, `0x74B490` | portal cost / flags / entry vector | not in `g_spWrites`; refused by the nr portal family | `snap.cpp:618-624`; `p4.cpp:402-406` |
+| F-E | `0x7883C0` -> `0x631720` | lot entrance | **no** (IC slot 34: no flag, no write count, no nr) | `routesnap.cpp:130`; `snap.cpp:618-624` |
+| F-F | `0x834B80`; `0x7556B0`; `0x764910` -> `0x823800` | lazy terrain footprints (W1); PlaceGroupSocial writes unknown | W1 yes (the frame is SL_SRC); `0x823800` **unknown** | `routesnap.cpp:52,88` |
+| F-G | `0x631F40` in `0x631F10` | unlocked tail `0x667480`: pin + flush -> W1 / W2 | flush yes, pin no; the issue is the docs/155 data race, not staleness | `p5b.cpp:72-73`; docs/155 §4 [doc] |
+
+**Order check [verified source].** `P5cTake` retakes `+0x918` before the stale test (`p5.cpp:383` -> `P5bEnd`, `p5c.cpp:50`); `P5cStale` (`p5c.cpp:54-62`) then compares `g_spWrites` with the START cut's count, and `SpNote` counts at leaf entry, so every recorded write in the lent window is seen. Caveats: `P5cStale` returns false when `!t_p5cRan` (verify, P5c off, refused window), so phase 1 must lift a gate only in windows with `t_p5cRan`; a lockless writer that starts after the test is not counted (exists in P5c today); `g_spOn` 0 or a missing stub counts nothing (the clone acquire already refuses with `g_spOn` 0, `p4clone.cpp:413`).
+
+**Verdict: phase 1's safety holds for a subset of gates, not for every gate.**
+
+- Admit: gate-0 misses (W5), sites 3 and 4 (W4), 6-9 (scratch), 12 (read-only), F-A, F-B, F-C (already admitted), F-D (nr refuses).
+- Admit only after closing the room-record fill (prove a fill from unchanged inputs cannot change an answer, or add `0x63D36A` / `0x6339F0` as a `kSn` leaf): sites 1, 2, 10, 11, 15. Gate 10 is the largest `A_RUNNING` waiter (§1 M2), so this closer comes first in phase 1 (~1 h static, or one leaf + selftest).
+- Stay on `A_RUNNING`: site 5 (writers unknown), 13 and 14 (lock-key map free, partition and portal rebuilds unrecorded; rare, little gain), F-E (lot entrance unrecorded), F-F's `0x823800` path (unknown), F-G (race).
+- Outside the gate list: IC slots 15-16 (`SetOceanPortalOwner`, `DestroyPortalHandle`) and 34 are neither counted nor nr-refused; any gate that reaches them stays on `A_RUNNING`.
+
+Ledger: docs/51 §341 (I-189-4..I-189-6 new; I-189-1..3 from §7).

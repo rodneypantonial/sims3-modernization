@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.56"
+#define TS3NATIVE_VERSION "0.36.57"
 
 typedef unsigned char u8;
 
@@ -1912,8 +1912,23 @@ struct Ts3nCounters {
     LONG p6eUs;                       // +0x4BA4, early acquire time (consumer wait + copy), not under +0x918
     LONG p6eCopyUs;                   // +0x4BA8, of it, the copy
     LONG p6eSpare[4];                 // +0x4BAC, reserved with native-v122 (16 int32)
+    // v123 (0.36.57, docs/189 phase 0, p6wait.cpp): [P6Waits] the sim thread's job waits split by the job's outcome and the
+    // waiter class, per arm (log only, default on). Arm = the P6 switch (p6Plan, --ab routesnapplan) at the job's start (a
+    // wait with no running job: at the wait's start). Outcome P6O_*: 0 plain live (not armed), 1 P6 taken, 2 taken on a
+    // borrowed cut, 3 stale-refused, 4 other refusal or verify (armed: nr, cold, capture, epoch, no plan), 5 no running job
+    // (waits only). Class P6W_*: 0 +0x918 pump, 1 A_RUNNING gate (RgEnter), 2 RtWaitJob (destroy / drains / saves), 3 result
+    // (RunPlan, collect), 4 +0x918 pump that served the job's host calls. Index [arm * 30 + out * 5 + cls]
+    LONG p6wReady;                    // +0x4BBC, 1 = [P6Waits] Enabled (default 1)
+    LONG p6wN[60];                    // +0x4BC0, waits
+    LONG p6wUs[60];                   // +0x4CB0, their time (us)
+    LONG p6wJobN[10];                 // +0x4DA0, jobs [arm * 5 + outcome] (worker, at the job's end)
+    LONG p6wSpanUs[10];               // +0x4DC8, their A_RUNNING span (us, IC call to release)
+    LONG p6wGateUs[32];               // +0x4DF0, gate waits [arm * 16 + RgEnter site] (kRgSites index), time (us)
+    LONG p6wLost;                     // +0x4E70, waits dropped: outcome ring overrun or pending ring full
+    LONG p6wServeN;                   // +0x4E74, host calls the sim served inside a +0x918 pump wait
+    LONG p6wServeUs;                  // +0x4E78, their time (inside the waits above); end of native-v123 (176 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {122,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {123,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1998,6 +2013,7 @@ static volatile LONG64 g_nextLog;
 static void PrLog();  // planrepeat.cpp
 static void EoLogCounters();  // earlyout.cpp
 static void MwLogCounters();  // movedwait.cpp
+static void P6wLogCounters();  // p6wait.cpp
 
 static void MaybeLogCounters(ULONGLONG now) {
     LONG64 next = g_nextLog;
@@ -2060,6 +2076,7 @@ static void MaybeLogCounters(ULONGLONG now) {
             c.avShadowQueryMismatch, c.avShadowOrder, c.avShadowSimScan, c.avSimWriteInRo);
     if (c.eoReady) EoLogCounters();
     if (c.mwReady || c.gvReady || c.ikReady) MwLogCounters();  // docs/178 §9
+    if (c.p6wReady) P6wLogCounters();  // docs/189 phase 0
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
@@ -2376,6 +2393,7 @@ static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 
 static __declspec(thread) bool t_avSite;     // avoidro.cpp: AvSite calls 0x82EDB0 for the retargeted 0x846D1C (key 0x846D21)
 static __declspec(thread) DWORD t_rtoKey;    // rtoro.cpp: the late +0x918 take of a given-up clone, keyed 0x83156D as the original
 static __declspec(thread) DWORD t_waitKey;   // routegate.cpp: set around a gate's +0x918 wait (probe P0)
+static __declspec(thread) int t_p5bSite;     // routegate.cpp / p5b.cpp (0.34.2): site + 1 of the gate waiting for +0x918 here, 0 none
 // P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
 enum { HA_LOCK, HA_OTHERLOCK, HA_JOB, HA_PLANWAIT, HA_N };
 static void HaNote(DWORD key, LONG us, int cls);  // hitchattr.cpp ([HitchAttr], per-frame sim waits)
@@ -2389,6 +2407,12 @@ static void MwSkip(int sw);
 static DWORD MwSeqNow();  // the job a wait is behind, read at its start (passed to WaitNote)
 static void MwWait(DWORD key, LONG us, DWORD tok);
 static void MwJobEnd(DWORD seq);
+// [P6Waits] (p6wait.cpp, docs/189 phase 0): the same waits by job outcome and waiter class; outcome set by P5Plan (worker)
+enum { P6O_PLAIN, P6O_TAKEN, P6O_BORROWED, P6O_STALE, P6O_REFUSED, P6O_NONE, P6O_N };
+enum { P6W_LOCK, P6W_GATE, P6W_RTWAIT, P6W_RESULT, P6W_HOST, P6W_N };
+static __declspec(thread) int t_p6wOut, t_p6wArm;
+static void P6wWait(DWORD tok, int cls, int site, LONG us);  // sim thread: tok = MwSeqNow() at the wait's start, site 1 + gate
+static void P6wJobEnd(DWORD seq, LONG spanUs);                // worker, at the job's +0x918 release
 static volatile DWORD g_asyncSeq;  // the running job's seq (worker, before A_RUNNING)
 static void WaitNote(DWORD key, LONG us, DWORD mwTok = 0) {
     Ts3nCounters& k = ts3native_counters;
@@ -2828,6 +2852,8 @@ static void ServeAsync() {
             InterlockedExchange((volatile LONG*)&g_pdWkTid, (LONG)GetCurrentThreadId());
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         t_hcJob = ++g_hcJobSeq;                     // hostcalls.cpp: door keys and the memo are per job
+        t_p6wOut = j->p4 >= 2 ? P6O_REFUSED : P6O_PLAIN;  // [P6Waits]: armed until P5Plan says taken / stale
+        t_p6wArm = k.p6Plan != 0;                          // [P6Waits]: the arm = the P6 switch at the job's start
         CallIc(j->kind, j->result, j->handle, j->pt);
         t_hcJob = 0;
         LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below
@@ -2855,6 +2881,7 @@ static void ServeAsync() {
         _mm_setcsr(csr);
         LockReleaseHook(j->lock, NULL);
         MwJobEnd(j->seq);
+        P6wJobEnd(j->seq, us);
         CeRec(CE_JOB_END, j->handle, (DWORD)us, (DWORD)(uintptr_t)j->lock);
         InterlockedExchange(&g_async.state, A_IDLE);
         g_jobFb = g_jobOwn = 0;
@@ -2928,6 +2955,7 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
             const LONG w = UsSince(w0);
             WaitNote(0x05000000, w, mwTok);
             HaNote(0x05000000, w, HA_PLANWAIT);
+            P6wWait(mwTok, P6W_RESULT, 0, w);
         }
     }
     if (t_g10cOpen && !g_inInvoke) viaWorker = false;  // G10-C: no job can run now, and a worker in ServeAsync waits for us
@@ -3172,7 +3200,10 @@ static void WaitJobDone(AsyncJob* j, int site) {
         }
     }
     P5cHandEnd(hand);
-    if (waits) SwNote(site, UsSince(t0), yieldable, j->handle, !j->fb && !j->af);
+    if (!waits) return;
+    const LONG us = UsSince(t0);
+    SwNote(site, us, yieldable, j->handle, !j->fb && !j->af);
+    if (site == SW_COLLECT) P6wWait(j->seq, P6W_RESULT, 0, us);  // [P6Waits]: the collected job's own outcome
 }
 
 static AsyncJob* JobFor(DWORD handle) {
@@ -3767,11 +3798,13 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
         H2LockWait(false, UsSince(t0));
         return r;
     }
+    const int p6wSite = t_p5bSite;  // [P6Waits]: before P5bLock, which clears it on a gate-0 miss
     LONG r = P5bLock(lock, edx, &kTry);
     if (r != -2) return r;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     const DWORD mwTok = MwSeqNow();
+    LONG serveN = 0, serveUs = 0;  // [P6Waits]: the job's host calls served inside this wait
     const bool h2Running = g_async.state == A_RUNNING;  // v85 split: a running job vs one queued / held by the window
     InterlockedIncrement(&ts3native_counters.asyncPumpWaits);
     // waiting for the routing lock: the worker starts no further job until this thread has had it (g_rgOffSimOpen)
@@ -3784,7 +3817,12 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
         if (!own && g_async.state == A_RUNNING && g_jobOwn) own = true, ownHandle = g_async.handle;
         if (!AsyncBusy()) { r = P5bLock(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
-        if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
+        if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) {
+            LARGE_INTEGER s0;
+            QueryPerformanceCounter(&s0);
+            ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
+            serveN++, serveUs += UsSince(s0);
+        }
         if ((r = P5bLock(lock, edx, &kTry)) != -2) break;
         if (*deadline != 0xFFFFFFFF && (LONG)(GetTickCount() - *deadline) >= 0) { r = P5bLock(lock, edx, deadline); break; }
         if (GetTickCount() - start >= next) {
@@ -3803,6 +3841,8 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, waited);
     WaitNote(key, waited, mwTok);
     HaNote(key, waited, hold ? HA_LOCK : HA_OTHERLOCK);
+    if (hold && serveN) InterlockedExchangeAdd(&ts3native_counters.p6wServeN, serveN), InterlockedExchangeAdd(&ts3native_counters.p6wServeUs, serveUs);
+    if (hold) P6wWait(mwTok, p6wSite ? P6W_GATE : serveN ? P6W_HOST : P6W_LOCK, p6wSite, waited);  // other locks: not job waits
     FbjcSimWait(waited, fb);
     OwSimWait(waited, own, ownHandle);
     if (hold && H2InPass()) H2LockWait(h2Running, waited);
@@ -3966,6 +4006,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "optsinit.cpp"
 #include "hitchattr.cpp"
 #include "movedwait.cpp"  // docs/178 §9: [MovedWaits] (after hitchattr.cpp: HaFrame)
+#include "p6wait.cpp"  // docs/189 phase 0: [P6Waits] (after movedwait.cpp)
 #include "unseen.cpp"
 #include "worldimage.cpp"
 #include "crashreport.cpp"
@@ -4061,6 +4102,7 @@ static void Run(HMODULE self) {
         InstallGoalValidRO(ini);   // docs/178 §7 T6: S2's writer set, like [PlacementRO]
         InstallIdleCheckRO(ini);    // docs/178 §8: S2's writer set, like [PlacementRO]
         InstallMovedWaits(ini);     // docs/178 §9: observe only
+        InstallP6Waits(ini);        // docs/189 phase 0: observe only, default on
         InstallP10(ini);
         InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         InstallPlanDeadline();     // docs/164 §7: after the plan detour, the cost stubs and InstallAsync (SyncIc); before [RouteJobPhases]

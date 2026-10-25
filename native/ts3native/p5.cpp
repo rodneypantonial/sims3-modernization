@@ -413,7 +413,9 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
         InterlockedIncrement(&k.m2Taken);
         InterlockedIncrement(&k.p6Taken[ki]);
         if (t_p6.act) t_p6.out = 0;
+        t_p6wOut = c.borrow ? P6O_BORROWED : P6O_TAKEN;  // [P6Waits] (p6wait.cpp): the job's outcome, last plan wins
     } else {
+        t_p6wOut = p6Stale && !verify ? P6O_STALE : P6O_REFUSED;
         // a lazy stop already released the list; a faulted run's list is left alone (half-built, the copy is discarded)
         if (ran && why != P4_AB_FAULT && !P4FreeList(head)) Log("P5: private path list of plan %lu not released", c.seq);
         if (why >= 0) InterlockedIncrement(&k.m2Fb[why]);
