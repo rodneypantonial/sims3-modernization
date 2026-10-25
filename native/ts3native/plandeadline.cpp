@@ -8,6 +8,9 @@
 //     0 by default = never cut (a route the Sim must take is not failed for time);
 //   - CallPlanBudget on the sim thread with no session open (Replan / PlanFromPoint / ReplanFromPosition with A10 off, any other
 //     non-IC sim plan) = pdUs. The goal step of such a plan runs before Route_PlanLocked, outside the session.
+//   docs/164 §7.8 (0.36.78): an exempt sync IC (own task with pdOwnUs 0, or a stuck-check round whose own START carried a tag
+//   but no probe mark = the last round, the only one that resets, as KindDeadlines' kdExemptSc) runs with t_pdNoCut set, so
+//   its nested Route_PlanLocked opens no pdUs session either (before, those plans were cut at pdUs through CallPlanBudget).
 // Past the deadline every search of the plan answers the way the game's own no-path exit does, so the planner's own failure
 // handling runs and the plan ends as an ordinary failed plan (the script callers already handle that):
 //   world A* 0x676260 (D1; D2 = every later candidate of the goal-lot entry loop 0x65F809 and open-ground loop 0x65FB99 /
@@ -49,6 +52,7 @@ struct PdSess {
     int entry;                     // 0 IC, 1 Route_PlanLocked
     LONGLONG t0, dl, savedDl;
     LONG skip[2], capped;
+    bool scLast;                   // a stuck-check last round's IC ran nested in this session (could not be exempted)
     char ent[48];
     DWORD handle;
 };
@@ -262,6 +266,7 @@ static void PdClose(bool ok) {
     t_fbDeadline = s.savedDl;
     InterlockedExchange((volatile LONG*)&g_pdTid, 0);
     s.open = false;
+    if (s.scLast && (s.capped || s.skip[0] || s.skip[1])) InterlockedIncrement(&k.pdCutSc);
     if (now < s.dl) return;
     const LONGLONG lateUs = (now - s.dl) * 1000000 / g_qpf.QuadPart;  // a test sets dl = 1 ("already past")
     const LONG us = (LONG)((now - s.t0) * 1000000 / g_qpf.QuadPart), late = lateUs > 0x7FFFFFFF ? 0x7FFFFFFF : (LONG)lateUs;
@@ -278,12 +283,23 @@ static void PdClose(bool ok) {
         "water skipped %ld", us / 1000, ok ? "succeeded" : "failed", late / 1000, s.ent, s.handle, s.capped, s.skip[0], s.skip[1]);
 }
 
-static LONG PdIcUs(int why) {
+// > 0 the IC's deadline (us); 0 no session of its own (switch off, or nested: the open session's deadline applies);
+// < 0 exempt (§7.8): no session, nor for its nested Route_PlanLocked (SyncIc sets t_pdNoCut)
+static LONG PdIcUs(int why, bool scLast) {
     Ts3nCounters& k = ts3native_counters;
-    if (k.pdMode != 1 || t_pd.open) return 0;
+    if (k.pdMode != 1) return 0;
+    if (t_pd.open) {
+        if (scLast) t_pd.scLast = true;
+        return 0;
+    }
+    if (scLast) {
+        InterlockedIncrement(&k.pdExemptSc);
+        return -1;
+    }
     if (why == RFB_NOSTART || why == RFB_FOREIGN) return k.pdUs;
-    if (!k.pdOwnUs && k.pdUs) InterlockedIncrement(&k.pdOwnExempt);
-    return k.pdOwnUs;
+    if (k.pdOwnUs) return k.pdOwnUs;
+    InterlockedIncrement(&k.pdOwnExempt);  // pdMode 1 with pdOwnUs 0: pdUs is set
+    return -1;
 }
 static void PdIcBegin(LONG us, int kind, int why, const char* entry, DWORD handle) {
     PdOpen(0, us);
@@ -294,7 +310,7 @@ static void PdIcEnd(const u8* out) { if (t_pd.open && t_pd.entry == 0) PdClose(*
 
 static bool PdPlanBegin() {
     const Ts3nCounters& k = ts3native_counters;
-    if (k.pdMode != 1 || !k.pdUs || t_pd.open || !RgIsSim(GetCurrentThreadId())) return false;
+    if (k.pdMode != 1 || !k.pdUs || t_pd.open || t_pdNoCut || !RgIsSim(GetCurrentThreadId())) return false;
     PdOpen(1, k.pdUs);
     return true;
 }

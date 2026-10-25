@@ -470,6 +470,101 @@
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-g1report"
     },
     {
+      "id": "native-v131",
+      "kind": "native",
+      "version": 131,
+      "from": 20924,
+      "to": 20939,
+      "by": "p6-measure",
+      "what": "[P6Waits] arm override from the in-load loop (p6wArmSet, switch p6warm), docs/189 ladder measurement",
+      "at": "2026-10-25T07:14:27.359Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a44030f46ccd6de4b"
+    },
+    {
+      "id": "native-v132",
+      "kind": "native",
+      "version": 132,
+      "from": 20940,
+      "to": 20987,
+      "by": "p6-slim",
+      "what": "P6 clone slimming: [RouteSnap] PoolChunkMB (pl*), EpochHeap (rpGen*), StandDownMB (rpSd*), docs/66 §7",
+      "at": "2026-10-25T10:05:36.596Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
+    },
+    {
+      "id": "ledger-350",
+      "kind": "ledger",
+      "from": 350,
+      "to": 350,
+      "by": "p6-slim",
+      "what": "docs/66 §7.1 P6 clone slimming (PoolChunkMB, EpochHeap, StandDownMB)",
+      "at": "2026-10-25T10:17:42.825Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
+    },
+    {
+      "id": "native-v133",
+      "kind": "native",
+      "version": 133,
+      "from": 20988,
+      "to": 21019,
+      "by": "p6-slim",
+      "what": "A4 per-lot readout: [RouteSnap] LotUseReadout (lu*), docs/66 §7.1",
+      "at": "2026-10-25T10:33:20.911Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
+    },
+    {
+      "id": "ledger-351",
+      "kind": "ledger",
+      "from": 351,
+      "to": 351,
+      "by": "memsus",
+      "what": "GC.WaitForPendingFinalizers no-op in TS3W (mem_gc, docs/191 module 2)",
+      "at": "2026-10-25T13:20:21.581Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adb0b4f82889df110"
+    },
+    {
+      "id": "ledger-352",
+      "kind": "ledger",
+      "from": 352,
+      "to": 352,
+      "by": "agent-afe53269255183e0f",
+      "what": "docs/195 gate-12 F-F 0x62FB74: IsOkToIdle idle check, moved wait, IdleCheckRO + obstacle query site C",
+      "at": "2026-10-25T13:33:29.051Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-afe53269255183e0f"
+    },
+    {
+      "id": "native-v134",
+      "kind": "native",
+      "version": 134,
+      "from": 21020,
+      "to": 21183,
+      "by": "kinddl",
+      "what": "[RouteAsync] KindDeadlines: per-kind route job deadlines, cut + per-follower backoff, outcome counters (kd*), docs/197",
+      "at": "2026-10-25T15:30:15.956Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3b5327f79ae2b6ed"
+    },
+    {
+      "id": "ledger-353",
+      "kind": "ledger",
+      "from": 353,
+      "to": 353,
+      "by": "kinddl",
+      "what": "docs/197 per-kind route job deadlines (KindDeadlines)",
+      "at": "2026-10-25T15:30:16.152Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3b5327f79ae2b6ed"
+    },
+    {
+      "id": "native-v135",
+      "kind": "native",
+      "version": 135,
+      "from": 21184,
+      "to": 21199,
+      "by": "pd2",
+      "what": "[RouteAsync] PlanDeadlineMs sync-path stuck-check last-round exemption + own-IC nested plan exemption (pdExemptSc, pdCutSc), docs/164 §7",
+      "at": "2026-10-25T20:55:50.694Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
       "id": "fixes-302",
       "kind": "fixes",
       "from": 302,

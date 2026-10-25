@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.77"
+#define TS3NATIVE_VERSION "0.36.78"
 
 typedef unsigned char u8;
 
@@ -214,7 +214,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5296 int32 (v134 [RouteAsync] KindDeadlines after v133, version field 134; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5300 int32 (v135 PlanDeadlineMs sync-path exemptions after v134, version field 135; v134 [RouteAsync] KindDeadlines after v133; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -2080,8 +2080,12 @@ struct Ts3nCounters {
     LONG kdExemptSc;                   // +0x52B0, own jobs with a stuck-check tag but no probe mark (last round): never cut
     LONG kdCutOk;                      // +0x52B4, cut jobs whose plan still succeeded (a later candidate)
     LONG kdSpare[2];                   // +0x52B8, reserved with native-v134 (41 int32)
+    // v135 (0.36.78, docs/164 §7.8, plandeadline.cpp): sync-path exemptions of [RouteAsync] PlanDeadlineMs
+    LONG pdExemptSc;                   // +0x52C0, sync IC plans of a stuck-check round with a tag but no probe mark (last round): no deadline
+    LONG pdCutSc;                      // +0x52C4, tripwire: cut sessions (skip / capped > 0) holding such a plan (nested in an open session)
+    LONG pdSpare[2];                   // +0x52C8, reserved with native-v135 (4 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {134,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {135,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2416,6 +2420,12 @@ static u8 CallPlan(void* world, void* edx, int* outList, int* starts, int* goals
 static volatile LONG g_pdOn;
 // docs/178 T1: the worker's id while it runs a foreign job with a deadline (the cell / water entry stubs' second compare)
 static volatile DWORD g_pdWkTid;
+// docs/164 §7.8: t_pdNoCut = inside a sync IC exempt from the deadline (own task with PlanDeadlineOwnMs 0, or a stuck-check
+// last round): its nested Route_PlanLocked opens no session either; t_pdScH: IcCollect's Plan IC follows a refused START
+// whose stuck-check tag had no probe mark (t_pdScH = its route handle, read once by SyncIc)
+static __declspec(thread) bool t_pdNoCut;
+static __declspec(thread) DWORD t_pdScH;
+static DWORD g_scSyncH;  // route handle of the last own START with a stuck-check tag and no probe mark (sim thread only)
 static bool PdPlanBegin();
 static void PdPlanEnd(u8 r);
 static void PdCapped();
@@ -3533,15 +3543,26 @@ static void RfbNote(int why, LONG ms, const char* entry, DWORD handle, const voi
 // the cap through the [RouteBudget] stubs (an ordinary no-path failure), whatever the reason it is not async
 static bool SypIcWants();  // syncphases.cpp (docs/164): [RouteJobPhases] SyncPlans session around the whole sync IC
 static u8* SypIcRun(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret);
-// docs/164 §7 (plandeadline.cpp): the deadline of this IC by reason (0 = none) and its session around the IC
-static LONG PdIcUs(int why);
+// docs/164 §7 (plandeadline.cpp): the deadline of this IC by reason (0 = none, < 0 = exempt incl. nested plans, §7.8) and its session
+static LONG PdIcUs(int why, bool scLast);
 static void PdIcBegin(LONG us, int kind, int why, const char* entry, DWORD handle);
 static void PdIcEnd(const u8* out);
+static u8* SyncIc0(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret, LONG dlUs);
 static u8* SyncIc(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret) {
     if (SypIcWants()) return SypIcRun(kind, out, handle, pt, why, entry, ret);
+    const bool scLast = !kind && handle && t_pdScH == handle;
+    t_pdScH = 0;
+    const LONG pd = g_pdOn ? PdIcUs(why, scLast) : 0;
+    if (pd >= 0) return SyncIc0(kind, out, handle, pt, why, entry, ret, pd);
+    const bool noCut0 = t_pdNoCut;  // exempt (< 0): no session here, none for its nested Route_PlanLocked (PdPlanBegin)
+    t_pdNoCut = true;
+    u8* r = SyncIc0(kind, out, handle, pt, why, entry, ret, 0);
+    t_pdNoCut = noCut0;
+    return r;
+}
+static u8* SyncIc0(int kind, u8* out, DWORD handle, const float* pt, int why, const char* entry, const void* ret, LONG dlUs) {
     Ts3nCounters& k = ts3native_counters;
     const LONG cap = k.asyncMode == 1 ? k.fbCapUs : 0;
-    const LONG dlUs = g_pdOn ? PdIcUs(why) : 0;
     if (!kind && !cap && !dlUs && !g_fmOn && (!k.rfbLogMs || k.asyncMode != 1)) return g_icPlanOrig(out, handle);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
@@ -3589,6 +3610,10 @@ static u8* IcCollect(int kind, u8* out, DWORD handle, const float* pt, const voi
     g_collect = 0;
     const int why = g_rfbHandle == handle ? g_rfbWhy : RFB_NOSTART;
     if (g_rfbHandle == handle) g_rfbHandle = 0;
+    if (!kind) {  // docs/164 §7.8: the mark is good for this Plan IC only (its SyncIc reads it)
+        t_pdScH = g_scSyncH == handle ? handle : 0;
+        g_scSyncH = 0;
+    }
     AsyncJob* j = GetCurrentThreadId() == g_async.owner ? JobFor(handle) : NULL;
     // no job for this route: plan as asked (its Route_PlanLocked waits for a running job first: Lock_Acquire pump)
     if (!j) {
@@ -3681,6 +3706,7 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
     const LONG probe = handle && g_scProbeH == handle && !kind && !foreign ? 1 : 0;  // a mark is good for one START only
     const LONG sc = handle && g_scTagH == handle && !kind && !foreign ? g_scTag : 0;
     g_scProbeH = g_scTagH = 0;
+    g_scSyncH = sc && !probe ? handle : 0;  // docs/164 §7.8: a refused last round plans sync (IcCollect), never cut there
     g_rfbHandle = 0;
     Ts3nCounters& k = ts3native_counters;
     if (k.asyncMode != 1 || !k.asyncReady) return 0;  // asyncMode is writable at runtime

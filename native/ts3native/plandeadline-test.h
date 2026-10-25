@@ -92,10 +92,10 @@ static void TestPlanDeadline() {
     static_assert(offsetof(Ts3nCounters, pdMode) == 0x4244 && offsetof(Ts3nCounters, pdSessions) == 0x4254 &&
                       offsetof(Ts3nCounters, pdLines) == 0x427C && offsetof(Ts3nCounters, fmMode) == 0x4280 &&
                       offsetof(Ts3nCounters, fmInval) == 0x4298 && offsetof(Ts3nCounters, fmServedUs) == 0x42C4 &&
-                      sizeof(Ts3nCounters) == 5296 * 4,
+                      sizeof(Ts3nCounters) == 5300 * 4,
                   "counters v99 layout after v98 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
-    assert(k.version == 134);
+    assert(k.version == 135);
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     memset(&k.pdMode, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, pdMode));
     u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -161,12 +161,14 @@ static void TestPlanDeadline() {
     assert(!PdPlanBegin());
     // 7. IC deadlines by reason: NoStart / Foreign = pdUs, own task = pdOwnUs (0 = exempt, counted)
     k.pdUs = 200000;
-    assert(PdIcUs(RFB_NOSTART) == 200000 && PdIcUs(RFB_FOREIGN) == 200000 && k.pdOwnExempt == 0);
-    assert(PdIcUs(RFB_QFULL) == 0 && PdIcUs(RFB_NOYIELD) == 0 && k.pdOwnExempt == 2);
+    assert(PdIcUs(RFB_NOSTART, false) == 200000 && PdIcUs(RFB_FOREIGN, false) == 200000 && k.pdOwnExempt == 0);
+    assert(PdIcUs(RFB_QFULL, false) == -1 && PdIcUs(RFB_NOYIELD, false) == -1 && k.pdOwnExempt == 2);
     k.pdOwnUs = 3000000;
-    assert(PdIcUs(RFB_QFULL) == 3000000 && k.pdOwnExempt == 2);
+    assert(PdIcUs(RFB_QFULL, false) == 3000000 && k.pdOwnExempt == 2);
+    assert(PdIcUs(RFB_QFULL, true) == -1 && k.pdExemptSc == 1);  // §7.8: a stuck-check last round beats pdOwnUs
+    k.pdExemptSc = 0;
     k.pdMode = 0;
-    assert(PdIcUs(RFB_NOSTART) == 0);
+    assert(PdIcUs(RFB_NOSTART, true) == 0 && k.pdExemptSc == 0);
     k.pdMode = 1, k.pdOwnUs = 0;
     // 8. D1 through CallPlanBudget: a sim-thread plan opens its session; its search sleeps past 2 ms, the next cost call
     //    with the clock read caps it (every edge a wall), the plan fails through its own exit; counted, deadline cleared
@@ -210,6 +212,37 @@ static void TestPlanDeadline() {
     assert(k.pdSessions[0] == 1 && k.pdHit == 3 && k.pdSkipCell == 2 && !t_pd.open && !g_pdTid && !t_fbDeadline);
     assert(SyncIc(0, out, 0x1234, NULL, RFB_QFULL, "nojob", NULL) == out && *(DWORD*)out == 1 && g_pdtRuns[0] == c0 + 1);
     assert(k.pdSessions[0] == 1 && k.pdOwnExempt == 3);
+    // 9b. docs/164 §7.8: an exempt IC's nested Route_PlanLocked opens no session (own task, pdOwnUs 0; before 0.36.78 it
+    //     opened a pdUs one through CallPlanBudget); a stuck-check last round (IcCollect's mark from a refused START) is
+    //     exempt even as NoStart, once; nested in an open session it cannot be: a cut there counts pdCutSc
+    {
+        static_assert(offsetof(Ts3nCounters, pdExemptSc) == 0x52C0 && offsetof(Ts3nCounters, pdCutSc) == 0x52C4 &&
+                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 5300 * 4,
+                      "counters v135 layout after v134 (docs/registry.md)");
+        g_icPlanOrig = [](u8* o, DWORD) -> u8* {
+            assert(t_pdNoCut && !PdPlanBegin() && !t_pd.open && !g_pdTid);
+            *(DWORD*)o = 1;
+            return o;
+        };
+        const LONG s0 = k.pdSessions[0] + k.pdSessions[1];
+        g_rfbHandle = 0, g_collect = 0;
+        assert(SyncIc(0, out, 0x1234, NULL, RFB_QFULL, "nojob", NULL) == out && !t_pdNoCut && k.pdOwnExempt == 4);
+        t_pdScH = 0x1234;
+        assert(SyncIc(0, out, 0x1234, NULL, RFB_NOSTART, "nojob", NULL) == out && !t_pdNoCut && !t_pdScH && k.pdExemptSc == 1);
+        g_scSyncH = 0x1234;
+        assert(IcCollect(0, out, 0x1234, NULL, NULL) == out && !g_scSyncH && k.pdExemptSc == 2);
+        assert(k.pdSessions[0] + k.pdSessions[1] == s0);
+        g_scSyncH = 0x1235;  // another route's mark: not this IC's, and gone after it
+        g_icPlanOrig = PdtIc;
+        assert(IcCollect(0, out, 0x1234, NULL, NULL) == out && !g_scSyncH && k.pdExemptSc == 2 && k.pdSessions[0] + k.pdSessions[1] == s0 + 1);
+        assert(PdPlanBegin());  // nested: the open session keeps its deadline, the last round only marks it
+        assert(PdIcUs(RFB_NOSTART, true) == 0 && t_pd.scLast && k.pdExemptSc == 2);
+        t_pd.dl = 1;
+        assert(PdSkip(0) == 1);
+        PdPlanEnd(0);
+        assert(k.pdCutSc == 1 && !t_pd.open);
+        k.pdCutSc = 0, k.pdExemptSc = 0;
+    }
     // 10. FailMemo on the sync Plan IC (ReplanDedupe's fakes): observe, then serve a failed repeat; a worker-side CallIc (no
     //     t_fmSync) never goes through it
     u8* const* rmSlot = g_orRmSlot;

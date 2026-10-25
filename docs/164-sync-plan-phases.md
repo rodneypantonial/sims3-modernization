@@ -129,7 +129,7 @@ Entry detours on `0x61E500` (6 bytes) and `0x671930` (7 bytes), installed after 
 ### 7.4 Stranding
 
 - Own-task plans are never cut unless `PlanDeadlineOwnMs` is set; a plan that ends before its deadline is untouched.
-- What can change: a plan that would have **succeeded** after more than `PlanDeadlineMs` now fails. `pdHitOk` counts cut plans that still succeeded (found before the cut); every other hit is a plan the cut ended. The loop A/Bs read stranded Sims and route-fail reactions per arm (docs/134 stranded-Sim checks); any stranded Sim in an on arm = raise the deadline (or keep cuts to failing tails only) before any default (ledger I-164-8).
+- What can change: a plan that would have **succeeded** after more than `PlanDeadlineMs` now fails. `pdHitOk` counts plans still running at their deadline that still succeeded (found before any cut, or nothing was cut): info only, not a behaviour change (corrected 2026-10-26, §7.8); every other hit is a plan the cut ended. The loop A/Bs read stranded Sims and route-fail reactions per arm (docs/134 stranded-Sim checks); any stranded Sim in an on arm = raise the deadline (or keep cuts to failing tails only) before any default (ledger I-164-8).
 - FailMemo answers only a failure, only within 500 ms of the real plan, only when route state and world are unchanged (ReplanDedupe's verified rules, docs/150 §13.2); `FailMemo=2` observes first (`fmWouldSame` / `fmWouldDiff`, I-164-9).
 
 ### 7.5 Switches and counters
@@ -150,3 +150,11 @@ Entry detours on `0x61E500` (6 bytes) and `0x671930` (7 bytes), installed after 
 - Repros (`tools/harness/repros.json`): `route-sv-seacheck-freeze`, `route-nopath-crowd-loop`, `route-stuckcheck-reset-loop` flip `plandeadline` + `failmemo` with their existing arms (ABBA, `native_set`); other steps unchanged. They need asi.0332 (an older asi has no v99 fields at those offsets).
 - `tools/harness/queues/repro-check-route.json`: the three jobs now run asi.0332 with `PlanDeadlineMs=1000`, `FailMemo=1`, `minCounters` 99, and also require `OK   route deadline` / `OK   fail memo` in the log. Correctness only (5 min each); timing A/B on a clean night.
 - Effort: ~3 h (build, tests, docs). Queue ~25 min real, 3 game runs.
+
+### 7.8 Addendum 2026-10-26: sync-path exemptions (ts3native 0.36.78, counters v135, `asi.pd2`, NOT run)
+
+Found reading the code after the untested-v020 SV soak (911 `pdOwnExempt`) [verified, code]:
+- **A (real):** an own-task sync IC with `PlanDeadlineOwnMs=0` opened no session, so its nested `Route_PlanLocked` opened one through `CallPlanBudget` -> `PdPlanBegin` with `pdUs` (300 ms): "never cut" own plans were cut. Fix: `PdIcUs` returns -1 for an exempt IC; `SyncIc` runs it with `t_pdNoCut`, which `PdPlanBegin` honours.
+- **B (real):** the sync path ignored the stuck-check tag (`AsyncStart` cleared `g_scTagH` before a refused START fell back to `SyncIc`), so a last round (the only one that resets) was cut. Fix as KindDeadlines' `kdExemptSc`: a tag without a probe mark on a kind-0 START is kept for that route's next Plan IC (`g_scSyncH` -> `IcCollect` -> `SyncIc`), exempt like A and counted `pdExemptSc`. Nested in an already open session it cannot be exempted: a cut there counts the tripwire `pdCutSc`.
+- **Limit:** ts3fixes sends the tag only with `stuckcheckown` (off at release defaults); without it stuck-check plans are untagged NoStart / Foreign sync plans and still get `pdUs`. Covering them needs the tag sent for every stuck-check plan (ts3fixes `RouteBackoff.cs`, not done here).
+- Queue rule: `pdHitOk<=0` was a misread (untested-v020); the rule is now `pdCutSc<=0`. Re-verify queue `tools/harness/queues/plandeadline-verify2.json` (SV 30 min soak + BP `route-stuckcheck-own-loop` with `[RouteAsync] Mode=0` requiring `pdExemptSc>=1`). Selftest `TestPlanDeadline` 9b.
