@@ -171,7 +171,8 @@ namespace Ts3Agent
         // pet_guard {action: "start" | "state" | "cancel", target?}: docs/84 §7.2 fix D-X repro (repros.json pet-guard-cancel).
         // start: a pet of the active household guards an object on the home lot (PetGuardSitutation.GuardObject, the Guard
         // interaction); with no pet in the household a random adult dog is made, joins it next to the object and is tracked
-        // for remove_sims. target = an object id, else a random object on the home lot (no Sim, not carried). Once the pet
+        // for remove_sims. target = an object id, else a random floor object on the home lot (no Sim, not carried, not a door, window, wall,
+        // ceiling, vehicle or hidden object). Once the pet
         // arrives the guard adds a route discourage footprint on a hidden DynamicSlot (Route.AddDiscourageFootprint).
         // cancel: cancels the pet's interactions; the guard's Cleanup then removes the footprint and destroys the slot in the
         // same script call (Remove, then Destroy: the case D dropped). state: guarding / area present, for an "until" step.
@@ -210,8 +211,17 @@ namespace Ts3Agent
                 GameObject target = a.Has("target") ? Util.FindObject(a, "target") : null;
                 if (target == null)
                 {
+                    // floor objects only: doors, windows, wall and ceiling objects, hidden helpers and objects without a catalog
+                    // product never let the guard route close (untriaged runs picked doors, area stayed false; GuardObject.Test
+                    // also refuses parked vehicles)
                     List<GameObject> cand = h.LotHome.GetObjects<GameObject>(delegate(GameObject o)
-                        { return !(o is Sim) && o.Parent == null && o.InWorld; });
+                    {
+                        return !(o is Sim) && o.Parent == null && o.InWorld && o.Product != null && !o.IsWallObject
+                            && !(o is CommonDoor) && !(o is Windows) && !(o is Sims3.Gameplay.Objects.Vehicles.Vehicle)
+                            && !(o is Sims3.Gameplay.Objects.Lighting.LightCeilingLamp) && !(o is Sims3.Gameplay.Objects.Electronics.GoboCeilingLight)
+                            && o.GetHiddenFlags() == HiddenFlags.Nothing;
+                    });
+                    r["candidates"] = cand.Count;
                     if (cand.Count == 0) throw new McpException("no object on the home lot to guard");
                     target = RandomUtil.GetRandomObjectFromList(cand);
                 }
@@ -238,6 +248,7 @@ namespace Ts3Agent
             else if (action == "cancel") pet.InteractionQueue.CancelAllInteractions();
             else if (action != "state") throw new McpException("action must be ensure, start, state or cancel");
             PetGuardSitutation.GuardObject g = pet.InteractionQueue.GetHeadInteraction() as PetGuardSitutation.GuardObject;
+            // the interaction's own field: set after RouteCloseToObject reaches the object, cleared in GuardObject.Cleanup (decompiled C#)
             FieldInfo area = typeof(PetGuardSitutation.GuardObject).GetField("mDiscourageArea", BindingFlags.NonPublic | BindingFlags.Instance);
             GameObject slot = g != null && area != null ? area.GetValue(g) as GameObject : null;
             r["pet"] = pet.FullName;

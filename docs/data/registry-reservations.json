@@ -468,6 +468,16 @@
       "what": "G1 dump round 3 result",
       "at": "2026-10-25T02:06:23.546Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-g1report"
+    },
+    {
+      "id": "fixes-302",
+      "kind": "fixes",
+      "from": 302,
+      "to": 302,
+      "by": "owstuckslice-sel",
+      "what": "OverwatchStuck.cs overwatchstuckslice: longest stretch measured at the IsSelectable hook (us), docs/145 §12",
+      "at": "2026-10-25T20:56:38.446Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
