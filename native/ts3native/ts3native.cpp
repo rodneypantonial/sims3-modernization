@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.66"
+#define TS3NATIVE_VERSION "0.36.67"
 
 typedef unsigned char u8;
 
@@ -2037,8 +2037,11 @@ struct Ts3nCounters {
     LONG cpLateUs;                     // +0x51A0, trap us from minute CallSitesWarmMin on (the after-warm-up cost)
     LONG cpLateMin;                    // +0x51A4, minutes in cpLateUs (ms/s = cpLateUs / cpLateMin / 60000)
     LONG cpSpare[5];                   // +0x51A8, reserved with native-v130 (16 int32)
+    // v131 (0.36.67, docs/189 §16 ladder measurement, p6wait.cpp): [P6Waits] arm from the in-load loop, not the P6 switch
+    LONG p6wArmSet;                    // +0x51BC, switch p6warm (native_set): 0 = arm = routesnapplan (as before), 1 = off, 2 = on
+    LONG p6wArmSpare[3];               // +0x51C0, reserved with native-v131 (4 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {130,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {131,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2522,6 +2525,11 @@ static void MwJobEnd(DWORD seq);
 enum { P6O_PLAIN, P6O_TAKEN, P6O_BORROWED, P6O_STALE, P6O_REFUSED, P6O_NONE, P6O_N };
 enum { P6W_LOCK, P6W_GATE, P6W_RTWAIT, P6W_RESULT, P6W_HOST, P6W_N };
 static __declspec(thread) int t_p6wOut, t_p6wArm;
+// the in-load loop's arm when it sets p6warm (ladder rungs keep the P6 switch on in both arms, docs/189 §16), else the P6 switch
+static int P6wArmNow() {
+    const Ts3nCounters& k = ts3native_counters;
+    return k.p6wArmSet ? k.p6wArmSet == 2 : k.p6Plan != 0;
+}
 static void P6wWait(DWORD tok, int cls, int site, LONG us);  // sim thread: tok = MwSeqNow() at the wait's start, site 1 + gate
 static void P6wJobEnd(DWORD seq, LONG spanUs);                // worker, at the job's +0x918 release
 static volatile DWORD g_asyncSeq;  // the running job's seq (worker, before A_RUNNING)
@@ -2985,7 +2993,7 @@ static void ServeAsync() {
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         t_hcJob = ++g_hcJobSeq;                     // hostcalls.cpp: door keys and the memo are per job
         t_p6wOut = j->p4 >= 2 ? P6O_REFUSED : P6O_PLAIN;  // [P6Waits]: armed until P5Plan says taken / stale
-        t_p6wArm = k.p6Plan != 0;                          // [P6Waits]: the arm = the P6 switch at the job's start
+        t_p6wArm = P6wArmNow();                            // [P6Waits]: the arm at the job's start
         CallIc(j->kind, j->result, j->handle, j->pt);
         t_hcJob = 0;
         LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below

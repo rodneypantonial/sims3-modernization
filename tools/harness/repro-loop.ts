@@ -197,7 +197,31 @@ export const STOP_LINE = /((?:stopped at \d+ events|loop (?:cap|window end) reac
 
 // ag: agent call (patches reads, pings); step: profile-world's step runner (logs, fail-fast on a failed non-optional step);
 // halted: window over (cap, clock guard, another stop)
-export type LoopIO = StepIO;
+// set_speed while the game speed is locked (a dialog is open or the game is saving; ip-p6int-stalelot-ab 2026-10-25 failed on it):
+// log the open dialog, retry every 5 s; fail-fast rule: progress checked every 30 s (still locked = a miss), 2 misses = the step
+// fails with the dialog named. r0 = the first answer; any other answer goes back unchanged.
+const LOCKED = /game speed is locked/;
+export async function untilUnlocked(call: () => Promise<any>, r0: any,
+  io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void; dialog: () => Promise<string> }) {
+  if (r0?.ok || !LOCKED.test(String(r0?.error))) return r0;
+  const t0 = io.now();
+  let r = r0, misses = 0, next = t0 + 30000;
+  io.log(`set_speed: game speed locked, open dialog ${await io.dialog()}; retrying every 5 s (fail after 2 x 30 s)`);
+  for (;;) {
+    await io.sleep(5000);
+    r = await call();
+    if (r?.ok || !LOCKED.test(String(r?.error))) { io.log(`set_speed: unlocked after ${((io.now() - t0) / 1000).toFixed(0)} s`); return r; }
+    if (io.now() < next) continue;
+    const d = await io.dialog();
+    if (++misses >= 2) return { ...r, error: `${r.error}; still locked after ${((io.now() - t0) / 1000).toFixed(0)} s (2 checks), open dialog ${d}` };
+    io.log(`set_speed: still locked after ${((io.now() - t0) / 1000).toFixed(0)} s (check ${misses} of 2), open dialog ${d}`);
+    next += 30000;
+  }
+}
+
+// onArm: called at each firing's start, before its first step (profile-world.ts: arm slice + ts3native snapshot for wait-ab.ts
+// and hitch-ab.ts, docs/189 §16)
+export type LoopIO = StepIO & { onArm?: (arm: Arm, firing: number) => Promise<void> };
 
 export async function runLoop(loop: Loop, capMs: number, io: LoopIO): Promise<LoopResult> {
   const t0 = io.now(), ev: Record<Arm, number> = { on: 0, off: 0 }, fired: Partial<Record<Arm, number>> = Object.fromEntries(loop.arms.map(a => [a, 0]));
@@ -208,6 +232,7 @@ export async function runLoop(loop: Loop, capMs: number, io: LoopIO): Promise<Lo
     for (const arm of loop.arms) {
       if (io.halted()) return done('window');
       firings++; fired[arm]!++;
+      await io.onArm?.(arm, firings);
       let n = 0;
       for (const s of loop.steps) {
         if (io.halted()) return done('window'); // a firing cut short still counts what it saw
@@ -246,6 +271,23 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const steps = (count?: LoopStep['count']): LoopStep[] => [{ cmd: 'patches', args: { overwatchspread: '$on' }, waitS: 1, note: 'arm' }, { cmd: 'fire', args: ['all', 1], waitS: 45, note: 'fire', ...(count && { count }) }];
   const L = (until: Until, count?: LoopStep['count'], maxMinutes?: number) => checkLoop({ steps: steps(count), arms: ['off', 'on', 'on', 'off'], until, maxMinutes });
 
+  // untilUnlocked: unlocks on the 3rd retry (15 s); stays locked -> fails at the 2nd 30 s check with the dialog; other errors pass
+  { let t = 0, n = 0; const lines: string[] = [];
+    const lio = { sleep: async (ms: number) => { t += ms; }, now: () => t, log: (l: string) => lines.push(l), dialog: async () => '{"open":true,"dialog":"Save"}' };
+    const lockedR = { ok: false, error: 'game speed is locked (a dialog is open or the game is saving)' };
+    let r = await untilUnlocked(async () => ++n >= 3 ? { ok: true } : lockedR, lockedR, lio);
+    assert.deepEqual([r.ok, t, lines.length], [true, 15000, 2]);
+    t = 0; lines.length = 0;
+    r = await untilUnlocked(async () => lockedR, lockedR, lio);
+    assert.deepEqual([r.ok, t], [false, 60000]); assert.match(r.error, /still locked after 60 s \(2 checks\), open dialog \{"open":true,"dialog":"Save"\}/);
+    assert.equal(lines.length, 2); // first notice + check 1
+    const other = { ok: false, error: 'no such speed' };
+    assert.equal(await untilUnlocked(async () => ({ ok: true }), other, lio), other); }
+  // onArm: once per firing, before its steps, with the arm and firing number
+  { const s0 = sim(() => 1), seen: string[] = [];
+    await runLoop(L({ perArm: 2 }), 30 * 60000, { ...s0.io, onArm: async (a, n) => { seen.push(`${a}${n}:${s0.log.length}`); } });
+    assert.deepEqual(seen.map(x => x.split(':')[0]), ['off1', 'on2', 'on3', 'off4']);
+    assert.equal(seen[1].split(':')[1], String(s0.log.length / 4)); } // firing 2 starts after firing 1's steps
   // firings counted: perArm 6 -> 3 ABBA cycles (12 firings), the old 12-firing repro; notes and $on as written by hand there
   let s = sim(() => 1), r = await runLoop(L({ perArm: 6 }), 30 * 60000, s.io);
   assert.deepEqual([r.why, r.events, r.firings, r.cycles], ['rule', { on: 6, off: 6 }, 12, 3]);

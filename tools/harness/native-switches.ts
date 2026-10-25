@@ -11,7 +11,8 @@ export const counterSwitches: Record<string, number> = { jobyield: 0x45CC, pland
 // load) the way --ab does; handled in profile-world.ts, not by the agent. Values are written as given (1/0; a mode number for earlyout).
 // Also the two caps the game reads per plan/job (not --ab switches): synccapus = [RouteAsync] SyncCapMs, fbjobcapus = FbJobCapMs, in us.
 // docs/164 §7: plandeadlineus / plandeadlineownus = [RouteAsync] PlanDeadlineMs / PlanDeadlineOwnMs in us (needs the ini value > 0 to install)
-export const nativeValues: Record<string, number> = { synccapus: 0x3164, fbjobcapus: 0x3550, plandeadlineus: 0x4248, plandeadlineownus: 0x424C };
+// p6warm (v131, docs/189 §16): [P6Waits] arm from the in-load loop (0 = the P6 switch, 1 = off, 2 = on); ladder loops set "$on:2:1"
+export const nativeValues: Record<string, number> = { synccapus: 0x3164, fbjobcapus: 0x3550, plandeadlineus: 0x4248, plandeadlineownus: 0x424C, p6warm: 0x51BC };
 
 // node tools/harness/native-switches.ts --self-check: every offset above names exactly one LONG field of Ts3nCounters in
 // ts3native.cpp (its "+0x..." comment), so a counters layout change cannot leave --ab / native_set writing the wrong field

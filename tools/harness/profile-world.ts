@@ -76,7 +76,7 @@ import { parseArgs } from 'node:util';
 import { checkRequire, numericFields, parseRequire, stepTally } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
-import { isSetup, runLoop, runStep, stopLine, withRule } from './repro-loop.ts';
+import { isSetup, runLoop, runStep, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
 import { counterSwitches, nativeNames, nativeValues } from './native-switches.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
@@ -386,7 +386,11 @@ async function nativeSet(args: Record<string, unknown>): Promise<{ ok: boolean; 
     const val = Number(v === true ? 1 : v === false ? 0 : v);
     if (!Number.isInteger(val)) return { ok: false, error: `native_set: ${n} value ${v} is not an integer` };
     if (nativeNames.includes(n)) await get(`native?${n}=${val}`);
-    else if (n in counterSwitches || n in nativeValues) await get(`nativeexport?name=ts3native_counters&offset=${counterSwitches[n] ?? nativeValues[n]}&value=${val}`);
+    else if (n in counterSwitches || n in nativeValues) {
+      // read back: a probe that writes 0/1 only (before 2026-10-25) left HoldKeyed=2 / p6warm=2 unset without an error
+      const w = await get(`nativeexport?name=ts3native_counters&offset=${counterSwitches[n] ?? nativeValues[n]}&value=${val}`);
+      if (w?.value !== val) return { ok: false, error: `native_set: ${n}=${val} did not stick (reads ${w?.value})` };
+    }
     else return { ok: false, error: `native_set: unknown ts3native switch ${n}` };
     done[n] = val;
   }
@@ -419,7 +423,10 @@ const reproFail = async (why: string) => {
 };
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
 const reproStep = async (s: any) => {
-  const r = s.cmd === 'native_set' ? await nativeSet(s.args) : await ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : undefined);
+  const call = () => s.cmd === 'native_set' ? nativeSet(s.args) : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : undefined);
+  let r = await call();
+  if (s.cmd === 'set_speed') r = await untilUnlocked(call, r, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`),
+    dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) });
   console.log(`${stamp()} repro ${values.repro} step ${s.cmd}${s.note ? ` [${s.note}]` : ''}${isSetup(s) ? ' (setup)' : ''}: ${JSON.stringify(r).slice(0, 200)}`);
   appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), cmd: s.cmd, args: s.args, note: s.note, r }) + '\n'); // full result: the log line is cut
   stepAnswers.push({ cmd: s.cmd, r });
@@ -436,8 +443,14 @@ const reproRun = (async () => {
   // shortcut: 65 s even in a reused session (whose start edge is only 15 s), upgrade when reuse measurement matters
   if (Date.now() < at(65)) { console.log(`${stamp()} loop waits for the end of the excluded first minute`); await sleep(at(65) - Date.now()); }
   const capMs =Math.min(reproLoop.maxMinutes ?? mins, mins) * 60000 - (Date.now() - t0); // the loop cap counts from the window start
+  // in-load arms as --ab slices (docs/189 §16): slice 0 = the lead-in (warm-up, not counted), then one slice per firing with a
+  // ts3native snapshot at its start, so wait-ab.ts and hitch-ab.ts split the whole arm window per arm (<tag>-ab.json loop: true)
+  writeFileSync(`${pre}-ab-native.jsonl`, '');
+  const loopSnap = () => get('native').then(c => appendFileSync(`${pre}-ab-native.jsonl`, JSON.stringify({ i: slices.length, s: (Date.now() - t0) / 1000, c }) + '\n')).catch(() => {});
+  await loopSnap(); slices.push({ from: (Date.now() - t0) / 1000, on: false, warmup: true } as typeof slices[number]);
+  const onArm = async (arm: string) => { await loopSnap(); slices.push({ from: (Date.now() - t0) / 1000, on: arm === 'on' }); };
   try {
-    const r = await runLoop(reproLoop, capMs, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs) });
+    const r = await runLoop(reproLoop, capMs, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs), onArm });
     if (r.why !== 'window') stopWindow(stopLine(r, reproLoop.until), { loop: r, until: reproLoop.until });
     else console.log(`${stamp()} ${stopLine(r, reproLoop.until)}`);
   } catch (e: any) { await reproFail(e.message); }
@@ -563,6 +576,10 @@ if (hitchTasks.length) {
   if (fails.length) process.exitCode = 1;
 }
 if (abNames.length) { writeFileSync(`${pre}-ab.json`,JSON.stringify({ names: abNames, slices }, null, 1)); await ag('patches', Object.fromEntries(abNames.map(n => [n, true]))); }
+if (reproLoop && slices.length) { // the last firing's end snapshot, then the arm slices (loop: hitch-ab keeps every firing slice whole)
+  await get('native').then(c => appendFileSync(`${pre}-ab-native.jsonl`, JSON.stringify({ i: slices.length, s: (Date.now() - t0) / 1000, c }) + '\n')).catch(() => {});
+  writeFileSync(`${pre}-ab.json`, JSON.stringify({ names: [`loop:${values.repro}`], loop: true, slices }, null, 1));
+}
 writeFileSync(`${pre}-stuck.json`, JSON.stringify(stuck, null, 1));
 if (stuck.length) await reproSave(ag, values.tag!, stuck);
 console.log(`${stamp()} stuck Sims: ${stuck.length}${stuck.length ? ` (${stuck.map(x => `${x.name}${x.shortcut ? ` [teleported: ${x.shortcut}]` : ''} on ${x.interaction}`).join('; ')})` : ''}`);

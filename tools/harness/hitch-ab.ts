@@ -37,15 +37,16 @@ const SKIP_S = 60, SETTLE_S = 15;
 
 type H = Record<string, any> & { t: number; wallMs: number };
 type Row = Record<string, number>;
-type Slice = { from: number; on: boolean };
+type Slice = { from: number; on: boolean; loop?: boolean }; // loop: an in-load loop firing (profile-world.ts, <tag>-ab.json loop: true)
 export type Arm = { iters: number; secs: number; hitches: H[]; excl: Map<string, ExclRow>; freezes?: number[] }; // hitches, freezes = real ones only
 type Fz = { t0: number; t1: number; gapMs: number; iters: number };
 type Pct = { ms: number; bounded: boolean };
 
 // arm of each seconds row (row i ~ second i of the run); without slices every row is 'all' (the first minute goes out as an
 // excluded window in splitRun, so its hitches are listed)
-// which --ab slices count: slice 0 (warm-up) out, a last slice under half length out
+// which --ab slices count: slice 0 (warm-up) out, a last slice under half length out; loop firings: every one after slice 0
 const sliceKeep = (n: number, slices: Slice[]) => {
+  if (slices[1]?.loop) return slices.map((_, i) => i > 0);
   const len = slices.length > 1 ? slices[1].from - slices[0].from : Infinity;
   return slices.map((sl, i) => i > 0 && (i < slices.length - 1 || n - sl.from >= len / 2));
 };
@@ -66,7 +67,7 @@ export function rowArms(n: number, slices?: Slice[]): (string | null)[] {
   const keep = sliceKeep(n, slices);
   return Array.from({ length: n }, (_, i) => {
     let cur = -1; slices.forEach((sl, k) => { if (i >= sl.from) cur = k; });
-    return cur >= 0 && keep[cur] && i - slices[cur].from >= SETTLE_S ? (slices[cur].on ? 'on' : 'off') : null;
+    return cur >= 0 && keep[cur] && i - slices[cur].from >= (slices[cur].loop ? 0 : SETTLE_S) ? (slices[cur].on ? 'on' : 'off') : null;
   });
 }
 
@@ -118,12 +119,18 @@ export function loadRun(tag: string) {
     .sort((a, b) => statSync(join(PROFILE, b)).mtimeMs - statSync(join(PROFILE, a)).mtimeMs)[0];
   if (!hf) throw new Error(`no ${tag}-<secs>-hitches.jsonl in ${PROFILE}`);
   const rows = csvRows(readFileSync(join(PROFILE, hf.replace('-hitches.jsonl', '-seconds.csv')), 'utf8')), hitches: H[] = jsonl(join(PROFILE, hf));
-  const abf = join(PROFILE, `${tag}-ab.json`), slices = existsSync(abf) ? JSON.parse(readFileSync(abf, 'utf8')).slices as Slice[] : undefined;
+  const abf = join(PROFILE, `${tag}-ab.json`), ab = existsSync(abf) ? JSON.parse(readFileSync(abf, 'utf8')) : undefined;
+  const slices = ab ? (ab.slices as Slice[]).map(sl => ab.loop ? { ...sl, loop: true } : sl) : undefined;
   const secs = Number(/-(\d+)-hitches/.exec(hf)![1]), ctx = runContext(tag, rows, secs);
   const freezes: Fz[] = jsonl(join(PROFILE, hf.replace('-hitches.jsonl', '-freezes.jsonl'))); // none before docs/162: arms get no freezes
   // invalid: profiler cut short, noisy machine, crash (worst-hitches.ts runInvalid): shown, left out of pairs and pools
-  return { tag, secs, rows, hitches, freezes, slices, ctx, arms: splitRun(rows, hitches, slices, ctx, freezes), invalid: ctx.invalid };
+  return { tag, secs, rows, hitches, freezes, slices, ctx, arms: splitRun(rows, hitches, slices, loopCtx(ctx, slices), freezes), invalid: ctx.invalid };
 }
+
+// in-load loop arms (docs/189 §16): the whole firing window is the arm, so its repro-triggered windows stay in (they are what
+// the arm measures); probe calls, sampler, profiler edges and the first minute still go out. --scenario keeps its own view.
+export const loopCtx = <C extends Pick<RunCtx, 'wins'>>(ctx: C, slices?: Slice[]): C =>
+  slices?.[1]?.loop ? { ...ctx, wins: ctx.wins.filter(w => w.why !== 'repro-triggered') } : ctx;
 
 // tags given as full tags or prefixes of profile tags
 export function expandTags(args: string[]) {
@@ -577,6 +584,13 @@ function selfCheck() {
   // --ab: slices of 60 s from 0 (warm-up), on/off/on; 15 s settle; last slice 180-200 is under half length -> out
   const ab = splitRun(rows, hs, [{ from: 0, on: true }, { from: 60, on: false }, { from: 120, on: true }, { from: 180, on: false }]);
   assert.equal(ab.off.secs, 45); assert.equal(ab.on.secs, 45); assert.equal(ab.off.hitches.length, 15); assert.equal(ab.on.hitches.length, 8);
+  // in-load loop slices (docs/189 §16): lead-in 65-70 out, firings 70/100/130/160 whole (no settle, short last kept), and the
+  // repro-triggered window inside a firing stays in the arm
+  const lsl = [{ from: 65, on: false }, { from: 70, on: false }, { from: 100, on: true }, { from: 130, on: true }, { from: 160, on: false }].map(x => ({ ...x, loop: true }));
+  const lwins = { wins: [...baseWins(rows), { a: 149_000, b: 149_500, why: 'repro-triggered' as const, what: 'crowd_go' }], foreground: false };
+  const lpr = splitRun(rows, [...hs, { t: 149_400, wallMs: 900, steps: 3 }], lsl, loopCtx(lwins, lsl));
+  assert.equal(lpr.on.secs, 60); assert.equal(lpr.off.secs, 30 + 38); assert.equal(lpr.on.hitches.length, 21); assert.equal(lpr.on.excl.size, 0);
+  assert.equal(loopCtx(lwins, undefined), lwins); // --ab and plain runs keep every window
   // causes
   assert.equal(causeOf({ t: 0, wallMs: 900, route: 800, threaded: 850, byEntry: {} }, { ms: 790, ic: 'IC Plan', reason: 'NoStart' }), 'sync route plan: IC Plan NoStart');
   assert.equal(causeOf({ t: 0, wallMs: 400, threaded: 380, rtLock: 300, rtMaxKey: '0x00760bff' }, null), 'route job wait: gate 10 goal step (sync plan)');
