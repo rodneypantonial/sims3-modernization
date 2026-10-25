@@ -1,6 +1,6 @@
 # 191. Memory leak detection plan
 
-Status: plan only (2026-10-25), nothing built. Companion to docs/190 (memory metrics spec) and docs/66 (address-space budget).
+Status: plan (2026-10-25); step 1 done (docs/192, `tools/script-leak-scan.ts`, `docs/data/script-leak-candidates.csv`). Companion to docs/190 (memory metrics spec) and docs/66 (address-space budget).
 
 ## Why
 
