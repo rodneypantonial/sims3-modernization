@@ -131,6 +131,27 @@ static void TestCrashForensics() {
     cx.Eip = 0x5EE23C;
     CfOnFault(&xp);
     assert(k.cfDumps == dm0 + 1 && k.cfRingHit == rh1 + 2);  // ecx and the fault address
+    // docs/67 §17: a wild call (illegal instruction, eip in a freed block) dumps too, with eip as the fault address
+    DWORD stk[2] = {0x0050ED8E, 0};
+    r.ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION, r.NumberParameters = 0;
+    cx.Eip = (DWORD)(uintptr_t)(obj + 1), cx.Esp = (DWORD)(uintptr_t)stk;
+    CfOnFault(&xp);
+    assert(k.cfDumps == dm0 + 2 && k.cfRingHit == rh1 + 4);
+
+    // docs/67 §17: scene node check (0xC5FA60) on dummies: .rdata vtable passes, garbage / unreadable counted, NULL skipped
+    static DWORD good[2];
+    good[0] = (DWORD)(uintptr_t)vtab;
+    DWORD sp[4] = {0x00C5FACD, (DWORD)(uintptr_t)good, 0x11, 0x22};
+    const LONG sb = g_stBad;
+    StCheck(sp, 0x1234);
+    assert(g_stBad == sb);
+    sp[1] = (DWORD)(uintptr_t)obj;  // obj[0] = 0x123: outside .rdata
+    StCheck(sp, (DWORD)(uintptr_t)good);
+    sp[1] = 0x1000;  // unreadable
+    StCheck(sp, 0x1000);
+    sp[1] = 0;
+    StCheck(sp, 0);
+    assert(g_stBad == sb + 2);
 
     VirtualFree(pg, 0, MEM_RELEASE);
     g_cfOn = 0, g_cfEraseOrig = NULL, g_cfClrOrig = NULL, g_cfVtLo = g_cfVtHi = 0, g_cfDumpN = 0, g_cfBadLogs[0] = g_cfBadLogs[1] = 0, g_cfHeapLogs = 0;
