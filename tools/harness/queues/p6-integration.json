@@ -560,7 +560,7 @@
     {
       "id": "ip-p6int-ask-ab",
       "note": "docs/189 integration (c) timing ladder rung 6/7, IP, one load: in-load ABBA on repro route-queuefull-p6int-ask-loop (off = the rungs below on, on = + asklent=1 doormemox=1). [RouteSnap] AskLent + DoorMemoX acting (docs/189 §13); DoorMemoX=1 ONLY after dmxMismatch 0 in the correctness jobs (else run with doormemox 0 in both arms). VerifyEvery=0, ShareCuts 1, DoorMemo 0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on, CrashForensics off (timing). 16 firings per arm (~10 min per arm). CLEAN MACHINE ONLY (machine-load line < 10% other CPU, no clock drop, Spotify closed; else rerun). Read: node tools/harness/hitch-ab.ts <tag> (p99 / p99.9 / max, counts >= 100/300/500/1000 ms per arm) and node tools/harness/wait-ab.ts <tag> (sim +0x918 wait by arm, gate 10 0x760BFF, gate 0 0x62EF7A, F-G 0x631F40, job / collect waits), p6 waits lines by arm, moved waits lines. Stop rule: keyed wait up or it/s down > 2% on the on arm = read [MovedWaits] before the next rung. GATED: run only if the correctness jobs passed their shadow rule for this rung (see the rung text); else skip (--from the next id).",
-      "asi": "game-copy/ts3native.asi.p6meas",
+      "asi": "game-copy/ts3native.asi.flight",
       "save": "Baseline-IP-Spring",
       "minCounters": 131,
       "nativeRequire": "m2Off<=0,m2Trips<=2,hgTrip<=0,hgLongHold<=0,stlVer_1<=0,dmxMismatch<=0,p5bWdEscalate<=0",
@@ -642,7 +642,7 @@
     {
       "id": "ip-p6int-kinds-ab",
       "note": "docs/189 integration (c) timing ladder rung 7/7, IP, one load: in-load ABBA on repro route-queuefull-p6int-kinds-loop (off = the rungs below on, on = + routesnapkinds=1 routesnapforeign=1). [RouteSnap] TakeKindsAll + TakeForeign (docs/189 §12, §4.1); ini TakeKindsAll=1 (install), FallbackAsync=1 + FbJobCapMs=300 so foreign STARTs exist. VerifyEvery=0, ShareCuts 1, DoorMemo 0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on, CrashForensics off (timing). 16 firings per arm (~10 min per arm). CLEAN MACHINE ONLY (machine-load line < 10% other CPU, no clock drop, Spotify closed; else rerun). Read: node tools/harness/hitch-ab.ts <tag> (p99 / p99.9 / max, counts >= 100/300/500/1000 ms per arm) and node tools/harness/wait-ab.ts <tag> (sim +0x918 wait by arm, gate 10 0x760BFF, gate 0 0x62EF7A, F-G 0x631F40, job / collect waits), p6 waits lines by arm, moved waits lines. Stop rule: keyed wait up or it/s down > 2% on the on arm = read [MovedWaits] before the next rung.",
-      "asi": "game-copy/ts3native.asi.p6meas",
+      "asi": "game-copy/ts3native.asi.flight",
       "save": "Baseline-IP-Spring",
       "minCounters": 131,
       "nativeRequire": "m2Off<=0,m2Trips<=2,hgTrip<=0,hgLongHold<=0,stlVer_1<=0,dmxMismatch<=0,p5bWdEscalate<=0",
