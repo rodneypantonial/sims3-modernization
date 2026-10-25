@@ -159,6 +159,8 @@ struct UdMemStat {
     const void* gBase;  // allocation being summed (regions of one allocation are contiguous in the walk)
     u64 gRes, gCom;
     bool gPriv, gGuard;
+    uintptr_t ownLo, ownLen;  // [MemDiag] self-test view: MEM_MAPPED regions starting in [ownLo, ownLo + ownLen) -> ownMapped
+    u64 ownMapped;
 };
 static void UdMemGroupEnd(UdMemStat& s) {  // classify the allocation summed so far
     if (s.gPriv && s.gGuard) s.stkRes += s.gRes, s.stkCom += s.gCom;
@@ -184,6 +186,7 @@ static void UdMemAdd(UdMemStat& s, const MEMORY_BASIC_INFORMATION& m) {
     }
     if (m.State == MEM_COMMIT) s.commit += m.RegionSize;
     (m.Type == MEM_IMAGE ? s.image : m.Type == MEM_MAPPED ? s.mapped : s.priv) += m.RegionSize;
+    if (m.Type == MEM_MAPPED && (uintptr_t)m.BaseAddress - s.ownLo < s.ownLen) s.ownMapped += m.RegionSize;
 }
 static const DWORD kUdLowBigMB = 256;  // largest free block under this: Error 12 / crash-on-save territory (docs/66)
 static const char* UdLimitText(u64 top) {  // top = highest user address + 1
@@ -203,12 +206,13 @@ static bool UdMemLow(char* out, size_t cap, DWORD bigMB) {  // the warning line,
     return true;
 }
 static volatile DWORD g_udLowBigMB = 0xFFFFFFFF;  // session low of the largest free block
-static LONG UdMemWalk(UdMemStat& s, u64* top) {  // one VirtualQuery walk; returns its cost in us
+static LONG UdMemWalk(UdMemStat& s, u64* top, const void* ownLo = NULL, size_t ownLen = 0) {  // one VirtualQuery walk; returns its cost in us
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     SYSTEM_INFO si;
     GetSystemInfo(&si);
     s = {};
+    s.ownLo = (uintptr_t)ownLo, s.ownLen = ownLen;
     MEMORY_BASIC_INFORMATION m;
     for (uintptr_t a = (uintptr_t)si.lpMinimumApplicationAddress; a < (uintptr_t)si.lpMaximumApplicationAddress;) {
         if (!VirtualQuery((void*)a, &m, sizeof(m))) break;

@@ -23,6 +23,27 @@ static void TestMemDiag() {
         assert(s.privCommit == (16ull << 20) + (12ull << 10) + (128ull << 20) && s.mapped == 64ull << 20 && s.regions == 8);
     }
 
+    // [MemDiag] self-test view: only MEM_MAPPED regions starting inside [ownLo, ownLo + ownLen) count; the map total has all
+    {
+        UdMemStat o = {};
+        o.ownLo = 0x20000000, o.ownLen = 1 << 20;
+        MEMORY_BASIC_INFORMATION m = {};
+        m.State = MEM_COMMIT, m.Type = MEM_MAPPED, m.RegionSize = 1 << 20;
+        for (uintptr_t base : {0x20000000u, 0x20100000u, 0x1FF00000u}) m.AllocationBase = m.BaseAddress = (void*)base, UdMemAdd(o, m);
+        m.Type = MEM_PRIVATE, m.AllocationBase = m.BaseAddress = (void*)0x20000000;
+        UdMemAdd(o, m);
+        assert(o.ownMapped == 1u << 20 && o.mapped == 3u << 20);
+    }
+    // file-mapping verdict (0 ok, 1 retry, 2 fail): the walk's count of our own view decides; the whole-process total only
+    // triggers retries (run 2026-10-25: streaming moved it +36.12 / back -30.62 with the view exact)
+    {
+        const u64 w = 32ull << 20;
+        assert(MdMapVerdict(w, 0, w, 32.0, 32.0, 0.5, false) == 0 && MdMapVerdict(w, 0, w, 32.3, 31.8, 0.5, true) == 0);
+        assert(MdMapVerdict(w, 0, w, 36.12, 30.62, 0.5, false) == 1 && MdMapVerdict(w, 0, w, 36.12, 30.62, 0.5, true) == 0);
+        assert(MdMapVerdict(w - 4096, 0, w, 32.0, 32.0, 0.5, false) == 2 && MdMapVerdict(0, 0, w, 32.0, 32.0, 0.5, false) == 2);
+        assert(MdMapVerdict(w, 4096, w, 32.0, 32.0, 0.5, false) == 1 && MdMapVerdict(w, 4096, w, 32.0, 32.0, 0.5, true) == 2);
+    }
+
     // sample names -> tags; world events (travel save, world switch)
     assert(!strcmp(MdTag("diag: memory at world load #2"), "load") && !strcmp(MdTag("save: memory at start #1"), "save-start"));
     assert(!strcmp(MdTag("save: memory at end #1"), "save-end") && !strcmp(MdTag("diag: memory at exit"), "exit"));
@@ -152,7 +173,7 @@ static void TestMemDiag() {
     UdtLog(buf, sizeof(buf), h);
     if (!pass) printf("%s\n", strstr(buf, "diag: mem selftest") ? strstr(buf, "diag: mem selftest") : buf);
     assert(pass && strstr(buf, "diag: mem selftest PASS") && !strstr(buf, " FAIL"));
-    assert(strstr(buf, "diag: mem selftest thread stack 4 MB reserve stkRes +") && strstr(buf, "diag: mem selftest file mapping 32 MB map +32.0"));
+    assert(strstr(buf, "diag: mem selftest thread stack 4 MB reserve stkRes +") && strstr(buf, "diag: mem selftest file mapping 32 MB map view +32.00, after 0.00 (want +32.00 exact); total +32.0"));
     assert(strstr(buf, " selftest ev=selftest-leak-before ") && strstr(buf, " selftest ev=selftest-leak-after "));
     assert(strstr(buf, "diag: mem selftest leak 8 x 1 MB wPriv +8.") && strstr(buf, "diag: mem selftest cross-check: OS private "));
     assert(g_mdPass & (1 << MD_STKRES) && !g_mdFail);
@@ -163,6 +184,6 @@ static void TestMemDiag() {
     k.plKB = savedPl, k.spKB = savedSp;
     g_log = saved;
     CloseHandle(h);
-    printf("mem diag: allocation grouping (stacks, arenas), tags + world events, fake EA heap / GC / ResourceCache reads, line "
+    printf("mem diag: allocation grouping (stacks, arenas), own-view mapped count + verdict, tags + world events, fake EA heap / GC / ResourceCache reads, line "
            "format + marks, self-test on this process (commit, arena, stack, mapping, routesnap heap, leak, OS cross-check) ok\n");
 }

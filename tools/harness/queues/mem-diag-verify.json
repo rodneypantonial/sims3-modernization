@@ -2,8 +2,8 @@
   "jobs": [
     {
       "id": "bp-memdiag-selftest-build-save",
-      "note": "docs/191 module 1 / docs/190 phase 1 [MemDiag] verify (correctness only, never timing: SelfTest leaks 8 MB on purpose). One Bridgeport load, the self-test 30 s after it (VirtualAlloc commit, 64 MiB arena-like reserve, thread stack, file mapping, routesnap heap, EA heap direct block, 8 x 1 MB synthetic leak, OS cross-check), Build mode in/out bracketed by mem_mark, one scratch save (repro memdiag-build-save). Needs game-copy/ts3native.asi.memdiag (0.36.69) and the main checkout's ts3agent rebuilt with mem_mark. Pass: self-test PASS with the EA step run, every checked field ok (no '!' mark), diag: mem lines at load, leak before/after, the three build marks, save start and end.",
-      "asi": "game-copy/ts3native.asi.memdiag",
+      "note": "docs/191 module 1 / docs/190 phase 1 [MemDiag] verify (correctness only, never timing: SelfTest leaks 8 MB on purpose). One Bridgeport load, the self-test 30 s after it (VirtualAlloc commit, 64 MiB arena-like reserve, thread stack, file mapping, routesnap heap, EA heap direct block, 8 x 1 MB synthetic leak, OS cross-check), Build mode in/out bracketed by mem_mark, one scratch save (repro memdiag-build-save). Needs game-copy/ts3native.asi.memdiag2 (0.36.75: the file-mapping step checks the walk's count of its own view, the map total only retries; the 2026-10-25 14:01 run failed map on streaming) and the main checkout's ts3agent rebuilt with mem_mark. Pass: self-test PASS with the EA step run, every checked field ok (no '!' mark), diag: mem lines at load, leak before/after, the three build marks, save start and end.",
+      "asi": "game-copy/ts3native.asi.memdiag2",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "ini": { "MemDiag.Enabled": 1, "MemDiag.SelfTest": 1 },
@@ -12,6 +12,7 @@
         "^diag: mem fields \\(docs/190 phase 1;": 1,
         "^diag: mem #\\d+ load ": 1,
         "^diag: mem selftest commit 48 MB priv \\+": 1,
+        "^diag: mem selftest file mapping 32 MB map view \\+32\\.00, after 0\\.00 .* ok, try ": 1,
         "^diag: mem selftest EA heap direct block 8 MB eaDir .* ok, try ": 1,
         "^diag: mem #\\d+ selftest ev=selftest-leak-before ": 1,
         "^diag: mem #\\d+ selftest ev=selftest-leak-after ": 1,
