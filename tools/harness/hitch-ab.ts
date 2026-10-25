@@ -248,8 +248,12 @@ export function toolsOn(row: { ini?: Record<string, unknown> | null; run?: { pro
   // the stack samplers run only in a plain window (profile-world.ts `window`)
   if (!p.noSamplers && !(p.ab || p.taskstall || p.repro || p.inroom || p.watchstalk || p.livereads2 || p.f4b || p.vres || p.vresDry || p.story)) out.push('samplers');
   for (const k of ['mainstack', 'taskstall', 'inroom', 'watchstalk', 'livereads2', 'f4b', 'vres', 'story']) if (p[k]) out.push(k);
-  for (const s of ['HitchAttr', 'RouteJobPhases', 'UnseenProbe', 'PlanRepeat', 'CellMemoProbe', 'ProbeP1b', 'ProbeP10', 'GcThreadCheck', 'IcLockCheck', 'LoadProf', 'ProbeValues', 'ProbeSnap', 'Watchpoint', 'Verify', 'CrashForensics', 'MovedWaits'])
+  for (const s of ['HitchAttr', 'RouteJobPhases', 'UnseenProbe', 'PlanRepeat', 'CellMemoProbe', 'ProbeP1b', 'ProbeP10', 'GcThreadCheck', 'IcLockCheck', 'LoadProf', 'ProbeValues', 'ProbeSnap', 'Watchpoint', 'Verify', 'MovedWaits'])
     if (n(`${s}.Enabled`)) out.push(s);
+  // docs/67 §18: the light parts (Light=1, or under Enabled=1) vs the guard switches (Enabled=1 only; Guards defaults to 1)
+  if (n('CrashForensics.Enabled') || n('CrashForensics.Light')) out.push('CrashForensics.Light');
+  if (n('CrashForensics.Enabled')) for (const [k, d] of [['Guards', 1], ['DrawGuards', 0], ['EffectLog', 0], ['ObjResLog', 0], ['DbIndexLog', 0], ['SceneTreeGuard', 0]] as const)
+    if (Number(ini[`CrashForensics.${k}`] ?? d)) out.push(`CrashForensics.${k}`);
   if (n('ProbeSnap.CallSites') && !n('ProbeSnap.Enabled')) out.push('ProbeSnap.CallSites'); // docs/133 §7 coverage (Enabled wins)
   if (n('HitchAttr.Enabled') && n('HitchAttr.Holders')) out.push('HitchAttr.Holders');
   if (n('RouteJobPhases.Enabled')) for (const k of ['SyncPlans', 'HostSplit', 'GoalSplit', 'GoalStepSplit']) if (n(`RouteJobPhases.${k}`)) out.push(`RouteJobPhases.${k}`);
@@ -696,6 +700,14 @@ function selfCheck() {
     .map(s => [`${s}.Enabled`, 1]).concat(['HitchAttr.Holders', 'RouteJobPhases.SyncPlans', 'RouteJobPhases.HostSplit', 'RouteJobPhases.GoalSplit', 'RouteJobPhases.GoalStepSplit', 'RouteAsync.OwnJobWait', 'RouteAsync.LogFallbackStack'].map(k => [k, 1]), [['RouteAsync.LogFallbackMs', 20]])),
   run: { profile: { mainstack: 'main', taskstall: 250, inroom: true, watchstalk: true, livereads2: true, f4b: true, vres: true, story: {} } } });
   assert.deepEqual(all.filter(t => !tc.tools[t]), [], 'every toolsOn name has a tool-costs.json row');
+  // docs/67 §18: Light alone is not heavy; Enabled=1 brings the guards (Guards defaults on) and each opt-in guard switch
+  const cf = (ini: Record<string, number>) => toolsOn({ ini, run: { profile: { noProf: true, noSamplers: true } } });
+  assert.deepEqual(cf({ 'CrashForensics.Light': 1 }), ['CrashForensics.Light']);
+  assert.match(toolCostLine(cf({ 'CrashForensics.Light': 1 }), tc), /^tools on: CrashForensics.Light; cost taken off: 0 ms\/s; not measured: CrashForensics.Light$/);
+  assert.deepEqual(cf({ 'CrashForensics.Enabled': 1, 'CrashForensics.Light': 1 }), ['CrashForensics.Light', 'CrashForensics.Guards']);
+  assert.deepEqual(cf({ 'CrashForensics.Enabled': 1, 'CrashForensics.Guards': 0, 'CrashForensics.SceneTreeGuard': 1, 'CrashForensics.DbIndexLog': 1 }), ['CrashForensics.Light', 'CrashForensics.DbIndexLog', 'CrashForensics.SceneTreeGuard']);
+  const cfAll = cf(Object.fromEntries(['Enabled', 'DrawGuards', 'EffectLog', 'ObjResLog', 'DbIndexLog', 'SceneTreeGuard'].map(k => [`CrashForensics.${k}`, 1])));
+  assert.deepEqual(cfAll.filter(t => tc.tools[t]?.class !== (t === 'CrashForensics.Light' ? 'light' : 'heavy')), [], 'guards heavy, Light light, all in tool-costs.json');
   const cs = toolsOn({ ini: { 'ProbeSnap.CallSites': 1 }, run: { profile: { noProf: true } } });
   assert.deepEqual(cs, ['samplers', 'ProbeSnap.CallSites']); assert.equal(tc.tools[cs[1]].timing, 'no');
   assert.ok(!toolsOn({ ini: { 'ProbeSnap.CallSites': 1, 'ProbeSnap.Enabled': 1 } }).includes('ProbeSnap.CallSites'));
