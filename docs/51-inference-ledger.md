@@ -4679,3 +4679,12 @@ Same columns as §3. Sources: `night-1025-g1dump3-2026-10-25-bp-g1-m2dump3-0125-
 | id | doc § | claim | how to test | repro | expected if true | rule | verdict |
 |---|---|---|---|---|---|---|---|
 | I-94-547 | 94 §24.19 | The recurring same-deficit audit drift (lot `0x6C11003475C24E60` 603 entries twice, `0xF590003344965800` 243 twice, repaired in between) is one footprint's entries going missing again in the clone, not a build defect | `AuditHoldRebase=1` diff of the first 4 mismatches: only-live entries and owners | `bp-g1-m2dump4` (`night-1025-g1dump4.json`) | only-live entries of one or few footprint ids per lot, same ids at each recurrence | entries spread over many footprints = a Q-level or cell defect | inferred (counts measured; 2 clone builds, both before the first mismatch) |
+
+## 350. Additions 2026-10-25 (docs/66 §7.1, P5/P6 clone slimming: `[RouteSnap] PoolChunkMB`, `EpochHeap`; ts3native 0.36.70, counters v132; selftest, no game run)
+
+Same columns as §3. Queue `tools/harness/queues/p6-slim-verify.json` (not run).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-66-7-1 | 66 §7.1 | The 96 MB pool reserve sits in (or splits) the largest free block at install; reserving 16 MB regions as the pools fill (peak `plKB` 22-31 MB, max 46) leaves ~48-64 MB more largest free block at load | `p6-slim-verify` jobs 1-2: `plSavedKB`, largest free at load vs the docs/66 §7 routesnap median (BP 1,413 / IP 1,415 MB) | `route-queuefull-replan-loop` | `plSavedKB` >= 48 MB, largest free at load >= median + 50 | gain < 30 MB with `plSavedKB` >= 48 MB = the reserve was not in the largest block | inferred (reserve size verified in code; placement not measured) |
+| I-66-7-2 | 66 §7.1 | The replay heap keeps the reservation of the load's double clone build (`rpKBMax` ~2.1x `rpKB`) and of later rebuild peaks; one build per load (cut waits from event 9 / 0x0A to 7) plus one heap per build, destroyed with its last block, saves ~20 MB at load and hands the rebuild peaks back in play | same jobs: one clone build at load, `rpLoadWaitTimeouts` 0, `rpGenRelKB`, `rpGenLive` <= 3, largest free at 10 min vs median (BP 1,097 / IP 1,333) | `route-queuefull-replan-loop` | `rpGenRelKB` >= 15 MB, gain at 10 min >= +60 MB with I-66-7-1 | `rpGenLive` growing = long-lived blocks pin build heaps (the gain then stays at A1 only) | inferred (NT heap keeps segments reserved after HeapFree; not measured per heap) |
