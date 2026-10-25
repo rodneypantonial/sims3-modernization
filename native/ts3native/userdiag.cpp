@@ -619,6 +619,7 @@ static void UdModulesLines() {
 }
 
 static const char* MdWorldEvent(const char* worldLine);  // memdiag.cpp: "travel,world-switch" / "world-switch" / NULL
+static char g_udTxt[480];  // the ts3fixes text line being received (UdTextMsg below)
 static void UdWorldLoad() {  // sim thread, from the ts3fixes "world:" line
     const LONG n = InterlockedIncrement(&g_udWorlds);
     Log("diag: world load #%ld, uptime %lu min, ts3native " TS3NATIVE_VERSION ", %s", n, (GetTickCount() - g_udT0) / 60000,
@@ -631,7 +632,6 @@ static void UdWorldLoad() {  // sim thread, from the ts3fixes "world:" line
 // op 0 = begin a line, 1 = append (NUL pads), 2 = end: log it as "ts3fixes: <line>". Answer 1 = accepted; with [UserDiag]
 // off 0, so ts3fixes stops at the first message. Without ts3native the game answers false (no RouteOption2 name there).
 static const DWORD kUdTextHi = 0x87000000;  // 0x86000000 exact = the stuck-check PROBE mark (docs/163 §10)
-static char g_udTxt[480];
 static int g_udTxtN;
 static LONG g_udTxtLines;
 static void MdMark(const char* tag);  // memdiag.cpp

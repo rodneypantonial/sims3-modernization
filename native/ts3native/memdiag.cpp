@@ -319,7 +319,7 @@ static bool MdSelfTest(bool game) {
     UdMemSample("diag: memory at selftest leak after", "selftest-leak-after");
     const int lf = ea ? MD_EADIR : MD_WPRIV;
     const double lt = ea ? 0.2 : t + 1;
-    for (int f : {MD_PRIV, lf}) {
+    for (int f : {(int)MD_PRIV, lf}) {
         const double d = b.v[f] - a.v[f], tol = f == MD_PRIV ? t + 1 : lt;
         const bool ok = a.have[f] && b.have[f] && fabs(d - 8) <= tol;
         checked |= 1u << f;
