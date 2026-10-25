@@ -46,7 +46,7 @@ export type WaitCond = { counter: string | string[]; rises?: number; of?: string
 type Conds = WaitCond | WaitCond[];
 export type WaitUntil = Conds | { on: Conds; off: Conds };
 export type LoopStep = {
-  cmd: string; args?: unknown; waitS?: number; note?: string; optional?: boolean; count?: { counter: string } | { result: string };
+  cmd: string; args?: unknown; waitS?: number; note?: string; optional?: boolean; count?: { counter: string } | { result: string }; tally?: string;
   waitUntil?: WaitUntil; minS?: number; maxS?: number; between?: 'normal' | 'fast'; setup?: boolean;
 };
 export const isSetup = (s: { cmd: string; note?: string; setup?: boolean }) =>

@@ -119,6 +119,12 @@ Fix: `sim_visit_lot {autonomous: false}` queues the visit player-directed (UserD
 
 Fix (pass rule, not the game): liking re-set before arm C; `stepsRequire` `sim_visit_lot.queued>=4` (a household adult leaving home must not void the run); the queue requires `preplancb_doors_restored>=1` next to `preplancb_precalls>=1` (the real signal: the order case ran and was undone). Not run.
 
+### 6.4 Fourth run: 3 of 6 queued, why the visits are refused (2026-10-25)
+
+`verify-preplancb-order` 07:30 UTC FAILED on `sim_visit_lot.queued=3 (want >=4)`, no crash [measured: job log, `-repro.jsonl`]. Arm A (Wogan) and arm B (Johnny) queued; 30 s later both visitors were on the home lot (Air Spray) reading the household's books [measured: `sim_details`], so the swap visits (Wogan in B, Johnny in A) answered `Def_TestFailed` with no tooltip: `VisitLot.Definition.Test` refuses a visitor already greeted on the lot (`IsGreetedOnLot`) or inside it (`LotCurrent == target && !IsOutside`), neither sets a tooltip [verified source, which of the two inferred]. Arm C's first visit (Wogan) queued, the second (Johnny) hit the Electronic Gate again, as in §6.3 (two of two runs). `CanVisitCelebrityLot` passes on any household adult at home with liking > 25 [verified source]; the repro gave liking only to the active Sim (Tiara), and the household's other adult (Lala) works and goes out [measured: activity log], so a visit while Tiara is off the lot is refused [inferred: the agent does not report who is at home].
+
+Fix (repro, no game or mod change): `sim_go_home` for both visitors (30 s) before the swap pass and before arm C, so no visitor is on the lot when its next visit is tested; liking 50 with Lala as well as Tiara at both setup points; `stepsRequire` per arm via a new step field `tally` (`profile-world.ts` counts the step under that name): `visit_a.queued>=1,visit_b.queued>=1,visit_c.queued>=1`, so every arm planned at least one visit into the locked home (arm C's is the one `preplancb` acts on); `preplancb_precalls>=1` and `preplancb_doors_restored>=1` stay. Not run. Gap: on a refusal the agent should list the household adults (at home, liking); not added while a queue runs (`mods/` is rebuilt at job start).
+
 ## 7. Corrections
 
 - docs/11 §"C# alternatives": EA sets both delegates (`SimRoutingComponent`, `CarRoutingComponent`, `TombRoomManager`, `BunkBedContainer`, docs/93); mods such as GoHere and Overwatch add to them. Fixed in place.

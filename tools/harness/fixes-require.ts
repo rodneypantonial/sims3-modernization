@@ -34,7 +34,8 @@ export function numericFields(answer: Record<string, unknown> | null | undefined
 
 // Repro step pass rules (repros.json entry stepsRequire, same rule syntax): "<cmd>.<field>" = how many of that command's steps
 // answered ok with result[field] === true, e.g. "sim_visit_lot.queued>=4" (bp-preplancb-order 2026-10-24 passed on counters
-// with all 6 visits queued:false). A field no ok answer carried stays missing, so its rule fails.
+// with all 6 visits queued:false). A step with "tally": "<name>" counts as <name> instead of its cmd (per-arm rules such as
+// "visit_c.queued>=1"). A field no ok answer carried stays missing, so its rule fails.
 export function stepTally(steps: { cmd: string; r: { ok?: boolean; result?: unknown } }[]): Record<string, number> {
   const t: Record<string, number> = {};
   for (const { cmd, r } of steps) {

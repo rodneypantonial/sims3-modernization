@@ -22892,7 +22892,7 @@
     "bug": "docs/185 §2 (I-319-3/4): ts3fixes sends the async START before the original Route.Plan runs AboutToPlanCallback, so the job plans without that plan's callback inputs, and the late SimRoutingComponent.AboutToPlanRouteCallback clears LockedDoorsDuringPlan the job just filled: a FailedBecauseDestinationPortalLocked plan then fails in place instead of the Sim walking to the locked door (DoRouteFailForDoor); may add Overwatch StuckCheck V2 counts (I-319-7)",
     "fix": "ts3fixes preplancb (RouteBackoff.cs PreCb, docs/185 §5, tuning kPrePlanCallback, default off; built 2026-10-24, not run): AboutToPlanCallback runs before the START, the job's LockedDoorsDuringPlan is put back after the original Plan's second callback emptied it. Arms A/B show today's difference, arm C (routeasync 1 + preplancb) should match arm A",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED: first run bp-preplancb-order (night-1024-new, 2026-10-24) invalid, all 6 visits queued:false: autonomous VisitLot fails Lot.CommonVisitTest (Wogan already on an autonomous visit, Johnny going home from one: visit-frequency / LastVisitedSomeone gates); visits now autonomous: false (player-directed, cancels their own queued autonomy) and stepsRequire fails the job unless all 6 queue (docs/185 §6.1). Second run (verify-preplancb-order, 2026-10-25) still 0 of 6 (2026-10-25 00:xx): Def_TestFailed 'This is a private residence. Please use the Electronic Gate to ring the household.' = the home is a celebrity lot (Electronic Gate), CanVisitCelebrityLot needs liking > 25 with an adult at home: modify_relationship setup steps added (docs/185 §6.2). Third run (2026-10-25 01:39) 5 of 6 queued: arm C second visitor (Johnny) refused by the same gate 30 s after Wogan passed it (no adult at home with liking > 25 at that moment, or his liking fell); liking re-set before arm C, stepsRequire relaxed to >= 4 and the queue requires preplancb_doors_restored >= 1 (the order case: a locked-door list the late callback cleared, put back) (docs/185 §6.3). Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside.",
+    "note": "UNVERIFIED: first run bp-preplancb-order (night-1024-new, 2026-10-24) invalid, all 6 visits queued:false: autonomous VisitLot fails Lot.CommonVisitTest (Wogan already on an autonomous visit, Johnny going home from one: visit-frequency / LastVisitedSomeone gates); visits now autonomous: false (player-directed, cancels their own queued autonomy) and stepsRequire fails the job unless all 6 queue (docs/185 §6.1). Second run (verify-preplancb-order, 2026-10-25) still 0 of 6 (2026-10-25 00:xx): Def_TestFailed 'This is a private residence. Please use the Electronic Gate to ring the household.' = the home is a celebrity lot (Electronic Gate), CanVisitCelebrityLot needs liking > 25 with an adult at home: modify_relationship setup steps added (docs/185 §6.2). Third run (2026-10-25 01:39) 5 of 6 queued: arm C second visitor (Johnny) refused by the same gate 30 s after Wogan passed it (no adult at home with liking > 25 at that moment, or his liking fell); liking re-set before arm C, the queue requires preplancb_doors_restored >= 1 (the order case: a locked-door list the late callback cleared, put back) (docs/185 §6.3). Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside. Fourth run (2026-10-25 07:30) 3 of 6: both first visits reached the home (both on Air Spray 30 s later), so the swap visits were refused without a tooltip (visitor already on the lot), and arm C's second visit hit the gate again: visitors are sent home before the swap pass and before arm C, the household's other adult (Lala) gets the same liking, and stepsRequire counts per arm (step tally visit_a / visit_b / visit_c, each >= 1 queued: every arm planned at least one visit into the locked home) (docs/185 §6.4).",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -22918,12 +22918,32 @@
       {
         "cmd": "modify_relationship",
         "args": {
+          "sim": "Wogan Hemlock",
+          "other": "Lala Angelista",
+          "liking": 50
+        },
+        "waitS": 1,
+        "note": "setup (cheat): same liking with the household's other adult, so the gate passes while Tiara is away (docs/185 §6.4)"
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
           "sim": "Johnny Jones",
           "other": "active",
           "liking": 50
         },
         "waitS": 1,
         "note": "setup (cheat): same gate for the second visitor"
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "Johnny Jones",
+          "other": "Lala Angelista",
+          "liking": 50
+        },
+        "waitS": 1,
+        "note": "setup (cheat): same liking with the household's other adult, so the gate passes while Tiara is away (docs/185 §6.4)"
       },
       {
         "cmd": "native_set",
@@ -22941,7 +22961,8 @@
           "autonomous": false
         },
         "waitS": 30,
-        "note": "own-task plan into the locked home: expect the walk to the door"
+        "note": "own-task plan into the locked home: expect the walk to the door",
+        "tally": "visit_a"
       },
       {
         "cmd": "sim_details",
@@ -22968,7 +22989,8 @@
           "autonomous": false
         },
         "waitS": 30,
-        "note": "same plan as an async job: expect failure in place today"
+        "note": "same plan as an async job: expect failure in place today",
+        "tally": "visit_b"
       },
       {
         "cmd": "sim_details",
@@ -22979,6 +23001,24 @@
         "optional": true
       },
       {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "setup: the arm A visitor is still on the home lot (third run: swap refused without a tooltip, docs/185 §6.4)"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Johnny Jones"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "setup: same for the arm B visitor; 30 s to leave the house"
+      },
+      {
         "cmd": "sim_visit_lot",
         "args": {
           "sim": "Wogan Hemlock",
@@ -22986,7 +23026,8 @@
           "autonomous": false
         },
         "waitS": 30,
-        "note": "swap: Wogan in arm B"
+        "note": "swap: Wogan in arm B",
+        "tally": "visit_b"
       },
       {
         "cmd": "native_set",
@@ -23003,7 +23044,8 @@
           "autonomous": false
         },
         "waitS": 30,
-        "note": "swap: Johnny in arm A"
+        "note": "swap: Johnny in arm A",
+        "tally": "visit_a"
       },
       {
         "cmd": "native_set",
@@ -23026,12 +23068,50 @@
       {
         "cmd": "modify_relationship",
         "args": {
+          "sim": "Wogan Hemlock",
+          "other": "Lala Angelista",
+          "liking": 50
+        },
+        "waitS": 1,
+        "note": "setup (cheat): same liking with the household's other adult, so the gate passes while Tiara is away (docs/185 §6.4)"
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
           "sim": "Johnny Jones",
           "other": "active",
           "liking": 50
         },
         "waitS": 1,
         "note": "setup (cheat): same for the second visitor"
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "Johnny Jones",
+          "other": "Lala Angelista",
+          "liking": 50
+        },
+        "waitS": 1,
+        "note": "setup (cheat): same liking with the household's other adult, so the gate passes while Tiara is away (docs/185 §6.4)"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "setup: arm C visitors off the home lot first (docs/185 §6.4)"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Johnny Jones"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "setup: same for the second visitor"
       },
       {
         "cmd": "patches",
@@ -23049,7 +23129,8 @@
           "autonomous": false
         },
         "waitS": 30,
-        "note": "arm C: expect the walk to the locked door as in arm A"
+        "note": "arm C: expect the walk to the locked door as in arm A",
+        "tally": "visit_c"
       },
       {
         "cmd": "sim_visit_lot",
@@ -23059,7 +23140,8 @@
           "autonomous": false
         },
         "waitS": 30,
-        "note": "arm C, second visitor"
+        "note": "arm C, second visitor",
+        "tally": "visit_c"
       },
       {
         "cmd": "patches",
@@ -23117,7 +23199,7 @@
       "routeasync",
       "preplancb"
     ],
-    "stepsRequire": "sim_visit_lot.queued>=4"
+    "stepsRequire": "visit_a.queued>=1,visit_b.queued>=1,visit_c.queued>=1"
   },
   {
     "id": "owprobeplans-stuckcheck-ab",
