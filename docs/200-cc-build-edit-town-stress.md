@@ -1,6 +1,6 @@
 # 200. CC stress in Build/Buy and Edit Town
 
-Status: static design + agent actions built (2026-10-26), no game run. Part of docs/191 (memory work is stress testing only since 2026-10-26, Rodney: the long CC soaks are dropped). Goal: saturate the game with CC to find growth that survives removal; live mode was covered (cc-use-setup, 8b924b13), Build/Buy and world editing were not.
+Status: static design + agent actions built (2026-10-26), no game run; Build-mode and Sim-inventory synthetic CC added the same day (§6). Part of docs/191 (memory work is stress testing only since 2026-10-26, Rodney: the long CC soaks are dropped). Goal: saturate the game with CC to find growth that survives removal; live mode was covered (cc-use-setup, 8b924b13), Build/Buy and world editing were not.
 
 Claims are marked **[verified static]** (read in the decompiled script DLLs, `game-copy/decompiled/`), **[inferred]** or **[community]**.
 
@@ -34,12 +34,14 @@ Gaps found: no object placement through the Buy cursor in a loop (everything cre
 - **What can grow in Edit Town** [inferred]: per placed lot the imported contents and their resources, lot thumbnails (`UpdateDirtyLotThumbnails`), routing data rebuilds; all bounded by the plot count, so a leak shows as growth per place + bulldoze cycle on one plot.
 - **CAW automation verdict**: not with ts3agent. CAW does not run TS3W.exe's script VM with our plugin; plot creation would need driving a separate editor UI (GUI automation) and a world rebuild per test. Not worth it: the game loads a fixed plot set, so world-editing growth is measured per plot cycle in Edit Town instead.
 
-## 4. Synthetic CC gap (tools/cc-gen.ts)
+## 4. Synthetic CC gap (tools/cc-gen.ts): closed 2026-10-26, see §6
 
 cc-gen clones OBJD objects (and their OBJK, VPXY, meshes, footprints, textures, thumbnails) and CASP parts. Build CC it does not make:
 - **Wall / floor patterns**: catalogue resources of their own (wall and floor pattern entries with a preset and texture / material) [inferred: resource types not confirmed in this repo]; cc-gen would need those types in its container set, a source pick from the base-game pattern families and an STBL name. ~1 h + a load check. Not built: first see whether `bbp-*` repaint cycles with EA patterns grow at all.
 - **Doors / windows**: OBJDs with the wall-object flag; cc-gen can already clone one with `--source objd:<instance>` [inferred]; `bb_cc_cycle` skips wall objects (`Placeable`), placing them needs a wall run first (tool 0) and a wall-face click. Not built.
 - **Terrain paints, fences, stairs, columns**: other catalogue types; not needed before a first result.
+
+Closed by §6 except columns (no catalogue type of their own looked at).
 
 ## 5. Built (ts3agent, 2026-10-26)
 
@@ -52,3 +54,34 @@ All STRESS (labelled, not a player flow: the counts and the loop are the agent's
 - Queue `tools/harness/queues/cc-build-stress.json` (dry-run ok, not run): cc-2k set, asi `ts3native.asi.rctrim` (0.36.80 includes 0.36.79 memlite), `bp-cc-live-trimoff`, `bp-cc-live-trimon` (`[ResourceCache] TrimAfterCleanup=1 TrimEveryMin=1`: no trim-now op exists on the 0x87 channel; the per-minute trim is the cheap stand-in, a native op 6 "trim now" would let the repro trim right after each removal), `bp-cc-buildbuy`, `bp-cc-edittown`; 15 + 15 + 12 + 8 = 50 min of play, ~65-70 min with loads.
 
 Risks [inferred, to check in the first run]: tasks keep running while Build/Buy/Edit Town pause the clock (catalog_loop and EditTownModel's own tasks rely on it); the native placement tool may want more than one move event before a click lands (then `click_misses` = objects); the save must have free ground round the home lot centre and a lot-only library entry that fits an empty plot (else the actions fail with that reason).
+
+## 6. Build-mode CC and Sim-inventory CC (2026-10-26, built, not run)
+
+**Formats** (base-game census of FullBuild0-2 + DeltaBuild0-2 + thumbnails, 2026-10-26; type names from the SimsWiki PackedFileTypes table, docs/24 §10):
+
+| Kind | Root type | Count in base game | What cc-gen clones | Thumbnails (same instance) | Status |
+|---|---|---|---|---|---|
+| wall / floor pattern | 0x515CA4CD CWAL "Catalog Wall/Floor Pattern" | 241 (230 with a name) | CWAL + every IMG it names (own texture keys per item); complate XML 0x0333406C stays shared | 0x0589DC44-46, groups 0, 4-9 | [verified static] type, refs, name pair; wall vs floor = description text ("wall covering" / "floor tiles") |
+| door / window | OBJD (0x319E4F1D) | doors, arches and windows by internal model name `door*` / `window*` (e.g. `doorSingleCountry`, `windowIntl`) | as any object: OBJK, VPXY, meshes, footprints, textures | 0x0580A2B4-B6 | [verified static] name rule on 12 picks; wall placement = the game's own `IsWallObject` (`WallPlacementFlags & kWFOnWall`), not read by cc-gen |
+| fence | 0x0418FE2A CFEN | 148 | CFEN + its VPXY chain | 0x2653E3C8-CA | [verified static] |
+| terrain paint | 0x04ED4BB2 CTPT | 92 | CTPT + its IMG | 0x05B1B524-26 | [verified static] |
+| railing | 0x04C58103 CRAL | 16 | CRAL + VPXY chain | 0x2D4284F0-F2 | [verified static] |
+| stairs | 0x049CA4CD CSTR | 16 | CSTR + VPXY chain; the railing / fence / pattern it names stay EA's | 0x5DE9DBA0-A2 | [verified static] |
+| Sim-inventory object (`inv`) | OBJD whose OBJK `scriptClass` is a class that adds `ItemComponent.SimInventoryItem` (or SimAndMailbox) in its source, or derives from one; vehicles left out | 172 base-game OBJDs by that rule (16 picked: computers, stereo, paintings, gnomes, statue, teddy bear, plants, mirror) | as any object; manifest `inventoriable: true` | as objects | [verified static] rule from `Inventory.TryToAdd -> ValidForThisInventory` (decompiled); [inferred] that no picked class refuses in `CanAddToInventory`: `buy_object pool` fails clearly if one does |
+
+Every build root carries the same adjacent name + description STBL key pair as an OBJD, so cc-gen gives each clone its own English STBL "CCGen <name> #i". cc-gen's read-back check got a fix: a bare old instance next to a key of another game type (window VPXY -> 0x0C244B35 at the RIG's instance, fence MODL -> a missing MLOD at the FTPT's instance) is a shared key, not a missed reference (92 false problems before, 0 after).
+
+[inferred, the first job checks] the game lists a cloned CWAL / CFEN / CTPT / CRAL / CSTR from a Mods package like a downloaded one, and draws the CWAL's own cloned IMGs (its complate XML also names textures by text; if the game reads those instead, the clones share EA textures and only the catalogue / thumbnail memory is per item).
+
+**Sets** (git-ignored, `game-copy/cc-synth/`):
+- `cc-build-200`: `--kind wall:5,floor:5,door:3,window:3,fence,terrain,railing,stairs --seed 1`: 50 wall + 50 floor patterns (12 sources), 30 doors + 30 windows (12 sources), 10 each fences / terrain paints / railings / stairs; 8,219 unique keys, 0 problems, 121 MB on disk (0.30 GB unpacked).
+- `cc-2k-v2` (2,200 items, 92,452 keys, 3.4 GB) / `cc-1k-v2` (1,200 items, 1.8 GB): a copy of cc-1k, for 2k-v2 continued with `--first 1000 --count 1000 --append --kind both` (cc-gen now carries the per-kind source counter across `--first`, so a split run equals one run: item roots and file names checked equal to the cc-2k / cc-1k manifests), then 200 `inv` items appended (`--first 2000|1000 --append --kind inv`: 200 distinct products from 16 sources, 0.96 MB/item, 0 problems). cc-2k and cc-1k stay as they were (queues use them).
+
+**Agent** (`mods/ts3agent/src/plugin/Handlers/BuildCcHandlers.cs`), all STRESS (labelled):
+- `build_cc_catalog {name, min_*}`: CC counts in the Build lists (wall / floor pattern presets, wall objects from the object product list + Buy catalogue, fence, stairs, railing, terrain paint product lists); fails below a min (load smoke).
+- `build_cc_cycle {cycles, walls, floors, openings, room?, prefix: "bcc"}`: cycle 1 builds a 10 x 4 room round the home lot centre tile with the room tool (25) unless its far wall exists (`World.WallExistsBetween`); per cycle in Build mode, camera behind the near wall facing the far wall: distinct CC wall patterns one per far-wall segment (tool 1, click on the wall face: ground-homography pixel of the floor point at the wall, moved up until `World.PickWallAtWindowPoint` lands within 0.9 m), distinct CC floor patterns one per interior tile (tool 2), distinct CC doors / windows on segments 1, 4, 7 (tool 4, the same wall-face click; placement from `OnObjectPlacedInLot`), mark `bcc-full` + GC; sell tool on each opening (missed: destroyed, `fallback_deletes`), segments and tiles repainted with the first EA patterns, exit to live, mark `bcc-empty` + GC. Fences / stairs / railings / terrain paints are in the set (catalogue memory) but not placed.
+- `inv_pool {add, clear}` + `buy_object {pool: true, sim_inventory: true, n, nth}`: n distinct pool products from #nth (catalogue order), one object each into the Sim's inventory; fails when the pool has fewer than nth + n products or the inventory refuses any. `live-cc-cycle` (cc-2k-v2: 4 x 25 = 100 distinct per cycle), `cc-use-setup` (cc-1k-v2) and `cc-use-setup-2k` (cc-2k-v2) use it; queues that run them moved to the v2 sets (cc-soak, mem-exp; cc-build-stress live jobs too, for a rerun).
+- Repros `build-cc-catalog` (lead-in, catalogue check: >= 40 wall, 40 floor, 40 doors + windows; mark `bcc-loaded`) and `build-cc-cycle` (catalogue check, then 5 cycles x 10 walls + 24 floors + 3 openings).
+- Queue `tools/harness/queues/cc-build-items.json` (dry-run ok, not run): `bp-ccb-catalog` (3 min window, ~8 min with load) + `bp-ccb-cycle` (15 min), asi `ts3native.asi.rctrim`, set cc-build-200.
+
+Risks [inferred, first run]: room tool id 25 with the first wall product key and a corner-to-corner drag builds a closed room (tool_select's note says "25 wall drag (room)"; the room action was never driven before); `GetWorldPosition` of a lot location is the tile corner or centre (the action probes which); a single click with the floor tool paints one tile; door/window placement may need hover frames before the click (then `click_misses`); the home lot of Baseline-BP-Spring needs free ground for a 10 x 4 room (else pass `room: [lx0, lz0, w, d]`).

@@ -8,7 +8,7 @@
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
       "noiseCheck": false,
-      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ccSet": "game-copy/cc-synth/cc-2k-v2",
       "ini": {
         "ResourceCache.TrimAfterCleanup": 0
       },
@@ -41,7 +41,7 @@
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
       "noiseCheck": false,
-      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ccSet": "game-copy/cc-synth/cc-2k-v2",
       "ini": {
         "ResourceCache.TrimAfterCleanup": 1,
         "ResourceCache.TrimEveryMin": 1

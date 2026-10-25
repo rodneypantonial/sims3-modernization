@@ -8,7 +8,7 @@
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
       "noiseCheck": false,
-      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ccSet": "game-copy/cc-synth/cc-2k-v2",
       "ini": {
         "MemDiag.TypeGrowth": 1,
         "MemDiag.TypeGrowthEvery": 1,
@@ -38,7 +38,7 @@
       "asi": "game-copy/ts3native.asi.memexp",
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
-      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ccSet": "game-copy/cc-synth/cc-2k-v2",
       "ini": {
         "GC.SqrtHeapLimit": 2,
         "HitchAttr.Enabled": 1
@@ -65,7 +65,7 @@
       "asi": "game-copy/ts3native.asi.memexp",
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
-      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ccSet": "game-copy/cc-synth/cc-2k-v2",
       "ini": {
         "GC.SqrtHeapLimit": 1,
         "HitchAttr.Enabled": 1
@@ -92,7 +92,7 @@
       "asi": "game-copy/ts3native.asi.memexp",
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
-      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ccSet": "game-copy/cc-synth/cc-2k-v2",
       "ini": {
         "GC.InitialHeapMB": 160,
         "GC.SqrtHeapLimit": 1,

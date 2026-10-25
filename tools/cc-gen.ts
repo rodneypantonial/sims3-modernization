@@ -1,10 +1,15 @@
-// Synthetic custom content for memory stress tests (docs/191): clones base-game Buy/Build objects (OBJD) and CAS parts (CASP)
+// Synthetic custom content for memory stress tests (docs/191, docs/200): clones base-game Buy/Build objects (OBJD), CAS parts
+// (CASP) and Build-mode catalogue items (wall/floor patterns CWAL, doors/windows = OBJD, fences, terrain paints, railings, stairs)
 // as NEW items, each with its own copy of every mesh, texture, footprint, slot, light and thumbnail it uses, so the game
 // cannot share one load between clones. Output holds EA-derived bytes: written only under game-copy/cc-synth/ (git-ignored),
 // never committed. One .package per item (as downloaded CC), plus manifest.json.
 //
 //   node tools/cc-gen.ts --count 1000 --kind both --seed 1 [--out game-copy/cc-synth/1k] [--source objd:350,casp:7a27...]
-//   node tools/cc-gen.ts --list-sources [--kind objects|cas]   default source picks with closure and bytes per item
+//   node tools/cc-gen.ts --count 200 --kind wall:5,floor:5,door:3,window:3,fence,terrain,railing,stairs --out game-copy/cc-synth/cc-build-200
+//   node tools/cc-gen.ts --count 200 --first 2000 --append --kind inv --out game-copy/cc-synth/cc-2k-v2   (Sim-inventory objects added to a set)
+//   node tools/cc-gen.ts --list-sources [--kind objects|cas|build|inv]   default source picks with closure and bytes per item
+// --kind: objects | cas | both (objects+cas) | build (wall floor door window fence terrain railing stairs) | all (both + build) |
+// a comma list of kinds, each with an optional :weight (items are dealt round-robin over the expanded list).
 //   node tools/cc-gen.ts --self-check                          synthetic fixture (no EA bytes): closure, rewrite, read-back
 // Game folder: --game or TS3_GAME (default Steam path). Sources: base game Full/DeltaBuild0-2 + Thumbnails (Delta wins).
 //
@@ -17,8 +22,15 @@
 // game's own RefPack bytes, so no compressor is needed.
 // Catalogue name/description: the OBJD holds two English STBL keys back to back [verified: 5 OBJDs]; they get new keys and the
 // item package an English STBL (locale byte 0x00) "CCGen <name> #i". CASPs get no string (CAS shows no part name).
+// Build kinds [verified on base-game data 2026-10-26; type names community: simswiki Sims_3:PackedFileTypes]: CWAL 0x515CA4CD
+// "Catalog Wall/Floor Pattern" (241 in the base game, 230 with the OBJD-style name + description key pair; wall or floor told
+// apart by the description text, "wall covering" / "floor tiles"; references IMG textures (cloned) and complate XML 0x0333406C
+// (shared); thumbnails 0x0589DC44-46 at the same instance, groups 0/4-9). Doors and windows are OBJDs whose internal model name
+// starts with door / window (doorSingleCountry, windowIntl). CFEN 0x0418FE2A fence, CTPT 0x04ED4BB2 terrain paint, CRAL
+// 0x04C58103 railing, CSTR 0x049CA4CD stairs. Whether the game lists a cloned CWAL in the Build catalogue and draws its own
+// cloned IMGs (the complate XML also names textures by text) is [inferred]: the build-cc-cycle load smoke checks the listing.
 import assert from 'node:assert/strict';
-import { closeSync, mkdirSync, mkdtempSync, openSync, readSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parseArgs } from 'node:util';
@@ -28,18 +40,56 @@ import { fnv64, writePackage, type Resource } from './dbpf.ts';
 export const T = {
   OBJD: 0x319e4f1d, OBJK: 0x02dc343f, VPXY: 0x736884f1, MODL: 0x01661233, MLOD: 0x01d10f34, GEOM: 0x015a1849, IMG: 0x00b2d882,
   LITE: 0x03b4c61d, FTPT: 0xd382bf57, RSLT: 0xd3044521, RIG: 0x8eaf13de, TXTC: 0x033a1435, CASP: 0x034aeecb, STBL: 0x220557da,
+  CWAL: 0x515ca4cd, CFEN: 0x0418fe2a, CTPT: 0x04ed4bb2, CRAL: 0x04c58103, CSTR: 0x049ca4cd,
 };
+// inv: objects a Sim inventory takes (manifest inventoriable: true), see inventoriableClasses
+export type Kind = 'object' | 'inv' | 'cas' | 'wall' | 'floor' | 'door' | 'window' | 'fence' | 'terrain' | 'railing' | 'stairs';
+export const BUILD_KINDS: Kind[] = ['wall', 'floor', 'door', 'window', 'fence', 'terrain', 'railing', 'stairs'];
+const ROOT_TYPE: Record<Kind, number> = { object: T.OBJD, inv: T.OBJD, door: T.OBJD, window: T.OBJD, cas: T.CASP, wall: T.CWAL, floor: T.CWAL,
+  fence: T.CFEN, terrain: T.CTPT, railing: T.CRAL, stairs: T.CSTR };
+
+// Inventoriable objects [verified static, decompiled Sims3GameplaySystems Inventory.cs]: Inventory.TryToAdd -> CanAdd ->
+// ValidForThisInventory = the object's ItemComponent allows it (CanAddToInventory) and its ValidInventories hold the owner's
+// type; a Sim inventory needs ItemComponent.SimInventoryItem or SimAndMailboxInventoryItem, added in the class's OnStartup.
+// So: script classes whose source adds one of those, plus every class derived from them (short names; a class that
+// overrides CanAddToInventory to refuse is not seen [inferred rare]: buy_object's TryToAdd stays the live check). The OBJD's
+// class = the OBJK scriptClass string at the same instance [verified: 1,351 base-game OBJKs name one].
+export function inventoriableClasses(sources: string[]): Set<string> {
+  const parent = new Map<string, string>(), seeds = new Set<string>();
+  for (const s of sources) {
+    for (const m of s.matchAll(/\bclass (\w+)(?:<[^>]*>)?\s*:\s*([\w.]+)/g)) parent.set(m[1], m[2].split('.').pop()!);
+    if (/AddComponent<ItemComponent>\(new object\[1\]\s*\{\s*ItemComponent\.Sim(AndMailbox)?InventoryItem\b/.test(s)) for (const m of s.matchAll(/\bclass (\w+)/g)) seeds.add(m[1]);
+  }
+  const out = new Set<string>();
+  for (const c of parent.keys()) for (let x: string | undefined = c, n = 0; x && n < 40; x = parent.get(x), n++) if (seeds.has(x)) { out.add(c); break; }
+  for (const c of seeds) out.add(c);
+  return out;
+}
+let INV: Set<string> | undefined; // set by --decompiled (CLI) or the self-check
+export function setInventoriable(s: Set<string>) { INV = s; }
+export function scriptClass(ix: Index, objd: Entry): string | undefined {
+  const k = (ix.byInst.get(objd.inst) ?? []).find(x => x.type === T.OBJK);
+  return k && /scriptClass[^S]{0,8}(Sims3\.[\w.]+)/.exec(ix.body(k).toString('latin1'))?.[1];
+}
+const isInv = (ix: Index, e: Entry) => {
+  if (!INV) throw new Error('kind inv needs the decompiled script DLLs (--decompiled game-copy/decompiled)');
+  const c = e.type === T.OBJD ? scriptClass(ix, e) : undefined;
+  return !!c && !/\.Vehicles\./.test(c) && INV.has(c.split('.').pop()!); // cars fit an inventory too, but the pool wants small items
+};
+const BUILD_ROOTS = [T.CWAL, T.CFEN, T.CTPT, T.CRAL, T.CSTR];
 // containers: scanned for references; leaves: copied raw. Both are cloned. Anything else referenced stays shared.
-const CONTAINERS = new Set([T.OBJD, T.OBJK, T.VPXY, T.MODL, T.MLOD, T.GEOM, T.LITE, T.FTPT, T.RSLT, T.TXTC, T.CASP]);
+const CONTAINERS = new Set([T.OBJD, T.OBJK, T.VPXY, T.MODL, T.MLOD, T.GEOM, T.LITE, T.FTPT, T.RSLT, T.TXTC, T.CASP, ...BUILD_ROOTS]);
 const LEAVES = new Set([T.IMG, T.RIG]);
 // thumbnails share the root's instance (groups 0/2/3/4 = sizes or presets) [verified: OBJD 0x350, CASP 704c11c8ceaea1ee]
-const THUMBS = new Set([0x0580a2b4, 0x0580a2b5, 0x0580a2b6, 0x626f60cc, 0x626f60cd, 0x626f60ce]);
+// build roots: CWAL 0x0589DC44-46, CFEN 0x2653E3C8-CA, CTPT 0x05B1B524-26, CRAL 0x2D4284F0-F2, CSTR 0x5DE9DBA0-A2 [verified: instance match, whole family]
+const THUMBS = new Set([0x0580a2b4, 0x0580a2b5, 0x0580a2b6, 0x626f60cc, 0x626f60cd, 0x626f60ce, 0x0589dc44, 0x0589dc45, 0x0589dc46,
+  0x2653e3c8, 0x2653e3c9, 0x2653e3ca, 0x05b1b524, 0x05b1b525, 0x05b1b526, 0x2d4284f0, 0x2d4284f1, 0x2d4284f2, 0x5de9dba0, 0x5de9dba1, 0x5de9dba2]);
 const CLONED = new Set([...CONTAINERS, ...LEAVES, ...THUMBS]);
 // referenced but left shared, counted per item: tuning/material XML, icon PNG, BOND, BGEO, clip [types seen in OBJD/CASP lists]
 const SHARED = new Set([0x0333406c, 0x2f7d0004, 0x0355e0a6, 0x062c8204, 0x6b20c4f3]);
 const SCANNED = new Set([...CLONED, ...SHARED]);
 // other items an OBJD/CASP names (parent objects, linked parts) stay EA's: following them would walk the whole catalogue
-const ROOTS = new Set([T.OBJD, T.CASP]);
+const ROOTS = new Set([T.OBJD, T.CASP, ...BUILD_ROOTS]); // stairs name their railing / fence / pattern: those stay EA's
 const follow = (t: number) => CLONED.has(t) && !ROOTS.has(t);
 
 type Entry = { type: number; group: number; inst: bigint; offset: number; fileSize: number; memSize: number; compressed: number; fd: number; file: string };
@@ -49,6 +99,7 @@ const hex = (n: number | bigint) => n.toString(16);
 export class Index {
   byKey = new Map<string, Entry>();
   byInst = new Map<bigint, Entry[]>();
+  types = new Set<number>();
   fds: number[] = [];
   add(file: string) { // header + index only; packages are GBs
     const fd = openSync(file, 'r'); this.fds.push(fd);
@@ -60,6 +111,7 @@ export class Index {
       const x = { ...e, fd, file }, k = keyOf(e.type, e.group, e.inst);
       const old = this.byKey.get(k);
       this.byKey.set(k, x); // later package wins (Delta over Full)
+      this.types.add(e.type);
       const l = this.byInst.get(e.inst) ?? this.byInst.set(e.inst, []).get(e.inst)!;
       if (old) l.splice(l.indexOf(old), 1);
       l.push(x);
@@ -121,10 +173,22 @@ export function closure(ix: Index, root: Entry): Map<string, Node> {
   return out;
 }
 
-export type Item = { i: number; kind: 'object' | 'cas'; source: string; name: string; package: string; resources: number; diskBytes: number; memBytes: number; sharedRefs: number; root: string };
-// one clone: every closure resource under a new instance, references rewritten, own STBL for an OBJD
-export function cloneItem(ix: Index, root: Entry, i: number, seed: string, names: Map<bigint, string>): { res: Resource[]; item: Omit<Item, 'package'> } {
-  const kind = root.type === T.OBJD ? 'object' : 'cas';
+export type Item = { i: number; kind: Kind; inventoriable?: true; source: string; name: string; package: string; resources: number; diskBytes: number; memBytes: number; sharedRefs: number; root: string };
+// catalogue name + description: first two adjacent English STBL keys (OBJD and every build root) [verified: 5 OBJDs, 230 CWALs]
+function nameAt(b: Buffer, names: Map<bigint, string>) {
+  for (let p = 0; p + 16 <= b.length; p++) if (names.has(b.readBigUInt64LE(p)) && names.has(b.readBigUInt64LE(p + 8)) && b.readBigUInt64LE(p) > 0xffffffffn) return p;
+  return -1;
+}
+// kind of a root: OBJD door/window by the internal model name, CWAL wall/floor by the description text
+export function kindOf(type: number, b: Buffer, names: Map<bigint, string>): Kind | undefined {
+  if (type === T.OBJD) return (/[^A-Za-z0-9_](door|window)[A-Z][A-Za-z0-9_]*/.exec(b.toString('latin1'))?.[1] as Kind | undefined) ?? 'object';
+  if (type === T.CWAL) { const at = nameAt(b, names), d = at < 0 ? '' : names.get(b.readBigUInt64LE(at + 8))!; return /wall/i.test(d) ? 'wall' : /floor/i.test(d) ? 'floor' : undefined; }
+  return (Object.keys(ROOT_TYPE) as Kind[]).find(k => ROOT_TYPE[k] === type);
+}
+// one clone: every closure resource under a new instance, references rewritten, own STBL for a named root (all but CASP)
+export function cloneItem(ix: Index, root: Entry, i: number, seed: string, names: Map<bigint, string>,
+  kind: Kind = root.type === T.OBJD ? 'object' : kindOf(root.type, ix.body(root), names)!): { res: Resource[]; item: Omit<Item, 'package'> } {
+  if (!kind) throw new Error(`${keyOf(root.type, root.group, root.inst)}: unknown kind`);
   const nodes = closure(ix, root);
   const newInst = (old: bigint) => fnv64(`cc-gen/${seed}/${kind}/${i}/${hex(old)}`);
   const res: Resource[] = [];
@@ -134,10 +198,9 @@ export function cloneItem(ix: Index, root: Entry, i: number, seed: string, names
     if (!n.body) { res.push({ type: e.type, group: e.group, instance: newInst(e.inst), data: ix.raw(e), ...(e.compressed === 0xffff ? { memSize: e.memSize } : {}) }); continue; }
     const b = Buffer.from(n.body);
     for (const r of n.refs) if (nodes.has(r.key)) b.writeBigUInt64LE(newInst(r.inst), r.at); else sharedRefs++;
-    if (e === root && kind === 'object') { // catalogue name + description: first two adjacent English STBL keys
-      let at = -1;
-      for (let p = 0; p + 16 <= b.length && at < 0; p++) if (names.has(b.readBigUInt64LE(p)) && names.has(b.readBigUInt64LE(p + 8)) && b.readBigUInt64LE(p) > 0xffffffffn) at = p;
-      if (at < 0) throw new Error(`OBJD ${hex(e.inst)}: no catalogue name key`);
+    if (e === root && kind !== 'cas') {
+      const at = nameAt(b, names);
+      if (at < 0) throw new Error(`${kind} ${hex(e.inst)}: no catalogue name key`);
       name = names.get(b.readBigUInt64LE(at))!;
       const nk = fnv64(`cc-gen/${seed}/${i}/name`), dk = fnv64(`cc-gen/${seed}/${i}/desc`);
       b.writeBigUInt64LE(nk, at); b.writeBigUInt64LE(dk, at + 8);
@@ -164,22 +227,31 @@ export function verifyPackage(pkg: Buffer, game: Index, oldInsts: Set<bigint>): 
     if (!CONTAINERS.has(e.type)) continue;
     const refs = scanRefs(b, SCANNED, k => game.byKey.has(k) || own.has(k)), keyed = new Set(refs.map(r => r.at));
     for (const r of refs) if (!own.has(r.key) && follow(r.type)) problems.push(`${keyOf(e.type, e.group, e.inst)} still points at EA ${r.key}`);
-    // a bare old instance outside any key = a reference form the scan does not know (keys of shared types may share an instance)
-    for (let p = 0; p + 8 <= b.length; p++) { const v = b.readBigUInt64LE(p); if (v > 0xffffffffn && oldInsts.has(v) && !keyed.has(p)) { problems.push(`${keyOf(e.type, e.group, e.inst)}: old instance ${hex(v)} left at ${p}`); break; } }
+    // a bare old instance outside any key = a reference form the scan does not know. Keys of other game types may share an
+    // instance (VPXY -> 0x0C244B35 next to the RIG, MODL -> a missing MLOD at an FTPT's instance [verified: windows, fences]): type at
+    // the TGI / ITG / TIG / IGT spot is one the game has = a key that stays shared, not a miss
+    const typeAt = (q: number) => q >= 0 && q + 4 <= b.length && game.types.has(b.readUInt32LE(q));
+    for (let p = 0; p + 8 <= b.length; p++) {
+      const v = b.readBigUInt64LE(p);
+      if (v > 0xffffffffn && oldInsts.has(v) && !keyed.has(p) && ![p - 8, p + 8, p - 4, p + 12].some(typeAt)) { problems.push(`${keyOf(e.type, e.group, e.inst)}: old instance ${hex(v)} left at ${p}`); break; }
+    }
   }
   return { keys: [...own], problems };
 }
 
 // default sources: deterministic picks of small/medium items (bytes on disk per clone in range)
-export function pickSources(ix: Index, kind: 'object' | 'cas', names: Map<bigint, string>, want = 6, minB = 100_000, maxB = 3_000_000): Entry[] {
-  const pool = [...ix.byKey.values()].filter(e => e.type === (kind === 'object' ? T.OBJD : T.CASP) && e.group === 0).sort((a, b) => (a.inst < b.inst ? -1 : 1));
+// build kinds are small (a pattern = a few textures, a fence = one mesh): lower floor
+export function pickSources(ix: Index, kind: Kind, names: Map<bigint, string>, want = 6,
+  minB = ['object', 'inv', 'cas', 'door', 'window'].includes(kind) ? 100_000 : 5_000, maxB = 3_000_000): Entry[] {
+  const pool = [...ix.byKey.values()].filter(e => e.type === ROOT_TYPE[kind] && e.group === 0).sort((a, b) => (a.inst < b.inst ? -1 : 1));
   const out: Entry[] = [], body = new Map<string, number>();
   for (const e of pool) {
     if (out.length >= want) break;
     const part = kind === 'cas' ? /^[a-z]{2}(Hair|Top|Body)/.exec(caspName(ix.body(e)))?.[1] : 'object';
     if (!part || (kind === 'cas' && (body.get(part) ?? 0) >= want / 3)) continue; // cas: an even split of hair, top, full body
+    if (kind === 'inv' ? !isInv(ix, e) : kind !== 'object' && kind !== 'cas' && kindOf(e.type, ix.body(e), names) !== kind) continue; // 'object' keeps its old picks (seed-stable sets)
     try {
-      const { item } = cloneItem(ix, e, 0, 'probe', names);
+      const { item } = cloneItem(ix, e, 0, 'probe', names, kind);
       if (item.diskBytes < minB || item.diskBytes > maxB) continue;
       body.set(part, (body.get(part) ?? 0) + 1);
       out.push(e);
@@ -199,16 +271,25 @@ const GAME_PKGS = ['GameData/Shared/Packages/FullBuild0', 'GameData/Shared/Packa
 const ROOT = resolve(import.meta.dirname, '..');
 
 // writes the set; out must be a folder inside some game-copy/cc-synth/ (git-ignored; a worktree may write the main checkout's)
-export function generate(ix: Index, o: { count: number; kinds: ('object' | 'cas')[]; seed: string; out: string; sources: Entry[]; names: Map<bigint, string> }) {
+// first: index of the first item (file names, instances); append: add to the set's manifest (first must be past its last item)
+export function generate(ix: Index, o: { count: number; kinds: Kind[]; seed: string; out: string; sources: Entry[]; names: Map<bigint, string>; first?: number; append?: boolean }) {
   if (!/[\\/]game-copy[\\/]cc-synth[\\/][^\\/]/i.test(resolve(o.out))) throw new Error(`--out must be under game-copy/cc-synth/ (got ${o.out})`);
   mkdirSync(o.out, { recursive: true });
+  const first = o.first ?? 0, mf = join(o.out, 'manifest.json');
+  const old: { seed: string; items: Item[]; problems: string[]; uniqueKeys: number; kinds: Kind[]; sources: string[] } | undefined = o.append && existsSync(mf) ? JSON.parse(readFileSync(mf, 'utf8')) : undefined;
+  if (old && (old.seed !== o.seed || old.items.some(x => x.i >= first))) throw new Error(`--append: --first ${first} must be past the set's last item and --seed equal (${old.seed})`);
   const items: Item[] = [], seen = new Map<string, string>(), problems: string[] = [];
-  const byKind = o.kinds.map(k => o.sources.filter(e => (e.type === T.OBJD) === (k === 'object')));
-  for (let i = 0; i < o.count; i++) {
-    const srcs = byKind[i % o.kinds.length];
-    if (!srcs.length) throw new Error(`no ${o.kinds[i % o.kinds.length]} source`);
-    const root = srcs[Math.floor(i / o.kinds.length) % srcs.length];
-    const { res, item } = cloneItem(ix, root, i, o.seed, o.names);
+  // 'object' takes any OBJD source (old behaviour), the build kinds only sources of their own kind
+  const fits = (e: Entry, k: Kind) => e.type === ROOT_TYPE[k] && (k === 'object' || k === 'cas' || (k === 'inv' ? isInv(ix, e) : kindOf(e.type, ix.body(e), o.names) === k));
+  const byKind = new Map(o.kinds.map(k => [k, o.sources.filter(e => fits(e, k))])), used = new Map<Kind, number>();
+  // as if items 0..first-1 came first with the same kind list: --first 1000 --append continues a 1000-item set exactly
+  for (let i = 0; i < first; i++) used.set(o.kinds[i % o.kinds.length], (used.get(o.kinds[i % o.kinds.length]) ?? 0) + 1);
+  for (let i = first; i < first + o.count; i++) {
+    const k = o.kinds[i % o.kinds.length], srcs = byKind.get(k)!;
+    if (!srcs.length) throw new Error(`no ${k} source`);
+    const n = used.get(k) ?? 0; used.set(k, n + 1); // per-kind counter: the same picks as floor(i / kinds) for objects,cas
+    const root = srcs[n % srcs.length];
+    const { res, item } = cloneItem(ix, root, i, o.seed, o.names, k);
     const file = `ccgen-${o.seed}-${item.kind}-${String(i).padStart(5, '0')}.package`;
     const pkg = writePackage(res);
     writeFileSync(join(o.out, file), pkg);
@@ -216,13 +297,28 @@ export function generate(ix: Index, o: { count: number; kinds: ('object' | 'cas'
     const v = verifyPackage(readFileSync(join(o.out, file)), ix, new Set([...closure(ix, root).values()].map(n => n.e.inst)));
     for (const k of v.keys) { if (seen.has(k)) problems.push(`${file}: key ${k} also in ${seen.get(k)}`); else seen.set(k, file); }
     problems.push(...v.problems.map(p => `${file}: ${p}`));
-    items.push({ ...item, package: file });
+    items.push({ ...item, package: file, ...(k === 'inv' && { inventoriable: true }) });
   }
-  const manifest = { tool: 'tools/cc-gen.ts', seed: o.seed, count: o.count, kinds: o.kinds, time: new Date().toISOString(),
-    sources: o.sources.map(e => keyOf(e.type, e.group, e.inst)), totalDiskBytes: items.reduce((s, x) => s + x.diskBytes, 0),
-    totalMemBytes: items.reduce((s, x) => s + x.memBytes, 0), uniqueKeys: seen.size, problems, items };
-  writeFileSync(join(o.out, 'manifest.json'), JSON.stringify(manifest, null, 1));
+  // appended items hash their own index into every instance (newInst), so keys cannot meet the old items' keys
+  const all = [...(old?.items ?? []), ...items];
+  const manifest = { tool: 'tools/cc-gen.ts', seed: o.seed, count: all.length, kinds: [...(old?.kinds ?? []), ...o.kinds], time: new Date().toISOString(),
+    sources: [...new Set([...(old?.sources ?? []), ...o.sources.map(e => keyOf(e.type, e.group, e.inst))])], totalDiskBytes: all.reduce((s, x) => s + x.diskBytes, 0),
+    totalMemBytes: all.reduce((s, x) => s + x.memBytes, 0), uniqueKeys: (old?.uniqueKeys ?? 0) + seen.size, problems: [...(old?.problems ?? []), ...problems], items: all };
+  writeFileSync(mf, JSON.stringify(manifest, null, 1));
   return manifest;
+}
+
+// --kind value -> the round-robin kind list
+export function parseKinds(s: string): Kind[] {
+  const all = ['object', 'cas', ...BUILD_KINDS] as Kind[];
+  const named: Record<string, Kind[]> = { objects: ['object'], cas: ['cas'], both: ['object', 'cas'], build: BUILD_KINDS, all };
+  if (named[s]) return named[s];
+  all.push('inv'); // by name only: needs --decompiled
+  return s.split(',').flatMap(x => {
+    const [k, w = '1'] = x.split(':');
+    if (!all.includes(k as Kind) || !/^[1-9]\d*$/.test(w)) throw new Error(`--kind ${x}: objects|cas|both|build|all or a list of ${all.join('|')}[:weight]`);
+    return Array<Kind>(Number(w)).fill(k as Kind);
+  });
 }
 
 // ---------------------------------------------------------------- self-check: synthetic fixture, no EA bytes
@@ -264,6 +360,10 @@ function selfCheck() {
     assert.deepEqual(m.problems, [], 'read-back, references and key uniqueness');
     assert.equal(m.items.length, 4); assert.equal(m.uniqueKeys, 2 * 8 + 2 * 7); // object: OBJD OBJK VPXY MODL IMG RIG thumb STBL; cas: CASP IMG thumb + the VPXY chain
     assert.deepEqual(m.items.map(x => x.kind), ['object', 'cas', 'object', 'cas']);
+    const outA = join(dir, 'game-copy', 'cc-synth', 'split'), srcA = [root, ix.byKey.get(keyOf(T.CASP, 0, I.casp))!];
+    generate(ix, { count: 3, kinds: ['object', 'cas'], seed: 't', out: outA, sources: srcA, names });
+    const mA = generate(ix, { count: 1, kinds: ['object', 'cas'], seed: 't', out: outA, sources: srcA, names, first: 3, append: true });
+    assert.deepEqual(mA.items.map(x => [x.package, x.root]), m.items.map(x => [x.package, x.root]), 'split + append = one run');
     assert.equal(m.items[0].sharedRefs, 1, 'XML reference kept shared');
     const pk = readFileSync(join(out, m.items[0].package)), e = readIndex(pk);
     const stbl = readStbl(pk.subarray(e.find(x => x.type === T.STBL)!.offset).subarray(0, e.find(x => x.type === T.STBL)!.fileSize));
@@ -279,35 +379,88 @@ function selfCheck() {
     assert.ok(verifyPackage(bad, ix, new Set([I.vpxy])).problems.some(p => /still points at EA/.test(p)), 'verify catches an EA reference');
     assert.throws(() => generate(ix, { count: 1, kinds: ['object'], seed: 't', out: join(dir, 'elsewhere'), sources: [root], names }), /must be under/);
     ix.close();
+    // build kinds: a wall pattern (CWAL + own IMG + shared complate XML + 0x0589DC44 thumbnail in group 5) and a door OBJD
+    const B = { cwal: 0x96eee1fd819c707an, wimg: 0x2222333344445555n, door: 0x3a4n, wk: 0x1111aaaabbbbccccn, wd: 0x2222aaaabbbbccccn, dk: 0x3333aaaabbbbccccn };
+    const gp2 = join(dir, 'game2.package');
+    writeFileSync(gp2, Buffer.concat([writePackage([
+      { type: T.CWAL, group: 0, instance: B.cwal, data: Buffer.concat([Buffer.alloc(9), tgi(T.IMG, 0, B.wimg), tgi(0x0333406c, 0, I.xml), k8(B.wk), k8(B.wd)]) },
+      { type: T.IMG, group: 0, instance: B.wimg, data: Buffer.from('DDS wall texture') },
+      { type: 0x0333406c, group: 0, instance: I.xml, data: Buffer.from('<complate/>') },
+      { type: 0x0589dc44, group: 5, instance: B.cwal, data: Buffer.from('wall thumb') },
+      // + a key of another game type at the cloned texture's instance (as VPXY -> 0x0C244B35 next to the RIG): shared, no problem
+      { type: T.OBJD, group: 0, instance: B.door, data: Buffer.concat([Buffer.from('\x11doorSingleTest\x00', 'latin1'), k8(B.dk), k8(B.wd), tgi(T.IMG, 0, B.wimg), tgi(0x0c244b35, 0, B.wimg)]) },
+      { type: 0x0c244b35, group: 0, instance: 9n, data: Buffer.from('other') },
+      // an inventoriable object: OBJK scriptClass names a class derived from one that adds a Sim-inventory ItemComponent
+      { type: T.OBJD, group: 0, instance: 0x592n, data: Buffer.concat([Buffer.alloc(4), k8(B.dk), k8(B.wd), tgi(T.OBJK, 0, 0x592n)]) },
+      { type: T.OBJK, group: 0, instance: 0x592n, data: Buffer.from('\x00scriptClass\x05\x00\x00\x00\x1eSims3.Gameplay.Objects.TestBear\x00', 'latin1') },
+      { type: T.STBL, group: 0, instance: 0x0011223344556678n, data: writeStbl(new Map([[B.wk, 'Test Wallpaper'], [B.wd, 'To delete a section of the same wall covering, hold Shift.'], [B.dk, 'Test Door']])) },
+    ])]));
+    const ix2 = new Index().add(gp2), n2 = englishNames(ix2);
+    const cw = ix2.byKey.get(keyOf(T.CWAL, 0, B.cwal))!, dr = ix2.byKey.get(keyOf(T.OBJD, 0, B.door))!;
+    assert.equal(kindOf(T.CWAL, ix2.body(cw), n2), 'wall', 'CWAL wall by description');
+    assert.equal(kindOf(T.OBJD, ix2.body(dr), n2), 'door', 'door by model name');
+    assert.equal(kindOf(T.OBJD, Buffer.from('\x10fridgeSideBySide'), n2), 'object');
+    assert.deepEqual(parseKinds('wall:2,door'), ['wall', 'wall', 'door']);
+    assert.equal(parseKinds('all').length, 10); assert.throws(() => parseKinds('roof'), /--kind/);
+    const out2 = join(dir, 'game-copy', 'cc-synth', 'build');
+    const m2 = generate(ix2, { count: 4, kinds: ['wall', 'door'], seed: 'b', out: out2, sources: [cw, dr], names: n2 });
+    assert.deepEqual(m2.problems, [], 'build read-back');
+    assert.deepEqual(m2.items.map(x => x.kind), ['wall', 'door', 'wall', 'door']);
+    const wp = readFileSync(join(out2, m2.items[0].package)), we = readIndex(wp);
+    assert.deepEqual(we.map(x => x.type).sort(), [T.CWAL, T.IMG, 0x0589dc44, T.STBL].sort(), 'wall clone: CWAL, own IMG, thumbnail, STBL; XML shared');
+    assert.notEqual(we.find(x => x.type === T.IMG)!.inst, B.wimg, 'own texture key');
+    const ws = we.find(x => x.type === T.STBL)!;
+    assert.equal([...readStbl(wp.subarray(ws.offset, ws.offset + ws.fileSize)).values()][0], 'CCGen Test Wallpaper #0');
+    assert.notEqual(readIndex(readFileSync(join(out2, m2.items[2].package))).find(x => x.type === T.IMG)!.inst, we.find(x => x.type === T.IMG)!.inst, 'textures differ per item');
+    assert.throws(() => generate(ix2, { count: 1, kinds: ['floor'], seed: 'b', out: out2, sources: [cw], names: n2 }), /no floor source/);
+    // inv: class rule from (own, made-up) class text, appended to the set past its last item
+    const cls = inventoriableClasses(['class TestToyBase : GameObject { void OnStartup() { AddComponent<ItemComponent>(new object[1] { ItemComponent.SimInventoryItem }); } }',
+      'class TestBear : TestToyBase { }', 'class TestTable : GameObject { }']);
+    assert.deepEqual([...cls].sort(), ['TestBear', 'TestToyBase'], 'seed class + derived, not the table');
+    setInventoriable(cls);
+    const bear = ix2.byKey.get(keyOf(T.OBJD, 0, 0x592n))!;
+    assert.equal(scriptClass(ix2, bear), 'Sims3.Gameplay.Objects.TestBear');
+    assert.throws(() => generate(ix2, { count: 2, kinds: ['inv'], seed: 'b', out: out2, sources: [dr, bear], names: n2, first: 2, append: true }), /--append/);
+    const m3 = generate(ix2, { count: 2, kinds: ['inv'], seed: 'b', out: out2, sources: [dr, bear], names: n2, first: 4, append: true });
+    assert.deepEqual(m3.problems, []);
+    assert.equal(m3.items.length, 6, 'appended to the manifest');
+    assert.deepEqual(m3.items.slice(4).map(x => [x.i, x.kind, x.inventoriable, x.source]), [[4, 'inv', true, keyOf(T.OBJD, 0, 0x592n)], [5, 'inv', true, keyOf(T.OBJD, 0, 0x592n)]], 'only the bear, flagged');
+    assert.ok(!m3.items[1].inventoriable);
+    ix2.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
   console.log('cc-gen self-check done');
 }
 
 if (process.argv[1]?.endsWith('cc-gen.ts')) {
   const { values: v } = parseArgs({ options: { count: { type: 'string', default: '10' }, kind: { type: 'string', default: 'both' }, seed: { type: 'string', default: '1' },
-    out: { type: 'string' }, source: { type: 'string' }, game: { type: 'string' }, 'list-sources': { type: 'boolean' }, 'self-check': { type: 'boolean' } } });
+    out: { type: 'string' }, source: { type: 'string' }, game: { type: 'string' }, 'list-sources': { type: 'boolean' }, 'self-check': { type: 'boolean' },
+    first: { type: 'string', default: '0' }, append: { type: 'boolean' }, decompiled: { type: 'string', default: join(ROOT, 'game-copy', 'decompiled') } } });
   if (v['self-check']) { selfCheck(); process.exit(0); }
-  if (!['objects', 'cas', 'both'].includes(v.kind!)) throw new Error('--kind objects|cas|both');
-  const kinds: ('object' | 'cas')[] = v.kind === 'both' ? ['object', 'cas'] : v.kind === 'objects' ? ['object'] : ['cas'];
+  const kinds = parseKinds(v.kind!);
+  if (kinds.includes('inv')) { // class hierarchy of the gameplay DLLs (decompiled, git-ignored)
+    const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(d, e.name)) : e.name.endsWith('.cs') ? [join(d, e.name)] : []);
+    setInventoriable(inventoriableClasses(['Sims3GameplayObjects', 'Sims3GameplaySystems', 'Sims3StoreObjects'].flatMap(a => files(join(v.decompiled!, a))).map(f => readFileSync(f, 'utf8'))));
+  }
   const gameDir = v.game ?? process.env.TS3_GAME ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const ix = new Index();
   for (const p of GAME_PKGS) ix.add(join(gameDir, `${p}.package`));
   const names = englishNames(ix);
-  const sources = v.source ? v.source.split(',').map(s => { // objd:<inst hex> | casp:<inst hex>
-    const [t, i] = s.split(':'), e = ix.byKey.get(keyOf(t === 'casp' ? T.CASP : T.OBJD, 0, BigInt(`0x${i}`)));
+  const SRC_TYPE: Record<string, number> = { objd: T.OBJD, casp: T.CASP, cwal: T.CWAL, cfen: T.CFEN, ctpt: T.CTPT, cral: T.CRAL, cstr: T.CSTR };
+  const sources = v.source ? v.source.split(',').map(s => { // objd|casp|cwal|cfen|ctpt|cral|cstr:<inst hex>
+    const [t, i] = s.split(':'), e = SRC_TYPE[t] === undefined ? undefined : ix.byKey.get(keyOf(SRC_TYPE[t], 0, BigInt(`0x${i}`)));
     if (!e) throw new Error(`source ${s} not in the game index`); return e;
-  }) : kinds.flatMap(k => pickSources(ix, k, names));
+  }) : [...new Set(kinds)].flatMap(k => pickSources(ix, k, names, k === 'inv' ? 16 : 6));
   if (v['list-sources']) {
-    for (const e of sources) { const { item } = cloneItem(ix, e, 0, 'probe', names); console.log(`${item.kind} ${hex(e.inst)} "${item.name}" ${item.resources} res, ${(item.diskBytes / 1e6).toFixed(2)} MB disk, ${(item.memBytes / 1e6).toFixed(2)} MB raw, ${item.sharedRefs} shared refs`); }
+    for (const e of sources) { const { item } = cloneItem(ix, e, 0, 'probe', names, e.type === T.OBJD ? kindOf(e.type, ix.body(e), names) : undefined); console.log(`${item.kind} ${hex(e.inst)} "${item.name}" ${item.resources} res, ${(item.diskBytes / 1e6).toFixed(2)} MB disk, ${(item.memBytes / 1e6).toFixed(2)} MB raw, ${item.sharedRefs} shared refs`); }
     process.exit(0);
   }
   const count = Number(v.count);
-  const out = v.out ?? join(ROOT, 'game-copy', 'cc-synth', `${v.kind}-${count}-s${v.seed}`);
+  const out = v.out ?? join(ROOT, 'game-copy', 'cc-synth', `${v.kind!.replace(/[^\w-]+/g, '_')}-${count}-s${v.seed}`);
   const t0 = Date.now();
-  const m = generate(ix, { count, kinds, seed: v.seed!, out, sources, names });
+  const m = generate(ix, { count, kinds, seed: v.seed!, out, sources, names, first: Number(v.first), append: v.append });
   ix.close();
   const per = (k: string) => { const x = m.items.filter(i => i.kind === k); return x.length ? `${k} ${x.length} items, ${(x.reduce((s, i) => s + i.diskBytes, 0) / x.length / 1e6).toFixed(2)} MB/item disk` : ''; };
-  console.log(`cc-gen: ${m.count} packages in ${out.split(sep).join('/')} (${((Date.now() - t0) / 1000).toFixed(0)} s): ${per('object')} ${per('cas')}; total ${(m.totalDiskBytes / 1e9).toFixed(2)} GB disk, ${(m.totalMemBytes / 1e9).toFixed(2)} GB raw; ${m.uniqueKeys} unique keys; problems ${m.problems.length}`);
+  console.log(`cc-gen: ${m.count} packages in ${out.split(sep).join('/')} (${((Date.now() - t0) / 1000).toFixed(0)} s): ${[...new Set(kinds)].map(per).filter(Boolean).join(', ')}; total ${(m.totalDiskBytes / 1e9).toFixed(2)} GB disk, ${(m.totalMemBytes / 1e9).toFixed(2)} GB raw; ${m.uniqueKeys} unique keys; problems ${m.problems.length}`);
   for (const p of m.problems.slice(0, 10)) console.log(`  ${p}`);
   process.exit(m.problems.length ? 1 : 0);
 }

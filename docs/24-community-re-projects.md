@@ -121,7 +121,7 @@ License note: "none" means the repo has no license file. Then the default is all
 - MTS wiki "Sims 3:Modding": https://modthesims.info/wiki.php?title=Sims_3:Modding [verified, page fetched]
 - MTS wiki DBPF page: https://modthesims.info/wiki.php?title=DBPF [snippet]
 - Rust `refpack` crate lists TS3 under the "SimEA" RefPack variant: https://docs.rs/refpack [snippet]; license not checked.
-- **How it helps:** cite type IDs in `tools/dbpf.ts`; the RefPack variant note is a quick test for our RefPack reader.
+- **How it helps:** cite type IDs in `tools/dbpf.ts`; the RefPack variant note is a quick test for our RefPack reader. 2026-10-26 (docs/200 §6, `tools/cc-gen.ts --kind build`): the PackedFileTypes table names the Build catalogue types cc-gen clones: 0x515CA4CD CWAL "Catalog Wall/Floor Pattern", 0x0418FE2A CFEN fence, 0x04ED4BB2 CTPT terrain paint brush, 0x04C58103 CRAL railing, 0x049CA4CD CSTR stairs [verified, page fetched]; our base-game census confirms each (wall vs floor by description text, thumbnail families by instance match).
 - **License:** wiki content; cite, do not copy pages.
 
 ---

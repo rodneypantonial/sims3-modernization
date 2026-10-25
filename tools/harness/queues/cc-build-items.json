@@ -1,0 +1,64 @@
+{
+  "note": "NOT RUN (2026-10-26). docs/200 §6 Build-mode CC stress: synthetic Build items game-copy/cc-synth/cc-build-200 (tools/cc-gen.ts --kind wall:5,floor:5,door:3,window:3,fence,terrain,railing,stairs --seed 1: 50 wall + 50 floor patterns (CWAL), 30 doors + 30 windows (OBJD), 10 each fences, terrain paints, railings, stairs; 121 MB; moved in before the load and back after; interrupted run: node tools/harness/queue.ts --restore-content). Asi game-copy/ts3native.asi.rctrim (0.36.80, [MemDiag] Light on). STRESS + correctness (noiseCheck false). Order: bp-ccb-catalog (load smoke: build_cc_catalog fails when the catalogue lists fewer than 40 CC wall / 40 floor patterns / 40 doors+windows; it also reports fence / terrain / railing / stairs counts, not required), then bp-ccb-cycle (repro build-cc-cycle: 5 Build mode cycles of 10 CC wallpapers + 24 CC floors + 3 CC doors / windows in a room the action builds round the home lot centre, sold / repainted with EA patterns, bcc-full / bcc-empty marks + forced GC). Read: node tools/mem-report.ts report --log <job ts3native.log> (repeated marks), the repro-jsonl per_cycle counts. ~8 + ~20 min with loads.",
+  "jobs": [
+    {
+      "id": "bp-ccb-catalog",
+      "note": "Load smoke (~8 min with the load). Pass: build_cc_catalog step ok (mins met), bcc-loaded mark, no crash. Read the step answer: wall / floor / wall_objects / fence / stairs / railing / terrain counts (which build kinds the game lists from a cloned package).",
+      "asi": "game-copy/ts3native.asi.rctrim",
+      "save": "Baseline-BP-Spring",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "ccSet": "game-copy/cc-synth/cc-build-200",
+      "logRequire": {
+        "^diag: mem #\\d+ mark ev=bcc-loaded ": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^diag: mem(sus)? .*=[-\\d.]+! ": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 3,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "build-cc-catalog"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20
+    },
+    {
+      "id": "bp-ccb-cycle",
+      "note": "Build-mode CC cycles (repro build-cc-cycle, agent build_cc_cycle). Pass: cycles_done 5, no error, walls_painted > 0 and placed > 0 (repro-jsonl per_cycle), 5 x bcc-empty marks. Read: bcc-full / bcc-empty per cycle against the previous cycle; wall_pick_misses, click_misses and fallback_deletes say how much went through the real cursor. Needs free ground for the 10 x 4 room round the home lot centre tile (else: 'no far wall' error).",
+      "asi": "game-copy/ts3native.asi.rctrim",
+      "save": "Baseline-BP-Spring",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "ccSet": "game-copy/cc-synth/cc-build-200",
+      "logRequire": {
+        "^diag: mem #\\d+ mark ev=bcc-full ": 5,
+        "^diag: mem #\\d+ mark ev=bcc-empty ": 5
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^diag: mem(sus)? .*=[-\\d.]+! ": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 15,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "build-cc-cycle"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 40
+    }
+  ]
+}

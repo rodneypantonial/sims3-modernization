@@ -101,7 +101,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "ccSet": "game-copy/cc-synth/cc-1k",
+      "ccSet": "game-copy/cc-synth/cc-1k-v2",
       "timeoutMin": 100,
       "releaseDefaults": true,
       "logRequire": {
@@ -139,7 +139,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "ccSet": "game-copy/cc-synth/cc-2k",
+      "ccSet": "game-copy/cc-synth/cc-2k-v2",
       "timeoutMin": 110,
       "releaseDefaults": true,
       "logRequire": {

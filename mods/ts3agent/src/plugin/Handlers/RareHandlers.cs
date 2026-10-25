@@ -33,6 +33,9 @@ namespace Ts3Agent
             Dispatcher.Register("buy_sell_loop", BuySellLoop);
             Dispatcher.Register("bb_cc_cycle", BbCcCycle);       // MemStressHandlers.cs (docs/200)
             Dispatcher.Register("et_lot_cycle", EtLotCycle);
+            Dispatcher.Register("build_cc_cycle", BuildCcCycle);  // BuildCcHandlers.cs (docs/200 §6)
+            Dispatcher.Register("build_cc_catalog", BuildCcCatalog);
+            Dispatcher.Register("inv_pool", InvPool);             // BuildCcHandlers.cs: buy_object pool (Sim-inventory CC)
         }
 
         // mem_mark {tag}: docs/191 module 1 / docs/190 phase 1: asks ts3native [MemDiag] for one "diag: mem" sample tagged

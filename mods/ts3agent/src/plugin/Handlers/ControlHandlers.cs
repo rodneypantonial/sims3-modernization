@@ -912,6 +912,7 @@ namespace Ts3Agent
         static object BuyObject(Args a)
         {
             // Live or Buy mode: GateHandlers wraps it (kLiveOrBuy), so the story buy flow runs inside Buy mode (docs/171 §16)
+            if (a.Bool("pool", false)) return BuyFromInvPool(a);  // inv_pool products, distinct (BuildCcHandlers.cs)
             // product = key; or name = catalogue name part (e.g. "CCGen", docs/191 synthetic CC) + nth = which match (mod count)
             BuildBuyProduct prod = null;
             string key = a.Has("name") ? null : a.Str("product");
