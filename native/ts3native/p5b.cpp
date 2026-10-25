@@ -74,11 +74,18 @@ enum { P5B_NO, P5B_STEER, P5B_G12, P5B_G0, P5B_FREE, P5B_HOLD };  // P5B_FREE: P
 // Q1 conditional), 5 (writers unknown), 12 (read families admitted by ReleaseGates; F-A is the C-A key P5c admits; F-D / F-E /
 // F-F share keys 0x62F782 / 0x62FB74 and are not told apart here; F-G is the docs/155 race), 13-14 (unrecorded rebuilds).
 static const LONG kHgSites = 1 << 0 | 1 << 3 | 1 << 4 | 1 << 6 | 1 << 7 | 1 << 8 | 1 << 9;
-static volatile LONG g_hgJob;      // worker: this job's windows admit re-keyed gates (hgOn latched at the lend: per-job switch)
+// HoldKeyed=2 (0.36.61, docs/189 §10): sites 1, 2, 10, 11, 15 too. Their only unrecorded write is the room-record fill under
+// 0x63D2F0, which a clone run never reads (private room copies, A* object and node table; the lot-table insert is W5). Site 10
+// then holds +0x918 through the sim's whole sync plan, like a plain acquire's plan under FreeLock already does (C_PLAN)
+static const LONG kHgSites2 = kHgSites | 1 << 1 | 1 << 2 | 1 << 10 | 1 << 11 | 1 << 15;
+static volatile LONG g_hgJob;      // worker: this job's windows admit re-keyed gates (hgOn 1 / 2 latched at the lend: per-job switch)
 static volatile LONG g_hgAdmits;   // admitted gate entries so far (all sites)
 static __declspec(thread) LONG t_hgA0, t_hgW0;  // worker: g_hgAdmits and g_spWrites when this job's window first opened
 static volatile LONG g_hgLog;
-static inline bool HgKeyed() { return g_hgJob && t_waitKey && t_p5bSite && (kHgSites >> (t_p5bSite - 1) & 1); }
+static inline bool HgKeyed() {
+    const LONG job = g_hgJob;
+    return job && t_waitKey && t_p5bSite && ((job >= 2 ? kHgSites2 : kHgSites) >> (t_p5bSite - 1) & 1);
+}
 static void HgAdmitted() {  // the sim, outer acquire of the lent lock in a window
     InterlockedIncrement(&ts3native_counters.hgAdmit[t_p5bSite - 1]);
     InterlockedIncrement(&g_hgAdmits);
@@ -136,7 +143,9 @@ static LONG P5bLock(void* lock, void* edx, const DWORD* d) {
         const bool outer = P5bOwner(lock) != (LONG)GetCurrentThreadId();
         const LONG r = g_lockOrig(lock, edx, d);
         if (r <= 0 || !outer || !g_p5bWin) return r;
-        if (adm != P5B_G0 || P5bGate0Hit()) {
+        // P5B_HOLD: the latch read before the acquire must still hold (a job that ended and a P5b-only window opened in
+        // between would admit a gate into a window P5cStale does not cover); else the lock goes back and the entry waits
+        if ((adm != P5B_G0 || P5bGate0Hit()) && (adm != P5B_HOLD || g_hgJob)) {
             if (adm == P5B_HOLD) HgAdmitted();
             else InterlockedIncrement(adm == P5B_STEER ? &k.p5bSimAcq : adm == P5B_FREE ? &k.p5cAcq : &k.p5bGateAcq[adm - P5B_G12]);
             return r;
@@ -211,6 +220,7 @@ static void P5bRetake(int next) {
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     // only an admitted steering call can hold it now; it waits for no job, so it ends (the log names the holder if not)
+    bool hgLong = false;
     for (LONG next2 = 2000; g_lockOrig(lock, NULL, &kTry) == -2;) {
         SwitchToThread();
         if (UsSince(t0) / 1000 >= next2) {
@@ -220,7 +230,23 @@ static void P5bRetake(int next) {
                     P5bOwner(lock), g_async.owner);
             next2 += 2000;
         }
-        if (g_p5bEscMs && k.p5bRelease && UsSince(t0) / 1000 >= g_p5bEscMs) P5bEscalate(lock, UsSince(t0) / 1000);
+        if (g_p5bEscMs && k.p5bRelease && UsSince(t0) / 1000 >= g_p5bEscMs) {
+            // HoldKeyed (docs/189 §10 open point 1): the holder is an admitted gate frame (the sim's sync plan under gate 10 can
+            // run for seconds). It waits for no job (nested gates pass on rgOwnerTid, a job wait hands the lock over), so it
+            // ends: HoldKeyed off for the session instead of lending, this retake keeps waiting; any other holder escalates as before
+            if (g_hgOpen) {
+                if (!hgLong) {
+                    hgLong = true;
+                    InterlockedIncrement(&k.hgLongHold);
+                    k.hgReady = 0;
+                    if (InterlockedIncrement(&g_hgLog) <= 4)
+                        Log("P5b: the worker waited %ld ms to take +0x918 back from an admitted gate frame (owner thread %ld): HoldKeyed "
+                            "off for this session; lending kept, this retake keeps waiting", UsSince(t0) / 1000, P5bOwner(lock));
+                }
+            } else {
+                P5bEscalate(lock, UsSince(t0) / 1000);
+            }
+        }
     }
     for (LONG i = 1; i < g_p5bN; i++) g_lockOrig(lock, NULL, &kInf);  // recursive: ours already
     k.rgOwnerTid = (LONG)GetCurrentThreadId();
@@ -247,7 +273,8 @@ static void P5bBegin(void* lock, bool verify) {
     if (verify) { InterlockedIncrement(&ts3native_counters.p5bRefused[0]); return; }
     const Ts3nCounters& k = ts3native_counters;
     t_hgA0 = g_hgAdmits, t_hgW0 = g_spWrites;
-    InterlockedExchange(&g_hgJob, g_p5cJob && k.hgReady && k.hgOn ? 1 : 0);  // before the window is published
+    const LONG hg = k.hgOn;  // runtime switch: 0 off, 1 the §8.2 set, 2 = 1 + sites 1, 2, 10, 11, 15 (§10)
+    InterlockedExchange(&g_hgJob, g_p5cJob && k.hgReady && hg > 0 ? (hg >= 2 ? 2 : 1) : 0);  // before the window is published
     P5bOpen(lock);
     if (t_p5b != P5B_OPEN) InterlockedExchange(&g_hgJob, 0);
 }
@@ -301,10 +328,11 @@ static void ApplyP5b(const wchar_t* ini) {
     ApplyP5c(ini);
     // docs/189 phase 1: HoldKeyed needs P5c (FreeLock=1): the window it admits into is P5c's; runtime switch holdkeyed
     if (k.p5cReady) {
-        k.hgOn = GetPrivateProfileIntW(L"RouteGate", L"HoldKeyed", 0, ini) ? 1 : 0;
+        k.hgOn = Clamp(GetPrivateProfileIntW(L"RouteGate", L"HoldKeyed", 0, ini), 0, 2);
         k.hgReady = 1;
         Log("route snapshot hold keyed (HoldKeyed=%ld, runtime switch holdkeyed): in a P5c window the gate waits of sites 0, 3, 4 "
-            "and 6-9 take the lent lock (they wait for the worker's hold, not the job); sites 1, 2, 5, 10-15 wait as before",
+            "and 6-9 (2: and 1, 2, 10, 11, 15) take the lent lock (they wait for the worker's hold, not the job); the other sites "
+            "wait as before",
             k.hgOn);
     }
 }

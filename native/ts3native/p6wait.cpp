@@ -99,7 +99,8 @@ static void P6wLogCounters() {
 }
 
 static void InstallP6Waits(const wchar_t* ini) {
-    if (!GetPrivateProfileIntW(L"P6Waits", L"Enabled", 1, ini)) { Log("p6 waits off (Enabled=0)"); return; }
+    // 0.36.61: default 0 (every switch off by default; the P6 queues set Enabled=1)
+    if (!GetPrivateProfileIntW(L"P6Waits", L"Enabled", 0, ini)) { Log("p6 waits off (Enabled=0)"); return; }
     ts3native_counters.p6wReady = 1;
     Log("OK   p6 waits: sim job waits by arm, job outcome and waiter class (docs/189 phase 0)");
 }

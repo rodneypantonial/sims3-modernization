@@ -160,6 +160,7 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
     LONG all[4][C_N] = {}, inJ[4][C_N] = {}, jobs[4] = {}, skew[4] = {}, taken[4] = {}, recW[4] = {}, hkW = 0;
     LONGLONG waitUs[4][C_N] = {}, bodyUs[4] = {}, lentUs[4] = {};
     const LONG hgJobs0 = k.hgJobs, hgStale0 = k.hgStaleAfter, hgTrip0 = k.hgTrip, hgA3 = k.hgAdmit[3], hgA4 = k.hgAdmit[4];
+    const LONG hgA10 = k.hgAdmit[10], hgLong0 = k.hgLongHold;
     // 0.35.11: the hand-over needs a lent window seen while the body runs; under CPU load none came in jobs 380-389 (hand at
     // -1, hand-overs +0: the old line-316 failure, no P5c fault), so jobs go on until it happens and one job after it ran
     const int kN = 390, kHand = 380, kMax = 1000;
@@ -170,8 +171,8 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
     LONG jobsAfterHand = -1;
     int handAt = -1;
     for (int i = 0; i < kMax && (i < kN || handAt < 0 || i <= handAt + 1); i++) {
-        const int ph = i < 30 ? 0 : i < 150 ? 1 : i < 270 ? 2 : 3;  // 3: FreeLock + HoldKeyed (docs/189 phase 1)
-        k.p5bRelease = ph > 0, k.p5bGates = ph > 0, k.p5cFree = ph >= 2, k.hgOn = ph == 3;
+        const int ph = i < 30 ? 0 : i < 150 ? 1 : i < 270 ? 2 : 3;  // 3: FreeLock + HoldKeyed (docs/189 phase 1; 1 and 2 alternate, §10)
+        k.p5bRelease = ph > 0, k.p5bGates = ph > 0, k.p5cFree = ph >= 2, k.hgOn = ph == 3 ? 1 + (i & 1) : 0;
         const bool freeLock = ph >= 2 && !k.p5cOff;  // this job admits writers
         DWORD* fo = P5cNewObj();
         g_p5bFrame = fo;
@@ -260,8 +261,8 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
                 } else if (act < 20) {  // the lot rebuild gate (site 4), the lazy lot build gate (site 3): re-keyed
                     c = C_HK;
                     r = act & 1 ? P5bGateWait(4, 0x0082B8A0, 0, hitKey) : P5bGateWait(3, 0x0063F5A1, 0, hitKey);
-                } else if (act == 20 && RfRnd(4) == 0) {  // a sync plan's goal-step gate (site 10): kept on the whole job (Q1)
-                    c = C_GX;
+                } else if (act == 20 && RfRnd(2) == 0) {  // a sync plan's goal-step gate (site 10): re-keyed with HoldKeyed=2 only (§10)
+                    c = k.hgOn >= 2 ? C_HK : C_GX;
                     r = P5bGateWait(10, 0x00760BFF, 0, hitKey);
                 } else if (act < 30) {
                     c = C_WR;
@@ -356,6 +357,10 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
                k.hgTrip - hgTrip0, g_hgOpen, k.hgJobs - hgJobs0, k.hgAdmit[3] + k.hgAdmit[4] - hgA3 - hgA4);
     assert(inJ[3][C_HK] > 0 && k.hgTrip == hgTrip0 && g_hgOpen == 0 && !g_hgJob && k.hgJobs > hgJobs0);
     assert(k.hgAdmit[3] + k.hgAdmit[4] > hgA3 + hgA4 && k.hgStaleAfter >= hgStale0);
+    // HoldKeyed=2 (§10): site 10 got in on the even jobs (hgOn 2); with hgOn 1 it was a waiting gate (C_GX above: never inside)
+    if (k.hgAdmit[10] == hgA10 || k.hgLongHold != hgLong0)
+        printf("P5c HoldKeyed=2 FAIL: site 10 admits +%ld, long holds +%ld\n", k.hgAdmit[10] - hgA10, k.hgLongHold - hgLong0);
+    assert(k.hgAdmit[10] > hgA10 && k.hgLongHold == hgLong0);
     k.hgOn = 0, k.hgReady = 0;
     for (int c = 0; c < C_N; c++) assert(inJ[0][c] == 0);
     assert(inJ[1][C_WR] == 0 && inJ[1][C_PLAN] == 0 && inJ[1][C_DES] == 0 && inJ[1][C_STEER] > 0);

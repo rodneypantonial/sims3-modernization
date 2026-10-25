@@ -1930,13 +1930,14 @@ struct Ts3nCounters {
     // v124 (0.36.58, docs/189 phase 1, p5b.cpp): [RouteGate] HoldKeyed. Inside a P5c window (the worker has the job's +0x918
     // lent out) the sim's gate waits of the re-keyed sites (kHgSites: 0, 3, 4, 6-9) take the lent lock, so they wait for the
     // worker's hold (A_RUNNING and no window), not for the whole job. Latched per job at the lend (g_hgJob)
-    volatile LONG hgOn;               // +0x4E7C, switch (--ab holdkeyed): 1 = re-keyed gate waits admitted in P5c windows
+    volatile LONG hgOn;               // +0x4E7C, switch (--ab holdkeyed): 1 = re-keyed gate waits admitted in P5c windows; 2 (0.36.61, docs/189 §10) = and sites 1, 2, 10, 11, 15
     volatile LONG hgReady;            // +0x4E80, 1 = P5c installed (the switch can act); 0 again after a tripwire
     LONG hgAdmit[16];                 // +0x4E84, per gate site: admitted outermost acquires inside a window
     LONG hgJobs;                      // +0x4EC4, P5c windows (jobs) with at least one admitted gate entry
     LONG hgStaleAfter;                // +0x4EC8, of those, a recorded routing write landed inside the window (refused by P5cStale)
     LONG hgTrip;                      // +0x4ECC, retakes that found an admitted gate frame still open (switch off for the session)
-    LONG hgSpare[27];                 // +0x4ED0, reserved with native-v124 (48 int32)
+    LONG hgLongHold;                  // +0x4ED0, retakes that waited RetakeEscalateMs on an admitted gate frame (HoldKeyed off for the session, lending kept; 0.36.61)
+    LONG hgSpare[26];                 // +0x4ED4, reserved with native-v124 (48 int32)
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {124,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -3828,10 +3829,14 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
         if (!AsyncBusy()) { r = P5bLock(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
         if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) {
-            LARGE_INTEGER s0;
-            QueryPerformanceCounter(&s0);
-            ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
-            serveN++, serveUs += UsSince(s0);
+            if (ts3native_counters.p6wReady) {  // [P6Waits] off: no timer pair around the serve
+                LARGE_INTEGER s0;
+                QueryPerformanceCounter(&s0);
+                ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
+                serveN++, serveUs += UsSince(s0);
+            } else {
+                ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
+            }
         }
         if ((r = P5bLock(lock, edx, &kTry)) != -2) break;
         if (*deadline != 0xFFFFFFFF && (LONG)(GetTickCount() - *deadline) >= 0) { r = P5bLock(lock, edx, deadline); break; }
