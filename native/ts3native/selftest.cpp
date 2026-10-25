@@ -5469,6 +5469,35 @@ static void GDestroy(int i) { assert(g_gInHash[i]); g_gInHash[i] = false; GDrop(
 static void GNew(int i) { GCount(i) = 1; *(DWORD*)(g_gObj[i] + 8) = 0x100 + i; GCanary(i) = 0xC0FFEE00 + i; g_gInHash[i] = true; }
 static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 
+// docs/67 §15: the 0x958560 parent guard on dummies (check only: the original always runs, a bad parent is counted by kind)
+static void* __fastcall XgDummy(u8*, void*, void* out) { return out; }
+static void TestXformGuard() {
+    g_xgOrig = XgDummy;
+    alignas(16) DWORD parent[16] = {0x01042CA8, 2, 0x11, 0x22, 0, 0, 0xABCD, 0, 0, 0, 0};
+    alignas(16) u8 self[0x40] = {};
+    *(DWORD*)(self + 0x30) = (DWORD)(uintptr_t)parent;
+    int out = 0;
+    const LONG b0 = g_xgBad[0], b1 = g_xgBad[1], b2 = g_xgBad[2];
+    assert(XgHook(self, NULL, &out) == &out && g_xgBad[0] == b0 && g_xgBad[1] == b1 && g_xgBad[2] == b2);  // live parent
+    parent[10] = 0x400000;
+    XgHook(self, NULL, &out);
+    assert(g_xgBad[2] == b2 + 1);  // destroyed, still allocated
+    parent[1] = 0;
+    XgHook(self, NULL, &out);
+    assert(g_xgBad[1] == b1 + 1);  // refcount 0
+    parent[0] = 0;
+    XgHook(self, NULL, &out);
+    assert(g_xgBad[0] == b0 + 1);  // vtable gone: freed
+    *(DWORD*)(self + 0x30) = 0x1000;  // unreadable
+    XgHook(self, NULL, &out);
+    assert(g_xgBad[0] == b0 + 2);
+    *(DWORD*)(self + 0x30) = 0;  // no parent: fine
+    XgHook(self, NULL, &out);
+    assert(g_xgBad[0] == b0 + 2 && g_xgBad[1] == b1 + 1 && g_xgBad[2] == b2 + 1);
+    g_xgOrig = NULL;
+    Log("selftest: transform parent guard ok");
+}
+
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
@@ -5578,6 +5607,11 @@ static void TestDestroyPark() {
         assert(P5cRelMatch(&c) == (DWORD)(uintptr_t)g_gObj[2]);  // C, the nearest released object below ecx
         c.Ecx = (DWORD)(uintptr_t)&c;  // not one of ours
         assert(P5cRelMatch(&c) == 0);
+        char b[256];  // docs/67 §15: the guard-line lookup names the same object, the dump runs once
+        assert(P5cRelFind((DWORD)(uintptr_t)(g_gObj[2] + 0x18), b, sizeof(b)) && strstr(b, "+0x18 into"));
+        assert(!P5cRelFind((DWORD)(uintptr_t)&c, b, sizeof(b)));
+        P5cRelDump();
+        assert(g_p5cDumpN == 1);
     }
     // ... while the world closes (DestroyAll, shutdown destroys after RT_CLOSING) a destroy entry still releases
     g_async.state = A_RUNNING;
@@ -13361,6 +13395,7 @@ int main() {
     TestPrivateFpDefer();
     TestPlanDrain();
     TestDestroyPark();
+    TestXformGuard();
     TestSteerRO();
     TestSteerTrip();
     TestLotFd();
