@@ -41,9 +41,10 @@ buy_open,CasHandlers,Live,Buy button,natural,active household has a home lot; cl
 buy_category,CasHandlers,Buy,clicking a Buy catalog tab,natural,in Buy mode,handler,none
 buy_close,CasHandlers,Buy,Live button,natural,in Buy mode,handler,none
 catalog_objects,ContentHandlers,Any,none (read),harness,,handler,none
-place_objects,ContentHandlers,Live,none: a player places objects one at a time in Buy mode with the clock stopped,stress,up to 100 free objects on the home lot while the sim runs,handler,live
+place_objects,ContentHandlers,Live,none: a player places objects one at a time in Buy mode with the clock stopped,stress,up to 100 free objects per call on the home lot or round-robin over town lots while the sim runs,handler,live
 remove_objects,ContentHandlers,Live,none: a player sells objects in Buy mode with the clock stopped,stress,removes place_objects objects,handler,live
 cas_parts,ContentHandlers,Any,none (read: the CAS part list),harness,,handler,none
+cas_pool,ContentHandlers,Any,none (harness: CAS part keys wear_parts filter pool may pick),harness,,handler,none
 wear_parts,ContentHandlers,Live,none (outfit swap without CAS),stress,,handler,live
 restore_outfit,ContentHandlers,Live,none (undo wear_parts),harness,,handler,none
 spawn_sims,ContentHandlers,Live,none: debug `spawn` command; the game itself fills households via story progression,stress,new YA+ townies join random households,handler,live
