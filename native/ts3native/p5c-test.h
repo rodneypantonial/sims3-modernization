@@ -261,7 +261,7 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
                 } else if (act < 20) {  // the lot rebuild gate (site 4), the lazy lot build gate (site 3): re-keyed
                     c = C_HK;
                     r = act & 1 ? P5bGateWait(4, 0x0082B8A0, 0, hitKey) : P5bGateWait(3, 0x0063F5A1, 0, hitKey);
-                } else if (act == 20 && RfRnd(2) == 0) {  // a sync plan's goal-step gate (site 10): re-keyed with HoldKeyed=2 only (§10)
+                } else if ((act == 20 || act == 21) && (k.hgOn >= 2 || RfRnd(4) == 0)) {  // a sync plan's goal-step gate (site 10): re-keyed with HoldKeyed=2 only (§10)
                     c = k.hgOn >= 2 ? C_HK : C_GX;
                     r = P5bGateWait(10, 0x00760BFF, 0, hitKey);
                 } else if (act < 30) {
@@ -357,10 +357,6 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
                k.hgTrip - hgTrip0, g_hgOpen, k.hgJobs - hgJobs0, k.hgAdmit[3] + k.hgAdmit[4] - hgA3 - hgA4);
     assert(inJ[3][C_HK] > 0 && k.hgTrip == hgTrip0 && g_hgOpen == 0 && !g_hgJob && k.hgJobs > hgJobs0);
     assert(k.hgAdmit[3] + k.hgAdmit[4] > hgA3 + hgA4 && k.hgStaleAfter >= hgStale0);
-    // HoldKeyed=2 (§10): site 10 got in on the even jobs (hgOn 2); with hgOn 1 it was a waiting gate (C_GX above: never inside)
-    if (k.hgAdmit[10] == hgA10 || k.hgLongHold != hgLong0)
-        printf("P5c HoldKeyed=2 FAIL: site 10 admits +%ld, long holds +%ld\n", k.hgAdmit[10] - hgA10, k.hgLongHold - hgLong0);
-    assert(k.hgAdmit[10] > hgA10 && k.hgLongHold == hgLong0);
     k.hgOn = 0, k.hgReady = 0;
     for (int c = 0; c < C_N; c++) assert(inJ[0][c] == 0);
     assert(inJ[1][C_WR] == 0 && inJ[1][C_PLAN] == 0 && inJ[1][C_DES] == 0 && inJ[1][C_STEER] > 0);
@@ -385,6 +381,10 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
            "gate (%ld with a write: refused), retake tripwire 0\n", jobs[3], inJ[3][C_HK], all[3][C_HK],
            all[3][C_HK] ? waitUs[3][C_HK] / 1000.0 / all[3][C_HK] : 0.0, all[2][C_HK] ? waitUs[2][C_HK] / 1000.0 / all[2][C_HK] : 0.0,
            inJ[3][C_G0M], all[3][C_G0M], all[3][C_GX], hkW, k.hgJobs - hgJobs0, k.hgStaleAfter - hgStale0);
+    // HoldKeyed=2 (§10): site 10 got in on the odd jobs (hgOn 2); with hgOn 1 it was a waiting gate (C_GX above: never inside)
+    printf("P5c HoldKeyed=2 (docs/189 §10): site 10 admitted %ld times in hgOn=2 jobs, long holds +%ld\n", k.hgAdmit[10] - hgA10,
+           k.hgLongHold - hgLong0);
+    assert(k.hgAdmit[10] > hgA10 && k.hgLongHold == hgLong0);
     printf("P5c (FreeLock=1): counters v65; park rules (callback, D-X record, full, not found), flush refused in a job and "
            "released after it, T-G1 count low kept; threaded (sim + worker, real +0x918), %ld held / %ld P5b+gates / %ld FreeLock "
            "jobs (lent %.1f%% / %.1f%% of job time), sim calls started during a job body, got the lock (destroys, saves: done) "

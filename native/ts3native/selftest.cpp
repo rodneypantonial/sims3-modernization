@@ -12259,6 +12259,8 @@ static void TestP6Foreign(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     Ts3nCounters& k = ts3native_counters;
     const LONG verify0 = g_p5Verify, ready0 = k.budgetReady, n0 = (LONG)g_p5N;
     g_p5Verify = 1;
+    const LONG capUs0 = k.fbjcCapUs;
+    k.fbjcCapUs = 1000;  // a deadline: foreign jobs are take-only (with FbJobCapMs=0 they verify on the own cadence, below)
     // switch off: a foreign START stays unarmed (as (f1))
     AsyncJob f0 = {};
     f0.kind = 0, f0.seq = seq++, f0.fb = 1;
@@ -12303,6 +12305,20 @@ static void TestP6Foreign(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     t_fbDeadline = 0;
     PcPlanM2(f2, list, s, g, opts);
     assert(k.p6fbGame == game + 1 && k.p6fbTaken == taken + 1 && !g_rpHoldAt);
+    // FbJobCapMs=0 (no deadline): a foreign START verifies on the own cadence (integration review); the verify job runs clone
+    // + game plan with the game's answer kept (p6fbGame, not p6fbTaken)
+    k.fbjcCapUs = 0;
+    t_fbCapHit = 0, t_fbDeadline = 0;
+    {
+        AsyncJob fv = {};
+        fv.kind = 0, fv.seq = seq++, fv.fb = 1, fv.x87 = GetX87(), fv.mxcsr = _mm_getcsr();
+        const LONG nv = (LONG)g_p5N;
+        P4OnStart(&fv);
+        assert(fv.p4 == 3 && fv.p4Ver && (LONG)g_p5N == nv + 1);
+        PcPlanM2(fv, list, s, g, opts);
+        assert(k.p6fbGame == game + 2 && k.p6fbTaken == taken + 1);
+    }
+    k.fbjcCapUs = capUs0;
     g_jobFb = 0, t_fbCapHit = 0, t_fbDeadline = 0;
     k.p6fbOn = 0, k.budgetReady = ready0, g_p5Verify = verify0;
     printf("P6 TakeForeign (docs/189 phase 4): foreign STARTs armed take-only with the switch, clone answer taken, deadline in "

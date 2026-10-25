@@ -71,9 +71,10 @@ static bool StlStaleOf(LONG w0, LONG now, const u64* keys, int n, bool over, boo
         if (key == active) hit = true;
         for (int j = 0; !hit && j < n; j++) hit = keys[j] == key;
     }
-    // 0.36.61 (integration review): a run with no recorded find (n == 0) has no read set either: the detour did not see the
-    // plan's lot reads (pointer paths past LotTable_Find), so a lot-keyed window is stale for it, never fresh
-    if (!have || n == 0) { *why = 5; return true; }
+    // n == 0 (no recorded find) is a legitimate empty read set (an open-world plan touches no lot), not a detour miss: the
+    // pointer paths past LotTable_Find are the same gap for every n and are what the StlVerify tripwire (stlVer_1) and the
+    // shadow's stlReadHist_0 share watch (integration review 0.36.61: acting only after both are read)
+    if (!have) { *why = 5; return true; }
     if (over) { *why = 4; return true; }
     if (hit) { *why = 0; return true; }
     return false;
