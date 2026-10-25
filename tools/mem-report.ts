@@ -8,6 +8,7 @@
 // world switch, save, marks). Copies of one run (session reuse) merge by sample number, so merging twice changes nothing.
 //   node tools/mem-report.ts merge <ts3native.log> [--job <id>] [--db <file>]   (default probe-out/memdiag/db.json)
 //   node tools/mem-report.ts report [--db <file>] [--run <id substring>] [--log <ts3native.log>] [--min-mb 1]
+//     (sections: growth, events, repeated marks = each tag + ev against its previous occurrence, forced GC)
 //   node tools/mem-report.ts --self-check
 // Numbers only (the lines carry no names or paths), so player logs merge without scrubbing.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -153,6 +154,20 @@ export function gcDeltas(r: Run, minMb = 0.1) {
   return out;
 }
 
+// repeated marks (mem-travel-x3: away / home / gc-after once per trip): each occurrence of a tag + ev against its previous
+// occurrence, so growth that repeats every round (leak lead) stands apart from growth only in the first (cache fill)
+export function sameTagDeltas(r: Run, minMb = 1) {
+  const last = new Map<string, Sample>(), out: { key: string; k: number; from: number; to: number; d: Record<string, number> }[] = [];
+  const count = new Map<string, number>();
+  for (const s of ordered(r)) {
+    if (!s.ev) continue;
+    const key = `${s.tag} ev=${s.ev}`, p = last.get(key), k = (count.get(key) ?? 0) + 1;
+    count.set(key, k), last.set(key, s);
+    if (p) out.push({ key, k, from: p.n, to: s.n, d: diff(p, s, minMb) });
+  }
+  return out;
+}
+
 export function report(db: Db, runFilter?: string, minMb = 1): string {
   const lines: string[] = [];
   for (const [id, r] of Object.entries(db.runs)) {
@@ -166,6 +181,12 @@ export function report(db: Db, runFilter?: string, minMb = 1): string {
     for (const e of eventDeltas(r, minMb)) {
       const d = Object.entries(e.d).map(([k, v]) => `${k} ${v >= 0 ? '+' : ''}${fmt(v)}`).join(', ');
       lines.push(`    #${e.n} ${e.tag}${e.ev ? ` ev=${e.ev}` : ''}${e.t !== undefined ? ` t=${Math.round(e.t / 60)} min` : ''}: ${d || 'no change'}`);
+    }
+    const rep = sameTagDeltas(r, minMb);
+    if (rep.length) lines.push(`  repeated marks (each against the same tag's previous sample; the same growth every round = leak lead, only in #2 (the first round after the baseline) = cache fill; |d| >= ${minMb} MB):`);
+    for (const e of rep) {
+      const d = Object.entries(e.d).map(([k, v]) => `${k} ${v >= 0 ? '+' : ''}${fmt(v)}`).join(', ');
+      lines.push(`    ${e.key} #${e.k} (#${e.from} -> #${e.to}): ${d || 'no change'}`);
     }
     const gcs = gcDeltas(r);
     if (gcs.length) lines.push('  forced GC (mem_gc, gc-after vs gc-before; a drop = collectable but uncollected, a suspect count that stays = rooted):');
@@ -256,6 +277,22 @@ function selfCheck() {
   const text2 = report(db2, '11:00');
   assert.match(text2, /suspect self-test FAIL \(failed ppc\)/); assert.match(text2, /#3 -> #4: .*priv -70.*; gcN vs managed GC.CollectionCount: ok/);
   assert.match(text2, /cc\s+1200 ->    1500/);
+  assert.equal(sameTagDeltas(r2).length, 0); // every ev once: no repeated marks
+
+  // repeated marks: gc-after per trip; trip 1 fills a cache (rc +200), every trip leaks 5 MB priv and 1 cc
+  const T = (n: number, ev: string, priv: number, rc: number) => `diag: mem #${n} mark ev=${ev} priv=${priv} rc=${rc}? t=${n * 60}`;
+  const C = (n: number, ev: string, cc: number) => `diag: memsus #${n} mark ev=${ev} cc=${cc} lag=1 t=1`;
+  const log3 = 'ts3native 0.36.76 2026-10-25 12:00:00\n' + [
+    T(1, 'gc-after', 1800, 170), C(1, 'gc-after', 10), T(2, 'away', 1900, 300),
+    T(3, 'gc-after', 2005, 370), C(3, 'gc-after', 11), T(4, 'away', 2010, 380),
+    T(5, 'gc-after', 2010, 370), C(5, 'gc-after', 12), T(6, 'gc-after', 2015, 370.5), C(6, 'gc-after', 13),
+  ].join('\n') + '\n';
+  const db3 = emptyDb(); mergeLog(db3, log3, 'j5', 't');
+  const rp = sameTagDeltas(db3.runs['0.36.76 2026-10-25 12:00:00']);
+  assert.deepEqual(rp.map((e) => [e.key, e.k, e.from, e.to, e.d.priv, e.d.rc, e.d.cc]), [
+    ['mark ev=gc-after', 2, 1, 3, 205, 200, 1], ['mark ev=away', 2, 2, 4, 110, 80, undefined],
+    ['mark ev=gc-after', 3, 3, 5, 5, undefined, 1], ['mark ev=gc-after', 4, 5, 6, 5, undefined, 1]]);
+  assert.match(report(db3), /repeated marks .*\n    mark ev=gc-after #2 \(#1 -> #3\): priv \+205, rc \+200, cc \+1/);
   console.log('mem-report self-check ok');
 }
 
