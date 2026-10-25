@@ -1539,6 +1539,12 @@ rpc.exports = {
       // before the acquire, 1 plan-entry recheck, 2 unused; p6eSkip_<i>: 0 not own-only, 1 stale / storm, 2 no cut / provider)
       if (c.readS32() >= 122) f.push('p6Early', 'p6eCopies', 'p6eRefused', 'p6eUsed', ...n('p6eRel', 3), ...n('p6eSkip', 3), 'p6eUs',
           'p6eCopyUs', ...n('p6eSpare', 4));
+      // v127 (docs/189 phase 2c, p5.cpp): [RouteSnap] TakeKindsAll; pk*_<k> by job kind 0 Plan, 1 Replan, 2 PlanFromPoint,
+      // 3 ReplanFromPosition; pkAfSkip_<i> foreign Replan / PlanFromPoint STARTs not armed. merge: pkGap123 stands for the
+      // v123-v126 fields of the other docs/189 phases; drop it when their pushes are in
+      if (c.readS32() >= 127) f.push(...n('pkGap123', 288), 'p6All', ...n('pkArmed', 4), ...n('pkPlans', 4), ...n('pkTaken', 4),
+          ...n('pkStale', 4), ...n('pkVerify', 4), ...n('pkFb', 4), ...n('pkPlanUs', 4), ...n('pkGameUs', 4), ...n('pkUntaken', 4),
+          ...n('pkAfSkip', 2), ...n('pkSpare', 1));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

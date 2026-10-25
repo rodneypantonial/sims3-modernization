@@ -16723,6 +16723,160 @@
     ]
   },
   {
+    "id": "replan-buildbuy-p6kinds-loop",
+    "bug": "docs/189 §3.3 (C): own A10 Replan / PlanFromPoint jobs are never taken by P5 (TakeKinds bits 2/4 not built), so every one runs the game plan under the job hold",
+    "fix": "native [RouteSnap] TakeKindsAll (docs/189 phase 2c, 0.36.57): native_set routesnapkinds per arm; ini [RouteAsync] Kinds=7 KindsMode=1, [RouteSnap] Mode=2 Kinds=15 TakeKinds=9 (VerifyEvery=1 for correctness, 0 for timing)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. replan-buildbuy-loop with the arm switch moved from the ts3fixes patches to routesnapkinds: the two build/buy exits per firing replan every routing Sim through the Replan family (A10 kinds 1-3 when [RouteAsync] Kinds has them; which IC each script replan reaches is inferred, read arStarted_<kind>). On arms pkArmed_1 / pkArmed_2 and pkTaken_1 / pkTaken_2 rise; off arms count the same STARTs in pkUntaken_1 / pkUntaken_2.",
+    "expect": "no crash, m2Off 0, m2VerBad 0 with VerifyEvery=1; on arms: pkArmed_1 + pkArmed_2 > 0 and pkTaken_1 + pkTaken_2 > 0; off arms: pkUntaken_1 + pkUntaken_2 > 0, pkArmed_1 / pkArmed_2 flat",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapkinds": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 6,
+          "note": "wave onto the home lot"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 8
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 20,
+          "note": "fire: replan of every routing Sim"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 2
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 6,
+          "note": "far wave: long routes followed at the exit"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 8
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 20
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 2
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "replandefer": false,
+          "replanspread": false
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
     "id": "ip-placement-crowd-loop",
     "bug": "gate-12 F-G placement waits (key 0x631F40, ~110 ms each, 4 of the 32 freezes >= 300 ms in natural-play-2026-10-22-ip-natural-30): the placement test 0x634F10 -> FootprintsNearPoint 0x631F10 waits at LotTable_Contains for the running async route job (docs/174 §1)",
     "fix": "[PlacementRO] (native_set placementro arms), docs/174",

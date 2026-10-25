@@ -154,3 +154,39 @@ Go for phase 1 if: the taken jobs' wait is dominated by `A_RUNNING` waiters, and
 ## 7. Ledger and registry
 
 No ledger section or counter version is reserved here (nothing built). When phase 0 starts: `node tools/registry.ts reserve ledger --for "docs/189 P6 whole-problem plan"` (next after §340) and a native counter version after v122. Claims to carry into the ledger then: I-189-1 the `A_RUNNING` waiters (`p5bHeldOut` 22-30/s) are why P6's hold reduction does not reach the sim [inferred, phase 0 decides]; I-189-2 staleness is global and the write rate makes a high take rate impossible without per-lot scope [verified source + measured rate; phase 2 shadow decides the per-lot rate]; I-189-3 the stale rule is a sufficient safety net for admitting gate writers during a taken job's window [inferred, Q1 decides].
+
+## 8. Phase 2c built: P6 takes every own job kind (0.36.57, counters v127; branch `p6/allkinds`, not run)
+
+Written 2026-10-25 (PHT). Off by default; nothing changes unless `[RouteSnap] TakeKindsAll=1` or the runtime switch `routesnapkinds` (`p6All`, +0x503C) is on. Built in parallel with phases 1 (`A_HOLD`), 2a (per-lot stale), 3 (door asks) and 4 (own result wait / foreign jobs); this part touches only the arm decision and counters, not the stale rule, the ask path or the gates.
+
+### 8.1 Job kinds: taken before, added, left out
+
+| kind | before | now | why it was not taken | what taking it needs | safe? |
+|---|---|---|---|---|---|
+| 0 own Route.Plan | taken with `TakeKinds` bit 1 (`p6Plan`, `routesnapplan`) | unchanged | - | - | as docs/94 §24 (G1 BP 10,075 compares, M2 0) |
+| 3 own ReplanFromPosition | taken with `TakeKinds` bit 8 (P5 default) | unchanged | - | - | as docs/94 §19-§22 |
+| 1 own Replan (A10) | never: `P5OnStart` armed kinds 0 and 3 only; `ApplyP5` kept `TakeKinds & 9` [verified source] | **taken with `TakeKindsAll`** | not built: no live shadow compare of this kind ever ran (`[RouteAsync] Kinds` bit 1 never ran with P4, docs/94 §22.29 next steps item 2); A10 is off in the release config | nothing new in the clone. The IC is `IC_Route_Plan`'s layout plus a `route+0x1F4` bump (a route field, not routing state) before `Route_StartPointsFromPosition` (docs/87 §5 as built); start points are built live under the job's hold as for kind 0; the first `Route_PlanLocked` is captured (`t_p4Cap`) and `P5Plan` has no kind branch besides counters; outputs = out list + out1 / out2 + the IC's own 0x48-byte result, as kinds 0 / 3; no managed entry before the planner (I-87-10); door asks proxied as for every kind; a followed route is refused at START (`arActive`, I-87-11) | yes by source (I-189-4); live proof = Mode=1 shadow or `VerifyEvery` jobs, see 8.4 |
+| 2 own PlanFromPoint (A10) | never (same two filters) | **taken with `TakeKindsAll`** | same as kind 1 | start points from `Route_StartPointsBuild 0x7642C0` with the job's own copy of the point (`j->pt`), the same builder as kind 3, which is taken today; the IC first runs lot-local pre-checks, read-only and inside a Route.Plan job's closure (I-87-10, I-189-5) | yes by source; I-189-5 inferred |
+| 0 foreign (`fb`, FallbackAsync) | never armed | unchanged | its `FbJobCapMs` deadline (docs/94 §22.32.3: no Mode=2 job has a deadline); not an own kind | phase 4 (docs/189 §4): arm with the deadline kept | left to phase 4 (P4 agent) |
+| 1-2 foreign (`af`, docs/176 ForeignKinds) | never armed (kind filter) | **still never armed**, counted `pkAfSkip[kind-1]` | not own | phase 4 | left to phase 4. Note: an `af` kind-3 job **is** armed today (P5OnStart skips only `fb`, I-189-6); unchanged here |
+
+Jobs of a taken kind that still fall back (stale, `nr`, `cold`, `noclone`, storm, capture) are phase 2a / 2b / 2d's: the stale rule (`P5cStale*`) was not touched.
+
+### 8.2 As built
+
+- `p5.cpp`: `P5TakeMask()` adds bits 2 | 4 when `p6All` is on. `P5OnStart` accepts kinds 0-3 (not `fb`); an `af` kind 1-2 START returns before arming (`pkAfSkip`); a kind outside `Kinds` returns as before; an own START of a kind in `Kinds` but outside the take mask counts `pkUntaken[kind]` (what the switch would add, read on the off arm). The switch is read once per job at its START: that is the take decision (a job armed on is still taken after the switch goes off; armed off is never taken), as `p6Plan` does.
+- The P6 [2] split (`p6Armed`, `p6Plans`, `p6Taken`, `p6Borrowed`, `p6GameUs`, `p6PlanUs`: [0] Route.Plan, [1] ReplanFromPosition) and the §24.7 phase split (`p6T0` now set only for kind 0) are not fed by kinds 1-2, so their dT reads stay Route.Plan's.
+- M2-1 site guard: with `p6All` on at install, the A10 collect detours `0x765490` (Replan) and `0x765240` (PlanFromPoint) are snapshotted when A10 hooked them (`arReady` bits 1 / 2), as `0x765160` is for `p6Plan`. Same limit as `p6Plan`: turned on only at runtime, those two sites are not guarded.
+- `ApplyP5` logs `TakeKinds` bits 2 / 4 as ignored (use `TakeKindsAll`), and a `TakeKindsAll=1` without `Kinds` bits 2 / 4 or without A10 hooks for kinds 1 / 2.
+- Counters v127 (docs/registry.md): `p6All`; by kind 0-3 `pkArmed`, `pkPlans`, `pkTaken`, `pkStale` (P5c write since the cut, early or at the retake), `pkVerify`, `pkFb` (every other refusal incl. `nr`), `pkPlanUs`, `pkGameUs`, `pkUntaken`; `pkAfSkip[2]`. Per arm = the harness's per-slice counter deltas (`--ab routesnapkinds`). agent.js `>= 127` (with a `pkGap123[288]` placeholder for v123-v126 until those phases merge); `native-switches.ts` `routesnapkinds: 0x503C`; repro `replan-buildbuy-p6kinds-loop` (two build/buy exits per firing replan every routing Sim; which IC each script replan reaches is inferred, read `arStarted_<kind>`).
+
+### 8.3 Expected take-rate change [inferred]
+
+- **Release config: 0.** `[RouteAsync] Kinds=0`, so no kind 1-2 job starts (`AsyncStart` refuses an unhooked kind, I-189-7).
+- **With A10 on (`[RouteAsync] Kinds=7 KindsMode=1`):** the P10 live sync plan time per 10 min (docs/87 P10, BP / IP) was Replan 3.6 / 4.9 s, PlanFromPoint 6.3 / 16.8 s, ReplanFromPosition 8.2 / 46.0 s. So the newly armable job time is ~1.2x (BP) / ~0.5x (IP) of the ReplanFromPosition time P5 already arms, and small next to Route.Plan (86-100% of the release hold, docs/158). The per-job take rate of the new kinds is the same stale-limited 14-29% as kinds 0 / 3 until phase 2a lands; the gain is more taken jobs, not a higher rate.
+
+### 8.4 Checks, and what must pass before a run is read
+
+- Offline: `build.cmd out-p6pk` (all targets, `/W4 /WX`) and its selftest ok, incl. `TestP6Kinds` per kind 1 and 2 on the fake world (inside `TestPcMode2`'s clone life): off = not armed + `pkUntaken`; on = armed and taken from the clone; decided at START (flip after arm); `af` not armed (`pkAfSkip`); `Kinds` gates; a write after the cut refuses stale (`pkStale`); `VerifyEvery=1` verifies the kind and the §13 record names the IC (`"ic":"Replan"` / `"ic":"PlanFromPoint"`); the P6 split and phase split unchanged. `node tools/selftest-all.ts` ok. The lock model (`p5-lock-model.ts`) is kind-independent: no new config. Not run: any game run, steerro-test.
+- Live gate before any gain read (G1 for these kinds; no compare has ever run): one correctness job with `[RouteAsync] Kinds=7 KindsMode=1`, `[RouteSnap] Mode=2 Kinds=15 TakeKinds=9 TakeKindsAll=1 VerifyEvery=1 VerifyLend=1` on `replan-buildbuy-p6kinds-loop`, BP then IP: pass = `pkVerify_1`, `pkVerify_2` > 0, `m2VerBad` 0, G1 v2 tier 3 = 0 for the Replan / PlanFromPoint records, `m2Off` 0, no P4 FAULT. Then `VerifyEvery=2` for takes. Effort: ~10-15 min per job, 2 jobs; no clean night needed for correctness.
+- Risk: medium-low. The take path is the one kinds 0 / 3 already use; the new inputs are two start-point builders the clone run never reads (it reads the captured start list). A missed difference would show as verify M2 / M3 per IC before any take.

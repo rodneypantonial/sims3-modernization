@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.56"
+#define TS3NATIVE_VERSION "0.36.57"
 
 typedef unsigned char u8;
 
@@ -1912,8 +1912,23 @@ struct Ts3nCounters {
     LONG p6eUs;                       // +0x4BA4, early acquire time (consumer wait + copy), not under +0x918
     LONG p6eCopyUs;                   // +0x4BA8, of it, the copy
     LONG p6eSpare[4];                 // +0x4BAC, reserved with native-v122 (16 int32)
+    LONG pkGap123[288];               // +0x4BBC, v123-v126 reserved by the other docs/189 phases (merge: their fields go here)
+    // v127 (docs/189 phase 2c, p5.cpp): [RouteSnap] TakeKindsAll. P5 also arms and takes the own-task A10 Replan (kind 1) and
+    // PlanFromPoint (kind 2) jobs; arrays by job kind 0 Route.Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition
+    volatile LONG p6All;              // +0x503C, switch (--ab routesnapkinds): 1 = own kinds 1-2 armed too (decided at each START)
+    LONG pkArmed[4];                  // +0x5040, Mode=2 jobs armed (take or verify)
+    LONG pkPlans[4];                  // +0x5050, armed jobs that reached Route_PlanLocked (P5Plan)
+    LONG pkTaken[4];                  // +0x5060, answers taken from the clone run
+    LONG pkStale[4];                  // +0x5070, refused for a recorded routing write since the cut (P5c, early or at the retake)
+    LONG pkVerify[4];                 // +0x5080, verify jobs (clone run compared, the game's answer kept)
+    LONG pkFb[4];                     // +0x5090, other refusals (the game's plan ran: capture, cold, epoch, mat, nr, storm, ...)
+    LONG pkPlanUs[4];                 // +0x50A0, P5Plan time (acquire + clone run + the game's plan where it ran)
+    LONG pkGameUs[4];                 // +0x50B0, of it, the game's plan
+    LONG pkUntaken[4];                // +0x50C0, own STARTs of a kind in Kinds that the take mask left unarmed (what the switch adds)
+    LONG pkAfSkip[2];                 // +0x50D0, foreign-task (af) Replan / PlanFromPoint STARTs never armed (phase 4's)
+    LONG pkSpare[1];                  // +0x50D8, reserved with native-v127 (40 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {122,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {127,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
