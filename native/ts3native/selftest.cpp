@@ -1294,6 +1294,30 @@ static void TestFallback() {
         WaitReady(kH1);
         assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 0);
         Cancel(kH1);
+        // §10.1 tag: every mark labels the next own START with its round; only the cut bit (or the old optLo 0 form) cuts
+        k.pdUs = 300000;
+        assert(GetOptionHook(kH1, 0x10000 | 0x200 | 4, kProbeHi, 1) == 0 && Start(kH1) && JobFor(kH1)->probe == 0 && JobFor(kH1)->sc == 0x10204);
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && g_lastOwnH == kH1 && g_lastOwnSc == 0x10204);
+        Cancel(kH1);
+        assert(GetOptionHook(kH1, 0x10000 | 0x100 | 2, kProbeHi, 1) == 1 && Start(kH1) && JobFor(kH1)->probe == 1 && JobFor(kH1)->sc == 0x10002);
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out);
+        Cancel(kH1);
+        assert(Probe(kH1) == 1 && Start(kH1) && JobFor(kH1)->sc == 0x10000);  // old ts3fixes: round unknown
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out);
+        Cancel(kH1);
+        assert(Start(kH1) && JobFor(kH1)->sc == 0);
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out);
+        Cancel(kH1);
+        assert(GetOptionHook(kH1, 0x20000 | 0x100, kProbeHi, 1) == 0 && g_scTagH == 0);  // other optLo forms: not this channel
+        char tb[48];
+        ScTagText(tb, sizeof(tb), 0), assert(!strcmp(tb, ", no stuck-check mark"));
+        ScTagText(tb, sizeof(tb), 0x10000), assert(!strcmp(tb, ", stuck-check round ?"));
+        ScTagText(tb, sizeof(tb), 0x10204), assert(!strcmp(tb, ", stuck-check round 4 (last)"));
+        ScTagText(tb, sizeof(tb), 0x10102), assert(!strcmp(tb, ", stuck-check round 2"));
         k.pdUs = pd0, k.pdReady = rdy0;
         g_icPlanOrig = FbCapIc;
         printf("stuckcheckcap PROBE (docs/163 §10): marked own START cut at PlanDeadlineMs on the worker, one START per mark ok\n");

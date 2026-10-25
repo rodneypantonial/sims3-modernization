@@ -132,6 +132,14 @@ Input: `nostart-report.ts` over every `probe-out/queue/*-ts3native.log` on 2026-
 
 **Repro / verify** (not run): `route-stuckcheck-cap-loop` (BP stranded crowd, attempt 1, ABBA on `stuckcheckcap`); `route-stuckcheck-own-loop` now ends each firing with a `verdicts` step (`patches` answer per arm). Queue `tools/harness/queues/stuckcheck-cap-verify.json`: the loop, then an SV natural pair (`stuckcheckown` on in both, `stuckcheckcap` off -> on, `PlanDeadlineMs=300`, `OwnJobWait=1`). Pass: no crash, 0 watchdog lines, on run: `stuckcheckcap_marked` >= 1, "sim waited >= 1000 ms behind an own job" lines only from last-round checks (~0), outcome counters 298-301 equal within the run-to-run spread. Ledger docs/51 §337.
 
+### 10.1 Logging follow-up (2026-10-25, built, not run)
+
+The verify (PLAN.md, queue `stuckcheck-cap-verify`) left two gaps: the 2 uncut SV waits could not be tied to a round, and natural runs never recorded the outcome counters. Logging only, no behaviour change:
+
+- **Round tag.** With `stuckcheckown` on, every stuck-check START (slot 253) now sends the PROBE mark in a tagged form: optLo bit 16 = tagged, bits 0-7 = round (`mAttempt + 1`, 0 = unknown), bit 8 = cut (only with `stuckcheckcap`, as before), bit 9 = last round (`NoStartCore.StuckTag`). ts3native 0.36.62 (`ScProbeMark`) stores the tag for the route's next own START (same one-START rule as the cut mark; the old optLo 0 form still cuts, round "?"). Own long-job lines end with `, stuck-check round N`, `, stuck-check round 4 (last)`, `, stuck-check round ?` or `, no stuck-check mark`; "sim waited ... behind an own job (route X, ...)" takes the tag of the last own job the worker started on that route. Older ts3native answers the tagged form false (no other channel matches `0x86000000`), so new ts3fixes on 0.36.52 loses the cut: pair them.
+- **Outcome counters at run end.** `queue.ts` ACTIVITY has record-only rows for `stuckcheckown` and `stuckcheckcap`: any profile or soak job with either switch on gets `stuckcheckcap_marked`, `stuckcheck_noplan`, `_notstuck`, `_rearmed`, `_reset` before/after in its row (`fixActivity.counters`) and its `ts3fixes activity:` verdict line; never a void or note.
+- Self-tests: `selftest.cpp` (tag without cut, tag with cut, old form, untagged START, `ScTagText`), `tools/selftest/nostart` (`StuckTag`), `queue.ts --self-check` (record rows). Build `native/ts3native/out-sccap2` -> `game-copy/ts3native.asi.sccap2`; queue `tools/harness/queues/stuckcheck-cap-verify2.json` (SV off/on pair, not run).
+
 ## Reproduce
 
 ```

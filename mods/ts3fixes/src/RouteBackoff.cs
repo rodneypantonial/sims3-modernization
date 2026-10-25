@@ -185,7 +185,10 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 c[slot]++;
                 PreCb(0, ref pre);
-                if (slot == 253 && sStuckCap && GetOption2(kProbe)) c[297]++; // docs/163 §10 stuckcheckcap (FewerPlans.cs StuckCheckRun)
+                // docs/163 §10 stuckcheckcap (FewerPlans.cs StuckCheckRun); §10.1: every stuck-check START sends the tagged form (round,
+                // cut bit only with stuckcheckcap), so ts3native's own-job log lines name the round; ts3native answers true only for a cut
+                if (slot == 253 && GetOption2(kProbe | (Sims3.SimIFace.Route.RouteOption2)NoStartCore.StuckTag(sStuckIn ? sStuckRound : 0, sStuckIn && sStuckCap, sStuckIn && sStuckLast)) && sStuckCap)
+                    c[297]++;
                 if (!GetOption(kAsyncStart)) return false;
                 c[254]++;
                 return true;

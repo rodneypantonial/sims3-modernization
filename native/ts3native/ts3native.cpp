@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.56"
+#define TS3NATIVE_VERSION "0.36.62"
 
 typedef unsigned char u8;
 
@@ -2340,6 +2340,7 @@ struct AsyncJob {
     LONGLONG p6T0, p6CutQpc;  // P6 phase split (§24.7): QPC at an armed Route.Plan START and at its cut (0 = none)
     LONG pend;        // docs/134 §2.6: READY ticks this J_PEND slot has waited
     LONG probe;       // docs/163 §10: 1 = a stuck-check probe (PROBE mark on this route right before its own START)
+    LONG sc;          // docs/163 §10.1: stuck-check tag of an own START (ScTagText), 0 = no mark
 };
 // docs/134: 32 slots; with [RouteAsync] FallbackAsync off only the first kJobsBase are handed out (QueueFull as before)
 static const int kJobs = 32, kJobsBase = 8;
@@ -2685,6 +2686,13 @@ static void G0wStarted(const G0wHold& h, bool inPass) {
 // docs/134 §11: split of a foreign job (capAt/tail -1 = the cap did not fire): plan = Route_PlanLocked, host = waits for the sim
 // thread to run the job's managed calls, other = the rest of the IC (start points, goal step 0x75C2D0, result mapping)
 struct JobSplit { LONG capAtUs, tailUs, planUs, hostUs; };
+// docs/163 §10.1: the stuck-check round of an own job for its log lines (sc = AsyncJob::sc: 0 no mark, bit 16 marked,
+// bits 0-7 round = mAttempt + 1 (0 = old ts3fixes, round unknown), bit 9 the last round)
+static void ScTagText(char* b, size_t n, LONG sc) {
+    if (!sc) _snprintf_s(b, n, _TRUNCATE, ", no stuck-check mark");
+    else if (!(sc & 0xFF)) _snprintf_s(b, n, _TRUNCATE, ", stuck-check round ?");
+    else _snprintf_s(b, n, _TRUNCATE, ", stuck-check round %ld%s", sc & 0xFF, sc & 0x200 ? " (last)" : "");
+}
 static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit* s = NULL) {
     static DWORD minute, lines;
     InterlockedIncrement(j->fb ? &ts3native_counters.fbjcLong : &ts3native_counters.ownJobLong);
@@ -2692,8 +2700,10 @@ static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit*
     if (now - minute >= 60000) minute = now, lines = 0;
     if (lines++ >= 20) return;
     if (!s) {
-        Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s", us / 1000, j->fb ? "foreign" : j->af ? "A10 foreign" : "own", j->kind,
-            j->handle, !capped ? "" : j->probe ? ", capped (stuck-check probe, PlanDeadlineMs)" : ", capped (FbJobCapMs)");
+        char sc[48] = "";
+        if (!j->fb && !j->af) ScTagText(sc, sizeof(sc), j->sc);
+        Log("route async: long job %ld ms, %s START, IC kind %d, route %08lX%s%s", us / 1000, j->fb ? "foreign" : j->af ? "A10 foreign" : "own", j->kind,
+            j->handle, !capped ? "" : j->probe ? ", capped (stuck-check probe, PlanDeadlineMs)" : ", capped (FbJobCapMs)", sc);
         return;
     }
     Log("route async: long job %ld ms, foreign START, IC kind %d, route %08lX%s, capAt %ld ms tail %ld ms, plan %ld ms host %ld ms "
@@ -2711,6 +2721,11 @@ static void FbjcHist(LONG* h, LONG us) {
 // running job is a foreign one (worker publishes it with A_RUNNING)
 static volatile LONG g_jobFb;
 static volatile LONG g_jobOwn;  // docs/178 T4: the running job is an own one (neither foreign nor an A10 foreign kind)
+// docs/163 §10.1: route and stuck-check tag of the last own job the worker started (kept after it ends: the waits behind it
+// are logged when they end, often after the job). shortcut: two plain words, a wait can read a newer job's tag in between
+// (log text only); pack them if a reader ever acts on it
+static volatile DWORD g_lastOwnH;
+static volatile LONG g_lastOwnSc;
 // a sim-thread wait (LockAcquireAsync pump, RtWaitJob) that had a foreign job running at its start or end
 static void FbjcSimWait(LONG us, bool fb) {
     if (!fb) return;
@@ -2732,7 +2747,9 @@ static void OwSimWait(LONG us, bool own, DWORD handle) {
     if (now - minute >= 60000) minute = now, lines = 0;
     if (lines++ >= 20) return;
     InterlockedIncrement(&k.owLines);
-    Log("route jobs: sim waited %ld ms behind an own job (route %08lX)", us / 1000, handle);
+    char sc[48];
+    ScTagText(sc, sizeof(sc), handle && handle == g_lastOwnH ? g_lastOwnSc : 0);
+    Log("route jobs: sim waited %ld ms behind an own job (route %08lX%s)", us / 1000, handle, sc);
 }
 static void FbjdJobEnd(LONG us, LONGLONG end, LONGLONG dl);  // plandeadline.cpp (docs/178 T1)
 
@@ -2768,6 +2785,7 @@ static void ServeAsync() {
         TwArm(true);
         g_jobFb = j->fb;  // docs/134 §11: read with A_RUNNING by the sim thread's waits
         g_jobOwn = !j->fb && !j->af;
+        if (g_jobOwn) g_lastOwnSc = j->sc, g_lastOwnH = j->handle;
         G0wHold h = {};  // H2: the sim's locomotion window holds the start too (locowin.cpp)
         bool inPass = false, late = false;
         for (;;) {
@@ -3448,10 +3466,13 @@ static bool JobQueue(AsyncJob* j, DWORD handle, int kind, const float* pt, bool 
 // foreign (docs/134, fbMode 1): a kind-0 START from a yielding task that is not the route's Sim; also needs a route nobody follows.
 // foreign with kind 1-3 (docs/176, afMode 1): the same for an A10 IC (job flag af, not fb: no FbJobCapMs cap, the result stays the IC's)
 static DWORD g_scProbeH;  // docs/163 §10: route handle of the last PROBE mark (sim thread only), taken by its next START
+static DWORD g_scTagH;    // docs/163 §10.1: route handle and tag of the last stuck-check mark (cut or not), same rule
+static LONG g_scTag;
 static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool foreign = false) {
     g_collect = 0;
     const LONG probe = handle && g_scProbeH == handle && !kind && !foreign ? 1 : 0;  // a mark is good for one START only
-    g_scProbeH = 0;
+    const LONG sc = handle && g_scTagH == handle && !kind && !foreign ? g_scTag : 0;
+    g_scProbeH = g_scTagH = 0;
     g_rfbHandle = 0;
     Ts3nCounters& k = ts3native_counters;
     if (k.asyncMode != 1 || !k.asyncReady) return 0;  // asyncMode is writable at runtime
@@ -3496,6 +3517,7 @@ static u8 AsyncStart(DWORD handle, int kind = 0, const float* pt = NULL, bool fo
         }
     if (!j) { InterlockedIncrement(&k.asyncQueueFull); return AsyncRefuse(handle, RFB_QFULL, kind); }
     j->probe = probe;  // before J_PEND / J_QUEUED: the worker reads it once it claims the slot
+    j->sc = sc;
     if (park) {  // the slot is this route's; READY (FbRetry) queues it once the pending updates are applied
         g_async.owner = GetCurrentThreadId();
         j->handle = handle;
@@ -3594,18 +3616,24 @@ static u8 UtViewerMsg(DWORD lo, DWORD hi);  // unseen.cpp: active-household view
 // docs/163 §10 PROBE (ts3fixes stuckcheckcap, GetOption2 with optHi 0x86000000 = bits 63 + 58 + 57, no name; the game and
 // older builds answer false): the next own START of this route is a stuck-check probe, a throwaway plan whose failure only
 // re-arms the check, so its job gets the deadline a foreign sync plan gets (PlanDeadlineMs). true = marked (deadline on).
+// §10.1 tagged form (ts3fixes from 0.36.62's commit, every stuck-check START with stuckcheckown): optLo bit 16 set, bits 0-7
+// round (mAttempt + 1), bit 8 = cut wanted (stuckcheckcap, the old optLo 0 form), bit 9 = last round; the tag only labels
+// the job's log lines. optLo 0 = the old cut mark, round unknown.
 static const DWORD kProbeHi = 0x86000000;
-static u8 ScProbeMark(DWORD handle) {
+static u8 ScProbeMark(DWORD handle, DWORD lo = 0) {
     const Ts3nCounters& k = ts3native_counters;
+    const bool tagged = lo >> 16 == 1;
     g_scProbeH = 0;
-    if (!handle || !k.pdUs || !(k.pdReady & 7)) return 0;
+    g_scTagH = handle;
+    g_scTag = 0x10000 | (tagged ? (LONG)(lo & 0x2FF) : 0);
+    if (!handle || (tagged && !(lo & 0x100)) || !k.pdUs || !(k.pdReady & 7)) return 0;
     g_scProbeH = handle;
     return 1;
 }
 static u8 UdTextMsg(DWORD lo, DWORD hi);   // userdiag.cpp: ts3fixes text channel (optHi top byte 0x87 = bits 63 + 58 + 57 + 56, docs/188)
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
     if ((u8)options2 && optHi == kJobBusyHi && !optLo) return JyBusy();  // docs/183
-    if ((u8)options2 && optHi == kProbeHi && !optLo) return ScProbeMark(handle);  // docs/163 §10
+    if ((u8)options2 && optHi == kProbeHi && (!optLo || optLo >> 16 == 1)) return ScProbeMark(handle, optLo);  // docs/163 §10
     if ((u8)options2 && (optHi & 0xFF000000) == 0x84000000) return SpDoorMsg(optLo, optHi);
     if ((u8)options2 && (optHi & 0xFF000000) == 0x82000000) return UtViewerMsg(optLo, optHi);
     if ((u8)options2 && (optHi & 0xFF000000) == 0x87000000) return UdTextMsg(optLo, optHi);  // docs/188

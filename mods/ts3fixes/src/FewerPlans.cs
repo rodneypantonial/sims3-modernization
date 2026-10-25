@@ -101,15 +101,21 @@ namespace Ts3Fixes
         // failed before the last round, [301] all failed in the last round; [297] marks ts3native accepted.
         // shortcut: one check at a time (drain task, or the alarm when stuckcheckasync is off); a second check running beside
         // a sleeping drain check would mix the outcome counts (never seen: both need the alarm path and the drain at once)
-        static bool sStuckIn, sStuckCap;
-        static int sStuckPlans, sStuckOk;
+        // §10.1: sStuckRound = mAttempt + 1 (0 = unknown), sent with every stuck-check START as the PROBE tag (RouteBackoff.cs
+        // OwnerTaskStart) so ts3native's own long-job and own-job wait lines name the round
+        static bool sStuckIn, sStuckCap, sStuckLast;
+        static int sStuckPlans, sStuckOk, sStuckRound;
         static ObjectGuid sStuckRunTask = ObjectGuid.InvalidObjectGuid;
 
         static void StuckCheckRun(StuckCheckBusyHook helper, Sim sim)
         {
             ulong id, task;
             OwProbeEnter(sim, out id, out task);
-            bool last = !StuckNearReflect(helper.GetType()) || !NoStartCore.StuckMayCut((uint)sStuckAttempt.GetValue(helper));
+            bool known = StuckNearReflect(helper.GetType());
+            uint attempt = known ? (uint)sStuckAttempt.GetValue(helper) : 0;
+            bool last = !known || !NoStartCore.StuckMayCut(attempt);
+            sStuckRound = known ? (int)attempt + 1 : 0;
+            sStuckLast = known && last;
             sStuckPlans = sStuckOk = 0;
             sStuckRunTask = Simulator.CurrentTask;
             sStuckCap = !last && ShortcutOn("stuckcheckcap") && ShortcutOn("stuckcheckown");
