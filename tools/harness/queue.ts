@@ -81,8 +81,9 @@
 // Call-site coverage (docs/133 §7): every job that is not a timing job (timing = profile with noiseCheck not false) gets
 // ini ProbeSnap.CallSites=1 (self-disarming int3 sites, ts3native >= 0.36.64; older builds ignore the key) unless it sets
 // ProbeSnap.Enabled or ProbeSnap.CallSites itself or says callSites: false (job level; true forces it on a timing job);
-// never on worldimage jobs. Risk kept: a correctness profile job's stutter profiler (a second Frida agent) attaches while
-// a few late sites may still trap (docs/67 §7 crashed at ~35k traps/min; coverage traps fall to ~0 after warm-up).
+// never on worldimage jobs, and never on a profile job that attaches a second Frida agent (stutter profiler unless noProf,
+// or inroom / watchstalk / livereads2 / f4b): one attaching while int3 sites trap crashed the game (docs/67 §7). The auto key
+// is then dropped with one queue log line; callSites: true or an ini ProbeSnap.CallSites != 0 on such a job is a parse error.
 // After the job its ts3native.log copy is merged into probe-out/callsites/db.json (tools/callsite-db.ts; one line in the queue log).
 // profile.travel: "university" | "future" | "france" | "china" | "egypt" -> profile-world.ts --travel (save-matrix.ts travel case with
 //   --stay first, then the window and repro in that world, docs/117 §2.11); the job's timeoutMin must cover the trip (~30 min).
@@ -246,6 +247,7 @@ export function parseQueue(json: unknown): Job[] {
     if (!j.save && !j.run.repro && !j.run.menuMemory) throw new Error(`${at}: save is required (a save name or "menu")`);
     if (j.noiseCheck !== undefined && typeof j.noiseCheck !== 'boolean') throw new Error(`${at}: noiseCheck must be true or false`);
     if (j.callSites !== undefined && typeof j.callSites !== 'boolean') throw new Error(`${at}: callSites must be true or false`);
+    if (fridaAttach(j) && (j.callSites || Number(j.ini?.['ProbeSnap.CallSites']))) throw new Error(`${at}: ProbeSnap.CallSites with a second Frida agent (${fridaAttach(j)}): int3 traps + agent attach crashed the game (docs/67 §7); set run.profile.noProf (and drop the side probe) or callSites false`);
     if (j.timeoutMin !== undefined && !(j.timeoutMin > 0)) throw new Error(`${at}: timeoutMin must be > 0`);
     if (j.minCounters !== undefined && !(Number.isInteger(j.minCounters) && j.minCounters > 0)) throw new Error(`${at}: minCounters must be a positive integer (a counters version)`);
     if (j.nativeRequire !== undefined) parseRequire(j.nativeRequire);
@@ -277,9 +279,16 @@ export const underGameCopy = (p: string) => normalize(resolve(ROOT, p)).toLowerC
 // goes into Bin) filled in when the job leaves them out; other jobs unchanged
 // docs/133 §7: the coverage key queue.ts adds (see the header); {} when the job is a timing job, opts out or sets it itself;
 // never on worldimage jobs (memory captures restored elsewhere: no int3 bytes or handler state in them)
-export const callSitesIni = (j: Job): Record<string, number> =>
-  !j.run.worldimage && (j.callSites ?? !(j.run.profile && j.noiseCheck !== false)) && j.ini?.['ProbeSnap.CallSites'] === undefined && !Number(j.ini?.['ProbeSnap.Enabled'])
-    ? { 'ProbeSnap.CallSites': 1 } : {};
+// docs/67 §7: which Frida agent profile-world.ts attaches beside the probe agent ('' = none); ProbeSnap.Enabled forces --no-prof
+export const fridaAttach = (j: Job): string => {
+  const p = j.run.profile; if (!p) return '';
+  const side = (['inroom', 'watchstalk', 'livereads2', 'f4b'] as const).filter(k => p[k]);
+  return [...(!p.noProf && !p.watchstalk && !Number(j.ini?.['ProbeSnap.Enabled']) ? ['stutter profiler'] : []), ...side].join(', ');
+};
+const callSitesWanted = (j: Job) => !j.run.worldimage && (j.callSites ?? !(j.run.profile && j.noiseCheck !== false)) && j.ini?.['ProbeSnap.CallSites'] === undefined && !Number(j.ini?.['ProbeSnap.Enabled']);
+export const callSitesIni = (j: Job): Record<string, number> => callSitesWanted(j) && !fridaAttach(j) ? { 'ProbeSnap.CallSites': 1 } : {};
+// the one queue log line when the auto key is dropped for a Frida agent ('' = nothing to say)
+export const callSitesOffNote = (j: Job) => callSitesWanted(j) && fridaAttach(j) ? `ProbeSnap.CallSites off: ${fridaAttach(j)} attaches a Frida agent (docs/67 §7)` : '';
 // the ini overrides a row records (job ini + the coverage key; worldimage's filled-in paths stay out of the row)
 export const rowIni = (j: Job) => ({ ...callSitesIni(j), ...j.ini });
 export const jobIni = (j: Job): Record<string, string | number | boolean> | undefined => !j.run.worldimage ? (Object.keys(rowIni(j)).length ? rowIni(j) : j.ini)
@@ -703,8 +712,23 @@ if (values['self-check']) {
     const pj = (o: object) => parseQueue([{ id: 'p', asi: 'tested', save: 'S', run: { profile: { minutes: 5 } }, ...o }])[0];
     assert.deepEqual(callSitesIni(cj({})), { 'ProbeSnap.CallSites': 1 });
     assert.deepEqual(callSitesIni(pj({})), {});
-    assert.deepEqual(callSitesIni(pj({ noiseCheck: false })), { 'ProbeSnap.CallSites': 1 });
-    assert.deepEqual(callSitesIni(pj({ callSites: true })), { 'ProbeSnap.CallSites': 1 });
+    // docs/67 §7: a profile job that attaches a second Frida agent never gets the key
+    const np = (o: object, p: object = {}) => parseQueue([{ id: 'p', asi: 'tested', save: 'S', run: { profile: { minutes: 5, noProf: true, ...p } }, ...o }])[0];
+    assert.deepEqual(callSitesIni(pj({ noiseCheck: false })), {});
+    assert.equal(fridaAttach(pj({})), 'stutter profiler');
+    assert.deepEqual(callSitesIni(np({ noiseCheck: false })), { 'ProbeSnap.CallSites': 1 });
+    assert.deepEqual(callSitesIni(np({ callSites: true })), { 'ProbeSnap.CallSites': 1 });
+    assert.equal(fridaAttach(np({})), ''); assert.equal(fridaAttach(cj({})), '');
+    assert.equal(fridaAttach(np({}, { inroom: true, f4b: true })), 'inroom, f4b');
+    assert.equal(fridaAttach(np({}, { noProf: false, watchstalk: true })), 'watchstalk', 'watchstalk replaces the profiler');
+    assert.deepEqual(callSitesIni(np({ noiseCheck: false }, { livereads2: true })), {});
+    assert.match(callSitesOffNote(pj({ noiseCheck: false })), /^ProbeSnap.CallSites off: stutter profiler attaches/);
+    assert.equal(callSitesOffNote(pj({})), '', 'timing job: no key wanted, nothing to log');
+    assert.equal(callSitesOffNote(np({})), '');
+    assert.equal(fridaAttach(pj({ ini: { 'ProbeSnap.Enabled': 1 } })), '', 'ProbeSnap.Enabled forces --no-prof');
+    assert.throws(() => pj({ callSites: true }), /second Frida agent \(stutter profiler\)/);
+    assert.throws(() => pj({ noiseCheck: false, ini: { 'ProbeSnap.CallSites': 1 } }), /docs\/67/);
+    assert.deepEqual(rowIni(pj({ ini: { 'ProbeSnap.CallSites': 0 } })), { 'ProbeSnap.CallSites': 0 });
     assert.deepEqual(callSitesIni(cj({ callSites: false })), {});
     assert.deepEqual(callSitesIni(cj({ ini: { 'ProbeSnap.Enabled': 1 } })), {});
     assert.deepEqual(rowIni(cj({ ini: { 'ProbeSnap.CallSites': 0 } })), { 'ProbeSnap.CallSites': 0 });
@@ -1150,6 +1174,7 @@ if (values['dry-run']) {
     console.log(`  2 build check: ts3fixes expected ${j.fixesBuild ?? 'build/ts3fixes.package'} tuning ${fc.expected?.slice(0, 12) ?? '?'}; build/ tuning ${fc.digest?.slice(0, 12) ?? 'missing'} (${fc.names.join(', ') || 'not in DB'}); installed now ${instT}${fc.fails.length ? `  ** once cycle.ts installs build/: ${fc.fails.join('; ')}: the job refuses **` : ''}`);
     console.log(`  2 save guard: ${Object.entries(hashSaves(SAVES, guardedSaves(s))).map(([k, v]) => `${k} ${v}`).join(', ')} hashed before and after; a change FAILs the job and stops the queue`);
     const ji = jobIni(j);
+    if (callSitesOffNote(j)) console.log(`  3 ${callSitesOffNote(j)}`);
     console.log(`  3 Bin/ts3native.ini = repo ini${Object.keys(ji ?? {}).length ? ` + ${Object.entries(ji!).map(([k, v]) => `${k}=${v}`).join(', ')}` : ' (unchanged)'}`);
     if (j.run.worldimage && !existsSync(String(ji!['WorldImage.Helper']))) console.log(`  3 ** helper MISSING: build native\\worldimage\\build.cmd; the job refuses before touching the game **`);
     if (j.defaultIni) console.log(`  3 Bin/Default.ini + ${Object.entries(j.defaultIni).map(([k, v]) => `${k}=${v}`).join(', ')}   (put back after the job)`);
@@ -1472,6 +1497,7 @@ for (const [n, j] of jobs.entries()) {
     if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}`);
     copyFileSync(asiPath(j), join(BIN, 'ts3native.asi'));
     writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(repoIni, jobIni(j)));
+    if (callSitesOffNote(j)) log(`${j.id}: ${callSitesOffNote(j)}`);
     if (j.defaultIni) { defaultIniOrig = readFileSync(DEFAULT_INI, 'utf8'); writeFileSync(DEFAULT_INI, mergeIni(defaultIniOrig, j.defaultIni)); }
     if (j.s3ppIni) {
       if (!existsSync(S3PP_INI)) throw new Error('s3ppIni: Bin/Sims3Performance.ini missing (s3pp not installed)');
