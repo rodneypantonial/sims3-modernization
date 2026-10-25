@@ -1552,7 +1552,10 @@ rpc.exports = {
       if (c.readS32() >= 125) f.push('stlMode', 'stlReady', 'stlJobs', ...n('stlMat', 8), ...n('stlWhy', 6), ...n('stlWorld', 12),
           ...n('stlWrites', 2), ...n('stlReadHist', 8), ...n('stlVer', 3), 'stlNoRun', 'stlFinds', 'stlFaults', 'stlActTaken', 'stlActOff',
           ...n('stlSpare', 1));
-      if (c.readS32() >= 126) f.push(...n('v126Res', 16));  // placeholder for native-v126 (p6/phase3) until that branch merges
+      // v126 (docs/189 phase 3, p5b.cpp / hostcalls.cpp): [RouteSnap] AskLent (au*: asks posted with +0x918 lent) and DoorMemoX
+      // (dmx*: cross-job door memo; dmxMode 0 off, 1 answers, 2 shadow; dmxMismatch must stay 0)
+      if (c.readS32() >= 126) f.push('auMode', 'auAsks', 'auAcq', 'auPlanHere', 'auStaleAfter', 'auSkip', 'dmxMode', 'dmxHit', 'dmxMiss',
+          'dmxInval', 'dmxShadow', 'dmxMismatch', 'dmxClear', ...n('auSpare', 3));
       // v127 (docs/189 phase 2c, p5.cpp): [RouteSnap] TakeKindsAll; pk*_<k> by job kind 0 Plan, 1 Replan, 2 PlanFromPoint,
       if (c.readS32() >= 127) f.push('p6All', ...n('pkArmed', 4), ...n('pkPlans', 4), ...n('pkTaken', 4),
           ...n('pkStale', 4), ...n('pkVerify', 4), ...n('pkFb', 4), ...n('pkPlanUs', 4), ...n('pkGameUs', 4), ...n('pkUntaken', 4),

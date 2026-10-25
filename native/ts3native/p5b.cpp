@@ -61,7 +61,7 @@ static void P5bEscalate(void* lock, LONG ms) {
         "(P5b and P5c) off for this session; this retake keeps waiting", ms, lock, P5bOwner(lock), g_async.owner);
 }
 
-enum { P5B_NO, P5B_STEER, P5B_G12, P5B_G0, P5B_FREE, P5B_HOLD };  // P5B_FREE: P5c (p5c.cpp), any plain sim acquire; P5B_HOLD below
+enum { P5B_NO, P5B_STEER, P5B_G12, P5B_G0, P5B_FREE, P5B_HOLD, P5B_AU };  // P5B_FREE: P5c (p5c.cpp), any plain sim acquire; P5B_HOLD below; P5B_AU: AskLent callback
 
 // --- docs/189 phase 1, [RouteGate] HoldKeyed (counters v124): in a P5c window the sim's gate waits of the re-keyed sites take
 // the lent lock, so they wait only while the worker holds +0x918 (A_RUNNING outside a window: IC prefix and tail, door asks,
@@ -127,7 +127,10 @@ static bool P5bGate0Hit() {
 static int P5bAllowed(const void* lock) {
     const DWORD me = GetCurrentThreadId();
     if (P5bOwner(lock) == (LONG)me) return P5B_STEER;
-    if (me != g_async.owner || g_inInvoke) return P5B_NO;
+    if (me != g_async.owner) return P5B_NO;
+    // AskLent: inside the lent door ask's callback (the worker waits in it, its clone frames parked), any acquire takes the lent
+    // lock, also under an outer gate wait's t_waitKey (a held-out wait would never end: the worker waits for this callback)
+    if (g_inInvoke) return g_auAsk ? P5B_AU : P5B_NO;
     if (t_steerRet && !t_waitKey) return P5B_STEER;
     // P5c: every acquire outside a gate wait (t_waitKey stays set through a gate-0 miss given back; the C-A rebuild wait,
     // steerro.cpp, keys itself 0x80E5B0 and is a writer)
@@ -147,7 +150,8 @@ static LONG P5bLock(void* lock, void* edx, const DWORD* d) {
         // between would admit a gate into a window P5cStale does not cover); else the lock goes back and the entry waits
         if ((adm != P5B_G0 || P5bGate0Hit()) && (adm != P5B_HOLD || g_hgJob)) {
             if (adm == P5B_HOLD) HgAdmitted();
-            else InterlockedIncrement(adm == P5B_STEER ? &k.p5bSimAcq : adm == P5B_FREE ? &k.p5cAcq : &k.p5bGateAcq[adm - P5B_G12]);
+            else InterlockedIncrement(adm == P5B_STEER ? &k.p5bSimAcq : adm == P5B_FREE ? &k.p5cAcq : adm == P5B_AU ? &k.auAcq
+                                                                                                              : &k.p5bGateAcq[adm - P5B_G12]);
             return r;
         }
         g_rgRelOrig(lock, NULL);  // a miss would insert: the lock back to the window, this entry waits as before
@@ -266,8 +270,10 @@ static void P5bRetake(int next) {
 }
 
 // P5Plan, around P4RunClone
+static __declspec(thread) bool t_auJob;  // worker: this job posted a door ask with the lock lent (AskLent)
 static void P5bBegin(void* lock, bool verify) {
     t_p5b = P5B_CLOSED;
+    t_auJob = false;
     if (!g_p5bOn) return;
     InterlockedExchange(&g_hgJob, 0);
     if (verify) { InterlockedIncrement(&ts3native_counters.p5bRefused[0]); return; }
@@ -283,18 +289,37 @@ static void P5bEnd() {
     InterlockedExchange(&g_hgJob, 0);  // a window never opened or already closed (ask / abort): the latch ends with the job
     t_p5b = P5B_CLOSED;
 }
-// p4.cpp P4DoorEnter, a Mode=2 door ask: the hold back before it, lent out again after it
+// p4.cpp P4DoorEnter, a Mode=2 door ask: the hold back before it, lent out again after it.
+// docs/189 phase 3 ([RouteSnap] AskLent, auMode 1; docs/94 §24.17): in a P5c window the ask goes out with the lock still lent.
+// The clone run's frames are private and parked while the worker waits in Proxy; the ask's native part (0x791C00 ->
+// World_FireEvent 0x78F2B0) reads its by-value arguments and the event 59 delegate slot only, none under +0x918 (docs/189 Q2).
+// The window stays open (t_p5b stays P5B_OPEN): the sim's acquires keep the window's rules, the callback's take the real lock
+// (P5bAllowed P5B_AU, no borrow in LockAcquireFull), its nested plans plan on the sim (RunPlan); every recorded routing write
+// meanwhile refuses the answer at the retake (P5cStale), tripwires after the ask retake as in the clone run (P5bAbort).
 static void P5bAsk(bool begin) {
+    Ts3nCounters& k = ts3native_counters;
     if (begin) {
         if (t_p5b != P5B_OPEN) return;
-        InterlockedIncrement(&ts3native_counters.p5bRetakeAsk);
+        if (k.auMode == 1) {
+            if (g_p5cJob) {
+                t_auJob = true;
+                InterlockedIncrement(&k.auAsks);
+                InterlockedExchange(&g_auAsk, 1);  // before Proxy posts the ask (SetEvent is a full barrier too)
+                return;
+            }
+            InterlockedIncrement(&k.auSkip);
+        }
+        InterlockedIncrement(&k.p5bRetakeAsk);
         P5bRetake(P5B_ASK);
+    } else if (g_auAsk && t_p5b == P5B_OPEN) {
+        InterlockedExchange(&g_auAsk, 0);  // after g_invDone: the callback has returned
     } else if (t_p5b == P5B_ASK) {
         P5bOpen(g_p5bLock);
     }
 }
 // p4.cpp P4Abort (worker, a tripwire in the clone run): the hold back for the rest of the run
 static void P5bAbort() {
+    InterlockedExchange(&g_auAsk, 0);  // never set here in practice (P4 is disarmed during an ask); kept closed for any unwind
     if (t_p5b == P5B_OPEN) {
         InterlockedIncrement(&ts3native_counters.p5bRetakeTrip);
         P5bRetake(P5B_DONE);
@@ -320,11 +345,13 @@ static void ApplyP5b(const wchar_t* ini) {
     }
     k.p5bRelease = 1;
     k.p5bGates = GetPrivateProfileIntW(L"RouteSnap", L"ReleaseGates", 0, ini) ? 1 : 0;
+    k.auMode = GetPrivateProfileIntW(L"RouteSnap", L"AskLent", 0, ini) == 1 ? 1 : 0;  // docs/189 phase 3; runtime switch
     g_p5bEscMs = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"RetakeEscalateMs", 4000, ini), 0, 600000);
     k.p5bReady = 1;
     g_p5bOn = 1;
     Log("OK   route snapshot P5b (ReleaseLock=1): +0x918 lent to the sim's steering%s while a P5 clone run runs; taken back "
-        "before the answer, each door ask and any tripwire", k.p5bGates ? " and its read-only gate leaves (ReleaseGates=1)" : "");
+        "before the answer, each door ask%s and any tripwire", k.p5bGates ? " and its read-only gate leaves (ReleaseGates=1)" : "",
+        k.auMode ? " (not with AskLent=1 in a FreeLock window)" : "");
     ApplyP5c(ini);
     // docs/189 phase 1: HoldKeyed needs P5c (FreeLock=1): the window it admits into is P5c's; runtime switch holdkeyed
     if (k.p5cReady) {

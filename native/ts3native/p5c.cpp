@@ -60,6 +60,7 @@ static bool P5cStale(DWORD seq) {
     const bool known = e.seq == (LONG)seq;
     if (known && now == e.w) return false;
     InterlockedIncrement(&ts3native_counters.p5cStale[known && now == t_p5cW1 ? 0 : 1]);  // 0: all before the window
+    if (t_auJob) InterlockedIncrement(&ts3native_counters.auStaleAfter);  // AskLent: a lent ask in this job (p5b.cpp)
     return true;
 }
 

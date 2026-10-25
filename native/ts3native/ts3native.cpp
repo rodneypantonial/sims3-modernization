@@ -1960,7 +1960,21 @@ struct Ts3nCounters {
     LONG stlActTaken;                  // +0x4FF0, answers acting took that the global rule refused
     LONG stlActOff;                    // +0x4FF4, acting off for the session: 1 a per-lot-only verify mismatch
     LONG stlSpare[1];                  // +0x4FF8, reserved with native-v125 (48 int32)
-    LONG v126Reserved[16];            // +0x4FFC, placeholder for native-v126 (p6/phase3 AskLent / DoorMemoX) until that branch merges
+    // v126 (0.36.60, docs/189 phase 3, p5b.cpp / hostcalls.cpp): [RouteSnap] AskLent and DoorMemoX
+    volatile LONG auMode;             // +0x4FFC, switch (--ab asklent): 1 = a P5c clone job's door ask keeps +0x918 lent (no retake)
+    LONG auAsks;                      // +0x5000, door asks posted with the lock lent
+    LONG auAcq;                       // +0x5004, +0x918 acquires inside such an ask's callback that took the lent lock (no borrow)
+    LONG auPlanHere;                  // +0x5008, plans nested in such a callback run on the sim (not sent back to the worker)
+    LONG auStaleAfter;                // +0x500C, jobs with a lent ask whose answer P5cStale refused
+    LONG auSkip;                      // +0x5010, asks with auMode 1 retaken as before (no P5c window: P5b alone, refused open)
+    volatile LONG dmxMode;            // +0x5014, switch (--ab doormemox): 0 off, 1 cross-job memo answers, 2 shadow (ask, compare)
+    LONG dmxHit;                      // +0x5018, asks answered from another job's answer (mode 1)
+    LONG dmxMiss;                     // +0x501C, asks with no valid row (asked, row stored)
+    LONG dmxInval;                    // +0x5020, rows found but dropped: door generation changed or older than DoorMemoXMs
+    LONG dmxShadow;                   // +0x5024, mode 2: valid rows asked anyway and compared
+    LONG dmxMismatch;                 // +0x5028, of those, a different answer (must stay 0)
+    LONG dmxClear;                    // +0x502C, table clears (mode flips)
+    LONG auSpare[3];                  // +0x5030, reserved with native-v126 (16 int32)
     // v127 (docs/189 phase 2c, p5.cpp): [RouteSnap] TakeKindsAll. P5 also arms and takes the own-task A10 Replan (kind 1) and
     // PlanFromPoint (kind 2) jobs; arrays by job kind 0 Route.Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition
     volatile LONG p6All;              // +0x503C, switch (--ab routesnapkinds): 1 = own kinds 1-2 armed too (decided at each START)
@@ -2533,6 +2547,10 @@ static void P5EarlyEnd();                  // p5.cpp: worker, an early clone (P6
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline);
 static LONG __fastcall LockReleaseHook(void* lock, void* edx);  // routegate.cpp
 static int g_inInvoke;  // > 0 while the caller/owner thread runs a managed call for the worker (ServeInvoke)
+// docs/189 phase 3 ([RouteSnap] AskLent, p5b.cpp P5bAsk): 1 while the worker waits in a door ask of a P5c clone job with
+// +0x918 still lent out (worker writes it before the ask is posted, clears it after g_invDone). The ask's callback on the sim
+// then takes the real lock (P5bAllowed admits it) instead of borrowing a hold nobody has, and its nested plans run on the sim
+static volatile LONG g_auAsk;
 
 // Managed calls (docs/18 "Crash 2026-10-13"): the planner can call script code through mono_runtime_invoke, and the worker
 // is no Mono thread (no domain in TLS 0x11959DC, not in Boehm's thread table, which only holds the GC_init thread).
@@ -2993,7 +3011,10 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
     // run). A plan made inside such a managed call is nested in the job's search, as it would be without us: it goes to the
     // worker, which waits in InvokeHook. Any other plan waits here for the job, running its managed calls, then goes on.
     if (g_async.state == A_RUNNING && me == g_async.owner) {
-        if (g_inInvoke) viaWorker = true;
+        if (g_inInvoke && g_auAsk) {  // AskLent: the worker waits in the ask holding nothing; plan here under a real acquire
+            viaWorker = false;
+            InterlockedIncrement(&ts3native_counters.auPlanHere);
+        } else if (g_inInvoke) viaWorker = true;
         else if (P5cPlanHere()) viaWorker = false;  // P5c: this thread owns the lent lock; the job searches its clone
         else {
             LARGE_INTEGER w0;
@@ -3793,7 +3814,8 @@ static __declspec(noinline) LONG LockAcquireFull(void* lock, void* edx, const DW
     }
     // H6 borrow rule: the owner runs a callback for the job while the worker, holding the job's lock, waits in it; an acquire
     // of that lock here is nested in the job, as it was when the plan ran on this thread. Waiting would deadlock.
-    if (lock == g_async.lock && g_inInvoke && g_async.state == A_RUNNING && GetCurrentThreadId() == g_async.owner) {
+    // AskLent (g_auAsk): the worker lent the lock out for the ask, so there is no hold to borrow; the acquire goes on below
+    if (lock == g_async.lock && g_inInvoke && !g_auAsk && g_async.state == A_RUNNING && GetCurrentThreadId() == g_async.owner) {
         t_borrow++;
         InterlockedIncrement(&ts3native_counters.rgBorrows);
         return 2;
