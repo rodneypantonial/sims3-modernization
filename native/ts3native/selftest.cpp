@@ -12077,6 +12077,7 @@ static void P6eUseFree() {  // nothing keeps g_rpUse: the consumer can drain
     assert(TryAcquireSRWLockExclusive(&g_rpUse));
     ReleaseSRWLockExclusive(&g_rpUse);
 }
+#include "stalelot-test.h"  // TestStaleLot ([RouteSnap] StaleLot, docs/189 phase 2), run after TestP6Early
 static void TestP6Early(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     static_assert(offsetof(Ts3nCounters, p6Early) == 0x4B7C && offsetof(Ts3nCounters, p6eRel) == 0x4B8C &&
                   offsetof(Ts3nCounters, p6eSkip) == 0x4B98 && offsetof(Ts3nCounters, p6eCopyUs) == 0x4BA8 &&
@@ -12289,6 +12290,7 @@ static void TestP6(int* list, int* s, int* g, u8* opts, DWORD& seq) {
         assert(k.p6Taken[0] == t0 + 2);
     }
     TestP6Early(list, s, g, opts, seq);
+    TestStaleLot(list, s, g, opts, seq);
     k.p6Plan = 0, k.p6Share = 0;
     printf("P6 (docs/94 §24): Route.Plan jobs armed and taken only with TakeKinds bit 1 (own STARTs; FallbackAsync foreign and "
            "Kinds-gated not); ShareCuts: STARTs behind a running job borrow the pending cut (Route.Plan and ReplanFromPosition), "

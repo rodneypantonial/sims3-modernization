@@ -274,3 +274,25 @@ So **sites 1, 2, 10, 11 and 15 are re-keyable** on the Q1 axis: add bits 1, 2, 1
 **Left open, not part of this question.** (1) Gate 10 runs the game's own sync `Route_PlanLocked` right after the goal step, so an admitted gate-10 holder can hold `+0x918` for a whole sync plan. That widens §9 risk (1): a long holder delays the retake and can trip the 4 s escalation, which turns lending off for the session. Watch `hgAdmit[10]` against retake waits in the timing run. (2) The lot index rebuild `0xC68680` under gate 10 relies on the nr family (`P4R_LOTIDX`) as §8.2 says; whether the clone's live read of `wm+0x228` is safe while a rebuild runs was not re-checked here. (3) Sites 5, 13, 14, F-E, F-F `0x823800` and F-G stay as §8.2 says.
 
 Ledger: docs/51 §347 (I-189-60, I-189-61; I-189-60 closes I-189-4 of `p6/phase0`).
+## 11. Phase 2a as built: per-lot staleness (`[RouteSnap] StaleLot`, 0.36.59, counters v125, branch `p6/phase2`, not run)
+
+Built 2026-10-25 on master 0.36.56 (phase 0 / 1 reservations v123 / v124 kept as zero placeholders). Record in docs/94 §24.16, ledger §343 (I-189-4..7). One switch, flippable per plan in one load (runtime `stlMode` at `+0x4F3C`, `--ab routesnapstalelot`): 0 off, 2 shadow, 1 acting. The ini key `StaleLot` (1 or 2) installs the ring and the detour at load; 0 installs nothing.
+
+### 11.1 Write side: what stays global
+
+A 1024-slot seqlock ring next to `g_spWrites` (`snap.cpp` `SpWrite`): each `SpNote` increment stores its lot key or its world kind. Lot-keyed: W1 / W2 (the Q's lot `+0x18/+0x1C`), W3, W4, LOTREMOVEFP. **Global (any one in the window = stale, as today):** epoch events 5/7/9/0x0A, lot events 0x0D-0x10, R (APPLYLOT / RESTORE), footprint grid and blocked-node map, high-cost tiles, G build / blend, footprint objects (FPCORE / PRIVATE / FPREMOVE), W6 polygon caches, the lot table (W5, REMOVELOT), lot key 0, and every increment outside `SpNote` (lock-key cover, fault injection: no ring entry = unknown). Footprint leaves stay global because the footprint object and its polygon caches are state outside one lot's Q; giving them lots needs the footprint map read off the sim thread (next step, only if the shadow says they dominate).
+
+### 11.2 Read set: definition and proof level
+
+The keys the clone run passes to `LotTable_Find 0x627E00` (worker, inside P5Plan's `P4RunClone`), plus the active lot. `0x627E00` is the one key lookup under `LotTable_Contains` and `LotTable_GetOrInsert` [verified, raw call scan: 4 callers]. **Not proven complete:** lots reached by pointer (portal or R hub lot graphs, Qs through the footprint map `world+0x95C`, inline walks) are not recorded, and the read set cannot be bounded before the search. A static superset (all lots) equals the global rule. So acting is guarded: it is only as good as the shadow evidence, and a per-lot-only verify mismatch turns it off for the session (`stlActOff`).
+
+### 11.3 Counters v125 (`+0x4F3C`, 48 int32)
+
+`stlMode`, `stlReady`, `stlJobs`, `stlMat[arm][4]` (both clean / per-lot-only / both stale / global clean + lot stale, must be 0), `stlWhy[6]` (read lot, world, unknown, ring, set cap, no set), `stlWorld[12]` (first world kind), `stlWrites[2]`, `stlReadHist[8]`, `stlVer[3]` (per-lot-only verify: equal / differs / n.c.), `stlNoRun`, `stlFinds`, `stlFaults`, `stlActTaken`, `stlActOff`. agent.js `>= 125`.
+
+### 11.4 Shadow plan and expected take rate
+
+1. Shadow, `VerifyEvery=1 VerifyLend=1` (every armed job runs the clone in the lent window, then the game's plan): `stlMat[0]` gives the per-lot-only share of written windows, `stlVer` checks each per-lot-only answer against the game's. Pass: no crash, no P4 FAULT, `stlVer_1` = 0, `stlMat_3` = 0.
+2. Only then acting with `VerifyEvery=2` (half the jobs still verify and feed the tripwire): `stlActTaken`, take rate, `stlActOff` = 0.
+
+Expected [inferred]: small in this build. W6 (~430/s) and footprint removes / updates (~330/s) are world-level and land in most 10-20 ms windows, so per-lot-only is likely well under half of today's 50-67% stale share; `stlWorld` names the next lever (footprint leaves to lots). Risk: wrong routes if the read set misses a lot (guarded by shadow first and the tripwire; verify jobs are never taken), one more detour on a hot lookup (installed only with `StaleLot` != 0; ~TLS check per call), merge conflicts on the counter struct and the size asserts with phases 0 / 1.

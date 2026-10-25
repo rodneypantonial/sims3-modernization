@@ -50,6 +50,7 @@ static void P5cTake() {
     P5bEnd();  // the worker owns +0x918 again: no sim holder is left
     InterlockedExchange(&g_p5cJob, 0);
 }
+static bool P5cRan() { return t_p5cRan; }  // P5Plan, before P5cStale (which clears it)
 // P5Plan after the run: true = a recorded routing write landed after the START cut, so the clone answer is never taken
 static bool P5cStale(DWORD seq) {
     if (!t_p5cRan) return false;

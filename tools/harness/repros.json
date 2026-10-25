@@ -23537,6 +23537,11 @@
     "fix": "native [RouteGate] HoldKeyed (docs/189 phase 1): native_set holdkeyed per arm on top of the P6 pair (routesnapplan + routesnapearly on in both arms; FreeLock=1 in the ini so the switch can act)",
     "save": "Baseline-BP-Spring",
     "note": "docs/189 phase 1 A/B: the P6 loop with the P6 pair fixed on; only holdkeyed changes per arm. UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-replan-loop with the arm switch moved from fallbackasync to the P6 pair: off arms = ReplanFromPosition answers only (as P5), own Route.Plan jobs plan with the game; on arms = own Route.Plan jobs take the clone answer and every own-only copy runs before the job takes +0x918. Timing: VerifyEvery=0, [MovedWaits] on; read wait-ab.ts (sim +0x918 by arm, keys 0x760BFF / 0x62EF7A / 0x631F40 / job waits) and hitch-ab.ts.",
+    "id": "route-queuefull-stalelot-loop",
+    "bug": "docs/189 §2 cause 2: P5c refuses 50-67% of take attempts on a GLOBAL rule (any recorded write since the cut), so P6 takes only 14% BP / 29% IP of jobs",
+    "fix": "native [RouteSnap] StaleLot (docs/189 §8, docs/94 §24.16): native_set routesnapstalelot per arm (1 acting on, 0 off); ini StaleLot=2 (installs ring + read-set detour), TakeKinds=9, P5c on",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with only the StaleLot switch toggled (P6 and P6EarlyCopy as the ini says). Correctness first: shadow (stlMode 2) with VerifyEvery=1 must show stlVer_1 = 0 before any acting arm.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -23568,6 +23573,7 @@
       }
     ],
     "expect": "no crash; on arms: p6Taken_0 and p6eUsed rise, p6eRel_1 small, m2Off 0; sim +0x918 wait and the A_RUNNING-keyed waits lower than off arms (gross ~6-21 ms/s by docs/94 §24.11.3, less after moved waits)",
+    "expect": "no crash; stlActOff 0; stlMat_3 0; on arms stlActTaken > 0 and p6Taken_0 share above off arms; stlWorld names the world kinds that still refuse",
     "loop": {
       "steps": [
         {
@@ -23579,7 +23585,11 @@
             "holdkeyed": "$on"
           },
           "waitS": 1,
-          "note": "arm: P6 pair on in both arms, holdkeyed per arm"
+          "note": "arm: P6 pair on in both arms, holdkeyed per arm",
+            "routesnapstalelot": "$on"
+          },
+          "waitS",: 1,
+          "note": "arm"
         },
         {
           "cmd": "crowd_go",
