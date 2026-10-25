@@ -1,0 +1,37 @@
+{
+  "note": "docs/133 §6: native virtual-call resolution rerun with routing added. One BP job, release ini defaults (repo ts3native.ini) plus [ProbeSnap] (int3 sampler, 16 hits per site per 30 s window, armed 90 s after start) on the 2115 sites of vcallsites5.h: the docs/131 Mono glue sites that are unresolved, partial or caller-typed (541 rows) and the docs/102/106/107 routing sites that are still unresolved or partial plus the docs/107 follow/steering rows (1721 rows; 147 in both). asi game-copy/ts3native.asi.vres2 = master 0.36.62 built with /DTS3N_VCSITES5 (builds.json). No /vcache managed snapshot (that half stays in virtual-resolution.json behind its bisect). Six route repros back to back in one load (~26 min of windows, ~32 min with load). After: node tools/virtual-resolution-report.ts --log <row.nativeLog> --sites-out probe-out/queue/vres2-sites.tsv (per group glue / routing: armed, fired, static % resolved -> % with live answers, I-131-12 and I-107-12 verdicts; the TSV has one row per site with fired / not fired and the live targets).",
+  "jobs": [
+    {
+      "id": "bp-vres2-routing",
+      "note": "Correctness probe, not a timing run (noiseCheck false; ProbeSnap implies no stutter profiler, samplers off). Repros pick routing call types: rare-route-bits (Go Here, RouteOption bits, upstairs, Replan), rare-owned-vehicles (car drive to a community lot), bp-door-lock (locked door, portal checks), bp-upstairs-route (stairs portal, plan + Replan of a route with paths), replan-buildbuy-crowd (20-Sim crowd through doors, build/buy replans, footprint writers), stuck-check-3am (venue cleanup alarm -> stuck checks). Pass: no crash, no FAIL line, 0 watchdog lines; 'vcall window' lines to the end (>= 40) with faults 0; /native after: vcReady 1, vcSites 2115, vcFaults 0 (vcSkipped > 0 = a site some patch rewrote after start: list them from 'vcall skip' lines, not a fail). Repro step failures (UNVERIFIED repros) only cost coverage: the report shows which sites fired.",
+      "asi": "game-copy/ts3native.asi.vres2",
+      "save": "Baseline-BP-Spring",
+      "ini": {
+        "ProbeSnap.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 5,
+          "seed": 12345,
+          "noSamplers": true,
+          "repros": [
+            { "id": "rare-route-bits", "minutes": 4 },
+            { "id": "rare-owned-vehicles", "minutes": 6 },
+            { "id": "bp-door-lock", "minutes": 3 },
+            { "id": "bp-upstairs-route", "minutes": 3 },
+            { "id": "replan-buildbuy-crowd", "minutes": 5 },
+            { "id": "stuck-check-3am", "minutes": 5 }
+          ]
+        }
+      },
+      "noiseCheck": false,
+      "minCounters": 72,
+      "logRequire": { "vcall window": 40 },
+      "logForbid": { "vcall window .*faults [1-9]": 0, "FAIL probe snap": 0 },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 55
+    }
+  ]
+}
