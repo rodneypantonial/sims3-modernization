@@ -28,6 +28,19 @@ TS3W.exe is 32-bit with a 4 GB cap. Players report that long sessions end in Err
 
 Order: 1 (cheap, covers mods), 3 and 4 with the docs/190 phase 1 build, then 5 and 6 in soak runs, 2 and 7 as follow-ups.
 
+## Goal: a correct memory measuring tool first (Rodney, 2026-10-25)
+
+The steps above are built as one reusable tool, not as one-off probes, so later leaks are found and traced to a cause quickly. Requirements:
+
+- **Correct before useful.** Every number the tool reports is validated against a known answer before it is trusted: synthetic allocations and synthetic leaks injected in self-tests and in a test build (known size, known site, known root), plus a cross-check of the totals against the OS view (VirtualQuery / private bytes) within a stated tolerance. A reading that cannot be validated is marked unvalidated in the output.
+- **Attribution to a cause, not only a bucket.** For native memory: allocation site (caller chain) and owner cache; for managed memory: class and the root path (static field, event list, cache) that keeps it alive. A finding names the code to look at.
+- **Growth over time and around events.** Per owner and per site: at load, every 10 minutes, and before/after marked events (travel, world switch, catalogue open/close, Build mode, save), so a leak shows as growth tied to an action.
+- **One pipeline for all inputs.** Player logs (`[UserDiag]` lines, numbers only), our soak runs (full detail), and offline dumps (unreachable-block scan) feed the same report tool and database, the way the call-site database does (`tools/callsite-db.ts`).
+- **Cheap enough to leave on where it is safe.** Passive levels stay on in correctness and soak runs (cost counters, light-tool budget); heavy levels (allocator hooks, heap walks, dumps) are opt-in per job; player builds get only the counts.
+- **Repro-driven.** Each suspected leak gets a repro action in the agent and an entry in `tools/harness/repros.json`, and a fix is proven by the tool showing the growth gone in the same repro.
+
+Build order stays as above; each step adds a validated module to this tool.
+
 ## Ownership
 
 Script and mod leaks are ours to find; fixes in mods go upstream (NRaas: patches, never copied code, docs/184). Native engine leaks and cache caps are Apex Radiance's area (engine, allocator, memory): we measure and send PRs or reports. Our own code (worker threads, P5/P6 clone, pools) is checked by the same soak runs.
