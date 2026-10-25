@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.72"
+#define TS3NATIVE_VERSION "0.36.73"
 
 typedef unsigned char u8;
 
@@ -214,7 +214,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5215 int32 (v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5255 int32 (v133 [RouteSnap] LotUseReadout after v132, version field 133; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -2041,8 +2041,30 @@ struct Ts3nCounters {
     // v131 (0.36.67, docs/189 §16 ladder measurement, p6wait.cpp): [P6Waits] arm from the in-load loop, not the P6 switch
     LONG p6wArmSet;                    // +0x51BC, switch p6warm (native_set): 0 = arm = routesnapplan (as before), 1 = off, 2 = on
     LONG p6wArmSpare[3];               // +0x51C0, reserved with native-v131 (4 int32)
+    // v132 (0.36.73, docs/66 §7 clone slimming, pools.cpp + replay.cpp; all switches off by default)
+    LONG plChunkMB;                    // +0x51CC, [RouteSnap] PoolChunkMB (0 = one 96 MB pool region as before)
+    LONG plChunks;                     // +0x51D0, pool regions reserved
+    LONG plResKB;                      // +0x51D4, pool regions reserved in all (KB)
+    LONG plSavedKB;                    // +0x51D8, 96 MB minus plResKB: pool reserve left in the free address space
+    LONG rpGenOn;                      // +0x51DC, [RouteSnap] EpochHeap (one heap per clone build)
+    LONG rpGenLive;                    // +0x51E0, clone build heaps alive (1-2 expected; more = blocks pinning old heaps)
+    LONG rpGenFreed;                   // +0x51E4, clone build heaps destroyed
+    LONG rpGenRelKB;                   // +0x51E8, peak block KB of the destroyed heaps (lower bound of the reservation returned)
+    LONG rpGenDestroyMaxUs;            // +0x51EC, longest HeapDestroy (inside the consumer's +0x918 hold)
+    LONG rpLoadWaitCuts;               // +0x51F0, EpochHeap: cuts that built no clone between world event 9 / 0x0A and 7
+    LONG rpLoadWaitTimeouts;           // +0x51F4, load waits ended by the 60 s bound (event 7 not seen)
+    LONG rpSlimSpare;                  // +0x51F8, reserved with native-v132 (12 int32)
+    // v133 (0.36.73, docs/66 §7.1 A4 readout, lotuse.cpp; [RouteSnap] LotUseReadout, default off)
+    LONG luOn;                         // +0x51FC, 1 = LotUseReadout on
+    LONG luWalks;                      // +0x5200, clone walks (one per [UserDiag] memory sample)
+    LONG luRuns;                       // +0x5204, route jobs whose clone run's read set was noted
+    LONG luOver;                       // +0x5208, of those with more lots than the read set holds (kStlKeys)
+    LONG luLots;                       // +0x520C, clone lots at the last walk
+    LONG luTouched;                    // +0x5210, of those read by at least one noted job
+    LONG luUntouchedPermille;          // +0x5214, share of lot bytes on lots no job read (per mille)
+    LONG luUntouchedKB;                // +0x5218, those bytes (KB)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {131,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {133,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -4155,6 +4177,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "p5b.cpp"
 #include "p5c.cpp"
 #include "stalelot.cpp"  // docs/189 phase 2: [RouteSnap] StaleLot (after p5c.cpp: P5c, PcActiveLot, the snap.cpp ring)
+#include "lotuse.cpp"    // docs/66 §7.1: [RouteSnap] LotUseReadout (after stalelot.cpp: its LotTable_Find read set)
 #include "tailunlock.cpp"
 #include "rtoro.cpp"
 #include "fgro.cpp"  // docs/174: [PlacementRO] (after rtoro.cpp: S2's QL and SrQuery, AvMayRun, PatchCalls)
@@ -4323,6 +4346,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
         // Patch now: the ASI loader runs before the exe's entry point, so before GC_init (lazy, first GC use).
         Run(inst);
     } else if (reason == DLL_PROCESS_DETACH) {
+        LuExit();  // [RouteSnap] LotUseReadout: the exit summary (last walk's bytes, final job counts)
         UdExit();
         CrCleanExit();
         FgRevert();  // [Harness] ForegroundRender: original bytes back

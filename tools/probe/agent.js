@@ -1571,6 +1571,13 @@ rpc.exports = {
       // v130 (docs/133 §7, vcall.cpp): [ProbeSnap] CallSites coverage; trap cost cpTrapUs = vcHits x cpTrapNs + cpHandlerUs
       if (c.readS32() >= 130) f.push('cpOn', 'cpDone', 'cpPoly', 'cpTrapNs', 'cpTrapUs', 'cpHandlerUs', 'cpLastMinUs', 'cpMaxMinUs',
           'cpMinutes', 'cpLateUs', 'cpLateMin', ...n('cpSpare', 5));
+      // v131 (docs/189 §16): [P6Waits] arm from the in-load loop
+      if (c.readS32() >= 131) f.push('p6wArmSet', ...n('p6wArmSpare', 3));
+      // v132 (docs/66 §7.1 clone slimming): pool regions (A1), one build per load + heap per clone build (A3)
+      if (c.readS32() >= 132) f.push('plChunkMB', 'plChunks', 'plResKB', 'plSavedKB', 'rpGenOn', 'rpGenLive', 'rpGenFreed', 'rpGenRelKB',
+          'rpGenDestroyMaxUs', 'rpLoadWaitCuts', 'rpLoadWaitTimeouts', 'rpSlimSpare');
+      // v133 (docs/66 §7.1 A4 readout, lotuse.cpp): [RouteSnap] LotUseReadout
+      if (c.readS32() >= 133) f.push('luOn', 'luWalks', 'luRuns', 'luOver', 'luLots', 'luTouched', 'luUntouchedPermille', 'luUntouchedKB');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

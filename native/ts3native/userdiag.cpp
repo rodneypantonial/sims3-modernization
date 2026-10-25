@@ -238,6 +238,7 @@ static void UdMemSample(const char* what, const char* ev = NULL) {
     UdMemFormat(line, sizeof(line), what, s, top, privUsage, g_udLowBigMB, us);
     Log("%s", line);
     if (UdMemLow(line, sizeof(line), big)) Log("%s", line);
+    LuAsk();  // [RouteSnap] LotUseReadout: the replay consumer walks the clone now
     MdAfterSample(what, ev, s, privUsage);  // [MemDiag]: the "diag: mem" line right after (no-op when off)
 }
 
