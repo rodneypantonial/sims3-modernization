@@ -344,3 +344,25 @@ Full triage in docs/186. Job: Apex runner file-list-cache camera pan over 8 lots
 | Our code on the path | none: no enabled 0.36.37 hook in the renderer, scene graph, effects or materials; none frees or parks objects (`DestroyPark=0`) [verified log + `hook-sites.ts`] |
 | Verdict | Apex side or a game race exposed by Apex's camera-motion features (`SceneNodeBudget`, `LotLightingMotion`), not ours [inferred]; the running "Apex alone" job and one-switch runs (docs/186 §5) decide |
 | Fix | none from us; draft issue for Apex in docs/186 §6 (not sent) |
+
+## 15. Crash M (2026-10-25 02:08 UTC): a transform parent our P5c flush had freed 33 s before, plus the audio-thread erase crash, `ip-p6fix-ab` on ts3native 0.36.57 (`asi.p6fix`)
+
+Static only (2026-10-25): `probe-out/queue/p6fix-verify-2026-10-25-ip-p6fix-ab{.log,-0204-ts3native.log}`, chain log `evening-1024b.out`, capstone on the Steam exe copy. No EA xcpt report, no `[CrashReport]` (off). The harness's `TypeError: fetch failed` is the probe losing the process (probe log: `detached: process-terminated`).
+
+| | Crash M |
+|---|---|
+| Run | IP, in-load ABBA P6 off/on, arm **off #1** (`routesnapplan` 0) during the Go Here crowd + build/live replan repro; `[RouteSnap] FreeLock=1` (P5c window parks), `RecsUnlocked=1` [verified log] |
+| Fault 1 | audio-style thread 20296: `C000001D` (illegal instruction) at heap `0x1909C554`; stack refs `0x5EE241 0x8B901E 0x8BFD0A 0x868E87 0x866BDB 0x8B2B3A 0x8B2A00` = the docs/157 §11.1 audio crash path: `0x5EE23A` calls vtable slot 1 of a hash node's `+0x10` object whose vtable now points into the heap [verified stack + disassembly] |
+| Fault 2 | sim thread 5032 (routing lock owner): access violation reading `0x14` at `0x958944` `mov edx,[eax+0x14]`, `eax` = vtable 0 of the object `0x952560` returned from the slot list (`+0x48`) of the parent object `[this+0x30]` in `0x958560` (transform world matrix, recursive through `0x958EE0`) [verified disassembly] |
+| Ours | `P5c: fault register ecx 4323C800 is +0xC0 into object 4323C740 (vt 01042CA8, count 1 before) released 6 releases ago by the flush from ts3native+0x1EFB9` = the START / READY poll in `GetOptionHook` [verified disassembly of `out-p6fix`; sha differs from `asi.p6fix`, so inferred for the deployed file]; the logged age was a format bug (`%lld` of a LONG), real value 0x01F9DF75 = 33.1 s [verified] |
+| Correlate | ErrorTrap `ScriptError ... 10-07-49` (02:07:49 UTC): "Destroyed Object Found: PlateServing" [verified file; link to the object inferred] |
+| Cause | docs/67 §11.3 **A (zombie window)** comes back with the 0.36.19 fix in: a child still parented (raw `+0x30`) to an object our flush freed, the free being ours (count 1) [inferred]. Not P6 (off in that arm) |
+| Release exposure | none: v0.1.5 / v0.1.6 inis ship `[Discourage] DestroyPark=0` and `[RouteSnap] FreeLock=0` (code default 0), so `P5cPark` never parks and `P5cFlush` has nothing to free [verified ini + code] |
+
+### 15.1 Logging (0.36.65)
+
+- `p5c.cpp`: with `[CrashForensics] Enabled=1`, `P5c park:` and `P5c final release:` lines (first 4096 each) with object, id, vtable, count, flags (destroyed bit), resource key, park age, job state; the released ring keeps id, key type and park age; `P5cRelDump` writes the whole ring once on a fault in TS3W code or any illegal instruction; the fault line prints the age correctly.
+- `crashev.h` (OurEvents=1): tags `p5c-park`, `p5c-rel`, `xform-bad`.
+- `crashfx.cpp` (Guards=1): check-only entry guard at `0x958560` (9-byte prologue, no branch into it [verified capstone]): parent `[this+0x30]` not vt_Object / building base or unreadable (freed), refcount < 1, or destroyed bit; `crash forensics: XFORM BAD` line (first 16 per kind) with transform, key, parent words, caller, our-events and P5c ring lookups, before the game reads. The dump line adds the three counts. The audio path is the existing `0x5EE1E0` erase guard (Guards=1).
+- `ts3native.cpp` `XcptLog`: every logged exception also logs all registers.
+- Rerun: `tools/harness/queues/p6fix-ab-rerun.json` (`ip-p6fix-ab` only, same settings, `[CrashForensics] Enabled=1 Guards=1 OurEvents=1`). Fixed = 2 clean runs; a guard hit names the object before the fault.

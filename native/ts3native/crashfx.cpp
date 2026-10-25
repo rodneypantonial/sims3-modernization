@@ -81,6 +81,53 @@ static void __fastcall CfClrHook(u8* self, void* edx) {
     g_cfClrOrig(self, edx);
 }
 
+// docs/67 §15: 0x958560 (transform world matrix, thiscall(this, out) ret 4; callers 0x958F10, 0x959749, 0x9599A9, 0x959C09)
+// reads the parent object [this+0x30], its transform and its slot component's +0x48 list. 2026-10-25 p6fix-verify crash: the
+// sim thread faulted at 0x958944 on a NULL vtable from that list, the parent being an object our P5c flush had freed 33 s
+// before. Check only, before the game reads: parent vtable not vt_Object (0x1042CA8) or the building base (0x107396C) or
+// unreadable = 0 freed / garbage, refcount < 1 = 1, destroyed bit (+0x28 & 0x400000) = 2 (a child still parented to a destroyed,
+// still allocated object: the zombie window of docs/67 §11.3 A). First 16 lines per kind, then counted; prologue 9 bytes.
+static const DWORD kXgAt = 0x00958560;
+static const u8 kXgPro[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x0F, 0x57, 0xC0};  // push ebp; mov ebp,esp; and esp,-16; xorps xmm0,xmm0
+typedef void*(__fastcall* XgFn)(u8* self, void*, void* out);
+static XgFn g_xgOrig;
+static volatile LONG g_xgBad[3], g_xgLogs[3];
+static bool P5cRelFind(DWORD a, char* out, size_t cap);  // p5c.cpp
+static void XgBad(int kind, const u8* self, DWORD parent, const DWORD* w, bool readable, DWORD ret) {
+    InterlockedIncrement(&g_xgBad[kind]);
+    CeRec(CE_XFORM_BAD, parent, (DWORD)(uintptr_t)self, ret);
+    if (InterlockedIncrement(&g_xgLogs[kind]) > 16) return;
+    static const char* const why[3] = {"FREED / not an object", "refcount < 1", "destroyed (still allocated)"};
+    char d1[220], d2[220];
+    CeDescribe(parent, d1, sizeof(d1));
+    P5cRelFind(parent, d2, sizeof(d2));
+    DWORD key = 0;
+    __try { key = *(const DWORD*)(self + 4); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if (readable)
+        Log("crash forensics: XFORM BAD %s at 0x958560: transform 0x%08lX key 0x%08lX parent 0x%08lX vt %08lX count %ld id %08lX%08lX "
+            "flags %08lX key %08lX, thread %lu, caller 0x%08lX; ours: %s; P5c: %s",
+            why[kind], (DWORD)(uintptr_t)self, key, parent, w[0], (LONG)w[1], w[3], w[2], w[10], w[6], GetCurrentThreadId(), ret, d1, d2);
+    else
+        Log("crash forensics: XFORM BAD %s at 0x958560: transform 0x%08lX key 0x%08lX parent 0x%08lX unreadable, thread %lu, caller "
+            "0x%08lX; ours: %s; P5c: %s", why[kind], (DWORD)(uintptr_t)self, key, parent, GetCurrentThreadId(), ret, d1, d2);
+}
+static void* __fastcall XgHook(u8* self, void* edx, void* out) {
+    DWORD parent = 0, w[11] = {};
+    int kind = -1;
+    bool readable = true;
+    __try {
+        parent = *(const DWORD*)(self + 0x30);
+        if (parent) {
+            memcpy(w, (const void*)(uintptr_t)parent, sizeof(w));
+            if (w[0] != 0x01042CA8 && w[0] != 0x0107396C) kind = 0;
+            else if ((LONG)w[1] < 1) kind = 1;
+            else if (w[10] & 0x400000) kind = 2;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { kind = 0, readable = false; }
+    if (kind >= 0) XgBad(kind, self, parent, w, readable, (DWORD)(uintptr_t)_ReturnAddress());
+    return g_xgOrig(self, edx, out);
+}
+
 // the dump: one line of P5 state, the fault and register addresses against the ring, then the ring tail
 static void CfOnFault(const EXCEPTION_POINTERS* x) {
     // TS3W.exe .text only: every run has 3 handled first-chance AVs at start-up in other modules (queue logs 2026-10-24)
@@ -122,8 +169,9 @@ static void CfOnFault(const EXCEPTION_POINTERS* x) {
             g_cfQpf ? (double)(q.QuadPart - t.qpc) * 1000.0 / (double)g_cfQpf : -1.0);
     }
     // every draw guard site, whatever crashed (docs/186 §8: several races may be at work at once)
-    Log("crash forensics: draw guard hits model %ld resource %ld effect %ld binding %ld (installed bits 0x%lX)", k.cdBad[0], k.cdBad[1],
-        k.cdBad[2], k.cdBad[3], k.cdReady);
+    Log("crash forensics: draw guard hits model %ld resource %ld effect %ld binding %ld (installed bits 0x%lX); parent guard 0x958560 "
+        "freed %ld refcount %ld destroyed %ld (%s)", k.cdBad[0], k.cdBad[1], k.cdBad[2], k.cdBad[3], k.cdReady, g_xgBad[0], g_xgBad[1],
+        g_xgBad[2], g_xgOrig ? "on" : "off");
     CeDump(x);  // docs/186 §8: our-events ring (OurEvents=1)
     FxDump();   // docs/186 §9: Swarm render list ring (EffectLog=1)
     OrDump();   // docs/186 §10: model handle ring (ObjResLog=1)
@@ -845,6 +893,8 @@ static bool ApplyCrashForensics(const wchar_t* ini) {
             g_cfClrOrig = t;
             if (CfJmp(kCfClrAt, kCfClrPro, sizeof(kCfClrPro), (void*)CfClrHook)) k.cfReady |= 4, Log("OK   detour crash forensics array clear 0x7B0A00 (check only)");
         } else Log("SKIP crash forensics guard at 0x7B0A00: prologue differs");
+        // docs/67 §15: the parent check before the 0x958944 path
+        g_xgOrig = (XgFn)InstallDetour("crash forensics transform parent 0x958560 (check only)", kXgAt, kXgPro, sizeof(kXgPro), (void*)XgHook);
     }
     // docs/186 §8: our-events ring and the draw guards (both default off)
     if (GetPrivateProfileIntW(L"CrashForensics", L"OurEvents", 0, ini)) g_ceOn = 1, k.cdReady |= 16;
