@@ -536,10 +536,13 @@ export function eventCovered(when: '3am' | 'load', t0: any, t1: any, margin = 10
 }
 // post-run check of the ts3fixes rows (p0/p1 = agent `patches` results before/after, t0/t1 = agent `time`): fails = void lines,
 // notes = "not reached" / stood-down lines, counters = before/after of every row's counters (recorded in the queue row)
-export function fixActivity(p0: any, p1: any, t0: any, t1: any) {
+// on/off from the job's configuration (profile fixesOn/fixesOff), else the switch read after the run: profile-world.ts restores
+// the switches before p1 is read, so a --fixes-on switch reads off there (docs/163 §10.2: outcomes 297-301 were dropped)
+export function fixActivity(p0: any, p1: any, t0: any, t1: any, cfg: { fixesOn?: string; fixesOff?: string } = {}) {
   const fails: string[] = [], notes: string[] = [], counters: Record<string, { before: number | null; after: number }> = {};
   const applied: string[] = Array.isArray(p1?.applied) ? p1.applied.map(String) : [];
-  for (const a of ACTIVITY.filter(x => x.fix && p1?.[x.fix] === true && x.counters.every(k => k in p1))) {
+  const on = new Set(cfg.fixesOn?.split(',') ?? []), off = new Set(cfg.fixesOff?.split(',') ?? []);
+  for (const a of ACTIVITY.filter(x => x.fix && (on.has(x.fix) || (p1?.[x.fix] === true && !off.has(x.fix))) && p1 && x.counters.every(k => k in p1))) {
     for (const k of a.counters) counters[k] = { before: p0 && k in p0 ? Number(p0[k]) : null, after: Number(p1[k]) };
     if (a.record) continue;
     const off = a.standDown && applied.find(l => a.standDown!.test(l));
@@ -552,6 +555,12 @@ export function fixActivity(p0: any, p1: any, t0: any, t1: any) {
   }
   return { fails, notes, counters };
 }
+// fixActivity's cfg: the job profile's fixesOn plus every repro item's own fixesOn (on in some window), the job's fixesOff
+export const jobFixesCfg = (p: any) => ({
+  fixesOn: [p?.fixesOn, ...(p?.repros ?? []).map((r: any) => r?.fixesOn)].filter(Boolean).join(',') || undefined, fixesOff: p?.fixesOff });
+// ts3native.log copies to merge into the call-site DB: each repro slice (own game start after a reload) and the row's copy;
+// mergeLog is idempotent per run, so slices of one start add only their growth
+export const callsiteLogs = (row: any): string[] => [...new Set<string>([...(row.repros ?? []).map((r: any) => r.nativeLog), row.nativeLog].filter(Boolean))];
 // profile.fixesOn: profile-world.ts prints `fixes on: <names> (verified)` after reading the switches back; '' when it did
 export const fixesOnFail = (fixesOn: string | undefined, out: string) => !fixesOn || out.includes(`fixes on: ${fixesOn} (verified)`) ? ''
   : `self check: profile.fixesOn ${fixesOn} without its 'fixes on: ... (verified)' line, run void`;
@@ -830,6 +839,12 @@ if (values['self-check']) {
   assert.deepEqual([scR.fails, scR.notes, scR.counters.stuckcheck_reset, Object.keys(scR.counters).length], [[], [], { before: 0, after: 1 }, 5]);
   assert.deepEqual(fixActivity(sc, sc, { minutes_total: 0, clock: '09:00' }, { minutes_total: 60 }).notes, []);
   assert.deepEqual(fixActivity(sc, { ...sc, stuckcheckown: false }, night[0], night[1]).counters, {});
+  // docs/163 §10.2: profile-world.ts restored the switches (both read off at the end): the job's fixesOn still records the rows
+  const scOff = { ...sc, stuckcheckown: false };
+  assert.equal(Object.keys(fixActivity(scOff, { ...scOff, stuckcheck_reset: 2 }, night[0], night[1], { fixesOn: 'stuckcheckown,stuckcheckcap' }).counters).length, 5);
+  assert.deepEqual(fixActivity(fx, fx, night[0], night[1], { fixesOff: 'overwatchchain,stuckcheckasync' }).fails, []); // off for the run: no idle void
+  assert.deepEqual(jobFixesCfg({ fixesOn: 'a', fixesOff: 'c', repros: [{ id: 'r1', fixesOn: 'b' }, 'r2'] }), { fixesOn: 'a,b', fixesOff: 'c' });
+  assert.deepEqual(callsiteLogs({ nativeLog: 'm', repros: [{ nativeLog: 'a' }, {}, { nativeLog: 'm' }] }), ['a', 'm']);
   assert.deepEqual(featureIdle(fIni.replace('DeferFootprint=1', 'DeferFootprint=0').replace('Mode=1', 'Mode=0'), {}, { rgEntries: 3, usfDeferred: 0, rcDeferred: 0, rcWould: 0 }), []);
   assert.deepEqual(featureIdle(fIni, null, null), []);
   assert.equal(fixesOnFail(undefined, ''), ''); assert.equal(fixesOnFail('a,b', '12:00:00 fixes on: a,b (verified)\n'), '');
@@ -1721,7 +1736,7 @@ for (const [n, j] of jobs.entries()) {
       row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f;
     }
     if (fx0) {
-      const fx1 = await fixRead(), fa = fixActivity(fx0.p, fx1.p, fx0.t, fx1.t);
+      const fx1 = await fixRead(), fa = fixActivity(fx0.p, fx1.p, fx0.t, fx1.t, jobFixesCfg(j.run.profile));
       row.fixActivity = { simStart: fx0.t?.clock, simMinutes: Number(fx1.t?.minutes_total) - Number(fx0.t?.minutes_total), counters: fa.counters, notes: fa.notes };
       const cs = Object.entries(fa.counters).map(([k, v]) => `${k} ${v.before ?? '?'}->${v.after}`).join(', ');
       if (cs || fa.notes.length) row.verdict.push(`ts3fixes activity: ${[cs, ...fa.notes].filter(Boolean).join('; ')}`);
@@ -1757,7 +1772,8 @@ for (const [n, j] of jobs.entries()) {
   // the start-up part plus this job's own lines (session-reuse.ts logCopy)
   if (launched && existsSync(LOG)) try { writeFileSync(row.nativeLog = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-ts3native.log`), sess && (sess.reuse || row.repros) ? logCopy(readFileSync(LOG), sess.logOff, jobLogOff) : readFileSync(LOG)); } catch (e) { log(`${j.id}: copy ts3native.log: ${e}`); }
   // docs/133 §7: call-site coverage lines of this run into the cumulative DB (a failed merge only costs coverage)
-  if (launched && row.nativeLog && Number(rowIni(j)['ProbeSnap.CallSites'])) try { log(`${j.id}: ${mergeCallsites(row.nativeLog, j.id)}`); } catch (e) { log(`${j.id}: callsites merge: ${e}`); }
+  // every game start of the row: profile.repros reloads keep their starts only in the per-repro slices (docs/133 §8)
+  if (launched && Number(rowIni(j)['ProbeSnap.CallSites'])) for (const f of callsiteLogs(row)) try { log(`${j.id}: ${mergeCallsites(f, j.id)}`); } catch (e) { log(`${j.id}: callsites merge ${f}: ${e}`); }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
   if (j.nativeRequire || j.logRequire) {
     const fails = [...(j.nativeRequire ? checkRequire(j.nativeRequire, row.nativeDelta) : []),
