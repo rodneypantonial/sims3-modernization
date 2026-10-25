@@ -207,3 +207,38 @@ Recorder: `kSn` in `routesnap.cpp:51-89`; `SpNote` (`snap.cpp:576-586`) bumps `g
 - Outside the gate list: IC slots 15-16 (`SetOceanPortalOwner`, `DestroyPortalHandle`) and 34 are neither counted nor nr-refused; any gate that reaches them stays on `A_RUNNING`.
 
 Ledger: docs/51 §341 (I-189-4..I-189-6 new; I-189-1..3 from §7).
+## 9. Phase 1 built: `[RouteGate] HoldKeyed` (ts3native 0.36.58, counters v124, branch `p6/phase1`, NOT run in game)
+
+Built 2026-10-25 on master 0.36.56 with a v123 placeholder (176 int32 at +0x4BBC) until phase 0's branch merges. Ledger docs/51 §342. Sources: `p5b.cpp` (`P5bAllowed`, `P5bLock`, `P5bBegin` / `P5bEnd` / `P5bAbort`, `P5bRetake`, `ApplyP5b`), `routegate.cpp` (`LockReleaseHook`, `RgEnter`), `ts3native.cpp` (`LockAcquireAsync`), `p5c.cpp` (window rules, unchanged), §8.2 (Q1).
+
+**No new job state.** "The worker holds `+0x918`" (A_HOLD) is already published: `g_async.state == A_RUNNING` and no P5c window (`g_p5bWin` 0, published with the Dekker on `g_p5bIn` that `P5bOpen` uses) [verified source]. The window closes for every door-ask retake, the final retake and any tripwire retake, and reopens after an ask, so HOLD toggles as §3.1 asks. A gate wait already goes through `LockAcquireHook` -> pump -> `P5bLock` on every try (`LockAcquireAsync`), so re-keying a site = admitting its wait to the lent lock in `P5bAllowed` (class `P5B_HOLD`). The admitted entry then holds the real `+0x918` for its call (RgEnter's `RG_REL_LOCK` frame): the worker's retake waits for it as for a P5c-admitted writer, and `g_rgOffSimOpen` keeps job starts off as before.
+
+**Switch.** `[RouteGate] HoldKeyed` (default 0), runtime switch `holdkeyed` (`native_set holdkeyed`, `--ab holdkeyed`, counter `hgOn` +0x4E7C). Acts only with `[RouteSnap] FreeLock=1` (`hgReady`). Latched per job: `P5bBegin` copies `hgOn` into `g_hgJob` before the window opens and only for a P5c job (`g_p5cJob`, so only `t_p5cRan` windows: the caveat of §8.2); verify jobs, refused windows, `P5bEnd`, `P5bAbort` and the final retake clear it. A flip between jobs never changes a running job.
+
+**Per site [verified source unless marked].**
+
+| site | gate | verdict | why HOLD suffices / why kept |
+|---|---|---|---|
+| 0 | lot table find-or-insert `0x62EAB0` | re-keyed (hits and misses) | a miss inserts through `LotTable_Insert` (recorded W5, §8.2) under the real `+0x918`; the clone run reads its own P copy (docs/94 §12) |
+| 3 | lazy lot build `0x63CB90` | re-keyed | recorded W4; the clone has its own lot copies and portal references (H20b); a lazy build inside a clone run stops it (D4) |
+| 4 | lot rebuild `0x63D7B0` | re-keyed | recorded W4 + `SL_APPLYLOT` (§8.2 [doc] for the caller); old portals the clone holds stay alive through its own references (H20b exists for rebuilds beside a clone) |
+| 6-9 | Q resets, stamp, node clear | re-keyed | search scratch; the clone's Q, stamp and node table are redirected (docs/94 §12, `p4.cpp`) |
+| 1, 2, 10, 11, 15 | goal-step lot planner, lazy room connectivity, goal step, GetConnectedRooms, FindPlacesOnShoreline | **kept** | Q1 conditional: the lazy room-record fill under `0x63D2F0` is not recorded. Closer: prove the fill cannot change a clone answer (the clone copies room vectors, H20b [inferred]) or add `0x63D36A` / `0x6339F0` as a `kSn` leaf; then add bits 1, 2, 10, 11, 15 to `kHgSites` |
+| 5 | room graph refresh | kept | writers unknown (Q1) |
+| 12 writer families | `0x62F782` (not F-B), `0x62FB74` | kept | F-D / F-E / F-F share these keys and are not told apart without a second-frame check; F-E and F-F `0x823800` are unrecorded (Q1). F-A (C-A key `0x80E5B0`) and F-B / F-C are already admitted |
+| F-G | `0x631F40` | kept | docs/155 data race of the unlocked tail |
+| 13, 14 | coarse rebuilds | kept | unrecorded lock-key map / partition / portal rebuilds; D2 waits for the clone run anyway |
+
+**Safety net.** A recorded write by an admitted entry lands in the window, so `P5cStale` refuses the answer at the retake (it tests after `P5cTake`, §8.2 order check); the game's plan then answers under the retaken hold as a fresh `Route_PlanLocked` (docs/94 §22.11.6 R3). The P5c deadlock brackets (`P5cHandBegin` for job waits under the lent lock, `P5cPlanHere`) cover the admitted holders unchanged. **Tripwire:** an admitted outer acquire sets `t_hgHeld` and `g_hgOpen`; the outermost release (`LockReleaseHook`, count 1) clears them before the lock goes; every worker retake (door ask, final, tripwire) checks `g_hgOpen == 0` with all levels back, else `hgTrip` +1, a FAIL line and `hgReady` 0 for the session (a P5c hand-over turns P5c off first and is not a trip).
+
+**Selftest** (`TestP5cIn` phase 3: jobs 270+ with FreeLock + HoldKeyed in the threaded fake world, real CRITICAL_SECTION for `+0x918`): re-keyed gates (sites 3, 4) and gate-0 misses get the lent lock inside job bodies (32/36 and 9/11 in the build run; 0 in the held, P5b and FreeLock-only phases), kept gates (F-G, site 10) never; 1 in 4 admitted gate entries makes a recorded write, and every such job's answer equals the live world at the IC's tail (the existing skew check: refused, never taken stale); door asks retake and reopen with admitted holders around (tripwire 0); the frame's object is never freed under the frame. Single-thread: the tripwire trips with `g_hgOpen` set and stays quiet after a hand-over. Build run + 2 reruns pass.
+
+**Counters v124** (+0x4E7C, 48 int32): `hgOn`, `hgReady`, `hgAdmit[16]` (per gate site, admitted outer acquires in a window), `hgJobs` (windows with an admitted gate), `hgStaleAfter` (of those, a recorded write inside the window: refused by `P5cStale`), `hgTrip`, `hgSpare[27]`. Kept-site waits held out in windows = phase 0's per-site `p5bHeldOut` in the on arm.
+
+**Measurement note [verified source].** `p5bHeldOut` (and `p5bFgHeldOut`) count pump **tries**, not waits: `LockAcquireAsync` calls `P5bLock(..., kTry)` about once per millisecond while it waits, and each call that sees the window counts once. So the 22-30 per second of §0 / §2 are milliseconds of held-out waiting (at 1 ms timer resolution), not 2-3 distinct waits per job; re-read §2 rank 1 with phase 0's per-wait counters.
+
+**Run (not queued; the integration agent writes the combined P6 queue).** Correctness BP + IP with `VerifyEvery=2`, P6 + EarlyCopy + HoldKeyed on: no crash, `m2VerBad` 0, `p6BorrowVerBad` 0, no P4 FAULT, `hgTrip` 0, no retake watchdog / escalation line. Timing: IP in-load ABBA `--ab holdkeyed`, repro `route-queuefull-hold-loop` (P6 pair on in both arms), `VerifyEvery=0`, `[MovedWaits]`, phase-0 counters: sim job-wait ms/s by waiter class, `p5bHeldOut` per site, hitch counts. Expect less than §3.6 row 3 until gate 10 is re-keyed.
+
+**Risks.** (1) An admitted holder that runs long delays the retake; the retake escalation (4 s) then turns lending off for the session (sites 0/3/4/6-9 reach no sync plan [inferred from docs/87 §3 hop lists]). (2) docs/94 §22.11.6 R1 (an admitted holder waiting for a game lock the clone run holds during a retake) widens to the re-keyed sites [inferred, open]. (3) Q1 rows for sites 0 and 4 lean on [doc] reads (docs/86, the `0x82B810` caller); sites 3 and 6-9 are fresh source reads. (4) Not done: lock-model `hold-*` configs and mutation in `tools/model/p5-lock-model.ts`; G1 v2 with the switch on.
+
+**Effort:** ~2.5 h (reading, code, selftest, docs). Left: two correctness jobs and one ABBA in the combined queue.

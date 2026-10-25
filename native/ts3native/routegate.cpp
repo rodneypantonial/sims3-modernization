@@ -67,6 +67,10 @@ static void P1bNote(int site, DWORD key, const DWORD* slot, LONG us);  // lotfd.
 static bool SlGate(int site, DWORD* slot);                             // slotro.cpp
 // t_p5bSite (p5b.cpp, 0.34.2: site + 1 of the gate waiting for +0x918 here, 0 none) is declared in ts3native.cpp (LockAcquireAsync reads it)
 static __declspec(thread) DWORD* t_p5bSlot;    //   and its return slot (P5bGate: read-only gate leaves may take a lent lock)
+// docs/189 phase 1 (p5b.cpp HoldKeyed): this thread holds +0x918 through an admitted re-keyed gate wait (set at the outer
+// acquire); g_hgOpen = such holds open now. Cleared at the outermost release, before the lock goes, so a retake never sees one
+static __declspec(thread) bool t_hgHeld;
+static volatile LONG g_hgOpen;
 
 // rel: what the leave undoes (S3b): RG_REL_LOCK releases `lock`, RG_REL_QT leaves g_qtCs, RG_REL_BUSY drops rtBusy,
 // RG_REL_OFFSIM drops g_rgOffSimOpen
@@ -156,8 +160,10 @@ static LONG __fastcall LockReleaseHook(void* lock, void* edx) {
     // Route_PlanLocked): every level back first, so the release is its own
     if (t_tuOpen && lock == g_async.lock) LendBackstop();
     if (t_borrow && lock == g_async.lock) { t_borrow--; return 1; }  // a borrowed acquire (LockAcquireHook)
-    if (lock == g_rgLock && *(const LONG*)((const u8*)lock + 0x20) == 1)
+    if (lock == g_rgLock && *(const LONG*)((const u8*)lock + 0x20) == 1) {
+        if (t_hgHeld) t_hgHeld = false, InterlockedDecrement(&g_hgOpen);
         InterlockedCompareExchange(&ts3native_counters.rgOwnerTid, 0, (LONG)GetCurrentThreadId());
+    }
     return g_rgRelOrig(lock, edx);
 }
 

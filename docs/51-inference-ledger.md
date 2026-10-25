@@ -4598,3 +4598,12 @@ Same columns as §3. Sources: `p6wait.cpp`, `ts3native.cpp` (`ServeAsync`, `Lock
 | I-189-4 | 189 §8.2 | The lazy room-record fill in `0x63D2F0` (`0x63D36A`, `RoomToRoomAStar 0x6339F0`) cannot change a route answer when its inputs are unchanged (a cache fill) | read the fill's inputs and outputs, or add it as a `kSn` leaf and count it | - | the fill reads only recorded state and writes only the cache | - | open (inferred) |
 | I-189-5 | 189 §8.2 | `P5cStale` sees every recorded write of the lent window: the retake precedes the test and `SpNote` counts at leaf entry | read `p5.cpp:383-402`, `p5c.cpp:50-62`, `snap.cpp:576-586` | - | - | - | verified source (caveat: `!t_p5cRan` skips the test) |
 | I-189-6 | 189 §8.2 | IC slots 15, 16 (`SetOceanPortalOwner`, `DestroyPortalHandle`) and 34 (lot entrance) change routing inputs without a `g_spWrites` count or an nr refusal | read `snap.cpp:618-624`, `routesnap.cpp:130`; selftest a slot-34 write in a window | - | answer not refused | - | verified source (static); live untested |
+## 342. Additions 2026-10-25 (docs/189 §9, phase 1 HoldKeyed built)
+
+Same columns as §3. Sources: `p5b.cpp` (`P5bAllowed`, `P5bLock`, `P5bBegin`, `P5bRetake`), `routegate.cpp` (`LockReleaseHook`, `RgEnter`), `ts3native.cpp` (`LockAcquireAsync`), docs/189 §8.2 (Q1).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-7 | 189 §9 | "The worker holds `+0x918`" needs no new job state: it is A_RUNNING with `g_p5bWin` 0, and every retake / reopen already publishes it | read of P5bOpen / P5bRetake / P5bAsk | - | - | - | verified source |
+| I-189-8 | 189 §9 | Gate sites 0, 3, 4, 6-9 admitted in a P5c window cannot make a taken answer stale unnoticed: their routing-input writes are recorded (W4 / W5 / SL_APPLYLOT) or scratch the clone does not read | Q1 table + `TestP5cIn` phase 3 skew check; G1 v2 with HoldKeyed on | `route-queuefull-hold-loop` | G1 v2 tier 3 = 0, `hgTrip` 0, no crash | refuted by a tier-3 compare or a crash in an admitted gate | inferred (offline pass) |
+| I-189-9 | 189 §9 | `p5bHeldOut` counts pump tries (~1 per ms held out), not distinct waits | read of `LockAcquireAsync` / `P5bLock` | - | phase 0 per-wait counters well below `p5bHeldOut` | - | verified source |

@@ -1927,8 +1927,18 @@ struct Ts3nCounters {
     LONG p6wLost;                     // +0x4E70, waits dropped: outcome ring overrun or pending ring full
     LONG p6wServeN;                   // +0x4E74, host calls the sim served inside a +0x918 pump wait
     LONG p6wServeUs;                  // +0x4E78, their time (inside the waits above); end of native-v123 (176 int32)
+    // v124 (0.36.58, docs/189 phase 1, p5b.cpp): [RouteGate] HoldKeyed. Inside a P5c window (the worker has the job's +0x918
+    // lent out) the sim's gate waits of the re-keyed sites (kHgSites: 0, 3, 4, 6-9) take the lent lock, so they wait for the
+    // worker's hold (A_RUNNING and no window), not for the whole job. Latched per job at the lend (g_hgJob)
+    volatile LONG hgOn;               // +0x4E7C, switch (--ab holdkeyed): 1 = re-keyed gate waits admitted in P5c windows
+    volatile LONG hgReady;            // +0x4E80, 1 = P5c installed (the switch can act); 0 again after a tripwire
+    LONG hgAdmit[16];                 // +0x4E84, per gate site: admitted outermost acquires inside a window
+    LONG hgJobs;                      // +0x4EC4, P5c windows (jobs) with at least one admitted gate entry
+    LONG hgStaleAfter;                // +0x4EC8, of those, a recorded routing write landed inside the window (refused by P5cStale)
+    LONG hgTrip;                      // +0x4ECC, retakes that found an admitted gate frame still open (switch off for the session)
+    LONG hgSpare[27];                 // +0x4ED0, reserved with native-v124 (48 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {123,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {124,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
