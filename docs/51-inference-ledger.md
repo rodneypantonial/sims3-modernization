@@ -4585,3 +4585,89 @@ Same columns as §3. Sources: `p5.cpp` (`P5EarlyCopy`, `P5EarlyRecheck`, `P5Earl
 | I-94-544 | 94 §24.14.3 | A worker-made cut races the sim's `PcBorrow`, which writes `g_pcCutW` / `g_pcCutQpc` / `g_pcBorrowed` without `+0x918` while a job is busy | read of `PcCutFn` / `PcBorrow` callers | - | - | - | verified (source) |
 | I-94-545 | 94 §24.14.3 | A rebase cut cannot fit the live-plan budget on BP: cut ~9.1 ms (+ drain, + a non-own-only copy) vs g 4.24 ms | `PcCutFn` split (§22.30.4 3a) | - | cut after few lot writes stays >= g | split shows a cut < ~2 ms after lot-only writes | inferred |
 | I-94-546 | 94 §24.14.4 | P6EarlyCopy shortens each early-copied job's `A_RUNNING` span by its copy and acquire waits (~5-9 ms BP, ~4-5 ms IP per taken job) and leaves the take rate unchanged | `p6fix-verify.json` job 3 (ABBA, `wait-ab.ts` keys 0x760BFF / 0x62EF7A / 0x631F40, `p6jStartUs`) | `route-queuefull-p6-loop` | on arms lower A_RUNNING-keyed waits, `p6Taken_0 / p6Plans_0` as off-run P6 | on arms not lower | inferred |
+
+## 341. Additions 2026-10-25 (docs/189 phase 0 `[P6Waits]` built, Q1 gate writers vs the recorder)
+
+Same columns as §3. Sources: `p6wait.cpp`, `ts3native.cpp` (`ServeAsync`, `LockAcquireAsync`, `RunPlan`, `WaitJobDone`), `rtsites.cpp` (`RtWaitJob`), `p5.cpp` (`P5Plan`), `p5c.cpp` (`P5cStale`), `routesnap.cpp` (`kSn`), `snap.cpp` (`SpNote`), `routegate.cpp` (`kRgSites`, `RgEnter`); docs/84, 86, 87, 155, 189 §8.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-1 | 189 §2, §8.1 | The `A_RUNNING` waiters (gate, RtWaitJob) are why P6's hold reduction does not reach the sim | `ip-p6fix-ab`: gate + rtwait share of the arm-1 wait behind taken jobs (`p6wUs`, out 1-2) | `route-queuefull-p6-loop` | >= 30% of that wait is gate + rtwait | §5 go rule | open (phase 0 run) |
+| I-189-2 | 189 §3.3 | Staleness is global, so the take rate stays low without per-lot scope | `p6wJobN` arm 1: out 3 vs out 1-2 | same | stale > 50% of armed jobs | - | open (phase 0 run) |
+| I-189-3 | 189 §3.1, §8.2 | The stale rule is a sufficient safety net for admitting gate writers in a taken job's lent window | static Q1 (§8.2) | - | every gate writer recorded or nr-refused | - | **partly refuted [verified source + doc]**: holds for gate-0 misses, 3, 4, 6-9, 12, F-A..F-D; not for 5, 13, 14, F-E, F-F `0x823800`, F-G; 1, 2, 10, 11, 15 hinge on I-189-4 |
+| I-189-4 | 189 §8.2 | The lazy room-record fill in `0x63D2F0` (`0x63D36A`, `RoomToRoomAStar 0x6339F0`) cannot change a route answer when its inputs are unchanged (a cache fill) | read the fill's inputs and outputs, or add it as a `kSn` leaf and count it | - | the fill reads only recorded state and writes only the cache | - | open (inferred) |
+| I-189-5 | 189 §8.2 | `P5cStale` sees every recorded write of the lent window: the retake precedes the test and `SpNote` counts at leaf entry | read `p5.cpp:383-402`, `p5c.cpp:50-62`, `snap.cpp:576-586` | - | - | - | verified source (caveat: `!t_p5cRan` skips the test) |
+| I-189-6 | 189 §8.2 | IC slots 15, 16 (`SetOceanPortalOwner`, `DestroyPortalHandle`) and 34 (lot entrance) change routing inputs without a `g_spWrites` count or an nr refusal | read `snap.cpp:618-624`, `routesnap.cpp:130`; selftest a slot-34 write in a window | - | answer not refused | - | verified source (static); live untested |
+## 342. Additions 2026-10-25 (docs/189 §9, phase 1 HoldKeyed built)
+
+Same columns as §3. Sources: `p5b.cpp` (`P5bAllowed`, `P5bLock`, `P5bBegin`, `P5bRetake`), `routegate.cpp` (`LockReleaseHook`, `RgEnter`), `ts3native.cpp` (`LockAcquireAsync`), docs/189 §8.2 (Q1).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-7 | 189 §9 | "The worker holds `+0x918`" needs no new job state: it is A_RUNNING with `g_p5bWin` 0, and every retake / reopen already publishes it | read of P5bOpen / P5bRetake / P5bAsk | - | - | - | verified source |
+| I-189-8 | 189 §9 | Gate sites 0, 3, 4, 6-9 admitted in a P5c window cannot make a taken answer stale unnoticed: their routing-input writes are recorded (W4 / W5 / SL_APPLYLOT) or scratch the clone does not read | Q1 table + `TestP5cIn` phase 3 skew check; G1 v2 with HoldKeyed on | `route-queuefull-hold-loop` | G1 v2 tier 3 = 0, `hgTrip` 0, no crash | refuted by a tier-3 compare or a crash in an admitted gate | inferred (offline pass) |
+| I-189-9 | 189 §9 | `p5bHeldOut` counts pump tries (~1 per ms held out), not distinct waits | read of `LockAcquireAsync` / `P5bLock` | - | phase 0 per-wait counters well below `p5bHeldOut` | - | verified source |
+
+## 347. Additions 2026-10-25 (docs/189 §10, room-record fill under `0x63D2F0` vs the stale rule)
+
+Same columns as §3. Sources: Ghidra headless decompile of `0x63D2F0` / `0x6339F0` (depth 1), `replay.cpp` (`RpLotShell`, `RpRoomListsCopy`, `RpFailW`), `p4clone.cpp` (header, `PcPrepare`), docs/18 §3, docs/94 §22.11.2.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-60 | 189 §10.2 | The lazy room-record fill in `0x63D2F0` (closes I-189-4 of `p6/phase0`) writes only the live room record, the live `P+0xBC` A* object, the live node table under `Q+0x28` (scratch, refcounts net 0) and, via `0x62EAB0`, the lot table (recorded W5). A clone run reads none of the first three, so an admitted fill cannot change a taken answer unseen | read of the fill + clone copy code; G1 v2 with `HoldKeyed=2` (sites 1, 2, 10, 11, 15 admitted) | `route-queuefull-hold-loop` | G1 v2 tier 3 = 0, `hgTrip` 0, `m2VerBad` 0 with `hgAdmit[10]` > 0 | a tier-3 mismatch in a window with an admitted site-1/2/10/11/15 entry refutes it | verified source (writes, clone copies); "fill = function of recorded inputs" inferred |
+| I-189-61 | 189 §10.2 | Our code reads live room records only at the cut on the sim under `+0x918` (`PcPrepare`, `RpLotShell`), and a lot whose room copy fails is never used by a clone run (`RpFailW`), so no clone run holds a pointer into a live room vector that an admitted fill could EA-free | read of `replay.cpp` / `p4clone.cpp` | - | - | a clone run fault in `0x61EE20`-freed memory refutes it | verified source |
+## 343. Additions 2026-10-25 (docs/189 phase 2, docs/94 §24.16, `[RouteSnap] StaleLot` built, not run)
+
+Same columns as §3. Sources: `snap.cpp` (`SpNote`, `SpWrite`, `SlClassify`), `stalelot.cpp`, `p5.cpp` (`P5Plan`, `P5EarlyCopy`), `p5c.cpp`; raw call / branch scans of the Steam 1.67 `.text`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-4 | 189 §8.2 | `LotTable_Find 0x627E00` has 4 direct callers (Contains x2, LotGraph_Reset, GetOrInsert) and no branch into its first 5 bytes | raw rel32 / rel8 / jcc scan of `.text` | - | - | - | verified (scan) |
+| I-189-5 | 189 §8.2 | The clone run's lot reads are the `LotTable_Find` keys plus the active lot (no lot reached by pointer only changes the answer) | shadow + `VerifyEvery=1`: per-lot-only verify jobs (`stlVer`) | `route-queuefull-replan-loop` BP + IP | `stlVer_1` = 0 over >= 1,000 per-lot-only jobs | any `stlVer_1` > 0 | inferred (open; acting guarded by the tripwire) |
+| I-189-6 | 189 §8.1 | W1 / W2 / W3 / W4 / LOTREMOVEFP change only the lot named by their Q or argument (everything they change outside it is also a world-level leaf) | static read of the leaves (docs/83 §6) + the shadow above | same | same | same | inferred |
+| I-189-7 | 189 §8.4 | Per-lot staleness raises the take rate to >= 70% IP | `stlMat` per-lot-only share in the shadow run | same | `stlMat_1 / (stlMat_1 + stlMat_2)` large | world-level writes (`stlWorld`, mostly FP / W6) dominate | inferred (expected low until footprint writes get lots) |
+## 345. Additions 2026-10-25 (docs/189 §8, P6 phase 2c: all own kinds built, offline)
+
+Same columns as §3. Sources: `p5.cpp` (`P5OnStart`, `P5Plan`, `P5Snapshot`, `ApplyP5`), `p4.cpp` (`P4OnStart`, `P4LiveBegin`), `a10.cpp` (`InstallA10`, `IcCollect`), `ts3native.cpp` (`AsyncStart`, `JobQueue`), docs/87 §5 as built (I-87-10, I-87-11); no game run.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-4 | 189 §8.1 | Own-task A10 Replan (kind 1) and PlanFromPoint (kind 2) jobs reach the same `Route_PlanLocked` below `Route_PlanCommon` as kinds 0 and 3; their start points are built live under the job's hold (Replan as Route.Plan, PlanFromPoint as ReplanFromPosition), so `P5Plan`'s capture, clone run, stale test, door proxy and answer move apply unchanged | read of `P5Plan` (no kind branch besides counters), docs/87 §5 IC map; Mode=1 shadow with `[RouteSnap] Kinds` bits 2 / 4 and `[RouteAsync] Kinds=3` | `replan-buildbuy-p6kinds-loop` | shadow M2 / M3 0 per IC; with `TakeKindsAll=1 VerifyEvery=1` `m2VerBad` 0 and `pkVerify_1` / `pkVerify_2` > 0 | an M2 / M3 on a Replan or PlanFromPoint record | verified (source); live pending (no shadow compare of these kinds has ever run) |
+| I-189-5 | 189 §8.1 | PlanFromPoint's lot-local pre-checks before the planner (`World_LotLookup`, `0xADD7A0`, `0xB015B0`, `0xB01060`, `0x829470`) are reads only and inside a Route.Plan job's closure, so they add no writer and no input the clone lacks | docs/87 I-87-10 closure; read of the four callees | same | no `nr` bit or tripwire specific to kind 2 | kind 2 refusals (`pkFb_2 / pkPlans_2`) far above kind 3's on the same run | inferred (closure verified static, read-only-ness not re-read here) |
+| I-189-6 | 189 §8.2 | Today a foreign-task (`af`, docs/176) ReplanFromPosition job is armed and can be taken (P5OnStart skips only `fb`); phase 2c leaves this as is and never arms `af` Replan / PlanFromPoint | read of `P5OnStart` before and after | - | `pkAfSkip_*` counts only kinds 1-2 | - | verified (source) |
+| I-189-7 | 189 §8.3 | With the release config (`[RouteAsync] Kinds=0`) `TakeKindsAll` changes nothing: no kind 1-2 job starts | read of `AsyncStart` (`arReady` refusal) | - | `pkArmed_1` / `pkArmed_2` 0, `arStarted_*` 0 | a kind 1-2 START with A10 off | verified (source) |
+## 344. Additions 2026-10-25 (docs/189 phase 3: AskLent and DoorMemoX built, docs/94 §24.17)
+
+Same columns as §3. Sources: `p4.cpp` (`P4DoorEnter`), `p5b.cpp` (`P5bAsk`, `P5bAllowed`, `P5bAbort`), `p5c.cpp` (`P5cStale`, `P5cPlanHere`), `ts3native.cpp` (`LockAcquireFull` borrow rule, `RunPlan`, `Proxy`, `ServeInvoke`, `JyBusy`), `hostcalls.cpp`, `pools.cpp`, `snap.cpp` (`SpNote`), `routesnap.cpp` (`SnIcEnter`, `SN_WEV`); lock model `tools/model/p5-lock-model.ts`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-4 | 189 §8.1 | Between `P5bAsk(true)` and `P5bAsk(false)` the worker reads nothing protected by `+0x918`: pools are per thread, P4 arm state is worker-only, `0x791C00` reads its by-value args and the event 59 delegate slot, the answer comes back in eax | read of the listed functions | - | - | - | verified (source) |
+| I-189-5 | 189 §8.1 | With the lock lent, the callback's borrow rule would let it write with no owner; a real admitted acquire plus nested plans on the sim keeps the ownership model and cannot deadlock against the waiting worker | lock model `ask-unheld`, `ask-unheld-share-rp`, `mut-ask-unheld-noadmit`; selftest `TestAskLent` | - | clean / clean / deadlock | any other outcome | verified (model + selftest) |
+| I-189-6 | 189 §8.1 | Plans inside the event 59 callback are NoYield sync plans (`CanYield` false in a native -> managed call), so they reach `RunPlan` and never the outer job | read of `JyBusy`, START refusal reasons | - | - | - | verified (source) |
+| I-189-7 | 189 §8.1 | A routing write by the callback or an admitted sim writer during a lent ask is counted in `g_spWrites`, so `P5cStale` refuses the answer | `auStaleAfter` > 0 with `auAsks` > 0 in the phase 3 correctness job; G1 v2 tier 3 = 0 | `route-queuefull-p6-loop` | stale refusals rise by at most the ask share, tier 3 = 0 | a tier 3 drift with a lent ask in the job | inferred (source read verified; live open) |
+| I-189-8 | 189 §8.2 | An "unlocked" door answer stays the same across jobs within 250 ms while the door generation (portal ICs, world events 5/7/9/0x0A/0x0D-0x10) and the event 59 delegate do not change | `DoorMemoX=2` shadow: `dmxMismatch` | BP + IP correctness jobs | `dmxMismatch` 0 over >= 1,000 `dmxShadow` | any mismatch: keep DoorMemoX off, log names the key | inferred |
+| I-189-9 | 189 §8.2 | Skipping a repeat "locked" ask across jobs would lose that plan's `LockedDoorsDuringPlan` entry (docs/159 §4.1), so only answer 2 is memoised | read of the handler (docs/92 §5 row 4) | - | - | - | inferred (docs/159 §4.1 verified within one plan) |
+## 346. Additions 2026-10-25 (docs/189 §4.1, P6 phase 4: foreign jobs armed, JobYield in the same arm)
+
+Same columns as §3. Sources: `p5.cpp` (`P5OnStart`, `P6fbCloneBudget`, `P5Plan`), `ts3native.cpp` (`ServeAsync`, `CallPlanBudget0`, `BudgetStep`, `CostGate`, `AsyncStart`, `JobQueue`), `plandeadline.cpp` (`PdSkip`, the cell A* / water entry stubs), `p4.cpp` (`P4Guarded`, `P4OnStart`); no game run.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-40 | 189 §4.1 | `j->fb` was the only reason a FallbackAsync foreign Route.Plan START was never armed: A10 foreign kind-3 STARTs (`j->af`) from the same foreign tasks are armed today, and no P5 / P5b / P5c / P6EarlyCopy path reads the job's task (the owner thread is the sim for own and foreign STARTs alike) | grep of `g_jobOwn`, `g_jobFb`, `->af`, `->fb` in p4*.cpp, p5*.cpp, hostcalls.cpp | - | - | - | verified (source) |
+| I-189-41 | 189 §4.1 | With `TakeForeign` the foreign job keeps its FbJobCapMs deadline end to end: the cell A* / water exits answer the worker inside the clone run (`PdSkip` tests the thread and `t_fbDeadline`, not `t_snapRun`), the clone's world A* gets the same deadline through `t_budget` (the cost stubs are code the clone executes), and a refused answer plans under `CallPlanBudget`'s deadline as an unarmed foreign job | source read + `TestP6Foreign` (deadline reaches the clone run, a passed deadline walls the first cost call and counts the job capped) | `sv-crowd-foreign-p6-loop` | every on-arm `route async: long job ... foreign` line capped near 300 ms; `p6fbCloneCapped` <= `fbjcCapped` | an on-arm foreign job well past 300 ms + one cell A* frame | verified (source + selftest), live open |
+| I-189-42 | 189 §4.1 | The world A* deadline exit inside a clone run writes nothing outside the clone run's own search state: `BudgetStep` writes only TLS (`t_budget`, `t_jobCapAt`) and counters, and the walled A* leaves through its own "open list empty" exit as in a capped game plan | read of `BudgetStep` / `CostGate` | - | - | - | verified (source) |
+| I-189-43 | 189 §4.1 | Taking foreign jobs' clone answers lowers the SV sim waits behind foreign jobs (their `+0x918` hold shrinks to the P6 held parts) and, with JobYield in the same arm, the >= 1 s counts on SV | `p6-phase4.json` job 2 (`hitch-ab.ts --scenario`, `wait-ab.ts`) | `sv-crowd-foreign-p6-loop` | on arms: fewer >= 1 s iterations, `fbjcSimWaitMaxUs` lower | on arms not lower (gate waits on `A_RUNNING` see the span: phase 1 first) | inferred |
+
+## 348. Additions 2026-10-25 (docs/189 §9, `[RouteSnap] StaleLotFp` built on `p6/fplots`, not run)
+
+Same columns as §3. Sources: `snap.cpp` (`StlClassify`, `FplGridNoop`, `FplGridRead`, `SLW_COV`), `stalelot.cpp`, `replay.cpp` (recorded leaves), docs/84 §2, docs/89 §15, docs/107 §10, docs/156.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-8 | 189 §9.1 | W6 entries change no routing input of their own (fills of invalid levels from the footprint's own data; W6d only inside W1/W2/grid add; W6f only before the first insert; W6e no caller) | shadow + `VerifyEvery=1`: fp-only verify jobs (`fplVer`) | `route-queuefull-stalelotfp-loop` BP + IP | `fplVer_1` = 0 over >= 1,000 fp-only jobs | any `fplVer_1` > 0 | inferred (static: docs/156 row 10 + §1 [verified source]) |
+| I-189-9 | 189 §9.1 | `0x8321F0`, `0x831BA0`, `0x82A0C0` reach routing inputs only through nested leaves (`0x635700` -> W2 / grid remove, `0x6376D0` -> W1 / grid add, parked list -> `LockedLotUpdate` -> `0x6376D0`); their own writes (new footprints, `C+0x38`, world `+0x994`, lock-key list) are not read by a search | same | same | same | same | inferred (static: docs/84 §2, docs/89 §15.2-15.3, I-89-1; replay records none of the three) |
+| I-189-10 | 189 §9.1 | `0x62D9F0(lotId, key)` erases only grid records whose key is `key` or `~key`: a remove whose canonical key no live record holds writes nothing | `fplGridTrip` (a no-op-judged remove reaching `0x670510`) + `fplVer` | same | `fplGridTrip` = 0 | > 0 | verified (docs/107 §10.2 decompile) for the erase rule; the walk is P3's live `SpGridLive` |
+| I-189-11 | 189 §9.1 | `0x670510` runs once per record a grid remove finds (so the tripwire sees a wrong no-op whenever records exist) | count `0x670510` inside `0x62D9F0` vs records found | - | equal | fewer | inferred (P1 rates: 9.8 / 14 per s vs 337 / 407 removes) |
+| I-189-12 | 189 §9.5 | ~96-98% of grid removes find no record; with covered entries 1,000-1,300 of 1,600-1,900 writer rows per s leave the world-level class | `fplGrid_0 / (fplGrid_0 + fplGrid_1)`, `fplCov`, `stlWrites` in the shadow run | same | >= 90% no-op | < 50% | inferred (P1 rates, docs/94 §11.1) |
+| I-189-13 | 189 §9.5 | After StaleLotFp the leading world kind is lot 0 (open-ground remove-alls / Q changes), not FP / W6 / grid | `stlWorld` with `fplMode` 1 | same | `stlWorld_10` leads | `stlWorld_4` or `_5` leads | inferred (open) |

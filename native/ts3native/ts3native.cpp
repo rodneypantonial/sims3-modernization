@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.62"
+#define TS3NATIVE_VERSION "0.36.63"
 
 typedef unsigned char u8;
 
@@ -206,7 +206,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 4635 int32 (v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5215 int32 (v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -1912,8 +1912,112 @@ struct Ts3nCounters {
     LONG p6eUs;                       // +0x4BA4, early acquire time (consumer wait + copy), not under +0x918
     LONG p6eCopyUs;                   // +0x4BA8, of it, the copy
     LONG p6eSpare[4];                 // +0x4BAC, reserved with native-v122 (16 int32)
+    // v123 (0.36.57, docs/189 phase 0, p6wait.cpp): [P6Waits] the sim thread's job waits split by the job's outcome and the
+    // waiter class, per arm (log only, default on). Arm = the P6 switch (p6Plan, --ab routesnapplan) at the job's start (a
+    // wait with no running job: at the wait's start). Outcome P6O_*: 0 plain live (not armed), 1 P6 taken, 2 taken on a
+    // borrowed cut, 3 stale-refused, 4 other refusal or verify (armed: nr, cold, capture, epoch, no plan), 5 no running job
+    // (waits only). Class P6W_*: 0 +0x918 pump, 1 A_RUNNING gate (RgEnter), 2 RtWaitJob (destroy / drains / saves), 3 result
+    // (RunPlan, collect), 4 +0x918 pump that served the job's host calls. Index [arm * 30 + out * 5 + cls]
+    LONG p6wReady;                    // +0x4BBC, 1 = [P6Waits] Enabled (default 1)
+    LONG p6wN[60];                    // +0x4BC0, waits
+    LONG p6wUs[60];                   // +0x4CB0, their time (us)
+    LONG p6wJobN[10];                 // +0x4DA0, jobs [arm * 5 + outcome] (worker, at the job's end)
+    LONG p6wSpanUs[10];               // +0x4DC8, their A_RUNNING span (us, IC call to release)
+    LONG p6wGateUs[32];               // +0x4DF0, gate waits [arm * 16 + RgEnter site] (kRgSites index), time (us)
+    LONG p6wLost;                     // +0x4E70, waits dropped: outcome ring overrun or pending ring full
+    LONG p6wServeN;                   // +0x4E74, host calls the sim served inside a +0x918 pump wait
+    LONG p6wServeUs;                  // +0x4E78, their time (inside the waits above); end of native-v123 (176 int32)
+    // v124 (0.36.58, docs/189 phase 1, p5b.cpp): [RouteGate] HoldKeyed. Inside a P5c window (the worker has the job's +0x918
+    // lent out) the sim's gate waits of the re-keyed sites (kHgSites: 0, 3, 4, 6-9) take the lent lock, so they wait for the
+    // worker's hold (A_RUNNING and no window), not for the whole job. Latched per job at the lend (g_hgJob)
+    volatile LONG hgOn;               // +0x4E7C, switch (--ab holdkeyed): 1 = re-keyed gate waits admitted in P5c windows; 2 (0.36.63, docs/189 §10) = and sites 1, 2, 10, 11, 15
+    volatile LONG hgReady;            // +0x4E80, 1 = P5c installed (the switch can act); 0 again after a tripwire
+    LONG hgAdmit[16];                 // +0x4E84, per gate site: admitted outermost acquires inside a window
+    LONG hgJobs;                      // +0x4EC4, P5c windows (jobs) with at least one admitted gate entry
+    LONG hgStaleAfter;                // +0x4EC8, of those, a recorded routing write landed inside the window (refused by P5cStale)
+    LONG hgTrip;                      // +0x4ECC, retakes that found an admitted gate frame still open (switch off for the session)
+    LONG hgLongHold;                  // +0x4ED0, retakes that waited RetakeEscalateMs on an admitted gate frame (HoldKeyed off for the session, lending kept; 0.36.63)
+    LONG hgSpare[26];                 // +0x4ED4, reserved with native-v124 (48 int32)
+    // v125 (0.36.59, docs/189 phase 2, stalelot.cpp): [RouteSnap] StaleLot, per-lot staleness in place of "any recorded write
+    // since the cut". Arms: [0] shadow (both verdicts, the global one acts), [1] acting (a job stale only by lot-keyed writes
+    // to lots its clone run did not read is taken)
+    volatile LONG stlMode;             // +0x4F3C, switch (--ab routesnapstalelot): 0 off, 1 acting, 2 shadow (ini StaleLot != 0 installs)
+    LONG stlReady;                     // +0x4F40, bit 0 write ring, bit 1 LotTable_Find read-set detour
+    LONG stlJobs;                      // +0x4F44, jobs with both verdicts (a clone run happened)
+    LONG stlMat[2][4];                 // +0x4F48, [arm][0 both clean, 1 global stale + lot clean (per-lot-only), 2 both stale,
+                                      //   3 global clean + lot stale (must stay 0)]
+    LONG stlWhy[6];                    // +0x4F68, lot-stale reason (first found): 0 a read lot written, 1 world-level write,
+                                      //   2 unknown seq (an increment outside the ring, or in flight), 3 window over the ring,
+                                      //   4 read set over its cap, 5 no read set (detour missing)
+    LONG stlWorld[12];                 // +0x4F80, of why 1: the first world-level kind (SLW_* 1..11; [0] unused)
+    LONG stlWrites[2];                 // +0x4FB0, ring writes: 0 lot-keyed, 1 world-level
+    LONG stlReadHist[8];               // +0x4FB8, read lots per clone run: 0, 1, 2, 3-4, 5-8, 9-16, 17-32, over
+    LONG stlVer[3];                    // +0x4FD8, per-lot-only verify jobs (clean run, nr 0): 0 answer equal, 1 differs (a
+                                      //   wrong take: acting off for the session), 2 not comparable
+    LONG stlNoRun;                     // +0x4FE4, armed plans with no clone run (refused before it): no shadow verdict
+    LONG stlFinds;                     // +0x4FE8, LotTable_Find calls recorded in clone runs
+    LONG stlFaults;                    // +0x4FEC, read-set or ring reads that faulted (job stale)
+    LONG stlActTaken;                  // +0x4FF0, answers acting took that the global rule refused
+    LONG stlActOff;                    // +0x4FF4, acting off for the session: 1 a per-lot-only verify mismatch
+    LONG stlSpare[1];                  // +0x4FF8, reserved with native-v125 (48 int32)
+    // v126 (0.36.60, docs/189 phase 3, p5b.cpp / hostcalls.cpp): [RouteSnap] AskLent and DoorMemoX
+    volatile LONG auMode;             // +0x4FFC, switch (--ab asklent): 1 = a P5c clone job's door ask keeps +0x918 lent (no retake)
+    LONG auAsks;                      // +0x5000, door asks posted with the lock lent
+    LONG auAcq;                       // +0x5004, +0x918 acquires inside such an ask's callback that took the lent lock (no borrow)
+    LONG auPlanHere;                  // +0x5008, plans nested in such a callback run on the sim (not sent back to the worker)
+    LONG auStaleAfter;                // +0x500C, jobs with a lent ask whose answer P5cStale refused
+    LONG auSkip;                      // +0x5010, asks with auMode 1 retaken as before (no P5c window: P5b alone, refused open)
+    volatile LONG dmxMode;            // +0x5014, switch (--ab doormemox): 0 off, 1 cross-job memo answers, 2 shadow (ask, compare)
+    LONG dmxHit;                      // +0x5018, asks answered from another job's answer (mode 1)
+    LONG dmxMiss;                     // +0x501C, asks with no valid row (asked, row stored)
+    LONG dmxInval;                    // +0x5020, rows found but dropped: door generation changed or older than DoorMemoXMs
+    LONG dmxShadow;                   // +0x5024, mode 2: valid rows asked anyway and compared
+    LONG dmxMismatch;                 // +0x5028, of those, a different answer (must stay 0)
+    LONG dmxClear;                    // +0x502C, table clears (mode flips)
+    LONG auSpare[3];                  // +0x5030, reserved with native-v126 (16 int32)
+    // v127 (docs/189 phase 2c, p5.cpp): [RouteSnap] TakeKindsAll. P5 also arms and takes the own-task A10 Replan (kind 1) and
+    // PlanFromPoint (kind 2) jobs; arrays by job kind 0 Route.Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPosition
+    volatile LONG p6All;              // +0x503C, switch (--ab routesnapkinds): 1 = own kinds 1-2 armed too (decided at each START)
+    LONG pkArmed[4];                  // +0x5040, Mode=2 jobs armed (take or verify)
+    LONG pkPlans[4];                  // +0x5050, armed jobs that reached Route_PlanLocked (P5Plan)
+    LONG pkTaken[4];                  // +0x5060, answers taken from the clone run
+    LONG pkStale[4];                  // +0x5070, refused for a recorded routing write since the cut (P5c, early or at the retake)
+    LONG pkVerify[4];                 // +0x5080, verify jobs (clone run compared, the game's answer kept)
+    LONG pkFb[4];                     // +0x5090, other refusals (the game's plan ran: capture, cold, epoch, mat, nr, storm, ...)
+    LONG pkPlanUs[4];                 // +0x50A0, P5Plan time (acquire + clone run + the game's plan where it ran)
+    LONG pkGameUs[4];                 // +0x50B0, of it, the game's plan
+    LONG pkUntaken[4];                // +0x50C0, own STARTs of a kind in Kinds that the take mask left unarmed (what the switch adds)
+    LONG pkAfSkip[2];                 // +0x50D0, foreign-task (af) Replan / PlanFromPoint STARTs never armed (phase 4's)
+    LONG pkSpare[1];                  // +0x50D8, reserved with native-v127 (40 int32)
+    // v123-v127 (0x4BBC-0x50DB) are reserved by the other docs/189 phase branches (p6p0 v123, p6p1 v124, p6p2 v125, p6p3 v126,
+    // p6pk v127). Integration: replace this pad with their fields (the offsets below stay)
+    // v128 (docs/189 §4 phase 4, p5.cpp): [RouteSnap] TakeForeign. FallbackAsync foreign Route.Plan STARTs (j->fb) are armed as
+    // take jobs (never verify) and keep their FbJobCapMs deadline in the clone run (world A* cost stubs; cell A* / water exits)
+    volatile LONG p6fbOn;             // +0x50DC, switch (--ab routesnapforeign): 1 = arm foreign STARTs, read at each START
+    LONG p6fbArmed;                   // +0x50E0, foreign STARTs armed (also counted in p6Armed[0])
+    LONG p6fbTaken;                   // +0x50E4, of their plans, the clone answer taken (also in p6Taken[0])
+    LONG p6fbGame;                    // +0x50E8, the game's plan answered (refused, stale, nr), under the job's deadline as before
+    LONG p6fbCloneDl;                 // +0x50EC, clone runs with the job's deadline on the world A* cost stubs
+    LONG p6fbCloneCapped;             // +0x50F0, of them, cut by it (answer = the planner's no-path; counts in fbjcCapped too)
+    LONG p6fbSpare[2];                // +0x50F4, reserved with native-v128 (8 int32)
+    // v126 / v127 / v128 reserved by other branches (native-v126 p6p3, native-v127 p6pk, native-v128): replaced at merge
+    // v129 (0.36.62, docs/189 §9, snap.cpp / stalelot.cpp): [RouteSnap] StaleLotFp, footprint and polygon-cache writes judged
+    // by their nested leaves' lot keys (covered ring entries) instead of world-level
+    volatile LONG fplMode;             // +0x50FC, switch (--ab routesnapstalelotfp): 1 = the per-lot verdict skips covered entries
+    LONG fplReady;                     // +0x5100, bit 0 installed (ini StaleLotFp=1 with StaleLot 1 or 2)
+    LONG fplCov[4];                    // +0x5104, ring entries stored covered: 0 W6, 1 FPCORE, 2 PRIVATE, 3 FPREMOVE
+    LONG fplGrid[3];                   // +0x5114, grid removes 0x62D9F0: 0 no-op (covered), 1 real (key in the set), 2 not judged
+    LONG fplMat[4];                    // +0x5120, jobs: 0 both per-lot verdicts clean, 1 phase-2 stale + fp clean (fp-only),
+                                      //   2 both stale, 3 phase-2 clean + fp stale (must stay 0)
+    LONG fplVer[3];                    // +0x5130, fp-only verify jobs (clean run): 0 answer equal, 1 differs (fpl off), 2 n.c.
+    LONG fplFb[3];                     // +0x513C, grid check fallbacks: 0 set over its cap, 1 walk fault / no planner, 2 tripped off
+    LONG fplGridReads;                 // +0x5148, grid set re-reads (walks of P+0xDC)
+    LONG fplGridRecs;                  // +0x514C, records in the last walk
+    LONG fplGridTrip;                  // +0x5150, no-op-judged removes that reached 0x670510 (grid check off for the session)
+    LONG fplOff;                       // +0x5154, fp keys off for the session: an fp-only verify mismatch
+    LONG fplSpare[9];                  // +0x5158, reserved with native-v129 (32 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {122,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {129,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -1998,6 +2102,7 @@ static volatile LONG64 g_nextLog;
 static void PrLog();  // planrepeat.cpp
 static void EoLogCounters();  // earlyout.cpp
 static void MwLogCounters();  // movedwait.cpp
+static void P6wLogCounters();  // p6wait.cpp
 
 static void MaybeLogCounters(ULONGLONG now) {
     LONG64 next = g_nextLog;
@@ -2060,6 +2165,7 @@ static void MaybeLogCounters(ULONGLONG now) {
             c.avShadowQueryMismatch, c.avShadowOrder, c.avShadowSimScan, c.avSimWriteInRo);
     if (c.eoReady) EoLogCounters();
     if (c.mwReady || c.gvReady || c.ikReady) MwLogCounters();  // docs/178 §9
+    if (c.p6wReady) P6wLogCounters();  // docs/189 phase 0
     if (c.workerReady || c.asyncReady)
         Log("route plans: off %ld (fails %ld) on %ld (fails %ld) hostCalls %ld", c.planOffCalls, c.planOffFails, c.planOnCalls, c.planOnFails, c.hostCalls);
 }
@@ -2377,6 +2483,7 @@ static __declspec(thread) DWORD t_steerRet;  // rtsites.cpp: caller of 0x82EDB0 
 static __declspec(thread) bool t_avSite;     // avoidro.cpp: AvSite calls 0x82EDB0 for the retargeted 0x846D1C (key 0x846D21)
 static __declspec(thread) DWORD t_rtoKey;    // rtoro.cpp: the late +0x918 take of a given-up clone, keyed 0x83156D as the original
 static __declspec(thread) DWORD t_waitKey;   // routegate.cpp: set around a gate's +0x918 wait (probe P0)
+static __declspec(thread) int t_p5bSite;     // routegate.cpp / p5b.cpp (0.34.2): site + 1 of the gate waiting for +0x918 here, 0 none
 // P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
 enum { HA_LOCK, HA_OTHERLOCK, HA_JOB, HA_PLANWAIT, HA_N };
 static void HaNote(DWORD key, LONG us, int cls);  // hitchattr.cpp ([HitchAttr], per-frame sim waits)
@@ -2390,6 +2497,12 @@ static void MwSkip(int sw);
 static DWORD MwSeqNow();  // the job a wait is behind, read at its start (passed to WaitNote)
 static void MwWait(DWORD key, LONG us, DWORD tok);
 static void MwJobEnd(DWORD seq);
+// [P6Waits] (p6wait.cpp, docs/189 phase 0): the same waits by job outcome and waiter class; outcome set by P5Plan (worker)
+enum { P6O_PLAIN, P6O_TAKEN, P6O_BORROWED, P6O_STALE, P6O_REFUSED, P6O_NONE, P6O_N };
+enum { P6W_LOCK, P6W_GATE, P6W_RTWAIT, P6W_RESULT, P6W_HOST, P6W_N };
+static __declspec(thread) int t_p6wOut, t_p6wArm;
+static void P6wWait(DWORD tok, int cls, int site, LONG us);  // sim thread: tok = MwSeqNow() at the wait's start, site 1 + gate
+static void P6wJobEnd(DWORD seq, LONG spanUs);                // worker, at the job's +0x918 release
 static volatile DWORD g_asyncSeq;  // the running job's seq (worker, before A_RUNNING)
 static void WaitNote(DWORD key, LONG us, DWORD mwTok = 0) {
     Ts3nCounters& k = ts3native_counters;
@@ -2462,6 +2575,10 @@ static void P5EarlyEnd();                  // p5.cpp: worker, an early clone (P6
 static LONG __fastcall LockAcquireHook(void* lock, void* edx, const DWORD* deadline);
 static LONG __fastcall LockReleaseHook(void* lock, void* edx);  // routegate.cpp
 static int g_inInvoke;  // > 0 while the caller/owner thread runs a managed call for the worker (ServeInvoke)
+// docs/189 phase 3 ([RouteSnap] AskLent, p5b.cpp P5bAsk): 1 while the worker waits in a door ask of a P5c clone job with
+// +0x918 still lent out (worker writes it before the ask is posted, clears it after g_invDone). The ask's callback on the sim
+// then takes the real lock (P5bAllowed admits it) instead of borrowing a hold nobody has, and its nested plans run on the sim
+static volatile LONG g_auAsk;
 
 // Managed calls (docs/18 "Crash 2026-10-13"): the planner can call script code through mono_runtime_invoke, and the worker
 // is no Mono thread (no domain in TLS 0x11959DC, not in Boehm's thread table, which only holds the GC_init thread).
@@ -2846,6 +2963,8 @@ static void ServeAsync() {
             InterlockedExchange((volatile LONG*)&g_pdWkTid, (LONG)GetCurrentThreadId());
         RjpJobBegin(j->fb ? 2 : j->kind ? 1 : 0);  // [RouteJobPhases] (routephases.cpp): own START, own A10, foreign
         t_hcJob = ++g_hcJobSeq;                     // hostcalls.cpp: door keys and the memo are per job
+        t_p6wOut = j->p4 >= 2 ? P6O_REFUSED : P6O_PLAIN;  // [P6Waits]: armed until P5Plan says taken / stale
+        t_p6wArm = k.p6Plan != 0;                          // [P6Waits]: the arm = the P6 switch at the job's start
         CallIc(j->kind, j->result, j->handle, j->pt);
         t_hcJob = 0;
         LendBackstop();  // CE-4 (docs/154): a lend window an unwind left open is closed before the release below
@@ -2873,6 +2992,7 @@ static void ServeAsync() {
         _mm_setcsr(csr);
         LockReleaseHook(j->lock, NULL);
         MwJobEnd(j->seq);
+        P6wJobEnd(j->seq, us);
         CeRec(CE_JOB_END, j->handle, (DWORD)us, (DWORD)(uintptr_t)j->lock);
         InterlockedExchange(&g_async.state, A_IDLE);
         g_jobFb = g_jobOwn = 0;
@@ -2936,7 +3056,10 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
     // run). A plan made inside such a managed call is nested in the job's search, as it would be without us: it goes to the
     // worker, which waits in InvokeHook. Any other plan waits here for the job, running its managed calls, then goes on.
     if (g_async.state == A_RUNNING && me == g_async.owner) {
-        if (g_inInvoke) viaWorker = true;
+        if (g_inInvoke && g_auAsk) {  // AskLent: the worker waits in the ask holding nothing; plan here under a real acquire
+            viaWorker = false;
+            InterlockedIncrement(&ts3native_counters.auPlanHere);
+        } else if (g_inInvoke) viaWorker = true;
         else if (P5cPlanHere()) viaWorker = false;  // P5c: this thread owns the lent lock; the job searches its clone
         else {
             LARGE_INTEGER w0;
@@ -2946,6 +3069,7 @@ static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals,
             const LONG w = UsSince(w0);
             WaitNote(0x05000000, w, mwTok);
             HaNote(0x05000000, w, HA_PLANWAIT);
+            P6wWait(mwTok, P6W_RESULT, 0, w);
         }
     }
     if (t_g10cOpen && !g_inInvoke) viaWorker = false;  // G10-C: no job can run now, and a worker in ServeAsync waits for us
@@ -3190,7 +3314,10 @@ static void WaitJobDone(AsyncJob* j, int site) {
         }
     }
     P5cHandEnd(hand);
-    if (waits) SwNote(site, UsSince(t0), yieldable, j->handle, !j->fb && !j->af);
+    if (!waits) return;
+    const LONG us = UsSince(t0);
+    SwNote(site, us, yieldable, j->handle, !j->fb && !j->af);
+    if (site == SW_COLLECT) P6wWait(j->seq, P6W_RESULT, 0, us);  // [P6Waits]: the collected job's own outcome
 }
 
 static AsyncJob* JobFor(DWORD handle) {
@@ -3742,7 +3869,8 @@ static __declspec(noinline) LONG LockAcquireFull(void* lock, void* edx, const DW
     }
     // H6 borrow rule: the owner runs a callback for the job while the worker, holding the job's lock, waits in it; an acquire
     // of that lock here is nested in the job, as it was when the plan ran on this thread. Waiting would deadlock.
-    if (lock == g_async.lock && g_inInvoke && g_async.state == A_RUNNING && GetCurrentThreadId() == g_async.owner) {
+    // AskLent (g_auAsk): the worker lent the lock out for the ask, so there is no hold to borrow; the acquire goes on below
+    if (lock == g_async.lock && g_inInvoke && !g_auAsk && g_async.state == A_RUNNING && GetCurrentThreadId() == g_async.owner) {
         t_borrow++;
         InterlockedIncrement(&ts3native_counters.rgBorrows);
         return 2;
@@ -3795,11 +3923,13 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
         H2LockWait(false, UsSince(t0));
         return r;
     }
+    const int p6wSite = t_p5bSite;  // [P6Waits]: before P5bLock, which clears it on a gate-0 miss
     LONG r = P5bLock(lock, edx, &kTry);
     if (r != -2) return r;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     const DWORD mwTok = MwSeqNow();
+    LONG serveN = 0, serveUs = 0;  // [P6Waits]: the job's host calls served inside this wait
     const bool h2Running = g_async.state == A_RUNNING;  // v85 split: a running job vs one queued / held by the window
     InterlockedIncrement(&ts3native_counters.asyncPumpWaits);
     // waiting for the routing lock: the worker starts no further job until this thread has had it (g_rgOffSimOpen)
@@ -3812,7 +3942,16 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
         if (!own && g_async.state == A_RUNNING && g_jobOwn) own = true, ownHandle = g_async.handle;
         if (!AsyncBusy()) { r = P5bLock(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
-        if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
+        if (WaitForMultipleObjects(2, h, FALSE, 1) == WAIT_OBJECT_0) {
+            if (ts3native_counters.p6wReady) {  // [P6Waits] off: no timer pair around the serve
+                LARGE_INTEGER s0;
+                QueryPerformanceCounter(&s0);
+                ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
+                serveN++, serveUs += UsSince(s0);
+            } else {
+                ServeInvoke(hold ? HC_PUMP918 : HC_PUMPOTHER);
+            }
+        }
         if ((r = P5bLock(lock, edx, &kTry)) != -2) break;
         if (*deadline != 0xFFFFFFFF && (LONG)(GetTickCount() - *deadline) >= 0) { r = P5bLock(lock, edx, deadline); break; }
         if (GetTickCount() - start >= next) {
@@ -3831,6 +3970,8 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, waited);
     WaitNote(key, waited, mwTok);
     HaNote(key, waited, hold ? HA_LOCK : HA_OTHERLOCK);
+    if (hold && serveN) InterlockedExchangeAdd(&ts3native_counters.p6wServeN, serveN), InterlockedExchangeAdd(&ts3native_counters.p6wServeUs, serveUs);
+    if (hold) P6wWait(mwTok, p6wSite ? P6W_GATE : serveN ? P6W_HOST : P6W_LOCK, p6wSite, waited);  // other locks: not job waits
     FbjcSimWait(waited, fb);
     OwSimWait(waited, own, ownHandle);
     if (hold && H2InPass()) H2LockWait(h2Running, waited);
@@ -3983,6 +4124,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "p5.cpp"
 #include "p5b.cpp"
 #include "p5c.cpp"
+#include "stalelot.cpp"  // docs/189 phase 2: [RouteSnap] StaleLot (after p5c.cpp: P5c, PcActiveLot, the snap.cpp ring)
 #include "tailunlock.cpp"
 #include "rtoro.cpp"
 #include "fgro.cpp"  // docs/174: [PlacementRO] (after rtoro.cpp: S2's QL and SrQuery, AvMayRun, PatchCalls)
@@ -3994,6 +4136,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "optsinit.cpp"
 #include "hitchattr.cpp"
 #include "movedwait.cpp"  // docs/178 §9: [MovedWaits] (after hitchattr.cpp: HaFrame)
+#include "p6wait.cpp"  // docs/189 phase 0: [P6Waits] (after movedwait.cpp)
 #include "unseen.cpp"
 #include "worldimage.cpp"
 #include "crashreport.cpp"
@@ -4089,6 +4232,7 @@ static void Run(HMODULE self) {
         InstallGoalValidRO(ini);   // docs/178 §7 T6: S2's writer set, like [PlacementRO]
         InstallIdleCheckRO(ini);    // docs/178 §8: S2's writer set, like [PlacementRO]
         InstallMovedWaits(ini);     // docs/178 §9: observe only
+        InstallP6Waits(ini);        // docs/189 phase 0: observe only, default on
         InstallP10(ini);
         InstallReplanDedupe(ini);  // docs/150 §13: after A10 (its collect detours) and P10 (probe stubs keep their ICs)
         InstallPlanDeadline();     // docs/164 §7: after the plan detour, the cost stubs and InstallAsync (SyncIc); before [RouteJobPhases]

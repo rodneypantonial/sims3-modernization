@@ -18747,6 +18747,154 @@
     ]
   },
   {
+    "id": "sv-crowd-foreign-p6-loop",
+    "bug": "docs/189 §1 M5/M6 + §3.3: FallbackAsync foreign Route.Plan jobs (stuck-check alarm plans in SV crowds) are never armed for the P6 clone answer, so each holds +0x918 for its whole plan (A_RUNNING span = the plan) and the own tasks that plan sync behind a running job wait for it",
+    "fix": "docs/189 §4 phase 4 arm: ts3native [RouteSnap] TakeForeign (native switch routesnapforeign: foreign STARTs armed take-only, FbJobCapMs kept in the clone run) + JobYield (native jobyield + ts3fixes patch jobyield) per loop",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. sv-crowd-foreign-loop with the arm moved from fbjobdeadline to the phase-4 trio. The job ini sets RouteSnap Mode=2 with TakeKinds=9, ShareCuts=1, VerifyEvery=0, P5b/P5c on, FallbackAsync=1, FbJobCapMs=300, FbJobDeadline=1 in both arms; only routesnapforeign and jobyield flip.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: p6fbArmed and p6fbTaken rise with fbForeignStarted, p6fbCloneCapped <= fbjcCapped, every foreign long-job line still capped near 300 ms, jyBusy / jobyield_steps grow and jobyield_capped 0; off arms: p6fbArmed flat. Judge with hitch-ab.ts (>= 1 s counts per arm) and wait-ab.ts (sim waits behind foreign jobs). m2Off 0.",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapforeign": "$on",
+            "jobyield": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native: TakeForeign + JobYield)"
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "jobyield": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (ts3fixes StepAside)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 60,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 20,
+          "maxS": 60,
+          "note": "fire: crowd to the far lot (30+ async plans)"
+        },
+        {
+          "cmd": "stuck_check_fire",
+          "setup": false,
+          "args": {
+            "attempt": 1,
+            "delay_min": 1,
+            "lot": "any"
+          },
+          "waitS": 30,
+          "waitUntil": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 4000
+            }
+          ],
+          "minS": 6,
+          "maxS": 30,
+          "note": "fire: one stuck check per spawned Sim (10 plans each: foreign jobs)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 10,
+          "maxS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 45
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "jobyield": false
+        }
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "routesnapforeign": 0,
+          "jobyield": 0
+        }
+      }
+    ]
+  },
+  {
     "id": "rc-on-savewrite",
     "save": "Baseline-BP-Spring",
     "bug": "SaveWrite / Decompress had no forced repro (the save matrix runs once per world)",
@@ -23529,6 +23677,1726 @@
         "perArm": 2
       },
       "maxMinutes": 10
+    }
+  },
+  {
+    "id": "route-queuefull-hold-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "native [RouteGate] HoldKeyed (docs/189 phase 1): native_set holdkeyed per arm on top of the P6 pair (routesnapplan + routesnapearly on in both arms; FreeLock=1 in the ini so the switch can act)",
+    "save": "Baseline-BP-Spring",
+    "note": "docs/189 phase 1 A/B: the P6 loop with the P6 pair fixed on; only holdkeyed changes per arm. UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-replan-loop with the arm switch moved from fallbackasync to the P6 pair: off arms = ReplanFromPosition answers only (as P5), own Route.Plan jobs plan with the game; on arms = own Route.Plan jobs take the clone answer and every own-only copy runs before the job takes +0x918. Timing: VerifyEvery=0, [MovedWaits] on; read wait-ab.ts (sim +0x918 by arm, keys 0x760BFF / 0x62EF7A / 0x631F40 / job waits) and hitch-ab.ts.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arms: p6Taken_0 and p6eUsed rise, p6eRel_1 small, m2Off 0; sim +0x918 wait and the A_RUNNING-keyed waits lower than off arms (gross ~6-21 ms/s by docs/94 §24.11.3, less after moved waits)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": 1,
+            "routesnapearly": 1,
+            "holdkeyed": "$on"
+          },
+          "waitS": 1,
+          "note": "arm: P6 pair on in both arms, holdkeyed per arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    }
+  },
+  {
+    "id": "route-queuefull-stalelot-loop",
+    "bug": "docs/189 §2 cause 2: P5c refuses 50-67% of take attempts on a GLOBAL rule (any recorded write since the cut), so P6 takes only 14% BP / 29% IP of jobs",
+    "fix": "native [RouteSnap] StaleLot (docs/189 §8, docs/94 §24.16): native_set routesnapstalelot per arm (1 acting on, 0 off); ini StaleLot=2 (installs ring + read-set detour), TakeKinds=9, P5c on",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with only the StaleLot switch toggled (P6 and P6EarlyCopy as the ini says). Correctness first: shadow (stlMode 2) with VerifyEvery=1 must show stlVer_1 = 0 before any acting arm.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; stlActOff 0; stlMat_3 0; on arms stlActTaken > 0 and p6Taken_0 share above off arms; stlWorld names the world kinds that still refuse",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapstalelot": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    }
+  },
+  {
+    "id": "replan-buildbuy-p6kinds-loop",
+    "bug": "docs/189 §3.3 (C): own A10 Replan / PlanFromPoint jobs are never taken by P5 (TakeKinds bits 2/4 not built), so every one runs the game plan under the job hold",
+    "fix": "native [RouteSnap] TakeKindsAll (docs/189 phase 2c, 0.36.57): native_set routesnapkinds per arm; ini [RouteAsync] Kinds=7 KindsMode=1, [RouteSnap] Mode=2 Kinds=15 TakeKinds=9 (VerifyEvery=1 for correctness, 0 for timing)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. replan-buildbuy-loop with the arm switch moved from the ts3fixes patches to routesnapkinds: the two build/buy exits per firing replan every routing Sim through the Replan family (A10 kinds 1-3 when [RouteAsync] Kinds has them; which IC each script replan reaches is inferred, read arStarted_<kind>). On arms pkArmed_1 / pkArmed_2 and pkTaken_1 / pkTaken_2 rise; off arms count the same STARTs in pkUntaken_1 / pkUntaken_2.",
+    "expect": "no crash, m2Off 0, m2VerBad 0 with VerifyEvery=1; on arms: pkArmed_1 + pkArmed_2 > 0 and pkTaken_1 + pkTaken_2 > 0; off arms: pkUntaken_1 + pkUntaken_2 > 0, pkArmed_1 / pkArmed_2 flat",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapkinds": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 6,
+          "note": "wave onto the home lot"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 8
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 20,
+          "note": "fire: replan of every routing Sim"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 2
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 6,
+          "note": "far wave: long routes followed at the exit"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 8
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 20
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 2
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "replandefer": false,
+          "replanspread": false
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ]
+  },
+  {
+    "id": "route-door-asklent-loop",
+    "bug": "docs/189 M4: a P6-taken clone job retakes +0x918 for every door ask (event 59) and reopens after it, so sim takers wait mid-window; the same door asks repeat across jobs",
+    "fix": "native [RouteSnap] AskLent + DoorMemoX (docs/189 §8): native_set asklent + doormemox per arm; P6 (routesnapplan + routesnapearly) on in both arms; ini FreeLock=1, DoorMemoX installed (0 or 2)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm switch moved to the phase 3 pair; Go Here crowds to a far lot cross doors, so door asks fire. Correctness: DoorMemoX=2 in the ini (shadow, dmxMismatch must stay 0). Timing: VerifyEvery=0, [MovedWaits] on; read wait-ab.ts and hitch-ab.ts.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "routesnapplan": 1,
+          "routesnapearly": 1
+        },
+        "waitS": 1,
+        "note": "P6 on in both arms"
+      }
+    ],
+    "expect": "no crash; on arms: auAsks and dmxHit rise, p5bRetakeAsk flat, auAcq / auPlanHere small, dmxMismatch 0 (shadow), no P5b watchdog lines; sim +0x918 waits not above off arms",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "asklent": "$on",
+            "doormemox": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    }
+  },
+  {
+    "id": "sv-crowd-foreign-p6-loop",
+    "bug": "docs/189 §1 M5/M6 + §3.3: FallbackAsync foreign Route.Plan jobs (stuck-check alarm plans in SV crowds) are never armed for the P6 clone answer, so each holds +0x918 for its whole plan (A_RUNNING span = the plan) and the own tasks that plan sync behind a running job wait for it",
+    "fix": "docs/189 §4 phase 4 arm: ts3native [RouteSnap] TakeForeign (native switch routesnapforeign: foreign STARTs armed take-only, FbJobCapMs kept in the clone run) + JobYield (native jobyield + ts3fixes patch jobyield) per loop",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. sv-crowd-foreign-loop with the arm moved from fbjobdeadline to the phase-4 trio. The job ini sets RouteSnap Mode=2 with TakeKinds=9, ShareCuts=1, VerifyEvery=0, P5b/P5c on, FallbackAsync=1, FbJobCapMs=300, FbJobDeadline=1 in both arms; only routesnapforeign and jobyield flip.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: p6fbArmed and p6fbTaken rise with fbForeignStarted, p6fbCloneCapped <= fbjcCapped, every foreign long-job line still capped near 300 ms, jyBusy / jobyield_steps grow and jobyield_capped 0; off arms: p6fbArmed flat. Judge with hitch-ab.ts (>= 1 s counts per arm) and wait-ab.ts (sim waits behind foreign jobs). m2Off 0.",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapforeign": "$on",
+            "jobyield": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (native: TakeForeign + JobYield)"
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "jobyield": "$on"
+          },
+          "waitS": 1,
+          "note": "arm (ts3fixes StepAside)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 60,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 20,
+          "maxS": 60,
+          "note": "fire: crowd to the far lot (30+ async plans)"
+        },
+        {
+          "cmd": "stuck_check_fire",
+          "setup": false,
+          "args": {
+            "attempt": 1,
+            "delay_min": 1,
+            "lot": "any"
+          },
+          "waitS": 30,
+          "waitUntil": [
+            {
+              "counter": [
+                "stuckcheckasync_run",
+                "stuckcheckasync_dropped"
+              ],
+              "of": "stuckcheckasync_queued"
+            },
+            {
+              "quiet": 4000
+            }
+          ],
+          "minS": 6,
+          "maxS": 30,
+          "note": "fire: one stuck check per spawned Sim (10 plans each: foreign jobs)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 10,
+          "maxS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 45
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "jobyield": false
+        }
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "routesnapforeign": 0,
+          "jobyield": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "route-queuefull-p6int-p6-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "docs/189 integration ladder rung \"p6\": P6 take + P6EarlyCopy (docs/94 §24.14). native_set per arm: off = the rungs below on, on = those + this rung (one 2-arm in-load ABBA per rung; the ladder is cumulative across jobs)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm step replaced by the integration ladder's switch set (every P6 switch written on every firing, so a rung never inherits a stale value). Off arm: {\"routesnapplan\":0,\"routesnapearly\":0,\"holdkeyed\":0,\"routesnapstalelot\":0,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. On arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":0,\"routesnapstalelot\":0,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. Timing: VerifyEvery=0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on; read hitch-ab.ts (p99 / p99.9 / max / counts >= 100 / 300 / 1000 ms per arm) and wait-ab.ts (sim +0x918 and gate / job waits by arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arm: the rung's own counters rise (routesnapplan, routesnapearly); hgTrip 0, hgLongHold 0, stlVer_1 0, dmxMismatch 0, m2Off 0, no P4 FAULT; hitch counts and sim waits on the on arm <= the off arm (else read [MovedWaits] first)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": "$on",
+            "routesnapearly": "$on",
+            "holdkeyed": 0,
+            "routesnapstalelot": 0,
+            "routesnapstalelotfp": 0,
+            "asklent": 0,
+            "doormemox": 0,
+            "routesnapkinds": 0,
+            "routesnapforeign": 0
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 16
+      },
+      "maxMinutes": 22
+    }
+  },
+  {
+    "id": "route-queuefull-p6int-hold1-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "docs/189 integration ladder rung \"hold1\": [RouteGate] HoldKeyed=1: gate-0 misses, sites 3, 4, 6-9 keyed on the hold (docs/189 §9). native_set per arm: off = the rungs below on, on = those + this rung (one 2-arm in-load ABBA per rung; the ladder is cumulative across jobs)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm step replaced by the integration ladder's switch set (every P6 switch written on every firing, so a rung never inherits a stale value). Off arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":0,\"routesnapstalelot\":0,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. On arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":1,\"routesnapstalelot\":0,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. Timing: VerifyEvery=0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on; read hitch-ab.ts (p99 / p99.9 / max / counts >= 100 / 300 / 1000 ms per arm) and wait-ab.ts (sim +0x918 and gate / job waits by arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arm: the rung's own counters rise (holdkeyed); hgTrip 0, hgLongHold 0, stlVer_1 0, dmxMismatch 0, m2Off 0, no P4 FAULT; hitch counts and sim waits on the on arm <= the off arm (else read [MovedWaits] first)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": 1,
+            "routesnapearly": 1,
+            "holdkeyed": "$on",
+            "routesnapstalelot": 0,
+            "routesnapstalelotfp": 0,
+            "asklent": 0,
+            "doormemox": 0,
+            "routesnapkinds": 0,
+            "routesnapforeign": 0
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 16
+      },
+      "maxMinutes": 22
+    }
+  },
+  {
+    "id": "route-queuefull-p6int-hold2-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "docs/189 integration ladder rung \"hold2\": HoldKeyed=2: sites 1, 2, 10, 11, 15 too (docs/189 §10). native_set per arm: off = the rungs below on, on = those + this rung (one 2-arm in-load ABBA per rung; the ladder is cumulative across jobs)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm step replaced by the integration ladder's switch set (every P6 switch written on every firing, so a rung never inherits a stale value). Off arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":1,\"routesnapstalelot\":0,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. On arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":0,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. Timing: VerifyEvery=0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on; read hitch-ab.ts (p99 / p99.9 / max / counts >= 100 / 300 / 1000 ms per arm) and wait-ab.ts (sim +0x918 and gate / job waits by arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arm: the rung's own counters rise (holdkeyed); hgTrip 0, hgLongHold 0, stlVer_1 0, dmxMismatch 0, m2Off 0, no P4 FAULT; hitch counts and sim waits on the on arm <= the off arm (else read [MovedWaits] first)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": 1,
+            "routesnapearly": 1,
+            "holdkeyed": "$on:2:1",
+            "routesnapstalelot": 0,
+            "routesnapstalelotfp": 0,
+            "asklent": 0,
+            "doormemox": 0,
+            "routesnapkinds": 0,
+            "routesnapforeign": 0
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 16
+      },
+      "maxMinutes": 22
+    }
+  },
+  {
+    "id": "route-queuefull-p6int-stalelot-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "docs/189 integration ladder rung \"stalelot\": [RouteSnap] StaleLot acting (per-lot staleness, docs/189 §11); ini StaleLot=2 so the ring + detour are installed; ONLY after the correctness jobs show stlVer_1 0, stlMat_3 0, stlMat_7 0, stlFaults 0. native_set per arm: off = the rungs below on, on = those + this rung (one 2-arm in-load ABBA per rung; the ladder is cumulative across jobs)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm step replaced by the integration ladder's switch set (every P6 switch written on every firing, so a rung never inherits a stale value). Off arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":0,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. On arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":1,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. Timing: VerifyEvery=0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on; read hitch-ab.ts (p99 / p99.9 / max / counts >= 100 / 300 / 1000 ms per arm) and wait-ab.ts (sim +0x918 and gate / job waits by arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arm: the rung's own counters rise (routesnapstalelot); hgTrip 0, hgLongHold 0, stlVer_1 0, dmxMismatch 0, m2Off 0, no P4 FAULT; hitch counts and sim waits on the on arm <= the off arm (else read [MovedWaits] first)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": 1,
+            "routesnapearly": 1,
+            "holdkeyed": 2,
+            "routesnapstalelot": "$on",
+            "routesnapstalelotfp": 0,
+            "asklent": 0,
+            "doormemox": 0,
+            "routesnapkinds": 0,
+            "routesnapforeign": 0
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 16
+      },
+      "maxMinutes": 22
+    }
+  },
+  {
+    "id": "route-queuefull-p6int-stalelotfp-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "docs/189 integration ladder rung \"stalelotfp\": [RouteSnap] StaleLotFp acting (footprint / W6 writers judged by their nested leaves, docs/189 §9 on p6/fplots); ini StaleLotFp=1; ONLY after fplVer_1 0 in the correctness jobs. native_set per arm: off = the rungs below on, on = those + this rung (one 2-arm in-load ABBA per rung; the ladder is cumulative across jobs)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm step replaced by the integration ladder's switch set (every P6 switch written on every firing, so a rung never inherits a stale value). Off arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":1,\"routesnapstalelotfp\":0,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. On arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":1,\"routesnapstalelotfp\":1,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. Timing: VerifyEvery=0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on; read hitch-ab.ts (p99 / p99.9 / max / counts >= 100 / 300 / 1000 ms per arm) and wait-ab.ts (sim +0x918 and gate / job waits by arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arm: the rung's own counters rise (routesnapstalelotfp); hgTrip 0, hgLongHold 0, stlVer_1 0, dmxMismatch 0, m2Off 0, no P4 FAULT; hitch counts and sim waits on the on arm <= the off arm (else read [MovedWaits] first)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": 1,
+            "routesnapearly": 1,
+            "holdkeyed": 2,
+            "routesnapstalelot": 1,
+            "routesnapstalelotfp": "$on",
+            "asklent": 0,
+            "doormemox": 0,
+            "routesnapkinds": 0,
+            "routesnapforeign": 0
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 16
+      },
+      "maxMinutes": 22
+    }
+  },
+  {
+    "id": "route-queuefull-p6int-ask-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "docs/189 integration ladder rung \"ask\": [RouteSnap] AskLent + DoorMemoX acting (docs/189 §13); DoorMemoX=1 ONLY after dmxMismatch 0 in the correctness jobs (else run with doormemox 0 in both arms). native_set per arm: off = the rungs below on, on = those + this rung (one 2-arm in-load ABBA per rung; the ladder is cumulative across jobs)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm step replaced by the integration ladder's switch set (every P6 switch written on every firing, so a rung never inherits a stale value). Off arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":1,\"routesnapstalelotfp\":1,\"asklent\":0,\"doormemox\":0,\"routesnapkinds\":0,\"routesnapforeign\":0}. On arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":1,\"routesnapstalelotfp\":1,\"asklent\":1,\"doormemox\":1,\"routesnapkinds\":0,\"routesnapforeign\":0}. Timing: VerifyEvery=0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on; read hitch-ab.ts (p99 / p99.9 / max / counts >= 100 / 300 / 1000 ms per arm) and wait-ab.ts (sim +0x918 and gate / job waits by arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arm: the rung's own counters rise (asklent, doormemox); hgTrip 0, hgLongHold 0, stlVer_1 0, dmxMismatch 0, m2Off 0, no P4 FAULT; hitch counts and sim waits on the on arm <= the off arm (else read [MovedWaits] first)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": 1,
+            "routesnapearly": 1,
+            "holdkeyed": 2,
+            "routesnapstalelot": 1,
+            "routesnapstalelotfp": 1,
+            "asklent": "$on",
+            "doormemox": "$on",
+            "routesnapkinds": 0,
+            "routesnapforeign": 0
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 16
+      },
+      "maxMinutes": 22
+    }
+  },
+  {
+    "id": "route-queuefull-p6int-kinds-loop",
+    "bug": "docs/94 §24.11: P6-taken Route.Plan jobs hold +0x918 only ~2 ms but keep A_RUNNING through their copy, so gate 10 0x760BFF, gate-0 misses, gate-12 writers and job waits still wait for the whole job",
+    "fix": "docs/189 integration ladder rung \"kinds\": [RouteSnap] TakeKindsAll + TakeForeign (docs/189 §12, §4.1); ini TakeKindsAll=1 (install), FallbackAsync=1 + FbJobCapMs=300 so foreign STARTs exist. native_set per arm: off = the rungs below on, on = those + this rung (one 2-arm in-load ABBA per rung; the ladder is cumulative across jobs)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with the arm step replaced by the integration ladder's switch set (every P6 switch written on every firing, so a rung never inherits a stale value). Off arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":1,\"routesnapstalelotfp\":1,\"asklent\":1,\"doormemox\":1,\"routesnapkinds\":0,\"routesnapforeign\":0}. On arm: {\"routesnapplan\":1,\"routesnapearly\":1,\"holdkeyed\":2,\"routesnapstalelot\":1,\"routesnapstalelotfp\":1,\"asklent\":1,\"doormemox\":1,\"routesnapkinds\":1,\"routesnapforeign\":1}. Timing: VerifyEvery=0, [MovedWaits] + [P6Waits] + [HitchAttr] Holders on; read hitch-ab.ts (p99 / p99.9 / max / counts >= 100 / 300 / 1000 ms per arm) and wait-ab.ts (sim +0x918 and gate / job waits by arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; on arm: the rung's own counters rise (routesnapkinds, routesnapforeign); hgTrip 0, hgLongHold 0, stlVer_1 0, dmxMismatch 0, m2Off 0, no P4 FAULT; hitch counts and sim waits on the on arm <= the off arm (else read [MovedWaits] first)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapplan": 1,
+            "routesnapearly": 1,
+            "holdkeyed": 2,
+            "routesnapstalelot": 1,
+            "routesnapstalelotfp": 1,
+            "asklent": 1,
+            "doormemox": 1,
+            "routesnapkinds": "$on",
+            "routesnapforeign": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 16
+      },
+      "maxMinutes": 22
     }
   }
 ]

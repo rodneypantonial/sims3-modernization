@@ -30,10 +30,23 @@ static void P5cTake();                          // p5c.cpp: P5bEnd
 static bool P5cStale(DWORD seq);                // p5c.cpp: a recorded routing write since the cut: never take the answer
 static bool P5cStaleEarly(DWORD seq, bool verify);  // p5c.cpp: the same, known before the acquire (0.35.26)
 static bool P5cStaleNow(DWORD seq, bool verify);    // p5c.cpp: P5cStaleEarly's test without its count (P6EarlyCopy, 0.36.56)
+// stalelot.cpp (0.36.59, docs/189 phase 2): [RouteSnap] StaleLot arms, read set, verdicts
+static bool P5cRan();                           // p5c.cpp: this job's window opened with P5c admission
+static int StlModeNow();
+static void StlRunBegin(int slm);
+static void StlRunEnd();
+static bool StlActDefer(int slm, LONG w0);
+static bool StlJob(int slm, LONG w0, bool* globOut, bool* fpOnly = NULL);
+static void StlVerify(int slm, LONG w0, int eq);
+static void ApplySl(const wchar_t* ini);
 
 static volatile LONG g_p5On;   // Mode=2 installed and not turned off
 static LONG g_p5TakeRfp = 8;   // [RouteSnap] TakeKinds bit 8: ReplanFromPosition answers taken (P5's default)
-static LONG P5TakeMask() { return g_p5TakeRfp | (ts3native_counters.p6Plan ? 1 : 0); }  // P6: bit 1 = runtime switch p6Plan
+// P6: bit 1 = runtime switch p6Plan; docs/189 phase 2c: bits 2 and 4 (A10 Replan, PlanFromPoint) = runtime switch p6All
+static LONG P5TakeMask() {
+    const Ts3nCounters& k = ts3native_counters;
+    return g_p5TakeRfp | (k.p6Plan ? 1 : 0) | (k.p6All ? 6 : 0);
+}
 static LONG g_p5Verify = 10;   // VerifyEvery (0 = never)
 static LONG g_p5VerLend;       // VerifyLend=1 (0.36.23): verify jobs lend +0x918 (P5b / P5c window) like taken ones
 static DWORD g_p5N;            // sim thread: armed STARTs, for the verify sample
@@ -86,6 +99,10 @@ static void P5Snapshot() {
     for (int i = 0; i < SN_N; i++) if (g_snJmp[i]) P5SnapAt(kSn[i].at);
     for (int i = 0; i < 3; i++) if (g_p4DlJmp[i]) P5SnapAt(kP4Dl[i].at);
     if (k.p6Plan) P5SnapAt(0x00765160);  // P6: IC_Route_Plan, the async START detour of the taken Route.Plan jobs
+    if (k.p6All) {  // docs/189 phase 2c: the A10 collect detours of the taken Replan / PlanFromPoint jobs
+        if (k.arReady & 1) P5SnapAt(0x00765490);
+        if (k.arReady & 2) P5SnapAt(0x00765240);
+    }
     k.m2Sites = g_p5NSites;
     InterlockedOr(&k.m2Ready, 2);
     Log("route snapshot P5: M2-1 snapshot of %d code sites; clone provider %s", g_p5NSites,
@@ -124,11 +141,21 @@ static void P5ModGuard() {
 
 // sim thread, async START of a Mode=2 build (P4OnStart): arm the jobs of the taken kinds ([RouteSnap] TakeKinds & Kinds: bit 8
 // ReplanFromPosition, P6 bit 1 own Route.Plan STARTs; a FallbackAsync foreign Route.Plan job keeps its FbJobCapMs path and is
-// never armed), every VerifyEvery-th one to verify
+// armed only with [RouteSnap] TakeForeign, docs/189 phase 4: always a take job, never verify, its FbJobCapMs deadline kept in
+// the clone run through P6fbCloneBudget), every VerifyEvery-th one to verify. docs/189 phase 2c ([RouteSnap] TakeKindsAll, runtime p6All): own-task
+// Replan (1) and PlanFromPoint (2) jobs too. Their IC runs the same Route_PlanLocked below Route_PlanCommon as kinds 0 and 3
+// (docs/87 §5 as built, I-87-10), only its first call is captured, and P5Plan is kind-independent; a foreign-task one (af,
+// docs/176) is left to docs/189 phase 4. The switch is read here, once per job: the take decision is the arm
 static void P5OnStart(AsyncJob* j) {
     Ts3nCounters& k = ts3native_counters;
-    if (!g_p5On || !k.m2Take || (j->kind != 0 && j->kind != 3) || j->fb) return;
-    if (!(((P5TakeMask() & g_p4Kinds) >> j->kind) & 1)) return;
+    if (!g_p5On || !k.m2Take || (unsigned)j->kind > 3 || (j->fb && !k.p6fbOn)) return;
+    const bool newKind = j->kind == 1 || j->kind == 2;
+    if (newKind && j->af) {
+        if ((g_p4Kinds >> j->kind) & 1) InterlockedIncrement(&k.pkAfSkip[j->kind - 1]);
+        return;
+    }
+    if (!((g_p4Kinds >> j->kind) & 1)) return;
+    if (!((P5TakeMask() >> j->kind) & 1)) { InterlockedIncrement(&k.pkUntaken[j->kind]); return; }
     if (const DWORD at = P5SiteChanged()) {
         k.m2SiteAt = (LONG)at;
         P5Off(P5_OFF_SITE, at);
@@ -138,7 +165,10 @@ static void P5OnStart(AsyncJob* j) {
         g_p5GuardLock = g_rgLock;
         P5ModGuard();
     }
-    j->p4 = g_p5Verify && ++g_p5N % (DWORD)g_p5Verify == 0 ? 3 : 2;
+    // foreign: take only (its FbJobCapMs deadline makes the two answers time-dependent), own verify cadence unchanged; with
+    // FbJobCapMs=0 (a probe night) there is no deadline and foreign jobs verify on the same cadence (integration review)
+    j->p4 = (!j->fb || !k.fbjcCapUs) && g_p5Verify && ++g_p5N % (DWORD)g_p5Verify == 0 ? 3 : 2;
+    if (j->fb) InterlockedIncrement(&k.p6fbArmed);
     // 0.36.23 (docs/94 §22.32): the cut's write count, as P4OnStart keeps it. Before, Mode=2 left j->p4W as the slot's last
     // value, so c.stale (writes between the cut and the live plan) was noise and a verify job compared a newer live world as M2
     g_pcCutW = g_spWrites;
@@ -147,10 +177,11 @@ static void P5OnStart(AsyncJob* j) {
     j->p4W = j->p4Ver ? g_pcCutW : g_spWrites;
     j->p6Borrow = j->p4Ver && g_pcBorrowed;
     P5cOnStart(j);
+    InterlockedIncrement(&k.pkArmed[j->kind]);
     const int ki = j->kind == 3;
-    InterlockedIncrement(&k.p6Armed[ki]);
-    if (j->p6Borrow) InterlockedIncrement(&k.p6Borrowed[ki]);
-    if (!ki) {  // P6 phase split (§24.7): the START and its cut, for the worker's per-job record
+    if (!newKind) InterlockedIncrement(&k.p6Armed[ki]);  // the P6 [2] split stays Route.Plan / ReplanFromPosition
+    if (j->p6Borrow && !newKind) InterlockedIncrement(&k.p6Borrowed[ki]);
+    if (j->kind == 0) {  // P6 phase split (§24.7): the START and its cut, for the worker's per-job record
         LARGE_INTEGER q;
         QueryPerformanceCounter(&q);
         j->p6T0 = q.QuadPart;
@@ -210,7 +241,7 @@ static void P5EarlyCopy(const AsyncJob* j) {
     if (!k.p6Early || j->p4 < 2) return;
     if (!j->p4Ver || !g_p5On || !k.m2Take || !(k.snP4Ready & 1) || g_p4Clone != &kPcProvider) { InterlockedIncrement(&k.p6eSkip[2]); return; }
     // P5Plan would skip the acquire: a recorded write since the cut (non-verify, P5c) or a refusal-storm pause
-    if (P5cStaleNow(j->seq, j->p4 == 3) || (g_p5StormUntil && GetTickCount64() < g_p5StormUntil)) { InterlockedIncrement(&k.p6eSkip[1]); return; }
+    if ((P5cStaleNow(j->seq, j->p4 == 3) && !StlActDefer(StlModeNow(), j->p4W)) || (g_p5StormUntil && GetTickCount64() < g_p5StormUntil)) { InterlockedIncrement(&k.p6eSkip[1]); return; }
     if (!PcAcquireOwnOnly(j->p4Ver)) { InterlockedIncrement(&k.p6eSkip[0]); return; }
     P5Early& x = g_p5e;
     LARGE_INTEGER t0;
@@ -291,6 +322,27 @@ static void P5Storm(bool refused) {  // worker, once per Mode=2 plan that reache
     if (n >= kP5StormOff) P5Off(P5_OFF_STORM, 0);
 }
 // worker, the armed job's Route_PlanLocked (P4LivePlan after the argument capture; the job holds +0x918)
+// docs/189 §4 phase 4, worker: an armed foreign job's clone run gets the job's FbJobCapMs deadline on the world A* cost stubs, as
+// CallPlanBudget0 gives the game's plan (the clone run calls g_planOrig directly, P4Guarded). Past it BudgetStep walls every edge
+// and the clone's A* leaves through its own "open list empty" exit: the answer is the planner's no-path, as the game's capped
+// plan. BudgetStep touches only this thread's t_budget, t_jobCapAt and counters; the cost stubs are code the clone run executes
+// anyway (with t_budget.on 0 they pass). false = no deadline (own job, cap off, cost stubs not installed): nothing changed
+static bool P6fbCloneBudget(Budget& outer) {
+    if (!g_jobFb || !t_fbDeadline || !ts3native_counters.budgetReady) return false;
+    outer = t_budget;
+    const Budget b = {1, 0, {}, 0, 0, 0, t_fbDeadline, 0};
+    t_budget = b;
+    InterlockedIncrement(&ts3native_counters.p6fbCloneDl);
+    return true;
+}
+static void P6fbCloneBudgetEnd(const Budget& outer) {
+    if (t_budget.capped) {  // counted as the job's cap (ServeAsync's fbjcCapped, the long-job line)
+        t_fbCapHit = 1;
+        InterlockedIncrement(&ts3native_counters.p6fbCloneCapped);
+    }
+    t_budget = outer;
+}
+
 static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts, int* out1,
                  int* out2, DWORD guidLo, DWORD guidHi) {
     Ts3nCounters& k = ts3native_counters;
@@ -298,10 +350,14 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     const bool verify = c.mode == 3;
     const bool noLend = verify && !g_p5VerLend;  // VerifyLend: the verify job's clone run also runs in the lent window
     const int ki = c.kind == 3;  // P6 split: 0 Route.Plan, 1 ReplanFromPosition
+    const int slm = StlModeNow();  // StaleLot arm, fixed for this plan (a flip between jobs takes effect at the next plan)
+    const int kk = c.kind & 3;   // docs/189 phase 2c: pk* by job kind
+    const bool p6k = kk == 0 || kk == 3;  // the P6 [2] split keeps Route.Plan / ReplanFromPosition only
     LARGE_INTEGER tPlan;
     QueryPerformanceCounter(&tPlan);
     InterlockedIncrement(&k.m2Plans);
-    InterlockedIncrement(&k.p6Plans[ki]);
+    if (p6k) InterlockedIncrement(&k.p6Plans[ki]);
+    InterlockedIncrement(&k.pkPlans[kk]);
 #ifdef TS3N_FAULTINJ
     g_fiPlan = 0;  // docs/157: every Nth plan injects the next FaultInject bit in turn
     if (const LONG turn = g_fiMask & FI_TURN)
@@ -322,7 +378,9 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     if (why < 0 && (k.rtClosing || k.rtBusy)) why = P4_AB_EPOCH;
     if (why < 0 && P4Cold()) why = P4_AB_COLD;
     // 0.35.26 (docs/94 §22.30): an answer P5c refuses anyway (a routing write since the START cut) skips the acquire and the run
-    if (why < 0 && P5cStaleEarly(c.seq, verify)) why = P4_AB_EPOCH, g_p5EarlyStale++, p6Stale = true;
+    // StaleLot acting: only lot-keyed writes since the cut = decided after the run against its read set (slDef)
+    const bool slDef = why < 0 && P5cStaleNow(c.seq, verify) && StlActDefer(slm, c.w0);
+    if (why < 0 && !slDef && P5cStaleEarly(c.seq, verify)) why = P4_AB_EPOCH, g_p5EarlyStale++, p6Stale = true;
     if (why < 0 && g_p5StormUntil) {
         if (GetTickCount64() < g_p5StormUntil) why = P4_AB_OTHER, InterlockedIncrement(&k.p5StormSkips);
         else g_p5StormUntil = 0;
@@ -379,7 +437,15 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     LONG rel = 0;
     const LONG read0 = t_p4Read;  // the IC's own reader bits so far (P4RunClone resets the thread's)
     if (have && !lent) P5cLend((u8*)world + 0x918, noLend);
-    if (have) rel = P4RunClone(c, cl, head, true);
+    if (have) StlRunBegin(slm);  // StaleLot: the clone run's LotTable_Find keys = its read set
+    if (have) {
+        Budget outer = {};
+        const bool dl = P6fbCloneBudget(outer);  // TakeForeign: the foreign job's FbJobCapMs deadline on the clone's world A*
+        rel = P4RunClone(c, cl, head, true);
+        if (dl) P6fbCloneBudgetEnd(outer);
+    }
+    StlRunEnd();
+    if (slm && !have) InterlockedIncrement(&k.stlNoRun);
     if (have || lent) P5cTake();  // also after a refused acquire in the window: +0x918 back before the game's plan
     if (have) {
         ran = true;
@@ -398,8 +464,20 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     if (why < 0 && (k.rtClosing || k.rtBusy || c.epoch != (DWORD)g_spEpoch)) why = P4_AB_EPOCH;  // the world moved during the run
     // P5c: the lock was free; a routing write after the cut refuses the answer. A verify job (VerifyLend) is compared instead:
     // the game's plan below sees the write, the record classifies it as time skew (M5) through c.stale
+    const bool t_p5cWasRan = P5cRan();  // StaleLot: the P5c rule applies to this job (its window opened)
     const bool stale5c = P5cStale(c.seq);
-    if (why < 0 && stale5c && !verify) why = P4_AB_EPOCH, p6Stale = true;
+    // StaleLot (docs/189 phase 2): both verdicts on a clean-run non-verify job; the acting arm takes a job that only lot-keyed
+    // writes to lots the run did not read made stale (nr, the epoch test and every other refusal stay)
+    bool slTake = false;
+    if (slm && have && !verify && why < 0 && (t_p5cWasRan || slDef)) {
+        bool glob;
+        const bool lot = StlJob(slm, c.w0, &glob);
+        slTake = slm == 1 && stale5c && !lot;
+        if (slDef && glob && lot && !stale5c) why = P4_AB_EPOCH, p6Stale = true;  // deferred, no window: the per-lot verdict
+    }
+    if (slDef && !have && why < 0) why = P4_AB_EPOCH, p6Stale = true;  // deferred but never ran: stale as the global rule
+    if (why < 0 && stale5c && !verify && !slTake) why = P4_AB_EPOCH, p6Stale = true;
+    if (slTake && why < 0 && !nr) InterlockedIncrement(&k.stlActTaken);
     if (why < 0 && !g_p4Copy.valid) why = P4_AB_CAPTURE;
     if ((why == P4_AB_MANAGED || why == P4_AB_EVENT) && InterlockedIncrement(&k.m2Trips) >= kP5Trips) P5Off(P5_OFF_TRIPS, 0);
     if (why == P4_AB_FAULT) P5Off(P5_OFF_FAULT, 0);
@@ -411,18 +489,25 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
         if (out2) *out2 = g_p4Copy.out2;
         r = g_p4Copy.ok;
         InterlockedIncrement(&k.m2Taken);
-        InterlockedIncrement(&k.p6Taken[ki]);
+        if (p6k) InterlockedIncrement(&k.p6Taken[ki]);
+        InterlockedIncrement(&k.pkTaken[kk]);
+        if (g_jobFb) InterlockedIncrement(&k.p6fbTaken);  // the worker's own ServeAsync write: this job is a foreign one
         if (t_p6.act) t_p6.out = 0;
+        t_p6wOut = c.borrow ? P6O_BORROWED : P6O_TAKEN;  // [P6Waits] (p6wait.cpp): the job's outcome, last plan wins
     } else {
+        t_p6wOut = p6Stale && !verify ? P6O_STALE : P6O_REFUSED;
         // a lazy stop already released the list; a faulted run's list is left alone (half-built, the copy is discarded)
         if (ran && why != P4_AB_FAULT && !P4FreeList(head)) Log("P5: private path list of plan %lu not released", c.seq);
         if (why >= 0) InterlockedIncrement(&k.m2Fb[why]);
         else if (!verify) InterlockedIncrement(&k.m2FbNr);
+        InterlockedIncrement(verify ? &k.pkVerify[kk] : p6Stale ? &k.pkStale[kk] : &k.pkFb[kk]);
+        if (g_jobFb) InterlockedIncrement(&k.p6fbGame);  // under t_fbDeadline: CallPlanBudget cuts it as an unarmed foreign job
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
         r = PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
         c.gameUs = UsSince(t0);
-        InterlockedExchangeAdd(&k.p6GameUs[ki], c.gameUs);
+        if (p6k) InterlockedExchangeAdd(&k.p6GameUs[ki], c.gameUs);
+        InterlockedExchangeAdd(&k.pkGameUs[kk], c.gameUs);
         if (t_p6.act) t_p6.gameUs += c.gameUs, t_p6.out = p6Stale ? 1 : 3;
         if (verify) {
             // 0.36.23 (docs/94 §22.32): the live plan ran after the clone run, so its skew window ends here, not at nr1: the
@@ -432,9 +517,13 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
             nr = P4NrBits(c.nr0, nr1, t_p4Read | read0 | c.cloneRead);
             c.stale = g_spWrites != c.w0;
             int cls = 4;
-            if (P4CaptureAnswerRaw(outList, r, out1 ? *out1 : -1, out2 ? *out2 : -1, &g_p4Live) && why < 0 && g_p4Copy.valid)
-                cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals), c.stale);
+            const bool capOk = P4CaptureAnswerRaw(outList, r, out1 ? *out1 : -1, out2 ? *out2 : -1, &g_p4Live) && why < 0 && g_p4Copy.valid;
+            if (capOk) cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals), c.stale);
             else if (why < 0) why = P4_AB_CAPTURE;
+            if (slm && have) {  // StaleLot evidence: the raw class (no skew folding, no tie count); M0 / M1 = equal
+                const int raw = capOk && !nr ? P4Classify(g_p4Live, g_p4Copy, 0, P4TieN(c.starts, c.goals), false, false) : -1;
+                StlVerify(slm, c.w0, raw < 0 ? 2 : raw <= 1 ? 0 : 1);
+            }
             if (have && (cls == 2 || cls == 3) && g_p4ObsOn) P4ObCapture(c, cl.world);  // I-94-381: name an in-room M2 live
             if (have && cls < 4) P4LdCapture(c, cl.world, cls);  // docs/94 §24.8.4, [RouteSnap] M2LotDump (off by default)
             InterlockedIncrement(&k.m2Verify);
@@ -457,7 +546,9 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
 #ifdef TS3N_FAULTINJ
     g_fiPlan = 0;  // a bit the plan never reached (refused before the acquire or the run) is not carried over
 #endif
-    InterlockedExchangeAdd(&k.p6PlanUs[ki], UsSince(tPlan));
+    const LONG planUs = UsSince(tPlan);
+    if (p6k) InterlockedExchangeAdd(&k.p6PlanUs[ki], planUs);
+    InterlockedExchangeAdd(&k.pkPlanUs[kk], planUs);
     P5Log5();
     return r;
 }
@@ -540,12 +631,18 @@ static void ApplyP5(const wchar_t* ini) {
     const int tk = GetPrivateProfileIntW(L"RouteSnap", L"TakeKinds", 8, ini);
     g_p6LogUs = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"P6LogMs", 20, ini), 0, 600000) * 1000;
     k.p6Early = GetPrivateProfileIntW(L"RouteSnap", L"P6EarlyCopy", 0, ini) ? 1 : 0;  // 0.36.56 (§24.14); runtime switch p6Early
+    k.p6fbOn = GetPrivateProfileIntW(L"RouteSnap", L"TakeForeign", 0, ini) ? 1 : 0;  // docs/189 §4 phase 4; runtime switch p6fbOn
     g_p5TakeRfp = tk & 8;
     k.p6Plan = tk & 1;
     k.p6Share = GetPrivateProfileIntW(L"RouteSnap", L"ShareCuts", tk & 1, ini) ? 1 : 0;
+    // docs/189 phase 2c (0.36.57): TakeKindsAll=1 (runtime switch p6All, --ab routesnapkinds) also takes the own-task A10 Replan
+    // and PlanFromPoint jobs; they exist only with [RouteAsync] Kinds bits 1 / 2 (A10 off in the release config)
+    k.p6All = GetPrivateProfileIntW(L"RouteSnap", L"TakeKindsAll", 0, ini) ? 1 : 0;
+    if (tk & 6) Log("route snapshot P5: TakeKinds bits 2 and 4 are ignored: Replan and PlanFromPoint are taken with TakeKindsAll=1");
     const LONG take = P5TakeMask() & g_p4Kinds;
     if (!take) Log("route snapshot P5: TakeKinds & Kinds is 0: no answer is taken");
-    if (g_p4Kinds & 6) Log("route snapshot P5: Kinds bits 2 and 4 (Replan, PlanFromPoint) are never taken");
+    if (k.p6All && (g_p4Kinds & 6) != 6) Log("route snapshot P5: TakeKindsAll=1 but Kinds lacks bit 2 or 4: those kinds are not taken");
+    if (k.p6All && (k.arReady & 3) != 3) Log("route snapshot P5: TakeKindsAll=1 but [RouteAsync] Kinds hooks no Replan or PlanFromPoint (bits 1 / 2): no such job starts");
     if ((take & 8) && !(k.arReady & 4)) Log("route snapshot P5: [RouteAsync] Kinds has no ReplanFromPosition (4): no Mode=2 job of it will start");
     if ((take & 1) && !k.p6Share) Log("route snapshot P5: Route.Plan taken without ShareCuts: a START behind a busy job gets no cut (docs/94 §22.30.4 G2)");
     k.m2Take = 1;
@@ -555,10 +652,14 @@ static void ApplyP5(const wchar_t* ini) {
         "sim thread; fallback = the game's own plan%s%s", take == 9 ? "Route.Plan (own) and ReplanFromPosition" : take & 1 ? "Route.Plan (own)" :
         "ReplanFromPosition", k.p6Share, g_p5Verify, g_p5VerLend ? "; VerifyLend=1 (verify jobs lend +0x918 too)" : "",
         k.p6Early ? "; P6EarlyCopy=1 (own-only copies before the job's +0x918)" : "");
+    if (k.p6All) Log("route snapshot P5: TakeKindsAll=1: own Replan and PlanFromPoint jobs take the clone answer too (docs/189 phase 2c)");
+    if (k.p6fbOn) Log("route snapshot P5: TakeForeign=1: FallbackAsync foreign Route.Plan jobs take the clone answer too (never verify; "
+                      "FbJobCapMs kept in the clone run)%s", take & 1 ? "" : " - inactive: TakeKinds has no Route.Plan bit 1");
 #ifdef TS3N_FAULTINJ
     g_fiMask = GetPrivateProfileIntW(L"RouteSnap", L"FaultInject", 0, ini) & FI_LIVE;
     g_fiEvery = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"FaultInjectEvery", 10, ini), 1, 100000);
     Log("route snapshot P5: FAULTINJ build (docs/157): FaultInject=0x%lX every %ld armed plans", g_fiMask, g_fiEvery);
 #endif
     ApplyP5b(ini);
+    ApplySl(ini);
 }
