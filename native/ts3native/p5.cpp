@@ -36,7 +36,7 @@ static int StlModeNow();
 static void StlRunBegin(int slm);
 static void StlRunEnd();
 static bool StlActDefer(int slm, LONG w0);
-static bool StlJob(int slm, LONG w0, bool* globOut);
+static bool StlJob(int slm, LONG w0, bool* globOut, bool* fpOnly = NULL);
 static void StlVerify(int slm, LONG w0, int eq);
 static void ApplySl(const wchar_t* ini);
 

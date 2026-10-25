@@ -1562,6 +1562,12 @@ rpc.exports = {
           ...n('pkAfSkip', 2), ...n('pkSpare', 1));
       // v128 (docs/189 §4.1 phase 4, p5.cpp): [RouteSnap] TakeForeign, FallbackAsync foreign Route.Plan jobs armed for the clone answer
       if (c.readS32() >= 128) f.push('p6fbOn', 'p6fbArmed', 'p6fbTaken', 'p6fbGame', 'p6fbCloneDl', 'p6fbCloneCapped', ...n('p6fbSpare', 2));
+      // v126 / v127 / v128 reserved (other branches; their names replace these at merge)
+      // v129 (docs/189 §9, snap.cpp / stalelot.cpp): [RouteSnap] StaleLotFp. fplCov_<i>: 0 W6, 1 FPCORE, 2 PRIVATE, 3 FPREMOVE;
+      // fplGrid_<i>: grid removes 0 no-op, 1 real, 2 not judged; fplMat_<i>: 0 both clean, 1 fp-only, 2 both stale, 3 must be 0;
+      // fplVer_<i>: fp-only verify 0 equal, 1 differs, 2 n/c; fplFb_<i>: 0 set cap, 1 walk fault, 2 tripped off
+      if (c.readS32() >= 129) f.push('fplMode', 'fplReady', ...n('fplCov', 4), ...n('fplGrid', 3), ...n('fplMat', 4), ...n('fplVer', 3),
+          ...n('fplFb', 3), 'fplGridReads', 'fplGridRecs', 'fplGridTrip', 'fplOff', ...n('fplSpare', 9));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

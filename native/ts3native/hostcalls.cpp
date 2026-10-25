@@ -189,7 +189,7 @@ static int __cdecl HcDoorEnter(DWORD* slot) {
         bool stale;
         xRow = DmxFind(key, xGen, xDel, HcNow(), &stale);
         if (stale) InterlockedIncrement(&k.dmxInval);
-        // mode 1 self-check (0.36.61, integration review): every 8th valid row is asked anyway and compared like mode 2; a
+        // mode 1 self-check (0.36.63, integration review): every 8th valid row is asked anyway and compared like mode 2; a
         // mismatch turns the memo off for the session (DmxShadow), so an acting session can still see a wrong answer
         if (xRow && xm == 1 && (InterlockedIncrement(&g_dmxSelf) & 7)) {
             InterlockedIncrement(&k.dmxHit);
@@ -309,7 +309,7 @@ static bool ApplyHostCalls(const wchar_t* ini) {
     const LONG how = HcInstallDoor(P4_DOOR_AT, P4_DOOR_TARGET);
     if (how) k.hcReady |= 2, Log("OK   door stub 0x%08lX -> 0x%08lX %s", P4_DOOR_AT, P4_DOOR_TARGET, kHow[how]);
     else Log("SKIP door stub: 0x%08lX is not `call 0x%08lX` and no known owner; door counters and the memo stay off", P4_DOOR_AT, P4_DOOR_TARGET);
-    // 0.36.61 (integration review): the generation (DmxGen) moves only through routesnap's World_FireEvent hook (snReady bit 1)
+    // 0.36.63 (integration review): the generation (DmxGen) moves only through routesnap's World_FireEvent hook (snReady bit 1)
     // and IC slots (bit 2); without both a row would never be invalidated by a portal or lot change
     if (memoX >= 0 && how && (ts3native_counters.snReady & 6) != 6)
         Log("SKIP door memo x: DoorMemoX=%ld needs the route snapshot's World_FireEvent hook and IC slots (snReady 0x%lX)", memoX,

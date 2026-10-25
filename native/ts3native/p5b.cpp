@@ -74,7 +74,7 @@ enum { P5B_NO, P5B_STEER, P5B_G12, P5B_G0, P5B_FREE, P5B_HOLD, P5B_AU };  // P5B
 // Q1 conditional), 5 (writers unknown), 12 (read families admitted by ReleaseGates; F-A is the C-A key P5c admits; F-D / F-E /
 // F-F share keys 0x62F782 / 0x62FB74 and are not told apart here; F-G is the docs/155 race), 13-14 (unrecorded rebuilds).
 static const LONG kHgSites = 1 << 0 | 1 << 3 | 1 << 4 | 1 << 6 | 1 << 7 | 1 << 8 | 1 << 9;
-// HoldKeyed=2 (0.36.61, docs/189 §10): sites 1, 2, 10, 11, 15 too. Their only unrecorded write is the room-record fill under
+// HoldKeyed=2 (0.36.63, docs/189 §10): sites 1, 2, 10, 11, 15 too. Their only unrecorded write is the room-record fill under
 // 0x63D2F0, which a clone run never reads (private room copies, A* object and node table; the lot-table insert is W5). Site 10
 // then holds +0x918 through the sim's whole sync plan, like a plain acquire's plan under FreeLock already does (C_PLAN)
 static const LONG kHgSites2 = kHgSites | 1 << 1 | 1 << 2 | 1 << 10 | 1 << 11 | 1 << 15;
