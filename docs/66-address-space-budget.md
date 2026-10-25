@@ -197,6 +197,8 @@ S1 + S2 recover roughly half the cost (~70-90 MB) for little work; S3 only after
 
 ### 7.1 Slimming ranked and built 2026-10-25 (ts3native 0.36.73, counters v132, not run)
 
+**Parked 2026-10-25: P6 stopped, see docs/189 §17.** All P5/P6 switches ship off; P6 no longer gates v0.2.0.
+
 Rodney's call: slim the clone only where the gain is big (>= ~30 MB of largest free block or clearly dominant), then move it out of process (docs/194). Ranking rule (2026-10-25): first the big items that also help the helper (docs/194 §9: one build + heap per epoch, per-lot on demand); items that matter only while the clone lives in the game get built only if cheap (< ~2 h) and big, else they are the fallback if docs/194 G0 fails. A-numbers re-cut the S-rows above; MB = largest free block regained, from the §7 measurements, all [inferred] until `p6-slim-verify` runs. Load-time evidence: every routesnap log builds the clone twice at load ("asked by replay.cpp:1939" after world event 9 / 0x0A, then ":1945" at event 7 after the load's G build, 190-280 ms each), both alive until the consumer applies the second EPOCH, so `rpKBMax` ~2x `rpKB` [measured: crashn-rerun, g1dump4, p6fix-ab2, p6int-kinds logs].
 
 | # | Option | MB regained | Effort / risk | Out-of-process move | Built |

@@ -1,5 +1,7 @@
 # 189. P6 and the sim's wait behind route jobs: the whole problem, why P6 measures ~0, and the plan that removes the wait
 
+**Parked 2026-10-25: P6 stopped, see docs/189 §17.** All P5/P6 switches ship off; P6 no longer gates v0.2.0.
+
 Written 2026-10-25. **Design and plan only:** no code change, no build, no game run. Inputs: PLAN.md "Resume here", docs/116, docs/94 §21-§24 (§24.11 lock-hold analysis, §24.13 G1 v2, §24.8 clone defect), docs/182, docs/178 §9, docs/159, docs/160, docs/161, docs/86-90, docs/137, docs/140, docs/174, docs/175, docs/81-83, docs/134, docs/152, docs/158, docs/183, docs/164; `native/ts3native/ts3native.cpp` (`ServeAsync`, `LockAcquireAsync`, `WaitAsyncDone`), `routegate.cpp`, `rtsites.cpp`, `p5.cpp`, `p5c.cpp`, `p4clone.cpp`, `snap.cpp`, `replay.cpp`, `hostcalls.cpp`; run data named per row. The two P6 fixes another agent builds in the `p6fix` worktree (`[RouteSnap] P6EarlyCopy`, counters v122; P6Rebase, per the registry reservation **not built** yet; docs/94 §24.14 when it lands) are treated as given inputs. Tags: **[verified source]** = read in our code or the disassembly-backed docs; **[measured]** = run counters or run files; **[inferred]** = derived, method named. Effort = wall clock for Claude with agents; game runs and clean nights listed apart.
 
 ## 0. Summary

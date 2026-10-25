@@ -1,5 +1,7 @@
 # 194. Routing out of process: the P5/P6 clone and its A\* jobs in a helper process
 
+**Parked 2026-10-25: P6 stopped, see docs/189 §17.** All P5/P6 switches ship off; P6 no longer gates v0.2.0.
+
 Written 2026-10-25. **Static design study only:** no game run, no native build, no harness edit. Decision being designed (Rodney, 2026-10-25): after the P5/P6 clone is slimmed for its own gains (docs/66 §7 S1-S3, separate agent), move the clone and the clone-run A\* jobs **out of the 32-bit game process** into a helper, to give back the largest-free-block cost of routesnap. EA's own routing data stays in the game: the sim thread reads it every tick.
 
 Inputs: docs/66 §7 (clone memory cost), docs/116 (go/no-go), docs/94 §12 (P4 redirect), §14/§16/§21 (P3 images, P3-B replay clone, provider), §17 (non-routing live reads N1-N12), §19 + §22 (P5 door answers, mod guard, answer move), docs/182 (replay records off the lock), docs/119 + PLAN M1.1 (monohost maps TS3W.exe as a library), docs/123 (world image restore at the same addresses), docs/159 (host-call wait), docs/105 (portal answers), docs/157 (P5 failure modes), docs/189 (P6 whole-problem plan), docs/102 / docs/131 (indirect calls), docs/187 + `docs/data/apex-hooks.csv` (Apex sites).
