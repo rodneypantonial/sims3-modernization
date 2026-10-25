@@ -3761,10 +3761,12 @@ static bool RpDrainBody(bool lock) {
     }
     return false;
 }
+static void LuPoll();  // lotuse.cpp: [RouteSnap] LotUseReadout walk, between rounds
 static DWORD WINAPI RpThread(void*) {
     g_rpTid = GetCurrentThreadId();
     while (!g_rpStop) {
         WaitForSingleObject(g_rpEvent, 1000);
+        LuPoll();
         RpDrain(true);
     }
     return 0;
