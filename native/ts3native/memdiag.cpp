@@ -251,10 +251,11 @@ static void MdMark(const char* tag) {
 // ---------------------------------------------------------------------------------------------------------------------
 // self-test: inject known sizes, check each field moves by them (both on the way up and back down where the step undoes)
 
-static void MdTake(MdVals& x) {
+static u64 MdTake(MdVals& x, const void* view = NULL, size_t len = 0) {  // returns the walk's MEM_MAPPED bytes in the view
     UdMemStat s;
-    UdMemWalk(s, NULL);
+    UdMemWalk(s, NULL, view, len);
     MdValues(s, UdPrivateUsage(), x);
+    return s.ownMapped;
 }
 
 typedef void* (*MdActFn)(void* st, bool on);  // on: allocate, returns state; off: free it
@@ -343,6 +344,44 @@ static DWORD MdStep(const char* name, MdActFn act, const MdWant* w, int n, bool 
     return bad;
 }
 
+// File mapping: the game maps and unmaps files all the time (streaming), so the whole-process map total moves by other
+// mappings during the step (run 2026-10-25: +36.12 / back -30.62). The check is the walk's own count of our view: the walk
+// that sums the map field must count all 32 MB of it as MEM_MAPPED while mapped and none after the unmap. The total is
+// compared too; a try whose total missed while the view was exact is retried (other mappings moved), and after 3 such tries
+// the view count decides. Returns 0 ok, 1 retry, 2 fail.
+static int MdMapVerdict(u64 viewDuring, u64 viewAfter, u64 want, double up, double dn, double tol, bool last) {
+    if (viewDuring != want) return 2;  // the walk did not count our view exactly
+    if (viewAfter) return last ? 2 : 1;  // a mapping in our range after the unmap (address reused, or the unmap failed)
+    const double w = want / 1048576.0;
+    if (fabs(up - w) > tol || fabs(dn - w) > tol) return last ? 0 : 1;  // the total moved by other mappings only
+    return 0;
+}
+static DWORD MdStepMap(double tol) {
+    const u64 want = 32ull << 20;
+    const double MB = 1.0 / (1 << 20);
+    MdVals a, b, c;
+    u64 vb = 0, vc = 0;
+    int tries = 0, v = 1;
+    double up = 0, dn = 0;
+    while (v == 1) {
+        tries++;
+        MdTake(a);
+        void* st = MdActMap(NULL, true);
+        if (!st) { Log("diag: mem selftest file mapping 32 MB: allocation failed"); return 1u << MD_MAP; }
+        vb = MdTake(b, st, want);
+        MdActMap(st, false);
+        vc = MdTake(c, st, want);
+        up = b.v[MD_MAP] - a.v[MD_MAP], dn = b.v[MD_MAP] - c.v[MD_MAP];
+        v = MdMapVerdict(vb, vc, want, up, dn, tol, tries >= 3);
+    }
+    char note[64] = "total moved by other mappings, not compared";
+    if (fabs(up - want * MB) <= tol && fabs(dn - want * MB) <= tol) sprintf_s(note, "total within +-%.2f", tol);
+    Log("diag: mem selftest file mapping 32 MB map view %+.2f, after %.2f (want %+.2f exact); total %+.2f, back %+.2f, other "
+        "mappings %+.2f / %+.2f (%s) %s, try %d", vb * MB, vc * MB, want * MB, up, -dn, up - vb * MB, (vb - vc) * MB - dn,
+        note, v ? "FAIL" : "ok", tries);
+    return v ? 1u << MD_MAP : 0;
+}
+
 // game = in the game (EA heap steps, wider tolerances for the other threads' allocations); false = host selftest.
 static bool MdSelfTest(bool game) {
     const double t = game ? 3.0 : 1.0;  // OS private bytes and walk sums: MB of noise allowed per step
@@ -355,7 +394,8 @@ static bool MdSelfTest(bool game) {
     run("arena 64 MiB reserve, 16 MB commit", MdActArena, {{MD_MIRES, 64, 0.5}, {MD_MICOM, 16, 0.5}, {MD_PRIV, 16, t}, {MD_WPRIV, 16, t}}, true);
     // the stack is freed by the thread's exit, not by us: checked on the way up only
     run("thread stack 4 MB reserve", MdActStack, {{MD_STKRES, 4, 0.5}, {MD_MIRES, 0, 0.5}}, false);
-    run("file mapping 32 MB", MdActMap, {{MD_MAP, 32, 0.5}}, true);
+    checked |= 1u << MD_MAP;
+    bad |= MdStepMap(0.5);
     run("routesnap heap 4 MB", MdActRp, {{MD_RP, 4, game ? 1.0 : 0.01}}, true);
     const bool ea = game && MdEaUsable();
     if (ea) run("EA heap direct block 8 MB", MdActEa, {{MD_EADIR, 8, 0.1}, {MD_EADIRN, 1, 0}, {MD_PRIV, 8, t}}, true);
