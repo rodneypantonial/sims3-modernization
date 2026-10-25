@@ -153,7 +153,7 @@ static DWORD P5cRelMatch(const CONTEXT* c) {
         const P5cRel& r = g_p5cRel[best & 63];
         if (!first) first = r.obj;
         Log("P5c: fault register %s %08lX is +0x%lX into object %08lX (vt %08lX, count %ld before) released %ld releases ago "
-            "by the flush from %08lX, %lld us before the fault", names[i], regs[i], regs[i] - r.obj, r.obj, r.vt, r.count,
+            "by the flush from %08lX, %ld us before the fault", names[i], regs[i], regs[i] - r.obj, r.obj, r.vt, r.count,
             n - 1 - best, r.site, UsSince(r.t));
     }
     return first;
