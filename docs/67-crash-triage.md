@@ -437,4 +437,5 @@ No fix is clear: a logging round.
 - Selftest: `TestCrashForensics` adds a fake wild call in a freed ring block (dump + 2 ring hits) and the node check on dummies (`.rdata` vtable passes, garbage and unreadable count, NULL skipped).
 - Rerun: `tools/harness/queues/crasho-rerun.json` (`ip-p6int-hold2-ab-crasho` only, same settings as rung 3, `asi.crasho` = `out-crasho`, `[CrashForensics] Enabled=1 Guards=1 OurEvents=1 DbIndexLog=1 SceneTreeGuard=1`, `noiseCheck` false, `minCounters` 131). Read: `SCENE NODE BAD` names the node and its parent; a P5 heap ring or P5c hit on the node, `ecx` or eip = ours (that free's tag names P5c flush vs replay); a crash with neither = an EA heap walk around the fault addresses next. Fixed = 2 clean runs. If the rerun is clean, an isolating pair (`RecsUnlocked=0` + `InsFreeInPlace=0` vs `FreeLock=0`) on the same rung splits the two free families (not queued).
 
-| Effort | ~1 h analysis, ~20 min logging code; live: build ~10 min (after the ladder's timing rungs), 2 runs of ~25 min |
+| Build | `game-copy/ts3native.asi.crasho` = `native/ts3native/out-crasho` (0.36.71), sha256 `5A77EAEDB18AEC48A925BE5B4F6AB58EF325AEA9A90C47C66FF17831CEFEDFCC`; selftest ok, `selftest-all` 112 PASS; docs/68 row + `apex-sites.csv` C2 for `0xC5FA60` |
+| Effort | ~1 h analysis, ~20 min logging code, ~15 min build; live: 2 runs of ~25 min |
