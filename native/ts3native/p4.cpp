@@ -951,14 +951,14 @@ static int P4TieN(const DWORD* starts, const DWORD* goals) {
 // --- compare (docs/94 §13 rules, exact under G) ---
 static bool P4Eq(float a, float b) { return *(const DWORD*)&a == *(const DWORD*)&b; }
 // tieN: P4TieN of the job; a goal index that differs inside the tie set is M1 goal-tie (nothing else compared, §13)
-static int P4Classify(const P4Ans& g, const P4Ans& c, LONG nr, int tieN, bool stale = false) {
+static int P4Classify(const P4Ans& g, const P4Ans& c, LONG nr, int tieN, bool stale = false, bool count = true) {
     const int mg = P4MType(g), mc = P4MType(c);
     const DWORD sg = g.nPaths ? g.p[0].status : 0, sc = c.nPaths ? c.p[0].status : 0;
     int cls;
     if (mg != mc || sg != sc) cls = 3;
     else if (mg != 1) cls = 0;
     else if (g.out2 != c.out2 && tieN && g.out2 >= 0 && c.out2 >= 0 && g.out2 < tieN && c.out2 < tieN) {
-        if (!nr && !stale) InterlockedIncrement(&ts3native_counters.snM1Tie);  // with nr / stale it is M5 below
+        if (!nr && !stale && count) InterlockedIncrement(&ts3native_counters.snM1Tie);  // with nr / stale it is M5 below
         cls = 1;
     } else {
         bool m2 = g.out1 != c.out1 || g.out2 != c.out2 || g.nPaths != c.nPaths, m1 = false;

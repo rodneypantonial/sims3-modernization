@@ -23530,5 +23530,140 @@
       },
       "maxMinutes": 10
     }
+  },
+  {
+    "id": "route-queuefull-stalelot-loop",
+    "bug": "docs/189 §2 cause 2: P5c refuses 50-67% of take attempts on a GLOBAL rule (any recorded write since the cut), so P6 takes only 14% BP / 29% IP of jobs",
+    "fix": "native [RouteSnap] StaleLot (docs/189 §8, docs/94 §24.16): native_set routesnapstalelot per arm (1 acting on, 0 off); ini StaleLot=2 (installs ring + read-set detour), TakeKinds=9, P5c on",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. route-queuefull-p6-loop with only the StaleLot switch toggled (P6 and P6EarlyCopy as the ini says). Correctness first: shadow (stlMode 2) with VerifyEvery=1 must show stlVer_1 = 0 before any acting arm.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash; stlActOff 0; stlMat_3 0; on arms stlActTaken > 0 and p6Taken_0 share above off arms; stlWorld names the world kinds that still refuse",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "routesnapstalelot": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "start: 30+ Go Here plans in one tick"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10,
+          "note": "exit: replan of every routing Sim",
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 3,
+          "maxS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 5,
+          "note": "everyone home, through the doors"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 4
+        },
+        {
+          "cmd": "build_mode",
+          "setup": false,
+          "args": {
+            "on": false
+          },
+          "waitS": 10
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 10
+    }
   }
 ]

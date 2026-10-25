@@ -571,6 +571,57 @@ static const double kCycHz = 2.3e9;  // i7-11800H base clock; the cycle count ti
 static inline LONG64 CycNow() { ULONG64 c = 0; QueryThreadCycleTime(GetCurrentThread(), &c); return (LONG64)c; }
 static double CycMsPerS(LONG64 cyc, double secs) { return secs > 0 ? cyc / (kCycHz / 1000.0) / secs : 0.0; }
 static volatile LONG64 g_cyCut, g_cyCopy, g_cyRebase, g_cyApply, g_cyRpAudit;  // sim cut, copies (any thread), rebases, consumer holds, replay audit
+// 0.36.59 (docs/189 phase 2, [RouteSnap] StaleLot, stalelot.cpp): the write ring. Every g_spWrites increment SpNote makes
+// (always under SpLockD, so ring writers are serialized) also stores (seq, lot key or world-level kind) in slot seq & mask.
+// Seqlock per slot: seq = 0, then the fields, then seq = s; a reader takes a slot only if seq reads s before and after the
+// fields. An increment anywhere else (replay.cpp lock-key cover, fault injection, tests) leaves its slot without its seq:
+// readers see "unknown" and treat the job as stale (conservative by construction).
+enum { SLW_LOT, SLW_EPOCH, SLW_LOTEV, SLW_R, SLW_GRID, SLW_TILES, SLW_GBUILD, SLW_FP, SLW_W6, SLW_TABLE, SLW_LOT0, SLW_NOKEY, SLW_N };
+static const LONG kStlRing = 1024;  // ~0.5 s at the measured ~1,600-1,900 writes/s; a wider window is stale (overflow)
+struct StlEnt { volatile LONG seq; LONG kind; DWORD lo, hi; };
+static StlEnt g_stlRing[kStlRing];
+static volatile LONG g_stlOn;  // ring kept ([RouteSnap] StaleLot != 0 at load)
+static void SpWrite(int kind, unsigned __int64 key) {  // SpLockD held
+    const LONG s = InterlockedIncrement(&g_spWrites);
+    if (!g_stlOn) return;
+    if (kind == SLW_LOT && !key) kind = SLW_LOT0;  // open ground / lot 0: world-level (Q-less map nodes, no lot to name)
+    StlEnt& e = g_stlRing[s & (kStlRing - 1)];
+    InterlockedExchange(&e.seq, 0);
+    e.kind = kind, e.lo = (DWORD)key, e.hi = (DWORD)(key >> 32);
+    InterlockedExchange(&e.seq, s);
+    InterlockedIncrement(&ts3native_counters.stlWrites[kind == SLW_LOT ? 0 : 1]);
+}
+// a writer leaf's lot (lot-keyed kinds) or its world-level kind. Lot-keyed only where the lot is an argument or the Q's own
+// key: W1 / W2 Q+0x18/+0x1C (as replay.cpp RpQKey), W3 args 1-2, W4 the lot graph's key +0/+4, LOTREMOVEFP args 1-2.
+// Everything else changes state outside one lot's Q / graph (R, grid, blocked-node map, tiles, footprint objects and their
+// polygon caches, the lot table): world-level, as the global rule
+static int StlClassify(const SnSite& s, const DWORD* slot, unsigned __int64* key) {
+    *key = 0;
+    __try {
+        switch (s.leaf) {
+            case SL_W1: case SL_W2: {
+                const u8* q = (const u8*)(uintptr_t)slot[-2];
+                if (q) *key = ((unsigned __int64)SpD(q + 0x1C) << 32) | SpD(q + 0x18);
+                return SLW_LOT;
+            }
+            case SL_W3: *key = ((unsigned __int64)slot[2] << 32) | slot[1]; return SLW_LOT;
+            case SL_W4: {
+                const u8* g = (const u8*)(uintptr_t)slot[1];
+                if (g) *key = ((unsigned __int64)SpD(g + 4) << 32) | SpD(g);
+                return SLW_LOT;
+            }
+            case SL_LOTREMOVEFP: return SnLot(s, slot, key) ? SLW_LOT : SLW_NOKEY;
+            case SL_W5: case SL_REMOVELOT: return SLW_TABLE;
+            case SL_W6: return SLW_W6;
+            case SL_FPCORE: case SL_PRIVATE: case SL_FPREMOVE: return SLW_FP;
+            case SL_APPLYLOT: case SL_RESTORE: return SLW_R;
+            case SL_GRIDADD: case SL_GRIDREMOVE: return SLW_GRID;
+            case SL_HIGHCOST: case SL_MARKREMOVE: return SLW_TILES;
+            case SL_GBUILD: case SL_BLEND: return SLW_GBUILD;
+            default: return SLW_NOKEY;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { *key = 0; return SLW_NOKEY; }
+}
 // from SnEnter (routesnap.cpp), every thread, before P1's own counting returns
 static void SpNote(int i, const DWORD* slot) {
     if (!g_spOn) return;
@@ -580,10 +631,14 @@ static void SpNote(int i, const DWORD* slot) {
     __try {
         if (i == SN_WEV) {
             const DWORD id = slot[2];
-            if (id == 5 || id == 7 || id == 9 || id == 0x0A) g_spD.flags |= SPD_EPOCH, InterlockedIncrement(&g_spWrites);
-            else if (id >= 0x0D && id <= 0x10) g_spD.flags |= SPD_LOTS | SPD_GRID, InterlockedIncrement(&g_spWrites);
+            if (id == 5 || id == 7 || id == 9 || id == 0x0A) g_spD.flags |= SPD_EPOCH, SpWrite(SLW_EPOCH, 0);
+            else if (id >= 0x0D && id <= 0x10) g_spD.flags |= SPD_LOTS | SPD_GRID, SpWrite(SLW_LOTEV, 0);
         } else if (i != SN_FPEN) {
-            if (s.leaf != SL_SRC) InterlockedIncrement(&g_spWrites);
+            if (s.leaf != SL_SRC) {
+                unsigned __int64 lk;
+                const int kind = StlClassify(s, slot, &lk);
+                SpWrite(kind, lk);
+            }
             unsigned __int64 key;
             switch (s.leaf) {
                 case SL_W1: case SL_W2: case SL_W3: case SL_W4: case SL_W5: case SL_W6: case SL_FPCORE: case SL_PRIVATE:

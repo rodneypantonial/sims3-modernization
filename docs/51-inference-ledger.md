@@ -4585,3 +4585,14 @@ Same columns as §3. Sources: `p5.cpp` (`P5EarlyCopy`, `P5EarlyRecheck`, `P5Earl
 | I-94-544 | 94 §24.14.3 | A worker-made cut races the sim's `PcBorrow`, which writes `g_pcCutW` / `g_pcCutQpc` / `g_pcBorrowed` without `+0x918` while a job is busy | read of `PcCutFn` / `PcBorrow` callers | - | - | - | verified (source) |
 | I-94-545 | 94 §24.14.3 | A rebase cut cannot fit the live-plan budget on BP: cut ~9.1 ms (+ drain, + a non-own-only copy) vs g 4.24 ms | `PcCutFn` split (§22.30.4 3a) | - | cut after few lot writes stays >= g | split shows a cut < ~2 ms after lot-only writes | inferred |
 | I-94-546 | 94 §24.14.4 | P6EarlyCopy shortens each early-copied job's `A_RUNNING` span by its copy and acquire waits (~5-9 ms BP, ~4-5 ms IP per taken job) and leaves the take rate unchanged | `p6fix-verify.json` job 3 (ABBA, `wait-ab.ts` keys 0x760BFF / 0x62EF7A / 0x631F40, `p6jStartUs`) | `route-queuefull-p6-loop` | on arms lower A_RUNNING-keyed waits, `p6Taken_0 / p6Plans_0` as off-run P6 | on arms not lower | inferred |
+
+## 343. Additions 2026-10-25 (docs/189 phase 2, docs/94 §24.16, `[RouteSnap] StaleLot` built, not run)
+
+Same columns as §3. Sources: `snap.cpp` (`SpNote`, `SpWrite`, `SlClassify`), `stalelot.cpp`, `p5.cpp` (`P5Plan`, `P5EarlyCopy`), `p5c.cpp`; raw call / branch scans of the Steam 1.67 `.text`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-189-4 | 189 §8.2 | `LotTable_Find 0x627E00` has 4 direct callers (Contains x2, LotGraph_Reset, GetOrInsert) and no branch into its first 5 bytes | raw rel32 / rel8 / jcc scan of `.text` | - | - | - | verified (scan) |
+| I-189-5 | 189 §8.2 | The clone run's lot reads are the `LotTable_Find` keys plus the active lot (no lot reached by pointer only changes the answer) | shadow + `VerifyEvery=1`: per-lot-only verify jobs (`stlVer`) | `route-queuefull-replan-loop` BP + IP | `stlVer_1` = 0 over >= 1,000 per-lot-only jobs | any `stlVer_1` > 0 | inferred (open; acting guarded by the tripwire) |
+| I-189-6 | 189 §8.1 | W1 / W2 / W3 / W4 / LOTREMOVEFP change only the lot named by their Q or argument (everything they change outside it is also a world-level leaf) | static read of the leaves (docs/83 §6) + the shadow above | same | same | same | inferred |
+| I-189-7 | 189 §8.4 | Per-lot staleness raises the take rate to >= 70% IP | `stlMat` per-lot-only share in the shadow run | same | `stlMat_1 / (stlMat_1 + stlMat_2)` large | world-level writes (`stlWorld`, mostly FP / W6) dominate | inferred (expected low until footprint writes get lots) |

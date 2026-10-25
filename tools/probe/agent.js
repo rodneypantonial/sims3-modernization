@@ -1224,7 +1224,7 @@ rpc.exports = {
       'arOrphan', 'arReserved'); // 0.22.0: design A10 (+0x14A4..0x1523)
     if (c.readS32() >= 41) f.push('mhReady', 'orMode', 'orShadow', 'orCalls', 'orTaken', ...['State', 'Try', 'Lot', 'Cache', 'Shape',
       'Trip'].map(n => `orFb${n}`), 'orUs', 'orMaxUs', 'orShadowRuns', 'orShadowMismatch', 'orHits'); // 0.22.1: read-only IsPointObstructedBySim (+0x1524..)
-    if (c.readS32() >= 42) f.push('slReady', 'slMode', 'slShadow', 'slCalls', 'slTaken', 'slUs', 'slMaxUs', 'slPass12', 'slPass0',
+    if (c.readS32() >= 42) f.push('stlReady', 'stlMode', 'slShadow', 'slCalls', 'slTaken', 'slUs', 'slMaxUs', 'slPass12', 'slPass0',
       ...['Gate', 'Miss', 'Portal', 'Lock', 'Managed', 'Table'].map(n => `slDrop${n}`),
       ...['State', 'Nested', 'Broken', 'Try'].map(n => `slFb${n}`), 'slShadowRuns', 'slShadowMismatch', 'slShadowDrop',
       'slRefSwap', 'slRelRetry'); // 0.22.2: design SH slot position hold (+0x1564..)
@@ -1539,6 +1539,15 @@ rpc.exports = {
       // before the acquire, 1 plan-entry recheck, 2 unused; p6eSkip_<i>: 0 not own-only, 1 stale / storm, 2 no cut / provider)
       if (c.readS32() >= 122) f.push('p6Early', 'p6eCopies', 'p6eRefused', 'p6eUsed', ...n('p6eRel', 3), ...n('p6eSkip', 3), 'p6eUs',
           'p6eCopyUs', ...n('p6eSpare', 4));
+      // v123 / v124 reserved (P6 phase 0 / phase 1 branches; their names replace these at merge)
+      if (c.readS32() >= 123) f.push(...n('v123Res', 176));
+      if (c.readS32() >= 124) f.push(...n('v124Res', 48));
+      // v125 (docs/189 phase 2, stalelot.cpp): [RouteSnap] StaleLot. stlMat_<arm*4+i>: arm 0 shadow, 1 acting; i 0 both clean,
+      // 1 per-lot-only, 2 both stale, 3 global clean + lot stale; stlWhy_<i>: 0 read lot, 1 world, 2 unknown, 3 ring, 4 set cap,
+      // 5 no set; stlWorld_<SLW_*>; stlVer_<i>: per-lot-only verify 0 equal, 1 differs, 2 n/c
+      if (c.readS32() >= 125) f.push('stlMode', 'stlReady', 'stlJobs', ...n('stlMat', 8), ...n('stlWhy', 6), ...n('stlWorld', 12),
+          ...n('stlWrites', 2), ...n('stlReadHist', 8), ...n('stlVer', 3), 'stlNoRun', 'stlFinds', 'stlFaults', 'stlActTaken', 'stlActOff',
+          ...n('stlSpare', 1));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

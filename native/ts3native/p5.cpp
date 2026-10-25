@@ -30,6 +30,15 @@ static void P5cTake();                          // p5c.cpp: P5bEnd
 static bool P5cStale(DWORD seq);                // p5c.cpp: a recorded routing write since the cut: never take the answer
 static bool P5cStaleEarly(DWORD seq, bool verify);  // p5c.cpp: the same, known before the acquire (0.35.26)
 static bool P5cStaleNow(DWORD seq, bool verify);    // p5c.cpp: P5cStaleEarly's test without its count (P6EarlyCopy, 0.36.56)
+// stalelot.cpp (0.36.59, docs/189 phase 2): [RouteSnap] StaleLot arms, read set, verdicts
+static bool P5cRan();                           // p5c.cpp: this job's window opened with P5c admission
+static int StlModeNow();
+static void StlRunBegin(int slm);
+static void StlRunEnd();
+static bool StlActDefer(int slm, LONG w0);
+static bool StlJob(int slm, LONG w0, bool* globOut);
+static void StlVerify(int slm, LONG w0, int eq);
+static void ApplySl(const wchar_t* ini);
 
 static volatile LONG g_p5On;   // Mode=2 installed and not turned off
 static LONG g_p5TakeRfp = 8;   // [RouteSnap] TakeKinds bit 8: ReplanFromPosition answers taken (P5's default)
@@ -210,7 +219,7 @@ static void P5EarlyCopy(const AsyncJob* j) {
     if (!k.p6Early || j->p4 < 2) return;
     if (!j->p4Ver || !g_p5On || !k.m2Take || !(k.snP4Ready & 1) || g_p4Clone != &kPcProvider) { InterlockedIncrement(&k.p6eSkip[2]); return; }
     // P5Plan would skip the acquire: a recorded write since the cut (non-verify, P5c) or a refusal-storm pause
-    if (P5cStaleNow(j->seq, j->p4 == 3) || (g_p5StormUntil && GetTickCount64() < g_p5StormUntil)) { InterlockedIncrement(&k.p6eSkip[1]); return; }
+    if ((P5cStaleNow(j->seq, j->p4 == 3) && !StlActDefer(StlModeNow(), j->p4W)) || (g_p5StormUntil && GetTickCount64() < g_p5StormUntil)) { InterlockedIncrement(&k.p6eSkip[1]); return; }
     if (!PcAcquireOwnOnly(j->p4Ver)) { InterlockedIncrement(&k.p6eSkip[0]); return; }
     P5Early& x = g_p5e;
     LARGE_INTEGER t0;
@@ -298,6 +307,7 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     const bool verify = c.mode == 3;
     const bool noLend = verify && !g_p5VerLend;  // VerifyLend: the verify job's clone run also runs in the lent window
     const int ki = c.kind == 3;  // P6 split: 0 Route.Plan, 1 ReplanFromPosition
+    const int slm = StlModeNow();  // StaleLot arm, fixed for this plan (a flip between jobs takes effect at the next plan)
     LARGE_INTEGER tPlan;
     QueryPerformanceCounter(&tPlan);
     InterlockedIncrement(&k.m2Plans);
@@ -322,7 +332,9 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     if (why < 0 && (k.rtClosing || k.rtBusy)) why = P4_AB_EPOCH;
     if (why < 0 && P4Cold()) why = P4_AB_COLD;
     // 0.35.26 (docs/94 §22.30): an answer P5c refuses anyway (a routing write since the START cut) skips the acquire and the run
-    if (why < 0 && P5cStaleEarly(c.seq, verify)) why = P4_AB_EPOCH, g_p5EarlyStale++, p6Stale = true;
+    // StaleLot acting: only lot-keyed writes since the cut = decided after the run against its read set (slDef)
+    const bool slDef = why < 0 && P5cStaleNow(c.seq, verify) && StlActDefer(slm, c.w0);
+    if (why < 0 && !slDef && P5cStaleEarly(c.seq, verify)) why = P4_AB_EPOCH, g_p5EarlyStale++, p6Stale = true;
     if (why < 0 && g_p5StormUntil) {
         if (GetTickCount64() < g_p5StormUntil) why = P4_AB_OTHER, InterlockedIncrement(&k.p5StormSkips);
         else g_p5StormUntil = 0;
@@ -379,7 +391,10 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     LONG rel = 0;
     const LONG read0 = t_p4Read;  // the IC's own reader bits so far (P4RunClone resets the thread's)
     if (have && !lent) P5cLend((u8*)world + 0x918, noLend);
+    if (have) StlRunBegin(slm);  // StaleLot: the clone run's LotTable_Find keys = its read set
     if (have) rel = P4RunClone(c, cl, head, true);
+    StlRunEnd();
+    if (slm && !have) InterlockedIncrement(&k.stlNoRun);
     if (have || lent) P5cTake();  // also after a refused acquire in the window: +0x918 back before the game's plan
     if (have) {
         ran = true;
@@ -398,8 +413,20 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
     if (why < 0 && (k.rtClosing || k.rtBusy || c.epoch != (DWORD)g_spEpoch)) why = P4_AB_EPOCH;  // the world moved during the run
     // P5c: the lock was free; a routing write after the cut refuses the answer. A verify job (VerifyLend) is compared instead:
     // the game's plan below sees the write, the record classifies it as time skew (M5) through c.stale
+    const bool t_p5cWasRan = P5cRan();  // StaleLot: the P5c rule applies to this job (its window opened)
     const bool stale5c = P5cStale(c.seq);
-    if (why < 0 && stale5c && !verify) why = P4_AB_EPOCH, p6Stale = true;
+    // StaleLot (docs/189 phase 2): both verdicts on a clean-run non-verify job; the acting arm takes a job that only lot-keyed
+    // writes to lots the run did not read made stale (nr, the epoch test and every other refusal stay)
+    bool slTake = false;
+    if (slm && have && !verify && why < 0 && (t_p5cWasRan || slDef)) {
+        bool glob;
+        const bool lot = StlJob(slm, c.w0, &glob);
+        slTake = slm == 1 && stale5c && !lot;
+        if (slDef && glob && lot && !stale5c) why = P4_AB_EPOCH, p6Stale = true;  // deferred, no window: the per-lot verdict
+    }
+    if (slDef && !have && why < 0) why = P4_AB_EPOCH, p6Stale = true;  // deferred but never ran: stale as the global rule
+    if (why < 0 && stale5c && !verify && !slTake) why = P4_AB_EPOCH, p6Stale = true;
+    if (slTake && why < 0 && !nr) InterlockedIncrement(&k.stlActTaken);
     if (why < 0 && !g_p4Copy.valid) why = P4_AB_CAPTURE;
     if ((why == P4_AB_MANAGED || why == P4_AB_EVENT) && InterlockedIncrement(&k.m2Trips) >= kP5Trips) P5Off(P5_OFF_TRIPS, 0);
     if (why == P4_AB_FAULT) P5Off(P5_OFF_FAULT, 0);
@@ -432,9 +459,13 @@ static u8 P5Plan(void* world, void* edx, int* outList, int* starts, int* goals, 
             nr = P4NrBits(c.nr0, nr1, t_p4Read | read0 | c.cloneRead);
             c.stale = g_spWrites != c.w0;
             int cls = 4;
-            if (P4CaptureAnswerRaw(outList, r, out1 ? *out1 : -1, out2 ? *out2 : -1, &g_p4Live) && why < 0 && g_p4Copy.valid)
-                cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals), c.stale);
+            const bool capOk = P4CaptureAnswerRaw(outList, r, out1 ? *out1 : -1, out2 ? *out2 : -1, &g_p4Live) && why < 0 && g_p4Copy.valid;
+            if (capOk) cls = P4Classify(g_p4Live, g_p4Copy, nr, P4TieN(c.starts, c.goals), c.stale);
             else if (why < 0) why = P4_AB_CAPTURE;
+            if (slm && have) {  // StaleLot evidence: the raw class (no skew folding, no tie count); M0 / M1 = equal
+                const int raw = capOk && !nr ? P4Classify(g_p4Live, g_p4Copy, 0, P4TieN(c.starts, c.goals), false, false) : -1;
+                StlVerify(slm, c.w0, raw < 0 ? 2 : raw <= 1 ? 0 : 1);
+            }
             if (have && (cls == 2 || cls == 3) && g_p4ObsOn) P4ObCapture(c, cl.world);  // I-94-381: name an in-room M2 live
             if (have && cls < 4) P4LdCapture(c, cl.world, cls);  // docs/94 §24.8.4, [RouteSnap] M2LotDump (off by default)
             InterlockedIncrement(&k.m2Verify);
@@ -561,4 +592,5 @@ static void ApplyP5(const wchar_t* ini) {
     Log("route snapshot P5: FAULTINJ build (docs/157): FaultInject=0x%lX every %ld armed plans", g_fiMask, g_fiEvery);
 #endif
     ApplyP5b(ini);
+    ApplySl(ini);
 }
