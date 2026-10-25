@@ -152,14 +152,63 @@ static void MdLegend(const char* why) {
         bad[0] ? "; FAILED " : "", bad);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// suspect counters (docs/191 module 2): ts3fixes MemSuspects.cs reads managed counts (UIManager custom-control dictionary,
+// delegate invocation lists of docs/192 #1-#5) on the sim thread. Every diag: mem line leaves a "wanted" slot (its number,
+// tag, event); ts3fixes polls it over the text channel and answers with one "memsus: k=v ..." line, logged as
+//   diag: memsus #N <tag>[ ev=<ev>] k=v[?|!] ... lag=<ms> t=<s>     (N = the diag: mem sample it answers)
+// Ops on the 0x87 channel (UdTextMsg): 3 = [MemDiag] on (ts3fixes starts its poll task), 4 = a sample is wanted, 5 = the
+// managed self-test is wanted ([MemDiag] SelfTest=1, until a "memsus selftest PASS|FAIL" line). Validation marks are
+// ts3fixes' own (its self-test adds and removes a known entry per counter); native only relays.
+static SRWLOCK g_msLock = SRWLOCK_INIT;
+static volatile LONG g_msWantN, g_msDoneN, g_msLines;
+static char g_msTag[16], g_msEv[40];
+static DWORD g_msTick;
+static volatile LONG g_msSelfTest;  // 0 off, 1 wanted, 2 done
+static void MsWant(LONG n, const char* tag, const char* ev) {  // shortcut: one slot, a newer sample replaces an unanswered one
+    AcquireSRWLockExclusive(&g_msLock);
+    strncpy_s(g_msTag, tag, _TRUNCATE);
+    strncpy_s(g_msEv, ev ? ev : "", _TRUNCATE);
+    g_msTick = GetTickCount();
+    g_msWantN = n;
+    ReleaseSRWLockExclusive(&g_msLock);
+}
+static u8 MsOp(int op) {
+    if (!g_mdOn) return 0;
+    if (op == 3) return 1;
+    if (op == 4) return g_msWantN != g_msDoneN;
+    if (op == 5) return g_msSelfTest == 1;
+    return 0;
+}
+static void MsLine(const char* line) {  // sim thread, a complete "memsus..." text line from ts3fixes
+    if (!g_mdOn || InterlockedIncrement(&g_msLines) > 4000) return;  // cap: a looping sender cannot fill the disk
+    if (strncmp(line, "memsus: ", 8)) {  // self-test steps, legend
+        if (!strncmp(line, "memsus selftest PASS", 20) || !strncmp(line, "memsus selftest FAIL", 20)) g_msSelfTest = 2;
+        Log("diag: %s", line);
+        return;
+    }
+    char tag[16], ev[40];
+    AcquireSRWLockShared(&g_msLock);
+    const LONG n = g_msWantN;
+    const DWORD tick = g_msTick;
+    strcpy_s(tag, g_msTag);
+    strcpy_s(ev, g_msEv);
+    ReleaseSRWLockShared(&g_msLock);
+    g_msDoneN = n;
+    Log("diag: memsus #%ld %s%s%s %s lag=%lu t=%lu", n, n ? tag : "unasked", ev[0] ? " ev=" : "", ev, line + 8, GetTickCount() - tick,
+        (GetTickCount() - g_udT0) / 1000);
+}
+
 static void MdAfterSample(const char* what, const char* ev, const UdMemStat& s, u64 privUsage) {
     if (!g_mdOn) return;
     if (!InterlockedExchange(&g_mdLegend, 1)) MdLegend("docs/190 phase 1");
     MdVals x;
     MdValues(s, privUsage, x);
     char line[500];
-    MdFormat(line, sizeof(line), InterlockedIncrement(&g_mdN), MdTag(what), ev, x, (GetTickCount() - g_udT0) / 1000);
+    const LONG n = InterlockedIncrement(&g_mdN);
+    MdFormat(line, sizeof(line), n, MdTag(what), ev, x, (GetTickCount() - g_udT0) / 1000);
     Log("%s", line);
+    MsWant(n, MdTag(what), ev);  // the suspect counters for this sample (ts3fixes answers on the sim thread)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -185,14 +234,18 @@ static const char* MdWorldEvent(const char* worldLine) {
     g_mdTravel = false;
     return ev[0] ? ev : NULL;
 }
-// "mem: <tag>" over the ts3fixes text channel (ts3agent mem_mark): one sample tagged ev=<tag> ([A-Za-z0-9_-], 31 chars)
+// "mem: <tag>" over the ts3fixes text channel (ts3agent mem_mark): one sample tagged ev=<tag> ([A-Za-z0-9_-], 31 chars).
+// Sampled inline on the sender's (sim) thread since module 2: the line is written before the agent's next step runs, so a
+// mark brackets an action exactly (mem_gc's gc-before must not be walked after the collection; one walk is ~ms, test-only).
 static void MdMark(const char* tag) {
     if (!g_mdOn) return;
     char t[32];
     size_t n = 0;
     for (; tag[n] && n < sizeof(t) - 1; n++) t[n] = ((tag[n] | 0x20) >= 'a' && (tag[n] | 0x20) <= 'z') || (tag[n] >= '0' && tag[n] <= '9') || tag[n] == '-' || tag[n] == '_' ? tag[n] : '_';
     t[n] = 0;
-    UdMemAsk("diag: memory at mark #%ld", InterlockedIncrement(&g_mdMarks), n ? t : "unnamed");
+    char what[48];
+    sprintf_s(what, "diag: memory at mark #%ld", InterlockedIncrement(&g_mdMarks));
+    UdMemSample(what, n ? t : "unnamed");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -362,6 +415,7 @@ static DWORD MdWorkerPoll() {
 static void ApplyMemDiag(const wchar_t* ini) {
     g_mdOn = GetPrivateProfileIntW(L"MemDiag", L"Enabled", 0, ini) > 0;
     g_mdSelfTest = g_mdOn && GetPrivateProfileIntW(L"MemDiag", L"SelfTest", 0, ini) > 0 ? 1 : 0;
+    g_msSelfTest = g_mdSelfTest;  // the managed suspect-counter self-test (ts3fixes MemSuspects.cs) runs in the same runs
     if (g_mdOn) Log("mem diag on (docs/190 phase 1): diag: mem lines after each memory at line%s",
                     g_mdSelfTest ? "; self-test 30 s after the first world load (correctness runs only: leaks 8 MB on purpose)" : "");
 }

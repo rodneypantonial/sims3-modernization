@@ -25565,5 +25565,324 @@
       },
       "maxMinutes": 22
     }
+  },
+  {
+    "id": "leak-catalogue-loop",
+    "bug": "docs/193 L1/L2 (Nexus 242 catalogue leak claim): Build-mode catalogue cells wrap a CustomContentIcon each; UIManager.mCustomControlInstanceDict keeps every wrapped icon for the session (L1, rooted), and each cell layout is freed only by a finalizer after a Boehm collection (L2, collectable but uncollected)",
+    "fix": "measuring only (docs/191 module 2, ts3native 0.36.74 [MemDiag] + ts3fixes MemSuspects + ts3agent mem_gc / catalog_loop): cc / ccIcon counts per round, forced GC before and after",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. Correctness only (noiseCheck false; [MemDiag] SelfTest leaks 8 MB on purpose). Checked by tools/harness/queues/mem-suspects-verify.json; read the numbers with node tools/mem-report.ts report --log <job ts3native.log> (event deltas, forced-GC section). Live mode on the active household's home lot; Build mode through the Build button path (build_mode), catalogues through the game's own puck click handler, closed with the catalogue back button handler.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "the [MemDiag] self-test (and the ts3fixes suspect self-test) run 30 s after the first world load"
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "baseline: gc-before / gc-after in live mode"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 20,
+        "note": "Build mode on the home lot"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "build-in"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "catalog_loop",
+        "args": {
+          "rounds": 5,
+          "dwell_ticks": 30
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "catalog_loop",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "5 rounds x 8 catalogues (wall paint, flowers, doors, shrubs, fireplaces, columns, ground cover, trees), mark cat-r1..cat-r5 after each round"
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "L2 share: priv / gcHeap drop after the collections; L1 (cc, ccIcon) must not drop"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 20,
+        "note": "back to Live mode (BuildController.Dispose; icons are not disposed, docs/193 §3.1)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "build-out"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "after leaving Build mode: L1 entries still held"
+      }
+    ],
+    "expect": "cc and ccIcon rise every cat-r round (about one icon per catalogue cell shown) and do not drop at gc-after or build-out; priv / gcHeap drop between gc-before and gc-after after the loop by more than at the baseline pair (L2); gcN vs managed GC.CollectionCount ok in every pair (mem-report forced-GC section)"
+  },
+  {
+    "id": "leak-overwatch-errortrap-reload",
+    "bug": "docs/192 #4/#5: NRaas Overwatch StuckCheck.OnPreLoad adds OnPostPlan to Route.PostPlanCallback and NRaas ErrorTrap.OnPreLoad adds 7 handlers to its ScriptCore.ExceptionTrap delegates on every world load, with no removal: the lists grow by one per load in a session",
+    "fix": "measuring only (docs/191 module 2): ppc and etRef counts on every load sample (diag: memsus)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. Correctness only (noiseCheck false; [MemDiag] SelfTest leaks 8 MB on purpose). Checked by tools/harness/queues/mem-suspects-verify.json; read the numbers with node tools/mem-report.ts report --log <job ts3native.log> (event deltas, forced-GC section). Needs NRaas Overwatch and ErrorTrap installed (this install has both; etRef = '-' without ErrorTrap's ScriptCore). Same save loaded 3 times in one session through the game's in-game load path (load_save reload).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "self-tests after the first load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "load-1"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Baseline-BP-Spring.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Baseline-BP-Spring.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "second load in the session"
+      },
+      {
+        "cmd": "time",
+        "waitS": 20,
+        "note": "the load sample and its memsus answer"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "load-2"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Baseline-BP-Spring.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Baseline-BP-Spring.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "third load"
+      },
+      {
+        "cmd": "time",
+        "waitS": 20
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "load-3"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "if the leak is real: etRef 1, 2, 3 and ppc base+1, base+2, base+3 at load-1 / load-2 / load-3 (base = the EA handlers); lengths that stay equal = the handlers are cleared per load (docs/192 #4/#5 refuted for this install)"
+  },
+  {
+    "id": "leak-place-object-loop",
+    "bug": "docs/192 #2/#3: store objects (IceCreamMaker, DeepFryerVegas, VoodooDoll, ChocolateFountain, WalkerClassic) and unique-object spawners subscribe World / LoadSaveManager / GameEntryMovingModel static events in OnStartup and never unsubscribe: each purchase pins the object and adds a handler",
+    "fix": "measuring only (docs/191 module 2): wq / wpl / ogs / smh counts every 5 rounds (place-r5..), forced GC at the end",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-25): never run. Correctness only (noiseCheck false; [MemDiag] SelfTest leaks 8 MB on purpose). Checked by tools/harness/queues/mem-suspects-verify.json; read the numbers with node tools/mem-report.ts report --log <job ts3native.log> (event deltas, forced-GC section). Live mode; buy_sell_loop buys (free) and sells the same catalogue item n times next to the active Sim (object created and added to the world as a purchase, then sold the way sell_object does). Default item: the ice cream maker (store content; the step fails at once when it is not installed: then pick another docs/192 #2 class with catalog_search). docs/192 #1 (IPlaceableObject_Place: inventory placement, gsc / mapv) is not driven by this repro.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "self-tests after the first load"
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "baseline"
+      },
+      {
+        "cmd": "buy_sell_loop",
+        "args": {
+          "name": "icecreammaker",
+          "n": 20,
+          "mark_every": 5,
+          "dwell_ticks": 10
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "buy_sell_loop",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "20 buy + sell rounds, marks place-r5, -r10, -r15, -r20"
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "rooted handlers keep the sold objects: counts do not drop"
+      }
+    ],
+    "expect": "if the leak is real: wpl (and wq for IceCreamMaker / DeepFryerVegas) +1 per round, not dropping at gc-after; equal counts across rounds = no subscription per purchase for this object"
   }
 ]

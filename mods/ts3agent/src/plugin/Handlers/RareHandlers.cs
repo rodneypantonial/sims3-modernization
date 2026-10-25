@@ -28,6 +28,9 @@ namespace Ts3Agent
             Dispatcher.Register("unseen_water_cause", UnseenWaterCause);
             Dispatcher.Register("houseboat_move", HouseboatMove);
             Dispatcher.Register("mem_mark", MemMark);
+            Dispatcher.Register("mem_gc", MemGc);                // MemHandlers.cs (docs/191 module 2)
+            Dispatcher.Register("catalog_loop", CatalogLoop);
+            Dispatcher.Register("buy_sell_loop", BuySellLoop);
         }
 
         // mem_mark {tag}: docs/191 module 1 / docs/190 phase 1: asks ts3native [MemDiag] for one "diag: mem" sample tagged
@@ -37,9 +40,20 @@ namespace Ts3Agent
         static readonly ScriptCore.Route sMemProbe = new ScriptCore.Route();
         static bool MemSend(int op, uint v) { return sMemProbe.GetOption2((Route.RouteOption2)(0x8700000000000000UL | (ulong)(uint)op << 48 | v)); }
 
+        // Since ts3native 0.36.74 the mark is sampled inline (the line exists when this returns) and ts3fixes then answers its
+        // suspect counters for it (MemHandlers.cs SusPoll); suspects = false: no ts3fixes, an older one, or [MemDiag] off.
         static object MemMark(Args a)
         {
-            string s = "mem: " + a.Str("tag");
+            bool sus;
+            Dictionary<string, object> r = Util.Obj();
+            r["accepted"] = MemMarkTag(a.Str("tag"), out sus);
+            r["suspects"] = sus;
+            return r;
+        }
+
+        static bool MemMarkTag(string tag, out bool suspects)
+        {
+            string s = "mem: " + tag;
             bool ok = MemSend(0, 0);
             for (int i = 0; ok && i < s.Length; i += 4)
             {
@@ -48,9 +62,8 @@ namespace Ts3Agent
                 ok = MemSend(1, v);
             }
             ok = ok && MemSend(2, 0);
-            Dictionary<string, object> r = Util.Obj();
-            r["accepted"] = ok;
-            return r;
+            suspects = ok && SusPoll();
+            return ok;
         }
 
         // unseen_water_watch {start: true} | {stop: true} | {result: true, min_engaged?: n, min_mounted?: n, require?: true}

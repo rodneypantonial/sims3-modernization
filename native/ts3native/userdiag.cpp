@@ -636,9 +636,12 @@ static const DWORD kUdTextHi = 0x87000000;  // 0x86000000 exact = the stuck-chec
 static int g_udTxtN;
 static LONG g_udTxtLines;
 static void MdMark(const char* tag);  // memdiag.cpp
+static void MsLine(const char* line);  // memdiag.cpp: [MemDiag] suspect counters from ts3fixes
+static u8 MsOp(int op);                // memdiag.cpp: ops 3-5 (on / sample wanted / self-test wanted)
 static u8 UdTextMsg(DWORD lo, DWORD hi) {
     if (!g_udOn) return 0;
     switch ((hi >> 16) & 0xFF) {
+        case 3: case 4: case 5: return MsOp((hi >> 16) & 0xFF);
         case 0: g_udTxtN = 0; return 1;
         case 1:
             for (int i = 0; i < 4; i++) {
@@ -649,6 +652,7 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
             return 1;
         case 2:
             g_udTxt[g_udTxtN] = 0;
+            if (!strncmp(g_udTxt, "memsus", 6)) { g_udTxtN = 0; MsLine(g_udTxt); return 1; }  // own lines and cap ([MemDiag] module 2)
             if (g_udTxtLines++ < 400) Log("ts3fixes: %s", g_udTxt);  // cap: a looping sender cannot fill the disk
             if (!strncmp(g_udTxt, "world:", 6)) UdWorldLoad();
             else if (!strncmp(g_udTxt, "mem: ", 5)) MdMark(g_udTxt + 5);  // [MemDiag] event mark (ts3agent mem_mark)
